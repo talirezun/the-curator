@@ -389,19 +389,25 @@ section('§4 the page of 10');
 // job failed (Windows only), one whose Windows job failed (Mac only), one with
 // only sources, a draft (invisible unauthenticated, filtered anyway), then the
 // last good release.
+// The "newer" versions are derived from package.json (next major), so they stay
+// newer than the app at every release bump (a fixed 4.3.x broke at v4.4.0).
+const NEXT_MAJOR = Math.max(5, Number(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version.split('.')[0]) + 1); // above the 4.x filler releases too
+const V = (minor, patch) => `${NEXT_MAJOR}.${minor}.${patch}`;
+const [V3, V2, V1, V0] = [V(0, 3), V(0, 2), V(0, 1), V(0, 0)];
+const reEsc = (v) => v.replace(/\./g, '\\.');
 const MIXED = [
-  rel('4.3.3', { mac: false }),
-  rel('4.3.2', { win: false }),
-  rel('4.3.1', { mac: false, win: false }),
-  rel('4.3.0', { draft: true }),
+  rel(V3, { mac: false }),
+  rel(V2, { win: false }),
+  rel(V1, { mac: false, win: false }),
+  rel(V0, { draft: true }),
   rel('4.2.1'),
   rel('4.2.0'), rel('4.1.2'), rel('4.1.1'), rel('4.1.0'), rel('4.0.1'),
 ];
 eq(MIXED.length, 10, 'CONTROL: the fixture is one page of 10');
 for (const [platform, arch, want, assetRe] of [
-  ['darwin', 'arm64', '4.3.2', /4\.3\.2-arm64-AppleSilicon\.dmg$/],
-  ['darwin', 'x64', '4.3.2', /4\.3\.2-x64-Intel\.dmg$/],
-  ['win32', 'x64', '4.3.3', /4\.3\.3-x64-Windows-Setup\.exe$/],
+  ['darwin', 'arm64', V2, new RegExp(`${reEsc(V2)}-arm64-AppleSilicon\\.dmg$`)],
+  ['darwin', 'x64', V2, new RegExp(`${reEsc(V2)}-x64-Intel\\.dmg$`)],
+  ['win32', 'x64', V3, new RegExp(`${reEsc(V3)}-x64-Windows-Setup\\.exe$`)],
 ]) {
   const pick = cfg.pickInstallableRelease(MIXED, { platform });
   eq(pick && pick.version, want, `${platform}: the picker skips the releases with no ${platform === 'win32' ? 'EXE' : 'DMG'} and names v${want}`);
