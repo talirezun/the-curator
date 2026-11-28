@@ -340,22 +340,26 @@ section('§1 — The head on the kit: the domain, the title, Save to wiki; Pro\'
   ok(!!btn && ancestorClasses(btn).includes('kit-op-acts'), '★ Save to wiki is the head\'s ONE action');
   ok(/>Save to wiki</.test(r.html), '…and it says "Save to wiki" (v4.5.0; was "Compile to Wiki")');
   ok(!findByClass(head, 'kit-op-status'), '★ Simple: no status sentence — the title and the domain say where you are');
-  ok(!/question|started|conversation conv/.test(r.html.slice(r.html.indexOf('chp-head'), r.html.indexOf('chat-thread')).replace(/<span class="chat-compile-caption visually-hidden"[^>]*>[^<]*<\/span>/, '')),
+  // The page ⓘ's panel (hidden until pressed; v4.5.0 fix round, audit minor 5)
+  // explains Chat in general words — it is left out of this check.
+  ok(!/question|started|conversation conv/.test(r.html.slice(r.html.indexOf('chp-head'), r.html.indexOf('chat-thread'))
+    .replace(/<span class="chat-compile-caption visually-hidden"[^>]*>[^<]*<\/span>/, '')
+    .replace(/<div class="tx-vh-panel" id="chat-page-info"[\s\S]*?<\/div><div class="chp-head-line"/, '<div class="chp-head-line"')),
     '…so no counts, no age, no id in Simple\'s head');
 
   const p = render({}, true);
   const status = findByClass(p.tree, 'kit-op-status');
   ok(!!status, '★ Pro: ONE status sentence under the title');
-  ok(/1 question · 1 answer/.test(status.text), 'it carries the thread\'s real counts');
+  ok(/1 question and 1 answer/.test(status.text), 'it carries the thread\'s real counts (in a sentence: v4.5.0 fix round, audit minor 6)');
   ok(/started /.test(status.text), '…when the conversation STARTED (never read as last use)');
-  ok(/conversation conv…/.test(status.text), '…and the conversation\'s short id (about this conversation)');
+  ok(/\(id conv…\)/.test(status.text), '…and the conversation\'s short id (about this conversation)');
   ok(/tokens of conversation go with the next question/.test(status.text), '…and the token estimate of what the next question carries');
   const withProj = render({ thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', project: 'curator' }] }, true);
   ok(/project curator/.test(findByClass(withProj.tree, 'kit-op-status').text), '★ the LAST answer\'s recorded project is named');
   const oldMsg = render({ thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' }], activeProject: 'curator' }, true);
   ok(!/project curator/.test(findByClass(oldMsg.tree, 'kit-op-status').text), '★ an answer from before v3.72 (no `project` key) names none — never guessed from the pin');
   const readMsg = render({ thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', read: { pages: 23 } }] }, true);
-  ok(/^23 pages read/.test(findByClass(readMsg.tree, 'kit-op-status').text), 'the pages the last answer READ lead the sentence, from its own record');
+  ok(/the last answer read 23 pages/.test(findByClass(readMsg.tree, 'kit-op-status').text), 'the pages the last answer READ are said, from its own record');
 
   const fresh = render({ activeConversationId: null, thread: [] });
   eq(findByClass(fresh.tree, 'kit-op-title').text, 'New chat', 'a new chat is titled "New chat"');
@@ -441,7 +445,7 @@ section('§3b — the head\'s facts TICK with the thread, and nothing repaints')
     () => pro, CHATMODEL.proHeadSentence, fmtTokens, 20, 1, () => '');
   state.thread.push({ role: 'user', content: 'q2' }, { role: 'assistant', content: 'a2', project: 'curator' });
   api.patchChatHead();
-  ok(/2 questions · 2 answers/.test(status.textContent), '★ Pro: the sentence states the new counts');
+  ok(/2 questions and 2 answers/.test(status.textContent), '★ Pro: the sentence states the new counts');
   ok(/project curator/.test(status.textContent), '…and the project the new answer recorded');
   ok(/2 questions and 2 answers/.test(cap.textContent), '…and the caption agrees with it');
   eq(renders, 0, '★ by targeted writes — the head (and Save to wiki\'s focus) is never repainted');
@@ -500,12 +504,20 @@ section('§5 — F1: a compile\'s fresh page count reaches every place it is pri
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§6 — the populated head has no ⓘ to push the thread; the boot and empty headers keep theirs');
+section('§6 — the populated head has its ⓘ, laid OVER the thread (never pushing it); the boot and empty headers keep theirs');
 // ═════════════════════════════════════════════════════════════════════════
 {
+  // v4.5.0 fix round (audit minor 5): the normal page had no ⓘ at all. It is
+  // back, in the kit head, and its panel is positioned over the thread by id
+  // (views/chat/chat-page.css #chat-page-info) — the old M2 rule, kept.
   const r = render();
-  ok(!/tx-vh-panel/.test(r.html.slice(r.html.indexOf('chp-head'), r.html.indexOf('chat-thread'))),
-    '★ the kit head draws no explainer panel, so nothing can push the thread (M2 holds by construction)');
+  const headHtml = r.html.slice(r.html.indexOf('chp-head'), r.html.indexOf('chat-thread'));
+  ok(/id="chat-page-info-btn"[^>]*aria-controls="chat-page-info"/.test(headHtml) && /class="tx-vh-panel" id="chat-page-info"[^>]*hidden/.test(headHtml),
+    '★ the kit head draws the page ⓘ and its (hidden) panel, in Simple too');
+  const pageCss = readFileSync(path.join(ROOT, 'src/public/next/views/chat/chat-page.css'), 'utf8');
+  const rule = (/#chat-page-info\s*\{([^}]*)\}/.exec(pageCss) || [])[1] || '';
+  ok(/position:\s*absolute/.test(rule) && /top:/.test(rule) && /z-index/.test(rule),
+    '★ …and the panel is laid over the thread, so opening it pushes nothing (M2)');
   const boot = render({ booted: false, domains: [] });
   ok(/id="tx-vh-info-chat-boot"/.test(boot.html), 'CONTROL: the loading header keeps the page ⓘ');
 }

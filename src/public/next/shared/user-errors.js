@@ -85,7 +85,7 @@ export const USER_MESSAGES = Object.freeze({
     switch (c && c.surface) {
       case 'ingest': return head + `Pick a model that can read more in ${SETTINGS_KEYS}, or split the source into smaller files.`;
       case 'chat': return head + `Start a New chat (the recent conversation is sent with every question), or pick a model that can read more in ${SETTINGS_KEYS}.`;
-      case 'compile': return head + `This conversation is too long to compile with this model. Pick a model that can read more in ${SETTINGS_KEYS}, then press Save to wiki again.`;
+      case 'compile': return head + `This conversation is too long to save to your wiki with this model. Pick a model that can read more in ${SETTINGS_KEYS}, then press Save to wiki again.`;
       default: return head + `Pick a model that can read more in ${SETTINGS_KEYS}, then try again.`;
     }
   },

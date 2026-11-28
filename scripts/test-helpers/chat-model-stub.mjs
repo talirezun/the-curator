@@ -12,8 +12,10 @@
 //   · contains "FAIL" → every model answers 500, so the turn fails (a provider
 //     error the view must show in full).
 //   · anything else → a short answer citing three demo pages.
-// Usage is reported (1,400 in / 120 out / 600 cached), so every answer has a
-// cost to show.
+// Usage is reported the way Gemini reports it: promptTokenCount 2,000, which
+// INCLUDES cachedContentTokenCount 600, and 120 out. llm.js normalises that to
+// 1,400 in / 600 cached / 120 out, so every answer has a cost to show. (It is a
+// stub's canned figure, never a measurement of what an answer sends.)
 import { appendFileSync } from 'node:fs';
 
 const realFetch = globalThis.fetch;

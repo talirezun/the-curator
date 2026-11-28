@@ -76,3 +76,22 @@ export function formatUsdHonest(n) {
   if (abs < 0.01) return sign + '$' + abs.toFixed(4);
   return sign + '$' + abs.toFixed(2);
 }
+
+/**
+ * A TYPICAL price (an estimate, never a bill), said as a person reads it —
+ * views/chat/model.js typicalRangeText, the Chat quiet line (v4.5.0 fix round): one significant figure
+ * under a cent, two from a cent up ("$0.0005", "$0.002", "$0.014", "$0.25",
+ * "$1.20"). Never "$0.00" for a non-zero figure, and never the cent rounding
+ * that turned $0.0135 into "$0.01" (a quarter under the truth).
+ */
+export function formatUsdTypical(n) {
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return null;
+  if (n === 0) return '$0.00';
+  if (n < 0.0001) return '< $0.0001';
+  if (n >= 1) return '$' + n.toFixed(2);
+  let sig = n < 0.01 ? 1 : 2;
+  let v = Number(n.toPrecision(sig));
+  // 0.0096 rounds up to 0.01 at one figure: from a cent up it is two figures.
+  if (v >= 0.01 && sig === 1) { sig = 2; v = Number(n.toPrecision(2)); }
+  return '$' + v.toFixed(Math.max(2, sig - 1 - Math.floor(Math.log10(v))));
+}

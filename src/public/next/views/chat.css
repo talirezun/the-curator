@@ -126,73 +126,10 @@
   min-height: 100vh;
 }
 
-/* ── THE HEADER: the one heading rule, like every other view ─────────────
-   Eyebrow, the conversation's title, the page ⓘ, Compile in the action slot,
-   and one meta line of live facts. NOT sticky: the sticky scope bar is what
-   an open ⓘ used to squeeze the thread against (DESIGN.md §0.4). The column
-   matches the thread's, so the title sits over the answers it names. */
-.chat-head {
-  position: relative;
-  width: 100%;
-  max-width: 780px;
-  margin: 0 auto;
-  padding: 26px 0 14px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-/* ELEMENT selectors, not the `tx-` classes: shared/text.css owns that prefix
-   and scripts/test-next-text-system.js holds that no other stylesheet writes
-   one. What this view sets is its own layout around the shared header. */
-.chat-head > header { margin: 0; }
-/* The title is the conversation's own and can be long: it wraps rather than
-   pushing Compile off the row, and never runs past two lines. */
-.chat-head h1 {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-/* ── THE ⓘ NEVER PUSHES THE THREAD (M2) ───────────────────────────────────
-   The maintainer's final decision. The panel is the same shared element,
-   button and delegated behaviour (shared/text.js: Escape returns focus, a
-   press outside closes it) — only its POSITION changes here: it is laid over
-   the top of the thread, anchored to the header's full width, instead of
-   taking a row in the flow. It is inside #main's scroll content (the header
-   is not sticky), so nothing clips it and it scrolls with the title it
-   explains. The raised surface and the pop shadow are what say it is in
-   front; its own card treatment (border, accent edge, tint) is kept — this
-   rule sets POSITION only, by the panel's id (renderMain passes
-   `infoId: 'tx-vh-info-chat'`), never its colours, so the help mark and panel
-   stay the ones shared/text.css paints on every other view. */
-#tx-vh-info-chat {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% - 6px);
-  z-index: 4;
-  margin-top: 0;
-  box-shadow: var(--shadow-pop);
-}
-
-.chat-head-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-  margin-top: 8px;
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  font-variant-numeric: var(--numeric-tabular);
-}
-.chat-head-sep { color: var(--text-3); }
-.chat-head-dom,
-.chat-head-project { display: inline-flex; align-items: center; gap: 6px; }
-.chat-head-runline:empty { display: none; }
-.chat-head-runline { display: flex; justify-content: flex-end; }
-.chat-head-runline > .ai-run { margin: 6px 0 0; text-align: right; }
+/* The old header (.chat-head, its meta line, its runline and the
+   #tx-vh-info-chat panel position) went with v4.5.0's page anatomy
+   (views/chat/page.js chatHeadHtml, the kit's objectPage); removed as dead
+   in the v4.5.0 fix round (orchestrator's screen review, item 3). */
 
 .chat-compile-group {
   display: flex;
@@ -286,16 +223,8 @@
      is positioned, so this introduces no new stacking behaviour. */
   position: relative;
 }
-.chat-msg-eyebrow {
-  font: var(--weight-medium) var(--text-xs)/1 var(--font-mono);
-  letter-spacing: var(--track-eyebrow);
-  color: var(--text-3);
-  margin-bottom: 6px;
-  /* The copy button's lane, reserved rather than overlapped. The eyebrow can
-     run long (model name + cost) and the button is out of flow, so without
-     this a narrow column would let the two collide. */
-  padding-right: 28px;
-}
+/* .chat-msg-eyebrow went with the answer's eyebrow (v4.5.0): the cost,
+   Copy and Ask again are the foot line (views/chat/page.js answerFootHtml). */
 
 /* ── COPY THIS MESSAGE ────────────────────────────────────────────────────
    ONE ICON, NO WORD — the maintainer's call, and the same icon-only shape the
@@ -1044,7 +973,6 @@
    four pills inside it), so the spacer that used to push the hint right has
    nothing left to do and must not split the free space with the strip. */
 .chat-composer-controls > .chat-composer-spacer { flex: 0 0 0; }
-.chat-cost-hint { font-size: var(--text-xs); color: var(--text-3); white-space: nowrap; }
 
 /* .chat-ctrl-btn styled exactly one element: the disabled paperclip in the
    composer, removed at cutover (see chat.js's renderComposerHtml comment).
@@ -1428,15 +1356,8 @@
   .chat-composer-pickers { column-gap: 4px; }
   .chat-composer-pickers > .chat-model-lb-root .chat-pill-k { display: none; }
 }
-/* The cost hint's two short lines hold at EVERY row width (v3.77.0; it was
-   ≥720px only): below that the one long line took ~200px beside Send and left
-   the pills a ~274px strip at a 900px window — one pill per row, four rows. */
-.chat-composer-controls > .chat-cost-hint {
-  white-space: normal;
-  max-width: 9.5em;
-  text-align: right;
-  line-height: var(--leading-snug);
-}
+/* .chat-cost-hint went with v4.5.0's quiet line (views/chat/page.js
+   quietLineHtml, `.chp-quiet`). */
 
 /* ── ASK AGAIN ────────────────────────────────────────────────────────────
    Quiet by construction: it sits under an answer the user is reading, and it
@@ -1700,4 +1621,13 @@
 /* Hover and press are the base .chat-copy-btn / .chat-reask-btn rules (a
    higher-weight hover here would outrank their :active — test-next-press-motion). */
 .chat-msg-user .chat-copy-btn { position: static; order: 2; margin-top: 4px; }
+/* v4.5.0 fix round (audit B1): the base `.chat-copy-btn::before` grows the hit
+   target with `position:absolute` and a negative inset. A STATIC button is no
+   containing block, so that pseudo-element sized itself to the whole
+   `.chat-msg` and swallowed every mouse press in the answer (chips, citations,
+   the cost, Ask again, drag-select). Both static copy buttons are the
+   pseudo-element's containing block again; they stay in the flow (no offsets).
+   Pinned by scripts/test-chat-hit-target.js and e2e-chat's real-pointer test. */
+.chat-copy-btn.chat-copy-word,
+.chat-msg-user .chat-copy-btn { position: relative; top: auto; right: auto; }
 .chat-list-from { font-size: var(--text-xs); color: var(--text-3); }

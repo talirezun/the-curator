@@ -14,6 +14,19 @@
   padding: 26px 0 14px;
   border-bottom: 1px solid var(--border-subtle);
 }
+/* The page's ⓘ panel (views/chat/page.js chatHeadHtml, the explainer
+   'chat.page'): laid OVER the top of the thread, anchored to the head's full
+   width, never a row in the flow — the maintainer's rule that an open ⓘ never
+   pushes the thread (v3.x "M2"; the panel's colours stay shared/text.css's). */
+#chat-page-info {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 6px);
+  z-index: 4;
+  margin-top: 0;
+  box-shadow: var(--shadow-pop);
+}
 .chp-head-line:empty { display: none; }
 .chp-head-line { display: flex; justify-content: flex-end; }
 .chp-head-line > .ai-run { margin: 6px 0 0; text-align: right; }

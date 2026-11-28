@@ -23,6 +23,14 @@
  *     the draft;
  *   · 375 px both modes (no sideways scroll), both themes.
  *
+ * EVERY PRESS THAT STANDS FOR A USER'S CLICK IS A REAL POINTER (v4.5.0 fix
+ * round, audit B1): `press()` scrolls the control into view, HIT-TESTS its
+ * centre (document.elementFromPoint must be the control or inside it) and
+ * dispatches CDP mouse events at that coordinate (scripts/visual/cdp.js
+ * CdpPage.click). A control covered by an overlay fails the press, the way it
+ * fails for a person. `el.click()` never hit-tests — it passed with every
+ * press in an answer dead (a copy button's ::before covered the message).
+ *
  *   node scripts/e2e-chat.mjs [--shots <dir>] [--keep]
  */
 import { spawn, execFileSync } from 'node:child_process';
@@ -119,7 +127,33 @@ try {
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode });
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode });
   };
-  const click = (sel) => page.evaluate((s) => { const el = document.querySelector(s); if (!el) return false; if (el.focus) el.focus(); el.click(); return true; }, sel);
+  // ── THE REAL POINTER ──────────────────────────────────────────────────
+  // `which` is an index into querySelectorAll(sel), or 'last'. Returns the
+  // hit-test record; THROWS when the control is missing, has no box, or its
+  // centre is covered by something else (the press a person makes would land
+  // elsewhere, so the test must not pretend it landed).
+  const hitTest = (sel, which = 0) => page.evaluate((s, w) => {
+    const all = [...document.querySelectorAll(s)];
+    const el = w === 'last' ? all[all.length - 1] : all[w];
+    if (!el) return { ok: false, why: 'missing' };
+    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return { ok: false, why: 'no box' };
+    const x = r.x + r.width / 2;
+    const y = r.y + r.height / 2;
+    const top = document.elementFromPoint(x, y);
+    const hit = !!top && (top === el || el.contains(top));
+    const d = (n) => (n ? (n.tagName + (n.id ? '#' + n.id : '') + (n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\s+/).join('.') : '')).slice(0, 90) : 'null');
+    return { ok: hit, x, y, why: hit ? '' : 'covered by ' + d(top), target: d(el) };
+  }, sel, which);
+  const press = async (sel, which = 0) => {
+    const h = await hitTest(sel, which);
+    if (!h.ok) throw new Error('real-pointer press refused on ' + sel + ' [' + which + ']: ' + h.why);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+    await page.click(h.x, h.y);
+    return h;
+  };
+  const typeText = async (text) => { await page.send('Input.insertText', { text }); };
   const notBody = () => page.evaluate(() => !!document.activeElement && document.activeElement !== document.body);
   const activeId = () => page.evaluate(() => (document.activeElement ? document.activeElement.id || document.activeElement.className || document.activeElement.tagName : null));
   const noSideways = () => page.evaluate(() => {
@@ -131,8 +165,10 @@ try {
   const answers = () => page.evaluate(() => document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length);
   const ask = async (text) => {
     const before = await answers();
-    await page.evaluate((t) => { const ta = document.getElementById('chat-input'); ta.focus(); ta.value = t; ta.dispatchEvent(new Event('input', { bubbles: true })); }, text);
-    await click('#chat-send-btn');
+    await press('#chat-input');
+    await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); });
+    await typeText(text);
+    await press('#chat-send-btn');
     let sawStream = false;
     const t0 = Date.now();
     for (;;) {
@@ -152,22 +188,59 @@ try {
     await delay(800);
   };
 
+  // ★ THE B1 TEST. On the LAST answer: a source chip, a numbered citation,
+  // the cost disclosure and Ask again, each hit-tested and pressed with the
+  // mouse, and each must DO its thing (the reader opens, the cost panel
+  // opens, the Ask again dialog opens). Before the fix every one was covered
+  // by the copy button's ::before.
+  async function realPointerAnswer(mode) {
+    const last = '.chat-msg-assistant:not(.chat-msg-thinking):not(.chat-msg-error)';
+    const lastIdx = await page.evaluate((s) => document.querySelectorAll(s).length - 1, last);
+    const inLast = (sel) => page.evaluate((s, l, i) => {
+      const m = document.querySelectorAll(l)[i];
+      const all = [...document.querySelectorAll(s)];
+      const own = all.findIndex((x) => m && m.contains(x));
+      return own;
+    }, sel, last, lastIdx);
+    const tryPress = async (label, sel, check, undo) => {
+      const i = await inLast(sel);
+      if (i < 0) { step(mode + ': ' + label + ' is on the answer', false, sel); return; }
+      const h = await hitTest(sel, i);
+      step('★ ' + mode + ': the pointer HITS ' + label + ' (elementFromPoint at its centre)', h.ok, h.why || h.target);
+      if (!h.ok) return;
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+      await page.click(h.x, h.y);
+      let did = false;
+      try { await until(label + ' doing its thing', check, null, 8000); did = true; } catch { did = false; }
+      step('★ ' + mode + ': a mouse press on ' + label + ' does its thing', did);
+      await undo();
+    };
+    const closeReader = async () => { await key('Escape', 'Escape', 27); await until('the reader closed', () => !document.getElementById('reader-scrim'), null, 8000).catch(() => {}); };
+    await tryPress('a source chip', '[data-source-n]', () => !!document.getElementById('reader-scrim'), closeReader);
+    await tryPress('a numbered citation', '[data-cite-n]', () => !!document.getElementById('reader-scrim'), closeReader);
+    await tryPress('the cost', '.chat-msg-cost', () => [...document.querySelectorAll('.chat-msg-cost')].some((b) => b.getAttribute('aria-expanded') === 'true'),
+      async () => { await key('Escape', 'Escape', 27); await delay(200); });
+    await tryPress('Ask again', '[data-reask]', () => !!document.querySelector('.chat-browse-root'),
+      async () => { await key('Escape', 'Escape', 27); await until('the dialog closed', () => !document.querySelector('.chat-browse-root'), null, 5000).catch(() => {}); });
+    step(mode + ': Esc out of Ask again leaves focus off <body> (audit minor 1)', await notBody(), await activeId());
+  }
+
   await until('the Chat page', () => !!document.getElementById('chat-input') && !!document.getElementById('chat-quiet-line'), null, 40000);
   await delay(500);
 
   // ── 1. Simple: the empty state, then ask ──────────────────────────────────
   step('opens in Simple (Pro off)', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
-  await click('#chat-new-btn');
+  await press('#chat-new-btn');
   await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
   step('the empty state: ONE sentence and an example question', await page.evaluate(() =>
-    /^Ask your Early Computing pages anything \(23 pages\)\./.test(document.getElementById('chat-empty-lede').textContent) && !!document.querySelector('[data-chat-example]')),
+    /^Ask your Early Computing pages anything \(23 pages\)\. Each answer numbers the pages it cites/.test(document.getElementById('chat-empty-lede').textContent) && !!document.querySelector('[data-chat-example]')),
   await page.evaluate(() => document.getElementById('chat-empty-lede').textContent));
-  await click('[data-chat-example]');
+  await press('[data-chat-example]');
   step('the example fills the composer and focus goes there', await page.evaluate(() => document.activeElement.id === 'chat-input' && /main ideas/.test(document.getElementById('chat-input').value)));
   step('Simple\'s composer: the text box, ONE picker (the domain) and Send', await page.evaluate(() =>
     document.querySelectorAll('#chat-composer-pickers .lb-btn').length === 1 && !document.querySelector('#chat-composer-pickers .kit-seg') && !!document.getElementById('chat-send-btn')));
   const quiet = await page.evaluate(() => document.getElementById('chat-quiet-line').textContent);
-  step('the quiet line: the domain, the model and the price of a typical answer', /^Answers from your Early Computing pages · runs on .+ · about \$[\d.]+ an answer$/.test(quiet), quiet);
+  step('the quiet line: the domain, the model and a typical answer\'s price RANGE (audit M1)', /^Answers from your Early Computing pages · runs on .+ · about \$[\d.]+(–\$[\d.]+)? an answer$/.test(quiet), quiet);
   step('Simple\'s list: no "From" filter, no Select, no message counts', await page.evaluate(() =>
     !document.getElementById('chat-domain-filter-host') && !document.getElementById('chat-select-btn') && !/\d+ messages?/.test(document.querySelector('.chat-conv-pane').textContent)));
   await shot('simple-empty-dark');
@@ -191,12 +264,14 @@ try {
   await shot('simple-answer-dark');
 
   // ── 1b. A background paint never closes an open menu ─────────────────────
-  await click('#chat-new-btn');
+  await press('#chat-new-btn');
   await until('a new chat', () => !!document.getElementById('chat-empty-lede'));
-  await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = 'What did Babbage design?'; });
-  await click('#chat-send-btn');
+  await press('#chat-input');
+  await typeText('What did Babbage design?');
+  await press('#chat-send-btn');
   await until('the turn in flight', () => !!document.querySelector('.chat-send-btn-stop'), null, 10000);
-  await click('#chat-domain-lb');
+  step('focus is not on <body> while the answer streams (audit minor 1)', await notBody(), await activeId());
+  await press('#chat-domain-lb');
   await until('the domain menu open', () => document.getElementById('chat-domain-lb') && document.getElementById('chat-domain-lb').getAttribute('aria-expanded') === 'true', null, 5000);
   await until('the answer landed', () => !document.querySelector('.chat-send-btn-stop'), null, 30000);
   await delay(900);
@@ -205,11 +280,23 @@ try {
   step('…while the answer itself is painted at once (the thread holds no menu)', await page.evaluate(() =>
     !document.querySelector('.chat-msg-thinking') && document.querySelectorAll('.chat-msg-assistant [data-source-n]').length === 3));
   await key('Escape', 'Escape', 27);
+  // audit M3: the waiting repaint ran up to 700 ms after the menu closed and
+  // wiped a follow-up the person had started typing (focus to <body>).
+  await press('#chat-input');
+  await typeText('my follow-up draft');
   await until('the menu closed and the waiting paint ran', () => !!document.getElementById('chat-compile-btn'), null, 5000);
+  await delay(1200);
   step('…and once it closes, the waiting paint runs (the head gains Save to wiki)', true);
+  step('★ the waiting repaint keeps the draft typed after the menu closed, and focus in the composer (audit M3)',
+    await page.evaluate(() => document.getElementById('chat-input').value === 'my follow-up draft' && document.activeElement === document.getElementById('chat-input')),
+    JSON.stringify(await page.evaluate(() => ({ v: document.getElementById('chat-input').value, a: document.activeElement && (document.activeElement.id || document.activeElement.tagName) }))));
+  await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); });
+
+  // ── 1c. ★ REAL-POINTER HIT TEST (audit B1), Simple ───────────────────────
+  await realPointerAnswer('Simple');
 
   // ── 2. A source opens in the reader ──────────────────────────────────────
-  await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant [data-source-n="1"]')].pop(); b.focus(); b.click(); });
+  await press('.chat-msg-assistant [data-source-n="1"]', 'last');
   await until('the reader', () => !!document.getElementById('reader-scrim') && /Analytical Engine/.test(document.getElementById('reader-root').textContent), null, 15000);
   step('a source opens its page in the reader', true);
   await key('Escape', 'Escape', 27);
@@ -217,12 +304,12 @@ try {
   step('Esc closes the reader and focus is not on <body>', await notBody(), await activeId());
 
   // ── 3. Save to wiki, up to its cost confirm ───────────────────────────────
-  await click('#chat-compile-btn');
+  await press('#chat-compile-btn');
   await until('the Save to wiki confirm', () => !!document.querySelector('.cfd-root') && /Save this conversation to your wiki\?/.test(document.getElementById('cfd-title').textContent), null, 20000);
   const cfd = await page.evaluate(() => ({ body: document.getElementById('cfd-body').textContent, ok: document.querySelector('.cfd-confirm').textContent }));
   step('Save to wiki asks first, with its cost (in Simple)', /\$|free|cost/i.test(cfd.body) && cfd.ok === 'Save to wiki', cfd.body.slice(0, 200));
   await shot('simple-save-confirm-dark');
-  await click('.cfd-cancel');
+  await press('.cfd-cancel');
   await until('the confirm closed', () => !document.querySelector('.cfd-root'), null, 8000);
   step('Cancel spends nothing and focus is not on <body>', await notBody(), await activeId());
 
@@ -249,10 +336,14 @@ try {
   await page.evaluate(() => { const i = document.getElementById('chat-search-input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
   await until('the full list', () => document.querySelectorAll('.chat-conv-pane [data-conv-select]').length >= 5, null, 10000);
   const nBefore = await page.evaluate(() => document.querySelectorAll('.chat-conv-pane [data-conv-select]').length);
-  await page.evaluate(() => { const b = [...document.querySelectorAll('[data-conv-delete]')].find((x) => /Polaris/.test(x.getAttribute('data-conv-title'))); b.focus(); b.click(); });
+  const delIdx = await page.evaluate(() => [...document.querySelectorAll('[data-conv-delete]')].findIndex((x) => /Polaris/.test(x.getAttribute('data-conv-title'))));
+  await page.evaluate((i) => { const row = document.querySelectorAll('[data-conv-delete]')[i].closest('.cur-sb-row, li, [data-conv-select]') || null; if (row) row.scrollIntoView({ block: 'center' }); }, delIdx);
+  { const r = await page.evaluate((i) => { const b = document.querySelectorAll('[data-conv-delete]')[i]; const row = b.parentElement; const q = row.getBoundingClientRect(); return { x: q.x + 20, y: q.y + q.height / 2 }; }, delIdx);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: r.x, y: r.y }); await delay(150); }
+  await press('[data-conv-delete]', delIdx);
   await until('the delete confirm', () => !!document.querySelector('.cfd-root') && /Delete this conversation\?/.test(document.getElementById('cfd-title').textContent), null, 8000);
   step('delete asks first (in Simple)', true);
-  await click('.cfd-confirm');
+  await press('.cfd-confirm');
   await until('the row gone', (n) => document.querySelectorAll('.chat-conv-pane [data-conv-select]').length === n - 1, nBefore, 10000);
   step('the chat is deleted, and focus is not on <body>', await notBody(), await activeId());
 
@@ -269,14 +360,14 @@ try {
   step('Pro: each source\'s page type and path', p.meta === 3);
   step('Pro: "What was read for this answer" — pages, characters, % of the 60,000 and 12,000 budgets',
     /What was read for this answer/i.test(p.table) && /% of 60,000/.test(p.table) && /% of 12,000/.test(p.table) && /asked as/.test(p.table), p.table.replace(/\s+/g, ' '));
-  step('Pro: the head\'s ONE sentence (counts, about, token estimate)', await page.evaluate(() => /questions? · .*conversation .{4}… · .*tokens of conversation/.test(document.querySelector('.kit-op-status').textContent)),
+  step('Pro: the head\'s status in sentences (counts, about, token estimate)', await page.evaluate(() => /questions? and .*answers?.*\. About .*tokens of conversation go with the next question \(id .{4}…\)\./.test(document.querySelector('.kit-op-status').textContent)),
     await page.evaluate(() => (document.querySelector('.kit-op-status') || {}).textContent));
   step('Pro: the "From" filter, Select and message counts in the list', await page.evaluate(() =>
     !!document.getElementById('chat-domain-filter-host') && !!document.getElementById('chat-select-btn') && /\d+ messages?/.test(document.querySelector('.chat-conv-pane').textContent)));
   step('Pro: the Project, Short · Balanced · Long and Model pickers', await page.evaluate(() =>
     !!document.getElementById('chat-project-lb') && !!document.getElementById('chat-model-lb')
     && [...document.querySelectorAll('[data-kit-segmented="chat-length"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'Short · Balanced · Long'));
-  await page.evaluate(() => { const b = document.querySelector('[data-kit-segmented="chat-length"] [data-kit-seg="comprehensive"]'); b.focus(); b.click(); });
+  await press('[data-kit-segmented="chat-length"] [data-kit-seg="comprehensive"]');
   await delay(300);
   step('Pro: picking Long is stated in the quiet line at once', await page.evaluate(() => /· answers Long$/.test(document.getElementById('chat-quiet-line').textContent)),
     await page.evaluate(() => document.getElementById('chat-quiet-line').textContent));
@@ -285,9 +376,15 @@ try {
   await toBottom();
   await shot('pro-bottom-dark');
 
+  // ── 6b. ★ REAL-POINTER HIT TEST (audit B1), Pro ──────────────────────────
+  await realPointerAnswer('Pro');
+
   // The Pro switch, pressed with a draft in the box.
-  await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.focus(); ta.value = 'a half-written question'; });
-  await page.evaluate(() => { const s = document.querySelector('[role="switch"][data-pro-switch], .rail [role="switch"], [role="switch"]'); s.click(); });
+  await press('#chat-input');
+  await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; });
+  await typeText('a half-written question');
+  const sw = await page.evaluate(() => { const all = [...document.querySelectorAll('[role="switch"]')]; const i = all.findIndex((x) => x.closest('.rail') || x.hasAttribute('data-pro-switch')); return i === -1 ? 0 : i; });
+  await press('[role="switch"]', sw);
   await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off', null, 10000);
   await delay(600);
   step('the Pro switch keeps the draft', await page.evaluate(() => document.getElementById('chat-input').value === 'a half-written question'));

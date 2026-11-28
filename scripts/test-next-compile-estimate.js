@@ -861,7 +861,7 @@ section('8. The confirm copy — four cost facts, four different sentences');
 
   const noPriceCopy = mk({ usdLow: null, usdHigh: null, priceKnown: false, costUnknown: 'no-price' }, 'zz-unpriced');
   ok(/No published price/.test(noPriceCopy.detail), 'an unpriced model says the price is unknown');
-  ok(/still bill this compile/.test(noPriceCopy.detail), 'and warns that it will still be billed');
+  ok(/still bill this save/.test(noPriceCopy.detail), 'and warns that it will still be billed');
   ok(!/free/i.test(noPriceCopy.detail), 'and never suggests it is free');
 
   const noProvCopy = mk({ usdLow: null, usdHigh: null, priceKnown: false, costUnknown: 'no-provider' }, null, null);

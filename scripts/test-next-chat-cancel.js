@@ -362,6 +362,8 @@ function makeSandbox(opts = {}) {
     // The REAL focusComposer, not a stub: it is what the `finally` calls, and
     // "focus comes back after a stop" is one of the properties under test.
     extractFunction(chatSrc, 'focusComposer') + '\n' +
+    // v4.5.0 fix round: the turn end's focus rule, lifted real.
+    extractFunction(chatSrc, 'returnFocusAtTurnEnd') + '\n' +
     extractFunction(chatSrc, 'renderComposerHtml') + '\n' +
     'return {\n' +
     '  renderComposerHtml,\n' +

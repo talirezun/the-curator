@@ -101,7 +101,9 @@ button.page-chip:active { transform: translateY(var(--press-shift)) scale(var(--
   overflow: hidden;
   text-overflow: ellipsis;
   min-width: 0;
-  max-width: 36ch;
+  /* No ch cap (audit minor 7: a 36ch cap cut a path with room to spare at
+     1440 px). It shrinks, and ellipsizes, only when the chip meets the line. */
+  flex: 0 1 auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

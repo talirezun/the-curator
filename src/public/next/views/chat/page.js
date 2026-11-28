@@ -20,7 +20,8 @@ import { table } from '../../shared/table.js';
 import { notice } from '../../shared/notice.js';
 import { segmented } from '../../shared/tabs.js';
 import { fmtCount } from '../../shared/format.js';
-import { readRows, readLimitedSentence, STYLE_ORDER, STYLE_WORDS } from './model.js';
+import { explainerMark } from '../../shared/explainer.js';
+import { readRows, readLimitedSentence, READ_LIMITED_TITLE, STYLE_ORDER, STYLE_WORDS } from './model.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -43,6 +44,10 @@ function escapeHtml(s) {
  */
 export function chatHeadHtml(o) {
   const x = o || {};
+  // The page's ⓘ (audit minor 5: it was drawn only by the boot and no-domain
+  // headers, so the normal page had none). Beside Save to wiki, in both
+  // modes, with the explainer every other Chat header uses ('chat.page').
+  const info = explainerMark('chat-page-info', 'chat.page');
   return '<div class="chp-head" id="chat-head" data-chat-mode="' + (x.pro ? 'pro' : 'simple') + '">' +
     objectPage({
       identityDot: x.dotClass || '',
@@ -50,7 +55,9 @@ export function chatHeadHtml(o) {
       title: x.title || 'New chat',
       statusSentence: x.pro ? (x.sentence || '') : '',
       primaryAction: x.actionHtml || '',
+      moreMenu: info.btn,
     }) +
+    info.panel +
     '<div class="chp-head-line" id="chat-compile-keyline-host">' + (x.lineHtml || '') + '</div>' +
   '</div>';
 }
@@ -61,6 +68,8 @@ export function chatHeadHtml(o) {
  *   Pro:    "$0.0021 · Flash Lite 3.5 · in 14,280 · out 310 · cached 9,900 · 3.8 s · Copy · Ask again"
  *
  *   o.costHtml   TRUSTED: the cost disclosure (views/chat.js costMarkHtml), or ''
+ *   o.answeredBy Simple: the answering model's name when it is not the one
+ *                the quiet line names ("answered by Flash 3.7"), or ''
  *   o.pro        Pro on
  *   o.modelLabel the model that answered (Pro)
  *   o.usage      { inputTokens, outputTokens, cachedReadTokens } or null (Pro)
@@ -73,6 +82,11 @@ export function answerFootHtml(o) {
   const items = [];
   if (x.costHtml) {
     items.push('<span class="chp-foot-item" data-never-pro>' + (x.pro ? '' : 'Cost ') + x.costHtml + '</span>');
+  }
+  // Simple: the model, only when it is not the one the quiet line names
+  // (views/chat.js answerMetaHtml decides; Pro names it on every answer).
+  if (!x.pro && x.answeredBy) {
+    items.push('<span class="chp-foot-item">answered by ' + escapeHtml(x.answeredBy) + '</span>');
   }
   if (x.pro) {
     if (x.modelLabel) items.push('<span class="chp-foot-item">' + escapeHtml(x.modelLabel) + '</span>');
@@ -126,11 +140,11 @@ export function readTableHtml(read, index, pro) {
   }) + '</div>';
 }
 
-/** A budget-limited retrieval, said in BOTH modes (a kit notice), or ''. */
+/** A budget that cost this answer a page, said in BOTH modes (a kit notice), or ''. */
 export function readNoticeHtml(read) {
   const line = readLimitedSentence(read);
   if (!line) return '';
-  return notice({ tone: 'info', title: 'Some matching pages did not fit this answer', line });
+  return notice({ tone: 'info', title: READ_LIMITED_TITLE, line });
 }
 
 /** The quiet line under the composer (views/chat/model.js quietLineText). */
@@ -159,7 +173,7 @@ export function emptyLedeText(o) {
   const pages = typeof x.pages === 'number' && x.pages >= 0 ? x.pages : null;
   return 'Ask your ' + (x.domainName || 'domain') + ' pages anything' +
     (pages === null ? '' : ' (' + fmtCount(pages) + ' page' + (pages === 1 ? '' : 's') + ')') +
-    '. Each answer numbers the pages it read: press a number to open that page.';
+    '. Each answer numbers the pages it cites: press a number to open that page.';
 }
 
 export function emptyStateHtml(o) {

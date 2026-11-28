@@ -140,9 +140,9 @@ section('§0 the "What was read" record');
 section('§1 the page\'s words (views/chat/model.js)');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const base = { domainName: 'Articles', modelLabel: 'Flash Lite 3.5', price: 0.0021, style: 'balanced', project: null };
-  ok(M.quietLineText(base) === 'Answers from your Articles pages · runs on Flash Lite 3.5 · about $0.0021 an answer',
-    '★ the mockup\'s quiet line, from real inputs', M.quietLineText(base));
+  const base = { domainName: 'Articles', modelLabel: 'Flash Lite 3.5', price: { low: 0.00105, high: 0.0086 }, style: 'balanced', project: null };
+  ok(M.quietLineText(base) === 'Answers from your Articles pages · runs on Flash Lite 3.5 · about $0.001–$0.009 an answer',
+    '★ the mockup\'s quiet line, from real inputs — a RANGE (v4.5.0 fix round, audit M1)', M.quietLineText(base));
   ok(!/token/i.test(M.quietLineText(base)), 'no tokens in Simple\'s line');
   ok(M.quietLineText({ ...base, modelPicked: true }).includes('runs on Flash Lite 3.5, your pick'), '★ a model picked in Pro is STATED (D1)');
   ok(M.quietLineText({ ...base, style: 'comprehensive' }).endsWith(' · answers Long'), '★ a non-default length is stated ("answers Long")');
@@ -152,20 +152,23 @@ section('§1 the page\'s words (views/chat/model.js)');
   ok(M.quietLineText({ ...base, price: 'free' }).includes(' · free'), 'a free model says "free"');
   ok(!/about|\$/.test(M.quietLineText({ ...base, price: null })), 'an unpublished price says no figure — never "$0"');
   ok(M.quietLineText({ ...base, noModel: true }) === 'Answers from your Articles pages · add an AI key in Settings to ask', 'with no key, the line says what to do');
-  const t = M.TYPICAL_ANSWER_TOKENS;
-  ok(Math.abs(M.typicalAnswerUsd({ input: 0.3, output: 2.5 }) - (t.input * 0.3 + t.output * 2.5) / 1e6) < 1e-12,
-    'the typical price is the catalogue rates × the stated typical answer (15,000 in, 600 out)');
-  ok(M.typicalAnswerUsd({ free: true }) === 'free' && M.typicalAnswerUsd({ input: -1, output: 1 }) === null && M.typicalAnswerUsd(null) === null,
-    'free, a bad rate and no entry are told apart');
+  // The typical-price RANGE is scripts/test-chat-fix-v450.js §M1's subject
+  // (the pricer, the tier, the rounding); here only its shape in the line.
+  ok(M.quietLineText({ ...base, price: { low: 0.002, high: 0.002 } }).endsWith(' · about $0.002 an answer'), 'both ends alike: one figure');
+  ok(M.typicalAnswerRange({ free: true }, () => 1) === 'free' && M.typicalAnswerRange(null, () => 1) === null && M.typicalAnswerRange({ input: 1, output: 1 }, () => null) === null,
+    'free, no entry and an unpriceable model are told apart');
   const rows = M.readRows({ intent: 'decision', pages: 23, pageChars: 41203, pageBudget: 60000, digests: 2, cataloguePages: 312, catalogueChars: 9000, catalogueBudget: 12000, catalogueCut: true });
   ok(rows[0].what === 'Page text · asked as a decision · 2 long pages in part' && rows[0].ofBudget === '69% of 60,000', 'page text: intent in words, digests, % of the 60,000 budget', JSON.stringify(rows[0]));
   ok(rows[1].what === 'Catalogue of titles · cut at its budget' && rows[1].ofBudget === '75% of 12,000', 'catalogue: % of the 12,000 budget, and a cut said', JSON.stringify(rows[1]));
   ok(M.readRows(null) === null && M.readRows({ intent: 'x' }) === null, 'an answer with no record has no rows (nothing invented)');
   ok(M.budgetPercent(1, 60000) === 1 && M.budgetPercent(0, 60000) === 0, 'a non-zero part is never "0%"');
-  ok(/^Read 19 matching pages; not every matching page fit the reading budget\./.test(M.readLimitedSentence({ budgetLimited: true, pages: 19 })), 'the budget sentence names the pages read');
+  ok(/^Read 19 pages\. A page that matched this question better than one of those did not fit the reading budget, so this answer was written without it\.$/.test(M.readLimitedSentence({ budgetLimited: true, budgetNotable: true, pages: 19 })),
+    'the budget sentence names the pages read and says what the budget cost (audit M2)', M.readLimitedSentence({ budgetLimited: true, budgetNotable: true, pages: 19 }));
   ok(M.readLimitedSentence({ budgetLimited: false, pages: 3 }) === '', '…and is silent when everything fit');
+  ok(M.readLimitedSentence({ budgetLimited: true, budgetNotable: false, pages: 19 }) === '', '★ …and when only lower-ranked pages were left out (audit M2: no notice on nearly every answer)');
   const s = M.proHeadSentence({ questions: 2, answers: 2, lastRead: { pages: 23 }, conversationId: 'a41f9e', project: 'my-app', startedAge: 'started 5 min ago', tokensText: '≈2.1k' });
-  ok(s === '23 pages read · 2 questions · 2 answers · project my-app · started 5 min ago · conversation a41f… · ≈2.1k tokens of conversation go with the next question', 'Pro\'s head sentence', s);
+  ok(s === '2 questions and 2 answers, started 5 min ago; the last answer read 23 pages for project my-app. About 2.1k tokens of conversation go with the next question (id a41f…).',
+    'Pro\'s head, in sentences (v4.5.0 fix round, audit minor 6)', s);
   ok(M.turnCountsText(1, 0) === '1 question · no answers yet', '"no answers yet"');
 }
 
@@ -208,7 +211,7 @@ const COMPILE_OUT = new Function('escapeHtml', 'formatUsdHonest', 'renderSpent',
 const TRUNC_NOTE = '\n\n_[⚠ This answer was cut off because it reached the response length limit (16384 tokens). Ask a more specific or narrower question to see the rest.]_';
 const USAGE = { inputTokens: 14280, outputTokens: 310, cachedReadTokens: 9900, cacheWriteTokens: 0 };
 const PRICED = { free: false, inPerM: 0.3, outPerM: 2.5, costUsd: 0.0021, at: '2026-11-28T10:00:00.000Z' };
-const READ = { intent: 'synthesis', pages: 19, pageChars: 58628, pageBudget: 60000, maxPages: 50, digests: 0, budgetLimited: true, cataloguePages: 80, catalogueChars: 2539, catalogueBudget: 12000, catalogueCut: false };
+const READ = { intent: 'synthesis', pages: 19, pageChars: 58628, pageBudget: 60000, maxPages: 50, digests: 0, budgetLimited: true, budgetNotable: true, cataloguePages: 80, catalogueChars: 2539, catalogueBudget: 12000, catalogueCut: false };
 const ANSWER = 'Two machines [source: entities/analytical-engine.md] and [source: concepts/punched-card.md].';
 const FIXTURE = [
   { role: 'user', content: 'How did it read its program?' },
@@ -241,7 +244,7 @@ section('§2 NEVER-HIDE over the REAL thread paint, both modes');
   ok(/Gemini is having problems on its side right now/.test(sw) && /The stub provider is down/.test(sw), '★ Simple: a provider error, in full, with its detail');
   ok(/One page was renamed to match an existing one\./.test(sw) && /Spent \$0\.0040/.test(sw), '★ Simple: Save to wiki\'s outcome, its warning and its spend');
   ok(/cannot be compiled/.test(sw), '★ Simple: Save to wiki\'s refusal');
-  ok(/Some matching pages did not fit this answer/.test(sw) && /Read 19 matching pages/.test(sw), '★ Simple: a budget-limited retrieval is said');
+  ok(/A matching page did not fit this answer/.test(sw) && /Read 19 pages\. A page that matched this question better/.test(sw), '★ Simple: a budget that cost this answer a page is said');
   ok((simple.match(/data-copy-msg="\d+"[^>]*aria-label="Copy answer"/g) || []).length === 4, 'Simple: Copy on every answer');
   ok((simple.match(/data-reask="\d+"/g) || []).length === 5, 'Simple: Ask again on every answer and on the failure');
   ok((simple.match(/data-source-n="\d"/g) || []).length === 4 && /class="page-chip-label">Analytical Engine</.test(simple), 'Simple: sources as page-title chips');
@@ -303,7 +306,8 @@ function paintMain(over = {}, pro = false) {
   const s = paintMain({}, false);
   const p = paintMain({}, true);
   ok(/class="kit-op-title">How do retries usually fail\?</.test(s) && /<span>Articles<\/span>/.test(s), 'Simple: the title and the domain');
-  ok(!/kit-op-status/.test(s) && /class="kit-op-status">19 pages read · 1 question · 1 answer/.test(p), '★ Pro adds the ONE sentence (counts, about, token estimate)');
+  ok(!/kit-op-status/.test(s) && /class="kit-op-status">1 question and 1 answer[^<]*; the last answer read 19 pages\. About [^<]+ tokens of conversation go with the next question \(id conv…\)\.</.test(p),
+    '★ Pro adds its status in SENTENCES (counts, about, token estimate; audit minor 6)', (/class="kit-op-status">[^<]*/.exec(p) || [''])[0]);
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -317,20 +321,20 @@ function composer(over = {}) {
     offerable: OFFERABLE, availableProviders: ['gemini'], models: { gemini: 'gemini-3.5-flash-lite' },
   }, over);
   const D = DEPS.simple;
-  return new Function('escapeHtml', 'icon', 'state', 'quietLineHtml', 'quietLineText', 'typicalAnswerUsd', 'resolveChatModel',
+  return new Function('escapeHtml', 'icon', 'state', 'quietLineHtml', 'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel',
     'modelDisplayLabel', 'providerDisplayLabel',
     ['composerPrimaryButtonHtml', 'nextAnswerModel', 'composerQuietText', 'renderComposerHtml'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn { renderComposerHtml, composerQuietText, nextAnswerModel };')(
-    esc, icon, state, P.quietLineHtml, M.quietLineText, M.typicalAnswerUsd, D.lifted.resolveChatModel, D.lifted.modelDisplayLabel, (p) => p);
+    esc, icon, state, P.quietLineHtml, M.quietLineText, M.typicalAnswerRange, D.lifted.messageCostUsd, D.lifted.resolveChatModel, D.lifted.modelDisplayLabel, (p) => p);
 }
 {
   const c = composer();
   const html = c.renderComposerHtml({ slug: 'articles', displayName: 'Articles' });
   ok(/id="chat-input"/.test(html) && /id="chat-send-btn"/.test(html) && /id="chat-composer-pickers"/.test(html), 'the text box, Send and the picker host');
-  ok(/<p class="chp-quiet" id="chat-quiet-line">Answers from your Articles pages · runs on Flash Lite 3\.5 · about \$0\.0060 an answer<\/p>/.test(html),
+  ok(/<p class="chp-quiet" id="chat-quiet-line">Answers from your Articles pages · runs on Flash Lite 3\.5 · about \$0\.001–\$0\.009 an answer<\/p>/.test(html),
     '★ the quiet line under the composer, from the REAL model resolution', html.slice(html.indexOf('chp-quiet') - 10));
   ok(!/cost varies with response length/.test(html), 'the old hint is gone');
-  ok(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).composerQuietText() === 'Answers from your Articles pages · runs on Flash 3.7, your pick · about $0.01 an answer',
+  ok(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).composerQuietText() === 'Answers from your Articles pages · runs on Flash 3.7, your pick · about $0.002–$0.019 an answer',
     '★ a model picked in Pro is said in Simple, with ITS price');
   ok(composer({ responseStyle: 'comprehensive', activeProject: 'my-app' }).composerQuietText().endsWith('· answers Long · scoped to project my-app'),
     '★ length and project scope set in Pro are said in Simple');
@@ -393,7 +397,7 @@ section('§6 the empty state');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const html = paintThread([], false);
-  ok(/<p class="chp-empty-lede" id="chat-empty-lede">Ask your Articles pages anything \(23 pages\)\. Each answer numbers the pages it read: press a number to open that page\.<\/p>/.test(html),
+  ok(/<p class="chp-empty-lede" id="chat-empty-lede">Ask your Articles pages anything \(23 pages\)\. Each answer numbers the pages it cites: press a number to open that page\.<\/p>/.test(html),
     '★ ONE sentence, with the domain and its live page count', html);
   ok(/data-chat-example="What are the main ideas in my Articles pages\?"/.test(html), '★ an example question that fills the composer');
   ok(html === paintThread([], true), 'the same in both modes');
@@ -472,7 +476,8 @@ section('§9 THE KIT GUARD — the page\'s own classes are layout only');
   ok(odd.length === 0, 'the rendered page uses only kit, chp- layout, button, answer and the view\'s own message classes (' + classes.length + ' checked)', odd.join(', '));
   ok(/from '\.\.\/\.\.\/shared\/(object-page|table|notice|tabs)\.js'/.test(page), 'page.js composes the kit\'s parts (page anatomy, table, notice, segmented)');
   const usdOk = !/toFixed\(/.test(page + model) || /secondsText/.test(page);
-  ok(usdOk && /formatUsdHonest/.test(model) && /fmtCount/.test(page), 'every figure goes through shared/format.js / format-usd.js (the one toFixed is the seconds figure)');
+  ok(usdOk && /formatUsdTypical/.test(model) && /from '\.\.\/\.\.\/shared\/format-usd\.js'/.test(model) && /fmtCount/.test(page),
+    'every figure goes through shared/format.js / format-usd.js (the one toFixed is the seconds figure)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -488,7 +493,7 @@ section('§10 the Pro switch keeps the draft and never leaves focus on <body>');
       getElementById: (id) => (id === 'chat-input' ? ta : id === 'view-root' ? { contains: () => focusInView } : (id === focusedId && !doc.removed ? other : null)) };
     let painted = 0;
     new Function('document', 'isCurrentMount', 'closeAllListboxes', 'renderShell', 'autosize',
-      extract(CHAT, 'onChatProChange') + '\nreturn onChatProChange;')(
+      extract(CHAT, 'onChatProChange') + '\n' + extract(CHAT, 'renderShellKeepingComposer') + '\nreturn onChatProChange;')(
       doc, () => true, () => {}, () => {
         painted++;
         // A repaint replaces the text box and drops focus to <body>.
@@ -563,7 +568,7 @@ section('§10c a background paint never closes an open menu; it waits');
   ok(/if \(isListboxOpen\(\)\) \{ paintWhenNoMenu\(token, 'project'/.test(proj) && !/closeAllListboxes\(\)/.test(proj),
     '★ the background project refresh waits too; it never closes the menu');
   const send = stripJs(extract(CHAT, 'sendCurrentMessage'));
-  ok(/paintWhenNoMenu\(shellToken, 'shell', \(\) => renderShell\(shellToken\)\)/.test(send) && /loadConversationList\(here\(\), \{ sidebarOnly: true, q: state\.searchQuery \}\)/.test(send),
+  ok(/paintWhenNoMenu\(shellToken, 'shell', \(\) => renderShellKeepingComposer\(shellToken\)\)/.test(send) && /loadConversationList\(here\(\), \{ sidebarOnly: true, q: state\.searchQuery \}\)/.test(send),
     '★ a new conversation\'s first answer repaints through the wait (an answer landing is a background paint)');
 }
 

@@ -60,7 +60,7 @@ import { fmtSize, fmtTokens } from '../shared/format.js';
 import { isPro, onProChange } from '../shared/pro.js';
 import { wireSegmented } from '../shared/tabs.js';
 import {
-  quietLineText, typicalAnswerUsd, proHeadSentence, exampleQuestion,
+  quietLineText, typicalAnswerRange, proHeadSentence, exampleQuestion,
 } from './chat/model.js';
 import {
   chatHeadHtml, answerFootHtml, readTableHtml, readNoticeHtml, quietLineHtml,
@@ -595,6 +595,19 @@ let stopProWatch = null;
 function onChatProChange(mountToken) {
   if (!isCurrentMount(mountToken)) return;
   closeAllListboxes();
+  renderShellKeepingComposer(mountToken);
+}
+
+/**
+ * renderShell, keeping what the person has in hand: the draft in the
+ * composer, its caret, and the focused control (by id; else the composer
+ * when focus was anywhere in the view). The Pro switch uses it, and so does
+ * the deferred full repaint after a new conversation's first answer lands
+ * (audit M3: that paint ran up to 700 ms after the menu closed and wiped a
+ * follow-up the user had started typing, dropping focus to <body>).
+ */
+function renderShellKeepingComposer(mountToken) {
+  if (!isCurrentMount(mountToken)) return;
   const ta = document.getElementById('chat-input');
   const draft = ta ? ta.value : null;
   const caret = ta && typeof ta.selectionStart === 'number' ? [ta.selectionStart, ta.selectionEnd] : null;
@@ -1532,6 +1545,7 @@ async function deleteConversationRow(id, title, domain, mountToken) {
       if (state.activeConversationId === id && state.activeDomain === dom) {
         state.activeConversationId = null;
         state.thread = [];
+        state.cancelNotice = null;   // it belonged to the thread just deleted (audit minor 8)
         await loadConversationList(mountToken, { autoSelectMostRecent: false, q: state.searchQuery });
         return;
       }
@@ -1635,6 +1649,7 @@ async function deleteSelectedConversations(mountToken) {
       if (activeKey && rows.some(c => convKey(c.domain || state.activeDomain, c.id) === activeKey) && !failed.includes(activeKey)) {
         state.activeConversationId = null;
         state.thread = [];
+        state.cancelNotice = null;   // it belonged to a thread just deleted (audit minor 8)
         closedActiveThread = true;
       }
       state.bulkNotice = failed.length === 0
@@ -1946,7 +1961,7 @@ async function sendCurrentMessage() {
       // The thread itself never holds a menu, so the answer is painted now;
       // only the full repaint (head and composer) waits for an open menu.
       renderThreadOnly(shellToken);
-      paintWhenNoMenu(shellToken, 'shell', () => renderShell(shellToken));
+      paintWhenNoMenu(shellToken, 'shell', () => renderShellKeepingComposer(shellToken));
     } else {
       // THE FIX: this branch used to re-render the sidebar from the SAME
       // state.conversations array that was already on screen, so the row's
@@ -2068,9 +2083,7 @@ async function sendCurrentMessage() {
       // v4.5.0: the turn's end gives focus back to the composer ONLY when it
       // is still the user's place (the composer, Send/Stop, or <body>) — an
       // answer landing never takes focus from an open menu or another field.
-      const at = document.activeElement;
-      const composerEl = document.getElementById('chat-composer');
-      if (!isListboxOpen() && (!at || at === document.body || (composerEl && composerEl.contains(at)))) focusComposer();
+      returnFocusAtTurnEnd();
     }
   }
 }
@@ -2443,7 +2456,7 @@ function buildCompileConfirmCopy(est, domain, convTitle, estimateError, opts) {
         message,
         confirmLabel: 'Save to wiki',
         detail:
-          `The cost could not be estimated, so this compile will spend an unknown amount at your ` +
+          `The cost could not be estimated, so saving to your wiki will spend an unknown amount at your ` +
           `provider's rate. ${where} ${reason}`,
       };
     }
@@ -2452,7 +2465,7 @@ function buildCompileConfirmCopy(est, domain, convTitle, estimateError, opts) {
       message,
       confirmLabel: 'Save to wiki',
       detail:
-        `The cost could not be estimated (${reason}), so this compile will ` +
+        `The cost could not be estimated (${reason}), so saving to your wiki will ` +
         `spend an unknown amount at your provider's rate. ${where}`,
     };
   }
@@ -2470,11 +2483,11 @@ function buildCompileConfirmCopy(est, domain, convTitle, estimateError, opts) {
       ? `Estimated cost ${lo} – ${hi} on ${model}.`
       : `Estimated cost about ${lo} on ${model}.`;
   } else if (e.costUnknown === 'free-model') {
-    cost = `${model} is free to use, so this compile will not cost anything.`;
+    cost = `${model} is free to use, so saving to your wiki will not cost anything.`;
   } else if (e.costUnknown === 'no-provider') {
-    cost = 'No AI provider is configured, so there is no cost to estimate — and nothing to compile with. Add a Gemini, Anthropic or OpenRouter key in Settings › Providers & keys first.';
+    cost = 'No AI provider is configured, so there is no cost to estimate — and nothing to save to your wiki with. Add a Gemini, Anthropic or OpenRouter key in Settings › Providers & keys first.';
   } else {
-    cost = `No published price is on file for ${model}, so the cost cannot be shown in dollars. Your provider will still bill this compile at their rate.`;
+    cost = `No published price is on file for ${model}, so the cost cannot be shown in dollars. Your provider will still bill this save at their rate.`;
   }
 
   // The honesty clause is attached to the RANGE, not to every branch: it
@@ -2730,7 +2743,7 @@ async function startCompile() {
   if (est && est.compilable === false) {
     const shown = pushCompileCard(
       '<div class="chat-compile-refused">' + icon('alertCircle', 14) + ' ' +
-      escapeHtml(est.refusal || 'This conversation cannot be compiled.') + '</div>',
+      escapeHtml(est.refusal || 'This conversation cannot be saved to your wiki.') + '</div>',
       convId, domain);
     if (!shown) console.warn('[next/chat] compile refusal arrived after the user navigated away — card not shown');
     focusOffBody('#chat-compile-btn', '#chat-input');
@@ -2867,7 +2880,7 @@ async function runCompile() {
       // message says so in words, with the status as the detail.
       let j = null;
       try { j = await res.json(); } catch { /* non-JSON body — keep the generic message */ }
-      throw errorFromResponse(res, j, 'The compile could not start.');
+      throw errorFromResponse(res, j, 'Save to wiki could not start.');
     }
     if (!res.body) throw new Error('Streaming is not supported by this browser.');
 
@@ -2901,7 +2914,7 @@ async function runCompile() {
 
     if (errored) {
       // v3.99.2: the frame's technical detail and code travel with the sentence.
-      const e = new Error(typeof errored.message === 'string' && errored.message ? errored.message : 'The compile did not finish.');
+      const e = new Error(typeof errored.message === 'string' && errored.message ? errored.message : 'Save to wiki did not finish.');
       if (typeof errored.detail === 'string' && errored.detail) e.detail = errored.detail;
       if (typeof errored.code === 'string' && errored.code) e.code = errored.code;
       throw e;
@@ -2911,7 +2924,7 @@ async function runCompile() {
       renderCompileOutcome('<div class="chat-compile-refused">' + icon('alertCircle', 14) + ' ' + escapeHtml(refused) + '</div>');
       return;
     }
-    if (!final) throw new Error('The compile finished with no result.');
+    if (!final) throw new Error('Save to wiki finished with no result.');
 
     const changes = Array.isArray(final.changes) ? final.changes : [];
     const warnings = Array.isArray(final.warnings) ? final.warnings : [];
@@ -2996,12 +3009,31 @@ function focusComposer() {
 }
 
 /**
+ * A turn's end gives focus back to the composer ONLY when it is still the
+ * user's place (the composer, Send/Stop, or <body>): an answer landing never
+ * takes focus from an open menu, the search field or a row. Pinned by
+ * scripts/test-chat-fix-v450.js (a mutation that always focuses goes red).
+ */
+function returnFocusAtTurnEnd() {
+  const at = document.activeElement;
+  const composerEl = document.getElementById('chat-composer');
+  if (!isListboxOpen() && (!at || at === document.body || (composerEl && composerEl.contains(at)))) focusComposer();
+}
+
+/**
  * NEVER ON <body> (v4.5.0, CONTRACT-chat-v4). After a press's outcome — a
  * confirm closed, a row deleted, a save finished — the control that had focus
  * may be gone (repainted) or disabled, and the browser drops focus to <body>.
  * This puts it on the first of `selectors` that exists and can take it; it
  * does nothing when focus is already somewhere real (the user moved on).
  */
+/** The list row of one conversation, as a selector (ids are UUIDs; escaped anyway). */
+function convRowSelector(id) {
+  const v = String(id == null ? '' : id);
+  const q = typeof CSS !== 'undefined' && CSS && typeof CSS.escape === 'function' ? CSS.escape(v) : v.replace(/["\\]/g, '');
+  return '.chat-conv-pane [data-conv-select="' + q + '"]';
+}
+
 function focusOffBody(...selectors) {
   if (typeof document === 'undefined') return;
   const a = document.activeElement;
@@ -3199,7 +3231,9 @@ function wirePane(root) {
   wireConversationPane(root, {
     // `myMountToken` is read HERE, at the moment a real user event fires —
     // this node can only receive one while its own mount is live.
-    onOpen: (id, domain) => selectConversation(id, myMountToken, { domain }).catch(reportAsyncActionFailure),
+    onOpen: (id, domain) => selectConversation(id, myMountToken, { domain })
+      .then(() => focusOffBody(convRowSelector(id), '#chat-input', '#chat-new-btn'))
+      .catch(reportAsyncActionFailure),
     onDelete: (id, domain, title) => deleteConversationRow(id, title, domain, myMountToken).catch(reportAsyncActionFailure),
     onToggle: (key, on) => {
       const want = on === null ? !state.selectedConvKeys.has(key) : on;
@@ -6665,9 +6699,15 @@ function answerMetaHtml(m, ctx, index, pro, controls) {
         '</div>'
       : '');
   const k = controls || {};
+  // Simple names the model only when it is not the one the quiet line names
+  // and no notice above already named it (audit M4: a fallback, reopened,
+  // was invisible in Simple; the live-only notice needs `expectedModel`).
+  const answeredBy = !pro && !notice && !!d.usedModel && typeof c.quietModelId === 'string' && !!c.quietModelId &&
+    d.usedModel !== c.quietModelId ? d.label : '';
   const foot = answerFootHtml({
     pro: !!pro,
     costHtml: assistantCostHtml(m, ctx, index).replace(/^ · /, ''),
+    answeredBy,
     modelLabel: d.label,
     usage: messageUsageTokens(m),
     elapsedMs: m && typeof m.elapsedMs === 'number' ? m.elapsedMs : null,
@@ -7044,6 +7084,31 @@ function selectChatModel(id, preferProvider) {
   return true;
 }
 
+/**
+ * The composer's model pick as it stands, and putting it back — for Simple's
+ * Ask again (audit minor 4). The re-ask reads the pick SYNCHRONOUSLY when it
+ * sends (sendCurrentMessage, before its first await), so restoring right
+ * after leaves that one question on the picked model and nothing remembered.
+ */
+function snapshotChatModel() {
+  const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  return {
+    chatModel: state.chatModel, modelProvider: state.modelProvider,
+    modelRecents: Array.isArray(state.modelRecents) ? state.modelRecents.slice() : state.modelRecents,
+    ls: { [LS_MODEL]: read(LS_MODEL), [LS_PROVIDER]: read(LS_PROVIDER), [LS_MODEL_RECENTS]: read(LS_MODEL_RECENTS) },
+  };
+}
+function restoreChatModel(snap) {
+  if (!snap) return;
+  state.chatModel = snap.chatModel;
+  state.modelProvider = snap.modelProvider;
+  state.modelRecents = snap.modelRecents;
+  for (const [k, v] of Object.entries(snap.ls)) {
+    try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* ignore */ }
+  }
+  renderComposerPickers();
+}
+
 /** Star/unstar, persisted. Pure logic in `toggleStar`; this is the state half. */
 function toggleChatModelStar(id) {
   state.modelStarred = toggleStar(state.modelStarred, id, MAX_STARRED);
@@ -7126,12 +7191,21 @@ function composerQuietText() {
   const row = next.id ? resolveChatModel(next.id, state.offerable, state.availableProviders, next.provider || undefined) : null;
   const fellFrom = !next.picked && state.buildFellBackFrom && state.buildFellBackFrom !== next.id
     ? modelDisplayLabel(state.buildFellBackFrom, state.offerable, state.availableProviders) : '';
+  // The model this line NAMES, kept for the thread paint (audit M4): in
+  // Simple an answer whose model differs from it names its own model on its
+  // foot line, so a fallback stays visible after the conversation is reopened.
+  state.quietModelId = next.id || null;
   return quietLineText({
     domainName: d ? (d.displayName || d.slug) : '',
     noModel,
     modelLabel: next.label + (fellFrom ? ' (' + fellFrom + ' is not available)' : ''),
     modelPicked: next.picked,
-    price: row && row.entry ? typicalAnswerUsd(row.entry) : null,
+    // A RANGE (audit M1), priced by the app's own tier-aware formula for one
+    // answer (messageCostUsd), never a flat rate read off the entry.
+    price: row && row.entry
+      ? typicalAnswerRange(row.entry, (usage) => messageCostUsd({ model: row.entry.id, usage },
+        { offerable: state.offerable, availableProviders: state.availableProviders }))
+      : null,
     style: state.responseStyle,
     project: state.activeProject || null,
   });
@@ -7240,8 +7314,8 @@ function renderDomainPickerHtml() {
 // buttons with native focus and a native tab order.
 //
 // ── AND IT IS ONE SURFACE, TWO MODES ─────────────────────────────────────
-// `pick` changes the composer's model. `reask` changes it AND immediately
-// re-asks one question with it. The alternative was mounting a listbox per
+// `pick` changes the composer's model. `reask` re-asks one question with the
+// model picked and then puts the composer's model back (v4.5.0 fix round). The alternative was mounting a listbox per
 // assistant message, which on a long thread is dozens of live rAF loops and
 // dozens of <body> menus for a control almost none of which will be used.
 //
@@ -7268,9 +7342,15 @@ function closeBrowseDialog() {
   // have been replaced by a repaint while the dialog was up (a composer pick
   // re-renders the trigger; a send re-renders the whole thread). The v3.8.0
   // pattern that views/onboarding.js established.
-  if (restoreFocusTo) {
-    const el = document.getElementById(restoreFocusTo);
-    if (el) { try { el.focus(); } catch { /* detached */ } }
+  // v4.5.0 fix round (audit minor 1): the id may name a control this mode
+  // does not draw (Simple has no Model picker), so the composer is the
+  // fallback — focus never stays on <body>.
+  for (const id of [restoreFocusTo, 'chat-input']) {
+    const el = id ? document.getElementById(id) : null;
+    if (el && !el.disabled && typeof el.focus === 'function') {
+      try { el.focus(); } catch { /* detached */ }
+      if (document.activeElement === el) break;
+    }
   }
 }
 
@@ -7416,7 +7496,7 @@ function openBrowseDialog(opts) {
       '<div class="chat-browse-head">' +
         '<div>' +
           '<h2 class="chat-browse-title" id="' + titleId + '" tabindex="-1">' +
-            (reask ? 'Ask again with another model' : 'Choose a model') +
+            (reask ? 'Ask again' : 'Choose a model') +
           '</h2>' +
           '<div class="chat-browse-sub">' +
             (reask
@@ -7595,9 +7675,15 @@ function openBrowseDialog(opts) {
       const mode = browseUi.mode;
       const messageIndex = browseUi.messageIndex;
       const question = browseUi.question;
+      // v4.5.0 fix round (audit minor 4): Ask again asks THIS question on the
+      // model picked and leaves the composer's model as it was. In Simple there
+      // is no Model picker to undo a remembered pick with, and one rule in both
+      // modes keeps the task code free of a mode branch (test-chat-page §8).
+      const once = mode === 'reask' ? snapshotChatModel() : null;
       if (!selectChatModel(id, provider)) return;   // refused: unkeyed provider, stale id
       closeBrowseDialog();
       if (mode === 'reask') reaskMessage(messageIndex, question);
+      if (once) restoreChatModel(once);
     }
   });
 }
@@ -7940,6 +8026,12 @@ function renderComposerBusy(busy, token) {
   if (!isCurrentMount(token)) return;
   const sendBtn = document.getElementById('chat-send-btn');
   const ta = document.getElementById('chat-input');
+  // v4.5.0 fix round (audit minor 1): the busy paint disables the textarea
+  // and replaces the button, and either drops a focused control's focus to
+  // <body>. When focus was in the composer it lands on the new Stop button
+  // (busy) and back in the textarea (idle) — never on <body>.
+  const at = typeof document.activeElement !== 'undefined' ? document.activeElement : null;
+  const hadComposerFocus = !!at && (at === ta || at === sendBtn);
   if (sendBtn) {
     // NEVER disabled now. It used to be `disabled = busy` with a spinner inside,
     // which is the state this change exists to remove: a turn that can run for
@@ -7956,6 +8048,10 @@ function renderComposerBusy(busy, token) {
     wireComposerPrimaryButton();
   }
   if (ta) ta.disabled = busy;
+  if (hadComposerFocus) {
+    const back = busy ? document.getElementById('chat-send-btn') : ta;
+    if (back && typeof back.focus === 'function') { try { back.focus(); } catch { /* detached */ } }
+  }
 }
 
 // H1 fix: reaches into #chat-thread directly, bypassing setMain()'s guard —
@@ -8030,6 +8126,10 @@ function renderThreadOnly(token, opts) {
     // contain. Here the "leak" is a stale label, and §10.1/§10.2 assert it
     // does not happen while the material for it is sitting in the argument.
     chatModel: state.chatModel,
+    // The model the quiet line names (composerQuietText): in Simple an answer
+    // by ANOTHER model says which on its foot line (audit M4). Not the pick:
+    // it is only compared, never used to label an answer.
+    quietModelId: typeof state.quietModelId === 'string' && state.quietModelId ? state.quietModelId : null,
   };
 
   answerSources.clear();
@@ -8172,6 +8272,8 @@ function renderThreadOnly(token, opts) {
         // button: by the time the dialog closes the thread has usually been
         // rebuilt by the re-ask itself, so this button's element is gone. The
         // trigger is stable and is the control that now reflects the choice.
+        // In Simple there is no Model picker: closeBrowseDialog falls back to
+        // the composer, so focus never lands on <body> (audit minor 1).
         restoreFocusTo: 'chat-model-lb',
       });
     });

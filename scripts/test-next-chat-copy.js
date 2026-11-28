@@ -471,8 +471,11 @@ function renderThread(thread, over = {}) {
     '§5b SOURCE: the control is pinned to the right of the message block');
   ok(/position:\s*relative/.test(cssBody('.chat-msg')),
     '§5b SOURCE: …inside .chat-msg, which is its containing block');
-  ok(/padding-right/.test(cssBody('.chat-msg-eyebrow')),
-    '§5b SOURCE: the eyebrow reserves its lane, so a long model label cannot run under it');
+  // v4.5.0 fix round: `.chat-msg-eyebrow` is gone (dead since v4.5.0's foot
+  // line; orchestrator's screen review item 3). The lane it reserved is moot:
+  // the answer's copy is a word on the foot line, in the flow.
+  ok(!/\.chat-msg-eyebrow\s*\{/.test(stripCssComments(chatCss)),
+    '§5b SOURCE: the retired eyebrow rule is gone (the copy control lives on the foot line)');
   ok(/color:\s*var\(--text-3\)/.test(btn),
     '§5b SOURCE: it is visible at REST in the eyebrow\'s own ink — not hover-only (v3.16.1)');
 

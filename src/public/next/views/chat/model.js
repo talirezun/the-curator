@@ -14,7 +14,7 @@
 // see.
 
 import { fmtCount } from '../../shared/format.js';
-import { formatUsdHonest } from '../../shared/format-usd.js';
+import { formatUsdTypical } from '../../shared/format-usd.js';
 
 /** The answer lengths, in the Length picker's order, and their words. The
  *  stored values are the server's `responseStyle` names (unchanged). */
@@ -23,33 +23,68 @@ export const STYLE_WORDS = Object.freeze({ concise: 'Short', balanced: 'Balanced
 export const DEFAULT_STYLE = 'balanced';
 
 /**
- * A TYPICAL ANSWER, for the quiet line's "about $x an answer" — never a bill.
- * The prompt is bounded by the retrieval's fixed budgets (60,000 characters of
- * page text, 12,000 of catalogue, plus the domain schema and the recent
- * conversation): about 18,000 tokens when the budget is full, less on a small
- * domain. 15,000 in is the middle of the measured range; 600 out is a
- * Balanced answer of a few paragraphs. Every answer then states what it
- * really cost, priced at answer time.
+ * A TYPICAL ANSWER, for the quiet line's "about $x–$y an answer" — never a bill.
+ *
+ * A RANGE, because one figure is wrong both ways (v4.5.0 audit M1). What an
+ * answer sends grows with the wiki and the conversation. The prompt
+ * (buildPrompt + the domain schema) as the v4.5.0 audit counted it:
+ *
+ *   wiki          first question   after 5 turns   after 10 turns
+ *   6 pages       ~0.7k tokens     ~4.4k           ~8.1k
+ *   23 pages      ~3.6–4.1k        ~7.3k           ~10.9k
+ *   600 pages     ~18–21k          ~22k            ~26k   (budgets full)
+ *
+ * So the LOW end is a short answer on a small wiki (1,000 in, 300 out) and
+ * the HIGH end a Balanced answer with the reading budgets full (22,000 in,
+ * 800 out). These are stated assumptions, not a measurement of the user's
+ * wiki. Output is a FLOOR on a thinking model (its hidden reasoning bills as
+ * output). Every answer then states what it really cost, priced at answer
+ * time.
  */
-export const TYPICAL_ANSWER_TOKENS = Object.freeze({ input: 15000, output: 600 });
+export const TYPICAL_ANSWER_RANGE = Object.freeze({
+  low: Object.freeze({ inputTokens: 1000, outputTokens: 300 }),
+  high: Object.freeze({ inputTokens: 22000, outputTokens: 800 }),
+});
 
 /**
- * What a typical answer costs on a model catalogue entry
- * ({ free?, input, output } in USD per 1M tokens): a number, 'free', or null
- * when the price is not published.
+ * What a typical answer costs, as a range: `{ low, high }` in USD, 'free', or
+ * null when the price is not published.
+ *
+ *   entry  the model's catalogue entry ({ free?, input, output, … })
+ *   price  THE APP'S OWN PRICER for one answer's usage on that model
+ *          (views/chat.js passes messageCostUsd: the client's mirror of
+ *          llm.js priceUsageUsd, which prices a TIERED model at the tier its
+ *          own prompt falls in). No rate is read off the entry here: a tiered
+ *          model priced at a flat rate is the defect CLAUDE.md names.
  */
-export function typicalAnswerUsd(entry) {
+export function typicalAnswerRange(entry, price) {
   if (!entry || typeof entry !== 'object') return null;
   if (entry.free === true) return 'free';
-  const ok = (n) => typeof n === 'number' && Number.isFinite(n) && n >= 0;
-  if (!ok(entry.input) || !ok(entry.output)) return null;
-  return (TYPICAL_ANSWER_TOKENS.input * entry.input + TYPICAL_ANSWER_TOKENS.output * entry.output) / 1e6;
+  if (typeof price !== 'function') return null;
+  const one = (u) => {
+    const v = price({ inputTokens: u.inputTokens, outputTokens: u.outputTokens, cachedReadTokens: 0, cacheWriteTokens: 0 });
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
+  };
+  const low = one(TYPICAL_ANSWER_RANGE.low);
+  const high = one(TYPICAL_ANSWER_RANGE.high);
+  if (low === null || high === null) return null;
+  return { low: Math.min(low, high), high: Math.max(low, high) };
+}
+
+/** "about $0.0005–$0.002 an answer" (one figure when both ends read alike). */
+export function typicalRangeText(range) {
+  if (range === 'free') return 'free';
+  if (!range || typeof range !== 'object') return '';
+  const lo = formatUsdTypical(range.low);
+  const hi = formatUsdTypical(range.high);
+  if (!lo || !hi) return '';
+  return 'about ' + (lo === hi ? lo : lo + '–' + hi) + ' an answer';
 }
 
 /**
  * THE QUIET LINE under the composer, in plain words (body font, no tokens):
  *
- *   "Answers from your Articles pages · runs on Flash Lite 3.5 · about $0.002 an answer"
+ *   "Answers from your Articles pages · runs on Flash Lite 3.5 · about $0.0004–$0.009 an answer"
  *
  * plus every Pro setting that is not at its default, in words:
  *   · a model picked in Pro            → "runs on <model>, your pick"
@@ -59,7 +94,8 @@ export function typicalAnswerUsd(entry) {
  *   o.domainName   the domain the next answer reads
  *   o.modelLabel   the model the next answer runs on ('' when unknown)
  *   o.modelPicked  true when that model was picked (not the default)
- *   o.price        typicalAnswerUsd(...) for that model
+ *   o.price        typicalAnswerRange(...) for that model: { low, high },
+ *                  'free', or null (no published price: no figure is said)
  *   o.style        the answer length ('balanced' by default)
  *   o.project      the project the next answer is scoped to, or null
  *   o.noModel      true when no provider can answer (no key): says so
@@ -73,11 +109,8 @@ export function quietLineText(o) {
     return parts.join(' · ');
   }
   if (x.modelLabel) parts.push('runs on ' + x.modelLabel + (x.modelPicked ? ', your pick' : ''));
-  if (x.price === 'free') parts.push('free');
-  else if (typeof x.price === 'number') {
-    const usd = formatUsdHonest(x.price);
-    if (usd) parts.push('about ' + usd + ' an answer');
-  }
+  const priceText = typicalRangeText(x.price);
+  if (priceText) parts.push(priceText);
   const style = STYLE_ORDER.includes(x.style) ? x.style : DEFAULT_STYLE;
   if (style !== DEFAULT_STYLE) parts.push('answers ' + STYLE_WORDS[style]);
   if (typeof x.project === 'string' && x.project) parts.push('scoped to project ' + x.project);
@@ -87,11 +120,18 @@ export function quietLineText(o) {
 /** How the retrieval read the question — `read.intent` in words. */
 export const ASKED_AS = Object.freeze({ enumerate: 'a list', decision: 'a decision', synthesis: 'an explanation' });
 
-/** A part of a budget as a whole percent, never 0 for a non-zero part. */
+/**
+ * A part of a budget as a whole percent: never 0 for a non-zero part, never
+ * "100%" for a part over the budget or under it (audit minor 2: "12,043 …
+ * 100% of 12,000"). Only an exact fit reads 100%.
+ */
 export function budgetPercent(part, budget) {
   if (!(typeof part === 'number' && part >= 0) || !(typeof budget === 'number' && budget > 0)) return null;
   const p = Math.round((part / budget) * 100);
-  return part > 0 && p === 0 ? 1 : p;
+  if (part > 0 && p === 0) return 1;
+  if (part > budget && p <= 100) return 101;
+  if (part < budget && p >= 100) return 99;
+  return p;
 }
 
 /**
@@ -101,16 +141,19 @@ export function budgetPercent(part, budget) {
  * are counted in.
  */
 export function readRows(read) {
-  if (!read || typeof read !== 'object' || !ASKED_AS[read.intent]) return null;
+  if (!read || typeof read !== 'object' || typeof read.intent !== 'string' || !Object.hasOwn(ASKED_AS, read.intent)) return null;
   const num = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
   if (num(read.pages) === null || num(read.pageChars) === null || !num(read.pageBudget)
     || num(read.cataloguePages) === null || num(read.catalogueChars) === null || !num(read.catalogueBudget)) return null;
   const digests = num(read.digests) || 0;
-  return [
+  const rows = [
     {
       id: 'pages',
+      // The RAW fact stays here in Pro (audit M2): some matching page did not
+      // fit, even when it ranked below every page read (no notice for that).
       what: 'Page text · asked as ' + ASKED_AS[read.intent] +
-        (digests ? ' · ' + digests + ' long page' + (digests === 1 ? '' : 's') + ' in part' : ''),
+        (digests ? ' · ' + digests + ' long page' + (digests === 1 ? '' : 's') + ' in part' : '') +
+        (read.budgetLimited === true ? ' · some matches did not fit' : ''),
       pages: read.pages,
       chars: read.pageChars,
       ofBudget: budgetPercent(read.pageChars, read.pageBudget) + '% of ' + fmtCount(read.pageBudget),
@@ -123,18 +166,41 @@ export function readRows(read) {
       ofBudget: budgetPercent(read.catalogueChars, read.catalogueBudget) + '% of ' + fmtCount(read.catalogueBudget),
     },
   ];
+  // What the prompt carried besides the wiki (audit minor 2), when the answer
+  // recorded it: a pinned project's context and the conversation so far.
+  // Neither has a character budget of its own ("no budget").
+  const projectChars = num(read.projectChars);
+  if (projectChars) {
+    rows.push({ id: 'project', what: 'Project context', pages: '', chars: projectChars, ofBudget: 'no budget' });
+  }
+  const historyChars = num(read.historyChars);
+  const historyMessages = num(read.historyMessages);
+  if (historyChars) {
+    rows.push({
+      id: 'history',
+      what: 'Conversation so far' + (historyMessages ? ' · ' + fmtCount(historyMessages) + ' earlier message' + (historyMessages === 1 ? '' : 's') : ''),
+      pages: '', chars: historyChars, ofBudget: 'no budget',
+    });
+  }
+  return rows;
 }
 
 /**
- * The one sentence a BUDGET-LIMITED retrieval earns, in both modes (never
- * hidden): some page that matched the question did not fit the fixed reading
- * budget, so it was not read for this answer. '' otherwise.
+ * The one sentence a retrieval earns when the BUDGET COST THIS ANSWER
+ * something, in both modes (never hidden): a page left out outranked a page
+ * that was read, is the best match itself, or is the entity the question
+ * names (`budgetNotable`, src/brain/chat.js withBudgetNotable — audit M2). A
+ * left-out tail that ranked no higher than every page read says nothing here
+ * (Pro's table keeps that raw fact).
+ * '' otherwise.
  */
+export const READ_LIMITED_TITLE = 'A matching page did not fit this answer';
 export function readLimitedSentence(read) {
-  if (!read || typeof read !== 'object' || read.budgetLimited !== true) return '';
-  const n = typeof read.pages === 'number' ? read.pages : null;
-  return (n === null ? 'Not every' : 'Read ' + fmtCount(n) + ' matching page' + (n === 1 ? '' : 's') + '; not every') +
-    ' matching page fit the reading budget. A narrower question reads the rest.';
+  if (!read || typeof read !== 'object' || read.budgetNotable !== true) return '';
+  const n = typeof read.pages === 'number' && Number.isInteger(read.pages) && read.pages >= 0 ? read.pages : null;
+  return (n === null ? '' : 'Read ' + fmtCount(n) + ' page' + (n === 1 ? '' : 's') + '. ') +
+    'A page that matched this question better than ' + (n === 1 ? 'that one' : 'one of those') +
+    ' did not fit the reading budget, so this answer was written without it.';
 }
 
 /** "2 questions · 2 answers", "no answers yet" for none. */
@@ -150,31 +216,49 @@ export function shortConversationId(id) {
 }
 
 /**
- * The Pro head's ONE status sentence: the counts, about this conversation and
- * the token estimate, each a live fact. Simple has no sentence (the title and
- * the domain say where the user is).
+ * The Pro head's status, in SENTENCES (audit minor 6: it was "·" fragments,
+ * where Domains and Projects say a sentence). Each part a live fact:
+ *
+ *   "2 questions and 2 answers, started 12 min ago; the last answer read 19
+ *    pages for project my-app. About 1.2k tokens of conversation go with the
+ *    next question (id 3f2a…)."
  *
  *   o.questions, o.answers   the thread on screen
  *   o.lastRead               the last answer's `read` record, or null
  *   o.startedAge             "started 12 min ago" or ''
  *   o.conversationId         the id, or null for a new chat
  *   o.project                the project the last answer recorded, or null
- *   o.historyTokens          the estimated tokens of conversation the next
- *                            question carries, or null
- *   o.tokensText             that estimate already formatted (fmtTokens)
+ *   o.tokensText             the estimated tokens of conversation the next
+ *                            question carries, already formatted (fmtTokens)
  */
 export function proHeadSentence(o) {
   const x = o || {};
-  const parts = [];
-  if (x.lastRead && typeof x.lastRead.pages === 'number') {
-    parts.push(fmtCount(x.lastRead.pages) + ' page' + (x.lastRead.pages === 1 ? '' : 's') + ' read');
+  const first = [];
+  if (x.conversationId) {
+    const q = x.questions || 0;
+    const a = x.answers || 0;
+    first.push(q + ' question' + (q === 1 ? '' : 's') + ' and ' +
+      (a === 0 ? 'no answers yet' : a + ' answer' + (a === 1 ? '' : 's')) +
+      (x.startedAge ? ', ' + x.startedAge : ''));
   }
-  if (x.conversationId) parts.push(turnCountsText(x.questions || 0, x.answers || 0));
-  if (x.project) parts.push('project ' + x.project);
-  if (x.startedAge) parts.push(x.startedAge);
-  if (x.conversationId) parts.push('conversation ' + shortConversationId(x.conversationId));
-  if (x.tokensText) parts.push(x.tokensText + ' tokens of conversation go with the next question');
-  return parts.join(' · ');
+  if (x.lastRead && typeof x.lastRead.pages === 'number') {
+    first.push('the last answer read ' + fmtCount(x.lastRead.pages) + ' page' + (x.lastRead.pages === 1 ? '' : 's') +
+      (x.project ? ' for project ' + x.project : ''));
+  } else if (x.project) {
+    first.push('scoped to project ' + x.project);
+  }
+  const out = [];
+  if (first.length) {
+    const t = first.join('; ');
+    out.push(t.charAt(0).toUpperCase() + t.slice(1) + '.');
+  }
+  if (x.tokensText) {
+    out.push('About ' + String(x.tokensText).replace(/^≈\s*/, '') + ' tokens of conversation go with the next question' +
+      (x.conversationId ? ' (id ' + shortConversationId(x.conversationId) + ')' : '') + '.');
+  } else if (x.conversationId) {
+    out.push('Its id starts ' + shortConversationId(x.conversationId) + '.');
+  }
+  return out.join(' ');
 }
 
 /** The empty state's example question, by domain kind — one line, a real ask. */

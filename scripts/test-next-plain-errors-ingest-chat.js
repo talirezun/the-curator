@@ -303,7 +303,7 @@ section('§11 compile: the stream\'s error frame and the pre-flight body keep th
   const fn = functionSource(s, 'runCompile') || '';
   ok(/errored = event;/.test(fn) && /e\.detail = errored\.detail/.test(fn), 'the reader keeps the whole frame (source guard)');
   ok(/renderErrorDetail\(failure\.detail\)/.test(fn), 'the outcome card renders the detail (source guard)');
-  ok(/throw errorFromResponse\(res, j, 'The compile could not start\.'\)/.test(fn) && !/'HTTP ' \+ res\.status/.test(fn), 'the pre-flight path has no bare "HTTP <status>" message');
+  ok(/throw errorFromResponse\(res, j, 'Save to wiki could not start\.'\)/.test(fn) && !/'HTTP ' \+ res\.status/.test(fn), 'the pre-flight path has no bare "HTTP <status>" message');
 }
 
 section('§12 compile confirm: a whole-sentence reason follows the copy, a short one keeps the old shape');

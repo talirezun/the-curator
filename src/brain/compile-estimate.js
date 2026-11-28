@@ -337,7 +337,7 @@ function buildBasis({
     costUnknown === 'no-provider'
       ? ' No AI provider is configured, so no dollar figure can be shown — the token counts above still describe the work.'
       : costUnknown === 'free-model'
-        ? ` "${model}" is free to use, so this compile will not cost anything. The token counts above still apply.`
+        ? ` "${model}" is free to use, so saving to your wiki will not cost anything. The token counts above still apply.`
         : ` No published price is on file for "${model}", so the cost cannot be shown in dollars — see MODEL_PRICES_USD_PER_MTOK in src/brain/llm.js.`;
 
   // F5: said only when a rung exists. Prices are per 1M tokens, input / output.
@@ -439,7 +439,7 @@ export async function estimateCompileCost(domain, conversationId) {
     warnings.push('No AI provider is configured — add an API key in Settings to see a cost estimate.');
   } else if (isFreeModel(model)) {
     costUnknown = 'free-model';
-    warnings.push(`"${model}" is free to use — this compile will not cost anything, so no dollar estimate is shown. The token counts below still apply.`);
+    warnings.push(`"${model}" is free to use — saving to your wiki will not cost anything, so no dollar estimate is shown. The token counts below still apply.`);
   } else if (!price) {
     costUnknown = 'no-price';
     warnings.push(`No published price is on file for "${model}" — cost cannot be estimated in dollars, but the token counts below are still shown.`);

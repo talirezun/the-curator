@@ -777,12 +777,14 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
   const taken = [];          // candidate index of each selected page
   let used = 0;
   let skipped = false;
+  let firstSkip = -1;        // the candidate index the budget first turned away
   for (let i = 0; i < candidates.length; i++) {
     const { page, score, priority } = candidates[i];
     if (selected.length >= maxPages) break;
     const cost = page.content.length + page.path.length + 30;
     if (used + cost > contentBudget) {
       skipped = true;
+      if (firstSkip === -1) firstSkip = i;
       continue;
     }
     selected.push({ page, score, priority: priority === true });
@@ -805,8 +807,45 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
   // Everything fit whole (or the page cap is already reached): today's result,
   // byte for byte. (A shortcut: withDigests also returns `result` itself whenever
   // no new page gets in, which is what guarantees the identity.)
-  if (!skipped || selected.length >= maxPages || !(digestThreshold < Infinity)) return result;
-  return withDigests(result, candidates, taken, queryText, { contentBudget, maxPages, digestThreshold, digestCap, maxDigests, pivotPaths: new Set(pivots.map(p => p.page.path)) });
+  const rankedPrefix = firstSkip === -1 ? candidates.length : firstSkip;
+  if (!skipped || selected.length >= maxPages || !(digestThreshold < Infinity)) return withBudgetNotable(result, candidates, rankedPrefix);
+  return withBudgetNotable(withDigests(result, candidates, taken, queryText, { contentBudget, maxPages, digestThreshold, digestCap, maxDigests, pivotPaths: new Set(pivots.map(p => p.page.path)) }), candidates, rankedPrefix);
+}
+
+/**
+ * IS THE BUDGET WORTH SAYING? (v4.5.0 fix round, audit M2.) `budgetLimited` is
+ * true whenever ANY matching page did not fit, and on a real wiki some
+ * single-keyword hit always fails to fit (39 of 40 questions at 1,000 pages),
+ * so a notice keyed on it sat on nearly every answer. `budgetNotable` is the
+ * fact worth a notice: a page the budget turned away that
+ *   - is a PIVOT (the entity the question names, or a summary it links), or
+ *   - STRICTLY OUTRANKS a page that was read (a smaller, weaker page got in
+ *     where it did not), or
+ *   - is the best match itself (nothing was read in rank order before the
+ *     budget turned a page away: `rankedPrefix === 0`).
+ *
+ * TIES DO NOT COUNT, and that is measured, not a preference: scores are
+ * keyword-hit counts, so the pages at the budget's edge are nearly always tied
+ * (on the audit's 1,000-page wiki the last pages read and the first left out
+ * all scored 1, or all 4). Counting a tie kept the notice on 39 of 40 answers,
+ * which is the defect. A tie at the edge is the budget doing its job.
+ *
+ * Additive and in place: the result object keeps its identity (withDigests'
+ * "today's result, byte for byte" shortcut), and nothing here changes which
+ * pages are loaded or the prompt.
+ */
+function withBudgetNotable(result, candidates, rankedPrefix) {
+  const loaded = new Set(result.selected.map((e) => e.page.path));
+  let lowest = Infinity;
+  for (const e of result.selected) if (!e.priority && e.score < lowest) lowest = e.score;
+  let notable = rankedPrefix === 0 && candidates.some((c) => !loaded.has(c.page.path));
+  for (const c of candidates) {
+    if (notable) break;
+    if (loaded.has(c.page.path)) continue;
+    if (c.priority === true || c.score > lowest) notable = true;
+  }
+  result.budgetNotable = notable;
+  return result;
 }
 
 /**
@@ -1524,7 +1563,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   const intent = detectQueryIntent(userMessage);  // base on current message, not history
   const summaryToEntities = buildSummaryToEntitiesIndex(pages);
 
-  const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited } =
+  const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable } =
     selectRelevantPages(pages, queryContext);
 
   const wikiContext = selected
@@ -1548,6 +1587,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
       pageChars: contentBytes,
       digests: selected.filter(s => s.digest).length,
       budgetLimited: budgetLimited === true,
+      budgetNotable: budgetNotable === true,
       cataloguePages: catLines.length - (catMore ? 1 : 0),
       catalogueChars: catalogue.length,
       catalogueCut: catMore,
@@ -1559,6 +1599,17 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
       history.map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n') +
       '\n\n'
     : '';
+  // v4.5.0 fix round (audit minor 2): "What was read" also names what the
+  // prompt carries besides the wiki — the conversation so far and a pinned
+  // project's context — in characters, as sent. Read only, after the fact.
+  if (readOut && typeof readOut === 'object' && readOut.intent) {
+    Object.assign(readOut, normalizeReadRecord({
+      ...readOut,
+      historyMessages: history.length,
+      historyChars: historyText.length,
+      projectChars: typeof projectBlock === 'string' ? projectBlock.length : 0,
+    }) || {});
+  }
 
   const selectionParts = [];
   if (pivotCount > 0) selectionParts.push(`${pivotCount} entity pivot${pivotCount === 1 ? '' : 's'} (${pivotSlugs.slice(0, 3).join(', ')}${pivotSlugs.length > 3 ? '…' : ''})`);
@@ -2166,7 +2217,8 @@ export async function priceServedAnswer(servedModel, servedUsage) {
  * retrieves against (60,000 / 12,000 characters, 50 pages).
  *
  *   { intent, pages, pageChars, pageBudget, maxPages, digests, budgetLimited,
- *     cataloguePages, catalogueChars, catalogueBudget, catalogueCut }
+ *     cataloguePages, catalogueChars, catalogueBudget, catalogueCut,
+ *     budgetNotable, historyMessages, historyChars, projectChars }
  */
 export const READ_INTENTS = Object.freeze(['enumerate', 'decision', 'synthesis']);
 function buildReadRecord(r) {
@@ -2192,6 +2244,13 @@ export function normalizeReadRecord(r) {
     catalogueChars: n(r.catalogueChars),
     catalogueBudget: n(r.catalogueBudget),
     catalogueCut: r.catalogueCut === true,
+    // v4.5.0 fix round, appended LAST: whether a left-out page outranked or
+    // tied a loaded one (or was a pivot) — the notice's key (audit M2) — and
+    // what the prompt carried besides the wiki (audit minor 2).
+    budgetNotable: r.budgetNotable === true,
+    historyMessages: n(r.historyMessages),
+    historyChars: n(r.historyChars),
+    projectChars: n(r.projectChars),
   };
   if (out.intent === null || out.pages === null || out.pageChars === null || !out.pageBudget
     || out.cataloguePages === null || out.catalogueChars === null || !out.catalogueBudget) return null;
