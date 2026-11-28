@@ -94,6 +94,21 @@ import { fileURLToPath } from 'node:url';
 import { explainerMark } from '../src/public/next/shared/explainer.js';
 // v3.89.0: the section kit, real functions (scripts/test-helpers/section-kit.js).
 import { SECTION_KIT_NAMES, SECTION_KIT_VALUES } from './test-helpers/section-kit.js';
+// Phase 3 (2026-11-28): the page list is the Domain page's Pages TAB. The real
+// model and kit markup are injected, and the view's own pagesPanelHtml /
+// pagesRowsNow are lifted, so "what a cache hit paints" is asked of the
+// panel the browser draws (Simple: isPro() false).
+import * as DM from '../src/public/next/views/domain/model.js';
+import * as DP from '../src/public/next/views/domain/page.js';
+import { sortRows } from '../src/public/next/shared/table.js';
+import { fmtCount } from '../src/public/next/shared/format.js';
+import { retire } from './test-helpers/domain-gone.js';
+const PAGE_DEPS = {
+  isPro: () => false, renderListboxHtml: () => '', sortRows, fmtCount,
+  pagesPanel: DP.pagesPanel, showingLine: DM.showingLine, otherFilesLine: DM.otherFilesLine, filterPages: DM.filterPages,
+  filterProjectFiles: DM.filterProjectFiles, simplePageRow: DM.simplePageRow, proPageRow: DM.proPageRow,
+  proProjectFileRow: DM.proProjectFileRow, PAGE_COLUMNS: DM.PAGE_COLUMNS,
+};
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = readFileSync(join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
@@ -200,9 +215,8 @@ let document = { querySelector: () => null, getElementById: () => null, querySel
 const FNS = [
   'activeBrowse', 'activeProjects',
   'browseSignature',
-  'filterBrowseEntries', 'filterMemoryEntries', 'browseMatches', 'browseWindow',
-  'browseRowHtml', 'memoryRowHtml', 'browseMoreHtml', 'browseNoteHtml',
-  'renderBrowsePanel',
+  'browseWindow',
+  'pagesRowsNow', 'pagesPanelHtml', 'columnsCfg', 'otherCountNow',
   'loadBrowse', 'loadProjects',
   'selectDomain',
   'captureCardReserve',
@@ -217,15 +231,12 @@ const FNS = [
 let box;
 try {
   box = new Function(
-    'explainerMark', ...SECTION_KIT_NAMES,
+    'explainerMark', ...SECTION_KIT_NAMES, ...Object.keys(PAGE_DEPS),
     PREAMBLE +
-    extractConstText(SRC, 'PAGES_INFO') + '\n' +
     extractConstText(SRC, 'HEALTH_INFO') + '\n' +
-    extractConstText(SRC, 'BROWSE_EYEBROW') + '\n' +
     extractConstText(SRC, 'BROWSE_RENDER_CAP') + '\n' +
     extractConstText(SRC, 'RESERVE_MIN_PX') + '\n' +
     extractConstText(SRC, 'RESERVE_MAX_PX') + '\n' +
-    extractConstArray(SRC, 'BROWSE_FOLDERS') + '\n' +
     'let reserveCapturedThisTask = false;\n' +
     FNS.map((n) => extractFunction(SRC, n)).join('\n\n') + '\n' +
     // THE SHIPPED render(), UNDER A SECOND NAME. Every other section here
@@ -235,10 +246,10 @@ try {
     // name is rewritten; the body is byte-for-byte the shipped one.
     (() => {
       const src = extractFunction(SRC, 'render');
-      if (!/^function render\(token\) \{/.test(src)) {
+      if (!/^function render\(token, mode\) \{/.test(src)) {
         throw new Error('render() no longer has the shape this rename assumes');
       }
-      return src.replace('function render(token) {', 'function realRender(token) {');
+      return src.replace('function render(token, mode) {', 'function realRender(token, mode) {');
     })() + '\n' +
     // The health placeholder is the ONE branch of renderHealthPanel this
     // suite exercises (§5). Lifting the whole function would drag in a dozen
@@ -269,14 +280,14 @@ ${(() => {
        __setMounted: (v) => { mounted = v; },
        __setSwapDom: (d) => { swapDom = d; },
        __resetTaskFlag: () => { reserveCapturedThisTask = false; } };`
-  )(explainerMark, ...SECTION_KIT_VALUES);
+  )(explainerMark, ...SECTION_KIT_VALUES, ...Object.values(PAGE_DEPS));
 } catch (err) {
   console.log('FATAL: could not build the SWR sandbox from domains.js -- ' + err.message);
   process.exit(1);
 }
 
 const {
-  loadBrowse, loadProjects, selectDomain, renderBrowsePanel, activeBrowse, activeProjects,
+  loadBrowse, loadProjects, selectDomain, pagesPanelHtml, activeBrowse, activeProjects,
   browseSignature, captureCardReserve, healthPlaceholder, BROWSE_RENDER_CAP,
   captureOpenInfoPanels, restoreOpenInfoPanels, realRender,
   __state, __setState, __calls, __reset, __setFetch, __setDocument, __setMounted, __resetTaskFlag,
@@ -375,8 +386,8 @@ section('§1  A CACHE HIT PAINTS CONTENT, NOT A LOADING STATE');
   eq(p && p.slug, 'alpha', '...and stamped');
 
   // The panel a cache hit paints must contain ROWS, not a placeholder.
-  const html = callOrFail('renderBrowsePanel on a cache hit', () => renderBrowsePanel());
-  ok(html && html.includes('dm-browse-row'), 'the card paints real rows on the frame of the switch');
+  const html = callOrFail('the Pages tab on a cache hit', () => pagesPanelHtml(true));
+  ok(html && html.includes('class="kit-row'), 'the Pages tab paints real rows on the frame of the switch');
   ok(html && !/aria-busy="true"/.test(html), '...and carries no aria-busy, because nothing is pending on screen');
 
   // ...and it STILL asks the server.
@@ -479,8 +490,8 @@ section('§4  A RESPONSE FOR A DOMAIN THE USER HAS LEFT IS DROPPED');
     browse: { slug: 'alpha', loading: false, error: null, entries: PAGES(3, 'ALPHA'), memory: [], filter: '', folder: 'all', window: BROWSE_RENDER_CAP },
   }));
   eq(activeBrowse(), null, 'activeBrowse() refuses a list stamped for another domain (LAYER 2, unchanged)');
-  const html = callOrFail('renderBrowsePanel with a mismatched list', () => renderBrowsePanel());
-  ok(html && !html.includes('ALPHA'), '...so the card cannot paint one domain\'s rows under another\'s heading');
+  const html = callOrFail('the Pages tab with a mismatched list', () => pagesPanelHtml(true));
+  ok(html && !html.includes('ALPHA'), '...so the Pages tab cannot paint one domain\'s rows under another\'s heading');
 
   __setState(freshState({
     activeSlug: 'beta',
@@ -514,16 +525,12 @@ section('§5  THE LOADING CARD IS NEVER A ZERO-HEIGHT COLLAPSE');
   // correctly — so this card painted with NO children, 26 px between two
   // 585 px paints. What was missing was not a loader; it was the space.
   __setState(freshState({ browse: { slug: 'alpha', loading: true, entries: [], memory: [], filter: '', folder: 'all', window: BROWSE_RENDER_CAP } }));
-  let html = callOrFail('renderBrowsePanel while loading, no reserve yet', () => renderBrowsePanel());
+  const html = callOrFail('the Pages tab while loading', () => pagesPanelHtml(true));
   ok(html && /aria-busy="true"/.test(html),
-     'a loading page-list card ALWAYS declares itself busy, whether or not the gate has put words on screen');
-  ok(html && !/min-height/.test(html),
-     '...and emits NO min-height before any card height has been measured — absent is not zero');
-
-  __state().reserve = { browse: 585, health: 452 };
-  html = callOrFail('renderBrowsePanel while loading, with a reserve', () => renderBrowsePanel());
-  ok(html && html.includes('style="min-height:585px"'),
-     'once a height HAS been measured, the placeholder holds exactly that height');
+     'a loading Pages tab ALWAYS declares itself busy');
+  // The page-list card's height reserve went with the card: the Pages tab is
+  // the only panel shown, so nothing below it can jump (domain-gone.js).
+  retire('test-next-domains-swr', '§5 browse reserve', 'renderBrowsePanel', 'the page list\'s min-height reserve: a tab panel has nothing under it to move');
 
   // The health card's placeholder, same rule.
   __setState(freshState({ healthLoading: true, reserve: { browse: 585, health: 452 } }));

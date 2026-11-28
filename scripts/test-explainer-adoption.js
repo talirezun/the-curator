@@ -378,8 +378,11 @@ ok(!/another domain|not on this computer/.test(fnBody(chatCode, 'projectInfoPane
 const domCode = code(byRel['views/domains.js'].src);
 ok(!/never both|never a mix|Set once/i.test(domCode), 'Domains: the false "Set once — never both" note is gone from the page');
 ok(!/'Standing brief'|>Standing brief /.test(domCode), 'Domains: no "Standing brief" on screen (pill, form label)');
-ok(/label: 'Brief written'/.test(domCode) && /for="dm-proj-brief">The brief /.test(domCode),
-  '…the pill and the create form say "brief" / "The brief"');
+// Phase 3: the project row is a kit Row whose meta line is decided in
+// views/domain/model.js (projectRowModel) — "Brief written" moved there.
+const dmModel = code(readFileSync(join(NEXT, 'views', 'domain', 'model.js'), 'utf8'));
+ok(/'Brief written'/.test(dmModel) && /for="dm-proj-brief">The brief /.test(domCode),
+  '…the project row and the create form say "brief" / "The brief"');
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§6  SELF-TEST — EACH SCANNER CATCHES ITS BREAK');

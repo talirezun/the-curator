@@ -1,0 +1,145 @@
+#!/usr/bin/env node
+/**
+ * test-domain-files.js — OFFLINE suite. No network, no API key, no LLM.
+ *
+ * The two read-only backends the rebuilt Domain page (phase 3, 2026-11-28) adds:
+ *   1. GET /api/wiki/:domain/list?include=stats — per-page size, clock, links
+ *      in and out for the Pro Pages table, from the reader's cached link index.
+ *   2. GET /api/wiki/:domain/files and /file — the Pro Files tab: raw sources,
+ *      index.md, log.md, the schema and other non-page files, read-only.
+ *
+ * What it proves: a flagless list is unchanged; the link counts match the
+ * reader's own backlinks for the same page (a dumb cross-check); a read can
+ * only PICK a listed file (traversal, absolute paths, unlisted names, a
+ * symlink in raw/ and a dot-file are all refused); a read never writes.
+ *
+ * Isolated via CURATOR_TEST_USER_DATA_DIR + CURATOR_TEST_DOMAINS_DIR set
+ * before any app module is imported.
+ */
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync, readdirSync, statSync } from 'fs';
+import { tmpdir } from 'os';
+import path from 'path';
+
+const TMP = mkdtempSync(path.join(tmpdir(), 'curator-dmfiles-'));
+const TMP_USER = path.join(TMP, 'userdata');
+const TMP_DOMAINS = path.join(TMP, 'domains');
+for (const d of [TMP_USER, TMP_DOMAINS]) mkdirSync(d, { recursive: true });
+process.env.CURATOR_TEST_USER_DATA_DIR = TMP_USER;
+process.env.CURATOR_TEST_DOMAINS_DIR = TMP_DOMAINS;
+delete process.env.DOMAINS_PATH;
+
+const { default: wikiRouter } = await import('../src/routes/wiki.js');
+const { default: express } = await import('express');
+const { getBacklinks, __clearWikiReadCache } = await import('../src/brain/wiki-read.js');
+
+let passed = 0, failed = 0;
+function assert(cond, label, err) {
+  if (cond) { passed++; console.log('  ✓ ' + label); } else { failed++; console.log('  ✗ ' + label + (err ? '\n    └─ ' + err : '')); }
+}
+const eq = (label, a, b) => assert(JSON.stringify(a) === JSON.stringify(b), label, 'got ' + JSON.stringify(a) + ', expected ' + JSON.stringify(b));
+const section = (s) => console.log('\n── ' + s + ' ──');
+
+const D = path.join(TMP_DOMAINS, 'acme');
+for (const f of ['wiki/entities', 'wiki/concepts', 'wiki/summaries', 'wiki/notes/deep', 'raw']) mkdirSync(path.join(D, f), { recursive: true });
+writeFileSync(path.join(D, 'CLAUDE.md'), '# schema\n');
+writeFileSync(path.join(D, 'wiki/index.md'), '# Index\n- [[entities/foo]]\n');
+writeFileSync(path.join(D, 'wiki/log.md'), '# Log\n');
+writeFileSync(path.join(D, 'wiki/entities/foo.md'), '# Foo\nSee [[bar]] and [[concepts/bar]] and [[entities/ghost]].\n');
+writeFileSync(path.join(D, 'wiki/concepts/bar.md'), '# Bar\nBack to [[foo]].\n');
+writeFileSync(path.join(D, 'wiki/summaries/src.md'), '---\nsource: a.md\n---\n# Src\n[[foo]] [[bar]] [[foo]]\n');
+writeFileSync(path.join(D, 'wiki/stray.md'), '# Stray root note\n[[foo]]\n');
+writeFileSync(path.join(D, 'wiki/notes/deep/n.md'), '# Nested\n');
+writeFileSync(path.join(D, 'raw/a.md'), '# Original A\nhello\n');
+writeFileSync(path.join(D, 'raw/.raw-manifest.jsonl'), '{}\n');
+writeFileSync(path.join(D, 'raw/bin.dat'), Buffer.from([0, 1, 2, 0, 3]));
+const OUTSIDE = path.join(TMP, 'secret.txt');
+writeFileSync(OUTSIDE, 'SECRET-OUTSIDE');
+let linked = false;
+try { symlinkSync(OUTSIDE, path.join(D, 'raw/link.md')); linked = true; } catch { /* no symlinks on this platform */ }
+
+const app = express();
+app.use('/api/wiki', wikiRouter);
+const server = app.listen(0, '127.0.0.1');
+await new Promise((r) => server.once('listening', r));
+const PORT = server.address().port;
+const get = async (p) => { const res = await fetch('http://127.0.0.1:' + PORT + p); return { status: res.status, body: await res.json() }; };
+
+function snapshot(dir) {
+  const out = [];
+  const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else out.push(f + ':' + (e.isSymbolicLink() ? 'L' : statSync(f).mtimeMs + ':' + statSync(f).size)); } };
+  walk(dir); return out.sort().join('\n');
+}
+
+try {
+  const before = snapshot(D);
+
+  section('1. the list without stats is unchanged; with stats it carries four figures');
+  const plain = await get('/api/wiki/acme/list');
+  eq('a flagless entry has exactly the shipped fields', Object.keys(plain.body.entries[0]).sort(), ['folder', 'path', 'slug', 'title']);
+  __clearWikiReadCache();
+  const st = await get('/api/wiki/acme/list?include=stats');
+  const by = Object.fromEntries(st.body.entries.map((e) => [e.path, e]));
+  eq('…with stats, an entry adds bytes, changedAt, linksIn, linksOut',
+    Object.keys(by['entities/foo.md']).sort(), ['bytes', 'changedAt', 'folder', 'linksIn', 'linksOut', 'path', 'slug', 'title']);
+  eq('foo links out to three distinct targets (bar, concepts/bar, entities/ghost)', by['entities/foo.md'].linksOut, 3);
+  eq('summaries/src links out twice (a repeated link counts once)', by['summaries/src.md'].linksOut, 2);
+  // foo is linked from bar, src and the stray root note (three distinct pages).
+  eq('foo has three pages linking in', by['entities/foo.md'].linksIn, 3);
+  eq('a page never counts its own links as links in (bar: foo + src)', by['concepts/bar.md'].linksIn, 2);
+  eq('nothing links to the summary', by['summaries/src.md'].linksIn, 0);
+  assert(by['entities/foo.md'].bytes === statSync(path.join(D, 'wiki/entities/foo.md')).size, 'bytes is the file size');
+  assert(!Number.isNaN(Date.parse(by['entities/foo.md'].changedAt)), 'changedAt is an ISO date');
+
+  section('2. DUMB CROSS-CHECK: links in equals the reader\'s own backlinks count');
+  for (const [p, e] of Object.entries(by)) {
+    const [folder, file] = p.split('/');
+    const bl = await getBacklinks('acme', folder, file.replace(/\.md$/, ''));
+    const others = bl.filter((b) => b.path !== p).length;
+    eq('linksIn of ' + p + ' = backlinks (' + others + ')', e.linksIn, others);
+  }
+
+  section('3. the Files listing');
+  const files = await get('/api/wiki/acme/files');
+  assert(files.status === 200 && files.body.ok === true, 'GET /files answers 200');
+  eq('raw: regular files only, no dot-file, no symlink', files.body.raw.map((f) => f.name), ['a.md', 'bin.dat']);
+  eq('wiki: index.md and log.md', files.body.wiki.map((f) => f.name), ['index.md', 'log.md']);
+  eq('schema: CLAUDE.md', files.body.schema.map((f) => f.name), ['CLAUDE.md']);
+  eq('other: the stray and nested notes, never a listed page', files.body.other.map((f) => f.name), ['notes/deep/n.md', 'stray.md']);
+  assert(!JSON.stringify(files.body).includes(TMP), 'no absolute path in the listing');
+  assert((await get('/api/wiki/nope/files')).status === 404, 'an unknown domain is a 404');
+
+  section('4. a read can only PICK a listed file');
+  const a = await get('/api/wiki/acme/file?area=raw&name=a.md');
+  assert(a.status === 200 && a.body.text.includes('Original A'), 'a raw text source reads');
+  const idx = await get('/api/wiki/acme/file?area=wiki&name=index.md');
+  assert(idx.status === 200 && idx.body.text.startsWith('# Index'), 'index.md reads');
+  const other = await get('/api/wiki/acme/file?area=other&name=notes%2Fdeep%2Fn.md');
+  assert(other.status === 200 && other.body.text.includes('Nested'), 'a nested other file reads');
+  const sch = await get('/api/wiki/acme/file?area=schema&name=CLAUDE.md');
+  assert(sch.status === 200 && sch.body.text.includes('schema'), 'the schema reads');
+  const bin = await get('/api/wiki/acme/file?area=raw&name=bin.dat');
+  assert(bin.status === 422 && bin.body.reason === 'binary', 'a binary raw file is refused, never sent');
+  for (const [area, name, why] of [
+    ['raw', '../wiki/index.md', 'traversal'],
+    ['raw', OUTSIDE, 'an absolute path'],
+    ['raw', '.raw-manifest.jsonl', 'a dot-file'],
+    ['raw', 'link.md', 'a symlink'],
+    ['wiki', 'entities/foo.md', 'a page under the wrong area'],
+    ['other', '../CLAUDE.md', 'traversal in other'],
+    ['schema', '../../secret.txt', 'traversal in schema'],
+    ['bogus', 'a.md', 'an unknown area'],
+  ]) {
+    const r = await get('/api/wiki/acme/file?area=' + area + '&name=' + encodeURIComponent(name));
+    assert(r.status === 404 && !JSON.stringify(r.body).includes('SECRET'), why + ' is refused as not listed');
+  }
+  if (!linked) console.log('  (symlink case: this platform made no symlink; the row above still proves refusal of the name)');
+
+  section('5. nothing was written');
+  eq('the domain folder is byte-for-byte as it was (names, sizes, clocks)', snapshot(D), before);
+} finally {
+  server.close();
+  rmSync(TMP, { recursive: true, force: true });
+}
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed');
+if (failed) { console.log('FAIL'); process.exit(1); }

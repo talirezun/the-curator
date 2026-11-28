@@ -268,6 +268,24 @@ import {
   pickedFiles,
 } from '../shared/foundations-init.js';
 import { machineWord as thisMachine } from '../shared/platform.js';
+// ── THE DOMAIN PAGE ON THE KIT (phase 3, 2026-11-28) ────────────────────────
+// The page's words are decided in views/domain/model.js and drawn from the
+// shared kit in views/domain/page.js; this view gathers its state into them.
+import {
+  DOMAIN_TABS_ID, DOMAIN_TAB_IDS, domainTabItems, resolveDomainTab, domainStatusSentence, domainTiles,
+  filterPages, filterProjectFiles, simplePageRow, proPageRow, proProjectFileRow, showingLine, fileRows,
+  projectRowModel, totalBytes, PAGE_COLUMNS, FILE_COLUMNS, sidebarFigure, otherFilesLine,
+} from './domain/model.js';
+import {
+  renderDomainHeader, domainMenuOptions, moreInProLine, pagesPanel, filesPanel, projectsPanel, asPanel, panelAttrs,
+  lede as tabLede,
+} from './domain/page.js';
+import { wireTabs, wireSegmented } from '../shared/tabs.js';
+import { wireRows } from '../shared/row.js';
+import { wireTable, nextSort, sortRows } from '../shared/table.js';
+import { notice } from '../shared/notice.js';
+import { isPro, onProChange, setPro } from '../shared/pro.js';
+import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
 
 // The icon set this view needs (activity, sparkles, chevron-right,
 // alert-circle, lock, check) lives in app.js's shared ICON_BODY — see
@@ -467,7 +485,6 @@ const DOMAIN_BLURB = explainerHtml('domains.page');
 // v3.71.0: also a framing top ⓘ, `domains.page-mirror` — its own lead (the
 // mirror is not a domain a user typed, so it keeps a lead that says so) with
 // "you are here" on shared-brain rather than second-brain.
-const MIRROR_INFO = explainerHtml('domains.page-mirror');
 
 // ── ① INGEST'S OWN SENTENCE (v3.65.0, R4) ────────────────────────────────
 // It was the first line of the fold's BODY, rendered as a description above
@@ -483,7 +500,6 @@ const MIRROR_INFO = explainerHtml('domains.page-mirror');
 // v3.71.1: the ⓘ is the `ingest.page` explainer — the SAME entry the
 // standalone Ingest view's header carries, so ① and that view explain the one
 // thing with one text. `{btn, panel}`, composed once.
-const INGEST_INFO = explainerMark('dm-ingest-info', 'ingest.page');
 const MIRROR_WARNING = 'Fix issues in your personal contributing domain instead; changes made here are overwritten on the next Pull.';
 
 // ── Module state ───────────────────────────────────────────────────────────
@@ -744,6 +760,16 @@ const state = {
   // markup reads THIS and the no-repaint write in onSharedLensChange() writes
   // the same string, so the next patch finds the two byte-equal.
   sharedReading: '',
+  sharedLensSlug: null,   // the domain the Shared Brain panel last reported about
+
+  // ── PHASE 3: the tabbed page ─────────────────────────────────────────
+  tab: null,              // the selected tab (remembered install-wide, DOMAIN_TAB_KEY)
+  openedTabs: {},         // slug -> Simple-hidden tabs the "···" menu opened
+  pagesSort: { id: 'page', dir: 'asc' },
+  pagesHidden: (() => { try { const v = JSON.parse(localStorage.getItem('curator-domain-columns-v1') || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } })(),
+  files: null,            // { slug, loading, error, listing } — the Files tab (Pro)
+  filesSort: null,
+  projManage: null,       // the project whose manage strip is open
 };
 
 
@@ -1019,19 +1045,6 @@ function writeSectionPrefs() {
   } catch { /* private window, blocked site data, quota — the app forgets */ }
 }
 
-/** The one row, created on demand. Never returns null, so every caller can
- *  write into it without re-checking.
- *
- *  IT STILL TAKES A SLUG AND STILL IGNORES IT (v3.64.1). The argument is kept
- *  so every call site reads unchanged — three of them sit inside functions
- *  that scripts/test-next-domain-sections.js lifts and executes — and because
- *  the day this becomes per-domain again is a day somebody will want the slug
- *  back. It is documented as ignored rather than deleted so nobody reads a
- *  passed slug as a promise that it is honoured. */
-function sectionPrefsFor(_slug) {
-  if (!state.sectionPrefs || typeof state.sectionPrefs !== 'object') state.sectionPrefs = {};
-  return state.sectionPrefs;
-}
 
 // Which element each panel is mounted into, and for which domain. Module
 // level, not `state`: this is a fact about the live DOM, and `state`
@@ -1056,7 +1069,6 @@ let quiescedWhileBusy = false;
 // paint, so a single flag would suppress one write and leak the other. One
 // entry is pushed per programmatic write and one is taken per event, in
 // order, which is exactly the arithmetic the DOM guarantees.
-const programmaticFolds = [];
 
 /**
  * Would replacing the main column destroy something a hosted panel is in the
@@ -1189,39 +1201,21 @@ function patchMainAroundHosts(html, token) {
       // body, and this page owns the SUMMARY — the numeral, the title and the
       // meta reading ("last ingest 3 days ago"), which belong to the domain
       // and must not go stale across a switch. Only that child is patched.
-      if (protect) continue;
-      const liveSummary = before.firstElementChild;
-      const nextSummary = after.firstElementChild;
-      if (liveSummary && nextSummary
-        && liveSummary.tagName === 'SUMMARY' && nextSummary.tagName === 'SUMMARY'
-        && liveSummary.outerHTML !== nextSummary.outerHTML) {
-        before.replaceChild(nextSummary, liveSummary);
-      }
-      // ── AND THE DERIVED DEFAULT, WHEN THERE IS NO PREFERENCE ───────────
-      // With a stored preference the two trees always agree about `open`, so
-      // this does nothing. With NONE, the incoming value is the DERIVED
-      // default — INGEST opens on a domain that has never been ingested into
-      // — and a switch between a mature domain and a fresh one has to carry
-      // it across. Written through `programmaticFolds` because a `<details>`
-      // fires `toggle` for an attribute change exactly as it does for a
-      // click: without the suppression, this page would record its own
-      // derived default as the user's explicit choice, which is the shape of
-      // the self-reopening fold defect found on the Context view the same
-      // day.
-      // ONLY A REAL `<details>` HAS AN `open` TO CARRY (v3.65.2). ① Ingest
-      // is a `<section>` now: its `before.open` is `undefined`, which is never
-      // equal to `hasAttribute('open')`'s `false`, so without this check every
-      // idle paint would push a phantom 'sources' echo onto the queue and set
-      // an expando on the section — harmless today only by luck.
-      if (before.tagName === 'DETAILS' && typeof after.hasAttribute === 'function'
-        && before.open !== after.hasAttribute('open')) {
-        const key = before.id === SOURCES_FOLD_ID ? 'sources' : 'shared';
-        programmaticFolds.push(key);
-        before.open = after.hasAttribute('open');
+      // ── WHICH TAB IS SHOWN IS CARRIED, BUSY OR IDLE (phase 3) ───────────
+      // The fold is a tab panel now: the page owns only its `hidden` (the
+      // selected tab), and that is carried even while the panel is busy — a
+      // tab switch during a running batch must show the tab that was pressed,
+      // and toggling `hidden` never touches the panel's nodes.
+      if (typeof after.hasAttribute === 'function' && before.hidden !== after.hasAttribute('hidden')) {
+        before.hidden = after.hasAttribute('hidden');
       }
       continue;
     }
-    if (before.outerHTML === after.outerHTML) continue;
+    // `data-lb-wired` is the listbox's own hydration mark (shared/listbox.js),
+    // written after this page composed the markup: it is not a difference, and
+    // counting it would replace the header — and close its open menu — on
+    // every paint.
+    if (before.outerHTML.replace(/ data-lb-wired="1"/g, '') === after.outerHTML) continue;
     // Wiki health keeps its nodes across a paint; see morphHealthSection. A
     // refusal or a failed patch lands on the line below it, the whole-section
     // replacement every other section gets. `typeof` because a suite lifts this
@@ -1267,57 +1261,22 @@ function onHostedBusyChange(busy) {
   if (isCurrentMount(myMountToken)) render(myMountToken);
 }
 
-/**
- * The OVERVIEW's SHARED reading, derived in ONE place.
- *
- * A jump is warranted only when this domain is actually part of a Shared
- * Brain — contributing to one, or being the mirror of one. "Enabled on this
- * install" is not enough: a tile whose only possible outcome is "This domain
- * is not part of any Shared Brain" is worse than no tile, which is the same
- * rule renderStatCards already applies to a facet tile with no list under it.
- *
- * `show` and `value` are computed together because they are read in two
- * places that must agree — the markup, on a full paint, and the reveal
- * below, which happens with no repaint at all.
- */
-function sharedJumpReading(summary) {
-  if (!summary || summary.enabled !== true) return { show: false, value: '—' };
-  const mirrors = summary.mirrorCount || 0;
-  const contributing = summary.contributingCount || 0;
-  if (summary.kind === 'mirror' && mirrors > 0) return { show: true, value: 'mirror' };
-  if (contributing > 0) {
-    return { show: true, value: contributing === 1 ? '1 cohort' : contributing + ' cohorts' };
-  }
-  return { show: false, value: '—' };
-}
 
 /**
- * What the Shared Brain panel knows about THIS domain, recorded so the
- * OVERVIEW can show or hide its SHARED jump.
- *
- * IT DOES NOT RE-RENDER, and that is not an optimisation. A render replaces
- * the column, which remounts the panel, which reloads and reports again — a
- * loop. So the tile is present in the markup from the first paint and merely
- * REVEALED here, which is one attribute write and no repaint at all.
+ * What the Shared Brain panel knows about THIS domain: whether it is in one
+ * decides whether Simple draws the Shared Brain tab.
  */
 function onSharedLensChange(summary) {
+  const before = state.activeSlug ? domainInShared(state.activeSlug, false) : false;
   state.sharedLens = summary && typeof summary === 'object' ? summary : null;
-  state.sharedJump = sharedJumpReading(state.sharedLens);
+  state.sharedLensSlug = mountedSharedDomain;
   state.sharedReading = sharedHeadReading(state.sharedLens);
-  if (typeof document === 'undefined' || !document.querySelector) return;
-  // ④'s head reading, written the same way the tile is revealed — one text
-  // write, no repaint (a repaint would remount the panel, which reports
-  // again: the loop the tile's own comment names).
-  const reading = document.getElementById('dm-shared-reading');
-  if (reading) reading.textContent = state.sharedReading;
-  // `.dm-stat-card`, not `.dm-jump-card`: since v3.65.0 a jump IS an ordinary
-  // tile in the same grid, so the reveal addresses the tile class every other
-  // figure carries and finds it by its `data-stat-jump` hook.
-  const tile = document.querySelector('.dm-stat-card[data-stat-jump="shared"]');
-  if (!tile) return;
-  tile.hidden = !state.sharedJump.show;
-  const value = tile.querySelector('.dm-stat-value');
-  if (value) value.textContent = state.sharedJump.value;
+  // The Shared Brain TAB appears in Simple only when the domain is in one, so a
+  // report that changes that answer repaints. Safe from the old loop: the
+  // column patch never replaces the hosted fold, so the panel is not
+  // remounted and does not report again.
+  const after = state.activeSlug ? domainInShared(state.activeSlug, false) : false;
+  if (before !== after && isCurrentMount(myMountToken)) render(myMountToken, 'idle');
 }
 
 /**
@@ -1344,30 +1303,6 @@ function sharedHeadReading(summary) {
   return 'not part of any';
 }
 
-/** The fold's `<details>` element, or null when this branch of the page does
- *  not render it (the loading branch, a `shared-*` mirror for INGEST). */
-function sectionFoldEl(key) {
-  if (typeof document === 'undefined' || !document.getElementById) return null;
-  return document.getElementById(key === 'sources' ? SOURCES_FOLD_ID : SHARED_FOLD_ID);
-}
-
-/** Open one fold, remember it, and bring it to the top of the column — what
- *  an OVERVIEW jump tile does, and what the onboarding deep link asks for.
- *
- *  ① INGEST HAS NOTHING TO OPEN (v3.65.2): it is always open, so for
- *  `sources` this only LANDS — scrolls its head into view and moves focus to
- *  its title — and writes no preference. ④ Shared Brain is unchanged. */
-function openSectionFold(key, opts) {
-  const el = sectionFoldEl(key);
-  if (!el) return;
-  // BOTH SECTIONS ONLY LAND NOW (v3.65.3): ④ Shared Brain went the way ①
-  // did — always open — so the SHARED tile, like SOURCES, scrolls the head
-  // into view and focuses the title, and writes no preference.
-  if (!opts || opts.scroll !== false) {
-    if (key === 'sources') landOnSection('.dm-sources-hd', 'dm-sources-title');
-    else landOnSection('.dm-shared-hd', 'dm-shared-title');
-  }
-}
 
 /**
  * Mount, re-point or take down the two panels, and bind the folds.
@@ -1400,7 +1335,6 @@ function mountHostedSections(token) {
   const shFold = document.getElementById(SHARED_FOLD_ID);
   const shHost = document.getElementById(SHARED_HOST_ID);
 
-  bindSectionFolds();
 
   // ── THE ONBOARDING DEEP LINK (package A's requestDomainFold) ───────────
   // Read through the namespace import, never as a named one: a static named
@@ -1420,7 +1354,8 @@ function mountHostedSections(token) {
   if (srcFold && typeof shell.consumeDomainFoldRequest === 'function') {
     const asked = shell.consumeDomainFoldRequest();
     if (asked && asked === (shell.ADD_SOURCES_FOLD || 'add-sources')) {
-      landOnSection('.dm-sources-hd', 'dm-sources-title');
+      // Phase 3: the Add TAB is selected and takes focus.
+      switchDomainTab('add');
     }
   }
 
@@ -1485,51 +1420,6 @@ function describeDomainForShared(slug) {
   return { slot: d ? d.identitySlot : null, pages: d && typeof d.pageCount === 'number' ? d.pageCount : null };
 }
 
-/** The fold toggles. Bound per element and marked, because this runs on every
- *  paint AND from the toggle it installs — a second listener on one
- *  `<details>` would mount the panel twice. */
-function bindSectionFolds() {
-  if (typeof document === 'undefined' || !document.querySelectorAll) return;
-  document.querySelectorAll('[data-dm-fold]').forEach((el) => {
-    // ── THE BOUND MARK IS AN EXPANDO, NOT A `data-*` ATTRIBUTE (v3.64.1) ──
-    // It was `el.dataset.dmFoldBound = '1'`, which is an ATTRIBUTE, and that
-    // put the mark inside the live fold's `outerHTML` and nowhere inside the
-    // freshly-composed one — so once setMain began patching on every paint,
-    // the byte comparison found both folds different every time and replaced
-    // them, remounting both panels. MEASURED: two replacements per cached
-    // switch and four per cold one, all of them caused by this one attribute.
-    if (el.__dmFoldBound) return;
-    el.__dmFoldBound = true;
-    // ── THE PAINT'S OWN ECHO IS NOT A PRESS (v3.64.1) ──────────────────
-    // MEASURED IN A BROWSER: a `<details open>` created by an innerHTML
-    // assignment fires `toggle` ONCE, after this listener is attached. That
-    // was harmless while the emitted value always equalled the stored one —
-    // and it stopped being harmless the moment the preference went
-    // install-wide, because the INGEST fold's DERIVED default (open on a
-    // domain that has never been ingested into) would then be recorded as an
-    // explicit choice the first time such a domain was opened, and would
-    // follow the user onto every other domain. A press always CHANGES
-    // `el.open` relative to the last recorded state; an echo never does.
-    el.__dmFoldWas = !!el.open;
-    el.addEventListener('toggle', () => {
-      const key = el.dataset ? el.dataset.dmFold : null;
-      if (!key) return;
-      if (!!el.open === el.__dmFoldWas) return;
-      el.__dmFoldWas = !!el.open;
-      // A TOGGLE THIS PAGE CAUSED ITSELF IS NOT A PREFERENCE. See
-      // `programmaticFolds`: the queue is drained in the order the writes
-      // happened, so an entry here means this exact event is the echo of one.
-      const echo = programmaticFolds.indexOf(key);
-      if (echo !== -1) { programmaticFolds.splice(echo, 1); return; }
-      sectionPrefsFor(state.activeSlug)[key] = !!el.open;
-      writeSectionPrefs();
-      // No render(): the fold is already in the state the user asked for,
-      // and repainting the column here would replace the very element the
-      // press landed on. Only the panels move.
-      mountHostedSections(myMountToken);
-    });
-  });
-}
 
 // ── Fetch helpers ──────────────────────────────────────────────────────────
 
@@ -3875,6 +3765,7 @@ function renderSidebar(token) {
   // Reading Date.now() per row lets two rows painted together land on
   // different sides of midnight and disagree about what "today" is.
   const now = Date.now();
+  const pro = isPro();
   const rows = state.domains.map((d, i) => {
     const readonly = state.readonlySet.has(d.slug);
     const active = d.slug === state.activeSlug;
@@ -3882,9 +3773,7 @@ function renderSidebar(token) {
     // NIT fix: this used to always append the literal word " pages", so a
     // freshly-created domain with exactly one page read "1 pages" — Chat
     // gets this right everywhere else ("1 page in scope").
-    const pagesText = typeof d.pageCount === 'number'
-      ? d.pageCount.toLocaleString() + ' page' + (d.pageCount === 1 ? '' : 's')
-      : '— pages';
+    const pagesText = sidebarFigure(d.pageCount);
     // ── THE STATUS-ROW ANATOMY, NOW THE KIT'S ────────────────────────────
     // name · key figure · freshness mark + clock glyph + relative age · last
     // event. Every slot is optional and the ORDER is fixed by the component,
@@ -3919,7 +3808,9 @@ function renderSidebar(token) {
       // scripts/test-next-title-affordances.js is ONE (the Flip button), and
       // this must not raise it.
       ageExact: d.lastIngestDate || '',
-      event: domainLastEventText(d) || '',
+      // Phase 3: the last-event line and the health mark are Pro's (the page's
+      // own status sentence and Health tab say the count in both modes).
+      event: pro ? (domainLastEventText(d) || '') : '',
       active,
       data: { 'domain-slug': d.slug },
       // ── TWO BADGES WHOSE MEANING WAS HOVER-ONLY ───────────────────
@@ -3951,7 +3842,7 @@ function renderSidebar(token) {
           ? '<span class="dm-row-mirror">RO</span>' +
             '<span class="visually-hidden">Read-only Shared Brain mirror</span>'
           : '') +
-        domainHealthBadgeHtml(state.healthSummary[d.slug], now, scanningNow),
+        (pro ? domainHealthBadgeHtml(state.healthSummary[d.slug], now, scanningNow) : ''),
     });
   }).join('');
 
@@ -4017,6 +3908,7 @@ function selectDomain(slug) {
   state.projectLc = null;
   state.projects = null;
   state.copied = null;
+  state.projManage = null;
 
   // ── AND THEN THIS DOMAIN'S OWN LAST-SEEN LISTS COME BACK ───────────────
   //
@@ -4084,6 +3976,7 @@ function selectDomain(slug) {
   // to see. Not awaited and not ordered against the two above — each paints
   // itself when it lands.
   loadBrowse(slug, myMountToken).catch(reportAsyncActionFailure);
+  if (state.tab === 'files' && isPro()) loadFiles(slug, myMountToken).catch(reportAsyncActionFailure);
 }
 
 // ── Projects inside a domain (v3.48.0) ─────────────────────────────────────
@@ -4256,6 +4149,521 @@ function domainsHeader() {
   return renderViewHeader({ eyebrow: 'your brain', title: 'Domains', info: DOMAIN_BLURB, infoHtml: true });
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// THE DOMAIN PAGE ON THE KIT (phase 3, CONTRACT-domain-v3, 2026-11-28)
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// One object page: header (kicker, name, ONE status sentence, Ask this domain,
+// "···"), Pro's figure strip, a tab strip, then the tab panels. The words are
+// decided in views/domain/model.js and drawn from the kit in
+// views/domain/page.js; this block gathers this view's state into them.
+//
+// EVERY PANEL IS ALWAYS IN THE COLUMN, the selected one shown and the rest
+// `hidden`. That keeps the column's SHAPE the same on every tab and in both
+// modes, so patchMainAroundHosts never falls back to a full repaint on a tab
+// switch or a Pro toggle, and the two hosted panels (Ingest's drop zone and
+// running batch, Shared Brain's push and shown-once token) are never
+// remounted by either. The Shared Brain host is mounted even when its tab is
+// not drawn: it is how this page learns whether the domain is in one.
+
+const DOMAIN_TAB_KEY = 'curator-domain-tab-v1';
+
+function readDomainTab() {
+  try {
+    const v = localStorage.getItem(DOMAIN_TAB_KEY);
+    return DOMAIN_TAB_IDS.includes(v) ? v : null;
+  } catch { return null; }
+}
+function rememberDomainTab(id) {
+  try { localStorage.setItem(DOMAIN_TAB_KEY, id); } catch { /* private window — the app forgets */ }
+}
+
+/** Open Health items for the domain: the last scan's count on this computer. */
+function healthCountFor(domain) {
+  const e = (state.healthSummary && state.healthSummary[domain.slug]) || domain.health || null;
+  if (e && Number.isInteger(e.count) && e.count >= 0) return { n: e.count, stale: e.stale === true };
+  return { n: null, stale: false };
+}
+
+/** Is the domain on screen part of a Shared Brain (as the panel reported)? */
+function domainInShared(slug, readonly) {
+  if (readonly) return true;
+  const l = state.sharedLens;
+  if (!l || state.sharedLensSlug !== slug || l.enabled !== true) return false;
+  return (l.kind === 'contributing' && (l.contributingCount || 0) > 0)
+    || (l.kind === 'mirror' && (l.mirrorCount || 0) > 0);
+}
+
+function domainPageItems(domain, readonly) {
+  const p = activeProjects();
+  const ready = !!(p && !p.loading && !p.error && Array.isArray(p.rows));
+  const opened = new Set((state.openedTabs && state.openedTabs[domain.slug]) || []);
+  return domainTabItems({
+    readonly,
+    hasProjects: ready && p.rows.length > 0,
+    inShared: domainInShared(domain.slug, readonly),
+    opened,
+    counts: {
+      pages: typeof domain.pageCount === 'number' ? domain.pageCount : null,
+      toLookAt: readonly ? null : healthCountFor(domain).n,
+      projects: ready ? p.rows.length : null,
+    },
+  });
+}
+
+/** The tab drawn now: the remembered one when this mode draws it. */
+function domainTabFor(items) {
+  if (!state.tab) state.tab = readDomainTab();
+  return resolveDomainTab(items, state.tab, isPro()) || 'pages';
+}
+
+function domainMenuCfg(domain, readonly, items) {
+  const simpleDrawn = (id) => items.some((t) => t.id === id && !t.pro);
+  const options = domainMenuOptions({
+    mirror: readonly,
+    offerProject: !readonly && !simpleDrawn('projects'),
+    offerShared: !readonly && !simpleDrawn('shared'),
+  });
+  return {
+    id: 'dm-more',
+    triggerText: '···',
+    ariaLabel: 'More actions for this domain',
+    triggerClass: 'btn btn-secondary',
+    actionValues: options.map((o) => o.value),
+    options,
+  };
+}
+
+function domainHeaderHtml(domain, readonly, items, tab) {
+  const counts = domain.pageCounts || { entities: 0, concepts: 0, summaries: 0, other: 0 };
+  const pages = typeof domain.pageCount === 'number'
+    ? domain.pageCount : (counts.entities + counts.concepts + counts.summaries + (counts.other || 0));
+  const h = healthCountFor(domain);
+  const b = activeBrowse();
+  const now = Date.now();
+  return renderDomainHeader({
+    pro: isPro(),
+    title: domain.displayName || domain.slug,
+    identityDot: identitySlotClass(domain.identitySlot),
+    sentence: domainStatusSentence({
+      pages, sources: counts.summaries, lastAdded: domain.lastIngestDate,
+      toLookAt: readonly ? 0 : h.n, stale: h.stale, mirror: readonly,
+    }, now),
+    menuHtml: renderListboxHtml(domainMenuCfg(domain, readonly, items)),
+    tiles: domainTiles({
+      pages, counts, sources: counts.summaries, lastAdded: domain.lastIngestDate,
+      bytes: b && !b.loading && !b.error && b.hasStats ? totalBytes(b.entries) : null,
+      folder: 'domains/' + domain.slug + '/',
+    }, now),
+    items, tab, mirror: readonly,
+  });
+}
+
+// ── PAGES ─────────────────────────────────────────────────────────────────
+
+/** The rows the Pages tab lists in this mode, filtered and (Pro) sorted. */
+function pagesRowsNow(b) {
+  const pro = isPro();
+  const lens = pro ? (b.lens === 'context' || b.lens === 'all' ? b.lens : 'wiki') : 'wiki';
+  const type = b.folder && b.folder !== 'memory' ? b.folder : 'all';
+  const wiki = lens === 'context' ? [] : filterPages(b.entries, b.filter, type);
+  const files = lens === 'wiki' ? [] : filterProjectFiles(b.memory || [], b.filter);
+  if (!pro) {
+    const byTitle = wiki.slice().sort((x, y) => String(x.title || x.slug).localeCompare(String(y.title || y.slug), 'en', { sensitivity: 'base', numeric: true }));
+    return { lens, type, all: byTitle, rows: byTitle.map(simplePageRow) };
+  }
+  const now = Date.now();
+  const rows = wiki.map((e) => proPageRow(e, now)).concat(files.map((r) => proProjectFileRow(r, now)));
+  return { lens, type, all: rows, rows: sortRows(rows, PAGE_COLUMNS, state.pagesSort) };
+}
+
+/** The domain on screen's count of .md files outside the three page folders. */
+function otherCountNow() {
+  const d = (state.domains || []).find((x) => x.slug === state.activeSlug);
+  return d && d.pageCounts && typeof d.pageCounts.other === 'number' ? d.pageCounts.other : 0;
+}
+
+function columnsCfg() {
+  const hidden = new Set(state.pagesHidden || []);
+  const cols = PAGE_COLUMNS.filter((c) => !c.fixed);
+  return {
+    id: 'dm-cols',
+    triggerText: 'Columns',
+    ariaLabel: 'Choose the table’s columns',
+    triggerClass: 'btn btn-secondary btn-xs',
+    actionValues: cols.map((c) => c.id),
+    options: cols.map((c) => ({ value: c.id, label: c.label, detail: hidden.has(c.id) ? 'hidden' : 'shown', action: true })),
+  };
+}
+
+function pagesPanelHtml(active) {
+  const pro = isPro();
+  const b = activeBrowse();
+  if (!b || b.loading) return pagesPanel({ pro, state: 'loading', active });
+  if (b.error) return pagesPanel({ pro, state: 'error', error: b.error, active });
+  const r = pagesRowsNow(b);
+  const win = browseWindow(b);
+  const shown = r.rows.slice(0, win);
+  const left = r.rows.length - shown.length;
+  return pagesPanel({
+    pro, state: 'ready', active,
+    filter: b.filter, type: r.type, lens: r.lens,
+    rows: shown,
+    shownLine: showingLine(shown.length, r.rows.length),
+    more: left > 0 ? fmtCount(Math.min(BROWSE_RENDER_CAP, left)) : null,
+    truncated: !!b.truncated,
+    otherLine: otherFilesLine(otherCountNow()),
+    sortBy: pro ? state.pagesSort : null,
+    hiddenColumns: state.pagesHidden || [],
+    columnsMenuHtml: pro ? renderListboxHtml(columnsCfg()) : '',
+    emptyWords: (b.entries || []).length === 0 && r.lens !== 'context'
+      ? 'No pages yet. Add a source and its pages appear here.'
+      : (r.lens === 'context' ? 'No project files match that search.' : 'No pages match that search.'),
+  });
+}
+
+/** Pro's table needs each page's size, clock and links; Simple never asks. */
+async function ensureBrowseStats(token) {
+  const b = activeBrowse();
+  if (!isPro() || !b || b.loading || b.error || b.hasStats || b.statsLoading || b.statsFailed) return;
+  const slug = b.slug;
+  b.statsLoading = true;
+  try {
+    const data = await fetchJSON('/api/wiki/' + encodeURIComponent(slug) + '/list?include=stats');
+    if (!isCurrentMount(token)) return;
+    const now = activeBrowse();
+    if (!now || now.slug !== slug) return;
+    const byPath = new Map((Array.isArray(data.entries) ? data.entries : []).map((e) => [e.path, e]));
+    for (const e of now.entries) {
+      const s = byPath.get(e.path);
+      if (s) { e.bytes = s.bytes; e.changedAt = s.changedAt; e.linksIn = s.linksIn; e.linksOut = s.linksOut; }
+    }
+    now.hasStats = true;
+    render(token, 'idle');
+  } catch (err) {
+    // The table says "—" for a figure it could not read; nothing else changes,
+    // and it is not asked again for this list (no retry loop on every paint).
+    void err;
+    const now = activeBrowse();
+    if (now && now.slug === slug) now.statsFailed = true;
+  } finally {
+    const now = activeBrowse();
+    if (now && now.slug === slug) now.statsLoading = false;
+  }
+}
+
+function openPageRow(id) {
+  const s = String(id || '');
+  const b = activeBrowse();
+  if (!b) return;
+  if (s.startsWith('page:')) {
+    const path = s.slice(5);
+    const e = (b.entries || []).find((x) => x.path === path);
+    Promise.resolve().then(() => openWikiPageFromBrowse(path, e ? (e.title || e.slug) : path)).catch(reportAsyncActionFailure);
+  } else if (s.startsWith('file:')) {
+    const path = s.slice(5);
+    const row = (b.memory || []).find((x) => x.path === path);
+    if (row) Promise.resolve().then(() => openMemoryPageFromBrowse(row)).catch(reportAsyncActionFailure);
+  }
+}
+
+// ── FILES (Pro) ───────────────────────────────────────────────────────────
+
+function activeFiles() {
+  const f = state.files;
+  return f && f.slug === state.activeSlug ? f : null;
+}
+
+async function loadFiles(slug, token) {
+  state.files = { slug, loading: true, error: null, listing: null };
+  render(token);
+  try {
+    const listing = await fetchJSON('/api/wiki/' + encodeURIComponent(slug) + '/files');
+    if (!isCurrentMount(token)) return;
+    const f = activeFiles();
+    if (!f || f.slug !== slug) return;
+    f.listing = listing;
+    f.loading = false;
+  } catch (err) {
+    if (!isCurrentMount(token)) return;
+    const f = activeFiles();
+    if (!f || f.slug !== slug) return;
+    f.loading = false;
+    f.error = plainError(err);
+  }
+  render(token, 'idle');
+}
+
+function filesPanelHtml(active) {
+  const f = activeFiles();
+  if (!f) return filesPanel({ state: 'idle', active });
+  if (f.loading) return filesPanel({ state: 'loading', active });
+  if (f.error) return filesPanel({ state: 'error', error: f.error, active });
+  const l = f.listing || {};
+  const notes = ['Original sources stay on the computer that added them; they are not synced.'];
+  if (l.rawTruncated || l.otherTruncated) notes.push('This list is incomplete: the folder holds more files than it shows.');
+  return filesPanel({ state: 'ready', rows: fileRows(l, Date.now()), sortBy: state.filesSort, notes, active });
+}
+
+async function openFileRow(id) {
+  const s = String(id || '');
+  const i = s.indexOf(':');
+  if (i < 0) return;
+  const area = s.slice(0, i);
+  const name = s.slice(i + 1);
+  const mount = myMountToken;
+  const slug = state.activeSlug;
+  const title = area === 'raw' ? name : area === 'schema' ? name : 'wiki/' + name;
+  const epoch = openReader({ slug: title, title, loading: true }, mount);
+  try {
+    const data = await fetchJSON('/api/wiki/' + encodeURIComponent(slug) + '/file?area=' + encodeURIComponent(area) + '&name=' + encodeURIComponent(name));
+    if (!isCurrentMount(mount) || !isCurrentReader(epoch)) return;
+    const text = typeof data.text === 'string' ? data.text : '';
+    const md = /\.md$/i.test(name);
+    openReader({
+      slug: title, title, type: 'file',
+      typeLabel: area === 'raw' ? 'original source' : area === 'schema' ? 'domain schema' : 'file',
+      tags: [data.truncated ? 'truncated at the read cap' : null].filter(Boolean),
+      readonly: true,
+      readonlyNote: 'Read-only here.',
+      bodyHtml: md ? renderMarkdown(text) : '<pre class="mono">' + escapeHtml(text) + '</pre>',
+      backlinks: [],
+      hideBacklinks: true,
+    }, mount);
+  } catch (err) {
+    if (!isCurrentMount(mount) || !isCurrentReader(epoch)) return;
+    openReader({ slug: title, title, error: plainError(err) }, mount);
+  }
+}
+
+// ── PROJECTS ──────────────────────────────────────────────────────────────
+
+/** One project's manage strip: today's copy, rename and delete controls. */
+function projectManageHtml(r, canWrite) {
+  const name = String(r.project == null ? '' : r.project);
+  const markerInfo = explainerMark('dm-proj-marker-info', 'domains.marker-line');
+  const agentInfo = explainerMark('dm-proj-agent-info', 'domains.agent-instructions');
+  return '<button type="button" class="btn btn-secondary btn-xs" data-proj-marker="' + escapeHtml(name) + '">Copy marker line</button>' + markerInfo.btn
+    + '<button type="button" class="btn btn-secondary btn-xs" data-proj-agent="' + escapeHtml(name) + '">Copy agent instructions</button>' + agentInfo.btn
+    + (canWrite && !r.isDefaultProject
+      ? '<button type="button" class="btn btn-secondary btn-xs" data-proj-rename="' + escapeHtml(name) + '">Rename</button>'
+        + '<button type="button" class="btn btn-secondary btn-xs" data-proj-delete="' + escapeHtml(name) + '">Delete</button>'
+      : '')
+    + (r.isDefaultProject ? '<span class="dmp-more">The domain’s own project cannot be renamed or deleted.</span>' : '')
+    + markerInfo.panel + agentInfo.panel;
+}
+
+function projectsPanelHtml(readonly, active) {
+  const p = activeProjects();
+  const canWrite = !!(p && p.canWrite) && !readonly;
+  const notes = [];
+  if (readonly) notes.push('A read-only mirror: projects here cannot be changed.');
+  else if (p && !p.loading && !p.error && !p.canWrite) notes.push('This server can list projects but not change them.');
+  const now = Date.now();
+  const rows = p && Array.isArray(p.rows) ? p.rows.map((r, i) => ({ ...projectRowModel(r, now), index: i })) : [];
+  const open = rows.find((r) => r.title === state.projManage);
+  const raw = open && p ? p.rows[open.index] : null;
+  return projectsPanel({
+    state: !p || p.loading ? 'loading' : (p.error ? 'error' : 'ready'),
+    error: p && p.error,
+    rows,
+    canWrite,
+    manageFor: open ? open.title : null,
+    manageHtml: raw ? projectManageHtml(raw, canWrite) : '',
+    truncatedLine: p && p.truncated ? 'Showing the newest ' + fmtCount(rows.length) + '. Older projects are on disk and still readable by your agents.' : null,
+    notes,
+    formHtml: renderProjectLifecycleCard(),
+    outcomeHtml: renderCopyOutcome(),
+    active,
+  });
+}
+
+// ── THE TAB SWITCH, THE MENU, THE WIRING ──────────────────────────────────
+
+function focusId(id) {
+  if (typeof document === 'undefined' || !document.getElementById) return false;
+  const el = document.getElementById(id);
+  if (!el || typeof el.focus !== 'function') return false;
+  try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+  return true;
+}
+
+/** Select a tab: remember it, fetch what it needs, paint, keep focus on it. */
+function switchDomainTab(id, opts) {
+  if (!DOMAIN_TAB_IDS.includes(id)) return;
+  state.tab = id;
+  rememberDomainTab(id);
+  closeAllListboxes();
+  const token = myMountToken;
+  if (id === 'files' && !activeFiles() && state.activeSlug) loadFiles(state.activeSlug, token).catch(reportAsyncActionFailure);
+  if (id === 'pages') ensureBrowseStats(token).catch(reportAsyncActionFailure);
+  render(token);
+  if (!opts || opts.focus !== false) focusId(DOMAIN_TABS_ID + '-tab-' + id);
+}
+
+/** Draw a Simple-hidden tab for this domain (the "···" menu's two doors). */
+function openDomainTab(id) {
+  const slug = state.activeSlug;
+  if (!slug) return;
+  if (!state.openedTabs) state.openedTabs = {};
+  const list = state.openedTabs[slug] || (state.openedTabs[slug] = []);
+  if (!list.includes(id)) list.push(id);
+  switchDomainTab(id, { focus: false });
+}
+
+function onDomainMenu(value, domain) {
+  if (value === 'rename') { openLifecycle('rename', domain); focusId('dm-lc-name'); return; }
+  if (value === 'delete') { openLifecycle('delete', domain); return; }
+  if (value === 'project-new') {
+    openDomainTab('projects');
+    openProjectLifecycle('create');
+    if (!focusId('dm-proj-name')) focusId(DOMAIN_TABS_ID + '-tab-projects');
+    return;
+  }
+  if (value === 'join-shared') {
+    openDomainTab('shared');
+    if (!focusId('btn-sb-join')) focusId(DOMAIN_TABS_ID + '-tab-shared');
+  }
+}
+
+/** The tab items for the domain on screen (for a focus decision outside a paint). */
+function currentItemsForFocus() {
+  const d = state.domains.find((x) => x.slug === state.activeSlug);
+  return d ? domainPageItems(d, state.readonlySet.has(d.slug)) : [];
+}
+
+function wireOnce(el, key) {
+  if (!el) return false;
+  if (el[key]) return false;
+  el[key] = true;
+  return true;
+}
+
+function wireDomainPage(domain, readonly, token) {
+  if (typeof document === 'undefined' || !document.querySelector) return;
+  const head = document.querySelector('.dmp-head');
+  if (wireOnce(head, '__dmWired')) {
+    wireTabs(head, (id) => switchDomainTab(id));
+    const cfg = domainMenuCfg(domain, readonly, domainPageItems(domain, readonly));
+    cfg.onChange = (v) => onDomainMenu(v, domain);
+    mountListbox(cfg);
+  }
+  const pages = document.querySelector('[data-dm-panel="pages"]');
+  if (wireOnce(pages, '__dmWired')) {
+    const filterEl = document.getElementById('dm-browse-filter');
+    if (filterEl) {
+      filterEl.addEventListener('input', () => {
+        const b = activeBrowse();
+        if (!b) return;
+        b.filter = filterEl.value;
+        b.window = BROWSE_RENDER_CAP;
+        render(token);
+      });
+    }
+    wireSegmented(pages, (id, btn, group) => {
+      const b = activeBrowse();
+      if (!b) return;
+      const which = group && group.getAttribute('data-kit-segmented');
+      if (which === 'dm-lens') {
+        b.lens = id;
+        if (!state.sectionPrefs || typeof state.sectionPrefs !== 'object') state.sectionPrefs = {};
+        state.sectionPrefs.lens = id;
+        writeSectionPrefs();
+      } else {
+        b.folder = id;
+      }
+      b.window = BROWSE_RENDER_CAP;
+      render(token);
+      const again = document.querySelector('[data-kit-segmented="' + which + '"] [data-kit-seg="' + id + '"]');
+      if (again && typeof again.focus === 'function') again.focus();
+    });
+    wireRows(pages, (id) => openPageRow(id));
+    wireTable(pages, {
+      onSort: (col) => {
+        state.pagesSort = nextSort(state.pagesSort, col, PAGE_COLUMNS);
+        render(token);
+        const again = document.querySelector('[data-kit-table="dm-pages"] [data-kit-sort="' + col + '"]');
+        if (again && typeof again.focus === 'function') again.focus();
+      },
+      onOpen: (id) => openPageRow(id),
+    });
+    pages.addEventListener('click', (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('[data-dm-act]') : null;
+      if (!t) return;
+      const act = t.getAttribute('data-dm-act');
+      if (act === 'pages-retry' && state.activeSlug) loadBrowse(state.activeSlug, token).catch(reportAsyncActionFailure);
+      if (act === 'pages-more') {
+        const b = activeBrowse();
+        if (!b) return;
+        const before = browseWindow(b);
+        b.window = before + BROWSE_RENDER_CAP;
+        render(token);
+        // Focus stays on the button while there is more; else on the first new row.
+        if (!focusId('dm-browse-more')) {
+          const opens = document.querySelectorAll('[data-dm-panel="pages"] [data-kit-row-open]');
+          const first = opens[before] || opens[opens.length - 1];
+          if (first && typeof first.focus === 'function') first.focus();
+        }
+      }
+    });
+    const cols = columnsCfg();
+    cols.onChange = (v) => {
+      const hidden = new Set(state.pagesHidden || []);
+      if (hidden.has(v)) hidden.delete(v); else hidden.add(v);
+      state.pagesHidden = [...hidden];
+      try { localStorage.setItem('curator-domain-columns-v1', JSON.stringify(state.pagesHidden)); } catch { /* the app forgets */ }
+      render(token);
+      focusId('dm-cols');
+    };
+    mountListbox(cols);
+  }
+  const files = document.querySelector('[data-dm-panel="files"]');
+  if (wireOnce(files, '__dmWired')) {
+    wireTable(files, {
+      onSort: (col) => {
+        state.filesSort = nextSort(state.filesSort, col, FILE_COLUMNS);
+        render(token);
+        const again = document.querySelector('[data-kit-table="dm-files"] [data-kit-sort="' + col + '"]');
+        if (again && typeof again.focus === 'function') again.focus();
+      },
+      onOpen: (id) => { openFileRow(id).catch(reportAsyncActionFailure); },
+    });
+    files.addEventListener('click', (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('[data-dm-act="files-retry"]') : null;
+      if (t && state.activeSlug) loadFiles(state.activeSlug, token).catch(reportAsyncActionFailure);
+    });
+  }
+  const projects = document.querySelector('[data-dm-panel="projects"]');
+  if (projects && !projects.__dmWiredRows) {
+    projects.__dmWiredRows = true;
+    wireRows(projects, (id) => {
+      const name = String(id || '').replace(/^project:/, '');
+      if (!name || !state.activeSlug) return;
+      requestProject(state.activeSlug, name);
+      shell.navigate('memory');
+    });
+    projects.addEventListener('click', (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('[data-dm-act="project-manage"]') : null;
+      if (!t) return;
+      const name = t.getAttribute('data-dm-project');
+      state.projManage = state.projManage === name ? null : name;
+      render(token);
+      const again = document.querySelector('[data-dm-act="project-manage"][data-dm-project="' + (window.CSS && CSS.escape ? CSS.escape(name) : name) + '"]');
+      if (again && typeof again.focus === 'function') again.focus();
+    });
+  }
+  const quiet = document.querySelector('.dmp-quiet');
+  if (wireOnce(quiet, '__dmWired')) {
+    quiet.addEventListener('click', (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('[data-dm-act="pro-on"]') : null;
+      if (!t) return;
+      setPro(true);
+      // The line leaves with Pro on; focus goes to the selected tab, never body.
+      focusId(DOMAIN_TABS_ID + '-tab-' + (state.tab || 'pages'));
+    });
+  }
+}
+
 function renderMain(token) {
   if (!isCurrentMount(token)) return;
   if (!state.loaded) {
@@ -4345,251 +4753,59 @@ function renderMain(token) {
   if (!domain) { setMain(domainsHeader(), token); return; }
 
   const readonly = state.readonlySet.has(domain.slug);
-  // MEDIUM-2 fix (re-audit): `pageCounts.other` is a real, additive backend
-  // field (files.js) — pages that don't fall under entities/concepts/
-  // summaries (a stray root-level note, for example). `pageCount` is
-  // DELIBERATELY the recursive total INCLUDING `other`, specifically so
-  // the four numbers reconcile — files.js's own comment calls a renderer
-  // that shows only three of the four "now the bug, and a visible one".
-  // Reproduced before this fix: a domain with 1 stray note rendered
-  // "A compounding wiki of 3 pages — 2 entities, 0 concepts, 0 summaries."
-  // — a self-contradicting sentence (2 ≠ 3) with the remainder nowhere to
-  // be found. `other` must never just be dropped; it's rendered as a
-  // fourth stat card AND folded into the scope sentence (only when
-  // non-zero, so the common all-zero case reads exactly as before).
-  const counts = domain.pageCounts || { entities: 0, concepts: 0, summaries: 0, other: 0 };
-  const otherCount = counts.other || 0;
-  const pages = typeof domain.pageCount === 'number' ? domain.pageCount : (counts.entities + counts.concepts + counts.summaries + otherCount);
-
-  // The five figures this used to spell out in prose are rendered by
-  // renderStatCards below, from these exact variables. See DOMAIN_BLURB for
-  // why the sentence was de-duplicated rather than restyled as a readout.
-  // The path line stays OUTSIDE renderViewHeader and keeps `.dm-path-eyebrow
-  // mono`. It is a PATH, and typography.css gives paths to IBM Plex Mono;
-  // routing it through the header's eyebrow slot would render it in the sans
-  // face. It is a location, not prose, so it is not what this change is about.
-  //
-  // ④'s ⓘ — the `domains.shared-brain` explainer (v3.71.1), the same in
-  // every state; the states themselves are said on the page, unfolded.
-  const sharedInfo = explainerMark('dm-shared-info', 'domains.shared-brain');
+  const pro = isPro();
+  const items = domainPageItems(domain, readonly);
+  const tab = domainTabFor(items);
+  const on = (id) => tab === id;
+  // Wiki health, hosted unchanged: its section keeps its own markup, morph and
+  // press rule; only its opening tag gains the tab-panel marker.
+  const healthHtml = (typeof renderReviewPanel === 'function' && !readonly && reviewDesk.isOpen())
+    ? renderReviewPanel() : renderHealthPanel(domain, readonly);
   const html =
-    // A SUCCESSFUL switch lands here, not on the empty card — the whole point
-    // is that the list is no longer empty. If the confirmation only rendered
-    // in the empty state, the one outcome worth confirming would be the one
-    // outcome nobody ever saw.
     renderKnowledgeNotice() +
-    '<div class="dm-path-eyebrow mono">domains/' + escapeHtml(domain.slug) + '/</div>' +
-    renderViewHeader({
-      title: domain.displayName || domain.slug,
-      info: readonly ? MIRROR_INFO : DOMAIN_BLURB,
-      infoHtml: true,
-      infoId: 'tx-vh-info-domain',
-      actionsHtml:
-        (readonly ? '<span class="dm-mirror-pill">' + icon('lock', 11) + ' read-only mirror</span>' : '') +
-        '<button class="btn btn-secondary dm-title-btn" id="dm-rename-btn">Rename</button>' +
-        '<button class="btn btn-ghost dm-title-btn dm-delete-btn" id="dm-delete-btn">' + icon('trash', 13) + ' Delete</button>' +
-        '<button class="btn btn-primary dm-ask-btn" id="dm-ask-btn">' + icon('messageSquare', 14) + ' Ask this domain</button>',
-    }) +
-    // UNFOLDED, ALWAYS. See MIRROR_WARNING: this is a data-loss notice about
-    // the domain on screen, so it renders in the body and not behind the mark.
-    (readonly ? renderStatus({ state: 'attention', title: 'Edits here are not kept', detail: MIRROR_WARNING }) : '') +
+    domainHeaderHtml(domain, readonly, items, tab) +
+    // UNFOLDED, ALWAYS, in both modes: a data-loss notice about this domain.
+    (readonly ? notice({ tone: 'attention', title: 'Edits here are not kept', line: MIRROR_WARNING }) : '') +
     renderLifecycleCard() +
     (state.lifecycleOutcome ? renderBanner(state.lifecycleOutcome) : '') +
-    renderStatCards(counts, pages, projectCount(), {
-      // A `shared-*` mirror gets NO Ingest section (views/ingest.js refuses a
-      // mirror as a destination), so it gets neither jump tile — a tile that
-      // scrolls to nothing is the control-with-no-outcome this card already
-      // refuses to draw for a facet with no list.
-      sources: !readonly,
-      lastWrite: lastWriteReading(domain, Date.now()),
-      shared: state.sharedJump,
-    }) +
-    // ── INGEST, ABOVE THE INDEX OF WHAT IT ADDED (v3.64.0) ───────────────
-    //
-    // WHY THE SHELL IS WRITTEN OUT HERE INSTEAD OF BEING A FUNCTION. Three
-    // offline suites lift THIS function by brace-matching and execute it
-    // inside `new Function` against a fixed list of stubs; a call to a new
-    // helper here is a ReferenceError in each of them — a suite that CRASHES
-    // rather than asserts — and two of the three belong to other packages.
-    // So this function's free identifiers are byte-for-byte the ones it had,
-    // and everything new is reached through `setMain`, which every one of
-    // those sandboxes already stubs. See the host-seam header above.
-    //
-    // IT SITS ABOVE THE WIKI for the reason the v3.49.0 order states: the act
-    // of adding comes before the index of what was added, and it is the one
-    // section a first-time user must find — which is why Ingest was moved to
-    // rail slot 2 in v3.49.0 and why losing that slot had to be paid for
-    // here.
-    //
-    // (v3.64.0–v3.65.1 derived an OPEN/CLOSED default here — open on a
-    // domain never ingested into — and remembered the user's choice
-    // install-wide. v3.65.2 retires both: the section is simply always open.
-    // See "① IS NO LONGER A FOLD" below.)
-    // ── ONE HEADING RULE FOR ALL FIVE SECTIONS (v3.64.2) ─────────────────
-    //
-    // THE REPORTED DEFECT, from the maintainer's screenshot of v3.64.1: the
-    // numerals sat at TWO x positions. ② PAGES, ③ PROJECTS and ⑤ WIKI HEALTH
-    // put the numeral and the title ABOVE their card, at the column's own x;
-    // ① INGEST and ④ SHARED BRAIN put them INSIDE the fold's `<summary>`,
-    // after a chevron and inside the summary's 14px padding — "one number on
-    // the left, another a few pixels to the right". And all five titles were
-    // ALL CAPS while the Context view's steps beside them read "① Foundations"
-    // in Title case.
-    //
-    // The rule is now the Context view's, for all five: the numeral badge and
-    // a Title-case title sit ABOVE the card, never inside a `<summary>`. The
-    // fold keeps its `<details>` — the summary becomes the card's first ROW,
-    // carrying the chevron and the one reading that decides whether to open
-    // it — so the collapsed card still opens from that row.
-    //
-    // THE HEAD IS A SIBLING, NOT A WRAPPER, AND THAT IS A CORRECTNESS RULE.
-    // `patchMainAroundHosts` identifies a hosted fold by `before.id` over the
-    // TOP-LEVEL children of `.main-inner`. Wrapping the `<details>` in a
-    // `<section>` would hide that id one level down, so the fold would be
-    // compared by `outerHTML` and REPLACED on every paint — remounting the
-    // hosted panel on every paint, and destroying the drop target under a
-    // held drag, which is the v3.46.0 shape D-J exists to prevent.
-    //
-    // ④'s SUMMARY CARRIES `aria-label`, because a disclosure control whose
-    // only content is a chevron and a date has no accessible name. The name
-    // is the section's, so a screen reader hears what it opens. (① has no
-    // summary since v3.65.2; its `<section>` is labelled by its own title.)
-    // ── R4: THE EXPLANATION SITS IN THE ⓘ, NOT IN THE BODY (v3.65.0) ─────
-    // The maintainer's own words about the same shape on the Context view:
-    // *"below the Foundations title we have 'Add the documents an agent must
-    // not act without' with another information icon, so maybe we don't need
-    // the first sentence, we just need the information icon beside the
-    // title."* This section's sentence was the first line of the fold's
-    // BODY, which is worse rather than better: you only reach it by opening
-    // the fold, i.e. at the moment you are about to drop a file and least
-    // want a paragraph.
-    //
-    // THE HEAD BLOCK IS STILL ONE TOP-LEVEL CHILD, and that is the D-J
-    // constraint rather than a layout choice: `patchMainAroundHosts` finds a
-    // hosted fold by `before.id` over the TOP-LEVEL children of
-    // `.main-inner`, so the head and its panel are ONE sibling ABOVE the
-    // `<details>` and never a wrapper around it. The inner shape is ③'s,
-    // verbatim — `.dm-section-head-row` holding `.dm-section-hd` and the
-    // mark at --space-2, then the panel — so the numeral keeps its one x
-    // position and the mark sits where OVERVIEW's already does.
-    // ── ① IS NO LONGER A FOLD (v3.65.2, I1) ─────────────────────────────
-    // The maintainer, on v3.65.1: *"Ingest is number one but hidden below a
-    // drop-down. Get rid of it — it's important, not long, it should be
-    // exposed."* So the `<details>` became a plain `<section>`: always open,
-    // no chevron, and NO stored open/closed preference (readSectionPrefs no
-    // longer reads `sources`, so an old stored value is dropped on the next
-    // write rather than consulted). ④ Shared Brain stays a fold.
-    //
-    // THE ID DID NOT MOVE, and that is the D-J constraint again:
-    // `patchMainAroundHosts` recognises the host by `id="dm-sources-fold"`
-    // among the column's TOP-LEVEL children and never replaces it, so the
-    // drop target keeps its node identity through every repaint exactly as
-    // it did while this was a `<details>`. The id is a name, not a promise
-    // that the element folds.
-    //
-    // THE READING MOVED UP INTO THE HEAD ROW. "last ingest 3 days ago" lived
-    // in the fold's summary row, right-aligned; with no summary left, a row
-    // holding nothing but that reading would be a bar of empty card. It sits
-    // right-aligned in the section's own head row instead, in the fold
-    // meta's face — the same place and the same type the eye already reads
-    // for a section's one reading — and because the head block is an
-    // ordinary child it is patched like one when the domain changes.
+    // The page's own outcomes (Health's included) sit above the tabs, so no
+    // tab can hide one.
+    (state.banner ? renderBanner() : '') +
+    // ADD — Ingest, hosted unchanged. The id is the one the column patch and
+    // mountHostedSections recognise the host by; it never moves.
     (readonly ? '' :
-      renderSectionHead({ num: 1, title: 'Ingest', titleId: 'dm-sources-title', focusable: true,
-        info: INGEST_INFO, meta: lastWriteReading(domain, Date.now()).meta,
-        hostClass: 'dm-sources-hd', alias: 'dm' }) +
-      '<section class="dm-fold dm-sources" id="dm-sources-fold" aria-labelledby="dm-sources-title">' +
-        '<div class="dm-fold-body">' +
-          '<div class="dm-host" id="dm-sources-host"></div>' +
-        '</div>' +
+      '<section class="dm-fold dm-sources" id="dm-sources-fold"' + panelAttrs('add', on('add')) + '>' +
+        tabLede('add') +
+        '<div class="dm-fold-body"><div class="dm-host" id="dm-sources-host"></div></div>' +
       '</section>') +
-    // ── THE WIKI COMES FIRST (v3.49.0) ───────────────────────────────────
-    // Reported by a power user who could not find "the wiki" at all: the
-    // page browser was the LAST thing on this card, behind a "Browse pages"
-    // button, under a maintenance report. So the index of his own knowledge
-    // — the thing this whole application exists to build — sat below a list
-    // of broken links, and the four stat cards above it counted pages he had
-    // no way to see.
-    //
-    // The order is now: what the domain HOLDS (stat cards, then the pages
-    // themselves), then what is ABOUT the domain (its projects), then the
-    // maintenance report on it. That reads outward from the content, which is
-    // what the user came for, to the housekeeping, which is what they came
-    // for on the days something is wrong.
-    //
-    // THIS SUPERSEDES the v3.48.0 placement note, which argued Projects
-    // belonged above Health and Browse because "a project is a thing about
-    // the domain itself — the same kind of fact as its page counts". That
-    // argument is kept and still holds AGAINST HEALTH: Projects is still
-    // above the health report, and someone looking for "where does my agent
-    // memory live" still finds it without scrolling past one. What the
-    // argument got wrong was ranking a fact about the domain above the
-    // domain's own contents.
-    renderBrowsePanel() +
-    renderProjectsPanel(readonly) +
-    // ── SHARED BRAIN, BETWEEN THE PROJECTS AND THE HOUSEKEEPING ──────────
-    //
-    // A fact ABOUT the domain, like Projects, and above the maintenance
-    // report for the same reason Projects is.
-    //
-    // ── ④ IS NO LONGER A FOLD (v3.65.3) ─────────────────────────────────
-    // The maintainer, on v3.65.2: *"let's do the same like we did with
-    // Ingest — no drop-down, this is an important section, show it without
-    // a drop-down."* The same move as ①: the `<details>` became a plain
-    // `<section>` (always open, no chevron, no stored preference —
-    // readSectionPrefs no longer reads `shared`), the head gained ①'s
-    // anatomy (numeral, title, ⓘ, and the one reading right-aligned), and
-    // the panel now mounts on EVERY domain page, which is also what makes
-    // the OVERVIEW's SHARED tile appear at all (D7).
-    //
-    // THE ID DID NOT MOVE — `patchMainAroundHosts` recognises the host by
-    // `id="dm-shared-fold"` among the column's top-level children and never
-    // replaces it, so a push in flight, a shown-once admin token and a typed
-    // revoke keep their nodes through every repaint.
-    //
-    // THE READING is `state.sharedReading`, which onSharedLensChange() also
-    // writes straight into `#dm-shared-reading` with no repaint; '' until
-    // the panel has reported, never a guess (D6).
-    renderSectionHead({ num: 4, title: 'Shared Brain', titleId: 'dm-shared-title', focusable: true,
-      info: sharedInfo, meta: state.sharedReading || '', metaId: 'dm-shared-reading',
-      hostClass: 'dm-shared-hd', alias: 'dm' }) +
-    '<section class="dm-fold dm-shared" id="dm-shared-fold" aria-labelledby="dm-shared-title">' +
+    pagesPanelHtml(on('pages')) +
+    (healthHtml
+      ? asPanel(healthHtml, 'health', on('health'))
+      : '<section class="dmp-panel"' + panelAttrs('health', on('health')) + '><p class="dmp-wait" aria-busy="true">Checking this wiki…</p></section>') +
+    projectsPanelHtml(readonly, on('projects')) +
+    // SHARED BRAIN, hosted unchanged, mounted on every domain (it reports
+    // whether the domain is in one) and shown when its tab is selected.
+    '<section class="dm-fold dm-shared" id="dm-shared-fold"' + panelAttrs('shared', on('shared')) + '>' +
+      tabLede('shared') +
       '<div class="dm-fold-body"><div class="dm-host" id="dm-shared-host"></div></div>' +
     '</section>' +
-    (state.banner ? renderBanner() : '') +
-    (typeof renderReviewPanel === 'function' && !readonly && reviewDesk.isOpen() ? renderReviewPanel() : renderHealthPanel(domain, readonly));
+    filesPanelHtml(on('files')) +
+    // Always a child (hidden in Pro), so the column keeps its shape.
+    (pro ? '<p class="dmp-quiet" hidden></p>' : moreInProLine(false));
 
   setMain(html, token);
-  // ── THE HEADER'S THREE CONTROLS, BOUND ONCE PER NODE (v3.64.1) ─────────
-  // setMain patches now, so the view header survives a paint in which only a
-  // section below it moved — and a plain `?.addEventListener` here would add
-  // a second listener to the same button on every landing load. Written
-  // inline with an expando rather than through a helper for this function's
-  // standing reason: three suites lift renderMain by brace-matching and
-  // execute it against fixed stub lists, so a new free identifier here is a
-  // suite that CRASHES. An expando is invisible to the patch's byte
-  // comparison, which a `data-*` mark would not be.
   const askBtn = document.getElementById('dm-ask-btn');
   if (askBtn && !askBtn.__dmBound) {
     askBtn.__dmBound = true;
     askBtn.addEventListener('click', () => goToChatScoped(domain.slug));
   }
-  const renameBtn = document.getElementById('dm-rename-btn');
-  if (renameBtn && !renameBtn.__dmBound) {
-    renameBtn.__dmBound = true;
-    renameBtn.addEventListener('click', () => openLifecycle('rename', domain));
-  }
-  const deleteBtn = document.getElementById('dm-delete-btn');
-  if (deleteBtn && !deleteBtn.__dmBound) {
-    deleteBtn.__dmBound = true;
-    deleteBtn.addEventListener('click', () => openLifecycle('delete', domain));
-  }
+  wireDomainPage(domain, readonly, token);
+  // Pro's Pages table reads each page's size, clock and links once per list.
+  if (pro) ensureBrowseStats(token).catch(reportAsyncActionFailure);
   bindLifecycleListeners();
   bindProjectListeners();
   bindKnowledgeListeners();
   bindHealthListeners(domain, readonly);
-  bindBrowseListeners();
-  bindStatCardListeners();
 }
 
 
@@ -4606,133 +4822,7 @@ function renderMain(token) {
 
 // ── The Projects sub-section ───────────────────────────────────────────────
 
-/**
- * One project's row in the inset grouped list.
- *
- * THE PILL IS A PLAIN WORD, and it says the FACT rather than a state name:
- * "Brief written" / "No brief yet", never `configured` / `not set`. The
- * v3.45.0 Providers pass is the precedent and the reason — a person reading
- * this row is asking "is there a brief?", and a status vocabulary makes them
- * translate.
- *
- * THE THREE FACTS on the row are the three that answer "is this the project
- * I mean?": whether the brief exists, when an agent last saved, and which
- * work-stream that save was in. Nothing else — the whole document lives one
- * click away in Project context, and a row that tried to summarise it would be
- * a worse version of that screen.
- *
- * EACH COPY CONTROL CARRIES ITS OWN ⓘ. Reported by the maintainer — who
- * builds this app — about his own UI: "I do not know what Copy marker line
- * is." Two ghost-ghost buttons side by side, both saying "Copy", neither
- * saying what lands on the clipboard or where it goes. The fold beside each
- * one answers the three questions in order: what it copies, where you paste
- * it, what happens then. The section ⓘ above says the same thing in the
- * plural; these say it at the control, which is where it is asked.
- *
- * Pure, and exported through __testing: this is what the row assertions
- * drive.
- */
-function renderProjectRow(row, canWrite, index) {
-  const name = String(row.project == null ? '' : row.project);
-  const markerInfo = explainerMark(projInfoId('marker', name, index), 'domains.marker-line');
-  const agentInfo = explainerMark(projInfoId('agent', name, index), 'domains.agent-instructions');
-  const brief = row.hasBrief
-    ? renderBadge({ label: 'Brief written', tone: 'success' })
-    : renderBadge({ label: 'No brief yet', tone: 'neutral' });
-  // relTime takes the ISO string and answers "just now" / "4 hours ago".
-  // `lastWriteAt` is the FILE's clock, which git rewrites on checkout, so a
-  // project synced from another machine dates to the pull — the store also
-  // reports the agent's own clock, and it is preferred where it exists. A
-  // fact and its absence stay distinguishable: "no saves yet" is a real
-  // answer and is never rendered as an age.
-  const savedIso = row.writtenAt || row.lastWriteAt || null;
-  const saved = savedIso ? relTime(savedIso) : null;
-  // The save age TICKS (v3.72.1, F12): it is a `[data-age-at]` span the one
-  // app clock rewrites in place; every other fact on the line is escaped text.
-  const savedHtml = saved
-    ? 'last save <span data-age-at="' + escapeHtml(savedIso) + '" data-age-text>' + escapeHtml(saved) + '</span>'
-    : 'no saves yet';
-  const facts = [
-    row.newestScope ? 'newest Handoff ' + row.newestScope : null,
-    // The store's own word, and its own claim: this is where the domain's
-    // OWN project lives, permanently — not a pre-v3.48.0 leftover waiting
-    // for a migration, which is what "original" invited a reader to think.
-    // It is also the one project that can be neither renamed nor deleted.
-    row.isDefaultProject ? 'the domain’s own project — it cannot be renamed or deleted' : null,
-  ].filter(Boolean).join(' · ');
 
-  return (
-    '<div class="cur-group-row dm-proj-row">' +
-      '<div class="cur-group-label">' +
-        '<b>' + escapeHtml(name) + ' ' + brief + '</b>' +
-        '<span>' + savedHtml + (facts ? ' · ' + escapeHtml(facts) : '') + '</span>' +
-      '</div>' +
-      '<div class="cur-group-control">' +
-        '<button class="btn btn-ghost dm-proj-btn" data-proj-marker="' + escapeHtml(name) + '">' +
-          'Copy marker line</button>' +
-        markerInfo.btn +
-        // THE SECOND HALF OF THE SAME JOB, and the reason it is a second
-        // button rather than more words on the first. The marker line says
-        // WHICH project a repository is; this says WHAT AN AGENT SHOULD DO
-        // ABOUT IT — read at the start, save early, save complete — and it
-        // goes in a different file, for a different reader.
-        //
-        // It is here on every row, the domain's own project included, for the
-        // same reason the marker is: both are things you paste into a
-        // repository, and the domain's own project is a perfectly ordinary
-        // project to be building in. Neither is a write, so neither is gated
-        // on `canWrite` — a read-only Shared Brain mirror can still be
-        // resumed, it just cannot be renamed.
-        '<button class="btn btn-ghost dm-proj-btn" data-proj-agent="' + escapeHtml(name) + '">' +
-          'Copy agent instructions</button>' +
-        agentInfo.btn +
-        // THE DOMAIN'S OWN PROJECT GETS NEITHER CONTROL. Its directory IS the
-        // domain's state root, which holds every named project too, so the
-        // store refuses both by name (`reason: 'default-project'`) — renaming
-        // it would move every other project with it and deleting it would take
-        // them all. Rendering the buttons anyway would put two controls on
-        // screen whose only possible outcome is a refusal, which this view's
-        // own read-only arm already refuses to do. The row's fact line says
-        // why they are missing, so their absence is an answer rather than a
-        // gap.
-        (canWrite && !row.isDefaultProject
-          ? '<button class="btn btn-secondary dm-proj-btn" data-proj-rename="' + escapeHtml(name) + '">Rename</button>' +
-            '<button class="btn btn-ghost dm-proj-btn dm-delete-btn" data-proj-delete="' + escapeHtml(name) + '">' +
-              icon('trash', 12) + ' Delete</button>'
-          : '') +
-      '</div>' +
-      // ── THE TWO FOLDS SIT BELOW THE ROW, AND THAT IS A LAYOUT FACT ───────
-      // `renderInfoMark`'s two fragments are an INLINE mark and a BLOCK
-      // panel; the mark belongs beside its control, and a block panel inside
-      // `.cur-group-control` — a `flex: none` row — would be squeezed into
-      // the control strip. `.cur-group-row` is a flex row, so this wrapper
-      // takes `flex: 0 0 100%` (domains.css) and drops to its own line under
-      // the controls, full row width, where the panel can be read.
-      //
-      // Both panels are emitted for every row and both ship `hidden`; the
-      // shared delegated listener opens at most one at a time, app-wide.
-      '<div class="dm-proj-info-panels">' + markerInfo.panel + agentInfo.panel + '</div>' +
-    '</div>'
-  );
-}
-
-/**
- * A DOM id for one project row's ⓘ fold.
- *
- * The NAME is slugified so the id says which row it belongs to, and the row
- * INDEX is appended so two names that slugify alike (`a_b` and `a-b` both
- * reach `a-b`) cannot ship duplicate ids — which is v3.54.0's
- * `renderViewHeader` collision, where `getElementById` returned the first
- * match and one panel became permanently unreachable. The index also keeps
- * the id stable across a re-render, which is what lets render()'s
- * capture/restore re-open the fold the user had open.
- */
-function projInfoId(kind, name, index) {
-  const slug = String(name == null ? '' : name)
-    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  const i = Number.isFinite(index) ? index : 0;
-  return 'dm-proj-' + kind + '-info-' + (slug || 'project') + '-' + i;
-}
 
 /**
  * The whole sub-section: caption, rows, and the create control.
@@ -4778,138 +4868,6 @@ function renderCopyOutcome() {
     : '');
 }
 
-function renderProjectsPanel(readonly) {
-  // NO `domain` PARAMETER, deliberately, unlike renderHealthPanel beside it.
-  // The only correct source of "which domain's projects" is activeProjects(),
-  // which re-checks the list's own slug stamp against state.activeSlug — so a
-  // domain passed in would be a SECOND answer to that question, free to
-  // disagree with the stamp, on a panel that carries a Delete button.
-  const p = activeProjects();
-  const canWrite = !!(p && p.canWrite) && !readonly;
-
-  let body;
-  if (!p || p.loading) {
-    // A SHAPE-MATCHED SKELETON, not the word "Loading". The kit's own rule
-    // (shell.css's SKELETON ROW block): a placeholder that exists for a few
-    // milliseconds communicates nothing and costs two layout jumps, so the
-    // section keeps its shape and the shapes themselves say content is
-    // coming. Two rows, because that is roughly what a domain has.
-    body = '<div class="cur-group-row" aria-hidden="true">' +
-        '<span class="cur-skeleton dm-proj-skeleton-name"></span></div>' +
-      '<div class="cur-group-row" aria-hidden="true">' +
-        '<span class="cur-skeleton dm-proj-skeleton-name"></span></div>';
-  } else if (p.error) {
-    body = '<div class="cur-group-row"><div class="cur-group-label">' +
-      '<b>Could not read this domain’s projects</b><span>' + escapeHtml(p.error) + '</span>' + errorDetailHtml(p.error) + '</div></div>';
-  } else if (!p.rows.length) {
-    body = '<div class="cur-group-row"><div class="cur-group-label">' +
-      '<b>No projects yet</b><span>A project is a thing you build inside this domain. Agents keep their ' +
-      'working notes per project, so the next session starts knowing what the last one settled.</span>' +
-      '</div></div>';
-  } else {
-    // The INDEX goes through so each row's two ⓘ folds get a DOM id nothing
-    // else can collide with — see projInfoId.
-    body = p.rows.map((r, i) => renderProjectRow(r, canWrite, i)).join('');
-  }
-
-  const truncated = p && p.truncated
-    ? '<div class="cur-group-row"><div class="cur-group-label"><span>Showing the newest ' +
-      p.rows.length + '. Older projects are on disk and still readable by your agents.</span></div></div>'
-    : '';
-
-  const copied = renderCopyOutcome();
-
-  // ── THE CREATE CONTROL IS THE GROUP'S FOOTER ROW ────────────────────────
-  // It shipped in v3.48.0 as a `.btn` in a `<div>` BELOW the card, and the
-  // maintainer's report of it is the whole reason this exists: "just thrown
-  // somewhere", floating under the group, outside any container. A grouped
-  // list's create action is the LAST ROW OF THE LIST — that is what macOS's
-  // own inset lists do, and it is what makes the section read as ONE object
-  // (rows, then the action on them) rather than a card with an orphan button
-  // near it.
-  //
-  // A <button> that IS a `.cur-group-row`, not a button inside one: the row
-  // is the affordance, so the whole 40px band is clickable and the kit's own
-  // separator (`.cur-group-row + .cur-group-row::before`) draws above it with
-  // no special case. Everything else about it — the hover, the pressed
-  // state, the `cursor: default` this app's chrome uses — is in domains.css.
-  //
-  // AND THE FORM OPENS IN ITS PLACE. A create form that appeared below the
-  // card would re-create the same orphan, one step further down, so the
-  // footer row is REPLACED by the form inline within the group: the control
-  // and the thing it opens occupy one slot. Rename and delete are opened
-  // from a ROW's own controls and keep their card below the group, which is
-  // where the row they act on can still be seen.
-  const lifecycle = renderProjectLifecycleCard();
-  // ── PHASE 2 OCCUPIES THE SAME SLOT (v3.61.0, P1-10) ────────────────────
-  // `created` is the create form's OUTCOME, and it belongs exactly where the
-  // form was: the whole argument above is that this card's home is the
-  // group's footer row, and letting the outcome fall through to the
-  // below-the-group slot would re-create the orphan v3.48.1 paid to fix — one
-  // step later in the flow, where it is if anything more visible.
-  const createOpen = !!(state.projectLc
-    && (state.projectLc.mode === 'create' || state.projectLc.mode === 'created'));
-  const footer = createOpen
-    ? '<div class="cur-group-row cur-group-row-stack dm-proj-form-row">' + lifecycle + '</div>'
-    : (canWrite
-      ? '<button type="button" class="cur-group-row dm-proj-footer" id="dm-proj-new-btn">' +
-          '<span class="dm-proj-footer-icon" aria-hidden="true">' + icon('plus', 14) + '</span>' +
-          '<span class="dm-proj-footer-label">New project</span>' +
-        '</button>'
-      : '');
-
-  // The section ⓘ — the `domains.projects` explainer (v3.71.1). The two copy
-  // buttons each carry their own, so this one no longer repeats them.
-  const info = explainerMark('dm-proj-info', 'domains.projects');
-
-  return (
-    // A SECTION, and a `.dm-section`, like the three around it. The reported
-    // defect was that Projects "sits glued to Wiki health with no spacing":
-    // it carried `margin-top: 22px` of its own and the health card carried no
-    // margin at all, so the gap above it and the gap below it were 22px and
-    // 0px. Every gap on this card is now ONE rule (`.dm-section +
-    // .dm-section`), which is why they cannot disagree again.
-    '<section class="dm-section dm-projects">' +
-      // ── THE EYEBROW, THE MARK, AND NOTHING BETWEEN THEM AND THE LIST ────
-      // v3.50.0 cut a four-line paragraph here down to one sentence under
-      // the eyebrow: "A domain is one compounding wiki; a project is a thing
-      // you build inside it." The maintainer's verdict on the survivor is
-      // that it still reads as a loose sentence dropped between the heading
-      // and the table — which is the SAME complaint, one size smaller, and
-      // the reason v3.22.0 records for renderViewHeader having no parameter
-      // that puts prose under a title: THE CONTAINER WAS THE PROBLEM, NOT
-      // THE WORDING.
-      //
-      // So the lede goes and the ⓘ carries the definition. That is what the
-      // mark is for — it is the dive-in, it ships closed, and the first words
-      // inside it are still "A domain is one compounding wiki", so nothing a
-      // reader needed has been deleted, only moved behind the control that
-      // exists to hold it. The eyebrow stays: a group that does not name
-      // itself is worse than one with a sentence too many.
-      '<div class="dm-proj-head">' +
-        '<div class="cur-section-head-row dm-section-head-row">' +
-          renderSectionTitle({ num: 3, title: 'Projects in this domain', alias: 'dm' }) +
-          info.btn +
-        '</div>' +
-        info.panel +
-      '</div>' +
-      copied +
-      '<div class="cur-group">' + body + truncated + footer + '</div>' +
-      (readonly
-        ? renderDescription('This is a read-only Shared Brain mirror, so projects here cannot be created, '
-          + 'renamed or deleted. Work in your own contributing domain instead.')
-        : '') +
-      ((p && !p.canWrite && !readonly)
-        ? renderDescription('This server can list projects but not change them. Update The Curator to '
-          + 'create, rename or delete a project from here.')
-        : '') +
-      // Rendered ONCE, in one of two places — never both, or the form's ids
-      // (`#dm-proj-name`, `#dm-proj-submit`) would exist twice and
-      // getElementById would wire the listeners to whichever came first.
-      (createOpen ? '' : lifecycle) +
-    '</section>'
-  );
-}
 
 /**
  * Create / rename / delete / brief, in the SAME card shape as the domain
@@ -5262,198 +5220,6 @@ function projectCount() {
   return Array.isArray(p.rows) ? p.rows.length : null;
 }
 
-/**
- * The OVERVIEW section: the domain's figures, in ONE card.
- *
- * ── THE REPORTED DEFECT ──────────────────────────────────────
- * "The top number cards float without a card." They did: four bordered tiles
- * sat directly on the view background with no group around them and no
- * eyebrow naming what they were, so the first thing on the domain card was
- * an unlabelled row of numbers. Every OTHER section on this screen is a
- * captioned group; this one was the exception, which is what made it read as
- * loose furniture rather than as the domain's summary.
- *
- * Now it is the kit's inset grouped list (`.cur-group`, the same chrome
- * Projects and — since this release — Pages and Wiki health carry), under
- * its own eyebrow, and the tiles inside it lose their individual borders and
- * shadows: a card inside a card is two objects where the design has one.
- *
- * THE FIFTH FIGURE IS PROJECTS, and it was missing. A project is one of the
- * two things a domain HOLDS — pages and projects — and the section for it
- * was on the card while the count for it was nowhere.
- *
- * ── A FIGURE IS A SHORTCUT TO THE THING IT COUNTS ──────────────────────────
- * Reported by a user reviewing the app on video: he wanted to press ENTITIES
- * and get the list of entities, and said he had not noticed the filter chips
- * under PAGES · THE WIKI "for a long time". The three chips were doing the
- * job; the number above them was where he looked for it.
- *
- * So the four figures that have a matching chip become controls over the chip
- * row — PAGES → All, and the three type figures → their own facet — and
- * PROJECTS, which has no chip, scrolls to the Projects section instead. The
- * chips stay exactly as they were.
- *
- * ONE SOURCE OF TRUTH, AND IT IS THE FILTER STATE. `state.browse.folder`
- * decides both the chip's `.active` and the tile's `aria-pressed`; the tile
- * writes that field and re-renders, which is precisely what the chip already
- * does. A tile that kept its own "selected" flag would be a second state free
- * to disagree with the list under it — the shape `activeBrowse()` and
- * `activeProjects()` both exist to prevent one layer down.
- *
- * A TILE IS A CONTROL ONLY WHILE THERE IS A LIST FOR IT TO ACT ON. With the
- * page list still loading, or failed, the four facet tiles render as the
- * plain `<div>`s they have always been: a button whose only possible outcome
- * is nothing is worse than no button, and the geometry is identical either
- * way (same class, same padding, same grid track), so nothing moves when the
- * list lands. PROJECTS is always a button — it only scrolls, and the section
- * it scrolls to renders in every state.
- *
- * NO `title=`. The tile's accessible name carries the count and what pressing
- * it does, on a real focusable control — views/domains.js's `title=` ceiling
- * in scripts/test-next-title-affordances.js is 0 and stays 0.
- *
- * ── AND SINCE v3.64.2 IT BUILDS DESCRIPTIONS, NOT MARKUP ──────────────────
- * Every decision above is still taken here — which figures exist, which are
- * controls, what each one's accessible name says, when PROJECTS is an em dash
- * rather than a zero, whether the two jump tiles exist at all. What left is
- * the HTML: `renderOverview` emits it, and the Project-context view's three
- * readings go through the same function, so the two screens can no longer
- * drift into two designs for one idea. The maintainer's question was exactly
- * that: "how are these the same?"
- */
-function renderStatCards(counts, pages, projects, jumps) {
-  const otherCount = counts.other || 0;
-  const b = activeBrowse();
-  const live = !!(b && !b.loading && !b.error);
-
-  const pagesText = pages.toLocaleString();
-  const entText = (counts.entities || 0).toLocaleString();
-  const conText = (counts.concepts || 0).toLocaleString();
-  const sumText = (counts.summaries || 0).toLocaleString();
-  const projText = projects === null || projects === undefined ? '\u2014' : projects.toLocaleString();
-
-  // A figure that SELECTS a chip — but ONLY while there is a list for it to
-  // act on. `aria-pressed` is read straight off the filter state, never off a
-  // local flag. With the list still loading, or failed, the tile is the plain
-  // reading it has always been in that state; the kit renders the identical
-  // geometry either way, so nothing moves when the list lands.
-  const facet = (label, value, toneClass, key, name) => (live
-    ? { label, value, toneClass, facet: key, active: b.folder === key, name }
-    : { label, value, toneClass });
-
-  const cards = [
-    // PAGES is the RESET, not a narrowing, so its name says so rather than
-    // reading "Pages, 3,445 pages — filter the list".
-    // "EVERY PAGE" WAS NOT TRUE WITH OTHER FILES PRESENT (v3.72.1, F8): the
-    // total counts `other` (a stray root note, a nested page) and the list
-    // lists only entities, concepts and summaries, so PAGES 412 opened
-    // "All 409". The name now says how many the list holds and how many it
-    // does not.
-    facet('PAGES', pagesText, '', 'all',
-      otherCount > 0
-        ? 'Pages, ' + pagesText + ' \u2014 show the ' + (pages - otherCount).toLocaleString()
-          + ' listed pages; ' + otherCount.toLocaleString() + ' other '
-          + (otherCount === 1 ? 'file is' : 'files are') + ' not in the list'
-        : 'Pages, ' + pagesText + ' \u2014 show every page in the list'),
-    facet('ENTITIES', entText, 'dm-stat-entity', 'entities',
-      'Entities, ' + entText + ' pages \u2014 filter the list'),
-    facet('CONCEPTS', conText, 'dm-stat-concept', 'concepts',
-      'Concepts, ' + conText + ' pages \u2014 filter the list'),
-    facet('SUMMARIES', sumText, 'dm-stat-summary', 'summaries',
-      'Summaries, ' + sumText + ' pages \u2014 filter the list'),
-    // An em dash, not a zero. See projectCount(). PROJECTS is always a
-    // control — it only scrolls, and the section it scrolls to renders in
-    // every state.
-    { label: 'PROJECTS', value: projText, toneClass: 'dm-stat-project', jump: 'projects',
-      name: 'Projects, ' + projText + ' \u2014 go to the projects list' },
-  ];
-  // MEDIUM-2 fix: shown only when non-zero, so the common case (every page
-  // fits entities/concepts/summaries) renders identically to before — but
-  // when `other` IS non-zero it is never just dropped: a sixth figure, same
-  // shape as the other five, not a footnote. It is NOT a control: there is no
-  // "Other" chip, and `all` deliberately does not equal it either.
-  if (otherCount > 0) {
-    cards.push({ label: 'OTHER', value: otherCount.toLocaleString(), toneClass: 'dm-stat-other' });
-  }
-  // ── THE TWO JUMPS ARE TILES NOW, NOT A SECOND ROW (v3.65.0) ───────────
-  // They were `jumps[]`, a row of their own inside the same card, and they
-  // MEASURED as a different object: 92.8 x 46.4 at x=401 beside a 181.8 x
-  // 78.9 stat tile at x=385 — a different size, a different height and a
-  // 16px indent, inside one card. The maintainer's words were exactly that:
-  // *"SOURCES 14 days ago — I don't understand why it is here and why it is
-  // an entirely different design than the five on top"*. So the option is
-  // gone from the component and a jump is an ordinary card with `jump:` set.
-  //
-  // SHARED IS RENDERED AND HIDDEN, NEVER OMITTED — the same contract it had
-  // in the jump row, and for the same reason: the answer arrives from the
-  // Shared Brain panel AFTER this paint, and a re-render to reveal it would
-  // remount the panel, which would report again — a loop. `hidden` is one
-  // attribute write with no repaint. See sharedJumpReading() and
-  // onSharedLensChange().
-  //
-  // A `shared-*` mirror gets NEITHER: the caller passes `sources: false`,
-  // because a mirror gets no Ingest section and a tile that scrolls to
-  // nothing is the control-with-no-outcome this card already refuses to draw
-  // for a facet with no list.
-  if (jumps && jumps.sources) {
-    // The reading is built by lastWriteReading (v3.72.1, F2/F3): day
-    // precision, and an age only when the newest log entry is an ingest.
-    const lw = jumps.lastWrite && typeof jumps.lastWrite === 'object' ? jumps.lastWrite : null;
-    cards.push({ label: 'SOURCES', jump: 'sources',
-      value: lw ? lw.tile : '\u2014',
-      name: lw ? lw.tileName : 'Sources \u2014 open the Ingest section' });
-    cards.push({ label: 'SHARED', jump: 'shared',
-      value: (jumps.shared && jumps.shared.value) || '\u2014',
-      hidden: !(jumps.shared && jumps.shared.show),
-      name: 'Shared Brain \u2014 open the Shared Brain section' });
-  }
-
-  return renderOverview({
-    id: 'dm-overview-info',
-    eyebrow: 'OVERVIEW',
-    // THE SECTION CLASSES STAY THIS VIEW'S. `.dm-overview` is a top-level
-    // child of the column and is what `bindStatCardListeners` scopes itself
-    // to and what `patchMainAroundHosts` replaces whole or not at all.
-    sectionClass: 'dm-section dm-overview',
-    infoLabel: explainerLabel('domains.overview'),
-    infoText: explainerHtml('domains.overview'),
-    infoHtml: true,
-    // Every historical `dm-` token, on the same elements. See the kit's own
-    // header for why they are aliases rather than names.
-    alias: 'dm',
-    cards,
-    // ── THE TRACK FLOOR, DERIVED FROM THE WIDEST VALUE ─────────────────
-    // The problem the floor solves: at the stylesheet's own 110px default,
-    // seven equal tracks are 127px and the two PHRASE values wrap to two
-    // lines, which makes EVERY tile 110.797px tall instead of 78.898 —
-    // visibly worse than what shipped.
-    //
-    // 175 IS DERIVED, NOT PICKED. Measured in a browser at the shipped 22px
-    // rung, the widest value this card can hold is a relative time:
-    // `5 minutes ago` 140.5px, `365 days ago` 135.7, `11 hours ago` 131.2,
-    // `71 days ago` 121.9, `nothing yet` 111.8, `12 cohorts` 109.0,
-    // `1,234,567` 108.5. The tile's padding is 16px a side, so the VALUE box
-    // is the track minus 32 and the floor has to be at least 141 + 32 = 173.
-    //
-    // WHY A FLOOR IS SELF-CORRECTING, which is what makes 175 safe rather
-    // than lucky: raising it REDUCES the track count, which WIDENS the
-    // track. At a 10px gap, `n` tracks fit when 185n - 10 <= W, so 175 gives
-    // 5 tracks at both 949px (track 181.8 — pixel-identical to the five
-    // tiles v3.64.2 shipped) and 960px (184.0), 6 at 1144 (182.3), 3 with
-    // the onboarding guide docked at 647 (209.0) and 1 at 568. The narrowest
-    // track the floor can ever produce is the floor itself, 175, whose value
-    // box is 143 — still 2.5px clear of the widest string.
-    //
-    // THIS CORRECTS THE KIT PACKAGE'S OWN INSTRUCTION, which was to pass 150.
-    // That figure was derived against a 949px grid, where 6*150 + 5*10 = 950
-    // is one pixel too wide to fit and five tracks survive. This install's
-    // grid measures 960px at the same 1370px window — `.main-inner` is 1026
-    // here, not 959 — so 950 DOES fit, auto-fit takes six tracks of 151.664,
-    // and `71 days ago` (121.9) overflows its 119.7px box. A one-pixel
-    // margin is not a floor; the widest value is.
-    minTrack: 175,
-  });
-}
 
 // ── Wiki browse panel ──────────────────────────────────────────────────────
 //
@@ -5473,24 +5239,6 @@ function renderStatCards(counts, pages, projects, jumps) {
 // page whose frontmatter title differs shows a slightly-off label in this
 // list and its correct title the instant it is opened.
 
-const BROWSE_FOLDERS = [
-  { key: 'all', label: 'All' },
-  { key: 'entities', label: 'Entities' },
-  { key: 'concepts', label: 'Concepts' },
-  { key: 'summaries', label: 'Summaries' },
-  // ── THE FOURTH KIND OF MARKDOWN IN A DOMAIN (v3.50.0) ──────────────────
-  // A domain's `state/` tree is markdown too — each project's standing brief
-  // and each work-stream's handoff — and until now the only route to any of
-  // it was the Project context screen, which is organised around RESUMING work
-  // rather than around reading. This is the browse route to the same files.
-  //
-  // ITS COUNT IS ITS OWN, and `all` deliberately does NOT include it: the
-  // stat card above says PAGES and means wiki pages, and a facet labelled
-  // "All" that disagreed with the number directly above it would be the
-  // self-contradicting-figures defect this card has already been fixed for
-  // once (MEDIUM-2, the `other` count).
-  { key: 'memory', label: 'Memory' },
-];
 // How many rows are painted at ONE TIME, and the size of each further step.
 //
 // ── THE DEAD END THIS REPLACES ─────────────────────────────────────────
@@ -5512,75 +5260,7 @@ function activeBrowse() {
   return b;
 }
 
-function filterBrowseEntries(entries, filter, folder) {
-  const q = (filter || '').trim().toLowerCase();
-  const out = [];
-  for (const e of entries) {
-    if (folder && folder !== 'all' && e.folder !== folder) continue;
-    if (q) {
-      const hay = (e.slug + ' ' + (e.title || '')).toLowerCase();
-      if (!hay.includes(q)) continue;
-    }
-    out.push(e);
-  }
-  return out;
-}
 
-/**
- * The same text filter, over MEMORY rows.
- *
- * A SECOND FUNCTION, not a `kind` parameter on the one above: the two lists
- * have different shapes (a wiki entry has `slug` and `folder`; a memory entry
- * has `project`, `scope` and `machine`) and the haystacks are therefore
- * different. Folding them together would mean a folder check that is dead for
- * one caller and a field list that is dead for the other.
- *
- * The haystack is everything the row DISPLAYS — its title and its path — so a
- * user who types a machine name, a scope name or a project name finds the row
- * they can see, which is the only rule a filter box can be judged against.
- */
-function filterMemoryEntries(entries, filter) {
-  const q = (filter || '').trim().toLowerCase();
-  if (!q) return entries.slice();
-  return entries.filter((e) => ((e.title || '') + ' ' + (e.path || '')).toLowerCase().includes(q));
-}
-
-/**
- * WHICH LIST THE FACETS ARE SHOWING, and how much of it.
- *
- * One place answers it, so the row painter, the "Showing N of M" note and the
- * "Show 150 more" footer cannot disagree about the same three numbers — which
- * they would, being three separate expressions over the same state, the moment
- * one of them was edited.
- */
-function browseMatches(b) {
-  // ── THE LENS (v3.64.0) ─────────────────────────────────────────────────
-  // `lens` is the OUTER reading — which KIND of document this list is
-  // showing — and `folder` stays the inner one, the wiki type facet. The
-  // effective lens is DERIVED rather than merely read, so the two controls
-  // over one list cannot contradict each other: pressing the Memory chip
-  // (which predates the lens and is still the fine control) puts the list
-  // into the context reading, and the lens row above shows Context active
-  // for it. That is the same "two affordances, one field" rule the OVERVIEW
-  // tiles and the chip row have followed since v3.58.0.
-  const lens = (b.lens === 'context' || b.lens === 'all')
-    ? b.lens
-    : (b.folder === 'memory' ? 'context' : 'wiki');
-  if (lens === 'context') {
-    return { lens, kind: 'memory', items: filterMemoryEntries(b.memory || [], b.filter) };
-  }
-  if (lens === 'all') {
-    // The wiki half keeps whatever type facet is selected; `memory` is not a
-    // type, so under the All lens it means "no type narrowing".
-    return {
-      lens,
-      kind: 'mixed',
-      items: filterBrowseEntries(b.entries, b.filter, b.folder === 'memory' ? 'all' : b.folder)
-        .concat(filterMemoryEntries(b.memory || [], b.filter)),
-    };
-  }
-  return { lens, kind: 'wiki', items: filterBrowseEntries(b.entries, b.filter, b.folder) };
-}
 
 /** How many rows are painted right now. Never below one step, never a NaN. */
 function browseWindow(b) {
@@ -5689,6 +5369,7 @@ async function loadBrowse(slug, token) {
     if (painted && slot.browseSig === sig) { slot.at = Date.now(); return; }
 
     b.entries = entries;
+    b.hasStats = false;   // Pro's figures belong to the list they were read for
     b.memory = memory;
     b.memoryTruncated = !!data.memoryTruncated;
     b.truncated = !!data.truncated;
@@ -5803,287 +5484,11 @@ async function loadBrowse(slug, token) {
 // and its panel is appended as BROWSE_EYEBROW's own sibling at every one of
 // its three call sites (loading, error, loaded) so the mark and its panel
 // always travel together.
-const PAGES_INFO = explainerMark('dm-pages-info', 'domains.pages');
-const BROWSE_EYEBROW = renderSectionTitle({ num: 2, title: 'Pages', titleClass: 'dm-recent-eyebrow', infoBtnHtml: PAGES_INFO.btn, alias: 'dm' }) + PAGES_INFO.panel;
 
-function renderBrowsePanel() {
-  const b = activeBrowse();
-  // NO GATE. Until v3.49.0 this branch rendered a "Browse pages" button and
-  // the list existed only after someone pressed it — which is how a user
-  // ended up unable to find his own wiki (see renderMain). The list is now
-  // loaded with the domain, alongside the project list and the health scan.
-  // It is the SAME placeholder the loading branch below shows, deliberately:
-  // a control here would flash a gate the user is not being asked to pass.
-  //
-  // CORRECTED (v3.57.0): this used to add "so this branch is only ever the
-  // instant between the first paint and loadBrowse's own first render". That
-  // was the DEFECT, not the reassurance it read as — loadBrowse blanked
-  // `state.browse` on every entry and every switch, including for a list it
-  // had already fetched and was about to re-fetch identically, and on entry it
-  // did so 834 ms in because it ran behind an uncached 750 ms health scan.
-  // Measured: 26 px between two 585 px paints. This branch is now reached only
-  // on a genuinely COLD first sight of a domain in a session; see loadBrowse.
-  //
-  // The read is cheap by construction — GET /api/wiki/:domain/list is a
-  // readdir with no file bodies (see the section header) — and the render
-  // cap below is what keeps a 3,300-page domain from painting 3,300 rows.
-  // MEASURED in the browser on the real 3,445-entry payload: 1.4 ms to parse
-  // the 483 KB response, 0.3 ms to sign it for the revalidation compare, and
-  // 5.6 ms median (8.5 ms worst of twelve) for a WHOLE main-column repaint
-  // including this card's 150-row build — inside one frame, so the cap and
-  // the v3.50.0 "Show N more" window are doing their job and nothing here
-  // needed optimising.
-  if (!b || b.loading) {
-    // ── THE PLACEHOLDER HOLDS THE CARD'S HEIGHT ─────────────────────────
-    //
-    // THE BLINK WAS A COLLAPSE, NOT A SPINNER. `gatedLoader` returns the
-    // EMPTY STRING below the 200 ms threshold — correctly, and that decision
-    // is not being reopened here — so this card painted with no children at
-    // all: measured at 26 px between two 585 px paints, a 559 px jump down
-    // and back up. What was missing was not a loader; it was the SPACE.
-    //
-    // The number is the height this card had when it was last painted with
-    // content, captured off the live DOM in render() before the column is
-    // replaced (state.reserve). It is a measurement of the card the user is
-    // looking at, not a guess: the two domains measured here differ by 38 px
-    // (585 vs 547), and their health cards by 119, so one hardcoded reserve
-    // would be wrong for one of every two domains.
-    //
-    // ABSENT IS NOT ZERO. With no reserve recorded — the very first paint of
-    // a session, before any card has ever had content — no min-height is
-    // emitted at all, which is exactly what this branch did before. A
-    // fabricated default would reserve space for a card whose size nothing
-    // has measured.
-    //
-    // aria-busy says the same thing to a screen reader that the reserved
-    // space says to the eye, and it is the honest one to use here: the
-    // region is present and being updated, which is true whether or not the
-    // gate has decided the wait is long enough to put words on the screen.
-    const reserve = state.reserve && state.reserve.browse;
-    return BROWSE_EYEBROW + '<div class="dm-browse-card" aria-busy="true"' +
-      (reserve ? ' style="min-height:' + reserve + 'px"' : '') + '>' +
-      gatedLoader(loadGate, 'Loading pages…', 'dm-browse-empty') + '</div>';
-  }
-  if (b.error) {
-    return (
-      BROWSE_EYEBROW +
-      '<div class="dm-browse-card">' +
-        // The THIRD runtime error in this view that rendered through a class
-        // meaning something else — `.dm-browse-empty` also says "No pages
-        // match that filter", i.e. a benign empty state, with only
-        // `.dm-error-text` distinguishing a failure from a filter that
-        // matched nothing. Fixing the sidebar and the health scan and
-        // leaving this one is how a class gets fixed at its reported site
-        // and stays broken as a class.
-        '<div class="dm-browse-lead">' +
-          renderStatus({ state: 'danger', title: 'Could not list pages', detail: b.error, support: errorDetailOf(b.error) ? DETAIL_PREFIX + errorDetailOf(b.error) : '' }) +
-        '</div>' +
-        '<button class="btn btn-secondary" id="dm-browse-load-btn">Try again</button>' +
-      '</div>'
-    );
-  }
 
-  const { kind, items, lens } = browseMatches(b);
-  const win = browseWindow(b);
-  const shown = items.slice(0, win);
-  const tabs = BROWSE_FOLDERS.map((f) => {
-    const n = f.key === 'memory'
-      ? (b.memory || []).length
-      : (f.key === 'all' ? b.entries.length : b.entries.filter((e) => e.folder === f.key).length);
-    return '<button class="dm-browse-tab' + (b.folder === f.key ? ' active' : '') + '" data-browse-folder="' + f.key + '">' +
-      escapeHtml(f.label) + ' <span class="dm-browse-tab-count">' + fmtCount(n) + '</span></button>';
-  }).join('');
 
-  // ONE ROW, ONE PAINTER, DECIDED PER ROW rather than per list — the All
-  // lens interleaves both kinds, and a wiki entry is exactly the entry that
-  // carries no `kind` (the wiki inventory has `folder`; the context
-  // inventory has `kind`). Same expression in showMoreBrowseRows, which
-  // APPENDS rather than re-rendering.
-  const rows = shown.map((e) => (e && e.kind ? memoryRowHtml(e) : browseRowHtml(e))).join('') ||
-    renderDescription(kind === 'memory'
-      ? 'No memory pages match that filter.'
-      : 'No pages match that filter.');
 
-  const truncNote = b.truncated
-    ? '<div class="dm-browse-note dm-quick-note-busy">' + icon('alertTriangle', 12) + ' This domain has more pages than the listing endpoint returns — the list below is incomplete.</div>'
-    : '';
 
-  // ── THE ENTER ANIMATION, FOR CONTENT THAT MISSED IT ───────────────────
-  // A cold first fill of this card lands long after the view-enter animation
-  // has ended, so it appears abruptly. The one-shot token (state.reveal,
-  // written by loadBrowse) fades it in ON THAT FILL ONLY. Consumed here
-  // rather than cleared by the loader, because only the render knows the
-  // block actually reached the screen — and consumed rather than merely read,
-  // because a class that survives into the next repaint would make every
-  // subsequent render of this card fade, which is the flicker this release
-  // exists to remove wearing a nicer coat. A cache hit never sets the token,
-  // so a switch back to a domain you have already seen does not animate.
-  const revealKey = b.slug + ':browse';
-  let revealCls = '';
-  if (state.reveal && state.reveal.key === revealKey && !state.reveal.used) {
-    state.reveal.used = true;
-    revealCls = ' content-reveal';
-  }
-
-  return (
-    // A `.dm-section`, so its gap to Projects below is the SAME rule as every
-    // other gap on this card. See renderProjectsPanel for the reported defect.
-    '<section class="dm-section dm-pages">' +
-      BROWSE_EYEBROW +
-      '<div class="dm-browse-card' + revealCls + '">' +
-        // ── THE LENS ROW (v3.64.0) ────────────────────────────────────
-        //
-        // Three chips, above the list, above the type facets: WIKI is what
-        // the model compounded (entities, concepts, summaries); CONTEXT is
-        // what this domain holds ABOUT the work — each project's standing
-        // brief, each work-stream's handoff, and its canonical foundations;
-        // ALL is both, interleaved.
-        //
-        // It is a SEPARATE class from `.dm-browse-tab` and not a sixth chip
-        // in that row, because it answers a different question: the facets
-        // narrow WITHIN the wiki, the lens chooses which inventory is being
-        // narrowed. The active chip is read off the EFFECTIVE lens
-        // browseMatches computed, never off the stored field, so the row
-        // cannot claim Wiki while the list shows briefs.
-        // ── NO COUNTS ON THE LENS, AND THAT IS A CORRECTION MADE IN THE
-        // BROWSER. The first cut put one on each chip, which rendered
-        // `Wiki 767 · Context 73 · All 840` directly above the facet row's
-        // `All 767 · Entities 161 · …` — two chips labelled "All" carrying
-        // two different numbers, eight pixels apart. That is the
-        // self-contradicting-figures defect this card has already been fixed
-        // for twice (the `other` count, and the Memory facet `All` does not
-        // include), and the lens is a MODE rather than a measurement: the
-        // figures for what it selects are the facet row directly beneath it
-        // and the OVERVIEW tiles directly above.
-        '<div class="dm-lens-row" role="group" aria-label="Which documents to list">' +
-          [['wiki', 'Wiki'], ['context', 'Context'], ['all', 'All']]
-            .map(([key, label]) =>
-              '<button type="button" class="dm-lens-chip' + (lens === key ? ' active' : '') + '"' +
-                ' data-browse-lens="' + key + '" aria-pressed="' + (lens === key ? 'true' : 'false') + '">' +
-                escapeHtml(label) +
-              '</button>').join('') +
-        '</div>' +
-        '<div class="dm-browse-controls">' +
-          '<input class="dm-browse-filter" id="dm-browse-filter" type="text" placeholder="Filter by name…" value="' + escapeHtml(b.filter) + '" />' +
-          '<div class="dm-browse-tabs">' + tabs + '</div>' +
-        '</div>' +
-        truncNote +
-        // ── THE FOOTER SITS BELOW THE LIST, NOT INSIDE IT ─────────────────
-        // v3.48.1 put "+ New project" INSIDE its group as the last row, and
-        // the first draft of this copied that. Rendering it showed why the two
-        // cases are not the same: the projects group is not a scroll
-        // container, so its last row is at the end of what you can see, while
-        // `.dm-browse-list` is capped at 420px with `overflow-y: auto` — so an
-        // in-list footer sits roughly 130 rows below the fold, under a note
-        // reading "Showing 150 of 400" that offers no visible way past it.
-        // Which is the reported defect wearing a control.
-        //
-        // The row SHAPE is kept (a `.cur-group-row` button, the whole band a
-        // target, a hairline above it at the kit's inset) because that is the
-        // right shape for a list's own action; only the placement differs, and
-        // it differs for a measured reason rather than by drift.
-        '<div class="dm-browse-list" id="dm-browse-list">' + rows + '</div>' +
-        browseNoteHtml(shown.length, items.length) +
-        browseMoreHtml(shown.length, items.length) +
-      '</div>' +
-    '</section>'
-  );
-}
-
-/**
- * One wiki page's row. Extracted from renderBrowsePanel because the
- * "Show 150 more" path APPENDS rows into the live list rather than
- * re-rendering the panel, so two places emit this markup — and two copies of
- * it is how the appended rows would quietly stop matching the painted ones.
- */
-function browseRowHtml(e) {
-  return (
-    '<button class="dm-browse-row" data-browse-path="' + escapeHtml(e.path) + '" data-browse-title="' + escapeHtml(e.title || e.slug) + '">' +
-      '<span class="dm-browse-dot dm-browse-dot-' + escapeHtml(e.folder) + '"></span>' +
-      '<span class="dm-browse-title">' + escapeHtml(e.title || e.slug) + '</span>' +
-      '<span class="mono dm-browse-path">' + escapeHtml(e.path) + '</span>' +
-    '</button>'
-  );
-}
-
-/**
- * One memory page's row — a project's standing brief, or one work-stream's
- * handoff on one machine.
- *
- * IT CARRIES THE THREE FACTS THE CLICK NEEDS, not the path: the path is
- * DISPLAYED (it is what tells a person where the file is on disk and in their
- * synced repository), but `openMemoryPageFromBrowse` opens the file through
- * GET /api/memory/:domain/:project, which addresses it by project, scope and
- * machine. Sending a path to a route that takes names would mean parsing the
- * path back apart on the way in, which is a second, weaker copy of the
- * store's own addressing.
- */
-function memoryRowHtml(e) {
-  const title = e.title || e.path;
-  return (
-    '<button class="dm-browse-row dm-browse-row-memory"' +
-      ' data-mem-kind="' + escapeHtml(e.kind || '') + '"' +
-      ' data-mem-project="' + escapeHtml(e.project || '') + '"' +
-      ' data-mem-scope="' + escapeHtml(e.scope || '') + '"' +
-      ' data-mem-machine="' + escapeHtml(e.machine || '') + '"' +
-      // TIER 0 IS ADDRESSED BY SLUG (v3.64.0) — a foundation is not a
-      // (scope, machine) pair and its route is a different one. Empty for
-      // the other two kinds, exactly as scope and machine are empty here.
-      ' data-mem-slug="' + escapeHtml(e.slug || '') + '"' +
-      ' data-mem-title="' + escapeHtml(title) + '"' +
-      ' data-mem-path="' + escapeHtml(e.path || '') + '">' +
-      '<span class="dm-browse-dot dm-browse-dot-memory"></span>' +
-      '<span class="dm-browse-title">' + escapeHtml(title) + '</span>' +
-      // The store's own readings, SHOWN rather than dropped — this module's
-      // recorded dominant defect class is a consumer losing a field the
-      // store computed. A skeleton is a document waiting to be filled; a
-      // stale mirror is one its repository has moved past.
-      (e.skeleton ? '<span class="dm-browse-mark">to fill</span>' : '') +
-      (e.freshness === 'stale' ? '<span class="dm-browse-mark">stale</span>' : '') +
-      '<span class="mono dm-browse-path">' + escapeHtml(e.path || '') + '</span>' +
-    '</button>'
-  );
-}
-
-/**
- * The count line, and the way past it.
- *
- * ── "Showing N of M", AND A ROW THAT CHANGES N ──────────────────────────
- * The old note said "Showing the first 150 of 3,421 matches — narrow the
- * filter to see the rest" and meant it literally: narrowing the filter was
- * the ONLY way. This says the same two numbers and puts a control under them.
- *
- * THE CONTROL IS THE LIST'S FOOTER ROW, the shape v3.48.1 settled for "+ New
- * project": a `<button>` that IS a row, so the whole band is the target and
- * the kit's own separator draws above it with no special case. It is the same
- * answer to the same question — where does a list's own action live — so it is
- * the same shape, not a second one.
- *
- * Returns '' when everything matching is already on screen, which is the
- * common case on a small domain: a control that can only say "there is
- * nothing more" is worse than no control.
- */
-function browseMoreHtml(shownCount, totalCount) {
-  if (totalCount <= shownCount) return '';
-  const step = Math.min(BROWSE_RENDER_CAP, totalCount - shownCount);
-  return (
-    '<button type="button" class="cur-group-row dm-browse-more" id="dm-browse-more">' +
-      '<span class="dm-browse-more-label">Show ' + step.toLocaleString() + ' more</span>' +
-    '</button>'
-  );
-}
-
-/**
- * "Showing N of M" — and NOTHING when N is M.
- *
- * A list that fits says nothing about its own length, which is what every
- * small domain sees and is the state this note must not clutter.
- */
-function browseNoteHtml(shownCount, totalCount) {
-  if (totalCount <= shownCount) return '';
-  return '<div class="dm-browse-note" id="dm-browse-note">Showing ' +
-    shownCount.toLocaleString() + ' of ' + totalCount.toLocaleString() + '</div>';
-}
 
 // Opens a page in the shell reader.
 //
@@ -6812,8 +6217,11 @@ function bindProjectListeners() {
   // unguarded call is a CRASH in a suite rather than a failing assertion —
   // the shape this file warns about. A stand-in with no querySelector simply
   // binds every time, which is what it did before this guard existed.
+  // Phase 3: the scope is the Projects tab panel (the old `.dm-projects`
+  // section is gone — without this the guard found nothing and every paint
+  // bound the copy, rename and delete controls again).
   const boundScope = typeof document.querySelector === 'function'
-    ? document.querySelector('.dm-projects') : null;
+    ? document.querySelector('[data-dm-panel="projects"]') : null;
   if (boundScope) {
     if (boundScope.__dmBound) return;
     boundScope.__dmBound = true;
@@ -6940,7 +6348,11 @@ function bindLifecycleListeners() {
     if (boundScope.__dmBound) return;
     boundScope.__dmBound = true;
   }
-  document.getElementById('dm-lc-cancel')?.addEventListener('click', closeLifecycle);
+  // Cancel hands focus back to the "···" menu that opened the card (never body).
+  document.getElementById('dm-lc-cancel')?.addEventListener('click', () => {
+    closeLifecycle();
+    if (typeof focusId === 'function' && !focusId('dm-more')) focusId('dm-new-domain-btn');
+  });
 
   const nameEl = document.getElementById('dm-lc-name');
   // Written straight into state on every keystroke, WITHOUT a re-render —
@@ -6978,362 +6390,6 @@ function bindLifecycleListeners() {
   }
 }
 
-function bindBrowseListeners() {
-  // ── BOUND ONCE PER NODE (v3.64.1) ──────────────────────────────────────
-  // setMain patches the column now: a section whose markup did not move keeps
-  // its NODE, and therefore keeps the listeners bound to it on an earlier
-  // paint. This pass runs after every paint, so without this guard a cold
-  // domain switch — one paint on the switch and one as each of health,
-  // projects and the page list lands — would leave FOUR click listeners on
-  // every control that did not move. Most are idempotent; `Show more` and
-  // `Rescan` are not, and four rescans is four HTTP requests.
-  //
-  // THE MARK IS AN EXPANDO, NEVER AN ATTRIBUTE, and that is load-bearing: a
-  // `data-*` mark would show up in the live node's `outerHTML` and never in
-  // the freshly-composed one, so the patch's byte comparison would find every
-  // marked section different and replace it on every paint — the guard would
-  // silently re-create the defect it exists to prevent.
-  //
-  // THE INVARIANT THIS GUARD RESTS ON: every element this function binds
-  // lives inside `.dm-pages`, which is a top-level child of the column and is
-  // therefore replaced whole or not at all. A listener added here for a
-  // target OUTSIDE that section would be skipped once the section stopped
-  // moving. scripts/test-next-domain-sections.js drives a patched repaint and
-  // asserts each control fires exactly once, which is the property rather
-  // than the rule.
-  // `typeof` GUARDED, and that is not defensive dressing: three suites lift
-  // these functions and execute them against a hand-written `document` that
-  // has getElementById and querySelectorAll and NO querySelector, so an
-  // unguarded call is a CRASH in a suite rather than a failing assertion —
-  // the shape this file warns about. A stand-in with no querySelector simply
-  // binds every time, which is what it did before this guard existed.
-  const boundScope = typeof document.querySelector === 'function'
-    ? document.querySelector('.dm-pages') : null;
-  if (boundScope) {
-    if (boundScope.__dmBound) return;
-    boundScope.__dmBound = true;
-  }
-  document.getElementById('dm-browse-load-btn')?.addEventListener('click', () => {
-    if (!state.activeSlug) return;
-    loadBrowse(state.activeSlug, myMountToken).catch(reportAsyncActionFailure);
-  });
-
-  const filterEl = document.getElementById('dm-browse-filter');
-  if (filterEl) {
-    filterEl.addEventListener('input', () => {
-      const b = activeBrowse();
-      if (!b) return;
-      b.filter = filterEl.value;
-      // THE WINDOW RESETS WITH THE QUERY. It counts rows of a SPECIFIC match
-      // set; carrying 600 across to a new query would paint 600 rows of a
-      // list the user has just narrowed to 12, and would make "Showing 600 of
-      // 12" expressible.
-      b.window = BROWSE_RENDER_CAP;
-      // Re-render repaints the input, so restore focus + caret. Keeping the
-      // list in sync with the box on every keystroke is the whole point of
-      // holding all entries in memory.
-      const caret = filterEl.selectionStart;
-      render(myMountToken);
-      const again = document.getElementById('dm-browse-filter');
-      if (again) { again.focus(); try { again.setSelectionRange(caret, caret); } catch { /* not all inputs support it */ } }
-    });
-  }
-
-  document.querySelectorAll('.dm-browse-tab[data-browse-folder]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      // The chip is unchanged in behaviour and ONE line better: it goes
-      // through the same helper the OVERVIEW tile uses, so the two controls
-      // over one filter state cannot drift, and it now hands focus back to
-      // itself after the repaint instead of dropping it on <body> (the
-      // v3.17.1 defect, which this row has carried since it shipped). It does
-      // NOT scroll — pressing a chip means you are already looking at the
-      // list it filters.
-      selectBrowseFacet(btn.dataset.browseFolder, {
-        scroll: false,
-        refocus: '.dm-browse-tab[data-browse-folder="' + btn.dataset.browseFolder + '"]',
-      });
-    });
-  });
-
-  // THE LENS CHIPS (v3.64.0). Same shape as the facet chips directly below
-  // them, same single write path, and the same refocus-after-repaint — a
-  // press must not drop focus on <body>, which is the v3.17.1 defect this
-  // row's neighbour carried until v3.58.0.
-  document.querySelectorAll('.dm-lens-chip[data-browse-lens]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const lens = btn.dataset.browseLens;
-      // The lens also moves the TYPE facet, because the two are one
-      // selection: Context is the memory facet, and Wiki/All release it.
-      const b = activeBrowse();
-      const facet = lens === 'context'
-        ? 'memory'
-        : ((b && b.folder && b.folder !== 'memory') ? b.folder : 'all');
-      selectBrowseFacet(facet, {
-        lens,
-        scroll: false,
-        refocus: '.dm-lens-chip[data-browse-lens="' + lens + '"]',
-      });
-    });
-  });
-
-  bindBrowseRowClicks(document);
-
-  document.getElementById('dm-browse-more')?.addEventListener('click', showMoreBrowseRows);
-}
-
-/**
- * Select a facet of the page list — the ONE write path both controls use.
- *
- * The chip row and the OVERVIEW tiles are two affordances over one field
- * (`state.browse.folder`). They write it here, together, so "what does
- * pressing this select?" has a single answer in one place: a second copy of
- * the window reset, or of the mount check, is how the two would come to
- * disagree about what "Entities" means.
- *
- * `opts.scroll` brings the Pages section to the top of the scrolling `.main`
- * — for the tile, whose list is a screen further down. `opts.refocus` is a
- * selector re-queried AFTER the repaint, because `render()` replaces the
- * whole column and the node that was pressed no longer exists; focusing with
- * `preventScroll` so the two do not fight over the scroll position.
- */
-function selectBrowseFacet(key, opts) {
-  const b = activeBrowse();
-  if (!b || !key) return;
-  const o = opts || {};
-  b.folder = key;
-  // ── THE LENS RIDES THE SAME WRITE PATH (v3.64.0) ──────────────────────
-  // A lens chip is a facet press that ALSO moves the outer reading, so it
-  // goes through this function rather than beside it: one place writes the
-  // list's selection, which is what stops the chips, the tiles and the lens
-  // from ever disagreeing about what is on screen.
-  if (o.lens === 'wiki' || o.lens === 'context' || o.lens === 'all') {
-    b.lens = o.lens;
-    // ── THE KEY IS A LITERAL HERE, ON PURPOSE ───────────────────────────
-    // This function is LIFTED by brace-matching into two suite sandboxes
-    // and executed there, so naming a module-level helper (or the
-    // SECTION_PREFS_KEY constant) would be a ReferenceError — a crash
-    // instead of a failing assertion, which is the shape views/memory.js
-    // records for its own duplicated fold key. The literal is pinned equal
-    // to SECTION_PREFS_KEY by scripts/test-next-domain-sections.js.
-    // `localStorage` is undefined in those sandboxes and THROWS in a private
-    // window; both land in the same catch, and a store that cannot be
-    // written simply forgets.
-    try {
-      if (!state.sectionPrefs || typeof state.sectionPrefs !== 'object') state.sectionPrefs = {};
-      state.sectionPrefs.lens = o.lens;
-      // THE ROW KEY IS A LITERAL HERE TOO, and for the same sandbox reason as
-      // the key beside it; both are pinned against their constants by
-      // scripts/test-next-domain-sections.js.
-      localStorage.setItem('curator-domain-sections-v1',
-        JSON.stringify({ '*': state.sectionPrefs }));
-    } catch { /* private window, blocked site data, quota — the app forgets */ }
-  }
-  // A facet change is a different match set, so the window resets with it —
-  // the same rule and the same reason as the filter box above.
-  b.window = BROWSE_RENDER_CAP;
-  render(myMountToken);
-  if (o.refocus) {
-    const again = document.querySelector(o.refocus);
-    if (again && typeof again.focus === 'function') {
-      try { again.focus({ preventScroll: true }); } catch { again.focus(); }
-    }
-  }
-  if (o.scroll) scrollSectionIntoView('.dm-pages');
-}
-
-/**
- * Bring one of this card's sections to the top of the scrolling region.
- *
- * `behavior` is chosen rather than left to the browser: `scrollIntoView`'s
- * smooth scroll does NOT consult `prefers-reduced-motion` on its own, so a
- * user who has asked for no motion would get a 500px glide anyway. This is
- * the one place in this file that reads the query directly — it is a
- * scripted animation, not a CSS one, so tokens/motion.css's zeroed `--dur-*`
- * cannot reach it.
- */
-/**
- * Bring a section's head into view AND move focus to its title (v3.65.2) —
- * what the onboarding deep link and the SOURCES jump tile do for ① Ingest,
- * now that there is no fold to open. The title carries `tabindex="-1"` so it
- * can take focus without joining the tab order; `preventScroll` because the
- * smooth scroll above is the one movement the reader should see.
- */
-function landOnSection(selector, titleId) {
-  scrollSectionIntoView(selector);
-  if (typeof document === 'undefined' || !document.getElementById) return;
-  const t = document.getElementById(titleId);
-  if (t && typeof t.focus === 'function') {
-    try { t.focus({ preventScroll: true }); } catch { /* an old engine without the option */ }
-  }
-}
-
-function scrollSectionIntoView(selector) {
-  const el = document.querySelector(selector);
-  if (!el || typeof el.scrollIntoView !== 'function') return;
-  let reduce = false;
-  try {
-    reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch { reduce = false; }
-  el.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
-}
-
-/**
- * The OVERVIEW figures, wired. See renderStatCards for why they are controls.
- */
-function bindStatCardListeners() {
-  // ── BOUND ONCE PER NODE (v3.64.1) ──────────────────────────────────────
-  // setMain patches the column now: a section whose markup did not move keeps
-  // its NODE, and therefore keeps the listeners bound to it on an earlier
-  // paint. This pass runs after every paint, so without this guard a cold
-  // domain switch — one paint on the switch and one as each of health,
-  // projects and the page list lands — would leave FOUR click listeners on
-  // every control that did not move. Most are idempotent; `Show more` and
-  // `Rescan` are not, and four rescans is four HTTP requests.
-  //
-  // THE MARK IS AN EXPANDO, NEVER AN ATTRIBUTE, and that is load-bearing: a
-  // `data-*` mark would show up in the live node's `outerHTML` and never in
-  // the freshly-composed one, so the patch's byte comparison would find every
-  // marked section different and replace it on every paint — the guard would
-  // silently re-create the defect it exists to prevent.
-  //
-  // THE INVARIANT THIS GUARD RESTS ON: every element this function binds
-  // lives inside `.dm-overview`, which is a top-level child of the column and is
-  // therefore replaced whole or not at all. A listener added here for a
-  // target OUTSIDE that section would be skipped once the section stopped
-  // moving. scripts/test-next-domain-sections.js drives a patched repaint and
-  // asserts each control fires exactly once, which is the property rather
-  // than the rule.
-  // `typeof` GUARDED, and that is not defensive dressing: three suites lift
-  // these functions and execute them against a hand-written `document` that
-  // has getElementById and querySelectorAll and NO querySelector, so an
-  // unguarded call is a CRASH in a suite rather than a failing assertion —
-  // the shape this file warns about. A stand-in with no querySelector simply
-  // binds every time, which is what it did before this guard existed.
-  const boundScope = typeof document.querySelector === 'function'
-    ? document.querySelector('.dm-overview') : null;
-  if (boundScope) {
-    if (boundScope.__dmBound) return;
-    boundScope.__dmBound = true;
-  }
-  document.querySelectorAll('.dm-stat-card[data-stat-facet]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const key = btn.dataset.statFacet;
-      selectBrowseFacet(key, {
-        scroll: true,
-        refocus: '.dm-stat-card[data-stat-facet="' + key + '"]',
-      });
-    });
-  });
-  // ── THE JUMPS. PROJECTS only scrolls, so it neither writes state nor
-  // re-renders — which is why it keeps its own focus for free. The two
-  // v3.64.0 tiles OPEN a fold as well as scrolling to it, because a jump to
-  // a closed section would land the reader on a summary line and leave them
-  // to find the disclosure triangle.
-  //
-  // `querySelectorAll` over the attribute, not `querySelector` on one class:
-  // until this release there was exactly one jump and the selector said so,
-  // which would have silently bound the first of three.
-  document.querySelectorAll('[data-stat-jump]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const where = btn.dataset.statJump;
-      if (where === 'projects') { scrollSectionIntoView('.dm-projects'); return; }
-      if (where === 'sources' || where === 'shared') openSectionFold(where);
-    });
-  });
-}
-
-/**
- * Wires the click handlers for the rows inside `root`.
- *
- * `root` is the DOCUMENT on a full paint and the newly-appended FRAGMENT on a
- * "Show 150 more" — which is the whole reason it is a parameter. Re-scanning
- * the document after an append would re-bind every row already on screen, and
- * a second listener on a row opens the reader twice.
- */
-function bindBrowseRowClicks(root) {
-  root.querySelectorAll('.dm-browse-row[data-browse-path]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      Promise.resolve()
-        .then(() => openWikiPageFromBrowse(btn.dataset.browsePath, btn.dataset.browseTitle))
-        .catch(reportAsyncActionFailure);
-    });
-  });
-  root.querySelectorAll('.dm-browse-row[data-mem-path]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      Promise.resolve()
-        .then(() => openMemoryPageFromBrowse({
-          kind: btn.dataset.memKind,
-          project: btn.dataset.memProject,
-          scope: btn.dataset.memScope,
-          machine: btn.dataset.memMachine,
-          slug: btn.dataset.memSlug,
-          title: btn.dataset.memTitle,
-          path: btn.dataset.memPath,
-        }))
-        .catch(reportAsyncActionFailure);
-    });
-  });
-}
-
-/**
- * Paints the NEXT window of rows — by APPENDING them, not by re-rendering.
- *
- * ── WHY APPEND ──────────────────────────────────────────────────────────
- * A full render() replaces `#view-root`'s innerHTML. On this list that costs
- * three things a person notices: the scroll position of `.dm-browse-list`
- * jumps back to the top (so pressing "Show more" would throw away the place
- * you were reading), the filter input is destroyed and re-created, and every
- * row already on screen is re-parsed. Appending keeps the scroll position by
- * construction — the rows above the button do not move — and touches only the
- * nodes that are new.
- *
- * The button is REPLACED rather than left and hidden, because it is the list's
- * last row and a hidden row still occupies the separator above it. When
- * nothing is left it goes, and the note goes with it.
- *
- * `state.browse.window` is still the single source of truth: a later full
- * render (a domain reload, a facet change) paints exactly what is on screen
- * now, so the two paths cannot disagree about how much is shown.
- */
-function showMoreBrowseRows() {
-  const b = activeBrowse();
-  if (!b) return;
-  const list = document.getElementById('dm-browse-list');
-  const moreBtn = document.getElementById('dm-browse-more');
-  if (!list || !moreBtn) return;
-
-  const { items } = browseMatches(b);
-  const from = browseWindow(b);
-  const to = Math.min(items.length, from + BROWSE_RENDER_CAP);
-  if (to <= from) { moreBtn.remove(); return; }
-
-  const html = items.slice(from, to)
-    .map((e) => (e && e.kind ? memoryRowHtml(e) : browseRowHtml(e))).join('');
-  const before = list.children.length;
-  list.insertAdjacentHTML('beforeend', html);
-  b.window = to;
-
-  // Bind ONLY what was just inserted — see bindBrowseRowClicks. Taken as the
-  // tail of the list by INDEX rather than by counting backwards from a
-  // sibling, so a row the painter ever renders as two elements cannot make
-  // this bind the wrong set.
-  const added = Array.prototype.slice.call(list.children, before);
-  bindBrowseRowClicks({
-    querySelectorAll: (sel) => added.filter((el) => el.matches && el.matches(sel)),
-  });
-
-  const note = document.getElementById('dm-browse-note');
-  if (to >= items.length) {
-    moreBtn.remove();
-    if (note) note.remove();
-  } else {
-    const label = moreBtn.querySelector('.dm-browse-more-label');
-    const step = Math.min(BROWSE_RENDER_CAP, items.length - to);
-    if (label) label.textContent = 'Show ' + step.toLocaleString() + ' more';
-    if (note) note.textContent = 'Showing ' + to.toLocaleString() + ' of ' + items.length.toLocaleString();
-  }
-}
 
 // ── Health panel ───────────────────────────────────────────────────────────
 
@@ -7396,7 +6452,7 @@ function healthSection(inner, reading) {
   const st = typeof state === 'undefined' ? {} : state;
   return (
     '<section class="dm-section dm-health">' +
-      renderSectionTitle({ num: 5, title: 'Wiki health', alias: 'dm',
+      renderSectionTitle({ title: 'Wiki health', alias: 'dm',
         // The section's one reading. The slot is always there, empty or not: at phone
         // width it is its own line, and one that appeared later would push everything
         // under it down. It is trusted markup: the caller escapes what it puts in.
@@ -11020,7 +10076,23 @@ function restoreOpenInfoPanels(ids) {
   }
 }
 
-function render(token) {
+function render(token, mode) {
+  // A paint never closes an open menu on this page: it waits, and is retried
+  // (a press closes its menu before its handler runs, so a press is never kept
+  // waiting by this). `mode` 'idle' names a background paint for the reader;
+  // both kinds wait the same way here.
+  void mode;
+  if (typeof isListboxOpen === 'function' && isListboxOpen() && typeof document !== 'undefined'
+    && document.querySelector && document.querySelector('#view-root [aria-expanded="true"][data-lb-trigger]')) {
+    if (!renderDeferred) {
+      renderDeferred = setTimeout(() => {
+        renderDeferred = null;
+        if (isCurrentMount(token)) render(token, 'idle');
+      }, 700);
+    }
+    return;
+  }
+  const keep = typeof captureDomainFocus === 'function' ? captureDomainFocus() : null;
   const openInfo = captureOpenInfoPanels();
   captureCardReserve();
   // `typeof` guarded: a suite lifts this function, and neither of these is about
@@ -11030,6 +10102,46 @@ function render(token) {
   renderMain(token);
   restoreOpenInfoPanels(openInfo);
   if (typeof afterHealthPaint === 'function') afterHealthPaint();
+  if (keep) restoreDomainFocus(keep);
+}
+
+let renderDeferred = null;
+
+/**
+ * FOCUS NEVER LANDS ON BODY AFTER A PAINT (phase 3). A patched paint keeps
+ * every unchanged node, so focus usually stays put; when the child holding
+ * the focused control WAS replaced, the same control in the new markup takes
+ * focus back — found by its id, else by the kit attribute that names it —
+ * with a text field's caret where it was.
+ */
+function captureDomainFocus() {
+  if (typeof document === 'undefined' || !document.activeElement) return null;
+  const el = document.activeElement;
+  const root = document.getElementById('view-root');
+  if (!root || !root.contains(el) || el === document.body) return null;
+  let sel = null;
+  if (el.id) sel = '#' + (window.CSS && CSS.escape ? CSS.escape(el.id) : el.id);
+  else {
+    for (const k of ['data-kit-tab', 'data-kit-seg', 'data-kit-sort', 'data-kit-row-open', 'data-dm-act', 'data-proj-marker', 'data-proj-agent', 'data-proj-rename', 'data-proj-delete']) {
+      const v = el.getAttribute && el.getAttribute(k);
+      if (v !== null && v !== undefined) { sel = '[' + k + '="' + String(v).replace(/["\\]/g, '\\$&') + '"]'; break; }
+    }
+  }
+  if (!sel) return null;
+  const caret = typeof el.selectionStart === 'number' ? [el.selectionStart, el.selectionEnd] : null;
+  return { el, sel, caret };
+}
+function restoreDomainFocus(k) {
+  const now = document.activeElement;
+  if (k.el.isConnected && now === k.el) return;
+  if (now && now !== document.body && now !== k.el) return;   // the user (or a press) moved it on purpose
+  let next = null;
+  try { next = document.querySelector('#view-root ' + k.sel); } catch { next = null; }
+  if (!next || typeof next.focus !== 'function') return;
+  try { next.focus({ preventScroll: true }); } catch { next.focus(); }
+  if (k.caret && typeof next.setSelectionRange === 'function') {
+    try { next.setSelectionRange(k.caret[0], k.caret[1]); } catch { /* not every input type allows it */ }
+  }
 }
 
 registerView('domains', {
@@ -11102,6 +10214,20 @@ registerView('domains', {
     // "last save …") tick, through the ONE app clock (shared/age-ticker.js),
     // which rewrites only `[data-age-at]` text and never re-renders. A local
     // day change repaints, so day-precision ages ("today") roll over too.
+    // Phase 3: Pro changes the layout (tabs, columns, the figure strip), so the
+    // page repaints on the switch. Focus that was on this page stays on it.
+    const offPro = onProChange(() => {
+      if (!isCurrentMount(mountToken)) return;
+      closeAllListboxes();
+      const act = typeof document !== 'undefined' ? document.activeElement : null;
+      const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
+      const hadFocus = !!(act && root && root.contains(act));
+      render(mountToken);
+      if (isPro()) ensureBrowseStats(mountToken).catch(reportAsyncActionFailure);
+      if (hadFocus && (!document.activeElement || document.activeElement === document.body)) {
+        focusId(DOMAIN_TABS_ID + '-tab-' + (domainTabFor(currentItemsForFocus()) || 'pages'));
+      }
+    });
     const unsubscribeAges = subscribeAgeTicker({
       onDayChange: () => { if (isCurrentMount(mountToken)) render(mountToken); },
     });
@@ -11147,6 +10273,9 @@ registerView('domains', {
     // exactly as it was, matching this file's persist-across-mounts design.
     return () => {
       if (typeof unsubscribeWriteGate === 'function') unsubscribeWriteGate();
+      offPro();
+      closeAllListboxes();
+      if (renderDeferred) { clearTimeout(renderDeferred); renderDeferred = null; }
       writesInFlight.clear();
       unsubscribeAges();
       // ── THE TWO HOSTED PANELS COME DOWN WITH THE PAGE (v3.64.0) ──────

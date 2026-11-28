@@ -168,6 +168,9 @@ src/
     mcp-install.js— v3.85.0: `GET /api/mcp/install/status`, `POST /plan`, `POST /apply` — the one-click
                     install of the my-curator entry (gate: same-origin `Origin` required, macOS only)
     diagnostics.js— GET /api/diagnostics/quick (free), POST /api/diagnostics/live (opt-in AI ping)
+    (wiki.js, phase 3: GET /:domain/list?include=stats — per-page size, clock, links in/out from the
+                    reader's cached link index; GET /:domain/files and /:domain/file — the Domain
+                    page's read-only Files tab, src/brain/domain-files.js)
   public/         — vanilla JS frontend (no build step; Settings tab hosts the MCP bridge (status card, tools installer), System Check panel, Health tab, the first-run panel)
     next/views/projects/ — phase 2 (2026-11-27): THE PROJECTS PAGE (rail word "Projects"; view id
                     still `memory`). model.js — pure, DOM-free: what the page SAYS (the closed harness
@@ -178,6 +181,16 @@ src/
                     it hosts). projects.css — layout only (`prj-*`). views/memory.js keeps the state,
                     requests and listeners and gathers them into the models (`prj*Model`).
                     Guards: scripts/test-projects-page.js; browser: scripts/e2e-projects.mjs.
+    next/views/domain/ — phase 3 (2026-11-28): THE DOMAIN PAGE on the kit (view id `domains`).
+                    model.js — pure, DOM-free: the tabs (Simple Add · Pages · Health + Projects /
+                    Shared Brain when present; Pro + Files), the one status sentence, Pro's figure
+                    strip, the Pages rows/table rows, the Files rows, the project rows. page.js —
+                    DOM-free markup from kit parts only (object page, tabs, segmented, rows, table,
+                    notices, the overview strip); panelAttrs/asPanel mark each top-level panel.
+                    domain.css — layout only (`dmp-*`). views/domains.js keeps the state, requests,
+                    the column patch and the hosted Ingest / Shared Brain / Wiki health.
+                    Guards: scripts/test-domain-page.js, scripts/test-domain-files.js; browser:
+                    scripts/e2e-domain.mjs; the old suites' retired sections: test-helpers/domain-gone.js.
     next/shared/overview.js — renderOverview() (v3.64.2): the ONE overview card, rendered by BOTH
                     the Domains page's OVERVIEW and the Context page's three-layer readings; kit
                     classes `cur-ov-*` carry every rule, the domain page's nine historical `dm-*`

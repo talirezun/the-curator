@@ -56,6 +56,7 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { liftOrGone, retire } from './test-helpers/domain-gone.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -230,29 +231,25 @@ try {
     // its head, and the sentence is a module const so `renderMain` does not
     // carry a paragraph every lifting sandbox has to carry with it. LIFTED,
     // not stubbed — the words are the thing R4 moved.
-    extractConstText(SRC, 'INGEST_INFO') + '\n' +
     // v3.71.0 (G3): BROWSE_EYEBROW now carries its own ⓘ, `PAGES_INFO`.
-    extractConstText(SRC, 'PAGES_INFO') + '\n' +
-    extractConstText(SRC, 'BROWSE_EYEBROW') + '\n' +
     extractConstText(SRC, 'BROWSE_RENDER_CAP') + '\n' +
-    extractConstArray(SRC, 'BROWSE_FOLDERS') + '\n' +
     extractFunction(SRC, 'activeBrowse') + '\n' +
     extractFunction(SRC, 'activeProjects') + '\n' +
     extractFunction(SRC, 'projectCount') + '\n' +
-    extractFunction(SRC, 'filterBrowseEntries') + '\n' +
-    extractFunction(SRC, 'filterMemoryEntries') + '\n' +
-    extractFunction(SRC, 'browseMatches') + '\n' +
+    liftOrGone(extractFunction, SRC, 'filterBrowseEntries') + '\n' +
+    liftOrGone(extractFunction, SRC, 'filterMemoryEntries') + '\n' +
+    liftOrGone(extractFunction, SRC, 'browseMatches') + '\n' +
     extractFunction(SRC, 'browseWindow') + '\n' +
-    extractFunction(SRC, 'browseRowHtml') + '\n' +
-    extractFunction(SRC, 'memoryRowHtml') + '\n' +
-    extractFunction(SRC, 'browseMoreHtml') + '\n' +
-    extractFunction(SRC, 'browseNoteHtml') + '\n' +
-    extractFunction(SRC, 'renderBrowsePanel') + '\n' +
-    extractFunction(SRC, 'sharedJumpReading') + '\n' +
-    extractFunction(SRC, 'renderStatCards') + '\n' +
+    liftOrGone(extractFunction, SRC, 'browseRowHtml') + '\n' +
+    liftOrGone(extractFunction, SRC, 'memoryRowHtml') + '\n' +
+    liftOrGone(extractFunction, SRC, 'browseMoreHtml') + '\n' +
+    liftOrGone(extractFunction, SRC, 'browseNoteHtml') + '\n' +
+    liftOrGone(extractFunction, SRC, 'renderBrowsePanel') + '\n' +
+    liftOrGone(extractFunction, SRC, 'sharedJumpReading') + '\n' +
+    liftOrGone(extractFunction, SRC, 'renderStatCards') + '\n' +
     extractFunction(SRC, 'lastWriteReading') + '\n' +
     extractFunction(SRC, 'renderMain') + '\n' +
-    extractFunction(SRC, 'selectBrowseFacet') + '\n' +
+    liftOrGone(extractFunction, SRC, 'selectBrowseFacet') + '\n' +
     `return { renderMain, renderBrowsePanel, renderStatCards, browseMatches, memoryRowHtml,
        sharedJumpReading, selectBrowseFacet,
        __setState: (s) => { state = s; }, __state: () => state, __calls: () => calls,
@@ -295,6 +292,7 @@ function renderCard(over) {
 
 // ═════════════════════════════════════════════════════════════════════════
 section('S1 -- SIX SECTIONS, IN ONE ORDER');
+if (!retire('test-next-domain-sections', 'S1', ['renderStatCards', 'renderBrowsePanel'], 'the six sections in one order are the tab strip: test-domain-page.js §1, e2e-domain.mjs')) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   const html = callOrFail('renderMain composes a domain card', () => renderCard());
@@ -587,8 +585,10 @@ section('S1 -- SIX SECTIONS, IN ONE ORDER');
     titleRule && titleRule[1]);
 }
 
+} // retired: if (!retire('test-next-domain-sections', 'S1', ['renderStatC
 // ═════════════════════════════════════════════════════════════════════════
 section('S2 -- ① AND ④ ARE ALWAYS OPEN (④ since v3.65.3)');
+if (!retire('test-next-domain-sections', 'S2', ['sectionFoldEl', 'bindSectionFolds'], '① and ④ are tab panels, shown when their tab is selected (e2e-domain.mjs)')) {
 // ═════════════════════════════════════════════════════════════════════════
 // v3.65.2 (I1): ① Ingest stopped being a fold. Through v3.65.1 it opened on a
 // never-ingested domain, closed on a mature one, and remembered the user's
@@ -657,7 +657,7 @@ const hostPresent = (html) =>
   // name a module-level const) is pinned equal to it here.
   const declared = /const SECTION_PREFS_KEY = '([^']+)';/.exec(SRC);
   ok('CONTROL -- SECTION_PREFS_KEY is declared', !!declared, String(declared));
-  const facet = extractFunction(SRC, 'selectBrowseFacet');
+  const facet = liftOrGone(extractFunction, SRC, 'selectBrowseFacet');
   ok('the literal inside selectBrowseFacet is the SAME key the module declares',
     !!declared && facet.includes(`localStorage.setItem('${declared[1]}'`), declared && declared[1]);
   ok('...and it is the only curator-* key this view adds',
@@ -837,8 +837,10 @@ const hostPresent = (html) =>
   }
 }
 
+} // retired: if (!retire('test-next-domain-sections', 'S2', ['sectionFold
 // ═════════════════════════════════════════════════════════════════════════
 section('S3 -- A `shared-*` MIRROR: NO INGEST, NO JUMPS, NO ENABLE CONTROL');
+if (!retire('test-next-domain-sections', 'S3', ['renderStatCards'], 'a mirror has no Add tab: test-domain-page.js §1')) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   const mirror = renderCard({ readonlySet: new Set(['alpha']) });
@@ -879,8 +881,10 @@ section('S3 -- A `shared-*` MIRROR: NO INGEST, NO JUMPS, NO ENABLE CONTROL');
     readFileSync(join(ROOT, 'src/public/next/views/shared.js'), 'utf8').includes('id="btn-sb-enable"'));
 }
 
+} // retired: if (!retire('test-next-domain-sections', 'S3', ['renderStatC
 // ═════════════════════════════════════════════════════════════════════════
 section('S4 -- THE LENS: WIKI, CONTEXT, ALL -- one selection, two controls');
+if (!retire('test-next-domain-sections', 'S4', ['selectBrowseFacet', 'browseMatches'], "the lens is Pro's Segmented (Wiki · Project files · All): test-domain-page.js §4, e2e-domain.mjs §9")) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   const b = () => mainState().browse;
@@ -988,6 +992,7 @@ section('S4 -- THE LENS: WIKI, CONTEXT, ALL -- one selection, two controls');
     !/dm-browse-mark/.test(box.memoryRowHtml({ ...MEM_FND, freshness: 'fresh' })));
 }
 
+} // retired: if (!retire('test-next-domain-sections', 'S4', ['selectBrows
 // ═════════════════════════════════════════════════════════════════════════
 section('S5 -- THE BUSY QUIESCE: patch around the hosts, never skip a paint');
 // ═════════════════════════════════════════════════════════════════════════
@@ -1323,37 +1328,29 @@ const COLUMN = (healthLabel) =>
   eq('...however many paints follow', patchBox.__echoes().length, 0);
 }
 {
-  // ── THE OPEN CARRY IS SHARED BRAIN'S ALONE NOW ─────────────────────────
-  // ④ is still a `<details>`: when the incoming paint's `open` differs from
-  // the live fold's, the patch carries it across on the SAME node and queues
-  // exactly one echo so the toggle listener does not record it as a click.
-  const shut = COLUMN('scanning');
-  const open = shut.replace('id="dm-shared-fold"', 'id="dm-shared-fold" open');
-  const { inner } = mountColumn(shut);
+  // ── PHASE 3: WHICH TAB IS SHOWN IS CARRIED, BUSY OR IDLE ────────────────
+  // The `<details>` open carry is gone (no fold has an `open` any more). The
+  // hosted folds are TAB PANELS: the patch carries their `hidden` onto the
+  // SAME node — even while the panel is busy, because a tab pressed during a
+  // running batch must show the tab that was pressed — and queues no echo.
+  const shown = COLUMN('scanning');
+  const hidden = shown.replace('id="dm-shared-fold"', 'id="dm-shared-fold" hidden');
+  const { inner } = mountColumn(shown);
   const shBefore = inner.children[6];
   patchBox.__echoes().length = 0;
   patchBox.__reset();
   patchBox.__setBusy(false);
-  eq('CONTROL -- the live fold starts closed', shBefore.open, false);
-  patchBox.setMain(open, 1);
-  eq('an incoming OPEN is carried onto the live fold', inner.children[6].open, true);
+  eq('CONTROL -- the live fold starts shown', !!shBefore.hidden, false);
+  patchBox.setMain(hidden, 1);
+  eq('an incoming HIDDEN is carried onto the live fold', !!inner.children[6].hidden, true);
   ok('...on the same node, so the panel is not remounted', inner.children[6] === shBefore);
-  eq('...and exactly one echo is queued for the listener to swallow',
-    patchBox.__echoes().join(','), 'shared');
-  patchBox.__echoes().length = 0;
-  patchBox.setMain(shut, 1);
-  eq('a CLOSED is carried too', inner.children[6].open, false);
-  eq('...with its own echo', patchBox.__echoes().join(','), 'shared');
-  patchBox.__echoes().length = 0;
-  patchBox.setMain(shut, 1);
-  eq('an unchanged fold queues no echo at all', patchBox.__echoes().length, 0);
-  // AND A BUSY PANEL'S FOLD IS NOT TOUCHED EVEN FOR THIS.
+  eq('...and no echo is queued (there is no toggle listener any more)', patchBox.__echoes().length, 0);
+  patchBox.setMain(shown, 1);
+  eq('a SHOWN is carried too', !!inner.children[6].hidden, false);
   patchBox.__setSharedBusy(true);
-  patchBox.__echoes().length = 0;
-  patchBox.setMain(open, 1);
-  eq('a busy panel\'s fold keeps its open state and queues nothing',
-    inner.children[6].open, false);
-  eq('...and nothing was queued', patchBox.__echoes().length, 0);
+  patchBox.setMain(hidden, 1);
+  eq('…and while the panel is BUSY, the tab switch still lands (hidden carried)', !!inner.children[6].hidden, true);
+  ok('…on the same node, untouched otherwise', inner.children[6] === shBefore);
   patchBox.__setSharedBusy(false);
 }
 {
@@ -1552,6 +1549,8 @@ function scrollSectionIntoView() {}
 // SOURCES jump can be asserted to land and to write no preference. The REAL
 // landOnSection is driven on its own in S5b.
 function landOnSection(sel, id) { calls.landed.push([sel, id]); }
+// Phase 3: the deep link SELECTS the Add tab (and focuses it) instead.
+function switchDomainTab(id) { calls.landed.push(['tab', id]); }
 // THE ECHO QUEUE (v3.64.1). \`bindSectionFolds\`'s listener drains it to tell a
 // toggle THIS PAGE caused from one the user caused; injected empty here so a
 // real click is never mistaken for an echo.
@@ -1565,10 +1564,10 @@ const mountBox = new Function(
   extractConstText(SRC, 'SOURCES_HOST_ID') + '\n' +
   extractConstText(SRC, 'SHARED_FOLD_ID') + '\n' +
   extractConstText(SRC, 'SHARED_HOST_ID') + '\n' +
-  extractFunction(SRC, 'sectionPrefsFor') + '\n' +
-  extractFunction(SRC, 'bindSectionFolds') + '\n' +
-  extractFunction(SRC, 'sectionFoldEl') + '\n' +
-  extractFunction(SRC, 'openSectionFold') + '\n' +
+  liftOrGone(extractFunction, SRC, 'sectionPrefsFor') + '\n' +
+  liftOrGone(extractFunction, SRC, 'bindSectionFolds') + '\n' +
+  liftOrGone(extractFunction, SRC, 'sectionFoldEl') + '\n' +
+  liftOrGone(extractFunction, SRC, 'openSectionFold') + '\n' +
   extractFunction(SRC, 'mountHostedSections') + '\n' +
   `return { mountHostedSections, openSectionFold, __calls: () => calls,
      __echoes: () => programmaticFolds,
@@ -1719,8 +1718,8 @@ function stage(sourcesOpen, sharedOpen, ids) {
   mountBox.__reset();
   mountBox.mountHostedSections(1);
   eq('a fold request LANDS on ① — once', mountBox.__calls().landed.length, 1);
-  eq('...on its head block and its title',
-    JSON.stringify(mountBox.__calls().landed[0]), JSON.stringify(['.dm-sources-hd', 'dm-sources-title']));
+  eq('...by selecting the Add tab (phase 3: ① is a tab panel)',
+    JSON.stringify(mountBox.__calls().landed[0]), JSON.stringify(['tab', 'add']));
   eq('...mounts the panel in the same pass', mountBox.__calls().mountIngest.length, 1);
   eq('...and writes NO preference — there is none to write',
     mountBox.__calls().written + (mountBox.__state().sectionPrefs.sources === undefined ? 0 : 1), 0);
@@ -1780,7 +1779,7 @@ function stage(sourcesOpen, sharedOpen, ids) {
   mountBox.mountHostedSections(1);
   eq('closing nothing unmounts nothing: ④ stays mounted', mountBox.__calls().unmountShared, 0);
 }
-{
+if (!retire('test-next-domain-sections', 'S5b jump tiles', ['openSectionFold', 'landOnSection'], 'the SOURCES/SHARED jump tiles are gone; the tabs select the hosted panels (e2e-domain.mjs)')) {
   // A JUMP TILE. SHARED opens the fold it jumps to; SOURCES LANDS on ①,
   // which has nothing to open (v3.65.2).
   mountBox.__setState({ activeSlug: 'alpha', sectionPrefs: {} });
@@ -1808,7 +1807,7 @@ function stage(sourcesOpen, sharedOpen, ids) {
   mountBox.openSectionFold('shared', { scroll: false });
   eq('with `scroll: false` the SHARED jump does not move the reader either', mountBox.__calls().landed.length, 0);
 }
-{
+if (!retire('test-next-domain-sections', 'S5b landOnSection', ['landOnSection', 'scrollSectionIntoView'], 'landing scrolls nothing now: the deep link selects the Add tab')) {
   // ── S5b: THE REAL landOnSection ──────────────────────────────────────
   // Scrolls the head into view (through scrollSectionIntoView, which honours
   // reduced motion) and focuses the title WITHOUT a second scroll.
@@ -1816,7 +1815,7 @@ function stage(sourcesOpen, sharedOpen, ids) {
     const log = [];
     let document = null;
     function scrollSectionIntoView(sel) { log.push(['scroll', sel]); }
-    ${extractFunction(SRC, 'landOnSection')}
+    ${liftOrGone(extractFunction, SRC, 'landOnSection')}
     return { landOnSection, log, __setDocument: (d) => { document = d; } };
   `)();
   const focusCalls = [];
@@ -1877,6 +1876,10 @@ section('S6 -- THE TEARDOWN TAKES BOTH PANELS DOWN');
     function onWriteGateEdge() {}
     const ageSubs = { on: 0, off: 0 };
     function subscribeAgeTicker() { ageSubs.on++; return () => { ageSubs.off++; }; }
+    // Phase 3: the page follows the Pro switch; inert here.
+    function onProChange() { return () => {}; }
+    function closeAllListboxes() {}
+    let renderDeferred = null;
     function disarmSemanticScan() {}
     function onEnter(mountToken) {${body}}
     return { onEnter, __calls: () => calls,
@@ -1902,6 +1905,7 @@ section('S6 -- THE TEARDOWN TAKES BOTH PANELS DOWN');
 
 // ═════════════════════════════════════════════════════════════════════════
 section('S7 -- THE TWO JUMPS ARE TILES IN THE GRID (v3.65.0)');
+if (!retire('test-next-domain-sections', 'S7', ['renderStatCards', 'sharedJumpReading'], 'the jump tiles are gone; tabs are the navigation')) {
 // ═════════════════════════════════════════════════════════════════════════
 //
 // THE DEFECT THIS SECTION NOW GUARDS AGAINST IS THE ONE IT USED TO REQUIRE.
@@ -2040,6 +2044,7 @@ section('S7 -- THE TWO JUMPS ARE TILES IN THE GRID (v3.65.0)');
     !/^\s*[^\n{}]*\.cur-ov-jump[^\n{}]*\{/m.test(OV_CSS.replace(/\/\*[\s\S]*?\*\//g, '')));
 }
 
+} // retired: if (!retire('test-next-domain-sections', 'S7', ['renderStatC
 // ═════════════════════════════════════════════════════════════════════════
 section('S8 -- FOUNDATIONS REACH THE PAGE LIST, FROM THE REAL ROUTE');
 // ═════════════════════════════════════════════════════════════════════════
@@ -2256,8 +2261,18 @@ section('S9 -- BOUND ONCE PER NODE (v3.64.1)');
 // every marked section different and replace it on every paint -- the guard
 // would silently re-create the defect it exists to prevent.
 {
-  const guarded = ['bindBrowseListeners', 'bindStatCardListeners', 'bindProjectListeners',
-    'bindHealthListeners', 'bindLifecycleListeners'];
+  // Phase 3: bindBrowseListeners and bindStatCardListeners are gone
+  // (domain-gone.js); the Pages tab is wired once per panel node by
+  // wireDomainPage's `wireOnce` (asserted just below).
+  const guarded = ['bindProjectListeners', 'bindHealthListeners', 'bindLifecycleListeners'];
+  {
+    const w = extractFunction(SRC, 'wireDomainPage');
+    ok('wireDomainPage wires each panel once per node (an expando, never an attribute)',
+      /wireOnce\(head, '__dmWired'\)/.test(w) && /wireOnce\(pages, '__dmWired'\)/.test(w) && /wireOnce\(files, '__dmWired'\)/.test(w)
+      && /projects\.__dmWiredRows = true/.test(w) && /el\[key\] = true/.test(extractFunction(SRC, 'wireOnce')));
+    ok('bindProjectListeners guards on the Projects TAB panel (the old .dm-projects is gone)',
+      /querySelector\('\[data-dm-panel="projects"\]'\)/.test(extractFunction(SRC, 'bindProjectListeners')));
+  }
   for (const name of guarded) {
     const fn = extractFunction(SRC, name);
     ok(name + ' takes the bind-once guard before it binds anything',
@@ -2271,6 +2286,20 @@ section('S9 -- BOUND ONCE PER NODE (v3.64.1)');
     !/dataset\.dmBound/.test(SRC), 'dataset.dmBound found');
 
   // -- DRIVEN, NOT SCANNED. A real element, four bind passes, one listener.
+  // Phase 3: driven over the wiring that exists — wireOnce, the helper every
+  // tab panel's wiring goes through.
+  {
+    const wireOnce = new Function(extractFunction(SRC, 'wireOnce') + '\nreturn wireOnce;')();
+    const el = {};
+    let bound = 0;
+    for (let i = 0; i < 4; i++) if (wireOnce(el, '__dmWired')) bound++;
+    eq('wireOnce over the SAME node four times binds once', bound, 1);
+    ok('...a replaced node is bound again', wireOnce({}, '__dmWired') === true);
+    ok('...and nothing is bound on a missing node', wireOnce(null, '__dmWired') === false);
+    ok('...and the mark is not an attribute', Object.keys(el).join(',') === '__dmWired');
+  }
+}
+if (!retire('test-next-domain-sections', 'S9 bindBrowseListeners driven', ['bindBrowseListeners', 'showMoreBrowseRows'], 'the old binder; wireOnce is driven above')) {
   const scope = { __dmBound: undefined };
   const target = { listeners: [], addEventListener(t, h) { this.listeners.push([t, h]); } };
   const doc = {
@@ -2281,7 +2310,7 @@ section('S9 -- BOUND ONCE PER NODE (v3.64.1)');
   const makeBind = (d) => new Function('document', 'state', 'myMountToken', 'loadBrowse', 'render',
     'selectBrowseFacet', 'showMoreBrowseRows', 'bindBrowseRowClicks', 'reportAsyncActionFailure',
     'BROWSE_RENDER_CAP',
-    extractFunction(SRC, 'bindBrowseListeners') + '\nreturn bindBrowseListeners;')(
+    liftOrGone(extractFunction, SRC, 'bindBrowseListeners') + '\nreturn bindBrowseListeners;')(
     d, { activeSlug: 'alpha' }, 1, () => Promise.resolve(), () => {}, () => {}, () => {},
     () => {}, () => {}, 150);
   const bind = makeBind(doc);
@@ -2472,14 +2501,20 @@ section('S5c -- ④\'S HEAD READING AND ITS DOMAIN READER (v3.65.3)');
 {
   const box = new Function(`
     let state = { domains: [{ slug: 'alpha', pageCount: 12, identitySlot: 3 }, { slug: 'beta', identitySlot: 8 }, { slug: 'shared-x', pageCount: 3, identitySlot: 1 }],
-      sharedLens: null, sharedJump: null, sharedReading: '' };
+      sharedLens: null, sharedJump: null, sharedReading: '', activeSlug: 'alpha' };
     let document = null;
-    ${extractFunction(SRC, 'sharedJumpReading')}
+    // Phase 3: the report decides whether Simple draws the Shared Brain tab.
+    let mountedSharedDomain = 'alpha';
+    let renders = 0;
+    const myMountToken = 1;
+    function isCurrentMount() { return true; }
+    function render() { renders++; }
+    ${extractFunction(SRC, 'domainInShared')}
     ${extractFunction(SRC, 'sharedHeadReading')}
     ${extractFunction(SRC, 'onSharedLensChange')}
     ${extractFunction(SRC, 'describeDomainForShared')}
     return { sharedHeadReading, onSharedLensChange, describeDomainForShared,
-      __state: () => state, __setDocument: (d) => { document = d; } };
+      __state: () => state, __setDocument: (d) => { document = d; }, __renders: () => renders };
   `)();
   const R = box.sharedHeadReading;
   const base = { enabled: true, kind: 'none', contributingCount: 0, mirrorCount: 0, label: '', error: false, orphan: false };
@@ -2495,18 +2530,18 @@ section('S5c -- ④\'S HEAD READING AND ITS DOMAIN READER (v3.65.3)');
   ok('the D6 lie cannot come back: no answer ever reads "not connected"',
     ![null, base, { ...base, enabled: false }, { ...base, error: true }].some((x) => R(x) === 'not connected'));
 
-  // THE NO-REPAINT WRITE: the reading lands in the head's own span and in
-  // state, the SAME string, so the next patch finds the two byte-equal.
-  const reading = { textContent: 'stale' };
-  const tile = { hidden: true, querySelector: () => ({ textContent: '' }) };
-  box.__setDocument({
-    getElementById: (id) => (id === 'dm-shared-reading' ? reading : null),
-    querySelector: (sel) => (/data-stat-jump="shared"/.test(sel) ? tile : null),
-  });
+  // PHASE 3: the report is recorded with the domain it is about, and the page
+  // repaints ONLY when it changes whether the domain is in a Shared Brain
+  // (that decides Simple's Shared Brain tab). The column patch never replaces
+  // the hosted fold, so the repaint cannot remount the panel into a loop.
   box.onSharedLensChange({ ...base, kind: 'contributing', contributingCount: 1, label: 'Cohort' });
-  eq('onSharedLensChange writes the reading into #dm-shared-reading', reading.textContent, 'contributes to Cohort');
-  eq('...and records the same string for the next paint', box.__state().sharedReading, 'contributes to Cohort');
-  eq('...and still reveals the SHARED tile (D7: it can now, the panel always mounts)', tile.hidden, false);
+  eq('the reading is recorded for the page', box.__state().sharedReading, 'contributes to Cohort');
+  eq('...with the domain it is about', box.__state().sharedLensSlug, 'alpha');
+  eq('...and a change to "in a Shared Brain" repaints once', box.__renders(), 1);
+  box.onSharedLensChange({ ...base, kind: 'contributing', contributingCount: 2, label: 'Cohort' });
+  eq('a report that does not change the answer repaints nothing (no loop)', box.__renders(), 1);
+  box.onSharedLensChange({ ...base });
+  eq('...and leaving it repaints once more', box.__renders(), 2);
 
   const D = box.describeDomainForShared;
   eq('the domain reader gives the domain\'s RECORDED slot (v3.76.0) — the identity dot\'s key, not its index (1)', D('beta').slot, 8);

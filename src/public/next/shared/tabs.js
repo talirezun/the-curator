@@ -10,7 +10,10 @@
  *   id      a stable prefix: the tab of item `x` is `<id>-tab-x`, its panel
  *           `<id>-panel-x` (tabPanelAttrs() writes the panel's attributes).
  *   label   the tablist's accessible name.
- *   items   [{ id, label, count?, pro? }] — `count` is a figure (fmtCount).
+ *   items   [{ id, label, count?, pro?, panelId? }] — `count` is a figure
+ *           (fmtCount). `panelId` (phase 3) names a panel that already has
+ *           a DOM id of its own — a hosted section the view must not rename —
+ *           and becomes the tab's aria-controls; default `<id>-panel-<item>`.
  *   active  the selected item's id. If it names nothing drawn (a Pro tab
  *           while Pro is off, or a typo) the first drawn tab is selected and
  *           activeTab() tells the view which.
@@ -83,8 +86,9 @@ export function tabs(o) {
     const tid = checkId('tabs item', t.id);
     const on = tid === sel;
     const count = t.count === undefined || t.count === null ? null : fmtCount(t.count);
+    const controls = typeof t.panelId === 'string' && ID_RE.test(t.panelId) ? t.panelId : id + '-panel-' + tid;
     return '<button type="button" role="tab" class="kit-tab' + (on ? ' is-active' : '') + (t.pro ? ' kit-tab-pro' : '') + '"' +
-      ' id="' + id + '-tab-' + tid + '" aria-controls="' + id + '-panel-' + tid + '"' +
+      ' id="' + id + '-tab-' + tid + '" aria-controls="' + controls + '"' +
       ' aria-selected="' + (on ? 'true' : 'false') + '" tabindex="' + (on ? '0' : '-1') + '"' +
       ' data-kit-tab="' + tid + '">' +
       '<span class="kit-tab-label">' + escapeHtml(t.label) + '</span>' +

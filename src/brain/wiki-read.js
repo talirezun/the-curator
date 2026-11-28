@@ -532,7 +532,7 @@ async function buildLinkIndex(wikiDir) {
       links.push(m[1].trim());
     }
 
-    entries.push({ relPath, folder, slug, title, links, readable: folder !== null });
+    entries.push({ relPath, folder, slug, title, links, readable: folder !== null, bytes: s.size, mtimeMs: s.mtimeMs });
   }
   return { signature: { count, sumMtimeMs, sumSizeBytes }, entries };
 }
@@ -555,6 +555,56 @@ async function getOrBuildIndex(domain, wikiDir) {
 export function __clearWikiReadCache(domain) {
   if (domain) backlinkCache.delete(domain);
   else backlinkCache.clear();
+}
+
+/**
+ * Per-page figures for the Domain page's Pro table (phase 3, 2026-11-28): size, the
+ * file's clock, links out and links in — read from the SAME cached link
+ * index the reader's backlinks use (one domain-wide read, re-done only when
+ * the cheap signature moves), so the table and the reader cannot disagree.
+ *
+ * linksOut  distinct [[link]] targets the page writes (resolvable or not).
+ * linksIn   distinct OTHER pages with a link that resolves to this page, by
+ *           linkPointsToPage()'s rule (the reader's backlinks rule).
+ *
+ * Returns Map(relPath → {bytes, changedAt, linksIn, linksOut}).
+ */
+export async function wikiPageStats(domain) {
+  const wikiDir = wikiPath(domain);
+  const idx = await getOrBuildIndex(domain, wikiDir);
+  // target key → set of source relPaths. A bare link counts for an entity
+  // AND a concept of that slug, as linkPointsToPage() resolves it.
+  const inbound = new Map();
+  const add = (key, src) => {
+    let set = inbound.get(key);
+    if (!set) inbound.set(key, (set = new Set()));
+    set.add(src);
+  };
+  for (const e of idx.entries) {
+    for (const raw of new Set(e.links)) {
+      if (raw.includes('/')) {
+        const [folder, slug] = raw.split('/');
+        add(folder + '/' + slug, e.relPath);
+      } else {
+        add('entities/' + raw, e.relPath);
+        add('concepts/' + raw, e.relPath);
+      }
+    }
+  }
+  const out = new Map();
+  for (const e of idx.entries) {
+    const key = (e.folder || '') + '/' + e.slug;
+    const srcs = e.folder ? inbound.get(key) : null;
+    let linksIn = 0;
+    if (srcs) for (const s of srcs) if (s !== e.relPath) linksIn += 1;
+    out.set(e.relPath, {
+      bytes: typeof e.bytes === 'number' ? e.bytes : null,
+      changedAt: Number.isFinite(e.mtimeMs) ? new Date(e.mtimeMs).toISOString() : null,
+      linksIn,
+      linksOut: new Set(e.links).size,
+    });
+  }
+  return out;
 }
 
 /**

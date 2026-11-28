@@ -1,0 +1,357 @@
+#!/usr/bin/env node
+/**
+ * e2e-domain.mjs — the Domain page on the kit (phase 3, CONTRACT-domain-v3),
+ * DRIVEN IN A REAL BROWSER (LIVE_LOCAL).
+ *
+ * Starts the app on a free port against an ISOLATED world (scripts/demo-domain.mjs,
+ * its own user-data and domains dirs, a FAKE HOME, CURATOR_NO_OPEN) with the
+ * model stubbed (scripts/test-helpers/health-model-stub.mjs): no provider call
+ * is possible, and the stub's refusal log is asserted empty. Then, the way a
+ * person does it:
+ *
+ *   · Simple: Add · Pages · Health (+ Projects, the demo domain has two), the
+ *     one status sentence, no numbered section, the quiet "More in Pro" line;
+ *     the Add tab's run line with its cost before a file, and a picked tiny .md
+ *     file's own estimate (the UI path up to the cost — Ingest is NOT pressed:
+ *     a real ingest needs a full model stub, see the report);
+ *   · the tab strip by keyboard (←/→ move AND select, focus stays on a tab);
+ *     Pages: search, a row opens the reader, Esc puts focus back on the row;
+ *   · Health: a FREE repair (no model) — the outcome on the row, focus never on body;
+ *   · "···" › Rename… and Delete…: today's confirm cards, Cancel changes nothing;
+ *   · tab memory across a reload; Pro on: six tabs, the figure strip, the Pages
+ *     table with real links and sizes, Files, Projects; a remembered Files tab
+ *     falls back to Add with Pro off and comes back with Pro on;
+ *   · a background paint never closes the open "···" menu;
+ *   · 375 px: no sideways scroll in either mode, the tab strip scrolls, the
+ *     table stacks; both themes.
+ *
+ *   node scripts/e2e-domain.mjs [--shots <dir>] [--keep]
+ */
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { launchBrowser, findBrowser } from './visual/browser.js';
+import { CdpConnection, CdpPage } from './visual/cdp.js';
+
+const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
+const KEEP = args.includes('--keep');
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+let passed = 0;
+let failed = 0;
+function step(name, ok, detail) {
+  if (ok) { passed++; console.log('  \x1b[32m✓\x1b[0m ' + name + (detail ? ' — ' + String(detail).slice(0, 220) : '')); }
+  else { failed++; console.log('  \x1b[31m✗\x1b[0m ' + name + (detail ? ' — ' + String(detail).slice(0, 700) : '')); }
+  return !!ok;
+}
+if (!findBrowser()) {
+  console.log('⊘ e2e-domain: no Chrome / Chromium / Edge found — skipped (it needs a real browser).');
+  process.exit(0);
+}
+
+// ── the isolated world ─────────────────────────────────────────────────────
+const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-domain-'));
+const ws = { domains: path.join(base, 'domains'), userData: path.join(base, 'userdata'), home: path.join(base, 'home') };
+mkdirSync(ws.home, { recursive: true });
+execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), ws.domains, '--now', new Date().toISOString(), '--workspace', ws.userData], {
+  cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
+  env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
+});
+writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
+  geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
+// One original source, so the Files tab has a raw file to list.
+mkdirSync(path.join(ws.domains, 'early-computing', 'raw'), { recursive: true });
+writeFileSync(path.join(ws.domains, 'early-computing', 'raw', 'on-early-machines.md'), '# On early machines\n\nA short synthetic note.\n');
+const tiny = path.join(base, 'tiny-note.md');
+writeFileSync(tiny, '# A tiny note\n\nCharles Babbage designed the Analytical Engine.\n');
+const stubLog = path.join(base, 'stub.log');
+writeFileSync(stubLog, '');
+
+const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const env = { ...process.env };
+for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
+Object.assign(env, { PORT: String(port), CURATOR_NO_OPEN: '1', HOME: ws.home, CURATOR_TEST_USER_DATA_DIR: ws.userData,
+  CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_INSTALL_HOME: ws.home, HEALTH_STUB_LOG: stubLog });
+const child = spawn(process.execPath, ['--import', path.join(REPO, 'scripts/test-helpers/health-model-stub.mjs'), path.join(REPO, 'src', 'server.js')],
+  { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+let serverLog = '';
+child.stdout.on('data', (d) => { serverLog += d; });
+child.stderr.on('data', (d) => { serverLog += d; });
+const origin = `http://localhost:${port}`;
+for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
+
+let browser = null;
+let conn = null;
+try {
+  browser = await launchBrowser();
+  conn = await CdpConnection.connect(browser.wsUrl);
+  const page = await CdpPage.create(conn);
+  await page.setViewport(1360, 1000, 1);
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  await page.navigate(origin + '/api/version');
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
+    localStorage.setItem('curator-next-view', 'domains'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
+    sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
+  await page.navigate(origin);
+
+  const until = async (label, fn, arg, ms = 20000) => {
+    const t0 = Date.now();
+    for (;;) {
+      let v = null;
+      try { v = await page.evaluate(fn, arg); } catch { v = null; }
+      if (v) return v;
+      if (Date.now() - t0 > ms) throw new Error('timed out waiting for ' + label);
+      await delay(120);
+    }
+  };
+  const setTheme = async (theme) => {
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
+    await page.evaluate((t) => { localStorage.setItem('curator-next-theme', t); document.documentElement.setAttribute('data-theme', t); }, theme);
+  };
+  const shot = async (name) => {
+    if (!SHOTS) return;
+    await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast, [data-toast]').forEach((t) => { t.style.display = 'none'; }));
+    await delay(200);
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
+  };
+  const key = async (k, code, keyCode) => {
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode });
+  };
+  const click = (sel) => page.evaluate((s) => { const el = document.querySelector(s); if (!el) return false; if (el.focus) el.focus(); el.click(); return true; }, sel);
+  const active = () => page.evaluate(() => { const a = document.activeElement; return a ? { id: a.id || '', body: a === document.body, tab: a.getAttribute && a.getAttribute('data-kit-tab'), text: (a.textContent || '').trim().slice(0, 40) } : null; });
+  const notBody = () => page.evaluate(() => !!document.activeElement && document.activeElement !== document.body);
+  const tabsDrawn = () => page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="dmt"] [data-kit-tab]')].map((b) => b.getAttribute('data-kit-tab')));
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('[data-dm-panel]')].filter((p) => !p.hidden && p.getAttribute('role') === 'tabpanel').map((p) => p.getAttribute('data-dm-panel')));
+  const tab = async (id) => { await click('#dmt-tab-' + id); await until('tab ' + id, (t) => { const p = document.querySelector('[data-dm-panel="' + t + '"][role="tabpanel"]'); return p && !p.hidden; }, id); await delay(300); };
+  const noSideways = () => page.evaluate(() => {
+    const m = document.querySelector('main.main') || document.scrollingElement;
+    return m.scrollWidth <= m.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
+  });
+  const setPro = async (on) => {
+    await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
+    await page.evaluate(() => location.reload());
+    await until('the page after a mode change', (want) => document.documentElement.getAttribute('data-pro') === want && !!document.querySelector('[data-kit-tabs="dmt"]'), on ? 'on' : 'off', 30000);
+    await delay(700);
+  };
+
+  await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]') && !!document.querySelector('.kit-op-status'), null, 40000);
+  await until('the health count', () => /things? to look at|Nothing to look at/.test(document.querySelector('.kit-op-status').textContent), null, 30000);
+  await delay(600);
+
+  // ── 1. Simple ─────────────────────────────────────────────────────────────
+  step('opens in Simple (Pro off)', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
+  const sTabs = await tabsDrawn();
+  step('Simple draws Add · Pages · Health, plus Projects because this domain has two', JSON.stringify(sTabs) === '["add","pages","health","projects"]', sTabs);
+  step('an install with no remembered tab lands on Add', JSON.stringify(await shown()) === '["add"]', await shown());
+  const status = await page.evaluate(() => document.querySelector('.kit-op-status').textContent);
+  step('ONE status sentence from real state', /^23 pages from 4 sources\. Last added .+\. \d+ things? to look at\.$/.test(status), status);
+  step('no numbered section, no overview tiles, no PRO label', await page.evaluate(() => !document.querySelector('.cur-section-num, .dm-section-num, .cur-ov, [data-pro-mark], [data-detail="pro"]')
+    && !/[①②③④⑤]/.test(document.querySelector('#view-root').textContent)));
+  step('one quiet "More in Pro" line', await page.evaluate(() => document.querySelectorAll('.dmp-quiet:not([hidden])').length === 1));
+  await until('the typical run line', () => !!document.getElementById('ing-typical-runline'), null, 15000);
+  step('Add: the run line says the model and the cost before a file is chosen',
+    await page.evaluate(() => /Runs on .+\$/.test(document.getElementById('ing-typical-runline').textContent) && /typical article/.test(document.getElementById('ing-typical-runline').textContent)),
+    await page.evaluate(() => document.getElementById('ing-typical-runline').textContent));
+  step('Add: the domain picker is not drawn on the domain\'s own page', await page.evaluate(() => !document.getElementById('ing-domain')));
+  await shot('simple-add-dark');
+  {
+    const { root } = await page.send('DOM.getDocument', { depth: -1, pierce: true });
+    const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#ing-file-input' });
+    await page.send('DOM.setFileInputFiles', { nodeId, files: [tiny] });
+    await until('the file\'s own estimate', () => !!document.getElementById('ing-runline'), null, 15000);
+    step('a picked file: its own run line with tokens and cost, and Ingest enabled (not pressed: no model call)',
+      await page.evaluate(() => /Runs on .+\$/.test(document.getElementById('ing-runline').textContent) && !document.getElementById('ing-submit-btn').disabled),
+      await page.evaluate(() => document.getElementById('ing-runline').textContent));
+    await shot('simple-add-file-dark');
+  }
+
+  // ── 2. The tab strip by keyboard ──────────────────────────────────────────
+  await click('#dmt-tab-add');
+  await page.evaluate(() => document.getElementById('dmt-tab-add').focus());
+  await key('ArrowRight', 'ArrowRight', 39);
+  await delay(400);
+  const a1 = await active();
+  step('→ moves AND selects (Pages), focus stays on the tab', a1 && a1.tab === 'pages' && JSON.stringify(await shown()) === '["pages"]', JSON.stringify(a1));
+  await key('ArrowRight', 'ArrowRight', 39);
+  await delay(400);
+  step('→ again: Health, focus on its tab', (await active()).tab === 'health' && JSON.stringify(await shown()) === '["health"]');
+  await key('ArrowLeft', 'ArrowLeft', 37);
+  await delay(400);
+  step('← back to Pages', (await active()).tab === 'pages');
+
+  // ── 3. Pages ──────────────────────────────────────────────────────────────
+  step('Pages: rows by title, each opening the reader', await page.evaluate(() => {
+    const t = [...document.querySelectorAll('[data-dm-panel="pages"] .kit-row-title')].map((x) => x.textContent);
+    return t.length === 23 && t[0] === 'Ada Lovelace';
+  }));
+  step('Pages: the type control says All · People & things · Ideas · Sources', await page.evaluate(() =>
+    [...document.querySelectorAll('[data-kit-segmented="dm-type"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'All · People & things · Ideas · Sources'));
+  await page.evaluate(() => { const i = document.getElementById('dm-browse-filter'); i.focus(); i.value = 'turing'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await delay(400);
+  step('search filters as you type and keeps the caret in the field', await page.evaluate(() => document.activeElement && document.activeElement.id === 'dm-browse-filter'
+    && document.querySelectorAll('[data-dm-panel="pages"] .kit-row').length === 2
+    && [...document.querySelectorAll('[data-dm-panel="pages"] .kit-row-title')].every((t) => /turing/i.test(t.textContent))));
+  await shot('simple-pages-dark');
+  await click('[data-dm-panel="pages"] [data-kit-row-open]');
+  await until('the reader', () => !!document.querySelector('.reader-title') && /Turing/.test(document.querySelector('.reader-title').textContent), null, 10000);
+  await key('Escape', 'Escape', 27);
+  await delay(500);
+  const afterReader = await active();
+  step('closing the reader puts focus back on the row (never body)', afterReader && !afterReader.body && /Turing/.test(afterReader.text), JSON.stringify(afterReader));
+  await page.evaluate(() => { const i = document.getElementById('dm-browse-filter'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
+
+  // ── 4. Health: a free repair ──────────────────────────────────────────────
+  await tab('health');
+  await until('the health lanes', () => !!document.querySelector('.dm-health .cur-card'), null, 20000);
+  await shot('simple-health-dark');
+  const free = await page.evaluate(() => { const b = document.querySelector('[data-group-key="missingBacklinks"] .dm-group-fixall-btn') || document.querySelector('.dm-lane[data-row-key="lane:free"] .dm-group-fixall-btn'); return b ? b.textContent.trim() : null; });
+  if (step('Health: a free repair is offered (no model)', !!free, free)) {
+    await click('[data-group-key="missingBacklinks"] .dm-group-fixall-btn, .dm-lane[data-row-key="lane:free"] .dm-group-fixall-btn');
+    await until('the repair outcome', () => !!document.querySelector('.dm-health .dm-outcome, .dm-health .dm-row-done, .dm-health .dm-banner, .dm-confirm-card'), null, 20000);
+    const conf = await page.evaluate(() => !!document.querySelector('.dm-confirm-card'));
+    if (conf) await click('#dm-confirm-yes');
+    await until('the outcome line', () => !!document.querySelector('.dm-health .dm-outcome, .dm-health .dm-row-done'), null, 20000);
+    await delay(800);
+    step('the outcome is on the row, focus is not on body', await notBody(), JSON.stringify(await active()));
+    step('...and the Health tab is still the one shown', JSON.stringify(await shown()) === '["health"]');
+  }
+
+  // ── 5. "···" › Rename… / Delete… — today's confirms, Cancel changes nothing ─
+  for (const [label, value] of [['Rename', 'rename'], ['Delete', 'delete']]) {
+    await click('#dm-more');
+    await until('the menu', () => !!document.querySelector('[role="listbox"]'), null, 5000);
+    await page.evaluate((v) => { const o = document.querySelector('[role="option"][data-lb-value="' + v + '"]'); o.click(); }, value);
+    await until(label + ' card', () => !!document.getElementById('dm-lc-cancel'), null, 8000);
+    if (value === 'delete') await until('the delete preview', () => !!document.getElementById('dm-lc-confirm'), null, 8000);
+    await shot('simple-' + value + '-confirm-dark');
+    await click('#dm-lc-cancel');
+    await delay(500);
+    step('"···" › ' + label + '…: today\'s card, Cancel closes it, the domain is unchanged, focus not on body',
+      await page.evaluate(() => !document.getElementById('dm-lc-cancel') && document.querySelector('.kit-op-title').textContent === 'Early Computing') && await notBody(),
+      JSON.stringify(await active()));
+  }
+  step('the domain folder is still there', readdirSync(ws.domains).includes('early-computing'));
+
+  // ── 6. a background paint never closes the open menu ──────────────────────
+  await click('#dm-more');
+  await until('the menu', () => !!document.querySelector('[role="listbox"]'), null, 5000);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.evaluate(async () => { await fetch('/api/domains/stats'); });
+  await delay(1600);
+  step('the "···" menu is still open after background reads', await page.evaluate(() => !!document.querySelector('[role="listbox"]')));
+  await key('Escape', 'Escape', 27);
+  await delay(300);
+
+  // ── 7. tab memory across a reload ─────────────────────────────────────────
+  await tab('pages');
+  await page.evaluate(() => location.reload());
+  await until('the page again', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000);
+  await delay(800);
+  step('the selected tab is remembered across a reload', JSON.stringify(await shown()) === '["pages"]', await shown());
+
+  // ── 8. light, Simple ──────────────────────────────────────────────────────
+  await setTheme('light');
+  await tab('add');
+  await shot('simple-add-light');
+  await tab('pages');
+  await shot('simple-pages-light');
+  await setTheme('dark');
+
+  // ── 9. Pro ────────────────────────────────────────────────────────────────
+  await setPro(true);
+  const pTabs = await tabsDrawn();
+  step('Pro draws six tabs: Add · Pages · Health · Projects · Shared Brain · Files', JSON.stringify(pTabs) === '["add","pages","health","projects","shared","files"]', pTabs);
+  step('Pro: the figure strip under the sentence', await page.evaluate(() => document.querySelectorAll('.dmp-head .cur-ov-card, .dmp-head [class*="cur-ov"]').length > 0));
+  await tab('pages');
+  await until('the page figures', () => [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Size"]')].some((td) => /bytes|KB/.test(td.textContent)), null, 20000);
+  step('Pro Pages: a sortable table with Links in, Links out, Size and Changed read from disk', await page.evaluate(() => {
+    const heads = [...document.querySelectorAll('[data-kit-table="dm-pages"] th')].map((t) => t.textContent.trim());
+    const linksIn = [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Links in"]')].map((t) => t.textContent.trim());
+    return ['Page', 'Type', 'Path', 'Links in', 'Links out', 'Size', 'Changed'].every((h) => heads.includes(h)) && linksIn.some((x) => /^\d+$/.test(x) && x !== '0');
+  }));
+  await click('[data-kit-table="dm-pages"] [data-kit-sort="linksIn"]');
+  await delay(400);
+  step('sorting by Links in puts the most-linked page first, focus stays on the head', await page.evaluate(() => {
+    const v = [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Links in"]')].map((t) => Number(t.textContent));
+    return v.length > 3 && v[0] >= v[v.length - 1] && document.activeElement && document.activeElement.getAttribute('data-kit-sort') === 'linksIn';
+  }));
+  step('the lens says Wiki · Project files · All', await page.evaluate(() =>
+    [...document.querySelectorAll('[data-kit-segmented="dm-lens"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'Wiki · Project files · All'));
+  await shot('pro-pages-dark');
+  await click('[data-kit-segmented="dm-lens"] [data-kit-seg="context"]');
+  await delay(400);
+  step('Project files lists the briefs and notes in the same table', await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Type"]')].some((t) => /brief|handoff/.test(t.textContent))));
+  await click('[data-kit-segmented="dm-lens"] [data-kit-seg="wiki"]');
+  await tab('files');
+  await until('the files', () => !!document.querySelector('[data-kit-table="dm-files"]'), null, 15000);
+  step('Files lists the schema, index, log and the original source', await page.evaluate(() => {
+    const t = document.querySelector('[data-kit-table="dm-files"]').textContent;
+    return /CLAUDE\.md/.test(t) && /wiki\/index\.md/.test(t) && /wiki\/log\.md/.test(t) && /raw\/on-early-machines\.md/.test(t);
+  }));
+  await click('[data-kit-table="dm-files"] [data-kit-row-open="raw:on-early-machines.md"]');
+  await until('the file in the reader', () => /A short synthetic note/.test((document.querySelector('.reader-body-text') || {}).textContent || ''), null, 10000);
+  step('a file opens read-only in the reader', true);
+  await key('Escape', 'Escape', 27);
+  await delay(400);
+  await shot('pro-files-dark');
+  await tab('projects');
+  await shot('pro-projects-dark');
+  step('Projects: one kit row per project, opening in Projects', await page.evaluate(() => document.querySelectorAll('[data-dm-panel="projects"] [data-kit-row-open^="project:"]').length === 2));
+  await setTheme('light');
+  await tab('pages');
+  await shot('pro-pages-light');
+  await setTheme('dark');
+
+  // ── 10. the Pro fallback ─────────────────────────────────────────────────
+  await tab('files');
+  await setPro(false);
+  step('a remembered Files tab falls back to Add with Pro off', JSON.stringify(await shown()) === '["add"]', await shown());
+  await setPro(true);
+  step('...and Files is the tab again with Pro on', JSON.stringify(await shown()) === '["files"]', await shown());
+  await setPro(false);
+
+  // ── 11. 375 px ────────────────────────────────────────────────────────────
+  await page.setViewport(375, 812, 2);
+  await delay(600);
+  for (const [mode, on] of [['Simple', false], ['Pro', true]]) {
+    if (on) await setPro(true);
+    for (const t of ['add', 'pages', 'health']) {
+      await tab(t);
+      step(mode + ' 375 px ' + t + ': no sideways scroll', await noSideways());
+    }
+    step(mode + ' 375 px: the tab strip scrolls rather than wraps or clips', await page.evaluate(() => {
+      const s = document.querySelector('[data-kit-tabs="dmt"]');
+      return s && (s.scrollWidth <= s.clientWidth + 1 || getComputedStyle(s).overflowX !== 'visible');
+    }));
+    await tab('pages');
+    await shot((on ? 'pro' : 'simple') + '-pages-375');
+    if (on) {
+      step('Pro 375 px: the table stacks (cells carry their labels)', await page.evaluate(() => {
+        const td = document.querySelector('[data-kit-table="dm-pages"] td');
+        return !!td && getComputedStyle(td).display !== 'table-cell';
+      }));
+    }
+  }
+  await setPro(false);
+
+  step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'), readFileSync(stubLog, 'utf8').slice(0, 300));
+} catch (err) {
+  step('the run finished', false, err && err.stack ? err.stack : String(err));
+  console.log(serverLog.slice(-2000));
+} finally {
+  try { if (conn) conn.close(); } catch { /* */ }
+  try { if (browser) await browser.close(); } catch { /* */ }
+  child.kill();
+  if (!KEEP) rmSync(base, { recursive: true, force: true });
+  else console.log('kept: ' + base);
+}
+console.log('\n' + (failed ? '✗' : '✓') + ' e2e-domain: ' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);

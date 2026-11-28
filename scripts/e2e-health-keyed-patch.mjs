@@ -118,7 +118,7 @@ try {
   const openDomain = async (slug) => {
     await page.navigate(origin + '/api/version');
     await page.evaluate(() => {
-      localStorage.setItem('curator-next-theme', 'dark'); localStorage.setItem('curator-next-view', 'domains');
+      localStorage.setItem('curator-next-theme', 'dark'); localStorage.setItem('curator-next-view', 'domains'); localStorage.setItem('curator-domain-tab-v1', 'health');
       localStorage.setItem('curator-next-onboarding-dismissed-v1', '1'); localStorage.setItem('curator-ai-health-disclosure-seen-v1', 'yes');
       sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1');
     });

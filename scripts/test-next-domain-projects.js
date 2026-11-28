@@ -67,6 +67,7 @@ import './test-helpers/net-globals.js'; // v3.99.2: lifted Domains functions cal
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { liftOrGone, retire } from './test-helpers/domain-gone.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -296,7 +297,7 @@ try {
     // v3.71.1: the five ⓘ text consts (MARKER_INFO_TEXT, AGENT_INFO_TEXT,
     // PROJECTS_INFO_HTML, FOUNDATIONS_INFO_HTML, CREATE_INFO_HTML) are gone;
     // each mark is now an explainer, asserted against the kit below.
-    FNS.map((n) => extractFunction(SRC, n)).join('\n\n') + '\n' +
+    FNS.map((n) => liftOrGone(extractFunction, SRC, n)).join('\n\n') + '\n' +
     `return { ${FNS.join(', ')}, PROJECT_BRIEF_TEMPLATE,
        __state: () => state, __setState: (s) => { state = s; },
        __calls: () => calls,
@@ -493,6 +494,7 @@ section('S2 -- loadProjects');
 
 // ═════════════════════════════════════════════════════════════════════════
 section('S3 -- The row: what it says, and what it never says');
+if (!retire('test-next-domain-projects', 'S3', ['renderProjectRow'], 'the row is a kit Row with a Manage strip')) {
 // ═════════════════════════════════════════════════════════════════════════
 
 {
@@ -572,8 +574,10 @@ section('S3 -- The row: what it says, and what it never says');
   ok('a hostile work-stream name is escaped too', !c.includes('<img src=x'));
 }
 
+} // retired: if (!retire('test-next-domain-projects', 'S3', ['renderProje
 // ═════════════════════════════════════════════════════════════════════════
 section('S4 -- The panel renders SOMETHING in every state');
+if (!retire('test-next-domain-projects', 'S4', ['renderProjectsPanel'], 'the panel is the Projects tab (projectsPanel), every state pinned in test-domain-page.js §8')) {
 // ═════════════════════════════════════════════════════════════════════════
 
 {
@@ -618,6 +622,7 @@ section('S4 -- The panel renders SOMETHING in every state');
     stale.includes('cur-skeleton') && !stale.includes('lumina'), stale.slice(0, 200));
 }
 
+} // retired: if (!retire('test-next-domain-projects', 'S4', ['renderProje
 // ═════════════════════════════════════════════════════════════════════════
 section('S5 -- The lifecycle card, and the typed delete confirmation');
 // ═════════════════════════════════════════════════════════════════════════
@@ -1070,7 +1075,7 @@ section('S6 -- The actions: what the view actually sends');
   // more visible. Asserted over a parsed TREE, because a substring cannot
   // express containment — which is exactly how it shipped floating the first
   // time.
-  {
+  if (!retire('test-next-domain-projects', 'S6 created outcome in the group', ['renderProjectsPanel'], 'the created outcome takes the form slot under the Projects tab list; New project is not drawn beside it: test-domain-page.js §8')) {
     __setState({ ...freshState(), projects: { slug: 'alpha', rows: [], total: 0 } });
     __state().projectLc = { mode: 'created', slug: 'alpha', project: 'newthing',
       outcomeDetail: 'x', outcomeRefusal: null, outcomeRefused: [], foundations: null };
@@ -1494,7 +1499,8 @@ section('S7 -- The .curator-project marker line');
   ok('...it raises one toast instead', toasts.length === 1, JSON.stringify(toasts));
   ok('the confirmation names the file it goes in',
     (toasts[0].lines || []).join(' ').includes('.curator-project'), JSON.stringify(toasts[0]));
-  const panel = renderProjectsPanel(false);
+  // Phase 3: the Projects tab draws renderCopyOutcome() as its outcome slot.
+  const panel = renderCopyOutcome();
   ok('...and the panel carries no permanent copy of it', !panel.includes('Marker line copied'));
 }
 {
@@ -1523,7 +1529,7 @@ section('S7 -- The .curator-project marker line');
   eq('a refusal is recorded as a failure', __state().copied.ok, false);
   eq('...and raises NO toast — a refusal stays on the page with the text', toasts.length, 0);
   eq('...and keeps the line', __state().copied.text, 'alpha/lumina');
-  const panel = renderProjectsPanel(false);
+  const panel = renderCopyOutcome();
   ok('...which is shown, so the user can type it', panel.includes('alpha/lumina'));
   __setClipboard(true);
 }
@@ -1532,7 +1538,7 @@ section('S7 -- The .curator-project marker line');
 section('S8 -- Placement and styling contracts');
 // ═════════════════════════════════════════════════════════════════════════
 
-{
+if (!retire('test-next-domain-projects', 'S8 inset group', ['renderProjectsPanel'], 'the list is kit Rows in a dmp-card (test-domain-page.js §6 kit guard)')) {
   // AN INSET GROUPED LIST, from the kit -- not a stack of cards. shell.css's
   // own block says why: a card whose rows are separated by a hairline inset to
   // the label's x-offset is a macOS settings group; a gap between bordered
@@ -1548,7 +1554,7 @@ section('S8 -- Placement and styling contracts');
   ok('domains.css does NOT redeclare the group card or its separator',
     !/^\.cur-group\s*\{/m.test(CSS) && !/^\.cur-group-row\s*\+/m.test(CSS), 'a local copy of a kit rule');
 }
-{
+if (!retire('test-next-domain-projects', 'S8 order', ['renderProjectsPanel', 'renderStatCards'], 'order is the tab strip now (test-domain-page.js §1)')) {
   // The panel sits ABOVE Health and Browse: a project is a fact about the
   // domain itself, the same kind as its page counts, while Health and the
   // page browser are about the wiki's contents.
@@ -1822,6 +1828,7 @@ function mountDeletePanel(dom, project) {
 
 // ═════════════════════════════════════════════════════════════════════════
 section('S10 -- THE CREATE CONTROL BELONGS TO THE GROUP (real tree)');
+if (!retire('test-next-domain-projects', 'S10', ['renderProjectsPanel'], "the create control is the tab's New project button; the form opens in its place (formHtml)")) {
 // ═════════════════════════════════════════════════════════════════════════
 //
 // ── THE DEFECT, reported by the maintainer from a screenshot ─────────────
@@ -2148,7 +2155,9 @@ const WRITABLE = () => freshState({
     /\n\.cur-group\s*\{[^}]*overflow:\s*hidden/.test(shell));
 }
 
+} // retired: if (!retire('test-next-domain-projects', 'S10', ['renderProj
 section('S11 -- THE THREE-LAYER LEGEND ON THE OVERVIEW BLOCK (v3.62.0, P1-14)');
+if (!retire('test-next-domain-projects', 'S11', ['renderStatCards'], 'the OVERVIEW legend went with the stat cards')) {
 // ═════════════════════════════════════════════════════════════════════════
 //
 // The app has ONE place that teaches what kind of thing each of a domain's
@@ -2284,6 +2293,7 @@ section('S11 -- THE THREE-LAYER LEGEND ON THE OVERVIEW BLOCK (v3.62.0, P1-14)');
 
 // ── Done ─────────────────────────────────────────────────────────────────
 
+} // retired: if (!retire('test-next-domain-projects', 'S11', ['renderStat
 console.log('\n' + '-'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 if (failed === 0) console.log('All Domains-view project assertions green');

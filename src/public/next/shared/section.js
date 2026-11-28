@@ -125,7 +125,10 @@ export function renderSectionTitle(o) {
   const opts = o && typeof o === 'object' ? o : {};
   const a = aliasOf(opts);
   return '<div class="' + cls('cur-section-hd', a.hd) + '">' +
-      '<span class="' + cls('cur-section-num', a.num) + '" aria-hidden="true">' + escapeHtml(opts.num) + '</span>' +
+      // No numeral, no badge (phase 3: the Domain page's sections became tabs
+      // and Wiki health keeps its title without a number).
+      (opts.num === undefined || opts.num === null || opts.num === ''
+        ? '' : '<span class="' + cls('cur-section-num', a.num) + '" aria-hidden="true">' + escapeHtml(opts.num) + '</span>') +
       '<div class="' + cls('cur-group-title cur-section-title', opts.titleClass, a.title) + '"' +
         idAttr(opts.titleId) + (opts.focusable ? ' tabindex="-1"' : '') + '>' + escapeHtml(opts.title) + '</div>' +
       (typeof opts.infoBtnHtml === 'string' ? opts.infoBtnHtml : '') +

@@ -107,6 +107,7 @@ import { renderRunsOn, renderSpent, aiActionDisabledAttrs } from '../src/public/
 // from the real kit (`explainerMark`) — injected for the same reason
 // renderMonitor/freshnessTier are: not visible inside a lifted body.
 import { explainerMark } from '../src/public/next/shared/explainer.js';
+import { retire } from './test-helpers/domain-gone.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const NEXT = join(ROOT, 'src/public/next');
@@ -350,7 +351,9 @@ section('§2  RETIRED CLASSES — gone, and the survivors are deliberate');
   // v3.67.0 (package SD): `dm-quick-empty-text` went with the no-key row it
   // spaced (the AI actions now stay visible and disabled); `dm-quick-run`,
   // the run line's wrapper under the action bar, took its place.
-  for (const w of ['dm-sidebar-status', 'dm-health-reading', 'dm-browse-lead']) {
+  // Phase 3: `dm-browse-lead` went with the browse panel (domain-gone.js
+  // renderBrowsePanel); the Pages tab's error is a kit notice.
+  for (const w of ['dm-sidebar-status', 'dm-health-reading']) {
     ok(domainsCode.includes(w) && domainsCssCode.includes('.' + w),
        `.${w} exists in BOTH the markup and the stylesheet — a wrapper in one and not the other is dead spacing`);
   }
@@ -725,7 +728,18 @@ section('§6  THE OTHER THREE SITES — mirror note, sidebar error, browse error
 
   // BROWSE. The third runtime error, which shared a class with a benign
   // empty state ("No pages match that filter").
+  // Phase 3: the browse panel is the Pages tab (views/domain/page.js); its
+  // listing error is a kit ERROR notice (role="alert"), drawn by the real
+  // pagesPanel here, escaped, never the empty state's words.
   {
+    const PG = await import('../src/public/next/views/domain/page.js');
+    const html = PG.pagesPanel({ pro: false, state: 'error', error: HOSTILE, active: true });
+    ok(/kit-notice-error/.test(html) && /role="alert"/.test(html),
+       'a failed page listing is an ERROR notice, not the empty-state class dyed red');
+    ok(html.includes('&lt;img') && !html.includes('<img src=x'), 'and its message is escaped');
+    ok(!html.includes('dm-error-text') && !/No pages match/.test(html), 'the colour-modifier class is gone, and it is never the empty state');
+  }
+  if (!retire('test-next-domains-text', '§6 browse (old panel)', 'renderBrowsePanel', 'the lifted renderBrowsePanel arm; the new arm above runs the real Pages tab')) {
     const deps = {
       icon: () => '', escapeHtml: (x) => String(x), loadGate: {}, gatedLoader: () => '<GATED/>',
       activeBrowse: () => ({ error: HOSTILE }), BROWSE_RENDER_CAP: 300,
@@ -987,10 +1001,13 @@ section('§8  CONTRAST — computed from tokens/color.css, both themes');
   // THE KNOWN GAP, COUNTED. Two sites still paint --attention-text as text.
   // Counting them means the gap cannot grow quietly, and the number is the
   // thing a later wave drives to zero.
+  // Phase 3: ONE — the browse-listing truncation warning is a kit notice on
+  // the Pages tab now (role="status", the kit's own tone tokens), so the gap
+  // shrank by one; the pending-plan in-flight line is the one left.
   const busySites = (domainsCode.match(/dm-quick-note-busy/g) || []).length;
-  ok(busySites === 2,
+  ok(busySites === 1,
      `KNOWN GAP: exactly ${busySites} sites still render --attention-text as TEXT ` +
-     '(the browse-listing truncation warning and the pending-plan in-flight line). Expected 2. ' +
+     '(the pending-plan in-flight line). Expected 1. ' +
      'Both measure under the 4.5 floor in the light theme; one is byte-asserted by ' +
      'test-next-domain-lifecycle.js, so neither is this wave\'s to move.');
 

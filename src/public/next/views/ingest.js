@@ -565,6 +565,7 @@ function startIngest(mountToken, ctx) {
       // See the chaining note below: the activity record is keyed by domain,
       // so this must run AFTER a destination exists.
       if (isCurrentMount(mountToken)) refreshActivity(mountToken).catch(() => {});
+      if (isCurrentMount(mountToken)) refreshTypicalEstimate(mountToken).catch(() => {});
     })
     .catch((err) => reportAsyncMountFailure(mountToken, err));
 
@@ -2046,11 +2047,18 @@ function renderIngestForm() {
   // ring or a result arrives — accepted, and stated rather than hidden: that
   // is a state change with a cause on the screen, whereas the hole was
   // permanent. Measured: 970 -> 477 at a 1370px window, 1144 -> 564 at 2000.
+  // PHASE 3 (the Domain page's Add tab): hosted on a domain's own page the
+  // destination IS that page's domain, so the picker is not drawn there — a
+  // second domain name beside the page's own read as a choice it is not.
+  // Standalone (no host), the picker is drawn as before.
+  // `typeof`: a suite lifts this function into a sandbox with no hostCtx.
+  const hostedHere = typeof hostCtx !== 'undefined' && !!(hostCtx && hostCtx.domain);
   return renderConfirmGrid(
+    (hostedHere ? '' :
     '<div class="ing-field">' +
       '<span class="ing-label" id="ing-domain-label">Domain</span>' +
       renderListboxHtml(domainListboxCfg({ disabled: state.submitting })) +
-    '</div>' +
+    '</div>') +
     '<div class="ing-field">' +
       '<label class="ing-label" for="ing-file-input">File</label>' +
       renderDropZoneHtml({ disabled: state.submitting, multiHint: true }) +
@@ -2085,7 +2093,11 @@ function renderIngestForm() {
     // domain — the single-file path's first cost-before, where v3.66.0 had
     // only the ✨. Shown while a file is chosen and nothing is running;
     // unfolded, because a cost never sits behind a chevron (v3.16.1).
-    ((state.file && !state.submitting) ? (state.singleRunLineHtml || '') : ''),
+    ((state.file && !state.submitting) ? (state.singleRunLineHtml || '')
+      // Before a file is chosen, hosted: what a typical article would run on
+      // and cost (the same free estimate, for a 20 KB text) — so the cost is
+      // on screen before the drop, in both modes.
+      : (!state.file && !state.submitting && hostedHere ? (state.typicalRunLineHtml || '') : '')),
     // RIGHT — what the form produced. Every one of these self-suppresses when
     // there is nothing to say, so the cell is empty until a run exists.
     renderProgress() +
@@ -3473,6 +3485,35 @@ function ensureAiRunDoors() {
  * form's own rules have it — rather than guessing "no key" and disabling a
  * working install. A failure clears the key so picking the file again retries.
  */
+/** The size the "typical article" run line is estimated for (20 KB of text). */
+const TYPICAL_ARTICLE_BYTES = 20 * 1024;
+
+/**
+ * PHASE 3: the hosted Add tab's run line before any file is chosen — the free
+ * estimate route (metadata only, no LLM, no upload) asked about a 20 KB text,
+ * once per destination. Absent on any failure, like the single-file line.
+ */
+async function refreshTypicalEstimate(token) {
+  const domain = state.domain;
+  if (!hostCtx || !hostCtx.domain || !domain || state.typicalRunsOnKey === domain) return;
+  state.typicalRunsOnKey = domain;
+  let body = null;
+  try {
+    const res = await fetch(QUEUE_API + '/estimate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domain, files: [{ name: 'a-typical-article.md', size: TYPICAL_ARTICLE_BYTES }] }),
+    });
+    if (res.ok) body = await res.json();
+  } catch { body = null; }
+  if (state.typicalRunsOnKey !== domain) return;
+  const runsOn = (body && body.runsOn && typeof body.runsOn === 'object') ? body.runsOn : null;
+  if (!runsOn) { state.typicalRunsOnKey = null; return; }
+  state.typicalRunLineHtml = renderRunsOn(runsOn, { id: 'ing-typical-runline', extraLine: 'For a typical article (20 KB of text).' });
+  ensureAiRunDoors();
+  if (isCurrentMount(token)) render(token);
+}
+
 async function refreshSingleEstimate(token) {
   const file = state.file;
   const domain = state.domain;

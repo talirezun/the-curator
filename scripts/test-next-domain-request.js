@@ -158,6 +158,10 @@ function staleHealthSlugs() { return []; }
 function seedHealthSummaries() {}
 function onWriteGateEdge() {}
 function subscribeAgeTicker() { return () => {}; }
+// Phase 3: onEnter follows the Pro switch (the page repaints on it). Inert here.
+function onProChange() { return () => {}; }
+function closeAllListboxes() {}
+let renderDeferred = null;
 function disarmSemanticScan() {}
 function shouldKeepSemanticScanOnReload() { return false; }
 function shouldKeepHealthOnReload() { return false; }

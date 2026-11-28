@@ -41,6 +41,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { retire } from './test-helpers/domain-gone.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
@@ -442,20 +443,17 @@ section('9. F7 — PROJECTS is the store\'s total');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('10. F8 — the PAGES tile when OTHER files exist');
+section('10. F8 — the PAGES figure when OTHER files exist (phase 3: the Domain page on the kit)');
 {
-  const state = { browse: { slug: 'a', loading: false, error: null, folder: 'all' }, activeSlug: 'a' };
-  let captured = null;
-  const fns = sandbox(['activeBrowse', 'renderStatCards'], {
-    state, renderOverview: (o) => { captured = o; return ''; }, explainerLabel: () => '', explainerHtml: () => '',
-    relTime: () => { throw new Error('relTime must not be reached'); },
-  });
-  fns.renderStatCards({ entities: 400, concepts: 5, summaries: 4, other: 3 }, 412, 1, null);
-  const pages = captured.cards.find((c) => c.label === 'PAGES');
-  ok(/409 listed pages/.test(pages.name) && /3 other files are not in the list/.test(pages.name),
-    '10.1 PAGES 412 says the list holds 409 and 3 other files are not in it', pages.name);
-  fns.renderStatCards({ entities: 400, concepts: 5, summaries: 4, other: 0 }, 409, 1, null);
-  ok(/show every page in the list/.test(captured.cards.find((c) => c.label === 'PAGES').name), '10.2 CONTROL — no OTHER, the old promise is true and kept');
+  // renderStatCards is gone (scripts/test-helpers/domain-gone.js); the same
+  // promise is kept by the new page's model: the Pro tile and the Pages tab
+  // (both modes) say that OTHER files are not in the list.
+  const DM = await import('../src/public/next/views/domain/model.js');
+  const tiles = DM.domainTiles({ pages: 412, counts: { entities: 400, concepts: 5, summaries: 4, other: 3 }, sources: 4 });
+  ok(tiles[0].value === '412' && /3 not in the list/.test(tiles[0].sub), '10.1 PAGES 412 says 3 are not in the list', JSON.stringify(tiles[0]));
+  ok(/^3 other files in this domain are not in this list/.test(DM.otherFilesLine(3)), '10.2 the Pages tab says it under the list', DM.otherFilesLine(3));
+  ok(DM.otherFilesLine(0) === null && DM.domainTiles({ pages: 409, counts: { other: 0 } })[0].sub === 'in this domain', '10.3 CONTROL — no OTHER, nothing extra is said');
+  ok(/otherLine: otherFilesLine\(otherCountNow\(\)\)/.test(SRC), '10.4 the view passes the domain\'s own OTHER count to the Pages tab');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -495,7 +493,7 @@ section('14. F12 — ages tick in the ticker\'s own words');
   }
   ok(relTime(undefined) === 'never' && relTime('garbage') === 'never', '14.2 an absent or unreadable time is "never", never "NaN days ago"');
   ok(/data-age-at="' \+ escapeHtml\(lookedAt\)/.test(SRC), '14.3 the Scan row\'s age is a ticking [data-age-at] span');
-  ok(/last save <span data-age-at="/.test(SRC), '14.4 a project\'s last save is a ticking span');
+  retire('test-domains-true-numbers', '14.4', 'renderProjectRow', 'a project\'s last save no longer ticks in place: the kit Row meta line is plain text and updates on the next paint (KNOWN, reported)');
   ok(/subscribeAgeTicker\(/.test(SRC) && /unsubscribeAges\(\)/.test(SRC), '14.5 the view subscribes to the one clock and lets go on teardown');
 }
 

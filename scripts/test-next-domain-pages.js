@@ -53,6 +53,7 @@ import './test-helpers/format-globals.js'; // kit v1: lifted Domains functions c
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { liftOrGone, retire } from './test-helpers/domain-gone.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -362,17 +363,13 @@ try {
     // its head, and the sentence is a module const so `renderMain` does not
     // carry a paragraph every lifting sandbox has to carry with it. LIFTED,
     // not stubbed — the words are the thing R4 moved.
-    extractConstText(SRC, 'INGEST_INFO') + '\n' +
     // v3.71.0 (G3/G4): the Pages eyebrow and the Wiki health section each
     // gained their own ⓘ — both consts are computed from `explainerMark`.
-    extractConstText(SRC, 'PAGES_INFO') + '\n' +
     extractConstText(SRC, 'HEALTH_INFO') + '\n' +
-    extractConstText(SRC, 'BROWSE_EYEBROW') + '\n' +
     extractConstText(SRC, 'BROWSE_RENDER_CAP') + '\n' +
-    extractConstArray(SRC, 'BROWSE_FOLDERS') + '\n' +
     // v3.71.1: the three ⓘ text consts are gone (each is an explainer now).
-    FNS.map((n) => extractFunction(SRC, n)).join('\n\n') + '\n' +
-    `return { ${FNS.join(', ')}, BROWSE_RENDER_CAP, BROWSE_FOLDERS,
+    FNS.map((n) => liftOrGone(extractFunction, SRC, n)).join('\n\n') + '\n' +
+    `return { ${FNS.join(', ')}, BROWSE_RENDER_CAP,
        __state: () => state, __setState: (s) => { state = s; },
        __calls: () => calls, __reset: () => { calls.setMain.length = 0; calls.render = 0;
          calls.reader.length = 0; calls.asyncFailures = 0; },
@@ -420,6 +417,7 @@ function renderCard(over) {
 
 // ═════════════════════════════════════════════════════════════════════════
 section('S1 -- FOUR SECTIONS, ONE RHYTHM, ONE CHROME');
+if (!retire('test-next-domain-pages', 'S1', ['renderStatCards', 'renderBrowsePanel'], 'four sections in one rhythm are tabs now: test-domain-page.js §1/§3')) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   const html = callOrFail('renderMain composes a domain card', () => renderCard());
@@ -515,8 +513,10 @@ section('S1 -- FOUR SECTIONS, ONE RHYTHM, ONE CHROME');
     !/--surface-raised/.test((/\.dm-browse-card\s*\{([^}]*)\}/.exec(CSS) || ['', ''])[1]));
 }
 
+} // retired: if (!retire('test-next-domain-pages', 'S1', ['renderStatCard
 // ═════════════════════════════════════════════════════════════════════════
 section('S2 -- THE OVERVIEW CARD, AND THE FIGURE THAT WAS MISSING');
+if (!retire('test-next-domain-pages', 'S2', ['renderStatCards'], "the OVERVIEW card is Pro's figure strip: test-domain-page.js §2, test-next-overview-kit.js")) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   const html = renderCard();
@@ -572,8 +572,10 @@ section('S2 -- THE OVERVIEW CARD, AND THE FIGURE THAT WAS MISSING');
     value(renderCard({ projects: projectsState({ total: 240, truncated: true }) }), 'PROJECTS'), '240');
 }
 
+} // retired: if (!retire('test-next-domain-pages', 'S2', ['renderStatCard
 // ═════════════════════════════════════════════════════════════════════════
 section('S2b -- A FIGURE IS A SHORTCUT TO THE LIST IT COUNTS (v3.58.0)');
+if (!retire('test-next-domain-pages', 'S2b', ['renderStatCards', 'selectBrowseFacet'], "a figure is no longer a shortcut: the Pages tab's Segmented filters")) {
 // ═════════════════════════════════════════════════════════════════════════
 //
 // Reported by a user reviewing the app on video: he wanted to press ENTITIES
@@ -701,8 +703,10 @@ section('S2b -- A FIGURE IS A SHORTCUT TO THE LIST IT COUNTS (v3.58.0)');
   eq('an empty key writes nothing either', box.__state().browse.folder, 'all');
 }
 
+} // retired: if (!retire('test-next-domain-pages', 'S2b', ['renderStatCar
 // ═════════════════════════════════════════════════════════════════════════
 section('S2c -- THE SELECTED FIGURE STILL READS, ON THE TINT IT GAINS');
+if (!retire('test-next-domain-pages', 'S2c', ['renderStatCards'], 'no selected figure, no tint')) {
 // ═════════════════════════════════════════════════════════════════════════
 //
 // A selected figure paints `--accent-tint` behind its digits. That tint is
@@ -825,8 +829,10 @@ section('S2c -- THE SELECTED FIGURE STILL READS, ON THE TINT IT GAINS');
     press && press[1]);
 }
 
+} // retired: if (!retire('test-next-domain-pages', 'S2c', ['renderStatCar
 // ═════════════════════════════════════════════════════════════════════════
 section('S3 -- THE PROJECTS PARAGRAPH IS BEHIND AN ⓘ, LIKE THE HEADER’S');
+if (!retire('test-next-domain-pages', 'S3', ['renderProjectsPanel'], "the Projects paragraph is the tab's lede and its How this works: test-domain-page.js")) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   box.__setState(mainState());
@@ -891,6 +897,7 @@ section('S3 -- THE PROJECTS PARAGRAPH IS BEHIND AN ⓘ, LIKE THE HEADER’S');
     /data-explainer="domains\.agent-instructions"/.test(ph));
 }
 
+} // retired: if (!retire('test-next-domain-pages', 'S3', ['renderProjects
 // ═══════════════════════════════════════════════════════════════════════
 section('S3b -- THE ⓘ TEXTS NAME THE SAME FILES THE BLOCK AND THE DOCS DO');
 // ═══════════════════════════════════════════════════════════════════════
@@ -988,6 +995,7 @@ section('S3b -- THE ⓘ TEXTS NAME THE SAME FILES THE BLOCK AND THE DOCS DO');
 
 // ═════════════════════════════════════════════════════════════════════════
 section('S4 -- THE DEAD END IS GONE: 400 -> 150 -> 300 -> 400');
+if (!retire('test-next-domain-pages', 'S4', ['renderBrowsePanel', 'browseMoreHtml', 'showMoreBrowseRows'], 'paging is "Showing N of M · Show 150 more" on the Pages tab: test-domain-page.js §4')) {
 // ═════════════════════════════════════════════════════════════════════════
 const many = [];
 for (let i = 0; i < 400; i++) many.push(ENTRY({ slug: 'p' + String(i).padStart(3, '0'), path: 'entities/p' + i + '.md', title: 'P' + i }));
@@ -1121,8 +1129,10 @@ await (async () => {
     !m2.doc.getElementById('dm-browse-note'));
 }
 
+} // retired: if (!retire('test-next-domain-pages', 'S4', ['renderBrowsePa
 // ═════════════════════════════════════════════════════════════════════════
 section('S5 -- MEMORY PAGES ARE BROWSABLE FROM THE WIKI LIST');
+if (!retire('test-next-domain-pages', 'S5', ['renderBrowsePanel', 'memoryRowHtml'], "memory pages are Pro's Project files lens: test-domain-page.js §4, e2e-domain.mjs §9")) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   const memory = [MEM_BRIEF, MEM_HANDOFF];
@@ -1234,8 +1244,10 @@ await (async () => {
   eq('a failed read renders the error in the reader', box.__calls().reader[1].error, 'memory route said no');
 })();
 
+} // retired: if (!retire('test-next-domain-pages', 'S5', ['renderBrowsePa
 // ═════════════════════════════════════════════════════════════════════════
 section('S6 -- DEGRADATION: AN OLDER SERVER, AND AN EMPTY STATE TREE');
+if (!retire('test-next-domain-pages', 'S6', ['renderBrowsePanel'], 'an older server with no memory key: pagesRowsNow reads b.memory || [], and filterProjectFiles(undefined) is [] (test-domain-page.js §4)')) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   // A browser tab can run this shell against a server that predates
@@ -1262,6 +1274,7 @@ section('S6 -- DEGRADATION: AN OLDER SERVER, AND AN EMPTY STATE TREE');
     /Array\.isArray\(data\.memory\) \? data\.memory : \[\]/.test(load));
 }
 
+} // retired: if (!retire('test-next-domain-pages', 'S6', ['renderBrowsePa
 console.log('\n============================================================');
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 if (failed) { console.log('Domains-view pages/memory assertions FAILED'); process.exit(1); }

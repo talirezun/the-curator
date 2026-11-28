@@ -295,8 +295,11 @@ const DOM_FNS = [
   // projInfoId. v3.71.1: the mark is the shared explainer kit's
   // `explainerMark` (injected REAL below — a stub would let the row render its
   // buttons with no explanation beside them and still pass).
-  'projInfoId',
-  'renderProjectRow', 'renderCopyOutcome',
+  // Phase 3 (2026-11-28): the row became a kit Row whose Manage strip
+  // (projectManageHtml) holds the same two copy controls with the same two
+  // explainers, and Rename/Delete — renderProjectRow and projInfoId are gone
+  // (scripts/test-helpers/domain-gone.js). The assertions below run on the strip.
+  'projectManageHtml', 'renderCopyOutcome',
   'copyProjectMarker', 'copyProjectAgentInstructions', 'copyForProject',
   'bindProjectListeners',
 ];
@@ -356,7 +359,7 @@ const ROW = (over) => ({
 const domState = (over) => ({ activeSlug: 'alpha', copied: null, ...over });
 
 {
-  const html = domBox.renderProjectRow(ROW(), true);
+  const html = domBox.projectManageHtml(ROW(), true);
   ok('the row carries the marker action', html.includes('data-proj-marker="lumina"'));
   ok('...AND the agent-instructions action', html.includes('data-proj-agent="lumina"'));
   ok('...labelled in the words the docs use', html.includes('Copy agent instructions'));
@@ -375,14 +378,14 @@ const domState = (over) => ({ activeSlug: 'alpha', copied: null, ...over });
 
   // NOT gated. Neither action writes anything, and the two rows that lose the
   // write controls are exactly the two people are most likely to be resuming.
-  const own = domBox.renderProjectRow(ROW({ isDefaultProject: true, project: 'alpha' }), true);
+  const own = domBox.projectManageHtml(ROW({ isDefaultProject: true, project: 'alpha' }), true);
   ok('the domain\'s OWN project gets it too', own.includes('data-proj-agent="alpha"'));
   ok('CONTROL -- ...while still getting no Rename', !own.includes('data-proj-rename'));
-  const ro = domBox.renderProjectRow(ROW(), false);
+  const ro = domBox.projectManageHtml(ROW(), false);
   ok('a read-only domain\'s row gets it too', ro.includes('data-proj-agent="lumina"'));
   ok('CONTROL -- ...while still getting no Delete', !ro.includes('data-proj-delete'));
 
-  const hostile = domBox.renderProjectRow(ROW({ project: '"><img onerror=x>' }), true);
+  const hostile = domBox.projectManageHtml(ROW({ project: '"><img onerror=x>' }), true);
   ok('the project name is escaped into the attribute',
     !hostile.includes('<img onerror') && hostile.includes('&quot;&gt;&lt;img'));
 }

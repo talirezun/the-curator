@@ -147,35 +147,24 @@ const shape = (html) => tags(html)
 // that two screens go through one component; a fixture typed here would prove
 // that a fixture does.
 
-function domainsOverview(over) {
-  const state = {
-    activeSlug: 'alpha',
-    browse: { slug: 'alpha', loading: false, error: null, folder: 'entities' },
-    projects: { slug: 'alpha', loading: false, error: null, total: 2, rows: [{}, {}] },
-    ...(over || {}),
-  };
-  // v3.71.1: the OVERVIEW legend is the `domains.overview` explainer (the
-  // view's threeLayersInfoHtml is gone), so the REAL kit is injected.
-  const box = new Function('docsLinkHtml', 'renderOverview', 'escapeHtml', 'state',
-    'explainerHtml', 'explainerLabel',
-    'function relTime() { return "3 days ago"; }\n'
-    + extractFunction(DOMAINS_JS, 'activeBrowse', 'domains.js') + '\n'
-    + extractFunction(DOMAINS_JS, 'activeProjects', 'domains.js') + '\n'
-    + extractFunction(DOMAINS_JS, 'projectCount', 'domains.js') + '\n'
-    + extractFunction(DOMAINS_JS, 'renderStatCards', 'domains.js') + '\n'
-    + 'return renderStatCards;')(docsLinkHtml, renderOverview, escapeHtml, state,
-      XP.explainerHtml, XP.explainerLabel);
-  return box({ entities: 3416, concepts: 2717, summaries: 141, other: 0 }, 6274, projectCount(state), {
-    sources: true,
-    lastIngest: '2026-09-17',
-    // `__jumps` asks for the state BEFORE the Shared Brain panel has reported:
-    // the tile exists and is hidden.
-    shared: (over && over.__jumps) ? { show: false, value: null } : { show: true, value: '2 cohorts' },
-  });
-  function projectCount(s) { return s.projects && s.projects.total; }
+// PHASE 3 (the Domain page, 2026-11-28): the Domains adopter is the Domain
+// page's Pro figure strip — the REAL `domainTiles` (views/domain/model.js)
+// through the REAL header (views/domain/page.js renderDomainHeader), cut out
+// of the header exactly as the browser draws it. The old stat cards
+// (`renderStatCards`, the dm- alias, the facet toggles and jump tiles) are
+// gone: scripts/test-helpers/domain-gone.js.
+const DMODEL = await import('../src/public/next/views/domain/model.js');
+const DPAGE = await import('../src/public/next/views/domain/page.js');
+function domainsOverview() {
+  const head = DPAGE.renderDomainHeader({ pro: true, title: 'Alpha', sentence: 'x.', items: [], tab: 'pages',
+    tiles: DMODEL.domainTiles({ pages: 6274, counts: { entities: 3416, concepts: 2717, summaries: 141, other: 0 }, sources: 141, lastAdded: '2026-09-17', bytes: 14 * 1024 * 1024, folder: 'domains/alpha/' }) });
+  const i = head.indexOf('<section class="cur-ov"');
+  const j = head.indexOf('</section>', i);
+  return i < 0 ? '' : head.slice(i, j + '</section>'.length);
 }
 
 const XP = await import('../src/public/next/shared/explainer.js');
+const { retire } = await import('./test-helpers/domain-gone.js');
 
 // PHASE 2 (Projects, 2026-11-27): the Context page's strip (`renderLayerStrip`,
 // six step doors with an ⓘ) is gone with the numbered steps. The second
@@ -219,8 +208,8 @@ const CTX = contextOverview();
     c.slice(1, 5).join(' > '),
     'DIV.cur-ov-head > DIV.cur-ov-eyebrow > DIV.cur-ov-group > DIV.cur-ov-grid');
 
-  eq('the grid holds seven figures on a domain — five facets plus the two former '
-    + 'jumps, which are ordinary cards now (v3.65.0)', withClass(DOM, 'cur-ov-card').length, 7);
+  eq('the grid holds six figures on a domain: Pages · Entities · Concepts · Summaries · Sources · Size (phase 3)',
+    withClass(DOM, 'cur-ov-card').length, 6);
   // v3.65.0's Context package: the fixture's `state.knowledge` is a Map
   // keyed by domain, exactly the shape `renderLayerStrip` requires — with it
   // supplied (see contextOverview() above), the KNOWLEDGE card the fixture
@@ -231,20 +220,20 @@ const CTX = contextOverview();
   // v3.77.0: SIX — the SETUP reading (hidden until step 5's check lands).
   eq('...and six on a project', withClass(CTX, 'cur-ov-card').length, 6);
   eq('every figure on both carries a `.cur-ov-value`',
-    withClass(DOM, 'cur-ov-value').length + '/' + withClass(CTX, 'cur-ov-value').length, '7/6');
-  ok(/class="cur-eyebrow">PAGES</.test(DOM) && /class="cur-eyebrow">Documents</i.test(CTX),
+    withClass(DOM, 'cur-ov-value').length + '/' + withClass(CTX, 'cur-ov-value').length, '6/6');
+  ok(/class="cur-eyebrow">Pages</.test(DOM) && /class="cur-eyebrow">Documents</i.test(CTX),
     'and every figure is captioned by the SAME `.cur-eyebrow` the kit uses everywhere');
 
   // THE EYEBROW AND ITS ⓘ — one pattern, one word, one component.
   for (const [name, html, id, label] of [
     // v3.71.1: the Domains ⓘ is named by its explainer's own label.
-    ['Domains', DOM, 'dm-overview-info', XP.explainerLabel('domains.overview')],
+    ['Domains', DOM, 'dm-ov', XP.explainerLabel('domains.overview')],
   ]) {
     if (name === 'Domains') {
       ok(html.includes('hidden>' + XP.explainerHtml('domains.overview') + '</div>'),
         'Domains: ...and its panel body IS the domains.overview explainer');
     }
-    ok(new RegExp('class="cur-ov-eyebrow[^"]*">OVERVIEW<').test(html),
+    ok(new RegExp('class="cur-ov-eyebrow[^"]*">OVERVIEW<', 'i').test(html),
       name + ': the card is captioned OVERVIEW', html.slice(0, 200));
     ok(html.includes('data-tx-info="' + id + '"'),
       name + ': the ⓘ is the SHARED mark, with this view\'s own panel id');
@@ -283,13 +272,13 @@ const CTX = contextOverview();
   // views at two type sizes are two designs, which is the whole report. In its
   // place, a per-host TRACK FLOOR — different content, one design.
   section('§1c — the two adopters may differ in exactly three ways');
-  ok(withClass(DOM, 'cur-ov-sub').length === 0,
-    'the Domains figures carry NO second line, so they are byte-identical to the row they replaced');
+  // Phase 3: the Domain strip's tiles carry a second line each, like Projects'.
+  eq('the Domains figures carry one second line each (phase 3)', withClass(DOM, 'cur-ov-sub').length, 6);
   // v3.72.1: 4 — AGENT SESSIONS gained "last 30 days" when a count was taken
   // (truth audit F3), beside DOCUMENTS/MEMORY/KNOWLEDGE's own second lines.
   eq('the Projects figures carry one each (all six, every reading in hand)', withClass(CTX, 'cur-ov-sub').length, 6);
-  ok(/class="cur-ov-value dm-stat-value/.test(DOM) && !/dm-stat-value/.test(CTX),
-    'and the alias token is the second — see §2');
+  ok(!/dm-stat-value/.test(DOM) && !/dm-stat-value/.test(CTX),
+    'and neither carries the retired dm- alias any more — see §2');
   // ── THE THIRD IS A TRACK FLOOR, NOT A TYPE RUNG ──────────────────────
   ok(!/cur-ov-value-phrase/.test(DOM) && !/cur-ov-value-phrase/.test(CTX)
     && !/cur-ov-value-phrase/.test(KIT_JS) && !/cur-ov-value-phrase/.test(KIT_CSS),
@@ -351,11 +340,8 @@ section('§2 — THE ALIAS IS THE DOMAINS PAGE\'S, and it stays there');
   // so it wears `dm-stat-card` like every other tile. The one suite that
   // still names those three is scripts/test-next-domain-sections.js (P2's),
   // which pins them from the Domains side and moves when that view adopts.
-  for (const token of ['dm-stats-grid', 'dm-stat-card', 'dm-stat-value', 'dm-stats-group',
-    'dm-section-head-row', 'dm-section-eyebrow']) {
-    ok(DOM.includes(token), 'the Domains card still carries `' + token + '` — four suites, this '
-      + 'view\'s listeners and its column patch address it by name');
-  }
+  retire('test-next-overview-kit', '§2 the dm- alias tokens on the Domains card', 'renderStatCards', 'the strip is the kit\'s plain card, aliasless');
+  ok(!([...DOM.matchAll(/class="([^"]*)"/g)].map((m) => m[1]).join(' ').match(/\bdm-/)), 'the Domain page\'s strip carries no dm- token (it asks for no alias)');
   for (const gone of ['dm-jump-row', 'dm-jump-card', 'dm-jump-value']) {
     ok(!KIT_JS.includes(gone) || !new RegExp("'" + gone + "'").test(KIT_JS),
       'the component emits no `' + gone + '` — that alias retired with the jump row');
@@ -363,16 +349,10 @@ section('§2 — THE ALIAS IS THE DOMAINS PAGE\'S, and it stays there');
   const leaked = (CTX.match(/\bdm-[\w-]+/g) || []);
   eq('...and NOT ONE `dm-` token reaches the Context view', leaked.join(','), '');
   ok(!MEMORY_JS.includes("alias: 'dm'"), 'views/memory.js does not ask for the alias');
-  ok(DOMAINS_JS.includes("alias: 'dm'"), 'CONTROL: views/domains.js does');
-
-  // THE INK STAYED BEHIND, and that is the rule the split rests on: the kit
-  // may not read a view's token set.
-  ok(/toneClass: 'dm-stat-project'/.test(DOMAINS_JS),
-    'the Domains page hands its own ink classes in as `toneClass`');
+  ok(!/alias: 'dm'/.test(DOMAINS_JS.replace(/renderSidebar[A-Za-z]*\(\{[\s\S]*?\}\)/g, '').replace(/renderSection[A-Za-z]*\(\{[^}]*\}\)/g, '').replace(/renderCard\([^)]*\)/g, '').replace(/\/\/.*$/gm, '').match(/renderOverview\(\{[^}]*\}/g) || ''),
+    'views/domains.js asks renderOverview for no alias either (phase 3)');
   ok(!/--dm-ink/.test(KIT_CSS.replace(/\/\*[\s\S]*?\*\//g, '')),
     'and the kit\'s stylesheet declares no `--dm-ink-*` token');
-  ok(/class="cur-ov-value dm-stat-value dm-stat-entity"/.test(DOM),
-    '...which lands on the figure beside the kit\'s own classes', DOM.slice(0, 600));
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -380,12 +360,9 @@ section('§3 — A FILTER HIGHLIGHT ONLY WHERE THERE IS A FILTER');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const pressed = (html) => (html.match(/aria-pressed="(true|false)"/g) || []);
-  eq('four of the five Domains figures are toggles over the page list',
-    pressed(DOM).length, 4);
-  eq('...and exactly ONE of them is selected, from the filter state',
-    pressed(DOM).filter((s) => s.includes('true')).length, 1);
-  ok(/data-stat-facet="entities" aria-pressed="true"/.test(DOM),
-    '...the one the filter actually names', DOM.slice(0, 900));
+  retire('test-next-overview-kit', '§3 the Domains facet toggles', ['renderStatCards', 'selectBrowseFacet'], 'the type Segmented on the Pages tab is the filter now');
+  eq('NO Domain figure carries aria-pressed — the figures are readings; the tabs and the Segmented are the controls (phase 3)',
+    pressed(DOM).length, 0);
   eq('NO Context card carries aria-pressed — there is no filter on that page',
     pressed(CTX).length, 0);
   // The Projects tiles are READINGS, not doors: the tabs are the navigation
@@ -393,12 +370,8 @@ section('§3 — A FILTER HIGHLIGHT ONLY WHERE THERE IS A FILTER');
   const jumps = tags(CTX).filter((t) => t.attrs['data-ov-jump'] !== undefined);
   eq('no Projects tile is a jump — the tab strip is the navigation', jumps.length, 0);
   ok(!DOM.includes('not a filter'), 'CONTROL: the Domains ⓘ makes no "not a filter" claim');
-  const dj = tags(DOM).filter((t) => t.attrs['data-ov-jump'] !== undefined)
-    .map((t) => t.attrs['data-ov-jump']);
-  ok(dj.includes('projects'),
-    'the Domains PROJECTS figure is a door, and it is a card like every other tile');
-  ok(/data-stat-jump="projects"/.test(DOM),
-    '...still addressable by the hook `bindStatCardListeners` binds');
+  eq('no Domain tile is a jump either — the tab strip is the navigation (phase 3)',
+    tags(DOM).filter((t) => t.attrs['data-ov-jump'] !== undefined).length, 0);
 }
 {
   // ── §3b — A JUMP IS AN ORDINARY CARD (v3.65.0, R5) ───────────────────

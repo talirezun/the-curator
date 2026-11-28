@@ -139,11 +139,13 @@ const FNS = [
   // `navigate` and `shell` are the collaborators §11 records against, and
   // moving the drive outside would mean a second set of spies.
   'goToChatScoped',
-  'filterBrowseEntries',
   'activeBrowse',
   'activeSemanticScan',
 ];
-const CONSTS = ['DOMAIN_TEMPLATES', 'DOMAIN_TEMPLATE_VALUES', 'BROWSE_FOLDERS', 'BROWSE_RENDER_CAP'];
+const CONSTS = ['DOMAIN_TEMPLATES', 'DOMAIN_TEMPLATE_VALUES', 'BROWSE_RENDER_CAP'];
+// Phase 3: the page list's filter is views/domain/model.js filterPages (the
+// same rule: slug + title, case-insensitive, composed with the type).
+const { filterPages: filterBrowseEntries } = await import('../src/public/next/views/domain/model.js');
 
 const PREAMBLE = `
 let state = {};
@@ -211,7 +213,7 @@ try {
 const {
   validateDomainForm, createRequestBody, applyRenameResult, applyDeleteResult,
   classifyDomainError, openLifecycle, closeLifecycle, renderLifecycleCard, deleteConfirmMatches, __setPreview,
-  selectDomain, goToChatScoped, filterBrowseEntries,
+  selectDomain, goToChatScoped,
   DOMAIN_TEMPLATE_VALUES, BROWSE_RENDER_CAP,
   __setState, __state, __calls, __resetCalls, __setEscape, __setShell,
 } = sandbox;
@@ -657,8 +659,13 @@ ok(/'\/api\/wiki\/' \+ encodeURIComponent\(slug\) \+ '\/list/.test(listSrc),
 ok(/\/list\?include=memory/.test(listSrc),
    '…and asks that endpoint for the domain’s MEMORY pages too, in the same round trip');
 ok(/b\.truncated = !!data\.truncated/.test(listSrc), 'the endpoint’s truncated flag is read, not ignored');
-ok(/renderBrowsePanel/.test(src) && /dm-browse-note dm-quick-note-busy/.test(src),
-   'a truncated listing is SHOWN as incomplete rather than silently presented as the whole domain');
+// Phase 3: the Pages TAB draws the warning (views/domain/page.js), in both modes.
+{
+  const PG = await import('../src/public/next/views/domain/page.js');
+  const html = PG.pagesPanel({ pro: false, state: 'ready', active: true, rows: [{ id: 'page:a.md', title: 'A' }], truncated: true });
+  ok(/truncated: !!b\.truncated/.test(src) && /This list is incomplete\./.test(html) && /role="status"/.test(html),
+     'a truncated listing is SHOWN as incomplete rather than silently presented as the whole domain');
+}
 
 console.log('\n' + '='.repeat(60));
 console.log(`Passed: ${passed}   Failed: ${failed}`);

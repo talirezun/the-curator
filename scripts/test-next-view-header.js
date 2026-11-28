@@ -480,8 +480,11 @@ section('§4b TWO HEADERS IN ONE VIEW CANNOT COLLIDE ON A DOM ID');
   // second renderViewHeader call. A raw grep says 13 — chat.js's call-site
   // comment MENTIONS the token, and stripComments removes it. That gap is the
   // reason this floor is a measured number and not a guessed one.
+  // Phase 3 (2026-11-28): 11 — the Domain page's DETAIL header is the kit's
+  // object page now (views/domain/page.js renderDomainHeader), not a
+  // renderViewHeader call; its list header (domainsHeader) still is.
   ok('the scan actually parsed the call sites it is meant to police',
-    totalCalls >= 12, `found ${totalCalls} renderViewHeader calls`);
+    totalCalls >= 11, `found ${totalCalls} renderViewHeader calls`);
   ok('...and found headers that carry `info` at all — otherwise there are no ids to compare',
     infoCalls >= 8, `${infoCalls} info-carrying headers`);
   ok('...and at least one view has TWO of them, so the comparison is non-vacuous',
@@ -637,8 +640,11 @@ ok('domains.js: ONE header builder serves all four list branches',
 ok('domains.js: the four list branches call it, and none hand-rolls the header',
   (VIEWS['domains.js'].match(/domainsHeader\(\)/g) || []).length >= 5
   && !/eyebrow\('your brain'\) \+ '<h1/.test(VIEWS['domains.js']));
-ok('domains.js: the DETAIL header is the component, with the controls in the actions slot',
-  /renderViewHeader\(\{[\s\S]{0,400}actionsHtml:[\s\S]{0,400}dm-ask-btn/.test(VIEWS['domains.js']));
+// Phase 3: the DETAIL header is the kit's object page, its one action in the
+// primary slot and "···" (Rename, Delete) beside it.
+ok('domains.js: the DETAIL header is the kit object page, with Ask this domain as its primary action',
+  /return renderDomainHeader\(\{/.test(VIEWS['domains.js'])
+  && /objectPage\(\{[\s\S]{0,400}primaryAction: '<button type="button" class="btn btn-primary" id="dm-ask-btn">Ask this domain<\/button>'/.test(read('views/domain/page.js')));
 ok('shared.js: the centre header is the component',
   /renderViewHeader\(\{[\s\S]{0,120}title: 'Shared Brain',/.test(VIEWS['shared.js']));
 // v3.71.1: the sidebar header carries NO ⓘ (the standing rule: no ⓘ on a
@@ -914,10 +920,10 @@ section('§9c  EVERY NEW/REWRITTEN ⓘ (v3.71.0) RENDERS ITS OWN EXPLAINER KEY')
 
   ok('D1/D2 (domains.js): DOMAIN_BLURB is explainerHtml against domains.page',
     /const DOMAIN_BLURB = explainerHtml\('domains\.page'\);/.test(VIEWS['domains.js']));
-  ok('D1/D2: MIRROR_INFO is explainerHtml against domains.page-mirror',
-    /const MIRROR_INFO = explainerHtml\('domains\.page-mirror'\);/.test(VIEWS['domains.js']));
-  ok('G3 (domains.js): the Pages eyebrow ⓘ is explainerMark against domains.pages',
-    /const PAGES_INFO = explainerMark\('dm-pages-info', 'domains\.pages'\);/.test(VIEWS['domains.js']));
+  ok('D1/D2: a mirror\'s header ⓘ is explainerMark against domains.page-mirror (views/domain/page.js)',
+    /m\.mirror \? explainerMark\('dm-page-info', 'domains\.page-mirror'\) : explainerMark\('dm-page-info', 'domains\.page'\)/.test(read('views/domain/page.js')));
+  ok('G3: the Pages tab\'s "How this works" is the domains.pages explainer (views/domain/page.js lede)',
+    /explainerWordMark\('dm-why-pages', 'domains\.pages', W\)/.test(read('views/domain/page.js')));
   ok('G4 (domains.js): the Wiki health ⓘ is explainerMark against domains.health',
     /const HEALTH_INFO = explainerMark\('dm-health-info', 'domains\.health'\);/.test(VIEWS['domains.js']));
   ok('D1/D2/G3/G4: domains.js imports explainerHtml AND explainerMark from the ONE shared kit module',
@@ -951,14 +957,14 @@ section('§10  A WARNING IS NEVER BEHIND THE MARK');
 // mirror notice names data loss, so it must be in the body, unfolded.
 {
   const d = VIEWS['domains.js'];
-  ok('the mirror notice is SPLIT: an explanation and a warning, two constants',
-    /const MIRROR_INFO = /.test(d) && /const MIRROR_WARNING = /.test(d));
+  ok('the mirror notice is SPLIT: an explanation (the header ⓘ) and a warning (a constant)',
+    /domains\.page-mirror/.test(read('views/domain/page.js')) && /const MIRROR_WARNING = /.test(d));
   ok('the DATA-LOSS half is the warning half',
     /const MIRROR_WARNING = '[^']*overwritten on the next Pull/.test(d));
-  ok('...and it renders through renderStatus, in the body',
-    /renderStatus\(\{ state: 'attention', title: '[^']+', detail: MIRROR_WARNING \}\)/.test(d));
+  ok('...and it renders as a kit notice, in the body, in both modes',
+    /notice\(\{ tone: 'attention', title: '[^']+', line: MIRROR_WARNING \}\)/.test(d));
   ok('...and is NOT what the header hides',
-    /info: readonly \? MIRROR_INFO : DOMAIN_BLURB/.test(d) && !/info: MIRROR_WARNING/.test(d));
+    !/explainer[A-Za-z]*\([^)]*MIRROR_WARNING/.test(d) && !/info: MIRROR_WARNING/.test(d));
   ok('the header component has NO tone/state/warning field, so it cannot host one',
     !/o\.warningTone|o\.state|o\.tone/.test(
       (() => {

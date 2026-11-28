@@ -1,0 +1,77 @@
+/* views/domain/domain.css — the Domain page's LAYOUT (phase 3, 2026-11-28).
+   views/domain/page.js owns the markup. Every class here is `dmp-` and
+   LAYOUT ONLY: a panel's stack, a list's card, a toolbar, the search field,
+   the quiet line. Rows, chips, notices, tables and tabs are the kit's
+   (shared/*.css) — scripts/test-domain-page.js refuses a `dmp-` class that
+   names one, and refuses a rule here that restyles a kit- class. */
+
+.dmp-head { min-width: 0; }
+.dmp-panel { min-width: 0; }
+.dmp-panel[hidden] { display: none; }
+.dmp-panel:focus { outline: none; }
+.dmp-stack { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.dmp-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.dmp-list { display: block; }
+.dmp-lede {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0 0 var(--space-8);
+}
+.dmp-lede-text { margin: 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
+.dmp-wait { margin: 0; color: var(--text-3); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
+.dmp-more { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
+
+/* A toolbar above a list or a table. */
+.dmp-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-6); }
+.dmp-toolbar-end { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-4); }
+.dmp-search {
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 24rem;
+  height: var(--control-md);
+  padding: 0 var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+  color: var(--text);
+  font: var(--weight-regular) var(--text-md)/1 var(--font-sans);
+}
+.dmp-search:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+
+/* A project's manage strip (today's copy, rename and delete controls). */
+.dmp-manage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-10) var(--space-8);
+  border-top: 1px solid var(--border);
+}
+.dmp-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+
+/* The one quiet line under the tabs (Simple). */
+.dmp-quiet { margin: var(--space-10) 0 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
+.dmp-link {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.dmp-link:hover { text-decoration: underline; }
+.dmp-link:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+
+@media (max-width: 600px) {
+  .dmp-search { max-width: none; flex-basis: 100%; }
+  .dmp-toolbar-end { margin-left: 0; }
+  .dmp-manage { padding: var(--space-6); }
+}

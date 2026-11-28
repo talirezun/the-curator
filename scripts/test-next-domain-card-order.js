@@ -57,6 +57,7 @@ import { renderMonitor } from '../src/public/next/shared/monitor.js';
 import { freshnessTier } from '../src/public/next/shared/age.js';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { liftOrGone, retire } from './test-helpers/domain-gone.js';
 
 // The REAL docs table (v3.62.0). `docsUrl()` THROWS on an unknown key, which
 // is the module's whole point, so injecting the real one is what makes a
@@ -235,27 +236,23 @@ try {
     // its head, and the sentence is a module const so `renderMain` does not
     // carry a paragraph every lifting sandbox has to carry with it. LIFTED,
     // not stubbed — the words are the thing R4 moved.
-    extractConstText(SRC, 'INGEST_INFO') + '\n' +
-    extractConstText(SRC, 'PAGES_INFO') + '\n' +
-    extractConstText(SRC, 'BROWSE_EYEBROW') + '\n' +
     extractConstText(SRC, 'BROWSE_RENDER_CAP') + '\n' +
-    extractConstArray(SRC, 'BROWSE_FOLDERS') + '\n' +
     extractFunction(SRC, 'activeBrowse') + '\n' +
     extractFunction(SRC, 'activeProjects') + '\n' +
     extractFunction(SRC, 'projectCount') + '\n' +
-    extractFunction(SRC, 'filterBrowseEntries') + '\n' +
-    extractFunction(SRC, 'filterMemoryEntries') + '\n' +
-    extractFunction(SRC, 'browseMatches') + '\n' +
+    liftOrGone(extractFunction, SRC, 'filterBrowseEntries') + '\n' +
+    liftOrGone(extractFunction, SRC, 'filterMemoryEntries') + '\n' +
+    liftOrGone(extractFunction, SRC, 'browseMatches') + '\n' +
     extractFunction(SRC, 'browseWindow') + '\n' +
-    extractFunction(SRC, 'browseRowHtml') + '\n' +
-    extractFunction(SRC, 'memoryRowHtml') + '\n' +
-    extractFunction(SRC, 'browseMoreHtml') + '\n' +
-    extractFunction(SRC, 'browseNoteHtml') + '\n' +
-    extractFunction(SRC, 'renderBrowsePanel') + '\n' +
-    extractFunction(SRC, 'renderStatCards') + '\n' +
+    liftOrGone(extractFunction, SRC, 'browseRowHtml') + '\n' +
+    liftOrGone(extractFunction, SRC, 'memoryRowHtml') + '\n' +
+    liftOrGone(extractFunction, SRC, 'browseMoreHtml') + '\n' +
+    liftOrGone(extractFunction, SRC, 'browseNoteHtml') + '\n' +
+    liftOrGone(extractFunction, SRC, 'renderBrowsePanel') + '\n' +
+    liftOrGone(extractFunction, SRC, 'renderStatCards') + '\n' +
     extractFunction(SRC, 'lastWriteReading') + '\n' +
     extractFunction(SRC, 'renderMain') + '\n' +
-    `return { renderMain, renderBrowsePanel, BROWSE_EYEBROW, browseMatches, browseWindow,
+    `return { renderMain, renderBrowsePanel, browseMatches, browseWindow,
        memoryRowHtml, browseRowHtml, browseMoreHtml, browseNoteHtml, projectCount,
        __setState: (s) => { state = s; }, __calls: () => calls,
        __reset: () => { calls.setMain.length = 0; } };`
@@ -286,6 +283,7 @@ function renderCard(over) {
 
 // ═════════════════════════════════════════════════════════════════════════
 section('S1 -- THE WIKI IS NOT BURIED: card order, by DOM position');
+if (!retire('test-next-domain-card-order', 'S1', ['renderStatCards', 'renderBrowsePanel'], 'the five-section card order is the tab strip now; the new column order (header, Add, Pages, Health, Projects, Shared Brain, Files) is pinned by test-domain-page.js §5 and e2e-domain.mjs')) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   const html = callOrFail('renderMain composes a domain card', () => renderCard());
@@ -379,8 +377,10 @@ section('S1 -- THE WIKI IS NOT BURIED: card order, by DOM position');
     lensChips.map((c) => c.attrs['data-browse-lens']).join(','));
 }
 
+} // retired: if (!retire('test-next-domain-card-order', 'S1', ['renderSta
 // ═════════════════════════════════════════════════════════════════════════
 section('S2 -- THE BROWSER IS OPEN, WITH ITS FILTER AND ITS FACETS');
+if (!retire('test-next-domain-card-order', 'S2', ['renderBrowsePanel', 'selectBrowseFacet'], 'the browser with its filter and facets is the Pages tab')) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   const html = renderCard();
@@ -443,6 +443,7 @@ section('S2 -- THE BROWSER IS OPEN, WITH ITS FILTER AND ITS FACETS');
     /dm-recent-eyebrow[^>]*>Pages</.test(html));
 }
 
+} // retired: if (!retire('test-next-domain-card-order', 'S2', ['renderBro
 // ═════════════════════════════════════════════════════════════════════════
 section('S3 -- "Check this wiki" vs "Check again" (the words of Stage 2; the rule is v3.49.0)');
 // ═════════════════════════════════════════════════════════════════════════

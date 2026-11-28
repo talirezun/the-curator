@@ -844,8 +844,17 @@ section('§9  ACTION ROWS, ASSERTED OVER THE REAL CALL SITES');
   // v3.78.0: THREE — views/setup-step.js builds step 5's "+ Add a tool" cfg,
   // whose "Custom tool…" row is an action, granted only when the server
   // offers it (a v3.77.0 server does not).
-  ok(asks.join(',') === 'chat.js,memory.js,setup-step.js',
-    '§9c and today that is exactly three files — the composer\'s model menu, Context\'s budget picker and step 5\'s "+ Add a tool"');
+  // Phase 3 (2026-11-28): FOUR — domains.js's "···" menu and the Pro Pages
+  // table's Columns picker are menus of ACTIONS (no value is ever selected),
+  // and each grants exactly the values it draws (domainMenuCfg, columnsCfg).
+  ok(asks.join(',') === 'chat.js,domains.js,memory.js,setup-step.js',
+    '§9c and today that is exactly four files — the composer\'s model menu, the Domain page\'s "···" and Columns menus, Projects\' budget picker and "+ Add a tool"');
+  {
+    const dm = stripJsComments(readFileSync(path.join(VIEWS, 'domains.js'), 'utf8'));
+    ok((dm.match(/actionValues:\s*options\.map\(\(o\) => o\.value\)/g) || []).length === 1
+      && (dm.match(/actionValues:\s*cols\.map\(\(c\) => c\.id\)/g) || []).length === 1,
+    '§9c domains.js grants exactly the values each action menu draws, no more');
+  }
   {
     const setupCfg = stripJsComments(readFileSync(path.join(VIEWS, 'setup-step.js'), 'utf8'));
     ok(/actionValues:\s*custom \? \[CUSTOM_TOOL_VALUE\] : \[\]/.test(setupCfg)

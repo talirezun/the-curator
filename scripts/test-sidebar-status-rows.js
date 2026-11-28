@@ -68,6 +68,7 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sidebarFigure } from '../src/public/next/views/domain/model.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -745,13 +746,16 @@ function isCurrentMount() { return true; }
 let loadGate = {};
 const myMountToken = 1;
 const document = { getElementById() { return null; }, querySelectorAll() { return []; } };
+// Phase 3 (2026-11-28): the last-event line and the health mark are Pro's.
+let PRO = true;
+function isPro() { return PRO; }
 `;
   const make = new Function('formatDayAge', 'freshnessDotHtml', 'clockGlyph',
-    'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'identitySlotClass', 'formatAge',
+    'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'identitySlotClass', 'formatAge', 'sidebarFigure',
     PREAMBLE + NEED.map((n) => bodies[n]).join('\n\n') +
-    '\nreturn { run: (s) => { state = s; renderSidebar(2); return captured; } };');
+    '\nreturn { run: (s) => { state = s; renderSidebar(2); return captured; }, pro: (v) => { PRO = v; } };');
   const api = make(formatDayAge, freshnessDotHtml, clockGlyph,
-    renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge);
+    renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge, sidebarFigure);
 
   const today = (() => {
     const d = new Date();
@@ -868,6 +872,27 @@ const document = { getElementById() { return null; }, querySelectorAll() { retur
     '★ a scanned domain WITH issues: the dot, the count and the scan\'s age', rowOf2('business').slice(-300));
   ok(rowOf2('fresh').includes('dm-row-unscanned-dot') && rowOf2('fresh').includes('Health check running'),
     'the OPEN domain whose scan is running says "Health check running" beside the same hollow ring', rowOf2('fresh').slice(-300));
+
+  // ── §8d PHASE 3: SIMPLE'S ROW IS dot · name · "N pages · age" ─────────
+  // The last-event line and the health mark are Pro's (CONTRACT-domain-v3);
+  // the page's own status sentence and the Health tab's badge say the count
+  // in both modes.
+  api.pro(false);
+  const simple = api.run({
+    loaded: true, loadError: null, activeSlug: 'articles',
+    readonlySet: new Set(['mirror']), healthSummary: { articles: { count: 4, scannedAt } },
+    domains: [
+      { slug: 'articles', displayName: 'Articles', pageCount: 3421, lastIngestDate: today, lastIngestKind: 'ingest', lastIngestTitle: 'Fresh', identitySlot: 9 },
+      { slug: 'mirror', displayName: 'Mirror', pageCount: 6, lastIngestDate: today, identitySlot: 2 },
+    ],
+  });
+  api.pro(true);
+  const sRow = (slug) => { const i = simple.indexOf('data-domain-slug="' + slug + '"'); return i < 0 ? '' : simple.slice(simple.lastIndexOf('<button', i), simple.indexOf('</button>', i) + 9); };
+  ok(sRow('articles').includes('3,421 pages') && sRow('articles').includes('cur-sb-dot-9') && sRow('articles').includes(formatDayAge(today, Date.now())),
+    'Simple: the identity dot, the name, "3,421 pages" and the age');
+  ok(!sRow('articles').includes('cur-sb-event') && !sRow('articles').includes('dm-row-attn') && !/open health issue/.test(sRow('articles')),
+    'Simple: no last-event line and no health mark (Pro adds them)', sRow('articles'));
+  ok(sRow('mirror').includes('dm-row-mirror'), 'Simple: a mirror still says RO (a fact about writing, not a Pro detail)');
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -1039,6 +1064,9 @@ function isCurrentMount() { return true; }
 let loadGate = {};
 const myMountToken = 1;
 const document = { getElementById() { return null; }, querySelectorAll() { return []; } };
+// Phase 3 (2026-11-28): the last-event line and the health mark are Pro's.
+let PRO = true;
+function isPro() { return PRO; }
 `;
     // The REFERENCE carries its own `renderSidebar` and `knowledgeFolderBtn`;
     // the two pure helpers they share are lifted from the LIVE file in both
@@ -1053,9 +1081,9 @@ const document = { getElementById() { return null; }, querySelectorAll() { retur
       return kit
         ? new Function('formatDayAge', 'freshnessDotHtml', 'clockGlyph',
             'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow',
-            'identitySlotClass', 'formatAge', body)(
+            'identitySlotClass', 'formatAge', 'sidebarFigure', body)(
             formatDayAge, freshnessDotHtml, clockGlyph,
-            renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge)
+            renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge, sidebarFigure)
         : new Function('formatDayAge', 'freshnessDotHtml', 'clockGlyph', 'formatAge', body)(
             formatDayAge, freshnessDotHtml, clockGlyph, formatAge);
     };

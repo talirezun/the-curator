@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { execFile } from 'child_process';
 import { readWikiPages, listDomains, isDomainReadonly } from '../brain/files.js';
-import { getWikiPage, listWikiInventory } from '../brain/wiki-read.js';
+import { getWikiPage, listWikiInventory, wikiPageStats } from '../brain/wiki-read.js';
+import { listDomainFiles, readDomainFile } from '../brain/domain-files.js';
 import { listProjects, listWorkingScopes, listFoundations } from '../brain/working-state.js';
 import { sourceForSummary, hashRawSource } from '../brain/raw-store.js';
 
@@ -293,6 +294,16 @@ router.get('/:domain/list', async (req, res) => {
     // flag, so nothing that does not want memory pays for them.
     const include = String(req.query.include == null ? '' : req.query.include)
       .split(',').map((s) => s.trim()).filter(Boolean);
+    // phase 3: per-page figures for the Domain page's Pro table (size, the
+    // file's clock, links in and out), from the reader's cached link index.
+    // Opt-in for the same reason as memory: it reads every page once.
+    if (include.includes('stats')) {
+      const stats = await wikiPageStats(domain);
+      for (const e of result.entries) {
+        const st = stats.get(e.path);
+        if (st) Object.assign(e, st);
+      }
+    }
     if (include.includes('memory')) {
       const mem = await memoryInventory(domain);
       result.memory = mem.entries;
@@ -337,6 +348,49 @@ router.get('/:domain/page', async (req, res) => {
     res.json({ ...page, readonly });
   } catch (err) {
     console.error('Wiki page error:', err);
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+/**
+ * GET /api/wiki/:domain/files — the Domain page's Files tab (Pro, phase 3):
+ * raw sources, index.md, log.md, the schema and other non-page files, as a
+ * read-only listing (src/brain/domain-files.js). No path is ever returned
+ * absolute.
+ */
+router.get('/:domain/files', async (req, res) => {
+  try {
+    const { domain } = req.params;
+    const domains = await listDomains();
+    if (!domains.includes(domain)) {
+      return res.status(404).json({ error: `Unknown domain: ${domain}` });
+    }
+    res.json({ ok: true, ...(await listDomainFiles(domain)) });
+  } catch (err) {
+    console.error('Wiki files error:', err);
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+/**
+ * GET /api/wiki/:domain/file?area=raw|wiki|schema|other&name=<listed name>
+ * One listed file's TEXT for the reader. The name must be one the listing
+ * gives (re-checked on every call); never a write.
+ */
+router.get('/:domain/file', async (req, res) => {
+  try {
+    const { domain } = req.params;
+    const domains = await listDomains();
+    if (!domains.includes(domain)) {
+      return res.status(404).json({ error: `Unknown domain: ${domain}` });
+    }
+    const area = String(req.query.area == null ? '' : req.query.area);
+    const name = String(req.query.name == null ? '' : req.query.name);
+    const r = await readDomainFile(domain, area, name);
+    if (!r.ok) return res.status(r.reason === 'not-listed' ? 404 : 422).json({ error: r.message, reason: r.reason });
+    res.json(r);
+  } catch (err) {
+    console.error('Wiki file error:', err);
     res.status(err.status || 500).json({ error: err.message });
   }
 });

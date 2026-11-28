@@ -271,7 +271,7 @@ const E = {
       ],
     },
     points: [
-      { icon: 'layers', text: '**Wiki**, **Context** and **All** switch what the list shows.' },
+      { icon: 'layers', text: 'In Pro, **Wiki**, **Project files** and **All** switch what the table shows.' },
       { icon: 'grow', text: 'Links between pages are what Obsidian draws as the graph.' },
     ],
     guide: { key: 'domains.pages', heading: 'The PAGES lens — Wiki · Context · All' },
@@ -889,6 +889,8 @@ export const FRAMING = {
  * find on the page — a word the screen does not show is not bold.
  */
 export const SCREEN_WORDS = [
+  // Phase 3 (the Domain page): the Pro Pages lens's middle word.
+  'Project files',
   'the brief', 'The brief', 'Documents', 'Memory', 'Knowledge', 'Handoffs', 'Journal',
   'Agent connections', 'Session start', 'read first', 'on request', 'not at start', 'mirrored',
   // Phase 2 (Projects): the page's own words.
