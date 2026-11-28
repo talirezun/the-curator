@@ -203,6 +203,9 @@ function revealMessage(sel) { calls.revealed.push(sel); }
 // v4.4.0 fix round: a finished or cancelled project form hands focus on when
 // it was lost (views/domains.js focusOffBody); a DOM question, not this suite's.
 function focusOffBody() { return false; }
+// v4.4.0 final fix round: the project form takes focus in its name field
+// (focusId); pinned in test-domain-behaviour.js §H.
+function focusId() { return false; }
 function relTime(iso) { return 'REL(' + iso + ')'; }
 function renderStatus(o) { return '<div class="tx-status tx-status-' + o.state + '">' +
   escapeHtml(o.title) + ' ' + escapeHtml(o.detail || '') + '</div>'; }

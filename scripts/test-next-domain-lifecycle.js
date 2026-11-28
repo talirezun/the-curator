@@ -157,6 +157,9 @@ let escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
 function icon() { return ''; }
 function pluralize(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
 function render() { calls.render++; }
+// v4.4.0 final fix round: New domain's form takes focus in its Name field
+// (views/domains.js focusId); a DOM question, pinned in test-domain-behaviour.js §H.
+function focusId() { return false; }
 function loadHealth(slug, token, opts) { calls.loadHealth.push({ slug, token, opts }); return Promise.resolve(); }
 // v3.48.0: selectDomain also re-asks for the domain's PROJECTS (agent memory
 // is kept per project inside a domain). Stubbed and RECORDED rather than
