@@ -222,7 +222,7 @@ function tabsFor(pro) {
   }
   // The column keeps its shape in both modes: every panel is always a child.
   const rm = fnBody('renderMain');
-  ok(rm && /pagesPanelHtml\(on\('pages'\)\)/.test(rm) && /filesPanelHtml\(on\('files'\)\)/.test(rm) && /projectsPanelHtml\(readonly, on\('projects'\)\)/.test(rm)
+  ok(rm && /\+\n\s*pagesPanelHtml\(on\('pages'\)\) \+/.test(rm) && /\+\n\s*filesPanelHtml\(on\('files'\)\) \+/.test(rm) && /projectsPanelHtml\(readonly, on\('projects'\)\)/.test(rm)
     && /id="dm-shared-fold"/.test(rm) && /<p class="dmp-quiet" hidden><\/p>/.test(rm), 'renderMain draws every panel in both modes (hidden when not selected), so a tab switch or a Pro toggle never remounts a hosted panel');
 }
 

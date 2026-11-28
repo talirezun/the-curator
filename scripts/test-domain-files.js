@@ -44,7 +44,7 @@ for (const f of ['wiki/entities', 'wiki/concepts', 'wiki/summaries', 'wiki/notes
 writeFileSync(path.join(D, 'CLAUDE.md'), '# schema\n');
 writeFileSync(path.join(D, 'wiki/index.md'), '# Index\n- [[entities/foo]]\n');
 writeFileSync(path.join(D, 'wiki/log.md'), '# Log\n');
-writeFileSync(path.join(D, 'wiki/entities/foo.md'), '# Foo\nSee [[bar]] and [[concepts/bar]] and [[entities/ghost]].\n');
+writeFileSync(path.join(D, 'wiki/entities/foo.md'), '# Foo\nSee [[bar]] and [[concepts/bar]] and [[entities/ghost]]. Itself: [[foo]].\n');
 writeFileSync(path.join(D, 'wiki/concepts/bar.md'), '# Bar\nBack to [[foo]].\n');
 writeFileSync(path.join(D, 'wiki/summaries/src.md'), '---\nsource: a.md\n---\n# Src\n[[foo]] [[bar]] [[foo]]\n');
 writeFileSync(path.join(D, 'wiki/stray.md'), '# Stray root note\n[[foo]]\n');
@@ -81,10 +81,10 @@ try {
   const by = Object.fromEntries(st.body.entries.map((e) => [e.path, e]));
   eq('…with stats, an entry adds bytes, changedAt, linksIn, linksOut',
     Object.keys(by['entities/foo.md']).sort(), ['bytes', 'changedAt', 'folder', 'linksIn', 'linksOut', 'path', 'slug', 'title']);
-  eq('foo links out to three distinct targets (bar, concepts/bar, entities/ghost)', by['entities/foo.md'].linksOut, 3);
+  eq('foo links out to four distinct targets (bar, concepts/bar, entities/ghost, itself)', by['entities/foo.md'].linksOut, 4);
   eq('summaries/src links out twice (a repeated link counts once)', by['summaries/src.md'].linksOut, 2);
   // foo is linked from bar, src and the stray root note (three distinct pages).
-  eq('foo has three pages linking in', by['entities/foo.md'].linksIn, 3);
+  eq('foo has three OTHER pages linking in (its link to itself is not counted)', by['entities/foo.md'].linksIn, 3);
   eq('a page never counts its own links as links in (bar: foo + src)', by['concepts/bar.md'].linksIn, 2);
   eq('nothing links to the summary', by['summaries/src.md'].linksIn, 0);
   assert(by['entities/foo.md'].bytes === statSync(path.join(D, 'wiki/entities/foo.md')).size, 'bytes is the file size');
