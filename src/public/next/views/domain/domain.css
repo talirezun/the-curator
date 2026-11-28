@@ -56,8 +56,11 @@
 }
 .dmp-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 
-/* The one quiet line under the tabs (Simple). */
-.dmp-quiet { margin: var(--space-10) 0 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
+/* The one quiet line under the tabs (Simple). It is NEVER a scroll anchor:
+   it is the last child of the column, under Wiki health, and as an anchor it
+   made the browser scroll the page by the height of every question or row
+   that opened above it (measured by e2e-wiki-health.mjs: 41–176 px). */
+.dmp-quiet { overflow-anchor: none; margin: var(--space-10) 0 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
 .dmp-link {
   appearance: none;
   background: none;

@@ -1248,10 +1248,22 @@ async function reviewDeskScene(app, profile) {
   await page.evaluate((s) => document.querySelector(s).click(), SEL.deskNext);
   await waitFor(page, (s) => !!document.querySelector(s), 'text', 200, SEL.deskText);
   await delay(80);
-  await page.evaluate((m) => { document.querySelector(m).scrollTop = 0; }, SEL.main);
+  // Phase 3 (the Domain page's tabs): the desk now sits near the TOP of a
+  // short column, so "scroll to the top" no longer takes the panes off screen.
+  // The look-away is made the other way: room under the column (a test-only
+  // padding, removed after), and the panes scrolled off the TOP.
+  await page.evaluate((a) => {
+    const main = document.querySelector(a.m);
+    main.scrollTop = 0;
+    if (document.querySelector(a.p).getBoundingClientRect().bottom >= 0) {
+      main.style.paddingBottom = '3000px';
+      main.scrollTop += document.querySelector(a.p).getBoundingClientRect().bottom + 40;
+    }
+  }, { m: SEL.main, p: SEL.deskPanes });
   await delay(900);
   const awayOff = await page.evaluate((p) => { const r = document.querySelector(p).getBoundingClientRect(); return r.bottom < 0 || r.top > innerHeight; }, SEL.deskPanes);
   step(`[${pn}] scrolled away inside the 500 ms, Merge stays shut`, awayOff && (await mergeState()).disabled, 'off screen: ' + awayOff);
+  await page.evaluate((m) => { document.querySelector(m).style.paddingBottom = ''; }, SEL.main);
   await bringIn(SEL.deskPanes);
   await armed();
 
