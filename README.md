@@ -71,7 +71,7 @@ order, and each one optional past the first:
 | | What it is | Where |
 |---|---|---|
 | ① **Second brain** | Your reading, turned into a wiki that compounds with every source | Domains, Chat |
-| ② **Shared Brain** *(optional)* | The same wiki, written together with a team | a domain's Shared Brain section |
+| ② **Shared Brain** *(optional)* | The same wiki, written together with a team | a domain's Shared Brain tab |
 | ③ **Agent memory** *(optional)* | What your agents read at the start of a session, and save as they work | Projects |
 
 A local app that turns what you read into a compounding wiki, shares it with a cohort, and holds
@@ -295,7 +295,8 @@ marker; **nothing** for MCP settings, skills and hooks, which are set up on each
 
 Sync and Settings sit in the rail's footer. Ingest and Shared Brain are no longer rail entries —
 they are tabs of the domain page they describe (**Add** and **Shared Brain**, beside **Pages**,
-**Health** and **Projects**; v4.4.0), and each full-page view is still one press away.
+**Health** and **Projects**; v4.4.0). The full-page Shared Brain view is one press from its tab;
+the full-page Ingest view has no button any more (the Add tab is the same panel).
 
 Everything is a plain markdown file on your computer. No subscriptions, no database, no cloud
 account — only an API key from Google Gemini, Anthropic or OpenRouter.

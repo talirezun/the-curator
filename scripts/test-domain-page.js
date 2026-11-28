@@ -90,8 +90,12 @@ section('§2 the one status sentence');
     'figures through format.js; the folder under Pages, and Size says it sums the listed pages (audit minor 2)', JSON.stringify(tiles));
   const mt = M.domainTiles({ pages: 6, counts: { summaries: 0 }, sources: 0, lastAdded: '2026-11-21', mirror: true }, NOW);
   ok(mt[4].sub === 'added in the Shared Brain' && !/last/.test(mt[4].sub), 'a mirror\'s Sources tile never says "last added" (audit minor 2)', JSON.stringify(mt[4]));
-  const ms = M.domainStatusSentence({ pages: 6, sources: 2, toLookAt: 0, mirror: true }, NOW);
-  ok(!/look at|Health/.test(ms), 'a mirror\'s sentence never says "Nothing to look at" (it is not checked here; audit minor 2)', ms);
+  // v4.4.0 re-audit item 5: a mirror IS checked by Health (its tab lists what
+  // it finds), so its sentence says the same count as any domain's.
+  const ms3 = M.domainStatusSentence({ pages: 6, sources: 2, toLookAt: 3, mirror: true }, NOW);
+  ok(/read-only Shared Brain mirror\. 3 things to look at\.$/.test(ms3), 'a mirror with Health issues says how many, as any domain (re-audit item 5)', ms3);
+  const ms = M.domainStatusSentence({ pages: 6, sources: 2, toLookAt: null, mirror: true }, NOW);
+  ok(/Health not checked yet\./.test(ms) && !/Nothing to look at/.test(ms), 'a mirror not checked yet says so, never a made-up "Nothing to look at" (audit minor 2)', ms);
   // M3 (audit): a stale count is said as a stale count, with a number too.
   ok(M.domainStatusSentence({ pages: 5, sources: 1, toLookAt: 4, stale: true }, NOW).endsWith('4 things to look at at the last check.'),
     'a count from a check made before the wiki changed says "at the last check" (audit M3, mutation 29)');
@@ -123,6 +127,9 @@ const head = (pro, tab) => P.renderDomainHeader({ pro, title: 'Early <Computing>
     ok(!/<details/.test(html), mode + ': no fold in the header');
     ok(!/settings-block-num|cur-section-num|dm-section-num|[①②③④⑤]/.test(html), mode + ': no numbered section');
   }
+  // v4.4.0 re-audit item 2: the strip's track floor is 96 px (two tiles to a
+  // row at 375 px), set through the overview's own --cur-ov-min.
+  ok(/style="--cur-ov-min:96px"/.test(p), 'Pro\'s figure strip asks for a 96 px track floor (minTrack 96; re-audit item 2)', (/--cur-ov-min:[^"]*/.exec(p) || ['none'])[0]);
   ok(/kicker[^>]*>[\s\S]*read-only mirror/.test(P.renderDomainHeader({ pro: false, title: 'x', sentence: 'y.', items: [], tab: 'pages', mirror: true })), 'a mirror\'s kicker says read-only mirror');
 }
 

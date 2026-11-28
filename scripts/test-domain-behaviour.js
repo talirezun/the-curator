@@ -168,21 +168,28 @@ const LIFT = [
   'activeFiles', 'loadFiles', 'ensureFilesShown', 'filesPanelHtml', 'openFileRow', 'projectManageHtml', 'projectsPanelHtml',
   'focusId', 'switchDomainTab', 'openDomainTab', 'onDomainMenu', 'currentItemsForFocus', 'activeBrowse', 'activeProjects',
   'browseWindow', 'renderBanner', 'renderCopyOutcome', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
-  'onDomainProChange',
+  'onDomainProChange', 'onColumnsPick', 'reopenColumns', 'focusOffBody', 'refreshDomainFigures', 'retryFiles',
 ];
 const sandboxSrc = `
   let state = {};
   let pro = false;
   const isPro = () => pro;
-  const calls = { setMain: [], fetch: [], renders: [], reader: [], focus: [], lifecycle: [], projectLc: [], loads: [] };
+  const calls = { setMain: [], fetch: [], renders: [], reader: [], focus: [], lifecycle: [], projectLc: [], loads: [], timers: [] };
   let fetchAnswer = async () => ({});
   const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = () => '';
   const errorDetailHtml = () => '';
   const DOMAIN_TEMPLATES = [];
   let myMountToken = 1;
-  function isCurrentMount() { return true; }
+  let mountLive = true;
+  function isCurrentMount() { return mountLive; }
   function isCurrentReader() { return true; }
+  let colsListbox = null;
+  // Recorded and really scheduled (flush() runs them).
+  const setTimeout = (fn, ms) => { calls.timers.push(ms); return globalThis.setTimeout(fn, ms); };
+  function statsRowChanged() { return false; }
+  function seedHealthSummaries() {}
+  function rescan() {}
   function setMain(html) { calls.setMain.push(html); }
   function render(token, mode) { calls.renders.push(mode || 'press'); renderMain(token); }
   function domainsHeader() { return ''; }
@@ -219,7 +226,8 @@ const sandboxSrc = `
   function openReader(o) { calls.reader.push(o); return calls.reader.length; }
   function loadBrowse(slug) { calls.loads.push('browse:' + slug); return Promise.resolve(); }
   const localStorage = { _v: {}, getItem(k) { return this._v[k] === undefined ? null : this._v[k]; }, setItem(k, v) { this._v[k] = String(v); } };
-  const document = { activeElement: null, body: {}, getElementById: (id) => ({ id, addEventListener() {}, contains: () => false, focus() { calls.focus.push(id); document.activeElement = this; } }), querySelector: () => null, querySelectorAll: () => [] };
+  const defaultDocument = { activeElement: null, body: {}, getElementById: (id) => ({ id, addEventListener() {}, contains: () => false, focus() { calls.focus.push(id); document.activeElement = this; } }), querySelector: () => null, querySelectorAll: () => [] };
+  let document = defaultDocument;
   ${extractConst(DOM, 'MIRROR_PROJECTS_NOTE')}
   ${extractConst(DOM, 'READONLY_SERVER_PROJECTS_NOTE')}
   ${extractConst(DOM, 'MIRROR_WARNING')}
@@ -228,10 +236,12 @@ const sandboxSrc = `
   ${LIFT.map((n) => extract(DOM, n)).join('\n')}
   return {
     renderMain, switchDomainTab, onDomainMenu, domainMenuCfg, domainPageItems, ensureBrowseStats, openFileRow, onDomainProChange,
-    loadFiles, calls,
+    loadFiles, calls, onColumnsPick, reopenColumns, focusOffBody, refreshDomainFigures, retryFiles,
+    setMount: (v) => { mountLive = v; }, setCols: (c) => { colsListbox = c; },
+    setDoc: (d) => { document = d || defaultDocument; },
     setState: (s) => { state = s; }, getState: () => state, setPro: (v) => { pro = v; },
     setFetch: (fn) => { fetchAnswer = fn; },
-    reset: () => { for (const k of Object.keys(calls)) calls[k].length = 0; },
+    reset: () => { for (const k of Object.keys(calls)) calls[k].length = 0; mountLive = true; colsListbox = null; document = defaultDocument; },
   };
 `;
 const sb = new Function(
@@ -390,10 +400,23 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
   await flush();
   ok(/data-kit-table="dm-files"/.test(sb.calls.setMain[sb.calls.setMain.length - 1]), '…and the table lands without a press');
 
-  // (4) re-read after a write: refreshDomainFigures drops the list (the next
-  // paint with Files shown reads it again — (2) proves that half).
-  const rf = extract(DOM, 'refreshDomainFigures');
-  ok(/state\.files && state\.files\.slug === slug\) \{\s*state\.files = null;/.test(rf), 'a write on the domain drops its Files list so it is read again (M1: re-read after an ingest)');
+  // (4) re-read after a write, DRIVEN (re-audit item 2: this was a source
+  // regex): the REAL refreshDomainFigures, after a write on the shown domain
+  // with Files shown and its list already read, reads the list again.
+  sb.setPro(true); sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  sb.setFetch(async () => listing);
+  sb.renderMain(1); await flush();
+  ok(sb.getState().files && sb.getState().files.listing && sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'setup: the Files list was read once');
+  sb.setFetch(async (u) => (/\/stats$/.test(u) ? { slug: 'early-computing', pageCount: 6 } : listing));
+  await sb.refreshDomainFigures('early-computing', 1);
+  await flush();
+  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 2, 'a write on the shown domain reads its Files list again (M1: re-read after an ingest; behavioural, re-audit item 2)', sb.calls.fetch.join(', '));
+  ok(/data-kit-table="dm-files"/.test(sb.calls.setMain[sb.calls.setMain.length - 1]), '…and the fresh list is painted');
+  sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
+  sb.getState().files = { slug: 'other-domain', loading: false, error: null, listing };
+  sb.setFetch(async (u) => (/\/stats$/.test(u) ? { slug: 'early-computing', pageCount: 6 } : listing));
+  await sb.refreshDomainFigures('early-computing', 1);
+  ok(sb.getState().files && sb.getState().files.slug === 'other-domain', 'CONTROL: another domain\'s list is left alone');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -501,6 +524,319 @@ section('§G focus and the deferred paint (audit M3)');
   r.setOpen(false); fake.document.__openTrigger = null;
   r.timers[0].fn();
   ok(r.paints.length === before + 1, '…and is retried once the menu has closed (mutation 15)', r.paints.length - before);
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§H the final fix round (re-audit items 1–4), driven through the real code');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  // ITEM 1: a Files read that lands after its mount was left drops its entry,
+  // so coming back reads the list again (it stuck on "Reading the files…").
+  sb.setPro(true); sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  let release;
+  sb.setFetch(() => new Promise((r) => { release = () => r(listing); }));
+  sb.switchDomainTab('files');
+  ok(sb.getState().files && sb.getState().files.loading === true, 'setup: Files is being read');
+  sb.setMount(false);           // the user left Domains (pressed Chat)
+  release(); await flush(); await flush();
+  ok(sb.getState().files === null, 'a read that lands after the mount was left drops its "being read" entry (re-audit item 1)', JSON.stringify(sb.getState().files));
+  sb.setMount(true);            // back on Domains: the next paint reads it again
+  sb.setFetch(async () => listing);
+  const before1 = sb.calls.fetch.filter((u) => /\/files$/.test(u)).length;
+  sb.renderMain(2); await flush();
+  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === before1 + 1, '…and the page, shown again, reads the list again');
+  ok(/data-kit-table="dm-files"/.test(sb.calls.setMain[sb.calls.setMain.length - 1]), '…and the table lands (never "Reading the files…" for ever)');
+  // A NEWER read's entry is never dropped by an older, stale one.
+  sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  let releaseOld;
+  sb.setFetch(() => new Promise((r) => { releaseOld = () => r(listing); }));
+  const old = sb.loadFiles('early-computing', 1);
+  const newer = { slug: 'early-computing', loading: true, error: null, listing: null };
+  sb.getState().files = newer;
+  sb.setMount(false); releaseOld(); await old;
+  ok(sb.getState().files === newer, 'CONTROL: a stale read leaves a newer read\'s entry alone');
+
+  // ITEM 2: a Files read ERROR clears "being read" and says so, with Try again.
+  sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  sb.setFetch(async () => { throw new Error('the folder could not be read'); });
+  await sb.loadFiles('early-computing', 1);
+  const fe = sb.getState().files;
+  ok(fe && fe.loading === false && fe.error === 'the folder could not be read', 'a read error clears loading and keeps the error (re-audit item 2)', JSON.stringify(fe));
+  const errHtml = sb.calls.setMain[sb.calls.setMain.length - 1] || '';
+  const filesPart = errHtml.slice(errHtml.indexOf('data-dm-panel="files"'));
+  ok(!/Reading the files/.test(filesPart.slice(0, 2000)) && /data-dm-act="files-retry"/.test(filesPart) && /the folder could not be read/.test(filesPart),
+    '…the panel shows the error and Try again, not "Reading the files…"');
+
+  // ITEM 3: Files › Try again keeps focus off <body> (the button it pressed is
+  // repainted away by "Reading the files…"): focus goes to the Files tab.
+  sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  const fd = { body: { id: 'BODY' }, activeElement: null, els: {} };
+  fd.activeElement = fd.body;
+  fd.getElementById = (id) => fd.els[id] || (fd.els[id] = { id, isConnected: true, addEventListener() {}, contains: () => false, focus() { fd.activeElement = this; }, scrollIntoView() {} });
+  fd.querySelector = () => null; fd.querySelectorAll = () => [];
+  sb.setDoc(fd);
+  sb.setFetch(() => new Promise(() => {}));
+  sb.retryFiles(1);
+  ok(fd.activeElement && fd.activeElement.id === 'dmt-tab-files', 'Files › Try again: focus goes to the Files tab, never <body> (re-audit item 3)', fd.activeElement && fd.activeElement.id);
+  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, '…and the list is read again');
+
+  // focusOffBody, offline (only e2e-domain caught it before): lost focus goes
+  // to the first selector on the page, else the shown tab; a live control the
+  // user is on is left alone.
+  sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
+  const bd = { body: { id: 'BODY' }, els: {} };
+  const mk = (id) => ({ id, isConnected: true, focus() { bd.activeElement = this; }, scrollIntoView() {} });
+  bd.banner = mk('the-banner');
+  bd.activeElement = bd.body;
+  bd.getElementById = (id) => bd.els[id] || (bd.els[id] = mk(id));
+  bd.querySelector = (sel) => (sel === '#view-root .dm-banner' ? bd.banner : null);
+  sb.setDoc(bd);
+  ok(sb.focusOffBody(['.missing', '.dm-banner']) && bd.activeElement === bd.banner, 'focusOffBody: focus lost to <body> goes to the first selector on the page (the outcome)');
+  bd.activeElement = bd.body;
+  sb.focusOffBody(['.missing']);
+  ok(bd.activeElement && bd.activeElement.id === 'dmt-tab-pages', 'focusOffBody: with none on the page, the shown tab takes it', bd.activeElement && bd.activeElement.id);
+  const live = mk('dm-browse-filter'); bd.activeElement = live;
+  ok(sb.focusOffBody(['.dm-banner']) === false && bd.activeElement === live, 'focusOffBody: a control the user is on is never taken from');
+  const gone = mk('old'); gone.isConnected = false; bd.activeElement = gone;
+  sb.focusOffBody(['.dm-banner']);
+  ok(bd.activeElement === bd.banner, 'focusOffBody: focus on a control the repaint removed counts as lost');
+
+  // The Pro switch keeps focus on the page (domains.js onDomainProChange):
+  // focus inside the view that the repaint drops goes to the shown tab.
+  sb.setPro(false); sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
+  const pd = { body: { id: 'BODY' }, els: {} };
+  const pm = (id) => ({ id, isConnected: true, focus() { pd.activeElement = this; }, scrollIntoView() {}, contains: () => false, addEventListener() {} });
+  const inside = pm('dm-ask-btn');
+  pd.activeElement = inside;
+  pd.els['view-root'] = { id: 'view-root', contains: (el) => el === inside };
+  pd.getElementById = (id) => pd.els[id] || (pd.els[id] = pm(id));
+  pd.querySelector = () => null; pd.querySelectorAll = () => [];
+  sb.setDoc(pd);
+  const realSetMainCount = sb.calls.setMain.length;
+  // The repaint (setMain) drops focus to <body>, as innerHTML does.
+  const origPush = sb.calls.setMain.push.bind(sb.calls.setMain);
+  sb.calls.setMain.push = (h) => { pd.activeElement = pd.body; return origPush(h); };
+  sb.setPro(true);
+  sb.onDomainProChange(1);
+  delete sb.calls.setMain.push;
+  ok(sb.calls.setMain.length > realSetMainCount && pd.activeElement && pd.activeElement.id === 'dmt-tab-pages',
+    'the Pro switch: focus that was on the page and fell to <body> goes to the shown tab (re-audit item 2)', pd.activeElement && pd.activeElement.id);
+  pd.activeElement = pm('rail-pro-switch'); // focus outside the page: left alone
+  const outside = pd.activeElement;
+  sb.calls.setMain.push = (h) => origPush(h);
+  sb.onDomainProChange(1);
+  delete sb.calls.setMain.push;
+  ok(pd.activeElement === outside, 'CONTROL: focus outside the page (the rail switch itself) is left where it is');
+
+  // ITEM 2 + 4: Columns reopens ON the row just chosen — and only over Pages
+  // with its trigger VISIBLE (it opened over another tab).
+  const mkCols = (rects, hiddenAncestor) => {
+    const opened = [];
+    const trigger = { isConnected: true, getClientRects: () => rects, closest: (sel) => (sel === '[hidden]' && hiddenAncestor ? {} : null) };
+    return { opened, api: { trigger, open: (o) => opened.push(o) } };
+  };
+  sb.setPro(true); sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
+  let c = mkCols([{ width: 40, height: 20 }]);
+  sb.setCols(c.api);
+  sb.onColumnsPick(1, 'path');
+  ok(JSON.stringify(sb.getState().pagesHidden) === '["path"]', 'a Columns pick hides that column');
+  ok(sb.calls.timers.includes(0), '…and reopens the menu after the click has bubbled (a 0 ms timer)');
+  await flush();
+  ok(c.opened.length === 1 && c.opened[0] && c.opened[0].activeValue === 'path', '…ON the row just chosen (activeValue; re-audit item 2)', JSON.stringify(c.opened));
+  sb.getState().tab = 'health';
+  c = mkCols([{ width: 40, height: 20 }]); sb.setCols(c.api);
+  ok(sb.reopenColumns(1, 'path') === false && c.opened.length === 0, 'Columns never reopens once another tab is shown (re-audit item 4)');
+  sb.getState().tab = 'pages';
+  c = mkCols([], false); sb.setCols(c.api);
+  ok(sb.reopenColumns(1, 'path') === false && c.opened.length === 0, 'Columns never reopens on a trigger in the document but not visible (no client rects; re-audit item 4)');
+  c = mkCols([{ width: 40, height: 20 }], true); sb.setCols(c.api);
+  ok(sb.reopenColumns(1, 'path') === false && c.opened.length === 0, '…nor on one inside a [hidden] panel');
+  c = mkCols([{ width: 40, height: 20 }]); sb.setCols(c.api);
+  ok(sb.reopenColumns(1, 'type') === true && c.opened.length === 1, 'CONTROL: a visible trigger over Pages reopens');
+  sb.setMount(false);
+  c = mkCols([{ width: 40, height: 20 }]); sb.setCols(c.api);
+  ok(sb.reopenColumns(1, 'type') === false, 'CONTROL: a left mount never reopens');
+}
+
+// ── ITEM 5: a mirror with Health issues says so, in the sentence and the
+// Health tab's badge, as any domain (its Health tab already listed them).
+for (const pro of [false, true]) {
+  sb.setPro(pro); sb.setState(world({ readonly: true, slug: 'shared-cohort', state: { tab: 'pages' } })); sb.reset();
+  sb.getState().healthSummary = { 'shared-cohort': { count: 3, stale: false } };
+  sb.renderMain(1);
+  const html = sb.calls.setMain[sb.calls.setMain.length - 1] || '';
+  const sentence = (/<p class="kit-op-status">([^<]*)<\/p>/.exec(html) || [])[1] || '';
+  ok(/read-only Shared Brain mirror\. 3 things to look at\./.test(sentence), (pro ? 'Pro' : 'Simple') + ': a mirror\'s sentence says its 3 things to look at (re-audit item 5)', sentence);
+  const healthTab = (/<button[^>]*data-kit-tab="health"[^>]*>[\s\S]*?<\/button>/.exec(html) || [''])[0];
+  ok(/kit-tab-count">3</.test(healthTab), (pro ? 'Pro' : 'Simple') + ': …and its Health tab carries the badge 3', healthTab.slice(0, 300));
+}
+
+// ── New project / New domain take focus in their name field (re-audit item 3)
+{
+  const lc = new Function('fake', `
+    const document = fake.document;
+    let state = { activeSlug: 'early-computing', tab: 'projects' };
+    let myMountToken = 1;
+    const PROJECT_BRIEF_TEMPLATE = '# Brief';
+    function freshChooser() { return {}; }
+    function render() { fake.repaint(state); }
+    ${extract(DOM, 'focusId')}
+    ${extract(DOM, 'freshProjectLifecycle')}
+    ${extract(DOM, 'openProjectLifecycle')}
+    ${extract(DOM, 'openLifecycle')}
+    return { openProjectLifecycle, openLifecycle, getState: () => state };
+  `);
+  function makeDoc() {
+    const doc = { body: { id: 'BODY' }, activeElement: null, els: {} };
+    doc.getElementById = (id) => doc.els[id] || null;
+    doc.querySelector = () => null;
+    return {
+      document: doc,
+      repaint: (st) => {
+        doc.activeElement = doc.body;   // innerHTML drops focus
+        const els = {};
+        const el = (id) => (els[id] = { id, isConnected: true, focus() { doc.activeElement = this; }, scrollIntoView() {} });
+        el('dm-proj-new-btn');
+        if (st.projectLc && (st.projectLc.mode === 'create' || st.projectLc.mode === 'rename')) el('dm-proj-name');
+        if (st.lifecycle && (st.lifecycle.mode === 'create' || st.lifecycle.mode === 'rename')) el('dm-lc-name');
+        doc.els = els;
+      },
+    };
+  }
+  let f = makeDoc();
+  let l = lc(f);
+  l.openProjectLifecycle('create');
+  ok(f.document.activeElement && f.document.activeElement.id === 'dm-proj-name', 'New project: focus goes into the form\'s name field, never <body> (re-audit item 3)', f.document.activeElement && f.document.activeElement.id);
+  f = makeDoc(); l = lc(f);
+  l.openLifecycle('create');
+  ok(f.document.activeElement && f.document.activeElement.id === 'dm-lc-name', 'New domain (the sidebar\'s): focus goes into the Name field, never <body> (re-audit item 3)', f.document.activeElement && f.document.activeElement.id);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§I Add: Clear all and the live Pro switch (re-audit item 2)');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  // Clear all: the REAL wireQueueListeners, its click handler run.
+  const w = new Function('fake', `
+    const document = fake.document;
+    let state = { queueJob: null, selectedFiles: [] };
+    let myMountToken = 1;
+    function resetQueueSelection() { fake.repaint(); }
+    ${extract(ING, 'wireQueueListeners')}
+    return { wireQueueListeners };
+  `);
+  const doc = { body: { id: 'BODY' }, activeElement: null };
+  const els = {};
+  const el = (id) => (els[id] = { id, isConnected: true, handlers: {}, addEventListener(t, fn) { this.handlers[t] = fn; }, focus() { doc.activeElement = this; } });
+  el('ing-queue-clear-btn'); el('ing-drop-zone');
+  doc.getElementById = (id) => els[id] || null;
+  doc.querySelectorAll = () => [];
+  const clear = els['ing-queue-clear-btn'];
+  const fake = { document: doc, repaint: () => { clear.isConnected = false; doc.activeElement = doc.body; } };
+  w(fake).wireQueueListeners();
+  doc.activeElement = clear;
+  clear.handlers.click();
+  ok(doc.activeElement && doc.activeElement.id === 'ing-drop-zone', 'Clear all: focus goes to the drop zone that replaces the batch, never <body>', doc.activeElement && doc.activeElement.id);
+
+  // The hosted Add tab subscribes to the Pro switch and repaints on it (the
+  // run line changes words with the LIVE switch); the full page does not.
+  const s = new Function(`
+    let hostCtx = null, state = null, unsubscribeProSwitch = null, activityRunningIds = null, myMountToken = 0;
+    let loadGate = null, unsubscribeWriteGate = null, renderedActivitySignature = null, activityWakeHandler = null;
+    let removeDocumentDragGuards = null;
+    const subs = [];
+    const renders = [];
+    function stopIngest() {}
+    function freshState() { return {}; }
+    function onProChange(fn) { subs.push(fn); return () => { subs.splice(subs.indexOf(fn), 1); }; }
+    function isCurrentMount() { return true; }
+    function render(t) { renders.push(t); }
+    function createLoadingGate() { return { begin() {}, cancel() {} }; }
+    function loadDomains() { return new Promise(() => {}); }
+    function refreshActivity() { return Promise.resolve(); }
+    function refreshTypicalEstimate() { return Promise.resolve(); }
+    function reportAsyncMountFailure() {}
+    function onWriteGateChange() { return () => {}; }
+    function checkActiveQueueJob() { return Promise.resolve(); }
+    function activitySignature() { return ''; }
+    function scheduleActivityPoll() {}
+    function installDocumentDragGuards() { return () => {}; }
+    ${extract(ING, 'startIngest')}
+    return { startIngest, subs, renders };
+  `)();
+  s.startIngest(7, null);
+  ok(s.subs.length === 0, 'the full-page Ingest view does not subscribe to the Pro switch');
+  s.startIngest(8, { domain: 'early-computing' });
+  ok(s.subs.length === 1, 'the hosted Add tab subscribes to the Pro switch');
+  const n0 = s.renders.length;
+  if (s.subs[0]) s.subs[0](true);
+  ok(s.renders.length === n0 + 1 && s.renders[s.renders.length - 1] === 8, '…and repaints on it, so the run line follows the LIVE switch (re-audit item 2)', s.renders.join());
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§J shared/listbox.js opens ON a named row (activeValue; re-audit item 2)');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const LB = readFileSync(join(ROOT, 'src/public/next/shared/listbox.js'), 'utf8').replace(/\nexport function /g, '\nfunction ');
+  // A small DOM: enough elements for mountListbox's open() to build, place and
+  // mark its menu. Rows are parsed out of the menu's own markup.
+  function fakeEl(tag) {
+    const e = {
+      tagName: tag, id: '', attrs: {}, dataset: {}, style: {}, children: [], handlers: {}, isConnected: true,
+      scrollTop: 0, scrollHeight: 100, clientHeight: 100, offsetTop: 0, offsetHeight: 20, offsetWidth: 100,
+      classList: { s: new Set(), add(c) { this.s.add(c); }, remove(c) { this.s.delete(c); }, contains(c) { return this.s.has(c); }, toggle(c, on) { if (on === undefined ? !this.s.has(c) : on) this.s.add(c); else this.s.delete(c); } },
+      setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); },
+      getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
+      removeAttribute(k) { delete this.attrs[k]; },
+      addEventListener(t, fn) { (this.handlers[t] = this.handlers[t] || []).push(fn); },
+      removeEventListener() {},
+      getBoundingClientRect: () => ({ top: 10, bottom: 30, left: 10, right: 110, width: 100, height: 20 }),
+      contains(x) { return x === this || this.children.includes(x); },
+      remove() { this.isConnected = false; },
+      focus() {},
+      querySelector(sel) {
+        if (sel.startsWith('#')) return this.children.find((c) => c.id === sel.slice(1)) || null;
+        if (sel === '.lb-opt.is-active') return this.children.find((c) => c.classList.contains('is-active')) || null;
+        return null;
+      },
+      querySelectorAll() { return []; },
+    };
+    Object.defineProperty(e, 'innerHTML', { set(h) {
+      e.children = [...String(h).matchAll(/<div class="lb-opt[^"]*" id="([^"]+)"/g)].map((m) => { const r = fakeEl('div'); r.id = m[1]; r.classList.add('lb-opt'); return r; });
+    } });
+    return e;
+  }
+  const doc = { body: fakeEl('body'), activeElement: null };
+  const trig = fakeEl('button'); trig.id = 'cols'; trig.dataset.lbTrigger = 'cols';
+  doc.getElementById = (id) => (id === 'cols' ? trig : null);
+  doc.createElement = (t) => fakeEl(t);
+  doc.body.appendChild = (m) => { doc.body.children.push(m); };
+  doc.contains = () => true;
+  doc.addEventListener = () => {}; doc.removeEventListener = () => {};
+  const mount = new Function('document', 'window', 'CSS', 'requestAnimationFrame', 'cancelAnimationFrame', 'icon', 'escapeHtml', `
+    let openInstance = null; let uid = 0; const TYPEAHEAD_MS = 800;
+    ${extract(LB, 'normaliseOptions')}
+    ${extract(LB, 'findOption')}
+    ${extract(LB, 'triggerLabelFor')}
+    ${extract(LB, 'optionRowHtml')}
+    ${extract(LB, 'menuHtml')}
+    ${extract(LB, 'mountListbox')}
+    return mountListbox;
+  `)(doc, { innerHeight: 800, innerWidth: 1200 }, { escape: (s) => s }, () => 1, () => {}, () => '',
+    (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+  const opts = ['type', 'path', 'linksIn', 'size'].map((v) => ({ value: v, label: v, action: true }));
+  const api = mount({ id: 'cols', options: opts, actionValues: opts.map((o) => o.value) });
+  ok(!!api, 'setup: the real mountListbox mounted on a fake trigger');
+  api.open();
+  ok(trig.getAttribute('aria-activedescendant') === 'cols-opt-0', 'open() with no row named starts on the first row', trig.getAttribute('aria-activedescendant'));
+  api.close({ focusTrigger: false });
+  api.open({ activeValue: 'linksIn' });
+  ok(trig.getAttribute('aria-activedescendant') === 'cols-opt-2', 'open({activeValue}) starts ON that row — Columns keeps the keyboard user\'s place (re-audit item 2)', trig.getAttribute('aria-activedescendant'));
+  api.close({ focusTrigger: false });
+  api.open({ activeValue: 'no-such-row' });
+  ok(trig.getAttribute('aria-activedescendant') === 'cols-opt-0', 'CONTROL: an unknown row falls back to the first');
+  api.close({ focusTrigger: false });
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

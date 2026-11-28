@@ -1389,10 +1389,11 @@ to hover and wait to find out what something is:
 There is **no dividing line** any more. Three places do not need grouping, and the old line said
 "everything below this is advanced" about a screen half this app's users came for.
 
-**Ingest and Shared Brain left the rail and did not leave the app.** Both are now **sections of
-the domain page** — the page that already describes the domain they act on — and each still has
-its own full-page view, one press from its section, and still restores if it was the screen you
-last had open. See [§7b](#7b-the-three-places--ask-knowledge-context).
+**Ingest and Shared Brain left the rail and did not leave the app.** Both are now **tabs of
+the domain page** (**Add** and **Shared Brain**) — the page that already describes the domain they
+act on. The full-page Shared Brain view is one press from its tab (**Open Shared Brain**); the
+full-page Ingest view has no button any more, and still restores if it was the screen you last had
+open. See [§7b](#7b-the-three-places--ask-knowledge-context).
 
 Then, at the **bottom of the rail**, separated by a gap:
 
@@ -1491,12 +1492,12 @@ including the largest.
 **Wiki Health** lives **inside a domain**. Open **Domains**, pick a domain, and the **Wiki health** panel is the **Health** tab of that domain's page — because a health problem is always a problem with one specific wiki, not with the app. See [§17](#17-wiki-health).
 
 **Ingest** lives inside a domain too, as of v3.64.0 — the **Add** tab of the domain page (the **Ingest** section until v4.4.0),
-where the files land. It is the same panel, not a copy of it, and the full-page Ingest view is
-still there behind the section's own door and still opens if it was the last screen you used.
+where the files land. It is the same panel, not a copy of it. The full-page Ingest view has no
+button any more; it still opens if it was the last screen you used.
 
-**Shared Brain** is the same shape: the **Shared Brain** section of each domain page shows the
+**Shared Brain** is the same shape: the **Shared Brain** tab of each domain page shows the
 connections *that* domain contributes to, and its full view — the only place you turn the feature
-on, join a cohort or set one up — is one press away. See [§7b](#7b-the-three-places--ask-knowledge-context).
+on, join a cohort or set one up — is one press away (**Open Shared Brain**). See [§7b](#7b-the-three-places--ask-knowledge-context).
 
 ### How help works in the app
 
@@ -1596,11 +1597,11 @@ If you used The Curator before this release, this is the whole map:
 | The old tab | Where it is now |
 |---|---|
 | **Chat** | **Chat** in the rail, first. Picking a domain is the composer's **Domain** pill (v3.72.0; was a **DOMAINS** pill row above the thread, v3.64.1 → v3.71.x), not a dropdown, and the conversation list now spans every domain at once rather than one domain at a time — see [The chat interface](#the-chat-interface). It is no longer the screen the app opens on — see [Which screen you land on](#which-screen-you-land-on). |
-| **Ingest** | Gone as a rail destination since v3.64.0. It is the **Add** tab of each domain's page in **Domains** (v4.4.0; the **Ingest** section before it) — the same panel, on the page that names where the file will land. The full-page view is still there, one press from the section. |
+| **Ingest** | Gone as a rail destination since v3.64.0. It is the **Add** tab of each domain's page in **Domains** (v4.4.0; the **Ingest** section before it) — the same panel, on the page that names where the file will land. The full-page view has no button any more; it opens only if it was the last screen you used. |
 | **Wiki** | Gone as a destination. Open pages from the **Pages** tab of any domain's page in **Domains**, or by clicking a citation in chat. |
 | **Health** | Gone as a destination. It's the **Wiki health** panel inside each domain in **Domains**. |
 | **Domains** | **Domains** in the rail. Now the hub, and since v3.64.0 the host of everything that acts on one domain: overview, ingest, pages, projects, Shared Brain and wiki health. |
-| **Shared Brain** | Gone as a rail destination since v3.64.0. Each domain page carries a **Shared Brain** section for the connections *that* domain contributes to; the full view — where you enable the feature, join a cohort or set one up — is one press away. |
+| **Shared Brain** | Gone as a rail destination since v3.64.0. Each domain page carries a **Shared Brain** tab for the connections *that* domain contributes to; the full view — where you enable the feature, join a cohort or set one up — is one press away (**Open Shared Brain**). |
 | **Sync** | **Sync**, in the rail *footer*. |
 | **Settings** | **Settings**, in the rail *footer*. |
 
@@ -2680,8 +2681,9 @@ already names that domain. And the dividing line — the one that said *everythi
 advanced half* — was pointing at **Context** (now **Projects**), which is the whole reason half this app's users
 installed it.
 
-**Nothing was removed.** Both full-page views still exist, still restore if one of them is where
-you left off, and are each one press from their section.
+**Nothing was removed.** Both full-page views still exist and still restore if one of them is
+where you left off. The Shared Brain view is one press from its tab (**Open Shared Brain**); the
+Ingest view has no button on the page any more — the **Add** tab is the same panel.
 
 ### One panel, two hosts
 
@@ -2713,7 +2715,7 @@ agree. They now do, everywhere: one component per kind of content, not per scree
 
 | Component | Answers | Where you meet it |
 |---|---|---|
-| **The overview card** | *What does this hold, and where do I go?* | The top of Domains, and Pro's tile strip on a project — identical tile size, identical 22px figures |
+| **The overview card** | *What does this hold, and where do I go?* | In **Pro**: the top of Domains, a domain page's figure strip, and the tile strip on a project — identical tile size, identical 22px figures (Simple has the status sentence instead) |
 | **A sidebar row** | *Which one am I on?* | The Domains, Projects and Settings sidebars — one identity dot, name, figure, freshness mark, clock and age, and a last line, with the current one shown as a filled row |
 | **A fold row** | *What is inside, without opening it?* | Every collapsible section in the app — a title on the left, a one-line summary on the right, a chevron |
 | **The monitor** | *What is true right now?* | An MCP connection, an Agent connections count, a Sync status, a Wiki health scan — a recessed, monospace panel with its state as a coloured word, and any warning inside it always visible, never behind the chevron |
@@ -2801,7 +2803,7 @@ Shared Brain page.
 
 The two first-run doors are unchanged. *Build a second brain* still walks you through an API key,
 a domain and a first source — its third step's button now reads **Open Domains** and opens the
-**Ingest** section for you, rather than sending you to a view that is no longer in the rail.
+domain's **Add** tab for you, rather than sending you to a view that is no longer in the rail.
 *Give your agents memory* still walks domain → project → bridge → API key, with the key marked
 optional, because the context layer and the MCP bridge do not need one.
 
@@ -3011,12 +3013,12 @@ If the figures matter, ingest that source with the stronger model (see [§16b](#
 
 ### How to ingest
 
-![The Ingest section of the Early Computing demo domain with a two-file batch staged. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The section heads 'Batch ingest — 2 files' over '1.5 KB total · Gemini · Flash Lite 2.5', a Domain picker, a dashed drop zone reading Drop more files here, and WILL BE INGESTED (LARGEST FIRST) listing manchester-baby.md (875 B) and the-z3.md (615 B), each with a remove cross. A card reads Estimated cost ≈$0.0019, sized against this wiki's real page list, and Estimated tokens 5,192 in / 3,334 out · 2 AI calls, with the line 'Runs on Flash Lite 2.5 · ≈9k tokens · ≈$0.0019 · Change model' and a 'How this range was worked out' info mark. Under it an optional Budget cap field reading No cap, an unticked 'Overwrite existing pages for files already ingested' box, and three buttons: a violet-tinted Start batch, Add more files and Clear all.](images/curator-ingest.png)
+![The Ingest panel of the Early Computing demo domain (the panel the Add tab hosts) with a two-file batch staged. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The section heads 'Batch ingest — 2 files' over '1.5 KB total · Gemini · Flash Lite 2.5', a Domain picker, a dashed drop zone reading Drop more files here, and WILL BE INGESTED (LARGEST FIRST) listing manchester-baby.md (875 B) and the-z3.md (615 B), each with a remove cross. A card reads Estimated cost ≈$0.0019, sized against this wiki's real page list, and Estimated tokens 5,192 in / 3,334 out · 2 AI calls, with the line 'Runs on Flash Lite 2.5 · ≈9k tokens · ≈$0.0019 · Change model' and a 'How this range was worked out' info mark. Under it an optional Budget cap field reading No cap, an unticked 'Overwrite existing pages for files already ingested' box, and three buttons: a violet-tinted Start batch, Add more files and Clear all.](images/curator-ingest.png)
 
-*The batch confirm gate, in the two-column shape it takes when the column is wide enough — here as the Ingest section of a domain page. **Left is what you are about to spend on** — destination, drop zone, the file list. **Right is the decision** — the cost, the budget cap, the overwrite switch and the actions. The three buttons at the foot are the [button family](#buttons--what-the-look-tells-you) in one row: **Start batch** is tinted because it spends money, **Add more files** is an ordinary action, and **Clear all** is reversible. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
+*The batch confirm gate, in the two-column shape it takes when the column is wide enough — here as the Add tab of a domain page. **Left is what you are about to spend on** — destination, drop zone, the file list. **Right is the decision** — the cost, the budget cap, the overwrite switch and the actions. The three buttons at the foot are the [button family](#buttons--what-the-look-tells-you) in one row: **Start batch** is tinted because it spends money, **Add more files** is an ordinary action, and **Clear all** is reversible. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
 
-1. Open **Domains**, pick your destination domain, and open its **Ingest** section (or the full-page **Ingest** view, if that is where you left off)
-2. Confirm the **destination domain**. In the section it is the domain whose page you are on; in the full-page view it comes from the picker or the **destination list** in the panel beside the rail
+1. Open **Domains**, pick your destination domain, and open its **Add** tab (or the full-page **Ingest** view, if that is where you left off)
+2. Confirm the **destination domain**. On the Add tab it is the domain whose page you are on; in the full-page view it comes from the picker or the **destination list** in the panel beside the rail
 3. Drag your file onto the drop zone — *"Drop a source here / or browse your files"*, with *"2 or more files at once starts a batch"* underneath — or click **browse your files** to pick one. Changed your mind? A **×** beside the file name removes it before you ingest, so you can pick a different one — including the same file again — without reloading the page.
 4. Click **Ingest**
 5. Wait. A progress bar names the current step ("AI is analyzing the document…") with a percentage and a running timer beside it. This usually takes **15–60 seconds** depending on the document length. Do not close the browser or refresh the page. See *Understanding the progress bar* below if it looks like it's stuck.
@@ -3436,7 +3438,7 @@ Asking **Chat** why is not useful: Chat reads your wiki's pages and the domain's
 
 **How to re-ingest a single source:**
 
-1. Open the same domain's **Ingest** section in **Domains**
+1. Open the same domain's **Add** tab in **Domains**
 2. Drop in the same file again (or browse to it) and click **Ingest**
 3. The Curator recognises it and stops before spending anything: *"**&lt;filename&gt;** has already been ingested into this domain."*, followed by what a press would do (the table above)
 4. Press the button it offers, or **Cancel** to back out. When nothing can change there is no button to spend with, only **OK**
@@ -4083,8 +4085,8 @@ The top of the page is the same in both layouts:
 - **one status sentence**, from real state: *"23 pages from 4 sources. Last added 2 weeks ago. 9
   things to look at."* A domain Health has not checked yet says *"Health not checked yet."*; a
   count from a check made before the wiki last changed ends *"… at the last check."*; a mirror says
-  it is a read-only Shared Brain mirror and nothing about things to look at (Health does not check
-  a mirror);
+  it is a read-only Shared Brain mirror, and what Health found there, as any domain (its fixes
+  belong in your own contributing domain);
 - **Ask this domain**, which opens Chat already scoped here;
 - **···**, a menu with **Rename…** and **Delete…** (their confirmations are
   [below](#creating-renaming-deleting)). In Simple it also holds **New project…** while the domain
@@ -4177,7 +4179,7 @@ The domain's **Wiki health**, in its tab and unchanged: the three lanes (**Free 
 decision**, **AI help**), every AI button wearing its cost, the review desk and **Recent changes**
 with its 30-day undo. See [§17](#17-wiki-health). The tab's badge is the number of things to look
 at from the last check on this computer. Health is the same in both layouts, and its outcomes are
-shown at the top of the page, above the tabs, so no tab can hide one.
+shown under the tab strip, above the panel, so no tab can hide one.
 
 ### Shared Brain
 
@@ -4239,15 +4241,13 @@ instructions** itself; they are steps of the flow now, and every project row abo
 the domain itself, which is where a domain's state lives when you have not made any other project,
 and where it lived before v3.48.0. Its folder **is** the domain's state root, so renaming it would
 sweep every other project in that domain into the new name, and deleting it would take all of them
-with it. Its row therefore **does not offer those two buttons at all**, and says why — *"the
-domain's own project — it cannot be renamed or deleted"* — rather than offering a control whose
-only possible outcome is a refusal. **Copy marker line**, **Copy agent instructions** and **Edit brief** work on it
-as on any other. You can still empty it: delete or move the work-streams inside it.
+with it. Its controls (under **Manage**) therefore **do not offer those two buttons at all**, and say why —
+*"The domain’s own project cannot be renamed or deleted."* — rather than offering a control whose
+only possible outcome is a refusal. **Copy marker line** and **Copy agent instructions** work on it
+as on any other, and its brief is edited in **Projects**, as every project's is. You can still empty it: delete or move the work-streams inside it.
 
 *New in v3.58.0:* each copy control carries its own **ⓘ** — what it copies, where to paste it, and
-what happens then — and the section's own **ⓘ**, beside the PROJECTS IN THIS DOMAIN heading, now
-explains what a project is *and* what those two buttons are for. The one-line sentence that used to sit
-between the heading and the list is gone; the mark carries it.
+what happens then — and an **ⓘ** explains what a project is *and* what those two buttons are for.
 
 A domain that had agent memory before v3.48.0 shows **one** project, named after the domain
 itself. Nothing was moved to produce that, and nothing ever will be: that is where a domain's own
@@ -4416,7 +4416,7 @@ If you already had wiki pages before this update, those older files do not yet h
 
 **To update existing pages, simply re-ingest the same source file:**
 
-1. Open **Domains**, pick the domain, and open its **Ingest** section
+1. Open **Domains**, pick the domain, and open its **Add** tab
 2. Drop the same original document in again (PDF, txt, etc.)
 3. The app detects it has been ingested before and tells you what a press would do. An unchanged file read by the same model has nothing to add, and costs nothing; a changed file, or another model, adds to the existing pages rather than duplicating them
 
@@ -6430,7 +6430,7 @@ Here is the recommended way to use The Curator day-to-day:
 
 1. Save the article/chapter/notes as a `.txt` or `.pdf` file
 2. Open The Curator (the Mac app, or click the Dock icon / go to `http://localhost:3333`)
-3. Open **Domains**, click the right domain, open its **Ingest** section, drop the file in, click **Ingest**
+3. Open **Domains**, click the right domain, open its **Add** tab, drop the file in, click **Ingest**
 4. In Obsidian, press `Cmd/Ctrl + R` to see the new pages appear in the graph
 
 ### When you want to recall something
@@ -6663,7 +6663,7 @@ Two completely different concepts that beginners often confuse. Get this right a
 
 ### Getting started
 
-**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (v4.4.0 — Simple draws it once the domain is in a cohort, and **··· › Join a Shared Brain…** starts a join; Pro always draws it). The full view is one press from that section's own door, and it is still where you enable the feature, join a cohort or set one up. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.) On a fresh install the view says *"Shared Brain is off on this install"* — click **Enable Shared Brain (beta)**.
+**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (v4.4.0 — Simple draws it once the domain is in a cohort, and **··· › Join a Shared Brain…** starts a join; Pro always draws it). The full view is one press from that tab's own door (**Open Shared Brain**), and it is still where you enable the feature, join a cohort or set one up. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.) On a fresh install the view says *"Shared Brain is off on this install"* — click **Enable Shared Brain (beta)**.
 
 Turning it on connects you to nothing. It only unlocks the view; nothing leaves your machine until you configure a brain and push a domain to it. Once enabled you choose your path:
 
@@ -6674,7 +6674,7 @@ Turning it on connects you to nothing. It only unlocks the view; nothing leaves 
 
 ![The Shared Brain view, enabled but with nothing connected. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The sidebar reads Shared Brain with a beta pill over 'No Shared Brains connected yet.' The main column reads YOUR TEAM'S BRAIN over the title Shared Brain and offers two cards side by side: 'I have an invite token — From my cohort, team, or research group.' with a filled Join button, and 'I'm starting a new Shared Brain — Set one up for my cohort or team.' with an outlined Set up button.](images/curator-shared-brain.png)
 
-*The choice, and nothing else — one press from a domain page's SHARED BRAIN section. This is what it looks like once Shared Brain is enabled and before you have joined or created anything — enabling it connects you to nothing, and the screen shows that by having nothing on it. The two cards sit **side by side** on a wide column and stack on a narrow one (v3.55.0). **Join is the filled button and Set up is outlined**, and that is an argument rather than a ranking: neither commits anything, but a reader holding an invite token is here to paste it, while starting a cohort of your own is a branch you take deliberately. One filled button per card or panel is the app's [button rule](#buttons--what-the-look-tells-you).*
+*The choice, and nothing else — one press from a domain page's **Shared Brain** tab. This is what it looks like once Shared Brain is enabled and before you have joined or created anything — enabling it connects you to nothing, and the screen shows that by having nothing on it. The two cards sit **side by side** on a wide column and stack on a narrow one (v3.55.0). **Join is the filled button and Set up is outlined**, and that is an argument rather than a ranking: neither commits anything, but a reader holding an invite token is here to paste it, while starting a cohort of your own is a branch you take deliberately. One filled button per card or panel is the app's [button rule](#buttons--what-the-look-tells-you).*
 
 > **v3.6.1 — invite tokens are GitHub-only, and a non-GitHub one is now refused at step 1.** Joining a Shared Brain works by accepting an invitation to a GitHub repository and creating a Personal Access Token, so only a GitHub-backed brain can issue an invite. A token describing any other storage backend is rejected on paste, with an explanation — previously it was accepted and you were walked all the way to the final step, **creating a real PAT on github.com along the way**, before saving failed with an internal message that read like the app was broken. (The non-GitHub backends still exist for cohort simulation; they are configured directly, not via an invite.)
 

@@ -2808,6 +2808,9 @@ function openLifecycle(mode, domain) {
     };
   }
   render(myMountToken);
+  // New domain's form takes focus in its Name field, as Rename's does
+  // (v4.4.0 re-audit, item 3: the sidebar's New domain left it on <body>).
+  if (mode === 'create') focusId('dm-lc-name', { scroll: true });
   if (mode === 'delete') {
     const token = myMountToken;
     const slug = domain.slug;
@@ -4218,7 +4221,7 @@ function domainPageItems(domain, readonly) {
     opened,
     counts: {
       pages: typeof domain.pageCount === 'number' ? domain.pageCount : null,
-      toLookAt: readonly ? null : healthCountFor(domain).n,
+      toLookAt: healthCountFor(domain).n,
       projects: ready ? p.rows.length : null,
     },
   });
@@ -4260,7 +4263,7 @@ function domainHeaderHtml(domain, readonly, items, tab) {
     identityDot: identitySlotClass(domain.identitySlot),
     sentence: domainStatusSentence({
       pages, sources: counts.summaries, lastAdded: domain.lastIngestDate,
-      toLookAt: readonly ? null : h.n, stale: h.stale, mirror: readonly,
+      toLookAt: h.n, stale: h.stale, mirror: readonly,
     }, now),
     menuHtml: renderListboxHtml(domainMenuCfg(domain, readonly, items)),
     tiles: domainTiles({
@@ -4393,17 +4396,27 @@ function activeFiles() {
  * paint, so a second, nested paint is not asked for.
  */
 async function loadFiles(slug, token, opts) {
-  state.files = { slug, loading: true, error: null, listing: null };
+  const entry = { slug, loading: true, error: null, listing: null };
+  state.files = entry;
   if (!opts || opts.paint !== false) render(token);
+  // A read that lands after its mount was left (the user went to Chat and
+  // came back) drops its own entry rather than leave it "being read" for
+  // ever: the next paint with Files shown reads the list again
+  // (v4.4.0 re-audit, item 1: "Reading the files…" never recovered).
+  const dropIfStale = () => {
+    if (isCurrentMount(token)) return false;
+    if (state.files === entry) state.files = null;
+    return true;
+  };
   try {
     const listing = await fetchJSON('/api/wiki/' + encodeURIComponent(slug) + '/files');
-    if (!isCurrentMount(token)) return;
+    if (dropIfStale()) return;
     const f = activeFiles();
     if (!f || f.slug !== slug) return;
     f.listing = listing;
     f.loading = false;
   } catch (err) {
-    if (!isCurrentMount(token)) return;
+    if (dropIfStale()) return;
     const f = activeFiles();
     if (!f || f.slug !== slug) return;
     f.loading = false;
@@ -4422,6 +4435,53 @@ async function loadFiles(slug, token, opts) {
 function ensureFilesShown(token, tab) {
   if (tab !== 'files' || !isPro() || !state.activeSlug || activeFiles()) return;
   loadFiles(state.activeSlug, token, { paint: false }).catch(reportAsyncActionFailure);
+}
+
+/**
+ * A Columns pick: show or hide that column, remember it, repaint, and keep
+ * the menu open for the next pick ON the row just chosen (minor 4: it closed
+ * after each pick). Named, not inline, so scripts/test-domain-behaviour.js
+ * drives it.
+ */
+function onColumnsPick(token, v) {
+  const hidden = new Set(state.pagesHidden || []);
+  if (hidden.has(v)) hidden.delete(v); else hidden.add(v);
+  state.pagesHidden = [...hidden];
+  try { localStorage.setItem('curator-domain-columns-v1', JSON.stringify(state.pagesHidden)); } catch { /* the app forgets */ }
+  render(token);
+  focusId('dm-cols');
+  // Reopened after this click has finished bubbling, so the click cannot
+  // count as one outside the new menu.
+  setTimeout(() => reopenColumns(token, v), 0);
+}
+
+/**
+ * Reopen Columns on row `v` — only while Pages is still the shown tab and
+ * its trigger is VISIBLE: a trigger merely in the document may sit in a
+ * hidden panel, and the menu (a <body> child) would then open over another
+ * tab (v4.4.0 re-audit, item 4: a pick followed at once by a tab press).
+ */
+function reopenColumns(token, v) {
+  if (!isCurrentMount(token) || !colsListbox || !isPro()) return false;
+  if (domainTabFor(currentItemsForFocus()) !== 'pages') return false;
+  const t = colsListbox.trigger;
+  if (!t || t.isConnected === false) return false;
+  if (typeof document !== 'undefined' && document.contains && !document.contains(t)) return false;
+  if (typeof t.getClientRects === 'function' && t.getClientRects().length === 0) return false;
+  if (typeof t.closest === 'function' && t.closest('[hidden]')) return false;
+  colsListbox.open({ activeValue: v });
+  return true;
+}
+
+/**
+ * Files › Try again. The paint that says "Reading the files…" removes the
+ * button that was pressed, so focus goes to the Files tab rather than to
+ * <body> (v4.4.0 re-audit, item 3); a control the user moved to is left.
+ */
+function retryFiles(token) {
+  if (!state.activeSlug) return;
+  loadFiles(state.activeSlug, token).catch(reportAsyncActionFailure);
+  focusOffBody(['[data-dm-act="files-retry"]']);
 }
 
 function filesPanelHtml(active) {
@@ -4670,22 +4730,7 @@ function wireDomainPage(domain, readonly, token) {
       }
     });
     const cols = columnsCfg();
-    cols.onChange = (v) => {
-      const hidden = new Set(state.pagesHidden || []);
-      if (hidden.has(v)) hidden.delete(v); else hidden.add(v);
-      state.pagesHidden = [...hidden];
-      try { localStorage.setItem('curator-domain-columns-v1', JSON.stringify(state.pagesHidden)); } catch { /* the app forgets */ }
-      render(token);
-      focusId('dm-cols');
-      // The menu stays open for the next pick, on the row just chosen (minor
-      // 4: it closed after each pick). Reopened after this click has finished
-      // bubbling, so the click cannot count as one outside the new menu.
-      setTimeout(() => {
-        if (!isCurrentMount(token) || !colsListbox || !isPro()) return;
-        if (typeof document !== 'undefined' && document.contains && !document.contains(colsListbox.trigger)) return;
-        colsListbox.open({ activeValue: v });
-      }, 0);
-    };
+    cols.onChange = (v) => onColumnsPick(token, v);
     const api = mountListbox(cols);
     if (api) colsListbox = api;
   }
@@ -4702,7 +4747,7 @@ function wireDomainPage(domain, readonly, token) {
     });
     files.addEventListener('click', (e) => {
       const t = e.target && e.target.closest ? e.target.closest('[data-dm-act="files-retry"]') : null;
-      if (t && state.activeSlug) loadFiles(state.activeSlug, token).catch(reportAsyncActionFailure);
+      if (t && state.activeSlug) retryFiles(token);
     });
   }
   const projects = document.querySelector('[data-dm-panel="projects"]');
@@ -5965,6 +6010,9 @@ function openProjectLifecycle(mode, project) {
   state.copied = null;
   state.projectLc = freshProjectLifecycle(mode, project);
   render(myMountToken);
+  // The form takes focus in its name field, as Rename's does: the press that
+  // opened it repainted its own button away (v4.4.0 re-audit, item 3).
+  if (mode === 'create' || mode === 'rename') focusId('dm-proj-name', { scroll: true });
 }
 
 function closeProjectLifecycle() {
@@ -10407,6 +10455,10 @@ registerView('domains', {
       state.lifecycle = null;
       state.lifecycleOutcome = null;   // v3.73.0 — a finished outcome is stale news on re-entry
       state.busyKey = null;
+      // A Files list still being read belongs to this mount: its answer is
+      // dropped (loadFiles' stale check), so the entry goes too, or the next
+      // mount would find it "being read" and never read it (re-audit item 1).
+      if (state.files && state.files.loading) state.files = null;
       // Same two reasons the fields above are cleared. `kbBusy` would
       // otherwise leave both folder buttons disabled on the next mount
       // because a picker was open when the user navigated away, and

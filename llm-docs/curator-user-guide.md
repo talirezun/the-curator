@@ -173,7 +173,7 @@ A small **Getting started** panel appears in the corner and asks which of two th
 |---|---|
 | Add an AI key | Opens **Settings → Providers & keys**, where the key fields are (since version 4.1.2; before, it opened Settings → General). Needed for ingest and chat; project context and the bridge work without one. |
 | Point at a wiki, or start one | Opens **Domains**. Choose the folder your knowledge base already lives in, or create a domain — one subject area with its own wiki. |
-| Ingest your first source | Opens **Domains**, on the **Ingest** section. Drop in a PDF, Markdown or text file. |
+| Ingest your first source | Opens **Domains**, on the domain's **Add** tab. Drop in a PDF, Markdown or text file. |
 
 **Give your agents memory** — your agents read and write project context, and no AI key is needed:
 
@@ -288,7 +288,7 @@ Since version 4.2.0 the app has one switch, **Pro**, on the rail directly above 
 
 **When guiding someone through a screen, first ask whether Pro is on** (the Pro switch at the bottom of the left rail, or Settings → General). If they cannot find a control marked (Pro), tell them to turn Pro on; it changes nothing the app does.
 
-**Ingest and Shared Brain left the rail in version 3.64.0 and did not leave the app.** Each acts on exactly one domain, so each is now a tab of that domain's page (Add and Shared Brain; sections before 4.4.0) — and each still has its own full-page view, one press away, still reachable and still restored if it is where you left off. It is one panel with two hosts, not two copies, so a batch you start in one is live in the other.
+**Ingest and Shared Brain left the rail in version 3.64.0 and did not leave the app.** Each acts on exactly one domain, so each is now a tab of that domain's page (Add and Shared Brain; sections before 4.4.0) — and each still has its own full-page view, restored if it is where you left off. Shared Brain's is one press from its tab (**Open Shared Brain**); Ingest's has no button any more. It is one panel with two hosts, not two copies, so a batch you start in one is live in the other.
 
 The first time you open The Curator it lands on **Domains**. After that it opens wherever you left off, remembered per browser. Two exceptions: a screen that failed to load last time is not restored, and a screen an update has removed or renamed is ignored. You get Domains in both cases.
 
@@ -321,7 +321,7 @@ Since version 4.4.0 a domain's page is one page with **tabs**, laid out like a p
 | **Shared Brain** | Only when the domain is in one | Always |
 | **Files** | — | (Pro) read-only: the schema `CLAUDE.md`, `wiki/index.md`, `wiki/log.md`, the originals in `raw/`, other notes; original sources are not synced |
 
-(Pro) also adds six tiles under the sentence: Pages · Entities · Concepts · Summaries · Sources · Size (Size is the listed page files, not the whole folder). Simple ends with one quiet line naming what Pro adds and **Turn on Pro ›**. Every row opens in the right-side reader. Every warning, cost and outcome is in both layouts; Health's outcomes sit above the tabs. The last tab is remembered; a Pro-only tab falls back to the first tab with Pro off. On a large domain 150 rows are drawn at a time, with **Show 150 more**; a line under the list says when `.md` files outside the three page folders are not listed.
+(Pro) also adds six tiles under the sentence: Pages · Entities · Concepts · Summaries · Sources · Size (Size is the listed page files, not the whole folder). Simple ends with one quiet line naming what Pro adds and **Turn on Pro ›**. Every row opens in the right-side reader. Every warning, cost and outcome is in both layouts; Health's outcomes sit under the tab strip, above the panel. The last tab is remembered; a Pro-only tab falls back to the first tab with Pro off. On a large domain 150 rows are drawn at a time, with **Show 150 more**; a line under the list says when `.md` files outside the three page folders are not listed.
 
 ## What is a domain, and how do I create one?
 
@@ -377,7 +377,7 @@ Save `.txt` and `.md` files as UTF-8. A file saved in another encoding (an older
 
 ## How do I ingest a document?
 
-1. Click **Domains** in the rail, pick your destination domain, and open its **Ingest** section. (The full-page Ingest view is still there, one press from the section, and opens on its own if it is where you last left off.)
+1. Click **Domains** in the rail, pick your destination domain, and open its **Add** tab. (The full-page Ingest view has no button any more; it opens on its own only if it is where you last left off.)
 2. Confirm the destination domain. In the section it is the domain whose page you are on; in the full-page view it comes from the picker above the drop zone or from the destination list in the panel beside it. That list shows one row per domain with its page count and when it was last written to — "last write" rather than "last ingest", because compiling a conversation writes to a domain too.
 3. Drag your file onto the drop zone, which reads **"Drop a source here"**, **"or browse your files"**, **"Accepts .txt · .md · .pdf"**, with **"2 or more files at once starts a batch"** underneath. Or click **browse your files**. A cross beside the file name removes it before you ingest.
 4. Click **Ingest**. Since version 3.67.0, once a file is picked, a line under Ingest says what it will run on and roughly what it will cost — nothing is uploaded until you press Ingest.

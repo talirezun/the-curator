@@ -141,10 +141,12 @@ export function domainStatusSentence(o, now = Date.now()) {
     const age = d.lastAdded ? dayAge(d.lastAdded, now) : null;
     if (age && !d.mirror) parts.push('Last added ' + age + '.');
   }
-  // A mirror is not checked by Health (it cannot be fixed here), so it says
-  // nothing about things to look at — never a made-up "Nothing to look at."
-  // (v4.4.0 audit, minor 2).
-  if (pages !== null && pages > 0 && !d.mirror) {
+  // A mirror is checked by Health like any domain (its Health tab lists what
+  // it finds; the fixes belong in the contributing domain), so its sentence
+  // says what that check found, from the same count — never a made-up
+  // "Nothing to look at." when it was not checked (v4.4.0 re-audit, item 5:
+  // a mirror with three issues said nothing here while its tab said three).
+  if (pages !== null && pages > 0) {
     const n = num(d.toLookAt);
     if (n === null) parts.push('Health not checked yet.');
     else if (n === 0) parts.push(d.stale ? 'Nothing to look at at the last check.' : 'Nothing to look at.');

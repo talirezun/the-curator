@@ -24,7 +24,7 @@
  * Proven by mutation (see the release row): wrapping setup-step.js's to-fix
  * notes in data-detail="pro" turns §2 red by both rules.
  */
-import { proGuardFaults, parityFaults, protectedTexts } from './test-helpers/pro-guard.js';
+import { proGuardFaults, parityFaults, protectedTexts, protectedReason } from './test-helpers/pro-guard.js';
 
 let passed = 0, failed = 0;
 function ok(cond, label, detail) {
@@ -183,6 +183,15 @@ section('§4 the "PRO" mark and hairline land only on Pro-only detail, so never 
   const hair = /(html\[data-pro="on"\] \[data-detail="pro"\][^{]*)\{[^}]*background-image:\s*var\(--pro-hair\)/.exec(css);
   ok(!!hair, 'the left hairline is drawn on data-detail="pro" elements only');
 }
+
+// v4.4.0 re-audit item 2: a REFUSAL is protected by its class's last word
+// (the Domain page's lifecycle refusal, a project form's, any `*-refusal`),
+// not only by the list — removing `refusal` from the meaning rule is red here.
+console.log('\n§ refusal is protected by meaning');
+for (const cls of ['dm-lc-refusal', 'dm-proj-refusal', 'kit-refusal']) {
+  ok(!!protectedReason({ tag: 'p', attrs: { class: cls } }), `class "${cls}" is protected (a refusal is never Pro-only)`);
+}
+ok(!protectedReason({ tag: 'p', attrs: { class: 'dm-refusals-list' } }), 'CONTROL: the rule reads the LAST word (a "refusals-list" is not one)');
 
 P.__resetPro();
 console.log(`\n${passed} passed, ${failed} failed`);
