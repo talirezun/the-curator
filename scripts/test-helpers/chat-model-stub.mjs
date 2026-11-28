@@ -1,0 +1,85 @@
+// Preloaded into the server by scripts/e2e-chat.mjs (`node --import`). Answers
+// the Gemini route LOCALLY with a canned chat answer — streamed (SSE) or not —
+// and refuses every other non-local host, so a browser suite can ask, stream,
+// and press every paid button with no provider call and no spend.
+//
+// The question picks the scenario (the user's message is the prompt's last
+// "[New message from user]" block):
+//   · contains "TRUNCATE" → the answer ends with finishReason MAX_TOKENS, so
+//     llm.js appends its cut-off note (graceful truncation).
+//   · contains "FALLBACK" → the requested (default) model answers 404 "not
+//     found", so the fallback chain serves the turn on its next rung.
+//   · contains "FAIL" → every model answers 500, so the turn fails (a provider
+//     error the view must show in full).
+//   · anything else → a short answer citing three demo pages.
+// Usage is reported (1,400 in / 120 out / 600 cached), so every answer has a
+// cost to show.
+import { appendFileSync } from 'node:fs';
+
+const realFetch = globalThis.fetch;
+const LOG = process.env.CHAT_STUB_LOG;
+const log = (o) => { if (LOG) appendFileSync(LOG, JSON.stringify(o) + '\n'); };
+
+const ANSWER = 'Two machines stand out. The **Analytical Engine** was designed to read its program from ' +
+  'punched cards [source: entities/analytical-engine.md] [source: concepts/punched-card.md], and ' +
+  '**ENIAC** computed with decimal counters at electronic speed [source: entities/eniac.md].';
+const USAGE = { promptTokenCount: 2000, candidatesTokenCount: 120, cachedContentTokenCount: 600, totalTokenCount: 2120 };
+
+function userAsk(body) {
+  const text = JSON.stringify(body.contents || '');
+  const i = text.lastIndexOf('[New message from user]');
+  return i === -1 ? text : text.slice(i, i + 600);
+}
+
+function frame(text, finishReason, withUsage) {
+  return 'data: ' + JSON.stringify({
+    candidates: [{ content: { role: 'model', parts: [{ text }] }, ...(finishReason ? { finishReason } : {}), index: 0 }],
+    ...(withUsage ? { usageMetadata: USAGE } : {}),
+  }) + '\r\n\r\n';
+}
+
+globalThis.fetch = async (url, opts) => {
+  const u = String(url && url.url ? url.url : url);
+  let host = '';
+  try { host = new URL(u).hostname; } catch { /* a relative URL */ }
+  if (host === 'localhost' || host === '127.0.0.1' || host === '') return realFetch(url, opts);
+  if (!u.includes('generativelanguage.googleapis.com')) { log({ blocked: u }); return new Response('{}', { status: 503 }); }
+  if (!/:(stream)?[gG]enerateContent/.test(u)) {
+    return new Response('{"models":[]}', { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+  const body = JSON.parse(opts && opts.body ? opts.body : '{}');
+  const ask = userAsk(body);
+  const model = (u.match(/models\/([^:]+):/) || [])[1] || '';
+  const streaming = u.includes(':streamGenerateContent');
+  log({ kind: 'chat', model, streaming, ask: ask.slice(0, 80) });
+  await new Promise((r) => setTimeout(r, Number(process.env.CHAT_STUB_LATENCY_MS || 400)));
+  if (/FAIL/.test(ask)) {
+    return new Response(JSON.stringify({ error: { code: 500, message: 'The stub provider is down (synthetic).', status: 'INTERNAL' } }),
+      { status: 500, headers: { 'content-type': 'application/json' } });
+  }
+  if (/FALLBACK/.test(ask) && model === (process.env.CHAT_STUB_DEFAULT_MODEL || 'gemini-3.5-flash-lite')) {
+    return new Response(JSON.stringify({ error: { code: 404, message: 'models/' + model + ' is not found (synthetic).', status: 'NOT_FOUND' } }),
+      { status: 404, headers: { 'content-type': 'application/json' } });
+  }
+  const truncate = /TRUNCATE/.test(ask);
+  const finish = truncate ? 'MAX_TOKENS' : 'STOP';
+  if (!streaming) {
+    return new Response(JSON.stringify({
+      candidates: [{ content: { role: 'model', parts: [{ text: ANSWER }] }, finishReason: finish, index: 0 }],
+      usageMetadata: USAGE,
+    }), { status: 200, headers: { 'content-type': 'application/json' } });
+  }
+  const parts = [ANSWER.slice(0, 60), ANSWER.slice(60, 160), ANSWER.slice(160)];
+  const enc = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      for (let i = 0; i < parts.length; i++) {
+        const last = i === parts.length - 1;
+        controller.enqueue(enc.encode(frame(parts[i], last ? finish : null, last)));
+        await new Promise((r) => setTimeout(r, Number(process.env.CHAT_STUB_CHUNK_MS || 250)));
+      }
+      controller.close();
+    },
+  });
+  return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+};

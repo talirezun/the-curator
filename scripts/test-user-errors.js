@@ -595,7 +595,7 @@ try {
       [/Try Sync now again/, 'Sync now'],
       [/Add key/, "'Add key'"],
       [/New chat/, ' New chat</button>'],
-      [/Compile to Wiki/, "'Compile to Wiki'"],
+      [/Save to wiki/, "'Save to wiki'"],
       // v3.99.2: Shared Brain's Replace token, on the connection's card.
       [/Replace token/, 'data-sb-action="token-replace-open">Replace token'],
     ];
@@ -796,7 +796,7 @@ try {
     const by = (surface) => toUserError(long, { area: 'ai', ...(surface ? { surface } : {}) }).error;
     ok('ai-too-long in ingest: split the source', /split the source into smaller files/.test(by('ingest')));
     ok('ai-too-long in chat: New chat, never "split the source"', /New chat/.test(by('chat')) && !/split the source/.test(by('chat')));
-    ok('ai-too-long in compile: Compile to Wiki, never "split the source"', /Compile to Wiki/.test(by('compile')) && !/split the source/.test(by('compile')));
+    ok('ai-too-long in compile: Save to wiki (v4.5.0; was Compile to Wiki), never "split the source"', /Save to wiki/.test(by('compile')) && !/split the source/.test(by('compile')));
     ok('ai-too-long with no surface (Health): only the model step', !/split the source|New chat|Compile/.test(by()) && /Providers & keys/.test(by()));
     ok('every ai-too-long wording still says not charged', ['ingest', 'chat', 'compile', undefined].every((s) => /not charged/.test(by(s))));
     // The middleware reads the surface from the path.

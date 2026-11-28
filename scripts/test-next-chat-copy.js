@@ -41,6 +41,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import './test-helpers/net-globals.js'; // v3.99.2: the real net.js helpers, visible to lifted view functions
+// v4.5.0 (CONTRACT-chat-v4): the thread paint's new collaborators, REAL.
+import { chatThreadDeps } from './test-helpers/chat-thread-deps.js';
+const CHAT_DEPS = await chatThreadDeps({ pro: false });
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHAT_JS = path.join(ROOT, 'src/public/next/views/chat.js');
@@ -161,7 +164,7 @@ section('§1  The control is an ICON, named for assistive technology, with no ti
   const a = copyControlHtml(3, 'answer', { role: 'assistant', content: 'Some **answer**.' });
   const q = copyControlHtml(2, 'question', { role: 'user', content: 'Some question?' });
 
-  ok(/^<button type="button" class="chat-copy-btn"/.test(a),
+  ok(/^<button type="button" class="chat-copy-btn[" ]/.test(a),
     'it is a real <button type="button">, not a div with a click handler');
   ok(!/\bdisabled\b/.test(a), '…and never disabled — a disabled control is out of the tab order');
   ok(a.includes('data-copy-msg="3"') && q.includes('data-copy-msg="2"'),
@@ -170,19 +173,23 @@ section('§1  The control is an ICON, named for assistive technology, with no ti
   // THE ICON-ONLY REQUIREMENT, asserted as an absence of visible words rather
   // than as the presence of a glyph: a check for the <svg> alone would stay
   // green with the word "Copy" printed beside it.
-  const visible = a
+  // v4.5.0 (CONTRACT-chat-v4, mockup-chat.png): the ANSWER's copy is the word
+  // "Copy" on its foot line, beside the cost and Ask again; the QUESTION's
+  // stays the icon with no word, under its bubble.
+  const visibleOf = (h) => h
     .replace(/<span class="visually-hidden"[^>]*>[\s\S]*?<\/span>/g, '')
     .replace(/<[^>]+>/g, '')
     .trim();
-  eq(visible, '', 'the button shows NO visible text — the maintainer asked for an icon with no word');
+  eq(visibleOf(q), '', 'the QUESTION\'s button shows NO visible text — an icon with no word');
+  eq(visibleOf(a), 'Copy', 'the ANSWER\'s button shows the one word "Copy" (its foot line, v4.5.0)');
   ok(a.includes('data-icon="copy"'), '…and the glyph is the shared `copy` icon, so Chat and Agent memory read alike');
   ok(a.includes('data-px="13"'), '…at one stated size, so the success swap cannot change the box');
 
   // NAMED. aria-label plus a visually-hidden label, from the same variable, so
   // the two can never drift apart (WCAG 2.5.3's containment is trivial when
   // the strings are identical).
-  ok(a.includes('aria-label="Copy answer"') && a.includes('>Copy answer</span>'),
-    'an answer is named "Copy answer" in BOTH the aria-label and the hidden label');
+  ok(a.includes('aria-label="Copy answer"') && !a.includes('>Copy answer</span>'),
+    'an answer is named "Copy answer" by its aria-label (which contains the visible word, WCAG 2.5.3)');
   ok(q.includes('aria-label="Copy question"') && q.includes('>Copy question</span>'),
     'a question is named "Copy question" in both');
   ok(!/title=/.test(a) && !/title=/.test(q),
@@ -386,6 +393,7 @@ function renderThread(thread, over = {}) {
     'reaskButtonHtml', 'refreshCompileCaption', 'failedModelNoteHtml',
     // v3.72.0 (P3, M4): the answer renderer and the per-message source map.
     'answerSources', 'renderAnswer', 'sourcesHtml',
+    ...CHAT_DEPS.names,
     src,
   )(
     doc, state, () => true,
@@ -398,6 +406,7 @@ function renderThread(thread, over = {}) {
     new Map(),
     (c, o) => ({ html: `<md>${c}</md>`, sources: ((o && o.citations) || []).map((p, i) => ({ n: i + 1, path: p })) }),
     (src) => (src.length ? '<section class="answer-sources"></section>' : ''),
+    ...CHAT_DEPS.values,
   )();
   return el.innerHTML;
 }
@@ -406,7 +415,7 @@ function renderThread(thread, over = {}) {
     { role: 'user', content: 'what does my wiki say about RAG?' },
     { role: 'assistant', content: 'It says **plenty**.' },
   ]);
-  const buttons = html.match(/<button type="button" class="chat-copy-btn"[^>]*>/g) || [];
+  const buttons = html.match(/<button type="button" class="chat-copy-btn[^"]*"[^>]*>/g) || [];
   eq(buttons.length, 2, 'a finished question and a finished answer each get exactly ONE copy control');
   ok(buttons[0].includes('aria-label="Copy question"') && buttons[0].includes('data-copy-msg="0"'),
     'the first is the question, indexed 0');
@@ -422,7 +431,7 @@ function renderThread(thread, over = {}) {
     { sending: true },
   );
   ok(streaming.includes('chat-msg-thinking'), 'precondition: the in-flight bubble really is on screen');
-  const liveButtons = streaming.match(/class="chat-copy-btn"/g) || [];
+  const liveButtons = streaming.match(/class="chat-copy-btn[ "]/g) || [];
   eq(liveButtons.length, 1,
     'while an answer streams there is ONE copy control — the question\'s — and none on the bubble');
   const bubble = streaming.slice(streaming.indexOf('chat-msg-thinking'));
@@ -433,7 +442,7 @@ function renderThread(thread, over = {}) {
     { role: 'user', content: 'q' },
     { role: 'assistant', content: '', error: 'The provider refused.' },
   ]);
-  eq((errored.match(/class="chat-copy-btn"/g) || []).length, 1,
+  eq((errored.match(/class="chat-copy-btn[ "]/g) || []).length, 1,
     'an errored turn adds no copy control — only the question keeps one');
 
   // A compile outcome card is not a message.
@@ -442,11 +451,13 @@ function renderThread(thread, over = {}) {
     { role: 'assistant', content: 'a' },
     { role: 'compile', html: '<div>done</div>' },
   ]);
-  eq((compiled.match(/class="chat-copy-btn"/g) || []).length, 2,
+  eq((compiled.match(/class="chat-copy-btn[ "]/g) || []).length, 2,
     'a compile outcome card gets none');
 
   // The existing affordances still render beside it.
-  ok(html.includes('chat-msg-eyebrow'), 'the eyebrow is untouched');
+  // v4.5.0: the eyebrow is gone (chat-gone.js assistantEyebrowHtml); the
+  // answer's copy sits on its foot line.
+  ok(/class="chp-foot"[\s\S]*data-copy-msg="1"/.test(html), 'the answer\'s Copy is on its foot line');
   ok(renderThread([
     { role: 'user', content: 'q' },
     { role: 'assistant', content: 'a', citations: ['summaries/x.md'] },

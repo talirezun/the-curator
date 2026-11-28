@@ -183,13 +183,16 @@ export function conversationRowHtml(c, ctx) {
   const now = typeof x.now === 'number' ? x.now : Date.now();
   const prefix = t.lastUse ? '' : 'started';
   const ageText = t.iso ? (ageWordsFor(t.iso, now, prefix) || '') : '';
-  const project = rowProject(c);
+  // v4.5.0 (D6): Simple's row is the title, the domain (dot + name) and the
+  // age; Pro adds the message count and the project the last answer used.
+  const pro = x.pro === true;
+  const project = pro ? rowProject(c) : null;
   const matched = c.matchField === 'message' ? ' · matched in a message' : '';
 
   const row = renderSidebarRow({
     name: title,
     dotClass: identitySlotClass(slot),
-    figure: count + ' message' + (count === 1 ? '' : 's'),
+    figure: pro ? count + ' message' + (count === 1 ? '' : 's') : '',
     // The live "answering" state, in WORDS — `role="status"` because it
     // appears without the user doing anything to this row. No animation.
     markHtml: answering
@@ -272,8 +275,12 @@ export function listHeadHtml(ctx) {
   const list = Array.isArray(x.conversations) ? x.conversations : [];
   const total = Number.isInteger(x.total) && x.total >= list.length ? x.total : list.length;
   const canSelect = !x.loadError && list.length > 0;
+  // v4.5.0 (D6): the "From" filter, the count and Select are Pro's. Simple's
+  // list is search (above) and the rows; nothing here.
+  if (x.pro !== true) return '';
   return (
     '<div class="chat-list-head">' +
+      '<span class="chat-list-from" aria-hidden="true">From</span>' +
       '<span class="chat-list-filter" id="chat-domain-filter-host"></span>' +
       '<span class="chat-list-count chat-num" aria-label="' + escapeHtml(total + ' conversation' + (total === 1 ? '' : 's')) + '">' + total + '</span>' +
       '<span class="chat-list-spacer"></span>' +

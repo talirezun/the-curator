@@ -267,6 +267,7 @@ section('§5 — the ONE row/list/bulk builder (views/chat-list.js), executed');
     domains: [{ slug: 'demo', displayName: 'Demo', identitySlot: 6 }, { slug: 'biz', displayName: 'Business', identitySlot: 11 }],
     activeDomain: 'demo', activeConversationId: null, conversations: [],
     selectMode: false, selectedKeys: new Set(), searchQuery: '', loadError: null, now: NOW,
+    pro: true, // v4.5.0: the message count is Pro's (D6); test-next-chat-list.js §0 pins Simple's row
   }, over);
   const A = { id: 'a', domain: 'demo', title: 'First thread', createdAt: '2020-01-01T00:00:00.000Z', messageCount: 1 };
   const B = { id: 'b', domain: 'biz', title: 'Second thread', createdAt: '2020-01-01T00:00:00.000Z', messageCount: 12, matchField: 'message' };

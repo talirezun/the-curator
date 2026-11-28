@@ -470,7 +470,11 @@ ok(selectOffenders.length === 0,
 //   · v4.3.0 fix round, memory.js 9 -> 10 (owner decision 2026-11-27): the
 //     reading-budget picker beside the Starting kit's bar, in BOTH modes (the
 //     same `budgetPickerCfg`; only one tab is drawn at a time, so one id).
-const expectAdoptions = { 'ingest.js': 2, 'settings.js': 5, 'chat.js': 5, 'memory.js': 10 };
+//   · v4.5.0, chat.js 5 -> 4 (CONTRACT-chat-v4): the composer's LENGTH
+//     listbox became Pro's Short · Balanced · Long kit segmented
+//     (views/chat/page.js lengthSegmentedHtml) — three choices are a
+//     segmented control by the kit's own rule (shared/tabs.js, 2–4 choices).
+const expectAdoptions = { 'ingest.js': 2, 'settings.js': 5, 'chat.js': 4, 'memory.js': 10 };
 let total = 0;
 for (const f of ADOPTERS) {
   const src = readFileSync(path.join(VIEWS, f), 'utf8');
@@ -487,7 +491,7 @@ for (const f of ADOPTERS) {
   ok((code.match(/closeAllListboxes\(\)/g) || []).length >= 1,
     `${f} closes any open menu on teardown/repaint (in CODE, not in a comment)`);
 }
-ok(total === 22, `TWENTY-TWO adoptions across four views (found ${total})`);
+ok(total === 21, `TWENTY-ONE adoptions across four views (found ${total})`);
 
 // ── §5b — memory.js has exactly ONE picker, and it is this one ────────────
 //
@@ -550,15 +554,15 @@ for (const f of ['settings.js', 'chat.js']) {
   // cfg literal is the two-copies drift this component exists to remove, and on
   // this surface the two copies would be describing which model spends money.
   const src = readFileSync(path.join(VIEWS, 'chat.js'), 'utf8');
-  ok(/function modelListboxCfg\(/.test(src) && /function lengthListboxCfg\(/.test(src),
-    'chat.js has ONE cfg builder per composer picker');
+  ok(/function modelListboxCfg\(/.test(src) && !/function lengthListboxCfg\(/.test(src),
+    'chat.js has ONE cfg builder per composer picker (Length is a kit segmented since v4.5.0; its listbox builder is gone)');
   const lbCalls = src.match(/renderListboxHtml\([^)]*/g) || [];
   ok(/function domainPickerCfg\(/.test(src) && /function domainFilterCfg\(/.test(src),
     'chat.js has ONE cfg builder for the composer\'s domain pill and ONE for the list\'s domain filter (v3.72.0)');
-  ok(lbCalls.length === 5
+  ok(lbCalls.length === 4
     && lbCalls.every(c => /cfg\s*$/.test(c))
     && lbCalls.every(c => !/\{/.test(c)),
-    'ALL FIVE renderListboxHtml calls (model, length, project, domain pill, domain filter) pass a builder\'s output (a `cfg` binding), never an inline literal ' +
+    'ALL FOUR renderListboxHtml calls (model, project, domain pill, domain filter) pass a builder\'s output (a `cfg` binding), never an inline literal ' +
     '(found: ' + lbCalls.length + ' calls)');
   ok(/mountListbox\(cfg\)/.test(src),
     'and the wiring pass mounts from the SAME cfg objects the markup came from');

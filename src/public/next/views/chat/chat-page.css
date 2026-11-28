@@ -1,0 +1,68 @@
+/* views/chat/chat-page.css — the Chat page's LAYOUT (phase 4, 2026-11-28).
+   views/chat/page.js owns the markup. Every class here is `chp-` and LAYOUT
+   ONLY: the head's column, an answer's foot line, the read table's place, the
+   quiet line, the empty state. Rows, chips, notices, tables, the segmented
+   control and the page anatomy are the kit's (shared/*.css) —
+   scripts/test-chat-page.js refuses a `chp-` class that names one, and
+   refuses a rule here that restyles a kit- class. */
+
+.chp-head {
+  position: relative;
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 26px 0 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.chp-head-line:empty { display: none; }
+.chp-head-line { display: flex; justify-content: flex-end; }
+.chp-head-line > .ai-run { margin: 6px 0 0; text-align: right; }
+
+/* One answer's foot line: cost · (Pro: model · tokens · time) · Copy · Ask
+   again. Body font, the secondary ink; figures in tabular numerals. */
+.chp-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-6);
+  font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
+  color: var(--text-2);
+  font-variant-numeric: var(--numeric-tabular);
+}
+.chp-foot-item { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.chp-fig { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-3); white-space: nowrap; }
+.chp-sep { color: var(--text-faint); }
+
+.chp-read { margin-top: var(--space-8); }
+
+/* The quiet line under the composer: one sentence, body font, no tokens. */
+.chp-quiet {
+  max-width: 780px;
+  margin: var(--space-4) auto 0;
+  padding: 0 var(--space-2);
+  font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans);
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.chp-len { display: inline-flex; }
+
+.chp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-6);
+  max-width: min(var(--prose-max), 100%);
+  padding: var(--space-12) 0 var(--space-8);
+}
+.chp-empty-lede {
+  margin: 0;
+  font: var(--weight-regular) var(--text-base)/var(--leading-normal) var(--font-sans);
+  color: var(--text-2);
+}
+.chp-example { max-width: 100%; white-space: normal; text-align: left; }
+
+@media (max-width: 600px) {
+  .chp-head { padding-top: 16px; }
+}

@@ -70,10 +70,36 @@ const DOMAINS = [
   { slug: 'articles', displayName: 'Articles', identitySlot: 4 }, { slug: 'business', displayName: 'Business', identitySlot: 1 },
   { slug: 'projects', displayName: 'Projects', identitySlot: 10 },
 ];
+// v4.5.0 (CONTRACT-chat-v4, D6): the sections below pin the PRO list — the
+// message count, the project mark, the "From" filter, Select. §0 pins what
+// Simple draws: title, domain (dot + name), age, and delete.
 const ctx = (over = {}) => Object.assign({
   domains: DOMAINS, activeDomain: 'articles', activeConversationId: null, conversations: [],
-  selectMode: false, selectedKeys: new Set(), now: NOW,
+  selectMode: false, selectedKeys: new Set(), now: NOW, pro: true,
 }, over);
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§0 — SIMPLE: title, domain, age and delete; no count, no project, no filter, no Select');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const c = { id: 'u1', domain: 'projects', title: 'What did we decide?', messageCount: 8,
+    createdAt: at(0, 13, 0), updatedAt: at(0, 14, 48), lastProject: 'curator' };
+  const simple = LIST.conversationRowHtml(c, ctx({ pro: false }));
+  const pro = LIST.conversationRowHtml(c, ctx({ pro: true }));
+  ok(simple.includes('What did we decide?') && simple.includes('class="cur-sb-dot ' + identitySlotClass(10) + '"')
+    && /<span class="cur-sb-event">Projects<\/span>/.test(simple) && simple.includes('<span class="cur-sb-age">12 min ago</span>'),
+    '★ Simple: the title, the domain\'s dot AND name, and the ticking age');
+  ok(!simple.includes('8 messages') && pro.includes('8 messages'), '★ the message count is Pro\'s (D6)');
+  ok(!simple.includes('curator') && pro.includes('curator'), '…and so is the project the last answer used');
+  ok(simple.includes('data-conv-delete="u1"') && pro.includes('data-conv-delete="u1"'), '★ delete is on every row in BOTH modes (its confirm is the view\'s)');
+  const two = [{ id: 'a', domain: 'articles', title: 'A', createdAt: at(0) }];
+  eq(LIST.listHeadHtml(ctx({ conversations: two, total: 31, pro: false })), '', '★ Simple draws no list head: no "From" filter, no count, no Select');
+  ok(LIST.listHeadHtml(ctx({ conversations: two, total: 31, pro: true })).includes('id="chat-select-btn"'), 'CONTROL: Pro draws the head with Select');
+  ok(/>From</.test(LIST.listHeadHtml(ctx({ conversations: two, pro: true }))), 'Pro\'s filter is labelled "From", as the mockup draws it');
+  const notice = { text: 'Could not delete 1 conversation.', tone: 'error' };
+  ok(LIST.conversationPaneHtml(ctx({ conversations: two, pro: false, bulkNotice: notice })).includes('Could not delete 1 conversation.'),
+    '★ a delete\'s outcome or refusal is said in Simple too');
+}
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§1 — the row: the ONE sidebar component, a domain dot, the project mark, a true age');
@@ -290,7 +316,7 @@ section('§6 — ADOPTION: the one sidebar row, the one row action, the one iden
   ok(/import \{ renderAnswer, sourcesHtml, sourceByNumber \} from '\.\.\/shared\/answer\.js'/.test(chatCode),
     '★ Chat imports P2\'s answer API');
   const thread = extractFunction(chatCode, 'renderThreadOnly');
-  ok(/renderAnswer\(m\.content \|\| '', \{/.test(thread) && /sourcesHtml\(rendered\.sources, rendered\.mentions\)/.test(thread),
+  ok(/renderAnswer\(m\.content \|\| '', \{/.test(thread) && /sourcesHtml\(rendered\.sources, rendered\.mentions, \{ detail: pro \}\)/.test(thread),
     '★ …renders every answer through it, with the ONE Sources list under it');
   ok(!/chat-cite-row|chat-citation-tag|data-cite=|citationLabel/.test(chatCode),
     '★ the title-chip row, the inline path tags\' handler and citationLabel are gone');
@@ -299,7 +325,8 @@ section('§6 — ADOPTION: the one sidebar row, the one row action, the one iden
     '★ ONE delegated click resolves a NUMBER through sourceByNumber — the path is never read from the DOM');
   ok(/getElementById\('chat-thread'\)\?\.addEventListener\('click', onThreadCitationClick\)/.test(chatCode),
     '…bound once per thread element (renderMain creates it; renderThreadOnly only replaces its contents)');
-  ok(/identitySlotClass\(d\.identitySlot\)/.test(extractFunction(chatCode, 'chatHeadMetaHtml')) && /identitySlotClass\(d\.identitySlot\)/.test(extractFunction(chatCode, 'domainPickerCfg')),
+  // v4.5.0: the head's dot comes from chatHeadModel (chatHeadMetaHtml is gone — scripts/test-helpers/chat-gone.js).
+  ok(/identitySlotClass\(d\.identitySlot\)/.test(extractFunction(chatCode, 'chatHeadModel')) && /identitySlotClass\(d\.identitySlot\)/.test(extractFunction(chatCode, 'domainPickerCfg')),
     'the header\'s domain dot and the domain pill\'s options use the one identity mapping too');
   ok(read('index.html').includes('<link rel="stylesheet" href="/next/views/chat-list.css">'), 'the pane\'s stylesheet is linked');
 }

@@ -193,6 +193,17 @@ src/
                     scripts/test-domain-behaviour.js (v4.4.0: the REAL renderMain in both modes —
                     never-hide, the Files list loading, focus, Add's typical run line); browser:
                     scripts/e2e-domain.mjs; the old suites' retired sections: test-helpers/domain-gone.js.
+    next/views/chat/ — phase 4 (2026-11-28): CHAT on the kit (view id `chat`). model.js — pure,
+                    DOM-free: the quiet line and every non-default Pro setting stated in it, the
+                    typical answer price, the "What was read" rows, the budget sentence, Pro's head
+                    sentence, the example question. page.js — DOM-free markup from kit parts only
+                    (object page head, the answer foot line, the read table, the budget notice, the
+                    Short · Balanced · Long segmented, the empty state). chat-page.css — layout only
+                    (`chp-*`). views/chat.js keeps the state, requests, streaming and listeners;
+                    views/chat-list.js the conversation pane (Pro: count, "From" filter, Select).
+                    Guards: scripts/test-chat-page.js; browser: scripts/e2e-chat.mjs (model stub:
+                    scripts/test-helpers/chat-model-stub.mjs); retired markup:
+                    test-helpers/chat-gone.js; sandbox collaborators: test-helpers/chat-thread-deps.js.
     next/shared/overview.js — renderOverview() (v3.64.2): the ONE overview card, rendered by BOTH
                     the Domains page's OVERVIEW and the Context page's three-layer readings; kit
                     classes `cur-ov-*` carry every rule, the domain page's nine historical `dm-*`

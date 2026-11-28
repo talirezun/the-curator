@@ -1,0 +1,586 @@
+#!/usr/bin/env node
+/**
+ * test-chat-page.js — OFFLINE. Chat on the kit (phase 4 of the Simple/Pro
+ * redesign, CONTRACT-chat-v4, owner decision D6), driven through the REAL
+ * code: views/chat/{model,page}.js imported, and views/chat.js's own paint
+ * functions lifted by brace-matching (this repo's house technique) and
+ * executed in BOTH modes against injected collaborators.
+ *
+ *   §0  the "What was read" record: computed by the ONE retrieval, the prompt
+ *       byte-identical with or without it, stored on the answer LAST
+ *   §1  the page's words (model.js): the quiet line and every non-default
+ *       Pro setting stated in it, the typical price, the read rows, the
+ *       budget sentence, Pro's head sentence
+ *   §2  NEVER-HIDE over the REAL thread paint (renderThreadOnly), Simple and
+ *       Pro, with fixtures for a fallback (picked and unpicked), a cut-off
+ *       answer (MAX_TOKENS), a provider error, a Save to wiki outcome and
+ *       refusal, a budget-limited retrieval — pageParityFaults finds nothing,
+ *       and a planted Pro-only notice IS found (the guard can fire)
+ *   §3  the head in both modes (the REAL renderMain): Save to wiki, its
+ *       no-key line, never Pro-only; Pro's sentence
+ *   §4  the composer: Simple draws the domain only (the REAL
+ *       renderComposerPickers), the quiet line states Pro's settings, the
+ *       model-gone notice in both modes
+ *   §5  the list in both modes: delete and its outcome always; Pro's count,
+ *       filter and Select
+ *   §6  the empty state: one sentence and an example question
+ *   §7  the reasoning stream is Pro detail; the clock and the answer are not
+ *   §8  EVERY TASK FINISHES IN SIMPLE, and the task code never asks the mode
+ *   §9  THE KIT GUARD: the page's own classes are layout only
+ *   §10 the Pro switch keeps the draft and never leaves focus on <body>
+ *   §11 the gone-list throws (scripts/test-helpers/chat-gone.js)
+ *
+ * Every guard here is proven by mutation (CONTRACT-chat-v4's build report).
+ */
+import './test-helpers/net-globals.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { chatThreadDeps } from './test-helpers/chat-thread-deps.js';
+import { CHAT_GONE, goneStub } from './test-helpers/chat-gone.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const CHAT = readFileSync(join(ROOT, 'src/public/next/views/chat.js'), 'utf8');
+const M = await import('../src/public/next/views/chat/model.js');
+const P = await import('../src/public/next/views/chat/page.js');
+const LIST = await import('../src/public/next/views/chat-list.js');
+// THE REAL ANSWER RENDERER (shared/answer.js over shared/markdown.js), loaded
+// from source: markdown.js imports app.js for one icon, stubbed — the loader
+// scripts/test-next-answer.js and test-next-chat-streaming.js use.
+const A = (() => {
+  const md = readFileSync(join(ROOT, 'src/public/next/shared/markdown.js'), 'utf8');
+  const mdImp = /^import\s+\{\s*icon\s*\}\s+from\s+'\.\.\/app\.js';\s*$/m;
+  if (!mdImp.test(md)) throw new Error('markdown.js import changed — update this loader');
+  const MD = new Function('icon', md.replace(mdImp, '').replace(/^export\s+/gm, '') +
+    '\nreturn { renderMarkdown, escHtml, splitCitationParts };')(() => '<svg data-icon="dot"></svg>');
+  const an = readFileSync(join(ROOT, 'src/public/next/shared/answer.js'), 'utf8');
+  const anImp = /^import\s+\{\s*renderMarkdown,\s*escHtml,\s*splitCitationParts\s*\}\s+from\s+'\.\/markdown\.js';\s*$/m;
+  if (!anImp.test(an)) throw new Error('answer.js import changed — update this loader');
+  return new Function('renderMarkdown', 'escHtml', 'splitCitationParts', an.replace(anImp, '').replace(/^export\s+/gm, '') +
+    '\nreturn { renderAnswer, sourcesHtml, sourceByNumber };')(MD.renderMarkdown, MD.escHtml, MD.splitCitationParts);
+})();
+const { formatUsdHonest } = await import('../src/public/next/shared/format-usd.js');
+const { fmtTokens } = await import('../src/public/next/shared/format.js');
+const { identitySlotClass } = await import('../src/public/next/shared/sidebar.js');
+const { ageWordsFor } = await import('../src/public/next/shared/age-ticker.js');
+const { renderViewHeader } = await import('../src/public/next/shared/text.js');
+const { explainerHtml } = await import('../src/public/next/shared/explainer.js');
+const { __testing: BRAIN, normalizeReadRecord } = await import('../src/brain/chat.js');
+
+let pass = 0;
+let fail = 0;
+function ok(cond, name, detail) {
+  if (cond) { pass++; console.log('  ✓ ' + name); } else { fail++; console.log('  ✗ ' + name + (detail !== undefined ? '\n      ' + String(detail).slice(0, 900) : '')); }
+}
+const section = (t) => console.log('\n' + t);
+const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const icon = (n) => '<svg data-icon="' + n + '"></svg>';
+
+function extract(source, name) {
+  if (Object.prototype.hasOwnProperty.call(CHAT_GONE, name)) throw new Error('extract: "' + name + '" is on the gone-list');
+  const marker = new RegExp(`(?:^|\\n)(?:async\\s+)?function ${name}\\s*\\(`);
+  const m = marker.exec(source);
+  if (!m) throw new Error(`extract: "${name}" not found`);
+  const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
+  let p = source.indexOf('(', start); let pd = 0;
+  for (; p < source.length; p++) { if (source[p] === '(') pd++; else if (source[p] === ')') { pd--; if (pd === 0) { p++; break; } } }
+  let i = source.indexOf('{', p); let d = 0;
+  for (; i < source.length; i++) { if (source[i] === '{') d++; else if (source[i] === '}') { d--; if (d === 0) { i++; break; } } }
+  const out = source.slice(start, i);
+  if (out.includes('\n') && !/\n\}$/.test(out)) throw new Error(`extract: "${name}" desynced`);
+  return out;
+}
+function extractConst(source, name) {
+  const m = new RegExp(`(?:^|\\n)const ${name} = [^\\n]*;`).exec(source);
+  if (!m) throw new Error(`extractConst: "${name}" not found`);
+  return m[0].trim();
+}
+const stripJs = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§0 the "What was read" record');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const pages = [];
+  for (let i = 0; i < 80; i++) pages.push({ path: `concepts/retry-${i}.md`, content: `# Retry ${i}\n\nretry storm idempotency ` + 'x'.repeat(3000) });
+  const read = {};
+  const withRec = BRAIN.buildPrompt('d', pages, [], 'what is a retry storm', 'balanced', null, read);
+  const without = BRAIN.buildPrompt('d', pages, [], 'what is a retry storm', 'balanced', null);
+  ok(withRec === without, '★ the prompt is byte-identical with or without the record (nothing the model reads changes)');
+  ok(read.intent === 'synthesis' && read.pages > 0 && read.pageChars > 0 && read.pageBudget === 60000 && read.catalogueBudget === 12000 && read.maxPages === 50,
+    'the record carries the intent, pages, characters and the FIXED budgets (60,000 / 12,000 characters, 50 pages)', JSON.stringify(read));
+  ok(read.budgetLimited === true && read.pageChars <= 60000, '★ a question matching more than fits is BUDGET-LIMITED, and says so', JSON.stringify(read));
+  const sel = (await import('../src/brain/chat.js')).selectRelevantPages(pages, 'what is a retry storm');
+  ok(read.pages === sel.selected.length && read.pageChars === sel.contentBytes,
+    '★ the figures are the retrieval\'s OWN (selectRelevantPages), never a second count');
+  const few = {};
+  BRAIN.buildPrompt('d', pages.slice(0, 3), [], 'List every retry storm', 'balanced', null, few);
+  ok(few.intent === 'enumerate' && few.budgetLimited === false && few.cataloguePages === 3, 'a list question on a small domain: intent enumerate, nothing left out', JSON.stringify(few));
+  ok(normalizeReadRecord({ intent: 'nope', pages: 1, pageChars: 1, pageBudget: 1, cataloguePages: 1, catalogueChars: 1, catalogueBudget: 1 }) === null,
+    'an unknown intent is refused (allow-list)');
+  ok(normalizeReadRecord({ ...read, pages: -1 }) === null && normalizeReadRecord('x') === null, 'a negative count or a non-object is refused');
+  ok(!('extra' in (normalizeReadRecord({ ...read, extra: '<script>' }) || {})), 'unknown fields never reach disk or the wire');
+  const msg = BRAIN.buildAssistantMessage('a', [], 'gemini', 'm', null, null, { project: null, priced: null, citedPages: [], read, elapsedMs: 1234.4 });
+  const keys = Object.keys(msg);
+  ok(keys.slice(-2).join() === 'read,elapsedMs' && msg.elapsedMs === 1234, '★ `read` and `elapsedMs` are appended LAST (the stored format only grows at its end)');
+  const old = BRAIN.buildAssistantMessage('a', [], 'gemini', 'm', null, null, { project: null, priced: null, citedPages: [] });
+  ok(!('read' in old) && !('elapsedMs' in old), 'a call without them serialises as before (an older answer has neither)');
+  // SOURCE PIN, labelled as one: the live answer keeps the record the server
+  // sent, so a live and a reopened answer draw the same table (e2e-chat.mjs
+  // drives the reopened half in a browser).
+  const send = stripJs(extract(CHAT, 'sendCurrentMessage'));
+  ok(/\.\.\.\(data\.read && typeof data\.read === 'object' \? \{ read: data\.read \} : \{\}\)/.test(send) && /elapsedMs: data\.elapsedMs/.test(send),
+    'SOURCE: the live answer keeps the server\'s `read` and `elapsedMs`');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§1 the page\'s words (views/chat/model.js)');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const base = { domainName: 'Articles', modelLabel: 'Flash Lite 3.5', price: 0.0021, style: 'balanced', project: null };
+  ok(M.quietLineText(base) === 'Answers from your Articles pages · runs on Flash Lite 3.5 · about $0.0021 an answer',
+    '★ the mockup\'s quiet line, from real inputs', M.quietLineText(base));
+  ok(!/token/i.test(M.quietLineText(base)), 'no tokens in Simple\'s line');
+  ok(M.quietLineText({ ...base, modelPicked: true }).includes('runs on Flash Lite 3.5, your pick'), '★ a model picked in Pro is STATED (D1)');
+  ok(M.quietLineText({ ...base, style: 'comprehensive' }).endsWith(' · answers Long'), '★ a non-default length is stated ("answers Long")');
+  ok(M.quietLineText({ ...base, style: 'concise' }).endsWith(' · answers Short'), '…and "answers Short"');
+  ok(M.quietLineText({ ...base, project: 'my-app' }).endsWith(' · scoped to project my-app'), '★ a project scope is stated ("scoped to project my-app")');
+  ok(!/answers Balanced|scoped/.test(M.quietLineText(base)), 'the defaults are not stated (nothing to say)');
+  ok(M.quietLineText({ ...base, price: 'free' }).includes(' · free'), 'a free model says "free"');
+  ok(!/about|\$/.test(M.quietLineText({ ...base, price: null })), 'an unpublished price says no figure — never "$0"');
+  ok(M.quietLineText({ ...base, noModel: true }) === 'Answers from your Articles pages · add an AI key in Settings to ask', 'with no key, the line says what to do');
+  const t = M.TYPICAL_ANSWER_TOKENS;
+  ok(Math.abs(M.typicalAnswerUsd({ input: 0.3, output: 2.5 }) - (t.input * 0.3 + t.output * 2.5) / 1e6) < 1e-12,
+    'the typical price is the catalogue rates × the stated typical answer (15,000 in, 600 out)');
+  ok(M.typicalAnswerUsd({ free: true }) === 'free' && M.typicalAnswerUsd({ input: -1, output: 1 }) === null && M.typicalAnswerUsd(null) === null,
+    'free, a bad rate and no entry are told apart');
+  const rows = M.readRows({ intent: 'decision', pages: 23, pageChars: 41203, pageBudget: 60000, digests: 2, cataloguePages: 312, catalogueChars: 9000, catalogueBudget: 12000, catalogueCut: true });
+  ok(rows[0].what === 'Page text · asked as a decision · 2 long pages in part' && rows[0].ofBudget === '69% of 60,000', 'page text: intent in words, digests, % of the 60,000 budget', JSON.stringify(rows[0]));
+  ok(rows[1].what === 'Catalogue of titles · cut at its budget' && rows[1].ofBudget === '75% of 12,000', 'catalogue: % of the 12,000 budget, and a cut said', JSON.stringify(rows[1]));
+  ok(M.readRows(null) === null && M.readRows({ intent: 'x' }) === null, 'an answer with no record has no rows (nothing invented)');
+  ok(M.budgetPercent(1, 60000) === 1 && M.budgetPercent(0, 60000) === 0, 'a non-zero part is never "0%"');
+  ok(/^Read 19 matching pages; not every matching page fit the reading budget\./.test(M.readLimitedSentence({ budgetLimited: true, pages: 19 })), 'the budget sentence names the pages read');
+  ok(M.readLimitedSentence({ budgetLimited: false, pages: 3 }) === '', '…and is silent when everything fit');
+  const s = M.proHeadSentence({ questions: 2, answers: 2, lastRead: { pages: 23 }, conversationId: 'a41f9e', project: 'my-app', startedAge: 'started 5 min ago', tokensText: '≈2.1k' });
+  ok(s === '23 pages read · 2 questions · 2 answers · project my-app · started 5 min ago · conversation a41f… · ≈2.1k tokens of conversation go with the next question', 'Pro\'s head sentence', s);
+  ok(M.turnCountsText(1, 0) === '1 question · no answers yet', '"no answers yet"');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// THE REAL THREAD PAINT, in a sandbox: renderThreadOnly and what it calls,
+// lifted from views/chat.js; the kit and the answer renderer imported real.
+// ═════════════════════════════════════════════════════════════════════════
+const DEPS = { simple: await chatThreadDeps({ pro: false }), pro: await chatThreadDeps({ pro: true }) };
+const OFFERABLE = { gemini: [
+  { id: 'gemini-3.5-flash-lite', label: 'Flash Lite 3.5', input: 0.3, output: 2.5 },
+  { id: 'gemini-3.7-flash', label: 'Flash 3.7', input: 0.75, output: 3.75 },
+] };
+function paintThread(thread, pro, over = {}) {
+  const el = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
+  const doc = { getElementById: (id) => (id === 'chat-thread' ? el : null), querySelector: () => null };
+  const state = Object.assign({
+    thread, sending: false, cancelNotice: null, activeDomain: 'articles', activeConversationId: 'conv-1',
+    domains: [{ slug: 'articles', displayName: 'Articles', pageCount: 23 }],
+    offerable: OFFERABLE, availableProviders: ['gemini'], providerOnlyProviders: [], modelProvider: null,
+    activeProvider: 'gemini', chatModel: null, models: { gemini: 'gemini-3.5-flash-lite' },
+  }, over);
+  const D = pro ? DEPS.pro : DEPS.simple;
+  const src =
+    'let myMountToken = 1;\nlet sendAbort = null, sendStream = null, lastRenderedConvId;\n' +
+    extractConst(CHAT, 'THREAD_FOLLOW_SLACK_PX') + '\n' + extractConst(CHAT, 'MODEL_PICKER_ENABLED') + '\n' +
+    'const answerSources = new Map();\n' +
+    ['sendIsOnScreen', 'threadScrollHost', 'isThreadAtBottom', 'stickThreadToBottom', 'wireStreamToggle',
+      'offerableEntries', 'slowTurnNoticeText', 'failedModelNoteHtml', 'questionForAnswerIndex',
+      'composerShowsModelPicker', 'reaskButtonHtml', 'copyControlHtml', 'cancelNoticeHtml', 'renderThreadOnly']
+      .map((n) => extract(CHAT, n)).join('\n') + '\nreturn () => renderThreadOnly(1);';
+  new Function('document', 'state', 'isCurrentMount', 'escapeHtml', 'icon', 'thinkingBodyHtml', 'refreshCompileCaption',
+    'openBrowseDialog', 'copyMessageText', 'renderAnswer', 'sourcesHtml', 'resolveChatModel', 'formatDurationMs',
+    ...D.names, src)(
+    doc, state, () => true, esc, icon, () => '<thinking>', () => {}, () => {}, () => {},
+    A.renderAnswer, A.sourcesHtml, D.lifted.resolveChatModel, (ms) => Math.round(ms / 1000) + 's', ...D.values)();
+  return el.innerHTML;
+}
+const COMPILE_OUT = new Function('escapeHtml', 'formatUsdHonest', 'renderSpent', 'icon',
+  extract(CHAT, 'formatBytesChat') + '\n' + extract(CHAT, 'buildCompileOutcomeHtml') + '\nreturn buildCompileOutcomeHtml;')(esc, formatUsdHonest, () => '', icon);
+const TRUNC_NOTE = '\n\n_[⚠ This answer was cut off because it reached the response length limit (16384 tokens). Ask a more specific or narrower question to see the rest.]_';
+const USAGE = { inputTokens: 14280, outputTokens: 310, cachedReadTokens: 9900, cacheWriteTokens: 0 };
+const PRICED = { free: false, inPerM: 0.3, outPerM: 2.5, costUsd: 0.0021, at: '2026-11-28T10:00:00.000Z' };
+const READ = { intent: 'synthesis', pages: 19, pageChars: 58628, pageBudget: 60000, maxPages: 50, digests: 0, budgetLimited: true, cataloguePages: 80, catalogueChars: 2539, catalogueBudget: 12000, catalogueCut: false };
+const ANSWER = 'Two machines [source: entities/analytical-engine.md] and [source: concepts/punched-card.md].';
+const FIXTURE = [
+  { role: 'user', content: 'How did it read its program?' },
+  { role: 'assistant', content: ANSWER, model: 'gemini-3.5-flash-lite', usage: USAGE, priced: PRICED, read: READ, elapsedMs: 3800,
+    citations: [], citedPages: ['entities/analytical-engine.md', 'concepts/punched-card.md'],
+    citationTitles: { 'entities/analytical-engine.md': 'Analytical Engine', 'concepts/punched-card.md': 'Punched Card' } },
+  { role: 'user', content: 'List them all' },
+  { role: 'assistant', content: ANSWER + TRUNC_NOTE, model: 'gemini-3.5-flash-lite', usage: USAGE, priced: PRICED, citations: [] },
+  { role: 'user', content: 'Again on Flash please' },
+  { role: 'assistant', content: 'Fine.', model: 'gemini-3.7-flash', requestedModel: 'gemini-3.5-flash-lite', usage: USAGE, priced: PRICED, citations: [] },
+  { role: 'user', content: 'And with nothing picked' },
+  { role: 'assistant', content: 'Also fine.', model: 'gemini-3.7-flash', expectedModel: 'gemini-3.5-flash-lite', usage: USAGE, priced: PRICED, citations: [] },
+  { role: 'user', content: 'This one fails' },
+  { role: 'assistant', content: '', error: 'Gemini is having problems on its side right now. Wait a few minutes, then try again.', errorDetail: '[500] The stub provider is down (synthetic).' },
+  { role: 'compile', html: COMPILE_OUT('How did it read its program?', [{ status: 'created', path: 'concepts/retry-storm.md', title: 'Retry Storm' }], ['One page was renamed to match an existing one.'], '<p class="ai-run ai-run-spent">Spent $0.0040</p>') },
+  { role: 'compile', html: '<div class="chat-compile-refusal" role="status">This conversation cannot be compiled: the domain is a read-only mirror.</div>' },
+];
+
+section('§2 NEVER-HIDE over the REAL thread paint, both modes');
+{
+  const simple = paintThread(FIXTURE, false);
+  const pro = paintThread(FIXTURE, true);
+  const faults = pageParityFaults({ simpleTabs: { thread: simple }, proTabs: { thread: pro } });
+  ok(faults.length === 0, '★ every warning, cost, refusal and outcome Pro shows is visible in Simple (pageParityFaults)', faults.join('\n'));
+  const sw = words(simple);
+  ok(/Cost \$0\.0021/.test(sw), '★ Simple: each answer\'s cost in $');
+  ok(/This answer was cut off because it reached the response length limit/.test(sw), '★ Simple: the cut-off (MAX_TOKENS) note');
+  ok(/Requested Flash Lite 3\.5 — answered by Flash 3\.7\. You are billed for the model that answered\./.test(sw), '★ Simple: a PICKED model\'s fallback');
+  ok(/Flash Lite 3\.5 was not available — answered by Flash 3\.7\./.test(sw), '★ Simple: a fallback with NOTHING picked (the quiet line named Flash Lite 3.5)');
+  ok(/Gemini is having problems on its side right now/.test(sw) && /The stub provider is down/.test(sw), '★ Simple: a provider error, in full, with its detail');
+  ok(/One page was renamed to match an existing one\./.test(sw) && /Spent \$0\.0040/.test(sw), '★ Simple: Save to wiki\'s outcome, its warning and its spend');
+  ok(/cannot be compiled/.test(sw), '★ Simple: Save to wiki\'s refusal');
+  ok(/Some matching pages did not fit this answer/.test(sw) && /Read 19 matching pages/.test(sw), '★ Simple: a budget-limited retrieval is said');
+  ok((simple.match(/data-copy-msg="\d+"[^>]*aria-label="Copy answer"/g) || []).length === 4, 'Simple: Copy on every answer');
+  ok((simple.match(/data-reask="\d+"/g) || []).length === 5, 'Simple: Ask again on every answer and on the failure');
+  ok((simple.match(/data-source-n="\d"/g) || []).length === 4 && /class="page-chip-label">Analytical Engine</.test(simple), 'Simple: sources as page-title chips');
+  ok(!/in 14,280|What was read|page-chip-meta|3\.8 s/.test(simple), '★ Simple has NO tokens, NO time, NO paths, NO "What was read" (Pro detail)');
+  // The visible words: a closed disclosure's panel (the token breakdown behind
+  // the cost) is hidden until pressed, so it is left out here.
+  const pw = words(pro.replace(/<div class="chat-cost-panel"[^>]*hidden>[^<]*<\/div>/g, ''));
+  ok(/\$0\.0021 · Flash Lite 3\.5 · in 14,280 · out 310 · cached 9,900 · 3\.8 s · Copy/.test(pw), '★ Pro: model · in / out / cached tokens · time, per answer', pw.slice(pw.indexOf('Sources'), pw.indexOf('Sources') + 400));
+  ok(/class="page-chip-meta">entity/.test(pro) && /concepts\/punched-card\.md/.test(pro), '★ Pro: each source\'s page type and path');
+  ok(/What was read for this answer/.test(pw) && /Page text · asked as an explanation/.test(pw) && /98% of 60,000/.test(pw) && /21% of 12,000/.test(pw),
+    '★ Pro: the "What was read" table, against the 60,000 and 12,000 budgets');
+  ok((pro.match(/data-kit-table="chat-read-/g) || []).length === 1, 'the table is drawn only for the answer that has a record (nothing invented)');
+
+  // THE GUARD CAN FIRE: a notice planted in Pro only is found.
+  const planted = pro.replace('</div></div>', '</div><div class="kit-notice kit-notice-attention" role="status"><p class="kit-notice-title">Planted only in Pro</p></div></div>');
+  ok(planted !== pro && pageParityFaults({ simpleTabs: { thread: simple }, proTabs: { thread: planted } }).some((f) => /Planted only in Pro/.test(f)),
+    'CONTROL: a protected notice only Pro draws IS reported (the parity guard is not blind)');
+  const dropCost = simple.replace(/<span class="chp-foot-item" data-never-pro>[\s\S]*?<\/span><span class="chp-sep"/g, '<span class="chp-sep"');
+  ok(pageParityFaults({ simpleTabs: { thread: dropCost }, proTabs: { thread: pro } }).length > 0,
+    'CONTROL: a Simple render that drops a cost IS reported');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§3 the head, both modes (the REAL renderMain)');
+// ═════════════════════════════════════════════════════════════════════════
+function paintMain(over = {}, pro = false) {
+  const state = Object.assign({
+    booted: true, loadError: null,
+    domains: [{ slug: 'articles', displayName: 'Articles', pageCount: 23, identitySlot: 4 }],
+    activeDomain: 'articles', activeConversationId: 'conv-1',
+    conversations: [{ id: 'conv-1', domain: 'articles', title: 'How do retries usually fail?', createdAt: '2026-11-28T10:00:00.000Z' }],
+    thread: FIXTURE.slice(0, 2), compileBusy: false, compilePct: 0, compileKeyAttrs: '', compileKeyLineHtml: '',
+  }, over);
+  let html = '';
+  const src = 'let myMountToken = 1;\n' +
+    ['COMPILE_MIN_USER_MESSAGES', 'CHAT_INFO', 'PROMPT_HISTORY_MESSAGES'].map((n) => extractConst(CHAT, n)).join('\n') + '\n' +
+    ['renderCompileButtonHtml', 'compileTurnCounts', 'compileCaptionText', 'compileControlHtml', 'activeConversationRow',
+      'chatHeadTitle', 'lastAnswerProject', 'chatHeadSentence', 'chatHeadModel', 'renderMain'].map((n) => extract(CHAT, n)).join('\n') +
+    '\nreturn renderMain;';
+  new Function('document', 'state', 'isCurrentMount', 'setMain', 'escapeHtml', 'icon', 'renderViewHeader', 'gatedLoader', 'bootGate',
+    'emptyCard', 'navigate', 'renderComposerHtml', 'wireComposer', 'renderThreadOnly', 'tickAgesNow', 'startCompile',
+    'reportAsyncActionFailure', 'onThreadCitationClick', 'identitySlotClass', 'ageWordsFor', 'explainerHtml',
+    'isPro', 'chatHeadHtml', 'proHeadSentence', 'fmtTokens', src)(
+    { getElementById: () => null }, state, () => true, (h) => { html = h; }, esc, icon, renderViewHeader, () => '', null,
+    () => '', () => {}, () => '<div class="composer-stub"></div>', () => {}, () => {}, () => 0, () => {}, () => {}, () => {},
+    identitySlotClass, ageWordsFor, explainerHtml, () => pro, P.chatHeadHtml, M.proHeadSentence, fmtTokens)(1);
+  return html;
+}
+{
+  const NOKEY = { compileKeyAttrs: ' disabled aria-disabled="true" aria-describedby="chat-compile-runline"',
+    compileKeyLineHtml: '<p class="ai-run" role="note" id="chat-compile-runline">Save to wiki needs an AI key · Add a key</p>' };
+  for (const fx of [{}, NOKEY]) {
+    const s = paintMain(fx, false);
+    const p = paintMain(fx, true);
+    const f = pageParityFaults({ simpleTabs: { head: s }, proTabs: { head: p } });
+    ok(f.length === 0, '★ head parity' + (fx.compileKeyLineHtml ? ' (no key: the run line is never Pro-only)' : ''), f.join('\n'));
+    ok(/>Save to wiki</.test(s) && /class="btn btn-ai /.test(s), 'Simple: Save to wiki, a paid action\'s button');
+  }
+  const s = paintMain({}, false);
+  const p = paintMain({}, true);
+  ok(/class="kit-op-title">How do retries usually fail\?</.test(s) && /<span>Articles<\/span>/.test(s), 'Simple: the title and the domain');
+  ok(!/kit-op-status/.test(s) && /class="kit-op-status">19 pages read · 1 question · 1 answer/.test(p), '★ Pro adds the ONE sentence (counts, about, token estimate)');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§4 the composer');
+// ═════════════════════════════════════════════════════════════════════════
+function composer(over = {}) {
+  const state = Object.assign({
+    sending: false, chatModel: null, modelProvider: null, buildModelId: 'gemini-3.5-flash-lite', buildProvider: 'gemini',
+    buildLiveMissing: null, buildFellBackFrom: null, responseStyle: 'balanced', activeProject: null, activeConversationId: null,
+    domains: [{ slug: 'articles', displayName: 'Articles' }], activeDomain: 'articles',
+    offerable: OFFERABLE, availableProviders: ['gemini'], models: { gemini: 'gemini-3.5-flash-lite' },
+  }, over);
+  const D = DEPS.simple;
+  return new Function('escapeHtml', 'icon', 'state', 'quietLineHtml', 'quietLineText', 'typicalAnswerUsd', 'resolveChatModel',
+    'modelDisplayLabel', 'providerDisplayLabel',
+    ['composerPrimaryButtonHtml', 'nextAnswerModel', 'composerQuietText', 'renderComposerHtml'].map((n) => extract(CHAT, n)).join('\n') +
+    '\nreturn { renderComposerHtml, composerQuietText, nextAnswerModel };')(
+    esc, icon, state, P.quietLineHtml, M.quietLineText, M.typicalAnswerUsd, D.lifted.resolveChatModel, D.lifted.modelDisplayLabel, (p) => p);
+}
+{
+  const c = composer();
+  const html = c.renderComposerHtml({ slug: 'articles', displayName: 'Articles' });
+  ok(/id="chat-input"/.test(html) && /id="chat-send-btn"/.test(html) && /id="chat-composer-pickers"/.test(html), 'the text box, Send and the picker host');
+  ok(/<p class="chp-quiet" id="chat-quiet-line">Answers from your Articles pages · runs on Flash Lite 3\.5 · about \$0\.0060 an answer<\/p>/.test(html),
+    '★ the quiet line under the composer, from the REAL model resolution', html.slice(html.indexOf('chp-quiet') - 10));
+  ok(!/cost varies with response length/.test(html), 'the old hint is gone');
+  ok(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).composerQuietText() === 'Answers from your Articles pages · runs on Flash 3.7, your pick · about $0.01 an answer',
+    '★ a model picked in Pro is said in Simple, with ITS price');
+  ok(composer({ responseStyle: 'comprehensive', activeProject: 'my-app' }).composerQuietText().endsWith('· answers Long · scoped to project my-app'),
+    '★ length and project scope set in Pro are said in Simple');
+  ok(composer({ buildModelId: 'gemini-3.7-flash', buildFellBackFrom: 'gemini-3.5-flash-lite' }).composerQuietText().includes('runs on Flash 3.7 (Flash Lite 3.5 is not available)'),
+    '★ a build model serving as the FALLBACK is said, both names');
+  ok(composer({ availableProviders: [] }).composerQuietText().includes('add an AI key in Settings to ask'), 'no key: the line says what to do');
+  const gone = composer({ buildLiveMissing: true }).renderComposerHtml({ slug: 'articles', displayName: 'Articles' });
+  ok(/chat-composer-notice/.test(gone) && !/isPro/.test(extract(CHAT, 'renderComposerHtml')), '★ the model-gone notice is drawn by code that never asks the mode');
+
+  // The pickers: Simple draws the DOMAIN only; Pro adds project, length, model.
+  const pickers = (pro) => {
+    const host = { innerHTML: '' };
+    const called = [];
+    new Function('document', 'closeAllListboxes', 'pendingListboxes', 'composerShowsModelPicker', 'renderDomainPickerHtml',
+      'projectPickerHtml', 'lengthSegmentedHtml', 'renderModelDropdownHtml', 'mountListbox', 'state', 'identitySlotClass',
+      'decoratePill', 'isPro', 'wireSegmented', 'patchQuietLine', 'STYLE_ORDER', 'LS_STYLE', 'localStorage', 'domainLbApi', 'projectLbApi',
+      extract(CHAT, 'renderComposerPickers') + '\nreturn renderComposerPickers;')(
+      { getElementById: () => host }, () => {}, [], () => true,
+      () => { called.push('domain'); return '<b data-p="domain"></b>'; },
+      () => { called.push('project'); return '<b data-p="project"></b>'; },
+      (s) => { called.push('length:' + s); return P.lengthSegmentedHtml(s); },
+      () => { called.push('model'); return '<b data-p="model"></b>'; },
+      () => ({}), { domains: [], activeDomain: 'articles', responseStyle: 'balanced' }, identitySlotClass, () => {},
+      () => pro, () => {}, () => { called.push('quiet'); }, ['concise', 'balanced', 'comprehensive'], 'k', { setItem() {} }, null, null)();
+    return { called, html: host.innerHTML };
+  };
+  const sp = pickers(false);
+  ok(JSON.stringify(sp.called) === '["domain","quiet"]', '★ Simple\'s composer: ONE picker, the domain (and the quiet line restated)', JSON.stringify(sp.called));
+  const pp = pickers(true);
+  ok(JSON.stringify(pp.called) === '["domain","project","length:balanced","model","quiet"]', '★ Pro adds the project scope, the length and the model', JSON.stringify(pp.called));
+  ok(/role="radiogroup"[^>]*>.*>Short<.*>Balanced<.*>Long</.test(pp.html), 'Pro\'s length is a kit segmented: Short · Balanced · Long');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5 the list, both modes');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const ctx = (pro, extra = {}) => Object.assign({
+    domains: [{ slug: 'articles', displayName: 'Articles', identitySlot: 4 }], activeDomain: 'articles', activeConversationId: null,
+    conversations: [{ id: 'a', domain: 'articles', title: 'How do retries usually fail?', messageCount: 4, createdAt: '2026-11-28T10:00:00.000Z' }],
+    selectMode: false, selectedKeys: new Set(), now: Date.parse('2026-11-28T10:05:00.000Z'), pro, total: 1,
+  }, extra);
+  for (const notice of [null, { text: 'Could not delete 1 conversation: it is in use.', tone: 'error' }, { text: 'Deleted 2 conversations.', tone: 'ok' }]) {
+    const s = LIST.conversationPaneHtml(ctx(false, { bulkNotice: notice }));
+    const p = LIST.conversationPaneHtml(ctx(true, { bulkNotice: notice }));
+    const f = pageParityFaults({ simpleTabs: { list: s }, proTabs: { list: p } });
+    ok(f.length === 0, '★ list parity' + (notice ? ' (' + notice.text + ')' : ''), f.join('\n'));
+    if (notice) ok(words(s).includes(notice.text), '…and Simple shows the delete\'s outcome or refusal');
+  }
+  const s = LIST.conversationPaneHtml(ctx(false));
+  const p = LIST.conversationPaneHtml(ctx(true));
+  ok(/data-conv-delete="a"/.test(s), '★ Simple: delete on the row');
+  ok(!/4 messages|chat-select-btn|chat-domain-filter-host/.test(s) && /4 messages/.test(p) && /chat-select-btn/.test(p) && /chat-domain-filter-host/.test(p),
+    '★ Pro adds the count, the "From" filter and Select');
+  ok(/5 min ago/.test(s) && /<span class="cur-sb-event">Articles<\/span>/.test(s), 'Simple: the age and the domain\'s name');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§6 the empty state');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const html = paintThread([], false);
+  ok(/<p class="chp-empty-lede" id="chat-empty-lede">Ask your Articles pages anything \(23 pages\)\. Each answer numbers the pages it read: press a number to open that page\.<\/p>/.test(html),
+    '★ ONE sentence, with the domain and its live page count', html);
+  ok(/data-chat-example="What are the main ideas in my Articles pages\?"/.test(html), '★ an example question that fills the composer');
+  ok(html === paintThread([], true), 'the same in both modes');
+  const stopped = paintThread([], false, { cancelNotice: { text: 'Stopped. Nothing was charged.' } });
+  ok(/Stopped\. Nothing was charged\./.test(stopped), 'a stopped first question is still said on the empty thread');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§7 the reasoning stream is Pro detail');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const slot = (pro, rec) => new Function('escapeHtml', 'formatDurationMs', 'isPro', 'progressRingHtml',
+    'let sendStream = ' + JSON.stringify(rec) + ';\n' +
+    [extractConst(CHAT, 'STREAM_TAIL_LINES'), extractConst(CHAT, 'STREAM_TAIL_CHARS')].join('\n') + '\n' +
+    ['reasoningTailText', 'streamSlotHtml', 'streamShapeKey'].map((n) => extract(CHAT, n)).join('\n') +
+    '\nreturn { html: streamSlotHtml(4000), key: streamShapeKey() };')(esc, (ms) => Math.round(ms / 1000) + 's', () => pro, () => '<ring>');
+  const rec = { sse: true, seen: true, reasoning: 'First I look at the retry pages…', content: 'Two machines', reasoningView: 'tail' };
+  const s = slot(false, rec);
+  const p = slot(true, rec);
+  ok(!/First I look/.test(s.html) && !/chat-stream-toggle/.test(s.html), '★ Simple draws no reasoning and no reasoning toggle');
+  ok(/Thought for/.test(s.html) && /chat-think-elapsed/.test(s.html) && /Two machines/.test(s.html), '…but keeps the title, the clock and the streamed answer');
+  ok(/First I look/.test(p.html) && /chat-stream-toggle/.test(p.html), '★ Pro draws the reasoning stream where it exists');
+  ok(s.key !== p.key, 'the stream\'s shape key follows the mode, so a Pro toggle mid-stream repaints the slot');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§8 every task finishes in Simple; the task code never asks the mode');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const blind = ['sendCurrentMessage', 'cancelCurrentSend', 'startCompile', 'runCompile', 'buildCompileConfirmCopy',
+    'deleteConversationRow', 'deleteSelectedConversations', 'selectConversation', 'switchDomain', 'startNewChat',
+    'openWikiReader', 'copyMessageText', 'reaskMessage', 'scheduleConversationSearch', 'renderComposerHtml', 'cancelNoticeHtml',
+    'buildCompileOutcomeHtml', 'renderSidebar'];
+  const asks = blind.filter((n) => /\bisPro\(/.test(stripJs(extract(CHAT, n))));
+  ok(asks.length === 0, '★ ask, follow up, stop, change domain, read a source, copy, ask again, save to wiki, delete, search: none asks which mode is on', asks.join(', '));
+  const sidebar = extract(CHAT, 'renderSidebar');
+  ok(/id="chat-new-btn"/.test(sidebar) && /id="chat-search-input"/.test(sidebar), 'New chat and search are drawn by code with no mode branch');
+  ok(/data-source-n=/.test(A.sourcesHtml([{ n: 1, path: 'a.md', type: 'entity', title: 'A' }], [])), 'a source chip opens its page in both modes (data-source-n)');
+  const del = extract(CHAT, 'deleteConversationRow');
+  ok(/confirmThen\(/.test(del), 'delete asks its confirm (the same in both modes)');
+  const start = extract(CHAT, 'startCompile');
+  ok(/confirmThen\(/.test(start) && /\/api\/compile\/estimate/.test(start), 'Save to wiki estimates and confirms its cost first (both modes)');
+  const lifted = /\bisPro\(\)/g;
+  const where = [...CHAT.matchAll(/\n(?:async\s+)?function ([A-Za-z0-9_]+)\s*\(/g)].map((m) => m[1])
+    .filter((n) => { try { return lifted.test(stripJs(extract(CHAT, n))); } finally { lifted.lastIndex = 0; } });
+  ok(JSON.stringify(where.sort()) === JSON.stringify(['chatHeadModel', 'conversationPaneBody', 'listCtx', 'renderComposerPickers', 'renderMain', 'renderThreadOnly', 'streamShapeKey', 'streamSlotHtml'].sort()),
+    '★ the mode is asked ONLY by the paint functions (the list of them is pinned)', where.join(', '));
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§9 THE KIT GUARD — the page\'s own classes are layout only');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const dir = join(ROOT, 'src/public/next/views/chat');
+  const files = readdirSync(dir).filter((f) => /\.(js|css)$/.test(f));
+  ok(['page.js', 'model.js', 'chat-page.css'].every((f) => files.includes(f)), 'the three modules exist', files);
+  const FORBIDDEN = /^chp-[a-z0-9-]*(row|chip|pill|badge|tag|note|notice|warn|alert|table|cell|th|td|fold|summary|details|status|dot|tab)(-|$)/;
+  const own = new Set();
+  for (const f of files) for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/\bchp-[a-z0-9-]+/g)) own.add(m[0]);
+  const bad = [...own].filter((c) => FORBIDDEN.test(c));
+  ok(bad.length === 0, 'no chp- class names a row, chip, notice, table, fold, tab or status (' + own.size + ' checked)', bad.join(', '));
+  const page = readFileSync(join(dir, 'page.js'), 'utf8');
+  const literal = [...page.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split("'")[0].split(/\s+/)).filter((c) => /^[a-z][a-z0-9-]*$/.test(c));
+  const stray = [...new Set(literal.filter((c) => !/^chp-/.test(c) && !/^btn(-|$)/.test(c)))];
+  ok(stray.length === 0, 'page.js writes no class outside its layout set and the buttons (kit parts come from the kit\'s calls)', stray.join(', '));
+  const css = readFileSync(join(dir, 'chat-page.css'), 'utf8');
+  ok(!/(^|[\s,}])\.(?:kit|cur|chat)-/m.test(css), 'chat-page.css restyles no kit-, cur- or chat- class');
+  const model = readFileSync(join(dir, 'model.js'), 'utf8');
+  ok(!/document|window|class="/.test(model), 'model.js is DOM-free and draws no markup');
+  const rendered = paintThread(FIXTURE, true) + paintThread(FIXTURE, false) + paintMain({}, true) + paintThread([], false)
+    + P.lengthSegmentedHtml('balanced') + P.quietLineHtml('x');
+  const pageOnly = rendered.replace(/<div class="composer-stub"><\/div>/g, '');
+  const KNOWN = /^(kit-|chp-|btn|visually-hidden$|is-|lb|cur-sb-dot|page-chip|answer-|chat-|tx-|ai-run|xp)/;
+  const classes = [...new Set([...pageOnly.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)))];
+  const odd = classes.filter((c) => !KNOWN.test(c));
+  ok(odd.length === 0, 'the rendered page uses only kit, chp- layout, button, answer and the view\'s own message classes (' + classes.length + ' checked)', odd.join(', '));
+  ok(/from '\.\.\/\.\.\/shared\/(object-page|table|notice|tabs)\.js'/.test(page), 'page.js composes the kit\'s parts (page anatomy, table, notice, segmented)');
+  const usdOk = !/toFixed\(/.test(page + model) || /secondsText/.test(page);
+  ok(usdOk && /formatUsdHonest/.test(model) && /fmtCount/.test(page), 'every figure goes through shared/format.js / format-usd.js (the one toFixed is the seconds figure)');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§10 the Pro switch keeps the draft and never leaves focus on <body>');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const run = (focusedId, focusInView = true) => {
+    let ta = { id: 'chat-input', value: 'half a question', selectionStart: 4, selectionEnd: 4, disabled: false, focused: false,
+      focus() { doc.activeElement = this; }, setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; } };
+    const body = { id: '' };
+    const other = { id: focusedId, focus() { doc.activeElement = this; } };
+    const doc = { body, activeElement: focusedId ? other : body,
+      getElementById: (id) => (id === 'chat-input' ? ta : id === 'view-root' ? { contains: () => focusInView } : (id === focusedId && !doc.removed ? other : null)) };
+    let painted = 0;
+    new Function('document', 'isCurrentMount', 'closeAllListboxes', 'renderShell', 'autosize',
+      extract(CHAT, 'onChatProChange') + '\nreturn onChatProChange;')(
+      doc, () => true, () => {}, () => {
+        painted++;
+        // A repaint replaces the text box and drops focus to <body>.
+        ta = Object.assign({}, ta, { value: '', selectionStart: 0, selectionEnd: 0, focus() { doc.activeElement = this; } });
+        doc.activeElement = body;
+        doc.removed = focusedId === 'gone-control';
+      }, () => {})(1);
+    return { doc, ta: doc.getElementById('chat-input'), painted };
+  };
+  const a = run('chat-input');
+  ok(a.painted === 1 && a.ta.value === 'half a question' && a.ta.selectionStart === 4, '★ a press repaints at once, and the draft and caret survive');
+  ok(a.doc.activeElement && a.doc.activeElement.id === 'chat-input', '…and focus is back in the composer, not on <body>');
+  const b = run('chat-save');
+  ok(b.doc.activeElement.id === 'chat-save', 'a control that still exists gets focus back');
+  const c = run('gone-control');
+  ok(c.doc.activeElement.id === 'chat-input', '★ a control the new layout does not draw hands focus to the composer — never <body>');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§10b focus is never left on <body> after a press\'s outcome');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const mk = (active, els) => {
+    const body = { tag: 'body' };
+    const doc = { body, activeElement: active === 'body' ? body : active, querySelector: (s) => els[s] || null };
+    for (const el of Object.values(els)) el.focus = function () { doc.activeElement = this; };
+    return doc;
+  };
+  const run = (doc, ...sel) => new Function('document', extract(CHAT, 'focusOffBody') + '\nreturn focusOffBody;')(doc)(...sel);
+  const d1 = mk('body', { '#chat-compile-btn': { id: 'chat-compile-btn', disabled: true }, '#chat-input': { id: 'chat-input' } });
+  run(d1, '#chat-compile-btn', '#chat-input');
+  ok(d1.activeElement.id === 'chat-input', '★ from <body>, focus goes to the first control that can take it (a disabled one is skipped)');
+  const mine = { id: 'mine' };
+  const d2 = mk(mine, { '#chat-input': { id: 'chat-input' } });
+  run(d2, '#chat-input');
+  ok(d2.activeElement === mine, '…and it never moves focus the user put somewhere real');
+  for (const [fn, re] of [
+    ['startCompile', /await confirmThen\([\s\S]*\}\);\s*\/\/[^\n]*\n[^\n]*\n\s*focusOffBody\('#chat-compile-btn', '#chat-input'\);\s*\}$/],
+    ['runCompile', /finally \{[\s\S]*focusOffBody\('#chat-compile-btn', '#chat-input'\);\s*\}\s*\}$/],
+    ['deleteConversationRow', /\}\);\s*focusOffBody\('\.chat-conv-pane \[data-conv-select\]', '#chat-new-btn'\);\s*\}$/],
+    ['deleteSelectedConversations', /\}\);\s*focusOffBody\('#chat-bulk-delete', '#chat-select-btn'/],
+  ]) ok(re.test(extract(CHAT, fn)), `${fn}: focus is put back off <body> after its outcome (save, cancel, delete)`);
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§10c a background paint never closes an open menu; it waits');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  let open = true;
+  const timers = [];
+  const pane = { innerHTML: 'OLD' };
+  const paints = [];
+  const api = new Function('isCurrentMount', 'isListboxOpen', 'setTimeout', 'document', 'conversationPaneBody', 'wirePane', 'renderSidebar',
+    'renderShell',
+    'const deferredPaints = new Map();\nlet deferredPaintTimer = null;\n' +
+    extract(CHAT, 'paintWhenNoMenu') + '\n' + extract(CHAT, 'renderSidebarConversationsOnly') +
+    '\nreturn { paintWhenNoMenu, renderSidebarConversationsOnly };')(
+    () => true, () => open, (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    { querySelector: () => pane }, () => 'NEW', () => {}, () => {}, () => paints.push('shell'));
+  api.renderSidebarConversationsOnly(1);
+  ok(pane.innerHTML === 'OLD' && timers.length === 1 && timers[0].ms === 700, '★ a list read landing while a menu is open does NOT repaint the pane (it waits 700 ms)');
+  api.paintWhenNoMenu(1, 'shell', () => paints.push('shell'));
+  timers.shift().fn();
+  ok(pane.innerHTML === 'OLD' && paints.length === 0 && timers.length === 1, '…and keeps waiting while the menu stays open');
+  open = false;
+  timers.shift().fn();
+  ok(pane.innerHTML === 'NEW' && paints.length === 1, '★ once the menu closes, the waiting paints run (the pane and the shell)');
+  open = false;
+  api.renderSidebarConversationsOnly(1);
+  ok(timers.length === 0, 'with no menu open a paint runs at once');
+  const proj = stripJs(extract(CHAT, 'patchProjectPicker'));
+  ok(/if \(isListboxOpen\(\)\) \{ paintWhenNoMenu\(token, 'project'/.test(proj) && !/closeAllListboxes\(\)/.test(proj),
+    '★ the background project refresh waits too; it never closes the menu');
+  const send = stripJs(extract(CHAT, 'sendCurrentMessage'));
+  ok(/paintWhenNoMenu\(shellToken, 'shell', \(\) => renderShell\(shellToken\)\)/.test(send) && /loadConversationList\(here\(\), \{ sidebarOnly: true, q: state\.searchQuery \}\)/.test(send),
+    '★ a new conversation\'s first answer repaints through the wait (an answer landing is a background paint)');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§11 the gone-list throws');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  for (const n of Object.keys(CHAT_GONE)) {
+    ok(!new RegExp(`\\nfunction ${n}\\s*\\(`).test(CHAT), `"${n}" is gone from chat.js`);
+    let threw = false;
+    try { new Function(goneStub(n) + '\nreturn ' + n + ';')()(); } catch (e) { threw = /GONE/.test(e.message); }
+    ok(threw, `…and its stand-in THROWS when called (never a '' a pin could pass on)`);
+  }
+  let refused = false;
+  try { goneStub('renderThreadOnly'); } catch { refused = true; }
+  ok(refused, 'a name that is not on the list cannot get a stand-in');
+}
+
+console.log('\n' + (fail ? '✗' : '✓') + ' test-chat-page: ' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

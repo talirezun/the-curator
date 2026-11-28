@@ -1,0 +1,335 @@
+#!/usr/bin/env node
+/**
+ * e2e-chat.mjs — Chat on the kit (phase 4, CONTRACT-chat-v4), DRIVEN IN A
+ * REAL BROWSER (LIVE_LOCAL).
+ *
+ * Starts the app on a free port against an ISOLATED world (scripts/demo-domain.mjs,
+ * its own user-data and domains dirs, a FAKE HOME, CURATOR_NO_OPEN) with the
+ * model STUBBED (scripts/test-helpers/chat-model-stub.mjs): every model call
+ * is answered locally — no provider call and no spend is possible — and the
+ * stub's refusal log is asserted empty. Then, the way a person does it:
+ *
+ *   · Simple: the empty state (one sentence, an example that fills the box);
+ *     ask, the answer STREAMS, numbered citations, Sources by title, the cost,
+ *     Copy, Ask again, the quiet line; focus stays in the composer;
+ *   · a source opens in the reader; Esc closes it and focus is not on <body>;
+ *   · Save to wiki up to its cost confirm (Cancel: nothing is spent);
+ *   · a forced cut-off (MAX_TOKENS), a fallback and a provider error, each
+ *     said in Simple;
+ *   · search the chats; delete a chat through its confirm;
+ *   · Pro on: model · tokens · time per answer, page type and path on each
+ *     source, the "What was read" table, the "From" filter, Select, the
+ *     Project / Short · Balanced · Long / Model pickers; Pro off again keeps
+ *     the draft;
+ *   · 375 px both modes (no sideways scroll), both themes.
+ *
+ *   node scripts/e2e-chat.mjs [--shots <dir>] [--keep]
+ */
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { launchBrowser, findBrowser } from './visual/browser.js';
+import { CdpConnection, CdpPage } from './visual/cdp.js';
+
+const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
+const KEEP = args.includes('--keep');
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+let passed = 0;
+let failed = 0;
+function step(name, ok, detail) {
+  if (ok) { passed++; console.log('  \x1b[32m✓\x1b[0m ' + name + (detail ? ' — ' + String(detail).slice(0, 220) : '')); }
+  else { failed++; console.log('  \x1b[31m✗\x1b[0m ' + name + (detail ? ' — ' + String(detail).slice(0, 700) : '')); }
+  return !!ok;
+}
+if (!findBrowser()) {
+  console.log('⊘ e2e-chat: no Chrome / Chromium / Edge found — skipped (it needs a real browser).');
+  process.exit(0);
+}
+
+// ── the isolated world ─────────────────────────────────────────────────────
+const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-chat-'));
+const ws = { domains: path.join(base, 'domains'), userData: path.join(base, 'userdata'), home: path.join(base, 'home') };
+mkdirSync(ws.home, { recursive: true });
+execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), ws.domains, '--now', new Date().toISOString(), '--workspace', ws.userData], {
+  cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
+  env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
+});
+writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
+  geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
+const stubLog = path.join(base, 'stub.log');
+writeFileSync(stubLog, '');
+
+const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const env = { ...process.env };
+for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
+Object.assign(env, { PORT: String(port), CURATOR_NO_OPEN: '1', HOME: ws.home, CURATOR_TEST_USER_DATA_DIR: ws.userData,
+  CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_INSTALL_HOME: ws.home, CHAT_STUB_LOG: stubLog });
+const child = spawn(process.execPath, ['--import', path.join(REPO, 'scripts/test-helpers/chat-model-stub.mjs'), path.join(REPO, 'src', 'server.js')],
+  { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+let serverLog = '';
+child.stdout.on('data', (d) => { serverLog += d; });
+child.stderr.on('data', (d) => { serverLog += d; });
+const origin = `http://localhost:${port}`;
+for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
+
+let browser = null;
+let conn = null;
+try {
+  browser = await launchBrowser();
+  conn = await CdpConnection.connect(browser.wsUrl);
+  const page = await CdpPage.create(conn);
+  await page.setViewport(1360, 1000, 1);
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  await page.navigate(origin + '/api/version');
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
+    localStorage.setItem('curator-next-view', 'chat'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
+    localStorage.setItem('curator-next-chat-domain', 'early-computing');
+    sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
+  await page.navigate(origin);
+
+  const until = async (label, fn, arg, ms = 20000) => {
+    const t0 = Date.now();
+    for (;;) {
+      let v = null;
+      try { v = await page.evaluate(fn, arg); } catch { v = null; }
+      if (v) return v;
+      if (Date.now() - t0 > ms) throw new Error('timed out waiting for ' + label);
+      await delay(120);
+    }
+  };
+  const setTheme = async (theme) => {
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
+    await page.evaluate((t) => { localStorage.setItem('curator-next-theme', t); document.documentElement.setAttribute('data-theme', t); }, theme);
+  };
+  const shot = async (name) => {
+    if (!SHOTS) return;
+    await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast, [data-toast]').forEach((t) => { t.style.display = 'none'; }));
+    await delay(250);
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
+  };
+  const key = async (k, code, keyCode) => {
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode });
+  };
+  const click = (sel) => page.evaluate((s) => { const el = document.querySelector(s); if (!el) return false; if (el.focus) el.focus(); el.click(); return true; }, sel);
+  const notBody = () => page.evaluate(() => !!document.activeElement && document.activeElement !== document.body);
+  const activeId = () => page.evaluate(() => (document.activeElement ? document.activeElement.id || document.activeElement.className || document.activeElement.tagName : null));
+  const noSideways = () => page.evaluate(() => {
+    const m = document.querySelector('main.main') || document.scrollingElement;
+    return m.scrollWidth <= m.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
+  });
+  const toBottom = () => page.evaluate(() => { const m = document.querySelector('main.main') || document.scrollingElement; m.scrollTop = m.scrollHeight; });
+  const toTop = () => page.evaluate(() => { const m = document.querySelector('main.main') || document.scrollingElement; m.scrollTop = 0; });
+  const answers = () => page.evaluate(() => document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length);
+  const ask = async (text) => {
+    const before = await answers();
+    await page.evaluate((t) => { const ta = document.getElementById('chat-input'); ta.focus(); ta.value = t; ta.dispatchEvent(new Event('input', { bubbles: true })); }, text);
+    await click('#chat-send-btn');
+    let sawStream = false;
+    const t0 = Date.now();
+    for (;;) {
+      const s = await page.evaluate(() => ({ live: !!document.querySelector('.chat-msg-thinking #chat-stream-answer, .chat-msg-thinking .chat-stream'), sending: !!document.querySelector('.chat-send-btn-stop') }));
+      if (s.live) sawStream = true;
+      if (!s.sending && (await answers()) > before) break;
+      if (Date.now() - t0 > 30000) throw new Error('timed out waiting for the answer to "' + text + '"');
+      await delay(60);
+    }
+    await delay(400);
+    return { sawStream };
+  };
+  const setPro = async (on) => {
+    await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
+    await page.evaluate(() => location.reload());
+    await until('the page after a mode change', (want) => document.documentElement.getAttribute('data-pro') === want && !!document.getElementById('chat-input'), on ? 'on' : 'off', 30000);
+    await delay(800);
+  };
+
+  await until('the Chat page', () => !!document.getElementById('chat-input') && !!document.getElementById('chat-quiet-line'), null, 40000);
+  await delay(500);
+
+  // ── 1. Simple: the empty state, then ask ──────────────────────────────────
+  step('opens in Simple (Pro off)', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
+  await click('#chat-new-btn');
+  await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
+  step('the empty state: ONE sentence and an example question', await page.evaluate(() =>
+    /^Ask your Early Computing pages anything \(23 pages\)\./.test(document.getElementById('chat-empty-lede').textContent) && !!document.querySelector('[data-chat-example]')),
+  await page.evaluate(() => document.getElementById('chat-empty-lede').textContent));
+  await click('[data-chat-example]');
+  step('the example fills the composer and focus goes there', await page.evaluate(() => document.activeElement.id === 'chat-input' && /main ideas/.test(document.getElementById('chat-input').value)));
+  step('Simple\'s composer: the text box, ONE picker (the domain) and Send', await page.evaluate(() =>
+    document.querySelectorAll('#chat-composer-pickers .lb-btn').length === 1 && !document.querySelector('#chat-composer-pickers .kit-seg') && !!document.getElementById('chat-send-btn')));
+  const quiet = await page.evaluate(() => document.getElementById('chat-quiet-line').textContent);
+  step('the quiet line: the domain, the model and the price of a typical answer', /^Answers from your Early Computing pages · runs on .+ · about \$[\d.]+ an answer$/.test(quiet), quiet);
+  step('Simple\'s list: no "From" filter, no Select, no message counts', await page.evaluate(() =>
+    !document.getElementById('chat-domain-filter-host') && !document.getElementById('chat-select-btn') && !/\d+ messages?/.test(document.querySelector('.chat-conv-pane').textContent)));
+  await shot('simple-empty-dark');
+  const r1 = await ask('How did the Analytical Engine read its program?');
+  step('the answer STREAMS (a live draft was on screen before the end)', r1.sawStream);
+  step('focus stays in the composer after Send and at the stream\'s end', (await activeId()) === 'chat-input');
+  const a = await page.evaluate(() => {
+    const m = [...document.querySelectorAll('.chat-msg-assistant')].pop();
+    return { cites: m.querySelectorAll('[data-cite-n]').length, chips: [...m.querySelectorAll('.page-chip-label')].map((x) => x.textContent),
+      foot: m.querySelector('.chp-foot') ? m.querySelector('.chp-foot').innerText : '', meta: m.querySelectorAll('.page-chip-meta').length,
+      table: !!m.querySelector('[data-kit-table]') };
+  });
+  step('numbered citations in the text', a.cites === 3, a.cites);
+  step('Sources as page-title chips', JSON.stringify(a.chips) === '["Analytical Engine","Punched Card","ENIAC"]', JSON.stringify(a.chips));
+  step('the foot: the cost in $, Copy and Ask again', /^Cost\s+\$[\d.]+/.test(a.foot) && /Copy/.test(a.foot) && /Ask again/.test(a.foot), a.foot);
+  step('no tokens, no paths, no "What was read" in Simple', !/in \d|out \d/.test(a.foot) && a.meta === 0 && !a.table);
+  step('the head: the title, the domain and Save to wiki', await page.evaluate(() =>
+    /How did the Analytical Engine/.test(document.querySelector('.kit-op-title').textContent) && /Early Computing/.test(document.querySelector('.kit-op-kicker').textContent)
+    && /Save to wiki/.test(document.getElementById('chat-compile-btn').textContent) && !document.querySelector('.kit-op-status')));
+  await toTop();
+  await shot('simple-answer-dark');
+
+  // ── 1b. A background paint never closes an open menu ─────────────────────
+  await click('#chat-new-btn');
+  await until('a new chat', () => !!document.getElementById('chat-empty-lede'));
+  await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = 'What did Babbage design?'; });
+  await click('#chat-send-btn');
+  await until('the turn in flight', () => !!document.querySelector('.chat-send-btn-stop'), null, 10000);
+  await click('#chat-domain-lb');
+  await until('the domain menu open', () => document.getElementById('chat-domain-lb') && document.getElementById('chat-domain-lb').getAttribute('aria-expanded') === 'true', null, 5000);
+  await until('the answer landed', () => !document.querySelector('.chat-send-btn-stop'), null, 30000);
+  await delay(900);
+  step('★ an answer landing (a new conversation: the list and the head repaint) does not close the open domain menu',
+    await page.evaluate(() => document.getElementById('chat-domain-lb').getAttribute('aria-expanded') === 'true'));
+  step('…while the answer itself is painted at once (the thread holds no menu)', await page.evaluate(() =>
+    !document.querySelector('.chat-msg-thinking') && document.querySelectorAll('.chat-msg-assistant [data-source-n]').length === 3));
+  await key('Escape', 'Escape', 27);
+  await until('the menu closed and the waiting paint ran', () => !!document.getElementById('chat-compile-btn'), null, 5000);
+  step('…and once it closes, the waiting paint runs (the head gains Save to wiki)', true);
+
+  // ── 2. A source opens in the reader ──────────────────────────────────────
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant [data-source-n="1"]')].pop(); b.focus(); b.click(); });
+  await until('the reader', () => !!document.getElementById('reader-scrim') && /Analytical Engine/.test(document.getElementById('reader-root').textContent), null, 15000);
+  step('a source opens its page in the reader', true);
+  await key('Escape', 'Escape', 27);
+  await until('the reader closed', () => !document.getElementById('reader-scrim'), null, 8000);
+  step('Esc closes the reader and focus is not on <body>', await notBody(), await activeId());
+
+  // ── 3. Save to wiki, up to its cost confirm ───────────────────────────────
+  await click('#chat-compile-btn');
+  await until('the Save to wiki confirm', () => !!document.querySelector('.cfd-root') && /Save this conversation to your wiki\?/.test(document.getElementById('cfd-title').textContent), null, 20000);
+  const cfd = await page.evaluate(() => ({ body: document.getElementById('cfd-body').textContent, ok: document.querySelector('.cfd-confirm').textContent }));
+  step('Save to wiki asks first, with its cost (in Simple)', /\$|free|cost/i.test(cfd.body) && cfd.ok === 'Save to wiki', cfd.body.slice(0, 200));
+  await shot('simple-save-confirm-dark');
+  await click('.cfd-cancel');
+  await until('the confirm closed', () => !document.querySelector('.cfd-root'), null, 8000);
+  step('Cancel spends nothing and focus is not on <body>', await notBody(), await activeId());
+
+  // ── 4. A cut-off, a fallback and a provider error — all said in Simple ────
+  await ask('List every machine that used punched cards TRUNCATE');
+  step('a cut-off answer says so in Simple', await page.evaluate(() => /This answer was cut off because it reached the response length limit/.test([...document.querySelectorAll('.chat-msg-assistant')].pop().textContent)));
+  await ask('Which model is this? FALLBACK');
+  const fb = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant')].pop(); const n = m.querySelector('.chat-msg-fallback'); return n ? n.textContent : ''; });
+  step('a fallback (nothing picked) is said in Simple, naming both models', /was not available — answered by .+\. You are billed for the model that answered\./.test(fb), fb);
+  await ask('This one should FAIL');
+  step('a provider error is said in full in Simple, with Ask again', await page.evaluate(() => {
+    const m = [...document.querySelectorAll('.chat-msg-assistant')].pop();
+    return m.classList.contains('chat-msg-error') && /having problems/.test(m.textContent) && !!m.querySelector('[data-reask]');
+  }), await page.evaluate(() => [...document.querySelectorAll('.chat-msg-assistant')].pop().textContent.slice(0, 200)));
+  step('focus is in the composer after the failure', (await activeId()) === 'chat-input');
+  await toBottom();
+  await shot('simple-notices-dark');
+
+  // ── 5. Search and delete ──────────────────────────────────────────────────
+  await page.evaluate(() => { const i = document.getElementById('chat-search-input'); i.focus(); i.value = 'Polaris'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await until('the filtered list', () => document.querySelectorAll('.chat-conv-pane [data-conv-select]').length === 1, null, 10000);
+  step('search narrows the chats and keeps the caret in the field', await page.evaluate(() => document.activeElement.id === 'chat-search-input'
+    && /Polaris/.test(document.querySelector('.chat-conv-pane [data-conv-select]').textContent)));
+  await page.evaluate(() => { const i = document.getElementById('chat-search-input'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await until('the full list', () => document.querySelectorAll('.chat-conv-pane [data-conv-select]').length >= 5, null, 10000);
+  const nBefore = await page.evaluate(() => document.querySelectorAll('.chat-conv-pane [data-conv-select]').length);
+  await page.evaluate(() => { const b = [...document.querySelectorAll('[data-conv-delete]')].find((x) => /Polaris/.test(x.getAttribute('data-conv-title'))); b.focus(); b.click(); });
+  await until('the delete confirm', () => !!document.querySelector('.cfd-root') && /Delete this conversation\?/.test(document.getElementById('cfd-title').textContent), null, 8000);
+  step('delete asks first (in Simple)', true);
+  await click('.cfd-confirm');
+  await until('the row gone', (n) => document.querySelectorAll('.chat-conv-pane [data-conv-select]').length === n - 1, nBefore, 10000);
+  step('the chat is deleted, and focus is not on <body>', await notBody(), await activeId());
+
+  // ── 6. Pro ───────────────────────────────────────────────────────────────
+  await setPro(true);
+  await until('the open conversation', () => document.querySelectorAll('.chat-msg-assistant').length >= 1, null, 20000);
+  const p = await page.evaluate(() => {
+    const ms = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-error)')];
+    const m = ms[0];
+    return { foot: m.querySelector('.chp-foot').innerText, meta: m.querySelectorAll('.page-chip-meta').length,
+      table: m.querySelector('[data-kit-table]') ? m.querySelector('[data-kit-table]').innerText : '' };
+  });
+  step('Pro: model · in / out / cached tokens · time per answer', /\$[\d.]+.*·.*Flash.*·.*in [\d,]+.*·.*out [\d,]+.*·.*cached [\d,]+.*·.*\d(\.\d)? s/s.test(p.foot.replace(/\n/g, ' ')), p.foot);
+  step('Pro: each source\'s page type and path', p.meta === 3);
+  step('Pro: "What was read for this answer" — pages, characters, % of the 60,000 and 12,000 budgets',
+    /What was read for this answer/i.test(p.table) && /% of 60,000/.test(p.table) && /% of 12,000/.test(p.table) && /asked as/.test(p.table), p.table.replace(/\s+/g, ' '));
+  step('Pro: the head\'s ONE sentence (counts, about, token estimate)', await page.evaluate(() => /questions? · .*conversation .{4}… · .*tokens of conversation/.test(document.querySelector('.kit-op-status').textContent)),
+    await page.evaluate(() => (document.querySelector('.kit-op-status') || {}).textContent));
+  step('Pro: the "From" filter, Select and message counts in the list', await page.evaluate(() =>
+    !!document.getElementById('chat-domain-filter-host') && !!document.getElementById('chat-select-btn') && /\d+ messages?/.test(document.querySelector('.chat-conv-pane').textContent)));
+  step('Pro: the Project, Short · Balanced · Long and Model pickers', await page.evaluate(() =>
+    !!document.getElementById('chat-project-lb') && !!document.getElementById('chat-model-lb')
+    && [...document.querySelectorAll('[data-kit-segmented="chat-length"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'Short · Balanced · Long'));
+  await page.evaluate(() => { const b = document.querySelector('[data-kit-segmented="chat-length"] [data-kit-seg="comprehensive"]'); b.focus(); b.click(); });
+  await delay(300);
+  step('Pro: picking Long is stated in the quiet line at once', await page.evaluate(() => /· answers Long$/.test(document.getElementById('chat-quiet-line').textContent)),
+    await page.evaluate(() => document.getElementById('chat-quiet-line').textContent));
+  await toTop();
+  await shot('pro-answer-dark');
+  await toBottom();
+  await shot('pro-bottom-dark');
+
+  // The Pro switch, pressed with a draft in the box.
+  await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.focus(); ta.value = 'a half-written question'; });
+  await page.evaluate(() => { const s = document.querySelector('[role="switch"][data-pro-switch], .rail [role="switch"], [role="switch"]'); s.click(); });
+  await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off', null, 10000);
+  await delay(600);
+  step('the Pro switch keeps the draft', await page.evaluate(() => document.getElementById('chat-input').value === 'a half-written question'));
+  step('…and focus is not on <body>', await notBody(), await activeId());
+  step('Simple states the length picked in Pro', await page.evaluate(() => /· answers Long$/.test(document.getElementById('chat-quiet-line').textContent)));
+  await page.evaluate(() => { document.getElementById('chat-input').value = ''; });
+
+  // ── 7. Both themes, both modes, 375 px ────────────────────────────────────
+  await setTheme('light');
+  await toTop();
+  await shot('simple-answer-light');
+  await setPro(true);
+  await setTheme('light');
+  await toTop();
+  await shot('pro-answer-light');
+  for (const on of [true, false]) {
+    if (!on) await setPro(false);
+    await page.setViewport(375, 812, 2);
+    await delay(700);
+    for (const t of ['dark', 'light']) {
+      await setTheme(t);
+      await delay(300);
+      step((on ? 'Pro' : 'Simple') + ' 375 px ' + t + ': no sideways scroll', await noSideways());
+      await toTop();
+      await shot((on ? 'pro' : 'simple') + '-375-' + t);
+    }
+    await page.setViewport(1360, 1000, 1);
+    await delay(400);
+  }
+  await setTheme('dark');
+
+  step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'), readFileSync(stubLog, 'utf8').slice(0, 300));
+  step('every model call was answered by the stub', readFileSync(stubLog, 'utf8').split('\n').filter(Boolean).every((l) => JSON.parse(l).kind === 'chat'));
+} catch (err) {
+  step('the run finished', false, err && err.stack ? err.stack : String(err));
+  console.log(serverLog.slice(-2000));
+} finally {
+  try { if (conn) conn.close(); } catch { /* */ }
+  try { if (browser) await browser.close(); } catch { /* */ }
+  child.kill();
+  if (!KEEP) rmSync(base, { recursive: true, force: true });
+  else console.log('kept: ' + base);
+}
+console.log('\n' + (failed ? '✗' : '✓') + ' e2e-chat: ' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);

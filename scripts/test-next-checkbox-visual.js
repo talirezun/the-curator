@@ -124,6 +124,17 @@ if (server.port === 3333) {                       // belt and braces; server.js 
   throw new Error('refusing to run against port 3333 — the maintainer\'s live app');
 }
 
+// v4.5.0 (CONTRACT-chat-v4, D6): Chat's Select mode — and with it the per-row
+// `.chat-conv-check` this suite measures — is Pro's. Pro on, in the isolated
+// server's own config (never the real one).
+{
+  const res = await fetch(`${server.origin}/api/config/ui-detail`, {
+    method: 'POST', headers: { 'content-type': 'application/json', origin: server.origin },
+    body: JSON.stringify({ uiDetail: 'pro' }),
+  });
+  if (!res.ok) throw new Error('could not turn Pro on in the isolated server (' + res.status + ')');
+}
+
 // Two conversations in the throwaway fixture, so the chat sidebar renders its
 // per-row checkboxes and its bulk strip at all. Both are inert records with no
 // messages beyond a seeded pair; nothing here reaches an LLM (the child has no

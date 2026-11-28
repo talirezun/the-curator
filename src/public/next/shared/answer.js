@@ -157,7 +157,11 @@ const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept
 // leadership, concept page, concepts/servant-leadership.md" — the number and
 // dot are aria-hidden (the number is spoken in words, the dot's meaning is
 // the type word), and the path is visually hidden, never a `title=` tooltip.
-export function sourcesHtml(sources, mentions) {
+//
+// `opts.detail` (Pro, v4.5.0): each chip also SHOWS the page's type and path
+// (visibly, in the code face), which Simple keeps for screen readers only.
+export function sourcesHtml(sources, mentions, opts) {
+  const detail = !!(opts && opts.detail);
   const list = Array.isArray(sources) ? sources : [];
   const loose = Array.isArray(mentions) ? mentions.filter((m) => typeof m === 'string' && m) : [];
   if (list.length === 0 && loose.length === 0) return '';
@@ -186,7 +190,10 @@ export function sourcesHtml(sources, mentions) {
         '<span class="page-chip-dot" aria-hidden="true"></span>' +
         '<span class="visually-hidden">Source ' + n + ': </span>' +
         '<span class="page-chip-label">' + escHtml(s.title) + '</span>' +
-        '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page, ' + escHtml(s.path) + '</span>' +
+        (detail
+          ? '<span class="visually-hidden">, </span><span class="page-chip-meta">' + TYPE_WORD[type] +
+            '<span aria-hidden="true"> · </span><span class="visually-hidden"> page, </span>' + escHtml(s.path) + '</span>'
+          : '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page, ' + escHtml(s.path) + '</span>') +
       '</button>';
   }
   // The legend names only the types on screen, in the fixed order the rest

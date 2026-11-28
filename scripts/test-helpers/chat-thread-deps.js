@@ -1,0 +1,75 @@
+// scripts/test-helpers/chat-thread-deps.js — the collaborators Chat's thread
+// paint gained in v4.5.0 (CONTRACT-chat-v4), for the suites that lift the REAL
+// `renderThreadOnly` / `renderComposerHtml` / `streamShapeKey` out of
+// views/chat.js into a sandbox.
+//
+// Every value here is REAL code: the kit markup is imported from
+// views/chat/{page,model}.js and shared/*, and the chat.js helpers are lifted
+// from the shipped file by brace-matching — so a suite that adds these to its
+// sandbox runs the answer's real foot line, cost and "What was read" table,
+// never a stand-in. A suite passes `{ pro }` to choose the mode it renders in;
+// the default is Simple (the default every user starts in).
+//
+//   const D = await chatThreadDeps({ pro: false });
+//   new Function(...theirNames, ...D.names, src)(...theirValues, ...D.values)
+
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const CHAT = readFileSync(join(ROOT, 'src/public/next/views/chat.js'), 'utf8');
+
+function extract(source, name) {
+  const marker = new RegExp(`(?:^|\\n)(?:async\\s+)?function ${name}\\s*\\(`);
+  const m = marker.exec(source);
+  if (!m) throw new Error(`chat-thread-deps: "${name}" not found in chat.js`);
+  const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
+  let p = source.indexOf('(', start); let pd = 0;
+  for (; p < source.length; p++) { if (source[p] === '(') pd++; else if (source[p] === ')') { pd--; if (pd === 0) { p++; break; } } }
+  let i = source.indexOf('{', p); let d = 0;
+  for (; i < source.length; i++) { if (source[i] === '{') d++; else if (source[i] === '}') { d--; if (d === 0) { i++; break; } } }
+  return source.slice(start, i);
+}
+function extractConst(source, name) {
+  const m = new RegExp(`(?:^|\\n)const ${name} = [\\s\\S]*?\\n\\}\\);|(?:^|\\n)const ${name} = [^\\n]*;`).exec(source);
+  if (!m) throw new Error(`chat-thread-deps: const "${name}" not found in chat.js`);
+  return m[0].trim();
+}
+
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** The chat.js helpers the answer's foot needs, lifted real. */
+export const LIFTED = Object.freeze([
+  'offerableEntries', 'resolveChatModel', 'modelDisplayLabel', 'neutralProviderLabel', 'describeAnswerModel',
+  'messageUsageTokens', 'cacheMultipliers', 'messageCostUsd', 'costMarkHtml', 'assistantCostHtml', 'emptyStateModel',
+  'answerMetaHtml',
+]);
+
+export async function chatThreadDeps({ pro = false } = {}) {
+  const P = await import('../../src/public/next/views/chat/page.js');
+  const M = await import('../../src/public/next/views/chat/model.js');
+  const { formatUsdHonest } = await import('../../src/public/next/shared/format-usd.js');
+  const lifted = new Function('escapeHtml', 'formatUsdHonest', 'exampleQuestion', 'answerFootHtml',
+    extractConst(CHAT, 'PROVIDER_LABELS') + '\n' +
+    LIFTED.map((n) => extract(CHAT, n)).join('\n') +
+    '\nreturn { ' + LIFTED.join(', ') + ' };')(esc, formatUsdHonest, M.exampleQuestion, P.answerFootHtml);
+  const values = {
+    isPro: () => pro,
+    answerFootHtml: P.answerFootHtml,
+    readTableHtml: P.readTableHtml,
+    readNoticeHtml: P.readNoticeHtml,
+    emptyStateHtml: P.emptyStateHtml,
+    emptyLedeText: P.emptyLedeText,
+    quietLineHtml: P.quietLineHtml,
+    exampleQuestion: M.exampleQuestion,
+    describeAnswerModel: lifted.describeAnswerModel,
+    modelDisplayLabel: lifted.modelDisplayLabel,
+    messageUsageTokens: lifted.messageUsageTokens,
+    assistantCostHtml: lifted.assistantCostHtml,
+    emptyStateModel: lifted.emptyStateModel,
+    answerMetaHtml: lifted.answerMetaHtml,
+  };
+  return { names: Object.keys(values), values: Object.values(values), byName: values, lifted };
+}

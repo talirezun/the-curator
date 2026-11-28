@@ -1675,3 +1675,29 @@
      already transitions through `--t-state` on the base rule, which
      `--dur-fast` resolves to 0ms under reduce. */
 }
+
+/* ── v4.5.0 (CONTRACT-chat-v4): THE ANSWER'S FOOT LINE ─────────────────────
+   Copy and Ask again are words on the answer's foot line (views/chat/page.js
+   answerFootHtml), in the accent ink, beside the cost. The question's copy
+   stays a glyph, now under its bubble (there is no eyebrow line to sit on). */
+.chat-copy-btn.chat-copy-word,
+.chp-foot .chat-reask-btn {
+  position: static;
+  width: auto;
+  height: auto;
+  gap: 4px;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  cursor: pointer;
+}
+/* The accent ink at rest only: hover and press keep the base rules' own. */
+.chat-copy-btn.chat-copy-word:not(:hover):not(:active):not(.is-copied):not(.is-failed),
+.chp-foot .chat-reask-btn:not(:hover):not(:active) { color: var(--accent-text); }
+.chat-copy-btn.chat-copy-word .chat-copy-glyph { width: 12px; height: 12px; }
+/* Hover and press are the base .chat-copy-btn / .chat-reask-btn rules (a
+   higher-weight hover here would outrank their :active — test-next-press-motion). */
+.chat-msg-user .chat-copy-btn { position: static; order: 2; margin-top: 4px; }
+.chat-list-from { font-size: var(--text-xs); color: var(--text-3); }

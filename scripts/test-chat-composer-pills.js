@@ -27,6 +27,12 @@
  * SELF-SKIP: with no Chromium-family browser this prints `⊘` and exits 0.
  * Run twice: a short domain name with no project picked, and the long name
  * with a project picked in the pill.
+ * v4.5.0 (CONTRACT-chat-v4, D6): the pills are PRO's. Simple's composer is
+ * the text, ONE pill (the domain) and Send, with the quiet line under it —
+ * §3 measures that; §1–§2 run with Pro on, where the strip is the domain,
+ * project and model listboxes plus the Short · Balanced · Long segmented
+ * (the old Length listbox), and all four still share one row at 1400/1280.
+ *
  * NOT ENFORCED: a named model other than the default (the menu's model names
  * are catalogue data), and the dark theme (layout-identical).
  */
@@ -57,6 +63,9 @@ function measure() {
   const row = document.querySelector('.chat-composer-controls');
   const composer = document.querySelector('.chat-composer') || row;
   const cr = composer ? composer.getBoundingClientRect() : null;
+  const seg = document.querySelector('.chat-composer-pickers .kit-seg');
+  const segTop = seg ? Math.round(seg.getBoundingClientRect().top) : null;
+  const quiet = document.getElementById('chat-quiet-line');
   const pills = [...document.querySelectorAll('.chat-composer-pickers .lb-btn')].map((b) => {
     const t = b.querySelector('[data-lb-text]') || b;
     const range = document.createRange();
@@ -72,6 +81,9 @@ function measure() {
     composerRight: cr ? cr.right : 0,
     hscroll: document.documentElement.scrollWidth > window.innerWidth,
     pills,
+    segTop,
+    segRight: seg ? seg.getBoundingClientRect().right : null,
+    quiet: quiet ? quiet.textContent : null,
   };
 }
 
@@ -98,7 +110,15 @@ try {
   browser = await launchBrowser();
   conn = await CdpConnection.connect(browser.wsUrl);
 
-  const open = async (width, domain, pin = false) => {
+  const setPro = async (on) => {
+    const res = await fetch(`${server.origin}/api/config/ui-detail`, {
+      method: 'POST', headers: { 'content-type': 'application/json', origin: server.origin }, body: JSON.stringify({ uiDetail: on ? 'pro' : 'simple' }),
+    });
+    ok(res.ok, `fixture: Pro ${on ? 'on' : 'off'} (${res.status})`);
+  };
+  await setPro(true);
+
+  const open = async (width, domain, pin = false, want = 3) => {
     const page = await CdpPage.create(conn);
     await page.setViewport(width, 900, 1);
     await page.navigate(`${server.origin}/api/version`);
@@ -113,7 +133,7 @@ try {
     }, domain, pin);
     await page.navigate(server.origin);
     for (let i = 0; i < 80 && !(await page.evaluate(() => !!window.__curatorBooted)); i++) await delay(100);
-    for (let i = 0; i < 60 && (await page.evaluate(() => document.querySelectorAll('.chat-composer-pickers .lb-btn').length)) < 3; i++) await delay(100);
+    for (let i = 0; i < 60 && (await page.evaluate(() => document.querySelectorAll('.chat-composer-pickers .lb-btn').length)) < want; i++) await delay(100);
     await page.evaluate(() => document.fonts && document.fonts.ready.then(() => true));
     await delay(400);
     return page;
@@ -150,18 +170,33 @@ try {
       try {
         const m = await page.evaluate(measure);
         const summary = m.pills.map((p) => `${p.text} ${p.shown.toFixed(2)}/${p.natural.toFixed(2)}`).join(' · ');
-        ok(m.pills.length === 4, `@${w}: the composer shows its pills (${m.pills.length}, row ${Math.round(m.rowWidth)}px)`);
+        ok(m.pills.length === 3 && m.segTop !== null, `@${w}: the composer shows its pills and the length control (${m.pills.length} + segmented, row ${Math.round(m.rowWidth)}px)`);
         const c = clipped(m);
         ok(c.length === 0, `@${w}: no pill's value is clipped`,
           c.map((p) => `"${p.text}" shown ${p.shown.toFixed(2)}px of ${p.natural.toFixed(2)}px`).join('; ') || summary);
         if (pin) ok(m.pills.some((p) => p.text === PROJECT), `@${w}: the picked project is the pill's value`, summary);
-        ok(!m.hscroll && m.pills.every((p) => p.right <= m.composerRight + 0.5), `@${w}: nothing passes the composer's edge; no sideways scroll`);
+        ok(!m.hscroll && m.pills.every((p) => p.right <= m.composerRight + 0.5) && m.segRight <= m.composerRight + 0.5, `@${w}: nothing passes the composer's edge; no sideways scroll`);
         if (!pin && (w === 1400 || w === 1280)) {
-          const tops = new Set(m.pills.map((p) => p.top));
-          ok(tops.size === 1, `@${w}: all ${m.pills.length} pills on ONE row (v3.72.0), without clipping`, summary);
+          // One row: every top within 6px of the first (the segmented is a few px taller than a pill).
+          const all = m.pills.map((p) => p.top).concat([m.segTop]);
+          const tops = new Set(all.map((t) => (Math.abs(t - all[0]) <= 6 ? all[0] : t)));
+          ok(tops.size === 1, `@${w}: all ${m.pills.length} pills and the length control on ONE row (v3.72.0), without clipping`, summary + " · tops " + m.pills.map((p) => p.top).join(",") + " seg " + m.segTop);
         }
       } finally { await page.close(); }
     }
+  }
+
+  // §3 Simple: ONE pill (the domain) and the quiet line, at every width.
+  console.log('\n§3 Simple');
+  await setPro(false);
+  for (const w of WIDTHS) {
+    const page = await open(w, server.fixture.domainSlug, false, 1);
+    try {
+      const m = await page.evaluate(measure);
+      ok(m.pills.length === 1 && m.segTop === null, `@${w}: Simple's composer has ONE pill, the domain (${m.pills.length})`);
+      ok(clipped(m).length === 0 && !m.hscroll, `@${w}: the domain pill is not clipped; no sideways scroll`);
+      ok(typeof m.quiet === 'string' && /^Answers from your .+ pages/.test(m.quiet), `@${w}: the quiet line is under the composer`, m.quiet);
+    } finally { await page.close(); }
   }
 } catch (err) {
   ok(false, `harness error: ${err.message}`);

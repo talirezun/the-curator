@@ -331,6 +331,8 @@ function makeSandbox(opts = {}) {
     // v3.72.0: the shared age clock's unsubscribe, which the teardown calls
     // and clears (shared/age-ticker.js). A spy counts the call.
     'let stopAgeTicker = __ageStop;\n' +
+    // v4.5.0: the Pro switch's unsubscribe, which the teardown also calls.
+    'let stopProWatch = __proStop;\n' +
     extractFunction(chatSrc, 'sendCurrentMessage') + '\n' +
     // ── THE CONTINUITY PAIR (v3.64.1) ─────────────────────────────────────
     // Both REAL. §12 drives a turn across a simulated re-mount, so nothing
@@ -398,6 +400,13 @@ function makeSandbox(opts = {}) {
     // adopts its OWN domain first. Stubs — their behaviour is
     // scripts/test-next-chat-list.js's subject.
     'patchChatHead', 'refreshProjectsQuietly', 'adoptActiveDomain', '__ageStop',
+    // v4.5.0 (CONTRACT-chat-v4): the composer's quiet line and the model the
+    // next answer is asked of. Stubs — their words are scripts/test-chat-page.js's
+    // subject; this suite owns cancellation.
+    'quietLineHtml', 'composerQuietText', 'nextAnswerModel', '__proStop',
+    // v4.5.0: a turn's end gives focus back only when no menu is open, and a
+    // new conversation's full repaint waits for one (paintWhenNoMenu).
+    'isListboxOpen', 'paintWhenNoMenu',
     src
   )(
     doc, state, fetchImpl,
@@ -415,6 +424,9 @@ function makeSandbox(opts = {}) {
     () => { rendered.projectFooter++; },
     () => { rendered.head = (rendered.head || 0) + 1; }, async () => {}, () => false,
     () => { rendered.ageStop = (rendered.ageStop || 0) + 1; },
+    (t) => '<p class="chp-quiet" id="chat-quiet-line">' + t + '</p>', () => 'quiet', () => ({ id: null }),
+    () => { rendered.proStop = (rendered.proStop || 0) + 1; },
+    () => false, (t, k, fn) => fn(),
   );
 
   return { api, doc, state, calls, clock, rendered, loadCalls, paints, ctl };

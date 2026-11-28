@@ -483,10 +483,13 @@ section('§4b TWO HEADERS IN ONE VIEW CANNOT COLLIDE ON A DOM ID');
   // Phase 3 (2026-11-28): 11 — the Domain page's DETAIL header is the kit's
   // object page now (views/domain/page.js renderDomainHeader), not a
   // renderViewHeader call; its list header (domainsHeader) still is.
+  // Phase 4 (v4.5.0, CONTRACT-chat-v4): 10 — the populated Chat view's head is
+  // the kit's object page now (views/chat/page.js chatHeadHtml); its loading
+  // and no-domain headers (and the sidebar's) still are renderViewHeader calls.
   ok('the scan actually parsed the call sites it is meant to police',
-    totalCalls >= 11, `found ${totalCalls} renderViewHeader calls`);
+    totalCalls >= 10, `found ${totalCalls} renderViewHeader calls`);
   ok('...and found headers that carry `info` at all — otherwise there are no ids to compare',
-    infoCalls >= 8, `${infoCalls} info-carrying headers`);
+    infoCalls >= 7, `${infoCalls} info-carrying headers`);
   ok('...and at least one view has TWO of them, so the comparison is non-vacuous',
     filesWithTwo >= 1, `${filesWithTwo} files with 2+ info-carrying headers`);
   ok('no call site passes an opaque (non-literal) options object the scan cannot read',

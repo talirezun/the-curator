@@ -365,7 +365,9 @@ section('§4  THE CONVERTED SITES — named, on top of the class guard');
   ok('chat: the panel id is derived from the message INDEX, so N answers get N distinct panels',
     /const panelId = 'chat-cost-' \+ \(Number\.isInteger\(index\)/.test(ch));
   ok('chat: ...and that index is actually threaded from the thread render, not defaulted away',
-    /assistantEyebrowHtml\(m, eyebrowCtx, i\)/.test(ch) &&
+    // v4.5.0: the eyebrow is gone (chat-gone.js); the thread render passes its
+    // index to answerMetaHtml, which hands it to assistantCostHtml.
+    /answerMetaHtml\(m, eyebrowCtx, i, pro, \{/.test(ch) &&
     /assistantCostHtml\(m, ctx, index\)/.test(ch));
 }
 

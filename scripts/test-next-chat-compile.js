@@ -78,6 +78,7 @@
  */
 
 import { fmtSize } from '../src/public/next/shared/format.js';
+import './test-helpers/chat-globals.js'; // v4.5.0: the real focusOffBody, visible to lifted chat.js task functions
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -861,7 +862,7 @@ section('6b. updateCompileButtonBusy() — the compile lock is owned by the RUN'
       const state = { compileBusy: false, compilePct: 0, compileOwner: null };
       const els = {
         'chat-compile-btn': { disabled: false },
-        'chat-compile-btn-label': { textContent: 'Compile to Wiki' },
+        'chat-compile-btn-label': { textContent: 'Save to wiki' },
       };
       const document = { getElementById: (id) => els[id] || null };
     ` +
@@ -880,11 +881,11 @@ section('6b. updateCompileButtonBusy() — the compile lock is owned by the RUN'
   lock.updateCompileButtonBusy(1, true, 0);
   eq(lock.state.compileBusy, true, 'the owner may publish busy=true');
   eq(btn.disabled, true, 'and the live button is disabled');
-  eq(lbl.textContent, 'Compiling… 0%', 'and the label shows the compiling state');
+  eq(lbl.textContent, 'Saving… 0%', 'and the label shows the compiling state');
 
   lock.updateCompileButtonBusy(1, true, 42);
   eq(lock.state.compilePct, 42, 'the owner may publish progress');
-  eq(lbl.textContent, 'Compiling… 42%', 'and the label tracks it');
+  eq(lbl.textContent, 'Saving… 42%', 'and the label tracks it');
 
   // A NON-owner publishes nothing at all — neither progress nor a release.
   lock.updateCompileButtonBusy(99, true, 90);
@@ -917,7 +918,7 @@ section('6b. updateCompileButtonBusy() — the compile lock is owned by the RUN'
   eq(lock.state.compileOwner, null, 'and the owner slot is cleared for the next run');
   eq(lock.state.compilePct, 0, 'and pct resets on release');
   eq(btn.disabled, false, 're-enabling the button');
-  eq(lbl.textContent, 'Compile to Wiki', 'and restoring the idle label');
+  eq(lbl.textContent, 'Save to wiki', 'and restoring the idle label');
 
   // Absent DOM (user is on another view mid-compile): state still publishes,
   // nothing throws.
@@ -940,7 +941,7 @@ section('6b. updateCompileButtonBusy() — the compile lock is owned by the RUN'
   ok(brokenBusySrc !== goodBusySrc, 'the mutation actually changed the source text');
   const brokenLock = new Function(`
     const state = { compileBusy: false, compilePct: 0, compileOwner: 2 };
-    const els = { 'chat-compile-btn': { disabled: true }, 'chat-compile-btn-label': { textContent: 'Compiling… 5%' } };
+    const els = { 'chat-compile-btn': { disabled: true }, 'chat-compile-btn-label': { textContent: 'Saving… 5%' } };
     const document = { getElementById: (id) => els[id] || null };
     ${brokenBusySrc}
     return { state, els, updateCompileButtonBusy };
@@ -1145,9 +1146,9 @@ section('6e. state.compileLabel is gone — no field written by two places and r
   // renderCompileButtonHtml and the live fast path must produce the SAME
   // label text, which is why there was nothing for a label field to add.
   const renderBtnSrc = extractFunction(chatCode, 'renderCompileButtonHtml');
-  ok(/'Compiling… ' \+ Math\.round\(state\.compilePct \|\| 0\) \+ '%'/.test(renderBtnSrc),
-    'renderCompileButtonHtml builds "Compiling… NN%" from state.compilePct');
-  ok(/'Compiling… ' \+ Math\.round\(pct \|\| 0\) \+ '%'/.test(busySrc),
+  ok(/'Saving… ' \+ Math\.round\(state\.compilePct \|\| 0\) \+ '%'/.test(renderBtnSrc),
+    'renderCompileButtonHtml builds "Saving… NN% (v4.5.0; was Compiling…)" from state.compilePct');
+  ok(/'Saving… ' \+ Math\.round\(pct \|\| 0\) \+ '%'/.test(busySrc),
     'and the live fast path builds the identical string from its pct argument');
 
   const mutatedLabel = chatCode + "\nstate.compileLabel = 'x';\n";
@@ -1508,12 +1509,12 @@ function buildClauseSandbox() {
 
   eq(clause(), '', 'nothing picked (a new thread is on your AI model) → NO clause');
   c.state.chatModel = 'claude-sonnet-5'; c.state.modelProvider = 'anthropic';
-  eq(clause(), 'Compile uses your AI model, not the model this chat is on (Claude Sonnet 5).',
+  eq(clause(), 'Save to wiki uses your AI model, not the model this chat is on (Claude Sonnet 5).',
     'a chat on another model → the clause, word for word, naming the chat model by its HUMAN label');
   c.state.chatModel = 'gemini-2.5-flash-lite'; c.state.modelProvider = 'gemini';
   eq(clause(), '', 'THE NAMED MUTATION\'S GUARD: a chat on the SAME model → NO clause (a notice about nothing)');
   c.state.chatModel = 'zz-not-in-the-catalogue'; c.state.modelProvider = 'openrouter';
-  eq(clause(), 'Compile uses your AI model, not the model this chat is on (zz-not-in-the-catalogue).',
+  eq(clause(), 'Save to wiki uses your AI model, not the model this chat is on (zz-not-in-the-catalogue).',
     'a model outside the catalogue is named by its id, never left blank');
   // Provider mode: a provider picked with no model named. Which default it
   // answers with is the server's to resolve, so a difference is claimed only
@@ -1521,7 +1522,7 @@ function buildClauseSandbox() {
   c.state.chatModel = null; c.state.modelProvider = 'gemini'; c.state.models = { gemini: 'gemini-2.5-flash-lite', anthropic: 'claude-haiku-4-5' };
   eq(clause(), '', 'provider mode on the SAME provider → NO clause (the view would be inferring the model)');
   c.state.modelProvider = 'anthropic';
-  eq(clause(), 'Compile uses your AI model, not the model this chat is on (Claude Haiku 4.5).',
+  eq(clause(), 'Save to wiki uses your AI model, not the model this chat is on (Claude Haiku 4.5).',
     'provider mode on ANOTHER provider → the clause, labelled from that provider\'s default');
   eq(c.compileModelClause(NO_KEY_RUNS_ON, { id: 'claude-sonnet-5', provider: 'anthropic', label: 'x' }), '',
     'no key → no clause (there is no model to compare against)');
@@ -1564,7 +1565,7 @@ function buildLeadSandbox(dlg, chatState) {
   sb.wires = wires;
   return sb;
 }
-const TITLE = 'Compile this conversation to your wiki?';
+const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile this conversation to your wiki?'
 {
   const dlg = fakeDialog(TITLE);
   const sb = buildLeadSandbox(dlg, { chatModel: 'claude-sonnet-5', modelProvider: 'anthropic', models: {}, offerable: {}, availableProviders: [] });
@@ -1575,7 +1576,7 @@ const TITLE = 'Compile this conversation to your wiki?';
   const text = textOf(dlg.body.html);
   ok(/^Runs on Flash Lite 2\.5 · ≈18k–26k tokens · ≈\$0\.0021–\$0\.0035 · Change model/.test(text),
     'the line reads the shared kit\'s words: Runs on <label> · ≈tokens · ≈$range · Change model — got ' + text.slice(0, 110));
-  ok(text.includes('Compile uses your AI model, not the model this chat is on (Claude Sonnet 5).'),
+  ok(text.includes('Save to wiki uses your AI model, not the model this chat is on (Claude Sonnet 5).'),
     'and the clause follows it, as the kit\'s second line, when the chat is on another model');
   ok(dlg.body.html.indexOf('ai-run-extra') < dlg.body.html.indexOf('cfd-message'),
     'the clause sits between the run line and the existing body, never after it');
@@ -1748,8 +1749,12 @@ function buildButtonSandbox(stateExtra) {
     'CONTROL: that drop is real — the header renders Compile from the group alone and loses it when the line rides along');
   ok(/<p class="ai-run" role="note" id="chat-compile-runline">/.test(sb.state.compileKeyLineHtml),
     'the no-key line exists, with the id the button names');
-  ok(/id="chat-compile-keyline-host">' \+ \(compileControlHtml\(\) \? \(state\.compileKeyLineHtml \|\| ''\) : ''\)/.test(chat),
-    'and renderMain paints it into its host under the header, only when the Compile group exists');
+  // v4.5.0: the head is the kit's page anatomy (views/chat/page.js
+  // chatHeadHtml), which draws `lineHtml` into the same host id under it.
+  const pageSrc = readFileSync(new URL('../src/public/next/views/chat/page.js', import.meta.url), 'utf8');
+  ok(/lineHtml: action \? \(state\.compileKeyLineHtml \|\| ''\) : ''/.test(chat) &&
+     /'<div class="chp-head-line" id="chat-compile-keyline-host">' \+ \(x\.lineHtml \|\| ''\) \+ '<\/div>'/.test(pageSrc),
+    'and renderMain paints it into its host under the head, only when the Save to wiki group exists');
   ok(textOf(sb.state.compileKeyLineHtml).includes('Needs an AI provider key · Add one in Providers & keys'),
     'reading the kit\'s no-key words');
   ok(/data-ai-run-door="providers"/.test(sb.state.compileKeyLineHtml), 'and carrying the one door');

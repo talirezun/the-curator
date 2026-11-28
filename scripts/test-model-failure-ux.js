@@ -71,6 +71,10 @@ import { readFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import './test-helpers/net-globals.js'; // v3.99.2: the real net.js helpers, visible to lifted view functions
+// v4.5.0 (CONTRACT-chat-v4): the thread paint's new collaborators, REAL (the
+// answer's foot line, its cost, the read table), in Simple — the default.
+import { chatThreadDeps } from './test-helpers/chat-thread-deps.js';
+const CHAT_DEPS = await chatThreadDeps({ pro: false });
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -393,6 +397,7 @@ function makeThreadRenderer(state) {
     // sources kept per message for the one delegated click. Stubbed like
     // renderMarkdown above — this suite's subject is the FAILURE markup.
     'answerSources', 'renderAnswer', 'sourcesHtml',
+    ...CHAT_DEPS.names,
     src,
   )(
     state, doc, () => true,
@@ -400,11 +405,13 @@ function makeThreadRenderer(state) {
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;'),
     (n) => `<svg data-icon="${n}"></svg>`,
     (s) => `<p>${s}</p>`,
-    () => '<div class="chat-msg-eyebrow mono">THE CURATOR</div>',
+    // assistantEyebrowHtml is GONE (scripts/test-helpers/chat-gone.js): a call throws.
+    () => { throw new Error('GONE: assistantEyebrowHtml was retired in phase 4'); },
     () => '', () => '', () => 'entities', () => '', () => '',
     () => {}, () => {}, (ms) => `${Math.round(ms / 1000)}s`, true,
     () => '', () => {},
     new Map(), (c) => ({ html: `<p>${c}</p>`, sources: [] }), () => '',
+    ...CHAT_DEPS.values,
   );
   run();
   return el.innerHTML;
@@ -444,7 +451,8 @@ const RATE_MSG = T.buildRateLimitMessage('OpenRouter', 'openrouter', 30);
   // THE WAY FORWARD. v3.18.0's control, reused rather than reinvented.
   ok(/data-reask="1"/.test(html),
     'the failed turn offers "ask again with another model", pointed at its own index');
-  ok(/Ask again with another model/.test(html), '…with the same wording a successful answer uses');
+  // v4.5.0: one name per thing — "Ask again" on a failure and on an answer (the dialog it opens picks the model).
+  ok(/>Ask again</.test(html), '…with the same wording a successful answer uses ("Ask again")');
 
   // The provider's own message still reaches the user in full — the fix is
   // presentation, never truncation. A cut-off remedy link is worse than none.

@@ -247,6 +247,9 @@ function makeSandbox(over = {}) {
     'selectConversation', 'reportAsyncActionFailure', 'navigate', 'MESSAGES_PER_TURN_UNUSED',
     'conversationPaneHtml', 'wireConversationPane', 'convKey', 'identitySlotClass',
     'renderListboxHtml', 'mountListbox', 'tickAgesNow', 'adoptActiveDomain', 'renderMain',
+    // v4.5.0 (D6): the "From" filter and Select are Pro's; search is in both.
+    // Pro by default here (the filter is this suite's subject); §0b runs Simple.
+    'isPro', 'myMountTokenUnused',
     src
   )(
     doc, state,
@@ -266,6 +269,7 @@ function makeSandbox(over = {}) {
     () => '<span data-lb-stub></span>', () => null, () => 0,
     (slug) => { if (!slug || slug === state.activeDomain) return false; state.activeDomain = slug; return true; },
     () => {},
+    () => (over.pro === undefined ? true : !!over.pro), null,
   );
 
   return { doc, state, calls, api };
@@ -298,6 +302,12 @@ section('§0 — Harness self-check');
   const s = mount();
   ok(typeof s.html === 'string' && s.html.includes('chat-search-wrap'),
     'the REAL renderSidebar produced markup through setSidebar');
+  // v4.5.0 (D6): SEARCH is a Simple task; the "From" filter is Pro's.
+  const simple = mount({ pro: false, conversations: [{ id: 'c1', domain: 'articles', title: 'T', createdAt: '2026-01-01T00:00:00.000Z' }] });
+  ok(simple.html.includes('id="chat-search-input"') && simple.html.includes('id="chat-new-btn"'), '★ Simple: New chat and search are in the sidebar');
+  ok(!simple.html.includes('chat-domain-filter-host') && !simple.html.includes('chat-select-btn'), '★ Simple: no "From" filter and no Select');
+  const pro = mount({ pro: true, conversations: [{ id: 'c1', domain: 'articles', title: 'T', createdAt: '2026-01-01T00:00:00.000Z' }] });
+  ok(pro.html.includes('chat-domain-filter-host') && pro.html.includes('chat-select-btn'), 'CONTROL: Pro draws both');
   ok(!!s.field, 'the filter field is a node the fake document actually registered');
   ok(s.field._listeners.some((l) => l.t === 'input'), 'the real input handler is bound to it');
   ok(s.field._listeners.some((l) => l.t === 'keydown'), 'and so is the real keydown handler');
@@ -311,13 +321,15 @@ section('§1 — The field reads as a FILTER, not as a place to write a message'
 // ═════════════════════════════════════════════════════════════════════════
 {
   const { html } = mount();
-  ok(/placeholder="Filter conversations"/.test(html),
-    'the placeholder is "Filter conversations" — a verb about a list, not about a corpus');
+  // v4.5.0 (mockup-chat.png): "Search chats" — still a verb about the LIST
+  // (the chats), never "Search your notes", and still no ellipsis.
+  ok(/placeholder="Search chats"/.test(html),
+    'the placeholder is "Search chats" — a verb about the list of chats, not about a corpus');
   ok(!/Search conversations/.test(html),
     '…and the old label is gone, not merely joined');
   ok(!/placeholder="Filter conversations…"/.test(html) && !/placeholder="[^"]*…"/.test(html),
     'no ellipsis: an ellipsis promises the sentence continues, which is what the composer\'s placeholder does say');
-  ok(/aria-label="Filter conversations"/.test(html),
+  ok(/aria-label="Search chats"/.test(html),
     'it carries an aria-label — the only visible label is a placeholder, which assistive tech may ignore');
 
   // The magnifier is INSIDE the field's wrap, i.e. it can be positioned over

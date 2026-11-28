@@ -612,7 +612,10 @@ section('7. The monospace face is spent on LITERALS, not on facts');
      copies. Each is listed with its reason so the next person adding a `mono`
      has to argue against a specific list rather than against a vibe. */
   const KEPT = {
-    'views/chat.js': 4,       // four message eyebrows. v3.72.0 (P4): the model id moved to
+    'views/chat.js': 0,       // v4.5.0 (CONTRACT-chat-v4): NONE — the four message eyebrows
+                              // ("YOU", "THE CURATOR" ×3) went with the kit rebuild; an answer's
+                              // figures are the foot line's (views/chat/page.js, chp-fig).
+                              // (was 4: four message eyebrows.) v3.72.0 (P4): the model id moved to
                               // shared/model-row.js (browse dialog only). v3.72.0 (P3):
                               // the SCOPE and PROJECT eyebrows went with the scope bar, and the
                               // conversation group label is the sidebar kit's `.cur-eyebrow`.
@@ -710,9 +713,7 @@ section('7. The monospace face is spent on LITERALS, not on facts');
       .map((c) => c.replace(/class="|"| ?\bmono\b ?/g, '').trim()).sort();
     // v3.72.0 (P4): the model id's mono span moved to shared/model-row.js
     // (`mr-id`, browse dialog only), so chat.js keeps only its eyebrows.
-    ok(JSON.stringify(kept) === JSON.stringify([
-      'chat-msg-eyebrow', 'chat-msg-eyebrow', 'chat-msg-eyebrow', 'chat-msg-eyebrow',
-    ]), `views/chat.js keeps mono ONLY on its eyebrows (got ${kept.join(', ')})`);
+    ok(JSON.stringify(kept) === JSON.stringify([]), `views/chat.js writes no mono class at all since v4.5.0 (got ${kept.join(', ')})`);
   }
   // The stylesheets, from the other side: the chip and the wikilink no longer
   // name the mono family at all.

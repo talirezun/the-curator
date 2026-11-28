@@ -92,6 +92,18 @@ button.page-chip:active { transform: translateY(var(--press-shift)) scale(var(--
   min-width: 0;
 }
 
+/* Pro (v4.5.0, chat on the kit): a Sources chip also shows its page type and
+   path, in the code face and one step quieter than the title. */
+.page-chip-meta {
+  font: var(--weight-regular) var(--text-xs)/var(--leading-snug) var(--font-mono);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  max-width: 36ch;
+}
+
 @media (prefers-reduced-motion: reduce) {
   button.page-chip { transition: none; }
   button.page-chip:active { transform: none; }

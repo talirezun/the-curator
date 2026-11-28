@@ -202,6 +202,8 @@ const modelRowSrc = readFileSync(MODEL_ROW_PATH, 'utf8');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 import { progressRingHtml } from '../src/public/next/shared/progress-ring.js';
+// v4.5.0 (CONTRACT-chat-v4): the answer's foot line, drawn by the kit page.
+import * as CHATPAGE from '../src/public/next/views/chat/page.js';
 
 const ROOT = path.join(__dirname, '..');
 const CHAT_PATH = path.join(ROOT, 'src/public/next/views/chat.js');
@@ -317,7 +319,11 @@ const FN_NAMES = [
   'measuredLatencyRange', 'slowTurnNoticeText',
   // §10 — the ANSWER label (which model actually wrote a message).
   'modelDisplayLabel', 'neutralProviderLabel', 'describeAnswerModel',
-  'assistantEyebrowHtml',
+  // v4.5.0 (CONTRACT-chat-v4): the eyebrow is GONE (scripts/test-helpers/
+  // chat-gone.js). What it said — the fallback line, the model that answered,
+  // the cost — is the REAL answerMetaHtml now (notice + the answer's foot
+  // line). §10/§11 drive it in PRO, where the foot names the model.
+  'answerMetaHtml',
   // §11 — the ANSWER cost (what that message cost, from its own tokens).
   'messageUsageTokens', 'cacheMultipliers', 'messageCostUsd', 'assistantCostHtml',
   // The cost DISCLOSURE the tooltip became: button + panel, ARIA and all.
@@ -344,7 +350,9 @@ const FN_NAMES = [
 // DOM-bound in the real view (one opens a document-level overlay, one writes
 // localStorage), so extracting them would drag the whole dialog in for nothing.
 const INJECTED = ['escapeHtml', 'formatUsdHonest', 'formatModelSummary', 'icon', 'formatDurationMs',
-  'openBrowseDialog', 'selectChatModel', 'modelRowBodyHtml', 'modelMenuFootHtml', 'providerWord'];
+  'openBrowseDialog', 'selectChatModel', 'modelRowBodyHtml', 'modelMenuFootHtml', 'providerWord',
+  // v4.5.0: the REAL kit foot line (views/chat/page.js), which answerMetaHtml draws.
+  'answerFootHtml'];
 
 /**
  * The shell's `icon()`, reproduced as an inert stub.
@@ -426,7 +434,7 @@ const sandbox = new Function(
   '__setThread(t) { state.thread = t; }, ' +
   '__setChatState(o) { Object.assign(state, o); }, ' + FN_NAMES.join(', ') + ' };'
 )(escapeHtmlStub, formatUsdHonest, formatModelSummary, iconStub, formatDurationMs,
-  () => {}, () => {}, modelRowBodyHtml, modelMenuFootHtml, providerWord);
+  () => {}, () => {}, modelRowBodyHtml, modelMenuFootHtml, providerWord, CHATPAGE.answerFootHtml);
 
 const {
   WORKING_SET_COLLAPSE_ABOVE, MAX_RECENTS, MAX_STARRED,
@@ -435,13 +443,20 @@ const {
   parseIdList, pushRecent, toggleStar, buildWorkingSet, filterCatalogue,
   measuredLatencyRange, slowTurnNoticeText,
   modelDisplayLabel, neutralProviderLabel, describeAnswerModel,
-  assistantEyebrowHtml,
+  answerMetaHtml,
   messageUsageTokens, cacheMultipliers, messageCostUsd, assistantCostHtml, costMarkHtml,
   PROMPT_HISTORY_MESSAGES, MODEL_VALUE_SEP, BROWSE_MODEL_VALUE, __setThread,
   __setChatState,
   answerIsInPromptWindow, modelOptionValue, parseModelOptionValue,
   modelListboxCfg,
 } = sandbox;
+// What the retired eyebrow said, composed from the REAL answerMetaHtml in Pro
+// (the fallback line + the foot line: cost, model, tokens, time). Not a ''
+// stand-in: every byte comes from shipping code (chat-gone.js rule).
+const assistantEyebrowHtml = (m, ctx, index) => {
+  const r = answerMetaHtml(m, ctx, index, true, {});
+  return r.notice + r.foot;
+};
 
 // ── The FN_NAMES completeness guard — see §0 ─────────────────────────────
 /**

@@ -985,7 +985,10 @@ section('\u00a79  THE COMPOSER NOTICE — chat.js, driven across the matrix');
     sending: false, chatModel: null, buildModelId: '', buildLiveMissing: null,
     responseStyle: 'balanced',
   };
-  const chatNames = ['escapeHtml', 'icon', 'state'];
+  // v4.5.0 (CONTRACT-chat-v4): the composer's quiet line. Its words are
+  // test-chat-page.js's subject; here a stub, because THIS section's subject
+  // is the notice above the field (drawn in both modes).
+  const chatNames = ['escapeHtml', 'icon', 'state', 'quietLineHtml', 'composerQuietText'];
   const chatBody =
     extractFunction(chatSrc, 'composerPrimaryButtonHtml', 'chat.js') + '\n' +
     extractFunction(chatSrc, 'renderComposerHtml', 'chat.js') + '\n' +
@@ -993,7 +996,8 @@ section('\u00a79  THE COMPOSER NOTICE — chat.js, driven across the matrix');
   const C = new Function(...chatNames, chatBody)(
     escapeHtmlStub,
     (name, size) => `<svg data-icon="${name}" width="${size}"></svg>`,
-    chatState);
+    chatState,
+    (t) => '<p class="chp-quiet" id="chat-quiet-line">' + t + '</p>', () => 'quiet');
 
   const draw = (over) => {
     Object.assign(chatState, { chatModel: null, buildModelId: '', buildLiveMissing: null }, over);

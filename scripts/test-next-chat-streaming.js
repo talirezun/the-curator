@@ -66,6 +66,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { progressRingHtml } from '../src/public/next/shared/progress-ring.js';
+// v4.5.0 (CONTRACT-chat-v4): the thread paint's new collaborators, REAL. The
+// reasoning stream is PRO detail, so this suite (whose subject it is) runs
+// Pro by default; §0b pins that Simple never draws it.
+import { chatThreadDeps } from './test-helpers/chat-thread-deps.js';
+const DEPS = { pro: await chatThreadDeps({ pro: true }), simple: await chatThreadDeps({ pro: false }) };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHAT_JS = path.join(ROOT, 'src/public/next/views/chat.js');
@@ -317,6 +322,7 @@ function makeSandbox(opts = {}) {
     // caption's targeted refresh is a no-op here because this fake document
     // has no scope bar (the real one guards on the element being absent).
     'icon', 'refreshCompileCaption',
+    ...DEPS[opts.pro === false ? 'simple' : 'pro'].names,
     src
   )(
     doc, state,
@@ -343,6 +349,7 @@ function makeSandbox(opts = {}) {
     {},
     (n, px) => `<svg data-icon="${n}" data-px="${px}"></svg>`,
     () => {},
+    ...DEPS[opts.pro === false ? 'simple' : 'pro'].values,
   );
 
   return { api, doc, state, calls };
@@ -824,7 +831,14 @@ section('§8  NUMBERED CITATIONS + ONE SOURCES LIST (v3.72.0, M4)');
     'The Energy and Water Footprint of Generative AI']),
     `★ ONE Sources list: titles in first-appearance order, the unmapped page humanised (got ${JSON.stringify(labels)})`);
   const face = html.replace(/<span class="visually-hidden">[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '');
-  ok(!/\.md/.test(face), '★ NO raw path is on the answer\'s face');
+  // v4.5.0 (D6): Pro SHOWS each source's type and path on its chip (this
+  // render is Pro); Simple keeps the face to titles — rendered below.
+  ok(/class="page-chip-meta">entity/.test(html) && /entities\/iea\.md/.test(face), 'Pro: each chip shows its page type and path');
+  const sim = makeSandbox({ pro: false, realChips: true, sending: false, thread: s.state.thread });
+  sim.doc._ensure('chat-thread'); sim.doc._ensure('main');
+  sim.api.renderThreadOnly(1);
+  const simFace = sim.doc.getElementById('chat-thread').innerHTML.replace(/<span class="visually-hidden">[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '');
+  ok(!/\.md/.test(simFace), '★ Simple: NO raw path is on the answer\'s face (the path stays for screen readers)');
   ok(!/chat-cite-row|chat-cite-chip|data-cite="/.test(html),
     '★ the title-chip row that repeated every citation is gone');
   const types = [...html.matchAll(/class="page-chip page-chip-([a-z]+)"/g)].map(m => m[1]);

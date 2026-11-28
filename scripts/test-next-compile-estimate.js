@@ -62,6 +62,7 @@
  */
 
 import { readFileSync, mkdirSync, writeFileSync, rmSync, mkdtempSync, existsSync } from 'fs';
+import './test-helpers/chat-globals.js'; // v4.5.0: the real focusOffBody, visible to lifted chat.js task functions
 import path from 'path';
 import os from 'os';
 import crypto from 'crypto';
@@ -846,7 +847,7 @@ section('8. The confirm copy — four cost facts, four different sentences');
   ok(/retries, which costs more/.test(priced.detail), 'and the ladder\'s extra cost disclosed');
   ok(priced.detail.includes('"articles" wiki'), 'and it names where the pages will land');
   eq(priced.message, 'My chat', 'the conversation title is the dialog subject (set by confirmThen with textContent, never innerHTML)');
-  eq(priced.confirmLabel, 'Compile', 'the confirm button says what it does');
+  eq(priced.confirmLabel, 'Save to wiki', 'the confirm button says what it does (v4.5.0: the action is called Save to wiki everywhere)');
 
   // A sub-$0.00005 estimate must never render as $0.0000 — formatUsdHonest's
   // whole reason for existing, exercised here on the compile surface.

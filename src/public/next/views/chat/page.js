@@ -1,0 +1,174 @@
+// views/chat/page.js — the Chat page's MARKUP, drawn from the shared kit
+// (phase 4 of the Simple/Pro redesign, CONTRACT-chat-v4, 2026-11-28).
+//
+// DOM-FREE: every export returns a string. views/chat.js gathers its state,
+// asks views/chat/model.js what to say, and paints what this module draws;
+// scripts/test-chat-page.js renders the SAME functions in both modes for the
+// never-hide parity guard. Classes of its own are `chp-` and LAYOUT ONLY
+// (views/chat/chat-page.css); rows, notices, tables, the segmented control and
+// the page anatomy are the kit's.
+//
+// ── NEVER-HIDE (D1) ─────────────────────────────────────────────────────────
+// A warning, a cost, a refusal, a confirm and a press's outcome are drawn in
+// BOTH modes. What Pro adds here is data: the model and token figures of an
+// answer, each source's type and path, the "What was read" table, the head's
+// counts. Every cost element carries `data-never-pro`, so the parity guard
+// (scripts/test-helpers/pro-guard.js) checks its words reach Simple.
+
+import { objectPage } from '../../shared/object-page.js';
+import { table } from '../../shared/table.js';
+import { notice } from '../../shared/notice.js';
+import { segmented } from '../../shared/tabs.js';
+import { fmtCount } from '../../shared/format.js';
+import { readRows, readLimitedSentence, STYLE_ORDER, STYLE_WORDS } from './model.js';
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+/**
+ * The head: the kit's page anatomy — the domain (identity dot + name) as the
+ * kicker, the conversation's title, Save to wiki as the one action, and in Pro
+ * ONE status sentence (views/chat/model.js proHeadSentence).
+ *
+ *   o.title       the conversation's title ("New chat" for none)
+ *   o.dotClass    the domain's identity class (its RECORDED slot)
+ *   o.domainName  the domain's name
+ *   o.sentence    the Pro sentence ('' in Simple)
+ *   o.actionHtml  TRUSTED: the Save to wiki control (views/chat.js), or ''
+ *   o.lineHtml    TRUSTED: a line under the head that is never Pro-only (the
+ *                 no-key run line of Save to wiki), or ''
+ */
+export function chatHeadHtml(o) {
+  const x = o || {};
+  return '<div class="chp-head" id="chat-head" data-chat-mode="' + (x.pro ? 'pro' : 'simple') + '">' +
+    objectPage({
+      identityDot: x.dotClass || '',
+      kicker: x.domainName || '',
+      title: x.title || 'New chat',
+      statusSentence: x.pro ? (x.sentence || '') : '',
+      primaryAction: x.actionHtml || '',
+    }) +
+    '<div class="chp-head-line" id="chat-compile-keyline-host">' + (x.lineHtml || '') + '</div>' +
+  '</div>';
+}
+
+/**
+ * One answer's foot line.
+ *   Simple: "Cost $0.002 · Copy · Ask again"
+ *   Pro:    "$0.0021 · Flash Lite 3.5 · in 14,280 · out 310 · cached 9,900 · 3.8 s · Copy · Ask again"
+ *
+ *   o.costHtml   TRUSTED: the cost disclosure (views/chat.js costMarkHtml), or ''
+ *   o.pro        Pro on
+ *   o.modelLabel the model that answered (Pro)
+ *   o.usage      { inputTokens, outputTokens, cachedReadTokens } or null (Pro)
+ *   o.elapsedMs  how long the model call took, or null (Pro)
+ *   o.copyHtml   TRUSTED: the Copy control
+ *   o.reaskHtml  TRUSTED: the Ask again control, or ''
+ */
+export function answerFootHtml(o) {
+  const x = o || {};
+  const items = [];
+  if (x.costHtml) {
+    items.push('<span class="chp-foot-item" data-never-pro>' + (x.pro ? '' : 'Cost ') + x.costHtml + '</span>');
+  }
+  if (x.pro) {
+    if (x.modelLabel) items.push('<span class="chp-foot-item">' + escapeHtml(x.modelLabel) + '</span>');
+    const u = x.usage && typeof x.usage === 'object' ? x.usage : null;
+    if (u) {
+      const tok = (label, v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0
+        ? '<span class="chp-foot-item chp-fig">' + label + ' ' + escapeHtml(fmtCount(v)) + '</span>' : '');
+      items.push(tok('in', u.inputTokens), tok('out', u.outputTokens));
+      if (u.cachedReadTokens) items.push(tok('cached', u.cachedReadTokens));
+    }
+    if (typeof x.elapsedMs === 'number' && Number.isFinite(x.elapsedMs) && x.elapsedMs >= 0) {
+      items.push('<span class="chp-foot-item chp-fig">' + escapeHtml(secondsText(x.elapsedMs)) + '</span>');
+    }
+  }
+  if (x.copyHtml) items.push('<span class="chp-foot-item">' + x.copyHtml + '</span>');
+  if (x.reaskHtml) items.push('<span class="chp-foot-item">' + x.reaskHtml + '</span>');
+  const list = items.filter(Boolean);
+  if (!list.length) return '';
+  return '<div class="chp-foot">' + list.join('<span class="chp-sep" aria-hidden="true">·</span>') + '</div>';
+}
+
+/** "3.8 s", "42 s", "6m 22s" — an answer's time, said as a person reads it. */
+export function secondsText(ms) {
+  const s = Math.max(0, ms) / 1000;
+  if (s < 10) return (Math.round(s * 10) / 10).toFixed(1) + ' s';
+  if (s < 60) return Math.round(s) + ' s';
+  const m = Math.floor(s / 60);
+  return m + 'm ' + Math.round(s - m * 60) + 's';
+}
+
+/**
+ * "What was read for this answer" — Pro only, a kit table: read as (intent) ·
+ * pages · characters · of budget, page text against its 60,000-character
+ * budget and the catalogue against its 12,000. '' in Simple, and '' for an
+ * answer written before the record existed (nothing is invented for it).
+ */
+export function readTableHtml(read, index, pro) {
+  if (!pro) return '';
+  const rows = readRows(read);
+  if (!rows) return '';
+  return '<div class="chp-read">' + table({
+    id: 'chat-read-' + (Number.isInteger(index) && index >= 0 ? index : 0),
+    pro: true,
+    columns: [
+      { id: 'what', label: 'What was read for this answer' },
+      { id: 'pages', label: 'Pages', numeric: true },
+      { id: 'chars', label: 'Characters', numeric: true },
+      { id: 'budget', label: 'Of budget', align: 'right' },
+    ],
+    rows: rows.map((r) => ({ id: r.id, cells: { what: r.what, pages: r.pages, chars: r.chars, budget: r.ofBudget } })),
+  }) + '</div>';
+}
+
+/** A budget-limited retrieval, said in BOTH modes (a kit notice), or ''. */
+export function readNoticeHtml(read) {
+  const line = readLimitedSentence(read);
+  if (!line) return '';
+  return notice({ tone: 'info', title: 'Some matching pages did not fit this answer', line });
+}
+
+/** The quiet line under the composer (views/chat/model.js quietLineText). */
+export function quietLineHtml(text) {
+  return '<p class="chp-quiet" id="chat-quiet-line">' + escapeHtml(text || '') + '</p>';
+}
+
+/** Pro's answer length: Short · Balanced · Long (a kit segmented). */
+export function lengthSegmentedHtml(active) {
+  return '<span class="chp-len">' + segmented({
+    id: 'chat-length',
+    label: 'Answer length',
+    active,
+    items: STYLE_ORDER.map((s) => ({ id: s, label: STYLE_WORDS[s] })),
+  }) + '</span>';
+}
+
+/**
+ * The empty thread: ONE sentence, and an example question that fills the
+ * composer (the domain picker is the composer's own, right under it).
+ *
+ *   o.domainName, o.pages (number|null), o.example
+ */
+export function emptyLedeText(o) {
+  const x = o || {};
+  const pages = typeof x.pages === 'number' && x.pages >= 0 ? x.pages : null;
+  return 'Ask your ' + (x.domainName || 'domain') + ' pages anything' +
+    (pages === null ? '' : ' (' + fmtCount(pages) + ' page' + (pages === 1 ? '' : 's') + ')') +
+    '. Each answer numbers the pages it read: press a number to open that page.';
+}
+
+export function emptyStateHtml(o) {
+  const x = o || {};
+  return '<div class="chp-empty">' +
+    '<p class="chp-empty-lede" id="chat-empty-lede">' + escapeHtml(emptyLedeText(x)) + '</p>' +
+    (x.example
+      ? '<button type="button" class="btn btn-secondary btn-sm chp-example" data-chat-example="' + escapeHtml(x.example) + '">' +
+          escapeHtml('Try: ' + x.example) + '</button>'
+      : '') +
+  '</div>';
+}
