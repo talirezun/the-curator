@@ -467,6 +467,10 @@ function loadView(dom) {
     ...logic, ...text, ...usd, ...ring, ...gate, ...age,
     identitySlotClass: sidebarKit.identitySlotClass,
     explainerHtml: explainerKit.explainerHtml,
+    // v4.4.0: the hosted section's typical run line asks the mode, and the
+    // section repaints on the switch. Simple, and a switch that never flips.
+    isPro: () => false,
+    onProChange: () => () => {},
     document: dom.document,
     window: dom.window,
     localStorage: null,

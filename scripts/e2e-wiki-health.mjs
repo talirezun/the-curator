@@ -812,22 +812,39 @@ async function scenarios(app, profile) {
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 }); await delay(300);
     // THE PAGE IS AT REST WHEN TWO LOOKS AGREE, not after a fixed wait: a fixed wait is what
     // a busy machine outruns. Whatever moved meanwhile is noted, so a flake names its cause.
-    const looks = () => page.evaluate((s) => { const b = document.querySelector(s); const r = b.getBoundingClientRect(); return JSON.stringify({ html: b.outerHTML, left: r.left, top: r.top, w: r.width, h: r.height, loading: !!document.querySelector('[aria-busy="true"]'), anim: document.getAnimations().length }); }, SEL.rescan);
+    // v4.4.0 fix round: the loading probe is scoped to the Health section (a
+    // tab panel elsewhere on the Domain page — Files, Pages — may be reading
+    // while Health is at rest), and the at-rest comparison is on COMPUTED
+    // STYLE rather than on PNG bytes: a byte-equal screenshot failed by ±1
+    // dither on a GPU-composited frame (main too), while what the check
+    // protects is that the ring rule changes nothing the button paints at
+    // rest. Every computed property of the button and its two pseudo-elements
+    // is compared; a ring that applies at rest still changes box-shadow and
+    // turns this red (proven in the fix-round report by a mutation that made
+    // the ring rule match the button at rest).
+    const looks = () => page.evaluate((s) => { const b = document.querySelector(s); const r = b.getBoundingClientRect(); const h = b.closest('.dm-health') || document; return JSON.stringify({ html: b.outerHTML, left: r.left, top: r.top, w: r.width, h: r.height, loading: !!h.querySelector('[aria-busy="true"]'), anim: b.getAnimations().length }); }, SEL.rescan);
+    const styleOf = () => page.evaluate((s) => {
+      const b = document.querySelector(s);
+      const all = (el, pseudo) => { const cs = getComputedStyle(el, pseudo); const o = {}; for (let i = 0; i < cs.length; i++) o[cs[i]] = cs.getPropertyValue(cs[i]); return o; };
+      return JSON.stringify({ self: all(b, null), before: all(b, '::before'), after: all(b, '::after') });
+    }, SEL.rescan);
     const atRest = async (label) => {
-      let prev = await shot(); let was = await looks(); let same = 0; let moved = 0;
+      let was = await looks() + await styleOf(); let same = 0; let moved = 0;
       for (let i = 0; i < 60 && same < 3; i++) {
         await delay(200);
-        const now = await shot(); const is = await looks();
-        if (now === prev) same++; else { same = 0; moved++; if (moved <= 3) note(`[${profile.name}] ring check, ${label}: still changing: ${was === is ? 'pixels only, ' + is.slice(-60) : was.slice(0, 200) + ' → ' + is.slice(0, 200)}`); }
-        prev = now; was = is;
+        const is = await looks() + await styleOf();
+        if (is === was) same++; else { same = 0; moved++; if (moved <= 3) note(`[${profile.name}] ring check, ${label}: still changing: ${was.slice(0, 200)} → ${is.slice(0, 200)}`); }
+        was = is;
       }
-      if (same < 3) step(`[${profile.name}] the button comes to rest for the ring check (${label})`, false, was);
-      return prev;
+      if (same < 3) step(`[${profile.name}] the button comes to rest for the ring check (${label})`, false, was.slice(0, 300));
+      return await styleOf();
     };
     const rest = await atRest('before');
     const dropped = await page.evaluate(() => { let n = 0; for (const sheet of document.styleSheets) { let rules; try { rules = sheet.cssRules; } catch { continue; } for (let i = rules.length - 1; i >= 0; i--) { if (rules[i].selectorText && /\.btn-(secondary|primary|danger-solid):focus-visible/.test(rules[i].selectorText)) { sheet.deleteRule(i); n++; } } } return n; });
     const without = await atRest('after');
-    step(`[${profile.name}] the ring rule changes no pixel at rest (${dropped} rules taken away, same image)`, dropped >= 2 && rest === without);
+    const diff = (() => { const a = JSON.parse(rest); const b = JSON.parse(without); const out = []; for (const part of ['self', 'before', 'after']) for (const k of Object.keys(a[part])) if (a[part][k] !== b[part][k]) out.push(part + '.' + k + ': ' + a[part][k] + ' → ' + b[part][k]); return out; })();
+    step(`[${profile.name}] the ring rule changes nothing the button paints at rest (${dropped} rules taken away, the same computed style)`, dropped >= 2 && diff.length === 0, diff.slice(0, 4).join(' | '));
+    void shot;
     await page.navigate(app.origin); await delay(200);
     await openDomain(app, 'h13'); await delay(200);
     const shadow = await page.evaluate((s) => { const b = document.querySelector(s); const atRest = getComputedStyle(b).boxShadow; b.focus(); return { atRest, focused: b.matches(':focus-visible'), now: getComputedStyle(b).boxShadow, ring: getComputedStyle(document.documentElement).getPropertyValue('--ring-keyline').trim() }; }, SEL.rescan);

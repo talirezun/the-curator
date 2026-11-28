@@ -157,6 +157,26 @@
   margin-bottom: var(--space-3);
 }
 
+/* v4.4.0 (REVIEW-screen-v440 item 3) — hosted on the Domain page's Add tab:
+   the drop zone IS the field, so its "File" label stays for a screen reader
+   and takes no line; the button and the line that prices it sit side by side
+   as one block, the line wrapping under the button at narrow widths. */
+.ing-label.ing-label-quiet {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.ing-act-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+}
+.ing-act-row > .ai-run { margin: 0; flex: 1 1 18rem; min-width: 0; }
+
 /* ── THE DOMAIN PICKER IS NO LONGER A <select> ────────────────────────
    Both of them (single-file form and batch confirm gate) are now the shared
    listbox — shared/listbox.js + shared/listbox.css, linked globally from

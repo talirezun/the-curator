@@ -44,18 +44,19 @@ Nothing needs to create the folder by hand — the first save makes `state/` and
 
 The easiest way to create, rename, or delete a domain is from within the app — no Finder or terminal needed. Open The Curator (a browser install serves it at `http://localhost:3333`; the packaged Mac app opens in its own window on a port it picks fresh each launch) and go to **Domains**.
 
-Opening a domain shows an unnumbered **OVERVIEW** (its numbers) followed by five numbered
-sections, in the order the work runs in — **1 Ingest** (a fold, where sources go in), **2 Pages**
-(everything readable, behind a Wiki / Context / All lens), **3 Projects in this domain**,
-**4 Shared Brain** (a fold) and **5 Wiki health**. They are Title case, not capitals: v3.64.1 put a
-plain numeral at one x position and a Title-case title above each card. The two folds and the lens arrived in v3.64.0, when
-Ingest and Shared Brain left the rail; the numerals, and whether each fold is open plus which lens
-PAGES shows being one preference for the whole install rather than per domain, arrived in v3.64.1.
-The screenshot below predates all of it and still shows the older `PAGES · THE WIKI` eyebrow:
+Opening a domain shows one page with **tabs** (v4.4.0): its name, one status sentence (*"23 pages
+from 4 sources. Last added 2 weeks ago. 9 things to look at."*), **Ask this domain** and a **···**
+menu (**Rename…**, **Delete…**), then **Add** (where sources go in), **Pages** (every page, opening
+in the reader) and **Health** (Wiki health) — plus **Projects** and **Shared Brain** when the domain
+has one. Pro draws all of them, adds a read-only **Files** tab (the schema, `index.md`, `log.md`,
+the originals in `raw/` and any other note) and turns Pages into a sortable table with a **Wiki ·
+Project files · All** lens. Through v4.3.0 the page was an OVERVIEW card and five numbered
+sections; [user-guide §10](user-guide.md#10-manage-your-domains) has the page in full. The
+screenshot below predates the tabs:
 
 ![The Domains view on the synthetic Early Computing demo domain. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. Beside it the Domains sidebar: New domain and Use existing folder buttons over a KNOWLEDGE list of two domains, each with its identity dot, page count, age and last-write line — Early Computing (23 pages, selected, with a small amber health dot) and Night Sky (6 pages, with a hollow 'not checked' health ring). The main column reads DOMAINS/EARLY-COMPUTING/ over the title Early Computing with an info mark, Rename, Delete and an Ask this domain button. An OVERVIEW card holds PAGES 23 (pressed, as the current filter), ENTITIES 11, CONCEPTS 8, SUMMARIES 4, PROJECTS 2 and SOURCES 2 weeks ago. Below it section 1, Ingest — a Domain picker set to Early Computing and a dashed drop zone reading Drop a source here — and section 2, Pages, with a Wiki / Context / All lens, a filter box, facet tabs All 23, Entities 11, Concepts 8, Summaries 4, Memory 7, and the first page rows (Algorithm, Binary Arithmetic, Compiler…) with their paths in monospace.](images/curator-domains.png)
 
-*Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it. The five sections run top to bottom — Ingest, Pages, Projects, Shared Brain and Wiki health; the first two are in view.*
+*Shown on the synthetic demo workspace, before v4.4.0's tabs; `node scripts/screenshots.mjs` regenerates it.*
 
 > **Already have a knowledge folder?** Don't create a domain — **point the app at the folder you already have.** The Domains sidebar carries **Use existing folder** in every state of the view, and the empty-state card carries it too. **Pick the folder that CONTAINS your domains, not one of the domains** — the difference, and why an empty list cannot tell you which mistake you made, is in [user-guide.md § Knowledge base folder](user-guide.md#pick-the-folder-that-contains-your-domains).
 
@@ -77,7 +78,7 @@ The screenshot below predates all of it and still shows the older `PAGES · THE 
 
 5. Click **Create domain**.
 
-The domain appears immediately in the Domains list, in the Ingest section's destination and in Chat's scope pills — and in Obsidian's file explorer. No restart needed.
+The domain appears immediately in the Domains list, in the Ingest view's destinations and in Chat's scope pills — and in Obsidian's file explorer. No restart needed.
 
 ### Renaming a domain
 
@@ -379,7 +380,7 @@ When you join a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), th
 
 - The CLAUDE.md frontmatter declares `readonly: true`.
 - The seven mutating MCP tools (`compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue`, `save_working_state`, `save_project_brief`, `save_foundation`) refuse with a clear steer to use your personal opted-in domain instead.
-- The Curator's app UI renders no **Ingest** section at all on a mirror's domain page — a control that cannot act is not drawn — and keeps Compile disabled for these domains, and the mutating Wiki Health endpoints refuse them. (Two exceptions: **dismissing** and **un-dismissing** a Health issue still work in-app on a mirror. That is a local-only note-to-self — it is not wiki content, it does not propagate to other contributors, and it is not pruned by a Pull.)
+- The Curator's app UI renders no **Add** tab at all on a mirror's domain page — a control that cannot act is not drawn — and keeps Compile disabled for these domains, and the mutating Wiki Health endpoints refuse them. (Two exceptions: **dismissing** and **un-dismissing** a Health issue still work in-app on a mirror. That is a local-only note-to-self — it is not wiki content, it does not propagate to other contributors, and it is not pruned by a Pull.)
 
 **Do not hand-edit a mirror.** Since v3.0.3 a Pull *replaces* each page rather than merging into it, and prunes local pages the collective no longer has — which is what makes deletions and GDPR erasure propagate. Any local edit to a `shared-<slug>` page is therefore overwritten on the next Pull.
 

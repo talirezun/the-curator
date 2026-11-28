@@ -164,7 +164,7 @@ export const DOCS_LINKS = {
   'app.what-is-this': { file: 'user-guide.md', anchor: '1-what-is-this-app' },
   'app.first-run': { file: 'user-guide.md', anchor: '5-first-run--the-getting-started-panel' },
   'domains.page': { file: 'user-guide.md', anchor: '10-manage-your-domains' },
-  'domains.pages': { file: 'user-guide.md', anchor: 'the-pages-lens--wiki--context--all' },
+  'domains.pages': { file: 'user-guide.md', anchor: 'the-pages-tab--wiki--project-files--all' },
   'domains.health': { file: 'user-guide.md', anchor: '17-wiki-health' },
   'chat.page': { file: 'user-guide.md', anchor: '9-chat-with-your-brain' },
   'shared.page': { file: 'user-guide.md', anchor: '15b-shared-brain' },

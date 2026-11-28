@@ -207,7 +207,7 @@ A domain is where knowledge lives: one wiki, one schema, one body of reading. A 
 
 Each project has its own standing brief and its own work-streams, so two builds can share one wiki without sharing one set of handoffs.
 
-Projects are created, renamed, deleted and given a brief in the app, under Domains, in the Projects section of a domain's page. One project can be neither renamed nor deleted: the domain's own. Its folder is the domain's state root, so renaming it would sweep every other project in that domain into the new name and deleting it would take them all with it. Its row says so rather than offering a control whose only outcome is a refusal.
+Projects are created, renamed and deleted in the app, under Domains, in the **Projects** tab of a domain's page (in Simple, **··· › New project…** while the domain has none); the brief is edited in **Projects**. One project can be neither renamed nor deleted: the domain's own. Its folder is the domain's state root, so renaming it would sweep every other project in that domain into the new name and deleting it would take them all with it. Its row says so rather than offering a control whose only outcome is a refusal.
 
 Since v3.73.0, deleting a project moves its folder to The Curator's trash (`.curator-trash/projects/`), not erased. Since v3.76.0 the owner restores a deleted project or handoff from **Settings → Trash** (Restore; never overwrites, offers `<name>-restored` when the name is taken) — moving the folder back by hand still works. Agents cannot restore or empty the trash; there is no tool for it.
 
@@ -762,7 +762,7 @@ The page says "saved", never "you are saved": it knows when the last save happen
 
 Almost all of the screen is read-only, and that is by design rather than by omission. A browser write path into a handoff would make the app a second writer to those files, which is the property the whole sync-safety argument rests on, and a human edit arriving through the app would wear the last agent's provenance line. The standing brief is the one exception, because it was never in that argument: it has no machine segment and it is your document.
 
-There is a second place memory shows up. A domain's page in the app lists its pages with facet tabs, and beside Entities, Concepts and Summaries there is a **Memory** tab listing each project's standing brief and each work-stream's latest handoff, with the path under `state/` shown. Clicking one opens it in the same reader a wiki page uses. The Memory tab carries its own count, and the "All" tab does not include them — "All" means wiki pages, so the two figures can never disagree.
+There is a second place memory shows up. (Pro) A domain's **Pages** tab has a **Wiki · Project files · All** lens (since 4.4.0; it was a **Memory** tab before): **Project files** lists each project's standing brief, each work-stream's latest handoff and its canonical documents, with the path under `state/`. Clicking one opens it in the same reader a wiki page uses. Simple's Pages tab lists wiki pages only.
 
 ## Can I see it without opening the app?
 

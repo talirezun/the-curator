@@ -500,6 +500,8 @@ const DOMAIN_BLURB = explainerHtml('domains.page');
 // v3.71.1: the ⓘ is the `ingest.page` explainer — the SAME entry the
 // standalone Ingest view's header carries, so ① and that view explain the one
 // thing with one text. `{btn, panel}`, composed once.
+const MIRROR_PROJECTS_NOTE = 'This mirror is read-only. Its projects cannot be created, renamed or deleted here: work in your own contributing domain instead.';
+const READONLY_SERVER_PROJECTS_NOTE = 'This server can list projects but not change them. Update The Curator to create, rename or delete a project from here.';
 const MIRROR_WARNING = 'Fix issues in your personal contributing domain instead; changes made here are overwritten on the next Pull.';
 
 // ── Module state ───────────────────────────────────────────────────────────
@@ -2848,6 +2850,7 @@ function deleteConfirmMatches(f) {
 function closeLifecycle() {
   state.lifecycle = null;
   render(myMountToken);
+  focusOffBody(['#dm-more']);
 }
 
 async function runCreateDomain() {
@@ -3116,6 +3119,13 @@ async function refreshDomainFigures(slug, token, opts) {
   }
   if (slug === state.activeSlug) {
     loadBrowse(slug, token).catch(reportAsyncActionFailure);
+    // The Files list is re-read after a write (an ingest adds a raw source and
+    // rewrites index.md and log.md): dropped here, read again by the next
+    // paint when Files is the shown tab, or the next time it is shown.
+    if (state.files && state.files.slug === slug) {
+      state.files = null;
+      render(token, 'idle');
+    }
     if (rescanHealth && changed) rescan(slug);
   }
   return fresh;
@@ -3182,6 +3192,8 @@ async function reloadAfterLifecycleChange(token) {
   // scrolled off or repainted away before the user reads it.
   state.banner = keepBanner;
   render(token);
+  // The form that held focus is gone: the outcome takes it (minor 1).
+  focusOffBody(['.dm-banner']);
 }
 
 // ── Semantic-duplicate pair gate ───────────────────────────────────────────
@@ -3976,7 +3988,8 @@ function selectDomain(slug) {
   // to see. Not awaited and not ordered against the two above — each paints
   // itself when it lands.
   loadBrowse(slug, myMountToken).catch(reportAsyncActionFailure);
-  if (state.tab === 'files' && isPro()) loadFiles(slug, myMountToken).catch(reportAsyncActionFailure);
+  // The Files list (Pro) is read by the paint above when Files is the shown
+  // tab (ensureFilesShown), so it is not asked for a second time here.
 }
 
 // ── Projects inside a domain (v3.48.0) ─────────────────────────────────────
@@ -4247,13 +4260,13 @@ function domainHeaderHtml(domain, readonly, items, tab) {
     identityDot: identitySlotClass(domain.identitySlot),
     sentence: domainStatusSentence({
       pages, sources: counts.summaries, lastAdded: domain.lastIngestDate,
-      toLookAt: readonly ? 0 : h.n, stale: h.stale, mirror: readonly,
+      toLookAt: readonly ? null : h.n, stale: h.stale, mirror: readonly,
     }, now),
     menuHtml: renderListboxHtml(domainMenuCfg(domain, readonly, items)),
     tiles: domainTiles({
       pages, counts, sources: counts.summaries, lastAdded: domain.lastIngestDate,
       bytes: b && !b.loading && !b.error && b.hasStats ? totalBytes(b.entries) : null,
-      folder: 'domains/' + domain.slug + '/',
+      folder: 'domains/' + domain.slug + '/', mirror: readonly,
     }, now),
     items, tab, mirror: readonly,
   });
@@ -4374,9 +4387,14 @@ function activeFiles() {
   return f && f.slug === state.activeSlug ? f : null;
 }
 
-async function loadFiles(slug, token) {
+/**
+ * Read the Files tab's list. `opts.paint === false` when the call comes from
+ * inside a paint (ensureFilesShown): the loading state is drawn by that same
+ * paint, so a second, nested paint is not asked for.
+ */
+async function loadFiles(slug, token, opts) {
   state.files = { slug, loading: true, error: null, listing: null };
-  render(token);
+  if (!opts || opts.paint !== false) render(token);
   try {
     const listing = await fetchJSON('/api/wiki/' + encodeURIComponent(slug) + '/files');
     if (!isCurrentMount(token)) return;
@@ -4394,9 +4412,23 @@ async function loadFiles(slug, token) {
   render(token, 'idle');
 }
 
+/**
+ * M1 (v4.4.0 audit): the Files list loads WHENEVER Files becomes the shown
+ * tab, not only on a press — a cold boot with Files remembered, Pro turned on
+ * with Files remembered, a domain switch, and the re-read after a write
+ * (refreshDomainFigures drops the stale list). Called at the end of every
+ * domain paint; a list already read (or being read) for this domain is left.
+ */
+function ensureFilesShown(token, tab) {
+  if (tab !== 'files' || !isPro() || !state.activeSlug || activeFiles()) return;
+  loadFiles(state.activeSlug, token, { paint: false }).catch(reportAsyncActionFailure);
+}
+
 function filesPanelHtml(active) {
   const f = activeFiles();
-  if (!f) return filesPanel({ state: 'idle', active });
+  // Not read yet: on a hidden panel nothing is being read, so it is not busy;
+  // on the shown one the paint that draws it starts the read (ensureFilesShown).
+  if (!f) return filesPanel({ state: active ? 'loading' : 'idle', active });
   if (f.loading) return filesPanel({ state: 'loading', active });
   if (f.error) return filesPanel({ state: 'error', error: f.error, active });
   const l = f.listing || {};
@@ -4457,8 +4489,10 @@ function projectsPanelHtml(readonly, active) {
   const p = activeProjects();
   const canWrite = !!(p && p.canWrite) && !readonly;
   const notes = [];
-  if (readonly) notes.push('A read-only mirror: projects here cannot be changed.');
-  else if (p && !p.loading && !p.error && !p.canWrite) notes.push('This server can list projects but not change them.');
+  // Today's full sentences (v4.3.0 wording; the v4.4.0 audit, minor 2, found
+  // the second half of each dropped).
+  if (readonly) notes.push(MIRROR_PROJECTS_NOTE);
+  else if (p && !p.loading && !p.error && !p.canWrite) notes.push(READONLY_SERVER_PROJECTS_NOTE);
   const now = Date.now();
   const rows = p && Array.isArray(p.rows) ? p.rows.map((r, i) => ({ ...projectRowModel(r, now), index: i })) : [];
   const open = rows.find((r) => r.title === state.projManage);
@@ -4480,12 +4514,40 @@ function projectsPanelHtml(readonly, active) {
 
 // ── THE TAB SWITCH, THE MENU, THE WIRING ──────────────────────────────────
 
-function focusId(id) {
+function focusId(id, opts) {
   if (typeof document === 'undefined' || !document.getElementById) return false;
   const el = document.getElementById(id);
   if (!el || typeof el.focus !== 'function') return false;
   try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+  // A control focused off screen is brought into view (minor 1: "Turn on
+  // Pro ›" focused a tab 193 px above the top of the pane).
+  if (opts && opts.scroll && typeof el.scrollIntoView === 'function') {
+    try { el.scrollIntoView({ block: 'nearest' }); } catch { /* old engines */ }
+  }
   return true;
+}
+
+/**
+ * FOCUS NEVER STAYS ON BODY AFTER A PRESS THAT REMOVED ITS CONTROL (v4.4.0
+ * audit, minor 1: a successful Rename, a domain delete, New domain › Create,
+ * a project Create, a project form's Cancel). Only when focus is lost — a
+ * control the user (or the press) moved focus to is left alone — the first
+ * of `selectors` on the page takes it (the outcome first), else the shown tab.
+ */
+function focusOffBody(selectors) {
+  if (typeof document === 'undefined' || !document.querySelector) return false;
+  const a = document.activeElement;
+  if (a && a !== document.body && a.isConnected !== false) return false;
+  for (const sel of selectors || []) {
+    let el = null;
+    try { el = document.querySelector('#view-root ' + sel); } catch { el = null; }
+    if (el && typeof el.focus === 'function') {
+      try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+      if (typeof el.scrollIntoView === 'function') { try { el.scrollIntoView({ block: 'nearest' }); } catch { /* old engines */ } }
+      return true;
+    }
+  }
+  return focusId(DOMAIN_TABS_ID + '-tab-' + (domainTabFor(currentItemsForFocus()) || 'pages'), { scroll: true });
 }
 
 /** Select a tab: remember it, fetch what it needs, paint, keep focus on it. */
@@ -4495,7 +4557,8 @@ function switchDomainTab(id, opts) {
   rememberDomainTab(id);
   closeAllListboxes();
   const token = myMountToken;
-  if (id === 'files' && !activeFiles() && state.activeSlug) loadFiles(state.activeSlug, token).catch(reportAsyncActionFailure);
+  // Files is read by the paint below (ensureFilesShown), as on every paint
+  // that shows it — a press, a cold boot, the Pro switch (v4.4.0 audit M1).
   if (id === 'pages') ensureBrowseStats(token).catch(reportAsyncActionFailure);
   render(token);
   if (!opts || opts.focus !== false) focusId(DOMAIN_TABS_ID + '-tab-' + id);
@@ -4614,8 +4677,17 @@ function wireDomainPage(domain, readonly, token) {
       try { localStorage.setItem('curator-domain-columns-v1', JSON.stringify(state.pagesHidden)); } catch { /* the app forgets */ }
       render(token);
       focusId('dm-cols');
+      // The menu stays open for the next pick, on the row just chosen (minor
+      // 4: it closed after each pick). Reopened after this click has finished
+      // bubbling, so the click cannot count as one outside the new menu.
+      setTimeout(() => {
+        if (!isCurrentMount(token) || !colsListbox || !isPro()) return;
+        if (typeof document !== 'undefined' && document.contains && !document.contains(colsListbox.trigger)) return;
+        colsListbox.open({ activeValue: v });
+      }, 0);
     };
-    mountListbox(cols);
+    const api = mountListbox(cols);
+    if (api) colsListbox = api;
   }
   const files = document.querySelector('[data-dm-panel="files"]');
   if (wireOnce(files, '__dmWired')) {
@@ -4658,8 +4730,9 @@ function wireDomainPage(domain, readonly, token) {
       const t = e.target && e.target.closest ? e.target.closest('[data-dm-act="pro-on"]') : null;
       if (!t) return;
       setPro(true);
-      // The line leaves with Pro on; focus goes to the selected tab, never body.
-      focusId(DOMAIN_TABS_ID + '-tab-' + (state.tab || 'pages'));
+      // The line leaves with Pro on; focus goes to the shown tab, in view,
+      // never body.
+      focusId(DOMAIN_TABS_ID + '-tab-' + (domainTabFor(currentItemsForFocus()) || 'pages'), { scroll: true });
     });
   }
 }
@@ -4802,6 +4875,7 @@ function renderMain(token) {
   wireDomainPage(domain, readonly, token);
   // Pro's Pages table reads each page's size, clock and links once per list.
   if (pro) ensureBrowseStats(token).catch(reportAsyncActionFailure);
+  ensureFilesShown(token, tab);
   bindLifecycleListeners();
   bindProjectListeners();
   bindKnowledgeListeners();
@@ -5894,8 +5968,15 @@ function openProjectLifecycle(mode, project) {
 }
 
 function closeProjectLifecycle() {
+  const was = state.projectLc;
   state.projectLc = null;
   render(myMountToken);
+  // Cancel puts focus back where the form was opened from (minor 1).
+  const name = was && was.project ? String(was.project) : '';
+  focusOffBody([
+    name ? '[data-dm-act="project-manage"][data-dm-project="' + name.replace(/["\\]/g, '\\$&') + '"]' : '#dm-proj-new-btn',
+    '#dm-proj-new-btn',
+  ]);
 }
 
 /**
@@ -6105,6 +6186,7 @@ async function runProjectAction() {
     // ordering, and a hand-patched list is a second description of the same
     // data, free to disagree with the server's.
     await loadProjects(slug, token);
+    if (isCurrentMount(token)) focusOffBody(['.dm-banner', '[data-dm-panel="projects"] .dm-lc button', '#dm-proj-new-btn']);
   } else {
     render(token);
     revealMessage('.dm-lc-refusal, .dm-lc-error');
@@ -7543,7 +7625,10 @@ function renderBanner(banner) {
   const detail = typeof b.detail === 'string' && b.detail.trim()
     ? '<span class="dm-banner-detail">' + escapeHtml(b.detail.trim()) + '</span>'
     : '';
-  return '<div class="dm-banner ' + cls + '">' + ic +
+  // An outcome: never Pro-only (data-never-pro, read by the never-hide guard)
+  // and focusable, so focus can land on it after the press that produced it
+  // removed the control (v4.4.0 audit, minor 1).
+  return '<div class="dm-banner ' + cls + '" tabindex="-1" data-never-pro>' + ic +
     '<span>' + escapeHtml(b.text) + detail + '</span></div>';
 }
 
@@ -10076,6 +10161,26 @@ function restoreOpenInfoPanels(ids) {
   }
 }
 
+/**
+ * The Pro switch flipped (phase 3): the layout changes (tabs, columns, the
+ * figure strip), so the page repaints at once — the Files list and the
+ * table's figures are read by that paint when they are now shown. Focus that
+ * was on this page stays on it (the shown tab when its control left).
+ * Named, not inline, so scripts/test-domain-behaviour.js drives it.
+ */
+function onDomainProChange(mountToken) {
+  if (!isCurrentMount(mountToken)) return;
+  closeAllListboxes();
+  const act = typeof document !== 'undefined' ? document.activeElement : null;
+  const root = typeof document !== 'undefined' && document.getElementById ? document.getElementById('view-root') : null;
+  const hadFocus = !!(act && root && root.contains(act));
+  render(mountToken);
+  if (isPro()) ensureBrowseStats(mountToken).catch(reportAsyncActionFailure);
+  if (hadFocus && (!document.activeElement || document.activeElement === document.body)) {
+    focusId(DOMAIN_TABS_ID + '-tab-' + (domainTabFor(currentItemsForFocus()) || 'pages'), { scroll: true });
+  }
+}
+
 function render(token, mode) {
   // A paint never closes an open menu on this page: it waits, and is retried
   // (a press closes its menu before its handler runs, so a press is never kept
@@ -10106,6 +10211,8 @@ function render(token, mode) {
 }
 
 let renderDeferred = null;
+/** The Columns menu's instance (Pro Pages), reopened after a pick. */
+let colsListbox = null;
 
 /**
  * FOCUS NEVER LANDS ON BODY AFTER A PAINT (phase 3). A patched paint keeps
@@ -10216,18 +10323,7 @@ registerView('domains', {
     // day change repaints, so day-precision ages ("today") roll over too.
     // Phase 3: Pro changes the layout (tabs, columns, the figure strip), so the
     // page repaints on the switch. Focus that was on this page stays on it.
-    const offPro = onProChange(() => {
-      if (!isCurrentMount(mountToken)) return;
-      closeAllListboxes();
-      const act = typeof document !== 'undefined' ? document.activeElement : null;
-      const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
-      const hadFocus = !!(act && root && root.contains(act));
-      render(mountToken);
-      if (isPro()) ensureBrowseStats(mountToken).catch(reportAsyncActionFailure);
-      if (hadFocus && (!document.activeElement || document.activeElement === document.body)) {
-        focusId(DOMAIN_TABS_ID + '-tab-' + (domainTabFor(currentItemsForFocus()) || 'pages'));
-      }
-    });
+    const offPro = onProChange(() => onDomainProChange(mountToken));
     const unsubscribeAges = subscribeAgeTicker({
       onDayChange: () => { if (isCurrentMount(mountToken)) render(mountToken); },
     });

@@ -56,6 +56,30 @@ const OUTSIDE = path.join(TMP, 'secret.txt');
 writeFileSync(OUTSIDE, 'SECRET-OUTSIDE');
 let linked = false;
 try { symlinkSync(OUTSIDE, path.join(D, 'raw/link.md')); linked = true; } catch { /* no symlinks on this platform */ }
+// v4.4.0 fix round (audit M3 / minor 3): the "other" area skips a symlinked
+// .md and a symlinked folder; a binary other file is refused; a big one is cut.
+const OUTSIDE_DIR = path.join(TMP, 'outside-notes');
+mkdirSync(OUTSIDE_DIR, { recursive: true });
+writeFileSync(path.join(OUTSIDE_DIR, 'leak.md'), '# SECRET-DIR\n');
+let linkedOther = false;
+try {
+  symlinkSync(path.join(OUTSIDE_DIR, 'leak.md'), path.join(D, 'wiki/linked-note.md'));
+  symlinkSync(OUTSIDE_DIR, path.join(D, 'wiki/linked-dir'));
+  linkedOther = true;
+} catch { /* no symlinks on this platform */ }
+writeFileSync(path.join(D, 'wiki/notes/binary.md'), Buffer.concat([Buffer.from('# looks like text'), Buffer.from([0, 0, 1, 2])]));
+writeFileSync(path.join(D, 'wiki/notes/huge.md'), '# Huge\n' + 'é'.repeat(150 * 1024));
+// A second domain whose raw/ and wiki/ are THEMSELVES links (minor 3).
+const L = path.join(TMP_DOMAINS, 'linky');
+mkdirSync(L, { recursive: true });
+writeFileSync(path.join(L, 'CLAUDE.md'), '# schema\n');
+const REAL = path.join(TMP, 'real-elsewhere');
+for (const f of ['raw', 'wiki/entities']) mkdirSync(path.join(REAL, f), { recursive: true });
+writeFileSync(path.join(REAL, 'raw/elsewhere.md'), 'SECRET-RAW\n');
+writeFileSync(path.join(REAL, 'wiki/index.md'), 'SECRET-INDEX\n');
+writeFileSync(path.join(REAL, 'wiki/note.md'), 'SECRET-NOTE\n');
+let linkedDirs = false;
+try { symlinkSync(path.join(REAL, 'raw'), path.join(L, 'raw')); symlinkSync(path.join(REAL, 'wiki'), path.join(L, 'wiki')); linkedDirs = true; } catch { /* no symlinks */ }
 
 const app = express();
 app.use('/api/wiki', wikiRouter);
@@ -104,7 +128,16 @@ try {
   eq('raw: regular files only, no dot-file, no symlink', files.body.raw.map((f) => f.name), ['a.md', 'bin.dat']);
   eq('wiki: index.md and log.md', files.body.wiki.map((f) => f.name), ['index.md', 'log.md']);
   eq('schema: CLAUDE.md', files.body.schema.map((f) => f.name), ['CLAUDE.md']);
-  eq('other: the stray and nested notes, never a listed page', files.body.other.map((f) => f.name), ['notes/deep/n.md', 'stray.md']);
+  eq('other: the stray and nested notes, never a listed page, never a symlinked file or folder (mutation 08)', files.body.other.map((f) => f.name), ['notes/binary.md', 'notes/deep/n.md', 'notes/huge.md', 'stray.md']);
+  if (!linkedOther) console.log('  (symlink case for other: this platform made no symlink)');
+  assert(!JSON.stringify(files.body).includes('linked'), 'no linked name appears anywhere in the listing');
+  if (linkedDirs) {
+    const lk = await get('/api/wiki/linky/files');
+    assert(lk.status === 200 && lk.body.raw.length === 0 && lk.body.wiki.length === 0 && lk.body.other.length === 0,
+      'a raw/ or wiki/ that is itself a link lists nothing (minor 3)', JSON.stringify(lk.body));
+    const lr = await get('/api/wiki/linky/file?area=wiki&name=index.md');
+    assert(lr.status === 404 && !JSON.stringify(lr.body).includes('SECRET'), '…and nothing behind it can be read');
+  }
   assert(!JSON.stringify(files.body).includes(TMP), 'no absolute path in the listing');
   assert((await get('/api/wiki/nope/files')).status === 404, 'an unknown domain is a 404');
 
@@ -117,6 +150,12 @@ try {
   assert(other.status === 200 && other.body.text.includes('Nested'), 'a nested other file reads');
   const sch = await get('/api/wiki/acme/file?area=schema&name=CLAUDE.md');
   assert(sch.status === 200 && sch.body.text.includes('schema'), 'the schema reads');
+  const obin = await get('/api/wiki/acme/file?area=other&name=notes%2Fbinary.md');
+  assert(obin.status === 422 && obin.body.reason === 'binary' && !obin.body.text, 'a binary OTHER file is refused, never sent (mutation 22)', JSON.stringify(obin.body).slice(0, 200));
+  const huge = await get('/api/wiki/acme/file?area=other&name=notes%2Fhuge.md');
+  assert(huge.status === 200 && huge.body.truncated === true && Buffer.byteLength(huge.body.text) <= 200 * 1024 && huge.body.text.startsWith('# Huge'),
+    'an OTHER file over 200 KB is cut at the read cap, on a character boundary (mutation 23)', huge.body && huge.body.truncated + ' ' + Buffer.byteLength(huge.body.text || ''));
+  assert(!/\uFFFD/.test(huge.body.text || ''), '…never in the middle of a character');
   const bin = await get('/api/wiki/acme/file?area=raw&name=bin.dat');
   assert(bin.status === 422 && bin.body.reason === 'binary', 'a binary raw file is refused, never sent');
   for (const [area, name, why] of [

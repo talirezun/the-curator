@@ -129,7 +129,7 @@ running under your own account could read it.
 above **Settings** (also **Settings › General › Pro mode**), shows every detail and control, in tables. It is
 free, and no warning, cost or result is ever hidden in the simple view (since v4.3.0 the two are
 different layouts of the same data); it is saved on this PC only (in `%LOCALAPPDATA%\TheCurator\App`,
-with your other settings), and today it changes the **Projects** page. Full description: [user guide §7c](user-guide.md#7c-simple-and-pro).
+with your other settings), and today it changes the **Projects** page and, since v4.4.0, a **domain's page**. Full description: [user guide §7c](user-guide.md#7c-simple-and-pro).
 
 ---
 

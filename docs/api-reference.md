@@ -1592,7 +1592,15 @@ Reads are allowed on read-only Shared Brain mirror domains, matching `/page` —
 
 | Parameter | Description |
 |-----------|-------------|
-| `include` | Comma-separated. The recognised value is `memory` (v3.50.0), which since v3.64.0 also carries the projects' **foundations** in the same inventory. Anything else is ignored. |
+| `include` | Comma-separated. Two values are recognised: `memory` (v3.50.0), which since v3.64.0 also carries the projects' **foundations** in the same inventory, and `stats` (v4.4.0, below). Anything else is ignored. |
+
+**`include=stats` (v4.4.0).** The Domain page's Pro **Pages** table asks for it. Each entry gains four
+fields: `bytes` (the file's size), `changedAt` (its modification time, ISO 8601), `linksIn` (how many
+OTHER pages link to it — a page's link to itself is not counted) and `linksOut` (how many distinct
+pages it links to). They come from the reader's own cached link index (`wikiPageStats` in
+`src/brain/wiki-read.js`), so `linksIn` equals the number of backlinks `GET /:domain/page` reports
+for the same page minus itself. Opt-in because it reads every page once; without it the entry keeps
+exactly its four shipped fields.
 
 **Success response** `200 OK`
 
@@ -1681,6 +1689,58 @@ every row alike will 404 on it.
 | `500` | Filesystem read error |
 
 ---
+
+## GET /api/wiki/:domain/files
+
+*New in v4.4.0.* The Domain page's **Files** tab (Pro): every file in the domain that is not a wiki
+page, as a **read-only** listing (`listDomainFiles` in `src/brain/domain-files.js`). It never writes
+and never returns an absolute path.
+
+```json
+{
+  "ok": true,
+  "schema": [{ "area": "schema", "name": "CLAUDE.md", "bytes": 1240, "changedAt": "2026-11-20T10:02:11.000Z" }],
+  "wiki":   [{ "area": "wiki", "name": "index.md", "bytes": 3311, "changedAt": "…" },
+             { "area": "wiki", "name": "log.md", "bytes": 902, "changedAt": "…" }],
+  "raw":    [{ "area": "raw", "name": "on-early-machines.md", "bytes": 52, "changedAt": "…" }],
+  "other":  [{ "area": "other", "name": "notes/deep/n.md", "bytes": 12, "changedAt": "…" }],
+  "rawTruncated": false,
+  "otherTruncated": false
+}
+```
+
+| Area | What it lists |
+|---|---|
+| `schema` | `CLAUDE.md`, the domain's schema |
+| `wiki` | `wiki/index.md` and `wiki/log.md` |
+| `raw` | Regular files directly inside `raw/` (capped at 5,000; `rawTruncated` says when more exist). `raw/` is never synced, so another computer's list can be shorter |
+| `other` | Any other `.md` under `wiki/` that is not a page the Pages list holds (capped at 500; `otherTruncated`) |
+
+**Never listed:** dot-files (`.raw-manifest.jsonl`, `.DS_Store`, `.write-lock`), a symlinked file,
+anything inside a symlinked folder, and everything under a `raw/` or `wiki/` that is itself a link.
+
+**Errors:** `404` for an unknown domain. Reads are allowed on a read-only Shared Brain mirror.
+
+## GET /api/wiki/:domain/file
+
+*New in v4.4.0.* One listed file's **text**, for the reader.
+
+| Query | Description |
+|---|---|
+| `area` | `raw`, `wiki`, `schema` or `other` |
+| `name` | A name exactly as `GET /:domain/files` lists it in that area |
+
+The name is checked against a fresh listing on every call, so a request can only **pick** a listed
+file, never compose a path: traversal, an absolute path, a dot-file, a symlink or an unlisted name
+is `404` with `reason: "not-listed"`. A raw source is read through `raw-store.js` (a PDF's text
+layer); any other file is read as UTF-8 and cut at **200 KB** on a character boundary.
+
+```json
+{ "ok": true, "area": "wiki", "name": "index.md", "text": "# Index\n…", "truncated": false, "bytes": 3311 }
+```
+
+**Errors:** `404` unknown domain or `reason: "not-listed"`; `422` with `reason: "binary"` (a file
+that is not text is refused, never sent) or `reason: "unreadable"`. Never a write.
 
 ## GET /api/wiki/:domain/source
 

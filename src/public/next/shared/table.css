@@ -55,6 +55,9 @@
 .kit-num {
   text-align: right;
   font-variant-numeric: var(--numeric-tabular);
+  /* A figure never wraps ("662 / bytes" on two lines: REVIEW-screen-v440
+     item 2); the column takes the width its longest figure needs. */
+  white-space: nowrap;
 }
 .kit-th.kit-num .kit-th-btn { flex-direction: row-reverse; }
 .kit-td-open {

@@ -239,6 +239,19 @@ try {
       JSON.stringify(await active()));
   }
   step('the domain folder is still there', readdirSync(ws.domains).includes('early-computing'));
+  // v4.4.0 fix round (audit minor 1): a SUCCESSFUL rename — by the button and
+  // by Enter — leaves focus on its outcome, never on body.
+  for (const [name, how] of [['Early computing', 'button'], ['Early Computing', 'Enter']]) {
+    await click('#dm-more');
+    await until('the menu', () => !!document.querySelector('[role="listbox"]'), null, 5000);
+    await page.evaluate(() => document.querySelector('[role="option"][data-lb-value="rename"]').click());
+    await until('the rename card', () => !!document.getElementById('dm-lc-name'), null, 8000);
+    await page.evaluate((n) => { const i = document.getElementById('dm-lc-name'); i.focus(); i.value = n; i.dispatchEvent(new Event('input', { bubbles: true })); }, name);
+    if (how === 'Enter') await key('Enter', 'Enter', 13); else await click('#dm-lc-submit');
+    await until('the renamed title', (n) => document.querySelector('.kit-op-title') && document.querySelector('.kit-op-title').textContent === n && !document.getElementById('dm-lc-name'), name, 15000);
+    await delay(600);
+    step('a successful Rename (' + how + '): the outcome is shown and focus is not on body', await notBody() && await page.evaluate(() => !!document.querySelector('.dm-banner')), JSON.stringify(await active()));
+  }
 
   // ── 6. a background paint never closes the open menu ──────────────────────
   await click('#dm-more');
@@ -256,6 +269,16 @@ try {
   await until('the page again', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000);
   await delay(800);
   step('the selected tab is remembered across a reload', JSON.stringify(await shown()) === '["pages"]', await shown());
+
+  // ── 7b. "Turn on Pro ›" focuses the shown tab IN VIEW (audit minor 1) ──────
+  await page.evaluate(() => { const m = document.querySelector('main.main') || document.scrollingElement; m.scrollTop = m.scrollHeight; });
+  await delay(300);
+  await click('[data-dm-act="pro-on"]');
+  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on', null, 8000);
+  await delay(600);
+  const proFocus = await page.evaluate(() => { const a = document.activeElement; const r = a && a.getBoundingClientRect(); return { tab: a && a.getAttribute('data-kit-tab'), top: r ? Math.round(r.top) : null, bottom: r ? Math.round(r.bottom) : null, h: innerHeight }; });
+  step('"Turn on Pro ›": focus on the shown tab, inside the window', !!proFocus.tab && proFocus.top >= 0 && proFocus.bottom <= proFocus.h, JSON.stringify(proFocus));
+  await setPro(false);
 
   // ── 8. light, Simple ──────────────────────────────────────────────────────
   await setTheme('light');
@@ -283,6 +306,20 @@ try {
     const v = [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Links in"]')].map((t) => Number(t.textContent));
     return v.length > 3 && v[0] >= v[v.length - 1] && document.activeElement && document.activeElement.getAttribute('data-kit-sort') === 'linksIn';
   }));
+  // v4.4.0 fix round (audit minor 4): the Columns menu stays open for the next
+  // pick, on the row just chosen.
+  await click('#dm-cols');
+  await until('the Columns menu', () => !!document.querySelector('[role="listbox"]'), null, 5000);
+  await page.evaluate(() => document.querySelector('[role="option"][data-lb-value="path"]').click());
+  await delay(500);
+  const colsAfter = await page.evaluate(() => ({ open: !!document.querySelector('[role="listbox"]'), pathShown: !!document.querySelector('[data-kit-table="dm-pages"] [data-kit-sort="path"]'),
+    active: (document.querySelector('[role="listbox"] [role="option"].is-active, [role="listbox"] [aria-selected="true"]') || {}).textContent || '' }));
+  step('Columns: a pick hides the column and the menu stays open for the next one', colsAfter.open && !colsAfter.pathShown, JSON.stringify(colsAfter));
+  await page.evaluate(() => document.querySelector('[role="option"][data-lb-value="path"]').click());
+  await delay(500);
+  step('…a second pick shows it again', await page.evaluate(() => !!document.querySelector('[data-kit-table="dm-pages"] [data-kit-sort="path"]')));
+  await key('Escape', 'Escape', 27);
+  await delay(300);
   step('the lens says Wiki · Project files · All', await page.evaluate(() =>
     [...document.querySelectorAll('[data-kit-segmented="dm-lens"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'Wiki · Project files · All'));
   await shot('pro-pages-dark');
@@ -316,7 +353,22 @@ try {
   step('a remembered Files tab falls back to Add with Pro off', JSON.stringify(await shown()) === '["add"]', await shown());
   await setPro(true);
   step('...and Files is the tab again with Pro on', JSON.stringify(await shown()) === '["files"]', await shown());
+  // M1 (v4.4.0 audit): a cold boot with Files remembered reads the list with
+  // no press — the table lands, and no idle hidden panel stays aria-busy.
+  const filesLanded = await until('the files table after a cold boot', () => !!document.querySelector('[data-dm-panel="files"]:not([hidden]) [data-kit-table="dm-files"]'), null, 15000).catch(() => false);
+  step('a cold boot on a remembered Files tab lists the files (no press)', !!filesLanded,
+    await page.evaluate(() => (document.querySelector('[data-dm-panel="files"]') || {}).innerText));
+  // …and the live Pro switch, off then on, with Files remembered.
+  await page.evaluate(() => document.querySelector('[data-pro-switch]').click());
+  await until('Simple', () => document.documentElement.getAttribute('data-pro') === 'off', null, 8000);
+  await page.evaluate(() => document.querySelector('[data-pro-switch]').click());
+  await until('Pro', () => document.documentElement.getAttribute('data-pro') === 'on', null, 8000);
+  const afterSwitch = await until('the files table after the Pro switch', () => !!document.querySelector('[data-dm-panel="files"]:not([hidden]) [data-kit-table="dm-files"]'), null, 15000).catch(() => false);
+  step('turning Pro on with Files remembered lists the files (no press)', !!afterSwitch,
+    await page.evaluate(() => (document.querySelector('[data-dm-panel="files"]') || {}).innerText));
   await setPro(false);
+  step('Simple after a reload: the hidden, unread Files panel is not marked busy',
+    await page.evaluate(() => { const p = document.querySelector('[data-dm-panel="files"]'); return !!p && p.hidden && !p.querySelector('[aria-busy="true"]'); }));
 
   // ── 11. 375 px ────────────────────────────────────────────────────────────
   await page.setViewport(375, 812, 2);

@@ -157,6 +157,9 @@ import {
 // separate module precisely because those are frozen to app.js and this
 // fixes a defect in how money is displayed. See ../shared/format-usd.js.
 import { formatUsdHonest } from '../shared/format-usd.js';
+// v4.4.0: the hosted Add tab's typical run line says its cost in plain words
+// in Simple and with tokens in Pro, and repaints when the switch flips.
+import { isPro, onProChange } from '../shared/pro.js';
 import { fmtSize, fmtSizeDelta } from '../shared/format.js';
 // v3.71.1: the main header's ⓘ is the `ingest.page` explainer — the SAME
 // entry the domain page's ① Ingest carries.
@@ -347,6 +350,9 @@ let phaseStartedAt = null;
 // Unsubscribe function for the write-gate subscription this mount installed
 // (see onWriteGateChange in app.js) — released in teardown.
 let unsubscribeWriteGate = null;
+// The hosted section's Pro subscription (v4.4.0): the typical run line's words
+// differ by mode, so the section repaints on the switch. Null standalone.
+let unsubscribeProSwitch = null;
 
 // ── Server-backed activity: polling + the reattached elapsed clock ───────
 //
@@ -553,6 +559,9 @@ function startIngest(mountToken, ctx) {
   if (hostCtx) stopIngest();
   hostCtx = ctx || null;
   state = freshState();
+  if (hostCtx) {
+    unsubscribeProSwitch = onProChange(() => { if (isCurrentMount(mountToken)) render(mountToken); });
+  }
   activityRunningIds = new Set();
   myMountToken = mountToken;
   loadGate = createLoadingGate({
@@ -693,6 +702,7 @@ function stopIngest() {
   // Write-gate subscription cleanup — a torn-down mount must stop
   // reacting to gate changes.
   if (unsubscribeWriteGate) { unsubscribeWriteGate(); unsubscribeWriteGate = null; }
+  if (unsubscribeProSwitch) { unsubscribeProSwitch(); unsubscribeProSwitch = null; }
 
   // The domain picker's menu is a <body> child, so a rail navigation
   // does not remove it with the view. navigate() closes the reader but
@@ -2060,7 +2070,9 @@ function renderIngestForm() {
       renderListboxHtml(domainListboxCfg({ disabled: state.submitting })) +
     '</div>') +
     '<div class="ing-field">' +
-      '<label class="ing-label" for="ing-file-input">File</label>' +
+      // Hosted (REVIEW-screen-v440 item 3): the drop zone IS the field, so its
+      // "File" label is kept for a screen reader but takes no line of its own.
+      '<label class="ing-label' + (hostedHere ? ' ing-label-quiet' : '') + '" for="ing-file-input">File</label>' +
       renderDropZoneHtml({ disabled: state.submitting, multiHint: true }) +
       (state.file ? renderSelectedFileHtml(state.file) : '') +
       (state.fileError ? '<div class="ing-field-error">' + escapeHtml(state.fileError) + '</div>' : '') +
@@ -2081,6 +2093,9 @@ function renderIngestForm() {
     // The size stays --control-md: it stands directly in the section body,
     // not in a card or a row, and the container is what picks the size.
     crossBusyNote +
+    // Hosted, the button and the line that prices it are ONE block, side by
+    // side (wrapping under at narrow widths): REVIEW-screen-v440 item 3.
+    (hostedHere ? '<div class="ing-act-row">' : '') +
     // NO KEY: disabled with aria-describedby naming the run line below it —
     // never hidden (contract Q3). The key attributes already carry `disabled`,
     // so they replace the plain one rather than doubling it.
@@ -2097,7 +2112,8 @@ function renderIngestForm() {
       // Before a file is chosen, hosted: what a typical article would run on
       // and cost (the same free estimate, for a 20 KB text) — so the cost is
       // on screen before the drop, in both modes.
-      : (!state.file && !state.submitting && hostedHere ? (state.typicalRunLineHtml || '') : '')),
+      : (!state.file && !state.submitting && hostedHere ? typicalRunLineHtml() : '')) +
+    (hostedHere ? '</div>' : ''),
     // RIGHT — what the form produced. Every one of these self-suppresses when
     // there is nothing to say, so the cell is empty until a run exists.
     renderProgress() +
@@ -3489,6 +3505,38 @@ function ensureAiRunDoors() {
 const TYPICAL_ARTICLE_BYTES = 20 * 1024;
 
 /**
+ * The typical run line, drawn at paint time so it follows the Pro switch
+ * (REVIEW-screen-v440 item 1). The FIGURE is the same in both modes (the
+ * audit checked it: an outline plus six batches, each resending the source,
+ * over the prose-to-data envelope); only the words differ:
+ *   Simple  "Runs on <model> · about $0.04–$0.07 for a typical article"
+ *           in the body font — "tokens" is a Pro word;
+ *   Pro     the tokens and the cost, and the size the estimate was asked for.
+ * The size in the words is the constant the request sends (fmtSize), so the
+ * two cannot drift apart.
+ */
+function typicalRunLineHtml() {
+  const r = state.typicalRunsOn;
+  if (!r) return '';
+  if (typeof isPro === 'function' && isPro()) {
+    return renderRunsOn(r, { id: 'ing-typical-runline', extraLine: 'For a typical article (' + fmtSize(TYPICAL_ARTICLE_BYTES) + ' of text).' });
+  }
+  return renderRunsOn(r, { id: 'ing-typical-runline', figuresNote: typicalCostWords(r) });
+}
+
+/** Simple's cost clause for a typical article, in words (no tokens). */
+function typicalCostWords(r) {
+  if (r.needsKey === true) return '';
+  if (r.free === true) return 'free for a typical article';
+  if (r.costNote === 'price-not-published' || r.priceKnown === false) return 'price not published: your provider bills at its rate';
+  const ok = (v) => typeof v === 'number' && Number.isFinite(v);
+  if (!ok(r.usdLow) || !ok(r.usdHigh)) return 'for a typical article';
+  const a = formatUsdHonest(r.usdLow);
+  const b = formatUsdHonest(r.usdHigh);
+  return 'about ' + (a === b ? a : a + '–' + b) + ' for a typical article';
+}
+
+/**
  * PHASE 3: the hosted Add tab's run line before any file is chosen — the free
  * estimate route (metadata only, no LLM, no upload) asked about a 20 KB text,
  * once per destination. Absent on any failure, like the single-file line.
@@ -3509,7 +3557,7 @@ async function refreshTypicalEstimate(token) {
   if (state.typicalRunsOnKey !== domain) return;
   const runsOn = (body && body.runsOn && typeof body.runsOn === 'object') ? body.runsOn : null;
   if (!runsOn) { state.typicalRunsOnKey = null; return; }
-  state.typicalRunLineHtml = renderRunsOn(runsOn, { id: 'ing-typical-runline', extraLine: 'For a typical article (20 KB of text).' });
+  state.typicalRunsOn = runsOn;
   ensureAiRunDoors();
   if (isCurrentMount(token)) render(token);
 }
@@ -5296,7 +5344,13 @@ function wireQueueListeners() {
   const addMoreBtn = document.getElementById('ing-queue-addmore-btn');
   if (addMoreBtn) addMoreBtn.addEventListener('click', () => document.getElementById('ing-file-input')?.click());
   const clearBtn = document.getElementById('ing-queue-clear-btn');
-  if (clearBtn) clearBtn.addEventListener('click', () => resetQueueSelection(myMountToken));
+  if (clearBtn) clearBtn.addEventListener('click', () => {
+    resetQueueSelection(myMountToken);
+    // The button is gone with the batch it cleared: focus goes to the drop
+    // zone that replaces it, never to body (v4.4.0 audit, minor 4).
+    const a = document.activeElement;
+    if (!a || a === document.body || !a.isConnected) document.getElementById('ing-drop-zone')?.focus();
+  });
   const budgetInput = document.getElementById('ing-queue-budget');
   if (budgetInput) budgetInput.addEventListener('input', (e) => { state.queueBudgetInput = e.target.value; });
   const overwriteInput = document.getElementById('ing-queue-overwrite');

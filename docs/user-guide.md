@@ -1488,9 +1488,9 @@ including the largest.
 
 **Reading a wiki page** happens in an **overlay** that slides over the main column. You open it by clicking a `[source: …]` citation in a chat answer, or from a domain's page list. Press **Esc**, click the dimmed area outside it, or click its **✕** to close it. It never survives moving to another rail item. See [§11](#11-read-a-wiki-page).
 
-**Wiki Health** lives **inside a domain**. Open **Domains**, pick a domain, and the **Wiki health** panel is right there on that domain's page — because a health problem is always a problem with one specific wiki, not with the app. See [§17](#17-wiki-health).
+**Wiki Health** lives **inside a domain**. Open **Domains**, pick a domain, and the **Wiki health** panel is the **Health** tab of that domain's page — because a health problem is always a problem with one specific wiki, not with the app. See [§17](#17-wiki-health).
 
-**Ingest** lives inside a domain too, as of v3.64.0 — the **Ingest** section of the domain page,
+**Ingest** lives inside a domain too, as of v3.64.0 — the **Add** tab of the domain page (the **Ingest** section until v4.4.0),
 where the files land. It is the same panel, not a copy of it, and the full-page Ingest view is
 still there behind the section's own door and still opens if it was the last screen you used.
 
@@ -1596,8 +1596,8 @@ If you used The Curator before this release, this is the whole map:
 | The old tab | Where it is now |
 |---|---|
 | **Chat** | **Chat** in the rail, first. Picking a domain is the composer's **Domain** pill (v3.72.0; was a **DOMAINS** pill row above the thread, v3.64.1 → v3.71.x), not a dropdown, and the conversation list now spans every domain at once rather than one domain at a time — see [The chat interface](#the-chat-interface). It is no longer the screen the app opens on — see [Which screen you land on](#which-screen-you-land-on). |
-| **Ingest** | Gone as a rail destination since v3.64.0. It is the **Ingest** section of each domain's page in **Domains** — the same panel, on the page that names where the file will land. The full-page view is still there, one press from the section. |
-| **Wiki** | Gone as a destination. Open pages from the **Pages** list, the third section on any domain's page in **Domains** (under OVERVIEW), or by clicking a citation in chat. |
+| **Ingest** | Gone as a rail destination since v3.64.0. It is the **Add** tab of each domain's page in **Domains** (v4.4.0; the **Ingest** section before it) — the same panel, on the page that names where the file will land. The full-page view is still there, one press from the section. |
+| **Wiki** | Gone as a destination. Open pages from the **Pages** tab of any domain's page in **Domains**, or by clicking a citation in chat. |
 | **Health** | Gone as a destination. It's the **Wiki health** panel inside each domain in **Domains**. |
 | **Domains** | **Domains** in the rail. Now the hub, and since v3.64.0 the host of everything that acts on one domain: overview, ingest, pages, projects, Shared Brain and wiki health. |
 | **Shared Brain** | Gone as a rail destination since v3.64.0. Each domain page carries a **Shared Brain** section for the connections *that* domain contributes to; the full view — where you enable the feature, join a cohort or set one up — is one press away. |
@@ -2685,7 +2685,7 @@ you left off, and are each one press from their section.
 
 ### One panel, two hosts
 
-The **Ingest** section of a domain page and the full-page **Ingest** view are the *same panel* —
+The **Add** tab of a domain page (the **Ingest** section until v4.4.0) and the full-page **Ingest** view are the *same panel* —
 one piece of code with two places to live, not two copies that can drift apart. The same is true
 of **Shared Brain** and the full Shared Brain view. That is worth knowing for two reasons:
 
@@ -2783,88 +2783,19 @@ appear, or a fifth channel, without changing what the four already documented he
 
 ### The domain page, top to bottom
 
-Open **Domains** and pick a domain. Its page opens with an **OVERVIEW** card, then five numbered
-sections in the order the work runs in. **As of v3.64.2, every section carries a number and a
-title in the same place** — a 20 px numeral at one fixed x position, then a Title-case title at
-the block-title size, above the card it names and never inside it: 1 Ingest, 2 Pages, 3 Projects
-in this domain, 4 Shared Brain, 5 Wiki health. Through v3.64.1 the numerals sat at two different x
-positions depending on which section, and the five titles were rendered in full capitals — both
-fixed this release. **Since v3.65.3, Shared Brain is also always open, like Ingest** — see below.
+*Rebuilt in v4.4.0.* Open **Domains** and pick a domain. Its page has the same anatomy as a
+project: the kicker **Domain**, the name, **one status sentence** (*"23 pages from 4 sources. Last
+added 2 weeks ago. 9 things to look at."*), **Ask this domain** and a **···** menu — then a row of
+**tabs**: **Add · Pages · Health** in Simple, plus **Projects** and **Shared Brain** when the domain
+has one; Pro draws all six, **Files** included, and adds an Overview strip of figures under the
+sentence. The five numbered sections (*1 Ingest … 5 Wiki health*) and the five-colour tile row are
+gone. Every tab, what it holds in each layout, and the menu are in [§10](#10-manage-your-domains).
 
-| | Section | What it is |
-|---|---|---|
-| | **OVERVIEW** | Counts what the domain holds, and jumps to the rest of the page. Alongside the four page counts and PROJECTS, two tiles jump rather than filter: **SOURCES**, carrying the last ingest, opens Ingest; **SHARED**, present only when this domain has a connection, opens Shared Brain — and, since v3.65.0, at the same tile size and rung as the five figures above them, a second grid row rather than a separate, smaller strip. |
-| 1 | **Ingest** | Where sources go in. Drop a PDF, Markdown or text file. Same panel as the full Ingest view. |
-| 2 | **Pages** | Every document in the domain, behind three lenses (below). |
-| 3 | **Projects in this domain** | Unchanged: create, rename, delete, edit a standing brief, copy the marker line and the agent-instructions block. |
-| 4 | **Shared Brain** | This domain's cohorts, with their Push, Pull and Synthesize controls. |
-| 5 | **Wiki health** | Broken links, orphans, duplicates — a scan of this wiki, and the fixes for it. |
-
-**Ingest is always open (v3.65.2) — it has no chevron and nothing to remember.** The maintainer's
-own words on the fold it replaced: *"Ingest is number one but hidden below a drop-down — it's
-important, not long, it should be exposed."* There is no stored open/closed preference for it any
-more, and no "opens by itself on a domain you have never ingested into" special case — it is
-simply always there, first, under OVERVIEW. Its one reading, *last ingest N ago* (or *nothing
-ingested yet*), sits at the right of its own heading row, the same place every other section's
-reading sits.
-
-**Shared Brain is also always open (v3.65.3).** Its heading carries an ⓘ and one reading — *contributes
-to …*, *mirror of …*, *not part of any*, *off on this install* or *no connection*. On a contributing
-domain it shows one monitor (pushed, pulled, synthesis, pending, mirror, contributes), one row of
-actions (**Push contributions**, **Pull updates**, and **Run synthesis** when this computer holds
-the brain's admin token), and folds underneath for the access token, cohort and sharing, skipped
-pages, admin controls and leaving. A `shared-*` mirror domain now has its own **Pull updates**
-button too. A mirror whose connection was removed says so in its one reading. Through v3.65.2 this
-section was still a fold you had to open; there is no stored open/closed preference for it any
-more, on the same reasoning as Ingest.
-
-**Pick a `.md` or `.txt` file and a callout appears under the form (redesigned v3.65.2):**
-*"Wanted this kept word for word? Add it as a project document instead."* Through v3.65.1 this was
-a link floating with no visual weight of its own — *"just floating, not designed as a button, I
-barely noticed it,"* in the maintainer's words. It is now one designed callout, full width of the
-form: an info glyph and the sentence on the left, a real secondary button, **Add as a project
-document**, on the right, in the same row. The button opens **this domain's own project** in
-**Projects**, at its documents — where a file is kept verbatim and never run through the model, the
-distinction the sentence itself is making. (It always opens the domain's own project, by name —
-not whichever project you looked at most recently, which is the one thing about it that is not yet
-configurable.)
-
-Two things about a `shared-*` mirror: there is **no Ingest section at all** — absent, not disabled,
-because a mirror is a read-only copy of a cohort's wiki and an ingest into it has never been
-possible — and its Shared Brain section is one read-only strip naming the cohort that produced it,
-reading *"not connected"* only once that strip has actually reported, never as a guess while it is
-still checking.
-
-**The switch that turns Shared Brain on for the whole install stays on the Shared Brain page**,
-where it has always been. It is a fact about your install, not about one domain, so it is not on a
-domain's page and never will be.
-
-**Wiki health keeps its name**, because it scans the wiki and nothing else. It does not look at
-your briefs, your handoffs or your canonical documents. Its own fold head now carries only the one
-control it has (Rescan); the loading state, which has no control, no longer prints a second,
-duplicate title above the card's own.
-
-**Every page still opens in the reader on the right**, whichever section found it.
-
-### The PAGES lens — Wiki · Context · All
-
-The page list used to be the wiki plus, since v3.50.0, your memory pages mixed in with it. It now
-has three chips above it:
-
-| Chip | Shows |
-|---|---|
-| **Wiki** | What the model compounded from your sources — entities, concepts and summaries |
-| **Context** | What the domain holds *about the work*: each project's brief, each work-stream's handoff, and its canonical foundations |
-| **All** | Both |
-
-The lens is remembered for the whole install, like the folds — since v3.64.1; through v3.64.0 it
-was remembered per domain. **Every page still opens in the right-side reader**, whichever lens
-found it and whichever kind it is — a wiki page, a brief, a handoff or a foundation. That rule has
-not moved since v3.49.0 and is not going to.
-
-The reason for the split is the same one the rail change came from: a wiki page and a handoff are
-different *kinds* of thing — one accumulates, one supersedes — and a single undifferentiated list
-of 800 rows was teaching neither. See [the three kinds of context](#the-three-kinds-of-context-it-carries).
+Three things did not change: **Add** is the full Ingest panel; **Wiki health** keeps its name,
+lanes and undo, because it scans the wiki and nothing else; and **every page still opens in the
+reader on the right**, whichever tab found it. A `shared-*` mirror still has **no Add** — absent,
+not disabled — and the switch that turns Shared Brain on for the whole install still lives on the
+Shared Brain page.
 
 ### Where first run sends you
 
@@ -2901,9 +2832,10 @@ composes the answer, Pro shows the full table — over one set of data.* What di
    delete a note.
 3. **One name per thing.** *Now*, *Agents*, *Starting kit*, *Brief*, *Documents*, *Knowledge*,
    *Always read · When needed · Hidden* read the same in both. (*Agent* in Simple headings;
-   *Harness* as a column word in Pro tables.) The pages not rebuilt yet still carry a few older
-   words — the Domains page's **Context** lens and **Memory** filter, and *read first* in Pro's
-   reading-plan helper and in *What an agent receives, in full*.
+   *Harness* as a column word in Pro tables.) Since v4.4.0 the Domains page's lens reads **Wiki ·
+   Project files · All** (it was *Wiki · Context · All*, beside a *Memory* filter). A few older
+   words remain on the screens not rebuilt yet — *read first* in Pro's reading-plan helper and in
+   *What an agent receives, in full*.
 4. **No behaviour difference.** A button does the same thing in both layouts.
 5. **A Pro setting you changed is said in Simple.** A reading budget or a window that is not the
    default is stated in words under the Starting kit's bar.
@@ -2922,9 +2854,10 @@ the theme can. Turning it on plays one short shimmer down the rail (none if your
 reduce motion), and while it is on the switch glows and a thin line runs down the rail's edge — that
 is the only Pro mark; since v4.3.0 the revealed parts carry no **PRO** labels of their own.
 
-**What Pro changes today — the Projects page.** In v4.3.0 the switch changes the [Projects
-page](#project-context--what-the-screen-shows); the domain page, Chat and Settings look the same
-either way and are rebuilt the same way in later releases.
+**What Pro changes today — the Projects page and the domain page.** The switch changes the
+[Projects page](#project-context--what-the-screen-shows) (v4.3.0) and a [domain's
+page](#10-manage-your-domains) (v4.4.0); Chat and Settings look the same either way and are
+rebuilt the same way in later releases.
 
 | On the Projects page | Simple | Pro |
 |---|---|---|
@@ -2934,6 +2867,15 @@ either way and are rebuilt the same way in later releases.
 | **Agents** | One row per agent, one status | + one table row per agent per computer — Connected · Skills · Instructions · Hooks · Last save · Saves 7 d |
 | **Starting kit** | Brief · Documents · Knowledge, one bar with the **Reading budget** picker; the Documents row opens the documents table with its **At start** pickers | + that table kept open, and the reading-plan helper |
 | **History · Budget · Computers** | One quiet line naming what Pro adds, with **Turn on Pro ›** | Three more tabs |
+
+| On a domain's page | Simple | Pro |
+|---|---|---|
+| **Header** | Name and one status sentence | + six tiles: Pages · Entities · Concepts · Summaries · Sources · Size |
+| **Sidebar** | Each domain's dot, name, pages and age | + its last write and its health mark |
+| **Tabs** | Add · Pages · Health (+ Projects / Shared Brain when the domain has one) | All six, Files included |
+| **Add** | The run line in words: *about $0.04–$0.07 for a typical article* | + the tokens |
+| **Pages** | Rows by title, search, four types | + a sortable table with links and size, Columns, the Wiki · Project files · All lens |
+| **Files** | — (one quiet line names it, with **Turn on Pro ›**) | The schema, index, log, originals and other notes, read-only |
 
 **If a control this guide describes is not on your screen**, check whether Pro is on. Every
 control that appears only in Pro is marked *(Pro)* where this guide names it.
@@ -3143,7 +3085,8 @@ account drop it rather than printing "about 1.0x". Developers: the two strings a
 #### Reading a destination row
 
 Both sidebars that list domains — **DESTINATION** here and **KNOWLEDGE** in
-[Domains](#the-domains-view) — carry the same status line, rewritten in v3.54.0.
+[Domains](#the-domains-view) (there in Pro; Simple keeps the pages and the age) — carry the same
+status line, rewritten in v3.54.0.
 It used to read `3421 pages · last write 2026-09-03`, an absolute date you had
 to subtract from today. It now answers *"is this domain current?"* at a glance:
 
@@ -3183,7 +3126,7 @@ Three things are worth knowing about that reading:
 
 **The drop zone answers two different questions.** Hovering it looks one way — *you could drop here* — and dragging a file over it looks another, louder way — *let go and this happens*. They are deliberately distinct states, not one highlight doing double duty.
 
-**Dragging from Finder works, and you don't have to hit the zone exactly.** Drop a file **anywhere in the full-page Ingest view** — the drop zone, the destination list beside it, the space around them — and it lands in the same place as if you had aimed at the zone. In the **Ingest** section of a domain page the same convenience is scoped to the section: a drop inside it counts, and a drop elsewhere on the page is refused rather than opened. Dropping **two or more files at once starts a batch**, exactly as picking several from the file browser does; the two routes go through the same code, so anything true of one is true of the other.
+**Dragging from Finder works, and you don't have to hit the zone exactly.** Drop a file **anywhere in the full-page Ingest view** — the drop zone, the destination list beside it, the space around them — and it lands in the same place as if you had aimed at the zone. In the **Add** tab of a domain page the same convenience is scoped to the tab: a drop inside it counts, and a drop elsewhere on the page is refused rather than opened. Dropping **two or more files at once starts a batch**, exactly as picking several from the file browser does; the two routes go through the same code, so anything true of one is true of the other.
 
 > **If you are on a version before v3.46 and drag does nothing, that is a known defect, not your machine.** Dragging over the zone destroyed the very element you were dragging onto, so the drop never registered — and because nothing then handled the drop, the app could navigate itself to the file and appear to vanish. Both halves are fixed: the zone now stays put for the whole drag, and the Mac app refuses to navigate away from itself. Until you update, **browse your files** / **Choose files** is the reliable route and handles multi-file batches perfectly well.
 
@@ -3633,7 +3576,7 @@ button, four pills in a row:
   its id, its price per 1M tokens as billed today, and one plain line: any warning reason first,
   then how fast it answered when measured. With no key saved there is nothing to choose and the
   picker is hidden. Full explanation of the markers: [§16b](#16b-choosing-your-ai-model).
-- There is **no attach button** — you can't ingest a file from the chat box. Use the **Ingest** section of the domain's page in **Domains**.
+- There is **no attach button** — you can't ingest a file from the chat box. Use the **Add** tab of the domain's page in **Domains**.
 - Alongside them, a short note reminds you that what a message costs depends on how long the answer runs.
 - **Every pill shows its whole value** (v3.77.0). When the window is too narrow for all four on
   one row — a long domain or project name, or a window under about 1280 pixels — a pill moves to a
@@ -4092,123 +4035,175 @@ If you hit step 3, the fix is to compile a shorter thread (or break a sprawling 
 
 ## 10. Manage your domains
 
-A domain is a focused knowledge silo — a dedicated wiki for one topic area. Each domain gets its own AI schema, wiki pages, chat conversations, and Obsidian graph cluster.
+**A domain is a topic: you add sources, The Curator writes them into linked pages.** Each domain
+has its own wiki, its own AI schema, its own conversations and its own cluster in Obsidian's graph.
 
-**Domains is the hub of the app.** Everything that is *about one wiki* lives here: what's in it, how healthy it is, what pages it contains, and the create / rename / delete controls.
+*Rebuilt in v4.4.0.* A domain's page used to be one long scroll of five numbered sections. It is
+now one page with **tabs**, the same anatomy as a project in **Projects**, with a **Simple** and a
+**Pro** layout ([§7c](#7c-simple-and-pro)) over the same data. Nothing you need is ever Pro-only:
+every warning, cost, refusal, confirmation and outcome is on screen in Simple too, and every task
+finishes there.
 
 ### The Domains view
 
-Click **Domains** in the rail. The panel beside the rail lists every domain under a **KNOWLEDGE** heading, one row each: the domain's name, its page count, a freshness dot with how long ago it was last written to, and what that last write was — *"Projects · 767 pages · 🕐 3 days ago / Ingested · Lumina Project Overview"*. That status line is the same anatomy the Ingest sidebar uses and is described in full at [Reading a destination row](#reading-a-destination-row) (*new in v3.54.0 — the row used to show the name and the page count and nothing else*).
+Click **Domains** in the rail. The panel beside the rail lists every domain under a **KNOWLEDGE**
+heading, one row each:
 
-Three separate marks can appear on a row, and they answer three different questions:
+| | Simple | Pro |
+|---|---|---|
+| **A row** | The domain's identity dot, its name, *"23 pages · 2 weeks ago"* | + the last write on a second line (*"Ingested · Lumina Project Overview"*) and the health mark on the right |
+| **RO** badge | A read-only Shared Brain mirror | The same |
+
+The marks a row can carry answer different questions:
 
 | Mark | Question it answers |
 |---|---|
 | The **coloured dot on the left** | Which domain is this? (identity — each domain keeps its colour) |
-| The **freshness dot in the status line** | How current is it? |
-| A small **filled dot on the right** | It has open health issues (the row's screen-reader name gives the count and how long ago it was checked) |
-| A small **hollow ring on the right** | Its health has **not been checked yet** on this computer, or was checked **before the wiki last changed** — open the domain and its scan runs (*new in v3.76.0; kept across restarts since v3.77*) |
-| **No mark on the right** | Checked, and no open health issues |
+| The **freshness dot and age** | How current is it? |
+| A small **filled dot on the right** *(Pro)* | It has open health issues (the row's screen-reader name gives the count and how long ago it was checked) |
+| A small **hollow ring on the right** *(Pro)* | Its health has **not been checked yet** on this computer, or was checked **before the wiki last changed** — open the domain and its scan runs |
+| **No mark on the right** *(Pro)* | Checked, and no open health issues |
 
-**No mark never means "not checked".** Until v3.76.0 a domain nobody had scanned showed nothing
-on the right — exactly what a clean domain shows — so "no issues" and "we don't know" looked the
-same. Now a domain without a scan result wears the hollow ring, and the row's screen-reader name
-says *"Health not checked yet — open this domain to run a scan"* (or *"Health check running"* while
-the open domain's scan is under way). A clean result is only ever stated with a scan in hand:
-*"No open health issues, checked 5 min ago"*. The scan is local and free; opening a domain runs it.
+**No mark never means "not checked"** in Pro: a domain without a scan result wears the hollow ring.
+The last scan of each domain is kept on this computer (never synced), so after a restart a domain
+you scanned yesterday still shows its result, and a result from **before the wiki last changed** is
+never shown as a current count. In Simple the same facts are in the domain page's status sentence
+(*"Health not checked yet."*, *"9 things to look at at the last check."*).
 
-**Results survive a restart (v3.77).** The last scan of each domain is kept on this computer (in
-the app's own data folder, never synced), so after a restart a domain you scanned yesterday still
-shows its result and how long ago it was checked. A result from **before the wiki last changed** —
-an ingest, a compile or a Sync pull since the scan — is never shown as a current count: the row
-wears the hollow ring again and says *"Health checked 2 days ago, before the wiki last changed —
-open this domain to rescan"*. One limit: an edit made outside The Curator (in Obsidian, say) is
-not noticed until the next scan, because the check reads the wiki's log, not every page.
-
-And one badge:
-
-- **RO** — this is a read-only Shared Brain mirror
-
-Above the list are **New domain** and **Use existing folder** — the second points the app at a `domains/` folder you already have rather than creating an empty one ([§16](#pick-the-folder-that-contains-your-domains)). Click any row to open that domain in the main column.
+Above the list are **New domain** and **Use existing folder** — the second points the app at a
+`domains/` folder you already have rather than creating an empty one
+([§16](#pick-the-folder-that-contains-your-domains)). Click any row to open that domain.
 
 ### What a domain's page shows you
 
-- Its folder path, in monospace: `domains/articles/`
-- Its display name, with an **ⓘ** mark beside it — click that for the one-line explanation of what a domain *is*; **Esc** closes it. (This used to be a generated sentence printed under the title — *"A compounding wiki of 3,336 pages — 600 entities…"* — and it was removed in v3.50.0 because every figure in it is one of the OVERVIEW figures below, said twice. What was left was an explanation, and explanations go behind the mark.) If the domain is a mirror, a **read-only mirror** pill sits here too — that one stays in the open, because it is a data-loss notice rather than an explanation.
-- **Rename** · **Delete** · **Ask this domain** — the last of which jumps to Chat, already scoped here
+The top of the page is the same in both layouts:
 
-Then an **OVERVIEW** card followed by **five numbered sections** (four, unnumbered, through
-v3.63.0; numbered since v3.64.1; **since v3.64.2 all five numerals sit at one x position and all
-five titles are Title case**, where through v3.64.1 the numerals were at two different positions
-and the titles were in full capitals), each above its own card, in this order — the order the work
-runs in. [§7b](#7b-the-three-places--ask-knowledge-context) has the shape of the whole page; this
-is what each section holds:
+- the kicker **Domain** (on a mirror, **Domain · read-only mirror**), the domain's **name** and an
+  **ⓘ** that says what a domain is (**Esc** closes it);
+- **one status sentence**, from real state: *"23 pages from 4 sources. Last added 2 weeks ago. 9
+  things to look at."* A domain Health has not checked yet says *"Health not checked yet."*; a
+  count from a check made before the wiki last changed ends *"… at the last check."*; a mirror says
+  it is a read-only Shared Brain mirror and nothing about things to look at (Health does not check
+  a mirror);
+- **Ask this domain**, which opens Chat already scoped here;
+- **···**, a menu with **Rename…** and **Delete…** (their confirmations are
+  [below](#creating-renaming-deleting)). In Simple it also holds **New project…** while the domain
+  has no project and **Join a Shared Brain…** while it is in none — the two tasks whose tabs Simple
+  does not draw until they exist. Choosing one draws that tab and starts the task there.
 
-| Section | What it is |
+**Pro adds an Overview strip** under the sentence: **Pages** (with the folder, *in
+domains/articles/*) · **Entities** · **Concepts** · **Summaries** · **Sources** (when the last one
+was added) · **Size** (*of the pages in the list* — the page files, not the whole folder). At a
+phone's width the six tiles sit two to a row.
+
+Then the **tabs**. Simple draws the ones every domain needs; Pro draws all six:
+
+| Tab | Simple | Pro |
+|---|---|---|
+| **Add** | Yes (not on a mirror: a mirror cannot be ingested into) | Yes |
+| **Pages**, with the page count | Yes | Yes |
+| **Health**, with the count of things to look at | Yes | Yes |
+| **Projects**, with the project count | When the domain has a project (or **··· › New project…** opened it) | Always |
+| **Shared Brain** | When the domain is in one (or **··· › Join a Shared Brain…** opened it) | Always |
+| **Files** | — | Always (read-only) |
+
+The tab you last opened is remembered on this computer, across reloads. A remembered tab that only
+Pro draws falls back to the first tab while Pro is off, and comes back when Pro is on again. Under
+the tabs Simple keeps one quiet line — *"More in Pro: every page in a table with its links and
+size, the project files, and this domain's other files."* — with **Turn on Pro ›**.
+
+Every tab opens with one sentence saying what it is for, and a **How this works** link that opens
+the longer explanation in place.
+
+### Add
+
+Where sources go in: the same panel as [§8](#8-ingest-a-source), on the domain's own page. The
+destination is this domain, so the page draws no second domain picker. Drop a PDF, Markdown or text
+file, or **browse your files**; two or more files at once start a batch.
+
+Before you choose a file, the line beside **Ingest** says what a typical article would run on and
+cost — the same free estimate (no AI call, nothing uploaded) the app makes for a real file:
+
+| | The line before a file is chosen |
 |---|---|
-| **OVERVIEW** | Counts what the domain holds, and jumps to the rest of the page. Five figures in one card: PAGES · ENTITIES · CONCEPTS · SUMMARIES · **PROJECTS** (plus OTHER when any page sits outside the three canonical folders). *Since v3.58.0* the first four are **shortcuts** — press ENTITIES and the page list below selects its Entities tab and scrolls into view; the figure then shows the same selected state the tab does, because they are two controls over one filter. PROJECTS scrolls to the Projects section instead, having no tab of its own. *New in v3.64.0:* two tiles that **jump rather than filter** — **SOURCES** carries the last ingest and opens Ingest, and **SHARED** appears only when this domain has a connection and opens Shared Brain. *Since v3.65.0* the two jump tiles are ordinary cards in the same grid as the five figures — ONE tile, one figure rung, a second row rather than a separate, smaller strip. *Since v3.64.2* this card is the same shared component ([§7b](#one-panel-two-hosts)) the Project-context page draws its own readings in, and as of v3.65.0 Project context's own overview reads at the identical tile size and figure rung |
-| 1 **Ingest** *(v3.64.0; always open since v3.65.2)* | Where sources go in, on the page that names where the file will land. **As of v3.65.2 it is always open** — no chevron, nothing to remember, its last-ingest reading at the right of its own heading. **Absent** on a `shared-*` mirror. See [§8](#8-ingest-a-source) |
-| 2 **Pages** | Every document in the domain — the list itself, **open**, with its filter box, its All / Entities / Concepts / Summaries tabs and, new in v3.64.0, a **Wiki · Context · All** lens above them, remembered for the whole install since v3.64.1. See [§11](#11-read-a-wiki-page) |
-| 3 **Projects in this domain** | Unchanged. See just below |
-| 4 **Shared Brain** *(v3.64.0)* | This domain's cohorts, with their Push, Pull and Synthesize controls — or, on a mirror, one read-only strip naming the cohort that produced it. **Closed unless you open it**; since v3.64.1 that too is one preference for the whole install rather than per domain. The switch that turns Shared Brain on for the whole install stays on the Shared Brain page, where it has always been; joining a cohort and setting one up happen there too, one press away. See [§15b](#15b-shared-brain) |
-| 5 **Wiki health** | See [§17](#17-wiki-health). It keeps its name because it scans the **wiki** and nothing else — not your briefs, handoffs or canonical documents. One card holds up to three lanes (**Free repairs**, **Your decision**, **AI help**), each drawn only when it has rows, then **Scan details**. Every AI button wears its own cost, so a price never sits behind a chevron |
+| **Simple** | *Runs on Flash Lite 3.5 · about $0.04–$0.07 for a typical article · Change model* |
+| **Pro** | *Runs on Flash Lite 3.5 · ≈60k tokens · ≈$0.04–$0.07 · Change model* — *For a typical article (20 KB of text).* |
 
-![The Domains view on the synthetic Early Computing demo domain. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. Beside it the Domains sidebar: New domain and Use existing folder buttons over a KNOWLEDGE list of two domains, each with its identity dot, page count, age and last-write line — Early Computing (23 pages, selected, with a small amber health dot) and Night Sky (6 pages, with a hollow 'not checked' health ring). The main column reads DOMAINS/EARLY-COMPUTING/ over the title Early Computing with an info mark, Rename, Delete and an Ask this domain button. An OVERVIEW card holds PAGES 23 (pressed, as the current filter), ENTITIES 11, CONCEPTS 8, SUMMARIES 4, PROJECTS 2 and SOURCES 2 weeks ago. Below it section 1, Ingest — a Domain picker set to Early Computing and a dashed drop zone reading Drop a source here — and section 2, Pages, with a Wiki / Context / All lens, a filter box, facet tabs All 23, Entities 11, Concepts 8, Summaries 4, Memory 7, and the first page rows (Algorithm, Binary Arithmetic, Compiler…) with their paths in monospace.](images/curator-domains.png)
+The figure is the same in both. A 20 KB article is about 5,000 tokens of text, but an ingest sends
+it more than once — an outline pass, then one pass per batch of pages, each with the source and the
+domain's index — which is where *≈60k tokens* comes from; the range runs from plain prose to
+figure-heavy text. Pick a file and its own line replaces this one. Everything else — the progress,
+every warning, the spend, the batch queue and its confirm — is exactly as on the Ingest screen, in
+both layouts.
 
-*The sections in order, on the demo domain: the counts, then Ingest, then the wiki itself; Projects, Shared Brain and **Wiki health** follow below the fold — see [§17](#17-wiki-health). The KNOWLEDGE rows carry the freshness dot, the relative age and the last-write line described [above](#reading-a-destination-row), painted on the [app-wide freshness scale](#the-freshness-dot-one-scale-everywhere), and the health mark at the right — amber for open issues, a hollow ring for a domain not yet checked. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
+### Pages
 
-*Changed in v3.49.0.* The page list used to be the **last** thing on this page, behind a
-**Browse pages** button, underneath the health report — so the index of your own knowledge sat
-below a maintenance report and a user could genuinely fail to find it. It is now the second thing
-you see, open, right under the counts it is the contents of; the order reads outward from what the
-domain **holds** to what is **about** it to the housekeeping **on** it. Nothing else moved:
-Projects is still above Wiki health, exactly as in v3.48.0.
+| | Simple | Pro |
+|---|---|---|
+| **Find** | A search box, and **All · People & things · Ideas · Sources** | The same search, **All · Entities · Concepts · Summaries**, and the lens below |
+| **The list** | One row per page, by title, each with its kind | A table: **Page · Type · Path · Links in · Links out · Size · Changed**. Press a column's head to sort; **Columns** hides or shows any column but Page, and stays open while you pick |
+| **What it lists** | Wiki pages | Wiki pages, the project files, or both (the lens) |
 
-*Changed in v3.50.0*, from a maintainer's review of his own install:
+**Every row opens the page in the reader on the right**, in both layouts. *Links in* counts the
+other pages that link to this one (a page's link to itself is not counted); *Links out* counts the
+distinct pages it links to.
 
-- **The figures are one card now, with a heading.** They used to be four tiles floating on the
-  page background with nothing naming them. **PROJECTS** joined them — a project is one of the two
-  things a domain holds, and until now it had a whole section on this page and no figure anywhere.
-  It counts exactly what the Projects section below lists, and reads **—** rather than **0** while
-  that list is still loading, because "not known yet" and "none" are different answers.
-- **The four sections are spaced and captioned alike.** Projects and Wiki health used to sit flush
-  against each other with no gap at all while the sections above them had two different gaps, and
-  the three cards were painted three slightly different ways. One gap, one card.
-- **The Projects explanation moved behind an ⓘ**, next to its heading, the same mark the domain
-  title carries. One short line stays visible; click the mark for the rest, **Esc** to close it.
-- **The page list no longer dead-ends.** See below.
+On a large domain the first **150** matching rows are drawn, with *"Showing 150 of 3,410 · Show 150
+more"* under them; each press adds the next 150, and typing a search or changing the type starts
+again at 150. When the domain holds `.md` files outside the three page folders, a line under the
+list says so — *"3 other files in this domain are not in this list (they are not in the three page
+folders)."* — in both layouts, so the Pages count and the list never disagree without a reason.
 
-### Seeing every page, not just the first 150
+### The Pages tab — Wiki · Project files · All
 
-The list loads with the domain, so there is nothing to press. On a large domain the first **150**
-matching rows are painted — painting 3,400 rows costs more than it tells anyone — and under the
-list you get **"Showing 150 of 3,410"** and a **Show 150 more** row. Press it and the next 150
-are added to what is already there; press again for the next. The count keeps up, the last press
-offers only the remainder (*Show 60 more*), and when everything matching is on screen the row and
-the count both go away.
+*(Pro.)* Above the Pro table, a lens chooses **which kind of document** the table lists:
 
-*Before v3.50.0* that note read *"…narrow the filter to see the rest"*, and narrowing the filter
-really was the only way — if you did not know what to type, page 151 of your own wiki was
-unreachable. Typing in the filter box, or switching folder tab, starts the window fresh at 150,
-because it is 150 rows *of what currently matches*.
+| Lens | Lists |
+|---|---|
+| **Wiki** | What the model compounded from your sources — entities, concepts and summaries |
+| **Project files** | What the domain holds *about the work*: each project's standing brief, each work-stream's latest handoff, and its canonical documents |
+| **All** | Both, in one table |
 
-### Memory pages in the list
+The tab's opening sentence follows the lens (*"The briefs, handoffs and documents agents keep for
+this domain's projects."* under Project files). The lens is remembered for the whole install.
+*Until v4.4.0 the lens read **Wiki · Context · All** and a **Memory** filter sat beside the type
+filters; both are named plainly now, and both are Pro's.* A wiki page and a handoff are different
+kinds of thing — one accumulates, one supersedes — which is why they are not one list by default.
+See [the three kinds of context](#the-three-kinds-of-context-it-carries).
 
-*New in v3.50.0.* Your agents' working notes are markdown too, and they live in this domain
-alongside its wiki. The **Memory** tab beside Summaries lists them:
+### Health
 
-- **`<project> · Standing brief`** — the project's standing brief, the document you write
-- **`<project> · <scope> · <machine>`** — one scope's latest handoff, on one machine
+The domain's **Wiki health**, in its tab and unchanged: the three lanes (**Free repairs**, **Your
+decision**, **AI help**), every AI button wearing its cost, the review desk and **Recent changes**
+with its 30-day undo. See [§17](#17-wiki-health). The tab's badge is the number of things to look
+at from the last check on this computer. Health is the same in both layouts, and its outcomes are
+shown at the top of the page, above the tabs, so no tab can hide one.
 
-Each row shows the file's path under `state/`, exactly where it is on disk and in your synced
-folder. Click one and it opens in the same reader a wiki page does.
+### Shared Brain
 
-The **Memory** tab carries its own count and the **All** tab does **not** include them — "All"
-means wiki pages, the same number the PAGES figure above reports, so the two can never disagree.
-Memory pages are never mixed into Entities, Concepts or Summaries either. For the full working-state
-screen — journals, machines, editing a brief — use **Projects** in the rail
-([§13b](#one-domain-one-project-or-one-more-work-stream)); this list is for **reading** them where
-the rest of the domain's documents are.
+This domain's cohorts, with their **Push**, **Pull** and **Synthesize** controls — or, on a
+`shared-*` mirror, one read-only strip naming the cohort that produced it. Joining a cohort starts
+here too (in Simple, **··· › Join a Shared Brain…** while the domain is in none). The switch that
+turns Shared Brain on for the whole install stays on the Shared Brain page. See
+[§15b](#15b-shared-brain).
+
+### Files
+
+*(Pro, new in v4.4.0.)* Everything in the domain that is not a wiki page, **read-only**:
+
+| Kind | What it is |
+|---|---|
+| **Domain schema** | `CLAUDE.md`, the instructions the AI follows when it ingests into this domain |
+| **Wiki file** | `wiki/index.md` and `wiki/log.md`, the two files the app keeps up to date |
+| **Original source** | Each file in `raw/` — the original of something you ingested |
+| **Other note** | Any other `.md` under `wiki/` that is not one of the listed pages (a stray root note, a nested file) |
+
+Columns: **File · Kind · Size · Changed**, sortable. A row opens the file in the reader, read-only:
+a PDF shows its text, a binary file is refused rather than shown, and a long file is cut at 200 KB
+with the reader saying so. Dot-files and links (symlinks) are never listed or followed. Under the
+table: *"Original sources stay on the computer that added them; they are not synced."* — so another
+computer's list of originals can be shorter. The list is read when the tab is shown and again after
+a write to the domain.
 
 ### Projects inside a domain
 
@@ -4217,15 +4212,18 @@ that knowledge, and a domain can hold as many as you like — so two builds can 
 without sharing one set of agent handoffs. The full model, and when to reach for which level, is
 in [§13b](#one-domain-one-project-or-one-more-work-stream).
 
-The **Projects** section on a domain's page lists each project with its standing brief's status,
-when it was last saved to, and which work-stream that was. A domain where nothing has been saved
-and no brief written yet lists **nothing** — there is no project to describe until one of those
-exists, and creating one is a click away. Six controls:
+The **Projects** tab on a domain's page lists each project as one row: its name, whether its
+standing brief is written, and when it was last saved to. Press a row to open that project in
+**Projects** in the rail. Each row has one button, **Manage**, which opens that project's controls
+under it (press it again, **Close**, to put them away). A domain where nothing has been saved and
+no brief written yet lists **nothing** — there is no project to describe until one of those
+exists — and **New project** under the list creates one. *(Simple draws this tab once the domain
+has a project; until then **··· › New project…** draws it and opens the form.)* Six controls:
 
 | Control | What it does |
 |---|---|
-| **New project** | The **last row of the Projects group**, reading `+ New project` — press it and the create form opens **in place of that row, inside the group**, so you never lose sight of the projects you already have. Name it, and optionally write its **standing brief** in the editor that opens — seeded from the [project brief template](project-brief-template.md), so you are editing a skeleton rather than facing an empty box. The name follows the same rule as a work-stream name: lowercase letters, digits, dot, hyphen and underscore |
-| **Edit brief** | Opens the same editor on an existing project. This is the **one** part of agent memory the app writes; the handoff and the journal are still written only by an agent ([§13b](#what-it-does-not-do)) |
+| **New project** | The button **under the list** — press it and the create form opens in its place, under the projects you already have. Name it, and optionally write its **standing brief** in the editor that opens — seeded from the [project brief template](project-brief-template.md), so you are editing a skeleton rather than facing an empty box. The name follows the same rule as a work-stream name: lowercase letters, digits, dot, hyphen and underscore |
+| **Edit the brief** | Not on this tab: open the project (press its row) and edit its **Brief** in **Projects**. The brief is the **one** part of agent memory the app writes; the handoff and the journal are still written only by an agent ([§13b](#what-it-does-not-do)) |
 | **Rename** | Renames the folder under `state/`. It is refused if a project of the new name already exists, if the new name is one a project may not have, and — see below — if the project you are renaming is the domain's own |
 | **Delete** | Removes the project's brief, handoffs and journals from the project list. It asks you to **type the project's name** to confirm. Since v3.73.0 the folder is **moved** to `.curator-trash/projects/`, not erased — restore it from **Settings → [Trash](#trash)** (v3.76.0) — and if you sync, GitHub carries the deletion too |
 | **Copy marker line** | Puts one line on your clipboard — always `domain/project`, `acme/acme` included for a domain's own project — to paste into a `.curator-project` file at the root of the repository this project is about. An agent that starts in that folder then knows which project it is in without asking ([§13b](#resuming--the-one-line-to-learn)) |
@@ -4264,8 +4262,8 @@ the wiki, in the same commit, with no separate step.
 ### Creating, renaming, deleting
 
 - **New domain** — give it a **Name**, an optional **Description**, and pick a **Template**: **Generic** (a balanced starting schema, the good default) · **Tech** · **Business** · **Personal**. The template writes the domain's starting schema, which tells the AI how to categorise what you ingest — you can edit it later. Nothing is written until you click **Create domain**.
-- **Rename** — changes the display name immediately. The folder name is chosen by the server and only changes if your new name produces a different one; wiki pages, conversations, and Obsidian links are preserved either way. A **read-only Shared Brain mirror cannot be renamed** — its name is not yours to set, it comes from the Shared Brain it mirrors, and its folder name is also what marks it as a mirror — and the app says so instead of letting you try. There is no rename control on the Shared Brain page either; the name changes when the cohort's does.
-- **Delete** — open the domain and click **Delete** next to its title. The confirmation counts what goes with it — its pages, the Memory of its projects (briefs, Handoffs and Journals), its saved conversations and its raw sources — and names where it will go. Type the domain's folder name exactly as shown beside the box (for example `projects`); **Delete domain** stays disabled until it matches.
+- **Rename** — **··· › Rename…** changes the display name immediately. The folder name is chosen by the server and only changes if your new name produces a different one; wiki pages, conversations, and Obsidian links are preserved either way. A **read-only Shared Brain mirror cannot be renamed** — its name is not yours to set, it comes from the Shared Brain it mirrors, and its folder name is also what marks it as a mirror — and the app says so instead of letting you try. There is no rename control on the Shared Brain page either; the name changes when the cohort's does.
+- **Delete** — open the domain and choose **··· › Delete…**. The confirmation counts what goes with it — its pages, the Memory of its projects (briefs, Handoffs and Journals), its saved conversations and its raw sources — and names where it will go. Type the domain's folder name exactly as shown beside the box (for example `projects`); **Delete domain** stays disabled until it matches.
 
 *Since v3.73.0,* a deleted domain is **moved to The Curator's trash, not erased**: a hidden `.curator-trash` folder in your Curator data folder. The message after the delete shows its full path.
 
@@ -4287,21 +4285,14 @@ Reading a page is not a place you navigate to — it's an **overlay** that opens
 
 **From a chat answer.** Click any `[source: …]` citation. The page the answer drew from opens immediately, so you can check the claim without losing the conversation underneath.
 
-**From a domain's page list.** Open **Domains** and pick a domain. The list is under **Pages**,
-and it is already open — before v3.49.0 it sat at the bottom of the page behind a **Browse pages**
-button. You get:
-
-- a **Wiki · Context · All** lens above the list (new in v3.64.0) — **Wiki** is entities, concepts
-  and summaries; **Context** is briefs, handoffs and a project's canonical documents;
-  **All** is both. The choice is remembered for the whole install (v3.64.1; was per domain)
-- a **Filter by name…** box that narrows the list as you type
-- tabs — **All · Entities · Concepts · Summaries · Memory** — each with its own count (**Memory** lists briefs and handoffs and is not included in **All**, see [§10](#memory-pages-in-the-list))
-- one row per page, colour-dotted by type, with its full path in monospace
-
-**Every one of them opens in the same reader** — a wiki page, a brief, a handoff or a
-canonical document. There is no second way to read a page in this app, and that is deliberate.
-
-Click a row to open it. Very large lists render 150 rows at a time with a **Show 150 more** row at the bottom that appends the next 150 until every match is shown; *Showing N of M* tracks it.
+**From a domain's page list.** Open **Domains**, pick a domain and open its **Pages** tab
+([§10](#pages)). Simple lists the wiki's pages by title, with a search box and **All · People &
+things · Ideas · Sources**; Pro lists them in a table with their path, links and size, and its
+**Wiki · Project files · All** lens adds the briefs, handoffs and canonical documents agents keep
+([§10](#the-pages-tab--wiki--project-files--all)). **Every one of them opens in the same reader** —
+a wiki page, a brief, a handoff or a canonical document. There is no second way to read a page in
+this app, and that is deliberate. Very large lists draw 150 rows at a time, with **Show 150 more**
+under them.
 
 ### Inside the reader
 
@@ -4677,7 +4668,7 @@ it never renders that as "no stale bridge". `my-curator doctor` prints the same 
 
 All three read the same `domains/` folder. Nothing to sync between them. The intended daily flow:
 
-1. Feed the app new documents (the **Ingest** section of a domain's page)
+1. Feed the app new documents (the **Add** tab of a domain's page)
 2. Quick lookups → built-in **Chat**
 3. Visual exploration → **Obsidian**
 4. Deep research / synthesis across years of notes → frontier model via **My Curator MCP**
@@ -6672,7 +6663,7 @@ Two completely different concepts that beginners often confuse. Get this right a
 
 ### Getting started
 
-**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** section — a closed fold between the Projects group and Wiki health. The full view is one press from that section's own door, and it is still where you enable the feature, join a cohort or set one up. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.) On a fresh install the view says *"Shared Brain is off on this install"* — click **Enable Shared Brain (beta)**.
+**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (v4.4.0 — Simple draws it once the domain is in a cohort, and **··· › Join a Shared Brain…** starts a join; Pro always draws it). The full view is one press from that section's own door, and it is still where you enable the feature, join a cohort or set one up. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.) On a fresh install the view says *"Shared Brain is off on this install"* — click **Enable Shared Brain (beta)**.
 
 Turning it on connects you to nothing. It only unlocks the view; nothing leaves your machine until you configure a brain and push a domain to it. Once enabled you choose your path:
 
@@ -8180,7 +8171,7 @@ These are measurements, not endorsements. Your documents are not the documents t
 
 ## 17. Wiki Health
 
-**Wiki health lives inside a domain, not in a tab of its own.** Open **Domains** in the rail, click a domain, and the **Wiki health** panel is on that domain's page — the **last** of the domain page's six sections, below the page list, the Projects group and SHARED BRAIN (it sat above the first two until v3.49.0). That's where it belongs: a health problem is always a problem with one specific wiki, and it is the section you go looking for on the days something is wrong rather than the one you read first.
+**Wiki health lives inside a domain, not in a tab of its own.** Open **Domains** in the rail, click a domain, and the **Wiki health** panel is that domain page's **Health** tab (v4.4.0; through v4.3.0 it was the last of the page's six sections). That's where it belongs: a health problem is always a problem with one specific wiki, and it is the section you go looking for on the days something is wrong rather than the one you read first.
 
 **It checks by itself.** You don't have to press anything: selecting a domain runs the free, local check and the panel fills in. The section's heading says the result in one line, *Checked just now · 16 to look at*. Under it, **one card holds up to three lanes**, sorted by what each action costs you, and each lane is drawn only when it has something in it. A clean wiki is one line, *Nothing to fix. All 23 pages were checked just now.*, plus **Check again**. **Scan details** at the foot of the card holds the figures.
 

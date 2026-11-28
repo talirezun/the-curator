@@ -12,8 +12,10 @@
 // called — and the sections that depended on it are RETIRED BY NAME through
 // `retire(suite, id)`, which prints the reason and where the behaviour is
 // pinned now, and never runs the section's assertions. A gone name that is
-// not on this list, or a retired section that is not on `RETIRED`, throws:
-// nothing can quietly join either list.
+// not on this list, or a section retired with a name that is not on it,
+// throws: nothing can quietly join the list. (v4.4.0 fix round, audit minor 3:
+// an empty `RETIRED` map that nothing checked was removed — `retire()` checks
+// every section's names against DOMAIN_GONE, which is the check it promised.)
 
 /** name → why it is gone, and where what it did is pinned now. */
 export const DOMAIN_GONE = Object.freeze({
@@ -42,9 +44,6 @@ export const DOMAIN_GONE = Object.freeze({
   bindSectionFolds: 'no fold toggles: the two hosts are tab panels',
   sectionPrefsFor: 'per-section open/closed preferences: none (tabs); the lens preference is still state.sectionPrefs.lens',
 });
-
-/** suite → { sectionId: reason } — the sections retired with the names above. */
-export const RETIRED = Object.freeze({});
 
 let retiredCount = 0;
 

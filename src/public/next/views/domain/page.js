@@ -54,6 +54,9 @@ export const MORE_IN_PRO_LINE = 'More in Pro: every page in a table with its lin
 export const TAB_LEDES = Object.freeze({
   add: 'Drop a source and The Curator writes it into this domain’s wiki.',
   pages: 'Every page The Curator wrote from your sources.',
+  // Pro's lens (v4.4.0 audit, minor 2): the sentence names what is listed.
+  'pages-context': 'The briefs, handoffs and documents agents keep for this domain’s projects.',
+  'pages-all': 'Every page The Curator wrote, and the files agents keep for this domain’s projects.',
   health: 'What needs tidying, and what it costs.',
   projects: 'The projects agents work on in this domain.',
   shared: 'Share this domain’s pages with a group, or get theirs.',
@@ -62,14 +65,15 @@ export const TAB_LEDES = Object.freeze({
 /** The tab's sentence and its "How this works" (the explainer that was the old
  *  numbered section's ⓘ), opened in place. Literal keys, one call each
  *  (scripts/test-explainer-adoption.js reads them). */
-export function lede(tab) {
+export function lede(tab, variant) {
   const W = 'How this works';
+  const words = (variant && TAB_LEDES[tab + '-' + variant]) || TAB_LEDES[tab] || '';
   const mark = tab === 'add' ? explainerWordMark('dm-why-add', 'ingest.page', W)
     : tab === 'pages' ? explainerWordMark('dm-why-pages', 'domains.pages', W)
       : tab === 'projects' ? explainerWordMark('dm-why-projects', 'domains.projects', W)
         : tab === 'shared' ? explainerWordMark('dm-why-shared', 'domains.shared-brain', W)
           : null;
-  return '<div class="dmp-lede"><p class="dmp-lede-text">' + esc(TAB_LEDES[tab] || '') + '</p>'
+  return '<div class="dmp-lede"><p class="dmp-lede-text">' + esc(words) + '</p>'
     + (mark ? mark.btn : '') + '</div>' + (mark ? mark.panel : '');
 }
 
@@ -111,7 +115,10 @@ export function asPanel(html, tab, active, first) {
 export function renderDomainHeader(m) {
   const pro = !!m.pro;
   const strip = pro && Array.isArray(m.tiles) && m.tiles.length
-    ? renderOverview({ id: 'dm-ov', eyebrow: 'Overview', cards: m.tiles, infoText: explainerHtml('domains.overview'), infoLabel: explainerLabel('domains.overview'), infoHtml: true })
+    // minTrack 96 (v4.4.0 audit, minor 4): at 375 px the six tiles sat in one
+    // column and pushed the tabs two screens down; a lower track floor keeps
+    // two to a row there (one row of six on a desktop, as before).
+    ? renderOverview({ id: 'dm-ov', eyebrow: 'Overview', cards: m.tiles, minTrack: 96, infoText: explainerHtml('domains.overview'), infoLabel: explainerLabel('domains.overview'), infoHtml: true })
     : '';
   return '<div class="dmp-head" data-dm-mode="' + (pro ? 'pro' : 'simple') + '">' + objectPage({
     identityDot: m.identityDot || '',
@@ -157,7 +164,7 @@ export function moreInProLine(pro) {
  */
 export function pagesPanel(m) {
   const pro = !!m.pro;
-  const head = lede('pages');
+  const head = lede('pages', pro && (m.lens === 'context' || m.lens === 'all') ? m.lens : null);
   let body;
   if (m.state === 'loading') {
     body = '<p class="dmp-wait" aria-busy="true">Reading the pages…</p>';
@@ -187,7 +194,8 @@ export function pagesPanel(m) {
       ? '<p class="dmp-more">' + esc(m.shownLine)
         + (m.more ? ' · <button type="button" class="dmp-link" id="dm-browse-more" data-dm-act="pages-more">Show ' + esc(m.more) + ' more</button>' : '') + '</p>'
       : '';
-    const other = m.otherLine ? '<p class="dmp-more">' + esc(m.otherLine) + '</p>' : '';
+    // Why the Pages count and the list differ: never Pro-only (data-never-pro).
+    const other = m.otherLine ? '<p class="dmp-more" data-never-pro>' + esc(m.otherLine) + '</p>' : '';
     body = toolbar + trunc + list + more + other;
   }
   return '<section class="dmp-panel"' + panelAttrs('pages', m.active, true) + '>' + head + '<div class="dmp-stack">' + body + '</div></section>';
@@ -200,7 +208,10 @@ export function pagesPanel(m) {
 /** m = { state, error, rows, sortBy, notes: [string], active } */
 export function filesPanel(m) {
   let body;
-  if (m.state === 'loading' || m.state === 'idle') body = '<p class="dmp-wait" aria-busy="true">Reading the files…</p>';
+  // 'idle' = not read yet and not shown: nothing is being read, so the panel
+  // is not marked busy (M1, v4.4.0 audit: a hidden idle panel kept aria-busy).
+  if (m.state === 'loading') body = '<p class="dmp-wait" aria-busy="true">Reading the files…</p>';
+  else if (m.state === 'idle') body = '<p class="dmp-wait">The files are listed when this tab is open.</p>';
   else if (m.state === 'error') body = notice({ tone: 'error', title: 'Could not list this domain’s files.', line: m.error || '', actions: [{ label: 'Try again', attrs: { 'data-dm-act': 'files-retry' } }] });
   else if (!m.rows || !m.rows.length) body = '<p class="dmp-wait">No other files in this domain.</p>';
   else {
@@ -234,7 +245,12 @@ export function projectsPanel(m) {
     }) + (m.manageFor === r.title && m.manageHtml ? '<div class="dmp-manage">' + m.manageHtml + '</div>' : '')).join('') + '</div>');
   }
   if (m.truncatedLine) out.push('<p class="dmp-more">' + esc(m.truncatedLine) + '</p>');
-  for (const n of m.notes || []) out.push(notice({ tone: 'info', title: n }));
+  // A note's first sentence is the notice's title, the rest its line (the
+  // kit keeps a title short).
+  for (const n of m.notes || []) {
+    const parts = String(n).split(/(?<=\.)\s+/);
+    out.push(notice({ tone: 'info', title: parts[0], line: parts.slice(1).join(' ') }));
+  }
   if (m.formHtml) out.push(m.formHtml);
   else if (m.canWrite) out.push('<div class="dmp-actions"><button type="button" class="btn btn-secondary" id="dm-proj-new-btn">New project</button></div>');
   return '<section class="dmp-panel"' + panelAttrs('projects', m.active, true) + '>' + lede('projects') + '<div class="dmp-stack">' + out.join('') + '</div></section>';

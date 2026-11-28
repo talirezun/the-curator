@@ -102,6 +102,8 @@ release checklist:
 > model, label or URL changes — **and then re-upload the changed files to
 > Lumina by hand.**
 
+**Outstanding for v4.4.0**: the Domain page on tabs. `curator-user-guide.md` ("What is on a domain's page?" rewritten as one table of the six tabs in Simple and Pro, the Files tab, the Wiki · Project files · All lens; "What is Pro mode?" names the domain page; the Add, Health and Shared Brain mentions say tabs) and `curator-agent-memory.md` (the Projects tab, the Project files lens). Re-upload the whole set to Lumina, then remove this note.
+
 **Outstanding for v4.2.0**: the Pro switch (`curator-user-guide.md` gained "What is Pro mode?" with the rule that Lumina asks whether Pro is on before guiding someone; Pro-only controls are marked "(Pro)"), the simple Context steps 4 and 5, and the "agent harness" vocabulary in `curator-user-guide.md`, `curator-agent-memory.md`, `curator-overview.md`, `curator-links.md` (new 7c and 13e rows), `curator-site-map.md` and `curator-errors.md` (regenerated). `curator-agent-memory.md` was restructured from 100% to 93% (the Project context answer, scopes, machine names and the Antigravity paragraph compressed; "Five presets" corrected to seven). Re-upload the whole set to Lumina, then remove this note.
 
 **Outstanding for v4.1.2**: `curator-user-guide.md` changed (the first-run key step, the folder that can't change while Sync is connected, failed connects, the second computer's Merge/Pull, the damaged-settings banner and Start fresh, Shared Brain admin token, Leave, the invite-name rule, the Windows Setup check); `curator-errors.md` gained `sync-index-locked`. `curator-errors.md` (99%) is at its budget: restructure before adding to it. Re-upload the whole set to Lumina, then remove this note.

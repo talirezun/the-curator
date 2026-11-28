@@ -779,7 +779,9 @@ section('9. Wiring — chat and the wiki reader share ONE renderer');
   // rule as still present — the "the check stopped reaching what it
   // protects" failure, inverted.
   const domCss = assertStrippedSane(stripComments(readFileSync(P_DOMAINS_CSS, 'utf8')), 'domains.css',
-    ['.dm-browse-card {', '.dm-browse-note {']);
+    // v4.4.0: the two anchors were the old page list's rules, removed with
+    // it; any two rules the file still holds prove the strip did not over-reach.
+    ['.dm-lc-refusal,', '.dm-name {']);
   ok(!/\.dm-page-source/.test(domCss), 'the dead .dm-page-source RULE is gone from domains.css');
 
   // The classes the SHARED renderer emits must be styled for BOTH surfaces.

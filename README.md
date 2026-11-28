@@ -294,8 +294,8 @@ marker; **nothing** for MCP settings, skills and hooks, which are set up on each
 | **Projects** | One project at a time — a notebook your agents share: the note the last agent left (**Now**), the agents that can open it (**Agents**), and what every agent reads first (**Starting kit**). |
 
 Sync and Settings sit in the rail's footer. Ingest and Shared Brain are no longer rail entries —
-they are sections of the domain page they describe, and each full-page view is still one press
-away from its section.
+they are tabs of the domain page they describe (**Add** and **Shared Brain**, beside **Pages**,
+**Health** and **Projects**; v4.4.0), and each full-page view is still one press away.
 
 Everything is a plain markdown file on your computer. No subscriptions, no database, no cloud
 account — only an API key from Google Gemini, Anthropic or OpenRouter.

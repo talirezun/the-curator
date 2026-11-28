@@ -89,7 +89,7 @@ export const PROTECTED_CLASSES = Object.freeze([
   // note, a notice, a warning, an error or a failure is protected, so a new
   // warning surface is covered the day it is written (`*-note`, `*-warn`,
   // `*-error`, `*-err`, `*-fail`, `*-alert`, `*-refused`, `*-unsynced`).
-  /(?:^|-)(?:note|notice|warn|warning|error|err|fail|failed|alert|refused|unsynced)$/,
+  /(?:^|-)(?:note|notice|warn|warning|error|err|fail|failed|alert|refused|refusal|unsynced)$/,
 ]);
 export const PROTECTED_ROLES = Object.freeze(['alert', 'alertdialog', 'status']);
 // A money amount ($0.04, US$1, under $0.01) is a cost line wherever it is.

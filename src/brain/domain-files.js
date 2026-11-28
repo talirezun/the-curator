@@ -14,9 +14,12 @@
  *
  * WHAT IS NEVER DONE
  *   · No write, ever: no route that reaches this module changes a byte.
- *   · No symlink is listed or followed: a raw source is a file this app
- *     wrote, never a link (raw-store.js's rule), and `resolveInsideWiki`
- *     refuses a physical escape.
+ *   · No symlink is listed or followed: a symlinked FILE is skipped, a
+ *     symlinked folder inside wiki/ is not walked, and a `raw/` or `wiki/`
+ *     that is itself a link lists nothing (v4.4.0 audit, minor 3: the header
+ *     said so before the code did). A raw source is a file this app wrote,
+ *     never a link (raw-store.js's rule), and `resolveInsideWiki` refuses a
+ *     physical escape.
  *   · A read names a file by the LISTING's own words (area + name), and the
  *     name is re-checked against a fresh listing before it is opened — the
  *     request can only pick, never compose, a path.
@@ -51,8 +54,14 @@ async function fileFacts(abs) {
   }
 }
 
+/** A real folder, not a link to one (lstat: a symlinked raw/ or wiki/ is refused). */
+async function isRealDir(abs) {
+  try { return (await lstat(abs)).isDirectory(); } catch { return false; }
+}
+
 async function listRaw(domain) {
   const dir = rawPath(domain);
+  if (!(await isRealDir(dir))) return { files: [], truncated: false };
   let names;
   try { names = await readdir(dir, { withFileTypes: true }); } catch { return { files: [], truncated: false }; }
   const out = [];
@@ -69,6 +78,7 @@ async function listRaw(domain) {
 async function listOther(domain) {
   const root = wikiPath(domain);
   const out = [];
+  if (!(await isRealDir(root))) return { files: out, truncated: false };
   async function walk(dir, rel) {
     if (out.length > MAX_OTHER_FILES) return;
     let ents;
@@ -99,7 +109,7 @@ export async function listDomainFiles(domain) {
   }
   const raw = await listRaw(domain);
   const wiki = [];
-  for (const name of ['index.md', 'log.md']) {
+  if (await isRealDir(wikiPath(domain))) for (const name of ['index.md', 'log.md']) {
     const facts = await fileFacts(path.join(wikiPath(domain), name));
     if (facts) wiki.push({ area: 'wiki', name, ...facts });
   }

@@ -428,7 +428,10 @@ export function mountListbox(cfg) {
     state.raf = requestAnimationFrame(tick);
   }
 
-  function open() {
+  // `opts.activeValue` (v4.4.0): open on that row rather than on the value —
+  // an ACTION menu reopened after a pick (the Domain page's Columns) keeps
+  // the keyboard user's place. Absent, open() behaves exactly as before.
+  function open(opts) {
     if (state.menu) return;
     if (state.trigger.disabled) return;
     if (openInstance && openInstance !== api) openInstance.close({ focusTrigger: false });
@@ -457,7 +460,9 @@ export function mountListbox(cfg) {
     // Open ON the current value, the way a native menulist does — not on the
     // first row. Landing on row 1 of a 193-row model list loses the user's
     // place every single time they glance at the menu.
-    const cur = state.options.findIndex(o => o.value === state.value && !o.disabled);
+    const want = opts && opts.activeValue !== undefined
+      ? state.options.findIndex(o => o.value === opts.activeValue && !o.disabled) : -1;
+    const cur = want >= 0 ? want : state.options.findIndex(o => o.value === state.value && !o.disabled);
     const first = enabledIndexes()[0];
     setActive(cur >= 0 ? cur : (first === undefined ? -1 : first));
 
@@ -746,6 +751,8 @@ export function mountListbox(cfg) {
     id,
     get value() { return state.value; },
     get isOpen() { return !!state.menu; },
+    /** The trigger this instance is wired to (a repaint may replace it). */
+    get trigger() { return state.trigger; },
     open,
     close,
     /** Replace the options without re-rendering the trigger. */

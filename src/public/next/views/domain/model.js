@@ -141,7 +141,10 @@ export function domainStatusSentence(o, now = Date.now()) {
     const age = d.lastAdded ? dayAge(d.lastAdded, now) : null;
     if (age && !d.mirror) parts.push('Last added ' + age + '.');
   }
-  if (pages !== null && pages > 0) {
+  // A mirror is not checked by Health (it cannot be fixed here), so it says
+  // nothing about things to look at — never a made-up "Nothing to look at."
+  // (v4.4.0 audit, minor 2).
+  if (pages !== null && pages > 0 && !d.mirror) {
     const n = num(d.toLookAt);
     if (n === null) parts.push('Health not checked yet.');
     else if (n === 0) parts.push(d.stale ? 'Nothing to look at at the last check.' : 'Nothing to look at.');
@@ -168,19 +171,25 @@ export function sidebarFigure(pageCount) {
   return fmtPages(num(pageCount)) || '— pages';
 }
 
-/** Pro's figure strip: Pages · Entities · Concepts · Summaries · Sources · Size. */
+/**
+ * Pro's figure strip: Pages · Entities · Concepts · Summaries · Sources · Size.
+ * The folder sits under Pages (it holds them); Size says what it sums — the
+ * page files in the list, not the whole folder (v4.4.0 audit, minor 2). A
+ * mirror's sources were added elsewhere, so it never says "last added".
+ */
 export function domainTiles(o, now = Date.now()) {
   const d = o || {};
   const c = d.counts || {};
   const tile = (label, value, sub) => ({ label, value: value === null || value === undefined ? '—' : value, sub: sub || '' });
   const lastAge = d.lastAdded ? dayAge(d.lastAdded, now) : null;
+  const pagesSub = num(c.other) > 0 ? fmtCount(c.other) + ' not in the list' : (d.folder ? 'in ' + d.folder : 'in this domain');
   return [
-    tile('Pages', fmtCount(num(d.pages)), num(c.other) > 0 ? fmtCount(c.other) + ' not in the list' : 'in this domain'),
+    tile('Pages', fmtCount(num(d.pages)), pagesSub),
     tile('Entities', fmtCount(num(c.entities)), 'people, tools, places'),
     tile('Concepts', fmtCount(num(c.concepts)), 'ideas'),
     tile('Summaries', fmtCount(num(c.summaries)), 'one per source'),
-    tile('Sources', fmtCount(num(d.sources)), lastAge ? 'last ' + lastAge : 'none added yet'),
-    tile('Size', num(d.bytes) === null ? '—' : fmtSize(d.bytes), d.folder || ''),
+    tile('Sources', fmtCount(num(d.sources)), d.mirror ? 'added in the Shared Brain' : (lastAge ? 'last ' + lastAge : 'none added yet')),
+    tile('Size', num(d.bytes) === null ? '—' : fmtSize(d.bytes), 'of the pages in the list'),
   ];
 }
 

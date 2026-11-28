@@ -200,6 +200,9 @@ let document = { getElementById: () => null, querySelectorAll: () => [] };
 function isCurrentMount() { return mounted; }
 function reportAsyncActionFailure() { calls.asyncFailures++; }
 function revealMessage(sel) { calls.revealed.push(sel); }
+// v4.4.0 fix round: a finished or cancelled project form hands focus on when
+// it was lost (views/domains.js focusOffBody); a DOM question, not this suite's.
+function focusOffBody() { return false; }
 function relTime(iso) { return 'REL(' + iso + ')'; }
 function renderStatus(o) { return '<div class="tx-status tx-status-' + o.state + '">' +
   escapeHtml(o.title) + ' ' + escapeHtml(o.detail || '') + '</div>'; }

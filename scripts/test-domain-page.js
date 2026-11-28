@@ -86,7 +86,15 @@ section('§2 the one status sentence');
   ok(M.domainStatusSentence({ pages: 3, toLookAt: 0 }, NOW).split('. ').length <= 3, 'one sentence-line, never a paragraph');
   const tiles = M.domainTiles({ pages: 3527, counts: { entities: 649, concepts: 2778, summaries: 100 }, sources: 100, lastAdded: '2026-11-21', bytes: 14.2 * 1024 * 1024, folder: 'domains/articles/' }, NOW);
   ok(tiles.map((t) => t.label).join(' · ') === 'Pages · Entities · Concepts · Summaries · Sources · Size', 'Pro\'s strip: Pages · Entities · Concepts · Summaries · Sources · Size');
-  ok(tiles[0].value === '3,527' && tiles[5].value === '14 MB' && tiles[5].sub === 'domains/articles/', 'figures through format.js; the folder under Size', JSON.stringify(tiles));
+  ok(tiles[0].value === '3,527' && tiles[5].value === '14 MB' && tiles[0].sub === 'in domains/articles/' && tiles[5].sub === 'of the pages in the list',
+    'figures through format.js; the folder under Pages, and Size says it sums the listed pages (audit minor 2)', JSON.stringify(tiles));
+  const mt = M.domainTiles({ pages: 6, counts: { summaries: 0 }, sources: 0, lastAdded: '2026-11-21', mirror: true }, NOW);
+  ok(mt[4].sub === 'added in the Shared Brain' && !/last/.test(mt[4].sub), 'a mirror\'s Sources tile never says "last added" (audit minor 2)', JSON.stringify(mt[4]));
+  const ms = M.domainStatusSentence({ pages: 6, sources: 2, toLookAt: 0, mirror: true }, NOW);
+  ok(!/look at|Health/.test(ms), 'a mirror\'s sentence never says "Nothing to look at" (it is not checked here; audit minor 2)', ms);
+  // M3 (audit): a stale count is said as a stale count, with a number too.
+  ok(M.domainStatusSentence({ pages: 5, sources: 1, toLookAt: 4, stale: true }, NOW).endsWith('4 things to look at at the last check.'),
+    'a count from a check made before the wiki changed says "at the last check" (audit M3, mutation 29)');
   ok(M.domainTiles({ pages: 2, counts: {} }, NOW)[5].value === '—', 'an unknown size is "—", never 0');
   // Every figure goes through shared/format.js: the two modules write no number formatting of their own.
   for (const f of ['model.js', 'page.js']) {
@@ -136,6 +144,20 @@ const pagesModel = (pro, extra) => ({
   const s = P.pagesPanel(pagesModel(false));
   const p = P.pagesPanel(pagesModel(true));
   ok(/class="kit-row/.test(s) && !/kit-table/.test(s), 'Simple: kit rows, no table');
+  // M3 (audit, mutation 24): Simple has the search field — searching is a
+  // task that finishes in Simple.
+  ok(/<input type="search"[^>]*id="dm-browse-filter"/.test(s) && /id="dm-browse-filter"/.test(p), 'Simple (and Pro) draw the search field');
+  // Minor 2 (audit): the lede names what the lens lists.
+  const ctx = P.pagesPanel(pagesModel(true, { lens: 'context' }));
+  ok(words(ctx).includes('The briefs, handoffs and documents agents keep') && !words(ctx).includes('Every page The Curator wrote from your sources.'),
+    'under Project files the lede says what is listed (audit minor 2)');
+  ok(words(P.pagesPanel(pagesModel(false, { lens: 'context' }))).includes('Every page The Curator wrote from your sources.'), '…Simple has no lens, so its lede is the wiki\'s');
+  // M2 (audit, mutation 05): the "other files" line is never-hide in both modes.
+  const otherLine = M.otherFilesLine(3);
+  for (const pro of [false, true]) {
+    const h = P.pagesPanel(pagesModel(pro, { otherLine }));
+    ok(/<p class="dmp-more" data-never-pro>3 other files in this domain are not in this list/.test(h), (pro ? 'Pro' : 'Simple') + ' draws the "other files" line, marked never-hide');
+  }
   ok(/kit-table/.test(p) && !/class="kit-row /.test(p), 'Pro: a kit table');
   ok(['All', 'People & things', 'Ideas', 'Sources'].every((w) => words(s).includes(w)), 'Simple\'s type words: All · People & things · Ideas · Sources');
   ok(['Entities', 'Concepts', 'Summaries'].every((w) => words(p).includes(w)), 'Pro\'s type words: Entities · Concepts · Summaries');
@@ -214,10 +236,21 @@ function tabsFor(pro) {
   };
   for (const name of ['renderHealthPanel', 'renderReviewPanel', 'renderLifecycleCard', 'renderBanner', 'renderProjectLifecycleCard', 'renderCopyOutcome', 'renderKnowledgeNotice', 'healthSection', 'renderDecisionLane', 'renderFreeLane', 'renderAiLane', 'renderConfirmCard']) {
     const b = fnBody(name);
-    ok(b !== null && !/\bisPro\(|\bpro\b/.test(b), name + ' never asks which mode is on (its warnings, costs and outcomes are the same in both)', b === null ? 'function gone' : '');
+    ok(b !== null && !/\bisPro\(|\bpro\b/.test(b.replace(/data-never-pro/g, '')), name + ' never asks which mode is on (its warnings, costs and outcomes are the same in both)', b === null ? 'function gone' : '');
   }
   for (const f of ['ingest.js', 'shared.js', 'health-review.js', 'health-family.js', 'health-compare.js']) {
-    const src = readFileSync(join(ROOT, 'src/public/next/views', f), 'utf8');
+    let src = readFileSync(join(ROOT, 'src/public/next/views', f), 'utf8');
+    // v4.4.0 (REVIEW-screen-v440 item 1): ingest.js asks the mode in ONE
+    // place — the typical run line's WORDS (tokens are a Pro word) — plus the
+    // import and the repaint subscription. Its parity (the cost in both modes)
+    // is pinned by scripts/test-domain-behaviour.js §A. Nowhere else.
+    if (f === 'ingest.js') {
+      const i = src.indexOf('function typicalRunLineHtml(');
+      const j = src.indexOf('\n}\n', i);
+      ok(i > 0 && j > i, 'ingest.js: the one mode question is typicalRunLineHtml');
+      src = src.slice(0, i) + src.slice(j + 3);
+      src = src.replace("import { isPro, onProChange } from '../shared/pro.js';", '').replace(/onProChange\(/g, '');
+    }
     ok(!/shared\/pro\.js|\bisPro\(/.test(src), 'views/' + f + ' (hosted) never asks which mode is on');
   }
   // The column keeps its shape in both modes: every panel is always a child.

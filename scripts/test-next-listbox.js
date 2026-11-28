@@ -311,7 +311,7 @@ ok(/\(disabled \? ' disabled' : ''\)/.test(lbJs),
 // disabled (Ingest disables its picker for the duration of a submit). Stated as
 // defence in depth rather than as the only barrier, which is what it is.
 {
-  const openBody = nestedFunctionBody(lbCode, 'function open() {', 'listbox.js');
+  const openBody = nestedFunctionBody(lbCode, 'function open(opts) {', 'listbox.js');
   ok(/if \(state\.trigger\.disabled\) return;/.test(openBody),
     'open() ITSELF refuses on a disabled trigger — asserted inside open()\'s ' +
     'brace-matched body, not file-wide, because onKeyDown carries the identical line');
@@ -354,7 +354,7 @@ ok(/function scrollRowIntoView\(/.test(lbJs) && !/scrollIntoView\(\{ block: 'nea
   // `position()` runs first, and it contains the literal `position();` — so an
   // ordering check over the RAW body could be satisfied by the prose explaining
   // the ordering rather than by the ordering.
-  const openBody = nestedFunctionBody(lbCode, 'function open() {', 'listbox.js');
+  const openBody = nestedFunctionBody(lbCode, 'function open(opts) {', 'listbox.js');
   ok(openBody.length > 200,
     'open() was located and brace-matched (a desync here would make the three ' +
     'ordering assertions below vacuous rather than red)');

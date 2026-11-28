@@ -274,7 +274,7 @@ const E = {
       { icon: 'layers', text: 'In Pro, **Wiki**, **Project files** and **All** switch what the table shows.' },
       { icon: 'grow', text: 'Links between pages are what Obsidian draws as the graph.' },
     ],
-    guide: { key: 'domains.pages', heading: 'The PAGES lens — Wiki · Context · All' },
+    guide: { key: 'domains.pages', heading: 'The Pages tab — Wiki · Project files · All' },
   },
 
   'domains.health': {

@@ -189,7 +189,9 @@ src/
                     notices, the overview strip); panelAttrs/asPanel mark each top-level panel.
                     domain.css — layout only (`dmp-*`). views/domains.js keeps the state, requests,
                     the column patch and the hosted Ingest / Shared Brain / Wiki health.
-                    Guards: scripts/test-domain-page.js, scripts/test-domain-files.js; browser:
+                    Guards: scripts/test-domain-page.js, scripts/test-domain-files.js,
+                    scripts/test-domain-behaviour.js (v4.4.0: the REAL renderMain in both modes —
+                    never-hide, the Files list loading, focus, Add's typical run line); browser:
                     scripts/e2e-domain.mjs; the old suites' retired sections: test-helpers/domain-gone.js.
     next/shared/overview.js — renderOverview() (v3.64.2): the ONE overview card, rendered by BOTH
                     the Domains page's OVERVIEW and the Context page's three-layer readings; kit
