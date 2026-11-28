@@ -795,6 +795,12 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
     scoredCount: scored.length,
     pivotCount: pivots.length,
     pivotSlugs: pivots.map(p => p.slug),
+    // v4.5.0 (chat on the kit): did a matching page NOT fit — the character
+    // budget skipped one, or the page cap stopped the loop with candidates
+    // left? Read by buildPrompt's `readOut` for the answer's "What was read"
+    // record and its budget notice. Additive: nothing here changes WHICH pages
+    // are loaded (withDigests may still fit some; it recomputes the flag).
+    budgetLimited: skipped || (selected.length >= maxPages && candidates.length > selected.length),
   };
   // Everything fit whole (or the page cap is already reached): today's result,
   // byte for byte. (A shortcut: withDigests also returns `result` itself whenever
@@ -902,7 +908,10 @@ function withDigests(result, candidates, taken, queryText, o) {
   if (added === 0) return result;
   const selected = [...chosen.keys()].sort((a, b) => a - b).map(i => chosen.get(i));
   const contentBytes = selected.reduce((a, e) => a + cost(e.page.path, e.page.content), 0);
-  return { ...result, selected, contentBytes, digestCount: selected.filter(e => e.digest).length };
+  // After the digest pass a matching page is still out iff fewer pages were
+  // chosen than there were candidates (each candidate is a page that matched).
+  const budgetLimited = selected.length < candidates.length;
+  return { ...result, selected, contentBytes, budgetLimited, digestCount: selected.filter(e => e.digest).length };
 }
 
 /** Fold diacritics for name matching: "Režun" → "rezun". */
@@ -1506,7 +1515,7 @@ const WIKI_ONLY_CLAUSE =
   "If asked why a page was or wasn't created, say plainly that you can't tell from here — do not guess a cause — " +
   "and point to that ingest's warnings in the wiki's log.md and to the Wiki health panel on this domain's page.";
 
-function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balanced', projectBlock = null) {
+function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balanced', projectBlock = null, readOut = null) {
   // Pull recent history into the query context so a multi-turn
   // conversation about "vector databases" still finds the right pages
   // when the user types just "tell me more about HNSW".
@@ -1515,7 +1524,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   const intent = detectQueryIntent(userMessage);  // base on current message, not history
   const summaryToEntities = buildSummaryToEntitiesIndex(pages);
 
-  const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs } =
+  const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited } =
     selectRelevantPages(pages, queryContext);
 
   const wikiContext = selected
@@ -1524,6 +1533,26 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
     .join('\n\n');
 
   const catalogue = buildSlugCatalogue(pages, summaryToEntities, new Set(pivotSlugs));
+
+  // ── WHAT WAS READ (v4.5.0, chat on the kit) ─────────────────────────────
+  // The figures THIS retrieval already computed, copied out for the answer's
+  // record — never a second retrieval, and nothing here changes the prompt
+  // (it stays byte-identical). Sizes are CHARACTERS, the unit both budgets
+  // are counted in (CONTENT_BUDGET_CHARS, CATALOGUE_BUDGET_CHARS).
+  if (readOut && typeof readOut === 'object') {
+    const catLines = catalogue ? catalogue.split('\n') : [];
+    const catMore = catLines.length > 0 && /^\(… \d+ more pages not shown in catalogue …\)$/.test(catLines[catLines.length - 1]);
+    Object.assign(readOut, buildReadRecord({
+      intent,
+      pages: selected.length,
+      pageChars: contentBytes,
+      digests: selected.filter(s => s.digest).length,
+      budgetLimited: budgetLimited === true,
+      cataloguePages: catLines.length - (catMore ? 1 : 0),
+      catalogueChars: catalogue.length,
+      catalogueCut: catMore,
+    }));
+  }
 
   const historyText = history.length > 0
     ? '[Conversation so far]\n' +
@@ -2040,6 +2069,14 @@ export function buildAssistantMessage(content, citations, servedProvider, served
     if (Array.isArray(facts.citedPages)) {
       msg.citedPages = facts.citedPages.filter((x) => typeof x === 'string' && x).slice(0, 200);
     }
+    // v4.5.0 (chat on the kit) — what the retrieval read, and how long the
+    // model call took. APPENDED LAST and only when passed, like citedPages, so
+    // an older call site serialises byte-for-byte as before.
+    const read = normalizeReadRecord(facts.read);
+    if (read) msg.read = read;
+    if (typeof facts.elapsedMs === 'number' && Number.isFinite(facts.elapsedMs) && facts.elapsedMs >= 0) {
+      msg.elapsedMs = Math.round(facts.elapsedMs);
+    }
   }
   return msg;
 }
@@ -2118,6 +2155,47 @@ export async function priceServedAnswer(servedModel, servedUsage) {
   } catch {
     return null;
   }
+}
+
+/**
+ * THE "WHAT WAS READ" RECORD (v4.5.0, chat on the kit) — stored on the answer
+ * as `read`, optional like `priced` and `citedPages` before it: an answer
+ * written earlier has none and the view says nothing about it. A FRESH
+ * literal with an allow-list of fields, because it goes to disk and over the
+ * wire. Sizes are characters; the budgets are the fixed ones this module
+ * retrieves against (60,000 / 12,000 characters, 50 pages).
+ *
+ *   { intent, pages, pageChars, pageBudget, maxPages, digests, budgetLimited,
+ *     cataloguePages, catalogueChars, catalogueBudget, catalogueCut }
+ */
+export const READ_INTENTS = Object.freeze(['enumerate', 'decision', 'synthesis']);
+function buildReadRecord(r) {
+  return normalizeReadRecord({
+    ...r,
+    pageBudget: CONTENT_BUDGET_CHARS,
+    maxPages: MAX_PAGES_LOADED,
+    catalogueBudget: CATALOGUE_BUDGET_CHARS,
+  });
+}
+export function normalizeReadRecord(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+  const n = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
+  const out = {
+    intent: READ_INTENTS.includes(r.intent) ? r.intent : null,
+    pages: n(r.pages),
+    pageChars: n(r.pageChars),
+    pageBudget: n(r.pageBudget),
+    maxPages: n(r.maxPages),
+    digests: n(r.digests),
+    budgetLimited: r.budgetLimited === true,
+    cataloguePages: n(r.cataloguePages),
+    catalogueChars: n(r.catalogueChars),
+    catalogueBudget: n(r.catalogueBudget),
+    catalogueCut: r.catalogueCut === true,
+  };
+  if (out.intent === null || out.pages === null || out.pageChars === null || !out.pageBudget
+    || out.cataloguePages === null || out.catalogueChars === null || !out.catalogueBudget) return null;
+  return out;
 }
 
 /** The `{path: title}` map as it is allowed to be recorded, or null. Own
@@ -2362,7 +2440,8 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
     projectSummary = loaded.summary;
   }
 
-  const prompt = buildPrompt(domain, pages, history, userMessage, responseStyle, projectBlock);
+  const read = {};
+  const prompt = buildPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, read);
   // v3.0.7: base cap 8192 (analytical questions need room; text-mode truncation
   // degrades to partial-with-note, never a hard error). Tier 2: the response
   // style sets the cap. The caps are RESPONSE_STYLES' own — read them there,
@@ -2408,6 +2487,7 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   let usedModel = null;
   let usedProvider = null;
   let usedUsage = null;
+  const callStartedAt = Date.now();
   const rawAnswer = await generateText(schema, prompt, maxTokens, 'text', null, {
     provider: chatProvider,
     model: chatModel,
@@ -2473,6 +2553,7 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   // v3.0.7 Tier 1: strip any catalogue-echo blob before it reaches the user or
   // the saved history. Citations are extracted from the CLEANED answer so a
   // stripped bare-path run never counts as a citation.
+  const elapsedMs = Date.now() - callStartedAt;
   const answer = stripCatalogueEcho(rawAnswer);
 
   const citations = [...answer.matchAll(/\[source:\s*([^\]]+)\]/g)].map(m => m[1].trim());
@@ -2557,7 +2638,7 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   const priced = await priceServedAnswer(usedModel, usedUsage);
   conversation.messages.push({ role: 'user', content: userMessage });
   conversation.messages.push(buildAssistantMessage(answer, uniqueCitations, usedProvider, usedModel, usedUsage, citationTitles,
-    { project: recordedProject, priced, citedPages }));
+    { project: recordedProject, priced, citedPages, read: Object.keys(read).length ? read : null, elapsedMs }));
   // LAST USE, written on every completed turn. The list sorts and groups by
   // `updatedAt ?? createdAt`; a conversation written before v3.72.0 has no
   // `updatedAt` until its next turn, and nothing back-fills it.
@@ -2636,9 +2717,11 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
     // true to record; `updatedAt` is the conversation's new last-use stamp.
     project: recordedProject,
     priced: normalizePriced(priced),
+    read: normalizeReadRecord(read),
+    elapsedMs,
     updatedAt: conversation.updatedAt,
   };
 }
 
 // Exported for tests (v3.0.1-beta.11+)
-export const __testing = { buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };
+export const __testing = { buildReadRecord, normalizeReadRecord, buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };
