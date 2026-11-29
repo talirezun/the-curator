@@ -1079,9 +1079,9 @@ section('§12  The card: is the STORED token still good?');
 // ═════════════════════════════════════════════════════════════════════════
 const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
   'let state = { expandedAdmin: new Set() };\n' + ESCAPE + '\n' + ICON_STUB +
-  ['classifyTokenCheck', 'tokenCheckApplies', 'renderTokenCheck', 'tokenVerdictLoud']
+  ['classifyTokenCheck', 'tokenCheckApplies', 'renderTokenCheck']
     .map((n) => extractFunction(shared, n, 'shared.js')).join('\n\n') + '\n' +
-  'return { classifyTokenCheck, tokenCheckApplies, renderTokenCheck, tokenVerdictLoud };'
+  'return { classifyTokenCheck, tokenCheckApplies, renderTokenCheck };'
 )(userMessageFrom, renderErrorDetail);
 {
   const c = cardBox.classifyTokenCheck;
@@ -1158,13 +1158,14 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
   const html = cardBox.renderTokenCheck({ storage_type: 'github' }, { tokenChecking: false, tokenCheck: viaCode });
   ok(/Technical detail \(for support\): GitHub GET tree:main → 401: Bad credentials \(code: github-token-rejected\)<\/div>/.test(html),
     'F1: the Admin section line shows the detail AND the code');
-  const loud = cardBox.tokenVerdictLoud(viaCode);
-  eq(loud.length, 2, 'F1: the monitor gets the verdict and one support line');
-  eq(loud[1] && loud[1].text, 'Technical detail (for support): GitHub GET tree:main → 401: Bad credentials (code: github-token-rejected)',
-    'F1: …and the monitor support line carries the code too');
-  const codeOnly = cardBox.tokenVerdictLoud({ kind: 'rejected', message: 'm', detail: '', code: 'github-token-rejected' });
-  eq(codeOnly[1] && codeOnly[1].text, 'Technical detail (for support): code: github-token-rejected', 'F1: a code with no detail still reaches support');
-  eq(cardBox.tokenVerdictLoud({ kind: 'ok', message: 'fine' }).length, 0, 'F1: a passing verdict is not loud');
+  // v4.7.0: RETIRED by name with the section's monitor (tokenVerdictLoud is
+  // gone): "F1: the monitor gets the verdict and one support line", "F1:
+  // …and the monitor support line carries the code too", "F1: a code with no
+  // detail still reaches support", "F1: a passing verdict is not loud". The
+  // Shared Brain tab draws a failing verdict as a kit notice followed by the
+  // same renderErrorDetail support line (detail + code), and a passing one as
+  // no notice; scripts/test-shared-brain-behaviour.js pins both over the REAL
+  // tab render.
 }
 // v3.99.2 (agent F): the revoke picker is an ADMIN screen, so its members
 // read asks for the admin wording (the route allow-lists ?surface=admin).

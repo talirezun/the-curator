@@ -187,30 +187,30 @@ import { createLoadingGate, gatedLoader, settleGate } from '../shared/loading-ga
 // under every other description in the app.
 import { renderViewHeader, renderStatus, renderDescription } from '../shared/text.js';
 // Plain-language errors (v3.99.2): the shared sentence + visible support detail.
-import { userMessageFrom, renderErrorDetail, errorFromResponse, plainError, errorDetailOf, errorCodeOf, errorDetailHtml, rememberErrorDetail, loudWithDetail, supportLineText } from '../shared/net.js';
+import { userMessageFrom, renderErrorDetail, errorFromResponse, plainError, errorDetailOf, errorCodeOf, errorDetailHtml, rememberErrorDetail } from '../shared/net.js';
 
 // SB (v3.71.0, COPY.md §3): the header's own hand-typed prose is REWRITTEN
 // as this view's framing top ⓘ (second brain → Shared Brain → agent memory,
 // "you are here" on shared-brain) — the same shape as Domains' D1/D2 and
 // Chat's G2.
 import { explainerHtml, explainerMark } from '../shared/explainer.js';
-// The section body's three kit parts (v3.65.3): the MONITOR for every live
-// reading (design rule 4), the freshness TIER for its time lines, and the
-// IDENTITY dot for every domain it names (rule 5). Imported, never copied —
-// shared/sidebar.js is the kit's file and is not edited here.
-import { renderMonitor } from '../shared/monitor.js';
-import { freshnessTier, formatAge } from '../shared/age.js';
+// The app's age ladder (shared/age.js) for every "N days ago" this view prints.
+import { formatAge } from '../shared/age.js';
 // v3.72.1 (F12): the app's ONE age clock. Every age this view prints carries
 // `data-age-at`, and the shared ticker rewrites the words in place — no
 // re-render, so a typed revoke confirmation or a shown-once token is never
 // touched by it.
 import { subscribeAgeTicker } from '../shared/age-ticker.js';
 import { identitySlotClass } from '../shared/sidebar.js';
-// v3.89.0: the section body's fold rows and its one-line status card are the
-// kit's (shared/section.js), the same objects the Domain page draws — no
-// longer copies by value. `alias: 'sb'` keeps this view's own class names on
-// them, which its listeners and its context rules address.
-import { renderFoldRows, renderFoldRow, renderStatusLine } from '../shared/section.js';
+// v4.7.0: the Domain page's Shared Brain TAB is drawn from the shared kit by
+// views/shared-brain/{model,page}.js (CONTRACT-sharedbrain-v470). This file
+// keeps its state, its listeners and every action; it gathers that state into
+// the model and writes the page's markup into the host element.
+import * as SBM from './shared-brain/model.js';
+import * as SBP from './shared-brain/page.js';
+import { notice } from '../shared/notice.js';
+import { statusChip } from '../shared/status.js';
+import { isPro, onProChange, setPro } from '../shared/pro.js';
 
 function freshState() {
   return {
@@ -237,6 +237,17 @@ function freshState() {
     // by domain slug — kept for the mount, since the host's list is not
     // reloaded by a Shared Brain action.
     freshPages: {},
+
+    // v4.7.0 (P5-D9): GET /api/sharedbrain/estimate per connection, keyed by
+    // the pending count it was priced for: 'loading' | {...} | {error}.
+    estimates: {},
+    // v4.7.0: a Leave that finished, said on the tab in both modes (the
+    // connection and its card are gone by then).
+    leftOutcome: null,
+    // v4.7.0 (P5-D8): Join / Start pressed on the tab while the install flag
+    // is off — the same press turns it on, then opens the wizard.
+    flagFlow: null,
+    flowError: null,
   };
 }
 
@@ -901,7 +912,7 @@ function renderMain(token) {
   // eyebrow names the block, and a block eyebrow carries no prose), no
   // install-wide CTAs, and the connection list LENSED to this one domain.
   if (inSection()) {
-    hostSetMain(renderSection(), token);
+    hostSetMain(renderSharedTab(), token);
     return;
   }
 
@@ -1017,176 +1028,8 @@ function renderEnabled() {
   );
 }
 
-/**
- * ── THE SECTION BODY (v3.64.0) ───────────────────────────────────────────
- *
- * What the domain page's SHARED BRAIN section shows, for ONE domain.
- *
- * THE OFF-STATE IS A DOOR, NEVER A SECOND TOGGLE (D-G). renderDisabled()
- * above is the only place #btn-sb-enable exists, and that is the invariant
- * stated precisely: one control, one place. "Shared Brain is off" is a fact
- * about this INSTALL, not about this domain — the flag comes from
- * GET /api/sharedbrain/feature-flag and the button POSTs
- * /api/sharedbrain/enable-flag, neither of which knows a domain exists.
- * Rendering that off-state on N domain pages would put the one toggle in N
- * places, which is the literal negation of "and nowhere else". So the
- * section says the one sentence and offers the door.
- *
- * EVERY STATE ENDS IN THE SAME DOOR, for the same reason: joining a cohort,
- * setting one up, and enabling the feature are all install-level, and the
- * section deliberately hosts none of them.
- */
-function renderSection() {
-  // The door is rendered in EVERY state, loading included: it is a route,
-  // not an outcome, and making a reader wait on a fetch before they can
-  // reach the install-wide view would be a gate with nothing behind it.
-  if (state.loading) {
-    return '<div class="sb-sec">' + gatedLoader(loadGate, 'Loading Shared Brain status…') +
-      '<div class="sb-sec-door">' + renderSectionDoor('secondary') + '</div></div>';
-  }
-  if (state.flagError) {
-    return '<div class="sb-sec">' +
-      '<div class="settings-inline-error">Could not reach the Shared Brain feature flag: ' + escapeHtml(state.flagError) + '</div>' + errorDetailHtml(state.flagError) +
-      '<div class="sb-sec-door">' + renderSectionDoor('secondary') + '</div>' +
-    '</div>';
-  }
-  // ── A · FLAG OFF (v3.65.3) ─────────────────────────────────────────────
-  // Quick maintenance's empty anatomy: the one sentence left, the one door
-  // right. Still NO enable control (D-G) — the toggle is install-level and
-  // lives on the full view only.
-  if (!state.enabled) {
-    return '<div class="sb-sec">' + renderSectionEmpty(
-      'Shared Brain is off on this install. Turning it on connects you to nothing — it lets you join a cohort or set one up.'
-    ) + '</div>';
-  }
-  if (state.listError) {
-    return '<div class="sb-sec">' +
-      '<div class="settings-inline-error">Could not load your Shared Brain connections: ' + escapeHtml(state.listError) + '</div>' + errorDetailHtml(state.listError) +
-      '<div class="sb-sec-door">' +
-        '<button type="button" class="btn btn-secondary" id="btn-sb-retry-list">Try again</button>' +
-        renderSectionDoor('ghost') +
-      '</div>' +
-    '</div>';
-  }
-  const slug = sectionDomain();
-  const lens = sharedLensFor(state.connections, slug);
-  if (lens.kind === 'none') {
-    // ── E · AN ORPHANED MIRROR (v3.65.3, D20) ────────────────────────────
-    // A `shared-*` domain whose connection was removed lenses as NONE, and
-    // used to read "not part of any Shared Brain" — false: it IS one's
-    // mirror, it just has nothing left on this install to refresh it.
-    if (slug.startsWith('shared-')) {
-      return '<div class="sb-sec">' + renderSectionEmpty(
-        'This is a Shared Brain mirror with no connection on this install, so Pull can’t refresh it. ' +
-        'Join the brain again to resume, or delete this domain.'
-      ) + '</div>';
-    }
-    // ── B · ENABLED, THIS DOMAIN IN NONE ─────────────────────────────────
-    // Names which domains this install's brains DO draw on, each with its
-    // identity dot, and the one fact a reader needs about changing that.
-    // No "Contribute this domain" button: the store cannot add a domain to
-    // an existing connection (POST /save is full-replace and a masked PAT is
-    // refused — the header's "STRUCTURALLY BLOCKED"), so a button here would
-    // promise what the backend cannot do.
-    const drawn = [];
-    for (const c of state.connections) {
-      for (const d of (Array.isArray(c && c.local_domains) ? c.local_domains : [])) {
-        if (typeof d === 'string' && d && !drawn.includes(d)) drawn.push(d);
-      }
-    }
-    const n = state.connections.length;
-    const sentence = n === 0 || drawn.length === 0
-      ? escapeHtml('This domain isn’t part of a Shared Brain.')
-      : escapeHtml('This domain isn’t part of a Shared Brain. Your ' + n + ' Shared Brain' + (n === 1 ? '' : 's') +
-          ' draw' + (n === 1 ? 's' : '') + ' on ') +
-        drawn.map((d) => '<span class="sb-sec-dom">' + sectionDotHtml(d) + escapeHtml(d) + '</span>').join(', ') +
-        escapeHtml(' — a connection’s domains are fixed when you join.');
-    return '<div class="sb-sec">' + renderSectionEmpty(sentence, true) + '</div>';
-  }
-  // ── C · CONTRIBUTING, D · MIRROR ──────────────────────────────────────
-  // One block per connection, NO card inside the card, the door the last
-  // control of the last block (one door per state — D-G's census).
-  const blocks = [
-    ...lens.contributing.map((c) => ['c', c]),
-    ...lens.mirrors.map((c) => ['m', c]),
-  ];
-  return '<div class="sb-sec">' +
-    blocks.map(([kind, c], i) => (kind === 'c'
-      ? renderSectionConnection(c, i === blocks.length - 1)
-      : renderMirrorStrip(c, i === blocks.length - 1))).join('') +
-  '</div>';
-}
 
-/** The one door out of the section and into the install-wide view. A
- *  SECONDARY where it is the state's only action (A, B, E), a GHOST where it
- *  follows the state's own actions (C, D) — always md, never xs: every other
- *  section's action on this page is md. */
-function renderSectionDoor(tier) {
-  // Two LITERAL class lists, never an interpolated one: the button-chrome
-  // census resolves a button's border from the classes it can READ.
-  return tier === 'ghost'
-    ? '<button type="button" class="btn btn-ghost sb-sec-door-btn" id="btn-sb-open-view">Open Shared Brain</button>'
-    : '<button type="button" class="btn btn-secondary sb-sec-door-btn" id="btn-sb-open-view">Open Shared Brain</button>';
-}
 
-/**
- * D · A `shared-*` MIRROR DOMAIN (v3.65.3).
- *
- * This page IS the mirror: the local copy Pull writes. It used to carry no
- * Pull at all ("one operation, two homes"), and that left a READ-ONLY member
- * — who has no contributing domain, so no contributing card on any page —
- * with Pull only in the full view. Pull writes THIS domain, so this is its
- * natural home; it is the SAME `data-sb-action="pull"` inside the SAME
- * `.sb-card[data-conn-id]` root the full view uses, so there is one
- * mechanism, not a second. No Push and no Synthesize: those act on the
- * contributing side. MIRROR_WARNING already renders unfolded at the top of
- * the page, so the monitor carries no loud entry for it.
- */
-function renderMirrorStrip(conn, last) {
-  const card = ensureCard(conn.id);
-  const busy = !!card.acting;
-  const here = sectionDomain() || mirrorDomainFor(conn) || '';
-  const mirrorBusy = !busy && !!here && isDomainWriteBusy(here);
-  const facts = sectionDomainFacts(here);
-  const locals = Array.isArray(conn.local_domains) ? conn.local_domains.filter((d) => typeof d === 'string' && d) : [];
-  const lines = [
-    sectionAgeLine('synthesis', conn.last_synthesis_at),
-    sectionAgeLine('pulled', conn.last_pull_at),
-  ];
-  if (facts.pages !== null) lines.push({ key: 'pages', value: String(facts.pages) });
-  if (conn.shared_domain) lines.push({ key: 'folder', value: 'collective/' + conn.shared_domain + '/wiki/' });
-  if (locals.length) {
-    lines.push({ key: 'fed by', value: locals.join(', '), markHtml: locals.length === 1 ? sectionDotHtml(locals[0]) : '' });
-  }
-  const loud = [];
-  if (mirrorBusy) {
-    loud.push({ tone: 'warn', text: 'Another write (' + (getDomainWriteLabel(here) || 'write') + ') is already running for ' +
-      here + '. Pull comes back on its own when it finishes.' });
-  }
-  if (card.message) loud.push(...loudWithDetail({ tone: card.error ? 'danger' : 'quiet', text: card.message }));
-  return (
-    '<div class="sb-card sb-sec-conn sb-sec-mirror" data-conn-id="' + escapeHtml(conn.id) + '" data-sb-mirror="' + escapeHtml(conn.id) + '">' +
-      '<div class="sb-sec-id">' +
-        '<span class="sb-sec-id-name">' + sectionDotHtml(here) + '<span class="sb-name">' + escapeHtml(conn.label || '(unnamed)') + '</span></span>' +
-        '<span class="sb-pill-readonly">' + icon('lock', 11) + ' read-only mirror</span>' +
-        sectionRepoCell(conn) +
-      '</div>' +
-      renderMonitor({ label: 'Shared Brain mirror', lines, loud }) +
-      // A Pull refused for the token opens Replace token here too (v3.99.2).
-      renderReplaceToken(conn, card, false) +
-      '<div class="sb-sec-actions">' +
-        '<button type="button" class="btn btn-secondary" data-sb-action="pull"' + ((busy || mirrorBusy) ? ' disabled' : '') + '>' +
-          icon('refresh', 14) + ' ' + (card.acting === 'pull' ? 'Pulling…' : 'Pull updates') + '</button>' +
-        // The opener, beside Pull. A mirror strip has no Access token row, and
-        // for a read-only member with no contributing domain this strip is the
-        // only Shared Brain card on any domain page: without it a Cancel left
-        // the "use Replace token" sentence pointing at nothing (second audit).
-        (sbTokenPanelOpen(conn, card) ? '' : renderReplaceToken(conn, card, true)) +
-        (last ? renderSectionDoor('ghost') : '') +
-      '</div>' +
-    '</div>'
-  );
-}
 
 // v3.72.1 (F12): the app-wide ladder (shared/age.js formatAge — weeks after
 // 7 days, months after 5 weeks), not a hand-tuned second one that said
@@ -1218,53 +1061,18 @@ function sectionDomainFacts(slug) {
   let facts = null;
   if (fn && slug) { try { facts = fn(slug); } catch { facts = null; } }
   const slot = facts && Number.isInteger(facts.slot) ? facts.slot : null;
+  // v4.7.0: the display name, when the host gives one (the slug otherwise).
+  const name = facts && typeof facts.name === 'string' && facts.name ? facts.name : (slug || '');
   let pages = facts && Number.isFinite(facts.pages) ? facts.pages : null;
   // v3.72.1 (F7): a count this section re-read after its own pull beats the
   // host's list until the host re-mounts us (mountSharedSection clears it).
   const fresh = state.freshPages && slug ? state.freshPages[slug] : undefined;
   if (Number.isFinite(fresh)) pages = fresh;
-  return { slot, pages };
+  return { slot, pages, name };
 }
 
-/** The kit's identity dot for a domain (design rule 5) — '' when the host
- *  did not give a slot, never a guessed colour. */
-function sectionDotHtml(slug) {
-  const cls = identitySlotClass(sectionDomainFacts(slug).slot);
-  if (!cls) return '';
-  return '<span class="cur-sb-dot ' + cls + '" aria-hidden="true"></span>';
-}
 
-/** A monitor line for a time: the age in words with the app's `.fresh-dot`
- *  (rule 4), or `never` with NO dot — a dot on a time that never happened
- *  would be a reading of nothing. */
-function sectionAgeLine(key, iso, sub) {
-  const t = iso ? new Date(iso).getTime() : NaN;
-  const line = { key, value: 'never' };
-  if (Number.isFinite(t)) {
-    // The words ride in the (trusted) mark, inside a `data-age-at` span, so
-    // the shared ticker can keep them live; the monitor escapes `value`, so
-    // the value itself is left empty rather than duplicating the words.
-    line.value = '';
-    line.markHtml = '<span class="fresh-dot fresh-' + freshnessTier(Math.max(0, (Date.now() - t) / 1000)) +
-      '" aria-hidden="true"></span>' +
-      '<span class="sb-age"' + ageTickAttrs(iso) + '>' + escapeHtml(formatRelativeTime(iso, 'never')) + '</span>';
-  }
-  if (sub) line.sub = sub;
-  return line;
-}
 
-/** v3.72.1 (F9): the "pushed" line is the last push that WROTE a
- *  contribution (`last_contribution_at`). `last_push_at` is the scan
- *  watermark and advances on a push that sent nothing; a connection that
- *  predates the new field says it has no record rather than borrowing the
- *  watermark's time. */
-function sectionPushedLine(conn) {
-  if (conn && conn.last_contribution_at) return sectionAgeLine('pushed', conn.last_contribution_at);
-  if (conn && conn.last_push_at) {
-    return { key: 'pushed', value: 'not recorded', sub: 'last push run ' + formatRelativeTime(conn.last_push_at, 'never') };
-  }
-  return sectionAgeLine('pushed', null);
-}
 
 /** v3.72.1 (F10/F13): the pending reading. `pending_pages: null` = could not
  *  be counted — "unknown", never "up to date". `pending_retry_pages` is a
@@ -1316,197 +1124,620 @@ function sectionRepoCell(conn) {
   return '<span class="sb-card-repo mono">' + escapeHtml(label) + '</span>';
 }
 
-/** States A, B and E: Quick maintenance's empty anatomy — the sentence left,
- *  the door right, one tinted panel. `trusted` marks a sentence the caller
- *  has already escaped (B carries identity-dot markup). */
-function renderSectionEmpty(sentence, trusted) {
-  return renderStatusLine(sentence, renderSectionDoor('secondary'), { textIsHtml: !!trusted, alias: 'sb' });
-}
 
-/** One fold row — shared/section.js renderFoldRow (title left, one-line reading
- *  right, chevron), closed by default, held open across a render by
- *  `state.expandedSecRows`. `forceOpen` covers a row an ACTION opened (the
- *  revoke panel). */
-function sectionFoldRow(connId, key, title, reading, bodyHtml, forceOpen) {
-  const k = connId + ':' + key;
-  const open = state.expandedSecRows.has(k) || !!forceOpen;
-  return renderFoldRow({ key: k, label: title, meta: reading, open, bodyHtml, alias: 'sb' });
-}
 
 // v3.71.1: the one sentence the token-check ⓘ used to carry that is a
 // CONSEQUENCE, not an explanation — so it renders on the page, unfolded.
 const TOKEN_EXPIRY_NOTE = 'When the token expires, Push and Pull stop working, and GitHub sends no warning.';
 
-const TOKEN_CHECK_READING = Object.freeze({
-  ok: 'works', unknown: 'not conclusive', rejected: 'rejected', unreachable: 'check failed',
+// ═══════════════════════════════════════════════════════════════════════
+// THE DOMAIN PAGE'S SHARED BRAIN TAB (v4.7.0, CONTRACT-sharedbrain-v470)
+// ═══════════════════════════════════════════════════════════════════════
+//
+// What the section draws, for ONE domain, from the shared kit: an identity
+// row, ONE status sentence, the "Next steps" checklist for a new brain, then
+// one kit Row per task — What leaves this computer · Send · Get updates ·
+// Skipped pages · Access token · Leave — each with its confirm and its
+// outcome under it. Pro adds the figure strip, the members table and the
+// admin's tools (P5-D7). The words and decisions are
+// views/shared-brain/model.js's; the markup is views/shared-brain/page.js's.
+//
+// REPLACES the v3.64–v4.6 section body (renderSection, renderSectionConnection,
+// renderMirrorStrip, renderSectionEmpty, renderSectionDoor, sectionFoldRow,
+// sectionAgeLine, sectionPushedLine, tokenVerdictLoud, TOKEN_CHECK_READING):
+// the monitor block, the seven folds and the "fellow 3f9a…" Leave reading are
+// gone. The FULL VIEW (registerView('shared'), renderEnabled/renderCard) is
+// unchanged and still reachable from Pro's "Open the Shared Brain page".
+//
+// JOIN AND START ARE HERE NOW (P5-D8). The empty tab's Join with an invite…
+// opens the wizard IN PLACE, and when the install flag is off the SAME press
+// turns it on first (openSharedBrainFlow). That reverses D-G's "the section
+// renders no enable control": the install-level toggle is still not drawn
+// here — the press that asks to join is the consent to turn it on.
+//
+// NEVER-HIDE: every confirm, every outcome, the pages waiting and their price,
+// skipped pages, the token's verdict, a write already running, Leave's
+// consequences, the shown-once admin token, a revoke's outcome and the invite
+// error are drawn in BOTH modes. An admin confirm or result opened in Pro is
+// PINNED into Simple while it is open, running or has something to say, so
+// switching Pro off never hides one (scripts/test-shared-brain-behaviour.js).
+
+const SB_INVITED_KEY = 'curator-sb-invite-step:';
+/** The checklist's "Invite your group" mark, per connection, this computer only. */
+function invitedOnThisComputer(id) {
+  try { return typeof localStorage !== 'undefined' && localStorage.getItem(SB_INVITED_KEY + id) === '1'; } catch { return false; }
+}
+function markInvited(id) {
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(SB_INVITED_KEY + id, '1'); } catch { /* per-device convenience only */ }
+}
+
+/** A domain's display name (the slug when the host gives none). */
+function sbName(slug) { return sectionDomainFacts(slug).name || slug; }
+
+/** Display "cohort" as "group" in text the server or an older sentence wrote. */
+function groupWords(text) {
+  return String(text == null ? '' : text)
+    .replace(/\bcohorts\b/g, 'groups').replace(/\bCohorts\b/g, 'Groups')
+    .replace(/\bcohort\b/g, 'group').replace(/\bCohort\b/g, 'Group');
+}
+
+// ── Focus: a press never leaves focus on <body> ─────────────────────────
+// Every button on the tab carries `data-sb-key` ("<connId>:<what>"). The key
+// of the focused button is read before a paint replaces the host, and focus
+// goes back to the button with that key after it (or to the key a press asked
+// for). A paint that did not take focus from this tab never moves it.
+let sbFocusKey = null;
+let sbFocusWant = null;
+function sbKey(connId, what) { return String(connId || '') + ':' + what; }
+function activeSbKey() {
+  if (typeof document === 'undefined' || !hostCtx.el) return null;
+  const a = document.activeElement;
+  if (!a || a === document.body || typeof hostCtx.el.contains !== 'function' || !hostCtx.el.contains(a)) return null;
+  return typeof a.getAttribute === 'function' ? a.getAttribute('data-sb-key') : null;
+}
+function restoreSbFocus() {
+  const want = sbFocusWant || sbFocusKey;
+  sbFocusWant = null;
+  sbFocusKey = null;
+  if (!want || typeof document === 'undefined' || !hostCtx.el) return;
+  const a = document.activeElement;
+  // Focus is already on a control (preserveMainScroll's id restore, or the
+  // user moved on): never take it.
+  if (a && a !== document.body && a !== document.documentElement) return;
+  const q = (sel) => { try { return hostCtx.el.querySelector(sel); } catch { return null; } };
+  const esc = (v) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, ''));
+  const conn = want.slice(0, want.lastIndexOf(':'));
+  const el = q('[data-sb-key="' + esc(want) + '"]')
+    || (conn ? q('.sb-card[data-conn-id="' + esc(conn) + '"] .kit-row-act') : null)
+    || q('#sbp-join') || q('.kit-row-act')
+    || document.getElementById('dmt-tab-shared');
+  if (el && typeof el.focus === 'function') { try { el.focus(); } catch { /* not focusable */ } }
+}
+
+/** Is the tab on screen (its panel not hidden)? A Pro read that calls GitHub
+ *  (the members) waits for it. */
+function sbPanelShown() {
+  const el = hostCtx.el;
+  if (!el || typeof el.closest !== 'function') return false;
+  return !el.closest('[hidden]');
+}
+
+/** GET /api/sharedbrain/estimate for one connection, once per pending count
+ *  (local and free: no network, no LLM — src/brain/sharedbrain-estimate.js). */
+function sbEstimate(conn) {
+  const { pending } = pendingReading(conn);
+  const key = pending === null ? 0 : pending;
+  const st = state;
+  const cur = st.estimates[conn.id];
+  if (cur && cur.key === key) return cur.value;
+  st.estimates[conn.id] = { key, value: 'loading' };
+  const token = myMountToken;
+  Promise.resolve().then(() => fetch('/api/sharedbrain/estimate?pages=' + encodeURIComponent(String(key))))
+    .then((res) => res.json().catch(() => ({})).then((body) => ({ res, body })))
+    .then(({ res, body }) => {
+      if (st !== state || !st.estimates[conn.id] || st.estimates[conn.id].key !== key) return;
+      st.estimates[conn.id] = { key, value: res.ok ? body : { error: plainError(errorFromResponse(res, body, 'Could not price a push.')) } };
+      if (isCurrentMount(token) && inSection()) render(token);
+    })
+    .catch((err) => {
+      if (st !== state || !st.estimates[conn.id] || st.estimates[conn.id].key !== key) return;
+      st.estimates[conn.id] = { key, value: { error: plainError(err) } };
+      if (isCurrentMount(token) && inSection()) render(token);
+    });
+  return 'loading';
+}
+
+/** Pro reads the members (GET /:id/members — one GitHub read) once the tab is
+ *  on screen; Simple never does. */
+function sbEnsureCohort(conn, card) {
+  if (!isPro() || card.cohort !== null || !sbPanelShown()) return;
+  const token = myMountToken;
+  Promise.resolve().then(() => {
+    if (isCurrentMount(token) && inSection() && card.cohort === null) loadCohortDetails(token, conn.id).catch(reportAsyncActionFailure);
+  });
+}
+
+/** The domain page calls this after each paint while the Shared Brain tab is
+ *  the one shown: Pro's members are read then, never for a hidden tab. */
+export function sharedSectionShown() {
+  if (!inSection() || state.loading || !isPro()) return;
+  const lens = sharedLensFor(state.connections, sectionDomain());
+  for (const c of lens.contributing.concat(lens.mirrors)) sbEnsureCohort(c, ensureCard(c.id));
+}
+
+/** Which row an outcome belongs under (card.lastAction → the row's key). */
+const SB_OUTCOME_ROW = Object.freeze({
+  push: 'send', pull: 'pull', unskip: 'skipped', leave: 'leave', 'token-check': 'token',
+  synthesize: 'synth', rotate: 'rotate', invite: 'invite',
+});
+const SB_OUTCOME_TITLE = Object.freeze({
+  push: ['Sent.', 'Send did not finish.'],
+  pull: ['Updates pulled.', 'Pull did not finish.'],
+  synthesize: ['Synthesis finished.', 'Synthesis did not finish.'],
+  unskip: ['Skipped pages re-queued.', 'Could not re-queue the skipped pages.'],
+  leave: ['Left.', 'Could not leave.'],
+  rotate: ['Admin token rotated.', 'The admin token was not rotated.'],
+  invite: ['Done.', 'Could not copy the invite token.'],
 });
 
-/**
- * C · A CONTRIBUTING DOMAIN'S CONNECTION (v3.65.3).
- *
- * The section's own body for one connection — NOT renderCard(), which the
- * full view keeps and four suites lift. The anatomy is the design's: an
- * identity line, ONE monitor for everything live (its `loud` entries for the
- * cost, the skips, a held write, a dead token and the last outcome — never
- * behind a chevron, v3.16.1), ONE action row with Push as the one primary
- * (sparkles: it spends), and fold rows for what a person opens occasionally.
- *
- * The root keeps `.sb-card[data-conn-id]`, because wireListeners,
- * revealInCard and updateRevokeGateUi all find a connection by it — every
- * button below is the SAME `data-sb-action` the full view uses, so there is
- * one mechanism behind two hosts, not a second.
- *
- * RUN SYNTHESIS ONLY WITH `has_admin_token` (D10). The route has no admin
- * gate (POST /:id/synthesize checks read_only only), so this is a statement
- * about who USUALLY runs it, not a permission — the full view keeps the
- * button for every write member and says so in its confirm.
- */
-// The stored-token verdict's monitor lines: the verdict, then its support
-// line (detail and catalogue code, through net.js) as a quiet line below it.
-// Only a failed check is loud; a passing one lives in the Admin section.
-function tokenVerdictLoud(verdict) {
-  if (!verdict || (verdict.kind !== 'rejected' && verdict.kind !== 'unreachable')) return [];
-  const out = [{ tone: verdict.kind === 'rejected' ? 'danger' : 'warn', text: verdict.message }];
-  const support = supportLineText(verdict.detail, verdict.code);
-  if (support) out.push({ tone: 'quiet', text: support });
-  return out;
+/** The card's last message as a kit notice (or a working line while running). */
+function sbOutcomeHtml(card) {
+  if (!card.message) return '';
+  const text = groupWords(card.message);
+  if (card.acting) {
+    return '<p class="sbp-quiet sbp-working" role="status">' + statusChip('working') + ' ' + escapeHtml(text) + '</p>';
+  }
+  const titles = SB_OUTCOME_TITLE[card.lastAction] || ['Done.', 'That did not finish.'];
+  return notice({ tone: card.error ? 'error' : 'info', title: card.error ? titles[1] : titles[0], line: text })
+    + (card.error ? errorDetailHtml(card.message) : '');
 }
 
-function renderSectionConnection(conn, last) {
+/** One action, as kit-row attrs: data-sb-action + its focus key, and
+ *  aria-disabled (focus stays on it) while it cannot run. */
+function sbAct(connId, action, disabled) {
+  const a = { 'data-sb-action': action, 'data-sb-key': sbKey(connId, action) };
+  if (disabled) a['aria-disabled'] = 'true';
+  return a;
+}
+
+function sbConfirm(connId, o) {
+  return SBP.confirmHtml({
+    question: o.question, line: o.line, extraHtml: o.extraHtml || '', danger: !!o.danger,
+    go: { label: o.go, attrs: sbAct(connId, o.goAction, o.busy) },
+    cancel: { label: 'Cancel', attrs: sbAct(connId, o.cancelAction, false) },
+  });
+}
+
+/** The rotate confirm (proof of possession: the CURRENT token, typed into a
+ *  password field the existing onRotateAdminToken reads by id). */
+function sbRotateConfirm(conn, card, busy) {
+  const id = String(conn.id || '');
+  return sbConfirm(id, {
+    question: 'Rotate the admin token?',
+    line: 'The current token stops working at once, everywhere you stored it. The new one is shown once — have your password manager open.',
+    extraHtml: '<input type="password" class="sbp-input" id="sb-rotate-token-' + escapeHtml(id) + '" aria-label="The current admin token" '
+      + 'placeholder="sbat_… (the current token)" autocomplete="off" spellcheck="false">'
+      + '<p class="sbp-quiet">Read it from your password manager. A lost admin token can’t be reissued for this connection.</p>',
+    go: card.acting === 'rotate' ? 'Rotating…' : 'Rotate token', goAction: 'rotate-confirm', cancelAction: 'rotate-cancel', busy,
+  });
+}
+
+/** Pro's invite row body (and the helper's): the token, its caution, Copy. */
+function sbInviteBody(conn, card) {
+  if (!card.inviteOpen) return '';
+  const aff = inviteAffordance(conn, card);
+  if (card.inviteError) {
+    return notice({ tone: 'error', title: 'The invite token could not be made.', line: groupWords(card.inviteError) }) + errorDetailHtml(card.inviteError);
+  }
+  if (card.inviteLoading || !card.inviteToken) return '<p class="sbp-quiet" aria-busy="true">Getting the invite token…</p>';
+  return (aff.cautionTerms
+    ? notice({ tone: 'attention', title: 'This invite uses the default terms.', line: 'This connection was set up before the terms were recorded, so the token says contributors keep copyright. If this brain runs on the organisation-owns terms, share your original token instead.' })
+    : '')
+    + '<code class="sbp-code" aria-label="Invite token">' + escapeHtml(card.inviteToken) + '</code>'
+    + '<div class="sbp-acts">' + SBP.btn('Copy invite token', sbAct(conn.id, 'invite-copy', false)) + '</div>';
+}
+
+/** One connection's block model. `kind` 'contributing' | 'mirror'. */
+function sbBlock(conn, kind, pro) {
   const card = ensureCard(conn.id);
+  const id = conn.id;
   const busy = !!card.acting;
   const readOnly = conn.read_only === true;
-  const mirrorDomain = mirrorDomainFor(conn);
-  const pushBusyDomain = !busy ? domainsForAction(conn, 'push').find((d) => isDomainWriteBusy(d)) : null;
-  const mirrorBusy = !busy && !!mirrorDomain && isDomainWriteBusy(mirrorDomain);
-  const pushDisabled = busy || !!pushBusyDomain;
-  const pullSynthDisabled = busy || mirrorBusy;
-  const { pending, retry } = pendingReading(conn);
+  const onMirror = kind === 'mirror';
+  const mirror = mirrorDomainFor(conn);
+  const mirrorPages = mirror ? sectionDomainFacts(mirror).pages : null;
+  const role = SBM.roleOf(conn);
+  const isAdmin = role === 'admin';
+  const pushBusyDomain = !busy && !readOnly ? domainsForAction(conn, 'push').find((d) => isDomainWriteBusy(d)) : null;
+  const mirrorBusy = !busy && !!mirror && isDomainWriteBusy(mirror);
+  const { pending } = pendingReading(conn);
   const skips = Array.isArray(conn.permanent_skip) ? conn.permanent_skip.filter((p) => typeof p === 'string') : [];
-  const locals = Array.isArray(conn.local_domains) ? conn.local_domains.filter((d) => typeof d === 'string' && d) : [];
-  const isAdmin = conn.has_admin_token === true;
-  const role = isAdmin ? 'admin' : (readOnly ? 'read-only member' : 'contributor');
-  const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+  const est = (!readOnly || isAdmin) ? sbEstimate(conn) : null;
+  const dotSlug = onMirror ? sectionDomain() : (mirror || '');
+  const aff = adminAffordances(conn, card);
+  const github = tokenCheckApplies(conn);
 
-  const lines = [
-    sectionPushedLine(conn),
-    sectionAgeLine('pulled', conn.last_pull_at),
-    sectionAgeLine('synthesis', conn.last_synthesis_at, 'run by the cohort admin'),
-  ];
-  if (!readOnly) {
-    lines.push(pending === null
-      ? { key: 'pending', value: 'unknown', sub: 'could not be counted', tone: 'warn' }
-      : { key: 'pending', value: plural(pending, 'page'),
-          sub: 'ready to push' + (retry > 0 ? ' · ' + retry + ' of them automatic retr' + (retry === 1 ? 'y' : 'ies') : ''),
-          ...(pending > 0 ? { tone: 'warn' } : {}) });
-  }
-  if (mirrorDomain) lines.push({ key: 'mirror', value: mirrorDomain, markHtml: sectionDotHtml(mirrorDomain) });
-  lines.push({
-    key: 'contributes',
-    value: locals.length ? locals.join(', ') : '(none)',
-    markHtml: locals.length === 1 ? sectionDotHtml(locals[0]) : '',
-  });
-
-  // ── LOUD: always rendered, never folded (v3.16.1) ─────────────────────
-  const loud = [];
-  if (!readOnly && pending > 0) {
-    loud.push({ tone: 'warn', text: plural(pending, 'page') + ' ready to push — Push summarises each with your AI provider, ' +
-      'which spends API credits; there is no cost estimate yet.' });
-  }
-  if (skips.length) {
-    loud.push({ tone: 'warn', text: plural(skips.length, 'page') + ' skipped after repeated failures.',
-      strongText: 'Retry them from Skipped pages below.' });
-  }
+  const notices = [];
   const blocked = [];
-  if (pushBusyDomain && !readOnly) blocked.push(pushBusyDomain);
-  if (mirrorBusy) blocked.push(mirrorDomain);
+  if (pushBusyDomain) blocked.push(pushBusyDomain);
+  if (mirrorBusy) blocked.push(mirror);
   if (blocked.length) {
-    loud.push({ tone: 'warn', text: 'Another write is already running for ' + blocked.join(' and ') +
-      '. The buttons below come back on their own when it finishes.' });
+    notices.push(notice({ tone: 'attention', title: 'Another write is already running.',
+      line: 'It is writing ' + SBM.listWords(blocked) + '. Send and Pull come back on their own when it finishes.' }));
   }
   const verdict = card.tokenCheck;
-  loud.push(...tokenVerdictLoud(verdict));
-  if (card.message) loud.push(...loudWithDetail({ tone: card.error ? 'danger' : 'quiet', text: card.message }));
+  if (verdict && (verdict.kind === 'rejected' || verdict.kind === 'unreachable')) {
+    notices.push(notice({ tone: verdict.kind === 'rejected' ? 'error' : 'attention',
+      title: verdict.kind === 'rejected' ? 'GitHub rejected the stored token.' : 'The token check could not run.',
+      line: groupWords(verdict.message) }) + renderErrorDetail(verdict.detail, verdict.code));
+  }
 
-  // ── ONE ACTION ROW ────────────────────────────────────────────────────
-  let actions = '';
-  if (!readOnly) {
-    actions += card.pushConfirmOpen
-      ? renderPushConfirm(conn, pushDisabled)
-      : '<button type="button" class="btn btn-ai" data-sb-action="push-open"' + (pushDisabled ? ' disabled' : '') + '>' +
-          icon('sparkles', 14) + ' ' + (card.acting === 'push' ? 'Pushing…' : 'Push contributions') + '</button>';
+  // ── The rows (Simple; Pro draws the same) ────────────────────────────
+  const rows = [];
+  const drawn = new Set();
+  const under = (key) => (card.message && SB_OUTCOME_ROW[card.lastAction] === key ? sbOutcomeHtml(card) : '');
+  if (!onMirror && !readOnly) {
+    const w = SBM.whatLeaves(conn, sbName);
+    rows.push({ key: 'leaves', title: w.title, meta: w.meta, lineHtml: escapeHtml(w.line) });
+    const sr = SBM.sendRow(conn, est, card.acting);
+    rows.push({
+      key: 'send', title: sr.title, meta: sr.meta,
+      status: pending > 0 ? statusChip('needs-you', { count: pending, label: 'to send' }) : '',
+      lineHtml: pending > 0 || pending === null ? escapeHtml(SBM.pushCostLine(est, pending)) : '',
+      action: { label: sr.action, attrs: sbAct(id, 'push-open', busy || !!pushBusyDomain) },
+      underHtml: (card.pushConfirmOpen
+        ? sbConfirm(id, { ...SBM.pushConfirmWords({ conn, estimate: est, nameOf: sbName }), go: 'Send', goAction: 'push-confirm', cancelAction: 'push-cancel', busy: busy || !!pushBusyDomain })
+        : '') + under('send'),
+    });
+    drawn.add('send');
   }
-  actions += '<button type="button" class="btn btn-secondary" data-sb-action="pull"' + (pullSynthDisabled ? ' disabled' : '') + '>' +
-    icon('refresh', 14) + ' ' + (card.acting === 'pull' ? 'Pulling…' : 'Pull updates') + '</button>';
-  if (!readOnly && isAdmin) {
-    actions += card.synthesizeConfirmOpen
-      ? renderSynthesizeConfirm(pullSynthDisabled)
-      : '<button type="button" class="btn btn-ai" data-sb-action="synthesize-open"' + (pullSynthDisabled ? ' disabled' : '') + '>' +
-          icon('sparkles', 14) + ' ' + (card.acting === 'synthesize' ? 'Synthesizing…' : 'Run synthesis') + '</button>';
+  const pr = SBM.pullRow(conn, mirror, mirrorPages, card.acting);
+  rows.push({ key: 'pull', title: pr.title, meta: pr.meta, action: { label: pr.action, attrs: sbAct(id, 'pull', busy || mirrorBusy) }, underHtml: under('pull') });
+  drawn.add('pull');
+  const sk = SBM.skippedRow(skips);
+  if (sk) {
+    rows.push({ key: 'skipped', title: sk.title, meta: sk.meta, status: statusChip('needs-you'),
+      action: { label: card.acting === 'unskip' ? 'Re-queuing…' : sk.action, attrs: sbAct(id, 'unskip', busy) }, underHtml: under('skipped') });
+    drawn.add('skipped');
   }
-  if (last) actions += renderSectionDoor('ghost');
+  if (github) {
+    const tr = SBM.tokenRow(verdict, card.tokenChecking);
+    const verdictLine = verdict && (verdict.kind === 'ok' || verdict.kind === 'unknown') ? ' ' + escapeHtml(groupWords(verdict.message)) : '';
+    const why = explainerMark('sb-tab-token-info-' + id, 'shared.token-check');
+    rows.push({
+      key: 'token', title: tr.title, meta: tr.meta,
+      status: verdict && verdict.kind === 'rejected' ? statusChip('error') : (verdict && verdict.kind === 'ok' ? statusChip('ready') : ''),
+      action: { label: tr.action, attrs: sbAct(id, 'token-check', !!card.tokenChecking) },
+      lineHtml: escapeHtml(TOKEN_EXPIRY_NOTE) + verdictLine + ' ' + why.btn,
+      underHtml: why.panel + renderReplaceToken(conn, card, false)
+        + (sbTokenPanelOpen(conn, card) ? '' : '<div class="sbp-acts">' + SBP.btn('Replace token', sbAct(id, 'token-replace-open', false)) + '</div>'),
+    });
+    drawn.add('token');
+  }
+  const lr = SBM.leaveRow();
+  rows.push({
+    key: 'leave', title: lr.title, meta: lr.meta, action: { label: lr.action, attrs: sbAct(id, 'leave-open', busy) },
+    underHtml: (card.leaveConfirmOpen
+      ? sbConfirm(id, {
+        question: 'Leave ' + (conn.label || 'this Shared Brain') + '?',
+        line: SBM.leaveConfirmWords(mirror),
+        extraHtml: leaveConsequences(conn) ? '<p class="sbp-line sbp-strong">' + leaveConsequences(conn).trim() + '</p>' : '',
+        go: card.acting === 'leave' ? 'Leaving…' : 'Leave', goAction: 'leave-confirm', cancelAction: 'leave-cancel', busy, danger: true,
+      })
+      : '') + under('leave'),
+  });
+  drawn.add('leave');
 
-  // ── FOLD ROWS ─────────────────────────────────────────────────────────
-  let rows = '';
-  if (tokenCheckApplies(conn)) {
-    const why = explainerMark('sb-sec-token-info-' + conn.id, 'shared.token-check');
-    // THE CONSEQUENCE IS ON THE PAGE, not in the ⓘ (v3.16.1; v3.71.1 moved it
-    // out): an expired token stops Push and Pull with no word from GitHub.
-    // It is in the row's own reading while the token is unchecked — so it is
-    // visible on the closed row — and beside Check now once the row is open.
-    rows += sectionFoldRow(conn.id, 'token', 'Access token',
-      card.tokenChecking ? 'checking…' : (verdict ? (TOKEN_CHECK_READING[verdict.kind] || 'checked') : 'not checked · expires without notice'),
-      '<div class="sb-sec-row-line">' +
-        '<button type="button" class="btn btn-secondary" data-sb-action="token-check"' + (card.tokenChecking ? ' disabled' : '') + '>' +
-          (card.tokenChecking ? 'Checking…' : 'Check now') + '</button>' +
-        (sbTokenPanelOpen(conn, card) ? '' : renderReplaceToken(conn, card, true)) + why.btn +
-      '</div>' + why.panel +
-      '<p class="sb-sec-line sb-token-expiry-note">' + escapeHtml(TOKEN_EXPIRY_NOTE) + '</p>' +
-      (verdict
-        ? '<p class="sb-token-check-verdict sb-token-check-' + escapeHtml(verdict.kind) + '">' + escapeHtml(verdict.message) + '</p>'
-        : ''));
-  }
-  rows += sectionFoldRow(conn.id, 'cohort', 'Cohort & sharing',
-    conn.data_handling_terms === 'organisational' ? 'organisation owns output' : 'you keep copyright',
-    renderCohortBody(conn, card));
-  if (skips.length) {
-    rows += sectionFoldRow(conn.id, 'skips', 'Skipped pages', plural(skips.length, 'page'),
-      '<ul class="sb-card-skips-list">' + skips.map((p) => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul>' +
-      '<div class="sb-sec-row-line"><button type="button" class="btn btn-secondary" data-sb-action="unskip"' + (busy ? ' disabled' : '') + '>' +
-        (card.acting === 'unskip' ? 'Re-queuing…' : 'Retry these pages on next push') + '</button></div>');
-  }
-  if (isAdmin) {
-    const aff = adminAffordances(conn, card);
-    if (aff.show) {
-      rows += sectionFoldRow(conn.id, 'admin', 'Admin controls', 'admin token held here',
-        renderAdminBody(conn, card, aff, busy, mirrorBusy),
-        state.expandedAdmin.has(conn.id) || card.revokeOpen || !!card.shownAdminToken);
+  // ── The admin's tools: Pro's card; PINNED into Simple while one is open,
+  //    running or has something to say (never-hide). ──────────────────────
+  const adminItems = [];
+  if (isAdmin && !readOnly && !onMirror) {
+    const synthOpen = card.synthesizeConfirmOpen || card.acting === 'synthesize' || (card.message && card.lastAction === 'synthesize');
+    if (pro || synthOpen) {
+      adminItems.push({
+        key: 'synth', title: 'Run synthesis',
+        meta: SBM.lastSynthesisMeta(conn),
+        lineHtml: escapeHtml(SBM.synthCostWords(est)),
+        action: { label: card.acting === 'synthesize' ? 'Synthesizing…' : 'Run synthesis…', attrs: sbAct(id, 'synthesize-open', busy || mirrorBusy) },
+        underHtml: (card.synthesizeConfirmOpen
+          ? sbConfirm(id, { question: 'Run a synthesis now?', line: 'It merges every pending contribution into the shared wiki. ' + SBM.synthCostWords(est) + ' Nothing has been written yet.',
+            go: 'Run synthesis', goAction: 'synthesize-confirm', cancelAction: 'synthesize-cancel', busy: busy || mirrorBusy })
+          : '') + under('synth'),
+      });
+      drawn.add('synth');
+    }
+    const invite = inviteAffordance(conn, card);
+    const inviteLoud = card.inviteOpen && !!card.inviteError;
+    if (invite.show && (pro || inviteLoud)) {
+      adminItems.push({
+        key: 'invite', title: 'Invite token', meta: 'Carries the repository, branch and terms — no password',
+        action: card.inviteOpen
+          ? { label: 'Hide', attrs: sbAct(id, 'invite-hide', false) }
+          : { label: card.inviteLoading ? 'Working…' : 'Show invite token', attrs: sbAct(id, 'invite-show', busy) },
+        underHtml: sbInviteBody(conn, card) + under('invite'),
+      });
+      drawn.add('invite');
+    }
+    const rotOpen = card.rotateConfirmOpen || card.acting === 'rotate' || (card.message && card.lastAction === 'rotate');
+    if (aff.showRotate && (pro || rotOpen)) {
+      adminItems.push({
+        key: 'rotate', title: 'Admin token', meta: 'Authorises removing a member. Rotate it if it leaked.',
+        action: { label: 'Rotate admin token…', attrs: sbAct(id, 'rotate-open', busy || !!card.rotateConfirmOpen) },
+        underHtml: (card.rotateConfirmOpen ? sbRotateConfirm(conn, card, busy) : '') + under('rotate'),
+      });
+      drawn.add('rotate');
     }
   }
-  rows += sectionFoldRow(conn.id, 'leave', 'Leave this Shared Brain', 'fellow ' + (conn.fellow_id || '').slice(0, 8) + '…',
-    '<p class="sb-sec-line">Your local wiki files stay exactly as they are, including the read-only ' +
-      (mirrorDomain ? '<span class="sb-name">' + escapeHtml(mirrorDomain) + '</span> mirror' : 'mirror domain') +
-      ' — only the sync connection is removed from this machine. This does not remove you as a GitHub collaborator ' +
-      'on the repo; ask the admin for that. You can rejoin any time with a new invite token.' + leaveConsequences(conn) + '</p>' +
-    '<div class="sb-sec-row-line"><button type="button" class="btn btn-secondary" data-sb-action="leave-confirm"' + (busy ? ' disabled' : '') + '>' +
-      (card.acting === 'leave' ? 'Leaving…' : 'Leave') + '</button></div>');
+  // An outcome whose row this mode does not draw goes to the top: never hidden.
+  if (card.message && !drawn.has(SB_OUTCOME_ROW[card.lastAction])) notices.push(sbOutcomeHtml(card));
+  // The invite error, when neither the helper nor Pro's row is drawn.
+  if (card.inviteOpen && card.inviteError && !drawn.has('invite') && !card.inviteHelperOpen) {
+    notices.push(notice({ tone: 'error', title: 'The invite token could not be made.', line: groupWords(card.inviteError) }) + errorDetailHtml(card.inviteError));
+  }
 
-  return (
-    '<div class="sb-card sb-sec-conn" data-conn-id="' + escapeHtml(conn.id) + '">' +
-      '<div class="sb-sec-id">' +
-        '<span class="sb-sec-id-name">' + (mirrorDomain ? sectionDotHtml(mirrorDomain) : '') +
-          '<span class="sb-name">' + escapeHtml(conn.label || '(unnamed)') + '</span></span>' +
-        '<span class="sb-sec-role' + (readOnly ? ' sb-pill-readonly' : '') + '">' + escapeHtml(role) + '</span>' +
-        sectionRepoCell(conn) +
-      '</div>' +
-      renderMonitor({ label: 'Shared Brain connection', lines, loud }) +
-      // Replace token, OPEN right under a rejection — never behind a chevron.
-      renderReplaceToken(conn, card, false) +
-      '<div class="sb-sec-actions">' + actions + '</div>' +
-      renderFoldRows(rows, { alias: 'sb' }) +
-    '</div>'
-  );
+  // ── The revoke panel and its outcome ────────────────────────────────
+  const revokeOpen = aff.showRevoke && card.revokeOpen;
+  const revokePanel = revokeOpen
+    ? '<section class="sbp-frame" aria-label="Remove a member">'
+      + '<header class="sbp-card-head"><h3 class="sbp-h">Remove a member — irreversible</h3>'
+        + SBP.btn('Close', sbAct(id, 'revoke-close', card.acting === 'revoke'), 'ghost') + '</header>'
+      + '<p class="sbp-quiet">GDPR Article 17: erases this member’s submissions and every shared page carrying them, then rebuilds the shared wiki from everyone else. It cannot be undone.</p>'
+      + renderRevokePanel(conn, card, busy, mirrorBusy) + '</section>'
+    : '';
+
+  const checklist = onMirror ? null : SBM.nextSteps({
+    conn, pro,
+    invited: invitedOnThisComputer(id),
+    members: card.cohort && Array.isArray(card.cohort.members) ? card.cohort.members.length : null,
+  });
+  const b = {
+    id, kind,
+    name: conn.label || '(unnamed)',
+    dotClass: identitySlotClass(sectionDomainFacts(dotSlug).slot),
+    roleWords: SBM.ROLE_WORDS[role],
+    toSend: onMirror || readOnly ? 0 : pending,
+    readOnly, onMirror,
+    repo: SBM.repoOf(conn),
+    sentence: SBM.statusSentence({ conn, mirrorPages, onMirror }),
+    shownTokenHtml: card.shownAdminToken ? SBP.shownTokenHtml({ value: card.shownAdminToken, brain: conn.label }) : '',
+    revokeOutcomeHtml: card.revokeOutcome ? renderRevokeOutcomeHtml(card.revokeOutcome) : '',
+    notices,
+    steps: checklist ? checklist.map((s) => (s.action ? { ...s, action: { label: s.action.label, attrs: { ...s.action.attrs, 'data-sb-key': sbKey(id, 'step-' + s.key) } } } : s)) : null,
+    inviteHelperHtml: card.inviteHelperOpen && isAdmin
+      ? SBP.inviteHelperHtml(SBM.inviteHelp(conn), {
+        connId: id, inviteToken: card.inviteToken, inviteLoading: !!card.inviteLoading,
+        inviteError: card.inviteError ? groupWords(card.inviteError) : '', inviteDetailHtml: card.inviteError ? errorDetailHtml(card.inviteError) : '',
+        keyCopy: sbKey(id, 'helper-copy'), keyClose: sbKey(id, 'helper-close'),
+      })
+      : '',
+    rows: rows.concat(pro ? [] : adminItems),
+    adminSimpleLine: isAdmin && !onMirror ? SBM.ADMIN_SIMPLE_LINE : '',
+  };
+  if (!pro) {
+    // A revoke opened in Pro stays on screen with Pro off (its typed confirm
+    // and its outcome are never-hide).
+    if (revokePanel) b.notices.push(revokePanel);
+    return b;
+  }
+  sbEnsureCohort(conn, card);
+  const c = card.cohort;
+  const members = c && typeof c === 'object' && Array.isArray(c.members) ? c.members : null;
+  b.pro = {
+    tilesHtml: SBP.tilesHtml(SBM.figureTiles({ conn, cohort: c, mirrorPages }), 'sbp-ov-' + String(id).replace(/[^A-Za-z0-9_-]/g, '')),
+    membersHtml: SBP.membersHtml({
+      connId: id,
+      state: c === null || c === 'loading' ? 'loading' : (c && c.error ? 'error' : 'ready'),
+      error: c && c.error ? groupWords(c.error) : '',
+      detailHtml: c && c.error ? errorDetailHtml(c.error) : '',
+      rows: members ? SBM.memberRows(members, c.selfFellowId) : [],
+      revoke: aff.showRevoke,
+      panelHtml: revokePanel,
+    }),
+    adminHtml: adminItems.length ? SBP.adminCardHtml(adminItems) : '',
+  };
+  return b;
 }
+
+/** The whole tab (what hostSetMain writes into the domain page's host). */
+function renderSharedTab() {
+  sbFocusKey = activeSbKey();
+  const pro = isPro();
+  const m = { pro, blocks: [] };
+  if (state.leftOutcome) {
+    m.outcomeHtml = notice({ tone: 'info', title: 'You left ' + state.leftOutcome.label + '.',
+      line: 'Your wiki files stayed as they were; only the connection was removed from this computer.' });
+  }
+  const words = SBM.emptyWords({ enabled: state.enabled });
+  m.words = SBM.emptyWords({ enabled: true });
+  const flowErr = state.flowError
+    ? notice({ tone: 'error', title: 'Shared Brain could not be turned on.', line: state.flowError }) + errorDetailHtml(state.flowError)
+    : '';
+  if (state.loading) {
+    m.state = 'loading';
+    m.loadingHtml = gatedLoader(loadGate, 'Loading Shared Brain status…') || ' ';
+  } else if (state.flagError) {
+    m.state = 'flag-error';
+    m.errorHtml = notice({ tone: 'error', title: 'Could not tell whether Shared Brain is on.', line: state.flagError,
+      actions: [{ label: 'Try again', attrs: { 'data-sb-act': 'retry-all', 'data-sb-key': ':retry-all' } }] }) + errorDetailHtml(state.flagError);
+  } else if (!state.enabled) {
+    m.state = 'empty';
+    m.emptyWords = words;
+    m.emptyOpts = { busy: !!state.flagFlow, error: flowErr };
+  } else if (state.listError) {
+    m.state = 'list-error';
+    m.errorHtml = notice({ tone: 'error', title: 'Could not load your Shared Brain connections.', line: state.listError,
+      actions: [{ label: 'Try again', attrs: { 'data-sb-act': 'retry-list', 'data-sb-key': ':retry-list' } }] }) + errorDetailHtml(state.listError);
+  } else {
+    const slug = sectionDomain();
+    const lens = sharedLensFor(state.connections, slug);
+    if (lens.kind === 'none') {
+      if (slug.startsWith('shared-')) {
+        m.state = 'orphan';
+        m.orphanHtml = notice({ tone: 'attention', title: 'This mirror has no connection on this install.',
+          line: 'Pull can’t refresh it. Join the brain again to resume, or delete this domain.',
+          actions: [{ label: 'Join with an invite…', attrs: { 'data-sb-act': 'join', 'data-sb-key': ':join' } }] }) + flowErr;
+      } else {
+        m.state = 'empty';
+        m.emptyWords = words;
+        const drawnDomains = [];
+        for (const c of state.connections) for (const d of SBM.localsOf(c)) if (!drawnDomains.includes(d)) drawnDomains.push(d);
+        m.emptyOpts = {
+          busy: !!state.flagFlow, error: flowErr,
+          drawnLine: drawnDomains.length
+            ? 'Your Shared Brain' + (state.connections.length === 1 ? '' : 's') + ' draw' + (state.connections.length === 1 ? 's' : '') + ' on ' + SBM.listWords(drawnDomains.map(sbName))
+              + '. A connection’s domains are fixed when you join.'
+            : '',
+        };
+      }
+    } else {
+      m.state = 'ready';
+      for (const c of lens.contributing) m.blocks.push(sbBlock(c, 'contributing', pro));
+      for (const c of lens.mirrors) m.blocks.push(sbBlock(c, 'mirror', pro));
+      if (flowErr) m.outcomeHtml = (m.outcomeHtml || '') + flowErr;
+    }
+    m.brains = state.connections.map((c) => {
+      const p = pendingReading(c).pending;
+      const role = SBM.ROLE_WORDS[SBM.roleOf(c)];
+      return {
+        id: c.id, name: c.label || '(unnamed)',
+        meta: role + (SBM.localsOf(c).length ? ' · ' + SBM.listWords(SBM.localsOf(c).map(sbName)) : ''),
+        status: c.read_only ? '' : (p > 0 ? statusChip('needs-you', { count: p, label: 'to send' }) : (p === 0 ? statusChip('ready') : statusChip('unknown'))),
+      };
+    });
+  }
+  return SBP.sharedTabHtml(m);
+}
+
+/**
+ * Join or Start, from the tab or the domain page's "···" (P5-D8): opens the
+ * wizard IN PLACE. With the install flag off, the same press turns it on
+ * first (POST /enable-flag) and then opens the wizard; a refusal is said on
+ * the tab. The wizard pre-ticks this domain (its D16 option).
+ */
+export function openSharedBrainFlow(kind) {
+  const mode = kind === 'create' ? 'create' : 'join';
+  const token = myMountToken;
+  const open = () => openSharedBrainWizard(mode, {
+    domain: sectionDomain() || undefined,
+    onSaved: () => { if (isCurrentMount(token)) refreshConnections(token).catch(reportAsyncActionFailure); },
+  });
+  if (!inSection()) { open(); return Promise.resolve(); }
+  state.leftOutcome = null;
+  if (state.enabled && !state.flagError) { open(); return Promise.resolve(); }
+  if (state.flagFlow) return Promise.resolve();
+  const st = state;
+  st.flagFlow = mode;
+  st.flowError = null;
+  render(token);
+  return fetch('/api/sharedbrain/enable-flag', { method: 'POST' })
+    .then((res) => res.json().catch(() => ({})).then((body) => ({ res, body })))
+    .then(async ({ res, body }) => {
+      if (!res.ok || body.enabled !== true) throw errorFromResponse(res, body, 'Could not turn Shared Brain on.');
+      if (st !== state) return;
+      st.enabled = true;
+      st.flagError = null;
+      st.flagFlow = null;
+      await loadConnections(token);
+      if (isCurrentMount(token)) render(token);
+      open();
+    })
+    .catch((err) => {
+      if (st !== state) return;
+      st.flagFlow = null;
+      st.flowError = plainError(err);
+      if (isCurrentMount(token)) render(token);
+    });
+}
+
+/** The tab's own presses (`data-sb-act`): Join, Start, the checklist's
+ *  invite helper, Turn on Pro, a member's Revoke…, the retries. */
+function onTabAct(token, connId, act, el) {
+  const card = connId ? ensureCard(connId) : null;
+  switch (act) {
+    case 'join': openSharedBrainFlow('join'); return;
+    case 'start': openSharedBrainFlow('create'); return;
+    case 'retry-all': loadAll(token).catch(reportAsyncActionFailure); return;
+    case 'retry-list': refreshConnections(token).catch(reportAsyncActionFailure); return;
+    case 'pro-on':
+      setPro(true);
+      sbFocusWant = null;
+      try { const t = document.getElementById('dmt-tab-shared'); if (t) t.focus(); } catch { /* not focusable */ }
+      return;
+    case 'invite-helper':
+      if (!card) return;
+      card.inviteHelperOpen = true;
+      markInvited(connId);
+      sbFocusWant = sbKey(connId, 'helper-copy');
+      // The token is derived locally (POST /generate-invite encodes the
+      // connection's own metadata), so it is ready by the time it is copied.
+      if (!card.inviteToken) { onShowInvite(token, connId).catch(reportAsyncActionFailure); }
+      render(token);
+      return;
+    case 'invite-helper-close':
+      if (!card) return;
+      card.inviteHelperOpen = false;
+      sbFocusWant = sbKey(connId, 'step-invite');
+      render(token);
+      return;
+    case 'invite-copy':
+      if (!card) return;
+      markInvited(connId);
+      card.lastAction = 'invite';
+      if (card.inviteToken) copyInviteToken(token, connId);
+      else onShowInvite(token, connId).then(() => { if (card.inviteToken) copyInviteToken(token, connId); }).catch(reportAsyncActionFailure);
+      return;
+    case 'members-retry':
+      if (!card) return;
+      card.cohort = null;
+      loadCohortDetails(token, connId).catch(reportAsyncActionFailure);
+      return;
+    case 'revoke-member': {
+      if (!card) return;
+      const fid = el && el.getAttribute ? el.getAttribute('data-sb-revoke-member') : '';
+      card.revokeOpen = true;
+      card.revokeOutcome = null;
+      state.expandedAdmin.add(connId);
+      selectRevokeMember(card, fid);
+      render(token);
+      if (card.revokeMembers === null) loadRevokeMembers(token, connId).catch(reportAsyncActionFailure);
+      try { const t = document.getElementById('sb-revoke-token-' + connId); if (t) t.focus(); } catch { /* not there yet */ }
+      return;
+    }
+    default: return;
+  }
+}
+
+/** Which task a press belongs to (where its outcome is drawn). */
+function sbLastActionOf(action) {
+  const a = String(action || '');
+  if (a === 'token-check') return 'token-check';
+  if (a === 'token-copy') return 'rotate';
+  // Opening or closing a confirm is not a task: the last outcome stays where it is.
+  if (/-(open|cancel|hide|close)$/.test(a)) return null;
+  const head = a.split('-')[0];
+  return ['push', 'pull', 'synthesize', 'unskip', 'leave', 'rotate', 'invite'].includes(head) ? head : null;
+}
+
+/** What a press on a row's action asks the next paint to focus. */
+function sbFocusAfter(connId, action) {
+  const map = {
+    'push-open': 'push-cancel', 'push-cancel': 'push-open', 'push-confirm': 'push-open',
+    'synthesize-open': 'synthesize-cancel', 'synthesize-cancel': 'synthesize-open', 'synthesize-confirm': 'synthesize-open',
+    'leave-open': 'leave-cancel', 'leave-cancel': 'leave-open', 'leave-confirm': 'leave-open',
+    'rotate-cancel': 'rotate-open', 'invite-hide': 'invite-show', 'invite-show': 'invite-hide',
+    'token-hide': 'rotate-open', 'revoke-close': 'rotate-open',
+  };
+  return map[action] ? sbKey(connId, map[action]) : null;
+}
+
+/** Turn the Pro switch into a repaint of this tab (the domain page keeps the
+ *  hosted panel mounted across a toggle, so the panel repaints itself). */
+if (typeof onProChange === 'function') {
+  onProChange(() => { if (inSection() && isCurrentMount(myMountToken)) render(myMountToken); });
+}
+
+
+
 
 // ── Is the stored access token still good? ───────────────────────────────
 //
@@ -3399,9 +3630,32 @@ function wireListeners(token) {
   document.querySelectorAll('.sb-card[data-conn-id]').forEach((cardEl) => {
     const connId = cardEl.dataset.connId;
     cardEl.querySelectorAll('button[data-sb-action]').forEach((btn) => {
-      btn.addEventListener('click', () => onCardButton(token, connId, btn.dataset.sbAction));
+      btn.addEventListener('click', () => {
+        // v4.7.0: a control that cannot run right now is aria-disabled (focus
+        // stays on it) rather than disabled; its press does nothing.
+        if (btn.getAttribute('aria-disabled') === 'true') return;
+        const action = btn.dataset.sbAction;
+        const card = ensureCard(connId);
+        const last = sbLastActionOf(action);
+        if (last) card.lastAction = last;
+        if (inSection()) sbFocusWant = sbFocusAfter(connId, action);
+        onCardButton(token, connId, action);
+      });
     });
   });
+
+  // v4.7.0: the Shared Brain tab's own presses (Join, Start, the checklist's
+  // invite helper, Turn on Pro, a member's Revoke…, the retries).
+  if (inSection() && hostCtx.el && typeof hostCtx.el.querySelectorAll === 'function') {
+    hostCtx.el.querySelectorAll('button[data-sb-act], button[data-sb-revoke-member]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.getAttribute('aria-disabled') === 'true') return;
+        const root = typeof btn.closest === 'function' ? btn.closest('.sb-card[data-conn-id]') : null;
+        const connId = root ? root.getAttribute('data-conn-id') : null;
+        onTabAct(token, connId, btn.hasAttribute('data-sb-revoke-member') ? 'revoke-member' : btn.getAttribute('data-sb-act'), btn);
+      });
+    });
+  }
 
   // Replace token's field (v3.99.2). What was typed is restored as a DOM
   // PROPERTY (never a value attribute) so a repaint does not lose it; the
@@ -3495,6 +3749,9 @@ function wireListeners(token) {
       }
     });
   });
+
+  // v4.7.0: a press never leaves focus on <body> (the tab's focus keys).
+  if (inSection()) restoreSbFocus();
 }
 
 function onCardButton(token, connId, action) {
@@ -3841,8 +4098,12 @@ async function onLeave(token, connId) {
     const res = await fetch('/api/sharedbrain/' + connId, { method: 'DELETE' });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw errorFromResponse(res, data, 'Could not leave this Shared Brain.');
+    const gone = state.connections.find((c) => c && c.id === connId);
     delete state.cards[connId];
     state.connections = state.connections.filter((c) => c.id !== connId);
+    // v4.7.0: the outcome, said on the tab in both modes — the connection's
+    // own block (where a message would sit) is gone with it.
+    state.leftOutcome = { label: (gone && typeof gone.label === 'string' && gone.label) || 'the Shared Brain' };
     if (isCurrentMount(token)) render(token);
   } catch (err) {
     card.acting = null;

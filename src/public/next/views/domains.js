@@ -112,6 +112,9 @@ import { requestProject } from './memory.js';
 import { mountIngestSection, unmountIngestSection, ingestSectionBusy } from './ingest.js';
 import {
   mountSharedSection, unmountSharedSection, sharedSectionBusy,
+  // v4.7.0 (P5-D8): Join / Start open the wizard IN PLACE from the "···"
+  // menu, and Pro's members are read only while the tab is shown.
+  openSharedBrainFlow, sharedSectionShown,
 } from './shared.js';
 
 // The ONE /next Markdown renderer (next/shared/markdown.js). This view and
@@ -1410,6 +1413,14 @@ function mountHostedSections(token) {
       mountedSharedDomain = null;
     }
   } else if (shHost !== mountedSharedEl || mountedSharedDomain !== slug) {
+    // v4.7.0: recorded BEFORE the mount. A re-point on the same element paints
+    // the panel synchronously, and its lens report (onSharedLensChange) is
+    // filed under `mountedSharedDomain` — set after the call, it filed the NEW
+    // domain's lens under the OLD slug, so Simple never drew the Shared Brain
+    // tab for a second domain opened in the same visit (found in the v4.7.0
+    // build: Early Computing → Night Sky).
+    mountedSharedEl = shHost;
+    mountedSharedDomain = slug;
     mountSharedSection(shHost, {
       domain: slug, token,
       onBusyChange: onHostedBusyChange,
@@ -1421,9 +1432,10 @@ function mountHostedSections(token) {
       // section ignores the unknown option — nothing to guard beyond that.
       onActionDone: onSharedActionDone,
     });
-    mountedSharedEl = shHost;
-    mountedSharedDomain = slug;
   }
+  // v4.7.0: Pro's members table is read (one GitHub call) only while the
+  // Shared Brain tab is the one on screen — never for a hidden panel.
+  if (shWanted && !shFold.hidden) sharedSectionShown();
 }
 
 /** What ④ needs to know about a domain it names (v3.65.3): the install's
@@ -1434,7 +1446,10 @@ function describeDomainForShared(slug) {
   const list = Array.isArray(state.domains) ? state.domains : [];
   const d = list.find((x) => x && x.slug === slug) || null;
   // `slot` is the domain's RECORDED identity slot (v3.76.0), never a position.
-  return { slot: d ? d.identitySlot : null, pages: d && typeof d.pageCount === 'number' ? d.pageCount : null };
+  // `name` (v4.7.0): the domain's display name, for the Shared Brain tab's
+  // sentences ("in Early Computing", never the slug when a name exists).
+  return { slot: d ? d.identitySlot : null, pages: d && typeof d.pageCount === 'number' ? d.pageCount : null,
+    name: d && typeof d.displayName === 'string' && d.displayName ? d.displayName : null };
 }
 
 
@@ -4688,9 +4703,15 @@ function onDomainMenu(value, domain) {
     if (!focusId('dm-proj-name')) focusId(DOMAIN_TABS_ID + '-tab-projects');
     return;
   }
-  if (value === 'join-shared') {
+  // P5-D8 (v4.7.0, B-SB1): "Join a Shared Brain…" used to land on a tab that
+  // said "isn't part of a Shared Brain" with a door to another page. Now the
+  // tab opens and the wizard opens over it, in place; with Shared Brain off on
+  // this install the same press turns it on first (openSharedBrainFlow).
+  // "Start a new Shared Brain…" is the owner's case: create from the domain.
+  if (value === 'join-shared' || value === 'start-shared') {
     openDomainTab('shared');
-    if (!focusId('btn-sb-join')) focusId(DOMAIN_TABS_ID + '-tab-shared');
+    focusId(DOMAIN_TABS_ID + '-tab-shared');
+    openSharedBrainFlow(value === 'start-shared' ? 'create' : 'join');
   }
 }
 

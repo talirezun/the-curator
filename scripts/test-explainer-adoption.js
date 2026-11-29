@@ -291,11 +291,14 @@ for (const m of secKeys) APP_KEYS.add(m[2]);
 // the domain page's ④ ⓘ is the only one there (the possible double ⓘ).
 const sharedCode = code(byRel['views/shared.js'].src);
 const sm = /function renderMain\(token\) \{([\s\S]*?)\n\}/.exec(sharedCode);
-ok(!!sm && /if \(inSection\(\)\) \{\s*hostSetMain\(renderSection\(\), token\);\s*return;\s*\}/.test(sm[1]) &&
+ok(!!sm && /if \(inSection\(\)\) \{\s*hostSetMain\(renderSharedTab\(\), token\);\s*return;\s*\}/.test(sm[1]) &&
    sm[1].indexOf('return;') < sm[1].indexOf('renderViewHeader'),
   'hosted on the domain page, Shared Brain renders no header ⓘ of its own (no double ⓘ under ④)');
-ok(!/renderViewHeader/.test(/function renderSection\(\)[\s\S]*?\n\}/.exec(sharedCode)[0]),
-  '…and renderSection itself carries no view header');
+// v4.7.0: the tab body is renderSharedTab (renderSection retired with the old
+// section body); it and the page module it calls draw no view header.
+ok(!/renderViewHeader/.test(/function renderSharedTab\(\)[\s\S]*?\n\}/.exec(sharedCode)[0]) &&
+   !/renderViewHeader/.test(code(byRel['views/shared-brain/page.js'] ? byRel['views/shared-brain/page.js'].src : 'renderViewHeader')),
+  '…and renderSharedTab (and views/shared-brain/page.js) carry no view header');
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§3  THE KITS, EXECUTED, FOR EVERY KEY THE APP USES');
@@ -359,10 +362,12 @@ ok(/const MCP_DOMAIN_CONSEQUENCE = [\s\S]{0,200}Ask every time[\s\S]{0,60}name t
   'MCP default domain: the mis-aimed-write consequence is printed under the listbox');
 // Shared Brain token: expiry.
 ok(/const TOKEN_EXPIRY_NOTE = 'When the token expires, Push and Pull stop working, and GitHub sends no warning\.'/.test(sharedCode) &&
-   /escapeHtml\(TOKEN_EXPIRY_NOTE\)/.test(fnBody(sharedCode, 'renderSectionConnection')),
-  'Shared Brain: the token-expiry consequence is printed beside Check now');
-ok(/'not checked · expires without notice'/.test(sharedCode),
-  '…and an unchecked token’s row says so while the row is closed');
+   /escapeHtml\(TOKEN_EXPIRY_NOTE\)/.test(fnBody(sharedCode, 'sbBlock')),
+  'Shared Brain: the token-expiry consequence is printed beside Check now (the tab\'s Access token row, v4.7.0)');
+// v4.7.0: the row's reading is the model's ("Not checked · GitHub tokens
+// expire without notice"), behaviour-pinned by test-shared-brain-page.js.
+ok(/TOKEN_EXPIRY_WORDS = 'GitHub tokens expire without notice'/.test(code(byRel['views/shared-brain/model.js'] ? byRel['views/shared-brain/model.js'].src : '')),
+  '…and an unchecked token’s row says so, unfolded');
 // Wizard attribution: irreversibility.
 const wizCode = code(byRel['views/shared-brain-wizard.js'].src);
 ok(/const ATTRIBUTION_FIXED_NOTE = 'Fixed when you join: changing it means leaving and joining again\. ' \+\s*'It applies only to future pushes and cannot remove a name already published\.'/.test(wizCode) &&

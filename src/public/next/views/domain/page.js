@@ -141,7 +141,11 @@ export function domainMenuOptions(o) {
   // drew them; their confirms are today's (the lifecycle card).
   out.push({ value: 'rename', label: 'Rename…', action: true });
   if (opts.offerProject) out.push({ value: 'project-new', label: 'New project…', action: true });
-  if (opts.offerShared) out.push({ value: 'join-shared', label: 'Join a Shared Brain…', action: true });
+  if (opts.offerShared) {
+    out.push({ value: 'join-shared', label: 'Join a Shared Brain…', action: true });
+    // v4.7.0 (P5-D8, B-SB1): create from the domain, too — opens the wizard in place.
+    out.push({ value: 'start-shared', label: 'Start a new Shared Brain…', action: true });
+  }
   out.push({ value: 'delete', label: 'Delete…', action: true });
   return out;
 }

@@ -432,9 +432,12 @@ section('§9  A SPARKLE MEANS btn-ai — the mark and the tier cannot disagree')
    does not decorate it. */
 {
   const sparkled = BUTTONS.filter((b) => /icon\(\s*['"]sparkles['"]/.test(b.slice));
-  ok(sparkled.length >= 6,
-    `CONTROL: ${sparkled.length} sparkle-bearing buttons found across the tree (6 at the time of writing — ` +
-    'compile, single ingest, batch start, the AI quick-maintenance actions, Shared Brain push and synthesize). ' +
+  // v4.7.0: 5. The domain page's Shared Brain tab draws Send and Run synthesis
+  // as kit row actions (no glyph; the cost is said in words beside them, in
+  // both modes), so its two sparkle buttons left; the full view keeps its own.
+  ok(sparkled.length >= 5,
+    `CONTROL: ${sparkled.length} sparkle-bearing buttons found across the tree (5 at the time of writing — ` +
+    'compile, single ingest, batch start, the AI quick-maintenance actions, the full Shared Brain view). ' +
     'A collapse here means the scanner stopped matching, not that the app stopped spending money');
   const wrong = sparkled.filter((b) => !hasClass(b.classes, 'btn-ai'));
   ok(wrong.length === 0,
