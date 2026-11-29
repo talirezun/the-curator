@@ -1689,8 +1689,23 @@ async function loadDomainsList(token) {
   // loader that is legitimately up. A cancelled gate ignores settle(), so
   // the stale path becomes a no-op instead.
   const gate = loadGate;
-  state.loaded = false;
-  state.loadError = null;
+  // ── A RETURN PAINTS WHAT IT ALREADY HAS (v4.5.1) ──────────────────────
+  // `state` outlives the view, so a return to Domains already holds the
+  // domain list and the open domain's data. Blanking it here (`loaded =
+  // false`) painted the head-only branch — a bare heading and an empty
+  // sidebar — on every visit while the same list was read again (the
+  // navigation audit, 2026-11-29). With a list in hand the page paints it at
+  // once and the read below revalidates it in place (the stale-while-
+  // revalidate rules: every cached figure is slug-stamped and re-checked at
+  // render time, so nothing is shown under the wrong domain). Only the FIRST
+  // visit, or one after a failed read, starts from the loading state.
+  // (Inline, not a helper: suites lift this function by brace-matching, and a
+  // new free identifier in its body would be a ReferenceError there.)
+  const cached = state.loaded === true && !state.loadError && Array.isArray(state.domains) && state.domains.length > 0;
+  if (!cached) {
+    state.loaded = false;
+    state.loadError = null;
+  }
   render(token);
 
   // ── THE AI PROBE RIDES ALONGSIDE THE STATS READ, NOT BEHIND IT ─────────
@@ -4295,7 +4310,10 @@ function pagesRowsNow(b) {
   const wiki = lens === 'context' ? [] : filterPages(b.entries, b.filter, type);
   const files = lens === 'wiki' ? [] : filterProjectFiles(b.memory || [], b.filter);
   if (!pro) {
-    const byTitle = wiki.slice().sort((x, y) => String(x.title || x.slug).localeCompare(String(y.title || y.slug), 'en', { sensitivity: 'base', numeric: true }));
+    // One collator per sort, not one per comparison (v4.5.1: a collator per
+    // localeCompare call dominated a 1,500-page mount).
+    const order = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+    const byTitle = wiki.slice().sort((x, y) => order.compare(String(x.title || x.slug), String(y.title || y.slug)));
     return { lens, type, all: byTitle, rows: byTitle.map(simplePageRow) };
   }
   const now = Date.now();

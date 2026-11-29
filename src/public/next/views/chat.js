@@ -811,7 +811,16 @@ registerView('chat', {
     });
     bootGate.begin();
 
-    renderShell(mountToken); // paints the chat chrome immediately; the thread fills in
+    // ── A RETURN LANDS ON THE NEWEST MESSAGE IN ITS FIRST PAINT (v4.5.1) ──
+    // `state` outlives the view, so a return already holds the list and the
+    // open thread, and this first paint shows them (the navigation audit
+    // measured an empty shell, then the thread, then a 365 px jump to the
+    // bottom). The scroll decision in renderThreadOnly is "a different
+    // conversation lands at the bottom"; for a MOUNT, the thread is new to
+    // this column whatever its id, so the decision is reset here and the
+    // first paint is already at the bottom — no visible jump.
+    lastRenderedConvId = undefined;
+    renderShell(mountToken); // paints the kept list and thread at once; boot() revalidates them
     boot(mountToken, scopeReq)
       .catch((err) => reportAsyncMountFailure(mountToken, err))
       .finally(() => {
@@ -1014,7 +1023,10 @@ async function boot(token, scopeReq) {
     try { localStorage.setItem(LS_DOMAIN, decision.activeDomain); } catch { /* ignore */ }
   }
 
-  await loadConversationList(token, { autoSelectMostRecent: true });
+  // KEEP THE OPEN THREAD (v4.5.1): a return re-opens the conversation that
+  // was on screen when the user left, not whichever is newest — unless a
+  // handoff chose the domain (then the newest there, as before).
+  await loadConversationList(token, { autoSelectMostRecent: true, preferOpen: !decision.appliedScopeSlug, keepComposer: true });
 
   // ── A PROJECT HANDED OVER WITH THE SCOPE (v3.64.0) ──────────────────────
   //
@@ -1257,16 +1269,22 @@ async function loadConversationList(mountToken, opts = {}) {
     return;
   }
 
-  const first = opts.autoSelectMostRecent
-    ? state.conversations.find((c) => (c.domain || state.activeDomain) === state.activeDomain)
+  const inDomain = (c) => (c.domain || state.activeDomain) === state.activeDomain;
+  const open = opts.preferOpen && state.activeConversationId
+    ? state.conversations.find((c) => c.id === state.activeConversationId && inDomain(c))
     : null;
+  const first = opts.autoSelectMostRecent ? (open || state.conversations.find(inDomain)) : null;
   if (first) {
     await selectConversation(first.id, mountToken, { skipSidebarRender: true, domain: state.activeDomain });
   } else {
     state.activeConversationId = null;
     state.thread = [];
   }
-  renderShell(mountToken);
+  // The boot's repaint keeps whatever the user did in the meantime — a draft
+  // typed, the caret, the focused control — because the first paint already
+  // showed this page (renderShellKeepingComposer).
+  if (opts.keepComposer && typeof renderShellKeepingComposer === 'function') renderShellKeepingComposer(mountToken);
+  else renderShell(mountToken);
 }
 
 // See the invariant on state.selectedConvKeys. A prune rather than a clear:

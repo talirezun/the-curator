@@ -511,9 +511,13 @@ ok(!Object.prototype.hasOwnProperty.call(R.api.VIEW_META, 'wiki')
   let box = null;
   try {
     box = new Function('__env', `
-      const { state, closeReader, renderRailActive, resolvedMotionMs,
-              applyViewExit, mountView, console } = __env;
-      const VIEW_EXIT_TOKEN = '--dur-instant';
+      // v4.5.1: navigate()'s collaborators are the cross-fade's
+      // (finishFade / shouldCrossFade / crossFadeMount / afterNextPaint) — the
+      // v3.57.0 exit's applyViewExit and its --dur-instant token are gone.
+      // With shouldCrossFade false every call is the instant mount this
+      // section counts.
+      const { state, closeReader, renderRailActive, finishFade, shouldCrossFade,
+              crossFadeMount, afterNextPaint, runPendingNav, mountView, console } = __env;
       let registry = null;
       let _mountedView = null;
       let _pendingNav = null;
@@ -522,8 +526,9 @@ ok(!Object.prototype.hasOwnProperty.call(R.api.VIEW_META, 'wiki')
       return { registerView, navigate, has: (n) => !!(registry && registry.has(n)) };
     `)({
       state: { view: null },
-      closeReader() {}, renderRailActive() {}, applyViewExit() {},
-      resolvedMotionMs: () => 0,
+      closeReader() {}, renderRailActive() {}, finishFade() {},
+      shouldCrossFade: () => false, crossFadeMount: (n) => navigated.push(n),
+      afterNextPaint() {}, runPendingNav() {},
       mountView: (n) => navigated.push(n),
       console: { warn: (msg) => warns.push(String(msg)) },
     });

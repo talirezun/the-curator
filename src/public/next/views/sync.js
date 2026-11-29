@@ -94,7 +94,7 @@ import {
   registerView, setSidebar, setMain, escapeHtml, icon, navigate, isCurrentMount,
   reportAsyncMountFailure, reportAsyncActionFailure,
   isAnyWriteBusy, getDomainWriteLabel, onWriteGateChange,
-  refreshSyncBadge, refreshSyncRemoteBadge, openReader,
+  refreshSyncBadge, refreshSyncRemoteBadge, openReader, preserveMainScroll,
 } from '../app.js';
 import { createLoadingGate, gatedLoader, settleGate } from '../shared/loading-gate.js';
 // The ONE text system in /next. renderViewHeader owns the top of this view so a
@@ -175,12 +175,98 @@ function freshState() {
 
 let state = freshState();
 
+// ── THE LAST READ, KEPT ACROSS A VISIT (v4.5.1) ─────────────────────────
+// The navigation audit measured Sync painting a skeleton on EVERY visit for
+// ~120 ms, then the page popping in: `freshState()` threw away what the last
+// visit had read. The last complete read of the status, the domain list, the
+// Shared Brain summary and the backup report is kept here, at module level,
+// stamped with when it was read, and painted at once on the next entry while
+// the same reads run again. Only READINGS are kept — never a form, a token,
+// a question, a decision or an outcome: those stay per mount (freshState).
+//
+// NEVER A STALE COUNT AS CURRENT: the refresh starts in the same task, and if
+// it has not landed in REVALIDATE_SLOW_MS the pending note says it is
+// checking ("… — checking…") until it does. On this machine's measurements
+// the refresh lands in ~5-30 ms, so on a normal visit nothing flickers; a
+// slow `git status` on a big real repo says so instead of passing an old
+// count off as new. The note is not a skeleton: every figure stays readable.
+const REVALIDATE_SLOW_MS = 400;
+let lastRead = null;
+
+/** A copy of the readings in `st`, stamped. PURE. */
+export function snapshotSyncReadings(st, now) {
+  return {
+    status: st.status, statusError: st.statusError, statusErrorDetail: st.statusErrorDetail, statusErrorCode: st.statusErrorCode,
+    domains: Array.isArray(st.domains) ? st.domains.slice() : [], sb: st.sb, backup: st.backup === undefined ? undefined : st.backup,
+    readAt: now,
+  };
+}
+
+/** Paint a kept read into a fresh mount's state (PURE over `st`). The page
+ *  is then not loading; it is revalidating. Returns `st`. */
+export function seedFromLastRead(st, read) {
+  if (!read || !read.status) return st;
+  st.status = read.status;
+  st.statusError = read.statusError || null;
+  st.statusErrorDetail = read.statusErrorDetail || null;
+  st.statusErrorCode = read.statusErrorCode || null;
+  st.domains = Array.isArray(read.domains) ? read.domains.slice() : [];
+  st.sb = read.sb === undefined ? null : read.sb;
+  if (read.backup !== undefined) st.backup = read.backup;
+  st.loading = false;
+  st.revalidating = true;
+  st.readAt = read.readAt;
+  return st;
+}
+
+/** The kept read, replaced by what this mount just read. */
+function keepLastRead() { lastRead = snapshotSyncReadings(state, Date.now()); }
+
+/** A revalidation starts: remember what the page shows, and arm the
+ *  "checking" note for a refresh that is slow (configured page only). */
+function beginRevalidation(token) {
+  const r = { key: readingsKey(state), timer: null };
+  if (typeof setTimeout === 'function') {
+    r.timer = setTimeout(() => {
+      r.timer = null;
+      if (!isCurrentMount(token) || !state.revalidating) return;
+      if (!state.status || !state.status.configured) return;
+      state.revalidateSlow = true;
+      preserveMainScroll(() => render(token));
+    }, REVALIDATE_SLOW_MS);
+    slowTimer = r.timer;
+  }
+  return r;
+}
+
+/** A revalidation ends: repaint only if a reading changed (or the
+ *  "checking" note is up), keeping scroll and focus. */
+function endRevalidation(r, token) {
+  if (r.timer) { clearTimeout(r.timer); r.timer = null; }
+  slowTimer = null;
+  const wasSlow = state.revalidateSlow;
+  state.revalidating = false;
+  state.revalidateSlow = false;
+  if (wasSlow || readingsKey(state) !== r.key) preserveMainScroll(() => render(token));
+}
+
+/** Did a refresh change anything the page shows? (So an identical refresh
+ *  repaints nothing.) */
+function readingsKey(r) {
+  try {
+    return JSON.stringify([r.status, r.statusError, r.statusErrorDetail, r.statusErrorCode, r.domains, r.sb, r.backup]);
+  } catch { return String(Math.random()); }
+}
+
 // Same discipline as chat.js/domains.js — see the file-header comment
 // above. Read fresh inside a handler invoked SYNCHRONOUSLY by a real click
 // (safe: nothing can re-mount between the click firing and that line
 // running); captured as a local BEFORE any await in every async function,
 // and threaded through rather than re-derived afterward.
 let myMountToken = 0;
+
+// The "checking" note's timer for a slow revalidation (see `lastRead`).
+let slowTimer = null;
 
 // Delay-gated loading indicator for this view's entry load. Built in
 // onEnter, cancelled in the teardown. See shared/loading-gate.js.
@@ -254,6 +340,9 @@ registerView('sync', {
   onEnter(mountToken) {
     state = freshState();
     myMountToken = mountToken;
+    // The last visit's readings, at once (see `lastRead`); the reads below
+    // refresh them in place.
+    if (typeof seedFromLastRead === 'function' && typeof lastRead !== 'undefined') seedFromLastRead(state, lastRead);
     // A run started on an earlier mount (or another view) is still going, or
     // finished while the user was elsewhere: show it, never an idle page.
     seedFromSyncRun(state, currentSyncRun(), lastSyncOutcome());
@@ -291,6 +380,7 @@ registerView('sync', {
       // this mount stops listening; an outcome it already showed is spent.
       if (unsubscribeSyncRun) { unsubscribeSyncRun(); unsubscribeSyncRun = null; }
       if (state.actionMessage || state.actionError) markOutcomeSeen(lastSyncOutcome());
+      if (typeof slowTimer !== 'undefined' && slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
     };
   },
 });
@@ -321,7 +411,7 @@ function onSyncRunChanged(mountToken) {
   }
   if (!run && wasActing && SYNC_RUN_KINDS.indexOf(wasActing) !== -1) {
     Promise.all([loadStatus(mountToken), loadDomains(mountToken), loadBackup(mountToken)])
-      .then(() => { if (isCurrentMount(mountToken)) render(mountToken); })
+      .then(() => { if (isCurrentMount(mountToken)) { if (typeof keepLastRead === 'function') keepLastRead(); render(mountToken); } })
       .catch(reportAsyncActionFailure);
   }
 }
@@ -397,8 +487,18 @@ async function loadAll(token) {
   // loader that is legitimately up. A cancelled gate ignores settle(), so
   // the stale path becomes a no-op instead.
   const gate = loadGate;
+  // v4.5.1, the kept read (see `lastRead`). `typeof`-guarded because suites
+  // lift this function by brace-matching, where a new free identifier would
+  // be a ReferenceError.
+  const reval = state.revalidating && typeof beginRevalidation === 'function' ? beginRevalidation(token) : null;
   await Promise.all([loadStatus(token), loadDomains(token), loadSharedBrainSummary(token), loadJob(token), loadBackup(token)]);
   if (!isCurrentMount(token)) return;
+  if (typeof keepLastRead === 'function') keepLastRead();
+  if (reval) {
+    settleGate(gate, () => { state.loading = false; });
+    endRevalidation(reval, token);
+    return;
+  }
   // Delay-gated: settle() paints immediately when no loader was ever shown
   // (the measured case here — this load lands in ~3 ms), and holds the
   // result back only long enough to honour the min-visible clamp when one
@@ -791,7 +891,8 @@ function renderConfigured(s) {
   // recorded on this install yet — which, for an install connected before
   // v3.72.1, is not "never synced", so it is not worded as "never".
   const lastSyncLabel = s.lastSync ? formatSyncTime(s.lastSync) : 'not recorded yet';
-  const pendingNote = pendingNoteText(s);
+  // A kept reading whose refresh is slow says so (see `lastRead`).
+  const pendingNote = pendingNoteText(s) + (state.revalidateSlow ? ' \u2014 checking\u2026' : '');
 
   // Cross-view write gate (see this file's header comment). `acting` is
   // THIS view's own in-flight action (e.g. mid-push) — that already

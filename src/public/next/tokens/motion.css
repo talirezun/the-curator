@@ -14,6 +14,16 @@
   --dur-slow:    240ms;
   --dur-slower:  400ms;
 
+  /* The view change's cross-fade (v4.5.1, shell.css "The view change"): the
+     old screen leaves over the first, the new one arrives over the second.
+     A PAIR, not a reuse of --dur-instant / --dur-mid: the old must be gone
+     well before the new has settled, or the two pictures read as one muddle,
+     and these two values are the measured ones (the 2026-11-29 navigation
+     audit's prototype: zero blank frames). app.js reads both through
+     resolvedMotionMs — 0 for either means an instant swap. */
+  --dur-view-out: 90ms;
+  --dur-view-in:  160ms;
+
   --t-state:  var(--dur-fast) var(--ease-out);
   --t-enter:  var(--dur-mid) var(--ease-out);
   --t-layout: var(--dur-slow) var(--ease-out);
@@ -61,7 +71,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root { --dur-instant:0ms; --dur-fast:0ms; --dur-mid:0ms; --dur-slow:0ms; --dur-slower:0ms; }
+  :root { --dur-instant:0ms; --dur-fast:0ms; --dur-mid:0ms; --dur-slow:0ms; --dur-slower:0ms; --dur-view-out:0ms; --dur-view-in:0ms; }
 }
 
 @keyframes curator-spin { to { transform: rotate(360deg); } }

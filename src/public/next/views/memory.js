@@ -1334,6 +1334,38 @@ let plannerInFlight = null;
 // and a reload keeps today's recency rule, which is the documented one.
 let lastOpened = null;
 
+// ── THE LAST INDEX, KEPT ACROSS A VISIT (v4.5.1) ─────────────────────────
+// `onEnter` starts from `freshState()` (right: the selection, the folds, the
+// editor and every loading flag belong to one visit), so a return to Projects
+// painted the loading state and then rewrote the whole column as each read
+// landed — the navigation audit measured 8-11 whole-column rewrites per entry
+// and a heading that moved 19 px. The project READ was already cached
+// (`readCache`); the INDEX and the domain list were not, so nothing could be
+// painted until they had been fetched again. They are kept here — readings
+// only, never UI state — and a return paints the project that was open, from
+// the caches, in its first frame. The same reads then revalidate it in place:
+// an identical answer repaints nothing (screenSignature / payloadSignature),
+// a different one repaints once.
+let lastIndex = null;
+
+/** Seed a fresh state with the kept index (PURE over `st`). Returns whether
+ *  it did: an index that failed, or none yet, seeds nothing. */
+export function seedFromLastIndex(st, kept) {
+  if (!kept || !Array.isArray(kept.projects)) return false;
+  st.projects = kept.projects;
+  st.domainsScanned = kept.domainsScanned;
+  st.indexError = null;
+  if (Array.isArray(kept.domainList)) {
+    st.domainList = kept.domainList.slice();
+    st.domainIdentity = kept.domainIdentity || null;
+    st.domainListReadonly = Array.isArray(kept.domainListReadonly) ? kept.domainListReadonly.slice() : [];
+    // A kept list is shown, and read again (loadDomainList).
+    st.domainListSeeded = true;
+  }
+  st.loading = false;
+  return true;
+}
+
 // ── THE INSTALL'S DOMAIN LIST (v3.65.0) ────────────────────────────────
 // Read ONCE per mount and held in `state.domainList`, so the in-flight mark
 // is a bare boolean rather than a key: there is one list and it does not
@@ -2601,6 +2633,20 @@ function takePendingProject() {
   return want;
 }
 
+/** The project to open on arrival, from `state.projects`: an explicit
+ *  request first, then the project that was open when the user left, then
+ *  initialPick. `want` is the consumed request (or null). */
+function arrivalPick(want, wantAgain) {
+  const w = want || wantAgain || null;
+  const asked = w && Array.isArray(state.projects)
+    ? state.projects.find((r) => r && r.domain === w.domain && r.project === w.project)
+    : null;
+  const back = !asked && lastOpened && Array.isArray(state.projects)
+    ? state.projects.find((r) => r && r.domain === lastOpened.domain && r.project === lastOpened.project)
+    : null;
+  return asked || back || initialPick(state.projects, readRememberedProjects());
+}
+
 async function loadIndex(token) {
   const gate = loadGate;                 // capture: the next mount replaces it
   // ── THE DOMAIN LIST, IN PARALLEL AND UNAWAITED (v3.65.0) ─────────────
@@ -2610,14 +2656,54 @@ async function loadIndex(token) {
   // delays the first paint. Its own arrival renders; until then the rail
   // falls back to its local order.
   loadDomainList(token).catch((err) => reportAsyncMountFailure(token, err));
+  // ── A RETURN PAINTS WHAT IT ALREADY HAS (v4.5.1, see `lastIndex`) ──────
+  // The pick is made now, from the kept index, by the same rule as below, and
+  // selectProject paints it from `readCache` in this task (it renders before
+  // its first await) while its own read revalidates it.
+  let seededPick = null;
+  let want = null;
+  // `typeof`-guarded: suites lift this function by brace-matching.
+  const seeded = typeof seedFromLastIndex === 'function' && typeof lastIndex !== 'undefined'
+    && seedFromLastIndex(state, lastIndex);
+  if (seeded) {
+    want = takePendingProject();
+    seededPick = arrivalPick(want);
+    if (seededPick) {
+      selectProject(seededPick.domain, seededPick.project, token)
+        .catch((err) => reportAsyncMountFailure(token, err));
+    } else {
+      render(token);
+    }
+  }
   const got = await fetchIndex(token);
   if (!isCurrentMount(token)) return;
   if (got) {
     state.projects = got.projects;
     state.domainsScanned = got.domainsScanned;
     state.indexError = got.error;
+    if (!got.error && typeof lastIndex !== 'undefined') {
+      const keptList = !state.domainListSeeded && Array.isArray(state.domainList);
+      lastIndex = { projects: got.projects, domainsScanned: got.domainsScanned,
+        domainList: keptList ? state.domainList : (lastIndex && lastIndex.domainList),
+        domainIdentity: keptList ? state.domainIdentity : (lastIndex && lastIndex.domainIdentity),
+        domainListReadonly: keptList ? state.domainListReadonly : (lastIndex && lastIndex.domainListReadonly) };
+    }
+  }
+  if (seeded) {
+    // The revalidation's end: the gate is settled (no loader was ever up),
+    // and the page is repainted only when what it shows has changed — or
+    // the project to open has (the one open is gone, say).
+    settleGate(gate, () => { state.loading = false; });
+    const pick = arrivalPick(null, want);
+    const same = !!(pick && seededPick && pick.domain === seededPick.domain && pick.project === seededPick.project);
+    if (pick && !same) await selectProject(pick.domain, pick.project, token);
+    else if (!pick && seededPick) { state.activeDomain = null; state.activeProject = null; render(token); }
+    else if (screenSignature() !== renderedSignature) render(token, 'idle');
+    if (want && want.connect === true && pick && isCurrentMount(token)) openConnectFlow(token);
+    return;
   }
 
+  want = takePendingProject();
   // ── THE HANDOFF IS CONSULTED BEFORE THE ORDINARY DECISION (P1-10) ──────
   // And it is VERIFIED against the index rather than trusted: a project
   // created a moment ago should be in this list, but if the create succeeded
@@ -2626,7 +2712,6 @@ async function loadIndex(token) {
   // missing the ordinary arrival takes over — the owner lands somewhere real,
   // which is a worse answer than the one they asked for and a much better one
   // than a broken screen.
-  const want = takePendingProject();
   const asked = want && Array.isArray(state.projects)
     ? state.projects.find((r) => r && r.domain === want.domain && r.project === want.project)
     : null;
@@ -5034,7 +5119,10 @@ function knowledgePickerCfg(options, busy, adding) {
  * picker says it could not read the list instead of offering none.
  */
 async function loadDomainList(token) {
-  if (state.domainList || domainListInFlight) return;
+  if (domainListInFlight) return;
+  if (state.domainList && !state.domainListSeeded) return;
+  const shownList = state.domainListSeeded
+    ? JSON.stringify([state.domainList, state.domainIdentity, state.domainListReadonly]) : null;
   domainListInFlight = true;
   try {
     const res = await fetch('/api/domains');
@@ -5047,7 +5135,14 @@ async function loadDomainList(token) {
         ? data.identity : null;
       state.domainListReadonly = Array.isArray(data.readonlyDomains)
         ? data.readonlyDomains.filter((d) => typeof d === 'string') : [];
-      render(token, 'idle');
+      state.domainListSeeded = false;
+      if (typeof lastIndex !== 'undefined' && lastIndex) {
+        lastIndex.domainList = state.domainList;
+        lastIndex.domainIdentity = state.domainIdentity;
+        lastIndex.domainListReadonly = state.domainListReadonly;
+      }
+      // A re-read of a kept list that changed nothing repaints nothing.
+      if (shownList === null || shownList !== JSON.stringify([state.domainList, state.domainIdentity, state.domainListReadonly])) render(token, 'idle');
     } else {
       state.domainListRefused = true;
       render(token, 'idle');

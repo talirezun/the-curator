@@ -64,6 +64,13 @@ function cellParts(cell) {
   return { html: escapeHtml(cell), sort: null };
 }
 
+// ONE collator, made once (v4.5.1). `a.localeCompare(b, 'en', opts)` builds a
+// collator on EVERY call: sorting a 1,500-page domain's Pages table made
+// ~16,000 of them, measured at 79 ms of a Domains mount's 1x main-thread time
+// (CPU profile, 2026-11-29). Collator.compare with the same locale and
+// options gives the same order.
+const TEXT_ORDER = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
 /** Rows sorted by `sortBy`, stably; unknown values (null) always last. */
 export function sortRows(rows, columns, sortBy) {
   const list = Array.isArray(rows) ? rows.slice() : [];
@@ -76,7 +83,7 @@ export function sortRows(rows, columns, sortBy) {
     if (an || bn) return an === bn ? a.i - b.i : (an ? 1 : -1);
     let c;
     if (typeof a.v === 'number' && typeof b.v === 'number') c = a.v - b.v;
-    else c = String(a.v).localeCompare(String(b.v), 'en', { numeric: true, sensitivity: 'base' });
+    else c = TEXT_ORDER.compare(String(a.v), String(b.v));
     return c === 0 ? a.i - b.i : c * dir;
   });
   return keyed.map((k) => k.r);

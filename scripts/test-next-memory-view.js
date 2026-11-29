@@ -13748,6 +13748,15 @@ for (const n of ['readRememberedTab', 'rememberTab', 'currentTab', 'prjSeconds',
   'startBriefEdit', 'copyContinuePrompt', 'prjPairOf', 'wireProjects', 'maybeLoadNewest']) NOT_EXECUTED[n] = PROJECTS_GLUE;
 const CONNECT_FLOW = 'phase 2, the one connect flow (D8) in the reader: connectFlowHtml is EXECUTED in test-projects-page.js; the install calls are views/mcp-install.js\'s (test-next-mcp-install.js); the flow is driven in a real browser by e2e-projects.mjs';
 for (const n of ['openConnectFlow', 'connectModel', 'plainOf', 'paintConnect', 'connectChoose', 'connectStatus', 'connectPlan', 'connectApply', 'connectCopy', 'connectAdd']) NOT_EXECUTED[n] = CONNECT_FLOW;
+// v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,
+// with the real loadIndex, initialPick and a recorded selectProject, in
+// scripts/test-nav-transition.js §5; measured in a browser by e2e-navigation.mjs.
+for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
+
+// v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,
+// with the real loadIndex, initialPick and a recorded selectProject, in
+// scripts/test-nav-transition.js §5; measured in a browser by e2e-navigation.mjs.
+for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
 
 ok('the census enumerated this view\'s top-level functions FROM DISK',
   TOP_LEVEL_FNS.length >= 30, 'found ' + TOP_LEVEL_FNS.length);

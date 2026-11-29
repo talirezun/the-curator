@@ -287,6 +287,7 @@ import { checkSettingsFiles, armSettingsFileRecheck } from './shared/settings-fi
 // imports app.js, so this creates no cycle.
 import { currentSyncRun, lastSyncOutcome, onSyncRunChange } from './shared/sync-run.js';
 import { showToast } from './shared/toast.js';
+import { patchInPlace } from './shared/morph.js';
 // v4.2 — the app-wide Pro switch. initPro() runs first in boot(); the rail
 // draws the switch with proSwitchHtml(), which reads the current state.
 import { initPro, proSwitchHtml, PRO_TOOLTIP } from './shared/pro.js';
@@ -606,37 +607,80 @@ export function registerView(name, def) {
   registry.set(name, def || {});
 }
 
-// ── View enter motion ────────────────────────────────────────────────────
-// The class shell.css hangs the enter animation on. A named constant here
-// and a matching literal there is exactly the kind of pair that drifts: a
-// rename in one file and not the other kills the motion outright, with no
-// error, no console warning and nothing else able to see it. Pinned by
-// scripts/test-next-view-enter-motion.js.
-const VIEW_ENTER_CLASS = 'view-enter';
-
-// The two STABLE shell containers.
+// ── The view change: rail first, then a cross-fade (v4.5.1) ─────────────
 //
-// NOT `.main-inner` / `.sidebar-inner`: setMain()/setSidebar() replace those
-// on every call, and the two most-used views call setMain TWICE per entry
-// (domains.js paints a "Loading…" placeholder and chat.js paints its own
-// first frame — VERIFIED 2026-08-26: chat.js contains no "Loading" string,
-// so do not go hunting for one — then each replaces
-// it with the loaded state), so animating the inner element would double-
-// fire on exactly those screens. These two ids persist across both writes.
+// HISTORY, KEPT SHORT. v3.56.0's maintainer report was "switching views on
+// the rail is not fluent": measured, the outgoing column was destroyed and
+// the new one mounted in the same task, so there was no leaving gesture at
+// all. v3.57.0 answered with an EXIT phase — both columns faded to opacity 0
+// over 80 ms, then the mount, then a 180 ms fade-and-slide in. That gave a
+// felt departure, and a gap: the 2026-11-29 navigation audit measured the
+// main column AND the sidebar at opacity ≈0 for 2-3 frames on every press,
+// nothing fully shown before ~230 ms, and the press itself waiting 80 ms
+// before anything mounted (AUDIT-navigation-2026-11-29).
 //
-// `view-root`, NOT `main`: a transform on #main becomes the containing block
-// for #reader-root's `position: fixed` scrim, silently re-anchoring the
-// reader overlay to the main column. #view-root is #reader-root's SIBLING.
-// See shell.css's "View enter motion" block for the full reasoning — the
-// wrong id here is a reader bug, not a cosmetic one.
-const VIEW_ENTER_TARGETS = ['view-root', 'sidebar'];
-
-// The EXIT half of the same gesture, added in v3.57.0. Same two containers,
-// same reasoning — every argument above about #main, `.main-inner` and the
-// reader's fixed scrim applies identically to a class that also animates
-// `transform`, so the exit reuses VIEW_ENTER_TARGETS rather than growing a
-// second list that could drift away from it.
-const VIEW_EXIT_CLASS = 'view-exit';
+// THE DESIGN NOW. The departure is kept, the blank is not: the OLD screen
+// stays on screen, fading out over `--dur-view-out` (90 ms), while the NEW
+// one — already mounted, live and interactive — fades in under it over
+// `--dur-view-in` (160 ms). No slide.
+//
+// WHY NOT THE VIEW TRANSITIONS API (which CONTRACT-nav-v451 asked for, and
+// which was built and measured first). Two measured defects, both
+// disqualifying on a rail people press quickly:
+//   1. IT SWALLOWS INPUT. While a document transition runs (≈220 ms here:
+//      capture, the mount, the 160 ms fade), Chromium hit-tests every point
+//      to <html> — `::view-transition { pointer-events: none }` does not
+//      change it. A rail press 25 ms after another landed on <html> and was
+//      lost, and a click into the Chat composer 40 ms into the fade put focus
+//      on <body> (HeadlessChrome 158, e2e-navigation's IN checks).
+//   2. IT FREEZES THE SCREEN FOR THE MOUNT. Rendering is suppressed from the
+//      snapshot until the update callback returns, so a heavy mount (Domains
+//      on a 1,500-page wiki: ~200 ms at 4x CPU) holds the OLD frame — rail
+//      highlight included — for its whole length.
+// So the old columns are kept as DOM instead: their `-inner` elements are
+// lifted out of the shell, after the new view has mounted, into two fixed,
+// inert, aria-hidden layers over the columns' own boxes (the "leaving
+// layers", `.cur-leaving`), which fade out and are removed. The new columns
+// are the ordinary, live #view-root and #sidebar, faded in by an opacity-only
+// animation (no transform: a transformed #view-root re-anchors fixed
+// descendants). Nothing blocks input — the layers take no pointer events —
+// and nothing freezes the screen.
+//
+// THE ORDER:
+//   1. In the press's own task: the reader closes, `state.view` and the rail
+//      highlight change (renderRailActive).
+//   2. The mount, after the browser has PAINTED the rail (a rAF, then a
+//      message-channel task): one frame, so no mount — and no re-layout of
+//      the departing columns — ever holds the rail back. (Mounting quick
+//      views in the press's task was built and measured: it saved one frame
+//      of "new content visible" and cost the rail up to 136 ms at 4x CPU when
+//      the departing page was heavy.)
+//   3. Inside one task, so no frame can show an empty column: the old
+//      `-inner` elements are detached, the new view mounts (its synchronous
+//      queries see a clean document), and the old elements go into the
+//      leaving layers, which are appended AFTER #app-shell (so an id lookup
+//      always finds the new view's element first).
+//
+// WHEN THERE IS NO ANIMATION, the swap is instant and synchronous: the motion
+// tokens resolve to 0 (reduced motion, through tokens/motion.css — see
+// resolvedMotionMs), the document is hidden, it is the first navigate of the
+// session, the view being entered is the one already mounted, or the engine
+// has no Element.animate.
+//
+// LAST REQUESTED VIEW WINS, AND A PRESS NEVER WAITS FOR AN ANIMATION. A
+// press before the mount has run retargets it (one mount, of the last
+// name asked for). A press while a fade is playing finishes it at once (the
+// layers go, the new column is at full opacity) and starts its own.
+//
+// `_mountedView` is what is ACTUALLY mounted, and it — never `state.view` —
+// decides whose teardown and onExit run.
+const VIEW_OUT_TOKEN = '--dur-view-out';
+const VIEW_IN_TOKEN = '--dur-view-in';
+const LEAVING_CLASS = 'cur-leaving';
+let _mountedView = null;           // the view whose onEnter has run
+let _pendingNav = null;            // { name } from a press until its deferred mount has run
+let _fade = null;                  // { layers, anims, timer } while a cross-fade plays
+let _afterMountQueue = [];         // callbacks waiting for the pending mount
 
 /** The resolved value of a `--dur-*` token, in milliseconds. 0 means "do not
  *  animate", and every caller must treat it that way.
@@ -646,21 +690,16 @@ const VIEW_EXIT_CLASS = 'view-exit';
  *  expresses reduced motion by ZEROING the `--dur-*` custom properties at
  *  `:root`, so the honest question is "what is this duration right now",
  *  which also covers a user agent, an embedding or a future rule that zeroes
- *  them for some other reason. One mechanism, one answer, no second source of
- *  truth to disagree with the stylesheet.
+ *  them for some other reason. One mechanism, one answer. (Three layers in
+ *  all: this, the zeroed tokens, and shell.css's `animation: none` on the
+ *  leaving layers under reduced motion.)
  *
- *  `document.hidden` returns 0 as well, and that is load-bearing rather than
- *  tidiness: both motion sequences this file drives hand control to a timer
- *  or a `transitionend`, and a document with no rendering opportunities
- *  delivers neither on time — a backgrounded tab clamps `setTimeout` to
- *  ~1s and never fires `transitionend` at all. shell.css's "NO
- *  animation-fill-mode" block records the same hazard for the enter
- *  animation and accepts it because nothing is waiting on it; here something
- *  IS, so the sequence is skipped instead. A hidden document has nobody
- *  looking at the motion, so skipping it costs nothing.
+ *  `document.hidden` returns 0 as well: a hidden document has no rendering
+ *  opportunities, so an animation there could hold a column at partial
+ *  opacity until the tab is looked at again. Nobody is looking; skip it.
  *
  *  Fails CLOSED (0) on anything unexpected — a shell that cannot read its own
- *  tokens navigates instantly rather than sitting behind a timer.
+ *  tokens navigates instantly.
  */
 function resolvedMotionMs(token) {
   try {
@@ -676,112 +715,155 @@ function resolvedMotionMs(token) {
   }
 }
 
-/** Put both stable containers into the leaving state.
- *
- *  Same inertness contract as playViewEnter(): no mount token, no teardown,
- *  no view state, no persisted key, no pointer-events change. Null-safe on
- *  every element.
- *
- *  It removes VIEW_ENTER_CLASS first so a view change requested WHILE the
- *  previous enter animation is still running cannot leave both classes on the
- *  element at once — two `animation` declarations on one element resolve by
- *  cascade order, not by intent, and the loser silently does nothing.
- */
-function applyViewExit() {
-  for (const id of VIEW_ENTER_TARGETS) {
-    const el = document.getElementById(id);
-    if (!el) continue;
-    el.classList.remove(VIEW_ENTER_CLASS);
-    el.classList.add(VIEW_EXIT_CLASS);
-  }
+function easingToken(token, fallback) {
+  try {
+    const v = String(getComputedStyle(document.documentElement).getPropertyValue(token) || '').trim();
+    return v || fallback;
+  } catch { return fallback; }
 }
 
-/** Take both stable containers back out of the leaving state.
- *
- *  Called as the FIRST statement of mountView(), not from navigate(), so the
- *  invariant is structural: no path can mount a view while a container still
- *  wears the exit class. That matters because the exit rule holds
- *  `opacity: 0` with `animation-fill-mode: forwards` — a mount that forgot to
- *  clear it would paint an invisible column with nothing in the console.
- */
-function clearViewExit() {
-  for (const id of VIEW_ENTER_TARGETS) {
-    const el = document.getElementById(id);
-    if (!el) continue;
-    el.classList.remove(VIEW_EXIT_CLASS);
-  }
+/** Should this navigation cross-fade? */
+function shouldCrossFade(name) {
+  if (_mountedView === null || name === _mountedView) return false;
+  if (typeof document === 'undefined' || typeof Element === 'undefined'
+    || typeof Element.prototype.animate !== 'function') return false;
+  return resolvedMotionMs(VIEW_OUT_TOKEN) > 0 && resolvedMotionMs(VIEW_IN_TOKEN) > 0;
 }
 
-/** Restart the shell's enter animation on both stable containers.
- *
- *  Purely cosmetic and deliberately inert: it touches no mount token, no
- *  teardown, no view state and no persisted key, it never gates rendering
- *  or changes pointer-events, and nothing it does is observable by a view.
- *
- *  Null-safe on every element — a missing shell container must never throw
- *  out of navigate(). That is this file's standing module-scope discipline:
- *  an unguarded dereference here used to ship a blank page to every user.
- *
- *  remove → forced reflow → add is the restart idiom. Removing and re-adding
- *  a class within one task is otherwise coalesced by the style engine and
- *  the animation never re-runs, so a rail click on the ALREADY-ACTIVE view
- *  would produce no motion at all.
- */
-function playViewEnter() {
-  for (const id of VIEW_ENTER_TARGETS) {
-    const el = document.getElementById(id);
-    if (!el) continue;
-    el.classList.remove(VIEW_ENTER_CLASS);
-    void el.offsetWidth; // force reflow so the re-add restarts the animation
-    el.classList.add(VIEW_ENTER_CLASS);
-  }
+/** Run `fn` once the frame now being prepared has been PAINTED: a rAF lands
+ *  in that frame's rendering step, and a message-channel task posted from it
+ *  runs after the frame (a setTimeout would be clamped in a throttled
+ *  document; a message is not). Falls back to a plain task. */
+function afterNextPaint(fn) {
+  const post = () => {
+    if (typeof MessageChannel === 'function') {
+      const ch = new MessageChannel();
+      ch.port1.onmessage = () => { ch.port1.onmessage = null; fn(); };
+      ch.port2.postMessage(0);
+    } else {
+      setTimeout(fn, 0);
+    }
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(post);
+  else post();
 }
 
-// ── The view change, in two phases ───────────────────────────────────────
-//
-// THE SYMPTOM (maintainer, v3.56.0, production): "switching views on the
-// rail is not fluent". MEASURED before changing anything, frame by frame at
-// 1280x860: at t=0 the outgoing column is destroyed and the incoming one
-// mounted in the SAME task, so the first painted frame after the click is
-// already the new view at opacity 0, sliding in. There was no leaving
-// gesture at all — the old screen simply stopped existing, and the fade the
-// user could see was only the arrival.
-//
-// So navigate() now has an EXIT phase: both stable containers fade and drift
-// out over `--dur-instant`, and only then is the outgoing view torn down and
-// the new one mounted (which fires the existing enter). Total 80 + 180 ms.
-//
-// WHAT THAT COSTS, STATED PLAINLY: the mount is no longer synchronous with
-// the call. Every navigate() call site under src/public/next was read for
-// code that touches the new view's DOM immediately after navigating; the
-// rail, boot(), and the seven cross-view buttons do not. ONE does —
-// views/onboarding.js's `go()` calls `navigate('domains')` and then
-// `goToDomainsCreate()`, which clicks `#dm-new-domain-btn` synchronously.
-// That file is not this change's to edit; its own comment already documents
-// the degradation ("It can fail to help; it cannot break anything") and the
-// user lands on Domains with that button in front of them. The fix is one
-// line there — wrap the click in `afterViewMount()` below — and it is
-// reported rather than made here.
-//
-// `afterViewMount(cb)` exists for exactly that shape: it runs `cb` once the
-// pending mount has happened (immediately when nothing is pending), so a
-// caller that needs the new view's DOM has a supported way to wait that does
-// not depend on guessing the exit duration.
-//
-// WHAT STAYS SYNCHRONOUS, deliberately:
-//   • the reader closes (the hard rule below), so the overlay never lingers
-//     over a column that is leaving;
-//   • `state.view` and the rail highlight, so the click is acknowledged in
-//     the same frame — a rail that lights up 80 ms late is the opposite of
-//     fluent, and `state.view` means "the selected view" to all four of its
-//     readers in this file.
-// `_mountedView` is what is ACTUALLY mounted, and it — never `state.view` —
-// decides whose teardown and onExit run. Without that split, two navigations
-// inside one exit window would fire onExit on a view that never mounted.
-const VIEW_EXIT_TOKEN = '--dur-instant';
-let _mountedView = null;           // the view whose onEnter has run
-let _pendingNav = null;            // { name, timer } while an exit is playing
-let _afterMountQueue = [];         // callbacks waiting for the pending mount
+/** End a playing cross-fade NOW: the leaving layers go, the new columns are
+ *  at full opacity. Idempotent. */
+function finishFade() {
+  const f = _fade;
+  if (!f) return;
+  _fade = null;
+  if (f.timer) clearTimeout(f.timer);
+  for (const a of f.anims) { try { a.cancel(); } catch { /* gone */ } }
+  for (const l of f.layers) { try { l.remove(); } catch { /* gone */ } }
+}
+
+/** Detach a column's live `-inner` element and measure where it is on
+ *  screen, so it can be put back in a leaving layer exactly where it was.
+ *  Returns null for a column that is not on screen (the sidebar drawer when
+ *  closed) or empty. */
+function detachLeaving(id) {
+  const host = document.getElementById(id);
+  const inner = host && host.firstElementChild;
+  if (!inner) return null;
+  const hr = host.getBoundingClientRect();
+  if (hr.width < 1 || hr.height < 1 || hr.right <= 0 || hr.left >= innerWidth || hr.bottom <= 0 || hr.top >= innerHeight) return null;
+  if (getComputedStyle(host).visibility === 'hidden') return null;
+  const ir = inner.getBoundingClientRect();
+  // The column's VISIBLE box: the scroll container for the sidebar, the
+  // scroll container (#main) for the main column, whose content #view-root is.
+  const box = id === 'view-root' ? document.getElementById('main') : host;
+  const br = box.getBoundingClientRect();
+  const rect = {
+    left: br.left + box.clientLeft, top: br.top + box.clientTop,
+    width: box.clientWidth, height: box.clientHeight,
+  };
+  inner.remove();
+  return { inner, rect, at: { left: ir.left - rect.left, top: ir.top - rect.top, width: ir.width } };
+}
+
+/** Put a detached `-inner` back on screen in a leaving layer. */
+function liftIntoLayer(d, after) {
+  const layer = document.createElement('div');
+  layer.className = LEAVING_CLASS;
+  layer.setAttribute('aria-hidden', 'true');
+  layer.inert = true;
+  layer.style.left = d.rect.left + 'px';
+  layer.style.top = d.rect.top + 'px';
+  layer.style.width = d.rect.width + 'px';
+  layer.style.height = d.rect.height + 'px';
+  const wrap = document.createElement('div');
+  wrap.className = LEAVING_CLASS + '-at';
+  wrap.style.left = d.at.left + 'px';
+  wrap.style.top = d.at.top + 'px';
+  wrap.style.width = d.at.width + 'px';
+  wrap.appendChild(d.inner);
+  layer.appendChild(wrap);
+  after.after(layer);
+  return layer;
+}
+
+/** The mount, with its departure: see "THE ORDER" above. */
+function crossFadeMount(name) {
+  finishFade();
+  // The outgoing view is torn down (and its scroll remembered) BEFORE its
+  // columns are lifted out: a teardown may read its own fields, and once the
+  // column is empty #main's scrollTop has collapsed to 0.
+  const active = document.activeElement;
+  leaveMountedView();
+  const shell = document.getElementById('app-shell');
+  const leaving = [];
+  for (const id of ['view-root', 'sidebar']) {
+    const d = shell ? detachLeaving(id) : null;
+    if (d) leaving.push(d);
+  }
+  // Focus that was inside a column being lifted out would otherwise fall to
+  // <body> with the node; it goes to the rail button that was pressed.
+  const focusWasLeaving = !!(active && active !== document.body && leaving.some((d) => d.inner.contains(active)));
+
+  mountView(name);
+
+  if (!leaving.length) return;
+  const outMs = resolvedMotionMs(VIEW_OUT_TOKEN);
+  const inMs = resolvedMotionMs(VIEW_IN_TOKEN);
+  const layers = [];
+  let anchor = shell;
+  for (const d of leaving) { anchor = liftIntoLayer(d, anchor); layers.push(anchor); }
+  if (focusWasLeaving) {
+    const rail = document.querySelector('#rail .rail-btn.active');
+    if (rail && typeof rail.focus === 'function') { try { rail.focus({ preventScroll: true }); } catch { /* not focusable */ } }
+  }
+  const anims = [];
+  try {
+    // Both on --ease-out (decelerating): the old picture starts leaving at
+    // once, so the new one reads through it within a few frames.
+    const ease = easingToken('--ease-out', 'ease-out');
+    for (const l of layers) anims.push(l.animate([{ opacity: 1 }, { opacity: 0 }], { duration: outMs, easing: ease, fill: 'forwards' }));
+    for (const id of ['view-root', 'sidebar']) {
+      const el = document.getElementById(id);
+      if (el) anims.push(el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: inMs, easing: ease }));
+    }
+  } catch { /* an engine that refuses: the layers are removed by the timer below */ }
+  const f = { layers, anims, timer: null };
+  _fade = f;
+  const done = () => { if (_fade === f) finishFade(); };
+  // Ends with the longer of the two fades; the timer is the backstop for a
+  // document whose timeline stalls (hidden mid-fade), and never leaves a
+  // column at partial opacity for longer than it takes to fire.
+  const last = anims.length ? anims[anims.length - 1] : null;
+  if (last && last.finished && typeof last.finished.then === 'function') last.finished.then(done, () => {});
+  f.timer = setTimeout(done, Math.max(outMs, inMs) + 400);
+}
+
+function runPendingNav() {
+  if (!_pendingNav) return;
+  const target = _pendingNav.name;
+  _pendingNav = null;
+  // Motion may have been turned off, or the document hidden, while waiting.
+  if (shouldCrossFade(target)) crossFadeMount(target);
+  else mountView(target);
+}
 
 export function navigate(name) {
   // THE GATE IS THE REGISTRY, AND ITS FAILURE MODE WAS SILENCE (v3.64.0).
@@ -823,38 +905,25 @@ export function navigate(name) {
   // here can do it for you.
   closeReader();
 
-  // Acknowledge the click in this frame, before any waiting.
+  // Acknowledge the click in this frame, before anything else.
   state.view = name;
   renderRailActive();
 
-  // LAST REQUESTED VIEW WINS. A second navigate() inside the exit window
-  // RETARGETS the one already in flight rather than cancelling and restarting
-  // it: exactly one mount happens, of the last name asked for, and the user
-  // does not pay a second 80 ms for changing their mind. Restarting the exit
-  // would also re-trigger the animation from opacity 1 mid-fade, which reads
-  // as a flicker.
+  // LAST REQUESTED VIEW WINS: a deferred mount not yet run is retargeted,
+  // never doubled.
   if (_pendingNav) { _pendingNav.name = name; return; }
 
-  // No exit on the first navigate of the session (nothing to leave — boot()
-  // would otherwise fade an empty shell out before fading it in), none when
-  // re-entering the view already mounted (navigate() still re-mounts; what it
-  // must not do is animate a departure that is not happening), and none when
-  // motion is off — see resolvedMotionMs().
-  const exitMs = (_mountedView === null || name === _mountedView)
-    ? 0
-    : resolvedMotionMs(VIEW_EXIT_TOKEN);
+  // A fade still playing is finished at once — the press does not wait.
+  finishFade();
 
-  if (exitMs <= 0) { mountView(name); return; }
+  if (!shouldCrossFade(name)) { mountView(name); return; }
 
-  applyViewExit();
-  _pendingNav = {
-    name,
-    timer: setTimeout(() => {
-      const target = _pendingNav ? _pendingNav.name : name;
-      _pendingNav = null;
-      mountView(target);
-    }, exitMs),
-  };
+  // The mount waits for the rail to be PAINTED first (one frame, ≤ 16 ms):
+  // a mount in this task would put the highlight in the same frame as the
+  // new view's layout, the old columns' re-layout in their layers, and the
+  // mount itself — measured at up to 136 ms at 4x CPU leaving Domains.
+  _pendingNav = { name };
+  afterNextPaint(runPendingNav);
 }
 
 /** Run `cb` once the view that navigate() was last asked for is mounted.
@@ -869,19 +938,58 @@ export function afterViewMount(cb) {
   _afterMountQueue.push(cb);
 }
 
-function mountView(name) {
-  // FIRST, unconditionally: the exit rule holds opacity 0 with
-  // `animation-fill-mode: forwards`, so every path that mounts must clear it.
-  clearViewExit();
+// ── Scroll per place (v4.5.1) ────────────────────────────────────────────
+// Each place's main-column scroll is remembered when it is left and given
+// back when it is returned to — Domains, Projects, Sync and Settings. Chat is
+// not on the list: it pins its own thread to the bottom. An arrival that
+// carries a REQUEST (a domain, a fold, a Settings section, a chat scope) is
+// going somewhere specific and starts at the top, as resetMainScroll says.
+// Only scrollTop is written: a restore never moves focus.
+const SCROLL_KEPT_VIEWS = new Set(['domains', 'memory', 'sync', 'settings']);
+const _scrollByView = new Map();
 
+function navigationRequestPending() {
+  // The four slots are declared further down this module; a read before
+  // their declarations have run (the module cycle the registry comment
+  // describes) is treated as "no request".
+  try {
+    return !!(_pendingDomainRequest || _pendingDomainFoldRequest || _pendingSettingsSectionRequest || _pendingChatScopeRequest);
+  } catch { return false; }
+}
+
+/** Remember the mounted place's scroll, while its column still holds its
+ *  content (an empty column reads 0, which is not where the user was). */
+function rememberScroll() {
+  const host = typeof document !== 'undefined' ? document.getElementById('main') : null;
+  const vr = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
+  if (_mountedView && host && vr && vr.firstElementChild && SCROLL_KEPT_VIEWS.has(_mountedView)) {
+    _scrollByView.set(_mountedView, host.scrollTop);
+  }
+}
+
+/** The mounted view's teardown and onExit, run ONCE per mount, while its
+ *  DOM is still in the document (crossFadeMount calls this before it lifts
+ *  the columns out, so a teardown that reads its own fields still finds
+ *  them; mountView calls it again and it is then a no-op). */
+let _leftMount = -1;
+function leaveMountedView() {
+  if (_leftMount === mountToken) return;
+  _leftMount = mountToken;
+  rememberScroll();
+  const prev = _mountedView;
   if (currentTeardown) {
     try { currentTeardown(); } catch (err) { console.error('[next] view teardown failed', err); }
     currentTeardown = null;
   }
-  const prev = _mountedView;
   if (prev && registry.has(prev) && typeof registry.get(prev).onExit === 'function') {
     try { registry.get(prev).onExit(); } catch (err) { console.error('[next] onExit failed', err); }
   }
+}
+
+function mountView(name) {
+  const host = typeof document !== 'undefined' ? document.getElementById('main') : null;
+  const restoreTo = (SCROLL_KEPT_VIEWS.has(name) && !navigationRequestPending()) ? (_scrollByView.get(name) || 0) : null;
+  leaveMountedView();
 
   state.view = name;
   _mountedView = name;
@@ -889,12 +997,6 @@ function mountView(name) {
   const myToken = mountToken;
 
   renderRailActive();
-
-  // Enter motion for the two stable shell containers. Additive and inert —
-  // see playViewEnter() above. Fired HERE, once per navigation, rather than
-  // from setMain()/setSidebar(), which the busiest views call twice per
-  // entry.
-  playViewEnter();
 
   // Rail sync badge, refreshed on every view change. This is the /next
   // equivalent of the shipping app's "refresh on every tab click": the
@@ -925,6 +1027,16 @@ function mountView(name) {
     handleMountFailure(name, err);
   }
   if (typeof result === 'function') currentTeardown = result;
+
+  // The place's scroll, given back after its first paint (which is in the
+  // transition's new snapshot, so the return is never seen to jump). A view
+  // that paints only later is clamped here and re-asked once, a frame on.
+  if (restoreTo !== null && host) {
+    host.scrollTop = restoreTo;
+    if (restoreTo > 0 && Math.abs(host.scrollTop - restoreTo) > 1 && typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => { if (isCurrentMount(myToken) && host.scrollTop === 0) host.scrollTop = restoreTo; });
+    }
+  }
 
   // Persist the view choice only once onEnter has actually succeeded —
   // see the mountFailed comment above. A failed mount leaves VIEW_KEY
@@ -2355,6 +2467,42 @@ export function setSidebar(html, token) {
 export function setMain(html, token) {
   if (!guardMountToken('setMain', token)) return;
   document.getElementById('view-root').innerHTML = '<div class="main-inner">' + html + '</div>';
+}
+
+// ── A REFRESH IS A PATCH, NOT A REPAINT (v4.5.1) ─────────────────────────
+// setMain()/setSidebar() replace a whole column, which is right for a mount's
+// FIRST paint and wrong for every paint after it: a replaced column cannot
+// keep focus, a caret, a scroll position inside it, or a running transition,
+// and the audit measured Projects rewriting its whole column 8-11 times per
+// entry. patchMain()/patchSidebar() take the same composed markup and patch
+// the column in place through shared/morph.js (the Wiki health and Domains
+// patcher): unchanged nodes stay, so does focus, and #main's scroll cannot
+// collapse because the content never empties. Same mount-token guard as
+// setMain — a stale token paints nothing. A patch that cannot complete falls
+// back to the whole replacement, which is what the page did before.
+function patchColumn(id, html) {
+  const host = document.getElementById(id);
+  if (!host) return;
+  const inner = id === 'sidebar' ? 'sidebar-inner' : 'main-inner';
+  const live = host.firstElementChild;
+  const markup = '<div class="' + inner + '">' + html + '</div>';
+  if (!live || host.children.length !== 1 || !live.classList.contains(inner)) { host.innerHTML = markup; return; }
+  const tpl = document.createElement('template');
+  tpl.innerHTML = markup;
+  const next = tpl.content.firstElementChild;
+  let ok = false;
+  try { ok = patchInPlace(live, next); } catch { ok = false; }
+  if (!ok) host.innerHTML = markup;
+}
+
+export function patchMain(html, token) {
+  if (!guardMountToken('patchMain', token)) return;
+  patchColumn('view-root', html);
+}
+
+export function patchSidebar(html, token) {
+  if (!guardMountToken('patchSidebar', token)) return;
+  patchColumn('sidebar', html);
 }
 
 /**

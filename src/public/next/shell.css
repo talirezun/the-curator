@@ -1013,6 +1013,15 @@ textarea {
   overflow-y: auto;
   overflow-x: hidden;
   position: relative;
+  /* v4.5.1: the column's width does not change when its content starts or
+     stops overflowing. Measured on a cold arrival at Projects (classic 15 px
+     scrollbars, as on Windows and in headless Chrome): the first paint was
+     short, so #main had no scrollbar; the next paint overflowed, the
+     scrollbar took 15 px, the model-retirement banner above #view-root
+     re-wrapped from 115 to 133 px, and the page heading jumped 19 px. With
+     the gutter reserved the width is constant. No effect where scrollbars
+     overlay the content (macOS's default). */
+  scrollbar-gutter: stable;
 }
 
 /* ── THE APP-WIDE CONTENT CAP — 900 -> 1200, AND WHY IT IS NOT A PROSE CAP ──
@@ -1044,168 +1053,52 @@ textarea {
   padding: var(--space-16) 28px var(--space-32);   /* was 30px 28px 64px */
 }
 
-/* ── View enter motion ───────────────────────────────────────────────────
-   The rail was the only thing in this shell that moved. `.rail-btn` carries
-   a 120ms state transition; `#view-root`, `.main-inner` and `.sidebar-inner`
-   all computed `animation: none`, so a rail click swapped both columns with
-   a hard cut. This is the smallest honest fix for that: a short opacity +
-   slide on the two STABLE containers, fired once per navigation from
-   navigate() in app.js.
+/* ── The view change: a cross-fade (v4.5.1) ──────────────────────────────
+   WHAT IT IS. A rail press cross-fades the two columns: the OLD screen stays
+   on screen and fades out over `--dur-view-out` (90 ms) while the NEW one —
+   already mounted, live, taking clicks and keys — fades in under it over
+   `--dur-view-in` (160 ms). No slide. app.js's navigate() drives it (read
+   its "The view change" comment for the order and the reasons): the old
+   columns' `-inner` elements are lifted, after the new view has mounted,
+   into the two `.cur-leaving` layers below, which fade out and are removed;
+   #view-root and #sidebar fade in by an opacity-only Element.animate.
 
-   WHY #view-root AND NOT #main — the distinction is one word wide and has a
-   real defect on the wrong side. A CSS `transform` makes an element the
-   containing block for every `position: fixed` DESCENDANT. `#main` contains
-   `#reader-root`, whose `.reader-scrim` is `position: fixed` and is
-   deliberately viewport-anchored — that rule's own comment below already
-   says "`.main` has no transform/filter ... if `.main` ever gains one, this
-   needs to move to a non-transformed ancestor instead". Animating `#main`
-   would silently re-anchor the reader overlay to the main column: a bug
-   that looks cosmetic and behaves like the v3.8.0 click-swallower.
-   `#view-root` is a SIBLING of `#reader-root`, and every other fixed
-   surface in /next (the confirm dialog, the onboarding panel, the MCP and
-   Shared Brain wizards, the cutover bar) is `document.body.appendChild`ed,
-   so `#view-root` has no fixed descendants at all.
+   HISTORY, MEASURED. Until v3.56.0 the swap was a hard cut ("switching views
+   on the rail is not fluent", the maintainer). v3.57.0 added an EXIT phase:
+   both columns faded to opacity 0 over 80 ms, then the mount, then a 180 ms
+   fade-and-slide in — a felt departure, but a gap through blank. The
+   2026-11-29 navigation audit measured #view-root AND #sidebar at opacity ≈0
+   for 2-3 frames on every press and nothing fully shown before ~230 ms. The
+   departure is kept here (the old screen is still there, fading, while the
+   new one arrives); the blank is what goes. The View Transitions API was
+   built first and dropped on measurement: it routes every click during the
+   transition to <html> and freezes the screen for the mount (app.js says
+   how much).
 
-   WHY THE STABLE CONTAINERS AND NOT `.main-inner` / `.sidebar-inner` —
-   setMain() replaces `#view-root`'s child with a fresh `.main-inner` on
-   every call, and the two most-used views call it TWICE per entry
-   (domains.js paints a "Loading…" placeholder and chat.js paints its own
-   first frame — VERIFIED 2026-08-26: chat.js contains no "Loading" string,
-   so do not go hunting for one — then each replaces
-   it with the loaded state). Animating the inner element would fade in
-   "Loading…", then fade in the content — a double-fire on exactly the
-   screens people use most. These two containers persist across both writes,
-   so firing on them from navigate() runs the motion exactly once.
+   THE LAYERS. Fixed over each column's own visible box (app.js writes the
+   rect), clipped to it, taking NO pointer events, `inert` and aria-hidden,
+   so a click during the fade reaches the new view and a screen reader never
+   reads the old one. They are appended right after #app-shell: above the
+   columns, under every overlay on <body> (toasts, dialogs, the reader's
+   scrim), and after the new view in document order, so an id lookup finds
+   the new view's element first. Opacity-only on #view-root: a transform there
+   would make it the containing block for fixed descendants (the reason
+   v3.57.0's slide had to stay off #main).
 
-   WHY translateX AND NOT translateY — `.main` and `.sidebar` are both
-   `overflow-y: auto`, so a downward translate extends the scrollable box and
-   can flash a scrollbar for the length of the animation on any view whose
-   content sits within a few px of exactly filling the column. Both are
-   `overflow-x: hidden`, so a horizontal translate is STRUCTURALLY unable to
-   produce one — it is clipped, never scrolled. This was measured on the
-   vertical form first (scrollHeight vs clientHeight, sampled during the
-   animation at a boundary viewport height) rather than assumed.
-
-   Durations come from tokens, so tokens/motion.css's reduced-motion block
-   already zeroes them; the explicit `animation: none` escape below is the
-   second layer, and is the shape scripts/test-next-reduced-motion.js
-   recognises as coverage. */
-
-@keyframes shell-enter-main {
-  from { opacity: 0; transform: translateX(8px); }
-  to   { opacity: 1; transform: translateX(0); }
+   REDUCED MOTION, THREE LAYERS. tokens/motion.css zeroes both durations;
+   app.js reads them (resolvedMotionMs) and swaps instantly, never creating a
+   layer; and the escape below hides one should it exist — the shape
+   scripts/test-next-reduced-motion.js recognises as coverage. */
+.cur-leaving {
+  position: fixed;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
 }
-@keyframes shell-enter-sidebar {
-  from { opacity: 0; transform: translateX(5px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-
-/* ── View EXIT motion (v3.57.0) ───────────────────────────────────────────
-   The other half of the gesture. Until now a view change had no leaving
-   phase at all: MEASURED frame by frame, the first painted frame after a
-   rail click was already the NEW view at opacity 0 — the outgoing column
-   stopped existing in the same task as the click, so all a user could see
-   was an arrival. The maintainer's word for it was "not fluent".
-
-   app.js's navigate() now adds `.view-exit`, waits `--dur-instant`, and only
-   then tears down and mounts (which fires the enter above). 80 out, 180 in.
-
-   THE SAME TWO CONTAINERS, AND FOR THE SAME REASONS. Every argument in the
-   block above — never `#main` (containing block for the reader's fixed
-   scrim), never `.main-inner` / `.sidebar-inner` (replaced 2-9x per
-   navigation) — binds identically here, and app.js drives both from one
-   VIEW_ENTER_TARGETS list so the two cannot drift apart.
-
-   LEFTWARD, because the enter arrives from the right: content leaves the way
-   the next screen is coming from, which reads as one flow rather than two
-   unrelated fades. `-6px` / `-4px` are the enter's `8px` / `5px` scaled to a
-   shorter duration — a departure that travels as far as an arrival in two
-   thirds of the time reads as a lurch. `overflow-x: hidden` on both columns
-   makes a horizontal translate structurally unable to flash a scrollbar (the
-   enter block records the measurement).
-
-   `forwards` IS REQUIRED HERE, where the enter deliberately has no fill mode.
-   The enter's job ends with the element at its natural state; this one's job
-   is to HOLD opacity 0 until the mount swaps the content, and without the
-   fill the column would snap back to fully-visible for the frame between the
-   animation ending and the timer firing — a flash of the OLD view on its way
-   out. The held state is the reason app.js clears this class as the first
-   statement of mountView() rather than trusting any single call path, and the
-   reason resolvedMotionMs() refuses to start the sequence in a hidden
-   document, where the timer that clears it may be clamped to a second.
-
-   Durations come from tokens, so tokens/motion.css's reduced-motion block
-   already zeroes them; the `animation: none` escape below is the second
-   layer, and app.js independently skips the whole exit when the resolved
-   duration reads 0 — three layers, because a column stuck at opacity 0 is
-   not a cosmetic failure. */
-@keyframes shell-exit-main {
-  from { opacity: 1; transform: translateX(0); }
-  to   { opacity: 0; transform: translateX(-6px); }
-}
-@keyframes shell-exit-sidebar {
-  from { opacity: 1; transform: translateX(0); }
-  to   { opacity: 0; transform: translateX(-4px); }
-}
-
-/* NO animation-fill-mode, and that is a measured choice, not an omission.
-
-   The first cut used `backwards`, on the assumption it was needed to stop a
-   one-frame flash of the finished state before the animation's first tick.
-   Measured: it is not. Reading getComputedStyle synchronously in the same
-   task as the rail click already returns `opacity: 0` / `translateX(8px)`
-   with no fill mode at all — the animation resolves its start time and
-   enters its active phase before the next paint, so t=0 IS the from-state.
-   And on completion the animation removes itself entirely
-   (`el.getAnimations().length === 0`), leaving no residual transform or
-   opacity on a shell container. `forwards`/`both` would both leave one.
-
-   What `backwards` DID add was one more way for this container — which
-   wraps the ENTIRE main column — to be held at `opacity: 0`. It is worth
-   recording precisely, because the obvious reading of it is wrong: a frozen
-   animation timeline pins the from-state REGARDLESS of fill mode, since an
-   animation sitting at currentTime 0 is in its ACTIVE phase, not its before
-   phase. Reproduced in an offscreen embedding whose document reports
-   `visibilityState: "hidden"` — `document.timeline.currentTime` stays 0, the
-   animation reports playState "running" with currentTime 0 indefinitely, and
-   #view-root stays invisible for as long as that holds. Dropping the fill
-   mode does not fix that case and is not claimed to; it removes the
-   separate, before-phase exposure, for free.
-
-   That residual exposure is accepted deliberately: it needs a document that
-   has no rendering opportunities AND never regains them, which for a normal
-   browser tab means nobody is looking at it. The alternative — fading from a
-   non-zero opacity floor so a stalled timeline degrades to "dimmed" rather
-   than "invisible" — was considered and rejected as buying a case nobody can
-   observe at the cost of the effect itself. If this shell is ever embedded in
-   a persistently-hidden webview, revisit that trade here. */
-#view-root.view-enter {
-  animation: shell-enter-main var(--dur-mid) var(--ease-out);
-}
-/* Shorter and shallower: the sidebar is the smaller element and starts at
-   the same instant, so it settles first and the pair reads as one cascade —
-   without a delay, which would only make the main column feel slower to
-   arrive. */
-#sidebar.view-enter {
-  animation: shell-enter-sidebar var(--dur-fast) var(--ease-out);
-}
-
-/* `--ease-in-out` rather than `--ease-out`: this is the only motion in the
-   shell that LEAVES, and something leaving should gather speed rather than
-   decelerate into nothing. There is no `--ease-in` in tokens/motion.css and
-   this change does not add one for a single consumer. */
-#view-root.view-exit {
-  animation: shell-exit-main var(--dur-instant) var(--ease-in-out) forwards;
-}
-#sidebar.view-exit {
-  animation: shell-exit-sidebar var(--dur-instant) var(--ease-in-out) forwards;
-}
+.cur-leaving-at { position: absolute; }
 
 @media (prefers-reduced-motion: reduce) {
-  #view-root.view-enter,
-  #sidebar.view-enter,
-  #view-root.view-exit,
-  #sidebar.view-exit { animation: none; }
+  .cur-leaving { animation: none; display: none; }
 }
 
 /* ── content-reveal ───────────────────────────────────────────────────────
@@ -1233,8 +1126,8 @@ textarea {
    appear IN FLOW and push what is below them down, so a large travel reads as
    the page jolting rather than as content arriving.
 
-   NO FILL MODE, and that is the measured choice this file already records for
-   `.view-enter` immediately above: `backwards`/`both` are not needed to stop
+   NO FILL MODE, the measured choice v3.57.0 recorded for the (since retired)
+   `.view-enter`: `backwards`/`both` are not needed to stop
    a flash of the finished state (t=0 IS the from-state without one), and they
    add a second way for a block to be pinned at opacity 0 by a frozen
    document timeline. For a container the user is meant to READ, invisible-
@@ -2984,8 +2877,9 @@ body.guide-docked .main {
 /* v3.89.2: a push/pull/sync is running (shared/sync-run.js) — the rail's Sync
    icon spins on every view, at the app's one spin cadence (the same as
    .sync-now-icon.is-spinning in views/sync.css). The title says it in words.
-   At the foot of the file on purpose: test-next-view-enter-motion.js reads
-   the FIRST reduced-motion block in this file as the view-enter one. */
+   At the foot of the file since v3.89.2 (when a suite read the first
+   reduced-motion block as the view-enter one; that pin was retired in
+   v4.5.1, the position kept). */
 .rail-btn.is-syncing svg { animation: curator-spin 1.15s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .rail-btn.is-syncing svg { animation: none; }
