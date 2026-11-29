@@ -2963,18 +2963,41 @@ function wireSettingsPage() {
   }
   const lostFocus = () => !document.activeElement || document.activeElement === document.body
     || (typeof document.activeElement.isConnected === 'boolean' && !document.activeElement.isConnected);
+  // Focus the fallback put on the tab is still "ours" to move on: a later
+  // paint may hand it to the control the press named, or back to the pressed
+  // control once it is enabled again (a check that disabled its own button).
+  // By ID: every paint replaces the tab's node (focus is restored onto the
+  // new one by id), so a node reference would never match again.
+  const onFallback = () => !!state.stgFallbackId && !!document.activeElement && document.activeElement.id === state.stgFallbackId;
   if (state.stgFocusNext) {
     // One paint's hint: used now or never (a later paint must not move focus).
     const sel = state.stgFocusNext;
     state.stgFocusNext = null;
-    const next = lostFocus() ? document.querySelector(sel) : null;
-    if (next && typeof next.focus === 'function' && !next.disabled) { try { next.focus({ preventScroll: true }); } catch { next.focus(); } }
-  }
-  if (state.stgPressedAt && Date.now() - state.stgPressedAt < 20000 && lostFocus()) {
-    const back = state.stgPressedId ? document.getElementById(state.stgPressedId) : null;
-    if (!(back && !back.disabled && focusSettingsEl(state.stgPressedId, false))) {
-      focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false);
+    if (lostFocus() || onFallback()) {
+      // AFTER the paint: render() runs inside preserveMainScroll, which puts
+      // focus back by id (the tab's) once this wiring returns — a focus taken
+      // here, synchronously, would be undone by it.
+      const token = myMountToken;
+      Promise.resolve().then(() => {
+        if (!isCurrentMount(token)) return;
+        const next = document.querySelector(sel);
+        if (next && typeof next.focus === 'function' && !next.disabled && (lostFocus() || onFallback())) {
+          try { next.focus({ preventScroll: true }); } catch { next.focus(); }
+          state.stgFallbackId = null;
+        }
+      });
     }
+  }
+  if (state.stgPressedAt && Date.now() - state.stgPressedAt < 20000 && (lostFocus() || onFallback())) {
+    const back = state.stgPressedId ? document.getElementById(state.stgPressedId) : null;
+    if (back && !back.disabled && onFallback()) {
+      // Back to the pressed control once it is enabled again — after the
+      // paint, for the reason above.
+      const id = state.stgPressedId;
+      const token = myMountToken;
+      Promise.resolve().then(() => { if (isCurrentMount(token) && onFallback() && focusSettingsEl(id, false)) state.stgFallbackId = null; });
+    } else if (back && !back.disabled && focusSettingsEl(state.stgPressedId, false)) state.stgFallbackId = null;
+    else if (lostFocus() && focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false)) state.stgFallbackId = document.activeElement ? document.activeElement.id : null;
   }
   // A DOOR'S LANDING (audit M5, minor 3). Every door but the rail's own
   // press arrives from another view whose button went with it, so focus is

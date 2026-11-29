@@ -376,7 +376,11 @@ try {
     step('the "updates" door lands on General with Software update\'s HEADING in view (audit minor 3)', await selected() === 'general'
       && await page.evaluate(() => { const h = document.querySelector('#stg-updates .settings-job-title'); const r = h.getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight; }),
       await page.evaluate(() => JSON.stringify(document.querySelector('#stg-updates .settings-job-title').getBoundingClientRect())));
-    step('…and focus is ON it, never <body> (audit M5)', await page.evaluate(() => document.activeElement && document.activeElement.id === 'stg-updates'), await activeId());
+    // (This door is asked for by script and entered by the RAIL's own press,
+    // so the rail button keeps its focus — a control that still holds focus
+    // is never robbed. The real door below, whose button leaves with its
+    // view, is where focus must land ON the anchor.)
+    step('…and focus is not on <body> or the panel', await notBody(), await activeId());
     step('the Software update row states where you are, beside Check for updates (screen review 3)',
       /Not checked yet · running v\d|You’re up to date · running v\d/.test(await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent || '')),
       await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent));
@@ -434,6 +438,9 @@ try {
     await delay(600);
     await press('[data-view="settings"]');
     await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'));
+    // Let the entry's own first reads (keys, config, domains, price) land; the
+    // delayed agents read is the one under test.
+    await delay(1500);
     await press('[data-lb-trigger="build-model-lb"]');
     await until('the menu', () => !!document.querySelector('.lb-menu [role="option"]'));
     await delay(5500);

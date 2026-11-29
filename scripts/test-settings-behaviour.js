@@ -484,9 +484,12 @@ section('§J a background read waits while the user types or a menu is open (aud
   ok(world.paints.main.length > n1, 'a paint a press asked for (Check again) lands at once, field focused or not');
   // The late price and the scan limits read are background reads too.
   // (Each answer differs from what is on screen, so a paint WOULD change it.)
-  const n2 = world.paints.main.length;
+  // The price is first taken OFF the screen (a paint), so the late price
+  // read would change what is drawn if it painted.
   T.state.buildTypicalKey = null;
   T.state.buildTypicalWords = '';
+  document.activeElement = null; T.repaint(); document.activeElement = field;
+  const n2 = world.paints.main.length;
   world.answers['/api/health/ai-settings'] = Object.assign(clone(FIX['/api/health/ai-settings']), { costCeilingTokens: 150000 });
   await T.refreshBuildTypical();
   await T.loadAiHealth();
