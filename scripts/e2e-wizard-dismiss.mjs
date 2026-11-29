@@ -65,7 +65,9 @@ execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), w
   cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
   env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
 });
-writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
+// Pro on: the domain page's Shared Brain tab is drawn for every domain in Pro
+// (in Simple only for a domain that already has one).
+writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains, uiDetail: 'pro',
   geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
 
 const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -127,7 +129,8 @@ try {
     await delay(160);
   };
   const key = async (k, code, keyCode) => {
-    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode });
+    // Enter carries its text, or the browser does not activate a focused button.
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode, ...(k === 'Enter' ? { text: '\r', unmodifiedText: '\r' } : {}) });
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode });
     await delay(160);
   };
@@ -214,7 +217,14 @@ try {
     await until('the domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 40000);
     await delay(500);
     await press('#dmt-tab-shared');
-    await until('the Shared Brain panel', () => !!document.getElementById('btn-sb-enable') || !!document.getElementById('btn-sb-create') || !!document.getElementById('btn-sb-create-2'), null, 20000);
+    // The hosted panel's door to the full view, when the feature is on.
+    await until('the Shared Brain panel', () => !!document.getElementById('btn-sb-enable') || !!document.getElementById('btn-sb-create')
+      || !!document.getElementById('btn-sb-create-2') || !!document.getElementById('btn-sb-open-view'), null, 20000)
+      .catch(async (e) => { console.log('    buttons:', await page.evaluate(() => [...document.querySelectorAll('#view-root button')].map((b) => b.id || b.textContent.trim().slice(0, 30)).join(' | '))); throw e; });
+    if (await page.evaluate(() => !!document.getElementById('btn-sb-open-view') && !document.getElementById('btn-sb-create') && !document.getElementById('btn-sb-enable'))) {
+      await press('#btn-sb-open-view');
+      await until('the Shared Brain view', () => !!document.getElementById('btn-sb-enable') || !!document.getElementById('btn-sb-create') || !!document.getElementById('btn-sb-create-2'), null, 20000);
+    }
     if (await page.evaluate(() => !!document.getElementById('btn-sb-enable'))) await press('#btn-sb-enable');
     const want = mode === 'create' ? ['btn-sb-create', 'btn-sb-create-2'] : ['btn-sb-join', 'btn-sb-join-2'];
     await until('the ' + mode + ' door', (ids) => ids.some((i) => !!document.getElementById(i)), want, 20000);
@@ -297,7 +307,10 @@ try {
   // ── THE READER ──────────────────────────────────────────────────────────
   // A field in the open reader (injected: which readers carry one depends on
   // the workspace); the guard is generic, over any text field in the reader.
-  await press('#dmt-tab-pages').catch(() => {});
+  await press('#rail .rail-btn[data-view="domains"]');
+  await until('the domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000);
+  await delay(400);
+  await press('#dmt-tab-pages');
   await until('a page row', () => !!document.querySelector('[data-dm-panel="pages"] .kit-row-open, [data-dm-panel="pages"] [data-kit-row-open]'), null, 15000);
   await press('[data-dm-panel="pages"] .kit-row-open, [data-dm-panel="pages"] [data-kit-row-open]');
   await until('the reader', () => !!document.querySelector('#reader-scrim.open .reader-body'), null, 15000);
