@@ -433,7 +433,7 @@ structural rather than merely intended:
 - **Gemini** — there is nothing to splice; see below.
 
 Splicing would write a model's private deliberation into a chat answer, into the
-persisted conversation JSON, and — via Compile to Wiki — into a wiki page. No
+persisted conversation JSON, and — via Save to wiki (Compile to Wiki until v4.5.0) — into a wiki page. No
 test of the transport would notice.
 
 ### Which providers actually stream what

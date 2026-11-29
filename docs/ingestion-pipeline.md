@@ -216,7 +216,7 @@ The validator is the single chokepoint where five distinct invariants are enforc
 
 ### Stage 4 — `writePage` (the write chokepoint)
 
-Every wiki page **composed from LLM output** — ingest, Compile to Wiki, MCP `compile_to_wiki`, Shared Brain mirror pulls — goes through `writePage()` in `src/brain/files.js`. For that class of write it is THE chokepoint: there is no second implementation of frontmatter injection, merge, or link normalisation.
+Every wiki page **composed from LLM output** — ingest, Chat's Save to wiki (Compile to Wiki until v4.5.0), MCP `compile_to_wiki`, Shared Brain mirror pulls — goes through `writePage()` in `src/brain/files.js`. For that class of write it is THE chokepoint: there is no second implementation of frontmatter injection, merge, or link normalisation.
 
 > **Health auto-fix is NOT on this path.** `src/brain/health.js` never imports `writePage`; it rewrites and deletes wiki files directly with `writeFileAtomic()` / `rm()`. That is deliberate — a Health fix edits an *existing* page surgically (rewrite one link, merge two files, delete a duplicate) and must not re-run frontmatter injection or a union merge over it. It means `health.js` is a **second write surface with its own guards** (`fixIssue()` for dispatch, `wikiFile()` → `resolveInsideWiki()` for path containment since v3.2.0), and it must be audited as such rather than assumed to inherit `writePage`'s safety.
 

@@ -614,7 +614,8 @@ cohort-scale Shared Brain synthesis weekly is more like €10–20/month.
 reading plans — and every button that spends money says so first: *"Runs on Flash Lite 2.5 · ≈6k
 tokens · ≈$0.0012 · Change model"*, then, once it has run, *"Ran on Flash Lite 2.5 · 5,812 in / 640
 out · $0.0008."* With no key the same buttons stay visible but disabled. Chat keeps its own
-per-message model picker, separate from the one model everything else runs on.
+per-message model picker (with Pro on), separate from the one model everything else runs on, and
+says a typical price per answer, as a range, under the composer.
 
 <p align="center">
   <picture>
@@ -634,7 +635,7 @@ model-by-model measurements: [§ 16b](docs/user-guide.md#16b-choosing-your-ai-mo
 
 | Mode | Tool | Best for |
 |------|------|----------|
-| **Chat** | Built into the app | "How does X relate to Y?", synthesising across sources, multi-turn conversation — answers stream in as they are written, and on OpenRouter you can watch the model reason first ([§9](docs/user-guide.md#watching-the-answer-arrive--streaming-and-the-thinking-region)) |
+| **Chat** | Built into the app | "How does X relate to Y?", synthesising across sources, multi-turn conversation — answers stream in as they are written, and with Pro on, on OpenRouter, you can watch the model reason first ([§9](docs/user-guide.md#watching-the-answer-arrive--streaming-and-the-thinking-region)) |
 | **Visual** | [Obsidian](https://obsidian.md) graph view | Seeing the whole map, spotting clusters, browsing pages |
 | **Frontier model** | Any local MCP client — Claude Desktop, Claude Code, Cursor | Deep research over the full graph, plus reading and writing working state and a project's canonical documents |
 

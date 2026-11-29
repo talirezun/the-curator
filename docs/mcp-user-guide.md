@@ -669,7 +669,7 @@ For every `compile_to_wiki` call:
 - **Index update** — every page the call touched that `index.md` does not list yet — created or updated — gets a row automatically (since v3.83.0; before, only created pages did).
 - **Log entry** in `log.md` recording the compile.
 
-The same write pipeline used by The Curator app's in-app Compile button runs here — typo-variant slugs are normalised, duplicates caught, folder-prefix link errors stripped, summary backlinks injected automatically. **The MCP and the app are equally-capable clients to the same wiki.**
+The same write pipeline used by The Curator app's in-app **Save to wiki** button (Compile to Wiki until v4.5.0) runs here — typo-variant slugs are normalised, duplicates caught, folder-prefix link errors stripped, summary backlinks injected automatically. **The MCP and the app are equally-capable clients to the same wiki.**
 
 ### Safety features
 

@@ -199,7 +199,7 @@ away, the same panel rather than a second copy of it.
 | **Ingest** | Turning a document into wiki pages | You have read something worth keeping |
 | **The wiki and its graph** | Seeing and browsing what you know | You want the map, not an answer |
 | **Chat** | Asking your own knowledge a question | You want a cited answer that spans sources |
-| **Compile to Wiki** | Turning a conversation into permanent pages | The thinking you just did is worth keeping |
+| **Save to wiki** | Turning a conversation into permanent pages | The thinking you just did is worth keeping |
 | **Wiki Health** | Keeping the graph honest | Links look broken, pages look duplicated |
 | **Domains** | Keeping subjects separate and specialist | Your knowledge spans unrelated fields |
 | **Personal Sync** | Backing up and moving between your own computers | You use more than one machine, or want a backup |
@@ -626,13 +626,14 @@ being reachable through OpenRouter.
 | Chat — every message and reply | Creating, renaming and deleting domains |
 | AI-assisted Health suggestions | Sync (push, pull, both) |
 | The semantic-duplicate scan | The structural Health scan and every deterministic repair |
-| Compile to Wiki | Settings, key management, updates |
+| Save to wiki | Settings, key management, updates |
 | | Every cost estimate — all are computed locally with no model call |
 | | The MCP bridge itself, the Projects page, and the menu bar icon |
 
 Three paid actions quote a cost and ask before spending: batch ingest, the semantic-duplicate
-scan, and Compile to Wiki. Single-file ingest and chat do not — they are the two you invoke
-deliberately and repeatedly, and a dialog on every message would be noise.
+scan, and Save to wiki (Compile to Wiki until v4.5.0). Single-file ingest and chat do not — they are the two you invoke
+deliberately and repeatedly, and a dialog on every message would be noise. Chat states a typical
+price as a range under the composer before you send, and every answer's real cost on its foot line.
 
 **Cost is only shown when it can be stated as a fact.** An unpriced model shows no figure —
 not `$0.00`, not a dash, not an invented estimate — and the dialog says plainly that your

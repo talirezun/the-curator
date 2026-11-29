@@ -132,7 +132,7 @@ The middle layer is off unless you turn it on, and only the domains you explicit
 Nothing below is required on day one. It is the shape of a full day once all three kinds of context are in place.
 
 1. **Morning — you add something.** A PDF you were sent lands in **Ingest**. The model reads it once and writes a summary page plus entity and concept pages, linking them into what is already there. A person mentioned in it already had a page, so that page got deeper rather than a second copy. *(→ [§8](#8-ingest-a-source))*
-2. **Midday — you ask.** In **Chat** you ask how this connects to something you read months ago. The answer is built from your own pages and cites them, and you can open any page it names. If the answer is worth keeping, **Compile to Wiki** turns the thread into pages of its own. *(→ [§9](#9-chat-with-your-brain))*
+2. **Midday — you ask.** In **Chat** you ask how this connects to something you read months ago. The answer is built from your own pages and cites them, and you can open any page it names. If the answer is worth keeping, **Save to wiki** turns the thread into pages of its own. *(→ [§9](#9-chat-with-your-brain))*
 3. **Afternoon — an agent picks up a build, cold.** You open a new session in whatever tool you are using and say *"resume Lumina."* One call hands the agent your brief, the last handoff — where the work stopped, what is settled, what was already ruled out — and the project's canonical documents, which it has either never read or has not read since they changed. It starts from your architecture rather than from a guess at it. *(→ [§13b](#13b-working-state--carrying-context-between-sessions))*
 4. **Evening — it writes down where it got to.** The agent saves the handoff before it stops; the save overwrites, so what you get back tomorrow is current rather than a pile. On a Mac, the optional **menu bar icon** tells you it landed without opening the app. *(→ [§6b](#6b-the-menu-bar-icon-mac-app))*
 5. **Whenever you like — it all travels.** One **Sync** click pushes the wiki, the conversations and the state to your own private GitHub repository, and pulls them down on the other machine. *(→ [§15](#15-sync-across-computers))*
@@ -1596,7 +1596,7 @@ If you used The Curator before this release, this is the whole map:
 
 | The old tab | Where it is now |
 |---|---|
-| **Chat** | **Chat** in the rail, first. Picking a domain is the composer's **Domain** pill (v3.72.0; was a **DOMAINS** pill row above the thread, v3.64.1 → v3.71.x), not a dropdown, and the conversation list now spans every domain at once rather than one domain at a time — see [The chat interface](#the-chat-interface). It is no longer the screen the app opens on — see [Which screen you land on](#which-screen-you-land-on). |
+| **Chat** | **Chat** in the rail, first. Picking a domain is the composer's **Domain** picker (v3.72.0; was a **DOMAINS** pill row above the thread, v3.64.1 → v3.71.x), not a dropdown, and the conversation list now spans every domain at once rather than one domain at a time — see [The chat interface](#the-chat-interface). It is no longer the screen the app opens on — see [Which screen you land on](#which-screen-you-land-on). |
 | **Ingest** | Gone as a rail destination since v3.64.0. It is the **Add** tab of each domain's page in **Domains** (v4.4.0; the **Ingest** section before it) — the same panel, on the page that names where the file will land. The full-page view has no button any more; it opens only if it was the last screen you used. |
 | **Wiki** | Gone as a destination. Open pages from the **Pages** tab of any domain's page in **Domains**, or by clicking a citation in chat. |
 | **Health** | Gone as a destination. It's the **Wiki health** panel inside each domain in **Domains**. |
@@ -2856,10 +2856,10 @@ the theme can. Turning it on plays one short shimmer down the rail (none if your
 reduce motion), and while it is on the switch glows and a thin line runs down the rail's edge — that
 is the only Pro mark; since v4.3.0 the revealed parts carry no **PRO** labels of their own.
 
-**What Pro changes today — the Projects page and the domain page.** The switch changes the
-[Projects page](#project-context--what-the-screen-shows) (v4.3.0) and a [domain's
-page](#10-manage-your-domains) (v4.4.0); Chat and Settings look the same either way and are
-rebuilt the same way in later releases.
+**What Pro changes today — the Projects page, the domain page and Chat.** The switch changes the
+[Projects page](#project-context--what-the-screen-shows) (v4.3.0), a [domain's
+page](#10-manage-your-domains) (v4.4.0) and [Chat](#9-chat-with-your-brain) (v4.5.0); Settings
+looks the same either way and is rebuilt the same way in a later release.
 
 | On the Projects page | Simple | Pro |
 |---|---|---|
@@ -2878,6 +2878,13 @@ rebuilt the same way in later releases.
 | **Add** | The run line in words: *about $0.04–$0.07 for a typical article* | + the tokens |
 | **Pages** | Rows by title, search, four types | + a sortable table with links and size, Columns, the Wiki · Project files · All lens |
 | **Files** | — (one quiet line names it, with **Turn on Pro ›**) | The schema, index, log, originals and other notes, read-only |
+
+| In Chat | Simple | Pro |
+|---|---|---|
+| **List** | New chat, Search chats, rows (title, domain, age), delete | + the From filter, Select, message counts |
+| **Head** | Domain, title, ⓘ, **Save to wiki** with its confirmation and outcome | + one sentence about the conversation |
+| **Answer** | Text, numbered citations, Sources, *Cost $x · Copy · Ask again*, every notice | + model, tokens, time; page type and path; the reasoning stream; **What was read for this answer** |
+| **Composer** | Text, Domain, Send, and the quiet line with a price range | + Project, Short · Balanced · Long, Model with prices |
 
 **If a control this guide describes is not on your screen**, check whether Pro is on. Every
 control that appears only in Pro is marked *(Pro)* where this guide names it.
@@ -3475,7 +3482,130 @@ There's a 3-second pause between files by default to avoid rate-limit hits on th
 
 ## 9. Chat with your brain
 
-After ingesting a few sources, you can have a full multi-turn conversation with your knowledge base. The AI answers from your wiki pages only, cites its sources, and remembers the entire thread — even after you restart the server.
+**Ask your pages a question; every answer shows the pages it cites and what it cost.**
+
+That is the whole of Chat. The AI answers from one domain's wiki pages only, numbers the pages it
+cites (press a number, or a page's name under the answer, to open that page), and says on the
+answer's own foot line what that answer cost in dollars. It remembers the recent part of the
+thread, and the thread itself is kept on disk, so it is still there after a restart.
+
+**Since v4.5.0 Chat is built on the same kit as Projects and the Domain page**, in two levels of
+detail. With [Pro](#7c-simple-and-pro) off you see what a person needs to ask, follow up, read a
+source, copy, ask again, save to your wiki, find a chat and delete one. Pro adds the instruments,
+over the same conversation. The [rules of §7c](#7c-simple-and-pro) hold: a warning, a cost, a
+refusal, a confirmation or an outcome is never Pro-only, every task finishes in Simple, and a Pro
+setting you changed (the model, the length, a project) is said in Simple, in the quiet line.
+
+### Simple and Pro, part by part
+
+**The conversation list** (beside the rail)
+
+| Simple | Pro adds |
+|---|---|
+| **New chat**, a **Search chats** box (it reads the messages, not only the titles), one row per conversation with its title, its domain's dot and name, and its age, grouped by Today, Yesterday, Previous 7 days and Earlier. A trash icon on each row deletes it after a confirmation. | A **From** filter (one domain, or all), **Select** to delete several at once (also through a confirmation), and each row's message count. |
+
+**The head** (above the thread)
+
+| Simple | Pro adds |
+|---|---|
+| The domain (its dot and name), the conversation's title (*New chat* until you ask), an ⓘ that explains the page, and **Save to wiki** once there is a question to save. Its cost confirmation and its outcome are always shown. | One sentence about the conversation: *"2 questions and 2 answers, started 12 min ago; the last answer read 19 pages for project my-app. About 1.2k tokens of conversation go with the next question (id 3f2a…)."* |
+
+**Each answer**
+
+| Simple | Pro adds |
+|---|---|
+| The answer, with numbered citations in the text and **Sources** under it, one chip per page, named by the page's title. The foot line: **Cost $0.0021 · Copy · Ask again**. Every notice: a fallback to another model, a cut-off answer, a provider error, and a page the reading budget left out. When an answer was written by a model other than the one the quiet line names, the foot line says *answered by ‹model›*, also on a conversation you reopen. | On the foot line: the model, the tokens in, out and cached, and how long the call took (*"$0.0021 · Flash Lite 3.5 · in 14,280 · out 310 · cached 9,900 · 3.8 s · Copy · Ask again"*). Each source's page type and path. The model's reasoning while it streams, where the provider sends it. The **What was read for this answer** table (below). |
+
+**The composer** (at the foot)
+
+| Simple | Pro adds |
+|---|---|
+| The text box, the **Domain** picker and **Send** (**Stop** while an answer is running). Under them, one quiet line (below). | The **Project** picker, the answer length (**Short · Balanced · Long**) and the **Model** picker with each model's price. |
+
+An empty chat says one sentence — *"Ask your Early Computing pages anything (23 pages). Each answer
+numbers the pages it cites: press a number to open that page."* — and offers an example question:
+press **Try: …** and it fills the box (it is not sent for you).
+
+### The quiet line under the composer
+
+One line in plain words says what your next question will run on and roughly what it costs:
+
+> *Answers from your Early Computing pages · runs on Flash Lite 3.5 · about $0.001–$0.009 an answer*
+
+**The price is a range, because what one answer sends is not one size.** Chat sends the question,
+the pages it picked, a catalogue of the domain's other pages and the recent conversation. On a
+wiki of a few pages the first question sends about a thousand tokens; on a large wiki, with the
+reading budgets full and a few turns behind it, about twenty-two thousand. The range is the
+model's price for those two ends: about 1,000 tokens in and 300 out for the low end, about 22,000 in
+and 800 out for the high end, priced the way the app bills an answer (a model whose price has tiers
+is priced at the tier the prompt falls in). These are stated assumptions, not a measurement of your
+wiki. On a model that reasons before it answers, its hidden reasoning is billed as output too, so
+read the high end as a floor there. **The real figure is on every answer's foot line**, priced
+when the answer arrived.
+
+| Model | The quiet line says |
+|---|---|
+| Flash Lite 3.5 ($0.30 / $2.50 per 1M tokens) | about $0.001–$0.009 an answer |
+| Haiku 4.5 ($1 / $5 per 1M tokens) | about $0.003–$0.026 an answer |
+| a free model | free |
+| a model with no published price | no figure (it never says $0.00) |
+
+The quiet line also states every Pro setting that is not at its default, so Simple never runs on a
+setting it does not show: *"runs on Haiku 4.5, your pick"*, *"· answers Long"*, *"· scoped to
+project my-app"*. With no AI key it says *"add an AI key in Settings to ask"*, and when the model
+Settings names is not available it names the one that will answer: *"runs on Flash 3.7 (Flash
+Lite 3.5 is not available)"*.
+
+### Save to wiki
+
+**Save to wiki** (in the head, once a question has been asked) turns this conversation's
+questions and answers into wiki pages: a summary, and entity and concept pages for what the
+conversation established. It was called **Compile to Wiki** before v4.5.0; it does the same thing.
+Before it spends anything it makes a free, local estimate and asks: the confirmation names the
+estimated cost range, the model and the wiki, and nothing is spent until you press **Save to
+wiki** in it. **Cancel** spends nothing. After the save, a card in the thread says how many pages
+were created and updated, and what the save cost. The confirmation and the card are the same in
+Simple and Pro. The full story — why the cost is a range, what is written, and why saving the
+same conversation twice is refused — is in [Saving a conversation to your
+wiki](#saving-a-conversation-to-your-wiki--save-to-wiki) below.
+
+### What was read for this answer *(Pro)*
+
+Chat does not send your whole wiki. It picks the pages that best match your question, within
+fixed budgets: up to **50 pages and 60,000 characters of page text**, plus a **catalogue** of the
+domain's other pages of up to **12,000 characters**, so the model knows what else exists. With Pro
+on, each answer shows a table of what its retrieval actually read, measured when the answer was
+written (not estimated afterwards):
+
+| Row | Pages | Characters | Of budget |
+|---|---|---|---|
+| Page text · asked as an explanation | 19 | 41,880 | 70% of 60,000 |
+| Catalogue of titles | 212 | 11,240 | 94% of 12,000 |
+| Project context | | 3,120 | no budget |
+| Conversation so far · 4 earlier messages | | 5,600 | no budget |
+
+- **Asked as** says how the question was read: *a list* (list all…, how many…), *a decision*
+  (which should I…, recommend one) or *an explanation* (everything else).
+- The page-text row adds *"N long pages in part"* when a very long page was sent as its opening,
+  its Key Facts and the parts that best match, so another page could fit; and *"some matches did
+  not fit"* when any matching page was left out. The catalogue row adds *"cut at its budget"*
+  when the domain's titles did not all fit.
+- **Project context** appears when a project is pinned, and **Conversation so far** when there
+  are earlier messages. Neither has a character budget of its own.
+- The figures are **characters**, not tokens. A percentage is never rounded to 0% for a part that
+  is there, and only an exact fit reads 100%.
+- An answer written before v4.5.0 recorded none of this and shows no table; nothing is invented
+  for it.
+
+**When the budget cost an answer a page, both modes say so.** If a page the budget left out
+matched your question better than a page that was read, is the best match itself, or is the page
+your question names, the answer carries a notice: *"A matching page did not fit this answer. Read
+19 pages. A page that matched this question better than one of those did not fit the reading
+budget, so this answer was written without it."* A page left out that ranked no higher than every
+page read is the budget doing its job; that is said only in Pro's table, as *"some matches did not
+fit"*.
+
+### How Chat finds the right pages
 
 > **Chat retrieval (v3.0.1-beta.13)** — the chat now uses three layered techniques to find the right pages for your question:
 > 1. **Entity pivot** — if your question mentions an entity that exists in your wiki (a person, tool, company, etc.), chat automatically loads that entity's page AND every summary it backlinks to. So "list articles by Dr. Tali Rezun" loads her entity page plus all 50+ summaries that reference her, not just the few summaries with "tali" or "rezun" in the filename.
@@ -3486,10 +3616,11 @@ After ingesting a few sources, you can have a full multi-turn conversation with 
 
 ### Pin a project, and the answer reads its context too
 
-**Since v3.72.0, the domain and project choices live on the composer, not a bar above the thread**
-(the redesign is covered in full in [The chat interface](#the-chat-interface) below). The
-composer's pills read left to right: **Domain**, **Project**, **Length**, **Model**. The Domain
-pill picks which knowledge base this conversation can see; the **Project** pill sits beside it,
+**The Project picker is on the composer, with Pro on (v4.5.0; it was one of four pills for
+everyone from v3.72.0).** With Pro off, a pinned project is still used and still said: the quiet
+line under the composer ends *"· scoped to project my-app"*, so Simple never answers from a
+project it does not show. The Domain picker chooses which knowledge base this conversation can
+see; the **Project** picker sits beside it,
 wearing the same pill face with a hollow grey mark instead of a coloured dot — open it and pick a
 project, and the answer also draws on its **brief**, its **latest handoff** and the canonical
 documents marked **Always read** — on top of the domain's wiki, never instead of it. A slice of the
@@ -3545,12 +3676,13 @@ plainly before it starts answering, rather than quietly answering from the wiki 
 
 ### The composer — Length and Model selectors
 
-**Since v3.72.0 the composer also carries Domain and Project pills**, described just above in
-[Pin a project](#pin-a-project-and-the-answer-reads-its-context-too) — this section covers the
-Length and Model pills that sit beside them.
+**Since v4.5.0 the composer has two levels.** With Pro off it is the text box, the **Domain**
+picker and **Send**, with [the quiet line](#the-quiet-line-under-the-composer) under them. Pro adds
+the **Project** picker (described just above in [Pin a
+project](#pin-a-project-and-the-answer-reads-its-context-too)), the answer length and the **Model**
+picker. Whatever those three are set to is said in the quiet line when it is not the default.
 
-The message box has its controls tucked along its own bottom edge, to the left of the **Send**
-button, four pills in a row:
+The controls sit along the message box's bottom edge, to the left of the **Send** button:
 
 - **Domain** — which knowledge base this conversation can see. **Fixed once a conversation has a
   message in it** (v3.72.0): a conversation lives in one domain's folder, so the pill draws with a
@@ -3560,8 +3692,8 @@ button, four pills in a row:
   conversation the pill is a normal choice.
 
   > **Where does my question go? (v3.81.2)** The **Domain** pill — or **Ask this domain** on a
-  > domain's page — is what chooses the domain a question is asked in. The dropdown above the
-  > conversation list (*"All domains"*, or one domain) **filters the list**; it never moves a
+  > domain's page — is what chooses the domain a question is asked in. The **From** filter above
+  > the conversation list (*"All domains"*, or one domain; Pro) **filters the list**; it never moves a
   > conversation that is already open. Two things connect them: **New chat follows the list's
   > dropdown** — set it to NewsRadar, press **New chat**, and the new chat is in NewsRadar — and,
   > with no conversation open, changing the dropdown moves the empty new chat with it. When a
@@ -3570,16 +3702,17 @@ button, four pills in a row:
   > half starts a new chat in the list's domain. Picking a domain in the pill (or arriving from
   > **Ask this domain**) moves a list that was set to a different domain along with it, so the
   > next **New chat** does not undo your pick; *"All domains"* is left as it is.
-- **Project** (described above, [Pin a project](#pin-a-project-and-the-answer-reads-its-context-too))
+- **Project** *(Pro)* (described above, [Pin a project](#pin-a-project-and-the-answer-reads-its-context-too))
   — the hollow grey mark, never a coloured dot, and its name in words. Picked **per question**: you
   can pin, change or clear it between messages in the same conversation.
-- **Length** (always shown) — Concise · Balanced · Detailed, described below.
-- **Model** — pick the exact model that answers your chat messages, per question. Each row shows
+- **Length** *(Pro)* — **Short · Balanced · Long**, one segmented control, described below.
+- **Model** *(Pro)* — pick the exact model that answers your chat messages, per question. Each row shows
   its id, its price per 1M tokens as billed today, and one plain line: any warning reason first,
   then how fast it answered when measured. With no key saved there is nothing to choose and the
   picker is hidden. Full explanation of the markers: [§16b](#16b-choosing-your-ai-model).
 - There is **no attach button** — you can't ingest a file from the chat box. Use the **Add** tab of the domain's page in **Domains**.
-- Alongside them, a short note reminds you that what a message costs depends on how long the answer runs.
+- Under them, [the quiet line](#the-quiet-line-under-the-composer) says what the next answer runs on
+  and its typical price as a range (it replaced v3.77.0's note that cost varies with response length).
 - **Every pill shows its whole value** (v3.77.0). When the window is too narrow for all four on
   one row — a long domain or project name, or a window under about 1280 pixels — a pill moves to a
   second row whole rather than being cut to *"Early Computi…"*. On a wide composer the Model pill
@@ -3608,7 +3741,7 @@ Both pickers open **upward**. Both choices are remembered in your browser betwee
 
 #### Ask the same question again, on a different model
 
-Any answer can be **re-asked with another model**. It takes the question that produced that answer, keeps you in the same conversation, and sends it again to a model you choose. **Both answers stay in the thread**, each labelled with the model that actually produced it and what it cost — so you are comparing two real answers side by side rather than remembering what the first one said.
+Any answer can be **re-asked with another model**: press **Ask again** on its foot line (both modes; the dialog is titled *Ask again*). It takes the question that produced that answer, keeps you in the same conversation, and sends it again to a model you choose. **It asks that one question on the model you pick and leaves the composer's model as it was** (v4.5.0): nothing is remembered from an Ask again, so Simple — which has no Model picker — never ends up on a model it cannot change back. **Both answers stay in the thread**, each labelled with the model that actually produced it and what it cost — so you are comparing two real answers side by side rather than remembering what the first one said.
 
 Two things worth understanding before you use it:
 
@@ -3617,25 +3750,27 @@ Two things worth understanding before you use it:
 
 This is the **chat lane**, and it is sealed off from the rest of the app: ingest, Compile and Health scans all keep using the model set in Settings, no matter what you pick here. That is the design — *one model builds your brain; you choose freely when talking to it* — and [§16b](#16b-choosing-your-ai-model) explains why the two lanes are separate and why the build side is a single setting rather than one per feature. Because the choice is sticky, **each answer displays the model that actually produced it**, so a selection you made and forgot is always visible on the answers themselves rather than only in the dropdown. Where that figure comes from, and why it sometimes isn't shown at all, is explained just below in [Why a sticky chat choice is safe](#why-a-sticky-chat-choice-is-safe--every-answer-names-the-model-that-produced-it).
 
-### Answer length — Concise · Balanced · Detailed
+### Answer length — Short · Balanced · Long
 
-The **Length** selector controls how much detail you get back. It's independent of the question type above — it changes *how much* the AI writes, not *what shape* the answer takes.
+The **Length** control *(Pro)* controls how much detail you get back. Until v4.5.0 its three
+settings were named Concise · Balanced · Detailed; they are the same three, stored the same way. With
+Pro off, a length that is not Balanced is said in the quiet line (*"· answers Long"*). It's independent of the question type above — it changes *how much* the AI writes, not *what shape* the answer takes.
 
 | Setting | What you get | Good for |
 |---|---|---|
-| **Concise** | A short, direct answer — 1–3 tight paragraphs (or a short list), leading with the point, with the 2–3 most important sources. | Quick lookups, a fast recommendation, checking a fact. |
+| **Short** | A short, direct answer — 1–3 tight paragraphs (or a short list), leading with the point, with the 2–3 most important sources. | Quick lookups, a fast recommendation, checking a fact. |
 | **Balanced** (default) | A well-rounded answer — the normal experience. | Most questions. |
-| **Detailed** | A thorough answer — more depth and more supporting sources where they genuinely add value. | Research, briefing yourself before writing, exploring a topic in full. |
+| **Long** | A thorough answer — more depth and more supporting sources where they genuinely add value. | Research, briefing yourself before writing, exploring a topic in full. |
 
-Your choice sticks between questions and across restarts (it's remembered in your browser). The three settings are reliably ordered — **Concise** is the shortest, **Detailed** the longest — and "Detailed" is more thorough but **never** dumps your whole domain (the same guardrails that keep answers focused apply at every length). Tip: start on **Balanced**; drop to **Concise** when you just want the answer, switch to **Detailed** when you're going deep on a topic.
+Your choice sticks between questions and across restarts (it's remembered in your browser). The three settings are reliably ordered — **Short** is the shortest, **Long** the longest — and "Long" is more thorough but **never** dumps your whole domain (the same guardrails that keep answers focused apply at every length). Tip: start on **Balanced**; drop to **Short** when you just want the answer, switch to **Long** when you're going deep on a topic.
 
 Answers render with proper formatting — headings, **bold**, bullet lists, and code are shown styled rather than as raw Markdown, and citations appear as tidy chips under the answer.
 
 **Citations are numbered inline markers, plus one Sources list under the answer (v3.72.0).** Where
 an answer draws on a page, you now see a small superscript-style marker like **¹** right in the
 text, in the order sources first appear — a repeated source reuses its number rather than getting
-a second one. Under the whole answer sits one **Sources · N pages** block, one page chip per
-source, numbered to match. Click either the inline marker or the Sources chip to open that page in
+a second one. Under the whole answer sits one **Sources** block, one page chip per
+source, numbered to match (with Pro on, each chip also shows the page's type and path). Click either the inline marker or the Sources chip to open that page in
 the reader — both point at the same place.
 
 - **Chips are coloured by page type, not by domain.** Every source in one answer already comes
@@ -3681,13 +3816,14 @@ The panel beside the rail is no longer one domain's history — it is **every co
 
 - **Every row carries its domain's own coloured dot** (the same one The Curator uses for that domain everywhere else — the sidebar, the Ingest destination, the Context breadcrumb) so you can tell at a glance which knowledge base a conversation belongs to without opening it.
 - **A conversation that was last answered with a project pinned also carries a small hollow grey square, followed by the project's name in words** — a deliberately different mark from the domain dot (round, coloured) so it can never read as a second domain. It appears only when the **last turn** recorded a project; an older conversation, or one where no project was pinned, shows nothing.
-- **A domain filter** above the list narrows it to one domain, if you want that. It filters the
+- **A From filter** *(Pro)* above the list narrows it to one domain, if you want that. It filters the
   list; **New chat** starts in the domain it shows (since v3.81.2), and with no conversation open,
   changing it moves the empty new chat too. It never moves an open conversation — see
   [Where does my question go?](#the-composer--length-and-model-selectors).
 - **Rows are grouped by when they were last used** — **Today**, **Yesterday**, **Previous 7 days**, **Earlier** — with a live, ticking age (*"12 min ago"*) rather than a static timestamp. A conversation from before v3.72.0 has no recorded last-use time, so it reads *"started 3 weeks ago"* from when it was created — worded that way deliberately, so it is never mistaken for something you just used.
 - **The count in the list head is the true total** across every domain, and if there are more conversations than fit on screen, a line at the bottom says *"Showing the newest N of M."*
-- **Deleting one conversation** uses the same neutral trash icon every list-with-a-delete-action in The Curator now uses ([one row-action rule, app-wide](#the-one-row-action-rule)) — always visible, never red until you confirm. **Deleting several at once** is a mode: press **Select**, tick the ones you want (or **Select all**), and a bar reads *"N selected · Delete N · Done"*. The per-row trash icons hide while you're in Select mode, so there is never a checkbox and a trash icon competing for the same row.
+- **Each row's message count** is shown with Pro on.
+- **Deleting one conversation** uses the same neutral trash icon every list-with-a-delete-action in The Curator now uses ([one row-action rule, app-wide](#the-one-row-action-rule)) — always visible, never red until you confirm. **Deleting several at once** *(Pro)* is a mode: press **Select**, tick the ones you want (or **Select all**), and a bar reads *"N selected · Delete N · Done"*. The per-row trash icons hide while you're in Select mode, so there is never a checkbox and a trash icon competing for the same row.
 
 Click any row to reopen that conversation — it opens in **its own domain**, switching the Domain
 pill for you if you were looking at a different one.
@@ -3699,40 +3835,42 @@ pill for you if you were looking at a different one.
 > icon sitting on thirty rows at rest was noise; a hover-only icon was undiscoverable on a phone or
 > tablet. One idiom, enforced by a test, replaces both.
 
-#### The page header — title, ⓘ, Compile, and the facts
+#### The page head — domain, title, ⓘ, Save to wiki
 
-Above the thread sits a page header, the same shape every view in The Curator uses: an eyebrow, the
-conversation's title (or *"New chat"*), an ⓘ that explains the view without ever pushing the thread
-down when you open it, and — once a conversation has a question in it — the **Compile** button. A
-line of facts runs underneath the title, every one of them live: **● Articles · 3,428 pages · 3
-questions · 3 answers · ▢ curator · started 12 min ago** — the domain and its dot, the domain's page
-count, how many questions and answers are on screen (the same two numbers Compile is about to
-save), the pinned project if the last answer recorded one, and how long ago the conversation
-started.
+Above the thread sits the page head, the same anatomy Projects and the Domain page use (v4.5.0): the
+domain's dot and name, the conversation's title (or *"New chat"*), an ⓘ that explains the view
+without ever pushing the thread down when you open it, and — once a conversation has a question in
+it — **Save to wiki**. With Pro on, one sentence runs underneath, every part of it live: *"2
+questions and 2 answers, started 12 min ago; the last answer read 19 pages for project my-app.
+About 1.2k tokens of conversation go with the next question (id 3f2a…)."* Until v4.5.0 the head
+carried an eyebrow and a facts line of fragments (domain · pages · questions · answers · project ·
+age) for everyone.
 
 #### The composer — Domain, Project, Length, Model
 
-The composer's four pills are covered in full in [The composer — Domain, Project, Length and
-Model](#the-composer--domain-project-length-model) above. The short version: **Domain is fixed
+The composer's controls are covered in full in [The composer — Length and Model
+selectors](#the-composer--length-and-model-selectors) above. The short version: **Domain is fixed
 once a conversation exists** — a conversation lives in one domain's folder, so picking a different
 domain from that pill starts a *new* conversation there rather than moving this one; **Project and
 Model are picked per question**, so you can change either between messages in the same thread.
 
-#### Compile, and what it costs
+#### Save to wiki, and what it costs
 
-**Compile to Wiki** saves the thread on screen — *this* conversation's questions and answers — as
+**Save to wiki** (called **Compile to Wiki** until v4.5.0) saves the thread on screen — *this* conversation's questions and answers — as
 wiki pages. Before it spends anything, the confirmation names what will run and, when a fallback is
 possible, what happens if your chosen model is unavailable at the moment: *"If gemini-3.5-flash-lite
 is unavailable, The Curator may fall back to gemini-3.7-flash, priced $0.75 / $3.75 per 1M input /
 output tokens."* — naming both the model it would fall back to and its price, before you confirm,
 never a silent substitution after the fact.
 
-An empty thread opens with *"Ask &lt;domain&gt; anything"*, that domain's page count, and a reminder that answers cite the specific pages they draw from — click a citation to open it.
+An empty thread opens with one sentence — *"Ask your &lt;domain&gt; pages anything (N pages). Each answer numbers the pages it cites: press a number to open that page."* — and an example question; **Try: …** puts it in the box without sending it.
 
 ![The Curator's Chat view, showing the synthetic Early Computing demo domain. Down the left, the icon rail — Chat (selected), Domains, Context, with the theme toggle, Sync and Settings at the foot. Beside it the Chat list: a filled New chat button, a Filter conversations box, an All domains filter reading 5 conversations and a Select button, then rows grouped TODAY, YESTERDAY, PREVIOUS 7 DAYS and EARLIER — each row a domain colour dot, the question, a message count, a live age (4 min ago, 3 hr ago, 1 day ago, 3 days ago, 1 week ago), the domain name (Early Computing, or Night Sky in a second colour) and a trash icon; the newest row is selected. The main column opens with the eyebrow ASK YOUR WIKI over the conversation's title, What linked the Analytical Engine to the stored-program computer?, an info mark, a Compile to Wiki button, and the facts line Early Computing · 23 pages · 1 question · 1 answer · started 6 min ago. The question sits in a bubble labelled YOU; the answer is labelled THE CURATOR · Flash Lite 2.5 · $0.0020 and renders headings, a blockquote attributed to Ada Lovelace, a numbered list and small numbered citation markers 1 to 5 in the text. Below it, SOURCES · 5 PAGES lists the cited pages as numbered chips coloured by page type — 1 Analytical Engine, 2 Punched Card, 3 ENIAC, 4 Turing Machine (entities and concepts), 5 First Draft of a Report on the EDVAC (a summary) — with an entity / concept / summary key and an Ask again with another model button. The composer at the foot reads Ask a follow-up in Early Computing… with pills for the domain (Early Computing), Project (No project), Length (Balanced) and the model (Gemini default), each value shown whole, and the note cost varies with response length.](images/curator-chat.png)
 
 *Shown on the synthetic demo domain that `scripts/demo-domain.mjs` writes; `node scripts/screenshots.mjs`
-regenerates this image and its dark twin, `images/curator-chat-dark.png`.*
+regenerates this image and its dark twin, `images/curator-chat-dark.png`. **This picture predates
+v4.5.0**: the answer's eyebrow, the facts line, the four pills and the cost note it shows are now
+the foot line, Pro's head sentence, Pro's pickers and the quiet line described above.*
 
 ### Starting a conversation
 
@@ -3754,7 +3892,7 @@ regenerates this image and its dark twin, `images/curator-chat-dark.png`.*
 
 Chat used to show one spinner for the entire wait. On a fast model that was fine. On a slow one it was several minutes of a turning circle and a clock, with no way to tell the difference between *working* and *hung* — and the honest answer was that you couldn't tell, because there was nothing on screen that changed.
 
-Now the answer is written out in front of you as the model produces it. On some models you also see the model **thinking** before it starts answering.
+Now the answer is written out in front of you as the model produces it. On some models, **with Pro on**, you also see the model **thinking** before it starts answering. With Pro off you see the same stages by their headings and clock (*Thinking…*, *Thought for 57s*) and the answer itself; the model's notes are Pro detail (v4.5.0).
 
 #### Why the thinking part matters more than it sounds
 
@@ -3816,19 +3954,19 @@ stateDiagram-v2
 | Stage | Heading on screen | What is shown |
 |---|---|---|
 | **Waiting** | — | The two-layer ring, with a clock counting up beside it. This lasts only until the first word of *anything* arrives. |
-| **Thinking** | *Thinking…* | The last few lines of the model's notes, updating in place. **Show all** opens the full text; **Show less** returns to the tail. |
+| **Thinking** | *Thinking…* | *(Pro)* The last few lines of the model's notes, updating in place. **Show all** opens the full text; **Show less** returns to the tail. |
 | **Answering** | *Thought for 57s* | The notes fold themselves away and the answer streams in underneath. **Show reasoning** brings the notes back; **Hide reasoning** puts them away again. |
-| **Done** | *Thought for 57s* | The finished answer, now with headings, bold, lists and `[source: …]` citation chips, plus the model that produced it and what it cost. |
+| **Done** | *Thought for 57s* | The finished answer, now with headings, bold, lists and numbered citations, and the foot line with what it cost (and, with Pro on, the model that produced it). |
 
 #### Copying a question or an answer
 
-Every finished message carries a small **copy icon** at the right-hand end of its label line — beside *YOU* on your questions, beside *THE CURATOR · &lt;model&gt; · &lt;cost&gt;* on the answers. It is there at rest rather than appearing on hover, so it works on a touch screen and can be reached by keyboard.
+Every finished answer carries **Copy** on its foot line (*Cost $0.0021 · Copy · Ask again*), and every question a small copy icon under its bubble (v4.5.0; both sat on a label line before). They are there at rest rather than appearing on hover, so they work on a touch screen and can be reached by keyboard — and, since the v4.5.0 fix round, by mouse anywhere in the answer: a copy button's enlarged hit area had covered the whole message in the v4.5.0 candidate, so a click on a chip, a citation, the cost or Ask again did nothing; it was caught before release.
 
 What it copies is the **Markdown** — the text the model actually wrote, `**bold**`, lists, `[source: …]` citations and all — not the formatted version you see on screen. That is what you want when the destination is Obsidian, a document or another chat. The icon turns into a tick for a moment to confirm; if your browser refuses the clipboard (some do, on an insecure connection or when the window is not focused) it shows an alert mark instead and says *"Could not copy"* rather than pretending it worked. An answer that is still streaming has no copy icon — it appears when the answer is finished.
 
 #### What the cost figure means
 
-The figure in an answer's label line — *"THE CURATOR · Sonnet 5 · $0.10"* — is the cost of **that one answer**, not a running total for the conversation. Click it and a short breakdown opens under it:
+The figure on an answer's foot line — *"Cost $0.10 · Copy · Ask again"* (with Pro on, *"$0.10 · Sonnet 5 · in … · out … · 3.8 s · Copy · Ask again"*) — is the cost of **that one answer**, not a running total for the conversation. Click it and a short breakdown opens under it:
 
 > *This answer: 19,250 in / 6,150 out tokens, of which 4,900 reasoning the model did not show*
 
@@ -3857,7 +3995,7 @@ On Anthropic and Gemini you still get a streaming **answer** — the wait before
 
 **2. Streaming does not make the answer arrive any sooner.** A 63-second turn is still 63 seconds. The model is not faster, the total is not lower, and the cost is identical. What streaming changes is that the wait is **legible** instead of blank. That is worth a great deal when you are deciding whether to keep waiting or press Stop — and it is worth nothing at all if what you wanted was a quicker answer. If you want that, pick a faster model in the composer's **Model** picker; [§16b](#16b-choosing-your-ai-model) lists the measured call times.
 
-**3. The thinking text is the model's scratchpad, not part of the answer.** It is never spliced into the reply, never written into your wiki, and never stored in the conversation record — so it will not be there when you reopen the thread, and **Compile to Wiki** cannot pick it up. Treat it the way you would treat someone's margin notes: useful for watching them work, not a statement they are standing behind.
+**3. The thinking text is the model's scratchpad, not part of the answer.** It is never spliced into the reply, never written into your wiki, and never stored in the conversation record — so it will not be there when you reopen the thread, and **Save to wiki** cannot pick it up. Treat it the way you would treat someone's margin notes: useful for watching them work, not a statement they are standing behind.
 
 #### Other things that stayed true, and one that changed
 
@@ -3900,21 +4038,21 @@ Conversations are saved automatically and persist across server restarts. They a
 
 **Two limits are worth knowing, because "memory" oversells what happens.** Earlier versions of this guide said the chat had *full memory of past conversations*. It does not, in two separate ways:
 
-1. **Only the current thread is in scope.** The chat never reads your *other* conversations. If something from a past thread matters, compile that thread to your wiki (see below) — then it is on the graph and retrieval can find it.
+1. **Only the current thread is in scope.** The chat never reads your *other* conversations. If something from a past thread matters, save that thread to your wiki with **Save to wiki** (see below) — then it is on the graph and retrieval can find it.
 2. **Only the recent part of the current thread.** The chat sends the **last 20 messages** — roughly the last 10 exchanges — not the whole transcript. A very long thread quietly loses its own beginning.
 
-A third limit applies to the wiki side and is not a defect but a budget: the chat cannot send your whole wiki, because on a mature domain it is far too large. It selects the pages most relevant to your question — up to **50 pages / about 60 KB** in full, plus a compact catalogue of every page's slug so the model knows what else exists. When a page that matches your question just as well does not fit, up to three very long pages (over about 12,000 characters) are sent in part instead of in full: their opening, their Key Facts and the parts that best match your question, so the other page fits too. The page that matches best, a page your question names and the entity you ask about are always sent whole. Your pages themselves are never changed, and a page sent in part is still cited as a source. See [Best practices for asking the chat questions](#best-practices-for-asking-the-chat-questions) above: a specific question retrieves better than a vague one, precisely because the selection is query-driven.
+A third limit applies to the wiki side and is not a defect but a budget: the chat cannot send your whole wiki, because on a mature domain it is far too large. It selects the pages most relevant to your question — up to **50 pages / about 60 KB** in full, plus a compact catalogue of every page's slug so the model knows what else exists. When a page that matches your question just as well does not fit, up to three very long pages (over about 12,000 characters) are sent in part instead of in full: their opening, their Key Facts and the parts that best match your question, so the other page fits too. The page that matches best, a page your question names and the entity you ask about are always sent whole. Your pages themselves are never changed, and a page sent in part is still cited as a source. With Pro on, [What was read for this answer](#what-was-read-for-this-answer-pro) shows these figures for each answer; in both modes, an answer whose budget left out a page that mattered says so. See [Best practices for asking the chat questions](#best-practices-for-asking-the-chat-questions) above: a specific question retrieves better than a vague one, precisely because the selection is query-driven.
 
 If what you want is context that genuinely survives across sessions and machines, that is a different feature — see [working-state.md](working-state.md).
 
 ### Managing conversations
 
 - **Revisit** — click any conversation in the panel beside the rail to reopen it in full, in its own domain.
-- **Find one** — type in the **Filter conversations** box beside the rail. **The filter reads the messages, not just the titles.** A conversation's title is only its opening question, trimmed — so searching used to find a thread by how it *started* and never by what it turned into. The server searches every message in every conversation across every domain the list covers (narrow it first with the domain filter if you only want one), and a conversation found by its contents rather than its title says so on the row. Filtering is debounced as you type and repaints only the list, so the thread you are reading and your place in the composer are undisturbed. Press **Escape** to clear the filter and get the whole list back; the conversation you have open stays open.
+- **Find one** — type in the **Search chats** box beside the rail (it was labelled *Filter conversations* until v4.5.0). **The filter reads the messages, not just the titles.** A conversation's title is only its opening question, trimmed — so searching used to find a thread by how it *started* and never by what it turned into. The server searches every message in every conversation across every domain the list covers (narrow it first with the **From** filter, in Pro, if you only want one), and a conversation found by its contents rather than its title says so on the row. Filtering is debounced as you type and repaints only the list, so the thread you are reading and your place in the composer are undisturbed. Press **Escape** to clear the filter and get the whole list back; the conversation you have open stays open.
 
 > **If you type a question in there by mistake, the app hands it back (v3.49.0).** This box used to be labelled *"Search conversations…"* and sat directly under **New chat**, looking for all the world like the place you type. One experienced user asked it three questions — once during a live demo — and waited for an answer. It is now labelled as the filter it is, in a recessed field with the magnifier inside it, so it reads less like somewhere to write. And for the times a question still lands in it: when what you typed matches no conversation **and** looks like something asked rather than something looked up — four words or more, or ending in a question mark — the empty result offers **Ask this in a new chat**. Click it, or press **Enter**, and your text moves out of the filter and into the composer of a fresh chat, focused with the caret at the end, exactly where you meant to type it. It is not sent for you; you press Send when you are ready.
 - **Delete one** — every row shows a neutral trash icon, always visible, never hidden behind a hover (v3.72.0, [the one row-action rule](#the-one-row-action-rule)). Click it and confirm.
-- **Delete several** — press **Select** in the list head to turn on Select mode: a checkbox appears on each row (the per-row trash icons hide while you're in this mode) and a bar reads **Select all · N selected · Delete N · Done**. Deletions are confirmed first and run one at a time; if any fail, you are told which, and those stay ticked so you can retry them. Your ticks survive the list refreshing. Press **Done** to leave Select mode.
+- **Delete several** *(Pro)* — press **Select** in the list head to turn on Select mode: a checkbox appears on each row (the per-row trash icons hide while you're in this mode) and a bar reads **Select all · N selected · Delete N · Done**. Deletions are confirmed first and run one at a time; if any fail, you are told which, and those stay ticked so you can retry them. Your ticks survive the list refreshing. Press **Done** to leave Select mode.
 
 > **One wrinkle worth knowing.** The message count on a conversation updates as soon as you send, without a round trip. If you have a search active at that moment, the just-sent message is not re-tested against it until your next keystroke or navigation — so a thread will not leap into the results the instant it becomes a match.
 
@@ -3930,33 +4068,36 @@ If what you want is context that genuinely survives across sessions and machines
 
 > The AI only answers from your wiki. If you haven't ingested any sources about a topic, it will say so honestly rather than making things up.
 
-### Compiling a conversation to your wiki (v2.5.0)
+<a id="compiling-a-conversation-to-your-wiki-v250"></a>
 
-A chat is a great place to think out loud, but the conversation itself is not part of your wiki — it lives in the chat history. **Compile to Wiki** turns any conversation into permanent wiki pages. Use it after a focused brainstorm, a research thread, or a working session whose conclusions you want to keep.
+### Saving a conversation to your wiki — Save to wiki
+
+*(v2.5.0; named **Compile to Wiki** until v4.5.0, which renamed it and changed nothing it does.)*
+A chat is a great place to think out loud, but the conversation itself is not part of your wiki — it lives in the chat history. **Save to wiki** turns any conversation into permanent wiki pages. Use it after a focused brainstorm, a research thread, or a working session whose conclusions you want to keep.
 
 **How it works**
 
-1. Have a conversation in **Chat**. The **Compile** button appears in the page header, beside the conversation's title, as soon as you've asked one question — so even a single sharp question worth keeping can be compiled (v3.0.1-beta.15; previously it needed two messages; the button moved from a bar above the thread into the header in v3.72.0). The header's facts line, underneath the title, names what it will act on — how many questions and answers are on screen — so the caption and the button never disagree about what a compile will save. It says nothing about cost — how many wiki pages the AI decides to write cannot be known before the call, and what the compile will cost is the confirmation dialog's sentence, one click later.
-2. Click **Compile to Wiki**. The button reads **Checking cost…** for a moment, then a dialog opens telling you what this compile is estimated to cost and where the pages will land. **Nothing has been spent yet.** See *"What it costs, before it costs it"* below.
-3. Click **Compile** in the dialog. *Now* the paid work starts, and a progress bar shows what's happening — loading the conversation, asking the AI to extract durable knowledge, writing pages, syncing entity backlinks, updating the index.
-4. After 15–45 seconds a **result card appears inline in the conversation**, right below the last message: how many pages were **created** (✨) and how many were **updated** (✏️), with byte sizes and per-section bullet deltas. Unchanged pages are hidden by default — click *"Show unchanged"* if you want to see them. The card is part of the thread, so it scrolls with the conversation and you can keep chatting underneath it at full size (before v3.0.14 the result opened in a fixed panel above the input box that permanently squeezed the chat area — that's fixed). The card scrolls into view at its top, so the title and the ✨/✏️ counts are always what you see first. Compile again and you get a second card; the cards clear when you switch conversations or start a new chat. If you switch conversations *while* a compile is running, the pages are still written — you just won't see the card, since it belongs to the other conversation.
+1. Have a conversation in **Chat**. **Save to wiki** appears in the page head, beside the conversation's title, as soon as you've asked one question — so even a single sharp question worth keeping can be saved (v3.0.1-beta.15; previously it needed two messages; the button moved from a bar above the thread into the header in v3.72.0). With Pro on, the head's sentence names what it will act on — how many questions and answers are on screen. Neither says anything about cost — how many wiki pages the AI decides to write cannot be known before the call, and what the save will cost is the confirmation's sentence, one click later.
+2. Click **Save to wiki**. The button reads **Checking cost…** for a moment, then a confirmation opens telling you what this save is estimated to cost and where the pages will land. **Nothing has been spent yet.** See *"What it costs, before it costs it"* below.
+3. Click **Save to wiki** in the confirmation. *Now* the paid work starts, and the button reads **Saving… N%** while it shows what's happening — loading the conversation, asking the AI to extract durable knowledge, writing pages, syncing entity backlinks, updating the index.
+4. After 15–45 seconds a **result card appears inline in the conversation**, right below the last message: how many pages were **created** (✨) and how many were **updated** (✏️), with byte sizes and per-section bullet deltas. Unchanged pages are hidden by default — click *"Show unchanged"* if you want to see them. The card is part of the thread, so it scrolls with the conversation and you can keep chatting underneath it at full size (before v3.0.14 the result opened in a fixed panel above the input box that permanently squeezed the chat area — that's fixed). The card scrolls into view at its top, so the title and the ✨/✏️ counts are always what you see first. Save again and you get a second card; the cards clear when you switch conversations or start a new chat. If you switch conversations *while* a save is running, the pages are still written — you just won't see the card, since it belongs to the other conversation.
 
 #### What it costs, before it costs it (v3.27.0)
 
-Compile to Wiki spends real money at your AI provider. Until v3.27.0 it did that the moment you clicked, with no warning and no number. Now every compile goes through a **free, local estimate** and a **confirmation dialog** — and the estimate itself costs nothing: it makes no AI call and no network request at all. It only reads the conversation, the domain schema and the list of pages already in your wiki.
+Save to wiki spends real money at your AI provider. Until v3.27.0 it did that the moment you clicked, with no warning and no number. Now every save goes through a **free, local estimate** and a **confirmation dialog** — and the estimate itself costs nothing: it makes no AI call and no network request at all. It only reads the conversation, the domain schema and the list of pages already in your wiki.
 
 ```mermaid
 flowchart TD
-    A["You click<br/><b>Compile to Wiki</b>"] --> B["Button reads<br/><b>Checking cost…</b>"]
+    A["You click<br/><b>Save to wiki</b>"] --> B["Button reads<br/><b>Checking cost…</b>"]
     B --> C["FREE local estimate<br/>no AI call · no network<br/>reads your conversation +<br/>your existing wiki pages"]
 
-    C --> R{"Can this<br/>conversation be<br/>compiled at all?"}
+    C --> R{"Can this<br/>conversation be<br/>saved at all?"}
     R -->|"No — too short, or<br/>already compiled"| RX["A card explains why.<br/><b>No dialog, nothing spent.</b>"]
 
     R -->|Yes| D["Dialog opens:<br/>estimated cost range +<br/>which model + which wiki"]
     D --> E{"Your choice"}
     E -->|Cancel| F["<b>Nothing is spent.</b><br/>Zero AI calls made."]
-    E -->|Compile| G["The paid call runs<br/>progress bar · 15–45s"]
+    E -->|Save to wiki| G["The paid call runs<br/>Saving… N% · 15–45s"]
     G --> H["Result card in the thread<br/>✨ created · ✏️ updated"]
 ```
 
@@ -3976,20 +4117,20 @@ The range is deliberately generous on the high side. Across eleven real measured
 | What the dialog says | What it means |
 |---|---|
 | *"Estimated cost $X – $Y on [provider] "[model]"."* | Normal case. A published price is on file and the range applies. |
-| *"…is free to use, so this compile will not cost anything."* | You're on a genuinely free model. This is not the same as "$0.00". |
+| *"…is free to use, so saving to your wiki will not cost anything."* | You're on a genuinely free model. This is not the same as "$0.00". |
 | *"No published price is on file for … so the cost cannot be shown in dollars."* | The Curator doesn't know this model's price. **Your provider will still bill you.** |
-| *"No AI provider is configured…"* | No API key. There's nothing to compile with — add a key in **Settings → Providers & keys** first. |
+| *"No AI provider is configured…"* | No API key. There's nothing to save with — add a key in **Settings → Providers & keys** first. |
 
-An unknown cost is always said out loud. The dialog will never render an unpriced or unknown compile as **$0.00**.
+An unknown cost is always said out loud. The confirmation will never render an unpriced or unknown save as **$0.00**.
 
-**If your chosen model is unavailable when the compile actually runs, the dialog says so before you confirm, not after (v3.72.0).** When a fallback rung exists, the dialog's message gains a sentence naming it: *"If gemini-3.5-flash-lite is unavailable, The Curator may fall back to gemini-3.7-flash, priced $0.75 / $3.75 per 1M input / output tokens."* A model with no further rung, or one that is itself free, names none — the chain only ever moves forward to a newer rung, never sideways or back to something cheaper.
+**If your chosen model is unavailable when the save actually runs, the dialog says so before you confirm, not after (v3.72.0).** When a fallback rung exists, the dialog's message gains a sentence naming it: *"If gemini-3.5-flash-lite is unavailable, The Curator may fall back to gemini-3.7-flash, priced $0.75 / $3.75 per 1M input / output tokens."* A model with no further rung, or one that is itself free, names none — the chain only ever moves forward to a newer rung, never sideways or back to something cheaper.
 
 **Two more things worth knowing:**
 
 - **If the estimate itself fails**, the dialog still opens and tells you the cost could not be estimated. A broken estimate never silently spends your money, and it never disables a working feature either.
 - **A refusal never becomes a dialog.** If the conversation is too short, or you already compiled it, you get the explanation card straight away — you are not asked to authorise a spend that cannot happen.
 
-> Through v3.40.0, the legacy interface at `/old` started a compile with no estimate and no confirmation. That interface was deleted in v3.41.0, so the confirm dialog above is now the only path.
+> Through v3.40.0, the legacy interface at `/old` started a compile (as Save to wiki was then called) with no estimate and no confirmation. That interface was deleted in v3.41.0, so the confirm dialog above is now the only path.
 
 **What gets written**
 
@@ -4000,7 +4141,7 @@ An unknown cost is always said out loud. The dialog will never render an unprice
 
 The same merge pipeline that handles ingest runs here too: typo-variant slugs are normalised, duplicates are caught, folder-prefix link errors are stripped, summary backlinks are injected automatically.
 
-**Compiling the same conversation twice**
+**Saving the same conversation twice**
 
 The Curator refuses re-compiles when nothing has changed:
 
@@ -4008,11 +4149,11 @@ The Curator refuses re-compiles when nothing has changed:
 
 That message is a **normal outcome, not an error** — on a short conversation it's the most common thing you'll see the first time you try Compile, and nothing went wrong.
 
-This is intentional — a second LLM run on identical input produces slightly different bullet phrasings, and the merge pipeline would silently inflate every related page's section bullets across dozens of files. If you want to add to the compiled summary, send another message in the conversation and click Compile again. The new turn changes the conversation hash → new slug → no collision → a fresh summary file is created alongside the old one.
+This is intentional — a second LLM run on identical input produces slightly different bullet phrasings, and the merge pipeline would silently inflate every related page's section bullets across dozens of files. If you want to add to the saved summary, send another message in the conversation and press **Save to wiki** again. The new turn changes the conversation hash → new slug → no collision → a fresh summary file is created alongside the old one.
 
-**Compiling a very large conversation (v3.0.1-beta.27)**
+**Saving a very large conversation (v3.0.1-beta.27)**
 
-Most compiles finish in one pass. If a conversation is unusually long or dense, the AI can run out of room to write all the pages at once. The Curator now handles this automatically instead of failing:
+Most saves finish in one pass. A conversation too long for the model to read at all is refused before anything is spent: *"This conversation is too long to save to your wiki with this model."* If a conversation is unusually long or dense, the AI can run out of room to write all the pages at once. The Curator now handles this automatically instead of failing:
 
 1. It retries with a **more concise extraction** (fewer, broader pages). If that works, you'll see a small note at the top of the result card: *"compiled with a more concise extraction."*
 2. If it's still too large, it falls back to saving **just the summary page** — the conversation is still captured, but the individual entity/concept pages aren't created this time. The note will say so.
@@ -4023,15 +4164,15 @@ If you hit step 3, the fix is to compile a shorter thread (or break a sprawling 
 **Good use cases**
 
 - **Brainstorming sessions** — explore an idea with the AI, then commit the conclusions to the wiki when you're done.
-- **Research threads** — ask "what does my wiki say about X, and how does it connect to Y?", then compile the synthesis.
-- **Meeting / dictation notes** — paste meeting notes or speak through a tool that types into the chat, then compile to a structured wiki entry.
+- **Research threads** — ask "what does my wiki say about X, and how does it connect to Y?", then save the synthesis.
+- **Meeting / dictation notes** — paste meeting notes or speak through a tool that types into the chat, then save it as a structured wiki entry.
 - **Decision records** — talk through a decision with the AI ("should we use approach A or B?"), then save the reasoning permanently.
 
 **Tips**
 
-- Give the conversation a focused topic before compiling. A wide-ranging chat compiles into a noisy summary.
-- Re-read the summary page after compile (**Domains → PAGES**) — you can edit it directly in any text editor or in Obsidian if you want to refine it.
-- The conversation itself stays in the Chat sidebar after compile — compile doesn't delete it.
+- Give the conversation a focused topic before saving. A wide-ranging chat saves as a noisy summary.
+- Re-read the summary page after a save (**Domains → Pages**) — you can edit it directly in any text editor or in Obsidian if you want to refine it.
+- The conversation itself stays in the Chat list after a save — saving doesn't delete it.
 
 ---
 
@@ -4483,7 +4624,7 @@ You connect a tiny local MCP bridge (one-time, under 2 minutes — **Projects �
 
 - **Research as a graph** — topology overviews, bidirectional link tracing, tag-driven clusters, cross-domain search. There are **24 tools in total: 17 that read and 7 that write.** (Six of those — `get_working_state` and `save_working_state` since v3.17.0, `list_projects` and `save_project_brief` since v3.48.0, `get_project_context` and `save_foundation` since v3.59.0 — touch a project’s working state rather than its wiki; see [§13b](#13b-working-state--carrying-context-between-sessions).)
 - **Read the original document, not just the summary** — say *"check the actual source for that figure"* and Claude calls `get_raw_source` to pull the extracted text of the original file a summary was built from (never the raw bytes — PDFs are text-extracted first). If the file isn't on this machine (raw sources aren't synced), Claude is told the filename and when it was ingested instead.
-- **Write to your wiki** (v2.5.2+) — say *"save what we discussed to my second brain"* and Claude calls `compile_to_wiki` to commit the conversation as a summary page plus any new entity/concept pages. Same merge pipeline as the in-app Compile button.
+- **Write to your wiki** (v2.5.2+) — say *"save what we discussed to my second brain"* and Claude calls `compile_to_wiki` to commit the conversation as a summary page plus any new entity/concept pages. Same merge pipeline as the in-app **Save to wiki** button.
 - **Heal your wiki** (v2.5.2+) — say *"check my wiki for problems"* and Claude scans, auto-fixes the safe ones, asks before destructive merges, and respects your persistent dismissals.
 - **Pick up where you left off, in any of them** — the bridge also carries a project's [working state](#13b-working-state--carrying-context-between-sessions) (v3.17.0+), so a session in one tool can resume work saved by a different tool, on a different machine. The rules that decide how an agent treats your standing brief — restating what it is following, flagging a clash instead of settling it quietly, saying so when it *cannot* do what you asked — travel in the bridge's own response rather than in a Claude skill, so **every** client gets them with nothing to install.
 
@@ -5500,7 +5641,7 @@ to the top of a domain's `CLAUDE.md` makes `save_working_state` refuse outright 
 | Also blocked | Where |
 |---|---|
 | Ingesting a source — single file *and* the batch queue | the domain disappears from the Ingest picker |
-| Compile to Wiki | Chat |
+| Save to wiki | Chat |
 | Every mutating Health action — Fix, Fix all, Fix all safe, broken-link apply, orphan rescue, semantic merge, Dismiss, Undismiss | Health |
 | `compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue` | MCP |
 
@@ -7704,7 +7845,7 @@ disabled**, and its line links to Providers & keys instead of showing a cost.
 
 This applies wherever an AI action appears: Wiki health's three ✨ Quick-maintenance actions
 (each still shows its own estimate before it runs and what it actually cost after), System
-check's **Verify AI connection**, Chat's **Compile to Wiki**, Ingest's single-file and batch
+check's **Verify AI connection**, Chat's **Save to wiki**, Ingest's single-file and batch
 estimates, and the Starting kit's **✨ Suggest with AI** reading plan.
 
 ### The principle: two jobs, not one setting with two halves
@@ -7731,7 +7872,7 @@ That asymmetry is the whole design. A bad chat answer is prose you can see and r
 
 | | **The build job** | **The chat job** |
 |---|---|---|
-| **What it covers** | Ingest, Wiki Health AI scans, Compile to Wiki | The chat messages you send |
+| **What it covers** | Ingest, Wiki Health AI scans, Save to wiki | The chat messages you send |
 | **Where you choose** | **Settings** — one list, one choice | The **model picker in the chat composer** |
 | **How many models** | Exactly **one**, app-wide | One per message, changeable mid-conversation |
 | **What is eligible** | Only models measured against the real ingest prompt | Anything your saved key reaches |
@@ -8880,13 +9021,13 @@ The cost figures throughout this section are for **Gemini and Claude**, the two 
 | **Wiki health — ✨ Ask AI on broken links** (Phase 1) | **GitHub Sync** (Sync now / Push only / Pull only) |
 | **Wiki health — ✨ Ask AI on orphan pages** (Phase 2) | **Wiki health structural scan** + deterministic fixes (folder-prefix, hyphen variants, cross-folder dedup, missing backlinks) |
 | **Wiki health — Semantic duplicate scan** (Phase 3, opt-in & cost-gated) | **Settings**, **API key management**, **updates** |
-| **Compile to Wiki** — turning a conversation into wiki pages (opt-in & cost-gated since v3.27.0) | **All three cost estimates** — batch ingest, semantic-dupe scan and Compile to Wiki. Each is computed locally with no AI call and no network request |
+| **Save to wiki** (Compile to Wiki until v4.5.0) — turning a conversation into wiki pages (opt-in & cost-gated since v3.27.0) | **All three cost estimates** — batch ingest, semantic-dupe scan and Save to wiki. Each is computed locally with no AI call and no network request |
 | | **My Curator MCP server** (local bridge — free; the *frontier model* you connect to it bills you separately on its own plan) |
 | | **Projects** and the **menu bar icon** — both read plain files on your own disk. No AI call, no network request, no cost |
 
 So when you see a bill, the dominant line item is **ingest**. Chat, Compile and Health Ask-AI are negligible by comparison; everything else is genuinely free.
 
-**Three of those paid actions ask before they spend**, and none of the three costs anything to ask: batch ingest quotes a cost before the queue starts, the semantic-duplicate scan quotes one before it scans, and — since v3.27.0 — [Compile to Wiki quotes one before it compiles](#what-it-costs-before-it-costs-it-v3270). Single-file ingest and chat do not: they are the two you invoke deliberately and repeatedly, and a dialog on every message would be noise.
+**Three of those paid actions ask before they spend**, and none of the three costs anything to ask: batch ingest quotes a cost before the queue starts, the semantic-duplicate scan quotes one before it scans, and — since v3.27.0 — [Save to wiki quotes one before it saves](#what-it-costs-before-it-costs-it-v3270). Single-file ingest and chat do not: they are the two you invoke deliberately and repeatedly, and a dialog on every message would be noise. Chat instead says a typical price, as a range, in [the quiet line](#the-quiet-line-under-the-composer) before you send, and the real cost on every answer.
 
 ### Provider comparison
 

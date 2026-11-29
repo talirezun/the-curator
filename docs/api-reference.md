@@ -898,9 +898,10 @@ Deletes a job's on-disk record and any remaining staged files entirely. Works by
 
 ---
 
-## Compile to Wiki (`/api/compile`)
+## Save to wiki (`/api/compile`)
 
-Turns a saved chat conversation into wiki pages, through the same
+Chat's **Save to wiki** (named **Compile to Wiki** in the app until v4.5.0; the routes and
+their payloads are unchanged). Turns a saved chat conversation into wiki pages, through the same
 `writePage → syncSummaryEntities → appendLog` pipeline ingest uses.
 
 Two endpoints, and the split is deliberate: **`GET /estimate` is free and
@@ -1264,6 +1265,28 @@ of the guard.
   byte-identical. It is returned in the same JSON object and the same `done`
   frame as the fields above, and is what the conversation list (below) sorts
   and ages by.
+- `read` (v4.5.0) is what the turn's ONE retrieval read, measured inside
+  `buildPrompt` (its `readOut` argument) while it built the prompt — never a
+  second retrieval, and the prompt is byte-identical with or without it. It is
+  `null` when nothing valid was recorded, and otherwise an allow-listed object
+  (`normalizeReadRecord`, applied again by the server before it stores one):
+  `{intent, pages, pageChars, pageBudget, maxPages, digests, budgetLimited,
+  cataloguePages, catalogueChars, catalogueBudget, catalogueCut,
+  budgetNotable, historyMessages, historyChars, projectChars}`. Sizes are
+  CHARACTERS. `intent` is `enumerate` \| `decision` \| `synthesis`;
+  `pageBudget` / `maxPages` / `catalogueBudget` are the fixed budgets
+  (60,000 / 50 / 12,000). `budgetLimited` is the raw fact that some matching
+  page did not fit; `budgetNotable` (v4.5.0 fix round) is true only when a
+  page left out strictly outranked a page that was read, was the best match,
+  or is a pivot (the entity the question names) — the app's both-modes notice
+  keys on it, Pro's table shows the raw fact. `historyMessages` /
+  `historyChars` are the conversation sent with the question and
+  `projectChars` the pinned project's block, as sent.
+- `elapsedMs` (v4.5.0) is how long the model call took, in milliseconds.
+- Both are **persisted on the assistant message, appended LAST and only when
+  present**, after `citedPages`, so a file written by an older version — and
+  an older version reading a newer file — is unaffected. A message written
+  before v4.5.0 has neither key, and nothing back-fills one.
 
 **Success response (streaming path)** `200 OK`, `Content-Type:
 text/event-stream`

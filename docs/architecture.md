@@ -1906,7 +1906,16 @@ src/brain/chat.js
       └─ 11. Save conversation JSON to domains/<domain>/conversations/<id>.json
 
 HTTP response → { conversationId, isNew, title, answer, citations: [...],
-                   citationTitles, responseStyle, provider, model, usage }
+                   citationTitles, responseStyle, provider, model, usage,
+                   …, read, elapsedMs, updatedAt }
+  // `read` (v4.5.0): what step 5's ONE retrieval read, filled by
+  // buildPrompt's `readOut` argument while it built the prompt (pages and
+  // characters against the 60,000 / 12,000 budgets, the intent, the history
+  // and project characters, budgetLimited and budgetNotable) — no second
+  // retrieval, prompt byte-identical. Stored on the assistant message with
+  // `elapsedMs`, both appended LAST (api-reference.md § POST /api/chat/:domain).
+  // Chat's Pro "What was read for this answer" table reads it; the
+  // both-modes budget notice keys on `budgetNotable` only.
   // `model` and `usage` describe the model that ANSWERED, not the one
   // requested; both are null when nothing valid was reported. See
   // "Per-answer cost" under Model selection, above.

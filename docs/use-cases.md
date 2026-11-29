@@ -140,21 +140,21 @@ living them.
 
 Every use case above starts from a *document* — a PDF, an article, a paper. But knowledge also gets created in the act of thinking. The Chat view is where you brainstorm with the AI, work through a problem, or process notes out loud. Until v2.5.0 those conversations stayed in the chat history and never made it into the wiki. Now they do.
 
-The **Compile to Wiki** button on any chat conversation extracts what was learned — facts, conclusions, new concepts, connections to existing entities — and writes it as wiki pages: a summary plus any new entities/concepts that emerged. The same merge pipeline that handles ingest runs here, so existing entity pages get updated rather than duplicated.
+The **Save to wiki** button (named **Compile to Wiki** until v4.5.0) on any chat conversation extracts what was learned — facts, conclusions, new concepts, connections to existing entities — and writes it as wiki pages: a summary plus any new entities/concepts that emerged. The same merge pipeline that handles ingest runs here, so existing entity pages get updated rather than duplicated.
 
 ### Concrete examples
 
-- **Decision record after a brainstorm.** "Help me think through whether to switch from Postgres to DuckDB for analytics." Several turns of back-and-forth, then click Compile → a `summaries/postgres-vs-duckdb-decision-2026-04-25-<hash>.md` page captures the conclusion, with `[[postgres]]` and `[[duckdb]]` entity pages updated to reference the new comparison summary.
-- **Meeting / dictation processing.** Paste raw meeting notes into the chat: "Here's what we discussed about the Q3 roadmap…" Ask the AI to structure it. Click Compile → a clean summary lands in the wiki, with the entities mentioned (people, projects, dates) cross-linked.
-- **Research synthesis.** "Summarise everything I know about RAG and tell me which gaps are biggest in my notes." After the conversation, Compile → the synthesis becomes a permanent wiki page you can revisit instead of re-deriving every time.
-- **Content drafting.** Talk through an article outline with the AI. Compile → the outline (and any new concepts you defined during the chat) join the wiki and seed your next writing session.
+- **Decision record after a brainstorm.** "Help me think through whether to switch from Postgres to DuckDB for analytics." Several turns of back-and-forth, then click Save to wiki → a `summaries/postgres-vs-duckdb-decision-2026-04-25-<hash>.md` page captures the conclusion, with `[[postgres]]` and `[[duckdb]]` entity pages updated to reference the new comparison summary.
+- **Meeting / dictation processing.** Paste raw meeting notes into the chat: "Here's what we discussed about the Q3 roadmap…" Ask the AI to structure it. Click Save to wiki → a clean summary lands in the wiki, with the entities mentioned (people, projects, dates) cross-linked.
+- **Research synthesis.** "Summarise everything I know about RAG and tell me which gaps are biggest in my notes." After the conversation, Save to wiki → the synthesis becomes a permanent wiki page you can revisit instead of re-deriving every time.
+- **Content drafting.** Talk through an article outline with the AI. Save to wiki → the outline (and any new concepts you defined during the chat) join the wiki and seed your next writing session.
 
 ### How it differs from ingest
 
-| Aspect | Ingest | Compile |
+| Aspect | Ingest | Save to wiki |
 |---|---|---|
 | Source | A document on disk | A live conversation |
-| Trigger | Drop a file in the Ingest view | "Compile to Wiki" button in the Chat view |
+| Trigger | Drop a file in a domain's Add tab | "Save to wiki" button in the Chat view |
 | What gets written | Summary + entities + concepts | Same — uses the same write pipeline |
 | Re-running | Re-ingests merge new info into existing pages | Refused if the conversation hasn't changed (prevents bullet inflation) |
 | Cost | 1 LLM call for a short source (single-pass); 1 planning call + N batch calls for a long one (multi-phase, ~4 pages/call) | 1 LLM call normally; up to 3 if the AI's response is too large and the app retries with a more concise extraction |
