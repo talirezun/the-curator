@@ -159,7 +159,7 @@ If the admin shared one PAT with everyone:
 | One leaked PAT compromises the whole brain | All write access tied to one credential |
 | Loses per-fellow-revocation, the core security guarantee | Decision 1 explicitly forbids this |
 
-**Decision 1 (binding): per-fellow fine-grained PAT.** Each person, their own token. See [§5 Decision 1](#decision-1--pat-security-model) for the full reasoning.
+**Decision 1 (binding): per-fellow fine-grained PAT.** Each person, their own token. See [§5 Decision 1](#decision-1--pat-security-model) for the full reasoning. *(v4.5.1: the per-person rule stands; the KIND does not always. GitHub documents that a fine-grained token cannot contribute to a repository where the user is an outside or repository collaborator — the usual case for a cohort hosted in someone's personal account — so the wizard's "Your token" step now shows both cases: fine-grained for an organization member or the owner, a classic token with the `repo` scope for a collaborator, with its breadth said plainly. The backend always accepted both (`sharedbrain-token.js`). Not tested live.)*
 
 ### Invite token format
 

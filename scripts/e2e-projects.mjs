@@ -510,6 +510,49 @@ try {
     await delay(500);
     step('Dismiss puts focus on the page (never body)', await page.evaluate(() => document.activeElement && document.activeElement !== document.body), JSON.stringify(await active()));
   }
+  {
+    // v4.5.1 fix round (audit M1 and p05): an arrival that CARRIES a project
+    // request starts at the TOP and opens what was asked for, even when the
+    // page is warm (kept index) and was left scrolled down. Real pointer
+    // presses at coordinates throughout (elementFromPoint + CDP mouse events).
+    const press = async (sel) => {
+      const h = await page.evaluate((x) => {
+        const el = document.querySelector(x); if (!el) return null;
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+        const hit = document.elementFromPoint(cx, cy);
+        return { x: cx, y: cy, ok: !!hit && (hit === el || el.contains(hit)) };
+      }, sel);
+      if (!h || !h.ok) throw new Error('press refused (covered or missing): ' + sel);
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+      await page.click(h.x, h.y);
+    };
+    await page.setViewport(1360, 520, 1);
+    await setPro(true);
+    await until('Projects', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+    await press('#rail .rail-btn[data-view="domains"]'); await until('Domains', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000); await delay(500);
+    await press('#rail .rail-btn[data-view="memory"]'); await until('Projects again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000); await delay(600);
+    const max = await page.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = Math.min(400, m.scrollHeight - m.clientHeight); return m.scrollTop; });
+    await press('#rail .rail-btn[data-view="domains"]'); await until('Domains', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000); await delay(500);
+    await press('#rail .rail-btn[data-view="memory"]'); await until('Projects (warm)', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000); await delay(400);
+    const plain = await page.evaluate(() => document.getElementById('main').scrollTop);
+    step('control: a plain warm return to Projects is at its remembered scroll', max > 40 && Math.abs(plain - max) <= 4, 'left at ' + max + ', back at ' + plain);
+    await press('#rail .rail-btn[data-view="domains"]'); await until('Domains', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000); await delay(500);
+    await press('#dmt-tab-projects');
+    await until('the domain\'s projects', () => !!document.querySelector('[data-dm-panel="projects"] [data-kit-row-open^="project:"]'), null, 15000);
+    await delay(300);
+    // Sample #main's scroll in every frame from the press until the page settles.
+    await page.evaluate(() => { window.__m1 = []; const t0 = performance.now(); const tick = () => { const m = document.getElementById('main'); window.__m1.push({ t: performance.now() - t0, st: m ? m.scrollTop : -1, prj: !!document.querySelector('.prj-page') }); if (performance.now() - t0 < 1500) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+    await press('[data-dm-panel="projects"] [data-kit-row-open="project:exhibit-site"]');
+    await until('Projects › exhibit-site', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+    await delay(1600);
+    const frames = await page.evaluate(() => window.__m1.filter((f) => f.prj));
+    const opened = await page.evaluate(() => (document.querySelector('.kit-op-title, .prj-page h1') || {}).textContent || '');
+    step('AUDIT M1: "Open in Projects" on a warm page starts at the TOP in every frame (never the remembered scroll)',
+      frames.length > 3 && frames.every((f) => f.st <= 4), 'frames ' + frames.length + ', scrolls ' + [...new Set(frames.map((f) => Math.round(f.st)))].join(','));
+    step('…and opens the project it asked for', /exhibit-site/i.test(opened), opened);
+    await page.setViewport(1360, 1000, 1);
+  }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
   console.log(serverLog.slice(-2000));

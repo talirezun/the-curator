@@ -113,7 +113,11 @@ const RAIL_MS = 34;          // two 60 Hz frames: from the click to the PRESENTA
 const VISIBLE_MS = 50;       // the contract's "about 50 ms" (latency-corrected): the MEDIAN over every pair
 const VISIBLE_P90_MS = 90;   // and 90% of pairs by this: screencast frames come every 16.7 ms, so a pair reads 36 or 52 ms, and the heaviest mount (Projects) is 1-3 frames more, run to run (measured worst 75, 94, 104 ms in three runs). v4.5.0: median 55, p90 139, worst 172
 const SETTLE_MS = 200;
-const REDUCED_MS = 25;
+// Two 60 Hz frames (v4.5.1 fix round, audit G6): the DOM is sampled in rAF
+// callbacks, so a reading is quantised to frames — 13-17 ms when the swap
+// lands in the press's frame, ~30 ms when it lands one later. 25 sat between
+// the two and read as flaky; 34 holds "in the DOM within two frames".
+const REDUCED_MS = 34;
 const COVER_RATIO = 0.75;
 const HEADING_PX = 1;
 const SCROLL_PX = 4;

@@ -139,6 +139,8 @@ const SYNC_FNS = [
   'pendingNoteText', 'sharedBrainRowLines',
   // 2026-11-19: the error detail line and Replace token
   'syncErrorHtml', 'tokenErrorCodes', 'tokenPanelOpen', 'renderTokenPanel',
+  // v4.5.1: a page painted from the last visit's read says it is checking.
+  'checkingNoteHtml',
 ];
 const APP_FNS = ['icon', 'escapeHtml'];
 
@@ -188,6 +190,19 @@ function extractButton(html, id) {
   const tagStart = html.lastIndexOf('<button', openIdx);
   const closeIdx = html.indexOf('</button>', openIdx);
   return html.slice(tagStart, closeIdx + '</button>'.length);
+}
+
+section('0. v4.5.1 — a page painted from a kept read says it is checking');
+{
+  Object.assign(state, freshState());
+  const fresh = renderConfigured(statusFixture);
+  ok(!/sync-checking/.test(fresh) && !/checking…/.test(fresh), 'a page from a CURRENT read carries no checking mark');
+  Object.assign(state, freshState(), { revalidating: true });
+  const kept = renderConfigured(statusFixture);
+  const note = (kept.match(/<span class="sync-pending-note">([\s\S]*?)<\/span><\/span>/) || [, ''])[1];
+  ok(/3 local changes not pushed<span class="sync-checking"> \u2014 checking\u2026$/.test(note),
+    'a page painted from the KEPT read says "— checking…" inside its pending note, from its first paint (the old count is never shown as current)');
+  Object.assign(state, freshState());
 }
 
 section('1. Idle — nothing in flight');

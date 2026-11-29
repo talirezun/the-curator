@@ -94,7 +94,7 @@ import {
   registerView, setSidebar, setMain, escapeHtml, icon, navigate, isCurrentMount,
   reportAsyncMountFailure, reportAsyncActionFailure,
   isAnyWriteBusy, getDomainWriteLabel, onWriteGateChange,
-  refreshSyncBadge, refreshSyncRemoteBadge, openReader, preserveMainScroll,
+  refreshSyncBadge, refreshSyncRemoteBadge, openReader, preserveMainScroll, onKeptDataDrop,
 } from '../app.js';
 import { createLoadingGate, gatedLoader, settleGate } from '../shared/loading-gate.js';
 // The ONE text system in /next. renderViewHeader owns the top of this view so a
@@ -182,16 +182,30 @@ let state = freshState();
 // Shared Brain summary and the backup report is kept here, at module level,
 // stamped with when it was read, and painted at once on the next entry while
 // the same reads run again. Only READINGS are kept — never a form, a token,
-// a question, a decision or an outcome: those stay per mount (freshState).
+// a question, a decision or an outcome: every mount starts from freshState()
+// (pinned in test-nav-transition §2). The one thing a mount takes over from
+// an earlier one is a sync RUN's unseen outcome, and that comes from
+// shared/sync-run.js (seedFromSyncRun), never from this kept read.
 //
-// NEVER A STALE COUNT AS CURRENT: the refresh starts in the same task, and if
-// it has not landed in REVALIDATE_SLOW_MS the pending note says it is
-// checking ("… — checking…") until it does. On this machine's measurements
-// the refresh lands in ~5-30 ms, so on a normal visit nothing flickers; a
-// slow `git status` on a big real repo says so instead of passing an old
-// count off as new. The note is not a skeleton: every figure stays readable.
-const REVALIDATE_SLOW_MS = 400;
+// ONLY A CONNECTED READ IS PAINTED AHEAD OF ITS REFRESH (v4.5.1 fix round,
+// audit M2). The not-connected page is the connect FORM: a token field drawn
+// from an old read, on an install that has since connected, was on screen
+// for up to 1.5 s and took typing that the refresh then threw away. A kept
+// "not connected" read is not seeded; that page is the ~3 ms local read the
+// delay-gated loader never shows a loader for.
+//
+// NEVER A STALE COUNT AS CURRENT: a page painted from a kept read carries
+// " — checking…" in its pending note from its FIRST paint until the refresh
+// lands (checkingNoteHtml), so no frame claims an old count is current. The
+// note fades in after 150 ms (views/sync.css `.sync-checking`), so a normal
+// refresh (~5-30 ms here) removes it before it is seen and nothing blinks; a
+// slow `git status` on a big repo shows it. An identical refresh removes the
+// note in place and repaints nothing; a changed one repaints once. The kept
+// read is replaced after EVERY successful status read (loadStatus): connect,
+// disconnect, Replace token and a write finishing elsewhere included.
 let lastRead = null;
+// A knowledge-folder switch drops it (app.js dropKeptData).
+onKeptDataDrop(() => { lastRead = null; });
 
 /** A copy of the readings in `st`, stamped. PURE. */
 export function snapshotSyncReadings(st, now) {
@@ -205,7 +219,7 @@ export function snapshotSyncReadings(st, now) {
 /** Paint a kept read into a fresh mount's state (PURE over `st`). The page
  *  is then not loading; it is revalidating. Returns `st`. */
 export function seedFromLastRead(st, read) {
-  if (!read || !read.status) return st;
+  if (!read || !read.status || read.status.configured !== true) return st;
   st.status = read.status;
   st.statusError = read.statusError || null;
   st.statusErrorDetail = read.statusErrorDetail || null;
@@ -222,32 +236,28 @@ export function seedFromLastRead(st, read) {
 /** The kept read, replaced by what this mount just read. */
 function keepLastRead() { lastRead = snapshotSyncReadings(state, Date.now()); }
 
-/** A revalidation starts: remember what the page shows, and arm the
- *  "checking" note for a refresh that is slow (configured page only). */
-function beginRevalidation(token) {
-  const r = { key: readingsKey(state), timer: null };
-  if (typeof setTimeout === 'function') {
-    r.timer = setTimeout(() => {
-      r.timer = null;
-      if (!isCurrentMount(token) || !state.revalidating) return;
-      if (!state.status || !state.status.configured) return;
-      state.revalidateSlow = true;
-      preserveMainScroll(() => render(token));
-    }, REVALIDATE_SLOW_MS);
-    slowTimer = r.timer;
-  }
-  return r;
+/** The pending note's revalidation mark: a page painted from a kept read
+ *  says so from its first paint until the refresh lands (see `lastRead`).
+ *  PURE. */
+export function checkingNoteHtml(st) {
+  return st && st.revalidating === true ? '<span class="sync-checking"> \u2014 checking\u2026</span>' : '';
 }
 
-/** A revalidation ends: repaint only if a reading changed (or the
- *  "checking" note is up), keeping scroll and focus. */
+/** A revalidation starts: remember what the page shows. */
+function beginRevalidation() {
+  return { key: readingsKey(state) };
+}
+
+/** A revalidation ends. A changed reading repaints once (scroll and focus
+ *  kept); an identical one removes the "checking" mark in place and
+ *  repaints nothing. */
 function endRevalidation(r, token) {
-  if (r.timer) { clearTimeout(r.timer); r.timer = null; }
-  slowTimer = null;
-  const wasSlow = state.revalidateSlow;
   state.revalidating = false;
-  state.revalidateSlow = false;
-  if (wasSlow || readingsKey(state) !== r.key) preserveMainScroll(() => render(token));
+  if (readingsKey(state) !== r.key) { preserveMainScroll(() => render(token)); return; }
+  let marks = null;
+  try { marks = document.querySelectorAll('.sync-checking'); } catch { marks = null; }
+  if (!marks) { preserveMainScroll(() => render(token)); return; }
+  for (const m of marks) { try { m.remove(); } catch { /* gone */ } }
 }
 
 /** Did a refresh change anything the page shows? (So an identical refresh
@@ -264,9 +274,6 @@ function readingsKey(r) {
 // running); captured as a local BEFORE any await in every async function,
 // and threaded through rather than re-derived afterward.
 let myMountToken = 0;
-
-// The "checking" note's timer for a slow revalidation (see `lastRead`).
-let slowTimer = null;
 
 // Delay-gated loading indicator for this view's entry load. Built in
 // onEnter, cancelled in the teardown. See shared/loading-gate.js.
@@ -342,7 +349,7 @@ registerView('sync', {
     myMountToken = mountToken;
     // The last visit's readings, at once (see `lastRead`); the reads below
     // refresh them in place.
-    if (typeof seedFromLastRead === 'function' && typeof lastRead !== 'undefined') seedFromLastRead(state, lastRead);
+    seedFromLastRead(state, lastRead);
     // A run started on an earlier mount (or another view) is still going, or
     // finished while the user was elsewhere: show it, never an idle page.
     seedFromSyncRun(state, currentSyncRun(), lastSyncOutcome());
@@ -380,7 +387,6 @@ registerView('sync', {
       // this mount stops listening; an outcome it already showed is spent.
       if (unsubscribeSyncRun) { unsubscribeSyncRun(); unsubscribeSyncRun = null; }
       if (state.actionMessage || state.actionError) markOutcomeSeen(lastSyncOutcome());
-      if (typeof slowTimer !== 'undefined' && slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
     };
   },
 });
@@ -411,7 +417,7 @@ function onSyncRunChanged(mountToken) {
   }
   if (!run && wasActing && SYNC_RUN_KINDS.indexOf(wasActing) !== -1) {
     Promise.all([loadStatus(mountToken), loadDomains(mountToken), loadBackup(mountToken)])
-      .then(() => { if (isCurrentMount(mountToken)) { if (typeof keepLastRead === 'function') keepLastRead(); render(mountToken); } })
+      .then(() => { if (isCurrentMount(mountToken)) { keepLastRead(); render(mountToken); } })
       .catch(reportAsyncActionFailure);
   }
 }
@@ -487,13 +493,13 @@ async function loadAll(token) {
   // loader that is legitimately up. A cancelled gate ignores settle(), so
   // the stale path becomes a no-op instead.
   const gate = loadGate;
-  // v4.5.1, the kept read (see `lastRead`). `typeof`-guarded because suites
-  // lift this function by brace-matching, where a new free identifier would
-  // be a ReferenceError.
-  const reval = state.revalidating && typeof beginRevalidation === 'function' ? beginRevalidation(token) : null;
+  // v4.5.1, the kept read (see `lastRead`). No `typeof` guard: a suite that
+  // lifts this function must give it the helpers, or it fails loudly (audit
+  // M3: a guard here made deleting a helper a silent no-op).
+  const reval = state.revalidating ? beginRevalidation() : null;
   await Promise.all([loadStatus(token), loadDomains(token), loadSharedBrainSummary(token), loadJob(token), loadBackup(token)]);
   if (!isCurrentMount(token)) return;
-  if (typeof keepLastRead === 'function') keepLastRead();
+  keepLastRead();
   if (reval) {
     settleGate(gate, () => { state.loading = false; });
     endRevalidation(reval, token);
@@ -523,6 +529,10 @@ async function loadStatus(token) {
     state.statusError = data.error || null;
     state.statusErrorDetail = (data && typeof data.detail === 'string' && data.detail) || null;
     state.statusErrorCode = (data && typeof data.code === 'string' && data.code) || null;
+    // EVERY successful status read replaces the kept read (audit M2): connect,
+    // disconnect, Replace token and a write settling elsewhere all re-read
+    // through here, and a visit after them must not paint the read before.
+    keepLastRead();
   } catch (err) {
     if (!isCurrentMount(token)) return;
     state.status = { configured: false };
@@ -891,8 +901,7 @@ function renderConfigured(s) {
   // recorded on this install yet — which, for an install connected before
   // v3.72.1, is not "never synced", so it is not worded as "never".
   const lastSyncLabel = s.lastSync ? formatSyncTime(s.lastSync) : 'not recorded yet';
-  // A kept reading whose refresh is slow says so (see `lastRead`).
-  const pendingNote = pendingNoteText(s) + (state.revalidateSlow ? ' \u2014 checking\u2026' : '');
+  const pendingNote = pendingNoteText(s);
 
   // Cross-view write gate (see this file's header comment). `acting` is
   // THIS view's own in-flight action (e.g. mid-push) — that already
@@ -985,7 +994,8 @@ function renderConfigured(s) {
         '</button>' +
         '<button type="button" class="btn btn-secondary" id="btn-sync-push"' + (disabled ? ' disabled' : '') + '>' + (acting === 'push' ? 'Pushing…' : 'Push only') + '</button>' +
         '<button type="button" class="btn btn-secondary" id="btn-sync-pull"' + (disabled ? ' disabled' : '') + '>' + (acting === 'pull' ? 'Pulling…' : 'Pull only') + '</button>' +
-        '<span class="sync-pending-note">' + escapeHtml(pendingNote) + '</span>' +
+        // A page painted from a kept read says it is checking (see `lastRead`).
+        '<span class="sync-pending-note">' + escapeHtml(pendingNote) + checkingNoteHtml(state) + '</span>' +
       '</div>' +
       // AN OUTCOME STAYS ON THE PAGE (v3.71.1): the app cannot undo a sync,
       // and the one route back is a git client — said beside the actions,

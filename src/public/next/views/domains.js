@@ -728,7 +728,8 @@ const state = {
   reserve: null,
 
   // ONE-SHOT ENTER-ANIMATION TOKEN. `{ key, used }` — a block whose content
-  // lands AFTER the view-enter animation has already ended (a first, uncached
+  // lands AFTER the shell's arrival fade (app.js crossFadeMount, 160 ms) has
+  // already ended (a first, uncached
   // page list; a health report after a 750 ms scan) fades itself in on that
   // FILL ONLY. Written by the loader that produced the fill, consumed by the
   // first render that paints it, so a later re-render of the same content
@@ -804,6 +805,19 @@ const state = {
 // (slug comparisons, `state.dismissedRecords = null` resets, etc.) is
 // unrelated and stays exactly as it was.
 let myMountToken = 0;
+
+// A knowledge-folder switch drops the kept list (app.js dropKeptData, v4.5.1):
+// the next visit starts from the loading state instead of painting the other
+// folder's domains. A mounted Domains page re-reads through its own switch
+// flow (applySwitchedFolder), so it is left alone. Through the namespace
+// import and guarded, for the reason that import's comment gives.
+if (typeof shell.onKeptDataDrop === 'function') {
+  shell.onKeptDataDrop(() => {
+    if (isCurrentMount(myMountToken)) return;
+    state.loaded = false;
+    state.domains = [];
+  });
+}
 
 // Delay-gated loading indicators for this view. Built in onEnter, cancelled
 // in the teardown. See shared/loading-gate.js.
@@ -2552,7 +2566,7 @@ async function loadHealth(slug, token, opts) {
     const report = await fetchJSON('/api/health/' + encodeURIComponent(slug));
     if (slug !== state.activeSlug || !isCurrentMount(token)) return; // user switched domains, or left the view, mid-fetch
     // A report that REPLACES the "Scanning…" placeholder has missed the
-    // view-enter animation by three quarters of a second, so it fades in on
+    // shell's arrival fade by more than half a second, so it fades in on
     // this fill only. A revalidation behind a report already on screen
     // (`keepStale`) does not: that block is already there, and fading an
     // in-place update is how a repaint reads as a flicker. One-shot token,
@@ -5541,7 +5555,7 @@ async function loadBrowse(slug, token) {
     slot.browseSig = sig;
     slot.at = Date.now();
 
-    // A COLD fill lands after the view-enter animation has already ended, so
+    // A COLD fill lands after the shell's arrival fade has already ended, so
     // it fades itself in ONCE rather than appearing. A revalidation that
     // replaced the list does not: the block is already on screen, and fading
     // an update is how a repaint reads as a flicker.
@@ -7474,7 +7488,7 @@ function renderHealthPanel(domain, readonly) {
   });
 
   // Same one-shot token as the page list's, same reason: a report that lands
-  // after a 750 ms scan has missed the view-enter animation entirely, so it
+  // after a 750 ms scan has missed the shell's arrival fade entirely, so it
   // fades in on the fill that replaced the placeholder — and only that one.
   const healthRevealKey = domain.slug + ':health';
   let healthRevealCls = '';

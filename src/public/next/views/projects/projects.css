@@ -212,4 +212,4 @@
 }
 /* Item 5: the Projects sidebar's Pro meta ("Claude Code · 3 work-streams")
    gives way BEFORE the freshness dot, so the dot is never clipped. */
-#sidebar .cur-sb-meta .cur-sb-figure { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-inner .cur-sb-meta .cur-sb-figure { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

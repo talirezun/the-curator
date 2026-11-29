@@ -162,6 +162,10 @@ const WIZ_CONSTS = [
   'DIRTY_TEXT_FIELD_IDS', 'DEFAULT_BRANCH', 'PRIMARY_BUTTON_IDS',
   // v3.71.1: step 4's visible hint (what is irreversible about attribution).
   'ATTRIBUTION_FIXED_NOTE',
+  // v4.5.1: the dismiss gestures and the reason the discard bar gives.
+  'DISMISS_GESTURES', 'DISMISS_REASON',
+  // v4.5.1 (Amendment 2): the "Your token" step's two cases.
+  'PAT_KIND_LEAD', 'PAT_CASE_FINE_TITLE', 'PAT_CASE_CLASSIC_TITLE', 'PAT_CLASSIC_BREADTH', 'PAT_KIND_SOURCE',
 ];
 const PURE_FNS = [
   'stepCountLabel', 'repoOwnerOf', 'resourceOwnerSentence', 'patCheckRequest',
@@ -169,6 +173,8 @@ const PURE_FNS = [
   'isDirty', 'dismissDecision', 'discardConfirmText', 'primaryButtonId', 'enterTargetId',
   // v3.65.3
   'mirrorSlugForName', 'clashCheckRequest', 'clashMessage',
+  // v4.5.1: a pre-ticked domain is not typing; a pasted GitHub link is a repo.
+  'selectionChangedFrom', 'normalizeRepoInput', 'repoFormatError', 'classicTokenUrl',
 ];
 
 const pure = new Function(
@@ -240,6 +246,8 @@ const DOM_FNS = [
   // v3.65.3: the early clash check and the create-mode invite mint are
   // REAL here, so a driven step 1 exercises them rather than a stub.
   'checkClash', 'mintInvite', 'isReadOnlyVerdict',
+  // v4.5.1: the chrome's real listeners (no scrim dismiss; Discard is a gesture).
+  'bindChrome',
 ];
 const DOM_CONSTS = ['STEP_PANELS', 'STEP_LABELS', 'ALL_PANEL_IDS', ...WIZ_CONSTS];
 
@@ -578,12 +586,71 @@ section('§6  The discard guard — a scrim click can no longer destroy a token'
     'a dirty wizard asks before closing');
   eq(d({ saveInProgress: false, dirty: false, confirmOpen: false }), 'close',
     'an untouched one just closes — no confirm nobody needs');
-  eq(d({ saveInProgress: false, dirty: true, confirmOpen: true }), 'close',
-    'A SECOND GESTURE CLOSES: the guard is a question, never a trap');
+  // RETIRED (v4.5.1, REPRO-sb-wizard-dismiss): "A SECOND GESTURE CLOSES".
+  // It was the mechanism that wiped the owner's typed token twice: with the
+  // bar up, a second stray click on the backdrop, a second Escape or Enter on
+  // the focused Discard closed the wizard. Replaced by: only Discard discards.
+  const dirtyOpen = { saveInProgress: false, dirty: true, confirmOpen: true };
+  eq(d({ ...dirtyOpen, gesture: 'escape' }), 'keep',
+    'with the bar up, a second Escape means KEEP EDITING — never a close');
+  eq(d({ ...dirtyOpen, gesture: 'close' }), 'confirm',
+    '…a second Close (×) leaves the question up');
+  eq(d({ ...dirtyOpen, gesture: 'cancel' }), 'confirm',
+    '…and so does a second Cancel');
+  eq(d({ ...dirtyOpen, gesture: undefined }), 'confirm',
+    '…and a gesture with no name is not a discard either');
+  eq(d({ ...dirtyOpen, gesture: 'discard' }), 'close',
+    'ONLY THE DISCARD BUTTON closes a dirty wizard with the bar up');
+  for (const g of ['escape', 'close', 'cancel', undefined]) {
+    eq(d({ saveInProgress: false, dirty: true, confirmOpen: false, gesture: g }), 'confirm',
+      'a dirty wizard asks first, whatever the gesture (' + g + ')');
+  }
+  eq(d({ saveInProgress: true, dirty: true, confirmOpen: true, gesture: 'discard' }), 'blocked',
+    'a save in flight refuses even Discard (M3)');
+  ok(pure.DISMISS_GESTURES.indexOf('scrim') === -1 && pure.DISMISS_GESTURES.indexOf('backdrop') === -1,
+    'the backdrop is not a dismiss gesture at all');
+}
+{
+  // v4.5.1 (the Shared Brain builder's request): a domain pre-ticked by
+  // "Join" on a domain page is not typing.
+  const empty = { typedFields: 0, branchChanged: false, validatedPat: false, generatedInvite: false, consent: false };
+  ok(!pure.isDirty({ ...empty, selectedDomains: 1, selectionChanged: false }),
+    'a wizard whose only change is the domain its opener pre-ticked is NOT dirty');
+  ok(pure.isDirty({ ...empty, selectedDomains: 2, selectionChanged: true }),
+    '…a domain the user ticked themselves IS');
+  ok(pure.isDirty({ ...empty, selectedDomains: 0, selectionChanged: true }),
+    '…and so is un-ticking the pre-ticked one');
+  eq(pure.selectionChangedFrom(new Set(['alpha']), ['alpha']), false, 'the same set as the opener ticked: unchanged');
+  eq(pure.selectionChangedFrom(new Set(['alpha', 'beta']), ['alpha']), true, 'one more: changed');
+  eq(pure.selectionChangedFrom(new Set(['beta']), ['alpha']), true, 'a different one of the same size: changed');
+  eq(pure.selectionChangedFrom(new Set(), []), false, 'nothing ticked, nothing pre-ticked: unchanged');
+}
+{
+  // v4.5.1: the Repository field takes a pasted GitHub link.
+  const n = pure.normalizeRepoInput;
+  for (const [typed, want] of [
+    ['https://github.com/my-org/cohort-brain', 'my-org/cohort-brain'],
+    ['https://github.com/my-org/cohort-brain.git', 'my-org/cohort-brain'],
+    ['https://github.com/my-org/cohort-brain/', 'my-org/cohort-brain'],
+    ['http://www.github.com/my-org/cohort-brain.git/', 'my-org/cohort-brain'],
+    ['HTTPS://GitHub.com/My-Org/Brain', 'My-Org/Brain'],
+    ['github.com/my-org/cohort-brain', 'my-org/cohort-brain'],
+    ['  my-org/cohort-brain  ', 'my-org/cohort-brain'],
+    ['my-org/cohort-brain', 'my-org/cohort-brain'],
+  ]) eq(n(typed), want, 'Repository "' + typed + '" → "' + want + '"');
+  eq(n('https://gitlab.com/a/b'), 'gitlab.com/a/b', 'another host is not rewritten into something it is not (the format check then names it)');
+  ok(!/space/i.test(pure.repoFormatError('gitlab.com/a/b')), 'the format error does not mention spaces when there are none');
+  ok(/space/i.test(pure.repoFormatError('my org/brain')), '…and does when there are');
+  ok(/owner\/name/.test(pure.repoFormatError('x')), '…and always names the owner/name shape');
+  ok(/^https:\/\/github\.com\/settings\/tokens\/new\?scopes=repo&description=/.test(pure.classicTokenUrl('Curator Shared Brain - C')),
+    'the classic token link asks for the repo scope only, with the name filled in');
 }
 {
   const sig = { typedFields: 1, generatedInvite: false };
   ok(/Discard what you typed\?/.test(pure.discardConfirmText(sig)), 'the guard asks the question plainly');
+  ok(/^You pressed Escape\. /.test(pure.discardConfirmText(sig, 'escape')), 'the bar says WHY it appeared — Escape');
+  ok(/^You pressed Close\. /.test(pure.discardConfirmText(sig, 'close')), '…Close');
+  ok(/^You pressed Cancel\. /.test(pure.discardConfirmText(sig, 'cancel')), '…Cancel');
   ok(!/admin token/i.test(pure.discardConfirmText(sig)),
     '…and does not mention an admin token that was never minted');
   ok(/admin token/i.test(pure.discardConfirmText({ ...sig, generatedInvite: true })),
@@ -595,24 +662,66 @@ section('§6  The discard guard — a scrim click can no longer destroy a token'
     'sbw-discard': { tagName: 'DIV', className: 'sbw-discard sbw-hidden' },
     'sbw-discard-text': { tagName: 'SPAN' },
     'sbw-discard-yes': { tagName: 'BUTTON' },
+    'sbw-discard-no': { tagName: 'BUTTON' },
     'sbw-admin-branch': { tagName: 'INPUT', value: 'main' },
     'sbw-admin-repo': { tagName: 'INPUT', value: '' },
   };
   const clean = makeBox({ elements: els });
-  clean.api.requestDismiss();
+  clean.api.requestDismiss('escape');
   eq(clean.rec.closed, 1, 'an untouched wizard closes on the first gesture');
 
   const dirtyBox = makeBox({ elements: { ...els, 'sbw-admin-repo': { tagName: 'INPUT', value: 'org/cohort' } } });
-  dirtyBox.api.requestDismiss();
+  dirtyBox.api.requestDismiss('escape');
   eq(dirtyBox.rec.closed, 0, 'a filled-in wizard does NOT close on the first gesture');
   ok(!dirtyBox.els.get('sbw-discard').classList.contains('sbw-hidden'), '…the guard is shown instead');
-  ok(dirtyBox.els.get('sbw-discard-text').textContent.length > 0, '…carrying its question');
-  eq(dirtyBox.els.get('sbw-discard-yes').focused, 1,
-    '…with focus on Discard, so the keyboard has a way out as well as a way back');
+  ok(/^You pressed Escape\. Discard what you typed\?/.test(dirtyBox.els.get('sbw-discard-text').textContent),
+    '…carrying why it appeared, then its question');
+  eq(dirtyBox.els.get('sbw-discard-no').focused, 1,
+    '…with focus on KEEP EDITING (v4.5.1): Enter or Space by reflex keeps the typing');
+  eq(dirtyBox.els.get('sbw-discard-yes').focused, 0, '…never on Discard');
   eq(dirtyBox.els.get('sbw-discard').scrolled, 1,
     '…and scrolled into view, because the sheet scrolls and the bar sits above the panels');
-  dirtyBox.api.requestDismiss();
-  eq(dirtyBox.rec.closed, 1, 'the SECOND gesture closes — nobody is trapped in the wizard');
+  dirtyBox.api.requestDismiss('escape');
+  eq(dirtyBox.rec.closed, 0, 'a SECOND Escape does not close (it was the gesture that wiped a typed token)');
+  ok(dirtyBox.els.get('sbw-discard').classList.contains('sbw-hidden') && dirtyBox.state.discardConfirmOpen === false,
+    '…it means Keep editing: the bar goes, the wizard and its values stay');
+  eq(dirtyBox.els.get('sbw-admin-repo').value, 'org/cohort', '…the typed value is intact');
+  dirtyBox.api.requestDismiss('close');
+  dirtyBox.api.requestDismiss('close');
+  eq(dirtyBox.rec.closed, 0, 'Close twice: still open, the question still up');
+  ok(!dirtyBox.els.get('sbw-discard').classList.contains('sbw-hidden'), '…the bar is showing');
+  ok(/^You pressed Close\./.test(dirtyBox.els.get('sbw-discard-text').textContent), '…and it says Close this time');
+  dirtyBox.api.requestDismiss('discard');
+  eq(dirtyBox.rec.closed, 1, 'only DISCARD closes it — nobody is trapped in the wizard');
+
+  // THE REAL bindChrome: clicks on its controls, and on the backdrop.
+  const chromeEls = { ...els, 'sbw-admin-repo': { tagName: 'INPUT', value: 'org/cohort' },
+    'sbw-scrim': { tagName: 'DIV', className: 'sbw-scrim open' }, 'sbw-close': { tagName: 'BUTTON' } };
+  const cb = makeBox({ elements: chromeEls });
+  cb.api.bindChrome();
+  const scrim = cb.els.get('sbw-scrim');
+  scrim.fire('click', { target: scrim });
+  scrim.fire('click', { target: scrim });
+  scrim.fire('mousedown', { target: scrim });
+  eq(cb.rec.closed, 0, 'a click (and a double click) on the BACKDROP closes nothing');
+  ok(cb.els.get('sbw-discard').classList.contains('sbw-hidden'), '…and does not even ask: the backdrop is not a gesture');
+  ok(!(scrim.listeners.click || []).length && !(scrim.listeners.mousedown || []).length, '…nothing listens to it');
+  cb.els.get('sbw-close').click();
+  ok(!cb.els.get('sbw-discard').classList.contains('sbw-hidden') && cb.rec.closed === 0, 'Close (×) on a typed wizard asks');
+  cb.els.get('sbw-discard-no').click();
+  ok(cb.els.get('sbw-discard').classList.contains('sbw-hidden') && cb.rec.closed === 0, 'Keep editing puts the bar away, the wizard stays');
+  cb.els.get('sbw-close').click();
+  cb.els.get('sbw-discard-yes').click();
+  eq(cb.rec.closed, 1, 'the bar\'s Discard button is the one that closes');
+  {
+    // A pre-ticked domain alone: Close closes at once (the builder's request).
+    const pre = makeBox({ elements: { ...els }, state: { selectedDomains: new Set(['alpha']), preselectedDomains: ['alpha'] } });
+    pre.api.requestDismiss('close');
+    eq(pre.rec.closed, 1, 'a wizard opened by "Join" on a domain page, with only that domain ticked, closes without asking');
+    const picked = makeBox({ elements: { ...els }, state: { selectedDomains: new Set(['alpha', 'beta']), preselectedDomains: ['alpha'] } });
+    picked.api.requestDismiss('close');
+    eq(picked.rec.closed, 0, '…one where the user ticked another asks first');
+  }
 
   const saving = makeBox({ elements: els, state: { saveInProgress: true } });
   saving.api.requestDismiss();
@@ -831,7 +940,22 @@ const markup = new Function('explainerMark',
   ok(/id="sbw-pat-owner"/.test(p3), '…with a slot the invite’s own owner is written into');
   ok(/Expiration/.test(p3) && /30 days/.test(p3), '…names Expiration and GitHub’s 30-day default');
   ok(/pushes stop with no notice/.test(p3), '…and says what expiry does, not merely that it exists');
-  ok(/fine-grained/.test(p3), '…and says WHICH kind of token, which is the one GitHub page that works');
+  // v4.5.1 (Amendment 2): BOTH kinds, each for its case. The old pin ("the
+  // one GitHub page that works") was false for a collaborator on a personal
+  // repository, which GitHub documents a fine-grained token cannot reach.
+  ok(/fine-grained/.test(p3) && /an organization you are a member of, or to you: a fine-grained token/.test(p3),
+    '…says a FINE-GRAINED token for a repository owned by an organization you belong to, or by you');
+  ok(/Contents/.test(p3) && /Read and write/.test(p3) && /Only select repositories/.test(p3),
+    '…limited to that repository, with Contents: Read and write');
+  ok(/collaborator on someone’s personal repository: a classic token/.test(p3) && /<code>repo<\/code>/.test(p3),
+    '…and a CLASSIC token with the repo scope for a collaborator on a personal repository');
+  ok(/every private repository your account can reach/.test(p3) && /Set an expiry/.test(p3),
+    '…saying its breadth plainly, and to set an expiry');
+  ok(/id="sbw-pat-create-link"[^>]*personal-access-tokens\/new/.test(p3) && /id="sbw-pat-classic-link"[^>]*settings\/tokens\/new\?scopes=repo/.test(p3),
+    '…with BOTH GitHub links');
+  ok(/documented limits on fine-grained tokens; it was not tested live/.test(p3),
+    '…and says this follows GitHub’s documented limits and was not tested live');
+  ok(/ghp_/.test(p3) && /github_pat_/.test(p3), '…and names both prefixes, so a pasted classic token does not look wrong');
   ok(/id="sbw-pat-check"/.test(p3) && /Check token/.test(p3), 'and the field has a Check token button beside it');
   // v3.71.1: the gloss is the `shared.wizard-token` explainer, in the ⓘ at
   // first use — asserted as THAT panel, then on what it says.

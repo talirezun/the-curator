@@ -177,6 +177,7 @@ function makeSandbox(over = {}) {
     extractFunction(chatSrc, 'wirePane') + '\n' +
     extractFunction(chatSrc, 'sendCurrentMessage') + '\n' +
     extractFunction(chatSrc, 'resolveBootDomain') + '\n' +
+    extractFunction(chatSrc, 'bootListOptions') + '\n' +   // v4.5.1: boot reads the list through it
     extractFunction(chatSrc, 'boot') + '\n' +
     'return { adoptActiveDomain, switchDomain, conversationOpen, newChatDomain, startNewChat,\n' +
     '  listCtx, domainFilterCfg, wirePane, sendCurrentMessage, boot };';

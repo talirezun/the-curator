@@ -516,8 +516,11 @@ ok(!Object.prototype.hasOwnProperty.call(R.api.VIEW_META, 'wiki')
       // v3.57.0 exit's applyViewExit and its --dur-instant token are gone.
       // With shouldCrossFade false every call is the instant mount this
       // section counts.
+      // v4.5.1 fix round: navigate() first asks whether the reader holds typed
+      // text (readerHasTypedText; no reader here, so no).
       const { state, closeReader, renderRailActive, finishFade, shouldCrossFade,
-              crossFadeMount, afterNextPaint, runPendingNav, mountView, console } = __env;
+              crossFadeMount, afterNextPaint, runPendingNav, mountView, console,
+              readerHasTypedText, askBeforeClosingReader } = __env;
       let registry = null;
       let _mountedView = null;
       let _pendingNav = null;
@@ -529,6 +532,7 @@ ok(!Object.prototype.hasOwnProperty.call(R.api.VIEW_META, 'wiki')
       closeReader() {}, renderRailActive() {}, finishFade() {},
       shouldCrossFade: () => false, crossFadeMount: (n) => navigated.push(n),
       afterNextPaint() {}, runPendingNav() {},
+      readerHasTypedText: () => false, askBeforeClosingReader() {},
       mountView: (n) => navigated.push(n),
       console: { warn: (msg) => warns.push(String(msg)) },
     });

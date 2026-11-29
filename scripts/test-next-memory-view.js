@@ -5461,15 +5461,17 @@ try { blockStart();
 // rather than empty (empty would mean "this install has no domains", which
 // the picker would then render as a truthful-looking lie).
 try { blockStart();
+  // `lastIndex` (v4.5.1, the kept index): no longer `typeof`-guarded in the
+  // view, so the harness gives it — null, nothing kept (audit M3).
   const mk = (stateObj, fetchImpl, mounted = true) => new Function(
-    'state', 'fetch', 'isCurrentMount', 'render', 'domainListInFlight',
+    'state', 'fetch', 'isCurrentMount', 'render', 'domainListInFlight', 'lastIndex',
     'let __flight = domainListInFlight;\n'
     + extractFunction(viewSrc, 'loadDomainList', 'memory.js')
       // The module-level in-flight mark is a free identifier inside the body;
       // it is rebound to a local so the harness can read it back.
       .replace(/domainListInFlight/g, '__flight') + '\n'
     + 'return { loadDomainList, flight: () => __flight };')(
-    stateObj, fetchImpl, () => mounted, () => { stateObj.__renders = (stateObj.__renders || 0) + 1; }, false);
+    stateObj, fetchImpl, () => mounted, () => { stateObj.__renders = (stateObj.__renders || 0) + 1; }, false, null);
 
   const calls = [];
   const okFetch = (url) => { calls.push(url); return Promise.resolve({
@@ -7151,7 +7153,9 @@ try { blockStart();
     // The scrim handler compares NODE IDENTITY rather than the id string as
     // of v3.57.0 — a dismissed scrim loses its id while it fades, so the id
     // is no longer what identifies it.
-    ok('the scrim dismisses through it', /e\.target === scrim\)\s*dismissReader\(\);/.test(appCode), 'scrim');
+    // v4.5.1: a click outside the panel returns early while the reader holds
+    // typed text (readerHasTypedText); otherwise it dismisses through it.
+    ok('the scrim dismisses through it', /e\.target !== scrim\) return;[\s\S]{0,400}?readerHasTypedText\(\)[\s\S]{0,400}?dismissReader\(\);/.test(appCode), 'scrim');
     ok('the ✕ dismisses through it',
       /reader-close-btn'\)\.addEventListener\('click', dismissReader\)/.test(appCode), 'close button');
     ok('...and navigate() still calls the PLAIN close, so leaving the view does '
@@ -13748,11 +13752,6 @@ for (const n of ['readRememberedTab', 'rememberTab', 'currentTab', 'prjSeconds',
   'startBriefEdit', 'copyContinuePrompt', 'prjPairOf', 'wireProjects', 'maybeLoadNewest']) NOT_EXECUTED[n] = PROJECTS_GLUE;
 const CONNECT_FLOW = 'phase 2, the one connect flow (D8) in the reader: connectFlowHtml is EXECUTED in test-projects-page.js; the install calls are views/mcp-install.js\'s (test-next-mcp-install.js); the flow is driven in a real browser by e2e-projects.mjs';
 for (const n of ['openConnectFlow', 'connectModel', 'plainOf', 'paintConnect', 'connectChoose', 'connectStatus', 'connectPlan', 'connectApply', 'connectCopy', 'connectAdd']) NOT_EXECUTED[n] = CONNECT_FLOW;
-// v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,
-// with the real loadIndex, initialPick and a recorded selectProject, in
-// scripts/test-nav-transition.js §5; measured in a browser by e2e-navigation.mjs.
-for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
-
 // v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,
 // with the real loadIndex, initialPick and a recorded selectProject, in
 // scripts/test-nav-transition.js §5; measured in a browser by e2e-navigation.mjs.

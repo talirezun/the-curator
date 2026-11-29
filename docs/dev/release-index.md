@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.3.0` | Simple and Pro, rebuilt: one shared kit of seven UI parts with one figure formatter, and the Context page rebuilt as Projects — a notebook your agents share, with Now · Agents · Starting kit in Simple and History · Budget · Computers in Pro, and one Connect an agent flow. |
 | `v4.2.2` | A failed update check that a retry fixed now says "try again" instead of "not in the expected form", and the check no longer cuts off a slow download of GitHub's release list. |
 | `v4.2.1` | Sync asks before it would delete a lot: the GitHub backup can no longer be silently emptied, and a pull no longer silently deletes pages on this computer. |
 | `v4.2.0` | Pro mode, and a Context page a person can follow: one free app-wide Pro switch that only reveals, a simple Session start and a harness-centred Setup step by default, the word "agent harness" everywhere, and a visible hover and pointer on every control. |

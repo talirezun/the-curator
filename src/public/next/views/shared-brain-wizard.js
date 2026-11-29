@@ -200,9 +200,16 @@ function freshState() {
     saveInProgress: false,
 
     // The discard guard (see dismissDecision()). A dismiss gesture on a
-    // wizard the user has typed into raises this instead of closing; a
-    // SECOND gesture then closes, so nobody is trapped by it.
+    // wizard the user has typed into raises this instead of closing. Only
+    // its Discard button closes; Escape answers it "Keep editing" (v4.5.1).
     discardConfirmOpen: false,
+    // The domains ticked by whoever OPENED the wizard ("Join" on a domain
+    // page pre-ticks that domain, D16). Not the user's typing, so they do not
+    // make the wizard dirty on their own.
+    preselectedDomains: [],
+    // Where focus was when the discard bar took it, so Keep editing gives it
+    // back.
+    focusBeforeDiscard: null,
 
     // Admin path
     slugManuallyEdited: false,
@@ -431,6 +438,17 @@ function resourceOwnerSentence(meta, wrap) {
  *  GitHub can change with no signal to this string — so it carries the date
  *  it was last checked, inside the string. Re-check it and move the date
  *  together; the value lives in GitHub's fine-grained token form. */
+/** The "Your token" step's two cases (v4.5.1, Amendment 2) — one source for
+ *  the wizard, its suite and the docs' wording. */
+const PAT_KIND_LEAD = 'Which kind of token you need depends on who owns the repository. ' +
+  'Follow the case that fits, then paste the token below.';
+const PAT_CASE_FINE_TITLE = 'The repository belongs to an organization you are a member of, or to you: a fine-grained token';
+const PAT_CASE_CLASSIC_TITLE = 'You were added as a collaborator on someone’s personal repository: a classic token';
+const PAT_CLASSIC_BREADTH = 'A classic token cannot be limited to one repository: it can read and write every private repository your account can reach. ' +
+  'Set an expiry, and delete it on GitHub when you leave the brain.';
+const PAT_KIND_SOURCE = 'Why two kinds: GitHub documents that a fine-grained token cannot contribute to a repository where you are a collaborator rather than a member. ' +
+  'This follows GitHub’s documented limits on fine-grained tokens; it was not tested live.';
+
 const PAT_EXPIRY_WARNING =
   'GitHub sets an expiry by default (30 days when last checked, September 2026); ' +
   'on that day your pushes stop with no notice — ' +
@@ -588,33 +606,80 @@ const DIRTY_TEXT_FIELD_IDS = [
 ];
 const DEFAULT_BRANCH = 'main';
 
+/** A Repository field's value as `owner/name`. A pasted GitHub link is
+ *  accepted: the scheme (`https://`, `http://`), `www.`, `github.com/`, a
+ *  trailing `.git` and trailing slashes are removed. Anything else is left
+ *  as typed, for the format check to name. PURE. */
+export function normalizeRepoInput(raw) {
+  let v = String(raw == null ? '' : raw).trim();
+  v = v.replace(/^https?:\/\//i, '');
+  v = v.replace(/^www\./i, '');
+  v = v.replace(/^github\.com\//i, '');
+  v = v.replace(/\/+$/, '');
+  v = v.replace(/\.git$/i, '');
+  v = v.replace(/\/+$/, '');
+  return v;
+}
+
+/** The Repository format error. It mentions spaces only when there are
+ *  spaces (v4.5.1: "(no spaces)" on a pasted link with none read as the
+ *  wrong diagnosis). PURE. */
+export function repoFormatError(repo) {
+  return /\s/.test(String(repo || ''))
+    ? 'Repository must be in “owner/name” format, with no spaces — for example your-org/cohort-brain.'
+    : 'Repository must be in “owner/name” format — for example your-org/cohort-brain, or the repository’s GitHub link.';
+}
+
 function isDirty(sig) {
   if (!sig || typeof sig !== 'object') return false;
   return !!(
     (Number(sig.typedFields) > 0) ||
     sig.branchChanged ||
     sig.validatedPat ||
-    (Number(sig.selectedDomains) > 0) ||
+    // The user's OWN domain choices: a domain pre-ticked by the door that
+    // opened the wizard is not typing (selectionChanged; the count stays for
+    // a caller that has no preselection to compare with).
+    (sig.selectionChanged === undefined ? (Number(sig.selectedDomains) > 0) : !!sig.selectionChanged) ||
     sig.generatedInvite ||
     sig.consent
   );
 }
 
-/** The one function every dismiss gesture asks — Escape, the scrim, the
- *  Close (x) and both Cancel buttons. Same discipline as isSaveBlocking(),
- *  which it subsumes: one place answers "may this close now", so the four
- *  gestures cannot disagree.
+/** The one function every dismiss gesture asks — Escape, the Close (x),
+ *  both Cancel buttons and the discard bar's own Discard. Same discipline as
+ *  isSaveBlocking(), which it subsumes: one place answers "what does this
+ *  gesture do now", so the gestures cannot disagree.
  *
- *  `confirmOpen` returning 'close' is what stops the guard becoming a trap:
- *  a second Escape (or a second scrim click) leaves. */
-function dismissDecision({ saveInProgress, dirty, confirmOpen }) {
+ *  v4.5.1 (the owner lost a typed token twice, REPRO-sb-wizard-dismiss):
+ *   · THE BACKDROP IS NOT A GESTURE. A click on the scrim — which covers the
+ *     whole window, rail included — closed an empty wizard and raised the
+ *     bar on a typed one; a text selection that ended outside the card did
+ *     the same (the click lands on the common ancestor). Nothing listens to
+ *     the scrim now.
+ *   · ONLY DISCARD DISCARDS. With the bar up, a second Escape (or Enter on
+ *     the focused Discard) used to close and wipe a typed token and the
+ *     shown-once admin token. Now Escape answers "Keep editing" ('keep'),
+ *     Close and Cancel leave the question up ('confirm'), and only the
+ *     'discard' gesture — the bar's Discard button — returns 'close' while
+ *     there is something to lose.
+ *  Returns 'blocked' | 'confirm' | 'keep' | 'close'. */
+const DISMISS_GESTURES = ['escape', 'close', 'cancel', 'discard'];
+function dismissDecision({ saveInProgress, dirty, confirmOpen, gesture }) {
   if (saveInProgress) return 'blocked';
-  if (confirmOpen) return 'close';
+  if (gesture === 'discard') return confirmOpen ? 'close' : (dirty ? 'confirm' : 'close');
+  if (confirmOpen) return gesture === 'escape' ? 'keep' : 'confirm';
   return dirty ? 'confirm' : 'close';
 }
 
-function discardConfirmText(sig) {
-  const base = 'Discard what you typed? Nothing here has been saved yet.';
+/** Why the bar appeared, then the question. PURE. */
+const DISMISS_REASON = {
+  escape: 'You pressed Escape.',
+  close: 'You pressed Close.',
+  cancel: 'You pressed Cancel.',
+};
+function discardConfirmText(sig, gesture) {
+  const why = Object.prototype.hasOwnProperty.call(DISMISS_REASON, gesture || '') ? DISMISS_REASON[gesture] + ' ' : '';
+  const base = why + 'Discard what you typed? Nothing here has been saved yet.';
   return (sig && sig.generatedInvite)
     ? base + ' Your admin token is not saved either — it is stored only when you finish step 5, and it cannot be shown again.'
     : base;
@@ -675,6 +740,7 @@ export function openSharedBrainWizard(mode, opts) {
   // pre-ticked, still un-tickable. populateDomains() prunes it if it is a
   // mirror or no longer exists, like any other stale selection (rule 2).
   if (opts && typeof opts.domain === 'string' && opts.domain) state.selectedDomains.add(opts.domain);
+  state.preselectedDomains = [...state.selectedDomains];
   state.prevFocus = document.activeElement;
 
   root = document.createElement('div');
@@ -835,13 +901,15 @@ function onWizardBeforeUnload(e) {
 function isSaveBlocking() { return !!(root && state.saveInProgress); }
 
 // The gesture side of dismissDecision(). Every dismiss path calls this and
-// nothing else decides: Escape, the scrim, the Close (x) and both Cancel
-// buttons. Before this, a scrim click on a wizard with a repository name, a
-// checked token and a minted admin token in it closed instantly and silently
-// — the admin token is minted at step 2 and PERSISTED only by the save at
-// step 5, so that click destroyed a credential that cannot be shown again.
-function requestDismiss() {
+// nothing else decides: Escape, the Close (x), both Cancel buttons and the
+// bar's Discard. Before this, a scrim click on a wizard with a repository
+// name, a checked token and a minted admin token in it closed instantly and
+// silently — the admin token is minted at step 2 and PERSISTED only by the
+// save at step 5, so that click destroyed a credential that cannot be shown
+// again. (Since v4.5.1 the scrim is not a dismiss path at all.)
+function requestDismiss(gesture) {
   if (!root) return;
+  const g = DISMISS_GESTURES.indexOf(gesture) !== -1 ? gesture : 'close';
   const decision = dismissDecision({
     // isSaveBlocking() stays the ONE answer to "is a credential write in
     // flight" (M3). This function widens the question from "may this
@@ -850,9 +918,11 @@ function requestDismiss() {
     saveInProgress: isSaveBlocking(),
     dirty: isDirty(dirtySignals()),
     confirmOpen: state.discardConfirmOpen,
+    gesture: g,
   });
   if (decision === 'blocked') return;   // M3: a credential write is in flight
-  if (decision === 'confirm') { showDiscardConfirm(); return; }
+  if (decision === 'keep') { hideDiscardConfirm(); return; }
+  if (decision === 'confirm') { showDiscardConfirm(g); return; }
   closeWizard();
 }
 
@@ -869,29 +939,54 @@ function dirtySignals() {
     branchChanged: branch !== '' && branch !== DEFAULT_BRANCH,
     validatedPat: !!state.pat,
     selectedDomains: state.selectedDomains ? state.selectedDomains.size : 0,
+    selectionChanged: selectionChangedFrom(state.selectedDomains, state.preselectedDomains),
     generatedInvite: !!state.generatedInviteToken,
     consent: !!state.consent,
   };
 }
 
-function showDiscardConfirm() {
+/** Did the user change the domain choices from what the opener ticked?
+ *  PURE. */
+function selectionChangedFrom(selected, preselected) {
+  const now = selected instanceof Set ? selected : new Set(Array.isArray(selected) ? selected : []);
+  const was = new Set(Array.isArray(preselected) ? preselected : []);
+  if (now.size !== was.size) return true;
+  for (const d of now) if (!was.has(d)) return true;
+  return false;
+}
+
+function showDiscardConfirm(gesture) {
   const bar = byId('sbw-discard');
   if (!bar) { closeWizard(); return; }  // no bar to show ⇒ never trap the user in the wizard
+  if (!state.discardConfirmOpen) {
+    const a = document.activeElement;
+    state.focusBeforeDiscard = a && a !== document.body && root && root.contains(a) && !bar.contains(a) ? a : null;
+  }
   state.discardConfirmOpen = true;
   const text = byId('sbw-discard-text');
-  if (text) text.textContent = discardConfirmText(dirtySignals());
+  if (text) text.textContent = discardConfirmText(dirtySignals(), gesture);
   bar.classList.remove('sbw-hidden');
   // The card scrolls (it is a sheet with its own max-height), so a bar under
   // the header can be off screen at the moment it matters.
   if (typeof bar.scrollIntoView === 'function') bar.scrollIntoView({ block: 'nearest' });
-  const yes = byId('sbw-discard-yes');
-  if (yes && typeof yes.focus === 'function') yes.focus();
+  // Focus on KEEP EDITING (v4.5.1): Enter or Space on a focused Discard was
+  // one more way to wipe a typed token by reflex.
+  const keep = byId('sbw-discard-no');
+  if (keep && typeof keep.focus === 'function') keep.focus();
 }
 
 function hideDiscardConfirm() {
+  const wasOpen = state.discardConfirmOpen === true;
   state.discardConfirmOpen = false;
   const bar = byId('sbw-discard');
   if (bar) bar.classList.add('sbw-hidden');
+  if (!wasOpen) return;
+  // Focus goes back where it was (the field being typed in), never to body.
+  const back = state.focusBeforeDiscard;
+  state.focusBeforeDiscard = null;
+  let target = back && back.isConnected && root && root.contains(back) ? back : null;
+  if (!target && root) target = root.querySelector('.sbw-panel:not(.sbw-hidden) h3') || root.querySelector('.sbw-card');
+  if (target && typeof target.focus === 'function') { try { target.focus({ preventScroll: true }); } catch { /* not focusable */ } }
 }
 
 // v3.0.4 (L16) parity: Escape closes; Tab cycles within the wizard card.
@@ -900,8 +995,9 @@ function onWizardKeydown(e) {
   if (e.key === 'Escape') {
     e.preventDefault();
     // Every dismiss gesture asks the same question — see requestDismiss().
-    // The save block that used to live here is now one arm of it.
-    requestDismiss();
+    // The save block that used to live here is now one arm of it. With the
+    // discard bar up, Escape is "Keep editing".
+    requestDismiss('escape');
     return;
   }
   if (e.key === 'Enter') {
@@ -1220,10 +1316,18 @@ function panelStep3() {
   return (
     '<div id="sbw-panel-step-3" class="sbw-panel sbw-hidden">' +
       '<h3>Create your GitHub access token</h3>' +
-      '<p class="sbw-hint">Follow these steps on GitHub, then paste the token below. ' + tokenWhy.btn + '</p>' +
+      '<p class="sbw-hint">' + escapeHtml(PAT_KIND_LEAD) + ' ' + tokenWhy.btn + '</p>' +
       tokenWhy.panel +
+      // TWO CASES, BOTH ON SCREEN (v4.5.1, Amendment 2). GitHub documents
+      // that a fine-grained token cannot contribute to a repository where
+      // the user is an outside or repository COLLABORATOR — the usual case
+      // for a friend invited to someone's PERSONAL repository — and the
+      // backend accepts a classic `ghp_` token too (sharedbrain-token.js).
+      // An invite cannot tell an organisation from a personal account, so
+      // the step does not guess: it shows both, each with its own link.
+      '<p class="sbw-label sbw-pat-case" id="sbw-pat-case-fine"><strong>' + escapeHtml(PAT_CASE_FINE_TITLE) + '</strong></p>' +
       '<ol class="sbw-steps">' +
-        '<li>Click the button below. It opens GitHub’s <strong>fine-grained token</strong> page with the name already filled in.</li>' +
+        '<li>Click <strong>Open GitHub: fine-grained token</strong> below. It opens GitHub’s <strong>fine-grained token</strong> page with the name already filled in.</li>' +
         // THE TWO STEPS THAT DECIDED WHETHER A COHORT WORKED, AND WERE NOT
         // ON SCREEN. Resource owner is filled by refreshPatStepCopy() on
         // panel entry (rule 1) from the invite's own repo.
@@ -1235,11 +1339,20 @@ function panelStep3() {
       '</ol>' +
       // SECONDARY (D13): a door out to GitHub commits nothing, and this panel
       // already has its one primary — Continue.
-      '<a id="sbw-pat-create-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" class="btn btn-secondary sbw-link-btn sbw-link-btn-wide">Open GitHub to create my token →</a>' +
+      '<a id="sbw-pat-create-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" class="btn btn-secondary sbw-link-btn sbw-link-btn-wide">Open GitHub: fine-grained token →</a>' +
+      '<p class="sbw-label sbw-pat-case" id="sbw-pat-case-classic" style="margin-top:16px"><strong>' + escapeHtml(PAT_CASE_CLASSIC_TITLE) + '</strong></p>' +
+      '<ol class="sbw-steps">' +
+        '<li>Click <strong>Open GitHub: classic token</strong> below. It opens GitHub’s <strong>classic token</strong> page with the name filled in and the <code>repo</code> scope ticked.</li>' +
+        '<li><strong>Scope</strong> — <code>repo</code>. ' + escapeHtml(PAT_CLASSIC_BREADTH) + '</li>' +
+        '<li><strong>Expiration</strong> — set one; do not choose “No expiration”. On that day your pushes stop, so put the date in your calendar.</li>' +
+        '<li>Click <strong>Generate token</strong> and copy it — it starts with <code>ghp_</code> and GitHub shows it only once.</li>' +
+      '</ol>' +
+      '<a id="sbw-pat-classic-link" href="https://github.com/settings/tokens/new?scopes=repo" target="_blank" rel="noopener" class="btn btn-secondary sbw-link-btn sbw-link-btn-wide">Open GitHub: classic token →</a>' +
+      '<p class="sbw-hint sbw-pat-source">' + escapeHtml(PAT_KIND_SOURCE) + '</p>' +
       '<div class="sbw-field" style="margin-top:16px">' +
         '<label class="sbw-label" for="sbw-pat-input">Paste your token here</label>' +
         '<div class="sbw-input-row">' +
-          '<input type="password" id="sbw-pat-input" class="sbw-input mono" placeholder="github_pat_..." autocomplete="off" spellcheck="false">' +
+          '<input type="password" id="sbw-pat-input" class="sbw-input mono" placeholder="github_pat_… or ghp_…" autocomplete="off" spellcheck="false">' +
           // A WORD, not a bare glyph (D14): "Show"/"Hide" says what a press
           // does, and aria-pressed says which state it is in. The title and
           // accessible name are kept verbatim — the name CONTAINS the visible
@@ -1348,10 +1461,12 @@ function bindChrome() {
   // requestDismiss(), which reads isSaveBlocking() — see its own comment
   // for why a save in progress must refuse every dismiss path, not just
   // Escape. requestDismiss() adds the discard guard on top of that.
-  byId('sbw-close')?.addEventListener('click', () => requestDismiss());
-  byId('sbw-scrim')?.addEventListener('click', (e) => { if (e.target.id === 'sbw-scrim') requestDismiss(); });
+  byId('sbw-close')?.addEventListener('click', () => requestDismiss('close'));
+  // NO SCRIM LISTENER (v4.5.1, REPRO-sb-wizard-dismiss): a click outside the
+  // card — a stray click, a text selection that ended outside it, a double
+  // click — never closes this wizard or asks to. See dismissDecision().
 
-  byId('sbw-discard-yes')?.addEventListener('click', () => closeWizard());
+  byId('sbw-discard-yes')?.addEventListener('click', () => requestDismiss('discard'));
   byId('sbw-discard-no')?.addEventListener('click', () => hideDiscardConfirm());
 
   qsa('[data-sbw-action]').forEach((btn) => {
@@ -1359,7 +1474,7 @@ function bindChrome() {
     btn.addEventListener('click', () => {
       const myGen = wizardGen;
       if (action === 'close') {
-        requestDismiss();
+        requestDismiss('cancel');
       } else if (action === 'back') {
         const n = state.step;
         if (n > 1) goToStep(n - 1, myGen); // link population runs inside goToStep — rule 1
@@ -1541,11 +1656,17 @@ function refreshStep2Links() {
 function refreshPatCreateLink() {
   const meta = state.inviteMetadata;
   if (!meta) return;
+  const name = ('Curator Shared Brain - ' + meta.name).slice(0, 60);
   const patLink = byId('sbw-pat-create-link');
-  if (patLink) {
-    const name = ('Curator Shared Brain - ' + meta.name).slice(0, 60);
-    patLink.href = 'https://github.com/settings/personal-access-tokens/new?name=' + encodeURIComponent(name);
-  }
+  if (patLink) patLink.href = 'https://github.com/settings/personal-access-tokens/new?name=' + encodeURIComponent(name);
+  const classic = byId('sbw-pat-classic-link');
+  if (classic) classic.href = classicTokenUrl(name);
+}
+
+/** GitHub's classic token page with the note filled in and only `repo`
+ *  ticked. PURE. */
+export function classicTokenUrl(name) {
+  return 'https://github.com/settings/tokens/new?scopes=repo&description=' + encodeURIComponent(String(name || 'Curator Shared Brain').slice(0, 60));
 }
 
 // The resource-owner sentence, composed on panel ENTRY (rule 1) from the
@@ -1721,7 +1842,11 @@ async function populateDomains() {
     // the live domain list.
     const eligibleNames = new Set(eligible.map((d) => (typeof d === 'string' ? d : d.name)));
     for (const sel of [...state.selectedDomains]) {
-      if (!eligibleNames.has(sel)) state.selectedDomains.delete(sel);
+      if (!eligibleNames.has(sel)) {
+        state.selectedDomains.delete(sel);
+        // A pruned pre-tick is not the user's change either.
+        state.preselectedDomains = (state.preselectedDomains || []).filter((d) => d !== sel);
+      }
     }
 
     container.innerHTML = '';
@@ -1998,7 +2123,12 @@ function bindAdminStep1() {
 
   next.addEventListener('click', async () => {
     const myGen = wizardGen;
-    const repo = byId('sbw-admin-repo').value.trim();
+    // A pasted GitHub link is accepted (v4.5.1): what reaches the check is
+    // owner/name, and the field shows it so the person sees what was used.
+    const repoEl = byId('sbw-admin-repo');
+    const repoTyped = repoEl.value;
+    const repo = normalizeRepoInput(repoTyped);
+    if (repo && repo !== repoTyped.trim()) repoEl.value = repo;
     const name = byId('sbw-admin-name').value.trim();
     const sharedDomain = byId('sbw-admin-shared-domain').value.trim();
     const branch = byId('sbw-admin-branch').value.trim() || 'main';
@@ -2023,7 +2153,7 @@ function bindAdminStep1() {
     // here instead of silently minting a token every contributor's wizard
     // (and the admin's own eventual /save) will refuse.
     if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/.test(repo)) {
-      fail('Repository must be in “owner/name” format (no spaces).');
+      fail(repoFormatError(repo));
       return;
     }
     if (!name) { fail('Display name is required.'); return; }

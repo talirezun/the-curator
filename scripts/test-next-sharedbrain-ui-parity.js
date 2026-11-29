@@ -223,7 +223,9 @@ function extractConst(src, name, where) {
 }
 
 // wizardShellHtml() composes every panel builder, so all of them are loaded.
-const WIZ_CONSTS = ['PAT_EXPIRY_WARNING', 'ATTRIBUTION_FIXED_NOTE'];
+const WIZ_CONSTS = ['PAT_EXPIRY_WARNING', 'ATTRIBUTION_FIXED_NOTE',
+  // v4.5.1 (Amendment 2): the "Your token" step's two cases.
+  'PAT_KIND_LEAD', 'PAT_CASE_FINE_TITLE', 'PAT_CASE_CLASSIC_TITLE', 'PAT_CLASSIC_BREADTH', 'PAT_KIND_SOURCE'];
 const WIZ_FNS = [
   'freshState', 'isReadOnlyVerdict', 'wizardShellHtml',
   'panelStep1', 'panelStep2', 'panelStep3', 'panelStep4', 'panelStep5',
@@ -478,7 +480,9 @@ section('2. Phase 3 — the fifteen properties of the second deleted block');
   // Close (x) and both Cancels, so the four cannot disagree. Both hops are
   // pinned, because asserting only the first would go green on a
   // requestDismiss() that had quietly stopped consulting the save flag.
-  ok(/requestDismiss\(\)/.test(keydown),
+  // v4.5.1: the gesture is named ('escape'), so the bar can say why it
+  // appeared and a second Escape means Keep editing.
+  ok(/requestDismiss\('escape'\)/.test(keydown),
     '…with Escape routed through the single dismiss chokepoint rather than closing directly');
   ok(/isSaveBlocking\(\)/.test(bodyOf(wizardCode, 'requestDismiss')),
     '…and that chokepoint refuses mid-save, so Escape cannot imply a cancellation that did not happen');

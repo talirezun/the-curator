@@ -124,6 +124,62 @@ ok(reduceRoot && /--dur-view-out:\s*0ms/.test(reduceRoot[1]) && /--dur-view-in:\
 ok(leavingConst && new RegExp('@media \\(prefers-reduced-motion: reduce\\)\\s*\\{\\s*\\.' + leavingConst + '\\s*\\{[^}]*animation:\\s*none').test(cssCode),
   '…and the layer rule has its own reduced-motion escape');
 
+// v4.5.1 fix round (audit M3: both survived as mutations).
+// THE LAYER SITS UNDER EVERY OVERLAY. A leaving layer is a picture of the old
+// column for ~90 ms; it must never paint over the reader, a toast, a dialog,
+// a menu or the first-run panel that a press just opened. Every z-index an
+// overlay in /next declares (any value above the in-column 1-5 band) is read
+// from disk, and the layer's must be lower than all of them.
+{
+  const { readdirSync, statSync } = await import('node:fs');
+  const walk = (d) => readdirSync(d).flatMap((n) => { const f = path.join(d, n); return statSync(f).isDirectory() ? walk(f) : (f.endsWith('.css') ? [f] : []); });
+  const overlayZ = [];
+  for (const f of walk(path.join(ROOT, 'src/public/next'))) {
+    const code = stripComments(readFileSync(f, 'utf8'));
+    for (const m of code.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (leavingConst && m[1].includes('.' + leavingConst)) continue;
+      const z = /z-index:\s*(\d+)/.exec(m[2]);
+      if (z && Number(z[1]) > 5) overlayZ.push(Number(z[1]));
+    }
+  }
+  const layerZ = layerRule ? Number((/z-index:\s*(\d+)/.exec(layerRule[1]) || [])[1]) : NaN;
+  ok(overlayZ.length >= 5 && Number.isFinite(layerZ) && layerZ < Math.min(...overlayZ),
+    `Z-ORDER: the leaving layer (z-index ${layerZ}) is under every overlay in /next (lowest overlay: ${Math.min(...overlayZ)}, of ${overlayZ.length})`);
+}
+// NOTHING IS STYLED THROUGH A COLUMN CONTAINER (v4.5.1 fix round, audit
+// minor 2). The cross-fade LIFTS a column's content out of #sidebar / #main /
+// #view-root into a `.cur-leaving` layer after #app-shell, so a rule that
+// reaches content through one of them (`#sidebar .cur-sb-figure`) stops
+// matching for the 90 ms the old page fades, and the leaving picture
+// restyles under the user's eyes (measured: the Projects sidebar figure 140 →
+// 211 px). Every selector in /next is read from disk.
+{
+  const { readdirSync, statSync } = await import('node:fs');
+  const walk = (d) => readdirSync(d).flatMap((n) => { const f = path.join(d, n); return statSync(f).isDirectory() ? walk(f) : (f.endsWith('.css') ? [f] : []); });
+  const THROUGH = /(^|[\s>+~(])(#sidebar|\.sidebar|#main|\.main|#view-root|#app-shell|\.app-shell)(?![\w-])[^\s>+~,()]*\s*[>+~\s]\s*[^\s{]/;
+  const hits = [];
+  let seen = 0;
+  for (const f of walk(path.join(ROOT, 'src/public/next'))) {
+    const code = stripComments(readFileSync(f, 'utf8'));
+    for (const m of code.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      for (const sel of m[1].split(',')) { const t = sel.trim(); if (!t || t.startsWith('@')) continue; seen++; if (THROUGH.test(t)) hits.push(path.relative(ROOT, f) + ' :: ' + t); }
+    }
+  }
+  ok(THROUGH.test('#sidebar .cur-sb-meta .cur-sb-figure') && !THROUGH.test('.sidebar-inner .cur-sb-figure') && !THROUGH.test('#main { x }'.split('{')[0].trim()),
+    'control: the matcher catches the v4.5.0 Projects rule and passes the scoped one');
+  ok(seen > 500 && hits.length === 0,
+    `LIFTED CONTENT: no rule in /next styles content THROUGH #sidebar, #main, #view-root or #app-shell (${seen} selectors read)` + (hits.length ? ' — ' + hits.join('; ') : ''));
+}
+// THE OLD PICTURE LEAVES FASTER THAN THE NEW ONE ARRIVES, and both are short:
+// the departure is felt but never holds the old page over the new one (the
+// contract's ~90 ms out, ~160 ms in; G3 settles by 200 ms).
+{
+  const ms = (name) => { const m = new RegExp(name + ':\\s*(\\d+)ms;').exec(motionCode); return m ? Number(m[1]) : NaN; };
+  const out = ms('--dur-view-out'); const inn = ms('--dur-view-in');
+  ok(out > 0 && inn > 0 && out < inn, `DURATIONS: the old column fades out (${out} ms) faster than the new one fades in (${inn} ms)`);
+  ok(out <= 120 && inn <= 200, '…and both fit inside the 200 ms the place must settle by (out ≤ 120, in ≤ 200)');
+}
+
 console.log(`\n${'─'.repeat(60)}`);
 console.log(`Passed: ${passed}   Failed: ${failed}`);
 if (failed > 0) { console.log('❌ FAILURES'); process.exit(1); }

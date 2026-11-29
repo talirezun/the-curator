@@ -155,6 +155,7 @@ import {
   // v3.65.2 (C1): the GitHub panel's "Add one in Settings" door lands on
   // Settings → Knowledge base, where the read-only token is saved.
   requestSettingsSection,
+  onKeptDataDrop,
 } from '../app.js';
 import { renderMarkdown } from '../shared/markdown.js';
 // The ONE text system in /next (shared/text.js). Imported, never re-implemented:
@@ -1347,6 +1348,10 @@ let lastOpened = null;
 // an identical answer repaints nothing (screenSignature / payloadSignature),
 // a different one repaints once.
 let lastIndex = null;
+// A knowledge-folder switch drops the kept index, the project that was open
+// and the read cache: another folder may hold the same domain and project
+// names (app.js dropKeptData).
+onKeptDataDrop(() => { lastIndex = null; lastOpened = null; readCache.clear(); });
 
 /** Seed a fresh state with the kept index (PURE over `st`). Returns whether
  *  it did: an index that failed, or none yet, seeds nothing. */
@@ -1433,6 +1438,10 @@ function payloadSignature(data) {
 }
 
 registerView('memory', {
+  // A project request waiting for this arrival (requestProject) is going
+  // somewhere specific: the shell starts it at the top instead of at the
+  // remembered scroll (app.js navigationRequestPending; audit M1, v4.5.1).
+  hasPendingRequest: () => pendingProject !== null,
   onEnter(mountToken) {
     state = freshState();
     myMountToken = mountToken;
@@ -2662,9 +2671,9 @@ async function loadIndex(token) {
   // its first await) while its own read revalidates it.
   let seededPick = null;
   let want = null;
-  // `typeof`-guarded: suites lift this function by brace-matching.
-  const seeded = typeof seedFromLastIndex === 'function' && typeof lastIndex !== 'undefined'
-    && seedFromLastIndex(state, lastIndex);
+  // No `typeof` guard (audit M3): a suite that lifts this function gives it
+  // `seedFromLastIndex` and `lastIndex`, or fails loudly.
+  const seeded = seedFromLastIndex(state, lastIndex);
   if (seeded) {
     want = takePendingProject();
     seededPick = arrivalPick(want);
@@ -2681,7 +2690,7 @@ async function loadIndex(token) {
     state.projects = got.projects;
     state.domainsScanned = got.domainsScanned;
     state.indexError = got.error;
-    if (!got.error && typeof lastIndex !== 'undefined') {
+    if (!got.error) {
       const keptList = !state.domainListSeeded && Array.isArray(state.domainList);
       lastIndex = { projects: got.projects, domainsScanned: got.domainsScanned,
         domainList: keptList ? state.domainList : (lastIndex && lastIndex.domainList),
@@ -5136,7 +5145,7 @@ async function loadDomainList(token) {
       state.domainListReadonly = Array.isArray(data.readonlyDomains)
         ? data.readonlyDomains.filter((d) => typeof d === 'string') : [];
       state.domainListSeeded = false;
-      if (typeof lastIndex !== 'undefined' && lastIndex) {
+      if (lastIndex) {
         lastIndex.domainList = state.domainList;
         lastIndex.domainIdentity = state.domainIdentity;
         lastIndex.domainListReadonly = state.domainListReadonly;

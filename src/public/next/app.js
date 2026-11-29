@@ -287,6 +287,7 @@ import { checkSettingsFiles, armSettingsFileRecheck } from './shared/settings-fi
 // imports app.js, so this creates no cycle.
 import { currentSyncRun, lastSyncOutcome, onSyncRunChange } from './shared/sync-run.js';
 import { showToast } from './shared/toast.js';
+import { confirmThen } from './shared/confirm.js';
 import { patchInPlace } from './shared/morph.js';
 // v4.2 — the app-wide Pro switch. initPro() runs first in boot(); the rail
 // draws the switch with proSwitchHtml(), which reads the current state.
@@ -733,19 +734,39 @@ function shouldCrossFade(name) {
 /** Run `fn` once the frame now being prepared has been PAINTED: a rAF lands
  *  in that frame's rendering step, and a message-channel task posted from it
  *  runs after the frame (a setTimeout would be clamped in a throttled
- *  document; a message is not). Falls back to a plain task. */
+ *  document; a message is not). Falls back to a plain task.
+ *
+ *  THE BACKSTOP (v4.5.1 fix round, audit minor 1). A document whose frames
+ *  stop — a window that is occluded or minimised without becoming `hidden`,
+ *  an embedder that pauses rendering — never runs the rAF, and the mount it
+ *  holds would wait with the rail already showing the new place. A short
+ *  timer races it, so `fn` runs exactly ONCE, whichever comes first.
+ *  AFTER_PAINT_BACKSTOP_MS is far above a frame (16.7 ms) and far below a
+ *  wait anyone would read as a dead press. */
+const AFTER_PAINT_BACKSTOP_MS = 100;
 function afterNextPaint(fn) {
+  let done = false;
+  let timer = null;
+  const once = () => {
+    if (done) return;
+    done = true;
+    if (timer !== null) { try { clearTimeout(timer); } catch { /* gone */ } }
+    fn();
+  };
   const post = () => {
+    if (done) return;
     if (typeof MessageChannel === 'function') {
       const ch = new MessageChannel();
-      ch.port1.onmessage = () => { ch.port1.onmessage = null; fn(); };
+      ch.port1.onmessage = () => { ch.port1.onmessage = null; once(); };
       ch.port2.postMessage(0);
     } else {
-      setTimeout(fn, 0);
+      setTimeout(once, 0);
     }
   };
-  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(post);
-  else post();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(post);
+    timer = setTimeout(once, AFTER_PAINT_BACKSTOP_MS);
+  } else post();
 }
 
 /** End a playing cross-fade NOW: the leaving layers go, the new columns are
@@ -877,7 +898,7 @@ function runPendingNav() {
   else mountView(target);
 }
 
-export function navigate(name) {
+export function navigate(name, opts) {
   // THE GATE IS THE REGISTRY, AND ITS FAILURE MODE WAS SILENCE (v3.64.0).
   // An unknown name returned here with nothing rendered, nothing logged and
   // no exception — so a rail button, a tray click or a restored last view
@@ -893,6 +914,18 @@ export function navigate(name) {
         + ' — nothing happened. Views register themselves in views/<name>.js;'
         + ' see NAV_VIEWS / HOSTED_VIEWS in app.js.');
     } catch { /* a console that refuses must not become the failure */ }
+    return;
+  }
+
+  // TYPED TEXT IN THE READER IS NOT THROWN AWAY BY A PRESS (v4.5.1). The
+  // reader is closed below unconditionally, so a rail press with a harness
+  // name or a folder path half-typed into it lost it with no word. It asks
+  // first, and nothing moves (no rail highlight, no mount) until the person
+  // answers: Keep editing leaves everything as it was; Discard and go makes
+  // the same navigation again, with `discardReader`.
+  if (!(opts && opts.discardReader === true) && readerHasTypedText()) {
+    const asked = askBeforeClosingReader(name);
+    if (asked && typeof asked.catch === 'function') asked.catch((err) => console.error('[next] the reader question failed', err));
     return;
   }
 
@@ -938,6 +971,19 @@ export function navigate(name) {
   afterNextPaint(runPendingNav);
 }
 
+/** The question a navigation asks when the reader holds typed text. */
+function askBeforeClosingReader(name) {
+  const where = (VIEW_META[name] && VIEW_META[name].label) || 'another place';
+  return confirmThen({
+    title: 'Discard what you typed?',
+    message: 'The reader holds text you typed that is not saved. Going to ' + where + ' closes it.',
+    confirmLabel: 'Discard and go',
+    cancelLabel: 'Keep editing',
+    tone: 'danger',
+    onConfirm: () => navigate(name, { discardReader: true }),
+  });
+}
+
 /** Run `cb` once the view that navigate() was last asked for is mounted.
  *
  *  Immediate when nothing is pending, so it is always safe to wrap a
@@ -950,6 +996,61 @@ export function afterViewMount(cb) {
   _afterMountQueue.push(cb);
 }
 
+// ── Kept data is dropped when the knowledge folder changes (v4.5.1) ───────
+// Four places keep their last READ across a visit (Domains' list, Sync's
+// status, Chat's list and thread, Projects' index) and paint it at once on
+// the next entry while it is read again. That read belongs to ONE knowledge
+// folder: after a switch (Settings › Knowledge base, or Domains' "Open a
+// different folder") the next visit must not paint the other folder's
+// domains, counts or conversations, even for the length of a refresh (audit
+// minor 5, v4.5.1 fix round). Each view registers what to drop
+// (onKeptDataDrop); the switch is observed at the ONE place every client
+// call passes, the fetch wrapper boot() installs (watchKnowledgeFolderSwitch),
+// so a caller that forgets cannot reintroduce it.
+// `var`, created on first use, for the same reason as `registry`: views
+// register at module evaluation, which in the import cycle runs before this
+// line has (a `const` here would be in its temporal dead zone).
+var _keptDataDroppers;
+/** Register what to drop on a knowledge-folder switch. Returns an
+ *  unsubscribe. */
+export function onKeptDataDrop(fn) {
+  if (typeof fn !== 'function') return () => {};
+  if (!_keptDataDroppers) _keptDataDroppers = new Set();
+  _keptDataDroppers.add(fn);
+  return () => { _keptDataDroppers.delete(fn); };
+}
+/** Drop every view's kept data now. A dropper that throws is logged and the
+ *  others still run. */
+export function dropKeptData() {
+  for (const fn of Array.from(_keptDataDroppers || [])) {
+    try { fn(); } catch (err) { console.error('[next] a kept-data dropper failed', err); }
+  }
+}
+/** Is this request the one that switches the knowledge folder? PURE. */
+export function isKnowledgeFolderSwitch(input, init) {
+  try {
+    const method = String((init && init.method) || (input && typeof input === 'object' && input.method) || 'GET').toUpperCase();
+    if (method !== 'POST') return false;
+    const raw = typeof input === 'string' ? input : (input && typeof input.url === 'string' ? input.url : String(input || ''));
+    const p = new URL(raw, 'http://x').pathname.replace(/\/+$/, '');
+    return p === '/api/config/pick-folder' || p === '/api/config/domains-path';
+  } catch { return false; }
+}
+/** Wrap `target.fetch` once so a successful folder switch drops the kept
+ *  data. A cancelled pick also drops it: a re-read costs one refresh, a kept
+ *  read from another folder costs the truth. */
+function watchKnowledgeFolderSwitch(target) {
+  const orig = target && target.fetch;
+  if (typeof orig !== 'function' || orig.__curatorFolderWatch) return;
+  const wrapped = function fetch(input, init) {
+    const p = orig.call(target, input, init);
+    if (!isKnowledgeFolderSwitch(input, init)) return p;
+    return Promise.resolve(p).then((res) => { if (res && res.ok) dropKeptData(); return res; });
+  };
+  Object.defineProperty(wrapped, '__curatorFolderWatch', { value: true });
+  target.fetch = wrapped;
+}
+
 // ── Scroll per place (v4.5.1) ────────────────────────────────────────────
 // Each place's main-column scroll is remembered when it is left and given
 // back when it is returned to — Domains, Projects, Sync and Settings. Chat is
@@ -960,7 +1061,18 @@ export function afterViewMount(cb) {
 const SCROLL_KEPT_VIEWS = new Set(['domains', 'memory', 'sync', 'settings']);
 const _scrollByView = new Map();
 
-function navigationRequestPending() {
+function navigationRequestPending(name) {
+  // A view that keeps its OWN arrival request (Projects' requestProject in
+  // views/memory.js: "Open in Projects", Settings' "Connect an agent")
+  // declares it on its registration as `hasPendingRequest()`; the shell's own
+  // four slots are read here. (Audit M1, v4.5.1 fix round: only the four were
+  // read, so a Projects arrival carrying a project request landed at the
+  // remembered scroll instead of the top.) A throwing predicate counts as
+  // "no request": scroll is a comfort, never a reason a mount fails.
+  try {
+    const def = name && registry ? registry.get(name) : null;
+    if (def && typeof def.hasPendingRequest === 'function' && def.hasPendingRequest()) return true;
+  } catch { /* fall through to the shell's own slots */ }
   // The four slots are declared further down this module; a read before
   // their declarations have run (the module cycle the registry comment
   // describes) is treated as "no request".
@@ -1000,7 +1112,7 @@ function leaveMountedView() {
 
 function mountView(name) {
   const host = typeof document !== 'undefined' ? document.getElementById('main') : null;
-  const restoreTo = (SCROLL_KEPT_VIEWS.has(name) && !navigationRequestPending()) ? (_scrollByView.get(name) || 0) : null;
+  const restoreTo = (SCROLL_KEPT_VIEWS.has(name) && !navigationRequestPending(name)) ? (_scrollByView.get(name) || 0) : null;
   leaveMountedView();
 
   state.view = name;
@@ -1040,8 +1152,8 @@ function mountView(name) {
   }
   if (typeof result === 'function') currentTeardown = result;
 
-  // The place's scroll, given back after its first paint (which is in the
-  // transition's new snapshot, so the return is never seen to jump). A view
+  // The place's scroll, given back after its first paint and in the same
+  // task, so no frame shows the place at the top before it moves. A view
   // that paints only later is clamped here and re-asked once, a frame on.
   if (restoreTo !== null && host) {
     host.scrollTop = restoreTo;
@@ -1336,6 +1448,25 @@ function dismissReader() {
   try { el.focus({ preventScroll: true }); } catch { /* non-focusable in some engines */ }
 }
 
+/** Does the open reader hold text the user typed that a close would lose?
+ *  A text field whose value is not blank and differs from the value it was
+ *  drawn with (the harness name, the project folder, a folder path…). A
+ *  pre-filled field left as drawn is not typing. */
+export function readerHasTypedText() {
+  const scrim = liveReaderScrim();
+  if (!scrim || typeof scrim.querySelectorAll !== 'function') return false;
+  let fields = [];
+  try {
+    fields = scrim.querySelectorAll('textarea, input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="password"]');
+  } catch { return false; }
+  for (const f of fields) {
+    const v = typeof f.value === 'string' ? f.value : '';
+    const d = typeof f.defaultValue === 'string' ? f.defaultValue : '';
+    if (v.trim() !== '' && v !== d) return true;
+  }
+  return false;
+}
+
 // The scrim that IS the reader right now — never one already fading out.
 function liveReaderScrim() {
   const root = document.getElementById('reader-root');
@@ -1545,7 +1676,16 @@ function renderReader() {
     scrim.classList.add('open');
 
     scrim.addEventListener('click', (e) => {
-      if (e.target === scrim) dismissReader();
+      if (e.target !== scrim) return;
+      // A click outside the panel never throws away text typed in it (v4.5.1,
+      // the same rule as the Shared Brain wizard): a drag that selects text
+      // and ends outside the panel lands its click here. Esc and × still close.
+      if (readerHasTypedText()) {
+        showToast({ key: 'reader-typed', tone: 'neutral', title: 'The reader is still open',
+          lines: ['It holds text you typed. Press Esc or × to close it.'] });
+        return;
+      }
+      dismissReader();
     });
     document.getElementById('reader-close-btn').addEventListener('click', dismissReader);
   }
@@ -3482,6 +3622,9 @@ import { maybeShowOnboarding } from './views/onboarding.js';
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
+  // An Escape something on top already answered (the confirm that asks
+  // before a press throws away the reader's typed text) is not also a close.
+  if (e.defaultPrevented) return;
   if (state.reader) { dismissReader(); return; }
 });
 
@@ -3638,6 +3781,7 @@ function pickStartView(stored) {
 
 function boot() {
   installFetchTranslation();
+  try { watchKnowledgeFolderSwitch(window); } catch (err) { console.error('[next] folder-switch watch failed', err); }
   // v4.2 — Pro mode, FIRST, before anything paints: initPro()'s synchronous
   // prologue sets <html data-pro> from its mirror, so the first frame already
   // shows the right detail; then it reconciles with the server. Not awaited,

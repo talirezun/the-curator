@@ -27,7 +27,7 @@
 import {
   registerView, setSidebar, setMain, emptyCard, escapeHtml, icon, openReader, navigate, isCurrentMount,
   reportAsyncMountFailure, isCurrentReader, reportAsyncActionFailure,
-  consumeChatScopeRequest, requestSettingsSection,
+  consumeChatScopeRequest, requestSettingsSection, onKeptDataDrop,
 } from '../app.js';
 // The ONE view header in /next. `eyebrow()` is no longer imported: both of its
 // call sites here built a header by hand — an eyebrow, then a raw
@@ -653,6 +653,19 @@ function renderShellKeepingComposer(mountToken) {
 // conversation the user is now looking at with the old send's answer.
 let myMountToken = 0;
 
+// A knowledge-folder switch drops the kept list and thread (app.js
+// dropKeptData, v4.5.1): the next visit boots from the new folder instead of
+// painting the other folder's conversations. A mounted Chat is left alone —
+// the folder cannot be switched from Chat, and its own boot re-reads.
+onKeptDataDrop(() => {
+  if (isCurrentMount(myMountToken)) return;
+  state.booted = false;
+  state.domains = [];
+  state.conversations = [];
+  state.activeConversationId = null;
+  state.thread = [];
+});
+
 // Delay-gated loading indicator for boot(). Built in onEnter, cancelled in
 // the teardown. See shared/loading-gate.js.
 let bootGate = null;
@@ -958,6 +971,14 @@ function resolveBootDomain(domains, scopeReq, savedLsDomain) {
   };
 }
 
+/** How boot() reads the conversation list (v4.5.1). A return re-opens the
+ *  conversation that was open (`preferOpen`) — unless a handoff chose the
+ *  domain (`appliedScopeSlug`), which opens the newest there. Its repaint
+ *  keeps the composer. PURE. */
+export function bootListOptions(decision) {
+  return { autoSelectMostRecent: true, preferOpen: !(decision && decision.appliedScopeSlug), keepComposer: true };
+}
+
 async function boot(token, scopeReq) {
   let domainsData = null;
   let keysData = null;
@@ -1026,7 +1047,7 @@ async function boot(token, scopeReq) {
   // KEEP THE OPEN THREAD (v4.5.1): a return re-opens the conversation that
   // was on screen when the user left, not whichever is newest — unless a
   // handoff chose the domain (then the newest there, as before).
-  await loadConversationList(token, { autoSelectMostRecent: true, preferOpen: !decision.appliedScopeSlug, keepComposer: true });
+  await loadConversationList(token, bootListOptions(decision));
 
   // ── A PROJECT HANDED OVER WITH THE SCOPE (v3.64.0) ──────────────────────
   //
@@ -1283,7 +1304,7 @@ async function loadConversationList(mountToken, opts = {}) {
   // The boot's repaint keeps whatever the user did in the meantime — a draft
   // typed, the caret, the focused control — because the first paint already
   // showed this page (renderShellKeepingComposer).
-  if (opts.keepComposer && typeof renderShellKeepingComposer === 'function') renderShellKeepingComposer(mountToken);
+  if (opts.keepComposer) renderShellKeepingComposer(mountToken);
   else renderShell(mountToken);
 }
 

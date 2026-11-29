@@ -80,11 +80,19 @@ Two things about the wizard as a whole, because they are not obvious:
   when focus sits on the panel's heading — pressing Enter is the same as clicking the step's main
   button, *when that button is enabled*. A greyed-out Continue stays greyed out; Enter is not a
   second, looser way past a check.
-- **Closing is guarded once you have typed something.** Pressing Escape, clicking the dimmed
-  background or pressing ✕ asks *"Discard what you typed? Nothing here has been saved yet."*
-  first. Repeat the gesture, or click **Discard**, and it closes. This matters most on the admin
-  path, where an admin token has been shown once by step 2 and is stored only when you finish
-  step 5.
+- **Clicking outside the wizard never closes it** *(v4.5.1)*. The dimmed background covers the
+  whole window, so a stray click, a double click, or a text selection that ends outside the card
+  used to close an empty wizard and ask to discard a filled one. It does nothing now. To leave,
+  use **✕**, **Cancel** or **Esc**.
+- **Leaving asks once you have typed something, and only Discard discards.** Pressing **Esc**,
+  **✕** or **Cancel** on a wizard with something typed in it shows a bar that says why it
+  appeared and asks — *"You pressed Escape. Discard what you typed? Nothing here has been saved
+  yet."* — with the focus on **Keep editing**, so Enter or Space keeps your work. With the bar up,
+  a second **Esc** means *Keep editing*, and pressing ✕ or Cancel again only asks again: the one
+  control that closes it is the bar's **Discard** button. A domain ticked for you because you
+  opened the wizard from that domain's page does not count as typing. This matters most on the
+  admin path, where an admin token has been shown once on the **Invite** step and is stored only
+  when you finish step 5.
 
 #### Step 1 — Token
 
@@ -108,9 +116,33 @@ A **token** is a password-like string GitHub gives you so The Curator can read a
 cohort's repository on your behalf. It is **yours**: it identifies your contributions, the admin
 never sees it, and no other contributor sees it.
 
-1. Click the **Open GitHub to create my token →** button. It opens GitHub's **fine-grained token**
-   page in a new tab, with the name prefilled (`Curator Shared Brain - <Brain Name>`). Fine-grained
-   is the only kind this works with — a classic token will not do.
+**Which kind of token depends on who owns the repository** *(v4.5.1)*. The step shows both cases,
+each with its own GitHub link, because an invite cannot tell an organisation from a personal
+account:
+
+| The cohort repository belongs to… | Make | Link in the wizard |
+|---|---|---|
+| **an organization you are a member of**, or **you** | a **fine-grained token** for that repository only, with **Contents: Read and write** (steps below) | **Open GitHub: fine-grained token →** |
+| **someone's personal account**, and you were added as a **collaborator** | a **classic token** with the **`repo`** scope | **Open GitHub: classic token →** |
+
+Why two kinds: GitHub's documentation lists, among the limits of fine-grained tokens, that they
+cannot contribute to a repository where you are an outside or repository collaborator. A classic
+token can — but say it plainly to yourself: **a classic token cannot be limited to one
+repository; with `repo` it can read and write every private repository your account can reach.**
+Set an expiry (not *No expiration*), and delete it on GitHub
+(**Settings → Developer settings → Personal access tokens → Tokens (classic)**) when you leave the
+brain. The Curator accepts both kinds (`github_pat_…` and `ghp_…`) and checks either one against
+the cohort repository before you can continue. *This advice follows GitHub's documented limits on
+fine-grained tokens; the collaborator case was not tested live.*
+
+**A classic token (collaborator on a personal repository):** click **Open GitHub: classic token →**
+(the page opens with the note filled in and only `repo` ticked), set an **Expiration**, click
+**Generate token**, copy the `ghp_…` token GitHub shows once, and paste it below.
+
+**A fine-grained token (organization member, or your own repository):**
+
+1. Click the **Open GitHub: fine-grained token →** button. It opens GitHub's **fine-grained token**
+   page in a new tab, with the name prefilled (`Curator Shared Brain - <Brain Name>`).
 2. On the GitHub page, in order:
    - **Resource owner** — choose **the account or organisation that owns the cohort repository**.
      The wizard names it for you, taking it from the invite token (*"Choose acme-labs as the
@@ -223,13 +255,13 @@ You can do this before OR after running the admin wizard. Order doesn't matter �
 
 ### Step C — Run the admin wizard
 
-In the Curator → **Shared Brain** view → on the **I’m starting a new Shared Brain** card → click **Set up →**. The same 5-step wizard appears, but the progress bar labels change to admin mode: **Setup → Invite → Your token → Domains → Save**.
+In the Curator → **Shared Brain** view → on the **I’m starting a new Shared Brain** card → click **Set up →**. The same 5-step wizard appears, but the progress bar labels change to admin mode: **Setup → Your token → Invite → Domains → Save**. Your own token comes BEFORE the invite (since v3.65.3): checking it is what proves the repository exists and that you can write to it, so the invite is made only once there is something real for it to name. The wizard's closing rules are the contributor flow's — clicking outside never closes it, and only **Discard** throws away what you typed (see [§2](#step-by-step-wizard)).
 
 #### Step 1 — Setup
 
 The panel is headed **"Name your Shared Brain and its repository"**. Fill in the form:
 
-- **Repository (owner/name)**: paste `<owner>/<name>` from Step A
+- **Repository (owner/name)**: paste `<owner>/<name>` from Step A — or simply paste the repository's GitHub link (`https://github.com/<owner>/<name>`, with or without `.git` or a trailing `/`; *v4.5.1*): the wizard keeps the `owner/name` part and shows it in the field.
 - **Brain name**: a friendly label your contributors will see (e.g. "Spring 2026 ML Cohort"). NOT a URL or slug — humans-only. One line, at most 200 characters (v4.1.2: a longer or multi-line name is refused here, so no contributor gets an invite that fails at their last step).
 - **Folder inside the repo**: filled in from the brain name, and you can change it. Where collective pages live in the repo (`collective/<folder>/wiki/`). Each contributor's machine sees this domain as `shared-<folder>/`. Override only if you want a specific slug.
 - **Branch**: a branch is one line of history inside the repository. A new repository has one, called `main` — keep that unless your cohort agreed otherwise.
@@ -237,7 +269,11 @@ The panel is headed **"Name your Shared Brain and its repository"**. Fill in the
 
 Click **Continue →**.
 
-#### Step 2 — Invite token + admin token
+#### Step 2 — Your token (the admin's own)
+
+Make your own GitHub token exactly as a contributor does — [§2 → Step 3 — Your token](#step-3--your-token-your-github-access-token): a **fine-grained** token (that repository only, **Contents: Read and write**) when the repository belongs to you or to an organization you are a member of, or a **classic** token with the `repo` scope when it is someone else's personal repository on which you are a collaborator — with its breadth in mind (every private repository you can reach; set an expiry). The **Resource owner** and **Expiration** warnings apply to your token as they do to everyone's. Paste it and press **Check token**: a verified token is the proof the repository exists and you can write to it. Click **Continue →**.
+
+#### Step 3 — Invite token + admin token
 
 The wizard generates the invite token and displays it in a copy-to-clipboard box. Click **Copy** → token is in your clipboard.
 
@@ -245,11 +281,11 @@ Send it to every cohort member via Slack, email, or any channel — the token co
 
 Below the invite token, the wizard shows your **admin token** (`sbat_…`, v3.0.5+). This one is the opposite of the invite token: it is a **secret credential** that authorises contributor revocation (GDPR erasure), it is shown **only here, only once**, and you must NOT share it with contributors. Store it in your password manager now — the revoke panel will ask you to paste it. (To replace it, the connection card's **Admin controls — admin token & contributor revocation** → **Rotate token** issues a new one and invalidates the old, but it needs the CURRENT token. A lost admin token can't be reissued, and since v4.1.2 The Curator never adds an admin token to an existing connection: one is made only here, when the Shared Brain is created.)
 
-Click **Set up my contribution →** to continue. You're now setting up YOUR own contributor identity (the admin is also a contributor).
+Click **Continue →**. You're now setting up YOUR own contributor identity (the admin is also a contributor).
 
-#### Steps 3-5 — same as contributor flow
+#### Steps 4-5 — same as contributor flow
 
-Steps 3-5 of the admin path are identical to the contributor flow's steps 3-5: create your own PAT, pick your contributing domains, consent. Follow [§2 above](#2--contributor-setup-join-an-existing-shared-brain) from "Step 3 — Your token" onward — including the **Resource owner** and **Expiration** warnings, which apply to the admin's own token exactly as they do to everyone else's.
+Steps 4-5 of the admin path are identical to the contributor flow's steps 4-5: pick your contributing domains and your display name, then review, consent and save. Follow [§2 above](#step-4--domains--display-name--attribution) from "Step 4 — Domains" onward. The save on step 5 is what stores the admin token shown on step 3, so finish it before you close the wizard.
 
 ### Step D — Brief your contributors
 

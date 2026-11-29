@@ -240,6 +240,18 @@
   background: var(--attention-tint);
   border: 1px solid var(--attention-text);
 }
+/* v4.5.1: a page painted from the last visit's read says it is checking
+   until its refresh lands (views/sync.js `lastRead`). The mark is in the
+   markup from the first paint, so the page never claims an old count is
+   current; it is SEEN only after 150 ms, so a normal refresh (5-30 ms)
+   removes it before it shows and nothing blinks. A fade, not a motion: under
+   reduced motion it simply shows. */
+/* Held invisible for its first 150 ms, then shown (a step, not a fade-in). */
+.sync-checking { animation: sync-checking-in 150ms linear both; }
+@keyframes sync-checking-in { 0%, 99% { opacity: 0; } 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .sync-checking { animation: none; }
+}
 .sync-undo-note {
   margin-top: 10px;
   font-size: var(--text-xs);

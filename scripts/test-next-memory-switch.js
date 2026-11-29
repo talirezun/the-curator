@@ -887,10 +887,16 @@ section('§10 — THE HANDOFF FROM DOMAINS: one project, once (v3.61.0, P1-10)')
       // behind the index, or a slow answer delays the first paint of a
       // screen that already has everything it needs to draw.
       'loadDomainList', 'reportAsyncMountFailure',
-      'let pendingProject = null;\n'
+      // v4.5.1: the kept index (nothing kept here, so loadIndex takes the
+      // first-visit path this section is about) and its helpers, given
+      // rather than `typeof`-guarded in the view (audit M3).
+      'let pendingProject = null;\nlet lastIndex = null;\nlet lastOpened = null;\n'
+      + 'let renderedSignature = \'\';\nfunction screenSignature() { return \'\'; }\nfunction openConnectFlow() {}\n'
       + lift('requestProject') + '\n'
       + lift('takePendingProject') + '\n'
       + lift('initialPick') + '\n'
+      + lift('seedFromLastIndex') + '\n'
+      + lift('arrivalPick') + '\n'
       + lift('loadIndex') + '\n'
       + 'return { loadIndex, requestProject };')(
       { projects: null, domainsScanned: 0, indexError: null, loading: true },

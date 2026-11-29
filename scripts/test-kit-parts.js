@@ -290,6 +290,14 @@ section('§6  DATA TABLE');
   ok(ids(sortRows(ROWS, COLS, { id: 'size', dir: 'asc' })) === 'dabc', '…ascending; the unknown still last');
   ok(ids(sortRows(ROWS, COLS, { id: 'name', dir: 'asc' })) === 'bdac', 'text sorts case-insensitively and STABLY (alpha, alpha keep their order)');
   ok(ids(sortRows(ROWS, COLS, { id: 'note', dir: 'asc' })) === 'abcd', 'a column that does not sort leaves the order alone');
+  // v4.5.1 fix round (audit M3, f02): the ONE cached collator is numeric, so
+  // "Page 2" sorts before "Page 10" in every kit table, as it did before the
+  // collator was cached.
+  {
+    const NUM = [{ id: 'p10', cells: { name: 'Page 10' } }, { id: 'p2', cells: { name: 'page 2' } }, { id: 'p9', cells: { name: 'Page 9' } }];
+    ok(sortRows(NUM, COLS, { id: 'name', dir: 'asc' }).map((r) => r.id).join() === 'p2,p9,p10',
+      'text with numbers sorts numerically and without case ("page 2", "Page 9", "Page 10")');
+  }
   ok(JSON.stringify(nextSort(null, 'size', COLS)) === '{"id":"size","dir":"desc"}' && JSON.stringify(nextSort(null, 'name', COLS)) === '{"id":"name","dir":"asc"}'
      && JSON.stringify(nextSort({ id: 'size', dir: 'desc' }, 'size', COLS)) === '{"id":"size","dir":"asc"}',
     'nextSort: numbers start largest-first, text A–Z, a second press flips');

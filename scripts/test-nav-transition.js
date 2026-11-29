@@ -120,16 +120,18 @@ function makeWorld(opts = {}) {
     setAttribute(k, v) { this.attrs[k] = String(v); }
     removeAttribute(k) { delete this.attrs[k]; }
     hasAttribute(k) { return k in this.attrs; }
-    addEventListener() {}
-    removeEventListener() {}
+    addEventListener(k, f) { (this.listeners = this.listeners || {}); (this.listeners[k] = this.listeners[k] || []).push(f); }
+    removeEventListener(k, f) { if (this.listeners && this.listeners[k]) this.listeners[k] = this.listeners[k].filter((x) => x !== f); }
+    fire(k) { for (const f of ((this.listeners && this.listeners[k]) || []).slice()) f({ type: k, target: this }); }
     getAttribute(k) { return this.attrs[k] ?? null; }
     getBoundingClientRect() { return this.rect; }
     getClientRects() { return [this.rect]; }
     appendChild(c) { if (c.parent) c.remove(); c.parent = this; this.children.push(c); return c; }
     remove() { if (!this.parent) return; const p = this.parent; p.children = p.children.filter((x) => x !== this); this.parent = null; if (doc.activeElement && !doc.activeElement.isConnected) doc.activeElement = doc.body; }
     after(n) { const p = this.parent; if (n.parent) n.remove(); n.parent = p; p.children.splice(p.children.indexOf(this) + 1, 0, n); }
+    before(n) { const p = this.parent; if (n.parent) n.remove(); n.parent = p; p.children.splice(p.children.indexOf(this), 0, n); }
     contains(n) { while (n) { if (n === this) return true; n = n.parent; } return false; }
-    focus() { log.push({ op: 'focus', id: this.id }); doc.activeElement = this; }
+    focus() { log.push({ op: 'focus', id: this.id }); const prev = doc.activeElement; doc.activeElement = this; if (prev && prev !== this && prev.fire) prev.fire('blur'); }
     animate(keyframes, o) {
       let resolve;
       const a = { el: this, keyframes, o, cancelled: false, finished: new Promise((r) => { resolve = r; }), cancel() { a.cancelled = true; }, _finish: () => resolve() };
@@ -159,7 +161,7 @@ function makeWorld(opts = {}) {
   const g = {
     document: doc,
     Element: opts.noAnimate ? function E() {} : El,
-    getComputedStyle: () => ({ getPropertyValue: (t) => tokens[t] || '', visibility: 'visible' }),
+    getComputedStyle: (el) => ({ getPropertyValue: (t) => tokens[t] || '', visibility: el && el.hiddenVis ? 'hidden' : 'visible' }),
     requestAnimationFrame: (f) => { frames.push(f); return frames.length; },
     MessageChannel: function MC() { const self = this; this.port1 = { onmessage: null }; this.port2 = { postMessage: () => tasks.push(() => self.port1.onmessage && self.port1.onmessage({})) }; },
     setTimeout: (f, ms) => { tasks.push(Object.assign(() => f(), { ms })); return tasks.length; },
@@ -176,9 +178,9 @@ function makeWorld(opts = {}) {
     advance: (ms) => { clock += ms; }, setToken: (k, v) => { tokens[k] = v; } };
 }
 
-function buildShell(world, viewCost = {}) {
+function buildShell(world, viewCost = {}, hooks = {}) {
   const decls = ['VIEW_OUT_TOKEN', 'VIEW_IN_TOKEN', 'LEAVING_CLASS', '_mountedView', '_pendingNav', '_fade',
-    '_afterMountQueue', 'SCROLL_KEPT_VIEWS', '_scrollByView', '_leftMount'].map((n) => decl(APP, n)).join('\n');
+    '_afterMountQueue', 'SCROLL_KEPT_VIEWS', '_scrollByView', '_leftMount', 'AFTER_PAINT_BACKSTOP_MS'].map((n) => decl(APP, n)).join('\n');
   const fns = ['resolvedMotionMs', 'easingToken', 'shouldCrossFade', 'afterNextPaint', 'finishFade', 'detachLeaving', 'liftIntoLayer',
     'crossFadeMount', 'parkFocus', 'runPendingNav', 'navigate', 'afterViewMount', 'navigationRequestPending', 'rememberScroll', 'leaveMountedView', 'mountView',
     'guardMountToken', 'isCurrentMount', 'patchColumn', 'patchMain', 'patchSidebar'].map((n) => fn(APP, n)).join('\n\n');
@@ -191,6 +193,7 @@ function buildShell(world, viewCost = {}) {
     const registry = new Map();
     for (const n of ['chat', 'domains', 'memory', 'sync', 'settings']) {
       registry.set(n, {
+        hasPendingRequest: hooks.pending && hooks.pending[n] ? hooks.pending[n] : undefined,
         onEnter: (t) => {
           log.push({ op: 'onEnter', view: n, token: t, oldVisible: !!document.getElementById('content-' + prevName()), railActive: activeRail() });
           const vr = document.getElementById('view-root');
@@ -199,6 +202,7 @@ function buildShell(world, viewCost = {}) {
           const inner = vr.appendChild(document.createElement('div')); inner.className = 'main-inner'; inner.id = 'content-' + n;
           const sinner = sb.appendChild(document.createElement('div')); sinner.className = 'sidebar-inner'; sinner.id = 'side-' + n;
           advance(viewCost[n] || 0);
+          if (hooks.focusOnEnter && hooks.focusOnEnter[n]) { const f = inner.appendChild(document.createElement('input')); f.id = 'own-' + n; f.focus(); }
           return () => log.push({ op: 'teardown', view: n, attached: !!document.getElementById('content-' + n) });
         },
         onExit: () => log.push({ op: 'onExit', view: n }),
@@ -212,15 +216,17 @@ function buildShell(world, viewCost = {}) {
     function handleMountFailure(n) { log.push({ op: 'mountFailure', view: n }); }
     const localStorage = { setItem() {}, getItem() { return null; } };
     function patchInPlace(live, next) { log.push({ op: 'patchInPlace' }); return true; }
+    function readerHasTypedText() { return !!(hooks.typed && hooks.typed()); }
+    function askBeforeClosingReader(n) { log.push({ op: 'askReader', view: n }); }
   `;
   const factory = new Function('document', 'Element', 'getComputedStyle', 'requestAnimationFrame', 'MessageChannel', 'setTimeout', 'clearTimeout',
-    'performance', 'innerWidth', 'innerHeight', 'console', 'log', 'advance', 'viewCost',
+    'performance', 'innerWidth', 'innerHeight', 'console', 'log', 'advance', 'viewCost', 'hooks',
     prelude + '\n' + decls + '\n' + fns + `
     return { navigate, afterViewMount, patchMain, patchSidebar, state, token: () => mountToken,
       setRequest: (v) => { _pendingDomainRequest = v; }, mounted: () => _mountedView, pending: () => _pendingNav, fade: () => _fade };`);
   const g = world.g;
   return factory(g.document, g.Element, g.getComputedStyle, g.requestAnimationFrame, g.MessageChannel, g.setTimeout, g.clearTimeout,
-    g.performance, g.innerWidth, g.innerHeight, g.console, world.log, world.advance, viewCost);
+    g.performance, g.innerWidth, g.innerHeight, g.console, world.log, world.advance, viewCost, hooks);
 }
 
 const layersOf = (w) => w.doc.body.children.filter((c) => c.classList.contains('cur-leaving'));
@@ -421,40 +427,165 @@ const hasTransform = (a) => a.keyframes.some((k) => Object.keys(k).some((p) => p
   ok(w.log.some((e) => e.op === 'patchInPlace'), '1.45 …with the current token they patch in place through morph.js');
 }
 
+{
+  // v4.5.1 FIX ROUND — the shell's pins the candidate audit found missing
+  // (each was a mutation that left every suite green).
+
+  // AUDIT M1: a view that keeps its OWN arrival request (Projects'
+  // requestProject) declares it, and that arrival starts at the top.
+  let pendingProjects = false;
+  const w = makeWorld(); const s = buildShell(w, { memory: 40, settings: 40 }, { pending: { memory: () => pendingProjects } });
+  s.navigate('memory');
+  w.main.scrollTop = 500;
+  s.navigate('settings'); w.flush();
+  s.navigate('memory'); w.flush();
+  ok(w.main.scrollTop === 500, '1.46 control: a plain return to Projects is at its remembered scroll');
+  s.navigate('settings'); w.flush();
+  w.main.scrollTop = 0;
+  pendingProjects = true;
+  s.navigate('memory'); w.flush();
+  ok(w.main.scrollTop === 0, '1.47 AUDIT M1: a Projects arrival carrying a project request starts at the TOP, not the remembered 500 (got ' + w.main.scrollTop + ')');
+  const w2 = makeWorld(); const s2 = buildShell(w2, { memory: 40, settings: 40 }, { pending: { memory: () => { throw new Error('boom'); } } });
+  s2.navigate('memory'); w2.main.scrollTop = 300; s2.navigate('settings'); w2.flush(); s2.navigate('memory'); w2.flush();
+  ok(w2.main.scrollTop === 300 && enters(w2).slice(-1)[0] === 'memory', '1.48 …a throwing predicate is "no request": the mount still happens, at the remembered scroll');
+}
+
+{
+  // a04: the scroll is remembered only from a column that HOLDS its content.
+  const w = makeWorld(); const s = buildShell(w, { domains: 40, settings: 40 });
+  s.navigate('domains'); w.main.scrollTop = 300;
+  s.navigate('settings'); w.flush();
+  s.navigate('domains'); w.flush();
+  w.viewRoot.children = [];           // the column emptied (a view between paints)
+  w.main.scrollTop = 777;
+  s.navigate('settings'); w.flush();
+  s.navigate('domains'); w.flush();
+  ok(w.main.scrollTop === 300, '1.49 a scroll read from an EMPTY column is not remembered (got ' + w.main.scrollTop + ', the last real one is 300)');
+}
+
+{
+  // a05: the parked mark goes when focus moves on.
+  const w = makeWorld(); const s = buildShell(w, { domains: 40 });
+  s.navigate('chat');
+  w.doc.getElementById('content-chat').appendChild(new w.El('input', 'chat-input')).focus();
+  s.navigate('domains'); w.flush();
+  ok(w.main.getAttribute('data-focus-parked') === '', '1.50 focus parked on #main, marked');
+  w.doc.getElementById('content-domains').appendChild(new w.El('button', 'later')).focus();
+  ok(w.main.getAttribute('data-focus-parked') === null, '1.51 …and the mark is CLEARED when focus moves on (a later arrival must not mistake #main for parked)');
+}
+
+{
+  // a11: focus the NEW view took in its mount is never pulled back to #main.
+  const w = makeWorld(); const s = buildShell(w, { domains: 40 }, { focusOnEnter: { domains: true } });
+  s.navigate('chat');
+  w.doc.getElementById('content-chat').appendChild(new w.El('input', 'chat-input')).focus();
+  s.navigate('domains'); w.flush();
+  ok(w.doc.activeElement && w.doc.activeElement.id === 'own-domains', '1.52 focus the new view took on arrival stays there — it is not parked (got ' + (w.doc.activeElement && w.doc.activeElement.id) + ')');
+}
+
+{
+  // a15: a pending mount re-reads motion when it runs.
+  const w = makeWorld(); const s = buildShell(w, { domains: 40 });
+  s.navigate('chat');
+  s.navigate('domains');
+  ok(!!s.pending(), '1.53 a cross-fading press is pending');
+  w.setToken('--dur-view-out', '0ms'); w.setToken('--dur-view-in', '0ms');   // reduced motion turned on meanwhile
+  w.flush();
+  ok(enters(w).slice(-1)[0] === 'domains' && layersOf(w).length === 0 && w.anims.length === 0,
+    '1.54 …and when reduced motion came on before it ran, it mounts INSTANTLY (no layer, no animation)');
+}
+
+{
+  // a18: a column that is not visible is not lifted.
+  const w = makeWorld(); const s = buildShell(w, { domains: 40 });
+  s.navigate('chat');
+  w.sidebar.hiddenVis = true;          // the drawer, closed
+  s.navigate('domains'); w.flush();
+  const ls = layersOf(w);
+  ok(ls.length === 1 && ls[0].contains(w.doc.getElementById('content-chat') || {}), '1.55 a sidebar that is visibility:hidden is not lifted into a layer (one layer, the main column)');
+}
+
+{
+  // MINOR 1: the deferred mount has a backstop when frames stop.
+  const w = makeWorld(); const s = buildShell(w, { domains: 40 });
+  s.navigate('chat');
+  s.navigate('domains');
+  const backstop = w.tasks.find((t) => t.ms > 16 && t.ms < 300);
+  ok(!!backstop && backstop.ms === 100, '1.56 a press arms a backstop timer beside the rAF (' + (backstop && backstop.ms) + ' ms)');
+  w.runTasks();                         // the rAF never runs: a document whose frames stopped
+  ok(enters(w).slice(-1)[0] === 'domains' && !s.pending(), '1.57 …with NO frame, the mount still runs (the rail and the column never disagree for long)');
+  w.runFrame(); w.runTasks(); w.runFrame(); w.runTasks();
+  ok(enters(w).filter((v) => v === 'domains').length === 1, '1.58 …and the late rAF does not mount it a second time');
+  const w2 = makeWorld(); const s2 = buildShell(w2, { domains: 40 });
+  s2.navigate('chat'); s2.navigate('domains');
+  w2.runFrame(); w2.runTasks();
+  ok(enters(w2).filter((v) => v === 'domains').length === 1, '1.59 the ordinary path (rAF, then the message) mounts exactly once too');
+}
+
+{
+  // THE READER'S TYPED TEXT (Amendment 1): a press does not throw it away.
+  let typed = true;
+  const w = makeWorld(); const s = buildShell(w, { domains: 40 }, { typed: () => typed });
+  s.navigate('chat');
+  const mark = w.log.length;
+  s.navigate('domains'); w.flush();
+  const now = w.log.slice(mark);
+  ok(now.some((e) => e.op === 'askReader' && e.view === 'domains'), '1.60 a press with typed text in the reader ASKS first');
+  ok(!now.some((e) => e.op === 'closeReader' || e.op === 'rail' || e.op === 'onEnter'), '…and nothing moves until it is answered: no close, no rail, no mount');
+  s.navigate('domains', { discardReader: true }); w.flush();
+  ok(enters(w).slice(-1)[0] === 'domains', '1.61 "Discard and go" makes the same navigation');
+  typed = false;
+  s.navigate('chat'); w.flush();
+  ok(enters(w).slice(-1)[0] === 'chat' && !w.log.slice(mark).some((e) => e.op === 'askReader' && e.view === 'chat'), '1.62 with nothing typed, a press never asks');
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // §2 SYNC
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2 Sync keeps its last read');
-{
+// The dropper sync.js registers at module level, lifted by brace-matching
+// (dropperOf, §6) and registered in the box through its own onKeptDataDrop.
+const SYNC_DROP = dropperOf(SYNC, 'sync.js') + '\nonKeptDataDrop(__drop);';
+function syncBox(opts = {}) {
   const src = [fn(SYNC, 'freshState'), fn(SYNC, 'seedFromSyncRun'), fn(SYNC, 'snapshotSyncReadings'), fn(SYNC, 'seedFromLastRead'),
-    fn(SYNC, 'readingsKey'), fn(SYNC, 'keepLastRead'), fn(SYNC, 'beginRevalidation'), fn(SYNC, 'endRevalidation'), fn(SYNC, 'loadAll'),
-    onEnterOf(SYNC, 'sync'), decl(SYNC, 'REVALIDATE_SLOW_MS'), "const SYNC_RUN_KINDS = ['sync', 'push', 'pull'];"].join('\n\n');
-  const box = new Function(`
-    let state = null; let lastRead = null; let slowTimer = null; let myMountToken = 0; let loadGate = null;
+    fn(SYNC, 'readingsKey'), fn(SYNC, 'keepLastRead'), fn(SYNC, 'beginRevalidation'), fn(SYNC, 'endRevalidation'),
+    fn(SYNC, 'checkingNoteHtml'), fn(SYNC, 'loadAll'), fn(SYNC, 'loadStatus'), fn(SYNC, 'onSyncRunChanged'),
+    onEnterOf(SYNC, 'sync'), "const SYNC_RUN_KINDS = ['sync', 'push', 'pull'];"].join('\n\n');
+  return new Function('opts', `
+    let state = null; let lastRead = null; let myMountToken = 0; let loadGate = null;
     let unsubscribeSyncRun = null; let unsubscribeWriteGate = null;
-    const paints = []; const timers = [];
+    const droppers = [];
+    function onKeptDataDrop(f) { droppers.push(f); }
+    const paints = []; const marks = [];
     let reply = { status: { configured: true, changesCount: 3 }, domains: ['a'] };
-    let pending = [];
-    function currentSyncRun() { return null; } function lastSyncOutcome() { return null; }
+    let pending = []; let domainsLater = null; let run = null;
+    function currentSyncRun() { return run; } function lastSyncOutcome() { return null; }
     function onSyncRunChange() { return () => {}; } function onWriteGateChange() { return () => {}; }
-    function onSyncRunChanged() {} function onGateChange() {} function markOutcomeSeen() {} function tokenPanelOpen() { return false; }
+    function onGateChange() {} function markOutcomeSeen() {} function tokenPanelOpen() { return false; }
     function createLoadingGate() { return { begin() {}, cancel() {} }; }
     function settleGate(g, f) { f(); }
     function isCurrentMount() { return true; }
     function reportAsyncMountFailure(t, e) { paints.push({ error: String(e) }); }
-    function render() { paints.push({ loading: state.loading, status: state.status, slow: !!state.revalidateSlow }); }
+    function reportAsyncActionFailure(e) { paints.push({ error: String(e) }); }
+    function userMessageFrom(e) { return { error: String(e) }; }
+    function render() { paints.push({ loading: state.loading, status: state.status, reval: !!state.revalidating, note: checkingNoteHtml(state) }); marks.length = 0; if (state.revalidating) marks.push({ remove() { marks.splice(marks.indexOf(this), 1); } }); }
+    const document = { querySelectorAll: (sel) => (sel === '.sync-checking' ? marks.slice() : []), activeElement: null };
     function preserveMainScroll(f) { f(); }
-    const setTimeout = (f, ms) => { timers.push(f); return timers.length; };
-    const clearTimeout = () => {};
     function later() { return new Promise((r) => pending.push(r)); }
-    async function loadStatus() { await later(); state.status = reply.status; state.statusError = null; }
-    async function loadDomains() { state.domains = reply.domains; }
+    async function fetch(url) { await later(); return { json: async () => reply.status }; }
+    async function loadDomains() { if (domainsLater) await domainsLater; state.domains = reply.domains; }
     async function loadSharedBrainSummary() { state.sb = { enabled: false, connections: [] }; }
     async function loadJob() {} async function loadBackup() { state.backup = null; }
     ${src}
-    return { onEnter, paints, timers, release: () => { const q = pending.splice(0); q.forEach((r) => r()); },
-      setReply: (r) => { reply = r; }, kept: () => lastRead };
-  `)();
+    ${SYNC_DROP}
+    return { onEnter, loadStatus, onSyncRunChanged, paints, marks, release: () => { const q = pending.splice(0); q.forEach((r) => r()); },
+      setReply: (r) => { reply = r; }, kept: () => lastRead, setKept: (k) => { lastRead = k; }, st: () => state,
+      seed: seedFromLastRead, fresh: freshState, drop: () => droppers.forEach((f) => f()),
+      holdDomains: (p) => { domainsLater = p; }, setRun: (r) => { run = r; } };
+  `)(opts);
+}
+{
+  const box = syncBox();
   const tick = () => new Promise((r) => setTimeout(r, 0));
   box.onEnter(1);
   ok(box.paints[0] && box.paints[0].loading === true, '2.1 a FIRST visit paints the loading state (nothing kept yet)');
@@ -464,20 +595,76 @@ section('§2 Sync keeps its last read');
   box.onEnter(2);
   ok(box.paints[0] && box.paints[0].loading === false && box.paints[0].status && box.paints[0].status.changesCount === 3,
     '2.3 a RETURN paints the kept status at once — not loading, no skeleton');
+  ok(/sync-checking/.test(box.paints[0].note) && box.marks.length === 1,
+    '2.4 AUDIT M2: …and that FIRST paint already says it is checking (the old count is never shown as current)');
   box.release(); await tick(); await tick();
-  ok(box.paints.length === 1, '2.4 an identical refresh repaints nothing (paints: ' + box.paints.length + ')');
+  ok(box.paints.length === 1 && box.marks.length === 0, '2.5 an identical refresh repaints nothing and removes the checking mark in place (paints: ' + box.paints.length + ', marks: ' + box.marks.length + ')');
   box.paints.length = 0;
   box.onEnter(3);
   box.setReply({ status: { configured: true, changesCount: 7 }, domains: ['a'] });
   box.release(); await tick(); await tick();
-  ok(box.paints.length === 2 && box.paints[1].status.changesCount === 7, '2.5 a changed refresh repaints once, with the new count');
-  box.paints.length = 0; box.timers.length = 0;
+  const lastP = box.paints[box.paints.length - 1];
+  ok(box.paints.length === 2 && lastP.status.changesCount === 7 && !/sync-checking/.test(lastP.note), '2.6 a changed refresh repaints once, with the new count and no checking mark');
+
+  // s07: freshState per visit — forms, tokens and outcomes never carry over.
+  const st = box.st();
+  st.setupForm.repoUrl = 'me/repo'; st.setupForm.token = 'ghp_typed'; st.tokenForm.token = 'ghp_other';
+  st.actionMessage = 'Pushed.'; st.actionError = 'boom'; st.disconnectConfirmOpen = true; st.deletionAsk = { kind: 'push' };
   box.onEnter(4);
-  ok(box.timers.length >= 1, '2.6 a revalidation arms the slow-refresh timer');
-  box.timers.forEach((f) => f());
-  ok(box.paints.some((p) => p.slow === true && p.status.changesCount === 7), '2.7 a SLOW refresh says it is checking (the kept count is never passed off as current)');
+  const st2 = box.st();
+  ok(st2 !== st && st2.setupForm.repoUrl === '' && st2.setupForm.token === '' && st2.tokenForm.token === ''
+    && st2.actionMessage === null && st2.actionError === null && st2.disconnectConfirmOpen === false && st2.deletionAsk === null,
+    '2.7 a return starts from freshState(): no typed form, token, question or outcome carries over (only READINGS do)');
+  ok(st2.status && st2.status.changesCount === 7, '…while the reading does');
   box.release(); await tick(); await tick();
-  ok(box.paints[box.paints.length - 1].slow === false, '2.8 …and the note goes when the refresh lands');
+}
+{
+  // M2: only a CONNECTED read is painted ahead of its refresh.
+  const box = syncBox();
+  const st = box.fresh();
+  box.seed(st, { status: { configured: false }, domains: ['a'], readAt: 1 });
+  ok(st.loading === true && !st.revalidating, '2.8 AUDIT M2: a kept "not connected" read is NOT seeded — the connect form is never drawn from an old read');
+  const st2 = box.fresh();
+  box.seed(st2, { status: null, domains: ['a'], readAt: 1 });
+  ok(st2.loading === true && !st2.revalidating, '2.9 a kept read with no status is not seeded');
+  const st3 = box.fresh();
+  box.seed(st3, { status: { configured: true, changesCount: 1 }, domains: ['a'], readAt: 1 });
+  ok(st3.loading === false && st3.revalidating === true, '2.10 control: a connected one is (painted, revalidating)');
+}
+{
+  // M2: EVERY successful status read replaces the kept read.
+  const box = syncBox();
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  box.onEnter(1); box.release(); await tick(); await tick();
+  box.setReply({ status: { configured: false }, domains: [] });
+  const p = box.loadStatus(1);              // a disconnect's re-read
+  box.release(); await p;
+  ok(box.kept() && box.kept().status && box.kept().status.configured === false, '2.11 AUDIT M2: a status read after a disconnect (or connect, Replace token, a write settling) replaces the kept read at once');
+  box.paints.length = 0;
+  box.onEnter(2);
+  ok(box.paints[0] && box.paints[0].loading === true, '2.12 …so the next visit does not paint the connected page from before');
+  box.release(); await tick(); await tick();
+}
+{
+  // s04: after a run, the kept read takes the re-read domains too.
+  const box = syncBox();
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  box.onEnter(1); box.release(); await tick(); await tick();
+  box.st().acting = 'push';
+  let letDomains; box.holdDomains(new Promise((r) => { letDomains = r; }));
+  box.setReply({ status: { configured: true, changesCount: 0 }, domains: ['a', 'pulled-in'] });
+  box.onSyncRunChanged(1);
+  box.release(); await tick();               // status lands first…
+  letDomains(); await tick(); await tick();  // …then the domain list
+  ok(box.kept().domains.join() === 'a,pulled-in' && box.kept().status.changesCount === 0,
+    '2.13 the kept read after a sync run carries the re-read domain list and count (' + box.kept().domains.join() + ')');
+}
+{
+  // MINOR 5: a knowledge-folder switch drops the kept read.
+  const box = syncBox();
+  box.setKept({ status: { configured: true, changesCount: 3 }, domains: ['a'], readAt: 1 });
+  box.drop();
+  ok(box.kept() === null, '2.14 a knowledge-folder switch drops Sync\'s kept read');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -607,6 +794,213 @@ section('§5 Projects opens the kept project before the index read returns');
   const p3 = box.loadIndex(3);
   box.release(); await p3; await tick();
   ok(box.calls.includes('select:d/q'), '5.5 when the kept project is gone from the new index, the right one is opened');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// §6 THE FIX ROUND'S VIEW PINS (v4.5.1): every mutation the candidate audit
+// left alive in Domains, Chat and Projects, driven through the real functions.
+// ═══════════════════════════════════════════════════════════════════════════
+section('§6 Kept data: the rules the audit found unpinned');
+/** A top-level `onKeptDataDrop(…);` / `shell.onKeptDataDrop(…);` call,
+ *  brace-matched (the dropper each view registers). */
+function dropperOf(src, label) {
+  const m = /\n(?:if \(typeof shell\.onKeptDataDrop === 'function'\) \{\n  shell\.onKeptDataDrop|onKeptDataDrop)\(\(\) => \{/.exec(src);
+  if (!m) throw new Error('dropperOf: no kept-data dropper in ' + label);
+  let i = src.indexOf('{', m.index + m[0].length - 1); let d = 0;
+  for (; i < src.length; i++) { if (src[i] === '{') d++; else if (src[i] === '}') { d--; if (d === 0) { i++; break; } } }
+  return 'function __drop() ' + src.slice(src.indexOf('{', m.index + m[0].length - 1), i);
+}
+{
+  // DOMAINS d02: an EMPTY kept list is not "cached" (the loading state, then the read).
+  const box = new Function(`
+    let state = {}; let loadGate = null; let arrivalRequest = null;
+    const seen = [];
+    function render() { seen.push({ loaded: state.loaded, domains: state.domains.length }); }
+    function isCurrentMount() { return true; }
+    function settleGate(g, f) { f(); }
+    async function fetchJSON(url) { await new Promise((r) => setTimeout(r, 0)); if (url === '/api/domains/stats') return { domains: [{ slug: 'alpha' }], readonlyDomains: [] }; return { available: false }; }
+    function staleHealthSlugs() { return []; } function seedHealthSummaries() {}
+    function plainError(e) { return String(e); }
+    async function loadHealth() {} async function loadBrowse() {} async function loadProjects() {}
+    function shouldKeepHealthOnReload() { return false; } function shouldKeepSemanticScanOnReload() { return false; } function disarmSemanticScan() {}
+    function freshProjectLifecycle() { return {}; } function rememberDomainTab() {} const NEW_PROJECT_REASON = 'new-project';
+    function focusOffBody() {} function reportAsyncActionFailure() {}
+    ${fn(DOMAINS, 'loadDomainsList')}
+    return { loadDomainsList, seen, set: (s) => { state = s; } };
+  `)();
+  box.set({ domains: [], readonlySet: new Set(), activeSlug: null, healthSummary: {}, loaded: true, loadError: null });
+  box.loadDomainsList(1).catch(() => {});
+  ok(box.seen[0] && box.seen[0].loaded === false, '6.1 an EMPTY kept list is not painted as current (the loading state first, then the read)');
+
+  // DOMAINS d03: Simple's list sorts numerically ("Page 2" before "Page 10").
+  const pr = new Function(`
+    const state = { pagesSort: null };
+    function isPro() { return false; }
+    function filterPages(e) { return e; } function filterProjectFiles() { return []; }
+    function simplePageRow(e) { return e.title; }
+    ${fn(DOMAINS, 'pagesRowsNow')}
+    return pagesRowsNow;
+  `)();
+  const out = pr({ entries: [{ title: 'Page 10' }, { title: 'page 2' }, { title: 'Page 9' }], filter: '', folder: 'all' });
+  ok(out.rows.join('|') === 'page 2|Page 9|Page 10', '6.2 Simple\'s page list sorts numerically and without case (got ' + out.rows.join('|') + ')');
+
+  // DOMAINS minor 5: the dropper clears a kept list when Domains is not mounted.
+  const dropBox = new Function('mounted', `
+    const state = { loaded: true, domains: [{ slug: 'old-folder' }] };
+    let myMountToken = 1;
+    function isCurrentMount(t) { return mounted && t === 1; }
+    ${dropperOf(DOMAINS, 'domains.js')}
+    return { drop: __drop, state };
+  `);
+  const off = dropBox(false); off.drop();
+  ok(off.state.loaded === false && off.state.domains.length === 0, '6.3 a knowledge-folder switch drops Domains\' kept list (its next visit starts from the loading state)');
+  const on = dropBox(true); on.drop();
+  ok(on.state.loaded === true && on.state.domains.length === 1, '6.4 …unless Domains is the mounted page, whose own switch flow re-reads it');
+}
+{
+  // CHAT ch1: a handoff opens the newest in its domain; a plain return re-opens.
+  const opts = new Function(`${fn(CHAT, 'bootListOptions')} return bootListOptions;`)();
+  ok(opts({ appliedScopeSlug: null }).preferOpen === true && opts({}).keepComposer === true, '6.5 a plain return re-opens the open conversation, keeping the composer');
+  ok(opts({ appliedScopeSlug: 'beta' }).preferOpen === false, '6.6 a HANDOFF (a scope chosen by another page) opens the newest there, not the old thread');
+
+  // CHAT ch2: an open thread from ANOTHER domain is not re-opened.
+  const listBox = new Function(`
+    const state = { convToken: 0, domainFilter: null, activeDomain: 'a', activeConversationId: 'other', conversations: [], selectedConvKeys: new Set(), thread: [] };
+    const calls = [];
+    function conversationListUrl() { return '/api/x'; }
+    async function fetch() { return { ok: true, json: async () => ({ conversations: [{ id: 'new', domain: 'a' }, { id: 'other', domain: 'b' }], total: 2 }) }; }
+    function isCurrentMount() { return true; } function errorFromResponse() { return new Error('x'); } function plainError(e) { return String(e); }
+    function pruneSelection() {} function renderSidebarConversationsOnly() {}
+    async function selectConversation(id) { calls.push('select:' + id); state.activeConversationId = id; }
+    function renderShell() { calls.push('renderShell'); } function renderShellKeepingComposer() { calls.push('keepComposer'); }
+    ${fn(CHAT, 'loadConversationList')}
+    return { loadConversationList, calls };
+  `)();
+  await listBox.loadConversationList(1, { autoSelectMostRecent: true, preferOpen: true, keepComposer: true });
+  ok(listBox.calls.includes('select:new') && !listBox.calls.includes('select:other'),
+    '6.7 an open thread from ANOTHER domain is not re-opened under this one (' + listBox.calls.join(',') + ')');
+
+  // CHAT minor 5: the dropper empties the kept list and thread when Chat is not mounted.
+  const dropBox = new Function('mounted', `
+    const state = { booted: true, domains: [{ slug: 'a' }], conversations: [{ id: 'x' }], activeConversationId: 'x', thread: [{ role: 'user' }] };
+    let myMountToken = 1;
+    function isCurrentMount(t) { return mounted && t === 1; }
+    ${dropperOf(CHAT, 'chat.js')}
+    return { drop: __drop, state };
+  `);
+  const off = dropBox(false); off.drop();
+  ok(off.state.booted === false && off.state.conversations.length === 0 && off.state.thread.length === 0 && off.state.activeConversationId === null,
+    '6.8 a knowledge-folder switch drops Chat\'s kept list and thread');
+  const on = dropBox(true); on.drop();
+  ok(on.state.conversations.length === 1, '6.9 …unless Chat is mounted');
+}
+{
+  // PROJECTS p01–p05, through the real loadIndex.
+  const mk = () => new Function(`
+    let state = null; let loadGate = null; let lastOpened = null; let lastIndex = null; let renderedSignature = 'sig';
+    const calls = [];
+    let release = null; let want = null;
+    let indexReply = { projects: [{ domain: 'd', project: 'p', lastWriteAt: '2026-11-01' }, { domain: 'd', project: 'q', lastWriteAt: '2026-10-01' }], domainsScanned: 1, error: null };
+    function loadDomainList() { return Promise.resolve(); }
+    function fetchIndex() { return new Promise((r) => { release = () => r(indexReply); }); }
+    function isCurrentMount() { return true; } function reportAsyncMountFailure(t, e) { calls.push('fail:' + e); }
+    function takePendingProject() { const w = want; want = null; return w; } function readRememberedProjects() { return {}; }
+    function settleGate(g, f) { f(); }
+    function render(t, why) { calls.push('render' + (why ? ':' + why : '')); }
+    async function selectProject(d, p) { calls.push('select:' + d + '/' + p); lastOpened = { domain: d, project: p }; state.activeDomain = d; state.activeProject = p; }
+    function openConnectFlow() { calls.push('connect'); } function screenSignature() { return 'sig'; }
+    ${fn(MEMORY, 'initialPick')}
+    ${fn(MEMORY, 'seedFromLastIndex')}
+    ${fn(MEMORY, 'arrivalPick')}
+    ${fn(MEMORY, 'loadIndex')}
+    return { loadIndex, calls, fresh: () => { state = { loading: true, projects: [], domainList: null }; }, release: () => release(),
+      setReply: (r) => { indexReply = r; }, kept: () => lastIndex, setKept: (k) => { lastIndex = k; }, state: () => state,
+      ask: (w) => { want = w; } };
+  `)();
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const warm = async (box) => { box.fresh(); const p = box.loadIndex(1); box.release(); await p; await tick(); box.calls.length = 0; };
+
+  // p05 + M1's data half: a REQUEST on a warm (seeded) arrival opens what was asked for.
+  let box = mk(); await warm(box);
+  box.fresh(); box.ask({ domain: 'd', project: 'q' });
+  let p = box.loadIndex(2);
+  ok(box.calls[0] === 'select:d/q', '6.10 a project REQUEST on a warm arrival opens the requested project in the entry task, not the kept one (' + box.calls.join(',') + ')');
+  box.release(); await p; await tick();
+  ok(box.calls.filter((c) => c.startsWith('select:')).join() === 'select:d/q', '6.11 …and the index read keeps it (no second pick)');
+
+  // p04: a connect request on a warm arrival opens the connect flow.
+  box = mk(); await warm(box);
+  box.fresh(); box.ask({ domain: 'd', project: 'p', connect: true });
+  p = box.loadIndex(3); box.release(); await p; await tick();
+  ok(box.calls.includes('connect'), '6.12 "Connect an agent" on a warm arrival opens the connect flow (' + box.calls.join(',') + ')');
+
+  // p02: the open project is gone from the new index (and nothing else is there).
+  box = mk(); await warm(box);
+  box.fresh(); box.setReply({ projects: [], domainsScanned: 1, error: null });
+  p = box.loadIndex(4); box.release(); await p; await tick();
+  ok(box.state().activeDomain === null && box.state().activeProject === null && box.calls.some((c) => c.startsWith('render')),
+    '6.13 a project that is GONE from the new index does not stay open: nothing selected, repainted');
+
+  // p01: a FAILED index read does not replace the kept index.
+  box = mk(); await warm(box);
+  const keptBefore = box.kept();
+  box.fresh(); box.setReply({ projects: [], domainsScanned: 0, error: 'could not read' });
+  p = box.loadIndex(5); box.release(); await p; await tick();
+  ok(box.kept() === keptBefore && box.kept().projects.length === 2, '6.14 a FAILED index read is not kept (the next visit does not paint an empty, failed list as current)');
+
+  // p03: a SEEDED domain list is read again.
+  const dl = new Function(`
+    let state = { domainList: ['old'], domainIdentity: null, domainListReadonly: [], domainListSeeded: true };
+    let domainListInFlight = false; let lastIndex = { domainList: ['old'] };
+    const calls = [];
+    async function fetch(u) { calls.push(u); return { ok: true, json: async () => ({ domains: ['new'], readonlyDomains: [] }) }; }
+    function isCurrentMount() { return true; } function render() { calls.push('render'); }
+    ${fn(MEMORY, 'loadDomainList')}
+    return { loadDomainList, calls, state: () => state, kept: () => lastIndex };
+  `)();
+  await dl.loadDomainList(1);
+  ok(dl.calls[0] === '/api/domains' && dl.state().domainList.join() === 'new' && dl.state().domainListSeeded === false,
+    '6.15 a domain list painted from the kept index is READ AGAIN on arrival (' + dl.calls.join(',') + ')');
+  ok(dl.kept().domainList.join() === 'new', '…and the kept index takes the new list');
+
+  // MINOR 5: the Projects dropper.
+  const drop = new Function(`
+    let lastIndex = { projects: [] }; let lastOpened = { domain: 'd', project: 'p' }; const readCache = new Map([['d/p', {}]]);
+    ${dropperOf(MEMORY, 'memory.js')}
+    __drop();
+    return { lastIndex, lastOpened, cache: readCache.size };
+  `)();
+  ok(drop.lastIndex === null && drop.lastOpened === null && drop.cache === 0, '6.16 a knowledge-folder switch drops Projects\' kept index, the open project and the read cache');
+}
+{
+  // THE SWITCH ITSELF (app.js): observed at the one fetch every call passes.
+  const box = new Function(`
+    var _keptDataDroppers;
+    const console = { error() {} };
+    ${fn(APP, 'onKeptDataDrop')}
+    ${fn(APP, 'dropKeptData')}
+    ${fn(APP, 'isKnowledgeFolderSwitch')}
+    ${fn(APP, 'watchKnowledgeFolderSwitch')}
+    return { onKeptDataDrop, dropKeptData, isKnowledgeFolderSwitch, watchKnowledgeFolderSwitch };
+  `)();
+  const is = box.isKnowledgeFolderSwitch;
+  ok(is('/api/config/pick-folder', { method: 'POST' }) && is('/api/config/domains-path', { method: 'post' }) && is('http://127.0.0.1:3333/api/config/domains-path/', { method: 'POST' }),
+    '6.17 POST /api/config/pick-folder and /api/config/domains-path are a knowledge-folder switch');
+  ok(!is('/api/config/pick-folder') && !is('/api/config/pick-path', { method: 'POST' }) && !is('/api/config', { method: 'POST' }),
+    '…a GET, the read-only pick-path and other config writes are not');
+  let dropped = 0; let other = 0;
+  box.onKeptDataDrop(() => { dropped++; });
+  box.onKeptDataDrop(() => { throw new Error('a broken dropper'); });
+  box.onKeptDataDrop(() => { other++; });
+  const target = { fetch: async (u, i) => ({ ok: !(i && i.fail) }) };
+  box.watchKnowledgeFolderSwitch(target);
+  await target.fetch('/api/config/pick-folder', { method: 'POST' });
+  ok(dropped === 1 && other === 1, '6.18 a successful switch drops every view\'s kept data (a throwing dropper does not stop the others)');
+  await target.fetch('/api/config/domains-path', { method: 'POST', fail: true });
+  await target.fetch('/api/domains');
+  ok(dropped === 1, '6.19 …a refused switch, or any other request, drops nothing');
+  const before = target.fetch; box.watchKnowledgeFolderSwitch(target);
+  ok(target.fetch === before, '6.20 the watch installs once');
 }
 
 console.log('\n' + '─'.repeat(60));

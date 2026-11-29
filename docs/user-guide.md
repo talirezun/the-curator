@@ -1455,6 +1455,22 @@ week in Chat, you open in Chat. Two deliberate exceptions:
 Nothing is remembered across machines; this is a per-browser preference, not
 part of your wiki.
 
+### Moving between places *(v4.5.1)*
+
+Press a place on the rail and its highlight moves at once. The old page then
+fades out over about a tenth of a second while the new one fades in under it,
+so you never look at a blank column, and you can click or type in the new page
+straight away — nothing waits for the fade. Each place shows what it last knew
+the moment you arrive (your domains, your sync status, the conversation you had
+open, the project you were on) and checks for news in the background; if a
+check takes more than a moment, Sync says **— checking…** beside the count, and
+anything that changed is redrawn in place. Domains, Projects, Sync and Settings
+come back at the scroll position you left them at; Chat opens at the newest
+message; a door that goes somewhere specific (**Open in Projects**, **Connect an
+agent**) starts at the top. If your system asks for **reduced motion**, the
+swap is instant, with no fade at all. Switching to another knowledge folder
+clears what the places remember, so the next visit reads the new folder.
+
 ### What changed in v3.64.0, and why
 
 The rail went from five entries and a divider to **three and no divider**. The reason is the
@@ -1487,7 +1503,7 @@ including the largest.
 
 ### Four things are not rail destinations
 
-**Reading a wiki page** happens in an **overlay** that slides over the main column. You open it by clicking a `[source: …]` citation in a chat answer, or from a domain's page list. Press **Esc**, click the dimmed area outside it, or click its **✕** to close it. It never survives moving to another rail item. See [§11](#11-read-a-wiki-page).
+**Reading a wiki page** happens in an **overlay** that slides over the main column. You open it by clicking a `[source: …]` citation in a chat answer, or from a domain's page list. Press **Esc**, click the dimmed area outside it, or click its **✕** to close it. It never survives moving to another rail item. *(v4.5.1)* When the overlay holds text you typed into one of its fields (a folder path, an agent's name), a click outside it does not close it — use **Esc** or **✕** — and a rail press first asks **Discard what you typed?** (**Keep editing** stays; **Discard and go** goes). See [§11](#11-read-a-wiki-page).
 
 **Wiki Health** lives **inside a domain**. Open **Domains**, pick a domain, and the **Wiki health** panel is the **Health** tab of that domain's page — because a health problem is always a problem with one specific wiki, not with the app. See [§17](#17-wiki-health).
 
@@ -4439,7 +4455,7 @@ under them.
 
 The overlay shows the page's path across the top, its title, a coloured type badge (`entity` / `concept` / `summary`) and any tags, then the page body **rendered as proper Markdown** — headings, bold, lists and code appear styled, not as raw `##` and `**` source. Below the body is a **BACKLINKS** list of every page that links to this one; **click a backlink row and the reader loads that page**, so you can walk the graph without leaving the overlay.
 
-**To close it:** press **Esc**, click the dimmed area outside it, or click the **✕**. It also closes on its own the moment you click anything in the rail — an overlay never survives a change of view.
+**To close it:** press **Esc**, click the dimmed area outside it, or click the **✕**. It also closes on its own the moment you click anything in the rail — an overlay never survives a change of view. *(v4.5.1)* The one exception is text you typed into a field in it: then a click outside it is ignored (a text selection that ends outside the panel used to close it), and a rail press asks **Discard what you typed?** first — **Keep editing** leaves everything as it was, **Discard and go** closes it and goes.
 
 > `[[wikilinks]]` inside the page body are highlighted but **not clickable** in the reader today. Use the backlinks list, or open Obsidian, to follow links forward.
 
