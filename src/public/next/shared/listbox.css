@@ -112,7 +112,8 @@
 
 /* ── Menu ────────────────────────────────────────────────────────────── */
 /* `position: fixed` on a <body> child. NOT fixed inside a view: `#view-root`
-   carries a transform during the view-enter animation, and a transformed
+   carried a transform during the view-enter animation until v4.5.1 (the
+   cross-fade since is opacity only; kept as a guard), and a transformed
    ancestor becomes the containing block for fixed descendants — shell.css
    carries that warning and v3.10.0 measured a probe moving 340px through it.
    Every coordinate below is written by listbox.js from the trigger's rect. */

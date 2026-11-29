@@ -1399,8 +1399,8 @@
 /* ── THE BROWSE DIALOG ────────────────────────────────────────────────────
    A <body> child, like every other fixed surface in /next (confirm, onboarding,
    both wizards, the listbox menu). The reason is recorded in shared/listbox.js
-   and in shell.css: `#view-root` carries a transform during the view-enter
-   animation, and a transformed ancestor becomes the containing block for its
+   and in shell.css: `#view-root` carried a transform during the view-enter
+   animation until v4.5.1 (opacity only since), and a transformed ancestor becomes the containing block for its
    fixed descendants — v3.10.0 measured a fixed probe moving 340px through it. */
 .chat-browse-root { position: fixed; inset: 0; z-index: 70; }
 /* Now `--modal-scrim`, a REAL definition in shell.css shared by all five

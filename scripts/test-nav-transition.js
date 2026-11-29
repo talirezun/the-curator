@@ -27,7 +27,7 @@
  *       · a press during a playing fade finishes it at once (layers gone,
  *         animations cancelled) and starts its own;
  *       · the fade ends by itself (finished, or the backstop timer);
- *       · focus inside a lifted column goes to the pressed rail button, never
+ *       · focus inside a lifted column is parked on #main (data-focus-parked), never
  *         <body>;
  *       · scroll per place: remembered before the column is lifted out,
  *         restored on return for Domains/Projects/Sync/Settings, never for
@@ -118,6 +118,10 @@ function makeWorld(opts = {}) {
     get isConnected() { let n = this; while (n.parent) n = n.parent; return n === doc.documentElement; }
     get classList() { const el = this; return { contains: (c) => el.className.split(/\s+/).includes(c), add: (c) => { if (!el.classList.contains(c)) el.className = (el.className + ' ' + c).trim(); }, remove: (c) => { el.className = el.className.split(/\s+/).filter((x) => x && x !== c).join(' '); } }; }
     setAttribute(k, v) { this.attrs[k] = String(v); }
+    removeAttribute(k) { delete this.attrs[k]; }
+    hasAttribute(k) { return k in this.attrs; }
+    addEventListener() {}
+    removeEventListener() {}
     getAttribute(k) { return this.attrs[k] ?? null; }
     getBoundingClientRect() { return this.rect; }
     getClientRects() { return [this.rect]; }
@@ -176,7 +180,7 @@ function buildShell(world, viewCost = {}) {
   const decls = ['VIEW_OUT_TOKEN', 'VIEW_IN_TOKEN', 'LEAVING_CLASS', '_mountedView', '_pendingNav', '_fade',
     '_afterMountQueue', 'SCROLL_KEPT_VIEWS', '_scrollByView', '_leftMount'].map((n) => decl(APP, n)).join('\n');
   const fns = ['resolvedMotionMs', 'easingToken', 'shouldCrossFade', 'afterNextPaint', 'finishFade', 'detachLeaving', 'liftIntoLayer',
-    'crossFadeMount', 'runPendingNav', 'navigate', 'afterViewMount', 'navigationRequestPending', 'rememberScroll', 'leaveMountedView', 'mountView',
+    'crossFadeMount', 'parkFocus', 'runPendingNav', 'navigate', 'afterViewMount', 'navigationRequestPending', 'rememberScroll', 'leaveMountedView', 'mountView',
     'guardMountToken', 'isCurrentMount', 'patchColumn', 'patchMain', 'patchSidebar'].map((n) => fn(APP, n)).join('\n\n');
   const prelude = `
     let mountToken = 0;
@@ -363,7 +367,8 @@ const hasTransform = (a) => a.keyframes.some((k) => Object.keys(k).some((p) => p
   const field = w.doc.getElementById('content-chat').appendChild(new w.El('input', 'chat-input'));
   field.focus();
   s.navigate('domains'); w.flush();
-  ok(w.doc.activeElement && w.doc.activeElement.view === 'domains', '1.36 focus inside a lifted column moves to the pressed rail button (was: <body>)');
+  const a = w.doc.activeElement;
+  ok(a && a.id === 'main' && a.getAttribute('data-focus-parked') === '', '1.36 focus inside a lifted column is PARKED on #main (never <body>), marked so the new view\'s arrival may take it');
 }
 
 {

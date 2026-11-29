@@ -804,6 +804,16 @@ function liftIntoLayer(d, after) {
   return layer;
 }
 
+/** Put focus on #main, marked as PARKED until it moves (see
+ *  `data-focus-parked`): never <body>, and an arrival may still take it. */
+function parkFocus() {
+  const main = document.getElementById('main');
+  if (!main || typeof main.focus !== 'function') return;
+  try { main.setAttribute('data-focus-parked', ''); main.focus({ preventScroll: true }); } catch { return; }
+  const clear = () => { main.removeAttribute('data-focus-parked'); main.removeEventListener('blur', clear); };
+  main.addEventListener('blur', clear);
+}
+
 /** The mount, with its departure: see "THE ORDER" above. */
 function crossFadeMount(name) {
   finishFade();
@@ -819,7 +829,7 @@ function crossFadeMount(name) {
     if (d) leaving.push(d);
   }
   // Focus that was inside a column being lifted out would otherwise fall to
-  // <body> with the node; it goes to the rail button that was pressed.
+  // <body> with the node; it is PARKED on #main instead (parkFocus).
   const focusWasLeaving = !!(active && active !== document.body && leaving.some((d) => d.inner.contains(active)));
 
   mountView(name);
@@ -830,10 +840,12 @@ function crossFadeMount(name) {
   const layers = [];
   let anchor = shell;
   for (const d of leaving) { anchor = liftIntoLayer(d, anchor); layers.push(anchor); }
-  if (focusWasLeaving) {
-    const rail = document.querySelector('#rail .rail-btn.active');
-    if (rail && typeof rail.focus === 'function') { try { rail.focus({ preventScroll: true }); } catch { /* not focusable */ } }
-  }
+  // PARKED, NOT PLACED: the new view's own arrival may want the focus (the
+  // Domains create form's name field after "+ New project"), and those
+  // arrivals take it only from <body> or from a PARKED element. #main is a
+  // landmark with tabindex -1 and no ring (shell.css). A rail press never
+  // gets here: its focus is on the rail, which is not lifted.
+  if (focusWasLeaving && !document.getElementById('view-root').contains(document.activeElement)) parkFocus();
   const anims = [];
   try {
     // Both on --ease-out (decelerating): the old picture starts leaving at

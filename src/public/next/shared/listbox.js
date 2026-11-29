@@ -37,10 +37,12 @@
 //      BODY and not `position: fixed` in place. A CSS `transform` makes an
 //      element the containing block for every `position: fixed` DESCENDANT.
 //      shell.css carries that warning already, and v3.10.0 measured a fixed
-//      probe moving 340px because of it. `#view-root` is transformed on every
-//      navigation by the view-enter animation (`translateX(8px)`), so a fixed
-//      menu rendered inside a view would be mispositioned for the duration of
-//      that animation. <body> is never transformed. This is the same reason
+//      probe moving 340px because of it. Until v4.5.1 `#view-root` was
+//      transformed on every navigation by the view-enter animation
+//      (`translateX(8px)`); v4.5.1's cross-fade is opacity only, but a view
+//      or a future motion may transform an ancestor again, and the leaving
+//      layers (`.cur-leaving`) carry a view's old DOM. <body> is never
+//      transformed. This is the same reason
 //      every other fixed surface in /next (confirm, onboarding, both wizards,
 //      the cutover bar) is `document.body.appendChild`ed.
 //

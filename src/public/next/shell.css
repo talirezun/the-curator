@@ -1013,15 +1013,6 @@ textarea {
   overflow-y: auto;
   overflow-x: hidden;
   position: relative;
-  /* v4.5.1: the column's width does not change when its content starts or
-     stops overflowing. Measured on a cold arrival at Projects (classic 15 px
-     scrollbars, as on Windows and in headless Chrome): the first paint was
-     short, so #main had no scrollbar; the next paint overflowed, the
-     scrollbar took 15 px, the model-retirement banner above #view-root
-     re-wrapped from 115 to 133 px, and the page heading jumped 19 px. With
-     the gutter reserved the width is constant. No effect where scrollbars
-     overlay the content (macOS's default). */
-  scrollbar-gutter: stable;
 }
 
 /* ── THE APP-WIDE CONTENT CAP — 900 -> 1200, AND WHY IT IS NOT A PROSE CAP ──

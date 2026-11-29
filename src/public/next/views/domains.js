@@ -1856,7 +1856,9 @@ async function loadDomainsList(token) {
       }
       const el = document.getElementById(which === 'project' ? 'dm-proj-name' : 'dm-lc-name');
       const a = document.activeElement;
-      if (el && a !== el && (!a || a === document.body)) {
+      // `data-focus-parked`: the shell's cross-fade parks focus on #main when
+      // the pressed control left with its column (app.js parkFocus).
+      if (el && a !== el && (!a || a === document.body || (a.hasAttribute && a.hasAttribute('data-focus-parked')))) {
         try { el.focus({ preventScroll: true }); } catch { el.focus(); }
       }
       // Kept in view while the page settles (a repaint above it moves it).
