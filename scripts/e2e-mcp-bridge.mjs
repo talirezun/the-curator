@@ -50,6 +50,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
+import { renderViewHeader } from '../src/public/next/shared/text.js';
 import { checkPageContract, MCP_PAGE_CONTRACT } from './test-helpers/page-contract.js';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -148,6 +149,10 @@ try {
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
     localStorage.setItem('curator-next-view', 'settings'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
     sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
+  // v4.6.0: the install surface, Skills, Tool activity and Details are
+  // Settings › Agents' PRO instruments (CONTRACT-settings-v460), so this suite
+  // drives the page with Pro on (the server's own switch, before the boot).
+  await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });
   await page.navigate(origin);
   for (let i = 0; i < 100 && !(await page.evaluate(() => !!window.__curatorBooted)); i++) await delay(100);
 
@@ -161,7 +166,27 @@ try {
       await delay(120);
     }
   };
-  const click = (sel) => page.evaluate((s) => { const el = document.querySelector(s); if (!el) return false; el.click(); return true; }, sel);
+  // v4.6.0: every press is a REAL pointer press at the control's centre
+  // (elementFromPoint + CDP mouse events, the v4.5.0 rule), never el.click():
+  // a control another element covers is refused, not pressed through.
+  const click = async (sel) => {
+    const h = await page.evaluate((s) => {
+      const el = document.querySelector(s);
+      if (!el) return { ok: false, why: 'missing' };
+      el.scrollIntoView({ block: 'center', inline: 'nearest' });
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return { ok: false, why: 'no box' };
+      const x = r.x + r.width / 2;
+      const y = r.y + r.height / 2;
+      const top = document.elementFromPoint(x, y);
+      const hit = !!top && (top === el || el.contains(top));
+      return { ok: hit, x, y, why: hit ? '' : 'covered by ' + (top ? top.tagName + (top.id ? '#' + top.id : '') + '.' + String(top.className || '').trim().split(/\s+/).join('.') : 'null') };
+    }, sel);
+    if (!h.ok) { if (h.why === 'missing') return false; throw new Error('real-pointer press refused on ' + sel + ': ' + h.why); }
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+    await page.click(h.x, h.y);
+    return true;
+  };
   const text = (sel) => page.evaluate((s) => { const el = document.querySelector(s); return el ? el.textContent : null; }, sel);
   const rowStatus = (id) => page.evaluate((i) => { const el = document.querySelector('#mcpi-rows [data-mcpi-tool="' + i + '"]'); return el ? el.dataset.mcpiStatus : null; }, id);
   const openRow = (id) => page.evaluate((i) => { const el = document.querySelector('#mcpi-rows details[data-mcpi-tool="' + i + '"]'); if (el) el.open = true; return !!el; }, id);
@@ -172,20 +197,24 @@ try {
     try { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (t) => { window.__copied.push(t); return Promise.resolve(); } } }); } catch { /* keep */ }
   });
 
-  // Open Settings › MCP bridge.
-  await until('settings sidebar', () => [...document.querySelectorAll('#sidebar *')].some((e) => /MCP bridge/.test(e.textContent || '')));
-  await page.evaluate(() => {
-    const el = [...document.querySelectorAll('#sidebar button, #sidebar [role="button"], #sidebar a')].find((e) => /^\s*MCP bridge/.test(e.textContent || ''));
-    if (el) el.click();
-  });
+  // Open Settings › Agents (was MCP bridge; v4.6.0: a TAB of the one page).
+  await until('the Settings tabs', () => !!document.getElementById('stt-tab-mcp'));
+  await click('#stt-tab-mcp');
   await until('the agent app rows', () => !!document.querySelector('#mcpi-rows [data-mcpi-tool="claude-desktop"]') && !!document.querySelector('#mcp-card-use .cur-mon') && !!document.querySelector('#mcp-card-skills details[data-mcpi-skill]'), null, 30000);
   await delay(800);
 
   // ── 0. the page itself ──────────────────────────────────────────────────
-  const liveHtml = () => page.evaluate(() => {
-    const vh = document.querySelector('.main-inner .tx-vh');
-    const body = document.getElementById('settings-view-body');
-    return (vh ? vh.outerHTML : '') + (body ? body.innerHTML : '');
+  // v4.6.0: Settings' header is the kit's object page, and the Agents tab's
+  // panel opens with its one sentence; the page contract measures the COLUMN
+  // renderMcp draws inside the panel (as test-next-page-contract.js does, over
+  // the same view header), so the header it expects is composed here and the
+  // panel's lede is left out.
+  const liveHtml = async () => renderViewHeader({ eyebrow: 'configuration', title: 'Agents' }) + await page.evaluate(() => {
+    const panel = document.querySelector('[data-stg-panel="mcp"]');
+    if (!panel) return '';
+    const c = panel.cloneNode(true);
+    c.querySelectorAll(':scope > .stg-lede, :scope > .tx-vh-panel, :scope > [id^="stg-why-"]').forEach((n) => n.remove());
+    return c.innerHTML;
   });
   const openAll = (keys) => page.evaluate((ks) => {
     for (const d of document.querySelectorAll('#settings-view-body details.cur-fold')) {
@@ -199,7 +228,7 @@ try {
     step('Claude Desktop starts as "can be added"', (await rowStatus('claude-desktop')) === 'not-installed', await rowStatus('claude-desktop'));
     const titles = await page.evaluate(() => [...document.querySelectorAll('#settings-view-body .cur-section-title')].map((e) => e.textContent.trim()).join(' · '));
     step('four sections, the deck’s words', titles === 'Agent harnesses · Skills · Connection test · Tool activity', titles);
-    const ov = await text('#settings-view-body > .cur-ov');
+    const ov = await text('[data-stg-panel] > .cur-ov');
     step('the overview: CONNECTED · NEEDS ATTENTION · TOOLS WORKING · LAST USED', /CONNECTED[^]*NEEDS ATTENTION[^]*TOOLS WORKING[^]*LAST USED/.test(ov || '') && !/HANDOFF|SAVES/.test(ov || ''), (ov || '').slice(0, 200));
     const nx = await text('#mcpi-next-step');
     step('Next step lists Claude Desktop as not connected yet', /Next step · \d+ to do/.test(nx || '') && /Claude Desktop isn’t connected yet\./.test(nx || ''), (nx || '').slice(0, 300));
@@ -460,7 +489,7 @@ try {
     const t = await text('#mcp-card-bridge');
     step('Test connection: "Works. My Curator started and answered with all 24 tools ({time})."',
       /Works\. My Curator started and answered with all 24 tools \(\d\d:\d\d\)\./.test(t || ''), (t || '').match(/Works\.[^)]*\)\.|Not working:[^.]*/)?.[0]);
-    step('…and the overview’s TOOLS WORKING reads "24 of 24"', /TOOLS WORKING\s*24 of 24/.test(await text('#settings-view-body > .cur-ov') || ''));
+    step('…and the overview’s TOOLS WORKING reads "24 of 24"', /TOOLS WORKING\s*24 of 24/.test(await text('[data-stg-panel] > .cur-ov') || ''));
     step('…and ③’s head reads "last test just now"', /^last test /.test(await text('#mcp-meta-bridge') || ''), await text('#mcp-meta-bridge'));
   }
   await click('#btn-mcp-exercise');
@@ -532,7 +561,7 @@ async function shots(page, label, widths = [1280, 1100, 375], nameOf = (l, w) =>
 /** Every element and line of text that runs past the edge of its card. */
 function computedOverflow() {
   const out = [];
-  const blocks = document.querySelectorAll('#settings-view-body .cur-card, #settings-view-body > .cur-ov, #settings-view-body > .cur-section-intro, #settings-view-body > .cur-section-foot');
+  const blocks = document.querySelectorAll('#settings-view-body .cur-card, [data-stg-panel] > .cur-ov, #settings-view-body > .cur-section-intro, #settings-view-body > .cur-section-foot');
   for (const card of blocks) {
     const cr = card.getBoundingClientRect();
     if (!cr.width) continue;

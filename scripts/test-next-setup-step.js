@@ -63,6 +63,12 @@ const section = (t) => console.log(`\n${t}`);
 // v4.2: this suite holds the PRO view of step 5 (today's body, the folds and
 // tables, with the audit's fixes). The simple view and the two modes'
 // warning parity are scripts/test-context-setup-modes.js's.
+// v4.6.0 (P5-D12): the server-written lines and presses say their plain twin
+// while Pro is off; this suite's pins are the PRO words, so Pro is switched
+// on here (shared/pro.js's own setPro, over a stub fetch). §25 holds Simple.
+const PRO = await import('../src/public/next/shared/pro.js');
+PRO.__setProEnv({ fetch: async (_u, o) => ({ ok: true, json: async () => ({ uiDetail: JSON.parse(o.body).uiDetail }) }), toast: () => null, dismissToast: () => false });
+await PRO.setPro(true);
 const S0 = await import('../src/public/next/views/setup-step.js');
 const S = { ...S0, renderSetupBody: (s, ui = {}) => S0.renderSetupBody(s, { pro: true, ...ui }) };
 const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString();
@@ -960,6 +966,36 @@ section('§24 the Tools fold says what "ready" takes, in one sentence');
     'an older server\'s label "Open Tools on this Mac" reads as the door that exists now');
   ok(/>Open the bridge page</.test(S.fixButtons({ fix: { kind: 'settings', label: 'Open the bridge page' } }, null)),
     'CONTROL: any other server label is kept verbatim');
+}
+
+section('§25 P5-D12: with Pro off, the server\'s plain twin — in the connect flow\'s steps, the notes and the presses');
+{
+  await PRO.setPro(false);
+  ok(S.setupWordsSimple() === true, 'Pro off: the plain words are in force');
+  const line = { tool: 'windsurf', kind: 'bridge', text: 'Windsurf: no MCP entry in ~/.codeium/windsurf/mcp_config.json (JSON).',
+    detail: 'Paste the snippet, then restart Windsurf.',
+    simpleText: 'Windsurf is not connected to The Curator yet.', simpleDetail: 'Put the setup text in its settings file, then restart Windsurf.',
+    fixes: [{ kind: 'copy-snippet', tool: 'windsurf', label: 'Copy MCP entry', simpleLabel: 'Copy the setup text' },
+      { kind: 'copy-marker', label: 'Copy marker line', simpleLabel: 'Copy the project line' }] };
+  const ws = windsurf380();
+  const d = { ...maint(), tools: [ws], addedTools: ['windsurf'], toFix: [line] };
+  const steps = S.toolGuideSteps(ws, d).steps;
+  const s1 = steps.find((x) => x.key === 'mcp');
+  const s1text = stripTags(s1.html + s1.doors);
+  ok(/Windsurf is not connected to The Curator yet\./.test(s1text) && /Put the setup text in its settings file/.test(s1text),
+    'the connect flow\'s step 1 says the server\'s simpleText and simpleDetail', s1text.slice(0, 400));
+  ok(!/no MCP entry|Paste the snippet/.test(s1text), '…and not the technical line', s1text.slice(0, 400));
+  ok(/>Copy the setup text</.test(s1.doors) && !/>Copy MCP entry</.test(s1.doors), '…its press says "Copy the setup text"', s1.doors);
+  const bare = S.toolGuideSteps(ws, { ...maint(), tools: [ws], addedTools: ['windsurf'] }).steps.find((x) => x.key === 'mcp');
+  ok(/>Copy the setup text</.test(bare.doors) && !/Copy MCP entry/.test(bare.doors), 'a step with no to-fix line: its own Copy press says "Copy the setup text"', bare.doors);
+  const notes = S.toFixNotes(d);
+  ok(/Windsurf is not connected to The Curator yet/.test(notes) && !/no MCP entry/.test(notes), 'the page\'s notes say the twin too');
+  ok(/>Copy the project line</.test(S.fixButtons({ fixes: [{ kind: 'copy-marker' }] }, null)), 'an older server with no simpleLabel: Simple\'s own default "Copy the project line"');
+  const older = { ...line, simpleText: undefined, simpleDetail: undefined };
+  ok(/no MCP entry/.test(S.toFixNotes({ ...d, toFix: [older] })), 'an older server with no twin: its own words are said (never nothing)');
+  await PRO.setPro(true);
+  const pro1 = S.toolGuideSteps(ws, d).steps.find((x) => x.key === 'mcp');
+  ok(/no MCP entry/.test(stripTags(pro1.html)) && />Copy MCP entry</.test(pro1.doors), 'Pro on: the technical words and "Copy MCP entry" (dumb cross-check)');
 }
 
 console.log(`\n${failed ? '✗' : '✓'} test-next-setup-step: ${passed} passed, ${failed} failed`);

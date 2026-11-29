@@ -270,7 +270,7 @@ import { proSwitchHtml, isPro, onProChange, setPro } from '../shared/pro.js';
 // the tabs, Simple and Pro composed per the proposal's table (a).
 import {
   SETTINGS_TABS, SETTINGS_TABS_ID, resolveSettingsSection, landingTab, settingsTabItems,
-  settingsStatusSentence, PRO_SWITCH_HINT, quietLine, limitWords, folderSentence,
+  settingsStatusSentence, PRO_SWITCH_HINT, quietLine, limitWords, folderSentence, ghTokenSentence,
   checksSimpleShows, installFactsLine, simpleWarnWords, checkChipKind,
 } from './settings/model.js';
 import {
@@ -2614,10 +2614,13 @@ function renderAiTab(pro) {
   const chatBlock = chat
     ? settingsBlock(null, 'chat-row', 'Chat', '', chatRowHtml(chat), null)
     : renderChatBlock(k);
+  // `stg-keys` and `stg-model` are the doors' anchors ("keys", "model"), in
+  // BOTH modes (views/settings/model.js SECTION_ALIASES).
+  const anchor = (id, html) => '<div id="' + id + '" class="stg-anchor" tabindex="-1">' + html + '</div>';
   if (!pro) {
     return banners
-      + renderSimpleConnectBlock(k, crossBusy)
-      + renderBuildBlock(k, crossBusy)
+      + anchor('stg-keys', renderSimpleConnectBlock(k, crossBusy))
+      + anchor('stg-model', renderBuildBlock(k, crossBusy))
       + chatBlock
       + renderSimpleLimitsBlock()
       + renderQuietLine(quietLine('providers', { nonDefault: limitWords(state.aiHealth) }), false);
@@ -2625,8 +2628,8 @@ function renderAiTab(pro) {
   // Pro: Chat's full block (starts on, the count, the remembered pick), which
   // carries the same range (state.chatTypicalWords) — a cost is in both modes.
   return banners
-    + renderConnectBlock(k, crossBusy)
-    + renderBuildBlock(k, crossBusy)
+    + anchor('stg-keys', renderConnectBlock(k, crossBusy))
+    + anchor('stg-model', renderBuildBlock(k, crossBusy))
     + renderChatBlock(k)
     + renderAllModelsBlock(k, crossBusy)
     + '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + renderHealthLimits() + '</div>';
@@ -2696,6 +2699,9 @@ async function refreshBuildTypical(token) {
 
 function renderFolderTab(pro) {
   const st = state.ghTokenTest;
+  // The token's ONE sentence, said in both modes (saved / not saved).
+  const ghWords = ghTokenSentence(state.ghToken);
+  state.ghTokenSentenceHtml = ghWords ? '<p class="stg-sentence" data-stg-gh-sentence>' + escapeHtml(ghWords) + '</p>' : '';
   return renderStorage(state.config && pro ? renderVaultDomains() : '')
     + (state.config && Array.isArray(state.vaultDomains) ? folderSentenceHtml(folderSentence(state.vaultDomains)) : '')
     + (state.config ? '<div id="stg-gh-token" class="stg-anchor" tabindex="-1">'
@@ -2757,18 +2763,20 @@ function renderAgentsTab(pro) {
 
 /** The install surface's outcome as a toast (it survives Pro off). */
 function installOutcomeToast(results, error) {
-  try {
-    if (error) {
-      showToast({ key: 'settings-install', tone: 'attention', title: 'Nothing was changed', lines: [String(error).slice(0, 240)] });
-      return;
-    }
-    if (!results) return;
+  let t = null;
+  if (error) {
+    t = { key: 'settings-install', tone: 'attention', title: 'Nothing was changed', lines: [String(error).slice(0, 240)] };
+  } else if (results) {
     const n = Array.isArray(results.items) ? results.items.length : 0;
     const verb = results.action === 'remove' ? 'Removed' : results.action === 'restore' ? 'Restored' : 'Set up';
-    showToast({ key: 'settings-install', tone: 'success',
+    t = { key: 'settings-install', tone: 'success',
       title: verb + (n === 1 ? ' for 1 agent' : ' for ' + n + ' agents'),
-      lines: ['The Curator kept a backup of each file it changed.'] });
-  } catch { /* the page itself still shows the outcome in Pro */ }
+      lines: ['The Curator kept a backup of each file it changed.'] };
+  }
+  // The last outcome said, for the test seam (scripts/test-settings-behaviour.js).
+  state.stgInstallToast = t;
+  if (!t) return;
+  try { showToast(t); } catch { /* the page itself still shows the outcome in Pro */ }
 }
 
 // ── WIRING ─────────────────────────────────────────────────────────────────
@@ -10828,6 +10836,14 @@ function renderGithubReadToken() {
   const present = !!(st && st.present);
   const busy = state.ghTokenBusy;
   const kindWord = st && st.kind ? st.kind : null;
+  // v4.6.0 (orchestrator, approved): the row is in BOTH modes — a Simple user
+  // mirroring a repository in Projects › Documents needs it. Simple says saved
+  // or not in a sentence (renderFolderTab composes it into state, so a suite
+  // that lifts this function alone still renders today's row); Pro adds the
+  // token's detail line (ends in …, its kind). `simple` only when the page
+  // says so.
+  const simple = typeof state !== 'undefined' && !!state && state.uiPro === false;
+  const sentenceHtml = (typeof state !== 'undefined' && state && typeof state.ghTokenSentenceHtml === 'string') ? state.ghTokenSentenceHtml : '';
 
   const lede = 'Lets a project\u2019s Documents mirror from a GitHub repository, read-only.';
 
@@ -10851,8 +10867,8 @@ function renderGithubReadToken() {
         '</div>';
     } else {
       fieldHtml =
-        '<code class="provider-key-field mono' + (present ? '' : ' provider-key-empty') + '" id="gh-token-status">' +
-          escapeHtml(statusText) + '</code>' +
+        (simple ? '' : '<code class="provider-key-field mono' + (present ? '' : ' provider-key-empty') + '" id="gh-token-status">' +
+          escapeHtml(statusText) + '</code>') +
         '<span class="provider-pill ' + (present ? 'provider-pill-on' : 'provider-pill-off') + '">' +
           (present ? '<span class="provider-state-icon" aria-hidden="true">' + icon('checkAlt', 11) + '</span>Saved' : 'Not saved') +
         '</span>' +
@@ -10917,7 +10933,7 @@ function renderGithubReadToken() {
       ? '<div class="settings-inline-error" role="alert">' + escapeHtml(state.ghTokenActionError) + '</div>' + errorDetailHtml(state.ghTokenActionError)
       : '';
 
-    bodyHtml = row + caution + actionError;
+    bodyHtml = sentenceHtml + row + caution + actionError;
   }
 
   return settingsBlock(null, 'storage-github-token', 'GitHub read-only token', lede, bodyHtml, 'settings.github-token', '');
@@ -13537,4 +13553,5 @@ export const __testing = Object.freeze({
   get state() { return state; },
   repaint() { render(myMountToken); },
   switchTab(id) { switchSettingsTab(id, { focus: false }); },
+  applyInstall() { return applyInstall(myMountToken); },
 });

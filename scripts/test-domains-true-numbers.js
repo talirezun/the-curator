@@ -361,6 +361,17 @@ section('6. F4 — the two AI Health defaults agree');
     await scanSemanticDuplicates(name, { costCeilingTokens: 1, generateText: async () => ({ text: '[]' }) }, () => {});
   } catch (e) { threw = e; }
   ok(!threw || threw.code !== 'OVER_COST_CEILING', '6.4 CONTROL — an empty domain (0 pairs) is never over any ceiling', threw && threw.message);
+  // v4.6.0 (P5-D2): the refusal names where the limit is changed now —
+  // Settings › AI model & keys › Spending limits (Health & scan limits is gone).
+  for (const n of ['acme-robotics', 'acme-robotic', 'acme-robotics-inc', 'acme-robots']) {
+    writeFileSync(path.join(wiki, 'entities', n + '.md'), '---\ntype: entity\n---\n# ' + n + '\n\nAcme Robotics builds robots.\n');
+  }
+  let over = null;
+  try {
+    await scanSemanticDuplicates(name, { costCeilingTokens: 1, generateText: async () => ({ text: '[]' }) }, () => {});
+  } catch (e) { over = e; }
+  ok(over && over.code === 'OVER_COST_CEILING' && /Settings › AI model & keys › Spending limits/.test(over.message) && !/AI Health cost ceiling/.test(over.message),
+    '6.4b a scan over the limit is refused, and the refusal names Settings › AI model & keys › Spending limits', over && over.message);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

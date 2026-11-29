@@ -1615,7 +1615,7 @@ const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile th
   const sb = buildLeadSandbox(dlg);
   sb.compileConfirmLead({ runsOn: NO_KEY_RUNS_ON }, TITLE)();
   const text = textOf(dlg.body.html);
-  ok(text.startsWith('Needs an AI provider key · Add one in Providers & keys'),
+  ok(text.startsWith('Needs an AI provider key · Add one in AI model & keys'),
     'no key at confirm time → the no-key line leads the dialog, with its door');
 }
 
@@ -1755,7 +1755,7 @@ function buildButtonSandbox(stateExtra) {
   ok(/lineHtml: action \? \(state\.compileKeyLineHtml \|\| ''\) : ''/.test(chat) &&
      /'<div class="chp-head-line" id="chat-compile-keyline-host">' \+ \(x\.lineHtml \|\| ''\) \+ '<\/div>'/.test(pageSrc),
     'and renderMain paints it into its host under the head, only when the Save to wiki group exists');
-  ok(textOf(sb.state.compileKeyLineHtml).includes('Needs an AI provider key · Add one in Providers & keys'),
+  ok(textOf(sb.state.compileKeyLineHtml).includes('Needs an AI provider key · Add one in AI model & keys'),
     'reading the kit\'s no-key words');
   ok(/data-ai-run-door="providers"/.test(sb.state.compileKeyLineHtml), 'and carrying the one door');
   // busy wins, one `disabled`

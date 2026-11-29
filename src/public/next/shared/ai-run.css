@@ -20,7 +20,7 @@
    column; the parent's `overflow-wrap: anywhere` breaks it instead.
 
    ── THE DOOR ────────────────────────────────────────────────────────────
-   "Change model" / "Add one in Providers & keys" is a button styled as the
+   "Change model" / "Add one in AI model & keys" is a button styled as the
    app's inline accent link: no fill, no frame, underlined, --accent-text,
    the global :focus-visible ring (tokens/base.css). It wraps with the line
    rather than overflowing it at 568 px. */

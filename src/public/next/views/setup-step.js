@@ -58,6 +58,26 @@ import { machineWord as thisMachine, browserPlatform } from '../shared/platform.
 import { shortMachineNames } from '../shared/machine-name.js';
 // v3.99.2 plain-language errors.
 import { userMessageFrom, renderErrorDetail, errorDetailHtml } from '../shared/net.js';
+// v4.6.0 (P5-D12): with Pro off, a server-written to-fix line says its plain
+// twin (simpleText / simpleDetail / simpleLabel, src/brain/setup-check.js
+// item()) — in the connect flow's steps and the page's notes alike. Pro keeps
+// the technical words. DOM-free (shared/pro.js reads no global at import).
+import { isPro } from '../shared/pro.js';
+
+/** Is the plain wording in force (Pro off)? Fail-safe to the plain words. */
+export function setupWordsSimple() {
+  try { return isPro() !== true; } catch { return true; }
+}
+/** A to-fix line's first sentence, in the words the mode says. */
+function fixLineText(f) {
+  const t = setupWordsSimple() && isStr(f && f.simpleText) ? f.simpleText : (f && f.text);
+  return String(t || '');
+}
+/** A to-fix line's detail, in the words the mode says (null when none). */
+function fixLineDetail(f) {
+  const d = setupWordsSimple() && isStr(f && f.simpleDetail) ? f.simpleDetail : (f && f.detail);
+  return isStr(d) ? d : null;
+}
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -556,13 +576,16 @@ export function fixListOf(f) {
 function fixButton(fx, f, repo, primary) {
   const b = primary ? btn2 : btnG;
   // A label from an older server that still names v3.87's "Tools on this Mac" block reads as the door that exists now.
-  const label = (dflt) => (isStr(fx.label) && !/^Open Tools on this /.test(fx.label) ? fx.label : dflt);
+  // v4.6.0 (P5-D12): with Pro off a press says the server's simpleLabel.
+  const simple = setupWordsSimple();
+  const said = simple && isStr(fx.simpleLabel) ? fx.simpleLabel : fx.label;
+  const label = (dflt) => (isStr(said) && !/^Open Tools on this /.test(said) ? said : dflt);
   switch (fx.kind) {
     case 'copy-block':
       // One name for one thing (v4.2): the header's "Copy agent instructions".
       return b('copy-block', fx.label === 'Copy instructions' ? 'Copy agent instructions' : label('Copy agent instructions'));
     case 'copy-marker':
-      return b('copy-marker', label('Copy marker line'));
+      return b('copy-marker', label(simple ? 'Copy the project line' : 'Copy marker line'));
     case 'copy-command': {
       if (!isStr(fx.command)) return '';
       const where = isStr(fx.cwdDisplay) ? fx.cwdDisplay
@@ -572,7 +595,7 @@ function fixButton(fx, f, repo, primary) {
     }
     case 'copy-snippet': {
       const tool = isStr(fx.tool) ? fx.tool : f.tool;
-      return isStr(tool) ? b('copy-snippet', label('Copy MCP entry'), ' data-tool="' + escapeHtml(tool) + '"') : '';
+      return isStr(tool) ? b('copy-snippet', label(simple ? 'Copy the setup text' : 'Copy MCP entry'), ' data-tool="' + escapeHtml(tool) + '"') : '';
     }
     case 'download-skill': {
       const href = isStr(fx.href) && SKILL_HREF_RE.test(fx.href) ? fx.href
@@ -580,7 +603,7 @@ function fixButton(fx, f, repo, primary) {
       if (!href) return '';
       // v4.2 (audit bug 5): the button names the OUTCOME, not the file.
       const skillName = baseName(href).replace(/\.zip$/, '');
-      const word = !isStr(fx.label) || /^Download .*\.zip$/.test(fx.label) ? 'Get the new ' + skillName + ' skill (.zip)' : fx.label;
+      const word = !isStr(said) || /^Download .*\.zip$/.test(said) ? 'Get the new ' + skillName + ' skill (.zip)' : said;
       return '<a class="btn ' + (primary ? 'btn-secondary' : 'btn-ghost') + ' btn-xs" href="' + escapeHtml(href) + '" download>'
         + escapeHtml(word) + '</a>';
     }
@@ -666,7 +689,8 @@ export const SKILL_GLOSS = 'Skills are short instruction packs a harness loads w
 
 /** A to-fix item's line 2, with the skill gloss in front of a skills item's own words. Pure. */
 function fixDetailHtml(f) {
-  const own = isStr(f.detail) ? withPaths(f.detail) : '';
+  const d = fixLineDetail(f);
+  const own = d ? withPaths(d) : '';
   if (f.kind !== 'skills') return own;
   return escapeHtml(SKILL_GLOSS) + (own ? ' ' + own : '');
 }
@@ -686,7 +710,7 @@ function fixNote(f, data, attrs = '', withSteps = false) {
   const key = t ? stepKeyOfItem(f) : null;
   const steps = t ? btnG('tool-open', 'Show its setup steps', ' data-tool="' + escapeHtml(t.id) + '"'
     + (key ? ' data-step="' + key + '"' : '')) : '';
-  return noteHtml(ICON_TRI, withPaths(String(f.text || '')), fixDetailHtml(f),
+  return noteHtml(ICON_TRI, withPaths(fixLineText(f)), fixDetailHtml(f),
     fixButtons(f, data && data.repo) + steps, 'mem-setup-fix-note', attrs);
 }
 
@@ -1384,9 +1408,10 @@ function readsOf(t) {
 
 /** A to-fix item's two lines as step prose. */
 function itemText(f) {
+  const detail = fixLineDetail(f);
   return '<p class="mem-setup-ev-p mem-setup-gfix">' + ICON_TRI
-    + '<span class="mem-setup-note-text"><span class="mem-setup-note-l1">' + withPaths(String(f.text || '')) + '</span>'
-    + (isStr(f.detail) ? '<span class="mem-setup-note-l2">' + withPaths(f.detail) + '</span>' : '') + '</span></p>';
+    + '<span class="mem-setup-note-text"><span class="mem-setup-note-l1">' + withPaths(fixLineText(f)) + '</span>'
+    + (detail ? '<span class="mem-setup-note-l2">' + withPaths(detail) + '</span>' : '') + '</span></p>';
 }
 
 /**
@@ -1433,7 +1458,7 @@ export function toolGuideSteps(t, data) {
       html = (got.length ? fromItems(got).html : '') + p(where)
         + (snip ? '<pre class="mem-setup-snippet"><code>' + escapeHtml(snip.text) + '</code></pre>' : '');
       if (got.length) doors = fromItems(got).doors;
-      if (snip && !/data-setup-act="copy-snippet"/.test(doors)) doors = btn2('copy-snippet', 'Copy MCP entry', ' data-tool="' + escapeHtml(t.id) + '"') + doors;
+      if (snip && !/data-setup-act="copy-snippet"/.test(doors)) doors = btn2('copy-snippet', setupWordsSimple() ? 'Copy the setup text' : 'Copy MCP entry', ' data-tool="' + escapeHtml(t.id) + '"') + doors;
       if (!snip && !doors) doors = btn2('settings', 'Open Settings › Agents');
       if (target && isStr(target.file) && !doors.includes('data-path="' + escapeHtml(target.file) + '"')) {
         doors += btnG('reveal', 'Reveal ' + baseName(target.file), ' data-path="' + escapeHtml(target.file) + '"');

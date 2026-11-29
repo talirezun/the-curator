@@ -3347,8 +3347,11 @@ function wireListeners() {
   // The way out of a retired build model. There is exactly one control for it
   // and it lives on Settings → Providers & keys; this view points at it rather
   // than growing a second picker, for the same reason chat does not have one.
-  document.getElementById('ing-model-gone-settings')?.addEventListener('click', () => navigate('settings'));
-  document.getElementById('ing-queue-model-gone-settings')?.addEventListener('click', () => navigate('settings'));
+  // v4.6.0: the door names its tab, so it lands on AI model & keys (not on
+  // whichever Settings tab this device last showed).
+  const toModel = () => { requestSettingsSection('providers'); navigate('settings'); };
+  document.getElementById('ing-model-gone-settings')?.addEventListener('click', toModel);
+  document.getElementById('ing-queue-model-gone-settings')?.addEventListener('click', toModel);
   document.querySelectorAll('[data-ing-wiki-health]').forEach((btn) => btn.addEventListener('click', goToWikiHealth));
 
   // The main-pane settled line. "Show me" goes through `selectDomain` — the
@@ -3478,7 +3481,7 @@ function clearSingleRunLine() {
   state.singleKeyAttrs = '';
 }
 
-// Every run line's door ("Change model" / "Add one in Providers & keys") is
+// Every run line's door ("Change model" / "Add one in AI model & keys") is
 // ONE door: Settings › AI model & keys. Wired on #view-root — the shell's
 // stable container, which also holds this panel when the Domains page hosts it
 // — with the shell's two functions INJECTED (shared/ai-run.js's rule).

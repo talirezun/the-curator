@@ -2999,7 +2999,7 @@ console.log('\n§22  v3.67.0 — the run line on Ingest');
     await sb.refreshSingleEstimate(1);
     ok(/ disabled aria-disabled="true" aria-describedby="ing-runline"/.test(sb.getState().singleKeyAttrs),
       '§22b no key → the kit\'s disabled attributes, described by the line');
-    ok(textOf(sb.getState().singleRunLineHtml).startsWith('Needs an AI provider key · Add one in Providers & keys'),
+    ok(textOf(sb.getState().singleRunLineHtml).startsWith('Needs an AI provider key · Add one in AI model & keys'),
       '§22b …and the no-key line with its door');
   }
   {
@@ -3068,7 +3068,7 @@ console.log('\n§22  v3.67.0 — the run line on Ingest');
       singleKeyAttrs: aiRun.aiActionDisabledAttrs(NO_KEY, 'ing-runline') });
     ok(/id="ing-submit-btn" disabled aria-disabled="true" aria-describedby="ing-runline"/.test(noKey),
       '§22f NO KEY: the Ingest button is still there — DISABLED, never hidden — described by the line');
-    ok(textOf(noKey).includes('Needs an AI provider key · Add one in Providers & keys'), '§22f …which says why and opens Providers & keys');
+    ok(textOf(noKey).includes('Needs an AI provider key · Add one in AI model & keys'), '§22f …which says why and opens Providers & keys');
     eq((noKey.match(/id="ing-submit-btn"[^>]*/)[0].match(/ disabled/g) || []).length, 1, '§22f …with one `disabled`, never two');
     const running = form({ ...base, submitting: true, singleRunLineHtml: lineHtml, singleKeyAttrs: '' });
     ok(!/class="ai-run"/.test(running), '§22g while the ingest runs, the before-line is gone (the ring owns the right-hand cell)');

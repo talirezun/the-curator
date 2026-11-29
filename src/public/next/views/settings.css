@@ -3053,6 +3053,13 @@
 .stg-panel:focus { outline: none; }
 .stg-anchor { display: block; scroll-margin-top: var(--space-12); }
 .stg-anchor:focus { outline: none; }
+/* An anchor wrapper (a door's landing: #stg-keys, #stg-model, #stg-limits)
+   keeps the page's block rhythm: shell.css's sibling gap between two blocks
+   cannot see through the wrapper, so the same --space-12 is said here, on
+   the wrapper, only where a block sits on either side of it. */
+.stg-panel > .stg-anchor + .settings-block,
+.stg-panel > .settings-block + .stg-anchor,
+.stg-panel > .stg-anchor + .stg-anchor { margin-top: var(--space-12); }
 .stg-lede {
   display: flex;
   align-items: baseline;

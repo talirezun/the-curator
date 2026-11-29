@@ -87,7 +87,7 @@ eq(text(renderRunsOn({ ...priced, medianLatencyMs: 382000 })).includes('about 6 
 ok(!/about/.test(text(renderRunsOn({ ...priced, medianLatencyMs: 400 }))), 'a sub-second latency says nothing');
 
 const noKey = { job: 'reading-plan', jobLabel: 'Suggest a reading plan', needsKey: true };
-eq(text(renderRunsOn(noKey)), 'Needs an AI provider key · Add one in Providers & keys', 'no key');
+eq(text(renderRunsOn(noKey)), 'Needs an AI provider key · Add one in AI model & keys', 'no key');
 
 const spent = { provider: 'gemini', providerLabel: 'Gemini', model: 'gemini-2.5-flash-lite', modelLabel: 'Gemini 2.5 Flash Lite',
   inputTokens: 5812, outputTokens: 640, cachedReadTokens: 0, cacheWriteTokens: 0, calls: 1, usd: 0.0008, estimated: false, fallbackFrom: null };
@@ -232,7 +232,7 @@ section('7. The join: real describeRun / spentFromUsage objects render');
   try {
     writeFileSync(path.join(TMP, '.curator-config.json'), JSON.stringify({}));
     eq(text(renderRunsOn(describeRun({ job: 'reading-plan', inputChars: 24000 }))),
-      'Needs an AI provider key · Add one in Providers & keys', 'a real no-key describeRun renders the no-key line');
+      'Needs an AI provider key · Add one in AI model & keys', 'a real no-key describeRun renders the no-key line');
     writeFileSync(path.join(TMP, '.curator-config.json'), JSON.stringify({ geminiApiKey: 'zz-dummy-not-real', activeProvider: 'gemini' }));
     const r = describeRun({ job: 'reading-plan', inputChars: 24000, outputTokensLow: 400, outputTokensHigh: 900 });
     const line = text(renderRunsOn(r));

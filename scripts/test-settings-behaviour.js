@@ -182,13 +182,28 @@ section('§C every door lands, in both modes');
 // ═══════════════════════════════════════════════════════════════════════════
 for (const [door, tab, el] of [['general', 'general', null], ['updates', 'general', 'block-updates'], ['providers', 'providers', null],
   ['health', 'providers', 'stg-limits'], ['storage', 'storage', null], ['github-token', 'storage', 'stg-gh-token'],
-  ['mcp', 'mcp', null], ['agents', 'mcp', null], ['trash', 'trash', null], ['bogus', 'general', null]]) {
+  ['mcp', 'mcp', null], ['agents', 'mcp', null], ['trash', 'trash', null], ['bogus', 'general', null],
+  ['model', 'providers', 'stg-model'], ['keys', 'providers', 'stg-keys'], ['limits', 'providers', 'stg-limits'],
+  ['ai', 'providers', null], ['folder', 'storage', null], ['constructor', 'general', null]]) {
   for (const pro of [false, true]) {
     answers();
     await setPro(pro);
     const html = await mount({ section: door });
     ok(selectedTab(html) === tab && (!el || html.includes('id="' + el + '"')),
       'door "' + door + '" (' + (pro ? 'Pro' : 'Simple') + ') → ' + tab + (el ? ', #' + el + ' on screen' : ''), selectedTab(html));
+  }
+}
+// Every alias the model declares, read from the model itself: its anchor is
+// an element the REAL page draws on that tab, in both modes (a door whose
+// anchor is missing lands at the top of the tab, silently).
+for (const name of Object.keys(M.SECTION_ALIASES)) {
+  const a = M.SECTION_ALIASES[name];
+  for (const pro of [false, true]) {
+    answers();
+    await setPro(pro);
+    const html = await mount({ section: name });
+    ok(selectedTab(html) === a.tab && (!a.anchor || html.includes('id="' + a.anchor + '"')),
+      'alias "' + name + '" (' + (pro ? 'Pro' : 'Simple') + ') → ' + a.tab + (a.anchor ? ' › #' + a.anchor + ' drawn' : ''));
   }
 }
 {
@@ -282,6 +297,54 @@ section('§G P5-D12: Projects says the server\'s Simple twin while Pro is off');
   ok(fixSpec({ kind: 'settings', label: 'Open Settings › Agents' }, null, null, false).label === 'Open Settings › Agents', 'the settings door says Agents (P5-D3)');
   const old = toFixNotices({ tools: [], toFix: [{ kind: 'x', text: 'An older server line.', detail: 'Its detail.' }] }, false)[0];
   ok(old.title === 'An older server line.', 'an older server with no twin: its own words are said');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§H the GitHub read token on Knowledge folder: in Simple, as the orchestrator approved');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const saved = { '/api/config/github-read-token': { ok: true, present: true, last4: '7c2e', kind: 'fine-grained' } };
+  const none = { '/api/config/github-read-token': { ok: true, present: false, last4: null, kind: null } };
+  const sS = panelOf(await paint('storage', false, null, saved));
+  const sP = panelOf(await paint('storage', true, null, saved));
+  ok(/A GitHub read-only token is saved\./.test(words(sS)) && /A GitHub read-only token is saved\./.test(words(sP)), 'saved: said in a sentence, in both modes');
+  ok(/id="gh-token-edit"[^>]*>Replace token</.test(sS) && /id="gh-token-test"/.test(sS) && /id="gh-token-disconnect"/.test(sS),
+    'Simple: Replace token, Test and Disconnect (every token task finishes in Simple)');
+  ok(!/ends in/.test(words(sS)) && /ends in …7c2e · fine-grained/.test(words(sP)), 'the token\'s detail line (ends in …, its kind) is Pro\'s', words(sS).slice(0, 300));
+  const nS = panelOf(await paint('storage', false, null, none));
+  ok(/No GitHub read-only token\./.test(words(nS)) && /id="gh-token-edit"[^>]*>Add token</.test(nS) && !/id="gh-token-test"/.test(nS),
+    'not saved: the sentence and Add token (nothing to test yet)');
+  const okTest = panelOf(await paint('storage', false, (st) => { st.ghTokenTest = { ok: true, repo: 'owner/repo', ref: 'main', sha: 'abcdef1234' }; }, saved));
+  ok(/Token reads this repository/.test(words(okTest)) && !/kit-notice-attention/.test(okTest), 'a passing test: its result in Simple, and no needs-you notice');
+  const classic = { '/api/config/github-read-token': { ok: true, present: true, last4: '9f9f', kind: 'classic' } };
+  ok(/This is a classic token/.test(words(panelOf(await paint('storage', false, null, classic)))), 'a classic token\'s caution is a warning: said in Simple');
+  // The Projects Documents door asks for "storage" today (views/memory.js is
+  // nav-v451's; a request to ask for "github-token" is on file): the row is on
+  // that tab in BOTH modes, and the named door lands on it.
+  for (const pro of [false, true]) {
+    answers(saved);
+    await setPro(pro);
+    const h = await mount({ section: 'storage' });
+    ok(/id="stg-gh-token"/.test(h) && /data-gh-token-row/.test(h), (pro ? 'Pro' : 'Simple') + ': Projects\' "Add one in Settings" door (storage) shows the token row');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§I an install outcome (a Pro task) is said as a toast, so it survives Pro off');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const apply = (ok) => ({ '/api/mcp/install/apply': ok
+    ? { ok: true, results: [{ tool: 'claude-desktop', ok: true, backup: '~/x.bak' }] }
+    : (() => jsonErr()) });
+  const jsonErr = () => ({ ok: false, status: 409, json: async () => ({ ok: false, code: 'stale', message: 'The file changed since the preview.' }), text: async () => '', headers: { get: () => 'application/json' } });
+  for (const good of [true, false]) {
+    await paint('mcp', true, (st) => { st.mcpInstall.plan = { token: 'plan-1', action: 'install', items: [{ tool: 'claude-desktop' }] }; st.stgInstallToast = undefined; }, apply(good));
+    await T.applyInstall();
+    await settle(10);
+    const t = T.state.stgInstallToast;
+    ok(t && (good ? (t.tone === 'success' && /^Set up for 1 agent$/.test(t.title) && /backup/.test(t.lines[0])) : (t.tone === 'attention' && /Nothing was changed/.test(t.title) && /changed since the preview/.test(t.lines[0]))),
+      (good ? 'an Apply that worked' : 'an Apply that was refused') + ': its outcome is said as a toast (not only in Pro\'s install surface)', JSON.stringify(t));
+  }
 }
 
 world.teardown && world.teardown();

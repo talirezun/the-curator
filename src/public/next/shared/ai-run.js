@@ -6,7 +6,7 @@
 // action (or action group) it describes:
 //
 //   before   Runs on Flash Lite 2.5 · ≈6k tokens · ≈$0.0011 · Change model
-//   no key   Needs an AI provider key · Add one in Providers & keys
+//   no key   Needs an AI provider key · Add one in AI model & keys
 //   after    Ran on Flash Lite 2.5 · 5,812 in / 640 out · $0.0008
 //
 // It renders what src/brain/ai-run.js produced — `describeRun()` (a route's
@@ -21,7 +21,7 @@
 // · Figures are mono and tabular. The line has NO tone colour: a price is a
 //   fact, not a warning. A budget over-run keeps its own loud line elsewhere.
 // · Never behind a chevron (v3.16.1): hosts render it unfolded.
-// · The door — "Change model" / "Add one in Providers & keys" — is ONE door,
+// · The door — "Change model" / "Add one in AI model & keys" — is ONE door,
 //   Settings › Providers & keys. It is omitted inside Settings itself. It is
 //   wired by `wireAiRunDoors` with the shell's functions INJECTED, never
 //   imported: app.js touches `document` at import time, and a module that
@@ -117,7 +117,7 @@ export function renderRunsOn(runsOn, opts) {
   if (!runsOn || typeof runsOn !== 'object') return '';
   if (runsOn.needsKey === true) {
     return wrap('<span class="ai-run-lead">Needs an AI provider key</span>'
-      + (o.inSettings ? '' : SEP + door('Add one in Providers & keys')), o.id, o.extraLine);
+      + (o.inSettings ? '' : SEP + door('Add one in AI model & keys')), o.id, o.extraLine);
   }
   if (!runsOn.model && !runsOn.modelLabel) return '';
 

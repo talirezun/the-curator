@@ -291,6 +291,28 @@ try {
     step('the folder sentence and the GitHub token row are in Simple', /\d+ domains? · [\d,]+ pages?/.test(await text()) && /GitHub read-only token/.test(await text()));
   }
 
+  // ── 6b. The GitHub read token, start to finish in Simple ─────────────────
+  // A synthetic token (composed at run time, so no credential-shaped literal
+  // sits in the repository), saved to the ISOLATED config only.
+  {
+    step('Simple: "No GitHub read-only token." in a sentence, with Add token', /No GitHub read-only token\./.test(await text()) && await page.evaluate(() => !!document.getElementById('gh-token-edit')));
+    await press('#gh-token-edit');
+    await until('the token field', () => !!document.getElementById('gh-token-input'));
+    step('Add token opens the field, focused', await page.evaluate(() => document.activeElement && document.activeElement.id === 'gh-token-input'), await activeId());
+    await typeText('github' + '_pat_' + 'E2EFAKE0'.repeat(4));
+    await press('#gh-token-save');
+    await until('saved', () => /A GitHub read-only token is saved\./.test(document.getElementById('view-root').innerText), null, 10000);
+    step('a token saved in Simple: the sentence says so, Test is offered, no "ends in" detail line', !/ends in/.test(await text()) && await page.evaluate(() => !!document.getElementById('gh-token-test')));
+    step('…focus not on <body>', await notBody(), await activeId());
+    await shot('simple-storage-github-token');
+    await pressPro();
+    step('Pro adds the token\'s detail line (ends in …)', /ends in …/.test(await text()));
+    await pressPro();
+    await press('#gh-token-disconnect');
+    await until('disconnected', () => /No GitHub read-only token\./.test(document.getElementById('view-root').innerText), null, 10000);
+    step('Disconnect in Simple: back to "No GitHub read-only token.", focus not on <body>', await notBody(), await activeId());
+  }
+
   // ── 7. Trash: restore, and Delete forever with the typed name ───────────
   await pressTab('trash');
   {
@@ -333,7 +355,8 @@ try {
     };
     await door('updates');
     step('the "updates" door lands on General with Software update in view', await selected() === 'general'
-      && await page.evaluate(() => { const r = document.getElementById('block-updates').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }));
+      && await page.evaluate(() => { const r = document.getElementById('block-updates').getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }),
+      await page.evaluate(() => JSON.stringify(document.getElementById('block-updates').getBoundingClientRect())));
     await door('health');
     step('Health\'s door ("health") lands on AI model & keys › Spending limits, in view', await selected() === 'providers'
       && await page.evaluate(() => { const r = document.getElementById('stg-limits').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }));

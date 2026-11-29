@@ -43,7 +43,8 @@ export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
  * view (null = the top of the tab).
  *
  *   general · updates                  → General (updates: the Software update row)
- *   providers · ai · model · keys      → AI model & keys
+ *   providers · ai                     → AI model & keys
+ *   model · keys                       → AI model & keys › Your AI model (#stg-model) · Providers (#stg-keys)
  *   health · limits                    → AI model & keys › Spending limits (P5-D2)
  *   storage · folder                   → Knowledge folder
  *   github-token                       → Knowledge folder › the GitHub read token row
@@ -57,8 +58,8 @@ export const SECTION_ALIASES = Object.freeze(Object.assign(Object.create(null), 
   updates: Object.freeze({ tab: 'general', anchor: 'block-updates' }),
   providers: Object.freeze({ tab: 'providers', anchor: null }),
   ai: Object.freeze({ tab: 'providers', anchor: null }),
-  model: Object.freeze({ tab: 'providers', anchor: 'settings-block-build' }),
-  keys: Object.freeze({ tab: 'providers', anchor: 'settings-block-connect' }),
+  model: Object.freeze({ tab: 'providers', anchor: 'stg-model' }),
+  keys: Object.freeze({ tab: 'providers', anchor: 'stg-keys' }),
   health: Object.freeze({ tab: 'providers', anchor: 'stg-limits' }),
   limits: Object.freeze({ tab: 'providers', anchor: 'stg-limits' }),
   storage: Object.freeze({ tab: 'storage', anchor: null }),

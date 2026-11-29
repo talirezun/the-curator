@@ -12341,7 +12341,7 @@ try { blockStart();
     ok('NO KEY: the AI button is DISABLED — never hidden — and described by the no-key line',
       /id="mem-plan-ai" disabled aria-disabled="true" aria-describedby="mem-plan-runs">✨ Suggest with AI/.test(nk), nk.slice(0, 2500));
     ok('...the line and its door to Providers & keys',
-      /Needs an AI provider key/.test(nk) && /data-ai-run-door="providers">Add one in Providers &amp; keys/.test(nk));
+      /Needs an AI provider key/.test(nk) && /data-ai-run-door="providers">Add one in AI model &amp; keys/.test(nk));
     ok('...and the FREE arm still works', /id="mem-plan-free">Suggest \(free\)/.test(nk));
     const wait = makeRenderers(planSt({})).renderFoundations(planSt({}).projectRead);
     ok('before the estimate lands the AI arm waits — a run is never offered without its cost',
