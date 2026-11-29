@@ -276,8 +276,13 @@ try {
   await delay(700);
   step('375 px, Simple: no sideways scroll', await noSideways());
   await shot('simple-invite-helper-375');
+  // The domain list is a drawer at 375 px: switch at desktop width, then narrow.
+  await page.setViewport(1440, 1000, 1);
+  await delay(400);
   await openDomain('early-computing');
   await openSharedTab();
+  await page.setViewport(375, 812, 1);
+  await delay(700);
   step('375 px, Simple, Lab Notes: no sideways scroll', await noSideways());
   await shot('simple-admin-375');
   await setProServer(A.origin, true);
@@ -335,11 +340,13 @@ try {
   }
   a = await active();
   step('closing the wizard: focus returns to the page, never body', a && !a.body, JSON.stringify(a));
-  await press('#dm-more');
-  await until('the menu', () => !!document.querySelector('[role="listbox"]'), null, 5000);
-  await press('[role="option"][data-lb-value="start-shared"]');
+  // The tab is drawn now (Join opened it), so "···" no longer repeats Join /
+  // Start: Start is the tab's own quiet second action in Simple.
+  await until('the empty tab', () => !!document.getElementById('sbp-start'), null, 10000);
+  await press('#sbp-start');
   await until('the create wizard', () => !!document.querySelector('[role="dialog"]') && /Set up a new Shared Brain/.test(document.querySelector('[role="dialog"]').innerText), null, 15000);
-  step('"···" › Start a new Shared Brain…: the create wizard opens in place (the owner\'s case, B-SB1)', true);
+  step('Start a new Shared Brain… (the tab, Simple): the create wizard opens in place over Notes (the owner\'s case, B-SB1)',
+    await page.evaluate(() => /Set up a new Shared Brain/.test(document.querySelector('[role="dialog"]').innerText) && document.querySelector('.kit-op-title').textContent === 'Notes'));
   await shot('simple-start-in-place-1440');
   const stubB = readFileSync(B.stubLog, 'utf8');
   step('second world: no provider or GitHub call left the machine', !/"blocked"/.test(stubB));

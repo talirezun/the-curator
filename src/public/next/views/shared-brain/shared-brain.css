@@ -46,7 +46,7 @@
 .sbp-item + .sbp-item { border-top: 1px solid var(--border-subtle); }
 /* Under a row: its one wrapping line (the cost, the consequence), then what
    it opened — a confirm, an outcome, a panel — all on the row's own inset. */
-.sbp-rowline { margin: 0 var(--space-8) var(--space-6); }
+.sbp-line.sbp-rowline { margin: 0 var(--space-8) var(--space-6); }
 .sbp-under { display: flex; flex-direction: column; gap: var(--space-5); margin: 0 var(--space-8) var(--space-6); min-width: 0; }
 .sbp-under:empty { display: none; }
 .sbp-frame {
@@ -164,5 +164,5 @@
   .sbp-id-repo { margin-left: 0; flex-basis: 100%; }
   .sbp-step { gap: var(--space-5); padding: var(--space-6); flex-wrap: wrap; }
   .sbp-step > .btn { margin-left: calc(28px + var(--space-5)); }
-  .sbp-rowline, .sbp-under { margin: 0 var(--space-6) var(--space-6); }
+  .sbp-line.sbp-rowline, .sbp-under { margin: 0 var(--space-6) var(--space-6); }
 }
