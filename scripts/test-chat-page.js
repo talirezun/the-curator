@@ -162,8 +162,8 @@ section('§1 the page\'s words (views/chat/model.js)');
   ok(rows[1].what === 'Catalogue of titles · cut at its budget' && rows[1].ofBudget === '75% of 12,000', 'catalogue: % of the 12,000 budget, and a cut said', JSON.stringify(rows[1]));
   ok(M.readRows(null) === null && M.readRows({ intent: 'x' }) === null, 'an answer with no record has no rows (nothing invented)');
   ok(M.budgetPercent(1, 60000) === 1 && M.budgetPercent(0, 60000) === 0, 'a non-zero part is never "0%"');
-  ok(/^Read 19 pages\. A page that matched this question better than one of those did not fit the reading budget, so this answer was written without it\.$/.test(M.readLimitedSentence({ budgetLimited: true, budgetNotable: true, pages: 19 })),
-    'the budget sentence names the pages read and says what the budget cost (audit M2)', M.readLimitedSentence({ budgetLimited: true, budgetNotable: true, pages: 19 }));
+  ok(/^Read 19 pages\. A page that matched this question better than one of those did not fit the reading budget, so this answer was written without it\.$/.test(M.readLimitedSentence({ budgetLimited: true, budgetNotable: true, budgetNotableReason: 'outranked', pages: 19 })),
+    'the budget sentence names the pages read and says what the budget cost (audit M2)', M.readLimitedSentence({ budgetLimited: true, budgetNotable: true, budgetNotableReason: 'outranked', pages: 19 }));
   ok(M.readLimitedSentence({ budgetLimited: false, pages: 3 }) === '', '…and is silent when everything fit');
   ok(M.readLimitedSentence({ budgetLimited: true, budgetNotable: false, pages: 19 }) === '', '★ …and when only lower-ranked pages were left out (audit M2: no notice on nearly every answer)');
   const s = M.proHeadSentence({ questions: 2, answers: 2, lastRead: { pages: 23 }, conversationId: 'a41f9e', project: 'my-app', startedAge: 'started 5 min ago', tokensText: '≈2.1k' });
@@ -211,7 +211,7 @@ const COMPILE_OUT = new Function('escapeHtml', 'formatUsdHonest', 'renderSpent',
 const TRUNC_NOTE = '\n\n_[⚠ This answer was cut off because it reached the response length limit (16384 tokens). Ask a more specific or narrower question to see the rest.]_';
 const USAGE = { inputTokens: 14280, outputTokens: 310, cachedReadTokens: 9900, cacheWriteTokens: 0 };
 const PRICED = { free: false, inPerM: 0.3, outPerM: 2.5, costUsd: 0.0021, at: '2026-11-28T10:00:00.000Z' };
-const READ = { intent: 'synthesis', pages: 19, pageChars: 58628, pageBudget: 60000, maxPages: 50, digests: 0, budgetLimited: true, budgetNotable: true, cataloguePages: 80, catalogueChars: 2539, catalogueBudget: 12000, catalogueCut: false };
+const READ = { intent: 'synthesis', pages: 19, pageChars: 58628, pageBudget: 60000, maxPages: 50, digests: 0, budgetLimited: true, budgetNotable: true, budgetNotableReason: 'outranked', cataloguePages: 80, catalogueChars: 2539, catalogueBudget: 12000, catalogueCut: false };
 const ANSWER = 'Two machines [source: entities/analytical-engine.md] and [source: concepts/punched-card.md].';
 const FIXTURE = [
   { role: 'user', content: 'How did it read its program?' },

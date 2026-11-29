@@ -1278,8 +1278,10 @@ of the guard.
   (60,000 / 50 / 12,000). `budgetLimited` is the raw fact that some matching
   page did not fit; `budgetNotable` (v4.5.0 fix round) is true only when a
   page left out strictly outranked a page that was read, was the best match,
-  or is a pivot (the entity the question names) — the app's both-modes notice
-  keys on it, Pro's table shows the raw fact. `historyMessages` /
+  or is a pivot (the entity the question names, or a summary that entity
+  links) — the app's both-modes notice keys on it, Pro's table shows the raw
+  fact. `budgetNotableReason` (v4.5.0, appended last) says which: `pivot`,
+  `best`, `outranked` or `other`, and is `null` when `budgetNotable` is false. `historyMessages` /
   `historyChars` are the conversation sent with the question and
   `projectChars` the pinned project's block, as sent.
 - `elapsedMs` (v4.5.0) is how long the model call took, in milliseconds.

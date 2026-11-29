@@ -1782,6 +1782,16 @@ async function loadDomainsList(token) {
         // that function renders on its own, which would paint the card once
         // without the form and again with it.
         state.projectLc = freshProjectLifecycle('create');
+        // The form lives on the Projects tab (v4.4.0's tabs), so the arrival
+        // opens that tab, as the "···" menu's New project does
+        // (onDomainMenu): with another tab shown the form sat in a hidden
+        // panel and focus stayed on <body> (v4.5.0 final round; the v4.4.0
+        // e2e-projects "+ New project" step).
+        if (!state.openedTabs) state.openedTabs = {};
+        const opened = state.openedTabs[state.activeSlug] || (state.openedTabs[state.activeSlug] = []);
+        if (!opened.includes('projects')) opened.push('projects');
+        state.tab = 'projects';
+        rememberDomainTab('projects');
       }
       state.loaded = true;
       // Measured: the domain card painted at ~15 ms and the health panel's

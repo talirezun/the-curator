@@ -839,12 +839,24 @@ function withBudgetNotable(result, candidates, rankedPrefix) {
   let lowest = Infinity;
   for (const e of result.selected) if (!e.priority && e.score < lowest) lowest = e.score;
   let notable = rankedPrefix === 0 && candidates.some((c) => !loaded.has(c.page.path));
+  let pivot = false;
+  let outranked = false;
   for (const c of candidates) {
-    if (notable) break;
     if (loaded.has(c.page.path)) continue;
-    if (c.priority === true || c.score > lowest) notable = true;
+    if (c.priority === true) pivot = true;
+    else if (c.score > lowest) outranked = true;
   }
+  if (pivot || outranked) notable = true;
   result.budgetNotable = notable;
+  // WHY it is notable (v4.5.0 final round), so the notice says what is true:
+  // 'pivot' (a page about the entity the question names, or a summary it
+  // links, was left out), 'best' (the best match itself was left out),
+  // 'outranked' (a left-out page strictly outranked a page that was read),
+  // or 'other' (the best match got in only in part and a page was left out).
+  result.budgetNotableReason = !notable ? null
+    : pivot ? 'pivot'
+    : candidates.length > 0 && !loaded.has(candidates[0].page.path) ? 'best'
+    : outranked ? 'outranked' : 'other';
   return result;
 }
 
@@ -1563,7 +1575,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   const intent = detectQueryIntent(userMessage);  // base on current message, not history
   const summaryToEntities = buildSummaryToEntitiesIndex(pages);
 
-  const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable } =
+  const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable, budgetNotableReason } =
     selectRelevantPages(pages, queryContext);
 
   const wikiContext = selected
@@ -1588,6 +1600,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
       digests: selected.filter(s => s.digest).length,
       budgetLimited: budgetLimited === true,
       budgetNotable: budgetNotable === true,
+      budgetNotableReason,
       cataloguePages: catLines.length - (catMore ? 1 : 0),
       catalogueChars: catalogue.length,
       catalogueCut: catMore,
@@ -2229,6 +2242,7 @@ function buildReadRecord(r) {
     catalogueBudget: CATALOGUE_BUDGET_CHARS,
   });
 }
+export const BUDGET_NOTABLE_REASONS = Object.freeze(['pivot', 'best', 'outranked', 'other']);
 export function normalizeReadRecord(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
   const n = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
@@ -2253,11 +2267,20 @@ export function normalizeReadRecord(r) {
     historyMessages: n(r.historyMessages),
     historyChars: n(r.historyChars),
     projectChars: n(r.projectChars),
+    // v4.5.0 final round, appended LAST: why the notice is due (see
+    // withBudgetNotable), or null — never without budgetNotable.
+    budgetNotableReason: r.budgetNotable === true && BUDGET_NOTABLE_REASONS.includes(r.budgetNotableReason) ? r.budgetNotableReason : null,
   };
   if (out.intent === null || out.pages === null || out.pageChars === null || !out.pageBudget
     || out.cataloguePages === null || out.catalogueChars === null || !out.catalogueBudget) return null;
+  NORMALIZED_READS.add(out);
   return out;
 }
+// Every record normalizeReadRecord made (v4.5.0 final round), so a test can
+// prove the reply carries a record it made, never the raw object it was
+// handed. A WeakSet: it holds nothing alive and changes no record.
+const NORMALIZED_READS = new WeakSet();
+const isNormalizedReadRecord = (r) => !!r && typeof r === 'object' && NORMALIZED_READS.has(r);
 
 /** The `{path: title}` map as it is allowed to be recorded, or null. Own
  *  properties only, string values only, empty ⇒ null. */
@@ -2785,4 +2808,4 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
 }
 
 // Exported for tests (v3.0.1-beta.11+)
-export const __testing = { buildReadRecord, normalizeReadRecord, buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };
+export const __testing = { buildReadRecord, normalizeReadRecord, isNormalizedReadRecord, buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };

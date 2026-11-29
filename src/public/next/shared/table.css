@@ -97,21 +97,25 @@
   .kit-table .kit-tr:last-child { border-bottom: 0; }
   .kit-table .kit-td {
     display: flex;
-    /* A long label beside a long value wraps the value under it rather than
-       pushing the card past the column (v4.5.0 fix round: Chat's "What was
-       read for this answer" beside "Conversation so far · 4 earlier
-       messages" scrolled a 375 px window sideways by 15 px). */
-    flex-wrap: wrap;
     justify-content: space-between;
-    gap: var(--space-2) var(--space-6);
+    gap: var(--space-6);
     padding: var(--space-2) var(--space-6);
     border-bottom: 0;
     text-align: right;
+    /* A long label beside a long value never pushes the card past the
+       column (v4.5.0 fix round: Chat's "What was read for this answer"
+       beside "Conversation so far · 4 earlier messages" scrolled a 375 px
+       window sideways by 15 px). The value stays BESIDE its label and
+       right-aligned, wrapping in its own column as before; a word may break
+       rather than overflow, and a label wider than half the card wraps in
+       its half (v4.5.0 final round: wrapping the value under the label left
+       it left-aligned and made Projects' cards taller). */
     overflow-wrap: anywhere;
   }
   .kit-table .kit-td::before {
     content: attr(data-label);
     flex: none;
+    max-width: 50%;
     color: var(--text-3);
     font-size: var(--text-sm);
     text-align: left;

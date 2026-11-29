@@ -341,6 +341,25 @@ try {
   for (const id of ['now', 'agents', 'history', 'budget', 'computers']) {
     await tab(id);
     step('375 px, Pro › ' + id + ': no sideways scroll (tables stack)', await noSideways());
+    // v4.5.0 final round: a stacked card's value stays BESIDE its label and
+    // right-aligned, wrapping in its own column (shared/table.css). Wrapping
+    // the value UNDER the label left it left-aligned ("set up on each
+    // computer") and made Projects' cards taller.
+    {
+      const bad = await page.evaluate((pid) => {
+        const out = [];
+        for (const td of document.querySelectorAll('[data-prj-panel="' + pid + '"] .kit-table .kit-td')) {
+          if (getComputedStyle(td).display !== 'flex' || !td.textContent.trim()) continue;
+          const rg = document.createRange(); rg.selectNodeContents(td); const rects = [...rg.getClientRects()].filter((x) => x.width > 0);
+          if (!rects.length) continue;
+          const tr = td.getBoundingClientRect(); const cs = getComputedStyle(td);
+          const right = Math.max(...rects.map((x) => x.right)); const top = Math.min(...rects.map((x) => x.top));
+          if (tr.right - parseFloat(cs.paddingRight) - right > 4 || top - tr.top - parseFloat(cs.paddingTop) > 4) out.push(td.getAttribute('data-label') + ': ' + td.textContent.trim().slice(0, 40));
+        }
+        return out;
+      }, id);
+      step('375 px, Pro › ' + id + ': every stacked value sits beside its label, right-aligned', bad.length === 0, bad.join(' | '));
+    }
     if (id === 'history') {
       step('375 px: a table caption is a line of its own (review item 11)', await page.evaluate(() => {
         const c = document.querySelector('[data-prj-panel="history"] .kit-table-caption'); const w = c && c.closest('.kit-table-wrap');

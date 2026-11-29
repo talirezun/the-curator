@@ -86,6 +86,9 @@ export function formatUsdHonest(n) {
  */
 export function formatUsdTypical(n) {
   if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return null;
+  // Round to micro-dollars first (v4.5.0 final round): a float sum such as
+  // 0.0024999999999999996 is $0.0025 and must read "$0.003", not "$0.002".
+  n = Math.round(n * 1e6) / 1e6;
   if (n === 0) return '$0.00';
   if (n < 0.0001) return '< $0.0001';
   if (n >= 1) return '$' + n.toFixed(2);

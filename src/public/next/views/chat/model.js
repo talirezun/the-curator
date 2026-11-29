@@ -198,9 +198,20 @@ export const READ_LIMITED_TITLE = 'A matching page did not fit this answer';
 export function readLimitedSentence(read) {
   if (!read || typeof read !== 'object' || read.budgetNotable !== true) return '';
   const n = typeof read.pages === 'number' && Number.isInteger(read.pages) && read.pages >= 0 ? read.pages : null;
-  return (n === null ? '' : 'Read ' + fmtCount(n) + ' page' + (n === 1 ? '' : 's') + '. ') +
-    'A page that matched this question better than ' + (n === 1 ? 'that one' : 'one of those') +
-    ' did not fit the reading budget, so this answer was written without it.';
+  // Nothing read: never "Read 0 pages … one of those" (v4.5.0 final round).
+  if (n === 0) return 'No matching page fit the reading budget, so this answer was written without reading any page.';
+  const head = n === null ? '' : 'Read ' + fmtCount(n) + ' page' + (n === 1 ? '' : 's') + '. ';
+  // Say WHY, as recorded (src/brain/chat.js withBudgetNotable): a pivot is
+  // the subject the question names, never "a page that matched better" (the
+  // pivot's summaries share one rank, so none outranked another).
+  const why = read.budgetNotableReason;
+  if (why === 'pivot') return head + 'A page about the subject you named did not fit the reading budget, so this answer was written without it.';
+  if (why === 'best') return head + 'The page that best matched this question did not fit the reading budget, so this answer was written without it.';
+  if (why === 'outranked') {
+    return head + 'A page that matched this question better than ' + (n === 1 ? 'that one' : 'one of those') +
+      ' did not fit the reading budget, so this answer was written without it.';
+  }
+  return head + 'A page that matched this question did not fit the reading budget, so this answer was written without it.';
 }
 
 /** "2 questions · 2 answers", "no answers yet" for none. */

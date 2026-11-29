@@ -232,7 +232,7 @@ section('§M2 the budget notice only when the budget cost this answer a page');
   ok(/some matches did not fit/.test(words(P.readTableHtml(recA, 0, true))), '★ Pro\'s table keeps the raw fact ("some matches did not fit")');
   const recB = {};
   BRAIN.buildPrompt('d', big, [], 'what is a retry storm', 'balanced', null, recB);
-  ok(/A matching page did not fit this answer/.test(words(P.readNoticeHtml(recB))) && /A page that matched this question better than one of those did not fit/.test(words(P.readNoticeHtml(recB))),
+  ok(/A matching page did not fit this answer/.test(words(P.readNoticeHtml(recB))) && recB.budgetNotableReason === 'best' && /The page that best matched this question did not fit/.test(words(P.readNoticeHtml(recB))),
     '★ a notable cut says so, truthfully (no "a narrower question reads the rest")', words(P.readNoticeHtml(recB)));
   ok(!/narrower question reads the rest/i.test(readFileSync(join(ROOT, 'src/public/next/views/chat/model.js'), 'utf8')), 'SOURCE: the untrue sentence is gone');
 

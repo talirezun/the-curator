@@ -546,7 +546,7 @@ The **From** filter above the conversation list (Pro) **filters the list** — i
 
 ## Settings says Flash Lite but chat used another model
 
-**Settings › Providers & keys › 3 · Chat** names the model a new chat **starts on** — but only until you pick a model in the composer's Model picker (Pro). The pick is remembered on this computer for every later chat until you pick another, and Settings shows it ("Now: Haiku 4.5 (your pick)"). In Simple the quiet line says so: "runs on Haiku 4.5, your pick". Every answer whose model differs from the one the quiet line names says "answered by ‹model›" on its foot line, in both modes and on a reopened conversation, and a fallback says "‹A› was not available — answered by ‹B›. You are billed for the model that answered." To go back, pick the start model again in the Model picker.
+**Settings › Providers & keys › 3 · Chat** names the model a new chat **starts on** — but only until you pick a model in the composer's Model picker (Pro). The pick is remembered on this computer for every later chat until you pick another, and Settings shows it ("Now: Haiku 4.5 (your pick)"). In Simple the quiet line says so: "runs on Haiku 4.5, your pick". In Simple, an answer whose model differs from the one the quiet line names says "answered by ‹model›" on its foot line, on a reopened conversation too (Pro names every answer's model there, without those words); a live fallback instead shows its notice: "‹A› was not available — answered by ‹B›. You are billed for the model that answered." To go back, pick the start model again in the Model picker.
 
 ## How do I change the chat model and answer length?
 
@@ -560,7 +560,7 @@ Turn on Pro. The composer then shows, beside the Domain picker, the **Project** 
 
 When an OpenRouter key puts hundreds of models within reach, the Model menu shows a working set — the model you are on, starred ones, recent ones, and measured ones — in catalogue order; a **browse** row opens the full catalogue with search and filters.
 
-**Ask again** (on every answer's foot line, both modes) asks that answer's question once more on a model you choose. Both answers stay in the thread, each naming its model and cost. Picking the model sends immediately and costs one ordinary chat message; the composer's own model stays as it was, so nothing is remembered from an Ask again.
+**Ask again** (on every answer's foot line, both modes) asks that answer's question once more on a model you choose. Both answers stay in the thread, each with its cost; in Pro each names its model, in Simple only an answer from a model other than the quiet line's. Picking the model sends immediately and costs one ordinary chat message; the composer's own model stays as it was, so nothing is remembered from an Ask again.
 
 The chat lane is sealed off from the rest of the app: ingest, Save to wiki and Health scans keep using the model set in Settings no matter what you pick here.
 

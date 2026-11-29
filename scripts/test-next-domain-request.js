@@ -172,6 +172,9 @@ async function loadProjects(slug) { calls.loadedProjects.push(slug); }
 async function loadKnowledgeBase() {}
 const PROJECT_BRIEF_TEMPLATE = 'TEMPLATE';
 function freshChooser() { return { ownership: null }; }
+// v4.5.0 final round: the New-project arrival opens the Projects tab and
+// remembers it (localStorage in the view). Inert here.
+function rememberDomainTab() {}
 `;
 
 let box;
