@@ -1356,6 +1356,16 @@
   .chat-composer-pickers { column-gap: 4px; }
   .chat-composer-pickers > .chat-model-lb-root .chat-pill-k { display: none; }
 }
+/* ── A NARROW ROW: Send gets its own line (v4.5.0 fix round) ─────────────
+   Pro's length control is a kit segmented (Short · Balanced · Long, about
+   200px) and it does not shrink. At 375px the row is ~235px, so the strip
+   beside Send was ~175px and the segmented ran UNDER Send: a press on the
+   right of "Long" sent the message. Below 300px the strip takes the whole
+   row and Send wraps to the next line, at its right. */
+@container chatctl (max-width: 299px) {
+  .chat-composer-pickers { flex-basis: 100%; }
+  .chat-composer-controls > .chat-send-btn { margin-left: auto; }
+}
 /* .chat-cost-hint went with v4.5.0's quiet line (views/chat/page.js
    quietLineHtml, `.chp-quiet`). */
 

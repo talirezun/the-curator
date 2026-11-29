@@ -413,6 +413,31 @@ try {
         const m = document.querySelector('main.main') || document.scrollingElement;
         return 'main ' + m.scrollWidth + '/' + m.clientWidth + ', page ' + document.documentElement.scrollWidth + '/' + innerWidth;
       }));
+      // Nothing in the composer lies under another control: each one's left,
+      // centre and right hit-test to itself (v4.5.0 fix round: at 375 px the
+      // Short · Balanced · Long segmented ran under Send, so a press on the
+      // right of "Long" sent the message).
+      const covered = await page.evaluate(() => {
+        const bad = [];
+        const els = document.querySelectorAll('#chat-composer-pickers button, #chat-composer-pickers [role="radio"], #chat-send-btn');
+        for (const e of els) {
+          e.scrollIntoView({ block: 'nearest' });
+          const r = e.getBoundingClientRect();
+          if (!r.width) continue;
+          // a 3 × 3 grid at 20 / 50 / 80 %: an overlap can take one corner
+          // only, and a pill's own rounded corner is not a point of it
+          let hitBad = null;
+          for (const x of [0.2, 0.5, 0.8].map((f) => r.left + r.width * f)) {
+            for (const y of [0.2, 0.5, 0.8].map((f) => r.top + r.height * f)) {
+              const h = document.elementFromPoint(x, y);
+              if (!hitBad && (!h || !(h === e || e.contains(h)))) hitBad = h;
+            }
+          }
+          if (hitBad !== null) bad.push((e.textContent || e.id).trim().slice(0, 20) + ' under ' + (hitBad.id || hitBad.className));
+        }
+        return bad;
+      });
+      step((on ? 'Pro' : 'Simple') + ' 375 px ' + t + ': no composer control lies under another', covered.length === 0, covered.join(' | '));
       await toTop();
       await shot((on ? 'pro' : 'simple') + '-375-' + t);
     }
