@@ -274,7 +274,7 @@ section('16. No key → the three ✨ AI actions are disabled, never hidden (v3.
     '…each one DISABLED with the kit\'s attributes, described by the no-key line');
   ok(/<p class="ai-run" role="note" id="dm-quick-runs-on">/.test(html) && /Needs an AI provider key/.test(html),
     'the no-key run line sits under the bar, carrying the id the buttons point at');
-  ok(/data-ai-run-door="providers">Add one in AI model &amp; keys</.test(html),
+  ok(/data-ai-run-door="keys">Add one in AI model &amp; keys</.test(html),
     '…and its door is the shared one to Providers & keys');
   ok(!/dm-open-settings-btn|Open Settings/.test(html) && !/dm-open-settings-btn/.test(domainsSrc),
     'the old "Open Settings" door (which landed on General) is gone, from the markup AND the listeners');

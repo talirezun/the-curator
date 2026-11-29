@@ -87,7 +87,7 @@ section('§2 every door resolves (P5-D1: no door in the app breaks)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   const want = {
-    general: ['general', null], updates: ['general', 'block-updates'],
+    general: ['general', null], updates: ['general', 'stg-updates'],
     providers: ['providers', null], ai: ['providers', null], health: ['providers', 'stg-limits'], limits: ['providers', 'stg-limits'],
     storage: ['storage', null], folder: ['storage', null], 'github-token': ['storage', 'stg-gh-token'],
     mcp: ['mcp', null], agents: ['mcp', null], trash: ['trash', null],
@@ -246,7 +246,19 @@ section('§7 words that must be true');
   ok(M.folderSentence([{ pageCount: 1 }, { pageCount: null }]) === '2 domains', 'a domain whose count was not read: no page total (never a wrong one)');
   ok(M.folderSentence(null) === '', 'not read: nothing');
   ok(/is saved/.test(M.ghTokenSentence({ present: true })) && /No GitHub read-only token/.test(M.ghTokenSentence({ present: false })) && M.ghTokenSentence(null) === '', 'the token sentence: saved, not saved, not read');
-  ok(M.checkChipKind('ok') === 'ready' && M.checkChipKind('warn') === 'needs-you' && M.checkChipKind('fail') === 'error' && M.checkChipKind('info') === 'unknown', 'System check statuses in the closed chip vocabulary (D9)');
+  ok(M.checkChipKind('ok') === 'ready' && M.checkChipKind('warn') === 'needs-you' && M.checkChipKind('fail') === 'error' && M.checkChipKind('info') === null && M.checkChipKind('odd') === 'unknown', 'System check statuses in the closed chip vocabulary (D9); a reading (info) gets no chip (audit minor 4)');
+  // Screen review 3: the Software update row states where you are.
+  ok(M.updateStateLine({ version: '4.5.0' }).words === 'Not checked yet · running v4.5.0' && M.updateStateLine({ version: '4.5.0' }).kind === null,
+    'update row, before a check: "Not checked yet · running v4.5.0", no chip', JSON.stringify(M.updateStateLine({ version: '4.5.0' })));
+  const cur = M.updateStateLine({ version: '4.5.0', verdict: { kind: 'current' }, checkedAgo: '2 min ago' });
+  ok(cur.kind === 'ready' && cur.words === 'You’re up to date · running v4.5.0 · checked 2 min ago', 'update row, up to date: the mockup\'s line with a Ready chip', JSON.stringify(cur));
+  ok(M.updateStateLine({ version: '4.5.0', verdict: { kind: 'available', latest: '4.6.0' } }).kind === 'needs-you'
+    && /Update available — v4\.6\.0 · running v4\.5\.0/.test(M.updateStateLine({ version: '4.5.0', verdict: { kind: 'available', latest: '4.6.0' } }).words), 'update row, an update: needs you, both versions');
+  ok(M.updateStateLine({ version: '4.5.0', verdict: { kind: 'error' } }).kind === 'error' && M.updateStateLine({ checking: true }).kind === 'working', 'update row: a failed check is an error chip; a check in flight is Working');
+  {
+    const t = P.checksTableHtml([{ label: 'Installed version', status: 'info', detail: 'The Curator v4.6.0' }, { label: 'Git', status: 'ok', detail: 'git 2.47' }]);
+    ok(!/Unknown/.test(t) && /Ready/.test(t) && /—/.test(t), 'Pro\'s System check table: no "Unknown" chip beside a reading', t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300));
+  }
   ok(M.checksSimpleShows([{ status: 'ok' }, { status: 'warn' }, { status: 'fail' }, { status: 'info' }]).length === 2, 'Simple shows every check that failed or needs you');
   ok(M.installFactsLine({ form: 'Mac app', version: '4.5.0', onDisk: '4.5.0', updateStyle: 'download-installer' }) === 'Mac app · v4.5.0 on disk and running · updates from the releases page', 'the install\'s facts line');
   ok(M.simpleWarnWords('Its MCP entry needs attention: outdated.') === 'Its connection to The Curator needs attention: outdated.', 'an agent warning in the Simple words');

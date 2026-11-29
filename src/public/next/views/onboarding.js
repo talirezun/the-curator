@@ -1231,10 +1231,9 @@ function goToDomainsCreate() {
 // degradation contract where a renamed hook leaves the user on Settings
 // with the section list in front of them rather than throwing.
 //
-// The selector is the row views/settings.js renders from SETTINGS_SECTIONS
-// (`<button class="settings-nav-row" data-section="mcp">`). Queried by the
-// pair, not by the class alone, so a reordering of that array cannot make
-// this click a different section.
+// v4.6.0: the target is the Agents tab of the Settings page's tab strip,
+// by its id; the old sidebar row (a nav-row button with data-section="mcp")
+// went with the sidebar.
 function goToMcpBridge() {
   // v4.6.0: the Agents TAB of the one Settings page (shared/tabs.js id `stt-tab-mcp`).
   document.getElementById('stt-tab-mcp')?.click();

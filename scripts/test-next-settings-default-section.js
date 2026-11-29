@@ -202,57 +202,18 @@ ok(!actualOrder.includes('health'), 'Health & scan limits is not a tab of its ow
 ok(actualOrder.indexOf('trash') === actualOrder.length - 1,
   'Trash is last of all (v3.76.0) — visited after a delete, never to set anything');
 
-// EXECUTED, not scanned: the real renderSidebar, run against the real array,
-// must emit the rows in that order. renderSidebar is what a user sees; the
-// array is only its input, and a renderer that sorted or reversed it would
-// leave every assertion above green.
+// RETIRED BY NAME (v4.6.0 fix round, audit minor 10 — the sidebar body was
+// removed; Settings has had no sidebar since P5-D1 and the tabs are drawn
+// from SETTINGS_SECTIONS through the tab strip, pinned by
+// scripts/test-settings-page.js §1 and test-settings-behaviour.js §A):
+//   "Agents' hint on darwin: \"Whether your agents reach your knowledge\""
+//   "on win32: the same words, no \"this Mac\""
+//   "before the platform is known: the same words"
+//   "CONTROL: the rendered rail really was parsed — …"
+//   "EXECUTED: renderSidebar paints the rows in that order (…)"
+// What renderSidebar paints NOW is pinned in §5 below (an empty, hidden shell).
 const renderSidebarSrc = functionSource(settingsCode, 'renderSidebar');
 ok(renderSidebarSrc !== null, 'renderSidebar() is found in views/settings.js');
-let renderedIds = null;
-if (renderSidebarSrc) {
-  let captured = '';
-  // `lastSidebarHtml` is the module-level string renderSidebar compares
-  // against so an unchanged sidebar is not re-written (see render()'s "ONE
-  // PAINT, OR NONE"). Injected as a binding it can assign to, seeded null so
-  // this call is always the FIRST one and therefore always paints — an
-  // undefined binding would be a ReferenceError crash here rather than a
-  // failing assertion, which is the FN_NAMES shape this repo names.
-  // THE KIT'S THREE FUNCTIONS ARE INJECTED, AND THEY ARE THE REAL ONES
-  // (v3.65.0). `renderSidebar` now builds through shared/sidebar.js, and a
-  // module-level import is NOT visible inside a body lifted by
-  // `functionSource` — a free `renderSidebarRow` there is a ReferenceError,
-  // i.e. a suite that CRASHES instead of asserting. They are passed through
-  // the constructor rather than stubbed so what is executed below is the
-  // shipped component, exactly as it is on the screen.
-  const railFor = (platform) => {
-    const st = { section: 'general', version: null, mcpInstall: platform ? { status: { data: { platform } } } : null };
-    // v4.6.0: Settings draws NO sidebar (SETTINGS_HAS_NO_SIDEBAR, asserted
-    // true below). The rail's body is kept as the record of what it was, and
-    // these pins run it with the switch off so they keep it honest.
-    const fn = new Function(
-      'SETTINGS_SECTIONS', 'state', 'escapeHtml', 'setSidebar', 'lastSidebarHtml',
-      'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'machineWord', 'installPlatform', 'SETTINGS_HAS_NO_SIDEBAR',
-      renderSidebarSrc + '\nreturn renderSidebar;'
-    )(SETTINGS_SECTIONS, st, (x) => String(x), (html) => { captured = html; }, null,
-      renderSidebarHead, renderSidebarGroup, renderSidebarRow, machineWord, () => (st.mcpInstall ? st.mcpInstall.status.data.platform : ''), false);
-    fn(1);
-    return captured;
-  };
-  // v3.90.0 — the copy deck's rail hint, the same on every platform.
-  // v4.6.0: the Agents tab's hint (the old rail's row hint, kept in the array).
-  railFor('darwin');
-  ok(/Whether your agents reach your knowledge/.test(captured), 'Agents\' hint on darwin: "Whether your agents reach your knowledge"');
-  railFor('win32');
-  ok(/Whether your agents reach your knowledge/.test(captured) && !/this Mac/.test(captured), 'on win32: the same words, no "this Mac"');
-  railFor('');
-  ok(/Whether your agents reach your knowledge/.test(captured), 'before the platform is known: the same words');
-  railFor('darwin');
-  renderedIds = [...captured.matchAll(/data-section="([a-z]+)"/g)].map((m) => m[1]);
-}
-ok(renderedIds !== null && renderedIds.length === SETTINGS_SECTIONS.length,
-  `CONTROL: the rendered rail really was parsed — ${renderedIds ? renderedIds.length : 0} rows found, ${SETTINGS_SECTIONS.length} expected (an empty parse would pass the order check below by accident)`);
-ok(renderedIds !== null && JSON.stringify(renderedIds) === JSON.stringify(EXPECTED_ORDER),
-  `EXECUTED: renderSidebar paints the rows in that order (got ${renderedIds ? renderedIds.join(' -> ') : 'nothing'})`);
 
 // A REORDER MUST NOT ORPHAN A SECTION. renderMain dispatches by id with a
 // final `else`, so order cannot break it — but a row whose id no arm names
@@ -417,7 +378,9 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     if (label === 'git checkout') rendered = html;
     const ledes = [...html.matchAll(/<p class="settings-job-lede settings-block-lede">([\s\S]*?)<\/p>/g)]
       .map((m) => stripTags(m[1]));
-    eq(ledes.length, 5, `"${label}" renders five ledes, one per block (v4.2: + Pro mode)`);
+    // v4.6.0 fix round (screen review 4): Pro is a row in Appearance — four
+    // ledes (retired by name: "five ledes, one per block (v4.2: + Pro mode)").
+    eq(ledes.length, 4, `"${label}" renders four ledes, one per block (Pro is a row in Appearance)`);
     for (const l of ledes) {
       const n = l.split(/\s+/).filter(Boolean).length;
       ledesSeen++;
@@ -425,7 +388,7 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
       ok(n <= 13, `"${label}" lede is ${n} visible words (ceiling 13, the v3.58.0 rule): ${l}`);
     }
   }
-  ok(ledesSeen === 15, `CONTROL: fifteen ledes were actually measured across the three modes (got ${ledesSeen}) — ` +
+  ok(ledesSeen === 12, `CONTROL: twelve ledes were actually measured across the three modes (got ${ledesSeen}) — ` +
     'a mode that silently rendered none would make the ceiling above vacuous');
   console.log(`      (longest lede across all three install modes: ${worst} words)`);
 
@@ -482,8 +445,12 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     // The per-mode consequence line is the other thing the design pass was
     // told to keep visible. It is generated from BACKGROUND_MODE_LABELS, so
     // pinning the table's own second column keeps this honest.
-    ok(panels.out.includes('A menu bar icon showing what your agents have just saved'),
-      'and so does the ACTIVE mode\'s consequence line — the sentence that replaced a hover-only title= in v3.44.0');
+    // RETIRED BY NAME (v4.6.0 fix round, screen review 5): "and so does the
+    // ACTIVE mode's consequence line" — the Menu bar icon is ONE row whose
+    // switch states the mode; the per-mode sentence is drawn only for the
+    // segmented fallback (N modes). Its absence with the switch is pinned:
+    ok(!panels.out.includes('A menu bar icon showing what your agents have just saved'),
+      'with the switch (one row), the per-mode consequence line is not a fourth stacked line');
   }
 }
 
@@ -498,111 +465,33 @@ console.log('\n§5  THE SIDEBAR IS THE APP’S ONE SIDEBAR (v3.65.0)');
 // I get a violet line on the left; we don\u2019t get this in Domains or Context
 // ... we don\u2019t need this line."*
 {
-  let out = '';
-  const paint = (state) => {
-    let captured = '';
-    new Function(
-      'SETTINGS_SECTIONS', 'state', 'escapeHtml', 'setSidebar', 'lastSidebarHtml',
-      'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'machineWord', 'installPlatform', 'SETTINGS_HAS_NO_SIDEBAR',
-      renderSidebarSrc + '\nreturn renderSidebar;'
-    )(SETTINGS_SECTIONS, state, (x) => String(x), (html) => { captured = html; }, null,
-      renderSidebarHead, renderSidebarGroup, renderSidebarRow, machineWord, () => '', false)(1);
-    return captured;
-  };
-  out = paint({ section: 'mcp', version: { version: '3.65.0', restartRequired: false } });
-
-  ok(/class="btn btn-secondary cur-sb-secondary" id="settings-updates-btn"/.test(out),
-    'UPDATES IS THE TOP SECONDARY \u2014 the slot Domains gives "Use existing folder", '
-    + 'with the id its handler binds to unchanged');
-  const upAt = out.indexOf('settings-updates-btn');
-  const listAt = out.indexOf('cur-sb-list');
-  const footAt = out.indexOf('settings-sidebar-footer');
-  ok(upAt > 0 && listAt > upAt,
-    '\u2026ON TOP: it is emitted before the row list, not after it');
-  ok(footAt > listAt && upAt < footAt,
-    '\u2026and it has LEFT the footer, which now holds the version label alone');
-  ok(/settings-sidebar-footer"><span class="mono settings-version">The Curator v3.65.0<\/span><\/div>/.test(out),
-    '\u2026exactly alone: a version string is a reading, not an action (R6)');
-
-  ok(/class="cur-sb-row settings-nav-row active"/.test(out),
-    'the selected row is the FILLED row \u2014 the kit\u2019s `active` class, and nothing else');
-  ok((out.match(/class="cur-sb-row settings-nav-row active"/g) || []).length === 1,
-    '\u2026exactly one of them');
-  ok(!/::before|sidebar-edge|nav-edge/.test(out),
-    '\u2026with no edge element of any kind in the markup (R10)');
-
-  // THE ALIAS IS NOT DECORATION: this view’s own click binder queries
-  // `.settings-nav-row`, views/onboarding.js’s "open the MCP bridge" door
-  // queries `.settings-nav-row[data-section="mcp"]`, and four suites name the
-  // tokens. A kit adoption that dropped them would break a door and three
-  // sandboxes, silently.
-  for (const token of ['cur-sb-list settings-nav-list', 'cur-sb-row settings-nav-row',
-                       'cur-sb-name row-label', 'cur-sb-event row-hint']) {
-    ok(out.includes(token), `both names ride the same element: \`${token}\``);
-  }
+  // RETIRED BY NAME (v4.6.0 fix round, audit minor 10): the old sidebar's
+  // body, its Updates button and its three `.settings-nav-row` state rules
+  // were removed (Settings has no sidebar since P5-D1). Retired with it:
+  //   "UPDATES IS THE TOP SECONDARY — …", "…ON TOP: …", "…and it has LEFT the
+  //   footer, …", "…exactly alone: …", "the selected row is the FILLED row —
+  //   …", "…exactly one of them", "…with no edge element of any kind in the
+  //   markup (R10)", "both names ride the same element: `…`" (×4),
+  //   "the dot, the figure and the age line are OMITTED, not rendered empty",
+  //   ".settings-nav-row:hover/.active/:active takes the ALPHA OVERLAY …" (×3),
+  //   "…and `.active` is declared AFTER `:hover`, …", "…and this file declares
+  //   NO box for the row any more …", "a secondary with NO primary above it
+  //   takes no top margin …".
   // v4.6.0: onboarding's doors press the TABS now (stt-tab-mcp, stt-tab-providers).
   ok(/getElementById\('stt-tab-mcp'\)/.test(readFileSync(join(NEXT, 'views/onboarding.js'), 'utf8')),
     'views/onboarding.js presses the Agents TAB now (the rail rows are gone from the screen)');
   {
-    // THE SHIPPED SWITCH: no sidebar, and what renderSidebar then paints.
-    ok(/const SETTINGS_HAS_NO_SIDEBAR = true;/.test(settingsCode), 'Settings ships with no sidebar (P5-D1)');
+    // What renderSidebar paints: an empty, hidden shell (executed).
     let shell = '';
-    new Function('SETTINGS_SECTIONS', 'state', 'escapeHtml', 'setSidebar', 'lastSidebarHtml',
-      'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'machineWord', 'installPlatform', 'SETTINGS_HAS_NO_SIDEBAR',
-      renderSidebarSrc + '\nreturn renderSidebar;')(SETTINGS_SECTIONS, { section: 'general' }, (x) => String(x), (h) => { shell = h; }, null,
-      renderSidebarHead, renderSidebarGroup, renderSidebarRow, machineWord, () => '', true)(1);
-    ok(/aria-hidden="true"/.test(shell) && !/settings-nav-row|settings-updates-btn/.test(shell), 'with it on, the column is an empty, hidden shell: no rows, no Updates button');
+    new Function('state', 'setSidebar', 'lastSidebarHtml', renderSidebarSrc + '\nreturn renderSidebar;')(
+      { section: 'general' }, (h) => { shell = h; }, null)(1);
+    ok(/aria-hidden="true"/.test(shell) && !/settings-nav-row|settings-updates-btn|data-section=/.test(shell),
+      'Settings ships with no sidebar (P5-D1): the column is an empty, hidden shell — no rows, no Updates button');
   }
-
-  // THE OMITTED SLOTS. Settings rows are a name and a hint; passing an empty
-  // figure or a missing age must render NOTHING rather than an empty 11px
-  // line that opens a gap under every label.
-  ok(!out.includes('cur-sb-meta') && !out.includes('cur-sb-dot')
-     && !out.includes('cur-sb-figure') && !out.includes('cur-sb-age'),
-    'the dot, the figure and the age line are OMITTED, not rendered empty');
-
-  // THE THREE STATE RULES THIS FILE STILL OWNS, AND WHAT THEY MAY DECLARE.
-  // `.settings-nav-row`'s box moved to shared/sidebar.css; three rules stayed
-  // because something reads each by NAME (test-next-design-kit reads this file
-  // for the hover; press-motion's census names the class; and `.active` has to
-  // be declared AFTER `:hover` here or the later file wins the tie and hovering
-  // the current section un-highlights it). They stayed on condition that they
-  // paint the KIT's values — otherwise the "one sidebar" is one sidebar with
-  // three exceptions. Found by mutation: swapping `.active` back to the opaque
-  // `--surface-active` reddened NOTHING, and an opaque fill on this plane stops
-  // its blur for the width of the row (test-next-views-kit §8's rule, which
-  // names `.dm-row` and `.mem-row` but not this one).
   const css = readFileSync(join(NEXT, 'views/settings.css'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '');
-  for (const [sel, token] of [
-    ['\\.settings-nav-row:hover', '--mat-row-hover'],
-    ['\\.settings-nav-row\\.active', '--mat-row-active'],
-    ['\\.settings-nav-row:active', '--mat-row-active'],
-  ]) {
-    const m = new RegExp(sel + '\\s*\\{([^}]*)\\}').exec(css);
-    ok(!!m && m[1].includes('var(' + token + ')'),
-      `${sel.replace(/\\/g, '')} takes the ALPHA OVERLAY ${token}, never an absolute --surface-* `
-      + `colour (got: ${m ? m[1].trim().replace(/\s+/g, ' ') : 'no rule'})`);
-  }
-  ok(css.indexOf('.settings-nav-row.active') > css.indexOf('.settings-nav-row:hover'),
-    '\u2026and `.active` is declared AFTER `:hover`, because the two tie on specificity and the '
-    + 'later one wins \u2014 the selected section must stay selected-looking under the pointer');
-  ok(!/\.settings-nav-row[^{]*\{[^}]*\b(?:padding|display|flex-direction|gap|font-family)\s*:/.test(css),
-    '\u2026and this file declares NO box for the row any more \u2014 that is the kit\u2019s, which is what '
-    + 'puts every sidebar in the app on one row height');
-
-  // TWO PLACEMENTS FOUND BY LOOKING, in a browser on the real cascade, each
-  // pinned so it cannot be tidied away as a stray rule.
-  //
-  // (1) `.cur-sb-secondary`'s 8px margin exists to separate a secondary from
-  // the PRIMARY above it. Settings passes no primary, so that margin landed
-  // under the TITLE and put Updates at y=56 where every other sidebar's first
-  // action is at y=48 — one lone button, eight pixels out of step with the
-  // reference design this whole item exists to match. Measured before: 56.
-  // After: 48, Domains' own.
-  ok(/\.sidebar-title\s*\+\s*\.btn\.cur-sb-secondary\s*\{[^}]*margin-top:\s*0/.test(css),
-    'a secondary with NO primary above it takes no top margin \u2014 the adjacency selector is what '
-    + 'expresses that, so the margin returns the moment a primary is added');
+  ok(!/\.settings-nav-row|\.settings-sidebar-footer|\.settings-restart-flag|cur-sb-secondary/.test(css),
+    'the dead sidebar rules are gone from views/settings.css (audit minor 10)');
 
   // (2) shared/monitor.css stacks a line into one column below 640px but keeps
   // `white-space: nowrap` on the key — correct while the key is the stable

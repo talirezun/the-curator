@@ -906,6 +906,17 @@ section('§D12 every to-fix line has a Simple twin, in the Simple words (v4.6.0,
   const BANNED = { test: (s) => BAN.test(String(s).replace(FILE, '')) };
   const kinds = new Set(SEEN_TO_FIX.map((f) => f.kind));
   ok(kinds.size >= 8, 'the cases above produce at least 8 kinds of to-fix line (' + [...kinds].join(', ') + ')');
+  // Audit M4: the cases built on disk above never reach every branch of the
+  // bridge to-fix (the "other" one fell back to its technical text and stayed
+  // green with its twin deleted). Each branch is driven here directly.
+  const bf = (o) => Object.assign({ named: true, via: 'own', present: true, status: 'ok', file: '/h/.cursor/mcp.json', display: '~/.cursor/mcp.json' }, o);
+  for (const m of [
+    { files: [bf({ commandMissing: true })], bridge: { word: 'launch line points at a missing file' } },
+    { files: [bf({ otherFolder: true })], bridge: { word: 'reads another folder' } },
+    { files: [bf({}), bf({ named: false, file: '/h/.cursor/b.json', display: '~/.cursor/b.json' })], bridge: { word: 'partial' } },
+    { files: [], bridge: { word: 'outdated' } },
+  ]) SEEN_TO_FIX.push(S.__bridgeItem('cursor', 'Cursor', m));
+  ok(new Set(SEEN_TO_FIX.filter((f) => f.kind === 'bridge').map((f) => f.reason)).size >= 4, 'every branch of the bridge to-fix is among the lines checked');
   const noTwin = SEEN_TO_FIX.filter((f) => typeof f.simpleText !== 'string' || !f.simpleText || typeof f.simpleDetail !== 'string');
   ok(noTwin.length === 0, 'every to-fix line carries simpleText and simpleDetail', noTwin.map((f) => f.kind));
   const tech = SEEN_TO_FIX.filter((f) => BANNED.test(f.simpleText || '') || BANNED.test(f.simpleDetail || ''));

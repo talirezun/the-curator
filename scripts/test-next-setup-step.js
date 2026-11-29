@@ -998,5 +998,34 @@ section('§25 P5-D12: with Pro off, the server\'s plain twin — in the connect 
   ok(/no MCP entry/.test(stripTags(pro1.html)) && />Copy MCP entry</.test(pro1.doors), 'Pro on: the technical words and "Copy MCP entry" (dumb cross-check)');
 }
 
+section('§26 P5-D12 (audit M4): the connect flow\'s OWN prose and the steps reader, with Pro off');
+{
+  // The Simple words: no protocol, no file format, no "entry", no "marker".
+  // A file's own name or path is a fact the person needs, so it is taken out
+  // before the check (as test-setup-check §D12 does).
+  const FILE = /(?:~?\/)?[\w.\/-]*\.(?:jsonc?|toml|ya?ml|md)\b/gi;
+  const BAN = /\bMCP\b|JSON|TOML|YAML|snippet|marker|\bentry\b|state\//i;
+  const plainOk = (txt) => !BAN.test(String(txt).replace(FILE, ''));
+  const ws = windsurf380();
+  const d = { ...maint(), tools: [ws], addedTools: ['windsurf'] };
+  await PRO.setPro(false);
+  const step = S.toolGuideSteps(ws, d).steps.find((x) => x.key === 'mcp');
+  const txt = stripTags(step.html + step.doors);
+  ok(/Add this setup text to/.test(txt) && plainOk(txt), 'Simple: the step says "Add this setup text to …", with no MCP / JSON / entry', txt.slice(0, 400));
+  for (const variant of [{ custom: true, mcpTarget: null }, { measured: false }]) {
+    const t2 = { ...ws, ...variant };
+    const st2 = S.toolGuideSteps(t2, { ...d, tools: [t2] }).steps.find((x) => x.key === 'mcp');
+    ok(plainOk(stripTags(st2.html + st2.doors)), 'Simple: the ' + (variant.custom ? 'custom agent' : 'unmeasured') + ' form is in the plain words too', stripTags(st2.html).slice(0, 300));
+  }
+  const ev = S.toolEvidence({ ...ws, evidence: [{ heading: 'MCP bridge', lines: ['ok'] }] }, d);
+  ok(ev[0].heading === 'Connection to The Curator', 'Simple: the reader\'s heading is "Connection to The Curator"', ev[0].heading);
+  const ev2 = S.toolEvidence({ id: 'x', label: 'X', bridge: { word: 'ok' } }, d);
+  ok(ev2.some((e) => e.heading === 'Connection to The Curator') && !ev2.some((e) => /MCP/.test(e.heading)), 'Simple: and so for an older server\'s cells');
+  await PRO.setPro(true);
+  const proStep = S.toolGuideSteps(ws, d).steps.find((x) => x.key === 'mcp');
+  ok(/Add this entry to/.test(stripTags(proStep.html)) && S.toolEvidence({ ...ws, evidence: [{ heading: 'MCP bridge', lines: ['ok'] }] }, d)[0].heading === 'Connection (MCP)',
+    'Pro: the technical words stay (dumb cross-check)', stripTags(proStep.html).slice(0, 300));
+}
+
 console.log(`\n${failed ? '✗' : '✓'} test-next-setup-step: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

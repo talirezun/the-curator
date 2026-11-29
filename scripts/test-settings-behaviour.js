@@ -119,8 +119,24 @@ const fixtures = [
     mutate: (s) => { s.keysActionError = 'Could not save the key: the disk is full.'; } },
   { tab: 'providers', name: 'a saved key that did not become active', words: 'did not become the active provider',
     mutate: (s) => { s.keysActivationNotice = { kind: 'unreported', provider: 'openrouter' }; } },
+  // Audit M3: Test on your pages is started in Pro, but a PAID run outlives
+  // the switch; its confirm with the cost, its progress and Stop, and its
+  // error are drawn in Simple too.
+  { tab: 'providers', name: 'Test on your pages, its confirm with the cost', words: 'About $0.12',
+    mutate: (s) => { s.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'confirm', runs: [], estimate: { runs: 9, domain: 'work', promptChars: 1000, time: { fastestSeconds: 60, slowestSeconds: 300 }, cost: { kind: 'priced', usd: 0.12, note: 'for 9 runs' } } }; } },
+  { tab: 'providers', name: 'Test on your pages, running (progress and Stop)', words: 'Stop',
+    mutate: (s) => { s.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; } },
+  { tab: 'providers', name: 'Test on your pages, failed', words: 'The test failed: quota',
+    mutate: (s) => { s.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'error', runs: [], error: 'The test failed: quota.' }; } },
   { tab: 'providers', name: 'a spending limit Save refused', words: 'whole number',
     mutate: (s) => { s.scanLimitsValidationError = 'Enter a whole number of tokens.'; } },
+  // Audit minor 5: three errors Pro said and Simple did not.
+  { tab: 'storage', name: 'the domain list could not be read', words: 'The server did not answer.',
+    mutate: (s) => { s.vaultDomainsError = 'The server did not answer.'; s.vaultDomains = null; } },
+  { tab: 'mcp', name: 'this computer could not be checked', words: 'Could not check this computer',
+    mutate: (s) => { s.setupMachine = { data: null, error: 'The check timed out.', loading: false }; } },
+  { tab: 'providers', name: 'a model list check that failed', words: 'Gemini did not answer',
+    mutate: (s) => { s.modelCheckError = { gemini: 'Gemini did not answer.' }; } },
   { tab: 'storage', name: 'the folder refused while Sync is connected', words: 'while Sync is connected',
     mutate: (s) => { s.folderPickError = 'The folder can’t change while Sync is connected.'; s.folderPickReason = 'sync-connected'; } },
   { tab: 'storage', name: 'a typed folder refused', words: 'does not exist',
@@ -171,6 +187,10 @@ for (const f of fixtures) {
 {
   const simple = await paint('providers', false, fixtures.find((x) => /refused \(owned/.test(x.name)).mutate);
   ok(/id="build-pick-error"/.test(simple), '#build-pick-error exists in Simple (revealInMain can reach the refusal)');
+  const running = await paint('providers', false, (st) => { st.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; });
+  ok(/id="qualify-stop"/.test(running) && (running.match(/id="browse-qualify-host"/g) || []).length === 1, 'Simple: a running test keeps its Stop, in ONE panel (unique ids)');
+  const runningPro = await paint('providers', true, (st) => { st.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; });
+  ok(/id="qualify-stop"/.test(runningPro) && !/data-stg-qualify/.test(runningPro), 'Pro: the catalogue hosts the panel; the Simple block is not drawn beside it');
   const simpleF = await paint('storage', false, fixtures.find((x) => /Sync is connected/.test(x.name)).mutate);
   ok(/data-stg-act="open-sync"[^>]*>Open Sync</.test(simpleF), 'the folder refusal offers Open Sync beside it');
   const tokenFail = await paint('storage', false, fixtures.find((x) => /GitHub token/.test(x.name)).mutate);
@@ -180,7 +200,7 @@ for (const f of fixtures) {
 // ═══════════════════════════════════════════════════════════════════════════
 section('§C every door lands, in both modes');
 // ═══════════════════════════════════════════════════════════════════════════
-for (const [door, tab, el] of [['general', 'general', null], ['updates', 'general', 'block-updates'], ['providers', 'providers', null],
+for (const [door, tab, el] of [['general', 'general', null], ['updates', 'general', 'stg-updates'], ['providers', 'providers', null],
   ['health', 'providers', 'stg-limits'], ['storage', 'storage', null], ['github-token', 'storage', 'stg-gh-token'],
   ['mcp', 'mcp', null], ['agents', 'mcp', null], ['trash', 'trash', null], ['bogus', 'general', null],
   ['model', 'providers', 'stg-model'], ['keys', 'providers', 'stg-keys'], ['limits', 'providers', 'stg-limits'],
@@ -227,6 +247,7 @@ section('§D the Pro switch repaints the page at once');
   await setPro(true);
   const after = lastMain();
   ok(world.paints.main.length > n && !/id="stg-ai-ov"/.test(before) && /id="stg-ai-ov"/.test(after), 'turning Pro on paints Pro\'s figure strip with no other press');
+  ok(/LISTS CHECKED/.test(words(after)) && /OpenRouter list/.test(words(after)), 'Pro\'s strip has the contract\'s "Lists checked" tile (audit minor 8)', words(after).slice(0, 500));
   ok(/All models/.test(words(after)) && !/All models/.test(words(panelOf(before))), 'and Pro\'s catalogue appears (it was not drawn in Simple)');
   await setPro(false);
   ok(!/id="stg-ai-ov"/.test(lastMain()), 'turning it off takes them away again');
@@ -263,6 +284,18 @@ section('§E Simple\'s rows: tasks finish in Simple');
     const h = await paint(tab, false);
     ok(/data-stg-act="pro-on"/.test(h) === true, tab + ': Simple ends with the quiet line and Turn on Pro ›');
   }
+  // Audit M6: Trash's quiet line promised "a size and a deleted-on column",
+  // which nothing drew. It now names what Pro adds — and Pro draws exactly
+  // that: each item's folder and the trash folder (audit minor 9: those
+  // `state/…` paths are Pro's precise text, not Simple's).
+  {
+    const tS = await paint('trash', false);
+    const tP = await paint('trash', true);
+    ok(/the folder each item goes back to/.test(words(tS)) && !/deleted-on column/.test(words(tS)), 'Trash: the quiet line names what Pro adds', words(tS).slice(-200));
+    ok(!/state\//.test(words(panelOf(tS))) && !/Folder:/.test(words(panelOf(tS))) && /from domains\//.test(words(panelOf(tP))) && /Folder:/.test(words(panelOf(tP))),
+      'Trash: Pro draws the folders the line promises; Simple says no folder path', words(panelOf(tP)).slice(0, 300));
+    ok(!/\bhandoffs?\b/.test(words(panelOf(tS))), 'Trash (Simple): the rows say "notes", as the tab does', words(panelOf(tS)).slice(0, 400));
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -279,6 +312,58 @@ for (const pro of [false, true]) {
   ok(/about \$0\.04–\$0\.07 for a typical article/.test(words(after)), (pro ? 'Pro' : 'Simple') + ': "about $0.04–$0.07 for a typical article" under Your AI model', words(panelOf(after)).slice(0, 600));
   ok(/about \$0\.\d+–\$0\.\d+ an answer/.test(words(after)), (pro ? 'Pro' : 'Simple') + ': Chat\'s range, "about $x–$y an answer"');
   void html;
+}
+
+{
+  // Audit minor 6: with only Shared Brain mirrors the price is still worked
+  // out (a mirror stands in); with no domain, or a failing estimate, the row
+  // SAYS so — never a blank where a cost goes. In both modes.
+  const vd = FIX['/api/vault/domains'] || FIX['/api/config/vault-domains'];
+  const shapes = [
+    ['only a Shared Brain mirror', (v) => v.map((x) => Object.assign({}, x, { slug: 'shared-' + x.slug })), null, /about \$0\.04–\$0\.07 for a typical article/],
+    ['no domain at all', () => [], null, /shown once you have a domain/],
+    ['a failing estimate', null, () => ({ ok: false, status: 500, json: async () => ({ error: 'boom' }), text: async () => '', headers: { get: () => 'application/json' } }), /could not be worked out just now/],
+  ];
+  for (const [name, mapDomains, estimate, want] of shapes) {
+    for (const pro of [false, true]) {
+      const over = {};
+      if (estimate) over['/api/ingest-queue/estimate'] = estimate;
+      await paint('providers', pro, null, over);
+      if (mapDomains) { T.state.vaultDomains = mapDomains(T.state.vaultDomains || []); }
+      T.state.buildTypicalKey = null;
+      await T.refreshBuildTypical();
+      await settle(10);
+      ok(want.test(words(lastMain())), (pro ? 'Pro' : 'Simple') + ' · ' + name + ': the typical-article price says ' + want, (/typical article[^.]*/.exec(words(lastMain())) || [''])[0]);
+    }
+  }
+  void vd;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§K the screen review (REVIEW-screen-v460) items, on the real page');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  // 1. Your AI model in Simple: the provider and the typical price on ONE
+  //    line INSIDE the card (role="status"), after the picker.
+  await paint('providers', false);
+  await settle(20);
+  const card = (/<div class="build-current[^"]*" role="status">([\s\S]*?)<\/div>(?=<div class="build-cheapest|<\/div>|$)/.exec(lastMain()) || [])[0] || '';
+  const top = (/<div class="build-current-top">([\s\S]*?)<\/span><\/div>/.exec(lastMain()) || [])[0] || '';
+  ok(/build-current-provider">Gemini</.test(top) && /data-stg-typical>about \$0\.04–\$0\.07 for a typical article</.test(top),
+    '1. Simple: "Gemini · about $0.04–$0.07 for a typical article" on the picker\'s line, inside the card', words(top) || words(card).slice(0, 300));
+  ok(!/<p class="stg-typical"/.test(panelOf(lastMain())), '1. …and not as an orphan paragraph under the card');
+  // 3. Software update states where you are, in both modes.
+  for (const pro of [false, true]) {
+    const g = await paint('general', pro);
+    ok(/data-stg-update-state/.test(g) && /Not checked yet · running v4\.5\.0/.test(words(g)), '3. ' + (pro ? 'Pro' : 'Simple') + ': the update row says "Not checked yet · running v4.5.0" beside Check for updates');
+    const c = await paint('general', pro, (st) => { st.updateCheck = { current: '4.5.0', latest: '4.5.0', updateAvailable: false }; });
+    ok(/You’re up to date · running v4\.5\.0/.test(words(c)) && (words(c).match(/You’re up to date/g) || []).length === 1,
+      '3. ' + (pro ? 'Pro' : 'Simple') + ': after a check, "You’re up to date · running v4.5.0" — said once (no second box)', words(c).slice(0, 300));
+  }
+  // 4. Pro is one row in Appearance, no "Free — nothing is removed".
+  const g = await paint('general', false);
+  ok(!/nothing is removed/.test(words(g)) && /Shows full tables, more tabs and every figure on every page\. Saved on this computer\./.test(words(g))
+    && !/settings-block-pro-mode/.test(g), '4. the Pro row: one sentence, in Appearance, no block of its own');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -333,18 +418,96 @@ section('§H the GitHub read token on Knowledge folder: in Simple, as the orches
 section('§I an install outcome (a Pro task) is said as a toast, so it survives Pro off');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  const apply = (ok) => ({ '/api/mcp/install/apply': ok
-    ? { ok: true, results: [{ tool: 'claude-desktop', ok: true, backup: '~/x.bak' }] }
-    : (() => jsonErr()) });
+  // THE SHAPE THE SERVER SENDS (src/routes/mcp-install.js applyHandler): a
+  // 200 with one result per FILE and an `outcome` each — including a 200 in
+  // which every file was refused (audit M1: the toast counted results and
+  // said "Set up" over a refusal).
+  const res = (id, label, outcome, extra) => Object.assign({ id, label, file: '~/.' + id + '/config', action: 'add', outcome,
+    message: outcome === 'refused' ? '~/.' + id + '/config changed after the plan was made. Nothing was written — plan again.' : 'Written.',
+    restart: outcome === 'written' || outcome === 'created' ? 'Quit and reopen ' + label : null }, extra || {});
+  const ok200 = (results) => ({ '/api/mcp/install/apply': { ok: true, action: 'install', results } });
   const jsonErr = () => ({ ok: false, status: 409, json: async () => ({ ok: false, code: 'stale', message: 'The file changed since the preview.' }), text: async () => '', headers: { get: () => 'application/json' } });
-  for (const good of [true, false]) {
-    await paint('mcp', true, (st) => { st.mcpInstall.plan = { token: 'plan-1', action: 'install', items: [{ tool: 'claude-desktop' }] }; st.stgInstallToast = undefined; }, apply(good));
+  const cases = [
+    ['an Apply that wrote one file', ok200([res('cursor', 'Cursor', 'written', { backup: '~/.cursor/mcp.json.bak' })]),
+      (t) => t.tone === 'success' && t.title === 'Set up for 1 agent' && /Quit and reopen Cursor/.test(t.lines[0]) && /backup/.test(t.lines[1] || '')],
+    ['an Apply whose every file was refused (a 200)', ok200([res('cursor', 'Cursor', 'refused', { reason: 'config_changed' }), res('codex', 'Codex', 'refused', { reason: 'read_only', message: '~/.codex/config.toml is read-only. Nothing was written.' })]),
+      (t) => t.tone === 'attention' && t.title === 'Nothing was changed' && /^Cursor was not changed: ~\/\.cursor\/config changed after the plan/.test(t.lines[0]) && /1 more file/.test(t.lines[1])],
+    ['an Apply that wrote one and was refused one', ok200([res('cursor', 'Cursor', 'created'), res('codex', 'Codex', 'refused', { reason: 'write_failed', message: 'Could not write ~/.codex/config.toml (EACCES). The original is unchanged.' })]),
+      (t) => t.tone === 'attention' && t.title === 'Set up for 1 agent; 1 agent not changed' && /^Codex was not changed: could not write/.test(t.lines[0]) && /Quit and reopen Cursor/.test(t.lines[1])],
+    ['an Apply that had nothing to write', ok200([res('cursor', 'Cursor', 'unchanged')]),
+      (t) => t.tone === 'neutral' && /nothing was written/.test(t.title)],
+    ['an outcome the client does not know is never called done', ok200([res('cursor', 'Cursor', 'exploded')]),
+      (t) => t.tone === 'attention' && t.title === 'Nothing was changed'],
+    ['an Apply the route refused (409)', { '/api/mcp/install/apply': () => jsonErr() },
+      (t) => t.tone === 'attention' && /Nothing was changed/.test(t.title) && /changed since the preview/.test(t.lines[0])],
+  ];
+  for (const [name, over, check] of cases) {
+    await paint('mcp', true, (st) => { st.mcpInstall.plan = { token: 'plan-1', action: 'install', items: [{ tool: 'cursor' }] }; st.stgInstallToast = undefined; }, over);
     await T.applyInstall();
     await settle(10);
     const t = T.state.stgInstallToast;
-    ok(t && (good ? (t.tone === 'success' && /^Set up for 1 agent$/.test(t.title) && /backup/.test(t.lines[0])) : (t.tone === 'attention' && /Nothing was changed/.test(t.title) && /changed since the preview/.test(t.lines[0]))),
-      (good ? 'an Apply that worked' : 'an Apply that was refused') + ': its outcome is said as a toast (not only in Pro\'s install surface)', JSON.stringify(t));
+    ok(!!t && check(t), name + ': the toast (the outcome\'s only form with Pro off) says what was written', JSON.stringify(t));
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§J a background read waits while the user types or a menu is open (audit M2)');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  // A field in the view has focus (the fake document's activeElement stands
+  // for the browser's): a read landing must not repaint the column under it.
+  const field = { tagName: 'INPUT', type: 'number', id: 'input-cost-ceiling', closest: (sel) => (/#view-root/.test(sel) ? {} : null) };
+  await paint('providers', true);
+  const n0 = world.paints.main.length;
+  // Something the read changes on screen: the agents count in the header.
+  const before = lastMain();
+  document.activeElement = field;
+  // Something the read changes on screen: two agents now connected (the
+  // header's status sentence counts them, on every tab).
+  const needsFix = clone(FIX['/api/mcp/install/status']);
+  needsFix.counts.connected = 2;
+  world.answers['/api/mcp/install/status'] = needsFix;
+  await T.loadInstallStatus(false);
+  await settle(10);
+  ok(world.paints.main.length === n0, 'a background read that lands while a field has focus paints nothing', world.paints.main.length - n0);
+  await new Promise((r) => setTimeout(r, 800));
+  ok(world.paints.main.length === n0, 'and still nothing 800 ms later while the field keeps focus');
+  document.activeElement = null;
+  await new Promise((r) => setTimeout(r, 800));
+  ok(world.paints.main.length > n0 && lastMain() !== before, 'once the field lets go, the deferred paint lands (nothing is lost)');
+  // A PRESS (Check again) is never deferred, even with a field focused.
+  document.activeElement = field;
+  const n1 = world.paints.main.length;
+  world.answers['/api/mcp/install/status'] = clone(FIX['/api/mcp/install/status']);
+  await T.loadInstallStatus(true);
+  await settle(10);
+  ok(world.paints.main.length > n1, 'a paint a press asked for (Check again) lands at once, field focused or not');
+  // The late price and the scan limits read are background reads too.
+  // (Each answer differs from what is on screen, so a paint WOULD change it.)
+  const n2 = world.paints.main.length;
+  T.state.buildTypicalKey = null;
+  T.state.buildTypicalWords = '';
+  world.answers['/api/health/ai-settings'] = Object.assign(clone(FIX['/api/health/ai-settings']), { costCeilingTokens: 150000 });
+  await T.refreshBuildTypical();
+  await T.loadAiHealth();
+  await settle(10);
+  ok(world.paints.main.length === n2, 'the typical price and the scan limits read wait too');
+  document.activeElement = null;
+  await new Promise((r) => setTimeout(r, 800));
+  ok(world.paints.main.length > n2 && /id="input-cost-ceiling" value="150000"/.test(lastMain()), 'and land once the field lets go');
+}
+{
+  // STATE-BACKED: what was typed and not saved survives any repaint — the
+  // late scan-limits read and the Pro switch off and on.
+  await paint('providers', true);
+  T.state.costCeilingInput = '123456';
+  T.state.limitsDirty = true;
+  await T.loadAiHealth();
+  await settle(10);
+  ok(/id="input-cost-ceiling" value="123456"/.test(lastMain()), 'a typed, unsaved spending limit is not reset by the late read', (/id="input-cost-ceiling" value="(\d*)"/.exec(lastMain()) || [])[1]);
+  await setPro(false);
+  await setPro(true);
+  ok(/id="input-cost-ceiling" value="123456"/.test(lastMain()), 'nor by Pro off and on');
 }
 
 world.teardown && world.teardown();

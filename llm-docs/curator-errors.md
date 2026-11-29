@@ -49,13 +49,13 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 
 | Code | What it means | What to do |
 |---|---|---|
-| ai-key-rejected | The provider refused the API key: it is wrong, deleted or expired. The request was not charged. | Settings › Providers & keys › Replace key (the button reads Add key when no key is saved in Settings). Verify AI connection in Settings › General checks it. |
-| ai-no-credit | The provider account has no credit left. The request was not charged. | Add credit on the provider’s website, or switch provider in Settings › Providers & keys. |
-| ai-rate-limited | The provider is limiting how many requests the account may make (a free tier’s quota, for example). | Wait a minute and try again, or switch provider in Settings › Providers & keys. |
+| ai-key-rejected | The provider refused the API key: it is wrong, deleted or expired. The request was not charged. | Settings › AI model & keys › Replace key (the button reads Add key when no key is saved in Settings). Verify AI connection in Settings › General checks it. |
+| ai-no-credit | The provider account has no credit left. The request was not charged. | Add credit on the provider’s website, or switch provider in Settings › AI model & keys. |
+| ai-rate-limited | The provider is limiting how many requests the account may make (a free tier’s quota, for example). | Wait a minute and try again, or switch provider in Settings › AI model & keys. |
 | ai-overloaded | The provider is having problems on its side. | Wait a few minutes, then try again. |
 | ai-unreachable | The Curator could not connect to the provider. | Check the internet connection (and any VPN or firewall), then try again. |
 | ai-timeout | The provider took too long to answer. It may still bill the request. | Try again in a few minutes. |
-| ai-model-unavailable | The provider says the chosen model is not available. | Pick another model in Settings › Providers & keys. |
+| ai-model-unavailable | The provider says the chosen model is not available. | Pick another model in Settings › AI model & keys. |
 | ai-too-long | The text is more than the model can read at once. The request was not charged. | Pick a model that reads more. When ingesting, split the source into smaller files; in chat, start a New chat; in Compile to Wiki, compile with a model that reads more. |
 | ai-bad-answer | The model answered, but not in a form The Curator could read. That answer is charged. | Try again; if it repeats, pick a different model. |
 | ai-provider-error | The provider could not complete the request, for another reason. | Try again in a few minutes, or pick a different model or provider. |
@@ -66,11 +66,11 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 |---|---|---|
 | files-not-allowed | This computer refused access to a file: the folder is read-only, or macOS privacy settings block The Curator. | Allow The Curator in System Settings › Privacy & Security › Files and Folders, or make the folder writable. |
 | files-disk-full | The disk is full. | Free some space, then try again. |
-| files-missing | A file or folder is not where The Curator expects it: moved, renamed, deleted, or not yet downloaded from iCloud or Dropbox. | Check it is there. If you moved the knowledge folder, choose its new place in Settings › Knowledge base. |
+| files-missing | A file or folder is not where The Curator expects it: moved, renamed, deleted, or not yet downloaded from iCloud or Dropbox. | Check it is there. If you moved the knowledge folder, choose its new place in Settings › Knowledge folder. |
 | files-exists | Something with that name is already there. | Choose another name, or move the existing one first. |
 | files-busy | A file is in use or still downloading from cloud storage. | Wait a moment, then try again. |
 | files-name-too-long | A file name is longer than this computer allows. | Use a shorter name. |
-| files-read-only-disk | The disk is read-only. | Choose a knowledge folder on a writable disk in Settings › Knowledge base. |
+| files-read-only-disk | The disk is read-only. | Choose a knowledge folder on a writable disk in Settings › Knowledge folder. |
 | files-wrong-kind | A folder was expected and a file found, or the other way round, usually after a rename outside The Curator. | Check the name in the message, then try again. |
 
 ## What do the Windows folder error codes mean?

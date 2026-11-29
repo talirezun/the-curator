@@ -42,7 +42,7 @@ export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
  * old and new, and where it lands: the tab, and an element id to bring into
  * view (null = the top of the tab).
  *
- *   general · updates                  → General (updates: the Software update row)
+ *   general · updates                  → General (updates: the Software update block, #stg-updates)
  *   providers · ai                     → AI model & keys
  *   model · keys                       → AI model & keys › Your AI model (#stg-model) · Providers (#stg-keys)
  *   health · limits                    → AI model & keys › Spending limits (P5-D2)
@@ -55,7 +55,7 @@ export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
  */
 export const SECTION_ALIASES = Object.freeze(Object.assign(Object.create(null), {
   general: Object.freeze({ tab: 'general', anchor: null }),
-  updates: Object.freeze({ tab: 'general', anchor: 'block-updates' }),
+  updates: Object.freeze({ tab: 'general', anchor: 'stg-updates' }),
   providers: Object.freeze({ tab: 'providers', anchor: null }),
   ai: Object.freeze({ tab: 'providers', anchor: null }),
   model: Object.freeze({ tab: 'providers', anchor: 'stg-model' }),
@@ -191,7 +191,10 @@ export const MORE_IN_PRO = Object.freeze({
   providers: 'More in Pro: every model from every provider with prices, Test on your pages, which jobs use your model, model lists, and the spending limits for duplicate scans.',
   storage: 'More in Pro: each domain’s pages in a table.',
   mcp: 'More in Pro: each agent’s settings file with Install for me, Remove and Restore, the skills, Test all tools, and tool activity.',
-  trash: 'More in Pro: a size and a deleted-on column.',
+  // Trash (audit M6): the line promised "a size and a deleted-on column",
+  // which no form of trash-list.js draws (the size and the deletion time are
+  // on every row in both modes). It now names what Pro does add.
+  trash: 'More in Pro: the folder each item goes back to, and where the trash is kept.',
 });
 
 /**
@@ -255,11 +258,16 @@ export function ghTokenSentence(s) {
 
 // ── GENERAL › SYSTEM CHECK ──────────────────────────────────────────────────
 
-/** A check's status in the closed chip vocabulary (D9). */
+/** A check's status in the closed chip vocabulary (D9), or null for a
+ *  check that is a READING, not a verdict (`info`: the installed version, the
+ *  log's path, an optional Sync not set up). A reading gets no chip — "Unknown"
+ *  beside "The Curator v4.6.0" said the app did not know its own version
+ *  (audit minor 4). Any other unrecognised status is still `unknown`. */
 export function checkChipKind(status) {
   if (status === 'ok') return 'ready';
   if (status === 'warn') return 'needs-you';
   if (status === 'fail') return 'error';
+  if (status === 'info') return null;
   return 'unknown';
 }
 
@@ -299,4 +307,97 @@ export function simpleWarnWords(text) {
     .replace(/\bMCP\b/g, 'connection')
     .replace(/\bJSON\b/g, 'settings')
     .replace(/\bsnippet\b/g, 'setup text');
+}
+
+// ── AGENTS › AN INSTALL'S OUTCOME, AS A TOAST (audit M1) ────────────────────
+//
+// The install surface is Pro's; its outcome is mirrored as a toast so it is
+// still said after Pro is switched off (never-hide). The toast is that
+// outcome's ONLY form in Simple, so it must say what the server did, file by
+// file: POST /api/mcp/install/apply answers 200 with
+//   { ok: true, action, results: [{ id, label, file, action, outcome:
+//     'written'|'created'|'unchanged'|'refused', reason?, message, backup?, restart }] }
+// even when EVERY file was refused (config_changed, read_only, write_failed,
+// backup_failed, app_running…). A count of `results` is not an outcome.
+//
+// Returns { tone, title, lines } for shared/toast.js (at most two lines), or
+// null when there is nothing to say.
+
+function agentWord(n) { return n === 1 ? '1 agent' : fmtCount(n) + ' agents'; }
+
+export function installOutcomeWords(results, error) {
+  if (error) {
+    return { tone: 'attention', title: 'Nothing was changed', lines: [String(error).slice(0, 240)] };
+  }
+  const r = results && typeof results === 'object' ? results : null;
+  if (!r) return null;
+  const items = (Array.isArray(r.items) ? r.items : []).filter((x) => x && typeof x === 'object');
+  if (!items.length) return null;
+  const KNOWN = ['written', 'created', 'unchanged', 'refused'];
+  // An outcome the client does not know is counted as refused: never "done" on a guess.
+  const outcomeOf = (x) => (KNOWN.includes(x.outcome) ? x.outcome : 'refused');
+  const ids = (list) => new Set(list.map((x) => String(x.id || x.label || '')));
+  const changed = items.filter((x) => outcomeOf(x) === 'written' || outcomeOf(x) === 'created');
+  const refused = items.filter((x) => outcomeOf(x) === 'refused');
+  const nChanged = ids(changed).size;
+  const nRefused = ids(refused).size;
+  const verb = r.action === 'remove' ? 'Removed from ' : r.action === 'restore' ? 'Restored for ' : 'Set up for ';
+  const refusalLine = (x) => {
+    const label = String(x.label || x.id || 'An agent');
+    const why = typeof x.message === 'string' && x.message.trim() ? x.message.trim() : 'it was left as it is.';
+    return (label + ' was not changed: ' + why.charAt(0).toLowerCase() + why.slice(1)).slice(0, 240);
+  };
+  const restarts = [...new Set(changed.map((x) => (typeof x.restart === 'string' ? x.restart.trim() : '')).filter(Boolean))];
+  const restartLine = restarts.length === 1 ? restarts[0].replace(/\.?$/, '.')
+    : restarts.length > 1 ? 'Quit and reopen each agent app to use My Curator.' : '';
+  const backupLine = changed.some((x) => typeof x.backup === 'string' && x.backup) ? 'The Curator kept a backup of each file it changed.' : '';
+  if (!nChanged && nRefused) {
+    const lines = [refusalLine(refused[0])];
+    lines.push(refused.length > 1 ? (refused.length - 1 === 1 ? '1 more file was not changed either.' : fmtCount(refused.length - 1) + ' more files were not changed either.') : 'Preview again to continue.');
+    return { tone: 'attention', title: 'Nothing was changed', lines };
+  }
+  if (nChanged && nRefused) {
+    return { tone: 'attention', title: verb + agentWord(nChanged) + '; ' + agentWord(nRefused) + ' not changed',
+      lines: [refusalLine(refused[0]), restartLine || backupLine].filter(Boolean) };
+  }
+  if (nChanged) {
+    return { tone: 'success', title: verb + agentWord(nChanged), lines: [restartLine, backupLine].filter(Boolean) };
+  }
+  return { tone: 'neutral', title: 'Already as planned — nothing was written', lines: [] };
+}
+
+// ── GENERAL › SOFTWARE UPDATE'S STATE LINE (screen review item 3) ───────────
+//
+// The row states where you are, in both modes, beside Check for updates:
+//   ready      "You’re up to date · running v4.5.0 · checked 2 min ago"
+//   (none)     "Not checked yet · running v4.5.0"
+//   needs-you  "Update available — v4.6.0 · running v4.5.0"
+//   needs-you  "Restart needed to finish the update to v4.6.0"
+//   ready      "Newer than the published version · running v4.6.0"
+//   error      "Couldn’t check for updates · running v4.5.0"
+//   working    "Checking…"
+// `verdict` is views/settings.js classifyUpdate's; `checkedAgo` is the age
+// words of the last check ('' when unknown). The boxes under the row keep
+// every detail, action and warning; this line never replaces one of them.
+export function updateStateLine(o) {
+  const x = o || {};
+  const running = vee(x.version);
+  const run = running ? 'running ' + running : '';
+  const join = (...p) => p.filter(Boolean).join(' · ');
+  if (x.checking) return { kind: 'working', words: 'Checking…' };
+  const v = x.verdict && typeof x.verdict === 'object' ? x.verdict : { kind: 'idle' };
+  const ago = typeof x.checkedAgo === 'string' && x.checkedAgo ? 'checked ' + x.checkedAgo : '';
+  if (v.kind === 'restart-required') {
+    const disk = vee(v.onDisk);
+    return { kind: 'needs-you', words: 'Restart needed to finish the update' + (disk ? ' to ' + disk : '') };
+  }
+  if (v.kind === 'error') return { kind: 'error', words: join('Couldn’t check for updates', run) };
+  if (v.kind === 'available') {
+    const latest = vee(v.latest);
+    return { kind: 'needs-you', words: join('Update available' + (latest && latest !== running ? ' — ' + latest : ''), run) };
+  }
+  if (v.kind === 'current') return { kind: 'ready', words: join('You’re up to date', run, ago) };
+  if (v.kind === 'local-ahead') return { kind: 'ready', words: join('Newer than the published version', run, ago) };
+  if (v.kind === 'no-release' || v.kind === 'unknown-version') return { kind: 'unknown', words: join('Couldn’t compare with the published build', run, ago) };
+  return { kind: null, words: join('Not checked yet', run) };
 }

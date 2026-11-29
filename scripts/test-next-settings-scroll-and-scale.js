@@ -330,8 +330,12 @@ console.log('\n§3  settings.js render() goes through it; a section change does 
   // and left this suite at 134/0 while a section change stopped returning to
   // the top — the exact defect the section exists for. `settingsCode` is the
   // source the ENGINE reads.
+  // v4.6.0 fix round (audit minor 10): the sidebar's section rows are gone
+  // (Settings has had no sidebar since P5-D1); the TAB switch,
+  // switchSettingsTab, is the one place a section changes. RE-POINTED BY
+  // NAME from "the sidebar click handler in wireGlobalListeners".
   const src = settingsCode;
-  const i = src.indexOf('state.section = btn.dataset.section;');
+  const i = src.indexOf('function switchSettingsTab(id, opts) {');
   ok(i > 0, 'the section-switch handler is found');
   const region = src.slice(i, i + 1200);
   const r = region.indexOf('render(myMountToken);');
@@ -342,8 +346,8 @@ console.log('\n§3  settings.js render() goes through it; a section change does 
   // anywhere else in the file cannot stand in for the one in the section
   // switch. `callSiteCount` throws rather than scanning an empty string when
   // the enclosing function is not found, so this cannot pass vacuously.
-  eq(callSiteCount(settingsSrc, 'resetMainScroll', { within: 'wireGlobalListeners' }), 1,
-    'exactly one resetMainScroll() call site inside wireGlobalListeners — counted, not proximity-matched');
+  eq(callSiteCount(settingsSrc, 'resetMainScroll', { within: 'switchSettingsTab' }), 1,
+    'exactly one resetMainScroll() call site inside switchSettingsTab — counted, not proximity-matched');
 }
 ok(/import \{[\s\S]*?preserveMainScroll[\s\S]*?\} from '\.\.\/app\.js'/.test(settingsSrc),
   'settings.js takes the primitive from the shell rather than reading #main itself (views/README.md rule 4)');
@@ -577,26 +581,25 @@ console.log('\n§3c  The wiring is driven, not grepped');
   // ── 3c-2. THE SECTION SWITCH RESETS THE SCROLL — fired, not read ─────────
   // §3 above pins the ORDER in source. This pins that it HAPPENS: the handler
   // is fired and the injected resetMainScroll is counted.
+  // v4.6.0 fix round: RE-POINTED BY NAME to the tab switch (the sidebar's
+  // rows, "the section-nav rows get a click listener", are gone with the
+  // sidebar; the tab strip is wired by shared/tabs.js wireTabs, pinned by
+  // test-kit-parts). Fired, and the injected resetMainScroll counted.
   {
-    const dom = makeWiringDom({ '.settings-nav-row': [{ section: 'health' }] });
     const order = [];
     const deps = {
-      document: dom.document, state: { section: 'general' }, myMountToken: 1,
+      state: { section: 'general' }, myMountToken: 1,
+      SECTION_TITLES: { general: 'General', providers: 'AI model & keys' },
+      rememberSettingsTab: noop,
       render: () => order.push('render'),
       resetMainScroll: () => order.push('reset'),
       ensureSectionData: () => Promise.resolve(),
-      reportAsyncActionFailure: noop, closeAllListboxes: noop, mountListbox: noop,
-      pendingListboxes: [], onCheckForUpdates: noop,
-      wireGeneralListeners: noop, wireProviderListeners: noop, wireMcpListeners: noop,
-      wireHealthListeners: noop, wireStorageListeners: noop,
+      reportAsyncActionFailure: noop, focusSettingsEl: noop, SETTINGS_TABS_ID: 'stt',
     };
     const names = Object.keys(deps);
-    buildWiring(names, deps, 'wireGlobalListeners')();
-    const clicks = dom.on('.settings-nav-row', 'click');
-    eq(clicks.length, 1, 'EXECUTED: the section-nav rows get a click listener');
-    for (const b of clicks) b.fn();
+    buildWiring(names, deps, 'switchSettingsTab')('providers', { focus: false });
     eq(order.join(','), 'render,reset',
-      'EXECUTED: a section change re-renders and THEN resets the scroll — a commented-out resetMainScroll() leaves only "render" here');
+      'EXECUTED: a tab change re-renders and THEN resets the scroll — a commented-out resetMainScroll() leaves only "render" here');
   }
 
   // ── 3c-3. THE FOLD WRITERS — the readers in §3b need one ────────────────

@@ -1291,6 +1291,12 @@ export function setupHeadHtml(s) {
  */
 // The evidence headings the backend writes, in the page's words (v4.2).
 const EVIDENCE_HEADINGS = { 'MCP bridge': 'Connection (MCP)', 'Instruction block': 'Agent instructions' };
+// v4.6.0 fix round (audit M4, P5-D12): with Pro off the reader names the
+// connection without its protocol.
+const EVIDENCE_HEADINGS_SIMPLE = { 'MCP bridge': 'Connection to The Curator', 'Instruction block': 'Agent instructions' };
+function evidenceHeading(h) {
+  return (setupWordsSimple() ? EVIDENCE_HEADINGS_SIMPLE[h] : EVIDENCE_HEADINGS[h]) || h;
+}
 
 const ISO_AT_RE = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?/g;
 
@@ -1320,7 +1326,7 @@ export function plainEvidenceLine(line, now = Date.now()) {
 export function toolEvidence(t, data = null) {
   if (Array.isArray(t && t.evidence) && t.evidence.length) {
     return t.evidence.filter((e) => e && isStr(e.heading)).map((e) => ({
-      heading: EVIDENCE_HEADINGS[e.heading] || e.heading,
+      heading: evidenceHeading(e.heading),
       lines: (Array.isArray(e.lines) ? e.lines : []).filter(isStr).map((l) => plainEvidenceLine(l)),
       reveal: isStr(e.reveal) ? e.reveal : null,
     }));
@@ -1333,7 +1339,7 @@ export function toolEvidence(t, data = null) {
       [isStr(sv.machine) ? 'from ' + machineName(sv.machine, data) + (sv.thisMachine ? ' (this computer)' : '') : null,
         isStr(sv.scope) ? 'as ' + sv.scope + (sv.wrongScope ? ' — not its own name' : '') : null].filter(Boolean).join(' · ')].filter(isStr)
     : ['no save from any computer'] });
-  out.push({ heading: 'Connection (MCP)', reveal: null, lines: cellLines(t && t.bridge) });
+  out.push({ heading: evidenceHeading('MCP bridge'), reveal: null, lines: cellLines(t && t.bridge) });
   out.push({ heading: 'Skills', reveal: null, lines: cellLines(t && t.skills) });
   const b = t && t.block;
   out.push({ heading: 'Agent instructions', reveal: null, lines: [...cellLines(b),
@@ -1449,10 +1455,16 @@ export function toolGuideSteps(t, data) {
     } else {
       state = got.length ? 'fix' : parts.mcp.state === 'cant-check' ? 'cant' : 'todo';
       const fmt = FORMAT_WORDS[(snip && snip.format) || (target && target.format)] || null;
+      // v4.6.0 fix round (audit M4, P5-D12): the step's own prose has a
+      // Simple form too — "the setup text", "its settings", no file format,
+      // no protocol. Pro keeps the technical sentence.
+      const plain = setupWordsSimple();
       let where;
-      if (t.id === 'dsh') where = 'Paste into ~/.dsh/cordis.patch.yml (merge — do not copy over the file); never cordis.yml.';
-      else if (unmeasured) where = 'Config location not measured — copy the entry by hand into ' + label + '’s own MCP settings.';
-      else if (t.custom === true || !target) where = 'Add this entry to ' + label + '’s MCP settings' + (t.custom === true ? ' — most harnesses read this mcpServers shape.' : '.');
+      if (t.id === 'dsh') where = plain ? 'Paste the setup text into ~/.dsh/cordis.patch.yml, adding to what is there — never into cordis.yml.' : 'Paste into ~/.dsh/cordis.patch.yml (merge — do not copy over the file); never cordis.yml.';
+      else if (unmeasured) where = plain ? 'The Curator doesn’t know where ' + label + ' keeps its settings — copy the setup text into them by hand.' : 'Config location not measured — copy the entry by hand into ' + label + '’s own MCP settings.';
+      else if (t.custom === true || !target) where = plain ? 'Add this setup text to ' + label + '’s settings.' : 'Add this entry to ' + label + '’s MCP settings' + (t.custom === true ? ' — most harnesses read this mcpServers shape.' : '.');
+      else if (plain) where = 'Add this setup text to ' + target.display
+        + (target.exists ? ', beside what is already there' : ' — create the file if it isn’t there') + ', then restart ' + label + '.';
       else where = 'Add this entry to ' + target.display + (fmt ? ' (' + fmt + ')' : '')
         + (target.exists ? ', beside what is already there' : ' — create the file if it isn’t there') + ', then restart ' + label + '.';
       html = (got.length ? fromItems(got).html : '') + p(where)
@@ -1632,7 +1644,9 @@ function removeSection(t) {
   const why = r.why === 'saved'
     ? label + ' has saved this project, so it stays on the list — its saves are this project’s record.'
     : r.why === 'configured'
-      ? label + '’s MCP settings on this computer name The Curator, so Setup keeps checking it. Take the entry out of its settings to take it off the list.'
+      ? (setupWordsSimple()
+        ? label + '’s settings on this computer name The Curator, so Setup keeps checking it. Take The Curator out of its settings to take it off the list.'
+        : label + '’s MCP settings on this computer name The Curator, so Setup keeps checking it. Take the entry out of its settings to take it off the list.')
       : null;
   return why ? '<section class="mem-setup-ev"><h3 class="mem-setup-ev-h">On this computer’s list</h3><p class="mem-setup-ev-p">' + escapeHtml(why) + '</p></section>' : '';
 }
@@ -1835,7 +1849,7 @@ export function fileReaderContent(data, name, resp, opts = {}) {
   // action — one button per action on the page.
   const copyAct = isMarker ? 'copy-marker' : 'copy-block';
   const doors = (notes.includes('data-setup-act="' + copyAct + '"') ? ''
-    : (isMarker ? btn2('copy-marker', 'Copy marker line') : btn2('copy-block', 'Copy agent instructions')))
+    : (isMarker ? btn2('copy-marker', setupWordsSimple() ? 'Copy the project line' : 'Copy marker line') : btn2('copy-block', 'Copy agent instructions')))
     + (notes.includes('data-path="' + escapeHtml(row.path) + '"') ? ''
       : btnG('reveal', isMarker ? 'Reveal the folder' : 'Reveal ' + name, ' data-path="' + escapeHtml(row.path) + '"'));
   const head = '<p class="mem-setup-ev-status mem-setup-file-status">' + st(row.state, row.word)

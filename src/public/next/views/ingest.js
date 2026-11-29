@@ -3349,7 +3349,7 @@ function wireListeners() {
   // than growing a second picker, for the same reason chat does not have one.
   // v4.6.0: the door names its tab, so it lands on AI model & keys (not on
   // whichever Settings tab this device last showed).
-  const toModel = () => { requestSettingsSection('providers'); navigate('settings'); };
+  const toModel = () => { requestSettingsSection('model'); navigate('settings'); };
   document.getElementById('ing-model-gone-settings')?.addEventListener('click', toModel);
   document.getElementById('ing-queue-model-gone-settings')?.addEventListener('click', toModel);
   document.querySelectorAll('[data-ing-wiki-health]').forEach((btn) => btn.addEventListener('click', goToWikiHealth));

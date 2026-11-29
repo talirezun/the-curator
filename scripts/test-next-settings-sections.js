@@ -484,7 +484,10 @@ function visibleWords(fragment) {
   for (const [label, shape, over] of INSTALL_MODES) {
     const html = run('renderGeneral', shape(baseState()), over);
     const ledes = ledesOf(html);
-    ok(ledes.length === 5, `"${label}" renders five ledes, one per General block (v4.2: + Pro mode) (${ledes.length})`);
+    // v4.6.0 fix round (screen review 4): Pro is a ROW in Appearance now, not
+    // a block with its own lede — so four ledes (retired by name: "five
+    // ledes, one per General block (v4.2: + Pro mode)").
+    ok(ledes.length === 4, `"${label}" renders four ledes, one per General block (Pro is a row in Appearance) (${ledes.length})`);
     for (const l of ledes) {
       const words = visibleWords(l);
       modeLedes++;
@@ -492,7 +495,7 @@ function visibleWords(fragment) {
         `"${label}": "${words.slice(0, 6).join(' ')}…" is ${words.length} visible words (4..13)`);
     }
   }
-  ok(modeLedes === 15,
+  ok(modeLedes === 12,
     `CONTROL: ${modeLedes} ledes measured across the three install modes — a mode rendering none would make the ceiling vacuous`);
 }
 

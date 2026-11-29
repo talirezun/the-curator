@@ -501,7 +501,11 @@ section('§4 the wiring a browser runs');
   const gen = /\nfunction renderGeneral\(\) \{[\s\S]*?\n\}\n/.exec(settings);
   ok(gen && /renderProMode\(\)/.test(gen[0].replace(/\/\/.*$/gm, '')), 'Settings › General renders the Pro block');
   const pm = /\nfunction renderProMode\(\) \{[\s\S]*?\n\}\n/.exec(settings);
-  ok(pm && /proSwitchHtml\(\{ id: 'settings-pro-switch' \}\)/.test(pm[0]) && /'Pro mode'/.test(pm[0]), '…with the same proSwitchHtml switch, under the heading "Pro mode"');
+  // RETIRED BY NAME (v4.6.0 fix round, screen review 4): '…under the heading
+  // "Pro mode"' — Pro is ONE ROW in the Appearance group (the mockup's), with
+  // the same switch and the one-sentence hint.
+  ok(pm && /proSwitchHtml\(\{ id: 'settings-pro-switch' \}\)/.test(pm[0]) && /PRO_SWITCH_HINT/.test(pm[0]) && !/settingsBlock\(/.test(pm[0]),
+    '…with the same proSwitchHtml switch, as one row (label, the hint, the switch) — no block of its own');
 }
 
 // ════════════════════════════════════════════════════════════════════════

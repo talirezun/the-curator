@@ -392,8 +392,11 @@ function mainHarness(initialState) {
   const S = build(['renderSidebar'], deps, 'renderSidebar');
   ok(S.renderSidebar(1) === true && written.length === 1, 'the sidebar paints on first render');
   ok(S.renderSidebar(1) === false && written.length === 1, 'and skips an identical repaint');
+  // RETIRED BY NAME (v4.6.0 fix round, audit minor 10): "the version
+  // arriving repaints it" — the sidebar's version footer went with the
+  // sidebar; the empty shell does not depend on the version, so it stays put.
   deps.state.version = { version: '9.9.9' };
-  ok(S.renderSidebar(1) === true && written.length === 2, 'the version arriving repaints it');
+  ok(S.renderSidebar(1) === false && written.length === 1, 'the empty shell does not repaint when the version arrives (nothing in it depends on it)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -581,13 +584,17 @@ section('§7  content-reveal is a section-change reveal, not a repaint animation
   ok(!h3.body.classList.contains('content-reveal'), 'and the very next render does not re-add it');
 }
 {
-  // The flag is SET where a section actually changes, and nowhere else.
+  // RETIRED BY NAME (v4.6.0 fix round, audit minor 10): "the section-switch
+  // handler sets the one-shot flag beside the section it just changed" and
+  // "and it is set in exactly ONE place". Its only setter was the old
+  // sidebar's row handler, removed with the sidebar; a TAB switch swaps the
+  // panel in place with no reveal (a decision recorded in switchSettingsTab;
+  // motion is the v4.5.1 builder's to change). What still holds: nothing
+  // sets it, so no paint animates by accident.
   const wire = functionSource(code, 'wireGlobalListeners');
   ok(wire !== null, 'CONTROL: wireGlobalListeners is found');
-  ok(/state\.section = btn\.dataset\.section;[\s\S]{0,400}?state\.sectionJustChanged = true;/.test(wire || ''),
-    'the section-switch handler sets the one-shot flag beside the section it just changed');
   const sets = (code.match(/state\.sectionJustChanged = true/g) || []).length;
-  ok(sets === 1, `and it is set in exactly ONE place (${sets} found) — a second setter is a second animation nobody asked for`);
+  ok(sets === 0, `nothing sets the reveal flag now (${sets} found): a tab switch does not animate`);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

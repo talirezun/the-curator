@@ -1580,7 +1580,7 @@ const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile th
     'and the clause follows it, as the kit\'s second line, when the chat is on another model');
   ok(dlg.body.html.indexOf('ai-run-extra') < dlg.body.html.indexOf('cfd-message'),
     'the clause sits between the run line and the existing body, never after it');
-  ok(/data-ai-run-door="providers"/.test(dlg.body.html), 'the line carries the ONE door, to Providers & keys');
+  ok(/data-ai-run-door="model"/.test(dlg.body.html), 'the line carries the ONE door, to Providers & keys');
   eq(sb.wires.length, 1, 'the door is wired once, on the dialog\'s own root (the dialog lives on <body>, outside #view-root)');
   ok(sb.wires[0] && sb.wires[0].root === dlg.root && sb.wires[0].hasDeps,
     'with the shell\'s two functions injected, never imported by the kit');
@@ -1757,7 +1757,7 @@ function buildButtonSandbox(stateExtra) {
     'and renderMain paints it into its host under the head, only when the Save to wiki group exists');
   ok(textOf(sb.state.compileKeyLineHtml).includes('Needs an AI provider key · Add one in AI model & keys'),
     'reading the kit\'s no-key words');
-  ok(/data-ai-run-door="providers"/.test(sb.state.compileKeyLineHtml), 'and carrying the one door');
+  ok(/data-ai-run-door="keys"/.test(sb.state.compileKeyLineHtml), 'and carrying the one door');
   // busy wins, one `disabled`
   sb.state.compileBusy = true;
   eq((sb.renderCompileButtonHtml().match(/ disabled/g) || []).length, 1, 'busy AND no key still prints ONE `disabled`');

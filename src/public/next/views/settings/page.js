@@ -122,13 +122,6 @@ export function providersCardHtml(rowsHtml) {
   return '<div class="stg-card" data-stg-providers>' + (rowsHtml || '') + '</div>';
 }
 
-/** The typical-article price under "Your AI model" (P5-D10): the same words
- *  Domain › Add's run line says. */
-export function typicalArticleHtml(words) {
-  if (!words) return '';
-  return '<p class="stg-typical" data-stg-typical>' + esc(words) + '</p>';
-}
-
 /**
  * Chat, in one row (Simple and Pro): "Answers on ‹model›" and Chat's quiet-line
  * range. `pick` = the composer's remembered pick on this computer, said.
@@ -161,7 +154,8 @@ export function checksTableHtml(checks) {
     columns: [{ id: 'check', label: 'Check' }, { id: 'result', label: 'Result' }, { id: 'detail', label: 'Detail' }],
     rows: list.map((c, i) => ({ id: 'c' + i, cells: {
       check: String(c.label || ''),
-      result: { html: statusChip(checkChipKind(c.status)), sort: String(c.status || '') },
+      // A reading (`info`) has no verdict: "—", never a guessed chip.
+      result: checkChipKind(c.status) ? { html: statusChip(checkChipKind(c.status)), sort: String(c.status || '') } : { html: '<span aria-label="A reading, not a check">—</span>', sort: 'info' },
       detail: String(c.detail || ''),
     } })),
     pro: true,

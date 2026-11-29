@@ -154,7 +154,7 @@ import {
   trashSectionHtml, trashDeleteConfirmMatches, trashDeleteBody, trashRestorePlan,
   trashRestoreBody, trashRestoreOutcomeText, trashDeleteOutcomeText,
 } from './trash-list.js';
-import { renderListboxHtml, mountListbox, closeAllListboxes } from '../shared/listbox.js';
+import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
 // v3.85.0 — the status check and the one-click install; v3.88.0 — one row per
 // agent app, and the three adapters; v3.89.0 — drawn with the section kit,
 // and Check entry. The words live in a DOM-free module (its suite imports the
@@ -243,7 +243,7 @@ import { explainerHtml, explainerMark } from '../shared/explainer.js';
 // `alias: 'settings'` keeps `settings-nav-list` / `settings-nav-row` /
 // `row-label` / `row-hint` on the SAME elements, because this file's own click
 // binder (`wireGlobalListeners`) and four suites address them by name.
-import { renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, domainIdentityClass } from '../shared/sidebar.js';
+import { identitySlotClass, domainIdentityClass } from '../shared/sidebar.js';
 // ── THE DEPTH BAR'S IDENTITY TONE (v3.66.0) ───────────────────────────────
 // The Vault folder's per-domain page bars take each domain's OWN colour, from
 // the same palette and the same mapping as the identity dot beside them
@@ -269,13 +269,13 @@ import { proSwitchHtml, isPro, onProChange, setPro } from '../shared/pro.js';
 // only). This file gathers state into them and hosts today's blocks inside
 // the tabs, Simple and Pro composed per the proposal's table (a).
 import {
-  SETTINGS_TABS, SETTINGS_TABS_ID, resolveSettingsSection, landingTab, settingsTabItems,
+  SETTINGS_TABS_ID, landingTab, settingsTabItems,
   settingsStatusSentence, PRO_SWITCH_HINT, quietLine, limitWords, folderSentence, ghTokenSentence,
-  checksSimpleShows, installFactsLine, simpleWarnWords, checkChipKind,
+  checksSimpleShows, installFactsLine, simpleWarnWords, checkChipKind, installOutcomeWords, updateStateLine,
 } from './settings/model.js';
 import {
   renderSettingsHeader, renderTabPanel, renderQuietLine, providerRowHtml, providersCardHtml,
-  typicalArticleHtml, chatRowHtml, aiStripHtml, checksTableHtml, installFactsHtml,
+  chatRowHtml, aiStripHtml, checksTableHtml, installFactsHtml,
   folderSentenceHtml, ghTokenFailNotice, agentRowHtml, agentsCardHtml,
 } from './settings/page.js';
 import { wireTabs } from '../shared/tabs.js';
@@ -1333,6 +1333,9 @@ let inAppUpdate = null;
 // the download page, so a build with no engine keeps EXACTLY the pre-existing
 // behaviour rather than being offered an action that would 501.
 let updaterAttached = null;
+/** The last update check of this page load, so the Software update row can
+ *  say "checked 2 min ago" on the next visit (state is fresh per mount). */
+let lastUpdateCheck = null;
 
 /** Re-render whichever mount is current, if any. The in-app update flow is
  *  mount-INDEPENDENT (above), so it cannot capture a token the way every other
@@ -1347,6 +1350,8 @@ registerView('settings', {
   onEnter(mountToken) {
     state = freshState();
     myMountToken = mountToken;
+    // `typeof`: scripts/test-github-read-token.js lifts onEnter into a sandbox.
+    if (typeof lastUpdateCheck !== 'undefined' && lastUpdateCheck && lastUpdateCheck.check) state.updateCheck = lastUpdateCheck.check;
     // A door on another view asked to land on one section (v3.65.2 — the
     // Documents GitHub panel's "Add one in Settings"). Consumed ONCE, here,
     // before the first paint; an id this view does not know is ignored and
@@ -1361,6 +1366,9 @@ registerView('settings', {
     if (Object.prototype.hasOwnProperty.call(SECTION_TITLES, landing.tab)) state.section = landing.tab;
     state.landAnchor = landing.anchor;
     state.landTries = 0;
+    // Focus on arrival goes to the door's element or the shown tab, never
+    // body (audit M5); wireSettingsPage decides once the element exists.
+    state.landFocusPending = true;
     // Per-mount caches, cleared HERE rather than in the teardown: a teardown
     // that has to run for the next mount to be correct is a teardown one
     // handleMountFailure away from being skipped. See each declaration.
@@ -1368,7 +1376,7 @@ registerView('settings', {
     lastSidebarHtml = null;
     lastMainHtml = null;
     loadGate = createLoadingGate({
-      onChange: () => { if (isCurrentMount(mountToken)) render(mountToken); },
+      onChange: () => { if (isCurrentMount(mountToken)) renderIdle(mountToken); },
     });
     // ── THE TOOL MAP'S TWO TIMERS, ARMED HERE AND DISARMED IN THE TEARDOWN ──
     // ONE arm site and one disarm site each, which is the only shape a reader
@@ -1401,7 +1409,7 @@ registerView('settings', {
     // Settings. This view only READS the gate to decide its own
     // button/notice state; it never begins a write itself.
     unsubscribeWriteGate = onWriteGateChange(() => {
-      if (isCurrentMount(mountToken)) render(mountToken);
+      if (isCurrentMount(mountToken)) renderIdle(mountToken);
     });
     // v4.6.0: the Pro switch (rail or General) repaints this page at once, as
     // a PRESS paint (never deferred), and keeps focus on the control that had
@@ -1801,7 +1809,7 @@ function applyUsageVerdict(verdict) {
  * its own state and never state.mcpError. A failed RE-check keeps the last
  * good reading on screen, with the error beside it.
  */
-async function loadSetupMachine(token) {
+async function loadSetupMachine(token, pressed) {
   const prev = state.setupMachine;
   state.setupMachine = { data: prev ? prev.data : null, error: null, loading: true };
   let data = null, err = null;
@@ -1815,23 +1823,25 @@ async function loadSetupMachine(token) {
   }
   if (!isCurrentMount(token)) return;
   state.setupMachine = { data: data || (prev && prev.data) || null, error: err, loading: false };
-  // v4.6.0: every tab — the header's status sentence counts the agents.
-  render(token);
+  // v4.6.0: every tab — the header's status sentence counts the agents. A
+  // background read waits for the user (renderIdle); Check again's does not.
+  if (pressed) render(token); else renderIdle(token);
 }
 
 /**
  * v3.85.0 — GET /api/mcp/install/status, read-only. A failure is its own
  * state; a failed RE-check keeps the last good reading beside the error.
  */
-async function loadInstallStatus(token) {
+async function loadInstallStatus(token, pressed) {
   const mi = state.mcpInstall;
   const prev = mi.status;
   mi.status = { data: prev ? prev.data : null, error: null, loading: true };
   const r = await fetchInstallStatus();
   if (!isCurrentMount(token)) return;
   mi.status = { data: r.ok ? r.data : (prev && prev.data) || null, error: r.ok ? null : failureWords(r), loading: false };
-  // v4.6.0: every tab — the header's status sentence counts the agents.
-  render(token);
+  // v4.6.0: every tab — the header's status sentence counts the agents. A
+  // background read waits for the user (renderIdle); Check again's does not.
+  if (pressed) render(token); else renderIdle(token);
 }
 
 /** display path → absolute path, from the Setup machine reading, so Reveal can name a real file. */
@@ -1936,14 +1946,18 @@ async function loadAiHealth(token) {
     const data = await res.json();
     if (!isCurrentMount(token)) return;
     state.aiHealth = data;
-    state.costCeilingInput = String(data.costCeilingTokens);
-    state.maxPairsInput = String(data.semanticDupeMaxPairs);
+    // A value the user typed and has not saved is kept (audit M2): a late
+    // read never puts the saved value back over it.
+    if (!state.limitsDirty) {
+      state.costCeilingInput = String(data.costCeilingTokens);
+      state.maxPairsInput = String(data.semanticDupeMaxPairs);
+    }
     state.aiHealthError = null;
   } catch (err) {
     if (!isCurrentMount(token)) return;
     state.aiHealthError = plainError(err, { fallback: 'Could not load scan limits.' });
   }
-  if (isCurrentMount(token)) render(token);
+  if (isCurrentMount(token)) renderIdle(token);
 }
 
 // The sentence for a reply with no message and no list. It is read AFTER
@@ -2113,6 +2127,42 @@ function requestTheme(target) {
 const pendingListboxes = [];
 
 /**
+ * ── A PAINT NOBODY PRESSED FOR WAITS (audit M2, v4.6.0 fix round) ─────────
+ * A background paint — a reading that landed (the agents on this computer,
+ * the install status, the typical price, the scan limits, the version), the
+ * loading gate settling, another domain's write starting — replaces the
+ * column by innerHTML. Since v4.6.0 the header's status sentence counts the
+ * agents on EVERY tab, so such a read repainted AI model & keys under a user
+ * who was typing a spending limit or a key (the node, the caret and the open
+ * build-model menu went with it). While a listbox is open, or a text field in
+ * the view has focus, a background paint is DEFERRED and retried every
+ * 700 ms; it lands as soon as the user is done. A paint a PRESS asked for is
+ * never deferred: those call render() directly. (The v4.5.0 M3 class;
+ * views/memory.js keeps the same rule for Projects.)
+ */
+function settingsBusyForIdlePaint() {
+  if (typeof document === 'undefined') return false;
+  try { if (typeof isListboxOpen === 'function' && isListboxOpen()) return true; } catch { /* fail-open: paint */ }
+  const a = document.activeElement;
+  if (!a || a === document.body) return false;
+  const tag = a.tagName ? String(a.tagName).toUpperCase() : '';
+  const inView = typeof a.closest === 'function' && !!a.closest('#view-root');
+  return inView && (tag === 'TEXTAREA' || tag === 'SELECT'
+    || (tag === 'INPUT' && !/^(checkbox|radio|button|submit|reset|range)$/i.test(String(a.type || ''))));
+}
+function renderIdle(token) {
+  if (!isCurrentMount(token)) return;
+  if (settingsBusyForIdlePaint()) {
+    if (!state.idlePaintPending) {
+      state.idlePaintPending = true;
+      setTimeout(() => { state.idlePaintPending = false; renderIdle(token); }, 700);
+    }
+    return;
+  }
+  render(token);
+}
+
+/**
  * ── WHAT IS OPEN RIGHT NOW, READ OFF THE DOM ───────────────────────────────
  *
  * MEASURED IN THE REAL APP, not inferred from the report. The maintainer saw
@@ -2279,9 +2329,6 @@ function render(token) {
  */
 let lastSidebarHtml = null;
 let lastMainHtml = null;
-/** v4.6.0 (P5-D1): Settings draws no sidebar. One switch, so the old sidebar
- *  body below stays readable as the record of what it was. */
-const SETTINGS_HAS_NO_SIDEBAR = true;
 
 /**
  * @param {number} token  this mount's token
@@ -2295,54 +2342,12 @@ function renderSidebar(token, force) {
   // it out of the grid while this page is mounted (a request to nav-v451 is
   // on file for a shell-level "no sidebar" flag). The function stays: render()
   // paints the two surfaces as one, and the suites that spy on it still can.
-  if (SETTINGS_HAS_NO_SIDEBAR) {
-    const empty = '<div class="settings-sidebar-shell stg-no-sidebar" aria-hidden="true"></div>';
-    if (force !== true && empty === lastSidebarHtml) return false;
-    lastSidebarHtml = empty;
-    setSidebar(empty, token);
-    return true;
-  }
-  // ONE ROW COMPONENT, three hosts. `name` is the section, `event` is the
-  // hint — the SAME third-line slot Domains' "Ingested · <title>" occupies,
-  // which is why Settings passes no dot, no figure and no age: those slots are
-  // omitted, not re-purposed. See shared/sidebar.js.
-  const rows = SETTINGS_SECTIONS.map(([id, label, hint]) => renderSidebarRow({
-    alias: 'settings',
-    name: label,
-    event: hint,
-    active: state.section === id,
-    data: { section: id },
-  })).join('');
-
-  const versionLabel = state.version
-    ? 'The Curator v' + escapeHtml(state.version.version) +
-      (state.version.restartRequired ? ' <span class="settings-restart-flag" title="Files were updated but the running app hasn\'t restarted yet">restart</span>' : '')
-    : 'The Curator';
-
-  const html =
-    '<div class="settings-sidebar-shell">' +
-      // UPDATES IS THE TOP SECONDARY, in the slot Domains gives "Use existing
-      // folder" (R6). There is no PRIMARY: the primary slot means "create the
-      // kind of thing this list holds", and a settings section is not created.
-      // The version string stays at the foot ALONE — it is a reading, not an
-      // action, and it was only ever in the footer's button row because the
-      // head had nothing in it.
-      renderSidebarHead({
-        title: 'Settings',
-        secondary: { label: 'Updates', id: 'settings-updates-btn' },
-      }) +
-      // NO EYEBROW: Domains' KNOWLEDGE names what its list holds among other
-      // possible lists. This sidebar has exactly one list and the title above
-      // it already names it, so a caption would be a label for the whole
-      // screen printed twice.
-      renderSidebarGroup({ alias: 'settings', rowsHtml: rows }) +
-      '<div class="settings-sidebar-footer">' +
-        '<span class="mono settings-version">' + versionLabel + '</span>' +
-      '</div>' +
-    '</div>';
-  if (force !== true && html === lastSidebarHtml) return false;
-  lastSidebarHtml = html;
-  setSidebar(html, token);
+  // The old sidebar of sections (rows, the Updates button, the version
+  // footer) was removed in the fix round (audit minor 10); git keeps it.
+  const empty = '<div class="settings-sidebar-shell stg-no-sidebar" aria-hidden="true"></div>';
+  if (force !== true && empty === lastSidebarHtml) return false;
+  lastSidebarHtml = empty;
+  setSidebar(empty, token);
   return true;
 }
 
@@ -2498,6 +2503,14 @@ function settingsTabItemsNow() {
 // ── GENERAL ────────────────────────────────────────────────────────────────
 
 function renderGeneralTab(pro) {
+  // The Software update row's state line (screen review 3), both modes.
+  let verdict = null;
+  try { verdict = classifyUpdate(state.updateCheck, state.version); } catch { verdict = null; }
+  const at = lastUpdateCheck && lastUpdateCheck.check === state.updateCheck ? lastUpdateCheck.at : null;
+  const line = updateStateLine({ verdict, version: state.version && state.version.version,
+    checking: !!state.updateChecking, checkedAgo: at ? (formatAge((Date.now() - at) / 1000) || '') : '' });
+  state.updateStateHtml = '<p class="stg-update-state" data-stg-update-state>'
+    + (line.kind ? statusChip(line.kind) + ' ' : '') + '<span>' + escapeHtml(line.words) + '</span></p>';
   // The install's facts (Pro): the running version, the one on disk, and how
   // this install updates — from /api/version and the install's own style.
   state.installFactsHtml = pro && state.version ? installFactsHtml(installFactsLine({
@@ -2596,6 +2609,29 @@ function renderSimpleLimitsBlock() {
   return '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + settingsBlock(null, 'limits', 'Spending limits', '', body, null) + '</div>';
 }
 
+/**
+ * Test on your pages, WHILE IT RUNS, in Simple (audit M3). Starting a test is
+ * a Pro task (All models), but a run outlives the switch: with Pro off the
+ * catalogue that hosts its panel is not drawn, so a paid run lost its
+ * progress, its Stop and its error. The same panel (renderQualifyPanel — one
+ * at a time, so its ids stay unique) is drawn here whenever `state.qualify`
+ * is set: the estimate's confirm with its cost, the progress, Stop, the
+ * result, the error.
+ */
+function renderSimpleQualifyBlock(k) {
+  const q = state.qualify;
+  if (!q) return '';
+  const b = k ? buildLaneFacts(k) : null;
+  const defaultId = (b && typeof b.model === 'string') ? b.model : '';
+  const minRuns = Number.isFinite(k && k.minRunsToQualify) ? k.minRunsToQualify : 9;
+  const prov = b && b.provider ? b.provider : (k && k.activeProvider) || '';
+  const name = buildModelDisplayName(k, { provider: prov, model: q.modelId }) || String(q.modelId || '');
+  const body = '<div class="browse-qualify-host" id="browse-qualify-host" data-stg-qualify>'
+    + '<p class="stg-sentence">Testing ' + escapeHtml(name) + ' on your pages.</p>'
+    + renderQualifyPanel(q, minRuns, defaultId) + '</div>';
+  return settingsBlock(null, 'qualify', 'Test on your pages', '', body, null);
+}
+
 function renderAiTab(pro) {
   if (state.keysError) {
     return '<div class="settings-inline-error">' + escapeHtml(state.keysError) + '</div>' + errorDetailHtml(state.keysError);
@@ -2618,9 +2654,15 @@ function renderAiTab(pro) {
   // BOTH modes (views/settings/model.js SECTION_ALIASES).
   const anchor = (id, html) => '<div id="' + id + '" class="stg-anchor" tabindex="-1">' + html + '</div>';
   if (!pro) {
-    return banners
+    // A model list's Check again (a Pro press) that failed is still said with
+    // Pro off (audit minor 5): the error outlives the switch.
+    const listErrs = Object.keys(state.modelCheckError || {}).filter((id) => typeof state.modelCheckError[id] === 'string' && state.modelCheckError[id])
+      .map((id) => '<div class="settings-inline-error">' + escapeHtml('Could not check ' + (providerLabel(id) || id) + '’s model list: ' + state.modelCheckError[id]) + '</div>'
+        + errorDetailHtml(state.modelCheckError[id])).join('');
+    return banners + listErrs
       + anchor('stg-keys', renderSimpleConnectBlock(k, crossBusy))
       + anchor('stg-model', renderBuildBlock(k, crossBusy))
+      + renderSimpleQualifyBlock(k)
       + chatBlock
       + renderSimpleLimitsBlock()
       + renderQuietLine(quietLine('providers', { nonDefault: limitWords(state.aiHealth) }), false);
@@ -2654,6 +2696,18 @@ function aiStripCards() {
   }
   const n = chatModelCount(k);
   if (Number.isInteger(n)) cards.push({ label: 'MODELS', value: fmtCount(n), sub: 'you can use' });
+  // LISTS CHECKED (audit minor 8, the contract's strip): when the one model
+  // list The Curator fetches and keeps (OpenRouter's catalogue) was last
+  // refreshed. Gemini's and Anthropic's lists are the measured ones the app
+  // carries, so there is nothing of theirs to date.
+  const orAvail = avail.some((p) => p.id === 'openrouter');
+  if (orAvail) {
+    const meta = k.openrouterCatalogue && typeof k.openrouterCatalogue === 'object' ? k.openrouterCatalogue : null;
+    const last = state.catalogueSync && state.catalogueSync.openrouter && typeof state.catalogueSync.openrouter === 'object' ? state.catalogueSync.openrouter : null;
+    const when = formatSyncedAt(meta && meta.syncedAt) || (last ? formatSyncedAt(last.syncedAt) : '');
+    const orOn = avail.some((p) => p.id === 'openrouter' && providerConnected(p, k));
+    cards.push({ label: 'LISTS CHECKED', value: when || 'not yet', sub: 'OpenRouter list' + (orOn ? '' : ' · not connected') });
+  }
   const ai = state.aiHealth;
   if (ai && Number.isInteger(ai.costCeilingTokens)) {
     const mine = ai.defaults && Number.isInteger(ai.defaults.costCeilingTokens) && ai.defaults.costCeilingTokens !== ai.costCeilingTokens;
@@ -2669,16 +2723,22 @@ function aiStripCards() {
  * per-1M rate (a tiered model's flat rate is not its price). The route needs
  * a domain; with none, nothing is said rather than a guess.
  */
+const TYPICAL_NO_DOMAIN_WORDS = 'the price for a typical article is shown once you have a domain';
+const TYPICAL_UNKNOWN_WORDS = 'the price for a typical article could not be worked out just now';
 async function refreshBuildTypical(token) {
   const k = state.keys;
   const be = k ? buildEntryOf(k) : null;
   const domains = Array.isArray(state.vaultDomains) ? state.vaultDomains : null;
   if (!be || !domains) return;
-  const d = domains.find((x) => x && typeof x.slug === 'string' && x.slug.indexOf('shared-') !== 0) || null;
+  // Your own domain first; a Shared Brain mirror is a fine stand-in (the
+  // route only READS the index size for its estimate). Audit minor 6: with
+  // only mirrors, or none, Simple said no price at all — now it says why.
+  const own = domains.find((x) => x && typeof x.slug === 'string' && x.slug.indexOf('shared-') !== 0) || null;
+  const d = own || domains.find((x) => x && typeof x.slug === 'string' && x.slug) || null;
   const key = (d ? d.slug : '') + '\n' + be.b.provider + '::' + be.b.model;
   if (state.buildTypicalKey === key) return;
   state.buildTypicalKey = key;
-  if (!d) { state.buildTypicalWords = ''; return; }
+  if (!d) { state.buildTypicalWords = TYPICAL_NO_DOMAIN_WORDS; renderIdle(token); return; }
   let words = '';
   try {
     const res = await fetch('/api/ingest-queue/estimate', {
@@ -2690,9 +2750,11 @@ async function refreshBuildTypical(token) {
     const runsOn = body && body.runsOn && typeof body.runsOn === 'object' ? body.runsOn : null;
     words = runsOn ? typicalCostWords(runsOn) : '';
   } catch { words = ''; }
+  // A failed or empty estimate is SAID, never a silent blank where a cost goes.
+  if (!words) words = TYPICAL_UNKNOWN_WORDS;
   if (!isCurrentMount(token) || state.buildTypicalKey !== key) return;
   state.buildTypicalWords = words;
-  render(token);
+  renderIdle(token);
 }
 
 // ── KNOWLEDGE FOLDER ───────────────────────────────────────────────────────
@@ -2702,7 +2764,12 @@ function renderFolderTab(pro) {
   // The token's ONE sentence, said in both modes (saved / not saved).
   const ghWords = ghTokenSentence(state.ghToken);
   state.ghTokenSentenceHtml = ghWords ? '<p class="stg-sentence" data-stg-gh-sentence>' + escapeHtml(ghWords) + '</p>' : '';
+  // A failed domain list is said in Simple too (audit minor 5): Pro says it
+  // inside its depth table (renderVaultDomains), which Simple does not draw.
+  const vaultErr = !pro && state.config && state.vaultDomainsError
+    ? renderUserError({ error: state.vaultDomainsError, detail: errorDetailOf(state.vaultDomainsError) }, { title: 'Could not list your domains' }) : '';
   return renderStorage(state.config && pro ? renderVaultDomains() : '')
+    + vaultErr
     + (state.config && Array.isArray(state.vaultDomains) ? folderSentenceHtml(folderSentence(state.vaultDomains)) : '')
     + (state.config ? '<div id="stg-gh-token" class="stg-anchor" tabindex="-1">'
       + ghTokenFailNotice(!!(st && st.ok === false), st && st.repo ? String(st.repo) : '')
@@ -2751,8 +2818,12 @@ function renderAgentsTab(pro) {
       }
     }
   }
-  const statusErr = mi && mi.status && mi.status.error
-    ? renderUserError({ error: mi.status.error, detail: errorDetailOf(mi.status.error) }, { title: 'Could not read your agents’ settings' }) : '';
+  const statusErr = (mi && mi.status && mi.status.error
+    ? renderUserError({ error: mi.status.error, detail: errorDetailOf(mi.status.error) }, { title: 'Could not read your agents’ settings' }) : '')
+    // The computer check's failure (Pro says it above its Check again; audit
+    // minor 5: Simple was silent).
+    + (state.setupMachine && state.setupMachine.error
+      ? renderUserError({ error: state.setupMachine.error, detail: errorDetailOf(state.setupMachine.error) }, { title: 'Could not check this computer' }) : '');
   const loading = mi && mi.status && mi.status.loading && !models.length;
   return head
     + settingsBlock(null, 'agents', 'On this computer', '',
@@ -2763,16 +2834,10 @@ function renderAgentsTab(pro) {
 
 /** The install surface's outcome as a toast (it survives Pro off). */
 function installOutcomeToast(results, error) {
-  let t = null;
-  if (error) {
-    t = { key: 'settings-install', tone: 'attention', title: 'Nothing was changed', lines: [String(error).slice(0, 240)] };
-  } else if (results) {
-    const n = Array.isArray(results.items) ? results.items.length : 0;
-    const verb = results.action === 'remove' ? 'Removed' : results.action === 'restore' ? 'Restored' : 'Set up';
-    t = { key: 'settings-install', tone: 'success',
-      title: verb + (n === 1 ? ' for 1 agent' : ' for ' + n + ' agents'),
-      lines: ['The Curator kept a backup of each file it changed.'] };
-  }
+  // Audit M1: the outcome per FILE decides the words and the tone (a 200 can
+  // carry only refusals); views/settings/model.js installOutcomeWords.
+  const w = installOutcomeWords(results, error);
+  const t = w ? Object.assign({ key: 'settings-install' }, w) : null;
   // The last outcome said, for the test seam (scripts/test-settings-behaviour.js).
   state.stgInstallToast = t;
   if (!t) return;
@@ -2876,38 +2941,86 @@ function wireSettingsPage() {
       focusReplaceInput();
     });
   });
-  // Never body after a press: a press that repainted the column and took its
-  // control away hands focus to the panel (see the focus fallback below).
+  // NEVER BODY, AND NEVER AN INVISIBLE PANEL (audit minor 1). A press that
+  // repainted the column and took its control away — or disabled it while it
+  // works (Check for updates, System check, Test connection, a token save) —
+  // leaves focus on body. It goes, in order, to: the control the press named
+  // next (`state.stgFocusNext`: a key row's kit button after Cancel/Save),
+  // the pressed control again if it is back and enabled, else the shown tab
+  // (a visible focus ring). The tabpanel (tabindex -1, no outline) is never
+  // the target. A press is remembered for 20 s, so a paint that lands when a
+  // slow check ends still finds it.
   const root = document.getElementById('view-root');
   if (root && !root.__stgPressWired) {
     root.__stgPressWired = true;
-    const mark = () => { state.stgPressedAt = Date.now(); };
+    const mark = (e) => {
+      state.stgPressedAt = Date.now();
+      const t = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('button[id], input[id], [role="tab"][id]') : null;
+      state.stgPressedId = t ? t.id : null;
+    };
     root.addEventListener('click', mark, true);
-    root.addEventListener('keydown', (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) mark(); }, true);
+    root.addEventListener('keydown', (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) mark(e); }, true);
   }
-  if (state.stgPressedAt && Date.now() - state.stgPressedAt < 1500
-      && (document.activeElement === document.body || !document.activeElement)) {
-    const panel = document.querySelector('[data-stg-panel]');
-    if (panel && typeof panel.focus === 'function') { try { panel.focus({ preventScroll: true }); } catch { panel.focus(); } }
+  const lostFocus = () => !document.activeElement || document.activeElement === document.body
+    || (typeof document.activeElement.isConnected === 'boolean' && !document.activeElement.isConnected);
+  if (state.stgFocusNext) {
+    // One paint's hint: used now or never (a later paint must not move focus).
+    const sel = state.stgFocusNext;
+    state.stgFocusNext = null;
+    const next = lostFocus() ? document.querySelector(sel) : null;
+    if (next && typeof next.focus === 'function' && !next.disabled) { try { next.focus({ preventScroll: true }); } catch { next.focus(); } }
   }
-  // A door's landing: bring its element into view once it exists.
+  if (state.stgPressedAt && Date.now() - state.stgPressedAt < 20000 && lostFocus()) {
+    const back = state.stgPressedId ? document.getElementById(state.stgPressedId) : null;
+    if (!(back && !back.disabled && focusSettingsEl(state.stgPressedId, false))) {
+      focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false);
+    }
+  }
+  // A DOOR'S LANDING (audit M5, minor 3). Every door but the rail's own
+  // press arrives from another view whose button went with it, so focus is
+  // on body: it is put on the element the door names (an anchor, tabindex -1,
+  // scrolled with its heading in view by its scroll-margin) or, with no
+  // anchor, on the shown tab. A control that still holds focus (the rail's
+  // Settings button) keeps it. The re-scroll that follows the reads landing
+  // above the anchor stops the moment the user scrolls, presses or types.
+  if (state.landFocusPending) {
+    const a = document.activeElement;
+    const lost = !a || a === document.body || !a.isConnected;
+    if (!state.landAnchor) {
+      state.landFocusPending = false;
+      if (lost) focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false);
+    }
+  }
   if (state.landAnchor) {
     const el = document.getElementById(state.landAnchor);
     if (el) {
       const id = state.landAnchor;
       const token = myMountToken;
+      let userMoved = false;
+      const stop = () => { userMoved = true; };
       const bring = () => {
-        if (!isCurrentMount(token)) return;
+        if (!isCurrentMount(token) || userMoved) return;
         const t = document.getElementById(id);
         if (t) { try { t.scrollIntoView({ block: 'start' }); } catch { /* old engine */ } }
       };
       bring();
+      const a = document.activeElement;
+      if (state.landFocusPending && (!a || a === document.body || !a.isConnected)) {
+        try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+      }
+      state.landFocusPending = false;
       // The shell's arrival and the reads still landing above it (a banner,
       // the price) can move the column after this paint; the door is brought
-      // into view again once they have settled.
-      if (typeof setTimeout === 'function') { setTimeout(bring, 300); setTimeout(bring, 1000); }
+      // into view again once they have settled — unless the user moved first.
+      if (typeof setTimeout === 'function' && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        const opts = { capture: true, once: true, passive: true };
+        for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(ev, stop, opts);
+        setTimeout(bring, 300);
+        setTimeout(bring, 1000);
+        setTimeout(() => { for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.removeEventListener(ev, stop, opts); }, 1100);
+      }
       state.landAnchor = null;
-    } else if (++state.landTries > 40) state.landAnchor = null;
+    } else if (++state.landTries > 40) { state.landAnchor = null; state.landFocusPending = false; }
   }
   // The typical-article price is read once per model and domain.
   if (state.section === 'providers' && state.keys) refreshBuildTypical(myMountToken).catch(() => {});
@@ -2992,15 +3105,20 @@ function renderGeneral() {
       // the block's <h2>; hanging it there twice would be the "names itself
       // twice" defect v3.50.0 recorded on Wiki health. It gets a sub-label
       // naming its own subject instead.
-      '<div class="settings-label-row settings-subrow">' +
-        '<span class="settings-field-label">Going back to an earlier version</span>' + recovery.btn +
-      '</div>' +
-      recovery.panel +
-      '<div class="settings-btn-row">' +
+      // v4.6.0 (screen review 3): the row states where you are — a status
+      // chip and "You’re up to date · running v4.5.0 · checked 2 min ago", or
+      // "Not checked yet" — beside Check for updates, in both modes
+      // (renderGeneralTab composes it into state.updateStateHtml).
+      '<div class="settings-btn-row stg-update-bar">' +
+        ((typeof state !== 'undefined' && state && state.updateStateHtml) ? state.updateStateHtml : '') +
         '<button type="button" class="btn btn-secondary" id="btn-check-updates"' + (updatesBusy ? ' disabled' : '') + '>' +
           (state.updateChecking ? 'Checking…' : 'Check for updates') +
         '</button>' +
       '</div>' +
+      '<div class="settings-label-row settings-subrow">' +
+        '<span class="settings-field-label">Going back to an earlier version</span>' + recovery.btn +
+      '</div>' +
+      recovery.panel +
       renderUpdateStatus() +
       // v4.6.0: Pro adds this install's facts (renderGeneralTab composes them).
       ((typeof state !== 'undefined' && state && state.uiPro === true && state.installFactsHtml) ? state.installFactsHtml : '') +
@@ -3051,6 +3169,8 @@ function renderGeneral() {
       // Menu bar. Same KIND of setting — where the app puts itself on this
       // machine.
       renderBackgroundMode() +
+      // Pro: how the app presents itself on this computer, too (screen review 4).
+      renderProMode() +
     '</div>';
 
   // ── SYSTEM CHECK ───────────────────────────────────────────────────────
@@ -3105,9 +3225,12 @@ function renderGeneral() {
     '</div>';
 
   return (
-    settingsBlock(null, 'updates', 'Software update', updateLede, updateBody, 'settings.update') +
+    // The `updates` door's anchor wraps the WHOLE block, heading included
+    // (audit minor 3: it named #block-updates, below the heading).
+    '<div id="stg-updates" class="stg-anchor" tabindex="-1">' +
+      settingsBlock(null, 'updates', 'Software update', updateLede, updateBody, 'settings.update') +
+    '</div>' +
     settingsBlock(null, 'appearance', 'Appearance', appearanceLede, appearanceBody, 'settings.appearance') +
-    renderProMode() +
     settingsBlock(null, 'system-check', 'System check', checkLede, checkBody, 'settings.system-check') +
     // Setup guide: NO ⓘ (v3.71.1, cut) — its lede already says what the one
     // button does; the rest ("dismissing is never permanent") is in the guide.
@@ -3130,20 +3253,19 @@ function renderGeneral() {
  * broken). NO ⓘ: the lede already says what it does.
  */
 function renderProMode() {
-  const lede = 'Shows every detail and control. Free — nothing is removed.';
-  const body =
-    '<div class="cur-group cur-group-fields">' +
-      '<div class="settings-field-block" id="block-pro-mode">' +
-        '<div class="cur-group-label">' +
-          '<span class="settings-field-label">Pro</span>' +
-          // v4.6.0: what Pro does ACROSS the app, in one sentence (the old
-          // "Today it opens more of the Projects page" was false since v4.4.0).
-          '<p class="settings-hint-text">' + escapeHtml(PRO_SWITCH_HINT) + '</p>' +
-        '</div>' +
-        proSwitchHtml({ id: 'settings-pro-switch' }) +
+  // v4.6.0 fix round (screen review 4): ONE ROW in the Appearance group, as
+  // the mockup draws it — "Pro · Shows full tables, more tabs and every figure
+  // on every page. Saved on this computer." and the switch. The block of its
+  // own and its lede ("Free — nothing is removed", which read like pricing)
+  // are gone. What Pro does ACROSS the app is PRO_SWITCH_HINT (the old "Today
+  // it opens more of the Projects page" was false since v4.4.0).
+  return '<div class="settings-field-block" id="block-pro-mode">' +
+      '<div class="cur-group-label">' +
+        '<span class="settings-field-label">Pro</span>' +
+        '<span class="settings-hint-text">' + escapeHtml(PRO_SWITCH_HINT) + '</span>' +
       '</div>' +
+      proSwitchHtml({ id: 'settings-pro-switch' }) +
     '</div>';
-  return settingsBlock(null, 'pro-mode', 'Pro mode', lede, body, null);
 }
 
 /**
@@ -3323,9 +3445,14 @@ function renderBackgroundMode() {
   // would silently take a user's Dock icon away on a plain toggle.
   const on = active !== null && active !== 'window';
   const hideDock = active === 'tray-only';
+  // v4.6.0 fix round (screen review 5): ONE ROW, as the mockup draws it —
+  // "Menu bar icon · Shows what your agents just saved" and the switch on the
+  // right. The switch keeps its own accessible name (said to a screen reader,
+  // not printed as a third line), and the Dock checkbox is drawn only while
+  // the icon is on (the review: four stacked lines read as a form).
   const pair = usePair && active !== null
-    ? '<div class="cur-switch-row">' +
-        '<span class="settings-field-label" id="bgmode-switch-label">' + (W ? W.switchLabel : 'Show the menu bar icon') + '</span>' +
+    ? '<div class="cur-switch-row stg-bgmode-switch">' +
+        '<span class="settings-field-label visually-hidden" id="bgmode-switch-label">' + (W ? W.switchLabel : 'Show the menu bar icon') + '</span>' +
         '<button type="button" role="switch" class="cur-switch"' +
           ' aria-checked="' + (on ? 'true' : 'false') + '"' +
           ' aria-labelledby="bgmode-switch-label"' +
@@ -3339,7 +3466,7 @@ function renderBackgroundMode() {
       // disabled rather than hidden while the switch is off — hiding it would
       // make the row's height jump on every toggle, and a user who has never
       // turned the icon on would never learn the option exists.
-      (switchOnly ? '' :
+      (switchOnly || !on ? '' :
       '<label class="cur-switch-sub">' +
         '<input type="checkbox" class="cur-check cur-check-sm"' +
           ' data-background-mode="' + (hideDock ? 'tray' : 'tray-only') + '"' +
@@ -3351,18 +3478,22 @@ function renderBackgroundMode() {
 
   // What the CHOSEN option actually does, in visible text. A mode this build
   // has no copy for contributes nothing rather than an empty paragraph.
-  const chosen = active && LABELS[active] ? LABELS[active][1] : null;
+  // With the switch (one row) the switch itself says which; the sentence is
+  // for the segmented fallback's N modes.
+  const chosen = !usePair && active && LABELS[active] ? LABELS[active][1] : null;
 
   return (
     '<div class="settings-field-block" id="block-background-mode">' +
-      '<span class="settings-field-label">' + (W ? W.label : 'Menu bar') + '</span>' +
+      '<div class="cur-group-label">' +
+      '<span class="settings-field-label">' + (W ? W.label : 'Menu bar icon') + '</span>' +
       // ONE LINE, and the rest under the Appearance block's ⓘ, which is where
       // the 58-word version went: what the icon shows, why it is off by
       // default, and that a browser install has no menu bar presence. The row
       // keeps what a user needs to decide with — what it is for, and where it
       // works. THE FAILURE-MODE PARAGRAPH BELOW IS NOT PART OF THAT MOVE and
       // stays visible; see the docblock above.
-      '<p class="settings-hint-text">' + (W ? W.hint : 'Shows what your agents just saved. Mac app only.') + '</p>' +
+      '<span class="settings-hint-text">' + (W ? W.hint : 'Shows what your agents just saved. Mac app only.') + '</span>' +
+      '</div>' +
       pair +
       (buttons
         ? '<div class="theme-segmented bgmode-segmented" role="group" aria-label="' + (W ? W.label : 'Menu bar') + '">' + buttons + '</div>'
@@ -3426,6 +3557,10 @@ function renderUpdateStatus() {
   const v = classifyUpdate(state.updateCheck, state.version);
 
   if (v.kind === 'idle') return '';
+  // v4.6.0: on the object page the row's state line already says "You’re up
+  // to date · running …" (state.uiPro is a boolean only there); a suite that
+  // lifts this function alone still gets its box.
+  if (v.kind === 'current' && typeof state.uiPro === 'boolean') return '';
   if (v.kind === 'error') return box('upd-bad', 'Couldn’t check for updates', escapeHtml(v.message));
 
   if (v.kind === 'restart-required') {
@@ -6264,6 +6399,26 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   // of the status region, so the two layouts say the same warnings. The
   // typical-article price is said in both modes.
   const typicalHtml = typicalWords ? '<p class="stg-typical" data-stg-typical>' + escapeHtml(typicalWords) + '</p>' : '';
+  // SIMPLE (screen review 1): ONE line inside the card, as the mockup draws
+  // it — the picker, then "Gemini · about $0.04–$0.07 for a typical article"
+  // — then the why-sentence. The provider and the price no longer sit alone
+  // under the card. Pro keeps its instruments beside the card (below).
+  if (simple) {
+    return (
+      '<div class="build-current' + warn + '" role="status">' +
+        '<div class="build-current-top">' + head +
+          '<span class="stg-model-meta"><span class="build-current-provider">' + escapeHtml(name) + '</span>' +
+            (typicalWords ? ' · <span class="stg-typical" data-stg-typical>' + escapeHtml(typicalWords) + '</span>' : '') +
+          '</span>' +
+        '</div>' +
+        (why ? '<span class="build-current-why">' + why + clear + '</span>'
+             : (clear ? '<span class="build-current-why">' + clear + '</span>' : '')) +
+        inert +
+      '</div>' +
+      cheapest +
+      recommended
+    );
+  }
   return (
     '<div class="build-current' + warn + '" role="status">' +
       '<div class="build-current-top">' + head + '</div>' +
@@ -10418,8 +10573,9 @@ function wireMcpJumps() {
  * the next press rather than the next section load.
  */
 function recheckAgentApps(token) {
-  loadSetupMachine(token);
-  loadInstallStatus(token);
+  // A PRESS (Check again): its answer is painted at once.
+  loadSetupMachine(token, true);
+  loadInstallStatus(token, true);
   (async () => {
     try {
       const res = await fetch('/api/mcp/config');
@@ -10592,13 +10748,15 @@ function renderTrash() {
     { data: state.trash, error: state.trashError, action: state.trashAction, outcome: state.trashOutcome },
     {
       nowMs: Date.now(),
+      // Pro adds each item's folder and the trash folder (precise text).
+      pro: state.uiPro === true,
       trashIconHtml: icon('trash', 13),
       loadingHtml: gatedLoader(loadGate, 'Loading…'),
       writeBusy: (domain) => {
         try { return getDomainWriteLabel(domain); } catch { return null; }
       },
     });
-  const lede = 'Deleted domains, projects and handoffs wait here until you restore them or delete them forever. '
+  const lede = 'Deleted domains, projects and notes wait here until you restore them or delete them forever. '
     + 'Nothing is emptied automatically.';
   return settingsBlock(null, 'trash', 'In the trash', lede, body, null, '');
 }
@@ -10973,32 +11131,8 @@ function renderGithubTokenTest(r) {
 // fresh inside each handler body is safe (see the file-header comment).
 
 function wireGlobalListeners() {
-  document.querySelectorAll('.settings-nav-row').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.section = btn.dataset.section;
-      // ONE-SHOT, CONSUMED BY THE NEXT render() — see renderMain. Set HERE, at
-      // the only place a section actually changes, rather than derived inside
-      // the renderer by comparing to a remembered section: this view renders
-      // from ~40 call sites and a "did it change" comparison would also fire
-      // on the first render of a mount, which `navigate()` already animates
-      // through the shell's own view-enter. Two animations on one paint is
-      // the stutter scripts/test-next-view-enter-motion.js exists to stop.
-      state.sectionJustChanged = true;
-      render(myMountToken);
-      // THE ONE PLACE THAT DOES NOT PRESERVE SCROLL, and the reason
-      // render() preserves everywhere else rather than resetting: this is
-      // the only transition to a DIFFERENT destination. Carrying an offset
-      // from Providers (a very long section) into Health (a short one)
-      // would land the user mid-page in something they have never seen, or
-      // be clamped to a bottom that means nothing to them. Ordered AFTER
-      // render() because render() restores the old offset first.
-      resetMainScroll();
-      ensureSectionData(state.section, myMountToken).catch(reportAsyncActionFailure);
-    });
-  });
-
-  const updatesBtn = document.getElementById('settings-updates-btn');
-  if (updatesBtn) updatesBtn.addEventListener('click', () => onCheckForUpdates(myMountToken));
+  // (The sidebar's section rows and its Updates button went with the sidebar
+  // in v4.6.0; the tab strip is wired by wireSettingsPage below.)
   // v4.6.0: the object page's own wiring (tabs, Turn on Pro, the guide, the
   // landing anchor). `typeof`: a suite lifts this function into a sandbox.
   if (typeof wireSettingsPage === 'function') wireSettingsPage();
@@ -11108,8 +11242,17 @@ function wireProviderListeners() {
   });
   document.querySelectorAll('[data-cancel-replace]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-cancel-replace');
       state.replacing = null;
       state.replaceValue = ''; // MEDIUM-2 fix: don't let a typed-but-cancelled key linger in state
+      // v4.6.0 fix round (audit minor 2): Cancel CLOSES the key row in
+      // Simple — back to the provider's kit Row, with focus on its button
+      // (the row it came from), never a legacy row beside "Not connected".
+      if (state.stgKeyOpen === id) {
+        state.stgKeyOpen = null;
+        if (state.keyTest) delete state.keyTest[id];
+        state.stgFocusNext = '[data-stg-key="' + id + '"]';
+      }
       render(myMountToken);
     });
   });
@@ -11511,6 +11654,12 @@ function wireMcpListeners() {
 function wireHealthListeners() {
   const saveBtn = document.getElementById('btn-save-scan-limits');
   if (saveBtn) saveBtn.addEventListener('click', () => onSaveScanLimits(myMountToken));
+  // STATE-BACKED (audit M2): what is typed is the state, so any repaint — a
+  // late read, the Pro switch off and on — draws it back, never the saved value.
+  const cost = document.getElementById('input-cost-ceiling');
+  if (cost) cost.addEventListener('input', () => { state.costCeilingInput = cost.value; state.limitsDirty = true; state.aiHealthSaved = false; });
+  const pairs = document.getElementById('input-max-pairs');
+  if (pairs) pairs.addEventListener('input', () => { state.maxPairsInput = pairs.value; state.limitsDirty = true; state.aiHealthSaved = false; });
 }
 
 function wireStorageListeners() {
@@ -11700,6 +11849,7 @@ async function onCheckForUpdates(token) {
     const data = await res.json();
     if (!isCurrentMount(token)) return;
     state.updateCheck = data.error ? { error: plainError(data) } : data;
+    lastUpdateCheck = { check: state.updateCheck, at: Date.now() };
 
     // Re-read the running-vs-on-disk version, exactly as the shipping flow
     // does: it takes precedence over any remote comparison (see
@@ -11715,6 +11865,7 @@ async function onCheckForUpdates(token) {
   } catch (err) {
     if (!isCurrentMount(token)) return;
     state.updateCheck = { error: plainError(err) };
+    lastUpdateCheck = { check: state.updateCheck, at: Date.now() };
   } finally {
     if (isCurrentMount(token)) { state.updateChecking = false; render(token); }
   }
@@ -12344,6 +12495,9 @@ async function onSaveKey(provider, token) {
     state.keysBusy = null;
     state.replacing = null;
     state.replaceValue = ''; // MEDIUM-2 fix: never let a saved secret linger in state past a successful save
+    // Simple: the saved key's row closes back to its kit Row (Replace key),
+    // and focus lands on that row's button rather than on body.
+    if (state.stgKeyOpen === provider) { state.stgKeyOpen = null; state.stgFocusNext = '[data-stg-key="' + provider + '"]'; }
     markSystemCheckStale();
     await loadKeys(token); // re-fetch to pick up the masked value + new active/model fields
   } catch (err) {
@@ -12374,6 +12528,8 @@ async function onDisconnect(provider, token) {
     markSystemCheckStale();
     if (!isCurrentMount(token)) return;
     state.keysBusy = null;
+    // Simple: a disconnected provider is a kit Row again (Add key), focused.
+    if (state.stgKeyOpen === provider) { state.stgKeyOpen = null; state.stgFocusNext = '[data-stg-key="' + provider + '"]'; }
     await loadKeys(token);
   } catch (err) {
     if (isCurrentMount(token)) {
@@ -13435,6 +13591,7 @@ async function onSaveScanLimits(token) {
     state.aiHealth = data;
     state.costCeilingInput = String(data.costCeilingTokens);
     state.maxPairsInput = String(data.semanticDupeMaxPairs);
+    state.limitsDirty = false;
     state.aiHealthSaved = true;
   } catch (err) {
     if (isCurrentMount(token)) state.aiHealthError = plainError(err);
@@ -13554,4 +13711,7 @@ export const __testing = Object.freeze({
   repaint() { render(myMountToken); },
   switchTab(id) { switchSettingsTab(id, { focus: false }); },
   applyInstall() { return applyInstall(myMountToken); },
+  loadInstallStatus(pressed) { return loadInstallStatus(myMountToken, pressed); },
+  loadAiHealth() { return loadAiHealth(myMountToken); },
+  refreshBuildTypical() { return refreshBuildTypical(myMountToken); },
 });

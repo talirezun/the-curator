@@ -209,8 +209,12 @@ section('§1  THE CLASS GUARD — no view hand-rolls a header');
   // also satisfied by a sidebar that stopped rendering a title at all.
   ok('FIXED, AND PINNED — settings.js paints no raw <div class="sidebar-title">',
     !/class="sidebar-title"/.test(SRC['settings.js']));
-  ok('…and its sidebar head comes from the component (renderSidebarHead)',
-    /renderSidebarHead\s*\(/.test(SRC['settings.js']));
+  // RETIRED BY NAME (v4.6.0 fix round, audit minor 10): "…and its sidebar
+  // head comes from the component (renderSidebarHead)" — Settings draws no
+  // sidebar at all (P5-D1), so it paints no head; the raw-title ban above
+  // still holds.
+  ok('…Settings paints no sidebar head of any kind (no sidebar, P5-D1)',
+    !/renderSidebarHead\s*\(/.test(SRC['settings.js']) && !/class="sidebar-title"/.test(SRC['settings.js']));
 
   // THE LIVE ONE, NOW INVERTED. This assertion used to pin the defect's exact
   // shape in chat.js ("RECORDED, NOT FIXED"). Deleting it on the fix would have

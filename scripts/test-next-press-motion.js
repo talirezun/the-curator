@@ -474,7 +474,8 @@ const NAMED_FAMILIES = [
   // [class, label, must the press MOVE the element?]
   ['rail-btn', 'the rail — "clicking through the sections"', true],
   ['rail-theme-toggle', 'the theme toggle', true],
-  ['settings-nav-row', 'the settings nav rows', true],
+  // RETIRED BY NAME (v4.6.0 fix round): ['settings-nav-row', 'the settings
+  // nav rows', true] — Settings has no sidebar (P5-D1); its rows are gone.
   ['theme-seg-btn', 'the segmented controls', true],
   ['dm-row', 'domain rows', true],
   ['mem-row', 'memory rows', true],
@@ -559,8 +560,12 @@ const movingPresses = ACTIVE_RULES.filter(r => {
   const tf = declValue(r.body, 'transform');
   return tf && tf !== 'none';
 });
-ok(movingPresses.length >= 29,
-  `${movingPresses.length} press rules actually move their element (floor 29) — the tree had TWO, both sub-pixel`);
+// v4.6.0 fix round (audit minor 10): 29 → 28. The one rule that left is
+// views/settings.css `.settings-nav-row:active` — the old Settings sidebar's
+// press, removed with the sidebar; the kit's `.cur-sb-row:active` still moves
+// every sidebar row in the app.
+ok(movingPresses.length >= 28,
+  `${movingPresses.length} press rules actually move their element (floor 28) — the tree had TWO, both sub-pixel`);
 
 /**
  * The listbox trigger is the ONE deliberate exception to "a press moves":

@@ -728,7 +728,7 @@ const E = {
   'settings.trash': {
     label: 'About Trash',
     title: 'Trash',
-    lead: 'Where a deleted domain, project or handoff waits, on this computer only.',
+    lead: 'Where a deleted domain, project or set of notes waits, on this computer only.',
     points: [
       { icon: 'refresh', text: '**Restore** puts it back where it was.' },
       { icon: 'check', text: 'A name in use now gets a new one, beside the other.' },

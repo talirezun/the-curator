@@ -22,8 +22,12 @@
  *   6. Choose folder refused while Sync is connected (simulated): the
  *      refusal and Open Sync, in Simple
  *   7. a trash restore, and a typed Delete forever
- *   8. the doors: "updates" lands on General with Software update in view;
- *      "health" lands on Spending limits, whose Turn on Pro › lands on the input
+ *   8. the doors: "updates" lands on General with Software update (its
+ *      heading) in view and focused; "health" lands on Spending limits, whose
+ *      Turn on Pro › lands on the input; and a REAL door from another view —
+ *      Domain › Add's "Change model" — lands on Your AI model, focused (M5)
+ *   8b. a background read landing (delayed 4 s) while a key is being typed and
+ *      while the model menu is open: nothing is repainted under the user (M2)
  *   9. 375 px, both modes, every tab: no sideways scroll; both themes
  *
  * --shots <dir> writes the screen-review shots; --keep keeps the world.
@@ -140,7 +144,10 @@ try {
     return h;
   };
   const typeText = async (text) => { await page.send('Input.insertText', { text }); };
-  const notBody = () => page.evaluate(() => !!document.activeElement && document.activeElement !== document.body);
+  // Never <body>, and never the tab PANEL (tabindex -1, no outline: a focus
+  // nobody can see — audit minor 1).
+  const notBody = () => page.evaluate(() => !!document.activeElement && document.activeElement !== document.body
+    && !document.activeElement.matches('[data-stg-panel]'));
   const activeId = () => page.evaluate(() => (document.activeElement ? document.activeElement.id || document.activeElement.className || document.activeElement.tagName : null));
   const noSideways = () => page.evaluate(() => {
     const m = document.querySelector('main.main') || document.scrollingElement;
@@ -211,26 +218,38 @@ try {
     step('Pro off · ' + t + ': back to Simple on the same tab, focus not on <body>', await selected() === t && !(await isPro()) && await notBody(), await activeId());
   }
 
-  // ── 4. A key: add, replace, disconnect (Simple) ─────────────────────────
+  // ── 4. A key: add, cancel, replace, disconnect (Simple) ─────────────────
   await pressTab('providers');
   {
+    // Cancel first (audit minor 2): the row closes back to its kit Row, focused.
+    await press('[data-stg-key="anthropic"]');
+    await until('the key field', () => !!document.getElementById('replace-input-anthropic'));
+    await press('[data-cancel-replace="anthropic"]');
+    await until('closed', () => !document.getElementById('replace-input-anthropic'));
+    await delay(300);
+    step('Cancel closes the key row back to its kit Row, with focus on its Add key', await page.evaluate(() => !document.querySelector('[data-stg-key-open="anthropic"]')
+      && document.activeElement && document.activeElement.getAttribute('data-stg-key') === 'anthropic'), await activeId());
     await press('[data-stg-key="anthropic"]');
     await until('the key field', () => !!document.getElementById('replace-input-anthropic'));
     step('Add key opens the key field in place, focused', await page.evaluate(() => document.activeElement && document.activeElement.id === 'replace-input-anthropic'));
     await typeText('anthropic-e2e-fake-key-0001');
     await press('[data-save-key="anthropic"]');
-    await until('the key saved', () => !!document.querySelector('[data-disconnect="anthropic"]') || /Not connected/.test(''), null, 15000);
+    await until('the key saved', () => !document.getElementById('replace-input-anthropic') && /Replace key/.test((document.querySelector('[data-stg-key="anthropic"]') || {}).textContent || ''), null, 15000);
     await delay(600);
-    step('a key added in Simple: Anthropic is connected, Disconnect is on screen, focus not on <body>', await notBody() && await page.evaluate(() => !!document.querySelector('[data-disconnect="anthropic"]')), await activeId());
+    step('a key added in Simple: Anthropic\'s kit Row says Replace key, focus on it', await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-stg-key') === 'anthropic'), await activeId());
+    await press('[data-stg-key="anthropic"]');
+    await until('the open row', () => !!document.querySelector('[data-replace="anthropic"]'));
     await press('[data-replace="anthropic"]');
     await until('the replace field', () => !!document.getElementById('replace-input-anthropic'));
     await typeText('anthropic-e2e-fake-key-0002');
     await press('[data-save-key="anthropic"]');
-    await until('replaced', () => !document.getElementById('replace-input-anthropic') && !!document.querySelector('[data-disconnect="anthropic"]'), null, 15000);
+    await until('replaced', () => !document.getElementById('replace-input-anthropic') && !!document.querySelector('[data-stg-key="anthropic"]'), null, 15000);
     await delay(400);
     step('a key replaced in Simple: still connected, focus not on <body>', await notBody(), await activeId());
     const cfgBefore = JSON.parse(readFileSync(path.join(ws.userData, '.curator-config.json'), 'utf8'));
     step('the key reached the ISOLATED config only, ending …0002', String(cfgBefore.anthropicApiKey || '').endsWith('0002'));
+    await press('[data-stg-key="anthropic"]');
+    await until('the open row', () => !!document.querySelector('[data-disconnect="anthropic"]'));
     await press('[data-disconnect="anthropic"]');
     try { await until('a confirm', () => !!document.querySelector('.cfd-confirm'), null, 1500); await press('.cfd-confirm'); } catch { /* no confirm on this build */ }
     await until('disconnected', () => !document.querySelector('[data-disconnect="anthropic"]'), null, 15000);
@@ -354,9 +373,28 @@ try {
       await delay(1500);
     };
     await door('updates');
-    step('the "updates" door lands on General with Software update in view', await selected() === 'general'
-      && await page.evaluate(() => { const r = document.getElementById('block-updates').getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }),
-      await page.evaluate(() => JSON.stringify(document.getElementById('block-updates').getBoundingClientRect())));
+    step('the "updates" door lands on General with Software update\'s HEADING in view (audit minor 3)', await selected() === 'general'
+      && await page.evaluate(() => { const h = document.querySelector('#stg-updates .settings-job-title'); const r = h.getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight; }),
+      await page.evaluate(() => JSON.stringify(document.querySelector('#stg-updates .settings-job-title').getBoundingClientRect())));
+    step('…and focus is ON it, never <body> (audit M5)', await page.evaluate(() => document.activeElement && document.activeElement.id === 'stg-updates'), await activeId());
+    step('the Software update row states where you are, beside Check for updates (screen review 3)',
+      /Not checked yet · running v\d|You’re up to date · running v\d/.test(await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent || '')),
+      await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent));
+    // A REAL door from another view (audit M5): Domain › Add's "Change model".
+    await press('[data-view="domains"]');
+    await until('Domains', () => !!document.getElementById('dmt-tab-add'), null, 15000);
+    await delay(600);
+    await press('#dmt-tab-add');
+    await until('the run line\'s door', () => !!document.querySelector('[data-ai-run-door="model"]'), null, 15000);
+    await delay(400);
+    await press('[data-ai-run-door="model"]');
+    await until('Settings', () => !!document.querySelector('.stg-head'), null, 15000);
+    await delay(1600);
+    step('Domain › Add\'s "Change model" (pressed with the mouse) lands on AI model & keys', await selected() === 'providers', await selected());
+    step('…with Your AI model in view and focused — never <body>', await page.evaluate(() => {
+      const a = document.activeElement; const m = document.getElementById('stg-model'); const r = m && m.getBoundingClientRect();
+      return !!a && a !== document.body && a.id === 'stg-model' && r && r.top < innerHeight && r.bottom > 0; }), await activeId());
+    await shot('simple-providers-door-change-model');
     await door('health');
     step('Health\'s door ("health") lands on AI model & keys › Spending limits, in view', await selected() === 'providers'
       && await page.evaluate(() => { const r = document.getElementById('stg-limits').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }));
@@ -366,6 +404,46 @@ try {
     step('…and its Turn on Pro › lands on the spending-limit input', await page.evaluate(() => document.activeElement && document.activeElement.id === 'input-cost-ceiling'), await activeId());
     await shot('pro-providers-spending-limits');
     await pressPro();
+  }
+
+  // ── 8b. A background read lands under a user (audit M2) ────────────────
+  {
+    await page.evaluate(() => {
+      const real = window.__realFetch || window.fetch;
+      window.__realFetch = real;
+      window.fetch = (u, o) => (/\/api\/mcp\/install\/status|\/api\/setup\/machine/.test(String(u))
+        ? new Promise((r) => setTimeout(r, 4000)).then(() => real(u, o)) : real(u, o));
+    });
+    await press('[data-view="chat"]');
+    await delay(600);
+    await press('[data-view="settings"]');
+    await until('Settings', () => !!document.querySelector('.stg-head'));
+    if (await selected() !== 'providers') await pressTab('providers');
+    await until('rows', () => !!document.querySelector('[data-stg-key="anthropic"]'));
+    await press('[data-stg-key="anthropic"]');
+    await until('the key field', () => !!document.getElementById('replace-input-anthropic'));
+    await typeText('sk-typing');
+    await page.evaluate(() => { const i = document.getElementById('replace-input-anthropic'); i.__mark = 1; i.setSelectionRange(2, 2); });
+    await delay(5500);
+    step('a late background read does not repaint under a typed key (same node, value, focus, caret)', await page.evaluate(() => {
+      const i = document.getElementById('replace-input-anthropic');
+      return !!i && i.__mark === 1 && i.value === 'sk-typing' && document.activeElement === i && i.selectionStart === 2; }));
+    await press('[data-cancel-replace="anthropic"]');
+    await delay(300);
+    await press('[data-view="chat"]');
+    await delay(600);
+    await press('[data-view="settings"]');
+    await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'));
+    await press('[data-lb-trigger="build-model-lb"]');
+    await until('the menu', () => !!document.querySelector('.lb-menu [role="option"]'));
+    await delay(5500);
+    step('a late background read does not close an open model menu', await page.evaluate(() => !!document.querySelector('.lb-menu [role="option"]')));
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await delay(1500);
+    step('…and once the menu closes, the deferred paint lands (the agents are counted in the header)', /agent/.test(await page.evaluate(() => document.querySelector('.kit-op-status').textContent)),
+      await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
+    await page.evaluate(() => { window.fetch = window.__realFetch; });
   }
 
   // ── 9. 375 px, both modes, both themes ──────────────────────────────────

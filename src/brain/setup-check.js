@@ -1979,3 +1979,8 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
   ];
   return { rows: out, physical };
 }
+
+/** TEST-ONLY (v4.6.0 fix round, audit M4): every branch of the bridge to-fix,
+ *  so scripts/test-setup-check.js §D12 checks each one's Simple twin — the
+ *  cases the suite builds on disk never reach the last branch. */
+export function __bridgeItem(id, label, m) { return bridgeItem(id, label, m); }
