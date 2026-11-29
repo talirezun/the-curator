@@ -10,8 +10,10 @@
  *
  *   §M1 the quiet line's typical price is a RANGE, priced by the app's own
  *       tier-aware formula, and rounded so it never reads a quarter low
- *   §M2 the budget notice only when a left-out page outranked or tied a
- *       page that was read (or is a pivot); Pro's table keeps the raw fact
+ *   §M2 the budget notice only when a left-out page strictly outranked a
+ *       page that was read, was the best match, or is a pivot (a tie is the
+ *       budget's edge: counting it kept the notice on 39 of 40 answers at
+ *       1,000 pages); Pro's table keeps the raw fact
  *   §M3 the waiting full repaint keeps the draft, the caret and focus
  *   §M4 Simple names an answer's model when it is not the quiet line's
  *   §M5 the audit's unpinned guards: the Pro source path escaped, the turn's

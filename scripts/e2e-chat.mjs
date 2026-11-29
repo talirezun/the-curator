@@ -407,7 +407,12 @@ try {
     for (const t of ['dark', 'light']) {
       await setTheme(t);
       await delay(300);
-      step((on ? 'Pro' : 'Simple') + ' 375 px ' + t + ': no sideways scroll', await noSideways());
+      // The scroll widths ride along, so a failure says by how much (v4.5.0
+      // fix round: Pro's stacked "What was read" card overflowed by 15 px).
+      step((on ? 'Pro' : 'Simple') + ' 375 px ' + t + ': no sideways scroll', await noSideways(), await page.evaluate(() => {
+        const m = document.querySelector('main.main') || document.scrollingElement;
+        return 'main ' + m.scrollWidth + '/' + m.clientWidth + ', page ' + document.documentElement.scrollWidth + '/' + innerWidth;
+      }));
       await toTop();
       await shot((on ? 'pro' : 'simple') + '-375-' + t);
     }
@@ -415,6 +420,19 @@ try {
     await delay(400);
   }
   await setTheme('dark');
+
+  // Opening a chat from the list with the mouse: the row the press landed on
+  // is replaced by the list's repaint, and focus must not fall to <body>
+  // (audit minor 1; the behaviour behind test-chat-fix-v450's source pin).
+  {
+    const rows = await page.evaluate(() => document.querySelectorAll('.chat-conv-pane [data-conv-select]').length);
+    const target = await page.evaluate(() => { const r = [...document.querySelectorAll('.chat-conv-pane [data-conv-select]')]; const i = r.findIndex((x) => !x.closest('[aria-current="true"], .is-active, [aria-selected="true"]')); return i === -1 ? 1 : i; });
+    await page.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); });
+    await press('.chat-conv-pane [data-conv-select]', target);
+    await until('a conversation opened', () => document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > 0, null, 10000);
+    await delay(500);
+    step('opening a chat from the list by mouse leaves focus off <body> (audit minor 1)', rows > 1 && await notBody(), await activeId());
+  }
 
   step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'), readFileSync(stubLog, 'utf8').slice(0, 300));
   step('every model call was answered by the stub', readFileSync(stubLog, 'utf8').split('\n').filter(Boolean).every((l) => JSON.parse(l).kind === 'chat'));

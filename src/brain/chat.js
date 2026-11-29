@@ -2244,9 +2244,11 @@ export function normalizeReadRecord(r) {
     catalogueChars: n(r.catalogueChars),
     catalogueBudget: n(r.catalogueBudget),
     catalogueCut: r.catalogueCut === true,
-    // v4.5.0 fix round, appended LAST: whether a left-out page outranked or
-    // tied a loaded one (or was a pivot) — the notice's key (audit M2) — and
-    // what the prompt carried besides the wiki (audit minor 2).
+    // v4.5.0 fix round, appended LAST: whether a left-out page strictly
+    // outranked a loaded one, was the best match, or was a pivot — the
+    // notice's key (audit M2; a TIE is the budget's edge, see
+    // withBudgetNotable) — and what the prompt carried besides the wiki
+    // (audit minor 2).
     budgetNotable: r.budgetNotable === true,
     historyMessages: n(r.historyMessages),
     historyChars: n(r.historyChars),
