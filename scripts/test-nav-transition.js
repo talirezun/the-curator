@@ -218,6 +218,8 @@ function buildShell(world, viewCost = {}, hooks = {}) {
     function patchInPlace(live, next) { log.push({ op: 'patchInPlace' }); return true; }
     function readerHasTypedText() { return !!(hooks.typed && hooks.typed()); }
     function askBeforeClosingReader(n) { log.push({ op: 'askReader', view: n }); }
+    function sharedBrainWizardHoldsTyping() { return !!(hooks.wizard && hooks.wizard()); }
+    function askBeforeClosingWizard(n, o) { log.push({ op: 'askWizard', view: n, opts: o }); }
   `;
   const factory = new Function('document', 'Element', 'getComputedStyle', 'requestAnimationFrame', 'MessageChannel', 'setTimeout', 'clearTimeout',
     'performance', 'innerWidth', 'innerHeight', 'console', 'log', 'advance', 'viewCost', 'hooks',
@@ -538,6 +540,59 @@ const hasTransform = (a) => a.keyframes.some((k) => Object.keys(k).some((p) => p
   s.navigate('chat'); w.flush();
   ok(enters(w).slice(-1)[0] === 'chat' && !w.log.slice(mark).some((e) => e.op === 'askReader' && e.view === 'chat'), '1.62 with nothing typed, a press never asks');
 }
+{
+  // FINAL ROUND (re-audit open 2): a Shared Brain wizard holding typing — the
+  // Mac app's injected rail click, ⌘, and any programmatic navigate() — asks.
+  let held = true;
+  const w = makeWorld(); const s = buildShell(w, { domains: 40 }, { wizard: () => held });
+  held = false; s.navigate('domains'); w.flush(); held = true;
+  const mark = w.log.length;
+  s.navigate('settings'); w.flush();
+  const now = w.log.slice(mark);
+  ok(now.some((e) => e.op === 'askWizard' && e.view === 'settings'), '1.63 a navigate() while the wizard holds typing ASKS first');
+  ok(!now.some((e) => e.op === 'closeReader' || e.op === 'rail' || e.op === 'onEnter' || e.op === 'teardown'), '…and nothing moves until it is answered: no rail, no teardown (which would close the wizard), no mount');
+  s.navigate('settings', { discardWizard: true }); w.flush();
+  ok(enters(w).slice(-1)[0] === 'settings', '1.64 "Discard and go" makes the same navigation');
+  held = false;
+  const m2 = w.log.length;
+  s.navigate('chat'); w.flush();
+  ok(enters(w).slice(-1)[0] === 'chat' && !w.log.slice(m2).some((e) => e.op === 'askWizard'), '1.65 a wizard holding nothing closes on navigation as before (no question)');
+}
+
+{
+  // FINAL ROUND (re-audit x2, x3, x7): the reader's question, over the REAL
+  // readerTypedField / readerHasTypedText / askBeforeClosingReader with a
+  // fake reader and a confirmThen that records what it is asked.
+  const box = new Function(`
+    const asked = []; let fields = [];
+    const scrim = { querySelectorAll: () => fields };
+    const document = { getElementById: (id) => (id === 'reader-root' ? { querySelector: () => scrim } : null) };
+    const VIEW_META = { sync: { label: 'Sync' } };
+    function confirmThen(o) { asked.push(o); return Promise.resolve(); }
+    function navigate(n, o) { asked.push({ nav: n, o }); }
+    ${fn(APP, 'liveReaderScrim')}
+    ${fn(APP, 'readerTypedField')}
+    ${fn(APP, 'readerHasTypedText')}
+    ${fn(APP, 'askBeforeClosingReader')}
+    return { asked, set: (f) => { fields = f; }, readerHasTypedText, readerTypedField, askBeforeClosingReader };
+  `)();
+  const field = (v, d) => ({ value: v, defaultValue: d, isConnected: true, focused: 0, focus() { this.focused++; } });
+  box.set([field('/Users/me/brain', '/Users/me/brain')]);
+  ok(box.readerHasTypedText() === false, '1.66 x2: a PRE-FILLED field left as drawn is not typing (no question)');
+  box.set([field('  ', '')]);
+  ok(box.readerHasTypedText() === false, '…nor is whitespace');
+  const typed = field('/Users/me/brain-2', '/Users/me/brain');
+  box.set([field('x', 'x'), typed]);
+  ok(box.readerTypedField() === typed, '1.67 a pre-filled field CHANGED is typing — and it is the field found');
+  box.askBeforeClosingReader('sync');
+  const q = box.asked[0];
+  ok(q && q.tone === 'danger' && q.destructive !== true && q.cancelLabel === 'Keep editing' && q.confirmLabel === 'Discard and go',
+    '1.68 x7: the question is a danger-tone confirm, so confirm.js puts the focus on Keep editing and Enter never discards');
+  q.onCancel();
+  ok(typed.focused === 1, '1.69 x3: Keep editing puts the focus back in the field that held the text (not on the pressed rail button)');
+  q.onConfirm();
+  ok(box.asked[1] && box.asked[1].nav === 'sync' && box.asked[1].o.discardReader === true, '…and Discard and go makes the same navigation');
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // §2 SYNC
@@ -549,10 +604,11 @@ const SYNC_DROP = dropperOf(SYNC, 'sync.js') + '\nonKeptDataDrop(__drop);';
 function syncBox(opts = {}) {
   const src = [fn(SYNC, 'freshState'), fn(SYNC, 'seedFromSyncRun'), fn(SYNC, 'snapshotSyncReadings'), fn(SYNC, 'seedFromLastRead'),
     fn(SYNC, 'readingsKey'), fn(SYNC, 'keepLastRead'), fn(SYNC, 'beginRevalidation'), fn(SYNC, 'endRevalidation'),
-    fn(SYNC, 'checkingNoteHtml'), fn(SYNC, 'loadAll'), fn(SYNC, 'loadStatus'), fn(SYNC, 'onSyncRunChanged'),
+    fn(SYNC, 'checkingNoteHtml'), fn(SYNC, 'clearCheckingTimer'), fn(SYNC, 'armCheckingMark'), fn(SYNC, 'loadAll'), fn(SYNC, 'loadStatus'), fn(SYNC, 'onSyncRunChanged'),
     onEnterOf(SYNC, 'sync'), "const SYNC_RUN_KINDS = ['sync', 'push', 'pull'];"].join('\n\n');
   return new Function('opts', `
     let state = null; let lastRead = null; let myMountToken = 0; let loadGate = null;
+    const CHECKING_HOLD_MS = opts.holdMs || 150; let checkingTimer = null; const gateLog = [];
     let unsubscribeSyncRun = null; let unsubscribeWriteGate = null;
     const droppers = [];
     function onKeptDataDrop(f) { droppers.push(f); }
@@ -562,13 +618,13 @@ function syncBox(opts = {}) {
     function currentSyncRun() { return run; } function lastSyncOutcome() { return null; }
     function onSyncRunChange() { return () => {}; } function onWriteGateChange() { return () => {}; }
     function onGateChange() {} function markOutcomeSeen() {} function tokenPanelOpen() { return false; }
-    function createLoadingGate() { return { begin() {}, cancel() {} }; }
+    function createLoadingGate(o) { return { begin() { gateLog.push('begin'); }, cancel() {} }; }
     function settleGate(g, f) { f(); }
     function isCurrentMount() { return true; }
     function reportAsyncMountFailure(t, e) { paints.push({ error: String(e) }); }
     function reportAsyncActionFailure(e) { paints.push({ error: String(e) }); }
     function userMessageFrom(e) { return { error: String(e) }; }
-    function render() { paints.push({ loading: state.loading, status: state.status, reval: !!state.revalidating, note: checkingNoteHtml(state) }); marks.length = 0; if (state.revalidating) marks.push({ remove() { marks.splice(marks.indexOf(this), 1); } }); }
+    function render() { paints.push({ loading: state.loading, status: state.status, reval: !!state.revalidating, note: checkingNoteHtml(state) }); marks.length = 0; if (state.revalidating) { const m = { shown: /is-shown/.test(checkingNoteHtml(state)), remove() { marks.splice(marks.indexOf(m), 1); } }; m.classList = { add(c) { if (c === 'is-shown') m.shown = true; } }; marks.push(m); } }
     const document = { querySelectorAll: (sel) => (sel === '.sync-checking' ? marks.slice() : []), activeElement: null };
     function preserveMainScroll(f) { f(); }
     function later() { return new Promise((r) => pending.push(r)); }
@@ -578,7 +634,7 @@ function syncBox(opts = {}) {
     async function loadJob() {} async function loadBackup() { state.backup = null; }
     ${src}
     ${SYNC_DROP}
-    return { onEnter, loadStatus, onSyncRunChanged, paints, marks, release: () => { const q = pending.splice(0); q.forEach((r) => r()); },
+    return { gateLog, paintNote: () => checkingNoteHtml(state), onEnter, loadStatus, onSyncRunChanged, paints, marks, release: () => { const q = pending.splice(0); q.forEach((r) => r()); },
       setReply: (r) => { reply = r; }, kept: () => lastRead, setKept: (k) => { lastRead = k; }, st: () => state,
       seed: seedFromLastRead, fresh: freshState, drop: () => droppers.forEach((f) => f()),
       holdDomains: (p) => { domainsLater = p; }, setRun: (r) => { run = r; } };
@@ -589,6 +645,7 @@ function syncBox(opts = {}) {
   const tick = () => new Promise((r) => setTimeout(r, 0));
   box.onEnter(1);
   ok(box.paints[0] && box.paints[0].loading === true, '2.1 a FIRST visit paints the loading state (nothing kept yet)');
+  ok(box.gateLog.length === 1, '2.1b …and begins its loading gate (the delay-gated loader), once');
   box.release(); await tick(); await tick();
   ok(box.kept() && box.kept().status && box.kept().status.changesCount === 3, '2.2 the completed read is kept, stamped (readAt ' + (box.kept() && typeof box.kept().readAt) + ')');
   box.paints.length = 0;
@@ -597,6 +654,8 @@ function syncBox(opts = {}) {
     '2.3 a RETURN paints the kept status at once — not loading, no skeleton');
   ok(/sync-checking/.test(box.paints[0].note) && box.marks.length === 1,
     '2.4 AUDIT M2: …and that FIRST paint already says it is checking (the old count is never shown as current)');
+  ok(box.gateLog.length === 1, '2.4b FINAL ROUND (re-audit open 1): a seeded mount does NOT begin the loading gate — its 200 ms repaint rebuilt the mark and made it blink (begins: ' + box.gateLog.length + ')');
+  ok(!/is-shown/.test(box.paints[0].note) && box.marks[0] && box.marks[0].shown === false, '2.4c …and the mark is drawn HELD (not shown) in the first paint');
   box.release(); await tick(); await tick();
   ok(box.paints.length === 1 && box.marks.length === 0, '2.5 an identical refresh repaints nothing and removes the checking mark in place (paints: ' + box.paints.length + ', marks: ' + box.marks.length + ')');
   box.paints.length = 0;
@@ -617,6 +676,25 @@ function syncBox(opts = {}) {
     '2.7 a return starts from freshState(): no typed form, token, question or outcome carries over (only READINGS do)');
   ok(st2.status && st2.status.changesCount === 7, '…while the reading does');
   box.release(); await tick(); await tick();
+}
+{
+  // FINAL ROUND (re-audit x6 and open 3): the 150 ms hold is a STATE, so a
+  // repaint cannot restart it, and it is the same under reduced motion.
+  const box = syncBox();
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  box.onEnter(1); box.release(); await tick(); await tick();
+  box.paints.length = 0;
+  box.onEnter(2);
+  const node = box.marks[0];
+  await wait(60);
+  ok(node && node.shown === false && box.paints.length === 1, '2.4d at 60 ms the mark is still held invisible, and nothing repainted');
+  await wait(140);
+  ok(node && node.shown === true && box.marks[0] === node && box.paints.length === 1,
+    '2.4e after the 150 ms hold the SAME mark node is shown, in place — no repaint, so nothing blinks (paints: ' + box.paints.length + ')');
+  ok(box.st().checkingShown === true && /is-shown/.test(box.paintNote()), '2.4f …and the state keeps it shown in any repaint until the refresh lands');
+  box.release(); await tick(); await tick();
+  ok(box.marks.length === 0 && box.st().checkingShown === false, '2.4g the refresh landing removes it and clears the hold');
 }
 {
   // M2: only a CONNECTED read is painted ahead of its refresh.
@@ -801,10 +879,12 @@ section('§5 Projects opens the kept project before the index read returns');
 // left alive in Domains, Chat and Projects, driven through the real functions.
 // ═══════════════════════════════════════════════════════════════════════════
 section('§6 Kept data: the rules the audit found unpinned');
-/** A top-level `onKeptDataDrop(…);` / `shell.onKeptDataDrop(…);` call,
+/** A top-level, unguarded `onKeptDataDrop(…);` call,
  *  brace-matched (the dropper each view registers). */
 function dropperOf(src, label) {
-  const m = /\n(?:if \(typeof shell\.onKeptDataDrop === 'function'\) \{\n  shell\.onKeptDataDrop|onKeptDataDrop)\(\(\) => \{/.exec(src);
+  // No `typeof` guard is tolerated (final round): a guarded call made the
+  // dropper's absence a silent no-op, so the lift requires the bare call.
+  const m = /\n(?:onKeptDataDrop)\(\(\) => \{/.exec(src);
   if (!m) throw new Error('dropperOf: no kept-data dropper in ' + label);
   let i = src.indexOf('{', m.index + m[0].length - 1); let d = 0;
   for (; i < src.length; i++) { if (src[i] === '{') d++; else if (src[i] === '}') { d--; if (d === 0) { i++; break; } } }

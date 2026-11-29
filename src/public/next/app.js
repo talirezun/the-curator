@@ -288,6 +288,10 @@ import { checkSettingsFiles, armSettingsFileRecheck } from './shared/settings-fi
 import { currentSyncRun, lastSyncOutcome, onSyncRunChange } from './shared/sync-run.js';
 import { showToast } from './shared/toast.js';
 import { confirmThen } from './shared/confirm.js';
+// navigate()'s question over a Shared Brain wizard that holds typing (v4.5.1
+// final round). A live binding, read at call time: the wizard module imports
+// app.js too, and nothing here runs before both have evaluated.
+import { sharedBrainWizardHoldsTyping, sharedBrainWizardLeaveQuestion, returnFocusToSharedBrainWizard } from './views/shared-brain-wizard.js';
 import { patchInPlace } from './shared/morph.js';
 // v4.2 — the app-wide Pro switch. initPro() runs first in boot(); the rail
 // draws the switch with proSwitchHtml(), which reads the current state.
@@ -924,8 +928,24 @@ export function navigate(name, opts) {
   // answers: Keep editing leaves everything as it was; Discard and go makes
   // the same navigation again, with `discardReader`.
   if (!(opts && opts.discardReader === true) && readerHasTypedText()) {
-    const asked = askBeforeClosingReader(name);
+    const asked = askBeforeClosingReader(name, opts);
     if (asked && typeof asked.catch === 'function') asked.catch((err) => console.error('[next] the reader question failed', err));
+    return;
+  }
+
+  // THE SHARED BRAIN WIZARD IS NOT THROWN AWAY BY A NAVIGATION EITHER (v4.5.1
+  // final round, re-audit open 2). Its host's teardown closes it
+  // unconditionally (views/shared.js), and a minted admin token is shown
+  // once. A real click cannot reach the rail through the wizard's scrim, but
+  // the Mac app's ⌘, and its tray items click the rail button from the main
+  // process (desktop/main.js), and every programmatic navigate() comes here:
+  // while the wizard holds typed text, a checked token or a minted admin
+  // token, the same question as the reader's, and nothing moves until it is
+  // answered. Keep editing returns the focus into the wizard; only Discard
+  // and go discards. A wizard holding nothing closes as before.
+  if (!(opts && opts.discardWizard === true) && sharedBrainWizardHoldsTyping()) {
+    const asked = askBeforeClosingWizard(name, opts);
+    if (asked && typeof asked.catch === 'function') asked.catch((err) => console.error('[next] the wizard question failed', err));
     return;
   }
 
@@ -971,16 +991,37 @@ export function navigate(name, opts) {
   afterNextPaint(runPendingNav);
 }
 
-/** The question a navigation asks when the reader holds typed text. */
-function askBeforeClosingReader(name) {
+/** The question a navigation asks when the reader holds typed text. Its
+ *  tone keeps the focus on Keep editing, so Enter never discards; Keep
+ *  editing puts the focus back in the field holding the text. */
+function askBeforeClosingReader(name, opts) {
   const where = (VIEW_META[name] && VIEW_META[name].label) || 'another place';
+  const field = readerTypedField();
   return confirmThen({
     title: 'Discard what you typed?',
     message: 'The reader holds text you typed that is not saved. Going to ' + where + ' closes it.',
     confirmLabel: 'Discard and go',
     cancelLabel: 'Keep editing',
     tone: 'danger',
-    onConfirm: () => navigate(name, { discardReader: true }),
+    onCancel: () => { if (field && field.isConnected && typeof field.focus === 'function') { try { field.focus({ preventScroll: true }); } catch { /* gone */ } } },
+    onConfirm: () => navigate(name, Object.assign({}, opts || {}, { discardReader: true })),
+  });
+}
+
+/** The question a navigation asks when the Shared Brain wizard holds typing
+ *  (the same shape as the reader's). */
+function askBeforeClosingWizard(name, opts) {
+  const where = (VIEW_META[name] && VIEW_META[name].label) || 'another place';
+  const q = sharedBrainWizardLeaveQuestion(where);
+  return confirmThen({
+    title: q.title,
+    message: q.message,
+    detail: q.detail || undefined,
+    confirmLabel: 'Discard and go',
+    cancelLabel: 'Keep editing',
+    tone: 'danger',
+    onCancel: () => returnFocusToSharedBrainWizard(),
+    onConfirm: () => navigate(name, Object.assign({}, opts || {}, { discardWizard: true })),
   });
 }
 
@@ -1453,18 +1494,23 @@ function dismissReader() {
  *  drawn with (the harness name, the project folder, a folder path…). A
  *  pre-filled field left as drawn is not typing. */
 export function readerHasTypedText() {
+  return readerTypedField() !== null;
+}
+
+/** The first text field in the open reader holding typing (null if none). */
+export function readerTypedField() {
   const scrim = liveReaderScrim();
-  if (!scrim || typeof scrim.querySelectorAll !== 'function') return false;
+  if (!scrim || typeof scrim.querySelectorAll !== 'function') return null;
   let fields = [];
   try {
     fields = scrim.querySelectorAll('textarea, input:not([type]), input[type="text"], input[type="search"], input[type="url"], input[type="password"]');
-  } catch { return false; }
+  } catch { return null; }
   for (const f of fields) {
     const v = typeof f.value === 'string' ? f.value : '';
     const d = typeof f.defaultValue === 'string' ? f.defaultValue : '';
-    if (v.trim() !== '' && v !== d) return true;
+    if (v.trim() !== '' && v !== d) return f;
   }
-  return false;
+  return null;
 }
 
 // The scrim that IS the reader right now — never one already fading out.

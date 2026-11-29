@@ -202,6 +202,25 @@ section('0. v4.5.1 — a page painted from a kept read says it is checking');
   const note = (kept.match(/<span class="sync-pending-note">([\s\S]*?)<\/span><\/span>/) || [, ''])[1];
   ok(/3 local changes not pushed<span class="sync-checking"> \u2014 checking\u2026$/.test(note),
     'a page painted from the KEPT read says "— checking…" inside its pending note, from its first paint (the old count is never shown as current)');
+  // Final round (re-audit open 1/3, x6): the mark is drawn HELD until the
+  // view's 150 ms timer sets checkingShown; the stylesheet keeps a held mark
+  // invisible and shows it only by that state, the same under reduced motion.
+  Object.assign(state, freshState(), { revalidating: true, checkingShown: true });
+  ok(/<span class="sync-checking is-shown"> \u2014 checking\u2026<\/span>/.test(renderConfigured(statusFixture)), 'after the hold the mark is drawn shown (is-shown), so a repaint keeps it shown');
+  {
+    const css = syncCss.replace(/\/\*[\s\S]*?\*\//g, '');
+    const held = /\.sync-checking\s*\{([^}]*)\}/.exec(css);
+    const shown = /\.sync-checking\.is-shown\s*\{([^}]*)\}/.exec(css);
+    ok(held && /opacity:\s*0\s*;/.test(held[1]) && !/animation/.test(held[1]), 'sync.css: a held mark is invisible by a STATE, not an animation a repaint restarts');
+    ok(shown && /opacity:\s*1\s*;/.test(shown[1]), 'sync.css: .is-shown shows it');
+    const rm = [];
+    for (let i = css.indexOf('prefers-reduced-motion'); i !== -1; i = css.indexOf('prefers-reduced-motion', i + 1)) {
+      let j = css.indexOf('{', i); let depth = 0; let k = j;
+      for (; k < css.length; k++) { if (css[k] === '{') depth++; else if (css[k] === '}' && --depth === 0) break; }
+      rm.push(css.slice(j, k + 1));
+    }
+    ok(!rm.some((b) => /sync-checking/.test(b)), 'sync.css: reduced motion does not skip the hold (a step is not motion)');
+  }
   Object.assign(state, freshState());
 }
 

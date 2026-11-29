@@ -137,6 +137,7 @@
 
 import { escapeHtml, icon } from '../app.js';
 import { createLoadingGate, loaderHtml } from '../shared/loading-gate.js';
+import { isConfirmOpen } from '../shared/confirm.js';
 // The ⓘ mark (v3.58.0). One affordance app-wide: shared/text.js owns the
 // markup AND the single delegated toggle listener, which it installs on
 // import, so a panel rendered here behaves exactly as one in Settings.
@@ -443,7 +444,7 @@ function resourceOwnerSentence(meta, wrap) {
 const PAT_KIND_LEAD = 'Which kind of token you need depends on who owns the repository. ' +
   'Follow the case that fits, then paste the token below.';
 const PAT_CASE_FINE_TITLE = 'The repository belongs to an organization you are a member of, or to you: a fine-grained token';
-const PAT_CASE_CLASSIC_TITLE = 'You were added as a collaborator on someone’s personal repository: a classic token';
+const PAT_CASE_CLASSIC_TITLE = 'You were added as a collaborator on someone’s personal repository, or as an outside collaborator on an organization’s repository: a classic token';
 const PAT_CLASSIC_BREADTH = 'A classic token cannot be limited to one repository: it can read and write every private repository your account can reach. ' +
   'Set an expiry, and delete it on GitHub when you leave the brain.';
 const PAT_KIND_SOURCE = 'Why two kinds: GitHub documents that a fine-grained token cannot contribute to a repository where you are a collaborator rather than a member. ' +
@@ -821,6 +822,64 @@ export function isSharedBrainWizardOpen() {
   return root !== null;
 }
 
+/**
+ * Would leaving this place now lose what was typed? (v4.5.1 final round,
+ * re-audit open 2.) navigate() asks this before it tears the host view down,
+ * because that teardown closes the wizard unconditionally (views/shared.js).
+ * A rail click cannot reach the rail through the scrim, but the Mac app's
+ * ⌘, and its tray items CLICK the rail button from the main process
+ * (desktop/main.js), and any programmatic navigate() is the same path: a
+ * minted, shown-once admin token went with it.
+ *
+ * True for typed text, a checked token or a minted admin token — the three
+ * things a person would lose. Not during a save: the save completes on its
+ * own (closeSharedBrainWizardIfOpen's M3 decision), so nothing is lost.
+ */
+export function sharedBrainWizardHoldsTyping() {
+  if (!root || state.saveInProgress) return false;
+  const sig = dirtySignals();
+  return !!(Number(sig.typedFields) > 0 || sig.branchChanged || sig.validatedPat || sig.generatedInvite);
+}
+
+/** The words of navigate()'s question for a wizard holding typing. PURE
+ *  over its argument. */
+export function wizardLeaveQuestion(where, generatedInvite) {
+  return {
+    title: 'Discard what you typed?',
+    message: 'The Shared Brain setup holds what you typed, and nothing in it is saved yet. Going to ' + (where || 'another place') + ' closes it.',
+    detail: generatedInvite
+      ? 'Your admin token is not saved either — it is stored only when you finish step 5, and it cannot be shown again.'
+      : '',
+  };
+}
+
+/** navigate()'s question, for the open wizard. */
+export function sharedBrainWizardLeaveQuestion(where) {
+  return wizardLeaveQuestion(where, !!(root && state.generatedInviteToken));
+}
+
+/** Keep editing (navigate()'s question): focus goes back into the wizard, to
+ *  the field that holds the text. */
+export function returnFocusToSharedBrainWizard() {
+  if (!root) return;
+  const target = typedFieldInView() || root.querySelector('.sbw-panel:not(.sbw-hidden) h3') || root.querySelector('.sbw-card');
+  if (target && typeof target.focus === 'function') { try { target.focus({ preventScroll: true }); } catch { /* not focusable */ } }
+}
+
+/** The first text field on the shown step that holds typing (null if none). */
+function typedFieldInView() {
+  if (!root) return null;
+  const panel = root.querySelector('.sbw-panel:not(.sbw-hidden)');
+  if (!panel) return null;
+  for (const id of DIRTY_TEXT_FIELD_IDS.concat(['sbw-admin-branch'])) {
+    const el = panel.querySelector('#' + id);
+    if (!el || typeof el.value !== 'string') continue;
+    const v = el.value.trim();
+    if (id === 'sbw-admin-branch' ? (v !== '' && v !== DEFAULT_BRANCH) : v !== '') return el;
+  }
+  return null;
+}
+
 function closeWizard() {
   if (!root) return;
   wizardGen += 1; // any in-flight handler from this session is now stale — see the file header
@@ -984,7 +1043,11 @@ function hideDiscardConfirm() {
   // Focus goes back where it was (the field being typed in), never to body.
   const back = state.focusBeforeDiscard;
   state.focusBeforeDiscard = null;
-  let target = back && back.isConnected && root && root.contains(back) ? back : null;
+  // A press on Close or Cancel took the focus from the field, so the field
+  // holding the text wins over the pressed button (final round, x3).
+  const kept = back && back.isConnected && root && root.contains(back) ? back : null;
+  const isField = kept && /^(INPUT|TEXTAREA)$/.test(kept.tagName || '');
+  let target = isField ? kept : (typedFieldInView() || kept);
   if (!target && root) target = root.querySelector('.sbw-panel:not(.sbw-hidden) h3') || root.querySelector('.sbw-card');
   if (target && typeof target.focus === 'function') { try { target.focus({ preventScroll: true }); } catch { /* not focusable */ } }
 }
@@ -992,6 +1055,9 @@ function hideDiscardConfirm() {
 // v3.0.4 (L16) parity: Escape closes; Tab cycles within the wizard card.
 function onWizardKeydown(e) {
   if (!root) return;
+  // navigate()'s question is up over the wizard: its keys are its own (its
+  // Escape is Keep editing, its Tab stays in it).
+  if (isConfirmOpen()) return;
   if (e.key === 'Escape') {
     e.preventDefault();
     // Every dismiss gesture asks the same question — see requestDismiss().
@@ -1462,9 +1528,20 @@ function bindChrome() {
   // for why a save in progress must refuse every dismiss path, not just
   // Escape. requestDismiss() adds the discard guard on top of that.
   byId('sbw-close')?.addEventListener('click', () => requestDismiss('close'));
-  // NO SCRIM LISTENER (v4.5.1, REPRO-sb-wizard-dismiss): a click outside the
-  // card — a stray click, a text selection that ended outside it, a double
+  // NO DISMISS ON THE SCRIM (v4.5.1, REPRO-sb-wizard-dismiss): a click outside
+  // the card — a stray click, a text selection that ended outside it, a double
   // click — never closes this wizard or asks to. See dismissDecision().
+  // The one listener here keeps the FOCUS (final round, re-audit open 6): a
+  // press on the scrim, which cannot take focus, sent it to body. A press
+  // that starts on the scrim itself does not move focus; if focus is already
+  // outside the wizard, it goes to the shown step.
+  const scrimEl = byId('sbw-scrim');
+  scrimEl?.addEventListener('mousedown', (e) => {
+    if (e.target !== scrimEl) return;
+    if (typeof e.preventDefault === 'function') e.preventDefault();
+    const a = document.activeElement;
+    if (!a || a === document.body || !root || !root.contains(a)) returnFocusToSharedBrainWizard();
+  });
 
   byId('sbw-discard-yes')?.addEventListener('click', () => requestDismiss('discard'));
   byId('sbw-discard-no')?.addEventListener('click', () => hideDiscardConfirm());

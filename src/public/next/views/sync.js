@@ -197,10 +197,18 @@ let state = freshState();
 // NEVER A STALE COUNT AS CURRENT: a page painted from a kept read carries
 // " — checking…" in its pending note from its FIRST paint until the refresh
 // lands (checkingNoteHtml), so no frame claims an old count is current. The
-// note fades in after 150 ms (views/sync.css `.sync-checking`), so a normal
-// refresh (~5-30 ms here) removes it before it is seen and nothing blinks; a
-// slow `git status` on a big repo shows it. An identical refresh removes the
-// note in place and repaints nothing; a changed one repaints once. The kept
+// note is held invisible for CHECKING_HOLD_MS (150 ms) and then shown — a
+// step, not a fade, so reduced motion holds it the same way — so a normal
+// refresh (~5-30 ms here) removes it before it is seen; a slow `git status`
+// on a big repo shows it, and it stays shown until the refresh lands.
+// NOTHING BLINKS (v4.5.1 final round, re-audit open 1): a seeded mount does
+// not begin the loading gate (the gate's 200 ms onChange repainted the
+// column, rebuilt the mark and restarted its CSS hold, so it showed, went
+// and came back), and the hold is a STATE (`checkingShown`), drawn into the
+// markup, not an animation a repaint restarts. An ordinary refresh keeps one
+// mark node from the first paint until it is removed. An identical refresh
+// removes the note in place and repaints nothing; a changed one repaints
+// once. The kept
 // read is replaced after EVERY successful status read (loadStatus): connect,
 // disconnect, Replace token and a write finishing elsewhere included.
 let lastRead = null;
@@ -229,6 +237,7 @@ export function seedFromLastRead(st, read) {
   if (read.backup !== undefined) st.backup = read.backup;
   st.loading = false;
   st.revalidating = true;
+  st.checkingShown = false;
   st.readAt = read.readAt;
   return st;
 }
@@ -238,9 +247,33 @@ function keepLastRead() { lastRead = snapshotSyncReadings(state, Date.now()); }
 
 /** The pending note's revalidation mark: a page painted from a kept read
  *  says so from its first paint until the refresh lands (see `lastRead`).
- *  PURE. */
+ *  Drawn hidden until the hold has passed (`checkingShown`). PURE. */
 export function checkingNoteHtml(st) {
-  return st && st.revalidating === true ? '<span class="sync-checking"> \u2014 checking\u2026</span>' : '';
+  if (!st || st.revalidating !== true) return '';
+  return '<span class="sync-checking' + (st.checkingShown === true ? ' is-shown' : '') + '"> \u2014 checking\u2026</span>';
+}
+
+/** How long the checking mark is held invisible (see `lastRead`). */
+export const CHECKING_HOLD_MS = 150;
+let checkingTimer = null;
+
+function clearCheckingTimer() {
+  if (checkingTimer !== null) { clearTimeout(checkingTimer); checkingTimer = null; }
+}
+
+/** The hold starts with the seeded paint. When it passes and the refresh is
+ *  still out, the mark is shown IN PLACE (the same node; no repaint), and
+ *  `checkingShown` keeps it shown in any repaint until the refresh lands. */
+function armCheckingMark(token) {
+  clearCheckingTimer();
+  checkingTimer = setTimeout(() => {
+    checkingTimer = null;
+    if (!isCurrentMount(token) || !state || state.revalidating !== true) return;
+    state.checkingShown = true;
+    let marks = null;
+    try { marks = document.querySelectorAll('.sync-checking'); } catch { marks = null; }
+    if (marks) for (const m of marks) { try { m.classList.add('is-shown'); } catch { /* gone */ } }
+  }, CHECKING_HOLD_MS);
 }
 
 /** A revalidation starts: remember what the page shows. */
@@ -253,6 +286,8 @@ function beginRevalidation() {
  *  repaints nothing. */
 function endRevalidation(r, token) {
   state.revalidating = false;
+  state.checkingShown = false;
+  clearCheckingTimer();
   if (readingsKey(state) !== r.key) { preserveMainScroll(() => render(token)); return; }
   let marks = null;
   try { marks = document.querySelectorAll('.sync-checking'); } catch { marks = null; }
@@ -357,7 +392,10 @@ registerView('sync', {
     loadGate = createLoadingGate({
       onChange: () => { if (isCurrentMount(mountToken)) render(mountToken); },
     });
-    loadGate.begin();
+    // A page painted from the kept read is not loading: no gate (its 200 ms
+    // repaint rebuilt the checking mark and made it blink; see `lastRead`).
+    if (state.revalidating === true) armCheckingMark(mountToken);
+    else loadGate.begin();
     render(mountToken);
     loadAll(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));
 
@@ -382,6 +420,7 @@ registerView('sync', {
       // Timer hygiene (load-bearing): an armed delay timer that survives
       // this teardown would paint a loader into whatever view comes next.
       if (loadGate) { loadGate.cancel(); loadGate = null; }
+      clearCheckingTimer();
       if (unsubscribeWriteGate) { unsubscribeWriteGate(); unsubscribeWriteGate = null; }
       // Leaving does NOT touch the run — it keeps going in the shell. Only
       // this mount stops listening; an outcome it already showed is spent.
@@ -501,7 +540,9 @@ async function loadAll(token) {
   if (!isCurrentMount(token)) return;
   keepLastRead();
   if (reval) {
-    settleGate(gate, () => { state.loading = false; });
+    // The gate was never begun for a seeded mount (onEnter), so there is
+    // nothing to settle: the page was never loading.
+    state.loading = false;
     endRevalidation(reval, token);
     return;
   }

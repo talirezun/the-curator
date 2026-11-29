@@ -135,6 +135,16 @@ try {
     await delay(160);
   };
   const typeInto = async (sel, text) => { await press(sel); await page.send('Input.insertText', { text }); await delay(200); };
+  // THE MAC APP'S INJECTED RAIL CLICKS (desktop/main.js): ⌘, runs
+  // SETTINGS_CLICK_JS, built from desktop/lib/menu.js's SETTINGS_NAV_SELECTOR
+  // exactly as main.js builds it; the tray's Open Project Context clicks the
+  // memory rail button the same way. Run as main.js runs them
+  // (webContents.executeJavaScript ≈ Runtime.evaluate of the string).
+  const { SETTINGS_NAV_SELECTOR } = await import(path.join(REPO, 'desktop', 'lib', 'menu.js'));
+  const SETTINGS_CLICK_JS = '(() => { const el = document.querySelector(' + JSON.stringify(SETTINGS_NAV_SELECTOR) + ');' +
+    ' if (!el) return false; el.click(); return true; })()';
+  const TRAY_PROJECTS_JS = '(() => { const rail = document.querySelector("[data-view=\\"memory\\"]"); if (!rail) return "no-view"; rail.click(); return "view"; })()';
+  const inject = async (js) => { const r = await page.send('Runtime.evaluate', { expression: js, returnByValue: true }); await delay(350); return r && r.result ? r.result.value : null; };
   /** A point on the BACKDROP, proven to be the backdrop by a hit test. */
   const backdrop = () => page.evaluate(() => {
     const card = document.querySelector('.sbw-card'); if (!card) return null;
@@ -158,6 +168,11 @@ try {
       step: (document.getElementById('sbw-stepcount') || {}).textContent || '',
       active: a ? (a.id || a.tagName) : null,
       body: a === document.body,
+      inWizard: !!a && !!document.getElementById('sbw-scrim') && document.getElementById('sbw-scrim').contains(a),
+      confirm: !!document.querySelector('.cfd-card'),
+      confirmTitle: (document.querySelector('.cfd-title') || {}).textContent || '',
+      confirmText: (document.querySelector('.cfd-card') || {}).textContent || '',
+      rail: (document.querySelector('#rail .rail-btn.active') || { getAttribute: () => null }).getAttribute('data-view'),
     };
   });
   const clickAt = async (p, count = 1) => {
@@ -187,6 +202,7 @@ try {
     await clickAt(p);
     let s = await st();
     step(label + ': a click on the backdrop leaves it open, asks nothing', s.open && !s.bar, JSON.stringify(s));
+    step(label + ': …and the focus stays inside the wizard, never on body (final round)', s.inWizard && !s.body, s.active);
     await clickAt(p, 2);
     s = await st();
     step(label + ': a DOUBLE click on the backdrop leaves it open, asks nothing', s.open && !s.bar, JSON.stringify(s));
@@ -256,6 +272,35 @@ try {
   await key('Enter', 'Enter', 13);
   s = await st();
   step('create · Setup, TYPED: Enter on the focused Keep editing keeps editing', s.open && !s.bar && s.repo === PASTED_LINK, JSON.stringify(s));
+  step('x3: …and gives the focus back to the field that held the text (not the Close button pressed before)', s.active === 'sbw-admin-repo', s.active);
+
+  // FINAL ROUND (re-audit open 2): a navigation while the wizard holds typing
+  // ASKS, from the Mac app's injected rail clicks too.
+  const railBefore = s.rail;
+  let v = await inject(SETTINGS_CLICK_JS);
+  s = await st();
+  step('⌘, (the Mac app clicks the Settings rail button) on a TYPED wizard ASKS "Discard what you typed?"', v === true && s.confirm && /Discard what you typed/.test(s.confirmTitle) && /Shared Brain setup/.test(s.confirmText) && /Going to Settings/.test(s.confirmText), JSON.stringify({ v, t: s.confirmText }));
+  step('…the wizard and its text stay, and the rail has not moved', s.open && s.repo === PASTED_LINK && s.rail === railBefore, JSON.stringify(s));
+  step('…with the focus on Keep editing, so Enter never discards', /cfd-cancel/.test(await page.evaluate(() => (document.activeElement || {}).className || '')), s.active);
+  await press('.cfd-cancel');
+  s = await st();
+  step('Keep editing (a real pointer press): the question goes, the wizard and its text stay', !s.confirm && s.open && s.repo === PASTED_LINK && s.rail === railBefore, JSON.stringify(s));
+  step('…and the focus is back IN the wizard, on the field holding the text', s.active === 'sbw-admin-repo', s.active);
+  await inject(SETTINGS_CLICK_JS);
+  await key('Enter', 'Enter', 13);
+  s = await st();
+  step('Enter on that question keeps editing (the wizard and its text stay)', !s.confirm && s.open && s.repo === PASTED_LINK, JSON.stringify(s));
+  v = await inject(TRAY_PROJECTS_JS);
+  s = await st();
+  step('the tray\'s Open Project Context (an injected click on the Projects rail button) asks too', v === 'view' && s.confirm && /Going to Projects/.test(s.confirmText), JSON.stringify({ v, t: s.confirmText }));
+  await key('Escape', 'Escape', 27);
+  s = await st();
+  step('…Escape answers the QUESTION only: no discard bar, the wizard, its text and the field\'s focus stay', !s.confirm && s.open && !s.bar && s.repo === PASTED_LINK && s.active === 'sbw-admin-repo', JSON.stringify(s));
+  await page.evaluate(async () => { const app = await import('/next/app.js'); app.navigate('sync'); });
+  await delay(350);
+  s = await st();
+  step('a programmatic navigate() asks the same question', s.confirm && /Going to Sync/.test(s.confirmText) && s.open, JSON.stringify(s));
+  await press('.cfd-cancel');
 
   // The pasted link is a repository.
   await page.evaluate(() => { for (const [id, v] of [['sbw-admin-name', 'E2E Cohort'], ['sbw-admin-shared-domain', 'e2e-cohort']]) { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } });
@@ -270,12 +315,19 @@ try {
       const fine = document.getElementById('sbw-pat-create-link'); const classic = document.getElementById('sbw-pat-classic-link');
       return { t, fine: fine && fine.offsetParent !== null ? fine.href : null, classic: classic && classic.offsetParent !== null ? classic.href : null };
     });
-    step('Your token: both cases are on screen (organization member → fine-grained; collaborator on a personal repo → classic)',
-      /organization you are a member of/.test(tokenStep.t) && /collaborator on someone’s personal repository/.test(tokenStep.t), tokenStep.t.slice(0, 300));
+    step('Your token: both cases are on screen (organization member → fine-grained; collaborator on a personal repo, or outside collaborator on an organization’s → classic)',
+      /organization you are a member of/.test(tokenStep.t) && /collaborator on someone’s personal repository, or as an outside collaborator on an organization’s repository/.test(tokenStep.t), tokenStep.t.slice(0, 300));
     step('…with both GitHub links', /personal-access-tokens\/new/.test(tokenStep.fine || '') && /settings\/tokens\/new\?scopes=repo/.test(tokenStep.classic || ''), JSON.stringify(tokenStep));
     await typeInto('#sbw-pat-input', FAKE_PAT);
     await strayGestures('create · Your token, a token TYPED', { pat: FAKE_PAT });
     await escapeTwice('create · Your token, a token TYPED', { pat: FAKE_PAT });
+    await inject(SETTINGS_CLICK_JS);
+    s = await st();
+    step('Your token, a token TYPED: ⌘, asks (and says nothing of an admin token: none is minted yet)', s.confirm && !/admin token/.test(s.confirmText) && s.open && s.pat === FAKE_PAT,
+      JSON.stringify({ t: s.confirmText }));
+    await press('.cfd-cancel');
+    s = await st();
+    step('…Keep editing keeps it, the focus on the token field', !s.confirm && s.open && s.pat === FAKE_PAT && s.active === 'sbw-pat-input', JSON.stringify(s));
   }
   await press('#sbw-close');
   await press('#sbw-discard-yes');
@@ -303,6 +355,57 @@ try {
   await press('#sbw-close');
   await press('#sbw-discard-yes');
   step('join: Discard closes it', !(await st()).open);
+
+  // A MINTED, shown-once admin token (the token check and the invite are
+  // answered in the page: nothing reaches GitHub). ⌘, asks and says so.
+  await openWizard('create');
+  await page.evaluate(() => {
+    const of = window.fetch; window.__ofw = of;
+    window.fetch = async (u, o) => {
+      const p = String(u);
+      if (p === '/api/sharedbrain/validate-pat') return new Response(JSON.stringify({ valid: true, hasWriteAccess: true, repoFullName: 'e2e-owner/e2e-brain' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (p === '/api/sharedbrain/generate-invite') return new Response(JSON.stringify({ token: 'sbi_STUBINVITE', admin_token: 'sbat_STUB_ADMIN_TOKEN_ONCE' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return of(u, o);
+    };
+  });
+  await typeInto('#sbw-admin-repo', 'e2e-owner/e2e-brain');
+  await page.evaluate(() => { for (const [id, v] of [['sbw-admin-name', 'E2E Cohort'], ['sbw-admin-shared-domain', 'e2e-cohort']]) { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } });
+  await press('#sbw-admin-step1-next');
+  await until('the token step', () => /Step 2 of 5/.test((document.getElementById('sbw-stepcount') || {}).textContent || ''), null, 15000).catch(() => null);
+  await typeInto('#sbw-pat-input', FAKE_PAT);
+  await press('#sbw-pat-check');
+  await until('the token accepted', () => { const b = document.getElementById('sbw-step3-next'); return b && !b.disabled; }, null, 10000).catch(() => null);
+  await press('#sbw-step3-next');
+  await until('the minted admin token', () => /sbat_STUB_ADMIN_TOKEN_ONCE/.test((document.getElementById('sbw-admin-admin-token') || {}).textContent || ''), null, 10000).catch(() => null);
+  const adminTok = () => page.evaluate(() => (document.getElementById('sbw-admin-admin-token') || {}).textContent || '');
+  step('the admin token is minted and shown once (stubbed, control)', /sbat_STUB_ADMIN_TOKEN_ONCE/.test(await adminTok()), await adminTok());
+  await inject(SETTINGS_CLICK_JS);
+  s = await st();
+  step('a MINTED admin token: ⌘, asks, and says the admin token is not saved and cannot be shown again', s.confirm && /admin token is not saved either/.test(s.confirmText) && /cannot be shown again/.test(s.confirmText) && s.open, s.confirmText);
+  await press('.cfd-cancel');
+  s = await st();
+  step('…Keep editing (real pointer): the wizard and the admin token stay, the focus inside the wizard', !s.confirm && s.open && /sbat_STUB_ADMIN_TOKEN_ONCE/.test(await adminTok()) && s.inWizard, JSON.stringify(s));
+  await inject(TRAY_PROJECTS_JS);
+  await press('.cfd-confirm');
+  await until('Projects', () => (document.querySelector('#rail .rail-btn.active') || { getAttribute: () => null }).getAttribute('data-view') === 'memory', null, 10000).catch(() => null);
+  s = await st();
+  step('…only Discard and go discards it: the wizard is gone, Projects is shown', !s.open && !s.confirm && s.rail === 'memory', JSON.stringify(s));
+  await page.evaluate(() => { if (window.__ofw) window.fetch = window.__ofw; });
+
+  // Discard and go: the ONE press that leaves a typed wizard.
+  await openWizard('create');
+  await typeInto('#sbw-admin-repo', PASTED_LINK);
+  await inject(SETTINGS_CLICK_JS);
+  await press('.cfd-confirm');
+  await until('Settings', () => (document.querySelector('#rail .rail-btn.active') || { getAttribute: () => null }).getAttribute('data-view') === 'settings', null, 10000).catch(() => null);
+  s = await st();
+  step('Discard and go (a real pointer press) discards and goes: the wizard is gone, Settings is shown', !s.open && !s.confirm && s.rail === 'settings', JSON.stringify(s));
+  // A wizard holding nothing closes on navigation as before.
+  await openWizard('create');
+  v = await inject(SETTINGS_CLICK_JS);
+  await delay(400);
+  s = await st();
+  step('an EMPTY wizard: ⌘, goes straight to Settings, no question (as before)', v === true && !s.open && !s.confirm && s.rail === 'settings', JSON.stringify(s));
 
   // ── THE READER ──────────────────────────────────────────────────────────
   // A field in the open reader (injected: which readers carry one depends on
@@ -335,10 +438,20 @@ try {
   let q = await page.evaluate(() => ({ confirm: !!document.querySelector('.cfd-card'), title: (document.querySelector('.cfd-title') || {}).textContent, reader: !!document.querySelector('#reader-scrim.open'),
     rail: (document.querySelector('#rail .rail-btn.active') || {}).getAttribute ? document.querySelector('#rail .rail-btn.active').getAttribute('data-view') : null }));
   step('the reader: a rail press with typed text ASKS first ("Discard what you typed?"), and the rail has not moved', q.confirm && /Discard what you typed/.test(q.title || '') && q.reader && q.rail === 'domains', JSON.stringify(q));
+  const rq = () => page.evaluate(() => ({ confirm: !!document.querySelector('.cfd-card'), reader: !!document.querySelector('#reader-scrim.open'), v: (document.getElementById('e2e-reader-field') || {}).value,
+    ae: document.activeElement === document.body ? 'body' : ((document.activeElement || {}).id || (document.activeElement || {}).className) }));
+  q = await rq();
+  step('x7: the reader question opens with the focus on Keep editing, never on Discard and go', /cfd-cancel/.test(q.ae || ''), q.ae);
+  await key('Enter', 'Enter', 13);
+  q = await rq();
+  step('x7: …so Enter keeps editing: the reader and its text stay', !q.confirm && q.reader && q.v === 'half-typed folder path', JSON.stringify(q));
+  step('x3: …and the focus is back in the field that held the text', q.ae === 'e2e-reader-field', q.ae);
+  await press('#rail .rail-btn[data-view="sync"]');
+  await delay(300);
   await press('.cfd-cancel');
-  q = await page.evaluate(() => ({ confirm: !!document.querySelector('.cfd-card'), reader: !!document.querySelector('#reader-scrim.open'), v: (document.getElementById('e2e-reader-field') || {}).value, ae: document.activeElement === document.body ? 'body' : (document.activeElement || {}).id }));
+  q = await rq();
   step('the reader: Keep editing leaves the reader open with the text, on the same page', !q.confirm && q.reader && q.v === 'half-typed folder path', JSON.stringify(q));
-  step('…focus is not on body', q.ae !== 'body', q.ae);
+  step('x3: …focus is back in the field that held the text (not the rail button that was pressed)', q.ae === 'e2e-reader-field', q.ae);
   await press('#rail .rail-btn[data-view="sync"]');
   await delay(300);
   await key('Escape', 'Escape', 27);
@@ -350,6 +463,22 @@ try {
   await until('Sync', () => (document.querySelector('#rail .rail-btn.active') || { getAttribute: () => null }).getAttribute('data-view') === 'sync' && !document.querySelector('#reader-scrim.open'), null, 10000).catch(() => null);
   q = await page.evaluate(() => ({ rail: (document.querySelector('#rail .rail-btn.active') || { getAttribute: () => null }).getAttribute('data-view'), reader: !!document.querySelector('#reader-scrim.open') }));
   step('the reader: Discard and go goes', q.rail === 'sync' && !q.reader, JSON.stringify(q));
+
+  // x2: a PRE-FILLED field left as drawn is not typing: a rail press goes.
+  await press('#rail .rail-btn[data-view="domains"]');
+  await until('the domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000);
+  await delay(400);
+  await press('#dmt-tab-pages');
+  await until('a page row', () => !!document.querySelector('[data-dm-panel="pages"] .kit-row-open, [data-dm-panel="pages"] [data-kit-row-open]'), null, 15000);
+  await press('[data-dm-panel="pages"] .kit-row-open, [data-dm-panel="pages"] [data-kit-row-open]');
+  await until('the reader', () => !!document.querySelector('#reader-scrim.open .reader-body'), null, 15000);
+  await delay(400);
+  await page.evaluate(() => { document.querySelector('#reader-scrim .reader-body').insertAdjacentHTML('afterbegin', '<input type="text" id="e2e-prefilled" value="/Users/someone/brain" style="width:200px">'); });
+  await press('#e2e-prefilled');   // focused and clicked, never changed
+  await press('#rail .rail-btn[data-view="sync"]');
+  await until('Sync', () => (document.querySelector('#rail .rail-btn.active') || { getAttribute: () => null }).getAttribute('data-view') === 'sync', null, 10000).catch(() => null);
+  q = await page.evaluate(() => ({ confirm: !!document.querySelector('.cfd-card'), rail: (document.querySelector('#rail .rail-btn.active') || { getAttribute: () => null }).getAttribute('data-view'), reader: !!document.querySelector('#reader-scrim.open') }));
+  step('x2: a PRE-FILLED field left as drawn is not typing — a rail press goes with no question', !q.confirm && q.rail === 'sync' && !q.reader, JSON.stringify(q));
   step('no uncaught page errors', consoleErrors.length === 0, consoleErrors.join(' | '));
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));

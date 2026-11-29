@@ -565,6 +565,33 @@ function loadConfirmModule(dom) {
 }
 
 {
+  // v4.5.1 final round: onCancel runs AFTER the dialog is gone, on every
+  // cancel path (button, Escape, scrim), never on confirm or a teardown — so
+  // "Keep editing" can put the focus back in the field holding the text.
+  const dom = makeDom();
+  const mod = loadConfirmModule(dom);
+  const launcher = dom.document.createElement('button');
+  const field = dom.document.createElement('input');
+  dom.document.body.appendChild(launcher); dom.document.body.appendChild(field);
+  const calls = [];
+  const open = () => { dom.setActive(launcher); return mod.confirmThen({ title: 'T', message: 'M', onCancel: () => { calls.push(mod.isConfirmOpen()); field.focus(); }, onConfirm: () => { calls.push('confirm'); } }); };
+  let p = open();
+  let root = dom.document.body.children[dom.document.body.children.length - 1];
+  dom.fire(root.querySelector('.cfd-cancel'), 'click'); await p;
+  ok(calls.length === 1 && calls[0] === false && dom.document.activeElement === field, 'onCancel: the Cancel button runs it once, after the dialog is gone; its focus wins over the launcher');
+  p = open(); dom.fireKey('Escape'); await p;
+  ok(calls.length === 2 && dom.document.activeElement === field, 'onCancel: Escape runs it too');
+  p = open(); root = dom.document.body.children[dom.document.body.children.length - 1];
+  dom.fire(root.querySelector('.cfd-scrim'), 'mousedown', { target: root.querySelector('.cfd-scrim') }); await p;
+  ok(calls.length === 3, 'onCancel: the scrim runs it too');
+  p = open(); root = dom.document.body.children[dom.document.body.children.length - 1];
+  dom.fire(root.querySelector('.cfd-confirm'), 'click'); await p;
+  ok(calls.length === 4 && calls[3] === 'confirm', 'onCancel: confirming never runs it');
+  p = open(); mod.closeConfirmIfOpen(); await p;
+  ok(calls.length === 4, 'onCancel: a teardown (closeConfirmIfOpen) never runs it');
+}
+
+{
   // User content is stored verbatim as text, never parsed as markup.
   const dom = makeDom();
   const mod = loadConfirmModule(dom);

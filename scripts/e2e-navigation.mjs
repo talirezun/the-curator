@@ -72,6 +72,11 @@
  *   G7 focus is never on <body> in any frame sampled after the press was
  *      handled (every profile).
  *   G8 zero console errors (every profile).
+ *   SY  the Sync "— checking…" mark (1440 and reduced): a return paints the
+ *      kept count with the mark from its first frame; a refresh under the
+ *      150 ms hold never shows it; a slow one keeps ONE mark node, held
+ *      invisible for 150 ms (under reduced motion too), then shown with no
+ *      blink until the refresh removes it.
  *   IN  input during the cross-fade: a press 40 ms after the rail press
  *      reaches the NEW view (the Chat composer takes focus and text), and a
  *      second rail press 25 ms after the first lands on the second place
@@ -104,7 +109,8 @@ const OUT = path.resolve(opt('--out', path.join(os.tmpdir(), 'curator-e2e-naviga
 const PROFILES = opt('--profiles', '1440,375,x4,reduced').split(',').map((s) => s.trim()).filter(Boolean);
 const QUICK = argv.includes('--quick');
 const KEEP = argv.includes('--keep');
-const NO_COLD = argv.includes('--no-cold');   // debugging only: the verdicts then cover the warm laps alone
+const NO_COLD = argv.includes('--no-cold');
+const SY_ONLY = argv.includes('--sync-mark-only');   // debugging only: the SY checks alone (no profile runs, no verdicts over them)   // debugging only: the verdicts then cover the warm laps alone
 mkdirSync(OUT, { recursive: true });
 
 // ── thresholds ─────────────────────────────────────────────────────────────
@@ -618,6 +624,77 @@ try {
     check('G8', 'no console error during the input checks', page.consoleErrors.length === errs0, page.consoleErrors.slice(errs0).join(' | '));
   };
 
+  // ── SY: the Sync "— checking…" mark never blinks (final round, re-audit
+  // open 1, 3 and x6). Sync is connected only in the page's eyes: the status
+  // read is answered in the page (a connected status, the count and a delay
+  // set per case), so a return paints the KEPT read with the mark, and every
+  // frame is sampled: the mark node's identity, its opacity, the count.
+  const syncMarkChecks = async (reduced) => {
+    const tag = reduced ? 'reduced' : '1440';
+    console.log('\n── the Sync checking mark (' + tag + ')');
+    await page.setViewport(1440, 900, 1);
+    const media = [{ name: 'prefers-color-scheme', value: 'dark' }];
+    if (reduced) media.push({ name: 'prefers-reduced-motion', value: 'reduce' });
+    await page.send('Emulation.setEmulatedMedia', { features: media });
+    await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await loadAt('chat');
+    await page.evaluate(() => {
+      const of = window.fetch; window.__sync = { n: 3, delay: 0 };
+      window.fetch = async (u, o) => {
+        if (String(u) === '/api/sync/status') {
+          const c = window.__sync; if (c.delay) await new Promise((r) => setTimeout(r, c.delay));
+          return new Response(JSON.stringify({ configured: true, changesCount: c.n, uncommittedCount: c.n, lastSync: new Date(Date.now() - 3600e3).toISOString(),
+            remoteUrl: 'https://github.com/example/brain.git', repoUrl: 'https://github.com/example/brain', branch: 'main', hasCommits: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return of(u, o);
+      };
+    });
+    const visit = async (n, ms, wait) => {
+      await page.evaluate((a) => { window.__sync.n = a[0]; window.__sync.delay = a[1]; }, [n, ms]);
+      const h = await railHit('sync');
+      await page.evaluate(() => {
+        window.__mk = []; window.__mkOn = true; const ids = new WeakMap(); let next = 1; const t0 = performance.now();
+        const tick = () => {
+          if (!window.__mkOn) return;
+          const vr = document.getElementById('view-root'); const t = vr ? vr.textContent : '';
+          const m = t.match(/(\d+) local changes? not pushed/); const mk = document.querySelector('#view-root .sync-checking');
+          if (mk && !ids.has(mk)) ids.set(mk, next++);
+          window.__mk.push({ t: Math.round(performance.now() - t0), n: m ? +m[1] : null, id: mk ? ids.get(mk) : 0, op: mk ? +getComputedStyle(mk).opacity : null });
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      await page.click(h.x, h.y, { settleMs: wait });
+      const f = await page.evaluate(() => { window.__mkOn = false; return window.__mk; });
+      const hr = await railHit('chat'); await page.click(hr.x, hr.y, { settleMs: 700 });
+      return f;
+    };
+    await visit(3, 0, 1200);                 // the first visit: nothing kept yet
+    let f = await visit(7, 100, 900);        // a 100 ms refresh, the count changed
+    let withMark = f.filter((x) => x.id);
+    let firstMark = withMark.length ? withMark[0].t : null;
+    check('SY', tag + ': a return paints the kept count WITH the mark from its first frame (a 100 ms refresh)', withMark.length > 0 && f.filter((x) => x.n != null)[0]?.id > 0,
+      JSON.stringify(f.filter((x) => x.n != null).slice(0, 3)));
+    check('SY', tag + ': …a refresh shorter than the hold never shows it (opacity 0 in every frame)', withMark.length > 0 && withMark.every((x) => x.op === 0), JSON.stringify(withMark.map((x) => x.t + ':' + x.op)));
+    check('SY', tag + ': …and it lands as the new count with no mark', f.length > 0 && f[f.length - 1].n === 7 && !f[f.length - 1].id, JSON.stringify(f[f.length - 1]));
+    f = await visit(7, 700, 1300);           // a slow refresh, the same count
+    withMark = f.filter((x) => x.id);
+    firstMark = withMark.length ? withMark[0].t : 0;
+    const ids = [...new Set(withMark.map((x) => x.id))];
+    const early = withMark.filter((x) => x.t - firstMark < 130);
+    const late = withMark.filter((x) => x.t - firstMark > 175);
+    let blinks = 0; for (let i = 1; i < withMark.length; i++) if (withMark[i - 1].op === 1 && withMark[i].op !== 1) blinks++;
+    const firstIdx = f.findIndex((x) => x.n != null); const lastMarkIdx = f.map((x) => !!x.id).lastIndexOf(true);
+    const gaps = firstIdx === -1 ? [] : f.slice(firstIdx, lastMarkIdx + 1).filter((x) => !x.id).map((x) => x.t);
+    check('SY', tag + ': a slow refresh (700 ms) keeps ONE mark node for the whole refresh (' + ids.length + ' node(s), ' + withMark.length + ' frames)', ids.length === 1 && withMark.length > 10 && gaps.length === 0, JSON.stringify({ ids, gaps }));
+    check('SY', tag + ': …held invisible for its first 150 ms' + (reduced ? ' — under reduced motion too (a step is not motion)' : ''), early.length > 3 && early.every((x) => x.op === 0), JSON.stringify(early.map((x) => (x.t - firstMark) + ':' + x.op)));
+    check('SY', tag + ': …then shown, and never hidden again until the refresh lands (no blink)', late.length > 10 && late.every((x) => x.op === 1) && blinks === 0,
+      JSON.stringify({ blinks, late: late.slice(0, 6).map((x) => (x.t - firstMark) + ':' + x.op) }));
+    check('SY', tag + ': …and the refresh removes it', f.length > 0 && !f[f.length - 1].id && f[f.length - 1].n === 7, JSON.stringify(f[f.length - 1]));
+    await page.evaluate(() => { location.reload(); });
+    await delay(1500);
+  };
+
   const PROF = {
     1440: { id: '1440', w: 1440, h: 900, cpu: 1, reduced: false, cold: true, pixels: true },
     375: { id: '375', w: 375, h: 812, cpu: 1, reduced: false, cold: !QUICK, pixels: true },
@@ -625,7 +702,7 @@ try {
     reduced: { id: 'reduced', w: 1440, h: 900, cpu: 1, reduced: true, cold: false, pixels: true },
   };
   const results = {};
-  for (const id of PROFILES) {
+  for (const id of SY_ONLY ? [] : PROFILES) {
     if (!PROF[id]) throw new Error('unknown profile ' + id);
     worst = null;
     results[id] = await runProfile(PROF[id]);
@@ -636,13 +713,15 @@ try {
       console.log('    worst pair frames: ' + dir);
     }
   }
-  if (PROFILES.includes('1440')) await inputChecks();
+  if (PROFILES.includes('1440') && !SY_ONLY) await inputChecks();
+  if (PROFILES.includes('1440')) await syncMarkChecks(false);
+  if (PROFILES.includes('reduced')) await syncMarkChecks(true);
 
   // ── verdicts ──────────────────────────────────────────────────────────────
   console.log('\n── verdicts');
   const label = (r) => `${r.prof} ${r.mode} ${NAME[r.from]}→${NAME[r.to]}`;
   const list = (rows) => rows.map(label).join('; ');
-  for (const id of PROFILES) {
+  for (const id of SY_ONLY ? [] : PROFILES) {
     const rows = results[id] || [];
     const pxRows = rows.filter((r) => r.px && !r.px.err);
     const pxErr = rows.filter((r) => r.px && r.px.err);

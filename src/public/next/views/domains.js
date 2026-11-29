@@ -29,6 +29,7 @@ import {
   registerView, setSidebar, setMain as shellSetMain, eyebrow, emptyCard, icon, escapeHtml, navigate, isCurrentMount,
   reportAsyncMountFailure, reportAsyncActionFailure, isCurrentReader, openReader,
   beginDomainWrite, consumeDomainRequest, NEW_PROJECT_REASON, requestSettingsSection,
+  onKeptDataDrop,
 } from '../app.js';
 // ── THE RUN LINE (v3.67.0) ───────────────────────────────────────────────
 // Wiki health's three AI actions describe the model they run on with the ONE
@@ -809,15 +810,15 @@ let myMountToken = 0;
 // A knowledge-folder switch drops the kept list (app.js dropKeptData, v4.5.1):
 // the next visit starts from the loading state instead of painting the other
 // folder's domains. A mounted Domains page re-reads through its own switch
-// flow (applySwitchedFolder), so it is left alone. Through the namespace
-// import and guarded, for the reason that import's comment gives.
-if (typeof shell.onKeptDataDrop === 'function') {
-  shell.onKeptDataDrop(() => {
-    if (isCurrentMount(myMountToken)) return;
-    state.loaded = false;
-    state.domains = [];
-  });
-}
+// flow (applySwitchedFolder), so it is left alone. A NAMED import, called
+// unguarded (v4.5.1 final round, re-audit open 6): it ships in the same
+// app.js as registerView, and a `typeof` guard here made its absence a
+// silent no-op — a kept list painted from the other folder, with no word.
+onKeptDataDrop(() => {
+  if (isCurrentMount(myMountToken)) return;
+  state.loaded = false;
+  state.domains = [];
+});
 
 // Delay-gated loading indicators for this view. Built in onEnter, cancelled
 // in the teardown. See shared/loading-gate.js.

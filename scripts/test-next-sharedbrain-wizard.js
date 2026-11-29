@@ -175,6 +175,8 @@ const PURE_FNS = [
   'mirrorSlugForName', 'clashCheckRequest', 'clashMessage',
   // v4.5.1: a pre-ticked domain is not typing; a pasted GitHub link is a repo.
   'selectionChangedFrom', 'normalizeRepoInput', 'repoFormatError', 'classicTokenUrl',
+  // v4.5.1 final round: navigate()'s question over a wizard holding typing.
+  'wizardLeaveQuestion',
 ];
 
 const pure = new Function(
@@ -202,6 +204,7 @@ function makeEl(id, attrs) {
     innerHTML: '',
     clicks: 0,
     focused: 0,
+    isConnected: true,
     scrolled: 0,
     listeners: {},
     get className() { return [...classes].join(' '); },
@@ -248,6 +251,8 @@ const DOM_FNS = [
   'checkClash', 'mintInvite', 'isReadOnlyVerdict',
   // v4.5.1: the chrome's real listeners (no scrim dismiss; Discard is a gesture).
   'bindChrome',
+  // v4.5.1 final round: navigate() asks; Keep editing returns to the field.
+  'typedFieldInView', 'sharedBrainWizardHoldsTyping', 'sharedBrainWizardLeaveQuestion', 'returnFocusToSharedBrainWizard',
 ];
 const DOM_CONSTS = ['STEP_PANELS', 'STEP_LABELS', 'ALL_PANEL_IDS', ...WIZ_CONSTS];
 
@@ -262,7 +267,13 @@ function makeBox(opts) {
     flush: () => { const t = rec.timers.splice(0); t.forEach((fn) => fn && fn()); },
   };
   const root = {
-    querySelector: (sel) => (sel.startsWith('#') ? (els.get(sel.slice(1)) || null) : null),
+    querySelector: (sel) => {
+      if (sel.startsWith('#')) return els.get(sel.slice(1)) || null;
+      // The shown step (o.panel: the ids on it), for typedFieldInView.
+      if (sel === '.sbw-panel:not(.sbw-hidden)' && o.panel) return { querySelector: (q) => (q.startsWith('#') && o.panel.includes(q.slice(1)) ? (els.get(q.slice(1)) || null) : null) };
+      if (sel === '.sbw-panel:not(.sbw-hidden) h3' && o.panel) return rec.ensure('panel-h3', { tagName: 'H3' });
+      return null;
+    },
     querySelectorAll: () => [],
     contains: () => true,
   };
@@ -702,10 +713,21 @@ section('§6  The discard guard — a scrim click can no longer destroy a token'
   const scrim = cb.els.get('sbw-scrim');
   scrim.fire('click', { target: scrim });
   scrim.fire('click', { target: scrim });
-  scrim.fire('mousedown', { target: scrim });
+  let prevented = 0;
+  cb.rec.activeElement = null;   // focus already lost: the press brings it back into the wizard
+  scrim.fire('mousedown', { target: scrim, preventDefault: () => { prevented++; } });
   eq(cb.rec.closed, 0, 'a click (and a double click) on the BACKDROP closes nothing');
   ok(cb.els.get('sbw-discard').classList.contains('sbw-hidden'), '…and does not even ask: the backdrop is not a gesture');
-  ok(!(scrim.listeners.click || []).length && !(scrim.listeners.mousedown || []).length, '…nothing listens to it');
+  ok(!(scrim.listeners.click || []).length, '…no click listener on it');
+  eq(prevented, 1, 'FINAL ROUND (re-audit open 6): a press on the backdrop does not move the focus (its mousedown default is prevented, so focus never falls to body)');
+  const fieldOnScreen = makeBox({ elements: chromeEls, panel: ['sbw-admin-repo'] });
+  fieldOnScreen.api.bindChrome();
+  fieldOnScreen.rec.activeElement = null;
+  const sc2 = fieldOnScreen.els.get('sbw-scrim');
+  sc2.fire('mousedown', { target: sc2, preventDefault() {} });
+  eq(fieldOnScreen.els.get('sbw-admin-repo').focused, 1, '…and with focus already outside the wizard it goes to the field holding the text');
+  sc2.fire('mousedown', { target: { tagName: 'DIV' }, preventDefault() { prevented += 100; } });
+  ok(prevented < 100, '…a press that starts inside the card is left alone');
   cb.els.get('sbw-close').click();
   ok(!cb.els.get('sbw-discard').classList.contains('sbw-hidden') && cb.rec.closed === 0, 'Close (×) on a typed wizard asks');
   cb.els.get('sbw-discard-no').click();
@@ -947,8 +969,8 @@ const markup = new Function('explainerMark',
     '…says a FINE-GRAINED token for a repository owned by an organization you belong to, or by you');
   ok(/Contents/.test(p3) && /Read and write/.test(p3) && /Only select repositories/.test(p3),
     '…limited to that repository, with Contents: Read and write');
-  ok(/collaborator on someone’s personal repository: a classic token/.test(p3) && /<code>repo<\/code>/.test(p3),
-    '…and a CLASSIC token with the repo scope for a collaborator on a personal repository');
+  ok(/collaborator on someone’s personal repository, or as an outside collaborator on an organization’s repository: a classic token/.test(p3) && /<code>repo<\/code>/.test(p3),
+    '…and a CLASSIC token with the repo scope for a collaborator on a personal repository OR an outside collaborator on an organization’s (final round: GitHub lists both as fine-grained limits)');
   ok(/every private repository your account can reach/.test(p3) && /Set an expiry/.test(p3),
     '…saying its breadth plainly, and to set an expiry');
   ok(/id="sbw-pat-create-link"[^>]*personal-access-tokens\/new/.test(p3) && /id="sbw-pat-classic-link"[^>]*settings\/tokens\/new\?scopes=repo/.test(p3),
@@ -1456,6 +1478,63 @@ section('§13  v3.65.3 — the mirror name, the early refusal, the order, the no
     && /j\.identity/.test(stripComments(bodyOf(wizard, 'populateDomains')))
     && !/indexOf\(name\)/.test(stripComments(bodyOf(wizard, 'populateDomains'))),
     '…keyed on the domain\u2019s RECORDED slot from GET /api/domains\u2019 `identity` map (v3.76.0), never a position');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§14  v4.5.1 final round — leaving a wizard that holds typing, and Keep editing');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const base = {
+    'sbw-discard': { tagName: 'DIV', className: 'sbw-discard sbw-hidden' },
+    'sbw-discard-text': { tagName: 'SPAN' }, 'sbw-discard-yes': { tagName: 'BUTTON' }, 'sbw-discard-no': { tagName: 'BUTTON' },
+    'sbw-admin-branch': { tagName: 'INPUT', value: 'main' }, 'sbw-admin-repo': { tagName: 'INPUT', value: '' },
+    'sbw-close': { tagName: 'BUTTON' },
+  };
+  // x3: Keep editing gives the focus back to the field holding the text —
+  // also when the gesture was a press on Close, which took the focus first.
+  const b = makeBox({ elements: { ...base, 'sbw-admin-repo': { tagName: 'INPUT', value: 'org/cohort' } }, panel: ['sbw-admin-repo', 'sbw-admin-branch'] });
+  const bar = b.els.get('sbw-discard'); bar.contains = (x) => x === b.els.get('sbw-discard-no');
+  b.rec.activeElement = b.els.get('sbw-close');
+  b.api.requestDismiss('close');
+  ok(b.state.discardConfirmOpen === true, 'x3: Close on a typed wizard asks (control)');
+  b.api.hideDiscardConfirm();
+  eq(b.els.get('sbw-admin-repo').focused, 1, 'x3: Keep editing after a press on Close returns the focus to the FIELD holding the text, not the Close button');
+  eq(b.els.get('sbw-close').focused, 0, '…never to the pressed button');
+  const b2 = makeBox({ elements: { ...base, 'sbw-admin-repo': { tagName: 'INPUT', value: 'org/cohort' } }, panel: ['sbw-admin-repo'] });
+  b2.els.get('sbw-discard').contains = () => false;
+  b2.rec.activeElement = b2.els.get('sbw-admin-repo');
+  b2.api.requestDismiss('escape');
+  b2.rec.activeElement = b2.els.get('sbw-discard-no');
+  b2.api.requestDismiss('escape');
+  eq(b2.els.get('sbw-admin-repo').focused, 1, 'x3: Escape, then Escape (Keep editing): the field that was being typed in has the focus again');
+
+  // navigate()'s question: typed fields, a checked token, a minted admin token.
+  const clean = makeBox({ elements: base, panel: ['sbw-admin-repo'] });
+  ok(clean.api.sharedBrainWizardHoldsTyping() === false, 'an untouched wizard (branch still "main") holds no typing: navigation closes it as before');
+  const typed = makeBox({ elements: { ...base, 'sbw-admin-repo': { tagName: 'INPUT', value: 'org/cohort' } } });
+  ok(typed.api.sharedBrainWizardHoldsTyping() === true, 'a typed field: navigate() must ask');
+  const branch = makeBox({ elements: { ...base, 'sbw-admin-branch': { tagName: 'INPUT', value: 'dev' } } });
+  ok(branch.api.sharedBrainWizardHoldsTyping() === true, 'a changed branch is typing');
+  const pat = makeBox({ elements: base, state: { pat: 'github_pat_checked' } });
+  ok(pat.api.sharedBrainWizardHoldsTyping() === true, 'a CHECKED token (held in state, its field cleared) is typing');
+  const minted = makeBox({ elements: base, state: { generatedInviteToken: 'sbi_x' } });
+  ok(minted.api.sharedBrainWizardHoldsTyping() === true, 'a MINTED admin token is typing');
+  const saving = makeBox({ elements: { ...base, 'sbw-admin-repo': { tagName: 'INPUT', value: 'org/cohort' } }, state: { saveInProgress: true } });
+  ok(saving.api.sharedBrainWizardHoldsTyping() === false, 'during a save nothing is lost (the save completes), so it does not ask');
+  const ticked = makeBox({ elements: base, state: { selectedDomains: new Set(['a']), preselectedDomains: [] } });
+  ok(ticked.api.sharedBrainWizardHoldsTyping() === false, 'a ticked domain alone is not typing (the three things a person would lose: text, a checked token, a minted admin token)');
+  const q = minted.api.sharedBrainWizardLeaveQuestion('Settings');
+  ok(q.title === 'Discard what you typed?' && /Going to Settings closes it\./.test(q.message) && /admin token is not saved either/.test(q.detail),
+    'the question names where it goes and, with a minted admin token, that it cannot be shown again');
+  ok(pure.wizardLeaveQuestion('Sync', false).detail === '', '…and says nothing about an admin token when none was minted');
+  minted.api.returnFocusToSharedBrainWizard();
+  ok(minted.rec.el('panel-h3') === null || minted.rec.el('panel-h3').focused === 0, '(no shown step in this box: nothing focused by accident)');
+  const back = makeBox({ elements: { ...base, 'sbw-admin-repo': { tagName: 'INPUT', value: 'org/cohort' } }, panel: ['sbw-admin-repo'] });
+  back.api.returnFocusToSharedBrainWizard();
+  eq(back.els.get('sbw-admin-repo').focused, 1, 'Keep editing on navigate()\'s question puts the focus back in the field holding the text');
+  const back2 = makeBox({ elements: base, panel: ['sbw-admin-repo'], state: { generatedInviteToken: 'sbi_x' } });
+  back2.api.returnFocusToSharedBrainWizard();
+  eq(back2.rec.el('panel-h3') && back2.rec.el('panel-h3').focused, 1, '…or, with no text on the shown step, on the step\'s heading — inside the wizard, never body');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

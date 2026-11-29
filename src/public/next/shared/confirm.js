@@ -64,6 +64,7 @@ let scrimEl = null;
 let prevFocus = null;
 let settle = null;   // resolves the confirmThen() promise, exactly once
 let gen = 0;
+let cancelOf = null; // this dialog's cancel path (close, then its onCancel)
 
 function bumpGen() { gen += 1; return gen; }
 
@@ -88,6 +89,12 @@ export function isConfirmOpen() { return root !== null; }
  *   tone         'danger' (default) | 'default'
  *   destructive  optional boolean — see below. Only read when tone is danger.
  *   onConfirm    optional function; may be async
+ *   onCancel     optional function, run after the dialog is gone on the
+ *                cancel path (the Cancel button, Escape, the scrim) — never
+ *                on a teardown by closeConfirmIfOpen(). For a question whose
+ *                Cancel means "keep editing": it puts the focus back in the
+ *                field holding the text, which the launcher (a rail button,
+ *                say) is not (v4.5.1 final round).
  *
  * ── `tone: 'danger'` IS NOT THE SAME QUESTION AS "THIS DELETES SOMETHING" ─
  * The confirm button's variant used to be a two-way switch on `tone`:
@@ -172,7 +179,10 @@ export function confirmThen(opts) {
 
   document.addEventListener('keydown', onKeydown, true);
   scrimEl.addEventListener('mousedown', onScrimDown);
-  cancelBtn.addEventListener('click', () => { if (gen === myGen) close(); });
+  const onCancel = typeof o.onCancel === 'function' ? o.onCancel : null;
+  const cancel = () => { close(); if (onCancel) { try { onCancel(); } catch (err) { console.error('[next] confirm onCancel failed', err); } } };
+  cancelOf = cancel;
+  cancelBtn.addEventListener('click', () => { if (gen === myGen) cancel(); });
   confirmBtn.addEventListener('click', () => { if (gen === myGen) accept(o.onConfirm); });
 
   // Focus lands on CANCEL for a destructive dialog: Enter and Space then
@@ -210,6 +220,7 @@ function teardown() {
   }
   const s = settle;
   settle = null;
+  cancelOf = null;
   return s;
 }
 
@@ -234,7 +245,7 @@ function accept(onConfirm) {
 
 function onKeydown(e) {
   if (!root) return;
-  if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+  if (e.key === 'Escape') { e.preventDefault(); (cancelOf || close)(); return; }
   if (e.key !== 'Tab') return;
   // Scoped to the dialog's own root, so background controls are
   // unreachable while it is open.
@@ -255,4 +266,4 @@ function onKeydown(e) {
 
 // Identity test, not `contains` — a mousedown that STARTED inside the card
 // and drifted onto the backdrop before release must not dismiss.
-function onScrimDown(e) { if (e.target === scrimEl) close(); }
+function onScrimDown(e) { if (e.target === scrimEl) (cancelOf || close)(); }
