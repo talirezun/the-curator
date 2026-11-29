@@ -61,8 +61,10 @@
  *      no loading state and covers at least 75% of the content points the
  *      view showed when it was left (a 5x8 grid of elementFromPoint over the
  *      main column, counting points on content).
- *   G5 no layout jump: the same main heading moves ≤ 1 px in the content
- *      (scroll added back) across the new view's frames; a warm return to Domains, Projects, Sync or Settings is at the
+ *   G5 no layout jump: the main heading moves ≤ 1 px in the content
+ *      (scroll added back) across the new view's frames — any heading, so a
+ *      heading replaced at another place counts; on Chat the SAME heading
+ *      (its boot header is replaced by the conversation's title by design); a warm return to Domains, Projects, Sync or Settings is at the
  *      scroll position it was left at (± 4 px) in its first frame and its
  *      last; Chat's first frame with a thread is at the bottom.
  *   G6 reduced motion: no View Transition is started, no animation runs on
@@ -358,12 +360,18 @@ function analyseDom(raw, before) {
   const first = newF[0] || null;
   const mainM = raw.muts.filter((m) => m.t >= t0 && !m.inSb);
   const lastMut = mainM.length ? Math.round(mainM[mainM.length - 1].t - t0) : null;
-  // The SAME heading moving: a heading replaced by another (Chat's boot
-  // header "Chat", then the conversation's title, on a cold arrival) is a
-  // different heading, not a jump of this one.
+  // Two readings. headingJump: the SAME heading (by its text) moving.
+  // headingJumpAny: the main heading's place across every new frame,
+  // whatever it says — v4.5.0's 19 px Projects jump was a heading REPLACED
+  // at another place, which the same-text reading cannot see (measured: it
+  // reads 0 px on v4.5.0). G5 gates headingJumpAny everywhere except Chat,
+  // whose boot header ("Chat") is replaced by the conversation's title by
+  // design (3 px on a cold arrival); Chat is gated on headingJump.
   const byText = new Map();
   for (const f of newF) if (f.h != null) { if (!byText.has(f.ht)) byText.set(f.ht, []); byText.get(f.ht).push(f.h); }
   const headingJump = Math.max(0, ...[...byText.values()].map((a) => Math.max(...a) - Math.min(...a)));
+  const hsAll = newF.filter((f) => f.h != null).map((f) => f.h);
+  const headingJumpAny = hsAll.length ? Math.max(...hsAll) - Math.min(...hsAll) : 0;
   const firstThread = newF.find((f) => f.msgs > 0) || null;
   const lastF = F[F.length - 1] || {};
   // G2, main-thread side: the first frame whose DOM carries the new rail
@@ -377,7 +385,7 @@ function analyseDom(raw, before) {
     // Whole-column rewrites: childList mutations of #view-root itself.
     rootPaints: raw.muts.filter((m) => m.t >= t0 && m.root === 'view-root').length,
     firstNew: first ? Math.round(first.t - t0) : null, first, lastF, lastMut,
-    headingJump,
+    headingJump, headingJumpAny,
     loadingFrames: newF.filter((f) => f.loading).length,
     // Frames whose callback ran AFTER the press was handled: before that,
     // focus is wherever the page had it (a fresh page has it on <body>).
@@ -680,8 +688,9 @@ try {
       const ph = warm.filter((r) => r.dom.first.loading || (r.coverAtLeave > 0 && r.dom.first.cov < COVER_RATIO * r.coverAtLeave));
       check('G4', `${id}: a warm arrival paints the last data in its first frame (${warm.length} arrivals)`, ph.length === 0 && warm.length > 0,
         ph.map((r) => label(r) + (r.dom.first.loading ? ' LOADING' : '') + ' cov ' + r.dom.first.cov + '/' + r.coverAtLeave).join('; '));
-      const jumps = rows.filter((r) => r.dom.headingJump > HEADING_PX);
-      check('G5', `${id}: the heading never moves after the new view paints`, jumps.length === 0, jumps.map((r) => label(r) + ' ' + r.dom.headingJump + 'px').join('; '));
+      const jumpOf = (r) => (r.to === 'chat' ? r.dom.headingJump : r.dom.headingJumpAny);
+      const jumps = rows.filter((r) => jumpOf(r) > HEADING_PX);
+      check('G5', `${id}: the heading never moves after the new view paints (any heading; Chat: the same heading)`, jumps.length === 0, jumps.map((r) => label(r) + ' ' + jumpOf(r) + 'px').join('; '));
       const ret = rows.filter((r) => r.mode !== 'cold' && ['domains', 'memory', 'sync', 'settings'].includes(r.to) && r.scrollAtLeave > 0 && r.dom.first);
       const lost = ret.filter((r) => Math.abs(r.dom.first.st - r.scrollAtLeave) > SCROLL_PX || Math.abs(r.dom.lastF.st - r.scrollAtLeave) > SCROLL_PX);
       check('G5', `${id}: a return keeps its scroll, first frame and last (${ret.length} returns)`, lost.length === 0 && (ret.length > 0 || id === 'reduced'),
@@ -711,7 +720,7 @@ try {
   const table = allRows.map((r) => ({ prof: r.prof, mode: r.mode, pair: NAME[r.from] + '→' + NAME[r.to], dom: r.dom.firstNew, last: r.dom.lastMut,
     visible: r.px && !r.px.err ? r.px.visible : null, settled: r.px && !r.px.err ? r.px.settled : null, rail: r.px && !r.px.err ? r.px.railAt : null,
     blank: r.px && !r.px.err ? r.px.blank : null, ts: r.px && !r.px.err ? r.px.rows.slice(0, 12).map((x) => x.t + ':' + x.std + '/' + x.dFin.toFixed(0) + (x.railFin < x.railOld ? 'R' : '')).join(' ') : null, minStd: r.px && !r.px.err ? r.px.minStd : null, floor: r.px && !r.px.err ? Math.min(r.px.stdOld, r.px.stdFin) : null,
-    loading: r.dom.loadingFrames, cov: r.dom.first ? r.dom.first.cov + '/' + r.coverAtLeave : null, hJump: r.dom.headingJump,
+    loading: r.dom.loadingFrames, cov: r.dom.first ? r.dom.first.cov + '/' + r.coverAtLeave : null, hJump: r.dom.headingJump, hJumpAny: r.dom.headingJumpAny,
     scroll: r.dom.first ? (r.scrollAtLeave ?? '-') + '→' + r.dom.first.st : null, body: r.dom.bodyFrames, long: r.dom.longest, vt: r.dom.vt, railDone: r.dom.railDone, rootPaints: r.dom.rootPaints }));
   writeFileSync(path.join(OUT, 'results.json'), JSON.stringify({ latencies, table }, null, 1));
   console.log('\n  results: ' + path.join(OUT, 'results.json'));
