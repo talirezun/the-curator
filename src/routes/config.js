@@ -1036,7 +1036,7 @@ export async function pickFolderHandler(_req, res, deps = null) {
       const { status, body } = capabilityRefusal('folderPickerStyle', 'open a folder picker', {
         folderPickerStyle: caps.folderPickerStyle,
         hint: 'Type or paste the full path to your knowledge folder instead — ' +
-              'the Knowledge base field in Settings accepts one directly.',
+              'Settings › Knowledge folder accepts one directly.',
       });
       return res.status(status).json(body);
     }
@@ -2379,7 +2379,7 @@ router.post('/api-keys/disconnect', guardConcurrent('disconnect an API key'), (r
 //
 // Four routes, and the shapes are a JOIN: views/memory.js reads the GET to
 // say whether a token is saved before it offers "Mirror from GitHub", and
-// Settings → Knowledge base writes it. The contract (v3.65.2 §3) fixes them.
+// Settings › Knowledge folder writes it. The contract (v3.65.2 §3) fixes them.
 //
 // THE ONE PLACE A TOKEN VALUE ARRIVES OVER HTTP is the PUT body below, and it
 // never leaves the server again: every response here carries presence, the
@@ -2502,7 +2502,7 @@ router.post('/github-read-token/test', async (req, res) => {
   const tk = readGitHubReadToken('config');
   if (!tk.ok) {
     return res.status(400).json({ ok: false, code: 'no_token',
-      message: 'No read-only token is saved in Settings → Knowledge base (.curator-config.json), so there is nothing to test with.' });
+      message: 'No read-only token is saved in Settings › Knowledge folder (.curator-config.json), so there is nothing to test with.' });
   }
   const repo = `${parsed.owner}/${parsed.repo}`;
   let client = null;

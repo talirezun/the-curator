@@ -315,10 +315,10 @@ section('§6  the fix buttons');
     fix: { kind: 'reveal', path: '/Users/t/.gemini/antigravity/mcp_config.json', label: 'Reveal mcp_config.json' } };
   const b = S.fixButtons(bridge, null);
   ok(/data-setup-act="reveal" data-path="\/Users\/t\/\.gemini\/antigravity\/mcp_config\.json">Reveal mcp_config\.json</.test(b), 'a contract reveal: its own absolute path and label, no repository needed', b);
-  ok(/data-setup-act="settings">Open Settings › MCP bridge</.test(b), '…and "Open Settings › MCP bridge" beside it');
+  ok(/data-setup-act="settings">Open Settings › Agents</.test(b), '…and "Open Settings › Agents" beside it');
   const nh = S.toFixNotes({ toFix: [bridge], repo: null });
   ok(/<span class="mem-setup-inline-path">~\/\.gemini\/antigravity\/mcp_config\.json<\/span>/.test(nh), 'the file path in the sentence is set in mono', nh);
-  ok(/href="\/api\/setup\/skills\/my-curator\.zip" download/.test(S.fixButtons({ fix: { kind: 'skills' } }, null)), 'outdated skills → Open Settings › MCP bridge and the two .zip downloads');
+  ok(/href="\/api\/setup\/skills\/my-curator\.zip" download/.test(S.fixButtons({ fix: { kind: 'skills' } }, null)), 'outdated skills → Open Settings › Agents and the two .zip downloads');
   ok(/data-setup-act="change-repo">Change folder</.test(S.fixButtons({ fix: { kind: 'change-repo' } }, null)), 'a folder not on this computer → Change folder');
   ok(/data-setup-act="copy-marker">Copy marker line</.test(S.fixButtons({ fix: { kind: 'copy-marker' } }, null)), 'a missing marker → Copy marker line');
 }
@@ -576,8 +576,8 @@ section('§15 every button is labelled with what it does — fixes[] in order (a
   ok(!/\bscope\b/i.test(textOf(S.renderSetupBody({ data: d }, {})).replace(/data-[a-z-]+="[^"]*"/g, '')), 'no "scope" anywhere in the step\'s to-fix copy');
   const b2 = S.fixButtons(d.toFix[2], d.repo);
   ok(/data-setup-act="reveal" data-path="\/Users\/t\/\.gemini\/antigravity\/mcp_config\.json">Reveal file</.test(b2)
-    && /data-setup-act="check">Check again</.test(b2) && /data-setup-act="settings">Open Settings › MCP bridge</.test(b2),
-  'bridge-file: Reveal file · Check again · Open Settings › MCP bridge (an older server\'s "Open Tools on this Mac" label is re-worded)', b2);
+    && /data-setup-act="check">Check again</.test(b2) && /data-setup-act="settings">Open Settings › Agents</.test(b2),
+  'bridge-file: Reveal file · Check again · Open Settings › Agents (an older server\'s "Open Tools on this Mac" label is re-worded)', b2);
   ok(/data-setup-act="copy-snippet" data-tool="antigravity">Copy MCP entry</.test(S.fixButtons(d.toFix[3], d.repo)), 'copy-snippet: "Copy MCP entry", naming its tool');
   const b4 = S.fixButtons(d.toFix[4], d.repo);
   ok(/<a class="btn btn-secondary btn-xs" href="\/api\/setup\/skills\/my-curator\.zip" download>Get the new my-curator skill \(\.zip\)<\/a>/.test(b4)
@@ -952,11 +952,11 @@ section('§24 the Tools fold says what "ready" takes, in one sentence');
   for (const plat of ['darwin', 'win32', 'linux', '']) {
     P.setPlatform(plat);
     const html = S.fixButtons(door, null);
-    ok(html.includes('>Open Settings › MCP bridge<'), (plat || 'unknown') + ': button says "Open Settings › MCP bridge"');
+    ok(html.includes('>Open Settings › Agents<'), (plat || 'unknown') + ': button says "Open Settings › Agents"');
     ok(!/this (Mac|PC|computer)|Tools on this/.test(html), (plat || 'unknown') + ': no machine word and no "Tools on this" in the buttons');
   }
   P.setPlatform(null);
-  ok(/>Open Settings › MCP bridge</.test(S.fixButtons({ fix: { kind: 'settings', label: 'Open Tools on this Mac' } }, null)),
+  ok(/>Open Settings › Agents</.test(S.fixButtons({ fix: { kind: 'settings', label: 'Open Tools on this Mac' } }, null)),
     'an older server\'s label "Open Tools on this Mac" reads as the door that exists now');
   ok(/>Open the bridge page</.test(S.fixButtons({ fix: { kind: 'settings', label: 'Open the bridge page' } }, null)),
     'CONTROL: any other server label is kept verbatim');

@@ -176,7 +176,7 @@ const _harnessPulseLabel = typeof pulseStrip.harnessPulseLabel === 'function' ? 
 export const MAX_ROWS = 5;
 
 /** The Idle submenu lists at most this many projects; past it, one item names
- *  the true remainder in PROJECTS and opens Project Context. */
+ *  the true remainder in PROJECTS and opens Projects. */
 export const MAX_IDLE_ROWS = 12;
 
 /** How many idle project names the Idle row's second line spells out before
@@ -184,7 +184,7 @@ export const MAX_IDLE_ROWS = 12;
 export const IDLE_NAMES_SHOWN = 2;
 
 /** A row's "Other work-streams" section holds at most this many; past it one
- *  item names the remainder and opens Project Context. */
+ *  item names the remainder and opens Projects. */
 export const MAX_OTHER_STREAMS = 5;
 
 /**
@@ -2418,7 +2418,7 @@ export function buildTrayModel(summary, opts = {}) {
   // work-stream is not another one), and it is said ONCE per project, on its
   // first row, so two rows of one project never count the same remainder
   // twice. Another row of the project whose own list was capped says "More
-  // in Project Context…" with no number. When the store gave no total, the
+  // in Projects…" with no number. When the store gave no total, the
   // fetched remainder is exact only if nothing was fetched short; otherwise
   // it reads "at least N".
   const fetchedShort = !!(summary && summary.truncated === true);
@@ -2444,10 +2444,10 @@ export function buildTrayModel(summary, opts = {}) {
     const first = rowsHere[0];
     if (count > 0) {
       first.streamsHidden = count;
-      first.streamsMoreLabel = (atLeast ? 'At least ' : '') + count + ' more in Project Context…';
+      first.streamsMoreLabel = (atLeast ? 'At least ' : '') + count + ' more in Projects…';
     }
     for (const r of rowsHere) {
-      if (r !== first && (r._streamsOverflow || []).length > 0) r.streamsMoreLabel = 'More in Project Context…';
+      if (r !== first && (r._streamsOverflow || []).length > 0) r.streamsMoreLabel = 'More in Projects…';
     }
   }
   for (const row of activeRows.concat(overflowRows, idleRows)) delete row._streamsOverflow;
@@ -2497,7 +2497,7 @@ export function buildTrayModel(summary, opts = {}) {
       rows: idleRows,
       count: n,
       hidden,
-      moreLabel: hidden > 0 ? hidden + ' more ' + projectsNoun(hidden) + ' in Project Context…' : null,
+      moreLabel: hidden > 0 ? hidden + ' more ' + projectsNoun(hidden) + ' in Projects…' : null,
     };
   }
 

@@ -1,0 +1,1437 @@
+{
+ "/api/version": {
+  "version": "4.5.0",
+  "onDiskVersion": "4.5.0",
+  "restartRequired": false,
+  "installMode": "repo",
+  "installModeLabel": "Source install (git checkout)",
+  "capabilities": {
+   "canSelfUpdateViaGit": true,
+   "canRunNpmInstall": true,
+   "canRebuildAppleScriptApp": true,
+   "canWriteBesideCode": true,
+   "mcpLaunchStyle": "node-script",
+   "restartStyle": "respawn-node",
+   "updateStyle": "git-pull",
+   "folderPickerStyle": "osascript"
+  }
+ },
+ "/api/config": {
+  "domainsPath": "/home/demo/Knowledge",
+  "domainsPathSource": "ui",
+  "defaultDomain": null,
+  "releaseChannel": "stable",
+  "backgroundMode": "window",
+  "backgroundModes": [
+   "window",
+   "tray",
+   "tray-only"
+  ]
+ },
+ "/api/domains/stats": {
+  "domains": [
+   {
+    "slug": "early-computing",
+    "displayName": "Early Computing",
+    "pageCount": 23,
+    "conversationCount": 4,
+    "lastIngestDate": "2026-11-15",
+    "lastIngestKind": "ingest",
+    "lastIngestTitle": "demo domain generated",
+    "pageCounts": {
+     "entities": 11,
+     "concepts": 8,
+     "summaries": 4,
+     "other": 0
+    },
+    "readonly": false,
+    "identitySlot": 1,
+    "health": {
+     "count": 9,
+     "scannedAt": "2026-11-29T12:57:42.509Z",
+     "stale": false
+    }
+   },
+   {
+    "slug": "night-sky",
+    "displayName": "Night Sky",
+    "pageCount": 6,
+    "conversationCount": 1,
+    "lastIngestDate": "2026-11-15",
+    "lastIngestKind": "ingest",
+    "lastIngestTitle": "demo domain generated",
+    "pageCounts": {
+     "entities": 3,
+     "concepts": 2,
+     "summaries": 1,
+     "other": 0
+    },
+    "readonly": false,
+    "identitySlot": 2,
+    "health": null
+   }
+  ],
+  "readonlyDomains": [],
+  "identity": {
+   "early-computing": 1,
+   "night-sky": 2
+  }
+ },
+ "/api/config/github-read-token": {
+  "ok": true,
+  "present": false,
+  "last4": null,
+  "kind": null
+ },
+ "/api/config/api-keys": {
+  "geminiApiKey": "••••••••tial",
+  "anthropicApiKey": "",
+  "openrouterApiKey": "",
+  "hasGeminiKey": true,
+  "hasAnthropicKey": false,
+  "hasOpenrouterKey": false,
+  "connected": {
+   "gemini": true,
+   "anthropic": false,
+   "openrouter": false
+  },
+  "activeProvider": "gemini",
+  "activeModel": "gemini-3.5-flash-lite",
+  "models": {
+   "gemini": "gemini-3.5-flash-lite",
+   "anthropic": "claude-haiku-4-5",
+   "openrouter": "upstage/solar-pro4"
+  },
+  "selectedModels": {
+   "gemini": null,
+   "anthropic": null,
+   "openrouter": null
+  },
+  "fallback": null,
+  "retiredModels": {
+   "claude-sonnet-4-6": {
+    "provider": "anthropic",
+    "successor": "claude-sonnet-5-5",
+    "retiredOn": "2026-10-08",
+    "chatNote": "Your chat model moved from Sonnet 4.6 to Sonnet 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Sonnet 4.6 was retired and you were moved to the same family's newest model."
+   },
+   "claude-sonnet-4-5": {
+    "provider": "anthropic",
+    "successor": "claude-sonnet-5-5",
+    "retiredOn": "2026-10-08",
+    "chatNote": "Your chat model moved from Sonnet 4.5 to Sonnet 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Sonnet 4.5 was retired and you were moved to the same family's newest model."
+   },
+   "claude-opus-4-8": {
+    "provider": "anthropic",
+    "successor": "claude-opus-5-5",
+    "retiredOn": "2026-10-08",
+    "chatNote": "Your chat model moved from Opus 4.8 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.8 was retired and you were moved to the same family's newest model."
+   },
+   "claude-opus-4-7": {
+    "provider": "anthropic",
+    "successor": "claude-opus-5-5",
+    "retiredOn": "2026-10-08",
+    "chatNote": "Your chat model moved from Opus 4.7 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.7 was retired and you were moved to the same family's newest model."
+   },
+   "claude-opus-4-6": {
+    "provider": "anthropic",
+    "successor": "claude-opus-5-5",
+    "retiredOn": "2026-10-08",
+    "chatNote": "Your chat model moved from Opus 4.6 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.6 was retired and you were moved to the same family's newest model."
+   },
+   "claude-opus-4-5": {
+    "provider": "anthropic",
+    "successor": "claude-opus-5-5",
+    "retiredOn": "2026-10-08",
+    "chatNote": "Your chat model moved from Opus 4.5 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.5 was retired and you were moved to the same family's newest model."
+   },
+   "gemini-2.5-flash-lite": {
+    "provider": "gemini",
+    "successor": "gemini-3.5-flash-lite",
+    "retiredOn": "2026-11-07",
+    "chatNote": "Your chat model moved from Flash Lite 2.5 to Flash Lite 3.5. Google no longer serves Flash Lite 2.5 to new API keys. Flash Lite 3.5, the Gemini default, costs more: $0.30 in and $2.50 out per million tokens, against $0.10 and $0.40."
+   },
+   "gemini-2.5-flash": {
+    "provider": "gemini",
+    "successor": "gemini-3.5-flash-lite",
+    "retiredOn": "2026-11-07",
+    "chatNote": "Your chat model moved from Flash 2.5 to Flash Lite 3.5. Google no longer serves Flash 2.5 to new API keys. Flash Lite 3.5, the Gemini default, costs the same, $0.30 in and $2.50 out per million tokens. Flash 3.7 is the newer full Flash model, at $0.75 and $3.75 until 2026-12-31, then $1.50 and $7.50."
+   },
+   "ibm-granite/granite-4.0-h-micro": {
+    "provider": "openrouter",
+    "successor": "upstage/solar-pro4",
+    "retiredOn": "2026-11-07",
+    "chatNote": "Your chat model moved from Granite 4.0 H Micro to Solar Pro 4. OpenRouter no longer serves Granite 4.0 H Micro. Solar Pro 4 is the OpenRouter default, and it costs more: Granite was $0.017 in and $0.112 out per million tokens."
+   }
+  },
+  "offerable": {
+   "gemini": [
+    {
+     "id": "gemini-3.1-flash-lite",
+     "provider": "gemini",
+     "label": "Flash Lite 3.1",
+     "maxOutput": 65536,
+     "thinks": false,
+     "jsonRaw": true,
+     "tokenizerFactor": 1,
+     "suitability": "caution",
+     "note": "Cheaper per token than the default ($0.25/$1.50 against $0.30/$2.50), but on six real sources (12 runs, 2026-11-07) it put 28% of the facts into the wiki where Flash Lite 3.5 put 39%, at about $0.026 a source against $0.033, and it invented concept names the source did not use. It planned 5-12 outline pages on the 2026-08-26 reference source. Clean JSON and no hidden reasoning tokens.",
+     "standardInput": 0.25,
+     "standardOutput": 1.5,
+     "free": false,
+     "priceTierThresholdTokens": null,
+     "priceAbove": null,
+     "cacheReadMultiplier": null,
+     "promotionUntilIso": null,
+     "standardPriceFromIso": null,
+     "dominated": false,
+     "outlinePagesLow": 5,
+     "outlinePagesHigh": 12,
+     "outlinePagesMedian": null,
+     "medianLatencyMs": null,
+     "createdUnixSec": null,
+     "contextLength": 1048576,
+     "cautionReason": "Cheaper per token than the default, but captured fewer facts.",
+     "priceAsOf": "2026-09-25",
+     "measuredOn": "2026-11-07",
+     "input": 0.25,
+     "output": 1.5,
+     "livePrice": null,
+     "livePriceDiffers": null,
+     "measuredBy": "curator"
+    },
+    {
+     "id": "gemini-3.5-flash-lite",
+     "provider": "gemini",
+     "label": "Flash Lite 3.5",
+     "maxOutput": 65536,
+     "thinks": false,
+     "jsonRaw": false,
+     "tokenizerFactor": 1,
+     "suitability": "general",
+     "note": "The Gemini default since 2026-11-07. On six real sources into a 3,400-page wiki (12 runs) it put 39% of the sources' facts into the wiki (24% on a stricter judge), at about $0.033 a source; Flash Lite 3.1 put 28% (16%) at $0.026, and Haiku 5.5 88% (78%) at $0.020. 12 of 12 of those ingests completed with no JSON failure, but on 2026-08-26 2 of 9 outline runs returned JSON that nothing could repair, so a rare failed ingest is possible. It planned 12-16 outline pages on the 2026-08-26 reference source. No hidden reasoning tokens.",
+     "standardInput": 0.3,
+     "standardOutput": 2.5,
+     "free": false,
+     "priceTierThresholdTokens": null,
+     "priceAbove": null,
+     "cacheReadMultiplier": null,
+     "promotionUntilIso": null,
+     "standardPriceFromIso": null,
+     "dominated": false,
+     "outlinePagesLow": 12,
+     "outlinePagesHigh": 16,
+     "outlinePagesMedian": null,
+     "medianLatencyMs": null,
+     "createdUnixSec": null,
+     "contextLength": 1048576,
+     "cautionReason": null,
+     "priceAsOf": "2026-09-25",
+     "measuredOn": "2026-11-07",
+     "input": 0.3,
+     "output": 2.5,
+     "livePrice": null,
+     "livePriceDiffers": null,
+     "measuredBy": "curator"
+    },
+    {
+     "id": "gemini-3.7-flash",
+     "provider": "gemini",
+     "label": "Flash 3.7",
+     "maxOutput": 65536,
+     "thinks": true,
+     "jsonRaw": true,
+     "tokenizerFactor": 1,
+     "suitability": "caution",
+     "note": "PROMOTIONAL PRICE: $0.75/$3.75 per 1M tokens through 2026-12-31, then $1.50/$7.50 from 2027-01-01 — the standard price is what standardInput/standardOutput carry, and it applies itself on the date. Measured 3/3 clean raw JSON and 12-16 outline pages, the same coverage as the cheaper default. The first fallback rung. Spends 915-1,066 hidden reasoning tokens per call, billed as output — the least of any thinking model here.",
+     "standardInput": 1.5,
+     "standardOutput": 7.5,
+     "free": false,
+     "priceTierThresholdTokens": null,
+     "priceAbove": null,
+     "cacheReadMultiplier": null,
+     "promotionUntilIso": "2026-12-31",
+     "standardPriceFromIso": "2027-01-01",
+     "dominated": false,
+     "outlinePagesLow": 12,
+     "outlinePagesHigh": 16,
+     "outlinePagesMedian": null,
+     "medianLatencyMs": null,
+     "createdUnixSec": null,
+     "contextLength": 1048576,
+     "cautionReason": "Dearer than the default, and the promotional price doubles when it ends.",
+     "priceAsOf": "2026-09-25",
+     "measuredOn": "2026-08-26",
+     "input": 0.75,
+     "output": 3.75,
+     "livePrice": null,
+     "livePriceDiffers": null,
+     "measuredBy": "curator"
+    },
+    {
+     "id": "gemini-3.6-flash",
+     "provider": "gemini",
+     "label": "Flash 3.6",
+     "maxOutput": 65536,
+     "thinks": true,
+     "jsonRaw": true,
+     "tokenizerFactor": 1,
+     "suitability": "caution",
+     "note": "PROMOTIONAL PRICE: $0.75/$3.75 per 1M tokens through 2026-12-31, then $1.50/$7.50 from 2027-01-01. Measured 3/3 clean raw JSON and 12-16 outline pages. Spends 1,293-1,573 hidden reasoning tokens per call, billed as output — more than gemini-3.7-flash for the same measured coverage and the same price.",
+     "standardInput": 1.5,
+     "standardOutput": 7.5,
+     "free": false,
+     "priceTierThresholdTokens": null,
+     "priceAbove": null,
+     "cacheReadMultiplier": null,
+     "promotionUntilIso": "2026-12-31",
+     "standardPriceFromIso": "2027-01-01",
+     "dominated": false,
+     "outlinePagesLow": 12,
+     "outlinePagesHigh": 16,
+     "outlinePagesMedian": null,
+     "medianLatencyMs": null,
+     "createdUnixSec": null,
+     "contextLength": 1048576,
+     "cautionReason": "Same price and coverage as Flash 3.7, but spends more hidden reasoning.",
+     "priceAsOf": "2026-09-25",
+     "measuredOn": "2026-08-26",
+     "input": 0.75,
+     "output": 3.75,
+     "livePrice": null,
+     "livePriceDiffers": null,
+     "measuredBy": "curator"
+    },
+    {
+     "id": "gemini-3.5-flash",
+     "provider": "gemini",
+     "label": "Flash 3.5",
+     "maxOutput": 65536,
+     "thinks": true,
+     "jsonRaw": true,
+     "tokenizerFactor": 1,
+     "suitability": "caution",
+     "note": "The most expensive Gemini model here and not the strongest: 5x the input and 3.6x the output price of the default, yet measured THINNER than it at 8-14 outline pages against 12-16. Clean JSON 3/3, but it also spends 1,614-2,067 hidden reasoning tokens per call, billed as output. Pick it only for a specific reason.",
+     "standardInput": 1.5,
+     "standardOutput": 9,
+     "free": false,
+     "priceTierThresholdTokens": null,
+     "priceAbove": null,
+     "cacheReadMultiplier": null,
+     "promotionUntilIso": null,
+     "standardPriceFromIso": null,
+     "dominated": false,
+     "outlinePagesLow": 8,
+     "outlinePagesHigh": 14,
+     "outlinePagesMedian": null,
+     "medianLatencyMs": null,
+     "createdUnixSec": null,
+     "contextLength": 1048576,
+     "cautionReason": "The dearest Gemini here, and it plans thinner outlines than the default.",
+     "priceAsOf": "2026-09-25",
+     "measuredOn": "2026-08-26",
+     "input": 1.5,
+     "output": 9,
+     "livePrice": null,
+     "livePriceDiffers": null,
+     "measuredBy": "curator"
+    }
+   ],
+   "anthropic": [],
+   "openrouter": []
+  },
+  "liveMissingByModel": {
+   "gemini": {
+    "gemini-3.1-flash-lite": null,
+    "gemini-3.5-flash-lite": null,
+    "gemini-3.7-flash": null,
+    "gemini-3.6-flash": null,
+    "gemini-3.5-flash": null
+   },
+   "anthropic": {},
+   "openrouter": {}
+  },
+  "buildModel": {
+   "provider": "gemini",
+   "model": "gemini-3.5-flash-lite",
+   "source": "default",
+   "selectedHonoured": false,
+   "measuredBy": "curator",
+   "liveMissing": null
+  },
+  "build": {
+   "model": "gemini-3.5-flash-lite",
+   "provider": "gemini",
+   "source": "default",
+   "requestedModel": null,
+   "recommendedIngest": null,
+   "facts": {
+    "contextLength": 1048576,
+    "priceIn": 0.3,
+    "priceOut": 2.5,
+    "measured": "curator",
+    "free": false,
+    "thinks": false,
+    "outlineNote": "plans 12–16 pages per source"
+   },
+   "cheapestMeasured": {
+    "model": "gemini-3.1-flash-lite",
+    "provider": "gemini",
+    "priceIn": 0.25,
+    "priceOut": 1.5,
+    "free": false,
+    "same": false
+   },
+   "liveMissing": null,
+   "liveListing": null
+  },
+  "catalogueCounts": {
+   "total": 5,
+   "canBuild": 5,
+   "measured": 5,
+   "free": 0,
+   "batchHidden": null
+  },
+  "chat": {
+   "startsOn": {
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini"
+   },
+   "count": 5
+  },
+  "openrouterCatalogue": null,
+  "qualifications": [],
+  "minRunsToQualify": 9
+ },
+ "/api/setup/machine": {
+  "ok": true,
+  "checkedAt": "2026-11-29T13:07:22.788Z",
+  "version": "4.5.0",
+  "install": "Source install (git checkout)",
+  "skillsShipped": true,
+  "machine": {
+   "ids": [
+    "demo-mac-4d3e2f"
+   ],
+   "split": false,
+   "installIds": [
+    "4d3e2f"
+   ],
+   "installs": [
+    {
+     "installId": "4d3e2f",
+     "machineId": "demo-mac-4d3e2f",
+     "kind": "source"
+    }
+   ]
+  },
+  "bridgeProcesses": {
+   "checked": true,
+   "running": 0,
+   "stale": [],
+   "codeChangedAt": "2026-11-29T12:40:15.443Z",
+   "remedy": "Restart the app that launched it — usually Claude Desktop — so it loads the current version."
+  },
+  "harnesses": [],
+  "skills": [
+   {
+    "skill": "my-curator",
+    "apps": [],
+    "checkable": 0,
+    "upToDate": 0
+   },
+   {
+    "skill": "curator-continuity",
+    "apps": [],
+    "checkable": 0,
+    "upToDate": 0
+   }
+  ],
+  "copyEntries": {},
+  "customTools": [],
+  "addable": [
+   {
+    "id": "claude-desktop",
+    "label": "Claude Desktop",
+    "group": "known",
+    "detail": "MCP entry in ~/Library/Application Support/Claude/claude_desktop_config.json or ~/.config/Claude/claude_desktop_config.json · reads no instruction file The Curator knows",
+    "measured": true,
+    "reads": [],
+    "configPaths": [
+     "~/Library/Application Support/Claude/claude_desktop_config.json",
+     "~/.config/Claude/claude_desktop_config.json"
+    ]
+   },
+   {
+    "id": "claude-code",
+    "label": "Claude Code",
+    "group": "known",
+    "detail": "MCP entry in ~/.claude.json or .mcp.json · reads CLAUDE.md",
+    "measured": true,
+    "reads": [
+     "CLAUDE.md"
+    ],
+    "configPaths": [
+     "~/.claude.json",
+     ".mcp.json"
+    ]
+   },
+   {
+    "id": "codex",
+    "label": "OpenAI Codex CLI",
+    "group": "known",
+    "detail": "MCP entry in ~/.codex/config.toml or .codex/config.toml · reads AGENTS.md",
+    "measured": true,
+    "reads": [
+     "AGENTS.md"
+    ],
+    "configPaths": [
+     "~/.codex/config.toml",
+     ".codex/config.toml"
+    ]
+   },
+   {
+    "id": "gemini-cli",
+    "label": "Gemini CLI",
+    "group": "known",
+    "detail": "MCP entry in ~/.gemini/settings.json or .gemini/settings.json · reads GEMINI.md",
+    "measured": true,
+    "reads": [
+     "GEMINI.md"
+    ],
+    "configPaths": [
+     "~/.gemini/settings.json",
+     ".gemini/settings.json"
+    ]
+   },
+   {
+    "id": "antigravity",
+    "label": "Antigravity",
+    "group": "known",
+    "detail": "MCP entry in ~/.gemini/config/mcp_config.json or ~/.gemini/antigravity/mcp_config.json or ~/.gemini/antigravity-ide/mcp_config.json or .agents/mcp_config.json · reads AGENTS.md and GEMINI.md",
+    "measured": true,
+    "reads": [
+     "AGENTS.md",
+     "GEMINI.md"
+    ],
+    "configPaths": [
+     "~/.gemini/config/mcp_config.json",
+     "~/.gemini/antigravity/mcp_config.json",
+     "~/.gemini/antigravity-ide/mcp_config.json",
+     ".agents/mcp_config.json"
+    ]
+   },
+   {
+    "id": "cursor",
+    "label": "Cursor",
+    "group": "known",
+    "detail": "MCP entry in ~/.cursor/mcp.json or .cursor/mcp.json · reads .cursor/rules and AGENTS.md",
+    "measured": true,
+    "reads": [
+     ".cursor/rules",
+     "AGENTS.md"
+    ],
+    "configPaths": [
+     "~/.cursor/mcp.json",
+     ".cursor/mcp.json"
+    ]
+   },
+   {
+    "id": "copilot-cli",
+    "label": "GitHub Copilot CLI",
+    "group": "known",
+    "detail": "MCP entry in ~/.copilot/mcp-config.json or .github/mcp.json or .mcp.json · reads CLAUDE.md and GEMINI.md",
+    "measured": true,
+    "reads": [
+     "CLAUDE.md",
+     "GEMINI.md"
+    ],
+    "configPaths": [
+     "~/.copilot/mcp-config.json",
+     ".github/mcp.json",
+     ".mcp.json"
+    ]
+   },
+   {
+    "id": "cline",
+    "label": "Cline",
+    "group": "known",
+    "detail": "MCP entry in ~/.cline/data/settings/cline_mcp_settings.json · reads no instruction file The Curator knows",
+    "measured": true,
+    "reads": [],
+    "configPaths": [
+     "~/.cline/data/settings/cline_mcp_settings.json"
+    ]
+   },
+   {
+    "id": "opencode",
+    "label": "OpenCode",
+    "group": "known",
+    "detail": "MCP entry in ~/.config/opencode/opencode.json or ~/.config/opencode/opencode.jsonc or ~/.config/opencode/config.json or opencode.json or opencode.jsonc · reads AGENTS.md and CLAUDE.md",
+    "measured": true,
+    "reads": [
+     "AGENTS.md",
+     "CLAUDE.md"
+    ],
+    "configPaths": [
+     "~/.config/opencode/opencode.json",
+     "~/.config/opencode/opencode.jsonc",
+     "~/.config/opencode/config.json",
+     "opencode.json",
+     "opencode.jsonc"
+    ]
+   },
+   {
+    "id": "goose",
+    "label": "goose",
+    "group": "known",
+    "detail": "MCP entry in ~/.config/goose/config.yaml · reads no instruction file The Curator knows",
+    "measured": true,
+    "reads": [],
+    "configPaths": [
+     "~/.config/goose/config.yaml"
+    ]
+   },
+   {
+    "id": "kilo",
+    "label": "Kilo",
+    "group": "known",
+    "detail": "MCP entry in ~/.config/kilo/kilo.json or ~/.config/kilo/kilo.jsonc or kilo.json or .kilo/kilo.json · reads AGENTS.md and CLAUDE.md",
+    "measured": true,
+    "reads": [
+     "AGENTS.md",
+     "CLAUDE.md"
+    ],
+    "configPaths": [
+     "~/.config/kilo/kilo.json",
+     "~/.config/kilo/kilo.jsonc",
+     "kilo.json",
+     ".kilo/kilo.json"
+    ]
+   },
+   {
+    "id": "dsh",
+    "label": "DeepSeek Harness",
+    "group": "known",
+    "detail": "MCP entry in ~/.dsh/cordis.patch.yml · reads AGENTS.md and CLAUDE.md",
+    "measured": true,
+    "reads": [
+     "AGENTS.md",
+     "CLAUDE.md"
+    ],
+    "configPaths": [
+     "~/.dsh/cordis.patch.yml"
+    ]
+   },
+   {
+    "id": "windsurf",
+    "label": "Windsurf / Devin Desktop",
+    "group": "known",
+    "detail": "MCP entry in ~/.codeium/windsurf/mcp_config.json or ~/.config/devin/config.json or ~/.config/devin/mcp_config.json · reads no instruction file The Curator knows",
+    "measured": true,
+    "reads": [],
+    "configPaths": [
+     "~/.codeium/windsurf/mcp_config.json",
+     "~/.config/devin/config.json",
+     "~/.config/devin/mcp_config.json"
+    ]
+   },
+   {
+    "id": "zed",
+    "label": "Zed",
+    "group": "known",
+    "detail": "MCP entry in ~/.config/zed/settings.json · reads .rules and AGENTS.md and CLAUDE.md",
+    "measured": true,
+    "reads": [
+     ".rules",
+     "AGENTS.md",
+     "CLAUDE.md"
+    ],
+    "configPaths": [
+     "~/.config/zed/settings.json"
+    ]
+   },
+   {
+    "id": "__custom",
+    "label": "Another harness…",
+    "group": "other",
+    "detail": "Any other MCP client: a generic entry, AGENTS.md and the skill .zip files.",
+    "measured": false,
+    "reads": [
+     "AGENTS.md"
+    ],
+    "configPaths": []
+   }
+  ]
+ },
+ "/api/mcp/install/status": {
+  "platform": "darwin",
+  "counts": {
+   "connected": 0,
+   "toFix": 0,
+   "notConnected": 3
+  },
+  "install": {
+   "available": 0,
+   "disabledReason": "not_writable",
+   "disabledText": "Can’t install here"
+  },
+  "bridgeCheck": {
+   "checked": false,
+   "reason": "not read under test",
+   "current": null
+  },
+  "otherBridges": [],
+  "writable": false,
+  "launch": {
+   "style": "node-script",
+   "command": "/usr/local/bin/node",
+   "argsCount": 3
+  },
+  "tools": [
+   {
+    "id": "claude-desktop",
+    "label": "Claude Desktop",
+    "status": "manual",
+    "installer": "file",
+    "detected": {
+     "by": "app",
+     "path": "/Applications/Claude.app"
+    },
+    "running": {
+     "checked": true,
+     "running": true
+    },
+    "files": [],
+    "reason": {
+     "code": "installer_manual",
+     "message": "Copy the entry into Claude Desktop's settings by hand."
+    },
+    "note": null,
+    "usedAt": null,
+    "lastStartedAt": null,
+    "entryWrittenAt": null,
+    "checkEntry": false,
+    "restartHint": null,
+    "restorable": false,
+    "skill": null,
+    "connectedVia": null,
+    "setupFix": null,
+    "hooksFix": null,
+    "bridges": null,
+    "usedWithoutEntry": null,
+    "verdict": "not-connected",
+    "toFix": 0
+   },
+   {
+    "id": "claude-code",
+    "label": "Claude Code",
+    "status": "manual",
+    "installer": "cli",
+    "detected": {
+     "by": "cli",
+     "path": "/home/demo/.local/bin/claude"
+    },
+    "running": {
+     "checked": false,
+     "running": false
+    },
+    "files": [],
+    "reason": {
+     "code": "installer_cli",
+     "message": "Claude Code has its own command for this — one-click install comes in a later version. Copy the entry for now."
+    },
+    "note": null,
+    "usedAt": "2026-11-29T12:49:40.224Z",
+    "lastStartedAt": "2026-11-29T12:19:40.224Z",
+    "entryWrittenAt": null,
+    "checkEntry": false,
+    "restartHint": null,
+    "restorable": false,
+    "skill": null,
+    "connectedVia": null,
+    "setupFix": null,
+    "hooksFix": null,
+    "bridges": null,
+    "usedWithoutEntry": {
+     "usedAt": "2026-11-29T12:49:40.224Z",
+     "text": "No entry in your user settings — that use came from a file this check does not read (a project’s own settings, or an entry since removed)."
+    },
+    "verdict": "not-connected",
+    "toFix": 0
+   },
+   {
+    "id": "antigravity",
+    "label": "Antigravity",
+    "status": "manual",
+    "installer": "file",
+    "detected": {
+     "by": "app",
+     "path": "/Applications/Antigravity.app"
+    },
+    "running": {
+     "checked": true,
+     "running": true
+    },
+    "files": [],
+    "reason": {
+     "code": "installer_manual",
+     "message": "Copy the entry into Antigravity's settings by hand."
+    },
+    "note": null,
+    "usedAt": null,
+    "lastStartedAt": null,
+    "entryWrittenAt": null,
+    "checkEntry": false,
+    "restartHint": null,
+    "restorable": false,
+    "skill": null,
+    "connectedVia": null,
+    "setupFix": null,
+    "hooksFix": null,
+    "bridges": null,
+    "usedWithoutEntry": null,
+    "verdict": "not-connected",
+    "toFix": 0
+   }
+  ],
+  "notFound": [
+   {
+    "id": "codex",
+    "label": "OpenAI Codex CLI"
+   },
+   {
+    "id": "gemini-cli",
+    "label": "Gemini CLI"
+   },
+   {
+    "id": "cursor",
+    "label": "Cursor"
+   },
+   {
+    "id": "copilot-cli",
+    "label": "GitHub Copilot CLI"
+   },
+   {
+    "id": "cline",
+    "label": "Cline"
+   },
+   {
+    "id": "opencode",
+    "label": "OpenCode"
+   },
+   {
+    "id": "goose",
+    "label": "goose"
+   },
+   {
+    "id": "kilo",
+    "label": "Kilo"
+   },
+   {
+    "id": "dsh",
+    "label": "DeepSeek Harness"
+   },
+   {
+    "id": "windsurf",
+    "label": "Windsurf / Devin Desktop"
+   },
+   {
+    "id": "zed",
+    "label": "Zed"
+   }
+  ],
+  "manualSnippets": {
+   "claude-desktop": "{\n  \"mcpServers\": {\n    \"my-curator\": {\n      \"command\": \"/usr/local/bin/node\",\n      \"args\": [\n        \"/opt/the-curator/mcp/server.js\",\n        \"--domains-path\",\n        \"/home/demo/Knowledge\"\n      ]\n    }\n  }\n}\n",
+   "claude-code": "{\n  \"mcpServers\": {\n    \"my-curator\": {\n      \"command\": \"/usr/local/bin/node\",\n      \"args\": [\n        \"/opt/the-curator/mcp/server.js\",\n        \"--domains-path\",\n        \"/home/demo/Knowledge\"\n      ]\n    }\n  }\n}\n",
+   "codex": "[mcp_servers.my-curator]\ncommand = \"/usr/local/bin/node\"\nargs = [\"/opt/the-curator/mcp/server.js\", \"--domains-path\", \"/home/demo/Knowledge\"]\n",
+   "gemini-cli": "{\n  \"mcpServers\": {\n    \"my-curator\": {\n      \"command\": \"/usr/local/bin/node\",\n      \"args\": [\n        \"/opt/the-curator/mcp/server.js\",\n        \"--domains-path\",\n        \"/home/demo/Knowledge\"\n      ]\n    }\n  }\n}\n",
+   "antigravity": "{\n  \"mcpServers\": {\n    \"my-curator\": {\n      \"command\": \"/usr/local/bin/node\",\n      \"args\": [\n        \"/opt/the-curator/mcp/server.js\",\n        \"--domains-path\",\n        \"/home/demo/Knowledge\"\n      ]\n    }\n  }\n}\n",
+   "cursor": "{\n  \"mcpServers\": {\n    \"my-curator\": {\n      \"type\": \"stdio\",\n      \"command\": \"/usr/local/bin/node\",\n      \"args\": [\n        \"/opt/the-curator/mcp/server.js\",\n        \"--domains-path\",\n        \"/home/demo/Knowledge\"\n      ]\n    }\n  }\n}\n",
+   "copilot-cli": "{\n  \"mcpServers\": {\n    \"my-curator\": {\n      \"command\": \"/usr/local/bin/node\",\n      \"args\": [\n        \"/opt/the-curator/mcp/server.js\",\n        \"--domains-path\",\n        \"/home/demo/Knowledge\"\n      ],\n      \"tools\": [\n        \"*\"\n      ]\n    }\n  }\n}\n",
+   "cline": "{\n  \"mcpServers\": {\n    \"my-curator\": {\n      \"type\": \"stdio\",\n      \"command\": \"/usr/local/bin/node\",\n      \"args\": [\n        \"/opt/the-curator/mcp/server.js\",\n        \"--domains-path\",\n        \"/home/demo/Knowledge\"\n      ]\n    }\n  }\n}\n",
+   "opencode": "{\n  \"mcp\": {\n    \"my-curator\": {\n      \"type\": \"local\",\n      \"command\": [\n        \"/usr/local/bin/node\",\n        \"/opt/the-curator/mcp/server.js\",\n        \"--domains-path\",\n        \"/home/demo/Knowledge\"\n      ],\n      \"enabled\": true\n    }\n  }\n}\n",
+   "goose": "extensions:\n  my-curator:\n    enabled: true\n    type: \"stdio\"\n    name: \"my-curator\"\n    cmd: \"/usr/local/bin/node\"\n    args:\n      - \"/opt/the-curator/mcp/server.js\"\n      - \"--domains-path\"\n      - \"/home/demo/Knowledge\"\n    timeout: 300\n    envs: {}\n",
+   "kilo": "{\n  \"mcp\": {\n    \"my-curator\": {\n      \"type\": \"local\",\n      \"command\": [\n        \"/usr/local/bin/node\",\n        \"/opt/the-curator/mcp/server.js\",\n        \"--domains-path\",\n        \"/home/demo/Knowledge\"\n      ],\n      \"enabled\": true\n    }\n  }\n}\n",
+   "dsh": "- insert:\n    - id: \"mcp-my-curator\"\n      name: \"@deepseek-ai/dsh-mcp-client\"\n      config:\n        serverName: \"my-curator\"\n        transport: stdio\n        command: \"/usr/local/bin/node\"\n        args:\n          - \"/opt/the-curator/mcp/server.js\"\n          - \"--domains-path\"\n          - \"/home/demo/Knowledge\"\n        env: {}\n",
+   "windsurf": "{\n  \"mcpServers\": {\n    \"my-curator\": {\n      \"command\": \"/usr/local/bin/node\",\n      \"args\": [\n        \"/opt/the-curator/mcp/server.js\",\n        \"--domains-path\",\n        \"/home/demo/Knowledge\"\n      ]\n    }\n  }\n}\n",
+   "zed": "{\n  \"context_servers\": {\n    \"my-curator\": {\n      \"command\": \"/usr/local/bin/node\",\n      \"args\": [\n        \"/opt/the-curator/mcp/server.js\",\n        \"--domains-path\",\n        \"/home/demo/Knowledge\"\n      ]\n    }\n  }\n}\n"
+  }
+ },
+ "/api/mcp/config": {
+  "ok": true,
+  "mcp_server_path": "/opt/the-curator/mcp/server.js",
+  "mcp_server_exists": true,
+  "mcp_server_name": "my-curator",
+  "domains_dir": "/home/demo/Knowledge",
+  "domains_dir_exists": true,
+  "node_binary": "/usr/local/bin/node",
+  "claude_config_path": "/home/demo/Library/Application Support/Claude/claude_desktop_config.json",
+  "claude_config_exists": false,
+  "claude_config_parse_error": false,
+  "installed": false,
+  "stale": false,
+  "mcp_launch_style": "node-script",
+  "launcher_path": null,
+  "launcher_exists": false,
+  "bridge_processes": {
+   "running": 0,
+   "stale": [],
+   "codeChangedAt": "2026-11-29T12:40:15.443Z",
+   "serverPath": "/opt/the-curator/mcp/server.js",
+   "current": {
+    "version": "4.5.0",
+    "toolsHash": "114961b3",
+    "toolCount": 24
+   },
+   "bridges": [],
+   "checked": true,
+   "reason": null
+  },
+  "bridge_stale_remedy": "Restart the app that launched it — usually Claude Desktop — so it loads the current version."
+ },
+ "/api/config/default-domain": {
+  "defaultDomain": null,
+  "domains": [
+   "early-computing",
+   "night-sky"
+  ],
+  "identity": {
+   "early-computing": 1,
+   "night-sky": 2
+  }
+ },
+ "/api/mcp/usage": {
+  "present": true,
+  "logStartedAt": "2026-11-24T12:17:40.224Z",
+  "countWindowDays": 7,
+  "logBytes": 4413,
+  "tools": [
+   {
+    "name": "list_domains",
+    "group": "read",
+    "mutates": false,
+    "purpose": "List every knowledge domain in this wiki.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "get_index",
+    "group": "read",
+    "mutates": false,
+    "purpose": "Page catalogue: index rows, or the complete on-disk page list.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "get_graph_overview",
+    "group": "read",
+    "mutates": false,
+    "purpose": "Orientation snapshot: stats, hub pages, orphans, top tags.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "get_tags",
+    "group": "read",
+    "mutates": false,
+    "purpose": "The tag inventory, ranked by how many pages carry each.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "search_wiki",
+    "group": "read",
+    "mutates": false,
+    "purpose": "Full-text search across one domain's pages.",
+    "lastUsedAt": "2026-11-29T12:20:40.224Z",
+    "lastOk": true,
+    "count7d": 7,
+    "countTotal": 7,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 7,
+    "lastAgentAt": "2026-11-29T12:20:40.224Z"
+   },
+   {
+    "name": "search_cross_domain",
+    "group": "read",
+    "mutates": false,
+    "purpose": "Search every domain at once, results tagged by domain.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "get_node",
+    "group": "read",
+    "mutates": false,
+    "purpose": "One page in full, with its links and tags.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "get_connected_nodes",
+    "group": "read",
+    "mutates": false,
+    "purpose": "Walk the link graph outward from one page.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "get_backlinks",
+    "group": "read",
+    "mutates": false,
+    "purpose": "Every page that links to this one.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "get_summary",
+    "group": "read",
+    "mutates": false,
+    "purpose": "The summary page written for one ingested source.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "get_raw_source",
+    "group": "read",
+    "mutates": false,
+    "purpose": "The original document a summary was built from.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "get_working_state",
+    "group": "read",
+    "mutates": false,
+    "purpose": "The last handoff: what an earlier session left unfinished.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "list_projects",
+    "group": "read",
+    "mutates": false,
+    "purpose": "Which projects have working state, newest first.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "get_project_context",
+    "group": "read",
+    "mutates": false,
+    "purpose": "One-call bootstrap: brief, handoff and canonical documents.",
+    "lastUsedAt": "2026-11-29T12:19:41.224Z",
+    "lastOk": true,
+    "count7d": 8,
+    "countTotal": 8,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 8,
+    "lastAgentAt": "2026-11-29T12:19:41.224Z"
+   },
+   {
+    "name": "compile_to_wiki",
+    "group": "write",
+    "mutates": true,
+    "purpose": "Write this conversation's findings into the wiki.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "scan_wiki_health",
+    "group": "read",
+    "mutates": false,
+    "purpose": "Scan for broken links, orphan pages and duplicates.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "fix_wiki_issue",
+    "group": "write",
+    "mutates": true,
+    "purpose": "Apply one health fix; some of them delete files.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "scan_semantic_duplicates",
+    "group": "read",
+    "mutates": false,
+    "purpose": "Find pages describing one thing under different slugs.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "get_health_dismissed",
+    "group": "read",
+    "mutates": false,
+    "purpose": "The health issues you chose to leave alone.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "dismiss_wiki_issue",
+    "group": "write",
+    "mutates": true,
+    "purpose": "Stop a health issue surfacing on future scans.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "undismiss_wiki_issue",
+    "group": "write",
+    "mutates": true,
+    "purpose": "Bring a dismissed health issue back into scans.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "save_working_state",
+    "group": "write",
+    "mutates": true,
+    "purpose": "Save this session's handoff so the next one resumes.",
+    "lastUsedAt": "2026-11-29T12:49:40.224Z",
+    "lastOk": true,
+    "count7d": 7,
+    "countTotal": 7,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 7,
+    "lastAgentAt": "2026-11-29T12:49:40.224Z"
+   },
+   {
+    "name": "save_project_brief",
+    "group": "write",
+    "mutates": true,
+    "purpose": "Write the standing brief, only when you ask.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   },
+   {
+    "name": "save_foundation",
+    "group": "write",
+    "mutates": true,
+    "purpose": "Write one canonical project document, only when commissioned.",
+    "lastUsedAt": null,
+    "lastOk": null,
+    "count7d": 0,
+    "countTotal": 0,
+    "refusedTotal": 0,
+    "lastVia": null,
+    "selfTestTotal": 0,
+    "count7dAgent": 0,
+    "lastAgentAt": null
+   }
+  ],
+  "lastExercise": null,
+  "sessions": {
+   "lastBootstrapAt": "2026-11-29T12:19:41.224Z",
+   "lastSaveAt": "2026-11-29T12:49:40.224Z"
+  }
+ },
+ "/api/trash": {
+  "ok": true,
+  "trashDir": "/home/demo/.curator/.curator-trash",
+  "entries": [
+   {
+    "kind": "scopes",
+    "noun": "handoff",
+    "id": "early-computing--exhibit-site--test-run--2026-11-28T16-57-40Z",
+    "deletedAt": "2026-11-28T16:57:40.000Z",
+    "name": "test-run",
+    "domain": "early-computing",
+    "project": "exhibit-site",
+    "scope": "test-run",
+    "isDefaultProject": false,
+    "originFrom": "record",
+    "displayName": null,
+    "bytes": 489,
+    "files": 2,
+    "approximate": false,
+    "contains": {
+     "handoffs": 1,
+     "machines": 1
+    },
+    "restoreTo": "domains/early-computing/state/exhibit-site/test-run/",
+    "status": "ready",
+    "message": null,
+    "suggestedName": null
+   },
+   {
+    "kind": "projects",
+    "noun": "project",
+    "id": "early-computing--prototype-2025--2026-11-27T12-57-40Z",
+    "deletedAt": "2026-11-27T12:57:40.000Z",
+    "name": "prototype-2025",
+    "domain": "early-computing",
+    "project": "prototype-2025",
+    "scope": null,
+    "isDefaultProject": false,
+    "originFrom": "record",
+    "displayName": null,
+    "bytes": 85,
+    "files": 1,
+    "approximate": false,
+    "contains": {
+     "handoffs": 0,
+     "hasBrief": true,
+     "scopes": 0
+    },
+    "restoreTo": "domains/early-computing/state/prototype-2025/",
+    "status": "ready",
+    "message": null,
+    "suggestedName": null
+   },
+   {
+    "kind": "domains",
+    "noun": "domain",
+    "id": "old-drafts--2026-11-26T12-57-40Z",
+    "deletedAt": "2026-11-26T12:57:40.000Z",
+    "name": "old-drafts",
+    "domain": "old-drafts",
+    "project": null,
+    "scope": null,
+    "isDefaultProject": false,
+    "originFrom": "record",
+    "displayName": "Old Drafts",
+    "bytes": 638,
+    "files": 4,
+    "approximate": false,
+    "contains": {
+     "handoffs": 0,
+     "pages": 1,
+     "conversations": 0,
+     "rawSources": 0,
+     "projects": 0
+    },
+    "restoreTo": "domains/old-drafts/",
+    "status": "ready",
+    "message": null,
+    "suggestedName": null
+   }
+  ],
+  "syncConfigured": true
+ },
+ "/api/health/ai-settings": {
+  "costCeilingTokens": 200000,
+  "semanticDupeMaxPairs": 500,
+  "defaults": {
+   "costCeilingTokens": 200000,
+   "semanticDupeMaxPairs": 500
+  },
+  "defaultRunsOn": {
+   "job": "wiki-health",
+   "jobLabel": "Wiki health",
+   "needsKey": false,
+   "provider": "gemini",
+   "providerLabel": "Gemini",
+   "model": "gemini-3.5-flash-lite",
+   "modelLabel": "Flash Lite 3.5",
+   "inputTokens": 120000,
+   "inputTokensLow": 120000,
+   "inputTokensHigh": 120000,
+   "outputTokensLow": 80000,
+   "outputTokensHigh": 80000,
+   "usdLow": 0.236,
+   "usdHigh": 0.236,
+   "priceKnown": true,
+   "free": false,
+   "costNote": "priced"
+  }
+ },
+ "/api/ingest-queue/estimate": {
+  "ok": true,
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "files": {
+   "count": 1,
+   "totalBytes": 20480,
+   "accepted": [
+    "a-typical-article.md"
+   ],
+   "rejected": [],
+   "noCall": [],
+   "keyFactsReread": []
+  },
+  "estimate": {
+   "inputTokensLow": 48392,
+   "inputTokensHigh": 48392,
+   "outputTokensLow": 11669,
+   "outputTokensHigh": 11669,
+   "calls": 7,
+   "usdLow": 0.03556,
+   "usdHigh": 0.065639,
+   "basis": "Estimated for Gemini \"Flash Lite 3.5\" against the \"early-computing\" domain, currently 11 entities, 8 concepts, 3 KB index. Cost depends heavily on how large this wiki ALREADY is, not just on the files being ingested: every AI call re-sends the existing page list so the model can link to (not duplicate) what is already there. This estimate is not a flat rate — it is derived from this domain's REAL current page inventory and index, run through the same prompt-assembly code the ingest itself uses. It is size-based, not a real text extraction (no file content is read at estimate time), so document length is a proxy. usdLow assumes prompt-caching applies (multi-call documents only); usdHigh assumes it does not. Both ends are estimates rather than limits — actual spend can land above the range, and on a measured real batch it did.",
+   "basisLede": "Sized against this wiki's real page list, not a flat rate. Actual spend can land above the range."
+  },
+  "domainContext": {
+   "pageCount": 23,
+   "indexBytes": 3558
+  },
+  "warnings": [],
+  "runsOn": {
+   "job": "ingest",
+   "jobLabel": "Ingest",
+   "needsKey": false,
+   "provider": "gemini",
+   "providerLabel": "Gemini",
+   "model": "gemini-3.5-flash-lite",
+   "modelLabel": "Flash Lite 3.5",
+   "inputTokens": 48392,
+   "inputTokensLow": 48392,
+   "inputTokensHigh": 48392,
+   "outputTokensLow": 11669,
+   "outputTokensHigh": 11669,
+   "usdLow": 0.03556,
+   "usdHigh": 0.065639,
+   "priceKnown": true,
+   "free": false,
+   "costNote": "priced"
+  }
+ }
+}

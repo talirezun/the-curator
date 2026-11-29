@@ -355,6 +355,7 @@ section('§6  app.js — requestSettingsSection / consumeSettingsSection self-cl
 }
 
 const setSrc = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
+const SETTINGS_MODEL = await import('../src/public/next/views/settings/model.js');
 
 section('§7  settings.js onEnter — lands on the requested section, once');
 {
@@ -386,10 +387,15 @@ section('§7  settings.js onEnter — lands on the requested section, once');
       isCurrentMount: () => true,
       onWriteGateChange: () => () => {},
       closeAllListboxes: () => {}, closeConfirmIfOpen: () => {}, closeMcpWizardIfOpen: () => {},
+      // v4.6.0: the door resolves through views/settings/model.js (the REAL
+      // landingTab), no tab is remembered here, and the Pro switch is stood in for.
+      landingTab: SETTINGS_MODEL.landingTab,
+      rememberedSettingsTab: () => null,
+      onProChange: () => () => {}, onSettingsProChange: () => {},
     };
     const names = Object.keys(deps);
     const f = new Function(...names, 'rec', `
-      let state, myMountToken, sectionLoads, lastSidebarHtml, lastMainHtml, loadGate, ageTimer = null, unsubscribeWriteGate = null;
+      let state, myMountToken, sectionLoads, lastSidebarHtml, lastMainHtml, loadGate, ageTimer = null, unsubscribeWriteGate = null, unsubscribePro = null;
       function render() { rec.renders.push(state.section); }
       function ensureSectionData(s) { rec.loads.push(s); return Promise.resolve(); }
       const o = { onEnter(mountToken) ${onEnterBody} };

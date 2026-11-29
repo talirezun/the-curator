@@ -278,8 +278,15 @@ const secKeys = secMap ? [...secMap[1].matchAll(/^\s*([a-z]+):\s*'([a-z.-]+)'/gm
 ok(secKeys.length === 6 && secKeys.every((m) => !!EXPLAINERS[m[2]]),
   'its six sections each name an entry (Trash since v3.76.0): ' + secKeys.map((m) => m[1] + '→' + m[2]).join(', '));
 for (const m of secKeys) APP_KEYS.add(m[2]);
-ok(/info: infoKey \? explainerHtml\(infoKey\) : null,\s*\n\s*infoHtml: true/.test(settingsCode),
-  'the Settings header renders the section’s key through explainerHtml');
+// v4.6.0: Settings is the kit's object page; each TAB's "How this works" is
+// its settings.* key, through the ONE word-mark (views/settings/page.js).
+{
+  const pageCode = code(readFileSync(join(ROOT, 'src/public/next/views/settings/page.js'), 'utf8'));
+  const tabKeys = [...pageCode.matchAll(/^\s*[a-z]+:\s*'(settings\.[a-z.-]+)',/gm)].map((m) => m[1]);
+  ok(tabKeys.length === 5 && tabKeys.every((k) => !!EXPLAINERS[k]) && /explainerWordMark\('stg-why-' \+ tab, key, 'How this works'\)/.test(pageCode),
+    'each Settings tab opens its section’s key through the one How-this-works mark (' + tabKeys.join(', ') + ')');
+  for (const k of tabKeys) APP_KEYS.add(k);
+}
 // The Shared Brain section on the domain page has NO header of its own, so
 // the domain page's ④ ⓘ is the only one there (the possible double ⓘ).
 const sharedCode = code(byRel['views/shared.js'].src);

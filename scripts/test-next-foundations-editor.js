@@ -3200,7 +3200,7 @@ section('§19 — v3.65.3: READ WITH NAMES EACH TOKEN, AND THE DEFAULT IS DERIVE
   const syn = optOf(saved, 'sync');
   ok('the read-only option says what it is and where it lives',
     /fnd-init-token-name">Read-only token</.test(cfg)
-      && /fnd-init-token-where">— Settings › Knowledge base</.test(cfg), cfg);
+      && /fnd-init-token-where">— Settings › Knowledge folder</.test(cfg), cfg);
   ok('...and its last four sit in ITS OWN label', /fnd-init-token-state">ends in …rxRQ</.test(cfg), cfg);
   ok('the Personal Sync option says which token that is',
     /fnd-init-token-name">Personal Sync’s token</.test(syn)

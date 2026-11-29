@@ -1190,7 +1190,7 @@ function remoteArm(id, choice, busy, hostOpts) {
     (info && typeof info.panel === 'string' ? info.panel : '') +
     '<div class="fnd-init-tokens" role="radiogroup"' +
       ' aria-label="Which stored token to read the repository with">' +
-      tokenOpt('config', 'Read-only token', '— Settings › Knowledge base', configState,
+      tokenOpt('config', 'Read-only token', '— Settings › Knowledge folder', configState,
         '', false, door) +
       tokenOpt('sync', 'Personal Sync’s token', '— the one that syncs your knowledge base',
         choice.hasSyncToken === false ? 'not connected'

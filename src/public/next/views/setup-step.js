@@ -591,13 +591,13 @@ function fixButton(fx, f, repo, primary) {
     case 'choose-folder':
       return b('choose-repo', label('Choose the folder'));
     case 'settings':
-      return b('settings', label('Open Settings › MCP bridge'));
+      return b('settings', label('Open Settings › Agents'));
     case 'recheck':
       // One verb (phase 2): an older server's "Re-check" label reads Check again.
       return b('check', fx.label === 'Re-check' ? 'Check again' : label('Check again'));
     case 'skills':
       // v3.78.0's one "skills" fix: the settings door and both downloads.
-      return b('settings', label('Open Settings › MCP bridge')) + ZIPS;
+      return b('settings', label('Open Settings › Agents')) + ZIPS;
     case 'reveal': {
       if (isStr(fx.path)) return b('reveal', label('Reveal ' + baseName(fx.path)), ' data-path="' + escapeHtml(fx.path) + '"');
       const name = isStr(fx.reveal) ? fx.reveal : f.file;
@@ -626,7 +626,7 @@ export function fixButtons(f, repo) {
     if (fix.kind !== 'reveal' && isStr(fix.reveal) && repo && isStr(repo.path)) {
       out.push(btnG('reveal', 'Reveal ' + fix.reveal, ' data-path="' + escapeHtml(repo.path.replace(/\/+$/, '') + '/' + fix.reveal) + '"'));
     }
-    if (fix.kind === 'reveal' && isStr(f.tool) && isStr(fix.path)) out.push(btnG('settings', 'Open Settings › MCP bridge'));
+    if (fix.kind === 'reveal' && isStr(f.tool) && isStr(fix.path)) out.push(btnG('settings', 'Open Settings › Agents'));
   }
   // v3.85.0: a bridge line for a tool The Curator can write for opens the one
   // installer (Settings › MCP bridge › Tools on this Mac) — no second writer
@@ -1434,7 +1434,7 @@ export function toolGuideSteps(t, data) {
         + (snip ? '<pre class="mem-setup-snippet"><code>' + escapeHtml(snip.text) + '</code></pre>' : '');
       if (got.length) doors = fromItems(got).doors;
       if (snip && !/data-setup-act="copy-snippet"/.test(doors)) doors = btn2('copy-snippet', 'Copy MCP entry', ' data-tool="' + escapeHtml(t.id) + '"') + doors;
-      if (!snip && !doors) doors = btn2('settings', 'Open Settings › MCP bridge');
+      if (!snip && !doors) doors = btn2('settings', 'Open Settings › Agents');
       if (target && isStr(target.file) && !doors.includes('data-path="' + escapeHtml(target.file) + '"')) {
         doors += btnG('reveal', 'Reveal ' + baseName(target.file), ' data-path="' + escapeHtml(target.file) + '"');
       }

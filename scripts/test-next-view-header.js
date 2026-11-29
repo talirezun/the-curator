@@ -486,10 +486,12 @@ section('§4b TWO HEADERS IN ONE VIEW CANNOT COLLIDE ON A DOM ID');
   // Phase 4 (v4.5.0, CONTRACT-chat-v4): 10 — the populated Chat view's head is
   // the kit's object page now (views/chat/page.js chatHeadHtml); its loading
   // and no-domain headers (and the sidebar's) still are renderViewHeader calls.
+  // Phase 5 release 1 (v4.6.0, CONTRACT-settings-v460): 9 — Settings' header
+  // is the kit's object page (views/settings/page.js renderSettingsHeader).
   ok('the scan actually parsed the call sites it is meant to police',
-    totalCalls >= 10, `found ${totalCalls} renderViewHeader calls`);
+    totalCalls >= 9, `found ${totalCalls} renderViewHeader calls`);
   ok('...and found headers that carry `info` at all — otherwise there are no ids to compare',
-    infoCalls >= 7, `${infoCalls} info-carrying headers`);
+    infoCalls >= 6, `${infoCalls} info-carrying headers`);
   ok('...and at least one view has TWO of them, so the comparison is non-vacuous',
     filesWithTwo >= 1, `${filesWithTwo} files with 2+ info-carrying headers`);
   ok('no call site passes an opaque (non-literal) options object the scan cannot read',
@@ -621,12 +623,18 @@ const VIEWS = {
   'domains.js': stripComments(read('views/domains.js')),
   'ingest.js': stripComments(read('views/ingest.js')),
   'shared.js': stripComments(read('views/shared.js')),
+  // RETIRED from the adopters (v4.6.0, phase 5 release 1): Settings' header
+  // is the kit's object page (views/settings/page.js renderSettingsHeader),
+  // as Projects (v4.3.0), the Domain page (v4.4.0) and Chat (v4.5.0) went;
+  // its tabs' "How this works" are the same settings.* explainer keys.
+  // scripts/test-settings-page.js §5 and test-settings-behaviour.js §A pin it.
   'settings.js': stripComments(read('views/settings.js')),
   // Added when chat.js adopted the component. It was the view this suite's two
   // layers could not see between them, so it is named here explicitly.
   'chat.js': stripComments(read('views/chat.js')),
 };
 for (const [name, src] of Object.entries(VIEWS)) {
+  if (name === 'settings.js') continue; // on the kit's object page since v4.6.0 (above)
   ok(`${name} imports renderViewHeader from the ONE shared module`,
     /import \{[^}]*\brenderViewHeader\b[^}]*\} from '\.\.\/shared\/text\.js';/s.test(src));
   ok(`${name} does NOT declare a local copy of it`,
@@ -656,8 +664,10 @@ ok('shared.js: the centre header is the component',
 ok('ingest.js: BOTH blocks the report named — centre (with the ingest.page ⓘ) and sidebar (with none)',
   /renderViewHeader\(\{\s*eyebrow: 'the way material gets in', title: 'Ingest',\s*info: explainerHtml\('ingest\.page'\), infoHtml: true,\s*\}\)/.test(VIEWS['ingest.js'])
   && /renderViewHeader\(\{ variant: 'sidebar', title: 'Ingest' \}\)/.test(VIEWS['ingest.js']));
-ok('settings.js: renderMain builds the header, per-section, from SECTION_INFO (a key, rendered by the kit)',
-  /const infoKey = SECTION_INFO\[state\.section\];[\s\S]{0,300}renderViewHeader\(\{[\s\S]{0,200}info: infoKey \? explainerHtml\(infoKey\) : null,\s*infoHtml: true,/.test(VIEWS['settings.js']));
+// RETIRED by name (v4.6.0): "settings.js: renderMain builds the header,
+// per-section, from SECTION_INFO" — the header is the kit's object page now;
+// each tab's How this works opens its settings.* explainer (page.js
+// TAB_EXPLAINERS), pinned by scripts/test-settings-page.js §5 over the real markup.
 // chat.js — the one both layers of this suite missed. THREE headers: two in
 // the centre column (pre-boot and zero-domain, the identical two-field
 // literal at both) and one in the sidebar.

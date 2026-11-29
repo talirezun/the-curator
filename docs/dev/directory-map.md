@@ -204,6 +204,26 @@ src/
                     Guards: scripts/test-chat-page.js; browser: scripts/e2e-chat.mjs (model stub:
                     scripts/test-helpers/chat-model-stub.mjs); retired markup:
                     test-helpers/chat-gone.js; sandbox collaborators: test-helpers/chat-thread-deps.js.
+    next/views/settings/ — phase 5 release 1 (v4.6.0, CONTRACT-settings-v460): SETTINGS on the
+                    kit (view id `settings`). model.js — pure, DOM-free: the five tabs (ids are the old
+                    section ids), SECTION_ALIASES (every door, old and new, → a tab and an element),
+                    the ONE status sentence, the quiet lines and the non-default spending limits in
+                    words, the folder and GitHub-token sentences, the System check chip kinds,
+                    simpleWarnWords (an agent warning in the Simple words). page.js — DOM-free markup
+                    from kit parts only (the object-page header with Show setup guide and the tab strip,
+                    the tab panel and its How this works, the quiet line, Simple's provider and agent
+                    kit Rows, Chat's row, Pro's figure strip and System check table). views/settings.js
+                    keeps the state, requests and listeners and HOSTS today's blocks inside the tabs
+                    (renderGeneralTab / renderAiTab / renderFolderTab / renderAgentsTab compose them per
+                    mode); views/settings.css's `stg-*` rules are layout only. Guards:
+                    scripts/test-settings-page.js; scripts/test-settings-behaviour.js imports the REAL
+                    views/settings.js in Node (test-helpers/settings-harness.mjs stands in for app.js,
+                    memory.js, onboarding.js; test-helpers/settings-world.mjs mounts it over
+                    test-helpers/settings-fixtures.json); browser: scripts/e2e-settings.mjs.
+    next/shared/answer-price.js — v4.6.0: answerCostUsd(entry, provider, usage), the pure half of
+                    views/chat.js messageCostUsd (tier-aware, cache multipliers), so Settings says
+                    Chat's typical range with Chat's own formula; held EQUAL to the real messageCostUsd
+                    by scripts/test-settings-page.js §6.
     next/shared/overview.js — renderOverview() (v3.64.2): the ONE overview card, rendered by BOTH
                     the Domains page's OVERVIEW and the Context page's three-layer readings; kit
                     classes `cur-ov-*` carry every rule, the domain page's nine historical `dm-*`

@@ -57,6 +57,7 @@ import { explainerHtml, explainerMark } from '../src/public/next/shared/explaine
 import { machineWord } from '../src/public/next/views/mcp-install.js';
 import { renderSidebarHead, renderSidebarGroup, renderSidebarRow } from '../src/public/next/shared/sidebar.js';
 import { proSwitchHtml } from '../src/public/next/shared/pro.js';
+import * as SETTINGS_MODEL from '../src/public/next/views/settings/model.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const NEXT = join(ROOT, 'src/public/next');
@@ -187,14 +188,17 @@ console.log('\n§4  THE SIDEBAR ORDER — deliberately pinned, and here is why')
 // button already lands on it. §5 pins that it is General's first block, so
 // the two halves of this decision cannot drift apart.
 // v3.76.0: Trash joins LAST — a place you go to after a delete, not a setting.
-const EXPECTED_ORDER = ['general', 'providers', 'storage', 'mcp', 'health', 'trash'];
+// v4.6.0 (P5-D1/D2): the five TABS, in the same order; `health` is no longer
+// a place — Health & scan limits is AI model & keys › Spending limits.
+const EXPECTED_ORDER = ['general', 'providers', 'storage', 'mcp', 'trash'];
 const actualOrder = SETTINGS_SECTIONS.map(([id]) => id);
 ok(JSON.stringify(actualOrder) === JSON.stringify(EXPECTED_ORDER),
   `the rail is ordered by how often a section is returned to: ${EXPECTED_ORDER.join(' -> ')} (got ${actualOrder.join(' -> ')})`);
 ok(actualOrder.indexOf('storage') < actualOrder.indexOf('mcp'),
   'Knowledge base is ABOVE the MCP bridge — "where does my wiki live" is asked far more often than a bridge that is set up once per client');
-ok(actualOrder.indexOf('health') === actualOrder.length - 2,
-  'Health & scan limits is the last SETTING — cost ceilings are touched only when a scan refuses to run');
+// RETIRED by name (v4.6.0): "Health & scan limits is the last SETTING" — it
+// is not a tab; its door resolves to Spending limits (test-settings-page §2).
+ok(!actualOrder.includes('health'), 'Health & scan limits is not a tab of its own (P5-D2: Spending limits, on AI model & keys)');
 ok(actualOrder.indexOf('trash') === actualOrder.length - 1,
   'Trash is last of all (v3.76.0) — visited after a delete, never to set anything');
 
@@ -222,22 +226,26 @@ if (renderSidebarSrc) {
   // shipped component, exactly as it is on the screen.
   const railFor = (platform) => {
     const st = { section: 'general', version: null, mcpInstall: platform ? { status: { data: { platform } } } : null };
+    // v4.6.0: Settings draws NO sidebar (SETTINGS_HAS_NO_SIDEBAR, asserted
+    // true below). The rail's body is kept as the record of what it was, and
+    // these pins run it with the switch off so they keep it honest.
     const fn = new Function(
       'SETTINGS_SECTIONS', 'state', 'escapeHtml', 'setSidebar', 'lastSidebarHtml',
-      'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'machineWord', 'installPlatform',
+      'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'machineWord', 'installPlatform', 'SETTINGS_HAS_NO_SIDEBAR',
       renderSidebarSrc + '\nreturn renderSidebar;'
     )(SETTINGS_SECTIONS, st, (x) => String(x), (html) => { captured = html; }, null,
-      renderSidebarHead, renderSidebarGroup, renderSidebarRow, machineWord, () => (st.mcpInstall ? st.mcpInstall.status.data.platform : ''));
+      renderSidebarHead, renderSidebarGroup, renderSidebarRow, machineWord, () => (st.mcpInstall ? st.mcpInstall.status.data.platform : ''), false);
     fn(1);
     return captured;
   };
   // v3.90.0 — the copy deck's rail hint, the same on every platform.
+  // v4.6.0: the Agents tab's hint (the old rail's row hint, kept in the array).
   railFor('darwin');
-  ok(/Connect your agent harnesses to My Curator/.test(captured), 'rail hint on darwin: "Connect your agent harnesses to My Curator" exactly');
+  ok(/Whether your agents reach your knowledge/.test(captured), 'Agents\' hint on darwin: "Whether your agents reach your knowledge"');
   railFor('win32');
-  ok(/Connect your agent harnesses to My Curator/.test(captured) && !/this Mac/.test(captured), 'rail hint on win32: the same words, no "this Mac"');
+  ok(/Whether your agents reach your knowledge/.test(captured) && !/this Mac/.test(captured), 'on win32: the same words, no "this Mac"');
   railFor('');
-  ok(/Connect your agent harnesses to My Curator/.test(captured), 'rail hint before the platform is known: the same words');
+  ok(/Whether your agents reach your knowledge/.test(captured), 'before the platform is known: the same words');
   railFor('darwin');
   renderedIds = [...captured.matchAll(/data-section="([a-z]+)"/g)].map((m) => m[1]);
 }
@@ -253,7 +261,8 @@ ok(renderedIds !== null && JSON.stringify(renderedIds) === JSON.stringify(EXPECT
 const renderMainSrc = functionSource(settingsCode, 'renderMain');
 ok(renderMainSrc !== null, 'renderMain() is found');
 if (renderMainSrc) {
-  const named = new Set([...renderMainSrc.matchAll(/state\.section === '([a-z]+)'/g)].map((m) => m[1]));
+  // v4.6.0: renderMain dispatches on the resolved `tab`.
+  const named = new Set([...renderMainSrc.matchAll(/\btab === '([a-z]+)'/g)].map((m) => m[1]));
   const unnamed = actualOrder.filter((id) => !named.has(id));
   ok(unnamed.length === 1,
     `exactly one section id is unnamed in renderMain and therefore takes the final else (found: ${unnamed.join(', ') || 'none'}) — two would mean one section renders another's body`);
@@ -366,6 +375,7 @@ console.log('\n§6  General uses settingsBlock, and no lede runs past 13 words')
     explainerHtml,
     icon: () => '<svg aria-hidden="true"></svg>',
     proSwitchHtml, // v4.2 — the REAL switch, so the Pro block renders as shipped
+    PRO_SWITCH_HINT: SETTINGS_MODEL.PRO_SWITCH_HINT, // v4.6.0 — the hint is views/settings/model.js's
     currentTheme: () => 'dark',
     currentFontScale: () => 'default',
     fontScaleOptions: () => [['default', 'Default', 'The default size']],
@@ -493,10 +503,10 @@ console.log('\n§5  THE SIDEBAR IS THE APP’S ONE SIDEBAR (v3.65.0)');
     let captured = '';
     new Function(
       'SETTINGS_SECTIONS', 'state', 'escapeHtml', 'setSidebar', 'lastSidebarHtml',
-      'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'machineWord', 'installPlatform',
+      'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'machineWord', 'installPlatform', 'SETTINGS_HAS_NO_SIDEBAR',
       renderSidebarSrc + '\nreturn renderSidebar;'
     )(SETTINGS_SECTIONS, state, (x) => String(x), (html) => { captured = html; }, null,
-      renderSidebarHead, renderSidebarGroup, renderSidebarRow, machineWord, () => '')(1);
+      renderSidebarHead, renderSidebarGroup, renderSidebarRow, machineWord, () => '', false)(1);
     return captured;
   };
   out = paint({ section: 'mcp', version: { version: '3.65.0', restartRequired: false } });
@@ -530,10 +540,19 @@ console.log('\n§5  THE SIDEBAR IS THE APP’S ONE SIDEBAR (v3.65.0)');
                        'cur-sb-name row-label', 'cur-sb-event row-hint']) {
     ok(out.includes(token), `both names ride the same element: \`${token}\``);
   }
-  ok(/\.settings-nav-row\[data-section="mcp"\]/.test(
-       readFileSync(join(NEXT, 'views/onboarding.js'), 'utf8')),
-    'CONTROL: views/onboarding.js really does still query that pair \u2014 the alias is load-bearing, '
-    + 'not sentiment');
+  // v4.6.0: onboarding's doors press the TABS now (stt-tab-mcp, stt-tab-providers).
+  ok(/getElementById\('stt-tab-mcp'\)/.test(readFileSync(join(NEXT, 'views/onboarding.js'), 'utf8')),
+    'views/onboarding.js presses the Agents TAB now (the rail rows are gone from the screen)');
+  {
+    // THE SHIPPED SWITCH: no sidebar, and what renderSidebar then paints.
+    ok(/const SETTINGS_HAS_NO_SIDEBAR = true;/.test(settingsCode), 'Settings ships with no sidebar (P5-D1)');
+    let shell = '';
+    new Function('SETTINGS_SECTIONS', 'state', 'escapeHtml', 'setSidebar', 'lastSidebarHtml',
+      'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'machineWord', 'installPlatform', 'SETTINGS_HAS_NO_SIDEBAR',
+      renderSidebarSrc + '\nreturn renderSidebar;')(SETTINGS_SECTIONS, { section: 'general' }, (x) => String(x), (h) => { shell = h; }, null,
+      renderSidebarHead, renderSidebarGroup, renderSidebarRow, machineWord, () => '', true)(1);
+    ok(/aria-hidden="true"/.test(shell) && !/settings-nav-row|settings-updates-btn/.test(shell), 'with it on, the column is an empty, hidden shell: no rows, no Updates button');
+  }
 
   // THE OMITTED SLOTS. Settings rows are a name and a hint; passing an empty
   // figure or a missing age must render NOTHING rather than an empty 11px

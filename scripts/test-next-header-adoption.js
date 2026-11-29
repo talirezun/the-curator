@@ -254,7 +254,9 @@ section('§2  EVERY HEADER-RENDERING VIEW IMPORTS THE ONE COMPONENT');
 // ═══════════════════════════════════════════════════════════════════════════
 const ADOPTERS = viewFiles.filter((f) => SRC[f].includes('renderViewHeader('));
 {
-  ok('at least six views have adopted it', ADOPTERS.length >= 6, ADOPTERS.join(', '));
+  // v4.6.0: five — Settings moved to the kit's object page (views/settings/
+  // page.js), as Projects, the Domain page's detail and Chat's head did.
+  ok('at least five views have adopted it', ADOPTERS.length >= 5, ADOPTERS.join(', '));
   for (const f of ADOPTERS) {
     ok(`${f}: imports renderViewHeader from '../shared/text.js'`,
       /import \{[^}]*\brenderViewHeader\b[^}]*\} from '\.\.\/shared\/text\.js';/s.test(SRC[f]));

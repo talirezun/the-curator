@@ -1232,6 +1232,8 @@ export function collectProjectSetup(o) {
           tool: id, kind: 'bridge-file', status: b.status, file: b.file, fileDisplay: b.display,
           text: `${label}’s MCP settings file (${b.display}) ${BAD_FILE_TEXT[b.status]}, so ${label} can’t reach The Curator on ${thisMachineText()}.`,
           detail: badFileDetail(id, label, b.status),
+          simpleText: `${label}’s settings file (${b.display}) ${BAD_FILE_SIMPLE[b.status] || 'can’t be read'}, so ${label} can’t reach The Curator on ${thisMachineText()}.`,
+          simpleDetail: badFileSimpleDetail(id, label, b.status),
         }, [FIX.reveal(b.file, `Reveal ${base}`), FIX.recheck(), FIX.settings()]));
       } else {
         toFix.push(bridgeItem(id, label, m));
@@ -1314,17 +1316,21 @@ export function collectProjectSetup(o) {
         blockItem = item({ ...at, kind: 'block-missing', file: f,
           text: `${f} in ${repoDisplay} has no Curator instructions, so ${label} doesn’t know this project and may overwrite another agent harness’s handoff.`,
           detail: `${names.includes('CLAUDE.md') ? '' : `${label} reads ${names.join(' and ')}, not CLAUDE.md. `}Paste them at the very top (create the file if it isn’t there), then commit and push.`,
+          simpleText: `The instruction file ${f} in ${repoDisplay} doesn’t mention this project, so ${label} doesn’t know it and may overwrite another agent’s notes.`,
+          simpleDetail: `${names.includes('CLAUDE.md') ? '' : `${label} reads ${names.join(' and ')}, not CLAUDE.md. `}Paste the agent instructions at the very top (create the file if it isn’t there), then commit and push.`,
         }, blockFixes(f, 'Add The Curator instructions'));
       } else if (best.wrongProject) {
         Object.assign(row.block, { state: STATES.FIX, word: `names ${best.namesProject}`, note: best.name });
         blockItem = item({ ...at, kind: 'block-wrong', file: best.name,
           text: `${best.name} in ${repoDisplay} has the Curator instructions for ${best.namesProject}, so ${label} opens that project instead of ${domain}/${project}.`,
           detail: 'Replace them with this project’s instructions at the very top, then commit and push.',
+          simpleText: `The instruction file ${best.name} in ${repoDisplay} names another project (${best.namesProject}), so ${label} opens that one instead of ${domain}/${project}.`,
         }, blockFixes(best.name, 'Use this project’s Curator instructions'));
       } else if (!best.current) {
         Object.assign(row.block, { state: STATES.FIX, word: 'outdated', note: best.name });
         blockItem = item({ ...at, kind: 'block-outdated', file: best.name,
           text: `${best.name} in ${repoDisplay} has older Curator instructions, so ${label} may not re-read on “continue” or save under its own name.`,
+          simpleText: `The instruction file ${best.name} in ${repoDisplay} has older instructions, so ${label} may not re-read on “continue” or save under its own name.`,
           detail: 'Replace them with the current instructions at the very top, then commit and push.',
         }, blockFixes(best.name, 'Update The Curator instructions'));
       } else if (cap && best.blockPastCap) {
@@ -1335,6 +1341,7 @@ export function collectProjectSetup(o) {
         Object.assign(row.block, { state: STATES.FIX, word: `past the ${n}-byte cap`, note: best.name });
         blockItem = item({ ...at, kind: 'block-cap', file: best.name, cap,
           text: `${label} reads only the first ${n} bytes of ${best.name}, and the Curator instructions ${best.blockStartsPastCap ? 'start after that' : 'run past that'}.`,
+          simpleText: `${label} reads only the start of the instruction file ${best.name}, and the agent instructions ${best.blockStartsPastCap ? 'come after that' : 'run past that'}.`,
           detail: 'Move them to the top, then commit and push.',
         }, [FIX.reveal(path.join(repoPath, best.name), `Reveal ${best.name}`), ...commitFixes(best.name, 'Move The Curator instructions to the top')]);
       } else {
@@ -1483,6 +1490,7 @@ export function collectProjectSetup(o) {
         }
         toFix.push(item({ ...at, kind: 'marker-missing', otherComputerSaved,
           text: `${repoDisplay} has no .curator-project, so agents and hooks can’t tell which project this folder is.`,
+          simpleText: `${repoDisplay} has no project name file (.curator-project), so agents can’t tell which project this folder is.`,
           detail,
         }, fixes));
       } else if (!mk.namesThis) {
@@ -1516,6 +1524,7 @@ export function collectProjectSetup(o) {
       // part, shared/machine-name.js), with a short tag only when two
       // computers share one; `machine` keeps the raw id.
       text: `${shortMachineNames(computers.rows.map((r) => r.primary)).get(c.primary) || c.primary} saved a newer handoff; it’s waiting in your Personal Sync on GitHub.`,
+      simpleText: `${shortMachineNames(computers.rows.map((r) => r.primary)).get(c.primary) || c.primary} saved newer notes; they’re waiting in your Personal Sync on GitHub.`,
       detail: 'Sync now before you start the agent.',
     }, [FIX.sync()]));
   }
@@ -1588,20 +1597,49 @@ export const FIX = Object.freeze({
     kind: 'copy-command', command, label,
     ...(cwd ? { cwd, cwdDisplay: tildeUnder(home, cwd) } : {}),
   }),
-  copyMarker: () => ({ kind: 'copy-marker', label: 'Copy marker line' }),
-  copySnippet: (tool) => ({ kind: 'copy-snippet', tool, label: 'Copy MCP entry' }),
-  downloadSkill: (skill) => ({ kind: 'download-skill', skill, href: `/api/setup/skills/${skill}.zip`, label: `Download ${skill}.zip` }),
+  copyMarker: () => ({ kind: 'copy-marker', label: 'Copy marker line', simpleLabel: 'Copy the project line' }),
+  copySnippet: (tool) => ({ kind: 'copy-snippet', tool, label: 'Copy MCP entry', simpleLabel: 'Copy the setup text' }),
+  downloadSkill: (skill) => ({ kind: 'download-skill', skill, href: `/api/setup/skills/${skill}.zip`, label: `Download ${skill}.zip`, simpleLabel: `Get the new ${skill} skill` }),
   sync: () => ({ kind: 'sync', label: 'Sync now' }),
   changeRepo: (label = 'Choose the folder') => ({ kind: 'change-repo', label }),
-  settings: () => ({ kind: 'settings', label: 'Open Settings › MCP bridge' }),
+  // v4.6.0 (P5-D3): Settings › MCP bridge is Settings › Agents.
+  settings: () => ({ kind: 'settings', label: 'Open Settings › Agents' }),
   recheck: () => ({ kind: 'recheck', label: 'Check again' }),
 });
 
-/** A to-fix item: `fixes` in button order, and `fix` = the first (a v3.78.0 view reads that). */
+/**
+ * A to-fix item: `fixes` in button order, and `fix` = the first (a v3.78.0 view reads that).
+ *
+ * v4.6.0 (P5-D12) — EVERY SENTENCE HAS A SIMPLE TWIN. `text`/`detail` stay the
+ * technical words (Pro, the steps reader, `my-curator doctor` and their pinned
+ * suites read them); `simpleText`/`simpleDetail` say the same thing in the
+ * Simple words (D4: "agent", "the setup text", "the instruction file", "the
+ * notes"), with no MCP / JSON / snippet / marker / `state/`. A call that gives
+ * none (its sentence already has no technical word) gets its own words. Every
+ * fix gets `simpleLabel` the same way. Views show the twin while Pro is off
+ * (views/projects/model.js toFixNotices, Settings › Agents).
+ */
 function item(fields, fixes = []) {
-  const list = fixes.filter(Boolean);
-  return { ...fields, fixes: list, fix: list[0] || null };
+  const list = fixes.filter(Boolean).map((f) => (typeof f.simpleLabel === 'string' ? f : { ...f, simpleLabel: f.label }));
+  return {
+    ...fields,
+    simpleText: typeof fields.simpleText === 'string' ? fields.simpleText : fields.text,
+    simpleDetail: typeof fields.simpleDetail === 'string' ? fields.simpleDetail : fields.detail,
+    fixes: list, fix: list[0] || null,
+  };
 }
+
+/** The Simple words for a config file that told us nothing (badFileDetail's twin). */
+function badFileSimpleDetail(id, label, status) {
+  if (status === 'empty') return `Open ${label} once (it may fill the file), then Check again. If it stays empty, connect ${label} again from Projects.`;
+  if (status === 'invalid') return `${label} may not read it either. Show the file and repair it (or delete it if it is a leftover), then Check again.`;
+  return 'Show the file and let The Curator open it (System Settings › Privacy & Security), then Check again.';
+}
+const BAD_FILE_SIMPLE = Object.freeze({
+  empty: 'is empty',
+  invalid: 'is damaged',
+  unopenable: 'can’t be opened',
+});
 
 /** A single-quoted shell word, unless it is plainly safe as it is. */
 export function shq(s) {
@@ -1641,6 +1679,10 @@ function bridgeItem(id, label, m) {
         ? `${label}’s MCP entry in ${flagged.display} launches a file that isn’t on ${thisMachineText()}, so ${label} can’t reach The Curator.`
         : `${label}’s MCP entry in ${flagged.display} reads a different knowledge folder, so ${label} doesn’t see this project’s handoffs.`,
       detail: `Replace the entry with the current one, then restart ${label}.`,
+      simpleText: missing
+        ? `${label}’s connection to The Curator starts a file that isn’t on ${thisMachineText()}, so ${label} can’t reach The Curator.`
+        : `${label} is connected to a different knowledge folder, so it doesn’t see this project’s notes.`,
+      simpleDetail: `Put the current setup text in ${flagged.display}, then restart ${label}.`,
     }, [FIX.copySnippet(id), FIX.reveal(flagged.file, `Reveal ${path.basename(flagged.file)}`)]);
   }
   const named = files.find((f) => f.named && f.via === 'own');
@@ -1649,11 +1691,15 @@ function bridgeItem(id, label, m) {
     return item({ ...base, file: notIn[0].file, fileDisplay: notIn[0].display, reason: 'not-in-every-file',
       text: `${label}’s MCP entry is in ${named.display} but not in ${notIn.map((f) => f.display).join(' or ')}, so ${label} may not reach The Curator from every window.`,
       detail: `Add the entry to ${notIn.length === 1 ? 'that file' : 'those files'}, then restart ${label}.`,
+      simpleText: `${label} is connected in ${named.display} but not in ${notIn.map((f) => f.display).join(' or ')}, so ${label} may not reach The Curator from every window.`,
+      simpleDetail: `Add the setup text to ${notIn.length === 1 ? 'that file' : 'those files'}, then restart ${label}.`,
     }, [FIX.copySnippet(id), FIX.reveal(notIn[0].file, `Reveal ${path.basename(notIn[0].file)}`)]);
   }
   return item({ ...base, reason: 'other',
     text: `${label}’s MCP entry: ${m.bridge.word}.`,
-    detail: 'Open Settings › MCP bridge to see each file it read.',
+    detail: 'Open Settings › Agents to see each file it read.',
+    simpleText: `${label}’s connection to The Curator needs a fix.`,
+    simpleDetail: 'Open Settings › Agents to see what The Curator found.',
   }, [FIX.settings()]);
 }
 
@@ -1667,6 +1713,8 @@ function skillsItem(id, label, skills, home) {
     return item({ tool: id, kind: 'skills', reason: 'outdated', skills: names, folder: folders[0], folderDisplay: tildeUnder(home, folders[0]),
       text: `${label}’s ${names.join(' and ')} skill${names.length === 1 ? ' is' : 's are'} older than the copy this app carries (in ${folders.map((f) => tildeUnder(home, f)).join(' and ')}).`,
       detail: `Download the current .zip, replace the folder with it, then start a new ${label} session.`,
+      simpleText: `${label}’s ${names.join(' and ')} skill${names.length === 1 ? ' is' : 's are'} older than the copy this app carries.`,
+      simpleDetail: `Get the current skill, put it in place of the old folder, then start a new ${label} session.`,
     }, [...[...new Set(names)].map((n) => FIX.downloadSkill(n)), FIX.reveal(stale[0].dir, 'Reveal the folder')]);
   }
   const have = [...new Set(installed.map((s) => s.skill))];
@@ -1676,6 +1724,8 @@ function skillsItem(id, label, skills, home) {
   return item({ tool: id, kind: 'skills', reason: 'missing', skills: missing, folder, folderDisplay: tildeUnder(home, folder),
     text: `${label} has the ${have.join(' and ')} skill but not ${missing.join(' or ')} (in ${tildeUnder(home, folder)}).`,
     detail: `Download it and unzip it beside the other one, then start a new ${label} session.`,
+    simpleText: `${label} has the ${have.join(' and ')} skill but not ${missing.join(' or ')}.`,
+    simpleDetail: `Get it and unzip it beside the other one, then start a new ${label} session.`,
   }, [...missing.map((n) => FIX.downloadSkill(n)), FIX.reveal(folder, 'Reveal the folder')]);
 }
 
@@ -1740,7 +1790,7 @@ export function machineRowVerdicts(m, home = '') {
       const differs = [...new Set((m.skills.installed || []).filter((x) => x.match === false)
         .flatMap((x) => [...(x.differs || []), ...(x.missing || [])]))];
       skill = { reason: it.reason, skills: it.skills, folder: it.folder, folderDisplay: it.folderDisplay,
-        text: it.text, detail: it.detail, differs, fixes: it.fixes };
+        text: it.text, detail: it.detail, simpleText: it.simpleText, simpleDetail: it.simpleDetail, differs, fixes: it.fixes };
     }
   }
   let connectedVia = null;
@@ -1774,6 +1824,7 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
   if (blockItem) {
     // The block line already carries the fix; it explains the save too.
     blockItem.detail += ` That is why its ${when ? `${when} ` : 'last '}save went under “${s.scope}”.`;
+    blockItem.simpleDetail += ` That is why its ${when ? `${when} ` : 'last '}save went under “${s.scope}”.`;
     Object.assign(blockItem, { at: s.at, machine: s.machine || null, thisMachine: !!s.thisMachine, wrongSave: { scope: s.scope, at: s.at } });
     return null;
   }

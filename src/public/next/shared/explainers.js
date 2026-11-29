@@ -192,7 +192,7 @@ const E = {
       ],
     },
     points: [
-      { icon: 'lock', text: 'Save it in Settings → Knowledge base; it is never typed here.' },
+      { icon: 'lock', text: 'Save it in Settings › Knowledge folder; it is never typed here.' },
     ],
     guide: { key: 'settings.github-token', heading: 'GitHub read-only token' },
   },
@@ -293,11 +293,11 @@ const E = {
   'settings.general': {
     label: 'About Settings',
     title: 'Settings',
-    lead: 'Set up The Curator here. Start with **Providers & keys** — ingest and Chat need one AI key.',
-    visual: { type: 'flow', caption: 'Set up in this order', steps: ['Providers & keys', 'Knowledge base', 'MCP bridge'] },
+    lead: 'Set up The Curator here. Start with **AI model & keys** — ingest and Chat need one AI key.',
+    visual: { type: 'flow', caption: 'Set up in this order', steps: ['AI model & keys', 'Knowledge folder', 'Agents'] },
     points: [
-      { icon: 'folder', text: '**Knowledge base** is the folder your wiki lives in.' },
-      { icon: 'agent', text: '**MCP bridge** connects Claude Code, Claude Desktop or Cursor.' },
+      { icon: 'folder', text: '**Knowledge folder** is the folder your wiki lives in.' },
+      { icon: 'agent', text: '**Agents** says whether Claude Code, Codex or Cursor reach your knowledge.' },
     ],
     guide: { key: 'app.first-run', heading: 'First run — the Getting started panel' },
   },
@@ -464,10 +464,10 @@ const E = {
   // ── Settings (views/settings.js) ─────────────────────────────────────────
   // SECTION_INFO.providers · the Providers & keys header.
   'settings.providers': {
-    label: 'About Providers & keys',
-    title: 'Providers & keys',
-    lead: '**Providers & keys** connects the AI that builds your wiki and answers your questions.',
-    visual: { type: 'flow', caption: 'Four steps, in order', steps: ['Connect a provider', 'Your AI model', 'Chat', 'All models'] },
+    label: 'About AI model & keys',
+    title: 'AI model & keys',
+    lead: '**AI model & keys** connects the AI that builds your wiki and says what it costs.',
+    visual: { type: 'flow', caption: 'On this tab', steps: ['Providers', 'Your AI model', 'Chat', 'Spending limits'] },
     points: [
       { icon: 'lock', text: 'Paste a key from Gemini, Anthropic or OpenRouter.' },
       { icon: 'agent', text: '**Your AI model** runs ingest, compile and **Wiki health**.' },
@@ -634,12 +634,12 @@ const E = {
 
   // SECTION_INFO.mcp · the MCP bridge header (v3.90.0: the copy deck's four sections).
   'settings.mcp': {
-    label: 'About MCP bridge',
-    title: 'MCP bridge',
-    lead: 'This page connects your agent harnesses (Claude Code, Codex, Cursor…) to your knowledge and shows whether the connection works.',
-    visual: { type: 'flow', caption: 'Four sections', steps: ['Agent harnesses', 'Skills', 'Connection test', 'Tool activity'] },
+    label: 'About Settings › Agents',
+    title: 'Agents',
+    lead: 'Whether your agents (Claude Code, Codex, Cursor…) reach your knowledge from this computer. Connect one from a project.',
+    visual: { type: 'flow', caption: 'On this tab', steps: ['Agents', 'Connection test', 'Default domain for writes'] },
     points: [
-      { icon: 'agent', text: 'Claude, Cursor, Antigravity and other agent harnesses can use My Curator.' },
+      { icon: 'agent', text: 'Claude, Cursor, Antigravity and other agents can use My Curator.' },
       { icon: 'lock', text: 'A read-only Shared Brain domain is never written to.' },
     ],
     guide: { key: 'settings.mcp', heading: 'Three ways to talk to your knowledge (Chat · Obsidian · MCP)' },
@@ -713,8 +713,8 @@ const E = {
   // one block's own ⓘ (`settings-block-info-health-limits`): the section holds
   // that block alone, and the two said the same thing.
   'settings.health': {
-    label: 'About Health & scan limits',
-    title: 'Health & scan limits',
+    label: 'About Spending limits',
+    title: 'Spending limits',
     lead: 'Limits for the AI duplicate scan you run from a domain’s **Wiki health**.',
     points: [
       { icon: 'gauge', text: 'The first limit caps how many tokens one scan may use.' },
@@ -739,9 +739,9 @@ const E = {
 
   // SECTION_INFO.storage · the Knowledge base header.
   'settings.storage': {
-    label: 'About Knowledge base',
-    title: 'Knowledge base',
-    lead: 'The **Knowledge base** is the folder on this computer that holds every domain you have.',
+    label: 'About Knowledge folder',
+    title: 'Knowledge folder',
+    lead: 'The **Knowledge folder** is the folder on this computer that holds every domain you have.',
     points: [
       { icon: 'folder', text: '**Vault folder** — where your wiki lives. Obsidian opens it too.' },
       { icon: 'repo', text: '**GitHub read-only token** — lets Documents mirror from GitHub.' },
@@ -899,6 +899,8 @@ export const SCREEN_WORDS = [
   'Window', 'Reading budget', 'Documents at start', 'Copy agent instructions',
   'domain', 'Projects', 'New domain', 'Ingest', 'PROJECT', 'Length', 'Model',
   'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge base', 'MCP bridge',
+  // v4.6.0 — Settings on the kit: its tab names and Spending limits.
+  'AI model & keys', 'Knowledge folder', 'Spending limits', 'Providers', 'Trash',
   'Shared Brain', 'Push', 'Pull',
   // The overview's tile names, printed as the tiles print them, and the
   // Pages list's three kinds — a table's row names are screen words too.

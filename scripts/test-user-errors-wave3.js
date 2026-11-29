@@ -379,12 +379,15 @@ try {
 
     // 5b: a failed apply keeps the detail failureWords remembered.
     const mi = { busy: null, plan: { action: 'install', token: 't', items: [] }, error: null };
-    const applyInstall = new Function('state', 'isCurrentMount', 'render', 'requestApply', 'failureWords', 'loadInstallStatus',
+    // v4.6.0: the outcome is also mirrored as a toast (it survives Pro off).
+    const toasts = [];
+    const applyInstall = new Function('state', 'isCurrentMount', 'render', 'requestApply', 'failureWords', 'loadInstallStatus', 'installOutcomeToast',
       fn('applyInstall') + '\nreturn applyInstall;')(
       { mcpInstall: mi }, () => true, () => {},
       async () => ({ ok: false, code: 'write-failed', message: 'The setup file could not be written.', detail: "EACCES: permission denied, open '~/x.json'" }),
-      MI.failureWords, () => {});
+      MI.failureWords, () => {}, (results, error) => toasts.push({ results, error }));
     await applyInstall(1);
+    ok(toasts.length === 1 && toasts[0].results === null && toasts[0].error === mi.error, 'install apply: the refusal is also said as a toast (v4.6.0: it outlives Pro off)', JSON.stringify(toasts));
     ok(/Nothing was changed\. Preview again to continue\.$/.test(mi.error || ''), 'install apply: CONTROL the composed sentence', mi.error);
     ok(net.errorDetailHtml(mi.error).includes("EACCES: permission denied, open '~/x.json'".replace(/'/g, '&#39;')),
       'install apply: the composed sentence keeps its technical detail', net.errorDetailHtml(mi.error));

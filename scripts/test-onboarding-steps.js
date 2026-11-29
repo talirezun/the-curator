@@ -53,30 +53,36 @@ console.log('\nO3. The key step lands on Providers & keys');
   const sec = /const SETTINGS_SECTIONS = \[([\s\S]*?)\n\];/.exec(settings);
   const ids = sec ? [...sec[1].matchAll(/^\s*\['([a-z]+)'/gm)].map((x) => x[1]) : [];
   ok(ids.includes('providers') && ids[0] !== 'providers', `Settings has a 'providers' section that is not its landing section (sections: ${ids.join(',')})`);
-  // Rows are shared/sidebar.js rows (class settings-nav-row) carrying
-  // `data: { section: id }`, which sidebar.js renders as data-section="<id>".
-  ok(/data:\s*\{\s*section:\s*id\s*\}/.test(settings) && /settings-nav-row/.test(readFileSync(path.join(ROOT, 'src/public/next/shared/sidebar.js'), 'utf8')),
-    'Settings renders its nav rows with data-section = the section id (the selector the click uses)');
+  // v4.6.0 (P5-D1): Settings is one page with TABS and no sidebar. The key
+  // step records the door (requestSettingsSection('providers')) before it
+  // navigates, and presses the tab (shared/tabs.js id `stt-tab-providers`)
+  // once Settings is mounted, for the case where Settings was already open.
+  const { settingsTabItems, SETTINGS_TABS_ID, resolveSettingsSection } = await import('../src/public/next/views/settings/model.js');
+  const { tabs } = await import('../src/public/next/shared/tabs.js');
+  ok(new RegExp('id="' + SETTINGS_TABS_ID + '-tab-providers"').test(tabs({ id: SETTINGS_TABS_ID, items: settingsTabItems({}), active: 'general', pro: false }))
+    && resolveSettingsSection('providers').tab === 'providers',
+    'Settings draws a tab with id stt-tab-providers, and the door "providers" lands on it (the selector and the request the step uses)');
 
   const src = ['go', 'goToDomainsCreate', 'goToMcpBridge', 'goToProvidersAndKeys', 'targetViewFor'].map((n) => extractFunction(ob, n)).join('\n');
   function run(stepId, deferMount) {
     const log = []; const queued = []; let mounted = false;
     const row = (sel) => ({ click: () => log.push('click:' + sel) });
     const doc = {
-      getElementById: (id) => (mounted && id === 'dm-new-domain-btn' ? row('#' + id) : null),
+      getElementById: (id) => (mounted && (id === 'dm-new-domain-btn' || id === 'stt-tab-providers' || id === 'stt-tab-mcp') ? row('#' + id) : null),
       querySelector: (sel) => (mounted ? row(sel) : null),
     };
-    const api = new Function('navigate', 'afterViewMount', 'document', 'refresh', 'panelGen', 'requestDomainFold', 'ADD_SOURCES_FOLD', 'requestProject',
+    const api = new Function('navigate', 'afterViewMount', 'document', 'refresh', 'panelGen', 'requestDomainFold', 'ADD_SOURCES_FOLD', 'requestProject', 'requestSettingsSection',
       src + '\nreturn { go };')(
       (v) => { log.push('navigate:' + v); if (!deferMount) mounted = true; },
       (cb) => { if (deferMount) { queued.push(cb); return; } cb(); },
-      doc, () => log.push('refresh'), 0, (id) => log.push('fold:' + id), 'add-sources', () => log.push('request-connect'));
+      doc, () => log.push('refresh'), 0, (id) => log.push('fold:' + id), 'add-sources', () => log.push('request-connect'),
+      (s) => log.push('section:' + s));
     let threw = null;
     try { api.go(stepId); } catch (e) { threw = e; }
     return { log, threw, flush() { mounted = true; queued.splice(0).forEach((c) => c()); } };
   }
-  const PROV = 'click:.settings-nav-row[data-section="providers"]';
-  const MCP = 'click:.settings-nav-row[data-section="mcp"]';
+  const PROV = 'click:#stt-tab-providers';
+  const MCP = 'click:#stt-tab-mcp';
   {
     const r = run('api-key', true);
     ok(r.threw === null, 'go("api-key") does not throw while the mount is pending');
@@ -84,7 +90,9 @@ console.log('\nO3. The key step lands on Providers & keys');
     r.flush();
     ok(r.log.includes(PROV), '…and clicks the Providers & keys row once it has');
     ok(r.log.indexOf('navigate:settings') >= 0 && r.log.indexOf('navigate:settings') < r.log.indexOf(PROV), 'navigation to Settings first, then the section click');
-    ok(r.log.filter((x) => x.startsWith('click:')).length === 1, 'exactly one click, and it is not the MCP row');
+    ok(r.log.filter((x) => x.startsWith('click:')).length === 1, 'exactly one click, and it is not the Agents tab');
+    ok(r.log.indexOf('section:providers') >= 0 && r.log.indexOf('section:providers') < r.log.indexOf('navigate:settings'),
+      'the door is recorded BEFORE the navigation (a fresh mount consumes it)', r.log.join(' → '));
   }
   {
     const r = run('api-key', false);

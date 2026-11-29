@@ -1633,9 +1633,9 @@ async function openMemoryView(project) {
   }
   if (landed === 'project' || landed === 'view') return;
   dialog.showErrorBox(
-    'Could not open Project Context',
+    'Could not open Projects',
     'The Curator’s window did not respond to the menu bar.\n\n' +
-    'Open it with the Context button in the left-hand rail.'
+    'Open it with the Projects button in the left-hand rail.'
   );
 }
 

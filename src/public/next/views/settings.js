@@ -262,7 +262,31 @@ import { depthIdentitySlotClass } from '../shared/depth-bar.js';
 // the same call shape.
 import { renderMonitor } from '../shared/monitor.js';
 // v4.2 — the Pro switch in General (renderProMode). The rail draws the same one.
-import { proSwitchHtml } from '../shared/pro.js';
+import { proSwitchHtml, isPro, onProChange, setPro } from '../shared/pro.js';
+// ── THE PAGE ON THE KIT (v4.6.0, phase 5 release 1, CONTRACT-settings-v460) ──
+// One object page with five tabs and no sidebar (P5-D1). What the page SAYS is
+// views/settings/model.js; its markup is views/settings/page.js (kit parts
+// only). This file gathers state into them and hosts today's blocks inside
+// the tabs, Simple and Pro composed per the proposal's table (a).
+import {
+  SETTINGS_TABS, SETTINGS_TABS_ID, resolveSettingsSection, landingTab, settingsTabItems,
+  settingsStatusSentence, PRO_SWITCH_HINT, quietLine, limitWords, folderSentence,
+  checksSimpleShows, installFactsLine, simpleWarnWords, checkChipKind,
+} from './settings/model.js';
+import {
+  renderSettingsHeader, renderTabPanel, renderQuietLine, providerRowHtml, providersCardHtml,
+  typicalArticleHtml, chatRowHtml, aiStripHtml, checksTableHtml, installFactsHtml,
+  folderSentenceHtml, ghTokenFailNotice, agentRowHtml, agentsCardHtml,
+} from './settings/page.js';
+import { wireTabs } from '../shared/tabs.js';
+import { statusChip } from '../shared/status.js';
+import { showToast } from '../shared/toast.js';
+import { fmtCount, fmtTokenFigure } from '../shared/format.js';
+// P5-D10: the typical-article price is Domain › Add's own words and constant,
+// and Chat's range is Chat's own function over the same pricer formula.
+import { typicalCostWords, TYPICAL_ARTICLE_BYTES } from './ingest.js';
+import { typicalAnswerRange, typicalRangeText } from './chat/model.js';
+import { answerCostUsd } from '../shared/answer-price.js';
 // (v3.71.1: no direct docs-links import any more — every "Read more" on this
 // screen is the guide card inside an explainer, keyed in shared/explainers.js.)
 // The ONE age vocabulary and the ONE freshness scale (shared/age.js +
@@ -318,15 +342,21 @@ import {
  * so the landing section follows this array and cannot drift from it —
  * pinned by scripts/test-next-settings-default-section.js.
  */
+// v4.6.0 (P5-D1): the FIVE TABS of the one object page. The ids are the old
+// section ids (every door in the app speaks them); the labels are
+// views/settings/model.js SETTINGS_TABS (scripts/test-settings-page.js holds
+// the two equal). `health` is no longer a place: Health & scan limits is AI
+// model & keys › Spending limits (P5-D2), and the id still resolves there
+// (model.js SECTION_ALIASES). A literal, because two suites cut it out of this
+// file and execute it.
 const SETTINGS_SECTIONS = [
-  ['general',   'General',              'Software update, appearance'],
-  ['providers', 'Providers & keys',     'Gemini, Anthropic, OpenRouter'], // v3.72.1 (audit F14): no local provider exists yet
-  ['storage',   'Knowledge base',       'Vault folder, GitHub token'],
-  ['mcp',       'MCP bridge',           'Connect your agent harnesses to My Curator'], // v3.90.0: the copy deck's rail hint
-  ['health',    'Health & scan limits', 'Cost ceilings, candidate pairs'],
+  ['general',   'General',          'Updates, appearance, Pro, system check'],
+  ['providers', 'AI model & keys',  'Keys, your AI model, what it costs'],
+  ['storage',   'Knowledge folder', 'Where your domains live, GitHub token'],
+  ['mcp',       'Agents',           'Whether your agents reach your knowledge'],
   // v3.76.0: last, because it is the least often visited — a place you go
   // to after a delete, not a setting. See views/trash-list.js.
-  ['trash',     'Trash',                'Deleted domains, projects, handoffs'],
+  ['trash',     'Trash',            'Deleted domains, projects, notes'],
 ];
 
 const SECTION_TITLES = Object.fromEntries(SETTINGS_SECTIONS.map(([id, label]) => [id, label]));
@@ -1260,6 +1290,8 @@ let loadGate = null;
 // views/ingest.js and views/sync.js: a torn-down mount must stop reacting
 // to gate changes.
 let unsubscribeWriteGate = null;
+// v4.6.0: the onProChange subscription, armed in onEnter, dropped in teardown.
+let unsubscribePro = null;
 
 // ── The in-app update, which OUTLIVES THE MOUNT ON PURPOSE ───────────────
 //
@@ -1320,10 +1352,15 @@ registerView('settings', {
     // before the first paint; an id this view does not know is ignored and
     // the default section stands. The request is self-clearing in app.js, so
     // the next plain visit to Settings lands where it always has.
+    // v4.6.0: an old section id (providers, storage, mcp, health) and the new
+    // door names (updates, limits, github-token, agents…) resolve to a TAB and
+    // an element to bring into view (views/settings/model.js SECTION_ALIASES);
+    // with no door, the tab this device remembers; else SETTINGS_SECTIONS[0].
     const askedSection = consumeSettingsSection();
-    if (askedSection && Object.prototype.hasOwnProperty.call(SECTION_TITLES, askedSection)) {
-      state.section = askedSection;
-    }
+    const landing = landingTab(askedSection, rememberedSettingsTab());
+    if (Object.prototype.hasOwnProperty.call(SECTION_TITLES, landing.tab)) state.section = landing.tab;
+    state.landAnchor = landing.anchor;
+    state.landTries = 0;
     // Per-mount caches, cleared HERE rather than in the teardown: a teardown
     // that has to run for the next mount to be correct is a teardown one
     // handleMountFailure away from being skipped. See each declaration.
@@ -1366,6 +1403,12 @@ registerView('settings', {
     unsubscribeWriteGate = onWriteGateChange(() => {
       if (isCurrentMount(mountToken)) render(mountToken);
     });
+    // v4.6.0: the Pro switch (rail or General) repaints this page at once, as
+    // a PRESS paint (never deferred), and keeps focus on the control that had
+    // it — or on the shown tab when that control went with the old layout.
+    if (unsubscribePro) unsubscribePro();
+    unsubscribePro = onProChange(() => { if (isCurrentMount(mountToken)) onSettingsProChange(mountToken); });
+    if (state.section === 'providers') ensureSectionData('health', mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));
 
     return () => {
       // MEDIUM-2 fix: don't let a typed-but-unsaved provider key sit in
@@ -1385,6 +1428,7 @@ registerView('settings', {
       // depends on a repaint happening is not a teardown.
       closeAllListboxes();
       if (unsubscribeWriteGate) { unsubscribeWriteGate(); unsubscribeWriteGate = null; }
+      if (unsubscribePro) { unsubscribePro(); unsubscribePro = null; }
       // Same unconditional rule for the shared confirm dialog — it mounts
       // on document.body, so without this an "Install this update?" left
       // open would sit over whatever view came next. Closing takes the
@@ -1624,7 +1668,9 @@ async function ensureSectionData(section, token) {
  *     Chromium, so the fallback is not dead code on every platform.
  */
 function prefetchOtherSections(token) {
-  const queue = SETTINGS_SECTIONS.map(([id]) => id).filter((id) => id !== state.section);
+  // v4.6.0: `health` is not a tab any more, but AI model & keys reads it
+  // (Spending limits, the quiet line's non-default words), so it is warmed too.
+  const queue = SETTINGS_SECTIONS.map(([id]) => id).concat(['health']).filter((id) => id !== state.section);
   const idle = (fn) => {
     if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 2000 });
     else setTimeout(fn, 120);
@@ -1769,7 +1815,8 @@ async function loadSetupMachine(token) {
   }
   if (!isCurrentMount(token)) return;
   state.setupMachine = { data: data || (prev && prev.data) || null, error: err, loading: false };
-  if (state.section === 'mcp') render(token);
+  // v4.6.0: every tab — the header's status sentence counts the agents.
+  render(token);
 }
 
 /**
@@ -1783,7 +1830,8 @@ async function loadInstallStatus(token) {
   const r = await fetchInstallStatus();
   if (!isCurrentMount(token)) return;
   mi.status = { data: r.ok ? r.data : (prev && prev.data) || null, error: r.ok ? null : failureWords(r), loading: false };
-  if (state.section === 'mcp') render(token);
+  // v4.6.0: every tab — the header's status sentence counts the agents.
+  render(token);
 }
 
 /** display path → absolute path, from the Setup machine reading, so Reveal can name a real file. */
@@ -1842,6 +1890,9 @@ async function applyInstall(token) {
     rememberErrorDetail(mi.error, errorDetailOf(words), errorCodeOf(words));
     mi.plan = null;
   }
+  // v4.6.0: the install surface is Pro's; its OUTCOME is mirrored as a toast,
+  // so it is still said after Pro is switched off (never-hide).
+  installOutcomeToast(r.ok ? mi.results : null, r.ok ? null : mi.error);
   render(token);
 }
 
@@ -2228,6 +2279,9 @@ function render(token) {
  */
 let lastSidebarHtml = null;
 let lastMainHtml = null;
+/** v4.6.0 (P5-D1): Settings draws no sidebar. One switch, so the old sidebar
+ *  body below stays readable as the record of what it was. */
+const SETTINGS_HAS_NO_SIDEBAR = true;
 
 /**
  * @param {number} token  this mount's token
@@ -2236,6 +2290,18 @@ let lastMainHtml = null;
  * @returns {boolean} false when nothing was written.
  */
 function renderSidebar(token, force) {
+  // v4.6.0 (P5-D1): NO SIDEBAR. Settings is one object, so its tabs are the
+  // navigation; the sidebar column is emptied, and views/settings.css takes
+  // it out of the grid while this page is mounted (a request to nav-v451 is
+  // on file for a shell-level "no sidebar" flag). The function stays: render()
+  // paints the two surfaces as one, and the suites that spy on it still can.
+  if (SETTINGS_HAS_NO_SIDEBAR) {
+    const empty = '<div class="settings-sidebar-shell stg-no-sidebar" aria-hidden="true"></div>';
+    if (force !== true && empty === lastSidebarHtml) return false;
+    lastSidebarHtml = empty;
+    setSidebar(empty, token);
+    return true;
+  }
   // ONE ROW COMPONENT, three hosts. `name` is the section, `event` is the
   // hint — the SAME third-line slot Domains' "Ingested · <title>" occupies,
   // which is why Settings passes no dot, no figure and no age: those slots are
@@ -2289,31 +2355,29 @@ function renderMain(token, force) {
   // See pendingListboxes. Cleared BEFORE the section body is built, because
   // building it is what fills the array.
   pendingListboxes.length = 0;
-  const title = SECTION_TITLES[state.section] || 'Settings';
+  // v4.6.0 (P5-D1): ONE object page. The header (kicker, title, the ONE status
+  // sentence, Show setup guide, Pro's figure strip, the tab strip) and the
+  // selected tab's panel. `state.uiPro` is read by the hosted renderers that
+  // draw a Simple and a Pro form of one block (renderBuildBlock,
+  // renderQuickSummary, renderBridgeCard…) — set HERE, once per paint, so a
+  // whole page is always one mode.
+  const pro = settingsPro();
+  state.uiPro = pro;
+  const tab = Object.prototype.hasOwnProperty.call(SECTION_TITLES, state.section) ? state.section : SETTINGS_SECTIONS[0][0];
   let body;
-  if (state.section === 'general') body = renderGeneral();
-  else if (state.section === 'providers') body = renderProviders();
-  // v3.89.0: the whole page — overview and its four sections — is renderMcp's.
-  else if (state.section === 'mcp') body = renderMcp();
-  else if (state.section === 'health') body = renderHealthLimits();
-  else if (state.section === 'trash') body = renderTrash();
-  // The GitHub read-only token block (v3.65.2) is composed HERE, at the call
-  // site, rather than inside renderStorage: scripts/test-next-settings-sections
-  // lifts renderStorage alone into a sandbox, and a new free identifier inside
-  // a lifted body is a crash there, not an assertion (the v3.64.0 lesson).
-  // The Vault folder's "Domains in this folder" monitor (v3.66.0) is passed IN
-  // as an argument for the same reason: it belongs inside that block's body.
-  else body = renderStorage(state.config ? renderVaultDomains() : '') +
-    (state.config ? renderGithubReadToken() : '');
+  if (tab === 'general') body = renderGeneralTab(pro);
+  else if (tab === 'providers') body = renderAiTab(pro);
+  else if (tab === 'mcp') body = renderAgentsTab(pro);
+  else if (tab === 'trash') body = renderTrash() + renderQuietLine(quietLine('trash'), pro);
+  // The GitHub read-only token block (v3.65.2) is composed at the call site
+  // (renderFolderTab), never inside renderStorage: scripts/test-next-settings-
+  // sections lifts renderStorage alone into a sandbox, and a new free
+  // identifier inside a lifted body is a crash there, not an assertion.
+  else body = renderFolderTab(pro);
 
-  const infoKey = SECTION_INFO[state.section];
   const html =
-    renderViewHeader({
-      eyebrow: 'configuration',
-      title,
-      info: infoKey ? explainerHtml(infoKey) : null,
-      infoHtml: true,
-    }) +
+    renderSettingsHeader({ pro, sentence: settingsSentence(), items: settingsTabItemsNow(), tab,
+      strip: tab === 'providers' ? aiStripCards() : '' }) +
     // ── THE SECTION BODY IS ITS OWN ELEMENT, AND IT IS THIS VIEW'S ──────────
     // A bare `display: block` wrapper (views/settings.css), so it changes
     // nothing about layout: the header keeps its own 22px bottom margin and
@@ -2325,7 +2389,7 @@ function renderMain(token, force) {
     // transform there is the hazard scripts/test-next-view-enter-motion.js
     // records for `#main`, and it is not this file's element to take that risk
     // with.
-    '<div class="settings-view-body" id="settings-view-body">' + body + '</div>';
+    '<div class="settings-view-body" id="settings-view-body">' + renderTabPanel(tab, body) + '</div>';
 
   // ── THE SECTION-CHANGE REVEAL ────────────────────────────────────────────
   // CONSUMED HERE, and consumed whether or not it is used, because it is a
@@ -2353,6 +2417,492 @@ function renderMain(token, force) {
     if (host) host.classList.add('content-reveal');
   }
   return true;
+}
+
+// ══ THE OBJECT PAGE (v4.6.0, P5-D1) ═══════════════════════════════════════
+//
+// What follows composes each TAB from the blocks this file already draws, in
+// a Simple and a Pro form (the proposal's table (a)), and wires the page
+// around them: the tab strip, the quiet line's "Turn on Pro ›", the header's
+// Show setup guide, the Pro switch, the landing anchor of a door.
+//
+// TWO LAYOUTS, ONE DATA MODEL (owner D1): Simple composes answers, Pro shows
+// the instruments. A warning, a cost, a refusal, a confirm or an outcome is
+// NEVER Pro-only: scripts/test-settings-behaviour.js renders this page's REAL
+// renderMain tab by tab in both modes over fixtures and runs pageParityFaults.
+
+/** This device remembers the last tab (as the Domain page does). */
+const SETTINGS_TAB_KEY = 'curator-settings-tab-v1';
+function rememberedSettingsTab() {
+  try { return typeof localStorage !== 'undefined' ? localStorage.getItem(SETTINGS_TAB_KEY) : null; } catch { return null; }
+}
+function rememberSettingsTab(id) {
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(SETTINGS_TAB_KEY, String(id)); } catch { /* private window */ }
+}
+
+/** Is Pro on? Fail-safe to Simple (a page that cannot ask shows the answers). */
+function settingsPro() {
+  try { return typeof isPro === 'function' && isPro() === true; } catch { return false; }
+}
+
+/** The agents on this computer as the install status reads them: { connected, needYou } or null. */
+function agentCounts() {
+  const mi = state.mcpInstall;
+  const data = mi && mi.status && mi.status.data;
+  if (!data) return null;
+  try {
+    const c = countsFor(data, appRowModels(mi.status, mcpInstallCtx()));
+    return { connected: c.connected, needYou: c.fix };
+  } catch { return null; }
+}
+
+/** The header's ONE status sentence, from what the page has read (model.js). */
+function settingsSentence() {
+  const k = state.keys;
+  let model = null;
+  if (k && !state.keysError) {
+    const anyKey = PROVIDER_ROWS.some((p) => p.available && providerConnected(p, k));
+    if (!anyKey) model = { noKey: true };
+    else {
+      const b = buildLaneFacts(k);
+      if (b) {
+        const running = buildModelDisplayName(k, b) || b.model;
+        const prov = providerLabel(b.provider) || b.provider;
+        if (b.source === 'fallback' && b.requestedModel) {
+          const asked = buildModelDisplayName(k, { provider: b.provider, model: b.requestedModel }) || b.requestedModel;
+          model = { modelLabel: asked, providerName: prov, fellBackTo: running };
+        } else model = { modelLabel: running, providerName: prov };
+      }
+    }
+  }
+  const trash = state.trash && Array.isArray(state.trash.entries) ? state.trash.entries.length : null;
+  let verdict = null;
+  try { verdict = classifyUpdate(state.updateCheck, state.version); } catch { verdict = null; }
+  return settingsStatusSentence({
+    update: { version: state.version && state.version.version, verdict },
+    model,
+    agents: agentCounts(),
+    trashCount: trash,
+  });
+}
+
+/** The tab strip's items now (Trash's count, Agents' needs-you count). */
+function settingsTabItemsNow() {
+  const a = agentCounts();
+  return settingsTabItems({
+    trashCount: state.trash && Array.isArray(state.trash.entries) ? state.trash.entries.length : null,
+    agentsNeedYou: a ? a.needYou : null,
+  });
+}
+
+// ── GENERAL ────────────────────────────────────────────────────────────────
+
+function renderGeneralTab(pro) {
+  // The install's facts (Pro): the running version, the one on disk, and how
+  // this install updates — from /api/version and the install's own style.
+  state.installFactsHtml = pro && state.version ? installFactsHtml(installFactsLine({
+    form: state.version && state.version.capabilities && state.version.capabilities.updateStyle === 'download-installer'
+      ? ((typeof browserPlatform === 'function' && browserPlatform() === 'win32') ? 'Windows app' : 'Mac app') : 'Source install',
+    version: state.version.version,
+    onDisk: state.version.onDiskVersion,
+    updateStyle: installUpdateStyle(),
+  })) : '';
+  return renderGeneral() + renderQuietLine(quietLine('general'), pro);
+}
+
+// ── AI MODEL & KEYS ────────────────────────────────────────────────────────
+
+/** Short words under each provider's name (the mockup's). */
+const PROVIDER_TAGLINES = Object.freeze(Object.assign(Object.create(null), {
+  gemini: 'Google’s Gemini models · one key',
+  anthropic: 'Claude models · one key',
+  openrouter: 'Hundreds of models through one key',
+}));
+
+/** The last four of a masked key ("••••••••a91F" → "a91F"), else ''. */
+function keyTailOf(p, k) {
+  const field = p.id === 'gemini' ? k.geminiApiKey : p.id === 'anthropic' ? k.anthropicApiKey : p.id === 'openrouter' ? k.openrouterApiKey : '';
+  return typeof field === 'string' && /^•+.{4}$/.test(field) ? field.slice(-4) : '';
+}
+
+/** A provider's key row is OPEN (today's full row, with its input, Save,
+ *  Cancel, Disconnect, Test this key and every outcome) while anything is
+ *  happening on it; otherwise Simple draws one kit Row. */
+function providerKeyRowOpen(p) {
+  return state.stgKeyOpen === p.id || state.replacing === p.id || state.keysBusy === p.id
+    || state.keyTestBusy === p.id || !!(state.keyTest && state.keyTest[p.id]);
+}
+
+/** Simple's providers: one kit Row each (chip, masked key, ONE action), the
+ *  activation notice above them, and the lock footnote. The local-model
+ *  footnote is Pro's (it describes a feature that is not built). */
+function renderSimpleConnectBlock(k, crossBusy) {
+  const rows = PROVIDER_ROWS.filter((p) => p.available).map((p) => (providerKeyRowOpen(p)
+    ? '<div class="stg-key-open" data-stg-key-open="' + escapeHtml(p.id) + '">' + renderProviderRow(p, k, crossBusy, { allowSetActive: false }) + '</div>'
+    : providerRowHtml({ id: p.id, name: p.name, tagline: PROVIDER_TAGLINES[p.id] || p.vendor,
+      connected: providerConnected(p, k), keyTail: keyTailOf(p, k) }))).join('');
+  const lock = (typeof browserPlatform === 'function' && browserPlatform() === 'win32')
+    ? 'Keys stay in a file in your user folder on this PC, and go only to the provider you call.'
+    : 'Keys stay in a file only you can read on this computer, and go only to the provider you call.';
+  const body = renderActivationNotice(state.keysActivationNotice)
+    + providersCardHtml(rows)
+    + '<div class="settings-note-row">' + icon('lockAlt', 15) + '<span>' + escapeHtml(lock) + '</span></div>';
+  return settingsBlock(null, 'connect', 'Providers', '', body, null);
+}
+
+/** The model that builds the wiki's entry in the catalogue, and its provider. */
+function buildEntryOf(k) {
+  const b = k ? buildLaneFacts(k) : null;
+  if (!b) return null;
+  const list = (k.offerable && Array.isArray(k.offerable[b.provider])) ? k.offerable[b.provider] : [];
+  return { b, entry: list.find((e) => e && e.id === b.model) || null };
+}
+
+/** Chat's one row: the model the next answer runs on and Chat's own range. */
+function chatFacts(k) {
+  const c = chatStartFacts(k);
+  if (!c || !c.model) return null;
+  const pick = rememberedChatPick(k, readStoredChatPick());
+  const provider = pick ? pick.provider : c.provider;
+  const model = pick ? pick.model : c.model;
+  const list = (k.offerable && Array.isArray(k.offerable[provider])) ? k.offerable[provider] : [];
+  const entry = list.find((e) => e && e.id === model) || null;
+  const range = entry ? typicalAnswerRange(entry, (usage) => answerCostUsd(entry, provider, usage)) : null;
+  return {
+    label: buildModelDisplayName(k, { provider, model }) || model,
+    price: typicalRangeText(range),
+    pick: pick ? (buildModelDisplayName(k, pick) || pick.model) : '',
+  };
+}
+
+/** Simple's Spending limits: the values in words, the refusal sentence, and
+ *  the way to the inputs (Pro). The anchor `stg-limits` exists in both modes,
+ *  so Health's "Settings › Spending limits" door always lands. */
+function renderSimpleLimitsBlock() {
+  const ai = state.aiHealth;
+  const ceiling = ai && Number.isInteger(ai.costCeilingTokens) ? ai.costCeilingTokens : null;
+  const pairs = ai && Number.isInteger(ai.semanticDupeMaxPairs) ? ai.semanticDupeMaxPairs : null;
+  const d = ai && ai.defaults ? ai.defaults : {};
+  const own = (v, dv) => (Number.isInteger(dv) && v !== dv ? ' (your setting).' : ' (the default).');
+  const sentence = (ceiling === null ? '' : 'Duplicate scans stop at ' + fmtCount(ceiling) + ' tokens' + own(ceiling, d.costCeilingTokens))
+    + (pairs === null ? '' : (ceiling === null ? '' : ' ') + 'They send at most ' + fmtCount(pairs) + ' pairs to the model' + own(pairs, d.semanticDupeMaxPairs));
+  const body = (state.aiHealthError ? '<div class="settings-inline-error">' + escapeHtml(state.aiHealthError) + '</div>' + errorDetailHtml(state.aiHealthError) : '')
+    + (sentence ? '<p class="stg-sentence">' + escapeHtml(sentence) + '</p>' : '')
+    + '<p class="settings-block-footnote">' + escapeHtml(SCAN_LIMIT_REFUSAL) + '</p>'
+    // A refusal of the last Save (made in Pro) is still said with Pro off.
+    + (state.scanLimitsValidationError ? '<div class="settings-inline-error">' + escapeHtml(state.scanLimitsValidationError) + '</div>' : '')
+    + '<p class="stg-sentence">The limits are changed in Pro. '
+    + '<button type="button" class="stg-link" data-stg-act="pro-on" data-stg-focus="input-cost-ceiling">Turn on Pro ›</button></p>';
+  return '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + settingsBlock(null, 'limits', 'Spending limits', '', body, null) + '</div>';
+}
+
+function renderAiTab(pro) {
+  if (state.keysError) {
+    return '<div class="settings-inline-error">' + escapeHtml(state.keysError) + '</div>' + errorDetailHtml(state.keysError);
+  }
+  if (!state.keys) return gatedLoader(loadGate, 'Loading provider status…');
+  const k = state.keys;
+  const crossBusy = crossWriteBusy();
+  const chat = chatFacts(k);
+  state.chatTypicalWords = chat ? chat.price : '';
+  // Every banner first, in both modes: a fallback is a silent change to what
+  // the user is billed; the key errors and the cross-write gate say why a
+  // control does not answer.
+  const banners = renderCrossWriteBanner('wait for it to finish before changing keys or the model that builds your wiki — it may be mid-call.')
+    + (state.keysActionError ? '<div class="settings-inline-error">' + escapeHtml(state.keysActionError) + '</div>' + errorDetailHtml(state.keysActionError) : '')
+    + renderFallbackBanner(k.fallback);
+  const chatBlock = chat
+    ? settingsBlock(null, 'chat-row', 'Chat', '', chatRowHtml(chat), null)
+    : renderChatBlock(k);
+  if (!pro) {
+    return banners
+      + renderSimpleConnectBlock(k, crossBusy)
+      + renderBuildBlock(k, crossBusy)
+      + chatBlock
+      + renderSimpleLimitsBlock()
+      + renderQuietLine(quietLine('providers', { nonDefault: limitWords(state.aiHealth) }), false);
+  }
+  // Pro: Chat's full block (starts on, the count, the remembered pick), which
+  // carries the same range (state.chatTypicalWords) — a cost is in both modes.
+  return banners
+    + renderConnectBlock(k, crossBusy)
+    + renderBuildBlock(k, crossBusy)
+    + renderChatBlock(k)
+    + renderAllModelsBlock(k, crossBusy)
+    + '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + renderHealthLimits() + '</div>';
+}
+
+/** Pro's figure strip on AI model & keys (readings only, never a notice). */
+function aiStripCards() {
+  const k = state.keys;
+  if (!settingsPro() || !k || state.keysError) return '';
+  const avail = PROVIDER_ROWS.filter((p) => p.available);
+  const on = avail.filter((p) => providerConnected(p, k));
+  const be = buildEntryOf(k);
+  const cards = [
+    { label: 'PROVIDERS', value: on.length + ' of ' + avail.length, sub: on.length ? on.map((p) => p.name).join(', ') + ' connected' : 'none connected' },
+  ];
+  if (be) {
+    const src = be.b.source === 'selected' ? 'your pick' : be.b.source === 'env' ? 'set by LLM_MODEL' : be.b.source === 'fallback' ? 'a fallback' : 'the app default';
+    cards.push({ label: 'YOUR MODEL', value: buildModelDisplayName(k, be.b) || be.b.model, sub: src });
+    const rate = be.b.free ? 'free' : formatModelPrice(be.b.priceIn, be.b.priceOut);
+    const tiered = be.entry && Number.isFinite(be.entry.priceTierThresholdTokens);
+    if (rate) cards.push({ label: 'RATE', value: rate, sub: be.b.free ? 'bills nothing' : (tiered ? 'per 1M, up to ' + fmtTokenFigure(be.entry.priceTierThresholdTokens) + ' tokens a call' : 'in / out per 1M tokens') });
+  }
+  const n = chatModelCount(k);
+  if (Number.isInteger(n)) cards.push({ label: 'MODELS', value: fmtCount(n), sub: 'you can use' });
+  const ai = state.aiHealth;
+  if (ai && Number.isInteger(ai.costCeilingTokens)) {
+    const mine = ai.defaults && Number.isInteger(ai.defaults.costCeilingTokens) && ai.defaults.costCeilingTokens !== ai.costCeilingTokens;
+    cards.push({ label: 'SCAN CEILING', value: fmtTokenFigure(ai.costCeilingTokens).replace(/^≈/, ''), sub: 'tokens · ' + (mine ? 'your setting' : 'the default') });
+  }
+  return aiStripHtml(cards);
+}
+
+/**
+ * THE TYPICAL-ARTICLE PRICE of the model that builds the wiki (P5-D10): the
+ * same free estimate route, the same 20 KB constant and the same words as
+ * Domain › Add's run line (views/ingest.js typicalCostWords) — never a flat
+ * per-1M rate (a tiered model's flat rate is not its price). The route needs
+ * a domain; with none, nothing is said rather than a guess.
+ */
+async function refreshBuildTypical(token) {
+  const k = state.keys;
+  const be = k ? buildEntryOf(k) : null;
+  const domains = Array.isArray(state.vaultDomains) ? state.vaultDomains : null;
+  if (!be || !domains) return;
+  const d = domains.find((x) => x && typeof x.slug === 'string' && x.slug.indexOf('shared-') !== 0) || null;
+  const key = (d ? d.slug : '') + '\n' + be.b.provider + '::' + be.b.model;
+  if (state.buildTypicalKey === key) return;
+  state.buildTypicalKey = key;
+  if (!d) { state.buildTypicalWords = ''; return; }
+  let words = '';
+  try {
+    const res = await fetch('/api/ingest-queue/estimate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domain: d.slug, files: [{ name: 'a-typical-article.md', size: TYPICAL_ARTICLE_BYTES }] }),
+    });
+    const body = res.ok ? await res.json() : null;
+    const runsOn = body && body.runsOn && typeof body.runsOn === 'object' ? body.runsOn : null;
+    words = runsOn ? typicalCostWords(runsOn) : '';
+  } catch { words = ''; }
+  if (!isCurrentMount(token) || state.buildTypicalKey !== key) return;
+  state.buildTypicalWords = words;
+  render(token);
+}
+
+// ── KNOWLEDGE FOLDER ───────────────────────────────────────────────────────
+
+function renderFolderTab(pro) {
+  const st = state.ghTokenTest;
+  return renderStorage(state.config && pro ? renderVaultDomains() : '')
+    + (state.config && Array.isArray(state.vaultDomains) ? folderSentenceHtml(folderSentence(state.vaultDomains)) : '')
+    + (state.config ? '<div id="stg-gh-token" class="stg-anchor" tabindex="-1">'
+      + ghTokenFailNotice(!!(st && st.ok === false), st && st.repo ? String(st.repo) : '')
+      + renderGithubReadToken() + '</div>' : '')
+    + renderQuietLine(quietLine('storage'), pro);
+}
+
+// ── AGENTS ─────────────────────────────────────────────────────────────────
+
+/** One agent's Simple row model, from the install status's row model. */
+function simpleAgentRow(m) {
+  let state0 = 'off';
+  let meta = 'Not set up on this computer yet.';
+  if (m.status === 'cant-read') { state0 = 'needs-you'; meta = 'Its settings file can’t be read.'; }
+  else if (m.fix) {
+    state0 = 'needs-you';
+    const w = Array.isArray(m.warnings) && m.warnings[0] ? m.warnings[0] : null;
+    meta = !w ? 'Needs a fix.'
+      : w.kind === 'skill' ? 'Its skills are out of date.'
+        : w.kind === 'bridge-file' ? 'Its settings file needs a fix.'
+          : 'Its connection to The Curator needs a fix.';
+  } else if (m.connected) { state0 = 'ready'; meta = m.via ? 'Reaches The Curator through ' + (m.via.label || 'another app') + '.' : 'Reaches The Curator.'; }
+  return { id: m.id, label: m.label, state: state0, meta };
+}
+
+function renderAgentsTab(pro) {
+  if (pro) return renderMcp();
+  const head = MCP_PROJECTS_NOTICE(true);
+  if (!state.mcp && !state.mcpError) {
+    if (!(loadGate && loadGate.visible)) return head;
+    return head + gatedLoader(loadGate, 'Checking your agents…', 'tx-note');
+  }
+  if (state.mcpError) {
+    return head + renderUserError({ error: state.mcpError, detail: errorDetailOf(state.mcpError) }, { title: 'Could not check your agents' });
+  }
+  const mi = state.mcpInstall;
+  const models = mi && mi.status ? appRowModels(mi.status, mcpInstallCtx()) : [];
+  const rows = models.map((m) => agentRowHtml(simpleAgentRow(m))).join('');
+  // Every warning an agent's row carries is SAID in Simple (never-hide), in
+  // the Simple words; its fix is the row's one action (the connect flow).
+  const warns = [];
+  for (const m of models) {
+    for (const w of Array.isArray(m.warnings) ? m.warnings : []) {
+      if (w && typeof w.text === 'string' && w.text) {
+        warns.push(kitNotice({ tone: 'attention', title: m.label + ' needs a fix', line: simpleWarnWords(w.text) }));
+      }
+    }
+  }
+  const statusErr = mi && mi.status && mi.status.error
+    ? renderUserError({ error: mi.status.error, detail: errorDetailOf(mi.status.error) }, { title: 'Could not read your agents’ settings' }) : '';
+  const loading = mi && mi.status && mi.status.loading && !models.length;
+  return head
+    + settingsBlock(null, 'agents', 'On this computer', '',
+      statusErr + (loading ? gatedLoader(loadGate, 'Checking your agents…', 'tx-note') : agentsCardHtml(rows)) + warns.join(''), null)
+    + settingsBlock(null, 'bridge', 'Connection test', '', renderBridgeCard(), null)
+    + renderQuietLine(quietLine('mcp'), false);
+}
+
+/** The install surface's outcome as a toast (it survives Pro off). */
+function installOutcomeToast(results, error) {
+  try {
+    if (error) {
+      showToast({ key: 'settings-install', tone: 'attention', title: 'Nothing was changed', lines: [String(error).slice(0, 240)] });
+      return;
+    }
+    if (!results) return;
+    const n = Array.isArray(results.items) ? results.items.length : 0;
+    const verb = results.action === 'remove' ? 'Removed' : results.action === 'restore' ? 'Restored' : 'Set up';
+    showToast({ key: 'settings-install', tone: 'success',
+      title: verb + (n === 1 ? ' for 1 agent' : ' for ' + n + ' agents'),
+      lines: ['The Curator kept a backup of each file it changed.'] });
+  } catch { /* the page itself still shows the outcome in Pro */ }
+}
+
+// ── WIRING ─────────────────────────────────────────────────────────────────
+
+/** Switch to a tab: remember it, paint it (a PRESS paint), focus its tab. */
+function switchSettingsTab(id, opts) {
+  if (!Object.prototype.hasOwnProperty.call(SECTION_TITLES, id)) return;
+  const o = opts || {};
+  if (state.section !== id) {
+    state.section = id;
+    // No reveal animation on a tab switch: a tab panel swaps in place (the
+    // Domain page's tabs do the same; motion is nav-v451's to change).
+    rememberSettingsTab(id);
+    render(myMountToken);
+    resetMainScroll();
+  }
+  ensureSectionData(id, myMountToken).catch(reportAsyncActionFailure);
+  if (id === 'providers') ensureSectionData('health', myMountToken).catch(reportAsyncActionFailure);
+  if (o.focus !== false) focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + id, false);
+}
+
+/** Focus an element by id; returns whether it took focus. */
+function focusSettingsEl(id, scroll) {
+  if (typeof document === 'undefined') return false;
+  const el = document.getElementById(id);
+  if (!el || typeof el.focus !== 'function') return false;
+  try { el.focus({ preventScroll: !scroll }); } catch { el.focus(); }
+  if (scroll && typeof el.scrollIntoView === 'function') { try { el.scrollIntoView({ block: 'center' }); } catch { /* old engine */ } }
+  return document.activeElement === el;
+}
+
+/** The Pro switch: repaint now, keep focus where it was (or on the tab). */
+function onSettingsProChange(token) {
+  const a = typeof document !== 'undefined' ? document.activeElement : null;
+  const id = a && a.id ? a.id : '';
+  render(token);
+  if (id && focusSettingsEl(id, false)) return;
+  if (typeof document !== 'undefined' && (document.activeElement === document.body || !document.activeElement)) {
+    focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false);
+  }
+}
+
+/**
+ * Wire the page around the tabs. Runs after every paint (wireGlobalListeners)
+ * on fresh nodes, so nothing here is bound twice.
+ */
+function wireSettingsPage() {
+  if (typeof document === 'undefined') return;
+  const head = document.querySelector('.stg-head');
+  if (head) wireTabs(head, (id) => switchSettingsTab(id));
+  // Show setup guide: the header's (every tab) and General's row. The ONE
+  // openOnboardingPanel() call site (scripts/test-next-onboarding.js).
+  document.querySelectorAll('#btn-show-setup-guide, #stg-guide-btn').forEach((guideBtn) => {
+    guideBtn.addEventListener('click', () => openOnboardingPanel());
+  });
+  // "Turn on Pro ›": Pro on, then focus the tab — or the control it names
+  // (Spending limits' inputs), in view. Never body.
+  document.querySelectorAll('[data-stg-act="pro-on"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-stg-focus');
+      setPro(true);
+      if (!(target && focusSettingsEl(target, true))) focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, true);
+    });
+  });
+  // Open Sync, beside the refusal that names it.
+  document.querySelectorAll('[data-stg-act="open-sync"]').forEach((btn) => {
+    btn.addEventListener('click', () => navigate('sync'));
+  });
+  // An agent's row (Simple): Fix / Connect opens the ONE connect flow in
+  // Projects (owner D8), as the notice above the rows does.
+  document.querySelectorAll('[data-stg-agent][data-mcpi-act="to-projects"]').forEach((btn) => {
+    btn.addEventListener('click', () => { requestProject(null, null, { connect: true }); navigate('memory'); });
+  });
+  // (The notice's own Connect an agent is wired by wireInstallListeners, which
+  // runs on Agents in both modes.)
+  // A provider's kit Row: open today's key row in place (Simple).
+  document.querySelectorAll('[data-stg-key]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-stg-key');
+      const k = state.keys;
+      const p = PROVIDER_ROWS.find((x) => x.id === id);
+      if (!p || !k) return;
+      if (providerConnected(p, k)) {
+        // Connected: the row opens with Replace key, Disconnect and (where
+        // the provider has one) Test this key; focus goes to Replace key.
+        state.stgKeyOpen = id;
+        render(myMountToken);
+        const rb = document.querySelector('[data-replace="' + id + '"]');
+        if (rb && typeof rb.focus === 'function') rb.focus();
+        return;
+      }
+      // Not connected: straight to the key field.
+      state.stgKeyOpen = id;
+      state.replacing = id;
+      state.replaceValue = '';
+      render(myMountToken);
+      focusReplaceInput();
+    });
+  });
+  // Never body after a press: a press that repainted the column and took its
+  // control away hands focus to the panel (see the focus fallback below).
+  const root = document.getElementById('view-root');
+  if (root && !root.__stgPressWired) {
+    root.__stgPressWired = true;
+    const mark = () => { state.stgPressedAt = Date.now(); };
+    root.addEventListener('click', mark, true);
+    root.addEventListener('keydown', (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) mark(); }, true);
+  }
+  if (state.stgPressedAt && Date.now() - state.stgPressedAt < 1500
+      && (document.activeElement === document.body || !document.activeElement)) {
+    const panel = document.querySelector('[data-stg-panel]');
+    if (panel && typeof panel.focus === 'function') { try { panel.focus({ preventScroll: true }); } catch { panel.focus(); } }
+  }
+  // A door's landing: bring its element into view once it exists.
+  if (state.landAnchor) {
+    const el = document.getElementById(state.landAnchor);
+    if (el) {
+      const id = state.landAnchor;
+      const token = myMountToken;
+      const bring = () => {
+        if (!isCurrentMount(token)) return;
+        const t = document.getElementById(id);
+        if (t) { try { t.scrollIntoView({ block: 'start' }); } catch { /* old engine */ } }
+      };
+      bring();
+      // The shell's arrival and the reads still landing above it (a banner,
+      // the price) can move the column after this paint; the door is brought
+      // into view again once they have settled.
+      if (typeof setTimeout === 'function') { setTimeout(bring, 300); setTimeout(bring, 1000); }
+      state.landAnchor = null;
+    } else if (++state.landTries > 40) state.landAnchor = null;
+  }
+  // The typical-article price is read once per model and domain.
+  if (state.section === 'providers' && state.keys) refreshBuildTypical(myMountToken).catch(() => {});
 }
 
 // ── General ──────────────────────────────────────────────────────────────
@@ -2444,6 +2994,8 @@ function renderGeneral() {
         '</button>' +
       '</div>' +
       renderUpdateStatus() +
+      // v4.6.0: Pro adds this install's facts (renderGeneralTab composes them).
+      ((typeof state !== 'undefined' && state && state.uiPro === true && state.installFactsHtml) ? state.installFactsHtml : '') +
     '</div>';
 
   // ── THE INSET GROUPED LIST, AND WHY THESE THREE ARE ONE GROUP ──────────
@@ -2576,7 +3128,9 @@ function renderProMode() {
       '<div class="settings-field-block" id="block-pro-mode">' +
         '<div class="cur-group-label">' +
           '<span class="settings-field-label">Pro</span>' +
-          '<p class="settings-hint-text">Saved on this computer. Today it opens more of the Projects page.</p>' +
+          // v4.6.0: what Pro does ACROSS the app, in one sentence (the old
+          // "Today it opens more of the Projects page" was false since v4.4.0).
+          '<p class="settings-hint-text">' + escapeHtml(PRO_SWITCH_HINT) + '</p>' +
         '</div>' +
         proSwitchHtml({ id: 'settings-pro-switch' }) +
       '</div>' +
@@ -3226,11 +3780,31 @@ function renderQuickSummary(quick) {
   const staleHtml = quick.stale === true
     ? '<div class="check-summary-line">Checked before your last provider, key or model change — run the check again for current results.</div>'
     : '';
+  // v4.6.0: Simple says the one line and every check that FAILED or NEEDS YOU
+  // (never-hide); Pro shows every check as a kit table with its detail.
+  const mode = state.uiPro === true ? 'pro' : state.uiPro === false ? 'simple' : 'all';
+  let body = rows;
+  if (mode === 'simple') {
+    const loud = new Set(checksSimpleShows(quick.checks));
+    body = quick.checks.filter((c) => loud.has(c)).map((c) => {
+      const glyph = c.status === 'fail' ? icon('x', 13) : icon('alertTriangle', 13);
+      return '<div class="check-row check-' + c.status + '"><span class="check-glyph">' + glyph + '</span>'
+        + '<span class="check-label">' + escapeHtml(c.label) + '</span>' + statusChip(checkChipKind(c.status))
+        + '<span class="check-detail">' + escapeHtml(c.detail) + '</span></div>';
+    }).join('');
+  } else if (mode === 'pro') {
+    const loud = quick.checks.filter((c) => c && (c.status === 'fail' || c.status === 'warn'));
+    body = loud.map((c) => '<div class="check-row check-' + c.status + '"><span class="check-glyph">'
+      + (c.status === 'fail' ? icon('x', 13) : icon('alertTriangle', 13)) + '</span>'
+      + '<span class="check-label">' + escapeHtml(c.label) + '</span>' + statusChip(checkChipKind(c.status))
+      + '<span class="check-detail">' + escapeHtml(c.detail) + '</span></div>').join('')
+      + checksTableHtml(quick.checks);
+  }
   return (
     '<div class="settings-check-results">' +
       '<div class="check-summary-line mono">' + escapeHtml(parts.join(' · ') || 'No checks ran.') + '</div>' +
       staleHtml +
-      rows +
+      body +
     '</div>'
   );
 }
@@ -4616,13 +5190,19 @@ function settingsBlock(num, id, title, ledeHtml, bodyHtml, infoKey, noticeHtml) 
   // null both mean "this block is not a step". A falsy test would swallow 0,
   // and while no block is numbered 0 today, a numbering scheme silently
   // losing one of its values is the kind of thing nobody finds twice.
+  // v4.6.0 (owner D2): the object page has NO numbered sections — a tab holds
+  // blocks, never steps. The numeral is dropped whenever the page has said
+  // which mode it paints (state.uiPro is a boolean); a suite that lifts this
+  // helper alone still gets the numbered block it pins.
+  const onPage = typeof state !== 'undefined' && !!state && typeof state.uiPro === 'boolean';
   const numbered = num != null;
+  const showNum = numbered && !onPage;
   return (
     '<div class="settings-job-block settings-block settings-block-' + escapeHtml(id) + '' +
-      (numbered ? '' : ' settings-block-unnumbered') + '">' +
+      (showNum ? '' : ' settings-block-unnumbered') + '">' +
       (noticeHtml || '') +
       '<div class="settings-block-hd">' +
-        (numbered
+        (showNum
           ? '<span class="settings-block-num" aria-hidden="true">' + escapeHtml(String(num)) + '</span>'
           : '') +
         '<h2 class="settings-job-title">' + escapeHtml(title) + '</h2>' +
@@ -5240,7 +5820,12 @@ function renderBuildBlock(k, crossBusy) {
   // the FALLBACK for a refusal no row can render — an unknown provider, or a
   // model that has since left the list. Never both: one refusal, one alert.
   const errAt = (typeof state.modelPickErrorAt === 'string') ? state.modelPickErrorAt : '';
-  const ownedByRow = !!(errText && errAt &&
+  // v4.6.0: Simple draws no Change… list (the picker covers the choice), so a
+  // refusal a row would own is drawn at the block in Simple — `#build-pick-
+  // error` is on screen in both modes. `simple` only when the page says so: a
+  // suite that lifts this function without `state.uiPro` gets today's block.
+  const simple = typeof state !== 'undefined' && !!state && state.uiPro === false;
+  const ownedByRow = !simple && !!(errText && errAt &&
     cands.some(({ p, m }) => p && m && (p.id + '::' + m.id) === errAt));
   const errHtml = (errText && !ownedByRow)
     ? '<div id="' + BUILD_PICK_ERROR_ID + '" class="settings-inline-error model-pick-error" role="alert">' +
@@ -5278,8 +5863,8 @@ function renderBuildBlock(k, crossBusy) {
         typeahead: (m.label || '') + ' ' + m.id,
         html: '<span class="lb-opt-label">' + escapeHtml(m.label || m.id) + '</span>' +
           '<span class="lb-opt-detail build-lb-id">' + escapeHtml(m.id) + '</span>' +
-          '<span class="mono build-lb-price">' +
-            escapeHtml(formatModelPrice(m.input, m.output) || 'price not published') + '</span>',
+          (simple ? '' : '<span class="mono build-lb-price">' +
+            escapeHtml(formatModelPrice(m.input, m.output) || 'price not published') + '</span>'),
       })),
       onChange: (value) => {
         // Split at the FIRST separator only: a model id is a third party's
@@ -5304,7 +5889,7 @@ function renderBuildBlock(k, crossBusy) {
   // Found by rendering the page, not by reading it. The list still renders its
   // empty sentence in the state that is genuinely different: a model IS
   // building the wiki and there is nothing else to switch to.
-  const listHtml = (b || cands.length > 0)
+  const listHtml = (!simple && (b || cands.length > 0))
     ? renderBuildList(cands, k, pickDisabled, !!crossBusy, busyId,
         ownedByRow ? errAt : '', ownedByRow ? errText : '')
     : '';
@@ -5318,8 +5903,9 @@ function renderBuildBlock(k, crossBusy) {
   // `data-used-by` is the hook render() keys the open state on, and the
   // `toggle` listener in wireGlobalListeners writes it back to state.
   const jobs = typeof buildLaneJobs === 'function' ? buildLaneJobs() : [];
-  const usedByHtml = jobs.length === 0 ? '' : (
-    '<details class="settings-usedby" data-used-by="1"' + (state.usedByOpen === true ? ' open' : '') + '>' +
+  const proOpen = typeof state !== 'undefined' && !!state && state.uiPro === true;
+  const usedByHtml = (jobs.length === 0 || simple) ? '' : (
+    '<details class="settings-usedby" data-used-by="1"' + (state.usedByOpen === true || proOpen ? ' open' : '') + '>' +
       '<summary class="settings-usedby-summary">' +
         icon('chevronRight', 12) +
         '<span class="settings-usedby-title">Used by</span>' +
@@ -5593,6 +6179,12 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   // have to decide what `null` means for a free model. The words are "cheapest
   // measured", never "best" or "recommended", because only the first is
   // something we can show our working for.
+  // v4.6.0 (P5-D10): Simple states the price as the typical-article range
+  // Domain › Add says; the per-1M rates, the price's date, the live price and
+  // the model id are Pro's. `simple` only when the page says so (a lifted
+  // copy of this function in a suite keeps today's full card).
+  const simple = typeof state !== 'undefined' && !!state && state.uiPro === false;
+  const typicalWords = (typeof state !== 'undefined' && state && typeof state.buildTypicalWords === 'string') ? state.buildTypicalWords : '';
   let cheapest = '';
   // ── THE SECOND LAYER, AND IT IS DELIBERATELY REDUNDANT ──────────────────
   // The route now EXCLUDES a `missing` candidate from `cheapestMeasured`
@@ -5621,9 +6213,9 @@ function renderBuildCurrent(k, pickDisabled, opts) {
       // Same free/unpriced split as the chip above, on both halves of the
       // comparison: the row being offered, and the model being paid for now.
       const cPrice = b.cheapest.free ? 'free' : formatModelPrice(b.cheapest.priceIn, b.cheapest.priceOut);
-      const cPriceLabel = b.cheapest.free ? 'free' : (cPrice ? cPrice + ' per 1M' : '');
-      const vs = b.free ? ', against the free model you are running now'
-        : (price ? ', against the ' + price + ' you are paying now' : '');
+      const cPriceLabel = simple ? (b.cheapest.free ? 'free' : '') : (b.cheapest.free ? 'free' : (cPrice ? cPrice + ' per 1M' : ''));
+      const vs = simple ? '' : (b.free ? ', against the free model you are running now'
+        : (price ? ', against the ' + price + ' you are paying now' : ''));
       cheapest = '<div class="build-cheapest"><span class="build-cheapest-tag">Cheapest measured</span>' +
         '<span>For the keys you have connected, that is <strong>' + escapeHtml(cName) + '</strong>' +
         (cPriceLabel ? ' — <span class="mono">' + escapeHtml(cPriceLabel) + '</span>' : '') +
@@ -5658,22 +6250,29 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   // controls opening one disclosure, with the button owing an `aria-expanded`
   // the summary already provides natively — the shape v3.0.1-beta.18 records
   // as the reason interactive controls do not get nested here.
+  // v4.6.0: the status card holds what is TRUE (the model, its provider, why
+  // it is the one, an inert pin); the facts that are Pro's instruments (the
+  // id, per-1M rates, as-of, live price, the measured chip) sit beside it, out
+  // of the status region, so the two layouts say the same warnings. The
+  // typical-article price is said in both modes.
+  const typicalHtml = typicalWords ? '<p class="stg-typical" data-stg-typical>' + escapeHtml(typicalWords) + '</p>' : '';
   return (
     '<div class="build-current' + warn + '" role="status">' +
       '<div class="build-current-top">' + head + '</div>' +
-      '<span class="build-current-head">' +
-        '<span class="build-current-provider">' + escapeHtml(name) + '</span>' +
-        '<span class="build-current-model">' + escapeHtml(b.model) + '</span>' +
-        chipInfo.btn +
-      '</span>' +
-      chipInfo.panel +
-      '<div class="build-facts">' + facts + '</div>' +
       (why ? '<span class="build-current-why">' + why + clear + '</span>'
            : (clear ? '<span class="build-current-why">' + clear + '</span>' : '')) +
       inert +
-      cheapest +
-      recommended +
-    '</div>'
+    '</div>' +
+    '<span class="build-current-head">' +
+      '<span class="build-current-provider">' + escapeHtml(name) + '</span>' +
+      (simple ? '' : '<span class="build-current-model">' + escapeHtml(b.model) + '</span>') +
+      chipInfo.btn +
+    '</span>' +
+    chipInfo.panel +
+    typicalHtml +
+    (simple ? '' : '<div class="build-facts">' + facts + '</div>') +
+    cheapest +
+    recommended
   );
 }
 
@@ -5835,6 +6434,9 @@ function renderChatBlock(k) {
             '</span>' +
           '</div>'
         : '') +
+      // v4.6.0 (P5-D10): Chat's own typical range, the quiet line's figure.
+      ((typeof state !== 'undefined' && state && state.chatTypicalWords)
+        ? '<p class="stg-typical" data-stg-chat-typical>' + escapeHtml(state.chatTypicalWords) + '</p>' : '') +
       '<p class="settings-block-footnote">New chats start on ' + escapeHtml(label) +
       ' until you pick a model in the composer; the composer remembers your pick on this computer.</p>' +
       // Favourites are INERT here. The composer owns the star, and a star that
@@ -9127,9 +9729,12 @@ function renderSkillsCard() {
 
 // PHASE 2 (owner decision D8): connecting an agent is one flow started from a
 // project. This page keeps its content (phase 5 slims it) and says so first.
-const MCP_PROJECTS_NOTICE = () => kitNotice({ tone: 'info', title: 'Connect agents from a project now.',
-  line: 'Projects walks you through it, one agent at a time: The Curator sets it up for you where it can; otherwise it shows exactly what to paste. This page keeps the details.',
-  actions: [{ label: 'Connect an agent', attrs: { 'data-mcpi-act': 'to-projects' } }] });
+// v4.6.0: ONE notice, the same words in both modes. Connect an agent is the
+// tab's primary in Simple; in Pro the install surface's Install for me is the
+// page's one primary (scripts/test-next-page-contract.js), so it is secondary.
+const MCP_PROJECTS_NOTICE = (primary) => kitNotice({ tone: 'info', title: 'Connect agents from a project.',
+  line: 'Projects walks you through it, one agent at a time: The Curator sets it up for you where it can; otherwise it shows exactly what to paste.',
+  actions: [{ label: 'Connect an agent', primary: primary === true, attrs: { 'data-mcpi-act': 'to-projects' } }] });
 
 function renderMcp() {
   // THE PAGE (v3.90.0, the copy deck): OVERVIEW, then four numbered sections
@@ -9263,11 +9868,14 @@ function renderBridgeCard() {
   const toolN = mcpToolCount();
   const busy = !!state.selfTestLoading;
   const exBusy = state.mcpExerciseBusy === true;
+  // v4.6.0: Simple (Settings › Agents) draws Test connection, its result and
+  // the default domain picker; Test all N tools and Details are Pro's.
+  const simple = state.uiPro === false;
 
   const control = renderControlRow('<div class="cur-card-top-group">'
     + '<button type="button" class="btn btn-secondary" id="btn-mcp-self-test"' + (busy ? ' disabled' : '') + '>'
       + icon('activity', 14) + '<span>' + (busy ? 'Testing…' : 'Test connection') + '</span></button>'
-    + (toolN ? '<button type="button" class="btn btn-secondary" id="btn-mcp-exercise"' + (exBusy ? ' disabled' : '') + '>'
+    + (toolN && !simple ? '<button type="button" class="btn btn-secondary" id="btn-mcp-exercise"' + (exBusy ? ' disabled' : '') + '>'
       + icon('check', 14) + '<span>' + escapeHtml(exBusy ? 'Testing…' : 'Test all ' + toolN + ' tools') + '</span></button>' : '')
     + '</div>');
 
@@ -9280,7 +9888,7 @@ function renderBridgeCard() {
   else if (domainsStatus === 'missing_folder') {
     // Said as what it is: the folder, not an AI app's settings (v3.75.x D1).
     line = notWorking('your knowledge folder ' + (folderPath ? tildePath(folderPath, home) : '') + ' does not exist, so an agent harness connects and sees nothing. '
-      + 'This is not a mistake in an agent harness’s settings — open Settings → Knowledge base and choose the folder your knowledge lives in');
+      + 'This is not a mistake in an agent harness’s settings — open Settings › Knowledge folder and choose the folder your knowledge lives in');
   } else if (state.mcpExerciseError) line = notWorking(state.mcpExerciseError);
   else {
     const t = lastConnectionTest();
@@ -9324,6 +9932,11 @@ function renderBridgeCard() {
     + (state.defaultDomainError ? renderUserError({ error: state.defaultDomainError, detail: errorDetailOf(state.defaultDomainError) }, { title: 'Not saved' }) : '')
     + renderDescription(MCP_DOMAIN_CONSEQUENCE);
 
+  if (simple) {
+    // The picker is a SETTING, so it is in both modes — open, not in a fold.
+    return control + (line ? '<div class="cur-card-notes">' + line + '</div>' : '')
+      + '<div class="stg-default-domain" data-stg-default-domain>' + domainBody + '</div>';
+  }
   const folds = renderFoldRows(
     renderFoldRow({ key: 'bridge-answers', label: 'Details',
       open: !!state.setupMachineFolds['bridge-answers'], bodyHtml: renderFoldLine({ text: bits.join(' · ') }) })
@@ -9951,7 +10564,8 @@ function renderHealthLimits() {
 
   // NO block ⓘ (v3.71.1): the section header's `settings.health` explainer
   // says what this, the section's only block, would have said.
-  return settingsBlock(null, 'health-limits', 'Semantic-duplicate scan limits', lede, body, null, '');
+  // v4.6.0 (P5-D2): this is AI model & keys › Spending limits (Pro).
+  return settingsBlock(null, 'health-limits', 'Spending limits', lede, body, null, '');
 }
 
 // ── Trash (v3.76.0) ───────────────────────────────────────────────────────
@@ -10174,7 +10788,9 @@ function renderTypedFolderFallback() {
   // so a field here only led to a second refusal. One honest line instead.
   if (state.folderPickReason === 'sync-connected') {
     return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
-      '<p class="settings-hint-text">A pasted path follows the same rule, so there is no path field here while Sync is connected.</p>';
+      '<p class="settings-hint-text">A pasted path follows the same rule, so there is no path field here while Sync is connected.</p>' +
+      // v4.6.0: the way out, beside the refusal that names it.
+      '<div class="settings-btn-row"><button type="button" class="btn btn-secondary btn-xs" data-stg-act="open-sync">Open Sync</button></div>';
   }
   const busy = state.typedFolderBusy || state.pickingFolder || crossWriteBusy();
   return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
@@ -10367,6 +10983,9 @@ function wireGlobalListeners() {
 
   const updatesBtn = document.getElementById('settings-updates-btn');
   if (updatesBtn) updatesBtn.addEventListener('click', () => onCheckForUpdates(myMountToken));
+  // v4.6.0: the object page's own wiring (tabs, Turn on Pro, the guide, the
+  // landing anchor). `typeof`: a suite lifts this function into a sandbox.
+  if (typeof wireSettingsPage === 'function') wireSettingsPage();
 
   // Hydrate every listbox this render emitted, from the cfg objects that
   // produced the markup. Runs BEFORE the per-section wiring so a section
@@ -10382,7 +11001,8 @@ function wireGlobalListeners() {
   for (const cfg of pendingListboxes) mountListbox(cfg);
 
   if (state.section === 'general') wireGeneralListeners();
-  else if (state.section === 'providers') wireProviderListeners();
+  // v4.6.0: Spending limits (was Health & scan limits) lives on AI model & keys.
+  else if (state.section === 'providers') { wireProviderListeners(); wireHealthListeners(); }
   else if (state.section === 'mcp') wireMcpListeners();
   else if (state.section === 'health') wireHealthListeners();
   else if (state.section === 'storage') wireStorageListeners();
@@ -10431,8 +11051,9 @@ function wireGeneralListeners() {
   // D-C. No mount token needed: the panel is shell-owned, lives on
   // document.body, and is meant to survive navigating away from Settings —
   // so there is no view-scoped DOM here that could go stale.
-  const guideBtn = document.getElementById('btn-show-setup-guide');
-  if (guideBtn) guideBtn.addEventListener('click', () => openOnboardingPanel());
+  // v4.6.0: General's Show setup guide and the header's (every tab) are wired
+  // together in wireSettingsPage — the ONE openOnboardingPanel() call site
+  // scripts/test-next-onboarding.js counts.
 
   // Updates. Every one of these three is re-bound on each render on a
   // freshly-created node, like every other binding in this file.
@@ -11056,7 +11677,7 @@ async function onCheckForUpdates(token) {
   // A fresh check supersedes a finished/failed install banner, but never an
   // in-flight one (the button is disabled while applying/restarting).
   if (state.updatePhase === 'failed' || state.updatePhase === 'done') state.updatePhase = 'idle';
-  state.section = 'general'; // the sidebar footer button lands here
+  state.section = 'general'; // the Software update row (General) is where a check is read
   render(token);
   try {
     const res = await fetch('/api/config/update-check');
@@ -12906,3 +13527,14 @@ async function copyToClipboard(text) {
   ta.select();
   try { document.execCommand('copy'); } finally { document.body.removeChild(ta); }
 }
+
+// ── TEST SEAM (v4.6.0) ─────────────────────────────────────────────────────
+// scripts/test-settings-behaviour.js imports this module in Node and mounts
+// it over fixtures; outcomes a press would leave (a refusal, a failed update,
+// a trash outcome) are set through here, then the REAL render paints them.
+// Nothing in the app reads it.
+export const __testing = Object.freeze({
+  get state() { return state; },
+  repaint() { render(myMountToken); },
+  switchTab(id) { switchSettingsTab(id, { focus: false }); },
+});

@@ -330,6 +330,23 @@ function mainHarness(initialState) {
     setMain: (html) => { written.push(html); },
     lastMainHtml: null,
     document: { getElementById: (id) => dom.get(id) },
+    // v4.6.0: the object page — its tab composers and header are stood in
+    // for (their output is test-settings-behaviour.js's); what is measured
+    // here is renderMain's own write-or-skip.
+    SETTINGS_SECTIONS: [['general'], ['providers'], ['storage'], ['mcp'], ['trash']],
+    settingsPro: () => false,
+    renderGeneralTab: () => '<div class="g">' + escapeHtml(String(state.probe || '')) + '</div>',
+    renderAiTab: () => '<div class="p"></div>',
+    renderAgentsTab: () => '<div class="m"></div>',
+    renderFolderTab: () => '<div class="s"></div>',
+    renderTrash: () => '<div class="t"></div>',
+    renderQuietLine: () => '',
+    quietLine: () => '',
+    renderSettingsHeader: () => '<header>Settings</header>',
+    settingsSentence: () => '',
+    settingsTabItemsNow: () => [],
+    aiStripCards: () => '',
+    renderTabPanel: (tab, body) => '<section>' + body + '</section>',
   };
   const S = build(['renderMain'], deps, 'renderMain');
   return { S, written, state, body: dom._body };
@@ -367,6 +384,10 @@ function mainHarness(initialState) {
     // §3's "an unchanged render writes nothing" is still a statement about the
     // HTML that actually ships.
     renderSidebarHead, renderSidebarGroup, renderSidebarRow, machineWord, installPlatform: () => '',
+    // v4.6.0: Settings ships with NO sidebar; the write-or-skip property is
+    // measured on the retained rail body (the switch off). The shipped empty
+    // shell is pinned by test-next-settings-default-section.js.
+    SETTINGS_HAS_NO_SIDEBAR: false,
   };
   const S = build(['renderSidebar'], deps, 'renderSidebar');
   ok(S.renderSidebar(1) === true && written.length === 1, 'the sidebar paints on first render');

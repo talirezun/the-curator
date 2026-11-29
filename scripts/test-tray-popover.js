@@ -217,7 +217,7 @@ function samplePayload(extraRows = []) {
       root: { id: 'root', parent: null, title: null, subtitle: null, details: [], rows: [
         { kind: 'header', key: 'k0', label: 'Active · last 24 h' },
         { kind: 'drill', key: 'k1', drill: 'p:0', label: 'ott', sublabel: null, img: null },
-        { kind: 'action', key: 'k2', id: 'tray-open-memory', label: 'Open Project Context…', sublabel: null, img: null },
+        { kind: 'action', key: 'k2', id: 'tray-open-memory', label: 'Open Projects…', sublabel: null, img: null },
         ...extraRows,
         { kind: 'action', key: 'k9', id: 'tray-quit', label: 'Quit The Curator', sublabel: null, img: null },
       ] },

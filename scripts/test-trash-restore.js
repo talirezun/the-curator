@@ -552,7 +552,7 @@ try {
     ok('a refused restore shows the reason on its row', V.trashRowHtml(ready, { nowMs: now, action: { kind: ready.kind, id: ready.id, mode: 'restore', error: 'nope' } }).includes('Not restored.</strong> nope'));
 
     eq('restore outcome, from the server’s answer', V.trashRestoreOutcomeText({ kind: 'scopes', name: 'main-restored', restoredTo: 'domains/alpha/state/main-restored/', renamed: true, syncConfigured: true }),
-      'Restored handoff “main-restored” to domains/alpha/state/main-restored/. Its old name was taken, so it came back under this new one. It is back in Context. Your next Sync carries it to GitHub.');
+      'Restored handoff “main-restored” to domains/alpha/state/main-restored/. Its old name was taken, so it came back under this new one. It is back in Projects. Your next Sync carries it to GitHub.');
     eq('delete-forever outcome', V.trashDeleteOutcomeText({ name: 'proj', files: 3, bytes: 2048 }), 'Deleted “proj” forever — 3 files, 2 KB.');
     ok('an outcome sits above the list with a dismiss', V.trashSectionHtml({ data, outcome: { text: 'Restored X.' } }, { nowMs: now }).startsWith('<div class="trash-outcome" role="status">Restored X.'));
   }

@@ -2128,7 +2128,8 @@
   font-weight: var(--weight-medium);
   color: var(--text);
 }
-.build-model-popup { min-width: 260px; }
+/* v4.6.0: never wider than its column (at 375 px the 260px floor ran 4px past it). */
+.build-model-popup { min-width: min(260px, 100%); max-width: 100%; }
 /* The id line. In the TEXT face at --text-2, not monospace — a model has a NAME
    a person reads and an ID a machine routes on, and the old line had only the
    id, in code face, as the one thing on screen naming what the money is spent
@@ -3028,3 +3029,64 @@
 /* The overview is the column's first block; the section rhythm (--space-12,
    the Domain page's `.dm-section + .dm-section`) separates it from ①. */
 .settings-ov-section { margin-bottom: var(--space-12); }
+
+/* ══ THE OBJECT PAGE (v4.6.0, phase 5 release 1, CONTRACT-settings-v460) ═══
+   views/settings/page.js owns the markup. Every `stg-` class is LAYOUT ONLY:
+   the header's box, a panel's stack, the lede, the card that holds rows, the
+   quiet line. Rows, chips, notices, tables and tabs are the kit's
+   (shared/*.css) — scripts/test-settings-page.js refuses a `stg-` class that
+   names one, and a rule here that restyles a kit- class. */
+
+/* NO SIDEBAR (P5-D1). Settings is one object, so its tabs are the navigation.
+   While this page is mounted the sidebar column leaves the grid, and the
+   reader and guide offsets follow it (--app-sidebar-col: 0). The shell has no
+   "no sidebar" flag yet — requested of nav-v451 (app.js / shell.css); until
+   then `:has()` on the mounted page is this view's own switch. */
+:root:has(#view-root .stg-head) { --app-sidebar-col: 0px; }
+:root:has(#view-root .stg-head) #app-shell { grid-template-columns: var(--app-rail-w) 1fr; }
+:root:has(#view-root .stg-head) #sidebar,
+:root:has(#view-root .stg-head) .sidebar-scrim,
+:root:has(#view-root .stg-head) .rail .rail-sidebar-toggle { display: none; }
+
+.stg-head { min-width: 0; }
+.stg-panel { min-width: 0; display: block; }
+.stg-panel:focus { outline: none; }
+.stg-anchor { display: block; scroll-margin-top: var(--space-12); }
+.stg-anchor:focus { outline: none; }
+.stg-lede {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0 0 var(--space-8);
+}
+.stg-lede-text { margin: 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
+.stg-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+  min-width: 0;
+}
+.stg-key-open { padding: var(--space-4) var(--space-6); border-top: 1px solid var(--border); }
+.stg-key-open:first-child { border-top: 0; }
+.stg-typical,
+.stg-sentence,
+.stg-facts { margin: var(--space-4) 0 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text-2); overflow-wrap: anywhere; }
+.stg-facts-k { color: var(--text-3); margin-right: var(--space-3); }
+.stg-empty { margin: 0; padding: var(--space-8) var(--space-10); color: var(--text-3); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
+.stg-default-domain { margin-top: var(--space-6); }
+.stg-quiet { overflow-anchor: none; margin: var(--space-10) 0 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
+.stg-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.stg-link:hover { text-decoration: underline; }
+.stg-link:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+
+/* v4.6.0: the build picker and its wrappers shrink to the column at 375 px. */
+.build-current-popup, .build-current-popup .lb { max-width: 100%; min-width: 0; }

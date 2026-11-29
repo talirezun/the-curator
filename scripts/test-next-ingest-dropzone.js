@@ -409,7 +409,10 @@ function loadView(dom) {
   // so a strip that ate a declaration cannot pass as a clean load.
   const stripped = viewSrc
     .replace(/^import\s[\s\S]*?;$/gm, '')
-    .replace(/^export\s+(?=function\s)/gm, '');
+    .replace(/^export\s+(?=function\s)/gm, '')
+    // v4.6.0: ingest.js re-exports two names for Settings (P5-D10) in one
+    // `export { … };` list; the list declares nothing, so it is dropped.
+    .replace(/^export\s*\{[^}]*\};?$/gm, '');
   // Asserted ONCE — loadView runs per mount, and a control repeated a dozen
   // times inflates the pass count without proving anything a dozen times.
   if (!strippedControlDone) {

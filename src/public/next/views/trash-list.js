@@ -251,7 +251,7 @@ export function trashSectionHtml(ts, opts = {}) {
 export function trashRestoreOutcomeText(r) {
   const x = r && typeof r === 'object' ? r : {};
   const noun = TRASH_NOUN[x.kind] || 'item';
-  const where = { domains: 'Domains', projects: 'Context', scopes: 'Context' }[x.kind] || 'the app';
+  const where = { domains: 'Domains', projects: 'Projects', scopes: 'Projects' }[x.kind] || 'the app';
   let text = 'Restored ' + noun + ' “' + (x.name || '') + '” to ' + (x.restoredTo || 'where it was') + '.';
   if (x.renamed) text += ' Its old name was taken, so it came back under this new one.';
   text += ' It is back in ' + where + '.';

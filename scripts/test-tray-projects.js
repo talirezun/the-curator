@@ -476,7 +476,7 @@ eq(M.MAX_ROWS, 5, 'five active rows on the face');
   });
   eq(many.model.idle.label, 'Idle · 15 projects', 'fifteen idle projects → "Idle · 15 projects"');
   eq(many.model.idle.rows.length, M.MAX_IDLE_ROWS, `the submenu lists the ${M.MAX_IDLE_ROWS} most recent`);
-  eq(many.model.idle.moreLabel, '3 more projects in Project Context…', '… and names the true remainder, in projects');
+  eq(many.model.idle.moreLabel, '3 more projects in Projects…', '… and names the true remainder, in projects');
   eq(many.model.idle.sublabel, 'p00 2 d · p01 2 d · +13 more', 'the Idle row\'s second line: two names, compact ages, the rest counted');
   const t = MENU.buildTrayMenuTemplate(many.model, NOOPS);
   const idle = t.find((i) => i.id === MENU.ID_IDLE);
@@ -519,11 +519,11 @@ section('§3b the shell asks for 40 and the face shows five — v3.51.0, kept');
     `at most ${M.MAX_ROWS} rows on the face of the menu, from 23 work-streams`);
   const hiddenStreams = big.model.rows.reduce((a, r) => a + (r.streamsHidden || 0), 0);
   eq(big.model.rows.length + hiddenStreams, 23,
-    `… while EVERY one of the 23 is a row somewhere in the menu (${big.model.rows.length}) or COUNTED in a row's "N more in Project Context…" (${hiddenStreams}) — nothing a cap removed is unreachable`);
+    `… while EVERY one of the 23 is a row somewhere in the menu (${big.model.rows.length}) or COUNTED in a row's "N more in Projects…" (${hiddenStreams}) — nothing a cap removed is unreachable`);
   eq(new Set(big.model.rows.map((r) => r.id)).size, big.model.rows.length, '… each drawn row with its own id');
   const flatAll = MENU.flattenTrayMenu(MENU.buildTrayMenuTemplate(big.model, NOOPS));
-  eq(flatAll.filter((i) => /^\d+ more in Project Context…$/.test(i.label || '')).map((i) => i.label),
-    big.model.rows.filter((r) => r.streamsHidden > 0).map((r) => r.streamsHidden + ' more in Project Context…'),
+  eq(flatAll.filter((i) => /^\d+ more in Projects…$/.test(i.label || '')).map((i) => i.label),
+    big.model.rows.filter((r) => r.streamsHidden > 0).map((r) => r.streamsHidden + ' more in Projects…'),
     '… and every hidden remainder is an item in the menu, with its true count');
   const mainSrc = readFileSync(path.join(DESKTOP, 'main.js'), 'utf8');
   const call = mainSrc.slice(mainSrc.indexOf('buildTrayModel(traySnapshot'));
@@ -535,7 +535,7 @@ section('§3b the shell asks for 40 and the face shows five — v3.51.0, kept');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§3c "N more in Project Context…" counts against the project\'s TRUE total — v3.76.0, truth audit F5');
+section('§3c "N more in Projects…" counts against the project\'s TRUE total — v3.76.0, truth audit F5');
 // ═══════════════════════════════════════════════════════════════════════════
 //
 // The maintainer's own menu read "8 more" under curator: 22 work-streams, 6
@@ -558,7 +558,7 @@ section('§3c "N more in Project Context…" counts against the project\'s TRUE 
   eq(row.streamsHidden, 22 - 1 - M.MAX_OTHER_STREAMS,
     '★ 22 − 6 shown = 16 more, NOT 14 − 6 = 8 from the fetched rows [F5]');
   const flat = MENU.flattenTrayMenu(MENU.buildTrayMenuTemplate(t.model, NOOPS));
-  ok(flat.some((i) => i.label === '16 more in Project Context…' && typeof i.click === 'function'),
+  ok(flat.some((i) => i.label === '16 more in Projects…' && typeof i.click === 'function'),
     '…and the menu item says 16, and opens Project Context');
 
   // No total from the store AND the fetch was cut short: the remainder is a floor.
@@ -567,10 +567,10 @@ section('§3c "N more in Project Context…" counts against the project\'s TRUE 
   ok(cut.truncated === true, 'CONTROL — the fetch was truncated (8 of 14)');
   const cm = M.buildTrayModel(cut, { now: NOW });
   const crow = cm.active.rows.find((r) => r.project === 'curator');
-  eq(crow.streamsMoreLabel, 'At least 2 more in Project Context…',
+  eq(crow.streamsMoreLabel, 'At least 2 more in Projects…',
     '★ with no store total and a truncated fetch, the count is said as a floor — never as exact [F5]');
   const full = M.buildTrayModel(await TS.getTraySummary({ store: fakeStore(NO_TOTAL), limit: 40, now: NOW_MS }), { now: NOW });
-  eq(full.active.rows.find((r) => r.project === 'curator').streamsMoreLabel, '8 more in Project Context…',
+  eq(full.active.rows.find((r) => r.project === 'curator').streamsMoreLabel, '8 more in Projects…',
     'CONTROL — nothing fetched short and no total: the fetched remainder IS the count, said exactly');
 
   // Two tools in one project, each with a capped list: the remainder is said
@@ -586,7 +586,7 @@ section('§3c "N more in Project Context…" counts against the project\'s TRUE 
   eq(rowsC[0].streamsHidden, 20 - shownScopes.size,
     '★ the first row carries the project\'s whole remainder against its true total');
   eq(rowsC[1].streamsHidden, 0, '…the second row counts nothing, so no stream is counted twice');
-  eq(rowsC[1].streamsMoreLabel, 'More in Project Context…', '…but still offers the way in, with no number');
+  eq(rowsC[1].streamsMoreLabel, 'More in Projects…', '…but still offers the way in, with no number');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

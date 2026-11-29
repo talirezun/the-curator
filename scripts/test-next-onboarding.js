@@ -713,7 +713,7 @@ section('5. Every step POINTS. Nothing here writes anything.');
     const btn = { click: () => log.push('click') };
     const api = new Function(
       'navigate', 'afterViewMount', 'targetViewFor', 'document', 'refresh', 'panelGen',
-      'requestDomainFold', 'ADD_SOURCES_FOLD',
+      'requestDomainFold', 'ADD_SOURCES_FOLD', 'requestSettingsSection',
       goSrc + '\nreturn { go };')(
       (v) => { log.push('navigate:' + v); if (!deferMount) mounted = true; },
       (cb) => {
@@ -723,11 +723,13 @@ section('5. Every step POINTS. Nothing here writes anything.');
       },
       (id) => (id === 'domain' ? 'domains' : id === 'api-key' ? 'settings'
         : id === 'ingest' ? 'domains' : null),
-      { getElementById: (id) => ((id === 'dm-new-domain-btn' && mounted) ? btn : null),
-        querySelector: (sel) => {
-          const m = /^\.settings-nav-row\[data-section="([a-z]+)"\]$/.exec(sel);
+      // v4.6.0: Settings' sections are TABS (`stt-tab-<id>`, shared/tabs.js).
+      { getElementById: (id) => {
+          if (id === 'dm-new-domain-btn' && mounted) return btn;
+          const m = /^stt-tab-([a-z]+)$/.exec(id);
           return m && mounted ? { click: () => log.push('section:' + m[1]) } : null;
-        } },
+        },
+        querySelector: () => null },
       () => log.push('refresh'),
       0,
       // v3.64.0: the shell handoff that opens the ADD SOURCES fold. Logged
@@ -735,6 +737,7 @@ section('5. Every step POINTS. Nothing here writes anything.');
       // the behaviour under test — see the ingest block below.
       (id) => log.push('requestDomainFold:' + id),
       'add-sources',
+      (s) => log.push('request:' + s),
     );
     let threw = null;
     try { api.go(stepId); } catch (e) { threw = e; }
@@ -1027,7 +1030,9 @@ section('8. The Settings re-open seam (D-C) and the ownership asymmetry');
   ok(/import \{ openOnboardingPanel \} from '\.\/onboarding\.js';/.test(settingsCode),
     'settings.js imports openOnboardingPanel');
   ok(/id="btn-show-setup-guide"/.test(settingsCode), 'the General section renders a Show setup guide button');
-  ok(/getElementById\('btn-show-setup-guide'\)/.test(settingsCode), 'and wires it');
+  // v4.6.0: General's row and the header's Show setup guide (every tab) are
+  // wired in one place, the ONE openOnboardingPanel() call site below.
+  ok(/querySelectorAll\('#btn-show-setup-guide, #stg-guide-btn'\)/.test(settingsCode), 'and wires it (with the header\'s Show setup guide)');
   ok(/openOnboardingPanel\(\)\)/.test(settingsCode), 'the click calls openOnboardingPanel()');
 
   // Exactly ONE re-open control across the whole /next tree — R7 asks for a

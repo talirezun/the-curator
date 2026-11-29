@@ -135,14 +135,23 @@ export function proGuardFaults(html) {
  * the steps that Pro's "Show its setup steps" door names), but the warning's
  * WORDS must be on screen. Rule 1 still guards a confirm control itself.
  */
-export function protectedTexts(html, { words = false } = {}) {
+export function protectedTexts(html, { words = false, skip = null } = {}) {
   const out = [];
-  walk(parseHtml(html), (n) => {
+  // v4.6.0: `skip(node)` leaves a NAMED subtree out (a Pro-only instrument a
+  // page documents as holding no never-hide item — Settings' model catalogue);
+  // the caller names each one with its reason.
+  const visit = (n) => {
+    if (typeof skip === 'function' && n.tag !== '#text' && skip(n)) return;
+    fn(n);
+    if (n.children) for (const c of n.children) visit(c);
+  };
+  const fn = (n) => {
     if (protectedReason(n)) {
       const t = textOf(n, { skipButtons: words }).replace(/\s+/g, ' ').trim();
       if (t) out.push(t);
     }
-  });
+  };
+  visit(parseHtml(html));
   return out;
 }
 
@@ -153,9 +162,13 @@ export function protectedTexts(html, { words = false } = {}) {
 const BYTES_RE = /\s*(?:·\s*)?\b\d[\d.,]*\s*(?:bytes?|KB|MB|GB)\b/g;
 const unbyte = (t) => t.replace(BYTES_RE, '').replace(/\s+/g, ' ').trim();
 
-export function parityFaults(proHtml, simpleHtml) {
+export function parityFaults(proHtml, simpleHtml, { skip = null, map = null } = {}) {
   const visible = unbyte(textOf(parseHtml(simpleHtml), { skipPro: true }).replace(/\s+/g, ' '));
-  return protectedTexts(proHtml, { words: true }).filter((t) => !visible.includes(unbyte(t)))
+  // v4.6.0 (P5-D12): `map(text)` says a Pro sentence in its Simple twin's
+  // words before the comparison — a page that words a warning for Simple must
+  // still show every one of them.
+  const said = (t) => (typeof map === 'function' ? String(map(t)) : t);
+  return protectedTexts(proHtml, { words: true, skip }).map(said).filter((t) => !visible.includes(unbyte(t)))
     .map((t) => `shown in Pro but not in the simple view: "${t.slice(0, 160)}"`);
 }
 
@@ -175,14 +188,14 @@ export function parityFaults(proHtml, simpleHtml) {
  *     Pro-only tab can never hold a never-hide item Simple does not show;
  *   · a Pro-only tab that Simple draws anyway.
  */
-export function pageParityFaults({ simpleTabs = {}, proTabs = {}, proOnly = [] } = {}) {
+export function pageParityFaults({ simpleTabs = {}, proTabs = {}, proOnly = [], skip = null, map = null } = {}) {
   const faults = [];
   const simpleAll = Object.values(simpleTabs).join('\n');
   for (const id of proOnly) {
     if (Object.prototype.hasOwnProperty.call(simpleTabs, id)) faults.push(`the Pro-only tab "${id}" is drawn in Simple`);
   }
   for (const [id, html] of Object.entries(proTabs)) {
-    for (const f of parityFaults(html, simpleAll)) {
+    for (const f of parityFaults(html, simpleAll, { skip, map })) {
       faults.push((proOnly.includes(id) ? `the Pro-only tab "${id}" holds a never-hide item — ` : `tab "${id}": `) + f);
     }
   }

@@ -483,7 +483,7 @@ function tokenRadios(rec, dis, host) {
     + (host && host.readWithInfo ? host.readWithInfo.btn || '' : '') + '</div>'
     + (host && host.readWithInfo ? host.readWithInfo.panel || '' : '')
     + '<div class="fnd-init-tokens" role="radiogroup" aria-label="Which saved token to read the repository with">'
-    + opt('config', 'Read-only token', '— Settings › Knowledge base', cfgState, false, door)
+    + opt('config', 'Read-only token', '— Settings › Knowledge folder', cfgState, false, door)
     + opt('sync', 'Personal Sync’s token', '— the one that syncs your knowledge base', syncState,
       rec.hasSyncToken === false && src !== 'sync', '')
     + '</div>';

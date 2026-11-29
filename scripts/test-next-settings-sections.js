@@ -206,6 +206,7 @@ const SCAN_LIMIT_REFUSAL_REAL = new Function(
 const { formatUsdHonest: FORMAT_USD_HONEST } = await import('../src/public/next/shared/format-usd.js');
 
 const MI = await import('../src/public/next/views/mcp-install.js');
+const SETTINGS_MODEL = await import('../src/public/next/views/settings/model.js');
 const SM = await import('../src/public/next/views/setup-machine.js');
 
 function baseState() {
@@ -299,6 +300,8 @@ function lift(name, state, over) {
     // Passed by name, so an unlisted one is a named ReferenceError here rather
     // than a wrong answer in the app — the §6 rule.
     currentTheme: () => 'dark',
+    // v4.6.0: the Pro switch's hint is views/settings/model.js's (the real one).
+    PRO_SWITCH_HINT: SETTINGS_MODEL.PRO_SWITCH_HINT,
     currentFontScale: () => 'default',
     fontScaleOptions: () => [['default', 'Default', 'The default size']],
     updatesAreBusy: () => false,

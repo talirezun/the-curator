@@ -292,7 +292,13 @@ section('§4 THE MAC IS BYTE-IDENTICAL');
   for (const [name, want] of Object.entries(GOLDEN)) {
     const [store, theme] = name.split('/');
     const m = macModel(STORES[store](), theme === 'dark');
-    eq(sha(canon({ model: m, template: macTemplate(m) })), want, `${name}: the Mac model + template equal v4.0.1's`);
+    // v4.6.0 (P5-D11): the ONE deliberate change since v4.0.1 is the words
+    // "Project Context…" → "Projects…" (the rail's name since v4.3.0). The
+    // golden is kept and the current menu is compared with those words put
+    // back, so any OTHER change to the Mac menu still reds here.
+    const now = canon({ model: m, template: macTemplate(m) });
+    ok(/Projects…/.test(now) && !/Project Context/.test(now), `${name}: the menu says Projects…, never Project Context`);
+    eq(sha(now.replace(/Projects…/g, 'Project Context…')), want, `${name}: the Mac model + template equal v4.0.1's, but for the P5-D11 words`);
   }
 
   // Relational — true whatever a later release does to the Mac menu.
@@ -400,7 +406,7 @@ census('unreadable', STORES.unreadable);
   const flat = rich.flat;
   ok(flat.some((i) => i.toolTip && i.toolTip.includes('written: ')), 'CONTROL — the census saw rows with tooltip facts');
   ok(flat.some((i) => i.label && /^\+\d+ more active projects$/.test(i.label)), 'CONTROL — …the overflow fold');
-  ok(flat.some((i) => /more in Project Context…$/i.test(i.label || '')), 'CONTROL — …a "more in Project Context…" route');
+  ok(flat.some((i) => /more in Projects…$/i.test(i.label || '')), 'CONTROL — …a "more in Projects…" route');
   ok(flat.some((i) => /^…and \d+ more$/.test(i.label || '')), 'CONTROL — …hidden notices');
   ok(flat.some((i) => /^Idle · /.test(i.label || '')) && flat.some((i) => /^Knowledge · /.test(i.label || '')), 'CONTROL — …Idle and Knowledge');
   const root = rich.payload.pages.root;
@@ -425,8 +431,8 @@ census('unreadable', STORES.unreadable);
   const p0 = pp.pages.root.rows[0];
   const sub = pp.pages[p0.drill];
   ok(p0.kind === 'drill' && sub && sub.id.startsWith('d:'), 'a ROOT leaf with facts (the lane-less pulse) → a drill to its own page');
-  eq(sub && sub.rows.map((r) => [r.kind, r.label]), [['action', 'Open Project Context…']],
-    '…whose one action reads "Open Project Context…", the native Windows menu\'s word for it');
+  eq(sub && sub.rows.map((r) => [r.kind, r.label]), [['action', 'Open Projects…']],
+    '…whose one action reads "Open Projects…", the native Windows menu\'s word for it');
   ok(sub && sub.details.length === 1 && sub.details[0].lines.length > 0, '…and whose Details carry the pulse\'s facts');
 }
 
