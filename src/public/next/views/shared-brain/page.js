@@ -94,7 +94,7 @@ export function checklistHtml(items) {
   return '<section class="sbp-card sbp-next" aria-label="Next steps">'
     + '<header class="sbp-card-head"><h3 class="sbp-h">Next steps</h3>'
       + '<p class="sbp-sub">Until these are done, the group’s shared wiki stays empty.</p></header>'
-    + '<ol class="sbp-steps">' + items.map((it) => '<li class="sbp-step' + (it.done ? ' is-done' : '') + '" data-sb-step="' + esc(it.key) + '">'
+    + '<ol class="sbp-steps">' + items.map((it) => '<li class="sbp-step' + (it.done ? ' is-done' : '') + '" data-sb-step="' + esc(it.key) + '" data-never-pro>'
       + '<span class="sbp-step-num" aria-hidden="true">' + (it.done ? '✓' : String(it.n)) + '</span>'
       + '<span class="sbp-step-text"><span class="sbp-step-title">' + esc(it.title)
         + (it.done ? '<span class="visually-hidden"> — done</span>' : '') + '</span>'
@@ -130,7 +130,8 @@ export function inviteHelperHtml(h, o) {
 
 /** One confirm frame: the question, its line, then its two buttons. */
 export function confirmHtml(c) {
-  return '<div class="sbp-frame sbp-confirm" role="group" aria-label="' + esc(c.question) + '">'
+  // A confirm is never-hide (D1): marked so the parity guard checks it.
+  return '<div class="sbp-frame sbp-confirm" role="group" data-never-pro aria-label="' + esc(c.question) + '">'
     + '<p class="sbp-line"><strong>' + esc(c.question) + '</strong> ' + esc(c.line) + '</p>'
     + (c.extraHtml || '')
     + '<div class="sbp-acts">' + btn(c.go.label, c.go.attrs, c.danger ? null : 'primary')
@@ -142,7 +143,7 @@ export function confirmHtml(c) {
 export function itemHtml(it) {
   return '<div class="sbp-item" data-sb-item="' + esc(it.key) + '">'
     + row({ id: 'sb-' + it.key, title: it.title, meta: it.meta, status: it.status || '', action: it.action || null })
-    + (it.lineHtml ? '<p class="sbp-line sbp-rowline">' + it.lineHtml + '</p>' : '')
+    + (it.lineHtml ? '<p class="sbp-line sbp-rowline"' + (it.neverPro ? ' data-never-pro' : '') + '>' + it.lineHtml + '</p>' : '')
     + (it.underHtml ? '<div class="sbp-under">' + it.underHtml + '</div>' : '')
   + '</div>';
 }

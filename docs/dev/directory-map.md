@@ -62,6 +62,7 @@ src/
     reserved-names.js — page names Windows keeps for devices (con, nul, com1…): `writePage` and synthesis never create one; an existing page is left alone
     sync-deletions.js — v4.2.1 the Sync deletion guard's pure half: the threshold (more than 5 files, a whole domain, or ≥3 files over 10%), the confirm token, the words; no git, no file system
     sync-safety.js — what Sync must not send: secret-shaped names, nested repositories, plugin settings holding a key; no git, no network
+    sharedbrain-estimate.js — v4.7.0 (P5-D9): a TYPICAL price for a Shared Brain push (pending pages × one delta call, low/high per-page usage stated in its header, the low end measured on the demo workspace) and for one synthesis conflict call, each call priced through llm.js priceUsageUsd (calls: 1, tier-aware); read-only and local, behind GET /api/sharedbrain/estimate?pages=N
     duplicate-checks.js — what "Find duplicate pages" remembers (per domain, in the user-data dir, outside domains/) and the spelling-variant test that gates batch merge
     health.js     — wiki health scanner + auto-fix (broken links, orphans, folder-prefix, cross-folder dedup, hyphen variants, missing backlinks);
                     v3.83.0: the `indexDrift` check (report-only) + planIndexRebuild/applyIndexRebuild (the previewed index.md rebuild);
@@ -226,6 +227,20 @@ src/
                     views/chat.js messageCostUsd (tier-aware, cache multipliers), so Settings says
                     Chat's typical range with Chat's own formula; held EQUAL to the real messageCostUsd
                     by scripts/test-settings-page.js §6.
+    next/views/shared-brain/ — phase 5 release 2 (v4.7.0, CONTRACT-sharedbrain-v470): the Domain
+                    page's SHARED BRAIN TAB on the kit. model.js — pure, DOM-free: the role, the ONE
+                    status sentence, the "Next steps" checklist (ticked from last_push_at /
+                    last_synthesis_at / last_pull_at and the invite mark), the rows' words, the D9
+                    typical price words, the invite helper's token advice, Pro's figures and member
+                    rows, the empty tab's words. page.js — DOM-free markup from kit parts only (row,
+                    notice, status chip, table, overview strip); EMBEDDED_FLOWS names today's
+                    views/shared.js markup it places (Replace token, the revoke panel and outcome,
+                    the support line). shared-brain.css — layout only (`sbp-*`). views/shared.js
+                    keeps the state, the actions and the listeners and gathers them into the model
+                    (renderSharedTab); the full Shared Brain view is unchanged. Guards:
+                    scripts/test-shared-brain-page.js, scripts/test-shared-brain-behaviour.js (the
+                    REAL renderSharedTab in both modes); browser: scripts/e2e-shared-brain.mjs (world:
+                    test-helpers/sb-world.mjs; model + GitHub stub: test-helpers/sb-model-stub.mjs).
     next/shared/overview.js — renderOverview() (v3.64.2): the ONE overview card, rendered by BOTH
                     the Domains page's OVERVIEW and the Context page's three-layer readings; kit
                     classes `cur-ov-*` carry every rule, the domain page's nine historical `dm-*`

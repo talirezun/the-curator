@@ -1378,12 +1378,13 @@ function sbBlock(conn, kind, pro) {
   const under = (key) => (card.message && SB_OUTCOME_ROW[card.lastAction] === key ? sbOutcomeHtml(card) : '');
   if (!onMirror && !readOnly) {
     const w = SBM.whatLeaves(conn, sbName);
-    rows.push({ key: 'leaves', title: w.title, meta: w.meta, lineHtml: escapeHtml(w.line) });
+    rows.push({ key: 'leaves', title: w.title, meta: w.meta, lineHtml: escapeHtml(w.line), neverPro: true });
     const sr = SBM.sendRow(conn, est, card.acting);
     rows.push({
       key: 'send', title: sr.title, meta: sr.meta,
       status: pending > 0 ? statusChip('needs-you', { count: pending, label: 'to send' }) : '',
       lineHtml: pending > 0 || pending === null ? escapeHtml(SBM.pushCostLine(est, pending)) : '',
+      neverPro: true,
       action: { label: sr.action, attrs: sbAct(id, 'push-open', busy || !!pushBusyDomain) },
       underHtml: (card.pushConfirmOpen
         ? sbConfirm(id, { ...SBM.pushConfirmWords({ conn, estimate: est, nameOf: sbName }), go: 'Send', goAction: 'push-confirm', cancelAction: 'push-cancel', busy: busy || !!pushBusyDomain })
@@ -1409,6 +1410,7 @@ function sbBlock(conn, kind, pro) {
       status: verdict && verdict.kind === 'rejected' ? statusChip('error') : (verdict && verdict.kind === 'ok' ? statusChip('ready') : ''),
       action: { label: tr.action, attrs: sbAct(id, 'token-check', !!card.tokenChecking) },
       lineHtml: escapeHtml(TOKEN_EXPIRY_NOTE) + verdictLine + ' ' + why.btn,
+      neverPro: true,
       underHtml: why.panel + renderReplaceToken(conn, card, false)
         + (sbTokenPanelOpen(conn, card) ? '' : '<div class="sbp-acts">' + SBP.btn('Replace token', sbAct(id, 'token-replace-open', false)) + '</div>'),
     });
