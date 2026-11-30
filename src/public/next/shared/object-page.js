@@ -18,6 +18,9 @@
  *                   status paragraph, after the sentence — the Sync page's
  *                   " — checking…" while a kept read is revalidated, so the
  *                   mark sits beside the counts it qualifies. Optional.
+ *                   With a mark, the sentence is its own span
+ *                   (`kit-op-status-text`), so the words stay one box whatever
+ *                   the mark does (the mark is held out of the flow).
  *   primaryAction   TRUSTED HTML: one button (the kit's .btn-primary).
  *   moreMenu        TRUSTED HTML: the "···" menu (shared/listbox.js), where
  *                   rename/delete live with their confirms unchanged.
@@ -69,7 +72,9 @@ export function objectPage(o) {
         '</div>' +
         (acts ? '<div class="kit-op-acts">' + acts + '</div>' : '') +
       '</header>' +
-      (status ? '<p class="kit-op-status">' + escapeHtml(status) + (typeof opts.statusMark === 'string' ? opts.statusMark : '') + '</p>' : '') +
+      (status ? '<p class="kit-op-status">' + (typeof opts.statusMark === 'string' && opts.statusMark
+        ? '<span class="kit-op-status-text">' + escapeHtml(status) + '</span>' + opts.statusMark
+        : escapeHtml(status)) + '</p>' : '') +
       (opts.strip ? '<div class="kit-op-strip">' + opts.strip + '</div>' : '') +
       (opts.tabs ? '<div class="kit-op-tabs">' + opts.tabs + '</div>' : '') +
       (opts.body ? '<div class="kit-op-body">' + opts.body + '</div>' : '') +

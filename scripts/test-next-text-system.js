@@ -914,7 +914,10 @@ console.log('\n§10  THE ROLE -> TOKEN STANDARD');
   // now too, so `.cur-sb-name` alone carries this rung for it as well.
   // `.chat-conv-title` is gone the same way in v3.72.0 (P3): Chat's
   // conversation rows adopted the kit's row, so `.cur-sb-name` carries it.
-  const ROW_NAME = ['.cur-sb-name', '.sync-domain-name',
+  // Phase 5 (the Sync release): `.sync-domain-name` is gone with Sync's
+  // sidebar (P5-D4, no sidebar; its domains are Pro's By domain table, a kit
+  // table), so it is retired from this rung by name.
+  const ROW_NAME = ['.cur-sb-name',
                     '.sb-conn-name', '.ing-dest-name'];
 
   /**

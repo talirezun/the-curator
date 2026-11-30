@@ -159,6 +159,13 @@
    same way (final round, re-audit open 1 and 3). */
 .sync-checking { opacity: 0; }
 .sync-checking.is-shown { opacity: 1; }
+/* Phase 5: the mark sits INSIDE the status sentence now, and at 375 px its
+   invisible words wrapped the sentence onto one more line, so every return
+   painted the page 23 px taller than it was left and the refresh moved it
+   back (e2e-navigation G4, measured: coverage 6 of 10 in the first frame).
+   Held, it takes NO room — out of the flow, clipped to nothing — and the
+   node stays the same one (no blink); shown, it is in the line. */
+.sync-checking:not(.is-shown) { position: absolute; width: 0; height: 0; overflow: hidden; white-space: nowrap; }
 .sync-backup { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
 .sync-backup-group { display: flex; flex-direction: column; gap: 4px; }
 .sync-backup-title { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text); }
@@ -230,8 +237,11 @@
 .syn-page { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 .syn-head { min-width: 0; }
 /* A repository address or folder has no spaces to break at: it wraps
-   anywhere rather than pushing the column sideways at 375 px. */
-.syn-head .kit-op-status, .syn-page .kit-row-meta, .syn-page .kit-notice-text { overflow-wrap: anywhere; }
+   anywhere rather than pushing the column sideways at 375 px.
+   Set on the page's own containers (the kit's classes are the kit's to
+   style, test-kit-parts.js) and inherited; a table keeps its figures whole. */
+.syn-head, .syn-page { overflow-wrap: anywhere; }
+.syn-page table { overflow-wrap: normal; }
 .syn-alerts { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
 .syn-alerts:empty { display: none; }
 .syn-alert { min-width: 0; }

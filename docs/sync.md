@@ -288,8 +288,32 @@ a *merge*, and merges can silently replace an edited page. One folder should hav
 exactly one sync history.
 
 If the other install is connected to a **different** repository, The Curator
-refuses rather than creating that situation. Disconnect sync in the other install
-first, or point this one at a different folder.
+does not connect a second one. Instead the Connect form shows *"Another install
+already syncs this folder"*, and says **where** the other connection is and
+**which repository** it backs up to. The other connection is a hidden folder
+named `.knowledge-git` next to your knowledge folder — for example
+`~/the-curator/.knowledge-git`, left by an older copy of The Curator that was run
+from `~/the-curator`. You do not need to find or start that other copy. Choose one
+of two ways on, in Simple and in Pro:
+
+- **Use that repository instead.** The address field takes that repository and
+  The Curator checks again, then offers **Connect**: this computer joins that
+  history. Your files stay as they are.
+- **Set that connection aside…** A confirm names the folder. **Set it aside**
+  renames it to `.knowledge-git-set-aside-<date>` in the same place — nothing is
+  deleted, and your knowledge folder is not touched — then checks again and
+  leaves **Connect** ready for the repository you typed. The note under the form
+  says where the folder went. **To undo**, rename it back to `.knowledge-git`
+  while this computer's Sync is disconnected. The other copy of The Curator stops
+  syncing this folder until you do.
+
+Set aside waits, and moves nothing, while a sync is running in this app, while
+git is writing in that folder (a `*.lock` file in it — the other copy may be
+syncing, or git left a lock behind), or while a page write holds a domain's write
+lock. Each refusal says what to do; [Error messages](errors.md#connecting-sync-another-install-already-syncs-this-folder)
+lists them. Pressing it again after the folder has gone answers that it was
+already set aside. It is `POST /api/sync/set-aside-foreign`
+([API reference](api-reference.md)).
 
 **If you are already in that state** — you connected both before v3.32.0 — the
 Sync view shows a banner headed *"Two sync histories over one folder"*. The fix is

@@ -80,7 +80,7 @@ function extractConst(name) {
 const LIFT = ['freshState', 'renderConfigured', 'renderTokenPanel', 'renderDisconnect', 'tokenPanelOpen', 'tokenErrorCodes',
   'syncErrorHtml', 'sharedBrainRowLines', 'formatSyncTime', 'checkingNoteHtml', 'errorHtml', 'syncNowButtonHtml',
   'runButtonsHtml', 'syncMenuCfg', 'filesRegionHtml', 'splitDetail', 'crossWriteBusy', 'activeWriteInfo', 'crossWriteTitle',
-  'renderUnconfigured', 'renderSetupDecision', 'seedFromLastRead', 'snapshotSyncReadings', 'seedFromSyncRun',
+  'renderUnconfigured', 'renderSetupDecision', 'foreignDecisionHtml', 'asideOutcomeHtml', 'keptNotConnected', 'renderMain', 'seedFromLastRead', 'snapshotSyncReadings', 'seedFromSyncRun',
   'holdsInput', 'focusKeyOf', 'readingsKey', 'extrasKey', 'paintIdle', 'refreshExtras', 'loadPending', 'loadRemote', 'keepLastRead'];
 const CONSTS = ['SPLIT_TITLE', 'SM_SYNC_NOW', 'MODE_HINTS', 'CHECKING_HOLD_MS', 'IDLE_RETRY_MS'];
 
@@ -102,6 +102,10 @@ function build(env) {
     const renders = [];
     let mounted = true;
     const isCurrentMount = () => mounted;
+    let mainHtml = '';
+    const setMain = (h) => { mainHtml = h; };
+    const gatedLoader = () => '<div class="stub-loader"></div>';
+    const loadGate = null;
     const render = (t) => { renders.push(t); };
     const preserveMainScroll = (fn) => fn();
     let listboxOpen = false;
@@ -126,6 +130,7 @@ function build(env) {
       holdsInput, focusKeyOf, paintIdle, refreshExtras, readingsKey,
       renders, timers, doc, setListbox: (v) => { listboxOpen = v; }, setMounted: (v) => { mounted = v; },
       setFetch: (f) => { fetchImpl = f; }, get lastRead() { return lastRead; }, set lastRead(v) { lastRead = v; },
+      renderMain: (t) => { renderMain(t); return mainHtml; },
     };
   `;
   return new Function('SM', 'SP', 'activeTab', 'domainIdentityClass', 'deletionCardHtml', 'backupReportHtml', 'connectReviewHtml', 'isCatalogueCode', body)(
@@ -197,7 +202,15 @@ for (const [name, setup, re] of FIXTURES) {
 // Connect decisions: the not-connected page, both modes (it reads no mode at all).
 const DECISIONS = [
   ['adopt', { kind: 'adopt', originUrl: 'https://github.com/you/k' }, /This folder is already synced/],
-  ['foreign', { kind: 'foreign', originUrl: 'https://github.com/other/x' }, /Another install already syncs this folder.*\(https:\/\/github\.com\/other\/x\)/],
+  ['foreign', { kind: 'foreign', originUrl: 'https://***@github.com/other/x.git', repoUrl: 'https://github.com/other/x', folder: '~/Old/.knowledge-git' },
+    /Another install already syncs this folder.*keeps its sync connection in ~\/Old\/\.knowledge-git ?\..*backs this knowledge folder up to https:\/\/\*\*\*@github\.com\/other\/x\.git.*Use that repository instead.*your files stay as they are.*renamed, never deleted.*Use that repository instead Set that connection aside… Cancel$/],
+  // Amendment 1: no readable origin — only the set-aside way out, never a button that cannot work.
+  ['foreign, no address', { kind: 'foreign', originUrl: null, repoUrl: null, folder: '~/Old/.knowledge-git' },
+    /backs this knowledge folder up to a repository The Curator could not read.*Set that connection aside… Cancel$/],
+  ['foreign, the confirm', { kind: 'foreign', originUrl: 'x', repoUrl: 'https://github.com/o/x', folder: '~/Old/.knowledge-git', asideName: '.knowledge-git-set-aside-2026-11-30', aside: { confirm: true } },
+    /^Connect a GitHub.*Set that connection aside\? The Curator will rename the folder ~\/Old\/\.knowledge-git to \.knowledge-git-set-aside-2026-11-30 ?, in the same place\. Nothing is deleted.*Set it aside Keep it$/],
+  ['foreign, a refusal', { kind: 'foreign', originUrl: 'x', folder: '~/Old/.knowledge-git', aside: { confirm: true, error: 'The other connection is in use: git is writing in it.', code: 'set-aside-busy' } },
+    /The other connection is in use: git is writing in it\..*Set it aside Keep it$/],
   ['overwrite N', { kind: 'overwrite', count: 4, sample: ['a/wiki/x.md', 'a/wiki/y.md'], createCount: 0 }, /Pulling would overwrite 4 files.*a\/wiki\/x\.md.*…and 2 more/],
   ['review', { kind: 'review', backup: { nestedRepos: [], credentialsLeftOut: { count: 1, files: ['a/.env'] }, nonDomain: [{ name: 'Inbox', isFolder: true, files: 3 }], backedUpFiles: 9 } }, /Inbox \(3 files\)/],
 ];
@@ -209,7 +222,48 @@ for (const [name, decision, re] of DECISIONS) {
     return V.renderUnconfigured();
   });
   ok(outs[0] === outs[1], 'connect decision "' + name + '": identical in both modes (today\'s card, unchanged)');
-  ok(re.test(words(outs[0])), 'connect decision "' + name + '": its words', words(outs[0]).slice(0, 400));
+  ok(re.test(words(outs[0])), 'connect decision "' + name + '": its words', words(outs[0]).slice(-500));
+}
+
+{
+  // Amendment 1: the set-aside outcome, under the connect form, in both modes: where it went and how to undo.
+  const outs = [false, true].map((pro) => {
+    V.setPro(pro);
+    const st = V.fresh();
+    st.setupForm.asideOutcome = { from: '~/Old/.knowledge-git', to: '~/Old/.knowledge-git-set-aside-2026-11-30', undo: 'To undo, rename .knowledge-git-set-aside-2026-11-30 back to .knowledge-git (in ~/Old), with this computer\'s Sync disconnected.' };
+    return V.renderUnconfigured();
+  });
+  ok(outs[0] === outs[1], 'the set-aside outcome: identical in both modes');
+  ok(/That connection is set aside ~\/Old\/\.knowledge-git is now ~\/Old\/\.knowledge-git-set-aside-2026-11-30\. Nothing was deleted\. To undo, rename \.knowledge-git-set-aside-2026-11-30 back to \.knowledge-git/.test(words(outs[0])) && /role="status"/.test(outs[0]) && /id="btn-sync-connect"/.test(outs[0]),
+    'the set-aside outcome says where it went and how to undo, with Connect beside it', words(outs[0]));
+  const st = V.fresh();
+  st.setupForm.asideOutcome = { from: '<b>', to: '<i>', undo: '<u>' };
+  ok(!/<b>|<i>|<u>/.test(V.renderUnconfigured()), 'the set-aside outcome is escaped');
+  const st2 = V.fresh();
+  st2.setupForm.decision = { kind: 'foreign', originUrl: '<img src=x>', repoUrl: 'https://github.com/o/x', folder: '<script>' };
+  ok(!/<img|<script>/.test(V.renderUnconfigured()), 'the foreign card escapes the folder and the address');
+}
+
+{
+  // e2e-navigation G4 at 375 px: a return to a page last read as NOT connected
+  // paints an INERT picture of the card in its first frame (the kept read is
+  // still not seeded, test-nav-transition 2.8); with no kept read, or a kept
+  // connected one still loading, or a kept read that failed, the plain header.
+  const st = V.fresh();
+  st.loading = true;
+  st.setupForm.repoUrl = '';
+  V.lastRead = { status: { configured: false }, domains: [], readAt: 1 };
+  const h = V.renderMain(1);
+  ok(/data-syn-placeholder/.test(h) && /<div inert aria-hidden="true"><div class="sync-setup-card">/.test(h) && /Not connected\./.test(words(h)) && !/stub-loader/.test(h),
+    'a kept not-connected read: the card, inert and hidden from the reader, until the read lands', h.slice(0, 300));
+  ok(st.loading === true && !st.revalidating, '...and the state is NOT seeded (still loading)');
+  V.lastRead = { status: { configured: false }, statusError: 'x', domains: [] };
+  ok(!/data-syn-placeholder/.test(V.renderMain(1)), 'a kept read that failed: no picture');
+  V.lastRead = null;
+  ok(!/data-syn-placeholder/.test(V.renderMain(1)) && /Reading the sync status/.test(V.renderMain(1)), 'no kept read: the header that says it is reading');
+  st.loading = false;
+  st.status = { configured: false };
+  ok(!/inert/.test(V.renderMain(1)) && /id="setup-repo-url"/.test(V.renderMain(1)), 'once read: the live card, not inert');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -251,7 +305,7 @@ section('§C v4.5.1\'s kept read, intact');
   ok(st2.remote === REMOTE && st2.pending === PENDING && st2.identity.a === 2, 'phase 5\'s readings come back with it');
   V.setPro(false);
   const html = V.renderConfigured(st2.status);
-  ok(/<p class="kit-op-status">Backed up to [^<]*\.<span class="sync-checking"> — checking…<\/span><\/p>/.test(html), 'the seeded page says " — checking…" from its first paint, right after the sentence');
+  ok(/<p class="kit-op-status"><span class="kit-op-status-text">Backed up to [^<]*\.<\/span><span class="sync-checking"> — checking…<\/span><\/p>/.test(html), 'the seeded page says " — checking…" from its first paint, right after the sentence');
   st2.checkingShown = true;
   ok(/<span class="sync-checking is-shown"> — checking…<\/span>/.test(V.renderConfigured(st2.status)), 'after the hold the mark is drawn shown (a repaint keeps it)');
   st2.revalidating = false;

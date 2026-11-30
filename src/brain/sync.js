@@ -1,13 +1,14 @@
 import { execFile, execFileSync, spawn } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
-import { mkdir, mkdtemp, readFile, readdir, unlink, rm, chmod } from 'fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, unlink, rm, chmod, rename } from 'fs/promises';
 import { existsSync, readFileSync, realpathSync, lstatSync } from 'fs';
 import { tmpdir, homedir } from 'os';
 import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { recordKind, mergeRecordFile } from './sync-records.js';
-import { clearStaleLock } from './write-registry.js';
+import { clearStaleLock, isFileLocked } from './write-registry.js';
+import { getSyncJob } from './sync-job.js';
 import { APP_ROOT, getSyncGitDir, getSyncConfigFile, isBundleInstall } from './paths.js';
 import { planGit } from './subprocess-env.js';
 import { scrubSecrets } from './logger.js';
@@ -1264,10 +1265,164 @@ async function detectForeignSyncRepo(requestedRepoUrl) {
   const b = repoIdentity(requestedRepoUrl);
   return {
     path: candidate,
+    // Amendment 1 (sync fix round): the card names WHERE the other connection
+    // lives (`~`-relative, display only) and offers its repository as an
+    // address the connect form can use — no credential in it, ever.
+    folder: tildeShown(candidate),
+    repoUrl: connectableRepoUrl(originUrl),
     originUrl: originUrl ? sanitize(originUrl) : null,
     // null never matches null: an unreadable origin is "we could not tell",
     // and adopting on that basis would be adopting on no evidence.
     matchesRequestedRepo: !!(a && b && a === b),
+  };
+}
+
+/**
+ * The other connection's address as the connect form takes it: the
+ * credential (`user:token@`) removed, `.git` dropped, an SSH address said
+ * as https. `file://` (the offline suites' remotes) passes through. null when
+ * there is no origin or what is left is not an address the form accepts.
+ */
+function connectableRepoUrl(originUrl) {
+  if (typeof originUrl !== 'string' || !originUrl.trim()) return null;
+  let u = originUrl.trim();
+  if (/^file:\/\//i.test(u)) return /[\s\x00-\x1f\x7f]/.test(u) ? null : u;
+  u = u.replace(/^git@github\.com:/i, 'https://github.com/');
+  u = u.replace(/^(https?:\/\/)[^@/\s]*@/i, '$1');
+  u = u.replace(/\.git$/i, '').replace(/\/+$/, '');
+  if (/[@\s\x00-\x1f\x7f]/.test(u)) return null;
+  return /^https?:\/\/[^/]+\/[^/]+\/[^/]+$/i.test(u) ? u : null;
+}
+
+// ── Set the other connection aside (Amendment 1) ─────────────────────────────
+//
+// THE DEAD END THIS ENDS. "Another install already syncs this folder" told a
+// person on a friend's computer to "disconnect sync in the other install" —
+// a copy of The Curator they could not name. The other connection is a
+// `.knowledge-git` folder beside the knowledge folder (foreignSyncGitDirCandidate).
+// This RENAMES that folder to `.knowledge-git-set-aside-<date>` in the same
+// place, so the connect can go on. It never deletes: renaming it back undoes
+// it, and the outcome says so.
+//
+// REFUSED (nothing moves) when: this install is connected (the split notice
+// and Disconnect handle that case); a sync run is going in this app (the sync
+// job, sync-job.js); git is writing in that folder right now, or left a lock
+// behind (a `*.lock` at git's lock places); a page write holds a domain's
+// write lock with a live PID (the other copy of The Curator may be writing);
+// the folder is a link or not a directory; the folder the person confirmed
+// (`expectFolder`) is not the one found now. A second press, when the folder
+// has already gone, answers `already: true` with the newest set-aside name.
+//
+// CONTAINMENT: the source is exactly foreignSyncGitDirCandidate() — the
+// sibling of the knowledge folder with this install's git-dir name — and
+// never this install's own git dir; the target is a bare name in that same
+// parent. Git is only read (`config --get`), argv-only.
+export const SET_ASIDE_MARK = '-set-aside-';
+const GIT_LOCK_PLACES = ['index.lock', 'HEAD.lock', 'config.lock', 'packed-refs.lock', 'shallow.lock',
+  'ORIG_HEAD.lock', 'FETCH_HEAD.lock', 'MERGE_HEAD.lock',
+  path.join('refs', 'heads', 'main.lock'), path.join('refs', 'remotes', 'origin', 'main.lock')];
+
+function localDateStamp(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+async function setAsideSiblings(parent, baseName) {
+  let names = [];
+  try { names = await readdir(parent); } catch { return []; }
+  const prefix = baseName + SET_ASIDE_MARK;
+  return names.filter((n) => n.startsWith(prefix) && !/[\\/]/.test(n)).sort();
+}
+
+export async function setAsideForeignSyncRepo({ expectFolder = null, now = new Date() } = {}) {
+  if (isConfigured()) {
+    throw refusal('set-aside-connected',
+      'Sync is connected on this computer, so the other connection is not set aside here. ' +
+      'To end two sync histories over one folder, choose Disconnect, then connect again.');
+  }
+  const candidate = foreignSyncGitDirCandidate();
+  if (!candidate) throw refusal('set-aside-nothing', 'There is no other connection beside this knowledge folder.');
+  const parent = path.dirname(candidate);
+  const baseName = path.basename(candidate);
+  // Containment, said twice on purpose: the candidate is the knowledge
+  // folder's sibling with OUR git-dir name, and it is not ours.
+  if (parent !== path.dirname(getDomainsDir()) || baseName !== path.basename(getSyncGitDir()) ||
+      candidate === installDefaultGitDir() || candidate === currentGitDir() ||
+      path.resolve(candidate) === path.resolve(getDomainsDir())) {
+    throw refusal('set-aside-not-contained', 'That folder is not the other connection beside this knowledge folder, so it was not moved.');
+  }
+  const shown = tildeShown(candidate);
+  if (expectFolder != null && expectFolder !== shown && expectFolder !== candidate) {
+    throw refusal('set-aside-changed',
+      `The other connection is no longer where it was when you were asked (${expectFolder}). Nothing was moved. Press Connect to check again.`,
+      { folder: shown });
+  }
+  let st = null;
+  try { st = lstatSync(candidate); } catch { st = null; }
+  if (!st) {
+    // A second press, or it went by other means: nothing to move. Say where
+    // the newest set-aside copy is, if there is one.
+    const prior = await setAsideSiblings(parent, baseName);
+    const last = prior.length ? prior[prior.length - 1] : null;
+    return {
+      ok: true, already: true, from: shown,
+      to: last ? tildeShown(path.join(parent, last)) : null, toName: last,
+      undo: last ? `To undo, rename ${last} back to ${baseName} (in ${tildeShown(parent)}).` : null,
+    };
+  }
+  if (st.isSymbolicLink() || !st.isDirectory()) {
+    throw refusal('set-aside-not-a-folder', `${shown} is not a plain folder, so The Curator did not move it.`, { folder: shown });
+  }
+  if (!looksLikeGitDir(candidate)) {
+    throw refusal('set-aside-not-a-connection', `${shown} is not a sync connection, so The Curator did not move it.`, { folder: shown });
+  }
+  if (getSyncJob().running) {
+    throw refusal('sync_running', 'A sync is running in this app. Wait for it to finish, then set the other connection aside.');
+  }
+  const held = GIT_LOCK_PLACES.filter((rel) => existsSync(path.join(candidate, rel)));
+  if (held.length) {
+    throw refusal('set-aside-busy',
+      `The other connection is in use: git is writing in ${shown} right now (${held[0]}). ` +
+      'If the other copy of The Curator is open, wait for its sync to finish or quit it, then try again. ' +
+      `If no other copy is running, git left that lock behind: delete ${held[0]} inside ${shown}, then try again.`,
+      { folder: shown, locks: held });
+  }
+  let entries = [];
+  try { entries = await readdir(getDomainsDir(), { withFileTypes: true }); } catch { entries = []; }
+  for (const e of entries) {
+    if (!e.isDirectory() || e.name.startsWith('.')) continue;
+    if (await isFileLocked(path.join(getDomainsDir(), e.name))) {
+      throw refusal('set-aside-busy',
+        `A page write into ${e.name} is going on right now, perhaps by the other copy of The Curator. ` +
+        'Wait for it to finish, then try again.', { folder: shown, domain: e.name });
+    }
+  }
+  const originUrl = await originUrlOf(candidate);
+  const stem = baseName + SET_ASIDE_MARK + localDateStamp(now);
+  let toName = stem;
+  for (let n = 2; existsSync(path.join(parent, toName)); n++) {
+    if (n > 99) throw refusal('set-aside-no-name', `There are too many set-aside copies in ${tildeShown(parent)} already.`);
+    toName = `${stem}-${n}`;
+  }
+  const target = path.join(parent, toName);
+  if (path.dirname(target) !== parent || path.basename(target) !== toName) {
+    throw refusal('set-aside-not-contained', 'That name would leave the folder, so nothing was moved.');
+  }
+  await rename(candidate, target);
+  // Re-check: the folder is gone from where the detector looks, the copy is
+  // whole at its new name, and nothing foreign is detected any more.
+  const gone = !existsSync(candidate);
+  const whole = looksLikeGitDir(target);
+  const still = await detectForeignSyncRepo(null);
+  if (!gone || !whole || still) {
+    throw refusal('set-aside-unverified',
+      `The folder was renamed to ${toName}, but the check afterwards did not agree. ` +
+      `Look in ${tildeShown(parent)} before you connect.`, { folder: shown, to: tildeShown(target) });
+  }
+  return {
+    ok: true, already: false, from: shown, to: tildeShown(target), toName,
+    originUrl: originUrl ? sanitize(originUrl) : null,
+    undo: `To undo, rename ${toName} back to ${baseName} (in ${tildeShown(parent)}), with this computer's Sync disconnected.`,
   };
 }
 
@@ -1521,7 +1676,7 @@ export async function preflightSetup(repoUrl, token) {
       overwriteSample,
       createCount,
       foreignSyncRepo: foreign
-        ? { originUrl: foreign.originUrl, matchesRequestedRepo: foreign.matchesRequestedRepo }
+        ? { originUrl: foreign.originUrl, repoUrl: foreign.repoUrl, folder: foreign.folder, matchesRequestedRepo: foreign.matchesRequestedRepo }
         : null,
       // What the UI should preselect. Never 'pull' when pulling would
       // destroy something: the whole point is that the destructive option
@@ -2771,11 +2926,12 @@ async function connect(repoUrl, token, mode, opts, remoteUrl, gitignore) {
   if (foreign && !foreign.matchesRequestedRepo) {
     throw refusal(
       'foreign-sync-repo',
-      'Another Curator install already syncs this domains folder, and it is connected to a ' +
+      'Another copy of The Curator already syncs this knowledge folder' +
+      (foreign.folder ? `, through the folder ${foreign.folder},` : '') + ' and it is connected to a ' +
       'different repository. Connecting a second one would put two independent sync histories ' +
-      'over the same files. Disconnect sync in the other install first, or point this install ' +
-      'at a different domains folder.',
-      { otherOriginUrl: foreign.originUrl },
+      'over the same files. Use that repository instead, or set that connection aside ' +
+      '(POST /api/sync/set-aside-foreign renames the folder; nothing is deleted).',
+      { otherOriginUrl: foreign.originUrl, otherRepoUrl: foreign.repoUrl, otherFolder: foreign.folder },
     );
   }
 
@@ -4476,6 +4632,8 @@ export const __testing = {
   foreignSyncGitDirCandidate,
   detectForeignSyncRepo,
   foreignSyncRepoPresent,
+  connectableRepoUrl,
+  localDateStamp,
   assessPullOverwrite,
   collisionsAreIdentical,
   localPathState,

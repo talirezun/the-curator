@@ -206,7 +206,7 @@ function freshState() {
     // Every one of them offers at least one NON-destructive way forward.
     setupForm: {
       repoUrl: '', token: '', mode: 'push', submitting: false, error: null, errorDetail: null, errorCode: null,
-      checking: false, decision: null,
+      checking: false, decision: null, asideOutcome: null,
     },
   };
 }
@@ -896,9 +896,26 @@ function renderSidebar(token) {
   setSidebar('', token);
 }
 
+/** The kept read says this install was not connected, and read cleanly. */
+function keptNotConnected() {
+  return !!(lastRead && lastRead.status && lastRead.status.configured === false && !lastRead.statusError);
+}
+
 function renderMain(token) {
   const s = state.status;
   if (state.loading) {
+    // A RETURN to a page last read as not connected (phase 5, e2e-navigation
+    // G4 at 375 px: with no sidebar, the column was the header alone until the
+    // ~3 ms read landed). The kept read is still NOT seeded (v4.5.1 audit M2,
+    // test-nav-transition 2.8): this is a picture of the card, `inert` — no
+    // field takes focus or typing, no button presses — drawn from a fresh form
+    // (never a kept value), and replaced by the live card, or the connected
+    // page, the moment the status read lands.
+    if (keptNotConnected()) {
+      setMain('<div class="syn-page" data-syn-placeholder>' + SP.syncHeader({ pro: isPro(), sentence: SM.NOT_CONNECTED_SENTENCE, connected: false })
+        + '<div inert aria-hidden="true">' + renderUnconfigured() + '</div></div>', token);
+      return;
+    }
     setMain('<div class="syn-page">' + SP.syncHeader({ pro: false, sentence: 'Reading the sync status…', connected: false })
       + gatedLoader(loadGate, 'Loading sync status…') + '</div>', token);
     return;
@@ -958,6 +975,7 @@ function renderUnconfigured() {
         '<p class="settings-hint-text sync-mode-hint">' + escapeHtml(MODE_HINTS[f.mode] || '') + '</p>' +
       '</div>' +
       (f.error ? syncErrorHtml(f.error, f.errorDetail, '', f.errorCode) : '') +
+      (f.decision ? '' : asideOutcomeHtml(f.asideOutcome)) +
       renderSetupDecision(f) +
       (f.decision ? '' :
         '<button type="button" class="btn btn-primary" id="btn-sync-connect"' + (f.submitting || f.checking ? ' disabled' : '') + '>' +
@@ -1009,20 +1027,7 @@ function renderSetupDecision(f) {
     );
   }
 
-  if (d.kind === 'foreign') {
-    return (
-      '<div class="sync-decision sync-decision-warn">' +
-        '<div class="sync-decision-title">Another install already syncs this folder</div>' +
-        '<p class="sync-decision-body">It is connected to a different repository' +
-        (d.originUrl ? ' (' + escapeHtml(d.originUrl) + ')' : '') + '. Connecting this one too would put two ' +
-        'independent sync histories over the same files, which is how pages get silently replaced. ' +
-        'Disconnect sync in the other install first, or point this install at a different domains folder.</p>' +
-        '<div class="sync-decision-actions">' +
-          '<button type="button" class="btn btn-secondary" id="btn-decide-cancel">OK</button>' +
-        '</div>' +
-      '</div>'
-    );
-  }
+  if (d.kind === 'foreign') return foreignDecisionHtml(d);
 
   if (d.kind === 'overwrite') {
     const n = d.count;
@@ -1062,6 +1067,70 @@ function renderSetupDecision(f) {
       '</div>' +
     '</div>'
   );
+}
+
+/**
+ * "Another install already syncs this folder" (Amendment 1): never a dead end.
+ * It names the folder that holds the other connection and the repository it
+ * points at, and offers the two ways out: USE that repository (the connect
+ * joins its history; nothing in the folder changes), or SET that connection
+ * ASIDE (a confirm, then the folder is renamed beside the knowledge folder —
+ * never deleted — and the outcome says how to undo). Both modes: the
+ * not-connected page reads no mode.
+ */
+function foreignDecisionHtml(d) {
+  const folder = d.folder ? escapeHtml(d.folder) : 'a folder beside your knowledge folder';
+  const repo = d.originUrl ? escapeHtml(d.originUrl) : 'a repository The Curator could not read';
+  const aside = d.aside || {};
+  const busy = !!aside.busy;
+  const dis = busy ? ' disabled' : '';
+  const err = aside.error ? syncErrorHtml(aside.error, aside.detail || '', '', aside.code || '') : '';
+  if (aside.confirm) {
+    const toName = escapeHtml(d.asideName || '.knowledge-git-set-aside-‹date›');
+    return (
+      '<div class="sync-decision sync-decision-warn" data-sync-decision="foreign-aside">' +
+        '<div class="sync-decision-title" id="sync-aside-title" tabindex="-1">Set that connection aside?</div>' +
+        '<p class="sync-decision-body">The Curator will rename the folder ' + folder + ' to ' + toName + ', in the same place. Nothing is deleted, and your knowledge folder is not touched. ' +
+        'The other copy of The Curator stops syncing this folder until that folder is renamed back. ' +
+        'Then this computer can connect to the repository you typed.</p>' +
+        err +
+        '<div class="sync-decision-actions">' +
+          '<button type="button" class="btn btn-primary" id="btn-aside-go"' + dis + '>' + (busy ? 'Setting it aside…' : 'Set it aside') + '</button>' +
+          '<button type="button" class="btn btn-ghost" id="btn-aside-keep"' + dis + '>Keep it</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+  return (
+    '<div class="sync-decision sync-decision-warn" data-sync-decision="foreign">' +
+      '<div class="sync-decision-title" id="sync-foreign-title" tabindex="-1">Another install already syncs this folder</div>' +
+      '<p class="sync-decision-body">Another copy of The Curator (often an older one, run from the folder above your knowledge folder) ' +
+      'keeps its sync connection in ' + folder + '. It backs this knowledge folder up to ' +
+      repo + ', a different repository from the one you typed. Connecting this one too would put two ' +
+      'independent sync histories over the same files, which is how pages get silently replaced.</p>' +
+      '<p class="sync-decision-body">Use that repository instead: this computer joins its history, and your files stay as they are. ' +
+      'Or set that connection aside: its folder is renamed, never deleted, and you can rename it back.</p>' +
+      err +
+      '<div class="sync-decision-actions">' +
+        (d.repoUrl ? '<button type="button" class="btn btn-primary" id="btn-foreign-use">Use that repository instead</button>' : '') +
+        '<button type="button" class="btn btn-secondary" id="btn-foreign-aside">Set that connection aside…</button>' +
+        '<button type="button" class="btn btn-ghost" id="btn-decide-cancel">Cancel</button>' +
+      '</div>' +
+    '</div>'
+  );
+}
+
+/** The set-aside outcome, under the connect form until the next connect press. */
+function asideOutcomeHtml(o) {
+  if (!o) return '';
+  const body = o.already
+    ? 'The other connection was already set aside' + (o.to ? ': it is ' + o.to + '.' : '.')
+    : o.from + ' is now ' + o.to + '.';
+  return '<div class="sync-decision sync-decision-info" data-sync-aside-outcome role="status">' +
+    '<div class="sync-decision-title">That connection is set aside</div>' +
+    '<p class="sync-decision-body">' + escapeHtml(body) + ' Nothing was deleted. ' + (o.undo ? escapeHtml(o.undo) + ' ' : '') +
+    'Press Connect to go on.</p>' +
+  '</div>';
 }
 
 // The words of the split install (v3.32.0), kept: Disconnect is in "···" now.
@@ -1385,6 +1454,14 @@ function wireListeners() {
       state.setupForm.leaveOut = reviewFolders(state.setupForm.decision.backup);
       runSetup(state.setupForm.mode, false, myMountToken);
     });
+    const fUse = document.getElementById('btn-foreign-use');
+    if (fUse) fUse.addEventListener('click', () => onForeignUse(myMountToken));
+    const fAside = document.getElementById('btn-foreign-aside');
+    if (fAside) fAside.addEventListener('click', () => onForeignAsideAsk(myMountToken, true));
+    const aKeep = document.getElementById('btn-aside-keep');
+    if (aKeep) aKeep.addEventListener('click', () => onForeignAsideAsk(myMountToken, false));
+    const aGo = document.getElementById('btn-aside-go');
+    if (aGo) aGo.addEventListener('click', () => onForeignAsideGo(myMountToken));
     const dCancel = document.getElementById('btn-decide-cancel');
     if (dCancel) dCancel.addEventListener('click', () => {
       state.setupForm.decision = null;
@@ -1392,6 +1469,7 @@ function wireListeners() {
       state.setupForm.errorDetail = null;
       state.setupForm.errorCode = null;
       render(myMountToken);
+      focusFirst(['btn-sync-connect', 'setup-repo-url']);
     });
     return;
   }
@@ -1665,6 +1743,96 @@ async function onReplaceToken(token) {
 
 // ── Actions ───────────────────────────────────────────────────────────────
 
+/** The foreign-install decision from the preflight's or the refusal's facts. */
+function foreignDecision(f) {
+  const x = f || {};
+  return {
+    kind: 'foreign',
+    originUrl: x.originUrl || null,
+    repoUrl: typeof x.repoUrl === 'string' && x.repoUrl ? x.repoUrl : null,
+    folder: typeof x.folder === 'string' && x.folder ? x.folder : null,
+    asideName: (typeof x.folder === 'string' && x.folder ? x.folder.split(/[\\/]/).pop() : '.knowledge-git') + '-set-aside-' + todayStamp(),
+    aside: null,
+  };
+}
+function todayStamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+/**
+ * Paint a decision card and put focus on its first action: the press that
+ * asked (Connect) is gone from the page with the card in its place, so focus
+ * would otherwise fall to body.
+ */
+function showDecision(token) {
+  render(token);
+  try {
+    const a = document.activeElement;
+    if (a && a !== document.body && document.contains(a)) return;
+    const first = document.querySelector('.sync-decision .sync-decision-actions button:not([disabled])');
+    if (first) first.focus();
+  } catch { /* nothing to focus */ }
+}
+
+/** "Use that repository instead": the connect form takes that address and checks again. */
+function onForeignUse(token) {
+  const d = state.setupForm.decision;
+  if (!d || d.kind !== 'foreign' || !d.repoUrl) return;
+  state.setupForm.repoUrl = d.repoUrl;
+  state.setupForm.decision = null;
+  state.setupForm.asideOutcome = null;
+  render(token);
+  const input = document.getElementById('setup-repo-url');
+  if (input) input.value = d.repoUrl;
+  onConnect(token);
+}
+
+/** "Set that connection aside…" → the confirm; "Keep it" ← back. */
+function onForeignAsideAsk(token, open) {
+  const d = state.setupForm.decision;
+  if (!d || d.kind !== 'foreign') return;
+  d.aside = open ? { confirm: true } : null;
+  render(token);
+  focusFirst(open ? ['btn-aside-keep', 'btn-aside-go'] : ['btn-foreign-aside', 'btn-decide-cancel']);
+}
+
+/** Set it aside: POST /api/sync/set-aside-foreign, then the outcome and the Connect button. */
+async function onForeignAsideGo(token) {
+  const d = state.setupForm.decision;
+  if (!d || d.kind !== 'foreign' || (d.aside && d.aside.busy)) return;
+  d.aside = { confirm: true, busy: true };
+  render(token);
+  focusFirst(['sync-aside-title']);
+  let res = null;
+  let data = null;
+  try {
+    res = await fetch('/api/sync/set-aside-foreign', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folder: d.folder || undefined }),
+    });
+    data = await res.json().catch(() => null);
+  } catch { res = null; }
+  if (!isCurrentMount(token)) return;
+  if (res && res.ok && data && data.ok) {
+    state.setupForm.decision = null;
+    state.setupForm.asideOutcome = { from: data.from, to: data.to, undo: data.undo, already: !!data.already };
+    render(token);
+    focusFirst(['btn-sync-connect', 'setup-repo-url']);
+    return;
+  }
+  d.aside = {
+    confirm: true, busy: false,
+    error: (data && data.error) || 'The Curator could not be reached, so nothing was moved. Try again.',
+    detail: (data && typeof data.detail === 'string' && data.detail) || '',
+    code: (data && typeof data.code === 'string' && data.code) || '',
+  };
+  render(token);
+  focusFirst(['btn-aside-go', 'btn-aside-keep']);
+}
+
 async function onConnect(token) {
   // L3 fix (re-audit finding): prefer the LIVE DOM value over state — a
   // password manager or browser autofill can assign an input's `.value`
@@ -1700,6 +1868,7 @@ async function onConnect(token) {
   // The server-side refusal in setup() is the real guard, and it cannot be
   // skipped — this is the half that turns that refusal into a choice.
   state.setupForm.checking = true;
+  state.setupForm.asideOutcome = null;
   state.setupForm.error = null;
   state.setupForm.errorDetail = null;
   state.setupForm.errorCode = null;
@@ -1729,13 +1898,13 @@ async function onConnect(token) {
 
   if (pre) {
     if (pre.foreignSyncRepo && !pre.foreignSyncRepo.matchesRequestedRepo) {
-      state.setupForm.decision = { kind: 'foreign', originUrl: pre.foreignSyncRepo.originUrl };
-      render(token);
+      state.setupForm.decision = foreignDecision(pre.foreignSyncRepo);
+      showDecision(token);
       return;
     }
     if (pre.foreignSyncRepo) {
       state.setupForm.decision = { kind: 'adopt', originUrl: pre.foreignSyncRepo.originUrl };
-      render(token);
+      showDecision(token);
       return;
     }
     if (state.setupForm.mode === 'pull' && pre.overwriteCount > 0) {
@@ -1745,13 +1914,13 @@ async function onConnect(token) {
         sample: pre.overwriteSample || [],
         createCount: pre.createCount || 0,
       };
-      render(token);
+      showDecision(token);
       return;
     }
     // Before anything goes up: what is not a domain, and what stays behind.
     if (state.setupForm.mode !== 'pull' && connectNeedsReview(pre.backup)) {
       state.setupForm.decision = { kind: 'review', backup: pre.backup };
-      render(token);
+      showDecision(token);
       return;
     }
   }
@@ -1799,7 +1968,8 @@ async function runSetup(mode, confirmOverwrite, token) {
           createCount: det.createCount || 0,
         };
       } else if (res.status === 409 && data && data.code === 'foreign-sync-repo') {
-        state.setupForm.decision = { kind: 'foreign', originUrl: (data.details || {}).otherOriginUrl };
+        const det = data.details || {};
+        state.setupForm.decision = foreignDecision({ originUrl: det.otherOriginUrl, repoUrl: det.otherRepoUrl, folder: det.otherFolder });
       } else if (res.status === 409 && data && data.code) {
         state.setupForm.decision = { kind: data.code, message: data.error };
       } else {
@@ -1809,7 +1979,7 @@ async function runSetup(mode, confirmOverwrite, token) {
         throw e;
       }
       state.setupForm.submitting = false;
-      render(token);
+      showDecision(token);
       return;
     }
     if (!isCurrentMount(token)) return;
@@ -1855,12 +2025,12 @@ async function onAction(kind, token, opts) {
   // one beside it (that second run used to die with "Another sync check was
   // running at the same time" — what the owner read as "cancelled").
   if (currentSyncRun()) return;
-  state.acting = kind;
   // The button pressed is disabled while the run goes, so the browser drops
   // its focus to the body; the settle puts it back (phase 5, never body).
   if (!state.focusAfterConfirm) state.focusAfterRun = kind === 'push' ? 'btn-sync-push' : kind === 'pull' ? 'btn-sync-pull' : 'btn-sync-now';
   state.actionMessage = null;
   state.actionError = null;
+  state.acting = kind;
   render(token);
   // The run belongs to the SHELL (shared/sync-run.js), not to this mount:
   // the request is never aborted, and its result is NOT dropped when the

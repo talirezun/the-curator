@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import {
   isConfigured, getStatus, getBackupReport, getPendingChanges, getRemoteStatus, remoteErrorMessage, setup, preflightSetup, syncRefusalOf,
-  SETUP_MODES, push, pull, sync, disconnect, describeSyncError, remoteErrorCode, replaceToken, REPLACE_TOKEN_MESSAGES,
+  SETUP_MODES, push, pull, sync, disconnect, setAsideForeignSyncRepo, describeSyncError, remoteErrorCode, replaceToken, REPLACE_TOKEN_MESSAGES,
 } from '../brain/sync.js';
 import { noteRemoteStatus } from '../brain/tray-summary.js';
 import { hasActiveWrites, conflictResponse } from '../brain/write-registry.js';
@@ -220,6 +220,26 @@ router.post('/preflight', guardConcurrent('check sync'), async (req, res) => {
       return res.status(400).json({ ok: false, error: refusal.message, code: refusal.code, details: refusal.details });
     }
     res.status(500).json({ ok: false, ...describeSyncError(err, { context: 'connect' }) });
+  }
+});
+
+// Amendment 1 (the sync fix round): "Another install already syncs this
+// folder" is no longer a dead end. This RENAMES the other connection's folder
+// (`<parent>/.knowledge-git`) to `.knowledge-git-set-aside-<date>` beside it —
+// never a delete — so the connect can go on. brain/sync.js
+// setAsideForeignSyncRepo() holds every refusal (connected, a sync running,
+// git's lock files, a live write lock, a link, the folder not the one the
+// person confirmed) and re-checks afterwards; a second press answers
+// `already: true`. Guarded like /setup: a page write in flight is refused.
+// Body: {folder} — the folder the confirm named, as it was shown.
+router.post('/set-aside-foreign', guardConcurrent('set the other connection aside'), async (req, res) => {
+  try {
+    const folder = req.body && typeof req.body.folder === 'string' ? req.body.folder : null;
+    res.json(await setAsideForeignSyncRepo({ expectFolder: folder }));
+  } catch (err) {
+    const refusal = syncRefusalOf(err);
+    if (refusal) return res.status(409).json({ error: refusal.message, code: refusal.code, details: refusal.details });
+    res.status(500).json(describeSyncError(err));
   }
 });
 

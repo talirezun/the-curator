@@ -118,7 +118,7 @@ section('§4 the header, both modes');
   const simple = P.syncHeader({ ...base, pro: false });
   const pro = P.syncHeader({ ...base, pro: true });
   ok(/<p class="kit-op-kicker"><span>Sync<\/span><\/p><h1 class="kit-op-title">Sync<\/h1>/.test(simple), 'kicker Sync, title Sync (the object page)');
-  ok(/<p class="kit-op-status">Backed up to [^<]*not here yet\.<span class="sync-checking"> — checking…<\/span><\/p>/.test(simple), 'the checking mark sits INSIDE the status paragraph, after the counts it qualifies');
+  ok(/<p class="kit-op-status"><span class="kit-op-status-text">Backed up to [^<]*not here yet\.<\/span><span class="sync-checking"> — checking…<\/span><\/p>/.test(simple), 'the checking mark sits INSIDE the status paragraph, after the counts it qualifies');
   ok(!/role="tablist"/.test(simple) && !/cur-ov/.test(simple), 'Simple: no tab strip, no figure strip');
   ok(/data-kit-tabs="synt"/.test(pro) && /cur-ov/.test(pro), 'Pro: the tab strip and the figure strip');
   ok(/aria-selected="true"[^>]*data-kit-tab="changes"/.test(pro), 'Pro: the remembered tab is the selected one');

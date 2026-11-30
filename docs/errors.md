@@ -210,6 +210,28 @@ Messages in the Windows app when an update cannot be prepared or installed (Sett
 
 <!-- error-catalogue:end -->
 
+## Connecting Sync: "Another install already syncs this folder"
+
+This one has no code. It is a question the Connect form asks when your knowledge folder is already synced by **another copy of The Curator** to a **different** repository. That other copy keeps its connection in a hidden folder named `.knowledge-git`, next to your knowledge folder (often left by an older copy run from that folder). The card names that folder (for example `~/the-curator/.knowledge-git`) and the repository it backs up to, and offers two ways on:
+
+| Choose | What happens |
+|---|---|
+| **Use that repository instead** | The address field takes that repository and The Curator checks again. You then see *This folder is already synced* with **Connect**: this computer joins that history. Your files stay as they are. |
+| **Set that connection aside…** | A confirm names the folder. **Set it aside** renames it to `.knowledge-git-set-aside-<date>`, in the same place. Nothing is deleted, and your knowledge folder is not touched. Press **Connect** to go on with the repository you typed. To undo, rename the folder back to `.knowledge-git` while this computer's Sync is disconnected. |
+
+Set aside refuses, and moves nothing, when:
+
+| What you see | What to do |
+|---|---|
+| A sync is running in this app. Wait for it to finish, then set the other connection aside. | Wait for the run to finish, then press **Set it aside** again. |
+| The other connection is in use: git is writing in [folder] right now ([lock file]). … | If the other copy of The Curator is open, let its sync finish or quit it. If no other copy is running, delete that lock file inside the folder named, then try again. |
+| A page write into [domain] is going on right now, perhaps by the other copy of The Curator. … | Wait for the write to finish (an ingest, for example), then try again. |
+| The other connection is no longer where it was when you were asked. … | Press **Connect** to check again. |
+| [folder] is not a plain folder / is not a sync connection, so The Curator did not move it. | Look at the folder yourself; The Curator only moves a real sync connection. |
+| Sync is connected on this computer, so the other connection is not set aside here. … | Use **Disconnect** in "···", then connect again. |
+
+A second press after the folder has gone answers that it was already set aside, and says where it is.
+
 ## Where the sentences come from
 
 The sentences in the "What you see" column are not copied by hand. `scripts/build-error-catalogue.mjs` produces them by calling the same code the app uses to write them, and `npm test` fails if this page and the app ever disagree (`scripts/test-error-catalogue.js`). To change a message, change it in the code (`src/public/next/shared/user-errors.js`, or `src/brain/sync.js` for Sync), then run `node scripts/build-error-catalogue.mjs`.

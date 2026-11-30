@@ -204,7 +204,7 @@ section('0. v4.5.1 — a page painted from a kept read says it is checking');
   // Phase 5: the counts are the ONE status sentence now; the mark follows it
   // inside the same paragraph (shared/object-page.js `statusMark`).
   const note = (kept.match(/<p class="kit-op-status">([\s\S]*?)<\/p>/) || [, ''])[1];
-  ok(/3 changes here are not on GitHub yet; [^<]*\.<span class="sync-checking"> \u2014 checking\u2026<\/span>$/.test(note),
+  ok(/3 changes here are not on GitHub yet; [^<]*\.<\/span><span class="sync-checking"> \u2014 checking\u2026<\/span>$/.test(note),
     'a page painted from the KEPT read says "— checking…" right after the counts in its status sentence, from its first paint (the old count is never shown as current)');
   // Final round (re-audit open 1/3, x6): the mark is drawn HELD until the
   // view's 150 ms timer sets checkingShown; the stylesheet keeps a held mark
@@ -217,6 +217,11 @@ section('0. v4.5.1 — a page painted from a kept read says it is checking');
     const shown = /\.sync-checking\.is-shown\s*\{([^}]*)\}/.exec(css);
     ok(held && /opacity:\s*0\s*;/.test(held[1]) && !/animation/.test(held[1]), 'sync.css: a held mark is invisible by a STATE, not an animation a repaint restarts');
     ok(shown && /opacity:\s*1\s*;/.test(shown[1]), 'sync.css: .is-shown shows it');
+    // Phase 5 (e2e-navigation G4 at 375 px): the held mark takes no room in the
+    // sentence, so a return paints the page at the height it was left.
+    const room = /\.sync-checking:not\(\.is-shown\)\s*\{([^}]*)\}/.exec(css);
+    ok(room && /position:\s*absolute/.test(room[1]) && /width:\s*0/.test(room[1]) && /overflow:\s*hidden/.test(room[1]),
+      'sync.css: a held mark is out of the flow and clipped to nothing (no extra line at 375 px)');
     const rm = [];
     for (let i = css.indexOf('prefers-reduced-motion'); i !== -1; i = css.indexOf('prefers-reduced-motion', i + 1)) {
       let j = css.indexOf('{', i); let depth = 0; let k = j;
@@ -314,7 +319,7 @@ section('8. The connection reading (phase 5: the object page\'s ONE sentence; th
   // The same two facts must still reach the screen, so they are asserted on
   // the rendered string here.
   const html = renderConfigured(statusFixture);
-  const status = (html.match(/<p class="kit-op-status">([\s\S]*?)<\/p>/) || [, ''])[1];
+  const status = ((html.match(/<p class="kit-op-status">([\s\S]*?)<\/p>/) || [, ''])[1]).replace(/<[^>]+>/g, '');
   ok(status.startsWith('Backed up to github.com/example/knowledge-base.'), 'the repository it is connected TO is in the one sentence');
   ok(/No sync recorded yet on this computer\./.test(status) && !/never/i.test(status),
     'with no sync recorded the sentence says "No sync recorded yet on this computer", never "never"');

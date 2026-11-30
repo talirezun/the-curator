@@ -657,7 +657,7 @@ try {
         const tick = () => {
           if (!window.__mkOn) return;
           const vr = document.getElementById('view-root'); const t = vr ? vr.textContent : '';
-          const m = t.match(/(\d+) local changes? not pushed/); const mk = document.querySelector('#view-root .sync-checking');
+          const m = t.match(/(\d+) changes? here (?:are|is) not on GitHub yet/); const mk = document.querySelector('#view-root .sync-checking');
           if (mk && !ids.has(mk)) ids.set(mk, next++);
           window.__mk.push({ t: Math.round(performance.now() - t0), n: m ? +m[1] : null, id: mk ? ids.get(mk) : 0, op: mk ? +getComputedStyle(mk).opacity : null });
           requestAnimationFrame(tick);

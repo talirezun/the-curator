@@ -2981,7 +2981,7 @@ business in a URL.
   "overwriteCount": 4,
   "overwriteSample": ["articles/wiki/index.md", "articles/state/main/…/current.md"],
   "createCount": 812,
-  "foreignSyncRepo": { "originUrl": "https://github.com/you/your-brain.git", "matchesRequestedRepo": true },
+  "foreignSyncRepo": { "originUrl": "https://github.com/you/your-brain.git", "repoUrl": "https://github.com/you/your-brain", "folder": "~/the-curator/.knowledge-git", "matchesRequestedRepo": true },
   "recommendedMode": "adopt"
 }
 ```
@@ -2992,7 +2992,7 @@ business in a URL.
 | `localHasContent` | The domains folder holds at least one domain |
 | `overwriteCount` / `overwriteSample` | Files that exist **on both sides with different content**, i.e. what a checkout would replace, and (v4.1.2) any local file, link or folder **in the way** of the repository's (a file `alpha` where the repository has `alpha/…`), listed by its local path. Sample is the first 10, sorted |
 | `createCount` | Files the checkout would merely create |
-| `foreignSyncRepo` | Another install's sync repository governing this same folder, or `null`. `originUrl` has credentials stripped |
+| `foreignSyncRepo` | Another install's sync repository governing this same folder, or `null`. `originUrl` has credentials stripped; `repoUrl` (Sync fix round) is that address as the connect form takes it — no credential, no `.git`, `null` when unreadable — for **Use that repository instead**; `folder` is where that connection lives, `~`-relative, display only |
 | `recommendedMode` | `adopt` \| `push` \| `merge` \| `pull` — a **UI hint**. Note `adopt` is *not* a valid `mode` for `POST /setup`; adoption is detected there, not requested |
 
 **It writes nothing outside a temporary directory.** The remote is fetched into a
@@ -3006,6 +3006,30 @@ objects into that tempdir and then discards them, so a connect that proceeds pay
 download twice.
 
 `500` `{ok: false, error}` on failure.
+
+### POST /api/sync/set-aside-foreign
+
+Sync fix round, Amendment 1: the way out of `foreign-sync-repo` that does not adopt.
+**Renames** the other install's connection, `<parent of the knowledge folder>/.knowledge-git`,
+to `.knowledge-git-set-aside-<YYYY-MM-DD>` (then `-2`, `-3`… if taken) in the same folder.
+**Never deletes**, never touches the knowledge folder, runs git only to read the old
+`origin` (argv-only). Afterwards it re-checks: the old name gone, the new one a whole git
+dir, and no foreign repository detected.
+
+**Request** — `{ folder? }`: the folder the confirm named, as shown (`~`-relative). When
+given and it is not the folder found now, the request is refused `set-aside-changed`.
+
+**Response** — `{ ok: true, already: false, from, to, toName, originUrl, undo }` (`from`/`to`
+`~`-relative; `undo` the sentence the page shows). A second press after the folder has gone:
+`{ ok: true, already: true, from, to, toName, undo }` naming the newest set-aside copy (or nulls).
+
+**Refusals** — `409 {error, code, details}`, nothing moved: `set-aside-connected` (this install is
+connected), `sync_running` (a sync job is running), `set-aside-busy` (a git `*.lock` at git's
+lock places in that folder, or a domain's write lock held by a live PID), `set-aside-not-a-folder`
+(a link or a file), `set-aside-not-a-connection`, `set-aside-not-contained` (never this
+install's own git dir), `set-aside-changed`, `set-aside-nothing`, `set-aside-no-name`,
+`set-aside-unverified` (renamed, but the re-check disagreed). Also `409` from the concurrent-write
+guard while a page write is in flight. Tests: `scripts/test-sync-set-aside.js`.
 
 ### POST /api/sync/setup
 
@@ -3044,7 +3068,10 @@ because in repo mode the user-data dir *is* the checkout. If one is there:
   `0600`, and **not one byte of the work tree is written** — no checkout, no reset, no
   merge. Response carries `{adopted: true, gitDir}`.
 - **Different remote** → refused by name with `foreign-sync-repo`, rather than creating
-  two independent histories over one folder.
+  two independent histories over one folder. `details`: `otherOriginUrl` (sanitised),
+  `otherRepoUrl` (connectable, no credential, or `null`) and `otherFolder` (`~`-relative).
+  The two ways on are `POST /setup` with `otherRepoUrl` (adopts) or
+  `POST /set-aside-foreign` below.
 
 The candidate path is deliberately **singular**. A relocated `domainsPath` is not
 covered — stated as a limit rather than papered over with a directory walk. And

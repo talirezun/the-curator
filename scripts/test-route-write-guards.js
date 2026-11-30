@@ -1209,7 +1209,12 @@ console.log('\n=== 6b. INVARIANT: every mutating route in these four files is gu
     // address in the sync git dir and .sync-config.json, so it carries
     // guardConcurrent like its siblings: a token swapped under a running push
     // would change the address that push is using.
-    expectedMutatingCount: 7,
+    // 8th (POST /set-aside-foreign, the Sync fix round's Amendment 1): RENAMES
+    // the other install's connection folder beside the knowledge folder. It
+    // carries guardConcurrent like its siblings: a page write in flight might
+    // be the other copy's, and brain/sync.js also refuses on a running sync
+    // job, git's lock files and a live write lock.
+    expectedMutatingCount: 8,
     guardClasses: [{
       name: 'concurrency',
       guardTokens: ['guardConcurrent'],

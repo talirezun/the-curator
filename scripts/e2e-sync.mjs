@@ -11,7 +11,12 @@
  * test (CDP mouse events), never el.click().
  *
  *   1  not connected: the header, today's connect card, no sidebar column;
- *      connect through the card (Push my wiki).
+ *      (Amendment 1) another copy's connection at ~/.knowledge-git, to a
+ *      different repository: the card names the folder and the repository;
+ *      Use that repository instead (the adopt card, then Cancel); Set that
+ *      connection aside… (confirm, Keep it, again, Set it aside: renamed on
+ *      disk, the outcome with its undo, focus on Connect, 375 px);
+ *      then connect through the card (Push my wiki).
  *   2  Simple: ONE sentence, the Up / Down / Shared Brain rows, no tabs, no
  *      Push only, the quiet "More in Pro" line; "···" › Replace token… opens
  *      the form with focus in its field, Cancel puts focus on "···";
@@ -83,6 +88,18 @@ seedDomain(ws.domains, 'work', ['standup', 'roadmap']);
 seedDomain(ws.domains, 'lectures', ['week-1']);
 execFileSync('git', ['init', '-q', '--bare', '-b', 'main', ws.remote], { env: GENV });
 const REMOTE_URL = 'file://' + ws.remote;
+// Amendment 1: another copy of The Curator's connection, beside the knowledge
+// folder (~/.knowledge-git), pointing at a DIFFERENT repository.
+const FRIEND = path.join(base, 'friend.git');
+execFileSync('git', ['init', '-q', '--bare', '-b', 'main', FRIEND], { env: GENV });
+const FRIEND_URL = 'file://' + FRIEND;
+{
+  const og = path.join(ws.home, '.knowledge-git');
+  const gd = (...a) => execFileSync('git', ['--git-dir=' + og, '--work-tree=' + ws.domains, ...a], { env: GENV, stdio: ['ignore', 'pipe', 'pipe'] });
+  execFileSync('git', ['init', '-q', '--bare', og], { env: GENV });
+  gd('config', 'core.bare', 'false');
+  gd('remote', 'add', 'origin', FRIEND_URL);
+}
 // A token in GitHub's shape, built at run time (no credential-shaped literal in the repository).
 const FAKE_TOKEN = ['ghp', 'E2Esynthetic'.padEnd(36, '0')].join('_');
 writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
@@ -223,10 +240,60 @@ try {
   step('no sidebar column while Sync is mounted', await page.evaluate(() => document.documentElement.hasAttribute('data-no-sidebar')
     && getComputedStyle(document.getElementById('sidebar')).display === 'none'));
   await shot('01-not-connected-1440-dark');
+  // ═══ 1b. Amendment 1: "Another install already syncs this folder" ═══════
+  // Another copy of The Curator left its connection at ~/.knowledge-git, the
+  // knowledge folder's sibling, pointing at a different repository.
   await press('#setup-repo-url');
   await typeText(REMOTE_URL);
   await press('#setup-token');
   await typeText(FAKE_TOKEN);
+  await press('#btn-sync-connect');
+  await until('the foreign card', () => !!document.querySelector('[data-sync-decision="foreign"]'), null, 30000);
+  const fWords = await page.evaluate(() => document.querySelector('[data-sync-decision="foreign"]').textContent.replace(/\s+/g, ' '));
+  step('foreign: the card names the folder that holds the other connection and its repository', /keeps its sync connection in ~\/\.knowledge-git\./.test(fWords) && /friend\.git/.test(fWords), fWords);
+  step('foreign: two ways out — Use that repository instead, Set that connection aside…', await page.evaluate(() =>
+    !!document.getElementById('btn-foreign-use') && !!document.getElementById('btn-foreign-aside')));
+  step('foreign: focus on the card\'s first action, never body', (await active()).id === 'btn-foreign-use', JSON.stringify(await active()));
+  await shot('01b-foreign-card-1440-dark');
+  await press('#btn-foreign-use');
+  await until('the adopt card', () => !!document.querySelector('.sync-decision') && /This folder is already synced/.test(document.querySelector('.sync-decision').textContent), null, 30000);
+  step('Use that repository instead: the address is that repository and the card says it joins it, files unchanged', await page.evaluate((u) =>
+    document.getElementById('setup-repo-url').value === u && /nothing in your folder is changed/.test(document.querySelector('.sync-decision').textContent), FRIEND_URL));
+  step('Use that repository instead: focus on the adopt card\'s Connect', (await active()).id === 'btn-decide-go', JSON.stringify(await active()));
+  await shot('01c-foreign-use-adopt-1440-dark');
+  await press('#btn-decide-cancel');
+  await delay(300);
+  step('Cancel: focus back on Connect (never body)', (await active()).id === 'btn-sync-connect', JSON.stringify(await active()));
+  await press('#setup-repo-url');
+  await page.evaluate(() => document.getElementById('setup-repo-url').select());
+  await typeText(REMOTE_URL);
+  await press('#btn-sync-connect');
+  await until('the foreign card again', () => !!document.getElementById('btn-foreign-aside'), null, 30000);
+  await press('#btn-foreign-aside');
+  await until('the set-aside confirm', () => !!document.querySelector('[data-sync-decision="foreign-aside"]'), null, 5000);
+  const cWords = await page.evaluate(() => document.querySelector('[data-sync-decision="foreign-aside"]').textContent.replace(/\s+/g, ' '));
+  step('Set that connection aside…: a confirm that names the folder and the new name; nothing is deleted', /rename the folder ~\/\.knowledge-git to \.knowledge-git-set-aside-\d{4}-\d\d-\d\d/.test(cWords) && /Nothing is deleted/.test(cWords), cWords);
+  step('the confirm: focus on Keep it', (await active()).id === 'btn-aside-keep', JSON.stringify(await active()));
+  await shot('01d-foreign-aside-confirm-1440-dark');
+  await press('#btn-aside-keep');
+  await delay(300);
+  step('Keep it: back to the card, focus on Set that connection aside…, the folder still there', (await active()).id === 'btn-foreign-aside' && existsSync(path.join(ws.home, '.knowledge-git', 'HEAD')), JSON.stringify(await active()));
+  await press('#btn-foreign-aside');
+  await until('the set-aside confirm again', () => !!document.getElementById('btn-aside-go'), null, 5000);
+  await press('#btn-aside-go');
+  await until('the set-aside outcome', () => !!document.querySelector('[data-sync-aside-outcome]'), null, 20000);
+  const oWords = await page.evaluate(() => document.querySelector('[data-sync-aside-outcome]').textContent.replace(/\s+/g, ' '));
+  const asideName = (/(\.knowledge-git-set-aside-\d{4}-\d\d-\d\d(?:-\d+)?)/.exec(oWords) || [])[1];
+  step('Set it aside: the outcome says where it went and how to undo', /~\/\.knowledge-git is now ~\/\.knowledge-git-set-aside-/.test(oWords) && /To undo, rename/.test(oWords), oWords);
+  step('on disk: renamed beside the knowledge folder, never deleted', !!asideName && !existsSync(path.join(ws.home, '.knowledge-git')) && existsSync(path.join(ws.home, asideName, 'HEAD')), asideName);
+  step('the outcome: focus on Connect', (await active()).id === 'btn-sync-connect', JSON.stringify(await active()));
+  await shot('01e-foreign-aside-outcome-1440-dark');
+  await page.setViewport(375, 812, 2);
+  await delay(400);
+  step('375 px: the outcome and the form, no sideways scroll', await noSideways(), await widest());
+  await shot('01f-foreign-aside-outcome-375-dark');
+  await page.setViewport(1440, 1000, 1);
+  await delay(300);
   await press('#btn-sync-connect');
   await until('connected', () => { const p = document.querySelector('.syn-page .kit-op-status'); return p && /^Backed up to/.test(p.textContent); }, null, 60000);
   await until('the Down row read', () => /checked|Could not be checked/.test((document.querySelector('[data-kit-row="down"]') || {}).textContent || ''), null, 40000);
@@ -237,7 +304,7 @@ try {
   // ═══ 2. Simple, connected ═══════════════════════════════════════════════
   step('opens in Simple (Pro off)', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
   const s1 = await sentence();
-  step('ONE sentence: repository, last synced, both directions', /^Backed up to .+remote\.git\. Last synced (just now|\d+ (sec|min) ago)\. Everything here is on GitHub; nothing new on GitHub\.$/.test(s1), s1);
+  step('ONE sentence: repository, last synced, both directions', /^Backed up to .+remote(\.git)?\. Last synced (just now|\d+ (sec|min) ago)\. Everything here is on GitHub; nothing new on GitHub\.$/.test(s1), s1);
   step('the Up, Down and Shared Brain rows, each with one chip', await page.evaluate(() => {
     const ids = [...document.querySelectorAll('[data-syn-panel="now"] .kit-row')].map((r) => r.getAttribute('data-kit-row'));
     return ids.join() === 'up,down,shared' && !!document.querySelector('[data-kit-row="up"] .kit-chip') && !!document.querySelector('[data-kit-row="down"] .kit-chip');
