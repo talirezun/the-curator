@@ -6239,7 +6239,10 @@ setup lines hold and you give the agent a task.
    counts its own save from THIS one, however old, not only the newest save anywhere; a computer is
    shown by its **name**, never by its folder id such as `studio-mac-aa11bb`. **Details ›** (on a Ready card **Open
    its checklist ›**) opens the agent's reader.
-4. **Every warning, as a notice, never folded** — each to-fix line, in Simple and in Pro alike. A
+4. **Every warning, as a notice, never folded** — each to-fix line, in Simple and in Pro alike. **A fix
+   appears once**: in Simple a warning about one of an agent's four lines says what is wrong and
+   ends *"Its fix is on ‹agent›'s checklist, on the “‹line›” line."* — the button is on that line, not
+   on the notice. With Pro on (no cards) the notice carries the fix. A
    notice also says when **another copy of this project is on this computer** (*"Another copy of
    ‹project› is on this Mac."* — a folder whose `.curator-project` names this project, or whose origin
    is the same repository, with how many commits it is behind *as of its last fetch*; The Curator never

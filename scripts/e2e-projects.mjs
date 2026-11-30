@@ -413,6 +413,22 @@ try {
     const cards = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-cl')];
     return cards.length > 0 && cards.every((r) => { const meta = (r.querySelector('.kit-cl-why') || {}).textContent || ''; return !notices.some((t) => t.length > 20 && meta.includes(t.replace(/\.$/, ''))); });
   }));
+  // Owner decision (2026-11-30): A FIX APPEARS ONCE — a warning about an
+  // agent's line points to that line and carries no button; no press on a
+  // notice is also drawn inside a checklist card.
+  {
+    const r = await page.evaluate(() => {
+      const panel = document.querySelector('[data-prj-panel="agents"]');
+      const id = (b) => [...b.attributes].filter((a) => /^data-(setup|prj)-act$|^data-(tool|skill|path|cmd|name)$|^href$/.test(a.name)).map((a) => a.name + '=' + a.value).sort().join(' ');
+      const inCards = new Set([...panel.querySelectorAll('.kit-cl button, .kit-cl a[href]')].map(id));
+      const notices = [...panel.querySelectorAll('.kit-notice')];
+      const pointing = notices.filter((n) => /Its fix is on .+’s checklist, on the “.+” line\./.test(n.textContent));
+      const twice = notices.flatMap((n) => [...n.querySelectorAll('button, a[href]')].map(id)).filter((x) => x && inCards.has(x));
+      return { pointing: pointing.length, pointingWithButton: pointing.filter((n) => n.querySelector('button, a[href]')).length, twice };
+    });
+    step('Simple › Agents: a fix appears ONCE — a notice about an agent\'s line points to it with no button, and no notice press is also on a card',
+      r.pointing > 0 && r.pointingWithButton === 0 && r.twice.length === 0, JSON.stringify(r));
+  }
   step('the folder prompt is a kit notice, optional for a project without code', await page.evaluate(() =>
     [...document.querySelectorAll('[data-prj-panel="agents"] .kit-notice')].some((n) => /If this project has a folder on this/.test(n.textContent) && /without code can skip/.test(n.textContent))));
   // e2e M4: focus after Check again stays on the control, never body.

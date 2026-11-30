@@ -378,7 +378,12 @@ section('§G P5-D12: Projects says the server\'s Simple twin while Pro is off');
   const p = toFixNotices(data, true)[0];
   ok(s.title === 'Codex’s connection to The Curator needs a fix.' && /what The Curator found/.test(s.line), 'Simple: the server\'s simpleText and simpleDetail', JSON.stringify(s));
   ok(/MCP entry/.test(p.title), 'Pro: the technical words', p.title);
-  ok(s.actions[0].label === 'Copy the setup text' && p.actions[0].label === 'Copy MCP entry', 'the fix button says its simpleLabel in Simple');
+  // Agents setup (owner, 2026-11-30: a fix appears ONCE): in Simple the fix
+  // is on the agent's checklist line, so its words are read there; a notice
+  // drawn without the cards (lines: false) still says the simpleLabel.
+  const sl = toFixNotices(data, false, { lines: false })[0];
+  ok(sl.actions[0].label === 'Copy the setup text' && p.actions[0].label === 'Copy MCP entry', 'the fix button says its simpleLabel in Simple');
+  ok(s.actions.length === 0 && s.pointsTo && s.pointsTo.line === 'connect', 'Simple with the checklist cards: the notice points to the Connected line, with no button', JSON.stringify(s));
   ok(fixSpec({ kind: 'settings', label: 'Open Settings › Agents' }, null, null, false).label === 'Open Settings › Agents', 'the settings door says Agents (P5-D3)');
   const old = toFixNotices({ tools: [], toFix: [{ kind: 'x', text: 'An older server line.', detail: 'Its detail.' }] }, false)[0];
   ok(old.title === 'An older server line.', 'an older server with no twin: its own words are said');

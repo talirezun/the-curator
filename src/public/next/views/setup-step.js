@@ -1922,9 +1922,11 @@ function doneItem(t, data, x, o) {
       line = '<p class="mem-setup-ev-p">' + withPaths((parts.join('. ') || 'current in ' + name) + '.') + '</p>';
     }
   } else if (x.state === 'done' && x.key === 'save') {
-    const sv = t.saved;
-    line = '<p class="mem-setup-ev-p">' + escapeHtml('Saved from this ' + word + ' ') + ageSpan(sv.at, null)
-      + escapeHtml(!simple && isStr(sv.scope) ? ', under “' + sv.scope + '”.' : '.') + '</p>';
+    // THIS computer's own save (v4.6.0 final round 2): `t.saved` may be
+    // another computer's newer one.
+    const at = ownSaveHereAt(t, data) || t.saved.at;
+    line = '<p class="mem-setup-ev-p">' + escapeHtml('Saved from this ' + word + ' ') + ageSpan(at, null)
+      + escapeHtml(!simple ? ', under “' + t.id + '”.' : '.') + '</p>';
     doors = '';
   }
   const route = ITEM_ROUTE[x.key];
@@ -2000,7 +2002,11 @@ export function toolReaderContent(data, toolId, opts = {}) {
   const word = isStr(opts.word) ? opts.word : thisMachine();
   const { steps, placed } = toolGuideSteps(t, data);
   const tally = guideTally(steps);
-  const left = tally.left;
+  // The step the reader opens on is nextGuideStep's (v4.6.0 final round 2:
+  // a step TO FIX leads, so the row, the card and the reader agree); the
+  // rest follow under Then, in guide order.
+  const first = nextGuideStep(steps);
+  const left = first ? [first].concat(tally.left.filter((x) => x !== first)) : tally.left;
   const setup = steps.filter((x) => x.key !== 'save');
   const save = steps.find((x) => x.key === 'save');
   const settled = setup.filter((x) => !LEFT_STATES.includes(x.state));

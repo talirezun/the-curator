@@ -101,7 +101,7 @@ function agentsModel(d, pro) {
     instructions: M.instructionsCard(d, o),
     cards: pro ? [] : d.tools.map((t) => M.agentChecklist(t, d, { ...o, simple: true })),
     travel: M.NOT_TRAVEL_NOTICE,
-    notices: M.toFixNotices(d).concat(M.copyNotices(d, o)), checkedWords: 'checked just now' };
+    notices: M.toFixNotices(d, pro, o).concat(M.copyNotices(d, o)), checkedWords: 'checked just now' };
   if (pro) m.matrix = { rows: M.agentMatrix(d, o), view: 'all' };
   return m;
 }
@@ -136,13 +136,15 @@ for (const [name, c] of Object.entries(CAUSES)) {
 
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  // Two things left: the reason is the TINTED line's, never another line's fix.
+  // Two things left: the reason is the TINTED line's, never another line's.
+  // Rebased on v4.6.0 (final round 2: a step TO FIX leads — nextGuideStep —
+  // so the row, the card and the reader all lead with the same fix).
   const d = build('skills missing'); d.tools[0].saved.wrongScope = true; d.tools[0].parts.skills = { state: 'none', word: 'not installed' }; d.tools[0].skillsTarget = { path: '~/.gemini/config/plugins/the-curator/skills', verified: true }; d.toFix = [{ tool: 'antigravity', kind: 'wrong-scope', text: 'Antigravity saved under “main”.', fixes: [] }];
   const c = M.agentChecklist(d.tools[0], d, { machineWord: 'Mac' });
   const nx = c.items.find((i) => i.next);
-  ok(nx && nx.key === 'skills' && !/another name/.test(c.reason), 'skills to do + a save under another name: the reason is the tinted line\'s (skills), not the save\'s fix', JSON.stringify([c.reason, nx && nx.key]));
+  ok(nx && nx.key === 'save' && /another name/.test(c.reason) && !/skills/i.test(c.reason), 'skills to do + a save under another name: the fix leads (v4.6.0) and the reason is the tinted line\'s (the save), not the skills\'', JSON.stringify([c.reason, nx && nx.key]));
   const rb = S.toolReaderContent(d, 'antigravity', { pro: false, word: 'Mac' }).bodyHtml;
-  ok(/aria-label="Then"[\s\S]*data-guide-step="save"[\s\S]*data-setup-act="open-in-agent"/.test(rb), '…and the save-under-another-name step under Then offers "Which folder, and how to check?"');
+  ok(/class="mem-setup-todo[^"]*"[^>]*data-guide-step="save"[\s\S]*?data-setup-act="open-in-agent"[\s\S]*aria-label="Then"[\s\S]*data-guide-step="skills"/.test(rb), '…the reader opens on that save (with "Which folder, and how to check?") and the skills follow under Then');
 }
 
 section('§2 never-hide — the REAL agentsPanel, both modes, per cause');
@@ -302,6 +304,64 @@ section('§9 findOtherCopies (B3) — local refs only, never a fetch');
     ok(none[0].behind === null, 'no upstream: "behind" is unknown (null), not 0');
     ok((await C.findOtherCopies({ home, domain: 'software', project: 'harbor-api', repoPath: '' })).length === 0, 'no folder set: nothing');
   } finally { rmSync(home, { recursive: true, force: true }); }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§F a fix appears ONCE (owner decision, 2026-11-30): on its checklist line; the notice points there');
+{
+  // Every press in the panel, by its identity (its data attributes and href).
+  const presses = (html) => [...String(html).matchAll(/<(button|a)\b([^>]*)>/g)]
+    .map((m) => m[2]).filter((a) => /data-(setup|prj)-act=|href="\/api\/setup\//.test(a))
+    .map((a) => [...a.matchAll(/\s((?:data-[a-z-]+|href))="([^"]*)"/g)].filter((x) => x[1] !== 'data-prompt').map((x) => x[1] + '=' + x[2]).sort().join(' '));
+  const sigOf = (spec) => Object.entries((spec && spec.attrs) || {}).filter(([k]) => k !== 'data-prompt' && (k.startsWith('data-') || k === 'href'))
+    .map(([k, v]) => k + '=' + String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')).sort().join(' ');
+  const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const noticeBlocks = (html) => String(html).split('<div class="kit-notice ').slice(1).map((x) => '<div class="kit-notice ' + x);
+  const noticeBlock = (html, title) => noticeBlocks(html).find((b) => b.includes('<p class="kit-notice-title">' + esc(title) + '</p>')) || null;
+  let checked = 0;
+  for (const [name] of Object.entries(CAUSES)) {
+    const d = build(name);
+    if (!(d.toFix || []).length) continue;
+    const t = d.tools[0];
+    // Simple: the cards are drawn — the fix lives on the line, ONCE.
+    const sm = agentsModel(d, false);
+    const sHtml = P.agentsPanel(sm);
+    const card = sm.cards[0];
+    for (const n of M.toFixNotices(d, false, { machineWord: 'Mac' })) {
+      if (!n.pointsTo) continue;
+      checked++;
+      const line = card.items.find((i) => i.key === n.pointsTo.line);
+      const block = noticeBlock(sHtml, n.title);
+      ok(block && !/<button|<a\b/.test(block) && /checklist, on the “[^”]+” line\./.test(words(block)), name + ' (Simple): the notice says what is wrong and points to “' + line.title + '” — no button', block && block.slice(0, 300));
+      if (line.key === 'instructions') {
+        ok(line.actions.length === 2 && line.actions[0].attrs['data-setup-act'] === 'copy-block', '…its line carries the instructions pair (the one named exception)');
+      } else {
+        const sig = sigOf(line.action);
+        const onNotices = presses(noticeBlocks(sHtml).join('')).filter((p) => p === sig).length;
+        const onCard = presses(P.agentCardHtml(card)).filter((p) => p === sig).length;
+        ok(sig && onNotices === 0 && onCard >= 1 && sHtml.includes(P.agentCardHtml(card)), '…the line\'s fix (' + line.action.label + ') is on its card and on NO notice', JSON.stringify([sig, onNotices, onCard]));
+      }
+    }
+    // Pro: no cards — the notice carries the fix, once.
+    const pHtml = P.agentsPanel(agentsModel(d, true));
+    for (const n of M.toFixNotices(d, true, { machineWord: 'Mac' })) {
+      const fix = n.actions.find((a) => a.attrs['data-setup-act'] !== 'tool-open');
+      if (!fix) continue;
+      const count = presses(noticeBlocks(pHtml).join('')).filter((p) => p === sigOf(fix)).length;
+      ok(!n.pointsTo && count === 1 && !/prj-cards"><div/.test(pHtml), name + ' (Pro): no checklist cards — the notice carries its fix, once', JSON.stringify([sigOf(fix), count]));
+    }
+  }
+  ok(checked >= 4, 'CONTROL: the rule was exercised on the to-fix causes (' + checked + ')');
+  // CONTROL: a to-fix item that belongs to no checklist line keeps its fix on the notice in Simple.
+  const d = build('skills missing'); d.toFix.push({ kind: 'sync-newer', text: 'A newer note is waiting on GitHub.', fixes: [{ kind: 'sync' }] });
+  const n = M.toFixNotices(d, false, { machineWord: 'Mac' }).find((x) => /newer note/.test(x.title));
+  ok(n && !n.pointsTo && n.actions.some((a) => a.attrs['data-setup-act'] === 'sync'), 'CONTROL: a fix with no checklist line stays on its notice (it still appears once)', JSON.stringify(n));
+  // A to-fix item whose line can carry no press (a connection fix with nothing
+  // to act on): the notice is not emptied — it keeps the way to its steps.
+  const d2 = build('skills missing'); d2.tools[0].parts.mcp = { state: 'fix', word: 'broken' }; d2.toFix = [{ tool: 'antigravity', kind: 'bridge', text: 'Antigravity’s connection needs a fix.', fixes: [{ kind: 'reveal' }] }];
+  const c2 = M.agentChecklist(d2.tools[0], d2, { machineWord: 'Mac' }).items.find((i) => i.key === 'connect');
+  const n2 = M.toFixNotices(d2, false, { machineWord: 'Mac' })[0];
+  ok(c2.action === null && !n2.pointsTo && n2.actions.some((a) => a.attrs['data-setup-act'] === 'tool-open'), 'CONTROL: a line with no press does not take the fix — its notice keeps the way to its steps', JSON.stringify([c2.action, n2]));
 }
 
 console.log('\n' + '─'.repeat(60));

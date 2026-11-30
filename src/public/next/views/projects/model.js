@@ -29,7 +29,7 @@ import { isPro } from '../../shared/pro.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, machineNamesOf, fixListOf,
   guideStepReason, nextGuideStep, guideTally, stepKeyOfItem, firstTaskPrompt, itemTitle, routeWords,
-  otherComputersOf, hooksWord,
+  otherComputersOf, hooksWord, ownSaveHereAt,
 } from '../setup-step.js';
 
 const isStr = (v) => typeof v === 'string' && v.length > 0;
@@ -251,13 +251,28 @@ export function harnessRows(data, o = {}) {
  * Title: the line's own first sentence; line: the rest plus its detail;
  * actions: its first fix and, when it names a harness, "Open its steps".
  */
-export function toFixNotices(data, pro) {
+export function toFixNotices(data, pro, o = {}) {
   const toFix = Array.isArray(data && data.toFix) ? data.toFix.filter(Boolean) : [];
   const tools = ((data && data.tools) || []).filter(Boolean);
   // v4.6.0 (P5-D12): Simple says the server's plain twin (simpleText /
   // simpleDetail, src/brain/setup-check.js item()); Pro keeps the technical
   // words. An older server sends no twin, and its own words are said.
   const simple = !(pro === undefined ? isPro() : !!pro);
+  // A FIX APPEARS ONCE (owner decision, 2026-11-30; v4.3.0's rule kept):
+  // where the agent's checklist card is drawn (Simple), a to-fix item that
+  // belongs to one of its four lines is fixed ON THAT LINE — the notice says
+  // what is wrong and points to the line, with no second copy of the button.
+  // `o.lines` = the cards are drawn (default: Simple, where they are).
+  const lines = o.lines === undefined ? simple : !!o.lines;
+  const cards = new Map();
+  const lineOf = (f, t) => {
+    const key = { mcp: 'connect', skills: 'skills', block: 'instructions', save: 'save' }[stepKeyOfItem(f)];
+    if (!lines || !t || !key) return null;
+    if (!cards.has(t.id)) cards.set(t.id, agentChecklist(t, data, { machineWord: o.machineWord, simple: true }));
+    const it = cards.get(t.id).items.find((x) => x.key === key);
+    // Only a line that carries a press takes the fix; otherwise it stays here.
+    return it && (it.action || (Array.isArray(it.actions) && it.actions.length)) ? it : null;
+  };
   return toFix.map((f) => {
     // The server's to-fix text is PLAIN text (setup-step.js escapes it when it
     // draws it): never run it through plainText, which would eat a harness
@@ -277,13 +292,15 @@ export function toFixNotices(data, pro) {
       if (spec) actions.push(spec);
     }
     if (t) actions.push({ label: 'Open its steps', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id } });
+    const on = lineOf(f, t);
     return {
       tone: 'attention',
       title: title || 'Something needs a fix',
-      line: [rest, detail].filter(Boolean).join(' '),
-      actions: actions.slice(0, 2),
+      line: [rest, detail, on ? 'Its fix is on ' + labelOf(t) + '’s checklist, on the “' + on.title + '” line.' : ''].filter(Boolean).join(' '),
+      actions: on ? [] : actions.slice(0, 2),
       tool: t ? t.id : null,
       kind: isStr(f.kind) ? f.kind : null,
+      pointsTo: on ? { tool: t.id, line: on.key } : null,
     };
   });
 }
@@ -779,7 +796,9 @@ export function agentMatrix(data, o = {}) {
   for (const t of tools) {
     const parts = toolParts(t);
     const h = harnessRow(t, data, o);
-    const savedHere = t.saved && t.saved.thisMachine && isStr(t.saved.at) ? t.saved.at : null;
+    // THIS computer's own newest save (v4.6.0 final round 2, ownSaveHereAt):
+    // `t.saved` is the newest save ANYWHERE.
+    const savedHere = ownSaveHereAt(t, data);
     rows.push({
       id: 'tool:' + t.id + ':here',
       tool: t.id,
@@ -967,9 +986,9 @@ export function agentReason(t, data, o = {}) {
   }
   const next = nextGuideStep(steps);
   if (next) return guideStepReason(next, t, { word, data }) + '.';
-  const sv = t && t.saved && isStr(t.saved.at) ? t.saved : null;
+  const hereAt = ownSaveHereAt(t, data);
   const tally = guideTally(steps);
-  return [sv && sv.thisMachine ? 'Saved ' + fmtAge(sv.at) + ' from this ' + word + '.' : '',
+  return [hereAt ? 'Saved ' + fmtAge(hereAt) + ' from this ' + word + '.' : '',
     tally.cantWords ? tally.cantWords.charAt(0).toUpperCase() + tally.cantWords.slice(1) + '.' : ''].filter(Boolean).join(' ');
 }
 
@@ -1080,7 +1099,8 @@ export function agentChecklist(t, data, o = {}) {
     let reason;
     let action = { label: 'Copy the first message', attrs: { 'data-setup-act': 'copy-first-task', 'data-tool': t.id, 'data-prompt': firstTaskPrompt(data) }, primary: next === x };
     if (x.state === 'done') {
-      reason = 'Saved ' + fmtAge(sv.at) + ' from this ' + word + '.';
+      // THIS computer's own save (v4.6.0 final round 2), not the newest anywhere.
+      reason = 'Saved ' + fmtAge(ownSaveHereAt(t, data) || sv.at) + ' from this ' + word + '.';
       action = null;
     } else if (x.state === 'fix' && f) {
       reason = fixWords(f);
@@ -1183,13 +1203,13 @@ export function agentByComputer(t, data, o = {}) {
   const word = o.machineWord || 'computer';
   const parts = toolParts(t);
   const repo = data && data.repo && isStr(data.repo.path) && data.repo.exists !== false ? data.repo : null;
-  const sv = t.saved && isStr(t.saved.at) && t.saved.thisMachine ? t.saved : null;
+  const hereAt = ownSaveHereAt(t, data);
   const others = otherComputersOf(t, data);
   const here = {
     connection: partWord(parts.mcp),
     skills: partWord(parts.skills),
     instructions: partWord(parts.block),
-    saved: sv ? fmtAge(sv.at) : 'not yet',
+    saved: hereAt ? fmtAge(hereAt) : 'not yet',
     folder: repo ? (repo.display || repo.path) : 'not set',
   };
   const cols = others.map((c) => ({

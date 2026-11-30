@@ -4205,7 +4205,7 @@ function prjAgentsModel() {
     error: s && s.error,
     recheckError: data && s.error ? s.error : null,
     rows,
-    notices: (data ? toFixNotices(data).concat(copyNotices(data, { machineWord: thisMachine() })) : []).concat(((n) => (n ? [n] : []))(connectionNotice(
+    notices: (data ? toFixNotices(data, pro, { machineWord: thisMachine() }).concat(copyNotices(data, { machineWord: thisMachine() })) : []).concat(((n) => (n ? [n] : []))(connectionNotice(
       state.capture && state.capture.domain === state.activeDomain && state.capture.project === state.activeProject ? state.capture.data : null))),
     unsynced: data && data.sync && data.sync.configured && Number.isInteger(data.sync.pending) && data.sync.pending > 0 ? data.sync.pending : 0,
     checkedWords: data && data.checkedAt ? ageWordsFor(data.checkedAt, Date.now(), 'checked') : '',

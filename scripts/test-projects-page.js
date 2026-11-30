@@ -122,12 +122,22 @@ section('§1 the harness rows — the closed status vocabulary');
     const d2 = demo();
     d2.toFix = [{ tool: 'claude-code', kind: 'block-outdated', text: 'Claude Code’s instructions are older than this app’s.', fixes: [{ kind: 'copy-block', label: 'Copy instructions' }] }];
     const r2 = M.harnessRows(d2).find((r) => r.id === 'claude-code');
-    const n2 = M.toFixNotices(d2)[0];
-    ok(r2.action === null && n2.actions[0].attrs['data-setup-act'] === 'copy-block', 'a button fix is on the notice only — the row carries none (it appears once)', JSON.stringify([r2.action, n2.actions]));
+    // Owner decision (2026-11-30, Agents setup): A FIX APPEARS ONCE. Where the
+    // agent's checklist card is drawn (Simple), the fix is on its line and the
+    // notice points there with no button; in Pro (no cards) the notice has it.
+    const n2 = M.toFixNotices(d2, false)[0];
+    const p2 = M.toFixNotices(d2, true)[0];
+    const line2 = M.agentChecklist(d2.tools.find((t) => t.id === 'claude-code'), d2, { simple: true }).items.find((i) => i.key === 'instructions');
+    ok(r2.action === null && n2.actions.length === 0 && line2.actions.some((a) => a.attrs['data-setup-act'] === 'copy-block')
+      && /Its fix is on Claude Code’s checklist, on the “Knows this project” line\./.test(n2.line),
+      'Simple: a button fix is on the checklist LINE only — the notice points to the line and the row carries none (it appears once)', JSON.stringify([r2.action, n2.actions, n2.line]));
+    ok(p2.actions[0] && p2.actions[0].attrs['data-setup-act'] === 'copy-block' && !p2.pointsTo, 'Pro (no checklist cards): the notice carries the fix, once', JSON.stringify(p2.actions));
     ok(r2.meta.startsWith('Its instructions are out of date, so it may skip saving'), '...and the row says the short reason', r2.meta);
   }
-  const nAg = M.toFixNotices(demo()).find((n) => n.tool === 'antigravity');
-  ok(nAg && nAg.actions.length >= 1, '...while the notice still carries the fix', JSON.stringify(nAg && nAg.actions));
+  const nAg = M.toFixNotices(demo(), false).find((n) => n.tool === 'antigravity');
+  ok(nAg && nAg.actions.length === 0 && nAg.pointsTo && nAg.pointsTo.line === 'skills', 'Simple: the skills notice points to the skills line, with no button of its own', JSON.stringify(nAg));
+  const pAg = M.toFixNotices(demo(), true).find((n) => n.tool === 'antigravity');
+  ok(pAg && pAg.actions.length >= 1, '...while in Pro the notice still carries the fix', JSON.stringify(pAg && pAg.actions));
   ok(M.shortReason({ kind: 'block-outdated' }) === 'Its instructions are out of date, so it may skip saving' && M.shortReason({ kind: 'nope' }) === '',
     'the short reasons are by kind; an unknown kind falls back to the notice\'s first sentence');
   // Review item 2: the repository prompt is a kit notice, worded as optional.
@@ -419,7 +429,8 @@ section('§9 every to-fix line is a notice in BOTH modes, with its own fix');
   const n = M.toFixNotices(data);
   ok(n.length === data.toFix.length, 'one notice per to-fix line', n.length);
   ok(n[0].title.startsWith('Antigravity’s my-curator skill is older') && n[0].tool === 'antigravity', 'a harness\'s line is titled in its own words');
-  ok(n[0].actions.some((a) => a.attrs['data-setup-act'] === 'tool-open' && a.attrs['data-tool'] === 'antigravity'), 'a harness\'s line opens that harness\'s steps');
+  ok(M.toFixNotices(data, true)[0].actions.some((a) => a.attrs['data-setup-act'] === 'tool-open' && a.attrs['data-tool'] === 'antigravity'), 'Pro: a harness\'s line opens that harness\'s steps');
+  ok(n[0].actions.length === 0 && /checklist, on the “[^”]+” line\.$/.test(n[0].line), 'Simple: it points to the agent\'s checklist line instead (its card has Details ›) — no second press', JSON.stringify(n[0]));
   ok(n[1].actions[0].label === 'Sync now' && n[1].actions[0].attrs['data-setup-act'] === 'sync', 'the newer-on-GitHub line offers Sync now');
   ok(n.every((x) => x.actions.length <= 2), 'at most two actions each (the notice cap)');
   for (const pro of [false, true]) {
@@ -1275,6 +1286,11 @@ section('§P2 Agents: every row that needs you says WHY; the reader opens on the
 
 section('§P2b final round 2 — the reasons are TRUE (re-audit open 2, 3, minors; O6, O7, O9)');
 {
+  // agents-v9 (Agents setup): P-2's "What to do next" lead is the reader's
+  // TO-DO BOX now — the step nextGuideStep names, first. `todoOf` is that
+  // box as the reader draws it; `todoKey` the step it opens on.
+  const todoOf = (d, id) => { const b = S.toolReaderContent(d, id, { pro: false }).bodyHtml; const m = /<section class="mem-setup-todo[\s\S]*?<\/section>/.exec(b); return m ? m[0] : ''; };
+  const todoKey = (d, id) => ((/data-guide-step="([a-z]+)"/.exec(todoOf(d, id)) || [])[1] || null);
   const ok4 = (word) => ({ state: 'ok', word });
   const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
   const install = (name, here, saves) => ({ names: [name], primary: name, thisComputer: here, newestSaveAt: saves[0] ? saves[0].at : null, tools: saves.map((x) => x.label), saves });
@@ -1324,7 +1340,7 @@ section('§P2b final round 2 — the reasons are TRUE (re-audit open 2, 3, minor
       const d = skillCase(id, label, path, inProject, repo);
       const step = S.toolGuideSteps(d.tools[0], d).steps.find((x) => x.key === 'skills');
       const r = M.harnessRows(d)[0];
-      const lead = words(S.nextStepLead(d.tools[0], d, S.toolGuideSteps(d.tools[0], d).steps));
+      const lead = words(todoOf(d, id));
       ok(step.state === 'cant' && /Its skills can’t be checked here/.test(words(step.html)) && !/not installed yet/.test(r.meta + ' ' + lead),
         label + (inProject ? (repo ? ' (folder set)' : ' (no folder)') : '') + ': skills not read → the step is can’t-check, never "not installed yet"', step.state + ' | ' + r.meta + ' | ' + lead);
       if (inProject && !repo) ok(/Set this project’s folder so it can\./.test(words(step.html)), '…and with no project folder it says how to make it checkable');
@@ -1369,17 +1385,17 @@ section('§P2b final round 2 — the reasons are TRUE (re-audit open 2, 3, minor
       physical: [], computers: [], addable: [] };
     const r = M.harnessRows(d)[0];
     const steps = S.toolGuideSteps(d.tools[0], d).steps;
-    const lead = words(S.nextStepLead(d.tools[0], d, steps));
+    const lead = todoKey(d, 'opencode');
     ok(S.nextGuideStep(steps).key === 'save', 'a step TO FIX leads, before an earlier step to do', S.nextGuideStep(steps).key);
-    ok(r.meta.startsWith('It saved under another name') && /^What to do next It saved under another name/.test(lead), 'the row and its reader lead with the SAME reason', r.meta + ' || ' + lead);
+    ok(r.meta.startsWith('It saved under another name') && lead === 'save', 'the row and its reader lead with the SAME step (the reader\'s to-do box is the save)', r.meta + ' || ' + lead);
     // Two to-fix lines, listed in the OTHER order: the reader opens on the
     // earlier step's fix (skills), so the row leads with that one too.
     const d2 = JSON.parse(JSON.stringify(d));
     d2.toFix = [d.toFix[0], { kind: 'skills', tool: 'opencode', reason: 'outdated', text: 'OpenCode’s skills are out of date.' }];
     d2.tools[0].parts.skills = { state: 'fix', word: 'my-curator outdated' };
     const r2 = M.harnessRows(d2)[0];
-    const lead2 = words(S.nextStepLead(d2.tools[0], d2, S.toolGuideSteps(d2.tools[0], d2).steps));
-    ok(r2.meta.startsWith('Its skills are out of date') && /^What to do next Its skills need a fix/.test(lead2),
+    const lead2 = todoKey(d2, 'opencode');
+    ok(r2.meta.startsWith('Its skills are out of date') && lead2 === 'skills',
       '…with two fixes listed in the other order, the row leads with the fix its reader opens on', r2.meta + ' || ' + lead2);
     // O6: the wrong-name reason
     ok(S.guideStepReason({ key: 'save', state: 'fix' }, d.tools[0]) === 'It saved under another name', 'a save under another name says so (O6)');
@@ -1387,11 +1403,11 @@ section('§P2b final round 2 — the reasons are TRUE (re-audit open 2, 3, minor
   // ── O7: every press "What to do next" draws is handled by the view ─────
   {
     const d = codex(false);
-    const lead = S.nextStepLead(d.tools[0], d, S.toolGuideSteps(d.tools[0], d).steps);
+    const lead = todoOf(d, 'codex');
     const acts = [...lead.matchAll(/data-setup-act="([^"]+)"/g)].map((m) => m[1]);
     const MEM = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
     const handled = new Set([...MEM.matchAll(/act === '([a-z-]+)'/g)].map((m) => m[1]));
-    ok(acts.includes('copy-first-task'), 'CONTROL: the lead draws "Copy a first task"', acts.join());
+    ok(acts.includes('copy-first-task'), 'CONTROL: the to-do box draws "Copy the first message"', acts.join());
     ok(acts.every((a) => handled.has(a)), 'every press the lead draws is one the Projects view handles (O7: Copy a first task wired)', acts.filter((a) => !handled.has(a)).join());
     const body = (/if \(act === 'copy-first-task'\) \{([\s\S]*?)\n      \}/.exec(MEM) || [])[1] || '';
     ok(/setupCopy\(el\.dataset\.prompt/.test(body), '…and that handler copies the button\'s own prompt', body.trim().slice(0, 200));
