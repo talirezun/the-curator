@@ -181,7 +181,10 @@
 .syn-held { opacity: 0.55; cursor: progress; }
 /* 375 px (audit 10): the page wraps a long address anywhere, but a figure or
    a control's label must break only at a space. */
-.syn-strip { overflow-wrap: normal; }
+/* The overview sets `overflow-wrap: anywhere` on its own value (a long
+   phrase must not widen a track); on Sync every figure is a number or two
+   short words, so it breaks only at a space ("unknown", "not recorded"). */
+.syn-strip, .syn-strip .cur-ov-value { overflow-wrap: normal; }
 .sync-setup-field .theme-segmented { display: flex; flex-wrap: wrap; overflow-wrap: normal; max-width: 100%; }
 .sync-setup-field .theme-segmented > button { white-space: nowrap; }
 /* The other connection's repository, on a line of its own (screen review 2). */

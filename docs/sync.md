@@ -296,24 +296,32 @@ named `.knowledge-git` next to your knowledge folder — for example
 from `~/the-curator`. You do not need to find or start that other copy. Choose one
 of two ways on, in Simple and in Pro:
 
-- **Use that repository instead.** The address field takes that repository and
-  The Curator checks again, then offers **Connect**: this computer joins that
-  history. Your files stay as they are.
+- **Use that repository instead.** The address field takes that repository (its
+  clean address, never the token) and The Curator checks again, then offers
+  **Connect**: this computer joins that history. Your files stay as they are.
+  The card says the address you had typed, and **Cancel** puts it back.
 - **Set that connection aside…** A confirm names the folder. **Set it aside**
   renames it to `.knowledge-git-set-aside-<date>` in the same place — nothing is
   deleted, and your knowledge folder is not touched — then checks again and
   leaves **Connect** ready for the repository you typed. The note under the form
-  says where the folder went. **To undo**, rename it back to `.knowledge-git`
-  while this computer's Sync is disconnected. The other copy of The Curator stops
-  syncing this folder until you do.
+  says where the folder went and how to undo it, and stays there — across
+  **Connect** presses, a decision card and a visit to another page — until this
+  computer connects. **To undo**, rename it back to `.knowledge-git` while this
+  computer's Sync is disconnected. The other copy of The Curator stops syncing
+  this folder until you do.
 
-Set aside waits, and moves nothing, while a sync is running in this app, while
-git is writing in that folder (a `*.lock` file in it — the other copy may be
-syncing, or git left a lock behind), or while a page write holds a domain's write
-lock. Each refusal says what to do; [Error messages](errors.md#connecting-sync-another-install-already-syncs-this-folder)
-lists them. Pressing it again after the folder has gone answers that it was
-already set aside. It is `POST /api/sync/set-aside-foreign`
-([API reference](api-reference.md)).
+Set aside waits, and moves nothing, while a sync is running in this app (it runs
+inside the same one-at-a-time gate as a sync, so two presses at once move the
+folder once and the second is told a run is going), while git is writing in that
+folder (**any** `*.lock` file anywhere inside it, such as `index.lock`,
+`refs/heads/main.lock` or `objects/maintenance.lock`, or `gc.pid` — the other
+copy may be syncing, or git left a lock behind), while a page write holds a
+domain's write lock, or when the new name is already taken by a link (even a
+broken one). Each refusal says what to do; [Error messages](errors.md#connecting-sync-another-install-already-syncs-this-folder)
+lists them. Pressing it again after the folder has gone — or the folder going
+away just before the rename — answers that it was already set aside. It is
+`POST /api/sync/set-aside-foreign` with the folder the confirm named; a request
+that names no folder is refused and moves nothing ([API reference](api-reference.md)).
 
 **If you are already in that state** — you connected both before v3.32.0 — the
 Sync view shows a banner headed *"Two sync histories over one folder"*. The fix is
@@ -403,7 +411,11 @@ Beside it are **Sync now** and a **···** menu with **Replace token…** and *
 
 **Nothing that asks you something or tells you what happened is ever Pro-only.** The deletion question, every error with its technical detail, the Replace token panel after a token error, *Two sync histories over one folder*, *Waiting on another write*, the result of a run and the backup report appear in both modes, above the tabs, whichever tab is selected.
 
-The Down count is the app's last check of GitHub (the same one the Sync icon in the rail shows), so it says when it was taken. The Up count, the By domain table and the Files table are read from this computer only; nothing on the page sends anything until you press a button.
+The Down count is the app's last check of GitHub (the same one the Sync icon in the rail shows), so it says when it was taken; at zero its chip says **Nothing new**. The Up count, the By domain table and the Files table are read from this computer only; nothing on the page sends anything until you press a button. Reading them never writes anything, not even git's own index, so a read can never make **Sync now** wait for a lock.
+
+**One counting rule.** The sentence, the Up row, Pro's figures, *By domain* and *Files* count the same files. A file Sync never sends — a credential-shaped name, or an Obsidian plugin's settings file that holds a key — is in none of them, and the Up row says how many there are (*N files look like keys or passwords, so Sync never sends them*). Coming down, a file on GitHub with a credential-shaped name does arrive with the next pull, so it is counted like any other; only its name is not listed.
+
+**Checking.** Coming back to Sync shows what the page read last time at once and reads again. If that takes longer than a moment, each figure painted from the old read says *checking…* (the sentence, the Up and Down chips, Pro's figures) and the badge on the rail's Sync icon is dimmed, until the new reading lands. If the status cannot be read at all, the page says *The sync status could not be read.* with **Try again** — never *Not connected* and never the connect form.
 
 ### Sync now (pull + push, the everyday button)
 

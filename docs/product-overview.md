@@ -427,8 +427,9 @@ strands of the same build.
 ### 4.7 Personal Sync
 
 **What it is.** A one-time setup (a few minutes) that connects your knowledge folder to **your
-own private GitHub repository**. After that, daily use is one **Sync now** button, with
-**Push only** and **Pull only** available alongside it.
+own private GitHub repository**. After that, daily use is one **Sync now** button; the
+Sync page says in one sentence what waits in each direction, and with Pro on its
+**Changes** tab adds **Push only**, **Pull only** and the files by domain.
 
 | Syncs | Does not sync |
 |---|---|

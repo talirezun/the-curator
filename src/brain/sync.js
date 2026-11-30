@@ -4535,7 +4535,7 @@ export const REPLACE_TOKEN_MESSAGES = Object.freeze({
     'ghp_ or github_pat_) and paste it again. Nothing was changed.',
   'sync-config-unreadable':
     'The Curator couldn’t read which repository Sync uses, so the token was not changed. ' +
-    'On the Sync page choose Disconnect in “···”, then connect again with the new token.',
+    'Choose Disconnect in “···” on the Sync page, then connect again with the new token.',
   'sync-new-token-rejected':
     'GitHub didn’t accept the new token. Check that you copied all of it and that it has not ' +
     'expired, then try again. Nothing was changed: Sync still has the token it had.',

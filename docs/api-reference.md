@@ -2787,18 +2787,27 @@ Before a Health action writes, `src/brain/health-undo.js` copies every file it w
 
 ## Personal Sync endpoints (`/api/sync`)
 
-Mounted at `/api/sync/` (`src/routes/sync.js`). Twelve routes, and **that is the whole
+Mounted at `/api/sync/` (`src/routes/sync.js`). Thirteen routes, and **that is the whole
 surface** — there is deliberately no revert, discard or history endpoint. Every mutating
 route sits behind `guardConcurrent`, so a wiki write in flight yields a `409`
 `conflictResponse` rather than letting a git command race it.
 
+**The reads never write** (Sync fix round). `GET /status`, `/pending` and `/remote-status`
+run their git reads with `--no-optional-locks`, and the one work-tree diff they make
+(`git diff … HEAD`) runs against a temporary **copy** of the index (`GIT_INDEX_FILE`):
+measured on git 2.48.1, porcelain `git diff` rewrites the index under `index.lock` when a
+file is stat-dirty and `--no-optional-locks` does not stop it, so a page's read used to
+make a Sync now pressed at that moment fail `sync-index-locked`. `/remote-status`'s fetch
+still writes the remote-tracking ref (`origin/main`); nothing else is written.
+
 | Route | Guarded | Writes the work tree? |
 |---|---|---|
-| `GET /status` | no | no |
-| `GET /remote-status` | no | no (network; 5-minute server-side TTL cache) |
+| `GET /status` | no | no (never the index either) |
+| `GET /remote-status` | no | no (network; 5-minute server-side TTL cache; the fetch updates `origin/main` only) |
 | `GET /backup-report` | no | no (local; walks the folder, so it is not part of `/status`) |
-| `GET /pending` (phase 5) | no | no (local git reads only; never fetches) |
+| `GET /pending` (phase 5) | no | no (local git reads only; never fetches, never the index) |
 | `POST /preflight` | yes | **no — measures only** |
+| `POST /set-aside-foreign` (Sync fix round) | yes, and inside the sync job's gate | no — renames the OTHER install's `.knowledge-git` beside the knowledge folder; never deletes |
 | `POST /setup` | yes | depends on `mode`; see below |
 | `POST /push` | yes | commits + pushes |
 | `POST /pull` | yes | merges (`-X theirs`) |
@@ -2838,8 +2847,10 @@ a `detail`.
 files, checkedAt, remoteError, remoteErrorCode, byDomain, cached}`: `files` is the first 20
 incoming paths; **`byDomain`** (phase 5, additive) counts the incoming files per top folder
 from the FULL list, not the preview (read with `-z`, so a folder name git would quote is
-counted under its own name; credential-shaped names are not counted). A failed check is
-`behindFiles: null` and `byDomain: {}` — never 0.
+counted under its own name). **Every** incoming file is counted, a credential-shaped name
+included — it arrives with the pull — so the domains add up to `behindFiles` (Sync fix
+round; before, `byDomain` left such a name out while `behindFiles` counted it). A failed
+check is `behindFiles: null` and `byDomain: {}` — never 0.
 
 ### GET /api/sync/status
 
@@ -2857,7 +2868,8 @@ Cheap enough to sit on the 60-second badge path: a handful of local `git` calls
   "splitSyncRepo": false,
   "adoptedSyncRepo": false,
   "workTree": "/Users/you/Knowledge",
-  "workTreeShown": "~/Knowledge"
+  "workTreeShown": "~/Knowledge",
+  "heldBack": 0
 }
 ```
 
@@ -2866,8 +2878,12 @@ Unconfigured installs get `{"configured": false}`; a failure gets
 
 - `changesCount` — files whose current version has not reached GitHub: the union of
   uncommitted files and the files of any commits made here that `origin/main` (as last
-  fetched — this path never fetches) does not have. This is the number the rail badge
-  and the Sync view show, and it is the same figure `POST /setup`'s push reports.
+  fetched — this path never fetches) does not have, **less the files Sync never sends**
+  (Sync fix round: a credential-shaped name, an Obsidian plugin settings file holding a
+  key — the staging guard's own test). This is the number the rail badge and the Sync
+  page show, and it equals `GET /pending`'s `up.total`.
+- `heldBack` — (Sync fix round, appended last) how many changed files Sync never sends,
+  and so are not in `changesCount`; a number, never a name. The page says it on the Up row.
 - `uncommittedCount` — of `changesCount`, the files that are uncommitted (not yet in a
   local commit at all).
 - `unpushedCommits` — commits made here that `origin/main` does not have; `null` when
@@ -2909,9 +2925,10 @@ The **path** of an adopted git dir is not returned here. It is returned exactly 
 
 **Phase 5 (the Sync page's Pro Changes tab).** What the next sync sends (`up`) and
 brings in (`down`), by domain and by file. LOCAL and read-only: git reads only, argv-only
-through `git()` (`diff`, `ls-files`, `rev-parse`, `rev-list`, `merge-base`), never a
-fetch and never a write — it does not touch the work tree, a ref, the index or the
-repository config. Not connected: **`409 {error, code: "sync-not-configured"}`**; a
+through `git()` with `--no-optional-locks` (`diff`, `ls-files`, `rev-parse`, `rev-list`,
+`merge-base`; the work-tree diff against a temporary copy of the index), never a fetch
+and never a write — it does not touch the work tree, a ref, the index (not even git's
+stat-cache refresh, so it never holds `index.lock`) or the repository config. Not connected: **`409 {error, code: "sync-not-configured"}`**; a
 failure: `500 {error, detail?, code?}` like every route here.
 
 ```json
@@ -2928,29 +2945,36 @@ failure: `500 {error, detail?, code?}` like every route here.
     "total": 3, "commits": 1,
     "byDomain": { "work": 3 },
     "files": [{ "path": "work/wiki/concepts/from-studio.md", "change": "new", "domain": "work" }],
-    "truncated": false
+    "truncated": false,
+    "unnamed": 0
   },
   "heldBack": 0
 }
 ```
 
+`up` also carries `heldBack` (the same number as the top-level field).
+
 - `up` — `GET /status`'s three sets (uncommitted files, untracked files one by one, and the
   files of commits `origin/main` does not have, or every tracked file before the first
   push), each with its `change` (`new` · `changed` · `deleted` · `renamed`; a rename names
   its new path, as `--name-only` does) and `committed` (`true` for a file only in a commit
-  not yet pushed). `up.total` equals `changesCount` minus what is held back.
+  not yet pushed). `up.total` equals `GET /status`'s `changesCount`: one rule
+  (`makeHeldUp`) for both.
 - `down` — `HEAD..origin/main` **as last fetched**: this route never fetches, so it is
   current after `GET /remote-status` (or a push or pull) has updated `origin/main`.
   `down.total` is `null`, never 0, when there is no `origin/main` to compare with yet.
 - `domain` — the path's top folder (a domain); `""` for a file at the top of the knowledge
   folder. Every path is relative to the knowledge folder; one that is absolute, has an
   empty, `.` or `..` segment, or resolves outside the folder is dropped.
-- **The hygiene filter.** A credential-shaped name (`isCredentialPath`, the staging guard's
-  own test) and an Obsidian plugin settings file that holds a key are never listed and
-  never counted; `heldBack` is how many there were — a number, never a name.
+- **The hygiene filter.** Up: a credential-shaped name (`isCredentialPath`, the staging
+  guard's own test) and an Obsidian plugin settings file that holds a key are never
+  listed and never counted — Sync does not send them; `heldBack` is how many there were,
+  a number, never a name. Down: a credential-shaped name on GitHub DOES arrive with the
+  next pull, so it is counted in `total` and `byDomain` (as `/remote-status` counts it)
+  and only its name is withheld: `down.unnamed` is how many.
 - **The cap.** Each `files` list holds at most `cap` (200) entries, in path order;
-  `truncated` is `true` when there were more, and `total` and `byDomain` are always the
-  true counts.
+  `truncated` is `true` when the cap cut the list, and `total` and `byDomain` are always
+  the true counts (`files.length + unnamed === total` when it is `false`).
 
 ### GET /api/sync/backup-report
 
@@ -3016,20 +3040,34 @@ to `.knowledge-git-set-aside-<YYYY-MM-DD>` (then `-2`, `-3`… if taken) in the 
 `origin` (argv-only). Afterwards it re-checks: the old name gone, the new one a whole git
 dir, and no foreign repository detected.
 
-**Request** — `{ folder? }`: the folder the confirm named, as shown (`~`-relative). When
-given and it is not the folder found now, the request is refused `set-aside-changed`.
+**Request** — `{ folder }`, **required**: the folder the confirm named, as shown
+(`~`-relative) or absolute. No body, no `folder`, an empty or a non-string one:
+**`400 {error, code: "set-aside-folder-missing"}`**, nothing moved. A folder that is not the
+one found now is refused `set-aside-changed`.
+
+**One at a time.** The rename runs inside the sync job's one-at-a-time gate
+(`runSyncJob(…, {record: false})`: it holds the gate but never replaces the last sync
+run's record). A sync, a connect or a second set-aside while it runs is refused
+`sync_running`; two presses at once move the folder once.
 
 **Response** — `{ ok: true, already: false, from, to, toName, originUrl, undo }` (`from`/`to`
 `~`-relative; `undo` the sentence the page shows). A second press after the folder has gone:
 `{ ok: true, already: true, from, to, toName, undo }` naming the newest set-aside copy (or nulls).
 
+A folder that vanishes between the checks and the rename (`ENOENT`) answers `already: true`,
+never an error.
+
 **Refusals** — `409 {error, code, details}`, nothing moved: `set-aside-connected` (this install is
-connected), `sync_running` (a sync job is running), `set-aside-busy` (a git `*.lock` at git's
-lock places in that folder, or a domain's write lock held by a live PID), `set-aside-not-a-folder`
+connected), `sync_running` (a sync job, or another set-aside, is running), `set-aside-busy` (ANY
+`*.lock` file anywhere under that folder — `index.lock`, `refs/heads/<b>.lock`,
+`refs/remotes/origin/HEAD.lock`, `objects/maintenance.lock`, … — or `gc.pid`, listed in
+`details.locks`; or a domain's write lock held by a live PID), `set-aside-not-a-folder`
 (a link or a file), `set-aside-not-a-connection`, `set-aside-not-contained` (never this
-install's own git dir), `set-aside-changed`, `set-aside-nothing`, `set-aside-no-name`,
-`set-aside-unverified` (renamed, but the re-check disagreed). Also `409` from the concurrent-write
-guard while a page write is in flight. Tests: `scripts/test-sync-set-aside.js`.
+install's own git dir), `set-aside-changed`, `set-aside-target-link` (the new name is taken by
+a link, even a dangling one: never renamed onto), `set-aside-failed` (the system refused the
+rename; `details.errno`), `set-aside-nothing`, `set-aside-no-name`, `set-aside-unverified`
+(renamed, but the re-check disagreed). `400 set-aside-folder-missing` as above. Also `409` from
+the concurrent-write guard while a page write is in flight. Tests: `scripts/test-sync-set-aside.js`.
 
 ### POST /api/sync/setup
 
