@@ -190,6 +190,10 @@ try {
     const m = document.querySelector('main.main') || document.scrollingElement;
     return m.scrollWidth <= m.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
   });
+  // What sticks out, when something does (a diagnostic for a failed check).
+  const widest = () => page.evaluate(() => [...document.querySelectorAll('.syn-page *')]
+    .filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && e.getClientRects().length)
+    .slice(-4).map((e) => e.tagName + '.' + String(e.className).slice(0, 50) + ' r=' + Math.round(e.getBoundingClientRect().right)).join(' | '));
   const setPro = async (on) => {
     await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
     await page.evaluate(() => location.reload());
@@ -226,6 +230,8 @@ try {
   await press('#btn-sync-connect');
   await until('connected', () => { const p = document.querySelector('.syn-page .kit-op-status'); return p && /^Backed up to/.test(p.textContent); }, null, 60000);
   await until('the Down row read', () => /checked|Could not be checked/.test((document.querySelector('[data-kit-row="down"]') || {}).textContent || ''), null, 40000);
+  step('right after connecting, the Down row is read (not left at "Not checked yet")', await page.evaluate(() => /Nothing new on GitHub · checked/.test(document.querySelector('[data-kit-row="down"]').textContent)),
+    await page.evaluate(() => document.querySelector('[data-kit-row="down"]').textContent));
   await delay(600);
 
   // ═══ 2. Simple, connected ═══════════════════════════════════════════════
@@ -291,9 +297,9 @@ try {
   // ═══ 4. Pro ══════════════════════════════════════════════════════════════
   await setPro(true);
   await until('the pending lists', () => !!document.querySelector('[data-kit-table="syn-domains"]'), null, 20000);
-  step('Pro: the figure strip, five tiles', await page.evaluate(() => {
-    const l = [...document.querySelectorAll('.syn-page .cur-ov [class*="label"]')].map((x) => x.textContent.trim().toLowerCase());
-    return ['not on github', 'in commits', 'not here yet', 'last synced', 'domains'].every((w) => l.some((x) => x.includes(w)));
+  step('Pro: the figure strip, five tiles in order', await page.evaluate(() => {
+    const t = (document.querySelector('.syn-page .cur-ov') || {}).textContent || '';
+    return /Not on GitHub\s*3\s*files changed here\s*In commits\s*0\s*committed, not pushed\s*Not here yet\s*3\s*on GitHub · checked .+Last synced.+from this computer\s*Domains\s*3\s*in this backup/.test(t);
   }), await page.evaluate(() => document.querySelector('.syn-page .cur-ov') ? document.querySelector('.syn-page .cur-ov').textContent.replace(/\s+/g, ' ') : 'none'));
   step('Pro: tabs Now · Changes · Connection', await page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="synt"] [data-kit-tab]')].map((b) => b.getAttribute('data-kit-tab')).join() === 'now,changes,connection'));
   step('Pro: no "More in Pro" line', await page.evaluate(() => !/More in Pro/.test(document.querySelector('.syn-page').textContent)));
@@ -320,7 +326,7 @@ try {
   await delay(300);
   step('Connection: the repository, the folder (~-relative), the token fact, Disconnect…', await page.evaluate(() => {
     const t = document.querySelector('[data-syn-panel="connection"]').textContent;
-    return /remote\.git · branch main/.test(t) && /~\/Knowledge · the folder cannot change while connected/.test(t)
+    return /\/remote · branch main/.test(t) && /~\/Knowledge · the folder cannot change while connected/.test(t)
       && /Saved on this computer\. GitHub does not tell The Curator when it expires\./.test(t) && /Disconnect…/.test(t);
   }), await page.evaluate(() => document.querySelector('[data-syn-panel="connection"]').textContent.replace(/\s+/g, ' ').slice(0, 400)));
   await shot('07-pro-connection-1440-dark');
@@ -363,7 +369,7 @@ try {
   await press('#btn-deletions-cancel');
   await delay(400);
   step('Cancel: nothing deleted on GitHub (the remote still has the pages)', /circuit-breaker\.md/.test(execFileSync('git', ['--git-dir', ws.remote, 'ls-tree', '-r', '--name-only', 'main'], { env: GENV }).toString()));
-  step('...the outcome says so, focus on Sync now', await page.evaluate(() => /Cancelled\. Nothing was changed/.test(document.getElementById('sync-outcome').textContent)) && (await active()).id === 'btn-sync-now');
+  step('...the outcome says so, focus on Sync now', await page.evaluate(() => /Cancelled\.\s*Nothing was changed/.test(document.getElementById('sync-outcome').textContent)) && (await active()).id === 'btn-sync-now');
   await setPro(true);
   await press('#synt-tab-now');
   await press('#btn-sync-now');
@@ -425,11 +431,11 @@ try {
   for (const t of ['now', 'changes', 'connection']) {
     await press('#synt-tab-' + t);
     await delay(300);
-    step('Pro 375 px ' + t + ': no sideways scroll', await noSideways());
+    step('Pro 375 px ' + t + ': no sideways scroll', await noSideways(), await widest());
     await fullShot('12-pro-' + t + '-375-dark');
   }
   await setPro(false);
-  step('Simple 375 px: no sideways scroll', await noSideways());
+  step('Simple 375 px: no sideways scroll', await noSideways(), await widest());
   await fullShot('13-simple-375-dark');
   await press('#btn-sync-now');
   await settled('a sync at 375');

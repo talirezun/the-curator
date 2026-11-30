@@ -229,6 +229,9 @@
    contrast ratchet, scripts/test-next-contrast-ratchet.js §4). */
 .syn-page { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
 .syn-head { min-width: 0; }
+/* A repository address or folder has no spaces to break at: it wraps
+   anywhere rather than pushing the column sideways at 375 px. */
+.syn-head .kit-op-status, .syn-page .kit-row-meta, .syn-page .kit-notice-text { overflow-wrap: anywhere; }
 .syn-alerts { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
 .syn-alerts:empty { display: none; }
 .syn-alert { min-width: 0; }

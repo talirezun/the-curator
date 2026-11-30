@@ -101,8 +101,11 @@ export function statusSentence({ status, remote, remoteLoading }, now) {
   let downWords;
   if (down !== null) {
     downWords = down === 0 ? 'nothing new on GitHub' : fmtCount(down) + ' on GitHub ' + (down === 1 ? 'is' : 'are') + ' not here yet';
+  } else if (!remote) {
+    // Not read yet: said as such, never as a failure (phase 5 e2e).
+    downWords = remoteLoading ? 'checking GitHub for changes' : 'GitHub not checked yet';
   } else {
-    downWords = remoteLoading ? 'checking GitHub for changes' : 'GitHub could not be checked for changes';
+    downWords = 'GitHub could not be checked for changes';
   }
   parts.push(upWords + '; ' + downWords + '.');
   return parts.join(' ');
@@ -128,7 +131,7 @@ export function downRow(remote, loading, now) {
   const checked = remote && ageOf(remote.checkedAt, now);
   let meta;
   if (down === null) {
-    if (!remote && loading) meta = 'Checking GitHub…';
+    if (!remote) meta = loading ? 'Checking GitHub…' : 'Not checked yet';
     else meta = 'Could not be checked' + (remote && typeof remote.remoteError === 'string' && remote.remoteError ? ': ' + remote.remoteError : '') + (checked ? ' · tried ' + checked : '');
   } else if (down === 0) {
     meta = 'Nothing new on GitHub' + (checked ? ' · checked ' + checked : '');

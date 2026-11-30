@@ -226,6 +226,19 @@ try {
     ok(after.body.down.files.every((f) => f.change === 'new' && /from-b/.test(f.path)), 'each incoming file with its change');
     ok(!/secrets\.json/.test(JSON.stringify(after.body)), 'an incoming credential-shaped name is not listed');
     ok(after.body.down.commits === 1, 'the incoming commit count');
+
+    // byDomain comes from the FULL incoming list, not the 20-path preview.
+    await mkdir(path.join(B.domains, 'lectures', 'wiki'), { recursive: true });
+    for (let i = 0; i < 24; i++) await writeFile(path.join(B.domains, 'lectures', 'wiki', `l${String(i).padStart(2, '0')}.md`), `# ${i}\n`);
+    sh(B.gitDir, B.domains, ['add', '-A']);
+    sh(B.gitDir, B.domains, ['commit', '-q', '-m', 'many from b']);
+    sh(B.gitDir, B.domains, ['push', '-q', 'origin', 'main']);
+    use(A);
+    syncTesting.invalidateRemoteCache();
+    const many = await get('/api/sync/remote-status');
+    ok(many.body.files.length === 20 && many.body.behindFiles === 28, 'remote-status: the preview stays 20 paths, the count 28 (unchanged contract)', `${many.body.files.length} / ${many.body.behindFiles}`);
+    ok(many.body.byDomain.lectures === 24 && many.body.byDomain.articles === 2 && many.body.byDomain.work === 1,
+      'byDomain counts all 27 counted files, beyond the 20-path preview (lectures 24)', JSON.stringify(many.body.byDomain));
   }
 
   // ═══════════════════════════════════════════════════════════════════════

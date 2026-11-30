@@ -160,7 +160,7 @@ const DELETE_OUT = { count: 7, pages: 7, direction: 'out', byDomain: [{ domain: 
 const FIXTURES = [
   ['the deletion question (out)', (st) => { st.deletionAsk = { kind: 'sync', details: DELETE_OUT, confirmed: [], outcome: {} }; }, /would delete 7 pages from your GitHub backup \(articles 5 · work 2\)/],
   ['the deletion question (in)', (st) => { st.deletionAsk = { kind: 'pull', details: { ...DELETE_OUT, direction: 'in' }, confirmed: [], outcome: {} }; }, /would delete 7 pages on this computer/],
-  ['a run error with its technical detail and catalogue code', (st) => { st.actionError = 'GitHub has changes this computer does not have. Press Sync now to bring them in first.'; st.actionErrorDetail = 'rejected: fetch first'; st.actionErrorCode = 'sync-failed'; }, /GitHub has changes this computer does not have\..*Technical detail \(for support\): rejected: fetch first/],
+  ['a run error with its technical detail and catalogue code', (st) => { st.actionError = 'GitHub has changes this computer does not have. Press Sync now to bring them in first.'; st.actionErrorDetail = 'rejected: fetch first'; st.actionErrorCode = 'sync-remote-ahead'; }, /GitHub has changes this computer does not have\..*Technical detail \(for support\): rejected: fetch first \(code: sync-remote-ahead\)/],
   ['a status read error with its detail', (st) => { st.statusError = 'Sync could not read the repository. Check the folder.'; st.statusErrorDetail = 'fatal: not a git repository'; }, /Sync could not read the repository\..*fatal: not a git repository/],
   ['a token error opens the token panel beside it', (st) => { st.actionError = 'GitHub refused the token. Paste a new one.'; st.actionErrorCode = 'sync-token-rejected'; }, /GitHub refused the token\..*Replace the GitHub token.*Check and save/],
   ['a Replace token form with its own error', (st) => { st.tokenForm = { ...st.tokenForm, open: true, error: 'GitHub did not accept that token. Nothing was changed.', detail: 'HTTP 401', code: null }; }, /GitHub did not accept that token\..*Technical detail \(for support\): HTTP 401/],
@@ -180,6 +180,12 @@ for (const [name, setup, re] of FIXTURES) {
   ok(faults.length === 0, name + ': nothing protected is Pro-only (pageParityFaults over the shown panels)', faults.join('\n'));
   ok(re.test(words(simpleShown)), name + ': its words are on screen in Simple', words(simpleShown).slice(0, 700));
   for (const t of ['changes', 'connection']) ok(re.test(words(proTabs[t])), name + ': ...and in Pro with the ' + t + ' tab selected', words(proTabs[t]).slice(0, 400));
+}
+{
+  // v3.99.2's rule, kept: only a code a person can look up in the published
+  // catalogue reaches the support line.
+  const off = columnFor((st) => { st.actionError = 'Could not connect.'; st.actionErrorDetail = 'x'; st.actionErrorCode = 'pull-would-overwrite'; }, false);
+  ok(!/code: pull-would-overwrite/.test(words(off)) && /Technical detail \(for support\): x/.test(words(off)), 'a code outside the catalogue is not shown on the support line');
 }
 {
   // The alerts are a sibling of the panels, never inside one.

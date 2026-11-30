@@ -344,7 +344,7 @@ have removed them on its next pull. Now:
 | The folder changes another way (an edited settings file, **Start fresh** on a damaged settings file, `--domains-path`, an older version) | **Sync now**, **Push only** and **Pull only** stop before sending or receiving anything: *"Your knowledge folder is not the one Sync backs up on this computer…"*, naming the folder Sync backs up |
 | Then you choose that folder again in Settings (or paste its path) | Accepted while Sync is connected: it is the way back. Any other folder is still refused |
 
-To move to another folder: open **Sync → Disconnect**, change the folder, then connect Sync again.
+To move to another folder: open **Sync › ··· › Disconnect…**, change the folder, then connect Sync again.
 Connecting shows what it would change before it changes anything. To keep syncing the folder you had,
 set it back in Settings: the message names it. The folder Sync backs up is recorded on this computer
 only, inside its sync history, exactly as written (a name ending in a space included); it is never
@@ -362,9 +362,24 @@ Once sync is set up, the habit is simple — one button, both directions:
 
 That's it. It pulls remote changes from GitHub first, then pushes your local changes — so both machines reconcile in one click.
 
-This is the Sync view once a repository is connected:
+### The Sync page
 
-![The Sync view on the demo workspace. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The sidebar lists DOMAINS BACKED UP: early-computing and night-sky. The main column reads WHERE IT ALL LIVES over the title Sync. A recessed monitor reads CONNECTED, REPO github.com/example/my-brain and LAST SYNCED today at a time. Under it the buttons Sync now (filled), Push only and Pull only, an amber chip '15 local changes not pushed' — the same 15 as the rail badge — and the line 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a sync.' Below, a row reads 'Shared Brain pushes are managed in Shared Brain. This tab only reports them.' with 'Not connected to any Shared Brain' and Open, and at the foot a 'Disconnect this repository' link.](images/curator-sync.png)
+The Sync page is one page with no sidebar. At the top: the word *Sync*, the title, and **one sentence** that says where your backup stands, for example:
+
+> Backed up to github.com/you/knowledge-backup. Last synced 2 hr ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet.
+
+Beside it are **Sync now** and a **···** menu with **Replace token…** and **Disconnect…**.
+
+| With Pro off (Simple) | With Pro on, it adds |
+|---|---|
+| **Up · this computer → GitHub**: how many files changed here since the last sync (and how many of those are already in commits that were never pushed) | A strip of five figures: Not on GitHub · In commits · Not here yet · Last synced · Domains |
+| **Down · GitHub → this computer**: how many files another computer sent to GitHub that are not here yet, and when GitHub was last checked. If GitHub could not be checked, the row says *could not be checked*, never 0 | Three tabs: **Now** (the rows on the left), **Changes** and **Connection** |
+| **Shared Brain**: a separate thing from this backup; the row reports its last push and opens it | **Changes**: **Push only** and **Pull only**; a **By domain** table (files going up and coming down, per domain); a **Files** table (path, the kind of change, the domain), with a filter and an **Up / Down** switch. The list shows the first 50 (**Show all** for the rest) and stops at 200 files; the counts are always complete |
+| Every question, error and outcome (see below), the list of what is **not** backed up, and the line that says the app cannot undo a sync | **Connection**: the repository, the folder this backup is bound to (it cannot change while Sync is connected), the token (*saved on this computer; GitHub does not tell The Curator when it expires*), **Replace token…** and **Disconnect…** |
+
+**Nothing that asks you something or tells you what happened is ever Pro-only.** The deletion question, every error with its technical detail, the Replace token panel after a token error, *Two sync histories over one folder*, *Waiting on another write*, the result of a run and the backup report appear in both modes, above the tabs, whichever tab is selected.
+
+The Down count is the app's last check of GitHub (the same one the Sync icon in the rail shows), so it says when it was taken. The Up count, the By domain table and the Files table are read from this computer only; nothing on the page sends anything until you press a button.
 
 ### Sync now (pull + push, the everyday button)
 
@@ -372,18 +387,22 @@ The **Sync now** button is what you use 95% of the time. It pulls anything new f
 
 A sync keeps running until it finishes when you leave the Sync page (since v3.89.2): the Sync icon in the rail spins while it runs, and the Sync page shows the result when you come back. Only one sync runs at a time — a second click while one runs starts nothing.
 
-### Advanced — one-way operations
+### Advanced — one-way operations (Pro)
 
-**Push only** and **Pull only** sit beside **Sync now**. Use them only when you're certain about direction:
+**Push only** and **Pull only** are on the **Changes** tab with Pro on. **Sync now** does both, and the deletion question still asks before either deletes anything. Use them only when you're certain about direction:
 
-- **Push only** — uploads your local changes to GitHub without pulling first. Use when you're sure no other machine has new changes.
+- **Push only** — uploads your local changes to GitHub without pulling first. Use when you're sure no other machine has new changes. If GitHub has changes this computer does not have, GitHub refuses the push and the page says so in full; press **Pull only** or **Sync now** first.
 - **Pull only** — downloads remote changes to this computer without pushing yours. Use when you're sure this computer has nothing new to share.
 
 For everyday use, prefer **Sync now**.
 
-> **Where these buttons sit has changed twice.** In v2.5.x the Sync tab had three coequal buttons labelled *Sync Up*, *Sync Down* and *Sync*. v2.6.0 renamed them to **Sync now** / **Push only** / **Pull only** and tucked the two one-way buttons into a collapsible **Advanced** section. Since the v3.9.0 cutover all three are inline, with **Sync now** as the primary, and the shell that had the Advanced section was deleted in v3.41.0. The underlying behaviour has never changed.
+> **Where these buttons sit has changed three times.** In v2.5.x the Sync tab had three coequal buttons labelled *Sync Up*, *Sync Down* and *Sync*. v2.6.0 renamed them to **Sync now** / **Push only** / **Pull only** and tucked the two one-way buttons into a collapsible **Advanced** section. From the v3.9.0 cutover all three were inline, with **Sync now** as the primary. Since the Sync page was rebuilt on the shared kit, **Sync now** is the page's one button in both modes and the two one-way buttons are on Pro's **Changes** tab. The underlying behaviour has never changed.
 
-> **There is no revert or discard control.** Every sync is a real git commit, so your history exists on disk — but listing or reverting individual commits from the app is not built, and the Sync view says so. To undo local changes before pushing, use git directly; [ai-health.md § How to actually undo a Health fix](ai-health.md#how-to-actually-undo-a-health-fix) has the exact commands, and they apply to any local change, not just Health fixes.
+> **There is no revert or discard control.** Every sync is a real git commit, so your history exists on disk — but listing or reverting individual commits from the app is not built, and the Sync page says so under every tab. To undo local changes before pushing, use git directly; [ai-health.md § How to actually undo a Health fix](ai-health.md#how-to-actually-undo-a-health-fix) has the exact commands, and they apply to any local change, not just Health fixes.
+
+![The Sync view on the demo workspace. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The sidebar lists DOMAINS BACKED UP: early-computing and night-sky. The main column reads WHERE IT ALL LIVES over the title Sync. A recessed monitor reads CONNECTED, REPO github.com/example/my-brain and LAST SYNCED today at a time. Under it the buttons Sync now (filled), Push only and Pull only, an amber chip '15 local changes not pushed' — the same 15 as the rail badge — and the line 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a sync.' Below, a row reads 'Shared Brain pushes are managed in Shared Brain. This tab only reports them.' with 'Not connected to any Shared Brain' and Open, and at the foot a 'Disconnect this repository' link.](images/curator-sync.png)
+
+*This picture predates the rebuilt Sync page: it still shows the old sidebar of domain names and the status card. A new screenshot comes with the next set taken from the synthetic demo workspace.*
 
 ---
 
@@ -404,7 +423,7 @@ It checks both directions: **push** (what your GitHub backup would lose) and **p
 
 The question reads, for example: "This sync would delete 41 pages from your GitHub backup (articles 38 · research 3)." with three buttons:
 
-- **Cancel** changes nothing. Your pages and your GitHub backup stay exactly as they are. When the question was about pages on **this computer** (another computer removed them from GitHub, and you want them kept), every later sync asks again until GitHub has them back. To put them back: **Disconnect this repository**, then connect to the same repository again and choose **Merge — keep both**, then press **Sync now**, which sends them up without asking. The Sync page says so after Cancel.
+- **Cancel** changes nothing. Your pages and your GitHub backup stay exactly as they are. When the question was about pages on **this computer** (another computer removed them from GitHub, and you want them kept), every later sync asks again until GitHub has them back. To put them back: choose **Disconnect…** in the **···** menu, then connect to the same repository again and choose **Merge — keep both**, then press **Sync now**, which sends them up without asking. The Sync page says so after Cancel.
 - **Show the pages** lists the files that would be deleted, so you can tell a clean-up you meant from a loss.
 - **Delete them** carries out the sync, deleting exactly that list. If the list has changed since you looked (another page went, or a page's content changed), Sync asks again instead of acting on the old answer.
 
@@ -430,12 +449,12 @@ Since v3.99.2 you can give Sync a new GitHub token **without disconnecting**. Yo
 |---|---|
 | The token expired, or you deleted or revoked it on GitHub | Sync stops with *"GitHub rejected the token saved for Sync…"*, and the **Replace the GitHub token** panel opens right under the message. If the run finished while you were on another page, the notice says *"…then open Sync and use Replace token."*, and when the background check finds it, the Sync icon's tooltip says the same |
 | The token is valid but cannot write to the repository | Sync stops with *"GitHub rejected the token. For a fine-grained token, make sure it has "Contents: Read and write"…"*, and the panel opens under it |
-| You want to renew a token before it expires, or switch between a classic and a fine-grained token | Nothing is wrong yet: press the small **Replace token** button under the Sync buttons |
+| You want to renew a token before it expires, or switch between a classic and a fine-grained token | Nothing is wrong yet: choose **Replace token…** in the Sync page's **···** menu (with Pro on, also on the **Connection** tab) |
 
 **How**
 
 1. Create the new token on GitHub exactly as in [Step 4](#step-4--create-and-enter-a-personal-access-token): **Contents: Read and write** on this repository (fine-grained), or the **`repo`** scope (classic).
-2. On the **Sync** page, paste it into **New personal access token** (the panel is already open if Sync just refused the old token; otherwise press **Replace token**).
+2. On the **Sync** page, paste it into **New personal access token** (the panel is already open if Sync just refused the old token; otherwise choose **Replace token…** in the **···** menu).
 3. Press **Check and save**. While it checks, the button reads *Checking with GitHub…*.
 
 **What Check and save does**
@@ -463,7 +482,7 @@ Every refusal says what to do, and all but one (*"…could save it in only one o
 | *"The Curator couldn't reach GitHub to check the new token…"* | No connection to GitHub (no network, the name could not be looked up, the connection was refused or timed out). Check the internet and try again |
 | *"The new token couldn't be checked…"* | The check failed for another reason. The Technical detail line under it is for support |
 | *"The new token works, but The Curator couldn't save it…"* | GitHub accepted it, but writing it to this computer failed. Try again |
-| *"The Curator couldn't read which repository Sync uses…"* | Sync's own settings file is unreadable. This is the one case where you need **Disconnect this repository** and **Connect** again with the new token (your wiki files stay as they are) |
+| *"The Curator couldn't read which repository Sync uses…"* | Sync's own settings file is unreadable. This is the one case where you need **Disconnect…** (in the **···** menu) and **Connect** again with the new token (your wiki files stay as they are) |
 | *"The new token works, but The Curator could save it in only one of the two places…"* | The settings file could not be written AND putting the sync history's address back failed, so the two places may disagree and Sync may fail until they match. Use Replace token again with the same new token; if that fails too, send the Technical detail line to support |
 | *"Sync is not connected on this computer…"* | There is no Sync connection yet. Connect one first |
 
@@ -638,7 +657,7 @@ sending this folder up on top of it would throw that wiki away.
 
 ### "This sync would delete N pages" (or "...on this computer that are no longer in your GitHub backup")
 
-*(Since v4.2.1.)* Sync stopped before changing anything because it would delete a lot: more than 5 files, a whole domain, or at least 3 files that are over 10% of what it tracks. Open **Sync**, choose **Show the pages**, and read the list. If you removed those pages on purpose, press **Delete them**. If you did not, press **Cancel**: check that the knowledge folder is the right one and fully present (a drive plugged in, a cloud folder finished downloading), then sync again. If the pages are on this computer and another computer removed them from GitHub, press **Cancel**, then **Disconnect this repository** and connect again with **Merge — keep both** to put them back on GitHub. See [When Sync asks before deleting](#when-sync-asks-before-deleting).
+*(Since v4.2.1.)* Sync stopped before changing anything because it would delete a lot: more than 5 files, a whole domain, or at least 3 files that are over 10% of what it tracks. Open **Sync**, choose **Show the pages**, and read the list. If you removed those pages on purpose, press **Delete them**. If you did not, press **Cancel**: check that the knowledge folder is the right one and fully present (a drive plugged in, a cloud folder finished downloading), then sync again. If the pages are on this computer and another computer removed them from GitHub, press **Cancel**, then **Disconnect…** in the **···** menu and connect again with **Merge — keep both** to put them back on GitHub. See [When Sync asks before deleting](#when-sync-asks-before-deleting).
 
 ### "Pulling would overwrite N files in your domains folder"
 

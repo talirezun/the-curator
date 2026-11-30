@@ -54,6 +54,8 @@ section('§1 the ONE status sentence');
   const failed = M.statusSentence({ status, remote: { configured: true, remoteChecked: false, behindFiles: null } }, NOW);
   ok(/GitHub could not be checked for changes\.$/.test(failed) && !/\b0 on GitHub/.test(failed), 'a failed remote check is said, never 0 (P5-D6)', failed);
   ok(/checking GitHub for changes\.$/.test(M.statusSentence({ status, remote: null, remoteLoading: true }, NOW)), 'a check still running says so');
+  ok(/; GitHub not checked yet\.$/.test(M.statusSentence({ status, remote: null, remoteLoading: false }, NOW)), 'no reading yet is "not checked yet", never a failure (e2e: right after connecting)');
+  ok(M.downRow(null, false, NOW).meta === 'Not checked yet' && M.downRow(null, false, NOW).status.kind === 'unknown', 'the Down row says the same');
   ok(/No sync recorded yet on this computer\./.test(M.statusSentence({ status: { ...status, lastSync: null }, remote }, NOW)), 'no recorded sync: "No sync recorded yet", never "never"');
   ok(M.repoShown('git@github.com:you/k.git') === 'github.com/you/k' && M.repoShown('https://github.com/a/b.git') === 'github.com/a/b', 'the repository shown without scheme or .git');
 }

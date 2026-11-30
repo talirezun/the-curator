@@ -2787,7 +2787,7 @@ Before a Health action writes, `src/brain/health-undo.js` copies every file it w
 
 ## Personal Sync endpoints (`/api/sync`)
 
-Mounted at `/api/sync/` (`src/routes/sync.js`). Eleven routes, and **that is the whole
+Mounted at `/api/sync/` (`src/routes/sync.js`). Twelve routes, and **that is the whole
 surface** — there is deliberately no revert, discard or history endpoint. Every mutating
 route sits behind `guardConcurrent`, so a wiki write in flight yields a `409`
 `conflictResponse` rather than letting a git command race it.
@@ -2797,6 +2797,7 @@ route sits behind `guardConcurrent`, so a wiki write in flight yields a `409`
 | `GET /status` | no | no |
 | `GET /remote-status` | no | no (network; 5-minute server-side TTL cache) |
 | `GET /backup-report` | no | no (local; walks the folder, so it is not part of `/status`) |
+| `GET /pending` (phase 5) | no | no (local git reads only; never fetches) |
 | `POST /preflight` | yes | **no — measures only** |
 | `POST /setup` | yes | depends on `mode`; see below |
 | `POST /push` | yes | commits + pushes |
@@ -2833,6 +2834,13 @@ answered with git's own text, home path and all. `GET /remote-status` is polled 
 background, so it carries `remoteError` (the sentence) and `remoteErrorCode`, and never
 a `detail`.
 
+`GET /remote-status` answers `{configured, remoteChecked, behindFiles, behindCommits,
+files, checkedAt, remoteError, remoteErrorCode, byDomain, cached}`: `files` is the first 20
+incoming paths; **`byDomain`** (phase 5, additive) counts the incoming files per top folder
+from the FULL list, not the preview (read with `-z`, so a folder name git would quote is
+counted under its own name; credential-shaped names are not counted). A failed check is
+`behindFiles: null` and `byDomain: {}` — never 0.
+
 ### GET /api/sync/status
 
 Cheap enough to sit on the 60-second badge path: a handful of local `git` calls
@@ -2847,7 +2855,9 @@ Cheap enough to sit on the 60-second badge path: a handful of local `git` calls
   "lastSync": "2026-08-31T12:02:11.000Z",
   "repoUrl": "https://github.com/you/your-brain.git",
   "splitSyncRepo": false,
-  "adoptedSyncRepo": false
+  "adoptedSyncRepo": false,
+  "workTree": "/Users/you/Knowledge",
+  "workTreeShown": "~/Knowledge"
 }
 ```
 
@@ -2884,8 +2894,63 @@ field above them keeps its name, type and meaning.
   instead, because silently switching a working install onto a different repository
   would orphan its commits.
 
+**`workTree` and `workTreeShown` are new with the Sync page on the kit (phase 5)** and
+additive, appended after every earlier field. `workTree` is the folder this backup is
+bound to, exactly as recorded in the sync repository's own git config
+(`curator.workTree`, read with `--local`); `workTreeShown` is the same path with the home
+folder written `~`, for the screen (the Sync page's Pro **Connection** tab). Both are
+`null` when nothing is recorded yet (an install connected before v4.1.2 until its next
+sync, or a connection that has never synced) or the record cannot be read; never a guess.
+
 The **path** of an adopted git dir is not returned here. It is returned exactly once, by
 `POST /setup`'s adopt branch.
+
+### GET /api/sync/pending
+
+**Phase 5 (the Sync page's Pro Changes tab).** What the next sync sends (`up`) and
+brings in (`down`), by domain and by file. LOCAL and read-only: git reads only, argv-only
+through `git()` (`diff`, `ls-files`, `rev-parse`, `rev-list`, `merge-base`), never a
+fetch and never a write — it does not touch the work tree, a ref, the index or the
+repository config. Not connected: **`409 {error, code: "sync-not-configured"}`**; a
+failure: `500 {error, detail?, code?}` like every route here.
+
+```json
+{
+  "configured": true,
+  "cap": 200,
+  "up": {
+    "total": 22,
+    "byDomain": { "articles": 14, "work": 6, "lectures": 2 },
+    "files": [{ "path": "articles/wiki/concepts/retry-storm.md", "change": "changed", "committed": false, "domain": "articles" }],
+    "truncated": false
+  },
+  "down": {
+    "total": 3, "commits": 1,
+    "byDomain": { "work": 3 },
+    "files": [{ "path": "work/wiki/concepts/from-studio.md", "change": "new", "domain": "work" }],
+    "truncated": false
+  },
+  "heldBack": 0
+}
+```
+
+- `up` — `GET /status`'s three sets (uncommitted files, untracked files one by one, and the
+  files of commits `origin/main` does not have, or every tracked file before the first
+  push), each with its `change` (`new` · `changed` · `deleted` · `renamed`; a rename names
+  its new path, as `--name-only` does) and `committed` (`true` for a file only in a commit
+  not yet pushed). `up.total` equals `changesCount` minus what is held back.
+- `down` — `HEAD..origin/main` **as last fetched**: this route never fetches, so it is
+  current after `GET /remote-status` (or a push or pull) has updated `origin/main`.
+  `down.total` is `null`, never 0, when there is no `origin/main` to compare with yet.
+- `domain` — the path's top folder (a domain); `""` for a file at the top of the knowledge
+  folder. Every path is relative to the knowledge folder; one that is absolute, has an
+  empty, `.` or `..` segment, or resolves outside the folder is dropped.
+- **The hygiene filter.** A credential-shaped name (`isCredentialPath`, the staging guard's
+  own test) and an Obsidian plugin settings file that holds a key are never listed and
+  never counted; `heldBack` is how many there were — a number, never a name.
+- **The cap.** Each `files` list holds at most `cap` (200) entries, in path order;
+  `truncated` is `true` when there were more, and `total` and `byDomain` are always the
+  true counts.
 
 ### GET /api/sync/backup-report
 

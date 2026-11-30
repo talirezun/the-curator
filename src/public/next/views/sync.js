@@ -189,6 +189,8 @@ function freshState() {
     // run settles the focus returns to the button of the action it answered
     // (audit m4: it was left on the page body).
     focusAfterConfirm: null,
+    // Phase 5: the run button a press started a run from (see onAction).
+    focusAfterRun: null,
     statusErrorDetail: null,
     statusErrorCode: null,
     // Replace token (2026-11-19). `token` holds keystrokes only until the
@@ -552,6 +554,13 @@ function onSyncRunChanged(mountToken) {
     // button is Sync now (phase 5: never body).
     const btn = btnId && lost ? (document.getElementById(btnId) || document.getElementById('btn-sync-now')) : null;
     if (btn && typeof btn.focus === 'function') { try { btn.focus(); } catch { /* not focusable */ } }
+  }
+  if (!run && state.focusAfterRun) {
+    const id = state.focusAfterRun;
+    state.focusAfterRun = null;
+    let lost = false;
+    try { lost = !document.activeElement || document.activeElement === document.body; } catch { lost = false; }
+    if (lost) focusFirst([id, 'btn-sync-now']);
   }
   if (!run && wasActing && SYNC_RUN_KINDS.indexOf(wasActing) !== -1) {
     Promise.all([loadStatus(mountToken), loadDomains(mountToken), loadBackup(mountToken)])
@@ -1636,7 +1645,11 @@ async function onReplaceToken(token) {
     await loadStatus(token);
     if (!isCurrentMount(token)) return;
     render(token);
+    // The form and its button went with the success: focus to "···" (never body).
+    const a = safeActive();
+    if (!a || a === document.body) focusFirst(['sync-more', 'btn-sync-now']);
     await refreshSyncRemoteBadge();
+    refreshExtras(token);
     return;
   }
   state.tokenForm.submitting = false;
@@ -1805,6 +1818,9 @@ async function runSetup(mode, confirmOverwrite, token) {
     await Promise.all([loadStatus(token), loadDomains(token), loadBackup(token)]);
     if (!isCurrentMount(token)) return;
     state.setupForm = freshState().setupForm;
+    // The Down count and the lists belong to the connection just made
+    // (phase 5): read them now, or the Down row would have nothing to say.
+    refreshExtras(token);
   } catch (err) {
     if (!isCurrentMount(token)) return;
     state.setupForm.decision = null;
@@ -1840,6 +1856,9 @@ async function onAction(kind, token, opts) {
   // running at the same time" — what the owner read as "cancelled").
   if (currentSyncRun()) return;
   state.acting = kind;
+  // The button pressed is disabled while the run goes, so the browser drops
+  // its focus to the body; the settle puts it back (phase 5, never body).
+  if (!state.focusAfterConfirm) state.focusAfterRun = kind === 'push' ? 'btn-sync-push' : kind === 'pull' ? 'btn-sync-pull' : 'btn-sync-now';
   state.actionMessage = null;
   state.actionError = null;
   render(token);
