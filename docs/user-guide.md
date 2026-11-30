@@ -4354,11 +4354,17 @@ shown under the tab strip, above the panel, so no tab can hide one.
 
 ### Shared Brain
 
-This domain's cohorts, with their **Push**, **Pull** and **Synthesize** controls — or, on a
-`shared-*` mirror, one read-only strip naming the cohort that produced it. Joining a cohort starts
-here too (in Simple, **··· › Join a Shared Brain…** while the domain is in none). The switch that
-turns Shared Brain on for the whole install stays on the Shared Brain page. See
-[§15b](#15b-shared-brain).
+*(Rebuilt on the shared kit in v4.7.0.)* The brains this domain contributes to: the brain's name,
+your role, *N to send*, the repository and one sentence about where things stand; on a new brain a
+**Next steps** checklist (Send · Invite · Run a synthesis · Get updates, ✓ as each is done); then one
+row per task — **What leaves this computer**, **Send your contributions** (with a typical price
+range), **Run synthesis** for an admin, **Get the group’s updates**, **Skipped pages**, **Access
+token**, **Leave this Shared Brain…** — each with one button, its confirm and its outcome under it, in
+both layouts. Pro adds six figures, the **Members** table and the **Admin** card (Run synthesis,
+Invite token, Rotate admin token…). In a domain in none, **··· › Join a Shared Brain…** and **Start
+a new Shared Brain…** open the wizard over the page with this domain ticked, and turn Shared Brain on
+in the same press when it is off. See [§15b](#15b-shared-brain) and the
+[Shared Brain user guide](shared-brain-user-guide.md#the-domains-shared-brain-tab-v470).
 
 ### Files
 
@@ -6851,7 +6857,7 @@ Two completely different concepts that beginners often confuse. Get this right a
 
 ### Getting started
 
-**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (v4.4.0 — Simple draws it once the domain is in a cohort, and **··· › Join a Shared Brain…** starts a join; Pro always draws it). The full view is one press from that tab's own door (**Open Shared Brain**), and it is still where you enable the feature, join a cohort or set one up. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.) On a fresh install the view says *"Shared Brain is off on this install"* — click **Enable Shared Brain (beta)**.
+**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (Simple draws it once the domain is in a brain; Pro always draws it). To join or start one, press **··· › Join a Shared Brain…** or **Start a new Shared Brain…** on the domain's page *(v4.7.0)*: the wizard opens over the page with this domain already ticked, and on a fresh install the same press turns Shared Brain on first. The full Shared Brain page, with its **Enable Shared Brain (beta)** button and the two cards below, is still there — in Pro, the tab's **Open the Shared Brain page**. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.)
 
 Turning it on connects you to nothing. It only unlocks the view; nothing leaves your machine until you configure a brain and push a domain to it. Once enabled you choose your path:
 
@@ -6866,7 +6872,7 @@ Turning it on connects you to nothing. It only unlocks the view; nothing leaves 
 
 > **v3.6.1 — invite tokens are GitHub-only, and a non-GitHub one is now refused at step 1.** Joining a Shared Brain works by accepting an invitation to a GitHub repository and creating a Personal Access Token, so only a GitHub-backed brain can issue an invite. A token describing any other storage backend is rejected on paste, with an explanation — previously it was accepted and you were walked all the way to the final step, **creating a real PAT on github.com along the way**, before saving failed with an internal message that read like the app was broken. (The non-GitHub backends still exist for cohort simulation; they are configured directly, not via an invite.)
 
-Each brain you join or create then appears as a card **in the Shared Brain view**, with **Push contributions** and **Pull updates** buttons and at-a-glance state: how many pages are ready to push, when the collective was last synthesised, any pages skipped after repeated failures (with a one-click **Retry these pages on next push**), and a "read-only member" pill for Pull-only memberships (a PAT with Contents: Read only). An **Advanced** area on each card holds the admin tools — rotate the admin token, run synthesis, revoke a contributor — and **Leave**. An admin token is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin token goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, synthesis or token replace is still running.
+Each brain you join or create then appears on the **Shared Brain tab** of each domain it draws on *(v4.7.0)*: one sentence about where it stands, a **Next steps** checklist while a new brain has steps open (an admin: Send · Invite your group · Run a synthesis · Get updates; a member: Send · Get updates), and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Run synthesis** its price for each pair of conflicting facts. An admin runs synthesis in Simple too; rotating the admin token, removing a member and the invite token's details are in Pro, and everything they say shows in both layouts. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. The full Shared Brain page still shows each brain as a card. An admin token is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin token goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, synthesis or token replace is still running.
 
 **When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, press the small **Replace token** button: on a domain you contribute from, it is beside **Check now** in the **Access token** row of the domain's **Shared Brain** section; on the brain's `shared-…` mirror domain (the only card a read-only member with no domain of their own has), beside **Pull updates**; in **Open Shared Brain**, under **Check now** on the brain's card. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin token. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-token).
 
