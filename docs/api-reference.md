@@ -3214,7 +3214,7 @@ been measured against GitHub.
 
 ## My Curator MCP endpoints (`/api/mcp`)
 
-These back **Settings → MCP bridge**. The routes in this table inspect the bridge and the Claude
+These back **Settings › Agents**. The routes in this table inspect the bridge and the Claude
 Desktop config; **none of them writes another application's file**, with one exception that lives in
 its own section below — the [one-click install routes](#one-click-install-routes-apimcpinstall-v3850),
 which add, update or remove only the `my-curator` entry. `CLAUDE_CONFIG_PATH` is a module constant in
@@ -3257,13 +3257,13 @@ that setter, so its own resolution is unchanged. See
 | `GET /api/mcp/config` *(`bridge_processes`, v3.64.0; reshaped v3.88.0)* | `bridge_processes: {checked, reason, running, stale, codeChangedAt, serverPath, current, bridges}` and `bridge_stale_remedy` (unchanged). A **read-only** reading from `ps` over a fixed argv with no shell (Windows: PowerShell `Get-CimInstance`; both unmeasured on real machines). **`checked: false` means the reading was not taken** and carries `reason`; it must never be rendered as "no stale bridge". **v3.88.0: `stale` keeps its shape (`[{pid, startedAt, ageMs}]`) but now lists ONLY bridges whose tool list is proven different** (`tools: "different"`); it used to list every bridge started before the files' mtime. `current` is `{version, toolsHash, toolCount}`. Each `bridges[]` entry: `{pid, startedAt, ageMs, app:{id, label, via, checked, bundle?}, client, version, toolsHash, tools, olderThanCode, notice, remedy}`. `app.id` is a harness id or `null`; `via` is `"app"`, `"cli"` or `"self-test"`; `checked:false` gives label "an app". `tools` is `"same"`, `"different"` or `"unknown"` (a bridge started before v3.88.0 has no hash), decided from the tool-list hash, never mtimes. `notice` is decided by the backend: `"warn"` (different), `"soft"` (unknown and started before the code changed), `"quiet"` (same tools, other version), `"none"`. `remedy` (from `staleRemedyFor`) names the quit step — macOS "Quit {App} (⌘Q — closing the window is not enough) and reopen it." (Claude Desktop adds that this ends Claude Code sessions in its Code tab); a CLI parent gets "End that Claude Code session…"; it is `null` for `quiet` and `none`. Each bridge writes `pid`, `version` and `toolsHash` on its content-free session line. |
 | `GET /api/mcp/config` *(three additive fields, v3.30.0)* | `mcp_launch_style` (`'node-script'` in a source install, `'launcher-script'` in a packaged app), `launcher_path` and `launcher_exists`. They let the app tell whether the live Claude Desktop entry is its own flavour — a source install and a packaged app write structurally different entries, not merely different paths. |
 | `POST /api/mcp/reveal-config` | Opens `claude_desktop_config.json` in Finder (or its parent directory when the file does not exist yet). macOS only; uses `execFile('open', …)` with no shell. Returns `{ok, revealed}`, or **500** `{ok: false, error}` if `open` fails — the one endpoint here that does use a non-200. |
-| `GET /api/mcp/usage` *(v3.60.0)* | Backs **Settings → MCP bridge → The tool map**. Reads the local, content-free call log at `getMcpUsageLogPath()` (`<user-data>/.mcp-usage.jsonl`, never under `domains/`) and returns per-tool aggregates plus two session-level readings. Cheap by construction — the log is capped at ~1 MB before it rotates, so a full parse on every call stays inexpensive; the route additionally caches its result by the log file's mtime + size. See the response shape below. |
+| `GET /api/mcp/usage` *(v3.60.0)* | Backs **Settings › Agents › The tool map** (Pro). Reads the local, content-free call log at `getMcpUsageLogPath()` (`<user-data>/.mcp-usage.jsonl`, never under `domains/`) and returns per-tool aggregates plus two session-level readings. Cheap by construction — the log is capped at ~1 MB before it rotates, so a full parse on every call stays inexpensive; the route additionally caches its result by the log file's mtime + size. See the response shape below. |
 
 | `POST /api/mcp/exercise` *(v3.61.0)* | Backs the **Test all N tools** button on the tool map. Runs `exerciseAllTools()` (`src/brain/mcp-exercise.js`): seeds a throwaway fixture domain under an OS temp dir, starts `mcp/server.js` through the SAME launch-line builder `POST /self-test` uses, calls every tool in `mcp/tools/catalogue.js` once in a fixed order with deterministic arguments, and removes the fixture in `finally`. The child is pinned to the fixture (`--domains-path` for reads, `CURATOR_TEST_DOMAINS_DIR` for writes), so the user's `domains/` is neither read nor written; provider and GitHub credentials are stripped from its environment. Lines land in the **real** `getMcpUsageLogPath()` with `via: "self-test"`. No tool is driven on an arm that makes an LLM or network call, so a run costs nothing and needs no key. **At most one run at a time** — a concurrent request is refused `409 {ok:false, reason:"busy"}` — and a 60 s route wall clock over the driver's own 50 s answers `504 {reason:"timeout"}`. Guarded by the global cross-origin middleware like every mutating route. |
 
 ### One-click install routes (`/api/mcp/install`, v3.85.0; Windows Claude Desktop, v3.86.0)
 
-Back **Settings › MCP bridge › ① Agent harnesses** (the page was five blocks before v3.88.0; the section was *Connect your agent apps*, then *Your AI apps*, before v4.2.0). They add, update or remove the `my-curator`
+Back **Settings › Agents › Agent harnesses** (Pro; the tab was *MCP bridge* before v4.6.0, the page was five blocks before v3.88.0, and the section was *Connect your agent apps*, then *Your AI apps*, before v4.2.0). They add, update or remove the `my-curator`
 entry in a tool's own user-level MCP file, and nothing else (the rule is in
 [decisions-app.md](dev/decisions-app.md#security-credentials-and-user-data-paths)). Install-capable
 tools: `claude-desktop`, `cursor`, `antigravity` — the fixed allow-list; every other tool is
@@ -3739,7 +3739,7 @@ at 500 chars) when it sent one.
 
 ## Setup check (`/api/setup`) *(v3.77.0)*
 
-Backs **Context → project → step 5 · Setup** and **Settings → MCP bridge → Agent harnesses**. The
+Backs **Projects › Agents** and **Settings › Agents › Agent harnesses**. The
 GETs read this machine's agent-tool config files (only whether each names `my-curator`, plus our
 own entry's command and `--domains-path` — never file text, another server's name or an `env`
 value), the project's repository folder (its `.curator-project`, instruction files, and read-only
@@ -6728,7 +6728,7 @@ not a failure of this endpoint. Every message names the token's *source*, never 
 |---|---|
 | `invalid_remote` | `remote` did not parse as `owner/repo` or a recognised GitHub URL |
 | `invalid_ref` | `ref` was sent but is not a string this app will put in a URL |
-| `no_token` | No read-only token is saved in Settings → Knowledge base — nothing to test with |
+| `no_token` | No read-only token is saved in Settings › Knowledge folder — nothing to test with |
 
 ⚠️ **This is the only HTTP path a GitHub token value ever arrives on** (the `PUT` above) — every
 other response about it (this GET, the Context view's own reads) carries presence and `last4` only,

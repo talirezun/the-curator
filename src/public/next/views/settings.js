@@ -141,7 +141,7 @@ import {
   isAnyWriteBusy, getDomainWriteLabel, onWriteGateChange,
   preserveMainScroll, resetMainScroll, revealInMain,
   currentFontScale, fontScaleOptions, setFontScale,
-  consumeSettingsSection, refreshSyncBadge,
+  consumeSettingsSection, refreshSyncBadge, onKeptDataDrop,
   // Phase 2: the MCP bridge's notice opens Projects › Agents.
   navigate,
 } from '../app.js';
@@ -843,8 +843,9 @@ function classifyFallback(fallback) {
     // SUBSTANCE is still correct, and more so than before cutover: /next
     // now installs the update end to end against the same routes rather
     // than telling the user to go and do it in the shipping app.
-    action: 'Check for updates in General — or the Updates button in the sidebar — to pull a ' +
-      'Curator release whose default model is live again.',
+    // v4.6.0 final round 2: Settings has no sidebar, so no "Updates button
+    // in the sidebar" either — General's Check for updates is the one door.
+    action: 'Check for updates in General to pull a Curator release whose default model is live again.',
   };
 }
 
@@ -1238,6 +1239,68 @@ function freshState() {
 
 let state = freshState();
 
+// ── THE LAST READ, KEPT ACROSS A VISIT (v4.6.0 final round 2) ────────────
+// The re-audit measured Settings painting an empty tab on every warm return
+// (e2e-navigation G4 at 375: 1/9–6/9 of the content points in the first
+// frame), because onEnter starts from freshState() and every reading arrived
+// after the paint — and a short first paint also lost the kept scroll at the
+// bottom. The other places keep their last read since v4.5.1 (sync.js
+// `lastRead`, memory.js `lastIndex`); Settings now does the same: the last
+// good READINGS (version, config, keys, trash, the agents' readings, the
+// scan limits, the token status, the folder's domains) are kept at module
+// level, painted in the next mount's first frame, and every one is read
+// again in the background (`state.staleReads`, read by sectionLoaderFor).
+// Only READINGS are kept — never a typed key, a form, a confirm, a plan or
+// an outcome: freshState() still starts every mount. A failed re-read keeps
+// the last good reading on screen with its error. A knowledge-folder switch
+// drops the kept read (app.js dropKeptData), and a mount that saw one keeps
+// nothing at its teardown, so the next visit reads the new folder cold.
+let keptRead = null;
+let keptDroppedThisMount = false;
+onKeptDataDrop(() => { keptRead = null; keptDroppedThisMount = true; });
+
+/** The readings a fresh mount may paint before they are read again. */
+export const KEPT_READINGS = ['version', 'config', 'keys', 'trash', 'mcp', 'defaultDomainInfo', 'mcpUsage', 'mcpUsageSig', 'aiHealth', 'ghToken', 'vaultDomains'];
+
+/** A copy of the readings in `st`; a reading `st` does not hold (null — not
+ *  read yet, or its read failed) keeps the one in `prev`. PURE. */
+export function snapshotSettingsReadings(st, prev) {
+  const out = {};
+  for (const k of KEPT_READINGS) {
+    const v = st ? st[k] : null;
+    out[k] = v !== null && v !== undefined ? v : (prev && prev[k] !== undefined ? prev[k] : null);
+  }
+  const sm = st && st.setupMachine && st.setupMachine.data;
+  out.setupMachineData = sm || (prev ? prev.setupMachineData || null : null);
+  const is = st && st.mcpInstall && st.mcpInstall.status && st.mcpInstall.status.data;
+  out.installStatusData = is || (prev ? prev.installStatusData || null : null);
+  return out;
+}
+
+/** Paint a kept read into a fresh mount's state (PURE over `st`). Every
+ *  seeded reading is marked stale, so its loader runs again. Returns `st`. */
+export function seedSettingsFromKept(st, read) {
+  st.staleReads = new Set();
+  if (!read) return st;
+  for (const k of KEPT_READINGS) {
+    if (read[k] === null || read[k] === undefined) continue;
+    st[k] = read[k];
+    st.staleReads.add(k);
+  }
+  if (st.aiHealth && typeof st.aiHealth === 'object') {
+    st.costCeilingInput = String(st.aiHealth.costCeilingTokens);
+    st.maxPairsInput = String(st.aiHealth.semanticDupeMaxPairs);
+  }
+  if (read.setupMachineData) st.setupMachine = { data: read.setupMachineData, error: null, loading: false };
+  if (read.installStatusData && st.mcpInstall) st.mcpInstall.status = { data: read.installStatusData, error: null, loading: false };
+  return st;
+}
+
+/** A reading was read again (or its re-read failed): it is no longer stale. */
+function markRead(key) {
+  if (state && state.staleReads) state.staleReads.delete(key);
+}
+
 // Same discipline as chat.js/domains.js/sync.js — see the file-header
 // comment above. Read fresh inside a handler invoked SYNCHRONOUSLY by a
 // real click (safe: nothing can re-mount between the click firing and
@@ -1350,6 +1413,10 @@ registerView('settings', {
   noSidebar: true,
   onEnter(mountToken) {
     state = freshState();
+    // The last read, painted at once and read again (see `keptRead`).
+    // `typeof`: scripts/test-github-read-token.js lifts onEnter into a sandbox.
+    if (typeof seedSettingsFromKept === 'function') seedSettingsFromKept(state, typeof keptRead === 'undefined' ? null : keptRead);
+    if (typeof keptDroppedThisMount !== 'undefined') keptDroppedThisMount = false;
     myMountToken = mountToken;
     // `typeof`: scripts/test-github-read-token.js lifts onEnter into a sandbox.
     if (typeof lastUpdateCheck !== 'undefined' && lastUpdateCheck && lastUpdateCheck.check) state.updateCheck = lastUpdateCheck.check;
@@ -1422,6 +1489,9 @@ registerView('settings', {
     if (state.section === 'providers') ensureSectionData('health', mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));
 
     return () => {
+      // Keep this visit's readings for the next one (see `keptRead`) —
+      // unless the knowledge folder changed while it was open.
+      if (typeof snapshotSettingsReadings === 'function' && !keptDroppedThisMount) keptRead = snapshotSettingsReadings(state, keptRead);
       // MEDIUM-2 fix: don't let a typed-but-unsaved provider key sit in
       // state after the user leaves this view — same reasoning as sync.js's
       // L2 fix for its own PAT field's teardown. `onEnter` above already
@@ -1554,12 +1624,15 @@ function installUpdateStyle() {
  * neither can render a value the other has already moved past.
  */
 function sectionLoaderFor(section) {
-  if (section === 'providers') return state.keys === null ? loadKeys : null;
-  if (section === 'mcp') return state.mcp === null ? loadMcp : null;
-  if (section === 'health') return state.aiHealth === null ? loadAiHealth : null;
-  if (section === 'storage') return state.config === null ? loadConfig : null;
-  if (section === 'general') return state.config === null ? loadConfig : null;
-  if (section === 'trash') return state.trash === null ? loadTrash : null;
+  // A reading painted from the last visit (`keptRead`) is stale until it is
+  // read again: its loader still runs, in the background.
+  const need = (k) => state[k] === null || !!(state.staleReads && state.staleReads.has(k));
+  if (section === 'providers') return need('keys') ? loadKeys : null;
+  if (section === 'mcp') return need('mcp') ? loadMcp : null;
+  if (section === 'health') return need('aiHealth') ? loadAiHealth : null;
+  if (section === 'storage') return need('config') ? loadConfig : null;
+  if (section === 'general') return need('config') ? loadConfig : null;
+  if (section === 'trash') return need('trash') ? loadTrash : null;
   return null;
 }
 
@@ -1605,11 +1678,19 @@ function startSectionLoad(section, token, paint) {
   // nobody pressed for (the entry's, the prefetch's), render (the default)
   // for one a press asked for. See renderIdle.
   const promise = loader(token, paint).finally(() => {
+    // Read again (or tried): no longer painted from the last visit.
+    if (isCurrentMount(token)) markRead(sectionReadingKey(section));
     const rec = sectionLoads.get(section);
     if (rec && rec.promise === promise) sectionLoads.delete(section);
   });
   sectionLoads.set(section, { loader, promise });
   return promise;
+}
+
+/** The reading a section draws, by its state key (null: none). PURE. */
+function sectionReadingKey(section) {
+  return section === 'providers' ? 'keys' : section === 'mcp' ? 'mcp' : section === 'health' ? 'aiHealth'
+    : (section === 'storage' || section === 'general') ? 'config' : section === 'trash' ? 'trash' : null;
 }
 
 async function ensureSectionData(section, token, opts) {
@@ -1621,8 +1702,13 @@ async function ensureSectionData(section, token, opts) {
   // `{pressed: true}`: the paint it asked for is never deferred.
   const pressed = !!(opts && opts.pressed === true);
   const paint = pressed ? render : renderIdle;
+  // A section painted from the last visit's reading is REVALIDATING, not
+  // loading: no loader may be shown over it (see `keptRead`).
+  const rk = sectionReadingKey(section);
+  const seeded = !!(rk && state.staleReads && state.staleReads.has(rk) && state[rk] !== null && state[rk] !== undefined);
   const load = startSectionLoad(section, token, paint);
   if (!load) return;
+  if (seeded) { await load; return; }
 
   // The ONE chokepoint every section's entry load passes through, which is
   // why the gate lives here rather than being repeated in four loaders.
@@ -1721,6 +1807,7 @@ async function loadVersion(token, paint) {
     const data = await res.json();
     if (!isCurrentMount(token)) return;
     state.version = data;
+    if (state.staleReads) state.staleReads.delete('version');
     (typeof paint === 'function' ? paint : render)(token);
     // Packaged installs only, and only once per mount. Two facts come back:
     // whether a desktop updater engine is attached (which decides whether the
@@ -1742,7 +1829,12 @@ async function loadKeys(token, paint) {
     state.keysError = null;
   } catch (err) {
     if (!isCurrentMount(token)) return;
-    state.keysError = plainError(err, { fallback: 'Could not load provider status.' });
+    const words = plainError(err, { fallback: 'Could not load provider status.' });
+    // A RE-read of a kept reading (final round 2): the last good list stays
+    // on screen and the failure is said beside it, inline — keysError would
+    // replace the whole list.
+    if (state.keys) state.keysActionError = 'Could not check your keys again. ' + words;
+    else state.keysError = words;
   }
   if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
 }
@@ -2866,7 +2958,50 @@ function switchSettingsTab(id, opts) {
 function arrivalFocusFree(a) {
   if (!a || (typeof document !== 'undefined' && a === document.body)) return true;
   if (a.isConnected === false) return true;
+  // A tab of this page that is no longer the shown one (final round 2: the
+  // update door pressed while Settings › Trash was open left focus on the
+  // Trash tab, now unselected, while General showed).
+  if (isUnshownSettingsTab(a)) return true;
   return typeof a.hasAttribute === 'function' && a.hasAttribute('data-focus-parked');
+}
+
+/** Is `a` one of Settings' tabs, other than the one shown? */
+function isUnshownSettingsTab(a) {
+  if (!a || typeof a.id !== 'string') return false;
+  const pre = SETTINGS_TABS_ID + '-tab-';
+  return a.id.indexOf(pre) === 0 && a.id !== pre + state.section;
+}
+
+/**
+ * A selector that finds the PRESSED control again after a paint replaced
+ * its node (final round 2: most of Settings' buttons carry no id, so focus
+ * fell back to the tab). By id when it has one; else by its tag and its
+ * data-* attributes, when those name exactly one element. '' when neither
+ * does. Pure over the element's attributes.
+ */
+export function pressedSelector(el) {
+  if (!el) return '';
+  const q = (v) => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  if (typeof el.id === 'string' && el.id) return '[id=' + q(el.id) + ']';
+  const attrs = el.attributes ? Array.from(el.attributes) : [];
+  const data = attrs.filter((x) => x && /^data-/.test(x.name) && x.name !== 'data-focus-parked');
+  if (!data.length) return '';
+  return String(el.tagName || '').toLowerCase() + data.map((x) => '[' + x.name + '=' + q(x.value) + ']').join('');
+}
+
+/** The element a pressed selector names, when it names exactly one. */
+function pressedElement(sel) {
+  if (!sel || typeof document === 'undefined') return null;
+  let all;
+  try { all = document.querySelectorAll(sel); } catch { return null; }
+  return all && all.length === 1 ? all[0] : null;
+}
+
+/** Focus an element; returns whether it took focus. */
+function focusSettingsNode(el) {
+  if (!el || typeof el.focus !== 'function') return false;
+  try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+  return document.activeElement === el;
 }
 
 /** Focus an element by id; returns whether it took focus. */
@@ -2961,8 +3096,8 @@ function wireSettingsPage() {
     root.__stgPressWired = true;
     const mark = (e) => {
       state.stgPressedAt = Date.now();
-      const t = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('button[id], input[id], [role="tab"][id]') : null;
-      state.stgPressedId = t ? t.id : null;
+      const t = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('button, input, [role="tab"]') : null;
+      state.stgPressedId = t ? (pressedSelector(t) || null) : null;
     };
     root.addEventListener('click', mark, true);
     root.addEventListener('keydown', (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) mark(e); }, true);
@@ -2995,16 +3130,39 @@ function wireSettingsPage() {
     }
   }
   if (state.stgPressedAt && Date.now() - state.stgPressedAt < 20000 && (lostFocus() || onFallback())) {
-    const back = state.stgPressedId ? document.getElementById(state.stgPressedId) : null;
+    // `stgPressedId` is a selector (pressedSelector): the pressed control is
+    // found again by its id, or by its data-* attributes when it has no id.
+    const sel = state.stgPressedId;
+    const back = pressedElement(sel);
     if (back && !back.disabled && onFallback()) {
       // Back to the pressed control once it is enabled again — after the
       // paint, for the reason above.
-      const id = state.stgPressedId;
       const token = myMountToken;
-      Promise.resolve().then(() => { if (isCurrentMount(token) && onFallback() && focusSettingsEl(id, false)) state.stgFallbackId = null; });
-    } else if (back && !back.disabled && focusSettingsEl(state.stgPressedId, false)) state.stgFallbackId = null;
-    else if (lostFocus() && focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false)) state.stgFallbackId = document.activeElement ? document.activeElement.id : null;
+      Promise.resolve().then(() => { if (isCurrentMount(token) && onFallback() && focusSettingsNode(pressedElement(sel))) state.stgFallbackId = null; });
+    } else if (back && !back.disabled) {
+      // After the paint too: preserveMainScroll puts focus back by id once
+      // this wiring returns, which would undo a focus taken here on a node
+      // with no id.
+      const token = myMountToken;
+      focusSettingsNode(back);
+      Promise.resolve().then(() => {
+        if (!isCurrentMount(token)) return;
+        const again = pressedElement(sel);
+        if (again && !again.disabled && document.activeElement !== again && (lostFocus() || onFallback())) focusSettingsNode(again);
+        state.stgFallbackId = null;
+      });
+    } else if (lostFocus() && focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false)) state.stgFallbackId = document.activeElement ? document.activeElement.id : null;
   }
+  landDoor();
+  // The typical-article price is read once per model and domain.
+  if (state.section === 'providers' && state.keys) refreshBuildTypical(myMountToken).catch(() => {});
+}
+
+/**
+ * A DOOR'S LANDING, after a paint (split out of wireSettingsPage in final
+ * round 2 so scripts/test-settings-doors.js §8 can run it).
+ */
+function landDoor() {
   // A DOOR'S LANDING (audit M5, minor 3). Every door but the rail's own
   // press arrives from another view whose button went with it, so focus is
   // on body: it is put on the element the door names (an anchor, tabindex -1,
@@ -3018,6 +3176,13 @@ function wireSettingsPage() {
     if (!state.landAnchor) {
       state.landFocusPending = false;
       if (lost) focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false);
+      // The same reclaim as the anchor's (below), once the shell has painted.
+      if (lost && typeof setTimeout === 'function') {
+        const token = myMountToken;
+        setTimeout(() => {
+          if (isCurrentMount(token) && isUnshownSettingsTab(document.activeElement)) focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false);
+        }, 0);
+      }
     }
   }
   if (state.landAnchor) {
@@ -3031,6 +3196,11 @@ function wireSettingsPage() {
         if (!isCurrentMount(token) || userMoved) return;
         const t = document.getElementById(id);
         if (t) { try { t.scrollIntoView({ block: 'start' }); } catch { /* old engine */ } }
+        // The shell puts focus back by id after a paint, so a tab that was
+        // focused before the door (Trash, while the door opened General) can
+        // take it again: it is not this page's shown tab, so the door's
+        // element takes it back (final round 2).
+        if (t && isUnshownSettingsTab(document.activeElement)) { try { t.focus({ preventScroll: true }); } catch { t.focus(); } }
       };
       bring();
       const a = document.activeElement;
@@ -3051,8 +3221,6 @@ function wireSettingsPage() {
       state.landAnchor = null;
     } else if (++state.landTries > 40) { state.landAnchor = null; state.landFocusPending = false; }
   }
-  // The typical-article price is read once per model and domain.
-  if (state.section === 'providers' && state.keys) refreshBuildTypical(myMountToken).catch(() => {});
 }
 
 // ── General ──────────────────────────────────────────────────────────────
@@ -13737,6 +13905,9 @@ async function copyToClipboard(text) {
 // Nothing in the app reads it.
 export const __testing = Object.freeze({
   get state() { return state; },
+  // The kept read (final round 2): what a knowledge-folder switch does.
+  dropKeptRead() { keptRead = null; },
+  get keptRead() { return keptRead; },
   repaint() { render(myMountToken); },
   switchTab(id) { switchSettingsTab(id, { focus: false }); },
   applyInstall() { return applyInstall(myMountToken); },

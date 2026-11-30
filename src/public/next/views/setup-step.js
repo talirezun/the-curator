@@ -1425,10 +1425,37 @@ export function guideStepReason(step, t) {
   return '';
 }
 
-/** The first guide step with work left — the steps guideTally counts as
- *  left (to do, to fix, not checked yet) — or null. Pure. */
+/**
+ * When THIS computer last saved this project under the harness's own name,
+ * or null. `t.saved` is the server's newest save ANYWHERE; the computers'
+ * saves (the data agentMatrix's "this computer" row reads) say when this one
+ * did, so a harness used on two computers is not told it never saved here
+ * (re-audit open 2, v4.6.0 final round 2). Pure.
+ */
+export function ownSaveHereAt(t, data) {
+  if (!t || !isStr(t.id)) return null;
+  const sv = t.saved && isStr(t.saved.at) ? t.saved : null;
+  if (sv && sv.thisMachine && !wrongSave({ ...sv, tool: t.id }, data)) return sv.at;
+  const here = physicalOf(data).find((g) => g.thisComputer) || null;
+  let best = null;
+  for (const i of (here && here.installs) || []) {
+    for (const s of i.saves || []) {
+      if (!s || s.tool !== t.id || !isStr(s.at)) continue;
+      if (!(s.ownScope === true || s.scope === t.id)) continue;
+      if (!best || Date.parse(s.at) > Date.parse(best)) best = s.at;
+    }
+  }
+  return best;
+}
+
+/** The guide step to do next — the first step TO FIX, else the first with
+ *  work left (to do, to fix, not checked yet) — or null. A fix leads: its
+ *  row says it, and the row and the reader lead with the same reason
+ *  (re-audit minor, v4.6.0 final round 2: OpenCode's row said "saved under
+ *  another name" while its reader opened on the skills). Pure. */
 export function nextGuideStep(steps) {
-  return (Array.isArray(steps) ? steps : []).find((x) => x && LEFT_STATES.includes(x.state)) || null;
+  const list = Array.isArray(steps) ? steps : [];
+  return list.find((x) => x && x.state === 'fix') || list.find((x) => x && LEFT_STATES.includes(x.state)) || null;
 }
 
 /** The prompt "Copy a first task" copies: a task that ends in a save. Pure. */
@@ -1601,6 +1628,19 @@ export function toolGuideSteps(t, data) {
           + p('If they are in neither yet: unzip both into ' + homeDir + ' — one folder per skill — or upload both in Claude: Customize → Skills. Then start a new ' + label + ' session.')
         : p(label + ' keeps skills in your Claude account, which The Curator can’t read. If they are not there yet, upload both in Claude: Customize → Skills.'));
       doors = zipLinksFor(t);
+    } else if (tree && tree.path && parts.skills.state === 'cant-check') {
+      // THE FOLDER WAS NOT READ (re-audit open 3): Setup had no folder to
+      // look in here (no known root, or the project's folder is not set),
+      // so "not installed yet" would be a guess. The step says it can't be
+      // checked here, and still says where they go.
+      state = 'cant';
+      const where = inProject
+        ? tree.path + ' in your project’s top folder' + (repoWhere ? ' (' + repoWhere + ')' : '')
+        : tree.path;
+      html = p(SKILL_GLOSS) + p('Its skills can’t be checked here: The Curator did not read ' + where + ' on this computer.'
+        + (inProject && !repoWhere ? ' Set this project’s folder so it can.' : ''))
+        + p('If they are not installed yet, unzip both into ' + where + ' — one folder per skill — then start a new ' + label + ' session.');
+      doors = zipLinksFor(t);
     } else if (tree && tree.verified && tree.path) {
       state = 'todo';
       const where = inProject
@@ -1662,7 +1702,10 @@ export function toolGuideSteps(t, data) {
   {
     const got = take('save');
     const sv = t.saved && t.saved.at ? t.saved : null;
-    const own = sv && !wrongSave({ ...sv, tool: t.id }, data);
+    // THIS computer's own newest save (re-audit open 2): `t.saved` is the
+    // newest save ANYWHERE, so a harness used here 5 days ago and on another
+    // computer 2 hours ago read "has not saved from this computer yet".
+    const hereAt = ownSaveHereAt(t, data);
     let state;
     let html;
     let doors = '';
@@ -1671,9 +1714,9 @@ export function toolGuideSteps(t, data) {
     if (got.length) {
       state = 'fix';
       ({ html, doors } = fromItems(got));
-    } else if (sv && sv.thisMachine && own) {
+    } else if (hereAt) {
       state = 'done';
-      html = '<p class="mem-setup-ev-p">' + escapeHtml('Saved from this computer ') + ageSpan(sv.at, null) + '.</p>';
+      html = '<p class="mem-setup-ev-p">' + escapeHtml('Saved from this computer ') + ageSpan(hereAt, null) + '.</p>';
     } else if (sv && !sv.thisMachine) {
       state = 'todo';
       html = p('It has saved this project from ' + (isStr(sv.machine) ? machineName(sv.machine, data) : 'another computer') + ', not from this one yet. ' + how);

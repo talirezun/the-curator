@@ -149,7 +149,7 @@ This was hardened over three internal audit rounds, and the history is worth kee
 
 `setMain`/`setSidebar` remain a mount's first paint. `patchMain(html, token)`/`patchSidebar(html, token)` patch a column in place through `shared/morph.js` under the same token guard; no view uses them yet, because the views that would benefit bind listeners per node after each paint (a kept node would keep its listener and gain another).
 
-Each place keeps its last DATA across a visit, never its DOM: Domains its domain list (module `state`, no longer blanked on entry), Sync its last CONNECTED status read (`lastRead`, replaced after every successful status read; a page painted from it says "— checking…" from its first paint until the refresh lands, held invisible for `CHECKING_HOLD_MS` (150 ms) by a state the view draws (`checkingShown` → `.is-shown`), not an animation, and in place, so the mark is one node for the whole refresh and never blinks; a seeded mount begins no loading gate), Chat its list and open thread (painted at the newest message in the first frame, re-opened on boot), Projects its index and domain list (`lastIndex`, with the existing per-project `readCache`). The shell remembers the main column's scroll for Domains, Projects, Sync and Settings and restores it on a return without a request; Chat pins its own thread to the bottom. A view that keeps its own arrival request declares it as `hasPendingRequest()` on its registration (Projects), so that arrival starts at the top too. A knowledge-folder switch drops every place's kept data (`onKeptDataDrop` / `dropKeptData`, triggered at the fetch wrapper by a successful POST to `/api/config/pick-folder` or `/api/config/domains-path`). The deferred mount has a 100 ms backstop timer beside its rAF. A press while the reader holds typed text asks **Discard what you typed?** before anything moves (`readerHasTypedText` / `readerTypedField`; a safety net — no reader holds a text field today), and a click on the reader's scrim with typed text does not close it. `navigate()` asks the same question while the Shared Brain wizard holds typed text, a checked token or a minted admin token (`sharedBrainWizardHoldsTyping`; the Mac app's ⌘, and tray items click the rail from the main process, so the scrim alone never protected it); Keep editing (`confirmThen`'s `onCancel`) returns the focus to the field, and only Discard and go passes `discardReader` / `discardWizard`.
+Each place keeps its last DATA across a visit, never its DOM: Domains its domain list (module `state`, no longer blanked on entry), Sync its last CONNECTED status read (`lastRead`, replaced after every successful status read; a page painted from it says "— checking…" from its first paint until the refresh lands, held invisible for `CHECKING_HOLD_MS` (150 ms) by a state the view draws (`checkingShown` → `.is-shown`), not an animation, and in place, so the mark is one node for the whole refresh and never blinks; a seeded mount begins no loading gate), Chat its list and open thread (painted at the newest message in the first frame, re-opened on boot), Projects its index and domain list (`lastIndex`, with the existing per-project `readCache`), Settings its last readings since v4.6.0 (`keptRead`: version, config, keys, trash, the agents' readings, the scan limits, the token status, the folder's domains — never a typed key, a form, a confirm or an outcome; each is marked stale in `state.staleReads` and read again in the background, a failed re-read keeps the last good one, and a seeded section never shows a loader). The shell remembers the main column's scroll for Domains, Projects, Sync and Settings and restores it on a return without a request; Chat pins its own thread to the bottom. A view that keeps its own arrival request declares it as `hasPendingRequest()` on its registration (Projects), so that arrival starts at the top too. A knowledge-folder switch drops every place's kept data (`onKeptDataDrop` / `dropKeptData`, triggered at the fetch wrapper by a successful POST to `/api/config/pick-folder` or `/api/config/domains-path`). The deferred mount has a 100 ms backstop timer beside its rAF. A press while the reader holds typed text asks **Discard what you typed?** before anything moves (`readerHasTypedText` / `readerTypedField`; a safety net — no reader holds a text field today), and a click on the reader's scrim with typed text does not close it. `navigate()` asks the same question while the Shared Brain wizard holds typed text, a checked token or a minted admin token (`sharedBrainWizardHoldsTyping`; the Mac app's ⌘, and tray items click the rail from the main process, so the scrim alone never protected it); Keep editing (`confirmThen`'s `onCancel`) returns the focus to the field, and only Discard and go passes `discardReader` / `discardWizard`.
 
 **Chat's streaming turn is the one case where a stale mount's work is re-adopted rather than discarded (v3.64.1).** The fetch behind a chat turn was never tied to the mount token — leaving Chat mid-answer and coming back was always going to find the request still running server-side. What v3.64.1 fixed was the *render*: `onEnter` used to blank `state.sending`/`state.sendStream` on every entry and the mount token always moves on a `navigate()`, so a still-running turn's record could never match a freshly-mounted view again — the answer only reappeared once `selectConversation` re-read the finished conversation off disk. `sendAbort` (the module-level handle a send creates) now carries the stream's accumulated buffers and its start time, not just a way to cancel it, and a new `adoptLiveTurn(token)` re-points that live handle at the *current* mount: it proves the domain and the conversation still match before doing anything, re-hooks the delta buffers so further `consumeChatStream` output paints into the newly-mounted DOM, restores the UI's sending lock, re-arms the elapsed-time clock at the turn's original start (so the clock reads real elapsed time, not zero), and pushes the original question back into the thread. `selectConversation` calls it on entry; `consumeChatStream` takes a token callback specifically so a delta that arrives *after* re-adoption still finds the right mount. This is a deliberate, narrow exception to the token discipline above, not a relaxation of it — the token is still what proves *which* mount a result belongs to; `adoptLiveTurn` uses that same proof before it will re-attach anything.
 
@@ -1008,11 +1008,11 @@ before v3.74.0's Layout A — see the note immediately above):
 | 2b | `5 days known · 79 saves · 2 tools` | **yes** | the strip in the icon gutter, the reading on the label |
 | – | **project header** `articles / lumina · 12 min ago · claude-code` | no | `type: 'header'`, one per project, newest project first. The domain qualifies the name only when it distinguishes something — the domain holds more than one project, or two chosen groups would otherwise read alike. The generic `Recent scopes` caption survives for the EMPTY state only, where there is no project to name |
 | 3 | up to **two** rows per group, **five** in total across at most **three** groups | — | newest scope first within a group, each with a recency mark in its icon gutter and a **four-item submenu**. Two rows per group is a FLOOR rather than a ceiling: rows a group cannot use are handed back, so a single-project store — which is every pre-v3.48.0 install — still fills all five. A submenu parent carries **no `click`**: on macOS a click on it opens the submenu, and a handler beside that fires unpredictably — `Open in The Curator` is the first submenu item instead |
-| 3b | `More in Project Context… (6)` | **yes** | the overflow, and a real destination |
+| 3b | `6 more in Projects…` | **yes** | the overflow, and a real destination |
 | – | separator | | **only when there are notices** |
 | 4 | notices | no | at most `MAX_NOTICES` (4), then `…and N more`. Remote handoffs waiting; `<machine> saved after this Mac`; harness collisions |
 | – | separator | | always |
-| 5 | `Open Project Context…` · `Open The Curator` · `Settings…` | yes | |
+| 5 | `Open Projects…` · `Open The Curator` · `Settings…` | yes | |
 | – | separator | | only when there is a `renderedAtText` |
 | 6 | `Updated 12:42` | no | |
 | – | separator | | always |
@@ -1024,7 +1024,7 @@ before v3.74.0's Layout A — see the note immediately above):
 
 **`type: 'header'` is a macOS 14+ affordance and the fallback is built into the item rather than branched around.** It was verified to be in Electron 43.5.0's accepted `type` union, and Electron's own type check is JavaScript that runs identically on every macOS — so `Menu.buildFromTemplate` cannot throw on macOS 13. The risk is only that AppKit draws an ordinary item. A header therefore carries `enabled: false` and **no** click handler, so its worst case is a dimmed inert caption, which is what a section heading looks like anyway. There is no arrangement of macOS versions in which one becomes a clickable item that does nothing.
 
-**A truncation line is never a measurement.** `truncatedNote` counts against `total`, which `getTraySummary()` takes **before** the display slice, so `More in Project Context… (6)` is 11 minus 5 and not a cap reported as a figure — the defect this project recorded of `distinctScopeCount`. The item is **enabled**, because a disabled line naming a place you cannot go from it is worse than no line at all.
+**A truncation line is never a measurement.** `truncatedNote` counts against `total`, which `getTraySummary()` takes **before** the display slice, so `6 more in Projects…` is 11 minus 5 and not a cap reported as a figure — the defect this project recorded of `distinctScopeCount`. The item is **enabled**, because a disabled line naming a place you cannot go from it is worse than no line at all.
 
 #### The per-row submenu, and why the clipboard is the route
 
@@ -2259,7 +2259,7 @@ Audit log (v2.5.2+, write tools only):
 
 Default domain (v2.5.2+):
       .curator-config.json → defaultDomain
-      Set/cleared via /api/config/default-domain (the dropdown in Settings → MCP bridge).
+      Set/cleared via /api/config/default-domain (the Default domain for writes picker in Settings › Agents).
       MCP write tools fall back to it when domain is omitted.
 ```
 
@@ -2287,7 +2287,7 @@ Usage log (v3.60.0, every tool call, read or write):
       process, and never propagate to the caller — a tool call that could
       not be logged still returns its real result.
       Read back by GET /api/mcp/usage (src/routes/mcp.js) for Settings →
-      MCP bridge → The tool map; see docs/api-reference.md for the shape.
+      Agents → The tool map (Pro); see docs/api-reference.md for the shape.
 
       v3.61.0 adds ONE optional seventh field, `via`, whose only legal value
       is the literal 'self-test'. It comes off the CHILD'S ENVIRONMENT
@@ -3019,7 +3019,7 @@ undocumented by construction.
 `runsOn`) and `spentFromUsage()` (the actual-cost shape returned as `spent`, priced by the batch
 queue's own rule). The shared frontend module renders the run line: `renderRunsOn`, `renderSpent`,
 `aiActionDisabledAttrs` (the disabled-button treatment when no provider key is saved — the action
-stays visible, never hidden) and `wireAiRunDoors` (the door to Providers & keys, injected rather
+stays visible, never hidden) and `wireAiRunDoors` (the door to AI model & keys, injected rather
 than imported from `app.js`).
 
 ### `src/brain/reading-plan.js` + `src/routes/reading-plan.js` (v3.67.0)
@@ -3048,7 +3048,7 @@ against the live token values rather than trusted from a comment.
 
 `shared/monitor.js` exports `renderDepthCell()`, the depth-bar cell decoration for a monitor line
 or a table cell; hosts drawing a bar **outside** a monitor (Chat's project footer, the Ingest batch
-panel, Settings → Knowledge base's Domains-in-this-folder rows) import `renderDepthCell` /
+panel, Settings › Knowledge folder's Domains-in-this-folder rows) import `renderDepthCell` /
 `depthIdentityClass` directly from `shared/depth-bar.js`, with its rules in `shared/depth-bar.css`.
 Every bar's length is a **named** denominator the server sends — never a client-side guess — see
 [the visual-channels table](user-guide.md#reading-the-screen) for the full, current list of where

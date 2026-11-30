@@ -788,7 +788,10 @@ const ENTRIES = [
       },
       shapeVerified: false,
     }),
-    skillsTree: fact('docs', { path: '~/.claude/skills', note: 'Cursor reads ~/.claude/skills, so an Agent-Skills install reaches it.' }),
+    // v4.6.0 final round 2 (re-audit open 3): the folder it reads is known,
+    // so Setup looks in it — without roots the guide said "not installed"
+    // about a folder nobody had read.
+    skillsTree: fact('docs', { path: '~/.claude/skills', roots: [H('.claude')], note: 'Cursor reads ~/.claude/skills, so an Agent-Skills install reaches it.' }),
     captureClass: CAPTURE_CLASSES.HOOK_ASSISTED,
     clientInfo: fact('community', { names: ['cursor-vscode'], note: 'Community-reported only, not documented (§2.13).' }),
     measured: null,
@@ -842,7 +845,7 @@ const ENTRIES = [
       },
       shapeVerified: false,
     }),
-    skillsTree: fact('docs', { path: '.agents/skills/' }),
+    skillsTree: fact('docs', { path: '.agents/skills/', roots: [P('.agents')] }),
     captureClass: CAPTURE_CLASSES.HOOK_ASSISTED,
     clientInfo: fact('docs', {
       names: ['copilot-cli', 'github-copilot-developer'],
@@ -1003,7 +1006,7 @@ const ENTRIES = [
       },
       shapeVerified: false,
     }),
-    skillsTree: fact('docs', { path: '.agents/skills/' }),
+    skillsTree: fact('docs', { path: '.agents/skills/', roots: [P('.agents')] }),
     captureClass: CAPTURE_CLASSES.HOOK_ASSISTED,
     clientInfo: fact('observed', { names: ['goose-desktop'] }),
     measured: null,
@@ -1044,7 +1047,7 @@ const ENTRIES = [
       configPath: { user: [], project: [], local: [] },
       shapeVerified: false,
     }),
-    skillsTree: fact('docs', { path: '.agents/skills/' }),
+    skillsTree: fact('docs', { path: '.agents/skills/', roots: [P('.agents')] }),
     captureClass: CAPTURE_CLASSES.PLUGIN_ONLY,
     clientInfo: fact('docs', { names: ['kilo'] }),
     measured: null,

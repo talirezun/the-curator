@@ -1172,8 +1172,13 @@ section('§P1 Now (Pro): "About this note" is its own card; the footer\'s action
     'the footer stacks: the facts and the actions each take a whole line (facts above actions)');
   ok(/flex-wrap:\s*wrap/.test(rule('.prj-foot-acts')) && /white-space:\s*normal/.test(rule('.prj-foot-acts > button')),
     'the actions wrap, and a long action label wraps rather than being cut by the card (e2e-projects measures it)');
-  ok(/white-space:\s*nowrap/.test(rule('.prj-tiles .cur-ov-sub')) && /text-overflow:\s*ellipsis/.test(rule('.prj-tiles .cur-ov-sub')),
-    'a Pro tile\'s sub-line is one line, so a first paint\'s longer sub-line cannot make the strip taller and move the page (e2e-navigation G4)');
+  // Final round 2: the one-line rule (white-space: nowrap + ellipsis) is
+  // retired by name — it cut "Claude Code · this M…" at 1360 px. The sub-line
+  // now takes a FIXED two lines' height, so it wraps and the strip still
+  // cannot change height between frames.
+  { const r = rule('.prj-tiles .cur-ov-sub');
+    ok(/min-height:\s*2\.7em/.test(r) && /line-height:\s*1\.35/.test(r) && /-webkit-line-clamp:\s*2/.test(r) && !/white-space:\s*nowrap/.test(r),
+      'a Pro tile\'s sub-line has a fixed two-line height: it wraps instead of being cut, and a first paint\'s longer sub-line cannot make the strip taller (e2e-navigation G4)', r); }
   const simpleHtml = P.nowPanel({ hasSave: true, notices: [], earlier: [], pro: false, handoff: { title: 'T', bodyHtml: '', footer: 'x' }, proFacts: [{ label: 'a', value: 'b' }] });
   ok(!/About this note/.test(simpleHtml), 'CONTROL: Simple draws no facts card (Pro\'s)');
 }
@@ -1235,6 +1240,141 @@ section('§P2 Agents: every row that needs you says WHY; the reader opens on the
   ok(M.harnessRows(noRepo)[0].kind !== 'ready' && M.harnessRows(noRepo)[0].meta.startsWith('Set this project’s folder so its instructions can be checked'),
     '…instructions not checked yet (no folder): "Set this project’s folder so its instructions can be checked"', M.harnessRows(noRepo)[0].meta);
   ok(M.harnessRows(noBlock)[0].meta.startsWith('Its instructions don’t mention this project yet'), '…instructions missing: "Its instructions don’t mention this project yet"', M.harnessRows(noBlock)[0].meta);
+}
+
+section('§P2b final round 2 — the reasons are TRUE (re-audit open 2, 3, minors; O6, O7, O9)');
+{
+  const ok4 = (word) => ({ state: 'ok', word });
+  const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
+  const install = (name, here, saves) => ({ names: [name], primary: name, thisComputer: here, newestSaveAt: saves[0] ? saves[0].at : null, tools: saves.map((x) => x.label), saves });
+  const sv = (tool, label, at, scope) => ({ tool, label, scope: scope || tool, at, ownScope: (scope || tool) === tool });
+  // ── open 2: an agent used on TWO computers ─────────────────────────────
+  const codex = (hereSave) => ({ ok: true, domain: 'projects', project: 'exhibit-site', checkedAt: iso(30e3),
+    repo: { path: '/u/code/exhibit-site', display: '~/code/exhibit-site' },
+    tools: [{ id: 'codex', label: 'OpenAI Codex CLI', status: 'partly',
+      // the server's `saved` is the newest save ANYWHERE: studio-mac, 2 h ago
+      saved: { state: 'ok', at: iso(2 * 3600e3), scope: 'codex', machine: 'studio-mac', thisMachine: false, wrongScope: false },
+      parts: { mcp: ok4('configured'), skills: ok4('2 of 2 current'), block: ok4('current · at the top'), hooks: { state: 'none', word: 'not wired (optional)' } },
+      reads: ['AGENTS.md'] }],
+    physical: [
+      { thisComputer: true, installs: [install('demo-mac', true, hereSave ? [sv('codex', 'OpenAI Codex CLI', iso(5 * 86400e3))] : [])] },
+      { thisComputer: false, installs: [install('studio-mac', false, [sv('codex', 'OpenAI Codex CLI', iso(2 * 3600e3))])] },
+    ],
+    toFix: [], computers: [], addable: [] });
+  {
+    const d = codex(true);
+    ok(S.ownSaveHereAt(d.tools[0], d) === d.physical[0].installs[0].saves[0].at, 'ownSaveHereAt reads THIS computer\'s own newest save (5 days ago), not the newest anywhere', S.ownSaveHereAt(d.tools[0], d));
+    const step = S.toolGuideSteps(d.tools[0], d).steps.find((x) => x.key === 'save');
+    ok(step.state === 'done' && /Saved from this computer/.test(words(step.html)), 'used here 5 days ago and on studio-mac 2 h ago: the save step is DONE', step.state + ' ' + words(step.html));
+    const r = M.harnessRows(d)[0];
+    ok(!/Has not saved from this computer yet|not saved this project/.test(r.meta), '…and its row never says "Has not saved from this computer yet"', r.meta);
+    const body = words(S.toolReaderContent(d, 'codex', { pro: false }).bodyHtml);
+    ok(!/It turns ready after its first save/.test(body), '…nor its reader "It turns ready after its first save"', body.slice(0, 300));
+    const mx = M.agentMatrix(d, {}).find((x) => x.here);
+    ok(mx.lastSave === d.physical[0].installs[0].saves[0].at, 'CROSS-CHECK: Pro\'s table reads the same save for this computer', mx.lastSave);
+    const d0 = codex(false);
+    ok(S.ownSaveHereAt(d0.tools[0], d0) === null && M.harnessRows(d0)[0].meta.startsWith('Has not saved from this computer yet'),
+      'CONTROL: with no save from this computer, it still says "Has not saved from this computer yet"', M.harnessRows(d0)[0].meta);
+    const wrong = codex(true); wrong.physical[0].installs[0].saves[0] = sv('codex', 'OpenAI Codex CLI', iso(5 * 86400e3), 'main');
+    ok(S.ownSaveHereAt(wrong.tools[0], wrong) === null, 'CONTROL: a save here under ANOTHER name is not its own save');
+  }
+  // ── open 3: skills that were never looked at ───────────────────────────
+  const skillCase = (id, label, path, inProject, repo) => ({ ok: true, domain: 'projects', project: 'exhibit-site', checkedAt: iso(30e3),
+    repo: repo ? { path: '/u/code/exhibit-site', display: '~/code/exhibit-site' } : null,
+    tools: [{ id, label, status: 'partly',
+      saved: { state: 'ok', at: iso(3600e3), scope: id, machine: 'demo-mac', thisMachine: true, wrongScope: false },
+      parts: { mcp: ok4('configured'), skills: { state: 'cant-check', word: 'can’t check here' }, block: ok4('current · at the top'), hooks: { state: 'none', word: 'not wired (optional)' } },
+      skillsTarget: { path, verified: true, accountHeld: false, roots: inProject ? [] : [] },
+      reads: ['AGENTS.md'] }],
+    toFix: [], physical: [], computers: [], addable: [] });
+  for (const [id, label, path, inProject] of [['cursor', 'Cursor', '~/.claude/skills', false], ['copilot-cli', 'GitHub Copilot CLI', '.agents/skills/', true],
+    ['goose', 'goose', '.agents/skills/', true], ['kilo', 'Kilo Code', '.agents/skills/', true]]) {
+    for (const repo of inProject ? [false, true] : [true]) {
+      const d = skillCase(id, label, path, inProject, repo);
+      const step = S.toolGuideSteps(d.tools[0], d).steps.find((x) => x.key === 'skills');
+      const r = M.harnessRows(d)[0];
+      const lead = words(S.nextStepLead(d.tools[0], d, S.toolGuideSteps(d.tools[0], d).steps));
+      ok(step.state === 'cant' && /Its skills can’t be checked here/.test(words(step.html)) && !/not installed yet/.test(r.meta + ' ' + lead),
+        label + (inProject ? (repo ? ' (folder set)' : ' (no folder)') : '') + ': skills not read → the step is can’t-check, never "not installed yet"', step.state + ' | ' + r.meta + ' | ' + lead);
+      if (inProject && !repo) ok(/Set this project’s folder so it can\./.test(words(step.html)), '…and with no project folder it says how to make it checkable');
+    }
+  }
+  {
+    const d = skillCase('cursor', 'Cursor', '~/.claude/skills', false, true);
+    d.tools[0].parts.skills = { state: 'none', word: 'not installed' };
+    const step = S.toolGuideSteps(d.tools[0], d).steps.find((x) => x.key === 'skills');
+    ok(step.state === 'todo' && S.guideStepReason(step, d.tools[0]) === 'Its skills are not installed yet', 'CONTROL: a folder that WAS read and holds none: "Its skills are not installed yet"', step.state);
+  }
+  {
+    const A = await import('../src/brain/harness-adapters.js');
+    for (const id of ['cursor', 'copilot-cli', 'goose', 'kilo']) {
+      const roots = A.skillRootsFor(id, { home: '/h', project: '/p' });
+      ok(roots.length > 0, id + ': the adapter names the folder its skills live in, so Setup reads it', JSON.stringify(roots));
+    }
+    ok(A.skillRootsFor('cursor', { home: '/h', project: null }).some((r) => /\/h\/\.claude$/.test(String(r.dir || r.path || r))), 'Cursor\'s root is ~/.claude (it reads ~/.claude/skills)', JSON.stringify(A.skillRootsFor('cursor', { home: '/h' })));
+  }
+  // ── minors: the not-here row says why; the row and the reader agree ────
+  {
+    const d = codex(false); d.tools[0].parts.mcp = { state: 'none', word: 'no config file found' };
+    const r = M.harnessRows(d)[0];
+    ok(r.status === 'not-here' && r.meta.startsWith('Not connected to The Curator on this computer yet'), 'saved elsewhere, not connected here: the row says why first', r.status + ' | ' + r.meta);
+    const bad = [];
+    for (const c of [d, codex(false), codex(true), skillCase('goose', 'goose', '.agents/skills/', true, false)]) for (const row of M.harnessRows(c)) {
+      if (row.kind === 'ready') continue;
+      const first = row.meta.split(' · ')[0];
+      if (!first || /^(saved |not saved yet|\d+ steps? left$|\d+ to fix$)/.test(first)) bad.push(row.id + ': ' + row.meta);
+    }
+    ok(bad.length === 0, 'no row that is not ready leads with a save line or a count', bad.join(' | '));
+  }
+  {
+    // OpenCode (the audit): saved under another name AND skills not installed.
+    const d = { ok: true, domain: 'projects', project: 'exhibit-site', checkedAt: iso(30e3), repo: { path: '/u/code/exhibit-site', display: '~/code/exhibit-site' },
+      tools: [{ id: 'opencode', label: 'OpenCode', status: 'to-fix',
+        saved: { state: 'fix', at: iso(3 * 3600e3), scope: 'gemini-cli', machine: 'demo-mac', thisMachine: true, wrongScope: true },
+        parts: { mcp: ok4('working'), skills: { state: 'none', word: 'not installed' }, block: ok4('current · at the top'), hooks: { state: 'none', word: 'hooks cannot carry the ask' } },
+        skillsTarget: { path: '.agents/skills/', verified: true, accountHeld: false, roots: [{ base: 'project', display: '.agents/skills' }] },
+        reads: ['AGENTS.md'] }],
+      toFix: [{ kind: 'wrong-scope', tool: 'opencode', text: 'OpenCode’s last save went under “gemini-cli”. Not its own name “opencode”.' }],
+      physical: [], computers: [], addable: [] };
+    const r = M.harnessRows(d)[0];
+    const steps = S.toolGuideSteps(d.tools[0], d).steps;
+    const lead = words(S.nextStepLead(d.tools[0], d, steps));
+    ok(S.nextGuideStep(steps).key === 'save', 'a step TO FIX leads, before an earlier step to do', S.nextGuideStep(steps).key);
+    ok(r.meta.startsWith('It saved under another name') && /^What to do next It saved under another name/.test(lead), 'the row and its reader lead with the SAME reason', r.meta + ' || ' + lead);
+    // Two to-fix lines, listed in the OTHER order: the reader opens on the
+    // earlier step's fix (skills), so the row leads with that one too.
+    const d2 = JSON.parse(JSON.stringify(d));
+    d2.toFix = [d.toFix[0], { kind: 'skills', tool: 'opencode', reason: 'outdated', text: 'OpenCode’s skills are out of date.' }];
+    d2.tools[0].parts.skills = { state: 'fix', word: 'my-curator outdated' };
+    const r2 = M.harnessRows(d2)[0];
+    const lead2 = words(S.nextStepLead(d2.tools[0], d2, S.toolGuideSteps(d2.tools[0], d2).steps));
+    ok(r2.meta.startsWith('Its skills are out of date') && /^What to do next Its skills need a fix/.test(lead2),
+      '…with two fixes listed in the other order, the row leads with the fix its reader opens on', r2.meta + ' || ' + lead2);
+    // O6: the wrong-name reason
+    ok(S.guideStepReason({ key: 'save', state: 'fix' }, d.tools[0]) === 'It saved under another name', 'a save under another name says so (O6)');
+  }
+  // ── O7: every press "What to do next" draws is handled by the view ─────
+  {
+    const d = codex(false);
+    const lead = S.nextStepLead(d.tools[0], d, S.toolGuideSteps(d.tools[0], d).steps);
+    const acts = [...lead.matchAll(/data-setup-act="([^"]+)"/g)].map((m) => m[1]);
+    const MEM = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
+    const handled = new Set([...MEM.matchAll(/act === '([a-z-]+)'/g)].map((m) => m[1]));
+    ok(acts.includes('copy-first-task'), 'CONTROL: the lead draws "Copy a first task"', acts.join());
+    ok(acts.every((a) => handled.has(a)), 'every press the lead draws is one the Projects view handles (O7: Copy a first task wired)', acts.filter((a) => !handled.has(a)).join());
+    const body = (/if \(act === 'copy-first-task'\) \{([\s\S]*?)\n      \}/.exec(MEM) || [])[1] || '';
+    ok(/setupCopy\(el\.dataset\.prompt/.test(body), '…and that handler copies the button\'s own prompt', body.trim().slice(0, 200));
+  }
+  // ── O9: Simple's to-fix notices say the plain twin, Pro the precise words
+  {
+    const d = { tools: [{ id: 'codex', label: 'OpenAI Codex CLI' }],
+      toFix: [{ kind: 'bridge', tool: 'codex', text: 'Codex’s MCP entry is missing. Add the MCP entry.', simpleText: 'Codex can’t reach The Curator. Add the setup text.', detail: 'JSON detail', simpleDetail: 'plain detail' }] };
+    const sN = M.toFixNotices(d, false)[0];
+    const pN = M.toFixNotices(d, true)[0];
+    const sW = JSON.stringify(sN); const pW = JSON.stringify(pN);
+    ok(/can’t reach The Curator/.test(sW) && /plain detail/.test(sW) && !/MCP entry|JSON detail/.test(sW), 'Simple: the server\'s plain twin, never the Pro words (O9)', sW.slice(0, 300));
+    ok(/MCP entry/.test(pW) && /JSON detail/.test(pW), 'CONTROL: Pro keeps the precise words', pW.slice(0, 300));
+  }
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-projects-page: ' + pass + ' passed, ' + fail + ' failed');

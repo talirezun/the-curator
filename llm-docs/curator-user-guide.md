@@ -871,7 +871,7 @@ It checks, for this project on this computer: each harness's MCP entry; both ski
 | Ready | Connected here, reads the instructions, has saved from this computer | none |
 | Working | The check is running | — |
 
-A step that can't be checked on this computer is never counted as done: Claude Code whose skills may be in the Claude account shows **Ready** with "skills can't be checked here". Computers are shown by name ("studio-mac"), not by folder id.
+A step that can't be checked on this computer is never counted as done: Claude Code whose skills may be in the Claude account shows **Ready** with "skills can't be checked here". Since 4.6.0 a skills folder The Curator could not read (GitHub Copilot CLI, goose and Kilo read `.agents/skills/` in the project's folder, which is read only once that folder is set) also says "Its skills can't be checked here", never "not installed", and an agent used on two computers counts its own save from this computer, not only the newest save anywhere. Computers are shown by name ("studio-mac"), not by folder id.
 
 **With Pro on** (Pro): the rows become one table, one row per harness per computer (or per harness): Harness · Computer · Status · Connected · Skills · Instructions · Hooks · Last save · Saves 7 d (· Remove on a harness you added), with Filter and Per computer / Per harness; a row opens that harness's steps and evidence in the side panel (another computer's row, that computer's). The repository files and the computers are on the **Computers** tab (Pro). There is no score.
 

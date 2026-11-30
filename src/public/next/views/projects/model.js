@@ -28,7 +28,7 @@ import { overWindowSentence } from '../../shared/bucket.js';
 import { isPro } from '../../shared/pro.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, machineNamesOf, fixListOf,
-  guideStepReason, nextGuideStep,
+  guideStepReason, nextGuideStep, stepKeyOfItem,
 } from '../setup-step.js';
 
 const isStr = (v) => typeof v === 'string' && v.length > 0;
@@ -156,12 +156,20 @@ export function harnessRow(t, data) {
   // short phrase from the step that is next ("Has not saved from this
   // computer yet"), never only a count ("1 step left") the reader has to open
   // to understand. The guide's own "Next: …" clause is then not said twice.
-  const reason = guideStepReason(nextGuideStep(steps), t);
+  const next = nextGuideStep(steps);
+  const reason = guideStepReason(next, t);
+  // The row leads with the reason its reader leads with (final round 2): the
+  // to-fix line of the step the reader opens on, when one names it.
+  const lead = fixLines
+    ? (((data && data.toFix) || []).find((f) => f && f.tool === t.id && next && stepKeyOfItem(f) === next.key) || first)
+    : null;
   const meta = (fixLines
-    ? [shortReason(first) || firstSentence(plainText(m.lines[0]))[0]].concat(lines)
+    ? [shortReason(lead) || (lead !== first ? reason : '') || firstSentence(plainText(m.lines[0]))[0]].concat(lines)
     : (m.status === 'steps'
       ? [reason || m.word].concat(lines.map((l) => l.replace(/^Next: [^·]*·\s*/, '')).filter(Boolean))
-      : lines)).join(' · ');
+      // Saved on another computer, not connected here (final round 2): it
+      // says why too, as every row that is not ready does.
+      : m.status === 'not-here' ? [reason || 'Not set up on this computer yet'].concat(lines) : lines)).join(' · ');
   let action = fixLines ? null : (buttonSpecs(m.action)[0] || null);
   if (!action && !fixLines && m.status !== 'ready') {
     action = { label: 'Open its steps', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id } };

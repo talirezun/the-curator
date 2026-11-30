@@ -1067,10 +1067,10 @@ the same four actions of its own. That is the route to a work-stream the cap on 
 hid, or to a second tool's own scope on the same project, without leaving the row you are already on.
 It lists five; the rest are counted on a last line, **"N more in Projects…"**, which opens the
 app there. Since v3.76.0 that N is taken against the project's **true** number of work-streams — the
-same count Project Context's Handoffs table shows — minus the ones this menu shows, not against the
+same count Projects' History table shows — minus the ones this menu shows, not against the
 saves the menu happened to fetch (which once read "8 more" for a project with 16 more). It is said
-once per project, on its first row; a second tool's row whose own list was cut says *More in Project
-Context…* with no number, so nothing is counted twice.
+once per project, on its first row; a second tool's row whose own list was cut says *More in
+Projects…* with no number, so nothing is counted twice.
 
 **The two Copy items exist because a menu cannot open a work-stream.** Clicking a row lands on the
 *project*; the work-stream picker inside the app has no address the menu can dial. The clipboard is
@@ -6209,7 +6209,12 @@ Curator tools an agent calls.
    this Mac"* — a computer is shown by its **name**, never by its folder id such as
    `studio-mac-aa11bb`). A step The Curator **can't check** on this computer is never counted as
    done: when it is the only thing left (Claude Code's skills, held by your Claude account), the row
-   says **Ready** with the line *"skills can't be checked here"*. **The whole row is the button**:
+   says **Ready** with the line *"skills can't be checked here"*. The same holds for a skills
+   folder The Curator could not read: GitHub Copilot CLI, goose and Kilo keep skills in
+   `.agents/skills/` in the project's folder, which is read only once that folder is set, so until
+   then the step says *"Its skills can't be checked here"* and never "not installed". An agent
+   saved on two computers counts its own save from THIS one, however old, not only the newest
+   save anywhere. **The whole row is the button**:
    press anywhere on it and that agent's **setup steps** open in the reader on the right; its
    action (**Continue setup**) opens them AT the step that is next. The reader opens with **What to
    do next** first, in plain words — for an agent that saved only from another computer: *"Open

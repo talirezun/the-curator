@@ -121,7 +121,10 @@ function extractFunction(source, name) {
 /** Build a sandbox holding one or more real functions plus named deps. */
 function build(names, deps, ...fns) {
   const keys = Object.keys(deps);
-  const body = fns.map((n) => extractFunction(src, n)).join('\n') +
+  // v4.6.0 final round 2: startSectionLoad marks a kept reading as read again
+  // (markRead, sectionReadingKey) — two small helpers every sandbox carries.
+  const all = fns.concat(['markRead', 'sectionReadingKey'].filter((n) => !fns.includes(n)));
+  const body = all.map((n) => extractFunction(src, n)).join('\n') +
     `\nreturn {${names.join(', ')}};`;
   return new Function(...keys, body)(...keys.map((k) => deps[k]));
 }

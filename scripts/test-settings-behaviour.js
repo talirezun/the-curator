@@ -534,6 +534,9 @@ section('§L the entry\'s first reads wait for a menu opened in the first second
   }
   const field = { tagName: 'INPUT', type: 'search', id: 'build-model-search', closest: (sel) => (/#view-root/.test(sel) ? {} : null) };
   document.activeElement = null;
+  // A COLD entry (no kept read — final round 2 keeps the last one; §N).
+  if (world.teardown) { try { world.teardown(); } catch { /* ignore */ } world.teardown = null; }
+  T.dropKeptRead();
   await mount({ section: 'providers', ticks: 3 });
   const n0 = world.paints.main.length;
   ok(n0 >= 1 && T.state.keys === null, 'CONTROL: the entry painted once and its reads are still out', n0);
@@ -564,6 +567,71 @@ section('§L the entry\'s first reads wait for a menu opened in the first second
   await settle(30);
   ok(world.paints.main.length >= n1 + 2 && T.state.trash !== null, 'and the read it asked for paints at once too, with a field focused', world.paints.main.length - n1);
   document.activeElement = null;
+}
+
+section('§N a return paints the last read in its first frame, then reads again (final round 2, re-audit open 1)');
+{
+  const { jsonResponse } = await import('./test-helpers/settings-harness.mjs');
+  await setPro(false);
+  document.activeElement = null;
+  // A visit that read everything…
+  answers({});
+  await mount({ section: 'providers' });
+  ok(T.state.keys !== null && T.state.config !== null && T.state.trash !== null, 'CONTROL: the first visit read keys, config and trash');
+  T.state.replaceValue = 'sk-typed-not-saved'; T.state.stgKeyOpen = 'anthropic'; T.state.liveConfirmOpen = true;
+  // …then a return whose reads are all held.
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  answers({});
+  const v2 = Object.assign(clone(FIX['/api/version']), { version: '9.9.9' });
+  for (const p of Object.keys(FIX)) {
+    const body = p === '/api/version' ? v2 : clone(FIX[p]);
+    world.answers[p] = async () => { await gate; return jsonResponse(body); };
+  }
+  const r0 = world.requests.length;
+  await mount({ section: 'providers', ticks: 3 });
+  const first = world.paints.main[0] || '';
+  ok(/data-stg-key="/.test(first) && !/Loading provider status/.test(first), 'the FIRST paint of the return draws the providers from the last read — no loader, no empty tab', words(first).slice(0, 200));
+  ok(T.state.keys !== null && T.state.staleReads.has('keys') && T.state.staleReads.has('config'), '…and marks them stale: they are being read again');
+  ok(T.state.replaceValue === '' && !T.state.stgKeyOpen && T.state.liveConfirmOpen === false, 'only READINGS are kept: a typed key, an open row and a confirm start fresh');
+  for (const tab of M.SETTINGS_TAB_IDS) {
+    T.switchTab(tab);
+    ok(!/Loading|Checking your agents…/.test(panelOf(lastMain())) && panelOf(lastMain()).length > 200, 'the ' + tab + ' tab paints from the last read while its reads are out', words(panelOf(lastMain())).slice(0, 120));
+  }
+  T.switchTab('providers');
+  release();
+  await settle(60);
+  await new Promise((r) => setTimeout(r, 300));
+  await settle(30);
+  const paths = world.requests.slice(r0).map((x) => x.path);
+  ok(['/api/config/api-keys', '/api/config', '/api/trash', '/api/mcp/config', '/api/version'].every((p) => paths.includes(p)), 'every kept reading is read again in the background', paths.join(' '));
+  ok(T.state.staleReads.size === 0 || [...T.state.staleReads].every((k) => !['keys', 'config', 'trash', 'mcp', 'version'].includes(k)), '…and is no longer stale once read', [...T.state.staleReads].join());
+  ok(T.state.version && T.state.version.version === '9.9.9', '…and what the new read says replaces the kept one', T.state.version && T.state.version.version);
+  // A failed re-read keeps the last good reading on screen.
+  answers({});
+  world.answers['/api/config/api-keys'] = async () => { throw new Error('The Curator is not answering.'); };
+  await mount({ section: 'providers' });
+  ok(T.state.keys !== null && /data-stg-key="/.test(lastMain()) && /Could not check your keys again\. The Curator is not answering\./.test(words(lastMain())),
+    'a re-read that fails keeps the last good reading on screen, and says the failure beside it', T.state.keysActionError);
+  // A knowledge-folder switch drops it: the next visit is cold.
+  T.dropKeptRead();
+  if (world.teardown) { try { world.teardown(); } catch { /* ignore */ } world.teardown = null; }
+  T.dropKeptRead();
+  answers({});
+  let rel2; const g2 = new Promise((r) => { rel2 = r; });
+  for (const p of Object.keys(FIX)) { const body = clone(FIX[p]); world.answers[p] = async () => { await g2; return jsonResponse(body); }; }
+  await mount({ section: 'providers', ticks: 3 });
+  ok(T.state.keys === null && !/data-stg-key="/.test(world.paints.main[0] || ''), 'CONTROL: with the kept read dropped (a folder switch), the return is cold');
+  rel2(); await settle(60);
+  // The fallback banner's advice names no sidebar (Settings has none since
+  // v4.6.0; final round 2 dropped "or the Updates button in the sidebar").
+  for (const pro of [false, true]) {
+    const html = await paint('providers', pro, (st) => { st.keys.fallback = { provider: 'gemini', requestedModel: 'gemini-3.5-flash-lite', usingModel: 'gemini-3.5-flash', costTier: 'costlier' }; });
+    const w = words(html);
+    ok(/Check for updates in General/.test(w) && !/sidebar/i.test(w), 'the fallback banner\'s advice: Check for updates in General, never a sidebar (' + (pro ? 'Pro' : 'Simple') + ')', (w.match(/[^.]*(Check for updates|sidebar)[^.]*\./gi) || []).join(' | '));
+  }
+  const SRC = readFileSync(join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
+  ok(/onKeptDataDrop\(\(\) => \{ keptRead = null; keptDroppedThisMount = true; \}\);/.test(SRC), 'the kept read registers with the shell\'s folder-switch drop (app.js dropKeptData)');
 }
 
 section('§M the shell draws no sidebar for Settings (final round, nav request 6)');
