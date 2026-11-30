@@ -269,7 +269,7 @@ try {
   step('Pro: the members table names you as "you", never by id', /\byou\b/.test(t) && !/aa11bb22/.test(t));
   step('Pro: the Admin card — Run synthesis with its price per pair, Admin token', /Run synthesis/.test(t) && /for each such pair/.test(t) && /Rotate admin token…/.test(t)
     && await page.evaluate((s) => !!document.querySelector(s + ' .sbp-col [data-sb-action="synthesize-open"]'), LAB));
-  step('Pro: the synthesis outcome is still said, in the Admin card', /Synthesis finished\./.test(t));
+  step('Pro: the last outcome (the pull) is still said after the switch', /Updates pulled\./.test(t));
   step('Pro: Your shared brains, Join and Start', /Your shared brains/i.test(t) && /Start a new Shared Brain…/.test(t));
   await shot('pro-admin-1440');
   // Pro off again (the rail switch): the outcomes stay.

@@ -233,10 +233,19 @@ try {
     await until('the domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 40000);
     await delay(500);
     await press('#dmt-tab-shared');
-    // The hosted panel's door to the full view, when the feature is on.
+    // v4.7.0: the tab's own Join / Start open the wizard IN PLACE (and turn
+    // the install flag on in the same press); older layouts had a door to the
+    // full view, still followed when that is what is drawn.
     await until('the Shared Brain panel', () => !!document.getElementById('btn-sb-enable') || !!document.getElementById('btn-sb-create')
-      || !!document.getElementById('btn-sb-create-2') || !!document.getElementById('btn-sb-open-view'), null, 20000)
+      || !!document.getElementById('btn-sb-create-2') || !!document.getElementById('btn-sb-open-view')
+      || !!document.getElementById('sbp-join'), null, 20000)
       .catch(async (e) => { console.log('    buttons:', await page.evaluate(() => [...document.querySelectorAll('#view-root button')].map((b) => b.id || b.textContent.trim().slice(0, 30)).join(' | '))); throw e; });
+    if (await page.evaluate(() => !!document.getElementById('sbp-join'))) {
+      await press(mode === 'create' ? '#sbp-start' : '#sbp-join');
+      await until('the wizard', () => !!document.querySelector('.sbw-card'), null, 20000);
+      await delay(400);
+      return;
+    }
     if (await page.evaluate(() => !!document.getElementById('btn-sb-open-view') && !document.getElementById('btn-sb-create') && !document.getElementById('btn-sb-enable'))) {
       await press('#btn-sb-open-view');
       await until('the Shared Brain view', () => !!document.getElementById('btn-sb-enable') || !!document.getElementById('btn-sb-create') || !!document.getElementById('btn-sb-create-2'), null, 20000);
