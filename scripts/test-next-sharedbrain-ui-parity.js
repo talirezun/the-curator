@@ -1336,12 +1336,12 @@ const eq = (a, b, label) => ok(a === b, `${label} (got ${JSON.stringify(a)})`);
     '.sb-sec-row-label', '.sb-sec-row']) {
     eq(JSON.stringify(decls(sCss, sel)), '{}', `views/shared.css carries no copy of ${sel}'s anatomy any more`);
   }
-  eq(JSON.stringify(decls(sCss, '.sb-sec-rows')), JSON.stringify({ gap: '0' }),
-    '.sb-sec-rows keeps only its no-gap difference');
-  eq(JSON.stringify(decls(sCss, '.sb-sec-row-body')), JSON.stringify({ gap: 'var(--space-5)' }),
-    '.sb-sec-row-body keeps only its body gap');
-  ok(/\.sb-sec-row:first-child\s*\{\s*border-top:\s*1px solid var\(--border-subtle\);\s*\}/.test(sCss),
-    '…and the hairline above its FIRST row, which the kit drops');
+  // v4.7.0 pre-audit round: RETIRED by name — ".sb-sec-rows keeps only its
+  // no-gap difference", ".sb-sec-row-body keeps only its body gap" and
+  // "…and the hairline above its FIRST row, which the kit drops": the tab
+  // draws `sbp-*` (views/shared-brain/shared-brain.css), so the `.sb-sec-*`
+  // rules were dead and are removed. Pinned in their place: none came back.
+  ok(!/\.sb-sec[-\s.{:,]/.test(sCss), 'views/shared.css carries no `.sb-sec-*` rule (the tab draws `sbp-*`)');
   // v4.7.0: RETIRED by name — "the section draws its rows and its status card
   // through the kit, with its own names as the alias": the tab draws no fold
   // rows and no status card; its rows are shared/row.js's, composed by

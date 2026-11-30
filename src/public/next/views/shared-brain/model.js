@@ -202,9 +202,11 @@ export function synthCostWords(est) {
 export function whatLeaves(conn, nameOf) {
   const names = localsOf(conn).map((d) => (typeof nameOf === 'function' ? nameOf(d) : d));
   const repo = repoOf(conn);
+  // Said ONCE (REVIEW-screen-v470 item 1): the row has no meta line of its
+  // own; the sentence under it is the whole answer.
   return {
     title: 'What leaves this computer',
-    meta: 'AI summaries of new or changed pages · never your sources',
+    meta: '',
     line: 'An AI summary of each new or changed page in ' + (listWords(names) || 'the domains you chose')
       + ' — never your sources, and never your other domains. It goes to ' + repo.label + '.',
   };
@@ -291,8 +293,12 @@ export function leaveConfirmWords(mirror) {
     + ' — only the connection is removed from this computer. This does not remove you as a GitHub collaborator on the repository; ask the admin for that. You can rejoin any time with a new invite token.';
 }
 
-/** Admin in Simple (P5-D7): one sentence naming the admin tools + Turn on Pro. */
-export const ADMIN_SIMPLE_LINE = 'You are this brain’s admin. Run synthesis, the invite token, rotating the admin token and removing a member are in Pro; what they do shows here in both modes.';
+/** Admin in Simple (P5-D7 as amended by the owner, 2026-11-29): Run synthesis
+ *  is the admin's routine task and is a row in BOTH modes; the rest of the
+ *  admin's tools are named in one sentence + Turn on Pro. The invite token's
+ *  own row is Pro's too; the checklist's invite helper is in both modes while
+ *  the checklist is up. */
+export const ADMIN_SIMPLE_LINE = 'You are this brain’s admin. Rotating the admin token, removing a member and the invite token’s details are in Pro; what they do shows here in both modes.';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // NEXT STEPS — the checklist for a new brain (contract §2)
@@ -310,7 +316,6 @@ export const ADMIN_SIMPLE_LINE = 'You are this brain’s admin. Run synthesis, t
  *   o.invited   the admin opened the invite helper or copied the invite token
  *               (stored per connection, this computer only)
  *   o.members   the group's member count when known (> 1 also ticks Invite)
- *   o.pro       the Pro switch (step 3's action)
  */
 export function nextSteps(o) {
   const conn = (o && o.conn) || {};
@@ -336,12 +341,10 @@ export function nextSteps(o) {
     const synthDone = ms(conn.last_synthesis_at) !== null;
     steps.push({
       key: 'synth', title: 'Run a synthesis so the shared wiki fills', done: synthDone,
-      line: o && o.pro
-        ? 'It merges everyone’s summaries into the shared wiki.'
-        : 'It merges everyone’s summaries into the shared wiki. Run synthesis is an admin tool, in Pro.',
-      action: o && o.pro
-        ? { label: 'Run synthesis…', attrs: { 'data-sb-action': 'synthesize-open' } }
-        : { label: 'Turn on Pro ›', attrs: { 'data-sb-act': 'pro-on' } },
+      // Owner decision 2026-11-29: Run synthesis is in BOTH modes for an admin;
+      // this press opens the SAME confirm as the Run synthesis row, under it.
+      line: 'It merges everyone’s summaries into the shared wiki.',
+      action: { label: 'Run synthesis…', attrs: { 'data-sb-action': 'synthesize-open' } },
     });
   }
   steps.push({

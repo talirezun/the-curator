@@ -4711,7 +4711,7 @@ function onDomainMenu(value, domain) {
   if (value === 'join-shared' || value === 'start-shared') {
     openDomainTab('shared');
     focusId(DOMAIN_TABS_ID + '-tab-shared');
-    openSharedBrainFlow(value === 'start-shared' ? 'create' : 'join');
+    openSharedBrainFlow(value === 'start-shared' ? 'create' : 'join', { domain: domain && domain.slug });
   }
 }
 

@@ -23,7 +23,8 @@
  *      the invite error, a synthesis confirm opened in Pro — and the checklist
  *   §C no internal id and no "cohort" in Simple; Pro's members by name
  *   §D the shown-once token survives a Pro toggle and a domain/tab re-point
- *      (mountSharedSection's same-mount arm); the admin's tools are Pro's
+ *      (mountSharedSection's same-mount arm); Run synthesis in both modes, rotate/invite/revoke Pro's;
+ *      both Send buttons open ONE confirm, Cancel returns focus to the opener
  *   §E Join / Start IN PLACE (P5-D8): openSharedBrainFlow with the flag on
  *      and off (enable, then the wizard, this domain pre-ticked), a refusal
  *      said on the tab, and the domain page's "···" › Join / Start
@@ -102,7 +103,7 @@ function lift(roots) {
   roots.forEach(visit);
   return order;
 }
-const LIFTED = lift(['renderSharedTab', 'openSharedBrainFlow', 'sharedSectionShown', 'sbFocusAfter', 'sbLastActionOf', 'restoreSbFocus',
+const LIFTED = lift(['renderSharedTab', 'openSharedBrainFlow', 'sharedSectionShown', 'sbFocusAfter', 'sbFocusAfterPress', 'sbLastActionOf', 'restoreSbFocus',
   'mountSharedSection', 'freshState', 'ensureCard', 'classifyRevokeOutcome', 'freshRevokeAcc', 'absorbRevokeFrame', 'onTabAct']);
 const appEscape = extract(APP, 'escapeHtml');
 
@@ -150,7 +151,7 @@ function sandbox() {
     'let hostCtx = { mode: "section", el: { closest: () => null, contains: () => false, querySelectorAll: () => [] }, domain: "articles", describeDomain: __env.describe };\n' +
     LIFTED.map(([, b]) => b).join('\n\n') + '\n' +
     'state = freshState(); state.loading = false; state.enabled = true;\n' +
-    'return { renderSharedTab, openSharedBrainFlow, sharedSectionShown, sbFocusAfter, sbLastActionOf, mountSharedSection, ensureCard, onTabAct,' +
+    'return { renderSharedTab, openSharedBrainFlow, sharedSectionShown, sbFocusAfter, sbFocusAfterPress, sbLastActionOf, mountSharedSection, ensureCard, onTabAct,' +
     '  classifyRevokeOutcome, freshRevokeAcc, absorbRevokeFrame,' +
     '  get state() { return state; }, set state(v) { state = v; }, get host() { return hostCtx; }, setDomain: (d) => { hostCtx.domain = d; }, fresh: () => freshState() };';
   const box = new Function('__env', ...names, body)(env, ...names.map((n) => deps[n]));
@@ -249,7 +250,7 @@ section('§B the never-hide list, in Simple');
   ok(/Pull did not finish\./.test(badPull.sw) && /Technical detail \(for support\): pushDomain: GitHub PUT → 401: Bad credentials \(code: github-token-rejected\)/.test(badPull.sw),
     'a pull error: the notice and its support line (detail + code)', badPull.sw);
   ok(/data-sb-token-input="c1"/.test(badPull.simple), '…and a token rejection opens Replace token in Simple');
-  const synthOut = both('a synthesis outcome (Simple has no synthesis row)', { connections: [base], cards: { c1: { message: 'Synthesis complete: 4 pages written.', error: false, lastAction: 'synthesize' } } });
+  const synthOut = both('a synthesis outcome (both modes draw the synthesis row)', { connections: [base], cards: { c1: { message: 'Synthesis complete: 4 pages written.', error: false, lastAction: 'synthesize' } } });
   ok(/Synthesis finished\. Synthesis complete: 4 pages written\./.test(synthOut.sw), 'an admin outcome is shown in Simple too (pinned)');
   const skipped = both('skipped pages', { connections: [{ ...base, permanent_skip: ['concepts/retry-storm.md'] }] });
   ok(/Skipped pages 1 page skipped after repeated failures: concepts\/retry-storm\.md Needs you/.test(skipped.sw) && /data-sb-action="unskip"/.test(skipped.simple),
@@ -325,9 +326,47 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
     'a re-point (same mount token) re-renders and KEEPS the card state — the token survives');
   sb.box.setDomain('articles');
   ok(/sbat_KEEP_ME_1234567890/.test(sb.box.renderSharedTab()), '…and is drawn again on the domain it was minted on');
-  ok(!/data-sb-action="synthesize-open"/.test(S.admin.simple.replace(/data-sb-step="synth"[\s\S]*?<\/li>/, '')) && /data-sb-action="synthesize-open"/.test(S.admin.pro),
-    'P5-D7: Run synthesis is Pro\'s (Simple names it and offers Turn on Pro)');
-  ok(/You are this brain’s admin\./.test(S.admin.sw) && /data-sb-act="pro-on"/.test(S.admin.simple) && !/You are this brain’s admin\./.test(S.admin.pw),
+  // v4.7.0 pre-audit: RETIRED by name — "P5-D7: Run synthesis is Pro's
+  // (Simple names it and offers Turn on Pro)". The owner decided (2026-11-29):
+  // Run synthesis is the admin's in BOTH modes.
+  const simpleRows = (S.admin.simple.match(/data-sb-item="([a-z]+)"/g) || []).map((x) => x.slice(14, -1));
+  ok(simpleRows.join() === 'leaves,send,synth,pull,token,leave',
+    'owner decision: Simple\'s admin rows carry Run synthesis right after Send', simpleRows.join());
+  const synthRow = (S.admin.simple.match(/<div class="sbp-item" data-sb-item="synth">[\s\S]*?<\/div>\s*<div class="sbp-item"/) || [''])[0];
+  ok(/data-sb-action="synthesize-open"/.test(synthRow) && /Run synthesis…/.test(synthRow) && /about \$0\.0005 for each such pair/.test(words(synthRow)),
+    '…with its button and its per-pair price, in Simple', words(synthRow));
+  ok(/data-sb-step="synth"[\s\S]*?data-sb-action="synthesize-open"[\s\S]*?<\/li>/.test(S.admin.simple) && !/data-sb-act="pro-on"[^>]*>Turn on Pro ›<\/button><\/li>/.test(S.admin.simple),
+    '…and the checklist\'s step 3 runs it in Simple (no Turn on Pro there)');
+  ok(!/Rotate admin token…|Show invite token|data-sb-revoke-member/.test(S.admin.simple) && /Rotate admin token…/.test(S.admin.pro),
+    'rotate, the invite token row and Revoke stay in Pro');
+  const synSimple = render({ connections: [base], cards: { c1: { synthesizeConfirmOpen: true } }, pro: false });
+  ok(/<div class="sbp-item" data-sb-item="synth">[\s\S]*?sbp-confirm[\s\S]*?Run a synthesis now\?/.test(synSimple.html)
+    && (synSimple.html.match(/sbp-confirm/g) || []).length === 1,
+    'Simple: the synthesis confirm opens under the Run synthesis row, once');
+  const synOutS = render({ connections: [base], cards: { c1: { message: 'Synthesis complete: 4 pages written.', error: false, lastAction: 'synthesize' } }, pro: false });
+  ok(/data-sb-item="synth">[\s\S]*?Synthesis finished\./.test(synOutS.html), 'Simple: a synthesis outcome sits under its row');
+  const synErrS = render({ connections: [base], cards: { c1: { message: 'Synthesis failed: the provider refused.', error: true, lastAction: 'synthesize' } }, pro: false });
+  ok(/data-sb-item="synth">[\s\S]*?Synthesis did not finish\./.test(synErrS.html), 'Simple: a synthesis error sits under its row');
+  // REVIEW-screen-v470 item 2: both Send buttons open the SAME confirm in the
+  // same place (under the Send row); the checklist's is the primary one.
+  const stepSend = (S.admin.simple.match(/<li[^>]*data-sb-step="send"[\s\S]*?<\/li>/) || [''])[0];
+  const rowSend = (S.admin.simple.match(/<div class="sbp-item" data-sb-item="send">[\s\S]*?kit-row-act[^>]*>/) || [''])[0];
+  ok(/btn-primary[^>]*data-sb-action="push-open"/.test(stepSend) && /btn-secondary kit-row-act[^>]*data-sb-action="push-open"/.test(rowSend),
+    'the checklist\'s Send… is primary, the row\'s secondary, and both press push-open');
+  const pc = render({ connections: [base], cards: { c1: { pushConfirmOpen: true } }, pro: false });
+  ok((pc.html.match(/sbp-confirm/g) || []).length === 1 && /data-sb-item="send">[\s\S]*?sbp-confirm/.test(pc.html) && !/data-sb-step="send"[^]*?sbp-confirm[^]*?<\/li>/.test(pc.html.split('sbp-rows')[0]),
+    '…ONE confirm, under the Send row, whichever opened it');
+  {
+    const fb = sandbox();
+    const card = fb.box.ensureCard('c1');
+    ok(fb.box.sbFocusAfterPress(card, 'c1', 'push-open', 'c1:step-send') === 'c1:push-cancel', 'opening from the checklist: focus to the confirm\'s Cancel');
+    ok(fb.box.sbFocusAfterPress(card, 'c1', 'push-cancel', 'c1:push-cancel') === 'c1:step-send', '…Cancel gives focus back to the checklist\'s Send…');
+    fb.box.sbFocusAfterPress(card, 'c1', 'push-open', 'c1:push-open');
+    ok(fb.box.sbFocusAfterPress(card, 'c1', 'push-cancel', 'c1:push-cancel') === 'c1:push-open', '…and to the row\'s Send… when the row opened it');
+    fb.box.sbFocusAfterPress(card, 'c1', 'synthesize-open', 'c1:step-synth');
+    ok(fb.box.sbFocusAfterPress(card, 'c1', 'push-cancel', 'c1:push-cancel') === 'c1:push-open', 'CONTROL: a different confirm\'s opener is not used');
+  }
+  ok(/You are this brain’s admin\. Rotating the admin token, removing a member and the invite token’s details are in Pro/.test(S.admin.sw) && /data-sb-act="pro-on"/.test(S.admin.simple) && !/You are this brain’s admin\./.test(S.admin.pw),
     'Simple: one sentence naming the admin tools + Turn on Pro ›; Pro: the tools themselves');
   ok(/Rotate admin token…/.test(S.admin.pw) && /Invite token/.test(S.admin.pw) && /Run synthesis/.test(S.admin.pw), 'Pro\'s Admin card: Run synthesis, Invite token, Admin token');
 }
@@ -364,12 +403,25 @@ section('§E Join / Start in place (P5-D8)');
   const calls = [];
   const menu = new Function('openDomainTab', 'focusId', 'openSharedBrainFlow', 'openLifecycle', 'openProjectLifecycle', 'DOMAIN_TABS_ID',
     extract(DOM, 'onDomainMenu') + '\nreturn onDomainMenu;')(
-    (id) => calls.push('tab:' + id), (id) => { calls.push('focus:' + id); return true; }, (k) => calls.push('flow:' + k), () => {}, () => {}, 'dmt');
-  menu('join-shared', {});
-  ok(calls.join() === 'tab:shared,focus:dmt-tab-shared,flow:join', '"···" › Join a Shared Brain…: opens the tab, focuses it, opens the wizard IN PLACE (B-SB1)', calls.join());
+    (id) => calls.push('tab:' + id), (id) => { calls.push('focus:' + id); return true; }, (k, o) => calls.push('flow:' + k + (o && o.domain ? ':' + o.domain : '')), () => {}, () => {}, 'dmt');
+  menu('join-shared', { slug: 'notes' });
+  ok(calls.join() === 'tab:shared,focus:dmt-tab-shared,flow:join:notes', '"···" › Join a Shared Brain…: opens the tab, focuses it, opens the wizard IN PLACE (B-SB1), naming the domain on screen', calls.join());
   calls.length = 0;
-  menu('start-shared', {});
-  ok(calls.join() === 'tab:shared,focus:dmt-tab-shared,flow:create', '"···" › Start a new Shared Brain…: the same, in create mode', calls.join());
+  menu('start-shared', { slug: 'notes' });
+  ok(calls.join() === 'tab:shared,focus:dmt-tab-shared,flow:create:notes', '"···" › Start a new Shared Brain…: the same, in create mode', calls.join());
+
+  // The named domain is what the wizard pre-ticks, even when the hosted
+  // section still points at another domain or is not a section at all.
+  const named = sandbox();
+  named.box.state = Object.assign(named.box.fresh(), { loading: false, enabled: true });
+  named.box.setDomain('articles');
+  await named.box.openSharedBrainFlow('join', { domain: 'notes' });
+  ok(named.env.wizard[0] && named.env.wizard[0].domain === 'notes', 'Join from "···" pre-ticks the domain it names (not the section\'s)', JSON.stringify(named.env.wizard));
+  named.box.host.mode = 'view';
+  await named.box.openSharedBrainFlow('join', { domain: 'notes' });
+  ok(named.env.wizard[1] && named.env.wizard[1].domain === 'notes', '…also when the panel is not hosted as a section');
+  await named.box.openSharedBrainFlow('join');
+  ok(named.env.wizard[2] && named.env.wizard[2].domain === undefined, 'CONTROL: the full view, naming nothing, pre-ticks nothing');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

@@ -15,19 +15,22 @@
  *
  *   · Simple, a new admin brain (Early Computing → "Lab Notes"): the identity
  *     row, the ONE sentence, the Next steps checklist, What leaves, Send with
- *     its D9 price; Send… → the confirm (focus on Cancel) → Send → the real
+ *     its D9 price; the checklist's Send… and the row's open ONE confirm under
+ *     the Send row (focus on Cancel, back to the opener) → Send → the real
  *     push through the stub, its outcome on the row, focus on Send…, step 1 ✓;
- *     Turn on Pro › from step 3 → the figure strip, members, the Admin card;
- *     Run synthesis… → confirm → the real synthesis; Pull → the real pull;
- *     the checklist leaves; Pro off again keeps every outcome;
+ *     Run synthesis… IN SIMPLE from step 3 (owner, 2026-11-29) → confirm with
+ *     the per-pair price → the real synthesis; Pull → the real pull; the
+ *     checklist leaves; Turn on Pro › → the figure strip, members, the Admin
+ *     card; Pro off again keeps every outcome;
  *   · a member brain whose token GitHub rejects (Night Sky → "Star Club"):
  *     skipped pages, Check now → the rejection notice, Replace token open and
  *     focused;
  *   · an admin GitHub brain (Reading → "Reading Group"): Invite… opens the
- *     helper (Collaborators link, the invite token, the token advice), step 2 ✓;
+ *     Invite step at 2; the helper (Collaborators link, the invite token, the
+ *     token advice), step 2 ✓;
  *   · a domain in none (Notes), the flag OFF on a second server: "···" › Join a
  *     Shared Brain… turns the flag on and opens the wizard IN PLACE (B-SB1),
- *     this domain pre-ticked; "···" › Start a new Shared Brain… the same in
+ *     this domain pre-ticked (walked to the domains step); "···" › Start a new Shared Brain… the same in
  *     create mode;
  *   · 375 px: no sideways scroll, both modes; focus never on body after a press.
  *
@@ -175,14 +178,40 @@ try {
   step('What leaves this computer, in words', /never your sources, and never your other domains/.test(t));
   step('Send: the D9 price as a range, said it spends credits', /Push summarises each page with .+, which spends API credits: about \$[\d.]+–\$[\d.]+ for 23 pages\./.test(t), (t.match(/Push summarises[^.]*\.[^.]*\./) || [''])[0]);
   step('no internal id and no "cohort" on the tab', !/\bfellow\b|\bcohort\b|aa11bb22/i.test(t));
-  step('admin in Simple: one sentence naming the tools + Turn on Pro ›', /You are this brain’s admin\./.test(t));
-  step('no Run synthesis button in Simple (P5-D7)', await page.evaluate((s) => !document.querySelector(s + ' .sbp-rows [data-sb-action="synthesize-open"]'), LAB));
+  step('admin in Simple: one sentence naming what stays in Pro + Turn on Pro ›', /You are this brain’s admin\. Rotating the admin token, removing a member and the invite token’s details are in Pro/.test(t));
+  step('What leaves this computer is said once (no meta line repeating it)', (t.match(/never your sources/g) || []).length === 1, (t.match(/never your sources/g) || []).length);
+  step('owner decision: Run synthesis is a row in Simple, right after Send',
+    await page.evaluate((s) => [...document.querySelectorAll(s + ' .sbp-rows [data-sb-item]')].map((x) => x.getAttribute('data-sb-item')).join().startsWith('leaves,send,synth,pull'), LAB)
+    && await page.evaluate((s) => !!document.querySelector(s + ' .sbp-rows [data-sb-item="synth"] [data-sb-action="synthesize-open"]'), LAB));
+  step('…and the checklist\'s step 3 runs it in Simple (no Turn on Pro there)',
+    await page.evaluate((s) => !!document.querySelector(s + ' [data-sb-step="synth"] [data-sb-action="synthesize-open"]') && !document.querySelector(s + ' [data-sb-step="synth"] [data-sb-act="pro-on"]'), LAB));
+  step('rotate and revoke stay in Pro', !/Rotate admin token…|Revoke…/.test(t));
+  step('the checklist\'s Send… is primary, the row\'s secondary',
+    await page.evaluate((s) => document.querySelector(s + ' [data-sb-step="send"] .btn').classList.contains('btn-primary')
+      && document.querySelector(s + ' [data-sb-item="send"] .kit-row-act').classList.contains('btn-secondary'), LAB));
   await shot('simple-admin-new-1440');
+
+  // Item 2: the checklist's Send… and the row's open the SAME confirm, in the same place.
+  const confirmPlace = () => page.evaluate((s) => {
+    const all = [...document.querySelectorAll('.sbp-confirm')];
+    const c = all[0];
+    return all.length === 1 && !!c.closest(s + ' [data-sb-item="send"]') ? c.textContent.replace(/\s+/g, ' ').trim() : '';
+  }, LAB);
+  await press(LAB + ' [data-sb-step="send"] .btn');
+  await until('the push confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
+  let a = await active();
+  const fromStep = await confirmPlace();
+  step('checklist Send…: ONE confirm, under the Send row, focus on its Cancel', !!fromStep && a && /:push-cancel$/.test(a.key || ''), JSON.stringify(a));
+  await press('.sbp-confirm [data-sb-action="push-cancel"]');
+  await delay(300);
+  a = await active();
+  step('…Cancel gives focus back to the checklist\'s Send…', a && /:step-send$/.test(a.key || '') && !(await page.evaluate(() => !!document.querySelector('.sbp-confirm'))), JSON.stringify(a));
 
   await press(LAB + ' [data-sb-item="send"] .kit-row-act');
   await until('the push confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
-  let a = await active();
-  step('Send… opens the confirm at the press, focus on Cancel (never body)', a && a.key && /:push-cancel$/.test(a.key), JSON.stringify(a));
+  a = await active();
+  step('row Send…: opens the confirm at the press, focus on Cancel (never body)', a && a.key && /:push-cancel$/.test(a.key), JSON.stringify(a));
+  step('…the SAME confirm in the same place as the checklist\'s', (await confirmPlace()) === fromStep, fromStep.slice(0, 120));
   t = await tabWords();
   step('the confirm: pages, domain, model, price, "Nothing has been sent yet."', /Send 23 pages from Early Computing\? Each is summarised with .+ — this spends API credits, about \$[\d.]+–\$[\d.]+ for 23 pages\. Nothing has been sent yet\./.test(t),
     (t.match(/Send 23 pages[^?]*\?[^]*?yet\./) || [''])[0]);
@@ -190,7 +219,7 @@ try {
   await press('.sbp-confirm [data-sb-action="push-cancel"]');
   await delay(300);
   a = await active();
-  step('Cancel: the confirm closes, focus back on Send…', a && /:push-open$/.test(a.key || '') && !(await page.evaluate(() => !!document.querySelector('.sbp-confirm'))), JSON.stringify(a));
+  step('Cancel: the confirm closes, focus back on the row\'s Send…', a && /:push-open$/.test(a.key || '') && !(await page.evaluate(() => !!document.querySelector('.sbp-confirm'))), JSON.stringify(a));
   await press(LAB + ' [data-sb-item="send"] .kit-row-act');
   await until('the push confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
   await press('.sbp-confirm [data-sb-action="push-confirm"]');
@@ -203,34 +232,46 @@ try {
   step('…step 1 ticks (✓) and the sentence follows the state', await page.evaluate((s) => document.querySelector(s + ' [data-sb-step="send"]').classList.contains('is-done'), LAB) && /Everything you wrote has been sent\./.test(t));
   await shot('simple-after-push-1440');
 
-  // Turn on Pro from step 3.
-  await press(LAB + ' [data-sb-step="synth"] [data-sb-act="pro-on"]');
-  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#dm-shared-host [data-sb-mode="pro"]'), null, 10000);
-  await delay(800);
-  a = await active();
-  step('Turn on Pro › (step 3): Pro on, focus on the Shared Brain tab (never body)', a && a.id === 'dmt-tab-shared', JSON.stringify(a));
-  await until('the members', () => /Members/.test(document.getElementById('dm-shared-host').innerText) && !/Reading the members/.test(document.getElementById('dm-shared-host').innerText), null, 20000);
-  t = await tabWords();
-  step('Pro: the figure strip (To send · Skipped · Contributors · Your share · Mirror · Synthesis)', /TO SEND|To send/i.test(t) && /Contributors/i.test(t) && /Your share/i.test(t) && /100%/.test(t), t.slice(0, 400));
-  step('Pro: the members table names you as "you", never by id', /\byou\b/.test(t) && !/aa11bb22/.test(t));
-  step('Pro: the Admin card — Run synthesis with its price per pair, Admin token', /Run synthesis/.test(t) && /for each such pair/.test(t) && /Rotate admin token…/.test(t));
-  step('Pro: Your shared brains, Join and Start', /Your shared brains/i.test(t) && /Start a new Shared Brain…/.test(t));
-  await shot('pro-admin-1440');
-  await press(LAB + ' .sbp-col [data-sb-action="synthesize-open"]');
+  // Run synthesis IN SIMPLE from the checklist's step 3 (owner decision).
+  await press(LAB + ' [data-sb-step="synth"] [data-sb-action="synthesize-open"]');
   await until('the synthesis confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
   a = await active();
-  step('Run synthesis…: its confirm with the per-pair price, focus on Cancel', /Run a synthesis now\?/.test(await tabWords()) && a && /:synthesize-cancel$/.test(a.key || ''), JSON.stringify(a));
+  t = await tabWords();
+  step('Simple, step 3 Run synthesis…: its confirm under the Run synthesis row, with the per-pair price, focus on Cancel',
+    /Run a synthesis now\?/.test(t) && /for each such pair/.test(t) && a && /:synthesize-cancel$/.test(a.key || '')
+    && await page.evaluate((s) => !!document.querySelector(s + ' [data-sb-item="synth"] .sbp-confirm'), LAB), JSON.stringify(a));
+  step('…still Simple', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
+  await shot('simple-synthesis-confirm-1440');
   await press('.sbp-confirm [data-sb-action="synthesize-confirm"]');
   await until('the synthesis outcome', () => /Synthesis finished\./.test(document.getElementById('dm-shared-host').innerText), null, 60000);
   await delay(500);
-  step('a REAL synthesis through the stub: its outcome on its row, focus not on body', /Synthesis complete: \d+ pages? written/.test(await tabWords()) && await notBody(), JSON.stringify(await active()));
+  step('a REAL synthesis in Simple through the stub: its outcome under its row, focus not on body',
+    /Synthesis complete: \d+ pages? written/.test(await tabWords()) && await notBody()
+    && await page.evaluate((s) => /Synthesis finished\./.test(document.querySelector(s + ' [data-sb-item="synth"]').innerText), LAB), JSON.stringify(await active()));
+  step('…step 3 ticks', await page.evaluate((s) => { const x = document.querySelector(s + ' [data-sb-step="synth"]'); return !!x && x.classList.contains('is-done'); }, LAB));
   await press(LAB + ' [data-sb-item="pull"] .kit-row-act');
   await until('the pull outcome', () => /Updates pulled\./.test(document.getElementById('dm-shared-host').innerText), null, 60000);
   await delay(800);
   t = await tabWords();
   step('a REAL pull: its outcome, the mirror\'s pages, focus on Pull updates', /Pull complete:/.test(t) && /The shared wiki has \d+ pages/.test(t) && /:pull$/.test((await active()).key || ''), JSON.stringify(await active()));
-  step('every step done: the checklist leaves', !(await page.evaluate((s) => !!document.querySelector(s + ' .sbp-next'), LAB)));
-  await shot('pro-after-synthesis-pull-1440');
+  step('every step done: the checklist leaves (a whole new brain finished in Simple)', !(await page.evaluate((s) => !!document.querySelector(s + ' .sbp-next'), LAB)));
+  await shot('simple-after-synthesis-pull-1440');
+
+  // Turn on Pro from the admin sentence.
+  await press(LAB + ' .sbp-admin-line [data-sb-act="pro-on"]');
+  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#dm-shared-host [data-sb-mode="pro"]'), null, 10000);
+  await delay(800);
+  a = await active();
+  step('Turn on Pro › (the admin sentence): Pro on, focus on the Shared Brain tab (never body)', a && a.id === 'dmt-tab-shared', JSON.stringify(a));
+  await until('the members', () => /Members/.test(document.getElementById('dm-shared-host').innerText) && !/Reading the members/.test(document.getElementById('dm-shared-host').innerText), null, 20000);
+  t = await tabWords();
+  step('Pro: the figure strip (To send · Skipped · Contributors · Your share · Mirror · Synthesis)', /TO SEND|To send/i.test(t) && /Contributors/i.test(t) && /Your share/i.test(t) && /100%/.test(t), t.slice(0, 400));
+  step('Pro: the members table names you as "you", never by id', /\byou\b/.test(t) && !/aa11bb22/.test(t));
+  step('Pro: the Admin card — Run synthesis with its price per pair, Admin token', /Run synthesis/.test(t) && /for each such pair/.test(t) && /Rotate admin token…/.test(t)
+    && await page.evaluate((s) => !!document.querySelector(s + ' .sbp-col [data-sb-action="synthesize-open"]'), LAB));
+  step('Pro: the synthesis outcome is still said, in the Admin card', /Synthesis finished\./.test(t));
+  step('Pro: Your shared brains, Join and Start', /Your shared brains/i.test(t) && /Start a new Shared Brain…/.test(t));
+  await shot('pro-admin-1440');
   // Pro off again (the rail switch): the outcomes stay.
   await press('#rail [role="switch"], .rail [role="switch"]');
   await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off' && !!document.querySelector('#dm-shared-host [data-sb-mode="simple"]'), null, 10000);
@@ -261,6 +302,9 @@ try {
   await openDomain('reading');
   await openSharedTab();
   const RG = '[data-conn-id="' + SB_IDS.reading + '"]';
+  step('a real GitHub brain shows the Invite step, at 2 (REVIEW-screen-v470 item 3)',
+    await page.evaluate((s) => [...document.querySelectorAll(s + ' [data-sb-step]')].map((x) => x.getAttribute('data-sb-step')).join() === 'send,invite,synth,pull', RG)
+    && /example-reader\/reading-group/.test(await tabWords()));
   await press(RG + ' [data-sb-step="invite"] .btn');
   await until('the invite helper', () => !!document.querySelector('.sbp-invite code'), null, 15000);
   a = await active();
@@ -330,6 +374,36 @@ try {
   step('…the join wizard is open IN PLACE, over the Notes domain page', await page.evaluate(() => !!document.querySelector('[role="dialog"]') && document.querySelector('.kit-op-title').textContent === 'Notes'));
   step('…and the Shared Brain tab is drawn and selected beneath it', await page.evaluate(() => { const t = document.getElementById('dmt-tab-shared'); return !!t && t.getAttribute('aria-selected') === 'true'; }));
   await shot('simple-join-in-place-1440');
+  // The pre-tick, end to end (the wizard's D16 option, passed by views/shared.js
+  // from the domain page's "···"): walk the join wizard to its domains step
+  // with real presses. The PAT check is answered IN THE PAGE (no GitHub).
+  {
+    const repo = 'e2e-owner/e2e-brain';
+    const invite = 'sbi_' + Buffer.from(JSON.stringify({ v: 1, repo, name: 'E2E Group', shared_domain: 'e2e-group', branch: 'main', storage_type: 'github' })).toString('base64url');
+    await page.evaluate((r) => {
+      const of = window.fetch; window.__ofw = of;
+      window.fetch = async (u, o) => (String(u) === '/api/sharedbrain/validate-pat'
+        ? new Response(JSON.stringify({ valid: true, hasWriteAccess: true, repoFullName: r }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        : of(u, o));
+    }, repo);
+    await press('#sbw-invite-token');
+    await page.send('Input.insertText', { text: invite });
+    await until('the invite parsed', () => { const b = document.getElementById('sbw-step1-next'); return b && !b.disabled; }, null, 10000);
+    await press('#sbw-step1-next');
+    await until('join step 2', () => { const b = document.getElementById('sbw-step2-next'); return b && b.getClientRects().length; }, null, 10000);
+    await press('#sbw-step2-next');
+    await until('join step 3', () => { const i = document.getElementById('sbw-pat-input'); return i && i.getClientRects().length; }, null, 10000);
+    await press('#sbw-pat-input');
+    await page.send('Input.insertText', { text: 'github_pat_E2E' + 'x'.repeat(40) });
+    await press('#sbw-pat-check');
+    await until('the token accepted', () => { const b = document.getElementById('sbw-step3-next'); return b && !b.disabled; }, null, 10000);
+    await press('#sbw-step3-next');
+    await until('the domains', () => document.querySelectorAll('[role="dialog"] input.cur-check[value]').length > 0, null, 10000);
+    const ticked = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] input.cur-check[value]')].filter((x) => x.checked).map((x) => x.value));
+    step('…walked to the domains step with real presses: Notes, and only Notes, is pre-ticked', ticked.join() === 'notes', JSON.stringify(ticked));
+    await shot('simple-join-pretick-1440');
+    await page.evaluate(() => { if (window.__ofw) window.fetch = window.__ofw; });
+  }
   // Close it the way a person does (Close ×), then Start.
   await press('[role="dialog"] [aria-label="Close"], [role="dialog"] .sbw-close');
   await delay(500);

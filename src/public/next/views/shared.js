@@ -1337,6 +1337,18 @@ function sbInviteBody(conn, card) {
     + '<div class="sbp-acts">' + SBP.btn('Copy invite token', sbAct(conn.id, 'invite-copy', false)) + '</div>';
 }
 
+/** Simple's rows: the admin's Run synthesis right after Send (the order the
+ *  checklist walks), any other admin item pinned open (a rotate, an invite
+ *  error) at the end. */
+function sbSimpleRows(rows, adminItems) {
+  const synth = adminItems.filter((x) => x.key === 'synth');
+  const rest = adminItems.filter((x) => x.key !== 'synth');
+  const at = rows.findIndex((x) => x.key === 'send');
+  const out = rows.slice();
+  out.splice(at < 0 ? 0 : at + 1, 0, ...synth);
+  return out.concat(rest);
+}
+
 /** One connection's block model. `kind` 'contributing' | 'mirror'. */
 function sbBlock(conn, kind, pro) {
   const card = ensureCard(conn.id);
@@ -1434,8 +1446,11 @@ function sbBlock(conn, kind, pro) {
   //    running or has something to say (never-hide). ──────────────────────
   const adminItems = [];
   if (isAdmin && !readOnly && !onMirror) {
-    const synthOpen = card.synthesizeConfirmOpen || card.acting === 'synthesize' || (card.message && card.lastAction === 'synthesize');
-    if (pro || synthOpen) {
+    // Owner decision (2026-11-29): Run synthesis is the admin's routine task,
+    // so it is a row in BOTH modes (Pro: in the Admin card; Simple: among the
+    // rows, after Send), with its confirm, its per-pair price and every
+    // outcome. The checklist's step 3 opens this SAME confirm.
+    {
       adminItems.push({
         key: 'synth', title: 'Run synthesis',
         meta: SBM.lastSynthesisMeta(conn),
@@ -1512,7 +1527,7 @@ function sbBlock(conn, kind, pro) {
         keyCopy: sbKey(id, 'helper-copy'), keyClose: sbKey(id, 'helper-close'),
       })
       : '',
-    rows: rows.concat(pro ? [] : adminItems),
+    rows: pro ? rows : sbSimpleRows(rows, adminItems),
     adminSimpleLine: isAdmin && !onMirror ? SBM.ADMIN_SIMPLE_LINE : '',
   };
   if (!pro) {
@@ -1616,11 +1631,16 @@ function renderSharedTab() {
  * first (POST /enable-flag) and then opens the wizard; a refusal is said on
  * the tab. The wizard pre-ticks this domain (its D16 option).
  */
-export function openSharedBrainFlow(kind) {
+export function openSharedBrainFlow(kind, opts) {
   const mode = kind === 'create' ? 'create' : 'join';
   const token = myMountToken;
+  // The domain to pre-tick: the one the caller names (the domain page's "···"
+  // passes the domain ON SCREEN, which the hosted section may not be pointed
+  // at yet in the same press), else the section's own.
+  const named = opts && typeof opts.domain === 'string' && opts.domain ? opts.domain : '';
+  const domain = named || sectionDomain();
   const open = () => openSharedBrainWizard(mode, {
-    domain: sectionDomain() || undefined,
+    domain: domain || undefined,
     onSaved: () => { if (isCurrentMount(token)) refreshConnections(token).catch(reportAsyncActionFailure); },
   });
   if (!inSection()) { open(); return Promise.resolve(); }
@@ -1730,6 +1750,23 @@ function sbFocusAfter(connId, action) {
     'token-hide': 'rotate-open', 'revoke-close': 'rotate-open',
   };
   return map[action] ? sbKey(connId, map[action]) : null;
+}
+
+/**
+ * sbFocusAfter, plus where the confirm was opened FROM (REVIEW-screen-v470
+ * item 2): the checklist's Send… / Run synthesis… and the row's open the SAME
+ * confirm under the row; Cancel gives focus back to the button that opened it.
+ */
+function sbFocusAfterPress(card, connId, action, key) {
+  const a = String(action || '');
+  if (/-open$/.test(a)) card.openedFrom = { action: a, key: typeof key === 'string' ? key : null };
+  const m = /^(.*)-cancel$/.exec(a);
+  if (m && card.openedFrom && card.openedFrom.action === m[1] + '-open' && card.openedFrom.key) {
+    const k = card.openedFrom.key;
+    card.openedFrom = null;
+    return k;
+  }
+  return sbFocusAfter(connId, a);
 }
 
 /** Turn the Pro switch into a repaint of this tab (the domain page keeps the
@@ -3640,7 +3677,7 @@ function wireListeners(token) {
         const card = ensureCard(connId);
         const last = sbLastActionOf(action);
         if (last) card.lastAction = last;
-        if (inSection()) sbFocusWant = sbFocusAfter(connId, action);
+        if (inSection()) sbFocusWant = sbFocusAfterPress(card, connId, action, btn.getAttribute('data-sb-key'));
         onCardButton(token, connId, action);
       });
     });

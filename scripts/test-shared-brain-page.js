@@ -9,7 +9,7 @@
  *      the tab reads; the owner's "just created" case word for word)
  *   §2 the "Next steps" checklist: each step ticks from REAL state, ✓ then the
  *      number, it leaves when all are done, admin vs member, Simple's step 3
- *      offers Turn on Pro (P5-D7), a local-folder brain has no invite step
+ *      runs Run synthesis in both modes (owner, 2026-11-29), a local-folder brain has no invite step
  *   §3 the D9 price: a RANGE through the app's tier-aware pricer, never a flat
  *      rate; the confirm always says it spends credits; synthesis is priced
  *      per conflicting pair, never as a run total; the stated assumption is
@@ -88,10 +88,23 @@ section('§2 the Next steps checklist');
   const s = M.nextSteps({ conn: adminNew, invited: false, pro: false });
   ok(Array.isArray(s) && s.map((x) => x.key).join() === 'send,invite,synth,pull', 'admin: Send · Invite · Run a synthesis · Get updates', s && s.map((x) => x.key).join());
   ok(s.every((x, i) => x.n === i + 1 && !x.done && x.action), 'nothing done: numbered 1–4, each with its action');
-  ok(s[2].action.label === 'Turn on Pro ›' && s[2].action.attrs['data-sb-act'] === 'pro-on' && /in Pro/.test(s[2].line),
-    'Simple: step 3 says Run synthesis is in Pro and offers Turn on Pro › (P5-D7)');
+  // v4.7.0 pre-audit: RETIRED by name — "Simple: step 3 says Run synthesis is
+  // in Pro and offers Turn on Pro › (P5-D7)" and "Pro: step 3 runs the
+  // synthesis confirm": the owner decided (2026-11-29) that Run synthesis is
+  // the admin's in BOTH modes.
   const p = M.nextSteps({ conn: adminNew, invited: false, pro: true });
-  ok(p[2].action.attrs['data-sb-action'] === 'synthesize-open', 'Pro: step 3 runs the synthesis confirm');
+  ok(s[2].action.label === 'Run synthesis…' && s[2].action.attrs['data-sb-action'] === 'synthesize-open' && !/in Pro/.test(s[2].line)
+    && JSON.stringify(p[2]) === JSON.stringify(s[2]),
+    'owner decision: step 3 runs the synthesis confirm in BOTH modes, the same step in Simple and Pro');
+  // REVIEW-screen-v470 item 3: a real GitHub brain ALWAYS shows the Invite
+  // step, at 2, in either mode, whatever else is done (until it is ticked).
+  for (const extra of [{}, { last_push_at: ago(1) }, { last_push_at: ago(2), last_synthesis_at: ago(1) }, { last_pull_at: ago(1) }]) {
+    for (const pro of [false, true]) {
+      const st = M.nextSteps({ conn: { ...adminNew, ...extra }, invited: false, pro });
+      ok(Array.isArray(st) && st[1] && st[1].key === 'invite' && st[1].n === 2 && !st[1].done && st[1].action && st[1].action.attrs['data-sb-act'] === 'invite-helper',
+        'a GitHub admin brain shows Invite your group at step 2 (' + (pro ? 'Pro' : 'Simple') + ', ' + (Object.keys(extra).join('+') || 'new') + ')');
+    }
+  }
   const pushed = M.nextSteps({ conn: { ...adminNew, last_push_at: ago(1) }, invited: false });
   ok(pushed[0].done && pushed[0].action === null && !pushed[1].done, 'a push ticks step 1 (last_push_at), and it loses its action');
   ok(M.nextSteps({ conn: { ...adminNew, last_contribution_at: ago(1) } })[0].done, '…as does a written contribution');
@@ -205,6 +218,10 @@ section('§4 words');
   ok(!M.SIMPLE_FORBIDDEN.some((re) => re.test(all)), 'no "fellow", no "cohort" in the tab\'s own words', all.match(/fellow|cohort/gi));
   ok(!/bf356d1e/.test(all), 'no internal id in any sentence the tab composes');
   ok(/never your sources, and never your other domains/.test(M.whatLeaves(adminNew).line), 'What leaves says never your sources and never your other domains');
+  ok(M.whatLeaves(adminNew).meta === '' && (M.whatLeaves(adminNew).line.match(/never your sources/g) || []).length === 1,
+    'What leaves this computer is said ONCE: no meta line repeating the sentence (REVIEW-screen-v470 item 1)');
+  ok(/Rotating the admin token, removing a member and the invite token’s details are in Pro/.test(M.ADMIN_SIMPLE_LINE) && !/Run synthesis/.test(M.ADMIN_SIMPLE_LINE),
+    'the Simple admin sentence no longer names Run synthesis (it is a Simple row now)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
