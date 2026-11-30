@@ -194,8 +194,10 @@ function buildShell(world, viewCost = {}, hooks = {}) {
     for (const n of ['chat', 'domains', 'memory', 'sync', 'settings']) {
       registry.set(n, {
         hasPendingRequest: hooks.pending && hooks.pending[n] ? hooks.pending[n] : undefined,
+        noSidebar: hooks.noSidebar && hooks.noSidebar[n] === true ? true : undefined,
         onEnter: (t) => {
-          log.push({ op: 'onEnter', view: n, token: t, oldVisible: !!document.getElementById('content-' + prevName()), railActive: activeRail() });
+          log.push({ op: 'onEnter', view: n, token: t, oldVisible: !!document.getElementById('content-' + prevName()), railActive: activeRail(),
+            noSidebarFlag: document.documentElement.hasAttribute('data-no-sidebar') });
           const vr = document.getElementById('view-root');
           const sb = document.getElementById('sidebar');
           vr.children = []; sb.children = [];
@@ -314,6 +316,26 @@ const hasTransform = (a) => a.keyframes.some((k) => Object.keys(k).some((p) => p
   s.navigate('chat');
   ok(w.log.slice(mark).some((e) => e.op === 'onEnter' && e.view === 'chat') && layersOf(w).length === 0 && w.anims.length === 0,
     '1.25 re-entering the mounted view re-mounts it instantly, with no departure');
+}
+
+{
+  // THE SHELL'S "NO SIDEBAR" FLAG (v4.6.0, nav request 6): a view registered
+  // with `noSidebar: true` gets `data-no-sidebar` on <html> BEFORE its
+  // onEnter (its first paint is laid out without the column), on both the
+  // cross-fade and the instant path; every other view clears it.
+  const w = makeWorld(); const s = buildShell(w, {}, { noSidebar: { settings: true } });
+  const flag = () => w.doc.documentElement.hasAttribute('data-no-sidebar');
+  s.navigate('chat');
+  ok(!flag(), '1.28n a view with a sidebar: no flag');
+  s.navigate('settings'); w.flush();
+  const ent = w.log.filter((e) => e.op === 'onEnter' && e.view === 'settings').pop();
+  ok(flag() && ent && ent.noSidebarFlag === true, '1.28o entering a noSidebar view (cross-fade) sets the flag, already set when its onEnter paints');
+  s.navigate('domains'); w.flush();
+  const ent2 = w.log.filter((e) => e.op === 'onEnter' && e.view === 'domains').pop();
+  ok(!flag() && ent2 && ent2.noSidebarFlag === false, '1.28p leaving it clears the flag before the next view paints');
+  const w2 = makeWorld({ tokens: { '--dur-view-out': '0ms', '--dur-view-in': '0ms' } }); const s2 = buildShell(w2, {}, { noSidebar: { settings: true } });
+  s2.navigate('chat'); s2.navigate('settings');
+  ok(w2.doc.documentElement.hasAttribute('data-no-sidebar'), '1.28q …and on the instant path (reduced motion)');
 }
 
 {

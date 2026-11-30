@@ -35,10 +35,10 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 /* ── The section body ────────────────────────────────────────────────────
-   One element wrapping whichever section is drawn, so a section CHANGE has
-   something of this view's own to animate (renderMain adds `content-reveal`
-   to it, once, on the paint that follows a sidebar click; the class itself is
-   the shell's, in tokens/motion.css).
+   One element wrapping whichever tab is drawn: the root the age clock and
+   the Agents wiring query. (It once carried a section-change reveal
+   animation; v4.6.0's final round removed it: a tab switch swaps its panel in
+   place, and arriving at Settings is the shell's cross-fade.)
 
    DELIBERATELY A BARE BLOCK, AND IT MUST STAY ONE. The blocks inside carry the
    page's whole rhythm through `.settings-job-block + .settings-job-block`
@@ -2914,16 +2914,9 @@
    names one, and a rule here that restyles a kit- class. */
 
 /* NO SIDEBAR (P5-D1). Settings is one object, so its tabs are the navigation.
-   While this page is mounted the sidebar column leaves the grid, and the
-   reader and guide offsets follow it (--app-sidebar-col: 0). The shell has no
-   "no sidebar" flag yet — requested of nav-v451 (app.js / shell.css); until
-   then `:has()` on the mounted page is this view's own switch. */
-:root:has(#view-root .stg-head) { --app-sidebar-col: 0px; }
-:root:has(#view-root .stg-head) #app-shell { grid-template-columns: var(--app-rail-w) 1fr; }
-:root:has(#view-root .stg-head) #sidebar,
-:root:has(#view-root .stg-head) .sidebar-scrim,
-:root:has(#view-root .stg-head) .rail .rail-sidebar-toggle { display: none; }
-
+   The view registers with `noSidebar: true`; the SHELL takes the column out
+   of the grid while it is mounted (app.js mountView → `data-no-sidebar` on
+   <html>, shell.css). Nothing here restates it. */
 .stg-head { min-width: 0; }
 .stg-panel { min-width: 0; display: block; }
 .stg-panel:focus { outline: none; }

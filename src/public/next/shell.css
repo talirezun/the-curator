@@ -2869,6 +2869,19 @@ body.guide-docked .main {
   .sidebar { transition: none; }
 }
 
+/* ── A view with no sidebar (v4.6.0) ─────────────────────────────────────
+   app.js's mountView puts `data-no-sidebar` on <html> while a view
+   registered with `noSidebar: true` is mounted (Settings: one object page,
+   its tabs are its navigation). The column leaves the grid at every width,
+   the drawer's scrim and the rail's Sidebar toggle go with it, and
+   --app-sidebar-col is 0 so the reader and the guide sit beside the rail.
+   Declared after the drawer band so it wins there too. */
+:root[data-no-sidebar] { --app-sidebar-col: 0px; }
+:root[data-no-sidebar] #app-shell { grid-template-columns: var(--app-rail-w) 1fr; }
+:root[data-no-sidebar] #sidebar,
+:root[data-no-sidebar] .sidebar-scrim,
+:root[data-no-sidebar] .rail .rail-sidebar-toggle { display: none; }
+
 /* <main> carries tabindex="-1" (index.html) so the drawer can hand focus to
    the column after a choice. It is a landmark, not a control: no ring. */
 .main:focus { outline: none; }

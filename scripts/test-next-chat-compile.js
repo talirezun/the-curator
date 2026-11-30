@@ -1703,8 +1703,8 @@ const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile th
   const noProv = build(est({ priceKnown: false, costUnknown: 'no-provider' }), 'articles', 'My chat', null, { runLine: true });
   ok(/No AI provider is configured/.test(noProv.detail),
     'no provider: the sentence about what to DO stays, even with the line');
-  ok(/Gemini, Anthropic or OpenRouter/.test(noProv.detail) && /Providers & keys/.test(noProv.detail),
-    'and it now names OpenRouter and the Providers & keys section (the stale "Add an API key in Settings" is gone)');
+  ok(/Gemini, Anthropic or OpenRouter/.test(noProv.detail) && /Settings › AI model & keys/.test(noProv.detail) && !/Providers & keys/.test(noProv.detail),
+    'and it names OpenRouter and the AI model & keys tab (v4.6.0; never the retired "Providers & keys")');
   const noProvLegacy = build(est({ priceKnown: false, costUnknown: 'no-provider' }), 'articles', 'My chat', null);
   ok(/OpenRouter/.test(noProvLegacy.detail), 'the same sentence without the line names OpenRouter too');
 }

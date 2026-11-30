@@ -78,6 +78,20 @@ export const TRASH_KINDS = Object.freeze(['domains', 'projects', 'scopes']);
 /** What one entry is called on screen. */
 export const KIND_NOUN = Object.freeze({ domains: 'domain', projects: 'project', scopes: 'handoff' });
 
+// THE WORDS A PERSON READS (v4.6.0 final round). `KIND_NOUN` stays the API's
+// `noun` (an on-disk / API name, unchanged); every sentence this module
+// writes for a person says what the Projects page and Settings › Trash say
+// since v4.3.0: a work-stream's handoffs are its NOTES ("the notes saved as
+// "main""), never "a handoff". Domains and projects keep their own nouns.
+/** `A domain named "x"` · `A project named "x"` · `Notes saved as "x"`. */
+export function takenPhrase(kind, name) {
+  return kind === 'scopes' ? `Notes saved as "${name}"` : `A ${KIND_NOUN[kind]} named "${name}"`;
+}
+/** "this domain" · "this project" · "these notes". */
+function thisThing(kind) {
+  return kind === 'scopes' ? 'these notes' : `this ${KIND_NOUN[kind]}`;
+}
+
 /** `…--2026-09-25T14-03-22Z` or `…--2026-09-25T14-03-22Z-2` at the END of a name. */
 const STAMP_RE = /--(\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z)(?:-(\d+))?$/;
 
@@ -282,7 +296,7 @@ function destinationFor(kind, o, name) {
   if (!isSafeSegment(name)) {
     return {
       ok: false, reason: 'invalid-name',
-      message: `"${name}" is not a usable ${KIND_NOUN[kind]} name. Use letters, digits, dot, hyphen or underscore, up to 64 characters.`,
+      message: `"${name}" is not a usable ${kind === 'scopes' ? 'name for notes' : KIND_NOUN[kind] + ' name'}. Use letters, digits, dot, hyphen or underscore, up to 64 characters.`,
     };
   }
   if (kind === 'projects') {
@@ -298,7 +312,7 @@ function destinationFor(kind, o, name) {
     return abs ? { ok: true, abs } : { ok: false, reason: 'unsafe-path', message: 'Refusing to restore outside the state folder.' };
   }
   if (name.toLowerCase() === FOUNDATIONS_DIRNAME) {
-    return { ok: false, reason: 'invalid-name', message: `"${name}" is a project's documents folder, not a handoff name. Choose another name.` };
+    return { ok: false, reason: 'invalid-name', message: `"${name}" is a project's documents folder, not a name for notes. Choose another name.` };
   }
   const prefix = projectPrefix(o.domain, o.project);
   if (prefix === null) return { ok: false, reason: 'invalid-name', message: `"${o.project}" is not a usable project name.` };
@@ -336,7 +350,7 @@ async function checkParent(kind, o, liveDomains) {
   if (!liveDomains.includes(o.domain)) {
     return {
       ok: false, reason: 'no-parent',
-      message: `The domain "${o.domain}" no longer exists. Restore the domain first, then this ${KIND_NOUN[kind]}.`,
+      message: `The domain "${o.domain}" no longer exists. Restore the domain first, then ${thisThing(kind)}.`,
     };
   }
   if (await isDomainReadonly(o.domain)) {
@@ -349,7 +363,7 @@ async function checkParent(kind, o, liveDomains) {
     if (!isDir) {
       return {
         ok: false, reason: 'no-parent',
-        message: `The project "${o.project}" in "${o.domain}" no longer exists. Restore the project first, then this handoff.`,
+        message: `The project "${o.project}" in "${o.domain}" no longer exists. Restore the project first, then these notes.`,
       };
     }
   }
@@ -405,7 +419,7 @@ async function describe(kind, id, liveDomains) {
   if (d.ok && await exists(d.abs)) {
     entry.status = 'exists';
     entry.suggestedName = await suggestFreeName(kind, r.origin, entry.name);
-    entry.message = `A ${KIND_NOUN[kind]} named "${entry.name}" exists there now. Nothing is ever restored over it`
+    entry.message = `${takenPhrase(kind, entry.name)} ${kind === 'scopes' ? 'are' : 'is'} there now. Nothing is ever restored over ${kind === 'scopes' ? 'them' : 'it'}`
       + (entry.suggestedName ? `; restore this one as "${entry.suggestedName}" instead.` : '.');
   }
   return entry;
@@ -491,7 +505,7 @@ export async function restoreFromTrash(kind, id, opts = {}) {
     const suggestedName = await suggestFreeName(kind, o, name);
     return {
       ok: false, reason: 'exists', suggestedName,
-      message: `A ${KIND_NOUN[kind]} named "${name}" already exists at ${restorePathLabel(kind, o, name)}. `
+      message: `${takenPhrase(kind, name)} already ${kind === 'scopes' ? 'exist' : 'exists'} at ${restorePathLabel(kind, o, name)}. `
         + 'Nothing was restored, and nothing there was touched.'
         + (suggestedName ? ` Restore it as "${suggestedName}" instead.` : ''),
     };

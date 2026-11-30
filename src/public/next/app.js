@@ -1172,6 +1172,22 @@ function mountView(name) {
   refreshSyncBadge();
 
   const def = registry.get(name);
+  // THE "THIS VIEW DRAWS NO SIDEBAR" FLAG (v4.6.0). A view registered with
+  // `noSidebar: true` (Settings, one object page whose tabs are its
+  // navigation) takes the sidebar column out of the grid while it is
+  // mounted: `data-no-sidebar` on <html>, read by shell.css (the column, the
+  // drawer's scrim and the rail's Sidebar toggle go; --app-sidebar-col is 0,
+  // so the reader and the guide follow). Set BEFORE onEnter, in the same task
+  // as the view's first paint, so no frame lays the new view out beside an
+  // empty column; cleared for every other view. (Until v4.6.0's final round
+  // views/settings.css did this itself with `:root:has(#view-root .stg-head)`.)
+  try {
+    const de = typeof document !== 'undefined' ? document.documentElement : null;
+    if (de) {
+      if (def && def.noSidebar === true) de.setAttribute('data-no-sidebar', '');
+      else de.removeAttribute('data-no-sidebar');
+    }
+  } catch { /* a document that refuses: the view still mounts */ }
   let result = null;
   let mountFailed = false;
   try {
@@ -3834,6 +3850,13 @@ function boot() {
   // for the markBooted() reason documented below (and an async function can
   // only reject, never throw here); the try/catch contains anything else.
   try { initPro(); } catch (err) { console.error('[next] Pro mode init failed', err); }
+  // v4.6.0 — the desktop shell's door into Settings. The Mac/Windows update
+  // dialog's "Open Settings" runs desktop/lib/menu.js settingsClickJs('updates')
+  // in this page: it calls this hook, then clicks the rail's Settings button,
+  // so the page lands on General with Software update in view (the
+  // `updates` door, views/settings/model.js SECTION_ALIASES). A plain ⌘,
+  // does not call it and lands on the tab Settings remembers.
+  try { window.__curatorSettingsDoor = (id) => requestSettingsSection(id); } catch { /* a window that refuses: ⌘, still opens Settings */ }
   let savedTheme = 'dark';
   // ── FIRST LAUNCH LANDS ON DOMAINS, NOT CHAT (v3.49.0) ────────────────
   // This was 'chat'. A first launch therefore opened a composer against a

@@ -2524,7 +2524,7 @@ function buildCompileConfirmCopy(est, domain, convTitle, estimateError, opts) {
   } else if (e.costUnknown === 'free-model') {
     cost = `${model} is free to use, so saving to your wiki will not cost anything.`;
   } else if (e.costUnknown === 'no-provider') {
-    cost = 'No AI provider is configured, so there is no cost to estimate — and nothing to save to your wiki with. Add a Gemini, Anthropic or OpenRouter key in Settings › Providers & keys first.';
+    cost = 'No AI provider is configured, so there is no cost to estimate — and nothing to save to your wiki with. Add a Gemini, Anthropic or OpenRouter key in Settings › AI model & keys first.';
   } else {
     cost = `No published price is on file for ${model}, so the cost cannot be shown in dollars. Your provider will still bill this save at their rate.`;
   }
@@ -4331,7 +4331,10 @@ function renderMain(token) {
   // point and runCompile is unreachable from the UI without passing it.
   document.getElementById('chat-compile-btn')?.addEventListener('click', () => startCompile().catch(reportAsyncActionFailure));
   // The one-click route out of the retired-model notice.
-  document.getElementById('chat-model-gone-settings')?.addEventListener('click', () => navigate('settings'));
+  // v4.6.0: it lands ON Your AI model (AI model & keys, #stg-model), never
+  // the tab Settings last showed — the same door Domain › Add's model-gone
+  // notice opens (views/ingest.js).
+  document.getElementById('chat-model-gone-settings')?.addEventListener('click', openModelGoneSettings);
 
   // ONE delegated listener for every citation marker and Sources chip, bound
   // to the thread element this paint just created (renderThreadOnly only
@@ -8386,3 +8389,12 @@ function emptyStateModel(d) {
 // session counts as a change (a fresh mount must land at the bottom); `null` is
 // a real value here — it is what an empty "new chat" thread carries.
 let lastRenderedConvId;
+
+/** The model-gone notice's "Open Settings" (v4.6.0): ON Your AI model (AI
+ *  model & keys, #stg-model) — never the tab Settings last showed. The same
+ *  door Domain › Add's model-gone notice opens (views/ingest.js).
+ *  scripts/test-settings-doors.js runs it. */
+function openModelGoneSettings() {
+  requestSettingsSection('model');
+  navigate('settings');
+}

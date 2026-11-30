@@ -485,7 +485,7 @@ const E = {
       { icon: 'search', text: 'Any connected provider can answer in **Chat** straight away.' },
       { icon: 'agent', text: 'Building your wiki needs a measured model: see **Your AI model**.' },
     ],
-    guide: { key: 'settings.connect', heading: '1 · Connect a provider' },
+    guide: { key: 'settings.connect', heading: 'Providers — your keys' },
   },
 
   // Block 2 · Your AI model — `settings-block-info-build`.
@@ -498,7 +498,7 @@ const E = {
       { icon: 'refresh', text: 'A model from another provider makes that provider the active one.' },
       { icon: 'search', text: '**Chat** is separate: pick any model per message, in the composer.' },
     ],
-    guide: { key: 'settings.build', heading: '2 · Your AI model' },
+    guide: { key: 'settings.build', heading: 'Your AI model' },
   },
 
   // Block 3 · Chat — `settings-block-info-chat`.
@@ -523,7 +523,7 @@ const E = {
       { icon: 'check', text: 'A badge marks the ones measured to build your wiki.' },
       { icon: 'file', text: 'Each column is a published fact or a measurement, not advice.' },
     ],
-    guide: { key: 'settings.all-models', heading: '4 · All models' },
+    guide: { key: 'settings.all-models', heading: 'All models (Pro)' },
   },
 
   // Block 2's measurement badge — `settings-build-chip-info` (was the
@@ -655,7 +655,7 @@ const E = {
       { icon: 'check', text: 'Install for me changes only The Curator’s own line, keeping a backup.' },
       { icon: 'search', text: 'ChatGPT’s web app cannot connect: it cannot run local servers.' },
     ],
-    guide: { key: 'settings.mcp-connect', heading: 'MCP bridge — connect a client' },
+    guide: { key: 'settings.mcp-connect', heading: 'Agents — whether your agents reach your knowledge' },
   },
 
   // MCP section 2 · Skills — `mcp-sec-skills-info` (v3.90.0).
@@ -667,7 +667,7 @@ const E = {
       { icon: 'refresh', text: 'A skill never updates itself: replace the old copy.' },
       { icon: 'agent', text: 'Claude keeps skills in your Claude account, out of sight here.' },
     ],
-    guide: { key: 'settings.mcp-connect', heading: 'MCP bridge — connect a client' },
+    guide: { key: 'settings.mcp-connect', heading: 'Agents — whether your agents reach your knowledge' },
   },
 
   // MCP section 3 · Connection test — `mcp-sec-bridge-info` (v3.90.0).
@@ -680,7 +680,7 @@ const E = {
       { icon: 'lock', text: 'Nothing of yours changes during a test.' },
       { icon: 'folder', text: 'Default domain for writes: where an unnamed write goes.' },
     ],
-    guide: { key: 'settings.mcp-connect', heading: 'MCP bridge — connect a client' },
+    guide: { key: 'settings.mcp-connect', heading: 'Agents — whether your agents reach your knowledge' },
   },
 
   // Settings › MCP bridge's OVERVIEW.
@@ -693,7 +693,7 @@ const E = {
       { icon: 'check', text: 'Tools working comes from the last test on this page.' },
       { icon: 'clock', text: 'Last used: an agent harness’s newest tool call. Tests never count.' },
     ],
-    guide: { key: 'settings.mcp-connect', heading: 'MCP bridge — connect a client' },
+    guide: { key: 'settings.mcp-connect', heading: 'Agents — whether your agents reach your knowledge' },
   },
 
   // MCP section 4 · Tool activity — `mcp-sec-use-info` (v3.90.0).
@@ -721,7 +721,7 @@ const E = {
       { icon: 'search', text: '**Maximum candidate pairs per scan** caps the pairs the model checks.' },
       { icon: 'check', text: 'The free structural scan is never limited here.' },
     ],
-    guide: { key: 'settings.health', heading: 'Health & scan limits' },
+    guide: { key: 'settings.health', heading: 'Spending limits (Pro)' },
   },
 
   // SECTION_INFO.trash · the Trash header (v3.76.0).
@@ -746,7 +746,7 @@ const E = {
       { icon: 'folder', text: '**Vault folder** — where your wiki lives. Obsidian opens it too.' },
       { icon: 'repo', text: '**GitHub read-only token** — lets Documents mirror from GitHub.' },
     ],
-    guide: { key: 'settings.knowledge-base', heading: 'Knowledge base folder' },
+    guide: { key: 'settings.knowledge-base', heading: 'Knowledge folder — where your domains live' },
   },
 
   // Knowledge base · Vault folder — `settings-block-info-storage-folder`.
@@ -758,7 +758,7 @@ const E = {
       { icon: 'folder', text: 'In Obsidian, use Open folder as vault to see the graph.' },
       { icon: 'refresh', text: '**Choose folder** points The Curator elsewhere; it moves nothing itself.' },
     ],
-    guide: { key: 'settings.knowledge-base', heading: 'Knowledge base folder' },
+    guide: { key: 'settings.knowledge-base', heading: 'Knowledge folder — where your domains live' },
   },
 
   // Knowledge base · GitHub read-only token — `settings-block-info-storage-github-token`.

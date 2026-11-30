@@ -50,8 +50,9 @@
  *   §6  THE CLOCK DOES NOT RE-RENDER. The 1 s qualify tick writes one node's
  *       textContent; the sentence it writes is byte-identical to the one the
  *       renderer paints.
- *   §7  THE SECTION-CHANGE REVEAL IS ONE-SHOT. `content-reveal` on a section
- *       change, never on an in-section repaint.
+ *   §7  NO PAINT OF THIS VIEW ANIMATES ITS OWN CONTENT (v4.6.0 final round:
+ *       the section-change `content-reveal` is gone; its pins are retired by
+ *       name in §7). A tab switch repaints its panel in place.
  *
  * ── EXECUTED, NOT SCANNED ──────────────────────────────────────────────────
  * Every guard that can be driven is driven: the real functions are lifted out
@@ -148,11 +149,14 @@ const SECTIONS_FIXTURE = [
   ['health', 'Health & scan limits', 'hint'],
 ];
 
+/** The sandbox's renderIdle, by identity: what a background read must paint through. */
+function IDLE_PAINT() {}
+
 function prefetchHarness({ section: current = 'general', tokenOk = () => true } = {}) {
   const calls = [];
   const state = { section: current, keys: null, mcp: null, aiHealth: null, config: null };
-  const mark = (name, field) => (token) => {
-    calls.push({ name, token });
+  const mark = (name, field) => (token, paint) => {
+    calls.push({ name, token, paint });
     state[field] = { loaded: true };
     return Promise.resolve();
   };
@@ -166,6 +170,9 @@ function prefetchHarness({ section: current = 'general', tokenOk = () => true } 
     loadMcp: mark('loadMcp', 'mcp'),
     loadAiHealth: mark('loadAiHealth', 'aiHealth'),
     loadConfig: mark('loadConfig', 'config'),
+    // v4.6.0 final round: the prefetch's reads paint through renderIdle (a
+    // background paint waits for an open menu or a focused field).
+    renderIdle: IDLE_PAINT,
     // The fake scheduler. A REAL requestIdleCallback is deliberately absent
     // from the sandbox, so the fallback arm would throw rather than silently
     // making this a setTimeout test; both arms are covered by driving this
@@ -208,6 +215,11 @@ function prefetchHarness({ section: current = 'general', tokenOk = () => true } 
   ok(JSON.stringify(names) === JSON.stringify(['loadAiHealth', 'loadKeys', 'loadMcp']),
     'and they are the three the landing section did NOT already warm — storage shares loadConfig with general');
   ok(h.calls.every((c) => c.token === 7), 'every load is passed the mount token it was started under');
+  // v4.6.0 final round: a prefetch is nobody's press, so what it reads is
+  // painted by renderIdle (deferred while a listbox is open or a field has
+  // focus) — a menu opened in the first second is not closed by it.
+  ok(h.calls.length > 0 && h.calls.every((c) => c.paint === IDLE_PAINT),
+    'every prefetched load paints through renderIdle, never a press paint');
 }
 
 {
@@ -555,46 +567,33 @@ section('§6  The 1 s qualify clock writes textContent — it never re-renders')
   ok(h2 && !/data-qualify-clock/.test(h2[1]),
     'and the clock attribute is ABSENT on that arm, so the tick cannot overwrite the projection');
 }
-
 // ═══════════════════════════════════════════════════════════════════════════
-section('§7  content-reveal is a section-change reveal, not a repaint animation');
+section('§7  no paint animates the section body (the reveal is gone)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
+  // RETIRED BY NAME (v4.6.0 final round): "a render that follows a section
+  // change puts content-reveal on the section body", "and CONSUMES the flag,
+  // so it is a one-shot", "a section change repaints even when the HTML is
+  // unchanged (the class must land on a fresh node)", "and the very next
+  // render does not re-add it". The one-shot `sectionJustChanged` flag and
+  // the `content-reveal` it put on #settings-view-body were dead since the
+  // sidebar went (nothing set the flag); v4.5.1's navigation contract makes
+  // the shell's cross-fade the only motion on arrival, and a tab switch swaps
+  // its panel in place. (Earlier retired here: "the section-switch handler
+  // sets the one-shot flag…" and "and it is set in exactly ONE place".)
+  // What holds now, DRIVEN: even a state that still carries the old flag set
+  // gets no class and no forced write.
   const h = mainHarness({ section: 'general', probe: 'a', sectionJustChanged: true });
   h.S.renderMain(1);
-  ok(h.body.classList.contains('content-reveal'),
-    'a render that follows a section change puts content-reveal on the section body');
-  ok(h.state.sectionJustChanged === false,
-    'and CONSUMES the flag, so it is a one-shot');
-
-  const h2 = mainHarness({ section: 'general', probe: 'a', sectionJustChanged: false });
-  h2.S.renderMain(1);
-  ok(!h2.body.classList.contains('content-reveal'),
-    'an in-section re-render does NOT — the section body is not re-animated on a keystroke or a poll');
-
-  // The flag is consumed even on a render that paints nothing, or it would
-  // leak into the next repaint and animate it.
-  const h3 = mainHarness({ section: 'general', probe: 'a', sectionJustChanged: false });
-  h3.S.renderMain(1);
-  h3.state.sectionJustChanged = true;
-  h3.S.renderMain(1);                 // reveal forces the write
-  ok(h3.written.length === 2, 'a section change repaints even when the HTML is unchanged (the class must land on a fresh node)');
-  h3.body.classList._s.clear();
-  h3.S.renderMain(1);
-  ok(!h3.body.classList.contains('content-reveal'), 'and the very next render does not re-add it');
-}
-{
-  // RETIRED BY NAME (v4.6.0 fix round, audit minor 10): "the section-switch
-  // handler sets the one-shot flag beside the section it just changed" and
-  // "and it is set in exactly ONE place". Its only setter was the old
-  // sidebar's row handler, removed with the sidebar; a TAB switch swaps the
-  // panel in place with no reveal (a decision recorded in switchSettingsTab;
-  // motion is the v4.5.1 builder's to change). What still holds: nothing
-  // sets it, so no paint animates by accident.
-  const wire = functionSource(code, 'wireGlobalListeners');
-  ok(wire !== null, 'CONTROL: wireGlobalListeners is found');
-  const sets = (code.match(/state\.sectionJustChanged = true/g) || []).length;
-  ok(sets === 0, `nothing sets the reveal flag now (${sets} found): a tab switch does not animate`);
+  ok(!h.body.classList.contains('content-reveal'),
+    'a render never puts content-reveal on the section body, whatever the state holds');
+  const again = h.S.renderMain(1);
+  ok(again === false && h.written.length === 1,
+    'and an identical second render writes nothing — no reveal forces a write');
+  const sets = (code.match(/sectionJustChanged/g) || []).length;
+  ok(sets === 0, `the reveal flag is gone from settings.js (${sets} mention(s) found)`);
+  ok(!/content-reveal/.test(functionSource(code, 'renderMain').replace(/\/\/[^\n]*/g, '')),
+    'renderMain adds no content-reveal class (comments stripped)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -13755,6 +13755,8 @@ for (const n of ['openConnectFlow', 'connectModel', 'plainOf', 'paintConnect', '
 // v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,
 // with the real loadIndex, initialPick and a recorded selectProject, in
 // scripts/test-nav-transition.js §5; measured in a browser by e2e-navigation.mjs.
+// v4.6.0 final round: the Documents token door, lifted and EXECUTED (with the shell recorded and its landing resolved by settings/model.js) in scripts/test-settings-doors.js §2.
+NOT_EXECUTED.openGithubTokenSettings = 'v4.6.0 door: EXECUTED in test-settings-doors.js §2';
 for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
 
 ok('the census enumerated this view\'s top-level functions FROM DISK',

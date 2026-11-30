@@ -28,6 +28,11 @@
  *      Domain › Add's "Change model" — lands on Your AI model, focused (M5)
  *   8b. a background read landing (delayed 4 s) while a key is being typed and
  *      while the model menu is open: nothing is repainted under the user (M2)
+ *   8c. (final round) a model menu opened as soon as Settings shows is not
+ *      closed by the entry's own reads landing (held 2.5 s)
+ *   8d. (final round) leaving Settings brings the sidebar back; the desktop
+ *      update dialog's door (desktop/lib/menu.js settingsClickJs('updates'))
+ *      lands on General's Software update
  *   9. 375 px, both modes, every tab: no sideways scroll; both themes
  *
  * --shots <dir> writes the screen-review shots; --keep keeps the world.
@@ -451,6 +456,65 @@ try {
     step('…and once the menu closes, the deferred paint lands (the agents are counted in the header)', /agent/.test(await page.evaluate(() => document.querySelector('.kit-op-status').textContent)),
       await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
     await page.evaluate(() => { window.fetch = window.__realFetch; });
+  }
+
+  // ── 8c. The entry's own reads never close a menu opened in the first second
+  //        (v4.6.0 final round): every read the entry starts except the keys
+  //        (the picker needs them) is held 2.5 s, the model menu is opened the
+  //        moment its trigger exists, and must still be open after they land.
+  {
+    await page.evaluate(() => {
+      const real = window.__realFetch || window.fetch;
+      window.__realFetch = real;
+      window.__held = 0;
+      window.fetch = (u, o) => {
+        const url = String(u);
+        if (/\/api\/version|\/api\/config(\?|$)|\/api\/trash|\/api\/mcp\/config|\/api\/health\/ai-settings|\/api\/config\/default-domain/.test(url)) {
+          window.__held++;
+          return new Promise((r) => setTimeout(r, 2500)).then(() => real(u, o));
+        }
+        return real(u, o);
+      };
+    });
+    await press('[data-view="chat"]');
+    await delay(600);
+    await press('[data-view="settings"]');
+    await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'), null, 15000);
+    const t0 = Date.now();
+    await press('[data-lb-trigger="build-model-lb"]');
+    await until('the menu', () => !!document.querySelector('.lb-menu [role="option"]'));
+    const openedAfter = Date.now() - t0;
+    await delay(4000);
+    const held = await page.evaluate(() => window.__held);
+    step('a menu opened in the first second is not closed by the entry\'s own reads landing (' + held + ' reads held 2.5 s)',
+      held > 0 && await page.evaluate(() => !!document.querySelector('.lb-menu [role="option"]')), 'opened ' + openedAfter + ' ms after the trigger appeared');
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await delay(1500);
+    step('…and once it closes, what they read is painted (the header names the version)', /v\d+\.\d+\.\d+/.test(await page.evaluate(() => document.querySelector('.kit-op-status').textContent)),
+      await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
+    await page.evaluate(() => { window.fetch = window.__realFetch; });
+  }
+
+  // ── 8d. The desktop update dialog's door, and the sidebar coming back ────
+  {
+    const menu = await import(path.join(REPO, 'desktop/lib/menu.js'));
+    await press('[data-view="domains"]');
+    await until('Domains', () => !!document.getElementById('dmt-tab-add') || !!document.querySelector('#sidebar .sidebar-inner, #sidebar > *'), null, 15000);
+    await delay(800);
+    step('leaving Settings brings the sidebar back (the shell\'s no-sidebar flag is cleared)', await page.evaluate(() =>
+      !document.documentElement.hasAttribute('data-no-sidebar') && getComputedStyle(document.getElementById('sidebar')).display !== 'none'),
+      await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display));
+    // What the Mac/Windows app runs when the update dialog's Open Settings is pressed.
+    const landed = await page.evaluate((js) => (0, eval)(js), menu.settingsClickJs('updates'));
+    await until('Settings', () => !!document.querySelector('.stg-head'), null, 15000);
+    await delay(1600);
+    step('the desktop update dialog\'s door (settingsClickJs(\'updates\')) lands on General, Software update in view',
+      landed === true && await selected() === 'general' && await page.evaluate(() => {
+        const h = document.querySelector('#stg-updates .settings-job-title'); const r = h && h.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom < innerHeight; }),
+      String(landed) + ' ' + await selected());
+    step('…with the shell\'s no-sidebar flag set', await page.evaluate(() => document.documentElement.hasAttribute('data-no-sidebar')));
+    step('…and focus not on <body>', await notBody(), await activeId());
   }
 
   // ── 9. 375 px, both modes, both themes ──────────────────────────────────

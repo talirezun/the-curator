@@ -57,7 +57,7 @@
  *      form by SETTLE_MS (no frame after that differs from the last frame),
  *      1440, warm lap 2 (data already fetched once on this run).
  *   G4 no placeholder for data the app already has: on a warm arrival at
- *      Domains, Sync, Chat or Projects, the FIRST frame of the new view shows
+ *      Domains, Sync, Chat, Projects or Settings (v4.6.0: its object page), the FIRST frame of the new view shows
  *      no loading state and covers at least 75% of the content points the
  *      view showed when it was left (a 5x8 grid of elementFromPoint over the
  *      main column, counting points on content).
@@ -72,6 +72,10 @@
  *   G7 focus is never on <body> in any frame sampled after the press was
  *      handled (every profile).
  *   G8 zero console errors (every profile).
+ *   SB  (v4.6.0) Settings arrives as its object page (the tab strip) with the
+ *      shell's no-sidebar flag set and the sidebar column gone; every other
+ *      place arrives with the flag cleared and its sidebar shown (at 375 the
+ *      sidebar is a closed drawer, so only the flag is read there).
  *   SY  the Sync "— checking…" mark (1440 and reduced): a return paints the
  *      kept count with the mark from its first frame; a refresh under the
  *      150 ms hold never shows it; a slow one keeps ONE mark node, held
@@ -529,7 +533,11 @@ try {
     const raw = await page.evaluate(collect);
     const dom = analyseDom(raw, before);
     const px = prof.pixels ? analysePixels(frames, raw.t0Epoch == null ? null : raw.t0Epoch + latency, geom, raw.tClickEpoch == null ? null : raw.tClickEpoch + latency) : null;
-    const row = { prof: prof.id, mode, from, to, dom, px, errs: page.consoleErrors.slice(errs0), coverAtLeave: leaveCov[to], scrollAtLeave: leaveScroll[to] };
+    // v4.6.0: Settings is one object page with no sidebar — the shell's flag
+    // (data-no-sidebar) is on exactly while Settings is mounted.
+    const sb = await page.evaluate(() => ({ flag: document.documentElement.hasAttribute('data-no-sidebar'),
+      shown: getComputedStyle(document.getElementById('sidebar')).display !== 'none', page: !!document.querySelector('#view-root .stg-head [role="tab"]') }));
+    const row = { prof: prof.id, mode, from, to, dom, px, sb, errs: page.consoleErrors.slice(errs0), coverAtLeave: leaveCov[to], scrollAtLeave: leaveScroll[to] };
     allRows.push(row);
     const pxs = px && !px.err ? `vis ${px.visible} settled ${px.settled} rail ${px.railAt} blank ${px.blank} minStd ${px.minStd}/${Math.min(px.stdOld, px.stdFin)}` : (px ? px.err : '');
     console.log(`    ${prof.id} ${mode.padEnd(5)} ${(NAME[from] + '→' + NAME[to]).padEnd(20)} dom ${dom.firstNew} last ${dom.lastMut} railDone ${dom.railDone} | ${pxs} | roots ${dom.rootPaints} hJump ${dom.headingJump} load ${dom.loadingFrames} body ${dom.bodyFrames} vt ${dom.vt} anim ${dom.anims} long ${dom.longest} cov ${dom.first ? dom.first.cov : '-'}/${leaveCov[to] ?? '-'} st ${dom.first ? dom.first.st : '-'}/${leaveScroll[to] ?? '-'}`);
@@ -767,7 +775,7 @@ try {
     }
     if (id !== 'reduced' || true) {
       // A RETURN: the place was visited and left on this page load (its coverage on leaving is known).
-      const warm = rows.filter((r) => r.mode !== 'cold' && ['domains', 'sync', 'chat', 'memory'].includes(r.to) && r.dom.first && r.coverAtLeave != null);
+      const warm = rows.filter((r) => r.mode !== 'cold' && ['domains', 'sync', 'chat', 'memory', 'settings'].includes(r.to) && r.dom.first && r.coverAtLeave != null);
       const ph = warm.filter((r) => r.dom.first.loading || (r.coverAtLeave > 0 && r.dom.first.cov < COVER_RATIO * r.coverAtLeave));
       check('G4', `${id}: a warm arrival paints the last data in its first frame (${warm.length} arrivals)`, ph.length === 0 && warm.length > 0,
         ph.map((r) => label(r) + (r.dom.first.loading ? ' LOADING' : '') + ' cov ' + r.dom.first.cov + '/' + r.coverAtLeave).join('; '));
@@ -791,6 +799,11 @@ try {
       const blank = pxRows.filter((r) => r.px.blank > 0);
       check('G6', 'reduced: no blank frame either', blank.length === 0, list(blank));
     }
+    // SB (v4.6.0): Settings' object page (its tab strip) is what arrives, the
+    // sidebar column is gone while it is mounted, and back for every other place.
+    const sbBad = rows.filter((r) => r.sb && (r.to === 'settings' ? !(r.sb.flag && !r.sb.shown && r.sb.page) : (r.sb.flag || (id !== '375' && !r.sb.shown))));
+    check('SB', `${id}: Settings arrives as its object page with no sidebar; every other place has its sidebar (${rows.length} arrivals)`, sbBad.length === 0 && rows.length > 0,
+      sbBad.map((r) => label(r) + ' ' + JSON.stringify(r.sb)).join('; '));
     const body = rows.filter((r) => r.dom.bodyFrames > 0);
     check('G7', `${id}: focus never on <body> during or after a navigation`, body.length === 0, body.map((r) => label(r) + ' ' + r.dom.bodyFrames + ' frames').join('; '));
     const errs = rows.filter((r) => r.errs.length);

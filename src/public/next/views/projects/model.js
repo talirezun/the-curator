@@ -28,6 +28,7 @@ import { overWindowSentence } from '../../shared/bucket.js';
 import { isPro } from '../../shared/pro.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, machineNamesOf, fixListOf,
+  guideStepReason, nextGuideStep,
 } from '../setup-step.js';
 
 const isStr = (v) => typeof v === 'string' && v.length > 0;
@@ -151,9 +152,16 @@ export function harnessRow(t, data) {
   // notice's sentence again — and no fix button of its own: the notice holds
   // the fix, so it appears once (the whole row still opens its steps).
   const first = ((data && data.toFix) || []).find((f) => f && f.tool === t.id) || null;
+  // v4.6.0 (owner P-2): EVERY row that is not ready says WHY, first, in a
+  // short phrase from the step that is next ("Has not saved from this
+  // computer yet"), never only a count ("1 step left") the reader has to open
+  // to understand. The guide's own "Next: …" clause is then not said twice.
+  const reason = guideStepReason(nextGuideStep(steps), t);
   const meta = (fixLines
     ? [shortReason(first) || firstSentence(plainText(m.lines[0]))[0]].concat(lines)
-    : (m.status === 'steps' ? [m.word].concat(lines) : lines)).join(' · ');
+    : (m.status === 'steps'
+      ? [reason || m.word].concat(lines.map((l) => l.replace(/^Next: [^·]*·\s*/, '')).filter(Boolean))
+      : lines)).join(' · ');
   let action = fixLines ? null : (buttonSpecs(m.action)[0] || null);
   if (!action && !fixLines && m.status !== 'ready') {
     action = { label: 'Open its steps', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id } };
@@ -723,7 +731,7 @@ export function connectionNotice(capture) {
 
 // ── the Agents tab (Pro): one row per harness per computer ────────────────
 
-const PART_WORDS = { ok: 'yes', fix: 'needs a fix', 'cant-check': 'can’t check here', 'not-checked': 'not checked', unmeasured: 'not measured', none: 'no' };
+const PART_WORDS = { ok: 'yes', fix: 'needs a fix', 'cant-check': 'can’t check here', 'not-checked': 'not checked', unmeasured: 'set up, not tested', none: 'no' };
 
 /** A part cell's word on this computer. */
 export function partWord(cell) {

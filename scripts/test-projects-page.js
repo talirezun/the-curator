@@ -141,7 +141,13 @@ section('§1 the harness rows — the closed status vocabulary');
   ok(rows.every((r) => r.targetId === 'mem-setup-tool-' + r.id), 'each row\'s open target carries the id its reader returns focus to');
   // The count a row says is the guide's (guideTally), never a second count.
   const codexModel = S.harnessRowModel(demo().tools[2], demo());
-  ok(by.codex.meta.startsWith(codexModel.word), 'a row with steps left leads with harnessRowModel\'s own count ("' + codexModel.word + '")', by.codex.meta);
+  // RETIRED BY NAME (v4.6.0, owner P-2): "a row with steps left leads with
+  // harnessRowModel's own count". A count ("4 steps left") is not a reason:
+  // the owner saw Antigravity marked Needs you and could not tell why. A row
+  // with steps left now leads with WHY, from the step that is next (the
+  // count stays the reader's, which opens on it).
+  void codexModel;
+  ok(by.codex.meta.startsWith('Not connected to The Curator on this computer yet'), 'a row with steps left leads with WHY, from its next step (Codex: not connected here yet)', by.codex.meta);
 }
 
 section('§2 the header\'s one status sentence');
@@ -1137,6 +1143,98 @@ section('§19b re-audit 2 item 2 — "+ New project" with no domain lands IN the
   const mx = P.matrixTable({ rows: [{ id: 'r', tool: 'x', harness: 'Antigravity', computer: 'this Mac', kind: 'needs-you', connected: 'yes', skills: 'no', instructions: 'no', hooks: 'no', lastSave: null, saves7: 1, here: true }] });
   ok(/no note kept/.test(words(mx)) && !/\bnever\b/.test(words(mx)), 'item 8: Pro Agents never says "Last save never" beside a 7-day save count (the note was deleted, the save happened)', words(mx).slice(0, 300));
   ok(/\bnever\b/.test(words(P.matrixTable({ rows: [{ id: 'r', tool: 'x', harness: 'A', computer: 'this Mac', kind: 'off', lastSave: null, saves7: 0, here: true }] }))), '...CONTROL: with no save at all it still says never');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§P1 Now (Pro): "About this note" is its own card; the footer\'s actions on their own line (owner, v4.6.0)');
+{
+  const html = P.nowPanel({ hasSave: true, notices: [], earlier: [], pro: true,
+    handoff: { title: 'T', bodyHtml: '<p>b</p>', footer: 'Claude Code · this Mac · 17 min ago', deleteScope: 'a-long-work-stream-name-that-wraps', targetId: 'prj-open-note' },
+    proFacts: [{ label: 'Work-stream', value: 'main' }, { label: 'Harness', value: 'Claude Code' }],
+    journal: { rows: [{ id: 'j1', cells: { when: 'now', harness: 'x', model: 'm', headline: 'h', notes: '' } }] } });
+  const cards = html.split('<section class="prj-card"').slice(1);
+  const about = cards.find((c) => /aria-label="About this note"/.test(c)) || '';
+  const latest = cards.find((c) => /aria-label="The latest note"/.test(c)) || '';
+  const journalAt = html.indexOf('aria-label="Journal"');
+  ok(!!about && /<header class="prj-card-head"><h2[^>]*>About this note<\/h2><\/header>/.test(about) && /data-kit-table="prj-now-facts"/.test(about),
+    'ONE kit card: its heading INSIDE the card, then the facts table (like the journal card)', about.slice(0, 300));
+  ok(!/<caption/.test(about) && !/prj-now-facts/.test(latest), 'no floating table caption, and the facts are not inside the note card');
+  ok(html.indexOf('aria-label="About this note"') > html.indexOf('aria-label="The latest note"') && html.indexOf('aria-label="About this note"') < journalAt,
+    'it sits between the note and the journal');
+  const foot = (/<footer class="prj-card-foot">([\s\S]*?)<\/footer>/.exec(latest) || [])[1] || '';
+  ok(/^<p class="prj-foot-facts">[\s\S]*?Saved · Claude Code · this Mac · 17 min ago[\s\S]*?<\/p><div class="prj-foot-acts">/.test(foot),
+    'the footer: the facts on their own line, then the actions on theirs', foot.slice(0, 300));
+  const acts = (/<div class="prj-foot-acts">([\s\S]*)<\/div>$/.exec(foot) || [])[1] || '';
+  ok(/data-prj-act="open-note"/.test(acts) && /data-ws-delete=/.test(acts), 'both actions (Open the full note, Delete the notes…) are in the actions line');
+  const css = readFileSync(join(ROOT, 'src/public/next/views/projects/projects.css'), 'utf8');
+  const rule = (sel) => { const m = new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}').exec(css); return m ? m[1] : ''; };
+  ok(/flex-basis:\s*100%|flex:\s*1 1 100%/.test(rule('.prj-foot-facts')) && /flex:\s*1 1 100%/.test(rule('.prj-foot-acts')) && /flex-wrap:\s*wrap/.test(rule('.prj-card-foot')),
+    'the footer stacks: the facts and the actions each take a whole line (facts above actions)');
+  ok(/flex-wrap:\s*wrap/.test(rule('.prj-foot-acts')) && /white-space:\s*normal/.test(rule('.prj-foot-acts > button')),
+    'the actions wrap, and a long action label wraps rather than being cut by the card (e2e-projects measures it)');
+  ok(/white-space:\s*nowrap/.test(rule('.prj-tiles .cur-ov-sub')) && /text-overflow:\s*ellipsis/.test(rule('.prj-tiles .cur-ov-sub')),
+    'a Pro tile\'s sub-line is one line, so a first paint\'s longer sub-line cannot make the strip taller and move the page (e2e-navigation G4)');
+  const simpleHtml = P.nowPanel({ hasSave: true, notices: [], earlier: [], pro: false, handoff: { title: 'T', bodyHtml: '', footer: 'x' }, proFacts: [{ label: 'a', value: 'b' }] });
+  ok(!/About this note/.test(simpleHtml), 'CONTROL: Simple draws no facts card (Pro\'s)');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§P2 Agents: every row that needs you says WHY; the reader opens on the step to do (owner, v4.6.0)');
+{
+  const ok4 = (word) => ({ state: 'ok', word });
+  const owner = () => ({ ok: true, domain: 'projects', project: 'exhibit-site', checkedAt: iso(30e3),
+    repo: { path: '/u/code/exhibit-site', display: '~/code/exhibit-site' },
+    tools: [{ id: 'antigravity', label: 'Antigravity', status: 'no-save',
+      saved: { state: 'ok', at: iso(2 * 3600e3), scope: 'antigravity', machine: 'studio-mac', thisMachine: false, wrongScope: false },
+      parts: { mcp: ok4('configured'), skills: ok4('current'), block: ok4('current · at the top'), hooks: { state: 'unmeasured', word: 'wired · unmeasured' } },
+      hooks: { state: 'unmeasured', word: 'wired · unmeasured' },
+      reads: ['AGENTS.md'] }],
+    toFix: [], physical: [], computers: [], addable: [] });
+  const d = owner();
+  const r = M.harnessRows(d)[0];
+  ok(r.kind === 'needs-you', 'CONTROL: the owner\'s Antigravity (connected here, saved only on another computer) is Needs you', r.kind);
+  ok(r.meta.startsWith('Has not saved from this computer yet'), '(a) its row says why, first: "Has not saved from this computer yet"', r.meta);
+  ok(!/\d+ steps? left/.test(r.meta), '…not a count the reader has to be opened to explain', r.meta);
+  ok(r.action && r.action.attrs['data-setup-act'] === 'tool-open' && r.action.attrs['data-step'] === 'save', '…and its action opens THAT step', JSON.stringify(r.action));
+  const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
+  const sr = S.toolReaderContent(d, 'antigravity', { pro: false });
+  const body = sr.bodyHtml;
+  const lead = (/<section class="mem-setup-ev mem-setup-next" data-next-step="save"[\s\S]*?<\/section>/.exec(body) || [''])[0];
+  ok(!!lead && body.indexOf(lead) < body.indexOf('mem-setup-ev-status') && body.indexOf(lead) < body.indexOf('mem-setup-guide'),
+    '(b) the reader opens with the step to do FIRST, above the status and the guide');
+  ok(words(lead).includes('Open Antigravity in ~/code/exhibit-site on this computer and give it a task. It turns ready after its first save.'),
+    '…in one plain sentence naming the project folder', words(lead));
+  const prompt = (/data-setup-act="copy-first-task"[^>]*data-prompt="([^"]*)"/.exec(lead) || [])[1] || '';
+  ok(/get_project_context/.test(prompt) && /save_working_state/.test(prompt) && /exhibit-site/.test(prompt), '…with "Copy a first task": a prompt that loads the project and ends in a save', prompt);
+  const fold = body.indexOf('What Setup read');
+  ok(fold > body.indexOf('mem-setup-guide') && /<details class="mem-fold mem-setup-evfold">/.test(body), '(c) "What Setup read" stays folded, below the guide (Simple)');
+  const simpleWords = words(body);
+  ok(!/agent harness|partly checked|Connection \(MCP\)|not measured|unmeasured/.test(simpleWords) && sr.typeLabel === 'agent',
+    '(d) Simple: no "agent harness", "partly checked", "Connection (MCP)", "not measured"', (simpleWords.match(/agent harness|partly checked|Connection \(MCP\)|not measured|unmeasured/g) || []).join(','));
+  ok(/set up, not tested/.test(simpleWords), '…the hooks say "set up, not tested"');
+  const pr = S.toolReaderContent(d, 'antigravity', { pro: true });
+  ok(pr.typeLabel === 'agent harness' && /wired · unmeasured/.test(words(pr.bodyHtml)), 'CONTROL: Pro keeps the precise words', words(pr.bodyHtml).slice(0, 200));
+  const mx = M.agentMatrix(d, {}).find((x) => x.here);
+  ok(mx.hooks === 'set up, not tested', '(d) Pro\'s table: hooks wired but untested say "set up, not tested", never "not measured"', mx.hooks);
+  // THE GENERAL CASE: every row that is not ready, on every fixture, says why first.
+  const cases = [demo(), owner()];
+  const notSaved = owner(); notSaved.tools[0].saved = { state: 'none', at: null }; cases.push(notSaved);
+  const noMcp = owner(); noMcp.tools[0].parts.mcp = { state: 'none', word: 'not found' }; noMcp.tools[0].saved.thisMachine = true; cases.push(noMcp);
+  const noBlock = owner(); noBlock.tools[0].parts.block = { state: 'none', word: 'not found' }; noBlock.tools[0].saved.thisMachine = true; cases.push(noBlock);
+  // e2e-projects found this one: the instructions WAIT for the project folder.
+  const noRepo = owner(); noRepo.repo = null; noRepo.tools[0].parts.block = { state: 'not-checked', word: 'not checked' }; noRepo.tools[0].saved.thisMachine = true; cases.push(noRepo);
+  const bad = [];
+  for (const c of cases) for (const row of M.harnessRows(c)) {
+    if (row.kind === 'ready') continue;
+    const first = row.meta.split(' · ')[0];
+    if (!first || /^\d+ steps? left$/.test(first) || /^\d+ to fix$/.test(first)) bad.push(row.id + ': ' + row.meta);
+  }
+  ok(bad.length === 0, 'every row that is not ready, on every fixture, leads with a reason (never a bare count)', bad.join(' | '));
+  ok(M.harnessRows(notSaved)[0].meta.startsWith('Has not saved this project yet'), '…a harness that never saved: "Has not saved this project yet"', M.harnessRows(notSaved)[0].meta);
+  ok(M.harnessRows(noMcp)[0].meta.startsWith('Not connected to The Curator on this computer yet'), '…not connected here: "Not connected to The Curator on this computer yet"', M.harnessRows(noMcp)[0].meta);
+  ok(M.harnessRows(noRepo)[0].kind !== 'ready' && M.harnessRows(noRepo)[0].meta.startsWith('Set this project’s folder so its instructions can be checked'),
+    '…instructions not checked yet (no folder): "Set this project’s folder so its instructions can be checked"', M.harnessRows(noRepo)[0].meta);
+  ok(M.harnessRows(noBlock)[0].meta.startsWith('Its instructions don’t mention this project yet'), '…instructions missing: "Its instructions don’t mention this project yet"', M.harnessRows(noBlock)[0].meta);
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-projects-page: ' + pass + ' passed, ' + fail + ' failed');

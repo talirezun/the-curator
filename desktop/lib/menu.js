@@ -81,6 +81,27 @@
 export const SETTINGS_NAV_SELECTOR = '[data-view="settings"]';
 
 /**
+ * The JS the shell runs in the renderer to reach Settings — optionally at one
+ * of its doors (v4.6.0). With no `section` it clicks the rail's Settings
+ * button and nothing else (⌘, and the tray's Settings… land on the tab
+ * Settings remembers). With a section (the update dialog's "Open Settings"
+ * asks for `updates`: General, with Software update in view) it first asks
+ * the page to land there through the hook app.js puts on `window`
+ * (`__curatorSettingsDoor`, which calls requestSettingsSection), then clicks.
+ * A page without the hook (an older renderer) still opens Settings.
+ *
+ * Both values are serialised with JSON.stringify, so neither can break out
+ * of its literal. The string RETURNS A BOOLEAN: whether the button was found.
+ */
+export function settingsClickJs(section) {
+  const door = (typeof section === 'string' && /^[a-z][a-z-]{0,31}$/.test(section))
+    ? ' try { if (typeof window.__curatorSettingsDoor === "function") window.__curatorSettingsDoor(' + JSON.stringify(section) + '); } catch (e) { /* the click still opens Settings */ }'
+    : '';
+  return '(() => { const el = document.querySelector(' + JSON.stringify(SETTINGS_NAV_SELECTOR) + ');' +
+    ' if (!el) return false;' + door + ' el.click(); return true; })()';
+}
+
+/**
  * Help destinations. Every one of these must resolve to something real — a
  * Help menu pointing at a 404 is worse than no Help menu, because the user
  * concludes the documentation does not exist rather than that the link is

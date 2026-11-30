@@ -2061,7 +2061,7 @@ function classifyPickResponse(status, body) {
       kind: 'unsupported',
       title: 'This build cannot open a folder picker',
       detail: [serverMsg, hint].filter(Boolean).join(' ') ||
-        'Set the folder from Settings → Knowledge base instead.',
+        'Set the folder in Settings › Knowledge folder instead.',
       support,
     };
   }

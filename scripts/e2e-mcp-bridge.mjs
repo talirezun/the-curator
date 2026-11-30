@@ -94,7 +94,12 @@ if (!findBrowser()) {
 const before = fingerprint();
 
 // ── the isolated world ─────────────────────────────────────────────────────
-const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-mcp-'));
+// v4.6.0 final round: the world's folder name is LOWER-CASE hex. mkdtemp's
+// random suffix is mixed case, and the page shows the knowledge folder in a
+// fold line, so a suffix holding two capitals in a row ("…AB…") read as an
+// ALL-CAPS word to the page contract — a red that depended on the dice.
+const base = path.join(os.tmpdir(), 'curator-e2e-mcp-' + Date.now().toString(36) + '-' + Math.random().toString(16).slice(2, 10));
+mkdirSync(base, { recursive: true });
 const ws = { domains: path.join(base, 'domains'), userData: path.join(base, 'userdata'), home: path.join(base, 'home') };
 const NOW = new Date().toISOString();
 execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), ws.domains, '--now', NOW, '--workspace', ws.userData], {

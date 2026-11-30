@@ -1397,6 +1397,95 @@ export function stepKeyOfItem(f) {
   return Object.keys(STEP_KINDS).find((key) => STEP_KINDS[key](k)) || null;
 }
 
+/**
+ * WHY A HARNESS IS NOT READY, IN ONE SHORT PHRASE (v4.6.0, owner P-2): the
+ * reason its row says, from the guide step that is next. The owner saw
+ * Antigravity marked "Needs you" and guessed at a missing AGENTS.md; the
+ * real reason was step 4, a save from THIS computer. `step` is one of
+ * toolGuideSteps' steps (key + state). '' when there is nothing to say. Pure.
+ */
+export function guideStepReason(step, t) {
+  if (!step) return '';
+  const fix = step.state === 'fix';
+  // 'wait': the step could not be read yet. The one step that waits is the
+  // instructions, until this project's folder is set (e2e-projects found the
+  // row saying only "1 step left" for it).
+  if (step.state === 'wait') {
+    if (step.key === 'block') return 'Set this project’s folder so its instructions can be checked';
+    return 'One step is not checked yet';
+  }
+  if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on this computer yet';
+  if (step.key === 'skills') return fix ? 'Its skills need a fix' : 'Its skills are not installed yet';
+  if (step.key === 'block') return fix ? 'Its instructions need a fix' : 'Its instructions don’t mention this project yet';
+  if (step.key === 'save') {
+    if (fix) return 'It saved under another name';
+    const sv = t && t.saved && isStr(t.saved.at) ? t.saved : null;
+    return sv && !sv.thisMachine ? 'Has not saved from this computer yet' : 'Has not saved this project yet';
+  }
+  return '';
+}
+
+/** The first guide step with work left — the steps guideTally counts as
+ *  left (to do, to fix, not checked yet) — or null. Pure. */
+export function nextGuideStep(steps) {
+  return (Array.isArray(steps) ? steps : []).find((x) => x && LEFT_STATES.includes(x.state)) || null;
+}
+
+/** The prompt "Copy a first task" copies: a task that ends in a save. Pure. */
+export function firstTaskPrompt(data) {
+  const project = isStr(data && data.project) ? data.project : 'this project';
+  const domain = isStr(data && data.domain) ? data.domain : '';
+  return 'Load the project context for "' + project + '"' + (domain ? ' in the "' + domain + '" domain' : '')
+    + ' from The Curator (get_project_context), read the latest note, tell me in two lines where the work stands,'
+    + ' then save your working state (save_working_state).';
+}
+
+/**
+ * THE READER'S FIRST BLOCK (v4.6.0, owner P-2): the step to do next, FIRST and
+ * plain, above the status, the guide and the evidence. For the save step it
+ * is one sentence and a copyable first task; for any other step, the step's
+ * own title and where it is below. '' when nothing is left. Pure.
+ */
+export function nextStepLead(t, data, steps) {
+  const next = nextGuideStep(steps);
+  if (!next) return '';
+  const label = (t && (t.label || t.id)) || 'This agent';
+  const at = (Array.isArray(steps) ? steps : []).indexOf(next) + 1;
+  let body;
+  if (next.key === 'save' && next.state !== 'fix') {
+    const repo = data && data.repo ? (data.repo.display || data.repo.path) : null;
+    body = '<p class="mem-setup-ev-p">' + escapeHtml('Open ' + label + ' in ' + (repo || 'this project’s folder') + ' on this computer and give it a task. It turns ready after its first save.') + '</p>'
+      + '<span class="mem-k-doors">' + btn2('copy-first-task', 'Copy a first task', ' data-tool="' + escapeHtml((t && t.id) || '') + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '"') + '</span>';
+  } else {
+    body = '<p class="mem-setup-ev-p">' + escapeHtml(guideStepReason(next, t) + '. Step ' + at + ' below, “' + next.title + '”, says what to do.') + '</p>';
+  }
+  return '<section class="mem-setup-ev mem-setup-next" data-next-step="' + escapeHtml(next.key) + '" aria-label="What to do next">'
+    + '<h3 class="mem-setup-ev-h">What to do next</h3>' + body + '</section>';
+}
+
+/** The reader's words with Pro off (owner P-2 (d)): no "agent harness", no
+ *  "MCP", no "measured". Pro keeps the precise words. Pure. */
+export function simpleReaderWords(line) {
+  return String(line == null ? '' : line)
+    .replace(/\bwired · unmeasured\b/g, 'set up, not tested')
+    .replace(/\bconfig location not measured\b/g, 'where its settings live is not known')
+    .replace(/\bnot measured\b/g, 'not tested')
+    .replace(/\bunmeasured\b/g, 'not tested')
+    .replace(/\bagent harnesses\b/g, 'agents')
+    .replace(/\bagent harness\b/g, 'agent')
+    .replace(/\bthe MCP entry\b/g, 'the setup text')
+    .replace(/\bMCP entry\b/g, 'setup text')
+    .replace(/\bcopy the entry\b/g, 'copy the setup text');
+}
+
+/** The status word the reader shows, in the mode's words. Pure. */
+function readerStatusWord(s, simple) {
+  if (!simple) return s.word;
+  if (s.status === 'partly') return 'some parts could not be checked here';
+  if (s.status === 'no-save') return 'not saved from this computer yet';
+  return s.word;
+}
+
 /** This app's own skill downloads for a tool (a payload href is data). */
 function zipLinksFor(t) {
   const own = Array.isArray(t && t.skillZips) ? t.skillZips.filter((z) => z && isStr(z.href) && SKILL_HREF_RE.test(z.href)) : [];
@@ -1668,9 +1757,11 @@ export function toolReaderContent(data, toolId, opts = {}) {
   const guide = toolGuide(t, data);
   const fixes = (data.toFix || []).filter((f) => f && f.tool === t.id && !guide.placed.has(f));
   const notes = fixes.map((f) => fixNote(f, data)).join('');
+  // The mode the caller names (memory.js passes isPro()), else the switch.
+  const simple = typeof opts.pro === 'boolean' ? !opts.pro : setupWordsSimple();
   const ev = toolEvidence(t, data).map((e) => '<section class="mem-setup-ev">'
     + '<h3 class="mem-setup-ev-h">' + escapeHtml(e.heading) + '</h3>'
-    + '<ul class="mem-setup-ev-lines">' + e.lines.map((l) => '<li>' + withPaths(l) + '</li>').join('') + '</ul>'
+    + '<ul class="mem-setup-ev-lines">' + e.lines.map((l) => '<li>' + withPaths(simple ? simpleReaderWords(l) : l) + '</li>').join('') + '</ul>'
     + (e.reveal ? '<span class="mem-k-doors">' + btnG('reveal', 'Reveal ' + baseName(e.reveal), ' data-path="' + escapeHtml(e.reveal) + '"') + '</span>' : '')
     + '</section>').join('');
   // "What Setup read": the evidence, behind ONE fold — open with Pro on (the
@@ -1683,8 +1774,11 @@ export function toolReaderContent(data, toolId, opts = {}) {
         + (isStr(data.checkedAt) ? ', ' + (ageWordsFor(data.checkedAt, Date.now(), 'checked') || '') : '')) + '</span></summary>'
       + '<div class="mem-fold-body mem-setup-evbody">' + ev + '</div></details>'
     : '';
+  // v4.6.0 (owner P-2): the step to do next comes FIRST, plain; the
+  // evidence ("What Setup read") stays folded below.
   const bodyHtml = '<div class="mem-setup-reader">'
-    + '<p class="mem-setup-ev-status">' + st(s.state, s.word) + '</p>'
+    + nextStepLead(t, data, guide.steps)
+    + '<p class="mem-setup-ev-status">' + st(s.state, readerStatusWord(s, simple)) + '</p>'
     + whereItStands(t, data)
     + notes
     + guide.html
@@ -1695,7 +1789,7 @@ export function toolReaderContent(data, toolId, opts = {}) {
   return {
     slug: 'Setup › ' + t.label,
     title: t.label,
-    typeLabel: 'agent harness',
+    typeLabel: simple ? 'agent' : 'agent harness',
     bodyHtml,
     hideBacklinks: true,
     returnFocusTo: 'mem-setup-tool-' + t.id,

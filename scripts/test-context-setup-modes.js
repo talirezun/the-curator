@@ -304,7 +304,10 @@ section('§6 the harness reader');
 {
   const d = demo();
   const r = S.toolReaderContent(d, 'antigravity', { pro: false });
-  ok(r.typeLabel === 'agent harness' && r.returnFocusTo === 'mem-setup-tool-antigravity', 'typed "agent harness"; focus returns to its row');
+  // v4.6.0 (owner P-2 (d)): with Pro off the reader is typed "agent" (D4:
+  // "agent" in Simple, "harness" in Pro); Pro keeps "agent harness".
+  ok(r.typeLabel === 'agent' && r.returnFocusTo === 'mem-setup-tool-antigravity', 'Simple: typed "agent"; focus returns to its row');
+  ok(S.toolReaderContent(d, 'antigravity', { pro: true }).typeLabel === 'agent harness', 'Pro: typed "agent harness"');
   ok(/id="mem-setup-tool-antigravity"/.test(simple(d)) && /id="mem-setup-tool-antigravity"/.test(pro(d)), '...a row that exists in BOTH modes (focus never falls to <body>)');
   ok(/Skills are short instruction packs a harness loads when a task calls for them/.test(r.bodyHtml)
     && /A skill never updates itself, so an old copy can miss a rule added since\./.test(r.bodyHtml), 'step 2 says what a skill is, and why an old copy matters');

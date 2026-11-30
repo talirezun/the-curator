@@ -879,12 +879,10 @@ function activeModelLine(keys) {
 function freshState() {
   return {
     section: SETTINGS_SECTIONS[0][0], // the default IS whichever section is drawn first
-    // One-shot: the sidebar's click handler sets it, the next renderMain reads
-    // it and clears it, and a `content-reveal` class is put on the section body
-    // for that one paint. FALSE on a fresh mount on purpose — arriving at
-    // Settings is already animated by the shell's view-enter (app.js's
-    // playViewEnter), and two enter animations on one paint is a stutter.
-    sectionJustChanged: false,
+    // (v4.6.0 final round: the one-shot `sectionJustChanged` reveal flag is
+    // gone. A tab panel swaps in place, as the Domain page's do, and arriving
+    // at Settings is the shell's cross-fade (app.js crossFadeMount, v4.5.1):
+    // nothing in this view animates its own content.)
 
     // General
     version: null,          // { version, onDiskVersion, restartRequired }
@@ -1347,6 +1345,9 @@ function renderIfSettingsMounted() {
 }
 
 registerView('settings', {
+  // P5-D1: one object page, no sidebar. The shell takes the column out of the
+  // grid while Settings is mounted (app.js mountView, `data-no-sidebar`).
+  noSidebar: true,
   onEnter(mountToken) {
     state = freshState();
     myMountToken = mountToken;
@@ -1387,7 +1388,9 @@ registerView('settings', {
     if (typeof setInterval === 'function') ageTimer = setInterval(tickMcpAges, MCP_AGE_TICK_MS);
     scheduleUsagePoll(mountToken);
     render(mountToken);
-    loadVersion(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));       // cheap, always shown in the sidebar footer
+    // Background reads (renderIdle): a menu opened in the first second is
+    // not closed by them landing. See ensureSectionData.
+    loadVersion(mountToken, renderIdle).catch((err) => reportAsyncMountFailure(mountToken, err));  // the header sentence and General's update row
     ensureSectionData(SETTINGS_SECTIONS[0][0], mountToken)                                   // default section — fetched immediately
       .catch((err) => reportAsyncMountFailure(mountToken, err))
       // …and the other four warmed in idle time, so the first click on
@@ -1589,7 +1592,7 @@ let sectionLoads = new Map();
  * path wants the delay-gated loader, and a background prefetch must never be
  * able to paint a loader over the section the user is actually reading.
  */
-function startSectionLoad(section, token) {
+function startSectionLoad(section, token, paint) {
   const loader = sectionLoaderFor(section);
   if (!loader) return null;
   // Joined by LOADER identity, not by section name: `general` and `storage`
@@ -1598,7 +1601,10 @@ function startSectionLoad(section, token) {
   for (const rec of sectionLoads.values()) {
     if (rec.loader === loader) return rec.promise;
   }
-  const promise = loader(token).finally(() => {
+  // `paint`: how the loader paints what it read — renderIdle for a read
+  // nobody pressed for (the entry's, the prefetch's), render (the default)
+  // for one a press asked for. See renderIdle.
+  const promise = loader(token, paint).finally(() => {
     const rec = sectionLoads.get(section);
     if (rec && rec.promise === promise) sectionLoads.delete(section);
   });
@@ -1606,8 +1612,16 @@ function startSectionLoad(section, token) {
   return promise;
 }
 
-async function ensureSectionData(section, token) {
-  const load = startSectionLoad(section, token);
+async function ensureSectionData(section, token, opts) {
+  // A PRESS'S READ PAINTS AT ONCE; THE ENTRY'S WAITS (v4.6.0 final round).
+  // The reads onEnter starts are BACKGROUND paints: they land up to a second
+  // after arrival, and a build-model menu opened in that second, or a field
+  // being typed in, must not be closed or reset by them (renderIdle defers
+  // while a listbox is open or a field has focus). A tab press passes
+  // `{pressed: true}`: the paint it asked for is never deferred.
+  const pressed = !!(opts && opts.pressed === true);
+  const paint = pressed ? render : renderIdle;
+  const load = startSectionLoad(section, token, paint);
   if (!load) return;
 
   // The ONE chokepoint every section's entry load passes through, which is
@@ -1622,7 +1636,7 @@ async function ensureSectionData(section, token) {
   try {
     await load;
   } finally {
-    settleGate(gate, () => { if (isCurrentMount(token)) render(token); });
+    settleGate(gate, () => { if (isCurrentMount(token)) paint(token); });
   }
 }
 
@@ -1687,7 +1701,9 @@ function prefetchOtherSections(token) {
     if (!isCurrentMount(token)) return;
     while (queue.length) {
       const section = queue.shift();
-      const load = startSectionLoad(section, token);
+      // A background read: its paint waits for an open menu or a focused
+      // field (renderIdle), never closes them.
+      const load = startSectionLoad(section, token, renderIdle);
       // Nothing to fetch for this one (another section's loader already
       // warmed it) — keep walking rather than burning an idle slot on it.
       if (!load) continue;
@@ -1699,13 +1715,13 @@ function prefetchOtherSections(token) {
   idle(step);
 }
 
-async function loadVersion(token) {
+async function loadVersion(token, paint) {
   try {
     const res = await fetch('/api/version');
     const data = await res.json();
     if (!isCurrentMount(token)) return;
     state.version = data;
-    render(token);
+    (typeof paint === 'function' ? paint : render)(token);
     // Packaged installs only, and only once per mount. Two facts come back:
     // whether a desktop updater engine is attached (which decides whether the
     // "Update available" card offers a button or the download link), and any
@@ -1717,7 +1733,7 @@ async function loadVersion(token) {
   } catch { /* footer just shows nothing — not worth surfacing as an error */ }
 }
 
-async function loadKeys(token) {
+async function loadKeys(token, paint) {
   try {
     const res = await fetch('/api/config/api-keys');
     const data = await res.json();
@@ -1728,10 +1744,10 @@ async function loadKeys(token) {
     if (!isCurrentMount(token)) return;
     state.keysError = plainError(err, { fallback: 'Could not load provider status.' });
   }
-  if (isCurrentMount(token)) render(token);
+  if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
 }
 
-async function loadMcp(token) {
+async function loadMcp(token, paint) {
   try {
     // THE THIRD REQUEST CANNOT FAIL THE OTHER TWO. `fetchMcpUsage` resolves to
     // a verdict and never rejects, so an install whose bridge has never been
@@ -1759,7 +1775,7 @@ async function loadMcp(token) {
     if (!isCurrentMount(token)) return;
     state.mcpError = plainError(err, { fallback: 'Could not load MCP status.' });
   }
-  if (isCurrentMount(token)) render(token);
+  if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
 }
 
 /**
@@ -1966,7 +1982,7 @@ async function loadAiHealth(token) {
 const TRASH_EMPTY_REPLY = 'The Curator sent back an empty reply. Open this page again to retry.';
 
 /** GET /api/trash → state.trash. Never throws. */
-async function loadTrash(token) {
+async function loadTrash(token, paint) {
   try {
     const res = await fetch('/api/trash');
     const data = await res.json();
@@ -1978,10 +1994,10 @@ async function loadTrash(token) {
     if (!isCurrentMount(token)) return;
     state.trashError = plainError(err, { fallback: TRASH_EMPTY_REPLY });
   }
-  if (isCurrentMount(token)) render(token);
+  if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
 }
 
-async function loadConfig(token) {
+async function loadConfig(token, paint) {
   // The GitHub read-token status rides THIS load rather than a loader of its
   // own: General and Knowledge base share loadConfig by loader identity (see
   // startSectionLoad), so a separate storage loader would either re-fetch
@@ -2003,7 +2019,7 @@ async function loadConfig(token) {
   }
   await tokenLoad;
   await domainsLoad;
-  if (isCurrentMount(token)) render(token);
+  if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
 }
 
 /**
@@ -2383,44 +2399,20 @@ function renderMain(token, force) {
   const html =
     renderSettingsHeader({ pro, sentence: settingsSentence(), items: settingsTabItemsNow(), tab,
       strip: tab === 'providers' ? aiStripCards() : '' }) +
-    // ── THE SECTION BODY IS ITS OWN ELEMENT, AND IT IS THIS VIEW'S ──────────
+    // ── THE SECTION BODY IS ITS OWN ELEMENT ─────────────────────────────────
     // A bare `display: block` wrapper (views/settings.css), so it changes
     // nothing about layout: the header keeps its own 22px bottom margin and
     // the blocks inside keep the `.settings-job-block + .settings-job-block`
     // adjacency that supplies the 24 | 1 | 24 rhythm — they are still siblings.
-    // It exists so the section-change reveal below has something OF THIS
-    // VIEW'S to animate. The alternative was `.main-inner`, which belongs to
-    // the shell and is the containing block for everything in the column; a
-    // transform there is the hazard scripts/test-next-view-enter-motion.js
-    // records for `#main`, and it is not this file's element to take that risk
-    // with.
+    // It is the root the age clock (tickMcpAges) and the Agents wiring query.
+    // (It once also carried a section-change `content-reveal` animation; that
+    // went in v4.6.0's final round: a tab switch swaps its panel in place, and
+    // the only motion on arrival is the shell's cross-fade of #view-root.)
     '<div class="settings-view-body" id="settings-view-body">' + renderTabPanel(tab, body) + '</div>';
 
-  // ── THE SECTION-CHANGE REVEAL ────────────────────────────────────────────
-  // CONSUMED HERE, and consumed whether or not it is used, because it is a
-  // one-shot: the flag is set by the sidebar's click handler and must not
-  // survive into the next render, which is an IN-SECTION repaint (a keystroke
-  // in the model search box, a key saved, a poll landing) and must not animate.
-  // Reading it before the early return below is what makes that true even on a
-  // render that paints nothing.
-  const reveal = state.sectionJustChanged === true;
-  state.sectionJustChanged = false;
-
-  if (force !== true && !reveal && html === lastMainHtml) return false;
+  if (force !== true && html === lastMainHtml) return false;
   lastMainHtml = html;
   setMain(html, token);
-  // ── APPLIED TO THE NODE, NOT BAKED INTO THE STRING ───────────────────────
-  // A `content-reveal` class inside the HTML would make the section-change
-  // render and the very next in-section render differ by exactly that class,
-  // so the next repaint — a poll, a gate settle, a keystroke — would replace
-  // 251 KB of DOM for nothing AND cut the animation off mid-flight. Added
-  // afterwards instead, which is also how app.js's own `playViewEnter` does it
-  // for the shell's two containers. `.content-reveal` itself belongs to
-  // tokens/motion.css; where it is absent this is inert.
-  if (reveal && typeof document !== 'undefined') {
-    const host = document.getElementById('settings-view-body');
-    if (host) host.classList.add('content-reveal');
-  }
   return true;
 }
 
@@ -2858,9 +2850,23 @@ function switchSettingsTab(id, opts) {
     render(myMountToken);
     resetMainScroll();
   }
-  ensureSectionData(id, myMountToken).catch(reportAsyncActionFailure);
-  if (id === 'providers') ensureSectionData('health', myMountToken).catch(reportAsyncActionFailure);
+  ensureSectionData(id, myMountToken, { pressed: true }).catch(reportAsyncActionFailure);
+  if (id === 'providers') ensureSectionData('health', myMountToken, { pressed: true }).catch(reportAsyncActionFailure);
   if (o.focus !== false) focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + id, false);
+}
+
+/**
+ * May an ARRIVAL put focus somewhere? Yes when focus is nowhere (body, none,
+ * a removed node) or PARKED: v4.5.1's cross-fade lifts the departing view's
+ * column out with the door that was pressed in it and parks focus on #main,
+ * marked `data-focus-parked`, exactly so an arrival can still take it
+ * (app.js parkFocus; views/domains.js reads the same mark). A control that
+ * really holds focus — the rail's Settings button — keeps it.
+ */
+function arrivalFocusFree(a) {
+  if (!a || (typeof document !== 'undefined' && a === document.body)) return true;
+  if (a.isConnected === false) return true;
+  return typeof a.hasAttribute === 'function' && a.hasAttribute('data-focus-parked');
 }
 
 /** Focus an element by id; returns whether it took focus. */
@@ -3008,7 +3014,7 @@ function wireSettingsPage() {
   // above the anchor stops the moment the user scrolls, presses or types.
   if (state.landFocusPending) {
     const a = document.activeElement;
-    const lost = !a || a === document.body || !a.isConnected;
+    const lost = arrivalFocusFree(a);
     if (!state.landAnchor) {
       state.landFocusPending = false;
       if (lost) focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false);
@@ -3028,7 +3034,7 @@ function wireSettingsPage() {
       };
       bring();
       const a = document.activeElement;
-      if (state.landFocusPending && (!a || a === document.body || !a.isConnected)) {
+      if (state.landFocusPending && arrivalFocusFree(a)) {
         try { el.focus({ preventScroll: true }); } catch { el.focus(); }
       }
       state.landFocusPending = false;

@@ -33,7 +33,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
-import { world, mount, setPro, settle, lastMain, settingsModule } from './test-helpers/settings-world.mjs';
+import { world, mount, setPro, settle, lastMain, settingsModule, view } from './test-helpers/settings-world.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIX = JSON.parse(readFileSync(join(ROOT, 'scripts/test-helpers/settings-fixtures.json'), 'utf8'));
@@ -512,6 +512,62 @@ section('§J a background read waits while the user types or a menu is open (aud
   await setPro(true);
   ok(/id="input-cost-ceiling" value="123456"/.test(lastMain()), 'nor by Pro off and on');
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§L the entry\'s first reads wait for a menu opened in the first second (final round)');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  // Every read the entry starts (the version, the landing tab's data, the
+  // idle prefetch of the others) is held until `release`, so the first paint
+  // is onEnter's own and everything after it is a read landing. A focused
+  // field in the view stands for the open build-model menu: both are what
+  // settingsBusyForIdlePaint asks about, and the browser half
+  // (e2e-settings) opens the real menu.
+  const { jsonResponse } = await import('./test-helpers/settings-harness.mjs');
+  await setPro(true);
+  answers({});
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  for (const p of Object.keys(FIX)) {
+    const body = clone(FIX[p]);
+    world.answers[p] = async () => { await gate; return jsonResponse(body); };
+  }
+  const field = { tagName: 'INPUT', type: 'search', id: 'build-model-search', closest: (sel) => (/#view-root/.test(sel) ? {} : null) };
+  document.activeElement = null;
+  await mount({ section: 'providers', ticks: 3 });
+  const n0 = world.paints.main.length;
+  ok(n0 >= 1 && T.state.keys === null, 'CONTROL: the entry painted once and its reads are still out', n0);
+  document.activeElement = field;          // the user opened the menu / is typing
+  release();
+  await settle(60);
+  await new Promise((r) => setTimeout(r, 300));
+  await settle(20);
+  ok(T.state.keys !== null && T.state.version !== null, 'CONTROL: the reads have landed (keys and version are in state)');
+  ok(world.paints.main.length === n0, 'no read the entry started repaints the column while the menu is open / the field has focus', world.paints.main.length - n0);
+  document.activeElement = null;
+  await new Promise((r) => setTimeout(r, 800));
+  await settle(10);
+  ok(world.paints.main.length > n0 && /data-stg-key=|id="stg-keys"/.test(lastMain()), 'once it closes, the deferred paint lands with what was read', world.paints.main.length - n0);
+
+  // A TAB PRESS'S READ IS NEVER DEFERRED: the paint after its data lands
+  // comes at once, field focused or not.
+  T.state.trash = null;
+  let releaseTrash;
+  const trashGate = new Promise((r) => { releaseTrash = r; });
+  const trashBody = clone(FIX['/api/trash']);
+  world.answers['/api/trash'] = async () => { await trashGate; return jsonResponse(trashBody); };
+  document.activeElement = field;
+  const n1 = world.paints.main.length;
+  T.switchTab('trash');
+  ok(world.paints.main.length === n1 + 1, 'the press paints its tab at once', world.paints.main.length - n1);
+  releaseTrash();
+  await settle(30);
+  ok(world.paints.main.length >= n1 + 2 && T.state.trash !== null, 'and the read it asked for paints at once too, with a field focused', world.paints.main.length - n1);
+  document.activeElement = null;
+}
+
+section('§M the shell draws no sidebar for Settings (final round, nav request 6)');
+ok(view().noSidebar === true, 'Settings registers with noSidebar: true (app.js mountView sets data-no-sidebar; test-nav-transition 1.28n–q drives the shell)');
 
 world.teardown && world.teardown();
 console.log(`\n${fail ? '✗' : '✓'} test-settings-behaviour: ${pass} passed, ${fail} failed`);

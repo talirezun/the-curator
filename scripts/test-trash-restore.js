@@ -223,9 +223,14 @@ try {
     const liveFp = fingerprint(join(DOMAINS, 'alpha', 'state', 'keep'));
     const e = await find((x) => x.kind === 'scopes' && x.name === 'keep');
     ok('the listing says the name is taken, and suggests keep-restored', e.status === 'exists' && e.suggestedName === 'keep-restored'
-      && /exists there now/.test(e.message), JSON.stringify(e));
+      && /^Notes saved as "keep" are there now\. Nothing is ever restored over them; restore this one as "keep-restored" instead\.$/.test(e.message), JSON.stringify(e));
+    // v4.6.0 final round: a work-stream's handoffs are its NOTES in every
+    // sentence a person reads (the Projects page and Settings › Trash say
+    // "notes"); the API's `noun` stays "handoff".
+    ok('...the sentence says notes, never "handoff" (the API noun is unchanged)', !/handoff/i.test(e.message) && e.noun === 'handoff', JSON.stringify(e));
     const r = await T.restoreFromTrash('scopes', e.id);
     ok('a plain restore onto a taken name is REFUSED (exists) with the suggestion', r.ok === false && r.reason === 'exists' && r.suggestedName === 'keep-restored', JSON.stringify(r));
+    ok('...and the refusal says notes too', /^Notes saved as "keep" already exist at /.test(r.message || '') && !/handoff/i.test(r.message || ''), JSON.stringify(r));
     eq('...the live handoff is byte-identical (never overwritten, never merged)', fingerprint(join(DOMAINS, 'alpha', 'state', 'keep')), liveFp);
     eq('...the trash entry is byte-identical', fingerprint(join(TR('scopes'), e.id)), deletedFp);
     const r2 = await T.restoreFromTrash('scopes', e.id, { as: 'keep-restored' });
@@ -510,7 +515,7 @@ try {
       bytes: 2048, files: 3, contains: { hasBrief: true, scopes: 2, handoffs: 2 },
     };
     const exists = { ...ready, id: 'x--2026-09-25T15-00-00Z', kind: 'scopes', name: 'main', project: 'alpha', scope: 'main',
-      isDefaultProject: true, status: 'exists', suggestedName: 'main-restored', message: 'A handoff named "main" exists there now.',
+      isDefaultProject: true, status: 'exists', suggestedName: 'main-restored', message: 'Notes saved as "main" are there now.',
       contains: { machines: 2, handoffs: 2 } };
     const orphan = { ...ready, id: 'y--2026-09-25T14-00-00Z', status: 'no-parent', message: 'The domain "alpha" no longer exists. Restore the domain first, then this project.' };
     const evil = { ...ready, id: 'z--2026-09-25T13-00-00Z', name: '<img src=x onerror=1>', kind: 'domains', displayName: '<b>x</b>' };
@@ -528,7 +533,7 @@ try {
     ok('...with a Restore button and the ONE neutral trash row-action, labelled', /data-trash-restore>Restore<\/button>/.test(html)
       && html.includes('class="row-act trash-forever" data-trash-delete aria-label="Delete proj forever"'));
     ok('a taken name: the button says "Restore as main-restored" and the reason is unfolded',
-      html.includes('Restore as main-restored') && html.includes('role="note">A handoff named &quot;main&quot; exists there now.'));
+      html.includes('Restore as main-restored') && html.includes('role="note">Notes saved as &quot;main&quot; are there now.'));
     const orphanRow = html.split('<li').find((s) => s.includes('y--2026'));
     ok('no parent: NO Restore button, the reason in words', !orphanRow.includes('data-trash-restore') && orphanRow.includes('Restore the domain first'));
     ok('every name is escaped', !html.includes('<img src=x') && html.includes('&lt;img src=x onerror=1&gt;') && !html.includes('<b>x</b>'));

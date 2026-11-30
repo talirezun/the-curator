@@ -906,10 +906,38 @@ section('§11 main.js source scan — WEAK BY NATURE, and what is NOT enforced')
   ok(/function runMenuInstall[\s\S]{0,200}if\s*\(updateInstallLabel\s*!==\s*null\)\s*return;/.test(main),
      'runMenuInstall refuses re-entry on its own too, so the guard does not depend on the only caller that exists today');
 
-  ok(/SETTINGS_NAV_SELECTOR/.test(main) && !/data-view="settings"/.test(main),
-     'main.js uses the IMPORTED selector rather than re-typing it — two copies of a coupling is how they drift apart');
-  ok(/JSON\.stringify\(SETTINGS_NAV_SELECTOR\)/.test(main),
-     'the selector is serialised into the injected script rather than concatenated raw, so it cannot break out of its own string literal');
+  // RETIRED BY NAME (v4.6.0 final round): "main.js uses the IMPORTED selector
+  // rather than re-typing it…" and "the selector is serialised into the
+  // injected script rather than concatenated raw…". The injected script is
+  // now BUILT in desktop/lib/menu.js (settingsClickJs, which serialises the
+  // selector and an optional Settings door with JSON.stringify) so the update
+  // dialog's "Open Settings" can land on Software update; main.js only calls
+  // it. What those pins protected is DRIVEN below: the script is run against
+  // a fake document and window.
+  ok(/settingsClickJs\(\)/.test(main) && /settingsClickJs\('updates'\)/.test(main) && !/data-view="settings"/.test(main),
+     'main.js builds both injected scripts from menu.js (no second copy of the selector)');
+  {
+    const run = (js, { hook = true, button = true } = {}) => {
+      const calls = [];
+      const el = button ? { click: () => calls.push('click') } : null;
+      const doc = { querySelector: (sel) => { calls.push('q:' + sel); return el; } };
+      const win = hook ? { __curatorSettingsDoor: (id) => calls.push('door:' + id) } : {};
+      const r = new Function('document', 'window', 'return ' + js)(doc, win);
+      return { r, calls };
+    };
+    const plain = run(menu.settingsClickJs());
+    ok(plain.r === true && plain.calls.join() === 'q:[data-view="settings"],click',
+       'settingsClickJs(): finds the rail button by the selector and clicks it, nothing else (⌘, and the tray land on the remembered tab)');
+    const upd = run(menu.settingsClickJs('updates'));
+    ok(upd.r === true && upd.calls.join() === 'q:[data-view="settings"],door:updates,click',
+       "settingsClickJs('updates'): asks the page for the updates door BEFORE the click (General, Software update in view)");
+    ok(run(menu.settingsClickJs('updates'), { hook: false }).r === true,
+       'a renderer without the door hook still opens Settings');
+    ok(run(menu.settingsClickJs('updates'), { button: false }).r === false,
+       'no rail button: false, so main.js says the window did not respond');
+    ok(!/door:/.test(run(menu.settingsClickJs('x"); alert(1); ("')).calls.join()) && run(menu.settingsClickJs('x"); alert(1); ("')).r === true,
+       'a section that is not a plain door name is dropped, never spliced into the script');
+  }
   ok(/executeJavaScript\([^)]*\)\s*===\s*true/.test(main),
      'the injected click\'s RETURN VALUE is checked — this is the property that makes the coupling acceptable where insertCSS was not, because a stylesheet cannot report whether its selector matched');
   ok(/isLoading\(\)\)\s*await waitForLoad\(/.test(main),

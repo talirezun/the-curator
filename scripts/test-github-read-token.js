@@ -382,6 +382,7 @@ section('§7  settings.js onEnter — lands on the requested section, once');
       tickMcpAges: () => {}, MCP_AGE_TICK_MS: 1000,
       scheduleUsagePoll: () => {}, stopUsagePoll: () => {},
       loadVersion: () => Promise.resolve(),
+      renderIdle: () => {},
       prefetchOtherSections: () => {},
       reportAsyncMountFailure: () => {},
       isCurrentMount: () => true,

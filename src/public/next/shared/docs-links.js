@@ -71,12 +71,12 @@ export const DOCS_LINKS = {
   // opening a fold about the menu bar is actually looking for.
   'settings.menu-bar': { file: 'user-guide.md', anchor: '6b-the-menu-bar-icon-mac-app' },
   'settings.system-check': { file: 'system-check.md', anchor: null },
-  'settings.mcp-default-domain': { file: 'user-guide.md', anchor: 'default-domain-for-mcp-writes' },
+  'settings.mcp-default-domain': { file: 'user-guide.md', anchor: 'default-domain-for-writes' },
   // The caps are the part a user hits and cannot argue with (20,000 pages,
   // the candidate-pair cap, the token ceiling), so the limits anchor points
   // at the numbers rather than at the feature overview.
   'settings.health-limits': { file: 'ai-health.md', anchor: 'scale-caps-baked-into-the-code' },
-  'settings.knowledge-base': { file: 'user-guide.md', anchor: 'knowledge-base-folder' },
+  'settings.knowledge-base': { file: 'user-guide.md', anchor: 'knowledge-folder--where-your-domains-live' },
   // v3.76.0 — Settings › Trash: restore or delete forever.
   'settings.trash': { file: 'user-guide.md', anchor: 'trash' },
   // THE TOOL MAP. The guide's MCP section rather than a section of its own,
@@ -182,15 +182,15 @@ export const DOCS_LINKS = {
   'domains.marker-line': { file: 'user-guide.md', anchor: 'resuming--the-one-line-to-learn' },
   'domains.agent-instructions': { file: 'user-guide.md', anchor: 'making-sure-your-agent-actually-does-it' },
   'settings.api-key': { file: 'user-guide.md', anchor: '4-get-your-api-key-gemini-claude-or-openrouter' },
-  'settings.connect': { file: 'user-guide.md', anchor: '1--connect-a-provider' },
-  'settings.build': { file: 'user-guide.md', anchor: '2--your-ai-model' },
+  'settings.connect': { file: 'user-guide.md', anchor: 'providers--your-keys' },
+  'settings.build': { file: 'user-guide.md', anchor: 'your-ai-model' },
   'settings.chat': { file: 'user-guide.md', anchor: 'the-composer--length-and-model-selectors' },
-  'settings.all-models': { file: 'user-guide.md', anchor: '4--all-models' },
+  'settings.all-models': { file: 'user-guide.md', anchor: 'all-models-pro' },
   'settings.measured': { file: 'user-guide.md', anchor: 'what-a-model-row-tells-you' },
   'settings.fetched-models': { file: 'user-guide.md', anchor: 'test-a-model-on-your-own-wiki' },
   // v3.71.1 docs retitles: the three sections the report named now have
   // clean headings, so their cards point at them directly.
-  'settings.mcp-connect': { file: 'user-guide.md', anchor: 'mcp-bridge--connect-a-client' },
+  'settings.mcp-connect': { file: 'user-guide.md', anchor: 'agents--whether-your-agents-reach-your-knowledge' },
   'chat.project': { file: 'user-guide.md', anchor: 'pin-a-project-and-the-answer-reads-its-context-too' },
   // A repo (git) install's way back: the user guide's new section.
   'settings.update-recovery': { file: 'user-guide.md', anchor: 'going-back-to-an-earlier-version' },
@@ -200,7 +200,7 @@ export const DOCS_LINKS = {
   // card needs a named section, and the user guide has one.
   'settings.system-check-guide': { file: 'user-guide.md', anchor: 'system-check' },
   'settings.mcp': { file: 'user-guide.md', anchor: '13-three-ways-to-talk-to-your-knowledge-chat--obsidian--mcp' },
-  'settings.health': { file: 'user-guide.md', anchor: 'health--scan-limits' },
+  'settings.health': { file: 'user-guide.md', anchor: 'spending-limits-pro' },
   'shared.getting-started': { file: 'user-guide.md', anchor: 'getting-started' },
   'shared.security': { file: 'user-guide.md', anchor: 'the-two-primitives-security-model-read-this-before-you-start' },
   'shared.attribution': { file: 'shared-brain-user-guide.md', anchor: 'step-4--domains--display-name--attribution' },
