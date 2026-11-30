@@ -749,8 +749,12 @@ async function loadStatus(token) {
   try {
     const res = await fetch('/api/sync/status');
     let data = null;
-    try { data = await res.json(); } catch { data = null; }
+    let parseErr = null;
+    try { data = await res.json(); } catch (e) { data = null; parseErr = e; }
     if (!isCurrentMount(token)) return;
+    // An unreadable body (an HTML page) goes to net.js as it came, so its
+    // sentence and catalogue code (server-outdated) are net.js's, never the parser's.
+    if (parseErr) throw parseErr;
     // A READ THAT FAILED IS NOT "NOT CONNECTED" (sync fix round, audit M1).
     // A 500, an unreadable body, or an answer with no `configured` at all is
     // a failed read: the page says so with Try again — never the connect form

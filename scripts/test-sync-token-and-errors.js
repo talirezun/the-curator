@@ -989,9 +989,13 @@ section('§9  The view and the runner');
     userMessageFrom, async () => ({ ok: false, status: 502, json: async () => { throw new SyntaxError('Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON'); } }), () => true);
   await ls.loadStatus(1);
   const sst = ls.get();
-  ok(sst.status && sst.status.configured === false && typeof sst.statusError === 'string', 'loadStatus: CONTROL a failed read is an error state', sst);
-  ok(!/Unexpected token|DOCTYPE|JSON/.test(sst.statusError), 'loadStatus: an HTML reply is a sentence, never the parser\'s words', sst.statusError);
-  ok(sst.statusErrorCode === 'server-outdated', 'loadStatus: …with its catalogue code kept for the support line', sst.statusErrorCode);
+  // Sync fix round (audit M1): a failed read is its OWN state, statusReadFailed —
+  // never `status: {configured: false}` (that drew the connect form on a
+  // connected install).
+  const rf = sst.statusReadFailed;
+  ok(rf && typeof rf.error === 'string' && sst.status === undefined, 'loadStatus: CONTROL a failed read is a read-failed state, never "not connected"', sst);
+  ok(rf && !/Unexpected token|DOCTYPE|JSON/.test(rf.error), 'loadStatus: an HTML reply is a sentence, never the parser\'s words', rf && rf.error);
+  ok(rf && rf.code === 'server-outdated', 'loadStatus: …with its catalogue code kept for the support line', rf && rf.code);
   // The toast off the Sync page: its token sentence is sync.js's 'elsewhere'
   // one, word for word, and never "on this page".
   const offPage = /const SYNC_ERRORS_OFF_PAGE = \{[\s\S]*?\n\};/.exec(appSrc);
