@@ -3090,7 +3090,7 @@
   border-radius: 50%;
   border: 1px solid var(--border);
   font: var(--weight-semibold) var(--text-xs)/1 var(--font-sans);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .mem-setup-dmark[data-mark="done"] { color: var(--status-ok); border-color: currentColor; }
 .mem-setup-dmark[data-mark="fix"],
@@ -3118,5 +3118,5 @@
   margin: 0;
   font-size: var(--text-sm);
 }
-.mem-setup-answer dt { color: var(--text-3); font-family: var(--font-mono); }
+.mem-setup-answer dt { color: var(--text-2); font-family: var(--font-mono); }
 .mem-setup-answer dd { margin: 0; min-width: 0; }
