@@ -326,7 +326,27 @@ function hostSetMain(html, token) {
     return;
   }
   if (!hostCtx.el || !isCurrentMount(token)) return;
+  // A typed admin token is carried from the old field to the new one with
+  // the same id (fix round, M3). The rotate confirm's and the revoke panel's
+  // admin-token fields (`data-sb-secret`) keep their value in the DOM ONLY —
+  // never in card state, a value attribute or storage — and this tab repaints
+  // on the Pro switch, the estimate landing, the members load and every SSE
+  // frame. The value is held in this local for the one synchronous write.
+  const kept = [];
+  try {
+    for (const i of hostCtx.el.querySelectorAll('input[data-sb-secret]')) {
+      if (typeof i.value === 'string' && i.value) kept.push([i.getAttribute('id'), i.value]);
+    }
+  } catch { /* a host without querySelectorAll keeps nothing */ }
   hostCtx.el.innerHTML = html;
+  if (kept.length) {
+    try {
+      for (const i of hostCtx.el.querySelectorAll('input[data-sb-secret]')) {
+        const k = kept.find((x) => x[0] === i.getAttribute('id'));
+        if (k && !i.value) i.value = k[1];
+      }
+    } catch { /* nothing to refill */ }
+  }
 }
 
 /** Everything the section's own renderers need out of the host. */
@@ -1196,18 +1216,22 @@ function activeSbKey() {
   return typeof a.getAttribute === 'function' ? a.getAttribute('data-sb-key') : null;
 }
 function restoreSbFocus() {
-  const want = sbFocusWant || sbFocusKey;
+  // `sbFocusWant` may be a list of keys, tried in order (the first one drawn).
+  const wants = [].concat(sbFocusWant || [], sbFocusKey || []).filter((k) => typeof k === 'string' && k);
   sbFocusWant = null;
   sbFocusKey = null;
-  if (!want || typeof document === 'undefined' || !hostCtx.el) return;
+  if (!wants.length || typeof document === 'undefined' || !hostCtx.el) return;
   const a = document.activeElement;
   // Focus is already on a control (preserveMainScroll's id restore, or the
   // user moved on): never take it.
   if (a && a !== document.body && a !== document.documentElement) return;
   const q = (sel) => { try { return hostCtx.el.querySelector(sel); } catch { return null; } };
   const esc = (v) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, ''));
+  let el = null;
+  for (const k of wants) { el = q('[data-sb-key="' + esc(k) + '"]'); if (el) break; }
+  const want = wants[0];
   const conn = want.slice(0, want.lastIndexOf(':'));
-  const el = q('[data-sb-key="' + esc(want) + '"]')
+  el = el
     || (conn ? q('.sb-card[data-conn-id="' + esc(conn) + '"] .kit-row-act') : null)
     || q('#sbp-join') || q('.kit-row-act')
     || document.getElementById('dmt-tab-shared');
@@ -1280,6 +1304,21 @@ const SB_OUTCOME_TITLE = Object.freeze({
   invite: ['Done.', 'Could not copy the invite token.'],
 });
 
+/**
+ * How many pages a push's final frame says were SENT, or null when it does
+ * not say. The route's own `done` carries `results` (one per domain); an
+ * older single-domain frame carries `pushed`.
+ */
+function sbPushedCount(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  if (Array.isArray(payload.results)) {
+    let n = 0;
+    for (const r of payload.results) if (r && r.ok !== false && typeof r.pushed === 'number' && Number.isFinite(r.pushed)) n += r.pushed;
+    return n;
+  }
+  return typeof payload.pushed === 'number' && Number.isFinite(payload.pushed) ? payload.pushed : null;
+}
+
 /** The card's last message as a kit notice (or a working line while running). */
 function sbOutcomeHtml(card) {
   if (!card.message) return '';
@@ -1288,7 +1327,20 @@ function sbOutcomeHtml(card) {
     return '<p class="sbp-quiet sbp-working" role="status">' + statusChip('working') + ' ' + escapeHtml(text) + '</p>';
   }
   const titles = SB_OUTCOME_TITLE[card.lastAction] || ['Done.', 'That did not finish.'];
-  return notice({ tone: card.error ? 'error' : 'info', title: card.error ? titles[1] : titles[0], line: text })
+  let title = card.error ? titles[1] : titles[0];
+  let tone = card.error ? 'error' : 'info';
+  // A push that finished but SENT nothing is never "Sent." (fix round, M1):
+  // every page failed (they retry next time), or nothing had changed.
+  if (!card.error && card.lastAction === 'push' && card.pushedCount === 0) {
+    const failed = typeof card.pushSkipped === 'number' && card.pushSkipped > 0;
+    title = failed ? 'Nothing was sent.' : 'Nothing new to send.';
+    tone = failed ? 'attention' : 'info';
+  }
+  // The line never repeats the title ("Admin token rotated. Admin token
+  // rotated. …" — minor 7).
+  let line = text;
+  if (line.startsWith(title)) line = line.slice(title.length).trim();
+  return notice({ tone, title, line })
     + (card.error ? errorDetailHtml(card.message) : '');
 }
 
@@ -1315,37 +1367,30 @@ function sbRotateConfirm(conn, card, busy) {
   return sbConfirm(id, {
     question: 'Rotate the admin token?',
     line: 'The current token stops working at once, everywhere you stored it. The new one is shown once — have your password manager open.',
-    extraHtml: '<input type="password" class="sbp-input" id="sb-rotate-token-' + escapeHtml(id) + '" aria-label="The current admin token" '
+    extraHtml: '<input type="password" class="sbp-input" id="sb-rotate-token-' + escapeHtml(id) + '" data-sb-secret aria-label="The current admin token" '
       + 'placeholder="sbat_… (the current token)" autocomplete="off" spellcheck="false">'
       + '<p class="sbp-quiet">Read it from your password manager. A lost admin token can’t be reissued for this connection.</p>',
     go: card.acting === 'rotate' ? 'Rotating…' : 'Rotate token', goAction: 'rotate-confirm', cancelAction: 'rotate-cancel', busy,
   });
 }
 
-/** Pro's invite row body (and the helper's): the token, its caution, Copy. */
-function sbInviteBody(conn, card) {
-  if (!card.inviteOpen) return '';
-  const aff = inviteAffordance(conn, card);
-  if (card.inviteError) {
-    return notice({ tone: 'error', title: 'The invite token could not be made.', line: groupWords(card.inviteError) }) + errorDetailHtml(card.inviteError);
-  }
-  if (card.inviteLoading || !card.inviteToken) return '<p class="sbp-quiet" aria-busy="true">Getting the invite token…</p>';
-  return (aff.cautionTerms
+/** The invite helper's caution (a pre-v3.0.5 connection derives its token
+ *  with the default terms): a warning, so it is drawn in both modes. */
+function sbInviteCaution(conn, card) {
+  return inviteAffordance(conn, card).cautionTerms
     ? notice({ tone: 'attention', title: 'This invite uses the default terms.', line: 'This connection was set up before the terms were recorded, so the token says contributors keep copyright. If this brain runs on the organisation-owns terms, share your original token instead.' })
-    : '')
-    + '<code class="sbp-code" aria-label="Invite token">' + escapeHtml(card.inviteToken) + '</code>'
-    + '<div class="sbp-acts">' + SBP.btn('Copy invite token', sbAct(conn.id, 'invite-copy', false)) + '</div>';
+    : '';
 }
 
-/** Simple's rows: the admin's Run synthesis right after Send (the order the
- *  checklist walks), any other admin item pinned open (a rotate, an invite
- *  error) at the end. */
+/** Simple's rows: the admin's Run synthesis and Invite someone right after
+ *  Send (the order the checklist walks), any other admin item pinned open (a
+ *  rotate) at the end. */
 function sbSimpleRows(rows, adminItems) {
-  const synth = adminItems.filter((x) => x.key === 'synth');
-  const rest = adminItems.filter((x) => x.key !== 'synth');
+  const routine = adminItems.filter((x) => x.key === 'synth' || x.key === 'invite');
+  const rest = adminItems.filter((x) => x.key !== 'synth' && x.key !== 'invite');
   const at = rows.findIndex((x) => x.key === 'send');
   const out = rows.slice();
-  out.splice(at < 0 ? 0 : at + 1, 0, ...synth);
+  out.splice(at < 0 ? 0 : at + 1, 0, ...routine);
   return out.concat(rest);
 }
 
@@ -1397,7 +1442,8 @@ function sbBlock(conn, kind, pro) {
       status: pending > 0 ? statusChip('needs-you', { count: pending, label: 'to send' }) : '',
       lineHtml: pending > 0 || pending === null ? escapeHtml(SBM.pushCostLine(est, pending)) : '',
       neverPro: true,
-      action: { label: sr.action, attrs: sbAct(id, 'push-open', busy || !!pushBusyDomain) },
+      // Nothing waiting (a counted 0): Send cannot run (fix round, minor 1).
+      action: { label: sr.action, attrs: sbAct(id, 'push-open', busy || !!pushBusyDomain || pending === 0) },
       underHtml: (card.pushConfirmOpen
         ? sbConfirm(id, { ...SBM.pushConfirmWords({ conn, estimate: est, nameOf: sbName }), go: 'Send', goAction: 'push-confirm', cancelAction: 'push-cancel', busy: busy || !!pushBusyDomain })
         : '') + under('send'),
@@ -1463,15 +1509,29 @@ function sbBlock(conn, kind, pro) {
       });
       drawn.add('synth');
     }
+    // Owner decision (2026-11-30): inviting stays in Simple. "Invite someone"
+    // is a permanent row in BOTH modes (Pro: in the Admin card; Simple: after
+    // Run synthesis), and it opens the ONE invite helper, drawn under this
+    // row whichever button opened it (the row's or the checklist's step 2).
+    // The invite token is always viewable and copyable there; the ADMIN
+    // token never is.
     const invite = inviteAffordance(conn, card);
-    const inviteLoud = card.inviteOpen && !!card.inviteError;
-    if (invite.show && (pro || inviteLoud)) {
+    if (invite.show) {
+      const ir = SBM.inviteRow();
+      const helperErr = card.inviteError && !card.inviteHelperOpen
+        ? notice({ tone: 'error', title: 'The invite token could not be made.', line: groupWords(card.inviteError) }) + errorDetailHtml(card.inviteError)
+        : '';
       adminItems.push({
-        key: 'invite', title: 'Invite token', meta: 'Carries the repository, branch and terms — no password',
-        action: card.inviteOpen
-          ? { label: 'Hide', attrs: sbAct(id, 'invite-hide', false) }
-          : { label: card.inviteLoading ? 'Working…' : 'Show invite token', attrs: sbAct(id, 'invite-show', busy) },
-        underHtml: sbInviteBody(conn, card) + under('invite'),
+        key: 'invite', title: ir.title, meta: ir.meta,
+        action: { label: ir.action, attrs: { 'data-sb-act': 'invite-helper', 'data-sb-key': sbKey(id, 'invite-row'), ...(card.inviteHelperOpen ? { 'aria-expanded': 'true' } : { 'aria-expanded': 'false' }) } },
+        underHtml: (card.inviteHelperOpen
+          ? SBP.inviteHelperHtml(SBM.inviteHelp(conn), {
+            connId: id, inviteToken: card.inviteToken, inviteLoading: !!card.inviteLoading,
+            inviteError: card.inviteError ? groupWords(card.inviteError) : '', inviteDetailHtml: card.inviteError ? errorDetailHtml(card.inviteError) : '',
+            cautionHtml: sbInviteCaution(conn, card),
+            keyCopy: sbKey(id, 'helper-copy'), keyClose: sbKey(id, 'helper-close'),
+          })
+          : helperErr) + under('invite'),
       });
       drawn.add('invite');
     }
@@ -1487,10 +1547,9 @@ function sbBlock(conn, kind, pro) {
   }
   // An outcome whose row this mode does not draw goes to the top: never hidden.
   if (card.message && !drawn.has(SB_OUTCOME_ROW[card.lastAction])) notices.push(sbOutcomeHtml(card));
-  // The invite error, when neither the helper nor Pro's row is drawn.
-  if (card.inviteOpen && card.inviteError && !drawn.has('invite') && !card.inviteHelperOpen) {
-    notices.push(notice({ tone: 'error', title: 'The invite token could not be made.', line: groupWords(card.inviteError) }) + errorDetailHtml(card.inviteError));
-  }
+  // (The invite error is drawn by the Invite someone row — in the helper, or
+  // under the row when the helper is closed — whenever an invite can be made;
+  // the old fallback for "no invite row drawn" is gone with Pro's own row.)
 
   // ── The revoke panel and its outcome ────────────────────────────────
   const revokeOpen = aff.showRevoke && card.revokeOpen;
@@ -1499,13 +1558,21 @@ function sbBlock(conn, kind, pro) {
       + '<header class="sbp-card-head"><h3 class="sbp-h">Remove a member — irreversible</h3>'
         + SBP.btn('Close', sbAct(id, 'revoke-close', card.acting === 'revoke'), 'ghost') + '</header>'
       + '<p class="sbp-quiet">GDPR Article 17: erases this member’s submissions and every shared page carrying them, then rebuilds the shared wiki from everyone else. It cannot be undone.</p>'
-      + renderRevokePanel(conn, card, busy, mirrorBusy) + '</section>'
+      + renderRevokePanel(conn, card, busy, mirrorBusy, {
+        // A member by name; Pro adds the short id, Simple says none (minor 3).
+        whoOf: (mem) => (typeof mem.display_name === 'string' && mem.display_name.trim() ? mem.display_name.trim() : 'Unnamed member')
+          + (pro && typeof mem.short_id === 'string' && mem.short_id ? ' (' + mem.short_id + '…)' : ''),
+      }) + '</section>'
     : '';
 
+  // The invite step's mark (this computer): Copy invite token sets it; a
+  // group of more than one, once Pro has read it, is remembered the same way,
+  // so Simple and Pro always agree (fix round, minor 5).
+  const groupSize = card.cohort && Array.isArray(card.cohort.members) ? card.cohort.members.length : 0;
+  if (isAdmin && groupSize > 1 && !invitedOnThisComputer(id)) markInvited(id);
   const checklist = onMirror ? null : SBM.nextSteps({
-    conn, pro,
+    conn, pro, mirrorPages,
     invited: invitedOnThisComputer(id),
-    members: card.cohort && Array.isArray(card.cohort.members) ? card.cohort.members.length : null,
   });
   const b = {
     id, kind,
@@ -1516,17 +1583,15 @@ function sbBlock(conn, kind, pro) {
     readOnly, onMirror,
     repo: SBM.repoOf(conn),
     sentence: SBM.statusSentence({ conn, mirrorPages, onMirror }),
-    shownTokenHtml: card.shownAdminToken ? SBP.shownTokenHtml({ value: card.shownAdminToken, brain: conn.label }) : '',
+    shownTokenHtml: card.shownAdminToken ? SBP.shownTokenHtml({ value: card.shownAdminToken, brain: conn.label, keyCopy: sbKey(id, 'token-copy'), keyHide: sbKey(id, 'token-hide') }) : '',
     revokeOutcomeHtml: card.revokeOutcome ? renderRevokeOutcomeHtml(card.revokeOutcome) : '',
     notices,
-    steps: checklist ? checklist.map((s) => (s.action ? { ...s, action: { label: s.action.label, attrs: { ...s.action.attrs, 'data-sb-key': sbKey(id, 'step-' + s.key) } } } : s)) : null,
-    inviteHelperHtml: card.inviteHelperOpen && isAdmin
-      ? SBP.inviteHelperHtml(SBM.inviteHelp(conn), {
-        connId: id, inviteToken: card.inviteToken, inviteLoading: !!card.inviteLoading,
-        inviteError: card.inviteError ? groupWords(card.inviteError) : '', inviteDetailHtml: card.inviteError ? errorDetailHtml(card.inviteError) : '',
-        keyCopy: sbKey(id, 'helper-copy'), keyClose: sbKey(id, 'helper-close'),
-      })
-      : '',
+    // The checklist's buttons cannot run while this connection is busy (or
+    // its domains are), the same as their rows' (aria-disabled: focus stays).
+    steps: checklist ? checklist.map((s) => (s.action ? { ...s, action: { label: s.action.label, attrs: {
+      ...s.action.attrs, 'data-sb-key': sbKey(id, 'step-' + s.key),
+      ...(((busy && s.key !== 'invite') || (s.key === 'send' && pushBusyDomain) || ((s.key === 'pull' || s.key === 'synth') && mirrorBusy)) ? { 'aria-disabled': 'true' } : {}),
+    } } } : s)) : null,
     rows: pro ? rows : sbSimpleRows(rows, adminItems),
     adminSimpleLine: isAdmin && !onMirror ? SBM.ADMIN_SIMPLE_LINE : '',
   };
@@ -1685,24 +1750,39 @@ function onTabAct(token, connId, act, el) {
       sbFocusWant = null;
       try { const t = document.getElementById('dmt-tab-shared'); if (t) t.focus(); } catch { /* not focusable */ }
       return;
-    case 'invite-helper':
+    case 'invite-helper': {
       if (!card) return;
+      const from = el && typeof el.getAttribute === 'function' ? el.getAttribute('data-sb-key') : null;
+      // The row's Invite… toggles the helper (aria-expanded); the checklist's
+      // step only opens it. Opening does NOT tick step 2: Copy does (owner,
+      // 2026-11-30).
+      if (card.inviteHelperOpen && from === sbKey(connId, 'invite-row')) {
+        card.inviteHelperOpen = false;
+        sbFocusWant = from;
+        render(token);
+        return;
+      }
       card.inviteHelperOpen = true;
-      markInvited(connId);
+      card.inviteOpenedFrom = from;
       sbFocusWant = sbKey(connId, 'helper-copy');
       // The token is derived locally (POST /generate-invite encodes the
       // connection's own metadata), so it is ready by the time it is copied.
       if (!card.inviteToken) { onShowInvite(token, connId).catch(reportAsyncActionFailure); }
       render(token);
       return;
+    }
     case 'invite-helper-close':
       if (!card) return;
       card.inviteHelperOpen = false;
-      sbFocusWant = sbKey(connId, 'step-invite');
+      // Back to the button that opened it; once step 2 is ticked its button
+      // is gone, so the permanent row's Invite… (minor 2).
+      sbFocusWant = [card.inviteOpenedFrom, sbKey(connId, 'invite-row')].filter(Boolean);
+      card.inviteOpenedFrom = null;
       render(token);
       return;
     case 'invite-copy':
       if (!card) return;
+      // Copy ticks the checklist's step 2 (owner, 2026-11-30).
       markInvited(connId);
       card.lastAction = 'invite';
       if (card.inviteToken) copyInviteToken(token, connId);
@@ -1718,11 +1798,15 @@ function onTabAct(token, connId, act, el) {
       const fid = el && el.getAttribute ? el.getAttribute('data-sb-revoke-member') : '';
       card.revokeOpen = true;
       card.revokeOutcome = null;
+      card.openedFrom = { action: 'revoke-open', key: el && el.getAttribute ? el.getAttribute('data-sb-key') : null };
       state.expandedAdmin.add(connId);
       selectRevokeMember(card, fid);
+      // Focus lands IN the panel (fix round, M4): its Close, which exists
+      // whether or not the member list has loaded yet (the token field does
+      // not until it has). Never body.
+      sbFocusWant = sbKey(connId, 'revoke-close');
       render(token);
       if (card.revokeMembers === null) loadRevokeMembers(token, connId).catch(reportAsyncActionFailure);
-      try { const t = document.getElementById('sb-revoke-token-' + connId); if (t) t.focus(); } catch { /* not there yet */ }
       return;
     }
     default: return;
@@ -1747,6 +1831,14 @@ function sbFocusAfter(connId, action) {
     'synthesize-open': 'synthesize-cancel', 'synthesize-cancel': 'synthesize-open', 'synthesize-confirm': 'synthesize-open',
     'leave-open': 'leave-cancel', 'leave-cancel': 'leave-open', 'leave-confirm': 'leave-open',
     'rotate-cancel': 'rotate-open', 'invite-hide': 'invite-show', 'invite-show': 'invite-hide',
+    // Rotate: while it runs, Rotate admin token… (aria-disabled); the result
+    // moves focus to the shown-once box's Copy (onRotateAdminToken) — never
+    // the first row (minor 2).
+    'rotate-confirm': 'rotate-open',
+    'rotate-open': 'rotate-cancel',
+    // Revoke: while it runs and after, the panel's Close (aria-disabled while
+    // it runs) — the run's own button leaves with the progress line.
+    'revoke-run': 'revoke-close',
     'token-hide': 'rotate-open', 'revoke-close': 'rotate-open',
   };
   return map[action] ? sbKey(connId, map[action]) : null;
@@ -1765,6 +1857,14 @@ function sbFocusAfterPress(card, connId, action, key) {
     const k = card.openedFrom.key;
     card.openedFrom = null;
     return k;
+  }
+  // The revoke panel's Close: back to the member's Revoke… that opened it
+  // (Pro), else Rotate admin token… (Pro), else Simple's Turn on Pro › — the
+  // door to both (fix round, M4).
+  if (a === 'revoke-close') {
+    const k = card.openedFrom && card.openedFrom.action === 'revoke-open' ? card.openedFrom.key : null;
+    card.openedFrom = null;
+    return [k, sbKey(connId, 'rotate-open'), sbKey(connId, 'pro-on')].filter(Boolean);
   }
   return sbFocusAfter(connId, a);
 }
@@ -2851,7 +2951,16 @@ function revealRevokeOutcome(connId) {
 // screen, because moving a page the reader did not ask to move is its own
 // defect.
 function revealShownAdminToken(connId) {
-  return revealInCard(connId, '.sb-token-box');
+  // The full view's box, or the Domain page tab's (.sbp-once).
+  const moved = revealInCard(connId, '.sb-token-box') || revealInCard(connId, '.sbp-once');
+  // The tab (v4.7.0 fix round, minor 2): the press that minted the token
+  // moves focus to the box's Copy — the one thing to do next — not to the
+  // first row of the tab.
+  try {
+    const copy = document.querySelector('.sb-card[data-conn-id="' + connId + '"] .sbp-once [data-sb-action="token-copy"]');
+    if (copy && typeof copy.focus === 'function') copy.focus();
+  } catch { /* not focusable right now */ }
+  return moved;
 }
 
 // ── Admin controls: render ────────────────────────────────────────────────
@@ -3053,7 +3162,7 @@ function selectRevokeMember(card, fellowId) {
   return card;
 }
 
-function renderRevokePanel(conn, card, busy, mirrorBusy) {
+function renderRevokePanel(conn, card, busy, mirrorBusy, opts) {
   const m = card.revokeMembers;
   if (m === null || m === 'loading') {
     return '<div class="sb-admin-note">Loading the contributor list from the shared repo…</div>';
@@ -3083,7 +3192,10 @@ function renderRevokePanel(conn, card, busy, mirrorBusy) {
 
   const memberRows = members.map((mem) => {
     const isSelf = !!(m.selfFellowId && mem.fellow_id === m.selfFellowId);
-    const who = mem.display_name ? mem.display_name + ' (' + mem.short_id + '…)' : 'fellow ' + mem.short_id + '…';
+    // The Domain page's tab names a member as a person reads them (v4.7.0 fix
+    // round, minor 3: no id in Simple); the full view keeps its own words.
+    const who = opts && typeof opts.whoOf === 'function' ? opts.whoOf(mem)
+      : mem.display_name ? mem.display_name + ' (' + mem.short_id + '…)' : 'fellow ' + mem.short_id + '…';
     const subs = typeof mem.submissions === 'number' ? mem.submissions : 0;
     // v3.72.1 (F8): `pages` is DISTINCT pages (a page re-pushed three times
     // is one), and the date is the contributor's own app's claim, read from
@@ -3114,7 +3226,7 @@ function renderRevokePanel(conn, card, busy, mirrorBusy) {
       '</div>' +
       '<div class="sb-revoke-step">' +
         '<div class="sb-revoke-step-label">2 · Admin token</div>' +
-        '<input type="password" class="sb-revoke-input mono" id="sb-revoke-token-' + escapeHtml(conn.id) + '" ' +
+        '<input type="password" class="sb-revoke-input mono" id="sb-revoke-token-' + escapeHtml(conn.id) + '" data-sb-secret ' +
           'placeholder="sbat_…" autocomplete="off" spellcheck="false" data-sb-input="token">' +
         '<p class="sb-admin-hint">Read from your password manager. It is sent once, in the request body, and is never stored by this screen.</p>' +
       '</div>' +
@@ -3943,6 +4055,8 @@ async function runSseAction(token, connId, action) {
   card.acting = action;
   card.message = 'Starting ' + action + '…';
   card.error = false;
+  card.pushedCount = null;
+  card.pushSkipped = null;
   render(token);
 
   // Acquired for ALL THREE actions, keyed exactly like the backend's own
@@ -3974,6 +4088,7 @@ async function runSseAction(token, connId, action) {
     const dec = new TextDecoder();
     let buf = '';
     let finalPayload = null;
+    let sawDomainDone = null;
     let lastMessage = card.message;
 
     try {
@@ -3995,6 +4110,16 @@ async function runSseAction(token, connId, action) {
             if (errorCodeOf(said) === 'github-token-rejected') tokenRejected = true;
             card.error = true;
             if (isCurrentMount(token)) render(token);
+          } else if (payload.type === 'done' && action === 'push' && !Array.isArray(payload.results) && !('result' in payload)) {
+            // A push's PER-DOMAIN 'done' (pushDomain's onProgress stage, with
+            // {pushed, skipped}): the route's own 'done' (with `results`)
+            // follows once every domain has run. Ending here reported only
+            // the first domain of a multi-domain push (fix round, M1).
+            lastMessage = typeof payload.message === 'string' && payload.message ? payload.message : lastMessage;
+            sawDomainDone = payload;
+            card.message = lastMessage;
+            card.error = false;
+            if (isCurrentMount(token)) render(token);
           } else if (payload.type === 'done') {
             finalPayload = payload;
             break outer;
@@ -4010,9 +4135,16 @@ async function runSseAction(token, connId, action) {
       reader.cancel().catch(() => {});
     }
 
+    // An older server ends a single-domain push on the per-domain frame.
+    if (!finalPayload && !hadError && sawDomainDone) finalPayload = sawDomainDone;
     if (finalPayload) {
       card.message = composeDoneMessage(action, finalPayload, lastMessage);
       card.error = false;
+      if (action === 'push') {
+        card.pushedCount = sbPushedCount(finalPayload);
+        const res = Array.isArray(finalPayload.results) ? finalPayload.results : [finalPayload];
+        card.pushSkipped = res.reduce((n, r) => n + (r && typeof r.skipped === 'number' ? r.skipped : 0), 0);
+      }
     } else if (!hadError) {
       // Stream ended with neither a 'done' nor an 'error' frame — do not
       // report success for an outcome we never actually confirmed.

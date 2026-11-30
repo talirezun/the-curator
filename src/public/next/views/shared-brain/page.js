@@ -107,13 +107,18 @@ function firstOpen(items) {
   return f ? f.n : -1;
 }
 
-/** The invite helper (opened from the checklist's step 2, both modes). */
+/** The invite helper (both modes): opened from the admin's permanent
+ *  "Invite someone" row or the checklist's step 2, drawn ONCE, under the row
+ *  (owner, 2026-11-30). The invite token is always viewable and copyable
+ *  here; it is never the admin token. */
 export function inviteHelperHtml(h, o) {
   const opts = o || {};
   const copy = opts.inviteError
     ? noticeWithDetail({ tone: 'error', title: 'The invite token could not be made.', line: opts.inviteError }, opts.inviteDetailHtml)
-    : '<p class="sbp-line">' + esc(h.inviteLine) + '</p>'
-      + (opts.inviteToken ? '<code class="sbp-code" aria-label="Invite token">' + esc(opts.inviteToken) + '</code>' : '')
+    : '<p class="sbp-line">' + esc(h.inviteLine) + (h.notAdmin ? ' ' + esc(h.notAdmin) : '') + '</p>'
+      + (opts.cautionHtml || '')
+      + (opts.inviteToken ? '<code class="sbp-code" aria-label="Invite token">' + esc(opts.inviteToken) + '</code>'
+        : '<p class="sbp-quiet" aria-busy="true">Getting the invite token…</p>')
       + '<div class="sbp-acts">' + btn(opts.inviteLoading ? 'Getting the invite token…' : 'Copy invite token', { 'data-sb-act': 'invite-copy', 'data-sb-key': opts.keyCopy || '', ...(opts.inviteLoading ? { 'aria-disabled': 'true' } : {}) }, 'primary') + '</div>';
   return '<section class="sbp-frame sbp-invite" aria-label="Invite your group" id="sbp-invite-' + esc(opts.connId || '') + '">'
     + '<header class="sbp-card-head"><h3 class="sbp-h">' + esc(h.title) + '</h3>'
@@ -142,7 +147,8 @@ export function confirmHtml(c) {
 /** One row of the tab (kit Row) and what sits under it: a confirm, an outcome. */
 export function itemHtml(it) {
   return '<div class="sbp-item" data-sb-item="' + esc(it.key) + '">'
-    + row({ id: 'sb-' + it.key, title: it.title, meta: it.meta, status: it.status || '', action: it.action || null })
+    // `wrap`: a tab row's title is never cut off at 375 px (fix round, minor 8).
+    + row({ id: 'sb-' + it.key, title: it.title, meta: it.meta, status: it.status || '', action: it.action || null, wrap: true })
     + (it.lineHtml ? '<p class="sbp-line sbp-rowline"' + (it.neverPro ? ' data-never-pro' : '') + '>' + it.lineHtml + '</p>' : '')
     + (it.underHtml ? '<div class="sbp-under">' + it.underHtml + '</div>' : '')
   + '</div>';
@@ -154,7 +160,8 @@ export function shownTokenHtml(t) {
   return '<section class="sbp-frame sbp-once" role="alert" aria-label="Your new admin token" data-never-pro>'
     + notice({ tone: 'attention', title: 'Your new admin token — shown once', line: 'Store it in a password manager now. It authorises removing members from ' + (t.brain || 'this brain') + '; the old token stopped working. The Curator cannot show it again, and leaving this page discards it.' })
     + '<code class="sbp-code" aria-label="Admin token">' + esc(t.value) + '</code>'
-    + '<div class="sbp-acts">' + btn('Copy', { 'data-sb-action': 'token-copy' }) + btn('I’ve stored it — hide', { 'data-sb-action': 'token-hide' }, 'primary') + '</div>'
+    + '<div class="sbp-acts">' + btn('Copy', { 'data-sb-action': 'token-copy', ...(t.keyCopy ? { 'data-sb-key': t.keyCopy } : {}) })
+      + btn('I’ve stored it — hide', { 'data-sb-action': 'token-hide', ...(t.keyHide ? { 'data-sb-key': t.keyHide } : {}) }, 'primary') + '</div>'
   + '</section>';
 }
 
@@ -176,11 +183,10 @@ export function connectionHtml(b, pro) {
   for (const n of b.notices || []) out.push(n);
   if (pro && b.pro && b.pro.tilesHtml) out.push(b.pro.tilesHtml);
   if (b.steps) out.push(checklistHtml(b.steps));
-  if (b.inviteHelperHtml) out.push(b.inviteHelperHtml);
   out.push('<div class="sbp-card sbp-rows">' + (b.rows || []).map(itemHtml).join('') + '</div>');
   if (!pro && b.adminSimpleLine) {
     out.push('<p class="sbp-quiet sbp-admin-line">' + esc(b.adminSimpleLine)
-      + ' <button type="button" class="sbp-textbtn" data-sb-act="pro-on">Turn on Pro ›</button></p>');
+      + ' <button type="button" class="sbp-textbtn" data-sb-act="pro-on" data-sb-key="' + esc(String(b.id || '') + ':pro-on') + '">Turn on Pro ›</button></p>');
   }
   if (pro && b.pro) {
     if (b.pro.adminHtml || b.pro.membersHtml) {
@@ -220,12 +226,19 @@ export function membersHtml(o) {
           pages: r.pages,
           share: { text: r.share === null ? '—' : r.share + '%', sort: r.share === null ? -1 : r.share },
           last: { text: r.lastText, sort: r.lastSort === null ? -1 : r.lastSort },
-          ...(m.revoke ? { act: { html: r.self ? '' : btn('Revoke…', { 'data-sb-revoke-member': r.fellowId }), sort: '' } } : {}),
+          // Its own focus key (fix round, M4): Close on the revoke panel gives
+          // focus back to the Revoke… that opened it.
+          ...(m.revoke ? { act: { html: r.self ? '' : btn('Revoke…', { 'data-sb-revoke-member': r.fellowId, 'data-sb-key': revokeKey(m.connId, r.fellowId) }), sort: '' } } : {}),
         },
       })),
     });
   }
   return '<h3 class="sbp-eyebrow">Members</h3>' + body + (m.panelHtml || '');
+}
+
+/** The focus key of a member's Revoke… (shared with views/shared.js). */
+export function revokeKey(connId, fellowId) {
+  return String(connId || '') + ':revoke-' + String(fellowId || '');
 }
 
 /** Pro's Admin card: Run synthesis, Invite token, Admin token — each a kit row
@@ -284,6 +297,14 @@ export function sharedTabHtml(m) {
   else if (m.state === 'empty') out.push(emptyHtml(m.emptyWords, { ...(m.emptyOpts || {}), pro }));
   else if (m.state === 'orphan') out.push(m.orphanHtml || '');
   else for (const b of m.blocks || []) out.push(connectionHtml(b, pro));
+  // Simple, a domain already in a brain (fix round, minor 6): joining or
+  // starting ANOTHER brain finishes in Simple too — a quiet line, as on the
+  // empty tab. Pro has "Your shared brains" with both.
+  if (!pro && m.state === 'ready' && m.words) {
+    out.push('<p class="sbp-quiet sbp-another">Another group? '
+      + '<button type="button" class="sbp-textbtn" data-sb-act="join" data-sb-key=":join-another">' + esc(m.words.join) + '</button>'
+      + ' · <button type="button" class="sbp-textbtn" data-sb-act="start" data-sb-key=":start-another">' + esc(m.words.start) + '</button></p>');
+  }
   if (pro && m.brains && m.words) {
     if (m.state === 'ready' || m.state === 'orphan') out.push(brainsHtml(m.brains, m.words, true));
     else if (m.state === 'empty') out.push(brainsHtml(m.brains, m.words, false));

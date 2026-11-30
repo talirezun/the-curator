@@ -105,16 +105,38 @@ section('§2 the Next steps checklist');
         'a GitHub admin brain shows Invite your group at step 2 (' + (pro ? 'Pro' : 'Simple') + ', ' + (Object.keys(extra).join('+') || 'new') + ')');
     }
   }
-  const pushed = M.nextSteps({ conn: { ...adminNew, last_push_at: ago(1) }, invited: false });
-  ok(pushed[0].done && pushed[0].action === null && !pushed[1].done, 'a push ticks step 1 (last_push_at), and it loses its action');
-  ok(M.nextSteps({ conn: { ...adminNew, last_contribution_at: ago(1) } })[0].done, '…as does a written contribution');
+  // Fix round, audit M1: RETIRED by name — "a push ticks step 1
+  // (last_push_at), and it loses its action". `last_push_at` is the scan
+  // watermark: it advances on a push that sent nothing.
+  const pushed = M.nextSteps({ conn: { ...adminNew, last_contribution_at: ago(1) }, invited: false });
+  ok(pushed[0].done && pushed[0].action === null && !pushed[1].done, 'a written contribution (last_contribution_at) ticks step 1, and it loses its action');
+  const watermarkOnly = M.nextSteps({ conn: { ...adminNew, last_push_at: ago(1) }, invited: false });
+  ok(!watermarkOnly[0].done && watermarkOnly[0].action, 'M1: a push that sent nothing (last_push_at only) does NOT tick step 1');
+  ok(M.statusSentence({ conn: { ...adminNew, pending_pages: 0, last_push_at: ago(1) } }, NOW).startsWith('There is nothing to send yet.'),
+    'M1: …nor say "Everything you wrote has been sent."');
+  ok(M.hasPushed({ last_contribution_at: ago(1) }) && !M.hasPushed({ last_push_at: ago(1) }), 'hasPushed reads last_contribution_at only');
   ok(M.nextSteps({ conn: adminNew, invited: true })[1].done, 'the invite mark ticks step 2');
-  ok(M.nextSteps({ conn: adminNew, members: 3 })[1].done && !M.nextSteps({ conn: adminNew, members: 1 })[1].done,
-    'more than one member ticks step 2 too; the admin alone does not');
+  // Fix round, minor 5: RETIRED by name — "more than one member ticks step 2
+  // too; the admin alone does not" (the member count is Pro-only, so Simple
+  // and Pro disagreed). views/shared.js now REMEMBERS a group of more than one
+  // as the same mark.
+  ok(!M.nextSteps({ conn: adminNew, members: 3 })[1].done, 'minor 5: the model ticks step 2 from the stored mark only (a member count alone does not)');
   ok(M.nextSteps({ conn: { ...adminNew, last_synthesis_at: ago(1) } })[2].done, 'last_synthesis_at ticks step 3');
-  ok(M.nextSteps({ conn: { ...adminNew, last_pull_at: ago(1) } })[3].done, 'last_pull_at ticks step 4');
-  ok(M.nextSteps({ conn: { ...adminNew, last_push_at: ago(3), last_synthesis_at: ago(2), last_pull_at: ago(1) }, invited: true }) === null,
+  // Fix round, minor 9: RETIRED by name — "last_pull_at ticks step 4".
+  ok(M.nextSteps({ conn: { ...adminNew, last_pull_at: ago(1) }, mirrorPages: 12 })[3].done, 'a pull that brought pages ticks step 4');
+  const empty = M.nextSteps({ conn: { ...adminNew, last_pull_at: ago(1) }, mirrorPages: 0 });
+  ok(!empty[3].done && /The shared wiki was empty when you pulled\. Pull again after you run a synthesis\./.test(empty[3].line),
+    'minor 9: a pull of an EMPTY collective leaves step 4 open, and says why');
+  ok(!M.nextSteps({ conn: { ...adminNew, last_pull_at: ago(3), last_synthesis_at: ago(1) } })[3].done
+    && M.nextSteps({ conn: { ...adminNew, last_pull_at: ago(1), last_synthesis_at: ago(3) } })[3].done,
+    'minor 9: page count unknown — an admin\'s pull counts only after their synthesis');
+  ok(/after the admin runs a synthesis/.test(M.nextSteps({ conn: { ...member, last_pull_at: ago(1) }, mirrorPages: 0 })[1].line), '…a member is told to wait for the admin');
+  ok(M.nextSteps({ conn: { ...adminNew, last_contribution_at: ago(3), last_synthesis_at: ago(2), last_pull_at: ago(1) }, invited: true, mirrorPages: 4 }) === null,
     'every step done: the checklist leaves');
+  const none = M.nextSteps({ conn: { ...adminNew, pending_pages: 0 } });
+  ok(none[0].action.attrs['aria-disabled'] === 'true' && /nothing to send yet/.test(none[0].line),
+    'minor 1: nothing waiting — step 1\'s Send… cannot run (aria-disabled) and says why');
+  ok(!M.nextSteps({ conn: adminNew })[0].action.attrs['aria-disabled'], 'CONTROL: with pages waiting, Send… runs');
   const m = M.nextSteps({ conn: { ...member, last_pull_at: null } });
   ok(m.map((x) => x.key).join() === 'send,pull' && m[0].done && !m[1].done, 'member: Send · Get updates');
   ok(M.nextSteps({ conn: readOnly }) === null, 'a read-only member has no checklist (its one task is the Get updates row)');
@@ -133,6 +155,12 @@ section('§2 the Next steps checklist');
     && /every private repository/.test(h.tokenCases[1].what), 'the token advice (v4.5.1 Amendment 2): both cases, the classic token\'s breadth said');
   const ih = P.inviteHelperHtml(h, { connId: 'c1', inviteToken: 'sbi_<x>' });
   ok(/sbi_&lt;x&gt;/.test(ih) && !/sbi_<x>/.test(ih), 'the invite token is escaped');
+  ok(/It is not your admin token/.test(words(ih)) && !/sbat_/.test(ih), 'owner 2026-11-30: the helper says the invite token is not the admin token, and shows no admin token');
+  ok(/data-sb-act="invite-copy"/.test(ih) && /Copy invite token/.test(words(ih)), '…with Copy invite token');
+  ok(/aria-busy="true"/.test(P.inviteHelperHtml(h, { connId: 'c1' })), '…and says it is getting the token until it is there');
+  const caution = P.inviteHelperHtml(h, { connId: 'c1', inviteToken: 'sbi_x', cautionHtml: '<p class="CAUTION">default terms</p>' });
+  ok(/class="CAUTION"/.test(caution), '…and carries the default-terms caution when there is one');
+  ok(M.inviteRow().title === 'Invite someone' && M.inviteRow().action === 'Invite…', 'the permanent row: "Invite someone", Invite…');
   ok(/href="https:\/\/github\.com\/settings\/tokens\/new\?scopes=repo/.test(ih) && /target="_blank" rel="noopener"/.test(ih), 'GitHub links open outside, noopener');
 }
 
@@ -220,8 +248,11 @@ section('§4 words');
   ok(/never your sources, and never your other domains/.test(M.whatLeaves(adminNew).line), 'What leaves says never your sources and never your other domains');
   ok(M.whatLeaves(adminNew).meta === '' && (M.whatLeaves(adminNew).line.match(/never your sources/g) || []).length === 1,
     'What leaves this computer is said ONCE: no meta line repeating the sentence (REVIEW-screen-v470 item 1)');
-  ok(/Rotating the admin token, removing a member and the invite token’s details are in Pro/.test(M.ADMIN_SIMPLE_LINE) && !/Run synthesis/.test(M.ADMIN_SIMPLE_LINE),
-    'the Simple admin sentence no longer names Run synthesis (it is a Simple row now)');
+  // Owner decision 2026-11-30: RETIRED by name — "the Simple admin sentence
+  // no longer names Run synthesis (it is a Simple row now)" (it named the
+  // invite token's details as Pro's).
+  ok(M.ADMIN_SIMPLE_LINE === 'You are this brain’s admin. Rotating the admin token and removing a member are in Pro.',
+    'the Simple admin sentence, the owner\'s words (2026-11-30): rotate and remove are Pro\'s; inviting is not named as Pro\'s');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -244,9 +275,25 @@ section('§5 the page: kit parts only');
   const once = P.shownTokenHtml({ value: 'sbat_<b>x</b>', brain: 'Emerald' });
   ok(/data-never-pro/.test(once) && /role="alert"/.test(once) && /sbat_&lt;b&gt;x&lt;\/b&gt;/.test(once), 'the shown-once token: never-hide, an alert, escaped');
   ok(/data-sb-action="token-copy"/.test(once) && /data-sb-action="token-hide"/.test(once), '…with Copy and "I\'ve stored it — hide" on the actions the view already wires');
+  const keyed = P.shownTokenHtml({ value: 'sbat_x', keyCopy: 'c1:token-copy', keyHide: 'c1:token-hide' });
+  ok(/data-sb-action="token-copy" data-sb-key="c1:token-copy"/.test(keyed) && /data-sb-key="c1:token-hide"/.test(keyed), 'minor 2: both carry focus keys');
+  const mh = P.membersHtml({ connId: 'c1', state: 'ready', revoke: true, rows: [{ id: 'm0', fellowId: 'f-1', name: 'River', pages: 1, share: 100, lastText: 'now', lastSort: 1 }] });
+  ok(/data-sb-revoke-member="f-1" data-sb-key="c1:revoke-f-1"/.test(mh), 'M4: a member\'s Revoke… carries its focus key');
+  // Audit M5 (c4): link() refuses any scheme but https (it is private; pinned through the parts that call it).
+  const js = P.identityRow({ name: 'x', roleWords: 'admin', toSend: 0, repo: { label: 'acme/x', url: 'javascript:alert(1)' } });
+  ok(!/href=/.test(js) && /acme\/x/.test(js), 'c4: a javascript: URL is never a link (the label stays, as text)');
+  const http = P.inviteHelperHtml({ ...M.inviteHelp(adminNew), collaborators: { label: 'C', url: 'http://evil.example', line: 'l' } }, { connId: 'c1' });
+  ok(!/href="http:/.test(http), 'c4: …nor an http: one');
+  ok(/href="https:\/\/github\.com\/acme\/x"/.test(P.identityRow({ name: 'x', roleWords: 'admin', toSend: 0, repo: { label: 'acme/x', url: 'https://github.com/acme/x' } })), 'CONTROL: an https URL is a link');
+  const rw = M.emptyWords({ enabled: true });
+  const ready = P.sharedTabHtml({ pro: false, state: 'ready', blocks: [], words: rw });
+  ok(/Another group\?/.test(words(ready)) && /data-sb-act="join"/.test(ready) && /data-sb-act="start"/.test(ready),
+    'minor 6: Simple, a domain already in a brain — Join and Start, quietly');
+  ok(!/Another group/.test(P.sharedTabHtml({ pro: true, state: 'ready', blocks: [], words: rw, brains: [] })), '…Pro has them under Your shared brains instead');
   const id = P.identityRow({ name: 'A<b>', roleWords: 'admin', toSend: 33, repo: { label: 'acme/emerald', url: 'https://github.com/acme/emerald' } });
   ok(/A&lt;b&gt;/.test(id) && /33 to send/.test(id) && /data-status="needs-you"/.test(id), 'identity row: the name escaped, the "N to send" chip from the closed vocabulary');
   ok(!/to send/.test(P.identityRow({ name: 'x', roleWords: 'member', toSend: 0 })), 'nothing to send: no chip');
+  ok(/class="kit-row kit-row-wrap"/.test(P.itemHtml({ key: 'leaves', title: 'What leaves this computer' })), 'minor 8: a tab row\'s title wraps (kit row `wrap`), never cut off at 375 px');
   const conf = P.confirmHtml({ question: 'Send?', line: 'It spends.', go: { label: 'Send', attrs: { 'data-sb-action': 'push-confirm' } }, cancel: { label: 'Cancel', attrs: { 'data-sb-action': 'push-cancel' } } });
   ok(/data-never-pro/.test(conf) && /btn-primary" data-sb-action="push-confirm"/.test(conf), 'a confirm is never-hide, its go button primary');
   const danger = P.confirmHtml({ question: 'Leave?', line: 'x', danger: true, go: { label: 'Leave', attrs: {} }, cancel: { label: 'Cancel', attrs: {} } });

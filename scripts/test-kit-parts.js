@@ -211,6 +211,8 @@ section('§4  ROW — the whole row is the target');
   throws(() => row({ title: '' }), 'a row with no title THROWS');
   const css = stripCss(read('shared/row.css'));
   ok(/\.kit-row-open\s*\{[^}]*cursor:\s*pointer/.test(css), 'the open target shows the pointer');
+  ok(/\.kit-row-wrap \.kit-row-title\s*\{[^}]*white-space:\s*normal/.test(css) && /kit-row-wrap/.test(row({ title: 'x', wrap: true })) && !/kit-row-wrap/.test(row({ title: 'x' })),
+    'row `wrap` (v4.7.0): opt-in, the title wraps instead of being ellipsised; off by default');
   ok(/\.kit-row-open::after\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0/.test(css) && /\.kit-row\s*\{[^}]*position:\s*relative/.test(css), 'its ::after is stretched over the row');
   ok(/\.kit-row-opens:hover\s*\{[^}]*var\(--mat-row-hover\)/.test(css), 'a visible hover, on the alpha overlay');
   ok(/\.kit-row-act\s*\{[^}]*z-index:\s*1/.test(css.replace(/\.kit-row-status,\s*/, '')), 'the action sits ABOVE the stretch');

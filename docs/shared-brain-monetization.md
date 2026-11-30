@@ -192,7 +192,7 @@ This is the most common case. Steps are entirely no-code unless you want to opti
 
 Follow the [admin setup walkthrough](shared-brain-user-guide.md#3--admin-setup-start-a-new-shared-brain):
 1. Create a **private** GitHub repo (e.g. `your-username/ai-safety-brain`)
-2. Open **Domains**, pick the domain, press **Open Shared Brain** in its **Shared Brain** section, and run the **I'm starting a new Shared Brain → Set up →** wizard
+2. Open **Domains**, pick the domain, press **··· › Start a new Shared Brain…** (v4.7.0; with Pro on, the domain's **Shared Brain** tab → **Start a new Shared Brain…**), and run the **Set up →** wizard
 3. Pick **organisational** data handling terms if you're selling to businesses (IP transfer to you), or **contributor_retains** if buyers' contributions should remain their own
 4. Generate the invite token — save it somewhere accessible
 
@@ -431,7 +431,7 @@ If you have a white-label case that seems reasonable, ask — [open an issue](ht
 |---|---|---|
 | 1. Build the brain | The Curator | 2-4 weeks |
 | 2. Create private GitHub repo | github.com/new | 2 min |
-| 3. Run admin wizard | The Curator → Domains → a domain → Shared Brain → Open Shared Brain → Set up | 5 min |
+| 3. Run admin wizard | The Curator → Domains → a domain → ··· › Start a new Shared Brain… → Set up | 5 min |
 | 4. Sales page | Gumroad / Lemon Squeezy / Stripe | 1-2 hr |
 | 5. Onboard each buyer | Manual GitHub collaborator + email | 3 min/buyer |
 | 6. Weekly synthesis | The Curator → Push + Synthesize | 30 min/week |

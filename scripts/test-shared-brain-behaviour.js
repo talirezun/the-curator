@@ -110,7 +110,7 @@ const appEscape = extract(APP, 'escapeHtml');
 /** A fresh sandbox: the REAL lifted code over injected collaborators. */
 function sandbox() {
   const env = {
-    pro: false, busy: new Set(), mirrorPages: 418, fetches: [], renders: 0, cohortLoads: [], wizard: [], ls: new Map(), invites: [],
+    pro: false, busy: new Set(), mirrorPages: 418, fetches: [], renders: 0, cohortLoads: [], wizard: [], ls: new Map(), invites: [], copies: [],
     describe: (s) => ({ slot: ({ articles: 3, 'shared-emerald': 9, notes: 5 })[s] || null, pages: s === 'shared-emerald' ? env.mirrorPages : null,
       name: ({ articles: 'Articles', notes: 'Notes', work: 'Work' })[s] || null }),
     fetchImpl: null,
@@ -139,7 +139,7 @@ function sandbox() {
     loadConnections: () => Promise.resolve(),
     loadAll: () => Promise.resolve(),
     startShared: () => {}, stopShared: () => {}, notifyHost: () => {},
-    copyInviteToken: () => {},
+    copyInviteToken: (t, id) => { env.copies.push(id); },
     fetch: (url, opts) => { env.fetches.push({ url, method: (opts && opts.method) || 'GET' }); return env.fetchImpl ? env.fetchImpl(url, opts) : new Promise(() => {}); },
     localStorage: { getItem: (k) => (env.ls.has(k) ? env.ls.get(k) : null), setItem: (k, v) => { env.ls.set(k, String(v)); } },
   };
@@ -283,7 +283,13 @@ section('§B the never-hide list, in Simple');
   const inv = both('the invite error', { connections: [base], cards: { c1: { inviteOpen: true, inviteError: 'The invite token could not be re-generated.' } } });
   ok(/The invite token could not be made\./.test(inv.sw), 'the invite error is said in Simple (no helper open, no Pro row)');
   const syn = both('a synthesis confirm opened in Pro', { connections: [base], cards: { c1: { synthesizeConfirmOpen: true } } });
-  ok(/Run a synthesis now\?/.test(syn.sw) && /about \$0\.0005 for each such pair/.test(syn.sw), 'a synthesis confirm opened in Pro stays in Simple, with its price per pair');
+  // Fix round, audit M5 (c7): the old pin read the price anywhere in Simple —
+  // the Run synthesis ROW says it too, so a confirm that lost its price stayed
+  // green. RETIRED by name: "a synthesis confirm opened in Pro stays in
+  // Simple, with its price per pair". The price is read INSIDE the confirm.
+  const synConfirm = (syn.simple.match(/<div class="sbp-frame sbp-confirm"[\s\S]*?<\/div><\/div>/) || [''])[0];
+  ok(/Run a synthesis now\?/.test(words(synConfirm)) && /about \$0\.0005 for each such pair/.test(words(synConfirm)),
+    'a synthesis confirm opened in Pro stays in Simple, and the CONFIRM itself says the price per pair', words(synConfirm));
   ok(/Next steps/.test(S.admin.sw) && /Next steps/.test(S.admin.pw), 'the checklist is drawn in both modes');
   const left = both('a Leave that finished', { connections: [], domain: 'articles', state: { leftOutcome: { label: 'Emerald Shield' } } });
   ok(/You left Emerald Shield\./.test(left.sw), 'Leave\'s outcome is said on the tab after the connection is gone');
@@ -330,15 +336,20 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
   // (Simple names it and offers Turn on Pro)". The owner decided (2026-11-29):
   // Run synthesis is the admin's in BOTH modes.
   const simpleRows = (S.admin.simple.match(/data-sb-item="([a-z]+)"/g) || []).map((x) => x.slice(14, -1));
-  ok(simpleRows.join() === 'leaves,send,synth,pull,token,leave',
-    'owner decision: Simple\'s admin rows carry Run synthesis right after Send', simpleRows.join());
+  // Owner decision 2026-11-30 (fix round): RETIRED by name — "owner decision:
+  // Simple's admin rows carry Run synthesis right after Send" (its row list
+  // had no Invite someone).
+  ok(simpleRows.join() === 'leaves,send,synth,invite,pull,token,leave',
+    'owner decisions: Simple\'s admin rows carry Run synthesis and Invite someone right after Send', simpleRows.join());
   const synthRow = (S.admin.simple.match(/<div class="sbp-item" data-sb-item="synth">[\s\S]*?<\/div>\s*<div class="sbp-item"/) || [''])[0];
   ok(/data-sb-action="synthesize-open"/.test(synthRow) && /Run synthesis…/.test(synthRow) && /about \$0\.0005 for each such pair/.test(words(synthRow)),
     '…with its button and its per-pair price, in Simple', words(synthRow));
   ok(/data-sb-step="synth"[\s\S]*?data-sb-action="synthesize-open"[\s\S]*?<\/li>/.test(S.admin.simple) && !/data-sb-act="pro-on"[^>]*>Turn on Pro ›<\/button><\/li>/.test(S.admin.simple),
     '…and the checklist\'s step 3 runs it in Simple (no Turn on Pro there)');
-  ok(!/Rotate admin token…|Show invite token|data-sb-revoke-member/.test(S.admin.simple) && /Rotate admin token…/.test(S.admin.pro),
-    'rotate, the invite token row and Revoke stay in Pro');
+  // Fix round: RETIRED by name — "rotate, the invite token row and Revoke
+  // stay in Pro" (owner, 2026-11-30: inviting is in both modes).
+  ok(!/Rotate admin token…|data-sb-revoke-member/.test(S.admin.simple) && /Rotate admin token…/.test(S.admin.pro),
+    'rotate and Revoke stay in Pro');
   const synSimple = render({ connections: [base], cards: { c1: { synthesizeConfirmOpen: true } }, pro: false });
   ok(/<div class="sbp-item" data-sb-item="synth">[\s\S]*?sbp-confirm[\s\S]*?Run a synthesis now\?/.test(synSimple.html)
     && (synSimple.html.match(/sbp-confirm/g) || []).length === 1,
@@ -366,9 +377,13 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
     fb.box.sbFocusAfterPress(card, 'c1', 'synthesize-open', 'c1:step-synth');
     ok(fb.box.sbFocusAfterPress(card, 'c1', 'push-cancel', 'c1:push-cancel') === 'c1:push-open', 'CONTROL: a different confirm\'s opener is not used');
   }
-  ok(/You are this brain’s admin\. Rotating the admin token, removing a member and the invite token’s details are in Pro/.test(S.admin.sw) && /data-sb-act="pro-on"/.test(S.admin.simple) && !/You are this brain’s admin\./.test(S.admin.pw),
-    'Simple: one sentence naming the admin tools + Turn on Pro ›; Pro: the tools themselves');
-  ok(/Rotate admin token…/.test(S.admin.pw) && /Invite token/.test(S.admin.pw) && /Run synthesis/.test(S.admin.pw), 'Pro\'s Admin card: Run synthesis, Invite token, Admin token');
+  // Fix round: RETIRED by name — "Simple: one sentence naming the admin tools
+  // + Turn on Pro ›; Pro: the tools themselves" and "Pro's Admin card: Run
+  // synthesis, Invite token, Admin token" (the owner's 2026-11-30 words).
+  ok(/You are this brain’s admin\. Rotating the admin token and removing a member are in Pro\./.test(S.admin.sw) && /data-sb-act="pro-on"/.test(S.admin.simple) && !/You are this brain’s admin\./.test(S.admin.pw),
+    'Simple: the owner\'s sentence (rotate and remove are Pro\'s) + Turn on Pro ›; Pro: the tools themselves');
+  ok(/Rotate admin token…/.test(S.admin.pw) && /Invite someone/.test(S.admin.pw) && /Run synthesis/.test(S.admin.pw) && !/Show invite token/.test(S.admin.pw),
+    'Pro\'s Admin card: Run synthesis, Invite someone, Admin token (one invite door, the same as Simple\'s)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -456,6 +471,9 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
   ok(/Sending…/.test(words(busy.html)) && /Processing concepts\/x\.md \(3\/33\)/.test(words(busy.html)) && /data-status="working"/.test(busy.html), '…says Sending…, with the progress line and a Working chip');
   ok(busy.box.sbFocusAfter('c1', 'push-open') === 'c1:push-cancel' && busy.box.sbFocusAfter('c1', 'push-confirm') === 'c1:push-open'
     && busy.box.sbFocusAfter('c1', 'leave-open') === 'c1:leave-cancel', 'a press names where focus goes next: Cancel on a confirm, the row\'s action after it');
+  ok(busy.box.sbFocusAfter('c1', 'rotate-open') === 'c1:rotate-cancel' && busy.box.sbFocusAfter('c1', 'rotate-confirm') === 'c1:rotate-open'
+    && busy.box.sbFocusAfter('c1', 'revoke-run') === 'c1:revoke-close',
+    'fix round: Rotate admin token… → its Cancel; Rotate token → Rotate admin token…; a revoke run → the panel\'s Close (never body, never the first row)');
   ok(busy.box.sbLastActionOf('push-confirm') === 'push' && busy.box.sbLastActionOf('push-open') === null && busy.box.sbLastActionOf('token-copy') === 'rotate',
     'opening a confirm does not move the last outcome; running one does');
   const keys = [...render({ connections: [base] }).html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
@@ -464,9 +482,16 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
   ok(keyless.length === 0, 'every button on the tab carries a focus key (or an id)', keyless.join('\n'));
   const inv = sandbox();
   inv.box.state = Object.assign(inv.box.fresh(), { loading: false, enabled: true, connections: [base] });
+  // Owner decision 2026-11-30: RETIRED by name — "opening the invite helper
+  // marks step 2 (this computer) and derives the invite token" and "…and the
+  // step ticks". Copy ticks it, not opening.
   inv.box.onTabAct(7, 'c1', 'invite-helper', null);
-  ok(inv.env.ls.get('curator-sb-invite-step:c1') === '1' && inv.env.invites.join() === 'c1', 'opening the invite helper marks step 2 (this computer) and derives the invite token');
-  ok(/data-sb-step="invite"[^>]*>[^]*?✓/.test(inv.box.renderSharedTab()), '…and the step ticks');
+  ok(!inv.env.ls.has('curator-sb-invite-step:c1') && inv.env.invites.join() === 'c1', 'opening the invite helper derives the invite token and does NOT tick step 2');
+  ok(!/data-sb-step="invite" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(inv.box.renderSharedTab()), '…the step stays open');
+  inv.box.ensureCard('c1').inviteToken = 'sbi_TOKEN';
+  inv.box.onTabAct(7, 'c1', 'invite-copy', null);
+  ok(inv.env.ls.get('curator-sb-invite-step:c1') === '1' && inv.env.copies.join() === 'c1', 'Copy invite token copies AND marks step 2 (this computer)');
+  ok(/data-sb-step="invite" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(inv.box.renderSharedTab()), '…and the step ticks');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -478,6 +503,315 @@ section('§G the guards, proven');
   const hiddenCost = S.admin.simple.replace(/<p class="sbp-line sbp-rowline" data-never-pro>Push summarises[^<]*<\/p>/, '');
   ok(hiddenCost !== S.admin.simple && pageParityFaults({ simpleTabs: { shared: hiddenCost }, proTabs: { shared: S.admin.pro } }).length > 0,
     'CONTROL: Simple without the Send cost line IS a fault (the cost is never-hide)');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§H the fix round (AUDIT-v4.7.0-candidate M1–M5, minors)');
+{
+  // ── M1: "Sent." only for a push that sent something ──────────────────────
+  const none = render({ connections: [base], cards: { c1: { message: 'Push complete: 0 pages pushed, 23 will retry next time.', error: false, lastAction: 'push', pushedCount: 0, pushSkipped: 23 } } });
+  const nw = words(none.html);
+  ok(/Nothing was sent\. Push complete: 0 pages pushed, 23 will retry next time\./.test(nw) && !/\bSent\./.test(nw),
+    'M1: a push whose every page failed says "Nothing was sent." — never "Sent."', nw.slice(0, 400));
+  ok(/data-sb-item="send">[\s\S]*?kit-notice-attention/.test(none.html), '…as an attention notice under Send');
+  const unchanged = render({ connections: [{ ...base, pending_pages: null }], cards: { c1: { message: 'Push complete: 0 pages pushed.', error: false, lastAction: 'push', pushedCount: 0, pushSkipped: 0 } } });
+  ok(/Nothing new to send\./.test(words(unchanged.html)) && !/\bSent\./.test(words(unchanged.html)), 'M1: a push that found nothing changed says "Nothing new to send."');
+  const sent = render({ connections: [base], cards: { c1: { message: 'Push complete: 5 pages pushed.', error: false, lastAction: 'push', pushedCount: 5 } } });
+  ok(/Sent\. Push complete: 5 pages pushed\./.test(words(sent.html)), 'CONTROL: a push that sent pages says "Sent."');
+  const watermark = both('a push that advanced only the watermark', { connections: [{ ...base, last_push_at: ago(1), last_contribution_at: null }] });
+  ok(!/data-sb-step="send" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(watermark.simple) && !/Everything you wrote has been sent/.test(watermark.sw),
+    'M1: last_push_at alone ticks nothing and says nothing was sent (the REAL render)');
+
+  // ── M2 (owner, 2026-11-30): Invite someone, permanent, both modes ─────────
+  const done = { ...base, last_contribution_at: ago(3), last_synthesis_at: ago(2), last_pull_at: ago(1), pending_pages: 0 };
+  const sbI = sandbox();
+  sbI.env.ls.set('curator-sb-invite-step:c1', '1');
+  const fin = both('a finished admin brain', { sb: sbI, connections: [done] });
+  ok(!/Next steps/.test(fin.sw), '(the checklist has left)');
+  ok(/data-sb-item="invite"/.test(fin.simple) && /data-sb-item="invite"/.test(fin.pro) && /Invite someone/.test(fin.sw) && /Invite someone/.test(fin.pw),
+    'M2: "Invite someone" is a row in BOTH modes after the checklist is gone');
+  const openI = both('the invite helper open from the row', { sb: sbI, connections: [done], cards: { c1: { inviteHelperOpen: true, inviteToken: 'sbi_PUBLIC_METADATA' } } });
+  for (const [mode, h] of [['Simple', openI.simple], ['Pro', openI.pro]]) {
+    const row = (h.match(/<div class="sbp-item" data-sb-item="invite">[\s\S]*?<\/section>/) || [''])[0];
+    ok(/sbi_PUBLIC_METADATA/.test(row) && /data-sb-act="invite-copy"/.test(row) && /Add collaborators on GitHub/.test(words(row)) && /classic token/.test(words(row)),
+      'M2 (' + mode + '): the helper opens UNDER the row — the invite token, Copy invite token, the Collaborators link, both token cases');
+    ok((h.match(/class="sbp-frame sbp-invite"/g) || []).length === 1, 'M2 (' + mode + '): one helper, drawn once');
+  }
+  const withSecret = render({ sb: sbI, connections: [done], cards: { c1: { inviteHelperOpen: true, inviteToken: 'sbi_PUBLIC', shownAdminToken: null } }, pro: false });
+  ok(!/sbat_/.test(withSecret.html) && /not your admin token/.test(words(withSecret.html)), 'M2: the invite row never shows an admin token, and says the invite token is not one');
+  const legacy = render({ sb: sbI, connections: [{ ...done, data_handling_terms: undefined }], cards: { c1: { inviteHelperOpen: true, inviteToken: 'sbi_x' } }, pro: false });
+  ok(/This invite uses the default terms\./.test(words(legacy.html)), 'M2: the default-terms caution is in the helper, in Simple too');
+  ok(!/data-sb-item="invite"/.test(render({ connections: [{ ...base, has_admin_token: false }] }).html)
+    && !/data-sb-item="invite"/.test(render({ connections: [{ ...base, storage_type: 'local' }] }).html),
+    'CONTROL: a member, and a local-folder brain, get no invite row');
+  {
+    const t = sandbox();
+    t.box.state = Object.assign(t.box.fresh(), { loading: false, enabled: true, connections: [done] });
+    const rowBtn = { getAttribute: (k) => (k === 'data-sb-key' ? 'c1:invite-row' : null) };
+    t.box.onTabAct(7, 'c1', 'invite-helper', rowBtn);
+    ok(t.box.ensureCard('c1').inviteHelperOpen && !t.env.ls.has('curator-sb-invite-step:c1'), 'M2: the row\'s Invite… opens the helper (and does not tick)');
+    t.box.onTabAct(7, 'c1', 'invite-helper', rowBtn);
+    ok(!t.box.ensureCard('c1').inviteHelperOpen, '…and the same press closes it (aria-expanded)');
+    ok(/data-sb-key="c1:invite-row" aria-expanded="false"/.test(t.box.renderSharedTab()), '…the row\'s button says whether the helper is open');
+  }
+  {
+    const pm = sandbox();
+    pm.box.state = Object.assign(pm.box.fresh(), { loading: false, enabled: true, connections: [base] });
+    Object.assign(pm.box.ensureCard('c1'), { cohort: { members: [{ fellow_id: FELLOW }, { fellow_id: 'x' }], selfFellowId: FELLOW } });
+    pm.env.pro = true;
+    pm.box.renderSharedTab();
+    pm.env.pro = false;
+    ok(pm.env.ls.get('curator-sb-invite-step:c1') === '1' && /data-sb-step="invite" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(pm.box.renderSharedTab()),
+      'minor 5: a group of more than one, read in Pro, is remembered — Simple ticks step 2 too');
+  }
+
+  // ── a3: the revoke panel is pinned into Simple; minor 3: no id in it ─────
+  const rm = { members: [{ fellow_id: FELLOW, short_id: 'bf356d1e', display_name: 'Ada', pages: 3 }, { fellow_id: 'dd44ee55-1', short_id: 'dd44ee55', pages: 1 }, { fellow_id: '3f9a-2', short_id: '3f9a2c11', display_name: 'River', pages: 2 }], selfFellowId: FELLOW };
+  const rv = both('the revoke panel opened in Pro', { connections: [base], cards: { c1: { revokeOpen: true, revokeMembers: rm } } });
+  ok(/id="sb-revoke-token-c1"/.test(rv.simple) && /Remove a member — irreversible/.test(rv.sw), 'a3: the revoke panel (typed confirm) stays on screen in Simple');
+  const who = (h) => [...h.matchAll(/<span class="sb-member-who">([\s\S]*?)<\/span>/g)].map((m) => words(m[1])).join(' | ');
+  ok(!/dd44ee55|3f9a2c11|bf356d1e|\bfellow\b/i.test(who(rv.simple)) && /River/.test(who(rv.simple)) && /Unnamed member/.test(who(rv.simple)),
+    'minor 3: Simple names members — no short id, never "fellow"', who(rv.simple));
+  ok(/River \(3f9a2c11…\)/.test(who(rv.pro)), '…Pro adds the short id (the confirmation code is typed from it)', who(rv.pro));
+
+  // ── c5: a read-only member on a contributing domain never gets Send ──────
+  const roC = both('a read-only member on a domain it lists', { connections: [{ ...base, has_admin_token: false, read_only: true }] });
+  ok(!/data-sb-action="push-open"/.test(roC.simple + roC.pro) && !/Next steps/.test(roC.sw), 'c5: no Send and no checklist for a read-only member, even on a domain it lists');
+
+  const busyRow = render({ connections: [base], cards: { c1: { acting: 'pull', message: 'Pulling…' } } });
+  ok(/<button[^>]*kit-row-act[^>]*data-sb-action="push-open"[^>]*aria-disabled="true"/.test(busyRow.html)
+    && /<li[^>]*data-sb-step="send"[\s\S]*?data-sb-action="push-open"[^>]*aria-disabled="true"/.test(busyRow.html),
+    'while the connection is busy, BOTH Send… buttons (the row\'s and the checklist\'s) are aria-disabled');
+  const helperErr = both('an invite error with the helper open', { connections: [base], cards: { c1: { inviteHelperOpen: true, inviteOpen: true, inviteError: 'The invite token could not be re-generated.' } } });
+  ok(/data-sb-item="invite">[\s\S]*?class="sbp-frame sbp-invite"[\s\S]*?The invite token could not be made\./.test(helperErr.simple)
+    && /The invite token could not be re-generated\./.test(helperErr.sw), 'the invite error is said INSIDE the open helper, in Simple too');
+
+  // ── minor 1: nothing waiting — Send cannot run ──────────────────────────
+  const zero = render({ connections: [{ ...base, pending_pages: 0 }] });
+  ok(/<button[^>]*kit-row-act[^>]*data-sb-action="push-open"[^>]*aria-disabled="true"/.test(zero.html), 'minor 1: with 0 pages waiting the row\'s Send… is aria-disabled');
+  ok(!/aria-disabled/.test((render({ connections: [base] }).html.match(/<button[^>]*kit-row-act[^>]*data-sb-action="push-open"[^>]*>/) || [''])[0]), 'CONTROL: with pages waiting it runs');
+
+  // ── minor 7: the rotate outcome says it once; the admin's Synthesis tile ─
+  const rot = render({ connections: [base], cards: { c1: { message: 'Admin token rotated. The previous token no longer works.', error: false, lastAction: 'rotate' } } });
+  ok((words(rot.html).match(/Admin token rotated\./g) || []).length === 1 && /The previous token no longer works\./.test(words(rot.html)), 'minor 7: "Admin token rotated." is said once');
+  ok(/Synthesis never you run it/.test(words(render({ pro: true, connections: [base] }).html)), 'minor 7: Pro\'s Synthesis tile tells the admin "you run it"');
+
+  // ── minor 9: a pull of an empty collective leaves step 4 open ───────────
+  const emptyPull = render({ connections: [{ ...base, last_contribution_at: ago(3), last_synthesis_at: ago(2), last_pull_at: ago(1) }], mirrorPages: 0 });
+  ok(/data-sb-step="pull" data-never-pro><span class="sbp-step-num" aria-hidden="true">4/.test(emptyPull.html), 'minor 9: the mirror holds 0 pages after the pull — step 4 stays open');
+
+  // ── minor 6: Simple can join or start another brain ─────────────────────
+  ok(/data-sb-act="join" data-sb-key=":join-another"/.test(S.admin.simple) && /data-sb-act="start"/.test(S.admin.simple), 'minor 6: Simple, a domain in a brain — Join / Start another');
+}
+
+// ── THE PAINT: render + wireListeners + hostSetMain, REAL, over a small DOM ─
+const { parse: kitParse } = await import('./test-helpers/kit-dom.js');
+function paintSandbox(opt = {}) {
+  const STUB2 = new Set([...(opt.realCardButton ? [] : ['onCardButton']), 'loadCohortDetails', 'onShowInvite', 'loadRevokeMembers', 'refreshConnections', 'loadConnections',
+    'loadAll', 'startShared', 'stopShared', 'notifyHost', 'copyInviteToken', 'runRevoke',
+    'SHELL_HOST', 'onSharedRailClick', 'onSharedBeforeUnload', 'renderSidebar', 'onEnableFlag', 'onReplaceSharedBrainToken', 'refreshMirrorPages',
+    'onCheckStoredToken', 'onUnskip', 'onLeave', 'onRotateAdminToken', 'copyShownAdminToken', 'startAction']);
+  const order = []; const seen = new Set();
+  const visit = (n) => {
+    if (seen.has(n) || STUB2.has(n) || !TOP.has(n)) return;
+    seen.add(n);
+    const body = extract(SRC, n);
+    for (const m of body.matchAll(/\b([A-Za-z_$][\w$]*)\b/g)) if (m[1] !== n) visit(m[1]);
+    order.push([n, body]);
+  };
+  ['render', 'wireListeners', 'hostSetMain', 'renderSharedTab', 'onTabAct', 'runSseAction', 'freshState', 'ensureCard'].forEach(visit);
+  const env = { pro: false, pressed: [], paints: 0, proCb: null, busy: new Set(), ls: new Map(), fetchImpl: null };
+  const body = { tagName: 'BODY' };
+  const doc = { body, documentElement: { tagName: 'HTML' }, activeElement: body };
+  const host = { _root: null, closest: () => null };
+  const camel = (k) => k.slice(5).replace(/-([a-z])/g, (m, c) => c.toUpperCase());
+  const retarget = (n) => {
+    n.doc = doc;
+    if (n.attrs && !('dataset' in n)) {
+      Object.defineProperty(n, 'dataset', { get() { const d = {}; for (const k of Object.keys(n.attrs)) if (k.startsWith('data-')) d[camel(k)] = n.attrs[k]; return d; } });
+    }
+    for (const c of n.children || []) retarget(c);
+  };
+  Object.defineProperty(host, 'innerHTML', {
+    get() { return ''; },
+    set(h) {
+      const old = host._root;
+      const r = kitParse(String(h)); retarget(r); host._root = r; env.paints++;
+      let a = doc.activeElement; let inside = false;
+      while (a && old) { if (a === old) { inside = true; break; } a = a.parent; }
+      if (inside) doc.activeElement = body;
+    },
+  });
+  host.querySelectorAll = (sel) => (host._root ? host._root.querySelectorAll(sel) : []);
+  host.querySelector = (sel) => (host._root ? host._root.querySelector(sel) : null);
+  host.contains = (n) => { let x = n; while (x) { if (x === host._root) return true; x = x.parent; } return false; };
+  doc.getElementById = (id) => host.querySelector('[id="' + id + '"]');
+  doc.querySelector = (sel) => host.querySelector(sel);
+  doc.querySelectorAll = (sel) => host.querySelectorAll(sel);
+  const deps = {
+    SBM, SBP, notice, statusChip, explainerMark, identitySlotClass, formatAge, document: doc,
+    isPro: () => env.pro, setPro: (v) => { env.pro = !!v; },
+    onProChange: (cb) => { env.proCb = cb; return () => {}; },
+    icon: () => '<svg></svg>', isCurrentMount: () => true, reportAsyncActionFailure: () => {}, reportAsyncMountFailure: () => {},
+    isDomainWriteBusy: (d) => env.busy.has(d), getDomainWriteLabel: () => 'pull', beginDomainWrite: () => () => {},
+    gatedLoader: () => '<p>Loading…</p>', navigate: () => {}, setMain: () => {}, preserveMainScroll: (fn) => fn(),
+    renderViewHeader: () => '', explainerHtml: () => '', renderSidebar: () => {}, notifyHost: () => {},
+    openSharedBrainWizard: () => {}, closeSharedBrainWizardIfOpen: () => {}, isSharedBrainWizardOpen: () => false,
+    onCardButton: (t, id, action) => { env.pressed.push(action); },
+    onCheckStoredToken: () => Promise.resolve(), onUnskip: () => {}, onLeave: () => {}, onRotateAdminToken: () => Promise.resolve(), copyShownAdminToken: () => {}, startAction: () => {},
+    loadCohortDetails: () => Promise.resolve(), onShowInvite: () => Promise.resolve(), loadRevokeMembers: () => Promise.resolve(),
+    refreshConnections: () => Promise.resolve(), loadConnections: () => Promise.resolve(), loadAll: () => Promise.resolve(),
+    startShared: () => {}, stopShared: () => {}, copyInviteToken: () => {}, runRevoke: () => Promise.resolve(),
+    onEnableFlag: () => {}, onReplaceSharedBrainToken: () => Promise.resolve(), refreshMirrorPages: () => {},
+    fetch: (u, o) => (env.fetchImpl ? env.fetchImpl(u, o) : new Promise(() => {})),
+    localStorage: { getItem: (k) => (env.ls.has(k) ? env.ls.get(k) : null), setItem: (k, v) => { env.ls.set(k, String(v)); } },
+  };
+  // The module's top-level Pro hook, cut out of the shipped file (audit a31).
+  const proHook = (/\nif \(typeof onProChange === 'function'\) \{[\s\S]*?\n\}\n/.exec(SRC) || [''])[0];
+  if (!proHook) throw new Error('paintSandbox: the onProChange hook was not found in views/shared.js');
+  const names = Object.keys(deps);
+  const src = appEscape + '\n' +
+    'let state; let myMountToken = 7; let loadGate = null; let viewMounted = false; let lastReportedBusy = false; let lastReportedLens = "";\n' +
+    'let hostCtx = { mode: "section", el: __host, domain: "articles", describeDomain: __env.describe };\n' +
+    order.map(([, b]) => b).join('\n\n') + '\n' + proHook + '\n' +
+    'state = freshState(); state.loading = false; state.enabled = true;\n' +
+    'return { render, renderSharedTab, ensureCard, onTabAct, runSseAction, get state() { return state; }, set state(v) { state = v; } };';
+  env.describe = (sl) => ({ slot: 3, pages: null, name: ({ articles: 'Articles', work: 'Work' })[sl] || null });
+  const box = new Function('__env', '__host', ...names, src)(env, host, ...names.map((n) => deps[n]));
+  const q = (sel) => host.querySelector(sel);
+  const key = () => (doc.activeElement && doc.activeElement.getAttribute ? doc.activeElement.getAttribute('data-sb-key') : null);
+  return { box, env, host, doc, q, key, body };
+}
+{
+  const p = paintSandbox();
+  p.box.state.connections = [base];
+  p.box.state.estimates.c1 = { key: 33, value: ESTIMATE };
+  p.box.render(7);
+  ok(!!p.q('[data-sb-key="c1:push-open"]'), '(paint) the REAL render wrote the tab into the host');
+
+  // a26 + c2: focus is read before a paint and given back after it.
+  p.q('[data-sb-key="c1:leave-open"]').focus();
+  p.box.render(7);
+  ok(p.key() === 'c1:leave-open', 'a26/c2: a repaint gives focus back to the control that had it (never body)', p.key());
+
+  // c9: an aria-disabled press does nothing; a live one runs.
+  p.env.pressed.length = 0;
+  p.q('.sb-card[data-conn-id="c1"] [data-sb-action="push-open"]').click();
+  ok(p.env.pressed.join() === 'push-open', 'CONTROL: a live Send… runs its action');
+  Object.assign(p.box.ensureCard('c1'), { acting: 'pull', message: 'Pulling…' });
+  p.box.render(7);
+  p.env.pressed.length = 0;
+  const dis = p.q('.sb-card[data-conn-id="c1"] [data-sb-action="push-open"]');
+  ok(dis.getAttribute('aria-disabled') === 'true', '(busy) Send… is aria-disabled');
+  dis.click();
+  ok(p.env.pressed.length === 0, 'c9: pressing an aria-disabled control does nothing');
+  Object.assign(p.box.ensureCard('c1'), { acting: null, message: null });
+
+  // a31: the Pro switch repaints the tab.
+  const before = p.env.paints;
+  p.env.pro = true;
+  p.env.proCb();
+  ok(p.env.paints === before + 1 && !!p.q('[data-sb-mode="pro"]'), 'a31: the Pro switch repaints the hosted tab (in its new layout)');
+
+  // M3: a typed admin token survives a repaint (rotate confirm, revoke panel).
+  Object.assign(p.box.ensureCard('c1'), { rotateConfirmOpen: true });
+  p.box.render(7);
+  const rf = p.q('[id="sb-rotate-token-c1"]');
+  rf.value = 'sbat_TYPED_CURRENT_0123456789';
+  p.env.pro = false; p.env.proCb();
+  ok(p.q('[id="sb-rotate-token-c1"]') !== rf && p.q('[id="sb-rotate-token-c1"]').value === 'sbat_TYPED_CURRENT_0123456789',
+    'M3: the rotate confirm\'s typed token survives the Pro switch (a NEW field, the same value)');
+  p.box.render(7);
+  ok(p.q('[id="sb-rotate-token-c1"]').value === 'sbat_TYPED_CURRENT_0123456789', 'M3: …and any other repaint');
+  ok(!/sbat_TYPED/.test(JSON.stringify(p.box.ensureCard('c1'))) && !p.q('[id="sb-rotate-token-c1"]').getAttribute('value'),
+    'M3: the token is never written into card state or a value attribute');
+  Object.assign(p.box.ensureCard('c1'), { rotateConfirmOpen: false });
+  p.box.render(7);
+  Object.assign(p.box.ensureCard('c1'), { rotateConfirmOpen: true });
+  p.box.render(7);
+  ok(!p.q('[id="sb-rotate-token-c1"]').value, 'CONTROL: a confirm closed and opened again starts empty');
+  Object.assign(p.box.ensureCard('c1'), { rotateConfirmOpen: false, revokeOpen: true, revokeMembers: { members: [{ fellow_id: 'x', short_id: 'abcd1234', display_name: 'River' }], selfFellowId: FELLOW } });
+  p.env.pro = true;
+  p.box.render(7);
+  p.q('[id="sb-revoke-token-c1"]').value = 'sbat_REVOKE_TYPED_0123456789';
+  p.env.pro = false; p.env.proCb();
+  ok(p.q('[id="sb-revoke-token-c1"]') && p.q('[id="sb-revoke-token-c1"]').value === 'sbat_REVOKE_TYPED_0123456789', 'M3: the revoke panel\'s typed token survives the Pro switch');
+
+  // M4: Revoke… puts focus IN the panel (its Close), never body.
+  Object.assign(p.box.ensureCard('c1'), { revokeOpen: false, revokeMembers: null, cohort: { members: [{ fellow_id: FELLOW, pages: 2 }, { fellow_id: 'x', display_name: 'River', pages: 1, short_id: 'abcd1234' }], selfFellowId: FELLOW } });
+  p.env.pro = true;
+  p.box.render(7);
+  const rb = p.q('[data-sb-revoke-member="x"]');
+  ok(!!rb && rb.getAttribute('data-sb-key') === 'c1:revoke-x', '(Pro) a member\'s Revoke… with its focus key');
+  rb.focus();
+  rb.click();
+  ok(p.key() === 'c1:revoke-close', 'M4: Revoke… → focus on the revoke panel\'s Close (never body)', p.key() || String(p.doc.activeElement && p.doc.activeElement.tagName));
+}
+{
+  // The revoke panel's Close, through the REAL onCardButton: back to the
+  // Revoke… that opened it (Pro), or to Turn on Pro › in Simple (M4).
+  const p = paintSandbox({ realCardButton: true });
+  p.box.state.connections = [base];
+  p.box.state.estimates.c1 = { key: 33, value: ESTIMATE };
+  Object.assign(p.box.ensureCard('c1'), { cohort: { members: [{ fellow_id: FELLOW, pages: 2 }, { fellow_id: 'x', display_name: 'River', pages: 1, short_id: 'abcd1234' }], selfFellowId: FELLOW } });
+  p.env.pro = true;
+  p.box.render(7);
+  const rb = p.q('[data-sb-revoke-member="x"]');
+  rb.focus(); rb.click();
+  Object.assign(p.box.ensureCard('c1'), { revokeMembers: { members: [{ fellow_id: 'x', short_id: 'abcd1234', display_name: 'River' }], selfFellowId: FELLOW } });
+  p.box.render(7);
+  p.q('[data-sb-action="revoke-close"]').click();
+  ok(p.key() === 'c1:revoke-x', 'M4: Close → focus back on the Revoke… that opened the panel (Pro)', p.key());
+  p.env.pro = false;
+  p.q('[data-sb-revoke-member="x"]').click();
+  p.env.proCb();
+  ok(!!p.q('[data-sb-action="revoke-close"]') && !p.q('[data-sb-revoke-member="x"]'), '(Simple) the panel is pinned, the members table is not drawn');
+  p.q('[data-sb-action="revoke-close"]').focus();
+  p.q('[data-sb-action="revoke-close"]').click();
+  ok(p.key() === 'c1:pro-on', 'M4: in Simple, Close → focus on Turn on Pro › (the door to the admin tools), never the first row', p.key());
+}
+
+// ── M1: the push's stream — a per-domain 'done' is progress, the route's is final ─
+{
+  const sse = (frames) => new Response(new ReadableStream({ start(c) { for (const f of frames) c.enqueue(new TextEncoder().encode('data: ' + JSON.stringify(f) + '\n\n')); c.close(); } }),
+    { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  const run = async (frames) => {
+    const p = paintSandbox();
+    p.box.state.connections = [{ ...base, local_domains: ['articles', 'work'] }];
+    p.box.state.estimates.c1 = { key: 33, value: ESTIMATE };
+    p.env.fetchImpl = () => Promise.resolve(sse(frames));
+    p.box.ensureCard('c1').lastAction = 'push';
+    await p.box.runSseAction(7, 'c1', 'push');
+    return { card: p.box.ensureCard('c1'), w: words(p.box.renderSharedTab()) };
+  };
+  const failedAll = await run([{ type: 'info', message: 'Found 23 changed page(s).' }, { type: 'done', message: 'Push complete: 0 pushed, 23 skipped.', pushed: 0, skipped: 23 },
+    { type: 'done', message: 'Push complete: 0 pages pushed, 23 will retry next time.', results: [{ ok: true, pushed: 0, skipped: 23 }] }]);
+  ok(failedAll.card.pushedCount === 0 && /Nothing was sent\./.test(failedAll.w) && !/\bSent\./.test(failedAll.w), 'M1 (the REAL stream reader): every page failed → "Nothing was sent."', failedAll.w.slice(0, 300));
+  const twoDomains = await run([{ type: 'done', message: 'Push complete: 0 pushed, 0 skipped.', pushed: 0, skipped: 0 },
+    { type: 'done', message: 'Pushed 5 pages.', pushed: 5, skipped: 0 },
+    { type: 'done', message: 'Push complete: 5 pages pushed across 2 domains.', results: [{ ok: true, pushed: 0, skipped: 0 }, { ok: true, pushed: 5, skipped: 0 }] }]);
+  ok(twoDomains.card.pushedCount === 5 && /Sent\. Push complete: 5 pages pushed across 2 domains\./.test(twoDomains.w),
+    'M1: a two-domain push reads to the route\'s final frame (the first domain\'s "done" no longer ends it)', twoDomains.w.slice(0, 300));
+  const older = await run([{ type: 'done', message: 'Pushed 3 pages.', pushed: 3, skipped: 0 }]);
+  ok(older.card.pushedCount === 3 && /Sent\. Pushed 3 pages\./.test(older.w), 'CONTROL: a stream that ends on a single per-domain frame still reports it');
+}
+
+// ── a32: the domain page records the mounted slug BEFORE it mounts ────────
+{
+  const seenSlug = [];
+  const els = { 'dm-shared-fold': { hidden: true }, 'dm-shared-host': { id: 'h' } };
+  const fn = new Function('document', 'state', 'shell', 'mountSharedSection', 'unmountSharedSection', 'sharedSectionBusy', 'sharedSectionShown',
+    'mountIngestSection', 'unmountIngestSection', 'ingestSectionBusy', 'switchDomainTab', 'onHostedBusyChange', 'onSharedLensChange',
+    'describeDomainForShared', 'onSharedActionDone',
+    ['SOURCES_FOLD_ID', 'SOURCES_HOST_ID', 'SHARED_FOLD_ID', 'SHARED_HOST_ID'].map((n) => extract(DOM, n)).join('\n') + '\n' +
+    'let mountedSourcesEl = null, mountedSourcesDomain = null, mountedSharedEl = null, mountedSharedDomain = null;\n' +
+    extract(DOM, 'mountHostedSections') + '\nreturn { mountHostedSections, get slug() { return mountedSharedDomain; } };');
+  let box;
+  box = fn({ getElementById: (id) => els[id] || null }, { activeSlug: 'night-sky' }, {},
+    (el, o) => { o.onLensChange({}); }, () => {}, () => false, () => {}, () => {}, () => {}, () => false, () => {}, () => {},
+    () => { seenSlug.push(box.slug); }, () => ({}), () => {});
+  box.mountHostedSections(1);
+  ok(seenSlug.join() === 'night-sky', 'a32: the panel\'s synchronous lens report is filed under the NEW domain (recorded before the mount)', seenSlug.join());
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -307,16 +307,18 @@ every step is done. Until then, the group's shared wiki stays empty.
 
 | # | Step | Its button | Ticks when |
 |---|---|---|---|
-| 1 | **Send your pages** | **Send…** — the same confirm as the Send row, opened under that row | your first push |
-| 2 | **Invite your group** *(admin, GitHub brain)* | **Invite…** — opens the invite helper | you open the helper or copy the invite token (remembered on this computer), or the group has more than one member |
+| 1 | **Send your pages** | **Send…** — the same confirm as the Send row, opened under that row | your first push that **sent pages**. A push that sent nothing — every page failed and will retry, or nothing had changed — does not tick it |
+| 2 | **Invite your group** *(admin, GitHub brain)* | **Invite…** — opens the invite helper, under the **Invite someone** row | you press **Copy invite token** (remembered on this computer). Opening the helper does not tick it. If Pro's members table has shown more than one member, that is remembered too, so Simple and Pro always agree |
 | 3 | **Run a synthesis so the shared wiki fills** *(admin)* | **Run synthesis…** — the same confirm as the Run synthesis row | the first synthesis |
-| 4 | **Get the group’s updates** | **Pull updates** | your first pull |
+| 4 | **Get the group’s updates** | **Pull updates** | your first pull that **brought pages**. A pull of an empty shared wiki leaves the step open and says to pull again after the synthesis |
 
 A member sees two steps: Send, then Get updates. A read-only member sees none (their one task is the
 **Get the group’s updates** row). A brain kept in a folder on this computer has no Invite step: an
-invite token names a GitHub repository.
+invite token names a GitHub repository. While nothing is waiting to be sent, step 1's **Send…** does
+nothing and the step says so.
 
-**The invite helper** says, in order: add each person as a collaborator on GitHub (**Add
+**The invite helper** opens under the **Invite someone** row, whichever button opened it (the row's
+or step 2's), and is drawn once. It says, in order: add each person as a collaborator on GitHub (**Add
 collaborators on GitHub ›** opens the repository's Collaborators settings), then send each of them the
 invite token (**Copy invite token**), and what each person needs from GitHub:
 
@@ -327,7 +329,19 @@ invite token (**Copy invite token**), and what each person needs from GitHub:
   private repository they can reach, so they should set an expiry.
 
 The helper says that this advice follows GitHub's documented limits on fine-grained tokens and was
-not tested live.
+not tested live. It also says the invite token **is not your admin token**: the invite token carries
+only the repository, branch, folder and terms, and you can show and copy it at any time; the admin
+token is a secret, shown once when it is made, and never shown again. On a brain set up before
+v3.0.5 the helper adds a caution that the token says contributors keep copyright (see the admin
+guide). **Close** puts focus back on the button that opened it.
+
+### Inviting someone later (admin, v4.7.0)
+
+Inviting is not only a setup step. Every GitHub brain you are the admin of has a permanent
+**Invite someone** row on its **Shared Brain** tab, in Simple and Pro alike, long after the Next
+steps checklist has gone. **Invite…** opens the same invite helper (press it again to close it):
+add the person as a collaborator on GitHub, **Copy invite token** and send it to them, and tell them
+which GitHub token they need. Nothing about inviting needs Pro.
 
 ---
 
@@ -347,11 +361,12 @@ its outcome stays under the row afterwards.
 | Row | What it says and does |
 |---|---|
 | **What leaves this computer** | One sentence: an AI summary of each new or changed page in the domains you chose — never your sources, and never your other domains — and where it goes. |
-| **Send your contributions** | How many pages are ready, and the price (below). **Send…** asks first: *"Send 23 pages from Early Computing? Each is summarised with ‹model› before it is sent — this spends API credits, about $x–$y for 23 pages. Nothing has been sent yet."* |
+| **Send your contributions** | How many pages are ready, and the price (below). **Send…** asks first: *"Send 23 pages from Early Computing? Each is summarised with ‹model› before it is sent — this spends API credits, about $x–$y for 23 pages. Nothing has been sent yet."* With nothing waiting, **Send…** does nothing. The outcome under the row says **Sent.** only when pages were sent; a push whose every page failed says **Nothing was sent.** (they retry on the next push), and one that found nothing changed says **Nothing new to send.** |
 | **Run synthesis** *(admin, both modes)* | When it last ran, and its price per pair. **Run synthesis…** asks first, then merges every pending contribution into the shared wiki. |
+| **Invite someone** *(admin of a GitHub brain, both modes)* | **Invite…** opens the invite helper under the row: the Collaborators link, the invite token with **Copy invite token**, and what each person needs from GitHub (see [Inviting someone later](#inviting-someone-later-admin-v470)). |
 | **Get the group’s updates** | When you last pulled and the read-only `shared-…` domain it fills. **Pull updates** runs at once (it spends nothing). |
 | **Skipped pages** *(only when there are some)* | Pages skipped after repeated failures, with **Retry on next push**. |
-| **Access token** *(GitHub brains)* | Its state in words (*Not checked*, *Checked just now: it works*, *Checked: GitHub rejected it*), that GitHub tokens expire without notice, **Check now** and **Replace token**. A rejected token is a notice at the top as well. |
+| **Access token** *(GitHub brains)* | Its state in words (*Not checked*, *Checked just now: it works*, *Checked: GitHub rejected it*), that GitHub tokens expire without notice, **Check now** and **Replace token**. A rejected token is a notice at the top as well. The `shared-…` mirror's tab has the same row. |
 | **Leave this Shared Brain…** | **Leave…** shows today's consequences before anything happens (see [Leaving a Shared Brain](#leaving-a-shared-brain)). |
 
 **The price of a Send** is a typical range for the pages waiting, on the model that will summarise
@@ -367,19 +382,24 @@ model only for a pair of facts two members state differently (about 400 tokens i
 $0.0005 for each such pair"* on Flash Lite 3.5), and how many pairs a run meets is not known until it
 runs.
 
-**The admin in Simple.** An admin finishes their own new brain in Simple: Send, Invite (from the
-checklist's helper), **Run synthesis** and Pull are all on the tab. One quiet line names what stays in
-Pro — *"Rotating the admin token, removing a member and the invite token’s details are in Pro; what
-they do shows here in both modes."* — with **Turn on Pro ›**. Whatever those tools say (the new admin
-token, shown once; a removal's outcome; an invite-token error; a confirm opened in Pro) stays on
-screen in Simple too.
+**The admin in Simple.** An admin finishes their own new brain in Simple, and keeps running it there:
+Send, **Run synthesis**, **Invite someone** and Pull are all rows on the tab. One quiet line names
+what stays in Pro — *"You are this brain’s admin. Rotating the admin token and removing a member are
+in Pro."* — with **Turn on Pro ›**. Whatever those two tools say stays on screen in Simple too: the
+new admin token, shown once; a removal's panel and its outcome (in Simple a member is named without
+their short id; the confirmation code you type still contains it); a confirm opened in Pro. An admin
+token you have typed into the rotate or removal field stays in it when you switch Pro on or off.
+
+**Another group.** Below a brain's rows, Simple has one quiet line — *Another group? Join with an
+invite… · Start a new Shared Brain…* — so joining or starting a second brain from a domain that is
+already in one also finishes in Simple.
 
 **What Pro adds**, on the same tab: a strip of six figures (**To send · Skipped · Contributors ·
 Your share · Mirror · Synthesis**); the **Members** table (each member by display name, *you* for
 yourself, never an internal id; pages, share, last push; **Revoke…** per member for an admin); the
-**Admin** card (**Run synthesis**, **Invite token** with **Show invite token**, **Admin token** with
-**Rotate admin token…**); and **Your shared brains** with **Join with an invite…**, **Start a new
-Shared Brain…** and **Open the Shared Brain page**. Pro reads the members from GitHub only while the
+**Admin** card (**Run synthesis**, **Invite someone** — the same row as Simple's — and **Admin
+token** with **Rotate admin token…**); and **Your shared brains** with **Join with an invite…**,
+**Start a new Shared Brain…** and **Open the Shared Brain page**. Pro reads the members from GitHub only while the
 tab is shown.
 
 ### For contributors
@@ -443,11 +463,12 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
   card. When GitHub has rejected the stored token, the **Replace the GitHub token** panel is already
   open under the message (a new refusal opens it again, even after **Cancel**). To open it yourself,
   the small **Replace token** button is in a different place on each kind of card:
-  - **Domains** → a domain you contribute from → its **Shared Brain** section: beside **Check now**
-    in the **Access token** row.
-  - **Domains** → the brain's `shared-…` mirror → its **Shared Brain** section: beside **Pull
-    updates**. This is the card a read-only member with no domain of their own uses.
-  - **Open Shared Brain** (the full view): under **Your access token** and its **Check now**.
+  - **Domains** → a domain you contribute from → its **Shared Brain** tab: under the **Access
+    token** row, beside **Check now**.
+  - **Domains** → the brain's `shared-…` mirror → its **Shared Brain** tab: the same **Access
+    token** row. This is the tab a read-only member with no domain of their own uses.
+  - The full Shared Brain page (Pro: the tab's **Open the Shared Brain page**, under **Your shared
+    brains**): under **Your access token** and its **Check now**.
 
   Paste the token and press **Check and save**.
 - The Curator checks the new token with GitHub against this brain's own repository and changes
@@ -482,7 +503,7 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
 **I joined as a read-only member and now want to contribute**
 - There is no in-place upgrade (v3.99.2). If you try to push, The Curator refuses with *"This Shared Brain connection is read-only: it can Pull updates but not push contributions, so nothing was sent…"* and the steps below; a synthesis is refused the same way. **Replace token** cannot change it, even with a write token: read-only is fixed when you join.
 - Create a new GitHub token with **Contents: Read and write** on the brain's repository. If GitHub won't give it write access, ask the admin for write access to the repository.
-- Press **Open Shared Brain** (Domains → any domain → its **Shared Brain** section) and use **Leave this Shared Brain** on the brain's card (a domain you contribute from also has a **Leave this Shared Brain** row in its section; the mirror's section does not). Then join again with the **same invite token** and the new token, and tick the domains you want to contribute.
+- Open the brain's **Shared Brain** tab (Domains → the brain's `shared-…` mirror, or a domain you contribute from) and use its **Leave this Shared Brain…** row (both tabs have it; so does the full Shared Brain page, which Pro opens with **Open the Shared Brain page**). Then join again with the **same invite token** and the new token, and tick the domains you want to contribute.
 - What it costs: you join as a **new member** with a new contributor id. Nothing is lost: a read-only connection never pushed anything, so nothing was stored under the old id. Your own wiki and the read-only mirror stay on this computer, and the next Pull reuses the mirror.
 
 **"Repository not found"**
@@ -582,17 +603,17 @@ brain's push, pull, synthesis, revoke or token replace is still running. Wait fo
 | Action | Where in the Curator app |
 |---|---|
 | Enable Shared Brain (beta) | A domain's **··· › Join a Shared Brain…** / **Start a new Shared Brain…** turns it on in the same press (v4.7.0); or the full **Shared Brain** page → Enable button |
-| Join a group (contributor) | The domain's **··· › Join a Shared Brain…**, or its **Shared Brain** tab → **Join with an invite…** → paste the invite token |
+| Join a group (contributor) | The domain's **··· › Join a Shared Brain…**, or its **Shared Brain** tab → **Join with an invite…** (on a domain already in a brain, Simple's quiet *Another group?* line) → paste the invite token |
 | Start a new group (admin) | The domain's **··· › Start a new Shared Brain…**, or its empty **Shared Brain** tab → **Start a new Shared Brain…** |
 | What to do next on a new brain | The tab's **Next steps** checklist (both modes) |
 | Push your contributions | The domain's **Shared Brain** tab → **Send your contributions** → **Send…** |
 | Pull group updates | The tab → **Get the group’s updates** → **Pull updates** |
 | Run synthesis (admin) | The tab → **Run synthesis** → **Run synthesis…** (both modes) |
-| Invite people (admin) | Next steps → **Invite…** (the invite helper); Pro: the **Admin** card → **Show invite token** |
+| Invite people (admin) | The tab's **Invite someone** row → **Invite…** (the invite helper, both modes, any time); on a new brain also Next steps → **Invite…** |
 | See the group's size / your share | Pro: the tab's figure strip and **Members** table |
 | Revoke a contributor (admin) | Pro: the tab's **Members** table → **Revoke…** (shown only when the connection has an admin token). The curl equivalent is in [`shared-brain-admin.md` §3](shared-brain-admin.md#3--revoking-a-contributor-article-17) |
 | Check whether your access token still works | The tab → **Access token** → **Check now** |
-| Replace the access token | The tab → **Access token** → **Replace token**; on the `shared-…` mirror's tab, beside **Pull updates**; or the full Shared Brain page's card |
+| Replace the access token | The tab → **Access token** → **Replace token** (the `shared-…` mirror's tab has the same row); or the full Shared Brain page's card |
 | Leave the brain on this machine | The tab → **Leave this Shared Brain…** (removes the connection only; your local files, including the read-only mirror, stay) |
 
 > Through v3.40.0 the same actions lived in **Settings → Shared Brain (beta)** (enable) and the **Sync** tab's "Shared Brains" block (everything else), in the pre-redesign shell at `/old`. That shell was deleted in v3.41.0.

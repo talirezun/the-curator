@@ -166,3 +166,12 @@
   .sbp-step > .btn { margin-left: calc(28px + var(--space-5)); }
   .sbp-line.sbp-rowline, .sbp-under { margin: 0 var(--space-6) var(--space-6); }
 }
+
+/* A revoke's outcome (the full view's own markup, placed as is): its lines,
+   counts and audit details wrap inside the tab at 375 px. */
+.sbp-outcome { min-width: 0; overflow-wrap: anywhere; }
+.sbp-outcome * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+/* The revoke panel (the full view's markup, pinned into the tab): its long
+   danger button wraps rather than pushing the tab past a 375 px window. */
+.sbp-frame .sb-revoke-go { flex-wrap: wrap; min-width: 0; }
+.sbp-frame .sb-revoke-go .btn { max-width: 100%; height: auto; min-height: var(--control-md); white-space: normal; text-align: left; }

@@ -66,9 +66,16 @@ export function repoOf(conn) {
   return { label: 'its storage', url: null, collaboratorsUrl: null };
 }
 
-/** Did this connection ever push (a contribution written, or a push run)? */
+/**
+ * Did this connection ever SEND a contribution? Only `last_contribution_at`
+ * says so: it is set when a contribution was actually written to the group's
+ * storage. `last_push_at` is the push's SCAN WATERMARK (src/brain/
+ * sharedbrain.js) — it advances on a push that sent nothing ("No pages
+ * changed", or every page failing), so it never ticks a step or says "sent"
+ * (fix round, audit M1).
+ */
 export function hasPushed(conn) {
-  return !!(conn && (ms(conn.last_contribution_at) !== null || ms(conn.last_push_at) !== null));
+  return !!(conn && ms(conn.last_contribution_at) !== null);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -293,12 +300,17 @@ export function leaveConfirmWords(mirror) {
     + ' — only the connection is removed from this computer. This does not remove you as a GitHub collaborator on the repository; ask the admin for that. You can rejoin any time with a new invite token.';
 }
 
-/** Admin in Simple (P5-D7 as amended by the owner, 2026-11-29): Run synthesis
- *  is the admin's routine task and is a row in BOTH modes; the rest of the
- *  admin's tools are named in one sentence + Turn on Pro. The invite token's
- *  own row is Pro's too; the checklist's invite helper is in both modes while
- *  the checklist is up. */
-export const ADMIN_SIMPLE_LINE = 'You are this brain’s admin. Rotating the admin token, removing a member and the invite token’s details are in Pro; what they do shows here in both modes.';
+/** Admin in Simple (P5-D7 as amended by the owner, 2026-11-29 and
+ *  2026-11-30): Run synthesis and Invite someone are rows in BOTH modes;
+ *  rotating the admin token and removing a member stay Pro's, named in one
+ *  sentence + Turn on Pro (what they do is still said in both modes). */
+export const ADMIN_SIMPLE_LINE = 'You are this brain’s admin. Rotating the admin token and removing a member are in Pro.';
+
+/** The admin's "Invite someone" row (owner, 2026-11-30): permanent, in both
+ *  modes, on a GitHub brain; it opens the invite helper. */
+export function inviteRow() {
+  return { title: 'Invite someone', meta: 'Add them on GitHub, then send them the invite token', action: 'Invite…' };
+}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // NEXT STEPS — the checklist for a new brain (contract §2)
@@ -313,26 +325,32 @@ export const ADMIN_SIMPLE_LINE = 'You are this brain’s admin. Rotating the adm
  *   member: Send your pages · Get the group's updates
  *
  *   o.conn      the connection
- *   o.invited   the admin opened the invite helper or copied the invite token
- *               (stored per connection, this computer only)
- *   o.members   the group's member count when known (> 1 also ticks Invite)
+ *   o.invited     the admin pressed Copy invite token (or Pro saw a group of
+ *                 more than one): stored per connection, this computer only
+ *   o.mirrorPages the local mirror's page count, when known (the pull step)
  */
 export function nextSteps(o) {
   const conn = (o && o.conn) || {};
   const role = roleOf(conn);
   if (role === 'read-only') return null;
   const sent = hasPushed(conn);
-  const pulled = ms(conn.last_pull_at) !== null;
+  const { pending } = pendingOf(conn);
   const steps = [{
     key: 'send', title: 'Send your pages', done: sent,
-    line: 'Push sends an AI summary of each page to the group’s repository.',
-    action: { label: 'Send…', attrs: { 'data-sb-action': 'push-open' } },
+    line: !sent && pending === 0
+      ? 'There is nothing to send yet: Send turns on when a page in these domains is added or changed.'
+      : 'Push sends an AI summary of each page to the group’s repository.',
+    // Nothing waiting: the press cannot run (minor 1). aria-disabled, so
+    // focus can still rest on it.
+    action: { label: 'Send…', attrs: { 'data-sb-action': 'push-open', ...(pending === 0 ? { 'aria-disabled': 'true' } : {}) } },
   }];
   if (role === 'admin' && conn.storage_type === 'github') {
     // The invite token is a GitHub repository's (a local-folder brain has none).
-    const members = num(o && o.members);
+    // Ticked ONLY by the stored mark (Copy invite token, or a group of more
+    // than one seen in Pro and remembered by views/shared.js), so Simple and
+    // Pro always agree (fix round, minor 5).
     steps.push({
-      key: 'invite', title: 'Invite your group', done: !!(o && o.invited) || (members !== null && members > 1),
+      key: 'invite', title: 'Invite your group', done: !!(o && o.invited),
       line: 'Add each person as a collaborator on GitHub, then send them the invite token.',
       action: { label: 'Invite…', attrs: { 'data-sb-act': 'invite-helper' } },
     });
@@ -347,9 +365,20 @@ export function nextSteps(o) {
       action: { label: 'Run synthesis…', attrs: { 'data-sb-action': 'synthesize-open' } },
     });
   }
+  // A pull ticks only when it brought pages (fix round, minor 9): a pull of
+  // an empty collective (before anyone ran a synthesis) leaves the step open.
+  // The mirror's page count decides when it is known; otherwise an admin's
+  // pull must come after their synthesis, and a member's pull counts.
+  const pullAt = ms(conn.last_pull_at);
+  const synthAt = ms(conn.last_synthesis_at);
+  const mp = num(o && o.mirrorPages);
+  const pullDone = pullAt !== null && (mp !== null ? mp > 0 : !(role === 'admin' && (synthAt === null || pullAt < synthAt)));
+  const pulledEmpty = pullAt !== null && !pullDone;
   steps.push({
-    key: 'pull', title: 'Get the group’s updates', done: pulled,
-    line: 'Pull brings the shared wiki onto this computer, read-only.',
+    key: 'pull', title: 'Get the group’s updates', done: pullDone,
+    line: pulledEmpty
+      ? 'The shared wiki was empty when you pulled. Pull again after ' + (role === 'admin' ? 'you run' : 'the admin runs') + ' a synthesis.'
+      : 'Pull brings the shared wiki onto this computer, read-only.',
     action: { label: 'Pull updates', attrs: { 'data-sb-action': 'pull' } },
   });
   if (steps.every((s) => s.done)) return null;
@@ -367,6 +396,8 @@ export function inviteHelp(conn) {
       ? { label: 'Add collaborators on GitHub', url: repo.collaboratorsUrl, line: 'Each person needs a collaborator invitation to ' + repo.label + ', and must accept it.' }
       : null,
     inviteLine: 'Then send each of them the invite token. It carries the repository, branch and terms, and no password.',
+    // Never to be confused with the ADMIN token (secret, shown once).
+    notAdmin: 'It is not your admin token: that one stays secret and is never shown here.',
     tokenTitle: 'What each person needs from GitHub',
     tokenCases: [
       { when: 'If the repository belongs to an organization they are a member of:',
@@ -420,7 +451,7 @@ export function figureTiles(o, now = Date.now()) {
     tile('Contributors', loaded ? fmtCount(c.members.length) : null, loaded ? 'in ' + str(conn.label) : (c === 'loading' ? 'reading…' : (c && c.error ? 'could not be read' : 'not read yet'))),
     tile('Your share', share && share.pct !== null ? share.pct + '%' : (loaded ? 'none yet' : null), share && share.total > 0 ? fmtCount(share.mine) + ' of ' + fmtCount(share.total) + ' pages' : ''),
     tile('Mirror', num(o && o.mirrorPages) !== null ? fmtCount(o.mirrorPages) : null, 'pages · ' + pulled),
-    tile('Synthesis', syn || 'never', syn ? (roleOf(conn) === 'admin' ? 'run by you' : 'run from this computer') : 'run by the admin'),
+    tile('Synthesis', syn || 'never', syn ? (roleOf(conn) === 'admin' ? 'run by you' : 'run from this computer') : (roleOf(conn) === 'admin' ? 'you run it' : 'run by the admin')),
   ];
 }
 

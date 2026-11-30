@@ -36,7 +36,7 @@
  *
  *   node scripts/e2e-shared-brain.mjs [--shots <dir>] [--keep]
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -44,7 +44,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
-import { buildSbWorld, startSbServer, SB_IDS } from './test-helpers/sb-world.mjs';
+import { buildSbWorld, startSbServer, SB_IDS, SB_ADMIN_TOKEN } from './test-helpers/sb-world.mjs';
 
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
@@ -178,7 +178,7 @@ try {
   step('What leaves this computer, in words', /never your sources, and never your other domains/.test(t));
   step('Send: the D9 price as a range, said it spends credits', /Push summarises each page with .+, which spends API credits: about \$[\d.]+–\$[\d.]+ for 23 pages\./.test(t), (t.match(/Push summarises[^.]*\.[^.]*\./) || [''])[0]);
   step('no internal id and no "cohort" on the tab', !/\bfellow\b|\bcohort\b|aa11bb22/i.test(t));
-  step('admin in Simple: one sentence naming what stays in Pro + Turn on Pro ›', /You are this brain’s admin\. Rotating the admin token, removing a member and the invite token’s details are in Pro/.test(t));
+  step('admin in Simple: the owner\'s sentence (rotate and remove are Pro\'s) + Turn on Pro ›', /You are this brain’s admin\. Rotating the admin token and removing a member are in Pro\./.test(t));
   step('What leaves this computer is said once (no meta line repeating it)', (t.match(/never your sources/g) || []).length === 1, (t.match(/never your sources/g) || []).length);
   step('owner decision: Run synthesis is a row in Simple, right after Send',
     await page.evaluate((s) => [...document.querySelectorAll(s + ' .sbp-rows [data-sb-item]')].map((x) => x.getAttribute('data-sb-item')).join().startsWith('leaves,send,synth,pull'), LAB)
@@ -257,6 +257,26 @@ try {
   step('every step done: the checklist leaves (a whole new brain finished in Simple)', !(await page.evaluate((s) => !!document.querySelector(s + ' .sbp-next'), LAB)));
   await shot('simple-after-synthesis-pull-1440');
 
+  // A second member, written into the Lab Notes store the way a second
+  // computer's push would (its own fellow id and display name), so Pro's
+  // members table has someone to revoke.
+  const RIVER = 'dd44ee55-ff66-4a77-8b88-223344556677';
+  {
+    const walk = (d) => readdirSync(d).flatMap((n) => { const q = path.join(d, n); return statSync(q).isDirectory() ? walk(q) : [q]; });
+    let forged = 0;
+    for (const f of walk(A.w.store)) {
+      const txt = readFileSync(f, 'utf8');
+      if (!f.includes(SB_IDS.labFellow) && !txt.includes(SB_IDS.labFellow)) continue;
+      const sid = path.basename(f, '.json');
+      const nsid = 'ee55ff66-0a0b-4c0d-8e0f-334455667788';
+      const nf = f.split(SB_IDS.labFellow).join(RIVER).split(sid).join(nsid);
+      mkdirSync(path.dirname(nf), { recursive: true });
+      writeFileSync(nf, txt.split(SB_IDS.labFellow).join(RIVER).split(sid).join(nsid).split('Ada Demo').join('River'));
+      forged++;
+    }
+    step('(fixture) a second member, River, is in the Lab Notes store', forged > 0, forged);
+  }
+
   // Turn on Pro from the admin sentence.
   await press(LAB + ' .sbp-admin-line [data-sb-act="pro-on"]');
   await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#dm-shared-host [data-sb-mode="pro"]'), null, 10000);
@@ -265,7 +285,7 @@ try {
   step('Turn on Pro › (the admin sentence): Pro on, focus on the Shared Brain tab (never body)', a && a.id === 'dmt-tab-shared', JSON.stringify(a));
   await until('the members', () => /Members/.test(document.getElementById('dm-shared-host').innerText) && !/Reading the members/.test(document.getElementById('dm-shared-host').innerText), null, 20000);
   t = await tabWords();
-  step('Pro: the figure strip (To send · Skipped · Contributors · Your share · Mirror · Synthesis)', /TO SEND|To send/i.test(t) && /Contributors/i.test(t) && /Your share/i.test(t) && /100%/.test(t), t.slice(0, 400));
+  step('Pro: the figure strip (To send · Skipped · Contributors · Your share · Mirror · Synthesis)', /TO SEND|To send/i.test(t) && /Contributors/i.test(t) && /Your share/i.test(t) && /\d+%/.test(t), t.slice(0, 400));
   step('Pro: the members table names you as "you", never by id', /\byou\b/.test(t) && !/aa11bb22/.test(t));
   step('Pro: the Admin card — Run synthesis with its price per pair, Admin token', /Run synthesis/.test(t) && /for each such pair/.test(t) && /Rotate admin token…/.test(t)
     && await page.evaluate((s) => !!document.querySelector(s + ' .sbp-col [data-sb-action="synthesize-open"]'), LAB));
@@ -278,6 +298,81 @@ try {
   await delay(500);
   t = await tabWords();
   step('Pro off: the pull outcome is still said in Simple', /Updates pulled\./.test(t));
+
+  // ── Rotate the admin token, by real pointer (audit M3 / M5; minors 2, 7) ──
+  await press('#rail [role="switch"], .rail [role="switch"]');
+  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#dm-shared-host [data-sb-mode="pro"]'), null, 10000);
+  await until('the members', () => /River/.test(document.getElementById('dm-shared-host').innerText), null, 20000);
+  await press(LAB + ' [data-sb-action="rotate-open"]');
+  await until('the rotate confirm', (id) => !!document.getElementById('sb-rotate-token-' + id), SB_IDS.lab, 5000);
+  a = await active();
+  step('Rotate admin token…: its confirm opens, focus on Cancel (never body)', a && /:rotate-cancel$/.test(a.key || ''), JSON.stringify(a));
+  await press('#sb-rotate-token-' + SB_IDS.lab);
+  await page.send('Input.insertText', { text: SB_ADMIN_TOKEN });
+  const fieldLen = (pre) => page.evaluate((id) => { const e = document.getElementById(id); return e ? e.value.length : -1; }, pre + SB_IDS.lab);
+  await press('#rail [role="switch"], .rail [role="switch"]');
+  await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off' && !!document.querySelector('#dm-shared-host [data-sb-mode="simple"]'), null, 10000);
+  await delay(500);
+  step('M3: Pro off with the rotate confirm open — it stays, and the typed token is still in its field', (await fieldLen('sb-rotate-token-')) === SB_ADMIN_TOKEN.length, await fieldLen('sb-rotate-token-'));
+  await press('#rail [role="switch"], .rail [role="switch"]');
+  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#dm-shared-host [data-sb-mode="pro"]'), null, 10000);
+  await delay(500);
+  step('M3: Pro on again — still in its field', (await fieldLen('sb-rotate-token-')) === SB_ADMIN_TOKEN.length, await fieldLen('sb-rotate-token-'));
+  await shot('pro-rotate-confirm-1440');
+  await press(LAB + ' [data-sb-action="rotate-confirm"]');
+  await until('the shown-once token', () => !!document.querySelector('.sbp-once code'), null, 30000);
+  await delay(400);
+  const rotated = await page.evaluate(() => document.querySelector('.sbp-once code').textContent);
+  a = await active();
+  step('a REAL rotate by real pointer: a new admin token, shown once', /^sbat_/.test(rotated) && rotated !== SB_ADMIN_TOKEN, rotated.slice(0, 8) + '…');
+  step('minor 2: …focus on the shown-once box\'s Copy (not the first row)', a && /:token-copy$/.test(a.key || ''), JSON.stringify(a));
+  t = await tabWords();
+  step('minor 7: "Admin token rotated." is said once', (t.match(/Admin token rotated\./g) || []).length === 1, (t.match(/Admin token rotated[^]{0,80}/) || [''])[0]);
+  step('the old token is nowhere on the page', !(await page.evaluate((x) => document.documentElement.outerHTML.includes(x), SB_ADMIN_TOKEN)));
+  await shot('pro-rotated-shown-once-1440');
+  await press(LAB + ' .sbp-once [data-sb-action="token-hide"]');
+  await delay(400);
+  a = await active();
+  step('I\'ve stored it — hide: the token leaves the page, focus on Rotate admin token… (never body)',
+    !(await page.evaluate((x) => document.documentElement.outerHTML.includes(x), rotated)) && a && /:rotate-open$/.test(a.key || ''), JSON.stringify(a));
+
+  // ── Revoke a member, by real pointer (audit M3, M4, M5; minor 3) ──────────
+  await press('[data-sb-revoke-member="' + RIVER + '"]');
+  await until('the revoke panel', () => !!document.querySelector('[aria-label="Remove a member"]'), null, 5000);
+  a = await active();
+  step('M4: Revoke… → focus IN the panel (its Close), never body', a && /:revoke-close$/.test(a.key || ''), JSON.stringify(a));
+  await until('the revoke fields', (id) => !!document.getElementById('sb-revoke-token-' + id), SB_IDS.lab, 20000);
+  await press('#sb-revoke-token-' + SB_IDS.lab);
+  await page.send('Input.insertText', { text: rotated });
+  const code = await page.evaluate(() => { const m = document.querySelector('[aria-label="Remove a member"] .sb-admin-hint .mono'); return m ? m.textContent : ''; });
+  await press('#sb-revoke-confirm-' + SB_IDS.lab);
+  await page.send('Input.insertText', { text: code });
+  await shot('pro-revoke-typed-1440');
+  await press('#rail [role="switch"], .rail [role="switch"]');
+  await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off' && !!document.querySelector('#dm-shared-host [data-sb-mode="simple"]'), null, 10000);
+  await delay(500);
+  const confirmVal = () => page.evaluate((id) => { const e = document.getElementById('sb-revoke-confirm-' + id); return e ? e.value : null; }, SB_IDS.lab);
+  step('M3: Pro off with the revoke panel open — it stays, the typed admin token and the code are still in their fields',
+    (await fieldLen('sb-revoke-token-')) === rotated.length && (await confirmVal()) === code, JSON.stringify([await fieldLen('sb-revoke-token-'), await confirmVal()]));
+  const whoS = await page.evaluate(() => [...document.querySelectorAll('[aria-label="Remove a member"] .sb-member-who')].map((x) => x.textContent.trim()));
+  step('minor 3: Simple names the members — no short id, never "fellow"', whoS.length >= 2 && whoS.every((x) => !/[0-9a-f]{8}…|\bfellow\b/i.test(x)) && whoS.some((x) => /River/.test(x)), whoS.join(' | '));
+  await shot('simple-revoke-pinned-1440');
+  await press('#rail [role="switch"], .rail [role="switch"]');
+  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#dm-shared-host [data-sb-mode="pro"]'), null, 10000);
+  await delay(500);
+  await until('the revoke button unlocked', () => { const b = document.querySelector('[data-sb-action="revoke-run"]'); return b && !b.disabled; }, null, 5000);
+  await press('[data-sb-action="revoke-run"]');
+  await until('the revoke outcome', () => !!document.querySelector('#dm-shared-host .sbp-outcome .sb-outcome, #dm-shared-host .sb-outcome'), null, 90000)
+    .catch(async (e) => { console.log('    tab at timeout: ' + (await tabWords()).slice(0, 1500)); throw e; });
+  await delay(600);
+  t = await tabWords();
+  a = await active();
+  step('a REAL revoke by real pointer: the outcome is said, focus not on body', /Revocation complete/.test(t) && a && !a.body, (t.match(/Revocation[^.]*\./) || [t.slice(0, 200)])[0] + ' ' + JSON.stringify(a));
+  await shot('pro-revoked-1440');
+  await press('#rail [role="switch"], .rail [role="switch"]');
+  await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off' && !!document.querySelector('#dm-shared-host [data-sb-mode="simple"]'), null, 10000);
+  await delay(500);
+  step('Pro off: the revoke\'s outcome is still said in Simple', /Revocation complete/.test(await tabWords()));
 
   // ── 2. a member whose token GitHub rejects ──────────────────────────────
   console.log('\n2. a member brain whose token GitHub rejects (Night Sky → Star Club)');
@@ -310,9 +405,24 @@ try {
   a = await active();
   t = await tabWords();
   step('Invite… opens the helper: Collaborators link, the invite token, both token cases', /Add collaborators on GitHub/.test(t) && /sbi_/.test(t) && /fine-grained token/.test(t) && /classic token with the repo scope/.test(t));
-  step('…focus on Copy invite token, and step 2 ticks', a && /:helper-copy$/.test(a.key || '') && await page.evaluate((s) => document.querySelector(s + ' [data-sb-step="invite"]').classList.contains('is-done'), RG), JSON.stringify(a));
+  step('owner 2026-11-30: the helper opens UNDER the Invite someone row (one helper), in Simple',
+    await page.evaluate((s) => !!document.querySelector(s + ' [data-sb-item="invite"] .sbp-invite') && document.querySelectorAll('.sbp-invite').length === 1, RG));
+  step('…focus on Copy invite token; opening does NOT tick step 2', a && /:helper-copy$/.test(a.key || '') && !(await page.evaluate((s) => document.querySelector(s + ' [data-sb-step="invite"]').classList.contains('is-done'), RG)), JSON.stringify(a));
+  step('…the invite token is said not to be the admin token; no admin token on the page', /It is not your admin token/.test(t) && !(await page.evaluate(() => /sbat_/.test(document.getElementById('dm-shared-host').innerHTML))));
+  await press(RG + ' .sbp-invite [data-sb-act="invite-copy"]');
+  await until('step 2 ticked', (s) => document.querySelector(s + ' [data-sb-step="invite"]').classList.contains('is-done'), RG, 5000).catch(() => null);
+  step('Copy invite token ticks step 2', await page.evaluate((s) => document.querySelector(s + ' [data-sb-step="invite"]').classList.contains('is-done'), RG));
   step('the Collaborators link points at the repo\'s settings', await page.evaluate(() => [...document.querySelectorAll('.sbp-invite a')].some((x) => x.href === 'https://github.com/example-reader/reading-group/settings/access')));
   await shot('simple-invite-helper-1440');
+  await press(RG + ' .sbp-invite [data-sb-act="invite-helper-close"]');
+  await delay(300);
+  a = await active();
+  step('minor 2: Close (step 2 ticked, its button gone) → focus on the Invite someone row\'s Invite…, never the first row', a && /:invite-row$/.test(a.key || ''), JSON.stringify(a));
+  step('the permanent Invite someone row stays in Simple', /Invite someone/.test(await tabWords()) && await page.evaluate((s) => !!document.querySelector(s + ' [data-sb-item="invite"] [data-sb-act="invite-helper"]'), RG));
+  step('minor 6: Simple, a domain in a brain — Join or Start another, quietly', /Another group\?/.test(await tabWords()) && await page.evaluate(() => !!document.querySelector('#dm-shared-host [data-sb-key=":join-another"]')));
+  await press(RG + ' [data-sb-item="invite"] [data-sb-act="invite-helper"]');
+  await until('the helper again', () => !!document.querySelector('.sbp-invite code'), null, 10000);
+  step('the row\'s Invite… opens the same helper, with the invite token ready to copy', /sbi_/.test(await tabWords()));
 
   // ── 4. 375 px ──────────────────────────────────────────────────────────
   console.log('\n4. 375 px');
@@ -327,7 +437,9 @@ try {
   await openSharedTab();
   await page.setViewport(375, 812, 1);
   await delay(700);
-  step('375 px, Simple, Lab Notes: no sideways scroll', await noSideways());
+  const wide = () => page.evaluate(() => [...document.querySelectorAll('#dm-shared-host *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(-3).map((e) => e.tagName + '.' + String(e.className).slice(0, 60) + ' ' + Math.round(e.getBoundingClientRect().right)).join(' | '));
+  step('375 px, Simple, Lab Notes: no sideways scroll', await noSideways(), await wide());
+  step('minor 8: at 375 px "What leaves this computer" is not cut off', await page.evaluate((s) => { const e = document.querySelector(s + ' [data-sb-item="leaves"] .kit-row-title'); return !!e && e.scrollWidth <= e.clientWidth + 1; }, LAB));
   await shot('simple-admin-375');
   await setProServer(A.origin, true);
   await page.evaluate(() => location.reload());
@@ -337,11 +449,13 @@ try {
   await delay(800);
   step('375 px, Pro: no sideways scroll (members table stacks)', await noSideways());
   await shot('pro-admin-375');
-  await press(LAB + ' [data-sb-item="send"] .kit-row-act');
-  await until('the push confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
-  const hit = await hitTest('.sbp-confirm [data-sb-action="push-cancel"]');
+  // Nothing is waiting now (Send… cannot run, minor 1), so the 375 px
+  // confirm is Leave's.
+  await press(LAB + ' [data-sb-item="leave"] .kit-row-act');
+  await until('the leave confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
+  const hit = await hitTest('.sbp-confirm [data-sb-action="leave-cancel"]');
   step('375 px: the confirm\'s Cancel is hit by a real pointer at its centre', hit.ok, hit.why);
-  await press('.sbp-confirm [data-sb-action="push-cancel"]');
+  await press('.sbp-confirm [data-sb-action="leave-cancel"]');
   await page.setViewport(1440, 1000, 1);
   await setProServer(A.origin, false);
 

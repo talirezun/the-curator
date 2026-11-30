@@ -1391,7 +1391,8 @@ There is **no dividing line** any more. Three places do not need grouping, and t
 
 **Ingest and Shared Brain left the rail and did not leave the app.** Both are now **tabs of
 the domain page** (**Add** and **Shared Brain**) — the page that already describes the domain they
-act on. The full-page Shared Brain view is one press from its tab (**Open Shared Brain**); the
+act on. The full-page Shared Brain view is reachable from its tab in Pro (**Open the Shared Brain
+page**, under *Your shared brains*); everything you do with a brain is on the tab itself. The
 full-page Ingest view has no button any more, and still restores if it was the screen you last had
 open. See [§7b](#7b-the-three-places--ask-knowledge-context).
 
@@ -1513,8 +1514,9 @@ where the files land. It is the same panel, not a copy of it. The full-page Inge
 button any more; it still opens if it was the last screen you used.
 
 **Shared Brain** is the same shape: the **Shared Brain** tab of each domain page shows the
-connections *that* domain contributes to, and its full view — the only place you turn the feature
-on, join a cohort or set one up — is one press away (**Open Shared Brain**). See [§7b](#7b-the-three-places--ask-knowledge-context).
+connections *that* domain contributes to. Since v4.7.0 you turn the feature on, join a group or set
+one up from the domain itself (**··· › Join a Shared Brain…** / **Start a new Shared Brain…**, or the
+tab's own buttons); the full view is still there, in Pro (**Open the Shared Brain page**). See [§7b](#7b-the-three-places--ask-knowledge-context).
 
 ### How help works in the app
 
@@ -1618,7 +1620,7 @@ If you used The Curator before this release, this is the whole map:
 | **Wiki** | Gone as a destination. Open pages from the **Pages** tab of any domain's page in **Domains**, or by clicking a citation in chat. |
 | **Health** | Gone as a destination. It's the **Wiki health** panel inside each domain in **Domains**. |
 | **Domains** | **Domains** in the rail. Now the hub, and since v3.64.0 the host of everything that acts on one domain: overview, ingest, pages, projects, Shared Brain and wiki health. |
-| **Shared Brain** | Gone as a rail destination since v3.64.0. Each domain page carries a **Shared Brain** tab for the connections *that* domain contributes to; the full view — where you enable the feature, join a cohort or set one up — is one press away (**Open Shared Brain**). |
+| **Shared Brain** | Gone as a rail destination since v3.64.0. Each domain page carries a **Shared Brain** tab for the connections *that* domain contributes to; since v4.7.0 you enable the feature, join a group or set one up from the domain itself (**··· › Join a Shared Brain…** / **Start a new Shared Brain…**, or the tab), and the full view is reachable in Pro (**Open the Shared Brain page**). |
 | **Sync** | **Sync**, in the rail *footer*. |
 | **Settings** | **Settings**, in the rail *footer*. |
 
@@ -2702,8 +2704,8 @@ advanced half* — was pointing at **Context** (now **Projects**), which is the 
 installed it.
 
 **Nothing was removed.** Both full-page views still exist and still restore if one of them is
-where you left off. The Shared Brain view is one press from its tab (**Open Shared Brain**); the
-Ingest view has no button on the page any more — the **Add** tab is the same panel.
+where you left off. The Shared Brain view is reachable from its tab in Pro (**Open the Shared
+Brain page**); the Ingest view has no button on the page any more — the **Add** tab is the same panel.
 
 ### One panel, two hosts
 
@@ -4358,12 +4360,18 @@ shown under the tab strip, above the panel, so no tab can hide one.
 your role, *N to send*, the repository and one sentence about where things stand; on a new brain a
 **Next steps** checklist (Send · Invite · Run a synthesis · Get updates, ✓ as each is done); then one
 row per task — **What leaves this computer**, **Send your contributions** (with a typical price
-range), **Run synthesis** for an admin, **Get the group’s updates**, **Skipped pages**, **Access
-token**, **Leave this Shared Brain…** — each with one button, its confirm and its outcome under it, in
-both layouts. Pro adds six figures, the **Members** table and the **Admin** card (Run synthesis,
-Invite token, Rotate admin token…). In a domain in none, **··· › Join a Shared Brain…** and **Start
-a new Shared Brain…** open the wizard over the page with this domain ticked, and turn Shared Brain on
-in the same press when it is off. See [§15b](#15b-shared-brain) and the
+range; **Sent.** only when pages were sent), **Run synthesis** and **Invite someone** for an admin,
+**Get the group’s updates**, **Skipped pages**, **Access token**, **Leave this Shared Brain…** — each
+with one button, its confirm and its outcome under it, in both layouts. **Invite someone** is
+permanent: it opens the invite helper (the repository's Collaborators link, **Copy invite token**,
+which GitHub token each person needs) whenever the admin needs it, and **Copy invite token** is
+what ticks the checklist's invite step. Simple names what stays in Pro in one line — rotating the
+admin token and removing a member — and keeps whatever those say on screen; an admin token typed
+into either field stays there across the Pro switch. Pro adds six figures, the **Members** table
+(with **Revoke…**) and the **Admin** card (Run synthesis, Invite someone, Rotate admin token…). In a
+domain in none, **··· › Join a Shared Brain…** and **Start a new Shared Brain…** open the wizard over
+the page with this domain ticked, and turn Shared Brain on in the same press when it is off; on a
+domain already in a brain, Simple's quiet *Another group?* line offers the same two. See [§15b](#15b-shared-brain) and the
 [Shared Brain user guide](shared-brain-user-guide.md#the-domains-shared-brain-tab-v470).
 
 ### Files
@@ -6868,11 +6876,11 @@ Turning it on connects you to nothing. It only unlocks the view; nothing leaves 
 
 ![The Shared Brain view, enabled but with nothing connected. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The sidebar reads Shared Brain with a beta pill over 'No Shared Brains connected yet.' The main column reads YOUR TEAM'S BRAIN over the title Shared Brain and offers two cards side by side: 'I have an invite token — From my cohort, team, or research group.' with a filled Join button, and 'I'm starting a new Shared Brain — Set one up for my cohort or team.' with an outlined Set up button.](images/curator-shared-brain.png)
 
-*The choice, and nothing else — one press from a domain page's **Shared Brain** tab. This is what it looks like once Shared Brain is enabled and before you have joined or created anything — enabling it connects you to nothing, and the screen shows that by having nothing on it. The two cards sit **side by side** on a wide column and stack on a narrow one (v3.55.0). **Join is the filled button and Set up is outlined**, and that is an argument rather than a ranking: neither commits anything, but a reader holding an invite token is here to paste it, while starting a cohort of your own is a branch you take deliberately. One filled button per card or panel is the app's [button rule](#buttons--what-the-look-tells-you).*
+*The choice, and nothing else — the full Shared Brain page (in Pro, a domain's **Shared Brain** tab → **Open the Shared Brain page**). This is what it looks like once Shared Brain is enabled and before you have joined or created anything — enabling it connects you to nothing, and the screen shows that by having nothing on it. The two cards sit **side by side** on a wide column and stack on a narrow one (v3.55.0). **Join is the filled button and Set up is outlined**, and that is an argument rather than a ranking: neither commits anything, but a reader holding an invite token is here to paste it, while starting a cohort of your own is a branch you take deliberately. One filled button per card or panel is the app's [button rule](#buttons--what-the-look-tells-you).*
 
 > **v3.6.1 — invite tokens are GitHub-only, and a non-GitHub one is now refused at step 1.** Joining a Shared Brain works by accepting an invitation to a GitHub repository and creating a Personal Access Token, so only a GitHub-backed brain can issue an invite. A token describing any other storage backend is rejected on paste, with an explanation — previously it was accepted and you were walked all the way to the final step, **creating a real PAT on github.com along the way**, before saving failed with an internal message that read like the app was broken. (The non-GitHub backends still exist for cohort simulation; they are configured directly, not via an invite.)
 
-Each brain you join or create then appears on the **Shared Brain tab** of each domain it draws on *(v4.7.0)*: one sentence about where it stands, a **Next steps** checklist while a new brain has steps open (an admin: Send · Invite your group · Run a synthesis · Get updates; a member: Send · Get updates), and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Run synthesis** its price for each pair of conflicting facts. An admin runs synthesis in Simple too; rotating the admin token, removing a member and the invite token's details are in Pro, and everything they say shows in both layouts. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. The full Shared Brain page still shows each brain as a card. An admin token is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin token goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, synthesis or token replace is still running.
+Each brain you join or create then appears on the **Shared Brain tab** of each domain it draws on *(v4.7.0)*: one sentence about where it stands, a **Next steps** checklist while a new brain has steps open (an admin: Send · Invite your group · Run a synthesis · Get updates; a member: Send · Get updates), and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Run synthesis** its price for each pair of conflicting facts. An admin runs synthesis and invites people in Simple too — a permanent **Invite someone** row opens the invite helper (the repository's Collaborators link, **Copy invite token**, and which GitHub token each person needs) at any time, not only on a new brain; rotating the admin token and removing a member are in Pro, and everything they say shows in both layouts. The checklist ticks only from what really happened: **Send your pages** when a push actually sent pages (a push that sent nothing says **Nothing was sent.** or **Nothing new to send.**, never **Sent.**), **Invite your group** when you press **Copy invite token**, **Get the group’s updates** when a pull brought pages. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. The full Shared Brain page still shows each brain as a card. An admin token is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin token goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, synthesis or token replace is still running.
 
 **When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, press the small **Replace token** button: on a domain you contribute from, it is beside **Check now** in the **Access token** row of the domain's **Shared Brain** section; on the brain's `shared-…` mirror domain (the only card a read-only member with no domain of their own has), beside **Pull updates**; in **Open Shared Brain**, under **Check now** on the brain's card. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin token. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-token).
 
