@@ -1876,6 +1876,8 @@ export function todoBox(t, data, step, o = {}) {
       + btnG('open-in-agent', 'Which folder, and how to check? ›', ' data-tool="' + escapeHtml(t.id) + '"')
       + (repo ? '' : btnG('choose-repo', 'Set the folder'));
   }
+  // A save under another name (a fix): its own fix first, then the folder sheet.
+  if (step.key === 'save' && step.state === 'fix') doors = (doors || '') + btnG('open-in-agent', 'Which folder, and how to check? ›', ' data-tool="' + escapeHtml(t.id) + '"');
   return '<section class="mem-setup-todo mem-setup-gstep" id="mem-setup-gstep-' + step.key + '" tabindex="-1" data-guide-step="' + step.key + '" data-guide-state="' + step.state + '" aria-label="' + escapeHtml(title) + '">'
     + '<div class="mem-setup-gbody">'
     + '<div class="mem-setup-ghead"><h3 class="mem-setup-gtitle" id="mem-setup-guide-h" tabindex="-1">' + escapeHtml(title) + '</h3>' + st(cls, w) + '</div>'
@@ -2019,8 +2021,11 @@ export function toolReaderContent(data, toolId, opts = {}) {
             // The step's own words (what makes it Ready, under which name),
             // after the steps above, with the first message to copy.
             ? '<p class="mem-setup-ev-p">' + escapeHtml('After the steps above.') + '</p>' + x.html
-              + '<span class="mem-k-doors mem-setup-gdoors"><button type="button" class="btn btn-secondary btn-xs" data-setup-act="copy-first-task" data-tool="' + escapeHtml(t.id) + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '">Copy the first message</button></span>'
-            : x.html + (x.doors ? '<span class="mem-k-doors mem-setup-gdoors">' + x.doors + '</span>' : ''))
+              + '<span class="mem-k-doors mem-setup-gdoors"><button type="button" class="btn btn-secondary btn-xs" data-setup-act="copy-first-task" data-tool="' + escapeHtml(t.id) + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '">Copy the first message</button>'
+              + btnG('open-in-agent', 'Which folder, and how to check? ›', ' data-tool="' + escapeHtml(t.id) + '"') + '</span>'
+            : x.html + ((x.doors || x.key === 'save') ? '<span class="mem-k-doors mem-setup-gdoors">' + (x.doors || '')
+              // A save under another name: which folder the agent was opened in matters too.
+              + (x.key === 'save' ? btnG('open-in-agent', 'Which folder, and how to check? ›', ' data-tool="' + escapeHtml(t.id) + '"') : '') + '</span>' : ''))
           + '</div></li>';
       }).join('') + '</ol></section>'
     : '';

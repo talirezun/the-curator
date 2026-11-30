@@ -657,7 +657,7 @@ try {
       step('…Copy puts the check prompt on the clipboard', /print your working folder/.test((await copied())[0] || ''), (await copied())[0]);
       await shot('agents-setup-open-sheet-1440');
     } else {
-      step('"Open this project in ‹agent›" is reachable from the to-do box (the first save is this agent\'s step left)', false, rd.text);
+      step('"Open this project in ‹agent›" is reachable from the reader (the to-do box, or the save step under Then)', false, rd.text);
     }
     await key('Escape', 'Escape', 27);
     await delay(600);
@@ -691,6 +691,8 @@ try {
     step('375 px, Pro › Agents: no sideways scroll', await noSideways());
     await shot('agents-setup-pro-375');
     await page.setViewport(1360, 1000, 1);
+    // Leave the page as the next section expects it: on Now.
+    await tab('now');
   }
   {
     // v4.5.1 fix round (audit M1 and p05): an arrival that CARRIES a project

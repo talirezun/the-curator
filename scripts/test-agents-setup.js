@@ -135,6 +135,16 @@ for (const [name, c] of Object.entries(CAUSES)) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+{
+  // Two things left: the reason is the TINTED line's, never another line's fix.
+  const d = build('skills missing'); d.tools[0].saved.wrongScope = true; d.tools[0].parts.skills = { state: 'none', word: 'not installed' }; d.tools[0].skillsTarget = { path: '~/.gemini/config/plugins/the-curator/skills', verified: true }; d.toFix = [{ tool: 'antigravity', kind: 'wrong-scope', text: 'Antigravity saved under “main”.', fixes: [] }];
+  const c = M.agentChecklist(d.tools[0], d, { machineWord: 'Mac' });
+  const nx = c.items.find((i) => i.next);
+  ok(nx && nx.key === 'skills' && !/another name/.test(c.reason), 'skills to do + a save under another name: the reason is the tinted line\'s (skills), not the save\'s fix', JSON.stringify([c.reason, nx && nx.key]));
+  const rb = S.toolReaderContent(d, 'antigravity', { pro: false, word: 'Mac' }).bodyHtml;
+  ok(/aria-label="Then"[\s\S]*data-guide-step="save"[\s\S]*data-setup-act="open-in-agent"/.test(rb), '…and the save-under-another-name step under Then offers "Which folder, and how to check?"');
+}
+
 section('§2 never-hide — the REAL agentsPanel, both modes, per cause');
 for (const name of Object.keys(CAUSES)) {
   const d = build(name);
@@ -217,6 +227,10 @@ section('§5 the reader — the one step left first');
   ok(pr.typeLabel === 'Agent harness' && /data-guide-step="hooks"/.test(pr.bodyHtml) && /mem-setup-evfold" open/.test(pr.bodyHtml), 'Pro: "Agent harness", the optional hooks line, the evidence open');
   const ready = S.toolReaderContent(base(), 'antigravity', { pro: false, word: 'Mac' }).bodyHtml;
   ok(!/mem-setup-todo/.test(ready) && /^Nothing left to do on this Mac\./.test(words(ready)), 'Ready: the same layout, no to-do box');
+  const two = build('skills missing'); two.tools[0].saved = { state: 'none', at: null };
+  const tb = S.toolReaderContent(two, 'antigravity', { pro: false, word: 'Mac' }).bodyHtml;
+  ok(/mem-setup-todo[^>]*id="mem-setup-gstep-skills"/.test(tb) && /aria-label="Then"[\s\S]*data-setup-act="open-in-agent"/.test(tb),
+    'two steps left: the skills lead, and the save under Then still offers "Which folder, and how to check?"');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -955,7 +955,12 @@ export function gitPhrase(g) {
 export function agentReason(t, data, o = {}) {
   const word = o.machineWord || 'computer';
   const { steps } = toolGuideSteps(t, data);
-  const first = ((data && data.toFix) || []).find((f) => f && f.tool === t.id) || null;
+  // The reason is the TINTED line's (the guide's next step): a to-fix item of
+  // that step says it in its short words; another step's fix is on its own
+  // line and in its notice. A fix that belongs to no step leads.
+  const mine = ((data && data.toFix) || []).filter((f) => f && f.tool === t.id);
+  const nx = nextGuideStep(steps);
+  const first = (nx ? mine.find((f) => stepKeyOfItem(f) === nx.key) : null) || mine.find((f) => !stepKeyOfItem(f)) || (nx ? null : mine[0]) || null;
   if (first) {
     const r = (shortReason(first) || firstSentence(isStr(first.simpleText) ? first.simpleText : String(first.text || ''))[0] || '').trim();
     return r && !/[.!?]$/.test(r) ? r + '.' : r;
