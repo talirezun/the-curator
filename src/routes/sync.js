@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import {
-  isConfigured, getStatus, getBackupReport, getRemoteStatus, remoteErrorMessage, setup, preflightSetup, syncRefusalOf,
+  isConfigured, getStatus, getBackupReport, getPendingChanges, getRemoteStatus, remoteErrorMessage, setup, preflightSetup, syncRefusalOf,
   SETUP_MODES, push, pull, sync, disconnect, describeSyncError, remoteErrorCode, replaceToken, REPLACE_TOKEN_MESSAGES,
 } from '../brain/sync.js';
 import { noteRemoteStatus } from '../brain/tray-summary.js';
@@ -93,6 +93,27 @@ router.get('/status', async (req, res) => {
 router.get('/backup-report', async (req, res) => {
   try {
     res.json(await getBackupReport());
+  } catch (err) {
+    res.status(500).json(describeSyncError(err));
+  }
+});
+
+// What the next sync sends and brings in, by domain and by file (phase 5,
+// the Sync page's Pro Changes tab). LOCAL and read-only: brain/sync.js
+// getPendingChanges() runs git reads only (argv-only git()), never a fetch,
+// and writes nothing, so it needs no guard. Credential-shaped names are never
+// listed (only counted, as `heldBack`); each list is capped
+// (PENDING_LIST_CAP, with `truncated` and the true `total`). Not connected:
+// 409 {error, code: 'sync-not-configured'}, the code Replace token answers with.
+router.get('/pending', async (req, res) => {
+  try {
+    if (!isConfigured()) {
+      return res.status(409).json({
+        error: 'Sync is not connected on this computer, so nothing is pending. Connect a repository first.',
+        code: 'sync-not-configured',
+      });
+    }
+    res.json(await getPendingChanges());
   } catch (err) {
     res.status(500).json(describeSyncError(err));
   }

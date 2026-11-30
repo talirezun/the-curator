@@ -18,7 +18,7 @@ import {
 } from './sync-deletions.js';
 import {
   CREDENTIAL_GITIGNORE_RULES, isCredentialPath, scanWorkTree, anchoredIgnoreLine,
-  writeExcludeBlock, classifyLeftOut,
+  writeExcludeBlock, classifyLeftOut, isPluginSettingsPath, pluginSettingsHoldSecret,
 } from './sync-safety.js';
 
 // v3.1.0+: the git dir and the stored PAT are USER DATA — they resolve through
@@ -2197,6 +2197,12 @@ export async function getStatus() {
   try {
     const pending = await countNotOnGitHub();
     const lastSync = await readLastSyncStamp();
+    // The folder this backup is bound to (the Sync page's Connection tab,
+    // phase 5): the recorded curator.workTree, as recorded, plus a `~/...`
+    // spelling for the screen. Null when nothing is recorded yet (an install
+    // before v4.1.2 until its first sync) or the record cannot be read.
+    let workTree = null;
+    try { workTree = await readRecordedFolder(); } catch { workTree = null; }
 
     return {
       configured: true,
@@ -2247,11 +2253,187 @@ export async function getStatus() {
       // at connect time, where one extra process is free.
       splitSyncRepo: foreignSyncRepoPresent(),
       adoptedSyncRepo: !!configuredGitDir(),
+      // Additive (phase 5): appended LAST so every earlier field is unchanged.
+      workTree,
+      workTreeShown: workTree === null ? null : tildeShown(workTree),
     };
   } catch (err) {
     // The same shape as every route: a sentence, the detail for support, a code.
     return { configured: true, ...describeSyncError(err) };
   }
+}
+
+/** `~/...` for a path under this user's home: a DISPLAY string only. */
+function tildeShown(p) {
+  let home = '';
+  try { home = homedir(); } catch { home = ''; }
+  if (typeof p !== 'string' || !home) return p;
+  const h = home.replace(/[\\/]+$/, '');
+  if (p === h) return '~';
+  return p.startsWith(h + '/') || p.startsWith(h + '\\') ? '~' + p.slice(h.length) : p;
+}
+
+// ── What is pending, by domain and by file (phase 5, P5-D5) ─────────────────
+//
+// GET /api/sync/pending: the files the next sync sends (UP) and the files it
+// brings in (DOWN), grouped by domain, with a capped list. LOCAL ONLY, like
+// getStatus(): UP is countNotOnGitHub()'s own three sets (the same commands,
+// with --name-status instead of --name-only, so its total is changesCount
+// whenever nothing is held back), DOWN is HEAD..origin/main AS LAST FETCHED
+// (the remote-tracking ref the rail's remote check updates; this never
+// fetches). Writes nothing: every git call here is a read (diff, ls-files,
+// rev-parse, rev-list, merge-base), argv-only through git(), and the one file
+// read is a plugin settings file, to decide whether Sync would hold it back.
+//
+// THE HYGIENE FILTER, THE STAGING GUARD'S (dropUnsafeFromIndex): a
+// credential-shaped name (isCredentialPath) and an Obsidian plugin settings
+// file that holds a key are never listed and never counted — Sync does not
+// send them, so they are not waiting. Only their NUMBER is returned
+// (`heldBack`), never a name.
+//
+// CONTAINMENT: every path is work-tree-relative as git prints it with -z (no
+// quoting). One that is absolute, has an empty, `.` or `..` segment, or
+// resolves outside the knowledge folder is dropped.
+export const PENDING_LIST_CAP = 200;
+
+const CHANGE_OF_STATUS = { A: 'new', C: 'new', M: 'changed', T: 'changed', U: 'changed', D: 'deleted', R: 'renamed' };
+
+/** Is `p` a work-tree-relative path that stays inside `base`? PURE. */
+export function isContainedPendingPath(p, base) {
+  if (typeof p !== 'string' || !p || p.includes('\0')) return false;
+  if (p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p)) return false;
+  if (!p.split('/').every((seg) => seg && seg !== '.' && seg !== '..')) return false;
+  if (!base) return true;
+  const root = path.resolve(base);
+  return path.resolve(root, p).startsWith(root + path.sep);
+}
+
+/** The domain a path belongs to: its top folder; '' for a file at the top. PURE. */
+export function pendingDomainOf(p) {
+  const i = p.indexOf('/');
+  return i === -1 ? '' : p.slice(0, i);
+}
+
+/** `diff --name-status -z` → [[path, change]]; a rename or copy names its new path, as --name-only does. PURE. */
+export function parseNameStatusZ(out) {
+  const f = String(out || '').split('\0');
+  const rows = [];
+  for (let i = 0; i < f.length;) {
+    const status = f[i];
+    if (!status) { i++; continue; }
+    const kind = status[0];
+    if (kind === 'R' || kind === 'C') {
+      if (f[i + 2]) rows.push([f[i + 2], CHANGE_OF_STATUS[kind]]);
+      i += 3;
+    } else {
+      if (f[i + 1]) rows.push([f[i + 1], CHANGE_OF_STATUS[kind] || 'changed']);
+      i += 2;
+    }
+  }
+  return rows;
+}
+
+/** Contain, filter, count by domain, cap. */
+function pendingGroup(entries, { base, cap, held }) {
+  const byDomain = {};
+  const files = [];
+  let total = 0;
+  let heldBack = 0;
+  for (const e of entries) {
+    if (!isContainedPendingPath(e.path, base)) continue;
+    if (held(e.path)) { heldBack++; continue; }
+    total++;
+    const d = pendingDomainOf(e.path);
+    byDomain[d] = (byDomain[d] || 0) + 1;
+    if (files.length < cap) files.push({ ...e, domain: d });
+  }
+  return { total, byDomain, files, truncated: total > files.length, heldBack };
+}
+
+const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+
+export async function getPendingChanges({ cap = PENDING_LIST_CAP } = {}) {
+  if (!isConfigured()) return { configured: false };
+  const lim = Number.isInteger(cap) && cap >= 0 ? Math.min(cap, PENDING_LIST_CAP) : PENDING_LIST_CAP;
+  const base = getDomainsDir();
+
+  // UP — countNotOnGitHub()'s three sets, each file with its kind of change.
+  const up = new Map();
+  let head = true;
+  try { await git(['rev-parse', '--verify', '-q', 'HEAD']); } catch { head = false; }
+  if (head) {
+    const { stdout } = await git(['diff', '--name-status', '-z', 'HEAD']);
+    for (const [p, change] of parseNameStatusZ(stdout)) up.set(p, { path: p, change, committed: false });
+  } else {
+    const { stdout } = await git(['ls-files', '-z']);
+    for (const p of zList(stdout)) up.set(p, { path: p, change: 'new', committed: false });
+  }
+  const { stdout: untracked } = await git(['ls-files', '-z', '--others', '--exclude-standard']);
+  for (const p of zList(untracked)) up.set(p, { path: p, change: 'new', committed: false });
+
+  let haveOrigin = false;
+  if (head) {
+    try { await git(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main']); haveOrigin = true; } catch { haveOrigin = false; }
+    if (haveOrigin) {
+      const { stdout: ahead } = await git(['rev-list', '--count', 'origin/main..HEAD']);
+      if ((parseInt(ahead.trim(), 10) || 0) > 0) {
+        const { stdout: baseOut } = await git(['merge-base', 'HEAD', 'origin/main']).catch(() => ({ stdout: '' }));
+        const mb = baseOut.trim();
+        const { stdout: names } = await git(['diff', '--name-status', '-z', mb ? `${mb}..HEAD` : 'origin/main..HEAD']);
+        for (const [p, change] of parseNameStatusZ(names)) if (!up.has(p)) up.set(p, { path: p, change, committed: true });
+      }
+    } else {
+      // Never pushed: push() would send every tracked file.
+      const { stdout: tracked } = await git(['ls-files', '-z']);
+      for (const p of zList(tracked)) if (!up.has(p)) up.set(p, { path: p, change: 'new', committed: true });
+    }
+  }
+
+  // DOWN — HEAD..origin/main as last fetched. No fetch here.
+  const down = [];
+  let downCommits = null;
+  if (head && haveOrigin) {
+    const { stdout: cnt } = await git(['rev-list', '--count', 'HEAD..origin/main']);
+    downCommits = parseInt(cnt.trim(), 10) || 0;
+    if (downCommits > 0) {
+      const { stdout: baseOut } = await git(['merge-base', 'HEAD', 'origin/main']).catch(() => ({ stdout: '' }));
+      const mb = baseOut.trim();
+      if (mb) {
+        const { stdout: names } = await git(['diff', '--name-status', '-z', `${mb}..origin/main`]);
+        for (const [p, change] of parseNameStatusZ(names)) down.push({ path: p, change });
+      }
+    }
+  }
+
+  // The staging guard's test: a credential-shaped name, or a plugin settings
+  // file on disk that holds a key (read inside the folder, never returned).
+  const secretMemo = new Map();
+  const heldUp = (p) => {
+    if (isCredentialPath(p)) return true;
+    if (!isPluginSettingsPath(p)) return false;
+    if (!secretMemo.has(p)) {
+      let v = false;
+      try { v = pluginSettingsHoldSecret(readFileSync(path.join(base, p), 'utf8')); } catch { v = false; }
+      secretMemo.set(p, v);
+    }
+    return secretMemo.get(p);
+  };
+  const upG = pendingGroup([...up.values()].sort(byPath), { base, cap: lim, held: heldUp });
+  const downG = pendingGroup(down.sort(byPath), { base, cap: lim, held: (p) => isCredentialPath(p) });
+  return {
+    configured: true,
+    cap: lim,
+    up: { total: upG.total, byDomain: upG.byDomain, files: upG.files, truncated: upG.truncated },
+    down: {
+      // null, never 0, when there is no origin/main to compare with yet.
+      total: head && haveOrigin ? downG.total : null,
+      commits: downCommits,
+      byDomain: downG.byDomain,
+      files: downG.files,
+      truncated: downG.truncated,
+    },
+    heldBack: upG.heldBack + downG.heldBack,
+  };
 }
 
 // ── Remote status: "how much is waiting on GitHub" ───────────────────────────
@@ -2434,6 +2616,8 @@ async function runRemoteCheck(now, repoKey) {
       checkedAt: new Date(now).toISOString(),
       remoteError: null,
       remoteErrorCode: null,
+      // Additive (phase 5): the incoming files per domain, from the full list.
+      byDomain: incoming.byDomain || {},
     };
   } catch (err) {
     // null, not 0 — see the honesty rule above.
@@ -3354,7 +3538,20 @@ async function countIncoming(rev = 'origin/main') {
 
   const { stdout: names } = await git(['diff', '--name-only', `${base}..${rev}`]);
   const list = names.split('\n').filter(Boolean);
-  return { commits, files: list.length, preview: list.slice(0, 20) };
+  // byDomain (phase 5, additive): per top folder, from the FULL list (the
+  // preview is the first 20). Read with -z so a name git would quote (a
+  // non-ASCII folder) is counted under its own folder. Credential-shaped
+  // names are not counted, as on the Sync page's lists.
+  const byDomain = {};
+  try {
+    const { stdout: raw } = await git(['diff', '--name-only', '-z', `${base}..${rev}`]);
+    for (const p of zList(raw)) {
+      if (isCredentialPath(p)) continue;
+      const d = pendingDomainOf(p);
+      byDomain[d] = (byDomain[d] || 0) + 1;
+    }
+  } catch { /* the counts above stand; the breakdown is left empty */ }
+  return { commits, files: list.length, preview: list.slice(0, 20), byDomain };
 }
 
 export async function pull(opts = {}) {
