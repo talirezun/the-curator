@@ -363,9 +363,16 @@ ok(/const ATTRIBUTION_FIXED_NOTE = 'Fixed when you join: changing it means leavi
   'wizard step 4: what is irreversible about attribution is in the visible hint');
 // Sync: no in-app revert, and the git route back, beside the actions.
 const syncCode = code(byRel['views/sync.js'].src);
-ok(/const SYNC_UNDO_NOTE = 'The Curator has no revert control\. A git client pointed at your knowledge folder can undo a sync\.'/.test(syncCode) &&
-   /'<div class="sync-undo-note">' \+ escapeHtml\(SYNC_UNDO_NOTE\) \+ '<\/div>'/.test(fnBody(syncCode, 'renderConfigured')),
-  'Sync: "no revert control; a git client can undo a sync" is printed beside the sync actions');
+// Phase 5: the line is the page model's (views/sync/model.js), drawn by the
+// page's foot under every tab in both modes (views/sync/page.js footChild),
+// and renderConfigured draws that foot.
+{
+  const syncModel = readFileSync(join(NEXT, 'views/sync/model.js'), 'utf8');
+  const syncPage = readFileSync(join(NEXT, 'views/sync/page.js'), 'utf8');
+  ok(/export const SYNC_UNDO_NOTE = 'The Curator has no revert control\. A git client pointed at your knowledge folder can undo a sync\.'/.test(syncModel) &&
+     /esc\(SYNC_UNDO_NOTE\)/.test(fnBody(syncPage, 'footChild')) && /SP\.footChild\(/.test(fnBody(syncCode, 'renderConfigured')),
+    'Sync: "no revert control; a git client can undo a sync" is printed beside the sync actions');
+}
 // Chat: the state line.
 const chatCode = code(byRel['views/chat.js'].src);
 ok(/its knowledge lives in another domain \\u2014 this chat reads only ' \+ state\.activeDomain/.test(fnBody(chatCode, 'projectKnowledgeReadout')),

@@ -443,7 +443,12 @@ ok(!code.sync.includes('sync-domain-state'), 'sync: the per-domain column that c
 ok(!code.sync.includes('sync-domain-footnote'), 'sync: the footnote apologising for it is gone');
 ok(!code.syncCss.includes('.sync-domain-state {'), 'sync.css: .sync-domain-state went with it');
 ok(!code.syncCss.includes('.sync-domain-footnote {'), 'sync.css: .sync-domain-footnote went with it');
-ok(code.sync.includes('sync-domain-name'), 'sync: the real domain NAMES (from GET /api/domains) are still listed');
+// RETIRED BY NAME (phase 5, CONTRACT-sync-v480): "sync: the real domain NAMES
+// (from GET /api/domains) are still listed". The sidebar list went in both
+// modes (P5-D4); the real names now head Pro's Changes › By domain table, with
+// real per-domain counts from GET /api/sync/pending (test-sync-behaviour.js §B).
+ok(!code.sync.includes('sync-domain-name') && /SM\.byDomainRows\(\{ domains: state\.domains/.test(code.sync),
+  'sync: the sidebar list is gone; the real domain names feed By domain');
 ok(!code.sync.includes('PER DOMAIN'), 'sync: the heading no longer promises per-domain state');
 
 // ── §7b the "History — coming soon" card (v3.24.0) ──────────────────────
@@ -474,8 +479,11 @@ ok(!code.sync.includes("'History'"), 'sync: the bare "History" eyebrow that intr
   // v3.71.1: the header's info is the `sync.page` explainer, rendered from
   // shared/explainers.js — so the PROSE assertions read the explainer the
   // user is served, and the call site is pinned to that key.
-  ok(/info:\s*explainerHtml\('sync\.page'\),\s*infoHtml:\s*true/.test(fnMain),
-    'renderMain: renderViewHeader is called WITH an info field — the sync.page explainer, as HTML');
+  // Phase 5: the header is the kit's object page (views/sync/page.js
+  // syncHeader), and its ⓘ is the same `sync.page` explainer, as a mark.
+  const pageSrc = readFileSync(path.join(ROOT, 'src/public/next/views/sync/page.js'), 'utf8');
+  ok(/explainerMark\('sync-page-info', 'sync\.page'\)/.test(pageSrc) && /SP\.syncHeader\(/.test(fnMain + extractFunction(code.sync, 'renderConfigured')),
+    'the Sync header carries the sync.page explainer as its ⓘ (views/sync/page.js syncHeader)');
   const syncXp = explainerHtml('sync.page');
   const syncXpText = syncXp.replace(/<[^>]*>/g, ' ');
   ok(/git commit/.test(syncXpText), 'sync.page explainer: names the actual recovery mechanism (a git commit)');

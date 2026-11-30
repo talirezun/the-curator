@@ -243,7 +243,6 @@ const NON_TEXT_COLOR = [
   '.dm-group-summary svg',        // disclosure chevron — 4.27 dark / 4.14 light
   '.sbw-note-block svg',          // note-block icon     — 4.33 / 3.87
   '.dm-quick-note-busy svg',      // busy warning icon   — 9.75 / 3.16
-  '.sync-sidebar-busy svg',       // busy warning icon   — 9.11 / 3.21
   '.sb-token-warn > svg',         // shown-once warning  — 9.11 / 3.21
 ];
 const isNonText = (sel) => NON_TEXT_COLOR.includes(sel);
@@ -435,7 +434,9 @@ const SURVIVORS = [
   ['domains', /\.dm-browse-dot\s*\{[^}]*background:\s*var\(--text-3\)/, '.dm-browse-dot background — a 6px dot, 6.16 / 5.60 against a 3:1 floor (4.27 / 4.14 before the ramp change)'],
   // v3.89.0: the fold-row chevron moved, unchanged, into the section kit.
   ['shared/section', /\.cur-fold-summary svg\s*\{[^}]*color:\s*var\(--text-3\)/, '.cur-fold-summary svg — a chevron glyph, 6.16 / 5.60 (was .dm-group-summary svg)'],
-  ['sync',    /\.sync-domain-dot\s*\{[^}]*background:\s*var\(--text-3\)/, '.sync-domain-dot background — was --text-faint at 2.26 / 2.34, UNDER the 3:1 non-text floor at the time; --text-3 cleared it then at 4.27 / 4.14 and clears it now at 6.16 / 5.60'],
+  // RETIRED BY NAME (phase 5, CONTRACT-sync-v480): ".sync-domain-dot
+  // background …". Sync has no sidebar now, so the dot and its rule are gone;
+  // §5b below asserts that, so the survivor is not silently missing.
   ['shared',  /\.sbw-note-block svg\s*\{[^}]*color:\s*var\(--text-3\)/, '.sbw-note-block svg — an icon, 6.24 / 5.24 on --surface-inset'],
 ];
 for (const [file, re, why] of SURVIVORS) {
@@ -446,6 +447,7 @@ for (const [file, re, why] of SURVIVORS) {
 ok(worst('--text-3', '--surface') >= NONTEXT_FLOOR,
    `and --text-3 genuinely clears the ${NONTEXT_FLOOR} non-text floor (${C(D, '--text-3', '--surface')} / ` +
    `${C(L, '--text-3', '--surface')}), so keeping those four is correct rather than merely tolerated`);
+ok(!/\.sync-domain-dot\b/.test(stripComments(FILES.sync)), '§5b views/sync.css: .sync-domain-dot is GONE with the sidebar list (phase 5), not left behind');
 // ── INVERTED (5/6). Was "while --text-faint does NOT, which is why
 // .sync-domain-dot had to move even though it is not text". The ramp change
 // lifted --text-faint over 3:1, so the CLAUSE is now false while the DECISION it
@@ -479,8 +481,9 @@ const NAMED = [
   // `.dm-chip-amber` left this table in v3.66.0 WITH the chip row itself: the
   // six category counts are a monitor with depth bars now (placement P6), and
   // a category is not an outcome, so no tone is painted on it at all.
-  ['sync',    /\.sync-sidebar-busy svg\s*\{[^}]*color:\s*var\(--attention-text\)/,
-   '.sync-sidebar-busy keeps its amber icon while the sentence goes --text'],
+  // RETIRED BY NAME (phase 5): ".sync-sidebar-busy keeps its amber icon while
+  // the sentence goes --text". The sidebar's write-gate note is a kit notice
+  // in the page's alerts now (shared/notice.css owns its tone).
   ['shared',  /\.upd-warning\s*\{[\s\S]*?border-top:\s*1px solid var\(--attention-text\)/,
    '.upd-warning moves the amber onto the top border it already had (1.11 / 1.05 as --border-subtle, ' +
    '9.11 / 3.21 as --attention-text) rather than adding a new box'],

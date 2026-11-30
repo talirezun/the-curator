@@ -303,16 +303,18 @@ section('§5  Render helpers — the Sync view and the Shared Brain labels');
   const syncSrc = R('src/public/next/views/sync.js');
   const v = new Function(
     extractFunction(syncSrc, 'formatSyncTime', 'sync.js') + '\n' +
-    extractFunction(syncSrc, 'pendingNoteText', 'sync.js') + '\n' +
     extractFunction(syncSrc, 'sharedBrainRowLines', 'sync.js') + '\n' +
-    'return { formatSyncTime, pendingNoteText, sharedBrainRowLines };'
+    'return { formatSyncTime, sharedBrainRowLines };'
   )();
   const now = Date.parse('2026-09-25T12:00:00');
   ok(/2025/.test(v.formatSyncTime('2025-09-03T09:10:00', now)), '5a: F14 — a sync from last year carries its year', v.formatSyncTime('2025-09-03T09:10:00', now));
   ok(!/2026/.test(v.formatSyncTime('2026-09-03T09:10:00', now)), '5b: …this year\'s dates stay short');
-  eq(v.pendingNoteText({ changesCount: 4, uncommittedCount: 3 }), '4 local changes not pushed (1 in commits not yet pushed)',
-    '5c: F2 — the note names the part that is committed but not pushed');
-  eq(v.pendingNoteText({ configured: true, error: 'x' }), 'local changes not counted',
+  // Phase 5 (CONTRACT-sync-v480): pendingNoteText() is retired by name; its
+  // two rules live on in the page model's Up row, asserted here the same way.
+  const SMod = await import('../src/public/next/views/sync/model.js');
+  eq(SMod.upRow({ changesCount: 4, uncommittedCount: 3 }).meta, '4 files changed here since the last sync (1 in commits not yet pushed)',
+    '5c: F2 — the Up row names the part that is committed but not pushed');
+  ok(SMod.upRow({ configured: true, error: 'x' }).meta === 'The files changed here could not be counted' && SMod.upRow({ configured: true, error: 'x' }).status.kind === 'unknown',
     '5d: a status that could not be counted is not "0 local changes"');
   const lines = v.sharedBrainRowLines({ enabled: true, connections: [
     { label: 'Cohort A', last_contribution_at: '2026-09-25T10:00:00', last_push_at: '2026-09-25T11:00:00' },
@@ -357,6 +359,10 @@ section('§5  Render helpers — the Sync view and the Shared Brain labels');
     extractFunction(syncSrc, 'tokenPanelOpen', 'sync.js') + '\n' +
     extractFunction(syncSrc, 'onSyncRunChanged', 'sync.js') + '\n' +
     extractFunction(syncSrc, 'onGateChange', 'sync.js') + '\n' +
+    // Phase 5: a write settling elsewhere is a BACKGROUND paint (paintIdle,
+    // nothing held here) and also re-reads the Down count and the lists.
+    'function paintIdle() { render(); }\n' +
+    'function refreshExtras() { calls.push("refreshExtras"); }\n' +
     extractFunction(syncSrc, 'onAction', 'sync.js') + '\n' +
     'return { onGateChange, onAction };'
   );

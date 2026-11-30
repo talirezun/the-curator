@@ -1,0 +1,461 @@
+#!/usr/bin/env node
+/**
+ * e2e-sync.mjs — the Sync page on the kit (phase 5, CONTRACT-sync-v480),
+ * DRIVEN IN A REAL BROWSER (LIVE_LOCAL).
+ *
+ * An ISOLATED world: its own knowledge folder, user-data folder and a FAKE
+ * HOME; CURATOR_NO_OPEN; the model stubbed (no provider call is possible).
+ * The GitHub backup is a LOCAL BARE REPOSITORY (`file://…`), and a second
+ * clone of it plays "another computer" — no network, no GitHub, no token.
+ * Every press is a REAL POINTER press at the control's centre after a hit
+ * test (CDP mouse events), never el.click().
+ *
+ *   1  not connected: the header, today's connect card, no sidebar column;
+ *      connect through the card (Push my wiki).
+ *   2  Simple: ONE sentence, the Up / Down / Shared Brain rows, no tabs, no
+ *      Push only, the quiet "More in Pro" line; "···" › Replace token… opens
+ *      the form with focus in its field, Cancel puts focus on "···";
+ *      Disconnect… opens today's confirm with focus on Cancel.
+ *   3  (server restarted, so the remote check is fresh) another computer has
+ *      pushed: the sentence and the Down row count it; the Up row counts the
+ *      local changes.
+ *   4  Pro: the figure strip, Now · Changes · Connection; By domain and Files
+ *      from /api/sync/pending, Up/Down, the filter keeping its caret; the
+ *      Connection tab's folder (~-relative) and token fact; Push only refused
+ *      by GitHub (an error in full); Pull only; Push only.
+ *   5  the deletion question in BOTH modes: Cancel changes nothing; Delete
+ *      them runs; focus never on body.
+ *   6  a token error (the one forced response: GitHub cannot be asked
+ *      offline) opens Replace token beside it; Check and save (forced OK).
+ *   7  375 px in both modes: no sideways scroll; both themes.
+ *   8  Disconnect: the page returns to the connect card, focus in its field.
+ *
+ *   node scripts/e2e-sync.mjs [--shots <dir>] [--keep]
+ */
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { launchBrowser, findBrowser } from './visual/browser.js';
+import { CdpConnection, CdpPage } from './visual/cdp.js';
+
+const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
+const KEEP = args.includes('--keep');
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+let passed = 0;
+let failed = 0;
+function step(name, ok, detail) {
+  if (ok) { passed++; console.log('  \x1b[32m✓\x1b[0m ' + name + (detail ? ' — ' + String(detail).slice(0, 220) : '')); }
+  else { failed++; console.log('  \x1b[31m✗\x1b[0m ' + name + (detail ? ' — ' + String(detail).slice(0, 900) : '')); }
+  return !!ok;
+}
+if (!findBrowser()) {
+  console.log('⊘ e2e-sync: no Chrome / Chromium / Edge found — skipped (it needs a real browser).');
+  process.exit(0);
+}
+
+// ── the isolated world ─────────────────────────────────────────────────────
+const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-sync-'));
+const ws = {
+  domains: path.join(base, 'home', 'Knowledge'), userData: path.join(base, 'userdata'), home: path.join(base, 'home'),
+  remote: path.join(base, 'remote.git'), other: path.join(base, 'other'),
+};
+mkdirSync(ws.domains, { recursive: true });
+mkdirSync(ws.userData, { recursive: true });
+const GENV = { ...process.env, HOME: ws.home, GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' };
+const git = (cwd, ...a) => execFileSync('git', a, { cwd, env: GENV, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
+const page1 = (title) => `---\ntitle: ${title}\n---\n\n# ${title}\n\nA synthetic page.\n`;
+function seedDomain(root, slug, pages) {
+  mkdirSync(path.join(root, slug, 'wiki', 'concepts'), { recursive: true });
+  writeFileSync(path.join(root, slug, 'CLAUDE.md'), `# ${slug}\n\nA synthetic domain.\n`);
+  writeFileSync(path.join(root, slug, 'wiki', 'index.md'), `# ${slug}\n`);
+  writeFileSync(path.join(root, slug, 'wiki', 'log.md'), `# log\n`);
+  for (const p of pages) writeFileSync(path.join(root, slug, 'wiki', 'concepts', p + '.md'), page1(p));
+}
+seedDomain(ws.domains, 'articles', ['retry-storm', 'payments-team', 'old-note', 'circuit-breaker', 'backoff', 'idempotency', 'rate-limit', 'jitter']);
+seedDomain(ws.domains, 'work', ['standup', 'roadmap']);
+seedDomain(ws.domains, 'lectures', ['week-1']);
+execFileSync('git', ['init', '-q', '--bare', '-b', 'main', ws.remote], { env: GENV });
+const REMOTE_URL = 'file://' + ws.remote;
+// A token in GitHub's shape, built at run time (no credential-shaped literal in the repository).
+const FAKE_TOKEN = ['ghp', 'E2Esynthetic'.padEnd(36, '0')].join('_');
+writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
+  geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
+const stubLog = path.join(base, 'stub.log');
+writeFileSync(stubLog, '');
+
+const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const env = { ...process.env };
+for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
+Object.assign(env, { PORT: String(port), CURATOR_NO_OPEN: '1', HOME: ws.home, CURATOR_TEST_USER_DATA_DIR: ws.userData,
+  CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_INSTALL_HOME: ws.home, HEALTH_STUB_LOG: stubLog,
+  GIT_CONFIG_NOSYSTEM: '1', GIT_TERMINAL_PROMPT: '0' });
+let child = null;
+let serverLog = '';
+const origin = `http://localhost:${port}`;
+async function startServer() {
+  child = spawn(process.execPath, ['--import', path.join(REPO, 'scripts/test-helpers/health-model-stub.mjs'), path.join(REPO, 'src', 'server.js')],
+    { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.on('data', (d) => { serverLog += d; });
+  child.stderr.on('data', (d) => { serverLog += d; });
+  for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) return; } catch { /* not yet */ } await delay(200); }
+  throw new Error('the server did not start');
+}
+async function stopServer() {
+  if (!child) return;
+  const c = child;
+  child = null;
+  await new Promise((res) => { c.once('exit', res); c.kill(); setTimeout(res, 4000); });
+}
+await startServer();
+
+let browser = null;
+let conn = null;
+try {
+  browser = await launchBrowser();
+  conn = await CdpConnection.connect(browser.wsUrl);
+  const page = await CdpPage.create(conn);
+  await page.setViewport(1440, 1000, 1);
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  await page.navigate(origin + '/api/version');
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
+    localStorage.setItem('curator-next-view', 'sync'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
+    sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
+  await page.navigate(origin);
+
+  const until = async (label, fn, arg, ms = 20000) => {
+    const t0 = Date.now();
+    for (;;) {
+      let v = null;
+      try { v = await page.evaluate(fn, arg); } catch { v = null; }
+      if (v) return v;
+      if (Date.now() - t0 > ms) throw new Error('timed out waiting for ' + label);
+      await delay(120);
+    }
+  };
+  const shot = async (name) => {
+    if (!SHOTS) return;
+    await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast, [data-toast]').forEach((t) => { t.style.display = 'none'; }));
+    await delay(250);
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
+  };
+  const fullShot = async (name) => {
+    if (!SHOTS) return;
+    // The whole column: the main pane scrolls, so it is grown for the capture and put back.
+    const h = await page.evaluate(() => { const m = document.querySelector('main.main'); return m ? Math.min(6000, m.scrollHeight + 40) : 1000; });
+    const vp = await page.evaluate(() => [innerWidth, innerHeight]);
+    await page.setViewport(vp[0], Math.max(vp[1], h), 1);
+    await delay(350);
+    await shot(name);
+    await page.setViewport(vp[0], vp[1], vp[0] < 500 ? 2 : 1);
+    await delay(250);
+  };
+  const hitTest = (sel, which = 0) => page.evaluate((s, w) => {
+    const all = [...document.querySelectorAll(s)];
+    const el = w === 'last' ? all[all.length - 1] : all[w];
+    if (!el) return { ok: false, why: 'missing' };
+    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return { ok: false, why: 'no box' };
+    const x = r.x + r.width / 2;
+    const y = r.y + r.height / 2;
+    const top = document.elementFromPoint(x, y);
+    const hit = !!top && (top === el || el.contains(top));
+    const d = (n) => (n ? (n.tagName + (n.id ? '#' + n.id : '') + (n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\s+/).join('.') : '')).slice(0, 90) : 'null');
+    return { ok: hit, x, y, why: hit ? '' : 'covered by ' + d(top) };
+  }, sel, which);
+  const press = async (sel, which = 0) => {
+    const h = await hitTest(sel, which);
+    if (!h.ok) throw new Error('real-pointer press refused on ' + sel + ' [' + which + ']: ' + h.why);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+    await page.click(h.x, h.y);
+    return h;
+  };
+  const typeText = async (text) => { await page.send('Input.insertText', { text }); };
+  const key = async (k, code, keyCode) => {
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode });
+  };
+  const active = () => page.evaluate(() => { const a = document.activeElement; return a ? { id: a.id || '', body: a === document.body, act: a.getAttribute && a.getAttribute('data-syn-act'), tab: a.getAttribute && a.getAttribute('data-kit-tab'), text: (a.textContent || '').trim().slice(0, 40) } : null; });
+  const notBody = () => page.evaluate(() => !!document.activeElement && document.activeElement !== document.body);
+  const sentence = () => page.evaluate(() => { const p = document.querySelector('.syn-page .kit-op-status'); return p ? p.textContent : null; });
+  const noSideways = () => page.evaluate(() => {
+    const m = document.querySelector('main.main') || document.scrollingElement;
+    return m.scrollWidth <= m.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
+  });
+  const setPro = async (on) => {
+    await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
+    await page.evaluate(() => location.reload());
+    await until('the page after a mode change', (want) => document.documentElement.getAttribute('data-pro') === want && !!document.querySelector('.syn-page .kit-op-status'), on ? 'on' : 'off', 30000);
+    await delay(700);
+  };
+  const settled = async (label) => {
+    await until(label || 'the run to settle', () => {
+      const b = document.getElementById('btn-sync-now');
+      return b && !b.disabled && !/Syncing/.test(b.textContent);
+    }, null, 60000);
+    await delay(500);
+  };
+  const menu = async (value) => {
+    await press('#sync-more');
+    await until('the "···" menu', () => !!document.querySelector('[role="listbox"] [data-lb-value]'), null, 5000);
+    await press('[role="listbox"] [data-lb-value="' + value + '"]');
+    await delay(400);
+  };
+
+  // ═══ 1. Not connected ═══════════════════════════════════════════════════
+  await until('the Sync page', () => !!document.querySelector('.syn-page .kit-op-status'), null, 40000);
+  await until('the connect card', () => !!document.getElementById('setup-repo-url'), null, 20000);
+  step('not connected: kicker Sync, title Sync, one sentence', /^Not connected\./.test(await sentence()), await sentence());
+  step('not connected: today\'s connect card, its three starting directions', await page.evaluate(() =>
+    [...document.querySelectorAll('.sync-setup-field .theme-seg-btn')].map((b) => b.dataset.mode).join() === 'push,merge,pull'));
+  step('no sidebar column while Sync is mounted', await page.evaluate(() => document.documentElement.hasAttribute('data-no-sidebar')
+    && getComputedStyle(document.getElementById('sidebar')).display === 'none'));
+  await shot('01-not-connected-1440-dark');
+  await press('#setup-repo-url');
+  await typeText(REMOTE_URL);
+  await press('#setup-token');
+  await typeText(FAKE_TOKEN);
+  await press('#btn-sync-connect');
+  await until('connected', () => { const p = document.querySelector('.syn-page .kit-op-status'); return p && /^Backed up to/.test(p.textContent); }, null, 60000);
+  await until('the Down row read', () => /checked|Could not be checked/.test((document.querySelector('[data-kit-row="down"]') || {}).textContent || ''), null, 40000);
+  await delay(600);
+
+  // ═══ 2. Simple, connected ═══════════════════════════════════════════════
+  step('opens in Simple (Pro off)', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
+  const s1 = await sentence();
+  step('ONE sentence: repository, last synced, both directions', /^Backed up to .+remote\.git\. Last synced (just now|\d+ (sec|min) ago)\. Everything here is on GitHub; nothing new on GitHub\.$/.test(s1), s1);
+  step('the Up, Down and Shared Brain rows, each with one chip', await page.evaluate(() => {
+    const ids = [...document.querySelectorAll('[data-syn-panel="now"] .kit-row')].map((r) => r.getAttribute('data-kit-row'));
+    return ids.join() === 'up,down,shared' && !!document.querySelector('[data-kit-row="up"] .kit-chip') && !!document.querySelector('[data-kit-row="down"] .kit-chip');
+  }));
+  step('Simple: no tab strip, no figure strip, no Push only / Pull only', await page.evaluate(() =>
+    !document.querySelector('.syn-page [role="tablist"], .syn-page .cur-ov, #btn-sync-push, #btn-sync-pull')));
+  step('Simple: the quiet lines (no undo; where Replace token and Disconnect are; More in Pro)', await page.evaluate(() => {
+    const t = [...document.querySelectorAll('.syn-quiet')].map((q) => q.textContent).join(' | ');
+    return /no revert control/.test(t) && /Replace token and Disconnect are in/.test(t) && /More in Pro: Push only and Pull only, changes by domain, the list of files\. Turn on Pro ›/.test(t);
+  }));
+  step('the old sidebar list "Domains backed up" is gone', await page.evaluate(() => !/DOMAINS BACKED UP/i.test(document.body.textContent)));
+  await fullShot('02-simple-connected-1440-dark');
+
+  await menu('token');
+  step('"···" › Replace token…: the form opens with focus in its field', await page.evaluate(() => document.activeElement && document.activeElement.id === 'sync-token-input'), JSON.stringify(await active()));
+  await shot('03-simple-replace-token-1440-dark');
+  await press('#btn-token-cancel');
+  await delay(300);
+  step('Cancel: the form goes, focus on "···" (never body)', (await active()).id === 'sync-more', JSON.stringify(await active()));
+  await menu('disconnect');
+  step('"···" › Disconnect…: today\'s confirm, focus on its Cancel', await page.evaluate(() => !!document.getElementById('btn-disconnect-confirm') && document.activeElement && document.activeElement.id === 'btn-disconnect-cancel'), JSON.stringify(await active()));
+  step('...its words unchanged', await page.evaluate(() => /Disconnect this repository\? Your local wiki files stay exactly as they are/.test(document.getElementById('sync-disconnect-confirm').textContent)));
+  await press('#btn-disconnect-cancel');
+  await delay(300);
+  step('Cancel: still connected, focus on "···"', (await active()).id === 'sync-more' && /^Backed up to/.test(await sentence()), JSON.stringify(await active()));
+
+  // ═══ 3. Another computer pushes; local changes. A restarted server's remote check is fresh. ═══
+  git(base, 'clone', '-q', REMOTE_URL, ws.other);
+  git(ws.other, 'config', 'user.email', 'other@e2e'); git(ws.other, 'config', 'user.name', 'Other computer'); git(ws.other, 'config', 'commit.gpgsign', 'false');
+  writeFileSync(path.join(ws.other, 'work', 'wiki', 'concepts', 'from-studio.md'), page1('From studio'));
+  writeFileSync(path.join(ws.other, 'articles', 'wiki', 'concepts', 'from-studio-a.md'), page1('From studio A'));
+  writeFileSync(path.join(ws.other, 'articles', 'wiki', 'concepts', 'from-studio-b.md'), page1('From studio B'));
+  git(ws.other, 'add', '-A'); git(ws.other, 'commit', '-q', '-m', 'from another computer'); git(ws.other, 'push', '-q', 'origin', 'main');
+  writeFileSync(path.join(ws.domains, 'articles', 'wiki', 'concepts', 'retry-storm.md'), page1('Retry storm, revised'));
+  writeFileSync(path.join(ws.domains, 'articles', 'wiki', 'concepts', 'new-idea.md'), page1('New idea'));
+  writeFileSync(path.join(ws.domains, 'lectures', 'wiki', 'concepts', 'week-1.md'), page1('Week 1, revised'));
+  await stopServer();
+  await startServer();
+  await page.evaluate(() => location.reload());
+  await until('the Down count', () => /3 files changed on another computer/.test((document.querySelector('[data-kit-row="down"]') || {}).textContent || ''), null, 40000);
+  await delay(500);
+  const s2 = await sentence();
+  step('the sentence counts both directions', /3 changes here are not on GitHub yet; 3 on GitHub are not here yet\.$/.test(s2), s2);
+  step('the Up row: 3 files, chip "3 to send"', await page.evaluate(() => /3 files changed here since the last sync/.test(document.querySelector('[data-kit-row="up"]').textContent)
+    && /3 to send/.test(document.querySelector('[data-kit-row="up"] .kit-chip').textContent)));
+  step('the Down row: "3 files changed on another computer · checked …", chip "3 to bring in"', await page.evaluate(() =>
+    /3 files changed on another computer · checked /.test(document.querySelector('[data-kit-row="down"]').textContent)
+    && /3 to bring in/.test(document.querySelector('[data-kit-row="down"] .kit-chip').textContent)));
+  await fullShot('04-simple-both-directions-1440-dark');
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+  await page.evaluate(() => { localStorage.setItem('curator-next-theme', 'light'); document.documentElement.setAttribute('data-theme', 'light'); });
+  await delay(300);
+  await fullShot('05-simple-both-directions-1440-light');
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  await page.evaluate(() => { localStorage.setItem('curator-next-theme', 'dark'); document.documentElement.setAttribute('data-theme', 'dark'); });
+
+  // ═══ 4. Pro ══════════════════════════════════════════════════════════════
+  await setPro(true);
+  await until('the pending lists', () => !!document.querySelector('[data-kit-table="syn-domains"]'), null, 20000);
+  step('Pro: the figure strip, five tiles', await page.evaluate(() => {
+    const l = [...document.querySelectorAll('.syn-page .cur-ov [class*="label"]')].map((x) => x.textContent.trim().toLowerCase());
+    return ['not on github', 'in commits', 'not here yet', 'last synced', 'domains'].every((w) => l.some((x) => x.includes(w)));
+  }), await page.evaluate(() => document.querySelector('.syn-page .cur-ov') ? document.querySelector('.syn-page .cur-ov').textContent.replace(/\s+/g, ' ') : 'none'));
+  step('Pro: tabs Now · Changes · Connection', await page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="synt"] [data-kit-tab]')].map((b) => b.getAttribute('data-kit-tab')).join() === 'now,changes,connection'));
+  step('Pro: no "More in Pro" line', await page.evaluate(() => !/More in Pro/.test(document.querySelector('.syn-page').textContent)));
+  await press('#synt-tab-changes');
+  await delay(300);
+  step('Changes: shown, the others hidden; focus on its tab', await page.evaluate(() => !document.querySelector('[data-syn-panel="changes"]').hidden && document.querySelector('[data-syn-panel="now"]').hidden) && (await active()).tab === 'changes');
+  const domainsTable = await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="syn-domains"] tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()).join(':')));
+  step('By domain: articles up 2 / down 2, lectures 1 / 0, work 0 / 1', domainsTable.includes('articles:2:2') && domainsTable.includes('lectures:1:0') && domainsTable.includes('work:0:1'), JSON.stringify(domainsTable));
+  const upFiles = await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="syn-files"] tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent.trim()).join('|')));
+  step('Files (Up): path · change · domain', upFiles.includes('articles/wiki/concepts/new-idea.md|new|articles') && upFiles.includes('articles/wiki/concepts/retry-storm.md|changed|articles') && upFiles.length === 3, JSON.stringify(upFiles));
+  step('"Showing 3 of 3"', await page.evaluate(() => /Showing 3 of 3/.test(document.querySelector('.syn-shown').textContent)));
+  await press('[data-kit-segmented="syn-dir"] [data-kit-seg="down"]');
+  await delay(300);
+  const downFiles = await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="syn-files"] tbody tr')].map((tr) => tr.querySelector('td').textContent.trim()));
+  step('Files (Down): the three files from the other computer', downFiles.length === 3 && downFiles.every((p) => /from-studio/.test(p)), JSON.stringify(downFiles));
+  await press('#syn-files-filter');
+  await typeText('studio-a');
+  await delay(300);
+  step('the filter narrows the list and keeps the caret in the field', await page.evaluate(() => document.activeElement && document.activeElement.id === 'syn-files-filter'
+    && document.querySelectorAll('[data-kit-table="syn-files"] tbody tr').length === 1 && /matching/.test(document.querySelector('.syn-shown').textContent)));
+  await fullShot('06-pro-changes-1440-dark');
+  await page.evaluate(() => { const i = document.getElementById('syn-files-filter'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await press('#synt-tab-connection');
+  await delay(300);
+  step('Connection: the repository, the folder (~-relative), the token fact, Disconnect…', await page.evaluate(() => {
+    const t = document.querySelector('[data-syn-panel="connection"]').textContent;
+    return /remote\.git · branch main/.test(t) && /~\/Knowledge · the folder cannot change while connected/.test(t)
+      && /Saved on this computer\. GitHub does not tell The Curator when it expires\./.test(t) && /Disconnect…/.test(t);
+  }), await page.evaluate(() => document.querySelector('[data-syn-panel="connection"]').textContent.replace(/\s+/g, ' ').slice(0, 400)));
+  await shot('07-pro-connection-1440-dark');
+  await press('[data-syn-panel="connection"] [data-syn-act="token-open"]');
+  await delay(300);
+  step('Connection › Replace token…: the form, focus in its field', (await active()).id === 'sync-token-input');
+  await press('#btn-token-cancel');
+  await delay(300);
+  step('...Cancel: focus not on body', await notBody(), JSON.stringify(await active()));
+
+  await press('#synt-tab-changes');
+  await delay(200);
+  await press('#btn-sync-push');
+  await settled('Push only');
+  const pushErr = await page.evaluate(() => { const e = document.getElementById('sync-action-error'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
+  step('Push only while GitHub is ahead: refused, the error in full on the page', !!pushErr && /role|/.test(pushErr), pushErr);
+  step('...focus kept on Push only (never body)', (await active()).id === 'btn-sync-push', JSON.stringify(await active()));
+  await fullShot('08-pro-push-refused-1440-dark');
+  await press('#btn-sync-pull');
+  await settled('Pull only');
+  const pullOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
+  step('Pull only: the outcome names the files', !!pullOut && /Pulled 3 files from GitHub/.test(pullOut), pullOut);
+  step('...the other computer\'s files are here', existsSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'from-studio.md')));
+  await press('#btn-sync-push');
+  await settled('Push only again');
+  const pushOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
+  step('Push only: pushed, outcome on the page', !!pushOut && /Pushed \d+ files? to GitHub/.test(pushOut), pushOut);
+  await until('the counts back to zero', () => /Everything here is on GitHub; nothing new on GitHub\./.test(document.querySelector('.syn-page .kit-op-status').textContent), null, 30000);
+  step('the sentence after both: everything agreed', true);
+
+  // ═══ 5. The deletion question, both modes ════════════════════════════════
+  for (const p of ['circuit-breaker', 'backoff', 'idempotency', 'rate-limit', 'jitter', 'old-note']) rmSync(path.join(ws.domains, 'articles', 'wiki', 'concepts', p + '.md'));
+  await setPro(false);
+  await press('#btn-sync-now');
+  await until('the deletion question', () => !!document.getElementById('btn-deletions-confirm'), null, 60000);
+  await delay(400);
+  step('Simple: the deletion question, on the page (never Pro-only)', await page.evaluate(() => /would delete 6 pages from your GitHub backup \(articles 6\)/.test(document.querySelector('.syn-alerts').textContent)));
+  step('...focus on its heading', (await active()).id === 'sync-deletion-title', JSON.stringify(await active()));
+  await fullShot('09-simple-deletion-question-1440-dark');
+  await press('#btn-deletions-cancel');
+  await delay(400);
+  step('Cancel: nothing deleted on GitHub (the remote still has the pages)', /circuit-breaker\.md/.test(execFileSync('git', ['--git-dir', ws.remote, 'ls-tree', '-r', '--name-only', 'main'], { env: GENV }).toString()));
+  step('...the outcome says so, focus on Sync now', await page.evaluate(() => /Cancelled\. Nothing was changed/.test(document.getElementById('sync-outcome').textContent)) && (await active()).id === 'btn-sync-now');
+  await setPro(true);
+  await press('#synt-tab-now');
+  await press('#btn-sync-now');
+  await until('the deletion question (Pro)', () => !!document.getElementById('btn-deletions-confirm'), null, 60000);
+  await delay(300);
+  step('Pro: the same question, above the tabs', await page.evaluate(() => {
+    const card = document.getElementById('btn-deletions-confirm');
+    const alerts = document.querySelector('.syn-alerts');
+    return !!card && alerts.contains(card);
+  }));
+  await press('#synt-tab-connection');
+  await delay(200);
+  step('...still on screen with another tab selected', await page.evaluate(() => { const r = document.getElementById('btn-deletions-confirm').getBoundingClientRect(); return r.width > 0 && r.height > 0; }));
+  await shot('10-pro-deletion-question-1440-dark');
+  await press('#btn-deletions-confirm');
+  await settled('the confirmed sync');
+  const delOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
+  step('Delete them: the sync ran, outcome on the page', !!delOut && /Sync complete|pushed/.test(delOut), delOut);
+  step('...focus not on body', await notBody(), JSON.stringify(await active()));
+  step('...the pages are gone from GitHub', !/circuit-breaker\.md/.test(execFileSync('git', ['--git-dir', ws.remote, 'ls-tree', '-r', '--name-only', 'main'], { env: GENV }).toString()));
+
+  // ═══ 6. A token error (forced: GitHub cannot be asked offline) ═══════════
+  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/sync', requestStage: 'Request' }, { urlPattern: '*/api/sync/token', requestStage: 'Request' }] });
+  const forced = [];
+  conn.on(page.sessionId, 'Fetch.requestPaused', async (p) => {
+    const url = p.request.url;
+    forced.push(url);
+    const body = /\/api\/sync\/token$/.test(url)
+      ? { success: true, configured: true }
+      : { error: 'GitHub refused the token. The token for this repository was rejected. Paste a new one with Contents: Read and write; your sync history stays as it is.', detail: 'remote: Invalid username or token.', code: 'sync-token-rejected' };
+    const status = /\/api\/sync\/token$/.test(url) ? 200 : 500;
+    await page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: status, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+      body: Buffer.from(JSON.stringify(body)).toString('base64') }).catch(() => {});
+  });
+  await press('#synt-tab-now');
+  await press('#btn-sync-now');
+  await until('the token error', () => !!document.getElementById('sync-token-input'), null, 30000);
+  await delay(400);
+  step('a token error: in full, with its support line', await page.evaluate(() => {
+    const e = document.getElementById('sync-action-error');
+    return !!e && /GitHub refused the token\./.test(e.textContent) && /Technical detail \(for support\): remote: Invalid username or token\. \(code: sync-token-rejected\)/.test(e.textContent);
+  }), await page.evaluate(() => (document.getElementById('sync-action-error') || {}).textContent));
+  step('...Replace token opens beside it, focus in its field', (await active()).id === 'sync-token-input', JSON.stringify(await active()));
+  await fullShot('11-pro-token-error-1440-dark');
+  await typeText(FAKE_TOKEN);
+  await press('#btn-token-save');
+  await until('the token outcome', () => /Token replaced/.test((document.getElementById('sync-outcome') || {}).textContent || ''), null, 20000);
+  step('Check and save: "Token replaced.", the error gone', await page.evaluate(() => !document.getElementById('sync-action-error') && !document.getElementById('sync-token-input')));
+  step('...focus not on body', await notBody(), JSON.stringify(await active()));
+  await page.send('Fetch.disable');
+  step('only the two forced routes were answered by the test', forced.length === 2 && forced.every((u) => /\/api\/sync\/(sync|token)$/.test(u)), JSON.stringify(forced));
+
+  // ═══ 7. 375 px, both modes ═══════════════════════════════════════════════
+  writeFileSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'a-very-long-file-name-that-should-wrap-rather-than-push-the-column-sideways-at-375.md'), page1('Long'));
+  await page.setViewport(375, 812, 2);
+  await page.evaluate(() => location.reload());
+  await until('the page at 375', () => !!document.querySelector('.syn-page .kit-op-status'), null, 30000);
+  await delay(1200);
+  for (const t of ['now', 'changes', 'connection']) {
+    await press('#synt-tab-' + t);
+    await delay(300);
+    step('Pro 375 px ' + t + ': no sideways scroll', await noSideways());
+    await fullShot('12-pro-' + t + '-375-dark');
+  }
+  await setPro(false);
+  step('Simple 375 px: no sideways scroll', await noSideways());
+  await fullShot('13-simple-375-dark');
+  await press('#btn-sync-now');
+  await settled('a sync at 375');
+  step('Simple 375 px: Sync now presses, the outcome shows, focus kept', await page.evaluate(() => !!document.getElementById('sync-outcome')) && (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
+  await page.setViewport(1440, 1000, 1);
+  await delay(400);
+
+  // ═══ 8. Disconnect ═══════════════════════════════════════════════════════
+  await menu('disconnect');
+  await press('#btn-disconnect-confirm');
+  await until('the connect card again', () => !!document.getElementById('setup-repo-url'), null, 30000);
+  await delay(600);
+  step('Disconnect: the page returns to the connect card, focus in its first field', (await active()).id === 'setup-repo-url', JSON.stringify(await active()));
+  step('...the knowledge folder is untouched', existsSync(path.join(ws.domains, 'articles', 'wiki', 'concepts', 'retry-storm.md')));
+
+  step('no uncaught error in the page', page.consoleErrors.filter((e) => !/favicon|ERR_|Failed to load resource/.test(e)).length === 0, JSON.stringify(page.consoleErrors.slice(0, 5)));
+  step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'), readFileSync(stubLog, 'utf8').slice(0, 300));
+} catch (err) {
+  step('the run finished', false, err && err.stack ? err.stack : String(err));
+  console.log(serverLog.slice(-2500));
+} finally {
+  try { if (conn) conn.close(); } catch { /* */ }
+  try { if (browser) await browser.close(); } catch { /* */ }
+  await stopServer();
+  if (!KEEP) rmSync(base, { recursive: true, force: true });
+  else console.log('kept: ' + base);
+}
+console.log('\n' + (failed ? '✗' : '✓') + ' e2e-sync: ' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);

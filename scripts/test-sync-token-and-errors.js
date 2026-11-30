@@ -966,7 +966,11 @@ section('§9  The view and the runner');
   ok(!/id="sync-token-input"[^>]*value=/.test(html), 'the token input has NO value attribute (the token never enters markup)');
   const closed = box.freshState();
   box.setState(closed);
-  ok(/id="btn-token-open"/.test(box.renderTokenPanel({ repoUrl: 'x' }, false)), 'with no token error: one Replace token button');
+  // RETIRED BY NAME (phase 5, CONTRACT-sync-v480): "with no token error: one
+  // Replace token button". The quiet button under the actions is gone;
+  // "Replace token…" is in "···" in both modes and on Pro's Connection tab
+  // (scripts/test-sync-behaviour.js, e2e-sync.mjs). Closed, the panel draws nothing.
+  ok(box.renderTokenPanel({ repoUrl: 'x' }, false) === '', 'with no token error and no "Replace token…" press: the panel draws nothing');
   const eh = box.syncErrorHtml('Sentence.', '<b>git</b> said & "this"');
   ok(eh.includes('Technical detail (for support):') && eh.includes('&lt;b&gt;git&lt;/b&gt;') && !eh.includes('<b>git'), 'the detail line: prefixed, escaped', eh);
   ok(!box.syncErrorHtml('Sentence.', null).includes('Technical detail'), 'no detail, no detail line');

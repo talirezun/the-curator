@@ -605,11 +605,19 @@ function syncBox(opts = {}) {
   const src = [fn(SYNC, 'freshState'), fn(SYNC, 'seedFromSyncRun'), fn(SYNC, 'snapshotSyncReadings'), fn(SYNC, 'seedFromLastRead'),
     fn(SYNC, 'readingsKey'), fn(SYNC, 'keepLastRead'), fn(SYNC, 'beginRevalidation'), fn(SYNC, 'endRevalidation'),
     fn(SYNC, 'checkingNoteHtml'), fn(SYNC, 'clearCheckingTimer'), fn(SYNC, 'armCheckingMark'), fn(SYNC, 'loadAll'), fn(SYNC, 'loadStatus'), fn(SYNC, 'onSyncRunChanged'),
+    // Phase 5: a changed revalidation is a background paint (the REAL paintIdle and holdsInput).
+    fn(SYNC, 'paintIdle'), fn(SYNC, 'holdsInput'),
     onEnterOf(SYNC, 'sync'), "const SYNC_RUN_KINDS = ['sync', 'push', 'pull'];"].join('\n\n');
   return new Function('opts', `
     let state = null; let lastRead = null; let myMountToken = 0; let loadGate = null;
     ${/\nexport const CHECKING_HOLD_MS = [^;]+;/.exec(SYNC)[0].trim().replace(/^export /, '')} let checkingTimer = null; const gateLog = [];
     let unsubscribeSyncRun = null; let unsubscribeWriteGate = null;
+    // Phase 5 stand-ins: the remembered Pro tab, the Pro switch's subscription,
+    // no listbox open, and the Down count / pending lists (their own suite,
+    // test-sync-behaviour.js §D) read as nothing here.
+    let unsubscribePro = null; let idleRetry = null; const IDLE_RETRY_MS = 700;
+    function rememberedTab() { return 'now'; } function onProChange() { return () => {}; }
+    function isListboxOpen() { return false; } async function refreshExtras() {}
     const droppers = [];
     function onKeptDataDrop(f) { droppers.push(f); }
     const paints = []; const marks = [];

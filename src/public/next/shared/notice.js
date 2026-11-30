@@ -11,6 +11,10 @@
  *            is never dropped for being wordy) and logs ONE console warning
  *            per distinct title, so it is found in development.
  *   line     one optional plain line under the title. Never a paragraph.
+ *   detail   (phase 5, Sync) one optional SUPPORT line under it, plain text,
+ *            set as "Technical detail (for support): <code>…</code>" — the
+ *            error contract's detail (git's sanitised text, a code), shown in
+ *            full, smaller and selectable, never folded.
  *   actions  at most TWO: [{label, attrs?, primary?}], rendered as buttons in
  *            the kit's button classes. A third THROWS: a notice with three
  *            choices is a dialog, and the cap is the point.
@@ -97,6 +101,7 @@ export function notice(o) {
     throw new Error('notice: at most ' + NOTICE_MAX_ACTIONS + ' actions (got ' + actions.length + ')');
   }
   const line = typeof opts.line === 'string' && opts.line.trim() ? opts.line.trim() : '';
+  const detail = typeof opts.detail === 'string' && opts.detail.trim() ? opts.detail.trim() : '';
   const why = opts.why ? explainerWordMark(opts.id || idFrom(opts.why), opts.why, 'Why?') : null;
   const buttons = actions.map((a) =>
     '<button type="button" class="btn btn-xs ' + (a && a.primary ? 'btn-primary' : 'btn-secondary') + ' kit-notice-btn"' +
@@ -109,6 +114,7 @@ export function notice(o) {
         '<div class="kit-notice-text">' +
           '<p class="kit-notice-title">' + escapeHtml(title) + '</p>' +
           (line ? '<p class="kit-notice-line">' + escapeHtml(line) + '</p>' : '') +
+          (detail ? '<p class="kit-notice-detail">Technical detail (for support): <code>' + escapeHtml(detail) + '</code></p>' : '') +
         '</div>' +
         side +
       '</div>' +

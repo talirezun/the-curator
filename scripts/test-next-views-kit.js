@@ -583,7 +583,9 @@ section('6. Digits that align or tick carry tabular figures');
     // `.cur-sb-meta` in shared/sidebar.css (see its own font-variant-numeric
     // rule), so this WANT entry named a selector the view no longer writes.
     ['views/memory.css', '.mem-j-when'],
-    ['views/sync.css', '.sync-pending-note'],
+    // `.sync-pending-note` WAS HERE (retired by name, phase 5): the count is
+    // the object page's status sentence and the Up row now, figures through
+    // the kit (shared/row.css, shared/status.css).
     ['views/shared.css', '.sb-num'],
   ];
   const missing = [];

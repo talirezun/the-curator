@@ -33,6 +33,14 @@
   font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans);
   color: var(--text-2);
 }
+.kit-notice-detail {
+  margin: var(--space-2) 0 0;
+  font: var(--weight-regular) var(--text-xs)/var(--leading-normal) var(--font-sans);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.kit-notice-detail code { font-family: var(--font-mono); font-size: inherit; }
 .kit-notice-acts {
   flex: none;
   display: flex;

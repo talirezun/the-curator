@@ -14,6 +14,10 @@
  *   statusSentence  plain text, escaped: ONE sentence that says where the
  *                   thing stands ("Two agents are connected; the last note
  *                   was left 27 min ago."). Never a paragraph.
+ *   statusMark      TRUSTED HTML (phase 5, Sync): a mark appended INSIDE the
+ *                   status paragraph, after the sentence — the Sync page's
+ *                   " — checking…" while a kept read is revalidated, so the
+ *                   mark sits beside the counts it qualifies. Optional.
  *   primaryAction   TRUSTED HTML: one button (the kit's .btn-primary).
  *   moreMenu        TRUSTED HTML: the "···" menu (shared/listbox.js), where
  *                   rename/delete live with their confirms unchanged.
@@ -65,7 +69,7 @@ export function objectPage(o) {
         '</div>' +
         (acts ? '<div class="kit-op-acts">' + acts + '</div>' : '') +
       '</header>' +
-      (status ? '<p class="kit-op-status">' + escapeHtml(status) + '</p>' : '') +
+      (status ? '<p class="kit-op-status">' + escapeHtml(status) + (typeof opts.statusMark === 'string' ? opts.statusMark : '') + '</p>' : '') +
       (opts.strip ? '<div class="kit-op-strip">' + opts.strip + '</div>' : '') +
       (opts.tabs ? '<div class="kit-op-tabs">' + opts.tabs + '</div>' : '') +
       (opts.body ? '<div class="kit-op-body">' + opts.body + '</div>' : '') +

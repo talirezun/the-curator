@@ -126,7 +126,7 @@ const wizardCode = assertStrippedSane(stripComments(wizard), 'shared-brain-wizar
 const settingsCode = assertStrippedSane(stripComments(settings), 'settings.js',
   ['const SETTINGS_SECTIONS', 'function renderMcp(']);
 const syncCode = assertStrippedSane(stripComments(syncView), 'sync.js',
-  ['function renderSharedBrainRow(', 'function renderDisconnect(']);
+  ['function renderConfigured(', 'function renderDisconnect(']);
 const ingestCode = assertStrippedSane(stripComments(ingest), 'ingest.js',
   ['readonlyDomains']);
 const chatCode = assertStrippedSane(stripComments(chat), 'chat.js',
@@ -310,13 +310,19 @@ section('1. Phase 1 — the four properties the first deleted block guarded');
   // This is the half of the old pair that /next SATISFIES, and it is worth
   // asserting positively rather than assuming, because Sync does render a
   // Shared Brain row.
-  const sbRow = bodyOf(syncCode, 'renderSharedBrainRow');
-  ok(!/data-sb-action|btn-sb-enable|enable-flag/.test(sbRow),
-    'sync: the Shared Brain row carries no enable, push, pull or synthesize control');
-  ok(/This tab only reports them/.test(sbRow),
-    '…and says so — it reports, it does not operate');
+  // Phase 5 (CONTRACT-sync-v480): renderSharedBrainRow() is gone; the row is a
+  // kit row drawn in renderConfigured from the page model (views/sync/model.js
+  // sharedBrainRow), its one action Open. "…and says so — it reports, it does
+  // not operate" is RETIRED BY NAME with the sentence "This tab only reports
+  // them"; the row now says it is "Separate from this backup".
+  const syncModelSrc = R('src/public/next/views/sync/model.js');
+  const sbLine = (bodyOf(syncCode, 'renderConfigured').match(/[^\n]*SM\.sharedBrainRow\([^\n]*/) || [''])[0];
+  const sbRow = sbLine + bodyOf(syncModelSrc, 'sharedBrainRow');
+  ok(!/data-sb-action|btn-sb-enable|enable-flag/.test(sbRow) && /label: 'Open', attrs: \{ 'data-syn-act': 'open-shared' \}/.test(sbLine),
+    'sync: the Shared Brain row carries no enable, push, pull or synthesize control (its one action is Open)');
+  ok(/Separate from this backup/.test(sbRow), '…and says it is separate from this backup');
   // Control: the row is real and was read.
-  ok(sbRow.length > 200 && /sharedBrainRowLines\(/.test(sbRow)
+  ok(sbLine.length > 40 && /sharedBrainRowLines\(/.test(sbLine)
     && /last_contribution_at/.test(bodyOf(syncCode, 'sharedBrainRowLines')),
     '(control) the Shared Brain row really was extracted and does report the last push (v3.72.1: the contribution time, per connection)');
 
@@ -504,7 +510,7 @@ section('2. Phase 3 — the fifteen properties of the second deleted block');
   // The Sync view reports only that Shared Brain pushes exist and when the
   // last one was — it does NOT carry the pending count either. Pinned so the
   // one surface that DOES carry it is not mistaken for three.
-  ok(!/pending_pages/.test(bodyOf(syncCode, 'renderSharedBrainRow')),
+  ok(!/pending_pages/.test(bodyOf(syncCode, 'renderConfigured') + bodyOf(R('src/public/next/views/sync/model.js'), 'sharedBrainRow')),
     '…and the Sync row does not carry it either — the Shared Brain view is its ONE home');
 
   // ── M16: the never-synthesised case has its own words ─────────────────
