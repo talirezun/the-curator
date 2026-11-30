@@ -37,7 +37,7 @@
 // codes in tokenErrorCodes() open the Replace token panel beside the error.
 // Plus two read-only calls used ONLY to render honest context, not owned
 // by this view's write surface:
-//   GET /api/domains                 → real domain names for the sidebar list
+//   GET /api/domains                 → real domain names and identity slots (Pro's By domain)
 //   GET /api/sharedbrain/feature-flag + /list → the one-line SB reporting row
 //     (404s cleanly when the flag is off — treated as "not connected", not
 //     an error)
@@ -63,12 +63,12 @@
 //     behind the icon. The same fact is documented in full, with the exact
 //     git commands, at docs/sync.md's "no revert control" callout.
 //   - GET /api/sync/status returns a single TOTAL changesCount (v3.72.1:
-//     files not on GitHub — uncommitted plus unpushed commits); there is no per-file or per-domain endpoint
-//     that doesn't ALSO perform a real push/pull. The sidebar therefore
-//     lists the real domain NAMES only ("what this backup covers"), with the
-//     one real total in the main pane. An earlier version added a per-domain
-//     state column that rendered a hardcoded "—" plus a footnote explaining
-//     why it was empty; both were removed at cutover — see renderSidebar().
+//     files not on GitHub — uncommitted plus unpushed commits). Until phase 5
+//     there was no per-file or per-domain endpoint, so the sidebar listed the
+//     domain NAMES only (an earlier per-domain column that could only render
+//     "—" was removed at cutover). Phase 5 added the local, read-only
+//     GET /api/sync/pending, so per-domain and per-file counts are REAL now
+//     (Pro's Changes tab), and the sidebar list is gone.
 //
 // MEDIUM-3 fix (re-audit, second round): this view used to guard its async
 // work with a hand-rolled `let mounted = false` boolean instead of the

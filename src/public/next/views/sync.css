@@ -247,8 +247,8 @@
   overflow: hidden;
 }
 .syn-lede { margin: 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
-.syn-quiet { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
 .syn-h { margin: 0; font: var(--weight-medium) var(--text-sm)/var(--leading-snug) var(--font-sans); color: var(--text-2); }
+.syn-quiet { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
 .syn-link {
   appearance: none;
   background: none;

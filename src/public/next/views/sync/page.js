@@ -179,7 +179,8 @@ export function filesRegion(fr, shownLine, sortBy, state) {
   if (state === 'error') return '';
   const body = fr.rows.length
     ? table({
-      id: 'syn-files', caption: 'Files', columns: FILE_COLUMNS, pro: true, sortBy: sortBy || null,
+      // Named by the "Files" heading above its filter, not a second caption.
+      id: 'syn-files', columns: FILE_COLUMNS, pro: true, sortBy: sortBy || null,
       rows: fr.rows.map((r, i) => ({ id: 'f' + i, cells: { path: { html: '<span class="syn-path">' + esc(r.path) + '</span>', sort: r.path }, change: r.change, domain: r.domain } })),
     })
     : '<p class="syn-quiet">' + (fr.listed ? 'No file matches that filter.' : 'Nothing in this direction.') + '</p>';
@@ -209,8 +210,9 @@ export function changesPanel(m) {
     + head
     + '<div class="syn-toolbar">' + (m.runButtonsHtml || '') + '</div>'
     + '<div class="syn-split">'
-    + '<div class="syn-col"><h2 class="syn-h">By domain</h2>' + byDomainTable(m.domainRows, m.dotOf, m.domainsSort) + '</div>'
-    + '<div class="syn-col"><h2 class="syn-h">Files</h2>'
+    // By domain is named by its own table caption (shared/table.js).
+    + '<div class="syn-col">' + byDomainTable(m.domainRows, m.dotOf, m.domainsSort) + '</div>'
+    + '<div class="syn-col"><h2 class="syn-h" id="syn-files-h">Files</h2>'
     + filesErr
     + '<div class="syn-toolbar"><input type="search" class="syn-filter" id="syn-files-filter" placeholder="Filter files…" aria-label="Filter files" value="' + esc(m.filter || '') + '">' + dir + '</div>'
     + '<div id="syn-files-region">' + (m.filesHtml || '') + '</div>'
