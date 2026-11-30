@@ -1179,7 +1179,7 @@ default is the safer one:
 **Where that token is set, as of v3.65.2.** Before this release, nothing in the app wrote
 `githubReadToken` — the only way to add one was to edit `.curator-config.json` by hand, and every
 surface pointing at "config" was describing a field nobody could reach. It is now a real Settings
-field: **Settings → Knowledge base → GitHub read-only token** — Add token / Replace token / Test /
+field: **Settings › Knowledge folder › GitHub read-only token** — Add token / Replace token / Test /
 Disconnect, with the value itself never shown again after it is saved (only its last four
 characters and whether it is fine-grained or classic). See [the user guide's "Create the read-only
 token" box](user-guide.md#github-read-only-token-v3652) for the field and the token-creation steps,
@@ -2184,7 +2184,7 @@ earlier session's notes. See
 
 The Mac app can put a small icon in the macOS menu bar that shows the same store — which
 project you were last working on, the most recent work-streams **grouped under their project**,
-a seven-day **save pulse**, and the standing brief's age — without opening the window. **It is off unless you turn it on** (Settings → General → Menu bar), and it is a
+a seven-day **save pulse**, and the standing brief's age — without opening the window. **It is off unless you turn it on** (Settings › General › Menu bar icon), and it is a
 *reader*, under exactly the same rule as the in-app view: it never writes, and there is still
 one writer.
 

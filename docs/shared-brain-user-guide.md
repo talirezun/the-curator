@@ -94,7 +94,7 @@ Two things about the wizard as a whole, because they are not obvious:
   admin path, where an admin token has been shown once on the **Invite** step and is stored only
   when you finish step 5. **Keep editing** puts you back in the field you were typing in.
 - **Going somewhere else asks too** *(v4.5.1)*. The rail sits under the dimmed background, but the
-  Mac app's **⌘,** (Settings) and its tray items (**Open Settings**, **Open Project Context**) go
+  Mac app's **⌘,** (Settings) and its tray items (**Settings…**, **Open Projects…**) go
   to another place without a click on the page, and so can a door inside the app. While the
   wizard holds something you typed, a token it has checked, or an admin token it has made, that
   asks **Discard what you typed?** first, naming where it would go (and, with an admin token,

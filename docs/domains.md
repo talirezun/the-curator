@@ -58,7 +58,7 @@ screenshot below predates the tabs:
 
 *Shown on the synthetic demo workspace, before v4.4.0's tabs; `node scripts/screenshots.mjs` regenerates it.*
 
-> **Already have a knowledge folder?** Don't create a domain — **point the app at the folder you already have.** The Domains sidebar carries **Use existing folder** in every state of the view, and the empty-state card carries it too. **Pick the folder that CONTAINS your domains, not one of the domains** — the difference, and why an empty list cannot tell you which mistake you made, is in [user-guide.md § Knowledge base folder](user-guide.md#pick-the-folder-that-contains-your-domains).
+> **Already have a knowledge folder?** Don't create a domain — **point the app at the folder you already have.** The Domains sidebar carries **Use existing folder** in every state of the view, and the empty-state card carries it too. **Pick the folder that CONTAINS your domains, not one of the domains** — the difference, and why an empty list cannot tell you which mistake you made, is in [user-guide.md § Pick the folder that CONTAINS your domains](user-guide.md#pick-the-folder-that-contains-your-domains).
 
 ### Creating a new domain
 
@@ -106,7 +106,7 @@ If you want a custom schema beyond what the templates offer, you can create a do
 > `domains` inside the checkout.** A source install defaults to `<project>/domains`;
 > the packaged Mac app defaults to
 > `~/Library/Application Support/The Curator/domains`; and either can be pointed
-> anywhere. **Settings → Knowledge base** shows the real path and offers a **Copy**
+> anywhere. **Settings › Knowledge folder** shows the real path and offers a **Copy**
 > button — `cd` there first, or these commands will create an orphan `domains/`
 > wherever your shell happens to be.
 

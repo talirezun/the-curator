@@ -209,7 +209,7 @@ Each project has its own standing brief and its own work-streams, so two builds 
 
 Projects are created, renamed and deleted in the app, under Domains, in the **Projects** tab of a domain's page (in Simple, **··· › New project…** while the domain has none); the brief is edited in **Projects**. One project can be neither renamed nor deleted: the domain's own. Its folder is the domain's state root, so renaming it would sweep every other project in that domain into the new name and deleting it would take them all with it. Its row says so rather than offering a control whose only outcome is a refusal.
 
-Since v3.73.0, deleting a project moves its folder to The Curator's trash (`.curator-trash/projects/`), not erased. Since v3.76.0 the owner restores a deleted project or handoff from **Settings → Trash** (Restore; never overwrites, offers `<name>-restored` when the name is taken) — moving the folder back by hand still works. Agents cannot restore or empty the trash; there is no tool for it.
+Since v3.73.0, deleting a project moves its folder to The Curator's trash (`.curator-trash/projects/`), not erased. Since v3.76.0 the owner restores a deleted project or notes from **Settings → Trash** (Restore; never overwrites, offers `<name>-restored` when the name is taken) — moving the folder back by hand still works. Agents cannot restore or empty the trash; there is no tool for it.
 
 A project name is one path segment: lowercase letters, digits, dot, hyphen and underscore, at most 64 characters. A name that would make one folder mean two things is refused rather than resolved.
 
@@ -331,8 +331,8 @@ Once or twice it is not complicated, but a few preconditions must hold. The chec
 
 | Step | How | How to check |
 |---|---|---|
-| The latest Curator on every computer | Settings → Updates; then quit and reopen each agent harness, so no old bridge keeps running | The same version at the foot of Settings on every computer |
-| The Curator's MCP in every agent harness | Projects → Connect an agent (or Settings → MCP bridge) sets up Claude Desktop, Cursor and Antigravity. For another harness, Copy MCP entry into the file its step 1 names, in that harness's format (Antigravity has three files; opencode has its own shape) | The agent lists 24 `my-curator` tools; Agents tab |
+| The latest Curator on every computer | Settings → General → Check for updates; then quit and reopen each agent harness, so no old bridge keeps running | The same version on Settings → General's Software update row on every computer |
+| The Curator's MCP in every agent harness | Projects → Connect an agent (or, with Pro on, Settings → Agents) sets up Claude Desktop, Cursor and Antigravity. For another harness, Copy MCP entry into the file its step 1 names, in that harness's format (Antigravity has three files; opencode has its own shape) | The agent lists 24 `my-curator` tools; Agents tab |
 | Both skills, current, in every harness | The two `.zip` files from step 2 of the harness's setup steps, unzipped into its skills folder (Claude Code: `~/.claude/skills/`; the Claude app: an upload). Again after every release that changes a skill | "What skills are available?"; Agents tab |
 | The Copy agent instructions block at the top of both `CLAUDE.md` and `AGENTS.md` | Use that project's own Copy button (the text differs only in the project name); paste again after a release that changes the block | Agents tab; the first reply names the brief's rules |
 | `.curator-project` committed in the project repository | Copy marker line, then commit and push the file, so every clone knows its project | `git ls-files .curator-project` |
@@ -595,7 +595,7 @@ Yes, since version 3.63.0. A mirrored project can record its GitHub repository, 
 
 It only ever reads. The client has no way to write — no PUT, no DELETE and no path to one — so a refresh cannot alter the repository it is mirroring, whatever credential it holds. If the file listing comes back truncated it refuses loudly and changes nothing, because a silent miss would keep a stale copy while reporting success. And nothing is written until every file has been fetched, so a network failure half way leaves the mirror exactly as it was.
 
-It does not borrow your sync credential without asking. The recommended setup is a second, read-only, fine-grained GitHub token scoped to the source repository, added in **Settings → Knowledge base → GitHub read-only token** (version 3.65.2 and later). Personal Sync's own token can be used instead, but only when you name it, because a classic token of that kind can read every repository you own and that permission was granted for sync rather than for this. Either way the token is never written to a log, never placed in a URL and never included in an error message; when something fails, the message names which file the token came from, which is the part you can act on.
+It does not borrow your sync credential without asking. The recommended setup is a second, read-only, fine-grained GitHub token scoped to the source repository, added in **Settings → Knowledge folder → GitHub read-only token** (version 3.65.2 and later). Personal Sync's own token can be used instead, but only when you name it, because a classic token of that kind can read every repository you own and that permission was granted for sync rather than for this. Either way the token is never written to a log, never placed in a URL and never included in an error message; when something fails, the message names which file the token came from, which is the part you can act on.
 
 **Creating the token.** In GitHub: Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Set the resource owner to the account or organisation that owns the repository. Under repository access, choose only the repository or repositories you want to mirror — one token can cover several. Under repository permissions, set Contents to read-only; metadata read-only is added automatically, and nothing else is needed. Fine-grained tokens require an expiry of up to a year, so set a reminder to renew it. Copy the value once and paste it into the Settings field above; it is not shown again. A classic token also works but can read every repository your account owns, which is why the fine-grained kind is recommended.
 
@@ -775,7 +775,7 @@ Yes. The Mac app can put a small icon in the menu bar (the Windows app a tray ic
 - **Notices, only when true** — stale mirrored docs, "Two tools are writing `<project>` / `<scope>`" (one line per collision, not one per harness pair), handoffs waiting on GitHub, another machine having saved after this one — now directly under the Active rows rather than at the bottom.
 - **Idle · N projects** — a fold; its submenu lists the idle project rows the same way.
 - **Knowledge · N domains** — a fold; its submenu draws each domain's page-count bar, in that domain's own identity colour.
-- **Open Project Context…**, **Open The Curator**, **Settings…**, **Updated HH:MM**, and **Quit**.
+- **Open Projects…** (Open Project Context… before 4.6.0), **Open The Curator**, **Settings…**, **Updated HH:MM**, and **Quit**.
 
 The menu has no starting-kit or documents line and no capture bars (those counted bridge processes, not sessions); the app's Projects page shows them.
 
@@ -846,7 +846,7 @@ Reads are capped at the source, so a hand-edited or synced oversized file cannot
 
 **A project's Now tab shows only the checklist.** Nothing has saved yet. Install the `curator-continuity` skill, and paste the block from **Copy agent instructions** into the file your tool loads every session. That is the write half, and it is not code.
 
-**My agent says it is going to save and then nothing appears.** Check that the MCP bridge is connected — Settings, MCP bridge, Run self-test. In one measured run the agent said it would save, failed to issue the call, and tried a shell workaround instead.
+**My agent says it is going to save and then nothing appears.** Check that the MCP bridge is connected — Settings, Agents, Test connection. In one measured run the agent said it would save, failed to issue the call, and tried a shell workaround instead.
 
 **I updated The Curator and my agent still behaves like the old version.** An MCP server started by your client before the update keeps running the old code and the old tool set for its whole session. No code change reaches a process that is already running. Quit and reopen Claude Desktop, Cursor, or whichever client spawns the bridge.
 

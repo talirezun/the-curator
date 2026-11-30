@@ -481,6 +481,11 @@ the 32px indent that exists only to clear a numeral.
 | **MCP bridge** | ① Agent harnesses · ② Skills · ③ Connection test · ④ Tool activity (the section kit since v3.89.0; words since v3.90.0, ① renamed in v4.2.0) | **Yes** — ② answers a question ① has to raise first, and ③ has nothing to show until both are settled |
 | **Health & scan limits** | Semantic-duplicate scan limits | No |
 
+> **Since v4.6.0** this table is history: Settings is one object page with five tabs — General ·
+> AI model & keys · Knowledge folder · Agents · Trash — and a tab holds blocks, never numbered
+> steps (`settingsBlock` drops the numeral on the page). Health & scan limits is AI model & keys ›
+> Spending limits (Pro); MCP bridge is Agents; Knowledge base is Knowledge folder.
+
 The 32px indent is **derived, not chosen**: 20px numeral + the 12px
 `.settings-block-hd` gap. A hand-picked indent drifts the moment the numeral
 changes size.

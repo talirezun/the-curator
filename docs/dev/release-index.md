@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.4.0` | The Domain page rebuilt on the shared kit: one object page with tabs — Add · Pages · Health in Simple (Projects and Shared Brain when the domain has one), all six with Pro on, Files included — one status sentence instead of five numbered sections, and a read-only Files tab. |
 | `v4.3.0` | Simple and Pro, rebuilt: one shared kit of seven UI parts with one figure formatter, and the Context page rebuilt as Projects — a notebook your agents share, with Now · Agents · Starting kit in Simple and History · Budget · Computers in Pro, and one Connect an agent flow. |
 | `v4.2.2` | A failed update check that a retry fixed now says "try again" instead of "not in the expected form", and the check no longer cuts off a slow download of GitHub's release list. |
 | `v4.2.1` | Sync asks before it would delete a lot: the GitHub backup can no longer be silently emptied, and a pull no longer silently deletes pages on this computer. |

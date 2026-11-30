@@ -219,7 +219,9 @@ src/
                     scripts/test-settings-page.js; scripts/test-settings-behaviour.js imports the REAL
                     views/settings.js in Node (test-helpers/settings-harness.mjs stands in for app.js,
                     memory.js, onboarding.js; test-helpers/settings-world.mjs mounts it over
-                    test-helpers/settings-fixtures.json); browser: scripts/e2e-settings.mjs.
+                    test-helpers/settings-fixtures.json); scripts/test-settings-doors.js runs every
+                    door other views open into Settings; browser: scripts/e2e-settings.mjs. The view
+                    registers `noSidebar: true` (app.js mountView → `data-no-sidebar`, shell.css).
     next/shared/answer-price.js — v4.6.0: answerCostUsd(entry, provider, usage), the pure half of
                     views/chat.js messageCostUsd (tier-aware, cache multipliers), so Settings says
                     Chat's typical range with Chat's own formula; held EQUAL to the real messageCostUsd
