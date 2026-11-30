@@ -286,6 +286,13 @@ try {
   s = await st();
   step('Keep editing (a real pointer press): the question goes, the wizard and its text stay', !s.confirm && s.open && s.repo === PASTED_LINK && s.rail === railBefore, JSON.stringify(s));
   step('…and the focus is back IN the wizard, on the field holding the text', s.active === 'sbw-admin-repo', s.active);
+  // Focus already lost (on body) when ⌘, arrives: Keep editing still lands
+  // in the field, not wherever the question was opened from.
+  await page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+  await inject(SETTINGS_CLICK_JS);
+  await press('.cfd-cancel');
+  s = await st();
+  step('…with focus on body when ⌘, arrived, Keep editing still puts it in the field holding the text', !s.confirm && s.open && s.active === 'sbw-admin-repo', s.active);
   await inject(SETTINGS_CLICK_JS);
   await key('Enter', 'Enter', 13);
   s = await st();

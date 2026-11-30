@@ -92,7 +92,15 @@ Two things about the wizard as a whole, because they are not obvious:
   control that closes it is the bar's **Discard** button. A domain ticked for you because you
   opened the wizard from that domain's page does not count as typing. This matters most on the
   admin path, where an admin token has been shown once on the **Invite** step and is stored only
-  when you finish step 5.
+  when you finish step 5. **Keep editing** puts you back in the field you were typing in.
+- **Going somewhere else asks too** *(v4.5.1)*. The rail sits under the dimmed background, but the
+  Mac app's **⌘,** (Settings) and its tray items (**Open Settings**, **Open Project Context**) go
+  to another place without a click on the page, and so can a door inside the app. While the
+  wizard holds something you typed, a token it has checked, or an admin token it has made, that
+  asks **Discard what you typed?** first, naming where it would go (and, with an admin token,
+  that the token is not saved and cannot be shown again). The focus is on **Keep editing**, so
+  Enter or Esc keeps the wizard, your text and your place in it; only **Discard and go**
+  discards. A wizard with nothing in it closes and goes, as before.
 
 #### Step 1 — Token
 
@@ -123,7 +131,7 @@ account:
 | The cohort repository belongs to… | Make | Link in the wizard |
 |---|---|---|
 | **an organization you are a member of**, or **you** | a **fine-grained token** for that repository only, with **Contents: Read and write** (steps below) | **Open GitHub: fine-grained token →** |
-| **someone's personal account**, and you were added as a **collaborator** | a **classic token** with the **`repo`** scope | **Open GitHub: classic token →** |
+| **someone's personal account**, and you were added as a **collaborator** — or **an organization** that added you as an **outside collaborator** (you are not a member) | a **classic token** with the **`repo`** scope | **Open GitHub: classic token →** |
 
 Why two kinds: GitHub's documentation lists, among the limits of fine-grained tokens, that they
 cannot contribute to a repository where you are an outside or repository collaborator. A classic
@@ -135,7 +143,7 @@ brain. The Curator accepts both kinds (`github_pat_…` and `ghp_…`) and check
 the cohort repository before you can continue. *This advice follows GitHub's documented limits on
 fine-grained tokens; the collaborator case was not tested live.*
 
-**A classic token (collaborator on a personal repository):** click **Open GitHub: classic token →**
+**A classic token (collaborator on a personal repository, or outside collaborator on an organization's):** click **Open GitHub: classic token →**
 (the page opens with the note filled in and only `repo` ticked), set an **Expiration**, click
 **Generate token**, copy the `ghp_…` token GitHub shows once, and paste it below.
 
@@ -271,7 +279,7 @@ Click **Continue →**.
 
 #### Step 2 — Your token (the admin's own)
 
-Make your own GitHub token exactly as a contributor does — [§2 → Step 3 — Your token](#step-3--your-token-your-github-access-token): a **fine-grained** token (that repository only, **Contents: Read and write**) when the repository belongs to you or to an organization you are a member of, or a **classic** token with the `repo` scope when it is someone else's personal repository on which you are a collaborator — with its breadth in mind (every private repository you can reach; set an expiry). The **Resource owner** and **Expiration** warnings apply to your token as they do to everyone's. Paste it and press **Check token**: a verified token is the proof the repository exists and you can write to it. Click **Continue →**.
+Make your own GitHub token exactly as a contributor does — [§2 → Step 3 — Your token](#step-3--your-token-your-github-access-token): a **fine-grained** token (that repository only, **Contents: Read and write**) when the repository belongs to you or to an organization you are a member of, or a **classic** token with the `repo` scope when it is someone else's personal repository on which you are a collaborator, or an organization's repository on which you are an outside collaborator — with its breadth in mind (every private repository you can reach; set an expiry). The **Resource owner** and **Expiration** warnings apply to your token as they do to everyone's. Paste it and press **Check token**: a verified token is the proof the repository exists and you can write to it. Click **Continue →**.
 
 #### Step 3 — Invite token + admin token
 

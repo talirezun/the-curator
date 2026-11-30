@@ -608,7 +608,7 @@ function syncBox(opts = {}) {
     onEnterOf(SYNC, 'sync'), "const SYNC_RUN_KINDS = ['sync', 'push', 'pull'];"].join('\n\n');
   return new Function('opts', `
     let state = null; let lastRead = null; let myMountToken = 0; let loadGate = null;
-    const CHECKING_HOLD_MS = opts.holdMs || 150; let checkingTimer = null; const gateLog = [];
+    ${/\nexport const CHECKING_HOLD_MS = [^;]+;/.exec(SYNC)[0].trim().replace(/^export /, '')} let checkingTimer = null; const gateLog = [];
     let unsubscribeSyncRun = null; let unsubscribeWriteGate = null;
     const droppers = [];
     function onKeptDataDrop(f) { droppers.push(f); }

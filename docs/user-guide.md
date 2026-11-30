@@ -1463,8 +1463,9 @@ so you never look at a blank column, and you can click or type in the new page
 straight away — nothing waits for the fade. Each place shows what it last knew
 the moment you arrive (your domains, your sync status, the conversation you had
 open, the project you were on) and checks for news in the background; if a
-check takes more than a moment, Sync says **— checking…** beside the count, and
-anything that changed is redrawn in place. Domains, Projects, Sync and Settings
+check takes more than a moment (over about 150 ms), Sync says **— checking…**
+beside the count until it lands — shown once and held, never blinking, and the
+same with reduced motion — and anything that changed is redrawn in place. Domains, Projects, Sync and Settings
 come back at the scroll position you left them at; Chat opens at the newest
 message; a door that goes somewhere specific (**Open in Projects**, **Connect an
 agent**) starts at the top. If your system asks for **reduced motion**, the
@@ -4455,7 +4456,7 @@ under them.
 
 The overlay shows the page's path across the top, its title, a coloured type badge (`entity` / `concept` / `summary`) and any tags, then the page body **rendered as proper Markdown** — headings, bold, lists and code appear styled, not as raw `##` and `**` source. Below the body is a **BACKLINKS** list of every page that links to this one; **click a backlink row and the reader loads that page**, so you can walk the graph without leaving the overlay.
 
-**To close it:** press **Esc**, click the dimmed area outside it, or click the **✕**. It also closes on its own the moment you click anything in the rail — an overlay never survives a change of view. *(v4.5.1)* The one exception is text you typed into a field in it: then a click outside it is ignored (a text selection that ends outside the panel used to close it), and a rail press asks **Discard what you typed?** first — **Keep editing** leaves everything as it was, **Discard and go** closes it and goes.
+**To close it:** press **Esc**, click the dimmed area outside it, or click the **✕**. It also closes on its own the moment you click anything in the rail — an overlay never survives a change of view. *(v4.5.1)* The one exception is a safety net: no reader in this release holds a text field, but if one ever does and you typed into it, a click outside it is ignored (a text selection that ends outside the panel would close it), and a rail press asks **Discard what you typed?** first — the focus is on **Keep editing**, so Enter keeps your text, and Keep editing puts you back in the field you were typing in; **Discard and go** closes it and goes. A field left exactly as it was drawn does not count as typing.
 
 > `[[wikilinks]]` inside the page body are highlighted but **not clickable** in the reader today. Use the backlinks list, or open Obsidian, to follow links forward.
 
