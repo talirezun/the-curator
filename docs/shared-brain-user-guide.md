@@ -308,7 +308,7 @@ every step is done. Until then, the group's shared wiki stays empty.
 | # | Step | Its button | Ticks when |
 |---|---|---|---|
 | 1 | **Send your pages** | **Send…** — the same confirm as the Send row, opened under that row | your first push that **sent pages**. A push that sent nothing — every page failed and will retry, or nothing had changed — does not tick it |
-| 2 | **Invite your group** *(admin, GitHub brain)* | **Invite…** — opens the invite helper, under the **Invite someone** row | you press **Copy invite token** (remembered on this computer). Opening the helper does not tick it. If Pro's members table has shown more than one member, that is remembered too, so Simple and Pro always agree |
+| 2 | **Invite your group** *(admin, GitHub brain)* | **Invite…** — opens the invite helper, under the **Invite someone** row | **Copy invite token** has copied the token (remembered on this computer; if the clipboard refuses, the step stays open and the tab says to copy the token by hand). Opening the helper does not tick it. If Pro's members table has shown more than one member, that is remembered too, so Simple and Pro always agree |
 | 3 | **Run a synthesis so the shared wiki fills** *(admin)* | **Run synthesis…** — the same confirm as the Run synthesis row | the first synthesis |
 | 4 | **Get the group’s updates** | **Pull updates** | your first pull that **brought pages**. A pull of an empty shared wiki leaves the step open and says to pull again after the synthesis |
 
@@ -361,7 +361,7 @@ its outcome stays under the row afterwards.
 | Row | What it says and does |
 |---|---|
 | **What leaves this computer** | One sentence: an AI summary of each new or changed page in the domains you chose — never your sources, and never your other domains — and where it goes. |
-| **Send your contributions** | How many pages are ready, and the price (below). **Send…** asks first: *"Send 23 pages from Early Computing? Each is summarised with ‹model› before it is sent — this spends API credits, about $x–$y for 23 pages. Nothing has been sent yet."* With nothing waiting, **Send…** does nothing. The outcome under the row says **Sent.** only when pages were sent; a push whose every page failed says **Nothing was sent.** (they retry on the next push), and one that found nothing changed says **Nothing new to send.** |
+| **Send your contributions** | How many pages are ready, and the price (below). **Send…** asks first: *"Send 23 pages from Early Computing? Each is summarised with ‹model› before it is sent — this spends API credits, about $x–$y for 23 pages. Nothing has been sent yet."* With nothing waiting, **Send…** does nothing. The outcome under the row says **Sent.** only when pages were sent; a push whose every page failed says **Nothing was sent.** (they retry on the next push), and one that found nothing changed says **Nothing new to send.** When a whole domain's push failed, the outcome is an attention notice that says so: **Nothing was sent: 1 domain failed.**, or **Sent, but 1 domain failed.** when another domain's pages went. |
 | **Run synthesis** *(admin, both modes)* | When it last ran, and its price per pair. **Run synthesis…** asks first, then merges every pending contribution into the shared wiki. |
 | **Invite someone** *(admin of a GitHub brain, both modes)* | **Invite…** opens the invite helper under the row: the Collaborators link, the invite token with **Copy invite token**, and what each person needs from GitHub (see [Inviting someone later](#inviting-someone-later-admin-v470)). |
 | **Get the group’s updates** | When you last pulled and the read-only `shared-…` domain it fills. **Pull updates** runs at once (it spends nothing). |
@@ -415,7 +415,8 @@ A typical work session:
 Push and Pull stream their progress on the row (*"Synthesizing entities/context-engineering.md (2
 contributions)"* during a synthesis); the final summary stays under the row, only one operation runs
 per brain at a time, and **Leave** is refused while one runs. A Pull that brings no pages usually
-means nobody has run a synthesis yet — the sentence at the top says so.
+means nobody has run a synthesis yet — the **Get the group’s updates** step under **Next steps** says
+so ("The shared wiki was empty when you pulled…"), and for an admin the sentence at the top says so too.
 
 ### For admins
 
@@ -568,7 +569,7 @@ brain's push, pull, synthesis, revoke or token replace is still running. Wait fo
 - Fixed in v3.0.2 — failures (e.g. GitHub write errors) now show as errors with the real message, and successful operations show the real summary ("Pushed 7 pages. 3 will retry next time.").
 
 **Pull pulls 0 pages but the collective wiki has content**
-- The admin hasn't run synthesis since contributions arrived. Pull only fetches the synthesised collective pages, not raw contribution payloads. Ask the admin to run synthesis. The tab's sentence says so directly (an admin reads *"You have not run a synthesis yet…"*; Pro's **Synthesis** figure reads *never*).
+- The admin hasn't run synthesis since contributions arrived. Pull only fetches the synthesised collective pages, not raw contribution payloads. Ask the admin to run synthesis. The tab says so: an admin's sentence at the top reads *"You have not run a synthesis yet…"*; for a member, the **Get the group’s updates** step under **Next steps** reads *"The shared wiki was empty when you pulled. Pull again after the admin runs a synthesis."*; Pro's **Synthesis** figure reads *never*.
 
 **`shared-<slug>` domain appears in my domain list but I can't compile to it from Claude**
 - That's by design — the mirror is read-only. Direct writes wouldn't propagate. Use the MCP write tools on your personal opted-in domain instead, then Push.

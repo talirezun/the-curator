@@ -1331,7 +1331,14 @@ function sbOutcomeHtml(card) {
   let tone = card.error ? 'error' : 'info';
   // A push that finished but SENT nothing is never "Sent." (fix round, M1):
   // every page failed (they retry next time), or nothing had changed.
-  if (!card.error && card.lastAction === 'push' && card.pushedCount === 0) {
+  // A push in which a whole DOMAIN failed says so in its title, attention-
+  // toned, whatever the other domains sent (final round, N4).
+  const domainsFailed = !card.error && card.lastAction === 'push' && typeof card.pushDomainsFailed === 'number' ? card.pushDomainsFailed : 0;
+  if (domainsFailed > 0) {
+    const dw = domainsFailed + ' domain' + (domainsFailed === 1 ? '' : 's') + ' failed.';
+    title = card.pushedCount > 0 ? 'Sent, but ' + dw : 'Nothing was sent: ' + dw;
+    tone = 'attention';
+  } else if (!card.error && card.lastAction === 'push' && card.pushedCount === 0) {
     const failed = typeof card.pushSkipped === 'number' && card.pushSkipped > 0;
     title = failed ? 'Nothing was sent.' : 'Nothing new to send.';
     tone = failed ? 'attention' : 'info';
@@ -1782,8 +1789,9 @@ function onTabAct(token, connId, act, el) {
       return;
     case 'invite-copy':
       if (!card) return;
-      // Copy ticks the checklist's step 2 (owner, 2026-11-30).
-      markInvited(connId);
+      // Copy ticks the checklist's step 2 (owner, 2026-11-30) — once the
+      // clipboard took the token (copyInviteToken; final round, N5): a refused
+      // copy leaves the step open and says to copy it by hand.
       card.lastAction = 'invite';
       if (card.inviteToken) copyInviteToken(token, connId);
       else onShowInvite(token, connId).then(() => { if (card.inviteToken) copyInviteToken(token, connId); }).catch(reportAsyncActionFailure);
@@ -3548,8 +3556,12 @@ function copyInviteToken(token, connId) {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(value).then(
-        () => copiedToast(token, card, 'copy-invite-token', 'Invite token copied',
-          'Send it to the person you are inviting.'),
+        () => {
+          // Step 2 ticks only on a copy that succeeded (final round, N5).
+          markInvited(connId);
+          copiedToast(token, card, 'copy-invite-token', 'Invite token copied',
+            'Send it to the person you are inviting.');
+        },
         () => done('Could not copy automatically — select the invite token below and copy it by hand.', true)
       );
       return;
@@ -4057,6 +4069,7 @@ async function runSseAction(token, connId, action) {
   card.error = false;
   card.pushedCount = null;
   card.pushSkipped = null;
+  card.pushDomainsFailed = null;
   render(token);
 
   // Acquired for ALL THREE actions, keyed exactly like the backend's own
@@ -4144,6 +4157,10 @@ async function runSseAction(token, connId, action) {
         card.pushedCount = sbPushedCount(finalPayload);
         const res = Array.isArray(finalPayload.results) ? finalPayload.results : [finalPayload];
         card.pushSkipped = res.reduce((n, r) => n + (r && typeof r.skipped === 'number' ? r.skipped : 0), 0);
+        // A domain whose push failed (the route's results carry ok:false,
+        // and sbPushedCount leaves it out) must never read as "Nothing new
+        // to send." or a plain "Sent." (final round, N4).
+        card.pushDomainsFailed = res.filter((r) => r && r.ok === false).length;
       }
     } else if (!hadError) {
       // Stream ended with neither a 'done' nor an 'error' frame — do not

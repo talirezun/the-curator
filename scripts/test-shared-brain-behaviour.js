@@ -490,7 +490,31 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
   ok(!/data-sb-step="invite" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(inv.box.renderSharedTab()), '…the step stays open');
   inv.box.ensureCard('c1').inviteToken = 'sbi_TOKEN';
   inv.box.onTabAct(7, 'c1', 'invite-copy', null);
-  ok(inv.env.ls.get('curator-sb-invite-step:c1') === '1' && inv.env.copies.join() === 'c1', 'Copy invite token copies AND marks step 2 (this computer)');
+  // N5 (final round): the press copies; the tick waits for the clipboard.
+  ok(inv.env.copies.join() === 'c1' && !inv.env.ls.has('curator-sb-invite-step:c1'), 'Copy invite token copies — and does not tick step 2 before the clipboard took it (N5)');
+  // The REAL copyInviteToken, over a stood-in clipboard.
+  const copyBox = (clip) => {
+    const toasts = [];
+    const fn = new Function('ensureCard', 'navigator', 'copiedToast', 'isCurrentMount', 'render', 'localStorage',
+      extract(SRC, 'SB_INVITED_KEY') + '\n' + extract(SRC, 'markInvited') + '\n' + extract(SRC, 'copyInviteToken') + '\nreturn copyInviteToken;');
+    const copy = fn(inv.box.ensureCard, { clipboard: clip }, (t, c, k, title) => { c.message = null; c.error = false; toasts.push(title); }, () => true, () => {},
+      { getItem: (k) => (inv.env.ls.has(k) ? inv.env.ls.get(k) : null), setItem: (k, v) => { inv.env.ls.set(k, String(v)); } });
+    return { copy, toasts };
+  };
+  const refused = copyBox({ writeText: () => Promise.reject(new Error('NotAllowedError')) });
+  refused.copy(7, 'c1');
+  await new Promise((r) => setTimeout(r, 0));
+  ok(!inv.env.ls.has('curator-sb-invite-step:c1') && inv.box.ensureCard('c1').error === true && /copy it by hand/.test(inv.box.ensureCard('c1').message || ''),
+    'N5: a refused clipboard leaves step 2 OPEN and says to copy the invite token by hand', JSON.stringify(inv.box.ensureCard('c1').message));
+  ok(!/data-sb-step="invite" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(inv.box.renderSharedTab()) && /copy it by hand/.test(words(inv.box.renderSharedTab())),
+    '…the step stays open and the copy-by-hand line is on the tab');
+  const noClip = copyBox(undefined);
+  noClip.copy(7, 'c1');
+  ok(!inv.env.ls.has('curator-sb-invite-step:c1'), 'N5: no clipboard at all — step 2 stays open');
+  const took = copyBox({ writeText: () => Promise.resolve() });
+  took.copy(7, 'c1');
+  await new Promise((r) => setTimeout(r, 0));
+  ok(inv.env.ls.get('curator-sb-invite-step:c1') === '1' && took.toasts.join() === 'Invite token copied', 'Copy invite token that the clipboard took marks step 2 (this computer)');
   ok(/data-sb-step="invite" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(inv.box.renderSharedTab()), '…and the step ticks');
 }
 
@@ -771,6 +795,57 @@ function paintSandbox(opt = {}) {
   ok(p.key() === 'c1:pro-on', 'M4: in Simple, Close → focus on Turn on Pro › (the door to the admin tools), never the first row', p.key());
 }
 
+// ── Final round pins (o1, o2): two secret fields; the helper's Close ─────
+{
+  // o1: hostSetMain refills EACH kept admin-token field by its id — with the
+  // rotate confirm and the revoke panel open at once, neither field may take
+  // the other's value (nor both the first one's).
+  const p = paintSandbox();
+  p.box.state.connections = [base];
+  p.box.state.estimates.c1 = { key: 33, value: ESTIMATE };
+  p.env.pro = true;
+  Object.assign(p.box.ensureCard('c1'), { rotateConfirmOpen: true, revokeOpen: true,
+    revokeMembers: { members: [{ fellow_id: 'x', short_id: 'abcd1234', display_name: 'River' }], selfFellowId: FELLOW } });
+  p.box.render(7);
+  const rot = p.q('[id="sb-rotate-token-c1"]'); const rev = p.q('[id="sb-revoke-token-c1"]');
+  ok(!!rot && !!rev, 'o1 (setup): the rotate confirm and the revoke panel are both drawn, each with its admin-token field');
+  if (rot && rev) {
+    // A different value typed into each field.
+    rot.value = 'sbat_ROTATE_ONLY_0123456789';
+    rev.value = 'sbat_REVOKE_ONLY_0123456789';
+    p.box.render(7);
+    const rot2 = p.q('[id="sb-rotate-token-c1"]'); const rev2 = p.q('[id="sb-revoke-token-c1"]');
+    ok(rot2 !== rot && rev2 !== rev && rot2.value === 'sbat_ROTATE_ONLY_0123456789' && rev2.value === 'sbat_REVOKE_ONLY_0123456789',
+      'o1: two secret fields — a repaint refills each by its id (never the first kept value into both)', JSON.stringify([rot2.value, rev2.value]));
+  }
+}
+{
+  // o2: the invite helper's Close gives focus back to the button that opened
+  // it — and when that was the checklist's step 2, which Copy ticked (its
+  // button gone), to the permanent row's Invite… (never body).
+  const p = paintSandbox();
+  p.box.state.connections = [base];
+  p.box.state.estimates.c1 = { key: 33, value: ESTIMATE };
+  Object.assign(p.box.ensureCard('c1'), { inviteToken: 'sbi_PUBLIC_METADATA' });
+  p.box.render(7);
+  const step = p.q('[data-sb-key="c1:step-invite"]');
+  ok(!!step, 'o2 (setup): the checklist\'s step 2 has its Invite… button');
+  step.focus(); step.click();
+  ok(p.box.ensureCard('c1').inviteHelperOpen && p.key() === 'c1:helper-copy', 'o2 (setup): step 2 opens the helper, focus on Copy invite token', p.key());
+  p.q('[data-sb-key="c1:helper-copy"]').click();
+  p.env.ls.set('curator-sb-invite-step:c1', '1'); // the clipboard took it (copyInviteToken is stood in for here)
+  p.box.render(7);
+  ok(!p.q('[data-sb-key="c1:step-invite"]') && p.env.ls.get('curator-sb-invite-step:c1') === '1', 'o2 (setup): Copy ticked step 2 — its button is gone');
+  const close = p.q('[data-sb-key="c1:helper-close"]');
+  close.focus(); close.click();
+  ok(!p.box.ensureCard('c1').inviteHelperOpen && p.key() === 'c1:invite-row', 'o2: Close with step 2 ticked → focus on the row\'s Invite… (the fallback), never body', p.key() || String(p.doc.activeElement && p.doc.activeElement.tagName));
+  // CONTROL: opened from the row, Close returns to the row's Invite… too.
+  const rowBtn = p.q('[data-sb-key="c1:invite-row"]');
+  rowBtn.focus(); rowBtn.click();
+  p.q('[data-sb-key="c1:helper-close"]').focus(); p.q('[data-sb-key="c1:helper-close"]').click();
+  ok(p.key() === 'c1:invite-row', 'CONTROL (o2): opened from the row, Close returns to it', p.key());
+}
+
 // ── M1: the push's stream — a per-domain 'done' is progress, the route's is final ─
 {
   const sse = (frames) => new Response(new ReadableStream({ start(c) { for (const f of frames) c.enqueue(new TextEncoder().encode('data: ' + JSON.stringify(f) + '\n\n')); c.close(); } }),
@@ -782,7 +857,8 @@ function paintSandbox(opt = {}) {
     p.env.fetchImpl = () => Promise.resolve(sse(frames));
     p.box.ensureCard('c1').lastAction = 'push';
     await p.box.runSseAction(7, 'c1', 'push');
-    return { card: p.box.ensureCard('c1'), w: words(p.box.renderSharedTab()) };
+    const html = p.box.renderSharedTab();
+    return { card: p.box.ensureCard('c1'), w: words(html), html };
   };
   const failedAll = await run([{ type: 'info', message: 'Found 23 changed page(s).' }, { type: 'done', message: 'Push complete: 0 pushed, 23 skipped.', pushed: 0, skipped: 23 },
     { type: 'done', message: 'Push complete: 0 pages pushed, 23 will retry next time.', results: [{ ok: true, pushed: 0, skipped: 23 }] }]);
@@ -792,6 +868,20 @@ function paintSandbox(opt = {}) {
     { type: 'done', message: 'Push complete: 5 pages pushed across 2 domains.', results: [{ ok: true, pushed: 0, skipped: 0 }, { ok: true, pushed: 5, skipped: 0 }] }]);
   ok(twoDomains.card.pushedCount === 5 && /Sent\. Push complete: 5 pages pushed across 2 domains\./.test(twoDomains.w),
     'M1: a two-domain push reads to the route\'s final frame (the first domain\'s "done" no longer ends it)', twoDomains.w.slice(0, 300));
+  // N4 (final round): one domain FAILED and the other had nothing new — the
+  // route's results carry ok:false, which sbPushedCount leaves out (0).
+  const oneFailed = await run([{ type: 'error', message: 'work: GitHub refused the write.' },
+    { type: 'done', message: 'Push complete: 0 pages pushed across 1 domain, 1 domain failed.', results: [{ ok: true, pushed: 0, skipped: 0 }, { ok: false, error: 'GitHub refused the write.' }] }]);
+  ok(oneFailed.card.pushedCount === 0 && oneFailed.card.pushDomainsFailed === 1, 'N4: the stream reader counts the failed domain', JSON.stringify({ n: oneFailed.card.pushedCount, f: oneFailed.card.pushDomainsFailed }));
+  ok(/Nothing was sent: 1 domain failed\./.test(oneFailed.w) && !/Nothing new to send/.test(oneFailed.w), 'N4: a failed domain + nothing new is titled "Nothing was sent: 1 domain failed." (never "Nothing new to send.")', oneFailed.w.slice(0, 300));
+  const toneOf = (html, title) => { const i = html.indexOf('<p class="kit-notice-title">' + title); const j = html.lastIndexOf('<div class="kit-notice kit-notice-', i); return i < 0 || j < 0 ? null : /kit-notice-([a-z]+)/.exec(html.slice(j + 12))[1]; };
+  ok(toneOf(oneFailed.html, 'Nothing was sent: 1 domain failed.') === 'attention', 'N4: …and attention-toned, not info', toneOf(oneFailed.html, 'Nothing was sent: 1 domain failed.'));
+  const sentButFailed = await run([{ type: 'error', message: 'work: GitHub refused the write.' },
+    { type: 'done', message: 'Push complete: 4 pages pushed across 1 domain, 1 domain failed.', results: [{ ok: true, pushed: 4, skipped: 0 }, { ok: false, error: 'GitHub refused the write.' }] }]);
+  ok(/Sent, but 1 domain failed\./.test(sentButFailed.w) && toneOf(sentButFailed.html, 'Sent, but 1 domain failed.') === 'attention' && !sentButFailed.html.includes('<p class="kit-notice-title">Sent.</p>'),
+    'N4: pages sent + a failed domain is "Sent, but 1 domain failed.", attention (never a plain "Sent.")', sentButFailed.w.slice(0, 300));
+  const nothingNew = await run([{ type: 'done', message: 'Push complete: 0 pages pushed.', results: [{ ok: true, pushed: 0, skipped: 0 }] }]);
+  ok(/Nothing new to send\./.test(nothingNew.w) && toneOf(nothingNew.html, 'Nothing new to send.') === 'info', 'CONTROL (N4): nothing failed and nothing new still reads "Nothing new to send." (info)', nothingNew.w.slice(0, 300));
   const older = await run([{ type: 'done', message: 'Pushed 3 pages.', pushed: 3, skipped: 0 }]);
   ok(older.card.pushedCount === 3 && /Sent\. Pushed 3 pages\./.test(older.w), 'CONTROL: a stream that ends on a single per-domain frame still reports it');
 }

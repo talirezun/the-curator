@@ -241,8 +241,11 @@ export function revokeKey(connId, fellowId) {
   return String(connId || '') + ':revoke-' + String(fellowId || '');
 }
 
-/** Pro's Admin card: Run synthesis, Invite token, Admin token — each a kit row
- *  with its confirm or result under it. */
+/** Pro's Admin card: Run synthesis, Invite someone (a GitHub brain only) and
+ *  Admin token (Rotate admin token…) — each a kit row with its confirm, helper
+ *  or outcome under it. In Simple, Run synthesis and Invite someone are drawn
+ *  among the rows instead, and Admin token only while its rotate is open,
+ *  running or has an outcome (views/shared.js sbSimpleRows). */
 export function adminCardHtml(items) {
   return '<h3 class="sbp-eyebrow">Admin</h3><div class="sbp-card sbp-rows">' + (items || []).map(itemHtml).join('') + '</div>';
 }
