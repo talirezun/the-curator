@@ -1036,10 +1036,12 @@ function renderMain(token) {
     // (never a kept value), and replaced by the live card, or the connected
     // page, the moment the status read lands.
     if (keptNotConnected()) {
-      // VISIBLY held (audit M2): the sentence carries the shown checking mark
-      // and the card is drawn dimmed, so it never reads as a live form; it is
-      // replaced the moment the status read lands (loadAll's release).
-      setMain('<div class="syn-page" data-syn-placeholder aria-busy="true">' + SP.syncHeader({ pro: isPro(), sentence: SM.NOT_CONNECTED_SENTENCE, connected: false, statusMark: '<span class="sync-checking is-shown"> \u2014 checking\u2026</span>' })
+      // VISIBLY held (audit M2): the card is drawn dimmed with the busy
+      // cursor (`.syn-held`), so it never reads as a live form; it is replaced
+      // the moment the status read lands (loadAll's release). No word is added
+      // to the sentence: at 375 px a shown mark wrapped it onto one more line
+      // and moved the card under the first frame (e2e-navigation G4, cov 7/10).
+      setMain('<div class="syn-page" data-syn-placeholder aria-busy="true">' + SP.syncHeader({ pro: isPro(), sentence: SM.NOT_CONNECTED_SENTENCE, connected: false })
         + '<div class="syn-held" inert aria-hidden="true">' + renderUnconfigured() + '</div></div>', token);
       return;
     }

@@ -176,8 +176,8 @@
 }
 .syn-strip .sync-checking-figure.is-shown { display: block; margin-left: 0; }
 /* A return to a page last read as not connected: the inert picture of the
-   connect card is drawn HELD (audit M2) — dimmed, with the busy cursor — and
-   the sentence carries the shown checking mark, until the status lands. */
+   connect card is drawn HELD (audit M2) — dimmed, with the busy cursor —
+   until the status lands (no word added: it would move the card at 375 px). */
 .syn-held { opacity: 0.55; cursor: progress; }
 /* 375 px (audit 10): the page wraps a long address anywhere, but a figure or
    a control's label must break only at a space. */
