@@ -53,7 +53,8 @@ function esc(s) {
 
 function chipOf(st) {
   if (!st) return '';
-  return st.count !== undefined ? statusChip(st.kind, { count: st.count, label: st.label }) : statusChip(st.kind);
+  if (st.count !== undefined) return statusChip(st.kind, { count: st.count, label: st.label });
+  return st.label ? statusChip(st.kind, { label: st.label }) : statusChip(st.kind);
 }
 
 /** The attributes of a top-level panel (leading space). */
@@ -70,8 +71,10 @@ export function panelAttrs(tab, active) {
 export function syncHeader(m) {
   const pro = !!m.pro && !!m.connected;
   const info = explainerMark('sync-page-info', 'sync.page');
+  // Wrapped so its figures break only at a space at 375 px (the page's
+  // `overflow-wrap: anywhere` broke "unkno/wn", audit 10).
   const strip = pro && Array.isArray(m.tiles) && m.tiles.length
-    ? renderOverview({ id: 'syn-ov', eyebrow: 'Overview', cards: m.tiles, minTrack: 96 })
+    ? '<div class="syn-strip">' + renderOverview({ id: 'syn-ov', eyebrow: 'Overview', cards: m.tiles, minTrack: 96 }) + '</div>'
     : '';
   return '<div class="syn-head" data-syn-mode="' + (m.pro ? 'pro' : 'simple') + '">' + objectPage({
     kicker: 'Sync',
@@ -91,6 +94,22 @@ export function errorNotice(message, detail, code, id) {
   const sup = supportLine(detail, code);
   return '<div class="syn-alert"' + (id ? ' id="' + esc(id) + '"' : '') + '>'
     + notice({ tone: 'error', title: title || 'Sync could not finish.', line, detail: sup }) + '</div>';
+}
+
+/**
+ * The status READ failed (sync fix round, audit M1): said in full, with Try
+ * again, in both modes — never "Not connected", never the connect form.
+ */
+export function statusReadNotice(message, detail, code, retrying) {
+  const { title, line } = splitFirstSentence(message || 'The Curator could not read the sync status.');
+  const sup = supportLine(detail, code);
+  return '<div class="syn-alert" id="sync-status-read-failed" data-never-pro>' + notice({
+    tone: 'error',
+    title: 'The sync status could not be read.',
+    line: [title, line].filter(Boolean).join(' ') + ' Nothing was changed. Try again; if it keeps failing, restart The Curator.',
+    detail: sup,
+    actions: [{ label: retrying ? 'Reading…' : 'Try again', primary: true, attrs: { 'data-syn-act': 'status-retry', ...(retrying ? { 'aria-disabled': 'true' } : {}) } }],
+  }) + '</div>';
 }
 
 /** An outcome: what happened, in words. */
@@ -118,8 +137,10 @@ export function alertsChild(items) {
  *   m = { active, rows: [{id,title,meta,status,action?}] }
  */
 export function nowPanel(m) {
+  // `mark`: the held "checking…" mark (views/sync.js checkingFigureHtml) on a
+  // figure painted from the last visit's read, after its chip (audit 7).
   const rows = (m.rows || []).map((r) => row({
-    id: r.id, title: r.title, meta: r.meta, status: chipOf(r.status),
+    id: r.id, title: r.title, meta: r.meta, status: chipOf(r.status) + (r.mark || ''),
     action: r.action || null,
   })).join('');
   return '<section class="syn-panel"' + panelAttrs('now', m.active) + '>'

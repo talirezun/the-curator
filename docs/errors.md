@@ -69,7 +69,7 @@ Messages in the Replace token panel on the Sync page. In every case but one (syn
 | `sync-token-missing` | Paste the new token from GitHub first. Nothing was changed. | Check and save was pressed with the token field empty. | Paste the new token, then press Check and save. |
 | `sync-not-configured` | Sync is not connected on this computer, so there is no token to replace. Connect a repository first. | Sync is not connected on this computer, so there is no token to replace. | Connect a repository on the Sync page first. |
 | `sync-token-invalid` | That doesn’t look like a GitHub token. Copy the whole token from GitHub (it starts with ghp_ or github_pat_) and paste it again. Nothing was changed. | What was pasted does not look like a GitHub token. Nothing was changed. | Copy the whole token from GitHub again (ghp_… or github_pat_…). |
-| `sync-config-unreadable` | The Curator couldn’t read which repository Sync uses, so the token was not changed. Disconnect this repository and connect it again with the new token. | The Curator could not read which repository Sync uses, so it could not check the token. Nothing was changed. | Disconnect this repository and connect it again with the new token. Your wiki files stay as they are. |
+| `sync-config-unreadable` | The Curator couldn’t read which repository Sync uses, so the token was not changed. On the Sync page choose Disconnect in “···”, then connect again with the new token. | The Curator could not read which repository Sync uses, so it could not check the token. Nothing was changed. | On the Sync page choose Disconnect in “···”, then connect again with the new token. Your wiki files stay as they are. |
 | `sync-new-token-rejected` | GitHub didn’t accept the new token. Check that you copied all of it and that it has not expired, then try again. Nothing was changed: Sync still has the token it had. | GitHub refused the new token. Sync keeps the token it had. | Check that you copied all of it and that it has not expired, then try again. |
 | `sync-new-token-no-access` | GitHub accepted the token, but it cannot open the repository Sync uses ([repository]). For a fine-grained token, give it that repository with Contents: Read and write; for a classic token, tick the repo scope. Nothing was changed. | The new token is valid but cannot open Sync’s repository (GitHub answers a private repository it cannot see as not found). Nothing was changed. | Give the token that repository with Contents: Read and write (fine-grained) or the repo scope (classic). |
 | `sync-new-token-org-blocked` | GitHub accepted the token, but the organisation that owns the repository Sync uses ([repository]) doesn’t let it in yet. If your organisation uses single sign-on, authorise the token for it on GitHub (Configure SSO, next to the token in your GitHub token settings). If it is a fine-grained token, an owner of the organisation may need to approve it first. Nothing was changed. | GitHub accepted the new token, but the organisation owning the repository keeps it out: single sign-on not authorised for it, or a fine-grained token awaiting an owner’s approval. Nothing was changed. | Single sign-on: on GitHub’s token page press Configure SSO and authorise it. Fine-grained: ask an organisation owner to approve it. Then try again. |
@@ -223,14 +223,18 @@ Set aside refuses, and moves nothing, when:
 
 | What you see | What to do |
 |---|---|
-| A sync is running in this app. Wait for it to finish, then set the other connection aside. | Wait for the run to finish, then press **Set it aside** again. |
-| The other connection is in use: git is writing in [folder] right now ([lock file]). … | If the other copy of The Curator is open, let its sync finish or quit it. If no other copy is running, delete that lock file inside the folder named, then try again. |
+| A sync is running in this app, or the other connection is being set aside already. Wait for it to finish, then try again. Nothing was moved. | Wait for the run to finish, then press **Set it aside** again. |
+| The other connection is in use: git is writing in [folder] right now ([lock file]). … | Any `*.lock` file anywhere inside that folder, or `gc.pid`, counts. If the other copy of The Curator is open, let its sync finish or quit it. If no other copy is running, delete that lock file inside the folder named, then try again. |
 | A page write into [domain] is going on right now, perhaps by the other copy of The Curator. … | Wait for the write to finish (an ingest, for example), then try again. |
 | The other connection is no longer where it was when you were asked. … | Press **Connect** to check again. |
 | [folder] is not a plain folder / is not a sync connection, so The Curator did not move it. | Look at the folder yourself; The Curator only moves a real sync connection. |
 | Sync is connected on this computer, so the other connection is not set aside here. … | Use **Disconnect** in "···", then connect again. |
+| [name] in [folder] is a link, so The Curator did not rename the other connection onto it. … | A link (even a broken one) already has the name the folder would get. Remove or rename that link, then try again. |
+| The folder [folder] could not be renamed to [name] ([reason]). Nothing was moved. | The system refused the rename (permissions, for example). Check the folder named, then try again. |
 
-A second press after the folder has gone answers that it was already set aside, and says where it is.
+The request itself must name the folder the confirm showed; a request without one is answered "Say which folder to set aside: the request named none, so nothing was moved." and nothing moves (this only happens to a script, never to the page).
+
+A second press after the folder has gone answers that it was already set aside, and says where it is. The outcome stays under the Connect form until this computer connects.
 
 ## Where the sentences come from
 

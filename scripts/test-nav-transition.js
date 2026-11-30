@@ -607,9 +607,11 @@ function syncBox(opts = {}) {
     fn(SYNC, 'checkingNoteHtml'), fn(SYNC, 'clearCheckingTimer'), fn(SYNC, 'armCheckingMark'), fn(SYNC, 'loadAll'), fn(SYNC, 'loadStatus'), fn(SYNC, 'onSyncRunChanged'),
     // Phase 5: a changed revalidation is a background paint (the REAL paintIdle and holdsInput).
     fn(SYNC, 'paintIdle'), fn(SYNC, 'holdsInput'),
+    // Sync fix round: the kept set-aside outcome and the cold-load focus.
+    fn(SYNC, 'keptAsideOutcome'), fn(SYNC, 'forgetAsideIfConnected'), fn(SYNC, 'parkFocusIfBody'),
     onEnterOf(SYNC, 'sync'), "const SYNC_RUN_KINDS = ['sync', 'push', 'pull'];"].join('\n\n');
   return new Function('opts', `
-    let state = null; let lastRead = null; let myMountToken = 0; let loadGate = null;
+    let state = null; let lastRead = null; let asideKept = null; let myMountToken = 0; let loadGate = null;
     ${/\nexport const CHECKING_HOLD_MS = [^;]+;/.exec(SYNC)[0].trim().replace(/^export /, '')} let checkingTimer = null; const gateLog = [];
     let unsubscribeSyncRun = null; let unsubscribeWriteGate = null;
     // Phase 5 stand-ins: the remembered Pro tab, the Pro switch's subscription,
@@ -625,7 +627,8 @@ function syncBox(opts = {}) {
     let pending = []; let domainsLater = null; let run = null;
     function currentSyncRun() { return run; } function lastSyncOutcome() { return null; }
     function onSyncRunChange() { return () => {}; } function onWriteGateChange() { return () => {}; }
-    function onGateChange() {} function markOutcomeSeen() {} function tokenPanelOpen() { return false; }
+    const seenLog = [];
+    function onGateChange() {} function markOutcomeSeen(o) { seenLog.push(o); } function tokenPanelOpen() { return false; }
     function createLoadingGate(o) { return { begin() { gateLog.push('begin'); }, cancel() {} }; }
     function settleGate(g, f) { f(); }
     function isCurrentMount() { return true; }
@@ -636,7 +639,7 @@ function syncBox(opts = {}) {
     const document = { querySelectorAll: (sel) => (sel === '.sync-checking' ? marks.slice() : []), activeElement: null };
     function preserveMainScroll(f) { f(); }
     function later() { return new Promise((r) => pending.push(r)); }
-    async function fetch(url) { await later(); return { json: async () => reply.status }; }
+    async function fetch(url) { await later(); return { ok: true, json: async () => reply.status }; }
     async function loadDomains() { if (domainsLater) await domainsLater; state.domains = reply.domains; }
     async function loadSharedBrainSummary() { state.sb = { enabled: false, connections: [] }; }
     async function loadJob() {} async function loadBackup() { state.backup = null; }
@@ -645,7 +648,7 @@ function syncBox(opts = {}) {
     return { gateLog, paintNote: () => checkingNoteHtml(state), onEnter, loadStatus, onSyncRunChanged, paints, marks, release: () => { const q = pending.splice(0); q.forEach((r) => r()); },
       setReply: (r) => { reply = r; }, kept: () => lastRead, setKept: (k) => { lastRead = k; }, st: () => state,
       seed: seedFromLastRead, fresh: freshState, drop: () => droppers.forEach((f) => f()),
-      holdDomains: (p) => { domainsLater = p; }, setRun: (r) => { run = r; } };
+      holdDomains: (p) => { domainsLater = p; }, setRun: (r) => { run = r; }, seenLog };
   `)(opts);
 }
 {
@@ -751,6 +754,47 @@ function syncBox(opts = {}) {
   box.setKept({ status: { configured: true, changesCount: 3 }, domains: ['a'], readAt: 1 });
   box.drop();
   ok(box.kept() === null, '2.14 a knowledge-folder switch drops Sync\'s kept read');
+}
+{
+  // SYNC FIX ROUND, audit M2: a return to a page last read as NOT connected
+  // is released on /status ALONE — the live card is painted the moment the
+  // status lands, not after every other read (a slow one ate clicks/typing).
+  const box = syncBox();
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  box.setKept({ status: { configured: false }, domains: [], readAt: 1 });
+  box.setReply({ status: { configured: false }, domains: [] });
+  let letDomains; box.holdDomains(new Promise((r) => { letDomains = r; }));
+  box.paints.length = 0;
+  box.onEnter(1);
+  ok(box.paints[0] && box.paints[0].loading === true, '2.15a the first paint is the (inert) picture: still loading');
+  box.release(); await tick(); await tick();
+  const p = box.paints[box.paints.length - 1];
+  ok(p && p.loading === false && p.status && p.status.configured === false, '2.15b AUDIT M2: with the domain list still out, the status alone releases the live card (paints: ' + box.paints.length + ')');
+  letDomains(); await tick(); await tick();
+  ok(box.st().loading === false, '2.15c …and the other readings land after it without a second loading state');
+}
+{
+  // Survivors x11 and x12: the teardown wipes a typed token, and never marks
+  // an UNANSWERED deletion question seen (a return re-seeds it).
+  const box = syncBox();
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  let teardown = box.onEnter(1); box.release(); await tick(); await tick();
+  const st = box.st();
+  st.setupForm.token = 'ghp_typed_and_left';
+  st.tokenForm.token = 'ghp_replace_typed';
+  teardown();
+  ok(st.setupForm.token === '' && st.tokenForm.token === '', '2.16 leaving wipes a typed connect token and a typed Replace token (the L2 backstop)');
+  teardown = box.onEnter(2); box.release(); await tick(); await tick();
+  const st2 = box.st();
+  st2.actionError = 'Asks first.'; st2.deletionAsk = { kind: 'sync', details: { confirmToken: 't', count: 7 } };
+  box.seenLog.length = 0;
+  teardown();
+  ok(box.seenLog.length === 0, '2.17 AUDIT 8: leaving with an unanswered deletion question does NOT mark it seen (a return asks it again)');
+  teardown = box.onEnter(3); box.release(); await tick(); await tick();
+  box.st().actionMessage = 'Pushed 2 files to GitHub.';
+  box.seenLog.length = 0;
+  teardown();
+  ok(box.seenLog.length === 1, '2.18 control: an outcome that was shown IS marked seen on leaving');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

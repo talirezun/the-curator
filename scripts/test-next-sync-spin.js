@@ -151,6 +151,8 @@ const SYNC_FNS = [
   'checkingNoteHtml',
   // Phase 5: the page's own parts.
   'errorHtml', 'syncNowButtonHtml', 'runButtonsHtml', 'syncMenuCfg', 'filesRegionHtml', 'splitDetail',
+  // Sync fix round: the figure marks and the failed status read.
+  'checkingFigureHtml', 'statusReadFailedHtml',
 ];
 const APP_FNS = ['icon', 'escapeHtml'];
 

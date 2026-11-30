@@ -197,5 +197,21 @@ section('§7 the kit guard');
   ok(!/document\.|window\./.test(pageSrc.replace(/\/\/.*$/gm, '')) && !/document\.|window\./.test(readFileSync(join(ROOT, 'src/public/next/views/sync/model.js'), 'utf8').replace(/\/\/.*$/gm, '')), 'model.js and page.js are DOM-free');
 }
 
+{
+  // Sync fix round (audit 5, screen review 1): one counting rule, said.
+  const st = { configured: true, changesCount: 4, uncommittedCount: 4, heldBack: 1 };
+  ok(/4 files changed here since the last sync · 1 file looks like a key or password, so Sync never sends it/.test(M.upRow(st).meta), 'Up row: the held-back file is said, never counted', M.upRow(st).meta);
+  ok(!/key or password/.test(M.upRow({ ...st, heldBack: 0 }).meta), '…and nothing is said when none is held back');
+  const zero = M.downRow({ remoteChecked: true, behindFiles: 0, checkedAt: M4 }, false, NOW);
+  ok(zero.status.kind === 'ready' && zero.status.label === 'Nothing new', 'Down chip at a checked zero: "Nothing new"');
+  ok(M.downRow({ remoteChecked: false, behindFiles: null }, false, NOW).status.kind === 'unknown', '…and Unknown when it could not be checked (never "Nothing new")');
+  const pending = { up: { total: 2, files: [{ path: 'a/x.md', change: 'new', domain: 'a' }, { path: 'a/y.md', change: 'new', domain: 'a' }], truncated: false, heldBack: 1 },
+    down: { total: 3, files: [{ path: 'b/z.md', change: 'new', domain: 'b' }, { path: 'b/w.md', change: 'new', domain: 'b' }], truncated: false, unnamed: 1 }, heldBack: 1 };
+  const down = M.fileRows({ pending, dir: 'down', filter: '', all: false });
+  ok(/^Showing 2 of 3 · 1 file has a name that looks like a key or password, so it is counted but not named$/.test(M.filesShownLine(down, '')), 'Down: the unnamed file is counted and said', M.filesShownLine(down, ''));
+  const up = M.fileRows({ pending, dir: 'up', filter: '', all: false });
+  ok(/^Showing 2 of 2 · not counted: 1 file looks like a key or password, so Sync never sends it$/.test(M.filesShownLine(up, '')), 'Up: the held-back file is said', M.filesShownLine(up, ''));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -166,6 +166,27 @@
    Held, it takes NO room — out of the flow, clipped to nothing — and the
    node stays the same one (no blink); shown, it is in the line. */
 .sync-checking:not(.is-shown) { position: absolute; width: 0; height: 0; overflow: hidden; white-space: nowrap; }
+/* The same mark on a figure (sync fix round, audit 7): after a row's chip,
+   and above a Pro tile's value — small, in the reporting colour. */
+.sync-checking-figure.is-shown {
+  margin-left: var(--space-3);
+  font: var(--weight-regular) var(--text-xs)/var(--leading-snug) var(--font-sans);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.syn-strip .sync-checking-figure.is-shown { display: block; margin-left: 0; }
+/* A return to a page last read as not connected: the inert picture of the
+   connect card is drawn HELD (audit M2) — dimmed, with the busy cursor — and
+   the sentence carries the shown checking mark, until the status lands. */
+.syn-held { opacity: 0.55; cursor: progress; }
+/* 375 px (audit 10): the page wraps a long address anywhere, but a figure or
+   a control's label must break only at a space. */
+.syn-strip { overflow-wrap: normal; }
+.sync-setup-field .theme-segmented { display: flex; flex-wrap: wrap; overflow-wrap: normal; max-width: 100%; }
+.sync-setup-field .theme-segmented > button { white-space: nowrap; }
+/* The other connection's repository, on a line of its own (screen review 2). */
+.sync-decision-repo-line { overflow-wrap: anywhere; }
+.sync-decision-repo { font-family: var(--font-mono); font-size: var(--text-sm); }
 .sync-backup { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
 .sync-backup-group { display: flex; flex-direction: column; gap: 4px; }
 .sync-backup-title { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text); }

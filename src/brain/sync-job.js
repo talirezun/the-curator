@@ -60,17 +60,22 @@ export function getSyncJob() {
  * route shape `{error, detail?, code?}` (the routes pass describeSyncError),
  * whose `detail` and `code` are recorded beside `error` so a page that only
  * follows the job shows the same thing as the page that started it. The
- * original error is re-thrown unchanged.
+ * original error is re-thrown unchanged. `record: false` runs `fn` inside the
+ * same gate but leaves `last` as it was (a step that is not a sync run).
  */
-export async function runSyncJob(kind, fn, { describeError } = {}) {
+export async function runSyncJob(kind, fn, { describeError, record = true } = {}) {
   if (_running) throw new SyncBusyError(_running);
   const job = { id: ++_seq, kind, startedAt: new Date().toISOString() };
   _running = job;
   try {
     const result = await fn();
-    _last = { ...job, finishedAt: new Date().toISOString(), state: 'done', result };
+    if (record) _last = { ...job, finishedAt: new Date().toISOString(), state: 'done', result };
     return result;
   } catch (err) {
+    // `record: false` (the set-aside, sync fix round): the job holds the one-at-
+    // a-time gate while it runs, but its outcome is the route's own answer and
+    // never replaces the last RUN (whose deletion question a page may still ask).
+    if (!record) throw err;
     let error = err && err.message ? err.message : String(err);
     let extra = {};
     try {

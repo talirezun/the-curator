@@ -230,15 +230,28 @@ router.post('/preflight', guardConcurrent('check sync'), async (req, res) => {
 // setAsideForeignSyncRepo() holds every refusal (connected, a sync running,
 // git's lock files, a live write lock, a link, the folder not the one the
 // person confirmed) and re-checks afterwards; a second press answers
-// `already: true`. Guarded like /setup: a page write in flight is refused.
-// Body: {folder} — the folder the confirm named, as it was shown.
+// `already: true`. Guarded like /setup: a page write in flight is refused;
+// the brain runs the rename inside the sync job's one-at-a-time gate, so a
+// sync, a connect or a second press cannot run beside it (409 sync_running).
+// Body: {folder} — REQUIRED, the folder the confirm named, as it was shown.
+// Without it (no body, an empty or non-string folder): 400
+// `set-aside-folder-missing`, and nothing moves.
 router.post('/set-aside-foreign', guardConcurrent('set the other connection aside'), async (req, res) => {
+  const folder = req.body && typeof req.body.folder === 'string' && req.body.folder.trim() ? req.body.folder : null;
+  if (folder === null) {
+    return res.status(400).json({
+      error: 'Say which folder to set aside: the request named none, so nothing was moved.',
+      code: 'set-aside-folder-missing',
+    });
+  }
   try {
-    const folder = req.body && typeof req.body.folder === 'string' ? req.body.folder : null;
     res.json(await setAsideForeignSyncRepo({ expectFolder: folder }));
   } catch (err) {
     const refusal = syncRefusalOf(err);
-    if (refusal) return res.status(409).json({ error: refusal.message, code: refusal.code, details: refusal.details });
+    if (refusal) {
+      return res.status(refusal.code === 'set-aside-folder-missing' ? 400 : 409)
+        .json({ error: refusal.message, code: refusal.code, details: refusal.details });
+    }
     res.status(500).json(describeSyncError(err));
   }
 });

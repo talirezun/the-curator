@@ -111,14 +111,26 @@ export function statusSentence({ status, remote, remoteLoading }, now) {
   return parts.join(' ');
 }
 
+/**
+ * The files changed here that Sync never sends (a credential-shaped name, a
+ * plugin settings file holding a key): NOT in any count — one rule for the
+ * sentence, Up, Pro's Up and By domain — but said (sync fix round, audit 5).
+ */
+export function heldBackCount(status) { return n(status && status.heldBack); }
+export function heldBackWords(k) {
+  return k ? fmtCount(k) + (k === 1 ? ' file looks like a key or password, so Sync never sends it' : ' files look like keys or passwords, so Sync never sends them') : '';
+}
+
 /** The Up row. */
 export function upRow(status) {
   const up = upCount(status);
   const committed = inCommitsCount(status);
+  const held = heldBackCount(status);
   let meta;
   if (up === null) meta = 'The files changed here could not be counted';
   else if (up === 0) meta = 'Nothing changed here since the last sync';
   else meta = files(up) + ' changed here since the last sync' + (committed ? ' (' + fmtCount(committed) + ' in commits not yet pushed)' : '');
+  if (up !== null && held) meta += ' · ' + heldBackWords(held);
   return {
     id: 'up', title: 'Up · this computer → GitHub', meta,
     status: up === null ? { kind: 'unknown' } : up === 0 ? { kind: 'ready' } : { kind: 'needs-you', count: up, label: 'to send' },
@@ -140,7 +152,8 @@ export function downRow(remote, loading, now) {
   }
   return {
     id: 'down', title: 'Down · GitHub → this computer', meta,
-    status: down === null ? { kind: 'unknown' } : down === 0 ? { kind: 'ready' } : { kind: 'needs-you', count: down, label: 'to bring in' },
+    // Zero, checked: "Nothing new" (screen review 1), never a bare "Ready".
+    status: down === null ? { kind: 'unknown' } : down === 0 ? { kind: 'ready', label: 'Nothing new' } : { kind: 'needs-you', count: down, label: 'to bring in' },
   };
 }
 
@@ -212,6 +225,10 @@ export function fileRows({ pending, dir, filter, all }) {
     listed: list.length,
     total: side && typeof side.total === 'number' ? side.total : null,
     truncated: !!(side && side.truncated),
+    // Down: counted, never named (a credential-shaped name on GitHub).
+    unnamed: side && typeof side.unnamed === 'number' ? side.unnamed : 0,
+    // Up: never sent, never counted, said.
+    heldBack: dir === 'down' ? 0 : (side && typeof side.heldBack === 'number' ? side.heldBack : (pending && typeof pending.heldBack === 'number' ? pending.heldBack : 0)),
     more: matched.length - shownList.length,
   };
 }
@@ -224,6 +241,8 @@ export function filesShownLine(fr, filter) {
   const of = fr.total !== null ? fr.total : fr.listed;
   let s = 'Showing ' + fmtCount(fr.shown) + ' of ' + fmtCount(of);
   if (fr.truncated) s += ' · the list stops at ' + fmtCount(fr.listed) + ' files; the counts are complete';
+  if (fr.unnamed) s += ' · ' + fmtCount(fr.unnamed) + (fr.unnamed === 1 ? ' file has a name that looks like a key or password, so it is counted but not named' : ' files have names that look like keys or passwords, so they are counted but not named');
+  if (fr.heldBack) s += ' · not counted: ' + heldBackWords(fr.heldBack);
   return s;
 }
 
@@ -247,3 +266,5 @@ export function supportLine(detail, code) {
 
 /** The not-connected header sentence. */
 export const NOT_CONNECTED_SENTENCE = 'Not connected. Back up your knowledge folder to a private GitHub repository.';
+/** The header sentence when the status could not be read (audit M1). */
+export const STATUS_UNREAD_SENTENCE = 'The sync status could not be read.';

@@ -171,7 +171,8 @@ try {
     ok(up.byDomain.articles === 4 && up.byDomain.work === 1 && up.byDomain.lectures === 1, 'byDomain counts: articles 4 (changed, deleted, new, the keyless plugin file), work 1, lectures 1', JSON.stringify(up.byDomain));
     ok(up.total === Object.values(up.byDomain).reduce((a, b) => a + b, 0) && up.total === up.files.length, 'total = the sum by domain = the files listed (under the cap)');
     const st = await getStatus();
-    ok(st.changesCount - r.body.heldBack === up.total, 'agreement: /status changesCount minus held back = up.total (one formula)', `${st.changesCount} - ${r.body.heldBack} vs ${up.total}`);
+    ok(st.changesCount === up.total && st.heldBack === 2 && r.body.up.heldBack === 2, 'ONE RULE: /status changesCount = up.total, and both say heldBack 2 (sync fix round, audit 5)', `${st.changesCount} vs ${up.total}; held ${st.heldBack}/${r.body.up.heldBack}`);
+    ok(st.uncommittedCount <= st.changesCount && !/\.env/.test(JSON.stringify(st)), '/status never names a held file either');
     ok(up.files.map((f) => f.path).join('\n') === up.files.map((f) => f.path).sort().join('\n'), 'files are listed in path order');
 
     // A rename, committed: the new path, as --name-only names it.
@@ -181,7 +182,7 @@ try {
     const ren = r2.body.up.files.find((f) => f.path === 'articles/wiki/concepts/c2-renamed.md');
     ok(ren && ren.change === 'renamed', 'a rename names its new path, change "renamed"', JSON.stringify(ren));
     const st2 = await getStatus();
-    ok(st2.changesCount - r2.body.heldBack === r2.body.up.total, 'still agrees with /status after the rename', `${st2.changesCount} - ${r2.body.heldBack} vs ${r2.body.up.total}`);
+    ok(st2.changesCount === r2.body.up.total && st2.heldBack === r2.body.heldBack, 'still agrees with /status after the rename', `${st2.changesCount} vs ${r2.body.up.total}`);
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -220,9 +221,13 @@ try {
     ok(before.body.down.total === 0, 'before a fetch: nothing known to be incoming (no fetch is made by /pending)', JSON.stringify(before.body.down));
     const rs = await get('/api/sync/remote-status');
     ok(rs.body.remoteChecked === true && rs.body.behindFiles === 4, 'remote-status fetched and counts 4 files (the raw count, unchanged)', JSON.stringify(rs.body));
-    ok(rs.body.byDomain && rs.body.byDomain.articles === 2 && rs.body.byDomain.work === 1, 'remote-status byDomain (additive): articles 2, work 1 — the credential-shaped name not counted', JSON.stringify(rs.body.byDomain));
+    const sum = (o) => Object.values(o || {}).reduce((a, b) => a + b, 0);
+    ok(rs.body.byDomain && rs.body.byDomain.articles === 2 && sum(rs.body.byDomain) === rs.body.behindFiles, 'remote-status byDomain (additive): articles 2, and the domains add up to behindFiles — the credential-shaped name COUNTED (it arrives with the pull)', JSON.stringify(rs.body.byDomain));
     const after = await get('/api/sync/pending');
-    ok(after.body.down.total === 3 && after.body.down.byDomain.articles === 2 && after.body.down.byDomain.work === 1, 'after the fetch: down 3, by domain', JSON.stringify(after.body.down));
+    ok(after.body.down.total === rs.body.behindFiles && after.body.down.byDomain.articles === 2 && sum(after.body.down.byDomain) === after.body.down.total,
+      'after the fetch: down.total = behindFiles, by domain adds up (ONE rule, audit 5)', JSON.stringify(after.body.down));
+    ok(after.body.down.unnamed === 1 && after.body.down.files.length + after.body.down.unnamed === after.body.down.total && after.body.down.truncated === false,
+      'the credential-shaped incoming file: counted, said as unnamed 1, never listed; the list is not "truncated"', JSON.stringify(after.body.down));
     ok(after.body.down.files.every((f) => f.change === 'new' && /from-b/.test(f.path)), 'each incoming file with its change');
     ok(!/secrets\.json/.test(JSON.stringify(after.body)), 'an incoming credential-shaped name is not listed');
     ok(after.body.down.commits === 1, 'the incoming commit count');
@@ -237,8 +242,8 @@ try {
     syncTesting.invalidateRemoteCache();
     const many = await get('/api/sync/remote-status');
     ok(many.body.files.length === 20 && many.body.behindFiles === 28, 'remote-status: the preview stays 20 paths, the count 28 (unchanged contract)', `${many.body.files.length} / ${many.body.behindFiles}`);
-    ok(many.body.byDomain.lectures === 24 && many.body.byDomain.articles === 2 && many.body.byDomain.work === 1,
-      'byDomain counts all 27 counted files, beyond the 20-path preview (lectures 24)', JSON.stringify(many.body.byDomain));
+    ok(many.body.byDomain.lectures === 24 && many.body.byDomain.articles === 2 && Object.values(many.body.byDomain).reduce((a, b) => a + b, 0) === 28,
+      'byDomain counts all 28 incoming files, beyond the 20-path preview (lectures 24)', JSON.stringify(many.body.byDomain));
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -250,6 +255,17 @@ try {
     ok(pendingDomainOf('articles/wiki/x.md') === 'articles' && pendingDomainOf('README.md') === '', 'the domain is the top folder; a top-level file has none');
     const parsed = parseNameStatusZ('M\0a/x.md\0R087\0a/old.md\0a/new.md\0D\0b/y.md\0A\0c/z.md\0C100\0a/s.md\0a/copy.md\0');
     ok(JSON.stringify(parsed) === JSON.stringify([['a/x.md', 'changed'], ['a/new.md', 'renamed'], ['b/y.md', 'deleted'], ['c/z.md', 'new'], ['a/copy.md', 'new']]), 'name-status -z: rename/copy take the new path', JSON.stringify(parsed));
+    // The grouping APPLIES the containment test (a mutation that removed the
+    // call survived the audit): a path that leaves the folder is neither
+    // counted nor listed, whatever git printed.
+    const g = syncTesting.pendingGroup(
+      [{ path: '../escape.md', change: 'new' }, { path: '/etc/passwd', change: 'new' }, { path: 'a/../../x.md', change: 'new' }, { path: 'a/ok.md', change: 'new' }],
+      { base, cap: 200 });
+    ok(g.total === 1 && g.files.length === 1 && g.files[0].path === 'a/ok.md' && JSON.stringify(g.byDomain) === '{"a":1}', 'pendingGroup drops every path that leaves the folder: counted 1, listed 1', JSON.stringify(g));
+    const g2 = syncTesting.pendingGroup([{ path: 'a/x.md' }, { path: 'a/.env' }, { path: 'b/y.md' }], { base, cap: 1, unnamed: (p) => /\.env$/.test(p) });
+    ok(g2.total === 3 && g2.unnamed === 1 && g2.files.length === 1 && g2.truncated === true, 'unnamed: counted, never listed; truncated is about the cap only', JSON.stringify(g2));
+    const g3 = syncTesting.pendingGroup([{ path: 'a/x.md' }, { path: 'a/.env' }], { base, cap: 200, unnamed: (p) => /\.env$/.test(p) });
+    ok(g3.truncated === false && g3.files.length + g3.unnamed === g3.total, 'an unnamed file alone does not make the list "truncated"', JSON.stringify(g3));
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -278,6 +294,26 @@ try {
     ok(refs() === r0, 'HEAD and every ref unchanged');
     ok((await stat(path.join(A.gitDir, 'index'))).mtimeMs === i0, 'the index is not rewritten');
     ok(await readFile(path.join(A.gitDir, 'config'), 'utf8') === cfg0, 'the repository config is not touched');
+
+    // STAT-DIRTY (sync fix round, audit 4): a tracked file whose content is
+    // unchanged but whose mtime moved (an editor touching it, a copy, an
+    // ingest that rewrote the same text). Plain `git diff HEAD` refreshes the
+    // index and WRITES it under index.lock — a Sync now pressed at that
+    // moment was refused sync-index-locked. The reads pass --no-optional-locks.
+    const { utimes } = await import('node:fs/promises');
+    const later = new Date(Date.now() + 60000);
+    for (const n of ['c0.md', 'c2-renamed.md', 'pending.md']) {
+      const f = path.join(A.domains, 'articles', 'wiki', 'concepts', n);
+      try { await utimes(f, later, later); } catch { /* not every name exists in every order */ }
+    }
+    const tracked = sh(A.gitDir, A.domains, ['ls-files', '-z']).split('\0').filter(Boolean).slice(0, 5);
+    for (const rel of tracked) await utimes(path.join(A.domains, rel), later, later);
+    const idx = async () => createHash('sha256').update(await readFile(path.join(A.gitDir, 'index'))).digest('hex') + (await stat(path.join(A.gitDir, 'index'))).mtimeMs;
+    const x0 = await idx();
+    await get('/api/sync/pending');
+    await get('/api/sync/status');
+    await getPendingChanges();
+    ok(await idx() === x0, 'stat-dirty files: /pending and /status leave the index byte-identical (no index.lock taken)');
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -290,7 +326,7 @@ try {
       ok(s.body.workTree === A.domains, 'workTree is the recorded folder, as recorded', `${s.body.workTree} vs ${A.domains}`);
       ok(s.body.workTreeShown === '~/' + path.basename(A.domains), 'workTreeShown is ~-relative under the home folder', s.body.workTreeShown);
       const keys = Object.keys(s.body);
-      ok(keys.indexOf('workTree') > keys.indexOf('adoptedSyncRepo') && keys[keys.length - 1] === 'workTreeShown', 'additive: appended after every earlier field', keys.join(','));
+      ok(keys.indexOf('workTree') > keys.indexOf('adoptedSyncRepo') && keys.indexOf('workTreeShown') === keys.indexOf('workTree') + 1 && keys[keys.length - 1] === 'heldBack', 'additive: appended after every earlier field (heldBack last, the fix round)', keys.join(','));
     } finally { process.env.HOME = prevHome; }
     const C = await machine(remote, 'c');
     use(C);
@@ -298,6 +334,26 @@ try {
     const s2 = await get('/api/sync/status');
     ok(s2.body.configured === true && s2.body.workTree === null && s2.body.workTreeShown === null, 'nothing recorded yet (no sync from this folder): null, never a guess', JSON.stringify(s2.body));
     ok(typeof syncTesting === 'object', 'the brain module\'s test surface is intact');
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  section('§9 a history with no origin/main yet: Down is unknown, never 0');
+  {
+    // A commit here, never pushed, and nothing fetched: there is no
+    // origin/main to compare with. "Nothing incoming" would be a claim the
+    // page cannot make (a mutation to 0 survived the audit).
+    const remote2 = await tmp('sp-remote-empty-');
+    execSync(`git init -q --bare -b main "${remote2}"`, { env: GIT_ENV });
+    const D = await machine(remote2, 'd');
+    use(D);
+    await seed(D.domains, 'notes', 2);
+    sh(D.gitDir, D.domains, ['add', '-A']);
+    sh(D.gitDir, D.domains, ['commit', '-q', '-m', 'local only']);
+    const r = await get('/api/sync/pending');
+    ok(r.status === 200 && r.body.down.total === null && r.body.down.commits === null, 'down.total null and commits null (no origin/main), never 0', JSON.stringify(r.body.down));
+    ok(r.body.up.total === 3 && r.body.up.files.every((f) => f.committed === true), 'up: every tracked file would be sent (never pushed)', JSON.stringify(r.body.up));
+    const st = await get('/api/sync/status');
+    ok(st.body.changesCount === r.body.up.total && st.body.unpushedCommits === null, '/status agrees (changesCount = up.total; unpushedCommits null)', JSON.stringify(st.body));
   }
 } finally {
   server.close();

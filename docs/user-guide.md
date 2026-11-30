@@ -2750,7 +2750,7 @@ Chat and Settings follow in later releases, so for a while the two generations s
 | Part | What it looks like | The rule |
 |---|---|---|
 | **Figure** | Every count, size, token estimate, age and price | One formatter: a kilobyte is **1,024 bytes** everywhere, "3,527" with a separator, ages from one ladder (*"27 min ago"*, *"2 weeks ago"*…); a token estimate under about a thousand is said as itself (*≈30*, *≈580*, never *≈0.1k*), and a window as *200k* |
-| **Status chip** | A shape, a word and a tone | A closed list: **Ready** (green) · **Needs you** (amber) · **Working** · **Not connected** / **Off** (grey, hollow) · **Unknown** (grey, dashed) · **Failed** (red). Never colour alone |
+| **Status chip** | A shape, a word and a tone | A closed list: **Ready** or **Nothing new** (green) · **Needs you** (amber) · **Working** · **Not connected** / **Off** (grey, hollow) · **Unknown** (grey, dashed) · **Failed** (red). Never colour alone |
 | **Notice** | A title, one line, at most two buttons, and **Why?** | Three tones — information, attention, error. The title is at most twelve words |
 | **Row** | Identity dot · title · one line · one status · at most one action · a chevron if it opens | The whole row is the button |
 | **Tabs and segmented** | A tab strip; a 2–4-way switch | Arrow keys move between tabs. A Pro tab is drawn only with Pro on, and never holds a warning that Simple lacks |

@@ -2500,14 +2500,16 @@ function applySyncBadge() {
   // title, on every view — leaving the Sync page never hides that it runs.
   const run = currentSyncRun();
   btn.classList.toggle('is-syncing', !!run);
-  btn.title = run ? syncRunTitle(run.kind) : syncBadgeTitle(_syncPendingCount, _syncBehindCount, _syncRemoteErrorCode);
+  btn.title = run ? syncRunTitle(run.kind) : syncBadgeTitle(_syncPendingCount, _syncBehindCount, _syncRemoteErrorCode)
+    + (_syncBadgeChecking ? ' \u2014 checking\u2026' : '');
   const label = syncBadgeLabel(_syncPendingCount, _syncBehindCount);
   if (label) {
     if (existing) {
       existing.textContent = label;
+      existing.classList.toggle('is-checking', _syncBadgeChecking);
     } else {
       const span = document.createElement('span');
-      span.className = 'rail-badge';
+      span.className = 'rail-badge' + (_syncBadgeChecking ? ' is-checking' : '');
       span.textContent = label;
       btn.appendChild(span);
     }
@@ -2571,6 +2573,13 @@ onSyncRunChange(onShellSyncRunChange);
 // throw would prevent markBooted() from running and paint index.html's
 // full-page recovery panel for every user (see boot()'s own comment).
 export async function refreshSyncBadge() {
+  // A count on screen while its re-read is out is MARKED (sync fix round,
+  // audit 7): after the Sync page's own 150 ms hold, the badge is drawn
+  // `is-checking` (dimmed, "— checking…" in its title) until the read lands,
+  // so the rail never shows a stale count as current. Only the newest read
+  // clears it.
+  const mine = ++_syncBadgeReads;
+  const hold = setTimeout(() => { if (mine === _syncBadgeReads) setSyncBadgeChecking(true); }, SYNC_BADGE_CHECKING_HOLD_MS);
   let next = 0;
   try {
     const res = await fetch('/api/sync/status');
@@ -2578,8 +2587,19 @@ export async function refreshSyncBadge() {
   } catch {
     next = 0; // rule 3: fail quiet, never a stale or guessed number
   }
+  clearTimeout(hold);
+  if (mine === _syncBadgeReads) _syncBadgeChecking = false;
   _syncPendingCount = next;
   try { applySyncBadge(); } catch { /* rail missing/detached — nothing to show */ }
+}
+
+const SYNC_BADGE_CHECKING_HOLD_MS = 150;
+let _syncBadgeReads = 0;
+let _syncBadgeChecking = false;
+/** Mark the badge in place (no repaint): checking, or not. */
+function setSyncBadgeChecking(on) {
+  _syncBadgeChecking = !!on;
+  try { applySyncBadge(); } catch { /* rail missing/detached */ }
 }
 
 // Fire-and-forget, and NEVER throws — same contract and same reason as

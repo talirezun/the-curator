@@ -21,6 +21,12 @@
  *      409 with the refusal's code, 409 while a page write is in flight.
  *   §6 "Use that repository instead": a connect to the other connection's
  *      own address ADOPTS it and changes no file.
+ *   §7 hardening (sync fix round, audit 1–3): the folder is REQUIRED (400 at
+ *      the route); ANY `*.lock` under the git dir and `gc.pid` refuse; the
+ *      rename runs inside the sync job's gate (two presses at once: one
+ *      moves, the other is refused, never a 500); a folder that vanishes
+ *      before the rename (ENOENT) is `already`; a link at the new name, even
+ *      a dangling one, is a clear refusal; the after-rename check refuses.
  */
 import { execSync } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, rm, readFile, readdir, symlink } from 'node:fs/promises';
@@ -32,7 +38,7 @@ import express from 'express';
 
 import {
   __setSyncTestOverrides, preflightSetup, setup, syncRefusalOf, disconnect, setAsideForeignSyncRepo,
-  __testing as T,
+  __setSetAsideHooksForTest, findGitLocks, __testing as T,
 } from '../src/brain/sync.js';
 import { __setDomainsDirOverride } from '../src/brain/config.js';
 import { runSyncJob, __resetSyncJobForTest } from '../src/brain/sync-job.js';
@@ -166,6 +172,7 @@ try {
   // ═══════════════════════════════════════════════════════════════════════
   {
     const w = await world('refuse');
+    const F = (await T.detectForeignSyncRepo(null)).folder;
     const before = await treeHash(w.other);
     const still = async () => existsSync(path.join(w.other, 'HEAD')) && (await treeHash(w.other)) === before && !(await readdir(w.base)).some((n) => n.includes('set-aside'));
 
@@ -173,7 +180,7 @@ try {
     let release;
     const gate = new Promise((res) => { release = res; });
     const job = runSyncJob('sync', () => gate).catch(() => {});
-    let r = await refusalOf(() => setAsideForeignSyncRepo());
+    let r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
     ok(r && r.code === 'sync_running' && await still(), 'a sync running: refused, nothing moved', JSON.stringify(r));
     release({});
     await job;
@@ -181,17 +188,17 @@ try {
 
     // git's lock file: the other copy is writing in it (or left a lock behind)
     await writeFile(path.join(w.other, 'index.lock'), '');
-    r = await refusalOf(() => setAsideForeignSyncRepo());
+    r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
     await rm(path.join(w.other, 'index.lock'));
     ok(r && r.code === 'set-aside-busy' && /index\.lock/.test(r.message) && /delete index\.lock/.test(r.message) && await still(), 'git\'s index.lock in that folder: refused, and the message says what to do', r && r.message);
     await writeFile(path.join(w.other, 'refs', 'heads', 'main.lock'), '');
-    r = await refusalOf(() => setAsideForeignSyncRepo());
+    r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
     await rm(path.join(w.other, 'refs', 'heads', 'main.lock'));
     ok(r && r.code === 'set-aside-busy' && await still(), 'a ref lock: refused');
 
     // a live page-write lock (PID alive: this process)
     await writeFile(path.join(w.domains, 'proj', '.write-lock'), JSON.stringify({ pid: process.pid, startedAt: Date.now(), op: 'ingest' }));
-    r = await refusalOf(() => setAsideForeignSyncRepo());
+    r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
     ok(r && r.code === 'set-aside-busy' && /proj/.test(r.message) && await still(), 'a live write lock on a domain: refused', r && r.message);
     // a dead PID's lock does not block
     await writeFile(path.join(w.domains, 'proj', '.write-lock'), JSON.stringify({ pid: 2147483000, startedAt: Date.now(), op: 'ingest' }));
@@ -203,7 +210,7 @@ try {
     await writeFile(w.configFile, JSON.stringify({ repoUrl: 'file://' + w.remoteB, token: '' }));
     await mkdir(w.gitDir, { recursive: true });
     sh(`git init -q "${w.gitDir}"`);
-    r = await refusalOf(() => setAsideForeignSyncRepo());
+    r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
     ok(r && r.code === 'set-aside-connected' && await still(), 'connected here: refused (Disconnect, then connect, is that case\'s way)', JSON.stringify(r));
     await rm(w.configFile);
     await rm(w.gitDir, { recursive: true, force: true });
@@ -211,7 +218,7 @@ try {
     // a name already taken gets -2, never overwrites
     await mkdir(path.join(w.base, '.knowledge-git-set-aside-' + today));
     await writeFile(path.join(w.base, '.knowledge-git-set-aside-' + today, 'keep.txt'), 'earlier\n');
-    const out = await setAsideForeignSyncRepo();
+    const out = await setAsideForeignSyncRepo({ expectFolder: F });
     ok(out.toName === '.knowledge-git-set-aside-' + today + '-2' && (await readFile(path.join(w.base, '.knowledge-git-set-aside-' + today, 'keep.txt'), 'utf8')) === 'earlier\n',
       'a name already taken: -2, the earlier copy untouched', JSON.stringify(out));
     ok((await treeHash(path.join(w.base, out.toName))) === before, 'and the copy is whole');
@@ -219,22 +226,24 @@ try {
   {
     // a link instead of a folder; a folder that is not a connection
     const w = await world('shape');
+    const F = (await T.detectForeignSyncRepo(null)).folder;
     const real = path.join(w.base, 'elsewhere.git');
     execSync(`mv "${w.other}" "${real}"`);
     await symlink(real, w.other);
-    let r = await refusalOf(() => setAsideForeignSyncRepo());
+    let r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
     ok(r && r.code === 'set-aside-not-a-folder' && lstatSync(w.other).isSymbolicLink() && existsSync(path.join(real, 'HEAD')), 'a link: refused, the link and its target untouched', JSON.stringify(r));
     await rm(w.other);
     await mkdir(w.other);
     await writeFile(path.join(w.other, 'notes.txt'), 'x\n');
-    r = await refusalOf(() => setAsideForeignSyncRepo());
+    r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
     ok(r && (r.code === 'set-aside-not-a-connection') && existsSync(path.join(w.other, 'notes.txt')), 'a folder that is not a connection: refused', JSON.stringify(r));
   }
   {
     // never this install's OWN default git dir, even when it sits at the candidate's place
     const w = await world('own');
+    const F = (await T.detectForeignSyncRepo(null)).folder;
     __setSyncTestOverrides({ gitDir: w.other, configFile: w.configFile });
-    const r = await refusalOf(() => setAsideForeignSyncRepo());
+    const r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
     ok(r && r.code === 'set-aside-not-contained' && existsSync(path.join(w.other, 'HEAD')), 'this install\'s own git dir is never moved', JSON.stringify(r));
   }
 
@@ -247,10 +256,14 @@ try {
     app.use('/api/sync', syncRouter);
     const server = await new Promise((res) => { const s = app.listen(0, '127.0.0.1', () => res(s)); });
     const url = `http://127.0.0.1:${server.address().port}/api/sync/set-aside-foreign`;
-    const post = async (body) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return { status: r.status, body: await r.json() }; };
+    const post = async (body) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) }); return { status: r.status, body: await r.json() }; };
     try {
       const w = await world('route');
       const shown = (await T.detectForeignSyncRepo(null)).folder;
+      for (const [label, body] of [['no body', undefined], ['no folder', {}], ['an empty folder', { folder: '  ' }], ['a non-string folder', { folder: ['x'] }]]) {
+        const r0 = await post(body);
+        ok(r0.status === 400 && r0.body.code === 'set-aside-folder-missing' && existsSync(w.other), label + ': 400 set-aside-folder-missing, nothing moved', JSON.stringify(r0));
+      }
       const release = registerWrite('proj', 'ingest');
       let r = await post({ folder: shown });
       ok(r.status === 409 && existsSync(w.other), 'a page write in flight: 409, nothing moved', JSON.stringify(r));
@@ -281,7 +294,62 @@ try {
     await disconnect();
     ok(existsSync(path.join(w.other, 'HEAD')), 'and Disconnect never deletes an adopted connection');
   }
+  // ═══════════════════════════════════════════════════════════════════════
+  section('§7 hardening: folder required, every lock, the job gate, ENOENT, links, the after-check');
+  // ═══════════════════════════════════════════════════════════════════════
+  {
+    const w = await world('hard');
+    const F = (await T.detectForeignSyncRepo(null)).folder;
+    const before = await treeHash(w.other);
+    const still = async () => existsSync(path.join(w.other, 'HEAD')) && (await treeHash(w.other)) === before && !(await readdir(w.base)).some((n) => n.includes('set-aside'));
+    for (const v of [undefined, null, '', '   ', 7]) {
+      const r = await refusalOf(() => setAsideForeignSyncRepo(v === undefined ? {} : { expectFolder: v }));
+      ok(r && r.code === 'set-aside-folder-missing' && await still(), 'no folder named (' + JSON.stringify(v) + '): refused, nothing moved', JSON.stringify(r));
+    }
+    ok((await refusalOf(() => setAsideForeignSyncRepo())).code === 'set-aside-folder-missing', 'called with nothing at all: refused');
+    // Every lock git can leave, anywhere under the folder.
+    for (const rel of [['refs', 'heads', 'master.lock'], ['refs', 'remotes', 'origin', 'HEAD.lock'], ['objects', 'maintenance.lock'], ['gc.pid'], ['logs', 'HEAD.lock'], ['refs', 'tags', 'deep', 'v1.lock']]) {
+      const f = path.join(w.other, ...rel);
+      await mkdir(path.dirname(f), { recursive: true });
+      await writeFile(f, '');
+      const found = await findGitLocks(w.other);
+      const r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
+      await rm(f);
+      ok(found.locks.includes(path.join(...rel)) && r && r.code === 'set-aside-busy' && r.message.includes(path.join(...rel)) && await still(),
+        path.join(...rel) + ': found, refused, named, nothing moved', JSON.stringify([found, r]));
+    }
+    ok((await findGitLocks(w.other)).locks.length === 0, 'with no lock left: none found');
+    // Two presses at once: one moves the folder, the other is refused by the job gate — never a 500.
+    const [a, b] = await Promise.all([
+      refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F })),
+      refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F })),
+    ]);
+    ok(a === null && b && b.code === 'sync_running', 'two presses at once: the first moves it, the second is refused sync_running', JSON.stringify([a, b]));
+    const moved = path.join(w.base, '.knowledge-git-set-aside-' + today);
+    ok(existsSync(moved) && (await treeHash(moved)) === before && !existsSync(w.other), 'and the folder moved exactly once, whole');
+    // Put it back for the next cases.
+    execSync(`mv "${moved}" "${w.other}"`);
+    // A dangling link at the new name: a clear refusal, never a rename onto it, never a 500.
+    await symlink(path.join(w.base, 'nowhere-at-all'), moved);
+    let r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
+    ok(r && r.code === 'set-aside-target-link' && /is a link/.test(r.message) && lstatSync(moved).isSymbolicLink() && await treeHash(w.other) === before,
+      'a dangling link at the new name: refused set-aside-target-link, the link and the folder untouched', JSON.stringify(r));
+    await rm(moved);
+    // The folder vanishes between the checks and the rename (another press, by hand): `already`.
+    __setSetAsideHooksForTest({ beforeRename: async ({ candidate }) => { execSync(`mv "${candidate}" "${path.join(w.base, 'moved-by-hand')}"`); } });
+    let out = null;
+    try { out = await setAsideForeignSyncRepo({ expectFolder: F }); } catch (e) { out = { threw: e.message }; }
+    __setSetAsideHooksForTest({});
+    ok(out && out.ok === true && out.already === true, 'ENOENT at the rename: already, never an error', JSON.stringify(out));
+    execSync(`mv "${path.join(w.base, 'moved-by-hand')}" "${w.other}"`);
+    // The after-check: something is back at the old name right after the rename → refused, said.
+    __setSetAsideHooksForTest({ afterRename: async ({ candidate }) => { await mkdir(candidate); } });
+    r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
+    __setSetAsideHooksForTest({});
+    ok(r && r.code === 'set-aside-unverified' && /did not agree/.test(r.message), 'the after-rename check: refused set-aside-unverified when the old name is back', JSON.stringify(r));
+  }
 } finally {
+  __setSetAsideHooksForTest({});
   __setSyncTestOverrides({});
   __setDomainsDirOverride(null);
   for (const d of cleanup) await rm(d, { recursive: true, force: true }).catch(() => {});

@@ -81,7 +81,11 @@ const LIFT = ['freshState', 'renderConfigured', 'renderTokenPanel', 'renderDisco
   'syncErrorHtml', 'sharedBrainRowLines', 'formatSyncTime', 'checkingNoteHtml', 'errorHtml', 'syncNowButtonHtml',
   'runButtonsHtml', 'syncMenuCfg', 'filesRegionHtml', 'splitDetail', 'crossWriteBusy', 'activeWriteInfo', 'crossWriteTitle',
   'renderUnconfigured', 'renderSetupDecision', 'foreignDecisionHtml', 'asideOutcomeHtml', 'keptNotConnected', 'renderMain', 'seedFromLastRead', 'snapshotSyncReadings', 'seedFromSyncRun',
-  'holdsInput', 'focusKeyOf', 'readingsKey', 'extrasKey', 'paintIdle', 'refreshExtras', 'loadPending', 'loadRemote', 'keepLastRead'];
+  'holdsInput', 'focusKeyOf', 'readingsKey', 'extrasKey', 'paintIdle', 'refreshExtras', 'loadPending', 'loadRemote', 'keepLastRead',
+  // Sync fix round: the figure marks, the failed status read, the kept
+  // set-aside outcome, the two foreign-card presses and focus.
+  'checkingFigureHtml', 'statusReadFailedHtml', 'loadStatus', 'forgetAsideIfConnected', 'keptAsideOutcome', 'keepAsideOutcome',
+  'onForeignUse', 'onForeignAsideGo', 'focusFirst', 'safeActive', 'foreignDecision', 'todayStamp'];
 const CONSTS = ['SPLIT_TITLE', 'SM_SYNC_NOW', 'MODE_HINTS', 'CHECKING_HOLD_MS', 'IDLE_RETRY_MS'];
 
 function build(env) {
@@ -110,14 +114,18 @@ function build(env) {
     const preserveMainScroll = (fn) => fn();
     let listboxOpen = false;
     const isListboxOpen = () => listboxOpen;
-    const doc = { activeElement: null, body: { tagName: 'BODY' } };
+    const focused = [];
+    const doc = { activeElement: null, body: { tagName: 'BODY' }, getElementById: (id) => ({ id, focus() { focused.push(id); }, value: '' }), contains: () => true };
+    let asideKept = null;
+    const connects = [];
+    function onConnect() { connects.push(state.setupForm.repoUrl); }
     const document = doc;
     const timers = [];
     const setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
     const clearTimeout = () => {};
     let idleRetry = null;
     let fetchImpl = null;
-    const fetch = (u) => fetchImpl(u);
+    const fetch = (u, init) => fetchImpl(u, init);
     const userMessageFrom = (e) => ({ error: String(e && e.message || e) });
     ${CONSTS.map(extractConst).join('\n')}
     ${LIFT.map(extract).join('\n')}
@@ -131,6 +139,8 @@ function build(env) {
       renders, timers, doc, setListbox: (v) => { listboxOpen = v; }, setMounted: (v) => { mounted = v; },
       setFetch: (f) => { fetchImpl = f; }, get lastRead() { return lastRead; }, set lastRead(v) { lastRead = v; },
       renderMain: (t) => { renderMain(t); return mainHtml; },
+      loadStatus, keptAsideOutcome, keepAsideOutcome, onForeignUse, onForeignAsideGo, foreignDecision,
+      connects, focused, get asideKept() { return asideKept; },
     };
   `;
   return new Function('SM', 'SP', 'activeTab', 'domainIdentityClass', 'deletionCardHtml', 'backupReportHtml', 'connectReviewHtml', 'isCatalogueCode', body)(
@@ -203,10 +213,11 @@ for (const [name, setup, re] of FIXTURES) {
 const DECISIONS = [
   ['adopt', { kind: 'adopt', originUrl: 'https://github.com/you/k' }, /This folder is already synced/],
   ['foreign', { kind: 'foreign', originUrl: 'https://***@github.com/other/x.git', repoUrl: 'https://github.com/other/x', folder: '~/Old/.knowledge-git' },
-    /Another install already syncs this folder.*keeps its sync connection in ~\/Old\/\.knowledge-git ?\..*backs this knowledge folder up to https:\/\/\*\*\*@github\.com\/other\/x\.git.*Use that repository instead.*your files stay as they are.*renamed, never deleted.*Use that repository instead Set that connection aside… Cancel$/],
+    // The CLEAN address on its own line, never the masked https://***@… form (screen review 2, audit 11).
+    /Another install already syncs this folder.*keeps its sync connection in ~\/Old\/\.knowledge-git ?\..*backs this knowledge folder up to a different repository from the one you typed: https:\/\/github\.com\/other\/x Connecting.*Use that repository instead.*your files stay as they are.*renamed, never deleted.*Use that repository instead Set that connection aside… Cancel$/],
   // Amendment 1: no readable origin — only the set-aside way out, never a button that cannot work.
   ['foreign, no address', { kind: 'foreign', originUrl: null, repoUrl: null, folder: '~/Old/.knowledge-git' },
-    /backs this knowledge folder up to a repository The Curator could not read.*Set that connection aside… Cancel$/],
+    /from the one you typed: a repository The Curator could not read.*Set that connection aside… Cancel$/],
   ['foreign, the confirm', { kind: 'foreign', originUrl: 'x', repoUrl: 'https://github.com/o/x', folder: '~/Old/.knowledge-git', asideName: '.knowledge-git-set-aside-2026-11-30', aside: { confirm: true } },
     /^Connect a GitHub.*Set that connection aside\? The Curator will rename the folder ~\/Old\/\.knowledge-git to \.knowledge-git-set-aside-2026-11-30 ?, in the same place\. Nothing is deleted.*Set it aside Keep it$/],
   ['foreign, a refusal', { kind: 'foreign', originUrl: 'x', folder: '~/Old/.knowledge-git', aside: { confirm: true, error: 'The other connection is in use: git is writing in it.', code: 'set-aside-busy' } },
@@ -254,7 +265,7 @@ for (const [name, decision, re] of DECISIONS) {
   st.setupForm.repoUrl = '';
   V.lastRead = { status: { configured: false }, domains: [], readAt: 1 };
   const h = V.renderMain(1);
-  ok(/data-syn-placeholder/.test(h) && /<div inert aria-hidden="true"><div class="sync-setup-card">/.test(h) && /Not connected\./.test(words(h)) && !/stub-loader/.test(h),
+  ok(/data-syn-placeholder/.test(h) && /<div class="syn-held" inert aria-hidden="true"><div class="sync-setup-card">/.test(h) && /Not connected\./.test(words(h)) && !/stub-loader/.test(h),
     'a kept not-connected read: the card, inert and hidden from the reader, until the read lands', h.slice(0, 300));
   ok(st.loading === true && !st.revalidating, '...and the state is NOT seeded (still loading)');
   V.lastRead = { status: { configured: false }, statusError: 'x', domains: [] };
@@ -402,6 +413,111 @@ section('§E focus');
   // onSyncRunChanged's fallback: Push only / Pull only are Pro's; with Pro off the confirmed run's button is gone.
   const fn = extract('onSyncRunChanged');
   ok(/document\.getElementById\(btnId\) \|\| document\.getElementById\('btn-sync-now'\)/.test(fn), 'a settled confirmed run whose button is gone falls back to Sync now (never body)');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§F the fix round (sync-v8): M1, the counts, the marks, the another-install card');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  // M1 — a status READ that failed is never "Not connected" and never the form.
+  for (const pro of [false, true]) {
+    V.setPro(pro);
+    const st = V.fresh();
+    st.loading = false;
+    st.statusReadFailed = { error: 'The Curator could not be reached.', detail: 'ECONNREFUSED', code: null };
+    const h = V.renderMain(1);
+    ok(!/id="setup-repo-url"/.test(h) && !/Not connected\./.test(words(h)) && /The sync status could not be read\./.test(words(h)) && /data-syn-act="status-retry"/.test(h) && /Try again/.test(words(h)) && /ECONNREFUSED/.test(words(h)),
+      'M1 ' + (pro ? 'Pro' : 'Simple') + ': a failed read with nothing kept says so, with Try again and its detail — no connect form', words(h).slice(0, 400));
+    st.status = { configured: false };
+    ok(!/id="setup-repo-url"/.test(V.renderMain(1)), 'M1 ' + (pro ? 'Pro' : 'Simple') + ': ...even over an earlier not-connected read');
+    st.status = { ...STATUS };
+    const kept = V.renderMain(1);
+    ok(/id="btn-sync-now"/.test(kept) && /The sync status could not be read\./.test(words(kept)) && /Backed up to github\.com\/you\/knowledge-backup/.test(words(kept)),
+      'M1 ' + (pro ? 'Pro' : 'Simple') + ': over a kept CONNECTED read, the page stays and the failure is said above it');
+  }
+  // loadStatus: a 500, an unreadable body, a body with no `configured` — a failed read; the kept status untouched.
+  for (const [label, res] of [
+    ['a 500', { ok: false, status: 500, json: async () => ({ error: 'Sync could not read its folder.', code: 'sync-failed' }) }],
+    ['an HTML page', { ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <'); } }],
+    ['no configured field', { ok: true, status: 200, json: async () => ({ hello: 1 }) }],
+  ]) {
+    const st = V.fresh();
+    st.status = { ...STATUS };
+    V.setFetch(async () => res);
+    await V.loadStatus(1);
+    ok(st.statusReadFailed && st.status.configured === true && st.status.changesCount === 22, 'loadStatus, ' + label + ': a failed read, the kept connected status untouched', JSON.stringify(st.statusReadFailed));
+  }
+  const ok200 = V.fresh();
+  ok200.statusReadFailed = { error: 'x' };
+  V.setFetch(async () => ({ ok: true, status: 200, json: async () => ({ configured: false }) }));
+  await V.loadStatus(1);
+  ok(ok200.statusReadFailed === null && ok200.status.configured === false, 'a good read clears the failure');
+
+  // Audit 6 — the set-aside outcome is kept until a CONNECTED read.
+  V.keepAsideOutcome({ from: '~/a/.knowledge-git', to: '~/a/.knowledge-git-set-aside-2026-11-30', undo: 'u', already: false });
+  V.setFetch(async () => ({ ok: true, status: 200, json: async () => ({ configured: false }) }));
+  V.fresh(); await V.loadStatus(1);
+  ok(V.keptAsideOutcome() && V.keptAsideOutcome().to.endsWith('set-aside-2026-11-30'), 'the set-aside outcome survives a not-connected read');
+  const withDecision = V.fresh();
+  withDecision.setupForm.asideOutcome = V.keptAsideOutcome();
+  withDecision.setupForm.decision = { kind: 'adopt', originUrl: 'x' };
+  ok(/That connection is set aside/.test(words(V.renderUnconfigured())), '...and stays on screen above a decision card');
+  V.setFetch(async () => ({ ok: true, status: 200, json: async () => ({ ...STATUS }) }));
+  V.fresh(); await V.loadStatus(1);
+  ok(V.keptAsideOutcome() === null, 'a CONNECTED read ends it');
+
+  // Audit 7 — the checking mark on every stale figure (rows' chips, Pro's tiles).
+  for (const pro of [false, true]) {
+    const html = columnFor((st) => { st.revalidating = true; st.checkingShown = false; }, pro);
+    const marks = (html.match(/class="sync-checking sync-checking-figure"/g) || []).length;
+    ok(marks === (pro ? 2 + 5 : 2), (pro ? 'Pro' : 'Simple') + ': Up and Down carry the held figure mark' + (pro ? ', and every tile' : ''), marks);
+    const shown = columnFor((st) => { st.revalidating = true; st.checkingShown = true; }, pro);
+    ok(/sync-checking sync-checking-figure is-shown">checking…/.test(shown), (pro ? 'Pro' : 'Simple') + ': after the hold the figure marks are drawn shown');
+    ok(!/sync-checking/.test(columnFor(null, pro)), (pro ? 'Pro' : 'Simple') + ': a current read carries no mark at all');
+  }
+
+  // Audit 5 — heldBack is said; the Down chip reads "Nothing new" at a checked zero.
+  const held = columnFor((st) => { st.status.heldBack = 2; }, false);
+  ok(/2 files look like keys or passwords, so Sync never sends them/.test(words(held)), 'Simple: the Up row says what Sync holds back (heldBack)');
+  const zero = columnFor((st) => { st.remote = { ...REMOTE, behindFiles: 0 }; }, false);
+  ok(/data-status="ready"[^>]*>.*?Nothing new/.test(zero.replace(/\n/g, '')) && !/>Ready</.test(zero.split('Down · GitHub')[1] || ''), 'the Down chip at a checked zero: "Nothing new" (screen review 1)');
+
+  // Audit 8 / survivor x12 — a deletion question is re-seeded on a return.
+  const back = V.fresh();
+  const outcome = { kind: 'sync', ok: false, error: 'Asks first.', code: 'sync-deletions-need-confirm', details: { ...DELETE_OUT }, confirmed: ['t0'], seen: false };
+  V.seedFromSyncRun(back, null, outcome);
+  ok(back.deletionAsk && back.deletionAsk.details.confirmToken === 'tok-1' && back.deletionAsk.confirmed[0] === 't0' && back.deletionAsk.outcome === outcome,
+    'a return re-seeds the unanswered deletion question from the run\'s outcome (its token and the confirmed ones)');
+
+  // Survivor x4 + audit 9 — Use that repository fills the CLEAN address and keeps what was typed.
+  const u = V.fresh();
+  u.setupForm.repoUrl = 'https://github.com/me/mine';
+  u.setupForm.decision = V.foreignDecision({ originUrl: 'https://***@github.com/friend/x.git', repoUrl: 'https://github.com/friend/x', folder: '~/a/.knowledge-git' });
+  V.connects.length = 0;
+  V.onForeignUse(1);
+  ok(u.setupForm.repoUrl === 'https://github.com/friend/x' && V.connects[0] === 'https://github.com/friend/x' && !/\*\*\*/.test(V.connects[0]), 'Use that repository: the clean address, then the check (never the masked one)', V.connects.join());
+  ok(u.setupForm.typedRepoUrl === 'https://github.com/me/mine', '...and what was typed is kept, to be said and put back');
+  u.setupForm.decision = { kind: 'adopt', originUrl: 'x', typedRepoUrl: u.setupForm.typedRepoUrl, repoUrl: u.setupForm.repoUrl };
+  ok(/You typed https:\/\/github\.com\/me\/mine ?\. Connect uses https:\/\/github\.com\/friend\/x ?instead; Cancel puts your address back\./.test(words(V.renderUnconfigured())), 'the adopt card says what was typed and that Cancel puts it back', words(V.renderUnconfigured()).slice(0, 600));
+
+  // Survivor f15 — the confirm sends the folder it named.
+  const g = V.fresh();
+  g.setupForm.decision = V.foreignDecision({ originUrl: null, repoUrl: null, folder: '~/a/.knowledge-git' });
+  let sent = null;
+  V.setFetch(async (url, init) => ({ ok: true, status: 200, json: async () => ({ ok: true, already: false, from: '~/a/.knowledge-git', to: '~/a/.knowledge-git-set-aside-2026-11-30', undo: 'u' }) }));
+  const realFetch = V.setFetch;
+  V.setFetch(async (url, init) => { sent = { url, body: init && init.body }; return { ok: true, status: 200, json: async () => ({ ok: true, already: false, from: '~/a/.knowledge-git', to: '~/a/.knowledge-git-set-aside-2026-11-30', undo: 'u' }) }; });
+  await V.onForeignAsideGo(1);
+  ok(sent && sent.url === '/api/sync/set-aside-foreign' && JSON.parse(sent.body).folder === '~/a/.knowledge-git', 'Set it aside sends the folder the confirm named', sent && sent.body);
+  ok(V.keptAsideOutcome() && V.keptAsideOutcome().to.endsWith('-2026-11-30') && g.setupForm.asideOutcome, 'the outcome is shown and kept until connected');
+  void realFetch;
+
+  // Survivor f20 — Pro's run buttons say Push only and Pull only.
+  const pro = columnFor(null, true, 'changes');
+  ok(/>Push only</.test(pro) && />Pull only</.test(pro), 'Pro Changes: "Push only" and "Pull only", by those words');
+
+  // 375 px / the strip — the figures sit in a wrapper that breaks only at a space.
+  ok(/<div class="syn-strip">/.test(pro), 'Pro: the figure strip sits in .syn-strip (overflow-wrap normal, audit 10)');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
