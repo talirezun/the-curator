@@ -1,0 +1,140 @@
+/* shared/checklist.css — THE CHECKLIST (kit v1, Agents setup, 2026-11-30).
+   shared/checklist.js owns the markup; this file owns the `kit-cl` prefix.
+
+   One card, one line per condition: mark · what and where (+ its route) ·
+   the reason, its lead word first · its one action (the instructions line:
+   its fixed pair). The to-do line is tinted with the attention tint; the
+   mark's shape and the lead word carry the state too, never colour alone.
+   Below 700 px the reason and the actions wrap under the title. */
+
+.kit-cl {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  min-width: 0;
+  overflow: hidden;
+}
+.kit-cl-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-6) var(--space-8);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.kit-cl-name {
+  margin: 0;
+  font: var(--weight-semibold) var(--text-base)/var(--leading-snug) var(--font-sans);
+  color: var(--text);
+}
+.kit-cl-status { flex: none; }
+.kit-cl-why {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.kit-cl-open { margin-left: auto; }
+
+.kit-cl-items { list-style: none; margin: 0; padding: 0; }
+.kit-cl-item {
+  display: grid;
+  grid-template-columns: 22px minmax(10rem, 15rem) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3) var(--space-6);
+  padding: var(--space-6) var(--space-8);
+  border-top: 1px solid var(--border-subtle);
+}
+.kit-cl-item:first-child { border-top: 0; }
+.kit-cl-item:focus { outline: none; }
+.kit-cl-item:focus-visible { box-shadow: inset 0 0 0 2px var(--border-focus); }
+.kit-cl-item.is-next { background: var(--status-attn-tint); }
+
+.kit-cl-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  font: var(--weight-semibold) var(--text-xs)/1 var(--font-sans);
+  color: var(--text-3);
+}
+.kit-cl-mark-done { color: var(--status-ok); border-color: currentColor; }
+.kit-cl-mark-fix,
+.kit-cl-mark-todo,
+.kit-cl-mark-wait { color: var(--status-attn); border-color: currentColor; }
+.kit-cl-mark-cant,
+.kit-cl-mark-unknown { border-style: dashed; }
+
+.kit-cl-what { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.kit-cl-title { font: var(--weight-medium) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); }
+.kit-cl-proof { font-weight: var(--weight-regular); color: var(--text-3); }
+.kit-cl-where {
+  font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.kit-cl-route {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: flex-start;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font: var(--weight-regular) var(--text-xs)/1.6 var(--font-sans);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.kit-cl-reason {
+  margin: 0;
+  font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.kit-cl-lead { font-weight: var(--weight-medium); color: var(--text); }
+.kit-cl-acts {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+
+.kit-cl-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  padding: var(--space-6) var(--space-8);
+}
+.kit-cl-tickline {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-8);
+  font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
+  color: var(--text-2);
+}
+.kit-cl-tick { display: inline-flex; align-items: center; gap: var(--space-2); }
+.kit-cl-tick .kit-cl-mark { width: 16px; height: 16px; }
+.kit-cl-ticks .kit-cl-acts { flex-direction: row; }
+
+.kit-cl-foot {
+  margin: 0;
+  padding: var(--space-4) var(--space-8) var(--space-6);
+  font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans);
+  color: var(--text-3);
+}
+
+@media (max-width: 700px) {
+  .kit-cl-item { grid-template-columns: 22px minmax(0, 1fr); }
+  .kit-cl-reason,
+  .kit-cl-acts { grid-column: 2; }
+  .kit-cl-acts { flex-direction: row; flex-wrap: wrap; }
+  .kit-cl-route { white-space: normal; }
+}

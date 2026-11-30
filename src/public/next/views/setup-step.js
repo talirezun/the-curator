@@ -1404,8 +1404,13 @@ export function stepKeyOfItem(f) {
  * real reason was step 4, a save from THIS computer. `step` is one of
  * toolGuideSteps' steps (key + state). '' when there is nothing to say. Pure.
  */
-export function guideStepReason(step, t) {
+export function guideStepReason(step, t, o = {}) {
   if (!step) return '';
+  // Agents setup (2026-11-30): the machine word ("this Mac") and, for a save
+  // made only elsewhere, WHERE and WHEN — "Has not saved from this Mac yet —
+  // it last saved 2 months ago on travel-air." `o.word` defaults to
+  // "computer" (the v4.6.0 words); `o.data` names the other computer.
+  const here = 'this ' + (isStr(o.word) ? o.word : 'computer');
   const fix = step.state === 'fix';
   // 'wait': the step could not be read yet. The one step that waits is the
   // instructions, until this project's folder is set (e2e-projects found the
@@ -1414,13 +1419,16 @@ export function guideStepReason(step, t) {
     if (step.key === 'block') return 'Set this project’s folder so its instructions can be checked';
     return 'One step is not checked yet';
   }
-  if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on this computer yet';
+  const sv = t && t.saved && isStr(t.saved.at) ? t.saved : null;
+  const elsewhere = () => (sv && !sv.thisMachine && o.data
+    ? ' — it last saved ' + (ageWordsFor(sv.at, Date.now(), null) || 'earlier') + ' on ' + (isStr(sv.machine) ? machineName(sv.machine, o.data) : 'another computer')
+    : '');
+  if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on ' + here + ' yet' + elsewhere();
   if (step.key === 'skills') return fix ? 'Its skills need a fix' : 'Its skills are not installed yet';
   if (step.key === 'block') return fix ? 'Its instructions need a fix' : 'Its instructions don’t mention this project yet';
   if (step.key === 'save') {
     if (fix) return 'It saved under another name';
-    const sv = t && t.saved && isStr(t.saved.at) ? t.saved : null;
-    return sv && !sv.thisMachine ? 'Has not saved from this computer yet' : 'Has not saved this project yet';
+    return sv && !sv.thisMachine ? 'Has not saved from ' + here + ' yet' + elsewhere() : 'Has not saved this project yet';
   }
   return '';
 }
@@ -1448,6 +1456,26 @@ export function ownSaveHereAt(t, data) {
   return best;
 }
 
+/**
+ * THE HOOKS WORD (Agents setup, owner decision 9): hooks are OPTIONAL and
+ * never decide Ready, so the word says what was seen, never "not measured":
+ *   "not wired" · "wired · seen ‹age›" (a start or stop hook fired) ·
+ *   "not seen running" (wired, never seen firing) · "needs a fix" (wired
+ *   where it cannot load) · "can’t check here". Pure.
+ */
+export const HOOKS_INFO = 'Hooks are optional: they remind the agent to read the project at the start and to save before it stops. They never decide whether an agent is Ready.';
+export function hooksWord(t, now = Date.now()) {
+  const cell = toolParts(t).hooks;
+  if (cell.state === 'fix') return 'needs a fix';
+  if (cell.state === 'cant-check') return 'can’t check here';
+  const ev = t && t.hooks && t.hooks.evidence;
+  const seen = [ev && ev.start && ev.start.at, ev && ev.stop && ev.stop.at].filter(isStr)
+    .sort((a, b) => (Date.parse(b) || 0) - (Date.parse(a) || 0))[0] || null;
+  if (cell.state === 'none') return /no hook mechanism|cannot carry/.test(cell.word) ? 'no hooks in this agent' : 'not wired';
+  if (seen) return 'wired · seen ' + (ageWordsFor(seen, now, null) || 'recently');
+  return 'not seen running';
+}
+
 /** The guide step to do next — the first step TO FIX, else the first with
  *  work left (to do, to fix, not checked yet) — or null. A fix leads: its
  *  row says it, and the row and the reader lead with the same reason
@@ -1467,34 +1495,11 @@ export function firstTaskPrompt(data) {
     + ' then save your working state (save_working_state).';
 }
 
-/**
- * THE READER'S FIRST BLOCK (v4.6.0, owner P-2): the step to do next, FIRST and
- * plain, above the status, the guide and the evidence. For the save step it
- * is one sentence and a copyable first task; for any other step, the step's
- * own title and where it is below. '' when nothing is left. Pure.
- */
-export function nextStepLead(t, data, steps) {
-  const next = nextGuideStep(steps);
-  if (!next) return '';
-  const label = (t && (t.label || t.id)) || 'This agent';
-  const at = (Array.isArray(steps) ? steps : []).indexOf(next) + 1;
-  let body;
-  if (next.key === 'save' && next.state !== 'fix') {
-    const repo = data && data.repo ? (data.repo.display || data.repo.path) : null;
-    body = '<p class="mem-setup-ev-p">' + escapeHtml('Open ' + label + ' in ' + (repo || 'this project’s folder') + ' on this computer and give it a task. It turns ready after its first save.') + '</p>'
-      + '<span class="mem-k-doors">' + btn2('copy-first-task', 'Copy a first task', ' data-tool="' + escapeHtml((t && t.id) || '') + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '"') + '</span>';
-  } else {
-    body = '<p class="mem-setup-ev-p">' + escapeHtml(guideStepReason(next, t) + '. Step ' + at + ' below, “' + next.title + '”, says what to do.') + '</p>';
-  }
-  return '<section class="mem-setup-ev mem-setup-next" data-next-step="' + escapeHtml(next.key) + '" aria-label="What to do next">'
-    + '<h3 class="mem-setup-ev-h">What to do next</h3>' + body + '</section>';
-}
-
 /** The reader's words with Pro off (owner P-2 (d)): no "agent harness", no
  *  "MCP", no "measured". Pro keeps the precise words. Pure. */
 export function simpleReaderWords(line) {
   return String(line == null ? '' : line)
-    .replace(/\bwired · unmeasured\b/g, 'set up, not tested')
+    .replace(/\bwired · unmeasured\b/g, 'wired, not seen running')
     .replace(/\bconfig location not measured\b/g, 'where its settings live is not known')
     .replace(/\bnot measured\b/g, 'not tested')
     .replace(/\bunmeasured\b/g, 'not tested')
@@ -1676,7 +1681,12 @@ export function toolGuideSteps(t, data) {
       state = 'done';
       const cur = ((t.block && t.block.files) || []).find((f) => f && f.current && f.hasBlock && isStr(f.name));
       html = p('The agent instructions are current in ' + (cur ? cur.name : fileList(names) || file) + '.');
-      if (repo) doors = btnG('change-repo', 'Change folder');
+      // Agents setup (owner decision 1): the instructions are a FILE in the
+      // project's folder, never something to paste into the agent — so the
+      // done step still offers Copy the instructions and Show the file. Change
+      // folder is Pro's (and the folder sheet's).
+      doors = btn2('copy-block', 'Copy the instructions') + btn2('file-open', 'Show the file', ' data-name="' + escapeHtml(cur ? cur.name : file) + '"')
+        + (repo && !setupWordsSimple() ? btnG('change-repo', 'Change folder') : '');
     } else if (!names.length) {
       state = 'optional';
       html = p(label + ' reads no instruction file The Curator knows — it keeps its own rules. Paste the agent instructions into them, or skip this step.');
@@ -1759,17 +1769,194 @@ export function toolGuide(t, data) {
   return { html, placed, steps };
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// THE AGENT'S READER (Agents setup, 2026-11-30, owner-approved
+// PROPOSAL-agents-setup.md §2 and mockup (b)) — the ONE step left first, then
+// what is done with the route that carries each, then the other computer,
+// then the evidence folded. Replaces v4.6.0's "What to do next" lead over a
+// numbered guide in setup order (the owner read "step 3 · done · Change
+// folder" as "Antigravity has its own AGENTS.md to paste into").
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** Each condition's name, in Simple and in Pro. Pure. */
+export function itemTitle(key, simple, word = 'computer') {
+  const T = {
+    mcp: ['Connected to The Curator', 'Connection'],
+    skills: ['Knows how to use The Curator', 'Skills'],
+    block: ['Knows this project', 'Instructions'],
+    save: ['Has saved from this ' + word, 'Saved from this ' + word],
+  }[key];
+  return T ? (simple ? T[0] : T[1]) : key;
+}
+
+/** The route each condition travels by (the payload's `travels` keys). */
+export const ITEM_ROUTE = Object.freeze({ mcp: 'this-computer', skills: 'this-computer', block: 'project-git', save: 'personal-sync' });
+
+/** A route's words on screen. Simple says the machine; Pro the precise words. Pure. */
+export function routeWords(key, simple, word = 'computer') {
+  if (key === 'this-computer') return simple ? 'this ' + word + ' only' : 'this computer only';
+  if (key === 'project-git') return 'project’s git';
+  if (key === 'personal-sync') return simple ? 'Sync now' : 'the note: Sync now';
+  return '';
+}
+
+/** The folder this project's code is in on this computer, or null (not set, or gone). Pure. */
+export function repoHere(data) {
+  const r = data && data.repo;
+  return r && isStr(r.path) && r.exists !== false ? { path: r.path, display: isStr(r.display) ? r.display : r.path } : null;
+}
+
 /**
- * Remove, where it belongs (v3.80.0): a tool the owner added and that has
- * not saved is taken off this computer's list; one that has saved says why
- * it stays. Nothing is uninstalled either way.
+ * EVERY OTHER COMPUTER THIS AGENT SAVED FROM (decision 7: The Curator cannot
+ * read another computer's files, so what is said there is what a SAVE proves
+ * and nothing more). Newest first: `[{name, at, scope, own}]`. Pure.
  */
+export function otherComputersOf(t, data) {
+  const out = [];
+  for (const g of physicalOf(data)) {
+    if (g.thisComputer) continue;
+    let best = null;
+    for (const i of g.installs) {
+      for (const sv of i.saves || []) {
+        if (sv.tool !== t.id) continue;
+        if (!best || (Date.parse(sv.at) || 0) > (Date.parse(best.at) || 0)) best = sv;
+      }
+    }
+    if (best) out.push({ name: g.name, at: best.at, scope: isStr(best.scope) ? best.scope : null, own: best.ownScope === true || best.scope === t.id });
+  }
+  return out.sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
+}
+
+/** "One step left on this Mac. Last saved 2 months ago on travel-air." Pure. */
+function readerHead(t, data, tally, simple, word) {
+  const n = tally.left.length;
+  const lead = n ? plural(n, 'step') + ' left on this ' + word + '.' : 'Nothing left to do on this ' + word + '.';
+  const sv = t && t.saved && isStr(t.saved.at) ? t.saved : null;
+  if (!sv) return '<p class="mem-setup-ev-p mem-setup-head" data-guide-left="' + n + '">' + escapeHtml(lead + ' ' + (t.label || t.id) + ' has not saved this project yet.') + '</p>';
+  const where = sv.thisMachine ? 'on this ' + word : 'on ' + (isStr(sv.machine) ? machineName(sv.machine, data) : 'another computer');
+  return '<p class="mem-setup-ev-p mem-setup-head" data-guide-left="' + n + '">' + escapeHtml(lead + ' Last saved ') + ageSpan(sv.at, null)
+    + escapeHtml(' ' + where + (!simple && isStr(sv.scope) ? ', under “' + sv.scope + '”' : '') + '.') + '</p>';
+}
+
+/** A press to copy a folder, and one to show it, beside it. Pure. */
+function folderRow(repo, word) {
+  return '<div class="mem-setup-folder"><code class="mem-setup-inline-path">' + escapeHtml(repo.display) + '</code>'
+    + '<span class="mem-k-doors">' + btn2('copy-path', 'Copy', ' data-path="' + escapeHtml(repo.path) + '"')
+    + btn2('reveal', word === 'Mac' ? 'Show in Finder' : 'Show the folder', ' data-path="' + escapeHtml(repo.path) + '"') + '</span></div>';
+}
+
+/**
+ * THE TO-DO BOX — the one step left, first. For the first save: the exact
+ * folder (Copy · Show in Finder), Copy the first message, and the door to
+ * "Open this project in ‹agent›". For any other step: that step's own words
+ * and doors (toolGuideSteps). Pure.
+ */
+export function todoBox(t, data, step, o = {}) {
+  if (!step) return '';
+  const simple = o.simple !== false;
+  const word = o.word || thisMachine();
+  const label = t.label || t.id;
+  const [cls, w] = GUIDE_MARKS[step.state] || GUIDE_MARKS.todo;
+  let title = step.title;
+  let body = step.html;
+  let doors = step.doors;
+  if (step.key === 'save' && step.state !== 'fix') {
+    title = 'Let it save once, from this ' + word;
+    const repo = repoHere(data);
+    const project = isStr(data && data.project) ? data.project : 'this project';
+    if (repo) {
+      body = '<p class="mem-setup-ev-p">' + escapeHtml(simple
+        ? 'Open this folder in ' + label + ' on this ' + word + ', start a new conversation and give it a task. When it saves, it turns Ready.'
+        : 'Open ' + repo.display + ' (this ' + word + '’s folder for ' + project + ') in ' + label + ' and give it a task. It turns Ready when it saves under “' + t.id + '” from this ' + word + '.') + '</p>'
+        + folderRow(repo, word);
+    } else {
+      body = '<p class="mem-setup-ev-p">' + escapeHtml('Open ' + label + ' in this project’s folder on this ' + word + ' and give it a task. It turns Ready after its first save. Set the folder here and this box names it exactly.') + '</p>';
+    }
+    doors = '<button type="button" class="btn btn-primary btn-xs" data-setup-act="copy-first-task" data-tool="' + escapeHtml(t.id) + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '">Copy the first message</button>'
+      + btnG('open-in-agent', 'Which folder, and how to check? ›', ' data-tool="' + escapeHtml(t.id) + '"')
+      + (repo ? '' : btnG('choose-repo', 'Set the folder'));
+  }
+  return '<section class="mem-setup-todo mem-setup-gstep" id="mem-setup-gstep-' + step.key + '" tabindex="-1" data-guide-step="' + step.key + '" data-guide-state="' + step.state + '" aria-label="' + escapeHtml(title) + '">'
+    + '<div class="mem-setup-gbody">'
+    + '<div class="mem-setup-ghead"><h3 class="mem-setup-gtitle" id="mem-setup-guide-h" tabindex="-1">' + escapeHtml(title) + '</h3>' + st(cls, w) + '</div>'
+    + body
+    + (doors ? '<span class="mem-k-doors mem-setup-gdoors">' + doors + '</span>' : '')
+    + '</div></section>';
+}
+
+/** One done (or settled) item: mark · title · its line · its route · its doors. Pure. */
+function doneItem(t, data, x, o) {
+  const { simple, word } = o;
+  const label = t.label || t.id;
+  const [cls, w] = GUIDE_MARKS[x.state] || GUIDE_MARKS.todo;
+  const markCh = x.state === 'done' ? '✓' : (x.state === 'cant' ? '?' : '–');
+  let line = x.html;
+  let doors = x.doors;
+  if (x.state === 'done' && x.key === 'mcp') {
+    const target = t.mcpTarget && isStr(t.mcpTarget.display) ? t.mcpTarget : null;
+    line = '<p class="mem-setup-ev-p">' + escapeHtml(simple ? label + '’s settings on this ' + word + ' name The Curator.'
+      : (target ? target.display : 'Its settings') + ' names my-curator.') + '</p>';
+    doors = target && isStr(target.file) ? btn2('reveal', simple ? 'Show the entry' : 'Reveal', ' data-path="' + escapeHtml(target.file) + '"') : '';
+  } else if (x.state === 'done' && x.key === 'skills') {
+    const ev = (Array.isArray(t.evidence) ? t.evidence : []).find((e) => e && e.heading === 'Skills' && isStr(e.reveal));
+    const tree = t.skillsTarget && isStr(t.skillsTarget.path) ? t.skillsTarget.path : null;
+    line = '<p class="mem-setup-ev-p">' + escapeHtml(simple ? 'Both skills installed and current.'
+      : toolParts(t).skills.word + (tree ? ' in ' + tree : '') + '.') + '</p>';
+    doors = ev ? btn2('reveal', simple ? 'Show the folder' : 'Reveal', ' data-path="' + escapeHtml(ev.reveal) + '"') : '';
+  } else if (x.state === 'done' && x.key === 'block') {
+    const files = ((t.block && t.block.files) || []).filter((f) => f && isStr(f.name));
+    const cur = files.find((f) => f.current && f.hasBlock && !f.wrongProject) || null;
+    const name = cur ? cur.name : (readsOf(t)[0] || 'AGENTS.md');
+    const repo = repoHere(data);
+    const g = cur && cur.git ? gitWords(cur.git).replace(/\.$/, '').toLowerCase() : '';
+    if (simple) {
+      line = '<p class="mem-setup-ev-p">' + escapeHtml('The instructions are current in ' + name + (repo ? ' in ' + repo.display : '')
+        + (g ? ', ' + g : '') + '. Nothing to paste into ' + label + ' itself — it reads ' + name + ' from the folder you open.') + '</p>';
+    } else {
+      const parts = files.map((f) => f.name + ': ' + (!f.present ? 'absent' : !f.hasBlock ? 'no Curator block' : f.wrongProject ? 'names ' + f.namesProject
+        : (f.current ? 'current' : 'older') + (f.atTop ? ' · at the top' : '')
+          + (Number.isInteger(f.bytes) && Number.isInteger(f.cap) ? ' · ' + f.bytes.toLocaleString('en-US') + ' of ' + f.cap.toLocaleString('en-US') + ' bytes read' : '')
+          + (f.git ? ' · ' + gitWords(f.git).replace(/\.$/, '').toLowerCase() : '')));
+      line = '<p class="mem-setup-ev-p">' + withPaths((parts.join('. ') || 'current in ' + name) + '.') + '</p>';
+    }
+  } else if (x.state === 'done' && x.key === 'save') {
+    const sv = t.saved;
+    line = '<p class="mem-setup-ev-p">' + escapeHtml('Saved from this ' + word + ' ') + ageSpan(sv.at, null)
+      + escapeHtml(!simple && isStr(sv.scope) ? ', under “' + sv.scope + '”.' : '.') + '</p>';
+    doors = '';
+  }
+  const route = ITEM_ROUTE[x.key];
+  return '<li class="mem-setup-gstep mem-setup-done-item" id="mem-setup-gstep-' + x.key + '" tabindex="-1" data-guide-step="' + x.key + '" data-guide-state="' + x.state + '">'
+    + '<span class="mem-setup-dmark" data-mark="' + x.state + '" aria-hidden="true">' + markCh + '</span>'
+    + '<div class="mem-setup-gbody">'
+    + '<div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(itemTitle(x.key, simple, word)) + (x.key === 'save' ? '<span class="mem-setup-gwhen"> · the proof</span>' : '') + '</span>'
+      + (x.state === 'done' ? '<span class="visually-hidden"> — done</span>' : st(cls, w))
+      + (route ? travelsPill(route, routeWords(route, simple, word)) : '') + '</div>'
+    + line
+    + (doors ? '<span class="mem-k-doors mem-setup-gdoors">' + doors + '</span>' : '')
+    + '</div></li>';
+}
+
+/** Pro's optional hooks line (never a step, never Ready's business). Pure. */
+function hooksItem(t) {
+  const word = hooksWord(t);
+  const suggest = t.hooks && isStr(t.hooks.suggest) ? t.hooks.suggest : null;
+  return '<li class="mem-setup-gstep mem-setup-done-item" data-guide-step="hooks" data-guide-state="optional">'
+    + '<span class="mem-setup-dmark" data-mark="optional" aria-hidden="true">–</span>'
+    + '<div class="mem-setup-gbody"><div class="mem-setup-ghead"><span class="mem-setup-gtitle">Hooks</span>' + st('none', 'optional')
+    + travelsPill('this-computer', 'this computer only') + '</div>'
+    + '<p class="mem-setup-ev-p">' + escapeHtml(word.charAt(0).toUpperCase() + word.slice(1) + ' on this computer. ' + HOOKS_INFO) + '</p>'
+    + (suggest ? '<span class="mem-k-doors mem-setup-gdoors">' + btn2('copy-command', 'Copy the command', ' data-cmd="' + escapeHtml(suggest) + '"') + '</span>' : '')
+    + '</div></li>';
+}
+
+/** Remove, where it belongs (v3.80.0). */
 function removeSection(t) {
   const r = removableOf(t);
   const label = t.label || t.id;
   if (r.ok) {
     return '<section class="mem-setup-ev"><h3 class="mem-setup-ev-h">On this computer’s list</h3>'
-      + '<p class="mem-setup-ev-p">' + escapeHtml('You added ' + label + ' here. Removing it only stops Setup checking it on this computer — nothing is uninstalled, and “+ Add an agent harness” brings it back.') + '</p>'
+      + '<p class="mem-setup-ev-p">' + escapeHtml('You added ' + label + ' here. Removing it only stops Setup checking it on this computer — nothing is uninstalled, and “+ Connect an agent” brings it back.') + '</p>'
       + '<span class="mem-k-doors">' + btnG('remove-tool', 'Remove from this list', ' data-tool="' + escapeHtml(t.id) + '"') + '</span></section>';
   }
   if (t.userAdded !== true) return '';
@@ -1783,69 +1970,167 @@ function removeSection(t) {
   return why ? '<section class="mem-setup-ev"><h3 class="mem-setup-ev-h">On this computer’s list</h3><p class="mem-setup-ev-p">' + escapeHtml(why) + '</p></section>' : '';
 }
 
+/** "On your other computer": what a save there proves, and that the rest is unknown. Pure. */
+export function otherComputersHtml(t, data) {
+  const list = otherComputersOf(t, data);
+  if (!list.length) return '';
+  const label = t.label || t.id;
+  return '<section class="mem-setup-ev mem-setup-other" aria-label="On your other computer">'
+    + '<h3 class="mem-setup-ev-h">' + (list.length === 1 ? 'On your other computer' : 'On your other computers') + '</h3>'
+    + '<ul class="mem-setup-steps">' + list.map((c) => '<li class="mem-setup-gstep mem-setup-done-item" data-other-computer="' + escapeHtml(c.name) + '">'
+      + '<span class="mem-setup-dmark" data-mark="unknown" aria-hidden="true">?</span>'
+      + '<div class="mem-setup-gbody"><div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(c.name) + '</span></div>'
+      + '<p class="mem-setup-ev-p">' + escapeHtml('Saved ') + ageSpan(c.at, null)
+        + escapeHtml((c.own ? ', so it worked there then.' : ' under “' + (c.scope || 'another name') + '”, so it reached The Curator there then.')
+          + ' The Curator can’t read that computer’s settings — open this project there to see ' + label + '’s checklist.') + '</p>'
+      + '</div></li>').join('') + '</ul></section>';
+}
+
 /**
- * The reader payload for one tool, or null. `hideBacklinks`: a tool is not a
- * wiki page, and "BACKLINKS · 0" under it would be a reading about nothing.
- * Pure.
+ * The reader payload for one agent, or null. `hideBacklinks`: a tool is not
+ * a wiki page. Pure.
  */
 export function toolReaderContent(data, toolId, opts = {}) {
   const t = ((data && data.tools) || []).find((x) => x && x.id === toolId);
   if (!t) return null;
   const s = toolStatus(t, data);
-  // v3.80.0: the reader opens on the numbered SETUP GUIDE; v4.2: for every
-  // harness, a ready one too (its four steps then read "done", one line
-  // each) — one layout, never a second one for "ready". The guide carries the
-  // MCP entry, the agent instructions, the skills and each to-fix line it
-  // belongs to, so those are not said a second time below it.
-  const guide = toolGuide(t, data);
-  const fixes = (data.toFix || []).filter((f) => f && f.tool === t.id && !guide.placed.has(f));
-  const notes = fixes.map((f) => fixNote(f, data)).join('');
-  // The mode the caller names (memory.js passes isPro()), else the switch.
   const simple = typeof opts.pro === 'boolean' ? !opts.pro : setupWordsSimple();
+  const word = isStr(opts.word) ? opts.word : thisMachine();
+  const { steps, placed } = toolGuideSteps(t, data);
+  const tally = guideTally(steps);
+  const left = tally.left;
+  const setup = steps.filter((x) => x.key !== 'save');
+  const save = steps.find((x) => x.key === 'save');
+  const settled = setup.filter((x) => !LEFT_STATES.includes(x.state));
+  const done = setup.filter((x) => x.state === 'done').length;
+  const fixes = (data.toFix || []).filter((f) => f && f.tool === t.id && !placed.has(f));
+  const notes = fixes.map((f) => fixNote(f, data)).join('');
+  const o = { simple, word };
+  const also = left.slice(1);
+  const alsoHtml = also.length
+    ? '<section class="mem-setup-ev" aria-label="Then"><h3 class="mem-setup-ev-h">Then</h3><ol class="mem-setup-steps">'
+      + also.map((x) => {
+        const [cls, w] = GUIDE_MARKS[x.state] || GUIDE_MARKS.todo;
+        return '<li class="mem-setup-gstep" id="mem-setup-gstep-' + x.key + '" tabindex="-1" data-guide-step="' + x.key + '" data-guide-state="' + x.state + '">'
+          + '<span class="mem-setup-dmark" data-mark="' + x.state + '" aria-hidden="true">' + (x.key === 'save' ? '○' : '!') + '</span>'
+          + '<div class="mem-setup-gbody"><div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(x.key === 'save' ? 'Let it save once, from this ' + word : x.title) + '</span>' + st(cls, w)
+          + travelsPill(ITEM_ROUTE[x.key], routeWords(ITEM_ROUTE[x.key], simple, word)) + '</div>'
+          + (x.key === 'save' && x.state !== 'fix'
+            // The step's own words (what makes it Ready, under which name),
+            // after the steps above, with the first message to copy.
+            ? '<p class="mem-setup-ev-p">' + escapeHtml('After the steps above.') + '</p>' + x.html
+              + '<span class="mem-k-doors mem-setup-gdoors"><button type="button" class="btn btn-secondary btn-xs" data-setup-act="copy-first-task" data-tool="' + escapeHtml(t.id) + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '">Copy the first message</button></span>'
+            : x.html + (x.doors ? '<span class="mem-k-doors mem-setup-gdoors">' + x.doors + '</span>' : ''))
+          + '</div></li>';
+      }).join('') + '</ol></section>'
+    : '';
+  const doneList = settled.concat(save && save.state === 'done' ? [save] : []);
+  const doneHtml = '<section class="mem-setup-ev mem-setup-done" aria-label="Done on this ' + escapeHtml(word) + '">'
+    + '<h3 class="mem-setup-ev-h"' + (left.length ? '' : ' id="mem-setup-guide-h" tabindex="-1"') + '>' + escapeHtml('Done on this ' + word + ' · ' + done + ' of ' + setup.length + (simple ? '' : ' · hooks optional')) + '</h3>'
+    + (doneList.length || !simple ? '<ul class="mem-setup-steps">' + doneList.map((x) => doneItem(t, data, x, o)).join('') + (simple ? '' : hooksItem(t)) + '</ul>' : '')
+    + '</section>';
   const ev = toolEvidence(t, data).map((e) => '<section class="mem-setup-ev">'
     + '<h3 class="mem-setup-ev-h">' + escapeHtml(e.heading) + '</h3>'
     + '<ul class="mem-setup-ev-lines">' + e.lines.map((l) => '<li>' + withPaths(simple ? simpleReaderWords(l) : l) + '</li>').join('') + '</ul>'
     + (e.reveal ? '<span class="mem-k-doors">' + btnG('reveal', 'Reveal ' + baseName(e.reveal), ' data-path="' + escapeHtml(e.reveal) + '"') + '</span>' : '')
     + '</section>').join('');
-  // "What Setup read": the evidence, behind ONE fold — open with Pro on (the
-  // only difference between the two modes' readers). Nothing in it is a
+  // The evidence, behind ONE fold — open with Pro on. Nothing in it is a
   // warning: every to-fix line is in a step above or in `notes`.
   const evFold = ev
     ? '<details class="mem-fold mem-setup-evfold"' + (opts.pro ? ' open' : '') + '>'
-      + '<summary class="mem-fold-summary">' + ICON_CHEV + '<span>What Setup read</span>'
+      + '<summary class="mem-fold-summary">' + ICON_CHEV + '<span>' + escapeHtml(simple ? 'What The Curator read on this ' + word : 'What Setup read') + '</span>'
       + '<span class="mem-fold-meta">' + escapeHtml('files on this computer'
         + (isStr(data.checkedAt) ? ', ' + (ageWordsFor(data.checkedAt, Date.now(), 'checked') || '') : '')) + '</span></summary>'
       + '<div class="mem-fold-body mem-setup-evbody">' + ev + '</div></details>'
     : '';
-  // v4.6.0 (owner P-2): the step to do next comes FIRST, plain; the
-  // evidence ("What Setup read") stays folded below.
   const bodyHtml = '<div class="mem-setup-reader">'
-    + nextStepLead(t, data, guide.steps)
-    + '<p class="mem-setup-ev-status">' + st(s.state, readerStatusWord(s, simple)) + '</p>'
-    + whereItStands(t, data)
+    + readerHead(t, data, tally, simple, word)
+    + '<p class="mem-setup-ev-status">' + st(s.state, readerStatusWord(s, simple)) + (tally.cantWords ? ' <span class="mem-setup-gwhen">' + escapeHtml(tally.cantWords) + '</span>' : '') + '</p>'
+    + todoBox(t, data, left[0] || null, o)
     + notes
-    + guide.html
+    + alsoHtml
+    + doneHtml
+    + otherComputersHtml(t, data)
     + removeSection(t)
     + evFold
-    + '<p class="mem-setup-ev-foot">Last saved is this project’s record from every computer. Everything else was read from files on this computer' + (isStr(data.checkedAt) ? ', ' + escapeHtml(ageWordsFor(data.checkedAt, Date.now(), null) || '') : '') + '.</p>'
+    + '<p class="mem-setup-ev-foot">' + escapeHtml('The save is this project’s record from every computer. Everything else was read on this ' + word) + (isStr(data.checkedAt) ? ', ' + escapeHtml(ageWordsFor(data.checkedAt, Date.now(), null) || '') : '') + '.</p>'
     + '</div>';
   return {
-    slug: 'Setup › ' + t.label,
+    slug: 'Agents › ' + t.label,
     title: t.label,
-    typeLabel: simple ? 'agent' : 'agent harness',
+    typeLabel: simple ? 'Agent' : 'Agent harness',
     bodyHtml,
     hideBacklinks: true,
     returnFocusTo: 'mem-setup-tool-' + t.id,
   };
 }
 
-/** "Last saved 2 hours ago on this Mac, under “antigravity”." — the reader's first fact. Pure. */
-function whereItStands(t, data = null) {
-  const sv = t && t.saved && isStr(t.saved.at) ? t.saved : null;
-  if (!sv) return '<p class="mem-setup-ev-p">' + escapeHtml((t.label || t.id) + ' has not saved this project yet.') + '</p>';
-  const where = sv.thisMachine ? 'on this ' + thisMachine() : 'on ' + (isStr(sv.machine) ? machineName(sv.machine, data) : 'another computer');
-  return '<p class="mem-setup-ev-p">' + escapeHtml('Last saved ') + ageSpan(sv.at, null)
-    + escapeHtml(' ' + where + (isStr(sv.scope) ? ', under “' + sv.scope + '”' : '') + '.') + '</p>';
+/** The prompt that checks the agent is in the right folder, and what it should answer. Pure. */
+export const CHECK_PROMPT = 'Before anything else: print your working folder, and the line in .curator-project. Then load this project’s context from The Curator.';
+
+/**
+ * "OPEN THIS PROJECT IN ‹AGENT›" (mockup (d)) — a reader sheet opened from the
+ * to-do box: the exact folder, three steps, the check prompt with the answer
+ * it should give, and the notices for a second copy on this computer and for
+ * a folder not set. The folder a save came from (B1) is NOT recorded, so the
+ * "opened in a different folder" notice is not drawn: the sheet says that
+ * folder is unknown (decision 6). Antigravity's (and every
+ * other agent's) menu wording is not measured, and the sheet says so. Pure.
+ */
+export function openInAgentContent(data, toolId, opts = {}) {
+  const t = ((data && data.tools) || []).find((x) => x && x.id === toolId);
+  if (!t) return null;
+  const simple = typeof opts.pro === 'boolean' ? !opts.pro : setupWordsSimple();
+  const word = isStr(opts.word) ? opts.word : thisMachine();
+  const label = t.label || t.id;
+  const repo = repoHere(data);
+  const project = isStr(data && data.project) ? data.project : 'this project';
+  const marker = isStr(data && data.markerLine) ? data.markerLine : [data && data.domain, data && data.project].filter(isStr).join('/');
+  const names = readsOf(t);
+  const file = names[0] || 'AGENTS.md';
+  const out = [];
+  for (const c of (Array.isArray(data && data.otherCopies) ? data.otherCopies : []).filter((x) => x && isStr(x.path))) {
+    const behind = Number.isInteger(c.behind) && c.behind > 0
+      ? ' It is ' + plural(c.behind, 'commit') + ' behind its remote, as of its last fetch.' : '';
+    out.push(noteHtml(ICON_TRI, escapeHtml('Another copy of ' + project + ' is on this ' + word + '.'),
+      '<span class="mem-setup-inline-path">' + escapeHtml(isStr(c.display) ? c.display : c.path) + '</span>' + escapeHtml(' ' + (isStr(c.whyText) ? c.whyText : 'It names this project too.') + behind
+        + (repo ? ' Open ' + repo.display + ' instead, or set the other one as this project’s folder.' : '')),
+      btn2('use-repo', 'Use the other one', ' data-path="' + escapeHtml(c.path) + '"'), 'mem-setup-copy-note'));
+  }
+  if (!repo) {
+    out.push(noteHtml(ICON_CIRC, escapeHtml('Where is ' + project + '’s code on this ' + word + '?'),
+      escapeHtml('Not set yet. Set the folder, and the checklist can read ' + file + ' and name the exact folder to open.'),
+      btn2('choose-repo', 'Set the folder'), 'mem-setup-repo-note'));
+  }
+  const unmeasured = simple ? '(The Curator has not checked ' + label + '’s menu words.)' : '(' + label + '’s menu wording is not measured by The Curator.)';
+  const step = (n, title, html) => '<li class="mem-setup-gstep"><span class="settings-block-num mem-setup-gnum" aria-hidden="true">' + n + '</span>'
+    + '<div class="mem-setup-gbody"><div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(title) + '</span></div>' + html + '</div></li>';
+  const answer = '<dl class="mem-setup-answer"><dt>folder</dt><dd><code class="mem-setup-inline-path">' + escapeHtml(repo ? repo.path : '(the project’s folder)') + '</code></dd>'
+    + '<dt>.curator-project</dt><dd><code class="mem-setup-inline-path">' + escapeHtml(marker || '—') + '</code></dd></dl>';
+  const body = '<div class="mem-setup-reader mem-setup-open-sheet">'
+    + '<h3 class="mem-setup-ev-h" id="mem-setup-open-h" tabindex="-1">' + escapeHtml('Open this project in ' + label) + '</h3>'
+    + '<p class="mem-setup-ev-p">' + escapeHtml(label + ' reads this project’s instructions from the folder it is opened in. Open this folder — not a folder above it, and not another copy.') + '</p>'
+    + (repo ? folderRow(repo, word) : '')
+    // B1 is not built (decision 6): the folder a save came from is not
+    // recorded, so the sheet says "unknown" instead of guessing.
+    + '<p class="mem-setup-ev-p mem-setup-lastfolder">' + escapeHtml('The folder ' + label + ' was last opened in: unknown. The Curator does not record which folder a save came from yet, so check it with step 2.') + '</p>'
+    + out.join('')
+    + '<ol class="mem-setup-steps">'
+    + step(1, 'Open the folder in ' + label, '<p class="mem-setup-ev-p">' + escapeHtml('Use ' + label + '’s open-folder command and pick ' + (repo ? repo.display : 'the project’s folder') + '. ' + unmeasured) + '</p>')
+    + step(2, 'Check it is the same folder', '<p class="mem-setup-ev-p">' + escapeHtml('Its file list should show ' + file + ' and .curator-project at the top. Or paste this as the first message:') + '</p>'
+      + '<pre class="mem-setup-snippet"><code>' + escapeHtml(CHECK_PROMPT) + '</code></pre>'
+      + '<p class="mem-setup-ev-p">' + escapeHtml('It should answer:') + '</p>' + answer
+      + '<span class="mem-k-doors mem-setup-gdoors">' + btn2('copy-check-prompt', 'Copy', ' data-prompt="' + escapeHtml(CHECK_PROMPT) + '"') + '</span>')
+    + step(3, 'Let it save', '<p class="mem-setup-ev-p">' + escapeHtml('Give it a task; ask it to save where you are. The Agents tab turns Ready after its first save from this ' + word + '.') + '</p>')
+    + '</ol></div>';
+  return {
+    slug: 'Agents › ' + label + ' › Open this project',
+    title: 'Open this project in ' + label,
+    typeLabel: simple ? 'Agent' : 'Agent harness',
+    bodyHtml: body,
+    hideBacklinks: true,
+    returnFocusTo: 'mem-setup-tool-' + t.id,
+  };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

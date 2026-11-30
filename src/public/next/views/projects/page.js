@@ -41,6 +41,8 @@ import { fmtAge, fmtCount, fmtSize } from '../../shared/format.js';
 import { CHECK_AGAIN, SYNC_NOW } from '../../shared/verbs.js';
 import { explainerMark, explainerWordMark } from '../../shared/explainer.js';
 import { wsDeleteLabel } from '../ws-delete.js';
+import { checklist } from '../../shared/checklist.js';
+import { HOOKS_INFO } from '../setup-step.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -252,15 +254,23 @@ export function checklistHtml(items) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * m = { pro, state: 'loading'|'error'|'ok', error, rows, notices, checkedAt,
- *       pickerHtml, customHtml, repoHtml, unsynced, recheckError,
- *       matrix: {rows, view, computer, computers, filter} }
+ * THE AGENTS TAB (Agents setup, 2026-11-30; PROPOSAL-agents-setup.md, owner
+ * decisions 1–10). Both modes: the project's instructions card on top
+ * (decision 5). Simple: one checklist card per agent (shared/checklist.js),
+ * a Ready agent folded to one line of ticks (decision 10). Pro: one table, a
+ * Reason column, a computer on every row, All computers / This Mac (the "Per
+ * harness" view is retired, decision 4). Both: every to-fix notice, "What
+ * does not travel", the files only on this computer, the folder prompt.
+ *
+ * m = { pro, state: 'loading'|'error'|'ok', error, rows, cards, instructions,
+ *       notices, travel, checkedWords, pickerHtml, customHtml, repoHtml,
+ *       unsynced, recheckError, matrix: {rows, view, filter, sortBy} }
  */
 export function agentsPanel(m) {
   const out = [];
   const head = '<div class="prj-toolbar">'
     + (m.pro ? '<input type="search" class="prj-search" id="prj-agents-filter" data-prj-filter="agents" placeholder="Filter…" aria-label="Filter agents" value="' + esc(m.matrix && m.matrix.filter || '') + '">' : '')
-    + (m.pro ? segmented({ id: 'prj-agents-view', label: 'Group the table', items: [{ id: 'computer', label: 'Per computer' }, { id: 'harness', label: 'Per harness' }], active: m.matrix && m.matrix.view === 'harness' ? 'harness' : 'computer' }) : '')
+    + (m.pro ? segmented({ id: 'prj-agents-view', label: 'Which computers', items: [{ id: 'all', label: 'All computers' }, { id: 'here', label: 'This ' + (m.machineWord || 'computer') }], active: m.matrix && m.matrix.view === 'here' ? 'here' : 'all' }) : '')
     + '<span class="prj-toolbar-end">'
       + (m.checkedWords ? '<span class="prj-sub">' + esc(m.checkedWords) + '</span>' : '')
       + btn(m.state === 'loading' ? 'Checking…' : CHECK_AGAIN, { 'data-setup-act': 'check' })
@@ -271,6 +281,7 @@ export function agentsPanel(m) {
   out.push(head);
   out.push(flow(m.customHtml, 'customHtml'));
   if (m.recheckError) out.push(notice({ tone: 'attention', title: 'The last check did not finish.', line: m.recheckError + ' What is shown is the reading before it.' }));
+  if (m.instructions) out.push(instructionsCardHtml(m.instructions));
   if (m.state === 'loading' && !(m.rows && m.rows.length)) {
     out.push(card('<div class="prj-list">' + row({ id: 'checking', title: 'Checking this computer…', status: statusChip('working') }) + '</div>'));
   } else if (m.state === 'error' && !(m.rows && m.rows.length)) {
@@ -280,11 +291,9 @@ export function agentsPanel(m) {
       + btn('Connect an agent', { 'data-prj-act': 'connect' }, true) + '</div>', 'Agents'));
   } else if (m.pro && m.matrix) {
     out.push(matrixTable(m.matrix));
+    out.push('<p class="prj-sub">' + esc('Reason is why an agent is not Ready on that computer. On another computer The Curator can’t read the files: a cell says what a save there proves, otherwise unknown. ' + HOOKS_INFO) + '</p>');
   } else {
-    out.push(card('<div class="prj-list">' + m.rows.map((r) => row({
-      id: 'tool:' + r.id, title: r.label, meta: r.meta, status: statusChip(r.kind), action: r.action || undefined,
-      opens: true, targetId: r.targetId,
-    })).join('') + '</div>', 'Agents'));
+    out.push('<div class="prj-cards">' + (m.cards || []).map(agentCardHtml).join('') + '</div>');
   }
   out.push(notices(m.notices));
   if (m.unsynced) {
@@ -292,8 +301,35 @@ export function agentsPanel(m) {
       line: 'Counted across all domains. Your other computers see the newest note after you sync.',
       actions: [{ label: SYNC_NOW, attrs: { 'data-setup-act': 'sync' } }] }));
   }
+  if (m.travel) out.push(notice(m.travel));
   out.push(flow(m.repoHtml, 'repoHtml'));
   return '<div class="prj-stack">' + out.join('') + '</div>';
+}
+
+/** One agent's card: the checklist, or (Ready, Simple) its folded line. */
+export function agentCardHtml(c) {
+  const base = {
+    id: c.cardId,
+    title: c.label,
+    status: statusChip(c.kind),
+    reason: c.reason,
+    open: { ...c.open, id: c.targetId },
+  };
+  return c.ready && c.ticks
+    ? checklist({ ...base, ticks: c.ticks, action: c.foldAction })
+    : checklist({ ...base, items: c.items });
+}
+
+/** The project's instructions card (both modes, decision 5). */
+export function instructionsCardHtml(ic) {
+  return '<section class="prj-card" aria-label="' + esc(ic.title) + '" id="prj-agents-instructions">'
+    + '<div class="prj-card-head"><div class="prj-card-titles"><h3 class="prj-h">' + esc(ic.title) + '</h3>'
+    + '<p class="prj-sub">' + esc(ic.line) + '</p></div></div>'
+    + (ic.rows && ic.rows.length ? '<div class="prj-list">' + ic.rows.map((r) => row({
+      id: r.id, title: r.name, meta: r.meta, status: statusChip(r.kind), opens: true,
+    })).join('') + '</div>' : '')
+    + '<div class="prj-actions prj-card-acts">' + (ic.actions || []).map((a) => btn(a.label, a.attrs)).join('') + '</div>'
+    + '</section>';
 }
 
 /** A check cell: the word itself ("yes", "needs a fix", "unknown"…), never colour alone. */
@@ -301,7 +337,7 @@ function checkCell(word) {
   return { text: String(word || 'unknown'), sort: String(word || '') };
 }
 
-/** The Pro matrix: one row per harness per computer (or per harness). */
+/** The Pro table: one row per agent per computer; a computer on every row. */
 export function matrixTable(mx) {
   const rows = (mx.rows || []).map((r) => ({
     id: r.id,
@@ -310,34 +346,52 @@ export function matrixTable(mx) {
       harness: r.harness,
       computer: r.computer,
       status: { html: statusChip(r.kind), sort: r.kind },
+      // This computer's reason is a never-hide item (Simple's card says the
+      // same sentence); another computer's "can't read" is Pro's instrument.
+      reason: r.here && r.reason && r.reason !== '—' ? { html: '<span data-never-pro>' + esc(r.reason) + '</span>', sort: r.reason } : (r.reason || '—'),
       connected: checkCell(r.connected),
       skills: checkCell(r.skills),
       instructions: checkCell(r.instructions),
-      hooks: checkCell(r.hooks),
       // re-audit 2 item 8: "never" beside a 7-day save count was false after a
       // delete — the usage log still counts the save whose note was deleted.
-      last: { text: r.lastSave ? fmtAge(r.lastSave) : (Number.isInteger(r.saves7) && r.saves7 > 0 ? 'no note kept' : 'never'), sort: r.lastSave ? -Date.parse(r.lastSave) : null },
+      last: { text: r.lastSave ? fmtAge(r.lastSave) : (Number.isInteger(r.saves7) && r.saves7 > 0 ? 'no note kept' : 'not yet'), sort: r.lastSave ? -Date.parse(r.lastSave) : null },
+      hooks: checkCell(r.hooks),
       saves: r.saves7 === null || r.saves7 === undefined ? { text: '—', sort: null } : r.saves7,
       remove: r.removable ? { html: btn('Remove', { 'data-setup-act': 'remove-tool', 'data-tool': r.tool, 'aria-label': 'Remove ' + r.harness + ' from this computer’s list' }) } : '',
     },
   }));
   return table({
     id: 'prj-agents',
-    caption: 'Every check, per ' + (mx.view === 'harness' ? 'harness' : 'harness and computer'),
+    caption: mx.view === 'here' ? 'Every check, on this computer' : 'Every check, per agent and computer',
     opens: true,
     sortBy: mx.sortBy || null,
     columns: [
       { id: 'harness', label: 'Harness', sort: true },
       { id: 'computer', label: 'Computer', sort: true },
       { id: 'status', label: 'Status', sort: true },
-      { id: 'connected', label: 'Connected' },
-      { id: 'skills', label: 'Skills' },
-      { id: 'instructions', label: 'Instructions' },
-      { id: 'hooks', label: 'Hooks' },
-      { id: 'last', label: 'Last save', sort: true },
+      { id: 'reason', label: 'Reason' },
+      { id: 'connected', label: 'Connection · this computer only' },
+      { id: 'skills', label: 'Skills · this computer only' },
+      { id: 'instructions', label: 'Instructions · project’s git' },
+      { id: 'last', label: 'Saved from it · Sync now', sort: true },
+      { id: 'hooks', label: 'Hooks · optional' },
       { id: 'saves', label: 'Saves 7 d', numeric: true, sort: true },
     ].concat((mx.rows || []).some((r) => r.removable) ? [{ id: 'remove', label: 'Remove' }] : []),
     rows,
+  });
+}
+
+/** Pro's Computers tab: per agent, this computer beside the others (proposal (c)). */
+export function agentGridTable(g, i) {
+  const cols = [{ id: 'what', label: g.label }, { id: 'here', label: g.hereName }]
+    .concat(g.computers.map((name, k) => ({ id: 'c' + k, label: name })))
+    .concat([{ id: 'travels', label: 'Travels?' }]);
+  return table({
+    id: 'prj-agent-grid-' + i,
+    caption: g.label + ' on each computer',
+    columns: cols,
+    rows: g.rows.map((r) => ({ id: g.tool + ':' + r.key, cells: Object.assign({ what: r.what, here: r.here, travels: r.travels },
+      Object.fromEntries(r.others.map((v, k) => ['c' + k, v]))) })),
   });
 }
 
@@ -497,6 +551,10 @@ export function computersPanel(m) {
     last: { text: r.lastSave ? fmtAge(r.lastSave) : 'never', sort: r.lastSave ? -Date.parse(r.lastSave) : null },
     waiting: r.waiting ? r.waiting : { text: '—', sort: 0 },
   } })) }));
+  // Agents setup (proposal (c)): per agent, what is done on this computer,
+  // what a save proves on the other one, and what travels.
+  for (const [i, g] of (m.agentGrids || []).entries()) out.push(agentGridTable(g, i));
+  if (m.travel) out.push(notice(m.travel));
   out.push(table({ id: 'prj-routes', caption: 'How each part reaches your other computers', columns: [
     { id: 'what', label: 'What' }, { id: 'how', label: 'Travels by' }],
   rows: (m.routes || []).map((r, i) => ({ id: 'r' + i, cells: { what: r.what, how: r.how } })) }));

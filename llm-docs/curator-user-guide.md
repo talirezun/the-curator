@@ -862,18 +862,18 @@ System check answers "is the app working?". A domain's **Wiki health** panel ans
 
 It checks, for this project on this computer: each harness's MCP entry; both skills (`my-curator` and `curator-continuity`); the Curator instructions in `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` (present, naming this project, current, not past what the harness reads); `.curator-project` (present, naming this project, committed and pushed); whether each harness has saved this project from this computer under its own name; and whether another computer's newer handoff is waiting on GitHub.
 
-**The tab**: when it last checked, **Check again**, **+ Connect an agent** (Pro: the **+ Add an agent harness** menu, whose pick opens the same flow); **one row per harness, with one status and at most one action** (none when its fix is in a notice; the row's line is then a short reason such as "Its skills are out of date"), the whole row opening that harness's four setup steps in the side panel; every warning as a notice (title = what is wrong, line = why and what to do, its fix buttons beside it); "N files are only on this computer" with **Sync now** when there are any; and an optional notice when the project's folder is not set here ("If this project has a folder on this Mac, set it." — Use this folder / Choose another folder, Choose a folder, or Set the folder; a project without code can skip it). With no harness yet: "No agent on this project yet." and **Connect an agent**.
+**The tab** (rebuilt after 4.6.0): every agent needs three things on a computer and one save from it. Top: **This project's agent instructions**, a card in both modes — the instructions live in files in the project's folder (AGENTS.md, CLAUDE.md, GEMINI.md), not in the agent app, and travel with the project's git; each file's state, who reads it, committed and pushed; **Copy the instructions** and **Show the files**. Then **one checklist card per agent**: a status chip with its reason beside it, and four lines — Connected to The Curator (this computer only), Knows how to use The Curator (skills, this computer only), Knows this project (the instruction file, project's git), Has saved from this computer (the proof, Sync now). Each line has a reason and one action; the instructions line always offers Copy the instructions and Show the file — there is nothing to paste into the agent app itself. The next step is tinted. A Ready agent folds to one line of ticks and Copy the instructions. Then every warning as a notice (including "Another copy of ‹project› is on this Mac", behind by N commits as of its last fetch), "N files are only on this computer" with Sync now, one "What does not travel" notice, and the optional folder notice.
 
-| Status | Means | The row's action |
+| Status | Means | Example reason |
 |---|---|---|
-| Needs you | Something is wrong, or it is connected here and steps are left; since 4.6.0 the row always says why first, for example "Has not saved from this computer yet" | None when the fix is in a notice; otherwise Continue setup, which opens the reader at that step (the reader starts with "What to do next") |
-| Not connected | Not set up on this computer | Set up here, Continue setup, or Open its steps |
-| Ready | Connected here, reads the instructions, has saved from this computer | none |
+| Needs you | Something is wrong, or steps are left — including only the first save | "Has not saved from this Mac yet — it last saved 2 months ago on travel-air." |
+| Not connected | Not set up on this computer | "Not connected to The Curator on this Mac yet." (Set it up for me: preview, then Apply) |
+| Ready | Connected, current instructions, saved from this computer | "Saved 8 min ago from this Mac." |
 | Working | The check is running | — |
 
-A step that can't be checked on this computer is never counted as done: Claude Code whose skills may be in the Claude account shows **Ready** with "skills can't be checked here". Since 4.6.0 a skills folder The Curator could not read (GitHub Copilot CLI, goose and Kilo read `.agents/skills/` in the project's folder, which is read only once that folder is set) also says "Its skills can't be checked here", never "not installed", and an agent used on two computers counts its own save from this computer, not only the newest save anywhere. Computers are shown by name ("studio-mac"), not by folder id.
+A step that can't be checked here is never counted as done (Claude Code's skills in the Claude account: "can't check here"). **The agent's reader** puts the one step left first (for the first save: the exact folder with Copy and Show in Finder, Copy the first message, and "Which folder, and how to check?" — a sheet with three steps and a check prompt whose expected answer is the folder and the .curator-project line), then what is done with each route, then the other computer (what a save there proves; the rest unknown), then the evidence folded. The folder a save came from is not recorded yet ("unknown").
 
-**With Pro on** (Pro): the rows become one table, one row per harness per computer (or per harness): Harness · Computer · Status · Connected · Skills · Instructions · Hooks · Last save · Saves 7 d (· Remove on a harness you added), with Filter and Per computer / Per harness; a row opens that harness's steps and evidence in the side panel (another computer's row, that computer's). The repository files and the computers are on the **Computers** tab (Pro). There is no score.
+**With Pro on** (Pro): one table, one row per agent per computer, a computer on every row, **All computers / This Mac** ("Per harness" is retired): Harness · Computer · Status · Reason · Connection · Skills · Instructions · Saved from it · Hooks (not wired / wired · seen ‹age› / not seen running; optional, never decides Ready) · Saves 7 d. Another computer's row says what a save proves ("worked 2 months ago (its last save)") and "unknown" for the rest. The Computers tab (Pro) adds a per-agent grid: this computer beside the others.
 
 **Connect an agent** (the header's main button) walks one harness through the same steps in one flow: pick it, connect it on this computer, point it at this project.
 
@@ -881,7 +881,7 @@ Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.
 
 ## What do the Agents tab's words mean?
 
-The words in Pro's table cells (yes, needs a fix, can't check here, not checked, not measured, no, unknown) and inside a harness's steps:
+The words in Pro's table cells (yes, needs a fix, can’t check here, not checked, not wired, not seen running, no, unknown) and inside a harness's steps:
 
 | Word | Means |
 |---|---|

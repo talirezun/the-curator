@@ -3064,3 +3064,59 @@
 .mem-ss-stack [data-pro-more] { white-space: normal; text-align: left; height: auto; min-height: var(--hit-min); }
 /* Step ④, Pro off: the door to the full reading, under the compact monitor. */
 .mem-ss-full-doors { margin-top: calc(-1 * var(--space-3)); }
+
+/* ── Agents setup (2026-11-30) — THE AGENT'S READER: the one step left first
+   (the to-do box, tinted like the checklist's to-do line), then "Then", then
+   "Done on this ‹Mac›" with each item's route, the other computer, the
+   evidence folded; and the "Open this project in ‹agent›" sheet. Built from
+   the guide's parts above; the mark is the checklist's (shape + word). ── */
+.mem-setup-todo {
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--status-attn-border);
+  border-radius: var(--radius-lg);
+  background: var(--status-attn-tint);
+}
+.mem-setup-todo:focus { outline: none; }
+.mem-setup-todo:focus-visible { box-shadow: 0 0 0 2px var(--border-focus); }
+.mem-setup-done-item:focus { outline: none; }
+.mem-setup-dmark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  font: var(--weight-semibold) var(--text-xs)/1 var(--font-sans);
+  color: var(--text-3);
+}
+.mem-setup-dmark[data-mark="done"] { color: var(--status-ok); border-color: currentColor; }
+.mem-setup-dmark[data-mark="fix"],
+.mem-setup-dmark[data-mark="todo"],
+.mem-setup-dmark[data-mark="wait"] { color: var(--status-attn); border-color: currentColor; }
+.mem-setup-dmark[data-mark="cant"],
+.mem-setup-dmark[data-mark="unknown"] { border-style: dashed; }
+.mem-setup-folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  min-width: 0;
+}
+.mem-setup-folder > code { flex: 1 1 12rem; min-width: 0; }
+.mem-setup-folder > .mem-k-doors { flex: none; gap: var(--space-3); flex-wrap: wrap; }
+.mem-setup-answer {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.mem-setup-answer dt { color: var(--text-3); font-family: var(--font-mono); }
+.mem-setup-answer dd { margin: 0; min-width: 0; }

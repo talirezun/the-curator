@@ -215,7 +215,11 @@ const agentsModel = (pro) => {
   return {
     pro, state: 'ok', rows: M.harnessRows(data), notices: M.toFixNotices(data), unsynced: 2,
     checkedWords: 'checked just now',
-    matrix: pro ? { rows: M.agentMatrix(data, { machineWord: 'Mac' }), view: 'computer' } : null,
+    matrix: pro ? { rows: M.agentMatrix(data, { machineWord: 'Mac' }), view: 'all' } : null,
+    // Agents setup: the same data as cards (Simple) and the instructions card (both).
+    cards: pro ? [] : data.tools.map((t) => M.agentChecklist(t, data, { machineWord: 'Mac' })),
+    instructions: M.instructionsCard(data, { machineWord: 'Mac' }),
+    travel: M.NOT_TRAVEL_NOTICE,
   };
 };
 // The outcome of a failed reading-budget save: the view (memory.js
@@ -389,9 +393,21 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
   const mx = M.agentMatrix(demo(), { machineWord: 'Mac', savesByTool: { tools: [{ id: 'claude-code', events: 78 }] } });
   const cc = mx.filter((r) => r.tool === 'claude-code');
   ok(cc.length === 2 && cc[0].computer === 'this Mac' && cc[1].computer === 'studio-mac', 'the matrix: Claude Code on this Mac AND on studio-mac (it saved there)', cc.map((r) => r.computer));
-  ok(cc[1].connected === 'unknown' && cc[1].skills === 'unknown' && cc[1].kind === 'unknown', 'another computer\'s checks are "unknown" — never guessed');
+  // Agents setup (decision 7): another computer's files cannot be read — a
+  // cell there says what a SAVE proves ("worked … (its last save)") and
+  // "unknown" for the rest, never "done". studio-mac's claude-code save was
+  // not under its own name, so its instructions stay unknown.
+  ok(/^worked .+ \(its last save\)$/.test(cc[1].connected) && cc[1].skills === 'unknown' && cc[1].instructions === 'unknown' && cc[1].hooks === 'unknown' && cc[1].kind === 'unknown'
+    && cc[1].reason === 'Can’t read another computer’s files', 'another computer\'s checks: what a save proves, else "unknown" — never guessed', JSON.stringify(cc[1]));
   ok(cc[0].saves7 === 78 && cc[0].connected === 'configured', 'this computer\'s row carries the checks and the 7-day saves');
-  ok(M.agentMatrixPerHarness(mx).length === 4, 'Per harness: one row per harness');
+  // RETIRED BY NAME (Agents setup, owner decision 4): "Per harness: one row
+  // per harness" (agentMatrixPerHarness is gone). It put another computer's
+  // newest save beside this computer's checks with no computer column — the
+  // owner read Antigravity's travel-air save as this Mac's. Its replacement:
+  // All computers / This Mac, a computer on every row.
+  ok(M.agentMatrixPerHarness === undefined && JSON.stringify(M.AGENT_VIEWS) === '["all","here"]'
+    && M.agentMatrixView(mx, 'here').every((r) => r.here) && M.agentMatrixView(mx, 'all').length === mx.length && mx.every((r) => r.computer),
+    'All computers / This Mac replace "Per harness"; every row names its computer');
   ok(M.computerRows(demo()).length === 2 && /this computer/.test(M.computerRows(demo())[0].name), 'Computers: one row per physical computer, this one marked');
   ok(/get_project_context/.test(M.continuePrompt('work', 'my-app')) && /"my-app"/.test(M.continuePrompt('work', 'my-app')), 'the "continue" prompt names the project and the tool to load it');
   ok(M.buttonSpecs('<button type="button" class="btn" data-setup-act="sync" data-x="a&amp;b">Sync now</button><a href="/z">no</a>')[0].attrs['data-x'] === 'a&b', 'button specs keep a fix\'s own data attributes, decoded once');
@@ -478,7 +494,10 @@ section('§11 ESCAPING — hostile project, harness, headline and document names
       P.nowPanel({ hasSave: true, notices: [], handoff: { title: H, bodyHtml: '', footer: H, deleteScope: H },
         earlier: M.earlierNotes(rd.scopes, rd.scopes[0], {}) }),
       P.agentsPanel({ pro: false, state: 'ok', rows, notices: [] }),
-      P.agentsPanel({ pro: true, state: 'ok', rows, notices: [], matrix: { rows: M.agentMatrix(data, { machineWord: 'Mac' }), view: 'computer' } }),
+      P.agentsPanel({ pro: true, state: 'ok', rows, notices: [], matrix: { rows: M.agentMatrix(data, { machineWord: 'Mac' }), view: 'all' } }),
+      // Agents setup: the checklist cards and the instructions card carry the names too.
+      P.agentsPanel({ pro: false, state: 'ok', rows, notices: [], instructions: M.instructionsCard(data, { machineWord: 'Mac' }),
+        cards: data.tools.map((t) => M.agentChecklist(t, data, { machineWord: 'Mac' })) }),
       P.historyPanel({ rows: M.historyRows(rd.scopes), harnesses: [H], canDelete: true }),
       P.documentsTable([{ slug: H, title: H, source: 'this computer', startWord: 'Always read', tokens: '1', tokenCount: 1, updated: 'now' }]),
       P.connectFlowHtml({ step: 'pick', harnesses: [{ id: H, label: H, meta: H, kind: 'off' }] }),
@@ -1142,7 +1161,9 @@ section('§19b re-audit 2 item 2 — "+ New project" with no domain lands IN the
   ok(!/Project context and the bridge/.test(readFileSync(join(ROOT, 'src/public/next/views/onboarding.js'), 'utf8')), 'item 8: first-run says "Projects", not "Project context"');
   const mx = P.matrixTable({ rows: [{ id: 'r', tool: 'x', harness: 'Antigravity', computer: 'this Mac', kind: 'needs-you', connected: 'yes', skills: 'no', instructions: 'no', hooks: 'no', lastSave: null, saves7: 1, here: true }] });
   ok(/no note kept/.test(words(mx)) && !/\bnever\b/.test(words(mx)), 'item 8: Pro Agents never says "Last save never" beside a 7-day save count (the note was deleted, the save happened)', words(mx).slice(0, 300));
-  ok(/\bnever\b/.test(words(P.matrixTable({ rows: [{ id: 'r', tool: 'x', harness: 'A', computer: 'this Mac', kind: 'off', lastSave: null, saves7: 0, here: true }] }))), '...CONTROL: with no save at all it still says never');
+  // Agents setup (mockup (a) Pro): the column is "Saved from it", and with no
+  // save at all it says "not yet" (the proof has not happened here yet).
+  ok(/\bnot yet\b/.test(words(P.matrixTable({ rows: [{ id: 'r', tool: 'x', harness: 'A', computer: 'this Mac', kind: 'off', lastSave: null, saves7: 0, here: true }] }))), '...CONTROL: with no save at all it says "not yet"');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1204,23 +1225,33 @@ section('§P2 Agents: every row that needs you says WHY; the reader opens on the
   const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
   const sr = S.toolReaderContent(d, 'antigravity', { pro: false });
   const body = sr.bodyHtml;
-  const lead = (/<section class="mem-setup-ev mem-setup-next" data-next-step="save"[\s\S]*?<\/section>/.exec(body) || [''])[0];
-  ok(!!lead && body.indexOf(lead) < body.indexOf('mem-setup-ev-status') && body.indexOf(lead) < body.indexOf('mem-setup-guide'),
-    '(b) the reader opens with the step to do FIRST, above the status and the guide');
-  ok(words(lead).includes('Open Antigravity in ~/code/exhibit-site on this computer and give it a task. It turns ready after its first save.'),
-    '…in one plain sentence naming the project folder', words(lead));
+  // Agents setup (2026-11-30) REBUILT the reader P-2 (b)–(d) asked for: the
+  // "What to do next" lead (mem-setup-next) and "Copy a first task" are
+  // RETIRED BY NAME — the one step left is now the TO-DO BOX at the top
+  // (mockup (b)): the exact folder, Copy, Show in Finder, "Copy the first
+  // message" and "Which folder, and how to check?". The same four pins,
+  // re-pointed at it.
+  const lead = (/<section class="mem-setup-todo mem-setup-gstep" id="mem-setup-gstep-save"[\s\S]*?<\/section>/.exec(body) || [''])[0];
+  ok(!!lead && body.indexOf(lead) < body.indexOf('mem-setup-done"') && body.indexOf(lead) < body.indexOf('mem-setup-evfold'),
+    '(b) the reader opens with the step to do FIRST, above what is done and the evidence');
+  ok(/Open this folder in Antigravity on this (Mac|computer|PC), start a new conversation and give it a task\. When it saves, it turns Ready\./.test(words(lead))
+    && /<code class="mem-setup-inline-path">~\/code\/exhibit-site<\/code>/.test(lead) && /data-setup-act="copy-path" data-path="\/u\/code\/exhibit-site"/.test(lead),
+    '…in one plain sentence, with the project folder to copy', words(lead));
   const prompt = (/data-setup-act="copy-first-task"[^>]*data-prompt="([^"]*)"/.exec(lead) || [])[1] || '';
-  ok(/get_project_context/.test(prompt) && /save_working_state/.test(prompt) && /exhibit-site/.test(prompt), '…with "Copy a first task": a prompt that loads the project and ends in a save', prompt);
-  const fold = body.indexOf('What Setup read');
-  ok(fold > body.indexOf('mem-setup-guide') && /<details class="mem-fold mem-setup-evfold">/.test(body), '(c) "What Setup read" stays folded, below the guide (Simple)');
+  ok(/get_project_context/.test(prompt) && /save_working_state/.test(prompt) && /exhibit-site/.test(prompt) && /Copy the first message/.test(lead),
+    '…with "Copy the first message": a prompt that loads the project and ends in a save', prompt);
+  ok(/data-setup-act="open-in-agent" data-tool="antigravity"/.test(lead), '…and the door to "Which folder, and how to check?"');
+  const fold = body.indexOf('What The Curator read on this');
+  ok(fold > body.indexOf('mem-setup-done"') && /<details class="mem-fold mem-setup-evfold">/.test(body), '(c) the evidence stays folded, below what is done (Simple)');
   const simpleWords = words(body);
-  ok(!/agent harness|partly checked|Connection \(MCP\)|not measured|unmeasured/.test(simpleWords) && sr.typeLabel === 'agent',
+  ok(!/agent harness|partly checked|Connection \(MCP\)|not measured|unmeasured/.test(simpleWords) && sr.typeLabel === 'Agent',
     '(d) Simple: no "agent harness", "partly checked", "Connection (MCP)", "not measured"', (simpleWords.match(/agent harness|partly checked|Connection \(MCP\)|not measured|unmeasured/g) || []).join(','));
-  ok(/set up, not tested/.test(simpleWords), '…the hooks say "set up, not tested"');
+  // Decision 9 supersedes P-2's "set up, not tested" for hooks: the evidence says "wired, not seen running".
+  ok(/wired, not seen running/.test(simpleWords), '…the hooks say "wired, not seen running" (decision 9)');
   const pr = S.toolReaderContent(d, 'antigravity', { pro: true });
-  ok(pr.typeLabel === 'agent harness' && /wired · unmeasured/.test(words(pr.bodyHtml)), 'CONTROL: Pro keeps the precise words', words(pr.bodyHtml).slice(0, 200));
+  ok(pr.typeLabel === 'Agent harness' && /wired · unmeasured/.test(words(pr.bodyHtml)), 'CONTROL: Pro keeps the precise words', words(pr.bodyHtml).slice(0, 200));
   const mx = M.agentMatrix(d, {}).find((x) => x.here);
-  ok(mx.hooks === 'set up, not tested', '(d) Pro\'s table: hooks wired but untested say "set up, not tested", never "not measured"', mx.hooks);
+  ok(mx.hooks === 'not seen running', '(d) Pro\'s table: hooks wired but never seen firing say "not seen running" (decision 9), never "not measured"', mx.hooks);
   // THE GENERAL CASE: every row that is not ready, on every fixture, says why first.
   const cases = [demo(), owner()];
   const notSaved = owner(); notSaved.tools[0].saved = { state: 'none', at: null }; cases.push(notSaved);

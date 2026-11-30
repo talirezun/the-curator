@@ -5994,7 +5994,7 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 | Your **source files** (`raw/`: the PDFs and text files you ingested) | Your knowledge folder | **Never synced** — they stay on the computer you ingested on | Copy them yourself if you need them elsewhere | — |
 | **The code**, **`CLAUDE.md` / `AGENTS.md` / `GEMINI.md`**, and **`.curator-project`** | The project folder (a git clone) | ② The project's own git | Commit and `git push` here; `git pull` there (the first time, `git clone`) | *"AGENTS.md in ‹folder› has no Curator instructions…"* · *"‹folder› has no .curator-project…"* · *".curator-project isn't committed…"* · *"…is committed but not pushed"* |
 | **Where the project folder is** on this computer | This computer's app settings | ③ Nothing — the path differs per computer | **Agents** → **Use** a folder it found, or **Choose another folder** (Pro: **Computers** → **Set the folder** / **Change folder**) | The Agents tab asks *"Where is ‹project›'s code on this Mac?"*; a moved or deleted folder reads *"‹folder› isn't on this Mac."* |
-| **Each tool's MCP entry** | That tool's own config file (for example `~/.claude.json`, `~/.gemini/config/mcp_config.json`) | ③ Nothing | **Projects → Connect an agent** (**Set it up for me** where it can: Claude Desktop, Cursor, Antigravity on a Mac; Claude Desktop on Windows), or **Copy MCP entry** in that agent's setup steps (Agents → its row), paste, restart the tool | The agent's row is not **Ready**, and step ① of its guide reads *to do*. A to-fix line when the file is empty, not valid JSON or can't be opened, or the entry points at another knowledge folder or a missing file |
+| **Each tool's MCP entry** | That tool's own config file (for example `~/.claude.json`, `~/.gemini/config/mcp_config.json`) | ③ Nothing | **Projects → Connect an agent** (**Set it up for me** where it can: Claude Desktop, Cursor, Antigravity on a Mac; Claude Desktop on Windows), or **Copy MCP entry** in that agent's setup steps (Agents → its row), paste, restart the tool | The agent's card is not **Ready**, and its *Connected to The Curator* line reads *To do.* A to-fix line when the file is empty, not valid JSON or can't be opened, or the entry points at another knowledge folder or a missing file |
 | **The two skills** (`my-curator`, `curator-continuity`) | The tool's skills folder — or, for the Claude app, your Claude account | ③ Nothing (skills uploaded to your Claude account follow the account) | Download the two `.zip` files from step ② of the tool's setup guide and unzip them into the tool's skills folder (for the Claude app, upload them to your account) | *"‹tool›'s … skill is older than the copy this app carries"* · *"‹tool› has the … skill but not …"* · *can't check here* for skills held by your Claude account |
 | **Hooks** (optional) | The tool's hook settings | ③ Nothing | `my-curator install-hooks <tool>` on each computer (source install) | The row's hooks mark reads *not wired (optional)* — never a to-fix line |
 | **Agent harnesses you added** to Setup, and ones you named yourself | This computer's app settings | ③ Nothing | **+ Add an agent harness** (or **Connect an agent**) again on the other computer | The harness is simply not listed there |
@@ -6022,6 +6022,8 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 | `.curator-project` created but not committed (or not pushed) | Agents and hooks on Mac B can't tell which project the folder is | On Mac A: *"…isn't committed…"* or *"…is committed but not pushed"*. On Mac B: *"‹folder› has no .curator-project…"* |
 | No `git pull` on Mac B | Mac B keeps the old instruction files and marker | The same lines as the two rows above, until you pull |
 | Expecting **Sync now** to bring `CLAUDE.md` or `AGENTS.md` | It never will — those travel by the project's git | The same *"no Curator instructions"* line |
+| Expecting to paste the instructions into the agent app itself | Nothing to paste there: the agent reads `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` from the folder you open it in | **Agents**: the instructions card and each agent's *Knows this project* line — *"Nothing to paste into ‹agent› itself — it reads ‹file› from the folder you open."* with **Copy the instructions** and **Show the file** |
+| Opening the agent in a folder above the project, or in another copy of it | It reads that folder's instructions (or none) | **Agents**: *"Another copy of ‹project› is on this Mac."* (with how far behind it is, as of its last fetch); the agent's **Which folder, and how to check?** sheet |
 | The tool, its skills or its MCP entry never set up on Mac B | The agent on Mac B has no Curator tools, or older skills | On Mac B: the agent's row is not **Ready**; its setup steps show which step is left |
 
 **The three routes, in the app.** Pro's **Computers** tab carries them as a table — **What ·
@@ -6034,14 +6036,14 @@ computer** ([§13e](#13e-the-setup-check-in-the-app)).
 | # | Do this | When | How | How to check | Where the app shows it |
 |---|---|---|---|---|---|
 | 1 | **The latest Curator on every computer** | After every release | **Settings › General › Check for updates**. Then quit and reopen each agent harness, so none keeps an old bridge process running | The Software update row reads the same version (*"running v…"*) on every computer. **Settings › Agents** warns if a client still has a bridge from before the update | **Computers** tab *(Pro)*: the Curator version each computer last saved with (*not recorded* for a save made before v3.77.0) |
-| 2 | **The Curator's MCP configured in every agent harness** | Once per tool, per computer (again if the app or your knowledge folder moves) | **Projects → Connect an agent** — **Set it up for me** for Claude Desktop, Cursor, Antigravity (Mac; Claude Desktop on Windows). Other harnesses: **Copy MCP entry** in its setup steps, pasted into that tool's file (below) | Ask the agent to list its `my-curator` tools — all 24 should be there | The agent's row on **Agents** (Pro: the **Connected** column), and step ① of its guide. A notice for a broken file or a stale entry |
-| 3 | **Both skills, current, in every agent harness** | Once per tool, per computer — and again after every release that changes a skill | Download the two `.zip` files from step ② of the tool's guide, or copy the whole `skills/my-curator/` and `skills/curator-continuity/` folders, to where that tool reads skills (below) | Ask *"what skills are available?"* | The agent's row on **Agents** (Pro: the **Skills** column), and step ② of its guide. A notice when a skill is older than the app's copy, or one of the two is missing; *can't check here* for skills held by your Claude account |
-| 4 | **The Copy agent instructions block at the TOP of both `CLAUDE.md` and `AGENTS.md`** | Once per project repository — and again after a release that changes the block | **Copy agent instructions** for **this** project (the Projects page's **"···"** menu, the connect checklist, or **Copy instructions** in an agent's steps), paste at the very top of each file, then commit and push | The agent's first reply names the rules from your brief | **Agents** (Pro: the **Instructions** column): a notice per file in trouble — *no Curator block*, *names ‹other project›*, *block outdated*, *block past what it reads*. A file opens in the reader, block framed |
+| 2 | **The Curator's MCP configured in every agent harness** | Once per tool, per computer (again if the app or your knowledge folder moves) | **Projects → Connect an agent** — **Set it up for me** for Claude Desktop, Cursor, Antigravity (Mac; Claude Desktop on Windows). Other harnesses: **Copy MCP entry** in its setup steps, pasted into that tool's file (below) | Ask the agent to list its `my-curator` tools — all 24 should be there | The agent's card on **Agents** — its *Connected to The Curator* line (Pro: the **Connection** column). A notice for a broken file or a stale entry |
+| 3 | **Both skills, current, in every agent harness** | Once per tool, per computer — and again after every release that changes a skill | Download the two `.zip` files from step ② of the tool's guide, or copy the whole `skills/my-curator/` and `skills/curator-continuity/` folders, to where that tool reads skills (below) | Ask *"what skills are available?"* | The agent's card on **Agents** — its *Knows how to use The Curator* line (Pro: the **Skills** column). A notice when a skill is older than the app's copy, or one of the two is missing; *can't check here* for skills held by your Claude account |
+| 4 | **The Copy agent instructions block at the TOP of both `CLAUDE.md` and `AGENTS.md`** | Once per project repository — and again after a release that changes the block | **Copy the instructions** for **this** project (the **Agents** tab's instructions card, any agent's *Knows this project* line, or the Projects page's **"···"** menu), paste at the very top of each file, then commit and push | The agent's first reply names the rules from your brief | **Agents**: the instructions card, each agent's *Knows this project* line (Pro: the **Instructions** column), and a notice per file in trouble — *no Curator block*, *names ‹other project›*, *block outdated*, *block past what it reads*. A file opens in the reader, block framed |
 | 5 | **Commit `.curator-project`** | Once per project repository | **Copy marker line**, into a file named `.curator-project` at the repository root; commit and push it. Setup's to-fix line hands you one command that does all three | `git ls-files .curator-project` prints the name | **Agents**: a notice when it is missing, names another project, is not committed or not pushed; Pro's **Computers** tab lists the repository files checked |
 | 6 | **Sync now before you start, and after your last save** | Every session, on every computer | **Sync** in the rail → **Sync now** | The Sync view shows no *"local changes not pushed"* after your last save | **Agents**: *"N files are only on this computer"* with **Sync now**; a notice when another computer's newer handoff is waiting on GitHub. Pro: **Computers** → *Not sent* |
 | 7 | **Pull and push the project's code** | Every session | `git pull` before you start, commit and `git push` when you stop | `git status` is clean and not behind | Only for `.curator-project` (row 5). The rest of the code is yours to check |
-| 8 | **Start a new conversation, or say "continue"** | Every time you switch tool or computer | A new conversation always reads first. Since v3.76.1 the block also tells an open one to read again on *"continue"* or *"resume"* | The agent's reply says which handoff it opened, from which tool and machine | Not checked. An agent's row reads **Ready** only after it has saved this project from this computer |
-| 9 | *Optional:* **hooks** | Once per tool, per computer | `my-curator install-hooks claude-code` · `my-curator install-hooks antigravity` | `my-curator hook-log` lists every hook run. Antigravity's session-start hook was seen running once, on the maintainer's Mac, on 2026-09-26; its end-of-session save ask has **not** been observed | Pro's **Agents** table: the **Hooks** column — never a to-fix notice |
+| 8 | **Start a new conversation, or say "continue"** | Every time you switch tool or computer | A new conversation always reads first. Since v3.76.1 the block also tells an open one to read again on *"continue"* or *"resume"* | The agent's reply says which handoff it opened, from which tool and machine | Not checked. An agent's card reads **Ready** only after it has saved this project from this computer — its fourth line, *the proof*; the reader's **Which folder, and how to check?** gives a prompt that prints the folder it was opened in |
+| 9 | *Optional:* **hooks** | Once per tool, per computer | `my-curator install-hooks claude-code` · `my-curator install-hooks antigravity` | `my-curator hook-log` lists every hook run. Antigravity's session-start hook was seen running once, on the maintainer's Mac, on 2026-09-26; its end-of-session save ask has **not** been observed | Pro's **Agents** table: the **Hooks** column — *not wired*, *wired · seen ‹age›* or *not seen running*; never a to-fix notice, never part of **Ready** |
 | 10 | **Check it** | After any setup change | **Check again** on the Agents tab (it also re-checks by itself when you come back to the window). In a terminal: `my-curator doctor` in the project folder | The app shows rows 1–6 and 9 for this computer; `doctor` reads rows 2–5 and 9 | Rows 7 (beyond the marker) and 8 stay yours |
 
 ### Each step, in a little more detail
@@ -6184,95 +6186,128 @@ guide say **harness** where precision matters, because one project can be worked
 harnesses at once, on one computer or on several. *Tools*, in The Curator, means only the 24 My
 Curator tools an agent calls.
 
-### The Agents tab — one row per agent
+<a id="the-agents-tab--one-row-per-agent"></a>
+
+### The Agents tab — every agent needs three things, and one save from this computer
+
+An agent works with a project on a computer when three things are true there, and its first save
+from that computer proves it:
+
+| Line | Where it lives | How it reaches your other computer |
+|---|---|---|
+| **Connected to The Curator** | The agent's own settings file (its MCP entry) | ③ Nothing — set it up on each computer |
+| **Knows how to use The Curator** | The agent's skills folder (the two skills) | ③ Nothing — set it up on each computer |
+| **Knows this project** | A file in the **project's folder** — `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | ② The project's git — commit and push here, pull there |
+| **Has saved from this ‹computer›** — *the proof* | Its note, in your knowledge folder | ① Sync now |
+
+The fourth line is the **proof**, not a fourth thing to install: it is what happens when the three
+setup lines hold and you give the agent a task.
 
 **Projects → a project → Agents.** Top to bottom:
 
 1. **A toolbar**: when this computer was last checked, **Check again**, and **+ Connect an agent**
-   (the [connect flow](#connect-an-agent--one-flow)). With Pro on, the toolbar's add menu is
-   **+ Add an agent harness** ([below](#adding-a-harness)), and every pick opens that same flow.
-2. **One row per agent harness**, each with **one status chip** and **at most one action**:
+   (the [connect flow](#connect-an-agent--one-flow)). With Pro on, the add menu is **+ Add an agent
+   harness** ([below](#adding-a-harness)), and every pick opens that same flow.
+2. **This project's agent instructions** — a card in both modes. It says where the instructions
+   live: in files in the project's folder, *not* in the agent app's own settings, and they reach your
+   other computers with the project's git. It lists each file (`AGENTS.md`, `CLAUDE.md`…), its state
+   (*current · at the top*, *older instructions*, *doesn't mention this project*, *not in the folder
+   yet*), which agents read it, and whether it is committed and pushed. **Copy the instructions** and
+   **Show the files** (or **Set the folder** when the project's folder is not set). A file's row opens
+   it in the reader.
+3. **One checklist card per agent**, with **one status chip** and the **reason beside it** — a
+   *Needs you* never stands alone. Each card has the four lines above. Each line says where the
+   thing lives, its route (*this Mac only*, *project's git*, *Sync now*), its state in words first
+   (*Done.*, *To do.*, *To fix.*, *Can't check here.*, *Not checked yet.*), a plain reason and **one
+   action** (*Set it up for me*, *Get the skills*, *Show the entry*, *Copy the first message*…).
+   The instructions line is the one exception: it **always** offers **Copy the instructions** and
+   **Show the file**, current or not — there is nothing to paste into the agent app itself; it reads
+   the file from the folder you open. The one line that is your next step is tinted.
 
-   | Status | When | The row's action |
+   | Status | When | The reason beside it, for example |
    |---|---|---|
-   | **Needs you** | Something about this harness is wrong (an outdated skill, a stale MCP entry, missing agent instructions…), or it is connected here and has steps left | None when the fix is in a notice under the rows — the fix appears once, there; otherwise **Open its steps** |
-   | **Not connected** | Not set up on this computer — it saved this project from another computer, or it has steps left and is not connected here | **Set up here** / **Continue setup**, or **Open its steps** |
-   | **Ready** | Connected here, reads the agent instructions, and has saved this project from this computer | none |
-   | **Working** | The check is running (*"Checking this computer…"*) | — |
+   | **Needs you** | Something about this agent is wrong, or it is connected here and has steps left — including when **only its first save is left** | *"Has not saved from this Mac yet — it last saved 2 months ago on travel-air."* · *"Its instructions are out of date, so it may skip saving."* · *"It saved under another name."* · *"Set this project's folder so its instructions can be checked."* |
+   | **Not connected** | Not set up on this computer | *"Not connected to The Curator on this Mac yet."* — the line's action is **Set it up for me** (the connect flow: a preview of the change, then Apply; nothing is written before) |
+   | **Ready** | Connected here, reads current instructions, and has saved this project from this computer | *"Saved 8 min ago from this Mac."* — the card folds to **one line of ticks** and **Copy the instructions** |
+   | **Working** | The check is running | — |
 
-   Under the name, one line, and **every row that is not Ready says why, first** (v4.6.0): a short
-   reason when there is a problem (*"Its instructions are out of
-   date, so it may skip saving"*, *"Its skills are not installed"*, *"It saved under another name"*
-   — the full sentence is the notice's), otherwise the step that is next, as a reason (*"Has not
-   saved from this computer yet"*, *"Not connected to The Curator on this computer yet"*, *"Its
-   instructions don't mention this project yet"*) — never only a count of steps — then when it last saved and from which computer (*"saved 2 hours ago on
-   this Mac"* — a computer is shown by its **name**, never by its folder id such as
-   `studio-mac-aa11bb`). A step The Curator **can't check** on this computer is never counted as
-   done: when it is the only thing left (Claude Code's skills, held by your Claude account), the row
-   says **Ready** with the line *"skills can't be checked here"*. The same holds for a skills
-   folder The Curator could not read: GitHub Copilot CLI, goose and Kilo keep skills in
-   `.agents/skills/` in the project's folder, which is read only once that folder is set, so until
-   then the step says *"Its skills can't be checked here"* and never "not installed". An agent
-   saved on two computers counts its own save from THIS one, however old, not only the newest
-   save anywhere. **The whole row is the button**:
-   press anywhere on it and that agent's **setup steps** open in the reader on the right; its
-   action (**Continue setup**) opens them AT the step that is next. The reader opens with **What to
-   do next** first, in plain words — for an agent that saved only from another computer: *"Open
-   ‹agent› in ‹the project's folder› on this computer and give it a task. It turns ready after its
-   first save."* with **Copy a first task** (a prompt that loads the project and ends in a save) —
-   then the steps, and **What Setup read** (the evidence) folded below. With Pro off the reader says
-   *agent*, not *agent harness*, and *set up, not tested* where Pro says *wired · unmeasured*;
-   Pro's table says *set up, not tested* for hooks The Curator has not tested.
-3. **Every warning, as a notice, never folded.** Each to-fix line is a notice — its first sentence
-   is the title, the rest its line, its fix buttons beside it — in Simple and in Pro alike. A warning
-   that names no harness (the repository question, a newer handoff waiting on GitHub) is a notice
-   too.
-4. **Files not on GitHub yet** — *"N files are only on this computer."* — *"Counted across all
+   A step The Curator **can't check** here (Claude Code's skills, held by your Claude account) is never
+   counted as done: a Ready card's tick says *can't check here*. The same holds for a skills folder
+   The Curator could not read: GitHub Copilot CLI, goose and Kilo keep skills in `.agents/skills/` in
+   the project's folder, which is read only once that folder is set, so until then the line says
+   *"Its skills can't be checked here"* and never "not installed". An agent saved on two computers
+   counts its own save from THIS one, however old, not only the newest save anywhere; a computer is
+   shown by its **name**, never by its folder id such as `studio-mac-aa11bb`. **Details ›** (on a Ready card **Open
+   its checklist ›**) opens the agent's reader.
+4. **Every warning, as a notice, never folded** — each to-fix line, in Simple and in Pro alike. A
+   notice also says when **another copy of this project is on this computer** (*"Another copy of
+   ‹project› is on this Mac."* — a folder whose `.curator-project` names this project, or whose origin
+   is the same repository, with how many commits it is behind *as of its last fetch*; The Curator never
+   fetches) with **Use the other one**: an agent opened there reads that copy's instructions.
+5. **Files not on GitHub yet** — *"N files are only on this computer."* — *"Counted across all
    domains. Your other computers see the newest note after you sync."* with **Sync now**, when there
    are any.
-5. **The project folder, as an optional notice**, when this project's folder on this computer is
-   not set: *"If this project has a folder on this Mac, set it."* — *"…Then Check again can read its
-   instruction files there. A project without code can skip this."* — with **Use this folder** and
-   **Choose another folder** when The Curator found one likely folder (it names it: *"Found: …"*),
-   **Choose a folder** when it found several, or **Set the folder**.
+6. **What does not travel** — one notice in both modes: the connection, the skills, the hooks, where
+   the project's folder is, your keys and app settings; set them up once on each computer.
+7. **The project folder, as an optional notice**, when it is not set on this computer (*"If this
+   project has a folder on this Mac, set it."*), with **Use this folder** / **Choose another folder** /
+   **Set the folder**.
 
-With **no agent yet**, the tab is one sentence — *"No agent on this project yet. An agent here is
-the app your agent runs in — Claude Code, Codex, Cursor, Antigravity…"* — and **Connect an agent**.
+With **no agent yet**, the tab is one sentence and **Connect an agent**.
 
-**The four setup steps, in the reader.** Pressing a row opens that harness's page on a numbered
-guide — the same in Simple and Pro, and the same steps the [connect flow](#connect-an-agent--one-flow)
-walks through:
+**The agent's reader — the one step left first.** A card's **Details ›** opens the agent in the
+reader on the right, typed *Agent* (Pro: *Agent harness*):
 
-| Step | What it asks | How often |
-|---|---|---|
-| ① **Connect it to The Curator** | Put The Curator's MCP entry in the exact file this harness reads, in its format: **Copy MCP entry**, **Reveal** when the file exists (Mac), and **Install for me** for Claude Desktop, Cursor and Antigravity (Claude Desktop only on Windows) — with a preview of what changes and the original kept | Once per computer, for every project |
-| ② **Teach it how to use The Curator** | Install the two skills. A skill is a short instruction pack a harness loads when a task calls for it: `my-curator` teaches it how to read and write your wiki, `curator-continuity` when to save a handoff. A skill never updates itself, so an old copy can miss a rule added since. The step says where they go (OpenCode: `.agents/skills/` in your project's top folder; Claude Code: `~/.claude/skills`, or **Claude: Customize → Skills** in your account, which The Curator *can't check*), with the two `.zip` files | Once per computer, for every project (once per project for a project folder) |
-| ③ **Point it at this project** | Paste the agent instructions at the very top of the file it reads (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`…), then commit and push, so your other computers get it too; *not checked yet* until the project's folder is set | Once per project, carried by its git |
-| ④ **Let it save once, from this computer** | Open a new conversation in the project's folder and give it a task; it turns **Ready** once it saves this project from this computer under its own name | Once per computer |
+1. One line: how many steps are left **on this ‹computer›**, and when and where it last saved.
+2. **The step left, first**, tinted. For the first save: *"Let it save once, from this Mac"* — the
+   exact folder with **Copy** and **Show in Finder**, **Copy the first message** (a prompt that loads
+   the project and ends in a save) and **Which folder, and how to check? ›**. For any other step, that
+   step's words and buttons. Further steps left follow under **Then**.
+3. **Done on this ‹computer›** — each settled line with its route and its buttons (the instructions
+   line again with **Copy the instructions** and **Show the file**). With Pro on, file paths, sizes,
+   committed / pushed, the scope, and **Hooks** as an optional line.
+4. **On your other computer** — what a save there proves (*"Saved 2 months ago, so it worked there
+   then."*) and that The Curator can't read that computer's settings.
+5. **What The Curator read on this ‹computer›** (Pro: *What Setup read*) — the evidence, folded in
+   Simple, open in Pro.
 
-Each step carries its own state (done, to fix, to do, optional, skip, can't check here, not checked
-yet) and its own buttons; a warning about the harness appears **inside** the step it belongs to. A
-ready harness's page shows its evidence instead: every file it read and what each said, in plain
-words. **Check again** with a reader open updates it in place. Close the reader and focus returns to
-the row you came from.
+Close the reader and focus returns to the card you came from. **Check again** with a reader open
+updates it in place.
+
+**Open this project in ‹agent›.** **Which folder, and how to check? ›** opens a sheet: the exact
+folder (**Copy**, **Show in Finder**) — *"open this folder, not a folder above it, and not another
+copy"* — and three steps: open the folder with the agent's open-folder command (The Curator has
+**not** checked each agent's menu words, and the sheet says so), check it is the same folder (its
+file list shows the instruction file and `.curator-project`, or paste the **check prompt** — it should
+answer with this folder and this project's line in `.curator-project`), and let it save. The sheet
+repeats the *another copy on this computer* notice and, when the folder is not set, asks for it. The
+folder an agent's save came from is **not recorded** yet, so the sheet says it is *unknown* rather
+than guessing.
 
 ### What Pro adds — one row per agent per computer
 
-With Pro on, the rows become **one table** — one row per harness **per computer** (or, with the
-**Per harness** switch, one per harness):
+With Pro on, the cards become **one table** — one row per agent **per computer**, and **a computer
+on every row**. **All computers / This ‹computer›** chooses which rows. (The **Per harness** view,
+until v4.6.0, is retired: it put another computer's newest save beside this computer's checks.)
 
 | Column | What it holds |
 |---|---|
 | **Harness** · **Computer** | Which agent, on which computer |
-| **Status** | The same chip as Simple's row |
-| **Connected** · **Skills** · **Instructions** · **Hooks** | One word each: *yes*, *needs a fix*, *can't check here*, *not checked*, *not measured*, *no*, *unknown* — never a colour alone |
-| **Last save** · **Saves 7 d** | When it last saved this project, and how many times in the last 7 days |
+| **Status** · **Reason** | The same chip and the same reason as Simple's card |
+| **Connection** · **Skills** *(this computer only)* | One word each: *configured*, *needs a fix*, *can't check here*, *no*… |
+| **Instructions** *(project's git)* | The file's state |
+| **Saved from it** *(Sync now)* · **Saves 7 d** | When it last saved this project from that computer (*not yet*), and how many times in 7 days |
+| **Hooks** *(optional)* | *not wired* · *wired · seen ‹age›* · *not seen running* — hooks remind an agent to read at the start and to save before it stops; they never decide **Ready** |
 | **Remove** | Only on a harness you added yourself |
 
-**Filter…** narrows the table; **Per computer / Per harness** groups it; a row opens that
-harness's steps and evidence in the reader — for another computer's row, that computer's. The notices are the same ones Simple shows — Pro adds data, never a warning
-Simple lacks. The repository files and the computers are Pro's
-[Computers tab](#project-context--what-the-screen-shows).
+**Another computer's row.** The Curator cannot read another computer's files. A cell there says only
+what a save proves — *"worked 2 months ago (its last save)"* for the connection, and for the
+instructions when the save was under the agent's own name — and *unknown* for the rest, never *done*.
+Its Reason reads *"Can't read another computer's files"*. Pro's **Computers** tab adds a grid per
+agent: this computer beside each other computer, line by line, with whether each line travels.
+
+**Filter…** narrows the table; a row opens that agent's reader. The notices are the same ones
+Simple shows — Pro adds data, never a warning Simple lacks.
 
 ### How the check works
 
@@ -6408,12 +6443,12 @@ hasn't been verified. The menu is capped at a comfortable reading width, and its
 harnesses are already on the list. Picking a row does exactly that and nothing more — no file is
 written, no config is touched.
 
-**Adding a harness opens its page in the reader**, on the four numbered steps described in
-[the simple view](#the-agents-tab--one-row-per-agent) above — **Connect it to The
-Curator**, **Teach it how to use The Curator**, **Point it at this project**, **Let it save once,
-from this computer** — the same in both views (a harness that is already ready opens on its
-evidence instead). A to-fix line about the harness appears **inside** the step it belongs to, never
-a second time above the guide.
+**Adding a harness opens its page in the reader**, described in
+[the Agents tab](#the-agents-tab--one-row-per-agent) above — the one step left first, then what is
+done on this computer with the route that carries each line (**Connected to The Curator**, **Knows
+how to use The Curator**, **Knows this project**), then its first save, *the proof* — the same in
+both views. A to-fix line about the harness appears **inside** the step it belongs to, never a
+second time above it.
 
 **Added harnesses can be removed** — **Remove** on its row in the Agents tab's table *(Pro)*, or
 **Remove from this list** on its page in the reader (both layouts). There is no

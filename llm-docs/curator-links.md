@@ -65,7 +65,7 @@ Each row links straight to that section.
 | 13d. Several agent tools and several computers | The setup checklist, each row with where the app shows it | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist |
 | 13d. What travels between your computers | Personal Sync versus the project's git versus per-computer setup, a day on two computers, common mistakes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-travels-between-your-computers-and-how |
 | 13e. The Setup check in the app | A project's Agents tab: every warning, its meaning and its fix | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-the-setup-check-in-the-app |
-| 13e. The Agents tab | One row per agent, its status and action, the four setup steps | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#the-agents-tab--one-row-per-agent |
+| 13e. The Agents tab | One checklist per agent: connected, skills, instructions, the first save as proof | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#the-agents-tab--one-row-per-agent |
 | 13e. Adding a harness | The + Add an agent harness menu, removing a harness | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#adding-a-harness |
 | 13e. A harness that isn't listed | Another harness… | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#a-harness-that-isnt-listed |
 | 13e. Why a repository folder? | Why the Agents tab asks for the project's folder, and how it finds it | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#why-a-repository-folder |

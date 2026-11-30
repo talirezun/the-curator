@@ -306,8 +306,10 @@ section('§6 the harness reader');
   const r = S.toolReaderContent(d, 'antigravity', { pro: false });
   // v4.6.0 (owner P-2 (d)): with Pro off the reader is typed "agent" (D4:
   // "agent" in Simple, "harness" in Pro); Pro keeps "agent harness".
-  ok(r.typeLabel === 'agent' && r.returnFocusTo === 'mem-setup-tool-antigravity', 'Simple: typed "agent"; focus returns to its row');
-  ok(S.toolReaderContent(d, 'antigravity', { pro: true }).typeLabel === 'agent harness', 'Pro: typed "agent harness"');
+  // Agents setup (2026-11-30, PROPOSAL §2): the reader's type is "Agent" /
+  // "Agent harness", capitalised as the mockup's reader head prints it.
+  ok(r.typeLabel === 'Agent' && r.returnFocusTo === 'mem-setup-tool-antigravity', 'Simple: typed "Agent"; focus returns to its row');
+  ok(S.toolReaderContent(d, 'antigravity', { pro: true }).typeLabel === 'Agent harness', 'Pro: typed "Agent harness"');
   ok(/id="mem-setup-tool-antigravity"/.test(simple(d)) && /id="mem-setup-tool-antigravity"/.test(pro(d)), '...a row that exists in BOTH modes (focus never falls to <body>)');
   ok(/Skills are short instruction packs a harness loads when a task calls for them/.test(r.bodyHtml)
     && /A skill never updates itself, so an old copy can miss a rule added since\./.test(r.bodyHtml), 'step 2 says what a skill is, and why an old copy matters');
@@ -317,7 +319,13 @@ section('§6 the harness reader');
   ok(!/\d{4}-\d{2}-\d{2}T/.test(textOf(cc)) && /Newest save \d+ (?:min|minutes?|s|sec) ago/.test(textOf(cc)), 'a save\'s ISO time reads as its age', textOf(cc).match(/Newest save.{30}/));
   ok(/<details class="mem-fold mem-setup-evfold">/.test(cc) && /<details class="mem-fold mem-setup-evfold" open>/.test(S.toolReaderContent(d, 'claude-code', { pro: true }).bodyHtml),
     '"What Setup read" is closed with Pro off and open with Pro on — the readers\' one difference');
-  ok(/mem-setup-guide/.test(cc) && /Connect it to The Curator/.test(cc) && /once per computer, for every project/.test(cc), 'a ready harness opens on the same four steps, each with how often it is done');
+  // RETIRED BY NAME (Agents setup, decision 3): "a ready harness opens on the
+  // same four steps, each with how often it is done". One layout is kept —
+  // every reader is the to-do box (none when Ready), "Done on this ‹Mac›" and
+  // the evidence — and each settled item now says the ROUTE that carries it
+  // (this computer only / project's git), not "once per computer".
+  ok(/mem-setup-done"/.test(cc) && /Connected to The Curator/.test(cc) && /data-travels="this-computer"/.test(cc) && /data-travels="project-git"/.test(cc)
+    && !/mem-setup-todo/.test(cc), 'a ready harness opens on the same layout: no to-do box, its done items each with their route');
   ok(S.plainEvidenceLine('configured — observed working that way (2026-09-26)') === 'configured — observed working that way', 'plainEvidenceLine: a bare measurement date goes');
   // v4.2.0 fix (e2e DEF-7): no test history at all — what it means here.
   ok(S.plainEvidenceLine('each held their own file on the maintainer\'s Mac on 2026-09-25 (observed, three separate files).')
@@ -412,7 +420,7 @@ section('§8 ONE COUNT — the row, the Pro reader and the guide agree (v4.2.0 f
   ok(m.status === 'ready' && /skills can’t be checked here/.test(m.lines[0]),
     'Claude Code, skills unchecked: "Ready" only WITH the sub-line "skills can’t be checked here"', JSON.stringify(m));
   ok(/skills can’t be checked here/.test(textOf(rowOf(simple(d), 'claude-code').all)), '...and the sub-line is on the rendered row');
-  ok(guideLeft(reader) === 0 && /Nothing left to do here; skills can’t be checked here/.test(textOf(reader)),
+  ok(guideLeft(reader) === 0 && /Nothing left to do on this \w+\./.test(textOf(reader)) && /skills can’t be checked here/.test(textOf(reader)),
     '...and its reader says the same: nothing left to do, skills can’t be checked (never "1 step to do")', textOf(reader).slice(0, 400));
   ok(/partly checked/.test(textOf(reader)), '...the reader keeps Pro\'s status word (partly checked), so Pro and the reader still agree');
   // Every harness of every arm: the row's number IS the guide's number.

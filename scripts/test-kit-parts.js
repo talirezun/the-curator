@@ -22,6 +22,10 @@
  *   §7  the fold rule — `cur-fold` is the one fold: no kit part emits a
  *       <details> or a fold class of its own
  *   §8  page anatomy, verbs, prefix ownership, the dev-only kit page gate
+ *   §9  checklist (Agents setup, owner decision 1) — ONE action per item,
+ *       the instructions item's fixed pair the single named exception; a
+ *       closed state list said in words; the proof line unnumbered; one
+ *       to-do line tinted; the folded (Ready) form
  */
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
@@ -34,6 +38,7 @@ import { row, wireRows } from '../src/public/next/shared/row.js';
 import { tabs, segmented, wireTabs, wireSegmented, tabPanelAttrs, activeTab, nextIndex } from '../src/public/next/shared/tabs.js';
 import { table, wireTable, sortRows, nextSort } from '../src/public/next/shared/table.js';
 import { objectPage } from '../src/public/next/shared/object-page.js';
+import { checklist, CHECKLIST_STATES, CHECKLIST_LEADS, CHECKLIST_PAIR, ROUTE_KEYS } from '../src/public/next/shared/checklist.js';
 import * as VERBS from '../src/public/next/shared/verbs.js';
 import { explainerHtml } from '../src/public/next/shared/explainer.js';
 import { __setProEnv, __resetPro, setPro } from '../src/public/next/shared/pro.js';
@@ -337,8 +342,8 @@ section('§6  DATA TABLE');
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§7  THE FOLD RULE — `cur-fold` is the one fold');
-const KIT_JS = ['format.js', 'status.js', 'notice.js', 'row.js', 'tabs.js', 'table.js', 'object-page.js', 'verbs.js'];
-const KIT_CSS = ['status.css', 'notice.css', 'row.css', 'tabs.css', 'table.css', 'object-page.css'];
+const KIT_JS = ['format.js', 'status.js', 'notice.js', 'row.js', 'tabs.js', 'table.js', 'object-page.js', 'verbs.js', 'checklist.js'];
+const KIT_CSS = ['status.css', 'notice.css', 'row.css', 'tabs.css', 'table.css', 'object-page.css', 'checklist.css'];
 {
   for (const f of KIT_JS) {
     const src = read('shared/' + f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -387,6 +392,50 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
     'the kit page lives OUTSIDE src/public (the static mount can never serve it)');
   const app = read('app.js');
   ok(!/kit\.html/.test(app) && !/kit\.html/.test(index), 'nothing in the app links to the kit page');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§9  CHECKLIST — one action per item; the instructions pair is the one exception');
+{
+  const PAIR = [{ label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }, { label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': 'AGENTS.md' } }];
+  const items = [
+    { key: 'connect', title: 'Connected to The Curator', where: 'its settings', route: { key: 'this-computer', word: 'this Mac only' }, state: 'done', reason: 'It can reach your notes.', action: { label: 'Show the entry', attrs: { 'data-setup-act': 'reveal' } } },
+    { key: 'skills', title: 'Knows how to use The Curator', state: 'cant', reason: 'In your account.' },
+    { key: 'instructions', title: 'Knows this project', route: { key: 'project-git', word: 'project’s git' }, state: 'done', reason: '<b>x</b>', pair: 'instructions', actions: PAIR },
+    { key: 'save', title: 'Has saved from this Mac', proof: true, next: true, route: { key: 'personal-sync', word: 'Sync now' }, state: 'todo', reason: 'Open the folder.', action: { label: 'Copy the first message', primary: true, attrs: { 'data-setup-act': 'copy-first-task' } } },
+  ];
+  const html = checklist({ id: 'cl1', title: 'Antigravity', status: statusChip('needs-you'), reason: 'Has not saved from this Mac yet.', items });
+  const d = parse(html);
+  const lis = [...d.querySelectorAll('.kit-cl-item')];
+  ok(lis.length === 4 && lis.every((li) => li.getAttribute('id') && li.getAttribute('tabindex') === '-1'), 'one line per condition, each focusable by id (a press inside returns to it)');
+  ok(lis.map((li) => li.querySelectorAll('button').length).join() === '1,0,2,1', 'ONE action per item; the instructions item carries exactly its pair', lis.map((li) => li.querySelectorAll('button').length).join());
+  ok(text(html).includes('Done. It can reach your notes.') && text(html).includes('To do. Open the folder.') && text(html).includes('Can’t check here. In your account.'),
+    'the state is said in WORDS first ("Done." / "To do." / "Can’t check here."), never colour alone');
+  ok(JSON.stringify(Object.keys(CHECKLIST_LEADS)) === JSON.stringify([...CHECKLIST_STATES]) && Object.isFrozen(CHECKLIST_STATES), 'every state has its lead word; the list is closed and frozen');
+  ok(d.querySelector('[data-cl-item="save"]').getAttribute('data-cl-proof') !== null && /the proof/.test(d.querySelector('[data-cl-item="save"]').textContent)
+    && d.querySelector('[data-cl-item="save"] .kit-cl-mark').textContent === '○', 'the proof line is labelled "the proof" and never numbered with the setup steps (decision 3)');
+  ok(lis.filter((li) => li.classList.contains('is-next')).length === 1 && d.querySelector('[data-cl-item="save"]').classList.contains('is-next'), 'the ONE to-do line is tinted');
+  ok(d.querySelectorAll('.kit-cl-route').length === 3 && d.querySelector('[data-route="project-git"]') && /project’s git/.test(text(html)), 'a route pill says what carries the condition, in words');
+  ok(!/<b>x<\/b>/.test(html) && /&lt;b&gt;x&lt;\/b&gt;/.test(html), 'a reason is text, escaped');
+  throws(() => checklist({ id: 'c', title: 'A', items: [{ ...items[0], actions: PAIR, action: undefined }] }), 'two actions on any item but the instructions pair THROWS');
+  throws(() => checklist({ id: 'c', title: 'A', items: [{ ...items[2], actions: [PAIR[0]] }] }), 'the pair with one action THROWS (it is always both)');
+  throws(() => checklist({ id: 'c', title: 'A', items: [{ ...items[2], actions: [PAIR[1], PAIR[0]] }] }), 'the pair in another order THROWS');
+  throws(() => checklist({ id: 'c', title: 'A', items: [{ ...items[2], actions: [PAIR[0], { label: 'Change folder', attrs: { 'data-setup-act': 'change-repo' } }] }] }), 'the pair with another action THROWS');
+  throws(() => checklist({ id: 'c', title: 'A', items: [{ ...items[0], state: 'green' }] }), 'an unknown state THROWS');
+  throws(() => checklist({ id: 'c', title: 'A', items: [{ ...items[0], next: true }, { ...items[3], next: true }] }), 'two to-do lines THROW');
+  throws(() => checklist({ title: 'A', items }), 'a checklist with no id THROWS');
+  ok(CHECKLIST_PAIR === 'instructions' && JSON.stringify(ROUTE_KEYS) === '["this-computer","project-git","personal-sync"]', 'the one named exception and the three routes');
+  // The folded form (decision 10): ticks and ONE action, no items.
+  const f = checklist({ id: 'cl2', title: 'Claude Code', status: statusChip('ready'), reason: 'Saved 8 min ago.', ticks: [{ state: 'done', label: 'Connected' }, { state: 'cant', label: 'Skills · can’t check here' }],
+    action: { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } } });
+  const fd = parse(f);
+  ok(!fd.querySelector('.kit-cl-item') && fd.querySelectorAll('.kit-cl-tick').length === 2 && fd.querySelectorAll('button').length === 1, 'folded: one line of ticks and ONE action, no items');
+  ok(/Done\. Connected/.test(text(f)) && /Can’t check here\. Skills/.test(text(f)), '…each tick says its state in words (for a screen reader)');
+  throws(() => checklist({ id: 'c', title: 'A', items, ticks: [{ state: 'done', label: 'x' }] }), 'ticks AND items THROWS');
+  throws(() => checklist({ id: 'c', title: 'A', items, action: { label: 'x' } }), 'a card action without the folded form THROWS');
+  const css = stripCss(read('shared/checklist.css'));
+  ok(/\.kit-cl-item\.is-next\s*\{[^}]*background:\s*var\(--status-attn-tint\)/.test(css), 'the to-do line takes the attention tint');
+  ok(/@media \(max-width: 700px\)/.test(css), 'below 700 px the reason and the actions wrap under the title');
 }
 
 console.log('\n' + '─'.repeat(60));

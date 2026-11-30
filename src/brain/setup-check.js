@@ -30,7 +30,7 @@
  */
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { shortMachineNames } from '../public/next/shared/machine-name.js';
 import {
@@ -906,6 +906,40 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
     if (out.length >= REPO_CANDIDATE_MAX) break;
     const o = originRepoOf(p);
     if (o && remotes.has(o)) out.push({ path: p, display: tildeUnder(home, p), why: 'git-remote', whyText: REPO_WHY_TEXT['git-remote'] });
+  }
+  return out;
+}
+
+/**
+ * ANOTHER COPY OF THIS PROJECT ON THIS COMPUTER (Agents setup, owner decision
+ * 8 — "B3, local git refs only"). With a project folder set, the same search
+ * `findRepoCandidates` runs (folders whose `.curator-project` names this
+ * project, or whose GitHub origin is this project's), plus THE SET FOLDER'S
+ * OWN ORIGIN, minus the set folder itself. For each: how far it is behind
+ * its own upstream AS OF ITS LAST FETCH (`rev-list --count HEAD..@{u}`;
+ * read-only, NO fetch; null when it has no upstream or git cannot say).
+ * The same privacy rule as findRepoCandidates: only a folder that matched
+ * leaves, under `home`. Returns `[{path, display, why, whyText, behind}]`.
+ */
+export async function findOtherCopies({ home, domain, project, repoPath, sources = [], githubRepos = [], git = gitRead }) {
+  if (!home || typeof repoPath !== 'string' || !repoPath) return [];
+  const real = (p) => { try { return realpathSync(p); } catch { return path.resolve(p); } };
+  const own = real(repoPath);
+  const remotes = [...(githubRepos || [])];
+  const origin = originRepoOf(repoPath);
+  if (origin) remotes.push(origin);
+  const found = findRepoCandidates({ home, domain, project, sources, githubRepos: remotes })
+    .filter((c) => real(c.path) !== own);
+  const out = [];
+  for (const c of found) {
+    let behind = null;
+    const up = await git(c.path, ['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}']);
+    if (up.ok && up.out.trim()) {
+      const n = await git(c.path, ['rev-list', '--count', 'HEAD..@{u}']);
+      const k = n.ok ? Number.parseInt(n.out.trim(), 10) : NaN;
+      behind = Number.isInteger(k) && k >= 0 ? k : null;
+    }
+    out.push({ ...c, behind });
   }
   return out;
 }

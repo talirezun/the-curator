@@ -886,7 +886,14 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
     'Windsurf: connect (to do) · skills not known (optional) · no instruction file (optional) · save (to do)', JSON.stringify(g.steps.map((x) => x.state)));
   const html = S.toolReaderContent(d, 'windsurf').bodyHtml;
   const text = stripTags(html);
-  ok(/<ol class="mem-setup-steps">/.test(html) && (html.match(/class="settings-block-num mem-setup-gnum"/g) || []).length === 4, 'an ordered list, the page\'s own step numeral, four of them');
+  // RETIRED BY NAME (Agents setup, 2026-11-30, owner decision 3 and mockup (b)):
+  // "an ordered list, the page's own step numeral, four of them". The reader
+  // no longer numbers the four steps in setup order: the ONE step left leads
+  // (the to-do box), the other steps left follow under "Then", the settled
+  // ones under "Done on this Mac", and the first save is the proof, not step 4.
+  ok(/class="mem-setup-todo mem-setup-gstep" id="mem-setup-gstep-mcp"/.test(html) && html.indexOf('mem-setup-todo') < html.indexOf('aria-label="Then"')
+    && html.indexOf('aria-label="Then"') < html.indexOf('mem-setup-done"') && !/settings-block-num/.test(html),
+    'the one step left leads (to-do box), then "Then", then "Done on this Mac" — no setup-order numerals');
   ok(html.indexOf('mem-setup-guide') > 0 && html.indexOf('mem-setup-guide') < html.indexOf('mem-setup-ev"'), 'the guide sits ABOVE the evidence');
   ok(/Add this entry to ~\/\.codeium\/windsurf\/mcp_config\.json \(JSON\) — create the file if it isn’t there, then restart Windsurf \/ Devin Desktop\./.test(text),
     'step 1 names the exact file and its format', text.slice(0, 500));
@@ -899,7 +906,8 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
     'step 3: no instruction file → paste into its rules, or skip');
   ok(/Open a new conversation in Windsurf \/ Devin Desktop in your project’s folder and give it a task\. It turns ready once it saves this project from this computer under its own name, “windsurf”\./.test(text),
     'step 4 says exactly what makes it ready', text);
-  ok(/2 steps to do, 2 optional\./.test(text), 'the guide says how many steps are left, the optional ones apart', text.slice(0, 300));
+  // The count is the reader's first line now (one tally, guideTally).
+  ok(/^2 steps left on this (Mac|computer|PC)\./.test(text.trim()), 'the reader says how many steps are left, first', text.slice(0, 300));
   // A known tool whose check found things: states from the evidence, to-fix lines INSIDE their steps.
   const ag = { id: 'antigravity', label: 'Antigravity', status: 'to-fix', saved: { state: 'none', at: null }, reads: ['AGENTS.md', 'GEMINI.md'],
     skillsTarget: { path: '~/.gemini/config/plugins/<plugin>/skills/', verified: true },
@@ -916,7 +924,9 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
     'the to-fix line is shown ONCE, inside step 3 — never again above the guide');
   ok(/data-guide-step="block"[\s\S]*data-setup-act="copy-command"[^>]*data-cmd="git add -- AGENTS\.md/.test(agh), '…with its own buttons: the git command that commits and pushes it');
   ok(/Unzip both into <span class="mem-setup-inline-path">~\/\.gemini\/config\/plugins\/&lt;plugin&gt;\/skills\/<\/span>/.test(agh), 'step 2 says where the skills go for this tool');
-  ok(/cur-setup-st-ok">done</.test(agh) && /cur-setup-st-fix">to fix</.test(agh) && /cur-setup-st-none">to do</.test(agh), 'each step shows its state: done · to fix · to do');
+  // A done item is a ✓ with "— done" for a screen reader (Agents setup: the
+  // done list); a step left keeps its state word.
+  ok(/data-mark="done"[^>]*>✓</.test(agh) && /— done</.test(agh) && /cur-setup-st-fix">to fix</.test(agh) && /cur-setup-st-none">to do</.test(agh), 'each step shows its state: done · to fix · to do');
   const nr = S.toolGuideSteps({ ...ag, parts: { ...ag.parts, block: { state: 'not-checked', word: 'not checked' } } }, { ...maint(), toFix: [] }).steps[2];
   ok(nr.state === 'wait' && /data-setup-act="choose-repo"/.test(nr.doors) && /data-setup-act="copy-block"/.test(nr.doors), 'no repository set: step 3 "not checked yet", Copy instructions + Set the folder');
   const cu = { id: 'my-harness', label: 'My Harness', custom: true, userAdded: true, status: 'no-save', saved: { at: null }, reads: ['AGENTS.md'],

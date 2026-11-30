@@ -47,7 +47,7 @@ import {
 import { listDomains } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import {
-  analyseInstructionText, collectMachineSetup, collectProjectSetup, findRepoCandidates, inspectGitFile, inspectMarker,
+  analyseInstructionText, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, inspectGitFile, inspectMarker,
   readJsonFile, SKILL_NAMES, STATES, TRAVELS, skillsByName, setupDisplay, setupPlatform, setupWinRoots,
 } from '../brain/setup-check.js';
 import { zipFolder } from '../brain/setup-skill-zip.js';
@@ -330,6 +330,22 @@ async function checkProject(req, res) {
  * contract's detection order. See `findRepoCandidates` for what may leave.
  */
 async function repoCandidates(domain, project) {
+  const { h, sources, githubRepos } = await candidateSources(domain, project);
+  return findRepoCandidates({ home: h, domain, project, sources, githubRepos });
+}
+
+/**
+ * Agents setup (owner decision 8): with a folder set, ANOTHER copy of this
+ * project on this computer — the same sources, the set folder's own origin
+ * added, the set folder left out; each with how far it is behind its own
+ * upstream as of its last fetch (read-only git, never a fetch).
+ */
+async function otherCopies(domain, project, repoPath) {
+  const { h, sources, githubRepos } = await candidateSources(domain, project);
+  return findOtherCopies({ home: h, domain, project, repoPath, sources, githubRepos });
+}
+
+async function candidateSources(domain, project) {
   const h = home();
   const sources = [];
   // 1. The folders Claude Code has opened — KEYS only.
@@ -356,7 +372,7 @@ async function repoCandidates(domain, project) {
     const f = await workingState.listFoundations(domain, project);
     if (f && f.ok && Array.isArray(f.sources)) githubRepos = f.sources.filter((s) => s.remote).map((s) => `${s.remote.owner}/${s.remote.repo}`);
   } catch { githubRepos = []; }
-  return findRepoCandidates({ home: h, domain, project, sources, githubRepos });
+  return { h, sources, githubRepos };
 }
 
 // ── GET /machine ──────────────────────────────────────────────────────────
@@ -459,6 +475,8 @@ async function projectPayload(domain, project) {
     // Candidates first: a candidate that is a Curator checkout is an install
     // on this Mac, and its machine id must be known before saves are grouped.
     const candidates = repoPath ? [] : await repoCandidates(domain, project);
+    let copies = [];
+    if (repo?.exists) { try { copies = await otherCopies(domain, project, repoPath); } catch { copies = []; } }
     const installs = await localInstalls({
       repoPath: repo?.exists ? repoPath : null, machineRows, candidatePaths: candidates.map((c) => c.path),
     });
@@ -521,6 +539,8 @@ async function projectPayload(domain, project) {
       checkedAt: new Date().toISOString(),
       ...result,
       repoCandidates: candidates,
+      // Agents setup (B3): another copy of this project on this computer.
+      otherCopies: copies,
       // v3.77.0's field, same data, kept for one release (v3.78.0).
       repoSuggestions: candidates.map((c) => ({ root: c.path, reachable: true, inGit: existsSync(path.join(c.path, '.git')), rootDisplay: c.display })),
       machine: { ids: mf.ids, split: mf.ids.length > 1, installIds: mf.installIds, installs: mf.installs },

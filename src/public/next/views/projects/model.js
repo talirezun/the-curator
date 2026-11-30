@@ -28,7 +28,8 @@ import { overWindowSentence } from '../../shared/bucket.js';
 import { isPro } from '../../shared/pro.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, machineNamesOf, fixListOf,
-  guideStepReason, nextGuideStep, stepKeyOfItem,
+  guideStepReason, nextGuideStep, guideTally, stepKeyOfItem, firstTaskPrompt, itemTitle, routeWords,
+  otherComputersOf, hooksWord,
 } from '../setup-step.js';
 
 const isStr = (v) => typeof v === 'string' && v.length > 0;
@@ -136,7 +137,7 @@ const labelOf = (t) => (t && (isStr(t.label) ? t.label : t.id)) || 'agent';
  * `harnessRowModel` (v4.2.0), so the count a row says is the count its
  * reader opens on (guideTally).
  */
-export function harnessRow(t, data) {
+export function harnessRow(t, data, o = {}) {
   const m = harnessRowModel(t, data);
   const { steps } = toolGuideSteps(t, data);
   const connected = !!(steps[0] && steps[0].state === 'done');
@@ -157,19 +158,28 @@ export function harnessRow(t, data) {
   // computer yet"), never only a count ("1 step left") the reader has to open
   // to understand. The guide's own "Next: …" clause is then not said twice.
   const next = nextGuideStep(steps);
-  const reason = guideStepReason(next, t);
+  // Agents setup (2026-11-30): with the machine word and the other computer
+  // ("Has not saved from this Mac yet — it last saved 2 months ago on
+  // travel-air") — the same function the card and Pro's Reason column use.
+  const reason = guideStepReason(next, t, { word: o.machineWord, data });
   // The row leads with the reason its reader leads with (final round 2): the
   // to-fix line of the step the reader opens on, when one names it.
   const lead = fixLines
     ? (((data && data.toFix) || []).find((f) => f && f.tool === t.id && next && stepKeyOfItem(f) === next.key) || first)
     : null;
+  // Agents setup: a reason that already says where and when it last saved
+  // ("— it last saved 2 months ago on travel-air") is not followed by the
+  // same save again; a harness saved elsewhere and not connected here
+  // ('not-here') leads with its reason too (final round 2: every row that is
+  // not ready says why).
+  const said = / — it last saved /.test(reason);
+  const rest = (l) => (said ? l.replace(/^saved [^·]*?(?: on [^·]*)?(?: · |$)/, '') : l);
   const meta = (fixLines
     ? [shortReason(lead) || (lead !== first ? reason : '') || firstSentence(plainText(m.lines[0]))[0]].concat(lines)
-    : (m.status === 'steps'
-      ? [reason || m.word].concat(lines.map((l) => l.replace(/^Next: [^·]*·\s*/, '')).filter(Boolean))
-      // Saved on another computer, not connected here (final round 2): it
-      // says why too, as every row that is not ready does.
-      : m.status === 'not-here' ? [reason || 'Not set up on this computer yet'].concat(lines) : lines)).join(' · ');
+    : (m.status === 'steps' || m.status === 'not-here'
+      ? [reason || (m.status === 'not-here' ? 'Not set up on this computer yet' : m.word)]
+        .concat(lines.map((l) => rest(l.replace(/^Next: [^·]*·\s*/, ''))).filter(Boolean))
+      : lines)).join(' · ');
   let action = fixLines ? null : (buttonSpecs(m.action)[0] || null);
   if (!action && !fixLines && m.status !== 'ready') {
     action = { label: 'Open its steps', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id } };
@@ -231,9 +241,9 @@ export function repoNotice(data, cands, files, machine) {
 }
 
 /** Every harness on the project's list, as rows. Empty array when none. */
-export function harnessRows(data) {
+export function harnessRows(data, o = {}) {
   const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
-  return tools.map((t) => harnessRow(t, data));
+  return tools.map((t) => harnessRow(t, data, o));
 }
 
 /**
@@ -749,51 +759,59 @@ export function partWord(cell) {
 }
 
 /**
- * The matrix: each harness on the list × each computer it saved from, plus
- * this computer. The checks (connected, skills, instructions, hooks) are read
- * on THIS computer only; on another computer they are "Unknown" — the app
- * cannot read another computer's files, and the cell says so instead of
- * guessing. `savesByTool` (the capture route's 7-day counts) is per harness.
+ * THE PRO TABLE (Agents setup, decision 4): one row per agent per computer,
+ * a COMPUTER ON EVERY ROW, and a Reason column. The checks (connected,
+ * skills, instructions, hooks) are read on THIS computer only. On another
+ * computer the app cannot read the files (B2 deferred, decision 7): a cell
+ * says what a save there PROVES — "worked ‹age› (its last save)" for the
+ * connection, and for the instructions only when the save went under the
+ * agent's own name — and "unknown" for the rest; never "done". The v4.3.0
+ * "Per harness" view is RETIRED: it put another computer's newest save
+ * beside this computer's checks (the owner read it as this Mac having saved).
+ * `savesByTool` (the capture route's 7-day counts) is per harness.
  */
 export function agentMatrix(data, o = {}) {
   const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
-  const groups = physicalOf(data);
-  const names = machineNamesOf(data);
+  const word = o.machineWord || 'computer';
   const saves7 = new Map();
   for (const s of ((o.savesByTool && o.savesByTool.tools) || [])) if (s && isStr(s.id)) saves7.set(s.id, s.events);
   const rows = [];
   for (const t of tools) {
     const parts = toolParts(t);
-    const h = harnessRow(t, data);
-    const savedHere = !!(t.saved && t.saved.thisMachine);
-    const here = groups.find((g) => g.thisComputer) || null;
+    const h = harnessRow(t, data, o);
+    const savedHere = t.saved && t.saved.thisMachine && isStr(t.saved.at) ? t.saved.at : null;
     rows.push({
       id: 'tool:' + t.id + ':here',
       tool: t.id,
       harness: labelOf(t),
-      computer: 'this ' + (o.machineWord || 'computer'),
+      computer: 'this ' + word,
       kind: h.kind,
+      reason: h.kind === 'ready' ? '—' : agentReason(t, data, o),
       connected: partWord(parts.mcp),
       skills: partWord(parts.skills),
       instructions: partWord(parts.block),
-      hooks: partWord(parts.hooks),
-      lastSave: savedHere ? t.saved.at : (here ? newestToolSave(here, t.id) : null),
+      hooks: hooksWord(t),
+      lastSave: savedHere,
       saves7: Number.isInteger(saves7.get(t.id)) ? saves7.get(t.id) : null,
       removable: h.removable,
       here: true,
     });
-    for (const g of groups) {
-      if (g.thisComputer) continue;
-      const at = newestToolSave(g, t.id);
-      if (!at) continue;
+    const groups = physicalOf(data);
+    for (const c of otherComputersOf(t, data)) {
+      const gi = groups.findIndex((g) => !g.thisComputer && g.name === c.name);
+      const worked = 'worked ' + fmtAge(c.at) + ' (its last save)';
       rows.push({
-        id: 'tool:' + t.id + ':c' + groups.indexOf(g),
+        id: 'tool:' + t.id + ':c' + gi,
         tool: t.id,
         harness: labelOf(t),
-        computer: names.get(g.id) || g.name,
+        computer: c.name,
         kind: 'unknown',
-        connected: 'unknown', skills: 'unknown', instructions: 'unknown', hooks: 'unknown',
-        lastSave: at,
+        reason: 'Can’t read another computer’s files',
+        connected: worked,
+        skills: 'unknown',
+        instructions: c.own ? worked : 'unknown',
+        hooks: 'unknown',
+        lastSave: c.at,
         saves7: null,
         removable: false,
         here: false,
@@ -803,28 +821,10 @@ export function agentMatrix(data, o = {}) {
   return rows;
 }
 
-/** The newest save a computer group lists for one harness, or null. */
-function newestToolSave(group, toolId) {
-  let best = null;
-  for (const i of (group && group.installs) || []) {
-    for (const s of i.saves || []) {
-      if ((s.tool || s.label) !== toolId && s.tool !== toolId) continue;
-      if (!best || Date.parse(s.at) > Date.parse(best)) best = s.at;
-    }
-  }
-  return best;
-}
-
-/** Per harness: one row per harness, the newest of its computers. */
-export function agentMatrixPerHarness(rows) {
-  const by = new Map();
-  for (const r of (Array.isArray(rows) ? rows : [])) {
-    const prev = by.get(r.tool);
-    if (!prev) { by.set(r.tool, { ...r, id: 'tool:' + r.tool + ':all', computers: 1 }); continue; }
-    prev.computers += 1;
-    if (r.lastSave && (!prev.lastSave || Date.parse(r.lastSave) > Date.parse(prev.lastSave))) prev.lastSave = r.lastSave;
-  }
-  return [...by.values()].map((r) => ({ ...r, computer: plural(r.computers, 'computer') }));
+/** The table's two views: every computer, or this computer only. */
+export const AGENT_VIEWS = Object.freeze(['all', 'here']);
+export function agentMatrixView(rows, view) {
+  return view === 'here' ? (Array.isArray(rows) ? rows : []).filter((r) => r && r.here) : (Array.isArray(rows) ? rows : []);
 }
 
 // ── the Computers tab (Pro) ───────────────────────────────────────────────
@@ -898,3 +898,334 @@ export function sidebarFigure(p, ageWords, pro) {
 
 /** Sizes on this page, one formatter (kit rule). */
 export const size = (b) => (Number.isFinite(b) && b >= 0 ? fmtSize(b) : '—');
+
+// ── the Agents tab: the checklist (Agents setup, 2026-11-30) ──────────────
+//
+// PROPOSAL-agents-setup.md (owner-approved, all ten decisions as
+// recommended): an agent works with a project on a computer only when it is
+// CONNECTED (its own settings, this computer only), KNOWS HOW TO USE THE
+// CURATOR (its skills, this computer only) and KNOWS THIS PROJECT (the
+// instruction file in the project's folder, carried by the project's git) —
+// and its first save from this computer is the PROOF (decision 3: the fourth
+// line, never numbered with the three). One card per agent, built on
+// toolGuideSteps (same states, same tally as the row and the reader).
+
+const LEFT = ['todo', 'fix', 'wait'];
+
+/** A to-fix item → its item's action spec (the notice's own first fix). */
+function fixActionOf(f, t, data, simple) {
+  for (const fx of fixListOf(f)) {
+    const spec = fixSpec(fx, t, data && data.repo, simple);
+    if (spec) return spec;
+  }
+  return null;
+}
+
+/** The instructions pair (decision 1): always Copy the instructions + Show the file. */
+export function instructionsPair(fileName) {
+  return [
+    { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } },
+    { label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': fileName } },
+  ];
+}
+
+/** The instruction file an agent reads in this folder: the one with a current block, else the first present, else its first name. */
+export function effectiveFile(t) {
+  const files = ((t && t.block && t.block.files) || []).filter((f) => f && isStr(f.name));
+  const cur = files.find((f) => f.present && f.hasBlock && f.current && !f.wrongProject);
+  if (cur) return cur.name;
+  const withBlock = files.find((f) => f.present && f.hasBlock);
+  if (withBlock) return withBlock.name;
+  const present = files.find((f) => f.present);
+  if (present) return present.name;
+  const reads = Array.isArray(t && t.reads) ? t.reads.filter(isStr) : [];
+  return reads[0] || (files[0] && files[0].name) || 'AGENTS.md';
+}
+
+/** "committed and pushed" — a file's git words, '' when none was read. */
+export function gitPhrase(g) {
+  if (!g || typeof g !== 'object') return '';
+  if (g.repo === false || g.gitRepo === false) return 'not in a git repository';
+  if (g.committed === false) return 'not committed yet';
+  if (g.committed !== true) return '';
+  return g.pushed === false ? 'committed, not pushed yet' : g.pushed === true ? 'committed and pushed' : 'committed';
+}
+
+/** THE ROW'S REASON (one function for the card, the row and Pro's table). */
+export function agentReason(t, data, o = {}) {
+  const word = o.machineWord || 'computer';
+  const { steps } = toolGuideSteps(t, data);
+  const first = ((data && data.toFix) || []).find((f) => f && f.tool === t.id) || null;
+  if (first) {
+    const r = (shortReason(first) || firstSentence(isStr(first.simpleText) ? first.simpleText : String(first.text || ''))[0] || '').trim();
+    return r && !/[.!?]$/.test(r) ? r + '.' : r;
+  }
+  const next = nextGuideStep(steps);
+  if (next) return guideStepReason(next, t, { word, data }) + '.';
+  const sv = t && t.saved && isStr(t.saved.at) ? t.saved : null;
+  const tally = guideTally(steps);
+  return [sv && sv.thisMachine ? 'Saved ' + fmtAge(sv.at) + ' from this ' + word + '.' : '',
+    tally.cantWords ? tally.cantWords.charAt(0).toUpperCase() + tally.cantWords.slice(1) + '.' : ''].filter(Boolean).join(' ');
+}
+
+/**
+ * ONE AGENT'S CHECKLIST (Simple's card): the chip, the reason, and four items
+ * — each with where it lives, its route, a plain reason and ONE action; the
+ * instructions item carries its fixed pair. `o` = {machineWord, simple}.
+ * A Ready agent folds (decision 10): `ticks` + Copy the instructions.
+ */
+export function agentChecklist(t, data, o = {}) {
+  const word = o.machineWord || 'computer';
+  const simple = o.simple !== false;
+  const label = labelOf(t);
+  const h = harnessRow(t, data, o);
+  const { steps } = toolGuideSteps(t, data);
+  const by = Object.fromEntries(steps.map((x) => [x.key, x]));
+  const items4 = ((data && data.toFix) || []).filter((f) => f && f.tool === t.id);
+  const itemOf = (key) => items4.find((f) => stepKeyOfItem(f) === key) || null;
+  const repo = data && data.repo && isStr(data.repo.path) && data.repo.exists !== false ? data.repo : null;
+  const repoWord = repo ? (repo.display || repo.path) : null;
+  const file = effectiveFile(t);
+  const fileRec = ((t.block && t.block.files) || []).find((f) => f && f.name === file) || null;
+  const next = nextGuideStep(steps);
+  const route = (key) => ({ key, word: routeWords(key, simple, word) });
+  const plainOf = (x) => plainText(x && x.html).replace(/^Skills are short instruction packs[^.]*\.[^.]*\.\s*/, '');
+  const fixWords = (f) => (simple && isStr(f.simpleText) ? f.simpleText : String(f.text || '')).replace(/\s+/g, ' ').trim();
+  const items = [];
+
+  // 1 · Connected to The Curator
+  {
+    const x = by.mcp;
+    const f = itemOf('mcp');
+    const target = t.mcpTarget && isStr(t.mcpTarget.display) ? t.mcpTarget : null;
+    let reason; let action = null;
+    if (x.state === 'done') {
+      reason = label + ' can reach your notes from this ' + word + '.';
+      if (target && isStr(target.file)) action = { label: 'Show the entry', attrs: { 'data-setup-act': 'reveal', 'data-path': target.file } };
+    } else if (x.state === 'fix' && f) {
+      reason = fixWords(f);
+      action = fixActionOf(f, t, data, simple);
+    } else if (x.state === 'cant') {
+      reason = 'The Curator can’t read ' + label + '’s settings here.';
+    } else {
+      reason = label + '’s settings on this ' + word + ' don’t name The Curator yet. Set it up for me shows the change first — or the text to paste.';
+      action = { label: 'Set it up for me', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id }, primary: next === x };
+    }
+    items.push({ key: 'connect', title: itemTitle('mcp', simple, word),
+      where: simple ? label + '’s settings on this ' + word : (target ? target.display : label + '’s MCP settings'),
+      route: route('this-computer'), state: x.state, reason, action });
+  }
+  // 2 · Knows how to use The Curator
+  {
+    const x = by.skills;
+    const f = itemOf('skills');
+    const tree = t.skillsTarget && isStr(t.skillsTarget.path) ? t.skillsTarget.path : null;
+    const ev = (Array.isArray(t.evidence) ? t.evidence : []).find((e) => e && e.heading === 'Skills' && isStr(e.reveal));
+    let reason; let action = null;
+    if (x.state === 'done') {
+      reason = 'Both skills are installed and current.';
+      if (ev) action = { label: 'Show the folder', attrs: { 'data-setup-act': 'reveal', 'data-path': ev.reveal } };
+    } else if (x.state === 'fix' && f) {
+      reason = fixWords(f);
+      action = fixActionOf(f, t, data, simple);
+    } else if (x.state === 'cant') {
+      reason = t.skillsTarget && t.skillsTarget.accountHeld ? 'Can’t check here: ' + label + ' keeps skills in your Claude account.' : 'The Curator can’t check ' + label + '’s skills here.';
+      action = { label: 'Get the skills', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'data-step': 'skills' } };
+    } else if (x.state === 'skip') {
+      reason = label + ' has no skills support. The instructions carry what it needs.';
+    } else if (x.state === 'optional') {
+      reason = 'Whether ' + label + ' reads skills is not known. The instructions carry what it needs.';
+      action = { label: 'Get the skills', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'data-step': 'skills' } };
+    } else {
+      reason = 'The two skills are not in ' + label + '’s skills folder yet.';
+      action = { label: 'Get the skills', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'data-step': 'skills' }, primary: next === x };
+    }
+    items.push({ key: 'skills', title: itemTitle('skills', simple, word),
+      where: simple ? '2 skills, in ' + label + '’s skills folder' : (tree || 'skills'),
+      route: route('this-computer'), state: x.state, reason, action });
+  }
+  // 3 · Knows this project — THE PAIR, always (decision 1)
+  {
+    const x = by.block;
+    const f = itemOf('block');
+    const g = fileRec ? gitPhrase(fileRec.git) : '';
+    let reason;
+    const nothing = ' Nothing to paste into ' + label + ' itself — it reads ' + file + ' from the folder you open.';
+    if (x.state === 'done') {
+      reason = 'The instructions are current' + (fileRec && fileRec.atTop ? ', at the top of ' : ' in ') + file + (g ? ', ' + g : '') + '.' + nothing;
+    } else if (x.state === 'fix' && f) {
+      reason = fixWords(f) + ' Paste the instructions at the very top of ' + file + ', then commit and push.';
+    } else if (x.state === 'wait') {
+      reason = 'Set this project’s folder so its instructions can be checked. ' + label + ' reads ' + file + ' from the folder you open.';
+    } else if (x.state === 'optional') {
+      reason = label + ' reads no instruction file The Curator knows. Paste the instructions into its own rules, or skip this.';
+    } else {
+      reason = file + ' doesn’t mention this project yet. Paste the instructions at its very top, then commit and push.';
+    }
+    items.push({ key: 'instructions', title: itemTitle('block', simple, word),
+      where: file + (repoWord ? ' in ' + repoWord : ', in the project’s folder'),
+      route: route('project-git'), state: x.state, reason, pair: 'instructions', actions: instructionsPair(file) });
+  }
+  // 4 · Has saved from this computer — the proof (decision 3)
+  {
+    const x = by.save;
+    const f = itemOf('save');
+    const sv = t.saved && isStr(t.saved.at) ? t.saved : null;
+    const connected = by.mcp.state === 'done';
+    let reason;
+    let action = { label: 'Copy the first message', attrs: { 'data-setup-act': 'copy-first-task', 'data-tool': t.id, 'data-prompt': firstTaskPrompt(data) }, primary: next === x };
+    if (x.state === 'done') {
+      reason = 'Saved ' + fmtAge(sv.at) + ' from this ' + word + '.';
+      action = null;
+    } else if (x.state === 'fix' && f) {
+      reason = fixWords(f);
+      action = fixActionOf(f, t, data, simple) || action;
+    } else if (!connected) {
+      reason = 'After it is connected: open ' + (repoWord || 'the project’s folder') + ' in ' + label + ' and give it a task.';
+    } else {
+      // Where it last saved is the card's reason, said once.
+      reason = 'Open ' + (repoWord || 'the project’s folder') + ' in ' + label + ' on this ' + word + ' and give it a task. It turns Ready after its first save.';
+    }
+    items.push({ key: 'save', title: itemTitle('save', simple, word), where: 'its note, in your notes', proof: true,
+      route: route('personal-sync'), state: x.state, reason, action });
+  }
+  // The ONE tinted line: the user's next step (the guide's first left step).
+  const nextKey = next ? { mcp: 'connect', skills: 'skills', block: 'instructions', save: 'save' }[next.key] : null;
+  for (const it of items) if (it.key === nextKey && LEFT.includes(it.state)) it.next = true;
+  const ready = h.kind === 'ready';
+  const tickWord = (it) => ({
+    connect: 'Connected', skills: 'Skills', instructions: 'Knows this project · ' + file, save: 'Saved from this ' + word,
+  }[it.key]);
+  return {
+    id: t.id,
+    cardId: 'prj-agent-' + t.id.replace(/[^A-Za-z0-9_-]/g, '-'),
+    label,
+    kind: h.kind,
+    // The row's reason (one function), as a sentence; a Ready agent says
+    // when it saved here and what can't be checked.
+    // ONE function for the card, the row and Pro's Reason column (proposal
+    // §2), so the never-hide check can compare Pro's cell with this line.
+    reason: agentReason(t, data, o),
+    ready,
+    items,
+    // decision 10: a Ready agent folds to one line of ticks + Copy the instructions.
+    ticks: ready ? items.map((it) => ({ state: it.state, label: tickWord(it) + (it.state === 'cant' ? ' · can’t check here' : '') })) : null,
+    foldAction: ready ? { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } } : null,
+    open: { label: ready ? 'Open its checklist ›' : 'Details ›', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'aria-label': 'Open ' + label + '’s checklist' } },
+    targetId: 'mem-setup-tool-' + t.id,
+  };
+}
+
+/**
+ * THE PROJECT'S INSTRUCTIONS CARD (decision 5, both modes): which files in the
+ * project's folder hold the instructions, which agents read each, their state
+ * and whether they are committed and pushed. The one place that says the
+ * instructions live in the project's files, not in the agent.
+ */
+export function instructionsCard(data, o = {}) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  const repo = data && data.repo && isStr(data.repo.path) && data.repo.exists !== false ? data.repo : null;
+  const where = repo ? (repo.display || repo.path) : null;
+  const files = new Map();
+  for (const t of tools) {
+    const name = effectiveFile(t);
+    const rec = ((t.block && t.block.files) || []).find((f) => f && f.name === name) || null;
+    if (!files.has(name)) files.set(name, { name, rec, readers: [] });
+    files.get(name).readers.push(labelOf(t));
+  }
+  const rows = [...files.values()].map((f) => {
+    const r = f.rec;
+    let kind; let word;
+    if (!repo || !r) { kind = 'unknown'; word = 'not checked'; }
+    else if (!r.present) { kind = 'needs-you'; word = 'not in the folder yet'; }
+    else if (!r.hasBlock) { kind = 'needs-you'; word = 'doesn’t mention this project'; }
+    else if (r.wrongProject) { kind = 'needs-you'; word = 'names another project'; }
+    else if (!r.current) { kind = 'needs-you'; word = 'older instructions'; }
+    else { kind = 'ready'; word = 'current' + (r.atTop ? ' · at the top' : ''); }
+    const g = r ? gitPhrase(r.git) : '';
+    return { id: 'file:' + f.name, name: f.name, kind, meta: [word, 'read by ' + f.readers.join(', '), g].filter(Boolean).join(' · ') };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  const first = rows[0] ? rows[0].name : 'AGENTS.md';
+  return {
+    title: 'This project’s agent instructions',
+    line: repo
+      ? 'Your agents read them from files in the project’s folder, ' + where + ' — not from the agent app’s own settings. They reach your other computers with the project’s git.'
+      : 'Your agents read them from a file in the project’s folder — not from the agent app’s own settings. Set the folder, and The Curator can check them.',
+    rows: repo ? rows : [],
+    actions: [
+      { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } },
+      repo ? { label: rows.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': first } }
+        : { label: 'Set the folder', attrs: { 'data-setup-act': 'choose-repo' } },
+    ],
+    machineWord: o.machineWord || 'computer',
+  };
+}
+
+/** "What does not travel" — one notice, both modes (proposal §4). */
+export const NOT_TRAVEL_NOTICE = Object.freeze({
+  tone: 'info',
+  title: 'What does not travel between your computers.',
+  line: 'The connection, the skills, the hooks, where the project’s folder is, your keys and app settings. Set them up once on each computer — the instructions and your notes follow by themselves (git pull, Sync now).',
+});
+
+/**
+ * PER COMPUTER, PER AGENT (Pro's Computers grid; Simple says the other
+ * computer in the reader): what is done here, what a save proves there, and
+ * what travels. Nothing about another computer is read from its files — The
+ * Curator cannot (B2 deferred, decision 7): only what a save proves.
+ */
+export function agentByComputer(t, data, o = {}) {
+  const word = o.machineWord || 'computer';
+  const parts = toolParts(t);
+  const repo = data && data.repo && isStr(data.repo.path) && data.repo.exists !== false ? data.repo : null;
+  const sv = t.saved && isStr(t.saved.at) && t.saved.thisMachine ? t.saved : null;
+  const others = otherComputersOf(t, data);
+  const here = {
+    connection: partWord(parts.mcp),
+    skills: partWord(parts.skills),
+    instructions: partWord(parts.block),
+    saved: sv ? fmtAge(sv.at) : 'not yet',
+    folder: repo ? (repo.display || repo.path) : 'not set',
+  };
+  const cols = others.map((c) => ({
+    name: c.name,
+    connection: 'worked ' + fmtAge(c.at) + ' (its last save)',
+    skills: 'unknown',
+    instructions: c.own ? 'worked ' + fmtAge(c.at) + ' (its last save)' : 'unknown',
+    saved: fmtAge(c.at) + (c.own ? '' : ' under “' + (c.scope || 'another name') + '”'),
+    folder: 'unknown',
+  }));
+  return {
+    tool: t.id,
+    label: labelOf(t),
+    hereName: 'this ' + word,
+    rows: [
+      { key: 'connection', what: 'Connection', here: here.connection, others: cols.map((c) => c.connection), travels: 'no — set up on each' },
+      { key: 'skills', what: 'Skills', here: here.skills, others: cols.map((c) => c.skills), travels: 'no — set up on each' },
+      { key: 'instructions', what: 'Instructions', here: here.instructions, others: cols.map((c) => c.instructions), travels: 'yes — git pull' },
+      { key: 'saved', what: 'Saved from here (the proof)', here: here.saved, others: cols.map((c) => c.saved), travels: 'the note — Sync now' },
+      { key: 'folder', what: 'Project folder', here: here.folder, others: cols.map((c) => c.folder), travels: 'no — set on each' },
+    ],
+    computers: cols.map((c) => c.name),
+  };
+}
+
+/**
+ * ANOTHER COPY OF THIS PROJECT ON THIS COMPUTER (decision 8, B3): one notice
+ * per copy, BOTH modes, on the Agents tab (the folder sheet says the same) —
+ * an agent opened in the other copy reads ITS instruction file, which may be
+ * behind. `behind` is the copy's count behind its own remote as of its last
+ * fetch (local refs only, never a fetch); said only when known.
+ */
+export function copyNotices(data, o = {}) {
+  const word = o.machineWord || 'computer';
+  const project = isStr(data && data.project) ? data.project : 'this project';
+  const repo = data && data.repo && isStr(data.repo.path) && data.repo.exists !== false ? data.repo : null;
+  return (Array.isArray(data && data.otherCopies) ? data.otherCopies : []).filter((c) => c && isStr(c.path)).slice(0, 3).map((c) => ({
+    tone: 'attention',
+    title: 'Another copy of ' + project + ' is on this ' + word + '.',
+    line: (isStr(c.display) ? c.display : c.path) + (Number.isInteger(c.behind) && c.behind > 0 ? ' is ' + plural(c.behind, 'commit') + ' behind its remote, as of its last fetch.' : ' names this project too.')
+      + ' An agent opened there reads that copy’s instructions.' + (repo ? ' Open ' + (repo.display || repo.path) + ' instead, or set the other one as this project’s folder.' : ''),
+    actions: [{ label: 'Use the other one', attrs: { 'data-setup-act': 'use-repo', 'data-path': c.path } }],
+  }));
+}

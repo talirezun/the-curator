@@ -233,3 +233,14 @@
 /* Item 5: the Projects sidebar's Pro meta ("Claude Code · 3 work-streams")
    gives way BEFORE the freshness dot, so the dot is never clipped. */
 .sidebar-inner .cur-sb-meta .cur-sb-figure { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Agents setup (2026-11-30): the checklist cards stack like the page's cards
+   (shared/checklist.css owns each card). */
+.prj-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+/* The instructions card's two doors, under its files. */
+.prj-card-acts { padding: var(--space-6) var(--space-10) var(--space-8); }

@@ -191,15 +191,16 @@ try {
   await delay(300);
   const a1 = await active();
   step('→ on the tab strip selects Agents and keeps focus on its tab (never body)', a1 && a1.tab === 'agents' && !a1.body, JSON.stringify(a1));
-  step('Agents: one row per harness, each with one closed-vocabulary chip', await page.evaluate(() => {
-    const rows = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-row')];
-    return rows.length >= 2 && rows.every((r) => r.querySelectorAll('.kit-chip').length === 1);
+  // Agents setup (2026-11-30): one CHECKLIST card per agent (shared/checklist.js), each with one closed-vocabulary chip.
+  step('Agents: one checklist card per agent, each with one closed-vocabulary chip', await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-cl')];
+    return cards.length >= 2 && cards.every((r) => r.querySelectorAll('.kit-cl-status .kit-chip').length === 1);
   }));
   await shot('simple-agents-dark');
 
   // A row opens its steps in the reader; closing returns focus to the row.
-  const opened = await click('[data-prj-panel="agents"] .kit-row-open');
-  await until('the harness reader', () => !!document.querySelector('#reader-root .mem-setup-guide'));
+  const opened = await click('[data-prj-panel="agents"] .kit-cl-open');
+  await until('the harness reader', () => !!document.querySelector('#reader-root .mem-setup-reader'));
   await delay(300);
   step('a harness row opens its setup steps in the reader', opened);
   await key('Escape', 'Escape', 27);
@@ -391,9 +392,9 @@ try {
     step('375 px, Simple › ' + id + ': no sideways scroll', await noSideways());
     if (id === 'agents') {
       // v4.6.0 (owner P-2): a row that is not Ready says WHY on the row.
-      const r = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-row')].map((row) => ({
-        chip: ((row.querySelector('.kit-chip-label') || {}).textContent || '').trim(),
-        meta: ((row.querySelector('.kit-row-meta') || {}).textContent || '').trim() })));
+      const r = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-cl')].map((card) => ({
+        chip: ((card.querySelector('.kit-cl-status .kit-chip-label') || {}).textContent || '').trim(),
+        meta: ((card.querySelector('.kit-cl-why') || {}).textContent || '').trim() })));
       const bad = r.filter((x) => x.chip && !/^Ready$/.test(x.chip) && (!x.meta || /^\d+ (steps? left|to fix)\b/.test(x.meta)));
       step('Simple › agents: every row that is not Ready says why on the row (owner P-2)', r.length > 0 && bad.length === 0, JSON.stringify(bad.length ? bad : r).slice(0, 400));
     }
@@ -409,8 +410,8 @@ try {
     !!document.querySelector('#prj-agents-connect') && !document.querySelector('[data-prj-panel="agents"] #mem-setup-add')));
   step('a row whose fix is in a notice carries a SHORT reason and no fix button (the fix appears once)', await page.evaluate(() => {
     const notices = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-notice-title')].map((n) => n.textContent);
-    const rows = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-row')];
-    return rows.every((r) => { const meta = (r.querySelector('.kit-row-meta') || {}).textContent || ''; return !notices.some((t) => t.length > 20 && meta.includes(t.replace(/\.$/, ''))); });
+    const cards = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-cl')];
+    return cards.length > 0 && cards.every((r) => { const meta = (r.querySelector('.kit-cl-why') || {}).textContent || ''; return !notices.some((t) => t.length > 20 && meta.includes(t.replace(/\.$/, ''))); });
   }));
   step('the folder prompt is a kit notice, optional for a project without code', await page.evaluate(() =>
     [...document.querySelectorAll('[data-prj-panel="agents"] .kit-notice')].some((n) => /If this project has a folder on this/.test(n.textContent) && /without code can skip/.test(n.textContent))));
@@ -535,6 +536,161 @@ try {
     await click('#mem-ws-del-dismiss');
     await delay(500);
     step('Dismiss puts focus on the page (never body)', await page.evaluate(() => document.activeElement && document.activeElement !== document.body), JSON.stringify(await active()));
+  }
+  // ── 6. Agents setup (2026-11-30, owner-approved PROPOSAL-agents-setup) ──
+  // The instructions card, the per-agent checklist, Copy the instructions
+  // (clipboard), Show the file, the reader's one step left first, "Open this
+  // project in ‹agent›" with the second-copy notice, All computers / This Mac
+  // — at 1440 and 375 px, with REAL pointer presses at coordinates
+  // (elementFromPoint + CDP mouse events), never el.click().
+  {
+    const pressAt = async (sel) => {
+      const h = await page.evaluate((x) => {
+        const el = document.querySelector(x); if (!el) return null;
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+        const hit = document.elementFromPoint(cx, cy);
+        return { x: cx, y: cy, ok: !!hit && (hit === el || el.contains(hit)) };
+      }, sel);
+      if (!h || !h.ok) throw new Error('press refused (covered or missing): ' + sel);
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+      await page.click(h.x, h.y);
+    };
+    const copied = () => page.evaluate(() => (window.__copied || []).slice());
+    const recordClipboard = () => page.evaluate(() => {
+      window.__copied = [];
+      navigator.clipboard.writeText = (t) => { window.__copied.push(String(t)); return Promise.resolve(); };
+    });
+    await page.setViewport(1440, 1000, 1);
+    await setPro(false);
+    await tab('agents');
+    await recordClipboard();
+    step('Agents setup: the instructions card is first, in Simple, with Copy the instructions and (no folder yet) Set the folder', await page.evaluate(() => {
+      const c = document.getElementById('prj-agents-instructions'); if (!c) return false;
+      const cards = document.querySelector('[data-prj-panel="agents"] .kit-cl');
+      return /This project’s agent instructions/.test(c.textContent) && !!c.querySelector('[data-setup-act="copy-block"]') && !!c.querySelector('[data-setup-act="choose-repo"]')
+        && (!cards || (c.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING));
+    }));
+    await pressAt('#prj-agents-instructions [data-setup-act="copy-block"]');
+    await until('the copy', () => (window.__copied || []).length > 0, null, 8000).catch(() => null);
+    const block = (await copied())[0] || '';
+    step('Copy the instructions puts the project\'s instructions on the clipboard (a real press)', /exhibit-site/.test(block) && block.length > 200, block.slice(0, 120));
+    // A project folder on this computer with the instructions in it, and a
+    // SECOND copy of it (decision 8), both named in Claude Code's folder list.
+    const repo = path.join(ws.home, 'code', 'exhibit-site');
+    const old = path.join(ws.home, 'Desktop', 'exhibit-site-old');
+    for (const dir of [repo, old]) {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, '.curator-project'), 'early-computing/exhibit-site\n');
+      writeFileSync(path.join(dir, 'AGENTS.md'), block + '\n\n# Exhibit site\n');
+      writeFileSync(path.join(dir, 'CLAUDE.md'), block + '\n\n# Exhibit site\n');
+      const g = (...a) => execFileSync('git', ['-c', 'user.name=e2e', '-c', 'user.email=e2e@example.invalid', '-c', 'commit.gpgsign=false', '-c', 'init.defaultBranch=main', ...a], { cwd: dir, stdio: 'ignore' });
+      g('init'); g('add', '-A'); g('commit', '-m', 'instructions');
+    }
+    writeFileSync(path.join(ws.home, '.claude.json'), JSON.stringify({ projects: { [repo]: {}, [old]: {} } }, null, 2));
+    const put = await page.evaluate(async (p) => (await fetch('/api/setup/projects/early-computing/exhibit-site/repo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) })).ok, repo);
+    step('(set the project folder for the rest of this section)', put);
+    await pressAt('[data-prj-panel="agents"] [data-setup-act="check"]');
+    await until('the instruction files', () => !!document.querySelector('#prj-agents-instructions [data-kit-row-open="file:AGENTS.md"]'), null, 20000).catch(() => null);
+    await delay(800);
+    step('the instructions card lists each file, its state and who reads it', await page.evaluate(() => {
+      const t = (document.getElementById('prj-agents-instructions') || {}).textContent || '';
+      return /AGENTS\.md/.test(t) && /CLAUDE\.md/.test(t) && /read by/.test(t) && /~\/code\/exhibit-site/.test(t);
+    }), await page.evaluate(() => ((document.getElementById('prj-agents-instructions') || {}).textContent || '').replace(/\s+/g, ' ').slice(0, 400)));
+    step('the second copy of this project on this computer is said (both modes: a kit notice)', await page.evaluate(() =>
+      [...document.querySelectorAll('[data-prj-panel="agents"] .kit-notice')].some((n) => /Another copy of exhibit-site is on this/.test(n.textContent) && /exhibit-site-old/.test(n.textContent))));
+    const cardFacts = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-cl')].map((c) => ({
+      id: c.id, folded: !!c.querySelector('.kit-cl-ticks'),
+      items: [...c.querySelectorAll('.kit-cl-item')].map((li) => ({ key: li.getAttribute('data-cl-item'), buttons: li.querySelectorAll('button').length,
+        lead: ((li.querySelector('.kit-cl-lead') || {}).textContent || ''), route: !!li.querySelector('.kit-cl-route') })),
+      next: c.querySelectorAll('.kit-cl-item.is-next').length, why: ((c.querySelector('.kit-cl-why') || {}).textContent || '').trim(),
+      chip: ((c.querySelector('.kit-cl-status .kit-chip-label') || {}).textContent || '').trim() })));
+    const open = cardFacts.filter((c) => !c.folded);
+    step('each agent not Ready: four lines (Connected · Knows how · Knows this project · Has saved), each with a route and its state in words',
+      open.length >= 1 && open.every((c) => c.items.map((i) => i.key).join() === 'connect,skills,instructions,save' && c.items.every((i) => i.route && /\.$/.test(i.lead))), JSON.stringify(cardFacts).slice(0, 600));
+    step('…one action a line, the instructions line always its pair (Copy + Show the file); at most one tinted to-do line',
+      open.every((c) => c.items.every((i) => i.buttons <= (i.key === 'instructions' ? 2 : 1)) && c.items.find((i) => i.key === 'instructions').buttons === 2 && c.next <= 1), JSON.stringify(open));
+    step('…and a "Needs you" never stands without its reason', cardFacts.every((c) => c.chip !== 'Needs you' || c.why.length > 10), JSON.stringify(cardFacts.map((c) => [c.chip, c.why])));
+    await shot('agents-setup-simple-1440');
+    // A press inside a checklist line returns focus to that line, never body.
+    const ag = open.find((c) => /antigravity/.test(c.id)) || open[0];
+    await recordClipboard();
+    await pressAt('#' + ag.id + '-instructions [data-setup-act="copy-block"]');
+    await delay(1500);
+    const f1 = await page.evaluate(() => { const a = document.activeElement; return { body: a === document.body, inItem: !!(a && a.closest && a.closest('.kit-cl-item')), id: a && (a.id || a.getAttribute('data-setup-act')) }; });
+    step('a press inside a checklist line copies, and focus stays in that line after the repaint (never body)', !f1.body && f1.inItem && (await copied()).length === 1, JSON.stringify(f1));
+    // Show the file: the file opens in the reader.
+    await pressAt('#' + ag.id + '-instructions [data-setup-act="file-open"]');
+    await until('the file reader', () => /AGENTS\.md|CLAUDE\.md/.test((document.querySelector('#reader-root') || {}).textContent || '') && !!document.querySelector('#reader-root .reader-body, #reader-root article, #reader-root [class*="reader"]'), null, 10000).catch(() => null);
+    await delay(500);
+    step('Show the file opens the instruction file in the reader', await page.evaluate(() => /exhibit-site/.test((document.querySelector('#reader-root') || {}).textContent || '')));
+    await key('Escape', 'Escape', 27);
+    await delay(600);
+    step('…closing it, focus is not on body', !(await active()).body, JSON.stringify(await active()));
+    // The agent's reader: the one step left first.
+    await pressAt('#' + ag.id + ' .kit-cl-open');
+    await until('the agent reader', () => !!document.querySelector('#reader-root .mem-setup-reader'), null, 10000);
+    await delay(500);
+    const rd = await page.evaluate(() => {
+      const r = document.querySelector('#reader-root .mem-setup-reader');
+      const pos = (s) => { const el = r.querySelector(s); return el ? [...r.querySelectorAll('*')].indexOf(el) : -1; };
+      return { todo: pos('.mem-setup-todo'), done: pos('.mem-setup-done'), ev: pos('.mem-setup-evfold'), type: ((document.querySelector('#reader-root') || {}).textContent || '').includes('Agent'),
+        text: r.textContent.replace(/\s+/g, ' ').slice(0, 300) };
+    });
+    step('the reader: the one step left first, then what is done, then the evidence folded', rd.todo >= 0 && rd.todo < rd.done && rd.done < rd.ev, JSON.stringify(rd));
+    await shot('agents-setup-reader-1440');
+    const hasOpenIn = await page.evaluate(() => !!document.querySelector('#reader-root [data-setup-act="open-in-agent"]'));
+    if (hasOpenIn) {
+      await pressAt('#reader-root [data-setup-act="open-in-agent"]');
+      await until('the folder sheet', () => !!document.getElementById('mem-setup-open-h'), null, 8000);
+      await delay(400);
+      step('"Open this project in ‹agent›": the exact folder, three steps, the check prompt and its answer; focus on its heading', await page.evaluate(() => {
+        const r = document.querySelector('#reader-root .mem-setup-open-sheet'); const t = r.textContent;
+        return /~\/code\/exhibit-site/.test(t) && r.querySelectorAll('.settings-block-num').length === 3 && /print your working folder/.test(t) && /early-computing\/exhibit-site/.test(t)
+          && document.activeElement && document.activeElement.id === 'mem-setup-open-h';
+      }));
+      step('…the sheet says the second copy, and that the folder a save came from is unknown', await page.evaluate(() => {
+        const t = document.querySelector('#reader-root .mem-setup-open-sheet').textContent; return /Another copy of exhibit-site/.test(t) && /last opened in: unknown/.test(t); }));
+      await recordClipboard();
+      await pressAt('#reader-root [data-setup-act="copy-check-prompt"]');
+      await delay(500);
+      step('…Copy puts the check prompt on the clipboard', /print your working folder/.test((await copied())[0] || ''), (await copied())[0]);
+      await shot('agents-setup-open-sheet-1440');
+    } else {
+      step('"Open this project in ‹agent›" is reachable from the to-do box (the first save is this agent\'s step left)', false, rd.text);
+    }
+    await key('Escape', 'Escape', 27);
+    await delay(600);
+    step('closing the reader, focus is not on body', !(await active()).body, JSON.stringify(await active()));
+    // 375 px, Simple.
+    await page.setViewport(375, 812, 2);
+    await delay(600);
+    step('375 px, Simple › Agents with the checklist: no sideways scroll', await noSideways());
+    await shot('agents-setup-simple-375');
+    // Pro: All computers / This Mac.
+    await page.setViewport(1440, 1000, 1);
+    await setPro(true);
+    await tab('agents');
+    step('Pro: the toggle is All computers / This ‹computer›, never "Per harness"; a Reason column', await page.evaluate(() => {
+      const p = document.querySelector('[data-prj-panel="agents"]'); const t = p.textContent;
+      return !!p.querySelector('[data-kit-seg="all"]') && !!p.querySelector('[data-kit-seg="here"]') && /All computers/.test(t) && !/Per harness/.test(t)
+        && [...p.querySelectorAll('th')].some((h) => /Reason/.test(h.textContent));
+    }));
+    step('Pro: the instructions card is there too', await page.evaluate(() => !!document.getElementById('prj-agents-instructions')));
+    await shot('agents-setup-pro-all-1440');
+    await pressAt('[data-kit-seg="here"]');
+    await delay(800);
+    step('This ‹computer›: every row names this computer; focus stays on the toggle', await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('[data-kit-table="prj-agents"] tbody tr')];
+      return rows.length >= 1 && rows.every((r) => /this /.test(r.textContent)) && document.activeElement && document.activeElement.getAttribute('data-kit-seg') === 'here';
+    }));
+    await pressAt('[data-kit-seg="all"]');
+    await delay(600);
+    await page.setViewport(375, 812, 2);
+    await delay(600);
+    step('375 px, Pro › Agents: no sideways scroll', await noSideways());
+    await shot('agents-setup-pro-375');
+    await page.setViewport(1360, 1000, 1);
   }
   {
     // v4.5.1 fix round (audit M1 and p05): an arrival that CARRIES a project

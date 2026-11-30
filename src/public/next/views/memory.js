@@ -379,7 +379,7 @@ import {
 // the Handoffs table's parts, and a tool's evidence in the right-hand reader.
 import {
   setupToolPickerCfg, customToolNameError,
-  toolReaderContent, setupCheckIsStale, CUSTOM_TOOL_VALUE,
+  toolReaderContent, openInAgentContent, setupCheckIsStale, CUSTOM_TOOL_VALUE,
   // v3.79.0 (contract §C): a Repository file and a computer, in the reader.
   fileReaderContent, computerReaderContent,
   // phase 2 (Projects): the Agents tab draws these two fields and the matrix's facts.
@@ -400,7 +400,7 @@ import {
 import {
   statusSentence, newestScope, harnessRows, toFixNotices, thisComputerNames, nowNotices, earlierNotes,
   connectChecklist, documentsMeta, briefMeta, kitBudgetFigure, historyRows, filterHistory, connectionsSummary, connectionNotice, projectTiles,
-  agentMatrix, agentMatrixPerHarness, computerRows, TRAVEL_ROUTES, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
+  agentMatrix, agentMatrixView, agentChecklist, instructionsCard, agentByComputer, NOT_TRAVEL_NOTICE, copyNotices, computerRows, TRAVEL_ROUTES, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
 } from './projects/model.js';
 import { activeTab, wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows } from '../shared/row.js';
@@ -974,7 +974,8 @@ function freshState() {
     tab: null,
     projectFilter: '',
     kitOpen: null,
-    agentsView: 'computer',
+    // Agents setup (decision 4): All computers / This Mac ("Per harness" retired).
+    agentsView: 'all',
     agentsFilter: '',
     agentsSort: null,
     historyQ: '',
@@ -3567,7 +3568,14 @@ function captureFocus() {
     if (id && /^[A-Za-z][\w-]*$/.test(id)) sel = '#' + id;
     else if (ga('data-setup-act')) sel = '[data-setup-act=' + q(ga('data-setup-act')) + ']' + (ga('data-tool') ? '[data-tool=' + q(ga('data-tool')) + ']' : '');
     else for (const k of KEYS) { if (ga(k) !== null) { sel = '[' + k + '=' + q(ga(k)) + ']'; break; } }
-    if (sel) state.focusSel = { sel, at: Date.now(), el: active };
+    // Agents setup: A PRESS INSIDE A CHECKLIST ITEM RETURNS TO THAT ITEM.
+    // The same action (Copy the instructions) sits on every card, so the
+    // selector is scoped to the item's own id, and the item itself is the
+    // fallback when its button went with the outcome.
+    const item = typeof active.closest === 'function' ? active.closest('.kit-cl-item[id], .kit-cl[id]') : null;
+    const scope = item && /^[A-Za-z][\w-]*$/.test(item.id) ? '#' + item.id : null;
+    if (sel && scope && sel !== '#' + item.id) sel = scope + ' ' + sel;
+    if (sel) state.focusSel = { sel, at: Date.now(), el: active, alt: scope };
   } else if (state && state.focusSel && state.focusSel.el) {
     // ── THE USER LEFT IT (re-audit 2 item 2) ──────────────────────────────
     // Focus is on <body> (or outside this view) while the remembered control
@@ -3630,6 +3638,7 @@ function restoreFocus() {
   // now's notice leaves once the files are sent, Use's field once the folder
   // is saved. Its replacement is the open tab's own button — the nearest
   // stable control on the same panel — never <body>.
+  if (!el && fs.alt) { try { el = document.querySelector('#view-root ' + fs.alt); } catch { el = null; } }
   if (!el) { try { el = document.querySelector('#view-root [role="tab"][aria-selected="true"]'); } catch { el = null; } }
   if (el && typeof el.focus === 'function') {
     try { el.focus({ preventScroll: true }); } catch { el.focus(); }
@@ -3987,7 +3996,7 @@ function prjMachineName(raw) {
 /** The harness rows for the project on screen, or null before the check answers. */
 function prjHarnessRows() {
   const s = setupFor();
-  return s && s.data ? harnessRows(s.data) : null;
+  return s && s.data ? harnessRows(s.data, { machineWord: thisMachine() }) : null;
 }
 
 /**
@@ -4183,14 +4192,20 @@ function prjAgentsModel() {
   const s = setupFor();
   const data = s && s.data;
   const pro = isPro();
-  const rows = data ? harnessRows(data) : [];
+  const rows = data ? harnessRows(data, { machineWord: thisMachine() }) : [];
   const m = {
     pro,
+    machineWord: thisMachine(),
+    // Agents setup (decisions 1, 5, 10): the instructions card (both modes)
+    // and one checklist card per agent (Simple); "What does not travel".
+    instructions: data ? instructionsCard(data, { machineWord: thisMachine() }) : null,
+    cards: data && !pro ? (data.tools || []).filter((t) => t && t.id).map((t) => agentChecklist(t, data, { machineWord: thisMachine(), simple: true })) : [],
+    travel: data && (data.tools || []).length ? NOT_TRAVEL_NOTICE : null,
     state: !s || (s.loading && !data) ? 'loading' : data ? 'ok' : 'error',
     error: s && s.error,
     recheckError: data && s.error ? s.error : null,
     rows,
-    notices: (data ? toFixNotices(data) : []).concat(((n) => (n ? [n] : []))(connectionNotice(
+    notices: (data ? toFixNotices(data).concat(copyNotices(data, { machineWord: thisMachine() })) : []).concat(((n) => (n ? [n] : []))(connectionNotice(
       state.capture && state.capture.domain === state.activeDomain && state.capture.project === state.activeProject ? state.capture.data : null))),
     unsynced: data && data.sync && data.sync.configured && Number.isInteger(data.sync.pending) && data.sync.pending > 0 ? data.sync.pending : 0,
     checkedWords: data && data.checkedAt ? ageWordsFor(data.checkedAt, Date.now(), 'checked') : '',
@@ -4207,8 +4222,8 @@ function prjAgentsModel() {
   };
   if (pro && data) {
     const all = agentMatrix(data, { savesByTool: state.capture && state.capture.data && state.capture.data.savesByTool, machineWord: thisMachine() });
-    const view = state.agentsView === 'harness' ? 'harness' : 'computer';
-    const shown = view === 'harness' ? agentMatrixPerHarness(all) : all;
+    const view = state.agentsView === 'here' ? 'here' : 'all';
+    const shown = agentMatrixView(all, view);
     const q = String(state.agentsFilter || '').trim().toLowerCase();
     m.matrix = {
       view, filter: state.agentsFilter || '', sortBy: state.agentsSort || null,
@@ -4422,6 +4437,9 @@ function prjComputersModel() {
     pending: sync.configured && Number.isInteger(sync.pending) ? sync.pending : null,
     syncConfigured: !!sync.configured,
     files: [repoCheckedFiles(data)],
+    // Agents setup (proposal (c)): per agent, this computer beside the others.
+    agentGrids: (data.tools || []).filter((t) => t && t.id).map((t) => agentByComputer(t, data, { machineWord: thisMachine() })),
+    travel: (data.tools || []).length ? NOT_TRAVEL_NOTICE : null,
   };
 }
 
@@ -10320,7 +10338,11 @@ function patchSetup(token, pressed = false) {
   if (setupReader && isCurrentReader(setupReader.epoch) && s1 && s1.data) {
     if (setupReader.kind === 'file') openSetupFileReader(setupReader.key, token, true);
     else if (setupReader.kind === 'computer') openSetupComputerReader(setupReader.key, token);
-    else refreshSetupToolReader(setupReader.key, token);
+    // The folder sheet follows the new reading in place (its notices may change).
+    else if (setupReader.kind === 'open') {
+      const c = openInAgentContent(s1.data, setupReader.key, { pro: isPro(), word: thisMachine() });
+      if (c) showSetupReader({ kind: 'open', key: setupReader.key }, c, token);
+    } else refreshSetupToolReader(setupReader.key, token);
   }
   if (state.connect && state.connect.epoch !== null && isCurrentReader(state.connect.epoch)) paintConnect(token);
 }
@@ -10369,7 +10391,7 @@ async function setupCopy(text, title, line) {
  */
 function openSetupToolReader(toolId, token, step = null, focusIn = false) {
   const s = setupFor();
-  const content = s && s.data ? toolReaderContent(s.data, toolId, { pro: isPro() }) : null;
+  const content = s && s.data ? toolReaderContent(s.data, toolId, { pro: isPro(), word: thisMachine() }) : null;
   if (!content) return;
   // v4.2 (audit bug 4): the row the reader returns focus to must be on screen
   // when it closes, or focus falls to <body> and the steps are lost behind a
@@ -10391,6 +10413,22 @@ function openSetupToolReader(toolId, token, step = null, focusIn = false) {
   }
 }
 
+
+/**
+ * "OPEN THIS PROJECT IN ‹AGENT›" — the folder sheet, in the reader (Agents
+ * setup, mockup (d)). Built from the reading on screen; its doors are the
+ * setup listener's (copy, reveal, use the other copy, set the folder).
+ */
+function openInAgentReader(toolId, token) {
+  const s = setupFor();
+  const content = s && s.data ? openInAgentContent(s.data, toolId, { pro: isPro(), word: thisMachine() }) : null;
+  if (!content) return;
+  showSetupReader({ kind: 'open', key: toolId }, content, token);
+  if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+    const h = document.getElementById('mem-setup-open-h');
+    if (h && typeof h.focus === 'function') h.focus();
+  }
+}
 
 /** Open one step-5 page in the reader and bind its buttons (the shared tail). */
 function showSetupReader(which, content, token) {
@@ -10640,9 +10678,19 @@ function bindSetup(root, token) {
       // v4.6.0 (owner P-2): the reader's "What to do next" for a harness that
       // has not saved from this computer — a first task that ends in a save.
       if (act === 'copy-first-task') {
-        await setupCopy(el.dataset.prompt || '', 'First task copied', 'Paste it into the agent in this project’s folder. It turns ready after its first save.');
+        await setupCopy(el.dataset.prompt || '', 'First message copied', 'Paste it into the agent in this project’s folder. It turns Ready after its first save.');
         return;
       }
+      // Agents setup: the exact folder to open, and the check prompt.
+      if (act === 'copy-path') {
+        await setupCopy(el.dataset.path || '', 'Folder copied', 'Open this folder in your agent — not a folder above it, and not another copy.');
+        return;
+      }
+      if (act === 'copy-check-prompt') {
+        await setupCopy(el.dataset.prompt || '', 'Check copied', 'Paste it as the first message: it should print this folder and this project’s line.');
+        return;
+      }
+      if (act === 'open-in-agent') { openInAgentReader(el.dataset.tool || '', token); return; }
       if (act === 'copy-marker') {
         await setupCopy(domain + '/' + project, 'Marker line copied',
           'Save it in a file named .curator-project at the root of the repository, then commit it.');
@@ -12529,7 +12577,7 @@ function wireProjects(token) {
     prjFocus('prj-tab-' + id);
   });
   wireSegmented(page, (id) => {
-    state.agentsView = id === 'harness' ? 'harness' : 'computer';
+    state.agentsView = id === 'here' ? 'here' : 'all';
     render(token);
     const b = document.querySelector('[data-kit-seg="' + state.agentsView + '"]');
     if (b && typeof b.focus === 'function') b.focus();
@@ -12543,6 +12591,8 @@ function wireProjects(token) {
       return;
     }
     if (s === 'kit:brief') { openBriefReader(token); return; }
+    // The instructions card's files open in the file reader.
+    if (s.startsWith('file:')) { openSetupFileReader(s.slice(5), token).catch((err) => reportAsyncMountFailure(token, err)); return; }
     if (s === 'kit:documents' || s === 'kit:knowledge') {
       const what = s.slice(4);
       state.kitOpen = state.kitOpen === what ? null : what;
@@ -12595,6 +12645,10 @@ function wireProjects(token) {
     if (!b || !page.contains(b)) return;
     const act = b.getAttribute('data-prj-act');
     if (act === 'connect') { openConnectFlow(token); return; }
+    // Agents setup: a checklist's "Set it up for me" opens the ONE connect
+    // flow at that agent (the install-with-preview flow; nothing is written
+    // before its Apply).
+    if (act === 'connect-tool') { openConnectFlow(token, b.getAttribute('data-tool') || ''); return; }
     if (act === 'pro-on') { setPro(true); return; }
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
     if (act === 'copy-continue') { copyContinuePrompt(); return; }
@@ -12632,10 +12686,11 @@ function wireProjects(token) {
 // Nothing is written without a press; the install writes only after Apply on
 // a preview of the exact change, exactly as Settings › MCP bridge does.
 
-function openConnectFlow(token) {
+function openConnectFlow(token, toolId = '') {
   state.connect = { step: 'pick', tool: null, status: null, plan: null, results: null, busy: null, error: null, epoch: null };
   if (!setupFor()) maybeLoadSetup(token);
   paintConnect(token);
+  if (toolId && toolId !== CUSTOM_TOOL_VALUE) connectChoose(toolId, token).catch((err) => reportAsyncMountFailure(token, err));
 }
 
 const GUIDE_CHIP = { done: 'ready', fix: 'needs-you', todo: 'needs-you', wait: 'needs-you', cant: 'unknown', optional: 'unknown', skip: 'off' };
@@ -12646,7 +12701,7 @@ function connectModel() {
   const data = s && s.data;
   const m = { step: c.step, chosen: null };
   if (c.step === 'pick') {
-    const rows = data ? harnessRows(data) : [];
+    const rows = data ? harnessRows(data, { machineWord: thisMachine() }) : [];
     m.harnesses = rows.map((r) => ({ id: r.id, label: r.label, kind: r.kind,
       meta: r.kind === 'ready' ? 'Connected here and ready' : r.meta || 'On this project’s list' }));
     for (const a of (data && data.addable) || []) {
