@@ -1100,7 +1100,7 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
     ok(puts.length === 1 && puts[0].includes('cursor'), '...it is added when the user goes ahead', JSON.stringify(puts));
   }
   const dm = readFileSync(join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
-  ok(/id="dm-proj-connect">Connect an agent<\/button>/.test(dm) && /requestProject\(f\.slug, f\.project, \{ connect: true \}\)/.test(dm) && !/Copy marker line|Copy agent instructions/.test(lift(dm, 'renderProjectCreated')),
+  ok(/id="dm-proj-connect">Connect an agent harness<\/button>/.test(dm) && /requestProject\(f\.slug, f\.project, \{ connect: true \}\)/.test(dm) && !/Copy marker line|Copy agent instructions/.test(lift(dm, 'renderProjectCreated')),
     'Domains\' post-create card opens the ONE flow (no pastes of its own)');
   const st = readFileSync(join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
   ok(/requestProject\(null, null, \{ connect: true \}\); navigate\('memory'\)/.test(st), 'Settings › MCP bridge\'s notice opens the ONE flow');
@@ -1140,8 +1140,10 @@ section('§18 should-fix — one source per figure; the Simple note reader');
   // exists: ✓)' (checklistHtml's prj-step-num). Re-pointed at the steps
   // rail: the project's step is done, the three left are numbered, in words.
   const cl = P.stepsGlance({ pro: false, steps: M.connectChecklist({ harnessRows: [], setup: { tools: [] } }) });
-  ok(/Three steps/.test(words(cl)) && [...cl.matchAll(/data-step-state="([a-z-]+)"/g)].map((x) => x[1]).join() === 'done,todo,todo,todo'
-    && [...cl.matchAll(/kit-steps-num" aria-hidden="true">([^<]+)</g)].map((x) => x[1]).length === 3, '"Three steps": the project already exists (done), three left, each numbered');
+  // 6.1 final: the rail draws the THREE steps that remain (1–3 of 3), as its
+  // eyebrow says; the project's own ✓ is not a step left.
+  ok(/Three steps/.test(words(cl)) && [...cl.matchAll(/data-step-state="([a-z-]+)"/g)].map((x) => x[1]).join() === 'todo,todo,todo'
+    && [...cl.matchAll(/kit-steps-num" aria-hidden="true">([^<]+)</g)].map((x) => x[1]).join() === '1,2,3', '"Three steps": three left, numbered 1–3 (the project already exists)');
 }
 
 section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, driven');
@@ -1243,7 +1245,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
       'item 1: a SAVED folder\'s re-check is pressed (the field and the old error went only on blur)', JSON.stringify(reloads));
     // …and loadSetup carries `pressed` to its two paints.
     const paints = [];
-    const l = liftRun(['loadSetup'], { state: { activeDomain: 'a', activeProject: 'p' }, setupFor: () => ({ data: {} }), keyOf: (a, b) => a + '/' + b,
+    const l = liftRun(['loadSetup'], { state: { activeDomain: 'a', activeProject: 'p' }, setupFor: () => ({ data: {} }), setupKept: new Map(), keyOf: (a, b) => a + '/' + b,
       setupSeq: 0, setupInFlight: null, isCurrentMount: () => true, patchSetup: (t, pressed) => paints.push(pressed),
       fetch: async () => ({ ok: true, json: async () => ({ ok: true }) }), failText: () => '', plainError: () => '' });
     await l.loadSetup('a', 'p', 1, true);
@@ -1427,7 +1429,7 @@ section('§19b re-audit 2 item 2 — "+ New project" with no domain lands IN the
   // Item 8: the leftover words.
   const mv = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   ok(!/marked read first|plan them under Documents at start/.test(mv.replace(/^\s*(\/\/|\*).*$/gm, '')), 'item 8: no on-screen "marked read first" / "plan them under Documents at start" (Always read / When needed / Hidden)');
-  ok(!/“\+ Add an agent harness” brings it back/.test(mv) && /“\+ Connect an agent” brings it back/.test(mv), 'item 8: the Remove toast names the control both modes draw, "+ Connect an agent"');
+  ok(!/“\+ Add an agent harness” brings it back/.test(mv) && /“Connect an agent harness” brings it back/.test(mv), 'item 8: the Remove toast names the control both modes draw, "Connect an agent harness" (6.1, P6-D0)');
   ok(!/said\.push\(HARNESS_LABEL/.test(mv), 'item 8: Simple\'s Starting kit says no "harness" in its settings line');
   ok(!/Project context and the bridge/.test(readFileSync(join(ROOT, 'src/public/next/views/onboarding.js'), 'utf8')), 'item 8: first-run says "Projects", not "Project context"');
   const mx = P.matrixTable({ rows: [{ id: 'r', tool: 'x', harness: 'Antigravity', computer: 'this Mac', kind: 'needs-you', connected: 'yes', skills: 'no', instructions: 'no', hooks: 'no', lastSave: null, saves7: 1, here: true }] });
@@ -1763,6 +1765,11 @@ section('§R3 relayModel — lanes per computer, the newest save on the line, pa
   ok(byAt[1].outside === true && /saved as “antigravity”/.test(byAt[1].note || ''), 'an older save under another name is drawn OFF the line, with what it was saved as', JSON.stringify(byAt[1]));
   ok(!byAt[2].outside && w.outside === 1, 'an own-name save stays on the line; one save is outside', w.outside);
   ok(w.newest.wrongScope === true && w.newest.scope === 'main', '…and the newest\'s wrong name is still recorded (its needs-you row says so)');
+  // 6.1 final (amber is needs-you ONLY, P6-V6): a save under another name that
+  // its harness has since FOLLOWED with an own-name save needs nothing now —
+  // it stays on the line, no amber.
+  const healed = M.relayModel(mk([sv(1, 'mac-a', 'claude-code', 'Claude Code'), sv(3, 'mac-a', 'antigravity', 'Antigravity'), sv(6, 'mac-a', 'antigravity', 'Antigravity', 'main', true)]), o);
+  ok(healed.outside === 0 && healed.saves.every((s) => !s.outside), 'an OLD wrong-name save, since followed by an own-name save of that harness, is on the line (no amber)', JSON.stringify(healed.saves));
   // partial and the window
   const p = M.relayModel(mk([sv(2, 'mac-a', 'claude-code', 'Claude Code')], { partial: true }), o);
   ok(p.partial === true && /at least/i.test(words(VZ.relay({ label: 'x', lanes: p.lanes, saves: p.saves, now: p.now, from: p.from, ticks: p.ticks, next: p.next, partial: p.partial }))), 'a partial read is drawn as "at least"');
@@ -1979,6 +1986,26 @@ section('§R8 the drawers — one per harness, the instructions, the reading bud
   ok(fx.length === 0, 'never-hide over every harness drawer of the 17 real payloads', fx.slice(0, 8).join('\n'));
   const ins = instructionsDrawerOf();
   ok(ins.title === 'This project’s instructions' && ins.returnFocusTo === 'prj-agents-instructions' && /data-setup-act="copy-block"/.test(D.drawerMarkup(ins)), 'the instructions drawer: Copy the instructions, focus back to its row');
+}
+
+section('§R9 a return to Projects paints the kept setup reading, and checks again at once (e2e-navigation G3/G4)');
+{
+  const kept = new Map([['d/p', { tools: [{ id: 'claude-code' }] }]]);
+  const env = { state: { activeDomain: 'd', activeProject: 'p', setup: null }, setupKept: kept, keyOf: (a, b) => a + '/' + b };
+  const f = liftMem(['setupFor'], env);
+  const s1 = f.setupFor();
+  ok(!!s1 && s1.kept === true && s1.loading === false && s1.data === kept.get('d/p'), 'a fresh visit with no reading yet paints the KEPT reading (marked kept)', JSON.stringify(s1));
+  env.state = { activeDomain: 'd', activeProject: 'other', setup: null };
+  ok(f.setupFor() === null, 'CONTROL: another project has no kept reading — nothing is borrowed');
+  // maybeLoadSetup: a kept reading is checked again at once; a live one is not.
+  const calls = [];
+  const e2 = { state: { activeDomain: 'd', activeProject: 'p', projectRead: {} }, keyOf: (a, b) => a + '/' + b, setupInFlight: null,
+    loadSetup: () => { calls.push(1); return Promise.resolve(); }, reportAsyncMountFailure: () => {} };
+  e2.setupFor = () => ({ data: {}, kept: true });
+  liftMem(['maybeLoadSetup'], e2).maybeLoadSetup(1);
+  e2.setupFor = () => ({ data: {} });
+  liftMem(['maybeLoadSetup'], e2).maybeLoadSetup(1);
+  ok(calls.length === 1, 'a KEPT reading is checked again at once; a live one is not re-asked', calls.length);
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-projects-page: ' + pass + ' passed, ' + fail + ' failed');

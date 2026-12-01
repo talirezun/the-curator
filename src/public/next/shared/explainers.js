@@ -176,7 +176,7 @@ const E = {
     lead: 'Each agent harness on each computer, by four checks. Another computer shows only what a save there proves.',
     visual: {
       type: 'table',
-      caption: 'How each part reaches another computer (Pro: the Computers tab)',
+      caption: 'How each part reaches another computer (the Agent harnesses tab’s Record)',
       head: ['', 'What', 'Travels by'],
       rows: [
         ['Computers', 'handoffs, the brief', 'Sync now'],

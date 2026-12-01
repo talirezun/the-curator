@@ -10534,8 +10534,18 @@ function planPreviewKey(p) {
 
 function setupFor() {
   const s = state.setup;
-  return s && s.domain === state.activeDomain && s.project === state.activeProject ? s : null;
+  if (s && s.domain === state.activeDomain && s.project === state.activeProject) return s;
+  // Release 6.1: a RETURN to Projects paints the last reading this page had
+  // for this project (the needs-you band, the grid and the rows all draw from
+  // it), marked `kept` so it is checked again at once — the same
+  // stale-while-revalidate the capture and the index already do.
+  const k = state.activeDomain && state.activeProject ? setupKept.get(keyOf(state.activeDomain, state.activeProject)) : null;
+  if (!k) return null;
+  state.setup = { domain: state.activeDomain, project: state.activeProject, data: k, error: null, loading: false, kept: true };
+  return state.setup;
 }
+/** The last good setup reading per project, kept across visits (module scope). */
+const setupKept = new Map();
 
 
 /** Ask once per project open (and on "Re-check", with `force`). */
@@ -10544,7 +10554,7 @@ function maybeLoadSetup(token, force = false, pressed = false) {
   const project = state.activeProject;
   if (!domain || !project || !state.projectRead) return;
   const cur = setupFor();
-  if (cur && !force) return;
+  if (cur && !force && !cur.kept) return;
   const key = keyOf(domain, project);
   if (setupInFlight === key && !force) return;
   loadSetup(domain, project, token, pressed).catch((err) => reportAsyncMountFailure(token, err));
@@ -10584,6 +10594,7 @@ async function loadSetup(domain, project, token, pressed = false) {
   if (state.activeDomain !== domain || state.activeProject !== project) return;
   // A failed RE-check keeps the last good reading, with the error beside it.
   state.setup = { domain, project, data: next.data || (prev && prev.data) || null, error: next.error, loading: false };
+  if (next.data) setupKept.set(key, next.data);
   patchSetup(token, pressed);
 }
 
@@ -10734,6 +10745,15 @@ function openInAgentReader(toolId, token) {
 
 /** Open one step-5 page in the reader and bind its buttons (the shared tail). */
 function showSetupReader(which, content, token) {
+  // Release 6.1: a reader opened FROM a page drawer (Show the file, a
+  // computer) replaces the drawer and the press that opened it; closing it
+  // returns focus to the row the drawer belonged to (never body).
+  if (content && !content.returnFocusTo && prjDrawerOpen && isCurrentReader(prjDrawerOpen.epoch)) {
+    const back = prjDrawerOpen.kind === 'harness' ? 'mem-setup-tool-' + prjDrawerOpen.key
+      : prjDrawerOpen.kind === 'instructions' ? 'prj-agents-instructions'
+        : prjDrawerOpen.kind === 'budget' ? 'prj-kit-budget' : null;
+    if (back) content = { ...content, returnFocusTo: back };
+  }
   const epoch = openReader(content, token);
   setupReader = { ...which, epoch };
   if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
@@ -10856,7 +10876,7 @@ async function removeSetupTool(toolId, token) {
   if (!ok || !isCurrentMount(token)) return;
   if (setupReader && setupReader.kind === 'tool' && setupReader.key === toolId && isCurrentReader(setupReader.epoch)) closeReader();
   showToast({ key: 'setup-tools', tone: 'success', title: 'Removed ' + (t.label || t.id) + ' from this computer’s list',
-    lines: ['Setup no longer checks it here. Nothing was uninstalled; “+ Connect an agent” brings it back.'] });
+    lines: ['Setup no longer checks it here. Nothing was uninstalled; “Connect an agent harness” brings it back.'] });
   await reloadSetupThenOpen(null, token);
   const add = typeof document !== 'undefined' ? document.getElementById('mem-setup-add') : null;
   if (add && typeof add.focus === 'function') { try { add.focus({ preventScroll: true }); } catch { add.focus(); } }

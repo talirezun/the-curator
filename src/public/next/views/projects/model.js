@@ -607,13 +607,13 @@ export function connectChecklist(o) {
   const told = tools.some((t) => toolParts(t).block.state === 'ok');
   return [
     { key: 'create', title: 'Create the project', line: '', done: true, pre: true },
-    { key: 'connect', title: 'Connect an agent',
+    { key: 'connect', title: 'Connect an agent harness',
       line: 'Pick Claude Code, Cursor, Codex… The Curator sets it up for you where it can; otherwise it shows exactly what to paste.',
       done: connected, action: connected ? null : { label: 'Connect', attrs: { 'data-prj-act': 'connect' }, primary: true } },
     { key: 'tell', title: 'Tell it about this project',
       line: 'One paste into your project’s instruction file.',
       done: told, action: told ? null : { label: 'Copy agent instructions', attrs: { 'data-setup-act': 'copy-block' } } },
-    { key: 'save', title: 'Open your agent and say “save where we are”',
+    { key: 'save', title: 'Open your agent harness and say “save where we are”',
       line: 'The first note appears here.', done: false },
   ];
 }
@@ -1335,9 +1335,16 @@ export function relayModel(relay, o = {}) {
     lanes.push({ id, name: String(nameOf(s.machine) || s.machine) });
   }
   const newest = list[0];
+  // Amber is needs-you ONLY (P6-V6): a save under another name is drawn off
+  // the line only while it is still that harness's NEWEST save (the Saved
+  // check's own judgement, the one the needs-you band says). An older one,
+  // since followed by a save under its own name, needs nothing: it sits on
+  // the line like any other save.
+  const newestOfTool = new Map();
+  for (const s of list) if (isStr(s.tool) && !newestOfTool.has(s.tool)) newestOfTool.set(s.tool, s);
   const saves = list.slice().reverse().map((s) => {
     const name = isStr(s.label) ? s.label : (isStr(s.tool) ? s.tool : 'An agent harness');
-    const outside = s.wrongScope === true && s !== newest;
+    const outside = s.wrongScope === true && s !== newest && newestOfTool.get(s.tool) === s;
     return {
       lane: laneId(s),
       at: s.ms,

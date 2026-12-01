@@ -2045,7 +2045,7 @@ function removeSection(t) {
   const label = t.label || t.id;
   if (r.ok) {
     return '<section class="mem-setup-ev"><h3 class="mem-setup-ev-h">On this computer’s list</h3>'
-      + '<p class="mem-setup-ev-p">' + escapeHtml('You added ' + label + ' here. Removing it only stops Setup checking it on this computer — nothing is uninstalled, and “+ Connect an agent” brings it back.') + '</p>'
+      + '<p class="mem-setup-ev-p">' + escapeHtml('You added ' + label + ' here. Removing it only stops Setup checking it on this computer — nothing is uninstalled, and “Connect an agent harness” brings it back.') + '</p>'
       + '<span class="mem-k-doors">' + btnG('remove-tool', 'Remove from this list', ' data-tool="' + escapeHtml(t.id) + '"') + '</span></section>';
   }
   if (t.userAdded !== true) return '';

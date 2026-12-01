@@ -5247,7 +5247,7 @@ function renderProjectCreated(f) {
       // NO PRIMARY: nothing here commits anything (two navigations, one
       // dismissal) — the v3.62.0 rule this card has always kept.
       '<div class="dm-lc-actions">' +
-        '<button class="btn btn-secondary btn-xs" id="dm-proj-connect">Connect an agent</button>' +
+        '<button class="btn btn-secondary btn-xs" id="dm-proj-connect">Connect an agent harness</button>' +
         '<button class="btn btn-ghost btn-xs" id="dm-proj-open-memory">' +
           'Open in Projects</button>' +
         '<button class="btn btn-ghost btn-xs" id="dm-proj-cancel">Done</button>' +

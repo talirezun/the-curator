@@ -218,7 +218,9 @@ export function relayGlance(m) {
 export function stepsGlance(m) {
   return glanceBand({
     eyebrow: { label: 'Three steps, then your agent harness remembers' },
-    visual: stepsRail({ label: 'Connect an agent harness', steps: (m.steps || []).map((s) => ({ label: s.title, state: s.done ? 'done' : 'todo' })) }),
+    // The project already exists (the checklist's ✓ "pre" item): the rail
+    // draws the three steps that remain, as the eyebrow says.
+    visual: stepsRail({ label: 'Connect an agent harness', steps: (m.steps || []).filter((s) => !s.pre).map((s) => ({ label: s.title, state: s.done ? 'done' : 'todo' })) }),
     aside: m.who && m.who.length ? { label: 'Who resumes from it · this ' + (m.machineWord || 'computer'), items: m.who } : undefined,
     figures: m.pro ? (m.figures || []) : [],
   });
