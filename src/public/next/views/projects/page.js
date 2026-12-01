@@ -53,12 +53,13 @@ import { CHECK_AGAIN, SYNC_NOW } from '../../shared/verbs.js';
 import { wsDeleteLabel } from '../ws-delete.js';
 import { checklist } from '../../shared/checklist.js';
 import { HOOKS_INFO } from '../setup-step.js';
-import { pageBands, glanceBand, needsBand, recordBand, quietLine } from '../../shared/bands.js';
+import { pageBands, glanceBand, needsBand, recordBand, quietLine, primaryCount } from '../../shared/bands.js';
 import { relay, readinessGrid, stackBar, stepsRail } from '../../shared/viz.js';
 import { marker } from '../../shared/status.js';
 import { count } from '../../shared/labels.js';
 import { button, linkButton, infoTip } from '../../shared/button.js';
 import { renderFoldRows, renderFoldRow } from '../../shared/section.js';
+import { drawerSection, drawerFacts } from '../../shared/drawer.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -104,7 +105,7 @@ const notices = (list) => (Array.isArray(list) ? list : []).map((n) => notice(n)
 const card = (inner, label, id) => '<section class="prj-card"' + (id ? ' id="' + esc(id) + '"' : '') + (label ? ' aria-label="' + esc(label) + '"' : '') + '>' + inner + '</section>';
 const btn = (label, attrs, kind, id) => button({ kind: kind || 'secondary', size: 'sm', label, attrs, id });
 /** A section's eyebrow: small caps name, an optional count, ⓘ, and an aside. */
-const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-row"><h2 class="prj-eyebrow"' + (o.id ? ' id="' + esc(o.id) + '" tabindex="-1"' : '') + '>'
+const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-bar"><h2 class="prj-eyebrow"' + (o.id ? ' id="' + esc(o.id) + '" tabindex="-1"' : '') + '>'
   + esc(label) + (Number.isInteger(o.count) ? ' ' + count(o.count) : '') + '</h2>' + (o.info || '')
   + (o.aside ? '<span class="prj-eyebrow-aside">' + o.aside + '</span>' : '') + '</div>';
 
@@ -129,6 +130,14 @@ export function renderProjectsPage(m) {
     countHtml: Number.isInteger(c.harnessNeeds) && c.harnessNeeds > 0 ? count(c.harnessNeeds, { need: true }) : undefined,
   }));
   const strip = tabs({ id: TABS_ID, label: 'Project', items, active: m.tab, pro });
+  // While anything needs you, an embedded flow's primary steps down; with
+  // nothing needing you, the FIRST open flow's primary is the page's one and
+  // the header's Connect steps down (one primary per view).
+  const panel0 = String(m.panelHtml || '');
+  const rec0 = m.record ? String(m.record.bodyHtml || '') : '';
+  const flowPrimary = primaryCount(panel0) + primaryCount(rec0) > 0;
+  const panelHtml = needs.length ? stepDownPrimaries(panel0) : stepDownPrimaries(panel0, 1);
+  const recordHtml = needs.length || primaryCount(panel0) > 0 ? stepDownPrimaries(rec0) : stepDownPrimaries(rec0, 1);
   const proHint = pro ? '' : '<span>' + esc(MORE_IN_PRO_LINE) + '</span> '
     + linkButton({ label: 'Turn on Pro', attrs: { 'data-prj-act': 'pro-on' } });
   return '<div class="prj-page" data-prj-mode="' + (pro ? 'pro' : 'simple') + '">' + pageBands({
@@ -137,16 +146,41 @@ export function renderProjectsPage(m) {
     title: String(m.title || 'Project'),
     info: infoTip({ id: 'prj-page-info', key: 'context.page' }),
     sentence: m.sentence || '',
-    actions: button({ kind: needs.length ? 'secondary' : 'primary', label: CONNECT_LABEL, icon: 'plus', id: 'prj-connect', attrs: { 'data-prj-act': 'connect' } }),
+    actions: button({ kind: needs.length || flowPrimary ? 'secondary' : 'primary', label: CONNECT_LABEL, icon: 'plus', id: 'prj-connect', attrs: { 'data-prj-act': 'connect' } }),
     more: m.menuHtml || '',
     glance: m.glanceHtml || '',
     needs: needsHtml(needs),
     tabs: strip,
-    content: '<div class="prj-panel"' + tabPanelAttrs(TABS_ID, m.tab) + ' data-prj-panel="' + esc(m.tab) + '">' + (m.panelHtml || '') + '</div>',
+    content: '<div class="prj-panel"' + tabPanelAttrs(TABS_ID, m.tab) + ' data-prj-panel="' + esc(m.tab) + '">' + panelHtml + '</div>',
     record: m.record ? recordBand({ key: 'prj-record', label: m.record.label, meta: m.record.meta, count: m.record.count,
-      bodyHtml: m.record.bodyHtml || '', userOpened: m.record.open === true }) : '',
+      bodyHtml: recordHtml, userOpened: m.record.open === true }) : '',
     quiet: m.quietPath ? quietLine({ path: m.quietPath, kind: 'markdown', proHint }) : '',
   }) + '</div>';
+}
+
+/**
+ * THE NEEDS-YOU FIX WINS THE PRIMARY (kit v2, P6-V8) — also over an EMBEDDED
+ * FLOW. Today's editors reused on the page (the brief editor's Save, the
+ * documents' add doors, a confirm…) carry their own `btn-primary`; while a
+ * needs-you item is on the page, each steps down to secondary, so the band's
+ * first fix stays the page's ONE primary (shared/bands.js pageBands refuses
+ * the page otherwise — found by e2e-projects: Edit on the Brief row threw and
+ * the editor never opened while anything needed you). Only the face changes;
+ * ids, data attributes and handlers are untouched. With NOTHING needing you,
+ * an open flow's primary (Save brief) is the page's one primary and the
+ * header's Connect steps down — the same crash otherwise (two primaries).
+ * `keep` leaves the first N primaries as they are.
+ */
+export function stepDownPrimaries(html, keep = 0) {
+  let left = Number.isInteger(keep) && keep > 0 ? keep : 0;
+  const swap = (q) => (m, head, cls) => {
+    if (!/\bbtn-primary\b/.test(cls)) return m;
+    if (left > 0) { left--; return m; }
+    return head + cls.replace(/\bbtn-primary\b/g, 'btn-secondary') + q;
+  };
+  return String(html || '')
+    .replace(/(\bclass\s*=\s*")([^"]*)"/g, swap('"'))
+    .replace(/(\bclass\s*=\s*')([^']*)'/g, swap("'"));
 }
 
 /** The needs-you band: the FIRST fix is the page's one primary. */
@@ -239,24 +273,24 @@ export function nowPanel(m) {
   if (n) {
     out.push(eyebrow('The latest note', {
       id: 'prj-now-h',
-      info: infoTip({ id: 'prj-note-info', key: 'context.memory' }),
+      info: infoTip({ id: 'prj-latest-info', key: 'context.memory' }),
       aside: '<span class="prj-by">' + esc(n.by || '') + '</span>'
         + btn('Copy “continue” prompt', { 'data-prj-act': 'copy-continue' }, 'secondary', 'prj-copy-continue')
         + btn('Open', { 'data-prj-act': 'open-note', 'aria-label': 'Open the latest note' }, 'secondary', n.targetId),
     }));
     const more = Array.isArray(n.more) ? n.more : [];
-    const body = n.waitHtml ? '<div class="prj-note-wait">' + n.waitHtml + '</div>'
-      : '<div class="prj-note-cols' + (n.sideHtml ? '' : ' is-one') + '">'
-        + '<div class="prj-note-col">' + (n.leadHtml || '') + (n.mainHtml || '') + '</div>'
-        + (n.sideHtml ? '<div class="prj-note-col">' + n.sideHtml + '</div>' : '') + '</div>';
-    const foot = '<footer class="prj-note-foot">'
-      + (more.length ? renderFoldRows(renderFoldRow({ key: 'prj-note-more', open: m.moreOpen === true,
+    const body = n.waitHtml ? '<div class="prj-latest-wait">' + n.waitHtml + '</div>'
+      : '<div class="prj-latest-cols' + (n.sideHtml ? '' : ' is-one') + '">'
+        + '<div class="prj-latest-col">' + (n.leadHtml || '') + (n.mainHtml || '') + '</div>'
+        + (n.sideHtml ? '<div class="prj-latest-col">' + n.sideHtml + '</div>' : '') + '</div>';
+    const foot = '<footer class="prj-latest-foot">'
+      + (more.length ? renderFoldRows(renderFoldRow({ key: 'prj-latest-more', open: m.moreOpen === true,
         label: fmtCount(more.length) + ' more part' + (more.length === 1 ? '' : 's') + ': ' + more.map((x) => x.heading).join(' · '),
-        bodyHtml: more.map((x) => '<section class="prj-note-part"><h4 class="prj-note-h">' + esc(x.heading) + '</h4>' + x.html + '</section>').join('') })) : '')
-      + '<p class="prj-note-facts">' + esc(n.size || '')
+        bodyHtml: more.map((x) => '<section class="prj-latest-part"><h4 class="prj-latest-h">' + esc(x.heading) + '</h4>' + x.html + '</section>').join('') })) : '')
+      + '<p class="prj-latest-facts">' + esc(n.size || '')
       + (n.deleteScope ? ' ' + button({ kind: 'destructive', size: 'sm', label: wsDeleteLabel(n.deleteScope).replace(/…$/, ''), asks: true, attrs: { 'data-ws-delete': n.deleteScope } }) : '')
       + '</p></footer>';
-    out.push(card('<article class="prj-note">' + (n.title ? '<h3 class="prj-note-title">' + esc(n.title) + '</h3>' : '') + body + '</article>' + foot, 'The latest note'));
+    out.push(card('<article class="prj-latest">' + (n.title ? '<h3 class="prj-latest-title">' + esc(n.title) + '</h3>' : '') + body + '</article>' + foot, 'The latest note'));
     // e2e M7 (v4.3.0): the confirm card sits AT the press, under the note.
     out.push(flow(m.deleteHtml, 'deleteHtml'));
   } else {
@@ -406,27 +440,21 @@ export function harnessDrawerBody(m) {
   const base = { id: c.cardId, title: 'Three things and one save · this ' + (m.word || 'computer'), status: marker(c.kind, m.kindWord ? { word: m.kindWord } : undefined), reason: c.reason };
   out.push(c.ready && c.ticks ? checklist({ ...base, ticks: c.ticks, action: c.foldAction }) : checklist({ ...base, items: c.items }));
   out.push('<div class="prj-drawer-links">' + linkButton({ label: 'Open this project in ' + m.openIn.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': m.openIn.tool } }) + '</div>');
-  out.push('<section class="kit-drawer-sec" aria-label="On your other computers"><h3 class="kit-drawer-eyebrow">On your other computers</h3>'
-    + (m.others && m.others.length
-      ? '<ul class="prj-drawer-list">' + m.others.map((o) => '<li><strong>' + esc(o.name) + '</strong> — ' + esc(o.line) + '</li>').join('') + '</ul>'
-      : '<p class="prj-sub">' + esc('No save from another computer yet. On each one it needs the same three things and one save.') + '</p>')
-    + '<p class="prj-sub">' + esc('The Curator reads set-up on this computer only; about another computer it knows what a save from there proves.') + '</p></section>');
-  if (m.facts && m.facts.length) {
-    out.push('<section class="kit-drawer-sec" aria-label="Facts"><h3 class="kit-drawer-eyebrow">Facts</h3><dl class="kit-drawer-facts">'
-      + m.facts.map((f) => '<dt>' + esc(f.k) + '</dt><dd>' + esc(f.v) + '</dd>').join('') + '</dl></section>');
-  }
+  out.push(drawerSection({ label: 'On your other computers', body: (m.others && m.others.length
+    ? '<ul class="prj-drawer-list">' + m.others.map((o) => '<li><strong>' + esc(o.name) + '</strong> — ' + esc(o.line) + '</li>').join('') + '</ul>'
+    : '<p class="prj-sub">' + esc('No save from another computer yet. On each one it needs the same three things and one save.') + '</p>')
+    + '<p class="prj-sub">' + esc('The Curator reads set-up on this computer only; about another computer it knows what a save from there proves.') + '</p>' }));
+  if (m.facts && m.facts.length) out.push(drawerSection({ label: 'Facts', body: drawerFacts(m.facts) }));
   return out.join('');
 }
 
 /** The project's instructions card — the instructions drawer's body (both modes). */
 export function instructionsCardHtml(ic) {
-  return '<section class="kit-drawer-sec" aria-label="' + esc(ic.title) + '" id="prj-agents-instructions-card">'
-    + '<p class="prj-sub">' + esc(ic.line) + '</p>'
+  return drawerSection({ label: ic.title, eyebrow: false, id: 'prj-agents-instructions-card', body: '<p class="prj-sub">' + esc(ic.line) + '</p>'
     + (ic.rows && ic.rows.length ? '<div class="prj-list prj-card">' + ic.rows.map((r) => row({
       id: r.id, icon: 'markdown', title: r.name, meta: r.meta, status: marker(r.kind in KIND_TEXT ? r.kind : 'unknown'), opens: true,
     })).join('') + '</div>' : '')
-    + '<div class="prj-actions">' + (ic.actions || []).map((a) => btn(a.label, a.attrs)).join('') + '</div>'
-    + '</section>';
+    + '<div class="prj-actions">' + (ic.actions || []).map((a) => btn(a.label, a.attrs)).join('') + '</div>' });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -584,8 +612,8 @@ export function connectFlowHtml(m) {
     body = '<h3 class="prj-h" id="prj-connect-h" tabindex="-1">' + esc(name) + '</h3>'
       + (m.outcome ? notice(m.outcome) : '')
       + (m.complete ? notice({ tone: 'info', title: name + ' is set up for this project.', line: 'Open it and say “save where we are” — the note appears on the Now tab.' }) : '')
-      + (m.computerHtml ? '<section class="prj-flow-part" aria-label="On this computer"><h3 class="kit-drawer-eyebrow">On this computer</h3>' + m.computerHtml + '</section>' : '')
-      + (m.projectHtml ? '<section class="prj-flow-part" aria-label="For this project"><h3 class="kit-drawer-eyebrow">For this project</h3>' + m.projectHtml + '</section>' : '')
+      + (m.computerHtml ? drawerSection({ label: 'On this computer', body: m.computerHtml }) : '')
+      + (m.projectHtml ? drawerSection({ label: 'For this project', body: m.projectHtml }) : '')
       + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: 'Done', attrs: { 'data-prj-connect': 'done' } })
       + btn('Pick another agent harness', { 'data-prj-connect': 'back' }) + '</div>';
   }

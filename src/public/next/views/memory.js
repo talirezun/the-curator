@@ -4167,7 +4167,7 @@ function prjNowModel(read) {
     hasSave: scopes.length > 0,
     error: state.detailError && !nd ? state.detailError : null,
     deleteHtml,
-    moreOpen: state.prjFolds && state.prjFolds['prj-note-more'] === true,
+    moreOpen: state.prjFolds && state.prjFolds['prj-latest-more'] === true,
   };
   if (!m.hasSave) {
     const s = setupFor();
@@ -4181,7 +4181,7 @@ function prjNowModel(read) {
   const computer = nd && nd.machineIsThisMachine === true ? 'this ' + thisMachine()
     : newest && newest.machine ? prjMachineName(newest.machine) : '';
   const parts = cur ? noteSections(split.body) : null;
-  const md = (list) => (list || []).map((x) => (x.heading ? '<h4 class="prj-note-h">' + escapeHtml(x.heading) + '</h4>' : '') + renderMarkdown(x.body)).join('');
+  const md = (list) => (list || []).map((x) => (x.heading ? '<h4 class="prj-latest-h">' + escapeHtml(x.heading) + '</h4>' : '') + renderMarkdown(x.body)).join('');
   m.note = {
     title: (split && split.headline) || (newest && newest.headline) || (newest && newest.scope) || 'Handoff',
     by: [who, computer, formatAge(eff.seconds)].filter(Boolean).join(' · '),
@@ -12960,7 +12960,7 @@ function wireProjects(token) {
 
   // Release 6.1: the Record band and the note's "more parts" stay as the
   // user left them across a repaint (closed until the user opens them).
-  page.querySelectorAll('details[data-fold-key="prj-record"], details[data-fold-key="prj-note-more"]').forEach((el) => {
+  page.querySelectorAll('details[data-fold-key="prj-record"], details[data-fold-key="prj-latest-more"]').forEach((el) => {
     const key = el.getAttribute('data-fold-key');
     el.__prjWas = !!el.open;
     el.addEventListener('toggle', () => {

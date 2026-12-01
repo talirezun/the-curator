@@ -90,6 +90,28 @@ export function drawerContent(o) {
   };
 }
 
+/**
+ * A SECTION of a drawer's body (release 6.1): its small-caps eyebrow and the
+ * caller's kit markup under it. `body` is TRUSTED (composed from kit parts);
+ * the label is text. `id` is optional (an anchor for focus).
+ */
+export function drawerSection(o) {
+  const opts = o || {};
+  const label = str(opts.label);
+  if (!label) throw new Error('drawer: a section needs a label');
+  const id = typeof opts.id === 'string' && ID_RE.test(opts.id) ? ' id="' + opts.id + '"' : '';
+  return '<section class="kit-drawer-sec" aria-label="' + escapeHtml(label) + '"' + id + '>' +
+    (opts.eyebrow === false ? '' : '<h3 class="kit-drawer-eyebrow">' + escapeHtml(label) + '</h3>') +
+    (typeof opts.body === 'string' ? opts.body : '') + '</section>';
+}
+
+/** A drawer's facts: [{ k, v }] as a definition list (text only, escaped). */
+export function drawerFacts(list) {
+  const facts = (Array.isArray(list) ? list : []).filter((f) => f && str(String(f.k == null ? '' : f.k)));
+  if (!facts.length) return '';
+  return '<dl class="kit-drawer-facts">' + facts.map((f) => '<dt>' + escapeHtml(f.k) + '</dt><dd>' + escapeHtml(f.v) + '</dd>').join('') + '</dl>';
+}
+
 /** The markup app.js draws for a drawer payload (pure, so a suite can render it). */
 export function drawerMarkup(p) {
   const d = p && p.drawer;

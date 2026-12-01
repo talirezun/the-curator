@@ -247,32 +247,40 @@
 
 /* ── Release 6.1 — "Your agents' brain" on kit v2 (layout only) ─────────── */
 /* A section's eyebrow: small caps name, its count and ⓘ, an aside at the right. */
-.prj-eyebrow-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin: var(--space-4) 0 calc(-1 * var(--space-3)); min-width: 0; }
+.prj-eyebrow-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin: var(--space-4) 0 calc(-1 * var(--space-3)); min-width: 0; }
 .prj-eyebrow { display: inline-flex; align-items: center; gap: var(--space-3); margin: 0; font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
 .prj-eyebrow:focus { outline: none; }
 .prj-eyebrow-aside { margin-left: auto; display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-4); min-width: 0; }
 .prj-eyebrow-aside .prj-toolbar { margin: 0; }
 .prj-by { font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); overflow-wrap: anywhere; }
 /* The latest note: the readable note in two columns (mockup v2/02). */
-.prj-note { padding: var(--space-8) var(--space-10) var(--space-6); min-width: 0; }
-.prj-note-title { margin: 0 0 var(--space-8); font: var(--weight-semibold) var(--text-xl)/var(--leading-snug) var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
-.prj-note-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-8) var(--space-14); }
-.prj-note-cols.is-one { grid-template-columns: minmax(0, 1fr); }
-.prj-note-col { min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
-.prj-note-col p, .prj-note-col ul, .prj-note-col ol, .prj-note-part p, .prj-note-part ul, .prj-note-part ol { margin: 0 0 var(--space-6); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
-.prj-note-col li + li, .prj-note-part li + li { margin-top: var(--space-2); }
-.prj-note-h { margin: 0 0 var(--space-4); font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
-.prj-note-col h1, .prj-note-col h2, .prj-note-col h3 { font: var(--weight-semibold) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); margin: 0 0 var(--space-4); }
-.prj-note-wait { padding: var(--space-2) 0; }
-.prj-note-foot { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-10) var(--space-6); border-top: 1px solid var(--border-subtle); }
-.prj-note-facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin: 0; font: var(--weight-regular) var(--text-sm)/1.3 var(--font-mono); color: var(--text-3); }
-.prj-note-part + .prj-note-part { margin-top: var(--space-6); }
+.prj-latest { padding: var(--space-8) var(--space-10) var(--space-6); min-width: 0; }
+.prj-latest-title { margin: 0 0 var(--space-8); font: var(--weight-semibold) var(--text-xl)/var(--leading-snug) var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
+.prj-latest-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-8) var(--space-14); }
+.prj-latest-cols.is-one { grid-template-columns: minmax(0, 1fr); }
+.prj-latest-col { min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.prj-latest-col p, .prj-latest-col ul, .prj-latest-col ol, .prj-latest-part p, .prj-latest-part ul, .prj-latest-part ol { margin: 0 0 var(--space-6); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
+.prj-latest-col li + li, .prj-latest-part li + li { margin-top: var(--space-2); }
+.prj-latest-h { margin: 0 0 var(--space-4); font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.prj-latest-col h1, .prj-latest-col h2, .prj-latest-col h3 { font: var(--weight-semibold) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); margin: 0 0 var(--space-4); }
+.prj-latest-wait { padding: var(--space-2) 0; }
+.prj-latest-foot { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-10) var(--space-6); border-top: 1px solid var(--border-subtle); }
+.prj-latest-facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin: 0; font: var(--weight-regular) var(--text-sm)/1.3 var(--font-mono); color: var(--text-3); }
+.prj-latest-part + .prj-latest-part { margin-top: var(--space-6); }
 /* The drawer's own small parts. */
 .prj-drawer-links { display: flex; flex-wrap: wrap; gap: var(--space-6); }
 .prj-drawer-list { margin: 0; padding-left: var(--space-8); display: grid; gap: var(--space-3); color: var(--text-2); font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); }
 .prj-drawer-steps { border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
 .prj-kit-picker { align-items: center; }
 @media (max-width: 700px) {
-  .prj-note-cols { grid-template-columns: minmax(0, 1fr); }
+  .prj-latest-cols { grid-template-columns: minmax(0, 1fr); }
   .prj-eyebrow-aside { margin-left: 0; justify-content: flex-start; }
+}
+/* Release 6.1 (P6-D0): the header action reads "Connect an agent harness",
+   longer than v4.x's "Connect an agent". At phone width it wraps onto two
+   lines instead of pushing the page sideways (e2e-projects measured the main
+   column 5 px wider than the screen at 375 px). The actions box is sized to
+   its content (object-page.css), so the button's own width is capped. */
+@media (max-width: 640px) {
+  #prj-connect { max-width: 12rem; white-space: normal; height: auto; min-height: var(--control-md); padding-top: var(--space-2); padding-bottom: var(--space-2); text-align: left; line-height: 1.2; }
 }
