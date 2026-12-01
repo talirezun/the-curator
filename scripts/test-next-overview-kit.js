@@ -681,6 +681,21 @@ section('§7 — THE COPIED HELPER, PINNED RATHER THAN TRUSTED');
   eq('the kit imports exactly one module — the shared ⓘ', imports.join(','), './text.js');
 }
 
+section('§8 — figureBox (v4.8.0): the figure its own box beside a mark, opt-in');
+{
+  const MARK = '<span class="sync-checking sync-checking-figure">checking\u2026</span>';
+  const card = { label: 'Not on GitHub', value: '2,791', markHtml: MARK };
+  const plain = renderOverview({ id: 'fb', eyebrow: 'Overview', cards: [card] });
+  const boxed = renderOverview({ id: 'fb', eyebrow: 'Overview', cards: [{ ...card, figureBox: true }] });
+  ok(plain.includes('<div class="cur-ov-value">' + MARK + '2,791</div>'), 'without figureBox the value is byte-identical: mark, then the bare figure', plain);
+  ok(boxed.includes('<div class="cur-ov-value">' + MARK + '<span>2,791</span></div>'),
+    'with figureBox the figure is its own <span> beside the mark (a leaf box, so e2e-navigation G4 sees it painted)', boxed);
+  const noMark = renderOverview({ id: 'fb', eyebrow: 'Overview', cards: [{ label: 'x', value: '6', figureBox: true }] });
+  ok(noMark.includes('<div class="cur-ov-value">6</div>'), 'figureBox without a mark changes nothing', noMark);
+  const esc = renderOverview({ id: 'fb', eyebrow: 'Overview', cards: [{ ...card, value: '<b>', figureBox: true }] });
+  ok(esc.includes('<span>&lt;b&gt;</span>') && !esc.includes('<b>'), 'the boxed figure is still escaped', esc);
+}
+
 console.log('\n  ' + '─'.repeat(60));
 console.log('  Passed: ' + passed + '   Failed: ' + failed);
 if (failed) {

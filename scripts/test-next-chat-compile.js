@@ -1580,7 +1580,7 @@ const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile th
     'and the clause follows it, as the kit\'s second line, when the chat is on another model');
   ok(dlg.body.html.indexOf('ai-run-extra') < dlg.body.html.indexOf('cfd-message'),
     'the clause sits between the run line and the existing body, never after it');
-  ok(/data-ai-run-door="providers"/.test(dlg.body.html), 'the line carries the ONE door, to Providers & keys');
+  ok(/data-ai-run-door="model"/.test(dlg.body.html), 'the line carries the ONE door, to Providers & keys');
   eq(sb.wires.length, 1, 'the door is wired once, on the dialog\'s own root (the dialog lives on <body>, outside #view-root)');
   ok(sb.wires[0] && sb.wires[0].root === dlg.root && sb.wires[0].hasDeps,
     'with the shell\'s two functions injected, never imported by the kit');
@@ -1615,7 +1615,7 @@ const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile th
   const sb = buildLeadSandbox(dlg);
   sb.compileConfirmLead({ runsOn: NO_KEY_RUNS_ON }, TITLE)();
   const text = textOf(dlg.body.html);
-  ok(text.startsWith('Needs an AI provider key · Add one in Providers & keys'),
+  ok(text.startsWith('Needs an AI provider key · Add one in AI model & keys'),
     'no key at confirm time → the no-key line leads the dialog, with its door');
 }
 
@@ -1703,8 +1703,8 @@ const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile th
   const noProv = build(est({ priceKnown: false, costUnknown: 'no-provider' }), 'articles', 'My chat', null, { runLine: true });
   ok(/No AI provider is configured/.test(noProv.detail),
     'no provider: the sentence about what to DO stays, even with the line');
-  ok(/Gemini, Anthropic or OpenRouter/.test(noProv.detail) && /Providers & keys/.test(noProv.detail),
-    'and it now names OpenRouter and the Providers & keys section (the stale "Add an API key in Settings" is gone)');
+  ok(/Gemini, Anthropic or OpenRouter/.test(noProv.detail) && /Settings › AI model & keys/.test(noProv.detail) && !/Providers & keys/.test(noProv.detail),
+    'and it names OpenRouter and the AI model & keys tab (v4.6.0; never the retired "Providers & keys")');
   const noProvLegacy = build(est({ priceKnown: false, costUnknown: 'no-provider' }), 'articles', 'My chat', null);
   ok(/OpenRouter/.test(noProvLegacy.detail), 'the same sentence without the line names OpenRouter too');
 }
@@ -1755,9 +1755,9 @@ function buildButtonSandbox(stateExtra) {
   ok(/lineHtml: action \? \(state\.compileKeyLineHtml \|\| ''\) : ''/.test(chat) &&
      /'<div class="chp-head-line" id="chat-compile-keyline-host">' \+ \(x\.lineHtml \|\| ''\) \+ '<\/div>'/.test(pageSrc),
     'and renderMain paints it into its host under the head, only when the Save to wiki group exists');
-  ok(textOf(sb.state.compileKeyLineHtml).includes('Needs an AI provider key · Add one in Providers & keys'),
+  ok(textOf(sb.state.compileKeyLineHtml).includes('Needs an AI provider key · Add one in AI model & keys'),
     'reading the kit\'s no-key words');
-  ok(/data-ai-run-door="providers"/.test(sb.state.compileKeyLineHtml), 'and carrying the one door');
+  ok(/data-ai-run-door="keys"/.test(sb.state.compileKeyLineHtml), 'and carrying the one door');
   // busy wins, one `disabled`
   sb.state.compileBusy = true;
   eq((sb.renderCompileButtonHtml().match(/ disabled/g) || []).length, 1, 'busy AND no key still prints ONE `disabled`');

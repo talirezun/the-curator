@@ -4868,7 +4868,7 @@ function resolveProviderDefault(preferProvider) {
   // batch queue and beta15's classifier key on it (test-ai-run.js drives this
   // throw for real and pins both halves).
   throw new Error(
-    'No LLM API key found. Add one in Settings › Providers & keys (Gemini, Anthropic or OpenRouter), ' +
+    'No LLM API key found. Add one in Settings › AI model & keys (Gemini, Anthropic or OpenRouter), ' +
     'or set GEMINI_API_KEY / ANTHROPIC_API_KEY in .env.'
   );
 }

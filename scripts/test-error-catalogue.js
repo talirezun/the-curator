@@ -264,6 +264,15 @@ section('§7 the Windows app (wave 2): folder codes, files-not-allowed on Window
   ok(problems.length === 0, 'every update sentence has a When and a What to do, and none is invented', problems);
 }
 
+{
+  // v4.6.0 fix round (audit minor 11): the catalogue names Settings' places
+  // by their v4.6.0 names everywhere — the "What to do" cells were half
+  // renamed (8 cells said Providers & keys / Knowledge base).
+  const md = readFileSync(path.join(ROOT, 'docs', 'errors.md'), 'utf8');
+  const stale = md.match(/Settings › (?:Providers & keys|Knowledge base|MCP bridge|Health & scan limits)/g) || [];
+  ok(stale.length === 0, 'docs/errors.md names no retired Settings place (Providers & keys, Knowledge base, MCP bridge, Health & scan limits)', stale);
+}
+
 console.log(`\n${'─'.repeat(60)}\nPassed: ${passed}   Failed: ${failed}`);
 if (failed) { console.log('❌ The error catalogue is out of date'); process.exit(1); }
 console.log('✅ The published error catalogue matches the app');

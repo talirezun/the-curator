@@ -85,7 +85,11 @@ section('1. The tray row (Settings › General): Windows words on win32, the mac
   const twoWin = withPlatform('win32');
   ok(/>Show the tray icon</.test(twoWin) && /role="switch"/.test(twoWin) && /data-background-mode="tray"/.test(twoWin)
     && !/Hide the taskbar button/.test(twoWin) && !/data-background-mode="tray-only"/.test(twoWin) && !/type="checkbox"/.test(twoWin)
-    && /No tray icon\. The taskbar button/.test(twoWin) && !MAC_WORDS.test(twoWin),
+    // RETIRED BY NAME (v4.6.0 fix round, screen review 5): "/No tray icon\. The
+    // taskbar button/ is said" — the switch is now ONE row and states the mode
+    // itself; the chosen-mode sentence is drawn only for the segmented
+    // fallback's N modes.
+    && !MAC_WORDS.test(twoWin),
     'Windows with its two-mode list: the "Show the tray icon" switch, NO "Hide the taskbar button" checkbox, Windows words throughout', twoWin);
   CFG = { backgroundModes: ['window', 'tray'], backgroundMode: 'tray' };
   const twoWinOn = withPlatform('win32');

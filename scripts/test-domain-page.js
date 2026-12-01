@@ -245,7 +245,13 @@ function tabsFor(pro) {
     const b = fnBody(name);
     ok(b !== null && !/\bisPro\(|\bpro\b/.test(b.replace(/data-never-pro/g, '')), name + ' never asks which mode is on (its warnings, costs and outcomes are the same in both)', b === null ? 'function gone' : '');
   }
-  for (const f of ['ingest.js', 'shared.js', 'health-review.js', 'health-family.js', 'health-compare.js']) {
+  // v4.7.0 (CONTRACT-sharedbrain-v470): views/shared.js LEFT this list. The
+  // Shared Brain tab is rebuilt on the kit with two layouts (Pro adds the
+  // figure strip, the members table and the admin's tools, P5-D7), so it asks
+  // the mode by design; its never-hide parity is pinned over the REAL render in
+  // both modes by scripts/test-shared-brain-behaviour.js (retired pin, by name:
+  // "views/shared.js (hosted) never asks which mode is on").
+  for (const f of ['ingest.js', 'health-review.js', 'health-family.js', 'health-compare.js']) {
     let src = readFileSync(join(ROOT, 'src/public/next/views', f), 'utf8');
     // v4.4.0 (REVIEW-screen-v440 item 1): ingest.js asks the mode in ONE
     // place — the typical run line's WORDS (tokens are a Pro word) — plus the
@@ -293,7 +299,7 @@ section('§6 THE KIT GUARD — the page\'s own classes are layout only');
 section('§7 the "···" menu');
 {
   const plain = P.domainMenuOptions({ offerProject: true, offerShared: true }).map((o) => o.value);
-  ok(JSON.stringify(plain) === '["rename","project-new","join-shared","delete"]', 'Rename · New project · Join a Shared Brain · Delete', plain);
+  ok(JSON.stringify(plain) === '["rename","project-new","join-shared","start-shared","delete"]', 'Rename · New project · Join a Shared Brain · Start a new Shared Brain (v4.7.0, P5-D8) · Delete', plain);
   const drawn = P.domainMenuOptions({}).map((o) => o.value);
   ok(JSON.stringify(drawn) === '["rename","delete"]', 'with both tabs drawn, only Rename and Delete', drawn);
   ok(P.domainMenuOptions({ mirror: true }).some((o) => o.value === 'rename') && P.domainMenuOptions({ mirror: true }).some((o) => o.value === 'delete'),

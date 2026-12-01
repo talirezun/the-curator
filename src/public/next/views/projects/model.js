@@ -24,8 +24,11 @@
 
 import { fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens } from '../../shared/format.js';
 import { overWindowSentence } from '../../shared/bucket.js';
+// v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
+import { isPro } from '../../shared/pro.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, machineNamesOf, fixListOf,
+  guideStepReason, nextGuideStep, stepKeyOfItem,
 } from '../setup-step.js';
 
 const isStr = (v) => typeof v === 'string' && v.length > 0;
@@ -149,9 +152,24 @@ export function harnessRow(t, data) {
   // notice's sentence again — and no fix button of its own: the notice holds
   // the fix, so it appears once (the whole row still opens its steps).
   const first = ((data && data.toFix) || []).find((f) => f && f.tool === t.id) || null;
+  // v4.6.0 (owner P-2): EVERY row that is not ready says WHY, first, in a
+  // short phrase from the step that is next ("Has not saved from this
+  // computer yet"), never only a count ("1 step left") the reader has to open
+  // to understand. The guide's own "Next: …" clause is then not said twice.
+  const next = nextGuideStep(steps);
+  const reason = guideStepReason(next, t);
+  // The row leads with the reason its reader leads with (final round 2): the
+  // to-fix line of the step the reader opens on, when one names it.
+  const lead = fixLines
+    ? (((data && data.toFix) || []).find((f) => f && f.tool === t.id && next && stepKeyOfItem(f) === next.key) || first)
+    : null;
   const meta = (fixLines
-    ? [shortReason(first) || firstSentence(plainText(m.lines[0]))[0]].concat(lines)
-    : (m.status === 'steps' ? [m.word].concat(lines) : lines)).join(' · ');
+    ? [shortReason(lead) || (lead !== first ? reason : '') || firstSentence(plainText(m.lines[0]))[0]].concat(lines)
+    : (m.status === 'steps'
+      ? [reason || m.word].concat(lines.map((l) => l.replace(/^Next: [^·]*·\s*/, '')).filter(Boolean))
+      // Saved on another computer, not connected here (final round 2): it
+      // says why too, as every row that is not ready does.
+      : m.status === 'not-here' ? [reason || 'Not set up on this computer yet'].concat(lines) : lines)).join(' · ');
   let action = fixLines ? null : (buttonSpecs(m.action)[0] || null);
   if (!action && !fixLines && m.status !== 'ready') {
     action = { label: 'Open its steps', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id } };
@@ -223,17 +241,21 @@ export function harnessRows(data) {
  * Title: the line's own first sentence; line: the rest plus its detail;
  * actions: its first fix and, when it names a harness, "Open its steps".
  */
-export function toFixNotices(data) {
+export function toFixNotices(data, pro) {
   const toFix = Array.isArray(data && data.toFix) ? data.toFix.filter(Boolean) : [];
   const tools = ((data && data.tools) || []).filter(Boolean);
+  // v4.6.0 (P5-D12): Simple says the server's plain twin (simpleText /
+  // simpleDetail, src/brain/setup-check.js item()); Pro keeps the technical
+  // words. An older server sends no twin, and its own words are said.
+  const simple = !(pro === undefined ? isPro() : !!pro);
   return toFix.map((f) => {
     // The server's to-fix text is PLAIN text (setup-step.js escapes it when it
     // draws it): never run it through plainText, which would eat a harness
     // label such as "<my agent>" (audit minor).
     const flat = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
-    const text = flat(f.text);
+    const text = flat(simple && isStr(f.simpleText) ? f.simpleText : f.text);
     const [title, rest] = noticeTitle(text);
-    const detail = flat(f.detail);
+    const detail = flat(simple && isStr(f.simpleDetail) ? f.simpleDetail : f.detail);
     const t = isStr(f.tool) ? tools.find((x) => x && x.id === f.tool) : null;
     // `fixes[]`, or v3.78.0's singular `fix` (setup-step.js fixListOf).
     const fixes = fixListOf(f);
@@ -241,7 +263,7 @@ export function toFixNotices(data) {
     // The fix buttons setup-step.js would draw for this line (its own words).
     for (const fx of fixes) {
       if (actions.length) break;
-      const spec = fixSpec(fx, t, data && data.repo);
+      const spec = fixSpec(fx, t, data && data.repo, simple);
       if (spec) actions.push(spec);
     }
     if (t) actions.push({ label: 'Open its steps', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id } });
@@ -268,22 +290,24 @@ export const FIX_KINDS = Object.freeze(['copy-block', 'copy-marker', 'copy-comma
   'change-repo', 'choose-folder', 'choose-repo', 'recheck', 'reveal', 'download-skill', 'skills']);
 const SKILL_HREF = /^\/api\/setup\/skills\/[a-z0-9-]+\.zip$/;
 const SKILL_NAME = /^[a-z0-9-]+$/;
-export function fixSpec(fx, t, repo) {
+export function fixSpec(fx, t, repo, simple) {
   if (!fx || typeof fx !== 'object') return null;
   const tool = t ? { 'data-tool': t.id } : {};
-  const label = (d) => (isStr(fx.label) && !/^Open Tools on this /.test(fx.label) ? fx.label : d);
+  // v4.6.0 (P5-D12): Simple presses say the server's simpleLabel.
+  const said = simple === true && isStr(fx.simpleLabel) ? fx.simpleLabel : fx.label;
+  const label = (d) => (isStr(said) && !/^Open Tools on this /.test(said) ? said : d);
   switch (fx.kind) {
     case 'copy-block': return { label: 'Copy agent instructions', attrs: { 'data-setup-act': 'copy-block' } };
-    case 'copy-marker': return { label: label('Copy marker line'), attrs: { 'data-setup-act': 'copy-marker' } };
+    case 'copy-marker': return { label: label(simple === true ? 'Copy the project line' : 'Copy marker line'), attrs: { 'data-setup-act': 'copy-marker' } };
     case 'copy-command': return isStr(fx.command)
       ? { label: label('Copy command'), attrs: { 'data-setup-act': 'copy-command', 'data-cmd': fx.command, 'data-cwd': isStr(fx.cwdDisplay) ? fx.cwdDisplay : '' } }
       : null;
     case 'copy-snippet': {
       const id = isStr(fx.tool) ? fx.tool : (t ? t.id : null);
-      return id ? { label: label('Copy MCP entry'), attrs: { 'data-setup-act': 'copy-snippet', 'data-tool': id } } : null;
+      return id ? { label: label(simple === true ? 'Copy the setup text' : 'Copy MCP entry'), attrs: { 'data-setup-act': 'copy-snippet', 'data-tool': id } } : null;
     }
     case 'sync': return { label: 'Sync now', attrs: { 'data-setup-act': 'sync' } };
-    case 'settings': return { label: label('Open Settings › MCP bridge'), attrs: { 'data-setup-act': 'settings' } };
+    case 'settings': return { label: label('Open Settings › Agents'), attrs: { 'data-setup-act': 'settings' } };
     // The server's kind is change-repo (a folder is recorded, or wrong);
     // v3.78.0 said choose-folder; the candidate's own word was choose-repo.
     case 'change-repo': return { label: label('Change folder'), attrs: { 'data-setup-act': 'change-repo' } };
@@ -307,7 +331,7 @@ export function fixSpec(fx, t, repo) {
       return { label: word, attrs: { 'data-setup-act': 'download', 'data-href': href } };
     }
     // v3.78.0's one "skills" fix: the settings door (the downloads are in the steps).
-    case 'skills': return { label: label('Open Settings › MCP bridge'), attrs: { 'data-setup-act': 'settings', ...tool } };
+    case 'skills': return { label: label('Open Settings › Agents'), attrs: { 'data-setup-act': 'settings', ...tool } };
     default: return null;
   }
 }
@@ -715,7 +739,7 @@ export function connectionNotice(capture) {
 
 // ── the Agents tab (Pro): one row per harness per computer ────────────────
 
-const PART_WORDS = { ok: 'yes', fix: 'needs a fix', 'cant-check': 'can’t check here', 'not-checked': 'not checked', unmeasured: 'not measured', none: 'no' };
+const PART_WORDS = { ok: 'yes', fix: 'needs a fix', 'cant-check': 'can’t check here', 'not-checked': 'not checked', unmeasured: 'set up, not tested', none: 'no' };
 
 /** A part cell's word on this computer. */
 export function partWord(cell) {

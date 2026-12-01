@@ -8583,10 +8583,7 @@ function bindAddDoors(root, token) {
   });
   const tokDoor = byId('fadd-token-door');
   if (tokDoor) {
-    tokDoor.addEventListener('click', () => {
-      if (typeof requestSettingsSection === 'function') requestSettingsSection('storage');
-      navigate('settings');
-    });
+    tokDoor.addEventListener('click', openGithubTokenSettings);
   }
   const pick = byId('fadd-pick');
   if (pick) pick.addEventListener('click', () => pickAddFolder(token).catch((err) => reportAsyncMountFailure(token, err)));
@@ -10640,6 +10637,12 @@ function bindSetup(root, token) {
       if (act === 'file-open') { await openSetupFileReader(el.dataset.name || '', token); return; }
       if (act === 'computer-open') { openSetupComputerReader(el.dataset.computer || '', token); return; }
       if (act === 'copy-block') { copyAgentInstructions(token); return; }
+      // v4.6.0 (owner P-2): the reader's "What to do next" for a harness that
+      // has not saved from this computer — a first task that ends in a save.
+      if (act === 'copy-first-task') {
+        await setupCopy(el.dataset.prompt || '', 'First task copied', 'Paste it into the agent in this project’s folder. It turns ready after its first save.');
+        return;
+      }
       if (act === 'copy-marker') {
         await setupCopy(domain + '/' + project, 'Marker line copied',
           'Save it in a file named .curator-project at the root of the repository, then commit it.');
@@ -10657,7 +10660,7 @@ function bindSetup(root, token) {
         const t = s && s.data && (s.data.tools || []).find((x) => x && x.id === el.dataset.tool);
         const snip = t && t.mcpSnippet && typeof t.mcpSnippet.text === 'string' ? t.mcpSnippet.text : '';
         if (snip) await setupCopy(snip, 'Copied — paste it into ' + t.label + '’s MCP settings', 'Then Check again here.');
-        else showToast({ key: 'setup-copy', tone: 'danger', title: 'No MCP entry to copy', lines: ['Open Settings › MCP bridge for this agent harness’s entry.'] });
+        else showToast(NO_SETUP_TEXT_TOAST);
         return;
       }
       if (act === 'reveal') {
@@ -13322,3 +13325,16 @@ export const __testing = {
   // v3.76.0 truth fixes (F2, F4): the brief's two clocks, and the save clock.
   briefClocks, effectiveSave,
 };
+
+/** Projects › Documents' "Add one in Settings" (v4.6.0): ON the GitHub read
+ *  token row (#stg-gh-token, drawn in both modes), not the top of Knowledge
+ *  folder (views/settings/model.js SECTION_ALIASES['github-token']).
+ *  scripts/test-settings-doors.js runs it. */
+function openGithubTokenSettings() {
+  if (typeof requestSettingsSection === 'function') requestSettingsSection('github-token');
+  navigate('settings');
+}
+
+/** The toast when an agent has no setup text to copy (P5-D3: Settings ›
+ *  Agents, never "MCP bridge"). */
+const NO_SETUP_TEXT_TOAST = Object.freeze({ key: 'setup-copy', tone: 'danger', title: 'No setup text to copy', lines: ['Open Settings › Agents for this agent’s setup text.'] });

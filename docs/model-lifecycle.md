@@ -30,7 +30,7 @@ const DEFAULTS = {
 
 **A label names the model that answers.** `answeringModel(provider, model)` returns the fallback rung while the chain is walking away from `model`. The build model card (`build.model`, `source: 'fallback'`, `requestedModel`), `describeRun` (the run line on every AI job, plus `answeringFor`), the batch-ingest estimate and the ingest repeat plan all use it.
 
-All three pinned defaults target the **low-cost tier** of their respective providers so ingestion of large libraries stays affordable. Users who prefer higher-quality (and costlier) output pick a different model in **Settings → Providers & keys**, or per-chat from the composer — see [Choosing a model](#choosing-a-model-multi-model-support) below and [user-guide.md §16b](user-guide.md#16b-choosing-your-ai-model). (Developers additionally have the unrestricted `LLM_MODEL` escape hatch; it bypasses the allow-list and outranks the stored Settings choice.)
+All three pinned defaults target the **low-cost tier** of their respective providers so ingestion of large libraries stays affordable. Users who prefer higher-quality (and costlier) output pick a different model in **Settings › AI model & keys › Your AI model**, or per-chat from the composer — see [Choosing a model](#choosing-a-model-multi-model-support) below and [user-guide.md §16b](user-guide.md#16b-choosing-your-ai-model). (Developers additionally have the unrestricted `LLM_MODEL` escape hatch; it bypasses the allow-list and outranks the stored Settings choice.)
 
 **OpenRouter now has a pinned default, and it was earned by measurement.** Until this release the entry was `null` and the consequence was intended: OpenRouter could not build a wiki at all. That changed when three routes through it were probed against this repo's real ingest outline prompt — nine runs each — and `upstage/solar-pro4` came back cleanest. It is now a **full build-lane provider**: it can run ingest, Health and Compile, and it can be made the active provider. **Until v3.44.0 saving an OpenRouter key also made it active on the spot**, exactly as saving a Gemini or Anthropic key did — which was the surprise this note used to warn about. That is no longer true: since v3.45.0 a key save takes the build lane only when nothing holds it, and choosing a build model is the writer thereafter. See [OpenRouter](#openrouter--a-third-provider-whose-catalogue-moves-without-us) below, and [Saving a key does not change which model builds your wiki](#saving-a-key-does-not-change-which-model-builds-your-wiki-v3450) for the current rule.
 
@@ -171,7 +171,7 @@ Prices verified 2026-08-26 against [ai.google.dev/gemini-api/docs/pricing](https
 *(`claude-sonnet-4-6`, `-4-5` at $3/$15 and `claude-opus-4-8`, `-4-5` at $5/$25 were retired from the catalogue on 2026-10-08 — see [Retiring two-generation-old Anthropic models](#retiring-two-generation-old-anthropic-models-and-moving-picks-forward-2026-10-08).)*
 
 What to do:
-1. Click **Check for Updates** in Settings → **App**.
+1. Click **Check for updates** in **Settings › General**.
 2. Update if a new version is available — it will have a refreshed default model.
 3. The banner disappears on its first successful primary call.
 
@@ -265,7 +265,7 @@ The governing principle is **one model builds your brain; you choose freely when
 
 | Lane | Surface | Persistence | Scope |
 |---|---|---|---|
-| **Build** | **Settings → Providers & keys →** the collapsible model list under a connected provider | Server-side, in `selectedModels` in `.curator-config.json`, keyed **per provider** | **Ingest, AI Health scans, Compile to Wiki, and chat** — everything |
+| **Build** | **Settings › AI model & keys → Your AI model** (the picker; with Pro on, also **Change…**, the full list) | Server-side, in `selectedModels` in `.curator-config.json`, keyed **per provider** | **Ingest, AI Health scans, Compile to Wiki, and chat** — everything |
 | **Chat** | **Chat composer → Model dropdown** | `localStorage` in that browser (`curator-next-chat-model`) — sticky across conversations and restarts, **not** per-conversation | **Chat only** |
 
 The build lane is **one setting rather than one per feature, deliberately**: Health scans read the same wiki that ingest wrote, in the same shapes, so there is nothing to gain from splitting them and a divergent pair would let the wiki be built and maintained by two models that disagree about it. It is also not a convention that could drift — `health-ai.js`, `compile.js` and `query.js` all call `generateText` **without an options argument**, so a per-model override there is inexpressible rather than merely unused. The structural argument is in [architecture.md → Two lanes](architecture.md#two-lanes-one-model-builds-the-wiki-chat-chooses-per-call).
@@ -658,7 +658,7 @@ A build-lane model writes a whole wiki, so none was admitted on catalogue metada
 **OpenRouter is a full build-lane provider.** Models have been measured and admitted against the real ingest prompt, and `upstage/solar-pro4` is pinned as the default. Since v3.16.0 a user can also promote an eligible chat-only route themselves, by measuring it against their own wiki — see [On-wiki qualification](#on-wiki-qualification--measuring-a-model-against-your-own-pages). That is a **third lane state**, badged apart from the hand-measured one, and it is invalidated the moment the model leaves the eligible catalogue. Every consequence below is a *change* from the previous release, where the lane was empty:
 
 - **OpenRouter can run ingest, Health and Compile.** There is a pinned model id to send, and a one-rung fallback chain behind it.
-- **It can be made the active provider**, from **Settings → Providers & keys → Set active**, like any other provider.
+- **It can be made the active provider**, by picking one of its models under **Settings › AI model & keys → Your AI model**, like any other provider.
 - **Saving an OpenRouter key does NOT make it the active provider** — as of v3.45.0 no key save moves the build lane once one is set. See the section immediately below.
 
 The guard that produced the previous behaviour has **not** been removed, and it is worth being precise about what it does now. The app still refuses to activate a provider that cannot serve the build lane — that rule was always written as a **class**, not as a special case for OpenRouter, which is exactly why it needed no edit when OpenRouter gained models. It simply no longer *fires* for OpenRouter, because the predicate it asks now answers yes. It remains load-bearing for the next provider added the same way.
@@ -786,7 +786,7 @@ The Anthropic default is **`claude-haiku-4-5`** — Anthropic's low-cost tier, c
 
    **Do not verify this path with a toy prompt.** Adaptive thinking is prompt-dependent: `Return {"ok":true}` comes back as `[text]` and passes green while a real ingest prompt fails. `scripts/test-anthropic-content-blocks.js` therefore asserts a class invariant over generated content arrays rather than a list of remembered shapes.
 
-If your usage patterns make Haiku's quality insufficient (rare for wiki ingest but possible for dense academic PDFs), the supported route is **Settings → Providers & keys**, which offers six Anthropic alternatives with their measured trade-offs on screen. `claude-sonnet-5` measured the strongest value of the seven; `claude-opus-5` the richest outlines, at a large multiple.
+If your usage patterns make Haiku's quality insufficient (rare for wiki ingest but possible for dense academic PDFs), the supported route is **Settings › AI model & keys › Your AI model**, which offers six Anthropic alternatives with their measured trade-offs on screen. `claude-sonnet-5` measured the strongest value of the seven; `claude-opus-5` the richest outlines, at a large multiple.
 
 Developers can still bypass the catalogue entirely:
 

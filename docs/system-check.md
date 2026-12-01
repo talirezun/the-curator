@@ -5,15 +5,15 @@ correctly — your API key works, your knowledge folder is writable, your
 credentials are secured, and (optionally) your AI provider is actually
 responding right now.
 
-It lives in **Settings → General → System check**.
+It lives in **Settings › General › System check**. With Pro off it shows the summary line and every check that failed or needs you; with Pro on, a table of every check with its detail.
 
 > **Three "health"-ish surfaces, three jobs** — don't mix them up:
 >
 > | Surface | Where | Checks |
 > |---|---|---|
 > | **Wiki health** | inside a domain (Domains → pick a domain) | your **wiki content** (broken links, orphans, duplicate pages) |
-> | **Health & scan limits** | Settings | the **cost limits** for the AI scans that Wiki health runs |
-> | **System check** | Settings → General | the **app & your setup** (key, folder, credentials, sync, connectivity) |
+> | **Spending limits** | Settings › AI model & keys (Pro) | the **cost limits** for the AI scans that Wiki health runs |
+> | **System check** | Settings › General | the **app & your setup** (key, folder, credentials, sync, connectivity) |
 >
 > Rule of thumb: **System check = is the app working?** · **Wiki health = is my wiki clean?**
 >
@@ -103,7 +103,7 @@ click whether your key is fine and the provider is just busy.
 
 - [user-guide.md](user-guide.md) — the master guide.
 - [ai-health.md](ai-health.md) — **Wiki health** (wiki content cleanup) and
-  its **Health & scan limits** settings.
+  its **Spending limits** (Settings › AI model & keys).
 - [model-lifecycle.md](model-lifecycle.md) — what happens when a model is retired
   and how fallback models work.
 - [sync.md](sync.md) — Personal Sync setup and troubleshooting.

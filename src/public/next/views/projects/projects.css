@@ -31,15 +31,22 @@
   padding: var(--space-8) var(--space-10) var(--space-4);
 }
 .prj-card-titles { flex: 1 1 auto; min-width: 0; }
+/* The note's footer (v4.6.0, owner P-1): the facts on one line, the actions
+   on their OWN line below. `.prj-card` clips overflow, so nothing here may be
+   wider than the card: the facts and each action wrap, never cut. */
 .prj-card-foot {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-6);
+  gap: var(--space-4) var(--space-6);
   padding: var(--space-6) var(--space-10);
   border-top: 1px solid var(--border-subtle);
 }
-.prj-foot-facts { display: inline-flex; align-items: center; gap: var(--space-4); flex: 1 1 auto; min-width: 0; }
+/* Each takes the whole width of the row, so the actions always wrap to a
+   line of their own under the facts. */
+.prj-foot-facts { margin: 0; flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
+.prj-foot-acts { display: flex; flex: 1 1 100%; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); min-width: 0; }
+.prj-foot-acts > button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; height: auto; }
 .prj-foot-text { font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans); color: var(--text-3); }
 
 .prj-h {
@@ -203,6 +210,19 @@
 /* Item 4: a tile's FIGURE never wraps ("≈3.2k tokens" broke in two); its
    label and sub-line wrap instead. */
 .prj-tiles .cur-ov-value { white-space: nowrap; }
+/* v4.6.0 final round: a tile's sub-line has a FIXED height. A kept-data
+   first paint can carry a longer sub-line (a computer's folder id before its
+   name is read) that wrapped, so the strip was 16 px taller in the first
+   frame than in the last and everything under it moved (e2e-navigation G4
+   measured it on every warm return to Projects). Final round 2: one line cut
+   "Claude Code · this M…" at 1360 px, so the sub-line now ALWAYS takes two
+   lines' height — it wraps instead of being cut, and the strip is the same
+   height in every frame; a third line would be clamped. */
+.prj-tiles .cur-ov-sub {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; overflow-wrap: anywhere; min-width: 0;
+  line-height: 1.35; min-height: 2.7em;
+}
 /* Item 9: at phone width Pro's six tiles are a compact strip — three
    columns, a smaller figure — so the first screen is not all tiles. */
 @media (max-width: 640px) {

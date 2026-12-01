@@ -259,6 +259,23 @@ try {
   await tab('now');
   step('Pro › now: the note, plus its facts as a table (work-stream, harness, model, computer, size, file)', await page.evaluate(() =>
     !!document.querySelector('[data-prj-panel="now"] .prj-handoff-body') && /Work-stream/.test((document.querySelector('[data-kit-table="prj-now-facts"]') || {}).textContent || '')));
+  // v4.6.0 (owner P-1): "About this note" is ONE card with its heading
+  // inside, and the note's footer actions are never cut — measured.
+  const footFits = () => page.evaluate(() => {
+    const card = document.querySelector('[data-prj-panel="now"] section.prj-card[aria-label="The latest note"]');
+    const acts = card && card.querySelector('.prj-foot-acts');
+    if (!acts) return { ok: false, why: 'no actions line' };
+    const cr = card.getBoundingClientRect();
+    const bad = [...acts.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > cr.right + 0.5 || b.scrollWidth > b.clientWidth + 1; })
+      .map((b) => b.textContent.trim());
+    const facts = card.querySelector('.prj-foot-facts');
+    const below = facts && acts.getBoundingClientRect().top >= facts.getBoundingClientRect().bottom - 1;
+    return { ok: bad.length === 0 && below, why: (below ? '' : 'actions not below the facts; ') + bad.join(' | ') };
+  });
+  step('Pro › now: "About this note" is its own card with its heading inside (owner P-1)', await page.evaluate(() => {
+    const c = document.querySelector('[data-prj-panel="now"] section.prj-card[aria-label="About this note"]');
+    return !!c && !!c.querySelector('h2') && /About this note/.test(c.querySelector('h2').textContent) && !!c.querySelector('[data-kit-table="prj-now-facts"]'); }));
+  { const f = await footFits(); step('Pro › now: the footer\'s actions sit on their own line, none cut by the card (1360 px)', f.ok, f.why); }
   await shot('pro-now-dark');
   for (const id of ['agents', 'history', 'budget', 'computers']) {
     await tab(id);
@@ -365,12 +382,21 @@ try {
         const c = document.querySelector('[data-prj-panel="history"] .kit-table-caption'); const w = c && c.closest('.kit-table-wrap');
         return !!c && getComputedStyle(c).display === 'block' && c.getBoundingClientRect().width >= w.getBoundingClientRect().width * 0.8; }));
     }
+    if (id === 'now') { const f = await footFits(); step('375 px, Pro › now: the footer\'s actions wrap on their own line, none cut (owner P-1)', f.ok, f.why); }
     await shot('pro-' + id + '-375');
   }
   await setPro(false);
   for (const id of ['now', 'agents', 'kit']) {
     await tab(id);
     step('375 px, Simple › ' + id + ': no sideways scroll', await noSideways());
+    if (id === 'agents') {
+      // v4.6.0 (owner P-2): a row that is not Ready says WHY on the row.
+      const r = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-row')].map((row) => ({
+        chip: ((row.querySelector('.kit-chip-label') || {}).textContent || '').trim(),
+        meta: ((row.querySelector('.kit-row-meta') || {}).textContent || '').trim() })));
+      const bad = r.filter((x) => x.chip && !/^Ready$/.test(x.chip) && (!x.meta || /^\d+ (steps? left|to fix)\b/.test(x.meta)));
+      step('Simple › agents: every row that is not Ready says why on the row (owner P-2)', r.length > 0 && bad.length === 0, JSON.stringify(bad.length ? bad : r).slice(0, 400));
+    }
     await shot('simple-' + id + '-375');
   }
   // ── 4b. v4.3.0 fix round — the must-fix behaviours, in Simple (AFTER the

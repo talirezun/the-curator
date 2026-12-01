@@ -73,7 +73,19 @@ const ok = (cond, label, detail) => {
 };
 const section = (t) => console.log(`\n${t}`);
 
-const S = await import('../src/brain/setup-check.js');
+// v4.6.0 (P5-D12): every to-fix line ANY case below produces is collected,
+// so the closing section can hold each one to its Simple twin.
+const S_REAL = await import('../src/brain/setup-check.js');
+const SEEN_TO_FIX = [];
+const S = new Proxy(S_REAL, {
+  get(t, k) {
+    const v = t[k];
+    if (k === 'collectProjectSetup' && typeof v === 'function') {
+      return (...a) => { const r = v(...a); if (r && Array.isArray(r.toFix)) SEEN_TO_FIX.push(...r.toFix); return r; };
+    }
+    return v;
+  },
+});
 
 // v3.88.1: the fixtures' server scripts (/x/mcp/server.js) are made up; a
 // COMMAND is still probed on the real disk, as before. The launch-file rule
@@ -744,7 +756,7 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
         const g = run({ pairs: [], machine: { ids: [] }, machineRows: [], repo: { path: path.join(ROOT, 'nope-repo'), source: 'set', exists: false } });
         const t = g.toFix.find((f) => f.kind === 'repo-missing')?.text;
         ok(t === `${S.tildeUnder(ROOT, path.join(ROOT, 'nope-repo'))} isn’t on this ${word}.`, `${plat}: the folder line says "this ${word}"`, t);
-        ok(S.FIX.settings().label === "Open Settings › MCP bridge", `${plat}: the settings fix reads "Open Settings › MCP bridge" (v3.88.0: Tools on this Mac merged into it)`, S.FIX.settings());
+        ok(S.FIX.settings().label === "Open Settings › Agents", `${plat}: the settings fix reads "Open Settings › Agents" (v3.88.0: Tools on this Mac merged into it)`, S.FIX.settings());
         if (plat !== 'darwin') ok(!/this Mac/.test(JSON.stringify(g)), `${plat}: no "this Mac" anywhere in the result`, g);
       } finally { S.__setSetupPlatform('darwin'); }
     }
@@ -881,6 +893,40 @@ section('§12 an entry whose launch files are gone (v3.88.1, the owner\'s Window
   const f = cdRow && cdRow.files.find((x) => x.named);
   ok(f && f.commandMissing === true && f.missingFiles.join() === `${OLD_NODE},${OLD_SRV}`, 'Setup flags a Windows launch line whose files are gone', f);
   ok(cdRow && cdRow.bridge.state === S.STATES.FIX && cdRow.bridge.word === 'launch line points at a missing file', 'Setup\'s bridge cell says so', cdRow && cdRow.bridge);
+}
+
+section('§D12 every to-fix line has a Simple twin, in the Simple words (v4.6.0, P5-D12)');
+{
+  // The Simple words (D4): agent, the setup text, the instruction file, the
+  // notes — never MCP, JSON, snippet, marker or a `state/` path.
+  // A file's own NAME or path (mcp_config.json, ~/.cursor/mcp.json) is a fact
+  // the person needs to find it, not jargon: it is taken out before the check.
+  const FILE = /(?:~?\/)?[\w.\/-]*\.(?:jsonc?|toml|md)\b/gi;
+  const BAN = /\bMCP\b|JSON|snippet|marker|state\//i;
+  const BANNED = { test: (s) => BAN.test(String(s).replace(FILE, '')) };
+  const kinds = new Set(SEEN_TO_FIX.map((f) => f.kind));
+  ok(kinds.size >= 8, 'the cases above produce at least 8 kinds of to-fix line (' + [...kinds].join(', ') + ')');
+  // Audit M4: the cases built on disk above never reach every branch of the
+  // bridge to-fix (the "other" one fell back to its technical text and stayed
+  // green with its twin deleted). Each branch is driven here directly.
+  const bf = (o) => Object.assign({ named: true, via: 'own', present: true, status: 'ok', file: '/h/.cursor/mcp.json', display: '~/.cursor/mcp.json' }, o);
+  for (const m of [
+    { files: [bf({ commandMissing: true })], bridge: { word: 'launch line points at a missing file' } },
+    { files: [bf({ otherFolder: true })], bridge: { word: 'reads another folder' } },
+    { files: [bf({}), bf({ named: false, file: '/h/.cursor/b.json', display: '~/.cursor/b.json' })], bridge: { word: 'partial' } },
+    { files: [], bridge: { word: 'outdated' } },
+  ]) SEEN_TO_FIX.push(S.__bridgeItem('cursor', 'Cursor', m));
+  ok(new Set(SEEN_TO_FIX.filter((f) => f.kind === 'bridge').map((f) => f.reason)).size >= 4, 'every branch of the bridge to-fix is among the lines checked');
+  const noTwin = SEEN_TO_FIX.filter((f) => typeof f.simpleText !== 'string' || !f.simpleText || typeof f.simpleDetail !== 'string');
+  ok(noTwin.length === 0, 'every to-fix line carries simpleText and simpleDetail', noTwin.map((f) => f.kind));
+  const tech = SEEN_TO_FIX.filter((f) => BANNED.test(f.simpleText || '') || BANNED.test(f.simpleDetail || ''));
+  ok(tech.length === 0, 'no Simple twin says MCP, JSON, snippet, marker or state/', tech.map((f) => f.kind + ': ' + f.simpleText + ' / ' + f.simpleDetail));
+  const fixes = SEEN_TO_FIX.flatMap((f) => f.fixes || []);
+  const noLabel = fixes.filter((x) => typeof x.simpleLabel !== 'string' || !x.simpleLabel || BANNED.test(x.simpleLabel));
+  ok(fixes.length > 0 && noLabel.length === 0, 'every fix carries a simpleLabel in the Simple words (' + fixes.length + ' fixes)', noLabel.map((x) => x.kind + ': ' + x.simpleLabel));
+  // The technical words stay for Pro and the steps reader (additive).
+  ok(SEEN_TO_FIX.some((f) => /MCP|marker|\.curator-project/.test(f.text || '')), 'the technical text is unchanged beside it (Pro and the reader keep it)');
+  ok(S.FIX.settings().label === 'Open Settings › Agents', 'the settings door says "Open Settings › Agents" (P5-D3)');
 }
 
 rmSync(ROOT, { recursive: true, force: true });

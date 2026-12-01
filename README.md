@@ -227,7 +227,7 @@ every test run, so it cannot quietly drift from the code.
 **One more thing for people with two computers:** a project's mirrored canonical documents can now
 be refreshed from the **GitHub repository** itself, not only from a checkout on the one machine that
 has it. Read-only by construction, with a separate read-only token recommended rather than reusing
-your sync credential — set it once in **Settings → Knowledge base → GitHub read-only token** (v3.65.2),
+your sync credential — set it once in **Settings › Knowledge folder › GitHub read-only token** (v3.65.2),
 which shows only its last four characters back and offers a one-click **Test** against a named
 repository before you rely on it.
 
@@ -303,7 +303,7 @@ account — only an API key from Google Gemini, Anthropic or OpenRouter.
 
 **How many pages you get is the model's call, not a constant.** The pinned default is measured
 at 18–20 outline pages per source and the catalogue spans 5 to 27 on the same document; Settings
-→ Providers & keys prints the figure for whichever model you pick, beside its price.
+› AI model & keys prints the figure for whichever model you pick (with Pro on), beside its price.
 
 <p align="center">
   <picture>
@@ -412,7 +412,7 @@ No administrator rights and no folder to choose. Your notes, keys and settings l
 `%LOCALAPPDATA%\TheCurator\App`, outside the program folder, so updates and uninstalling never
 touch them. **It updates itself** (Settings → General, or **Help → Check for Updates…**), can show
 an optional **tray icon** with what your agents just saved, connects **Claude Desktop in one click**
-(Settings → MCP bridge → Install for me), and **Sync works out of the box** with the git it carries
+(Projects → Connect an agent → Set it up for me), and **Sync works out of the box** with the git it carries
 (MinGit from Git for Windows; every component's licence is in the app's `THIRD-PARTY-NOTICES.txt`,
 and the source of each GPL, LGPL or MPL part is attached to the same release as the installer).
 Everything, including switching from the browser install: **[docs/windows-app.md](docs/windows-app.md)**.
@@ -504,7 +504,7 @@ tool, newest first, up to five rows with the rest behind a "+N more" — each wi
 freshness dot. Idle projects and your domains fold into one row each, and a single notice
 appears when one tool's save replaced another's (since v3.74.0). It is **off by default** —
 a fresh install has no agent memory, so an on-by-default icon would have nothing to show — and
-lives in **Settings → General → Menu bar**.
+lives in **Settings › General › Menu bar icon**.
 See [docs/user-guide.md § 6b](docs/user-guide.md#6b-the-menu-bar-icon-mac-app).
 
 **After that it updates itself.** **The Curator → Check for Updates…** (or Settings → General)
@@ -521,7 +521,7 @@ the first real update is the first real test.
 
 Your knowledge is plain markdown in a folder you chose, so nothing above affects it. Coming
 from the shell installer below? Your wiki comes across untouched; you re-paste your API key and
-press **Install for me** in Settings → MCP bridge → Agent harnesses — and point the app at your existing folder, which is
+press **Set it up for me** in Projects → Connect an agent — and point the app at your existing folder, which is
 [one button and one trap](docs/user-guide.md#pick-the-folder-that-contains-your-domains). The
 decisions behind the packaging — and, for each, whether code exists yet — are in
 [docs/desktop-app-decisions.md](docs/desktop-app-decisions.md).
@@ -572,7 +572,7 @@ Then open **http://localhost:3333**. Stop it with **Ctrl+C**. To update, stop it
 > or `yad` (otherwise paste the path); ingest, chat, wiki, MCP, sync and Health work identically. Set `DOMAINS_PATH=…` to point at your knowledge folder.
 > `CURATOR_NO_OPEN=1` keeps the server from trying to open a browser for you.
 >
-> **Connecting your AI tools:** in Settings → MCP bridge, the **Install for me** button writes The
+> **Connecting your AI tools:** in Projects → **Connect an agent**, **Set it up for me** writes The
 > Curator's entry into your agent harnesses' config files on a Mac (Claude Desktop, Cursor, Antigravity) and
 > into **Claude Desktop only** on Windows (labelled "New on Windows — tell us if it works").
 > It refuses with a reason rather than guess which settings file Claude Desktop reads. On Linux, and
@@ -622,7 +622,7 @@ says a typical price per answer, as a range, under the composer.
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/curator-providers-keys-dark.png">
     <img src="docs/images/curator-providers-keys.png" alt="Settings → Providers &amp; keys on an install with no key yet. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The Settings sidebar lists General, Providers &amp; keys (selected), Knowledge base, MCP bridge, Health &amp; scan limits and Trash, each with a subtitle, and the version at its foot. The main column reads CONFIGURATION over Providers &amp; keys. Step 1, Connect a provider: &#x27;Start here. One key per provider — connect as many as you like.&#x27;, then three rows — Gemini (Google), Anthropic and OpenRouter (&#x27;One key onto many vendors&#x27;) — each with a field reading No key, a Not connected pill and a filled Add key button; a note that a local model will connect once there is a base-URL setting; and a padlocked line: keys live in .curator-config.json at 0600 on this machine. Step 2, Your AI model: &#x27;Every AI job runs on this one model…&#x27; over a dashed card reading &#x27;Nothing builds your wiki yet. Connect a provider above…&#x27;, and a closed Used by row (6 jobs). Step 3, Chat, reads &#x27;No models are available to chat yet.&#x27;" width="800">
   </picture><br>
-  <em>Start here: one key per provider. Once a key is in, step 2 names the one model every AI job runs on, with its measured price and pages per source.</em>
+  <em>Start here: one key per provider. Once a key is in, Your AI model names the one model every AI job runs on, and what a typical article costs. (Pictured before v4.6.0, when Settings › AI model &amp; keys was Providers &amp; keys.)</em>
 </p>
 
 → Full breakdown, the per-feature token table and the pricing math:

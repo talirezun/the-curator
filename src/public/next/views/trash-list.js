@@ -49,8 +49,10 @@ function plural(n, one, many) {
   return n + ' ' + (n === 1 ? one : many);
 }
 
-/** What the rows call each kind. The store's `scopes` is a HANDOFF on screen. */
-export const TRASH_NOUN = Object.freeze({ domains: 'domain', projects: 'project', scopes: 'handoff' });
+/** What the rows call each kind. The store's `scopes` are NOTES on screen —
+ *  the word the Projects page and the Trash tab use (v4.6.0 fix round, audit
+ *  minor 9: the rows said "handoff" under a tab that says "notes"). */
+export const TRASH_NOUN = Object.freeze({ domains: 'domain', projects: 'project', scopes: 'notes' });
 
 /** 1234567 → "1.2 MB". Exact below 1 KB. */
 export function formatBytes(n) {
@@ -73,10 +75,10 @@ export function trashContainsText(e) {
     if (c.conversations) parts.push(plural(c.conversations, 'conversation', 'conversations'));
     if (c.rawSources) parts.push(plural(c.rawSources, 'raw source', 'raw sources'));
     if (c.projects) parts.push(plural(c.projects, 'project', 'projects'));
-    if (c.handoffs) parts.push(plural(c.handoffs, 'saved handoff', 'saved handoffs'));
+    if (c.handoffs) parts.push(plural(c.handoffs, 'saved note', 'saved notes'));
   } else if (e.kind === 'projects') {
     if (c.hasBrief) parts.push('standing brief');
-    if (Number.isInteger(c.scopes)) parts.push(plural(c.scopes, 'handoff', 'handoffs'));
+    if (Number.isInteger(c.scopes)) parts.push('notes from ' + plural(c.scopes, 'agent', 'agents'));
   } else if (e.kind === 'scopes') {
     if (Number.isInteger(c.machines)) parts.push(plural(c.machines, 'saved copy', 'saved copies'));
   }
@@ -173,7 +175,9 @@ export function trashRowHtml(e, opts = {}) {
   const age = Number.isFinite(t) ? formatAge(Math.max(0, Math.round((nowMs - t) / 1000))) : null;
   const stamp = utcStamp(e.deletedAt);
   const when = age ? 'deleted ' + age + (stamp ? ' (' + stamp + ')' : '') : (stamp ? 'deleted ' + stamp : 'deletion time unknown');
-  const where = e.restoreTo ? 'from ' + e.restoreTo : null;
+  // The folder an item goes back to (`domains/alpha/state/…/`) is Pro's
+  // precise text; Simple names the place by its owner in the title already.
+  const where = e.restoreTo && opts.pro === true ? 'from ' + e.restoreTo : null;
   const contains = trashContainsText(e);
 
   const plan = trashRestorePlan(e);
@@ -243,16 +247,20 @@ export function trashSectionHtml(ts, opts = {}) {
       entries.map((e) => trashRowHtml(e, { ...opts, action: t.action })).join('') +
     '</ul>' +
     syncLine +
-    (t.data.trashDir
-      ? '<div class="trash-note">Folder: <code class="mono">' + escapeHtml(t.data.trashDir) + '</code></div>' : '');
+    (t.data.trashDir && opts.pro === true
+      // A reading, not a note: `trash-folder` (the never-hide guard reads any
+      // `*-note` as a warning). Pro's precise text.
+      ? '<div class="trash-folder">Folder: <code class="mono">' + escapeHtml(t.data.trashDir) + '</code></div>' : '');
 }
 
 /** The outcome sentence after a restore, from the SERVER's answer. */
 export function trashRestoreOutcomeText(r) {
   const x = r && typeof r === 'object' ? r : {};
   const noun = TRASH_NOUN[x.kind] || 'item';
-  const where = { domains: 'Domains', projects: 'Context', scopes: 'Context' }[x.kind] || 'the app';
-  let text = 'Restored ' + noun + ' “' + (x.name || '') + '” to ' + (x.restoredTo || 'where it was') + '.';
+  const where = { domains: 'Domains', projects: 'Projects', scopes: 'Projects' }[x.kind] || 'the app';
+  // Where it went back to is said by the place it is back in (below), not
+  // by its folder path (audit minor 9: `state/…` in Simple).
+  let text = 'Restored ' + (x.kind === 'scopes' ? 'the notes' : noun) + ' “' + (x.name || '') + '”.';
   if (x.renamed) text += ' Its old name was taken, so it came back under this new one.';
   text += ' It is back in ' + where + '.';
   if (x.syncConfigured) text += ' Your next Sync carries it to GitHub.';

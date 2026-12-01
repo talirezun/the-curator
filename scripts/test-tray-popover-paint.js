@@ -167,7 +167,7 @@ function payload(gen = 7, theme = 'dark', o = {}) {
         { kind: 'statement', key: 'k3s', label: 'Two agent tools are writing ott · main.', sublabel: null, img: null },
         { kind: 'separator', key: 'k9' },
         { kind: 'drill', key: 'k9k', drill: 'p:2', label: 'Knowledge · 2 domains', sublabel: null, img: null },
-        { kind: 'action', key: 'k10', id: 'tray-open-memory', label: 'Open Project Context…', sublabel: null, img: null },
+        { kind: 'action', key: 'k10', id: 'tray-open-memory', label: 'Open Projects…', sublabel: null, img: null },
         { kind: 'action', key: 'k11', id: 'tray-open-app', label: 'Open The Curator', sublabel: null, img: null },
         { kind: 'action', key: 'k12', id: 'tray-open-settings', label: 'Settings…', sublabel: null, img: null },
         { kind: 'stamp', key: 'k14', label: 'Updated 13:37' },
@@ -175,7 +175,7 @@ function payload(gen = 7, theme = 'dark', o = {}) {
         { kind: 'action', key: 'k16', id: 'tray-quit', label: 'Quit The Curator', sublabel: null, img: null },
       ] },
       'p:0': { id: 'p:0', parent: 'root', title: '7 days · 192 saves · Claude Code', subtitle: null, rows: [
-        { kind: 'action', key: 'k20', id: 'tray-pulse-open', label: 'Open Project Context…', sublabel: null, img: null },
+        { kind: 'action', key: 'k20', id: 'tray-pulse-open', label: 'Open Projects…', sublabel: null, img: null },
         { kind: 'statement', key: 'k21', label: 'Claude Code · 150 saves', sublabel: null, img: img('strip', 110, 30) },
       ], details: [{ label: null, lines: ['Saves per 12 hours, oldest on the left.', '192 saves in 7 days.'] }] },
       'p:1': { id: 'p:1', parent: 'root', title: label1, subtitle: 'opus-5.5 — v1.3.0 shipped', rows: [

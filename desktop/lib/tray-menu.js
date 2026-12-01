@@ -41,7 +41,7 @@
  *   5  "Knowledge · 6 domains"      › every domain's page bar, in its identity
  *                                   colour (design rule 5, unchanged)
  *   -  separator
- *   6  Open Project Context…  ·  Open The Curator  ·  Settings…
+ *   6  Open Projects…  ·  Open The Curator  ·  Settings…
  *   -  separator
  *   7  "Updated 14:32"              when the figures were READ
  *   -  separator
@@ -176,10 +176,10 @@ export const ID_HEADER_DOMAINS = 'tray-header-domains';
 
 /** On Windows a top-level leaf that carries facts becomes a parent, and its
  *  own action moves into it as the first item, worded for what it does —
- *  the pulse opens Project Context, not the app at large. Keyed by item id;
+ *  the pulse opens Projects, not the app at large. Keyed by item id;
  *  an id not listed gets lib/tray-menu-win.js's `WIN_OPEN_LABEL`. Shared by
  *  the native Windows menu and the tray popover, so the two say one thing. */
-export const WIN_LEAF_ACTION_LABELS = Object.freeze({ [ID_PULSE]: 'Open Project Context…' });
+export const WIN_LEAF_ACTION_LABELS = Object.freeze({ [ID_PULSE]: 'Open Projects…' });
 
 /** The empty state is the first thing a new user sees, and it must not read
  *  like an error. It says what the surface is for and how something gets into
@@ -306,7 +306,7 @@ function rowSubmenu(row, onOpenScope, onRowAction, onOpenMemory, makeIcon, actio
   const items = actionItems(row, onOpenScope, onRowAction, actions);
   const streams = Array.isArray(row.streams) ? row.streams : [];
   const more = typeof row.streamsMoreLabel === 'string' && row.streamsMoreLabel ? row.streamsMoreLabel
-    : (row.streamsHidden > 0 ? row.streamsHidden + ' more in Project Context…' : null);
+    : (row.streamsHidden > 0 ? row.streamsHidden + ' more in Projects…' : null);
   if (streams.length || more) {
     items.push(sep);
     items.push(header(rowActionId(row.id, ID_HEADER_STREAMS), HEADER_STREAMS));
@@ -331,7 +331,7 @@ function rowSubmenu(row, onOpenScope, onRowAction, onOpenMemory, makeIcon, actio
  * @param {object} o
  * @param {string}   [o.appName]
  * @param {Function} o.onOpenScope   (row) => void   — open the app on that project
- * @param {Function} o.onOpenMemory  () => void      — open Project Context
+ * @param {Function} o.onOpenMemory  () => void      — open Projects
  * @param {Function} o.onOpenApp     () => void      — reveal the window
  * @param {Function} o.onOpenSettings () => void
  * @param {Function} o.onRowAction   (row, action) => void
@@ -381,7 +381,7 @@ export function buildTrayMenuTemplate(model, o = {}) {
   // ENABLED: a disabled item is drawn at reduced contrast and macOS greys its
   // icon — the "barely visible" strip the maintainer reported at v3.47. With
   // per-tool lanes it is a submenu parent (no click); without them it opens
-  // Project Context, as before.
+  // Projects, as before.
   const pulse = m && m.pulse ? m.pulse : null;
   if (pulse && pulse.label) {
     const icon = image(makeIcon, pulse.strip);
@@ -401,7 +401,7 @@ export function buildTrayMenuTemplate(model, o = {}) {
           id: t.id,
           label: t.label,
           // Enabled for the strip's sake (a disabled item's icon is greyed);
-          // it opens Project Context, where the saves it counts are listed.
+          // it opens Projects, where the saves it counts are listed.
           enabled: true,
           click: onOpenMemory,
           ...(s ? { icon: s } : {}),
@@ -526,7 +526,7 @@ export function buildTrayMenuTemplate(model, o = {}) {
   // the state above them: there is no arrangement of data in which the menu
   // stops offering a way back to the app or a way to quit it.
   template.push(sep);
-  template.push({ id: ID_OPEN_MEMORY, label: 'Open Project Context…', click: onOpenMemory });
+  template.push({ id: ID_OPEN_MEMORY, label: 'Open Projects…', click: onOpenMemory });
   template.push({ id: ID_OPEN_APP, label: 'Open ' + appName, click: onOpenApp });
   template.push({ id: ID_SETTINGS, label: 'Settings…', click: onOpenSettings });
 

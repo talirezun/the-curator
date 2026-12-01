@@ -587,9 +587,10 @@ try {
     // v3.99.2 audit: ai-too-long's next step follows the surface.
     for (const surface of ['ingest', 'chat', 'compile', 'health']) all.push([`ai-too-long/${surface}`, USER_MESSAGES['ai-too-long']({ area: 'ai', surface })]);
     const CONTROLS = [
-      [/Settings › Providers & keys/, "'Providers & keys'"],
+      // v4.6.0 (P5-D1): Settings' tabs — the names model.js gives them.
+      [/Settings › AI model & keys/, "'AI model & keys'"],
       [/Replace key/, "'Replace key'"],
-      [/Settings › Knowledge base/, "'Knowledge base'"],
+      [/Settings › Knowledge folder/, "'Knowledge folder'"],
       [/Run system check/, "'Run system check'"],
       [/Settings › General/, "'General'"],
       [/Try Sync now again/, 'Sync now'],
@@ -797,7 +798,7 @@ try {
     ok('ai-too-long in ingest: split the source', /split the source into smaller files/.test(by('ingest')));
     ok('ai-too-long in chat: New chat, never "split the source"', /New chat/.test(by('chat')) && !/split the source/.test(by('chat')));
     ok('ai-too-long in compile: Save to wiki (v4.5.0; was Compile to Wiki), never "split the source"', /Save to wiki/.test(by('compile')) && !/split the source/.test(by('compile')));
-    ok('ai-too-long with no surface (Health): only the model step', !/split the source|New chat|Compile/.test(by()) && /Providers & keys/.test(by()));
+    ok('ai-too-long with no surface (Health): only the model step', !/split the source|New chat|Compile/.test(by()) && /AI model & keys/.test(by()));
     ok('every ai-too-long wording still says not charged', ['ingest', 'chat', 'compile', undefined].every((s) => /not charged/.test(by(s))));
     // The middleware reads the surface from the path.
     eq('surfaceFromPath /api/chat/x', UE.surfaceFromPath('/api/chat/x'), 'chat');

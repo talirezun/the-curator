@@ -2159,7 +2159,7 @@ function renderIngestFailure(message, code, detail) {
           'model, so this is the same fix for all three.</p>' +
         '<div class="ing-model-gone-actions">' +
           '<button type="button" class="btn btn-secondary btn-xs" id="ing-model-gone-settings">' +
-            'Open Settings → Providers &amp; keys</button>' +
+            'Open Settings › AI model &amp; keys</button>' +
         '</div>' +
       '</div>'
     );
@@ -3347,8 +3347,11 @@ function wireListeners() {
   // The way out of a retired build model. There is exactly one control for it
   // and it lives on Settings → Providers & keys; this view points at it rather
   // than growing a second picker, for the same reason chat does not have one.
-  document.getElementById('ing-model-gone-settings')?.addEventListener('click', () => navigate('settings'));
-  document.getElementById('ing-queue-model-gone-settings')?.addEventListener('click', () => navigate('settings'));
+  // v4.6.0: the door names its tab, so it lands on AI model & keys (not on
+  // whichever Settings tab this device last showed).
+  const toModel = () => { requestSettingsSection('model'); navigate('settings'); };
+  document.getElementById('ing-model-gone-settings')?.addEventListener('click', toModel);
+  document.getElementById('ing-queue-model-gone-settings')?.addEventListener('click', toModel);
   document.querySelectorAll('[data-ing-wiki-health]').forEach((btn) => btn.addEventListener('click', goToWikiHealth));
 
   // The main-pane settled line. "Show me" goes through `selectDomain` — the
@@ -3478,8 +3481,8 @@ function clearSingleRunLine() {
   state.singleKeyAttrs = '';
 }
 
-// Every run line's door ("Change model" / "Add one in Providers & keys") is
-// ONE door: Settings › Providers & keys. Wired on #view-root — the shell's
+// Every run line's door ("Change model" / "Add one in AI model & keys") is
+// ONE door: Settings › AI model & keys. Wired on #view-root — the shell's
 // stable container, which also holds this panel when the Domains page hosts it
 // — with the shell's two functions INJECTED (shared/ai-run.js's rule).
 // Idempotent per root, so calling it from every place a line is produced adds
@@ -5172,7 +5175,7 @@ function renderQueueItemRow(item, opts) {
         renderErrorDetail(itemErr.detail, item.errorCode) +
         '<div class="ing-model-gone-actions">' +
           '<button type="button" class="btn btn-secondary btn-xs" id="ing-queue-model-gone-settings">' +
-            'Open Settings → Providers &amp; keys</button>' +
+            'Open Settings › AI model &amp; keys</button>' +
         '</div>' +
       '</div>'
     : ((isFailedItem || isCancelledItem) && item.error)
@@ -5457,3 +5460,7 @@ export function unmountIngestSection() {
 export function ingestSectionBusy() {
   return ingestSectionBusyNow();
 }
+
+// v4.6.0 (P5-D10): Settings › AI model & keys says the SAME typical-article
+// price this run line says — the same words, from the same constant.
+export { typicalCostWords, TYPICAL_ARTICLE_BYTES };

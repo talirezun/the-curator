@@ -35,10 +35,10 @@
    ────────────────────────────────────────────────────────────────────────── */
 
 /* ── The section body ────────────────────────────────────────────────────
-   One element wrapping whichever section is drawn, so a section CHANGE has
-   something of this view's own to animate (renderMain adds `content-reveal`
-   to it, once, on the paint that follows a sidebar click; the class itself is
-   the shell's, in tokens/motion.css).
+   One element wrapping whichever tab is drawn: the root the age clock and
+   the Agents wiring query. (It once carried a section-change reveal
+   animation; v4.6.0's final round removed it: a tab switch swaps its panel in
+   place, and arriving at Settings is the shell's cross-fade.)
 
    DELIBERATELY A BARE BLOCK, AND IT MUST STAY ONE. The blocks inside carry the
    page's whole rhythm through `.settings-job-block + .settings-job-block`
@@ -51,129 +51,13 @@
 
 .settings-view-body { display: block; }
 
-/* ── Sidebar sub-navigation ─────────────────────────────────────────── */
-
-.settings-sidebar-shell {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-  gap: 12px;
-}
-
-/* ── THE LIST AND THE ROW ARE shared/sidebar.css's NOW ────────────────────
-   `renderSidebarGroup` / `renderSidebarRow` (shared/sidebar.js) emit
-   `cur-sb-list settings-nav-list` and `cur-sb-row settings-nav-row` on the
-   SAME elements, so every token this file's binder and four suites address by
-   name survives — and every RULE comes from the kit. What was deleted here,
-   and why each deletion is the point:
-
-     .settings-nav-list's flex column + 2px gap   identical values in the kit
-     .settings-nav-row's box (display, direction, gap, padding, radius,
-       border, background, cursor, font-family, transition, width,
-       text-align)                               the kit's, and the reason the
-                                                 row lands on the app's ONE
-                                                 row height (measured 47.75
-                                                 before, 63.84 after — Domains'
-                                                 own) instead of a third one
-     .settings-nav-row::before and its
-       reduced-motion entry                      R10 — THE VIOLET LEFT LINE.
-                                                 *"if I select General I get a
-                                                 violet line on the left; we
-                                                 don't get this in Domains or
-                                                 Context ... it is a completely
-                                                 other design which got in
-                                                 during development."* The kit
-                                                 declares no `::before` at all,
-                                                 so there is no way back to it.
-     .row-label / .row-hint                      `.cur-sb-name` and
-                                                 `.cur-sb-event`. The hint was
-                                                 `--type-mono` and nothing else
-                                                 in any sidebar was — *"totally
-                                                 different designs — I also
-                                                 think different fonts"* — so
-                                                 it joins the last-event slot
-                                                 Domains' "Ingested · <title>"
-                                                 already occupies.
-     .settings-nav-row.active's --surface-active  the kit paints the filled row
-                                                 with the --mat-row-* ALPHA
-                                                 overlay (an opaque fill stops
-                                                 the sidebar plane's blur for
-                                                 the width of the row). The
-                                                 rule below keeps the NAME and
-                                                 takes the kit's VALUE.
-
-   THREE RULES STAY, each because something reads it BY NAME and the value is
-   the kit's own, so the duplication paints nothing different:
-     :hover    scripts/test-next-design-kit.js §? reads THIS FILE and asserts
-               the alpha overlay, with the shipped --surface-hover as its
-               anti-vacuity control.
-     .active   declared AFTER :hover so the selected row stays selected-looking
-               under the pointer. Deleting it would hand the tie to
-               `.settings-nav-row:hover` — later file, equal specificity — and
-               hovering the current section would un-highlight it.
-     :active   scripts/test-next-press-motion.js's press-transform census names
-               `settings-nav-row` in NAMED_FAMILIES with `moves: true`, and
-               that census reads class names, not kit names.            */
-/* THE ONE BOX PROPERTY THAT STAYS ON THE HISTORICAL NAME. `border: none` is
-   not a reset here, it is the whole subject of scripts/test-next-button-chrome.js:
-   a <button> whose class list resolves NO author border falls through to
-   Chromium's 2px OUTSET UA bevel. shared/sidebar.css declares it on
-   `.cur-sb-row`, which is on the same element — but that scanner resolves the
-   class names it reads in SOURCE, and `.settings-nav-row` is still written by
-   name in views/onboarding.js (the selector its "open the MCP bridge section"
-   door clicks). A border reset costing nothing is cheaper than an alias that
-   resolves to a bevel the day someone writes that name again. */
-.settings-nav-row { border: none; }
-
-/* ── THE HEAD'S ONE ACTION SITS WHERE DOMAINS' FIRST ACTION SITS ────────
-   MEASURED at 1370, both sidebars, same build: Domains draws title 16–36,
-   `New domain` 48–80, `Use existing folder` 100–132 — 12px under the title,
-   then 20px between the two buttons. `.cur-sb-secondary`'s 8px margin is what
-   makes that second gap, and it is correct THERE. Settings passes no primary,
-   so the same 8px landed under the TITLE and put Updates at y=56 where every
-   other sidebar's first action is at y=48: one lone button, eight pixels out
-   of step with the reference design this release exists to match.
-
-   The host places its own control (shared/sidebar.css is linked before this
-   file and says a host may), and the adjacency is what expresses the rule —
-   the margin returns the moment a primary is added above it. The kit-side
-   version of this is `.sidebar-title + .cur-sb-secondary { margin-top: 0 }`,
-   which is P1's file; stated here so it can move up rather than be found
-   again. */
-.sidebar-title + .btn.cur-sb-secondary { margin-top: 0; }
-.settings-nav-row:hover { background: var(--mat-row-hover); }
-.settings-nav-row.active { background: var(--mat-row-active); }
-.settings-nav-row:active { background: var(--mat-row-active); transform: translateX(var(--press-shift)); }
-
-.settings-sidebar-footer {
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-.settings-version {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--text-2xs);
-  color: var(--text-2);
-}
-.settings-restart-flag {
-  display: inline-block;
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--attention-tint);
-  /* The WORD "restart", on its own tint: --attention-text measured 3.21 light.
-     Tone stays in the tint; the label is --text (16.39 light / 13.81 dark). */
-  color: var(--text);
-  border: 1px solid var(--accent-border);
-  /* Was 9px. Converted to the ramp so the whole Settings screen follows the
-     Text size setting — a screen where the control scales and the badge beside
-     it does not reads as a rendering bug. --text-2xs is 10px at scale 1, the
-     nearest ramp step; the 1px difference is the cost of being on the ramp. */
-  font-size: var(--text-2xs);
-}
+/* ── NO SIDEBAR (v4.6.0, P5-D1) ──────────────────────────────────────────
+   Settings is one object page, so its tabs are the navigation. The old
+   sidebar of sections — its shell, the three `.settings-nav-row` state rules,
+   the Updates button's placement, the version footer and its restart flag —
+   was removed in the fix round (audit minor 10); git keeps it. The column
+   itself is taken out of the grid at the bottom of this file. */
+.settings-sidebar-shell { display: none; }
 
 /* ── Section content shell ───────────────────────────────────────────── */
 
@@ -2067,17 +1951,9 @@
    sidebar in the app, and a fill is a colour — there is no motion in it to
    reduce. shared/sidebar.css carries the row's own reduced-motion escape for
    the press. */
-@media (prefers-reduced-motion: reduce) {
-  /* `.theme-seg-btn:active` used to be on this line. It left with the
-     control, to shell.css, where the press it cancels now lives — a
-     reduced-motion opt-out that is not in the same file as its press still
-     works and cannot be found from it. */
-  /* `.settings-nav-row::before { transition: none }` used to be on the next
-     line. The edge it cancelled is gone (R10, see the sidebar block at the
-     top of this file): the selected row is the FILLED row, which is a colour
-     and not motion, so there is nothing here left to reduce. */
-  .settings-nav-row:active { transform: none; }
-}
+/* (The reduced-motion block that stood here held `.theme-seg-btn:active`,
+   which moved to shell.css, and `.settings-nav-row:active`, which went with
+   the sidebar in v4.6.0. Nothing in this file moves on press any more.) */
 
 .settings-block-footnote {
   margin: var(--space-6) 0 0;
@@ -2128,7 +2004,8 @@
   font-weight: var(--weight-medium);
   color: var(--text);
 }
-.build-model-popup { min-width: 260px; }
+/* v4.6.0: never wider than its column (at 375 px the 260px floor ran 4px past it). */
+.build-model-popup { min-width: min(260px, 100%); max-width: 100%; }
 /* The id line. In the TEXT face at --text-2, not monospace — a model has a NAME
    a person reads and an ID a machine routes on, and the old line had only the
    id, in code face, as the one thing on screen naming what the money is spent
@@ -2923,7 +2800,7 @@
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.trash-note {
+.trash-note, .trash-folder {
   margin-top: var(--space-4);
   font-size: var(--text-xs);
   color: var(--text-2);
@@ -3028,3 +2905,78 @@
 /* The overview is the column's first block; the section rhythm (--space-12,
    the Domain page's `.dm-section + .dm-section`) separates it from ①. */
 .settings-ov-section { margin-bottom: var(--space-12); }
+
+/* ══ THE OBJECT PAGE (v4.6.0, phase 5 release 1, CONTRACT-settings-v460) ═══
+   views/settings/page.js owns the markup. Every `stg-` class is LAYOUT ONLY:
+   the header's box, a panel's stack, the lede, the card that holds rows, the
+   quiet line. Rows, chips, notices, tables and tabs are the kit's
+   (shared/*.css) — scripts/test-settings-page.js refuses a `stg-` class that
+   names one, and a rule here that restyles a kit- class. */
+
+/* NO SIDEBAR (P5-D1). Settings is one object, so its tabs are the navigation.
+   The view registers with `noSidebar: true`; the SHELL takes the column out
+   of the grid while it is mounted (app.js mountView → `data-no-sidebar` on
+   <html>, shell.css). Nothing here restates it. */
+.stg-head { min-width: 0; }
+.stg-panel { min-width: 0; display: block; }
+.stg-panel:focus { outline: none; }
+.stg-anchor { display: block; scroll-margin-top: var(--space-12); }
+.stg-anchor:focus { outline: none; }
+/* An anchor wrapper (a door's landing: #stg-keys, #stg-model, #stg-limits)
+   keeps the page's block rhythm: shell.css's sibling gap between two blocks
+   cannot see through the wrapper, so the same --space-12 is said here, on
+   the wrapper, only where a block sits on either side of it. */
+.stg-panel > .stg-anchor + .settings-block,
+.stg-panel > .settings-block + .stg-anchor,
+.stg-panel > .stg-anchor + .stg-anchor { margin-top: var(--space-12); }
+.stg-lede {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0 0 var(--space-8);
+}
+.stg-lede-text { margin: 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
+.stg-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+  min-width: 0;
+}
+.stg-key-open { padding: var(--space-4) var(--space-6); border-top: 1px solid var(--border); }
+.stg-key-open:first-child { border-top: 0; }
+.stg-typical,
+.stg-sentence,
+.stg-facts { margin: var(--space-4) 0 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text-2); overflow-wrap: anywhere; }
+.stg-facts-k { color: var(--text-3); margin-right: var(--space-3); }
+.stg-empty { margin: 0; padding: var(--space-8) var(--space-10); color: var(--text-3); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
+.stg-default-domain { margin-top: var(--space-6); }
+.stg-quiet { overflow-anchor: none; margin: var(--space-10) 0 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
+.stg-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.stg-link:hover { text-decoration: underline; }
+.stg-link:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+
+/* v4.6.0: the build picker and its wrappers shrink to the column at 375 px. */
+.build-current-popup, .build-current-popup .lb { max-width: 100%; min-width: 0; }
+
+/* v4.6.0 fix round (screen review 3): the Software update row states where
+   you are, beside Check for updates. Layout only. */
+.stg-update-bar { align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.stg-update-state { display: flex; align-items: center; gap: var(--space-4); margin: 0; color: var(--text-2); min-width: 0; flex: 1 1 16rem; }
+
+/* Screen review 1: Your AI model in Simple — the picker, then the provider
+   and the typical price on the SAME line, inside the card. Layout only. */
+.stg-model-meta { color: var(--text-2); min-width: 0; }
+.stg-model-meta .stg-typical { display: inline; margin: 0; }
+/* Screen review 2: Your AI model's lede names every job on one line at the
+   column's width (the 66ch prose cap broke it before "plans" and left the ⓘ
+   alone); `pretty` keeps a short last line from being one word. */
+.stg-panel .settings-block-build .settings-job-lede { max-width: none; text-wrap: pretty; }

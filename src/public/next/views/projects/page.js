@@ -179,9 +179,13 @@ export function nowPanel(m) {
   }
   if (m.handoff) {
     const h = m.handoff;
+    // v4.6.0 (owner, P-1): "About this note" is its OWN kit card with its
+    // heading inside, the shape of "This work-stream's journal" below it —
+    // never a table caption floating at the column's edge under the note.
     const facts = m.pro && Array.isArray(m.proFacts) && m.proFacts.length
-      ? table({ id: 'prj-now-facts', caption: 'About this note', columns: [{ id: 'k', label: 'Field' }, { id: 'v', label: 'Value' }],
-        rows: m.proFacts.map((f, i) => ({ id: 'f' + i, cells: { k: f.label, v: f.value } })) })
+      ? card('<header class="prj-card-head">' + h2('About this note') + '</header>'
+        + table({ id: 'prj-now-facts', columns: [{ id: 'k', label: 'Field' }, { id: 'v', label: 'Value' }],
+          rows: m.proFacts.map((f, i) => ({ id: 'f' + i, cells: { k: f.label, v: f.value } })) }), 'About this note')
       : '';
     out.push(card(
       '<header class="prj-card-head">'
@@ -196,15 +200,19 @@ export function nowPanel(m) {
       + '<footer class="prj-card-foot">'
         // "Saved" is a fact, not one of the closed status words (D9), so it
         // is said in the footer's text rather than drawn as a chip.
-        + '<span class="prj-foot-facts"><span class="prj-foot-text">Saved · ' + esc(h.footer || '') + '</span></span>'
-        + '<button type="button" class="prj-link" data-prj-act="open-note"' + (h.targetId ? ' id="' + esc(h.targetId) + '"' : '') + '>Open the full note ›</button>'
-        + (h.deleteScope ? '<button type="button" class="btn btn-ghost btn-xs" data-ws-delete="' + esc(h.deleteScope) + '">' + esc(wsDeleteLabel(h.deleteScope)) + '</button>' : '')
-      + '</footer>'
-      + facts,
+        + '<p class="prj-foot-facts"><span class="prj-foot-text">Saved · ' + esc(h.footer || '') + '</span></p>'
+        // P-1: the actions on their OWN line, below the facts; they may wrap,
+        // never be cut (the card clips overflow, so nothing may be wider).
+        + '<div class="prj-foot-acts">'
+          + '<button type="button" class="prj-link" data-prj-act="open-note"' + (h.targetId ? ' id="' + esc(h.targetId) + '"' : '') + '>Open the full note ›</button>'
+          + (h.deleteScope ? '<button type="button" class="btn btn-ghost btn-xs" data-ws-delete="' + esc(h.deleteScope) + '">' + esc(wsDeleteLabel(h.deleteScope)) + '</button>' : '')
+        + '</div>'
+      + '</footer>',
       'The latest note'));
     // e2e M7: the confirm card sits AT the press (under the note it deletes),
     // never below Earlier notes.
     out.push(flow(m.deleteHtml, 'deleteHtml'));
+    if (facts) out.push(facts);
     if (m.pro && m.journal && Array.isArray(m.journal.rows) && m.journal.rows.length) {
       out.push(card('<header class="prj-card-head">' + h2('This work-stream’s journal') + '</header>'
         + table({ id: 'prj-journal', columns: [

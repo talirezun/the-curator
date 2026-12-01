@@ -234,8 +234,8 @@ section('3. describeRun — one estimate shape, absent means omitted');
     'no key: {job, jobLabel, needsKey:true} and nothing else');
   let msg = null;
   try { getProviderInfo(); } catch (e) { msg = e.message; }
-  eq(msg, 'No LLM API key found. Add one in Settings › Providers & keys (Gemini, Anthropic or OpenRouter), '
-    + 'or set GEMINI_API_KEY / ANTHROPIC_API_KEY in .env.', 'the REAL no-key throw names Providers & keys and all three providers');
+  eq(msg, 'No LLM API key found. Add one in Settings › AI model & keys (Gemini, Anthropic or OpenRouter), '
+    + 'or set GEMINI_API_KEY / ANTHROPIC_API_KEY in .env.', 'the REAL no-key throw names AI model & keys (v4.6.0: the tab) and all three providers');
   ok(typeof msg === 'string' && msg.startsWith('No LLM API key found.'),
     'the prefix three suites key on ("No LLM API key found.") is unchanged');
 

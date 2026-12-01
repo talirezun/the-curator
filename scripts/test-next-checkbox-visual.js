@@ -647,7 +647,9 @@ try {
   await new Promise(r => setTimeout(r, 1500));
   await page.evaluate(function (port) {
     if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
-    document.getElementById('btn-sb-open-view')?.click();
+    // v4.7.0 (P5-D8): the domain page's Shared Brain tab opens the wizard IN
+    // PLACE — Join with an invite… turns the install flag on in the same press.
+    (document.getElementById('sbp-join') || document.getElementById('btn-sb-open-view'))?.click();
   }, PORT);
   await new Promise(r => setTimeout(r, 1200));
   await page.evaluate(async function (port) {
@@ -660,11 +662,13 @@ try {
 
   const gate = await page.evaluate(function (port) {
     if (String(location.port) !== String(port)) throw new Error('origin guard: wrong port ' + location.port);
-    const cta = [...document.querySelectorAll('button')]
-      .find(b => /join|connect|create/i.test(b.textContent || '') && !b.disabled);
-    if (!cta) return { ok: false, reason: 'no Shared Brain CTA on screen',
-                        buttons: [...document.querySelectorAll('button')].map(b => (b.textContent || '').trim()).slice(0, 12) };
-    cta.click();
+    if (!document.getElementById('sbw-panel-step-5')) {
+      const cta = [...document.querySelectorAll('button')]
+        .find(b => /join|connect|create/i.test(b.textContent || '') && !b.disabled);
+      if (!cta) return { ok: false, reason: 'no Shared Brain CTA on screen',
+                          buttons: [...document.querySelectorAll('button')].map(b => (b.textContent || '').trim()).slice(0, 12) };
+      cta.click();
+    }
     const panel = document.getElementById('sbw-panel-step-5');
     if (!panel) return { ok: false, reason: 'wizard did not render step 5' };
     panel.classList.remove('sbw-hidden');

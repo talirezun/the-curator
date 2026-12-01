@@ -1,0 +1,557 @@
+#!/usr/bin/env node
+/**
+ * e2e-settings.mjs — LIVE_LOCAL. Settings on the kit (v4.6.0, phase 5
+ * release 1, CONTRACT-settings-v460) in a REAL browser, against an isolated
+ * demo world (scripts/demo-domain.mjs), with the model STUBBED
+ * (scripts/test-helpers/chat-model-stub.mjs: no provider is ever called; its
+ * log is asserted clean). Never the real knowledge folder, never the real
+ * .curator-config.json: CURATOR_TEST_USER_DATA_DIR, CURATOR_TEST_DOMAINS_DIR,
+ * a fake HOME and CURATOR_NO_OPEN.
+ *
+ * EVERY PRESS IS A REAL POINTER PRESS: the control is hit-tested at its
+ * centre with elementFromPoint and pressed with CDP mouse events; a covered
+ * control is a failure (the v4.5.0 B1 lesson), never `el.click()`.
+ *
+ *   1. one page, no sidebar: the header, the ONE sentence, five tabs
+ *   2. every tab in Simple, pressed; focus on the tab, never <body>
+ *   3. Pro toggled on every tab with the rail switch: the tab stays, Pro's
+ *      instruments appear, focus never on <body>
+ *   4. a key added, replaced and disconnected (a fake key; nothing is called)
+ *   5. a build pick, and a refused pick (the refusal simulated at the route)
+ *      — #build-pick-error on screen in Simple
+ *   6. Choose folder refused while Sync is connected (simulated): the
+ *      refusal and Open Sync, in Simple
+ *   7. a trash restore, and a typed Delete forever
+ *   8. the doors: "updates" lands on General with Software update (its
+ *      heading) in view and focused; "health" lands on Spending limits, whose
+ *      Turn on Pro › lands on the input; and a REAL door from another view —
+ *      Domain › Add's "Change model" — lands on Your AI model, focused (M5)
+ *   8b. a background read landing (delayed 4 s) while a key is being typed and
+ *      while the model menu is open: nothing is repainted under the user (M2)
+ *   8c. (final round) a model menu opened as soon as Settings shows is not
+ *      closed by the entry's own reads landing (held 2.5 s)
+ *   8d. (final round) leaving Settings brings the sidebar back; the desktop
+ *      update dialog's door (desktop/lib/menu.js settingsClickJs('updates'))
+ *      lands on General's Software update
+ *   9. 375 px, both modes, every tab: no sideways scroll; both themes
+ *
+ * --shots <dir> writes the screen-review shots; --keep keeps the world.
+ */
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { launchBrowser, findBrowser } from './visual/browser.js';
+import { CdpConnection, CdpPage } from './visual/cdp.js';
+
+const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
+const KEEP = args.includes('--keep');
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+let passed = 0;
+let failed = 0;
+function step(name, ok, detail) {
+  if (ok) { passed++; console.log('  \x1b[32m✓\x1b[0m ' + name + (detail ? ' — ' + String(detail).slice(0, 220) : '')); }
+  else { failed++; console.log('  \x1b[31m✗\x1b[0m ' + name + (detail ? ' — ' + String(detail).slice(0, 700) : '')); }
+  return !!ok;
+}
+if (!findBrowser()) {
+  console.log('⊘ e2e-settings: no Chrome / Chromium / Edge found — skipped (it needs a real browser).');
+  process.exit(0);
+}
+
+const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-settings-'));
+const ws = { domains: path.join(base, 'domains'), userData: path.join(base, 'userdata'), home: path.join(base, 'home') };
+mkdirSync(ws.home, { recursive: true });
+execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), ws.domains, '--now', new Date().toISOString(), '--workspace', ws.userData], {
+  cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
+  env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
+});
+writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
+  geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
+const stubLog = path.join(base, 'stub.log');
+writeFileSync(stubLog, '');
+
+const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const env = { ...process.env };
+for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
+Object.assign(env, { PORT: String(port), CURATOR_NO_OPEN: '1', HOME: ws.home, CURATOR_TEST_USER_DATA_DIR: ws.userData,
+  CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_INSTALL_HOME: ws.home, CHAT_STUB_LOG: stubLog });
+const child = spawn(process.execPath, ['--import', path.join(REPO, 'scripts/test-helpers/chat-model-stub.mjs'), path.join(REPO, 'src', 'server.js')],
+  { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+let serverLog = '';
+child.stdout.on('data', (d) => { serverLog += d; });
+child.stderr.on('data', (d) => { serverLog += d; });
+const origin = `http://localhost:${port}`;
+for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
+
+const TABS = ['general', 'providers', 'storage', 'mcp', 'trash'];
+
+let browser = null;
+let conn = null;
+try {
+  browser = await launchBrowser();
+  conn = await CdpConnection.connect(browser.wsUrl);
+  const page = await CdpPage.create(conn);
+  await page.setViewport(1440, 1000, 1);
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  await page.navigate(origin + '/api/version');
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
+    localStorage.setItem('curator-next-view', 'chat'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
+    sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
+  await page.navigate(origin);
+
+  const until = async (label, fn, arg, ms = 20000) => {
+    const t0 = Date.now();
+    for (;;) {
+      let v = null;
+      try { v = await page.evaluate(fn, arg); } catch { v = null; }
+      if (v) return v;
+      if (Date.now() - t0 > ms) throw new Error('timed out waiting for ' + label);
+      await delay(120);
+    }
+  };
+  const setTheme = async (theme) => {
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
+    await page.evaluate((t) => { localStorage.setItem('curator-next-theme', t); document.documentElement.setAttribute('data-theme', t); }, theme);
+  };
+  const shot = async (name) => {
+    if (!SHOTS) return;
+    await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast, [data-toast]').forEach((t) => { t.style.display = 'none'; }));
+    await delay(250);
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
+  };
+  const hitTest = (sel, which = 0) => page.evaluate((s, w) => {
+    const all = [...document.querySelectorAll(s)].filter((e) => e.getClientRects().length);
+    const el = w === 'last' ? all[all.length - 1] : all[w];
+    if (!el) return { ok: false, why: 'missing' };
+    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return { ok: false, why: 'no box' };
+    const x = r.x + r.width / 2;
+    const y = r.y + r.height / 2;
+    const top = document.elementFromPoint(x, y);
+    const hit = !!top && (top === el || el.contains(top));
+    const d = (n) => (n ? (n.tagName + (n.id ? '#' + n.id : '') + (n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\s+/).join('.') : '')).slice(0, 90) : 'null');
+    return { ok: hit, x, y, why: hit ? '' : 'covered by ' + d(top), target: d(el) };
+  }, sel, which);
+  const press = async (sel, which = 0) => {
+    const h = await hitTest(sel, which);
+    if (!h.ok) throw new Error('real-pointer press refused on ' + sel + ' [' + which + ']: ' + h.why);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+    await page.click(h.x, h.y);
+    return h;
+  };
+  const typeText = async (text) => { await page.send('Input.insertText', { text }); };
+  // Never <body>, and never the tab PANEL (tabindex -1, no outline: a focus
+  // nobody can see — audit minor 1).
+  const notBody = () => page.evaluate(() => !!document.activeElement && document.activeElement !== document.body
+    && !document.activeElement.matches('[data-stg-panel]'));
+  const activeId = () => page.evaluate(() => (document.activeElement ? document.activeElement.id || document.activeElement.className || document.activeElement.tagName : null));
+  const noSideways = () => page.evaluate(() => {
+    const m = document.querySelector('main.main') || document.scrollingElement;
+    return m.scrollWidth <= m.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
+  });
+  const selected = () => page.evaluate(() => { const t = document.querySelector('.stg-head [role="tab"][aria-selected="true"]'); return t ? t.getAttribute('data-kit-tab') : null; });
+  const text = () => page.evaluate(() => (document.getElementById('view-root') || document.body).innerText.replace(/\s+/g, ' '));
+  const isPro = () => page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on');
+  const pressTab = async (id) => {
+    await press('#stt-tab-' + id);
+    await until('tab ' + id, (t) => { const s = document.querySelector('.stg-head [role="tab"][aria-selected="true"]'); return s && s.getAttribute('data-kit-tab') === t && !!document.querySelector('[data-stg-panel="' + t + '"]'); }, id);
+    await delay(300);
+  };
+  const pressPro = async () => {
+    const was = await isPro();
+    await press('#rail-pro-switch');
+    await until('Pro ' + (was ? 'off' : 'on'), (w) => (document.documentElement.getAttribute('data-pro') === 'on') !== w, was);
+    await delay(500);
+  };
+
+  // ── 1. One page, no sidebar ─────────────────────────────────────────────
+  await until('the app', () => !!document.querySelector('[data-view="settings"]'));
+  await press('[data-view="settings"]');
+  await until('Settings', () => !!document.querySelector('.stg-head .kit-op-title'));
+  await delay(1200);
+  {
+    const h = await page.evaluate(() => ({
+      title: document.querySelector('.stg-head .kit-op-title').textContent,
+      sentence: (document.querySelector('.stg-head .kit-op-status') || {}).textContent || '',
+      tabs: [...document.querySelectorAll('.stg-head [role="tab"]')].map((t) => t.getAttribute('data-kit-tab')),
+      sidebar: getComputedStyle(document.getElementById('sidebar')).display,
+      guide: !!document.getElementById('stg-guide-btn'),
+    }));
+    step('one object page: the title, five tabs in order', h.title === 'Settings' && h.tabs.join(',') === TABS.join(','), h.tabs.join(','));
+    step('the ONE status sentence, from real readings', /The Curator v\d|Up to date/.test(h.sentence) && /Your wiki builds on .+\(Gemini\)\./.test(h.sentence), h.sentence);
+    step('no sidebar (the tabs are the navigation)', h.sidebar === 'none', h.sidebar);
+    step('Show setup guide is the header\'s action', h.guide);
+  }
+  await shot('simple-general-1440-dark');
+
+  // ── 2. Every tab in Simple ──────────────────────────────────────────────
+  for (const t of TABS) {
+    await pressTab(t);
+    step('Simple · ' + t + ': pressed with the mouse, shown, focus on its tab', await selected() === t && await page.evaluate((x) => document.activeElement && document.activeElement.id === 'stt-tab-' + x, t), await activeId());
+    step('Simple · ' + t + ': the quiet line names what Pro adds, with Turn on Pro ›', await page.evaluate(() => !!document.querySelector('.stg-quiet [data-stg-act="pro-on"]')));
+    await shot('simple-' + t + '-1440-dark');
+  }
+  // Keyboard: arrows move along the strip.
+  await press('#stt-tab-general');
+  await delay(200);
+  await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+  await until('arrow to AI model & keys', () => { const s = document.querySelector('.stg-head [role="tab"][aria-selected="true"]'); return s && s.getAttribute('data-kit-tab') === 'providers'; });
+  await delay(300);
+  step('← → move along the tabs, and focus follows (never <body>)', await page.evaluate(() => document.activeElement && document.activeElement.id === 'stt-tab-providers'), await activeId());
+
+  // ── 3. Pro toggled on every tab ─────────────────────────────────────────
+  for (const t of TABS) {
+    await pressTab(t);
+    await pressPro();
+    const on = await page.evaluate((x) => ({ tab: (document.querySelector('.stg-head [role="tab"][aria-selected="true"]') || {}).getAttribute?.('data-kit-tab'),
+      strip: !!document.getElementById('stg-ai-ov'), mcpOv: !!document.getElementById('mcp-overview'), quiet: !!document.querySelector('.stg-quiet') }), t);
+    step('Pro on · ' + t + ': the same tab, no quiet line, focus not on <body>', on.tab === t && !on.quiet && await notBody(), JSON.stringify(on) + ' ' + await activeId());
+    if (t === 'providers') step('Pro · AI model & keys: the figure strip and the catalogue', on.strip && /All models/.test(await text()));
+    if (t === 'mcp') step('Pro · Agents: the tile strip and Test all tools', on.mcpOv && await page.evaluate(() => !!document.getElementById('btn-mcp-exercise')));
+    await shot('pro-' + t + '-1440-dark');
+    await pressPro();
+    step('Pro off · ' + t + ': back to Simple on the same tab, focus not on <body>', await selected() === t && !(await isPro()) && await notBody(), await activeId());
+  }
+
+  // ── 4. A key: add, cancel, replace, disconnect (Simple) ─────────────────
+  await pressTab('providers');
+  {
+    // Cancel first (audit minor 2): the row closes back to its kit Row, focused.
+    await press('[data-stg-key="anthropic"]');
+    await until('the key field', () => !!document.getElementById('replace-input-anthropic'));
+    await press('[data-cancel-replace="anthropic"]');
+    await until('closed', () => !document.getElementById('replace-input-anthropic'));
+    await delay(300);
+    step('Cancel closes the key row back to its kit Row, with focus on its Add key', await page.evaluate(() => !document.querySelector('[data-stg-key-open="anthropic"]')
+      && document.activeElement && document.activeElement.getAttribute('data-stg-key') === 'anthropic'), await activeId());
+    await press('[data-stg-key="anthropic"]');
+    await until('the key field', () => !!document.getElementById('replace-input-anthropic'));
+    step('Add key opens the key field in place, focused', await page.evaluate(() => document.activeElement && document.activeElement.id === 'replace-input-anthropic'));
+    await typeText('anthropic-e2e-fake-key-0001');
+    await press('[data-save-key="anthropic"]');
+    await until('the key saved', () => !document.getElementById('replace-input-anthropic') && /Replace key/.test((document.querySelector('[data-stg-key="anthropic"]') || {}).textContent || ''), null, 15000);
+    await delay(600);
+    step('a key added in Simple: Anthropic\'s kit Row says Replace key, focus on it', await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-stg-key') === 'anthropic'), await activeId());
+    await press('[data-stg-key="anthropic"]');
+    await until('the open row', () => !!document.querySelector('[data-replace="anthropic"]'));
+    await press('[data-replace="anthropic"]');
+    await until('the replace field', () => !!document.getElementById('replace-input-anthropic'));
+    await typeText('anthropic-e2e-fake-key-0002');
+    await press('[data-save-key="anthropic"]');
+    await until('replaced', () => !document.getElementById('replace-input-anthropic') && !!document.querySelector('[data-stg-key="anthropic"]'), null, 15000);
+    await delay(400);
+    step('a key replaced in Simple: still connected, focus not on <body>', await notBody(), await activeId());
+    const cfgBefore = JSON.parse(readFileSync(path.join(ws.userData, '.curator-config.json'), 'utf8'));
+    step('the key reached the ISOLATED config only, ending …0002', String(cfgBefore.anthropicApiKey || '').endsWith('0002'));
+    await press('[data-stg-key="anthropic"]');
+    await until('the open row', () => !!document.querySelector('[data-disconnect="anthropic"]'));
+    await press('[data-disconnect="anthropic"]');
+    try { await until('a confirm', () => !!document.querySelector('.cfd-confirm'), null, 1500); await press('.cfd-confirm'); } catch { /* no confirm on this build */ }
+    await until('disconnected', () => !document.querySelector('[data-disconnect="anthropic"]'), null, 15000);
+    await delay(500);
+    step('a key disconnected in Simple: the row says Not connected, focus not on <body>', /Not connected/.test(await text()) && await notBody(), await activeId());
+    await shot('simple-providers-key-done');
+  }
+
+  // ── 5. A build pick, and a refused pick ─────────────────────────────────
+  {
+    await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'));
+    const pickOther = async () => {
+      await press('[data-lb-trigger="build-model-lb"]');
+      await until('the menu', () => !!document.querySelector('.lb-menu [role="option"]'));
+      const i = await page.evaluate(() => [...document.querySelectorAll('.lb-menu [role="option"]')].findIndex((o) => o.getAttribute('aria-selected') !== 'true'));
+      await press('.lb-menu [role="option"]', i);
+    };
+    await pickOther();
+    await until('the pick saved', () => /You chose this one/.test(document.getElementById('view-root').innerText), null, 15000);
+    step('a build pick in Simple: "You chose this one", with Follow the app default', await page.evaluate(() => !!document.querySelector('[data-pick-clear]')));
+    step('…and its typical-article price, never a per-1M rate (P5-D10)', /about \$[\d.]+–\$[\d.]+ for a typical article/.test(await text()) && !/per 1M/.test(await page.evaluate(() => document.querySelector('[data-stg-panel]').innerText)), (await text()).match(/about[^.]*typical article/));
+    // The refusal, simulated at the route (the server's refusal shape).
+    await page.evaluate(() => {
+      const real = window.fetch;
+      window.__realFetch = real;
+      window.fetch = (u, o) => (String(u).includes('/api/config/api-keys/build-model')
+        ? Promise.resolve(new Response(JSON.stringify({ ok: false, error: 'That model is not offered for building a wiki on this key.' }), { status: 400, headers: { 'content-type': 'application/json' } }))
+        : real(u, o));
+    });
+    await pickOther();
+    await until('the refusal', () => !!document.getElementById('build-pick-error'), null, 10000);
+    await delay(300);
+    step('a refused pick in Simple: #build-pick-error is on screen and says why', await page.evaluate(() => { const e = document.getElementById('build-pick-error'); const r = e.getBoundingClientRect(); return /not offered/.test(e.textContent) && r.height > 0; }));
+    step('…and focus is not on <body>', await notBody(), await activeId());
+    await shot('simple-providers-refused-pick');
+    await page.evaluate(() => { window.fetch = window.__realFetch; });
+    await press('[data-pick-clear]');
+    await until('back on the default', () => /follows the app default/.test(document.getElementById('view-root').innerText), null, 15000);
+  }
+
+  // ── 6. Choose folder refused while Sync is connected (simulated) ───────
+  await pressTab('storage');
+  {
+    await page.evaluate(() => {
+      const real = window.fetch;
+      window.__realFetch = real;
+      window.fetch = (u, o) => (String(u).includes('/api/config/pick-folder')
+        ? Promise.resolve(new Response(JSON.stringify({ ok: false, reason: 'sync-connected', error: 'The knowledge folder can’t change while Sync is connected. Disconnect Sync first, then choose the folder.' }), { status: 400, headers: { 'content-type': 'application/json' } }))
+        : real(u, o));
+    });
+    await press('#btn-choose-folder');
+    await until('the refusal', () => /while Sync is connected/.test(document.getElementById('view-root').innerText), null, 10000);
+    await delay(300);
+    step('Choose folder refused while Sync is connected: the refusal and Open Sync, in Simple', await page.evaluate(() => !!document.querySelector('[data-stg-act="open-sync"]')));
+    step('…focus not on <body>', await notBody(), await activeId());
+    await shot('simple-storage-sync-refusal');
+    await page.evaluate(() => { window.fetch = window.__realFetch; });
+    step('the folder sentence and the GitHub token row are in Simple', /\d+ domains? · [\d,]+ pages?/.test(await text()) && /GitHub read-only token/.test(await text()));
+  }
+
+  // ── 6b. The GitHub read token, start to finish in Simple ─────────────────
+  // A synthetic token (composed at run time, so no credential-shaped literal
+  // sits in the repository), saved to the ISOLATED config only.
+  {
+    step('Simple: "No GitHub read-only token." in a sentence, with Add token', /No GitHub read-only token\./.test(await text()) && await page.evaluate(() => !!document.getElementById('gh-token-edit')));
+    await press('#gh-token-edit');
+    await until('the token field', () => !!document.getElementById('gh-token-input'));
+    step('Add token opens the field, focused', await page.evaluate(() => document.activeElement && document.activeElement.id === 'gh-token-input'), await activeId());
+    await typeText('github' + '_pat_' + 'E2EFAKE0'.repeat(4));
+    await press('#gh-token-save');
+    await until('saved', () => /A GitHub read-only token is saved\./.test(document.getElementById('view-root').innerText), null, 10000);
+    step('a token saved in Simple: the sentence says so, Test is offered, no "ends in" detail line', !/ends in/.test(await text()) && await page.evaluate(() => !!document.getElementById('gh-token-test')));
+    step('…focus not on <body>', await notBody(), await activeId());
+    await shot('simple-storage-github-token');
+    await pressPro();
+    step('Pro adds the token\'s detail line (ends in …)', /ends in …/.test(await text()));
+    await pressPro();
+    await press('#gh-token-disconnect');
+    await until('disconnected', () => /No GitHub read-only token\./.test(document.getElementById('view-root').innerText), null, 10000);
+    step('Disconnect in Simple: back to "No GitHub read-only token.", focus not on <body>', await notBody(), await activeId());
+  }
+
+  // ── 7. Trash: restore, and Delete forever with the typed name ───────────
+  await pressTab('trash');
+  {
+    const entries = await page.evaluate(async () => (await (await fetch('/api/trash')).json()).entries || []);
+    step('the demo trash has entries to work on', entries.length >= 2, entries.length);
+    if (entries.length >= 2) {
+      await press('[data-trash-restore]', 0);
+      await until('the restore outcome', () => !!document.getElementById('trash-outcome-ok'), null, 15000);
+      await delay(300);
+      step('a trash restore: its outcome is said, focus not on <body>', /Restored/.test(await text()) && await notBody(), await activeId());
+      await press('#trash-outcome-ok');
+      await delay(400);
+      const rowId = await page.evaluate(() => { const b = document.querySelector('[data-trash-delete]'); return b ? b.closest('.trash-row').getAttribute('data-trash-id') || b.getAttribute('data-trash-id') : null; });
+      const left = await page.evaluate(async () => (await (await fetch('/api/trash')).json()).entries || []);
+      const target = left.find((e) => e.id === rowId) || left[0];
+      const word = target.name || target.id;
+      await press('[data-trash-delete]', 0);
+      await until('the typed confirm', () => !!document.getElementById('trash-del-input'));
+      step('Delete forever asks for the typed name, and Delete waits for it', await page.evaluate(() => document.getElementById('trash-del-go').disabled === true));
+      await press('#trash-del-input');
+      await typeText(word);
+      await delay(200);
+      await shot('simple-trash-typed-confirm');
+      await press('#trash-del-go');
+      await until('the delete outcome', () => !!document.getElementById('trash-outcome-ok'), null, 15000);
+      await delay(300);
+      step('a typed Delete forever: its outcome is said, focus not on <body>', await notBody(), await activeId());
+    }
+  }
+
+  // ── 8. The doors ────────────────────────────────────────────────────────
+  {
+    const door = async (id) => {
+      await press('[data-view="chat"]');
+      await delay(600);
+      await page.evaluate(async (s) => { const app = await import('/next/app.js'); app.requestSettingsSection(s); }, id);
+      await press('[data-view="settings"]');
+      await until('Settings', () => !!document.querySelector('.stg-head'));
+      await delay(1500);
+    };
+    await door('updates');
+    step('the "updates" door lands on General with Software update\'s HEADING in view (audit minor 3)', await selected() === 'general'
+      && await page.evaluate(() => { const h = document.querySelector('#stg-updates .settings-job-title'); const r = h.getBoundingClientRect(); return r.top >= 0 && r.bottom < innerHeight; }),
+      await page.evaluate(() => JSON.stringify(document.querySelector('#stg-updates .settings-job-title').getBoundingClientRect())));
+    // (This door is asked for by script and entered by the RAIL's own press,
+    // so the rail button keeps its focus — a control that still holds focus
+    // is never robbed. The real door below, whose button leaves with its
+    // view, is where focus must land ON the anchor.)
+    step('…and focus is not on <body> or the panel', await notBody(), await activeId());
+    step('the Software update row states where you are, beside Check for updates (screen review 3)',
+      /Not checked yet · running v\d|You’re up to date · running v\d/.test(await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent || '')),
+      await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent));
+    // A REAL door from another view (audit M5): Domain › Add's "Change model".
+    await press('[data-view="domains"]');
+    await until('Domains', () => !!document.getElementById('dmt-tab-add'), null, 15000);
+    await delay(600);
+    await press('#dmt-tab-add');
+    await until('the run line\'s door', () => !!document.querySelector('[data-ai-run-door="model"]'), null, 15000);
+    await delay(400);
+    await press('[data-ai-run-door="model"]');
+    await until('Settings', () => !!document.querySelector('.stg-head'), null, 15000);
+    await delay(1600);
+    step('Domain › Add\'s "Change model" (pressed with the mouse) lands on AI model & keys', await selected() === 'providers', await selected());
+    step('…with Your AI model in view and focused — never <body>', await page.evaluate(() => {
+      const a = document.activeElement; const m = document.getElementById('stg-model'); const r = m && m.getBoundingClientRect();
+      return !!a && a !== document.body && a.id === 'stg-model' && r && r.top < innerHeight && r.bottom > 0; }), await activeId());
+    await shot('simple-providers-door-change-model');
+    await door('health');
+    step('Health\'s door ("health") lands on AI model & keys › Spending limits, in view', await selected() === 'providers'
+      && await page.evaluate(() => { const r = document.getElementById('stg-limits').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }));
+    await press('#stg-limits [data-stg-act="pro-on"]');
+    await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on');
+    await delay(800);
+    step('…and its Turn on Pro › lands on the spending-limit input', await page.evaluate(() => document.activeElement && document.activeElement.id === 'input-cost-ceiling'), await activeId());
+    await shot('pro-providers-spending-limits');
+    await pressPro();
+  }
+
+  // ── 8b. A background read lands under a user (audit M2) ────────────────
+  {
+    await page.evaluate(() => {
+      const real = window.__realFetch || window.fetch;
+      window.__realFetch = real;
+      window.fetch = (u, o) => (/\/api\/mcp\/install\/status|\/api\/setup\/machine/.test(String(u))
+        ? new Promise((r) => setTimeout(r, 4000)).then(() => real(u, o)) : real(u, o));
+    });
+    await press('[data-view="chat"]');
+    await delay(600);
+    await press('[data-view="settings"]');
+    await until('Settings', () => !!document.querySelector('.stg-head'));
+    if (await selected() !== 'providers') await pressTab('providers');
+    await until('rows', () => !!document.querySelector('[data-stg-key="anthropic"]'));
+    await press('[data-stg-key="anthropic"]');
+    await until('the key field', () => !!document.getElementById('replace-input-anthropic'));
+    await typeText('sk-typing');
+    await page.evaluate(() => { const i = document.getElementById('replace-input-anthropic'); i.__mark = 1; i.setSelectionRange(2, 2); });
+    await delay(5500);
+    step('a late background read does not repaint under a typed key (same node, value, focus, caret)', await page.evaluate(() => {
+      const i = document.getElementById('replace-input-anthropic');
+      return !!i && i.__mark === 1 && i.value === 'sk-typing' && document.activeElement === i && i.selectionStart === 2; }));
+    await press('[data-cancel-replace="anthropic"]');
+    await delay(300);
+    await press('[data-view="chat"]');
+    await delay(600);
+    await press('[data-view="settings"]');
+    await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'));
+    // Let the entry's own first reads (keys, config, domains, price) land; the
+    // delayed agents read is the one under test.
+    await delay(1500);
+    await press('[data-lb-trigger="build-model-lb"]');
+    await until('the menu', () => !!document.querySelector('.lb-menu [role="option"]'));
+    await delay(5500);
+    step('a late background read does not close an open model menu', await page.evaluate(() => !!document.querySelector('.lb-menu [role="option"]')));
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await delay(1500);
+    step('…and once the menu closes, the deferred paint lands (the agents are counted in the header)', /agent/.test(await page.evaluate(() => document.querySelector('.kit-op-status').textContent)),
+      await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
+    await page.evaluate(() => { window.fetch = window.__realFetch; });
+  }
+
+  // ── 8c. The entry's own reads never close a menu opened in the first second
+  //        (v4.6.0 final round): every read the entry starts except the keys
+  //        (the picker needs them) is held 2.5 s, the model menu is opened the
+  //        moment its trigger exists, and must still be open after they land.
+  {
+    await page.evaluate(() => {
+      const real = window.__realFetch || window.fetch;
+      window.__realFetch = real;
+      window.__held = 0;
+      window.fetch = (u, o) => {
+        const url = String(u);
+        if (/\/api\/version|\/api\/config(\?|$)|\/api\/trash|\/api\/mcp\/config|\/api\/health\/ai-settings|\/api\/config\/default-domain/.test(url)) {
+          window.__held++;
+          return new Promise((r) => setTimeout(r, 2500)).then(() => real(u, o));
+        }
+        return real(u, o);
+      };
+    });
+    await press('[data-view="chat"]');
+    await delay(600);
+    await press('[data-view="settings"]');
+    await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'), null, 15000);
+    const t0 = Date.now();
+    await press('[data-lb-trigger="build-model-lb"]');
+    await until('the menu', () => !!document.querySelector('.lb-menu [role="option"]'));
+    const openedAfter = Date.now() - t0;
+    await delay(4000);
+    const held = await page.evaluate(() => window.__held);
+    step('a menu opened in the first second is not closed by the entry\'s own reads landing (' + held + ' reads held 2.5 s)',
+      held > 0 && await page.evaluate(() => !!document.querySelector('.lb-menu [role="option"]')), 'opened ' + openedAfter + ' ms after the trigger appeared');
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await delay(1500);
+    step('…and once it closes, what they read is painted (the header names the version)', /v\d+\.\d+\.\d+/.test(await page.evaluate(() => document.querySelector('.kit-op-status').textContent)),
+      await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
+    await page.evaluate(() => { window.fetch = window.__realFetch; });
+  }
+
+  // ── 8d. The desktop update dialog's door, and the sidebar coming back ────
+  {
+    const menu = await import(path.join(REPO, 'desktop/lib/menu.js'));
+    await press('[data-view="domains"]');
+    await until('Domains', () => !!document.getElementById('dmt-tab-add') || !!document.querySelector('#sidebar .sidebar-inner, #sidebar > *'), null, 15000);
+    await delay(800);
+    step('leaving Settings brings the sidebar back (the shell\'s no-sidebar flag is cleared)', await page.evaluate(() =>
+      !document.documentElement.hasAttribute('data-no-sidebar') && getComputedStyle(document.getElementById('sidebar')).display !== 'none'),
+      await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display));
+    // What the Mac/Windows app runs when the update dialog's Open Settings is pressed.
+    const landed = await page.evaluate((js) => (0, eval)(js), menu.settingsClickJs('updates'));
+    await until('Settings', () => !!document.querySelector('.stg-head'), null, 15000);
+    await delay(1600);
+    step('the desktop update dialog\'s door (settingsClickJs(\'updates\')) lands on General, Software update in view',
+      landed === true && await selected() === 'general' && await page.evaluate(() => {
+        const h = document.querySelector('#stg-updates .settings-job-title'); const r = h && h.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom < innerHeight; }),
+      String(landed) + ' ' + await selected());
+    step('…with the shell\'s no-sidebar flag set', await page.evaluate(() => document.documentElement.hasAttribute('data-no-sidebar')));
+    step('…and focus not on <body>', await notBody(), await activeId());
+  }
+
+  // ── 9. 375 px, both modes, both themes ──────────────────────────────────
+  await page.setViewport(375, 812, 2);
+  await delay(600);
+  for (const pro of [false, true]) {
+    if (pro !== await isPro()) await pressPro();
+    for (const t of TABS) {
+      await pressTab(t);
+      step((pro ? 'Pro' : 'Simple') + ' 375 px · ' + t + ': no sideways scroll', await noSideways(), await page.evaluate(() => {
+        const m = document.querySelector('main.main') || document.scrollingElement; return 'main ' + m.scrollWidth + '/' + m.clientWidth + ', page ' + document.documentElement.scrollWidth + '/' + innerWidth; }));
+      if (t === 'general' || t === 'providers') await shot((pro ? 'pro' : 'simple') + '-' + t + '-375-dark');
+    }
+  }
+  if (await isPro()) await pressPro();
+  await page.setViewport(1440, 1000, 1);
+  await setTheme('light');
+  await delay(400);
+  for (const t of ['general', 'providers', 'mcp']) { await pressTab(t); await shot('simple-' + t + '-1440-light'); }
+  await pressPro();
+  await pressTab('providers');
+  await shot('pro-providers-1440-light');
+  await pressPro();
+  await setTheme('dark');
+
+  const consoleErrors = await page.evaluate(() => (window.__curatorErrors || []).length);
+  step('no uncaught page error was recorded', consoleErrors === 0, consoleErrors);
+  step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'), readFileSync(stubLog, 'utf8').slice(0, 300));
+} catch (err) {
+  step('the run finished', false, err && err.stack ? err.stack : String(err));
+  console.log(serverLog.slice(-2000));
+} finally {
+  try { if (conn) conn.close(); } catch { /* */ }
+  try { if (browser) await browser.close(); } catch { /* */ }
+  child.kill();
+  if (!KEEP) rmSync(base, { recursive: true, force: true });
+  else console.log('kept: ' + base);
+}
+console.log('\n' + (failed ? '✗' : '✓') + ' e2e-settings: ' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);

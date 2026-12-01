@@ -836,8 +836,20 @@ ok(!/refreshConnections/.test(rotateSrc),
   'the rotate path issues NO list refresh — the shown-once rule ("don\'t \'fix\' that by adding one")');
 ok(/card\.shownAdminToken = data\.admin_token/.test(rotateSrc),
   'the rotated token is taken from the response and held only in card state');
-ok(!/localStorage|sessionStorage/.test(sharedCode),
-  'no credential (or anything else) is written to web storage anywhere in this view');
+// v4.7.0: ONE web-storage use exists, and it is not a credential: the
+// checklist's "Invite your group" mark (a '1' per connection id, this computer
+// only). Cut out by name, it must write only the literal '1' under its own key
+// prefix; nothing ELSE in the view may touch web storage.
+{
+  const inv = extractFunction(sharedCode, 'invitedOnThisComputer', 'shared.js (stripped)');
+  const mark = extractFunction(sharedCode, 'markInvited', 'shared.js (stripped)');
+  ok(/localStorage\.setItem\(SB_INVITED_KEY \+ id, '1'\)/.test(mark) && [...mark.matchAll(/setItem\(([^)]*)\)/g)].every((m) => /,\s*'1'$/.test(m[1])),
+    'the one web-storage write is the invite mark: the literal \'1\' under curator-sb-invite-step:<id>');
+  ok(/const SB_INVITED_KEY = 'curator-sb-invite-step:';/.test(sharedCode), '…under its own named key prefix');
+  const rest = sharedCode.replace(inv, '').replace(mark, '');
+  ok(!/localStorage|sessionStorage/.test(rest),
+    'no credential (or anything else) is written to web storage anywhere else in this view');
+}
 ok(/body: JSON\.stringify\(\{ admin_token: adminToken, fellow_id: fellowId, confirmation \}\)/.test(runRevokeSrc),
   'the admin token travels in the POST BODY — never a URL, never a query string');
 ok(!/admin_token=|adminToken.*encodeURIComponent/.test(runRevokeSrc),

@@ -12341,7 +12341,7 @@ try { blockStart();
     ok('NO KEY: the AI button is DISABLED — never hidden — and described by the no-key line',
       /id="mem-plan-ai" disabled aria-disabled="true" aria-describedby="mem-plan-runs">✨ Suggest with AI/.test(nk), nk.slice(0, 2500));
     ok('...the line and its door to Providers & keys',
-      /Needs an AI provider key/.test(nk) && /data-ai-run-door="providers">Add one in Providers &amp; keys/.test(nk));
+      /Needs an AI provider key/.test(nk) && /data-ai-run-door="keys">Add one in AI model &amp; keys/.test(nk));
     ok('...and the FREE arm still works', /id="mem-plan-free">Suggest \(free\)/.test(nk));
     const wait = makeRenderers(planSt({})).renderFoundations(planSt({}).projectRead);
     ok('before the estimate lands the AI arm waits — a run is never offered without its cost',
@@ -13755,6 +13755,8 @@ for (const n of ['openConnectFlow', 'connectModel', 'plainOf', 'paintConnect', '
 // v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,
 // with the real loadIndex, initialPick and a recorded selectProject, in
 // scripts/test-nav-transition.js §5; measured in a browser by e2e-navigation.mjs.
+// v4.6.0 final round: the Documents token door, lifted and EXECUTED (with the shell recorded and its landing resolved by settings/model.js) in scripts/test-settings-doors.js §2.
+NOT_EXECUTED.openGithubTokenSettings = 'v4.6.0 door: EXECUTED in test-settings-doors.js §2';
 for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
 
 ok('the census enumerated this view\'s top-level functions FROM DISK',

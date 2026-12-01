@@ -474,6 +474,15 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
     const shown = columnFor((st) => { st.revalidating = true; st.checkingShown = true; }, pro);
     ok(/sync-checking sync-checking-figure is-shown">checking…/.test(shown), (pro ? 'Pro' : 'Simple') + ': after the hold the figure marks are drawn shown');
     ok(!/sync-checking/.test(columnFor(null, pro)), (pro ? 'Pro' : 'Simple') + ': a current read carries no mark at all');
+    if (pro) {
+      // v4.8.0 rebase (e2e-navigation G4 at 375 px in Pro): a marked tile's
+      // figure is its own box (overview figureBox), never a bare text node
+      // beside the mark — else the value is no leaf and the first frame
+      // reads as unpainted (7/10).
+      const tiles = (html.match(/<div class="cur-ov-value[^"]*">[\s\S]*?<\/div>/g) || []);
+      ok(tiles.length === 5 && tiles.every((t) => /checking…<\/span><span>[^<]+<\/span><\/div>$/.test(t)),
+        'Pro: every marked tile draws its figure as its own <span> beside the mark', tiles.join(' | '));
+    }
   }
 
   // Audit 5 — heldBack is said; the Down chip reads "Nothing new" at a checked zero.

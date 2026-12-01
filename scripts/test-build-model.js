@@ -236,8 +236,9 @@ const SHAPES = [
 // an EXACT old→new pair, so any other change to any string — including a
 // second edit to this one — still reds, and the prefix "No LLM API key found."
 // that three suites key on is asserted unchanged below.
+// v4.6.0 (P5-D1): the section is now the tab AI model & keys — the same door, renamed.
 const NO_KEY_OLD = 'THROW:No LLM API key found. Add one in Settings, or set GEMINI_API_KEY / ANTHROPIC_API_KEY in .env.';
-const NO_KEY_NEW = 'THROW:No LLM API key found. Add one in Settings › Providers & keys (Gemini, Anthropic or OpenRouter), ' +
+const NO_KEY_NEW = 'THROW:No LLM API key found. Add one in Settings › AI model & keys (Gemini, Anthropic or OpenRouter), ' +
   'or set GEMINI_API_KEY / ANTHROPIC_API_KEY in .env.';
 
 // ── THE SECOND PERMITTED DIFFERENCE (2026-11-07, owner decision) ──────────

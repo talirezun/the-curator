@@ -760,10 +760,13 @@ section('9. The two-line material edge is on CHROME ONLY');
      on any plane. This asserts the arithmetic rather than the token name. */
   {
     const planeOf2 = (th) => composite(toRgb(resolve(th, '--mat-sidebar')), toRgb(resolve(th, '--canvas')));
-    const settings = stripComments(readFileSync(path.join(NEXT, 'views/settings.css'), 'utf8'));
-    const navHover = /\.settings-nav-row:hover\s*\{([^}]*)\}/.exec(settings);
+    // RE-POINTED BY NAME (v4.6.0 fix round): ".settings-nav-row:hover takes
+    // the alpha overlay" — the Settings sidebar is gone; the rule that paints
+    // every sidebar row's hover is the kit's `.cur-sb-row:hover`.
+    const sidebarCss = stripComments(readFileSync(path.join(NEXT, 'shared/sidebar.css'), 'utf8'));
+    const navHover = /\.cur-sb-row:hover\s*\{([^}]*)\}/.exec(sidebarCss);
     ok(navHover && /var\(--mat-row-hover\)/.test(navHover[1]),
-      '.settings-nav-row:hover takes the alpha overlay --mat-row-hover, not an absolute surface colour');
+      '.cur-sb-row:hover (every sidebar row) takes the alpha overlay --mat-row-hover, not an absolute surface colour');
     const FLOOR = 1.10;
     for (const [name, th] of [['dark', D], ['light', L]]) {
       const plane = planeOf2(th);
@@ -1029,8 +1032,12 @@ section('12. renderBackgroundMode is EXECUTED, not scanned');
   const off = render({ backgroundModes: THREE, backgroundMode: 'window' });
   ok(/aria-checked="false"/.test(off) && targets(off)[0] === 'tray',
     'OFF: the switch is unchecked and sends `tray` — turning on returns to the mode that KEEPS the Dock icon, because this render has no memory of which on-mode was last used and guessing would silently take it away');
-  ok(/type="checkbox"[^>]*disabled|disabled[^>]*type="checkbox"/.test(off) || /<input[^>]*disabled/.test(off),
-    'OFF: the dependent checkbox is DISABLED rather than hidden — hiding it makes the row jump on every toggle, and a user who never turns the icon on would never learn the option exists');
+  // RETIRED BY NAME (v4.6.0 fix round, screen review 5): "OFF: the dependent
+  // checkbox is DISABLED rather than hidden". The owner-approved mockup draws
+  // the Menu bar icon as ONE row with the Dock checkbox only while the icon is
+  // on; the review found the stacked disabled checkbox read as a form.
+  ok(!/type="checkbox"/.test(off),
+    'OFF: no Dock checkbox — it is drawn only while the icon is on (one row, the mockup\'s)');
 
   const on = render({ backgroundModes: THREE, backgroundMode: 'tray' });
   ok(/aria-checked="true"/.test(on) && targets(on)[0] === 'window' && targets(on)[1] === 'tray-only',

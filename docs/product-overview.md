@@ -133,8 +133,8 @@ the gap:**
   instructions** — prose in the file the tool already loads every session — which took Claude Code
   headless to **3 of 4**. Four runs per arm, headless only, one task and one model: a shape, not a
   rate ([the measurement and its limits](working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it)).
-- **Local models are not available.** The provider row exists in Settings and is marked
-  unavailable. The OpenRouter connection speaks an OpenAI-*compatible* protocol — the name of a
+- **Local models are not available.** Settings names them (with Pro on) in one footnote as not
+  built yet. The OpenRouter connection speaks an OpenAI-*compatible* protocol — the name of a
   wire format, not OpenAI support — which is groundwork for local runtimes later, not a
   capability today.
 - **The MCP bridge is a local child process.** Any client that can spawn a local program
@@ -526,19 +526,21 @@ in the whole screen. Now:
 The cost of that is one extra click for someone who pasted a key *in order to* switch — taken
 knowingly, because the silent version moved the bill without asking.
 
-**The provider screen reads as four numbered steps**, and no step is ever hidden: **1 · Connect a
-provider** (one row each, status in plain words — *Connected* or *Not connected*, never a jargon
-word in a code face); **2 · What builds your wiki** (one model, named, with three facts beside
-it — what it costs, what the measurement found, and who measured it — a sentence saying *why*
-this one is running, and a **cheapest measured** line with a one-click way to take it);
-**3 · Chat** (a statement and a readout, not a second control, because chat is chosen per message
-in the composer); **4 · All models** (collapsed: the whole catalogue with live filter counts,
-price bands, search, and a *worth testing for this job* shortlist that is a filter with a
-sentence attached and never a ranking). With no key connected, blocks 2, 3 and 4 say what they
-are waiting for rather than disappearing — a numbered flow that silently loses steps stops
-reading as a sequence.
+**The provider screen is one tab of Settings, *AI model & keys*** (since v4.6.0; it was four
+numbered steps under *Providers & keys* before). In **Simple** it is: one row per provider (a chip,
+**Ready** or **Not connected**, the key's last four characters and one button, **Add key** or
+**Replace key**); **Your AI model** (a picker, with the provider and **what a typical article
+costs** — the same range a domain's Add tab shows, never a per-million rate, which is not the price
+of a tiered model — a sentence saying *why* this one is running, and a **cheapest measured** line
+with a one-press way to take it); one **Chat** row with what a typical answer costs; and the
+spending limits for duplicate scans in a sentence. **Pro** adds the instruments: the per-million
+rates, when the price was checked, the full list of models that can build, which jobs use the
+model, **All models** (the whole catalogue with live filter counts, price bands, search, and a
+*worth testing for this job* shortlist that is a filter with a sentence attached and never a
+ranking), the model lists, the nine-run test, and the spending-limit fields. Every warning and cost
+is in both layouts.
 
-![Settings → Providers & keys on an install with no key yet. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The Settings sidebar lists General, Providers & keys (selected), Knowledge base, MCP bridge, Health & scan limits and Trash, each with a subtitle, and the version at its foot. The main column reads CONFIGURATION over Providers & keys. Step 1, Connect a provider: 'Start here. One key per provider — connect as many as you like.', then three rows — Gemini (Google), Anthropic and OpenRouter ('One key onto many vendors') — each with a field reading No key, a Not connected pill and a filled Add key button; a note that a local model will connect once there is a base-URL setting; and a padlocked line: keys live in .curator-config.json at 0600 on this machine. Step 2, Your AI model: 'Every AI job runs on this one model…' over a dashed card reading 'Nothing builds your wiki yet. Connect a provider above…', and a closed Used by row (6 jobs). Step 3, Chat, reads 'No models are available to chat yet.'](images/curator-providers-keys.png)
+![Settings → Providers & keys on an install with no key yet (before v4.6.0; now Settings › AI model & keys). Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The Settings sidebar lists General, Providers & keys (selected), Knowledge base, MCP bridge, Health & scan limits and Trash, each with a subtitle, and the version at its foot. The main column reads CONFIGURATION over Providers & keys. Step 1, Connect a provider: 'Start here. One key per provider — connect as many as you like.', then three rows — Gemini (Google), Anthropic and OpenRouter ('One key onto many vendors') — each with a field reading No key, a Not connected pill and a filled Add key button; a note that a local model will connect once there is a base-URL setting; and a padlocked line: keys live in .curator-config.json at 0600 on this machine. Step 2, Your AI model: 'Every AI job runs on this one model…' over a dashed card reading 'Nothing builds your wiki yet. Connect a provider above…', and a closed Used by row (6 jobs). Step 3, Chat, reads 'No models are available to chat yet.'](images/curator-providers-keys.png)
 
 **Two jobs, not one setting.** This is the organising idea.
 
@@ -655,7 +657,7 @@ the pinned model disappears, the next one is used and the app tells you which on
 client that can spawn a local program — Claude Code, Claude Desktop, Cursor and others. It
 reads your markdown directly and **does not need the web app to be running**.
 
-**Connecting it.** On a Mac, **Settings → MCP bridge → Agent harnesses → Install for me** adds the `my-curator` entry to Claude Desktop, Cursor and Antigravity after a preview, keeping a copy of the original file and changing nothing else; every other agent harness is copy-and-paste. Quit and reopen the agent harness afterwards.
+**Connecting it.** On a Mac, **Projects → Connect an agent → Set it up for me** (or, with Pro on, **Settings › Agents → Agent harnesses → Install for me**) adds the `my-curator` entry to Claude Desktop, Cursor and Antigravity after a preview, keeping a copy of the original file and changing nothing else; every other agent harness is copy-and-paste. Quit and reopen the agent harness afterwards.
 
 **Twenty-four tools ship** (a reading taken at v3.59.0; the authoritative list is the server's own
 tool registration). Fourteen read; ten sit in the write block, of which **seven actually change
@@ -942,7 +944,7 @@ filling up, and you want to know — in about a second, without leaving what you
 
 It is **off by default**, and that is not caution: a brand-new install has no agent memory, so
 an on-by-default icon's only possible content is *"No agent memory yet"* — the worst first
-impression the feature can make. You turn it on in **Settings → General → Menu bar**, and it
+impression the feature can make. You turn it on in **Settings › General › Menu bar icon**, and it
 takes effect immediately.
 
 It is a **reader**. It never writes, and it never renders the handoff document itself — the
@@ -974,9 +976,9 @@ document is rendered in one place only.
 | **2b. The save pulse** | a small drawn timeline of the last seven days, plus a sentence saying what it adds up to |
 | ***`domain / project · age · tool`*** | a section header, one per project group |
 | **3. Rows grouped by project** | at most three groups and five rows in total, newest first throughout, each row with a recency mark and a submenu. Two rows per group is a floor: unclaimed rows are handed back, so one project still fills all five |
-| **3b. An overflow line** | *"More in Project Context… (6)"*, naming the true total, and clickable — it is the only route to the rows the cap hid |
+| **3b. An overflow line** | *"6 more in Projects…"*, naming the true total, and clickable — it is the only route to the rows the cap hid |
 | **4. Notices, only when true** | handoffs waiting on GitHub from another computer; **another computer having saved after this one**; two agent tools colliding on one work-stream |
-| **5. Actions** | Open Project context · Open The Curator · Settings |
+| **5. Actions** | Open Projects… · Open The Curator · Settings… |
 | **6. A freshness stamp** | *"Updated 14:32"* — when the reading itself was last drawn |
 | **7. Quit** | |
 
@@ -1356,7 +1358,7 @@ models and a wrong sentence changes what an agent tells a user.
 | **The menu bar popover panel** | The menu bar icon's Phase 1 — the icon and its native menu — shipped. The richer rendered panel is designed and **not built**. |
 | **A save-pulse lane per agent tool** | Designed and **not built** — it would answer *are these two tools taking turns?*, and a menu has nowhere to draw five legible lanes. |
 | **Hiding the Dock icon** | The setting is recognised and remembered, but currently behaves the same as plain *on*. |
-| **Local models** | The provider row exists in Settings and is marked unavailable. |
+| **Local models** | Settings names them (with Pro on) in one footnote as not built yet. |
 | **Cross-domain wikilinks** | Not supported. Domains are siloed on disk; cross-domain reasoning happens at read time. |
 | **Sync history and revert inside the app** | Not built. The history exists on disk; browsing or reverting it is a job for a git client. |
 | **Shared Brain general availability** | Gated on a structured pilot with a real cohort, which has not started. |
@@ -1468,8 +1470,7 @@ shipped. And deleting a page in your own domain does not remove it from the coll
 is what the erasure operation is for.
 
 **It does not run local models, and it does not support every provider.**
-Three providers ship. A local-model row and one other provider row exist in Settings and are
-marked unavailable. The OpenRouter connection speaks an OpenAI-compatible wire format, which is
+Three providers ship. A local model is named in Settings (with Pro on) as not built yet. The OpenRouter connection speaks an OpenAI-compatible wire format, which is
 not the same thing as OpenAI support.
 
 **There is no Linux application.**

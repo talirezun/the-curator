@@ -209,8 +209,12 @@ section('§1  THE CLASS GUARD — no view hand-rolls a header');
   // also satisfied by a sidebar that stopped rendering a title at all.
   ok('FIXED, AND PINNED — settings.js paints no raw <div class="sidebar-title">',
     !/class="sidebar-title"/.test(SRC['settings.js']));
-  ok('…and its sidebar head comes from the component (renderSidebarHead)',
-    /renderSidebarHead\s*\(/.test(SRC['settings.js']));
+  // RETIRED BY NAME (v4.6.0 fix round, audit minor 10): "…and its sidebar
+  // head comes from the component (renderSidebarHead)" — Settings draws no
+  // sidebar at all (P5-D1), so it paints no head; the raw-title ban above
+  // still holds.
+  ok('…Settings paints no sidebar head of any kind (no sidebar, P5-D1)',
+    !/renderSidebarHead\s*\(/.test(SRC['settings.js']) && !/class="sidebar-title"/.test(SRC['settings.js']));
 
   // THE LIVE ONE, NOW INVERTED. This assertion used to pin the defect's exact
   // shape in chat.js ("RECORDED, NOT FIXED"). Deleting it on the fix would have
@@ -254,10 +258,12 @@ section('§2  EVERY HEADER-RENDERING VIEW IMPORTS THE ONE COMPONENT');
 // ═══════════════════════════════════════════════════════════════════════════
 const ADOPTERS = viewFiles.filter((f) => SRC[f].includes('renderViewHeader('));
 {
-  // Phase 5 (the Sync release): FIVE. sync.js left the component for the
-  // kit's OBJECT PAGE (views/sync/page.js), as memory.js did in phase 2 —
+  // v4.6.0: five — Settings moved to the kit's object page (views/settings/
+  // page.js), as Projects, the Domain page's detail and Chat's head did.
+  // Phase 5 (the Sync release, v4.8.0): FOUR. sync.js left the component for
+  // the kit's OBJECT PAGE (views/sync/page.js), as memory.js did in phase 2 —
   // pinned in §4 below, so the count falling by one is a move, not a loss.
-  ok('at least five views have adopted it', ADOPTERS.length >= 5, ADOPTERS.join(', '));
+  ok('at least four views have adopted it', ADOPTERS.length >= 4, ADOPTERS.join(', '));
   for (const f of ADOPTERS) {
     ok(`${f}: imports renderViewHeader from '../shared/text.js'`,
       /import \{[^}]*\brenderViewHeader\b[^}]*\} from '\.\.\/shared\/text\.js';/s.test(SRC[f]));

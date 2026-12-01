@@ -285,8 +285,8 @@ Beyond `ineligible`, each pair ends in one of three states, and since v3.53.0 th
 | Cap | Default | Configurable in |
 |---|---|---|
 | Max pages for a scan to run at all | 20,000 | hard-coded (contact maintainer to raise) |
-| Max candidate pairs sent to the LLM, per run | 500 | Settings → Health & scan limits → Maximum candidate pairs per scan |
-| Cost ceiling per scan (tokens) | 200,000 (raised from 50,000 in v3.72.1 — the old default could refuse a scan the 500-pair cap alone would have allowed) | Settings → Health & scan limits → Cost ceiling per scan |
+| Max candidate pairs sent to the LLM, per run | 500 | Settings › AI model & keys › Spending limits (Pro) → Maximum candidate pairs per scan |
+| Cost ceiling per scan (tokens) | 200,000 (raised from 50,000 in v3.72.1 — the old default could refuse a scan the 500-pair cap alone would have allowed) | Settings › AI model & keys › Spending limits (Pro) → Cost ceiling per scan |
 | Batch merge | Spelling variants with a remembered high-confidence answer, confirm-gated | everything else is decided at the review desk, one merge per press |
 | Max pairs per batch merge | 2,000 | hard-coded |
 

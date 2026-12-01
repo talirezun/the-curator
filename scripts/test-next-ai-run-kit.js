@@ -87,7 +87,7 @@ eq(text(renderRunsOn({ ...priced, medianLatencyMs: 382000 })).includes('about 6 
 ok(!/about/.test(text(renderRunsOn({ ...priced, medianLatencyMs: 400 }))), 'a sub-second latency says nothing');
 
 const noKey = { job: 'reading-plan', jobLabel: 'Suggest a reading plan', needsKey: true };
-eq(text(renderRunsOn(noKey)), 'Needs an AI provider key · Add one in Providers & keys', 'no key');
+eq(text(renderRunsOn(noKey)), 'Needs an AI provider key · Add one in AI model & keys', 'no key');
 
 const spent = { provider: 'gemini', providerLabel: 'Gemini', model: 'gemini-2.5-flash-lite', modelLabel: 'Gemini 2.5 Flash Lite',
   inputTokens: 5812, outputTokens: 640, cachedReadTokens: 0, cacheWriteTokens: 0, calls: 1, usd: 0.0008, estimated: false, fallbackFrom: null };
@@ -120,8 +120,9 @@ section('2. Anatomy');
   ok(/^<p class="ai-run" role="note" id="rp-run">/.test(h), 'one element, role="note", carrying the id for aria-describedby');
   ok(/<span class="ai-run-fig">≈6k tokens<\/span>/.test(h), 'token figure in the mono span');
   ok(new RegExp('<span class="ai-run-fig">≈\\' + $(0.0012) + '</span>').test(h), 'dollar figure in the mono span');
-  eq((h.match(/data-ai-run-door="providers"/g) || []).length, 1, 'one door');
-  ok(/<button type="button" class="ai-run-door" data-ai-run-door="providers">Change model<\/button>/.test(h), 'the door is a real button');
+  // v4.6.0 fix round: the door names Your AI model ("model"), not the tab.
+  eq((h.match(/data-ai-run-door="/g) || []).length, 1, 'one door');
+  ok(/<button type="button" class="ai-run-door" data-ai-run-door="model">Change model<\/button>/.test(h), 'the door is a real button');
   const s = renderRunsOn(priced, { inSettings: true });
   ok(!/data-ai-run-door/.test(s) && !/Change model/.test(s), 'inSettings: no door');
   eq(text(s), `Runs on Gemini 2.5 Flash Lite · ≈6k tokens · ≈${$(0.0012)}`, 'inSettings: the line without its door');
@@ -181,6 +182,21 @@ section('4. wireAiRunDoors — the door is injected, and opens Providers & keys'
   eq(prevented, 1, 'the click is consumed');
   root.listeners[0][1]({ target: { closest: () => null }, preventDefault: () => prevented++ });
   eq(calls.length, 2, 'a click elsewhere does nothing');
+  // v4.6.0 fix round (audit M5): the door names the place it opens, read off
+  // the pressed button, so Settings lands ON it; an unknown value is the tab.
+  for (const [val, want] of [['model', 'model'], ['keys', 'keys'], ['providers', 'providers'], ['constructor', 'providers'], [null, 'providers']]) {
+    calls.length = 0;
+    const el = { getAttribute: (n) => (n === 'data-ai-run-door' ? val : null) };
+    root.listeners[0][1]({ target: { closest: (sel) => (sel === '[data-ai-run-door]' ? el : null) }, preventDefault: () => {} });
+    eq(calls[0] && calls[0][1], want, 'a door marked "' + val + '" asks Settings for "' + want + '"');
+  }
+  calls.length = 2;
+  {
+    const run = renderRunsOn({ provider: 'gemini', model: 'gemini-3.5-flash-lite', modelLabel: 'Flash Lite 3.5', perCall: { kind: 'priced', low: 0.01, high: 0.02 } }, { id: 'x' });
+    eq(/data-ai-run-door="model"[^>]*>Change model</.test(run), true, '"Change model" names Your AI model (#stg-model)', run);
+    const nokey = renderRunsOn({ needsKey: true }, { id: 'y' });
+    eq(/data-ai-run-door="keys"[^>]*>Add one in AI model &amp; keys</.test(nokey), true, '"Add one in AI model & keys" names Providers (#stg-keys)', nokey);
+  }
   eq(wireAiRunDoors(fakeRoot(), {}), false, 'missing functions → not wired (no silent dead door)');
   eq(wireAiRunDoors(null, deps), false, 'no root → not wired');
 }
@@ -232,7 +248,7 @@ section('7. The join: real describeRun / spentFromUsage objects render');
   try {
     writeFileSync(path.join(TMP, '.curator-config.json'), JSON.stringify({}));
     eq(text(renderRunsOn(describeRun({ job: 'reading-plan', inputChars: 24000 }))),
-      'Needs an AI provider key · Add one in Providers & keys', 'a real no-key describeRun renders the no-key line');
+      'Needs an AI provider key · Add one in AI model & keys', 'a real no-key describeRun renders the no-key line');
     writeFileSync(path.join(TMP, '.curator-config.json'), JSON.stringify({ geminiApiKey: 'zz-dummy-not-real', activeProvider: 'gemini' }));
     const r = describeRun({ job: 'reading-plan', inputChars: 24000, outputTokensLow: 400, outputTokensHigh: 900 });
     const line = text(renderRunsOn(r));

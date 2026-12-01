@@ -68,7 +68,7 @@ import { resolveInstallerRelease } from './lib/update-release.js';
 import { fetchWriteStatus } from './lib/write-status.js';
 import { decideQuit } from './lib/quit-decision.js';
 import { applyAboutPanel } from './lib/app-version.js';
-import { buildMenuTemplate, SETTINGS_NAV_SELECTOR } from './lib/menu.js';
+import { buildMenuTemplate, settingsClickJs } from './lib/menu.js';
 import { fetchUpdateCheck } from './lib/update-check.js';
 import { dialogText, loadSanitizer, minimalScrub, defaultLogsDir, fatalMain, writeFatalLog, UPDATE_CHECK_MAIN, UPDATE_INSTALL_MAIN, QUIT_CHECK_MAIN, LOG_FOLDER_MAIN } from './lib/error-dialog.js';
 import { describeUpdate, describeInstallOutcome, ACTION_ID } from './lib/update-verdict.js';
@@ -671,9 +671,9 @@ async function showAbout() {
  * shell knows when the coupling has rotted and SAYS so, instead of presenting
  * a menu item that silently does nothing.
  */
-const SETTINGS_CLICK_JS =
-  '(() => { const el = document.querySelector(' + JSON.stringify(SETTINGS_NAV_SELECTOR) + ');' +
-  ' if (!el) return false; el.click(); return true; })()';
+const SETTINGS_CLICK_JS = settingsClickJs();
+// The update dialog's "Open Settings" (v4.6.0): General, Software update in view.
+const SETTINGS_UPDATES_CLICK_JS = settingsClickJs('updates');
 
 /**
  * Resolve once a webContents has stopped loading, or after `timeoutMs`.
@@ -697,8 +697,10 @@ function waitForLoad(wc, timeoutMs = 10000) {
   });
 }
 
-/** ⌘, — bring the window forward and put the user on the Settings view. */
-async function openSettingsView() {
+/** ⌘, — bring the window forward and put the user on the Settings view.
+ *  `section` (optional): a Settings door to land on (the update dialog
+ *  passes 'updates'). */
+async function openSettingsView(section) {
   revealWindow();
   if (!mainWindow || mainWindow.isDestroyed()) return;
   if (mainWindow.webContents.isLoading()) await waitForLoad(mainWindow.webContents);
@@ -708,7 +710,7 @@ async function openSettingsView() {
     // `true` = treat as a user gesture. The click itself does not need it, but
     // this IS a user gesture and mis-declaring it is how a future action that
     // does need one fails for no visible reason.
-    landed = await mainWindow.webContents.executeJavaScript(SETTINGS_CLICK_JS, true) === true;
+    landed = await mainWindow.webContents.executeJavaScript(section === 'updates' ? SETTINGS_UPDATES_CLICK_JS : SETTINGS_CLICK_JS, true) === true;
   } catch {
     landed = false;
   }
@@ -854,7 +856,7 @@ async function checkForUpdates() {
   if (!next) return;
   try {
     if (next.type === 'open-url') await shell.openExternal(next.url);
-    else if (next.type === 'open-settings') await openSettingsView();
+    else if (next.type === 'open-settings') await openSettingsView('updates');
     else if (next.type === 'install' || next.type === 'install-staged') await runMenuInstall(next);
   } catch (err) {
     console.error('[The Curator] update dialog:', (err && err.stack) || err);
@@ -1633,9 +1635,9 @@ async function openMemoryView(project) {
   }
   if (landed === 'project' || landed === 'view') return;
   dialog.showErrorBox(
-    'Could not open Project Context',
+    'Could not open Projects',
     'The Curator’s window did not respond to the menu bar.\n\n' +
-    'Open it with the Context button in the left-hand rail.'
+    'Open it with the Projects button in the left-hand rail.'
   );
 }
 

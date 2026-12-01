@@ -1078,8 +1078,8 @@ export async function scanSemanticDuplicates(domain, opts = {}, onEvent = () => 
   if (estimatedTokens > costCeilingTokens) {
     const err = new Error(
       `Estimated ${estimatedTokens.toLocaleString()} tokens exceeds your ` +
-      `AI Health cost ceiling of ${costCeilingTokens.toLocaleString()}. ` +
-      `Raise the ceiling in Settings, lower the candidate cap, or split the domain.`
+      `duplicate-scan spending limit of ${costCeilingTokens.toLocaleString()}. ` +
+      `Raise it in Settings › AI model & keys › Spending limits, lower the candidate cap, or split the domain.`
     );
     err.code = 'OVER_COST_CEILING';
     throw err;

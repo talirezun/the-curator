@@ -58,6 +58,26 @@ import { machineWord as thisMachine, browserPlatform } from '../shared/platform.
 import { shortMachineNames } from '../shared/machine-name.js';
 // v3.99.2 plain-language errors.
 import { userMessageFrom, renderErrorDetail, errorDetailHtml } from '../shared/net.js';
+// v4.6.0 (P5-D12): with Pro off, a server-written to-fix line says its plain
+// twin (simpleText / simpleDetail / simpleLabel, src/brain/setup-check.js
+// item()) — in the connect flow's steps and the page's notes alike. Pro keeps
+// the technical words. DOM-free (shared/pro.js reads no global at import).
+import { isPro } from '../shared/pro.js';
+
+/** Is the plain wording in force (Pro off)? Fail-safe to the plain words. */
+export function setupWordsSimple() {
+  try { return isPro() !== true; } catch { return true; }
+}
+/** A to-fix line's first sentence, in the words the mode says. */
+function fixLineText(f) {
+  const t = setupWordsSimple() && isStr(f && f.simpleText) ? f.simpleText : (f && f.text);
+  return String(t || '');
+}
+/** A to-fix line's detail, in the words the mode says (null when none). */
+function fixLineDetail(f) {
+  const d = setupWordsSimple() && isStr(f && f.simpleDetail) ? f.simpleDetail : (f && f.detail);
+  return isStr(d) ? d : null;
+}
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -556,13 +576,16 @@ export function fixListOf(f) {
 function fixButton(fx, f, repo, primary) {
   const b = primary ? btn2 : btnG;
   // A label from an older server that still names v3.87's "Tools on this Mac" block reads as the door that exists now.
-  const label = (dflt) => (isStr(fx.label) && !/^Open Tools on this /.test(fx.label) ? fx.label : dflt);
+  // v4.6.0 (P5-D12): with Pro off a press says the server's simpleLabel.
+  const simple = setupWordsSimple();
+  const said = simple && isStr(fx.simpleLabel) ? fx.simpleLabel : fx.label;
+  const label = (dflt) => (isStr(said) && !/^Open Tools on this /.test(said) ? said : dflt);
   switch (fx.kind) {
     case 'copy-block':
       // One name for one thing (v4.2): the header's "Copy agent instructions".
       return b('copy-block', fx.label === 'Copy instructions' ? 'Copy agent instructions' : label('Copy agent instructions'));
     case 'copy-marker':
-      return b('copy-marker', label('Copy marker line'));
+      return b('copy-marker', label(simple ? 'Copy the project line' : 'Copy marker line'));
     case 'copy-command': {
       if (!isStr(fx.command)) return '';
       const where = isStr(fx.cwdDisplay) ? fx.cwdDisplay
@@ -572,7 +595,7 @@ function fixButton(fx, f, repo, primary) {
     }
     case 'copy-snippet': {
       const tool = isStr(fx.tool) ? fx.tool : f.tool;
-      return isStr(tool) ? b('copy-snippet', label('Copy MCP entry'), ' data-tool="' + escapeHtml(tool) + '"') : '';
+      return isStr(tool) ? b('copy-snippet', label(simple ? 'Copy the setup text' : 'Copy MCP entry'), ' data-tool="' + escapeHtml(tool) + '"') : '';
     }
     case 'download-skill': {
       const href = isStr(fx.href) && SKILL_HREF_RE.test(fx.href) ? fx.href
@@ -580,7 +603,7 @@ function fixButton(fx, f, repo, primary) {
       if (!href) return '';
       // v4.2 (audit bug 5): the button names the OUTCOME, not the file.
       const skillName = baseName(href).replace(/\.zip$/, '');
-      const word = !isStr(fx.label) || /^Download .*\.zip$/.test(fx.label) ? 'Get the new ' + skillName + ' skill (.zip)' : fx.label;
+      const word = !isStr(said) || /^Download .*\.zip$/.test(said) ? 'Get the new ' + skillName + ' skill (.zip)' : said;
       return '<a class="btn ' + (primary ? 'btn-secondary' : 'btn-ghost') + ' btn-xs" href="' + escapeHtml(href) + '" download>'
         + escapeHtml(word) + '</a>';
     }
@@ -591,13 +614,13 @@ function fixButton(fx, f, repo, primary) {
     case 'choose-folder':
       return b('choose-repo', label('Choose the folder'));
     case 'settings':
-      return b('settings', label('Open Settings › MCP bridge'));
+      return b('settings', label('Open Settings › Agents'));
     case 'recheck':
       // One verb (phase 2): an older server's "Re-check" label reads Check again.
       return b('check', fx.label === 'Re-check' ? 'Check again' : label('Check again'));
     case 'skills':
       // v3.78.0's one "skills" fix: the settings door and both downloads.
-      return b('settings', label('Open Settings › MCP bridge')) + ZIPS;
+      return b('settings', label('Open Settings › Agents')) + ZIPS;
     case 'reveal': {
       if (isStr(fx.path)) return b('reveal', label('Reveal ' + baseName(fx.path)), ' data-path="' + escapeHtml(fx.path) + '"');
       const name = isStr(fx.reveal) ? fx.reveal : f.file;
@@ -626,7 +649,7 @@ export function fixButtons(f, repo) {
     if (fix.kind !== 'reveal' && isStr(fix.reveal) && repo && isStr(repo.path)) {
       out.push(btnG('reveal', 'Reveal ' + fix.reveal, ' data-path="' + escapeHtml(repo.path.replace(/\/+$/, '') + '/' + fix.reveal) + '"'));
     }
-    if (fix.kind === 'reveal' && isStr(f.tool) && isStr(fix.path)) out.push(btnG('settings', 'Open Settings › MCP bridge'));
+    if (fix.kind === 'reveal' && isStr(f.tool) && isStr(fix.path)) out.push(btnG('settings', 'Open Settings › Agents'));
   }
   // v3.85.0: a bridge line for a tool The Curator can write for opens the one
   // installer (Settings › MCP bridge › Tools on this Mac) — no second writer
@@ -666,7 +689,8 @@ export const SKILL_GLOSS = 'Skills are short instruction packs a harness loads w
 
 /** A to-fix item's line 2, with the skill gloss in front of a skills item's own words. Pure. */
 function fixDetailHtml(f) {
-  const own = isStr(f.detail) ? withPaths(f.detail) : '';
+  const d = fixLineDetail(f);
+  const own = d ? withPaths(d) : '';
   if (f.kind !== 'skills') return own;
   return escapeHtml(SKILL_GLOSS) + (own ? ' ' + own : '');
 }
@@ -686,7 +710,7 @@ function fixNote(f, data, attrs = '', withSteps = false) {
   const key = t ? stepKeyOfItem(f) : null;
   const steps = t ? btnG('tool-open', 'Show its setup steps', ' data-tool="' + escapeHtml(t.id) + '"'
     + (key ? ' data-step="' + key + '"' : '')) : '';
-  return noteHtml(ICON_TRI, withPaths(String(f.text || '')), fixDetailHtml(f),
+  return noteHtml(ICON_TRI, withPaths(fixLineText(f)), fixDetailHtml(f),
     fixButtons(f, data && data.repo) + steps, 'mem-setup-fix-note', attrs);
 }
 
@@ -1267,6 +1291,12 @@ export function setupHeadHtml(s) {
  */
 // The evidence headings the backend writes, in the page's words (v4.2).
 const EVIDENCE_HEADINGS = { 'MCP bridge': 'Connection (MCP)', 'Instruction block': 'Agent instructions' };
+// v4.6.0 fix round (audit M4, P5-D12): with Pro off the reader names the
+// connection without its protocol.
+const EVIDENCE_HEADINGS_SIMPLE = { 'MCP bridge': 'Connection to The Curator', 'Instruction block': 'Agent instructions' };
+function evidenceHeading(h) {
+  return (setupWordsSimple() ? EVIDENCE_HEADINGS_SIMPLE[h] : EVIDENCE_HEADINGS[h]) || h;
+}
 
 const ISO_AT_RE = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?/g;
 
@@ -1296,7 +1326,7 @@ export function plainEvidenceLine(line, now = Date.now()) {
 export function toolEvidence(t, data = null) {
   if (Array.isArray(t && t.evidence) && t.evidence.length) {
     return t.evidence.filter((e) => e && isStr(e.heading)).map((e) => ({
-      heading: EVIDENCE_HEADINGS[e.heading] || e.heading,
+      heading: evidenceHeading(e.heading),
       lines: (Array.isArray(e.lines) ? e.lines : []).filter(isStr).map((l) => plainEvidenceLine(l)),
       reveal: isStr(e.reveal) ? e.reveal : null,
     }));
@@ -1309,7 +1339,7 @@ export function toolEvidence(t, data = null) {
       [isStr(sv.machine) ? 'from ' + machineName(sv.machine, data) + (sv.thisMachine ? ' (this computer)' : '') : null,
         isStr(sv.scope) ? 'as ' + sv.scope + (sv.wrongScope ? ' — not its own name' : '') : null].filter(Boolean).join(' · ')].filter(isStr)
     : ['no save from any computer'] });
-  out.push({ heading: 'Connection (MCP)', reveal: null, lines: cellLines(t && t.bridge) });
+  out.push({ heading: evidenceHeading('MCP bridge'), reveal: null, lines: cellLines(t && t.bridge) });
   out.push({ heading: 'Skills', reveal: null, lines: cellLines(t && t.skills) });
   const b = t && t.block;
   out.push({ heading: 'Agent instructions', reveal: null, lines: [...cellLines(b),
@@ -1367,6 +1397,122 @@ export function stepKeyOfItem(f) {
   return Object.keys(STEP_KINDS).find((key) => STEP_KINDS[key](k)) || null;
 }
 
+/**
+ * WHY A HARNESS IS NOT READY, IN ONE SHORT PHRASE (v4.6.0, owner P-2): the
+ * reason its row says, from the guide step that is next. The owner saw
+ * Antigravity marked "Needs you" and guessed at a missing AGENTS.md; the
+ * real reason was step 4, a save from THIS computer. `step` is one of
+ * toolGuideSteps' steps (key + state). '' when there is nothing to say. Pure.
+ */
+export function guideStepReason(step, t) {
+  if (!step) return '';
+  const fix = step.state === 'fix';
+  // 'wait': the step could not be read yet. The one step that waits is the
+  // instructions, until this project's folder is set (e2e-projects found the
+  // row saying only "1 step left" for it).
+  if (step.state === 'wait') {
+    if (step.key === 'block') return 'Set this project’s folder so its instructions can be checked';
+    return 'One step is not checked yet';
+  }
+  if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on this computer yet';
+  if (step.key === 'skills') return fix ? 'Its skills need a fix' : 'Its skills are not installed yet';
+  if (step.key === 'block') return fix ? 'Its instructions need a fix' : 'Its instructions don’t mention this project yet';
+  if (step.key === 'save') {
+    if (fix) return 'It saved under another name';
+    const sv = t && t.saved && isStr(t.saved.at) ? t.saved : null;
+    return sv && !sv.thisMachine ? 'Has not saved from this computer yet' : 'Has not saved this project yet';
+  }
+  return '';
+}
+
+/**
+ * When THIS computer last saved this project under the harness's own name,
+ * or null. `t.saved` is the server's newest save ANYWHERE; the computers'
+ * saves (the data agentMatrix's "this computer" row reads) say when this one
+ * did, so a harness used on two computers is not told it never saved here
+ * (re-audit open 2, v4.6.0 final round 2). Pure.
+ */
+export function ownSaveHereAt(t, data) {
+  if (!t || !isStr(t.id)) return null;
+  const sv = t.saved && isStr(t.saved.at) ? t.saved : null;
+  if (sv && sv.thisMachine && !wrongSave({ ...sv, tool: t.id }, data)) return sv.at;
+  const here = physicalOf(data).find((g) => g.thisComputer) || null;
+  let best = null;
+  for (const i of (here && here.installs) || []) {
+    for (const s of i.saves || []) {
+      if (!s || s.tool !== t.id || !isStr(s.at)) continue;
+      if (!(s.ownScope === true || s.scope === t.id)) continue;
+      if (!best || Date.parse(s.at) > Date.parse(best)) best = s.at;
+    }
+  }
+  return best;
+}
+
+/** The guide step to do next — the first step TO FIX, else the first with
+ *  work left (to do, to fix, not checked yet) — or null. A fix leads: its
+ *  row says it, and the row and the reader lead with the same reason
+ *  (re-audit minor, v4.6.0 final round 2: OpenCode's row said "saved under
+ *  another name" while its reader opened on the skills). Pure. */
+export function nextGuideStep(steps) {
+  const list = Array.isArray(steps) ? steps : [];
+  return list.find((x) => x && x.state === 'fix') || list.find((x) => x && LEFT_STATES.includes(x.state)) || null;
+}
+
+/** The prompt "Copy a first task" copies: a task that ends in a save. Pure. */
+export function firstTaskPrompt(data) {
+  const project = isStr(data && data.project) ? data.project : 'this project';
+  const domain = isStr(data && data.domain) ? data.domain : '';
+  return 'Load the project context for "' + project + '"' + (domain ? ' in the "' + domain + '" domain' : '')
+    + ' from The Curator (get_project_context), read the latest note, tell me in two lines where the work stands,'
+    + ' then save your working state (save_working_state).';
+}
+
+/**
+ * THE READER'S FIRST BLOCK (v4.6.0, owner P-2): the step to do next, FIRST and
+ * plain, above the status, the guide and the evidence. For the save step it
+ * is one sentence and a copyable first task; for any other step, the step's
+ * own title and where it is below. '' when nothing is left. Pure.
+ */
+export function nextStepLead(t, data, steps) {
+  const next = nextGuideStep(steps);
+  if (!next) return '';
+  const label = (t && (t.label || t.id)) || 'This agent';
+  const at = (Array.isArray(steps) ? steps : []).indexOf(next) + 1;
+  let body;
+  if (next.key === 'save' && next.state !== 'fix') {
+    const repo = data && data.repo ? (data.repo.display || data.repo.path) : null;
+    body = '<p class="mem-setup-ev-p">' + escapeHtml('Open ' + label + ' in ' + (repo || 'this project’s folder') + ' on this computer and give it a task. It turns ready after its first save.') + '</p>'
+      + '<span class="mem-k-doors">' + btn2('copy-first-task', 'Copy a first task', ' data-tool="' + escapeHtml((t && t.id) || '') + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '"') + '</span>';
+  } else {
+    body = '<p class="mem-setup-ev-p">' + escapeHtml(guideStepReason(next, t) + '. Step ' + at + ' below, “' + next.title + '”, says what to do.') + '</p>';
+  }
+  return '<section class="mem-setup-ev mem-setup-next" data-next-step="' + escapeHtml(next.key) + '" aria-label="What to do next">'
+    + '<h3 class="mem-setup-ev-h">What to do next</h3>' + body + '</section>';
+}
+
+/** The reader's words with Pro off (owner P-2 (d)): no "agent harness", no
+ *  "MCP", no "measured". Pro keeps the precise words. Pure. */
+export function simpleReaderWords(line) {
+  return String(line == null ? '' : line)
+    .replace(/\bwired · unmeasured\b/g, 'set up, not tested')
+    .replace(/\bconfig location not measured\b/g, 'where its settings live is not known')
+    .replace(/\bnot measured\b/g, 'not tested')
+    .replace(/\bunmeasured\b/g, 'not tested')
+    .replace(/\bagent harnesses\b/g, 'agents')
+    .replace(/\bagent harness\b/g, 'agent')
+    .replace(/\bthe MCP entry\b/g, 'the setup text')
+    .replace(/\bMCP entry\b/g, 'setup text')
+    .replace(/\bcopy the entry\b/g, 'copy the setup text');
+}
+
+/** The status word the reader shows, in the mode's words. Pure. */
+function readerStatusWord(s, simple) {
+  if (!simple) return s.word;
+  if (s.status === 'partly') return 'some parts could not be checked here';
+  if (s.status === 'no-save') return 'not saved from this computer yet';
+  return s.word;
+}
+
 /** This app's own skill downloads for a tool (a payload href is data). */
 function zipLinksFor(t) {
   const own = Array.isArray(t && t.skillZips) ? t.skillZips.filter((z) => z && isStr(z.href) && SKILL_HREF_RE.test(z.href)) : [];
@@ -1384,9 +1530,10 @@ function readsOf(t) {
 
 /** A to-fix item's two lines as step prose. */
 function itemText(f) {
+  const detail = fixLineDetail(f);
   return '<p class="mem-setup-ev-p mem-setup-gfix">' + ICON_TRI
-    + '<span class="mem-setup-note-text"><span class="mem-setup-note-l1">' + withPaths(String(f.text || '')) + '</span>'
-    + (isStr(f.detail) ? '<span class="mem-setup-note-l2">' + withPaths(f.detail) + '</span>' : '') + '</span></p>';
+    + '<span class="mem-setup-note-text"><span class="mem-setup-note-l1">' + withPaths(fixLineText(f)) + '</span>'
+    + (detail ? '<span class="mem-setup-note-l2">' + withPaths(detail) + '</span>' : '') + '</span></p>';
 }
 
 /**
@@ -1424,17 +1571,23 @@ export function toolGuideSteps(t, data) {
     } else {
       state = got.length ? 'fix' : parts.mcp.state === 'cant-check' ? 'cant' : 'todo';
       const fmt = FORMAT_WORDS[(snip && snip.format) || (target && target.format)] || null;
+      // v4.6.0 fix round (audit M4, P5-D12): the step's own prose has a
+      // Simple form too — "the setup text", "its settings", no file format,
+      // no protocol. Pro keeps the technical sentence.
+      const plain = setupWordsSimple();
       let where;
-      if (t.id === 'dsh') where = 'Paste into ~/.dsh/cordis.patch.yml (merge — do not copy over the file); never cordis.yml.';
-      else if (unmeasured) where = 'Config location not measured — copy the entry by hand into ' + label + '’s own MCP settings.';
-      else if (t.custom === true || !target) where = 'Add this entry to ' + label + '’s MCP settings' + (t.custom === true ? ' — most harnesses read this mcpServers shape.' : '.');
+      if (t.id === 'dsh') where = plain ? 'Paste the setup text into ~/.dsh/cordis.patch.yml, adding to what is there — never into cordis.yml.' : 'Paste into ~/.dsh/cordis.patch.yml (merge — do not copy over the file); never cordis.yml.';
+      else if (unmeasured) where = plain ? 'The Curator doesn’t know where ' + label + ' keeps its settings — copy the setup text into them by hand.' : 'Config location not measured — copy the entry by hand into ' + label + '’s own MCP settings.';
+      else if (t.custom === true || !target) where = plain ? 'Add this setup text to ' + label + '’s settings.' : 'Add this entry to ' + label + '’s MCP settings' + (t.custom === true ? ' — most harnesses read this mcpServers shape.' : '.');
+      else if (plain) where = 'Add this setup text to ' + target.display
+        + (target.exists ? ', beside what is already there' : ' — create the file if it isn’t there') + ', then restart ' + label + '.';
       else where = 'Add this entry to ' + target.display + (fmt ? ' (' + fmt + ')' : '')
         + (target.exists ? ', beside what is already there' : ' — create the file if it isn’t there') + ', then restart ' + label + '.';
       html = (got.length ? fromItems(got).html : '') + p(where)
         + (snip ? '<pre class="mem-setup-snippet"><code>' + escapeHtml(snip.text) + '</code></pre>' : '');
       if (got.length) doors = fromItems(got).doors;
-      if (snip && !/data-setup-act="copy-snippet"/.test(doors)) doors = btn2('copy-snippet', 'Copy MCP entry', ' data-tool="' + escapeHtml(t.id) + '"') + doors;
-      if (!snip && !doors) doors = btn2('settings', 'Open Settings › MCP bridge');
+      if (snip && !/data-setup-act="copy-snippet"/.test(doors)) doors = btn2('copy-snippet', setupWordsSimple() ? 'Copy the setup text' : 'Copy MCP entry', ' data-tool="' + escapeHtml(t.id) + '"') + doors;
+      if (!snip && !doors) doors = btn2('settings', 'Open Settings › Agents');
       if (target && isStr(target.file) && !doors.includes('data-path="' + escapeHtml(target.file) + '"')) {
         doors += btnG('reveal', 'Reveal ' + baseName(target.file), ' data-path="' + escapeHtml(target.file) + '"');
       }
@@ -1474,6 +1627,19 @@ export function toolGuideSteps(t, data) {
         ? p(label + ' reads skills from ' + homeDir + ' on this computer and from your Claude account. The Curator can’t read your account, so this step can’t be checked here.')
           + p('If they are in neither yet: unzip both into ' + homeDir + ' — one folder per skill — or upload both in Claude: Customize → Skills. Then start a new ' + label + ' session.')
         : p(label + ' keeps skills in your Claude account, which The Curator can’t read. If they are not there yet, upload both in Claude: Customize → Skills.'));
+      doors = zipLinksFor(t);
+    } else if (tree && tree.path && parts.skills.state === 'cant-check') {
+      // THE FOLDER WAS NOT READ (re-audit open 3): Setup had no folder to
+      // look in here (no known root, or the project's folder is not set),
+      // so "not installed yet" would be a guess. The step says it can't be
+      // checked here, and still says where they go.
+      state = 'cant';
+      const where = inProject
+        ? tree.path + ' in your project’s top folder' + (repoWhere ? ' (' + repoWhere + ')' : '')
+        : tree.path;
+      html = p(SKILL_GLOSS) + p('Its skills can’t be checked here: The Curator did not read ' + where + ' on this computer.'
+        + (inProject && !repoWhere ? ' Set this project’s folder so it can.' : ''))
+        + p('If they are not installed yet, unzip both into ' + where + ' — one folder per skill — then start a new ' + label + ' session.');
       doors = zipLinksFor(t);
     } else if (tree && tree.verified && tree.path) {
       state = 'todo';
@@ -1536,7 +1702,10 @@ export function toolGuideSteps(t, data) {
   {
     const got = take('save');
     const sv = t.saved && t.saved.at ? t.saved : null;
-    const own = sv && !wrongSave({ ...sv, tool: t.id }, data);
+    // THIS computer's own newest save (re-audit open 2): `t.saved` is the
+    // newest save ANYWHERE, so a harness used here 5 days ago and on another
+    // computer 2 hours ago read "has not saved from this computer yet".
+    const hereAt = ownSaveHereAt(t, data);
     let state;
     let html;
     let doors = '';
@@ -1545,9 +1714,9 @@ export function toolGuideSteps(t, data) {
     if (got.length) {
       state = 'fix';
       ({ html, doors } = fromItems(got));
-    } else if (sv && sv.thisMachine && own) {
+    } else if (hereAt) {
       state = 'done';
-      html = '<p class="mem-setup-ev-p">' + escapeHtml('Saved from this computer ') + ageSpan(sv.at, null) + '.</p>';
+      html = '<p class="mem-setup-ev-p">' + escapeHtml('Saved from this computer ') + ageSpan(hereAt, null) + '.</p>';
     } else if (sv && !sv.thisMachine) {
       state = 'todo';
       html = p('It has saved this project from ' + (isStr(sv.machine) ? machineName(sv.machine, data) : 'another computer') + ', not from this one yet. ' + how);
@@ -1607,7 +1776,9 @@ function removeSection(t) {
   const why = r.why === 'saved'
     ? label + ' has saved this project, so it stays on the list — its saves are this project’s record.'
     : r.why === 'configured'
-      ? label + '’s MCP settings on this computer name The Curator, so Setup keeps checking it. Take the entry out of its settings to take it off the list.'
+      ? (setupWordsSimple()
+        ? label + '’s settings on this computer name The Curator, so Setup keeps checking it. Take The Curator out of its settings to take it off the list.'
+        : label + '’s MCP settings on this computer name The Curator, so Setup keeps checking it. Take the entry out of its settings to take it off the list.')
       : null;
   return why ? '<section class="mem-setup-ev"><h3 class="mem-setup-ev-h">On this computer’s list</h3><p class="mem-setup-ev-p">' + escapeHtml(why) + '</p></section>' : '';
 }
@@ -1629,9 +1800,11 @@ export function toolReaderContent(data, toolId, opts = {}) {
   const guide = toolGuide(t, data);
   const fixes = (data.toFix || []).filter((f) => f && f.tool === t.id && !guide.placed.has(f));
   const notes = fixes.map((f) => fixNote(f, data)).join('');
+  // The mode the caller names (memory.js passes isPro()), else the switch.
+  const simple = typeof opts.pro === 'boolean' ? !opts.pro : setupWordsSimple();
   const ev = toolEvidence(t, data).map((e) => '<section class="mem-setup-ev">'
     + '<h3 class="mem-setup-ev-h">' + escapeHtml(e.heading) + '</h3>'
-    + '<ul class="mem-setup-ev-lines">' + e.lines.map((l) => '<li>' + withPaths(l) + '</li>').join('') + '</ul>'
+    + '<ul class="mem-setup-ev-lines">' + e.lines.map((l) => '<li>' + withPaths(simple ? simpleReaderWords(l) : l) + '</li>').join('') + '</ul>'
     + (e.reveal ? '<span class="mem-k-doors">' + btnG('reveal', 'Reveal ' + baseName(e.reveal), ' data-path="' + escapeHtml(e.reveal) + '"') + '</span>' : '')
     + '</section>').join('');
   // "What Setup read": the evidence, behind ONE fold — open with Pro on (the
@@ -1644,8 +1817,11 @@ export function toolReaderContent(data, toolId, opts = {}) {
         + (isStr(data.checkedAt) ? ', ' + (ageWordsFor(data.checkedAt, Date.now(), 'checked') || '') : '')) + '</span></summary>'
       + '<div class="mem-fold-body mem-setup-evbody">' + ev + '</div></details>'
     : '';
+  // v4.6.0 (owner P-2): the step to do next comes FIRST, plain; the
+  // evidence ("What Setup read") stays folded below.
   const bodyHtml = '<div class="mem-setup-reader">'
-    + '<p class="mem-setup-ev-status">' + st(s.state, s.word) + '</p>'
+    + nextStepLead(t, data, guide.steps)
+    + '<p class="mem-setup-ev-status">' + st(s.state, readerStatusWord(s, simple)) + '</p>'
     + whereItStands(t, data)
     + notes
     + guide.html
@@ -1656,7 +1832,7 @@ export function toolReaderContent(data, toolId, opts = {}) {
   return {
     slug: 'Setup › ' + t.label,
     title: t.label,
-    typeLabel: 'agent harness',
+    typeLabel: simple ? 'agent' : 'agent harness',
     bodyHtml,
     hideBacklinks: true,
     returnFocusTo: 'mem-setup-tool-' + t.id,
@@ -1810,7 +1986,7 @@ export function fileReaderContent(data, name, resp, opts = {}) {
   // action — one button per action on the page.
   const copyAct = isMarker ? 'copy-marker' : 'copy-block';
   const doors = (notes.includes('data-setup-act="' + copyAct + '"') ? ''
-    : (isMarker ? btn2('copy-marker', 'Copy marker line') : btn2('copy-block', 'Copy agent instructions')))
+    : (isMarker ? btn2('copy-marker', setupWordsSimple() ? 'Copy the project line' : 'Copy marker line') : btn2('copy-block', 'Copy agent instructions')))
     + (notes.includes('data-path="' + escapeHtml(row.path) + '"') ? ''
       : btnG('reveal', isMarker ? 'Reveal the folder' : 'Reveal ' + name, ' data-path="' + escapeHtml(row.path) + '"'));
   const head = '<p class="mem-setup-ev-status mem-setup-file-status">' + st(row.state, row.word)

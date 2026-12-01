@@ -135,7 +135,7 @@ from, and the default is a *different* one:
 
 **Where you set the read-only one.** This is a different token from the one you created above for
 Personal Sync — that one needs read *and* write, this one needs read only. As of v3.65.2 it has its
-own field: **Settings → Knowledge base → GitHub read-only token**. Before that release the only way
+own field: **Settings › Knowledge folder › GitHub read-only token**. Before that release the only way
 to add one was to hand-edit `.curator-config.json`; that is no longer necessary or the recommended
 path.
 
@@ -372,7 +372,7 @@ have removed them on its next pull. Now:
 
 | You do | What happens |
 |---|---|
-| Settings › Knowledge base › **Choose folder**, a pasted path, or Domains › **Use existing folder** | Refused before anything changes: *"Disconnect Sync before you change the folder"* |
+| Settings › Knowledge folder › **Choose folder**, a pasted path, or Domains › **Use existing folder** | Refused before anything changes: *"Disconnect Sync before you change the folder"* |
 | The folder changes another way (an edited settings file, **Start fresh** on a damaged settings file, `--domains-path`, an older version) | **Sync now**, **Push only** and **Pull only** stop before sending or receiving anything: *"Your knowledge folder is not the one Sync backs up on this computer…"*, naming the folder Sync backs up |
 | Then you choose that folder again in Settings (or paste its path) | Accepted while Sync is connected: it is the way back. Any other folder is still refused |
 

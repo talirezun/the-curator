@@ -44,6 +44,9 @@
   white-space: nowrap;
 }
 
+/* `wrap: true` (v4.7.0): the title wraps rather than being cut off. */
+.kit-row-wrap .kit-row-title { white-space: normal; overflow-wrap: anywhere; }
+
 /* The open target: a plain-looking button or link whose ::after covers the
    row. */
 .kit-row-open {

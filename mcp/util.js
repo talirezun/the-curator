@@ -134,7 +134,7 @@ export async function resolveDomainArg(args, storage, getDefaultDomain) {
   if (!domain) {
     domain = getDefaultDomain();
     if (!domain) {
-      return { error: 'No domain specified and no default domain is configured. Call list_domains, then pass `domain` explicitly. Tip: the user can set a default in Settings → Default domain for MCP writes.' };
+      return { error: 'No domain specified and no default domain is configured. Call list_domains, then pass `domain` explicitly. Tip: the user can set a default in Settings › Agents (Default domain for writes).' };
     }
   }
   if (!isValidDomain(domain)) {

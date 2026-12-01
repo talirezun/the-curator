@@ -41,8 +41,8 @@ There are **two** Mac shapes, both current, and this page covers both.
 | How it updates | **In the app** — Settings → General → *Check for updates* → **Download and install** ([§ Updating](#updating-the-packaged-app)) | Settings → General → *Check for updates*, which runs `git` against the checkout |
 | Install mode reported by System Check | *Packaged app* | *Source install (git checkout)* |
 
-Which one you have is not a guess: **Settings → General → Run system check**, the
-**Install mode** row.
+Which one you have is not a guess: with **Pro** on, **Settings › General** says it on the
+**This install** line under Software update, and in the **Install mode** row of the System check table.
 
 **In one line, and it is the same line for both:** what you launch is a *shell*
 around the same server, and neither shell owns your knowledge. That lives in a
@@ -121,8 +121,8 @@ submenu (one strip per tool, so two spellings of one tool still read as one) —
 first line, model and headline on the second, each with the app's own recency dot; older
 projects fold into one **Idle · N projects** row, and your domains fold into one
 **Knowledge · N domains** row. Each active row carries a four-item **submenu** and any nested
-"Other work-streams" for that project; then *Open Project Context · Open The Curator ·
-Settings · Quit*.
+"Other work-streams" for that project; then *Open Projects… · Open The Curator ·
+Settings · Quit* (the first was *Open Project Context…* until v4.6.0).
 
 **Since v3.74.0 there is no separate "Working on…" headline** — the project and the tool that
 last saved it are named once, together, on the row itself, rather than repeated as a summary
@@ -140,7 +140,7 @@ line above the rows.
 
 **It is off by default, and that is not caution.** A fresh install has no agent memory, so an
 on-by-default icon's only possible content is *"No agent memory yet"* — the worst first
-impression the feature can make. Turn it on in **Settings → General → Menu bar**.
+impression the feature can make. Turn it on in **Settings › General › Menu bar icon**.
 
 | Setting | What you get |
 |---|---|
@@ -178,7 +178,7 @@ tool that last wrote to it, so a group says something even before you read its r
 groups are drawn and five rows in total, newest project and newest work-stream first. Two rows per
 group is a floor, not a ceiling: each group gets two before any gets a third, and rows no group
 claimed are handed back out in recency order, so a single project still fills all five. Anything
-past that is counted on the *More in Project Context…* line rather than dropped silently — since
+past that is counted on the *N more in Projects…* line rather than dropped silently — since
 v3.76.0 counted against the project's true number of work-streams (the store's `scopeCount`, carried
 on `getTraySummary().projects[]`), not against the rows the fetch returned.
 
@@ -553,7 +553,7 @@ costs. The reasoning behind each row is in
 |---|---|---|
 | **What you install** | The installer clones the repo and builds a `.app` **on your machine** | An application you download and drag to Applications |
 | **Where your knowledge lives by default** | Inside the checkout, at `~/the-curator/domains/` | `~/Library/Application Support/The Curator/domains` — but you point it wherever you like |
-| **Updates** | Settings → Check for updates runs `git` against the checkout | Either entry point — the menu bar's **Check for Updates…** or Settings → General — downloads, verifies and installs a new copy of the app — see [§ Updating](#updating-the-packaged-app). The git route refuses with a `501` |
+| **Updates** | Settings › General → Check for updates runs `git` against the checkout | Either entry point — the menu bar's **Check for Updates…** or Settings → General — downloads, verifies and installs a new copy of the app — see [§ Updating](#updating-the-packaged-app). The git route refuses with a `501` |
 | **Rebuilding the `.app`** | `bash scripts/build-app.sh`, as below | Never — that ad-hoc `codesign` would destroy the bundle's own signature |
 | **Your files** | Plain markdown in `domains/` | **Identical.** Same files, same folder, same Obsidian vault |
 
@@ -563,7 +563,7 @@ costs. The reasoning behind each row is in
 |---|---|
 | Every wiki page, domain and summary | Paste your API key again |
 | Chat history and working state | Reconnect Personal Sync, if you use it |
-| Your Obsidian vault and graph settings | Press **Set it up for me** (Projects → **Connect an agent**) or **Install for me** (Settings → MCP bridge), if you use it |
+| Your Obsidian vault and graph settings | Press **Set it up for me** (Projects → **Connect an agent**) or, with Pro on, **Install for me** (Settings › Agents), if you use it |
 
 The one thing that must work is that **your existing wiki appears**. There is no
 importer and no conversion: the wiki is plain markdown, and pointing the app at
@@ -575,7 +575,7 @@ folder** button for exactly this, on every state of that screen.
 > `…/domains` — the one holding a subfolder per domain. Pick `articles` and you
 > get an empty list, because there are no domains *inside* it. The full trap, and
 > why the app cannot tell you which mistake you made, is in
-> [user-guide.md § Knowledge base folder](user-guide.md#knowledge-base-folder).
+> [user-guide.md § Knowledge folder](user-guide.md#knowledge-folder--where-your-domains-live).
 
 **Credentials are deliberately not migrated**; that decision, and why re-typing a
 key beats writing a one-shot importer for three secret files, is
@@ -615,7 +615,7 @@ key beats writing a one-shot importer for three secret files, is
 is damaged, so the app saves nothing over it and keeps a copy beside it named
 `<file>.unreadable-<12 characters>`. Fix the file by hand, or press **Start fresh** on the banner. Start
 fresh on the settings file forgets your API keys and where your knowledge folder is (the folder itself is
-untouched): set the keys again and choose the folder again in Settings › Knowledge base. Full steps:
+untouched): set the keys again and choose the folder again in Settings › Knowledge folder. Full steps:
 [user-guide.md § 18 → Everything else](user-guide.md#everything-else).
 
 **"Disconnect Sync before you change the folder"** *(v4.1.2)*
@@ -623,7 +623,7 @@ untouched): set the keys again and choose the folder again in Settings › Knowl
 Sync is connected and backs up the folder you have now, so the knowledge folder can't change. Open
 **Sync → Disconnect**, change the folder, then connect again. After **Start fresh** on the settings
 file, Sync says your folder is not the one it backs up and names that folder: choose it again in
-Settings › Knowledge base (accepted while Sync is connected) and Sync works again.
+Settings › Knowledge folder (accepted while Sync is connected) and Sync works again.
 
 **"The Curator could not start" dialog appears**
 
@@ -637,7 +637,7 @@ The most common causes:
 | Log message | Cause | Fix |
 |-------------|-------|-----|
 | `nohup: node: No such file or directory` | Node.js path changed (e.g. after an upgrade or nvm switch) | Rebuild the app: `bash scripts/build-app.sh` |
-| `Error: No LLM API key found` | No API key configured | Open `http://localhost:3333` manually and paste a key into **Settings → Providers & keys**. The first-run panel points you there; it is dismissible and never blocks the app |
+| `Error: No LLM API key found` | No API key configured | Open `http://localhost:3333` manually and paste a key into **Settings › AI model & keys**. The first-run panel points you there; it is dismissible and never blocks the app |
 | `EADDRINUSE: address already in use :::3333` | Another process is using port 3333 | Run `lsof -ti :3333 \| xargs kill -9` then try again |
 
 **The Dock icon bounces but nothing happens**

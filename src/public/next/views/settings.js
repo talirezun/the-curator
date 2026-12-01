@@ -141,7 +141,7 @@ import {
   isAnyWriteBusy, getDomainWriteLabel, onWriteGateChange,
   preserveMainScroll, resetMainScroll, revealInMain,
   currentFontScale, fontScaleOptions, setFontScale,
-  consumeSettingsSection, refreshSyncBadge,
+  consumeSettingsSection, refreshSyncBadge, onKeptDataDrop,
   // Phase 2: the MCP bridge's notice opens Projects › Agents.
   navigate,
 } from '../app.js';
@@ -154,7 +154,7 @@ import {
   trashSectionHtml, trashDeleteConfirmMatches, trashDeleteBody, trashRestorePlan,
   trashRestoreBody, trashRestoreOutcomeText, trashDeleteOutcomeText,
 } from './trash-list.js';
-import { renderListboxHtml, mountListbox, closeAllListboxes } from '../shared/listbox.js';
+import { renderListboxHtml, mountListbox, closeAllListboxes, isListboxOpen } from '../shared/listbox.js';
 // v3.85.0 — the status check and the one-click install; v3.88.0 — one row per
 // agent app, and the three adapters; v3.89.0 — drawn with the section kit,
 // and Check entry. The words live in a DOM-free module (its suite imports the
@@ -243,7 +243,7 @@ import { explainerHtml, explainerMark } from '../shared/explainer.js';
 // `alias: 'settings'` keeps `settings-nav-list` / `settings-nav-row` /
 // `row-label` / `row-hint` on the SAME elements, because this file's own click
 // binder (`wireGlobalListeners`) and four suites address them by name.
-import { renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, domainIdentityClass } from '../shared/sidebar.js';
+import { identitySlotClass, domainIdentityClass } from '../shared/sidebar.js';
 // ── THE DEPTH BAR'S IDENTITY TONE (v3.66.0) ───────────────────────────────
 // The Vault folder's per-domain page bars take each domain's OWN colour, from
 // the same palette and the same mapping as the identity dot beside them
@@ -262,7 +262,31 @@ import { depthIdentitySlotClass } from '../shared/depth-bar.js';
 // the same call shape.
 import { renderMonitor } from '../shared/monitor.js';
 // v4.2 — the Pro switch in General (renderProMode). The rail draws the same one.
-import { proSwitchHtml } from '../shared/pro.js';
+import { proSwitchHtml, isPro, onProChange, setPro } from '../shared/pro.js';
+// ── THE PAGE ON THE KIT (v4.6.0, phase 5 release 1, CONTRACT-settings-v460) ──
+// One object page with five tabs and no sidebar (P5-D1). What the page SAYS is
+// views/settings/model.js; its markup is views/settings/page.js (kit parts
+// only). This file gathers state into them and hosts today's blocks inside
+// the tabs, Simple and Pro composed per the proposal's table (a).
+import {
+  SETTINGS_TABS_ID, landingTab, settingsTabItems,
+  settingsStatusSentence, PRO_SWITCH_HINT, quietLine, limitWords, folderSentence, ghTokenSentence,
+  checksSimpleShows, installFactsLine, simpleWarnWords, checkChipKind, installOutcomeWords, updateStateLine,
+} from './settings/model.js';
+import {
+  renderSettingsHeader, renderTabPanel, renderQuietLine, providerRowHtml, providersCardHtml,
+  chatRowHtml, aiStripHtml, checksTableHtml, installFactsHtml,
+  folderSentenceHtml, ghTokenFailNotice, agentRowHtml, agentsCardHtml,
+} from './settings/page.js';
+import { wireTabs } from '../shared/tabs.js';
+import { statusChip } from '../shared/status.js';
+import { showToast } from '../shared/toast.js';
+import { fmtCount, fmtTokenFigure } from '../shared/format.js';
+// P5-D10: the typical-article price is Domain › Add's own words and constant,
+// and Chat's range is Chat's own function over the same pricer formula.
+import { typicalCostWords, TYPICAL_ARTICLE_BYTES } from './ingest.js';
+import { typicalAnswerRange, typicalRangeText } from './chat/model.js';
+import { answerCostUsd } from '../shared/answer-price.js';
 // (v3.71.1: no direct docs-links import any more — every "Read more" on this
 // screen is the guide card inside an explainer, keyed in shared/explainers.js.)
 // The ONE age vocabulary and the ONE freshness scale (shared/age.js +
@@ -318,15 +342,21 @@ import {
  * so the landing section follows this array and cannot drift from it —
  * pinned by scripts/test-next-settings-default-section.js.
  */
+// v4.6.0 (P5-D1): the FIVE TABS of the one object page. The ids are the old
+// section ids (every door in the app speaks them); the labels are
+// views/settings/model.js SETTINGS_TABS (scripts/test-settings-page.js holds
+// the two equal). `health` is no longer a place: Health & scan limits is AI
+// model & keys › Spending limits (P5-D2), and the id still resolves there
+// (model.js SECTION_ALIASES). A literal, because two suites cut it out of this
+// file and execute it.
 const SETTINGS_SECTIONS = [
-  ['general',   'General',              'Software update, appearance'],
-  ['providers', 'Providers & keys',     'Gemini, Anthropic, OpenRouter'], // v3.72.1 (audit F14): no local provider exists yet
-  ['storage',   'Knowledge base',       'Vault folder, GitHub token'],
-  ['mcp',       'MCP bridge',           'Connect your agent harnesses to My Curator'], // v3.90.0: the copy deck's rail hint
-  ['health',    'Health & scan limits', 'Cost ceilings, candidate pairs'],
+  ['general',   'General',          'Updates, appearance, Pro, system check'],
+  ['providers', 'AI model & keys',  'Keys, your AI model, what it costs'],
+  ['storage',   'Knowledge folder', 'Where your domains live, GitHub token'],
+  ['mcp',       'Agents',           'Whether your agents reach your knowledge'],
   // v3.76.0: last, because it is the least often visited — a place you go
   // to after a delete, not a setting. See views/trash-list.js.
-  ['trash',     'Trash',                'Deleted domains, projects, handoffs'],
+  ['trash',     'Trash',            'Deleted domains, projects, notes'],
 ];
 
 const SECTION_TITLES = Object.fromEntries(SETTINGS_SECTIONS.map(([id, label]) => [id, label]));
@@ -813,8 +843,9 @@ function classifyFallback(fallback) {
     // SUBSTANCE is still correct, and more so than before cutover: /next
     // now installs the update end to end against the same routes rather
     // than telling the user to go and do it in the shipping app.
-    action: 'Check for updates in General — or the Updates button in the sidebar — to pull a ' +
-      'Curator release whose default model is live again.',
+    // v4.6.0 final round 2: Settings has no sidebar, so no "Updates button
+    // in the sidebar" either — General's Check for updates is the one door.
+    action: 'Check for updates in General to pull a Curator release whose default model is live again.',
   };
 }
 
@@ -849,12 +880,10 @@ function activeModelLine(keys) {
 function freshState() {
   return {
     section: SETTINGS_SECTIONS[0][0], // the default IS whichever section is drawn first
-    // One-shot: the sidebar's click handler sets it, the next renderMain reads
-    // it and clears it, and a `content-reveal` class is put on the section body
-    // for that one paint. FALSE on a fresh mount on purpose — arriving at
-    // Settings is already animated by the shell's view-enter (app.js's
-    // playViewEnter), and two enter animations on one paint is a stutter.
-    sectionJustChanged: false,
+    // (v4.6.0 final round: the one-shot `sectionJustChanged` reveal flag is
+    // gone. A tab panel swaps in place, as the Domain page's do, and arriving
+    // at Settings is the shell's cross-fade (app.js crossFadeMount, v4.5.1):
+    // nothing in this view animates its own content.)
 
     // General
     version: null,          // { version, onDiskVersion, restartRequired }
@@ -1210,6 +1239,68 @@ function freshState() {
 
 let state = freshState();
 
+// ── THE LAST READ, KEPT ACROSS A VISIT (v4.6.0 final round 2) ────────────
+// The re-audit measured Settings painting an empty tab on every warm return
+// (e2e-navigation G4 at 375: 1/9–6/9 of the content points in the first
+// frame), because onEnter starts from freshState() and every reading arrived
+// after the paint — and a short first paint also lost the kept scroll at the
+// bottom. The other places keep their last read since v4.5.1 (sync.js
+// `lastRead`, memory.js `lastIndex`); Settings now does the same: the last
+// good READINGS (version, config, keys, trash, the agents' readings, the
+// scan limits, the token status, the folder's domains) are kept at module
+// level, painted in the next mount's first frame, and every one is read
+// again in the background (`state.staleReads`, read by sectionLoaderFor).
+// Only READINGS are kept — never a typed key, a form, a confirm, a plan or
+// an outcome: freshState() still starts every mount. A failed re-read keeps
+// the last good reading on screen with its error. A knowledge-folder switch
+// drops the kept read (app.js dropKeptData), and a mount that saw one keeps
+// nothing at its teardown, so the next visit reads the new folder cold.
+let keptRead = null;
+let keptDroppedThisMount = false;
+onKeptDataDrop(() => { keptRead = null; keptDroppedThisMount = true; });
+
+/** The readings a fresh mount may paint before they are read again. */
+export const KEPT_READINGS = ['version', 'config', 'keys', 'trash', 'mcp', 'defaultDomainInfo', 'mcpUsage', 'mcpUsageSig', 'aiHealth', 'ghToken', 'vaultDomains'];
+
+/** A copy of the readings in `st`; a reading `st` does not hold (null — not
+ *  read yet, or its read failed) keeps the one in `prev`. PURE. */
+export function snapshotSettingsReadings(st, prev) {
+  const out = {};
+  for (const k of KEPT_READINGS) {
+    const v = st ? st[k] : null;
+    out[k] = v !== null && v !== undefined ? v : (prev && prev[k] !== undefined ? prev[k] : null);
+  }
+  const sm = st && st.setupMachine && st.setupMachine.data;
+  out.setupMachineData = sm || (prev ? prev.setupMachineData || null : null);
+  const is = st && st.mcpInstall && st.mcpInstall.status && st.mcpInstall.status.data;
+  out.installStatusData = is || (prev ? prev.installStatusData || null : null);
+  return out;
+}
+
+/** Paint a kept read into a fresh mount's state (PURE over `st`). Every
+ *  seeded reading is marked stale, so its loader runs again. Returns `st`. */
+export function seedSettingsFromKept(st, read) {
+  st.staleReads = new Set();
+  if (!read) return st;
+  for (const k of KEPT_READINGS) {
+    if (read[k] === null || read[k] === undefined) continue;
+    st[k] = read[k];
+    st.staleReads.add(k);
+  }
+  if (st.aiHealth && typeof st.aiHealth === 'object') {
+    st.costCeilingInput = String(st.aiHealth.costCeilingTokens);
+    st.maxPairsInput = String(st.aiHealth.semanticDupeMaxPairs);
+  }
+  if (read.setupMachineData) st.setupMachine = { data: read.setupMachineData, error: null, loading: false };
+  if (read.installStatusData && st.mcpInstall) st.mcpInstall.status = { data: read.installStatusData, error: null, loading: false };
+  return st;
+}
+
+/** A reading was read again (or its re-read failed): it is no longer stale. */
+function markRead(key) {
+  if (state && state.staleReads) state.staleReads.delete(key);
+}
+
 // Same discipline as chat.js/domains.js/sync.js — see the file-header
 // comment above. Read fresh inside a handler invoked SYNCHRONOUSLY by a
 // real click (safe: nothing can re-mount between the click firing and
@@ -1260,6 +1351,8 @@ let loadGate = null;
 // views/ingest.js and views/sync.js: a torn-down mount must stop reacting
 // to gate changes.
 let unsubscribeWriteGate = null;
+// v4.6.0: the onProChange subscription, armed in onEnter, dropped in teardown.
+let unsubscribePro = null;
 
 // ── The in-app update, which OUTLIVES THE MOUNT ON PURPOSE ───────────────
 //
@@ -1301,6 +1394,9 @@ let inAppUpdate = null;
 // the download page, so a build with no engine keeps EXACTLY the pre-existing
 // behaviour rather than being offered an action that would 501.
 let updaterAttached = null;
+/** The last update check of this page load, so the Software update row can
+ *  say "checked 2 min ago" on the next visit (state is fresh per mount). */
+let lastUpdateCheck = null;
 
 /** Re-render whichever mount is current, if any. The in-app update flow is
  *  mount-INDEPENDENT (above), so it cannot capture a token the way every other
@@ -1312,18 +1408,35 @@ function renderIfSettingsMounted() {
 }
 
 registerView('settings', {
+  // P5-D1: one object page, no sidebar. The shell takes the column out of the
+  // grid while Settings is mounted (app.js mountView, `data-no-sidebar`).
+  noSidebar: true,
   onEnter(mountToken) {
     state = freshState();
+    // The last read, painted at once and read again (see `keptRead`).
+    // `typeof`: scripts/test-github-read-token.js lifts onEnter into a sandbox.
+    if (typeof seedSettingsFromKept === 'function') seedSettingsFromKept(state, typeof keptRead === 'undefined' ? null : keptRead);
+    if (typeof keptDroppedThisMount !== 'undefined') keptDroppedThisMount = false;
     myMountToken = mountToken;
+    // `typeof`: scripts/test-github-read-token.js lifts onEnter into a sandbox.
+    if (typeof lastUpdateCheck !== 'undefined' && lastUpdateCheck && lastUpdateCheck.check) state.updateCheck = lastUpdateCheck.check;
     // A door on another view asked to land on one section (v3.65.2 — the
     // Documents GitHub panel's "Add one in Settings"). Consumed ONCE, here,
     // before the first paint; an id this view does not know is ignored and
     // the default section stands. The request is self-clearing in app.js, so
     // the next plain visit to Settings lands where it always has.
+    // v4.6.0: an old section id (providers, storage, mcp, health) and the new
+    // door names (updates, limits, github-token, agents…) resolve to a TAB and
+    // an element to bring into view (views/settings/model.js SECTION_ALIASES);
+    // with no door, the tab this device remembers; else SETTINGS_SECTIONS[0].
     const askedSection = consumeSettingsSection();
-    if (askedSection && Object.prototype.hasOwnProperty.call(SECTION_TITLES, askedSection)) {
-      state.section = askedSection;
-    }
+    const landing = landingTab(askedSection, rememberedSettingsTab());
+    if (Object.prototype.hasOwnProperty.call(SECTION_TITLES, landing.tab)) state.section = landing.tab;
+    state.landAnchor = landing.anchor;
+    state.landTries = 0;
+    // Focus on arrival goes to the door's element or the shown tab, never
+    // body (audit M5); wireSettingsPage decides once the element exists.
+    state.landFocusPending = true;
     // Per-mount caches, cleared HERE rather than in the teardown: a teardown
     // that has to run for the next mount to be correct is a teardown one
     // handleMountFailure away from being skipped. See each declaration.
@@ -1331,7 +1444,7 @@ registerView('settings', {
     lastSidebarHtml = null;
     lastMainHtml = null;
     loadGate = createLoadingGate({
-      onChange: () => { if (isCurrentMount(mountToken)) render(mountToken); },
+      onChange: () => { if (isCurrentMount(mountToken)) renderIdle(mountToken); },
     });
     // ── THE TOOL MAP'S TWO TIMERS, ARMED HERE AND DISARMED IN THE TEARDOWN ──
     // ONE arm site and one disarm site each, which is the only shape a reader
@@ -1342,7 +1455,9 @@ registerView('settings', {
     if (typeof setInterval === 'function') ageTimer = setInterval(tickMcpAges, MCP_AGE_TICK_MS);
     scheduleUsagePoll(mountToken);
     render(mountToken);
-    loadVersion(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));       // cheap, always shown in the sidebar footer
+    // Background reads (renderIdle): a menu opened in the first second is
+    // not closed by them landing. See ensureSectionData.
+    loadVersion(mountToken, renderIdle).catch((err) => reportAsyncMountFailure(mountToken, err));  // the header sentence and General's update row
     ensureSectionData(SETTINGS_SECTIONS[0][0], mountToken)                                   // default section — fetched immediately
       .catch((err) => reportAsyncMountFailure(mountToken, err))
       // …and the other four warmed in idle time, so the first click on
@@ -1364,10 +1479,19 @@ registerView('settings', {
     // Settings. This view only READS the gate to decide its own
     // button/notice state; it never begins a write itself.
     unsubscribeWriteGate = onWriteGateChange(() => {
-      if (isCurrentMount(mountToken)) render(mountToken);
+      if (isCurrentMount(mountToken)) renderIdle(mountToken);
     });
+    // v4.6.0: the Pro switch (rail or General) repaints this page at once, as
+    // a PRESS paint (never deferred), and keeps focus on the control that had
+    // it — or on the shown tab when that control went with the old layout.
+    if (unsubscribePro) unsubscribePro();
+    unsubscribePro = onProChange(() => { if (isCurrentMount(mountToken)) onSettingsProChange(mountToken); });
+    if (state.section === 'providers') ensureSectionData('health', mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));
 
     return () => {
+      // Keep this visit's readings for the next one (see `keptRead`) —
+      // unless the knowledge folder changed while it was open.
+      if (typeof snapshotSettingsReadings === 'function' && !keptDroppedThisMount) keptRead = snapshotSettingsReadings(state, keptRead);
       // MEDIUM-2 fix: don't let a typed-but-unsaved provider key sit in
       // state after the user leaves this view — same reasoning as sync.js's
       // L2 fix for its own PAT field's teardown. `onEnter` above already
@@ -1385,6 +1509,7 @@ registerView('settings', {
       // depends on a repaint happening is not a teardown.
       closeAllListboxes();
       if (unsubscribeWriteGate) { unsubscribeWriteGate(); unsubscribeWriteGate = null; }
+      if (unsubscribePro) { unsubscribePro(); unsubscribePro = null; }
       // Same unconditional rule for the shared confirm dialog — it mounts
       // on document.body, so without this an "Install this update?" left
       // open would sit over whatever view came next. Closing takes the
@@ -1499,12 +1624,15 @@ function installUpdateStyle() {
  * neither can render a value the other has already moved past.
  */
 function sectionLoaderFor(section) {
-  if (section === 'providers') return state.keys === null ? loadKeys : null;
-  if (section === 'mcp') return state.mcp === null ? loadMcp : null;
-  if (section === 'health') return state.aiHealth === null ? loadAiHealth : null;
-  if (section === 'storage') return state.config === null ? loadConfig : null;
-  if (section === 'general') return state.config === null ? loadConfig : null;
-  if (section === 'trash') return state.trash === null ? loadTrash : null;
+  // A reading painted from the last visit (`keptRead`) is stale until it is
+  // read again: its loader still runs, in the background.
+  const need = (k) => state[k] === null || !!(state.staleReads && state.staleReads.has(k));
+  if (section === 'providers') return need('keys') ? loadKeys : null;
+  if (section === 'mcp') return need('mcp') ? loadMcp : null;
+  if (section === 'health') return need('aiHealth') ? loadAiHealth : null;
+  if (section === 'storage') return need('config') ? loadConfig : null;
+  if (section === 'general') return need('config') ? loadConfig : null;
+  if (section === 'trash') return need('trash') ? loadTrash : null;
   return null;
 }
 
@@ -1537,7 +1665,7 @@ let sectionLoads = new Map();
  * path wants the delay-gated loader, and a background prefetch must never be
  * able to paint a loader over the section the user is actually reading.
  */
-function startSectionLoad(section, token) {
+function startSectionLoad(section, token, paint) {
   const loader = sectionLoaderFor(section);
   if (!loader) return null;
   // Joined by LOADER identity, not by section name: `general` and `storage`
@@ -1546,7 +1674,12 @@ function startSectionLoad(section, token) {
   for (const rec of sectionLoads.values()) {
     if (rec.loader === loader) return rec.promise;
   }
-  const promise = loader(token).finally(() => {
+  // `paint`: how the loader paints what it read — renderIdle for a read
+  // nobody pressed for (the entry's, the prefetch's), render (the default)
+  // for one a press asked for. See renderIdle.
+  const promise = loader(token, paint).finally(() => {
+    // Read again (or tried): no longer painted from the last visit.
+    if (isCurrentMount(token)) markRead(sectionReadingKey(section));
     const rec = sectionLoads.get(section);
     if (rec && rec.promise === promise) sectionLoads.delete(section);
   });
@@ -1554,9 +1687,28 @@ function startSectionLoad(section, token) {
   return promise;
 }
 
-async function ensureSectionData(section, token) {
-  const load = startSectionLoad(section, token);
+/** The reading a section draws, by its state key (null: none). PURE. */
+function sectionReadingKey(section) {
+  return section === 'providers' ? 'keys' : section === 'mcp' ? 'mcp' : section === 'health' ? 'aiHealth'
+    : (section === 'storage' || section === 'general') ? 'config' : section === 'trash' ? 'trash' : null;
+}
+
+async function ensureSectionData(section, token, opts) {
+  // A PRESS'S READ PAINTS AT ONCE; THE ENTRY'S WAITS (v4.6.0 final round).
+  // The reads onEnter starts are BACKGROUND paints: they land up to a second
+  // after arrival, and a build-model menu opened in that second, or a field
+  // being typed in, must not be closed or reset by them (renderIdle defers
+  // while a listbox is open or a field has focus). A tab press passes
+  // `{pressed: true}`: the paint it asked for is never deferred.
+  const pressed = !!(opts && opts.pressed === true);
+  const paint = pressed ? render : renderIdle;
+  // A section painted from the last visit's reading is REVALIDATING, not
+  // loading: no loader may be shown over it (see `keptRead`).
+  const rk = sectionReadingKey(section);
+  const seeded = !!(rk && state.staleReads && state.staleReads.has(rk) && state[rk] !== null && state[rk] !== undefined);
+  const load = startSectionLoad(section, token, paint);
   if (!load) return;
+  if (seeded) { await load; return; }
 
   // The ONE chokepoint every section's entry load passes through, which is
   // why the gate lives here rather than being repeated in four loaders.
@@ -1570,7 +1722,7 @@ async function ensureSectionData(section, token) {
   try {
     await load;
   } finally {
-    settleGate(gate, () => { if (isCurrentMount(token)) render(token); });
+    settleGate(gate, () => { if (isCurrentMount(token)) paint(token); });
   }
 }
 
@@ -1624,7 +1776,9 @@ async function ensureSectionData(section, token) {
  *     Chromium, so the fallback is not dead code on every platform.
  */
 function prefetchOtherSections(token) {
-  const queue = SETTINGS_SECTIONS.map(([id]) => id).filter((id) => id !== state.section);
+  // v4.6.0: `health` is not a tab any more, but AI model & keys reads it
+  // (Spending limits, the quiet line's non-default words), so it is warmed too.
+  const queue = SETTINGS_SECTIONS.map(([id]) => id).concat(['health']).filter((id) => id !== state.section);
   const idle = (fn) => {
     if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 2000 });
     else setTimeout(fn, 120);
@@ -1633,7 +1787,9 @@ function prefetchOtherSections(token) {
     if (!isCurrentMount(token)) return;
     while (queue.length) {
       const section = queue.shift();
-      const load = startSectionLoad(section, token);
+      // A background read: its paint waits for an open menu or a focused
+      // field (renderIdle), never closes them.
+      const load = startSectionLoad(section, token, renderIdle);
       // Nothing to fetch for this one (another section's loader already
       // warmed it) — keep walking rather than burning an idle slot on it.
       if (!load) continue;
@@ -1645,13 +1801,14 @@ function prefetchOtherSections(token) {
   idle(step);
 }
 
-async function loadVersion(token) {
+async function loadVersion(token, paint) {
   try {
     const res = await fetch('/api/version');
     const data = await res.json();
     if (!isCurrentMount(token)) return;
     state.version = data;
-    render(token);
+    if (state.staleReads) state.staleReads.delete('version');
+    (typeof paint === 'function' ? paint : render)(token);
     // Packaged installs only, and only once per mount. Two facts come back:
     // whether a desktop updater engine is attached (which decides whether the
     // "Update available" card offers a button or the download link), and any
@@ -1663,7 +1820,7 @@ async function loadVersion(token) {
   } catch { /* footer just shows nothing — not worth surfacing as an error */ }
 }
 
-async function loadKeys(token) {
+async function loadKeys(token, paint) {
   try {
     const res = await fetch('/api/config/api-keys');
     const data = await res.json();
@@ -1672,12 +1829,17 @@ async function loadKeys(token) {
     state.keysError = null;
   } catch (err) {
     if (!isCurrentMount(token)) return;
-    state.keysError = plainError(err, { fallback: 'Could not load provider status.' });
+    const words = plainError(err, { fallback: 'Could not load provider status.' });
+    // A RE-read of a kept reading (final round 2): the last good list stays
+    // on screen and the failure is said beside it, inline — keysError would
+    // replace the whole list.
+    if (state.keys) state.keysActionError = 'Could not check your keys again. ' + words;
+    else state.keysError = words;
   }
-  if (isCurrentMount(token)) render(token);
+  if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
 }
 
-async function loadMcp(token) {
+async function loadMcp(token, paint) {
   try {
     // THE THIRD REQUEST CANNOT FAIL THE OTHER TWO. `fetchMcpUsage` resolves to
     // a verdict and never rejects, so an install whose bridge has never been
@@ -1705,7 +1867,7 @@ async function loadMcp(token) {
     if (!isCurrentMount(token)) return;
     state.mcpError = plainError(err, { fallback: 'Could not load MCP status.' });
   }
-  if (isCurrentMount(token)) render(token);
+  if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
 }
 
 /**
@@ -1755,7 +1917,7 @@ function applyUsageVerdict(verdict) {
  * its own state and never state.mcpError. A failed RE-check keeps the last
  * good reading on screen, with the error beside it.
  */
-async function loadSetupMachine(token) {
+async function loadSetupMachine(token, pressed) {
   const prev = state.setupMachine;
   state.setupMachine = { data: prev ? prev.data : null, error: null, loading: true };
   let data = null, err = null;
@@ -1769,21 +1931,25 @@ async function loadSetupMachine(token) {
   }
   if (!isCurrentMount(token)) return;
   state.setupMachine = { data: data || (prev && prev.data) || null, error: err, loading: false };
-  if (state.section === 'mcp') render(token);
+  // v4.6.0: every tab — the header's status sentence counts the agents. A
+  // background read waits for the user (renderIdle); Check again's does not.
+  if (pressed) render(token); else renderIdle(token);
 }
 
 /**
  * v3.85.0 — GET /api/mcp/install/status, read-only. A failure is its own
  * state; a failed RE-check keeps the last good reading beside the error.
  */
-async function loadInstallStatus(token) {
+async function loadInstallStatus(token, pressed) {
   const mi = state.mcpInstall;
   const prev = mi.status;
   mi.status = { data: prev ? prev.data : null, error: null, loading: true };
   const r = await fetchInstallStatus();
   if (!isCurrentMount(token)) return;
   mi.status = { data: r.ok ? r.data : (prev && prev.data) || null, error: r.ok ? null : failureWords(r), loading: false };
-  if (state.section === 'mcp') render(token);
+  // v4.6.0: every tab — the header's status sentence counts the agents. A
+  // background read waits for the user (renderIdle); Check again's does not.
+  if (pressed) render(token); else renderIdle(token);
 }
 
 /** display path → absolute path, from the Setup machine reading, so Reveal can name a real file. */
@@ -1842,6 +2008,9 @@ async function applyInstall(token) {
     rememberErrorDetail(mi.error, errorDetailOf(words), errorCodeOf(words));
     mi.plan = null;
   }
+  // v4.6.0: the install surface is Pro's; its OUTCOME is mirrored as a toast,
+  // so it is still said after Pro is switched off (never-hide).
+  installOutcomeToast(r.ok ? mi.results : null, r.ok ? null : mi.error);
   render(token);
 }
 
@@ -1885,14 +2054,18 @@ async function loadAiHealth(token) {
     const data = await res.json();
     if (!isCurrentMount(token)) return;
     state.aiHealth = data;
-    state.costCeilingInput = String(data.costCeilingTokens);
-    state.maxPairsInput = String(data.semanticDupeMaxPairs);
+    // A value the user typed and has not saved is kept (audit M2): a late
+    // read never puts the saved value back over it.
+    if (!state.limitsDirty) {
+      state.costCeilingInput = String(data.costCeilingTokens);
+      state.maxPairsInput = String(data.semanticDupeMaxPairs);
+    }
     state.aiHealthError = null;
   } catch (err) {
     if (!isCurrentMount(token)) return;
     state.aiHealthError = plainError(err, { fallback: 'Could not load scan limits.' });
   }
-  if (isCurrentMount(token)) render(token);
+  if (isCurrentMount(token)) renderIdle(token);
 }
 
 // The sentence for a reply with no message and no list. It is read AFTER
@@ -1901,7 +2074,7 @@ async function loadAiHealth(token) {
 const TRASH_EMPTY_REPLY = 'The Curator sent back an empty reply. Open this page again to retry.';
 
 /** GET /api/trash → state.trash. Never throws. */
-async function loadTrash(token) {
+async function loadTrash(token, paint) {
   try {
     const res = await fetch('/api/trash');
     const data = await res.json();
@@ -1913,10 +2086,10 @@ async function loadTrash(token) {
     if (!isCurrentMount(token)) return;
     state.trashError = plainError(err, { fallback: TRASH_EMPTY_REPLY });
   }
-  if (isCurrentMount(token)) render(token);
+  if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
 }
 
-async function loadConfig(token) {
+async function loadConfig(token, paint) {
   // The GitHub read-token status rides THIS load rather than a loader of its
   // own: General and Knowledge base share loadConfig by loader identity (see
   // startSectionLoad), so a separate storage loader would either re-fetch
@@ -1938,7 +2111,7 @@ async function loadConfig(token) {
   }
   await tokenLoad;
   await domainsLoad;
-  if (isCurrentMount(token)) render(token);
+  if (isCurrentMount(token)) (typeof paint === 'function' ? paint : render)(token);
 }
 
 /**
@@ -2060,6 +2233,42 @@ function requestTheme(target) {
 // Cleared at the top of renderMain, so a section that emits no picker leaves
 // nothing behind for the wiring pass to mount.
 const pendingListboxes = [];
+
+/**
+ * ── A PAINT NOBODY PRESSED FOR WAITS (audit M2, v4.6.0 fix round) ─────────
+ * A background paint — a reading that landed (the agents on this computer,
+ * the install status, the typical price, the scan limits, the version), the
+ * loading gate settling, another domain's write starting — replaces the
+ * column by innerHTML. Since v4.6.0 the header's status sentence counts the
+ * agents on EVERY tab, so such a read repainted AI model & keys under a user
+ * who was typing a spending limit or a key (the node, the caret and the open
+ * build-model menu went with it). While a listbox is open, or a text field in
+ * the view has focus, a background paint is DEFERRED and retried every
+ * 700 ms; it lands as soon as the user is done. A paint a PRESS asked for is
+ * never deferred: those call render() directly. (The v4.5.0 M3 class;
+ * views/memory.js keeps the same rule for Projects.)
+ */
+function settingsBusyForIdlePaint() {
+  if (typeof document === 'undefined') return false;
+  try { if (typeof isListboxOpen === 'function' && isListboxOpen()) return true; } catch { /* fail-open: paint */ }
+  const a = document.activeElement;
+  if (!a || a === document.body) return false;
+  const tag = a.tagName ? String(a.tagName).toUpperCase() : '';
+  const inView = typeof a.closest === 'function' && !!a.closest('#view-root');
+  return inView && (tag === 'TEXTAREA' || tag === 'SELECT'
+    || (tag === 'INPUT' && !/^(checkbox|radio|button|submit|reset|range)$/i.test(String(a.type || ''))));
+}
+function renderIdle(token) {
+  if (!isCurrentMount(token)) return;
+  if (settingsBusyForIdlePaint()) {
+    if (!state.idlePaintPending) {
+      state.idlePaintPending = true;
+      setTimeout(() => { state.idlePaintPending = false; renderIdle(token); }, 700);
+    }
+    return;
+  }
+  render(token);
+}
 
 /**
  * ── WHAT IS OPEN RIGHT NOW, READ OFF THE DOM ───────────────────────────────
@@ -2236,47 +2445,17 @@ let lastMainHtml = null;
  * @returns {boolean} false when nothing was written.
  */
 function renderSidebar(token, force) {
-  // ONE ROW COMPONENT, three hosts. `name` is the section, `event` is the
-  // hint — the SAME third-line slot Domains' "Ingested · <title>" occupies,
-  // which is why Settings passes no dot, no figure and no age: those slots are
-  // omitted, not re-purposed. See shared/sidebar.js.
-  const rows = SETTINGS_SECTIONS.map(([id, label, hint]) => renderSidebarRow({
-    alias: 'settings',
-    name: label,
-    event: hint,
-    active: state.section === id,
-    data: { section: id },
-  })).join('');
-
-  const versionLabel = state.version
-    ? 'The Curator v' + escapeHtml(state.version.version) +
-      (state.version.restartRequired ? ' <span class="settings-restart-flag" title="Files were updated but the running app hasn\'t restarted yet">restart</span>' : '')
-    : 'The Curator';
-
-  const html =
-    '<div class="settings-sidebar-shell">' +
-      // UPDATES IS THE TOP SECONDARY, in the slot Domains gives "Use existing
-      // folder" (R6). There is no PRIMARY: the primary slot means "create the
-      // kind of thing this list holds", and a settings section is not created.
-      // The version string stays at the foot ALONE — it is a reading, not an
-      // action, and it was only ever in the footer's button row because the
-      // head had nothing in it.
-      renderSidebarHead({
-        title: 'Settings',
-        secondary: { label: 'Updates', id: 'settings-updates-btn' },
-      }) +
-      // NO EYEBROW: Domains' KNOWLEDGE names what its list holds among other
-      // possible lists. This sidebar has exactly one list and the title above
-      // it already names it, so a caption would be a label for the whole
-      // screen printed twice.
-      renderSidebarGroup({ alias: 'settings', rowsHtml: rows }) +
-      '<div class="settings-sidebar-footer">' +
-        '<span class="mono settings-version">' + versionLabel + '</span>' +
-      '</div>' +
-    '</div>';
-  if (force !== true && html === lastSidebarHtml) return false;
-  lastSidebarHtml = html;
-  setSidebar(html, token);
+  // v4.6.0 (P5-D1): NO SIDEBAR. Settings is one object, so its tabs are the
+  // navigation; the sidebar column is emptied, and views/settings.css takes
+  // it out of the grid while this page is mounted (a request to nav-v451 is
+  // on file for a shell-level "no sidebar" flag). The function stays: render()
+  // paints the two surfaces as one, and the suites that spy on it still can.
+  // The old sidebar of sections (rows, the Updates button, the version
+  // footer) was removed in the fix round (audit minor 10); git keeps it.
+  const empty = '<div class="settings-sidebar-shell stg-no-sidebar" aria-hidden="true"></div>';
+  if (force !== true && empty === lastSidebarHtml) return false;
+  lastSidebarHtml = empty;
+  setSidebar(empty, token);
   return true;
 }
 
@@ -2289,70 +2468,759 @@ function renderMain(token, force) {
   // See pendingListboxes. Cleared BEFORE the section body is built, because
   // building it is what fills the array.
   pendingListboxes.length = 0;
-  const title = SECTION_TITLES[state.section] || 'Settings';
+  // v4.6.0 (P5-D1): ONE object page. The header (kicker, title, the ONE status
+  // sentence, Show setup guide, Pro's figure strip, the tab strip) and the
+  // selected tab's panel. `state.uiPro` is read by the hosted renderers that
+  // draw a Simple and a Pro form of one block (renderBuildBlock,
+  // renderQuickSummary, renderBridgeCard…) — set HERE, once per paint, so a
+  // whole page is always one mode.
+  const pro = settingsPro();
+  state.uiPro = pro;
+  const tab = Object.prototype.hasOwnProperty.call(SECTION_TITLES, state.section) ? state.section : SETTINGS_SECTIONS[0][0];
   let body;
-  if (state.section === 'general') body = renderGeneral();
-  else if (state.section === 'providers') body = renderProviders();
-  // v3.89.0: the whole page — overview and its four sections — is renderMcp's.
-  else if (state.section === 'mcp') body = renderMcp();
-  else if (state.section === 'health') body = renderHealthLimits();
-  else if (state.section === 'trash') body = renderTrash();
-  // The GitHub read-only token block (v3.65.2) is composed HERE, at the call
-  // site, rather than inside renderStorage: scripts/test-next-settings-sections
-  // lifts renderStorage alone into a sandbox, and a new free identifier inside
-  // a lifted body is a crash there, not an assertion (the v3.64.0 lesson).
-  // The Vault folder's "Domains in this folder" monitor (v3.66.0) is passed IN
-  // as an argument for the same reason: it belongs inside that block's body.
-  else body = renderStorage(state.config ? renderVaultDomains() : '') +
-    (state.config ? renderGithubReadToken() : '');
+  if (tab === 'general') body = renderGeneralTab(pro);
+  else if (tab === 'providers') body = renderAiTab(pro);
+  else if (tab === 'mcp') body = renderAgentsTab(pro);
+  else if (tab === 'trash') body = renderTrash() + renderQuietLine(quietLine('trash'), pro);
+  // The GitHub read-only token block (v3.65.2) is composed at the call site
+  // (renderFolderTab), never inside renderStorage: scripts/test-next-settings-
+  // sections lifts renderStorage alone into a sandbox, and a new free
+  // identifier inside a lifted body is a crash there, not an assertion.
+  else body = renderFolderTab(pro);
 
-  const infoKey = SECTION_INFO[state.section];
   const html =
-    renderViewHeader({
-      eyebrow: 'configuration',
-      title,
-      info: infoKey ? explainerHtml(infoKey) : null,
-      infoHtml: true,
-    }) +
-    // ── THE SECTION BODY IS ITS OWN ELEMENT, AND IT IS THIS VIEW'S ──────────
+    renderSettingsHeader({ pro, sentence: settingsSentence(), items: settingsTabItemsNow(), tab,
+      strip: tab === 'providers' ? aiStripCards() : '' }) +
+    // ── THE SECTION BODY IS ITS OWN ELEMENT ─────────────────────────────────
     // A bare `display: block` wrapper (views/settings.css), so it changes
     // nothing about layout: the header keeps its own 22px bottom margin and
     // the blocks inside keep the `.settings-job-block + .settings-job-block`
     // adjacency that supplies the 24 | 1 | 24 rhythm — they are still siblings.
-    // It exists so the section-change reveal below has something OF THIS
-    // VIEW'S to animate. The alternative was `.main-inner`, which belongs to
-    // the shell and is the containing block for everything in the column; a
-    // transform there is the hazard scripts/test-next-view-enter-motion.js
-    // records for `#main`, and it is not this file's element to take that risk
-    // with.
-    '<div class="settings-view-body" id="settings-view-body">' + body + '</div>';
+    // It is the root the age clock (tickMcpAges) and the Agents wiring query.
+    // (It once also carried a section-change `content-reveal` animation; that
+    // went in v4.6.0's final round: a tab switch swaps its panel in place, and
+    // the only motion on arrival is the shell's cross-fade of #view-root.)
+    '<div class="settings-view-body" id="settings-view-body">' + renderTabPanel(tab, body) + '</div>';
 
-  // ── THE SECTION-CHANGE REVEAL ────────────────────────────────────────────
-  // CONSUMED HERE, and consumed whether or not it is used, because it is a
-  // one-shot: the flag is set by the sidebar's click handler and must not
-  // survive into the next render, which is an IN-SECTION repaint (a keystroke
-  // in the model search box, a key saved, a poll landing) and must not animate.
-  // Reading it before the early return below is what makes that true even on a
-  // render that paints nothing.
-  const reveal = state.sectionJustChanged === true;
-  state.sectionJustChanged = false;
-
-  if (force !== true && !reveal && html === lastMainHtml) return false;
+  if (force !== true && html === lastMainHtml) return false;
   lastMainHtml = html;
   setMain(html, token);
-  // ── APPLIED TO THE NODE, NOT BAKED INTO THE STRING ───────────────────────
-  // A `content-reveal` class inside the HTML would make the section-change
-  // render and the very next in-section render differ by exactly that class,
-  // so the next repaint — a poll, a gate settle, a keystroke — would replace
-  // 251 KB of DOM for nothing AND cut the animation off mid-flight. Added
-  // afterwards instead, which is also how app.js's own `playViewEnter` does it
-  // for the shell's two containers. `.content-reveal` itself belongs to
-  // tokens/motion.css; where it is absent this is inert.
-  if (reveal && typeof document !== 'undefined') {
-    const host = document.getElementById('settings-view-body');
-    if (host) host.classList.add('content-reveal');
-  }
   return true;
+}
+
+// ══ THE OBJECT PAGE (v4.6.0, P5-D1) ═══════════════════════════════════════
+//
+// What follows composes each TAB from the blocks this file already draws, in
+// a Simple and a Pro form (the proposal's table (a)), and wires the page
+// around them: the tab strip, the quiet line's "Turn on Pro ›", the header's
+// Show setup guide, the Pro switch, the landing anchor of a door.
+//
+// TWO LAYOUTS, ONE DATA MODEL (owner D1): Simple composes answers, Pro shows
+// the instruments. A warning, a cost, a refusal, a confirm or an outcome is
+// NEVER Pro-only: scripts/test-settings-behaviour.js renders this page's REAL
+// renderMain tab by tab in both modes over fixtures and runs pageParityFaults.
+
+/** This device remembers the last tab (as the Domain page does). */
+const SETTINGS_TAB_KEY = 'curator-settings-tab-v1';
+function rememberedSettingsTab() {
+  try { return typeof localStorage !== 'undefined' ? localStorage.getItem(SETTINGS_TAB_KEY) : null; } catch { return null; }
+}
+function rememberSettingsTab(id) {
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(SETTINGS_TAB_KEY, String(id)); } catch { /* private window */ }
+}
+
+/** Is Pro on? Fail-safe to Simple (a page that cannot ask shows the answers). */
+function settingsPro() {
+  try { return typeof isPro === 'function' && isPro() === true; } catch { return false; }
+}
+
+/** The agents on this computer as the install status reads them: { connected, needYou } or null. */
+function agentCounts() {
+  const mi = state.mcpInstall;
+  const data = mi && mi.status && mi.status.data;
+  if (!data) return null;
+  try {
+    const c = countsFor(data, appRowModels(mi.status, mcpInstallCtx()));
+    return { connected: c.connected, needYou: c.fix };
+  } catch { return null; }
+}
+
+/** The header's ONE status sentence, from what the page has read (model.js). */
+function settingsSentence() {
+  const k = state.keys;
+  let model = null;
+  if (k && !state.keysError) {
+    const anyKey = PROVIDER_ROWS.some((p) => p.available && providerConnected(p, k));
+    if (!anyKey) model = { noKey: true };
+    else {
+      const b = buildLaneFacts(k);
+      if (b) {
+        const running = buildModelDisplayName(k, b) || b.model;
+        const prov = providerLabel(b.provider) || b.provider;
+        if (b.source === 'fallback' && b.requestedModel) {
+          const asked = buildModelDisplayName(k, { provider: b.provider, model: b.requestedModel }) || b.requestedModel;
+          model = { modelLabel: asked, providerName: prov, fellBackTo: running };
+        } else model = { modelLabel: running, providerName: prov };
+      }
+    }
+  }
+  const trash = state.trash && Array.isArray(state.trash.entries) ? state.trash.entries.length : null;
+  let verdict = null;
+  try { verdict = classifyUpdate(state.updateCheck, state.version); } catch { verdict = null; }
+  return settingsStatusSentence({
+    update: { version: state.version && state.version.version, verdict },
+    model,
+    agents: agentCounts(),
+    trashCount: trash,
+  });
+}
+
+/** The tab strip's items now (Trash's count, Agents' needs-you count). */
+function settingsTabItemsNow() {
+  const a = agentCounts();
+  return settingsTabItems({
+    trashCount: state.trash && Array.isArray(state.trash.entries) ? state.trash.entries.length : null,
+    agentsNeedYou: a ? a.needYou : null,
+  });
+}
+
+// ── GENERAL ────────────────────────────────────────────────────────────────
+
+function renderGeneralTab(pro) {
+  // The Software update row's state line (screen review 3), both modes.
+  let verdict = null;
+  try { verdict = classifyUpdate(state.updateCheck, state.version); } catch { verdict = null; }
+  const at = lastUpdateCheck && lastUpdateCheck.check === state.updateCheck ? lastUpdateCheck.at : null;
+  const line = updateStateLine({ verdict, version: state.version && state.version.version,
+    checking: !!state.updateChecking, checkedAgo: at ? (formatAge((Date.now() - at) / 1000) || '') : '' });
+  state.updateStateHtml = '<p class="stg-update-state" data-stg-update-state>'
+    + (line.kind ? statusChip(line.kind) + ' ' : '') + '<span>' + escapeHtml(line.words) + '</span></p>';
+  // The install's facts (Pro): the running version, the one on disk, and how
+  // this install updates — from /api/version and the install's own style.
+  state.installFactsHtml = pro && state.version ? installFactsHtml(installFactsLine({
+    form: state.version && state.version.capabilities && state.version.capabilities.updateStyle === 'download-installer'
+      ? ((typeof browserPlatform === 'function' && browserPlatform() === 'win32') ? 'Windows app' : 'Mac app') : 'Source install',
+    version: state.version.version,
+    onDisk: state.version.onDiskVersion,
+    updateStyle: installUpdateStyle(),
+  })) : '';
+  return renderGeneral() + renderQuietLine(quietLine('general'), pro);
+}
+
+// ── AI MODEL & KEYS ────────────────────────────────────────────────────────
+
+/** Short words under each provider's name (the mockup's). */
+const PROVIDER_TAGLINES = Object.freeze(Object.assign(Object.create(null), {
+  gemini: 'Google’s Gemini models · one key',
+  anthropic: 'Claude models · one key',
+  openrouter: 'Hundreds of models through one key',
+}));
+
+/** The last four of a masked key ("••••••••a91F" → "a91F"), else ''. */
+function keyTailOf(p, k) {
+  const field = p.id === 'gemini' ? k.geminiApiKey : p.id === 'anthropic' ? k.anthropicApiKey : p.id === 'openrouter' ? k.openrouterApiKey : '';
+  return typeof field === 'string' && /^•+.{4}$/.test(field) ? field.slice(-4) : '';
+}
+
+/** A provider's key row is OPEN (today's full row, with its input, Save,
+ *  Cancel, Disconnect, Test this key and every outcome) while anything is
+ *  happening on it; otherwise Simple draws one kit Row. */
+function providerKeyRowOpen(p) {
+  return state.stgKeyOpen === p.id || state.replacing === p.id || state.keysBusy === p.id
+    || state.keyTestBusy === p.id || !!(state.keyTest && state.keyTest[p.id]);
+}
+
+/** Simple's providers: one kit Row each (chip, masked key, ONE action), the
+ *  activation notice above them, and the lock footnote. The local-model
+ *  footnote is Pro's (it describes a feature that is not built). */
+function renderSimpleConnectBlock(k, crossBusy) {
+  const rows = PROVIDER_ROWS.filter((p) => p.available).map((p) => (providerKeyRowOpen(p)
+    ? '<div class="stg-key-open" data-stg-key-open="' + escapeHtml(p.id) + '">' + renderProviderRow(p, k, crossBusy, { allowSetActive: false }) + '</div>'
+    : providerRowHtml({ id: p.id, name: p.name, tagline: PROVIDER_TAGLINES[p.id] || p.vendor,
+      connected: providerConnected(p, k), keyTail: keyTailOf(p, k) }))).join('');
+  const lock = (typeof browserPlatform === 'function' && browserPlatform() === 'win32')
+    ? 'Keys stay in a file in your user folder on this PC, and go only to the provider you call.'
+    : 'Keys stay in a file only you can read on this computer, and go only to the provider you call.';
+  const body = renderActivationNotice(state.keysActivationNotice)
+    + providersCardHtml(rows)
+    + '<div class="settings-note-row">' + icon('lockAlt', 15) + '<span>' + escapeHtml(lock) + '</span></div>';
+  return settingsBlock(null, 'connect', 'Providers', '', body, null);
+}
+
+/** The model that builds the wiki's entry in the catalogue, and its provider. */
+function buildEntryOf(k) {
+  const b = k ? buildLaneFacts(k) : null;
+  if (!b) return null;
+  const list = (k.offerable && Array.isArray(k.offerable[b.provider])) ? k.offerable[b.provider] : [];
+  return { b, entry: list.find((e) => e && e.id === b.model) || null };
+}
+
+/** Chat's one row: the model the next answer runs on and Chat's own range. */
+function chatFacts(k) {
+  const c = chatStartFacts(k);
+  if (!c || !c.model) return null;
+  const pick = rememberedChatPick(k, readStoredChatPick());
+  const provider = pick ? pick.provider : c.provider;
+  const model = pick ? pick.model : c.model;
+  const list = (k.offerable && Array.isArray(k.offerable[provider])) ? k.offerable[provider] : [];
+  const entry = list.find((e) => e && e.id === model) || null;
+  const range = entry ? typicalAnswerRange(entry, (usage) => answerCostUsd(entry, provider, usage)) : null;
+  return {
+    label: buildModelDisplayName(k, { provider, model }) || model,
+    price: typicalRangeText(range),
+    pick: pick ? (buildModelDisplayName(k, pick) || pick.model) : '',
+  };
+}
+
+/** Simple's Spending limits: the values in words, the refusal sentence, and
+ *  the way to the inputs (Pro). The anchor `stg-limits` exists in both modes,
+ *  so Health's "Settings › Spending limits" door always lands. */
+function renderSimpleLimitsBlock() {
+  const ai = state.aiHealth;
+  const ceiling = ai && Number.isInteger(ai.costCeilingTokens) ? ai.costCeilingTokens : null;
+  const pairs = ai && Number.isInteger(ai.semanticDupeMaxPairs) ? ai.semanticDupeMaxPairs : null;
+  const d = ai && ai.defaults ? ai.defaults : {};
+  const own = (v, dv) => (Number.isInteger(dv) && v !== dv ? ' (your setting).' : ' (the default).');
+  const sentence = (ceiling === null ? '' : 'Duplicate scans stop at ' + fmtCount(ceiling) + ' tokens' + own(ceiling, d.costCeilingTokens))
+    + (pairs === null ? '' : (ceiling === null ? '' : ' ') + 'They send at most ' + fmtCount(pairs) + ' pairs to the model' + own(pairs, d.semanticDupeMaxPairs));
+  const body = (state.aiHealthError ? '<div class="settings-inline-error">' + escapeHtml(state.aiHealthError) + '</div>' + errorDetailHtml(state.aiHealthError) : '')
+    + (sentence ? '<p class="stg-sentence">' + escapeHtml(sentence) + '</p>' : '')
+    + '<p class="settings-block-footnote">' + escapeHtml(SCAN_LIMIT_REFUSAL) + '</p>'
+    // A refusal of the last Save (made in Pro) is still said with Pro off.
+    + (state.scanLimitsValidationError ? '<div class="settings-inline-error">' + escapeHtml(state.scanLimitsValidationError) + '</div>' : '')
+    + '<p class="stg-sentence">The limits are changed in Pro. '
+    + '<button type="button" class="stg-link" data-stg-act="pro-on" data-stg-focus="input-cost-ceiling">Turn on Pro ›</button></p>';
+  return '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + settingsBlock(null, 'limits', 'Spending limits', '', body, null) + '</div>';
+}
+
+/**
+ * Test on your pages, WHILE IT RUNS, in Simple (audit M3). Starting a test is
+ * a Pro task (All models), but a run outlives the switch: with Pro off the
+ * catalogue that hosts its panel is not drawn, so a paid run lost its
+ * progress, its Stop and its error. The same panel (renderQualifyPanel — one
+ * at a time, so its ids stay unique) is drawn here whenever `state.qualify`
+ * is set: the estimate's confirm with its cost, the progress, Stop, the
+ * result, the error.
+ */
+function renderSimpleQualifyBlock(k) {
+  const q = state.qualify;
+  if (!q) return '';
+  const b = k ? buildLaneFacts(k) : null;
+  const defaultId = (b && typeof b.model === 'string') ? b.model : '';
+  const minRuns = Number.isFinite(k && k.minRunsToQualify) ? k.minRunsToQualify : 9;
+  const prov = b && b.provider ? b.provider : (k && k.activeProvider) || '';
+  const name = buildModelDisplayName(k, { provider: prov, model: q.modelId }) || String(q.modelId || '');
+  const body = '<div class="browse-qualify-host" id="browse-qualify-host" data-stg-qualify>'
+    + '<p class="stg-sentence">Testing ' + escapeHtml(name) + ' on your pages.</p>'
+    + renderQualifyPanel(q, minRuns, defaultId) + '</div>';
+  return settingsBlock(null, 'qualify', 'Test on your pages', '', body, null);
+}
+
+function renderAiTab(pro) {
+  if (state.keysError) {
+    return '<div class="settings-inline-error">' + escapeHtml(state.keysError) + '</div>' + errorDetailHtml(state.keysError);
+  }
+  if (!state.keys) return gatedLoader(loadGate, 'Loading provider status…');
+  const k = state.keys;
+  const crossBusy = crossWriteBusy();
+  const chat = chatFacts(k);
+  state.chatTypicalWords = chat ? chat.price : '';
+  // Every banner first, in both modes: a fallback is a silent change to what
+  // the user is billed; the key errors and the cross-write gate say why a
+  // control does not answer.
+  const banners = renderCrossWriteBanner('wait for it to finish before changing keys or the model that builds your wiki — it may be mid-call.')
+    + (state.keysActionError ? '<div class="settings-inline-error">' + escapeHtml(state.keysActionError) + '</div>' + errorDetailHtml(state.keysActionError) : '')
+    + renderFallbackBanner(k.fallback);
+  const chatBlock = chat
+    ? settingsBlock(null, 'chat-row', 'Chat', '', chatRowHtml(chat), null)
+    : renderChatBlock(k);
+  // `stg-keys` and `stg-model` are the doors' anchors ("keys", "model"), in
+  // BOTH modes (views/settings/model.js SECTION_ALIASES).
+  const anchor = (id, html) => '<div id="' + id + '" class="stg-anchor" tabindex="-1">' + html + '</div>';
+  if (!pro) {
+    // A model list's Check again (a Pro press) that failed is still said with
+    // Pro off (audit minor 5): the error outlives the switch.
+    const listErrs = Object.keys(state.modelCheckError || {}).filter((id) => typeof state.modelCheckError[id] === 'string' && state.modelCheckError[id])
+      .map((id) => '<div class="settings-inline-error">' + escapeHtml('Could not check ' + (providerLabel(id) || id) + '’s model list: ' + state.modelCheckError[id]) + '</div>'
+        + errorDetailHtml(state.modelCheckError[id])).join('');
+    return banners + listErrs
+      + anchor('stg-keys', renderSimpleConnectBlock(k, crossBusy))
+      + anchor('stg-model', renderBuildBlock(k, crossBusy))
+      + renderSimpleQualifyBlock(k)
+      + chatBlock
+      + renderSimpleLimitsBlock()
+      + renderQuietLine(quietLine('providers', { nonDefault: limitWords(state.aiHealth) }), false);
+  }
+  // Pro: Chat's full block (starts on, the count, the remembered pick), which
+  // carries the same range (state.chatTypicalWords) — a cost is in both modes.
+  return banners
+    + anchor('stg-keys', renderConnectBlock(k, crossBusy))
+    + anchor('stg-model', renderBuildBlock(k, crossBusy))
+    + renderChatBlock(k)
+    + renderAllModelsBlock(k, crossBusy)
+    + '<div id="stg-limits" class="stg-anchor" tabindex="-1">' + renderHealthLimits() + '</div>';
+}
+
+/** Pro's figure strip on AI model & keys (readings only, never a notice). */
+function aiStripCards() {
+  const k = state.keys;
+  if (!settingsPro() || !k || state.keysError) return '';
+  const avail = PROVIDER_ROWS.filter((p) => p.available);
+  const on = avail.filter((p) => providerConnected(p, k));
+  const be = buildEntryOf(k);
+  const cards = [
+    { label: 'PROVIDERS', value: on.length + ' of ' + avail.length, sub: on.length ? on.map((p) => p.name).join(', ') + ' connected' : 'none connected' },
+  ];
+  if (be) {
+    const src = be.b.source === 'selected' ? 'your pick' : be.b.source === 'env' ? 'set by LLM_MODEL' : be.b.source === 'fallback' ? 'a fallback' : 'the app default';
+    cards.push({ label: 'YOUR MODEL', value: buildModelDisplayName(k, be.b) || be.b.model, sub: src });
+    const rate = be.b.free ? 'free' : formatModelPrice(be.b.priceIn, be.b.priceOut);
+    const tiered = be.entry && Number.isFinite(be.entry.priceTierThresholdTokens);
+    if (rate) cards.push({ label: 'RATE', value: rate, sub: be.b.free ? 'bills nothing' : (tiered ? 'per 1M, up to ' + fmtTokenFigure(be.entry.priceTierThresholdTokens) + ' tokens a call' : 'in / out per 1M tokens') });
+  }
+  const n = chatModelCount(k);
+  if (Number.isInteger(n)) cards.push({ label: 'MODELS', value: fmtCount(n), sub: 'you can use' });
+  // LISTS CHECKED (audit minor 8, the contract's strip): when the one model
+  // list The Curator fetches and keeps (OpenRouter's catalogue) was last
+  // refreshed. Gemini's and Anthropic's lists are the measured ones the app
+  // carries, so there is nothing of theirs to date.
+  const orAvail = avail.some((p) => p.id === 'openrouter');
+  if (orAvail) {
+    const meta = k.openrouterCatalogue && typeof k.openrouterCatalogue === 'object' ? k.openrouterCatalogue : null;
+    const last = state.catalogueSync && state.catalogueSync.openrouter && typeof state.catalogueSync.openrouter === 'object' ? state.catalogueSync.openrouter : null;
+    const when = formatSyncedAt(meta && meta.syncedAt) || (last ? formatSyncedAt(last.syncedAt) : '');
+    const orOn = avail.some((p) => p.id === 'openrouter' && providerConnected(p, k));
+    cards.push({ label: 'LISTS CHECKED', value: when || 'not yet', sub: 'OpenRouter list' + (orOn ? '' : ' · not connected') });
+  }
+  const ai = state.aiHealth;
+  if (ai && Number.isInteger(ai.costCeilingTokens)) {
+    const mine = ai.defaults && Number.isInteger(ai.defaults.costCeilingTokens) && ai.defaults.costCeilingTokens !== ai.costCeilingTokens;
+    cards.push({ label: 'SCAN CEILING', value: fmtTokenFigure(ai.costCeilingTokens).replace(/^≈/, ''), sub: 'tokens · ' + (mine ? 'your setting' : 'the default') });
+  }
+  return aiStripHtml(cards);
+}
+
+/**
+ * THE TYPICAL-ARTICLE PRICE of the model that builds the wiki (P5-D10): the
+ * same free estimate route, the same 20 KB constant and the same words as
+ * Domain › Add's run line (views/ingest.js typicalCostWords) — never a flat
+ * per-1M rate (a tiered model's flat rate is not its price). The route needs
+ * a domain; with none, nothing is said rather than a guess.
+ */
+const TYPICAL_NO_DOMAIN_WORDS = 'the price for a typical article is shown once you have a domain';
+const TYPICAL_UNKNOWN_WORDS = 'the price for a typical article could not be worked out just now';
+async function refreshBuildTypical(token) {
+  const k = state.keys;
+  const be = k ? buildEntryOf(k) : null;
+  const domains = Array.isArray(state.vaultDomains) ? state.vaultDomains : null;
+  if (!be || !domains) return;
+  // Your own domain first; a Shared Brain mirror is a fine stand-in (the
+  // route only READS the index size for its estimate). Audit minor 6: with
+  // only mirrors, or none, Simple said no price at all — now it says why.
+  const own = domains.find((x) => x && typeof x.slug === 'string' && x.slug.indexOf('shared-') !== 0) || null;
+  const d = own || domains.find((x) => x && typeof x.slug === 'string' && x.slug) || null;
+  const key = (d ? d.slug : '') + '\n' + be.b.provider + '::' + be.b.model;
+  if (state.buildTypicalKey === key) return;
+  state.buildTypicalKey = key;
+  if (!d) { state.buildTypicalWords = TYPICAL_NO_DOMAIN_WORDS; renderIdle(token); return; }
+  let words = '';
+  try {
+    const res = await fetch('/api/ingest-queue/estimate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ domain: d.slug, files: [{ name: 'a-typical-article.md', size: TYPICAL_ARTICLE_BYTES }] }),
+    });
+    const body = res.ok ? await res.json() : null;
+    const runsOn = body && body.runsOn && typeof body.runsOn === 'object' ? body.runsOn : null;
+    words = runsOn ? typicalCostWords(runsOn) : '';
+  } catch { words = ''; }
+  // A failed or empty estimate is SAID, never a silent blank where a cost goes.
+  if (!words) words = TYPICAL_UNKNOWN_WORDS;
+  if (!isCurrentMount(token) || state.buildTypicalKey !== key) return;
+  state.buildTypicalWords = words;
+  renderIdle(token);
+}
+
+// ── KNOWLEDGE FOLDER ───────────────────────────────────────────────────────
+
+function renderFolderTab(pro) {
+  const st = state.ghTokenTest;
+  // The token's ONE sentence, said in both modes (saved / not saved).
+  const ghWords = ghTokenSentence(state.ghToken);
+  state.ghTokenSentenceHtml = ghWords ? '<p class="stg-sentence" data-stg-gh-sentence>' + escapeHtml(ghWords) + '</p>' : '';
+  // A failed domain list is said in Simple too (audit minor 5): Pro says it
+  // inside its depth table (renderVaultDomains), which Simple does not draw.
+  const vaultErr = !pro && state.config && state.vaultDomainsError
+    ? renderUserError({ error: state.vaultDomainsError, detail: errorDetailOf(state.vaultDomainsError) }, { title: 'Could not list your domains' }) : '';
+  return renderStorage(state.config && pro ? renderVaultDomains() : '')
+    + vaultErr
+    + (state.config && Array.isArray(state.vaultDomains) ? folderSentenceHtml(folderSentence(state.vaultDomains)) : '')
+    + (state.config ? '<div id="stg-gh-token" class="stg-anchor" tabindex="-1">'
+      + ghTokenFailNotice(!!(st && st.ok === false), st && st.repo ? String(st.repo) : '')
+      + renderGithubReadToken() + '</div>' : '')
+    + renderQuietLine(quietLine('storage'), pro);
+}
+
+// ── AGENTS ─────────────────────────────────────────────────────────────────
+
+/** One agent's Simple row model, from the install status's row model. */
+function simpleAgentRow(m) {
+  let state0 = 'off';
+  let meta = 'Not set up on this computer yet.';
+  if (m.status === 'cant-read') { state0 = 'needs-you'; meta = 'Its settings file can’t be read.'; }
+  else if (m.fix) {
+    state0 = 'needs-you';
+    const w = Array.isArray(m.warnings) && m.warnings[0] ? m.warnings[0] : null;
+    meta = !w ? 'Needs a fix.'
+      : w.kind === 'skill' ? 'Its skills are out of date.'
+        : w.kind === 'bridge-file' ? 'Its settings file needs a fix.'
+          : 'Its connection to The Curator needs a fix.';
+  } else if (m.connected) { state0 = 'ready'; meta = m.via ? 'Reaches The Curator through ' + (m.via.label || 'another app') + '.' : 'Reaches The Curator.'; }
+  return { id: m.id, label: m.label, state: state0, meta };
+}
+
+function renderAgentsTab(pro) {
+  if (pro) return renderMcp();
+  const head = MCP_PROJECTS_NOTICE(true);
+  if (!state.mcp && !state.mcpError) {
+    if (!(loadGate && loadGate.visible)) return head;
+    return head + gatedLoader(loadGate, 'Checking your agents…', 'tx-note');
+  }
+  if (state.mcpError) {
+    return head + renderUserError({ error: state.mcpError, detail: errorDetailOf(state.mcpError) }, { title: 'Could not check your agents' });
+  }
+  const mi = state.mcpInstall;
+  const models = mi && mi.status ? appRowModels(mi.status, mcpInstallCtx()) : [];
+  const rows = models.map((m) => agentRowHtml(simpleAgentRow(m))).join('');
+  // Every warning an agent's row carries is SAID in Simple (never-hide), in
+  // the Simple words; its fix is the row's one action (the connect flow).
+  const warns = [];
+  for (const m of models) {
+    for (const w of Array.isArray(m.warnings) ? m.warnings : []) {
+      if (w && typeof w.text === 'string' && w.text) {
+        warns.push(kitNotice({ tone: 'attention', title: m.label + ' needs a fix', line: simpleWarnWords(w.text) }));
+      }
+    }
+  }
+  const statusErr = (mi && mi.status && mi.status.error
+    ? renderUserError({ error: mi.status.error, detail: errorDetailOf(mi.status.error) }, { title: 'Could not read your agents’ settings' }) : '')
+    // The computer check's failure (Pro says it above its Check again; audit
+    // minor 5: Simple was silent).
+    + (state.setupMachine && state.setupMachine.error
+      ? renderUserError({ error: state.setupMachine.error, detail: errorDetailOf(state.setupMachine.error) }, { title: 'Could not check this computer' }) : '');
+  const loading = mi && mi.status && mi.status.loading && !models.length;
+  return head
+    + settingsBlock(null, 'agents', 'On this computer', '',
+      statusErr + (loading ? gatedLoader(loadGate, 'Checking your agents…', 'tx-note') : agentsCardHtml(rows)) + warns.join(''), null)
+    + settingsBlock(null, 'bridge', 'Connection test', '', renderBridgeCard(), null)
+    + renderQuietLine(quietLine('mcp'), false);
+}
+
+/** The install surface's outcome as a toast (it survives Pro off). */
+function installOutcomeToast(results, error) {
+  // Audit M1: the outcome per FILE decides the words and the tone (a 200 can
+  // carry only refusals); views/settings/model.js installOutcomeWords.
+  const w = installOutcomeWords(results, error);
+  const t = w ? Object.assign({ key: 'settings-install' }, w) : null;
+  // The last outcome said, for the test seam (scripts/test-settings-behaviour.js).
+  state.stgInstallToast = t;
+  if (!t) return;
+  try { showToast(t); } catch { /* the page itself still shows the outcome in Pro */ }
+}
+
+// ── WIRING ─────────────────────────────────────────────────────────────────
+
+/** Switch to a tab: remember it, paint it (a PRESS paint), focus its tab. */
+function switchSettingsTab(id, opts) {
+  if (!Object.prototype.hasOwnProperty.call(SECTION_TITLES, id)) return;
+  const o = opts || {};
+  if (state.section !== id) {
+    state.section = id;
+    // No reveal animation on a tab switch: a tab panel swaps in place (the
+    // Domain page's tabs do the same; motion is nav-v451's to change).
+    rememberSettingsTab(id);
+    render(myMountToken);
+    resetMainScroll();
+  }
+  ensureSectionData(id, myMountToken, { pressed: true }).catch(reportAsyncActionFailure);
+  if (id === 'providers') ensureSectionData('health', myMountToken, { pressed: true }).catch(reportAsyncActionFailure);
+  if (o.focus !== false) focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + id, false);
+}
+
+/**
+ * May an ARRIVAL put focus somewhere? Yes when focus is nowhere (body, none,
+ * a removed node) or PARKED: v4.5.1's cross-fade lifts the departing view's
+ * column out with the door that was pressed in it and parks focus on #main,
+ * marked `data-focus-parked`, exactly so an arrival can still take it
+ * (app.js parkFocus; views/domains.js reads the same mark). A control that
+ * really holds focus — the rail's Settings button — keeps it.
+ */
+function arrivalFocusFree(a) {
+  if (!a || (typeof document !== 'undefined' && a === document.body)) return true;
+  if (a.isConnected === false) return true;
+  // A tab of this page that is no longer the shown one (final round 2: the
+  // update door pressed while Settings › Trash was open left focus on the
+  // Trash tab, now unselected, while General showed).
+  if (isUnshownSettingsTab(a)) return true;
+  return typeof a.hasAttribute === 'function' && a.hasAttribute('data-focus-parked');
+}
+
+/** Is `a` one of Settings' tabs, other than the one shown? */
+function isUnshownSettingsTab(a) {
+  if (!a || typeof a.id !== 'string') return false;
+  const pre = SETTINGS_TABS_ID + '-tab-';
+  return a.id.indexOf(pre) === 0 && a.id !== pre + state.section;
+}
+
+/**
+ * A selector that finds the PRESSED control again after a paint replaced
+ * its node (final round 2: most of Settings' buttons carry no id, so focus
+ * fell back to the tab). By id when it has one; else by its tag and its
+ * data-* attributes, when those name exactly one element. '' when neither
+ * does. Pure over the element's attributes.
+ */
+export function pressedSelector(el) {
+  if (!el) return '';
+  const q = (v) => '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  if (typeof el.id === 'string' && el.id) return '[id=' + q(el.id) + ']';
+  const attrs = el.attributes ? Array.from(el.attributes) : [];
+  const data = attrs.filter((x) => x && /^data-/.test(x.name) && x.name !== 'data-focus-parked');
+  if (!data.length) return '';
+  return String(el.tagName || '').toLowerCase() + data.map((x) => '[' + x.name + '=' + q(x.value) + ']').join('');
+}
+
+/** The element a pressed selector names, when it names exactly one. */
+function pressedElement(sel) {
+  if (!sel || typeof document === 'undefined') return null;
+  let all;
+  try { all = document.querySelectorAll(sel); } catch { return null; }
+  return all && all.length === 1 ? all[0] : null;
+}
+
+/** Focus an element; returns whether it took focus. */
+function focusSettingsNode(el) {
+  if (!el || typeof el.focus !== 'function') return false;
+  try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+  return document.activeElement === el;
+}
+
+/** Focus an element by id; returns whether it took focus. */
+function focusSettingsEl(id, scroll) {
+  if (typeof document === 'undefined') return false;
+  const el = document.getElementById(id);
+  if (!el || typeof el.focus !== 'function') return false;
+  try { el.focus({ preventScroll: !scroll }); } catch { el.focus(); }
+  if (scroll && typeof el.scrollIntoView === 'function') { try { el.scrollIntoView({ block: 'center' }); } catch { /* old engine */ } }
+  return document.activeElement === el;
+}
+
+/** The Pro switch: repaint now, keep focus where it was (or on the tab). */
+function onSettingsProChange(token) {
+  const a = typeof document !== 'undefined' ? document.activeElement : null;
+  const id = a && a.id ? a.id : '';
+  render(token);
+  if (id && focusSettingsEl(id, false)) return;
+  if (typeof document !== 'undefined' && (document.activeElement === document.body || !document.activeElement)) {
+    focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false);
+  }
+}
+
+/**
+ * Wire the page around the tabs. Runs after every paint (wireGlobalListeners)
+ * on fresh nodes, so nothing here is bound twice.
+ */
+function wireSettingsPage() {
+  if (typeof document === 'undefined') return;
+  const head = document.querySelector('.stg-head');
+  if (head) wireTabs(head, (id) => switchSettingsTab(id));
+  // Show setup guide: the header's (every tab) and General's row. The ONE
+  // openOnboardingPanel() call site (scripts/test-next-onboarding.js).
+  document.querySelectorAll('#btn-show-setup-guide, #stg-guide-btn').forEach((guideBtn) => {
+    guideBtn.addEventListener('click', () => openOnboardingPanel());
+  });
+  // "Turn on Pro ›": Pro on, then focus the tab — or the control it names
+  // (Spending limits' inputs), in view. Never body.
+  document.querySelectorAll('[data-stg-act="pro-on"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-stg-focus');
+      setPro(true);
+      if (!(target && focusSettingsEl(target, true))) focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, true);
+    });
+  });
+  // Open Sync, beside the refusal that names it.
+  document.querySelectorAll('[data-stg-act="open-sync"]').forEach((btn) => {
+    btn.addEventListener('click', () => navigate('sync'));
+  });
+  // An agent's row (Simple): Fix / Connect opens the ONE connect flow in
+  // Projects (owner D8), as the notice above the rows does.
+  document.querySelectorAll('[data-stg-agent][data-mcpi-act="to-projects"]').forEach((btn) => {
+    btn.addEventListener('click', () => { requestProject(null, null, { connect: true }); navigate('memory'); });
+  });
+  // (The notice's own Connect an agent is wired by wireInstallListeners, which
+  // runs on Agents in both modes.)
+  // A provider's kit Row: open today's key row in place (Simple).
+  document.querySelectorAll('[data-stg-key]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-stg-key');
+      const k = state.keys;
+      const p = PROVIDER_ROWS.find((x) => x.id === id);
+      if (!p || !k) return;
+      if (providerConnected(p, k)) {
+        // Connected: the row opens with Replace key, Disconnect and (where
+        // the provider has one) Test this key; focus goes to Replace key.
+        state.stgKeyOpen = id;
+        render(myMountToken);
+        const rb = document.querySelector('[data-replace="' + id + '"]');
+        if (rb && typeof rb.focus === 'function') rb.focus();
+        return;
+      }
+      // Not connected: straight to the key field.
+      state.stgKeyOpen = id;
+      state.replacing = id;
+      state.replaceValue = '';
+      render(myMountToken);
+      focusReplaceInput();
+    });
+  });
+  // NEVER BODY, AND NEVER AN INVISIBLE PANEL (audit minor 1). A press that
+  // repainted the column and took its control away — or disabled it while it
+  // works (Check for updates, System check, Test connection, a token save) —
+  // leaves focus on body. It goes, in order, to: the control the press named
+  // next (`state.stgFocusNext`: a key row's kit button after Cancel/Save),
+  // the pressed control again if it is back and enabled, else the shown tab
+  // (a visible focus ring). The tabpanel (tabindex -1, no outline) is never
+  // the target. A press is remembered for 20 s, so a paint that lands when a
+  // slow check ends still finds it.
+  const root = document.getElementById('view-root');
+  if (root && !root.__stgPressWired) {
+    root.__stgPressWired = true;
+    const mark = (e) => {
+      state.stgPressedAt = Date.now();
+      const t = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('button, input, [role="tab"]') : null;
+      state.stgPressedId = t ? (pressedSelector(t) || null) : null;
+    };
+    root.addEventListener('click', mark, true);
+    root.addEventListener('keydown', (e) => { if (e && (e.key === 'Enter' || e.key === ' ')) mark(e); }, true);
+  }
+  const lostFocus = () => !document.activeElement || document.activeElement === document.body
+    || (typeof document.activeElement.isConnected === 'boolean' && !document.activeElement.isConnected);
+  // Focus the fallback put on the tab is still "ours" to move on: a later
+  // paint may hand it to the control the press named, or back to the pressed
+  // control once it is enabled again (a check that disabled its own button).
+  // By ID: every paint replaces the tab's node (focus is restored onto the
+  // new one by id), so a node reference would never match again.
+  const onFallback = () => !!state.stgFallbackId && !!document.activeElement && document.activeElement.id === state.stgFallbackId;
+  if (state.stgFocusNext) {
+    // One paint's hint: used now or never (a later paint must not move focus).
+    const sel = state.stgFocusNext;
+    state.stgFocusNext = null;
+    if (lostFocus() || onFallback()) {
+      // AFTER the paint: render() runs inside preserveMainScroll, which puts
+      // focus back by id (the tab's) once this wiring returns — a focus taken
+      // here, synchronously, would be undone by it.
+      const token = myMountToken;
+      Promise.resolve().then(() => {
+        if (!isCurrentMount(token)) return;
+        const next = document.querySelector(sel);
+        if (next && typeof next.focus === 'function' && !next.disabled && (lostFocus() || onFallback())) {
+          try { next.focus({ preventScroll: true }); } catch { next.focus(); }
+          state.stgFallbackId = null;
+        }
+      });
+    }
+  }
+  if (state.stgPressedAt && Date.now() - state.stgPressedAt < 20000 && (lostFocus() || onFallback())) {
+    // `stgPressedId` is a selector (pressedSelector): the pressed control is
+    // found again by its id, or by its data-* attributes when it has no id.
+    const sel = state.stgPressedId;
+    const back = pressedElement(sel);
+    if (back && !back.disabled && onFallback()) {
+      // Back to the pressed control once it is enabled again — after the
+      // paint, for the reason above.
+      const token = myMountToken;
+      Promise.resolve().then(() => { if (isCurrentMount(token) && onFallback() && focusSettingsNode(pressedElement(sel))) state.stgFallbackId = null; });
+    } else if (back && !back.disabled) {
+      // After the paint too: preserveMainScroll puts focus back by id once
+      // this wiring returns, which would undo a focus taken here on a node
+      // with no id.
+      const token = myMountToken;
+      focusSettingsNode(back);
+      Promise.resolve().then(() => {
+        if (!isCurrentMount(token)) return;
+        const again = pressedElement(sel);
+        if (again && !again.disabled && document.activeElement !== again && (lostFocus() || onFallback())) focusSettingsNode(again);
+        state.stgFallbackId = null;
+      });
+    } else if (lostFocus() && focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false)) state.stgFallbackId = document.activeElement ? document.activeElement.id : null;
+  }
+  landDoor();
+  // The typical-article price is read once per model and domain.
+  if (state.section === 'providers' && state.keys) refreshBuildTypical(myMountToken).catch(() => {});
+}
+
+/**
+ * A DOOR'S LANDING, after a paint (split out of wireSettingsPage in final
+ * round 2 so scripts/test-settings-doors.js §8 can run it).
+ */
+function landDoor() {
+  // A DOOR'S LANDING (audit M5, minor 3). Every door but the rail's own
+  // press arrives from another view whose button went with it, so focus is
+  // on body: it is put on the element the door names (an anchor, tabindex -1,
+  // scrolled with its heading in view by its scroll-margin) or, with no
+  // anchor, on the shown tab. A control that still holds focus (the rail's
+  // Settings button) keeps it. The re-scroll that follows the reads landing
+  // above the anchor stops the moment the user scrolls, presses or types.
+  if (state.landFocusPending) {
+    const a = document.activeElement;
+    const lost = arrivalFocusFree(a);
+    if (!state.landAnchor) {
+      state.landFocusPending = false;
+      if (lost) focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false);
+      // The same reclaim as the anchor's (below), once the shell has painted.
+      if (lost && typeof setTimeout === 'function') {
+        const token = myMountToken;
+        setTimeout(() => {
+          if (isCurrentMount(token) && isUnshownSettingsTab(document.activeElement)) focusSettingsEl(SETTINGS_TABS_ID + '-tab-' + state.section, false);
+        }, 0);
+      }
+    }
+  }
+  if (state.landAnchor) {
+    const el = document.getElementById(state.landAnchor);
+    if (el) {
+      const id = state.landAnchor;
+      const token = myMountToken;
+      let userMoved = false;
+      const stop = () => { userMoved = true; };
+      const bring = () => {
+        if (!isCurrentMount(token) || userMoved) return;
+        const t = document.getElementById(id);
+        if (t) { try { t.scrollIntoView({ block: 'start' }); } catch { /* old engine */ } }
+        // The shell puts focus back by id after a paint, so a tab that was
+        // focused before the door (Trash, while the door opened General) can
+        // take it again: it is not this page's shown tab, so the door's
+        // element takes it back (final round 2).
+        if (t && isUnshownSettingsTab(document.activeElement)) { try { t.focus({ preventScroll: true }); } catch { t.focus(); } }
+      };
+      bring();
+      const a = document.activeElement;
+      if (state.landFocusPending && arrivalFocusFree(a)) {
+        try { el.focus({ preventScroll: true }); } catch { el.focus(); }
+      }
+      state.landFocusPending = false;
+      // The shell's arrival and the reads still landing above it (a banner,
+      // the price) can move the column after this paint; the door is brought
+      // into view again once they have settled — unless the user moved first.
+      if (typeof setTimeout === 'function' && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        const opts = { capture: true, once: true, passive: true };
+        for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(ev, stop, opts);
+        setTimeout(bring, 300);
+        setTimeout(bring, 1000);
+        setTimeout(() => { for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.removeEventListener(ev, stop, opts); }, 1100);
+      }
+      state.landAnchor = null;
+    } else if (++state.landTries > 40) { state.landAnchor = null; state.landFocusPending = false; }
+  }
 }
 
 // ── General ──────────────────────────────────────────────────────────────
@@ -2434,16 +3302,23 @@ function renderGeneral() {
       // the block's <h2>; hanging it there twice would be the "names itself
       // twice" defect v3.50.0 recorded on Wiki health. It gets a sub-label
       // naming its own subject instead.
-      '<div class="settings-label-row settings-subrow">' +
-        '<span class="settings-field-label">Going back to an earlier version</span>' + recovery.btn +
-      '</div>' +
-      recovery.panel +
-      '<div class="settings-btn-row">' +
+      // v4.6.0 (screen review 3): the row states where you are — a status
+      // chip and "You’re up to date · running v4.5.0 · checked 2 min ago", or
+      // "Not checked yet" — beside Check for updates, in both modes
+      // (renderGeneralTab composes it into state.updateStateHtml).
+      '<div class="settings-btn-row stg-update-bar">' +
+        ((typeof state !== 'undefined' && state && state.updateStateHtml) ? state.updateStateHtml : '') +
         '<button type="button" class="btn btn-secondary" id="btn-check-updates"' + (updatesBusy ? ' disabled' : '') + '>' +
           (state.updateChecking ? 'Checking…' : 'Check for updates') +
         '</button>' +
       '</div>' +
+      '<div class="settings-label-row settings-subrow">' +
+        '<span class="settings-field-label">Going back to an earlier version</span>' + recovery.btn +
+      '</div>' +
+      recovery.panel +
       renderUpdateStatus() +
+      // v4.6.0: Pro adds this install's facts (renderGeneralTab composes them).
+      ((typeof state !== 'undefined' && state && state.uiPro === true && state.installFactsHtml) ? state.installFactsHtml : '') +
     '</div>';
 
   // ── THE INSET GROUPED LIST, AND WHY THESE THREE ARE ONE GROUP ──────────
@@ -2491,6 +3366,8 @@ function renderGeneral() {
       // Menu bar. Same KIND of setting — where the app puts itself on this
       // machine.
       renderBackgroundMode() +
+      // Pro: how the app presents itself on this computer, too (screen review 4).
+      renderProMode() +
     '</div>';
 
   // ── SYSTEM CHECK ───────────────────────────────────────────────────────
@@ -2545,9 +3422,12 @@ function renderGeneral() {
     '</div>';
 
   return (
-    settingsBlock(null, 'updates', 'Software update', updateLede, updateBody, 'settings.update') +
+    // The `updates` door's anchor wraps the WHOLE block, heading included
+    // (audit minor 3: it named #block-updates, below the heading).
+    '<div id="stg-updates" class="stg-anchor" tabindex="-1">' +
+      settingsBlock(null, 'updates', 'Software update', updateLede, updateBody, 'settings.update') +
+    '</div>' +
     settingsBlock(null, 'appearance', 'Appearance', appearanceLede, appearanceBody, 'settings.appearance') +
-    renderProMode() +
     settingsBlock(null, 'system-check', 'System check', checkLede, checkBody, 'settings.system-check') +
     // Setup guide: NO ⓘ (v3.71.1, cut) — its lede already says what the one
     // button does; the rest ("dismissing is never permanent") is in the guide.
@@ -2570,18 +3450,19 @@ function renderGeneral() {
  * broken). NO ⓘ: the lede already says what it does.
  */
 function renderProMode() {
-  const lede = 'Shows every detail and control. Free — nothing is removed.';
-  const body =
-    '<div class="cur-group cur-group-fields">' +
-      '<div class="settings-field-block" id="block-pro-mode">' +
-        '<div class="cur-group-label">' +
-          '<span class="settings-field-label">Pro</span>' +
-          '<p class="settings-hint-text">Saved on this computer. Today it opens more of the Projects page.</p>' +
-        '</div>' +
-        proSwitchHtml({ id: 'settings-pro-switch' }) +
+  // v4.6.0 fix round (screen review 4): ONE ROW in the Appearance group, as
+  // the mockup draws it — "Pro · Shows full tables, more tabs and every figure
+  // on every page. Saved on this computer." and the switch. The block of its
+  // own and its lede ("Free — nothing is removed", which read like pricing)
+  // are gone. What Pro does ACROSS the app is PRO_SWITCH_HINT (the old "Today
+  // it opens more of the Projects page" was false since v4.4.0).
+  return '<div class="settings-field-block" id="block-pro-mode">' +
+      '<div class="cur-group-label">' +
+        '<span class="settings-field-label">Pro</span>' +
+        '<span class="settings-hint-text">' + escapeHtml(PRO_SWITCH_HINT) + '</span>' +
       '</div>' +
+      proSwitchHtml({ id: 'settings-pro-switch' }) +
     '</div>';
-  return settingsBlock(null, 'pro-mode', 'Pro mode', lede, body, null);
 }
 
 /**
@@ -2761,9 +3642,14 @@ function renderBackgroundMode() {
   // would silently take a user's Dock icon away on a plain toggle.
   const on = active !== null && active !== 'window';
   const hideDock = active === 'tray-only';
+  // v4.6.0 fix round (screen review 5): ONE ROW, as the mockup draws it —
+  // "Menu bar icon · Shows what your agents just saved" and the switch on the
+  // right. The switch keeps its own accessible name (said to a screen reader,
+  // not printed as a third line), and the Dock checkbox is drawn only while
+  // the icon is on (the review: four stacked lines read as a form).
   const pair = usePair && active !== null
-    ? '<div class="cur-switch-row">' +
-        '<span class="settings-field-label" id="bgmode-switch-label">' + (W ? W.switchLabel : 'Show the menu bar icon') + '</span>' +
+    ? '<div class="cur-switch-row stg-bgmode-switch">' +
+        '<span class="settings-field-label visually-hidden" id="bgmode-switch-label">' + (W ? W.switchLabel : 'Show the menu bar icon') + '</span>' +
         '<button type="button" role="switch" class="cur-switch"' +
           ' aria-checked="' + (on ? 'true' : 'false') + '"' +
           ' aria-labelledby="bgmode-switch-label"' +
@@ -2777,7 +3663,7 @@ function renderBackgroundMode() {
       // disabled rather than hidden while the switch is off — hiding it would
       // make the row's height jump on every toggle, and a user who has never
       // turned the icon on would never learn the option exists.
-      (switchOnly ? '' :
+      (switchOnly || !on ? '' :
       '<label class="cur-switch-sub">' +
         '<input type="checkbox" class="cur-check cur-check-sm"' +
           ' data-background-mode="' + (hideDock ? 'tray' : 'tray-only') + '"' +
@@ -2789,18 +3675,22 @@ function renderBackgroundMode() {
 
   // What the CHOSEN option actually does, in visible text. A mode this build
   // has no copy for contributes nothing rather than an empty paragraph.
-  const chosen = active && LABELS[active] ? LABELS[active][1] : null;
+  // With the switch (one row) the switch itself says which; the sentence is
+  // for the segmented fallback's N modes.
+  const chosen = !usePair && active && LABELS[active] ? LABELS[active][1] : null;
 
   return (
     '<div class="settings-field-block" id="block-background-mode">' +
-      '<span class="settings-field-label">' + (W ? W.label : 'Menu bar') + '</span>' +
+      '<div class="cur-group-label">' +
+      '<span class="settings-field-label">' + (W ? W.label : 'Menu bar icon') + '</span>' +
       // ONE LINE, and the rest under the Appearance block's ⓘ, which is where
       // the 58-word version went: what the icon shows, why it is off by
       // default, and that a browser install has no menu bar presence. The row
       // keeps what a user needs to decide with — what it is for, and where it
       // works. THE FAILURE-MODE PARAGRAPH BELOW IS NOT PART OF THAT MOVE and
       // stays visible; see the docblock above.
-      '<p class="settings-hint-text">' + (W ? W.hint : 'Shows what your agents just saved. Mac app only.') + '</p>' +
+      '<span class="settings-hint-text">' + (W ? W.hint : 'Shows what your agents just saved. Mac app only.') + '</span>' +
+      '</div>' +
       pair +
       (buttons
         ? '<div class="theme-segmented bgmode-segmented" role="group" aria-label="' + (W ? W.label : 'Menu bar') + '">' + buttons + '</div>'
@@ -2864,6 +3754,10 @@ function renderUpdateStatus() {
   const v = classifyUpdate(state.updateCheck, state.version);
 
   if (v.kind === 'idle') return '';
+  // v4.6.0: on the object page the row's state line already says "You’re up
+  // to date · running …" (state.uiPro is a boolean only there); a suite that
+  // lifts this function alone still gets its box.
+  if (v.kind === 'current' && typeof state.uiPro === 'boolean') return '';
   if (v.kind === 'error') return box('upd-bad', 'Couldn’t check for updates', escapeHtml(v.message));
 
   if (v.kind === 'restart-required') {
@@ -3226,11 +4120,31 @@ function renderQuickSummary(quick) {
   const staleHtml = quick.stale === true
     ? '<div class="check-summary-line">Checked before your last provider, key or model change — run the check again for current results.</div>'
     : '';
+  // v4.6.0: Simple says the one line and every check that FAILED or NEEDS YOU
+  // (never-hide); Pro shows every check as a kit table with its detail.
+  const mode = state.uiPro === true ? 'pro' : state.uiPro === false ? 'simple' : 'all';
+  let body = rows;
+  if (mode === 'simple') {
+    const loud = new Set(checksSimpleShows(quick.checks));
+    body = quick.checks.filter((c) => loud.has(c)).map((c) => {
+      const glyph = c.status === 'fail' ? icon('x', 13) : icon('alertTriangle', 13);
+      return '<div class="check-row check-' + c.status + '"><span class="check-glyph">' + glyph + '</span>'
+        + '<span class="check-label">' + escapeHtml(c.label) + '</span>' + statusChip(checkChipKind(c.status))
+        + '<span class="check-detail">' + escapeHtml(c.detail) + '</span></div>';
+    }).join('');
+  } else if (mode === 'pro') {
+    const loud = quick.checks.filter((c) => c && (c.status === 'fail' || c.status === 'warn'));
+    body = loud.map((c) => '<div class="check-row check-' + c.status + '"><span class="check-glyph">'
+      + (c.status === 'fail' ? icon('x', 13) : icon('alertTriangle', 13)) + '</span>'
+      + '<span class="check-label">' + escapeHtml(c.label) + '</span>' + statusChip(checkChipKind(c.status))
+      + '<span class="check-detail">' + escapeHtml(c.detail) + '</span></div>').join('')
+      + checksTableHtml(quick.checks);
+  }
   return (
     '<div class="settings-check-results">' +
       '<div class="check-summary-line mono">' + escapeHtml(parts.join(' · ') || 'No checks ran.') + '</div>' +
       staleHtml +
-      rows +
+      body +
     '</div>'
   );
 }
@@ -4616,13 +5530,19 @@ function settingsBlock(num, id, title, ledeHtml, bodyHtml, infoKey, noticeHtml) 
   // null both mean "this block is not a step". A falsy test would swallow 0,
   // and while no block is numbered 0 today, a numbering scheme silently
   // losing one of its values is the kind of thing nobody finds twice.
+  // v4.6.0 (owner D2): the object page has NO numbered sections — a tab holds
+  // blocks, never steps. The numeral is dropped whenever the page has said
+  // which mode it paints (state.uiPro is a boolean); a suite that lifts this
+  // helper alone still gets the numbered block it pins.
+  const onPage = typeof state !== 'undefined' && !!state && typeof state.uiPro === 'boolean';
   const numbered = num != null;
+  const showNum = numbered && !onPage;
   return (
     '<div class="settings-job-block settings-block settings-block-' + escapeHtml(id) + '' +
-      (numbered ? '' : ' settings-block-unnumbered') + '">' +
+      (showNum ? '' : ' settings-block-unnumbered') + '">' +
       (noticeHtml || '') +
       '<div class="settings-block-hd">' +
-        (numbered
+        (showNum
           ? '<span class="settings-block-num" aria-hidden="true">' + escapeHtml(String(num)) + '</span>'
           : '') +
         '<h2 class="settings-job-title">' + escapeHtml(title) + '</h2>' +
@@ -5240,7 +6160,12 @@ function renderBuildBlock(k, crossBusy) {
   // the FALLBACK for a refusal no row can render — an unknown provider, or a
   // model that has since left the list. Never both: one refusal, one alert.
   const errAt = (typeof state.modelPickErrorAt === 'string') ? state.modelPickErrorAt : '';
-  const ownedByRow = !!(errText && errAt &&
+  // v4.6.0: Simple draws no Change… list (the picker covers the choice), so a
+  // refusal a row would own is drawn at the block in Simple — `#build-pick-
+  // error` is on screen in both modes. `simple` only when the page says so: a
+  // suite that lifts this function without `state.uiPro` gets today's block.
+  const simple = typeof state !== 'undefined' && !!state && state.uiPro === false;
+  const ownedByRow = !simple && !!(errText && errAt &&
     cands.some(({ p, m }) => p && m && (p.id + '::' + m.id) === errAt));
   const errHtml = (errText && !ownedByRow)
     ? '<div id="' + BUILD_PICK_ERROR_ID + '" class="settings-inline-error model-pick-error" role="alert">' +
@@ -5278,8 +6203,8 @@ function renderBuildBlock(k, crossBusy) {
         typeahead: (m.label || '') + ' ' + m.id,
         html: '<span class="lb-opt-label">' + escapeHtml(m.label || m.id) + '</span>' +
           '<span class="lb-opt-detail build-lb-id">' + escapeHtml(m.id) + '</span>' +
-          '<span class="mono build-lb-price">' +
-            escapeHtml(formatModelPrice(m.input, m.output) || 'price not published') + '</span>',
+          (simple ? '' : '<span class="mono build-lb-price">' +
+            escapeHtml(formatModelPrice(m.input, m.output) || 'price not published') + '</span>'),
       })),
       onChange: (value) => {
         // Split at the FIRST separator only: a model id is a third party's
@@ -5304,7 +6229,7 @@ function renderBuildBlock(k, crossBusy) {
   // Found by rendering the page, not by reading it. The list still renders its
   // empty sentence in the state that is genuinely different: a model IS
   // building the wiki and there is nothing else to switch to.
-  const listHtml = (b || cands.length > 0)
+  const listHtml = (!simple && (b || cands.length > 0))
     ? renderBuildList(cands, k, pickDisabled, !!crossBusy, busyId,
         ownedByRow ? errAt : '', ownedByRow ? errText : '')
     : '';
@@ -5318,8 +6243,9 @@ function renderBuildBlock(k, crossBusy) {
   // `data-used-by` is the hook render() keys the open state on, and the
   // `toggle` listener in wireGlobalListeners writes it back to state.
   const jobs = typeof buildLaneJobs === 'function' ? buildLaneJobs() : [];
-  const usedByHtml = jobs.length === 0 ? '' : (
-    '<details class="settings-usedby" data-used-by="1"' + (state.usedByOpen === true ? ' open' : '') + '>' +
+  const proOpen = typeof state !== 'undefined' && !!state && state.uiPro === true;
+  const usedByHtml = (jobs.length === 0 || simple) ? '' : (
+    '<details class="settings-usedby" data-used-by="1"' + (state.usedByOpen === true || proOpen ? ' open' : '') + '>' +
       '<summary class="settings-usedby-summary">' +
         icon('chevronRight', 12) +
         '<span class="settings-usedby-title">Used by</span>' +
@@ -5593,6 +6519,12 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   // have to decide what `null` means for a free model. The words are "cheapest
   // measured", never "best" or "recommended", because only the first is
   // something we can show our working for.
+  // v4.6.0 (P5-D10): Simple states the price as the typical-article range
+  // Domain › Add says; the per-1M rates, the price's date, the live price and
+  // the model id are Pro's. `simple` only when the page says so (a lifted
+  // copy of this function in a suite keeps today's full card).
+  const simple = typeof state !== 'undefined' && !!state && state.uiPro === false;
+  const typicalWords = (typeof state !== 'undefined' && state && typeof state.buildTypicalWords === 'string') ? state.buildTypicalWords : '';
   let cheapest = '';
   // ── THE SECOND LAYER, AND IT IS DELIBERATELY REDUNDANT ──────────────────
   // The route now EXCLUDES a `missing` candidate from `cheapestMeasured`
@@ -5621,9 +6553,9 @@ function renderBuildCurrent(k, pickDisabled, opts) {
       // Same free/unpriced split as the chip above, on both halves of the
       // comparison: the row being offered, and the model being paid for now.
       const cPrice = b.cheapest.free ? 'free' : formatModelPrice(b.cheapest.priceIn, b.cheapest.priceOut);
-      const cPriceLabel = b.cheapest.free ? 'free' : (cPrice ? cPrice + ' per 1M' : '');
-      const vs = b.free ? ', against the free model you are running now'
-        : (price ? ', against the ' + price + ' you are paying now' : '');
+      const cPriceLabel = simple ? (b.cheapest.free ? 'free' : '') : (b.cheapest.free ? 'free' : (cPrice ? cPrice + ' per 1M' : ''));
+      const vs = simple ? '' : (b.free ? ', against the free model you are running now'
+        : (price ? ', against the ' + price + ' you are paying now' : ''));
       cheapest = '<div class="build-cheapest"><span class="build-cheapest-tag">Cheapest measured</span>' +
         '<span>For the keys you have connected, that is <strong>' + escapeHtml(cName) + '</strong>' +
         (cPriceLabel ? ' — <span class="mono">' + escapeHtml(cPriceLabel) + '</span>' : '') +
@@ -5658,22 +6590,49 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   // controls opening one disclosure, with the button owing an `aria-expanded`
   // the summary already provides natively — the shape v3.0.1-beta.18 records
   // as the reason interactive controls do not get nested here.
+  // v4.6.0: the status card holds what is TRUE (the model, its provider, why
+  // it is the one, an inert pin); the facts that are Pro's instruments (the
+  // id, per-1M rates, as-of, live price, the measured chip) sit beside it, out
+  // of the status region, so the two layouts say the same warnings. The
+  // typical-article price is said in both modes.
+  const typicalHtml = typicalWords ? '<p class="stg-typical" data-stg-typical>' + escapeHtml(typicalWords) + '</p>' : '';
+  // SIMPLE (screen review 1): ONE line inside the card, as the mockup draws
+  // it — the picker, then "Gemini · about $0.04–$0.07 for a typical article"
+  // — then the why-sentence. The provider and the price no longer sit alone
+  // under the card. Pro keeps its instruments beside the card (below).
+  if (simple) {
+    return (
+      '<div class="build-current' + warn + '" role="status">' +
+        '<div class="build-current-top">' + head +
+          '<span class="stg-model-meta"><span class="build-current-provider">' + escapeHtml(name) + '</span>' +
+            (typicalWords ? ' · <span class="stg-typical" data-stg-typical>' + escapeHtml(typicalWords) + '</span>' : '') +
+          '</span>' +
+        '</div>' +
+        (why ? '<span class="build-current-why">' + why + clear + '</span>'
+             : (clear ? '<span class="build-current-why">' + clear + '</span>' : '')) +
+        inert +
+      '</div>' +
+      cheapest +
+      recommended
+    );
+  }
   return (
     '<div class="build-current' + warn + '" role="status">' +
       '<div class="build-current-top">' + head + '</div>' +
-      '<span class="build-current-head">' +
-        '<span class="build-current-provider">' + escapeHtml(name) + '</span>' +
-        '<span class="build-current-model">' + escapeHtml(b.model) + '</span>' +
-        chipInfo.btn +
-      '</span>' +
-      chipInfo.panel +
-      '<div class="build-facts">' + facts + '</div>' +
       (why ? '<span class="build-current-why">' + why + clear + '</span>'
            : (clear ? '<span class="build-current-why">' + clear + '</span>' : '')) +
       inert +
-      cheapest +
-      recommended +
-    '</div>'
+    '</div>' +
+    '<span class="build-current-head">' +
+      '<span class="build-current-provider">' + escapeHtml(name) + '</span>' +
+      (simple ? '' : '<span class="build-current-model">' + escapeHtml(b.model) + '</span>') +
+      chipInfo.btn +
+    '</span>' +
+    chipInfo.panel +
+    typicalHtml +
+    (simple ? '' : '<div class="build-facts">' + facts + '</div>') +
+    cheapest +
+    recommended
   );
 }
 
@@ -5835,6 +6794,9 @@ function renderChatBlock(k) {
             '</span>' +
           '</div>'
         : '') +
+      // v4.6.0 (P5-D10): Chat's own typical range, the quiet line's figure.
+      ((typeof state !== 'undefined' && state && state.chatTypicalWords)
+        ? '<p class="stg-typical" data-stg-chat-typical>' + escapeHtml(state.chatTypicalWords) + '</p>' : '') +
       '<p class="settings-block-footnote">New chats start on ' + escapeHtml(label) +
       ' until you pick a model in the composer; the composer remembers your pick on this computer.</p>' +
       // Favourites are INERT here. The composer owns the star, and a star that
@@ -9127,9 +10089,12 @@ function renderSkillsCard() {
 
 // PHASE 2 (owner decision D8): connecting an agent is one flow started from a
 // project. This page keeps its content (phase 5 slims it) and says so first.
-const MCP_PROJECTS_NOTICE = () => kitNotice({ tone: 'info', title: 'Connect agents from a project now.',
-  line: 'Projects walks you through it, one agent at a time: The Curator sets it up for you where it can; otherwise it shows exactly what to paste. This page keeps the details.',
-  actions: [{ label: 'Connect an agent', attrs: { 'data-mcpi-act': 'to-projects' } }] });
+// v4.6.0: ONE notice, the same words in both modes. Connect an agent is the
+// tab's primary in Simple; in Pro the install surface's Install for me is the
+// page's one primary (scripts/test-next-page-contract.js), so it is secondary.
+const MCP_PROJECTS_NOTICE = (primary) => kitNotice({ tone: 'info', title: 'Connect agents from a project.',
+  line: 'Projects walks you through it, one agent at a time: The Curator sets it up for you where it can; otherwise it shows exactly what to paste.',
+  actions: [{ label: 'Connect an agent', primary: primary === true, attrs: { 'data-mcpi-act': 'to-projects' } }] });
 
 function renderMcp() {
   // THE PAGE (v3.90.0, the copy deck): OVERVIEW, then four numbered sections
@@ -9263,11 +10228,14 @@ function renderBridgeCard() {
   const toolN = mcpToolCount();
   const busy = !!state.selfTestLoading;
   const exBusy = state.mcpExerciseBusy === true;
+  // v4.6.0: Simple (Settings › Agents) draws Test connection, its result and
+  // the default domain picker; Test all N tools and Details are Pro's.
+  const simple = state.uiPro === false;
 
   const control = renderControlRow('<div class="cur-card-top-group">'
     + '<button type="button" class="btn btn-secondary" id="btn-mcp-self-test"' + (busy ? ' disabled' : '') + '>'
       + icon('activity', 14) + '<span>' + (busy ? 'Testing…' : 'Test connection') + '</span></button>'
-    + (toolN ? '<button type="button" class="btn btn-secondary" id="btn-mcp-exercise"' + (exBusy ? ' disabled' : '') + '>'
+    + (toolN && !simple ? '<button type="button" class="btn btn-secondary" id="btn-mcp-exercise"' + (exBusy ? ' disabled' : '') + '>'
       + icon('check', 14) + '<span>' + escapeHtml(exBusy ? 'Testing…' : 'Test all ' + toolN + ' tools') + '</span></button>' : '')
     + '</div>');
 
@@ -9280,7 +10248,7 @@ function renderBridgeCard() {
   else if (domainsStatus === 'missing_folder') {
     // Said as what it is: the folder, not an AI app's settings (v3.75.x D1).
     line = notWorking('your knowledge folder ' + (folderPath ? tildePath(folderPath, home) : '') + ' does not exist, so an agent harness connects and sees nothing. '
-      + 'This is not a mistake in an agent harness’s settings — open Settings → Knowledge base and choose the folder your knowledge lives in');
+      + 'This is not a mistake in an agent harness’s settings — open Settings › Knowledge folder and choose the folder your knowledge lives in');
   } else if (state.mcpExerciseError) line = notWorking(state.mcpExerciseError);
   else {
     const t = lastConnectionTest();
@@ -9324,6 +10292,11 @@ function renderBridgeCard() {
     + (state.defaultDomainError ? renderUserError({ error: state.defaultDomainError, detail: errorDetailOf(state.defaultDomainError) }, { title: 'Not saved' }) : '')
     + renderDescription(MCP_DOMAIN_CONSEQUENCE);
 
+  if (simple) {
+    // The picker is a SETTING, so it is in both modes — open, not in a fold.
+    return control + (line ? '<div class="cur-card-notes">' + line + '</div>' : '')
+      + '<div class="stg-default-domain" data-stg-default-domain>' + domainBody + '</div>';
+  }
   const folds = renderFoldRows(
     renderFoldRow({ key: 'bridge-answers', label: 'Details',
       open: !!state.setupMachineFolds['bridge-answers'], bodyHtml: renderFoldLine({ text: bits.join(' · ') }) })
@@ -9797,8 +10770,9 @@ function wireMcpJumps() {
  * the next press rather than the next section load.
  */
 function recheckAgentApps(token) {
-  loadSetupMachine(token);
-  loadInstallStatus(token);
+  // A PRESS (Check again): its answer is painted at once.
+  loadSetupMachine(token, true);
+  loadInstallStatus(token, true);
   (async () => {
     try {
       const res = await fetch('/api/mcp/config');
@@ -9951,7 +10925,8 @@ function renderHealthLimits() {
 
   // NO block ⓘ (v3.71.1): the section header's `settings.health` explainer
   // says what this, the section's only block, would have said.
-  return settingsBlock(null, 'health-limits', 'Semantic-duplicate scan limits', lede, body, null, '');
+  // v4.6.0 (P5-D2): this is AI model & keys › Spending limits (Pro).
+  return settingsBlock(null, 'health-limits', 'Spending limits', lede, body, null, '');
 }
 
 // ── Trash (v3.76.0) ───────────────────────────────────────────────────────
@@ -9970,13 +10945,15 @@ function renderTrash() {
     { data: state.trash, error: state.trashError, action: state.trashAction, outcome: state.trashOutcome },
     {
       nowMs: Date.now(),
+      // Pro adds each item's folder and the trash folder (precise text).
+      pro: state.uiPro === true,
       trashIconHtml: icon('trash', 13),
       loadingHtml: gatedLoader(loadGate, 'Loading…'),
       writeBusy: (domain) => {
         try { return getDomainWriteLabel(domain); } catch { return null; }
       },
     });
-  const lede = 'Deleted domains, projects and handoffs wait here until you restore them or delete them forever. '
+  const lede = 'Deleted domains, projects and notes wait here until you restore them or delete them forever. '
     + 'Nothing is emptied automatically.';
   return settingsBlock(null, 'trash', 'In the trash', lede, body, null, '');
 }
@@ -10174,7 +11151,9 @@ function renderTypedFolderFallback() {
   // so a field here only led to a second refusal. One honest line instead.
   if (state.folderPickReason === 'sync-connected') {
     return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
-      '<p class="settings-hint-text">A pasted path follows the same rule, so there is no path field here while Sync is connected.</p>';
+      '<p class="settings-hint-text">A pasted path follows the same rule, so there is no path field here while Sync is connected.</p>' +
+      // v4.6.0: the way out, beside the refusal that names it.
+      '<div class="settings-btn-row"><button type="button" class="btn btn-secondary btn-xs" data-stg-act="open-sync">Open Sync</button></div>';
   }
   const busy = state.typedFolderBusy || state.pickingFolder || crossWriteBusy();
   return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
@@ -10212,6 +11191,14 @@ function renderGithubReadToken() {
   const present = !!(st && st.present);
   const busy = state.ghTokenBusy;
   const kindWord = st && st.kind ? st.kind : null;
+  // v4.6.0 (orchestrator, approved): the row is in BOTH modes — a Simple user
+  // mirroring a repository in Projects › Documents needs it. Simple says saved
+  // or not in a sentence (renderFolderTab composes it into state, so a suite
+  // that lifts this function alone still renders today's row); Pro adds the
+  // token's detail line (ends in …, its kind). `simple` only when the page
+  // says so.
+  const simple = typeof state !== 'undefined' && !!state && state.uiPro === false;
+  const sentenceHtml = (typeof state !== 'undefined' && state && typeof state.ghTokenSentenceHtml === 'string') ? state.ghTokenSentenceHtml : '';
 
   const lede = 'Lets a project\u2019s Documents mirror from a GitHub repository, read-only.';
 
@@ -10235,8 +11222,8 @@ function renderGithubReadToken() {
         '</div>';
     } else {
       fieldHtml =
-        '<code class="provider-key-field mono' + (present ? '' : ' provider-key-empty') + '" id="gh-token-status">' +
-          escapeHtml(statusText) + '</code>' +
+        (simple ? '' : '<code class="provider-key-field mono' + (present ? '' : ' provider-key-empty') + '" id="gh-token-status">' +
+          escapeHtml(statusText) + '</code>') +
         '<span class="provider-pill ' + (present ? 'provider-pill-on' : 'provider-pill-off') + '">' +
           (present ? '<span class="provider-state-icon" aria-hidden="true">' + icon('checkAlt', 11) + '</span>Saved' : 'Not saved') +
         '</span>' +
@@ -10301,7 +11288,7 @@ function renderGithubReadToken() {
       ? '<div class="settings-inline-error" role="alert">' + escapeHtml(state.ghTokenActionError) + '</div>' + errorDetailHtml(state.ghTokenActionError)
       : '';
 
-    bodyHtml = row + caution + actionError;
+    bodyHtml = sentenceHtml + row + caution + actionError;
   }
 
   return settingsBlock(null, 'storage-github-token', 'GitHub read-only token', lede, bodyHtml, 'settings.github-token', '');
@@ -10341,32 +11328,11 @@ function renderGithubTokenTest(r) {
 // fresh inside each handler body is safe (see the file-header comment).
 
 function wireGlobalListeners() {
-  document.querySelectorAll('.settings-nav-row').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      state.section = btn.dataset.section;
-      // ONE-SHOT, CONSUMED BY THE NEXT render() — see renderMain. Set HERE, at
-      // the only place a section actually changes, rather than derived inside
-      // the renderer by comparing to a remembered section: this view renders
-      // from ~40 call sites and a "did it change" comparison would also fire
-      // on the first render of a mount, which `navigate()` already animates
-      // through the shell's own view-enter. Two animations on one paint is
-      // the stutter scripts/test-next-view-enter-motion.js exists to stop.
-      state.sectionJustChanged = true;
-      render(myMountToken);
-      // THE ONE PLACE THAT DOES NOT PRESERVE SCROLL, and the reason
-      // render() preserves everywhere else rather than resetting: this is
-      // the only transition to a DIFFERENT destination. Carrying an offset
-      // from Providers (a very long section) into Health (a short one)
-      // would land the user mid-page in something they have never seen, or
-      // be clamped to a bottom that means nothing to them. Ordered AFTER
-      // render() because render() restores the old offset first.
-      resetMainScroll();
-      ensureSectionData(state.section, myMountToken).catch(reportAsyncActionFailure);
-    });
-  });
-
-  const updatesBtn = document.getElementById('settings-updates-btn');
-  if (updatesBtn) updatesBtn.addEventListener('click', () => onCheckForUpdates(myMountToken));
+  // (The sidebar's section rows and its Updates button went with the sidebar
+  // in v4.6.0; the tab strip is wired by wireSettingsPage below.)
+  // v4.6.0: the object page's own wiring (tabs, Turn on Pro, the guide, the
+  // landing anchor). `typeof`: a suite lifts this function into a sandbox.
+  if (typeof wireSettingsPage === 'function') wireSettingsPage();
 
   // Hydrate every listbox this render emitted, from the cfg objects that
   // produced the markup. Runs BEFORE the per-section wiring so a section
@@ -10382,7 +11348,8 @@ function wireGlobalListeners() {
   for (const cfg of pendingListboxes) mountListbox(cfg);
 
   if (state.section === 'general') wireGeneralListeners();
-  else if (state.section === 'providers') wireProviderListeners();
+  // v4.6.0: Spending limits (was Health & scan limits) lives on AI model & keys.
+  else if (state.section === 'providers') { wireProviderListeners(); wireHealthListeners(); }
   else if (state.section === 'mcp') wireMcpListeners();
   else if (state.section === 'health') wireHealthListeners();
   else if (state.section === 'storage') wireStorageListeners();
@@ -10431,8 +11398,9 @@ function wireGeneralListeners() {
   // D-C. No mount token needed: the panel is shell-owned, lives on
   // document.body, and is meant to survive navigating away from Settings —
   // so there is no view-scoped DOM here that could go stale.
-  const guideBtn = document.getElementById('btn-show-setup-guide');
-  if (guideBtn) guideBtn.addEventListener('click', () => openOnboardingPanel());
+  // v4.6.0: General's Show setup guide and the header's (every tab) are wired
+  // together in wireSettingsPage — the ONE openOnboardingPanel() call site
+  // scripts/test-next-onboarding.js counts.
 
   // Updates. Every one of these three is re-bound on each render on a
   // freshly-created node, like every other binding in this file.
@@ -10471,8 +11439,17 @@ function wireProviderListeners() {
   });
   document.querySelectorAll('[data-cancel-replace]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-cancel-replace');
       state.replacing = null;
       state.replaceValue = ''; // MEDIUM-2 fix: don't let a typed-but-cancelled key linger in state
+      // v4.6.0 fix round (audit minor 2): Cancel CLOSES the key row in
+      // Simple — back to the provider's kit Row, with focus on its button
+      // (the row it came from), never a legacy row beside "Not connected".
+      if (state.stgKeyOpen === id) {
+        state.stgKeyOpen = null;
+        if (state.keyTest) delete state.keyTest[id];
+        state.stgFocusNext = '[data-stg-key="' + id + '"]';
+      }
       render(myMountToken);
     });
   });
@@ -10874,6 +11851,12 @@ function wireMcpListeners() {
 function wireHealthListeners() {
   const saveBtn = document.getElementById('btn-save-scan-limits');
   if (saveBtn) saveBtn.addEventListener('click', () => onSaveScanLimits(myMountToken));
+  // STATE-BACKED (audit M2): what is typed is the state, so any repaint — a
+  // late read, the Pro switch off and on — draws it back, never the saved value.
+  const cost = document.getElementById('input-cost-ceiling');
+  if (cost) cost.addEventListener('input', () => { state.costCeilingInput = cost.value; state.limitsDirty = true; state.aiHealthSaved = false; });
+  const pairs = document.getElementById('input-max-pairs');
+  if (pairs) pairs.addEventListener('input', () => { state.maxPairsInput = pairs.value; state.limitsDirty = true; state.aiHealthSaved = false; });
 }
 
 function wireStorageListeners() {
@@ -11056,13 +12039,14 @@ async function onCheckForUpdates(token) {
   // A fresh check supersedes a finished/failed install banner, but never an
   // in-flight one (the button is disabled while applying/restarting).
   if (state.updatePhase === 'failed' || state.updatePhase === 'done') state.updatePhase = 'idle';
-  state.section = 'general'; // the sidebar footer button lands here
+  state.section = 'general'; // the Software update row (General) is where a check is read
   render(token);
   try {
     const res = await fetch('/api/config/update-check');
     const data = await res.json();
     if (!isCurrentMount(token)) return;
     state.updateCheck = data.error ? { error: plainError(data) } : data;
+    lastUpdateCheck = { check: state.updateCheck, at: Date.now() };
 
     // Re-read the running-vs-on-disk version, exactly as the shipping flow
     // does: it takes precedence over any remote comparison (see
@@ -11078,6 +12062,7 @@ async function onCheckForUpdates(token) {
   } catch (err) {
     if (!isCurrentMount(token)) return;
     state.updateCheck = { error: plainError(err) };
+    lastUpdateCheck = { check: state.updateCheck, at: Date.now() };
   } finally {
     if (isCurrentMount(token)) { state.updateChecking = false; render(token); }
   }
@@ -11707,6 +12692,9 @@ async function onSaveKey(provider, token) {
     state.keysBusy = null;
     state.replacing = null;
     state.replaceValue = ''; // MEDIUM-2 fix: never let a saved secret linger in state past a successful save
+    // Simple: the saved key's row closes back to its kit Row (Replace key),
+    // and focus lands on that row's button rather than on body.
+    if (state.stgKeyOpen === provider) { state.stgKeyOpen = null; state.stgFocusNext = '[data-stg-key="' + provider + '"]'; }
     markSystemCheckStale();
     await loadKeys(token); // re-fetch to pick up the masked value + new active/model fields
   } catch (err) {
@@ -11737,6 +12725,8 @@ async function onDisconnect(provider, token) {
     markSystemCheckStale();
     if (!isCurrentMount(token)) return;
     state.keysBusy = null;
+    // Simple: a disconnected provider is a kit Row again (Add key), focused.
+    if (state.stgKeyOpen === provider) { state.stgKeyOpen = null; state.stgFocusNext = '[data-stg-key="' + provider + '"]'; }
     await loadKeys(token);
   } catch (err) {
     if (isCurrentMount(token)) {
@@ -12798,6 +13788,7 @@ async function onSaveScanLimits(token) {
     state.aiHealth = data;
     state.costCeilingInput = String(data.costCeilingTokens);
     state.maxPairsInput = String(data.semanticDupeMaxPairs);
+    state.limitsDirty = false;
     state.aiHealthSaved = true;
   } catch (err) {
     if (isCurrentMount(token)) state.aiHealthError = plainError(err);
@@ -12906,3 +13897,21 @@ async function copyToClipboard(text) {
   ta.select();
   try { document.execCommand('copy'); } finally { document.body.removeChild(ta); }
 }
+
+// ── TEST SEAM (v4.6.0) ─────────────────────────────────────────────────────
+// scripts/test-settings-behaviour.js imports this module in Node and mounts
+// it over fixtures; outcomes a press would leave (a refusal, a failed update,
+// a trash outcome) are set through here, then the REAL render paints them.
+// Nothing in the app reads it.
+export const __testing = Object.freeze({
+  get state() { return state; },
+  // The kept read (final round 2): what a knowledge-folder switch does.
+  dropKeptRead() { keptRead = null; },
+  get keptRead() { return keptRead; },
+  repaint() { render(myMountToken); },
+  switchTab(id) { switchSettingsTab(id, { focus: false }); },
+  applyInstall() { return applyInstall(myMountToken); },
+  loadInstallStatus(pressed) { return loadInstallStatus(myMountToken, pressed); },
+  loadAiHealth() { return loadAiHealth(myMountToken); },
+  refreshBuildTypical() { return refreshBuildTypical(myMountToken); },
+});

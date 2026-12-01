@@ -423,7 +423,7 @@ A normal Windows program in its own window. It carries its own runtime **and its
 | Your notes, keys and settings | `%LOCALAPPDATA%\TheCurator\App` (never touched by an update or an uninstall) |
 | Updates | **Settings → General → Software update → Check for updates**, or **Help → Check for Updates…**: it downloads, checks, installs and reopens ([details](windows-app.md#updating)) |
 | Tray icon | Optional, in **Settings → General → Tray icon** ([details](windows-app.md#the-tray-icon)) |
-| Claude Desktop | One click: **Settings → MCP bridge → Install for me** ([details](windows-app.md#connecting-claude-desktop-one-click)) |
+| Claude Desktop | One click: **Projects → Connect an agent → Set it up for me**, or with Pro on **Settings › Agents → Install for me** ([details](windows-app.md#connecting-claude-desktop-one-click)) |
 | Uninstall | **Settings → Apps → Installed apps → The Curator → Uninstall**; your data stays ([details](windows-app.md#uninstalling)) |
 
 Already using the one-line installer? Both can be installed at once; [windows-app.md § Switching from the browser install](windows-app.md#switching-from-the-browser-install) shows how to open your existing notes in the app.
@@ -499,7 +499,7 @@ There is no Stop button inside the app itself, on any platform. On Windows, **St
 
 Type `%USERPROFILE%\the-curator\domains` into the address bar of File Explorer to jump straight to your knowledge folder.
 
-**Connecting Claude Desktop.** Once the app is running: **Settings → MCP bridge → Agent harnesses → Install for me** writes The Curator's entry into Claude Desktop's settings file (new on Windows in v3.86.0, labelled "New on Windows — tell us if it works"). Quit Claude Desktop fully first (system tray → Quit); the app will not write the file while it runs. Details, and what every refusal means, are in [§13](#13-three-ways-to-talk-to-your-knowledge-chat--obsidian--mcp). For other tools on Windows, copy the entry from the same screen and paste it in yourself.
+**Connecting Claude Desktop.** Once the app is running: **Projects → Connect an agent → Set it up for me** (or, with Pro on, **Settings › Agents → Agent harnesses → Install for me**) writes The Curator's entry into Claude Desktop's settings file (new on Windows in v3.86.0, labelled "New on Windows — tell us if it works"). Quit Claude Desktop fully first (system tray → Quit); the app will not write the file while it runs. Details, and what every refusal means, are in [§13](#13-three-ways-to-talk-to-your-knowledge-chat--obsidian--mcp). For other tools on Windows, copy the entry from the same screen and paste it in yourself.
 
 **Windows security messages you might meet**
 
@@ -636,9 +636,9 @@ Two things that follow from #3 and are worth knowing:
 ```mermaid
 flowchart TD
     A["Your wiki today<br/>domains/ — plain markdown"] --> B["Install the Mac app"]
-    B --> C["Settings → Knowledge base<br/>point it at your existing domains/"]
-    C --> D["Settings → Providers & keys<br/>paste your key again"]
-    D --> E["Settings → MCP bridge<br/>Install in your tools"]
+    B --> C["Settings › Knowledge folder<br/>point it at your existing domains/"]
+    C --> D["Settings › AI model & keys<br/>paste your key again"]
+    D --> E["Projects → Connect an agent<br/>set up your agents"]
     E --> F["Everything back:<br/>same pages, same graph, same history"]
     A -.->|"never copied, never converted,<br/>never moved"| F
 ```
@@ -650,18 +650,18 @@ the folder *is* the migration.
 **Where the button is.** Step one has two entrances and you will meet whichever you
 reach first. On the **Domains** view the sidebar carries **Use existing folder** on
 every state of that screen, and the *"No domains here yet"* card carries it too. In
-**Settings → Knowledge base** the same thing is called **Choose folder**. They do the
+**Settings › Knowledge folder** the same thing is called **Choose folder**. They do the
 same job.
 
 > ⚠️ **The one mistake worth naming in advance: pick the folder that CONTAINS your
 > domains, not a domain.** Full explanation, and what an empty list actually means,
-> in [§16 → Knowledge base folder](#knowledge-base-folder).
+> in [§16 → Knowledge folder](#knowledge-folder--where-your-domains-live).
 
 | ✅ Comes across untouched | ⚠️ You redo once | ❌ Does not happen |
 |---|---|---|
 | Every wiki page, entity, concept and summary | Paste your API key again | Nothing is copied to a new location |
 | All your domains | Reconnect Personal Sync, if you use it | Nothing is converted to another format |
-| Chat history and conversations | Press **Install for me** in Settings → MCP bridge, if you use it | No file is deleted or rewritten |
+| Chat history and conversations | Press **Connect an agent** in Projects (or, with Pro on, **Install for me** in Settings › Agents), if you use it | No file is deleted or rewritten |
 | Working state (agent handoffs) | | Your browser install is not modified or removed |
 | Your Obsidian vault and graph colours | | |
 
@@ -686,8 +686,8 @@ already used. That trade was made on purpose, and it is
 
 **Why the Claude Desktop entry has to be updated.** The Claude Desktop entry names the bridge by an
 absolute path, and the app's bridge is somewhere different from your checkout's. Open
-**Settings → MCP bridge → Agent harnesses**; the row reads **needs an update** and **Install for
-me** rewrites just that entry. See
+**Settings › Agents**; the agent's row reads **Needs you**, and **Fix** walks you through it (with
+Pro on, **Agent harnesses → Install for me** rewrites just that entry). See
 [mcp-user-guide.md](mcp-user-guide.md).
 
 > **The honest reassurance, and it is a structural one rather than a promise:**
@@ -741,7 +741,7 @@ If you'd rather pay Anthropic than Google (e.g. for privacy preference, or becau
 1. Go to **[console.anthropic.com](https://console.anthropic.com/)**
 2. Generate an API key under **Settings → API Keys**
 3. Anthropic has **no free tier** — you must add billing before any call works
-4. The Curator defaults to **Claude Haiku 4.5**. If you want more capability — or a lower bill — you can pick a different Anthropic model in **Settings → Providers & keys** — six are offered (the current generation, 5.5, and the one before it), with the price and the measured trade-off shown next to each. **Claude Haiku 5.5** is the cheapest of them, but its price rises fivefold on very large prompts, and The Curator charges and estimates those calls at the higher rate. See [§16b Choosing your AI model](#16b-choosing-your-ai-model).
+4. The Curator defaults to **Claude Haiku 4.5**. If you want more capability — or a lower bill — you can pick a different Anthropic model in **Settings › AI model & keys › Your AI model** — six are offered (the current generation, 5.5, and the one before it), with the price and the measured trade-off shown next to each. **Claude Haiku 5.5** is the cheapest of them, but its price rises fivefold on very large prompts, and The Curator charges and estimates those calls at the higher rate. See [§16b Choosing your AI model](#16b-choosing-your-ai-model).
 
 **Saving a second key does NOT change which AI builds your wiki.** Connecting a provider connects it, and nothing else. The **first** key you connect becomes the one that builds — there is nothing else it could be — but after that, the model that runs **ingest, Wiki Health and Compile** only changes when **you change it**, under *What builds your wiki*. So you can paste an OpenRouter key to try a model in chat and your next ingest is still built by exactly what built the last one.
 
@@ -776,7 +776,7 @@ The first time you open The Curator there is nothing to talk to yet, so a small 
 
 **Neither door locks anything in, and nothing is stored about "which kind of user you are."** The panel works out which list to show from what is actually on your disk — a wiki page means the first list, a project or an agent that has called the bridge means the second — and it asks only while neither is true. A **Pick a different start** link swaps lists whenever you like, and the third step of the agent list is the one flow you would otherwise have had to go looking for: *"Pick your agent. The Curator sets it up for you where it can; otherwise it shows exactly what to paste."* — its **Connect an agent** button opens [Connect an agent](#connect-an-agent--one-flow) on Projects (until v4.3.0 it opened Settings → MCP bridge).
 
-Each item has a button that takes you straight to the right place: **Add an AI key → Open Settings** opens **Settings › Providers & keys**, the section with the key fields (before v4.1.2 it opened Settings › General, where there is no key field). The panel tracks real state, not clicks: it reads *"2 of 3 done"* (or *"0 of 4 done"*) and ticks items off by itself as you actually complete them, and it stops appearing once they are all done. On the agent list the key step is **Optional**, so it does not count: once the other three steps are done the guide stops appearing, even with no key (v4.1.2; before, it kept coming back reading "3 of 4 done").
+Each item has a button that takes you straight to the right place: **Add an AI key → Open Settings** opens **Settings › AI model & keys**, the tab with the key fields (before v4.1.2 it opened Settings › General, where there is no key field). The panel tracks real state, not clicks: it reads *"2 of 3 done"* (or *"0 of 4 done"*) and ticks items off by itself as you actually complete them, and it stops appearing once they are all done. On the agent list the key step is **Optional**, so it does not count: once the other three steps are done the guide stops appearing, even with no key (v4.1.2; before, it kept coming back reading "3 of 4 done").
 
 > **The "Connect your agent" step works for any MCP client, not just one.** It ticks over when the bridge has actually answered a call — from Claude Desktop, Claude Code, Cursor or anything else that runs a local MCP server — rather than by checking one product's config file. See [§18 → The tool map](#the-tool-map--what-your-agents-used) for where that reading comes from.
 
@@ -799,7 +799,7 @@ a key before the app will open.
 The one thing that differs is what an **existing** user sees. The app does not go
 looking for a wiki you already have, so it starts genuinely empty: no domains, and the
 Getting started panel offering to create your first one. That is the expected state.
-Point it at your existing folder — **Settings → Knowledge base** — and everything
+Point it at your existing folder — **Settings › Knowledge folder** — and everything
 appears. [§3b](#moving-an-existing-wiki-into-the-app) has the full three-step path.
 
 > **For developers:** you can also configure API keys by creating a `.env` file manually (`cp .env.example .env`) and setting `GEMINI_API_KEY=your_key_here`. Keys saved in Settings take priority over `.env` when both are present. Note that a `.env`-only key does **not** tick off the key step — the checklist reads keys saved through the app (`.curator-config.json`), so it will keep showing "Add an AI key" even though the app can already make calls.
@@ -841,7 +841,7 @@ during a paid, multi-minute write just because a check came back unclear.
 > The window remembers its size and position between launches.
 
 > **The app can also live in your menu bar.** Optional, off by default, and switched on in
-> **Settings → General → Menu bar** — a small icon that shows what your agents have just saved
+> **Settings → General → Menu bar icon** — a small icon that shows what your agents have just saved
 > without you opening the window. See [§6b](#6b-the-menu-bar-icon-mac-app). Turning it on does
 > not change any of the quit behaviour above: **Quit** in the menu bar runs the same
 > work-in-progress check that ⌘Q does.
@@ -923,7 +923,7 @@ flowchart LR
 
 ### Turning it on
 
-**Settings → General → Appearance → Menu bar.** It takes effect immediately; there is nothing to restart, and you can switch it back off the same way.
+**Settings → General → Menu bar icon** (in the Appearance card). It takes effect immediately; there is nothing to restart, and you can switch it back off the same way.
 
 It is a **switch with a checkbox under it**, which is how macOS draws a facility you turn on plus a choice that only exists once it is on:
 
@@ -931,7 +931,7 @@ It is a **switch with a checkbox under it**, which is how macOS draws a facility
 |---|---|
 | **Show the menu bar icon** — off | No menu bar icon. The Dock icon and the window behave exactly as they always have. **This is the default**, and the line under the control says so. |
 | **Show the menu bar icon** — on | A menu bar icon, alongside your Dock icon |
-| **Hide the Dock icon while it is showing** | The dependent checkbox. It is greyed out until the switch is on — shown rather than hidden, so you can see the option exists. Your choice is remembered, but **the Dock icon is not actually hidden yet**; today this behaves as *on* with the Dock icon still there. [Why](#what-is-not-finished-and-what-has-never-been-seen) |
+| **Hide the Dock icon while it is showing** | The dependent checkbox. Since v4.6.0 it appears only while the switch is on (it was shown greyed out before). Your choice is remembered, but **the Dock icon is not actually hidden yet**; today this behaves as *on* with the Dock icon still there. [Why](#what-is-not-finished-and-what-has-never-been-seen) |
 
 > *Corrected in v3.54.0.* This guide described three segmented choices — **Off** / **On** / **On, hide the Dock icon** — which is what the control looked like until v3.44.0 replaced it with the switch-and-checkbox pair above. What the setting **does** is unchanged; only its shape was wrong here.
 
@@ -959,7 +959,7 @@ It is a **switch with a checkbox under it**, which is how macOS draws a facility
 ├──────────────────────────────────────────────────────────┤
 │  ▪ Knowledge · 6 domains                                ▸  │  ⑥  every domain's
 ├──────────────────────────────────────────────────────────┤       page bar
-│  Open Project Context…                                    │
+│  Open Projects…                                           │
 │  Open The Curator                                          │  ⑦  always here,
 │  Settings…                                                 │       in every state
 ├──────────────────────────────────────────────────────────┤
@@ -1065,12 +1065,12 @@ Every Active or Idle row has a **submenu** — hover it and four items appear.
 work-streams" section beneath the four actions** — one row per additional work-stream, each opening
 the same four actions of its own. That is the route to a work-stream the cap on the face of the menu
 hid, or to a second tool's own scope on the same project, without leaving the row you are already on.
-It lists five; the rest are counted on a last line, **"N more in Project Context…"**, which opens the
+It lists five; the rest are counted on a last line, **"N more in Projects…"**, which opens the
 app there. Since v3.76.0 that N is taken against the project's **true** number of work-streams — the
-same count Project Context's Handoffs table shows — minus the ones this menu shows, not against the
+same count Projects' History table shows — minus the ones this menu shows, not against the
 saves the menu happened to fetch (which once read "8 more" for a project with 16 more). It is said
-once per project, on its first row; a second tool's row whose own list was cut says *More in Project
-Context…* with no number, so nothing is counted twice.
+once per project, on its first row; a second tool's row whose own list was cut says *More in
+Projects…* with no number, so nothing is counted twice.
 
 **The two Copy items exist because a menu cannot open a work-stream.** Clicking a row lands on the
 *project*; the work-stream picker inside the app has no address the menu can dial. The clipboard is
@@ -1275,7 +1275,7 @@ The Curator — Last save: ott · Claude Code · just now
 
 **`just now` means "within the last minute"** — anything under sixty seconds reads the same way, because a menu bar is not a stopwatch. Above that it steps through *N min · N hr · N days · N weeks*.
 
-For the full picture — including your brief's own age — **Open Project Context…** opens the project on the Projects page, whose header sentence says who saved last and whose **Now** tab shows the note ([§7](#project-context--what-the-screen-shows)).
+For the full picture — including your brief's own age — **Open Projects…** (*Open Project Context…* until v4.6.0) opens the project on the Projects page, whose header sentence says who saved last and whose **Now** tab shows the note ([§7](#project-context--what-the-screen-shows)).
 
 > **What the widget can never tell you: whether you are saved *now*.** It knows when the last save happened, not whether anything has changed since. That is why the line reads **Last save**, and not *"you are saved"*.
 
@@ -1365,7 +1365,7 @@ http://localhost:3333
 
 > `localhost:3333` means "a web page running on your own computer, on port 3333". It only works when your server is running and is not accessible to anyone else on the internet.
 
-> **Everything from here to the end of this guide is the same in both.** The rail, the views, the buttons, the keyboard shortcuts — same code, same screens. The remaining places where the Mac app differs are [§16 → Version and updates](#version-and-updates), [§16 → Knowledge base folder](#knowledge-base-folder), and a handful of [troubleshooting](#18-troubleshooting) entries.
+> **Everything from here to the end of this guide is the same in both.** The rail, the views, the buttons, the keyboard shortcuts — same code, same screens. The remaining places where the Mac app differs are [§16 → Version and updates](#version-and-updates), [§16 → Knowledge folder](#knowledge-folder--where-your-domains-live), and a handful of [troubleshooting](#18-troubleshooting) entries.
 
 ### The layout
 
@@ -1391,7 +1391,8 @@ There is **no dividing line** any more. Three places do not need grouping, and t
 
 **Ingest and Shared Brain left the rail and did not leave the app.** Both are now **tabs of
 the domain page** (**Add** and **Shared Brain**) — the page that already describes the domain they
-act on. The full-page Shared Brain view is one press from its tab (**Open Shared Brain**); the
+act on. The full-page Shared Brain view is reachable from its tab in Pro (**Open the Shared Brain
+page**, under *Your shared brains*); everything you do with a brain is on the tab itself. The
 full-page Ingest view has no button any more, and still restores if it was the screen you last had
 open. See [§7b](#7b-the-three-places--ask-knowledge-context).
 
@@ -1402,7 +1403,7 @@ Then, at the **bottom of the rail**, separated by a gap:
 | **☀/☾ theme toggle** | — | Switch between the dark and light themes. Also in **Settings → General → Appearance**, alongside a **text size** control — four steps from compact to largest, applied across the whole app and remembered in this browser. It scales the type, button and text-box labels included; control heights and icons deliberately stay put, so buttons don't grow into each other. |
 | **Sync** | Sync | Back your wiki up to a private GitHub repository. |
 | **Pro switch** *(v4.2.0)* | Pro | The simple layout, or every detail and control in tables. Directly above Settings, so it is on every screen; free, and never hides a warning, a cost or a task — see [§7c](#7c-simple-and-pro). |
-| **Settings** | Settings | Keys, MCP bridge, scan limits, knowledge base folder, version. |
+| **Settings** | Settings | Five tabs: General (version, updates, appearance, Pro), AI model & keys (keys, your model, spending limits), Knowledge folder, Agents, Trash. |
 
 Hovering a rail icon shows its full name, and that is also the name a screen reader announces.
 (Until v4.3.0 one caption was shortened — **Project context** read *Context*; the place is now
@@ -1513,8 +1514,9 @@ where the files land. It is the same panel, not a copy of it. The full-page Inge
 button any more; it still opens if it was the last screen you used.
 
 **Shared Brain** is the same shape: the **Shared Brain** tab of each domain page shows the
-connections *that* domain contributes to, and its full view — the only place you turn the feature
-on, join a cohort or set one up — is one press away (**Open Shared Brain**). See [§7b](#7b-the-three-places--ask-knowledge-context).
+connections *that* domain contributes to. Since v4.7.0 you turn the feature on, join a group or set
+one up from the domain itself (**··· › Join a Shared Brain…** / **Start a new Shared Brain…**, or the
+tab's own buttons); the full view is still there, in Pro (**Open the Shared Brain page**). See [§7b](#7b-the-three-places--ask-knowledge-context).
 
 ### How help works in the app
 
@@ -1618,7 +1620,7 @@ If you used The Curator before this release, this is the whole map:
 | **Wiki** | Gone as a destination. Open pages from the **Pages** tab of any domain's page in **Domains**, or by clicking a citation in chat. |
 | **Health** | Gone as a destination. It's the **Wiki health** panel inside each domain in **Domains**. |
 | **Domains** | **Domains** in the rail. Now the hub, and since v3.64.0 the host of everything that acts on one domain: overview, ingest, pages, projects, Shared Brain and wiki health. |
-| **Shared Brain** | Gone as a rail destination since v3.64.0. Each domain page carries a **Shared Brain** tab for the connections *that* domain contributes to; the full view — where you enable the feature, join a cohort or set one up — is one press away (**Open Shared Brain**). |
+| **Shared Brain** | Gone as a rail destination since v3.64.0. Each domain page carries a **Shared Brain** tab for the connections *that* domain contributes to; since v4.7.0 you enable the feature, join a group or set one up from the domain itself (**··· › Join a Shared Brain…** / **Start a new Shared Brain…**, or the tab), and the full view is reachable in Pro (**Open the Shared Brain page**). |
 | **Sync** | **Sync**, in the rail *footer*. |
 | **Settings** | **Settings**, in the rail *footer*. |
 
@@ -1712,7 +1714,7 @@ project written to most recently, and every age on it keeps moving while you wat
 #### Connect an agent — one flow
 
 *New in v4.3.0.* Connecting an
-agent used to be two places — Settings › MCP bridge for this computer, the Context page's step 5
+agent used to be two places — Settings › MCP bridge (now **Agents**) for this computer, the Context page's step 5
 for the project. It is one flow now, started from a project, in the reader on the right. **The
 Curator sets it up for you where it can; otherwise it shows exactly what to paste.**
 
@@ -1732,9 +1734,9 @@ agent** goes back to step 1.
 tab's **+ Connect an agent** (in Pro, every pick from **+ Add an agent harness** opens this flow at
 that agent), the checklist's **Connect**, the [Getting started](#5-first-run--the-getting-started-panel)
 panel's *Connect your agent*, the card Domains shows after you create a project, and the notice at
-the top of Settings › MCP bridge — *"Connect agents from a project now."* — whose button is
-**Connect an agent**. Settings › MCP bridge keeps its machine-wide detail, where the same install
-is **Install for me**.
+the top of Settings › Agents — *"Connect agents from a project."* — whose button is
+**Connect an agent**. Settings › Agents keeps its machine-wide detail; with Pro on, the same install
+is **Install for me** there.
 
 **Simple and Pro** ([§7c](#7c-simple-and-pro)) are two layouts of the same data. A warning, a cost,
 a refusal, a confirmation and the result of something you pressed are on screen in both; every task
@@ -1906,8 +1908,11 @@ what a synced folder means, not what a screen says.
 the reader)*. A card headed **Where the work stands** — *"The note the last agent left. The next
 agent you open reads this first."* — shows the handoff's headline as its title and its sections
 (*Where things stand*, *Next steps*, …) as they are in the file, rendered as Markdown. Under it, a
-footer: **Saved · ‹agent› · ‹computer› · ‹age›**, **Open the full note ›** (the [reader](#reading-a-handoff),
+footer: **Saved · ‹agent› · ‹computer› · ‹age›** on one line and, on a line of their own (they wrap,
+never cut — v4.6.0), **Open the full note ›** (the [reader](#reading-a-handoff),
 with every chip and warning) and **Delete the notes saved as "‹work-stream›"…** ([Deleting a handoff](#deleting-a-handoff)).
+With Pro on, the note's facts follow in their own card, **About this note** (work-stream, harness,
+model, computer, size, file), then **This work-stream's journal**.
 The card always shows the **newest** note: when a save under a new work-stream, another computer's
 save after a sync, or a second agent's first save becomes the newest, the card reads it and shows
 it by itself; a note open in the reader is never swapped under you.
@@ -1996,7 +2001,7 @@ computer offers **Keep in sync** (a folder mirror) or **Copy once**; Add from Gi
 Either door lists every candidate (path, size, age) with a live count of ticks and bytes against the
 project's 200 KB budget; a file over 512 KB is shown but never tickable; a name already taken lands
 under a readable suffix (*"lands as ‹name›"*). There is **no token field**: a GitHub mirror reads
-with the read-only token you saved in [Settings → Knowledge base](#github-read-only-token-v3652) or
+with the read-only token you saved in [Settings › Knowledge folder](#github-read-only-token) or
 Personal Sync's. A refusal, a partial add or a rate limit stays on the panel until your next action.
 
 **Freshness.** A GitHub-mirrored document reads **"GitHub · not checked"** until you press Refresh
@@ -2699,8 +2704,8 @@ advanced half* — was pointing at **Context** (now **Projects**), which is the 
 installed it.
 
 **Nothing was removed.** Both full-page views still exist and still restore if one of them is
-where you left off. The Shared Brain view is one press from its tab (**Open Shared Brain**); the
-Ingest view has no button on the page any more — the **Add** tab is the same panel.
+where you left off. The Shared Brain view is reachable from its tab in Pro (**Open the Shared
+Brain page**); the Ingest view has no button on the page any more — the **Add** tab is the same panel.
 
 ### One panel, two hosts
 
@@ -2733,7 +2738,7 @@ agree. They now do, everywhere: one component per kind of content, not per scree
 | Component | Answers | Where you meet it |
 |---|---|---|
 | **The overview card** | *What does this hold, and where do I go?* | In **Pro**: the top of Domains, a domain page's figure strip, and the tile strip on a project — identical tile size, identical 22px figures (Simple has the status sentence instead) |
-| **A sidebar row** | *Which one am I on?* | The Domains, Projects and Settings sidebars — one identity dot, name, figure, freshness mark, clock and age, and a last line, with the current one shown as a filled row |
+| **A sidebar row** | *Which one am I on?* | The Domains and Projects sidebars — one identity dot, name, figure, freshness mark, clock and age, and a last line, with the current one shown as a filled row |
 | **A fold row** | *What is inside, without opening it?* | Every collapsible section in the app — a title on the left, a one-line summary on the right, a chevron |
 | **The monitor** | *What is true right now?* | An MCP connection, an Agent connections count, a Sync status, a Wiki health scan — a recessed, monospace panel with its state as a coloured word, and any warning inside it always visible, never behind the chevron |
 
@@ -2770,7 +2775,7 @@ Once you know what each one means, you can read a row without opening it.
 | Mark | Answers | Where it appears today |
 |---|---|---|
 | **Identity dot** | *Which domain?* | One colour per domain, the same colour everywhere that domain is named — a sidebar row, a Chat domain chip, a Knowledge row, the project header's kicker, the menubar widget. Never a second mapping or palette on any screen |
-| **Freshness dot** (with a clock glyph and an age) | *How recent?* | Every time-based reading in the app — a sidebar row's last save, a document's last update, the MCP bridge's connection strip |
+| **Freshness dot** (with a clock glyph and an age) | *How recent?* | Every time-based reading in the app — a sidebar row's last save, a document's last update, Settings › Agents' connection line |
 | **Depth bar** | *How much, against what total?* | A tinted bar behind a figure, right-anchored, its length a **named** denominator — never a guess. Today: a document's size against the project's own stored total (v3.70.0: stated plainly, never as an alarm); the running total in Add-from-folder against that same total; a domain's entity/concept/summary counts against its own page count; a clipped save's character count against its 200-character field limit; the Budget tab's **segmented window meter** (v3.70.0 — a special case: one violet hue in lightness steps, one segment per layer, every segment named, and it never takes the danger tone even when a reading budget runs past a quarter of the window); Chat's project footer (documents vs the 40,000-character document budget); an Ingest batch's spend against its cap; Wiki health's issues-per-category row; the MCP bridge's Busiest-tools and Across-projects rows; Settings → Knowledge base's Domains-in-this-folder rows |
 | **Tone** (colour, never alone) | *What was the outcome?* | A monitor's head word (ok / danger), a `loud` line for a warning or a cost, and since v4.3.0 the [status chip](#the-shared-kit-v430)'s green / amber / red / grey — always paired with words, since colour alone never carries a reading in this app |
 
@@ -2779,7 +2784,7 @@ always also stated in words, unfolded** — never only a redder bar. A single do
 its own fills its whole cell in the warning colour; the table's own warning line beneath it says
 the same thing in a sentence, because v3.16.1's rule holds here too: a warning is never only a
 colour. Some bars are a plain measurement rather than a budget check — Wiki health's
-issues-per-category, the MCP bridge's Busiest tools, Across projects and Domains-in-this-folder
+issues-per-category, Settings › Agents' Busiest tools, Across projects and Domains-in-this-folder
 compare against the *largest visible row*, not a ceiling, and never turn danger-toned; the largest
 bar there is simply the biggest pile, never a warning.
 
@@ -2864,7 +2869,8 @@ composes the answer, Pro shows the full table — over one set of data.* What di
 - **On the rail, directly above Settings** — the small switch captioned **Pro**, on every
   screen. Press it (or Tab to it and press Space). Its tooltip: *"Pro shows every detail and
   control. Free — nothing is removed."*
-- **Settings › General › Pro mode** — the same switch.
+- **Settings › General**, the **Pro** row of the Appearance card — the same switch: *"Shows full
+  tables, more tabs and every figure on every page. Saved on this computer."*
 
 Flip either one and the other follows. **Everyone starts in Simple.** **It is free** — not a paid
 tier, nothing locked behind it. **Saved on this computer**, in its settings file, so the app window
@@ -2873,10 +2879,10 @@ the theme can. Turning it on plays one short shimmer down the rail (none if your
 reduce motion), and while it is on the switch glows and a thin line runs down the rail's edge — that
 is the only Pro mark; since v4.3.0 the revealed parts carry no **PRO** labels of their own.
 
-**What Pro changes today — the Projects page, the domain page and Chat.** The switch changes the
-[Projects page](#project-context--what-the-screen-shows) (v4.3.0), a [domain's
-page](#10-manage-your-domains) (v4.4.0) and [Chat](#9-chat-with-your-brain) (v4.5.0); Settings
-looks the same either way and is rebuilt the same way in a later release.
+**What Pro changes today — the Projects page, the domain page, Chat and Settings.** The switch
+changes the [Projects page](#project-context--what-the-screen-shows) (v4.3.0), a [domain's
+page](#10-manage-your-domains) (v4.4.0), [Chat](#9-chat-with-your-brain) (v4.5.0) and
+[Settings](#16-settings) (v4.6.0).
 
 | On the Projects page | Simple | Pro |
 |---|---|---|
@@ -2902,6 +2908,15 @@ looks the same either way and is rebuilt the same way in a later release.
 | **Head** | Domain, title, ⓘ, **Save to wiki** with its confirmation and outcome | + one sentence about the conversation |
 | **Answer** | Text, numbered citations, Sources, *Cost $x · Copy · Ask again*, every notice | + model, tokens, time; page type and path; the reasoning stream; **What was read for this answer** |
 | **Composer** | Text, Domain, Send, and the quiet line with a price range | + Project, Short · Balanced · Long, Model with prices |
+
+| In Settings | Simple | Pro |
+|---|---|---|
+| **Header** | One status sentence, **Show setup guide**, five tabs | + a figure strip on AI model & keys |
+| **General** | Software update, Appearance, Pro, System check (its summary and every check that needs you) | + every check in a table; this install's facts |
+| **AI model & keys** | One row per provider; Your AI model with *about $0.04–$0.07 for a typical article*; Chat's range; the spending limits in a sentence | + full key rows, per-million rates, Used by, All models, Test on my wiki, the Spending limits fields |
+| **Knowledge folder** | The folder, *"4 domains · 5,202 pages"*, the GitHub read-only token | + each domain's pages in a table; the token's last four characters |
+| **Agents** | One row per agent with **Fix** or **Connect**, Test connection, Default domain for writes | + Agent harnesses (Install for me, Remove, Restore), Skills, Test all 24 tools, Tool activity |
+| **Trash** | Everything | + each item's folder and the trash folder |
 
 **If a control this guide describes is not on your screen**, check whether Pro is on. Every
 control that appears only in Pro is marked *(Pro)* where this guide names it.
@@ -4136,7 +4151,7 @@ The range is deliberately generous on the high side. Across eleven real measured
 | *"Estimated cost $X – $Y on [provider] "[model]"."* | Normal case. A published price is on file and the range applies. |
 | *"…is free to use, so saving to your wiki will not cost anything."* | You're on a genuinely free model. This is not the same as "$0.00". |
 | *"No published price is on file for … so the cost cannot be shown in dollars."* | The Curator doesn't know this model's price. **Your provider will still bill you.** |
-| *"No AI provider is configured…"* | No API key. There's nothing to save with — add a key in **Settings → Providers & keys** first. |
+| *"No AI provider is configured…"* | No API key. There's nothing to save with — add a key in **Settings › AI model & keys** first. |
 
 An unknown cost is always said out loud. The confirmation will never render an unpriced or unknown save as **$0.00**.
 
@@ -4341,11 +4356,23 @@ shown under the tab strip, above the panel, so no tab can hide one.
 
 ### Shared Brain
 
-This domain's cohorts, with their **Push**, **Pull** and **Synthesize** controls — or, on a
-`shared-*` mirror, one read-only strip naming the cohort that produced it. Joining a cohort starts
-here too (in Simple, **··· › Join a Shared Brain…** while the domain is in none). The switch that
-turns Shared Brain on for the whole install stays on the Shared Brain page. See
-[§15b](#15b-shared-brain).
+*(Rebuilt on the shared kit in v4.7.0.)* The brains this domain contributes to: the brain's name,
+your role, *N to send*, the repository and one sentence about where things stand; on a new brain a
+**Next steps** checklist (Send · Invite · Run a synthesis · Get updates, ✓ as each is done); then one
+row per task — **What leaves this computer**, **Send your contributions** (with a typical price
+range; **Sent.** only when pages were sent), **Run synthesis** and **Invite someone** for an admin,
+**Get the group’s updates**, **Skipped pages**, **Access token**, **Leave this Shared Brain…** — each
+with one button, its confirm and its outcome under it, in both layouts. **Invite someone** is
+permanent: it opens the invite helper (the repository's Collaborators link, **Copy invite token**,
+which GitHub token each person needs) whenever the admin needs it, and **Copy invite token** is
+what ticks the checklist's invite step. Simple names what stays in Pro in one line — rotating the
+admin token and removing a member — and keeps whatever those say on screen; an admin token typed
+into either field stays there across the Pro switch. Pro adds six figures, the **Members** table
+(with **Revoke…**) and the **Admin** card (Run synthesis, Invite someone, Rotate admin token…). In a
+domain in none, **··· › Join a Shared Brain…** and **Start a new Shared Brain…** open the wizard over
+the page with this domain ticked, and turn Shared Brain on in the same press when it is off; on a
+domain already in a brain, Simple's quiet *Another group?* line offers the same two. See [§15b](#15b-shared-brain) and the
+[Shared Brain user guide](shared-brain-user-guide.md#the-domains-shared-brain-tab-v470).
 
 ### Files
 
@@ -4633,11 +4660,11 @@ Use **My Curator** when you want a frontier model — Claude Opus, Sonnet, or an
 
 ![Settings → MCP bridge on the demo workspace. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over MCP bridge. Step 1, Connect a client: 'Works with any MCP client running local servers: Claude Desktop, Claude Code, Cursor.' over a recessed monitor reading CONFIGURED, CLIENT Claude Desktop, SERVER my-curator and DOMAINS /tmp/curator-demo-…/domains, then Re-run setup (filled), Run self-test, View config and Copy snippet. Step 2, Default domain for MCP writes, with a picker reading '— none (require an explicit domain) —' and a line on what leaving it unset means. Step 3, Tool map: 'What your agents used, and when — kept on this machine only.', a Test all 24 tools button, a monitor with LAST SESSION START 38 min ago and LAST SAVE 8 min ago, and BUSIEST · LAST 5 DAYS · AGENTS ONLY — get_project_context 8, save_working_state 7, search_wiki 7.](images/curator-mcp-bridge.png)
 
-*The bridge screen, in the shape every Settings section takes: a numbered block, a one-line lede with an **ⓘ** beside it, then the controls. The connection is a monitor — the same terminal-like component Project context's Agent connections row and the Sync view's own status use. The two blocks really are steps — you connect a client, and only then does "which domain does *my wiki* mean?" become a question you can have. The four buttons are the [button family](#buttons--what-the-look-tells-you): one filled primary (the wizard), two outlined inspections, and Copy as plain text. When the knowledge folder has moved since the config was written, the pill turns amber and the primary button reads **Re-connect**. The **Default domain for MCP writes** block is covered in [§16](#default-domain-for-mcp-writes); the **Tool map** below it counts what your agents called, from the content-free usage log. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
+*The bridge screen as it was before v3.88.0, in the shape every Settings section took then: a numbered block, a one-line lede with an **ⓘ** beside it, then the controls. The connection is a monitor — the same terminal-like component Project context's Agent connections row and the Sync view's own status use. The two blocks really are steps — you connect a client, and only then does "which domain does *my wiki* mean?" become a question you can have. The four buttons are the [button family](#buttons--what-the-look-tells-you): one filled primary (the wizard), two outlined inspections, and Copy as plain text. When the knowledge folder has moved since the config was written, the pill turns amber and the primary button reads **Re-connect**. The **Default domain for MCP writes** block is covered in [§16](#default-domain-for-mcp-writes); the **Tool map** below it counts what your agents called, from the content-free usage log. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
 
-> **About the screenshot above (screenshot predates v3.88.0).** It was taken before v3.85.0 and still shows the retired wizard's buttons (**Re-run setup**, **View config**, **Copy snippet**) and a five-block page. Since v3.88.0 the page is four blocks and block ①, **Agent harnesses**, holds the status, the installer and one row per agent harness; it is described next.
+> **About the screenshot above (screenshot predates v3.88.0).** It was taken before v3.85.0 and still shows the retired wizard's buttons (**Re-run setup**, **View config**, **Copy snippet**) and a five-block page. Since v3.88.0 the page is four blocks and block ①, **Agent harnesses**, holds the status, the installer and one row per agent harness; since v4.6.0 it is the **Agents** tab, and those four blocks are its Pro layout. It is described next.
 
-You connect a tiny local MCP bridge (one-time, under 2 minutes — **Projects → Connect an agent**, or **Settings → MCP bridge**), and from then on Claude Desktop (or VS Code with an MCP-aware coding agent, or LM Studio with a local model) can:
+You connect a tiny local MCP bridge (one-time, under 2 minutes — **Projects → Connect an agent**), and from then on Claude Desktop (or VS Code with an MCP-aware coding agent, or LM Studio with a local model) can:
 
 - **Research as a graph** — topology overviews, bidirectional link tracing, tag-driven clusters, cross-domain search. There are **24 tools in total: 17 that read and 7 that write.** (Six of those — `get_working_state` and `save_working_state` since v3.17.0, `list_projects` and `save_project_brief` since v3.48.0, `get_project_context` and `save_foundation` since v3.59.0 — touch a project’s working state rather than its wiki; see [§13b](#13b-working-state--carrying-context-between-sessions).)
 - **Read the original document, not just the summary** — say *"check the actual source for that figure"* and Claude calls `get_raw_source` to pull the extracted text of the original file a summary was built from (never the raw bytes — PDFs are text-extracted first). If the file isn't on this machine (raw sources aren't synced), Claude is told the filename and when it was ingested instead.
@@ -4658,11 +4685,13 @@ Everything stays local — the MCP server only sees your wiki folder, and writes
 | **Linux** | Nothing | **Copy**, for every tool |
 
 **Since v4.3.0 the quickest way in is a project: Projects → Connect an agent** — pick the agent, connect it on this
-computer, point it at the project, in one flow ([§7](#connect-an-agent--one-flow)). Settings › MCP bridge keeps
-the whole machine-wide picture and opens with a notice saying so — *"Connect agents from a project now."*,
-whose **Connect an agent** button opens that flow. Open **Settings → MCP bridge** (its rail line reads *Connect your agent harnesses to My Curator*). Since
-v3.90.0 the page says what each thing is, or what to do, in plain words. Under the title one line says
-what the page is for; then an **OVERVIEW** — **CONNECTED**, **NEEDS ATTENTION**, **TOOLS WORKING**
+computer, point it at the project, in one flow ([§7](#connect-an-agent--one-flow)). **Settings › Agents**
+(called *MCP bridge* until v4.6.0) keeps the whole machine-wide picture and opens with a notice saying
+so — *"Connect agents from a project."*, whose **Connect an agent** button opens that flow. With Pro
+off, the tab is one row per agent with one button (**Fix** or **Connect**, both into that flow), and
+**Test connection** ([§16 → Agents](#agents--whether-your-agents-reach-your-knowledge)). **With Pro on**
+it is what the rest of this section describes. Since v3.90.0 the page says what each thing is, or
+what to do, in plain words: an **OVERVIEW** — **CONNECTED**, **NEEDS ATTENTION**, **TOOLS WORKING**
 (*24 of 24* from the last test, *—* if never tested) and **LAST USED** (when an agent harness last used a
 tool; tests do not count), each a door to its section — then four sections, each one card:
 **① Agent harnesses**, **② Skills**, **③ Connection test** and **④ Tool activity**. A closing line
@@ -4695,7 +4724,7 @@ file** (Mac only); **Remove The Curator from ‹app›** with the red **Remove**
 settings file** with **Restore original** (only while a backup is valid); and, for Claude Code and
 Antigravity, *Automatic saves: on/off*. The same install is **Set it up for me** (**Update it for me**) in
 **Connect an agent**, and an Agents-tab notice about an agent harness's connection offers **Install
-for me**, which opens this page.
+for me**, which opens this tab.
 
 **② Skills** has one row per skill — `my-curator` (how to read and write your knowledge) and
 `curator-continuity` (how to save and resume work between sessions) — with *N of M harnesses up to date*.
@@ -4883,7 +4912,7 @@ Because it lives inside the domain, it **syncs with the rest of your knowledge**
 
 Your agent reaches all of this through four MCP tools — `list_projects`, `get_working_state`, `save_working_state` and `save_project_brief` — so in practice you say *"save where we got to"* at the end of a session and *"resume Lumina"* at the start of the next one.
 
-> **This needs a *local* MCP client** — Claude Code, Claude Desktop, Cursor, or anything else that can launch the bridge on your machine. The MCP is a local process, so a browser-only assistant cannot reach it. Install the bridge from **Settings → MCP bridge**; see [§13, Option C](#option-c--my-curator-mcp-frontier-model-research-plus-writes-from-v252).
+> **This needs a *local* MCP client** — Claude Code, Claude Desktop, Cursor, or anything else that can launch the bridge on your machine. The MCP is a local process, so a browser-only assistant cannot reach it. Install the bridge from **Projects → Connect an agent**; see [§13, Option C](#option-c--my-curator-mcp-frontier-model-research-plus-writes-from-v252).
 
 ### The one rule that matters: state versus knowledge
 
@@ -5366,7 +5395,7 @@ anything until you approve it. Two ways to run it, side by side:
 - **✨ Suggest with AI** asks your [AI model](#ai-jobs-and-the-one-model-v3670) to read each document's
   title, role, size and opening lines — **never whole documents** — and shows what the run will
   cost before it runs and what it cost after. With no provider key the button is disabled and links
-  to Settings → Providers & keys; the free arm always works regardless.
+  to Settings › AI model & keys; the free arm always works regardless.
 
 Either way, the result is a **Suggested** column next to the real one — nothing is written until
 you press **Apply suggestion**, and you can untick any row you disagree with first.
@@ -5899,7 +5928,7 @@ quietly keep a stale copy while reporting success.
 
 **And it does not borrow your sync token without asking.** The recommended setup is a **second,
 read-only, fine-grained** GitHub token (Contents: **Read**, that repository only), saved in
-**Settings → Knowledge base → GitHub read-only token** ([see the box above](#github-read-only-token-v3652)) —
+**Settings › Knowledge folder › GitHub read-only token** ([§16](#github-read-only-token)) —
 as `githubReadToken` in `.curator-config.json` on disk, though as of v3.65.2 that field has a real
 Settings writer and hand-editing the JSON is no longer how you add one. Personal Sync's own token
 can be used instead, but only when explicitly named — because if yours is a *classic* token it can
@@ -6018,7 +6047,7 @@ computer** ([§13e](#13e-the-setup-check-in-the-app)).
 
 | # | Do this | When | How | How to check | Where the app shows it |
 |---|---|---|---|---|---|
-| 1 | **The latest Curator on every computer** | After every release | Settings → **Updates**, beside the version at the foot of the Settings list — it opens **Software update** and runs the check. Then quit and reopen each agent harness, so none keeps an old bridge process running | The version at the foot of Settings reads the same on every computer. **Settings → MCP bridge** warns if a client still has a bridge from before the update | **Computers** tab *(Pro)*: the Curator version each computer last saved with (*not recorded* for a save made before v3.77.0) |
+| 1 | **The latest Curator on every computer** | After every release | **Settings › General › Check for updates**. Then quit and reopen each agent harness, so none keeps an old bridge process running | The Software update row reads the same version (*"running v…"*) on every computer. **Settings › Agents** warns if a client still has a bridge from before the update | **Computers** tab *(Pro)*: the Curator version each computer last saved with (*not recorded* for a save made before v3.77.0) |
 | 2 | **The Curator's MCP configured in every agent harness** | Once per tool, per computer (again if the app or your knowledge folder moves) | **Projects → Connect an agent** — **Set it up for me** for Claude Desktop, Cursor, Antigravity (Mac; Claude Desktop on Windows). Other harnesses: **Copy MCP entry** in its setup steps, pasted into that tool's file (below) | Ask the agent to list its `my-curator` tools — all 24 should be there | The agent's row on **Agents** (Pro: the **Connected** column), and step ① of its guide. A notice for a broken file or a stale entry |
 | 3 | **Both skills, current, in every agent harness** | Once per tool, per computer — and again after every release that changes a skill | Download the two `.zip` files from step ② of the tool's guide, or copy the whole `skills/my-curator/` and `skills/curator-continuity/` folders, to where that tool reads skills (below) | Ask *"what skills are available?"* | The agent's row on **Agents** (Pro: the **Skills** column), and step ② of its guide. A notice when a skill is older than the app's copy, or one of the two is missing; *can't check here* for skills held by your Claude account |
 | 4 | **The Copy agent instructions block at the TOP of both `CLAUDE.md` and `AGENTS.md`** | Once per project repository — and again after a release that changes the block | **Copy agent instructions** for **this** project (the Projects page's **"···"** menu, the connect checklist, or **Copy instructions** in an agent's steps), paste at the very top of each file, then commit and push | The agent's first reply names the rules from your brief | **Agents** (Pro: the **Instructions** column): a notice per file in trouble — *no Curator block*, *names ‹other project›*, *block outdated*, *block past what it reads*. A file opens in the reader, block framed |
@@ -6039,7 +6068,7 @@ scope. A computer still on an older version plays by the older rules. After an u
 reopen each agent harness: a bridge that was already running keeps running the old code
 ([§16, Version and updates](#version-and-updates)).
 
-**2 — The MCP, per tool.** On a Mac, **Projects → Connect an agent** (or **Settings → MCP bridge →
+**2 — The MCP, per tool.** On a Mac, **Projects → Connect an agent** (or, with Pro on, **Settings › Agents →
 Agent harnesses → Install for me**) writes the entry for **Claude Desktop, Cursor and Antigravity** for you (preview first, original
 kept, one-click **Remove** and **Restore original** — see [what it writes](#connecting-your-tools-install-for-me-v3850)).
 On Windows it does the same for **Claude Desktop only** (new in v3.86.0; it refuses and tells you
@@ -6062,7 +6091,7 @@ missing one is incomplete.
 
 | Tool | Where the skills go | Keeping them current |
 |---|---|---|
-| Claude app (Desktop, or the web) | Uploaded by hand to your Claude account: **Customize → Skills** → **+** → upload the `.zip` from **Settings → MCP bridge → Skills** | Re-upload after each release that changes a skill. Nothing checks this for you |
+| Claude app (Desktop, or the web) | Uploaded by hand to your Claude account: **Customize → Skills** → **+** → upload the `.zip` from **Settings › Agents → Skills** (Pro), or from the connect flow's skills step | Re-upload after each release that changes a skill. Nothing checks this for you |
 | Claude Code | `~/.claude/skills/<skill>/` | Copy the folders again; `diff -r` against the repository's `skills/` folder shows any difference |
 | Antigravity | `~/.gemini/config/plugins/the-curator/skills/<skill>/` (or `~/.gemini/config/skills/`, or `.agents/` in the project) | **Re-copy after each release that changes a skill.** `my-curator doctor` names any file that differs or is missing |
 | opencode | `.agents/skills/<skill>/` in the project (from opencode's documentation) | Copy the folders again |
@@ -6185,14 +6214,29 @@ Curator tools an agent calls.
    | **Ready** | Connected here, reads the agent instructions, and has saved this project from this computer | none |
    | **Working** | The check is running (*"Checking this computer…"*) | — |
 
-   Under the name, one line: a short reason when there is a problem (*"Its instructions are out of
+   Under the name, one line, and **every row that is not Ready says why, first** (v4.6.0): a short
+   reason when there is a problem (*"Its instructions are out of
    date, so it may skip saving"*, *"Its skills are not installed"*, *"It saved under another name"*
-   — the full sentence is the notice's), otherwise how many steps are left and the next one, or when it last saved and from which computer (*"saved 2 hours ago on
+   — the full sentence is the notice's), otherwise the step that is next, as a reason (*"Has not
+   saved from this computer yet"*, *"Not connected to The Curator on this computer yet"*, *"Its
+   instructions don't mention this project yet"*) — never only a count of steps — then when it last saved and from which computer (*"saved 2 hours ago on
    this Mac"* — a computer is shown by its **name**, never by its folder id such as
    `studio-mac-aa11bb`). A step The Curator **can't check** on this computer is never counted as
    done: when it is the only thing left (Claude Code's skills, held by your Claude account), the row
-   says **Ready** with the line *"skills can't be checked here"*. **The whole row is the button**:
-   press anywhere on it and that agent's **setup steps** open in the reader on the right.
+   says **Ready** with the line *"skills can't be checked here"*. The same holds for a skills
+   folder The Curator could not read: GitHub Copilot CLI, goose and Kilo keep skills in
+   `.agents/skills/` in the project's folder, which is read only once that folder is set, so until
+   then the step says *"Its skills can't be checked here"* and never "not installed". An agent
+   saved on two computers counts its own save from THIS one, however old, not only the newest
+   save anywhere. **The whole row is the button**:
+   press anywhere on it and that agent's **setup steps** open in the reader on the right; its
+   action (**Continue setup**) opens them AT the step that is next. The reader opens with **What to
+   do next** first, in plain words — for an agent that saved only from another computer: *"Open
+   ‹agent› in ‹the project's folder› on this computer and give it a task. It turns ready after its
+   first save."* with **Copy a first task** (a prompt that loads the project and ends in a save) —
+   then the steps, and **What Setup read** (the evidence) folded below. With Pro off the reader says
+   *agent*, not *agent harness*, and *set up, not tested* where Pro says *wired · unmeasured*;
+   Pro's table says *set up, not tested* for hooks The Curator has not tested.
 3. **Every warning, as a notice, never folded.** Each to-fix line is a notice — its first sentence
    is the title, the rest its line, its fix buttons beside it — in Simple and in Pro alike. A warning
    that names no harness (the repository question, a newer handoff waiting on GitHub) is a notice
@@ -6261,7 +6305,7 @@ open in the app's right-side panel instead of asking you to read a raw file.
 
 **Where it is.** **Projects** → open a project → the **Agents** tab (the header's status sentence
 also names an agent that needs you, and Pro's **Agents** tile counts them). The machine-wide detail
-is in **Settings → MCP bridge → Agent harnesses**.
+is in **Settings › Agents** (with Pro on, its **Agent harnesses**).
 
 **Nothing shows when nothing is wrong.** A project with no faults simply has no notices — there is
 no card, no score and no percentage anywhere on the tab, on purpose: a "9/10" reads as a grade, and
@@ -6278,8 +6322,8 @@ see things like **Copy instructions**, **Copy marker line**, **Copy the git comm
 pushes it**, **Copy the git command that commits and pushes it, then run `git pull` there**,
 **Reveal AGENTS.md** (opens the exact file in Finder; on a Mac only, since v4.1.2 Windows and Linux
 show no Reveal), **Sync now**, **Choose the folder**, **Open
-Settings › MCP bridge**, or — on a bridge line for Claude Desktop, Cursor or Antigravity (Claude Desktop only, on Windows) — **Install for me**
-(v3.85.0), which opens Settings → MCP bridge → Agent harnesses, the one place that writes. A line can carry more than one button — for example a missing block offers
+Settings › Agents**, or — on a bridge line for Claude Desktop, Cursor or Antigravity (Claude Desktop only, on Windows) — **Install for me**
+(v3.85.0), which opens Settings › Agents → Agent harnesses (Pro), the one place that writes. A line can carry more than one button — for example a missing block offers
 **Copy instructions**, **Reveal AGENTS.md** *and* the git command, in that order, because there is
 more than one safe next action. A note that names a bad config file (below) also says what to do
 about *that* file specifically, by name.
@@ -6348,7 +6392,7 @@ anything found — opens in the right-side reader from its row. A harness you ad
 
 > **On Windows (v4.1.2)** the Setup check reads Claude Desktop's Windows settings file (every place the
 > one-click installer looks, under `%APPDATA%` and `%LOCALAPPDATA%`) and shows paths in those words, so
-> it agrees with Settings › MCP bridge; before, it looked only for the Mac's `~/Library` file and said
+> it agrees with Settings › Agents; before, it looked only for the Mac's `~/Library` file and said
 > "no config file found". It also recognises the Windows app's own install as this computer's, and
 > compares paths without caring about upper/lower case or `\` versus `/`. The **skill `.zip` downloads on
 > every platform** (it answered an error off the Mac before v4.1.2).
@@ -6540,7 +6584,7 @@ its own per-machine settings — the folder you set and the tools you added or n
 **Skills.** For tools whose skills live on this computer (Antigravity; opencode and Claude Code when
 installed locally), each installed file is compared with the copy this app carries. Skills added to
 your Claude account reach the Claude app from the account and leave no local copy, so Claude's row
-says *can't check here*. **Settings → MCP bridge → Agent harnesses** offers `my-curator.zip` and
+says *can't check here*. **Settings › Agents → Skills** (Pro) offers `my-curator.zip` and
 `curator-continuity.zip` of the current skills for that upload (the Mac app ships the skills since
 v3.77.0).
 
@@ -6866,7 +6910,7 @@ Two completely different concepts that beginners often confuse. Get this right a
 
 ### Getting started
 
-**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (v4.4.0 — Simple draws it once the domain is in a cohort, and **··· › Join a Shared Brain…** starts a join; Pro always draws it). The full view is one press from that tab's own door (**Open Shared Brain**), and it is still where you enable the feature, join a cohort or set one up. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.) On a fresh install the view says *"Shared Brain is off on this install"* — click **Enable Shared Brain (beta)**.
+**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (Simple draws it once the domain is in a brain; Pro always draws it). To join or start one, press **··· › Join a Shared Brain…** or **Start a new Shared Brain…** on the domain's page *(v4.7.0)*: the wizard opens over the page with this domain already ticked, and on a fresh install the same press turns Shared Brain on first. The full Shared Brain page, with its **Enable Shared Brain (beta)** button and the two cards below, is still there — in Pro, the tab's **Open the Shared Brain page**. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.)
 
 Turning it on connects you to nothing. It only unlocks the view; nothing leaves your machine until you configure a brain and push a domain to it. Once enabled you choose your path:
 
@@ -6877,11 +6921,11 @@ Turning it on connects you to nothing. It only unlocks the view; nothing leaves 
 
 ![The Shared Brain view, enabled but with nothing connected. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The sidebar reads Shared Brain with a beta pill over 'No Shared Brains connected yet.' The main column reads YOUR TEAM'S BRAIN over the title Shared Brain and offers two cards side by side: 'I have an invite token — From my cohort, team, or research group.' with a filled Join button, and 'I'm starting a new Shared Brain — Set one up for my cohort or team.' with an outlined Set up button.](images/curator-shared-brain.png)
 
-*The choice, and nothing else — one press from a domain page's **Shared Brain** tab. This is what it looks like once Shared Brain is enabled and before you have joined or created anything — enabling it connects you to nothing, and the screen shows that by having nothing on it. The two cards sit **side by side** on a wide column and stack on a narrow one (v3.55.0). **Join is the filled button and Set up is outlined**, and that is an argument rather than a ranking: neither commits anything, but a reader holding an invite token is here to paste it, while starting a cohort of your own is a branch you take deliberately. One filled button per card or panel is the app's [button rule](#buttons--what-the-look-tells-you).*
+*The choice, and nothing else — the full Shared Brain page (in Pro, a domain's **Shared Brain** tab → **Open the Shared Brain page**). This is what it looks like once Shared Brain is enabled and before you have joined or created anything — enabling it connects you to nothing, and the screen shows that by having nothing on it. The two cards sit **side by side** on a wide column and stack on a narrow one (v3.55.0). **Join is the filled button and Set up is outlined**, and that is an argument rather than a ranking: neither commits anything, but a reader holding an invite token is here to paste it, while starting a cohort of your own is a branch you take deliberately. One filled button per card or panel is the app's [button rule](#buttons--what-the-look-tells-you).*
 
 > **v3.6.1 — invite tokens are GitHub-only, and a non-GitHub one is now refused at step 1.** Joining a Shared Brain works by accepting an invitation to a GitHub repository and creating a Personal Access Token, so only a GitHub-backed brain can issue an invite. A token describing any other storage backend is rejected on paste, with an explanation — previously it was accepted and you were walked all the way to the final step, **creating a real PAT on github.com along the way**, before saving failed with an internal message that read like the app was broken. (The non-GitHub backends still exist for cohort simulation; they are configured directly, not via an invite.)
 
-Each brain you join or create then appears as a card **in the Shared Brain view**, with **Push contributions** and **Pull updates** buttons and at-a-glance state: how many pages are ready to push, when the collective was last synthesised, any pages skipped after repeated failures (with a one-click **Retry these pages on next push**), and a "read-only member" pill for Pull-only memberships (a PAT with Contents: Read only). An **Advanced** area on each card holds the admin tools — rotate the admin token, run synthesis, revoke a contributor — and **Leave**. An admin token is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin token goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, synthesis or token replace is still running.
+Each brain you join or create then appears on the **Shared Brain tab** of each domain it draws on *(v4.7.0)*: one sentence about where it stands, a **Next steps** checklist while a new brain has steps open (an admin: Send · Invite your group · Run a synthesis · Get updates; a member: Send · Get updates), and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Run synthesis** its price for each pair of conflicting facts. An admin runs synthesis and invites people in Simple too — a permanent **Invite someone** row opens the invite helper (the repository's Collaborators link, **Copy invite token**, and which GitHub token each person needs) at any time, not only on a new brain; rotating the admin token and removing a member are in Pro, and everything they say shows in both layouts. The checklist ticks only from what really happened: **Send your pages** when a push actually sent pages (a push that sent nothing says **Nothing was sent.** or **Nothing new to send.**, never **Sent.**; a domain whose push failed is said in the title, **Nothing was sent: 1 domain failed.** or **Sent, but 1 domain failed.**), **Invite your group** when **Copy invite token** has copied the token, **Get the group’s updates** when a pull brought pages. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. The full Shared Brain page still shows each brain as a card. An admin token is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin token goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, synthesis or token replace is still running.
 
 **When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, press the small **Replace token** button: on a domain you contribute from, it is beside **Check now** in the **Access token** row of the domain's **Shared Brain** section; on the brain's `shared-…` mirror domain (the only card a read-only member with no domain of their own has), beside **Pull updates**; in **Open Shared Brain**, under **Check now** on the brain's card. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin token. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-token).
 
@@ -6904,229 +6948,98 @@ The full setup walkthrough, daily workflow, troubleshooting, and admin operation
 
 ## 16. Settings
 
-**Settings** is the gear icon at the **bottom of the rail**. It has its own list of sections in the panel beside it:
+**Settings is one page with five tabs: General · AI model & keys · Knowledge folder · Agents · Trash. One sentence at the top says how this install stands.**
 
-| Section | What's in it |
-|---|---|
-| **General** | Five blocks: **Software update** (first), **Appearance** (theme / text size / menu bar), **Pro mode** (v4.2.0: the same switch as the rail's, [§7c](#7c-simple-and-pro)), **System check**, **Setup guide** |
-| **Providers & keys** | Four numbered steps: connect a provider, choose what builds your wiki, read what chat starts on, browse the whole catalogue ([§16b](#16b-choosing-your-ai-model)) |
-| **Knowledge base** | Where your `domains/` folder lives; your Obsidian vault folder |
-| **MCP bridge** | Agent harnesses (Next step, **Install for me**, **Test connection**, Details), Skills (download, per-app state), Connection test (**Test connection**, **Test all 24 tools**, default project for writes) and Tool activity |
-| **Health & scan limits** | Cost ceilings and candidate-pair caps for the AI health scans |
-| **Trash** | Deleted domains, projects and handoffs — **Restore** or **Delete forever** ([Trash](#trash), v3.76.0) |
+*Rebuilt in v4.6.0.* Settings used to be a list of six sections in a sidebar, each a stack of
+numbered blocks. It is now one page with **tabs**, the same anatomy as a domain or a project, with a
+**Simple** and a **Pro** layout ([§7c](#7c-simple-and-pro)) over the same data. Nothing you need is
+ever Pro-only: every warning, cost, refusal, confirmation and outcome is on screen in Simple too.
+The few tasks that are Pro's (named below) are each named on Simple's tab with **Turn on Pro ›**.
 
-*Reordered in v3.49.0.* The list used to run General → Providers → MCP bridge → Health → Knowledge
-base, which was the order the sections were built in rather than the order anyone reads them. It is
-now ordered by how often you come back to a section: the app itself, then the AI and the bill, then
-where your wiki lives, then a bridge you set up once per client, then cost ceilings you touch only
-when a scan refuses to run. **Software update** moved with it — it was the third of four blocks
-inside **General** and is now the first thing that section shows, because it is what most people
-open Settings for. Nothing inside any section changed.
+<a id="every-section-is-the-same-shape"></a>
+<a id="the-page-is-four-numbered-steps"></a>
 
-At the bottom of that list you'll see the version — e.g. `The Curator v3.64.0` — next to an
-**Updates** button, which switches to **General** and runs the check. That landing is now at the
-**top** of the section it lands on.
+### The page — one sentence and five tabs
 
-### Every section is the same shape
+**Settings** is the gear icon at the **bottom of the rail** (**⌘,** in the Mac app). The top of the
+page is the same in both layouts:
 
-*New in v3.54.0.* Every section of Settings is now a stack of **blocks**, and
-every block is built the same way:
+- the kicker **Settings** and the title;
+- **one status sentence**, from what the page has read: *"Up to date — v4.6.0. Your wiki builds on
+  Flash Lite 3.5 (Gemini). 2 agents connected on this computer. 3 things in the trash."* A clause the
+  page cannot know yet is left out, never guessed. Other forms: *"Update available — v4.6.1 (you have
+  v4.6.0)."*, *"Restart The Curator to finish the update to v4.6.1."*, *"Add an AI key to build your
+  wiki."*, *"Your wiki builds on ‹fallback› for now — ‹your model› is not answering."*, *"…, 1 needs
+  you."*;
+- **Show setup guide**, which re-opens the first-run checklist ([§5](#5-first-run--the-getting-started-panel));
+- the tabs. **Trash** carries a count when something is in it; **Agents** carries a count when an
+  agent on this computer needs you.
 
-```
-  ①  Agent harnesses                ← bold title (a numeral only when it is a step)
-      Works with any MCP client that … ⓘ    ← one sentence, then the help mark
-      [ Install in your tools ]  [ Run self-test ]   ← the controls
-  ──────────────────────────────────────    ← a hairline, then the next block
-```
+Each tab opens with one sentence and a **How this works** link that opens its explanation in place.
 
-- **The lede is one sentence**, never more than about twenty words. Everything
-  that used to follow it is behind the **ⓘ** — see
-  [How help works in the app](#how-help-works-in-the-app). **Nothing was deleted**:
-  every sentence that left the page is one click away, unchanged.
-- **The blocks are evenly spaced** — 24px, a hairline, 24px — so a section break
-  reads as bigger than a paragraph break. **Providers & keys** got this in
-  v3.53.0, where the gap *between* two blocks had measured **17px** against
-  **14px** *inside* one — three pixels, which is not read as a break at all, and
-  is why that page read, in the maintainer's words, as "a sea of information".
-  v3.54.0 brings the other four sections onto the same rhythm; before it they
-  each spaced themselves by hand.
-- **A number means the blocks are steps.** Only two sections are numbered, and
-  in both the order is an argument rather than decoration:
-
-| Section | Blocks | Numbered? |
+| Tab | Its sentence | Was (before v4.6.0) |
 |---|---|---|
-| **General** | Software update · Appearance · Pro mode · System check · Setup guide | No — none of these comes before another |
-| **Providers & keys** | ① Connect a provider · ② What builds your wiki · ③ Chat · ④ All models | **Yes** — you cannot choose a model before you own a key |
-| **Knowledge base** | Vault folder | No |
-| **MCP bridge** | ① Agent harnesses · ② Default domain for MCP writes | **Yes** — ② answers a question ① has to raise first |
-| **Health & scan limits** | Semantic-duplicate scan limits | No |
-| **Trash** | In the trash | No |
+| **General** | *How The Curator runs on this computer.* | General |
+| **AI model & keys** | *The AI your wiki is built with, and what it costs.* | Providers & keys, and Health & scan limits (now **Spending limits** on this tab) |
+| **Knowledge folder** | *Where every domain lives on this computer.* | Knowledge base |
+| **Agents** | *Whether your agents can reach your knowledge from this computer.* | MCP bridge |
+| **Trash** | *What you deleted, until you restore it or delete it forever.* | Trash |
 
-### The page is four numbered steps
+**There is no sidebar.** The old sidebar's version line and its **Updates** button went with it: the
+version and the update check are on **General**, in the **Software update** row. The page has no
+numbered steps either.
 
-**Settings → Providers & keys** reads top to bottom as a sequence, and the numbers are on the page:
+**The tab is remembered on this computer.** Open Settings from the rail and you land on the tab you
+last used. A button elsewhere in the app that sends you here lands on the tab it is about, with the
+part it means in view:
 
-| | Block | What it is for |
-|---|---|---|
-| **1** | **Connect a provider** | Your keys. The only block that can do anything on a brand-new install. |
-| **2** | **What builds your wiki** | The one model ingest, Wiki Health and Compile all run on — what it costs, where the choice came from, and how to change it. |
-| **3** | **Chat** | A statement and a readout. The chat model is chosen **in the composer**, per message; there is deliberately no second control here. |
-| **4** | **All models** | The whole catalogue, collapsed, with search and filters. Reference — and the place to test an unmeasured model on your own pages. |
-
-**No block is ever hidden.** Before you have connected anything, blocks 2, 3 and 4 each say what they are waiting for rather than disappearing — otherwise the numbered flow would silently lose steps and stop reading as a sequence.
-
-**Each block opens with one sentence, and the rest is behind the ⓘ** — the shape [above](#every-section-is-the-same-shape). The four introductions on this page used to run to about 130 words in total, read before you could touch a single control. The argument behind each — why there is only one build model, what happens to your key, why chat has no second control here — is now one click away.
-
-Three things on this page are deliberately **never** folded, because a warning you have to open something to find is not a warning: the amber banners at the top of the page, the caution about free models, and the rule that a model only leaves the build lane by failing a measurement — never by price.
-
-![Settings → Providers & keys on an install with no key yet. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The Settings sidebar lists General, Providers & keys (selected), Knowledge base, MCP bridge, Health & scan limits and Trash, each with a subtitle, and the version at its foot. The main column reads CONFIGURATION over Providers & keys. Step 1, Connect a provider: 'Start here. One key per provider — connect as many as you like.', then three rows — Gemini (Google), Anthropic and OpenRouter ('One key onto many vendors') — each with a field reading No key, a Not connected pill and a filled Add key button; a note that a local model will connect once there is a base-URL setting; and a padlocked line: keys live in .curator-config.json at 0600 on this machine. Step 2, Your AI model: 'Every AI job runs on this one model…' over a dashed card reading 'Nothing builds your wiki yet. Connect a provider above…', and a closed Used by row (6 jobs). Step 3, Chat, reads 'No models are available to chat yet.'](images/curator-providers-keys.png)
-
-*Steps 1 to 3 on an install with no key yet: every provider reads **No key**, step 2 says plainly that nothing builds your wiki, and step 3 that there is nothing to chat with. Add one key and step 2 fills in with the cheapest model The Curator has measured for that provider. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
-
-### 1 · Connect a provider
-
-Each provider gets one row: a coloured dot, its name and vendor, the key (masked), and a status in plain words — **Connected** or **Not connected**.
-
-To add or change a key:
-
-1. Click **Add key** on a provider that has none, or **Replace key** on one that already does
-2. Paste the key into the field that appears
-3. Click **Save**
-
-Saving a key **connects** that provider. It becomes the one that builds your wiki only if nothing else already does — i.e. on your first key. After that the key is saved and the build lane stays where it is; change it under *What builds your wiki*. (If a provider has no model able to build a wiki at all, it cannot take the lane in any case, and the reason is shown.)
-
-Which buttons a row carries depends on what it has:
-
-| Button | On which row | What it does |
-|---|---|---|
-| **Add key** | A provider with no key | Opens the field to paste one in |
-| **Replace key** | A provider that already has one | Same field, over the existing key |
-| **Disconnect** | A provider that already has one | Removes that key **entirely**. Use it to drop a provider, not to pause one |
-| **Test this key** | **OpenRouter only** | Asks OpenRouter about the credential. Spends nothing |
-
-**What `Test this key` does and does not prove.** It confirms the *key*, not any particular model: The Curator asks for an exact model and never lets OpenRouter substitute one, so an individual model can still be unavailable on a key that passes.
-
-> **The row no longer says `active`.** It used to show one of three words — `active`, `configured` or `not set` — and only one of them was about your key at all. *Active* meant "this provider's model builds your wiki", which is now block 2's whole subject, stated there once with the price and the provenance beside it. A credential row answers one question, so it now gives one answer.
-
-> **Saving a second key no longer moves your build lane.** Previously the last key you saved became the active provider, which quietly changed which model built your wiki and which key was billed. Now the build lane moves in block 2 and nowhere else. The first key you connect still becomes the build lane, because on a fresh install there is nothing to displace.
-
-**A local model** — Ollama, LM Studio, llama.cpp — appears as one sentence at the foot of the block rather than as a permanently disabled row. It will connect there once there is a base-URL setting to point it at. It is not missing from your install; it does not exist yet.
-
-### 2 · Your AI model
-
-Ingest, Wiki Health and Compile **all run on this one model**. They always share one, and there is nothing separate to set for each of them — one model keeps the ingest prompt cache warm and keeps one bill to read.
-
-The block shows:
-
-- **The model, by name**, with its provider and id underneath. Change it from the popup, which lists every model that has been measured for this job, across every provider you have connected.
-- **Three facts**: what it costs per million tokens, what the measurement found (how many pages it plans from a source, and how long a call takes), and who measured it.
-- **Where the choice came from** — one of four sentences, and they are genuinely different states:
-
-| The page says | It means |
+| You press | You land on |
 |---|---|
-| *follows the app default* | Nobody chose it. A Curator update can move you. |
-| *You chose this one* | Your pick, and updates will not move you off it. A **Follow the app default** button undoes it. |
-| *Set by `LLM_MODEL`* | An environment variable outranks anything you click here; a choice will not take effect until it is unset. |
-| *not the one running* | You chose a model and The Curator refused it on read — it may no longer be offered, or may never have been measured for this job — and fell back. Choose again to fix it. |
+| The Mac or Windows update dialog's **Open Settings** | General › Software update |
+| A run line's **Change model**, or Domain › Add's or Chat's "model no longer offered" notice | AI model & keys › Your AI model |
+| A run line's **Add one in AI model & keys** (no key yet) | AI model & keys › Providers |
+| The first-run guide's **Add an AI key → Open Settings** | AI model & keys |
+| Wiki health's **Open scan limits** (a duplicate scan refused for its cost) | AI model & keys › Spending limits |
+| Projects › Starting kit › Documents: *"Add one in Settings"* (a GitHub mirror needs a token) | Knowledge folder › GitHub read-only token |
+| A to-fix line on Projects › Agents: **Open Settings › Agents** | Agents |
 
-- **Cheapest measured** — for the keys you have connected, which measured model costs least, and a **Use it** button when that is not the one you are on. It says *cheapest measured*, never *best* or *recommended*: the first is a fact and the other two would be a guess.
+**What Simple and Pro change.** Simple composes answers; Pro shows the instruments. At the foot of
+each tab in Simple, one quiet line says what Pro adds there, and states any setting of Pro's that is
+not the default (for example *"Duplicate scans stop at 150,000 tokens — your setting."*), followed
+by **Turn on Pro ›**. The Pro-only tasks are: **Test on your pages** and browsing **All models**,
+the per-agent install surface (**Install for me**, **Remove**, **Restore**), changing the
+**Spending limits**, **Tool activity** and **Test all 24 tools**.
 
-**Change…** opens the full list — every model that can build your wiki, cheapest-first within each provider, each carrying its price and what the measurement found.
+### General — updates, appearance, Pro and the system check
 
-> **Choosing a model from another provider switches to that provider**, so the bill moves with it. That is the one consequence worth knowing before you pick across providers.
+*How The Curator runs on this computer.* Five rows, top to bottom; none is a step.
 
-### 3 · Chat
+| | Simple | Pro |
+|---|---|---|
+| **Software update** | A state line with a status chip — *"You’re up to date · running v4.6.0 · checked 2 min ago"*, *"Not checked yet · running v4.6.0"*, *"Update available — v4.6.1 · running v4.6.0"*, *"Restart needed to finish the update to v4.6.1"*, *"Couldn’t check for updates · running v4.6.0"* — and **Check for updates**. Under it, every update box: available, downloading, ready to restart, failed, newer than the published version, wait for a running ingest | + one line, **This install**: *"Mac app · v4.6.0 on disk and running · updates from the releases page"* |
+| **Going back to an earlier version** | The row and its **ⓘ** ([below](#going-back-to-an-earlier-version)) | The same |
+| **Appearance** | One card: **Appearance** (Dark / Light), **Text size**, **Menu bar icon** (**Tray icon** on Windows) and **Pro** | The same |
+| **System check** | **Run system check** and **Verify AI connection** with its price line, its confirm and its result; after a check, one summary line and every check that **failed** or **needs you** | + every check in a table, with its detail |
+| **Setup guide** | **Show setup guide** | The same |
 
-Chat can use **any** model you have connected, including the ones that cannot build a wiki — nothing is at stake in an answer but the cost of that answer. You choose it **per message, in the composer**, next to Send.
+The quiet line in Simple: *"More in Pro: each System check line with its detail, and this install’s
+facts."*
 
-The block is a readout, not a control: which model a new conversation **starts on**, and how many models chat can reach. Starring a model in the composer keeps it at the top of that menu.
+![Settings → General, as it looked before v4.6.0: a sidebar of six sections beside the main column. Software update with Check for updates and 'Going back to an earlier version'; Appearance as a card of Appearance (Dark / Light), Text size and Menu bar; System check with Run system check and Verify AI connection; Setup guide at the foot.](images/curator-settings-general.png)
 
-**"Starts on" holds only until you pick a model in the composer** — the composer remembers your pick on this computer, and every new chat after that starts on it (across conversations and restarts). Since v3.81.2 the block says exactly that, and when a pick is remembered in this browser it shows it underneath, read-only: *"Now: Haiku 4.5 (your pick)"*. A pick no connected provider offers any more is not shown — chat would not use it either, and new chats fall back to the start model.
+*This picture predates v4.6.0: it still shows the sidebar and the section heading where the page
+header and tabs now are. The rows themselves are the same.*
 
-### 4 · All models
+#### Appearance and the setup guide
 
-Collapsed by default, because it answers "show me everything", which most people never ask. Open it and you get the whole catalogue in one table across every connected provider — name, provider and id, input and output price per million tokens, context, and whether it can build a wiki — with:
-
-- **Filters with live counts**: All / Can build / Measured / Free, plus price bands (labelled "Input price per 1M tokens", now including **$1–$3** so nothing between the bands on either side falls through uncounted — **new in v3.72.1**). Each count is worked out by the same filter that draws the rows, so a filter that would empty the list tells you before you click it.
-- **Exact prices, everywhere.** Every price shown in Settings — the catalogue table, a model's own row, the build card — is the exact figure (e.g. **$0.075**, not rounded to $0.08), the same figure Chat shows.
-- **When a price was last checked.** A model's row shows when The Curator last checked its published price and, for a hand-measured OpenRouter model, when its rate was last actually billed and confirmed (*"price checked 25 Sep 2026 · measured 27 Aug 2026"*). If OpenRouter's own catalogue now quotes a different price for a model The Curator lists by hand, the row says so; if the new price is **higher**, every cost estimate for that model uses it, never the older, lower figure.
-- **Search**, by name or id.
-- **A count line** that also states how many ids are hidden and why — OpenRouter publishes `:batch` variants that answer 404 on every call The Curator makes, so they are excluded and the number is named rather than the list quietly being shorter than the vendor's.
-- **Any row's evidence, one click in.** Each row in the table has a small arrow beside the model name. Open it and the measured note — the full one, unshortened — appears in a strip under that row, along with any result from a test you ran yourself. Closed, the row still shows everything a spending decision needs: name, id, price in and out, context, and whether it can build.
-- **Test on my wiki, on the row that says you can't.** A row reading *not measured yet* now carries the button that changes that, right where the refusal is. It was previously only reachable in the per-provider list that has been removed, so the one path from "nobody has measured this" into the build lane had no home. The nine-run measurement is unchanged: it runs The Curator's real ingest prompt against your own pages, writes nothing, and you can stop it at any point — the confirm panel still states the run count, the prompt size, the time range and the cost before anything is spent. It is offered only where it can succeed: a model The Curator has already measured and found unfit stays a dead end, because a button whose only outcome is a refusal is worse than no button.
-- **Worth testing for this job** — a collapsed shortlist of at most five models to *measure*, with the count on its heading so you can see there is something there without opening it. Inside is a small table: the model, what it costs in and out, its context window, one short line saying **why it is on the list**, and a **Test on my wiki** button. Everything the five rows used to repeat — that nobody has measured them, that their context clears what ingest needs — is stated once above the table. It is a filter with a sentence attached, never a ranking; the rows are in the catalogue's own order, and when nothing qualifies it says so.
-- **Model lists** — one row per provider you have connected, saying how many models it contributes and, where the list is fetched rather than hand-measured, when it was last refreshed and how many loaded. Each row carries **one** control, named after its provider: **Refresh OpenRouter model list**, or **Check Gemini model availability** for the providers whose list is hand-measured and has nothing to refresh.
-
-> **Nothing here is hidden from chat.** A model only leaves the build lane by failing a measurement, never by price.
-
-> **There used to be two refresh buttons and a third that went nowhere.** `Refresh catalogue` at the foot of this block and `Refresh model list` on the OpenRouter card were the *same* action under two names, through the same request; `Open Model Lab` was not a destination at all — it expanded some sections and scrolled. And beneath them sat a full second copy of the table above: the same models again, with a second search box, a second sort, and rows whose only "control" was a sentence telling you the control was somewhere else. That copy is gone. **One list, not one list per provider** — which is what this guide has said all along.
-
-You'll also see nothing at all for **OpenAI** — it was removed rather than shipped as a disabled row promising a feature that does not exist. The providers The Curator can call today are **Gemini**, **Anthropic** and **OpenRouter** — all three can build your wiki, and [§16b](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) explains what makes OpenRouter different from the other two.
-
-> Keys are stored in `.curator-config.json` on this machine, with permissions locked to `0600`. Never committed, never sent anywhere except the provider you call. If you also have keys in `.env`, the Settings values take priority.
->
-> **That file lives in a different place in each install** — in the Mac app it is under `~/Library/Application Support/The Curator/`, in the browser install it is in your install folder. So the two do **not** share keys: if you move from one to the other, you paste your key again once. That is deliberate, and the reasoning is in [§3b](#moving-an-existing-wiki-into-the-app).
-
-### If a model gets retired underneath you
-
-AI providers retire models. When the model The Curator normally uses disappears, the app doesn't break — it automatically falls back to the next model on a short list, and everything (ingest, chat, Health, sync) keeps working.
-
-**You are told about it.** An amber **"Using fallback model"** banner appears at the top of **Settings → Providers & keys**, above the provider rows and never behind a disclosure — a fallback silently changes what you are billed, so it is deliberately unmissable. It names the model that is unavailable and the one actually running.
-
-The banner usually carries a second line:
-
-> 💰 This model costs more than your usual one — every ingest, compile and chat is billed at the higher rate until the default is restored.
-
-Take it seriously: on Gemini, **every** model the app can fall back to is more expensive than the default — Flash 3.7 and Flash 3.6 cost $0.75 / $3.75 per 1M tokens until 31 Dec 2026 and $1.50 / $7.50 after, against Flash Lite 3.5's $0.30 / $2.50 — and a big ingest is where that shows up on your bill. While a fallback is answering, the build model card, the run line and the batch estimate all name and price the model that is **actually answering**, and the card says which model did not answer. On Anthropic the same is true if you were on the default `claude-haiku-4-5`; if you had *pinned* a pricier model ([§16b](#16b-choosing-your-ai-model)) the fallback can land you on something genuinely cheaper, in which case no cost line appears at all. The line compares what you asked for against what is actually running, so it is right either way.
-
-**The fallback list is fixed and does not follow your pick.** It is a short per-provider list chosen for the app, not a search for the nearest match to your model. So if the model you pinned disappears, you land on that provider's fallback list rather than on something similar to your choice — one more reason the banner names both ids.
-
-You may instead see a softer note:
-
-> ℹ️ Pricing for this model may differ from your usual one — check your provider's pricing page before a large ingest.
-
-That means the app doesn't have a published price for the model it landed on and won't guess. Check your provider's pricing page if you're about to ingest something large.
-
-What to do, either way: update the app (see *Version and updates* below). New releases pin a current model, and the fallback clears on the first successful call. If you'd rather not ingest anything large until then, that's a reasonable call — chat and Health are cheap enough to ignore ([§19](#19-api-keys-cost--free-tier) has the numbers).
-
-Full detail: [model-lifecycle.md](model-lifecycle.md).
-
-### When the build model is no longer offered at all
-
-A fallback is what happens *after* a call fails. Separately, The Curator can now find out **in advance** that the model building your wiki is no longer on its provider's list — either because you pressed **Check &lt;provider&gt; model availability** in *Model lists*, or because a catalogue refresh came back without it.
-
-When that is established, three places say so, and they all point at the same single control:
-
-- **Settings → Providers & keys** shows an amber banner at the top of *What builds your wiki*, naming the model and the provider, with a **Pick another build model** button that opens the list below it.
-- **The chat composer** shows one line above the box you type in. Chat resolves the same model when you have not picked one, so the notice appears there too — and it is a notice rather than a block: chat still answers, and every answer names the model that actually ran.
-- **Ingest** stops showing the ordinary red "Ingest failed" wall for this one case. It shows a headed block — *The build model is gone* — with the provider's own sentence, a line saying that retrying will fail the same way, and a button straight to Settings. A batch item that fails this way shows the same thing on its row.
-
-> **"We don't know" is not "it's gone."** If the check has never run, or the request could not be made, nothing appears anywhere. Sending you off to change a model that is perfectly fine, because a list endpoint did not answer, would be worse than saying nothing — so silence here means *unknown or fine*, never *we decided not to mention it*.
-
-Ingest, Wiki Health and Compile all run on the one model, so there is one fix for all three: pick another in block 2.
-
-### Appearance and the setup guide
-
-**Settings → General** is four blocks, in this order. None of them is numbered
-— they are four separate things, not four steps.
-
-![Settings → General. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The Settings sidebar lists the six sections with General selected. The main column reads CONFIGURATION over General with an info mark. Software update: 'Installs the published version over this copy.' with an info mark, 'Going back to an earlier version' with its own, and a Check for updates button. Appearance: 'Theme, text size and the menu bar icon. Saved in this browser.' over a card with an Appearance switch (Dark / Light, Light selected), Text size (Compact / Default / Large / Largest, Default selected) and Menu bar — 'Show the menu bar icon' switched off, a greyed 'Hide the Dock icon while it is showing' box and 'No menu bar icon…'. System check: Run system check and a violet-tinted Verify AI connection. Setup guide begins at the foot.](images/curator-settings-general.png)
-
-*General, top to bottom: one sentence per block, each with its **ⓘ** beside it, instead of the four paragraphs that used to sit here. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
-
-| Block | What it is |
-|---|---|
-| **1. Software update** | Checks for, and installs, a newer version — [below](#version-and-updates). It leads the section because it is what most people open Settings for |
-| **2. Appearance** | Theme, text size and the menu bar icon: how the app presents itself **on this machine**. All three are instant, reversible, and saved in this browser |
-| **3. System check** | Is the app itself set up correctly — [below](#system-check) |
-| **4. Setup guide** | Re-opens the first-run checklist from [§5](#5-first-run--the-getting-started-panel). That panel shows on its own until setup is finished, whether or not you have dismissed it before; dismissing it is never permanent, and this button is the one place it can be found again after |
-
-**The three Appearance rows sit in one card**, separated by hairlines, because
-they belong to each other and the blocks around them do not:
+The **Appearance** card holds four rows, separated by hairlines, because they belong to each other:
+they change how the app presents itself **on this computer**, and none of them spends money or
+writes to your wiki.
 
 - **Appearance** — a **Dark** / **Light** pair. The same switch is the ☀/☾ button in the rail footer; either one works and they stay in step.
-- **Text size** — four steps from compact to largest. It applies across the whole app and is remembered in this browser. Why it is a *density* trade rather than a zoom — icons, controls and the layout keep their size — is under the block's **ⓘ**.
-- **Menu bar** — a **switch** (*Show the menu bar icon*) with a dependent **checkbox** underneath (*Hide the Dock icon while it is showing*). It puts a small icon in the macOS menu bar showing what your agents have just saved. **Off by default**, and it applies to the Mac app only — a browser install has no menu bar presence, and the row says so rather than hiding itself. Everything it does, and the three ways a new menu bar icon can silently fail to appear, is [§6b](#6b-the-menu-bar-icon-mac-app).
+- **Text size** — four steps from compact to largest. It applies across the whole app and is remembered in this browser. Why it is a *density* trade rather than a zoom — icons, controls and the layout keep their size — is under the **ⓘ**.
+- **Menu bar icon** — one switch, *Show the menu bar icon*. It puts a small icon in the macOS menu bar showing what your agents have just saved. While it is on, a checkbox appears under it: *Hide the Dock icon while it is showing*. **Off by default**, and it applies to the Mac app only — a browser install has no menu bar presence, and the row says so rather than hiding itself. In the Windows app the row is **Tray icon** (*Show the tray icon*). Everything it does, and the three ways a new menu bar icon can silently fail to appear, is [§6b](#6b-the-menu-bar-icon-mac-app).
+- **Pro** — *"Shows full tables, more tabs and every figure on every page. Saved on this computer."* The same switch as the **Pro** item in the rail ([§7c](#7c-simple-and-pro)); either one works and they stay in step.
 
 > **The menu bar failure note is never folded.** Turn the icon on and a short
 > note appears under the row naming the three ways it can silently not show up
@@ -7136,63 +7049,60 @@ they belong to each other and the blocks around them do not:
 > to tell which, so it names all three. That note stays in the open while the
 > icon is on: it is a failure mode, and failure modes do not go behind a click.
 
-> **Text size now reaches the controls too.** Buttons, text boxes and dropdowns are the one place a browser does *not* pass your font settings down on its own — left alone, they fall back to the browser's built-in face at a fixed size. Until now a handful of them did exactly that, so a few labels sat in a different typeface from every word around them and ignored this setting entirely. They now take the app's own typeface and follow the scale like everything else. Control heights and icons still deliberately stay put, so nothing grows into anything else.
+**Setup guide** — **Show setup guide**, here and in the page header, re-opens the first-run
+checklist from [§5](#5-first-run--the-getting-started-panel). That panel shows on its own until
+setup is finished, whether or not you have dismissed it before; dismissing it is never permanent,
+and these two buttons are where it can be found again after.
 
-> **Secondary text is easier to read, in both themes (v3.25.0).** Body text is now a little lighter on dark and a little darker on light, and the small labels above section titles sit one clear step below it instead of level with it.
->
-> This was a real repair rather than a repaint. The app has four levels of text — the brightest for headings, then body, then labels, then the faintest — and two of the lower three had drifted so close together that they read as one. Where an earlier release patched that over by promoting individual labels to the level above, this one moved the levels themselves. The patch was then removed, so those labels are back where they belong and the ladder has three usable rungs again instead of two.
->
-> **The brightest level was deliberately not touched.** It is already a soft white rather than a pure one, which is what keeps a dark screen comfortable to read for a long stretch. Nothing moved and nothing was restyled; the same words are simply easier to tell apart.
+> **If you have Reduce Motion switched on** (macOS **System Settings → Accessibility → Display →
+> Reduce Motion**, or the equivalent on Windows/Linux), The Curator respects it. Movement is removed
+> and the shade change on a press stays, so every control still confirms your press — you just
+> don't see it move. The one thing that keeps turning is the **ingest progress ring**: it is the
+> only sign the app is still working during a paid write that can run for minutes, and a still
+> screen would be indistinguishable from a crash.
 
-> **Controls now answer a click (v3.27.0).** Buttons, rail icons, list rows and dropdown triggers visibly react the instant you press them — they shift very slightly and change shade — and let go when you release. Previously most of the app did nothing at all on press, so on a slow action there was no way to tell a click had landed until the result arrived. This is feedback only; nothing about what the controls *do* has changed.
->
-> **If you have Reduce Motion switched on** (macOS **System Settings → Accessibility → Display → Reduce Motion**, or the equivalent on Windows/Linux), The Curator respects it. Movement is removed and the shade change stays, so every control still confirms your press — you just don't see it move. Panels appear without sliding in.
->
-> Two things deliberately keep going under Reduce Motion, and both are informational rather than decorative:
->
-> | Still animates | Why |
-> |---|---|
-> | The **ingest progress ring** | It is the only sign the app is still working during a paid write that can run for minutes. Removing it would leave a still screen you cannot distinguish from a crash. |
-> | The **accent bar** marking your place in the Settings and Chat lists | It is a position marker, not an animation. Only the sliding is removed; the bar itself stays exactly where it is. |
+#### System check
 
-### System check
+**Settings › General › System check** confirms the **app itself** is set up correctly. It's the fastest way to answer "is everything working?" — and, when something fails, whether the problem is your setup or your AI provider. Its lede says the three things you weigh before pressing it: *"Confirms the app is set up. Free, instant, never reads your wiki."*
 
-**Settings → General → System check** confirms the **app itself** is set up correctly. It's the fastest way to answer "is everything working?" — and, when something fails, whether the problem is your setup or your AI provider. Its lede says the three things you weigh before pressing it: what it looks at, that it is free, and that it never opens a wiki page.
+- **Run system check** (free, instant) checks a short list of things locally — no network call, no cost, and it never touches your wiki content: your installed version; **which install you are running** and how updates reach it; whether an AI key is configured; that your knowledge folder is writable; that your credential files are locked down (`0600`); whether your two settings files can be read (v4.1.2; it only reads them); whether `git` is available; your sync status; and your application log file. A one-line summary says how many passed and when it ran. **In Simple** you then see only the checks that **failed** or **need you**, each with its chip and its detail — nothing that needs you is ever left out. **In Pro** a table lists every check with its result (*Ready*, *Needs you*, *Failed*, or *—* for a reading such as the installed version, which is not a verdict) and its detail.
 
-- **Run system check** (free, instant) checks a short list of things locally — no network call, no cost, and it never touches your wiki content: your installed version; **which install you are running** and how updates reach it; whether an AI key is configured; that your knowledge folder is writable; that your credential files are locked down (`0600`); whether your two settings files can be read (v4.1.2; it only reads them); whether `git` is available; your sync status; and your application log file. Each row shows OK, needs attention, failed, or info, with a one-line summary above them.
-
-> The **Install mode** row is the quickest way to answer *"am I in the Mac app or the browser install?"*. It reads either **Source install (git checkout)** — *"Updates in place from GitHub"* — or **Packaged app** — *"Updates are installed by replacing the app, not from Settings"*. It is an information row, never a failure: neither install is wrong.
+> The **Install mode** row (Pro's table) is the quickest way to answer *"am I in the Mac app or the browser install?"*. It reads either **Source install (git checkout)** — *"Updates in place from GitHub"* — or **Packaged app** — *"Updates are installed by replacing the app, not from Settings"*. It is a reading, never a failure: neither install is wrong. Pro's **This install** line under Software update says the same in one line.
 >
 > One gap worth knowing about: in the Mac app the **Git** row reports *"Not required by this build"* and does not warn you if `git` is missing — but **Personal Sync still needs `git`**. If Sync fails in the app on a machine that has never had developer tools installed, that is the first thing to check. See [§18](#18-troubleshooting).
-- **Verify AI connection · $0.0001** makes one tiny request to your provider. It asks first — *"This makes one real API call to your active provider to confirm it responds. Estimated cost: $0.0001. Nothing else is read or written."* — and you click **Confirm — run it** or **Cancel**. On success it reports the provider, model, and response time; on failure, the exact error, so you can tell a bad key apart from a provider outage (e.g. an HTTP 503) in one click.
+- **Verify AI connection** makes one tiny request to your provider; its price is on the line under the button. It asks first — *"This makes one real API call to your active provider to confirm it responds. Estimated cost: $0.0001. Nothing else is read or written."* — and you click **Confirm — run it** or **Cancel**. On success it reports the provider, model, and response time; on failure, the exact error, so you can tell a bad key apart from a provider outage (e.g. an HTTP 503) in one click. The confirm and the result are the same in Simple and Pro.
 
 > **System check** verifies the *app and your setup*. It's different from a domain's **Wiki health** panel ([§17](#17-wiki-health)), which scans your wiki *content* for broken links and duplicates. Rule of thumb: System check = is the app working? · Wiki health = is my wiki clean? Full details: [system-check.md](system-check.md).
 
-### Version and updates
+#### Version and updates
 
-The version is shown at the bottom of the Settings section list, e.g. `The Curator v3.64.0`. Next to it, **Updates** takes you to the update controls: it switches to **General**, where **Software update** is the first block on the page (*it was the third until v3.49.0*), and runs the check.
+The version you are running is on **General**, in the **Software update** row's state line
+(*"running v4.6.0"*), and in the page's status sentence. **Check for updates** beside it asks GitHub
+for the newest release; the row then says what it found, and the box under it offers what to do.
+The old sidebar's **Updates** button went with the sidebar in v4.6.0; the Mac and Windows update
+dialogs' **Open Settings** lands here, with this row in view.
 
 **How you update depends on which install you have**, and it is the second of the four
-real differences between them. If you are not sure which you are running,
-**Settings → General → Run system check** tells you in one line — the **Install mode**
-row reads either *"Source install (git checkout)"* or *"Packaged app"*, and says how
-updates reach that install.
+real differences between them. If you are not sure which you are running, the **Software
+update** row's one-sentence lede already differs per install, and with Pro on its **This install**
+line names it (*Source install*, *Mac app*, *Windows app*) and how updates reach it; the **Install
+mode** row of Pro's System check table says the same.
 
-#### The browser install — updates are applied in place
+##### The browser install — updates are applied in place
 
 > **Updates are checked *and applied* right here.** (An earlier version of this guide said applying an update still required `/old`. That was written before the v3.9.0 cutover and is wrong.)
 >
-> **To install an update on macOS:** **Settings → General → Check for updates**. If one is available, an install button appears and a confirmation dialog names the versions — *"The Curator will replace its own program files with the published version, reinstall dependencies and restart. Your knowledge base, API keys and sync settings are untouched. Don't quit until it finishes."* Confirm with **Install and restart**; the browser reloads on its own when the new server comes up.
+> **To install an update on macOS:** **Settings › General › Check for updates**. If one is available, an install button appears and a confirmation dialog names the versions — *"The Curator will replace its own program files with the published version, reinstall dependencies and restart. Your knowledge base, API keys and sync settings are untouched. Don't quit until it finishes."* Confirm with **Install and restart**; the browser reloads on its own when the new server comes up.
 >
 > **If your local build is *newer* than the published one** — which happens if you're working on the code — no install button is offered at all. That is deliberate: applying the update would run `git reset --hard origin/main` and throw your newer commit away.
 >
 > **This is not macOS-only.** The update runs `git` and `npm`, both of which work everywhere; the one macOS-specific step — rebuilding the Dock launcher — is skipped harmlessly on other platforms. If you prefer the terminal, or the button reports an error you want to see in full: `cd ~/the-curator && git pull && npm install`, then restart the server.
 >
-> If the version badge shows **restart** next to it, files were updated but the running process hasn't been relaunched yet. Quit The Curator (right-click the Dock icon → **Quit**) and start it again.
+> If the Software update row says *"Restart needed to finish the update to v…"*, files were updated but the running process hasn't been relaunched yet. Quit The Curator (right-click the Dock icon → **Quit**) and start it again.
 
-#### The Windows app — it updates itself
+##### The Windows app — it updates itself
 
-The same screens as the Mac app below, from **Settings → General → Software update → Check for updates** or **Help → Check for Updates…**. What happens underneath is Windows' own:
+The same screens as the Mac app below, from **Settings › General › Software update › Check for updates** or **Help → Check for Updates…**. What happens underneath is Windows' own:
 
 | Step | What happens |
 |---|---|
@@ -7205,7 +7115,7 @@ The same screens as the Mac app below, from **Settings → General → Software 
 
 Every message is listed in [errors.md → Updating the Windows app](errors.md#updating-the-windows-app). The details, including what has not yet been measured on a real PC, are in [windows-app.md § Updating](windows-app.md#updating).
 
-#### The Mac app — it updates itself
+##### The Mac app — it updates itself
 
 **You do not download it again.** That is a first install only.
 
@@ -7296,7 +7206,7 @@ macOS shows one notification when the app restarts.
 
 That window is a display and nothing else: it has no buttons, and **closing it does not
 cancel the update** (there is no cancel anywhere — see above). If you would rather watch
-it in the app, open Settings ▸ General mid-download and the full ring is already there,
+it in the app, open Settings › General mid-download and the full ring is already there,
 because both screens read the same job. If something fails, the window closes and a
 dialog gives the same named reason the panel would.
 
@@ -7349,132 +7259,221 @@ land.
 of running a git command — see [mac-app.md § Going back to an earlier
 version](mac-app.md#going-back-to-an-earlier-version).
 
-### MCP bridge — connect a client
+### AI model & keys — your keys, your model, what it costs
 
-**Settings → MCP bridge** (since v3.90.0) is an overview and four numbered sections — **① Agent
-harnesses**, **② Skills**, **③ Connection test**, **④ Tool activity** — described in full in
-[§13 → Connecting your tools](#connecting-your-tools-install-for-me-v3850). The ⓘ beside ① says it
-works with Claude Desktop, Claude Code, Cursor and Antigravity (any program that runs local MCP
-servers), and that ChatGPT's web app cannot connect because it cannot run a local server — the limit
-is the transport, not the vendor. My Curator is a separate program your agent harness starts on demand, so
-The Curator itself need not be running.
+*The AI your wiki is built with, and what it costs.* Every banner comes first, in both layouts: a
+**fallback** model answering in place of yours, a model **no longer offered**, a **key error**, and
+a note while an ingest, compile or agent write is running (keys and the model cannot change
+mid-call). Then:
 
-| Section | What it is |
+| | Simple | Pro |
+|---|---|---|
+| **Providers** | One row per provider: its name and a short line (*"Google’s Gemini models · one key"*), a chip **Ready** or **Not connected**, the key's last four characters (*"Key ····a91F · saved on this computer"*) and **one** button, **Add key** or **Replace key**. The lock line: keys stay in a file only you can read on this computer, and go only to the provider you call | Each provider as a full row with its key field, **Connected** / **Not connected**, **Disconnect** and, on OpenRouter, **Test this key**; the local-model footnote; a figure strip above the page (Providers · Your model · Rate · Models · Lists checked · Scan ceiling) |
+| **Your AI model** | The picker, with the provider and **what a typical article costs** on its line (*"Gemini · about $0.04–$0.07 for a typical article"*), the sentence that says where the choice came from, **Follow the app default**, **Cheapest measured** or **Recommended for ingest** with **Use it**, and a refused pick | + the model's id, its price per million tokens in and out, when that price was checked, a live price that differs, what the measurement found, **Change…** (every model that can build your wiki) and **Used by** (the jobs that run on it), open |
+| **Chat** | One row: *"Answers on Haiku 4.5"* · *"about $0.003–$0.026 an answer"* · whether the composer remembers a pick | The Chat block: which model a new conversation starts on, how many models chat can reach, the remembered pick, and the same range |
+| **Test on your pages** | Only while a test is running: its cost confirm, progress, **Stop**, result and error | Started from **All models** |
+| **All models** | — | The whole catalogue: **Every model, all providers**, with search, filters, Model lists and Worth testing |
+| **Spending limits** | One sentence with both limits (*"Duplicate scans stop at 200,000 tokens (the default). They send at most 500 pairs to the model (the default)."*), the rule that a scan over its limit never starts, and **Turn on Pro ›**, which lands on the inputs | The two inputs and **Save scan limits** |
+
+The quiet line in Simple: *"More in Pro: every model from every provider with prices, Test on your
+pages, which jobs use your model, model lists, and the spending limits for duplicate scans."* — and,
+when a limit is not the default, *"Duplicate scans stop at 150,000 tokens — your setting."*
+
+![Settings → Providers & keys on an install with no key yet, as it looked before v4.6.0: a sidebar of six sections; step 1, Connect a provider, with three rows — Gemini (Google), Anthropic and OpenRouter — each reading No key and Not connected with a filled Add key button, and a padlocked line about where keys live; step 2, Your AI model, reading 'Nothing builds your wiki yet. Connect a provider above…'; step 3, Chat, reading 'No models are available to chat yet.'](images/curator-providers-keys.png)
+
+*This picture predates v4.6.0: it shows the sidebar and the numbered steps the tab replaced. What it
+says is still what an install with no key says.*
+
+<a id="1--connect-a-provider"></a>
+
+#### Providers — your keys
+
+To add or change a key:
+
+1. Press **Add key** on a provider that has none, or **Replace key** on one that already does
+2. Paste the key into the field that appears
+3. Press **Save**
+
+In Simple the row opens in place into the full key row while you work on it, with **Save**,
+**Cancel**, **Disconnect** and every outcome; **Cancel**, **Save** and **Disconnect** close it back
+to its one-line row. So every key task finishes in Simple.
+
+Saving a key **connects** that provider. It becomes the one that builds your wiki only if nothing else already does — i.e. on your first key. After that the key is saved and your model stays where it is; change it under **Your AI model**. (If a provider has no model able to build a wiki at all, it cannot take that place in any case, and the reason is shown.)
+
+| Button | On which row | What it does |
+|---|---|---|
+| **Add key** | A provider with no key | Opens the field to paste one in |
+| **Replace key** | A provider that already has one | Same field, over the existing key |
+| **Disconnect** | A provider that already has one | Removes that key **entirely**. Use it to drop a provider, not to pause one |
+| **Test this key** | **OpenRouter only** | Asks OpenRouter about the credential. Spends nothing |
+
+**What `Test this key` does and does not prove.** It confirms the *key*, not any particular model: The Curator asks for an exact model and never lets OpenRouter substitute one, so an individual model can still be unavailable on a key that passes.
+
+> **Saving a second key does not move your model.** The first key you connect becomes the one that builds your wiki, because on a fresh install there is nothing to displace. After that, your model moves under **Your AI model** and nowhere else.
+
+**A local model** — Ollama, LM Studio, llama.cpp — appears in Pro as one sentence at the foot of the providers rather than as a permanently disabled row. It will connect there once there is a base-URL setting to point it at. It does not exist yet, which is why Simple does not mention it.
+
+> Keys are stored in `.curator-config.json` on this machine, with permissions locked to `0600`. Never committed, never sent anywhere except the provider you call. If you also have keys in `.env`, the Settings values take priority.
+>
+> **That file lives in a different place in each install** — in the Mac app it is under `~/Library/Application Support/The Curator/`, in the browser install it is in your install folder. So the two do **not** share keys: if you move from one to the other, you paste your key again once. That is deliberate, and the reasoning is in [§3b](#moving-an-existing-wiki-into-the-app).
+
+The providers The Curator can call today are **Gemini**, **Anthropic** and **OpenRouter** — all three can build your wiki, and [§16b](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) explains what makes OpenRouter different from the other two. There is no **OpenAI** row: it was removed rather than shipped as a disabled row promising a feature that does not exist.
+
+<a id="2--your-ai-model"></a>
+
+#### Your AI model
+
+Ingest, Wiki Health and Compile **all run on this one model**. There is nothing separate to set for each of them — one model keeps the ingest prompt cache warm and keeps one bill to read.
+
+- **The model, by name**, in a picker that lists every model that has been measured for this job, across every provider you have connected.
+- **What it costs, in Simple, is a range for a typical article** — *"about $0.04–$0.07 for a typical article"* — the same figure, from the same estimate, that a domain's **Add** tab shows before you add anything. A per-million-token rate is not shown in Simple: on a model whose price rises past a size of call, a single rate is not its price. Pro adds the rates, when the price was last checked, and a live price that differs. With no domain yet the line says the price appears once you have one; if the estimate cannot be worked out, it says so rather than leaving a blank.
+- **Where the choice came from** — one of four sentences, and they are genuinely different states:
+
+| The page says | It means |
 |---|---|
-| **① Agent harnesses** | **Check again**; a **Next step** card only when something needs doing (**Install for me**, **Copy the setup text**); one row per agent harness: one sentence, at most one button, and a **Details** fold |
-| **② Skills** | One row per skill, **Download ‹skill›.zip**, and each agent harness's copy: *up to date*, *out of date* or *not installed* |
-| **③ Connection test** | **Test connection** (starts My Curator the way your agent harnesses do), **Test all 24 tools**, one result line, **Details**, **Default domain for writes** |
-| **④ Tool activity** | The last time an agent harness started My Curator, the five busiest tools this week, and **All 24 tools** with one plain line each |
+| *follows the app default* | Nobody chose it. A Curator update can move you. |
+| *You chose this one* | Your pick, and updates will not move you off it. A **Follow the app default** button undoes it. |
+| *Set by `LLM_MODEL`* | An environment variable outranks anything you click here; a choice will not take effect until it is unset. |
+| *not the one running* | You chose a model and The Curator refused it on read — it may no longer be offered, or may never have been measured for this job — and fell back. Choose again to fix it. |
 
-Never folded: the result of what you just pressed, and anything that needs you (it is in the Next
-step card). Before v3.90.0 the page also had *Across projects* (handoffs per project); handoffs are
-project memory and the **Context** page shows them.
+- **Cheapest measured** — for the keys you have connected, which measured model costs least, and a **Use it** button when that is not the one you are on. It says *cheapest measured*, never *best*: the first is a fact and the second would be a guess. Where The Curator has measured a model as the one to use for ingest, a **Recommended for ingest** line says why, with its own **Use it**.
+- **A pick that is refused** says why, directly under the model, in both layouts.
 
-Full walkthrough: [mcp-user-guide.md](mcp-user-guide.md).
+In Pro, **Change…** opens the full list — every model that can build your wiki, cheapest-first within each provider, each carrying its price and what the measurement found — and **Used by** lists the jobs that run on this model.
 
-### Default domain for MCP writes
+> **Choosing a model from another provider switches to that provider**, so the bill moves with it. That is the one consequence worth knowing before you pick across providers.
 
-In ③ Connection test, the **Default domain for writes** fold. When you talk to Claude Desktop via My
-Curator and say *"save this to my wiki"* without naming a domain, Claude needs to know which one to
-use: *"When an agent harness says "save this to my wiki" without naming a domain, it goes to:"* — pick a
-domain, or leave it on **Ask every time**, which makes the agent harness name the domain.
+<a id="3--chat"></a>
 
-> Multi-domain users: **Ask every time** is the safer default — a mis-aimed compile writes its pages into the wrong wiki, and nothing about that is obvious afterwards. Single-domain users can set the default for smoother conversation flow.
+#### Chat — what an answer costs
 
-### The tool map — what your agents used
+Chat can use **any** model you have connected, including the ones that cannot build a wiki — nothing is at stake in an answer but the cost of that answer. You choose it **per message, in the composer**, next to Send.
 
-Section ④, *Tool activity*. Where ①–③ are about *connecting* your agent harnesses, this one is about
-what has actually happened since — every tool call any client has made,
-one small local log.
+Simple shows one row: the model the next answer runs on and what a typical answer costs — the same
+range as Chat's own quiet line ([§9](#9-chat-with-your-brain)) — and either *"the same model unless
+you pick another in Chat"* or *"your pick in Chat: Haiku 4.5"*. Pro shows the Chat block: which model
+a new conversation **starts on**, how many models chat can reach, and the remembered pick.
 
-**Privacy first, because that is the question a log like this raises before anything else does:**
-it is kept on this machine, never synced, never uploaded. Each line records the tool's name, the
-domain it touched, whether the call succeeded, and how long it took — **never what you asked,
-and never what came back.** See [mcp-user-guide.md](mcp-user-guide.md) for exactly where the
-file lives and how it rotates.
+**"Starts on" holds only until you pick a model in the composer** — the composer remembers your pick on this computer, and every new chat after that starts on it (across conversations and restarts). A pick no connected provider offers any more is not shown — chat would not use it either, and new chats fall back to the start model.
 
-The block reads as two groups, **read** and **write**, one tile per tool: its name, a one-line
-purpose, and a freshness dot + word on
-[the same scale as everywhere else in the app](#the-freshness-dot-one-scale-everywhere) — live,
-recent, today, week, dormant — computed from that tool's own last call. A **writes** chip marks
-the seven tools that can change something on disk; the other seventeen carry no chip, because a
-flag on every tile would say nothing. A tool nobody has called yet gets the dashed *unknown* ring
-and reads **"not used since this log began · `<age>`"** — deliberately never *"never"*: the log
-itself has a start date (it rotates once it passes 1 MB, keeping one previous file), so a silent
-tool might simply predate the log rather than have gone genuinely unused.
+<a id="4--all-models"></a>
 
-Above the tiles, two readings speak to your agent's own discipline rather than to the bridge
-itself: **"Last session start: `<age>` ago"** — the last time a client opened with
-`get_project_context` or `get_working_state`, i.e. whether a session actually resumed from where
-things stood rather than starting cold — and **"Last save: `<age>` ago"** — the last
-`save_working_state` call, i.e. whether the most recent session wrote a handoff before it
-stopped. Neither line is a verdict; they are the same two questions the
-[Curator Continuity skill](mcp-user-guide.md#the-curator-continuity-claude-skill--session-handoff-v3170)
-already asks an agent to hold itself to.
+#### All models (Pro)
 
-If no bridge has ever written to the log, the block says so plainly: *"No calls recorded yet.
-The map fills as your agents use the bridge."*
+*Pro only.* Simple's quiet line names it. A fold, **Every model, all providers**, because it answers "show me everything", which most people never ask. Open it and you get the whole catalogue in one table across every connected provider — name, provider and id, input and output price per million tokens, context, and whether it can build a wiki — with:
 
-**Busiest tools.** Above the tiles, up to eight tools your agents called most, each a depth bar
-scaled to the busiest one — and named as such: a row reads *"8 calls · bar scaled to
-get_project_context's 151"*, never "8 of 151 calls", which read as a share of that tool's own
-calls. The window is the one the log really covers (since v3.76.0): **"Busiest · last 7 days"**
-when the log is older than a week, and **"Busiest · last 5 days"** with the note *"Counted over the
-last 5 days — the log begins 20 Sep"* when it is younger — the same words Agent connections uses.
-Each tile's *"N uses · 7 days"* follows the same rule (*"· 5 days"*), and the tools nobody called are
-*"not called by an agent in the last 5 days"*, never "this week".
+- **Filters with live counts**: All / Can build / Measured / Free, plus price bands (labelled "Input price per 1M tokens", now including **$1–$3** so nothing between the bands on either side falls through uncounted — **new in v3.72.1**). Each count is worked out by the same filter that draws the rows, so a filter that would empty the list tells you before you click it.
+- **Exact prices, everywhere.** Every per-million price shown in Settings (Pro) — the catalogue table, a model's own row, the model card — is the exact figure (e.g. **$0.075**, not rounded to $0.08), the same figure Chat shows.
+- **When a price was last checked.** A model's row shows when The Curator last checked its published price and, for a hand-measured OpenRouter model, when its rate was last actually billed and confirmed (*"price checked 25 Sep 2026 · measured 27 Aug 2026"*). If OpenRouter's own catalogue now quotes a different price for a model The Curator lists by hand, the row says so; if the new price is **higher**, every cost estimate for that model uses it, never the older, lower figure.
+- **Search**, by name or id.
+- **A count line** that also states how many ids are hidden and why — OpenRouter publishes `:batch` variants that answer 404 on every call The Curator makes, so they are excluded and the number is named rather than the list quietly being shorter than the vendor's.
+- **Any row's evidence, one click in.** Each row in the table has a small arrow beside the model name. Open it and the measured note — the full one, unshortened — appears in a strip under that row, along with any result from a test you ran yourself. Closed, the row still shows everything a spending decision needs: name, id, price in and out, context, and whether it can build.
+- **Test on my wiki, on the row that says you can't.** A row reading *not measured yet* now carries the button that changes that, right where the refusal is. It was previously only reachable in the per-provider list that has been removed, so the one path from "nobody has measured this" into the build lane had no home. The nine-run measurement is unchanged: it runs The Curator's real ingest prompt against your own pages, writes nothing, and you can stop it at any point — the confirm panel still states the run count, the prompt size, the time range and the cost before anything is spent. It is offered only where it can succeed: a model The Curator has already measured and found unfit stays a dead end, because a button whose only outcome is a refusal is worse than no button.
+- **Worth testing for this job** — a collapsed shortlist of at most five models to *measure*, with the count on its heading so you can see there is something there without opening it. Inside is a small table: the model, what it costs in and out, its context window, one short line saying **why it is on the list**, and a **Test on my wiki** button. Everything the five rows used to repeat — that nobody has measured them, that their context clears what ingest needs — is stated once above the table. It is a filter with a sentence attached, never a ranking; the rows are in the catalogue's own order, and when nothing qualifies it says so.
+- **Model lists** — one row per provider you have connected, saying how many models it contributes and, where the list is fetched rather than hand-measured, when it was last refreshed and how many loaded. Each row carries **one** control, named after its provider: **Refresh OpenRouter model list**, or **Check Gemini model availability** for the providers whose list is hand-measured and has nothing to refresh.
 
-**Since v3.90.0** this is section **④ Tool activity**: *"Which of My Curator's 24 tools your agent harnesses
-used in the last 7 days. Tests are not counted."* Its reading shows *last time an agent harness started My
-Curator* and the five busiest tools, then *"N tools not used this week."*; the closed **All 24 tools**
-fold lists every tool with one plain line of what it does and *"N uses · last ‹age›"* or *"not used
-this week"*. The older tiles, session readings and *Across projects* described above are gone from
-this page (handoffs are on the Projects page).
+> **Nothing here is hidden from chat.** A model only leaves the build lane by failing a measurement, never by price.
 
-#### "Test all 24 tools" — lighting the map yourself
+#### If a model gets retired underneath you
 
-A fresh install's map is twenty-four dashed rings, and there is nothing you can do about that by
-looking at it. Waiting for an agent to happen to call `get_backlinks` is not a plan either. So
-the block carries a button — **Test all 24 tools** (the number is read from the bridge, so it
-moves when the bridge does) — with one line beside it: *"Runs every tool against a throwaway
-copy — nothing of yours is touched."*
+AI providers retire models. When the model The Curator normally uses disappears, the app doesn't break — it automatically falls back to the next model on a short list, and everything (ingest, chat, Health, sync) keeps working.
 
-That sentence is literal. The run builds a tiny fake knowledge base in your machine's temporary
-folder — a handful of pages, one deliberately broken link, one orphan, one summary with its
-source file, one project — starts the bridge pointed at **that**, calls all twenty-four tools
-against it once, and deletes the whole thing when it finishes. Your own domains folder is neither
-read nor written. It costs nothing: every tool is driven on a path that makes no AI call, so
-there is no spend and no key is needed.
+**You are told about it.** An amber **"Using fallback model"** banner appears at the top of **Settings › AI model & keys**, above the providers, in Simple and Pro alike and never behind a disclosure — a fallback silently changes what you are billed, so it is deliberately unmissable. It names the model that is unavailable and the one actually running.
 
-It takes a second or two. The outcome appears under the button and stays there — never folded
-away — as a plain reading: **"24 of 24 answered · 0 refused · 0.4 s"**. If a tool refuses, it is
-named with its reason; a refusal is usually a fact about your install rather than a fault, and
-the common one is the duplicate-page scan declining to price itself when no AI provider is
-connected. If a tool does not answer at all, it is named too, because *"23 of 24"* on its own is
-not something you can act on.
+The banner usually carries a second line:
 
-Afterwards every tile carries a real reading — and each one is marked **`self-test`** before its
-age, like *"self-test · 2 min"*, so a tile the button lit is never mistaken for one your agents
-lit. The two readings above the tiles, *Last session start* and *Last save*, deliberately **do
-not move**: a self-test is not a session start and it did not write anybody's handoff, and those
-two lines are the only place in the app that answers "did my agent resume, and did it save". A
-button on a settings screen must not be able to make them say yes.
+> 💰 This model costs more than your usual one — every ingest, compile and chat is billed at the higher rate until the default is restored.
 
-Run it whenever you want to know the bridge works end to end — after connecting a client, after
-moving your knowledge folder, or after an update. Once real agent traffic arrives, those tiles
-lose the `self-test` mark on their own, because the mark describes the most recent call.
+Take it seriously: on Gemini, **every** model the app can fall back to is more expensive than the default — Flash 3.7 and Flash 3.6 cost $0.75 / $3.75 per 1M tokens until 31 Dec 2026 and $1.50 / $7.50 after, against Flash Lite 3.5's $0.30 / $2.50 — and a big ingest is where that shows up on your bill. While a fallback is answering, the build model card, the run line and the batch estimate all name and price the model that is **actually answering**, and the card says which model did not answer. On Anthropic the same is true if you were on the default `claude-haiku-4-5`; if you had *pinned* a pricier model ([§16b](#16b-choosing-your-ai-model)) the fallback can land you on something genuinely cheaper, in which case no cost line appears at all. The line compares what you asked for against what is actually running, so it is right either way.
 
-### Knowledge base folder
+**The fallback list is fixed and does not follow your pick.** It is a short per-provider list chosen for the app, not a search for the nearest match to your model. So if the model you pinned disappears, you land on that provider's fallback list rather than on something similar to your choice — one more reason the banner names both ids.
 
-**Settings → Knowledge base** is one unnumbered block, **Vault folder** — there
-is no step 2 for it to be step 1 of. Its lede is *"The folder every domain lives
-in. Point Obsidian at it as a vault."*, and under the **ⓘ**: that every domain is
-a folder of plain markdown with no database and no index, that opening this same
-folder in Obsidian with *Open folder as vault* renders the wikilinks as the graph,
-and that choosing a new folder **points** The Curator at it rather than copying or
-moving anything — the move itself is yours to make in Finder.
+You may instead see a softer note:
 
-The block itself is one row: the path in monospace, a filled **Choose folder**
+> ℹ️ Pricing for this model may differ from your usual one — check your provider's pricing page before a large ingest.
+
+That means the app doesn't have a published price for the model it landed on and won't guess. Check your provider's pricing page if you're about to ingest something large.
+
+What to do, either way: update the app (see [Version and updates](#version-and-updates)). New releases pin a current model, and the fallback clears on the first successful call. If you'd rather not ingest anything large until then, that's a reasonable call — chat and Health are cheap enough to ignore ([§19](#19-api-keys-cost--free-tier) has the numbers).
+
+Full detail: [model-lifecycle.md](model-lifecycle.md).
+
+#### When the build model is no longer offered at all
+
+A fallback is what happens *after* a call fails. Separately, The Curator can now find out **in advance** that the model building your wiki is no longer on its provider's list — either because you pressed **Check &lt;provider&gt; model availability** in *Model lists*, or because a catalogue refresh came back without it.
+
+When that is established, three places say so, and they all point at the same single control:
+
+- **Settings › AI model & keys** shows an amber banner above *Your AI model*, naming the model and the provider, with a **Pick another build model** button.
+- **The chat composer** shows one line above the box you type in. Chat resolves the same model when you have not picked one, so the notice appears there too — and it is a notice rather than a block: chat still answers, and every answer names the model that actually ran.
+- **Ingest** stops showing the ordinary red "Ingest failed" wall for this one case. It shows a headed block — *The build model is gone* — with the provider's own sentence, a line saying that retrying will fail the same way, and a button straight to **Settings › AI model & keys › Your AI model**. A batch item that fails this way shows the same thing on its row.
+
+> **"We don't know" is not "it's gone."** If the check has never run, or the request could not be made, nothing appears anywhere. Sending you off to change a model that is perfectly fine, because a list endpoint did not answer, would be worse than saying nothing — so silence here means *unknown or fine*, never *we decided not to mention it*.
+
+Ingest, Wiki Health and Compile all run on the one model, so there is one fix for all three: pick another under **Your AI model**.
+
+<a id="health--scan-limits"></a>
+
+#### Spending limits (Pro)
+
+Called **Health & scan limits**, a section of its own, until v4.6.0. Two limits cap what a single AI
+duplicate scan may cost, and they are used only by the **Compare pages for duplicates** scan you
+start from a domain's Health tab ([§17](#17-wiki-health)). Nothing here affects the free structural
+health scan.
+
+**In Simple** the block says both limits in one sentence, and whether each is the default or your
+setting (*"Duplicate scans stop at 150,000 tokens (your setting). They send at most 500 pairs to the
+model (the default)."*), then *"A scan estimates its cost first, and does not start when the
+estimate is over the ceiling."*, then *"The limits are changed in Pro."* with **Turn on Pro ›**, which
+turns Pro on and puts you in the first field. A limit that is not the default is also said on the
+tab's quiet line. **In Pro** the block is the two fields and **Save scan limits**; a value the app
+refuses is said at the field, and still said in Simple if you switch Pro off.
+
+When a scan is refused because its estimate is over the ceiling, its confirm on the Health tab says
+so and offers **Open scan limits**, which lands here.
+
+
+![Settings → Health & scan limits. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over Health & scan limits. One block, Semantic-duplicate scan limits — 'Caps what one AI duplicate scan may cost.' — holds a card with two rows: Cost ceiling per scan ('Estimated input and output tokens together. Default 200,000 — ≈ $0.04 on Flash Lite 2.5, the model that builds your wiki.') with a field reading 200000 tokens, and Maximum candidate pairs per scan ('After local pre-filtering, only the top N pairs by similarity are sent to the model. Default 500.') reading 500. Below it: 'A scan estimates its cost first, and does not start when the estimate is over the ceiling.' and a Save scan limits button.](images/curator-health-limits.png)
+
+*This picture predates v4.6.0, when the two fields were a Settings section of their own; they are
+now Pro's **Spending limits** on AI model & keys.*
+
+| Setting | Default | Raise it when … |
+|---|---|---|
+| **Cost ceiling per scan** | 200,000 tokens — enough for a full 500-pair scan, about **$0.03** on Gemini Flash Lite (was 50,000 tokens through v3.72.0 — that figure contradicted the 500-pair default and could refuse a scan the pair cap alone would have allowed) | a scan refuses to start on a large wiki |
+| **Maximum candidate pairs per scan** | 500 | you want a wider sweep. **Lower** it for a cheaper first look at a domain you have not scanned before |
+
+> **A ceiling refuses before you click; it does not truncate mid-scan.** A scan
+> estimates its own cost first, and when that estimate is over the ceiling the
+> confirm names both figures, says the scan will not start and that nothing is
+> spent, and drops the **Scan** button entirely (offering **Open scan limits**
+> instead) — so nothing is ever half-scanned and no partial bill
+> is run up. That is the whole model.
+
+The defaults size one run, and a large domain takes several, each moving on to pairs not checked yet ([§17](#17-wiki-health)). The hard caps that are **not**
+adjustable — including the 20,000-page refusal — are in
+[ai-health.md](ai-health.md#scale-caps-baked-into-the-code).
+
+<a id="knowledge-base-folder"></a>
+
+### Knowledge folder — where your domains live
+
+*Where every domain lives on this computer.* Called **Knowledge base** until v4.6.0.
+
+| | Simple | Pro |
+|---|---|---|
+| **Vault folder** | The path, **Choose folder**, **Copy**, every warning and refusal (a write running, Sync connected, a folder Windows refuses), the field to paste a path when no picker can open, and one sentence: *"4 domains · 5,202 pages"* | + **Domains in this folder**: each domain's pages, largest first, each with a bar |
+| **GitHub read-only token** | Whether one is saved, in a sentence; **Add token** / **Replace token**, **Disconnect**, **Test** and its result; a failed test as a notice; the classic-token caution | + the token's detail: *"Saved · ends in …ab12 · fine-grained"* |
+
+The quiet line in Simple: *"More in Pro: each domain’s pages in a table."*
+
+**Vault folder.** Its lede is *"The folder every domain lives in. Point Obsidian at it as a vault."*,
+and under the **ⓘ**: that every domain is a folder of plain markdown with no database and no index,
+that opening this same folder in Obsidian with *Open folder as vault* renders the wikilinks as the
+graph, and that choosing a new folder **points** The Curator at it rather than copying or moving
+anything — the move itself is yours to make in Finder.
+
+The block is one row: the path in monospace, a filled **Choose folder**
 (it opens the system's folder dialog on macOS, Windows and Linux; where none can open, a
 field to paste the path appears) and a plain **Copy** to paste the path into Obsidian. Under it, one
 visible line — *"Moving this folder loses nothing; the graph is picked up as-is. While Sync is
@@ -7503,57 +7502,14 @@ it is what makes the button safe to press, not an explanation.
 > was changed; the list is in [errors.md → Choosing a folder on Windows](errors.md#choosing-a-folder-on-windows)
 > and what to do about each in [windows-app.md § Choosing a folder](windows-app.md#choosing-a-folder).
 
-Since v3.66.0 the block also shows **Domains in this folder** — one line per
+**In Simple**, one sentence under the row counts what is there: *"4 domains · 5,202 pages"*.
+**In Pro**, the block shows **Domains in this folder** — one line per
 domain, its page count, largest first, each bar in that domain's own [identity
 colour](#reading-the-screen) and measured against the largest domain. A domain
 whose pages could not be counted reads *not read* instead of a bar. This is the
 app's own twin of the menubar widget's Domains section (below) — the same
 figures, read the same way, so a Mac-tray glance and a Settings visit never
 disagree.
-
-#### GitHub read-only token
-
-Since v3.65.2, **Settings → Knowledge base** also holds a **GitHub read-only
-token** row. It lets a project's Documents (Projects → Starting kit — see
-[Foundations](#documents--the-files-that-travel-with-a-project)) mirror straight
-from a GitHub repository, with no checkout on this computer. The ⓘ beside the
-block's title covers both halves of the page — the vault folder above, and this
-token.
-
-Press **Add token**, paste a **fine-grained** personal access token and **Save**.
-The field then reads *"Saved · ends in …ab12 · fine-grained"* — the token value
-itself is never shown again, on this screen or anywhere else. **Test** reads one
-branch of a repository you name (`owner/repo`) with the saved token and says
-whether it can see it, without mirroring anything. **Disconnect** removes it.
-
-> **Create the read-only token.** A fine-grained personal access token with
-> read-only access to the repositories you want to mirror — not a classic one.
-> In GitHub:
-> 1. **Settings → Developer settings → Personal access tokens → Fine-grained
->    tokens → Generate new token.**
-> 2. **Resource owner** — the account or organisation that owns the repository.
-> 3. **Repository access** — *Only select repositories*, then pick the
->    repository or repositories whose documentation you want to mirror. One
->    token can cover several.
-> 4. **Permissions → Repository permissions → Contents: Read-only.** Metadata
->    read-only is added automatically. Nothing else.
-> 5. **Expiry** — fine-grained tokens require one, up to a year. Set a reminder
->    to renew it.
->
-> A classic token also works, but the screen warns you before you save one: with
-> the `repo` scope it can read *every* repository your account owns — which is
-> why a fine-grained token is recommended, and why Personal Sync's own token is
-> never used as the default here.
-
-In the Starting kit's **Add from GitHub** panel, **READ WITH** offers
-whichever of the two tokens are saved, each named by where it lives: this
-read-only token (shown by its last four characters) and Personal Sync's token
-(the one that syncs your knowledge base — a classic Personal Sync token can read
-every repository its account can see, which is why it is never the default).
-When a read-only token is saved it is selected automatically; when none is
-saved, nothing is selected and *"Add one in Settings"* takes you to this block.
-Nothing ever falls back to Personal Sync's token without you pressing it
-yourself.
 
 The **Choose folder** button greys out while anything is writing to your wiki, and
 an amber banner appears **above** the block's heading saying so. That's deliberate,
@@ -7581,6 +7537,67 @@ card.
 > copied with *Copy as path*, quotes and all, works too) and press **Use this folder**. The
 > path must be a full path to an existing folder you can read, and not one of the app's own
 > program or working folders. The `DOMAINS_PATH` environment variable still works as well.
+
+<a id="github-read-only-token-v3652"></a>
+
+#### GitHub read-only token
+
+**Settings › Knowledge folder › GitHub read-only token**, in both Simple and Pro. It lets a
+project's Documents (Projects → Starting kit — see
+[Foundations](#documents--the-files-that-travel-with-a-project)) mirror straight from a GitHub
+repository, with no checkout on this computer. Its lede: *"Lets a project’s Documents mirror from a
+GitHub repository, read-only."*
+
+One sentence says where you stand: *"No GitHub read-only token. Project Documents need one to mirror
+a repository."* or *"A GitHub read-only token is saved. Project Documents use it to mirror a
+repository."* Beside it, a **Saved** / **Not saved** pill and the row's buttons.
+
+Press **Add token**, paste a **fine-grained** personal access token and **Save** (the field is
+masked). The token value itself is never shown again, on this screen or anywhere else; Pro shows its
+last four characters and its kind — *"Saved · ends in …ab12 · fine-grained"*. **Replace token**
+swaps in the same field; **Disconnect** removes it from this computer.
+
+Once a token is saved, a second row appears: **Test**. Name a repository (`owner/repo`, or paste
+its `https://` or `git@` address) and press **Test** — it makes one read of that repository with the
+saved token and reports which repository, branch and commit it can see, or names what went wrong,
+without mirroring anything. A failed test is also said as a notice above the row: *"Your saved
+GitHub token did not read that repository."* No token is sent anywhere except to GitHub itself, and
+never in the test's own request — Test always reads with the token already saved on this computer.
+
+> **Create the read-only token.** A fine-grained personal access token with
+> read-only access to the repositories you want to mirror — not a classic one.
+> In GitHub:
+> 1. **Settings → Developer settings → Personal access tokens → Fine-grained
+>    tokens → Generate new token.**
+> 2. **Resource owner** — the account or organisation that owns the repository.
+> 3. **Repository access** — *Only select repositories*, then pick the
+>    repository or repositories whose documentation you want to mirror. One
+>    token can cover several.
+> 4. **Permissions → Repository permissions → Contents: Read-only.** Metadata
+>    read-only is added automatically. Nothing else.
+> 5. **Expiry** — fine-grained tokens require one, up to a year. Set a reminder
+>    to renew it.
+>
+> Copy the `github_pat_…` value once — GitHub shows it only at creation — and paste it here.
+>
+> A classic token (`ghp_…`) also works, but once one is saved the row shows a caution: with the
+> `repo` scope it can read *every* repository your account owns, not just the ones you intend to
+> mirror — which is why a fine-grained token is recommended,
+> and why Personal Sync's own token (which needs write access, for push) is never the default here.
+
+In the Starting kit's **Add from GitHub** panel, **READ WITH** offers
+whichever of the two tokens are saved, each named by where it lives: this
+read-only token (shown by its last four characters) and Personal Sync's token
+(the one that syncs your knowledge folder — a classic Personal Sync token can read
+every repository its account can see, which is why it is never the default).
+When a read-only token is saved it is selected automatically; when none is
+saved, nothing is selected and *"Add one in Settings"* takes you straight to this row, with Pro on
+or off. Nothing ever falls back to Personal Sync's token without you pressing it yourself.
+
+The token is written to `githubReadToken` in `.curator-config.json`, mode
+`0600`, through the same atomic writer the API keys use. There is no field
+to hand-edit the JSON with — every earlier note describing a hand-edited
+`githubReadToken` predates this Settings field (v3.65.2) and is no longer the way to add one.
 
 #### Pick the folder that CONTAINS your domains
 
@@ -7621,7 +7638,7 @@ Two things about that undo, because "undo" can promise more than it delivers:
   looks at.
 - **It does not restore a default domain.** If you had set a default domain in the old
   folder and it does not exist in the new one, that setting is left pointing at a name
-  that is not there. Re-pick it in Settings.
+  that is not there. Re-pick it in **Settings › Agents › Default domain for writes**.
 
 The switch takes effect immediately — no restart, no reload. The **Choose folder** and
 **Use existing folder** buttons grey out while anything is writing to your wiki, which
@@ -7715,138 +7732,182 @@ configuration, separate default domain. The only thing they share is the folder 
 markdown files — which is the whole point.
 
 > If you use the My Curator MCP, changing this folder in the **browser install** makes the
-> Claude Desktop entry stale, and its row in Agent harnesses reads **needs an update** — press **Install for me**. In the **Mac
+> Claude Desktop entry stale, and its row on **Settings › Agents** reads **Needs you** — press **Fix** (or, in Pro, **Install for me**). In the **Mac
 > app** it does not: the app launches the bridge through a small launcher of its own that
 > reads your current setting each time, so the entry has no folder path baked into it to
 > go stale. This is the fourth and last of the four differences.
 
-### GitHub read-only token (v3.65.2)
+<a id="mcp-bridge--connect-a-client"></a>
 
-**Settings → Knowledge base → GitHub read-only token.** Lets a project's
-Documents mirror from a GitHub repository without a checkout on this Mac —
-the credential the Starting kit's **Add from GitHub** panel reads with,
-under `tokenSource: 'config'`.
+### Agents — whether your agents reach your knowledge
 
-The block is the same row shape as an API-key provider: a status well, a
-**Saved**/**Not saved** pill, and the row's actions. With nothing saved it
-reads *"No token saved"* and offers **Add token**. Press it and a masked
-field appears (the token is never shown once you've saved it) — paste it and
-**Save**. The status well then reads *"Saved · ends in …ab12 · fine-grained"* —
-only the last four characters, never the value. **Replace token** swaps in
-the same field; **Disconnect** removes it.
+*Whether your agents can reach your knowledge from this computer.* Called **MCP bridge** until
+v4.6.0. The bridge itself — My Curator, the small program your agent starts to reach your wiki —
+keeps its name; only the tab is called **Agents**. It works with Claude Desktop, Claude Code, Cursor
+and Antigravity (any program that runs local MCP servers); ChatGPT's web app cannot connect, because
+it cannot run a local server — the limit is the transport, not the vendor. My Curator is a separate
+program your agent starts on demand, so The Curator itself need not be running.
 
-Once a token is saved, a second row appears: **Test**. Name a repository
-(`owner/repo`, or paste its `https://` or `git@` address) and press **Test** —
-it makes one read of that repository with the saved token and reports which
-repository, branch and commit it can see, or names what went wrong. No token
-is sent anywhere except to GitHub itself, and never in the test's own
-request — Test always reads with the token already saved on this computer.
+**You connect an agent from a project, not from here.** The tab opens with a notice, *"Connect
+agents from a project."* — *"Projects walks you through it, one agent at a time: The Curator sets it
+up for you where it can; otherwise it shows exactly what to paste."* — and its button **Connect an
+agent** opens that flow on the Projects page ([Connect an agent](#connect-an-agent--one-flow)).
 
-A classic token (`ghp_…`) also works, but the screen shows a caution: with
-the `repo` scope, a classic token can read **every** repository your account
-owns, not just the ones you intend to mirror — which is why a fine-grained
-token is recommended, and why Personal Sync's own token is never the
-default read source.
-
-> #### Create the read-only token
->
-> A fine-grained personal access token with read-only access to the
-> repositories you want to mirror. **Not a classic one.** In GitHub:
->
-> 1. **Settings → Developer settings → Personal access tokens → Fine-grained
->    tokens → Generate new token.**
-> 2. **Resource owner:** the account or organisation that owns the repository.
-> 3. **Repository access:** Only select repositories, then pick the
->    repository or repositories whose documentation you want to mirror. You
->    can pick several with one token.
-> 4. **Permissions → Repository permissions → Contents: Read-only.**
->    Metadata read-only is added automatically. Nothing else.
-> 5. **Expiry:** fine-grained tokens require one, up to a year. Set a
->    reminder to renew it.
->
-> Copy the `github_pat_…` value once — GitHub shows it only at creation —
-> and paste it into **Settings → Knowledge base → GitHub read-only token →
-> Save**. Test it with `owner/repo`. **Disconnect** removes it from this
-> computer.
->
-> **Why not a classic token:** a classic token only works with the `repo`
-> scope, which reads every repository the account owns. A fine-grained
-> token can be scoped to only the repositories you name, with read-only
-> access to their contents and nothing else — which is why it is
-> recommended, and why Personal Sync's token (which needs write access, for
-> push) is never the default source for a read-only mirror.
-
-The token is written to `githubReadToken` in `.curator-config.json`, mode
-`0600`, through the same atomic writer the API keys use. There is no field
-to hand-edit the JSON with — every earlier note in this guide or in
-`llm-docs/` describing a hand-edited `githubReadToken` predates this
-Settings field (v3.65.2) and is no longer the way to add one.
-
-### Health & scan limits
-
-One unnumbered block, **Semantic-duplicate scan limits**. It caps what a single AI
-duplicate scan may cost, and it is used only by the **Compare pages for duplicates** scan
-you start from a domain's health panel ([§17](#17-wiki-health)). Nothing here
-affects the free structural health scan.
-
-![Settings → Health & scan limits. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over Health & scan limits. One block, Semantic-duplicate scan limits — 'Caps what one AI duplicate scan may cost.' — holds a card with two rows: Cost ceiling per scan ('Estimated input and output tokens together. Default 200,000 — ≈ $0.04 on Flash Lite 2.5, the model that builds your wiki.') with a field reading 200000 tokens, and Maximum candidate pairs per scan ('After local pre-filtering, only the top N pairs by similarity are sent to the model. Default 500.') reading 500. Below it: 'A scan estimates its cost first, and does not start when the estimate is over the ceiling.' and a Save scan limits button.](images/curator-health-limits.png)
-
-*Two fields in one card, with the Save button clear of it. Before v3.54.0 the
-button sat 12px under the second field, close enough to read as part of that
-field rather than as the action for both of them.*
-
-| Setting | Default | Raise it when … |
+| | Simple | Pro |
 |---|---|---|
-| **Cost ceiling per scan** | 200,000 tokens — enough for a full 500-pair scan, about **$0.03** on Gemini Flash Lite (was 50,000 tokens through v3.72.0 — that figure contradicted the 500-pair default and could refuse a scan the pair cap alone would have allowed) | a scan refuses to start on a large wiki |
-| **Maximum candidate pairs per scan** | 500 | you want a wider sweep. **Lower** it for a cheaper first look at a domain you have not scanned before |
+| **On this computer** | One row per agent app: a chip (**Ready**, **Needs you**, **Not connected**) and one sentence (*"Reaches The Curator."*, *"Its skills are out of date."*, *"Not set up on this computer yet."*), and one button, **Fix** or **Connect**, which opens the connect flow in Projects. Every warning an agent carries is said under the rows, in plain words | An overview strip (Connected · Needs attention · Tools working · Last used) and **Agent harnesses**: **Check again**, a **Next step** card when something needs doing, and for each agent its settings file, its entry and skills, **Install for me**, **Remove** and **Restore** with a preview and a backup |
+| **Skills** | — (the connect flow installs them) | One row per skill, **Download ‹skill›.zip**, and each agent's copy: *up to date*, *out of date* or *not installed* |
+| **Connection test** | **Test connection** and its one result line (*"Works. My Curator started and answered with all 24 tools."* or *"Not working: …"*), and **Default domain for writes** | + **Test all 24 tools** and **Details** (the version, the knowledge folder, what is open right now) |
+| **Tool activity** | — | When an agent last started My Curator, the busiest tools this week, and **All 24 tools** with one plain line each |
 
-> **A ceiling refuses before you click; it does not truncate mid-scan.** A scan
-> estimates its own cost first, and when that estimate is over the ceiling the
-> confirm names both figures, says the scan will not start and that nothing is
-> spent, and drops the **Scan** button entirely (offering a link to this
-> settings page instead) — so nothing is ever half-scanned and no partial bill
-> is run up. That is the whole model, and it is what the block's **ⓘ** says.
+The quiet line in Simple: *"More in Pro: each agent’s settings file with Install for me, Remove and
+Restore, the skills, Test all tools, and tool activity."* An install, remove or restore you started
+in Pro also says its outcome as a message at the foot of the screen — *"Set up for 2 agents"*,
+*"Nothing was changed"* with the reason — so it is still said if you switch Pro off.
 
-The defaults size one run, and a large domain takes several, each moving on to pairs not checked yet ([§17](#17-wiki-health)). The hard caps that are **not**
-adjustable — including the 20,000-page refusal — are in
-[ai-health.md](ai-health.md#scale-caps-baked-into-the-code).
+**Plain words in Simple.** The setup sentences the app writes about an agent (in Projects › Agents,
+the connect flow and here) come in two forms. With Pro off they say *the setup text*, *the
+instruction file* and *the notes folder*; with Pro on, and in the reader, they keep the technical
+words — *MCP entry*, *snippet*, *marker line*, `state/`. The same fix, in two vocabularies.
 
----
+A to-fix line on Projects › Agents that needs something only this tab can show reads **Open
+Settings › Agents** and lands here. Full walkthrough: [mcp-user-guide.md](mcp-user-guide.md).
+
+<a id="default-domain-for-mcp-writes"></a>
+
+#### Default domain for writes
+
+In **Connection test**, in both layouts, the **Default domain for writes** fold. When you talk to
+Claude Desktop via My Curator and say *"save this to my wiki"* without naming a domain, the agent
+needs to know which one to use. Pick a domain, or leave it on **Ask every time** — *"Leave it on
+“Ask every time” to make the agent name the domain."*
+
+> Multi-domain users: **Ask every time** is the safer default — a mis-aimed compile writes its pages into the wrong wiki, and nothing about that is obvious afterwards. Single-domain users can set the default for smoother conversation flow.
+
+#### The tool map — what your agents used
+
+**Tool activity**, Pro only (Simple's quiet line names it). Where the rest of the tab is about *connecting* your agents, this one is about
+what has actually happened since — every tool call any client has made,
+one small local log.
+
+**Privacy first, because that is the question a log like this raises before anything else does:**
+it is kept on this machine, never synced, never uploaded. Each line records the tool's name, the
+domain it touched, whether the call succeeded, and how long it took — **never what you asked,
+and never what came back.** See [mcp-user-guide.md](mcp-user-guide.md) for exactly where the
+file lives and how it rotates.
+
+The block reads as two groups, **read** and **write**, one tile per tool: its name, a one-line
+purpose, and a freshness dot + word on
+[the same scale as everywhere else in the app](#the-freshness-dot-one-scale-everywhere) — live,
+recent, today, week, dormant — computed from that tool's own last call. A **writes** chip marks
+the seven tools that can change something on disk; the other seventeen carry no chip, because a
+flag on every tile would say nothing. A tool nobody has called yet gets the dashed *unknown* ring
+and reads **"not used since this log began · `<age>`"** — deliberately never *"never"*: the log
+itself has a start date (it rotates once it passes 1 MB, keeping one previous file), so a silent
+tool might simply predate the log rather than have gone genuinely unused.
+
+Above the tiles, two readings speak to your agent's own discipline rather than to the bridge
+itself: **"Last session start: `<age>` ago"** — the last time a client opened with
+`get_project_context` or `get_working_state`, i.e. whether a session actually resumed from where
+things stood rather than starting cold — and **"Last save: `<age>` ago"** — the last
+`save_working_state` call, i.e. whether the most recent session wrote a handoff before it
+stopped. Neither line is a verdict; they are the same two questions the
+[Curator Continuity skill](mcp-user-guide.md#the-curator-continuity-claude-skill--session-handoff-v3170)
+already asks an agent to hold itself to.
+
+If no bridge has ever written to the log, the block says so plainly: *"No calls recorded yet.
+The map fills as your agents use the bridge."*
+
+**Busiest tools.** Above the tiles, up to eight tools your agents called most, each a depth bar
+scaled to the busiest one — and named as such: a row reads *"8 calls · bar scaled to
+get_project_context's 151"*, never "8 of 151 calls", which read as a share of that tool's own
+calls. The window is the one the log really covers (since v3.76.0): **"Busiest · last 7 days"**
+when the log is older than a week, and **"Busiest · last 5 days"** with the note *"Counted over the
+last 5 days — the log begins 20 Sep"* when it is younger — the same words Agent connections uses.
+Each tile's *"N uses · 7 days"* follows the same rule (*"· 5 days"*), and the tools nobody called are
+*"not called by an agent in the last 5 days"*, never "this week".
+
+**Since v3.90.0** this is **Tool activity**: *"Which of My Curator's 24 tools your agent harnesses
+used in the last 7 days. Tests are not counted."* Its reading shows *last time an agent harness started My
+Curator* and the five busiest tools, then *"N tools not used this week."*; the closed **All 24 tools**
+fold lists every tool with one plain line of what it does and *"N uses · last ‹age›"* or *"not used
+this week"*. The older tiles, session readings and *Across projects* described above are gone from
+this page (handoffs are on the Projects page).
+
+##### "Test all 24 tools" — lighting the map yourself
+
+A fresh install's map is twenty-four dashed rings, and there is nothing you can do about that by
+looking at it. Waiting for an agent to happen to call `get_backlinks` is not a plan either. So
+the block carries a button — **Test all 24 tools** (the number is read from the bridge, so it
+moves when the bridge does) — with one line beside it: *"Runs every tool against a throwaway
+copy — nothing of yours is touched."*
+
+That sentence is literal. The run builds a tiny fake knowledge base in your machine's temporary
+folder — a handful of pages, one deliberately broken link, one orphan, one summary with its
+source file, one project — starts the bridge pointed at **that**, calls all twenty-four tools
+against it once, and deletes the whole thing when it finishes. Your own domains folder is neither
+read nor written. It costs nothing: every tool is driven on a path that makes no AI call, so
+there is no spend and no key is needed.
+
+It takes a second or two. The outcome appears under the button and stays there — never folded
+away — as a plain reading: **"24 of 24 answered · 0 refused · 0.4 s"**. If a tool refuses, it is
+named with its reason; a refusal is usually a fact about your install rather than a fault, and
+the common one is the duplicate-page scan declining to price itself when no AI provider is
+connected. If a tool does not answer at all, it is named too, because *"23 of 24"* on its own is
+not something you can act on.
+
+Afterwards every tile carries a real reading — and each one is marked **`self-test`** before its
+age, like *"self-test · 2 min"*, so a tile the button lit is never mistaken for one your agents
+lit. The two readings above the tiles, *Last session start* and *Last save*, deliberately **do
+not move**: a self-test is not a session start and it did not write anybody's handoff, and those
+two lines are the only place in the app that answers "did my agent resume, and did it save". A
+button on a settings screen must not be able to make them say yes.
+
+Run it whenever you want to know the bridge works end to end — after connecting a client, after
+moving your knowledge folder, or after an update. Once real agent traffic arrives, those tiles
+lose the `self-test` mark on their own, because the mark describes the most recent call.
 
 ### Trash
 
-*New in v3.76.0.* Deleting a domain, a project or a handoff has not erased anything since v3.73.0 —
-the folder is moved to The Curator's trash. **Settings → Trash** is where you get it back.
+*What you deleted, until you restore it or delete it forever.* Deleting a domain, a project or an
+agent's notes has not erased anything since v3.73.0 — the folder is moved to The Curator's trash.
+**Settings › Trash** is where you get it back. The tab shows a count when something is in it.
+
+**Trash is the same in Simple and Pro.** Every row, **Restore**, **Delete forever** with its typed
+confirmation, and every outcome are in both. Pro adds only each item's folder (where it goes back
+to) and where the trash itself is kept; the quiet line in Simple says so: *"More in Pro: the folder
+each item goes back to, and where the trash is kept."*
 
 ![Settings → Trash on the demo workspace. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over Trash. Under 'In the trash' — 'Deleted domains, projects and handoffs wait here until you restore them or delete them forever. Nothing is emptied automatically.' — three rows, newest first, each with a Restore button and a trash icon: a handoff test-run in early-computing / exhibit-site, deleted 20 hr ago, from domains/early-computing/state/exhibit-site/test-run/, 1 saved copy; a project prototype-2025 in early-computing, deleted 2 days ago, standing brief · 0 handoffs; and a domain old-drafts (Old Drafts), deleted 3 days ago, 1 page. A closing line says the trash is on this computer only and never synced, and that a restore puts the folder back where it was; the trash folder's path is printed beneath.](images/curator-settings-trash.png)
 
-*One of each kind — a handoff, a project and a domain — on the demo workspace; `node scripts/screenshots.mjs` regenerates it.*
+*One of each kind — a work-stream's notes, a project and a domain — on the demo workspace. This picture predates v4.6.0: it still shows the sidebar, and says "handoff" where the rows now say "notes".*
 
 The section lists everything in the trash, newest first. Each row says:
 
-- **what it is** — a *domain*, a *project* (and which domain it was in) or a *handoff* (and which
-  domain and project);
+- **what it is** — a *domain*, a *project* (and which domain it was in) or *notes* (an agent's notes
+  under one name, and which domain and project they belong to);
 - **when it was deleted** — how long ago, and the exact time in UTC;
-- **where it goes back to** — for example `domains/research/state/website/`;
 - **what it held** — pages, conversations, raw sources and projects for a domain; the standing
-  brief and handoffs for a project; the saved copies for a handoff — and its size on disk.
+  brief and notes for a project; the saved copies for notes — and its size on disk;
+- **where it goes back to** *(Pro)* — the folder, for example `from domains/research/state/website/`.
+  Simple names the place by its owner in the row's title instead.
 
 **Restore** puts it back where it came from, in one press. It never overwrites and never merges:
 
 | What you see on the row | Why | What you can do |
 |---|---|---|
-| **Restore** | The place it came from is free | Press it. The line above the list says where it went |
-| **Restore as `<name>-restored`** | Something with that name exists there now — you made a new one after the delete | Press it to bring this one back under the new name, beside the other. Nothing of the existing one is touched |
-| No Restore button, and a line saying the domain is gone | A project or handoff whose domain was deleted too | Restore the **domain** first; its row is in the same list. Then this one |
-| …saying the project is gone | A handoff whose named project was deleted | Restore the **project** first |
-| …saying where it came from cannot be read | A handoff or project deleted before v3.76.0 whose folder name can be read more than one way (a domain or handoff name that itself contains `--`) | Move it back by hand — see below |
+| **Restore** | The place it came from is free | Press it. The line above the list says where it went (*"Restored the notes “main”."*, and where to find them) |
+| **Restore as `<name>-restored`** | Something with that name exists there now — you made a new one after the delete. The row says so: *"Notes saved as "main" are there now."*, *"A project named "website" …"* | Press it to bring this one back under the new name, beside the other. Nothing of the existing one is touched |
+| No Restore button, and a line saying the domain is gone | A project or notes whose domain was deleted too | Restore the **domain** first; its row is in the same list. Then this one |
+| …saying the project is gone | Notes whose project was deleted | Restore the **project** first |
+| …saying where it came from cannot be read | Notes or a project deleted before v3.76.0 whose folder name can be read more than one way (a domain or notes name that itself contains `--`) | Move it back by hand — see below |
 
 A domain restored under a new name is renamed properly — its conversations and page headers
 follow the new folder name, and its display name gains *(restored)* so you can tell the two apart.
 Restore is refused while something is writing to that domain (an ingest, a compile, an MCP write);
 wait for it to finish.
 
-After a restore, the domain is back in **Domains** and a project or handoff is back in **Context**
+After a restore, the domain is back in **Domains** and a project or its notes are back in **Projects**
 the next time you open them.
 
 **The trash is on this computer only, and it never syncs.** It lives outside your domains folder on
@@ -7862,7 +7923,7 @@ purpose: the trash exists because one click once removed a whole domain. To clea
 once, delete the folders in Finder.
 
 **Restoring by hand (the fallback).** The trash is a hidden folder, `.curator-trash`, in your
-Curator data folder — its full path is at the foot of the section. In Finder press **⇧⌘.** to show
+Curator data folder — with Pro on, its full path is at the foot of the tab. In Finder press **⇧⌘.** to show
 hidden folders, or use **Go → Go to Folder…**. Each entry is a folder named after what it was, with
 `--<date and time>` on the end:
 
@@ -7870,12 +7931,17 @@ hidden folders, or use **Go → Go to Folder…**. Each entry is a folder named 
 |---|---|---|
 | `domains/<folder name>--<time>/` | your domains folder | the folder name |
 | `projects/<domain>--<project>--<time>/` | `domains/<domain>/state/` | the project name |
-| `scopes/<domain>--<project>--<handoff>--<time>/` | `domains/<domain>/state/` (when the project is the domain's own) or `domains/<domain>/state/<project>/` | the handoff name |
+| `scopes/<domain>--<project>--<name>--<time>/` (notes) | `domains/<domain>/state/` (when the project is the domain's own) or `domains/<domain>/state/<project>/` | the name the notes were saved under |
 
 A small `<entry>.origin.json` file beside a folder records where it came from; you can delete it
 along with the folder.
 
 ## 16b. Choosing your AI model
+
+> **Where this is on screen (v4.6.0).** Everything below lives on **Settings › AI model & keys**.
+> The picker, its typical-article price and **Use it** are there in Simple; the per-million rates,
+> the model rows, **All models**, **Model lists** and **Test on my wiki** are its Pro layout
+> ([§16 → AI model & keys](#ai-model--keys--your-keys-your-model-what-it-costs)).
 
 For most of its life The Curator ran exactly **two** models — one per provider, both the cheapest tier. That kept ingesting a large library affordable, and it is still what you get if you never touch anything. But it also meant that if you wanted more capability out of a big wiki, and were willing to pay for it on your own key, there was no way to ask.
 
@@ -7889,21 +7955,21 @@ Now there is. A list of **hand-measured models** is on offer across all three pr
 
 ### AI jobs and the one model *(v3.67.0)*
 
-**Settings → Providers & keys** block 2, **Your AI model**, is the one model every AI job in the
+**Settings › AI model & keys › Your AI model** is the one model every AI job in the
 app runs on: Ingest, Compile, Wiki Health, Shared Brain and Suggest a reading plan. Its **Used by**
-row lists each of those jobs, where you start it, and when its cost is shown. Chat stays separate
+table (Pro) lists each of those jobs, where you start it, and when its cost is shown. Chat stays separate
 — you pick any connected model per message, in the composer, as described above. The badge
 **measured for the build lane** means The Curator measured this model by hand against its real
 ingest prompt; the other jobs are the same kind of structured-output task and inherit that
 measurement rather than being measured again separately.
 
 **Under every AI action, one line says which model will run it, roughly how many tokens it takes
-and what it should cost**, with a **Change model** link to Settings → Providers & keys — for
+and what it should cost**, with a **Change model** link to Settings › AI model & keys › Your AI model — for
 example *"Runs on Flash Lite 2.5 · ≈6k tokens · ≈$0.0011 · Change model"*. After the run, a second
 line says what actually ran and what it cost — *"Ran on Flash Lite 2.5 · 5,812 in / 640 out ·
 $0.0008"*. A model with no published price still runs; the line says *"price not published"*
 instead of a dollar figure. **With no provider key saved, every AI action stays visible but
-disabled**, and its line links to Providers & keys instead of showing a cost.
+disabled**, and its line links to AI model & keys instead of showing a cost.
 
 This applies wherever an AI action appears: Wiki health's three ✨ Quick-maintenance actions
 (each still shows its own estimate before it runs and what it actually cost after), System
@@ -8086,7 +8152,7 @@ Below the markers, each row carries **one plain line** rather than a paragraph �
 
 **Settings and the chat composer deliberately show different amounts.** Settings is a screen you open to manage models and can afford a fuller row; the composer is a menu you open mid-conversation, so it keeps the warning and the speed and drops the rest. Both use the same words for the same facts, computed once in one place so the two cannot drift apart. That is intentional, not a discrepancy to fix.
 
-![The build-lane model list in Settings → Providers & keys, opened from 'Change… every model that can build your wiki', on an install with a Gemini and an Anthropic key ('13 measured for the build lane'). Each row has an expand arrow, a display name, the model id in monospace, a provider chip and a 'measured by The Curator' chip, a line with any warning and the pages it plans per source, the price per 1M tokens with the dates the price was checked and the model measured, and a Use this button. The first row, Flash Lite 2.5 (gemini-2.5-flash-lite), is tinted green, marked 'in use' and 'Building your wiki', $0.10 in · $0.40 out, 18-20 pages. Below it Flash Lite 3.1, Flash 2.5, Flash 3.7 and Flash 3.6 (the last two noting the promotional price rises on 1 Jan 2027), Flash 3.5, then Anthropic's Haiku 4.5, Sonnet 5, Sonnet 4.6, Sonnet 4.5, Opus 5, Opus 4.8 and Opus 4.5 (with an 'out-performed' badge); rows with a caveat lead with a small warning triangle.](images/curator-model-picker.png)
+![The build-lane model list in Settings › AI model & keys (Pro), opened from 'Change… every model that can build your wiki', on an install with a Gemini and an Anthropic key ('13 measured for the build lane'). Each row has an expand arrow, a display name, the model id in monospace, a provider chip and a 'measured by The Curator' chip, a line with any warning and the pages it plans per source, the price per 1M tokens with the dates the price was checked and the model measured, and a Use this button. The first row, Flash Lite 2.5 (gemini-2.5-flash-lite), is tinted green, marked 'in use' and 'Building your wiki', $0.10 in · $0.40 out, 18-20 pages. Below it Flash Lite 3.1, Flash 2.5, Flash 3.7 and Flash 3.6 (the last two noting the promotional price rises on 1 Jan 2027), Flash 3.5, then Anthropic's Haiku 4.5, Sonnet 5, Sonnet 4.6, Sonnet 4.5, Opus 5, Opus 4.8 and Opus 4.5 (with an 'out-performed' badge); rows with a caveat lead with a small warning triangle.](images/curator-model-picker.png)
 
 *Part of the build list, on an install with a Gemini and an Anthropic key. Each row's warning leads the plain line rather than hiding behind the expand arrow, and the price is always stated with the date it was checked. The Chat section below the list is the other half of the two-lane split described above. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
 
@@ -8266,7 +8332,7 @@ Some models are ruled out structurally, because of something the app *can't* do 
 
 The three measured models are shipped with the app. Everything else OpenRouter offers has to be **fetched**, because that catalogue changes without a release of ours — free models in particular churn from month to month.
 
-**Where it is:** Settings → *Providers & keys* → OpenRouter → **Refresh model list**. It appears only once an OpenRouter key is saved in Settings; a key that lives only in `.env` does not count, deliberately (same rule as the model picker — a provider you Disconnected must not stay usable).
+**Where it is:** Settings › *AI model & keys* (Pro) → All models → Model lists → **Refresh OpenRouter model list**. It appears only once an OpenRouter key is saved in Settings; a key that lives only in `.env` does not count, deliberately (same rule as the model picker — a provider you Disconnected must not stay usable).
 
 **What it does, in one click:** fetches OpenRouter's public model list, runs every entry through the structural checks described above and below, and adds the survivors to the **chat** lane. Nothing it fetches can ever reach the build lane — that is enforced in the code, not promised here, and the row for a fetched model shows the rule where the *Use this* button would otherwise be.
 
@@ -8322,7 +8388,7 @@ So: **this guide does not tell you free models are private, and it does not tell
 
 #### Where the key is stored
 
-Same place as the others: **Settings → Providers & keys**, saved to `.curator-config.json` on this machine with permissions locked to `0600`. Never committed, never sent anywhere except OpenRouter. (`.env` still works as a developer fallback, but a key that lives *only* there won't appear in the model picker — deliberately: a provider you Disconnected in Settings must not stay usable in chat.)
+Same place as the others: **Settings › AI model & keys**, saved to `.curator-config.json` on this machine with permissions locked to `0600`. Never committed, never sent anywhere except OpenRouter. (`.env` still works as a developer fallback, but a key that lives *only* there won't appear in the model picker — deliberately: a provider you Disconnected in Settings must not stay usable in chat.)
 
 Unlike the other two, an OpenRouter key can be **checked for free**: OpenRouter publishes a way to ask about a key that costs nothing and uses no tokens, so Settings can confirm your saved key still works — and show what your account's tier and limits actually are — without spending a cent. Gemini and Anthropic have no equivalent, which is why those are verified instead by [System check](#system-check)'s explicitly cost-confirmed one-call test.
 
@@ -8357,7 +8423,7 @@ Also remember that a **thinks** model bills its invisible reasoning as output to
 ### What isn't available
 
 - **Promotion by refresh** — the fetched chat catalogue is large, but it is *unmeasured*, and a refresh can never move a model into the build lane. Promoting one is a deliberate act with nine real runs behind it: either we measure it and ship it, or [you measure it on your own wiki](#test-a-model-on-your-own-wiki). A local result is also confined to your machine — it does not travel with Sync, and it cannot overturn a finding of ours.
-- **Local models** — not supported for The Curator's own calls. The **Local model** row in Settings is a placeholder marked *"not available in this build."* (You *can* point a local model at your wiki through the MCP bridge — see [§13 Option C](#option-c--my-curator-mcp-frontier-model-research-plus-writes-from-v252) — but that is the model reading your wiki, not The Curator calling it.)
+- **Local models** — not supported for The Curator's own calls. A **local model** is named in Settings (Pro) only as a footnote: it is not available in this build. (You *can* point a local model at your wiki through the MCP bridge — see [§13 Option C](#option-c--my-curator-mcp-frontier-model-research-plus-writes-from-v252) — but that is the model reading your wiki, not The Curator calling it.)
 - **OpenAI** — the same: a placeholder row, nothing to configure.
 - **Gemini Pro** — a deliberate omission rather than an oversight. It is a different price class again, and nothing on the list was found short of coverage.
 
@@ -8465,7 +8531,7 @@ This is what makes health usable on a large or shared brain with **hundreds or t
 
 This is the difference between maintaining a 50-page personal wiki and a 3,000-page shared brain: you set the direction, the AI does the per-item judgement, and you approve the batch — instead of clicking a thousand times.
 
-> Don't have an API key configured? **Free repairs** and **Your decision** work as ever. The AI buttons stay on screen, disabled, with a line under them linking to Providers & keys.
+> Don't have an API key configured? **Free repairs** and **Your decision** work as ever. The AI buttons stay on screen, disabled, with a line under them linking to AI model & keys.
 
 > **Buttons grey out while a fix is running** — including a fix you started, then navigated away from and came back to. If you see *"An earlier fix on this domain is still running. Wait for it to finish before starting another."*, that's a real operation still finishing on disk.
 
@@ -8802,7 +8868,7 @@ The same thing happens when you use the batch **Merge N spelling variants** butt
 
 **There is also a batch option, for spelling variants only**: **Merge N spelling variants**. A pair qualifies only when the AI answered with high confidence **and** the names themselves are the same word spelled differently — `hand-off` and `handoff`, `e-mail` and `email`, `neural-network` and `neural-networks`. High confidence alone is not enough, because the AI has called pairs like `gemini` and `gemini-3.1-flash-lite` high confidence. Those pairs need your own reading at the review desk. The app checks this itself when the batch runs, and also refuses a pair whose page has changed since the AI read it. Before it runs, the confirm names what will happen: *"Combines each pair's bullet sections onto the kept page, retargets every `[[wikilink]]` across the domain…"*. Plurals ending in `-ies` (`ontology`, `ontologies`) do not count as spelling variants, so those go through the desk as well.
 
-You can tune **Cost ceiling per scan** and **Maximum candidate pairs per scan** in **Settings → Health & scan limits**. The defaults are 200,000 tokens and 500 pairs (the ceiling was 50,000 through v3.72.0). They set the size of **one run**, not how large a domain they suit: a 946-page domain measured 3,918 possible pairs and a 3,407-page one 36,333, so a large domain takes many runs, and every run moves forward. A scan estimates its cost first and refuses to start — before you can click Scan — when the estimate is over the ceiling.
+You can tune **Cost ceiling per scan** and **Maximum candidate pairs per scan** in **Settings › AI model & keys › Spending limits** (Pro; with Pro off the tab says both values in a sentence). The defaults are 200,000 tokens and 500 pairs (the ceiling was 50,000 through v3.72.0). They set the size of **one run**, not how large a domain they suit: a 946-page domain measured 3,918 possible pairs and a 3,407-page one 36,333, so a large domain takes many runs, and every run moves forward. A scan estimates its cost first and refuses to start — before you can click Scan — when the estimate is over the ceiling.
 
 For the full guide, see [ai-health.md](ai-health.md).
 
@@ -8851,8 +8917,8 @@ The messages people meet most often:
 |---|---|---|---|
 | *"GitHub rejected the token saved for Sync…"* | Sync's GitHub token expired or was deleted. Nothing was lost | Create a new token on GitHub, then **Replace token** on the Sync page (the panel opens under the message) | [`sync-token-rejected`](errors.md#sync) |
 | *"GitHub didn't accept the access token for this Shared Brain…"* | The GitHub token a Shared Brain connection uses expired or was deleted | Create a new token on GitHub, then **Replace token** on that Shared Brain's card (Domains › its shared-… mirror, or a domain you contribute from › Shared Brain; the panel opens under the message). You stay the same member | [`github-token-rejected`](errors.md#shared-brain) |
-| *"[Provider] didn't accept the API key saved in The Curator…"* | The AI provider refused your key. That request was not charged | **Settings › Providers & keys › Replace key** | [`ai-key-rejected`](errors.md#ai-providers-and-keys) |
-| *"Your [provider] account has run out of credit…"* | The account has no credit left. That request was not charged | Add credit on the provider's website, or switch provider in **Settings › Providers & keys** | [`ai-no-credit`](errors.md#ai-providers-and-keys) |
+| *"[Provider] didn't accept the API key saved in The Curator…"* | The AI provider refused your key. That request was not charged | **Settings › AI model & keys › Replace key** | [`ai-key-rejected`](errors.md#ai-providers-and-keys) |
+| *"Your [provider] account has run out of credit…"* | The account has no credit left. That request was not charged | Add credit on the provider's website, or switch provider in **Settings › AI model & keys** | [`ai-no-credit`](errors.md#ai-providers-and-keys) |
 | *"The Curator isn't responding…"* | The page cannot reach the app: it is restarting, was closed, or the computer slept | Wait a few seconds and try again; if it does not come back, quit The Curator and open it again | [`server-unreachable`](errors.md#the-curator-itself) |
 | *"The Curator was updated, but the previous version is still running…"* | The update is on disk, but the old version is still the one running | Quit The Curator and open it again | [`server-outdated`](errors.md#the-curator-itself) |
 
@@ -8878,7 +8944,7 @@ Download `v3.31.0` or later.
 
 That is the expected first-launch state, not a fault. The app never goes looking for a
 wiki you already have; it starts empty and waits for you to say where yours is. Go to
-**Settings → Knowledge base** and point it at your existing `domains/` folder — everything
+**Settings › Knowledge folder** and point it at your existing `domains/` folder — everything
 appears at once. [§3b](#moving-an-existing-wiki-into-the-app) has the three-step path.
 
 **"The Curator is already running" when I open it**
@@ -8893,8 +8959,8 @@ The most likely cause is **App Translocation**: macOS runs an unsigned app that 
 sitting where it was downloaded from a randomised read-only location, and from there the
 app cannot write the small launcher that Claude Desktop needs to start the bridge. The fix
 is the ordinary one — **drag The Curator into `/Applications`** (the `.dmg` includes a
-shortcut for exactly this), then quit and reopen it, then re-run
-**Settings → MCP bridge**. Running the app straight out of `~/Downloads` has the same
+shortcut for exactly this), then quit and reopen it, then re-run the setup
+(**Settings › Agents → Fix**, or **Projects → Connect an agent**). Running the app straight out of `~/Downloads` has the same
 problem, for the same reason.
 
 **I turned on the menu bar icon and nothing appeared**
@@ -8940,7 +9006,7 @@ A settings file is damaged: it is not valid JSON (often a hand edit with a missi
 
 | File | What it holds | Start fresh forgets |
 |---|---|---|
-| `.curator-config.json` (settings file) | Your API keys, where your knowledge folder is, your other choices | All of those: set your keys again, and point Settings › Knowledge base at your folder again. The folder itself and its pages are not touched |
+| `.curator-config.json` (settings file) | Your API keys, where your knowledge folder is, your other choices | All of those: set your keys again, and point Settings › Knowledge folder at your folder again. The folder itself and its pages are not touched |
 | `.sharedbrain-config.json` (Shared Brain connections file) | Your Shared Brain connections and their tokens | Every connection: join each Shared Brain again. Your wiki pages and mirror domains are not touched |
 
 Two ways out: **fix the file by hand** (open it in a text editor and correct the JSON; the banner clears when you come back to the window), or press **Start fresh** on the banner and confirm. Start fresh moves the damaged file aside (the kept copy stays) and the next save starts a new, empty one. If the banner says the app *can't open* the file, there is no Start fresh: check the file's permissions in The Curator's data folder, then quit The Curator and open it again. **System check** shows the same state in its settings-files row. In the browser install the data folder is the `the-curator` folder; for the apps see [mac-app.md](mac-app.md) and [windows-app.md](windows-app.md).
@@ -8951,7 +9017,7 @@ Node.js is not installed, or the terminal can't find it. Download it from [nodej
 
 **"No LLM API key found" error when starting the server**
 
-No API key is configured. Open the app in your browser and use **Settings → Providers & keys → Add key → Save** (the Getting started panel links you straight there). If you prefer to use a file, check that `.env` exists in the `the-curator` folder with `GEMINI_API_KEY=your_key_here`.
+No API key is configured. Open the app in your browser and use **Settings › AI model & keys → Add key → Save** (the Getting started panel links you straight there). If you prefer to use a file, check that `.env` exists in the `the-curator` folder with `GEMINI_API_KEY=your_key_here`.
 
 **The server starts but `http://localhost:3333` shows "This site can't be reached"**
 
@@ -8997,7 +9063,7 @@ Update to v3.9.1 or later. This was a real bug, not a provider hiccup, and the e
 
 Claude can reply in several pieces, and one of them can be the model's own reasoning. The Curator was only ever reading the *first* piece — so if the model thought before answering, the app found no answer and reported one. Whether that happened depended on the model: it did not happen on the default `claude-haiku-4-5`, which is why most users never saw it, but it happened every time on `claude-sonnet-5` — the first model The Curator falls back to when your usual one is retired. In other words the failure was most likely to appear on the day the safety net was supposed to save you.
 
-If you cannot update yet, switching the active provider to Gemini in **Settings → Providers & keys** is a working stopgap.
+If you cannot update yet, switching the active provider to Gemini in **Settings › AI model & keys** is a working stopgap.
 
 **Ingest spins for a very long time then fails**
 

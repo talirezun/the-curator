@@ -104,7 +104,7 @@
 // v4.3.0 fix round (e2e M6): step 3 opens the ONE connect flow on Projects.
 import { requestProject } from './memory.js';
 import { navigate, afterViewMount, icon, escapeHtml,
-         requestDomainFold, ADD_SOURCES_FOLD } from '../app.js';
+         requestDomainFold, ADD_SOURCES_FOLD, requestSettingsSection } from '../app.js';
 import { loadUiState, durableStorage } from '../shared/ui-state.js';
 // G1 (v3.71.0): the framing ⓘ beside this panel's own title — the first
 // screen a user who dismisses this guide otherwise never sees the shape of.
@@ -1073,7 +1073,7 @@ function render() {
       (allDone
         ? '<p class="obp-foot">Everything here is done — this guide will not come back on its own.</p>'
         : '<p class="obp-foot">You can ignore this and just start typing. ' +
-          'Settings → General → Show setup guide brings it back.</p>') +
+          'Settings › Show setup guide brings it back.</p>') +
     '</section>';
 
   // Recorded HERE, next to the paint it describes, rather than at the call
@@ -1162,6 +1162,11 @@ function go(stepId) {
   // e2e M6: the bridge step opens the ONE connect flow (recorded first, the
   // same record-then-navigate order).
   if (stepId === 'bridge') requestProject(null, null, { connect: true });
+  // v4.6.0: Settings is one page with tabs and no sidebar; the key step asks
+  // for its AI model & keys tab by the door every view uses (record, then
+  // navigate), and goToProvidersAndKeys below presses the tab when Settings
+  // was already on screen (no new mount consumes the request then).
+  if (stepId === 'api-key') requestSettingsSection('providers');
   navigate(view);
   // views/settings.js's freshState() opens on SETTINGS_SECTIONS[0], which is
   // 'general' since v3.72 — NOT the API-keys section. So the key step clicks
@@ -1226,18 +1231,20 @@ function goToDomainsCreate() {
 // degradation contract where a renamed hook leaves the user on Settings
 // with the section list in front of them rather than throwing.
 //
-// The selector is the row views/settings.js renders from SETTINGS_SECTIONS
-// (`<button class="settings-nav-row" data-section="mcp">`). Queried by the
-// pair, not by the class alone, so a reordering of that array cannot make
-// this click a different section.
+// v4.6.0: the target is the Agents tab of the Settings page's tab strip,
+// by its id; the old sidebar row (a nav-row button with data-section="mcp")
+// went with the sidebar.
 function goToMcpBridge() {
-  document.querySelector('.settings-nav-row[data-section="mcp"]')?.click();
+  // v4.6.0: the Agents TAB of the one Settings page (shared/tabs.js id `stt-tab-mcp`).
+  document.getElementById('stt-tab-mcp')?.click();
 }
 
 // The same, for the key step (v4.1.2, audit O3): Settings' own Providers &
 // keys row (`data-section="providers"`), the section with the key fields.
 function goToProvidersAndKeys() {
-  document.querySelector('.settings-nav-row[data-section="providers"]')?.click();
+  // v4.6.0: the AI model & keys TAB (`stt-tab-providers`); no-op when it is
+  // already the shown tab (a selected tab ignores its own press).
+  document.getElementById('stt-tab-providers')?.click();
 }
 
 // ── Refresh loop ─────────────────────────────────────────────────────────

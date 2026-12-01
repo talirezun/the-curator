@@ -63,6 +63,12 @@ const section = (t) => console.log(`\n${t}`);
 // v4.2: this suite holds the PRO view of step 5 (today's body, the folds and
 // tables, with the audit's fixes). The simple view and the two modes'
 // warning parity are scripts/test-context-setup-modes.js's.
+// v4.6.0 (P5-D12): the server-written lines and presses say their plain twin
+// while Pro is off; this suite's pins are the PRO words, so Pro is switched
+// on here (shared/pro.js's own setPro, over a stub fetch). §25 holds Simple.
+const PRO = await import('../src/public/next/shared/pro.js');
+PRO.__setProEnv({ fetch: async (_u, o) => ({ ok: true, json: async () => ({ uiDetail: JSON.parse(o.body).uiDetail }) }), toast: () => null, dismissToast: () => false });
+await PRO.setPro(true);
 const S0 = await import('../src/public/next/views/setup-step.js');
 const S = { ...S0, renderSetupBody: (s, ui = {}) => S0.renderSetupBody(s, { pro: true, ...ui }) };
 const iso = (msAgo) => new Date(Date.now() - msAgo).toISOString();
@@ -315,10 +321,10 @@ section('§6  the fix buttons');
     fix: { kind: 'reveal', path: '/Users/t/.gemini/antigravity/mcp_config.json', label: 'Reveal mcp_config.json' } };
   const b = S.fixButtons(bridge, null);
   ok(/data-setup-act="reveal" data-path="\/Users\/t\/\.gemini\/antigravity\/mcp_config\.json">Reveal mcp_config\.json</.test(b), 'a contract reveal: its own absolute path and label, no repository needed', b);
-  ok(/data-setup-act="settings">Open Settings › MCP bridge</.test(b), '…and "Open Settings › MCP bridge" beside it');
+  ok(/data-setup-act="settings">Open Settings › Agents</.test(b), '…and "Open Settings › Agents" beside it');
   const nh = S.toFixNotes({ toFix: [bridge], repo: null });
   ok(/<span class="mem-setup-inline-path">~\/\.gemini\/antigravity\/mcp_config\.json<\/span>/.test(nh), 'the file path in the sentence is set in mono', nh);
-  ok(/href="\/api\/setup\/skills\/my-curator\.zip" download/.test(S.fixButtons({ fix: { kind: 'skills' } }, null)), 'outdated skills → Open Settings › MCP bridge and the two .zip downloads');
+  ok(/href="\/api\/setup\/skills\/my-curator\.zip" download/.test(S.fixButtons({ fix: { kind: 'skills' } }, null)), 'outdated skills → Open Settings › Agents and the two .zip downloads');
   ok(/data-setup-act="change-repo">Change folder</.test(S.fixButtons({ fix: { kind: 'change-repo' } }, null)), 'a folder not on this computer → Change folder');
   ok(/data-setup-act="copy-marker">Copy marker line</.test(S.fixButtons({ fix: { kind: 'copy-marker' } }, null)), 'a missing marker → Copy marker line');
 }
@@ -576,8 +582,8 @@ section('§15 every button is labelled with what it does — fixes[] in order (a
   ok(!/\bscope\b/i.test(textOf(S.renderSetupBody({ data: d }, {})).replace(/data-[a-z-]+="[^"]*"/g, '')), 'no "scope" anywhere in the step\'s to-fix copy');
   const b2 = S.fixButtons(d.toFix[2], d.repo);
   ok(/data-setup-act="reveal" data-path="\/Users\/t\/\.gemini\/antigravity\/mcp_config\.json">Reveal file</.test(b2)
-    && /data-setup-act="check">Check again</.test(b2) && /data-setup-act="settings">Open Settings › MCP bridge</.test(b2),
-  'bridge-file: Reveal file · Check again · Open Settings › MCP bridge (an older server\'s "Open Tools on this Mac" label is re-worded)', b2);
+    && /data-setup-act="check">Check again</.test(b2) && /data-setup-act="settings">Open Settings › Agents</.test(b2),
+  'bridge-file: Reveal file · Check again · Open Settings › Agents (an older server\'s "Open Tools on this Mac" label is re-worded)', b2);
   ok(/data-setup-act="copy-snippet" data-tool="antigravity">Copy MCP entry</.test(S.fixButtons(d.toFix[3], d.repo)), 'copy-snippet: "Copy MCP entry", naming its tool');
   const b4 = S.fixButtons(d.toFix[4], d.repo);
   ok(/<a class="btn btn-secondary btn-xs" href="\/api\/setup\/skills\/my-curator\.zip" download>Get the new my-curator skill \(\.zip\)<\/a>/.test(b4)
@@ -952,14 +958,73 @@ section('§24 the Tools fold says what "ready" takes, in one sentence');
   for (const plat of ['darwin', 'win32', 'linux', '']) {
     P.setPlatform(plat);
     const html = S.fixButtons(door, null);
-    ok(html.includes('>Open Settings › MCP bridge<'), (plat || 'unknown') + ': button says "Open Settings › MCP bridge"');
+    ok(html.includes('>Open Settings › Agents<'), (plat || 'unknown') + ': button says "Open Settings › Agents"');
     ok(!/this (Mac|PC|computer)|Tools on this/.test(html), (plat || 'unknown') + ': no machine word and no "Tools on this" in the buttons');
   }
   P.setPlatform(null);
-  ok(/>Open Settings › MCP bridge</.test(S.fixButtons({ fix: { kind: 'settings', label: 'Open Tools on this Mac' } }, null)),
+  ok(/>Open Settings › Agents</.test(S.fixButtons({ fix: { kind: 'settings', label: 'Open Tools on this Mac' } }, null)),
     'an older server\'s label "Open Tools on this Mac" reads as the door that exists now');
   ok(/>Open the bridge page</.test(S.fixButtons({ fix: { kind: 'settings', label: 'Open the bridge page' } }, null)),
     'CONTROL: any other server label is kept verbatim');
+}
+
+section('§25 P5-D12: with Pro off, the server\'s plain twin — in the connect flow\'s steps, the notes and the presses');
+{
+  await PRO.setPro(false);
+  ok(S.setupWordsSimple() === true, 'Pro off: the plain words are in force');
+  const line = { tool: 'windsurf', kind: 'bridge', text: 'Windsurf: no MCP entry in ~/.codeium/windsurf/mcp_config.json (JSON).',
+    detail: 'Paste the snippet, then restart Windsurf.',
+    simpleText: 'Windsurf is not connected to The Curator yet.', simpleDetail: 'Put the setup text in its settings file, then restart Windsurf.',
+    fixes: [{ kind: 'copy-snippet', tool: 'windsurf', label: 'Copy MCP entry', simpleLabel: 'Copy the setup text' },
+      { kind: 'copy-marker', label: 'Copy marker line', simpleLabel: 'Copy the project line' }] };
+  const ws = windsurf380();
+  const d = { ...maint(), tools: [ws], addedTools: ['windsurf'], toFix: [line] };
+  const steps = S.toolGuideSteps(ws, d).steps;
+  const s1 = steps.find((x) => x.key === 'mcp');
+  const s1text = stripTags(s1.html + s1.doors);
+  ok(/Windsurf is not connected to The Curator yet\./.test(s1text) && /Put the setup text in its settings file/.test(s1text),
+    'the connect flow\'s step 1 says the server\'s simpleText and simpleDetail', s1text.slice(0, 400));
+  ok(!/no MCP entry|Paste the snippet/.test(s1text), '…and not the technical line', s1text.slice(0, 400));
+  ok(/>Copy the setup text</.test(s1.doors) && !/>Copy MCP entry</.test(s1.doors), '…its press says "Copy the setup text"', s1.doors);
+  const bare = S.toolGuideSteps(ws, { ...maint(), tools: [ws], addedTools: ['windsurf'] }).steps.find((x) => x.key === 'mcp');
+  ok(/>Copy the setup text</.test(bare.doors) && !/Copy MCP entry/.test(bare.doors), 'a step with no to-fix line: its own Copy press says "Copy the setup text"', bare.doors);
+  const notes = S.toFixNotes(d);
+  ok(/Windsurf is not connected to The Curator yet/.test(notes) && !/no MCP entry/.test(notes), 'the page\'s notes say the twin too');
+  ok(/>Copy the project line</.test(S.fixButtons({ fixes: [{ kind: 'copy-marker' }] }, null)), 'an older server with no simpleLabel: Simple\'s own default "Copy the project line"');
+  const older = { ...line, simpleText: undefined, simpleDetail: undefined };
+  ok(/no MCP entry/.test(S.toFixNotes({ ...d, toFix: [older] })), 'an older server with no twin: its own words are said (never nothing)');
+  await PRO.setPro(true);
+  const pro1 = S.toolGuideSteps(ws, d).steps.find((x) => x.key === 'mcp');
+  ok(/no MCP entry/.test(stripTags(pro1.html)) && />Copy MCP entry</.test(pro1.doors), 'Pro on: the technical words and "Copy MCP entry" (dumb cross-check)');
+}
+
+section('§26 P5-D12 (audit M4): the connect flow\'s OWN prose and the steps reader, with Pro off');
+{
+  // The Simple words: no protocol, no file format, no "entry", no "marker".
+  // A file's own name or path is a fact the person needs, so it is taken out
+  // before the check (as test-setup-check §D12 does).
+  const FILE = /(?:~?\/)?[\w.\/-]*\.(?:jsonc?|toml|ya?ml|md)\b/gi;
+  const BAN = /\bMCP\b|JSON|TOML|YAML|snippet|marker|\bentry\b|state\//i;
+  const plainOk = (txt) => !BAN.test(String(txt).replace(FILE, ''));
+  const ws = windsurf380();
+  const d = { ...maint(), tools: [ws], addedTools: ['windsurf'] };
+  await PRO.setPro(false);
+  const step = S.toolGuideSteps(ws, d).steps.find((x) => x.key === 'mcp');
+  const txt = stripTags(step.html + step.doors);
+  ok(/Add this setup text to/.test(txt) && plainOk(txt), 'Simple: the step says "Add this setup text to …", with no MCP / JSON / entry', txt.slice(0, 400));
+  for (const variant of [{ custom: true, mcpTarget: null }, { measured: false }]) {
+    const t2 = { ...ws, ...variant };
+    const st2 = S.toolGuideSteps(t2, { ...d, tools: [t2] }).steps.find((x) => x.key === 'mcp');
+    ok(plainOk(stripTags(st2.html + st2.doors)), 'Simple: the ' + (variant.custom ? 'custom agent' : 'unmeasured') + ' form is in the plain words too', stripTags(st2.html).slice(0, 300));
+  }
+  const ev = S.toolEvidence({ ...ws, evidence: [{ heading: 'MCP bridge', lines: ['ok'] }] }, d);
+  ok(ev[0].heading === 'Connection to The Curator', 'Simple: the reader\'s heading is "Connection to The Curator"', ev[0].heading);
+  const ev2 = S.toolEvidence({ id: 'x', label: 'X', bridge: { word: 'ok' } }, d);
+  ok(ev2.some((e) => e.heading === 'Connection to The Curator') && !ev2.some((e) => /MCP/.test(e.heading)), 'Simple: and so for an older server\'s cells');
+  await PRO.setPro(true);
+  const proStep = S.toolGuideSteps(ws, d).steps.find((x) => x.key === 'mcp');
+  ok(/Add this entry to/.test(stripTags(proStep.html)) && S.toolEvidence({ ...ws, evidence: [{ heading: 'MCP bridge', lines: ['ok'] }] }, d)[0].heading === 'Connection (MCP)',
+    'Pro: the technical words stay (dumb cross-check)', stripTags(proStep.html).slice(0, 300));
 }
 
 console.log(`\n${failed ? '✗' : '✓'} test-next-setup-step: ${passed} passed, ${failed} failed`);

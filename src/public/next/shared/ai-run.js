@@ -6,7 +6,7 @@
 // action (or action group) it describes:
 //
 //   before   Runs on Flash Lite 2.5 · ≈6k tokens · ≈$0.0011 · Change model
-//   no key   Needs an AI provider key · Add one in Providers & keys
+//   no key   Needs an AI provider key · Add one in AI model & keys
 //   after    Ran on Flash Lite 2.5 · 5,812 in / 640 out · $0.0008
 //
 // It renders what src/brain/ai-run.js produced — `describeRun()` (a route's
@@ -21,7 +21,7 @@
 // · Figures are mono and tabular. The line has NO tone colour: a price is a
 //   fact, not a warning. A budget over-run keeps its own loud line elsewhere.
 // · Never behind a chevron (v3.16.1): hosts render it unfolded.
-// · The door — "Change model" / "Add one in Providers & keys" — is ONE door,
+// · The door — "Change model" / "Add one in AI model & keys" — is ONE door,
 //   Settings › Providers & keys. It is omitted inside Settings itself. It is
 //   wired by `wireAiRunDoors` with the shell's functions INJECTED, never
 //   imported: app.js touches `document` at import time, and a module that
@@ -84,8 +84,15 @@ function fig(text) {
   return '<span class="ai-run-fig">' + escapeHtml(text) + '</span>';
 }
 
-function door(text) {
-  return '<button type="button" class="ai-run-door" data-ai-run-door="providers">'
+// v4.6.0 fix round (audit M5): each door names the PLACE it opens on AI
+// model & keys — "Change model" → Your AI model (#stg-model), "Add one" →
+// Providers (#stg-keys) — so Settings brings it into view and puts focus on
+// it (views/settings/model.js SECTION_ALIASES); an unknown value lands on the
+// tab itself.
+const DOOR_SECTIONS = new Set(['providers', 'model', 'keys']);
+function door(text, section) {
+  const s = DOOR_SECTIONS.has(section) ? section : 'providers';
+  return '<button type="button" class="ai-run-door" data-ai-run-door="' + s + '">'
     + escapeHtml(text) + '</button>';
 }
 
@@ -117,7 +124,7 @@ export function renderRunsOn(runsOn, opts) {
   if (!runsOn || typeof runsOn !== 'object') return '';
   if (runsOn.needsKey === true) {
     return wrap('<span class="ai-run-lead">Needs an AI provider key</span>'
-      + (o.inSettings ? '' : SEP + door('Add one in Providers & keys')), o.id, o.extraLine);
+      + (o.inSettings ? '' : SEP + door('Add one in AI model & keys', 'keys')), o.id, o.extraLine);
   }
   if (!runsOn.model && !runsOn.modelLabel) return '';
 
@@ -151,7 +158,7 @@ export function renderRunsOn(runsOn, opts) {
     const about = aboutDuration(runsOn.medianLatencyMs);
     if (about) parts.push(about);
   }
-  if (!o.inSettings) parts.push(door('Change model'));
+  if (!o.inSettings) parts.push(door('Change model', 'model'));
   return wrap(parts.join(SEP), o.id, o.extraLine);
 }
 
@@ -234,7 +241,8 @@ export function wireAiRunDoors(root, deps) {
     const btn = t && typeof t.closest === 'function' ? t.closest('[data-ai-run-door]') : null;
     if (!btn) return;
     if (typeof e.preventDefault === 'function') e.preventDefault();
-    d.requestSettingsSection('providers');
+    const want = btn.getAttribute && btn.getAttribute('data-ai-run-door');
+    d.requestSettingsSection(DOOR_SECTIONS.has(want) ? want : 'providers');
     d.navigate('settings');
   });
   return true;

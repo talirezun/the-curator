@@ -641,7 +641,7 @@ section('§5  THE SPEND GATE — the cost promise is never folded, never dyed');
   const noKey = callOrFail('AI help, no AI key', () =>
     render({ busyKey: null, aiAvailable: false, aiRunsOn: { job: 'wiki-health', needsKey: true }, estimates: {} }));
   if (noKey) {
-    ok(noKey.includes('Needs an AI provider key') && noKey.includes('data-ai-run-door="providers"'),
+    ok(noKey.includes('Needs an AI provider key') && noKey.includes('data-ai-run-door="keys"'),
        'the no-key state is the shared run line, with its door to Providers & keys');
     ok(noKey.includes('<AIBTN/>') && !noKey.includes('Open Settings'),
        'the AI actions are still rendered (disabled, never hidden) and the General door is gone');

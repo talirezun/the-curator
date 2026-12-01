@@ -38,7 +38,7 @@ to open.
 | How you install it | [Download the installer](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe) and open it | Paste one line into PowerShell |
 | Where it appears | Its own window | A tab in your browser at `http://localhost:3333` |
 | Tray icon | Optional ([§ The tray icon](#the-tray-icon)) | None |
-| Updates | From inside the app: it downloads and installs the new version and reopens | Settings → Update, or the same PowerShell line again |
+| Updates | From inside the app: it downloads and installs the new version and reopens | Settings › General → Check for updates, or the same PowerShell line again |
 | Your notes live in | `%LOCALAPPDATA%\TheCurator\App\domains` (or any folder you choose) | `%USERPROFILE%\the-curator\domains` (or any folder you choose) |
 
 You can have both on one PC; see [§ Switching from the browser install](#switching-from-the-browser-install).
@@ -137,7 +137,7 @@ with your other settings), and today it changes the **Projects** page and, since
 
 The app updates itself. There are two ways in, and they run the same update:
 
-- **Settings → General → Software update → Check for updates**
+- **Settings › General › Software update › Check for updates**
 - **Help → Check for Updates…** in the menu
 
 | Step | What happens |
@@ -193,11 +193,14 @@ it runs a downloaded installer again, the app checks its SHA-256 again.
 The app can show an icon in the notification area (by the clock) that answers one question without
 opening the window: **has my agent actually saved, and how long ago?** It carries the same facts as
 the Mac app's menu bar icon ([User Guide § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app)): the
-save pulse, the last 24 hours' active work, your domains, and Open The Curator · Settings · Quit.
+save pulse, the last 24 hours' active work, your domains, and Open Projects… · Open The Curator ·
+Settings · Quit (*Open Project Context…* until v4.6.0). On Windows the save pulse opens a small page
+whose first item is **Open Projects…**; a project row with more work-streams than fit ends in
+*N more in Projects…*.
 
 | | |
 |---|---|
-| Turn it on | **Settings → General → Tray icon → Show the tray icon**. It is off by default. |
+| Turn it on | **Settings › General → Tray icon → Show the tray icon**. It is off by default. |
 | The icon | A ring, as on the Mac: **empty** while The Curator is running, with a **filled centre** while an agent is saving working state on this PC (within the last two minutes). White on a dark taskbar, black on a light one. |
 | **Left-click** the icon | Opens the **popover**: a small panel above the clock with everything the Mac menu shows, in the same order, with the same pictures (the save pulse at twice its size, the coloured freshness dots, each domain's bar in its own colour) and each item's second line under it. An item with a **›** opens its own page inside the panel (a project's actions and its details, the saves by tool, your domains); **‹** goes back. Click the icon again, press **Esc**, or click anywhere else to close it. It follows Windows' light or dark mode. **Open The Curator** opens the window. |
 | Keyboard | **Win+B** then the arrow keys reach the icon; **Enter** opens the popover. **↑ ↓** move, **→** or **Enter** opens a page, **←** or **Backspace** goes back, **Esc** goes back or closes. |
@@ -220,11 +223,11 @@ The app can write its own entry into Claude Desktop's settings for you:
 
 1. **Quit Claude Desktop fully**: right-click its icon by the clock → **Quit** (closing its window is not enough).
 2. In The Curator: **Projects** → open a project → **+ Connect an agent** → **Claude Desktop**, and
-   on **Connect it on this computer** click **Set it up for me**, then **Apply**. *(The same install is
-   still in **Settings → MCP bridge**, section **Agent harnesses** — tick Claude Desktop, **Install
-   for me**, **Apply**.)*
+   on **Connect it on this computer** click **Set it up for me**, then **Apply**. *(With **Pro** on, the
+   same install is also in **Settings › Agents**, section **Agent harnesses** — tick Claude Desktop,
+   **Install for me**, **Apply**.)*
 3. Open Claude Desktop again, then click **Check again** in The Curator; its row should read
-   **Ready** once it has saved the project from this PC (in Settings › MCP bridge: **connected**).
+   **Ready** once it has saved the project from this PC (in Settings › Agents: **Ready**).
 
 **Projects → a project → Agents agrees (v4.1.2).** The project's setup check reads Claude Desktop's Windows
 settings file from every place the installer looks (under `%APPDATA%` and `%LOCALAPPDATA%`), and
@@ -272,13 +275,13 @@ setup check, the agents' working state and the `my-curator` command line).
   was, because changing it would make every page look changed.
 - Folder names with `%`, `$`, quotes or a network share root no longer break Sync (v4.1.2).
 - **The knowledge folder can't change while Sync is connected** (v4.1.2): disconnect Sync, change the
-  folder, then connect again. See [User Guide § 16 → Knowledge base folder](user-guide.md#knowledge-base-folder).
+  folder, then connect again. See [User Guide § 16 → Knowledge folder](user-guide.md#knowledge-folder--where-your-domains-live).
 
 ---
 
 ## Choosing a folder
 
-The knowledge folder is set in **Settings → Knowledge base → Choose folder** (Windows' own folder
+The knowledge folder is set in **Settings › Knowledge folder → Choose folder** (Windows' own folder
 dialog), or by pasting a path. The app checks the folder before it uses it, and says in words what
 is wrong. Every message is in [the error catalogue → Choosing a folder on Windows](errors.md#choosing-a-folder-on-windows).
 
@@ -326,15 +329,15 @@ from each other.
 **To use the knowledge you already have in the app:**
 
 1. Double-click **Stop The Curator (browser)**, so the browser install is not running.
-2. Open the app. In **Settings → Knowledge base → Choose folder**, pick `%USERPROFILE%\the-curator\domains`.
+2. Open the app. In **Settings › Knowledge folder → Choose folder**, pick `%USERPROFILE%\the-curator\domains`.
    Nothing is copied or moved: the app now works on the same files.
-3. Paste your API key again in **Settings** (keys are never copied between installs).
+3. Paste your API key again in **Settings › AI model & keys** (keys are never copied between installs).
 4. If you used Personal Sync: connect Sync in the app to the **same** repository, with a GitHub
    token. The app finds the browser install's sync history next to that folder and carries on with
    it, instead of starting a second history over the same files. If you later replace the token in
    one install, replace it in the other too.
 5. Press **Set it up for me** (**Projects → Connect an agent → Claude Desktop**; it reads **Update
-   it for me** when an older entry is there), or **Install for me** in **Settings → MCP bridge**, so Claude Desktop starts the app's bridge
+   it for me** when an older entry is there), or, with Pro on, **Install for me** in **Settings › Agents**, so Claude Desktop starts the app's bridge
    instead of the browser install's (Claude Desktop holds one My Curator entry).
 
 **Run one of them at a time.** Two installs writing into one knowledge folder at once can get in
@@ -382,7 +385,7 @@ and [build-extra](https://github.com/git-for-windows/build-extra).
 | A folder is refused | The message says why; see [§ Choosing a folder](#choosing-a-folder) |
 | *Disconnect Sync before you change the folder* | Sync is connected, and it backs up the folder you have now. Open **Sync → Disconnect**, change the folder, then connect again |
 | A red banner: *The Curator can't read its settings file* | The file in `%LOCALAPPDATA%\TheCurator\App` is damaged and nothing is saved over it. Fix it by hand, or press **Start fresh** ([User Guide § 18](user-guide.md#everything-else)) |
-| Anything else | **Settings → General → Run system check**, and the log at `%LOCALAPPDATA%\TheCurator\logs\curator.log` |
+| Anything else | **Settings › General → Run system check**, and the log at `%LOCALAPPDATA%\TheCurator\logs\curator.log` |
 
 How the app is built, and the decisions behind it, are in [desktop/README.md](../desktop/README.md)
 and [docs/dev/decisions-app.md](dev/decisions-app.md#app-lifecycle-install-and-update).

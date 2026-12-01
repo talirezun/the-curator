@@ -1355,7 +1355,9 @@ function renderConfigured(s) {
     primaryHtml: syncNowButtonHtml(acting, disabled),
     menuHtml: renderListboxHtml(syncMenuCfg(disabled)),
     tiles: SM.syncTiles({ status: s, remote: state.remote, domains: state.domains }, now)
-      .map((t) => (state.revalidating === true ? { ...t, markHtml: checkingFigureHtml(state) } : t)),
+      // figureBox: the figure is its own box beside the held mark, as the
+      // sentence is (kit-op-status-text) — e2e-navigation G4 at 375 px in Pro.
+      .map((t) => (state.revalidating === true ? { ...t, markHtml: checkingFigureHtml(state), figureBox: true } : t)),
     tab,
   });
 

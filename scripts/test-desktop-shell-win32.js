@@ -569,7 +569,7 @@ function walk(t, f, trail = []) {
   // item is its own action, worded for what it does.
   const pulse = win.find((i) => i.id === trayMenu.ID_PULSE);
   ok(!!pulse && Array.isArray(pulse.submenu), 'CONTROL — the fixture draws the save pulse, and on Windows its legend is a submenu');
-  eq(pulse.submenu[0].label, 'Open Project Context…', 'the pulse\'s first item says what its click does (it opens Project Context, not "Open in The Curator")');
+  eq(pulse.submenu[0].label, 'Open Projects…', 'the pulse\'s first item says what its click does (it opens Project Context, not "Open in The Curator")');
 
   // The mnemonic.
   ok(winLabels.some((l) => l.includes('r&&d')), 'an "&" in a project name is escaped to "&&", so Windows draws "r&d" and not "rd"');
@@ -624,8 +624,8 @@ function walk(t, f, trail = []) {
   ] }]);
   eq(mixed.submenu.slice(3).map((i) => i.label), ['x · one fact', 'y · another fact'],
     'different sentences keep their leaf\'s name, so no fact loses what it is about');
-  const [pl] = tw.adaptTrayMenuForWindows([{ id: 'p1', label: 'pulse', click() {}, toolTip: 'legend' }], { actionLabels: { p1: 'Open Project Context…' } });
-  eq(pl.submenu[0].label, 'Open Project Context…', 'a top-level leaf\'s action takes the words it is given by id');
+  const [pl] = tw.adaptTrayMenuForWindows([{ id: 'p1', label: 'pulse', click() {}, toolTip: 'legend' }], { actionLabels: { p1: 'Open Projects…' } });
+  eq(pl.submenu[0].label, 'Open Projects…', 'a top-level leaf\'s action takes the words it is given by id');
   const [plain] = tw.adaptTrayMenuForWindows([{ label: 'same', toolTip: 'same' }]);
   ok(!plain.submenu, 'a tooltip that only repeats the label adds nothing');
   const many = tw.adaptTrayMenuForWindows([{ label: 'x', enabled: false, toolTip: Array.from({ length: 40 }, (_, k) => 'line ' + k).join('\n') }])[0];

@@ -669,11 +669,11 @@ section('§4 caps, notices, and "did not check" versus "nothing waiting"');
   }), { now: NOW });
   // Twenty scopes of one project by one tool: ONE row on the face; five of
   // its other scopes are its streams, and the other fourteen are COUNTED on
-  // the row's "N more in Project Context…" — never silently dropped.
+  // the row's "N more in Projects…" — never silently dropped.
   eq(many.active.rows.length, 1, 'one project × one tool is ONE row, however many scopes it has');
   eq([many.active.rows[0].streams.length, many.active.rows[0].streamsHidden], [model.MAX_OTHER_STREAMS, 20 - 1 - model.MAX_OTHER_STREAMS],
     'its other scopes: five shown as streams, the rest counted');
-  ok(menu.flattenTrayMenu(menu.buildTrayMenuTemplate(many, NOOPS)).some((i) => i.label === (20 - 1 - model.MAX_OTHER_STREAMS) + ' more in Project Context…' && typeof i.click === 'function'),
+  ok(menu.flattenTrayMenu(menu.buildTrayMenuTemplate(many, NOOPS)).some((i) => i.label === (20 - 1 - model.MAX_OTHER_STREAMS) + ' more in Projects…' && typeof i.click === 'function'),
     '…and the count is an enabled item routed to Project Context');
 
   // THE FACT AND ITS ABSENCE.
@@ -1197,10 +1197,10 @@ section('§11 main.js source scan — WEAK BY CONSTRUCTION, and labelled as such
     '...and reports "no-view" rather than throwing or clicking null when the selector finds nothing — this is the return value Risk 4 exists for: a rail button silently gone must not silently do nothing');
   ok(/if \(landed === 'project' \|\| landed === 'view'\) return;/.test(src),
     'only "project" or "view" count as success; "no-view" (and any other value, including a caught executeJavaScript error) falls through to the error dialog below — the coupling cannot rot silently');
-  ok(/dialog\.showErrorBox\(\s*'Could not open Project Context'/.test(src),
+  ok(/dialog\.showErrorBox\(\s*'Could not open Projects'/.test(src),
     'a rotted coupling shows a named, actionable dialog...');
-  ok(/Open it with the Context button in the left-hand rail\./.test(src),
-    '...whose remedy text still names "the Context button" — the caption that survives D-A, not "Agent memory" or a view id');
+  ok(/Open it with the Projects button in the left-hand rail\./.test(src),
+    '...whose remedy text names "the Projects button" — the rail’s caption since v4.3.0 (P5-D11), not a view id');
 
   // The quit guard must be untouched by this feature.
   const raw = read(path.join(DESKTOP, 'main.js'));
@@ -1950,10 +1950,10 @@ section('§17 sections, the two pictures, and the items that are now reachable')
   eq(model.stripPulseNoun('7 days · 69 saves'), '7 days · 69 saves',
     '…and a label that never carried it is untouched, so this is a no-op rather than a corruption if the producer reworded');
 
-  // No overflow when everything fits — and no "More in Project Context… (N)"
+  // No overflow when everything fits — and no "More in Projects… (N)"
   // counting (scope, machine) pairs (D8): the retired item is gone.
   eq(built.overflow, null, 'three rows fit the five-row face, so there is no overflow item');
-  ok(!flat.some((i) => /^More in Project Context/.test(i.label || '')), 'and the pair-counting "More in Project Context… (N)" is gone');
+  ok(!flat.some((i) => /^More in Project Context/.test(i.label || '')), 'and the pair-counting "More in Projects… (N)" is gone');
   ok(!['truncatedNote', 'hiddenRows', 'groups', 'groupsOnDisk'].some((k) => Object.prototype.hasOwnProperty.call(built, k)),
     'the model carries none of the retired cap fields');
 

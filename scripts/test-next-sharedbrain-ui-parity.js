@@ -806,40 +806,20 @@ section('5. The HOST SEAM and the LENS (v3.64.0)');
 // what lets "the teardown closes the wizard" be a measurement rather than a
 // grep for the identifier.
 
-// ── The lens + the section renderers, in one sandbox ────────────────────
-// renderCard and gatedLoader are STUBBED to markers: renderCard reaches
-// renderTokenCheck, renderActions, renderCohort and renderAdmin, and lifting
-// that whole tree would make this a test of the card rather than of the
-// lens. Everything the section itself decides is REAL.
-const SEC_FNS = [
-  'inSection', 'sectionDomain', 'mirrorDomainFor', 'sharedLensFor',
-  'renderSection', 'renderSectionDoor', 'renderMirrorStrip', 'formatRelativeTime',
-  // v3.65.3 — the section body's own parts, all REAL.
-  'renderSectionEmpty', 'sectionDomainFacts', 'sectionDotHtml', 'sectionAgeLine', 'sectionRepoCell',
-  // v3.72.1
-  'ageTickAttrs',
-  // v3.99.2 — Replace token, REAL (the mirror strip renders it under a rejection).
-  'tokenCheckApplies', 'freshTokenForm', 'tokenRejectionKey', 'sbTokenPanelOpen', 'renderReplaceToken',
-];
-const secBox = new Function('renderMonitor', 'freshnessTier', 'identitySlotClass', 'formatAge', ...SB_KIT,
+// ── The lens, in one sandbox ────────────────────────────────────────────
+// v4.7.0: the section RENDERERS that used to share this sandbox
+// (renderSection, renderSectionDoor, renderMirrorStrip, renderSectionEmpty,
+// sectionDotHtml, sectionAgeLine) are gone — the Domain page's Shared Brain
+// tab is drawn from the kit by views/shared-brain/{model,page}.js and driven
+// over the REAL render by scripts/test-shared-brain-behaviour.js. The lens is
+// unchanged and still executed here.
+const SEC_FNS = ['inSection', 'sectionDomain', 'mirrorDomainFor', 'sharedLensFor'];
+const secBox = new Function(
   'let state = {};\n' +
-  'let loadGate = null;\n' +
-  'let busyDomains = new Set();\n' +
-  'let hostCtx = { mode: "section", el: {}, domain: "", describeDomain: (s) => ({ slot: ({ research: 7, notes: 4, "shared-cohort": 10 })[s], pages: s === "shared-cohort" ? 42 : null }) };\n' +
-  extractFunction(appJs, 'escapeHtml', 'app.js') + '\n' +
-  ICON_STUB +
-  'function gatedLoader() { return "<div class=\\"STUB-loader\\"></div>"; }\n' +
-  'function renderCard(c) { return "<div class=\\"STUB-card\\" data-conn-id=\\"" + escapeHtml(c.id) + "\\"></div>"; }\n' +
-  // The contributing block is driven on its own below (§S-C); here it is a
-  // marker, so the D-G census stays about the SECTION's decisions.
-  'function renderSectionConnection(c, last) { return "<div class=\\"STUB-card\\" data-conn-id=\\"" + escapeHtml(c.id) + "\\"></div>" + (last ? renderSectionDoor("ghost") : ""); }\n' +
-  'function ensureCard(id) { state.cards = state.cards || {}; return state.cards[id] || (state.cards[id] = { acting: null, message: null, error: false }); }\n' +
-  'function isDomainWriteBusy(d) { return busyDomains.has(d); }\n' +
-  'function getDomainWriteLabel() { return "pull"; }\n' +
+  'let hostCtx = { mode: "section", el: {}, domain: "" };\n' +
   SEC_FNS.map((n) => extractFunction(shared, n, 'shared.js')).join('\n\n') + '\n' +
-  `return { ${SEC_FNS.join(', ')}, __setState: (s) => { state = s; }, __setDomain: (d) => { hostCtx.domain = d; },
-     __setBusy: (list) => { busyDomains = new Set(list); }, __setDescribe: (fn) => { hostCtx.describeDomain = fn; } };`
-)(renderMonitor, freshnessTier, identitySlotClass, formatAge, ...SB_KIT.map((n) => SECTION_KIT[n]));
+  `return { ${SEC_FNS.join(', ')} };`
+)();
 
 {
   // ── D-H: the lens, EXECUTED over every shape the wire can send ────────
@@ -899,121 +879,29 @@ const secBox = new Function('renderMonitor', 'freshnessTier', 'identitySlotClass
     '(control) …and a real pair still answers contributing, so "none" is a verdict and not a constant');
 }
 
+// v4.7.0 (P5-D8, owner-approved): D-G's "one door, zero enable controls in
+// every section state" is REVERSED on purpose. The empty tab's Join with an
+// invite… opens the wizard in place and, with the flag off, the SAME press
+// turns Shared Brain on (views/shared.js openSharedBrainFlow) — the
+// install-level toggle (#btn-sb-enable) is still drawn only by the full view's
+// renderDisabled(). RETIRED by name: "section <state>: renders NO enable
+// control…" and "section <state>: renders EXACTLY ONE door back to the full
+// view" (7 states each), "section off state: says the flag is off ON THIS
+// INSTALL…", "…and renders no connection material it could not have loaded",
+// "section contributing: renders this domain's connection card…", "…and no
+// mirror strip…", "section mirror: a shared-* mirror domain gets the read-only
+// strip…", "…naming the connection that produced it", "…and its last
+// synthesis, as a MONITOR line…", "…and it carries Pull, inside the
+// .sb-card[data-conn-id] root…", "…but NO push and NO synthesize…", the three
+// "mirror strip (GitHub, read-only…)" Replace-token pins, "section none: …",
+// and the four "(control)" pins of the seven states. Their behaviours are
+// re-pinned over the REAL tab render, both modes, in
+// scripts/test-shared-brain-behaviour.js (states, Pull on the mirror, no Send
+// or synthesis on it, Replace token reachable on a read-only mirror, the
+// error states with their retries, the loader).
 {
-  // ── D-G: ONE DOOR, ZERO ENABLE CONTROLS, in every section state ───────
-  const cA = conn({ id: 'a', shared_brain_slug: 'cohort', local_domains: ['research'],
-    last_synthesis_at: null, last_pull_at: null });
-  const base = { loading: false, enabled: true, flagError: null, listError: null, connections: [cA], cards: {} };
-  const setup = (over, domain) => {
-    secBox.__setState(Object.assign({}, base, over || {}));
-    secBox.__setDomain(domain === undefined ? 'research' : domain);
-    return secBox.renderSection();
-  };
-
-  const STATES = {
-    loading:      () => setup({ loading: true }),
-    flagError:    () => setup({ flagError: 'boom' }),
-    off:          () => setup({ enabled: false }),
-    listError:    () => setup({ listError: 'nope' }),
-    none:         () => setup({}, 'unrelated'),
-    mirror:       () => setup({}, 'shared-cohort'),
-    contributing: () => setup({}),
-  };
-  const rendered = {};
-  for (const [name, fn] of Object.entries(STATES)) rendered[name] = fn();
-
-  // THE CENSUS, state by state. `btn-sb-enable` is the id; `enable-flag` is
-  // the route. Both are asserted because a second off-state could be built
-  // out of either half alone.
-  for (const [name, html] of Object.entries(rendered)) {
-    ok(!/btn-sb-enable/.test(html) && !/enable-flag/.test(html),
-      `section ${name}: renders NO enable control — the toggle is install-level and stays on the view's own off state`);
-  }
-  for (const [name, html] of Object.entries(rendered)) {
-    const doors = (html.match(/id="btn-sb-open-view"/g) || []).length;
-    ok(doors === 1, `section ${name}: renders EXACTLY ONE door back to the full view (found ${doors})`);
-  }
-
-  // The off state specifically — D-G's sentence, and nothing more.
-  ok(/Shared Brain is off on this install\./.test(rendered.off),
-    'section off state: says the flag is off ON THIS INSTALL, which is the level the fact lives at');
-  ok(!/STUB-card/.test(rendered.off) && !/sb-sec-mirror/.test(rendered.off),
-    '…and renders no connection material it could not have loaded');
-  // CONTROL, and it is the whole point of the pair: the toggle still exists,
-  // in exactly one renderer, and this suite reads it there.
   ok(/btn-sb-enable/.test(sharedBox.renderDisabled()),
     '(control) renderDisabled() — the VIEW\'s own off state — still carries the one enable control');
-
-  // Contributing vs mirror vs none.
-  ok(/STUB-card/.test(rendered.contributing) && (rendered.contributing.match(/STUB-card/g) || []).length === 1,
-    'section contributing: renders this domain\'s connection card, with its push/pull/synthesize controls');
-  ok(!/sb-sec-mirror/.test(rendered.contributing),
-    '…and no mirror strip, because this domain is not the mirror');
-
-  ok(/sb-sec-mirror/.test(rendered.mirror) && !/STUB-card/.test(rendered.mirror),
-    'section mirror: a shared-* mirror domain gets the read-only strip and NOT the operating card');
-  ok(/Cohort/.test(rendered.mirror),
-    '…naming the connection that produced it');
-  ok(/class="cur-mon-key">synthesis<\/span><span class="cur-mon-value">never</.test(rendered.mirror),
-    '…and its last synthesis, as a MONITOR line reading "never" (no fresh-dot on a time that never happened)');
-  // v3.65.3 — the maintainer's decision: PULL LIVES WHERE IT WRITES. A
-  // read-only member has no contributing domain, so this is the only domain
-  // page their one operation can appear on. The SAME data-sb-action inside
-  // the SAME .sb-card[data-conn-id] root: one mechanism, two hosts.
-  ok(/data-sb-action="pull"/.test(rendered.mirror) && /class="sb-card sb-sec-conn sb-sec-mirror" data-conn-id="a"/.test(rendered.mirror),
-    '…and it carries Pull, inside the .sb-card[data-conn-id] root every listener finds a connection by');
-  ok(!/data-sb-action="push|data-sb-action="synthesize/.test(rendered.mirror),
-    '…but NO push and NO synthesize — those act on the contributing side');
-
-  // v3.99.2 (second audit): a GitHub mirror strip carries a VISIBLE Replace
-  // token opener beside Pull. A read-only member with no contributing domain
-  // has only this card on any domain page; without the opener, Cancel on the
-  // panel a rejected Pull opened left the sentence "use Replace token on this
-  // Shared Brain's card" pointing at nothing.
-  {
-    const ghMirror = (cardState) => {
-      const c = conn({ id: 'm1', shared_brain_slug: 'readers', local_domains: [], read_only: true,
-        storage_type: 'github', github_repo_owner: 'acme', github_repo_name: 'readers' });
-      secBox.__setState(Object.assign({}, base, { connections: [c], cards: cardState ? { m1: cardState } : {} }));
-      secBox.__setDomain('shared-readers');
-      return secBox.renderSection();
-    };
-    const quiet = ghMirror();
-    ok((quiet.match(/data-sb-action="token-replace-open"/g) || []).length === 1 && !/data-sb-token-input/.test(quiet),
-      'mirror strip (GitHub, read-only, no local domains): ONE visible Replace token opener, no open panel');
-    ok(/data-sb-action="pull"[\s\S]*data-sb-action="token-replace-open"[\s\S]*id="btn-sb-open-view"/.test(quiet),
-      '…in the action row, after Pull and before the door');
-    ok(!/data-sb-action="token-replace-open"/.test(rendered.mirror),
-      '(control) a mirror strip whose brain is not on GitHub has no opener (nothing to replace)');
-    const msg = 'Error: GitHub didn’t accept the access token for this Shared Brain (mirror strip test).';
-    rememberErrorDetail(msg, 'pullCollective: GitHub GET tree:main → 401', 'github-token-rejected');
-    const rejected = { acting: null, message: msg, error: true, tokenForm: secBox.freshTokenForm() };
-    const open = ghMirror(rejected);
-    ok(/data-sb-token-input="m1"/.test(open) && !/data-sb-action="token-replace-open"/.test(open),
-      'a rejected Pull: the panel is open on the strip, and the opener steps aside');
-    rejected.tokenForm = { ...secBox.freshTokenForm(), dismissedKey: secBox.tokenRejectionKey(rejected) };
-    const dismissed = ghMirror(rejected);
-    ok(!/data-sb-token-input/.test(dismissed) && /data-sb-action="token-replace-open"/.test(dismissed),
-      'after Cancel: the panel closes and the opener is back, so Replace token is still reachable');
-  }
-
-  ok(!/STUB-card/.test(rendered.none) && !/sb-sec-mirror/.test(rendered.none) &&
-     /isn’t part of a Shared Brain/.test(rendered.none),
-    'section none: a domain in neither list says so, rather than rendering an install-wide list');
-
-  // Anti-vacuity: seven states, seven different strings. Without this every
-  // assertion above could be about one constant with a door in it.
-  const distinct = new Set(Object.values(rendered));
-  ok(distinct.size === Object.keys(rendered).length,
-    `(control) all ${Object.keys(rendered).length} section states render differently (got ${distinct.size})`);
-  // …and the loading state really went through the gate rather than falling
-  // to a branch that happens to look empty.
-  ok(/STUB-loader/.test(rendered.loading),
-    '(control) the loading state renders the delay-gated loader, not an empty box');
-  ok(/boom/.test(rendered.flagError) && /nope/.test(rendered.listError),
-    '(control) both error states render the message they were given');
-  ok(/btn-sb-retry-list/.test(rendered.listError),
-    '…and the list error keeps its retry, so a transient failure is not a dead end in the section either');
 }
 
 {
@@ -1316,191 +1204,38 @@ section('S. v3.65.3 — ④ always open: the section body, states A–E, the rea
 // This suite's ok() takes the CONDITION first; eq() is (actual, expected,
 // label), and prints what it got — written once here, used below.
 const eq = (a, b, label) => ok(a === b, `${label} (got ${JSON.stringify(a)})`);
+// v4.7.0: the section's contributing block (renderSectionConnection: one
+// monitor, one action row, five fold rows) and its states A–E (renderSection)
+// are gone; RETIRED by name: every "C: …" pin of this block (the root, no card
+// in the card, ONE monitor, the fresh-dot age line, "never" with no dot, the
+// mirror and contributing dots, the loud cost and skips, the action row and its
+// door, no btn-primary, the five fold rows closed with their readings —
+// including "C: the leave row names the fellow id", which the owner reported
+// as an internal id — the Leave sentence, the token ⓘ and expiry note, the
+// plain contributor's block, the held/forced-open rows, the loud rejected
+// token, held write and open Replace token, and the quiet Replace token), and
+// "A: …", "B: …", "a domain the host did not index carries no identity dot…",
+// "E: …", "D: …" (5). The tab that replaces them is pinned over the REAL render
+// in both modes by scripts/test-shared-brain-behaviour.js and its words by
+// scripts/test-shared-brain-page.js. Leave's consequences are still the
+// function below, unchanged, and still pinned here.
 {
-  // The contributing block, EXECUTED with the real kit parts and the REAL
-  // decisions it leans on (adminAffordances, tokenCheckApplies, the two
-  // confirms, the fold row). renderCohortBody / renderAdminBody are markers:
-  // their contents are the full view's, pinned elsewhere.
-  const C_FNS = [
-    'inSection', 'sectionDomain', 'mirrorDomainFor', 'domainsForAction', 'formatRelativeTime',
-    'sectionDomainFacts', 'sectionDotHtml', 'sectionAgeLine', 'sectionRepoCell', 'sectionFoldRow',
-    'renderSectionDoor', 'renderSectionConnection', 'renderPushConfirm', 'renderSynthesizeConfirm',
-    'tokenCheckApplies', 'adminAffordances',
-    // v3.72.1
-    'ageTickAttrs', 'sectionPushedLine', 'pendingReading', 'leaveConsequences', // v4.1.2
-    'tokenVerdictLoud', // v3.99.2
-    'freshTokenForm', 'tokenRejectionKey', 'sbTokenPanelOpen', 'renderReplaceToken', // v3.99.2 Replace token
-  ];
-  const cBox = new Function('renderMonitor', 'freshnessTier', 'identitySlotClass', 'explainerMark', 'formatAge', ...SB_KIT,
-    'let state = { cards: {}, expandedSecRows: new Set(), expandedAdmin: new Set() };\n' +
-    'let busyDomains = new Set();\n' +
-    'let hostCtx = { mode: "section", el: {}, domain: "research", describeDomain: (s) => ({ slot: ({ research: 7, notes: 4, "shared-cohort": 10 })[s], pages: null }) };\n' +
-    extractFunction(appJs, 'escapeHtml', 'app.js') + '\n' + ICON_STUB +
-    extractConst(shared, 'TOKEN_CHECK_READING', 'shared.js') + '\n' +
-    extractConst(shared, 'TOKEN_EXPIRY_NOTE', 'shared.js') + '\n' +
-    'function ensureCard(id) { return state.cards[id] || (state.cards[id] = { acting: null, message: null, error: false, tokenCheck: null, tokenChecking: false, pushConfirmOpen: false, synthesizeConfirmOpen: false, revokeOpen: false, shownAdminToken: null, adminTokenProvisioned: false }); }\n' +
-    'function isDomainWriteBusy(d) { return busyDomains.has(d); }\n' +
-    'function getDomainWriteLabel() { return "pull"; }\n' +
-    'function renderCohortBody() { return "<div class=\\"STUB-cohort\\"></div>"; }\n' +
-    'function renderAdminBody() { return "<div class=\\"STUB-admin\\"></div>"; }\n' +
-    C_FNS.map((n) => extractFunction(shared, n, 'shared.js')).join('\n\n') + '\n' +
-    `return { ${C_FNS.join(', ')}, __card: (id) => ensureCard(id), __state: () => state,
-       __setBusy: (l) => { busyDomains = new Set(l); } };`
-  )(renderMonitor, freshnessTier, identitySlotClass, explainerMark, formatAge, ...SB_KIT.map((n) => SECTION_KIT[n]));
-
-  const recent = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
-  const c = conn({ id: 'c1', label: 'Research_Group 2026', shared_brain_slug: 'cohort', local_domains: ['research'],
-    storage_type: 'github', github_repo_owner: 'acme', github_repo_name: 'cohort-brain',
-    pending_pages: 50, permanent_skip: ['a.md', 'b.md', 'c.md'], last_pull_at: recent, last_push_at: null,
-    has_admin_token: true, fellow_id: 'c77a791a-0000-4000-8000-000000000000' });
-  const html = cBox.renderSectionConnection(c, true);
-
-  ok(/^<div class="sb-card sb-sec-conn" data-conn-id="c1">/.test(html),
-    'C: the root keeps .sb-card[data-conn-id] — wireListeners, revealInCard and the revoke gate find it');
-  ok(!/sb-card-stats|sb-card-footer|sb-card-pending"/.test(html),
-    'C: NO card inside the card — none of the full card\'s stat grid, pending box or footer');
-  eq((html.match(/class="cur-mon"/g) || []).length, 1, 'C: ONE monitor carries every live reading');
-  // v3.72.1 (F12): the words sit in a `data-age-at` span so the app's ONE
-  // age clock (shared/age-ticker.js) keeps them live without a re-render.
-  ok(/cur-mon-key">pulled<\/span><span class="cur-mon-value"><span class="fresh-dot fresh-[a-z]+" aria-hidden="true"><\/span><span class="sb-age" data-age-at="[^"]+" data-age-text>2 hr ago<\/span>/.test(html),
-    'C: a time line carries the app\'s fresh-dot with the age in words, in a ticking span');
-  ok(/cur-mon-key">pushed<\/span><span class="cur-mon-value">never</.test(html),
-    'C: a time that never happened reads "never" with NO dot');
-  ok(/cur-mon-key">mirror<\/span><span class="cur-mon-value"><span class="cur-sb-dot cur-sb-dot-10" aria-hidden="true"><\/span>shared-cohort/.test(html),
-    'C: the mirror domain is named WITH its identity dot, keyed on its RECORDED slot, not its position (rule 5, v3.76.0)');
-  ok(/cur-mon-key">contributes<\/span><span class="cur-mon-value"><span class="cur-sb-dot cur-sb-dot-7"/.test(html),
-    '…and so is the contributing domain');
-  // LOUD: the cost and the skips — always rendered, never behind a chevron.
-  const loudPart = html.split('<div class="cur-folds sb-sec-rows">')[0];
-  ok(/cur-mon-loud[^"]*" role="status">50 pages ready to push — Push summarises each with your AI provider, which spends API credits/.test(loudPart),
-    'C: the pending COST is a loud entry, above every fold row (v3.16.1)');
-  ok(/role="status">3 pages skipped after repeated failures\. <strong>Retry them from Skipped pages below\.<\/strong>/.test(loudPart),
-    'C: the skips are a loud entry too, pointing at the row that fixes them');
-  // ONE action row: Push primary-ish (btn-ai, sparkles), Pull, Synthesis for an admin, the ghost door last.
-  const actions = (/<div class="sb-sec-actions">([\s\S]*?)<\/div><div class="cur-folds sb-sec-rows">/.exec(html) || [, ''])[1];
-  ok(/^<button type="button" class="btn btn-ai" data-sb-action="push-open">/.test(actions), 'C: Push comes first, btn-ai with the sparkles (it spends)');
-  ok(/data-sb-action="pull"/.test(actions) && /data-sb-action="synthesize-open"[^>]*>[^<]*<svg[^>]*><\/svg> Run synthesis</.test(actions),
-    'C: then Pull, then "Run synthesis" — for an admin');
-  ok(/id="btn-sb-open-view">Open Shared Brain<\/button>$/.test(actions) && /class="btn btn-ghost sb-sec-door-btn"/.test(actions),
-    'C: and the door LAST, ghost, md (never xs)');
-  eq((html.match(/btn-primary/g) || []).length, 0, 'C: no btn-primary competes with Push');
-  // Fold rows, closed, in the design's order.
-  const rows = [...html.matchAll(/<details class="cur-fold sb-sec-row" data-sb-sec-row="c1:([a-z]+)"( open)?>[\s\S]*?class="cur-fold-label sb-sec-row-label">([^<]+)<\/span><span class="cur-fold-meta sb-sec-row-meta">([^<]*)</g)]
-    .map((m) => [m[1], !!m[2], m[3], m[4]]);
-  eq(JSON.stringify(rows.map((r) => r[0])), JSON.stringify(['token', 'cohort', 'skips', 'admin', 'leave']),
-    'C: fold rows — Access token, Cohort & sharing, Skipped pages, Admin controls, Leave');
-  ok(rows.every((r) => !r[1]), 'C: every row ships CLOSED');
-  // v3.71.1: the consequence left the ⓘ, so the CLOSED row's reading says it.
-  eq(rows[0][3], 'not checked · expires without notice',
-    'C: the token row reads "not checked · expires without notice" before any check — the consequence visible on the closed row');
-  eq(rows[1][3], 'you keep copyright', 'C: the cohort row reads the data-handling terms');
-  eq(rows[2][3], '3 pages', 'C: the skipped row counts');
-  eq(rows[4][3], 'fellow c77a791a…', 'C: the leave row names the fellow id');
-  ok(/data-sb-action="leave-confirm"/.test(html) && /Your local wiki files stay exactly as they are/.test(html),
-    'C: Leave keeps its sentence, and opening the row IS the confirm step');
-  // v4.1.2 (integration, F3 follow-up): Leave says what it loses, on the confirm itself.
-  {
-    const leaveBody = (/data-sb-sec-row="c1:leave"[\s\S]*?<p class="sb-sec-line">([\s\S]*?)<\/p>/.exec(html) || [, ''])[1];
-    ok(/50 pages not yet pushed stay unpushed: push first if they belong in the Shared Brain\./.test(leaveBody),
-      'C: Leave says the 50 pages not yet pushed stay unpushed', leaveBody);
-    ok(/your admin token is removed from this computer with the connection, and rejoining with an invite does not bring it back/.test(leaveBody),
-      'C: …and, for an admin, that the admin token goes with it and rejoining does not bring it back');
-    const L = cBox.leaveConsequences;
-    ok(/1 page not yet pushed stays unpushed/.test(L({ pending_pages: 1 })), 'Leave: one page reads singular');
-    ok(/Pages you have not pushed stay unpushed/.test(L({ pending_pages: null })), 'Leave: an unknown count still says unpushed pages stay unpushed');
-    eq(L({ pending_pages: 0 }), '', 'CONTROL Leave: a known zero and no admin token adds nothing');
-    eq(L({ read_only: true, pending_pages: 9 }), '', 'CONTROL Leave: a read-only member pushes nothing, so nothing about pushing is said');
-    ok(!/admin token/.test(L({ pending_pages: 2, has_admin_token: false })), 'CONTROL Leave: a contributor hears nothing about an admin token');
-    ok(/admin token/.test(L({ read_only: true, has_admin_token: true })), 'Leave: an admin token is named even with nothing to push');
-    ok(!/<script>/.test(L({ pending_pages: '<script>' })), 'CONTROL Leave: a non-number count is not echoed');
-  }
-  // v3.71.1: the ⓘ IS the shared.token-check explainer (id unchanged); the
-  // expiry CONSEQUENCE is printed visibly under it, never folded (v3.16.1).
-  ok(html.includes(explainerMark('sb-sec-token-info-c1', 'shared.token-check').panel)
-    && /id="sb-sec-token-info-c1" role="group" aria-label="Why check the token" hidden>/.test(html)
-    && EXPLAINERS['shared.token-check'].label === 'Why check the token',
-    'C: the token explanation lives in the row\'s ⓘ — the shared.token-check explainer — not inline (rule 3, D19)');
-  ok(/<p class="sb-sec-line sb-token-expiry-note">When the token expires, Push and Pull stop working, and GitHub sends no warning\.<\/p>/.test(html)
-    && !/sb-token-expiry-note/.test(explainerHtml('shared.token-check')),
-    'C: …while what an expired token DOES is printed on the page, outside the fold');
-
-  // A plain contributor: no synthesis, no admin row. The route has no admin
-  // gate (D10) — this is who USUALLY runs it, and the full view keeps it.
-  const plain = cBox.renderSectionConnection({ ...c, id: 'c2', has_admin_token: false, permanent_skip: [], pending_pages: 0 }, false);
-  ok(!/synthesize-open/.test(plain), 'C: a contributor without the admin token sees no Run synthesis here');
-  ok(!/data-sb-sec-row="c2:admin"/.test(plain), '…and no Admin controls row');
-  ok(!/btn-sb-open-view/.test(plain), '…and a block that is not the LAST carries no door (one door per section)');
-  ok(!/ready to push/.test(plain.split('cur-mon-lines')[0]) && !/cur-mon-loud/.test(plain),
-    '…and with nothing pending and nothing skipped there is no loud entry at all');
-  ok(/cur-mon-key">pending<\/span><span class="cur-mon-value">0 pages</.test(plain), '…while the pending LINE still reads 0');
-
-  // A held row stays open across a render; a row opened by an ACTION too.
-  cBox.__state().expandedSecRows.add('c1:cohort');
-  ok(/data-sb-sec-row="c1:cohort" open>/.test(cBox.renderSectionConnection(c, true)),
-    'C: a row the user opened stays open across the next render (this view re-renders on every SSE frame)');
-  cBox.__card('c1').shownAdminToken = 'sbat_x';
-  ok(/data-sb-sec-row="c1:admin" open>/.test(cBox.renderSectionConnection(c, true)),
-    'C: a shown-once admin token forces its row open — it can never render hidden behind a chevron');
-  cBox.__card('c1').shownAdminToken = null;
-
-  // A dead token and a held write are LOUD, never folded.
-  cBox.__card('c1').tokenCheck = { kind: 'rejected', message: 'GitHub rejected the stored token.' };
-  cBox.__setBusy(['shared-cohort']);
-  const hurt = cBox.renderSectionConnection(c, true).split('<div class="cur-folds sb-sec-rows">')[0];
-  ok(/cur-mon-loud cur-mon-danger" role="status">GitHub rejected the stored token\./.test(hurt) || /role="status">GitHub rejected the stored token\./.test(hurt),
-    'C: a rejected token is a loud (danger) entry above the rows');
-  ok(/Another write is already running for shared-cohort/.test(hurt), 'C: a held write is loud too');
-  ok(/data-sb-action="pull" disabled/.test(hurt), '…and Pull is disabled while it holds the mirror');
-  // v3.99.2: Replace token is OPEN above the rows, under the monitor — never
-  // inside a fold row — when the token was rejected.
-  ok(/id="sb-token-replace-c1"/.test(hurt) && /id="sb-token-input-c1"/.test(hurt),
-    'C: a rejected token opens Replace token above the fold rows, never behind a chevron');
-  ok(hurt.indexOf('id="sb-token-replace-c1"') > hurt.indexOf('GitHub rejected the stored token.'),
-    '…right under the monitor that says so');
-  cBox.__setBusy([]);
-  cBox.__card('c1').tokenCheck = null;
-  {
-    const quiet = cBox.renderSectionConnection(c, true);
-    const [above, rows] = quiet.split('<div class="cur-folds sb-sec-rows">');
-    ok(!/sb-token-replace-c1/.test(quiet), 'C (control): no rejection, no open panel');
-    ok(!/token-replace-open/.test(above) && /data-sb-action="token-replace-open">Replace token/.test(rows),
-      'C (control): the quiet Replace token button sits in the Access token row, beside Check now');
-  }
-}
-{
-  // States A, B, E and D, through the REAL renderSection (secBox above).
-  const cA = conn({ id: 'a', label: 'Cohort', shared_brain_slug: 'cohort', local_domains: ['research', 'notes'],
-    storage_type: 'github', github_repo_owner: 'acme', github_repo_name: 'cohort-brain', shared_domain: 'mkt' });
-  const at = (over, domain) => {
-    secBox.__setState(Object.assign({ loading: false, enabled: true, flagError: null, listError: null, connections: [cA], cards: {} }, over || {}));
-    secBox.__setDomain(domain);
-    return secBox.renderSection();
-  };
-  const A = at({ enabled: false }, 'research');
-  ok(/<div class="cur-status-line sb-sec-empty"><p class="cur-status-line-text sb-sec-line sb-sec-empty-text">Shared Brain is off on this install\. Turning it on connects you to nothing — it lets you join a cohort or set one up\.<\/p><button type="button" class="btn btn-secondary sb-sec-door-btn" id="btn-sb-open-view">/.test(A),
-    'A: Quick-maintenance empty anatomy — the sentence left, the door right, secondary md');
-  const B = at({}, 'lectures');
-  ok(/This domain isn’t part of a Shared Brain\. Your 1 Shared Brain draws on <span class="sb-sec-dom"><span class="cur-sb-dot cur-sb-dot-7"[^>]*><\/span>research<\/span>, <span class="sb-sec-dom"><span class="cur-sb-dot cur-sb-dot-4"/.test(B),
-    'B: names the domains this install\'s brains draw on, each with its identity dot');
-  ok(/fixed when you join/.test(B) && !/Contribute this domain/.test(B),
-    'B: says contributing domains are fixed at join — and offers no button the store cannot honour');
-  // A domain the host cannot place gets NO dot — never a guessed colour
-  // (found green-first by mutation: index -1 fell through to a real slot).
-  eq(secBox.sectionDotHtml('nowhere'), '', 'a domain the host did not index carries no identity dot, never a guessed one');
-  ok(/cur-sb-dot-7"/.test(secBox.sectionDotHtml('research')), '(control) …while one with a recorded slot does — slot 7, its own');
-  const E = at({}, 'shared-gone');
-  ok(/This is a Shared Brain mirror with no connection on this install, so Pull can’t refresh it\./.test(E) && !/isn’t part of/.test(E),
-    'E: an orphaned shared-* mirror says so — never "not part of any Shared Brain" (D20)');
-  const D = at({}, 'shared-cohort');
-  ok(/cur-mon-key">pages<\/span><span class="cur-mon-value">42</.test(D), 'D: the mirror\'s monitor reads its local page count from the host');
-  ok(/cur-mon-key">folder<\/span><span class="cur-mon-value">collective\/mkt\/wiki\//.test(D), 'D: …the repository folder');
-  ok(/cur-mon-key">fed by<\/span><span class="cur-mon-value">research, notes/.test(D), 'D: …and what feeds it from this install');
-  ok(/sb-sec-id-name"><span class="cur-sb-dot cur-sb-dot-10"/.test(D), 'D: the identity line carries THIS domain\'s own dot');
-  secBox.__setBusy(['shared-cohort']);
-  const Dbusy = at({}, 'shared-cohort');
-  ok(/data-sb-action="pull" disabled/.test(Dbusy) && /role="status">Another write \(pull\) is already running for shared-cohort/.test(Dbusy),
-    'D: a held write disables Pull and says why, loud');
-  secBox.__setBusy([]);
+  const lc = new Function(
+    extractFunction(appJs, 'escapeHtml', 'app.js') + '\n' +
+    ['pendingReading', 'leaveConsequences'].map((n) => extractFunction(shared, n, 'shared.js')).join('\n\n') + '\n' +
+    'return { leaveConsequences };')();
+  const L = lc.leaveConsequences;
+  ok(/50 pages not yet pushed stay unpushed: push first if they belong in the Shared Brain\./.test(L({ pending_pages: 50 })),
+    'Leave says the 50 pages not yet pushed stay unpushed');
+  ok(/your admin token is removed from this computer with the connection, and rejoining with an invite does not bring it back/.test(L({ pending_pages: 0, has_admin_token: true })),
+    '…and, for an admin, that the admin token goes with it and rejoining does not bring it back');
+  ok(/1 page not yet pushed stays unpushed/.test(L({ pending_pages: 1 })), 'Leave: one page reads singular');
+  ok(/Pages you have not pushed stay unpushed/.test(L({ pending_pages: null })), 'Leave: an unknown count still says unpushed pages stay unpushed');
+  eq(L({ pending_pages: 0 }), '', 'CONTROL Leave: a known zero and no admin token adds nothing');
+  eq(L({ read_only: true, pending_pages: 9 }), '', 'CONTROL Leave: a read-only member pushes nothing, so nothing about pushing is said');
+  ok(!/admin token/.test(L({ pending_pages: 2, has_admin_token: false })), 'CONTROL Leave: a contributor hears nothing about an admin token');
+  ok(/admin token/.test(L({ read_only: true, has_admin_token: true })), 'Leave: an admin token is named even with nothing to push');
+  ok(!/<script>/.test(L({ pending_pages: '<script>' })), 'CONTROL Leave: a non-number count is not echoed');
 }
 {
   // The READING the host shows, and the silence while loading (D6).
@@ -1607,15 +1342,18 @@ const eq = (a, b, label) => ok(a === b, `${label} (got ${JSON.stringify(a)})`);
     '.sb-sec-row-label', '.sb-sec-row']) {
     eq(JSON.stringify(decls(sCss, sel)), '{}', `views/shared.css carries no copy of ${sel}'s anatomy any more`);
   }
-  eq(JSON.stringify(decls(sCss, '.sb-sec-rows')), JSON.stringify({ gap: '0' }),
-    '.sb-sec-rows keeps only its no-gap difference');
-  eq(JSON.stringify(decls(sCss, '.sb-sec-row-body')), JSON.stringify({ gap: 'var(--space-5)' }),
-    '.sb-sec-row-body keeps only its body gap');
-  ok(/\.sb-sec-row:first-child\s*\{\s*border-top:\s*1px solid var\(--border-subtle\);\s*\}/.test(sCss),
-    '…and the hairline above its FIRST row, which the kit drops');
-  ok(/renderFoldRow\(\{[^}]*alias: 'sb'/.test(sharedCode) && /renderStatusLine\([^;]*alias: 'sb'/.test(sharedCode)
-    && /renderFoldRows\(rows, \{ alias: 'sb' \}\)/.test(sharedCode),
-    'the section draws its rows and its status card through the kit, with its own names as the alias');
+  // v4.7.0 pre-audit round: RETIRED by name — ".sb-sec-rows keeps only its
+  // no-gap difference", ".sb-sec-row-body keeps only its body gap" and
+  // "…and the hairline above its FIRST row, which the kit drops": the tab
+  // draws `sbp-*` (views/shared-brain/shared-brain.css), so the `.sb-sec-*`
+  // rules were dead and are removed. Pinned in their place: none came back.
+  ok(!/\.sb-sec[-\s.{:,]/.test(sCss), 'views/shared.css carries no `.sb-sec-*` rule (the tab draws `sbp-*`)');
+  // v4.7.0: RETIRED by name — "the section draws its rows and its status card
+  // through the kit, with its own names as the alias": the tab draws no fold
+  // rows and no status card; its rows are shared/row.js's, composed by
+  // views/shared-brain/page.js (scripts/test-shared-brain-page.js's kit guard).
+  ok(!/renderFoldRow|renderStatusLine|renderFoldRows/.test(sharedCode),
+    'views/shared.js no longer draws the section\'s fold rows or status card (the tab is the kit\'s rows)');
   ok(!/\.dm-/.test(sCss), 'views/shared.css names no .dm- selector — the anatomy is copied, not borrowed');
 }
 {
