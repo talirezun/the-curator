@@ -719,6 +719,28 @@ try {
       const f1 = await page.evaluate(() => { const a = document.activeElement; return { body: a === document.body, inItem: !!(a && a.closest && a.closest('.kit-cl-item')), inReader: !!(a && document.getElementById('reader-root').contains(a)) }; });
       step('a press inside a checklist line copies, and focus stays in that line (never body)', !f1.body && f1.inItem && f1.inReader && (await copied()).length === 1, JSON.stringify(f1));
     }
+    // Antigravity's evidence, folded inside the drawer ("Every step, in full").
+    {
+      const ev = await page.evaluate(() => {
+        const f = document.querySelector('#reader-root [data-fold-key="prj-drawer-steps"]'); if (f) f.open = true;
+        const e = document.querySelector('#reader-root .mem-setup-evfold'); if (e) e.open = true;
+        return ((document.querySelector('#reader-root .mem-setup-evbody') || {}).innerText || '');
+      });
+      step('the drawer\'s "Every step, in full" holds what Setup read, with no maintainer notes or test dates', ev.length > 40
+        && !/maintainer|observed|three separate files|not seen used|\b20\d\d-\d\d-\d\d\b/i.test(ev), ev.replace(/\s+/g, ' ').slice(0, 300));
+    }
+    // Show the file (folder set): the instruction file opens in the reader.
+    if (await exists('#reader-root .kit-cl-item[data-cl-item="instructions"] [data-setup-act="file-open"]')) {
+      await pressAt('#reader-root .kit-cl-item[data-cl-item="instructions"] [data-setup-act="file-open"]');
+      await until('the file reader', () => /exhibit-site/.test((document.querySelector('#reader-root') || {}).textContent || '') && !document.querySelector('#reader-root .kit-drawer-panel'), null, 10000).catch(() => null);
+      await delay(500);
+      step('Show the file opens the instruction file in the reader', await page.evaluate(() => /exhibit-site/.test((document.querySelector('#reader-root') || {}).textContent || '') && !document.querySelector('#reader-root .kit-drawer-panel')));
+      await esc(); await closedReader(); await delay(500);
+      step('…closing it, focus is not on body', !(await active()).body, JSON.stringify(await active()));
+      await pressAt(agSel, '.kit-row-chev');
+      await until('the harness drawer again', () => !!document.querySelector('#reader-root .kit-drawer-panel .kit-cl'), null, 10000);
+      await delay(400);
+    }
     // "Open this project in ‹harness›": the folder sheet.
     if (await exists('#reader-root [data-setup-act="open-in-agent"]')) {
       await pressAt('#reader-root [data-setup-act="open-in-agent"]');
