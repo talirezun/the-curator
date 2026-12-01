@@ -166,6 +166,9 @@ const TOP_KEYS = [
   // v3.74.0 (D5 + the parity rule): what is counted, the window the log
   // really covers, and this project's saves per tool over 7 days.
   'unit', 'logStartsAt', 'windowStartsAt', 'windowDaysCovered', 'windowCovered', 'savesByTool',
+  // Release 6.1: the saves the Projects relay draws (time, work-stream,
+  // machine id, harness, wrong-name verdict — never a path or note text).
+  'relay',
 ];
 const TOTALS_KEYS = [
   'sessions', 'sessionsRead', 'sessionsSaved', 'sessionsReadNotSaved', 'legacyLines', 'selfTestLines',
