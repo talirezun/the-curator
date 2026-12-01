@@ -273,6 +273,14 @@ const tokenOf = (v) => { const m = /^var\((--[a-z0-9-]+)/.exec(String(v || ''));
     ok(got[0] && got[0].value === 'var(--brain-' + id + ')' && got[1] && got[1].value === 'var(--brain-' + id + '-tint)' && got[2] && got[2].value === 'var(--brain-' + id + '-line)',
       'data-brain="' + id + '" wears --brain-' + id + ' (accent, tint and line)', got.map((g) => g && g.value).join(', '));
   }
+  // m9: the wide pictures are never scaled down (their words would shrink below the ramp); they scroll in their figure.
+  for (const k of ['relay', 'flow']) {
+    const mw = cascade(['shared/viz.css'], [{ tag: 'figure', cls: ['kit-viz', 'kit-viz-' + k] }, { tag: 'svg', cls: ['kit-viz-svg'] }], 'max-width');
+    const ox = cascade(['shared/viz.css'], [{ tag: 'figure', cls: ['kit-viz', 'kit-viz-' + k] }], 'overflow-x');
+    ok(mw && mw.value === 'none' && ox && ox.value === 'auto', k + ': its picture keeps 1:1 size (max-width: none) and scrolls inside its figure', (mw && mw.value) + ' / ' + (ox && ox.value));
+  }
+  const ringSvg = cascade(['shared/viz.css'], [{ tag: 'figure', cls: ['kit-viz', 'kit-viz-ring'] }, { tag: 'svg', cls: ['kit-viz-svg'] }], 'max-width');
+  ok(ringSvg && ringSvg.value === '100%', 'control: a small picture still fits its cell (max-width: 100%)');
   // Words drawn inside a picture measure ≥ 4.5:1 on --surface in BOTH themes (m9: the relay's day labels).
   for (const cls of ['kit-viz-t-fig', 'kit-viz-t-cap', 'kit-viz-t-name', 'kit-viz-t-tick', 'kit-viz-t-mono', 'kit-viz-need-text']) {
     const c = cascade(['shared/viz.css'], [{ tag: 'text', cls: [cls] }], 'fill');
@@ -584,9 +592,14 @@ const GRID = {
   const g2 = (computers, cell) => () => readinessGrid({ computers, harnesses: [{ id: 'h', name: 'H' }], cells: { h: Object.fromEntries(computers.map((c) => [c.id, cell])) } });
   const ALL = { connected: 'done', skills: 'done', project: 'done', saved: 'done' };
   throws(g2([{ id: 'mac', name: 'Mac', here: true }, { id: 'mini', name: 'Mini', here: true }], ALL), 'grid TRUTH: two computers marked `here: true` THROWS (the app runs on one)');
-  throws(g2([{ id: 'mac', name: 'Mac', here: 'true' }], ALL), 'grid TRUTH: `here: "true"` (a string) THROWS');
-  throws(g2([{ id: 'mac', name: 'Mac', here: 'false' }], ALL), 'grid TRUTH: `here: "false"` (a string) THROWS');
-  throws(g2([{ id: 'mac', name: 'Mac', here: 1 }], ALL), 'grid TRUTH: `here: 1` THROWS');
+  // A non-boolean `here` THROWS even with cells that would be truthful
+  // elsewhere — it is refused for what it is, not caught by the truth rule.
+  const UNK = { connected: 'unknown', skills: 'unknown', project: 'unknown', saved: 'unknown' };
+  ok(!!g2([{ id: 'mac', name: 'Mac', here: false }], UNK)() && !!g2([{ id: 'mac', name: 'Mac' }], UNK)(), 'control: here false or left out, with unknown cells, renders');
+  throws(g2([{ id: 'mac', name: 'Mac', here: 'true' }], UNK), 'grid TRUTH: `here: "true"` (a string) THROWS');
+  throws(g2([{ id: 'mac', name: 'Mac', here: 'false' }], UNK), 'grid TRUTH: `here: "false"` (a string) THROWS');
+  throws(g2([{ id: 'mac', name: 'Mac', here: 1 }], UNK), 'grid TRUTH: `here: 1` THROWS');
+  throws(g2([{ id: 'mac', name: 'Mac', here: null }], UNK), 'grid TRUTH: `here: null` THROWS');
   throws(g2([{ id: 'mini', name: 'Mini' }], ALL), 'grid TRUTH: `here` left out is ANOTHER computer — the truth rule applies (skills known there THROWS)');
   ok(!!g2([{ id: 'mac', name: 'Mac', here: true }, { id: 'mini', name: 'Mini' }], { connected: 'unknown', skills: 'unknown', project: 'unknown', saved: 'unknown' })(), 'control: one here, one left out, renders');
   ok(cellState({ connected: 'off', skills: 'off', project: 'off', saved: 'done' }).kind !== 'ready', 'grid: a save with every check off does NOT read Resumes');
