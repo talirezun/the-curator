@@ -3061,7 +3061,7 @@ never an error.
 connected), `sync_running` (a sync job, or another set-aside, is running), `set-aside-busy` (ANY
 `*.lock` file anywhere under that folder — `index.lock`, `refs/heads/<b>.lock`,
 `refs/remotes/origin/HEAD.lock`, `objects/maintenance.lock`, … — or `gc.pid`, listed in
-`details.locks`; or a domain's write lock held by a live PID), `set-aside-not-a-folder`
+`details.locks`; or a folder under it that cannot be read, `details.unreadable` — it cannot tell; or a walk past 20,000 entries; or a domain's write lock held by a live PID), `set-aside-not-a-folder`
 (a link or a file), `set-aside-not-a-connection`, `set-aside-not-contained` (never this
 install's own git dir), `set-aside-changed`, `set-aside-target-link` (the new name is taken by
 a link, even a dangling one: never renamed onto), `set-aside-failed` (the system refused the

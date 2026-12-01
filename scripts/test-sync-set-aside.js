@@ -27,9 +27,12 @@
  *      moves, the other is refused, never a 500); a folder that vanishes
  *      before the rename (ENOENT) is `already`; a link at the new name, even
  *      a dangling one, is a clear refusal; the after-rename check refuses.
+ *   §8 final round (sync-v8): a folder git keeps that cannot be read refuses
+ *      (N2: "cannot tell", never "no lock"); a walk cut short at its cap
+ *      refuses (O9); a set-aside never replaces the last sync RUN (O1).
  */
 import { execSync } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, rm, readFile, readdir, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, readFile, readdir, symlink, chmod } from 'node:fs/promises';
 import { existsSync, lstatSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
@@ -41,7 +44,7 @@ import {
   __setSetAsideHooksForTest, findGitLocks, __testing as T,
 } from '../src/brain/sync.js';
 import { __setDomainsDirOverride } from '../src/brain/config.js';
-import { runSyncJob, __resetSyncJobForTest } from '../src/brain/sync-job.js';
+import { runSyncJob, __resetSyncJobForTest, getSyncJob } from '../src/brain/sync-job.js';
 import { registerWrite } from '../src/brain/write-registry.js';
 import syncRouter from '../src/routes/sync.js';
 
@@ -347,6 +350,44 @@ try {
     r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
     __setSetAsideHooksForTest({});
     ok(r && r.code === 'set-aside-unverified' && /did not agree/.test(r.message), 'the after-rename check: refused set-aside-unverified when the old name is back', JSON.stringify(r));
+  }
+  // ═══════════════════════════════════════════════════════════════════════
+  section('§8 final round: an unreadable folder, a walk cut short, the last run kept');
+  // ═══════════════════════════════════════════════════════════════════════
+  {
+    const w = await world('final');
+    const F = (await T.detectForeignSyncRepo(null)).folder;
+    const before = await treeHash(w.other);
+    const still = async () => existsSync(path.join(w.other, 'HEAD')) && (await treeHash(w.other)) === before && !(await readdir(w.base)).some((n) => n.includes('set-aside'));
+    // N2: a folder inside the git dir that cannot be read may hold a lock — "cannot tell".
+    const locked = path.join(w.other, 'refs', 'sealed');
+    await mkdir(locked, { recursive: true });
+    await writeFile(path.join(locked, 'main.lock'), '');
+    await chmod(locked, 0o000);
+    let found = null; let r = null;
+    try {
+      found = await findGitLocks(w.other);
+      r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
+    } finally { await chmod(locked, 0o755); }
+    ok(found && found.complete === false && found.unreadable === path.join('refs', 'sealed'), 'N2: an unreadable folder makes the walk incomplete and is named', JSON.stringify(found));
+    ok(r && r.code === 'set-aside-busy' && /could not read/.test(r.message) && r.message.includes(path.join('refs', 'sealed')), 'N2: set aside refuses set-aside-busy and says it could not read that folder', JSON.stringify(r));
+    await rm(locked, { recursive: true, force: true });
+    ok(await still(), 'and nothing moved');
+    // O9: a walk cut short at its cap refuses (it cannot tell either).
+    const capped = await findGitLocks(w.other, { max: 3 });
+    ok(capped.complete === false && capped.unreadable === null, 'O9: a walk past its cap is incomplete (not unreadable)', JSON.stringify(capped));
+    ok((await findGitLocks(w.other)).complete === true, 'O9 control: the full walk of the same folder completes');
+    __setSetAsideHooksForTest({ lockWalkMax: 3 });
+    r = await refusalOf(() => setAsideForeignSyncRepo({ expectFolder: F }));
+    __setSetAsideHooksForTest({});
+    ok(r && r.code === 'set-aside-busy' && /too many files/.test(r.message) && await still(), 'O9: set aside refuses when the walk is cut short, nothing moved', JSON.stringify(r));
+    // O1: a set-aside runs inside the job's gate but never replaces the LAST RUN.
+    __resetSyncJobForTest();
+    await runSyncJob('push', async () => ({ pushed: 2 }));
+    const lastBefore = JSON.stringify(getSyncJob().last);
+    const out = await setAsideForeignSyncRepo({ expectFolder: F });
+    ok(out && out.ok === true && !existsSync(w.other), 'the set-aside itself went ahead', JSON.stringify(out));
+    ok(JSON.stringify(getSyncJob().last) === lastBefore && /"kind":"push"/.test(lastBefore), 'O1: the last sync run is still the push (record: false)', JSON.stringify([lastBefore, getSyncJob().last]));
   }
 } finally {
   __setSetAsideHooksForTest({});

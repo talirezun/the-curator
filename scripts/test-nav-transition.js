@@ -657,11 +657,11 @@ function syncBox(opts = {}) {
     function reportAsyncMountFailure(t, e) { paints.push({ error: String(e) }); }
     function reportAsyncActionFailure(e) { paints.push({ error: String(e) }); }
     function userMessageFrom(e) { return { error: String(e) }; }
-    function render() { paints.push({ loading: state.loading, status: state.status, reval: !!state.revalidating, note: checkingNoteHtml(state) }); marks.length = 0; if (state.revalidating) { const m = { shown: /is-shown/.test(checkingNoteHtml(state)), remove() { marks.splice(marks.indexOf(m), 1); } }; m.classList = { add(c) { if (c === 'is-shown') m.shown = true; } }; marks.push(m); } }
+    function render() { paints.push({ loading: state.loading, status: state.status, failed: state.statusReadFailed, reval: !!state.revalidating, note: checkingNoteHtml(state) }); marks.length = 0; if (state.revalidating) { const m = { shown: /is-shown/.test(checkingNoteHtml(state)), remove() { marks.splice(marks.indexOf(m), 1); } }; m.classList = { add(c) { if (c === 'is-shown') m.shown = true; } }; marks.push(m); } }
     const document = { querySelectorAll: (sel) => (sel === '.sync-checking' ? marks.slice() : []), activeElement: null };
     function preserveMainScroll(f) { f(); }
     function later() { return new Promise((r) => pending.push(r)); }
-    async function fetch(url) { await later(); return { ok: true, json: async () => reply.status }; }
+    async function fetch(url) { await later(); if (reply.fail) return { ok: false, json: async () => ({ error: 'The sync status could not be read.' }) }; return { ok: true, json: async () => reply.status }; }
     async function loadDomains() { if (domainsLater) await domainsLater; state.domains = reply.domains; }
     async function loadSharedBrainSummary() { state.sb = { enabled: false, connections: [] }; }
     async function loadJob() {} async function loadBackup() { state.backup = null; }
@@ -817,6 +817,25 @@ function syncBox(opts = {}) {
   box.seenLog.length = 0;
   teardown();
   ok(box.seenLog.length === 1, '2.18 control: an outcome that was shown IS marked seen on leaving');
+}
+
+{
+  // FINAL ROUND (sync-v8, re-audit N1): a status re-read that FAILS on a
+  // return is a changed reading — endRevalidation repaints (the notice and
+  // Try again over the kept page), never only strips the checking marks.
+  const box = syncBox();
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  box.onEnter(1); box.release(); await tick(); await tick();
+  box.paints.length = 0;
+  box.onEnter(2);
+  ok(box.paints.length === 1 && box.paints[0].reval === true && !box.paints[0].failed, '2.19a a return paints the kept read, revalidating, no failure yet');
+  box.setReply({ fail: true, domains: ['a'] });
+  box.release(); await tick(); await tick();
+  const p = box.paints[box.paints.length - 1];
+  ok(box.paints.length === 2 && p.failed && /could not be read/.test(p.failed.error) && p.status && p.status.changesCount === 3,
+    '2.19b N1: the failed re-read REPAINTS once — the failure painted over the kept read (paints: ' + box.paints.length + ')');
+  ok(box.marks.length === 0 && !/sync-checking/.test(p.note), '2.19c …and no checking mark is left saying the stale count is being checked');
+  box.setReply({ status: { configured: true, changesCount: 3 }, domains: ['a'] });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

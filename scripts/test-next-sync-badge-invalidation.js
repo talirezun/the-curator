@@ -501,6 +501,37 @@ ok(/beginDomainWrite\([^)]*'delete-domain'\)/.test(domainsView),
     '§3d ...and does trigger the local one (positive control for the strip above)');
 }
 
+// ── §4 FINAL ROUND (sync-v8, O4): the rail badge's checking mark clears when
+// its read lands. The REAL refreshSyncBadge and setSyncBadgeChecking run in a
+// sandbox whose fetch answers after the 150 ms hold; applySyncBadge is a spy
+// that records the checking flag each time the badge is drawn.
+{
+  const holdDecl = /\nconst SYNC_BADGE_CHECKING_HOLD_MS = [^;]+;/.exec(workingApp)[0];
+  const body = `
+    let _syncBadgeReads = 0; let _syncBadgeChecking = false; let _syncPendingCount = 0;
+    ${holdDecl}
+    const drawn = [];
+    function applySyncBadge() { drawn.push({ checking: _syncBadgeChecking, count: _syncPendingCount }); }
+    function syncPendingFromStatus(s) { return s.changesCount; }
+    let land = null;
+    async function fetch() { await new Promise((r) => { land = r; }); return { ok: true, json: async () => ({ changesCount: 4 }) }; }
+    ${extractFunction(workingApp, 'setSyncBadgeChecking', 'next/app.js')}
+    ${extractFunction(workingApp, 'refreshSyncBadge', 'next/app.js').replace(/^export /, '')}
+    return { refreshSyncBadge, drawn, land: () => land && land(), checking: () => _syncBadgeChecking };
+  `;
+  const box = new Function(body)();
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const p = box.refreshSyncBadge();
+  await wait(200);
+  ok(box.checking() === true && box.drawn.length === 1 && box.drawn[0].checking === true,
+    '§4a O4: after the 150 ms hold, with the read still out, the badge is drawn checking');
+  box.land();
+  await p;
+  const last = box.drawn[box.drawn.length - 1];
+  ok(box.checking() === false && last && last.checking === false && last.count === 4,
+    '§4b O4: the read landing clears the checking mark and draws the new count');
+}
+
 // ── Verdict ─────────────────────────────────────────────────────────────
 console.log(`\n${'─'.repeat(60)}`);
 if (failures.length) {

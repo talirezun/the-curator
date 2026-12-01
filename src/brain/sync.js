@@ -279,7 +279,14 @@ async function git(args, opts = {}) {
   }
 }
 
-/** A git READ: never takes an optional lock (index.lock) — see git()'s opts.noOptionalLocks. */
+/**
+ * A git READ: never takes an optional lock (index.lock) — see git()'s opts.noOptionalLocks.
+ * (Final round, O8.) The reads that go through here alone (ls-files, rev-parse,
+ * rev-list, merge-base, diff between commits) do not write the index in any case;
+ * the one read that does — the porcelain work-tree diff — is kept off the real
+ * index by gitReadWorktreeDiff's TEMPORARY index copy, which is what prevents
+ * the write. The flag is belt-and-braces, so no suite pins it.
+ */
 function gitRead(args, opts = {}) {
   return git(args, { ...opts, noOptionalLocks: true });
 }
@@ -1389,17 +1396,24 @@ async function setAsideSiblings(parent, baseName) {
 /**
  * Every git lock under `gitDir`, relative: any `*.lock`, and `gc.pid`. The
  * loose-object fan-out folders (`objects/ab/`) hold no locks and are skipped;
- * links are not followed. `{ locks, complete }` — complete is false when the
- * walk stopped at LOCK_WALK_MAX (then the caller refuses: it cannot tell).
+ * links are not followed. `{ locks, complete, unreadable }` — complete is
+ * false when the walk stopped at `max` (LOCK_WALK_MAX) or a folder could not
+ * be read (final round, N2: a readdir error means "cannot tell", never "no
+ * lock"; `unreadable` names the first such folder, '' for gitDir itself).
+ * Either way the caller refuses: it cannot tell git is not writing there.
  */
-export async function findGitLocks(gitDir) {
+export async function findGitLocks(gitDir, { max = LOCK_WALK_MAX } = {}) {
   const locks = [];
   let seen = 0;
+  let unreadable = null;
   const walk = async (rel) => {
     let entries = [];
-    try { entries = await readdir(path.join(gitDir, rel), { withFileTypes: true }); } catch { return true; }
+    try { entries = await readdir(path.join(gitDir, rel), { withFileTypes: true }); } catch {
+      unreadable = rel;
+      return false;
+    }
     for (const e of entries) {
-      if (++seen > LOCK_WALK_MAX) return false;
+      if (++seen > max) return false;
       const r = rel ? path.join(rel, e.name) : e.name;
       if (e.isDirectory()) {
         if (rel === 'objects' && /^[0-9a-f]{2}$/i.test(e.name)) continue;
@@ -1411,7 +1425,7 @@ export async function findGitLocks(gitDir) {
     return true;
   };
   const complete = await walk('');
-  return { locks: locks.sort(), complete };
+  return { locks: locks.sort(), complete, unreadable };
 }
 
 const lstatOrNull = (p) => { try { return lstatSync(p); } catch { return null; } };
@@ -1481,13 +1495,20 @@ async function setAsideForeignSyncRepoNow({ expectFolder, now }) {
   if (!looksLikeGitDir(candidate)) {
     throw refusal('set-aside-not-a-connection', `${shown} is not a sync connection, so The Curator did not move it.`, { folder: shown });
   }
-  const { locks: held, complete } = await findGitLocks(candidate);
+  // _setAsideHooks.lockWalkMax: a test seam only (a small cap, so a suite reaches the cut-short refusal).
+  const { locks: held, complete, unreadable } = await findGitLocks(candidate, _setAsideHooks.lockWalkMax ? { max: _setAsideHooks.lockWalkMax } : {});
   if (held.length) {
     throw refusal('set-aside-busy',
       `The other connection is in use: git is writing in ${shown} right now (${held[0]}). ` +
       'If the other copy of The Curator is open, wait for its sync to finish or quit it, then try again. ' +
       `If no other copy is running, git left that lock behind: delete ${held[0]} inside ${shown}, then try again.`,
       { folder: shown, locks: held });
+  }
+  if (!complete && unreadable !== null) {
+    throw refusal('set-aside-busy',
+      `The Curator could not read ${unreadable ? unreadable + ' inside ' : ''}${shown}, so it cannot tell that git is not writing in it, and it was not moved. ` +
+      'Check that folder\'s permissions, then try again.',
+      { folder: shown, unreadable });
   }
   if (!complete) {
     throw refusal('set-aside-busy',
@@ -3107,7 +3128,7 @@ async function connect(repoUrl, token, mode, opts, remoteUrl, gitignore) {
       (foreign.folder ? `, through the folder ${foreign.folder},` : '') + ' and it is connected to a ' +
       'different repository. Connecting a second one would put two independent sync histories ' +
       'over the same files. Use that repository instead, or set that connection aside ' +
-      '(POST /api/sync/set-aside-foreign renames the folder; nothing is deleted).',
+      '(Set aside renames that folder; nothing is deleted).',
       { otherOriginUrl: foreign.originUrl, otherRepoUrl: foreign.repoUrl, otherFolder: foreign.folder },
     );
   }

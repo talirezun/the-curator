@@ -561,6 +561,34 @@ try {
   await delay(300);
   step('Try again: the connected page, focus on Sync now (never body)', (await active()).id === 'btn-sync-now' && /^Backed up to/.test(await sentence()), JSON.stringify(await active()));
 
+  // ═══ 6c. A status re-read that FAILS on a RETURN (final round, N1) ════════
+  // The return paints the kept read; the failed re-read must paint its notice
+  // and Try again over it — never only strip the checking marks (stale counts
+  // would then read as current).
+  await press('#rail [data-view="domains"]:not(.rail-home)');
+  await until('the Domains page', () => !document.querySelector('.syn-page'), null, 10000);
+  await delay(400);
+  onPaused = (p) => fulfil(p, 500, { error: 'The Curator could not read the sync status.', detail: 'forced by the test (return)', code: 'sync-failed' });
+  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/status', requestStage: 'Request' }] });
+  await press('#rail [data-view="sync"]:not(.rail-home)');
+  const tRet = Date.now();
+  let retOk = true;
+  try {
+    await until('the failed re-read on the return', () => !!document.querySelector('.syn-page [data-syn-act="status-retry"]')
+      && /The sync status could not be read\./.test(document.querySelector('.syn-page').textContent), null, 1500);
+  } catch { retOk = false; }
+  const retMs = Date.now() - tRet;
+  step('a return whose status re-read FAILS: the notice and Try again paint within 1.5 s (N1)', retOk, retMs + ' ms; ' + await page.evaluate(() => (document.querySelector('.syn-page') || document.body).textContent.replace(/\s+/g, ' ').slice(0, 300)));
+  step('...over the kept page: never "Not connected", never the connect form', await page.evaluate(() =>
+    !/^Not connected\./.test((document.querySelector('.syn-page .kit-op-status') || {}).textContent || '') && !document.getElementById('setup-repo-url')));
+  await shot('11c-status-reread-failed-on-return-1440-dark');
+  await page.send('Fetch.disable');
+  onPaused = null;
+  await press('[data-syn-act="status-retry"]');
+  await until('the page after Try again (return)', () => !!document.getElementById('btn-sync-now') && !document.querySelector('[data-syn-act="status-retry"]'), null, 30000);
+  await delay(300);
+  step('...Try again: the connected page again', /^Backed up to/.test(await sentence()), await sentence());
+
   // ═══ 7. 375 px, both modes ═══════════════════════════════════════════════
   writeFileSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'a-very-long-file-name-that-should-wrap-rather-than-push-the-column-sideways-at-375.md'), page1('Long'));
   await page.setViewport(375, 812, 2);

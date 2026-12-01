@@ -417,7 +417,10 @@ function paintIdle(token) {
  *  repaints nothing.) */
 function readingsKey(r) {
   try {
-    return JSON.stringify([r.status, r.statusError, r.statusErrorDetail, r.statusErrorCode, r.domains, r.sb, r.backup, r.identity, r.remote, r.pending]);
+    // statusReadFailed is a reading too (final round, N1): a re-read that FAILS
+    // over a kept page must repaint, so its notice and Try again appear —
+    // otherwise only the checking marks go and stale counts read as current.
+    return JSON.stringify([r.status, r.statusError, r.statusErrorDetail, r.statusErrorCode, r.statusReadFailed, r.domains, r.sb, r.backup, r.identity, r.remote, r.pending]);
   } catch { return String(Math.random()); }
 }
 
