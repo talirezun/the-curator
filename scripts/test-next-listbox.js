@@ -42,7 +42,7 @@
  *     a recorded gap, not an oversight.
  */
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -834,7 +834,11 @@ section('§9  ACTION ROWS, ASSERTED OVER THE REAL CALL SITES');
   // file that does not exist yet.
   const asks = [], grants = [];
   for (const f of viewFiles) {
-    const code = stripJsComments(readFileSync(path.join(VIEWS, f), 'utf8'));
+    // Phase 5: a view built on the kit keeps its pure markup and option lists
+    // in views/<name>/page.js (Sync's "···" rows are SP.syncMenuOptions), so
+    // a view ASKS when that module does; it still GRANTS in the view itself.
+    const sub = path.join(VIEWS, f.replace(/\.js$/, ''), 'page.js');
+    const code = stripJsComments(readFileSync(path.join(VIEWS, f), 'utf8') + (existsSync(sub) ? '\n' + readFileSync(sub, 'utf8') : ''));
     if (/action:\s*true/.test(code)) asks.push(f);
     if (/actionValues:/.test(code)) grants.push(f);
   }
@@ -851,8 +855,15 @@ section('§9  ACTION ROWS, ASSERTED OVER THE REAL CALL SITES');
   // Phase 3 (2026-11-28): FOUR — domains.js's "···" menu and the Pro Pages
   // table's Columns picker are menus of ACTIONS (no value is ever selected),
   // and each grants exactly the values it draws (domainMenuCfg, columnsCfg).
-  ok(asks.join(',') === 'chat.js,domains.js,memory.js,setup-step.js',
-    '§9c and today that is exactly four files — the composer\'s model menu, the Domain page\'s "···" and Columns menus, Projects\' budget picker and "+ Add a tool"');
+  // Phase 5 (the Sync release): FIVE — sync.js's "···" menu (Replace token…,
+  // Disconnect…) is a menu of actions; its rows are drawn by views/sync/page.js.
+  ok(asks.join(',') === 'chat.js,domains.js,memory.js,setup-step.js,sync.js',
+    '§9c and today that is exactly five files — the composer\'s model menu, the Domain page\'s "···" and Columns menus, Projects\' budget picker, "+ Add a tool" and Sync\'s "···"');
+  {
+    const sy = stripJsComments(readFileSync(path.join(VIEWS, 'sync.js'), 'utf8'));
+    ok((sy.match(/actionValues:\s*options\.map\(\(o\) => o\.value\)/g) || []).length === 1,
+      '§9c sync.js grants exactly the values its "···" menu draws, no more');
+  }
   {
     const dm = stripJsComments(readFileSync(path.join(VIEWS, 'domains.js'), 'utf8'));
     ok((dm.match(/actionValues:\s*options\.map\(\(o\) => o\.value\)/g) || []).length === 1

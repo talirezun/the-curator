@@ -57,8 +57,16 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-// The REAL monitor, injected into the lifted `renderConfigured` below.
-import { renderMonitor } from '../src/public/next/shared/monitor.js';
+// Phase 5 (CONTRACT-sync-v480): renderConfigured draws the page from the kit
+// through two namespaces (views/sync/{model,page}.js) and a few kit helpers;
+// they are injected REAL into the lifted body below, as the monitor was.
+import './test-helpers/format-globals.js';
+import * as SM from '../src/public/next/views/sync/model.js';
+import * as SP from '../src/public/next/views/sync/page.js';
+import { activeTab } from '../src/public/next/shared/tabs.js';
+import { domainIdentityClass } from '../src/public/next/shared/sidebar.js';
+import { deletionCardHtml } from '../src/public/next/shared/sync-deletion-card.js';
+import { isCatalogueCode } from '../src/public/next/shared/user-errors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, '..');
@@ -133,47 +141,43 @@ function extractObjectOrSimpleConst(src, name, fileLabel) {
 // `state` itself — is the genuine implementation; nothing here is a
 // hand-written stand-in for view logic. ───────────────────────────────────
 const SYNC_FNS = [
-  'freshState', 'renderConfigured', 'renderSharedBrainRow', 'renderDisconnect',
+  'freshState', 'renderConfigured', 'renderDisconnect',
   'formatSyncTime', 'crossWriteBusy', 'activeWriteInfo', 'crossWriteTitle',
   // v3.72.1
-  'pendingNoteText', 'sharedBrainRowLines',
+  'sharedBrainRowLines',
   // 2026-11-19: the error detail line and Replace token
   'syncErrorHtml', 'tokenErrorCodes', 'tokenPanelOpen', 'renderTokenPanel',
   // v4.5.1: a page painted from the last visit's read says it is checking.
   'checkingNoteHtml',
+  // Phase 5: the page's own parts.
+  'errorHtml', 'syncNowButtonHtml', 'runButtonsHtml', 'syncMenuCfg', 'filesRegionHtml', 'splitDetail',
+  // Sync fix round: the figure marks and the failed status read.
+  'checkingFigureHtml', 'statusReadFailedHtml',
 ];
 const APP_FNS = ['icon', 'escapeHtml'];
 
 const sandboxSrc =
-  // Stand-ins ONLY for things renderConfigured's dependency graph reaches
-  // that are genuinely out of scope for this suite (an imported write-gate
-  // reader from app.js's OTHER half, and shared/text.js's renderStatus,
-  // which is exercised by its own suite). Both are held at their "nothing
-  // is busy" / "never called" values so §1-§5's real path never touches
-  // them — crossWriteBusy() returns false via isAnyWriteBusy() alone,
-  // so activeWriteInfo()/crossWriteTitle() are dead code on every render
-  // this suite performs, matching the fixture's `disabled: false` intent.
+  // Stand-ins ONLY for what is out of scope here: the write-gate reader
+  // (held at "nothing is busy"), the backup report (its own suite), the Pro
+  // switch (held at Simple; the Pro layout is test-sync-behaviour.js's), the
+  // listbox trigger (shared/listbox.js needs a browser) and the machine word.
   `function isAnyWriteBusy() { return false; }\n` +
   `function getDomainWriteLabel() { return null; }\n` +
-  `function renderStatus() { return '<div class="stub-status"></div>'; }\n` +
   `function backupReportHtml() { return ''; }\n` +
+  `function isPro() { return false; }\n` +
+  `function thisMachine() { return 'Mac'; }\n` +
+  `function renderListboxHtml(cfg) { return '<button id="' + cfg.id + '">···</button>'; }\n` +
   extractObjectOrSimpleConst(appSrc, 'ICON_BODY', 'app.js') + '\n' +
   extractObjectOrSimpleConst(appSrc, 'MISSING_ICON_BODY', 'app.js') + '\n' +
   APP_FNS.map((n) => extractFunction(appSrc, n, 'app.js')).join('\n\n') + '\n' +
-  // v3.71.1: renderConfigured prints SYNC_UNDO_NOTE beside the actions.
-  extractObjectOrSimpleConst(syncSrc, 'SYNC_UNDO_NOTE', 'views/sync.js') + '\n' +
+  extractObjectOrSimpleConst(syncSrc, 'SPLIT_TITLE', 'views/sync.js') + '\n' +
+  extractObjectOrSimpleConst(syncSrc, 'SM_SYNC_NOW', 'views/sync.js') + '\n' +
   SYNC_FNS.map((n) => extractFunction(syncSrc, n, 'views/sync.js')).join('\n\n') + '\n' +
   `let state = freshState();\n` +
   `return { state, renderConfigured, freshState };\n`;
 
-// THE REAL MONITOR, THROUGH THE CONSTRUCTOR (v3.65.0). `renderConfigured`
-// renders the connection strip through shared/monitor.js now (M11), and a
-// module-level import is NOT visible inside a body lifted by
-// `extractFunction` — a free `renderMonitor` there is a ReferenceError, i.e.
-// a suite that crashes instead of asserting. It is passed REAL, not stubbed,
-// so what §1-§5 measure is still the markup the view ships: this suite's
-// subject is a spinning icon inside that same returned string.
-const sandbox = new Function('renderMonitor', sandboxSrc)(renderMonitor);
+const sandbox = new Function('SM', 'SP', 'activeTab', 'domainIdentityClass', 'deletionCardHtml', 'isCatalogueCode', sandboxSrc)(
+  SM, SP, activeTab, domainIdentityClass, deletionCardHtml, isCatalogueCode);
 const { state, renderConfigured, freshState } = sandbox;
 
 // A minimal, realistic `status` payload — the same shape GET /api/sync/status
@@ -199,9 +203,11 @@ section('0. v4.5.1 — a page painted from a kept read says it is checking');
   ok(!/sync-checking/.test(fresh) && !/checking…/.test(fresh), 'a page from a CURRENT read carries no checking mark');
   Object.assign(state, freshState(), { revalidating: true });
   const kept = renderConfigured(statusFixture);
-  const note = (kept.match(/<span class="sync-pending-note">([\s\S]*?)<\/span><\/span>/) || [, ''])[1];
-  ok(/3 local changes not pushed<span class="sync-checking"> \u2014 checking\u2026$/.test(note),
-    'a page painted from the KEPT read says "— checking…" inside its pending note, from its first paint (the old count is never shown as current)');
+  // Phase 5: the counts are the ONE status sentence now; the mark follows it
+  // inside the same paragraph (shared/object-page.js `statusMark`).
+  const note = (kept.match(/<p class="kit-op-status">([\s\S]*?)<\/p>/) || [, ''])[1];
+  ok(/3 changes here are not on GitHub yet; [^<]*\.<\/span><span class="sync-checking"> \u2014 checking\u2026<\/span>$/.test(note),
+    'a page painted from the KEPT read says "— checking…" right after the counts in its status sentence, from its first paint (the old count is never shown as current)');
   // Final round (re-audit open 1/3, x6): the mark is drawn HELD until the
   // view's 150 ms timer sets checkingShown; the stylesheet keeps a held mark
   // invisible and shows it only by that state, the same under reduced motion.
@@ -213,6 +219,11 @@ section('0. v4.5.1 — a page painted from a kept read says it is checking');
     const shown = /\.sync-checking\.is-shown\s*\{([^}]*)\}/.exec(css);
     ok(held && /opacity:\s*0\s*;/.test(held[1]) && !/animation/.test(held[1]), 'sync.css: a held mark is invisible by a STATE, not an animation a repaint restarts');
     ok(shown && /opacity:\s*1\s*;/.test(shown[1]), 'sync.css: .is-shown shows it');
+    // Phase 5 (e2e-navigation G4 at 375 px): the held mark takes no room in the
+    // sentence, so a return paints the page at the height it was left.
+    const room = /\.sync-checking:not\(\.is-shown\)\s*\{([^}]*)\}/.exec(css);
+    ok(room && /position:\s*absolute/.test(room[1]) && /width:\s*0/.test(room[1]) && /overflow:\s*hidden/.test(room[1]),
+      'sync.css: a held mark is out of the flow and clipped to nothing (no extra line at 375 px)');
     const rm = [];
     for (let i = css.indexOf('prefers-reduced-motion'); i !== -1; i = css.indexOf('prefers-reduced-motion', i + 1)) {
       let j = css.indexOf('{', i); let depth = 0; let k = j;
@@ -300,37 +311,24 @@ section('7. views/sync.css carries the animation and its reduce escape for this 
     'a prefers-reduced-motion: reduce rule in the SAME file disables it (animation: none) for the same selector');
 }
 
-section('8. The connection reading is THE MONITOR \u2014 the same call the MCP bridge makes (v3.65.0, M11)');
+section('8. The connection reading (phase 5: the object page\'s ONE sentence; the M11 monitor is retired)');
 {
-  // `.sync-status-card > .sync-status-top` was a hand copy of
-  // views/settings.js's bridge status card: the same `.status-pill`, the same
-  // mono `<code>` identity line, the same trailing age, written twice in two
-  // files. Both are `renderMonitor()` now. Asserted on the RENDERED string,
-  // not on a class name in the source, because what matters is that the same
-  // two facts still reach the screen through the one component.
+  // RETIRED BY NAME (CONTRACT-sync-v480): the five v3.65.0 monitor pins —
+  // "renderConfigured paints a monitor", "…whose head word is the connection
+  // state", "…the repository … is a reading", "…the time of the last sync …
+  // says 'not recorded yet'", "exactly ONE monitor". The page is the kit's
+  // object page: the repository and the last sync are its status sentence.
+  // The same two facts must still reach the screen, so they are asserted on
+  // the rendered string here.
   const html = renderConfigured(statusFixture);
-  ok(html.includes('cur-mon'), 'renderConfigured paints a monitor');
-  ok(/cur-mon-state cur-mon-ok[^]*Connected/.test(html),
-    '\u2026whose head word is the connection state, in the ok tone');
-  ok(html.includes('https://github.com/example/knowledge-base'),
-    '\u2026the repository it is connected TO is a reading');
-  // v3.72.1 (truth audit sync F1): `lastSync` is now the RECORDED time of a
-  // successful sync; null means none has been recorded on this install —
-  // which for an install connected before v3.72.1 is not "never synced", so
-  // the words say what is known.
-  ok(/cur-mon-key">last synced/.test(html) && html.includes('not recorded yet') && !/last synced<\/span><span class="cur-mon-value">never/.test(html),
-    '\u2026and so is the time of the last sync, which with none recorded says "not recorded yet", never "never"');
-  ok((html.match(/class="cur-mon"/g) || []).length === 1,
-    'exactly ONE monitor \u2014 the warning, the cross-write refusal and the action row beside it '
-    + 'are not readings and must not become instruments');
-  ok(!html.includes('status-pill') && !html.includes('sync-status-top')
-     && !html.includes('sync-repo') && !html.includes('sync-last'),
-    'and none of the four retired class names is written any more \u2014 an unreferenced set of '
-    + 'card rules is what a fifth hand-built status card gets assembled out of');
-  ok(!/class="[^"]*\bmono\b[^"]*"/.test(html),
-    'the repo URL keeps the code face from --type-mono on the block, not from the `mono` '
-    + 'utility, so this view spends one fewer of the budget that exists to stop screens '
-    + 'reading as build logs');
+  const status = ((html.match(/<p class="kit-op-status">([\s\S]*?)<\/p>/) || [, ''])[1]).replace(/<[^>]+>/g, '');
+  ok(status.startsWith('Backed up to github.com/example/knowledge-base.'), 'the repository it is connected TO is in the one sentence');
+  ok(/No sync recorded yet on this computer\./.test(status) && !/never/i.test(status),
+    'with no sync recorded the sentence says "No sync recorded yet on this computer", never "never"');
+  ok(!html.includes('cur-mon') && !html.includes('status-pill') && !html.includes('sync-status-top')
+     && !html.includes('sync-repo') && !html.includes('sync-last') && !html.includes('sync-status-card'),
+    'no monitor and none of the retired card class names is written');
+  ok(!/class="[^"]*\bmono\b[^"]*"/.test(html), 'no `mono` utility class on the connected page');
 }
 
 console.log('\n' + '─'.repeat(62));

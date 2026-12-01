@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import {
-  isConfigured, getStatus, getBackupReport, getRemoteStatus, remoteErrorMessage, setup, preflightSetup, syncRefusalOf,
-  SETUP_MODES, push, pull, sync, disconnect, describeSyncError, remoteErrorCode, replaceToken, REPLACE_TOKEN_MESSAGES,
+  isConfigured, getStatus, getBackupReport, getPendingChanges, getRemoteStatus, remoteErrorMessage, setup, preflightSetup, syncRefusalOf,
+  SETUP_MODES, push, pull, sync, disconnect, setAsideForeignSyncRepo, describeSyncError, remoteErrorCode, replaceToken, REPLACE_TOKEN_MESSAGES,
 } from '../brain/sync.js';
 import { noteRemoteStatus } from '../brain/tray-summary.js';
 import { hasActiveWrites, conflictResponse } from '../brain/write-registry.js';
@@ -93,6 +93,27 @@ router.get('/status', async (req, res) => {
 router.get('/backup-report', async (req, res) => {
   try {
     res.json(await getBackupReport());
+  } catch (err) {
+    res.status(500).json(describeSyncError(err));
+  }
+});
+
+// What the next sync sends and brings in, by domain and by file (phase 5,
+// the Sync page's Pro Changes tab). LOCAL and read-only: brain/sync.js
+// getPendingChanges() runs git reads only (argv-only git()), never a fetch,
+// and writes nothing, so it needs no guard. Credential-shaped names are never
+// listed (only counted, as `heldBack`); each list is capped
+// (PENDING_LIST_CAP, with `truncated` and the true `total`). Not connected:
+// 409 {error, code: 'sync-not-configured'}, the code Replace token answers with.
+router.get('/pending', async (req, res) => {
+  try {
+    if (!isConfigured()) {
+      return res.status(409).json({
+        error: 'Sync is not connected on this computer, so nothing is pending. Connect a repository first.',
+        code: 'sync-not-configured',
+      });
+    }
+    res.json(await getPendingChanges());
   } catch (err) {
     res.status(500).json(describeSyncError(err));
   }
@@ -199,6 +220,39 @@ router.post('/preflight', guardConcurrent('check sync'), async (req, res) => {
       return res.status(400).json({ ok: false, error: refusal.message, code: refusal.code, details: refusal.details });
     }
     res.status(500).json({ ok: false, ...describeSyncError(err, { context: 'connect' }) });
+  }
+});
+
+// Amendment 1 (the sync fix round): "Another install already syncs this
+// folder" is no longer a dead end. This RENAMES the other connection's folder
+// (`<parent>/.knowledge-git`) to `.knowledge-git-set-aside-<date>` beside it —
+// never a delete — so the connect can go on. brain/sync.js
+// setAsideForeignSyncRepo() holds every refusal (connected, a sync running,
+// git's lock files, a live write lock, a link, the folder not the one the
+// person confirmed) and re-checks afterwards; a second press answers
+// `already: true`. Guarded like /setup: a page write in flight is refused;
+// the brain runs the rename inside the sync job's one-at-a-time gate, so a
+// sync, a connect or a second press cannot run beside it (409 sync_running).
+// Body: {folder} — REQUIRED, the folder the confirm named, as it was shown.
+// Without it (no body, an empty or non-string folder): 400
+// `set-aside-folder-missing`, and nothing moves.
+router.post('/set-aside-foreign', guardConcurrent('set the other connection aside'), async (req, res) => {
+  const folder = req.body && typeof req.body.folder === 'string' && req.body.folder.trim() ? req.body.folder : null;
+  if (folder === null) {
+    return res.status(400).json({
+      error: 'Say which folder to set aside: the request named none, so nothing was moved.',
+      code: 'set-aside-folder-missing',
+    });
+  }
+  try {
+    res.json(await setAsideForeignSyncRepo({ expectFolder: folder }));
+  } catch (err) {
+    const refusal = syncRefusalOf(err);
+    if (refusal) {
+      return res.status(refusal.code === 'set-aside-folder-missing' ? 400 : 409)
+        .json({ error: refusal.message, code: refusal.code, details: refusal.details });
+    }
+    res.status(500).json(describeSyncError(err));
   }
 });
 

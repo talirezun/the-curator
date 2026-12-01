@@ -1535,6 +1535,9 @@ function sharedSectionBusy() { return sharedBusy; }
 function mountIngestSection(el, o) { calls.mountIngest.push({ el, domain: o.domain }); }
 function unmountIngestSection() { calls.unmountIngest++; }
 function mountSharedSection(el, o) { calls.mountShared.push({ el, domain: o.domain, describeDomain: o.describeDomain }); }
+// v4.7.0: the shown-tab hook (Pro's members are read only while the Shared
+// Brain tab is on screen); its behaviour is test-shared-brain-behaviour.js's.
+function sharedSectionShown() {}
 // v3.65.3: the identity/page-count reader ④ is handed. A recorder here; the
 // REAL one is driven on its own in S5c.
 function describeDomainForShared(slug) { return { index: -1, pages: null, slug }; }

@@ -12,6 +12,8 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.5.1` | Moving between places is smooth: the rail answers in the press's frame, the old page fades out while the new one fades in (never through blank), and each place shows what it last knew while it checks for news; plus two urgent Shared Brain wizard fixes — clicking outside it never closes it and only Discard discards, and the "Your token" step shows both token cases. |
+| `v4.5.0` | Chat rebuilt on the shared kit: ask your pages a question; every answer shows the pages it cites and what it cost — Simple is the text, the domain, Send and one quiet line with a typical price RANGE; Pro adds the instruments, including a "What was read for this answer" table; Compile to Wiki is now Save to wiki. |
 | `v4.4.0` | The Domain page rebuilt on the shared kit: one object page with tabs — Add · Pages · Health in Simple (Projects and Shared Brain when the domain has one), all six with Pro on, Files included — one status sentence instead of five numbered sections, and a read-only Files tab. |
 | `v4.3.0` | Simple and Pro, rebuilt: one shared kit of seven UI parts with one figure formatter, and the Context page rebuilt as Projects — a notebook your agents share, with Now · Agents · Starting kit in Simple and History · Budget · Computers in Pro, and one Connect an agent flow. |
 | `v4.2.2` | A failed update check that a retry fixed now says "try again" instead of "not in the expected form", and the check no longer cuts off a slow download of GitHub's release list. |

@@ -488,10 +488,14 @@ section('§4b TWO HEADERS IN ONE VIEW CANNOT COLLIDE ON A DOM ID');
   // and no-domain headers (and the sidebar's) still are renderViewHeader calls.
   // Phase 5 release 1 (v4.6.0, CONTRACT-settings-v460): 9 — Settings' header
   // is the kit's object page (views/settings/page.js renderSettingsHeader).
+  // Phase 5 (CONTRACT-sync-v480, v4.8.0): 7 — Sync's two calls are gone: its
+  // page is the kit's object page (views/sync/page.js syncHeader, its ⓘ the
+  // same `sync.page` explainer as a mark) and it draws no sidebar.
+  // Info-carrying headers 6 → 5 with it (Sync's main header carried one).
   ok('the scan actually parsed the call sites it is meant to police',
-    totalCalls >= 9, `found ${totalCalls} renderViewHeader calls`);
+    totalCalls >= 7, `found ${totalCalls} renderViewHeader calls`);
   ok('...and found headers that carry `info` at all — otherwise there are no ids to compare',
-    infoCalls >= 6, `${infoCalls} info-carrying headers`);
+    infoCalls >= 5, `${infoCalls} info-carrying headers`);
   ok('...and at least one view has TWO of them, so the comparison is non-vacuous',
     filesWithTwo >= 1, `${filesWithTwo} files with 2+ info-carrying headers`);
   ok('no call site passes an opaque (non-literal) options object the scan cannot read',

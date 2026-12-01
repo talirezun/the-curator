@@ -2,9 +2,31 @@
 // peer: you need to know at a glance that changes are unpushed (the rail
 // badge), but rarely need to come here on purpose.
 //
-// Backend used (all pre-existing — see src/routes/sync.js, src/brain/sync.js):
+// ── PHASE 5 (CONTRACT-sync-v480): THE PAGE ON THE KIT ──────────────────────
+// One object page, NO SIDEBAR (registered `noSidebar: true`; the "Domains
+// backed up" list is gone in both modes — Pro's Changes › By domain is its
+// successor). views/sync/model.js holds the words and figures,
+// views/sync/page.js draws them from the kit; this file gathers the readings
+// and wires the presses. Simple: the header (kicker Sync, ONE sentence, Sync
+// now, "···" with Replace token… and Disconnect…), the alerts (every
+// question, error, form and outcome), the Up, Down and Shared Brain rows, the
+// backup report, the no-undo line and "More in Pro". Pro adds the figure
+// strip and the tabs Now · Changes · Connection (Push only and Pull only, By
+// domain, Files, the repository, the bound folder, the token fact). The
+// alerts sit ABOVE the tabs in both modes, so no tab ever hides a question.
+// Everything v4.5.1 built (the kept connected read, the "— checking…" mark
+// with its 150 ms hold, no gate on a seeded mount, freshState per visit) is
+// unchanged; the mark now sits after the status sentence it qualifies.
+//
+// Backend used (see src/routes/sync.js, src/brain/sync.js):
 //   GET    /api/sync/status                    → {configured, changesCount, uncommittedCount,
-//                                                  unpushedCommits, lastSync, repoUrl}
+//                                                  unpushedCommits, lastSync, repoUrl,
+//                                                  …, workTree, workTreeShown (phase 5)}
+//   GET    /api/sync/remote-status             → {remoteChecked, behindFiles, checkedAt,
+//                                                  byDomain (phase 5), …} — the Down
+//                                                  count; the server's cached check
+//   GET    /api/sync/pending                   → {up, down, heldBack} by domain and
+//                                                  file (phase 5; local, read-only)
 //   POST   /api/sync/setup {repoUrl, token, mode}
 //   POST   /api/sync/push | /pull | /sync      (through shared/sync-run.js, v3.89.2)
 //   GET    /api/sync/job                       → {running, last} — a run this page did not start
@@ -15,7 +37,7 @@
 // codes in tokenErrorCodes() open the Replace token panel beside the error.
 // Plus two read-only calls used ONLY to render honest context, not owned
 // by this view's write surface:
-//   GET /api/domains                 → real domain names for the sidebar list
+//   GET /api/domains                 → real domain names and identity slots (Pro's By domain)
 //   GET /api/sharedbrain/feature-flag + /list → the one-line SB reporting row
 //     (404s cleanly when the flag is off — treated as "not connected", not
 //     an error)
@@ -41,12 +63,12 @@
 //     behind the icon. The same fact is documented in full, with the exact
 //     git commands, at docs/sync.md's "no revert control" callout.
 //   - GET /api/sync/status returns a single TOTAL changesCount (v3.72.1:
-//     files not on GitHub — uncommitted plus unpushed commits); there is no per-file or per-domain endpoint
-//     that doesn't ALSO perform a real push/pull. The sidebar therefore
-//     lists the real domain NAMES only ("what this backup covers"), with the
-//     one real total in the main pane. An earlier version added a per-domain
-//     state column that rendered a hardcoded "—" plus a footnote explaining
-//     why it was empty; both were removed at cutover — see renderSidebar().
+//     files not on GitHub — uncommitted plus unpushed commits). Until phase 5
+//     there was no per-file or per-domain endpoint, so the sidebar listed the
+//     domain NAMES only (an earlier per-domain column that could only render
+//     "—" was removed at cutover). Phase 5 added the local, read-only
+//     GET /api/sync/pending, so per-domain and per-file counts are REAL now
+//     (Pro's Changes tab), and the sidebar list is gone.
 //
 // MEDIUM-3 fix (re-audit, second round): this view used to guard its async
 // work with a hand-rolled `let mounted = false` boolean instead of the
@@ -97,12 +119,16 @@ import {
   refreshSyncBadge, refreshSyncRemoteBadge, openReader, preserveMainScroll, onKeptDataDrop,
 } from '../app.js';
 import { createLoadingGate, gatedLoader, settleGate } from '../shared/loading-gate.js';
-// The ONE text system in /next. renderViewHeader owns the top of this view so a
-// paragraph cannot float under the title; renderStatus carries the cross-write
-// refusal that used to live in a `title=` on a DISABLED button (see below).
-import { renderViewHeader, renderStatus } from '../shared/text.js';
-// v3.71.1: the ONE ⓘ on this view — the main header's `sync.page` explainer.
-import { explainerHtml } from '../shared/explainer.js';
+// Phase 5: the page on the kit. The model and the markup are DOM-free modules
+// (scripts/test-sync-page.js); they are used through these two namespaces so a
+// suite that lifts a function below hands them in by name.
+import * as SM from './sync/model.js';
+import * as SP from './sync/page.js';
+import { isPro, onProChange, setPro } from '../shared/pro.js';
+import { wireTabs, wireSegmented, activeTab } from '../shared/tabs.js';
+import { wireTable, nextSort } from '../shared/table.js';
+import { renderListboxHtml, mountListbox, isListboxOpen } from '../shared/listbox.js';
+import { domainIdentityClass } from '../shared/sidebar.js';
 // v3.89.2: a push/pull/sync run belongs to the SHELL, not to this mount —
 // leaving the page used to drop it (see shared/sync-run.js for the measured
 // report). This view only starts runs there and paints what it says.
@@ -113,15 +139,9 @@ import {
 } from '../shared/sync-run.js';
 // v4.2.1: the deletion guard's question, as a card on this page.
 import { deletionCardHtml, deletionListHtml } from '../shared/sync-deletion-card.js';
-// ── THE MONITOR ─────────────────────────────────────────────
-// `.sync-status-card` was a HAND COPY of views/settings.js's bridge status
-// card — the same status pill, the same mono `<code>` identity
-// line, the same trailing age — written twice in two files. Two hand copies of
-// one pattern is this project's definition of a component since v3.55.0, and
-// the maintainer's own reading of them is the reason: *"we are looking for a
-// unified design AND a distinguished design, so this can be distinguished from
-// other sections, other cards."* Both call sites are now the same call.
-import { renderMonitor } from '../shared/monitor.js';
+// The monitor (v3.65.0, M11) that drew the connection strip is gone with the
+// rebuild (phase 5): the object page's ONE sentence says the repository and
+// the last sync, Pro's Connection tab the rest.
 import { backupReportHtml, connectNeedsReview, connectReviewHtml, reviewFolders } from './sync-backup.js';
 import { machineWord as thisMachine } from '../shared/platform.js';
 // v3.99.2: only a code a person can look up in the published catalogue is
@@ -138,7 +158,23 @@ function freshState() {
     status: null,      // GET /api/sync/status response
     statusError: null,
     domains: [],        // GET /api/domains → domains[]
+    identity: {},       // GET /api/domains → identity ({slug: slot}), for By domain's dots
     sb: null,           // { enabled, connections: [] | null(unreadable) } | null while loading
+    // Phase 5 readings: GET /api/sync/remote-status (the Down count) and
+    // GET /api/sync/pending (Pro's By domain and Files). null until read.
+    remote: null,
+    remoteLoading: false,
+    pending: null,
+    pendingState: 'idle',   // 'idle' | 'loading' | 'error'
+    pendingError: null,
+    // Phase 5 page state (never a reading): the Pro tab, the Files table's
+    // direction, filter, window and the two tables' sort.
+    tab: 'now',
+    filesDir: 'up',
+    filesFilter: '',
+    filesAll: false,
+    domainsSort: null,
+    filesSort: null,
     acting: null,       // 'sync' | 'push' | 'pull' | 'disconnect' | 'token' | null
     actionMessage: null,
     actionError: null,
@@ -153,8 +189,16 @@ function freshState() {
     // run settles the focus returns to the button of the action it answered
     // (audit m4: it was left on the page body).
     focusAfterConfirm: null,
+    // Phase 5: the run button a press started a run from (see onAction).
+    focusAfterRun: null,
     statusErrorDetail: null,
     statusErrorCode: null,
+    // The status READ itself failed (sync fix round, audit M1): {error,
+    // detail, code} or null. Never "Not connected" and never the connect
+    // form: a read that failed is not a measured absence. A kept connected
+    // read stays on screen under the error; Try again re-reads.
+    statusReadFailed: null,
+    statusRetrying: false,
     // Replace token (2026-11-19). `token` holds keystrokes only until the
     // submit reads them: it is cleared at that moment, on cancel, and in the
     // teardown, and never written into markup (see renderTokenPanel).
@@ -168,7 +212,11 @@ function freshState() {
     // Every one of them offers at least one NON-destructive way forward.
     setupForm: {
       repoUrl: '', token: '', mode: 'push', submitting: false, error: null, errorDetail: null, errorCode: null,
-      checking: false, decision: null,
+      checking: false, decision: null, asideOutcome: null,
+      // "Use that repository instead" replaced what the person typed: kept
+      // here, said on the adopt card and put back by its Cancel (audit 9 —
+      // the typed address is never overwritten silently).
+      typedRepoUrl: null,
     },
   };
 }
@@ -213,13 +261,35 @@ let state = freshState();
 // disconnect, Replace token and a write finishing elsewhere included.
 let lastRead = null;
 // A knowledge-folder switch drops it (app.js dropKeptData).
-onKeptDataDrop(() => { lastRead = null; });
+onKeptDataDrop(() => { lastRead = null; asideKept = null; });
+
+// ── THE SET-ASIDE OUTCOME, KEPT UNTIL THIS COMPUTER CONNECTS (fix round) ──
+// "That connection is set aside" says where the other connection went and
+// how to undo it: the one record of a rename the person may need to reverse.
+// It is shown under the connect form until a status read says this install
+// is CONNECTED — across Connect presses, a decision card and a visit
+// elsewhere (audit 6: it was shown once and gone at the next press). It is
+// an outcome, not a reading, so it is NOT in `lastRead` (test-nav-transition
+// §2): onEnter puts it back into the fresh form from here.
+let asideKept = null;
+/** The kept set-aside outcome (a copy), or null. */
+export function keptAsideOutcome() { return asideKept ? { ...asideKept } : null; }
+/** Keep an outcome; a CONNECTED status read drops it (forgetAsideIfConnected). */
+function keepAsideOutcome(o) { asideKept = o ? { ...o } : null; }
+/** PURE over the status: a connected read ends the outcome's life. */
+export function forgetAsideIfConnected(status) {
+  if (status && status.configured === true) asideKept = null;
+  return asideKept;
+}
 
 /** A copy of the readings in `st`, stamped. PURE. */
 export function snapshotSyncReadings(st, now) {
   return {
     status: st.status, statusError: st.statusError, statusErrorDetail: st.statusErrorDetail, statusErrorCode: st.statusErrorCode,
     domains: Array.isArray(st.domains) ? st.domains.slice() : [], sb: st.sb, backup: st.backup === undefined ? undefined : st.backup,
+    // Phase 5: the identity map, the Down count's reading and the pending
+    // lists are readings too (each says when it was taken, or is re-read).
+    identity: st.identity || {}, remote: st.remote || null, pending: st.pending || null,
     readAt: now,
   };
 }
@@ -235,6 +305,9 @@ export function seedFromLastRead(st, read) {
   st.domains = Array.isArray(read.domains) ? read.domains.slice() : [];
   st.sb = read.sb === undefined ? null : read.sb;
   if (read.backup !== undefined) st.backup = read.backup;
+  st.identity = read.identity || {};
+  st.remote = read.remote || null;
+  st.pending = read.pending || null;
   st.loading = false;
   st.revalidating = true;
   st.checkingShown = false;
@@ -251,6 +324,15 @@ function keepLastRead() { lastRead = snapshotSyncReadings(state, Date.now()); }
 export function checkingNoteHtml(st) {
   if (!st || st.revalidating !== true) return '';
   return '<span class="sync-checking' + (st.checkingShown === true ? ' is-shown' : '') + '"> \u2014 checking\u2026</span>';
+}
+
+/** The same mark on a FIGURE (a row's chip, a Pro tile): every count painted
+ *  from the kept read says it is being checked, not only the sentence
+ *  (sync fix round, audit 7). One class, so the hold, the in-place show and
+ *  the removal (armCheckingMark, endRevalidation) reach every mark. PURE. */
+export function checkingFigureHtml(st) {
+  if (!st || st.revalidating !== true) return '';
+  return '<span class="sync-checking sync-checking-figure' + (st.checkingShown === true ? ' is-shown' : '') + '">checking\u2026</span>';
 }
 
 /** How long the checking mark is held invisible (see `lastRead`). */
@@ -288,18 +370,57 @@ function endRevalidation(r, token) {
   state.revalidating = false;
   state.checkingShown = false;
   clearCheckingTimer();
-  if (readingsKey(state) !== r.key) { preserveMainScroll(() => render(token)); return; }
+  // A changed reading is a BACKGROUND paint (phase 5): it waits while a menu
+  // is open or a field has focus (paintIdle), never closing either.
+  if (readingsKey(state) !== r.key) { paintIdle(token); return; }
   let marks = null;
   try { marks = document.querySelectorAll('.sync-checking'); } catch { marks = null; }
   if (!marks) { preserveMainScroll(() => render(token)); return; }
   for (const m of marks) { try { m.remove(); } catch { /* gone */ } }
 }
 
+// ── BACKGROUND PAINTS WAIT; A PRESSED PAINT NEVER DOES (phase 5) ──────────
+// A reading that lands on its own (the revalidation, the Down count, the
+// pending lists, a write settling elsewhere) repaints the column, and a
+// repaint rebuilds an open "···" menu (closing it) and a focused field. So a
+// background paint waits while a listbox is open or a text field on this page
+// has focus, and tries again every IDLE_RETRY_MS. A paint a press asked for
+// (a run's outcome, a form, the Pro switch) calls render() directly.
+export const IDLE_RETRY_MS = 700;
+let idleRetry = null;
+
+/** Is the person in the middle of something a repaint would break? */
+export function holdsInput(doc, listboxOpen) {
+  if (listboxOpen) return true;
+  const a = doc && doc.activeElement;
+  if (!a || a === doc.body) return false;
+  const tag = String(a.tagName || '').toUpperCase();
+  if (tag !== 'INPUT' && tag !== 'TEXTAREA') return false;
+  return typeof a.closest === 'function' ? !!a.closest('.syn-page') : false;
+}
+
+function paintIdle(token) {
+  if (!isCurrentMount(token)) return;
+  let open = false;
+  try { open = isListboxOpen(); } catch { open = false; }
+  let hold = false;
+  try { hold = holdsInput(document, open); } catch { hold = false; }
+  if (hold) {
+    if (idleRetry !== null) clearTimeout(idleRetry);
+    idleRetry = setTimeout(() => { idleRetry = null; paintIdle(token); }, IDLE_RETRY_MS);
+    return;
+  }
+  preserveMainScroll(() => render(token));
+}
+
 /** Did a refresh change anything the page shows? (So an identical refresh
  *  repaints nothing.) */
 function readingsKey(r) {
   try {
-    return JSON.stringify([r.status, r.statusError, r.statusErrorDetail, r.statusErrorCode, r.domains, r.sb, r.backup]);
+    // statusReadFailed is a reading too (final round, N1): a re-read that FAILS
+    // over a kept page must repaint, so its notice and Try again appear —
+    // otherwise only the checking marks go and stale counts read as current.
+    return JSON.stringify([r.status, r.statusError, r.statusErrorDetail, r.statusErrorCode, r.statusReadFailed, r.domains, r.sb, r.backup, r.identity, r.remote, r.pending]);
   } catch { return String(Math.random()); }
 }
 
@@ -378,9 +499,24 @@ export function seedFromSyncRun(st, run, outcome) {
   return st;
 }
 
+// The Pro tab this device last showed (a convenience, per browser; a failure
+// to read or write it changes nothing). A Pro-only tab with Pro off falls back
+// to Now (shared/tabs.js activeTab).
+const TAB_KEY = 'curator-next-sync-tab';
+function rememberedTab() {
+  try { const v = localStorage.getItem(TAB_KEY); return v === 'changes' || v === 'connection' ? v : 'now'; } catch { return 'now'; }
+}
+function rememberTab(id) { try { localStorage.setItem(TAB_KEY, id); } catch { /* not kept */ } }
+
+let unsubscribePro = null;
+
 registerView('sync', {
+  // Phase 5: one object page whose tabs are its navigation — the shell takes
+  // the sidebar column out while Sync is mounted (app.js mountView).
+  noSidebar: true,
   onEnter(mountToken) {
     state = freshState();
+    state.tab = rememberedTab();
     myMountToken = mountToken;
     // The last visit's readings, at once (see `lastRead`); the reads below
     // refresh them in place.
@@ -388,6 +524,8 @@ registerView('sync', {
     // A run started on an earlier mount (or another view) is still going, or
     // finished while the user was elsewhere: show it, never an idle page.
     seedFromSyncRun(state, currentSyncRun(), lastSyncOutcome());
+    // The set-aside outcome stays until this computer connects (asideKept).
+    state.setupForm.asideOutcome = keptAsideOutcome();
     unsubscribeSyncRun = onSyncRunChange(() => onSyncRunChanged(mountToken));
     loadGate = createLoadingGate({
       onChange: () => { if (isCurrentMount(mountToken)) render(mountToken); },
@@ -397,6 +535,11 @@ registerView('sync', {
     if (state.revalidating === true) armCheckingMark(mountToken);
     else loadGate.begin();
     render(mountToken);
+    // A COLD LOAD (the app opened on Sync, nothing pressed) leaves the focus
+    // on <body>: it is parked on #main, the landmark with tabindex -1 and no
+    // ring, exactly as the shell parks it on a crossing (audit 12). A rail
+    // press keeps its focus on the rail and is not touched.
+    parkFocusIfBody();
     loadAll(mountToken).catch((err) => reportAsyncMountFailure(mountToken, err));
 
     // Re-render whenever ANY domain's write-gate state changes — e.g. an
@@ -404,8 +547,12 @@ registerView('sync', {
     // Sync. This view only READS the gate to decide its own button/notice
     // state; it never begins a write itself.
     unsubscribeWriteGate = onWriteGateChange(() => onGateChange(mountToken));
+    // The Pro switch is a press: its paint is never deferred.
+    unsubscribePro = onProChange(() => { if (isCurrentMount(mountToken)) render(mountToken); });
 
     return () => {
+      if (unsubscribePro) { unsubscribePro(); unsubscribePro = null; }
+      if (idleRetry !== null) { clearTimeout(idleRetry); idleRetry = null; }
       // L2 fix (re-audit finding): don't let a typed-but-unsubmitted (or
       // in-flight, later-abandoned) GitHub token sit in memory after the
       // user leaves this view. onConnect()'s success path already clears
@@ -425,7 +572,10 @@ registerView('sync', {
       // Leaving does NOT touch the run — it keeps going in the shell. Only
       // this mount stops listening; an outcome it already showed is spent.
       if (unsubscribeSyncRun) { unsubscribeSyncRun(); unsubscribeSyncRun = null; }
-      if (state.actionMessage || state.actionError) markOutcomeSeen(lastSyncOutcome());
+      // A DELETION QUESTION is not an outcome: it stays unseen until it is
+      // answered (Cancel or Delete them), so a return re-seeds the same card
+      // (seedFromSyncRun) instead of losing it (audit 8; also so on main).
+      if ((state.actionMessage || state.actionError) && !state.deletionAsk) markOutcomeSeen(lastSyncOutcome());
     };
   },
 });
@@ -451,12 +601,21 @@ function onSyncRunChanged(mountToken) {
     state.focusAfterConfirm = null;
     let lost = false;
     try { lost = !document.activeElement || document.activeElement === document.body; } catch { lost = false; }
-    const btn = btnId && lost ? document.getElementById(btnId) : null;
+    // Push only / Pull only are Pro's (Changes); with Pro off the run's
+    // button is Sync now (phase 5: never body).
+    const btn = btnId && lost ? (document.getElementById(btnId) || document.getElementById('btn-sync-now')) : null;
     if (btn && typeof btn.focus === 'function') { try { btn.focus(); } catch { /* not focusable */ } }
+  }
+  if (!run && state.focusAfterRun) {
+    const id = state.focusAfterRun;
+    state.focusAfterRun = null;
+    let lost = false;
+    try { lost = !document.activeElement || document.activeElement === document.body; } catch { lost = false; }
+    if (lost) focusFirst([id, 'btn-sync-now']);
   }
   if (!run && wasActing && SYNC_RUN_KINDS.indexOf(wasActing) !== -1) {
     Promise.all([loadStatus(mountToken), loadDomains(mountToken), loadBackup(mountToken)])
-      .then(() => { if (isCurrentMount(mountToken)) { keepLastRead(); render(mountToken); } })
+      .then(() => { if (isCurrentMount(mountToken)) { keepLastRead(); render(mountToken); refreshExtras(mountToken); } })
       .catch(reportAsyncActionFailure);
   }
 }
@@ -470,10 +629,12 @@ function onSyncRunChanged(mountToken) {
 // repo-wide, and a count taken while a write is running is already stale.
 function onGateChange(mountToken) {
   if (!isCurrentMount(mountToken)) return;
-  render(mountToken);
+  // A write starting or ending elsewhere is not a press here: a background
+  // paint (phase 5), which waits while a menu is open or a field has focus.
+  paintIdle(mountToken);
   if (!crossWriteBusy()) {
     loadStatus(mountToken)
-      .then(() => { if (isCurrentMount(mountToken)) render(mountToken); })
+      .then(() => { if (isCurrentMount(mountToken)) { paintIdle(mountToken); refreshExtras(mountToken); } })
       .catch(reportAsyncActionFailure);
   }
 }
@@ -536,14 +697,40 @@ async function loadAll(token) {
   // lifts this function must give it the helpers, or it fails loudly (audit
   // M3: a guard here made deleting a helper a silent no-op).
   const reval = state.revalidating ? beginRevalidation() : null;
-  await Promise.all([loadStatus(token), loadDomains(token), loadSharedBrainSummary(token), loadJob(token), loadBackup(token)]);
+  // THE CONNECT FORM IS RELEASED ON /status ALONE (sync fix round, audit M2).
+  // A return to a page last read as not connected paints an inert picture of
+  // the card while the read lands; it used to stay inert until ALL FIVE reads
+  // had landed (and the gate's clamp), so a slow Shared Brain list or backup
+  // walk ate a click and the typing that followed. The moment the status says
+  // "not connected" (cleanly), the live card is painted; the other readings
+  // land later as a background paint, which waits while a field has focus.
+  let released = false;
+  const statusRead = loadStatus(token).then(() => {
+    if (reval || !isCurrentMount(token) || !state.loading) return;
+    if (!state.statusReadFailed && state.status && state.status.configured === false) {
+      released = true;
+      if (gate) gate.cancel();
+      state.loading = false;
+      render(token);
+    }
+  });
+  await Promise.all([statusRead, loadDomains(token), loadSharedBrainSummary(token), loadJob(token), loadBackup(token)]);
   if (!isCurrentMount(token)) return;
   keepLastRead();
+  // Phase 5: the Down count and the pending lists, read AFTER the page has
+  // its status, never awaited here (the Down count may wait on GitHub).
+  refreshExtras(token);
   if (reval) {
     // The gate was never begun for a seeded mount (onEnter), so there is
     // nothing to settle: the page was never loading.
     state.loading = false;
     endRevalidation(reval, token);
+    return;
+  }
+  if (released) {
+    // Already painted live on the status alone: the rest is a background
+    // paint (the gate was cancelled, so settle() would never call back).
+    paintIdle(token);
     return;
   }
   // Delay-gated: settle() paints immediately when no loader was ever shown
@@ -564,8 +751,25 @@ async function loadAll(token) {
 async function loadStatus(token) {
   try {
     const res = await fetch('/api/sync/status');
-    const data = await res.json();
+    let data = null;
+    let parseErr = null;
+    try { data = await res.json(); } catch (e) { data = null; parseErr = e; }
     if (!isCurrentMount(token)) return;
+    // An unreadable body (an HTML page) goes to net.js as it came, so its
+    // sentence and catalogue code (server-outdated) are net.js's, never the parser's.
+    if (parseErr) throw parseErr;
+    // A READ THAT FAILED IS NOT "NOT CONNECTED" (sync fix round, audit M1).
+    // A 500, an unreadable body, or an answer with no `configured` at all is
+    // a failed read: the page says so with Try again — never the connect form
+    // on an install that is connected — and a kept read stays on screen.
+    if (!res.ok || !data || typeof data.configured !== 'boolean') {
+      const e = new Error((data && typeof data.error === 'string' && data.error) || 'The Curator could not read the sync status.');
+      e.detail = (data && typeof data.detail === 'string' && data.detail) || null;
+      e.code = (data && typeof data.code === 'string' && data.code) || null;
+      throw e;
+    }
+    state.statusReadFailed = null;
+    forgetAsideIfConnected(data);
     state.status = data;
     state.statusError = data.error || null;
     state.statusErrorDetail = (data && typeof data.detail === 'string' && data.detail) || null;
@@ -576,12 +780,52 @@ async function loadStatus(token) {
     keepLastRead();
   } catch (err) {
     if (!isCurrentMount(token)) return;
-    state.status = { configured: false };
+    // state.status is LEFT as it was: a kept connected read stays painted.
     const u = userMessageFrom(err);
-    state.statusError = u.error;
-    state.statusErrorDetail = u.detail || null;
-    state.statusErrorCode = u.code || null;
+    state.statusReadFailed = { error: u.error, detail: u.detail || null, code: u.code || null };
   }
+}
+
+/** Try again after a failed status read: every reading, then one paint a press asked for. */
+async function retryStatus(token) {
+  if (state.statusRetrying) return;
+  state.statusRetrying = true;
+  render(token);
+  await Promise.all([loadStatus(token), loadDomains(token), loadBackup(token)]);
+  if (!isCurrentMount(token)) return;
+  state.statusRetrying = false;
+  state.loading = false;
+  if (!state.statusReadFailed) keepLastRead();
+  render(token);
+  // The Try again button goes with a good read: focus to the page's first control.
+  const a = safeActive();
+  if (!a || a === document.body) {
+    if (!focusFirst(['btn-sync-now', 'setup-repo-url'])) {
+      try { const b = document.querySelector('.syn-page [data-syn-act="status-retry"]'); if (b) b.focus(); } catch { /* not focusable */ }
+    }
+  }
+  if (!state.statusReadFailed) refreshExtras(token);
+}
+
+/** The status-read failure, in full, with Try again (both modes). */
+function statusReadFailedHtml() {
+  const f = state.statusReadFailed;
+  if (!f) return '';
+  return SP.statusReadNotice(f.error, f.detail, f.code && isCatalogueCode(f.code) ? f.code : '', state.statusRetrying);
+}
+
+/** On a cold load nothing holds the focus: park it on #main (see onEnter). */
+function parkFocusIfBody() {
+  try {
+    const a = document.activeElement;
+    if (a && a !== document.body) return;
+    const main = document.getElementById('main');
+    if (!main || typeof main.focus !== 'function') return;
+    main.setAttribute('data-focus-parked', '');
+    main.focus({ preventScroll: true });
+    const clear = () => { main.removeAttribute('data-focus-parked'); main.removeEventListener('blur', clear); };
+    main.addEventListener('blur', clear);
+  } catch { /* no document focus to set */ }
 }
 
 // A run this page did not start — a reload mid-sync, or the Context page's
@@ -615,10 +859,89 @@ async function loadDomains(token) {
     const data = await res.json();
     if (!isCurrentMount(token)) return;
     state.domains = data.domains || [];
+    state.identity = data.identity && typeof data.identity === 'object' ? data.identity : {};
   } catch {
     if (!isCurrentMount(token)) return;
     state.domains = [];
+    state.identity = {};
   }
+}
+
+// ── Phase 5: the Down count and the pending lists ───────────────────────────
+// GET /api/sync/remote-status is the server's CACHED check (5 min; a failure
+// 1 min; one in flight at a time) — the same call the rail badge makes, so
+// reading it here adds no fetch of its own beyond what that cache allows.
+// GET /api/sync/pending is local and read-only. Neither failing is an error on
+// this page: the Down row says "could not be checked", Pro's Files says the
+// list could not be read and offers Try again.
+async function loadRemote(token) {
+  try {
+    const res = await fetch('/api/sync/remote-status');
+    const data = res.ok ? await res.json() : null;
+    if (!isCurrentMount(token)) return;
+    state.remote = data && data.configured !== false ? data : null;
+  } catch {
+    if (isCurrentMount(token)) state.remote = { remoteChecked: false, behindFiles: null, remoteError: 'Could not reach The Curator to check GitHub.' };
+  }
+}
+
+async function loadPending(token) {
+  try {
+    const res = await fetch('/api/sync/pending');
+    const data = await res.json();
+    if (!isCurrentMount(token)) return;
+    if (res.ok && data && data.configured === true) {
+      state.pending = data;
+      state.pendingState = 'idle';
+      state.pendingError = null;
+    } else if (res.status === 409) {
+      state.pending = null;
+      state.pendingState = 'idle';
+    } else {
+      state.pendingState = 'error';
+      state.pendingError = (data && data.error) || 'The Curator could not list the files.';
+    }
+  } catch (err) {
+    if (!isCurrentMount(token)) return;
+    state.pendingState = 'error';
+    state.pendingError = userMessageFrom(err).error;
+  }
+}
+
+/** What the extras put on screen (the remote's loading only shows while there is no reading). */
+function extrasKey(st) {
+  return readingsKey(st) + '|' + st.pendingState + '|' + (st.remote ? '' : String(!!st.remoteLoading));
+}
+
+/**
+ * Read the pending lists (local, fast), then the Down count (may wait on
+ * GitHub), then the lists again when the Down count moved the remote ref.
+ * Each landing is a BACKGROUND paint unless `pressed` (Try again).
+ */
+async function refreshExtras(token, pressed) {
+  if (!isCurrentMount(token) || !state.status || state.status.configured !== true) return;
+  // A landing that changed nothing on screen paints nothing (the v4.5.1 rule:
+  // an identical refresh repaints nothing, so nothing blinks).
+  let shown = extrasKey(state);
+  const paint = () => {
+    if (!isCurrentMount(token)) return;
+    keepLastRead();
+    const now = extrasKey(state);
+    if (now === shown && !pressed) return;
+    shown = now;
+    if (pressed) render(token); else paintIdle(token);
+  };
+  state.remoteLoading = true;
+  if (!state.pending) state.pendingState = 'loading';
+  await loadPending(token);
+  paint();
+  if (!isCurrentMount(token)) return;
+  const before = state.remote ? state.remote.behindFiles : undefined;
+  await loadRemote(token);
+  if (!isCurrentMount(token)) return;
+  state.remoteLoading = false;
+  if (state.remote && state.remote.remoteChecked && state.remote.behindFiles !== before) await loadPending(token);
+  paint();
 }
 
 // Read-only, best-effort — a 404 (flag off) or any failure just means
@@ -655,138 +978,106 @@ function render(token) {
   try {
     if (document.activeElement && document.activeElement.id === 'sync-deletion-title') state.deletionFocusedToken = null;
   } catch { /* no document focus to read */ }
-  // And for the three run buttons: the re-read of the counts after a run
-  // repaints them, and a keyboard user keeps their place (audit m4: after
-  // Delete them the focus fell to the page body).
-  let runBtnId = null;
-  try {
-    const a = document.activeElement;
-    if (a && RUN_BUTTON_IDS.indexOf(a.id) !== -1) runBtnId = a.id;
-  } catch { runBtnId = null; }
+  // And for any other control this page draws (phase 5): the three run
+  // buttons (audit m4), a tab, the "···" trigger, the Files filter with its
+  // caret, a row's action, Turn on Pro. A repaint puts focus back on the same
+  // control when it would otherwise fall to the page body.
+  const keep = focusKeyOf(safeActive());
   renderSidebar(token);
   renderMain(token);
   wireListeners();
-  if (runBtnId) {
-    try {
-      const a = document.activeElement;
-      const btn = document.getElementById(runBtnId);
-      if (btn && (!a || a === document.body)) btn.focus();
-    } catch { /* not focusable right now */ }
-  }
+  restoreFocusKey(keep);
 }
-const RUN_BUTTON_IDS = ['btn-sync-now', 'btn-sync-push', 'btn-sync-pull'];
 
+function safeActive() {
+  try { return document.activeElement; } catch { return null; }
+}
+
+/** What to put focus back on after a repaint: an id, or a data attribute. PURE over the element. */
+export function focusKeyOf(a) {
+  if (!a || (typeof document !== 'undefined' && a === document.body)) return null;
+  const id = a.id || '';
+  if (id === 'sync-token-input') return null; // the token form's own focusPending owns it
+  if (id) {
+    const caret = typeof a.selectionStart === 'number' ? { start: a.selectionStart, end: a.selectionEnd } : null;
+    return { id, caret };
+  }
+  const attr = a.getAttribute && (a.getAttribute('data-syn-act') ? 'data-syn-act' : a.getAttribute('data-kit-seg') ? 'data-kit-seg' : null);
+  return attr ? { attr, value: a.getAttribute(attr) } : null;
+}
+
+function restoreFocusKey(k) {
+  if (!k) return;
+  try {
+    const a = document.activeElement;
+    if (a && a !== document.body) return; // something took the focus on purpose
+    const el = k.id ? document.getElementById(k.id) : document.querySelector('.syn-page [' + k.attr + '="' + String(k.value).replace(/"/g, '') + '"]');
+    if (!el || typeof el.focus !== 'function') return;
+    el.focus();
+    if (k.caret && typeof el.setSelectionRange === 'function') { try { el.setSelectionRange(k.caret.start, k.caret.end); } catch { /* not a text field */ } }
+  } catch { /* not focusable right now */ }
+}
+
+// Phase 5: Sync draws no sidebar (registered noSidebar: true, so the shell
+// takes the column out). The column is still written empty for this mount,
+// so nothing of the view before it lingers in the hidden column. The old
+// "Domains backed up" list is gone in both modes; Pro's Changes › By domain
+// is the per-domain reading now, with real counts.
 function renderSidebar(token) {
-  // The per-domain STATE column that used to sit at the end of each row was
-  // removed at cutover. It rendered a hardcoded "—" for every domain, on
-  // every render, forever: GET /api/sync/status returns a single TOTAL
-  // changesCount from `git status --porcelain`, and no endpoint anywhere
-  // exposes a per-domain breakdown without ALSO performing a real push or
-  // pull (verified against src/routes/sync.js and src/brain/sync.js). So the
-  // column could never display anything, and the footnote underneath it
-  // existed only to apologise for that.
-  //
-  // The domain NAMES are real data (GET /api/domains) and worth keeping —
-  // "these are the domains this backup covers" is the honest, useful claim,
-  // and it is now what the heading says. Deleting the empty column and the
-  // apology leaves exactly that, with the real total below in the main pane.
-  const domainRows = state.domains.length
-    ? state.domains.map((d) => (
-        '<div class="sync-domain-row">' +
-          '<span class="sync-domain-dot"></span>' +
-          '<span class="sync-domain-name">' + escapeHtml(d) + '</span>' +
-        '</div>'
-      )).join('')
-    : '<div class="sidebar-note">No domains to back up yet.</div>';
+  setSidebar('', token);
+}
 
-  // Same cross-view write-gate note ingest.js's sidebar shows (own class,
-  // own copy — see the README's "own your own CSS file" rule) — only
-  // meaningful once a repo is actually connected, since an unconfigured
-  // card's one action (Connect) isn't gated (see this file's header
-  // comment for why).
-  const writeBusy = state.status && state.status.configured && crossWriteBusy();
-  const busyNote = writeBusy
-    ? '<div class="sync-sidebar-busy">' + icon('alertTriangle', 13) +
-      '<span>' + escapeHtml(crossWriteTitle()) + '</span></div>'
-    : '';
-
-  setSidebar(
-    // No paragraph under the title. The sentence explains a MECHANISM — what
-    // the backup covers — and nothing in it warns, costs or is irreversible:
-    // source files staying local is the design (raw/ is gitignored, so a
-    // private repo never carries them), not a loss of anything the user has.
-    // The DOMAINS BACKED UP list immediately below is the readout it qualifies.
-    // v3.71.1: NO ⓘ on a sidebar title (the standing rule). What travels is
-    // now a point in the main header's `sync.page` explainer.
-    renderViewHeader({
-      variant: 'sidebar',
-      title: 'Sync',
-    }) +
-    '<div class="cur-eyebrow" style="margin-top:2px">DOMAINS BACKED UP</div>' +
-    '<div class="sync-domain-list">' + domainRows + '</div>' +
-    busyNote,
-    token
-  );
+/** The kept read says this install was not connected, and read cleanly. */
+function keptNotConnected() {
+  return !!(lastRead && lastRead.status && lastRead.status.configured === false && !lastRead.statusError);
 }
 
 function renderMain(token) {
   const s = state.status;
-  let body;
   if (state.loading) {
-    body = gatedLoader(loadGate, 'Loading sync status…');
-  } else if (!s || !s.configured) {
-    body = renderUnconfigured();
-  } else {
-    body = renderConfigured(s);
+    // A RETURN to a page last read as not connected (phase 5, e2e-navigation
+    // G4 at 375 px: with no sidebar, the column was the header alone until the
+    // ~3 ms read landed). The kept read is still NOT seeded (v4.5.1 audit M2,
+    // test-nav-transition 2.8): this is a picture of the card, `inert` — no
+    // field takes focus or typing, no button presses — drawn from a fresh form
+    // (never a kept value), and replaced by the live card, or the connected
+    // page, the moment the status read lands.
+    if (keptNotConnected()) {
+      // VISIBLY held (audit M2): the card is drawn dimmed with the busy
+      // cursor (`.syn-held`), so it never reads as a live form; it is replaced
+      // the moment the status read lands (loadAll's release). No word is added
+      // to the sentence: at 375 px a shown mark wrapped it onto one more line
+      // and moved the card under the first frame (e2e-navigation G4, cov 7/10).
+      setMain('<div class="syn-page" data-syn-placeholder aria-busy="true">' + SP.syncHeader({ pro: isPro(), sentence: SM.NOT_CONNECTED_SENTENCE, connected: false })
+        + '<div class="syn-held" inert aria-hidden="true">' + renderUnconfigured() + '</div></div>', token);
+      return;
+    }
+    setMain('<div class="syn-page">' + SP.syncHeader({ pro: false, sentence: 'Reading the sync status…', connected: false })
+      + gatedLoader(loadGate, 'Loading sync status…') + '</div>', token);
+    return;
   }
+  if (state.statusReadFailed && !(s && s.configured === true)) {
+    // The status could not be read and there is no connected read to keep
+    // on screen (audit M1): the failure, Try again — and no connect form.
+    setMain('<div class="syn-page">' + SP.syncHeader({ pro: isPro(), sentence: SM.STATUS_UNREAD_SENTENCE, connected: false })
+      + SP.alertsChild([statusReadFailedHtml()]) + '</div>', token);
+    return;
+  }
+  if (!s || !s.configured) {
+    // Not connected: today's connect card and decision cards, unchanged, in
+    // both modes. A status read that FAILED is said in full above it (it
+    // was not shown at all before phase 5).
+    setMain('<div class="syn-page">' + SP.syncHeader({ pro: isPro(), sentence: SM.NOT_CONNECTED_SENTENCE, connected: false })
+      + SP.alertsChild([state.statusError ? errorHtml(state.statusError, state.statusErrorDetail, state.statusErrorCode, 'sync-status-error') : ''])
+      + renderUnconfigured() + '</div>', token);
+    return;
+  }
+  setMain(renderConfigured(s), token);
+}
 
-  // v3.22.0's ORIGINAL sentence was cut, not relocated: in the CONFIGURED
-  // state the status card directly below says "Connected", prints the repo
-  // URL and the last sync time — the sentence restated all three in the
-  // abstract. In the UNCONFIGURED state the setup card's own title is
-  // "Connect a GitHub repository" and its hint names the private repo and
-  // the token. Either way it taught nothing to someone already looking at
-  // the screen, which is the test v3.22.0 cut ingest's drop-zone sentence
-  // against.
-  //
-  // `info` here (v3.24.0) is a DIFFERENT fact, not a reintroduction of that
-  // one: how to recover, which nothing else on this screen states once the
-  // "coming soon" History card is gone (see this file's header comment).
-  // It qualifies for the mark rather than an unfolded renderStatus box
-  // because it explains a MECHANISM and warns of nothing — no cost, no
-  // irreversibility, no action currently in flight — matching Domains'
-  // DOMAIN_BLURB, the other real-world example of `info` on a main-variant
-  // header. True in every state (unconfigured included: it describes what
-  // happens once syncing starts, not something that has already happened),
-  // so it is not gated on `s.configured`.
-  //
-  // THE PHRASE "so nothing is lost" WAS IN THE FIRST DRAFT AND WAS CUT, on
-  // measurement rather than taste. Two things make it false as an absolute:
-  // `*/raw/` is the FIRST entry in DOMAINS_GITIGNORE_RULES, so the source
-  // files a user ingested are never committed and a git history cannot
-  // restore them; and pull() resolves with `-X theirs`, which v3.17.2
-  // measured SILENTLY discarding — and in one shape SPLICING — the local
-  // side of a conflicting hunk. What IS true is the narrower mechanism now
-  // stated: pull() runs `add -A` + an "Auto-save before sync" commit BEFORE
-  // the merge (src/brain/sync.js), so the pre-merge local state is in the
-  // history a git client can reach. This file is the ninth-plus site of the
-  // false-revert class CLAUDE.md tracks from v3.9.1 through v3.20.0; an
-  // absolute safety promise here is exactly how that class keeps recurring,
-  // so the copy states the MECHANISM and names the ABSENCE instead.
-  setMain(
-    renderViewHeader({
-      eyebrow: 'where it all lives',
-      title: 'Sync',
-      // v3.71.1: the `sync.page` explainer, which carries the recovery route
-      // ("each sync is a git commit that a git client can undo") and what
-      // travels (merged in from the sidebar's retired ⓘ). The pre-merge
-      // auto-save detail is in docs/sync.md.
-      info: explainerHtml('sync.page'),
-      infoHtml: true,
-    }) +
-    body,
-    token
-  );
+/** An error in full, the support line naming only a catalogue code (v3.99.2). */
+function errorHtml(message, detail, code, id) {
+  return SP.errorNotice(message, detail, code && isCatalogueCode(code) ? code : '', id);
 }
 
 function renderUnconfigured() {
@@ -827,6 +1118,9 @@ function renderUnconfigured() {
         '<p class="settings-hint-text sync-mode-hint">' + escapeHtml(MODE_HINTS[f.mode] || '') + '</p>' +
       '</div>' +
       (f.error ? syncErrorHtml(f.error, f.errorDetail, '', f.errorCode) : '') +
+      // The set-aside outcome stays until this computer connects (asideKept),
+      // above any decision card too: it holds the only record of how to undo.
+      asideOutcomeHtml(f.asideOutcome) +
       renderSetupDecision(f) +
       (f.decision ? '' :
         '<button type="button" class="btn btn-primary" id="btn-sync-connect"' + (f.submitting || f.checking ? ' disabled' : '') + '>' +
@@ -869,6 +1163,12 @@ function renderSetupDecision(f) {
         '<p class="sync-decision-body">Another Curator install on this ' + thisMachine() + ' already syncs this domains folder ' +
         'to the same repository. This install will use that same sync history instead of starting a second ' +
         'one \u2014 nothing in your folder is changed.</p>' +
+        // Reached by "Use that repository instead": what was typed is said and
+        // Cancel puts it back (never overwritten silently, audit 9).
+        (d.typedRepoUrl
+          ? '<p class="sync-decision-body" data-sync-typed>You typed <code>' + escapeHtml(d.typedRepoUrl) + '</code>. Connect uses <code>' +
+            escapeHtml(d.repoUrl || state.setupForm.repoUrl || '') + '</code> instead; Cancel puts your address back.</p>'
+          : '') +
         '<div class="sync-decision-actions">' +
           '<button type="button" class="btn btn-primary" id="btn-decide-go"' + dis + '>' +
             (busy ? 'Connecting\u2026' : 'Connect') + '</button>' +
@@ -878,20 +1178,7 @@ function renderSetupDecision(f) {
     );
   }
 
-  if (d.kind === 'foreign') {
-    return (
-      '<div class="sync-decision sync-decision-warn">' +
-        '<div class="sync-decision-title">Another install already syncs this folder</div>' +
-        '<p class="sync-decision-body">It is connected to a different repository' +
-        (d.originUrl ? ' (' + escapeHtml(d.originUrl) + ')' : '') + '. Connecting this one too would put two ' +
-        'independent sync histories over the same files, which is how pages get silently replaced. ' +
-        'Disconnect sync in the other install first, or point this install at a different domains folder.</p>' +
-        '<div class="sync-decision-actions">' +
-          '<button type="button" class="btn btn-secondary" id="btn-decide-cancel">OK</button>' +
-        '</div>' +
-      '</div>'
-    );
-  }
+  if (d.kind === 'foreign') return foreignDecisionHtml(d);
 
   if (d.kind === 'overwrite') {
     const n = d.count;
@@ -933,133 +1220,216 @@ function renderSetupDecision(f) {
   );
 }
 
-const SYNC_UNDO_NOTE = 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a sync.';
+/**
+ * "Another install already syncs this folder" (Amendment 1): never a dead end.
+ * It names the folder that holds the other connection and the repository it
+ * points at, and offers the two ways out: USE that repository (the connect
+ * joins its history; nothing in the folder changes), or SET that connection
+ * ASIDE (a confirm, then the folder is renamed beside the knowledge folder —
+ * never deleted — and the outcome says how to undo). Both modes: the
+ * not-connected page reads no mode.
+ */
+function foreignDecisionHtml(d) {
+  const folder = d.folder ? escapeHtml(d.folder) : 'a folder beside your knowledge folder';
+  // The CLEAN address (no credential, not the masked https://***@… form), on
+  // its own line so it never wraps mid-sentence (screen review 2, audit 11).
+  const repoText = d.repoUrl || d.originUrl || '';
+  const repo = repoText ? '<code class="sync-decision-repo">' + escapeHtml(repoText) + '</code>' : 'a repository The Curator could not read';
+  const aside = d.aside || {};
+  const busy = !!aside.busy;
+  const dis = busy ? ' disabled' : '';
+  const err = aside.error ? syncErrorHtml(aside.error, aside.detail || '', '', aside.code || '') : '';
+  if (aside.confirm) {
+    const toName = escapeHtml(d.asideName || '.knowledge-git-set-aside-‹date›');
+    return (
+      '<div class="sync-decision sync-decision-warn" data-sync-decision="foreign-aside">' +
+        '<div class="sync-decision-title" id="sync-aside-title" tabindex="-1">Set that connection aside?</div>' +
+        '<p class="sync-decision-body">The Curator will rename the folder ' + folder + ' to ' + toName + ', in the same place. Nothing is deleted, and your knowledge folder is not touched. ' +
+        'The other copy of The Curator stops syncing this folder until that folder is renamed back. ' +
+        'Then this computer can connect to the repository you typed.</p>' +
+        err +
+        '<div class="sync-decision-actions">' +
+          '<button type="button" class="btn btn-primary" id="btn-aside-go"' + dis + '>' + (busy ? 'Setting it aside…' : 'Set it aside') + '</button>' +
+          '<button type="button" class="btn btn-ghost" id="btn-aside-keep"' + dis + '>Keep it</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+  return (
+    '<div class="sync-decision sync-decision-warn" data-sync-decision="foreign">' +
+      '<div class="sync-decision-title" id="sync-foreign-title" tabindex="-1">Another install already syncs this folder</div>' +
+      '<p class="sync-decision-body">Another copy of The Curator (often an older one, run from the folder above your knowledge folder) ' +
+      'keeps its sync connection in ' + folder + '. It backs this knowledge folder up to a different repository from the one you typed:</p>' +
+      '<p class="sync-decision-body sync-decision-repo-line">' + repo + '</p>' +
+      '<p class="sync-decision-body">Connecting this one too would put two ' +
+      'independent sync histories over the same files, which is how pages get silently replaced.</p>' +
+      '<p class="sync-decision-body">Use that repository instead: this computer joins its history, and your files stay as they are. ' +
+      'Or set that connection aside: its folder is renamed, never deleted, and you can rename it back.</p>' +
+      err +
+      '<div class="sync-decision-actions">' +
+        (d.repoUrl ? '<button type="button" class="btn btn-primary" id="btn-foreign-use">Use that repository instead</button>' : '') +
+        '<button type="button" class="btn btn-secondary" id="btn-foreign-aside">Set that connection aside…</button>' +
+        '<button type="button" class="btn btn-ghost" id="btn-decide-cancel">Cancel</button>' +
+      '</div>' +
+    '</div>'
+  );
+}
 
+/** The set-aside outcome, under the connect form until the next connect press. */
+function asideOutcomeHtml(o) {
+  if (!o) return '';
+  const body = o.already
+    ? 'The other connection was already set aside' + (o.to ? ': it is ' + o.to + '.' : '.')
+    : o.from + ' is now ' + o.to + '.';
+  return '<div class="sync-decision sync-decision-info" data-sync-aside-outcome role="status">' +
+    '<div class="sync-decision-title">That connection is set aside</div>' +
+    '<p class="sync-decision-body">' + escapeHtml(body) + ' Nothing was deleted. ' + (o.undo ? escapeHtml(o.undo) + ' ' : '') +
+    'Press Connect to go on.</p>' +
+  '</div>';
+}
+
+// The words of the split install (v3.32.0), kept: Disconnect is in "···" now.
+const SPLIT_TITLE = 'Two sync histories over one folder';
+function splitDetail() {
+  return 'Another Curator install on this ' + thisMachine() + ' also syncs this domains folder, through its own ' +
+    'separate sync history. Both push to the same repository, so each one’s changes ' +
+    'arrive at the other as a merge — which can silently replace edited pages. ' +
+    'To fix it: choose Disconnect in “···”, then Connect again with the same repository. The ' +
+    'reconnect will join the existing history instead of starting a second one, and ' +
+    'nothing in your folder is changed.';
+}
+
+/** Sync now: the header's one primary action, its icon spinning while a sync runs. */
+function syncNowButtonHtml(acting, disabled) {
+  // The icon SPINS only while `acting === 'sync'` (this button's own run —
+  // never `push`/`pull`, which are their own buttons with their own labels).
+  // Wrapped in its own span rather than animating the <svg> selected off the
+  // button, at curator-spin's ONE 1.15s cadence (views/sync.css).
+  return '<button type="button" class="btn btn-primary" id="btn-sync-now"' + (disabled ? ' disabled' : '') + '>' +
+    '<span class="sync-now-icon' + (acting === 'sync' ? ' is-spinning' : '') + '">' + icon('refresh', 14) + '</span>' +
+    ' ' + (acting === 'sync' ? 'Syncing…' : SM_SYNC_NOW) +
+  '</button>';
+}
+const SM_SYNC_NOW = 'Sync now';
+
+/** Push only / Pull only — Pro's (Changes; proposal (c)1: Sync now does both, and the deletion guard still asks). */
+function runButtonsHtml(acting, disabled) {
+  return '<button type="button" class="btn btn-secondary" id="btn-sync-push"' + (disabled ? ' disabled' : '') + '>' + (acting === 'push' ? 'Pushing…' : 'Push only') + '</button>' +
+    '<button type="button" class="btn btn-secondary" id="btn-sync-pull"' + (disabled ? ' disabled' : '') + '>' + (acting === 'pull' ? 'Pulling…' : 'Pull only') + '</button>';
+}
+
+/** The "···" menu's config (shared/listbox.js). */
+function syncMenuCfg(busy) {
+  const options = SP.syncMenuOptions({ busy });
+  return {
+    id: 'sync-more',
+    triggerText: '···',
+    ariaLabel: 'More actions for Sync',
+    triggerClass: 'btn btn-secondary',
+    actionValues: options.map((o) => o.value),
+    options,
+  };
+}
+
+/**
+ * The connected page: the header, the alerts (every never-hide item, above
+ * the tabs, in both modes), the Now panel and — with Pro on — Changes and
+ * Connection. Returns the whole column.
+ */
 function renderConfigured(s) {
   const acting = state.acting;
-  // v3.72.1 (F1): `lastSync` is the RECORDED time of the last successful
-  // push/pull/connect, never a commit date. Null means no sync has been
-  // recorded on this install yet — which, for an install connected before
-  // v3.72.1, is not "never synced", so it is not worded as "never".
-  const lastSyncLabel = s.lastSync ? formatSyncTime(s.lastSync) : 'not recorded yet';
-  const pendingNote = pendingNoteText(s);
-
+  const pro = isPro();
+  const now = Date.now();
   // Cross-view write gate (see this file's header comment). `acting` is
-  // THIS view's own in-flight action (e.g. mid-push) — that already
-  // disables the buttons and shows its own "Pushing…" label, and is NOT a
-  // conflict with itself, so the cross-write title only applies when
-  // something ELSE is busy and this view is idle.
+  // THIS view's own in-flight action — that already disables the buttons and
+  // labels them, and is NOT a conflict with itself, so the cross-write notice
+  // applies only when something ELSE is busy and this view is idle.
   const crossBusy = !acting && crossWriteBusy();
-  const disabled = acting || crossBusy;
-  // NOT a `title=`, and the reason is measured rather than stylistic: these
-  // buttons are `disabled` in exactly the state this string describes, and a
-  // disabled control receives no pointer events, so the tooltip frequently
-  // never fires at all — and it is out of the tab order, so a keyboard user
-  // could never reach it either. A refusal reason explaining why every primary
-  // action is dead has to be VISIBLE. This is the v3.18.0 class: a refusal the
-  // user cannot see reads as "my click did not register", and they click again.
-  //
-  // renderStatus, not the info mark: a warning behind a click is not a warning.
-  const crossNote = crossBusy
-    ? renderStatus({
-        state: 'attention',
-        title: 'Waiting on another write',
-        detail: crossWriteTitle(),
-      })
-    : '';
+  const disabled = !!(acting || crossBusy);
+  const tab = activeTab(SM.SYNC_TAB_ITEMS, state.tab, pro);
 
-  return (
-    '<div class="sync-status-card">' +
-      // M11 — THE SAME CALL SHAPE AS THE MCP BRIDGE'S (views/settings.js). One
-      // call site pattern, two callers, and no third: the connection's state
-      // word in the head, the identity it is connected TO and the age of the
-      // last exchange as its lines. `lastSyncLabel` is already this view's own
-      // formatted stamp, so it goes in as the value it is.
-      //
-      // IT REPLACES `.sync-status-top` IN PLACE, inside the card, rather than
-      // taking the card's job: what surrounds it is a warning, a refusal and
-      // the action row, and those are not readings. A monitor is the
-      // instrument INSIDE the thing that names it.
-      renderMonitor({
-        id: 'sync-status-monitor',
-        label: 'Sync connection',
-        // The live state of the connection: a running push/pull/sync is the
-        // reading while it runs (v3.89.2) — also after leaving and coming
-        // back, because `acting` is seeded from the shell-level run.
-        head: {
-          stateWord: acting === 'sync' ? 'Syncing…' : acting === 'push' ? 'Pushing…' : acting === 'pull' ? 'Pulling…' : 'Connected',
-          tone: 'ok',
-        },
-        lines: [
-          { key: 'repo', value: s.repoUrl || '' },
-          { key: 'last synced', value: lastSyncLabel },
-        ],
-      }) +
-      (state.statusError ? syncErrorHtml(state.statusError, state.statusErrorDetail, '', state.statusErrorCode) : '') +
-      // THE ALREADY-SPLIT INSTALL. setup()'s adoption closes the split for a
-      // connect made from now on and does nothing for an install that is
-      // already in it — and one exists, because the incident that produced
-      // this work left one. Self-healing it silently would switch a working
-      // install onto a different repository behind the user's back and
-      // orphan whatever its own repo already holds; that is the same class
-      // of unrequested decision that lost the data. So the app SAYS so, in
-      // the one place the user goes to think about sync, and names the two
-      // clicks that fix it. `adoptedSyncRepo` suppresses it: an adopted
-      // install shares the other install's repo by design and is not split.
-      (s.splitSyncRepo && !s.adoptedSyncRepo
-        ? renderStatus({
-            state: 'attention',
-            title: 'Two sync histories over one folder',
-            detail: 'Another Curator install on this ' + thisMachine() + ' also syncs this domains folder, through its own ' +
-                    'separate sync history. Both push to the same repository, so each one\u2019s changes ' +
-                    'arrive at the other as a merge \u2014 which can silently replace edited pages. ' +
-                    'To fix it: Disconnect below, then Connect again with the same repository. The ' +
-                    'reconnect will join the existing history instead of starting a second one, and ' +
-                    'nothing in your folder is changed.',
-          })
-        : '') +
-      crossNote +
-      '<div class="sync-status-actions">' +
-        // The icon SPINS only while `acting === 'sync'` (this button's own
-        // in-flight request — never `push`/`pull`, which are their own
-        // buttons with their own labels and no icon to spin). It is wrapped
-        // in its own span rather than animating the <svg> selected off the
-        // button, because a bare `#btn-sync-now.is-syncing svg` would also
-        // catch any icon a future edit adds elsewhere inside this button.
-        // Reuses `curator-spin` (tokens/motion.css) at the SAME 1.15s
-        // cadence as shared/progress-ring.css's `.pring-orbit` — one spin
-        // speed in the app, not two nearly-identical ones.
-        '<button type="button" class="btn btn-primary" id="btn-sync-now"' + (disabled ? ' disabled' : '') + '>' +
-          '<span class="sync-now-icon' + (acting === 'sync' ? ' is-spinning' : '') + '">' + icon('refresh', 14) + '</span>' +
-          ' ' + (acting === 'sync' ? 'Syncing…' : 'Sync now') +
-        '</button>' +
-        '<button type="button" class="btn btn-secondary" id="btn-sync-push"' + (disabled ? ' disabled' : '') + '>' + (acting === 'push' ? 'Pushing…' : 'Push only') + '</button>' +
-        '<button type="button" class="btn btn-secondary" id="btn-sync-pull"' + (disabled ? ' disabled' : '') + '>' + (acting === 'pull' ? 'Pulling…' : 'Pull only') + '</button>' +
-        // A page painted from a kept read says it is checking (see `lastRead`).
-        '<span class="sync-pending-note">' + escapeHtml(pendingNote) + checkingNoteHtml(state) + '</span>' +
-      '</div>' +
-      // AN OUTCOME STAYS ON THE PAGE (v3.71.1): the app cannot undo a sync,
-      // and the one route back is a git client — said beside the actions,
-      // unfolded, not only in the header's ⓘ (v3.16.1).
-      '<div class="sync-undo-note">' + escapeHtml(SYNC_UNDO_NOTE) + '</div>' +
-      (state.actionMessage ? '<div class="sync-action-note">' + escapeHtml(state.actionMessage) + '</div>' : '') +
-      // THE DELETION GUARD'S QUESTION (v4.2.1) replaces the error line: the
-      // count and domains on the card, the list in the reader, never folded.
-      (state.deletionAsk
-        ? '<div style="margin-top:12px">' + deletionCardHtml(state.deletionAsk.details, { disabled: crossBusy }) + '</div>'
-        : (state.actionError ? syncErrorHtml(state.actionError, state.actionErrorDetail, 'margin-top:8px', state.actionErrorCode) : '')) +
-      // Replace token: OPEN right under the error when the error says GitHub
-      // refused the token (never behind a chevron, v3.16.1); otherwise one
-      // quiet button, so a token can be changed without Disconnect.
-      renderTokenPanel(s, disabled) +
-    '</div>' +
+  const head = SP.syncHeader({
+    pro,
+    connected: true,
+    sentence: SM.statusSentence({ status: s, remote: state.remote, remoteLoading: state.remoteLoading }, now),
+    // A page painted from a kept read says it is checking (see `lastRead`),
+    // right after the counts it qualifies.
+    statusMark: checkingNoteHtml(state),
+    primaryHtml: syncNowButtonHtml(acting, disabled),
+    menuHtml: renderListboxHtml(syncMenuCfg(disabled)),
+    tiles: SM.syncTiles({ status: s, remote: state.remote, domains: state.domains }, now)
+      // figureBox: the figure is its own box beside the held mark, as the
+      // sentence is (kit-op-status-text) — e2e-navigation G4 at 375 px in Pro.
+      .map((t) => (state.revalidating === true ? { ...t, markHtml: checkingFigureHtml(state), figureBox: true } : t)),
+    tab,
+  });
 
-    backupReportHtml(state.backup) +
+  // ── THE ALERTS: never Pro-only, never behind a tab ───────────────────────
+  // NOT a `title=` on a disabled button (the v3.18.0 class): a refusal reason
+  // explaining why every primary action is dead has to be VISIBLE.
+  const alerts = [];
+  // A failed re-read over a kept connected read: said first, with Try again.
+  if (state.statusReadFailed) alerts.push(statusReadFailedHtml());
+  if (state.statusError) alerts.push(errorHtml(state.statusError, state.statusErrorDetail, state.statusErrorCode, 'sync-status-error'));
+  // THE ALREADY-SPLIT INSTALL (v3.32.0): said, never self-healed; an adopted
+  // install shares the other install's repo by design and is not split.
+  if (s.splitSyncRepo && !s.adoptedSyncRepo) alerts.push(SP.attentionNotice(SPLIT_TITLE, splitDetail(), 'sync-split'));
+  if (crossBusy) alerts.push(SP.attentionNotice('Waiting on another write', crossWriteTitle(), 'sync-busy'));
+  // THE DELETION GUARD'S QUESTION (v4.2.1) replaces the error line: the
+  // count and domains on the card, the list in the reader, never folded.
+  if (state.deletionAsk) {
+    alerts.push('<div class="syn-alert">' + deletionCardHtml(state.deletionAsk.details, { disabled: crossBusy }) + '</div>');
+  } else if (state.actionError) {
+    alerts.push(errorHtml(state.actionError, state.actionErrorDetail, state.actionErrorCode, 'sync-action-error'));
+  }
+  // Replace token: OPEN right under the error when GitHub refused the token
+  // (never behind a chevron, v3.16.1), or when "Replace token…" was chosen.
+  alerts.push(renderTokenPanel(s, disabled));
+  alerts.push(renderDisconnect());
+  // AN OUTCOME STAYS ON THE PAGE (v3.71.1).
+  if (state.actionMessage) alerts.push(SP.outcomeNotice(state.actionMessage));
 
-    renderSharedBrainRow() +
+  const nowP = SP.nowPanel({
+    active: tab === 'now',
+    rows: [
+      { ...SM.upRow(s), mark: checkingFigureHtml(state) },
+      { ...SM.downRow(state.remote, state.remoteLoading, now), mark: checkingFigureHtml(state) },
+      { ...SM.sharedBrainRow(sharedBrainRowLines(state.sb)), action: { label: 'Open', attrs: { 'data-syn-act': 'open-shared' } } },
+    ],
+  });
 
-    renderDisconnect()
-  );
+  let proPanels = '';
+  if (pro) {
+    const fr = SM.fileRows({ pending: state.pending, dir: state.filesDir, filter: state.filesFilter, all: state.filesAll });
+    proPanels = SP.changesPanel({
+      active: tab === 'changes',
+      runButtonsHtml: runButtonsHtml(acting, disabled),
+      domainRows: SM.byDomainRows({ domains: state.domains, pending: state.pending, remote: state.remote }),
+      dotOf: (d) => domainIdentityClass(state.identity, d),
+      domainsSort: state.domainsSort,
+      filesState: state.pendingState,
+      filesError: state.pendingError,
+      filter: state.filesFilter,
+      dir: state.filesDir,
+      upTotal: state.pending && state.pending.up ? state.pending.up.total : null,
+      downTotal: state.pending && state.pending.down ? state.pending.down.total : null,
+      filesHtml: filesRegionHtml(fr),
+    }) + SP.connectionPanel({
+      active: tab === 'connection',
+      repo: SM.repoShown(s.repoUrl),
+      folder: s.workTreeShown || s.workTree || null,
+      busy: disabled,
+    });
+  }
+
+  return '<div class="syn-page" data-syn-mode="' + (pro ? 'pro' : 'simple') + '">' + head + SP.alertsChild(alerts) + nowP + proPanels
+    + SP.footChild({ pro, backupHtml: backupReportHtml(state.backup) }) + '</div>';
+}
+
+/** The Files region's markup for the current state. */
+function filesRegionHtml(fr) {
+  const st = state.pendingState === 'loading' && !state.pending ? 'loading' : state.pendingState === 'error' && !state.pending ? 'error' : 'ready';
+  return SP.filesRegion(fr, st === 'ready' ? SM.filesShownLine(fr, state.filesFilter) : '', state.filesSort, st);
 }
 
 // The error sentence, and under it the technical detail for support: visible,
@@ -1094,13 +1464,12 @@ export function tokenPanelOpen(st) {
 // was typed is restored as a DOM property in wireListeners and cleared on submit.
 function renderTokenPanel(s, disabled) {
   const f = state.tokenForm;
-  if (!tokenPanelOpen(state)) {
-    return '<button type="button" class="btn btn-ghost btn-xs" id="btn-token-open"' + (disabled ? ' disabled' : '') +
-      ' style="margin-top:10px">Replace token</button>';
-  }
+  // Closed: nothing here. "Replace token…" is in "···" (both modes) and on
+  // Pro's Connection tab (phase 5; it was a quiet button under the actions).
+  if (!tokenPanelOpen(state)) return '';
   const busy = f.submitting || state.acting === 'token';
   return (
-    '<div class="sync-decision sync-decision-info" id="sync-token-panel" style="margin-top:12px">' +
+    '<div class="sync-decision sync-decision-info syn-alert" id="sync-token-panel" data-never-pro>' +
       '<div class="sync-decision-title">Replace the GitHub token</div>' +
       '<p class="sync-decision-body">Paste a new token for ' + escapeHtml(s.repoUrl || 'this repository') +
       ' with Contents: Read and write. The Curator checks it with GitHub first and changes nothing unless ' +
@@ -1139,17 +1508,9 @@ export function sharedBrainRowLines(sb, nowMs) {
   });
 }
 
-function renderSharedBrainRow() {
-  const lines = sharedBrainRowLines(state.sb);
-  return (
-    '<div class="sync-sb-row">' +
-      icon('users', 16) +
-      '<span class="sync-sb-text">Shared Brain pushes are managed in <strong>Shared Brain</strong>. This tab only reports them.</span>' +
-      '<span class="sync-sb-metas">' + lines.map((l) => '<span class="sync-sb-meta">' + escapeHtml(l) + '</span>').join('') + '</span>' +
-      '<button type="button" class="btn btn-ghost btn-xs" id="btn-sync-open-shared">Open</button>' +
-    '</div>'
-  );
-}
+// renderSharedBrainRow() is gone (phase 5): the Shared Brain row is a kit row
+// on the Now panel (views/sync/model.js sharedBrainRow), its lines from
+// sharedBrainRowLines() above, its Open action `data-syn-act="open-shared"`.
 
 function renderDisconnect() {
   // Same cross-write gate as the three main action buttons above — the
@@ -1166,7 +1527,7 @@ function renderDisconnect() {
 
   if (state.disconnectConfirmOpen) {
     return (
-      '<div class="sync-disconnect-confirm">' +
+      '<div class="sync-disconnect-confirm syn-alert" id="sync-disconnect-confirm" data-never-pro>' +
         '<span>Disconnect this repository? Your local wiki files stay exactly as they are — only the sync ' +
         'connection is removed. You can reconnect any time.</span>' +
         '<div class="sync-disconnect-actions">' +
@@ -1179,7 +1540,9 @@ function renderDisconnect() {
       '</div>'
     );
   }
-  return '<button type="button" class="btn btn-ghost btn-xs" id="btn-disconnect-open"' + (disabled ? ' disabled' : '') + '>Disconnect this repository</button>';
+  // Closed: nothing here. "Disconnect…" is in "···" (both modes) and on Pro's
+  // Connection tab (phase 5).
+  return '';
 }
 
 // ── Formatting ────────────────────────────────────────────────────────────
@@ -1200,21 +1563,10 @@ export function formatSyncTime(iso, nowMs) {
   return d.toLocaleDateString(undefined, opts) + ' ' + time;
 }
 
-// v3.72.1 (F2): the SAME field the rail badge reads (`changesCount`), which
-// now counts every file whose current version is not on GitHub — uncommitted
-// ones AND ones in commits that were made here but never pushed ("Pull only"
-// auto-commits; a failed push leaves its commit). The committed-but-unpushed
-// part is named, because "I have no edits" is exactly what a user thinks
-// after a Pull only. A status that could not be counted says so — it is
-// never rendered as "0 local changes".
-export function pendingNoteText(s) {
-  const n = s && typeof s.changesCount === 'number' && Number.isFinite(s.changesCount) ? s.changesCount : null;
-  if (n === null) return 'local changes not counted';
-  const base = n + ' local change' + (n === 1 ? '' : 's') + ' not pushed';
-  const unc = typeof s.uncommittedCount === 'number' ? s.uncommittedCount : null;
-  const committed = unc !== null ? n - unc : 0;
-  return committed > 0 ? base + ' (' + committed + ' in commits not yet pushed)' : base;
-}
+// pendingNoteText() is gone (phase 5): the local count is the Up row and the
+// status sentence (views/sync/model.js upRow, statusSentence), which keep its
+// two rules — the committed-but-not-pushed part is named, and a count that
+// could not be taken is said, never drawn as 0 (scripts/test-sync-page.js §1-§2).
 
 // ── Listeners ─────────────────────────────────────────────────────────────
 // Entered synchronously by real click/input events — reading myMountToken
@@ -1222,6 +1574,8 @@ export function pendingNoteText(s) {
 
 function wireListeners() {
   if (!state.status || !state.status.configured) {
+    // The page's own delegated presses (Try again after a failed read).
+    wirePage(myMountToken);
     // M7 fix: renderUnconfigured() sets each input's `value` attribute from
     // state.setupForm.{repoUrl,token} — but nothing ever wrote the user's
     // keystrokes BACK into that state, so any re-render (the mode toggle
@@ -1262,13 +1616,27 @@ function wireListeners() {
       state.setupForm.leaveOut = reviewFolders(state.setupForm.decision.backup);
       runSetup(state.setupForm.mode, false, myMountToken);
     });
+    const fUse = document.getElementById('btn-foreign-use');
+    if (fUse) fUse.addEventListener('click', () => onForeignUse(myMountToken));
+    const fAside = document.getElementById('btn-foreign-aside');
+    if (fAside) fAside.addEventListener('click', () => onForeignAsideAsk(myMountToken, true));
+    const aKeep = document.getElementById('btn-aside-keep');
+    if (aKeep) aKeep.addEventListener('click', () => onForeignAsideAsk(myMountToken, false));
+    const aGo = document.getElementById('btn-aside-go');
+    if (aGo) aGo.addEventListener('click', () => onForeignAsideGo(myMountToken));
     const dCancel = document.getElementById('btn-decide-cancel');
     if (dCancel) dCancel.addEventListener('click', () => {
+      // "Use that repository instead" replaced the typed address: Cancel puts it back.
+      if (state.setupForm.typedRepoUrl) {
+        state.setupForm.repoUrl = state.setupForm.typedRepoUrl;
+        state.setupForm.typedRepoUrl = null;
+      }
       state.setupForm.decision = null;
       state.setupForm.error = null;
       state.setupForm.errorDetail = null;
       state.setupForm.errorCode = null;
       render(myMountToken);
+      focusFirst(['btn-sync-connect', 'setup-repo-url']);
     });
     return;
   }
@@ -1279,12 +1647,13 @@ function wireListeners() {
   if (pushBtn) pushBtn.addEventListener('click', () => onAction('push', myMountToken));
   const pullBtn = document.getElementById('btn-sync-pull');
   if (pullBtn) pullBtn.addEventListener('click', () => onAction('pull', myMountToken));
-  const openSharedBtn = document.getElementById('btn-sync-open-shared');
-  if (openSharedBtn) openSharedBtn.addEventListener('click', () => navigate('shared'));
-  const discOpen = document.getElementById('btn-disconnect-open');
-  if (discOpen) discOpen.addEventListener('click', () => { state.disconnectConfirmOpen = true; render(myMountToken); });
+  wirePage(myMountToken);
   const discCancel = document.getElementById('btn-disconnect-cancel');
-  if (discCancel) discCancel.addEventListener('click', () => { state.disconnectConfirmOpen = false; render(myMountToken); });
+  if (discCancel) discCancel.addEventListener('click', () => {
+    state.disconnectConfirmOpen = false;
+    render(myMountToken);
+    focusFirst(['sync-more', 'btn-sync-now']);
+  });
   const discConfirm = document.getElementById('btn-disconnect-confirm');
   if (discConfirm) discConfirm.addEventListener('click', () => onDisconnect(myMountToken));
 
@@ -1302,7 +1671,7 @@ function wireListeners() {
     // the way that puts them back (measured: Disconnect, then Merge).
     state.actionMessage = 'Cancelled. Nothing was changed: no file was deleted here or on GitHub.' +
       (ask.details && ask.details.direction === 'in'
-        ? ' To put these pages back on GitHub, choose Disconnect this repository below, then connect to the same repository again and choose Merge \u2014 keep both, then press Sync now.'
+        ? ' To put these pages back on GitHub, choose Disconnect in \u201c\u00b7\u00b7\u00b7\u201d, then connect to the same repository again and choose Merge \u2014 keep both, then press Sync now.'
         : '');
     render(myMountToken);
     const now = document.getElementById('btn-sync-now');
@@ -1338,11 +1707,6 @@ function wireListeners() {
     try { delTitle.focus(); } catch { /* not focusable right now */ }
   }
 
-  const tokOpen = document.getElementById('btn-token-open');
-  if (tokOpen) tokOpen.addEventListener('click', () => {
-    state.tokenForm = { ...state.tokenForm, open: true, dismissed: false, error: null, detail: null, code: null, focusPending: true };
-    render(myMountToken);
-  });
   const tokInput = document.getElementById('sync-token-input');
   if (tokInput) {
     tokInput.value = state.tokenForm.token || '';
@@ -1357,9 +1721,123 @@ function wireListeners() {
   if (tokCancel) tokCancel.addEventListener('click', () => {
     state.tokenForm = { ...freshState().tokenForm, dismissed: true };
     render(myMountToken);
+    focusFirst(['sync-more', 'btn-sync-now']);
   });
   const tokSave = document.getElementById('btn-token-save');
   if (tokSave) tokSave.addEventListener('click', () => onReplaceToken(myMountToken));
+}
+
+// ── Phase 5: the page's own presses ──────────────────────────────────────────
+// One delegated listener on the column's root (`.syn-page`, a new node on
+// every paint, so listeners never stack), the "···" menu, the tab strip, the
+// Files filter, its direction and the two tables' sort.
+
+/** Focus the first of these ids that is on the page (never leave it on body). */
+function focusFirst(ids) {
+  try {
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el && typeof el.focus === 'function' && !el.disabled) { el.focus(); return true; }
+    }
+  } catch { /* not focusable right now */ }
+  return false;
+}
+
+/** Replace token… — from "···" or the Connection tab. */
+function openTokenPanel(token) {
+  if (state.acting || crossWriteBusy()) return;
+  state.tokenForm = { ...state.tokenForm, open: true, dismissed: false, error: null, detail: null, code: null, focusPending: true };
+  render(token);
+}
+
+/** Disconnect… — today's confirm, with focus on its safe answer. */
+function openDisconnect(token) {
+  if (state.acting || crossWriteBusy()) return;
+  state.disconnectConfirmOpen = true;
+  render(token);
+  focusFirst(['btn-disconnect-cancel']);
+}
+
+/** Show a tab: the panels are all on the page, so nothing repaints. */
+function switchTab(id) {
+  state.tab = id;
+  rememberTab(id);
+  try {
+    for (const p of document.querySelectorAll('.syn-page [data-syn-panel]')) p.hidden = p.getAttribute('data-syn-panel') !== id;
+  } catch { /* the next paint draws it */ }
+}
+
+/** Repaint the Files region alone (the filter keeps its caret). */
+function paintFilesRegion() {
+  try {
+    const region = document.getElementById('syn-files-region');
+    if (!region) return;
+    const fr = SM.fileRows({ pending: state.pending, dir: state.filesDir, filter: state.filesFilter, all: state.filesAll });
+    region.innerHTML = filesRegionHtml(fr);
+  } catch { /* the next paint draws it */ }
+}
+
+function wirePage(token) {
+  let root = null;
+  try { root = document.querySelector('.syn-page'); } catch { root = null; }
+  if (!root) return;
+  root.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest ? e.target.closest('[data-syn-act]') : null;
+    if (!t || !root.contains(t)) return;
+    const act = t.getAttribute('data-syn-act');
+    if (t.getAttribute('aria-disabled') === 'true') return;
+    if (act === 'open-shared') navigate('shared');
+    else if (act === 'token-open') openTokenPanel(token);
+    else if (act === 'disconnect-open') openDisconnect(token);
+    else if (act === 'pending-retry') { state.pendingState = 'loading'; render(token); refreshExtras(token, true); }
+    else if (act === 'status-retry') retryStatus(token);
+    else if (act === 'files-all') {
+      state.filesAll = true;
+      paintFilesRegion();
+      focusFirst(['syn-files-filter']);
+    } else if (act === 'pro-on') {
+      // The line leaves with Pro on; focus goes to the shown tab, never body.
+      Promise.resolve(setPro(true)).then(() => {
+        if (!isCurrentMount(token)) return;
+        focusFirst([SM.SYNC_TABS_ID + '-tab-' + activeTab(SM.SYNC_TAB_ITEMS, state.tab, true), 'btn-sync-now']);
+      }).catch(() => {});
+    }
+  });
+  const cfg = syncMenuCfg(!!(state.acting || crossWriteBusy()));
+  cfg.onChange = (v) => {
+    if (v === 'token') openTokenPanel(token);
+    else if (v === 'disconnect') openDisconnect(token);
+  };
+  mountListbox(cfg);
+  const head = root.querySelector('.syn-head');
+  if (head) wireTabs(head, (id) => switchTab(id));
+  const changes = root.querySelector('[data-syn-panel="changes"]');
+  if (changes) {
+    wireSegmented(changes, (id) => {
+      state.filesDir = id === 'down' ? 'down' : 'up';
+      state.filesAll = false;
+      paintFilesRegion();
+    });
+    const filter = document.getElementById('syn-files-filter');
+    if (filter) {
+      filter.addEventListener('input', () => {
+        state.filesFilter = filter.value;
+        state.filesAll = false;
+        paintFilesRegion();
+      });
+    }
+    wireTable(changes, {
+      onSort: (col, tableId) => {
+        if (tableId === 'syn-domains') state.domainsSort = nextSort(state.domainsSort, col, SP.DOMAIN_COLUMNS);
+        else if (tableId === 'syn-files') state.filesSort = nextSort(state.filesSort, col, SP.FILE_COLUMNS);
+        render(token);
+        try {
+          const b = document.querySelector('.syn-page [data-kit-table="' + tableId + '"] [data-kit-sort="' + col + '"]');
+          if (b) b.focus();
+        } catch { /* not focusable */ }
+      },
+    });
+  }
 }
 
 // POST /api/sync/token. The token is read from the field and cleared from
@@ -1413,7 +1891,11 @@ async function onReplaceToken(token) {
     await loadStatus(token);
     if (!isCurrentMount(token)) return;
     render(token);
+    // The form and its button went with the success: focus to "···" (never body).
+    const a = safeActive();
+    if (!a || a === document.body) focusFirst(['sync-more', 'btn-sync-now']);
     await refreshSyncRemoteBadge();
+    refreshExtras(token);
     return;
   }
   state.tokenForm.submitting = false;
@@ -1428,6 +1910,98 @@ async function onReplaceToken(token) {
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────
+
+/** The foreign-install decision from the preflight's or the refusal's facts. */
+function foreignDecision(f) {
+  const x = f || {};
+  return {
+    kind: 'foreign',
+    originUrl: x.originUrl || null,
+    repoUrl: typeof x.repoUrl === 'string' && x.repoUrl ? x.repoUrl : null,
+    folder: typeof x.folder === 'string' && x.folder ? x.folder : null,
+    asideName: (typeof x.folder === 'string' && x.folder ? x.folder.split(/[\\/]/).pop() : '.knowledge-git') + '-set-aside-' + todayStamp(),
+    aside: null,
+  };
+}
+function todayStamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+/**
+ * Paint a decision card and put focus on its first action: the press that
+ * asked (Connect) is gone from the page with the card in its place, so focus
+ * would otherwise fall to body.
+ */
+function showDecision(token) {
+  render(token);
+  try {
+    const a = document.activeElement;
+    if (a && a !== document.body && document.contains(a)) return;
+    const first = document.querySelector('.sync-decision .sync-decision-actions button:not([disabled])');
+    if (first) first.focus();
+  } catch { /* nothing to focus */ }
+}
+
+/** "Use that repository instead": the connect form takes that address and checks again. */
+function onForeignUse(token) {
+  const d = state.setupForm.decision;
+  if (!d || d.kind !== 'foreign' || !d.repoUrl) return;
+  const typed = (state.setupForm.repoUrl || '').trim();
+  if (typed && typed !== d.repoUrl) state.setupForm.typedRepoUrl = typed;
+  state.setupForm.repoUrl = d.repoUrl;
+  state.setupForm.decision = null;
+  render(token);
+  const input = document.getElementById('setup-repo-url');
+  if (input) input.value = d.repoUrl;
+  onConnect(token);
+}
+
+/** "Set that connection aside…" → the confirm; "Keep it" ← back. */
+function onForeignAsideAsk(token, open) {
+  const d = state.setupForm.decision;
+  if (!d || d.kind !== 'foreign') return;
+  d.aside = open ? { confirm: true } : null;
+  render(token);
+  focusFirst(open ? ['btn-aside-keep', 'btn-aside-go'] : ['btn-foreign-aside', 'btn-decide-cancel']);
+}
+
+/** Set it aside: POST /api/sync/set-aside-foreign, then the outcome and the Connect button. */
+async function onForeignAsideGo(token) {
+  const d = state.setupForm.decision;
+  if (!d || d.kind !== 'foreign' || (d.aside && d.aside.busy)) return;
+  d.aside = { confirm: true, busy: true };
+  render(token);
+  focusFirst(['sync-aside-title']);
+  let res = null;
+  let data = null;
+  try {
+    res = await fetch('/api/sync/set-aside-foreign', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ folder: d.folder || undefined }),
+    });
+    data = await res.json().catch(() => null);
+  } catch { res = null; }
+  if (!isCurrentMount(token)) return;
+  if (res && res.ok && data && data.ok) {
+    state.setupForm.decision = null;
+    state.setupForm.asideOutcome = { from: data.from, to: data.to, undo: data.undo, already: !!data.already };
+    keepAsideOutcome(state.setupForm.asideOutcome);
+    render(token);
+    focusFirst(['btn-sync-connect', 'setup-repo-url']);
+    return;
+  }
+  d.aside = {
+    confirm: true, busy: false,
+    error: (data && data.error) || 'The Curator could not be reached, so nothing was moved. Try again.',
+    detail: (data && typeof data.detail === 'string' && data.detail) || '',
+    code: (data && typeof data.code === 'string' && data.code) || '',
+  };
+  render(token);
+  focusFirst(['btn-aside-go', 'btn-aside-keep']);
+}
 
 async function onConnect(token) {
   // L3 fix (re-audit finding): prefer the LIVE DOM value over state — a
@@ -1493,13 +2067,16 @@ async function onConnect(token) {
 
   if (pre) {
     if (pre.foreignSyncRepo && !pre.foreignSyncRepo.matchesRequestedRepo) {
-      state.setupForm.decision = { kind: 'foreign', originUrl: pre.foreignSyncRepo.originUrl };
-      render(token);
+      state.setupForm.decision = foreignDecision(pre.foreignSyncRepo);
+      showDecision(token);
       return;
     }
     if (pre.foreignSyncRepo) {
-      state.setupForm.decision = { kind: 'adopt', originUrl: pre.foreignSyncRepo.originUrl };
-      render(token);
+      state.setupForm.decision = {
+        kind: 'adopt', originUrl: pre.foreignSyncRepo.originUrl,
+        typedRepoUrl: state.setupForm.typedRepoUrl, repoUrl: state.setupForm.repoUrl,
+      };
+      showDecision(token);
       return;
     }
     if (state.setupForm.mode === 'pull' && pre.overwriteCount > 0) {
@@ -1509,13 +2086,13 @@ async function onConnect(token) {
         sample: pre.overwriteSample || [],
         createCount: pre.createCount || 0,
       };
-      render(token);
+      showDecision(token);
       return;
     }
     // Before anything goes up: what is not a domain, and what stays behind.
     if (state.setupForm.mode !== 'pull' && connectNeedsReview(pre.backup)) {
       state.setupForm.decision = { kind: 'review', backup: pre.backup };
-      render(token);
+      showDecision(token);
       return;
     }
   }
@@ -1531,6 +2108,7 @@ async function onConnect(token) {
  * every path that can authorise an overwrite. There is one.
  */
 async function runSetup(mode, confirmOverwrite, token) {
+  let connected = false;
   const repoUrl = (state.setupForm.repoUrl || '').trim();
   const pat = (state.setupForm.token || '').trim();
   state.setupForm.mode = mode;
@@ -1563,7 +2141,8 @@ async function runSetup(mode, confirmOverwrite, token) {
           createCount: det.createCount || 0,
         };
       } else if (res.status === 409 && data && data.code === 'foreign-sync-repo') {
-        state.setupForm.decision = { kind: 'foreign', originUrl: (data.details || {}).otherOriginUrl };
+        const det = data.details || {};
+        state.setupForm.decision = foreignDecision({ originUrl: det.otherOriginUrl, repoUrl: det.otherRepoUrl, folder: det.otherFolder });
       } else if (res.status === 409 && data && data.code) {
         state.setupForm.decision = { kind: data.code, message: data.error };
       } else {
@@ -1573,7 +2152,7 @@ async function runSetup(mode, confirmOverwrite, token) {
         throw e;
       }
       state.setupForm.submitting = false;
-      render(token);
+      showDecision(token);
       return;
     }
     if (!isCurrentMount(token)) return;
@@ -1582,6 +2161,10 @@ async function runSetup(mode, confirmOverwrite, token) {
     await Promise.all([loadStatus(token), loadDomains(token), loadBackup(token)]);
     if (!isCurrentMount(token)) return;
     state.setupForm = freshState().setupForm;
+    connected = true;
+    // The Down count and the lists belong to the connection just made
+    // (phase 5): read them now, or the Down row would have nothing to say.
+    refreshExtras(token);
   } catch (err) {
     if (!isCurrentMount(token)) return;
     state.setupForm.decision = null;
@@ -1608,6 +2191,15 @@ async function runSetup(mode, confirmOverwrite, token) {
       render(token);
     }
   }
+  // THE PRESS'S CONTROL WENT WITH THE FORM (audit M3): after a successful
+  // connect (normal or adopt) the focus fell to <body>. It goes to Sync now,
+  // the connected page's one primary action.
+  if (connected && isCurrentMount(token)) {
+    const a = safeActive();
+    let lost = true;
+    try { lost = !a || a === document.body || !document.contains(a); } catch { lost = true; }
+    if (lost) focusFirst(['btn-sync-now']);
+  }
 }
 
 async function onAction(kind, token, opts) {
@@ -1616,9 +2208,12 @@ async function onAction(kind, token, opts) {
   // one beside it (that second run used to die with "Another sync check was
   // running at the same time" — what the owner read as "cancelled").
   if (currentSyncRun()) return;
-  state.acting = kind;
+  // The button pressed is disabled while the run goes, so the browser drops
+  // its focus to the body; the settle puts it back (phase 5, never body).
+  if (!state.focusAfterConfirm) state.focusAfterRun = kind === 'push' ? 'btn-sync-push' : kind === 'pull' ? 'btn-sync-pull' : 'btn-sync-now';
   state.actionMessage = null;
   state.actionError = null;
+  state.acting = kind;
   render(token);
   // The run belongs to the SHELL (shared/sync-run.js), not to this mount:
   // the request is never aborted, and its result is NOT dropped when the
@@ -1772,14 +2367,22 @@ async function onDisconnect(token) {
       throw e;
     }
     if (!isCurrentMount(token)) return;
+    const tab = state.tab;
     state = freshState();
+    state.tab = tab;
     render(token);
     // LOW-7 fix (re-audit): this fire-and-forget call had no `.catch` —
     // an unexpected throw deep inside loadAll() would have become a bare,
     // unattributed "Uncaught (in promise)". This is a user-triggered
     // ACTION (not a mount), so it gets the lighter action-failure logger,
     // not the full mount-error card.
-    loadAll(token).catch(reportAsyncActionFailure);
+    // The press's control went with the connection: focus goes to the
+    // connect form's first field once it is drawn (never body).
+    loadAll(token).then(() => {
+      if (!isCurrentMount(token)) return;
+      const a = safeActive();
+      if (!a || a === document.body) focusFirst(['setup-repo-url']);
+    }).catch(reportAsyncActionFailure);
   } catch (err) {
     if (!isCurrentMount(token)) return;
     const u = userMessageFrom(err);

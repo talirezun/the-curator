@@ -1391,7 +1391,8 @@ There is **no dividing line** any more. Three places do not need grouping, and t
 
 **Ingest and Shared Brain left the rail and did not leave the app.** Both are now **tabs of
 the domain page** (**Add** and **Shared Brain**) — the page that already describes the domain they
-act on. The full-page Shared Brain view is one press from its tab (**Open Shared Brain**); the
+act on. The full-page Shared Brain view is reachable from its tab in Pro (**Open the Shared Brain
+page**, under *Your shared brains*); everything you do with a brain is on the tab itself. The
 full-page Ingest view has no button any more, and still restores if it was the screen you last had
 open. See [§7b](#7b-the-three-places--ask-knowledge-context).
 
@@ -1513,8 +1514,9 @@ where the files land. It is the same panel, not a copy of it. The full-page Inge
 button any more; it still opens if it was the last screen you used.
 
 **Shared Brain** is the same shape: the **Shared Brain** tab of each domain page shows the
-connections *that* domain contributes to, and its full view — the only place you turn the feature
-on, join a cohort or set one up — is one press away (**Open Shared Brain**). See [§7b](#7b-the-three-places--ask-knowledge-context).
+connections *that* domain contributes to. Since v4.7.0 you turn the feature on, join a group or set
+one up from the domain itself (**··· › Join a Shared Brain…** / **Start a new Shared Brain…**, or the
+tab's own buttons); the full view is still there, in Pro (**Open the Shared Brain page**). See [§7b](#7b-the-three-places--ask-knowledge-context).
 
 ### How help works in the app
 
@@ -1618,7 +1620,7 @@ If you used The Curator before this release, this is the whole map:
 | **Wiki** | Gone as a destination. Open pages from the **Pages** tab of any domain's page in **Domains**, or by clicking a citation in chat. |
 | **Health** | Gone as a destination. It's the **Wiki health** panel inside each domain in **Domains**. |
 | **Domains** | **Domains** in the rail. Now the hub, and since v3.64.0 the host of everything that acts on one domain: overview, ingest, pages, projects, Shared Brain and wiki health. |
-| **Shared Brain** | Gone as a rail destination since v3.64.0. Each domain page carries a **Shared Brain** tab for the connections *that* domain contributes to; the full view — where you enable the feature, join a cohort or set one up — is one press away (**Open Shared Brain**). |
+| **Shared Brain** | Gone as a rail destination since v3.64.0. Each domain page carries a **Shared Brain** tab for the connections *that* domain contributes to; since v4.7.0 you enable the feature, join a group or set one up from the domain itself (**··· › Join a Shared Brain…** / **Start a new Shared Brain…**, or the tab), and the full view is reachable in Pro (**Open the Shared Brain page**). |
 | **Sync** | **Sync**, in the rail *footer*. |
 | **Settings** | **Settings**, in the rail *footer*. |
 
@@ -2704,8 +2706,8 @@ advanced half* — was pointing at **Context** (now **Projects**), which is the 
 installed it.
 
 **Nothing was removed.** Both full-page views still exist and still restore if one of them is
-where you left off. The Shared Brain view is one press from its tab (**Open Shared Brain**); the
-Ingest view has no button on the page any more — the **Add** tab is the same panel.
+where you left off. The Shared Brain view is reachable from its tab in Pro (**Open the Shared
+Brain page**); the Ingest view has no button on the page any more — the **Add** tab is the same panel.
 
 ### One panel, two hosts
 
@@ -2755,7 +2757,7 @@ Chat and Settings follow in later releases, so for a while the two generations s
 | Part | What it looks like | The rule |
 |---|---|---|
 | **Figure** | Every count, size, token estimate, age and price | One formatter: a kilobyte is **1,024 bytes** everywhere, "3,527" with a separator, ages from one ladder (*"27 min ago"*, *"2 weeks ago"*…); a token estimate under about a thousand is said as itself (*≈30*, *≈580*, never *≈0.1k*), and a window as *200k* |
-| **Status chip** | A shape, a word and a tone | A closed list: **Ready** (green) · **Needs you** (amber) · **Working** · **Not connected** / **Off** (grey, hollow) · **Unknown** (grey, dashed) · **Failed** (red). Never colour alone |
+| **Status chip** | A shape, a word and a tone | A closed list: **Ready** or **Nothing new** (green) · **Needs you** (amber) · **Working** · **Not connected** / **Off** (grey, hollow) · **Unknown** (grey, dashed) · **Failed** (red). Never colour alone |
 | **Notice** | A title, one line, at most two buttons, and **Why?** | Three tones — information, attention, error. The title is at most twelve words |
 | **Row** | Identity dot · title · one line · one status · at most one action · a chevron if it opens | The whole row is the button |
 | **Tabs and segmented** | A tab strip; a 2–4-way switch | Arrow keys move between tabs. A Pro tab is drawn only with Pro on, and never holds a warning that Simple lacks |
@@ -4356,11 +4358,23 @@ shown under the tab strip, above the panel, so no tab can hide one.
 
 ### Shared Brain
 
-This domain's cohorts, with their **Push**, **Pull** and **Synthesize** controls — or, on a
-`shared-*` mirror, one read-only strip naming the cohort that produced it. Joining a cohort starts
-here too (in Simple, **··· › Join a Shared Brain…** while the domain is in none). The switch that
-turns Shared Brain on for the whole install stays on the Shared Brain page. See
-[§15b](#15b-shared-brain).
+*(Rebuilt on the shared kit in v4.7.0.)* The brains this domain contributes to: the brain's name,
+your role, *N to send*, the repository and one sentence about where things stand; on a new brain a
+**Next steps** checklist (Send · Invite · Run a synthesis · Get updates, ✓ as each is done); then one
+row per task — **What leaves this computer**, **Send your contributions** (with a typical price
+range; **Sent.** only when pages were sent), **Run synthesis** and **Invite someone** for an admin,
+**Get the group’s updates**, **Skipped pages**, **Access token**, **Leave this Shared Brain…** — each
+with one button, its confirm and its outcome under it, in both layouts. **Invite someone** is
+permanent: it opens the invite helper (the repository's Collaborators link, **Copy invite token**,
+which GitHub token each person needs) whenever the admin needs it, and **Copy invite token** is
+what ticks the checklist's invite step. Simple names what stays in Pro in one line — rotating the
+admin token and removing a member — and keeps whatever those say on screen; an admin token typed
+into either field stays there across the Pro switch. Pro adds six figures, the **Members** table
+(with **Revoke…**) and the **Admin** card (Run synthesis, Invite someone, Rotate admin token…). In a
+domain in none, **··· › Join a Shared Brain…** and **Start a new Shared Brain…** open the wizard over
+the page with this domain ticked, and turn Shared Brain on in the same press when it is off; on a
+domain already in a brain, Simple's quiet *Another group?* line offers the same two. See [§15b](#15b-shared-brain) and the
+[Shared Brain user guide](shared-brain-user-guide.md#the-domains-shared-brain-tab-v470).
 
 ### Files
 
@@ -6043,7 +6057,7 @@ computer** ([§13e](#13e-the-setup-check-in-the-app)).
 | 3 | **Both skills, current, in every agent harness** | Once per tool, per computer — and again after every release that changes a skill | Download the two `.zip` files from step ② of the tool's guide, or copy the whole `skills/my-curator/` and `skills/curator-continuity/` folders, to where that tool reads skills (below) | Ask *"what skills are available?"* | The agent's card on **Agents** — its *Knows how to use The Curator* line (Pro: the **Skills** column). A notice when a skill is older than the app's copy, or one of the two is missing; *can't check here* for skills held by your Claude account |
 | 4 | **The Copy agent instructions block at the TOP of both `CLAUDE.md` and `AGENTS.md`** | Once per project repository — and again after a release that changes the block | **Copy the instructions** for **this** project (the **Agents** tab's instructions card, any agent's *Knows this project* line, or the Projects page's **"···"** menu), paste at the very top of each file, then commit and push | The agent's first reply names the rules from your brief | **Agents**: the instructions card, each agent's *Knows this project* line (Pro: the **Instructions** column), and a notice per file in trouble — *no Curator block*, *names ‹other project›*, *block outdated*, *block past what it reads*. A file opens in the reader, block framed |
 | 5 | **Commit `.curator-project`** | Once per project repository | **Copy marker line**, into a file named `.curator-project` at the repository root; commit and push it. Setup's to-fix line hands you one command that does all three | `git ls-files .curator-project` prints the name | **Agents**: a notice when it is missing, names another project, is not committed or not pushed; Pro's **Computers** tab lists the repository files checked |
-| 6 | **Sync now before you start, and after your last save** | Every session, on every computer | **Sync** in the rail → **Sync now** | The Sync view shows no *"local changes not pushed"* after your last save | **Agents**: *"N files are only on this computer"* with **Sync now**; a notice when another computer's newer handoff is waiting on GitHub. Pro: **Computers** → *Not sent* |
+| 6 | **Sync now before you start, and after your last save** | Every session, on every computer | **Sync** in the rail → **Sync now** | The Sync page says *Everything here is on GitHub* after your last save | **Agents**: *"N files are only on this computer"* with **Sync now**; a notice when another computer's newer handoff is waiting on GitHub. Pro: **Computers** → *Not sent* |
 | 7 | **Pull and push the project's code** | Every session | `git pull` before you start, commit and `git push` when you stop | `git status` is clean and not behind | Only for `.curator-project` (row 5). The rest of the code is yours to check |
 | 8 | **Start a new conversation, or say "continue"** | Every time you switch tool or computer | A new conversation always reads first. Since v3.76.1 the block also tells an open one to read again on *"continue"* or *"resume"* | The agent's reply says which handoff it opened, from which tool and machine | Not checked. An agent's card reads **Ready** only after it has saved this project from this computer — its fourth line, *the proof*; the reader's **Which folder, and how to check?** gives a prompt that prints the folder it was opened in |
 | 9 | *Optional:* **hooks** | Once per tool, per computer | `my-curator install-hooks claude-code` · `my-curator install-hooks antigravity` | `my-curator hook-log` lists every hook run. Antigravity's session-start hook was seen running once, on the maintainer's Mac, on 2026-09-26; its end-of-session save ask has **not** been observed | Pro's **Agents** table: the **Hooks** column — *not wired*, *wired · seen ‹age›* or *not seen running*; never a to-fix notice, never part of **Ready** |
@@ -6774,31 +6788,76 @@ GitHub
 Computer B (about to start here)
 ```
 
-![The Sync view on the demo workspace. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The sidebar lists DOMAINS BACKED UP: early-computing and night-sky. The main column reads WHERE IT ALL LIVES over the title Sync. A recessed monitor reads CONNECTED, REPO github.com/example/my-brain and LAST SYNCED today at a time. Under it the buttons Sync now (filled), Push only and Pull only, an amber chip '15 local changes not pushed' — the same 15 as the rail badge — and the line 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a sync.' Below, a row reads 'Shared Brain pushes are managed in Shared Brain. This tab only reports them.' with 'Not connected to any Shared Brain' and Open, and at the foot a 'Disconnect this repository' link.](images/curator-sync.png)
-
-*Everything in the Sync view at once. The panel lists what the backup covers — domain names only, because there is no endpoint that can count per-domain changes without performing a real sync. The **15** on the chip and the **15** on the rail badge are the same number. The repository is the demo's stand-in, `github.com/example/my-brain`. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
-
-**The primary button:**
-
-| Button | What happens |
-|--------|-------------|
-| **↻ Sync now** | Pulls remote changes from GitHub, then pushes your local changes. Safest for everyday use — handles both directions automatically. |
-
 After **Sync now**, domain stats and page lists update automatically. Open **Chat** to see newly arrived conversations.
 
-**One-way operations.** Next to **Sync now** sit **Push only** and **Pull only**. Use these only when you know exactly what you need: *Push only* uploads your local changes without pulling first; *Pull only* downloads remote changes without pushing yours. For everyday use, prefer **Sync now**.
+### The Sync page — what it shows
 
-**When Sync asks before deleting** *(since v4.2.1)*. If a push or pull would delete more than 5 files, a whole domain, or at least 3 files that are over 10% of what Sync tracks, it stops and asks, and changes nothing: "This sync would delete 41 pages from your GitHub backup", with **Cancel**, **Show the pages** and **Delete them**. One or two deleted pages never ask. A sync started from another page shows the same question on the Sync page. To keep pages that another computer removed from GitHub, press Cancel, then **Disconnect this repository** and connect again with **Merge — keep both**. Details and examples: [sync.md](sync.md#when-sync-asks-before-deleting).
+**Sync keeps one private GitHub repository as the copy of your knowledge folder that all your computers share; the page says in one sentence where that copy is, when this computer last reached it, and what is waiting in each direction.** For example:
 
-**How to tell whether you have anything to push.** The Sync view's monitor shows **Connected** as its state word, your repository URL and when you last synced as its two lines, and — beside the buttons — a plain count: *"7 local changes not pushed"*. That count is the signal to look at.
+> *Backed up to github.com/you/knowledge-backup. Last synced 2 hours ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet.*
 
-**"Last synced" is the time this computer last completed a sync with GitHub** — a push that actually reached it, a pull, or a connect that finished — recorded at that moment. It is **not** the date of your newest change: after a **Pull only**, for example, it is when the pull finished, not when the pulled changes were made on the other machine. An install connected before v3.72.1 reads **"not recorded yet"** until its next sync; that is expected, not an error.
+Under the sentence: **Sync now** (the one primary button) and **"···"** with **Replace token…** and **Disconnect…**. The page has no sidebar. With **Pro** off (Simple) you see:
 
-**"N local changes not pushed"** counts every file whose current version has not reached GitHub — including files sitting in a commit made here that was never pushed (for example right after **Pull only**, which commits but never pushes, or after a push that failed partway). A brand-new folder counts each file inside it, not the folder as one item.
+| Part | What it says |
+|---|---|
+| **Up · this computer → GitHub** | How many files changed here since the last sync, with **N to send** — or **Ready** when everything is on GitHub. Files in a commit made here and never pushed are counted too, and named as such. A file that looks like a key or password is never sent and never counted; the row says how many there are |
+| **Down · GitHub → this computer** | How many files another computer sent, "checked 4 minutes ago", with **N to bring in** — or **Nothing new**. When GitHub could not be asked it says *Could not be checked* and why, never 0 |
+| **Shared Brain** | One line per Shared Brain connection, and **Open**. Shared Brain is separate from this backup |
+| Questions, errors and outcomes | Above the rows, in full, in both modes: the deletion question, an error with its *Technical detail (for support)*, the Replace token form, the Disconnect confirm, *Two sync histories over one folder*, *Waiting on another write*, and the result of the last run |
+| **What Sync does not back up** | The files that stay on this computer, named |
+| The quiet lines | *The Curator has no revert control…* (a git client can undo a sync), where Replace token and Disconnect are, and *More in Pro: Push only and Pull only, changes by domain, the list of files.* with **Turn on Pro ›** |
 
-> The **Sync** rail icon also carries a small badge with that same pending count, refreshed in the background, so you can see there is something to push without opening the view. (An earlier version of this guide said there was no such badge — that predates the cutover and is wrong.)
+With **Pro** on, the same page adds a strip of five figures and three tabs:
 
-**If a button is greyed out**, something else is writing to your wiki right now — an ingest, a Health fix, a Shared Brain push. Hover it and it tells you what. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a sync mid-write would commit a half-written wiki.
+| Pro adds | What it holds |
+|---|---|
+| Figures | **Not on GitHub** · **In commits** (committed here, not pushed) · **Not here yet** · **Last synced** · **Domains** |
+| **Now** | The same Up, Down and Shared Brain rows |
+| **Changes** | **Sync now**, **Push only** and **Pull only**; **By domain** (Up and Down per domain); **Files**, with a filter and an **Up · Down** switch: path, change (new, changed, deleted, renamed) and domain, *Showing N of M*. The list stops at 200 files; the counts are always complete. A file on GitHub whose name looks like a key is counted but not named |
+| **Connection** | The repository and **Replace token…**; the folder this backup is bound to (it cannot change while Sync is connected); the token fact *Saved on this computer. GitHub does not tell The Curator when it expires.*; **Disconnect…** |
+
+Every question, error and outcome sits above the tabs, so no tab ever hides one. *Push only* uploads without pulling first; *Pull only* downloads without pushing. For everyday use, prefer **Sync now**.
+
+**Every count is counted one way.** The sentence, the Up row, Pro's figures, *By domain* and *Files* agree: a file Sync would never send (a credential-shaped name, an Obsidian plugin's settings holding a key) is left out of all of them and said once, as *N files look like keys or passwords, so Sync never sends them*.
+
+**When a count is being checked.** Coming back to Sync paints what it read last time at once, and re-reads. If the re-read takes longer than a moment, every figure painted from the old read says *checking…* — the sentence, the Up and Down chips, Pro's figures and the badge on the rail's Sync icon (dimmed) — until the new reading lands.
+
+**If the status cannot be read** (rare: the app's own server did not answer), the page says *The sync status could not be read.* with the detail and **Try again**. It never shows *Not connected* or the connect form for a read that failed.
+
+**"Last synced" is the time this computer last completed a sync with GitHub** — a push that actually reached it, a pull, or a connect that finished — recorded at that moment. It is **not** the date of your newest change: after a **Pull only**, for example, it is when the pull finished, not when the pulled changes were made on the other machine. An install connected before v3.72.1 reads **"not recorded"** until its next sync; that is expected, not an error.
+
+> The **Sync** rail icon also carries a small badge with the pending count, refreshed in the background, so you can see there is something to push without opening the view.
+
+**If Sync now is greyed out**, something else is writing to your wiki right now — an ingest, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a sync mid-write would commit a half-written wiki.
+
+![An earlier Sync view on the demo workspace: a sidebar listing the domains backed up, a monitor reading CONNECTED with the repository and the last sync, and the buttons Sync now, Push only and Pull only.](images/curator-sync.png)
+
+*This picture predates the Sync page described above (one sentence, the Up, Down and Shared Brain rows, Pro's tabs, no sidebar). It is regenerated from the synthetic demo workspace with `node scripts/screenshots.mjs`.*
+
+### When Sync asks before deleting
+
+*(since v4.2.1)* If a push or pull would delete more than 5 files, a whole domain, or at least 3 files that are over 10% of what Sync tracks, it stops and asks, and changes nothing: *"This sync would delete 41 pages from your GitHub backup"*, with **Cancel**, **Show the pages** and **Delete them**. One or two deleted pages never ask.
+
+| You press | What happens |
+|---|---|
+| **Cancel** | Nothing is deleted, here or on GitHub, and the page says so. The next sync asks again if it still applies |
+| **Show the pages** | Every page the sync would delete, in the reader |
+| **Delete them** | The same sync runs, with your answer, for exactly that set of pages; if the set changed, it asks again |
+
+The question is on the page in both modes, above everything else. It stays until you answer it: leave the Sync page and come back, and it is still there. A sync started from another page (the Projects page's Sync button) shows the same question here. To keep pages that another computer removed from GitHub, press **Cancel**, then **Disconnect…** in "···", connect again to the same repository with **Merge — keep both**, and press **Sync now**. Details and examples: [sync.md](sync.md#when-sync-asks-before-deleting).
+
+### Another install already syncs this folder
+
+Sometimes **Connect** answers with a card titled *Another install already syncs this folder*. It means a **different copy of The Curator** — often an older one that was run from the folder above your knowledge folder — keeps its own sync connection in a hidden folder named `.knowledge-git`, next to your knowledge folder, and that connection backs your folder up to a **different repository** from the one you typed. Connecting a second one would put two sync histories over the same files, which is how pages get silently replaced, so the card stops and names both: the folder (for example `~/.knowledge-git`) and that repository's address, on a line of its own.
+
+It offers two ways out:
+
+| Choose | What happens | When |
+|---|---|---|
+| **Use that repository instead** | The address field takes that repository and The Curator checks again. You see *This folder is already synced* with **Connect**: this computer joins that history, and your files stay as they are. The card says the address you typed, and **Cancel** puts it back | The other repository is the backup you want to keep |
+| **Set that connection aside…** | A confirm names the folder and its new name. **Set it aside** renames it to `.knowledge-git-set-aside-<date>`, in the same place. Nothing is deleted and your knowledge folder is not touched. The outcome says where it went and how to undo it, and stays under the form until this computer connects; then press **Connect** for the repository you typed | The other connection is old, or not yours to keep |
+
+**To undo a set-aside**, disconnect Sync on this computer, then rename the folder back to `.knowledge-git` (it sits next to your knowledge folder). Set aside refuses, and moves nothing, while a sync is running, while git is writing in that folder (any `*.lock` file inside it, or `gc.pid`), while a page write is going on, or when a link (even a broken one) already has the new name; each refusal says what to do. The full list is in the [error catalogue](errors.md#connecting-sync-another-install-already-syncs-this-folder).
 
 ### Setting up a second (or third) computer
 
@@ -6839,7 +6898,7 @@ The lock-file message has a code in the [error catalogue](errors.md#sync), with 
 
 ### Replacing the token *(v3.99.2)*
 
-GitHub tokens expire, and a fine-grained one always does. When Sync's token stops working, Sync says so in plain words, *"GitHub rejected the token saved for Sync. It has most likely expired or been deleted. Nothing was lost…"*, and opens a **Replace the GitHub token** panel right under the message. To renew a token before that happens, press the small **Replace token** button under the Sync buttons.
+GitHub tokens expire, and a fine-grained one always does. When Sync's token stops working, Sync says so in plain words, *"GitHub rejected the token saved for Sync. It has most likely expired or been deleted. Nothing was lost…"*, and opens a **Replace the GitHub token** panel right under the message. To renew a token before that happens, choose **Replace token…** in **"···"** beside **Sync now** (with Pro on, also on the **Connection** tab).
 
 | Step | What you do | What The Curator does |
 |---|---|---|
@@ -6854,8 +6913,8 @@ You do **not** need to disconnect to change a token. One thing the check cannot 
 If you want to remove the sync connection from one computer (without affecting GitHub or other computers):
 
 1. Open **Sync** in the rail footer
-2. Scroll to the bottom and click **Disconnect this repository**
-3. Confirm — the panel spells it out: *"Your local wiki files stay exactly as they are — only the sync connection is removed. You can reconnect any time."*
+2. Choose **Disconnect…** in **"···"** beside **Sync now** (with Pro on, also on the **Connection** tab)
+3. Confirm with **Disconnect** — the panel spells it out: *"Your local wiki files stay exactly as they are — only the sync connection is removed. You can reconnect any time."*
 
 Your GitHub repository is not changed. You can reconnect at any time. Disconnecting is not how to change the token: use [Replace token](#replacing-the-token-v3992).
 
@@ -6905,7 +6964,7 @@ Two completely different concepts that beginners often confuse. Get this right a
 
 ### Getting started
 
-**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (v4.4.0 — Simple draws it once the domain is in a cohort, and **··· › Join a Shared Brain…** starts a join; Pro always draws it). The full view is one press from that tab's own door (**Open Shared Brain**), and it is still where you enable the feature, join a cohort or set one up. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.) On a fresh install the view says *"Shared Brain is off on this install"* — click **Enable Shared Brain (beta)**.
+**Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (Simple draws it once the domain is in a brain; Pro always draws it). To join or start one, press **··· › Join a Shared Brain…** or **Start a new Shared Brain…** on the domain's page *(v4.7.0)*: the wizard opens over the page with this domain already ticked, and on a fresh install the same press turns Shared Brain on first. The full Shared Brain page, with its **Enable Shared Brain (beta)** button and the two cards below, is still there — in Pro, the tab's **Open the Shared Brain page**. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.)
 
 Turning it on connects you to nothing. It only unlocks the view; nothing leaves your machine until you configure a brain and push a domain to it. Once enabled you choose your path:
 
@@ -6916,11 +6975,11 @@ Turning it on connects you to nothing. It only unlocks the view; nothing leaves 
 
 ![The Shared Brain view, enabled but with nothing connected. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The sidebar reads Shared Brain with a beta pill over 'No Shared Brains connected yet.' The main column reads YOUR TEAM'S BRAIN over the title Shared Brain and offers two cards side by side: 'I have an invite token — From my cohort, team, or research group.' with a filled Join button, and 'I'm starting a new Shared Brain — Set one up for my cohort or team.' with an outlined Set up button.](images/curator-shared-brain.png)
 
-*The choice, and nothing else — one press from a domain page's **Shared Brain** tab. This is what it looks like once Shared Brain is enabled and before you have joined or created anything — enabling it connects you to nothing, and the screen shows that by having nothing on it. The two cards sit **side by side** on a wide column and stack on a narrow one (v3.55.0). **Join is the filled button and Set up is outlined**, and that is an argument rather than a ranking: neither commits anything, but a reader holding an invite token is here to paste it, while starting a cohort of your own is a branch you take deliberately. One filled button per card or panel is the app's [button rule](#buttons--what-the-look-tells-you).*
+*The choice, and nothing else — the full Shared Brain page (in Pro, a domain's **Shared Brain** tab → **Open the Shared Brain page**). This is what it looks like once Shared Brain is enabled and before you have joined or created anything — enabling it connects you to nothing, and the screen shows that by having nothing on it. The two cards sit **side by side** on a wide column and stack on a narrow one (v3.55.0). **Join is the filled button and Set up is outlined**, and that is an argument rather than a ranking: neither commits anything, but a reader holding an invite token is here to paste it, while starting a cohort of your own is a branch you take deliberately. One filled button per card or panel is the app's [button rule](#buttons--what-the-look-tells-you).*
 
 > **v3.6.1 — invite tokens are GitHub-only, and a non-GitHub one is now refused at step 1.** Joining a Shared Brain works by accepting an invitation to a GitHub repository and creating a Personal Access Token, so only a GitHub-backed brain can issue an invite. A token describing any other storage backend is rejected on paste, with an explanation — previously it was accepted and you were walked all the way to the final step, **creating a real PAT on github.com along the way**, before saving failed with an internal message that read like the app was broken. (The non-GitHub backends still exist for cohort simulation; they are configured directly, not via an invite.)
 
-Each brain you join or create then appears as a card **in the Shared Brain view**, with **Push contributions** and **Pull updates** buttons and at-a-glance state: how many pages are ready to push, when the collective was last synthesised, any pages skipped after repeated failures (with a one-click **Retry these pages on next push**), and a "read-only member" pill for Pull-only memberships (a PAT with Contents: Read only). An **Advanced** area on each card holds the admin tools — rotate the admin token, run synthesis, revoke a contributor — and **Leave**. An admin token is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin token goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, synthesis or token replace is still running.
+Each brain you join or create then appears on the **Shared Brain tab** of each domain it draws on *(v4.7.0)*: one sentence about where it stands, a **Next steps** checklist while a new brain has steps open (an admin: Send · Invite your group · Run a synthesis · Get updates; a member: Send · Get updates), and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Run synthesis** its price for each pair of conflicting facts. An admin runs synthesis and invites people in Simple too — a permanent **Invite someone** row opens the invite helper (the repository's Collaborators link, **Copy invite token**, and which GitHub token each person needs) at any time, not only on a new brain; rotating the admin token and removing a member are in Pro, and everything they say shows in both layouts. The checklist ticks only from what really happened: **Send your pages** when a push actually sent pages (a push that sent nothing says **Nothing was sent.** or **Nothing new to send.**, never **Sent.**; a domain whose push failed is said in the title, **Nothing was sent: 1 domain failed.** or **Sent, but 1 domain failed.**), **Invite your group** when **Copy invite token** has copied the token, **Get the group’s updates** when a pull brought pages. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. The full Shared Brain page still shows each brain as a card. An admin token is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin token goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, synthesis or token replace is still running.
 
 **When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, press the small **Replace token** button: on a domain you contribute from, it is beside **Check now** in the **Access token** row of the domain's **Shared Brain** section; on the brain's `shared-…` mirror domain (the only card a read-only member with no domain of their own has), beside **Pull updates**; in **Open Shared Brain**, under **Check now** on the brain's card. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin token. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-token).
 

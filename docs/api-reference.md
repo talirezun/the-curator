@@ -2787,17 +2787,27 @@ Before a Health action writes, `src/brain/health-undo.js` copies every file it w
 
 ## Personal Sync endpoints (`/api/sync`)
 
-Mounted at `/api/sync/` (`src/routes/sync.js`). Eleven routes, and **that is the whole
+Mounted at `/api/sync/` (`src/routes/sync.js`). Thirteen routes, and **that is the whole
 surface** — there is deliberately no revert, discard or history endpoint. Every mutating
 route sits behind `guardConcurrent`, so a wiki write in flight yields a `409`
 `conflictResponse` rather than letting a git command race it.
 
+**The reads never write** (Sync fix round). `GET /status`, `/pending` and `/remote-status`
+run their git reads with `--no-optional-locks`, and the one work-tree diff they make
+(`git diff … HEAD`) runs against a temporary **copy** of the index (`GIT_INDEX_FILE`):
+measured on git 2.48.1, porcelain `git diff` rewrites the index under `index.lock` when a
+file is stat-dirty and `--no-optional-locks` does not stop it, so a page's read used to
+make a Sync now pressed at that moment fail `sync-index-locked`. `/remote-status`'s fetch
+still writes the remote-tracking ref (`origin/main`); nothing else is written.
+
 | Route | Guarded | Writes the work tree? |
 |---|---|---|
-| `GET /status` | no | no |
-| `GET /remote-status` | no | no (network; 5-minute server-side TTL cache) |
+| `GET /status` | no | no (never the index either) |
+| `GET /remote-status` | no | no (network; 5-minute server-side TTL cache; the fetch updates `origin/main` only) |
 | `GET /backup-report` | no | no (local; walks the folder, so it is not part of `/status`) |
+| `GET /pending` (phase 5) | no | no (local git reads only; never fetches, never the index) |
 | `POST /preflight` | yes | **no — measures only** |
+| `POST /set-aside-foreign` (Sync fix round) | yes, and inside the sync job's gate | no — renames the OTHER install's `.knowledge-git` beside the knowledge folder; never deletes |
 | `POST /setup` | yes | depends on `mode`; see below |
 | `POST /push` | yes | commits + pushes |
 | `POST /pull` | yes | merges (`-X theirs`) |
@@ -2833,6 +2843,15 @@ answered with git's own text, home path and all. `GET /remote-status` is polled 
 background, so it carries `remoteError` (the sentence) and `remoteErrorCode`, and never
 a `detail`.
 
+`GET /remote-status` answers `{configured, remoteChecked, behindFiles, behindCommits,
+files, checkedAt, remoteError, remoteErrorCode, byDomain, cached}`: `files` is the first 20
+incoming paths; **`byDomain`** (phase 5, additive) counts the incoming files per top folder
+from the FULL list, not the preview (read with `-z`, so a folder name git would quote is
+counted under its own name). **Every** incoming file is counted, a credential-shaped name
+included — it arrives with the pull — so the domains add up to `behindFiles` (Sync fix
+round; before, `byDomain` left such a name out while `behindFiles` counted it). A failed
+check is `behindFiles: null` and `byDomain: {}` — never 0.
+
 ### GET /api/sync/status
 
 Cheap enough to sit on the 60-second badge path: a handful of local `git` calls
@@ -2847,7 +2866,10 @@ Cheap enough to sit on the 60-second badge path: a handful of local `git` calls
   "lastSync": "2026-08-31T12:02:11.000Z",
   "repoUrl": "https://github.com/you/your-brain.git",
   "splitSyncRepo": false,
-  "adoptedSyncRepo": false
+  "adoptedSyncRepo": false,
+  "workTree": "/Users/you/Knowledge",
+  "workTreeShown": "~/Knowledge",
+  "heldBack": 0
 }
 ```
 
@@ -2856,8 +2878,12 @@ Unconfigured installs get `{"configured": false}`; a failure gets
 
 - `changesCount` — files whose current version has not reached GitHub: the union of
   uncommitted files and the files of any commits made here that `origin/main` (as last
-  fetched — this path never fetches) does not have. This is the number the rail badge
-  and the Sync view show, and it is the same figure `POST /setup`'s push reports.
+  fetched — this path never fetches) does not have, **less the files Sync never sends**
+  (Sync fix round: a credential-shaped name, an Obsidian plugin settings file holding a
+  key — the staging guard's own test). This is the number the rail badge and the Sync
+  page show, and it equals `GET /pending`'s `up.total`.
+- `heldBack` — (Sync fix round, appended last) how many changed files Sync never sends,
+  and so are not in `changesCount`; a number, never a name. The page says it on the Up row.
 - `uncommittedCount` — of `changesCount`, the files that are uncommitted (not yet in a
   local commit at all).
 - `unpushedCommits` — commits made here that `origin/main` does not have; `null` when
@@ -2884,8 +2910,71 @@ field above them keeps its name, type and meaning.
   instead, because silently switching a working install onto a different repository
   would orphan its commits.
 
+**`workTree` and `workTreeShown` are new with the Sync page on the kit (phase 5)** and
+additive, appended after every earlier field. `workTree` is the folder this backup is
+bound to, exactly as recorded in the sync repository's own git config
+(`curator.workTree`, read with `--local`); `workTreeShown` is the same path with the home
+folder written `~`, for the screen (the Sync page's Pro **Connection** tab). Both are
+`null` when nothing is recorded yet (an install connected before v4.1.2 until its next
+sync, or a connection that has never synced) or the record cannot be read; never a guess.
+
 The **path** of an adopted git dir is not returned here. It is returned exactly once, by
 `POST /setup`'s adopt branch.
+
+### GET /api/sync/pending
+
+**Phase 5 (the Sync page's Pro Changes tab).** What the next sync sends (`up`) and
+brings in (`down`), by domain and by file. LOCAL and read-only: git reads only, argv-only
+through `git()` with `--no-optional-locks` (`diff`, `ls-files`, `rev-parse`, `rev-list`,
+`merge-base`; the work-tree diff against a temporary copy of the index), never a fetch
+and never a write — it does not touch the work tree, a ref, the index (not even git's
+stat-cache refresh, so it never holds `index.lock`) or the repository config. Not connected: **`409 {error, code: "sync-not-configured"}`**; a
+failure: `500 {error, detail?, code?}` like every route here.
+
+```json
+{
+  "configured": true,
+  "cap": 200,
+  "up": {
+    "total": 22,
+    "byDomain": { "articles": 14, "work": 6, "lectures": 2 },
+    "files": [{ "path": "articles/wiki/concepts/retry-storm.md", "change": "changed", "committed": false, "domain": "articles" }],
+    "truncated": false
+  },
+  "down": {
+    "total": 3, "commits": 1,
+    "byDomain": { "work": 3 },
+    "files": [{ "path": "work/wiki/concepts/from-studio.md", "change": "new", "domain": "work" }],
+    "truncated": false,
+    "unnamed": 0
+  },
+  "heldBack": 0
+}
+```
+
+`up` also carries `heldBack` (the same number as the top-level field).
+
+- `up` — `GET /status`'s three sets (uncommitted files, untracked files one by one, and the
+  files of commits `origin/main` does not have, or every tracked file before the first
+  push), each with its `change` (`new` · `changed` · `deleted` · `renamed`; a rename names
+  its new path, as `--name-only` does) and `committed` (`true` for a file only in a commit
+  not yet pushed). `up.total` equals `GET /status`'s `changesCount`: one rule
+  (`makeHeldUp`) for both.
+- `down` — `HEAD..origin/main` **as last fetched**: this route never fetches, so it is
+  current after `GET /remote-status` (or a push or pull) has updated `origin/main`.
+  `down.total` is `null`, never 0, when there is no `origin/main` to compare with yet.
+- `domain` — the path's top folder (a domain); `""` for a file at the top of the knowledge
+  folder. Every path is relative to the knowledge folder; one that is absolute, has an
+  empty, `.` or `..` segment, or resolves outside the folder is dropped.
+- **The hygiene filter.** Up: a credential-shaped name (`isCredentialPath`, the staging
+  guard's own test) and an Obsidian plugin settings file that holds a key are never
+  listed and never counted — Sync does not send them; `heldBack` is how many there were,
+  a number, never a name. Down: a credential-shaped name on GitHub DOES arrive with the
+  next pull, so it is counted in `total` and `byDomain` (as `/remote-status` counts it)
+  and only its name is withheld: `down.unnamed` is how many.
+- **The cap.** Each `files` list holds at most `cap` (200) entries, in path order;
+  `truncated` is `true` when the cap cut the list, and `total` and `byDomain` are always
+  the true counts (`files.length + unnamed === total` when it is `false`).
 
 ### GET /api/sync/backup-report
 
@@ -2916,7 +3005,7 @@ business in a URL.
   "overwriteCount": 4,
   "overwriteSample": ["articles/wiki/index.md", "articles/state/main/…/current.md"],
   "createCount": 812,
-  "foreignSyncRepo": { "originUrl": "https://github.com/you/your-brain.git", "matchesRequestedRepo": true },
+  "foreignSyncRepo": { "originUrl": "https://github.com/you/your-brain.git", "repoUrl": "https://github.com/you/your-brain", "folder": "~/the-curator/.knowledge-git", "matchesRequestedRepo": true },
   "recommendedMode": "adopt"
 }
 ```
@@ -2927,7 +3016,7 @@ business in a URL.
 | `localHasContent` | The domains folder holds at least one domain |
 | `overwriteCount` / `overwriteSample` | Files that exist **on both sides with different content**, i.e. what a checkout would replace, and (v4.1.2) any local file, link or folder **in the way** of the repository's (a file `alpha` where the repository has `alpha/…`), listed by its local path. Sample is the first 10, sorted |
 | `createCount` | Files the checkout would merely create |
-| `foreignSyncRepo` | Another install's sync repository governing this same folder, or `null`. `originUrl` has credentials stripped |
+| `foreignSyncRepo` | Another install's sync repository governing this same folder, or `null`. `originUrl` has credentials stripped; `repoUrl` (Sync fix round) is that address as the connect form takes it — no credential, no `.git`, `null` when unreadable — for **Use that repository instead**; `folder` is where that connection lives, `~`-relative, display only |
 | `recommendedMode` | `adopt` \| `push` \| `merge` \| `pull` — a **UI hint**. Note `adopt` is *not* a valid `mode` for `POST /setup`; adoption is detected there, not requested |
 
 **It writes nothing outside a temporary directory.** The remote is fetched into a
@@ -2941,6 +3030,44 @@ objects into that tempdir and then discards them, so a connect that proceeds pay
 download twice.
 
 `500` `{ok: false, error}` on failure.
+
+### POST /api/sync/set-aside-foreign
+
+Sync fix round, Amendment 1: the way out of `foreign-sync-repo` that does not adopt.
+**Renames** the other install's connection, `<parent of the knowledge folder>/.knowledge-git`,
+to `.knowledge-git-set-aside-<YYYY-MM-DD>` (then `-2`, `-3`… if taken) in the same folder.
+**Never deletes**, never touches the knowledge folder, runs git only to read the old
+`origin` (argv-only). Afterwards it re-checks: the old name gone, the new one a whole git
+dir, and no foreign repository detected.
+
+**Request** — `{ folder }`, **required**: the folder the confirm named, as shown
+(`~`-relative) or absolute. No body, no `folder`, an empty or a non-string one:
+**`400 {error, code: "set-aside-folder-missing"}`**, nothing moved. A folder that is not the
+one found now is refused `set-aside-changed`.
+
+**One at a time.** The rename runs inside the sync job's one-at-a-time gate
+(`runSyncJob(…, {record: false})`: it holds the gate but never replaces the last sync
+run's record). A sync, a connect or a second set-aside while it runs is refused
+`sync_running`; two presses at once move the folder once.
+
+**Response** — `{ ok: true, already: false, from, to, toName, originUrl, undo }` (`from`/`to`
+`~`-relative; `undo` the sentence the page shows). A second press after the folder has gone:
+`{ ok: true, already: true, from, to, toName, undo }` naming the newest set-aside copy (or nulls).
+
+A folder that vanishes between the checks and the rename (`ENOENT`) answers `already: true`,
+never an error.
+
+**Refusals** — `409 {error, code, details}`, nothing moved: `set-aside-connected` (this install is
+connected), `sync_running` (a sync job, or another set-aside, is running), `set-aside-busy` (ANY
+`*.lock` file anywhere under that folder — `index.lock`, `refs/heads/<b>.lock`,
+`refs/remotes/origin/HEAD.lock`, `objects/maintenance.lock`, … — or `gc.pid`, listed in
+`details.locks`; or a folder under it that cannot be read, `details.unreadable` — it cannot tell; or a walk past 20,000 entries; or a domain's write lock held by a live PID), `set-aside-not-a-folder`
+(a link or a file), `set-aside-not-a-connection`, `set-aside-not-contained` (never this
+install's own git dir), `set-aside-changed`, `set-aside-target-link` (the new name is taken by
+a link, even a dangling one: never renamed onto), `set-aside-failed` (the system refused the
+rename; `details.errno`), `set-aside-nothing`, `set-aside-no-name`, `set-aside-unverified`
+(renamed, but the re-check disagreed). `400 set-aside-folder-missing` as above. Also `409` from
+the concurrent-write guard while a page write is in flight. Tests: `scripts/test-sync-set-aside.js`.
 
 ### POST /api/sync/setup
 
@@ -2979,7 +3106,10 @@ because in repo mode the user-data dir *is* the checkout. If one is there:
   `0600`, and **not one byte of the work tree is written** — no checkout, no reset, no
   merge. Response carries `{adopted: true, gitDir}`.
 - **Different remote** → refused by name with `foreign-sync-repo`, rather than creating
-  two independent histories over one folder.
+  two independent histories over one folder. `details`: `otherOriginUrl` (sanitised),
+  `otherRepoUrl` (connectable, no credential, or `null`) and `otherFolder` (`~`-relative).
+  The two ways on are `POST /setup` with `otherRepoUrl` (adopts) or
+  `POST /set-aside-foreign` below.
 
 The candidate path is deliberately **singular**. A relocated `domainsPath` is not
 covered — stated as a limit rather than papered over with a directory walk. And
@@ -3114,6 +3244,7 @@ Endpoints marked **SSE** stream `text/event-stream` progress events (`{type, mes
 | Path | Description |
 |---|---|
 | `GET /api/sharedbrain/list` | `{connections: [...]}` with tokens masked. v3.43.0+: each connection also carries an explicit boolean `has_admin_token` — true exactly for the connections `/admin-token/rotate` will not refuse with `no_admin_token`. It exists because `admin_token` is MASKED in this listing, and a client deciding whether to offer the admin affordances must not have to reason about how a credential happens to be redacted. v3.0.4+: each connection carries an additive `pending_pages` count — pages changed since `last_push_at` (∪ `pending_retry`, minus `permanent_skip`) across its contributing domains; cheap mtime scan only. Read-only connections always report 0. `pending_pages` and `pending_retry_pages` are each `null` (not `0`) when they could not be counted (an unreadable watermark or a domain scan that threw) — a client should read that as "unknown", never as "nothing pending". `pending_retry_pages` (**new in v3.72.1**, additive) is how many of `pending_pages` are automatic retries of a page that failed a previous push and still exists locally. It is read by the Shared Brain panel; the shell's Sync badge deliberately does NOT fold it in (`src/public/next/app.js`), and the navbar that once carried it went with the old shell in v3.41.0. `last_contribution_at` (**new in v3.72.1**) is set only once a push has actually sent a contribution — a push that finds nothing to send never moves it; a connection whose only recorded time predates v3.72.1 shows that older watermark instead, labelled as such by the client. |
+| `GET /api/sharedbrain/estimate?pages=N` | **New in v4.7.0** (P5-D9), read-only and local: no network, no LLM call. `pages` is one whole number from 0 to 100,000 (the pending count the client already shows; absent means 0). Returns `{needsKey, model, modelLabel, free, costNote, push: {pages, perPageLow, perPageHigh, usdLow, usdHigh} \| null, resolve: {usd} \| null, assumption: {pushPage, resolveCall}}`. Each pushed page is one delta call priced through `priceUsageUsd` with `calls: 1` (tier-aware) at the stated low and high usage (`src/brain/sharedbrain-estimate.js`); `resolve` is ONE synthesis conflict call (the number of such calls is unknown before a run, so no run total is offered). `push`/`resolve` are `null`, never `$0`, when the model's price is not published. 400 for any other `pages` — a sign, a fraction, an exponent, a repeated `pages`, `pages[]`, or a count above 100,000 (v4.7.0 fix round: never priced as something else); behind the feature-flag gate like every Shared Brain route. |
 | `POST /api/sharedbrain/save` | Body: `{connection: {...}}`. Validated server-side. UUIDs assigned if missing. Rejects with 400 if `github_pat` looks like a masked display value (defense against round-trip overwrites). v3.0.4+: optional boolean `read_only` field (defaults `false`) — set by the wizard when the PAT verdict is valid-but-no-write-access; read-only connections may have zero `local_domains`. v3.0.5+: optional `admin_token` (single-line string 16-200 chars or null; masked-ellipsis values refused) and `data_handling_terms` (`contributor_retains` \| `organisational`, persisted for invite re-display). **v4.1.2 (audit B3), on an EXISTING id:** `fellow_id` is kept (a different one → 400 `sharedbrain-fellow-id-fixed`); an update that omits `admin_token` keeps the stored one; adding one to a connection that has none → 403 `no_admin_token` (an admin token is set only when a connection is created); a different one → 403 `admin_token_mismatch` (rotate changes it). The admin token is a check on this computer only; what a person can change on GitHub is decided by their own GitHub token's permissions. **v4.1.2 (B4):** a `label`/brain name must be a single line of at most 200 characters. |
 | `DELETE /api/sharedbrain/:id` | Removes the connection from this machine. The remote shared repo is unaffected. **v4.1.2 (B8):** `409` (the write-conflict body) while THIS connection's push, pull, synthesis, revoke or token replace runs; an unrelated ingest does not block it. |
 | `POST /api/sharedbrain/:id/unskip` | v3.0.4+. Body: `{pages?: string[]}` — clears the listed pages from `permanent_skip` (omit `pages` to clear all) and resets their `pending_retry` strike counters, so they're re-attempted on the next push. Paths not actually skipped are ignored. Returns `{ok, unskipped, permanent_skip}`. Local config change only; not SSE. |

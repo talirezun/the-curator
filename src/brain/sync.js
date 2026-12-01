@@ -1,13 +1,14 @@
 import { execFile, execFileSync, spawn } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
-import { mkdir, mkdtemp, readFile, readdir, unlink, rm, chmod } from 'fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, unlink, rm, chmod, rename, copyFile } from 'fs/promises';
 import { existsSync, readFileSync, realpathSync, lstatSync } from 'fs';
 import { tmpdir, homedir } from 'os';
 import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { recordKind, mergeRecordFile } from './sync-records.js';
-import { clearStaleLock } from './write-registry.js';
+import { clearStaleLock, isFileLocked } from './write-registry.js';
+import { runSyncJob, SyncBusyError } from './sync-job.js';
 import { APP_ROOT, getSyncGitDir, getSyncConfigFile, isBundleInstall } from './paths.js';
 import { planGit } from './subprocess-env.js';
 import { scrubSecrets } from './logger.js';
@@ -18,7 +19,7 @@ import {
 } from './sync-deletions.js';
 import {
   CREDENTIAL_GITIGNORE_RULES, isCredentialPath, scanWorkTree, anchoredIgnoreLine,
-  writeExcludeBlock, classifyLeftOut,
+  writeExcludeBlock, classifyLeftOut, isPluginSettingsPath, pluginSettingsHoldSecret,
 } from './sync-safety.js';
 
 // v3.1.0+: the git dir and the stored PAT are USER DATA — they resolve through
@@ -247,8 +248,14 @@ async function git(args, opts = {}) {
   // has always started it). windowsHide (audit W3): no console window flashes
   // on Windows for a git child; ignored on every other platform.
   if (!Array.isArray(args)) throw new TypeError('git() takes an argument array, never a command string');
+  // opts.noOptionalLocks — a READ (sync fix round, audit 4): `git diff HEAD`
+  // refreshes the index's stat cache and writes it back under index.lock when
+  // it can, so a page's read raced the user's own Sync now into
+  // `sync-index-locked` (24 of 25 runs under load). `--no-optional-locks`
+  // tells git to skip that opportunistic write: a read never takes index.lock.
   const argv = [
     ...GIT_CONFIG_ARGS,
+    ...(opts.noOptionalLocks ? ['--no-optional-locks'] : []),
     `--git-dir=${opts.gitDir || currentGitDir()}`,
     `--work-tree=${getDomainsDir()}`,
     ...args.map(String),
@@ -269,6 +276,48 @@ async function git(args, opts = {}) {
     // see it — otherwise a no-op commit crashes setup on an already-clean repo.
     const detail = err.stdout ? `${err.message}\n${err.stdout}` : err.message;
     throw new Error(sanitize(detail));
+  }
+}
+
+/**
+ * A git READ: never takes an optional lock (index.lock) — see git()'s opts.noOptionalLocks.
+ * (Final round, O8.) The reads that go through here alone (ls-files, rev-parse,
+ * rev-list, merge-base, diff between commits) do not write the index in any case;
+ * the one read that does — the porcelain work-tree diff — is kept off the real
+ * index by gitReadWorktreeDiff's TEMPORARY index copy, which is what prevents
+ * the write. The flag is belt-and-braces, so no suite pins it.
+ */
+function gitRead(args, opts = {}) {
+  return git(args, { ...opts, noOptionalLocks: true });
+}
+
+/**
+ * A WORK-TREE diff (`git diff … HEAD`) as a read that cannot touch the index.
+ * MEASURED (git 2.48.1, sync fix round): porcelain `git diff` refreshes the
+ * stat cache of a stat-dirty file (same content, new mtime) and WRITES the
+ * index under index.lock at the end — `--no-optional-locks` and
+ * GIT_OPTIONAL_LOCKS=0 do NOT stop it (builtin/diff.c refresh_index_quietly);
+ * plumbing `diff-index` does not refresh, so it lists every stat-dirty file
+ * as changed. So the diff runs against a COPY of the index in a temp folder
+ * (GIT_INDEX_FILE), the same seam assessPullOverwrite() uses: the answer is
+ * byte-for-byte plain `git diff`'s, any refresh lands in the copy, and the
+ * real index is never locked or written. If the copy cannot be made, the
+ * plain read runs (the old behaviour: correct, only racier).
+ */
+async function gitReadWorktreeDiff(args) {
+  const real = path.join(currentGitDir(), 'index');
+  if (!existsSync(real)) return gitRead(args);
+  let dir = null;
+  try {
+    dir = await mkdtemp(path.join(tmpdir(), 'curator-read-index-'));
+    const copy = path.join(dir, 'index');
+    await copyFile(real, copy);
+    return await gitRead(args, { env: { GIT_INDEX_FILE: copy } });
+  } catch (err) {
+    if (dir === null || !existsSync(path.join(dir, 'index'))) return gitRead(args);
+    throw err;
+  } finally {
+    if (dir) await rm(dir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -1264,10 +1313,262 @@ async function detectForeignSyncRepo(requestedRepoUrl) {
   const b = repoIdentity(requestedRepoUrl);
   return {
     path: candidate,
+    // Amendment 1 (sync fix round): the card names WHERE the other connection
+    // lives (`~`-relative, display only) and offers its repository as an
+    // address the connect form can use — no credential in it, ever.
+    folder: tildeShown(candidate),
+    repoUrl: connectableRepoUrl(originUrl),
     originUrl: originUrl ? sanitize(originUrl) : null,
     // null never matches null: an unreadable origin is "we could not tell",
     // and adopting on that basis would be adopting on no evidence.
     matchesRequestedRepo: !!(a && b && a === b),
+  };
+}
+
+/**
+ * The other connection's address as the connect form takes it: the
+ * credential (`user:token@`) removed, `.git` dropped, an SSH address said
+ * as https. `file://` (the offline suites' remotes) passes through. null when
+ * there is no origin or what is left is not an address the form accepts.
+ */
+function connectableRepoUrl(originUrl) {
+  if (typeof originUrl !== 'string' || !originUrl.trim()) return null;
+  let u = originUrl.trim();
+  if (/^file:\/\//i.test(u)) return /[\s\x00-\x1f\x7f]/.test(u) ? null : u;
+  u = u.replace(/^git@github\.com:/i, 'https://github.com/');
+  u = u.replace(/^(https?:\/\/)[^@/\s]*@/i, '$1');
+  u = u.replace(/\.git$/i, '').replace(/\/+$/, '');
+  if (/[@\s\x00-\x1f\x7f]/.test(u)) return null;
+  return /^https?:\/\/[^/]+\/[^/]+\/[^/]+$/i.test(u) ? u : null;
+}
+
+// ── Set the other connection aside (Amendment 1) ─────────────────────────────
+//
+// THE DEAD END THIS ENDS. "Another install already syncs this folder" told a
+// person on a friend's computer to "disconnect sync in the other install" —
+// a copy of The Curator they could not name. The other connection is a
+// `.knowledge-git` folder beside the knowledge folder (foreignSyncGitDirCandidate).
+// This RENAMES that folder to `.knowledge-git-set-aside-<date>` in the same
+// place, so the connect can go on. It never deletes: renaming it back undoes
+// it, and the outcome says so.
+//
+// REQUIRED: `expectFolder`, the folder the confirm named (as it was shown, or
+// absolute). Without it nothing moves (`set-aside-folder-missing`; the route
+// answers 400): a rename is only ever the answer to a question that named
+// the folder.
+//
+// REFUSED (nothing moves) when: this install is connected (the split notice
+// and Disconnect handle that case); a sync run is going in this app — the
+// set-aside runs INSIDE the sync job's one-at-a-time gate (sync-job.js), so
+// a sync, a connect or a second set-aside cannot start while it moves the
+// folder (`sync_running`); git is writing in that folder right now, or left
+// a lock behind — ANY `*.lock` anywhere under it (index.lock, a ref's
+// `refs/heads/<b>.lock`, `objects/maintenance.lock`, …) or `gc.pid`
+// (`set-aside-busy`); a page write holds a domain's write lock with a live PID
+// (the other copy of The Curator may be writing); the folder is a link or
+// not a directory; the folder the person confirmed is not the one found now;
+// the new name is taken by a link, even one that points nowhere
+// (`set-aside-target-link`: never renamed onto). A second press, or a folder
+// that vanished between the check and the rename (ENOENT), answers
+// `already: true` with the newest set-aside name.
+//
+// CONTAINMENT: the source is exactly foreignSyncGitDirCandidate() — the
+// sibling of the knowledge folder with this install's git-dir name — and
+// never this install's own git dir; the target is a bare name in that same
+// parent. Git is only read (`config --get`), argv-only.
+export const SET_ASIDE_MARK = '-set-aside-';
+// How many entries the lock walk reads before it stops and says it cannot
+// tell (a sync folder is small outside objects/, which is skipped).
+const LOCK_WALK_MAX = 20000;
+
+function localDateStamp(d = new Date()) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+async function setAsideSiblings(parent, baseName) {
+  let names = [];
+  try { names = await readdir(parent); } catch { return []; }
+  const prefix = baseName + SET_ASIDE_MARK;
+  return names.filter((n) => n.startsWith(prefix) && !/[\\/]/.test(n)).sort();
+}
+
+/**
+ * Every git lock under `gitDir`, relative: any `*.lock`, and `gc.pid`. The
+ * loose-object fan-out folders (`objects/ab/`) hold no locks and are skipped;
+ * links are not followed. `{ locks, complete, unreadable }` — complete is
+ * false when the walk stopped at `max` (LOCK_WALK_MAX) or a folder could not
+ * be read (final round, N2: a readdir error means "cannot tell", never "no
+ * lock"; `unreadable` names the first such folder, '' for gitDir itself).
+ * Either way the caller refuses: it cannot tell git is not writing there.
+ */
+export async function findGitLocks(gitDir, { max = LOCK_WALK_MAX } = {}) {
+  const locks = [];
+  let seen = 0;
+  let unreadable = null;
+  const walk = async (rel) => {
+    let entries = [];
+    try { entries = await readdir(path.join(gitDir, rel), { withFileTypes: true }); } catch {
+      unreadable = rel;
+      return false;
+    }
+    for (const e of entries) {
+      if (++seen > max) return false;
+      const r = rel ? path.join(rel, e.name) : e.name;
+      if (e.isDirectory()) {
+        if (rel === 'objects' && /^[0-9a-f]{2}$/i.test(e.name)) continue;
+        if (!(await walk(r))) return false;
+      } else if (/\.lock$/i.test(e.name) || (rel === '' && e.name === 'gc.pid')) {
+        locks.push(r);
+      }
+    }
+    return true;
+  };
+  const complete = await walk('');
+  return { locks: locks.sort(), complete, unreadable };
+}
+
+const lstatOrNull = (p) => { try { return lstatSync(p); } catch { return null; } };
+
+// Test seams (never set in production): run just before and just after the
+// rename, so a suite can make the folder vanish first (ENOENT → `already`) or
+// put something back at the old name (the after-check must refuse).
+let _setAsideHooks = {};
+export function __setSetAsideHooksForTest(h) { _setAsideHooks = h && typeof h === 'object' ? h : {}; }
+
+export async function setAsideForeignSyncRepo({ expectFolder, now = new Date() } = {}) {
+  if (typeof expectFolder !== 'string' || !expectFolder.trim()) {
+    throw refusal('set-aside-folder-missing',
+      'Say which folder to set aside: the request named none, so nothing was moved.');
+  }
+  try {
+    return await runSyncJob('set-aside', () => setAsideForeignSyncRepoNow({ expectFolder, now }), { record: false });
+  } catch (err) {
+    if (err instanceof SyncBusyError) {
+      throw refusal('sync_running',
+        'A sync is running in this app, or the other connection is being set aside already. ' +
+        'Wait for it to finish, then try again. Nothing was moved.', { running: err.running });
+    }
+    throw err;
+  }
+}
+
+async function setAsideForeignSyncRepoNow({ expectFolder, now }) {
+  if (isConfigured()) {
+    throw refusal('set-aside-connected',
+      'Sync is connected on this computer, so the other connection is not set aside here. ' +
+      'To end two sync histories over one folder, choose Disconnect, then connect again.');
+  }
+  const candidate = foreignSyncGitDirCandidate();
+  if (!candidate) throw refusal('set-aside-nothing', 'There is no other connection beside this knowledge folder.');
+  const parent = path.dirname(candidate);
+  const baseName = path.basename(candidate);
+  // Containment, said twice on purpose: the candidate is the knowledge
+  // folder's sibling with OUR git-dir name, and it is not ours.
+  if (parent !== path.dirname(getDomainsDir()) || baseName !== path.basename(getSyncGitDir()) ||
+      candidate === installDefaultGitDir() || candidate === currentGitDir() ||
+      path.resolve(candidate) === path.resolve(getDomainsDir())) {
+    throw refusal('set-aside-not-contained', 'That folder is not the other connection beside this knowledge folder, so it was not moved.');
+  }
+  const shown = tildeShown(candidate);
+  if (expectFolder !== shown && expectFolder !== candidate) {
+    throw refusal('set-aside-changed',
+      `The other connection is no longer where it was when you were asked (${expectFolder}). Nothing was moved. Press Connect to check again.`,
+      { folder: shown });
+  }
+  const already = async () => {
+    // A second press, or it went by other means: nothing to move. Say where
+    // the newest set-aside copy is, if there is one.
+    const prior = await setAsideSiblings(parent, baseName);
+    const last = prior.length ? prior[prior.length - 1] : null;
+    return {
+      ok: true, already: true, from: shown,
+      to: last ? tildeShown(path.join(parent, last)) : null, toName: last,
+      undo: last ? `To undo, rename ${last} back to ${baseName} (in ${tildeShown(parent)}).` : null,
+    };
+  };
+  const st = lstatOrNull(candidate);
+  if (!st) return already();
+  if (st.isSymbolicLink() || !st.isDirectory()) {
+    throw refusal('set-aside-not-a-folder', `${shown} is not a plain folder, so The Curator did not move it.`, { folder: shown });
+  }
+  if (!looksLikeGitDir(candidate)) {
+    throw refusal('set-aside-not-a-connection', `${shown} is not a sync connection, so The Curator did not move it.`, { folder: shown });
+  }
+  // _setAsideHooks.lockWalkMax: a test seam only (a small cap, so a suite reaches the cut-short refusal).
+  const { locks: held, complete, unreadable } = await findGitLocks(candidate, _setAsideHooks.lockWalkMax ? { max: _setAsideHooks.lockWalkMax } : {});
+  if (held.length) {
+    throw refusal('set-aside-busy',
+      `The other connection is in use: git is writing in ${shown} right now (${held[0]}). ` +
+      'If the other copy of The Curator is open, wait for its sync to finish or quit it, then try again. ' +
+      `If no other copy is running, git left that lock behind: delete ${held[0]} inside ${shown}, then try again.`,
+      { folder: shown, locks: held });
+  }
+  if (!complete && unreadable !== null) {
+    throw refusal('set-aside-busy',
+      `The Curator could not read ${unreadable ? unreadable + ' inside ' : ''}${shown}, so it cannot tell that git is not writing in it, and it was not moved. ` +
+      'Check that folder\'s permissions, then try again.',
+      { folder: shown, unreadable });
+  }
+  if (!complete) {
+    throw refusal('set-aside-busy',
+      `${shown} holds too many files for The Curator to check that git is not writing in it, so it was not moved.`,
+      { folder: shown });
+  }
+  let entries = [];
+  try { entries = await readdir(getDomainsDir(), { withFileTypes: true }); } catch { entries = []; }
+  for (const e of entries) {
+    if (!e.isDirectory() || e.name.startsWith('.')) continue;
+    if (await isFileLocked(path.join(getDomainsDir(), e.name))) {
+      throw refusal('set-aside-busy',
+        `A page write into ${e.name} is going on right now, perhaps by the other copy of The Curator. ` +
+        'Wait for it to finish, then try again.', { folder: shown, domain: e.name });
+    }
+  }
+  const originUrl = await originUrlOf(candidate);
+  const stem = baseName + SET_ASIDE_MARK + localDateStamp(now);
+  let toName = stem;
+  for (let n = 2; ; n++) {
+    const t = lstatOrNull(path.join(parent, toName));
+    if (!t) break;
+    // A link at the new name — even one that points nowhere, which
+    // existsSync() reports as absent — is never renamed onto.
+    if (t.isSymbolicLink()) {
+      throw refusal('set-aside-target-link',
+        `${toName} in ${tildeShown(parent)} is a link, so The Curator did not rename the other connection onto it. ` +
+        `Nothing was moved. Remove or rename that link, then try again.`, { folder: shown, to: tildeShown(path.join(parent, toName)) });
+    }
+    if (n > 99) throw refusal('set-aside-no-name', `There are too many set-aside copies in ${tildeShown(parent)} already.`);
+    toName = `${stem}-${n}`;
+  }
+  const target = path.join(parent, toName);
+  if (path.dirname(target) !== parent || path.basename(target) !== toName) {
+    throw refusal('set-aside-not-contained', 'That name would leave the folder, so nothing was moved.');
+  }
+  try {
+    if (_setAsideHooks.beforeRename) await _setAsideHooks.beforeRename({ candidate, target });
+    await rename(candidate, target);
+    if (_setAsideHooks.afterRename) await _setAsideHooks.afterRename({ candidate, target });
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return already();
+    throw refusal('set-aside-failed',
+      `The folder ${shown} could not be renamed to ${toName} (${err && err.code ? err.code : 'error'}). Nothing was moved.`,
+      { folder: shown, to: tildeShown(target), errno: err && err.code ? err.code : null });
+  }
+  // Re-check: the folder is gone from where the detector looks, the copy is
+  // whole at its new name, and nothing foreign is detected any more.
+  const gone = !existsSync(candidate);
+  const whole = looksLikeGitDir(target);
+  const still = await detectForeignSyncRepo(null);
+  if (!gone || !whole || still) {
+    throw refusal('set-aside-unverified',
+      `The folder was renamed to ${toName}, but the check afterwards did not agree. ` +
+      `Look in ${tildeShown(parent)} before you connect.`, { folder: shown, to: tildeShown(target) });
+  }
+  return {
+    ok: true, already: false, from: shown, to: tildeShown(target), toName,
+    originUrl: originUrl ? sanitize(originUrl) : null,
+    undo: `To undo, rename ${toName} back to ${baseName} (in ${tildeShown(parent)}), with this computer's Sync disconnected.`,
   };
 }
 
@@ -1521,7 +1822,7 @@ export async function preflightSetup(repoUrl, token) {
       overwriteSample,
       createCount,
       foreignSyncRepo: foreign
-        ? { originUrl: foreign.originUrl, matchesRequestedRepo: foreign.matchesRequestedRepo }
+        ? { originUrl: foreign.originUrl, repoUrl: foreign.repoUrl, folder: foreign.folder, matchesRequestedRepo: foreign.matchesRequestedRepo }
         : null,
       // What the UI should preselect. Never 'pull' when pulling would
       // destroy something: the whole point is that the destructive option
@@ -2147,47 +2448,78 @@ async function readLastSyncStamp() {
 const zList = (out) => String(out || '').split('\0').map((s) => s.trim()).filter(Boolean);
 
 /**
+ * The staging guard's test (dropUnsafeFromIndex), as ONE function for every
+ * count of what Sync sends: a credential-shaped name, or an Obsidian plugin
+ * settings file on disk that holds a key (read inside the folder, never
+ * returned). Such a file is never sent, so it is not "waiting": the sentence,
+ * the Up row, Pro's Up and By domain all leave it out, and say how many as
+ * `heldBack` (sync fix round, audit 5).
+ */
+function makeHeldUp(base) {
+  const memo = new Map();
+  return (p) => {
+    if (isCredentialPath(p)) return true;
+    if (!isPluginSettingsPath(p)) return false;
+    if (!memo.has(p)) {
+      let v = false;
+      try { v = pluginSettingsHoldSecret(readFileSync(path.join(base, p), 'utf8')); } catch { v = false; }
+      memo.set(p, v);
+    }
+    return memo.get(p);
+  };
+}
+
+/**
  * What has not reached GitHub, in FILES — the SAME unit push() reports. The
  * union of: files changed against HEAD (staged or not), untracked files one
  * by one (`ls-files --others`, never a collapsed folder), and the files of
  * commits origin/main does not have (merge-base diff, push()'s own formula).
  * Local only: reads the remote-tracking ref as last fetched, never fetches.
+ *
+ * Every git call is a READ that never takes index.lock (gitRead, audit 4),
+ * and a file Sync never sends is not counted but said (`heldBack`) — the one
+ * rule getPendingChanges() keeps too, so its `up.total` is this `files`.
  */
 async function countNotOnGitHub() {
+  const held = makeHeldUp(getDomainsDir());
   const uncommitted = new Set();
   let headExists = true;
-  try { await git(['rev-parse', '--verify', '-q', 'HEAD']); } catch { headExists = false; }
+  try { await gitRead(['rev-parse', '--verify', '-q', 'HEAD']); } catch { headExists = false; }
   if (headExists) {
-    const { stdout } = await git(['diff', '--name-only', '-z', 'HEAD']);
+    const { stdout } = await gitReadWorktreeDiff(['diff', '--name-only', '-z', 'HEAD']);
     for (const p of zList(stdout)) uncommitted.add(p);
   } else {
-    const { stdout } = await git(['ls-files', '-z']);
+    const { stdout } = await gitRead(['ls-files', '-z']);
     for (const p of zList(stdout)) uncommitted.add(p);
   }
-  const { stdout: untracked } = await git(['ls-files', '-z', '--others', '--exclude-standard']);
+  const { stdout: untracked } = await gitRead(['ls-files', '-z', '--others', '--exclude-standard']);
   for (const p of zList(untracked)) uncommitted.add(p);
 
   const all = new Set(uncommitted);
   let unpushedCommits = null;
   if (headExists) {
     let haveOrigin = true;
-    try { await git(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main']); } catch { haveOrigin = false; }
+    try { await gitRead(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main']); } catch { haveOrigin = false; }
     if (haveOrigin) {
-      const { stdout: ahead } = await git(['rev-list', '--count', 'origin/main..HEAD']);
+      const { stdout: ahead } = await gitRead(['rev-list', '--count', 'origin/main..HEAD']);
       unpushedCommits = parseInt(ahead.trim(), 10) || 0;
       if (unpushedCommits > 0) {
-        const { stdout: baseOut } = await git(['merge-base', 'HEAD', 'origin/main']).catch(() => ({ stdout: '' }));
+        const { stdout: baseOut } = await gitRead(['merge-base', 'HEAD', 'origin/main']).catch(() => ({ stdout: '' }));
         const base = baseOut.trim();
-        const { stdout: names } = await git(['diff', '--name-only', '-z', base ? `${base}..HEAD` : 'origin/main..HEAD']);
+        const { stdout: names } = await gitRead(['diff', '--name-only', '-z', base ? `${base}..HEAD` : 'origin/main..HEAD']);
         for (const p of zList(names)) all.add(p);
       }
     } else {
       // Never pushed: push() would send every tracked file — count them.
-      const { stdout: tracked } = await git(['ls-files', '-z']);
+      const { stdout: tracked } = await gitRead(['ls-files', '-z']);
       for (const p of zList(tracked)) all.add(p);
     }
   }
-  return { files: all.size, uncommitted: uncommitted.size, unpushedCommits };
+  let heldBack = 0;
+  for (const p of all) if (held(p)) heldBack++;
+  let heldUncommitted = 0;
+  for (const p of uncommitted) if (held(p)) heldUncommitted++;
+  return { files: all.size - heldBack, uncommitted: uncommitted.size - heldUncommitted, unpushedCommits, heldBack };
 }
 
 export async function getStatus() {
@@ -2197,6 +2529,12 @@ export async function getStatus() {
   try {
     const pending = await countNotOnGitHub();
     const lastSync = await readLastSyncStamp();
+    // The folder this backup is bound to (the Sync page's Connection tab,
+    // phase 5): the recorded curator.workTree, as recorded, plus a `~/...`
+    // spelling for the screen. Null when nothing is recorded yet (an install
+    // before v4.1.2 until its first sync) or the record cannot be read.
+    let workTree = null;
+    try { workTree = await readRecordedFolder(); } catch { workTree = null; }
 
     return {
       configured: true,
@@ -2247,11 +2585,208 @@ export async function getStatus() {
       // at connect time, where one extra process is free.
       splitSyncRepo: foreignSyncRepoPresent(),
       adoptedSyncRepo: !!configuredGitDir(),
+      // Additive (phase 5): appended LAST so every earlier field is unchanged.
+      workTree,
+      workTreeShown: workTree === null ? null : tildeShown(workTree),
+      // Sync fix round (audit 5), appended LAST: the files changed here that
+      // Sync never sends (a credential-shaped name, a plugin settings file
+      // holding a key). NOT in changesCount — the one rule the sentence, the
+      // Up row, Pro's Up and By domain all keep — but said, never hidden.
+      heldBack: pending.heldBack,
     };
   } catch (err) {
     // The same shape as every route: a sentence, the detail for support, a code.
     return { configured: true, ...describeSyncError(err) };
   }
+}
+
+/** `~/...` for a path under this user's home: a DISPLAY string only. */
+function tildeShown(p) {
+  let home = '';
+  try { home = homedir(); } catch { home = ''; }
+  if (typeof p !== 'string' || !home) return p;
+  const h = home.replace(/[\\/]+$/, '');
+  if (p === h) return '~';
+  return p.startsWith(h + '/') || p.startsWith(h + '\\') ? '~' + p.slice(h.length) : p;
+}
+
+// ── What is pending, by domain and by file (phase 5, P5-D5) ─────────────────
+//
+// GET /api/sync/pending: the files the next sync sends (UP) and the files it
+// brings in (DOWN), grouped by domain, with a capped list. LOCAL ONLY, like
+// getStatus(): UP is countNotOnGitHub()'s own three sets (the same commands,
+// with --name-status instead of --name-only, so its total is changesCount
+// whenever nothing is held back), DOWN is HEAD..origin/main AS LAST FETCHED
+// (the remote-tracking ref the rail's remote check updates; this never
+// fetches). Writes nothing: every git call here is a read (diff, ls-files,
+// rev-parse, rev-list, merge-base), argv-only through gitRead(), which passes
+// `--no-optional-locks` so not even git's opportunistic index refresh is
+// written (sync fix round, audit 4: `git diff HEAD` used to take index.lock
+// and a Sync now pressed at that moment was refused sync-index-locked). The
+// one file read is a plugin settings file, to decide whether Sync holds it back.
+//
+// THE HYGIENE FILTER, THE STAGING GUARD'S (dropUnsafeFromIndex), ONE RULE
+// with /status (makeHeldUp): UP — a credential-shaped name (isCredentialPath)
+// and an Obsidian plugin settings file that holds a key are never listed and
+// never counted, because Sync does not send them; their NUMBER is returned
+// (`heldBack`, also on /status), never a name. DOWN — a credential-shaped
+// name on GitHub arrives with the next pull, so it is COUNTED (total,
+// byDomain, as /remote-status counts it) and only its name is withheld
+// (`down.unnamed`).
+//
+// CONTAINMENT: every path is work-tree-relative as git prints it with -z (no
+// quoting). One that is absolute, has an empty, `.` or `..` segment, or
+// resolves outside the knowledge folder is dropped.
+export const PENDING_LIST_CAP = 200;
+
+const CHANGE_OF_STATUS = { A: 'new', C: 'new', M: 'changed', T: 'changed', U: 'changed', D: 'deleted', R: 'renamed' };
+
+/** Is `p` a work-tree-relative path that stays inside `base`? PURE. */
+export function isContainedPendingPath(p, base) {
+  if (typeof p !== 'string' || !p || p.includes('\0')) return false;
+  if (p.startsWith('/') || /^[A-Za-z]:[\\/]/.test(p)) return false;
+  if (!p.split('/').every((seg) => seg && seg !== '.' && seg !== '..')) return false;
+  if (!base) return true;
+  const root = path.resolve(base);
+  return path.resolve(root, p).startsWith(root + path.sep);
+}
+
+/** The domain a path belongs to: its top folder; '' for a file at the top. PURE. */
+export function pendingDomainOf(p) {
+  const i = p.indexOf('/');
+  return i === -1 ? '' : p.slice(0, i);
+}
+
+/** `diff --name-status -z` → [[path, change]]; a rename or copy names its new path, as --name-only does. PURE. */
+export function parseNameStatusZ(out) {
+  const f = String(out || '').split('\0');
+  const rows = [];
+  for (let i = 0; i < f.length;) {
+    const status = f[i];
+    if (!status) { i++; continue; }
+    const kind = status[0];
+    if (kind === 'R' || kind === 'C') {
+      if (f[i + 2]) rows.push([f[i + 2], CHANGE_OF_STATUS[kind]]);
+      i += 3;
+    } else {
+      if (f[i + 1]) rows.push([f[i + 1], CHANGE_OF_STATUS[kind] || 'changed']);
+      i += 2;
+    }
+  }
+  return rows;
+}
+
+/**
+ * Contain, filter, count by domain, cap.
+ *   held(p)   — a file Sync never SENDS (Up): not counted, only `heldBack`.
+ *   unnamed(p) — a file that ARRIVES but whose name is never listed (Down: a
+ *                credential-shaped name another computer sent): counted in
+ *                `total` and `byDomain` like any file — it does come in — and
+ *                said as `unnamed`, never named.
+ * `truncated` is about the CAP only: the listed files plus the unnamed ones
+ * account for `total` whenever it is false.
+ */
+function pendingGroup(entries, { base, cap, held = () => false, unnamed = () => false }) {
+  const byDomain = {};
+  const files = [];
+  let total = 0;
+  let heldBack = 0;
+  let hidden = 0;
+  let cut = false;
+  for (const e of entries) {
+    if (!isContainedPendingPath(e.path, base)) continue;
+    if (held(e.path)) { heldBack++; continue; }
+    total++;
+    const d = pendingDomainOf(e.path);
+    byDomain[d] = (byDomain[d] || 0) + 1;
+    if (unnamed(e.path)) { hidden++; continue; }
+    if (files.length < cap) files.push({ ...e, domain: d });
+    else cut = true;
+  }
+  return { total, byDomain, files, truncated: cut, heldBack, unnamed: hidden };
+}
+
+const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
+
+export async function getPendingChanges({ cap = PENDING_LIST_CAP } = {}) {
+  if (!isConfigured()) return { configured: false };
+  const lim = Number.isInteger(cap) && cap >= 0 ? Math.min(cap, PENDING_LIST_CAP) : PENDING_LIST_CAP;
+  const base = getDomainsDir();
+
+  // UP — countNotOnGitHub()'s three sets, each file with its kind of change.
+  const up = new Map();
+  let head = true;
+  try { await gitRead(['rev-parse', '--verify', '-q', 'HEAD']); } catch { head = false; }
+  if (head) {
+    const { stdout } = await gitReadWorktreeDiff(['diff', '--name-status', '-z', 'HEAD']);
+    for (const [p, change] of parseNameStatusZ(stdout)) up.set(p, { path: p, change, committed: false });
+  } else {
+    const { stdout } = await gitRead(['ls-files', '-z']);
+    for (const p of zList(stdout)) up.set(p, { path: p, change: 'new', committed: false });
+  }
+  const { stdout: untracked } = await gitRead(['ls-files', '-z', '--others', '--exclude-standard']);
+  for (const p of zList(untracked)) up.set(p, { path: p, change: 'new', committed: false });
+
+  let haveOrigin = false;
+  if (head) {
+    try { await gitRead(['rev-parse', '--verify', '-q', 'refs/remotes/origin/main']); haveOrigin = true; } catch { haveOrigin = false; }
+    if (haveOrigin) {
+      const { stdout: ahead } = await gitRead(['rev-list', '--count', 'origin/main..HEAD']);
+      if ((parseInt(ahead.trim(), 10) || 0) > 0) {
+        const { stdout: baseOut } = await gitRead(['merge-base', 'HEAD', 'origin/main']).catch(() => ({ stdout: '' }));
+        const mb = baseOut.trim();
+        const { stdout: names } = await gitRead(['diff', '--name-status', '-z', mb ? `${mb}..HEAD` : 'origin/main..HEAD']);
+        for (const [p, change] of parseNameStatusZ(names)) if (!up.has(p)) up.set(p, { path: p, change, committed: true });
+      }
+    } else {
+      // Never pushed: push() would send every tracked file.
+      const { stdout: tracked } = await gitRead(['ls-files', '-z']);
+      for (const p of zList(tracked)) if (!up.has(p)) up.set(p, { path: p, change: 'new', committed: true });
+    }
+  }
+
+  // DOWN — HEAD..origin/main as last fetched. No fetch here.
+  const down = [];
+  let downCommits = null;
+  if (head && haveOrigin) {
+    const { stdout: cnt } = await gitRead(['rev-list', '--count', 'HEAD..origin/main']);
+    downCommits = parseInt(cnt.trim(), 10) || 0;
+    if (downCommits > 0) {
+      const { stdout: baseOut } = await gitRead(['merge-base', 'HEAD', 'origin/main']).catch(() => ({ stdout: '' }));
+      const mb = baseOut.trim();
+      if (mb) {
+        const { stdout: names } = await gitRead(['diff', '--name-status', '-z', `${mb}..origin/main`]);
+        for (const [p, change] of parseNameStatusZ(names)) down.push({ path: p, change });
+      }
+    }
+  }
+
+  // ONE RULE FOR EVERY COUNT (sync fix round, audit 5). Up: the staging
+  // guard's test (makeHeldUp — the same function countNotOnGitHub() uses, so
+  // `up.total` is /status's `changesCount`); a held file is not counted,
+  // only said (`heldBack`). Down: a credential-shaped name on GitHub DOES
+  // arrive with the next pull, so it is counted in `total` and `byDomain`
+  // exactly as /remote-status's `behindFiles` and `byDomain` count it, and
+  // only its NAME is withheld (`unnamed`).
+  const upG = pendingGroup([...up.values()].sort(byPath), { base, cap: lim, held: makeHeldUp(base) });
+  const downG = pendingGroup(down.sort(byPath), { base, cap: lim, unnamed: (p) => isCredentialPath(p) });
+  return {
+    configured: true,
+    cap: lim,
+    up: { total: upG.total, byDomain: upG.byDomain, files: upG.files, truncated: upG.truncated, heldBack: upG.heldBack },
+    down: {
+      // null, never 0, when there is no origin/main to compare with yet.
+      total: head && haveOrigin ? downG.total : null,
+      commits: downCommits,
+      byDomain: downG.byDomain,
+      files: downG.files,
+      truncated: downG.truncated,
+      unnamed: downG.unnamed,
+    },
+    // The files changed here that Sync never sends (= up.heldBack; the field
+    // /status's `heldBack` also carries).
+    heldBack: upG.heldBack,
+  };
 }
 
 // ── Remote status: "how much is waiting on GitHub" ───────────────────────────
@@ -2434,6 +2969,8 @@ async function runRemoteCheck(now, repoKey) {
       checkedAt: new Date(now).toISOString(),
       remoteError: null,
       remoteErrorCode: null,
+      // Additive (phase 5): the incoming files per domain, from the full list.
+      byDomain: incoming.byDomain || {},
     };
   } catch (err) {
     // null, not 0 — see the honesty rule above.
@@ -2587,11 +3124,12 @@ async function connect(repoUrl, token, mode, opts, remoteUrl, gitignore) {
   if (foreign && !foreign.matchesRequestedRepo) {
     throw refusal(
       'foreign-sync-repo',
-      'Another Curator install already syncs this domains folder, and it is connected to a ' +
+      'Another copy of The Curator already syncs this knowledge folder' +
+      (foreign.folder ? `, through the folder ${foreign.folder},` : '') + ' and it is connected to a ' +
       'different repository. Connecting a second one would put two independent sync histories ' +
-      'over the same files. Disconnect sync in the other install first, or point this install ' +
-      'at a different domains folder.',
-      { otherOriginUrl: foreign.originUrl },
+      'over the same files. Use that repository instead, or set that connection aside ' +
+      '(Set aside renames that folder; nothing is deleted).',
+      { otherOriginUrl: foreign.originUrl, otherRepoUrl: foreign.repoUrl, otherFolder: foreign.folder },
     );
   }
 
@@ -3344,17 +3882,33 @@ export async function push(opts = {}) {
  * that as "nothing known to be incoming", never as an error to surface.
  */
 async function countIncoming(rev = 'origin/main') {
-  const { stdout: cnt } = await git(['rev-list', '--count', `HEAD..${rev}`]);
+  // Reads only (gitRead: never index.lock, audit 4).
+  const { stdout: cnt } = await gitRead(['rev-list', '--count', `HEAD..${rev}`]);
   const commits = parseInt(cnt.trim(), 10) || 0;
-  if (commits <= 0) return { commits: 0, files: 0, preview: [] };
+  if (commits <= 0) return { commits: 0, files: 0, preview: [], byDomain: {} };
 
-  const { stdout: baseOut } = await git(['merge-base', 'HEAD', rev]);
+  const { stdout: baseOut } = await gitRead(['merge-base', 'HEAD', rev]);
   const base = baseOut.trim();
-  if (!base) return { commits, files: 0, preview: [] };
+  if (!base) return { commits, files: 0, preview: [], byDomain: {} };
 
-  const { stdout: names } = await git(['diff', '--name-only', `${base}..${rev}`]);
+  const { stdout: names } = await gitRead(['diff', '--name-only', `${base}..${rev}`]);
   const list = names.split('\n').filter(Boolean);
-  return { commits, files: list.length, preview: list.slice(0, 20) };
+  // byDomain (phase 5, additive): per top folder, from the FULL list (the
+  // preview is the first 20). Read with -z so a name git would quote (a
+  // non-ASCII folder) is counted under its own folder. EVERY incoming file
+  // is counted, a credential-shaped name included — it arrives with the
+  // pull — so the domains add up to `files` (sync fix round, audit 5: the
+  // breakdown left it out while `files` counted it). Only the Sync page's
+  // LIST withholds such a name (GET /api/sync/pending's `down.unnamed`).
+  const byDomain = {};
+  try {
+    const { stdout: raw } = await gitRead(['diff', '--name-only', '-z', `${base}..${rev}`]);
+    for (const p of zList(raw)) {
+      const d = pendingDomainOf(p);
+      byDomain[d] = (byDomain[d] || 0) + 1;
+    }
+  } catch { /* the counts above stand; the breakdown is left empty */ }
+  return { commits, files: list.length, preview: list.slice(0, 20), byDomain };
 }
 
 export async function pull(opts = {}) {
@@ -4002,7 +4556,7 @@ export const REPLACE_TOKEN_MESSAGES = Object.freeze({
     'ghp_ or github_pat_) and paste it again. Nothing was changed.',
   'sync-config-unreadable':
     'The Curator couldn’t read which repository Sync uses, so the token was not changed. ' +
-    'Disconnect this repository and connect it again with the new token.',
+    'Choose Disconnect in “···” on the Sync page, then connect again with the new token.',
   'sync-new-token-rejected':
     'GitHub didn’t accept the new token. Check that you copied all of it and that it has not ' +
     'expired, then try again. Nothing was changed: Sync still has the token it had.',
@@ -4279,6 +4833,11 @@ export const __testing = {
   foreignSyncGitDirCandidate,
   detectForeignSyncRepo,
   foreignSyncRepoPresent,
+  connectableRepoUrl,
+  localDateStamp,
+  findGitLocks,
+  pendingGroup,
+  makeHeldUp,
   assessPullOverwrite,
   collisionsAreIdentical,
   localPathState,

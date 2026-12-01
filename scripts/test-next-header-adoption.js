@@ -260,7 +260,10 @@ const ADOPTERS = viewFiles.filter((f) => SRC[f].includes('renderViewHeader('));
 {
   // v4.6.0: five — Settings moved to the kit's object page (views/settings/
   // page.js), as Projects, the Domain page's detail and Chat's head did.
-  ok('at least five views have adopted it', ADOPTERS.length >= 5, ADOPTERS.join(', '));
+  // Phase 5 (the Sync release, v4.8.0): FOUR. sync.js left the component for
+  // the kit's OBJECT PAGE (views/sync/page.js), as memory.js did in phase 2 —
+  // pinned in §4 below, so the count falling by one is a move, not a loss.
+  ok('at least four views have adopted it', ADOPTERS.length >= 4, ADOPTERS.join(', '));
   for (const f of ADOPTERS) {
     ok(`${f}: imports renderViewHeader from '../shared/text.js'`,
       /import \{[^}]*\brenderViewHeader\b[^}]*\} from '\.\.\/shared\/text\.js';/s.test(SRC[f]));
@@ -382,8 +385,11 @@ section('§4  THE TWO NEW ADOPTIONS, AT NAMED SITES');
   }
   ok('memory.js: the explainer component is GONE from this view — not imported, not called',
     !/renderExplainer/.test(m) && !/summary: 'How this works'/.test(m));
-  ok('sync.js sidebar: the component, in the sidebar density',
-    /renderViewHeader\(\{\s*variant: 'sidebar',\s*title: 'Sync',/.test(s));
+  // PHASE 5 (the Sync release, P5-D4): Sync draws NO sidebar — registered
+  // `noSidebar: true`, its "Domains backed up" list became Pro's By domain
+  // table. So there is no sidebar header to adopt, and none may come back.
+  ok('sync.js sidebar: there is none (noSidebar: true), and no sidebar header is drawn',
+    /noSidebar:\s*true/.test(s) && !/variant: 'sidebar'/.test(s) && !/renderSidebarHead\(/.test(s));
   // v3.24.0: this site GAINED an `info` field (the maintainer flagged the
   // dedicated "Commit history & revert are coming soon" card as unexplained
   // roadmap noise; that card is gone and the one real fact it carried — a
@@ -396,9 +402,17 @@ section('§4  THE TWO NEW ADOPTIONS, AT NAMED SITES');
   // optional).
   // v3.71.1: the info is the `sync.page` explainer (still mandatory in the
   // pattern), rendered as HTML by the kit rather than a string literal.
-  ok('sync.js centre: the component, eyebrow + title + info (the sync.page explainer, recovery route included)',
-    /renderViewHeader\(\{\s*eyebrow: 'where it all lives',\s*title: 'Sync',\s*info: explainerHtml\('sync\.page'\),\s*infoHtml: true,?\s*\}\)/.test(s)
-    && /git client can undo/.test(readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
+  // PHASE 5: the centre is the kit's OBJECT PAGE (views/sync/page.js →
+  // shared/object-page.js). The property is unchanged: the page explains
+  // itself behind ONE mark, the `sync.page` explainer (recovery route
+  // included), and no second page header is drawn over it.
+  {
+    const pg = readFileSync(join(HERE, '..', 'src', 'public', 'next', 'views', 'sync', 'page.js'), 'utf8');
+    ok('sync.js centre: the object page, with the sync.page explainer behind its one mark (recovery route included)',
+      /objectPage\(\{/.test(pg) && /explainerMark\('sync-page-info', 'sync\.page'\)/.test(pg)
+        && /git client can undo/.test(readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
+    ok('sync.js centre: ...and no second page header is drawn over it', !/renderViewHeader\(\{/.test(s));
+  }
   ok('neither view still imports eyebrow() — an unused import is an unadopted component',
     !/\beyebrow\b/.test((m.match(/import \{[\s\S]*?\} from '\.\.\/app\.js';/) || [''])[0])
     && !/\beyebrow\b/.test((s.match(/import \{[\s\S]*?\} from '\.\.\/app\.js';/) || [''])[0]));
@@ -439,19 +453,21 @@ section('§5  WHAT WAS CUT HAS NOT RETURNED, IN EITHER SHAPE');
   // v3.71.1: NO ⓘ on a sidebar title (the standing rule). The sidebar's
   // sentence ("what travels") moved into the main header's sync.page
   // explainer — and it did not come back as a .sidebar-hint either.
-  ok('sync.js: the sidebar header carries no ⓘ, and its sentence is not a .sidebar-hint div',
-    /renderViewHeader\(\{\s*variant: 'sidebar',\s*title: 'Sync',\s*\}\)/.test(s) && !/class="sidebar-hint"/.test(s));
+  ok('sync.js: no sidebar header (none at all, phase 5), and no .sidebar-hint div',
+    !/variant: 'sidebar'/.test(s) && !/class="sidebar-hint"/.test(s));
   ok('sync.js: ...and what travels is said in the sync.page explainer instead',
     /Pages, chats and project memory travel; source files and keys stay here/.test(
       readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
 
   // A WARNING IS NEVER BEHIND THE MARK. sync.js's cross-write refusal explains
   // why every primary action is dead, so it renders unfolded, as a status box.
-  ok('sync.js: the cross-write refusal is a renderStatus box, not the header’s info',
-    /renderStatus\(\{\s*state: 'attention',\s*title: '[^']+',\s*detail: crossWriteTitle\(\),/.test(s)
+  // Phase 5: the box is the kit's notice now (an attention notice in the
+  // alerts above the tabs, both modes) — still unfolded, still not the info.
+  ok('sync.js: the cross-write refusal is an attention notice in the alerts, not the header’s info',
+    /SP\.attentionNotice\('Waiting on another write', crossWriteTitle\(\),/.test(s)
     && !/info: crossWriteTitle/.test(s));
   ok('sync.js: ...and it is actually RENDERED, not merely computed (the dead-data shape)',
-    /\bcrossNote\b/.test(s) && (s.match(/\bcrossNote\b/g) || []).length >= 2);
+    /if \(crossBusy\) alerts\.push\(SP\.attentionNotice\('Waiting on another write'/.test(s));
   ok('sync.js: no `title=` survives on the disabled action buttons',
     !/crossTitle/.test(s));
 }

@@ -20,39 +20,12 @@
    deleting the rules rather than leaving them is what stops a third card
    being built out of the leftovers. */
 
-/* ── Sidebar: per-domain list ─────────────────────────────────────────── */
+/* ── The sidebar's "Domains backed up" list IS GONE (phase 5) ───────────
+   Sync draws no sidebar (registered noSidebar: true); `.sync-domain-*` and
+   the sidebar's write-gate note `.sync-sidebar-busy` went with it. The
+   per-domain reading is Pro's Changes › By domain, with real counts, and the
+   wait on another write is a kit notice in the page's alerts. */
 
-.sync-domain-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.sync-domain-row {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 8px 10px;
-  border-radius: 7px;
-}
-.sync-domain-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
-  /* --text-3, not --text-faint: this dot is a non-text UI component, so its floor
-     is 3:1 (WCAG 1.4.11).
-
-     RE-MEASURED after v3.25.0 re-based the text ramp; the figures this comment
-     carried (--text-faint 2.26/2.34, --text-3 4.27/4.14) were TRUE WHEN
-     WRITTEN and are now false, and they were written in the PRESENT TENSE, so
-     they were left asserting something the tokens no longer do. Current, on
-     --surface: --text-faint 3.47 dark / 3.61 light, --text-3 6.16 / 5.60.
-     --text-faint now clears the 3:1 non-text floor too, so it would no longer
-     be WRONG here — but --text-3 stays, because the dot sits beside
-     .sync-domain-name at --text-2 and the pairing is what makes it read as
-     that row's marker rather than as the faintest thing on the screen. */
-  background: var(--text-3);
-}
 /* ── WHAT THIS VIEW STILL SETS IN CODE TYPE ───────────────────────────────
    The two setup INPUTS (a repo URL and a personal access token), because
    those are LITERALS a user pastes or copies and character-level legibility
@@ -70,41 +43,7 @@
    timestamp do not reflow the words beside them as they change. */
 /* `.sync-last` left this list with its rule (M11): the monitor declares
    `font-variant-numeric: var(--numeric-tabular)` on every value it paints. */
-.sync-pending-note,
-.sync-sb-meta,
 .sync-decision-files { font-variant-numeric: var(--numeric-tabular); }
-
-/* --text-md is the SIDEBAR ROW NAME rung (views/domains.css's `.dm-row-name`
-   and views/ingest.css's `.ing-dest-name` carry the same one). This was
-   --text-sm, one rung under them, for no reason either file records. */
-.sync-domain-name { flex: 1; min-width: 0; font-size: var(--text-md); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* .sync-domain-state and .sync-domain-footnote styled a per-domain state
-   column that could only ever render "—" (no endpoint exposes per-domain
-   sync state) and the footnote apologising for it. Both removed with the
-   markup at cutover — see sync.js's renderSidebar comment. */
-
-/* Cross-view write-gate notice — same visual pattern as ingest.css's
-   .ing-sidebar-busy, deliberately re-declared here rather than shared (see
-   the views/README's "own your own CSS file" rule: each view stands on
-   its own so an edit to ingest.css can never silently change this one). */
-.sync-sidebar-busy {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  margin-top: 10px;
-  padding: 9px 10px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--attention-text);
-  background: var(--attention-tint);
-  /* Amber is the RAIL and the ICON, never the sentence: --attention-text as text
-     measures 3.11:1 over this box's own tint in the light theme, under the 4.5 AA
-     floor. As a border and a glyph it is a non-text component (3:1 floor) and
-     clears it in both themes. */
-  color: var(--text);
-  font-size: var(--text-xs);
-  line-height: var(--leading-normal);
-}
-.sync-sidebar-busy svg { flex: none; margin-top: 1px; color: var(--attention-text); }
 
 /* ── Setup (unconfigured) card ───────────────────────────────────────── */
 
@@ -185,29 +124,12 @@
 .sync-decision-more { color: var(--text-3); }
 .sync-decision-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* ── Status card (configured) ───────────────────────────────────────── */
-
-.sync-status-card {
-  padding: 16px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  margin-bottom: 22px;
-}
-/* `.sync-status-top`, `.sync-repo` and `.sync-last` WERE HERE. The pill row
-   they laid out is the monitor now (M11) — it brings its own mono face, its
-   own key/value grid and its own tabular figures, which is every property
-   these three were supplying. `.sync-status-card` survives them because it is
-   still a real container: the monitor, then the split-history warning, the
-   cross-write refusal and the action row, none of which are readings. */
-.sync-status-card > .cur-mon { margin-bottom: 14px; }
-
-.sync-status-actions {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-}
+/* ── The status card, the monitor strip and the action row ARE GONE ─────
+   (phase 5): `.sync-status-card`, `.sync-status-actions`, `.sync-pending-note`,
+   `.sync-undo-note`, `.sync-action-note` and the Shared Brain row
+   `.sync-sb-*`. The page is the kit's object page now (views/sync/page.js):
+   the counts are the ONE status sentence and the Up/Down rows, the outcome a
+   kit notice, the no-undo line a quiet line. */
 /* "Syncing…" changes the button LABEL but the refresh icon beside it sat
    perfectly still — reported directly. `.sync-now-icon svg { display:
    block }` gives the rotated element a well-defined box (the ing-warn-icon
@@ -227,19 +149,6 @@
 @media (prefers-reduced-motion: reduce) {
   .sync-now-icon.is-spinning svg { animation: none; }
 }
-/* Bare amber text with nothing to carry the tone: 3.58:1 on --surface in light,
-   under 4.5. Given the same pill construction .sb-pill-readonly already uses in
-   views/shared.css — tint + amber border + --text label — so the signal survives
-   without a new colour value. */
-.sync-pending-note {
-  margin-left: auto;
-  padding: 2px 8px;
-  border-radius: var(--radius-full);
-  font-size: var(--text-xs);
-  color: var(--text);
-  background: var(--attention-tint);
-  border: 1px solid var(--attention-text);
-}
 /* v4.5.1: a page painted from the last visit's read says it is checking
    until its refresh lands (views/sync.js `lastRead`). The mark is in the
    markup from the first paint, so the page never claims an old count is
@@ -250,40 +159,40 @@
    same way (final round, re-audit open 1 and 3). */
 .sync-checking { opacity: 0; }
 .sync-checking.is-shown { opacity: 1; }
-.sync-undo-note {
-  margin-top: 10px;
-  font-size: var(--text-xs);
+/* Phase 5: the mark sits INSIDE the status sentence now, and at 375 px its
+   invisible words wrapped the sentence onto one more line, so every return
+   painted the page 23 px taller than it was left and the refresh moved it
+   back (e2e-navigation G4, measured: coverage 6 of 10 in the first frame).
+   Held, it takes NO room — out of the flow, clipped to nothing — and the
+   node stays the same one (no blink); shown, it is in the line. */
+.sync-checking:not(.is-shown) { position: absolute; width: 0; height: 0; overflow: hidden; white-space: nowrap; }
+/* The same mark on a figure (sync fix round, audit 7): after a row's chip,
+   and above a Pro tile's value — small, in the reporting colour. */
+.sync-checking-figure.is-shown {
+  margin-left: var(--space-3);
+  font: var(--weight-regular) var(--text-xs)/var(--leading-snug) var(--font-sans);
   color: var(--text-2);
+  white-space: nowrap;
 }
-.sync-action-note {
-  margin-top: 12px;
-  font-size: var(--text-sm);
-  color: var(--text-2);
-}
-
+.syn-strip .sync-checking-figure.is-shown { display: block; margin-left: 0; }
+/* A return to a page last read as not connected: the inert picture of the
+   connect card is drawn HELD (audit M2) — dimmed, with the busy cursor —
+   until the status lands (no word added: it would move the card at 375 px). */
+.syn-held { opacity: 0.55; cursor: progress; }
+/* 375 px (audit 10): the page wraps a long address anywhere, but a figure or
+   a control's label must break only at a space. */
+/* The overview sets `overflow-wrap: anywhere` on its own value (a long
+   phrase must not widen a track); on Sync every figure is a number or two
+   short words, so it breaks only at a space ("unknown", "not recorded"). */
+.syn-strip, .syn-strip .cur-ov-value { overflow-wrap: normal; }
+.sync-setup-field .theme-segmented { display: flex; flex-wrap: wrap; overflow-wrap: normal; max-width: 100%; }
+.sync-setup-field .theme-segmented > button { white-space: nowrap; }
+/* The other connection's repository, on a line of its own (screen review 2). */
+.sync-decision-repo-line { overflow-wrap: anywhere; }
+.sync-decision-repo { font-family: var(--font-mono); font-size: var(--text-sm); }
 .sync-backup { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
 .sync-backup-group { display: flex; flex-direction: column; gap: 4px; }
 .sync-backup-title { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text); }
-
-/* ── Shared Brain reporting row ─────────────────────────────────────── */
-
-.sync-sb-row {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 12px 14px;
-  border-radius: 9px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  margin-bottom: 26px;
-  flex-wrap: wrap;
-}
-.sync-sb-row > svg { flex: none; color: var(--accent-text); }
-.sync-sb-text { flex: 1; min-width: 240px; font-size: var(--text-sm); color: var(--text-2); }
-.sync-sb-text strong { color: var(--text); font-weight: var(--weight-medium); }
-.sync-sb-meta { font-size: var(--text-2xs); color: var(--text-2); }
-/* v3.72.1: one line per Shared Brain connection, stacked. */
-.sync-sb-metas { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 /* ── Disconnect ──────────────────────────────────────────────────────── */
 
@@ -342,3 +251,72 @@
   overflow-wrap: anywhere;
 }
 .sync-error-detail code { font-size: var(--text-xs); color: var(--text-2); white-space: pre-wrap; }
+
+/* ── The page on the kit (phase 5) — LAYOUT ONLY ─────────────────────────
+   views/sync/page.js draws every row, chip, notice, table and tab from the
+   shared kit; `syn-*` only stacks them (scripts/test-sync-page.js refuses a
+   `syn-` class that names a row, chip, note, table or fold). Text here is
+   --text-2 or --text: views/sync.css paints no --text-3 as text (the
+   contrast ratchet, scripts/test-next-contrast-ratchet.js §4). */
+.syn-page { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.syn-head { min-width: 0; }
+/* A repository address or folder has no spaces to break at: it wraps
+   anywhere rather than pushing the column sideways at 375 px.
+   Set on the page's own containers (the kit's classes are the kit's to
+   style, test-kit-parts.js) and inherited; a table keeps its figures whole. */
+.syn-head, .syn-page { overflow-wrap: anywhere; }
+.syn-page table { overflow-wrap: normal; }
+.syn-alerts { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.syn-alerts:empty { display: none; }
+.syn-alert { min-width: 0; }
+.syn-foot { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.syn-foot .sync-backup { margin-top: 0; }
+.syn-panel { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.syn-panel[hidden] { display: none; }
+.syn-panel:focus { outline: none; }
+.syn-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+.syn-lede { margin: 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
+.syn-h { margin: 0; font: var(--weight-medium) var(--text-sm)/var(--leading-snug) var(--font-sans); color: var(--text-2); }
+.syn-quiet { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
+.syn-link {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.syn-link:hover { text-decoration: underline; }
+.syn-link:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+.syn-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); min-width: 0; }
+.syn-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: var(--space-10); align-items: start; }
+.syn-col { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.syn-filter {
+  flex: 1 1 12rem;
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+  color: var(--text);
+  font: var(--weight-regular) var(--text-md)/1 var(--font-sans);
+}
+.syn-filter:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.syn-path { font-family: var(--font-mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
+/* The deletion question, the token form and the Disconnect confirm keep their
+   own cards (today's, pinned by their suites); in the alerts they need no
+   margin of their own. */
+.syn-alerts .sync-decision, .syn-alerts .sync-disconnect-confirm { margin: 0; }
+@media (max-width: 900px) {
+  .syn-split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .syn-filter { flex-basis: 100%; }
+}

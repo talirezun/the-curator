@@ -7,7 +7,9 @@
  * six kinds, and scripts/test-kit-parts.js fails a kind or a word outside it.
  *
  *   kind        word(s) it may say      tone             shape (never colour alone)
- *   ready       Ready                   --status-ok      filled dot
+ *   ready       Ready · Nothing new     --status-ok      filled dot
+ *               ("Nothing new": an incoming count that was checked and is
+ *               zero — the Sync page's Down row, sync fix round)
  *   needs-you   Needs you               --status-attn    diamond
  *   working     Working                 --status-work    turning ring (still under
  *                                                        prefers-reduced-motion)
@@ -39,7 +41,7 @@ import { fmtCount } from './format.js';
 
 /** kind → the words the bare chip may say (the first is the default). */
 export const STATUS_WORDS = Object.freeze({
-  'ready': Object.freeze(['Ready']),
+  'ready': Object.freeze(['Ready', 'Nothing new']),
   'needs-you': Object.freeze(['Needs you']),
   'working': Object.freeze(['Working']),
   'off': Object.freeze(['Not connected', 'Off']),

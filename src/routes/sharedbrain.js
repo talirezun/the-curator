@@ -63,6 +63,7 @@ import {
 
 import { pushDomain, pullCollective, computePendingBreakdown, listMembers } from '../brain/sharedbrain.js';
 import { runLocalSynthesis }          from '../brain/sharedbrain-synthesis.js';
+import { estimateSharedBrain, SB_ESTIMATE_MAX_PAGES } from '../brain/sharedbrain-estimate.js';
 import { revokeContributor, hashAdminToken } from '../brain/sharedbrain-revoke.js';
 import { domainPath } from '../brain/files.js';
 import { toUserError } from '../brain/user-errors.js';
@@ -413,6 +414,30 @@ router.get('/list', gate, async (_req, res) => {
     res.json({ connections });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// ── A typical price for Push and for one synthesis call (v4.7.0, P5-D9) ──
+//
+// READ-ONLY and LOCAL: no network, no LLM call, no file read beyond the app's
+// own config. `pages` is the pending count the screen already shows (from
+// GET /list); it is a number to multiply, never a path. Absent means 0; any
+// other shape — a repeated `pages`, `pages[]`, a sign, a fraction, a count
+// above SB_ESTIMATE_MAX_PAGES — is refused with 400, never priced as
+// something else (fix round, minor 4). The figures and their stated
+// assumption live in src/brain/sharedbrain-estimate.js.
+router.get('/estimate', gate, (req, res) => {
+  const q = req.query || {};
+  const has = Object.prototype.hasOwnProperty.call(q, 'pages');
+  if (has && typeof q.pages !== 'string') return res.status(400).json({ error: 'pages must be one whole number' });
+  const raw = has ? q.pages : '0';
+  if (!/^\d{1,9}$/.test(raw)) return res.status(400).json({ error: 'pages must be a whole number' });
+  if (Number(raw) > SB_ESTIMATE_MAX_PAGES) return res.status(400).json({ error: 'pages must be at most ' + SB_ESTIMATE_MAX_PAGES });
+  try {
+    res.json(estimateSharedBrain({ pages: Number(raw) }));
+  } catch (err) {
+    console.error('[sharedbrain] estimate error:', err && err.message);
+    res.status(500).json({ error: 'Could not price a push.' });
   }
 });
 

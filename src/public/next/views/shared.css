@@ -167,99 +167,10 @@
 
 .sb-add-more { display: flex; gap: var(--space-5); margin-top: var(--space-7); flex-wrap: wrap; }
 
-/* ── The domain page's SHARED BRAIN section (v3.64.0) ─────────────────────
-   views/shared.js's SECTION host. The same panel as the full-page view, in
-   an element views/domains.js owns, lensed to one domain.
-
-   NO CARD CHROME OF ITS OWN. The domain page already wraps this in a
-   `.dm-section` fold; a second border and a second raised surface inside it
-   would be a box in a box — the shape the composer fix (v3.12.0) and the
-   Foundations block (v3.61.0) both had to undo. So this is layout only:
-   spacing, a line role, and the door's own row. Every colour here is a token
-   at or above the text floor (--text, --text-2); the strip reuses
-   `.sb-card-stats` and `.sb-pill-readonly`, which the contrast ratchet
-   already measures. */
-.sb-sec { display: flex; flex-direction: column; gap: var(--space-7); }
-
-/* The one sentence each empty/off state gets. Same role, same size as every
-   other description in the app (13px, --text-2) — not a private smaller
-   size, which is the defect v3.58.0 removed from the CTA cards. */
-.sb-sec-line {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  max-width: 68ch;
-}
-
-/* The door row for the loading and error states. */
-.sb-sec-door { display: flex; gap: var(--space-5); flex-wrap: wrap; }
-
-/* ── v3.65.3: THE SECTION BODY, KIT ANATOMY ONLY ───────────────────────────
-   ④ is always open now (the same move as ① Ingest in v3.65.2), so what is
-   inside it is on screen on every domain page and has to read as the page
-   does. Two anatomies used to be COPIED BY VALUE from views/domains.css; since
-   v3.89.0 both are ONE source, shared/section.css, and this section's
-   elements carry the kit's names beside their own (shared/section.js,
-   `alias: 'sb'`). scripts/test-next-sharedbrain-ui-parity.js pins that no
-   copy came back.
-
-   (1) States A, B, E — the one-line status card (`renderStatusLine`,
-       `.cur-status-line`): the one sentence left, the one door right, one
-       tinted panel. Nothing of its own is left here. */
-/* A domain named in state B's sentence carries its identity dot inline. */
-.sb-sec-dom { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
-.sb-sec-dom .cur-sb-dot { align-self: center; }
-
-/* States C and D — one connection. The root keeps `.sb-card` (every
-   listener finds a connection by it) and SHEDS its chrome here: the section
-   is already the page's card, and a card inside it is the box-in-a-box the
-   design removed (638px of it, measured). */
-.sb-card.sb-sec-conn {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  background: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-}
-.sb-sec-conn + .sb-sec-conn { padding-top: var(--space-7); border-top: 1px solid var(--border-subtle); }
-
-/* The identity line: dot + brain name, the role chip, the repository right. */
-.sb-sec-id { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
-.sb-sec-id-name { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; }
-/* The repo cell keeps the full card's face but NOT its 200px floor: in the
-   section's identity line that floor pushed the link 19px past the column at
-   a 568px window (measured). It shrinks and wraps like the path it is. */
-.sb-sec-id .sb-card-repo { min-width: 0; flex: 1 1 12ch; }
-.sb-sec-role {
-  font-size: var(--text-2xs);
-  color: var(--text-2);
-  background: var(--surface-inset);
-  border-radius: var(--radius-full);
-  padding: 1px 8px;
-}
-
-/* ONE action row, left-aligned like Quick maintenance's `.dm-quick-actions`.
-   The push/synthesis confirm takes the row's whole width when it opens. */
-.sb-sec-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.sb-sec-actions .sb-confirm-block { flex-basis: 100%; }
-
-/* (2) The fold rows — shared/section.css's `.cur-fold` (`renderFoldRow`):
-       title left, one-line reading right, chevron; a hairline between rows.
-       This section's three differences from the kit's stack stay here, as
-       context rules on its own names (they load after the kit, so they win
-       at equal specificity): no 2px gap between rows, a hairline above the
-       FIRST row too, and a gap between the lines inside a row's body. */
-.sb-sec-rows { gap: 0; }
-.sb-sec-row:first-child { border-top: 1px solid var(--border-subtle); }
-.sb-sec-row-body { gap: var(--space-5); }
-.sb-sec-row-line { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
-.sb-sec-row-body .sb-card-skips-list { margin: 0; }
-@media (prefers-reduced-motion: reduce) {
-  .sb-sec-row-summary svg { transition: none; }
-}
+/* ── The domain page's SHARED BRAIN section (v3.64.0 – v4.6.x) ───────────
+   Its `.sb-sec-*` rules are gone (v4.7.0): the Domain page's Shared Brain
+   TAB draws the kit and its own layout classes, `sbp-*`, in
+   views/shared-brain/shared-brain.css. */
 
 /* ── Cards container ──────────────────────────────────────────────────── */
 

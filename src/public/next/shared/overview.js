@@ -104,6 +104,10 @@ function cls(kit, alias) {
  *     sub?: string,           // an optional second line under the value
  *     toneClass?: string,     // an ink class the HOST stylesheet owns
  *     markHtml?: string,      // TRUSTED — a freshness dot, rendered before the value
+ *     figureBox?: boolean,    // true: the figure gets its own <span> beside the
+ *                             // mark (v4.8.0, Sync's held "checking…" mark), so
+ *                             // the words stay one box whatever the mark does.
+ *                             // Off by default: every other caller is byte-identical.
  *     ageAt?: string,         // ISO stamp: the value is an age that ticks (age-ticker.js)
  *     agePrefix?: string,     // the words before the age in `value` ("saved")
  *     facet?: string,         // makes the card a toggle over a filter
@@ -176,7 +180,8 @@ export function renderOverview(o) {
       : escapeHtml(String(c.value));
     return '<div class="cur-eyebrow">' + escapeHtml(c.label) + '</div>' +
       '<div class="' + cls('cur-ov-value', dm ? 'dm-stat-value' : '')
-        + (tone ? ' ' + tone : '') + '">' + mark + figure + '</div>' +
+        + (tone ? ' ' + tone : '') + '">' + mark
+        + (mark && c.figureBox === true && !ageAt ? '<span>' + figure + '</span>' : figure) + '</div>' +
       (c.sub ? '<div class="cur-ov-sub">' + escapeHtml(String(c.sub)) + '</div>' : '');
   };
 

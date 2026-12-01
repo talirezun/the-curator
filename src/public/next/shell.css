@@ -913,6 +913,10 @@ textarea {
      than by two values happening to agree. */
   box-shadow: 0 0 0 2px var(--mat-sidebar);
 }
+/* A count whose re-read is out after a 150 ms hold (app.js refreshSyncBadge,
+   sync fix round audit 7): drawn dimmed, its title says "— checking…".
+   A step, not motion: reduced motion holds it the same way. */
+.rail-badge.is-checking { opacity: 0.5; }
 
 /* v4.2: `.rail-avatar` (a decorative gradient circle at the foot of the
    rail) is removed — owner, 2026-11-26. */

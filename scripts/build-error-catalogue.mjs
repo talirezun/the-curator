@@ -252,7 +252,7 @@ export const ENTRIES = {
     todo: 'Copy the whole token from GitHub again (ghp_… or github_pat_…).' },
   'sync-config-unreadable': { section: 'token',
     means: 'The Curator could not read which repository Sync uses, so it could not check the token. Nothing was changed.',
-    todo: 'Disconnect this repository and connect it again with the new token. Your wiki files stay as they are.' },
+    todo: 'Choose Disconnect in “···”, then connect again with the new token. Your files stay as they are.' },
   'sync-new-token-rejected': { section: 'token',
     means: 'GitHub refused the new token. Sync keeps the token it had.',
     todo: 'Check that you copied all of it and that it has not expired, then try again.' },

@@ -158,6 +158,12 @@ section('§3  NOTICE');
   throws(() => notice({ tone: 'info', title: 'Three', actions: [{ label: 'A' }, { label: 'B' }, { label: 'C' }] }), 'a THIRD action THROWS (the cap is two)');
   const roles = Object.fromEntries(NOTICE_TONES.map((t) => [t, parse(notice({ tone: t, title: 'x' })).querySelector('.kit-notice').getAttribute('role')]));
   ok(roles.info === 'status' && roles.attention === 'status' && roles.error === 'alert', 'roles: status, status, alert', JSON.stringify(roles));
+  // Final round (sync-v8, O3): a hostile `detail` (a server's error text) is escaped, never markup.
+  const hostile = notice({ tone: 'error', title: 'Failed', line: 'x', detail: '<img src=x onerror="alert(1)"><script>bad()</script>' });
+  const hd = parse(hostile);
+  ok(!hd.querySelector('img') && !hd.querySelector('script') && /&lt;img src=x/.test(hostile)
+    && hd.querySelector('.kit-notice-detail code').textContent === '<img src=x onerror="alert(1)"><script>bad()</script>',
+    'O3: a hostile detail is escaped — no element made, the text shown as written', hostile);
   const glyphs = NOTICE_TONES.map((t) => /<svg[\s\S]*?<\/svg>/.exec(notice({ tone: t, title: 'x' }))[0]);
   ok(new Set(glyphs).size === 3, 'each tone has its own glyph SHAPE');
   ok(!glyphs[0].includes('M12 11v5M12 8h.01'), 'the info glyph is not the ⓘ (the explainer\'s control)');
@@ -216,6 +222,8 @@ section('§4  ROW — the whole row is the target');
   throws(() => row({ title: '' }), 'a row with no title THROWS');
   const css = stripCss(read('shared/row.css'));
   ok(/\.kit-row-open\s*\{[^}]*cursor:\s*pointer/.test(css), 'the open target shows the pointer');
+  ok(/\.kit-row-wrap \.kit-row-title\s*\{[^}]*white-space:\s*normal/.test(css) && /kit-row-wrap/.test(row({ title: 'x', wrap: true })) && !/kit-row-wrap/.test(row({ title: 'x' })),
+    'row `wrap` (v4.7.0): opt-in, the title wraps instead of being ellipsised; off by default');
   ok(/\.kit-row-open::after\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0/.test(css) && /\.kit-row\s*\{[^}]*position:\s*relative/.test(css), 'its ::after is stretched over the row');
   ok(/\.kit-row-opens:hover\s*\{[^}]*var\(--mat-row-hover\)/.test(css), 'a visible hover, on the alpha overlay');
   ok(/\.kit-row-act\s*\{[^}]*z-index:\s*1/.test(css.replace(/\.kit-row-status,\s*/, '')), 'the action sits ABOVE the stretch');

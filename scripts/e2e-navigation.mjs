@@ -73,7 +73,8 @@
  *      handled (every profile).
  *   G8 zero console errors (every profile).
  *   SB  (v4.6.0) Settings arrives as its object page (the tab strip) with the
- *      shell's no-sidebar flag set and the sidebar column gone; every other
+ *      shell's no-sidebar flag set and the sidebar column gone; (v4.8.0) so
+ *      does Sync (its object page, `.syn-head`); every other
  *      place arrives with the flag cleared and its sidebar shown (at 375 the
  *      sidebar is a closed drawer, so only the flag is read there).
  *   SY  the Sync "— checking…" mark (1440 and reduced): a return paints the
@@ -534,9 +535,12 @@ try {
     const dom = analyseDom(raw, before);
     const px = prof.pixels ? analysePixels(frames, raw.t0Epoch == null ? null : raw.t0Epoch + latency, geom, raw.tClickEpoch == null ? null : raw.tClickEpoch + latency) : null;
     // v4.6.0: Settings is one object page with no sidebar — the shell's flag
-    // (data-no-sidebar) is on exactly while Settings is mounted.
+    // (data-no-sidebar) is on exactly while Settings is mounted; v4.8.0: Sync
+    // too (its object page, `.syn-head`).
     const sb = await page.evaluate(() => ({ flag: document.documentElement.hasAttribute('data-no-sidebar'),
-      shown: getComputedStyle(document.getElementById('sidebar')).display !== 'none', page: !!document.querySelector('#view-root .stg-head [role="tab"]') }));
+      shown: getComputedStyle(document.getElementById('sidebar')).display !== 'none',
+      page: !!document.querySelector('#view-root .stg-head [role="tab"]'),
+      syncPage: !!document.querySelector('#view-root .syn-head .kit-op') }));
     const row = { prof: prof.id, mode, from, to, dom, px, sb, errs: page.consoleErrors.slice(errs0), coverAtLeave: leaveCov[to], scrollAtLeave: leaveScroll[to] };
     allRows.push(row);
     const pxs = px && !px.err ? `vis ${px.visible} settled ${px.settled} rail ${px.railAt} blank ${px.blank} minStd ${px.minStd}/${Math.min(px.stdOld, px.stdFin)}` : (px ? px.err : '');
@@ -665,7 +669,7 @@ try {
         const tick = () => {
           if (!window.__mkOn) return;
           const vr = document.getElementById('view-root'); const t = vr ? vr.textContent : '';
-          const m = t.match(/(\d+) local changes? not pushed/); const mk = document.querySelector('#view-root .sync-checking');
+          const m = t.match(/(\d+) changes? here (?:are|is) not on GitHub yet/); const mk = document.querySelector('#view-root .sync-checking');
           if (mk && !ids.has(mk)) ids.set(mk, next++);
           window.__mk.push({ t: Math.round(performance.now() - t0), n: m ? +m[1] : null, id: mk ? ids.get(mk) : 0, op: mk ? +getComputedStyle(mk).opacity : null });
           requestAnimationFrame(tick);
@@ -801,8 +805,11 @@ try {
     }
     // SB (v4.6.0): Settings' object page (its tab strip) is what arrives, the
     // sidebar column is gone while it is mounted, and back for every other place.
-    const sbBad = rows.filter((r) => r.sb && (r.to === 'settings' ? !(r.sb.flag && !r.sb.shown && r.sb.page) : (r.sb.flag || (id !== '375' && !r.sb.shown))));
-    check('SB', `${id}: Settings arrives as its object page with no sidebar; every other place has its sidebar (${rows.length} arrivals)`, sbBad.length === 0 && rows.length > 0,
+    // v4.8.0: Sync is the second place with no sidebar (its object page).
+    const sbBad = rows.filter((r) => r.sb && (r.to === 'settings' ? !(r.sb.flag && !r.sb.shown && r.sb.page)
+      : r.to === 'sync' ? !(r.sb.flag && !r.sb.shown && r.sb.syncPage)
+        : (r.sb.flag || (id !== '375' && !r.sb.shown))));
+    check('SB', `${id}: Settings and Sync arrive as their object pages with no sidebar; every other place has its sidebar (${rows.length} arrivals)`, sbBad.length === 0 && rows.length > 0,
       sbBad.map((r) => label(r) + ' ' + JSON.stringify(r.sb)).join('; '));
     const body = rows.filter((r) => r.dom.bodyFrames > 0);
     check('G7', `${id}: focus never on <body> during or after a navigation`, body.length === 0, body.map((r) => label(r) + ' ' + r.dom.bodyFrames + ' frames').join('; '));

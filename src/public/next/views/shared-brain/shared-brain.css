@@ -1,0 +1,177 @@
+/* views/shared-brain/shared-brain.css — the Domain page's Shared Brain TAB,
+   LAYOUT ONLY (v4.7.0, CONTRACT-sharedbrain-v470). views/shared-brain/page.js
+   owns the markup. Every class here is `sbp-`: a block's stack, the card that
+   holds rows, the checklist's steps, a confirm's frame, the quiet line, the
+   identity row. Rows, chips, notices, tables and the figure strip are the
+   kit's (shared/*.css); scripts/test-shared-brain-page.js refuses an `sbp-`
+   class that names one, and a rule here that restyles a kit- class. */
+
+.sbp { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+
+/* The connection block keeps `.sb-card` (views/shared.js finds a connection
+   by it); the full view's card chrome is not this tab's. */
+.sb-card.sbp-conn {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  min-width: 0;
+}
+.sbp-conn + .sbp-conn { padding-top: var(--space-8); border-top: 1px solid var(--border-subtle); }
+
+/* The identity row: dot + name, role, the "N to send" chip, the repository. */
+.sbp-id { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-5); min-width: 0; }
+.sbp-id-name { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.sbp-id-title { font: var(--weight-semibold) var(--text-lg)/var(--leading-snug) var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
+.sbp-id-role { font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
+.sbp-id-repo { margin-left: auto; min-width: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); overflow-wrap: anywhere; }
+
+.sbp-sentence { margin: 0; font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); color: var(--text); }
+
+/* A list's card (the rows), and a frame (a confirm, the invite helper, the
+   shown-once token, the revoke panel). */
+.sbp-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+  min-width: 0;
+}
+.sbp-rows { display: block; }
+.sbp-item { min-width: 0; }
+.sbp-item + .sbp-item { border-top: 1px solid var(--border-subtle); }
+/* Under a row: its one wrapping line (the cost, the consequence), then what
+   it opened — a confirm, an outcome, a panel — all on the row's own inset. */
+.sbp-line.sbp-rowline { margin: 0 var(--space-8) var(--space-6); }
+.sbp-under { display: flex; flex-direction: column; gap: var(--space-5); margin: 0 var(--space-8) var(--space-6); min-width: 0; }
+.sbp-under:empty { display: none; }
+.sbp-frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-7) var(--space-8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised, var(--surface));
+  min-width: 0;
+}
+.sbp-confirm { border-color: var(--accent-border, var(--border-strong)); }
+.sbp-once { border-color: var(--status-attn); }
+.sbp-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); padding: 0; }
+.sbp-next > .sbp-card-head { padding: var(--space-7) var(--space-8) var(--space-4); flex-direction: column; gap: var(--space-1); }
+.sbp-h { margin: 0; font: var(--weight-semibold) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); }
+.sbp-sub { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
+.sbp-eyebrow { margin: 0 0 var(--space-4); font: var(--weight-medium) var(--text-xs)/var(--leading-snug) var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); }
+
+.sbp-line { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); overflow-wrap: anywhere; }
+.sbp-strong { color: var(--text); }
+.sbp-quiet { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); overflow-wrap: anywhere; }
+.sbp-faint { color: var(--text-3); }
+.sbp-working { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+.sbp-acts { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
+.sbp-grow { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.sbp-sublist { display: flex; align-items: flex-start; gap: var(--space-5); }
+.sbp-n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  font: var(--weight-medium) var(--text-xs)/1 var(--font-sans);
+  color: var(--text-2);
+}
+
+/* A value to copy (an invite token, the shown-once admin token): mono is for
+   the value only, never for prose. */
+.sbp-code {
+  display: block;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset, var(--surface));
+  font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-mono);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.sbp-input {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-md);
+  padding: 0 var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--weight-regular) var(--text-sm)/1 var(--font-mono);
+}
+
+/* The checklist — "✓ then 1–4", Projects' connect checklist's shape. */
+.sbp-steps { list-style: none; margin: 0; padding: 0; }
+.sbp-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-6) var(--space-8);
+  border-top: 1px solid var(--border-subtle);
+}
+.sbp-step-num {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  font: var(--weight-medium) var(--text-sm)/1 var(--font-sans);
+  color: var(--text-2);
+}
+.sbp-step.is-done .sbp-step-num { color: var(--status-ok); border-color: var(--status-ok); }
+.sbp-step-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.sbp-step-title { font: var(--weight-medium) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); }
+.sbp-step.is-done .sbp-step-title { color: var(--text-3); }
+.sbp-step-line { font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
+
+/* Pro: members and admin side by side on a wide column. */
+.sbp-cols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-8); align-items: start; }
+.sbp-col { min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
+.sbp-brains { display: flex; flex-direction: column; gap: var(--space-5); }
+.sbp-empty { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-8); }
+
+.sbp-link { color: var(--text-link); }
+.sbp-textbtn {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--text-link);
+  cursor: pointer;
+}
+.sbp-textbtn:hover, .sbp-link:hover { text-decoration: underline; }
+.sbp-textbtn:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+
+@media (max-width: 900px) {
+  .sbp-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .sbp-id-repo { margin-left: 0; flex-basis: 100%; }
+  .sbp-step { gap: var(--space-5); padding: var(--space-6); flex-wrap: wrap; }
+  .sbp-step > .btn { margin-left: calc(28px + var(--space-5)); }
+  .sbp-line.sbp-rowline, .sbp-under { margin: 0 var(--space-6) var(--space-6); }
+}
+
+/* A revoke's outcome (the full view's own markup, placed as is): its lines,
+   counts and audit details wrap inside the tab at 375 px. */
+.sbp-outcome { min-width: 0; overflow-wrap: anywhere; }
+.sbp-outcome * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+/* The revoke panel (the full view's markup, pinned into the tab): its long
+   danger button wraps rather than pushing the tab past a 375 px window. */
+.sbp-frame .sb-revoke-go { flex-wrap: wrap; min-width: 0; }
+.sbp-frame .sb-revoke-go .btn { max-width: 100%; height: auto; min-height: var(--control-md); white-space: normal; text-align: left; }
