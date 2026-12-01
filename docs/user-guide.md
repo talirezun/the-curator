@@ -1647,14 +1647,9 @@ context**, from v3.62.0 to v4.2.x — same screen, same files on disk, same MCP 
 the page is headed **Your agents' brain / Projects**. Pick a project in the sidebar and the page
 shows **one project**, in **five bands**, the same five in Simple and in Pro:
 
-![A wireframe of the Projects page as it was BEFORE release 6.1, kept until a new picture is
-taken: a header with one status sentence, a "+ Connect an agent" button and a "···" menu, then the
-tabs Now, Agents and Starting kit, with History, Budget and Computers marked as the tabs Pro added.
-Since 6.1 the page looks different — see the five bands described under this picture.](images/curator-projects-page.svg)
+![The Projects page in release 6.1, on the synthetic demo workspace, light theme. Header: "Your agents' brain / Projects", the project exhibit-site with its info mark, the sentence "The next agent harness resumes from Claude Code's note, 1 hr ago, on this Mac. 2 agent harnesses need a step from you." and the button "Connect an agent harness". Below it the relay: one line for This Mac with the week's saves (CC for Claude Code, AG for Antigravity), the latest save ringed, a dashed "next" node, and one save marked "saved as main" off the line; beside it "Who resumes from it · this Mac" with Claude Code and Antigravity, each Needs you. Then the amber Needs you band with two rows, each with its reason and one fix — "Copy agent instructions" is the filled button. Then the tabs Now, Agent harnesses (with an amber count of 2) and Starting kit, and the latest note in two columns: Where things stand, and Next steps with Open questions, with "2 more parts" folded under it.](images/curator-projects-page.png)
 
-*The Projects page before 6.1, in wireframe, on synthetic data. **This picture is out of date**:
-since 6.1 the page has the relay, the readiness grid, the needs-you band, the tabs Now · Agent
-harnesses · Starting kit, and drawers — the diagram and tables below describe it.*
+*The Projects page in 6.1, Simple, on the synthetic demo workspace. The diagram and tables below describe each band.*
 
 ```mermaid
 flowchart TB
@@ -1787,7 +1782,7 @@ while the page re-checks follows the new reading in place.
 
 | Drawer | Opens from | Holds |
 |---|---|---|
-| **An agent harness** | Its row's **›**, or **Open its steps…** | The checklist on this computer — Connected · Knows how to use The Curator · Knows this project · Has saved from this computer (the proof) — each line with where it lives, how it travels and one action; **Open this project in ‹harness› ›**; **On your other computers** (what a save there proves); with Pro on, its facts; **Every step, in full**, folded. Footer: **Remove from this computer's list…** for a harness you added |
+| **An agent harness** | Its row's **›**, or **Open its steps…** | The checklist on this computer — Connected · Knows how to use The Curator · Knows this project · Has saved from this computer (the proof) — each line with where it lives, how it travels and one action; **Open this project in ‹harness› ›**; **On your other computers** (what a save there proves); with Pro on, its facts; **Every step, in full**, folded. Footer: **Remove from this computer's list** for a harness you added |
 | **Connect an agent harness** | The header's button, **Set it up for me…** | [The connect flow](#connect-an-agent--one-flow) |
 | **This project's instructions** | Its row's **›** | Each instruction file with its state; **Change folder** (or **Set the folder**) |
 | **Reading budget** | Starting kit › **Reading budget ›**, or **Open the reading budget** | The Window, Reading budget and harness-share pickers, the meter, a table of every layer, and **What an agent harness receives, in full** |
@@ -6415,7 +6410,7 @@ A row's **›** (or **Open its steps…** in the needs-you band) opens the harne
    the exact folder, **Copy**, **Show in Finder** and **Copy the first message**; then what is done
    on this computer; then what The Curator read here (the evidence).
 
-The footer holds **Remove from this computer's list…** for a harness you added yourself
+The footer holds **Remove from this computer's list** for a harness you added yourself
 ([what removing does](#adding-a-harness)) and **Close**. Close the drawer — **Esc**, **✕** or **Close** — and focus returns to the row
 you came from. **Check again** with a drawer open updates it in place.
 
@@ -6599,10 +6594,10 @@ how to use The Curator**, **Knows this project**), then its first save, *the pro
 both views. A to-fix line about the harness appears **inside** the step it belongs to, never a
 second time above it.
 
-**Added harnesses can be removed** — **Remove from this computer's list…** in the footer of its
+**Added harnesses can be removed** — **Remove from this computer's list** in the footer of its
 drawer (both layouts; Pro's table no longer has a **Remove** column). There is no
-confirmation, despite the "…", because nothing is uninstalled: removing a harness only stops Setup checking it on
-this computer, and **+ Add an agent harness** brings it straight back. Two kinds of row stay
+confirmation, because nothing is uninstalled: removing a harness only stops Setup checking it on
+this computer, and **Connect an agent harness** brings it straight back. Two kinds of row stay
 regardless of who added them, and the reader says why: a harness that has **saved this project**
 (its saves are this project's record — until you [delete those notes](#deleting-a-handoff): one
 known only from its saves then leaves the list with them) and a harness whose **MCP settings on this computer already

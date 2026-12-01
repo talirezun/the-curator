@@ -5845,6 +5845,19 @@ All four are `null` together when no line in the log carries a usable time (incl
 `GET /api/mcp/usage?include=projects`'s `byProjectWindow` use, so the three never disagree about
 how far back the log goes.
 
+**`relay`** *(release 6.1, additive; `projectRelaySaves()` in `src/routes/memory.js`)* — every save
+of this project in the last `RELAY_WINDOW_DAYS` (7) days, the data the Projects page's relay draws,
+read from the SAME index read as `savesByTool` (journal tails). When the window holds no save, the
+newest save is kept, so the page can still say whom the next agent harness resumes from. `null`
+when nothing could be read.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `windowDays` | number | The window's width in days (7) |
+| `since` | ISO string | The window's start |
+| `partial` | boolean | `true` when a journal was read only from its tail, the index was truncated, or the list hit its cap of 200 saves — the list is then a floor ("at least") |
+| `saves[]` | array | Newest first: `{ at, scope, machine, tool, label, wrongScope }` — `machine` is the raw machine id; `tool` the normalised harness id (or `null`); `wrongScope` is `true` when the save went under ANOTHER name — the Setup check's rule (`saveScopeVerdict` in `src/brain/setup-check.js`: the scope is not the harness's id and is `main` or another harness's id), applied to every save |
+
 **`savesByTool`** *(v3.74.0, `projectSavesByTool()` in `src/routes/memory.js`)* — this project's
 saves, per tool, over the pulse strip's fixed 7-day window (independent of `since`/`limit` above),
 computed by the same `computePulse()` the menu-bar widget's "Saves by tool" strip uses, so the app

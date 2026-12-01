@@ -4672,7 +4672,10 @@ function harnessDrawer(toolId) {
     marker: row ? { kind: row.kind, word: row.word } : undefined,
     line: row && row.reason ? row.reason : (card.reason || ''),
     body,
-    footer: { start: row && row.removable ? [{ kind: 'destructive', label: 'Remove from this computer’s list', asks: true, attrs: { 'data-setup-act': 'remove-tool', 'data-tool': toolId } }] : [] },
+    // Remove only stops this computer's check (nothing is uninstalled, and
+    // Connect brings it back), so it acts at once: a quiet secondary press,
+    // not a destructive outline that would promise a confirm ("…").
+    footer: { end: row && row.removable ? [{ kind: 'secondary', label: 'Remove from this computer’s list', attrs: { 'data-setup-act': 'remove-tool', 'data-tool': toolId } }] : [] },
     returnFocusTo: 'mem-setup-tool-' + toolId,
   });
 }
