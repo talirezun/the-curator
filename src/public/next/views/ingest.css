@@ -110,6 +110,23 @@
    share and shove the other column off. */
 .ing-confirm-col { min-width: 0; }
 
+/* ── THE TWO COLUMNS LINE UP (owner report, 2026-12-01) ───────────────────
+   REPORTED, with screenshots of Domain › Add after an ingest, and measured
+   (scripts/e2e-domain.mjs §1b, before this rule): at 1440 the report's top
+   sat 20 px BELOW the drop field's (the first block on the right carried its
+   own `margin-top`, written for the days it stacked under a strip); stacked
+   at 1100 the report was 640 px in a 659 px cell under a 659 px drop field
+   (`.ing-result`'s own `max-width: 640px`, which grows with the window: 860
+   vs 640 at 1300). The GRID is the layout here: its `gap` spaces the two
+   columns and, stacked, the field from the report, and its track is the
+   width. So inside a column the first block on the right takes no top margin,
+   and a report (live or restored) takes its cell. Layout only: no colour,
+   border or type changes. Measured after: tops equal at 1440, the same left
+   edge and width when stacked at 1100 and 375. */
+.ing-confirm-col-decide > :first-child { margin-top: 0; }
+.ing-confirm-col .ing-result,
+.ing-confirm-col .ing-remote-outcome { max-width: none; }
+
 /* `.ing-confirm-grid-single` — emitted by renderConfirmGrid when nothing is on
    the right — DELIBERATELY HAS NO RULE OF ITS OWN, and that is recorded here
    so the next reader does not hunt for one or add an empty block. `auto-fit`

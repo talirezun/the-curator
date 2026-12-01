@@ -696,6 +696,13 @@ section('7. The gate — cancel spends nothing, and a refusal never opens a dial
 
       ${extractFunction(chatCode, 'compileStillTargetsActive')}
       ${extractFunction(chatCode, 'pushCompileCard')}
+      // 2026-12-01: pushCompileCard places the card in place (no thread
+      // rebuild). The REAL placer; with no DOM (getElementById null) it paints
+      // nothing, which is all this gate suite needs.
+      function isCurrentMount(t) { return t === myMountToken; }
+      function refreshCompileCaption() {}
+      ${extractFunction(chatCode, 'placeCompileCard')}
+      ${extractFunction(chatCode, 'compileCardTopInView')}
       ${extractFunction(chatCode, 'setCompilePrepUi')}
       ${extractFunction(chatCode, 'providerDisplayLabel')}
       ${extractFunction(chatCode, 'buildCompileConfirmCopy')}

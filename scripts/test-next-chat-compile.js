@@ -176,6 +176,25 @@ function extractFunction(src, name) {
 
 // `let _pendingChatScopeRequest = null; // ...` — a single line, extracted
 // (not hand-copied) so a future change to the initializer is picked up.
+// 2026-12-01 (the owner's "blink" report): runCompile now shows a progress
+// card and places its outcome in place. A sandbox that RUNS runCompile gets the
+// REAL helpers it calls; the DOM is absent (getElementById null), the ring and
+// clock are stand-ins, and the clock's interval is a sandbox stand-in so a run
+// a test never settles keeps no timer alive. The behaviour of these helpers is
+// scripts/test-chat-compile-inplace.js's subject.
+function compileLiveHelpers(chatSrc) {
+  return `
+      let compileLiveTimer = null;
+      function setInterval() { return 1; }
+      function clearInterval() {}
+      function refreshCompileCaption() {}
+      function progressRingHtml() { return '<ring>'; }
+      function formatDurationMs() { return '0s'; }
+      ${['compileStillTargetsActive', 'placeCompileCard', 'compileCardTopInView', 'compileLivePhase', 'compileLiveHtml', 'showCompileLive', 'patchCompileLivePhase', 'stopCompileLive']
+        .map((n) => extractFunction(chatSrc, n)).join('\n')}
+  `;
+}
+
 function extractLet(src, name) {
   const re = new RegExp(`(?:^|\\n)let ${name} = [^\\n]*\\n`);
   const m = re.exec(src);
@@ -1046,8 +1065,13 @@ section('6d. The outcome card is gated on CONTEXT, not on mount identity');
   // The render must target the mount that is on screen NOW, not the token
   // captured at click time — otherwise renderThreadOnly's own isCurrentMount
   // check drops the paint and the card sits in state.thread unpainted.
-  ok(/renderThreadOnly\(liveToken\)/.test(gateSrc) && /const liveToken = myMountToken;/.test(gateSrc),
-    'the card is painted with the LIVE mount token, so it appears on the mount the user is actually looking at');
+  // RETIRED (2026-12-01, the owner's "blink" report): the source pin
+  // "the card is painted with the LIVE mount token" read `renderThreadOnly(liveToken)`
+  // in pushCompileCard. The card is now placed IN PLACE by placeCompileCard
+  // (no thread rebuild; scripts/test-chat-compile-inplace.js), which reads the
+  // live `myMountToken` itself. The same property is asserted BEHAVIOURALLY
+  // just below: the sandbox runs the real placeCompileCard and the paint it
+  // falls back to on an empty thread carries the live token (7).
 
   // ── BEHAVIOURAL, now that the gate is a named function ─────────────────
   // The concession quoted above is retired here: the real gate runs against
@@ -1060,8 +1084,13 @@ section('6d. The outcome card is gated on CONTEXT, not on mount identity');
         const painted = [];
         function renderThreadOnly(t) { painted.push(t); }
         function scrollCompileCardIntoView() {}
-        const document = { getElementById: () => null };
+        function refreshCompileCaption() {}
+        function isCurrentMount(t) { return t === myMountToken; }
+        const fakeThread = { querySelectorAll: () => [] };
+        const document = { getElementById: (id) => (id === 'chat-thread' ? fakeThread : null) };
         ${extractFunction(chatCode, 'compileStillTargetsActive')}
+        ${extractFunction(chatCode, 'compileCardTopInView')}
+        ${extractFunction(chatCode, 'placeCompileCard')}
         ${src}
         return { state, pushCompileCard, painted };
       `)();
@@ -1317,6 +1346,7 @@ section('10. Behavioural mutation proof — runCompile()\'s guard+claim (the unt
       // two above are: runCompile calls it for real, and a stub here would
       // let this section pass over a gate that had stopped working.
       ${extractFunction(chatSrc, 'pushCompileCard')}
+      ${compileLiveHelpers(chatSrc)}
 
       // A controllable network stand-in: every call is recorded with its
       // own resolve/reject, so the test decides exactly when (and whether)
@@ -1876,6 +1906,7 @@ async function driveAvailability(fetchImpl) {
     function formatBytesChat(n) { return n + ' B'; }
     function pushCompileCard(html) { pushed.push(html); return true; }
     ${extractFunction(chat, 'updateCompileButtonBusy')}
+    ${compileLiveHelpers(chat)}
     ${extractFunction(chat, 'buildCompileOutcomeHtml')}
     function fetch(url) {
       if (String(url).includes('/api/domains/stats')) return Promise.resolve({ json: () => Promise.resolve({ domains: [] }) });
@@ -1907,6 +1938,7 @@ async function driveAvailability(fetchImpl) {
     function buildCompileOutcomeHtml() { return '<unexpected-done>'; }
     function pushCompileCard(html) { pushed.push(html); return true; }
     ${extractFunction(chat, 'updateCompileButtonBusy')}
+    ${compileLiveHelpers(chat)}
     function fetch() {
       let i = 0;
       return Promise.resolve({ ok: true, status: 200, body: { getReader: () => ({

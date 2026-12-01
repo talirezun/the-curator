@@ -13,7 +13,10 @@
  *     ask, the answer STREAMS, numbered citations, Sources by title, the cost,
  *     Copy, Ask again, the quiet line; focus stays in the composer;
  *   · a source opens in the reader; Esc closes it and focus is not on <body>;
- *   · Save to wiki up to its cost confirm (Cancel: nothing is spent);
+ *   · Save to wiki up to its cost confirm (Cancel: nothing is spent), then a
+ *     confirmed run against the stub: the button answers, a progress card
+ *     (ring, phase, clock) sits in the thread, and the outcome replaces it in
+ *     place with every message node kept (the owner's "blink", 2026-12-01);
  *   · a forced cut-off (MAX_TOKENS), a fallback and a provider error, each
  *     said in Simple;
  *   · search the chats; delete a chat through its confirm;
@@ -313,6 +316,54 @@ try {
   await until('the confirm closed', () => !document.querySelector('.cfd-root'), null, 8000);
   step('Cancel spends nothing and focus is not on <body>', await notBody(), await activeId());
 
+  // ── 3b. ★ Save to wiki RUN: progress, then the outcome with no blink ───────
+  // Owner report (2026-12-01): no progress was visible while saving, and the
+  // app "blinked" when it finished — the outcome card was painted by
+  // rebuilding the whole thread. The model is stubbed (a canned JSON reply
+  // after 2.5 s): no spend. Every message node on screen is marked first; a
+  // MutationObserver counts thread items removed while the run lands.
+  await page.evaluate(() => {
+    document.querySelectorAll('#chat-thread > .chat-msg').forEach((n) => { n.__e2eKeep = true; });
+    window.__e2eRemoved = 0;
+    window.__e2eObs = new MutationObserver((recs) => {
+      for (const r of recs) for (const n of r.removedNodes) if (n.nodeType === 1 && n.classList.contains('chat-msg')) window.__e2eRemoved++;
+    });
+    window.__e2eObs.observe(document.getElementById('chat-thread'), { childList: true });
+  });
+  const keptBefore = await page.evaluate(() => document.querySelectorAll('#chat-thread > .chat-msg').length);
+  await press('#chat-compile-btn');
+  await until('the Save to wiki confirm (run)', () => !!document.querySelector('.cfd-root .cfd-confirm'), null, 20000);
+  await press('.cfd-confirm');
+  const live = await until('the progress card', () => {
+    const c = document.getElementById('chat-compile-live');
+    const b = document.getElementById('chat-compile-btn-label');
+    return c ? { text: c.innerText, ring: !!c.querySelector('.pring-svg'), clock: !!document.getElementById('chat-compile-elapsed'),
+      btn: b ? b.textContent : '', top: c.getBoundingClientRect().top, scroll: document.getElementById('main').scrollTop } : null;
+  }, null, 8000).catch(() => null);
+  step('★ Save to wiki: the pressed control answers at once ("Saving… N%")', !!live && /^Saving… \d+%$/.test(live.btn), live && live.btn);
+  step('★ Save to wiki: a progress card in the thread — the ring, what it is doing, and a clock', !!live && live.ring && live.clock && /^Saving to wiki · .+/.test(live.text), live && live.text);
+  await delay(1300);
+  const ticking = await page.evaluate(() => (document.getElementById('chat-compile-elapsed') || {}).textContent || '');
+  step('…the clock ticks while it runs', /^[1-9]\d*s$|^\d+m/.test(ticking), ticking);
+  await until('the outcome card', () => !document.getElementById('chat-compile-live') && !!document.querySelector('#chat-thread > .chat-compile-card .chat-compile-change-summary'), null, 30000);
+  await delay(300);
+  const landed = await page.evaluate(() => {
+    const cards = document.querySelectorAll('#chat-thread > .chat-compile-card');
+    const card = cards[cards.length - 1];
+    const msgs = [...document.querySelectorAll('#chat-thread > .chat-msg')];
+    window.__e2eObs.disconnect();
+    return { kept: msgs.filter((n) => n.__e2eKeep).length, removed: window.__e2eRemoved, title: card.querySelector('.chat-compile-change-title').textContent,
+      top: card.getBoundingClientRect().top, scroll: document.getElementById('main').scrollTop,
+      btn: document.getElementById('chat-compile-btn-label').textContent };
+  });
+  step('★ the outcome lands with NO thread rebuild: every message node on screen is the same node (no blink)',
+    landed.kept === keptBefore && landed.removed === 0, JSON.stringify({ keptBefore, kept: landed.kept, removed: landed.removed }));
+  step('★ …in the progress card\'s place, with the scroll where it was', !!live && Math.abs(landed.top - live.top) <= 2 && Math.abs(landed.scroll - live.scroll) <= 2,
+    JSON.stringify({ liveTop: live && live.top, top: landed.top, liveScroll: live && live.scroll, scroll: landed.scroll }));
+  step('the outcome names what was written, and the button is Save to wiki again', /^Compiled to wiki: /.test(landed.title) && landed.btn === 'Save to wiki', landed.title + ' / ' + landed.btn);
+  step('focus is not on <body> after the run', await notBody(), await activeId());
+  await shot('simple-save-outcome-dark');
+
   // ── 4. A cut-off, a fallback and a provider error — all said in Simple ────
   await ask('List every machine that used punched cards TRUNCATE');
   step('a cut-off answer says so in Simple', await page.evaluate(() => /This answer was cut off because it reached the response length limit/.test([...document.querySelectorAll('.chat-msg-assistant')].pop().textContent)));
@@ -460,7 +511,10 @@ try {
   }
 
   step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'), readFileSync(stubLog, 'utf8').slice(0, 300));
-  step('every model call was answered by the stub', readFileSync(stubLog, 'utf8').split('\n').filter(Boolean).every((l) => JSON.parse(l).kind === 'chat'));
+  step('every model call was answered by the stub (chat turns and the one Save to wiki run)', (() => {
+    const kinds = readFileSync(stubLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).kind);
+    return kinds.every((k) => k === 'chat' || k === 'compile') && kinds.filter((k) => k === 'compile').length === 1;
+  })());
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
   console.log(serverLog.slice(-2000));

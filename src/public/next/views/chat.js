@@ -554,6 +554,15 @@ const state = {
   compileBusy: false,
   compilePct: 0,
   compileOwner: null,
+  // THE RUN'S PROGRESS CARD (owner report, 2026-12-01: "we don't see the
+  // progress of saving to wiki"). That honest shape the paragraph above asked
+  // for: while a confirmed Save to wiki runs, the thread carries a card where
+  // the outcome will land — the activity ring, the server's own phase words and
+  // an elapsed clock — and the outcome REPLACES that card in place. Null when
+  // nothing runs. `{ convId, domain, phase, startedAt }`; drawn only while the
+  // conversation and domain it was started for are the ones on screen
+  // (compileLiveHtml), like the outcome card itself.
+  compileLive: null,
 
   // THE NO-KEY STATE OF COMPILE (v3.67.0), CARRIED AS READY MARKUP. Both are
   // '' whenever a run is possible or nothing has been asked yet — the resting
@@ -2383,19 +2392,138 @@ function pushCompileCard(html, compileConvId, compileDomain) {
   if (!compileStillTargetsActive(state.activeConversationId, compileConvId, state.activeDomain, compileDomain)) {
     return false;
   }
+  const wasEmpty = state.thread.length === 0;
   state.thread.push({ role: 'compile', html });
-  const liveToken = myMountToken;
-  renderThreadOnly(liveToken);
-  // `querySelectorAll(...)`'s last match, NOT `:last-child` — if
-  // state.sending happens to be true at this exact moment (a message send
-  // racing a compile in the same conversation), renderThreadOnly appends
-  // a trailing "thinking…" bubble AFTER every state.thread item, which
-  // would otherwise BE the last child and defeat a `:last-child` selector.
-  const threadEl = document.getElementById('chat-thread');
-  const cards = threadEl ? threadEl.querySelectorAll('.chat-compile-card') : null;
-  const card = cards && cards.length ? cards[cards.length - 1] : null;
-  if (card) scrollCompileCardIntoView(card);
+  const card = placeCompileCard('<div class="chat-compile-card">' + html + '</div>', wasEmpty);
+  // Scrolled only when its top is not already on screen: the progress card
+  // it replaced was brought into view when the run started, so a reader who
+  // stayed put sees the outcome appear where the progress was, with no jump.
+  if (card && !compileCardTopInView(card)) scrollCompileCardIntoView(card);
   return true;
+}
+
+// ── THE BLINK (owner report, 2026-12-01) ─────────────────────────────────
+// "After the ingest is finished, the app blinks." The cause: the outcome card
+// was painted by `renderThreadOnly`, which replaces `#chat-thread`'s whole
+// innerHTML — every question, every answer (re-parsed Markdown, re-built
+// Sources and foot lines), every listener — to add ONE block at the end, and
+// then scrollCompileCardIntoView moved the column. Every node on screen was
+// destroyed and re-created in one frame: the flash. The card is now put into
+// the thread IN PLACE — it replaces the run's progress card when that is on
+// screen, otherwise it goes after the last thread item (before the streaming
+// bubble and the stopped note, the order renderThreadOnly paints) — and no
+// other node is touched. `state.thread` still carries the card, so the next
+// full paint (a send, a switch) draws it exactly where it is now.
+//
+// An EMPTY thread is the one case painted in full: its DOM is the empty
+// state, not thread items, so there is nothing to keep. Returns the card's
+// element, or null when Chat is not on screen (the card waits in
+// `state.thread`, as it always has).
+function placeCompileCard(cardHtml, wasEmpty) {
+  if (typeof document === 'undefined' || !isCurrentMount(myMountToken)) return null;
+  const el = document.getElementById('chat-thread');
+  if (!el) return null;
+  if (wasEmpty) {
+    renderThreadOnly(myMountToken);
+    const cards = el.querySelectorAll('.chat-compile-card');
+    return cards.length ? cards[cards.length - 1] : null;
+  }
+  const tpl = document.createElement('template');
+  tpl.innerHTML = cardHtml;
+  const node = tpl.content.firstElementChild;
+  if (!node) return null;
+  const live = document.getElementById('chat-compile-live');
+  if (live && live.parentNode === el && node.id !== 'chat-compile-live') {
+    el.replaceChild(node, live);
+  } else {
+    if (live && live.parentNode === el) live.remove();
+    const anchor = [...el.children].find((c) => c.id === 'chat-compile-live'
+      || c.classList.contains('chat-msg-thinking') || c.classList.contains('chat-stopped-note')) || null;
+    el.insertBefore(node, anchor);
+  }
+  refreshCompileCaption();
+  return node;
+}
+
+function compileCardTopInView(card) {
+  const host = document.getElementById('main');
+  if (!host || !card) return true;
+  const h = host.getBoundingClientRect();
+  const c = card.getBoundingClientRect();
+  return c.top >= h.top && c.top <= h.bottom - 48;
+}
+
+/** What the run's progress card says it is doing: the server's own phase
+ *  words, never the bare "Done!" (design principle: results are specific —
+ *  the outcome card says what was written a moment later). */
+function compileLivePhase(message) {
+  const m = typeof message === 'string' ? message.trim() : '';
+  if (!m) return 'Starting…';
+  if (/^done!?$/i.test(m)) return 'Finishing…';
+  return m;
+}
+
+/** The run's progress card, or '' when no run targets what is on screen. The
+ *  ring is ACTIVITY-ONLY (no `value`, no `stages`): the model's call is one
+ *  step with no sub-progress, and an arc advancing on a clock is the
+ *  dishonesty shared/progress-ring.js refuses — the same ring, size and
+ *  clock as a chat turn's wait (preRollRingHtml). */
+function compileLiveHtml() {
+  const run = state.compileLive;
+  if (!run || !compileStillTargetsActive(state.activeConversationId, run.convId, state.activeDomain, run.domain)) return '';
+  const elapsedMs = Math.max(0, Date.now() - (run.startedAt || Date.now()));
+  return (
+    '<div class="chat-compile-card" id="chat-compile-live">' +
+      '<div class="chat-thinking">' +
+        progressRingHtml({
+          stages: null,
+          value: null,
+          size: 32,
+          center: 'none',
+          tone: 'accent',
+          label: 'Saving to wiki',
+          labelHtml: 'Saving to wiki · <span id="chat-compile-phase">' + escapeHtml(compileLivePhase(run.phase)) + '</span>',
+          sublabelHtml: '<span id="chat-compile-elapsed">' + escapeHtml(formatDurationMs(elapsedMs)) + '</span>',
+          className: 'chat-think-ring',
+        }) +
+      '</div>' +
+    '</div>'
+  );
+}
+
+let compileLiveTimer = null;
+
+/** Puts the progress card on screen (in place, never a thread rebuild) and
+ *  brings it into view; afterwards only its words and clock are patched. */
+function showCompileLive() {
+  const html = compileLiveHtml();
+  if (!html) return;
+  if (!document.getElementById('chat-compile-live')) {
+    const card = placeCompileCard(html, state.thread.length === 0);
+    if (card && !compileCardTopInView(card)) scrollCompileCardIntoView(card);
+  }
+  if (compileLiveTimer == null) {
+    compileLiveTimer = setInterval(() => {
+      if (!state.compileLive) { stopCompileLive(); return; }
+      const clock = document.getElementById('chat-compile-elapsed');
+      if (clock) clock.textContent = formatDurationMs(Math.max(0, Date.now() - state.compileLive.startedAt));
+    }, 1000);
+  }
+}
+
+function patchCompileLivePhase() {
+  const el = typeof document !== 'undefined' ? document.getElementById('chat-compile-phase') : null;
+  if (el && state.compileLive) {
+    const want = compileLivePhase(state.compileLive.phase);
+    if (el.textContent !== want) el.textContent = want;
+  }
+}
+
+function stopCompileLive() {
+  if (compileLiveTimer != null) { clearInterval(compileLiveTimer); compileLiveTimer = null; }
+  state.compileLive = null;
+  const live = typeof document !== 'undefined' ? document.getElementById('chat-compile-live') : null;
+  if (live) live.remove();
 }
 
 // ── THE COST GATE ────────────────────────────────────────────────────────
@@ -2880,6 +3008,10 @@ async function runCompile() {
   // replaced by the server's copy on the next boot — the same outcome as
   // before, minus the false negative above).
   const renderCompileOutcome = (html) => {
+    // The run is over: its progress card is left on screen for exactly one
+    // more step — pushCompileCard puts the outcome in its place.
+    if (compileLiveTimer != null) { clearInterval(compileLiveTimer); compileLiveTimer = null; }
+    state.compileLive = null;
     const shown = pushCompileCard(html, compileConvId, compileDomain);
     if (!shown) console.warn('[next/chat] compile finished after the user navigated away — card not shown');
     return shown;
@@ -2905,6 +3037,10 @@ async function runCompile() {
     // exactly the kind of assumption this codebase's history warns against.
     state.compileOwner = owner;
     updateCompileButtonBusy(owner, true, 0);
+    // The pressed control answers at once (its label, "Saving… N%") and the
+    // thread shows the run where its outcome will land.
+    state.compileLive = { convId: compileConvId, domain: compileDomain, phase: '', startedAt: Date.now() };
+    showCompileLive();
 
     const res = await fetch('/api/compile/conversation', {
       method: 'POST',
@@ -2940,6 +3076,10 @@ async function runCompile() {
         try { event = JSON.parse(line.slice(6)); } catch { continue; }
         if (event.type === 'progress' || event.type === 'wait') {
           updateCompileButtonBusy(owner, true, event.pct != null ? event.pct : 50);
+          if (state.compileLive && typeof event.message === 'string') {
+            state.compileLive.phase = event.message;
+            patchCompileLivePhase();
+          }
         } else if (event.type === 'done') {
           final = event;
         } else if (event.type === 'refused') {
@@ -3013,6 +3153,9 @@ async function runCompile() {
     // and the fetch above is never aborted on teardown — which is exactly
     // why onEnter does not need (and must not have) a compileBusy reset.
     updateCompileButtonBusy(owner, false, 0);
+    // A card nothing replaced (the outcome went to a conversation no longer
+    // on screen) does not outlive its run.
+    stopCompileLive();
     focusOffBody('#chat-compile-btn', '#chat-input');
   }
 }
@@ -8268,7 +8411,7 @@ function renderThreadOnly(token, opts) {
         readTableHtml(m.read, i, pro) +
       '</div>'
     );
-  }).join('') + (sendIsOnScreen(token) ? (
+  }).join('') + compileLiveHtml() + (sendIsOnScreen(token) ? (
     // ── THE STREAMING BUBBLE, AND WHY IT IS NOT A THREAD ENTRY ───────────
     // Painted here, from `sendStream`, and never pushed into `state.thread`.
     // See sendStream's declaration: an assistant placeholder in the thread

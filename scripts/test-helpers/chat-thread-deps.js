@@ -55,8 +55,17 @@ export async function chatThreadDeps({ pro = false } = {}) {
     extractConst(CHAT, 'PROVIDER_LABELS') + '\n' +
     LIFTED.map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn { ' + LIFTED.join(', ') + ' };')(esc, formatUsdHonest, M.exampleQuestion, P.answerFootHtml);
+  // 2026-12-01: renderThreadOnly paints a running Save to wiki's progress card
+  // (compileLiveHtml). Lifted REAL, over a state with no run in flight — the
+  // state a thread paint suite renders — so it draws nothing here; its
+  // drawing is scripts/test-chat-compile-inplace.js's subject.
+  const { progressRingHtml } = await import('../../src/public/next/shared/progress-ring.js');
+  const compileLiveHtml = new Function('state', 'progressRingHtml', 'escapeHtml', 'formatDurationMs',
+    ['compileStillTargetsActive', 'compileLivePhase', 'compileLiveHtml'].map((n) => extract(CHAT, n)).join('\n') +
+    '\nreturn compileLiveHtml;')({ compileLive: null }, progressRingHtml, esc, (ms) => Math.round(ms / 1000) + 's');
   const values = {
     isPro: () => pro,
+    compileLiveHtml,
     answerFootHtml: P.answerFootHtml,
     readTableHtml: P.readTableHtml,
     readNoticeHtml: P.readNoticeHtml,

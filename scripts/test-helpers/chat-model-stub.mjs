@@ -12,6 +12,8 @@
 //   · contains "FAIL" → every model answers 500, so the turn fails (a provider
 //     error the view must show in full).
 //   · anything else → a short answer citing three demo pages.
+//   · a Save to wiki (compile) prompt → a canned two-page JSON reply, logged as
+//     kind "compile" (see the branch below).
 // Usage is reported the way Gemini reports it: promptTokenCount 2,000, which
 // INCLUDES cachedContentTokenCount 600, and 120 out. llm.js normalises that to
 // 1,400 in / 600 cached / 120 out, so every answer has a cost to show. (It is a
@@ -53,6 +55,28 @@ globalThis.fetch = async (url, opts) => {
   const ask = userAsk(body);
   const model = (u.match(/models\/([^:]+):/) || [])[1] || '';
   const streaming = u.includes(':streamGenerateContent');
+  // SAVE TO WIKI (compile): a canned two-page JSON reply after a slower wait
+  // (CHAT_STUB_COMPILE_MS, default 2,500 ms), so a browser suite can watch the
+  // run's progress card and then the outcome replace it. The summary's path is
+  // rewritten to the canonical one by compile.js itself.
+  if (/You are compiling a conversation into a persistent knowledge wiki/.test(JSON.stringify(body))) {
+    log({ kind: 'compile', model, streaming });
+    await new Promise((r) => setTimeout(r, Number(process.env.CHAT_STUB_COMPILE_MS || 2500)));
+    const json = JSON.stringify({
+      title: 'How the Analytical Engine read its program',
+      pages: [
+        { path: 'summaries/e2e-compiled-conversation.md', summary: 'A compiled conversation (synthetic).',
+          content: '# How the Analytical Engine read its program\n\nTags: e2e\n\n## Key Takeaways\n- It read its program from punched cards [[analytical-engine]].\n' },
+        { path: 'concepts/program-cards.md', summary: 'Cards that carried a program (synthetic).',
+          content: '# Program cards\n\nTags: e2e\n\n## Key Facts\n- A program could be carried on punched cards.\n' },
+      ],
+    });
+    if (!streaming) {
+      return new Response(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: json }] }, finishReason: 'STOP', index: 0 }], usageMetadata: USAGE }),
+        { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response(frame(json, 'STOP', true), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  }
   log({ kind: 'chat', model, streaming, ask: ask.slice(0, 80) });
   await new Promise((r) => setTimeout(r, Number(process.env.CHAT_STUB_LATENCY_MS || 400)));
   if (/FAIL/.test(ask)) {

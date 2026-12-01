@@ -651,7 +651,8 @@
    would freeze at 1x under `--font-scale`.
 
    Tabular figures so a ticking second does not shift the glyphs beside it. */
-#chat-think-elapsed {
+#chat-think-elapsed,
+#chat-compile-elapsed {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
