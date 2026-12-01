@@ -10751,14 +10751,23 @@ function showSetupReader(which, content, token) {
   // Release 6.1: a reader opened FROM a page drawer (Show the file, a
   // computer) replaces the drawer and the press that opened it; closing it
   // returns focus to the row the drawer belonged to (never body).
+  // A way back to a control that is not on the page (the file reader names its
+  // v4.9.0 card row, gone in 6.1) is no way back.
+  if (content && content.returnFocusTo && typeof document !== 'undefined' && typeof document.getElementById === 'function'
+    && !document.getElementById(content.returnFocusTo)) content = { ...content, returnFocusTo: undefined };
+  let back = null;
   if (content && !content.returnFocusTo && prjDrawerOpen && isCurrentReader(prjDrawerOpen.epoch)) {
-    const back = prjDrawerOpen.kind === 'harness' ? 'mem-setup-tool-' + prjDrawerOpen.key
+    back = prjDrawerOpen.kind === 'harness' ? 'mem-setup-tool-' + prjDrawerOpen.key
       : prjDrawerOpen.kind === 'instructions' ? 'prj-agents-instructions'
         : prjDrawerOpen.kind === 'budget' ? 'prj-kit-budget' : null;
-    if (back) content = { ...content, returnFocusTo: back };
+  } else if (content && !content.returnFocusTo && setupReader && setupReader.back && setupReader.kind === which.kind
+    && setupReader.key === which.key && isCurrentReader(setupReader.epoch)) {
+    // The same page repainted (the file's text arrived): it keeps its way back.
+    back = setupReader.back;
   }
+  if (back) content = { ...content, returnFocusTo: back };
   const epoch = openReader(content, token);
-  setupReader = { ...which, epoch };
+  setupReader = { ...which, epoch, back };
   if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
     const root = document.getElementById('reader-root');
     if (root) bindSetup(root, token);
