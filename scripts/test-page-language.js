@@ -38,6 +38,20 @@
  *       view, the record is the one fold (closed), the quiet line carries the
  *       markdown glyph and the path; the brain identity is data (labels
  *       override; the rail is Home + the three brains + Sync + Settings).
+ *   §10 THE HOSTILE-STRING BATTERY (6.0 fix round, audit F4) — one hostile
+ *       string through EVERY text and attribute input of EVERY new part: it
+ *       must arrive escaped (proved present) and never become markup.
+ *
+ * The 6.0 fix round added, in place: §2 the state ↔ colour binding read
+ * through a small CSS cascade both ways (needs-you is the only amber, amber
+ * is only needs-you; working is neutral; each brain maps to its own accent;
+ * no raw colour literal and no page-type ink outside its type), the flow
+ * pill's ◆ really amber; §5 the protocol-relative href, the real `disabled`,
+ * no information-worded button or link; §6 infoTip's words from the explainer
+ * deck; §7 the icon set as an exact list with meanings; §8 the grid's one
+ * `here` and Resumes rule, flow's "not known", the relay's whole text and its
+ * window, the bars' visible floor, stackBar's purity; §9 the fix beats a
+ * primary in the content, a raw glance counted, a page with no brain.
  */
 
 import { readFileSync } from 'node:fs';
@@ -46,12 +60,14 @@ import { fileURLToPath } from 'node:url';
 import { parse } from './test-helpers/kit-dom.js';
 import { marker, markerShape, MARKER_WORDS, MARKER_SHAPES, STATUS_KINDS } from '../src/public/next/shared/status.js';
 import { tag, count, filterChip, TAG_TYPES } from '../src/public/next/shared/labels.js';
-import { button, iconButton, linkButton, infoTip, costText, BUTTON_KINDS } from '../src/public/next/shared/button.js';
+import { button, iconButton, linkButton, infoTip, costText, tipText, BUTTON_KINDS } from '../src/public/next/shared/button.js';
+import { EXPLAINERS } from '../src/public/next/shared/explainers.js';
 import { icon, iconBody, ICON_NAMES, ICON_MEANS, isIcon } from '../src/public/next/shared/icons.js';
 import { BRAINS, BRAIN_IDS, brainTile, brainKicker, brainRail } from '../src/public/next/shared/brains.js';
-import { healthRing, activityBars, stackBar, relay, stepsRail, readinessGrid, flowDiagram, cellState, VIZ_KINDS, STACK_TONES, STEPS_MAX } from '../src/public/next/shared/viz.js';
-import { pageBands, glanceBand, needsBand, recordBand, quietLine, GLANCE_MAX_FIGURES } from '../src/public/next/shared/bands.js';
+import { healthRing, activityBars, stackBar, relay, stepsRail, readinessGrid, flowDiagram, cellState, singular, VIZ_KINDS, STACK_TONES, STEPS_MAX } from '../src/public/next/shared/viz.js';
+import { pageBands, glanceBand, needsBand, recordBand, quietLine, primaryCount, GLANCE_MAX_FIGURES } from '../src/public/next/shared/bands.js';
 import { row } from '../src/public/next/shared/row.js';
+import { placeKitTip, KIT_TIP_MARGIN } from '../src/public/next/shared/text.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NEXT = path.join(ROOT, 'src', 'public', 'next');
@@ -154,6 +170,120 @@ function amberLeaks(css) {
   for (const k of STATUS_KINDS) ok(NEED_RE.test(marker(k)) === (k === 'needs-you'), 'marker "' + k + '": ' + (k === 'needs-you' ? 'amber' : 'not amber'));
 }
 
+// ── The state ↔ colour binding, read through the cascade, BOTH WAYS ────────
+// A small cascade over the kit v2 sheets: an element is described by its tag,
+// classes and attributes (with its ancestors); every rule whose selector
+// matches it is ranked by specificity, then source order, and the winning
+// value of one property is returned. Rules with a state pseudo-class (:hover,
+// :focus…) never match: they are not the at-rest colour.
+function cssParts(sel) {
+  const tokens = sel.replace(/\s*>\s*/g, ' ').trim().split(/\s+/);
+  return tokens.map((t) => {
+    const pseudo = [...t.matchAll(/::?([a-z-]+)(\([^)]*\))?/g)].map((m) => m[1]);
+    const base = t.replace(/::?[a-z-]+(\([^)]*\))?/g, '');
+    const m = /^([a-zA-Z][a-zA-Z0-9-]*)?((?:\.[\w-]+)*)((?:\[[^\]]+\])*)$/.exec(base);
+    if (!m) return null;
+    return { tag: m[1] || '', cls: (m[2].match(/\.[\w-]+/g) || []).map((c) => c.slice(1)),
+      attrs: (m[3].match(/\[[^\]]+\]/g) || []).map((a) => { const x = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(a); return x ? [x[1], x[2]] : ['?', '?']; }), pseudo };
+  });
+}
+function compoundMatches(c, el) {
+  if (!c) return false;
+  if (c.pseudo.some((p) => !['first-child', 'before', 'after', 'not'].includes(p))) return false;
+  if (c.tag && c.tag !== el.tag) return false;
+  if (!c.cls.every((k) => (el.cls || []).includes(k))) return false;
+  return c.attrs.every(([n, v]) => el.attrs && Object.prototype.hasOwnProperty.call(el.attrs, n) && (v === undefined || el.attrs[n] === v));
+}
+function selMatches(parts, chain) {
+  const el = chain[chain.length - 1];
+  if (!compoundMatches(parts[parts.length - 1], el)) return false;
+  let i = parts.length - 2;
+  for (let j = chain.length - 2; j >= 0 && i >= 0; j--) if (compoundMatches(parts[i], chain[j])) i--;
+  return i < 0;
+}
+const specificity = (parts) => parts.reduce((s, c) => s + (c ? (c.cls.length + c.attrs.length + c.pseudo.filter((p) => p !== 'before' && p !== 'after').length) * 100 + (c.tag ? 1 : 0) : 0), 0);
+/** The winning value of `prop` for the element at the end of `chain`, over `files`. */
+function cascade(files, chain, prop) {
+  let best = null;
+  let order = 0;
+  for (const f of files) {
+    for (const r of rules(stripCss(read(f)))) {
+      order++;
+      const decl = [...r.body.matchAll(/([\w-]+)\s*:\s*([^;]+)/g)].reverse().find((d) => d[1] === prop);
+      if (!decl) continue;
+      for (const one of r.sel.split(',')) {
+        const parts = cssParts(one.trim());
+        if (parts.some((x) => x === null) || /::(before|after)/.test(one)) continue;
+        if (!selMatches(parts, chain)) continue;
+        const sp = specificity(parts);
+        if (!best || sp > best.sp || (sp === best.sp && order >= best.order)) best = { sp, order, value: decl[2].trim(), sel: one.trim(), file: f };
+      }
+    }
+  }
+  return best;
+}
+const tokenOf = (v) => { const m = /^var\((--[a-z0-9-]+)/.exec(String(v || '')); return m ? m[1] : null; };
+{
+  // control: the cascade ranks by specificity, not by order alone.
+  ok(cascade(['shared/viz.css'], [{ tag: 'g', cls: ['kit-flow-pill', 'kit-viz-need'] }, { tag: 'rect', cls: ['kit-viz-need-fill'] }], 'fill') !== null, 'control: the cascade finds a rule');
+  // F6: the ◆ inside a waiting pill is really amber (the generic pill rect rule used to win).
+  const diamond = cascade(['shared/viz.css'], [{ tag: 'g', cls: ['kit-flow-pill', 'kit-viz-need'] }, { tag: 'rect', cls: ['kit-viz-need-fill'] }], 'fill');
+  ok(diamond && tokenOf(diamond.value) === '--st-need', 'flow: the ◆ in a waiting pill paints --st-need (it beats `.kit-flow-pill rect`)', diamond && diamond.sel + ' → ' + diamond.value);
+  const plainPill = cascade(['shared/viz.css'], [{ tag: 'g', cls: ['kit-flow-pill'] }, { tag: 'rect', cls: [] }], 'fill');
+  ok(plainPill && tokenOf(plainPill.value) !== '--st-need', 'flow: a plain pill is not amber');
+  // m1, state → colour: each marker kind wears ITS state token.
+  const WANT = { ready: '--st-done', 'needs-you': '--st-need', working: '--st-work', off: '--st-off', unknown: '--st-off', error: '--st-fail' };
+  for (const k of STATUS_KINDS) {
+    const c = cascade(['shared/marker.css'], [{ tag: 'span', cls: ['kit-mk', 'kit-mk-' + k] }], 'color');
+    ok(c && tokenOf(c.value) === WANT[k], 'marker "' + k + '" is painted ' + WANT[k], c ? c.sel + ' → ' + c.value : 'no rule');
+  }
+  // …and the other way: amber belongs to needs-you ALONE. Every token that
+  // resolves to the amber ink in either theme is found; across the kit v2
+  // sheets, every rule that paints with one names `need` in its selector, and
+  // the marker kinds that are not needs-you never resolve to it.
+  const amberHex = new Set([resolve(dark, '--status-attn'), resolve(light, '--status-attn')].map((x) => x.toLowerCase()));
+  const amberTokens = Object.keys(light).filter((n) => { try { return amberHex.has(String(resolve(dark, n)).toLowerCase()) || amberHex.has(String(resolve(light, n)).toLowerCase()); } catch { return false; } });
+  ok(amberTokens.includes('--st-need') && amberTokens.includes('--status-attn'), 'control: the amber tokens are found by VALUE (' + amberTokens.join(', ') + ')');
+  const amberByValue = (css) => rules(stripCss(css)).filter((r) => [...r.body.matchAll(/var\((--[a-z0-9-]+)/g)].some((m) => amberTokens.includes(m[1])) && !/need/i.test(r.sel)).map((r) => r.sel);
+  for (const f of V2_CSS) ok(amberByValue(read(f)).length === 0, f + ': no rule outside a need selector paints with a token that IS amber', amberByValue(read(f)).join(' | '));
+  for (const k of STATUS_KINDS.filter((x) => x !== 'needs-you')) {
+    const c = cascade(['shared/marker.css'], [{ tag: 'span', cls: ['kit-mk', 'kit-mk-' + k] }], 'color');
+    const tok = c && tokenOf(c.value);
+    ok(tok && !amberHex.has(String(resolve(dark, tok)).toLowerCase()) && !amberHex.has(String(resolve(light, tok)).toLowerCase()), 'marker "' + k + '" is never amber in either theme');
+  }
+  const work = cascade(['shared/marker.css'], [{ tag: 'span', cls: ['kit-mk', 'kit-mk-working'] }], 'color');
+  ok(work && chain(dark, tokenOf(work.value)).includes('--text-2') && chain(light, tokenOf(work.value)).includes('--text-2'), 'working is NEUTRAL in the rule as well as the token (it resolves to --text-2)');
+  // No raw colour in a kit v2 sheet: every colour is a token, so the binding above is the whole story.
+  const RAW = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i;
+  for (const f of V2_CSS) {
+    const raw = rules(stripCss(read(f))).filter((r) => RAW.test(r.body)).map((r) => r.sel);
+    ok(raw.length === 0, f + ': no raw colour literal (every colour is a token)', raw.join(' | '));
+  }
+  ok(RAW.test('fill: #FFB020') && RAW.test('color: rgb(255 0 0)') && !RAW.test('fill: var(--st-need)'), 'control: the raw-colour reader sees a hex and an rgb()');
+  // The page-type inks are DATA colours: --type-X only in a rule about type X.
+  for (const f of V2_CSS) {
+    const stray = [];
+    for (const r of rules(stripCss(read(f)))) for (const m of r.body.matchAll(/var\(--type-(entity|concept|summary)\)/g)) if (!new RegExp('-' + m[1] + '\\b').test(r.sel)) stray.push(r.sel + ' uses --type-' + m[1]);
+    ok(stray.length === 0, f + ': a page-type ink appears only on its own type', stray.join(' | '));
+  }
+  // Each brain maps to ITS OWN accent (the accent's one switch).
+  for (const id of BRAIN_IDS) {
+    const el = [{ tag: 'article', cls: [], attrs: { 'data-brain': id } }];
+    const got = ['--brain', '--brain-tint', '--brain-line'].map((p) => cascade(['shared/bands.css'], el, p));
+    ok(got[0] && got[0].value === 'var(--brain-' + id + ')' && got[1] && got[1].value === 'var(--brain-' + id + '-tint)' && got[2] && got[2].value === 'var(--brain-' + id + '-line)',
+      'data-brain="' + id + '" wears --brain-' + id + ' (accent, tint and line)', got.map((g) => g && g.value).join(', '));
+  }
+  // Words drawn inside a picture measure ≥ 4.5:1 on --surface in BOTH themes (m9: the relay's day labels).
+  for (const cls of ['kit-viz-t-fig', 'kit-viz-t-cap', 'kit-viz-t-name', 'kit-viz-t-tick', 'kit-viz-t-mono', 'kit-viz-need-text']) {
+    const c = cascade(['shared/viz.css'], [{ tag: 'text', cls: [cls] }], 'fill');
+    const tok = c && tokenOf(c.value);
+    for (const [theme, t] of [['dark', dark], ['light', light]]) {
+      const r = tok ? ratio(rgb(resolve(t, tok)), rgb(resolve(t, '--surface'))) : 0;
+      ok(r >= 4.5, theme + ': ' + cls + ' (' + tok + ') measures ' + r.toFixed(2) + ':1 on --surface');
+    }
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 section('§3  THE STATE MARKER — shape + colour + word, closed');
 {
@@ -233,31 +363,83 @@ section('§5  BUTTONS — five kinds, two sizes, the price ON the button');
   ok(ln && ln.getAttribute('rel') === 'noopener noreferrer' && /data-icon="ext"/.test(linkButton({ label: 'GitHub', href: 'https://github.com/', external: true })), 'an external link is a real link with ↗');
   throws(() => linkButton({ label: 'x', href: 'javascript:alert(1)' }), 'an unsafe href THROWS');
   ok(!/btn-primary|btn-secondary/.test(linkButton({ label: 'Open Sync' })), 'a link never wears a button face');
+  // m6: a "relative" href may not leave the app.
+  for (const h of ['//evil.example/x', '/\\evil.example', '/\\/evil.example', 'javascript:alert(1)', 'data:text/html,x', 'vbscript:x', 'evil.example']) {
+    throws(() => linkButton({ label: 'x', href: h }), 'an off-site or script href THROWS: ' + JSON.stringify(h));
+  }
+  for (const h of ['/next/#sync', './guide.html', '../docs/x', '#section', 'https://github.com/']) {
+    ok(parse(linkButton({ label: 'x', href: h })).querySelector('a').getAttribute('href') === h, 'a safe href is kept: ' + JSON.stringify(h));
+  }
+  // m9: disabled is the REAL attribute (a press cannot fire), plus aria-disabled for the face.
+  const dis = parse(button({ kind: 'primary', label: 'Send', disabled: true })).querySelector('button');
+  ok(dis && dis.hasAttribute('disabled') && dis.getAttribute('aria-disabled') === 'true', 'disabled: true sets the real `disabled` attribute (and aria-disabled)');
+  ok(!parse(button({ kind: 'primary', label: 'Send' })).querySelector('button').hasAttribute('disabled'), 'control: an enabled button has no disabled attribute');
+  // m8: a button or link is never an information affordance.
+  for (const w of ['How this works', 'Learn more', 'What is this?', 'About this', 'Why?', 'How it works ›']) {
+    throws(() => linkButton({ label: w }), 'a link labelled "' + w + '" THROWS (information is the ⓘ)');
+    throws(() => button({ kind: 'secondary', label: w }), 'a button labelled "' + w + '" THROWS');
+  }
+  ok(!!linkButton({ label: 'Open the user guide' }) && !!button({ kind: 'secondary', label: 'Show how' }), 'control: an ordinary navigation or action label renders');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§6  THE ⓘ TOGGLETIP — the one information affordance');
 {
-  const html = infoTip({ id: 'tip-a', label: 'About the relay', text: 'Every save. The next harness resumes from the last.', more: { label: 'More' } });
+  const html = infoTip({ id: 'tip-a', key: 'context.memory', more: { label: 'More' } });
   const d = parse(html);
   const btn = d.querySelector('[data-tx-info="tip-a"]');
   const panel = d.querySelector('[id="tip-a"]');
-  ok(btn && btn.getAttribute('aria-expanded') === 'false' && btn.getAttribute('aria-controls') === 'tip-a' && btn.getAttribute('aria-label') === 'About the relay',
-    'the ⓘ is shared/text.js’s one mechanism (data-tx-info, aria-expanded, aria-controls) and is named');
+  ok(btn && btn.getAttribute('aria-expanded') === 'false' && btn.getAttribute('aria-controls') === 'tip-a' && btn.getAttribute('aria-label') === EXPLAINERS['context.memory'].label,
+    'the ⓘ is shared/text.js’s one mechanism (data-tx-info, aria-expanded, aria-controls) and is named by its explainer entry');
+  // m8: the words are the explainer deck's, never free prose.
+  const lead = EXPLAINERS['context.memory'].lead.replace(/\*\*/g, '');
+  ok(panel && panel.querySelector('[data-explainer="context.memory"]') && panel.querySelector('[data-explainer="context.memory"]').textContent === lead,
+    'the toggletip says its explainer entry’s lead, word for word');
+  throws(() => infoTip({ id: 'x', text: 'Free prose, even a cost: $4.' }), 'infoTip with free `text` THROWS (no prose, no cost behind an ⓘ)');
+  throws(() => infoTip({ id: 'x', key: 'context.memory', text: 'x' }), 'infoTip with a key AND text THROWS');
+  throws(() => infoTip({ id: 'x', key: 'context.memory', label: 'Mine' }), 'infoTip with its own label THROWS (the entry names it)');
+  throws(() => infoTip({ id: 'x', key: 'no.such-entry' }), 'infoTip with an unknown key THROWS');
+  throws(() => infoTip({ id: 'x', key: 'toString' }), 'infoTip with a prototype key THROWS');
+  ok(Object.keys(EXPLAINERS).every((k) => !!infoTip({ id: 'tip-' + k.replace(/\./g, '-'), key: k })), 'every explainer entry can be a toggletip (its lead is 1–3 sentences)');
   ok(btn && btn.textContent.trim() === '' && /<svg/.test(html), 'it is a glyph, never a word');
   ok(panel && panel.getAttribute('hidden') !== null && panel.getAttribute('role') === 'group', 'the panel starts closed');
   ok(d.querySelector('.kit-tip') && /\.kit-tip > \[role="group"\]\s*\{[^}]*position:\s*absolute/.test(stripCss(read('shared/button.css'))), 'it floats in a kit-tip anchor (never pushes the page down)');
   ok(d.querySelector('[data-kit-tip-more]') && /More/.test(d.querySelector('[data-kit-tip-more]').textContent), '"More ›" continues in the drawer');
-  throws(() => infoTip({ id: 'x', text: 'One. Two. Three. Four.' }), 'four sentences THROWS (1–3, the rest goes in the drawer)');
-  ok(!!infoTip({ id: 'x', text: 'One. Two. Three.' }), 'three sentences render');
-  throws(() => infoTip({ id: 'x', text: '' }), 'no text THROWS');
-  ok(!parse(infoTip({ id: 'x', text: '<img src=x>' })).querySelector('img'), 'its text is escaped');
+  // m9: the floating toggletip is kept inside the window (placeKitTip, on open and restore).
+  const stand = (left, width, inTip = true) => {
+    const p = { style: { left: '', maxWidth: '' }, parentElement: { classList: { contains: (c) => inTip && c === 'kit-tip' } } };
+    p.getBoundingClientRect = () => ({ left, right: left + width, width });
+    return p;
+  };
+  const nearRight = stand(300, 300);
+  ok(placeKitTip(nearRight, 375) === 300 + 300 - (375 - KIT_TIP_MARGIN) && /calc\(-8px - 233px\)/.test(nearRight.style.left) && nearRight.style.maxWidth === (375 - 2 * KIT_TIP_MARGIN) + 'px',
+    'toggletip: an ⓘ near the right edge at 375 px moves its panel left by exactly the overflow, width capped', JSON.stringify(nearRight.style));
+  const tooWide = stand(20, 500);
+  ok(placeKitTip(tooWide, 375) === 20 - KIT_TIP_MARGIN, 'toggletip: it never moves past the left margin');
+  const fits = stand(40, 300);
+  ok(placeKitTip(fits, 1440) === 0 && fits.style.left === '', 'toggletip: a panel that fits is left where it is');
+  ok(placeKitTip(stand(300, 300, false), 375) === 0, 'toggletip: a panel outside a kit-tip anchor (the header’s, in flow) is never moved');
+  throws(() => tipText('One. Two. Three. Four.'), 'four sentences THROWS (1–3, the rest goes in the drawer)');
+  ok(!!tipText('One. Two. Three.'), 'three sentences render');
+  throws(() => tipText(''), 'no text THROWS');
+  ok(!/<img/.test(tipText('<img src=x>')) && tipText('**Now** is `x`.') === '<b>Now</b> is <code>x</code>.', 'its words are escaped first, then the explainer’s micro-markup');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§7  ICONS — one set, closed');
 {
   ok(ICON_NAMES.length >= 30 && ICON_NAMES.every((n) => typeof ICON_MEANS[n] === 'string'), 'every icon has its meaning (' + ICON_NAMES.length + ' icons)');
+  // m2: THE SET IS CLOSED BY THIS LIST. A new icon is added here, with its
+  // meaning, in the same change — or this check is red.
+  const ICON_SET = {
+    you: 'your brain', team: 'team’s brain', agents: 'agents’ brain', page: 'page', source: 'source', domain: 'domain', project: 'project',
+    harness: 'agent harness', computer: 'computer', handoff: 'save / handoff', repair: 'repair', spark: 'AI suggestion', choice: 'your choice',
+    sync: 'sync', markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock', send: 'send', pull: 'pull',
+    chat: 'chat', home: 'home', gear: 'settings', merge: 'merge', undo: 'undo', link: 'link', info: 'info', chev: 'opens', down: 'expand',
+    more: 'more', x: 'close', plus: 'add', copy: 'copy', ext: 'external', clock: 'time', search: 'search',
+  };
+  ok(JSON.stringify(ICON_NAMES) === JSON.stringify(Object.keys(ICON_SET)), 'the icon set is EXACTLY the listed ' + Object.keys(ICON_SET).length + ' names, in order', ICON_NAMES.join(','));
+  ok(JSON.stringify(ICON_MEANS) === JSON.stringify(ICON_SET), 'and each means exactly what the list says');
   for (const n of ['you', 'team', 'agents', 'page', 'source', 'domain', 'project', 'harness', 'computer', 'handoff', 'repair', 'spark', 'choice', 'sync', 'markdown', 'git', 'person', 'invite', 'key', 'send', 'pull', 'chat', 'home', 'merge', 'undo', 'link', 'info', 'chev', 'more', 'copy', 'ext', 'clock']) {
     ok(isIcon(n), 'the set has "' + n + '" (system.md §5)');
   }
@@ -368,6 +550,62 @@ const GRID = {
   throws(() => flowDiagram({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A', icon: 'rocket' }] }), 'flow: an icon outside the set THROWS');
   throws(() => flowDiagram({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A' }], edges: [{ from: 'a', to: 'b', verb: 'feeds' }] }), 'flow: an edge to an unknown node THROWS');
   throws(() => flowDiagram({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A' }, { id: 'b', col: 1, row: 0, title: 'B' }], edges: [{ from: 'a', to: 'b', verb: 'loves' }] }), 'flow: an unknown verb THROWS');
+  // ── 6.0 fix round pins ──
+  // 1 · ring with no pages: no "0/0 healthy" in the picture.
+  ok(!/0\/0/.test(healthRing({ healthy: 0, free: 0, choice: 0 })) && /No pages yet/.test(altText(healthRing({ healthy: 0, free: 0, choice: 0 }))), 'ring: no pages draws no "0/0 healthy" and says "No pages yet"');
+  // 2 · bars (m4): a floor is marked in the PICTURE and the words.
+  const exact = activityBars({ unit: 'saves', buckets: [{ label: 'Mon', n: 2 }, { label: 'Tue', n: 0 }] });
+  const floor = activityBars({ unit: 'saves', lowerBound: true, buckets: [{ label: 'Mon', n: 2 }, { label: 'Tue', n: 0 }] });
+  const pic = (h) => h.slice(h.indexOf('<svg'), h.indexOf('</svg>'));
+  ok(pic(exact) !== pic(floor) && /kit-bar-floor/.test(floor) && !/kit-bar-floor/.test(exact), 'bars: a floor (lowerBound) is marked in the picture, so it never looks exact');
+  ok((floor.match(/kit-bar-floor/g) || []).length === 2, 'bars: every counted bucket of a floor carries the mark');
+  const ft2 = altText(floor);
+  ok(/Mon: at least 2 saves\./.test(ft2) && /Tue \(newest\): none in what was read\./.test(ft2) && !/at least 0/i.test(ft2), 'bars: per bucket "at least N", a zero bucket "none in what was read", never "at least 0"', ft2);
+  ok(/Mon: 2 saves\./.test(altText(exact)) && /Tue \(newest\): 0 saves\./.test(altText(exact)), 'control: an exact read says exact figures');
+  ok(singular('entries') === 'entry' && singular('saves') === 'save' && singular('pushes') === 'push' && singular('ingests') === 'ingest' && singular('boxes') === 'box',
+    'bars: the singular of a unit ("entries" → "entry", not "entrie")');
+  ok(/1 entry\./.test(altText(activityBars({ unit: 'entries', buckets: [{ label: 'x', n: 1 }] }))), 'bars: "1 entry"');
+  // 3 · stack (m7): a PURE function — the same data, the same markup.
+  const sb = { label: 'L', unit: 'tokens', total: 200000, parts: [{ label: 'Brief', value: 2100, tone: 'brain' }] };
+  ok(stackBar(sb) === stackBar(sb), 'stack: the same data draws byte-identical markup (no module counter)');
+  ok(stackBar(sb) !== stackBar({ ...sb, parts: [{ label: 'Brief', value: 2200, tone: 'brain' }] }), 'control: different data draws different markup');
+  throws(() => stackBar({ unit: 'toString', parts: [{ label: 'x', value: 1, tone: 'done' }] }), 'stack: a prototype key is not a unit');
+  // 4 · relay (m3): the text says everything drawn; the window holds every save.
+  const rlx = relay({ now: NOW, lanes: [{ id: 'mac', name: 'This Mac', sub: 'studio-laptop' }, { id: 'mini', name: 'Studio Mini' }],
+    saves: [{ lane: 'mac', at: NOW - 2 * H, harness: 'CC', harnessName: 'Claude Code' }],
+    ticks: [{ at: NOW - D, label: 'Mon' }, { at: NOW, label: 'today' }], next: { label: 'next session' }, from: NOW - 2 * D });
+  const rxt = altText(rlx);
+  ok(/Lane This Mac \(studio-laptop\): 1 save\./.test(rxt) && /Lane Studio Mini: no save\./.test(rxt), 'relay: each lane is said with its sub line, and a lane with no save is named', rxt);
+  ok(/Time marks: Mon, today\./.test(rxt) && /Next: next session\./.test(rxt), 'relay: the time marks and the "next" label are in the text');
+  throws(() => relay({ now: NOW, from: NOW - D, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - 3 * D, harness: 'CC', harnessName: 'Claude Code' }] }), 'relay: a save older than `from` THROWS (never drawn at a negative x)');
+  const xs = [...relay({ now: NOW, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - 3 * D, harness: 'CC', harnessName: 'C' }, { lane: 'm', at: NOW - D, harness: 'AG', harnessName: 'A', outside: true }] }).matchAll(/ c?x="(-?[\d.]+)"/g)].map((m) => Number(m[1]));
+  ok(xs.length > 0 && xs.every((x) => x >= 0), 'relay: without `from`, nothing is drawn left of the figure');
+  // 6 · grid (F2): one `here`, strict boolean; Resumes only when nothing is off.
+  const g2 = (computers, cell) => () => readinessGrid({ computers, harnesses: [{ id: 'h', name: 'H' }], cells: { h: Object.fromEntries(computers.map((c) => [c.id, cell])) } });
+  const ALL = { connected: 'done', skills: 'done', project: 'done', saved: 'done' };
+  throws(g2([{ id: 'mac', name: 'Mac', here: true }, { id: 'mini', name: 'Mini', here: true }], ALL), 'grid TRUTH: two computers marked `here: true` THROWS (the app runs on one)');
+  throws(g2([{ id: 'mac', name: 'Mac', here: 'true' }], ALL), 'grid TRUTH: `here: "true"` (a string) THROWS');
+  throws(g2([{ id: 'mac', name: 'Mac', here: 'false' }], ALL), 'grid TRUTH: `here: "false"` (a string) THROWS');
+  throws(g2([{ id: 'mac', name: 'Mac', here: 1 }], ALL), 'grid TRUTH: `here: 1` THROWS');
+  throws(g2([{ id: 'mini', name: 'Mini' }], ALL), 'grid TRUTH: `here` left out is ANOTHER computer — the truth rule applies (skills known there THROWS)');
+  ok(!!g2([{ id: 'mac', name: 'Mac', here: true }, { id: 'mini', name: 'Mini' }], { connected: 'unknown', skills: 'unknown', project: 'unknown', saved: 'unknown' })(), 'control: one here, one left out, renders');
+  ok(cellState({ connected: 'off', skills: 'off', project: 'off', saved: 'done' }).kind !== 'ready', 'grid: a save with every check off does NOT read Resumes');
+  ok(cellState({ connected: 'off', skills: 'done', project: 'done', saved: 'done' }).word === 'Not connected', 'grid: an old save after the connection was removed reads "Not connected", never green');
+  ok(cellState({ connected: 'done', skills: 'off', project: 'done', saved: 'done' }).word === 'Not set up' && cellState({ connected: 'done', skills: 'done', project: 'off', saved: 'done' }).kind === 'off', 'grid: a save with skills or instructions off reads "Not set up"');
+  ok(cellState({ connected: 'done', skills: 'unknown', project: 'done', saved: 'done' }).word === 'Resumes', 'control: a save elsewhere with the unknowable check unknown still Resumes');
+  const offHere = text(readinessGrid({ computers: [{ id: 'mac', name: 'Mac', here: true }], harnesses: [{ id: 'h', name: 'H' }], cells: { h: { mac: { connected: 'off', skills: 'done', project: 'done', saved: 'done' } } } }));
+  ok(/Not connected/.test(offHere) && !/Resumes/.test(offHere), 'grid: the rendered cell says "Not connected", not "Resumes"');
+  // 7 · flow (F3): waiting null is NOT KNOWN — drawn and said differently from 0 and from absent.
+  const fw = (waiting) => flowDiagram({ nodes: [{ id: 'd', col: 0, row: 0, title: 'Domain', brain: 'you' }, { id: 't', col: 1, row: 0, title: 'Lab', brain: 'team' }], edges: [{ from: 'd', to: 't', verb: 'feeds', what: 'to send', ...(waiting === 'absent' ? {} : { waiting }) }] });
+  const fNull = fw(null), fZero = fw(0), fAbsent = fw('absent');
+  ok(fNull !== fZero && fZero !== fAbsent && fNull !== fAbsent, 'flow: null, 0 and absent draw three different figures');
+  ok(pic(fNull) !== pic(fZero) && pic(fNull) !== pic(fAbsent), 'flow: not known differs in the PICTURE, not only the words');
+  ok(/kit-flow-edge is-unknown/.test(fNull) && /stroke-dasharray/.test(pic(fNull).split('kit-flow-node')[0]) && !NEED_RE.test(fNull), 'flow: not known is a dashed grey edge, never amber');
+  ok(/How many are to send is not known\./.test(altText(fNull)) && />not known</.test(fNull), 'flow: not known is SAID ("How many are to send is not known.") and the pill reads "not known"', altText(fNull));
+  ok(/Nothing to send\./.test(altText(fZero)) && !/not known/.test(altText(fZero)) && !/Needs you/.test(altText(fZero)), 'flow: 0 is said "Nothing to send."');
+  ok(/Domain feeds Lab\.$/.test(altText(fAbsent)) && !/not known|Nothing|Needs you/.test(altText(fAbsent)), 'flow: absent says only the edge', altText(fAbsent));
+  throws(() => fw(-1), 'flow: a negative waiting THROWS');
+  throws(() => fw('3'), 'flow: a string waiting THROWS');
   // Every glyph a v2 part emits is from the set.
   const emitted = Object.values(all).join('') + fd + button({ kind: 'secondary', label: 'x', paid: { usd: 0.01 } }) + brainRail({}) + quietLine({ path: 'x/' });
   const tagged = [...emitted.matchAll(/data-icon="([^"]*)"/g)].map((m) => m[1]);
@@ -382,7 +620,7 @@ section('§9  THE FIVE BANDS, AND THE BRAINS AS DATA');
   const fix = button({ kind: 'primary', size: 'sm', label: 'Fix it', asks: true });
   const base = {
     brain: 'agents', place: 'Projects', title: 'exhibit-site', sentence: 'Claude Code saved 8 min ago.',
-    info: infoTip({ id: 'pi', text: 'A project.' }),
+    info: infoTip({ id: 'pi', key: 'context.page' }),
     actions: button({ kind: 'secondary', label: 'Connect an agent harness' }),
     glance: glanceBand({ visual: ring, figures: [{ label: 'Saves', value: 6 }] }),
     needs: needsBand({ items: [{ reason: 'Antigravity saved under another name', fix }] }),
@@ -417,6 +655,21 @@ section('§9  THE FIVE BANDS, AND THE BRAINS AS DATA');
   ok(!!pageBands({ ...base, needs: '', actions: button({ kind: 'primary', label: 'Connect' }) }), 'with nothing needing you, the header may hold the one primary');
   throws(() => pageBands({ ...base, needs: '', actions: button({ kind: 'primary', label: 'A' }), content: button({ kind: 'primary', label: 'B' }) }), 'two primaries on one view THROW');
   throws(() => pageBands({ ...base, brain: 'brand' }), 'an unknown brain THROWS');
+  // m5: the fix wins over a primary ANYWHERE outside the needs-you band.
+  let why2 = '';
+  try { pageBands({ ...base, needs: softNeeds, content: button({ kind: 'primary', label: 'Run synthesis' }) }); } catch (e) { why2 = e.message; }
+  ok(/needs-you fix wins the primary/.test(why2), 'with a needs-you item, a primary in the CONTENT THROWS too', why2 || 'no throw');
+  ok(!!pageBands({ ...base, content: button({ kind: 'secondary', label: 'Run synthesis' }) }), 'control: the fix as the one primary, the content secondary, renders');
+  ok(primaryCount("<button class='btn btn-primary'>x</button>") === 1 && primaryCount('<button class="btn btn-primary">x</button>') === 1 && primaryCount('<button class="btn btn-secondary">x</button>') === 0,
+    'a primary is counted whichever quotes its class attribute uses');
+  throws(() => pageBands({ ...base, needs: '', actions: "<button type='button' class='btn btn-primary'>A</button>", content: button({ kind: 'primary', label: 'B' }) }), 'two primaries, one single-quoted, THROW');
+  // m5: a raw glance string is counted like glanceBand's output.
+  throws(() => pageBands({ ...base, glance: '<section class="kit-band-glance">' + ring + ring + '</section>' }), 'a raw glance with two visuals THROWS');
+  throws(() => pageBands({ ...base, glance: '<section class="kit-band-glance">' + ring + [1, 2, 3, 4].map((n) => '<div class="kit-band-cell kit-band-fig"><p>' + n + '</p></div>').join('') + '</section>' }), 'a raw glance with four figures THROWS');
+  throws(() => pageBands({ ...base, glance: '<section class="kit-band-glance"><p>numbers only</p></section>' }), 'a raw glance with no visual THROWS');
+  // m5: Home, Sync and Settings belong to no brain — the five-band page still draws.
+  const home = pageBands({ ...base, brain: undefined, place: 'Sync' });
+  ok(!/data-brain=/.test(home.slice(0, home.indexOf('kit-band-glance'))) && /<p class="kit-op-kicker"><span>Sync<\/span><\/p>/.test(home), 'a page with no brain draws the plain kicker and no data-brain');
   // record + quiet line
   const rec = parse(base.record);
   ok(rec.querySelector('details.cur-fold') && rec.querySelector('details').getAttribute('open') === null, 'record: the one fold (cur-fold), closed');
@@ -436,6 +689,99 @@ section('§9  THE FIVE BANDS, AND THE BRAINS AS DATA');
   throws(() => brainTile('brand'), 'an unknown brain tile THROWS');
   ok(!/logo/i.test(brainRail({})), 'no logo is drawn by the kit (the app keeps its own brain mark)');
   ok(BRAINS.you.places.includes('Ask') && BRAINS.team.places.includes('Start or join') && BRAINS.agents.places.includes('New project'), 'each brain holds what the owner decided (Ask + domains · Shared Brains + Start or join · projects + New project)');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§10  THE HOSTILE-STRING BATTERY — every text and attribute input, every part');
+{
+  // One string that breaks out of an attribute AND opens a tag in text. Each
+  // case must (a) carry it — its escaped form is in the output, so the input
+  // really reached the markup — and (b) never turn it into markup: no <img>
+  // or <b> element, no element with the planted attributes.
+  const P = 'Q"><img data-pwn src=x>\'<b data-pwq>&amp;';
+  const walkAll = (n, out = []) => { for (const c of n.children) { out.push(c); walkAll(c, out); } return out; };
+  const clean = (what, html) => {
+    const d = parse(html);
+    const els = walkAll(d);
+    const injected = els.filter((e) => e.tagName === 'IMG' || e.tagName === 'B' || e.hasAttribute('data-pwn') || e.hasAttribute('data-pwq') || e.hasAttribute('src'));
+    const carried = html.includes('&lt;img data-pwn src=x&gt;');
+    ok(injected.length === 0 && carried, what + ': escaped, never markup', injected.length ? 'INJECTED ' + injected.map((e) => e.tagName).join(',') : carried ? '' : 'the input never reached the markup');
+  };
+  const NOWb = Date.parse('2026-12-01T12:00:00Z');
+  const fig = (o) => ({ showText: true, ...o });
+  const cases = {
+    // labels.js
+    'tag label': () => tag({ label: P }),
+    'count label': () => count(2, { label: P }),
+    'filter chip label': () => filterChip({ id: 'a', label: P }),
+    'filter chip id': () => filterChip({ id: P, label: 'x' }),
+    // button.js
+    'button label': () => button({ kind: 'secondary', label: P }),
+    'button attrs value': () => button({ kind: 'secondary', label: 'x', attrs: { 'data-x': P } }),
+    'AI-paid button label': () => button({ kind: 'primary', label: P, paid: { usd: 0.01 } }),
+    'icon button label': () => iconButton({ icon: 'more', label: P }),
+    'icon button attrs value': () => iconButton({ icon: 'more', label: 'x', attrs: { 'aria-describedby': P } }),
+    'link label (button form)': () => linkButton({ label: P }),
+    'link label (a form)': () => linkButton({ label: P, href: '/x' }),
+    'link href': () => linkButton({ label: 'x', href: '/' + P }),
+    'link attrs value': () => linkButton({ label: 'x', attrs: { 'data-to': P } }),
+    'toggletip More label': () => infoTip({ id: 'h', key: 'context.page', more: { label: P } }),
+    'toggletip More attrs': () => infoTip({ id: 'h', key: 'context.page', more: { label: 'More', attrs: { 'data-x': P } } }),
+    // icons.js
+    'icon accessible name': () => icon('page', { label: P }),
+    // brains.js
+    'kicker place': () => brainKicker('you', P),
+    'kicker brain name override': () => brainKicker('you', 'x', { labels: { name: P } }),
+    'rail label override': () => brainRail({ labels: { team: P } }),
+    // viz.js
+    'ring label': () => healthRing(fig({ label: P, healthy: 1, free: 0, choice: 0 })),
+    'bars label': () => activityBars(fig({ label: P, unit: 'saves', buckets: [{ label: 'x', n: 1 }] })),
+    'bars unit': () => activityBars(fig({ unit: P + 's', buckets: [{ label: 'x', n: 1 }] })),
+    'bars bucket label': () => activityBars(fig({ unit: 'saves', buckets: [{ label: P, n: 1 }] })),
+    'stack label': () => stackBar(fig({ label: P, parts: [{ label: 'x', value: 1, tone: 'done' }] })),
+    'stack part label': () => stackBar(fig({ parts: [{ label: P, value: 1, tone: 'done' }] })),
+    'relay label': () => relay(fig({ label: P, now: NOWb, lanes: [{ id: 'm', name: 'M' }], saves: [] })),
+    'relay lane name': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: P }], saves: [{ lane: 'm', at: NOWb - 6e4, harness: 'CC', harnessName: 'C' }] })),
+    'relay lane sub': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: 'M', sub: P }], saves: [] })),
+    'relay harness name (text alternative)': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOWb - 6e4, harness: 'CC', harnessName: P }] })),
+    'relay note': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOWb - 6e4, harness: 'CC', harnessName: 'C', outside: true, note: P }] })),
+    'relay tick label': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOWb - 6e4, harness: 'CC', harnessName: 'C' }], ticks: [{ at: NOWb, label: P }] })),
+    'relay next label': () => relay(fig({ now: NOWb, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOWb - 6e4, harness: 'CC', harnessName: 'C' }], next: { label: P } })),
+    'steps label (aria-label)': () => stepsRail({ label: P, steps: [{ label: 'x', state: 'todo' }] }),
+    'step label': () => stepsRail({ steps: [{ label: P, state: 'done' }] }),
+    'step sub': () => stepsRail({ steps: [{ label: 'x', state: 'done', sub: P }] }),
+    'grid label (caption)': () => readinessGrid({ label: P, computers: [{ id: 'c', name: 'C', here: true }], harnesses: [{ id: 'h', name: 'H' }], cells: {} }),
+    'grid computer name': () => readinessGrid({ computers: [{ id: 'c', name: P, here: true }], harnesses: [{ id: 'h', name: 'H' }], cells: {} }),
+    'grid harness name': () => readinessGrid({ computers: [{ id: 'c', name: 'C', here: true }], harnesses: [{ id: 'h', name: P }], cells: { h: { c: { connected: 'done', skills: 'done', project: 'done', saved: 'done' } } } }),
+    'flow label': () => flowDiagram(fig({ label: P, nodes: [{ id: 'a', col: 0, row: 0, title: 'A' }] })),
+    'flow node title (picture + text)': () => flowDiagram(fig({ nodes: [{ id: 'a', col: 0, row: 0, title: P, brain: 'you' }] })),
+    'flow node sub': () => flowDiagram(fig({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A', sub: P }] })),
+    'flow edge label': () => flowDiagram(fig({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A' }, { id: 'b', col: 1, row: 0, title: 'B' }], edges: [{ from: 'a', to: 'b', verb: 'feeds', label: P }] })),
+    'flow edge what (waiting)': () => flowDiagram(fig({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A' }, { id: 'b', col: 1, row: 0, title: 'B' }], edges: [{ from: 'a', to: 'b', verb: 'feeds', waiting: 3, what: P }] })),
+    'flow edge what (not known)': () => flowDiagram(fig({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A' }, { id: 'b', col: 1, row: 0, title: 'B' }], edges: [{ from: 'a', to: 'b', verb: 'feeds', waiting: null, what: P }] })),
+    // bands.js
+    'glance figure label': () => glanceBand({ visual: healthRing({ healthy: 1, free: 0, choice: 0 }), figures: [{ label: P, value: 1 }] }),
+    'glance figure value': () => glanceBand({ visual: healthRing({ healthy: 1, free: 0, choice: 0 }), figures: [{ label: 'x', value: P }] }),
+    'glance figure sub': () => glanceBand({ visual: healthRing({ healthy: 1, free: 0, choice: 0 }), figures: [{ label: 'x', value: 1, sub: P }] }),
+    'needs-you reason': () => needsBand({ items: [{ reason: P, fix: button({ kind: 'primary', label: 'Fix' }) }] }),
+    'needs-you detail': () => needsBand({ items: [{ reason: 'x', detail: P, fix: button({ kind: 'primary', label: 'Fix' }) }] }),
+    'record label': () => recordBand({ label: P, bodyHtml: 'x' }),
+    'quiet line path': () => quietLine({ path: P }),
+    'page title': () => pageBands({ brain: 'you', place: 'x', title: P, sentence: 's' }),
+    'page sentence': () => pageBands({ brain: 'you', place: 'x', title: 't', sentence: P }),
+    'page place (brain kicker)': () => pageBands({ brain: 'you', place: P, title: 't', sentence: 's' }),
+    'page place (no brain)': () => pageBands({ place: P, title: 't', sentence: 's' }),
+  };
+  for (const [what, fn] of Object.entries(cases)) {
+    let html = '';
+    try { html = fn(); } catch (e) { ok(false, what + ': rendered', e.message); continue; }
+    clean(what, html);
+  }
+  ok(Object.keys(cases).length >= 50, 'the battery covers ' + Object.keys(cases).length + ' inputs');
+  // control: the detector sees an unescaped one.
+  let caught = false;
+  try { const d = parse('<span>' + P + '</span>'); caught = walkAll(d).some((e) => e.tagName === 'IMG' || e.hasAttribute('data-pwn')); } catch { caught = true; }
+  ok(caught, 'control: an unescaped hostile string IS seen as markup by the detector');
 }
 
 console.log('\n' + '─'.repeat(60));

@@ -26,6 +26,19 @@
  *       "never both" note is gone
  *   §6  SELF-TEST — the scanners are fed broken sources and must flag each
  *
+ * KIT v2 (6.0 fix round, audit m8). shared/button.js infoTip() is the ⓘ
+ * toggletip; its words come ONLY from an explainer entry (`key`), never free
+ * text — infoTip THROWS on `text`, and §2 here holds every infoTip call in
+ * the tree to a literal key (collected with the others, so §4's cross-check
+ * covers it). §1 also refuses an information affordance spelled as a WORD in
+ * hand-written markup — `>How this works<`, `>Learn more<`… as element text
+ * in a string literal — and shared/button.js refuses such a label on a v2
+ * button or link at run time. KNOWN GAP, recorded: the static scan reads
+ * string literals, so a word composed at run time from variables (`'>' + w`)
+ * is not seen; kit v1's explainerWordMark (Settings', Projects' and the
+ * Domain page's "How this works", required by §2 for Settings) is the one
+ * sanctioned word form until those pages move to kit v2 (6.1–6.4).
+ *
  * THE ONE NAMED EXCEPTION. views/ingest.js's `ing-estimate-basis` mark folds
  * the SERVER's own 140–226-word account of how a spend estimate was derived.
  * It is dynamic and it is about money, so it can never be an explainer (an
@@ -166,6 +179,13 @@ function scanMarkup(rel, src) {
     }
   }
   if (/function\s+infoMark\s*\(/.test(c)) problems.push('declares a local infoMark');
+  // An information affordance spelled as a word in hand-written markup
+  // (kit v2's rule: information is the ⓘ). explainer.js/explainers.js hold
+  // the deck itself; shared/text.js owns the mechanism.
+  if (!['shared/explainers.js', 'shared/explainer.js', 'shared/text.js'].includes(rel)) {
+    const w = /['"`][^'"`\n]*>\s*(How (?:this|it) works|Learn more|What is this\??|What’s this\??|About this)\s*(?:<|['"`])/i.exec(c);
+    if (w) problems.push('writes an information word as element text ("' + w[1] + '") — information is the ⓘ (infoTip / explainerMark)');
+  }
   if (/\b(TX_INFO_GLYPH|CHAT_PROJECT_INFO_GLYPH)\b/.test(c)) problems.push('carries a local ⓘ glyph copy');
   if (c.includes(GLYPH_PATH) && !['shared/text.js', 'shared/explainer.js', 'views/ingest.js'].includes(rel)) {
     problems.push('carries the circled-i glyph path');
@@ -231,6 +251,18 @@ function scanPanels(rel, src) {
     }
   }
   for (const m of c.matchAll(/infoKey:\s*('[a-z.-]+')/g)) keys.push(keyOf(m[1]));
+  // Kit v2's toggletip (shared/button.js infoTip): its words are an explainer
+  // entry named by a LITERAL key — never `text`, never a computed key.
+  if (rel !== 'shared/button.js') {
+    for (const k of calls(c, 'infoTip')) {
+      const obj = k.args.trim();
+      if (!obj.startsWith('{')) { problems.push('infoTip with a non-literal argument: ' + obj.slice(0, 40)); continue; }
+      if (propValue(obj, 'text') !== null || propValue(obj, 'label') !== null) problems.push('infoTip with its own words (text/label) — an ⓘ says an explainer entry');
+      const key = keyOf(propValue(obj, 'key'));
+      if (key) keys.push(key);
+      else problems.push('infoTip with a non-literal key: ' + String(propValue(obj, 'key')).slice(0, 40));
+    }
+  }
   // A kit notice's "Why?" (shared/notice.js `why:`), kit v1.
   for (const m of c.matchAll(/\bwhy:\s*('[a-z.-]+')/g)) keys.push(keyOf(m[1]));
   return { problems, keys: keys.filter(Boolean) };
@@ -423,12 +455,25 @@ const badPanels = [
   ['prose settingsBlock ⓘ', "settingsBlock(1, 'a', 'A', lede, body, 'Some prose here.');"],
   ['a computed mark key', "explainerMark('x', someVar);"],
   ['an unbound identifier', "renderViewHeader({ title: 'X', info: HINT, infoHtml: true });"],
+  ['a free-prose infoTip (audit X1)', "const t = infoTip({ id: 'p', text: 'free prose, even a cost: $4' });"],
+  ['an infoTip with a key AND text', "const t = infoTip({ id: 'p', key: 'sync.page', text: 'more prose' });"],
+  ['an infoTip with a computed key', "const t = infoTip({ id: 'p', key: someKey });"],
 ];
 for (const [what, src] of badPanels) ok(scanPanels('views/x.js', src).problems.length > 0, 'flags ' + what);
 ok(scanPanels('views/x.js', "const A = explainerHtml('sync.page');\nrenderViewHeader({ title: 'X', info: A, infoHtml: true });").problems.length === 0,
   'accepts a module const bound to an explainer (negative control)');
 ok(scanMarkup('views/x.js', "import { explainerMark } from '../shared/explainer.js';\nconst m = explainerMark('p', 'sync.page');").length === 0,
   'accepts an explainerMark call (negative control)');
+for (const [what, src] of [
+  ['raw "How this works" link text (audit X2)', "const l = '<button type=\"button\" class=\"kit-link\">How this works</button>';"],
+  ['raw "Learn more" link text', "const l = '<a href=\"/docs\">Learn more<span aria-hidden=\"true\">›</span></a>';"],
+  ['a raw "What is this?" word', "const l = `<span class=\"x\">What is this?</span>`;"],
+]) ok(scanMarkup('views/x.js', src).length > 0, 'flags ' + what);
+ok(scanMarkup('views/x.js', "const W = 'How this works';\nconst m = explainerWordMark('w', 'sync.page', W);").length === 0,
+  'accepts kit v1’s explainerWordMark word (negative control: the sanctioned word form)');
+ok(scanPanels('views/x.js', "const t = infoTip({ id: 'p', key: 'sync.page' });").problems.length === 0 &&
+   scanPanels('views/x.js', "const t = infoTip({ id: 'p', key: 'sync.page' });").keys.includes('sync.page'),
+  'accepts an infoTip with a literal key and collects it (negative control)');
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

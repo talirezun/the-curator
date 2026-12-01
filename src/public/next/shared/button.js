@@ -31,21 +31,38 @@
  *              colour of its own.
  *   asks       true: the button asks before it acts — its label ends in "…".
  *   attrs      data-* / aria-* attributes only (others are dropped).
+ *   disabled   true: the REAL `disabled` attribute (a press cannot fire, the
+ *              browser keeps it out of the tab order) plus aria-disabled for
+ *              the face. A view that needs a focusable-but-inert control
+ *              (v4.7.0's aria-disabled Send…) builds that itself and guards
+ *              the press; the kit never draws a "disabled" that still acts.
+ *
+ *   A button or a link is never an information affordance: a label that
+ *   reads like one ("How this works", "Learn more", "What is this?", "About
+ *   this", "Why?") THROWS — information is the ⓘ (infoTip) only.
  *
  *   iconButton({ icon, label, size?, attrs? })   a quiet square button; the
  *              label is its accessible name (required — an icon alone names
  *              nothing to a screen reader).
  *   linkButton({ label, href?, external?, attrs? }) a LINK: it only navigates
  *              ("Open Sync ›", "GitHub ↗"). With `href` an <a>; without, a
- *              button carrying data-kit-link for the view to route.
- *   infoTip({ id, label, text, more? })   THE ONE INFORMATION AFFORDANCE: an
- *              ⓘ icon button after a title, an eyebrow or a drawer title that
- *              opens a TOGGLETIP of 1–3 sentences (more THROWS), with an
- *              optional "More ›" into the drawer. Never a word, never a panel
- *              that pushes the page down. It is shared/text.js renderInfoMark
- *              — the app's one ⓘ mechanism, wired once in that module (light
- *              dismiss, Escape returns focus) — inside a `kit-tip` anchor that
- *              floats the panel.
+ *              button carrying data-kit-link for the view to route. An href is
+ *              http(s), root-relative ("/x", never "//host" or "/\host"),
+ *              relative ("./x", "../x") or a fragment; anything else THROWS.
+ *   infoTip({ id, key, more? })   THE ONE INFORMATION AFFORDANCE: an ⓘ icon
+ *              button after a title, an eyebrow or a drawer title that opens a
+ *              TOGGLETIP, with an optional "More ›" into the drawer. Never a
+ *              word, never a panel that pushes the page down. Its words are
+ *              NOT free prose: `key` names an entry of shared/explainers.js —
+ *              the same deck every other ⓘ reads — and the toggletip says that
+ *              entry's lead (its name is the entry's label). An unknown key
+ *              THROWS; `text` is refused (THROWS), so no view can put a cost or
+ *              a warning behind an ⓘ (scripts/test-explainer-adoption.js holds
+ *              every infoTip call to a literal key). It is shared/text.js
+ *              renderInfoMark — the app's one ⓘ mechanism, wired once in that
+ *              module (light dismiss, Escape returns focus, the panel kept
+ *              inside the window) — inside a `kit-tip` anchor that floats the
+ *              panel.
  *
  * DOM-free: returns strings.
  */
@@ -53,6 +70,8 @@
 import { icon } from './icons.js';
 import { formatUsdTypical } from './format-usd.js';
 import { renderInfoMark } from './text.js';
+import { EXPLAINERS } from './explainers.js';
+import { inline } from './explainer.js';
 
 export const BUTTON_KINDS = Object.freeze(['primary', 'secondary', 'destructive', 'quiet']);
 export const BUTTON_SIZES = Object.freeze(['md', 'sm']);
@@ -74,6 +93,14 @@ function attrsHtml(attrs) {
   return out;
 }
 const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
+/** Words that make a control an information affordance — the ⓘ's job only. */
+const INFO_WORDS = /^(how (this|it) works|learn more|what is this\??|what's this\??|about this|why\?)$/i;
+export function isInfoWording(label) {
+  return INFO_WORDS.test(String(label || '').replace(/[…›↗\s]+$/u, '').trim());
+}
+function refuseInfoWording(part, label) {
+  if (isInfoWording(label)) throw new Error(part + ': "' + label + '" is an information affordance — information is the ⓘ (infoTip) only');
+}
 const isPrice = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0;
 
 /** The words on a paid button's cost segment, or THROWS. */
@@ -98,6 +125,7 @@ export function button(o) {
   if (BUTTON_SIZES.indexOf(size) === -1) throw new Error('button: unknown size "' + size + '" (md 32 px, sm 28 px)');
   let label = str(opts.label);
   if (!label) throw new Error('button: a label is required');
+  refuseInfoWording('button', label);
   if (opts.asks === true && !/…$/.test(label)) label += '…';
   const paid = opts.paid !== undefined && opts.paid !== null;
   if (paid && kind !== 'primary' && kind !== 'secondary') throw new Error('button: AI-paid is a modifier on primary or secondary only');
@@ -113,7 +141,7 @@ export function button(o) {
   const cls = face + (size === 'sm' ? ' btn-xs' : '') + ' kit-btn' + (paid ? ' kit-btn-paid' : '');
   return '<button type="button" class="btn ' + cls + '"' + id + ' data-kit-btn="' + kind + '" data-kit-size="' + size + '"' +
     (paid ? ' data-kit-cost="' + escapeHtml(cost) + '"' : '') +
-    (opts.disabled === true ? ' aria-disabled="true"' : '') + attrsHtml(opts.attrs) + '>' +
+    (opts.disabled === true ? ' disabled aria-disabled="true"' : '') + attrsHtml(opts.attrs) + '>' +
     (paid
       ? '<span class="kit-btn-label">' + lead + '<span>' + escapeHtml(label) + '</span></span><span class="kit-btn-cost">' + escapeHtml(cost) + '</span>'
       : lead + '<span>' + escapeHtml(label) + '</span>') +
@@ -130,10 +158,12 @@ export function iconButton(o) {
     icon(opts.icon, { size: 16 }) + '</button>';
 }
 
-/** A safe href: relative, root-relative, a fragment, or http(s). */
-function safeHref(h) {
+/** A safe href: http(s), root-relative ("/x" — never protocol-relative
+ *  "//host" nor "/\\host", which browsers treat the same), relative ("./x",
+ *  "../x") or a fragment. */
+export function safeHref(h) {
   const t = str(h);
-  if (/^(https?:\/\/|\/(?!\/)|#|\.{0,2}\/)/i.test(t)) return t;
+  if (/^(https?:\/\/|\/(?![\/\\])|#|\.{1,2}\/)/i.test(t)) return t;
   return null;
 }
 
@@ -141,6 +171,7 @@ export function linkButton(o) {
   const opts = o || {};
   const label = str(opts.label);
   if (!label) throw new Error('linkButton: a label is required');
+  refuseInfoWording('linkButton', label);
   const ext = opts.external === true;
   const tail = ext ? icon('ext', { size: 13 }) : '<span aria-hidden="true">›</span>';
   if (opts.href !== undefined) {
@@ -158,17 +189,29 @@ export function sentenceCount(text) {
 }
 export const TIP_MAX_SENTENCES = 3;
 
+/** A toggletip's words as HTML (escape-first, the explainer's micro-markup),
+ *  or THROWS over TIP_MAX_SENTENCES. */
+export function tipText(text) {
+  const t = str(text);
+  if (!t) throw new Error('infoTip: the entry has no lead to say');
+  const n = sentenceCount(t.replace(/\*\*|`/g, ''));
+  if (n > TIP_MAX_SENTENCES) throw new Error('infoTip: a toggletip says 1–3 sentences (got ' + n + '); the rest goes in the drawer behind "More ›"');
+  return inline(t);
+}
+
 export function infoTip(o) {
   const opts = o || {};
   const id = typeof opts.id === 'string' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(opts.id) ? opts.id : '';
   if (!id) throw new Error('infoTip: a DOM id is required');
-  const text = str(opts.text);
-  if (!text) throw new Error('infoTip: text is required');
-  const n = sentenceCount(text);
-  if (n > TIP_MAX_SENTENCES) throw new Error('infoTip: a toggletip says 1–3 sentences (got ' + n + '); the rest goes in the drawer behind "More ›"');
+  if (opts.text !== undefined || opts.label !== undefined) throw new Error('infoTip: the words come from shared/explainers.js by `key`, never as free text');
+  if (typeof opts.key !== 'string' || !Object.prototype.hasOwnProperty.call(EXPLAINERS, opts.key)) {
+    throw new Error('infoTip: unknown explainer key "' + opts.key + '" (shared/explainers.js)');
+  }
+  const e = EXPLAINERS[opts.key];
+  const body = tipText(e.lead);
   const more = opts.more && typeof opts.more === 'object'
     ? '<button type="button" class="kit-link kit-tip-more" data-kit-tip-more' + attrsHtml(opts.more.attrs) + '>' + escapeHtml(str(opts.more.label) || 'More') + '<span aria-hidden="true">›</span></button>'
     : '';
-  const mark = renderInfoMark(id, str(opts.label) || 'About this', escapeHtml(text) + more, { html: true });
+  const mark = renderInfoMark(id, e.label, '<span class="kit-tip-lead" data-explainer="' + escapeHtml(opts.key) + '">' + body + '</span>' + more, { html: true });
   return '<span class="kit-tip">' + mark.btn + mark.panel + '</span>';
 }

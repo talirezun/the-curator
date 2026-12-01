@@ -10,6 +10,12 @@
 
 .kit-viz { margin: 0; min-width: 0; }
 .kit-viz-svg { display: block; overflow: visible; max-width: 100%; height: auto; }
+/* The two wide pictures are NEVER scaled down: scaling a 720 px relay to a
+   375 px phone shrank its words to about half the app's smallest size. They
+   keep their 1:1 size (the type ramp reaches their words) and scroll inside
+   their own figure instead; the page never scrolls sideways. */
+.kit-viz-relay, .kit-viz-flow { overflow-x: auto; }
+.kit-viz-relay .kit-viz-svg, .kit-viz-flow .kit-viz-svg { max-width: none; }
 .kit-viz-alt.is-shown { margin-top: var(--space-4); font: var(--weight-regular) var(--text-sm)/1.45 var(--font-sans); color: var(--text-2); }
 .kit-viz-alt-title { display: block; font-weight: var(--weight-semibold); color: var(--text); }
 .kit-viz-facts { margin: var(--space-1) 0 0; padding-left: var(--space-8); }
@@ -19,7 +25,7 @@
 .kit-viz-t-cap { fill: var(--text-3); font: var(--weight-medium) var(--text-xs) var(--font-sans); }
 .kit-viz-t-cap.is-latest { fill: var(--text-2); font-weight: var(--weight-semibold); }
 .kit-viz-t-name { fill: var(--text); font: var(--weight-semibold) var(--text-sm) var(--font-sans); }
-.kit-viz-t-tick { fill: var(--text-faint); font: var(--weight-medium) var(--text-2xs) var(--font-mono); }
+.kit-viz-t-tick { fill: var(--text-3); font: var(--weight-medium) var(--text-2xs) var(--font-mono); }
 .kit-viz-t-mono { fill: var(--text-2); font: var(--weight-semibold) var(--text-2xs) var(--font-mono); }
 .kit-viz-t-mono.is-latest { fill: var(--text); }
 .kit-viz-need-text { fill: var(--st-need); }
@@ -37,6 +43,7 @@
 .kit-bar-zero { fill: var(--surface-active); }
 .kit-bar-new { fill: var(--brain, var(--accent)); }
 .kit-bar-unk { stroke: var(--st-off); }
+.kit-bar-floor { stroke: var(--st-off); fill: none; }   /* a floor ("at least"): the dashed cap above a bar */
 
 /* 3 · stack bar — the type triad stays a DATA marker */
 .kit-stack-track { fill: var(--surface-active); }
@@ -140,8 +147,13 @@
 /* 7 · flow — brains as containers, what moves as edges */
 .kit-flow-edge { stroke: var(--border-strong); }
 .kit-flow-edge.kit-viz-need { stroke: var(--st-need); }
+.kit-flow-edge.is-unknown { stroke: var(--st-off); }
 .kit-flow-pill rect { fill: var(--surface); stroke: var(--border); }
+.kit-flow-pill.is-unknown rect { stroke: var(--st-off); }
 .kit-flow-pill.kit-viz-need rect:first-child { stroke: var(--status-attn-border); }
+/* The ◆ inside a waiting pill: more specific than `.kit-flow-pill rect`, so
+   it really is amber (it was drawn in the pill's surface colour). */
+.kit-flow-pill rect.kit-viz-need-fill { fill: var(--st-need); stroke: none; }
 .kit-flow-pill.kit-viz-need text { fill: var(--st-need); }
 .kit-flow-box { fill: var(--surface-raised); stroke: var(--border-strong); }
 .kit-flow-node.is-brain .kit-flow-box { stroke: var(--brain-line, var(--border-strong)); }

@@ -68,7 +68,7 @@ function buttons(theme) {
   return card('Buttons · md 32 in headers · sm 28 in rows',
     '<div class="k2-btns">' + md + '</div><div class="k2-btns">' + sm + '</div>' +
     '<div class="k2-btns">' + linkButton({ label: 'Open Sync' }) + linkButton({ label: 'GitHub', href: 'https://github.com/', external: true }) +
-      '<span class="k2-tiprow">The relay ' + infoTip({ id: 'k2-tip-' + theme, label: 'About the relay', text: 'Every save an agent harness makes on this project, on every computer. The next harness you open reads the newest note at the end of the line.', more: { label: 'More in the drawer' } }) + '</span></div>' +
+      '<span class="k2-tiprow">Now ' + infoTip({ id: 'k2-tip-' + theme, key: 'context.memory', more: { label: 'More in the drawer' } }) + '</span></div>' +
     '<p class="k2-small"><b>primary</b> the one next thing (the needs-you fix wins) · <b>secondary</b> everything else · <b>AI-paid</b> spark + price ON the button · <b>destructive</b> outline → confirm → solid · <b>quiet</b> Cancel/Close only · “…” asks first · <b>link</b> only navigates · ⓘ is a toggletip, never a word</p>', true);
 }
 
@@ -129,7 +129,8 @@ function visuals(theme) {
       cell('1 · Health ring', 'pages fine / free / choice', '<div class="k2-row">' + ring + minis + '</div>') +
       cell('2 · Activity strip', 'rhythm, staleness (a dashed bar = not known)', bars) +
       cell('3 · Stack bar', 'a whole, in parts', '<div data-brain="agents">' + stack + '</div>') +
-      cell('7 · Flow', 'how the brains connect', flowDiagram(FLOW)) +
+      cell('7 · Flow', 'how the brains connect (below: the count could not be read — not known, never 0)', flowDiagram(FLOW) +
+        '<div class="k2-gap">' + flowDiagram({ label: 'When the count cannot be read', nodes: FLOW.nodes.slice(0, 2), edges: [{ ...FLOW.edges[0], waiting: null }] }) + '</div>') +
     '</div>' +
     '<div class="k2-vizgrid k2-vizgrid-2">' +
       cell('4 · Relay', 'handoffs across harnesses × computers', '<div data-brain="agents">' + relay(RELAY) + '</div>') +
@@ -152,7 +153,7 @@ function page(theme) {
   const content = '<div' + tabPanelAttrs(tabId, 'harnesses') + '><div class="kit-demo-card">' + rowsHtml + '</div></div>';
   const bands = pageBands({
     brain: 'agents', place: 'Projects', title: 'exhibit-site',
-    info: infoTip({ id: 'k2-pi-' + theme, label: 'About this project', text: 'A project holds the brief, the latest note and what every agent harness reads at start.' }),
+    info: infoTip({ id: 'k2-pi-' + theme, key: 'context.page' }),
     sentence: 'Claude Code saved 8 minutes ago on this Mac. Antigravity needs one step from you.',
     actions: button({ kind: 'secondary', label: 'Connect an agent harness', icon: 'plus' }),
     more: iconButton({ icon: 'more', label: 'More' }),

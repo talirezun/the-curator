@@ -791,7 +791,36 @@ export function restoreOpenInfoPanels(ids, doc) {
     if (!panel) continue;
     panel.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
+    placeKitTip(panel, d.documentElement ? d.documentElement.clientWidth : 0);
   }
+}
+
+/**
+ * KIT v2's FLOATING TOGGLETIP stays inside the window (phase 6, 6.0 fix
+ * round). shared/button.js infoTip() puts this file's panel in a `kit-tip`
+ * anchor that floats it (shared/button.css: absolute, `left: -8px`, 300 px).
+ * Near the right edge — an ⓘ after a long title at 375 px — that panel ran
+ * off the window. On open (and on restore) it is measured and shifted left
+ * by exactly the overflow, never past the left margin; its width is capped
+ * to the window less both margins. Any other panel (the view header's, in
+ * flow) is left alone. Pure over the element it is given, so a suite can
+ * drive it with a stand-in.
+ * @param {Element} panel  the opened panel
+ * @param {number} vw      the window's width in CSS px (0 = do nothing)
+ * @returns {number} the px it was moved left (0 = it fitted)
+ */
+export const KIT_TIP_MARGIN = 8;
+export function placeKitTip(panel, vw) {
+  const anchor = panel && panel.parentElement;
+  if (!anchor || !anchor.classList || !anchor.classList.contains('kit-tip') || !(vw > 0)) return 0;
+  if (typeof panel.getBoundingClientRect !== 'function' || !panel.style) return 0;
+  panel.style.left = '';
+  panel.style.maxWidth = Math.max(vw - 2 * KIT_TIP_MARGIN, 120) + 'px';
+  const r = panel.getBoundingClientRect();
+  let shift = Math.max(0, r.right - (vw - KIT_TIP_MARGIN));
+  if (r.left - shift < KIT_TIP_MARGIN) shift = Math.max(0, r.left - KIT_TIP_MARGIN);
+  if (shift > 0) panel.style.left = 'calc(-8px - ' + Math.round(shift) + 'px)';
+  return Math.round(shift);
 }
 
 // ── The info affordance's behaviour: ONE delegated listener, installed once ──
@@ -833,6 +862,7 @@ function wireInfoToggles() {
       else panel.removeAttribute('data-tx-entering');
       panel.hidden = !willOpen;
       btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (willOpen) placeKitTip(panel, document.documentElement ? document.documentElement.clientWidth : 0);
       return;
     }
     // Light dismiss: a click anywhere that is not inside an open panel closes

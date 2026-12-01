@@ -88,7 +88,8 @@ export function brainKicker(id, place, o) {
  *   brainRail({ active?, labels?, counts? })
  *   active  'home' | a brain id | 'sync' | 'settings'
  *   labels  { [id]: 'Rail word' } — overrides, because the names are data
- *   counts  { [id]: html } — a count (shared/labels.js count()) on an item
+ *   counts  { [id]: html } — TRUSTED HTML: a count (shared/labels.js
+ *           count()) on an item, composed by the view, never typed text
  */
 export function brainRail(o) {
   const opts = o || {};

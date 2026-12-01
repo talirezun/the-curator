@@ -24,14 +24,24 @@
  *                                        band is not drawn).
  *   recordBand({ label, count?, bodyHtml }) folded, closed, cur-fold.
  *   quietLine({ path, kind?, proHint? })  kind 'markdown' (default) | 'git'.
- *   pageBands({ brain, place, title, info?, sentence, actions?, more?,
+ *                                        `proHint` is TRUSTED HTML (the view's
+ *                                        "More in Pro ›" link, composed from
+ *                                        kit parts — never typed text).
+ *   pageBands({ brain?, place, title, info?, sentence, actions?, more?,
  *               glance?, needs?, tabs?, content?, record?, quiet? })
  *                                        the whole page, on shared/object-page.js.
+ *                                        `brain` is optional: Home, Sync and
+ *                                        Settings belong to no brain, so they
+ *                                        draw the plain kicker (the place) and
+ *                                        no data-brain.
  *
  * PAGE RULES pageBands() enforces (a broken page THROWS in development):
  *   · ONE primary button per view.
  *   · THE NEEDS-YOU FIX WINS THE PRIMARY: with a needs-you item on the page,
- *     the header's actions may hold no primary (it steps down to secondary).
+ *     no primary may sit anywhere OUTSIDE the needs-you band — not in the
+ *     header's actions, not in the content (they step down to secondary).
+ *   · The glance holds exactly ONE visual and ≤ 3 figures, however it was
+ *     composed (a raw string is counted like glanceBand's output).
  *   · The bands come in the order above (object-page.js draws them so).
  *
  * DOM-free: returns strings.
@@ -60,9 +70,14 @@ export function vizCount(html) {
 export function controlCount(html) {
   return (String(html || '').match(/<button\b|<a\b/g) || []).length;
 }
-/** How many primary buttons (the shell's `.btn-primary` face). */
+/** How many primary buttons (the shell's `.btn-primary` face), whichever
+ *  quotes the class attribute uses. */
 export function primaryCount(html) {
-  return (String(html || '').match(/class="[^"]*\bbtn-primary\b/g) || []).length;
+  return (String(html || '').match(/\bclass\s*=\s*(?:"[^"]*\bbtn-primary\b|'[^']*\bbtn-primary\b)/g) || []).length;
+}
+/** How many glance figures a piece of markup holds. */
+export function figureCount(html) {
+  return (String(html || '').match(/class="kit-band-cell kit-band-fig"/g) || []).length;
 }
 
 export function glanceBand(o) {
@@ -123,18 +138,27 @@ export function quietLine(o) {
 
 export function pageBands(o) {
   const opts = o || {};
-  brainOf(opts.brain);
+  const hasBrain = opts.brain !== undefined && opts.brain !== null;
+  if (hasBrain) brainOf(opts.brain);
   const actions = typeof opts.actions === 'string' ? opts.actions : '';
   const needs = typeof opts.needs === 'string' ? opts.needs : '';
+  const glance = typeof opts.glance === 'string' ? opts.glance : '';
+  if (glance) {
+    const v = vizCount(glance);
+    if (v !== 1) throw new Error('pageBands: the glance holds exactly ONE visual component (got ' + v + ')');
+    const f = figureCount(glance);
+    if (f > GLANCE_MAX_FIGURES) throw new Error('pageBands: the glance holds at most ' + GLANCE_MAX_FIGURES + ' figures (got ' + f + ')');
+  }
   const html = objectPage({
-    brain: opts.brain,
-    kickerHtml: brainKicker(opts.brain, opts.place, { labels: opts.labels }),
+    brain: hasBrain ? opts.brain : undefined,
+    kicker: hasBrain ? undefined : opts.place,
+    kickerHtml: hasBrain ? brainKicker(opts.brain, opts.place, { labels: opts.labels }) : '',
     title: opts.title,
     titleInfo: typeof opts.info === 'string' ? opts.info : '',
     statusSentence: opts.sentence,
     primaryAction: actions,
     moreMenu: typeof opts.more === 'string' ? opts.more : '',
-    strip: typeof opts.glance === 'string' ? opts.glance : '',
+    strip: glance,
     needs,
     tabs: opts.tabs,
     body: opts.content,
@@ -142,6 +166,9 @@ export function pageBands(o) {
   });
   if (needs && primaryCount(actions) > 0) {
     throw new Error('pageBands: the needs-you fix wins the primary — the header action steps down to secondary');
+  }
+  if (needs && primaryCount(html) - primaryCount(needs) > 0) {
+    throw new Error('pageBands: the needs-you fix wins the primary — a primary in the content steps down to secondary');
   }
   const p = primaryCount(html);
   if (p > 1) throw new Error('pageBands: one primary per view (got ' + p + ')');

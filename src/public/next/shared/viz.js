@@ -50,6 +50,22 @@ const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
 const isWhole = (n) => Number.isInteger(n) && n >= 0;
 const num = (n) => (Math.round(n * 10) / 10).toString();
 const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : many);
+/** The singular of a plural unit word: "entries" → "entry", "pushes" → "push", "saves" → "save". */
+export function singular(unit) {
+  const u = String(unit);
+  if (/ies$/.test(u)) return u.slice(0, -3) + 'y';
+  if (/(ss|x|z|ch|sh)es$/.test(u)) return u.slice(0, -2);
+  if (/s$/.test(u) && !/ss$/.test(u)) return u.slice(0, -1);
+  return u;
+}
+/** A short, stable id from the input (FNV-1a, 32 bit): the same data always
+ *  draws the same markup, so a repaint is byte-stable. */
+function stableId(prefix, data) {
+  const t = JSON.stringify(data);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return prefix + h.toString(36);
+}
 
 /** The seven, in the order the system names them. */
 export const VIZ_KINDS = Object.freeze(['ring', 'bars', 'stack', 'relay', 'steps', 'grid', 'flow']);
@@ -103,10 +119,11 @@ export function healthRing(o) {
     arcs += ring(cls, ' stroke-dasharray="' + num(dash) + ' ' + num(c - dash) + '" stroke-dashoffset="' + num(-off) + '" transform="rotate(-90 ' + s / 2 + ' ' + s / 2 + ')" data-seg="' + k + '"');
     off += len;
   }
-  const centre = lg
-    ? '<text class="kit-viz-t-fig" x="50%" y="47%" text-anchor="middle">' + fmtCount(opts.healthy) + '/' + fmtCount(total) + '</text>' +
-      '<text class="kit-viz-t-cap" x="50%" y="64%" text-anchor="middle">healthy</text>'
-    : '';
+  const centre = !lg ? ''
+    : total === 0
+      ? '<text class="kit-viz-t-cap" x="50%" y="55%" text-anchor="middle">no pages</text>'
+      : '<text class="kit-viz-t-fig" x="50%" y="47%" text-anchor="middle">' + fmtCount(opts.healthy) + '/' + fmtCount(total) + '</text>' +
+        '<text class="kit-viz-t-cap" x="50%" y="64%" text-anchor="middle">healthy</text>';
   const facts = total === 0 ? ['No pages yet.'] : [
     fmtCount(opts.healthy) + ' of ' + plural(total, 'page', 'pages') + ' healthy.',
     opts.free ? plural(opts.free, 'page', 'pages') + ' can be repaired for free.' : 'Nothing to repair for free.',
@@ -122,7 +139,11 @@ export function healthRing(o) {
  *            dashed bar, said "not known" — never 0).
  *   unit     what is counted, plural ("saves", "ingests", "sends").
  *   lowerBound  true when the record read is a tail (the working-state index
- *            reads the last 16 KB of a journal): the words say "at least".
+ *            reads the last 16 KB of a journal): the words say "at least" for
+ *            every bucket that has any, a bucket with none says "none in what
+ *            was read" (never "at least 0"), and the PICTURE says it too —
+ *            every bar carries a dashed cap above it (`kit-bar-floor`: "could
+ *            be higher"), so a floor never looks like an exact count.
  *   The newest (last) bucket wears the brain accent when it has any.
  */
 export function activityBars(o) {
@@ -140,6 +161,7 @@ export function activityBars(o) {
   const n = b.length;
   const bw = (w - (n - 1) * 2) / n;
   const max = Math.max(1, ...b.map((x) => x.n || 0));
+  const lb = opts.lowerBound === true;
   let o2 = '';
   b.forEach((x, i) => {
     const xx = i * (bw + 2);
@@ -150,14 +172,19 @@ export function activityBars(o) {
     const bh = x.n ? Math.max(3, (x.n / max) * (h - 2)) : 2;
     const cls = !x.n ? 'kit-bar-zero' : i === n - 1 ? 'kit-bar-new' : 'kit-bar';
     o2 += '<rect class="' + cls + '" x="' + num(xx) + '" y="' + num(h - bh) + '" width="' + num(bw) + '" height="' + num(bh) + '" rx="1.5"/>';
+    // A floor: a dashed cap above the bar says "could be higher" in the picture.
+    if (lb) o2 += '<path class="kit-bar-floor" d="M' + num(xx) + ' ' + num(Math.max(h - bh - 3, 0.5)) + ' H' + num(xx + bw) + '" stroke-dasharray="2 1.5" stroke-width="1"/>';
   });
   const known = b.filter((x) => x.n !== null);
   const total = known.reduce((s, x) => s + x.n, 0);
-  const lb = opts.lowerBound === true;
-  const facts = b.map((x, i) => x.label + (i === n - 1 ? ' (newest)' : '') + ': ' +
-    (x.n === null ? 'not known' : (lb ? 'at least ' : '') + plural(x.n, unit.replace(/s$/, ''), unit)) + '.');
-  facts.push((lb ? 'At least ' : 'In all: ') + fmtCount(total) + ' ' + unit + (known.length < n ? ' in the ' + plural(known.length, 'bucket', 'buckets') + ' that are known' : '') + '.');
-  return figure('bars', str(opts.label) || 'Activity', svgOpen(w, h) + o2 + '</svg>', facts, opts);
+  const one = singular(unit);
+  const say = (x) => (x.n === null ? 'not known'
+    : lb ? (x.n === 0 ? 'none in what was read' : 'at least ' + plural(x.n, one, unit))
+    : plural(x.n, one, unit));
+  const facts = b.map((x, i) => x.label + (i === n - 1 ? ' (newest)' : '') + ': ' + say(x) + '.');
+  facts.push((lb ? 'At least ' : 'In all: ') + plural(total, one, unit) + (known.length < n ? ' in the ' + plural(known.length, 'bucket', 'buckets') + ' that are known' : '') + '.' +
+    (lb ? ' Only the newest part of the record was read, so every figure is a floor.' : ''));
+  return figure('bars', str(opts.label) || 'Activity', svgOpen(w, h, lb ? 'is-floor' : '') + o2 + '</svg>', facts, opts);
 }
 
 // ═══ 3 · STACK BAR ═════════════════════════════════════════════════════════
@@ -177,13 +204,12 @@ const UNIT_FMT = {
  *   unit     'pages' | 'tokens' | 'bytes' | 'count' (default) — the ONE
  *            formatter (shared/format.js) says the figures.
  */
-let stackSeq = 0;
 export function stackBar(o) {
   const opts = o || {};
   const parts = Array.isArray(opts.parts) ? opts.parts : [];
   if (!parts.length) throw new Error('stackBar: at least one part');
   const unit = opts.unit === undefined ? 'count' : opts.unit;
-  if (!UNIT_FMT[unit]) throw new Error('stackBar: unknown unit "' + unit + '"');
+  if (typeof unit !== 'string' || !Object.prototype.hasOwnProperty.call(UNIT_FMT, unit)) throw new Error('stackBar: unknown unit "' + unit + '"');
   for (const p of parts) {
     if (!p || !str(p.label)) throw new Error('stackBar: every part needs a label');
     if (STACK_TONES.indexOf(p.tone) === -1) throw new Error('stackBar: unknown tone "' + (p && p.tone) + '" (' + STACK_TONES.join(', ') + ')');
@@ -197,7 +223,9 @@ export function stackBar(o) {
   const h = Number.isFinite(opts.height) ? opts.height : 10;
   let x = 0;
   let bars = '<rect class="kit-stack-track" width="' + w + '" height="' + h + '" rx="' + h / 2 + '"/>';
-  const clip = 'kit-stack-' + (++stackSeq);
+  // The clip's id is DERIVED from the input (never a module counter): the same
+  // data draws the same markup, so a repaint is byte-stable.
+  const clip = stableId('kit-stack-', [str(opts.label), parts.map((p) => [p.label, p.value, p.tone]), hasTotal ? opts.total : null, unit, w, h]);
   bars += '<clipPath id="' + clip + '"><rect width="' + w + '" height="' + h + '" rx="' + h / 2 + '"/></clipPath><g clip-path="url(#' + clip + ')">';
   for (const p of parts) {
     const pw = tot ? (p.value / tot) * w : 0;
@@ -225,8 +253,15 @@ export function stackBar(o) {
  *            that is not part of the chain (e.g. under another scope name):
  *            it sits off the line with an amber ◆ and `note` says why.
  *   next     the dashed "next" node after the latest ("next session").
+ *   from     the left edge of the time line (ms or ISO). Absent = the oldest
+ *            save. A save OLDER than `from` THROWS (it would be drawn off the
+ *            figure, over the lane names): pass only the saves in the window,
+ *            or leave `from` out.
  *   partial  true when only the newest saves were read (a journal tail):
  *            the words say "at least".
+ *   The text alternative says everything drawn: each lane with its sub line
+ *   and how many saves it holds (a lane with none is named), the time marks,
+ *   every save, and the "next" label.
  */
 export function relay(o) {
   const opts = o || {};
@@ -251,6 +286,9 @@ export function relay(o) {
   const chain = list.filter((s) => !s.outside).sort((a, b) => a.at - b.at);
   const latest = chain[chain.length - 1] || null;
   const from = Number.isFinite(ms(opts.from)) ? ms(opts.from) : Math.min(now, ...list.map((s) => s.at));
+  for (const s of list) {
+    if (s.at < from) throw new Error('relay: a save older than `from` would be drawn off the figure — pass only the saves in the window, or leave `from` out');
+  }
   const w = Number.isFinite(opts.width) ? opts.width : 720;
   const L = 132, top = 30, lh = 54, pw = w - L - 110;
   const h = top + lanes.length * lh + 14;
@@ -262,9 +300,13 @@ export function relay(o) {
     g += '<text class="kit-viz-t-name" x="0" y="' + (Y(i) - 2) + '">' + escapeHtml(ln.name) + '</text>';
     if (str(ln.sub)) g += '<text class="kit-viz-t-cap" x="0" y="' + (Y(i) + 14) + '">' + escapeHtml(ln.sub) + '</text>';
   });
+  const tickWords = [];
   for (const t of Array.isArray(opts.ticks) ? opts.ticks : []) {
-    const at = ms(t.at);
-    if (Number.isFinite(at) && str(t.label)) g += '<text class="kit-viz-t-tick" x="' + num(X(at)) + '" y="11" text-anchor="middle">' + escapeHtml(t.label) + '</text>';
+    const at = t ? ms(t.at) : NaN;
+    if (Number.isFinite(at) && at >= from && at <= now && str(t.label)) {
+      g += '<text class="kit-viz-t-tick" x="' + num(X(at)) + '" y="11" text-anchor="middle">' + escapeHtml(t.label) + '</text>';
+      tickWords.push(str(t.label));
+    }
   }
   if (chain.length > 1) {
     let d = '';
@@ -299,6 +341,7 @@ export function relay(o) {
   const laneName = (s) => lanes[s.li].name;
   const when = (s) => fmtAge(s.at, now) || 'at an unreadable time';
   const facts = [];
+  const nextWords = latest && opts.next && str(opts.next.label) ? str(opts.next.label) : '';
   if (latest) facts.push('Latest save: ' + latest.harnessName + ' on ' + laneName(latest) + ', ' + when(latest) + ' — the next agent harness resumes from it.');
   else facts.push('No save in the chain yet — the next agent harness starts fresh.');
   facts.push((opts.partial === true ? 'At least ' : '') + plural(chain.length, 'save', 'saves') + ' in the chain, oldest first:');
@@ -306,6 +349,12 @@ export function relay(o) {
   for (const s of list.filter((x) => x.outside)) {
     facts.push('Needs you: ' + s.harnessName + ' on ' + laneName(s) + ' saved outside the chain, ' + when(s) + (str(s.note) ? ' (' + s.note + ')' : '') + '.');
   }
+  if (nextWords) facts.push('Next: ' + nextWords + '.');
+  lanes.forEach((ln, i) => {
+    const k = list.filter((s) => s.li === i).length;
+    facts.push('Lane ' + str(ln.name) + (str(ln.sub) ? ' (' + str(ln.sub) + ')' : '') + ': ' + (k ? plural(k, 'save', 'saves') : 'no save') + '.');
+  });
+  if (tickWords.length) facts.push('Time marks: ' + tickWords.join(', ') + '.');
   return figure('relay', str(opts.label) || 'Handoffs across computers', svgOpen(w, h, 'kit-relay') + g + '</svg>', facts, opts);
 }
 
@@ -352,11 +401,24 @@ export const GRID_CHECKS = Object.freeze([
 ]);
 export const PIP_STATES = Object.freeze(['done', 'needs-you', 'off', 'unknown']);
 const PIP_WORD = { done: 'done', 'needs-you': 'needs you', off: 'not yet', unknown: 'unknown here' };
-/** A cell's one state, derived from its pips — never passed in. */
+/**
+ * A cell's one state, derived from its pips — never passed in.
+ *   needs you   any pip needs you (it wins).
+ *   Resumes     a save here AND no pip is `off`. A save is the proof only
+ *               while the rest still holds: a harness whose connection (or
+ *               skills, or instructions) was removed after an old save does
+ *               NOT resume — it reads "Not connected" / "Not set up", the
+ *               way v4.9.0's agentKind calls it, never green.
+ *   Unknown     every pip unknown.
+ *   Not yet     otherwise.
+ */
 export function cellState(cell) {
   const v = GRID_CHECKS.map((c) => cell[c.key]);
   if (v.includes('needs-you')) return { kind: 'needs-you', word: 'Needs you' };
-  if (cell.saved === 'done') return { kind: 'ready', word: 'Resumes' };
+  if (cell.saved === 'done') {
+    if (!v.includes('off')) return { kind: 'ready', word: 'Resumes' };
+    return cell.connected === 'off' ? { kind: 'off', word: 'Not connected' } : { kind: 'off', word: 'Not set up' };
+  }
   if (v.every((x) => x === 'unknown')) return { kind: 'unknown', word: 'Unknown' };
   return { kind: 'off', word: 'Not yet' };
 }
@@ -364,7 +426,10 @@ export function cellState(cell) {
  * readinessGrid({ label, computers: [{ id, name, here }], harnesses: [{ id, name }],
  *                 cells: { [harnessId]: { [computerId]: { connected, skills, project, saved } | null } } })
  *   Each pip is 'done' | 'needs-you' | 'off' | 'unknown'.
- *   TRUTH RULE FOR ANOTHER COMPUTER (`here: false`): the app reads setup on
+ *   `here`   true for THIS computer — a strict boolean (true, false or left
+ *            out, which means false); anything else THROWS, and so does a
+ *            second computer with `here: true` (the app runs on one).
+ *   TRUTH RULE FOR ANOTHER COMPUTER (`here` not true): the app reads setup on
  *   THIS computer only (v4.9.0, B2 deferred); about another computer it knows
  *   only what a save proves. So there `skills` must be 'unknown', and
  *   `connected` may be 'done' only when a save from there exists (`saved`
@@ -379,9 +444,13 @@ export function readinessGrid(o) {
   if (!comps.length || !hs.length) throw new Error('readinessGrid: at least one computer and one harness');
   const cells = opts.cells || {};
   const label = str(opts.label) || 'Agent harnesses on each computer';
+  for (const c of comps) {
+    if (c && c.here !== undefined && typeof c.here !== 'boolean') throw new Error('readinessGrid: `here` is true or false (got ' + JSON.stringify(c.here) + ')');
+  }
+  if (comps.filter((c) => c && c.here === true).length > 1) throw new Error('readinessGrid: at most ONE computer is this computer (`here: true`)');
   const head = '<tr><th scope="col"><span class="visually-hidden">Agent harness</span></th>' + comps.map((c) => {
     if (!c || !str(c.id) || !str(c.name)) throw new Error('readinessGrid: every computer needs an id and a name');
-    return '<th scope="col" class="kit-grid-comp">' + icon('computer', { size: 14 }) + escapeHtml(c.name) + (c.here ? '<span class="visually-hidden"> (this computer)</span>' : '') + '</th>';
+    return '<th scope="col" class="kit-grid-comp">' + icon('computer', { size: 14 }) + escapeHtml(c.name) + (c.here === true ? '<span class="visually-hidden"> (this computer)</span>' : '') + '</th>';
   }).join('') + '</tr>';
   const body = hs.map((h) => {
     if (!h || !str(h.id) || !str(h.name)) throw new Error('readinessGrid: every harness needs an id and a name');
@@ -391,7 +460,7 @@ export function readinessGrid(o) {
       for (const ck of GRID_CHECKS) {
         if (PIP_STATES.indexOf(cell[ck.key]) === -1) throw new Error('readinessGrid: "' + ck.key + '" is ' + PIP_STATES.join(' | ') + ' (got ' + cell[ck.key] + ')');
       }
-      if (!c.here) {
+      if (c.here !== true) {
         if (cell.skills !== 'unknown') throw new Error('readinessGrid: on another computer "skills" cannot be known (only this computer is read; B2 deferred)');
         // Any save from there proves it was connected; only a save under the
         // harness's OWN name proves it knows this project.
@@ -429,9 +498,17 @@ export const FLOW_VERBS = Object.freeze(['feeds', 'reads', 'is read by', 'sends 
  *               and tile, the one place a brain colour frames content).
  *   node.icon   otherwise, an icon from the set names its kind.
  *   col, row    a grid position (row may be fractional to centre a node).
- *   edge.waiting  a whole number > 0 of things waiting ON YOU along this
- *               edge: the edge and its count turn amber ("◆ 23 to send");
- *               0 or absent leaves it neutral.
+ *   edge.waiting  how many things wait ON YOU along this edge — three
+ *               states, each drawn and said differently:
+ *                 > 0     the edge and its count turn amber ("◆ 23 to send");
+ *                         said "Needs you: 23 to send."
+ *                 0       counted, none: a neutral pill "nothing to send";
+ *                         said "Nothing to send."
+ *                 null    NOT KNOWN (the count could not be read): a DASHED
+ *                         grey edge and a dashed pill "not known"; said "How
+ *                         many are to send is not known." — never 0, never fine.
+ *                 absent  the edge carries no count (e.g. "is read by").
+ *               `what` names the things ("to send"; default "waiting").
  */
 export function flowDiagram(o) {
   const opts = o || {};
@@ -456,20 +533,33 @@ export function flowDiagram(o) {
     const a = N.get(e && e.from), b = N.get(e && e.to);
     if (!a || !b) throw new Error('flowDiagram: an edge between unknown nodes');
     if (FLOW_VERBS.indexOf(e.verb) === -1) throw new Error('flowDiagram: unknown verb "' + e.verb + '" (' + FLOW_VERBS.join(', ') + ')');
-    if (e.waiting !== undefined && !isWhole(e.waiting)) throw new Error('flowDiagram: `waiting` is a whole number ≥ 0');
+    if (e.waiting !== undefined && e.waiting !== null && !isWhole(e.waiting)) throw new Error('flowDiagram: `waiting` is a whole number ≥ 0, or null when it is not known');
+    const what = str(e.what) || 'waiting';
     const need = e.waiting > 0;
+    const unknown = e.waiting === null;
+    const none = e.waiting === 0;
     const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
-    const cls = 'kit-flow-edge' + (need ? ' kit-viz-need' : '');
-    paths += '<path class="' + cls + '" d="M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + (x2 - 4) + ' ' + y2 + '" fill="none" stroke-width="' + (need ? 2 : 1.6) + '"/>' +
+    const cls = 'kit-flow-edge' + (need ? ' kit-viz-need' : unknown ? ' is-unknown' : '');
+    const dash = unknown ? ' stroke-dasharray="4 4"' : '';
+    paths += '<path class="' + cls + '" d="M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + (x2 - 4) + ' ' + y2 + '" fill="none" stroke-width="' + (need ? 2 : 1.6) + '"' + dash + '/>' +
       '<path class="' + cls + '" d="M' + (x2 - 9) + ' ' + (y2 - 4.5) + ' l5 4.5 -5 4.5" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
-    const words = need ? fmtCount(e.waiting) + ' ' + (str(e.what) || 'waiting') : str(e.label);
+    const words = need ? fmtCount(e.waiting) + ' ' + what
+      : unknown ? 'not known'
+      : none ? 'nothing ' + what
+      : str(e.label);
     if (words) {
       const pw = words.length * 6.6 + (need ? 30 : 18), px = mx - pw / 2, py = (y1 + y2) / 2 - 11;
-      pills += '<g class="kit-flow-pill' + (need ? ' kit-viz-need' : '') + '"><rect x="' + num(px) + '" y="' + num(py) + '" width="' + num(pw) + '" height="22" rx="11"/>' +
+      pills += '<g class="kit-flow-pill' + (need ? ' kit-viz-need' : unknown ? ' is-unknown' : '') + '"' + (unknown ? ' data-waiting="unknown"' : none ? ' data-waiting="0"' : '') + '>' +
+        '<rect x="' + num(px) + '" y="' + num(py) + '" width="' + num(pw) + '" height="22" rx="11"' + (unknown ? ' stroke-dasharray="3 3"' : '') + '/>' +
         (need ? '<rect class="kit-viz-need-fill" x="' + num(px + 11) + '" y="' + num(py + 8) + '" width="6" height="6" transform="rotate(45 ' + num(px + 14) + ' ' + num(py + 11) + ')"/>' : '') +
         '<text class="kit-viz-t-cap" x="' + num(px + (need ? 22 : 9)) + '" y="' + num(py + 15) + '">' + escapeHtml(words) + '</text></g>';
     }
-    facts.push(a.title + ' ' + e.verb + ' ' + b.title + '.' + (need ? ' Needs you: ' + fmtCount(e.waiting) + ' ' + (str(e.what) || 'waiting') + '.' : str(e.label) ? ' ' + str(e.label) + '.' : ''));
+    const why = str(e.label) ? ' ' + str(e.label) + '.' : '';
+    facts.push(a.title + ' ' + e.verb + ' ' + b.title + '.' +
+      (need ? ' Needs you: ' + fmtCount(e.waiting) + ' ' + what + '.'
+        : unknown ? ' How many are ' + what + ' is not known.' + why
+        : none ? ' Nothing ' + what + '.' + why
+        : why));
   }
   let boxes = '';
   for (const n of N.values()) {

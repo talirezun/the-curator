@@ -388,6 +388,73 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
     const foreign = classes.filter((c) => !c.startsWith('kit-') && !/^is-/.test(c) && !/^\d/.test(c));   // `is-` = a state (listbox's convention)
     ok(foreign.length === 0, 'shared/' + f + ' styles only `kit-` classes (and `is-` states)', foreign.join(','));
   }
+  // SELECTOR OWNERSHIP (6.0 fix round, audit F5). Reading `.class` tokens
+  // alone could not see `:root { --accent: … }`, `button { … }`, or
+  // `.kit-row, .kit-brain-tile { … }` in a kit v2 sheet — each restyles the
+  // shipped app. So every rule's WHOLE selector is read: each selector in the
+  // list must hold, in at least one compound, a class of a prefix THIS sheet
+  // owns. The only exceptions are named: bands.css's three `[data-brain]`
+  // rules (the accent's one switch, which set custom properties only).
+  const OWNS = {
+    'status.css': ['kit-chip'], 'notice.css': ['kit-notice'], 'row.css': ['kit-row'], 'tabs.css': ['kit-tab', 'kit-tabs', 'kit-seg'],
+    'table.css': ['kit-table', 'kit-th', 'kit-tr', 'kit-td', 'kit-num', 'kit-wide'], 'object-page.css': ['kit-op'], 'checklist.css': ['kit-cl'],
+    'marker.css': ['kit-mk', 'kit-tag', 'kit-count', 'kit-filter', 'kit-ic'], 'button.css': ['kit-btn', 'kit-link', 'kit-tip'],
+    'viz.css': ['kit-viz', 'kit-ring', 'kit-bar', 'kit-stack', 'kit-relay', 'kit-steps', 'kit-grid', 'kit-pip', 'kit-flow'],
+    'bands.css': ['kit-brain', 'kit-band', 'kit-rail'],
+  };
+  const BRAIN_SWITCH = new Set(['[data-brain="you"]', '[data-brain="team"]', '[data-brain="agents"]']);
+  const cssRules = (css) => {
+    const out = [];
+    const re = /([^{}]+)\{([^{}]*)\}/g;
+    let m;
+    while ((m = re.exec(css)) !== null) {
+      const sel = m[1].replace(/@media[^{]*$/, '').trim();
+      if (sel && !sel.startsWith('@')) out.push({ sel, body: m[2] });
+    }
+    return out;
+  };
+  const owned = (cls, prefixes) => prefixes.some((p) => cls === p || cls.startsWith(p + '-'));
+  const strayRules = (f, css) => {
+    const bad = [];
+    for (const r of cssRules(stripCss(css))) {
+      for (const one of r.sel.split(',').map((x) => x.trim())) {
+        if (f === 'bands.css' && BRAIN_SWITCH.has(one) && /^\s*(--brain[a-z-]*\s*:[^;]+;\s*)+$/.test(r.body)) continue;
+        // Strip :not(…) and other pseudo arguments, then read the compounds' classes.
+        const classes = [...one.replace(/\([^()]*\)/g, '').matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1]);
+        if (!classes.some((c) => owned(c, OWNS[f]))) bad.push(one);
+      }
+    }
+    return bad;
+  };
+  ok(KIT_CSS.every((f) => Array.isArray(OWNS[f])), 'every kit sheet names the prefixes it owns');
+  for (const f of KIT_CSS) {
+    const bad = strayRules(f, read('shared/' + f));
+    ok(bad.length === 0, 'shared/' + f + ': every selector holds a class it owns (no :root, no element-only, no other sheet’s class alone)', bad.join(' | '));
+  }
+  ok(strayRules('bands.css', ':root { --accent: #f00; }').length === 1 && strayRules('viz.css', 'button { letter-spacing: 1px; }').length === 1
+     && strayRules('bands.css', '.kit-row, .kit-brain-tile { color: red; }').length === 1 && strayRules('viz.css', '.btn { color: red; }').length === 1
+     && strayRules('bands.css', '[data-brain="you"] { color: red; }').length === 1 && strayRules('viz.css', '.kit-grid th .kit-ic { color: red; }').length === 0,
+    'control: the selector reader refuses :root, an element, another sheet’s class and a [data-brain] rule that styles; it passes an owned compound');
+  // A v1 sheet that reads a kit v2 token ALWAYS falls back to the v1 one, so
+  // a shipped page (no data-brain) keeps its look: tabs.css's active line.
+  for (const f of ['status.css', 'notice.css', 'row.css', 'tabs.css', 'table.css', 'object-page.css', 'checklist.css']) {
+    const uses = [...stripCss(read('shared/' + f)).matchAll(/var\(\s*(--(?:brain|st-)[a-z-]*)\s*(,[^)]*)?\)/g)];
+    ok(uses.every((u) => u[2] && /var\(--[a-z]/.test(u[2])), 'shared/' + f + ': every kit v2 token it reads falls back to a v1 token', uses.map((u) => u[0]).join(' '));
+  }
+  ok(/background:\s*var\(--brain,\s*var\(--accent\)\)/.test(stripCss(read('shared/tabs.css'))), 'tabs.css: the active tab line is the brain accent, falling back to --accent on every shipped page');
+  // V1 GOLDENS: objectPage / row / statusChip, rendered from the v4.9.0 modules
+  // (d7374dc) and stored verbatim in scripts/fixtures/kit-v1/goldens.json —
+  // the doc's "byte-identical to v1 without the v2 fields" is what this proves.
+  const GOLD = JSON.parse(readFileSync(path.join(ROOT, 'scripts', 'fixtures', 'kit-v1', 'goldens.json'), 'utf8'));
+  const now = {
+    op: objectPage({ identityDot: 'cur-sb-dot-3', kicker: 'Work · project', title: 'my-<app>', statusSentence: 'Saved 2 min ago.', statusMark: '<span class="m">·</span>', primaryAction: '<button type="button" class="btn btn-primary">Connect</button>', moreMenu: '<button type="button">···</button>', strip: '<div class="s">strip</div>', tabs: '<div class="t">tabs</div>', body: '<div class="b">body</div>' }),
+    op2: objectPage({ title: 'Plain' }),
+    row: row({ id: 'r1', title: 'Claude <Code>', meta: 'saved 2 min ago', dot: 'cur-sb-dot-2', status: statusChip('ready'), action: { label: 'Open', attrs: { 'data-x': '1' } }, opens: true, href: '/next/#projects', wrap: true, targetId: 't1' }),
+    row2: row({ title: 'x' }),
+    chips: ['ready', 'needs-you', 'working', 'off', 'unknown', 'error'].map((k) => statusChip(k)).join(''),
+  };
+  for (const k of Object.keys(GOLD)) ok(now[k] === GOLD[k], 'v1 golden "' + k + '": byte-identical to v4.9.0', now[k]);
+  ok(Object.keys(GOLD).length === 5, 'control: five v1 goldens are held');
   const walk = (dir, rel = '') => readdirSync(path.join(NEXT, dir), { withFileTypes: true })
     .flatMap((e) => e.isDirectory() ? walk(path.join(dir, e.name), path.join(rel, e.name)) : e.name.endsWith('.css') ? [path.join(rel, e.name)] : []);
   const others = walk('.').filter((r) => !KIT_CSS.includes(path.basename(r)) || !r.startsWith('shared'));

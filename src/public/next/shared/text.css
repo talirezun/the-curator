@@ -416,11 +416,24 @@
    exist here: renderViewHeader has no parameter that renders prose in the
    header body, and `.tx-vh-panel` below is `hidden` on first paint.
 
-   THE PANEL IS IN FLOW, NOT FLOATING. A floating popover would need
-   positioning against a shell that already has a fixed rail, a scrolling
-   `.main` and a reader overlay; and the native `popover` attribute's
-   no-support fallback is an always-visible div — the exact defect this
-   removes, restored silently. In flow fails in the safe direction.
+   THIS HEADER'S PANEL IS IN FLOW, NOT FLOATING. A floating popover would
+   need positioning against a shell that already has a fixed rail, a
+   scrolling `.main` and a reader overlay; and the native `popover`
+   attribute's no-support fallback is an always-visible div — the exact
+   defect this removes, restored silently. In flow fails in the safe
+   direction.
+
+   KIT v2 IS THE ONE EXCEPTION, by owner decision (P6 round 1 D3, kept in
+   round 2: "ⓘ as a toggletip"): shared/button.js infoTip() wraps the SAME
+   mark and panel in a `kit-tip` anchor that floats it (shared/button.css,
+   `position: absolute`, no `popover` attribute — so with no CSS it is still
+   the hidden-then-shown div below, never an always-visible one). It is kept
+   inside the window by placeKitTip() in shared/text.js (measured on open and
+   on restore, shifted left by the overflow, width capped). An ancestor with
+   `overflow: hidden` can still clip it, so a toggletip goes only where kit
+   v2 puts one — after a page title, an eyebrow or a drawer title — never
+   inside the glance or needs-you bands (their text fields are escaped text
+   and their fix is a button, so no kit part can put one there).
 
    CONTRAST, and the icon is the only new colour decision here: the glyph
    strokes --text-2, an ICON and therefore non-text (WCAG 1.4.11 floor 3:1),
