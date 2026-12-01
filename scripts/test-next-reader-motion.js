@@ -152,6 +152,16 @@ function makeDom() {
         add: (c) => { log.push({ op: 'class-add', el, c }); el._classes.add(c); },
         remove: (c) => { log.push({ op: 'class-remove', el, c }); el._classes.delete(c); },
         contains: (c) => el._classes.has(c),
+        // Release 6.1: renderReader toggles the drawer's panel class on a
+        // patch. A real toggle that changes nothing is a no-op, so it logs
+        // only a real change (a patch that adds no class still logs none).
+        toggle: (c, force) => {
+          const want = force === undefined ? !el._classes.has(c) : !!force;
+          if (want === el._classes.has(c)) return want;
+          log.push({ op: want ? 'class-add' : 'class-remove', el, c });
+          if (want) el._classes.add(c); else el._classes.delete(c);
+          return want;
+        },
       },
       setAttribute: (k, v) => { log.push({ op: 'setAttr', el, k, v }); el._attrs.set(k, v); },
       removeAttribute: (k) => { log.push({ op: 'removeAttr', el, k }); el._attrs.delete(k); },

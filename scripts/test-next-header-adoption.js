@@ -377,8 +377,11 @@ section('§4  THE TWO NEW ADOPTIONS, AT NAMED SITES');
   // explainer marked "you are here", rendered as HTML by the explainer kit.
   {
     const pg = readFileSync(join(HERE, '..', 'src', 'public', 'next', 'views', 'projects', 'page.js'), 'utf8');
+    // Release 6.1: the object page is drawn through kit v2's five bands
+    // (shared/bands.js pageBands → object-page.js) and its ONE mark is kit
+    // v2's ⓘ toggletip (infoTip) on the same context.page explainer.
     ok('memory.js centre: the object page, with the page explainer behind its one mark',
-      /objectPage\(\{/.test(pg) && /explainerMark\('prj-page-info', 'context\.page', \{ here: 'agent-memory' \}\)/.test(pg)
+      /pageBands\(\{/.test(pg) && /info: infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(pg)
         && /renderProjectsPageHtml\(\{/.test(m),
       'the centre is not the object page with its context.page mark');
     ok('memory.js centre: ...and no second page header is drawn over it', !/renderViewHeader\(\{/.test(m));
@@ -444,7 +447,7 @@ section('§5  WHAT WAS CUT HAS NOT RETURNED, IN EITHER SHAPE');
   // the MAIN header is handed (asserted above) — still behind a real control.
   ok('memory.js: ...and the header\u2019s ⓘ is where that fact lives now',
     /'context\.page'/.test(readFileSync(join(HERE, '..', 'src', 'public', 'next', 'views', 'projects', 'page.js'), 'utf8'))
-    && /You write \*\*the brief\*\*[\s\S]*Your agents save \*\*Handoffs\*\*/.test(
+    && /You write \*\*the brief\*\*[\s\S]*Agent harnesses save \*\*Notes\*\*/.test(
       readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
   ok('memory.js: ...and the floating foot card it replaces is gone',
     !/mem-sidebar-foot/.test(m));

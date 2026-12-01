@@ -391,7 +391,7 @@ section('§9 — the views that re-render on a timer keep an open ⓘ, unstamped
   let fresh = null;
   const render = new Function('isCurrentMount', 'screenSignature', 'captureFocus', 'renderSidebar', 'renderMain',
     'wire', 'wireProjects', 'restoreFocus', 'maybeLoadSessionStart', 'maybeLoadSetup', 'document',
-    'let renderedSignature = null;\n' + functionSource(memSrc, 'render') + '\nreturn render;')(
+    'let renderedSignature = null;\nlet prjDrawerOpen = null;\n' + functionSource(memSrc, 'render') + '\nreturn render;')(
     () => true, () => 's', () => {}, () => {}, () => { fresh = reRender(tdoc, 'ctx-info'); },
     () => {}, () => {}, () => {}, () => {}, () => {}, tdoc);
   render(1);

@@ -68,6 +68,7 @@ import { healthRing, activityBars, stackBar, relay, stepsRail, readinessGrid, fl
 import { pageBands, glanceBand, needsBand, recordBand, quietLine, primaryCount, GLANCE_MAX_FIGURES } from '../src/public/next/shared/bands.js';
 import { row } from '../src/public/next/shared/row.js';
 import { placeKitTip, KIT_TIP_MARGIN } from '../src/public/next/shared/text.js';
+import { drawerContent, drawerMarkup, drawerSection, drawerFacts, trapTab, DRAWER_CLOSE } from '../src/public/next/shared/drawer.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const NEXT = path.join(ROOT, 'src', 'public', 'next');
@@ -779,6 +780,20 @@ section('§10  THE HOSTILE-STRING BATTERY — every text and attribute input, ev
     'needs-you reason': () => needsBand({ items: [{ reason: P, fix: button({ kind: 'primary', label: 'Fix' }) }] }),
     'needs-you detail': () => needsBand({ items: [{ reason: 'x', detail: P, fix: button({ kind: 'primary', label: 'Fix' }) }] }),
     'record label': () => recordBand({ label: P, bodyHtml: 'x' }),
+    'record meta (6.1)': () => recordBand({ label: 'x', meta: P, bodyHtml: 'x' }),
+    'glance eyebrow label (6.1)': () => glanceBand({ visual: healthRing({ healthy: 1, free: 0, choice: 0 }), eyebrow: { label: P } }),
+    'glance aside label (6.1)': () => glanceBand({ visual: healthRing({ healthy: 1, free: 0, choice: 0 }), aside: { label: P, items: [{ name: 'n', kind: 'ready' }] } }),
+    'glance aside name (6.1, who resumes)': () => glanceBand({ visual: healthRing({ healthy: 1, free: 0, choice: 0 }), aside: { label: 'x', items: [{ name: P, kind: 'needs-you' }] } }),
+    'glance aside empty line (6.1)': () => glanceBand({ visual: healthRing({ healthy: 1, free: 0, choice: 0 }), aside: { label: 'x', items: [], empty: P } }),
+    // drawer.js (6.1)
+    'drawer title': () => drawerMarkup(drawerContent({ title: P, body: '' })),
+    'drawer kicker': () => drawerMarkup(drawerContent({ title: 't', kicker: P, body: '' })),
+    'drawer line': () => drawerMarkup(drawerContent({ title: 't', line: P, body: '' })),
+    'drawer footer label': () => drawerMarkup(drawerContent({ title: 't', body: '', footer: { end: [{ kind: 'secondary', label: P }] } })),
+    'drawer footer attrs value': () => drawerMarkup(drawerContent({ title: 't', body: '', footer: { start: [{ kind: 'destructive', label: 'Remove', asks: true, attrs: { 'data-x': P } }] } })),
+    'drawer section label': () => drawerSection({ label: P, body: '' }),
+    'drawer facts key': () => drawerFacts([{ k: P, v: 'v' }]),
+    'drawer facts value': () => drawerFacts([{ k: 'k', v: P }]),
     'quiet line path': () => quietLine({ path: P }),
     'page title': () => pageBands({ brain: 'you', place: 'x', title: P, sentence: 's' }),
     'page sentence': () => pageBands({ brain: 'you', place: 'x', title: 't', sentence: P }),
@@ -795,6 +810,130 @@ section('§10  THE HOSTILE-STRING BATTERY — every text and attribute input, ev
   let caught = false;
   try { const d = parse('<span>' + P + '</span>'); caught = walkAll(d).some((e) => e.tagName === 'IMG' || e.hasAttribute('data-pwn')); } catch { caught = true; }
   ok(caught, 'control: an unescaped hostile string IS seen as markup by the detector');
+}
+
+section('§10b THE DRAWER — the one detail surface (release 6.1, shared/drawer.js)');
+{
+  throws(() => drawerContent({ body: '' }), 'a drawer with no title THROWS');
+  // A marker word is from the closed vocabulary — free text THROWS (so a
+  // hostile word can never reach the drawer's head or the aside).
+  throws(() => drawerContent({ title: 't', body: '', marker: { kind: 'ready', word: 'Q"><img src=x>' } }), 'a drawer marker word outside the closed vocabulary THROWS');
+  throws(() => glanceBand({ visual: healthRing({ healthy: 1, free: 0, choice: 0 }), aside: { label: 'x', items: [{ name: 'n', kind: 'ready', word: 'Q"><img src=x>' }] } }), 'an aside marker word outside the closed vocabulary THROWS');
+  throws(() => glanceBand({ visual: healthRing({ healthy: 1, free: 0, choice: 0 }), aside: { label: 'x', items: [{ kind: 'ready' }] } }), 'an aside line with no name THROWS');
+  throws(() => drawerContent({ title: '   ', body: '' }), 'a blank title THROWS');
+  throws(() => drawerContent({ title: 't' }), 'a drawer with no body THROWS');
+  throws(() => drawerContent({ title: 't', body: '', footer: { start: [{ kind: 'secondary', label: 'Back' }] } }), 'the footer\'s START holds destructive outlines only (anything else THROWS)');
+  throws(() => drawerContent({ title: 't', body: '', footer: { end: [{ kind: 'primary', label: 'A' }, { kind: 'primary', label: 'B' }] } }), 'two primaries in one drawer THROW');
+  const one = drawerContent({ title: 'Claude Code', kicker: 'agent harness', brain: 'agents', marker: { kind: 'needs-you', word: 'Needs you' }, line: 'Has not saved yet.', body: '<p>b</p>',
+    footer: { start: [{ kind: 'destructive', label: 'Remove…', asks: true, attrs: { 'data-x': '1' } }], end: [{ kind: 'primary', label: 'Done' }] }, returnFocusTo: 'mem-setup-tool-claude-code' });
+  const d = parse(drawerMarkup(one));
+  ok(one.drawer && one.hideBacklinks === true && one.title === 'Claude Code', 'a drawer is a READER payload (no second overlay): title, no backlinks, a `drawer` part');
+  ok(d.querySelector('[id="kit-drawer-title"]') && d.querySelector('[id="kit-drawer-title"]').getAttribute('tabindex') === '-1' && d.querySelectorAll('h2').length === 1, 'ONE heading, #kit-drawer-title, focusable by script (focus lands on it when it opens)');
+  ok(one.returnFocusTo === 'mem-setup-tool-claude-code', 'returnFocusTo is carried (Esc / Close hand focus back to the opener)');
+  ok(drawerContent({ title: 't', body: '', returnFocusTo: 'x" onfocus="y' }).returnFocusTo === undefined, 'a returnFocusTo that is not a plain id is dropped (never a selector from text)');
+  const closes = d.querySelectorAll('[data-drawer-close]');
+  ok(closes.length === 1 && /Close/.test(closes[0].textContent), 'a quiet Close is added at the end of the footer');
+  ok(parse(drawerMarkup(drawerContent({ title: 't', body: '', footer: { end: [{ ...DRAWER_CLOSE, label: 'Cancel' }] } }))).querySelectorAll('[data-drawer-close]').length === 1, '…and not a second one when the caller gave its own');
+  const start = d.querySelector('.kit-drawer-foot-start');
+  const end = d.querySelector('.kit-drawer-foot-end');
+  ok(start && start.querySelectorAll('[data-kit-btn="destructive"]').length === 1 && /Remove…/.test(start.textContent) && end && /Done/.test(end.textContent), 'the destructive outline sits at the footer\'s START, the rest at its end');
+  ok(primaryCount(drawerMarkup(one)) === 1, 'at most ONE primary in a drawer');
+  ok(/Needs you/.test(d.textContent) && /Has not saved yet\./.test(d.textContent) && /agent harness/.test(d.textContent), 'the state is said in words beside its marker, with the line and the kicker');
+  ok(drawerMarkup({ title: 'x', bodyHtml: 'y' }) === '' && drawerMarkup(null) === '', 'a payload without a drawer part draws no drawer markup (the reader draws a page)');
+  throws(() => drawerSection({ label: '', body: '' }), 'a drawer section with no label THROWS');
+  ok(drawerFacts([]) === '' && /<dl class="kit-drawer-facts"><dt>k<\/dt><dd>v<\/dd><\/dl>/.test(drawerFacts([{ k: 'k', v: 'v' }])), 'facts: a definition list, nothing for none');
+
+  // trapTab — Tab stays inside the panel. A fake panel (kit-dom has no :not()).
+  const mkEl = (id, o = {}) => ({ id, hidden: !!o.hidden, closest: () => (o.inHidden ? {} : null), focus() { doc.activeElement = this; } });
+  const doc = { activeElement: null };
+  const a = mkEl('a'); const hid = mkEl('h', { hidden: true }); const b = mkEl('b'); const c = mkEl('c'); const inHid = mkEl('ih', { inHidden: true });
+  const els = [a, hid, b, inHid, c];
+  const panel = { querySelectorAll: () => els, contains: (x) => els.includes(x) };
+  const key = (k, shift) => { const e = { key: k, shiftKey: !!shift, prevented: false, preventDefault() { this.prevented = true; } }; return e; };
+  doc.activeElement = c; let e = key('Tab');
+  ok(trapTab(e, panel, doc) === true && e.prevented && doc.activeElement === a, 'Tab on the LAST control wraps to the first (never out of the drawer)');
+  doc.activeElement = a; e = key('Tab', true);
+  ok(trapTab(e, panel, doc) === true && e.prevented && doc.activeElement === c, 'Shift+Tab on the first wraps to the last');
+  doc.activeElement = { id: 'outside' }; e = key('Tab');
+  ok(trapTab(e, panel, doc) === true && doc.activeElement === a, 'focus outside the panel: Tab brings it in, to the first control');
+  doc.activeElement = b; e = key('Tab');
+  ok(trapTab(e, panel, doc) === false && !e.prevented && doc.activeElement === b, 'Tab in the middle is left to the browser (it moves to the next one)');
+  doc.activeElement = c; e = key('Enter');
+  ok(trapTab(e, panel, doc) === false && doc.activeElement === c, 'any other key is not touched');
+  ok(trapTab(key('Tab'), { querySelectorAll: () => [], contains: () => false }, doc) === false, 'a panel with nothing focusable: nothing to trap');
+  // …and the shell uses it while a DRAWER is open (app.js) — read where it is wired.
+  const app = read('app.js');
+  ok(/import \{ drawerMarkup, trapTab \} from '\.\/shared\/drawer\.js'/.test(app) && /if \(e\.key !== 'Tab' \|\| !state\.reader \|\| !state\.reader\.drawer\) return;[\s\S]{0,200}trapTab\(e, panel, document\)/.test(app),
+    'the shell traps Tab inside an open drawer (keydown → trapTab on the reader panel)');
+  ok(/\[data-drawer-close\][\s\S]{0,120}dismissReader\(\)/.test(app) && /kit-drawer-panel/.test(app) && /aria-label="' \+ \(isDrawer \? escapeHtml\(title\)/.test(app),
+    'Close closes like Esc (dismissReader, focus back to the opener); the dialog is named by the drawer\'s title');
+}
+
+section('§11 PAGES HELD TO THE CONTRACT: Projects (release 6.1) — the REAL renderProjectsPage, both modes, every tab');
+{
+  const PM = await import('../src/public/next/views/projects/model.js');
+  const PP = await import('../src/public/next/views/projects/page.js');
+  const SS = await import('../src/public/next/views/setup-step.js');
+  const fx = (n) => JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/agents-setup', n + '.json'), 'utf8'));
+  const MW = { machineWord: 'Mac' };
+  const ago = (ms) => new Date(Date.now() - ms).toISOString();
+  const READ = { scopes: [
+    { scope: 'claude-code', machine: 'demo-mac-4d3e2f', headline: 'Checkout flow', harness: 'claude-code', harnessLabel: 'Claude Code', bytes: 1800, writtenAt: ago(27 * 60e3) },
+    { scope: 'antigravity', machine: 'studio', headline: 'Setup', harness: 'antigravity', harnessLabel: 'Antigravity', bytes: 900, writtenAt: ago(3 * 86400e3) }] };
+  const build = (data, pro, tab, calm) => {
+    const rows = PM.harnessRows(data, MW);
+    const needs = calm ? [] : PM.needsItems(data, { pro, machineWord: 'Mac' });
+    const relayM = PM.relayModel({ windowDays: 7, since: ago(7 * 86400e3), partial: false, saves: [
+      { at: ago(27 * 60e3), scope: 'claude-code', machine: 'demo-mac-4d3e2f', tool: 'claude-code', label: 'Claude Code', wrongScope: false },
+      { at: ago(3 * 86400e3), scope: 'antigravity', machine: 'studio', tool: 'antigravity', label: 'Antigravity', wrongScope: false }] },
+    { machineName: (x) => x, isHere: (x) => /demo-mac/.test(x), machineWord: 'Mac' });
+    const figs = [{ label: 'Saves · 7 days', value: '4' }, { label: 'Work-streams', value: '2' }];
+    const glance = tab === 'agents' ? PP.gridGlance({ pro, grid: PM.gridModel(data, MW), figures: figs })
+      : tab === 'kit' ? PP.kitGlance({ pro, stack: { label: 'The starting kit against the window', parts: [{ label: 'Brief', value: 4900, tone: 'brain' }], total: 200000 }, figures: figs })
+        : PP.relayGlance({ pro, relay: relayM, who: PM.whoResumes(data, MW), machineWord: 'Mac', figures: figs });
+    const panel = tab === 'agents'
+      ? PP.agentsPanel({ pro, state: 'ok', rows: PM.harnessListRows(data, MW), instructions: PM.instructionsRow(data, MW), notices: [], matrix: pro ? { rows: PM.agentMatrix(data, MW) } : undefined })
+      : tab === 'kit' ? PP.kitPanel({ pro, notices: [], brief: { meta: 'b' }, documents: { meta: 'd' }, knowledge: { meta: 'k' }, budget: { meta: 'r' } })
+        : PP.nowPanel({ pro, hasSave: true, notices: [], note: { title: 'Checkout flow', by: 'Claude Code · this Mac · 27 min ago', mainHtml: '<p>m</p>', size: '1.8 KB' }, others: PM.earlierNotes(READ.scopes, READ.scopes[0], {}) });
+    return PP.renderProjectsPage({ pro, tab, title: 'harbor-api',
+      sentence: PM.statusSentence({ read: READ, harnessRows: rows, thisNames: PM.thisComputerNames(data), machineWord: 'Mac' }),
+      needs, glanceHtml: glance, panelHtml: panel,
+      counts: { harnesses: rows.length, harnessNeeds: rows.filter((r) => r.kind === 'needs-you').length },
+      record: tab === 'kit' ? null : { label: 'Record', meta: '2 saves', bodyHtml: '<p>r</p>' }, quietPath: 'software/state/harbor-api/' });
+  };
+  const busy = fx('saved-both');
+  const calm = fx('ready'); calm.tools = calm.tools.filter((t) => SS.agentKind(t, calm) === 'ready'); calm.toFix = []; calm.otherCopies = [];
+  ok(PM.needsItems(busy, MW).length > 0 && calm.tools.length > 0 && PM.needsItems(calm, MW).length === 0, 'control: one real payload with needs-you items, one with none');
+  for (const pro of [false, true]) for (const tab of ['now', 'agents', 'kit']) for (const [which, data, isCalm] of [['needs', busy, false], ['calm', calm, true]]) {
+    const m = (pro ? 'Pro ' : 'Simple ') + tab + ' (' + which + ')';
+    let html = '';
+    try { html = build(data, pro, tab, isCalm); } catch (e) { ok(false, m + ': renders', e.message); continue; }
+    const at = (re) => { const x = re.exec(html); return x ? x.index : -1; };
+    const order = [at(/<h1 /), at(/class="kit-band-glance/)].concat(isCalm ? [] : [at(/class="kit-band-needs"/)]).concat([at(/data-kit-tabs="prj"/)])
+      .concat(tab === 'kit' ? [] : [at(/class="kit-band-record"/)]).concat([at(/class="kit-band-quiet"/)]);
+    ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), m + ': the five bands in order', JSON.stringify(order));
+    ok(primaryCount(html) === 1, m + ': exactly ONE primary', primaryCount(html));
+    if (!isCalm) {
+      const band = (/<section class="kit-band-needs"[\s\S]*?<\/section>/.exec(html) || [''])[0];
+      ok(primaryCount(band) === 1, m + ': the needs-you fix wins the primary (the header\'s Connect steps down)');
+    } else {
+      ok(/<button[^>]*class="btn btn-primary[^"]*"[^>]*id="prj-connect"|id="prj-connect"[^>]*class="btn btn-primary/.test(html), m + ': nothing needs you — "Connect an agent harness" is the one primary');
+    }
+    // Amber only where a needs-you item or a needs-you kind exists.
+    const amber = (html.match(/kit-mk-needs-you|kit-count-need|kit-band-needs|kit-viz-need/g) || []).length;
+    const anyNeedKind = data.tools.some((t) => SS.agentKind(t, data) === 'needs-you');
+    ok(isCalm && !anyNeedKind ? amber === 0 : amber > 0, m + ': amber ' + (isCalm ? 'nowhere (nothing needs you)' : 'where a needs-you item / kind is'), amber);
+    // Outside the band, the picture (its needs-you pips and marks are data),
+    // a marker and the tab's count, nothing is amber.
+    if (!isCalm) ok(!NEED_RE.test(html.replace(/<section class="kit-band-needs"[\s\S]*?<\/section>/, '').replace(/<section class="kit-band-glance[\s\S]*?<\/section>/, '').replace(/kit-mk-needs-you|kit-count-need/g, '')), m + ': no other need mark outside the band, the picture, the markers and the tab count');
+    // Every visual carries its text alternative.
+    const d = parse(html);
+    const viz = d.querySelectorAll('[data-viz]');
+    ok(viz.length === 1 && altText(html).length > 20, m + ': ONE visual, with its text alternative', viz.length);
+    ok(!/How this works|Learn more/.test(text(html)), m + ': no "How this works" / "Learn more" word marks');
+    ok(!/Connect an agent(?! harness)/.test(text(html)) && /Connect an agent harness/.test(text(html)), m + ': "Connect an agent harness", never a bare "Connect an agent" button');
+    ok(/Agent harnesses/.test(text(d.querySelector('[data-kit-tabs="prj"]') ? html.slice(html.indexOf('data-kit-tabs="prj"'), html.indexOf('data-kit-tabs="prj"') + 2000) : '')) && !/>Agents</.test(html), m + ': the tab is "Agent harnesses", no "Agents" tab');
+  }
 }
 
 console.log('\n' + '─'.repeat(60));

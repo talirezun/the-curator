@@ -1,28 +1,35 @@
 #!/usr/bin/env node
 /**
- * e2e-projects.mjs — the Projects page (phase 2), DRIVEN IN A REAL BROWSER
- * (LIVE_LOCAL; replaces e2e-context-pro.mjs, whose five-step page is gone).
+ * e2e-projects.mjs — the Projects page, "Your agents' brain" (release 6.1,
+ * kit v2), DRIVEN IN A REAL BROWSER (LIVE_LOCAL).
  *
  * Starts the app on a free port against an ISOLATED world (scripts/demo-domain.mjs
  * --workspace, its own user-data and domains dirs, a FAKE HOME, CURATOR_NO_OPEN)
- * and drives the page the way a person does:
+ * and drives the page the way a person does — every user press is a REAL
+ * POINTER press at coordinates (elementFromPoint + CDP mouse events, never
+ * el.click()), every key a CDP key event:
  *
- *   · Simple: three tabs and the one quiet line; the note on the Now tab;
- *     the tab strip by keyboard (←/→ move AND select, focus stays on a tab);
- *     a harness row opens its steps in the reader and closing the reader puts
- *     focus back on the row (never body); Connect an agent opens ONE flow.
- *   · Pro: six tabs, the tile strip, the per-computer table; no "PRO" label
- *     on the page; turning Pro off from a Pro-only tab falls back to Now.
- *   · 375 px: no sideways scroll in either mode; the tables stack.
- *   · both themes.
+ *   · both modes draw the SAME three tabs: Now · Agent harnesses · Starting kit,
+ *     and the five bands (header · glance · needs you · tabs · record · quiet);
+ *   · Now: the relay glance and "Who resumes from it"; the needs-you band's
+ *     first fix is the page's ONE primary (the header's Connect steps down);
+ *     the latest note; the Record band opens and stays open across a repaint;
+ *   · Agent harnesses: the readiness grid and one row per harness; a row's
+ *     chevron opens the harness DRAWER (role=dialog, named by the harness,
+ *     focus on its title), Tab stays inside, Esc and the footer's Close put
+ *     focus back on the row; "Connect an agent harness" opens the connect
+ *     drawer and Esc returns to it; Starting kit's Reading budget row opens
+ *     the budget drawer;
+ *   · Pro adds the glance figures and the Rows/Table switch;
+ *   · 1440 and 375 px (no sideways scroll), both themes.
  *
  *   node scripts/e2e-projects.mjs [--shots <dir>] [--keep]
  *
- * With --shots, saves the acceptance screenshots (Simple Now / Agents /
- * Starting kit, Pro Agents / History / Budget / Computers, dark and light, and
- * 375 px). The demo workspace is synthetic; nothing personal is on screen
- * except what the connect flow's MCP entry would show — that step is never
- * photographed.
+ * With --shots, saves the acceptance screenshots at 1440 px: Simple Now,
+ * Simple Agent harnesses, Pro Now, Pro Agent harnesses, the harness drawer
+ * open (Simple and Pro), dark; plus the light theme and 375 px. The demo
+ * workspace is synthetic; nothing personal is on screen except what the
+ * connect flow's MCP entry would show — that step is never photographed.
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -89,7 +96,7 @@ try {
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
     await page.evaluate((t) => { localStorage.setItem('curator-next-theme', t); document.documentElement.setAttribute('data-theme', t); }, theme);
   };
-  await page.setViewport(1360, 1000, 1);
+  await page.setViewport(1440, 1000, 1);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await page.navigate(origin + '/api/version');
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
@@ -113,32 +120,59 @@ try {
     if (!SHOTS) return;
     // Toasts and the app-wide provider-news banner are transient and are not the page.
     await page.evaluate(() => document.querySelectorAll('#model-retirement-banner').forEach((t) => { t.style.display = 'none'; }));
-    // Toasts are transient and can carry provider news; they are not the page.
     await page.evaluate(() => document.querySelectorAll('.cur-toast, [data-toast]').forEach((t) => { t.style.display = 'none'; }));
-    // At phone width the Pro tile strip fills the first screen; a 375 px shot
-    // scrolls the tab strip to the top so the tab's own content is in frame.
-    if (/-375$/.test(name)) await page.evaluate(() => { const t = document.querySelector('.kit-op-tabs'); if (t) t.scrollIntoView({ block: 'start' }); });
+    // A page shot starts at the top of the page (a drawer shot keeps the page as it is behind it).
+    if (!/^drawer-|agents-setup-/.test(name)) await page.evaluate(() => { const m = document.getElementById('main'); if (m && !document.querySelector('#reader-root .reader-panel')) m.scrollTop = 0; });
+    if (/-375$/.test(name)) await page.evaluate(() => { const t = document.querySelector('.kit-op-tabs, .kit-tabs'); if (t && !document.querySelector('#reader-root .reader-panel')) t.scrollIntoView({ block: 'start' }); });
     await delay(150);
     const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
   };
-  const key = async (k, code, keyCode) => {
-    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode });
-    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode });
+  const key = async (k, code, keyCode, modifiers = 0) => {
+    await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: k, code, windowsVirtualKeyCode: keyCode, modifiers });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode, modifiers });
   };
-  const click = (sel) => page.evaluate((s) => { const el = document.querySelector(s); if (!el) return false; el.click(); return true; }, sel);
-  const active = () => page.evaluate(() => { const a = document.activeElement; return a ? { id: a.id || '', body: a === document.body, tab: a.getAttribute && a.getAttribute('data-kit-tab') } : null; });
+  const esc = () => key('Escape', 'Escape', 27);
+  // A REAL pointer press at the element's centre: the hit test must land on
+  // it (or inside it) — a covered or missing control is a failure, never a
+  // synthetic click.
+  const pointOf = (sel, at) => page.evaluate((x, where) => {
+    const el = document.querySelector(x); if (!el) return null;
+    el.scrollIntoView({ block: 'center' });
+    const target = where ? el.querySelector(where) || el : el;
+    const r = target.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+    const hit = document.elementFromPoint(cx, cy);
+    // A press AT a part of a row (its chevron) is received by the row's open
+    // control, which covers the row (row.css ::after): that is the hit.
+    const rowOpen = !!where && !!hit && hit.matches && hit.matches('[data-kit-row-open]') && el.contains(hit);
+    return { x: cx, y: cy, ok: !!hit && (hit === el || el.contains(hit)) && (!where || rowOpen), hit: hit ? hit.tagName + (hit.id ? '#' + hit.id : '') + '.' + String(hit.className && hit.className.baseVal !== undefined ? hit.className.baseVal : hit.className).split(' ')[0] : null };
+  }, sel, at || null);
+  const pressAt = async (sel, at) => {
+    const h = await pointOf(sel, at);
+    if (!h || !h.ok) throw new Error('press refused (covered or missing): ' + sel + (at ? ' › ' + at : '') + (h ? ' — the hit test found ' + h.hit : ''));
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+    await page.click(h.x, h.y);
+  };
+  const exists = (sel) => page.evaluate((x) => !!document.querySelector(x), sel);
+  const active = () => page.evaluate(() => { const a = document.activeElement; return a ? { id: a.id || '', body: a === document.body, tab: a.getAttribute && a.getAttribute('data-kit-tab'),
+    act: a.getAttribute && (a.getAttribute('data-setup-act') || a.getAttribute('data-prj-act')), inReader: !!(document.getElementById('reader-root') && document.getElementById('reader-root').contains(a)) } : null; });
   const setPro = async (on) => {
     await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
     await page.evaluate(() => location.reload());
     await until('the page after a mode change', (want) => document.documentElement.getAttribute('data-pro') === want && !!document.querySelector('.prj-page [role="tablist"]'), on ? 'on' : 'off', 30000);
-    await delay(500);
+    await delay(600);
   };
   const tab = async (id) => {
-    await click('#prj-tab-' + id);
+    await pressAt('#prj-tab-' + id);
     await until('tab ' + id, (t) => !!document.querySelector('[data-prj-panel="' + t + '"]'), id);
     await delay(400);
   };
+  const drawerOpen = () => page.evaluate(() => {
+    const p = document.querySelector('#reader-root .reader-panel'); if (!p) return null;
+    return { role: p.getAttribute('role'), label: p.getAttribute('aria-label'), drawer: p.classList.contains('kit-drawer-panel'),
+      title: ((p.querySelector('#kit-drawer-title') || {}).textContent || '').trim() };
+  });
+  const closedReader = () => until('the reader to close', () => !document.querySelector('#reader-root .reader-panel'), null, 6000).catch(() => null);
   // An agent's save, written to disk the way the store writes it, and the
   // view's WAKE (focus) — the poll's own refresh path, run now.
   const STATE = path.join(ws.domains, 'early-computing', 'state', 'exhibit-site');
@@ -151,305 +185,347 @@ try {
     appendFileSync(path.join(dir, 'journal.jsonl'), JSON.stringify({ at, scope, machine: 'demo-mac-4d3e2f', harness, model: 'claude-opus-5-5', curator: '4.3.0', headline, bytes: 300, rejections: [] }) + '\n');
   };
   const wake = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  const inView = (sel) => page.evaluate((x) => { const el = document.querySelector(x); if (!el) return false; const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, sel);
   const noSideways = () => page.evaluate(() => {
     const m = document.querySelector('main.main') || document.scrollingElement;
     return m.scrollWidth <= m.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
   });
+  /** The five bands, in DOM order (the record and needs may be absent). */
+  const bands = () => page.evaluate(() => {
+    const page0 = document.querySelector('.prj-page'); const all = [...page0.querySelectorAll('*')];
+    const at = (s) => { const el = page0.querySelector(s); return el ? all.indexOf(el) : -1; };
+    return { title: at('.kit-op-title'), glance: at('.kit-band-glance'), needs: at('.kit-band-needs'), tabs: at('[data-kit-tabs="prj"]'),
+      record: at('.kit-band-record'), quiet: at('.kit-band-quiet') };
+  });
+  const bandsInOrder = (b) => [b.title, b.glance, b.needs, b.tabs, b.record, b.quiet].filter((x) => x >= 0).every((x, i, a) => i === 0 || x > a[i - 1])
+    && b.title >= 0 && b.glance >= 0 && b.tabs >= 0 && b.quiet >= 0;
+  /** The one-primary rule, read on screen. */
+  const primaries = () => page.evaluate(() => {
+    const ps = [...document.querySelectorAll('.prj-page .btn-primary')].filter((b) => b.offsetParent !== null);
+    const band = document.querySelector('.prj-page .kit-band-needs');
+    const c = document.getElementById('prj-connect');
+    return { n: ps.length, inBand: ps.length === 1 && !!band && band.contains(ps[0]), needs: !!band,
+      connectPrimary: !!c && c.classList.contains('btn-primary'), connectText: c ? c.textContent.trim() : '' };
+  });
+  /** Tab presses inside an open drawer: focus never leaves the panel. */
+  const tabStaysInside = async (n, shift) => {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      await key('Tab', 'Tab', 9, shift ? 8 : 0);
+      await delay(40);
+      out.push(await page.evaluate(() => { const p = document.querySelector('#reader-root .reader-panel'); const a = document.activeElement; return !!p && !!a && a !== document.body && p.contains(a); }));
+    }
+    return out.every(Boolean);
+  };
 
   await until('Projects › exhibit-site', () => !!document.querySelector('.prj-page [role="tablist"]') && !!document.querySelector('.kit-op-status'), null, 40000);
-  await until('the setup check', () => /Agents/.test(document.querySelector('#prj-tab-agents') ? document.querySelector('#prj-tab-agents').textContent : '')
-    && !!document.querySelector('#prj-tab-agents .kit-tab-count'), null, 30000);
-  await delay(600);
+  await until('the setup check', () => !!document.querySelector('#prj-tab-agents .kit-tab-count, #prj-tab-agents .kit-count'), null, 30000);
+  await delay(800);
 
-  // ── 1. Simple ─────────────────────────────────────────────────────────────
+  // ── 1. Simple, 1440 px, dark ──────────────────────────────────────────────
   step('opens in Simple (Pro off) with the rail word "Projects"', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'
     && /Projects/.test(document.querySelector('[data-view="memory"], .rail [aria-current="page"]') ? document.querySelector('[data-view="memory"], .rail [aria-current="page"]').textContent : document.body.textContent)));
-  const simpleTabs = await page.evaluate(() => [...document.querySelectorAll('[data-kit-tab]')].map((b) => b.getAttribute('data-kit-tab')));
-  step('Simple draws three tabs: Now · Agents · Starting kit', JSON.stringify(simpleTabs) === '["now","agents","kit"]', simpleTabs);
-  step('the title is the project\'s name, the status sentence real', await page.evaluate(() => document.querySelector('.kit-op-title').textContent === 'exhibit-site'
-    && /saved a note/.test(document.querySelector('.kit-op-status').textContent)), await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
+  const tabsOf = () => page.evaluate(() => [...document.querySelectorAll('[data-kit-tab]')].map((b) => b.getAttribute('data-kit-tab') + ':' + (b.querySelector('.kit-tab-label') || b).textContent.trim()));
+  const simpleTabs = await tabsOf();
+  step('Simple draws three tabs: Now · Agent harnesses · Starting kit', JSON.stringify(simpleTabs) === '["now:Now","agents:Agent harnesses","kit:Starting kit"]', simpleTabs);
+  step('the title is the project\'s name; the sentence says whom the next agent harness resumes from', await page.evaluate(() => document.querySelector('.kit-op-title').textContent === 'exhibit-site'
+    && /The next agent harness resumes from .+’s note/.test(document.querySelector('.kit-op-status').textContent)), await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
   await tab('now');
-  step('Now shows the latest note as text on the page', await page.evaluate(() => (document.querySelector('.prj-handoff-body') || {}).textContent.length > 80));
-  step('one quiet "More in Pro" line, and no PRO label anywhere', await page.evaluate(() => document.querySelectorAll('.prj-quiet').length === 1
-    && !document.querySelector('.prj-page [data-pro-mark], .prj-page [data-pro-drawn], .prj-page [data-detail="pro"]')));
+  step('Now: the five bands in order (header · glance · needs you · tabs · record · quiet line)', bandsInOrder(await bands()), JSON.stringify(await bands()));
+  step('Now\'s glance: the RELAY with its text alternative, and "Who resumes from it · this ‹computer›" beside it', await page.evaluate(() => {
+    const g = document.querySelector('.kit-band-glance'); if (!g) return false;
+    return !!g.querySelector('[data-viz="relay"]') && (g.querySelector('.kit-viz-alt') || {}).textContent.length > 20
+      && /Who resumes from it · this /.test((g.querySelector('.kit-band-aside') || {}).textContent || '') && g.querySelectorAll('.kit-band-aside-item').length >= 1
+      && [...g.querySelectorAll('.kit-band-aside-item')].every((li) => !!li.querySelector('.kit-mk'));
+  }), await page.evaluate(() => ((document.querySelector('.kit-band-aside') || {}).textContent || '').replace(/\s+/g, ' ').slice(0, 200)));
+  {
+    const p = await primaries();
+    step('ONE primary on the page: the needs-you band\'s first fix while something needs you, else "Connect an agent harness"',
+      p.n === 1 && (p.needs ? p.inBand && !p.connectPrimary : p.connectPrimary) && /Connect an agent harness/.test(p.connectText), JSON.stringify(p));
+    if (p.needs) step('…every needs-you item says its reason first and carries exactly ONE fix', await page.evaluate(() => [...document.querySelectorAll('.kit-band-need')].every((li) =>
+      (li.querySelector('.kit-band-need-reason') || {}).textContent.length > 5 && li.querySelectorAll('.kit-band-need-fix button, .kit-band-need-fix a').length === 1)));
+  }
+  step('Now shows the latest note on the page, in its columns', await page.evaluate(() => !!document.querySelector('.prj-latest-title') && ((document.querySelector('.prj-latest-cols') || {}).textContent || '').length > 40));
+  step('one quiet "More in Pro" line, and no PRO label anywhere', await page.evaluate(() => (document.querySelector('.kit-band-quiet') || {}).textContent.includes('More in Pro')
+    && document.querySelectorAll('.prj-page .kit-band-quiet').length === 1 && !document.querySelector('.prj-page [data-pro-mark], .prj-page [data-pro-drawn], .prj-page [data-detail="pro"]')));
+  step('no "How this works" / "Learn more" word marks; the ⓘ is a glyph', await page.evaluate(() => !/How this works|Learn more/.test(document.querySelector('.prj-page').textContent)));
   await shot('simple-now-dark');
-  // The Simple note reader says the agent and the computer in plain words (e2e polish).
-  await click('[data-prj-act="open-note"]');
+  // The Simple note reader says the agent and the computer in plain words.
+  await pressAt('[data-prj-act="open-note"]');
   await until('the note reader', () => !!document.querySelector('#reader-root .mem-reader-doc'), null, 10000);
   await delay(300);
   step('Simple: the note reader shows no raw "handoff:" / "machine:" metadata and no backlinks', await page.evaluate(() => {
     const t = document.getElementById('reader-root').innerText;
     return !/handoff:|machine:/i.test(t) && !/backlinks/i.test(t); }), await page.evaluate(() => document.getElementById('reader-root').innerText.slice(0, 200).replace(/\s+/g, ' ')));
-  await key('Escape', 'Escape', 27);
-  await delay(400);
+  await esc(); await closedReader(); await delay(300);
+  // The Record band: folded by default; the user's open survives a repaint.
+  step('the Record band is last and folded by default', await page.evaluate(() => { const d = document.querySelector('.kit-band-record details'); return !!d && !d.open; }));
+  await pressAt('.kit-band-record details > summary');
+  await delay(300);
+  agentSave('claude-code', 'A SAVE WHILE THE RECORD IS OPEN');
+  await wake();
+  await until('the repaint after a save', () => /A SAVE WHILE THE RECORD IS OPEN/.test(document.querySelector('.prj-page').textContent), null, 15000).catch(() => null);
+  await delay(600);
+  step('…opened by a press, it STAYS open across a background repaint', await page.evaluate(() => { const d = document.querySelector('.kit-band-record details'); return !!d && d.open; }));
+  step('…and holds this work-stream\'s journal', await page.evaluate(() => !!document.querySelector('.kit-band-record [data-kit-table="prj-journal"]')));
+  await pressAt('.kit-band-record details > summary');
+  await delay(300);
 
   // Tabs by keyboard: focus the selected tab, → moves AND selects.
   await page.evaluate(() => document.getElementById('prj-tab-now').focus());
   await key('ArrowRight', 'ArrowRight', 39);
-  await until('Agents by keyboard', () => !!document.querySelector('[data-prj-panel="agents"]'));
+  await until('Agent harnesses by keyboard', () => !!document.querySelector('[data-prj-panel="agents"]'));
   await delay(300);
   const a1 = await active();
-  step('→ on the tab strip selects Agents and keeps focus on its tab (never body)', a1 && a1.tab === 'agents' && !a1.body, JSON.stringify(a1));
-  // Agents setup (2026-11-30): one CHECKLIST card per agent (shared/checklist.js), each with one closed-vocabulary chip.
-  step('Agents: one checklist card per agent, each with one closed-vocabulary chip', await page.evaluate(() => {
-    const cards = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-cl')];
-    return cards.length >= 2 && cards.every((r) => r.querySelectorAll('.kit-cl-status .kit-chip').length === 1);
-  }));
+  step('→ on the tab strip selects Agent harnesses and keeps focus on its tab (never body)', a1 && a1.tab === 'agents' && !a1.body, JSON.stringify(a1));
+  step('Agent harnesses: the five bands in order', bandsInOrder(await bands()), JSON.stringify(await bands()));
+  step('…the glance is the READINESS GRID (this computer first) with its text alternative', await page.evaluate(() => {
+    // The grid IS a table: its caption and its cells' words are the text.
+    const g = document.querySelector('.kit-band-glance [data-viz="grid"]'); return !!g && !!g.querySelector('table caption') && g.textContent.replace(/\s+/g, ' ').length > 40
+      && /This /.test((g.querySelector('thead') || g).textContent); }));
+  const rowsInfo = () => page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-row[data-kit-row^="harness:"]')].map((r) => ({
+    id: r.getAttribute('data-kit-row'), title: ((r.querySelector('.kit-row-title') || {}).textContent || '').trim(),
+    meta: ((r.querySelector('.kit-row-meta') || {}).textContent || '').trim(), buttons: r.querySelectorAll('.kit-row-act').length,
+    word: ((r.querySelector('.kit-mk') || {}).textContent || '').trim(), needs: !!r.querySelector('.kit-mk-needs-you') })));
+  const rows = await rowsInfo();
+  step('…one row per agent harness, each with its marker in words and at most ONE button', rows.length >= 2 && rows.every((r) => r.word && r.buttons <= 1), JSON.stringify(rows).slice(0, 500));
+  step('…a row that needs you carries no button (its fix is the band\'s: a fix appears once)', rows.filter((r) => r.needs).every((r) => r.buttons === 0), JSON.stringify(rows.filter((r) => r.needs)));
+  step('…every row that is not Ready says WHY first, never a bare count (owner P-2)', rows.filter((r) => !/Resumes/.test(r.word)).every((r) => r.meta.length > 10 && !/^\d+ (steps? left|to fix)\b/.test(r.meta)), JSON.stringify(rows.map((r) => [r.word, r.meta])));
+  step('…the instructions row is there, with Copy the instructions', await page.evaluate(() => !!document.querySelector('[data-prj-panel="agents"] [data-kit-row="instructions"] [data-setup-act="copy-block"]')));
   await shot('simple-agents-dark');
 
-  // A row opens its steps in the reader; closing returns focus to the row.
-  const opened = await click('[data-prj-panel="agents"] .kit-cl-open');
-  await until('the harness reader', () => !!document.querySelector('#reader-root .mem-setup-reader'));
-  await delay(300);
-  step('a harness row opens its setup steps in the reader', opened);
-  await key('Escape', 'Escape', 27);
-  await delay(500);
-  const a2 = await active();
-  step('closing the reader puts focus back on the row (never body)', a2 && /^mem-setup-tool-/.test(a2.id) && !a2.body, JSON.stringify(a2));
-
-  // The one connect flow.
-  await click('#prj-connect');
-  await until('the connect flow', () => !!document.querySelector('#reader-root .prj-connect'));
-  await delay(300);
-  step('Connect an agent opens ONE flow in the reader: pick → this computer → this project', await page.evaluate(() =>
-    document.querySelectorAll('#reader-root .prj-connect .prj-step').length === 3 && document.querySelectorAll('#reader-root .prj-connect .kit-row').length >= 2));
-  step('the flow\'s heading has focus', (await active()).id === 'prj-connect-h', JSON.stringify(await active()));
-  step('the flow says what is true: it sets the agent up where it can, otherwise shows what to paste', await page.evaluate(() =>
-    /sets it up for you where it can; otherwise it shows exactly what to paste/.test(document.querySelector('#reader-root .prj-connect').textContent)));
-  await shot('simple-connect-pick-dark');
-  {
-    const before = await page.evaluate(() => (document.querySelector('#prj-tab-agents .kit-tab-count') || {}).textContent);
-    const picked = await page.evaluate(() => { const r = [...document.querySelectorAll('#reader-root [data-kit-row-open^="connect:"]')].find((b) => /Not set up for this project yet/.test(b.closest('.kit-row').textContent)); if (!r) return null; r.click(); return r.getAttribute('data-kit-row-open'); });
-    if (picked) {
-      await until('the picked agent', () => !!document.querySelector('#reader-root [data-prj-connect="back"]'), null, 10000);
-      await delay(800);
-      step('a picked agent\'s flow: "On this computer" then "For this project", and a Done', await page.evaluate(() => {
-        const parts = [...document.querySelectorAll('#reader-root .prj-flow-part > .prj-h, #reader-root section.prj-flow-part > h2')].map((h) => h.textContent);
-        return parts[0] === 'On this computer' && parts.includes('For this project') && !!document.querySelector('#reader-root [data-prj-connect="done"]'); }));
-      await page.evaluate(() => document.querySelector('#reader-root [data-prj-connect="back"]').click());
-      await delay(800);
-      step('Back leaves the project\'s agent list unchanged (e2e m14)', await page.evaluate(() => (document.querySelector('#prj-tab-agents .kit-tab-count') || {}).textContent) === before, picked);
-    }
-  }
-  await key('Escape', 'Escape', 27);
+  // ── the harness DRAWER ──
+  const first = rows[0];
+  const firstTool = first.id.slice('harness:'.length);
+  const rowSel = '[data-prj-panel="agents"] .kit-row[data-kit-row="' + first.id + '"]';
+  await pressAt(rowSel, '.kit-row-chev');
+  await until('the harness drawer', () => !!document.querySelector('#reader-root .kit-drawer-panel #kit-drawer-title'), null, 10000);
   await delay(400);
-  step('closing the flow returns focus to Connect an agent', (await active()).id === 'prj-connect', JSON.stringify(await active()));
+  {
+    const d = await drawerOpen();
+    step('the row\'s chevron opens the harness DRAWER: role=dialog, named by the harness', !!d && d.role === 'dialog' && d.drawer && d.label === first.title && d.title === first.title, JSON.stringify(d));
+    step('…focus moves INTO the drawer, on its title', (await active()).id === 'kit-drawer-title', JSON.stringify(await active()));
+    step('…it holds the checklist (three things and one save) and "Open this project in ‹harness›"', await page.evaluate(() => !!document.querySelector('#reader-root .kit-cl')
+      && /Open this project in /.test(document.getElementById('reader-root').textContent) && /On your other computers/.test(document.getElementById('reader-root').textContent)));
+    await shot('drawer-simple-dark');
+    step('…Tab, pressed 25 times, never leaves the drawer', await tabStaysInside(25, false));
+    step('…nor does Shift+Tab, pressed 10 times', await tabStaysInside(10, true));
+    await esc(); await closedReader(); await delay(300);
+    step('Esc closes it and focus returns to the row (#mem-setup-tool-…)', (await active()).id === 'mem-setup-tool-' + firstTool, JSON.stringify(await active()));
+    await pressAt(rowSel, '.kit-row-chev');
+    await until('the harness drawer again', () => !!document.querySelector('#reader-root .kit-drawer-panel #kit-drawer-title'), null, 10000);
+    await delay(300);
+    await pressAt('#reader-root [data-drawer-close]');
+    await closedReader(); await delay(300);
+    step('the footer\'s Close does the same: closed, focus on the row', (await active()).id === 'mem-setup-tool-' + firstTool && !(await drawerOpen()), JSON.stringify(await active()));
+  }
 
+  // ── the connect drawer ──
+  await pressAt('#prj-connect');
+  await until('the connect drawer', () => !!document.querySelector('#reader-root .prj-connect'), null, 10000);
+  await delay(400);
+  {
+    const d = await drawerOpen();
+    step('"Connect an agent harness" opens ONE flow in a drawer named by it: pick → this computer → this project',
+      !!d && d.role === 'dialog' && d.label === 'Connect an agent harness' && await page.evaluate(() =>
+        document.querySelectorAll('#reader-root .prj-connect [data-viz="steps"] li').length === 3 && document.querySelectorAll('#reader-root .prj-connect .kit-row').length >= 2), JSON.stringify(d));
+    step('…focus is inside the drawer (never body)', (await active()).inReader, JSON.stringify(await active()));
+    step('…and it says what is true: it sets it up where it can, otherwise shows what to paste', await page.evaluate(() =>
+      /sets it up for you where it can; otherwise it shows exactly what to paste/.test(document.querySelector('#reader-root .prj-connect').textContent)));
+    const before = await page.evaluate(() => ((document.querySelector('#prj-tab-agents .kit-tab-count, #prj-tab-agents .kit-count') || {}).textContent || ''));
+    const picked = await page.evaluate(() => { const r = [...document.querySelectorAll('#reader-root [data-kit-row-open^="connect:"]')].find((b) => /Not set up for this project yet/.test(b.closest('.kit-row').textContent)); return r ? r.getAttribute('data-kit-row-open') : null; });
+    if (picked) {
+      await pressAt('#reader-root [data-kit-row-open="' + picked + '"]');
+      await until('the picked agent harness', () => !!document.querySelector('#reader-root [data-prj-connect="back"]'), null, 10000);
+      await delay(800);
+      step('a picked agent harness\'s flow: "On this computer" then "For this project", and a Done', await page.evaluate(() => {
+        const parts = [...document.querySelectorAll('#reader-root .prj-connect .kit-drawer-sec > .kit-drawer-eyebrow')].map((h) => h.textContent);
+        return parts[0] === 'On this computer' && parts.includes('For this project') && !!document.querySelector('#reader-root [data-prj-connect="done"]'); }));
+      await pressAt('#reader-root [data-prj-connect="back"]');
+      await delay(800);
+      step('Back leaves the project\'s list of agent harnesses unchanged (e2e m14)', await page.evaluate(() => ((document.querySelector('#prj-tab-agents .kit-tab-count, #prj-tab-agents .kit-count') || {}).textContent || '')) === before, picked);
+    }
+    await esc(); await closedReader(); await delay(400);
+    step('Esc closes the connect drawer and returns focus to #prj-connect', (await active()).id === 'prj-connect', JSON.stringify(await active()));
+  }
+
+  // ── Starting kit and the Reading budget drawer ──
   await tab('kit');
-  step('Starting kit: Brief · Documents · Knowledge rows and the one bar', await page.evaluate(() =>
-    document.querySelectorAll('[data-prj-panel="kit"] .kit-row').length === 3 && !!document.querySelector('[data-prj-panel="kit"] .prj-meter')));
+  step('Starting kit: the bands in order; Brief · Documents · Knowledge · Reading budget rows; the stack bar', bandsInOrder(await bands()) && await page.evaluate(() =>
+    ['kit:brief', 'kit:documents', 'kit:knowledge', 'kit:budget'].every((id) => !!document.querySelector('[data-prj-panel="kit"] [data-kit-row="' + id + '"]'))
+    && !!document.querySelector('.kit-band-glance [data-viz]')));
   await shot('simple-kit-dark');
-  await click('[data-prj-act="brief-edit"]');
-  await until('the brief editor', () => !!document.getElementById('mem-brief-text'));
-  step('Edit on the Brief row opens today\'s editor, focus in the text', (await active()).id === 'mem-brief-text', JSON.stringify(await active()));
-  await click('#mem-brief-cancel');
+  await pressAt('[data-prj-panel="kit"] [data-kit-row="kit:budget"]', '.kit-row-chev');
+  await until('the budget drawer', () => !!document.querySelector('#reader-root .kit-drawer-panel #kit-drawer-title'), null, 10000);
+  await delay(400);
+  step('the Reading budget row opens its drawer (named "Reading budget"), focus on its title', (await drawerOpen() || {}).label === 'Reading budget' && (await active()).id === 'kit-drawer-title', JSON.stringify(await drawerOpen()));
+  await esc(); await closedReader(); await delay(300);
+  step('…Esc returns focus to the Reading budget row', (await active()).id === 'prj-kit-budget', JSON.stringify(await active()));
+  await pressAt('[data-prj-panel="kit"] [data-kit-row="kit:brief"] [data-prj-act="brief-edit"]');
+  await until('the brief editor', () => !!document.getElementById('mem-brief-text'), null, 8000).catch(() => null);
+  step('Edit on the Brief row opens today\'s editor, focus in the text', (await active()).id === 'mem-brief-text', JSON.stringify(await active())
+    + ' ' + await page.evaluate(() => { const r = document.getElementById('reader-root'); return 'reader:' + (r ? r.textContent.slice(0, 80) : '') + ' panel:' + ((document.querySelector('[data-prj-panel]') || {}).getAttribute ? document.querySelector('[data-prj-panel]').getAttribute('data-prj-panel') : '') + ' edits:' + document.querySelectorAll('[data-prj-act="brief-edit"]').length; }));
+  if (await exists('#mem-brief-cancel')) await pressAt('#mem-brief-cancel');
   await delay(300);
 
-  // ── 2. Pro ────────────────────────────────────────────────────────────────
+  // ── 2. Pro, 1440 px, dark ─────────────────────────────────────────────────
   await setPro(true);
-  const proTabs = await page.evaluate(() => [...document.querySelectorAll('[data-kit-tab]')].map((b) => b.getAttribute('data-kit-tab')));
-  step('Pro draws six tabs', JSON.stringify(proTabs) === '["now","agents","kit","history","budget","computers"]', proTabs);
-  step('Pro: every tab has the same style (History, Budget, Computers are not link-coloured; review item 3)', await page.evaluate(() => {
-    const col = (id) => getComputedStyle(document.getElementById('prj-tab-' + id)).color;
-    return col('history') === col('agents') && col('budget') === col('agents') && col('computers') === col('agents'); }));
-  step('Pro: the sidebar meta gives way before the freshness dot (review item 5)', await page.evaluate(() =>
-    [...document.querySelectorAll('#sidebar .cur-sb-meta')].every((m) => { const d = m.querySelector('.fresh-dot'); if (!d) return true; const r = d.getBoundingClientRect(); const mr = m.getBoundingClientRect(); return r.right <= mr.right + 1; })));
-  step('Pro: the tile strip, and still no PRO label on the page', await page.evaluate(() => !!document.querySelector('.prj-page .cur-ov')
-    && !document.querySelector('.prj-page [data-pro-mark], .prj-page [data-pro-drawn]')));
+  const proTabs = await tabsOf();
+  step('Pro draws the SAME three tabs (History, Budget, Computers are retired)', JSON.stringify(proTabs) === JSON.stringify(simpleTabs), proTabs);
+  step('Pro: no PRO label on the page', await page.evaluate(() => !document.querySelector('.prj-page [data-pro-mark], .prj-page [data-pro-drawn]')));
   await tab('now');
-  step('Pro › now: the note, plus its facts as a table (work-stream, harness, model, computer, size, file)', await page.evaluate(() =>
-    !!document.querySelector('[data-prj-panel="now"] .prj-handoff-body') && /Work-stream/.test((document.querySelector('[data-kit-table="prj-now-facts"]') || {}).textContent || '')));
-  // v4.6.0 (owner P-1): "About this note" is ONE card with its heading
-  // inside, and the note's footer actions are never cut — measured.
-  const footFits = () => page.evaluate(() => {
-    const card = document.querySelector('[data-prj-panel="now"] section.prj-card[aria-label="The latest note"]');
-    const acts = card && card.querySelector('.prj-foot-acts');
-    if (!acts) return { ok: false, why: 'no actions line' };
-    const cr = card.getBoundingClientRect();
-    const bad = [...acts.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > cr.right + 0.5 || b.scrollWidth > b.clientWidth + 1; })
-      .map((b) => b.textContent.trim());
-    const facts = card.querySelector('.prj-foot-facts');
-    const below = facts && acts.getBoundingClientRect().top >= facts.getBoundingClientRect().bottom - 1;
-    return { ok: bad.length === 0 && below, why: (below ? '' : 'actions not below the facts; ') + bad.join(' | ') };
-  });
-  step('Pro › now: "About this note" is its own card with its heading inside (owner P-1)', await page.evaluate(() => {
-    const c = document.querySelector('[data-prj-panel="now"] section.prj-card[aria-label="About this note"]');
-    return !!c && !!c.querySelector('h2') && /About this note/.test(c.querySelector('h2').textContent) && !!c.querySelector('[data-kit-table="prj-now-facts"]'); }));
-  { const f = await footFits(); step('Pro › now: the footer\'s actions sit on their own line, none cut by the card (1360 px)', f.ok, f.why); }
+  step('Pro › Now: the glance adds ≤ 3 figures beside the relay', await page.evaluate(() => { const n = document.querySelectorAll('.kit-band-glance .kit-band-fig').length; return n >= 1 && n <= 3; }));
+  { const p = await primaries(); step('Pro › Now: still ONE primary, by the same rule', p.n === 1 && (p.needs ? p.inBand : p.connectPrimary), JSON.stringify(p)); }
+  await pressAt('.kit-band-record details > summary');
+  await delay(400);
+  step('Pro › Now: the Record band holds the journal AND every note of every work-stream (v4.x History)', await page.evaluate(() =>
+    !!document.querySelector('.kit-band-record [data-kit-table="prj-journal"]') && !!document.querySelector('.kit-band-record [data-kit-table="prj-history"]')));
+  await pressAt('.kit-band-record details > summary');
+  await delay(300);
   await shot('pro-now-dark');
-  for (const id of ['agents', 'history', 'budget', 'computers']) {
-    await tab(id);
-    step('Pro › ' + id + ': data is open — a table, no fold', await page.evaluate((t) => !!document.querySelector('[data-prj-panel="' + t + '"] .kit-table')
-      && !document.querySelector('[data-prj-panel="' + t + '"] > .prj-stack > details'), id));
-    await shot('pro-' + id + '-dark');
-  }
-
-  // ── 2b. folded in from e2e-context-pro.mjs (retired with the five-step page) ──
   await tab('agents');
+  step('Pro › Agent harnesses: the glance figures and the Rows / Table switch', await page.evaluate(() => document.querySelectorAll('.kit-band-glance .kit-band-fig').length >= 1
+    && !!document.querySelector('[data-kit-segmented="prj-agents-view"] [data-kit-seg="rows"]') && !!document.querySelector('[data-kit-segmented="prj-agents-view"] [data-kit-seg="table"]')
+    && !document.querySelector('[data-kit-seg="all"], [data-kit-seg="here"]')));
+  await shot('pro-agents-dark');
+  await pressAt('[data-kit-segmented="prj-agents-view"] [data-kit-seg="table"]');
+  await until('the table', () => !!document.querySelector('[data-kit-table="prj-agents"] table'), null, 8000).catch(() => null);
+  await delay(400);
   {
-    // Check again with a harness's reader open: the reader is refreshed in
-    // place and "What Setup read" stays as the user left it.
-    await click('#mem-setup-tool-claude-code');
-    await until('Claude Code\'s reader', () => !!document.querySelector('#reader-root .mem-setup-evfold'), null, 8000);
-    await delay(300);
-    await page.evaluate(() => { document.querySelector('#reader-root .mem-setup-evfold').open = false; });
+    const fit = await page.evaluate(() => {
+      const t = document.querySelector('[data-kit-table="prj-agents"] table'); const panel = document.querySelector('[data-prj-panel="agents"]');
+      if (!t || !panel) return null;
+      const pr = panel.getBoundingClientRect(); const ths = [...t.querySelectorAll('th')];
+      const reason = ths.find((h) => /^Reason/.test(h.textContent.trim()));
+      return { rows: t.querySelectorAll('tbody tr').length, computers: [...t.querySelectorAll('tbody tr')].every((r) => r.querySelectorAll('td').length > 2),
+        last: Math.round(ths[ths.length - 1].getBoundingClientRect().right), panelRight: Math.round(pr.right),
+        reasonW: reason ? Math.round(reason.getBoundingClientRect().width) : 0, subs: t.querySelectorAll('.kit-th-sub').length,
+        focus: document.activeElement && document.activeElement.getAttribute('data-kit-seg') };
+    });
+    step('Pro › Table: one table over ALL computers; every column fits at 1440; Reason readable; the routes under the names; focus on the switch',
+      !!fit && fit.rows >= 2 && fit.last <= fit.panelRight + 1 && fit.reasonW >= 180 && fit.subs >= 5 && fit.focus === 'table', JSON.stringify(fit));
+    await shot('pro-agents-table-dark');
+  }
+  await pressAt('[data-kit-segmented="prj-agents-view"] [data-kit-seg="rows"]');
+  await delay(500);
+  // The harness drawer in Pro: the facts too.
+  await pressAt(rowSel, '.kit-row-chev');
+  await until('the harness drawer (Pro)', () => !!document.querySelector('#reader-root .kit-drawer-panel #kit-drawer-title'), null, 10000);
+  await delay(400);
+  step('Pro: the harness drawer adds its Facts', await page.evaluate(() => /Facts/.test(document.getElementById('reader-root').textContent) && !!document.querySelector('#reader-root .kit-drawer-facts')));
+  await shot('drawer-pro-dark');
+  {
+    // Check again with a drawer open: it follows the new reading in place, and
+    // the "Every step, in full" fold stays as the user left it.
+    await page.evaluate(() => { const f = document.querySelector('#reader-root [data-fold-key="prj-drawer-steps"]'); if (f) f.open = true; });
+    await esc(); await closedReader(); await delay(300);
+    await pressAt(rowSel, '.kit-row-chev');
+    await until('the harness drawer (Pro) again', () => !!document.querySelector('#reader-root .kit-drawer-panel #kit-drawer-title'), null, 10000);
     await page.evaluate(() => { const b = document.querySelector('[data-prj-panel="agents"] [data-setup-act="check"]'); if (b) b.click(); });
-    await delay(400);
-    await until('the re-check to land', () => !document.querySelector('[data-prj-panel="agents"] [data-setup-act="check"][disabled]'), null, 15000);
-    await delay(800);
-    step('Check again with a reader open: the reader stays, "What Setup read" stays shut as left', await page.evaluate(() => {
-      const f = document.querySelector('#reader-root .mem-setup-evfold'); return !!f && f.open === false; }));
-    await page.evaluate(() => document.getElementById('reader-close-btn').click());
-    await delay(400);
+    await until('the re-check to land', () => !document.querySelector('[data-prj-panel="agents"] [data-setup-act="check"][disabled]'), null, 15000).catch(() => null);
+    await delay(1000);
+    step('a re-check with the drawer open: the drawer stays open, focus inside it (never body)', !!(await drawerOpen()) && (await active()).inReader, JSON.stringify(await active()));
+    await esc(); await closedReader(); await delay(300);
   }
   {
-    await click('#mem-setup-tool-antigravity');
-    await until('Antigravity\'s reader', () => !!document.querySelector('#reader-root .mem-setup-evfold'), null, 8000);
-    await page.evaluate(() => { document.querySelector('#reader-root .mem-setup-evfold').open = true; });
-    const t = await page.evaluate(() => document.querySelector('#reader-root .mem-setup-evbody').innerText);
-    step('Antigravity\'s "What Setup read": no maintainer notes or test dates', t.length > 40
-      && !/maintainer|observed|three separate files|not seen used|\b20\d\d-\d\d-\d\d\b/i.test(t), t.replace(/\s+/g, ' ').slice(0, 300));
-    await page.evaluate(() => document.getElementById('reader-close-btn').click());
-    await delay(400);
+    // Pro's add menu leads to the ONE connect drawer.
+    const before = await page.evaluate(() => ((document.querySelector('#prj-tab-agents .kit-tab-count, #prj-tab-agents .kit-count') || {}).textContent || ''));
+    if (await exists('#mem-setup-add')) {
+      await pressAt('#mem-setup-add');
+      await until('the Add menu', () => [...document.querySelectorAll('[role="option"]')].some((o) => /Cursor/.test(o.textContent || '')), null, 8000);
+      await page.evaluate(() => { const o = [...document.querySelectorAll('[role="option"]')].find((x) => /Cursor/.test(x.textContent || '')); if (o) o.setAttribute('data-e2e-pick', '1'); });
+      await pressAt('[data-e2e-pick="1"]');
+      await until('the connect drawer at Cursor', () => /Cursor/.test((document.querySelector('#reader-root #prj-connect-h') || {}).textContent || ''), null, 15000);
+      await delay(600);
+      step('Pro\'s add menu opens the ONE connect drawer at that agent harness, focus inside it', (await active()).inReader, JSON.stringify(await active()));
+      await pressAt('#reader-root [data-prj-connect="back"]');
+      await delay(1200);
+      await esc(); await closedReader(); await delay(600);
+      step('…and backing out leaves the list unchanged (it is added only when you go ahead)',
+        await page.evaluate(() => ((document.querySelector('#prj-tab-agents .kit-tab-count, #prj-tab-agents .kit-count') || {}).textContent || '')) === before, before);
+    } else step('Pro keeps the add menu on the Agent harnesses tab', false);
   }
-  {
-    // v4.3.0 fix round (e2e M6): Pro's add menu leads to the ONE connect flow.
-    const before = await page.evaluate(() => (document.querySelector('#prj-tab-agents .kit-tab-count') || {}).textContent);
-    await click('#mem-setup-add');
-    await until('the Add menu', () => [...document.querySelectorAll('[role="option"]')].some((o) => /Cursor/.test(o.textContent || '')), null, 8000);
-    await page.evaluate(() => { const o = [...document.querySelectorAll('[role="option"]')].find((x) => /Cursor/.test(x.textContent || '')); if (o) o.click(); });
-    await until('the connect flow at Cursor', () => /Cursor/.test((document.querySelector('#reader-root #prj-connect-h') || {}).textContent || ''), null, 15000);
-    await delay(600);
-    step('Pro\'s add menu opens the ONE connect flow at that agent, focus inside it', await page.evaluate(() =>
-      document.activeElement !== document.body && document.getElementById('reader-root').contains(document.activeElement)));
-    await page.evaluate(() => document.querySelector('#reader-root [data-prj-connect="back"]').click());
-    await delay(1200);
-    await page.evaluate(() => document.getElementById('reader-close-btn').click());
-    await delay(800);
-    step('...and backing out leaves the agent list unchanged (it is added only when you go ahead)',
-      await page.evaluate(() => (document.querySelector('#prj-tab-agents .kit-tab-count') || {}).textContent) === before, before);
-  }
-  // Pro off while on a Pro-only tab → Now.
-  await tab('history');
-  await setPro(false);
-  step('turning Pro off on a Pro-only tab falls back to Now', await page.evaluate(() => !!document.querySelector('[data-prj-panel="now"]')));
 
   // ── 3. light theme ──────────────────────────────────────────────────────
   await setTheme('light');
   await delay(300);
+  await tab('now'); await shot('pro-now-light');
+  await tab('agents'); await shot('pro-agents-light');
+  await setPro(false);
+  await setTheme('light');
   await tab('now'); await shot('simple-now-light');
   await tab('agents'); await shot('simple-agents-light');
   await tab('kit'); await shot('simple-kit-light');
-  await setPro(true);
-  await setTheme('light');
-  for (const id of ['now', 'agents', 'history', 'budget', 'computers']) { await tab(id); await shot('pro-' + id + '-light'); }
 
   // ── 4. 375 px ─────────────────────────────────────────────────────────────
   await setTheme('dark');
   await page.setViewport(375, 812, 1);
   await delay(500);
-  step('375 px: the tab strip scrolls sideways on one line, it never wraps (review item 7)', await page.evaluate(() => {
+  step('375 px: the tab strip stays on one line (it scrolls, never wraps)', await page.evaluate(() => {
     const tabsEl = document.querySelector('.kit-tabs'); const tops = [...tabsEl.querySelectorAll('.kit-tab')].map((t) => Math.round(t.getBoundingClientRect().top));
-    return new Set(tops).size === 1 && tabsEl.scrollWidth > tabsEl.clientWidth; }));
-  step('375 px: the Pro tiles are a compact strip, not the whole first screen (review item 9)', await page.evaluate(() => {
-    const g = document.querySelector('.prj-tiles .cur-ov-grid'); return !!g && g.getBoundingClientRect().height < innerHeight * 0.4; }),
-    await page.evaluate(() => { const g = document.querySelector('.prj-tiles .cur-ov-grid'); return g ? Math.round(g.getBoundingClientRect().height) : null; }));
-  step('no tile figure wraps (review item 4)', await page.evaluate(() => [...document.querySelectorAll('.prj-tiles .cur-ov-value')].every((v) => getComputedStyle(v).whiteSpace === 'nowrap')));
-  for (const id of ['now', 'agents', 'history', 'budget', 'computers']) {
-    await tab(id);
-    step('375 px, Pro › ' + id + ': no sideways scroll (tables stack)', await noSideways());
-    // v4.5.0 final round: a stacked card's value stays BESIDE its label and
-    // right-aligned, wrapping in its own column (shared/table.css). Wrapping
-    // the value UNDER the label left it left-aligned ("set up on each
-    // computer") and made Projects' cards taller.
-    {
-      const bad = await page.evaluate((pid) => {
-        const out = [];
-        for (const td of document.querySelectorAll('[data-prj-panel="' + pid + '"] .kit-table .kit-td')) {
-          if (getComputedStyle(td).display !== 'flex' || !td.textContent.trim()) continue;
-          const rg = document.createRange(); rg.selectNodeContents(td); const rects = [...rg.getClientRects()].filter((x) => x.width > 0);
-          if (!rects.length) continue;
-          const tr = td.getBoundingClientRect(); const cs = getComputedStyle(td);
-          const right = Math.max(...rects.map((x) => x.right)); const top = Math.min(...rects.map((x) => x.top));
-          if (tr.right - parseFloat(cs.paddingRight) - right > 4 || top - tr.top - parseFloat(cs.paddingTop) > 4) out.push(td.getAttribute('data-label') + ': ' + td.textContent.trim().slice(0, 40));
-        }
-        return out;
-      }, id);
-      step('375 px, Pro › ' + id + ': every stacked value sits beside its label, right-aligned', bad.length === 0, bad.join(' | '));
+    return new Set(tops).size === 1; }));
+  for (const pro of [false, true]) {
+    if (pro) await setPro(true);
+    for (const id of ['now', 'agents', 'kit']) {
+      await tab(id);
+      step('375 px, ' + (pro ? 'Pro' : 'Simple') + ' › ' + id + ': no sideways scroll', await noSideways(), await page.evaluate(() => {
+        const m = document.querySelector('main.main') || document.scrollingElement;
+        const mr = m.getBoundingClientRect().right;
+        const clipped = (e) => { for (let p = e.parentElement; p && p !== m; p = p.parentElement) { const o = getComputedStyle(p).overflowX; if (o !== 'visible') return true; } return false; };
+        const wide = [...m.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > mr + 0.5 && e.getBoundingClientRect().width > 0
+          && (!e.parentElement || e.parentElement.getBoundingClientRect().right <= mr + 0.5))
+          .slice(0, 6)
+          .map((e) => e.tagName + '.' + String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(' ').slice(0, 2).join('.') + ' r=' + Math.round(e.getBoundingClientRect().right) + ' w=' + Math.round(e.getBoundingClientRect().width));
+        // Which subtree, hidden, takes the sideways scroll away?
+        const culprits = [];
+        const walk = (el, depth) => {
+          for (const c of el.children) {
+            const prev = c.style.display; c.style.display = 'none';
+            const fixed = m.scrollWidth <= m.clientWidth + 1;
+            c.style.display = prev;
+            if (fixed) { culprits.push(c.tagName + '.' + String(c.className && c.className.baseVal !== undefined ? c.className.baseVal : c.className).split(' ').slice(0, 2).join('.')); if (depth < 7) walk(c, depth + 1); return; }
+          }
+        };
+        walk(m, 0);
+        return 'main ' + m.scrollWidth + '/' + m.clientWidth + ' doc ' + document.documentElement.scrollWidth + ' · ' + wide.join(' | ') + ' · culprit path: ' + culprits.join(' > ');
+      }));
+      await shot((pro ? 'pro-' : 'simple-') + id + '-375');
     }
-    if (id === 'history') {
-      step('375 px: a table caption is a line of its own (review item 11)', await page.evaluate(() => {
-        const c = document.querySelector('[data-prj-panel="history"] .kit-table-caption'); const w = c && c.closest('.kit-table-wrap');
-        return !!c && getComputedStyle(c).display === 'block' && c.getBoundingClientRect().width >= w.getBoundingClientRect().width * 0.8; }));
-    }
-    if (id === 'now') { const f = await footFits(); step('375 px, Pro › now: the footer\'s actions wrap on their own line, none cut (owner P-1)', f.ok, f.why); }
-    await shot('pro-' + id + '-375');
+    // A drawer at phone width: inside the screen, no sideways scroll.
+    await tab('agents');
+    await pressAt(rowSel, '.kit-row-chev');
+    await until('the harness drawer at 375', () => !!document.querySelector('#reader-root .kit-drawer-panel #kit-drawer-title'), null, 10000);
+    await delay(400);
+    step('375 px, ' + (pro ? 'Pro' : 'Simple') + ': the harness drawer fits the screen', await page.evaluate(() => {
+      const p = document.querySelector('#reader-root .reader-panel'); const r = p.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1; }));
+    await shot('drawer-' + (pro ? 'pro' : 'simple') + '-375');
+    await esc(); await closedReader(); await delay(300);
   }
+  await page.setViewport(1440, 1000, 1);
   await setPro(false);
-  for (const id of ['now', 'agents', 'kit']) {
-    await tab(id);
-    step('375 px, Simple › ' + id + ': no sideways scroll', await noSideways());
-    if (id === 'agents') {
-      // v4.6.0 (owner P-2): a row that is not Ready says WHY on the row.
-      const r = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-cl')].map((card) => ({
-        chip: ((card.querySelector('.kit-cl-status .kit-chip-label') || {}).textContent || '').trim(),
-        meta: ((card.querySelector('.kit-cl-why') || {}).textContent || '').trim() })));
-      const bad = r.filter((x) => x.chip && !/^Ready$/.test(x.chip) && (!x.meta || /^\d+ (steps? left|to fix)\b/.test(x.meta)));
-      step('Simple › agents: every row that is not Ready says why on the row (owner P-2)', r.length > 0 && bad.length === 0, JSON.stringify(bad.length ? bad : r).slice(0, 400));
-    }
-    await shot('simple-' + id + '-375');
-  }
-  // ── 4b. v4.3.0 fix round — the must-fix behaviours, in Simple (AFTER the
-  //        acceptance shots: these steps write saves and change settings) ──
-  await page.setViewport(1360, 1000, 1);
-  await setPro(false);
+
+  // ── 5. the must-fix behaviours, in Simple (AFTER the acceptance shots:
+  //       these steps write saves and change settings) ──
   await tab('agents');
-  // Review items 1–2 and e2e M6: the toolbar connects; a fix appears once; the folder prompt is an optional notice.
-  step('Simple › Agents: the toolbar says "+ Connect an agent" (no "+ Add an agent harness")', await page.evaluate(() =>
-    !!document.querySelector('#prj-agents-connect') && !document.querySelector('[data-prj-panel="agents"] #mem-setup-add')));
-  step('a row whose fix is in a notice carries a SHORT reason and no fix button (the fix appears once)', await page.evaluate(() => {
-    const notices = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-notice-title')].map((n) => n.textContent);
-    const cards = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-cl')];
-    return cards.length > 0 && cards.every((r) => { const meta = (r.querySelector('.kit-cl-why') || {}).textContent || ''; return !notices.some((t) => t.length > 20 && meta.includes(t.replace(/\.$/, ''))); });
-  }));
-  // Owner decision (2026-11-30): A FIX APPEARS ONCE — a warning about an
-  // agent's line points to that line and carries no button; no press on a
-  // notice is also drawn inside a checklist card.
-  {
-    const r = await page.evaluate(() => {
-      const panel = document.querySelector('[data-prj-panel="agents"]');
-      const id = (b) => [...b.attributes].filter((a) => /^data-(setup|prj)-act$|^data-(tool|skill|path|cmd|name)$|^href$/.test(a.name)).map((a) => a.name + '=' + a.value).sort().join(' ');
-      const inCards = new Set([...panel.querySelectorAll('.kit-cl button, .kit-cl a[href]')].map(id));
-      const notices = [...panel.querySelectorAll('.kit-notice')];
-      const pointing = notices.filter((n) => /Its fix is on .+’s checklist, on the “.+” line\./.test(n.textContent));
-      const twice = notices.flatMap((n) => [...n.querySelectorAll('button, a[href]')].map(id)).filter((x) => x && inCards.has(x));
-      return { pointing: pointing.length, pointingWithButton: pointing.filter((n) => n.querySelector('button, a[href]')).length, twice };
-    });
-    step('Simple › Agents: a fix appears ONCE — a notice about an agent\'s line points to it with no button, and no notice press is also on a card',
-      r.pointing > 0 && r.pointingWithButton === 0 && r.twice.length === 0, JSON.stringify(r));
-  }
-  step('the folder prompt is a kit notice, optional for a project without code', await page.evaluate(() =>
-    [...document.querySelectorAll('[data-prj-panel="agents"] .kit-notice')].some((n) => /If this project has a folder on this/.test(n.textContent) && /without code can skip/.test(n.textContent))));
-  // e2e M4: focus after Check again stays on the control, never body.
-  await page.evaluate(() => document.querySelector('[data-prj-panel="agents"] [data-setup-act="check"]').focus());
-  await page.evaluate(() => document.querySelector('[data-prj-panel="agents"] [data-setup-act="check"]').click());
+  // Check again keeps focus on itself.
+  await pressAt('[data-prj-panel="agents"] [data-setup-act="check"]');
   await delay(2500);
-  step('after Check again, focus is on Check again (never body)', await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-setup-act') === 'check'),
-    JSON.stringify(await active()));
-  // e2e M3: a background paint never shuts an open menu, never takes a field.
-  await click('#prj-more');
+  step('after Check again, focus is on Check again (never body)', (await active()).act === 'check', JSON.stringify(await active()));
+  // A background paint never shuts an open menu, never takes a field.
+  await pressAt('#prj-more');
   await until('the ··· menu', () => document.getElementById('prj-more').getAttribute('aria-expanded') === 'true');
   agentSave('claude-code', 'A SAVE WHILE THE MENU IS OPEN');
   await wake();
   await delay(3000);
   step('a background refresh does NOT close an open menu (···)', await page.evaluate(() => document.getElementById('prj-more').getAttribute('aria-expanded') === 'true'));
-  await click('#prj-more');   // the trigger toggles the menu shut
+  await pressAt('#prj-more');   // the trigger toggles the menu shut
   await until('the menu to close', () => document.getElementById('prj-more').getAttribute('aria-expanded') !== 'true', null, 4000).catch(() => null);
   await until('the deferred paint after the menu closes', () => /just now/.test(document.querySelector('.kit-op-status').textContent), null, 15000).catch(() => null);
   step('...and the deferred paint lands once it closes', await page.evaluate(() => /just now/.test(document.querySelector('.kit-op-status').textContent)),
     await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
-  if (await click('[data-prj-panel="agents"] .kit-notice [data-setup-act="choose-repo"]')) {
+  if (await exists('[data-prj-panel="agents"] .kit-notice [data-setup-act="choose-repo"]')) {
+    step('the folder prompt is a kit notice, optional for a project without code', await page.evaluate(() =>
+      [...document.querySelectorAll('[data-prj-panel="agents"] .kit-notice')].some((n) => /If this project has a folder on this/.test(n.textContent) && /without code can skip/.test(n.textContent))));
+    await pressAt('[data-prj-panel="agents"] .kit-notice [data-setup-act="choose-repo"]');
     await until('the folder field', () => !!document.getElementById('mem-setup-repo-input'), null, 5000).catch(() => null);
     await page.evaluate(() => { const f = document.getElementById('mem-setup-repo-input'); if (f) { f.focus(); f.value = '/tmp/typing-here'; } });
     agentSave('claude-code', 'A SAVE WHILE TYPING');
@@ -460,142 +536,124 @@ try {
       await page.evaluate(() => JSON.stringify({ a: document.activeElement && (document.activeElement.id || document.activeElement.tagName), f: !!document.getElementById('mem-setup-repo-input') })));
     await page.evaluate(() => { const f = document.getElementById('mem-setup-repo-input'); if (f) f.blur(); });
     await delay(1200);
-  }
-  // Audit B1: a NEW work-stream saved after mount becomes the Now card's note.
+  } else step('the folder prompt (Set the folder) is on the Agent harnesses tab before a folder is set', false);
+  // Audit B1: a NEW work-stream saved after mount becomes the Now note.
   await tab('now');
   agentSave('session-after-mount', 'A NEW WORK-STREAM AFTER MOUNT');
   await wake();
-  await until('the new work-stream on the Now card', () => /A NEW WORK-STREAM AFTER MOUNT/.test((document.querySelector('.prj-handoff-body') || {}).textContent || ''), null, 15000).catch(() => null);
+  await until('the new work-stream on Now', () => /A NEW WORK-STREAM AFTER MOUNT/.test((document.querySelector('[data-prj-panel="now"] .prj-latest') || {}).textContent || ''), null, 15000).catch(() => null);
   step('B1: a work-stream added after mount is fetched and shown on Now (never stuck on "Reading the note…")', await page.evaluate(() =>
-    /A NEW WORK-STREAM AFTER MOUNT/.test((document.querySelector('.prj-handoff-body') || {}).textContent || '') && !document.querySelector('.prj-handoff-body [aria-busy="true"]')));
+    /A NEW WORK-STREAM AFTER MOUNT/.test((document.querySelector('[data-prj-panel="now"] .prj-latest') || {}).textContent || '') && !document.querySelector('[data-prj-panel="now"] .prj-latest [aria-busy="true"]')));
   // e2e M7: delete says whose notes, the card is AT the press and in view, Keep it returns focus.
-  const delLabel = await page.evaluate(() => (document.querySelector('[data-prj-panel="now"] [data-ws-delete]') || {}).textContent || '');
-  // re-audit 2 item 3: it names the NOTES (the work-stream), never one agent.
-  step('the Now card\'s delete names the notes it deletes, never one agent', /^Delete the notes saved as “[^”]+”…$/.test(delLabel) && !/’s notes/.test(delLabel), delLabel);
-  await page.evaluate(() => document.querySelector('[data-prj-panel="now"] [data-ws-delete]').click());
+  const delLabel = await page.evaluate(() => ((document.querySelector('[data-prj-panel="now"] [data-ws-delete]') || {}).textContent || '').trim());
+  step('the note\'s delete names the notes it deletes, never one agent', /^Delete the notes saved as “[^”]+”…$/.test(delLabel) && !/’s notes/.test(delLabel), delLabel);
+  await pressAt('[data-prj-panel="now"] [data-ws-delete]');
   await until('the delete card', () => !!document.querySelector('.mem-wsdel-card') && !document.querySelector('.mem-wsdel-card [disabled]#mem-ws-del-no'), null, 8000);
   await delay(600);
-  step('the confirm card renders AT the note (before Earlier notes) and is in view, its field focused', await page.evaluate(() => {
-    const card = document.querySelector('.mem-wsdel-card'); const earlier = [...document.querySelectorAll('.prj-h')].find((h) => /Earlier notes/.test(h.textContent));
+  step('the confirm card renders AT the note (before Other work-streams) and is in view, its field focused', await page.evaluate(() => {
+    const card = document.querySelector('.mem-wsdel-card'); const others = [...document.querySelectorAll('.prj-eyebrow')].find((h) => /Other work-streams/.test(h.textContent));
     const r = card.getBoundingClientRect();
-    return (!earlier || (card.compareDocumentPosition(earlier) & Node.DOCUMENT_POSITION_FOLLOWING)) && r.top < innerHeight && r.bottom > 0
+    return (!others || (card.compareDocumentPosition(others) & Node.DOCUMENT_POSITION_FOLLOWING)) && r.top < innerHeight && r.bottom > 0
       && document.activeElement && document.activeElement.id === 'mem-ws-del-input';
   }));
   step('...and shows the name to type as visible text', await page.evaluate(() => !!document.querySelector('.mem-wsdel-card code.mem-wsdel-name')));
   step('...and says who saved them, by agent and computer', await page.evaluate(() => /^Saved by .+ \(.+\)\.$/.test(((document.querySelector('.mem-wsdel-card .mem-wsdel-savedby') || {}).textContent || '').trim())),
     await page.evaluate(() => (document.querySelector('.mem-wsdel-card .mem-wsdel-savedby') || {}).textContent || 'none'));
-  await click('#mem-ws-del-no');
+  await pressAt('#mem-ws-del-no');
   await delay(500);
   step('Keep it puts focus back on the Delete press (never body)', await page.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-ws-delete')),
     JSON.stringify(await active()));
-  // Audit M1: over the window is said in Simple.
+  // Audit M1: over the window is said in Simple — a needs-you item, page-level.
   await page.evaluate(async () => { await fetch('/api/config/context-window', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contextWindowTokens: 8000, harnessEstimateTokens: 6000 }) }); });
   await page.evaluate(() => location.reload());
   await until('the page again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
-  await delay(1500);
   await tab('kit');
-  await until('the measurement', () => !!document.querySelector('[data-prj-panel="kit"] .prj-meter'), null, 15000).catch(() => null);
-  step('M1: Simple › Starting kit says "Over the window by …" when the start does not fit', await page.evaluate(() => /Over the window by ≈/.test(document.querySelector('[data-prj-panel="kit"]').textContent)));
-  step('the reading-budget picker is beside the bar, in Simple', await page.evaluate(() => !!document.querySelector('[data-prj-panel="kit"] #mem-budget-lb')));
+  await until('the measurement', () => /Over the window by ≈/.test(document.querySelector('.prj-page').textContent), null, 15000).catch(() => null);
+  step('M1: Simple says "Over the window by …" as a needs-you item when the start does not fit', await page.evaluate(() =>
+    [...document.querySelectorAll('.kit-band-need')].some((li) => /Over the window by ≈/.test(li.textContent) && !!li.querySelector('[data-prj-act="budget-open"]'))));
+  await pressAt('.kit-band-need [data-prj-act="budget-open"]');
+  await until('the budget drawer from the band', () => (document.querySelector('#reader-root .reader-panel') || { getAttribute: () => '' }).getAttribute('aria-label') === 'Reading budget', null, 10000).catch(() => null);
+  step('…its ONE fix opens the Reading budget drawer', (await drawerOpen() || {}).label === 'Reading budget', JSON.stringify(await drawerOpen()));
+  await esc(); await closedReader(); await delay(300);
+  step('the reading-budget picker is on Starting kit, in Simple', await exists('[data-prj-panel="kit"] #mem-budget-lb'));
   await page.evaluate(async () => { await fetch('/api/config/context-window', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contextWindowTokens: 200000, harnessEstimateTokens: null }) }); });
   await page.evaluate(() => location.reload());
   await until('the page again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
   await delay(1200);
   await tab('kit');
-  await click('[data-kit-row-open="kit:documents"]');
+  await pressAt('[data-prj-panel="kit"] [data-kit-row="kit:documents"]', '.kit-row-chev');
   await delay(600);
   step('Simple: the Documents row opens the list — each with its At-start picker, Edit, Delete', await page.evaluate(() =>
     document.querySelectorAll('[data-kit-table="prj-docs"] [data-fnd-first] [data-lb-trigger]').length >= 1
     && document.querySelectorAll('[data-kit-table="prj-docs"] [data-fnd-delete]').length >= 1));
-  // e2e M4: Save brief by keyboard → focus on the Brief's Edit, and the next Tab stays on the page.
-  await click('[data-prj-act="brief-edit"]');
+  // e2e M4: Save brief by keyboard → focus on the Brief's Edit.
+  await pressAt('[data-prj-act="brief-edit"]');
   await until('the brief editor', () => !!document.getElementById('mem-brief-text'));
   await page.evaluate(() => { const t = document.getElementById('mem-brief-text'); t.value = t.value + '\nOne more line.'; t.dispatchEvent(new Event('input', { bubbles: true })); t.focus(); });
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 's', code: 'KeyS', modifiers: 4, windowsVirtualKeyCode: 83 });
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 's', code: 'KeyS', modifiers: 4, windowsVirtualKeyCode: 83 });
   await until('the save to land', () => !document.getElementById('mem-brief-text'), null, 10000).catch(() => null);
   await delay(800);
-  step('after Save brief, focus is on the Brief\'s Edit (never body)', await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-prj-act') === 'brief-edit'),
-    JSON.stringify(await active()));
+  step('after Save brief, focus is on the Brief\'s Edit (never body)', (await active()).act === 'brief-edit', JSON.stringify(await active()));
   // e2e M2: + New project lands on a working form with focus in it.
-  await click('#mem-new-project');
+  await pressAt('#mem-new-project');
   await until('the Domains create form', () => !!document.getElementById('dm-proj-name') && document.activeElement && document.activeElement.id === 'dm-proj-name', null, 15000).catch(() => null);
   step('+ New project lands on the create form, focus in its name field, in view', await page.evaluate(() => {
     const el = document.getElementById('dm-proj-name'); if (!el || document.activeElement !== el) return false;
     const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), JSON.stringify(await active()));
-  await page.evaluate(() => { const b = document.querySelector('.rail [data-view="memory"], [data-rail="memory"], #rail-btn-memory'); if (b) b.click(); });
+  await pressAt('#rail .rail-btn[data-view="memory"]');
   await until('Projects again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 20000);
   await delay(800);
 
-  // ── 5. e2e M7: a real delete, then every count agrees ───────────────────
-  await page.setViewport(1360, 1000, 1);
+  // ── 6. a real delete: listed nowhere after it ───────────────────────────
   await setPro(true);
   await tab('now');
   {
     const scope = await page.evaluate(() => document.querySelector('[data-prj-panel="now"] [data-ws-delete]').getAttribute('data-ws-delete'));
-    await page.evaluate(() => document.querySelector('[data-prj-panel="now"] [data-ws-delete]').click());
+    await pressAt('[data-prj-panel="now"] [data-ws-delete]');
     await until('the delete preview', () => !!document.querySelector('.mem-wsdel-card code.mem-wsdel-name') && !!document.querySelector('.mem-wsdel-list'), null, 8000);
     await page.evaluate((sc) => { const i = document.getElementById('mem-ws-del-input'); i.value = sc; i.dispatchEvent(new Event('input', { bubbles: true })); }, scope);
-    await page.evaluate(() => document.getElementById('mem-ws-del-go').click());
+    await pressAt('#mem-ws-del-go');
     await until('the outcome', () => !!document.getElementById('mem-ws-del-dismiss'), null, 15000);
     await delay(4000);
-    const counts = await page.evaluate((sc) => ({
-      history: (document.querySelector('#prj-tab-history .kit-tab-count') || {}).textContent || '',
-      agentsTab: (document.querySelector('#prj-tab-agents .kit-tab-count') || {}).textContent || '',
-      agentsTile: ((([...document.querySelectorAll('.prj-tiles .cur-ov-card')].find((c) => /Agents/i.test(c.textContent)) || { querySelector: () => null }).querySelector('.cur-ov-value')) || {}).textContent || '',
+    const after = await page.evaluate((sc) => ({
       outcome: document.querySelector('.mem-wsdel-outcome') ? document.querySelector('.mem-wsdel-outcome').textContent : '',
       deletedStillListed: [...document.querySelectorAll('[data-kit-row-open^="note:"]')].some((b) => decodeURIComponent((b.getAttribute('data-kit-row-open') || '').split(':')[1] || '') === sc),
     }), scope);
-    const n = (x) => (/\d+/.exec(x) || [''])[0];
-    step('after a delete, the Agents tab count and the Agents tile agree', n(counts.agentsTab) === n(counts.agentsTile), JSON.stringify(counts));
-    step('...the deleted work-stream is listed nowhere, and the outcome prints no long path', !counts.deletedStillListed && !/\/Users\/|\.curator-trash/.test(counts.outcome), JSON.stringify(counts));
-    await click('#mem-ws-del-dismiss');
+    step('after a delete, the deleted work-stream is listed nowhere, and the outcome prints no long path', !after.deletedStillListed && !/\/Users\/|\.curator-trash/.test(after.outcome), JSON.stringify(after));
+    await pressAt('#mem-ws-del-dismiss');
     await delay(500);
-    step('Dismiss puts focus on the page (never body)', await page.evaluate(() => document.activeElement && document.activeElement !== document.body), JSON.stringify(await active()));
+    step('Dismiss puts focus on the page (never body)', !(await active()).body, JSON.stringify(await active()));
   }
-  // ── 6. Agents setup (2026-11-30, owner-approved PROPOSAL-agents-setup) ──
-  // The instructions card, the per-agent checklist, Copy the instructions
-  // (clipboard), Show the file, the reader's one step left first, "Open this
-  // project in ‹agent›" with the second-copy notice, All computers / This Mac
-  // — at 1440 and 375 px, with REAL pointer presses at coordinates
-  // (elementFromPoint + CDP mouse events), never el.click().
+
+  // ── 7. Agents setup in the drawers (v4.9.0's checklist, on 6.1's surfaces) ──
   {
-    const pressAt = async (sel) => {
-      const h = await page.evaluate((x) => {
-        const el = document.querySelector(x); if (!el) return null;
-        el.scrollIntoView({ block: 'center' });
-        const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
-        const hit = document.elementFromPoint(cx, cy);
-        return { x: cx, y: cy, ok: !!hit && (hit === el || el.contains(hit)) };
-      }, sel);
-      if (!h || !h.ok) throw new Error('press refused (covered or missing): ' + sel);
-      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
-      await page.click(h.x, h.y);
-    };
     const copied = () => page.evaluate(() => (window.__copied || []).slice());
     const recordClipboard = () => page.evaluate(() => {
       window.__copied = [];
       navigator.clipboard.writeText = (t) => { window.__copied.push(String(t)); return Promise.resolve(); };
     });
-    await page.setViewport(1440, 1000, 1);
     await setPro(false);
     await tab('agents');
     await recordClipboard();
-    step('Agents setup: the instructions card is first, in Simple, with Copy the instructions and (no folder yet) Set the folder', await page.evaluate(() => {
-      const c = document.getElementById('prj-agents-instructions'); if (!c) return false;
-      const cards = document.querySelector('[data-prj-panel="agents"] .kit-cl');
-      return /This project’s agent instructions/.test(c.textContent) && !!c.querySelector('[data-setup-act="copy-block"]') && !!c.querySelector('[data-setup-act="choose-repo"]')
-        && (!cards || (c.compareDocumentPosition(cards) & Node.DOCUMENT_POSITION_FOLLOWING));
-    }));
-    await pressAt('#prj-agents-instructions [data-setup-act="copy-block"]');
+    // The instructions row → its drawer: Copy the instructions and (no folder yet) Set the folder.
+    await pressAt('[data-prj-panel="agents"] [data-kit-row="instructions"]', '.kit-row-chev');
+    await until('the instructions drawer', () => (document.querySelector('#reader-root .reader-panel') || { getAttribute: () => '' }).getAttribute('aria-label') === 'This project’s instructions', null, 10000).catch(() => null);
+    await delay(400);
+    step('the instructions row opens its drawer: Copy the instructions, and (no folder yet) Set the folder', await page.evaluate(() =>
+      !!document.querySelector('#reader-root [data-setup-act="copy-block"]') && !!document.querySelector('#reader-root [data-setup-act="choose-repo"]')));
+    await pressAt('#reader-root #prj-agents-instructions-card [data-setup-act="copy-block"]');
     await until('the copy', () => (window.__copied || []).length > 0, null, 8000).catch(() => null);
     const block = (await copied())[0] || '';
     step('Copy the instructions puts the project\'s instructions on the clipboard (a real press)', /exhibit-site/.test(block) && block.length > 200, block.slice(0, 120));
-    // Fix round (audit M3): "Show the file" with NO folder set was a dead
-    // press — a new user's first state. It opens the set-the-folder prompt,
-    // with the caret in its field, and says why.
-    const noFolderShow = '[data-prj-panel="agents"] .kit-cl-item[data-cl-item="instructions"] [data-setup-act="file-open"]';
-    if (await page.evaluate((x) => !!document.querySelector(x), noFolderShow)) {
+    await esc(); await closedReader(); await delay(300);
+    step('…Esc returns focus to the instructions row', (await active()).id === 'prj-agents-instructions', JSON.stringify(await active()));
+    // M3: "Show the file" with no folder set (in the harness drawer's checklist).
+    await pressAt(rowSel, '.kit-row-chev');
+    await until('the harness drawer', () => !!document.querySelector('#reader-root .kit-drawer-panel #kit-drawer-title'), null, 10000);
+    await delay(300);
+    const noFolderShow = '#reader-root .kit-cl-item[data-cl-item="instructions"] [data-setup-act="file-open"]';
+    if (await exists(noFolderShow)) {
       await pressAt(noFolderShow);
       await until('the folder prompt', () => document.activeElement && document.activeElement.id === 'mem-setup-repo-input', null, 8000).catch(() => null);
       await delay(300);
@@ -603,8 +661,10 @@ try {
         const a = document.activeElement; const toast = [...document.querySelectorAll('.cur-toast')].map((t) => t.textContent).join(' ');
         return !!a && a.id === 'mem-setup-repo-input' && /Set this project’s folder first/.test(toast);
       }), JSON.stringify(await active()));
-      await shot('agents-setup-show-file-no-folder-1440');
-    } else step('M3: an agent card\'s "Show the file" is drawn before the folder is set', false);
+      await page.evaluate(() => { const f = document.getElementById('mem-setup-repo-input'); if (f) f.blur(); });
+    } else step('M3: the harness drawer\'s checklist draws "Show the file" before the folder is set', false);
+    if (await drawerOpen()) { await esc(); await closedReader(); }
+    await delay(300);
     // A project folder on this computer with the instructions in it, and a
     // SECOND copy of it (decision 8), both named in Claude Code's folder list.
     const repo = path.join(ws.home, 'code', 'exhibit-site');
@@ -620,61 +680,51 @@ try {
     writeFileSync(path.join(ws.home, '.claude.json'), JSON.stringify({ projects: { [repo]: {}, [old]: {} } }, null, 2));
     const put = await page.evaluate(async (p) => (await fetch('/api/setup/projects/early-computing/exhibit-site/repo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) })).ok, repo);
     step('(set the project folder for the rest of this section)', put);
+    await page.evaluate(() => location.reload());
+    await until('the page again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+    await tab('agents');
     await pressAt('[data-prj-panel="agents"] [data-setup-act="check"]');
-    await until('the instruction files', () => !!document.querySelector('#prj-agents-instructions [data-kit-row-open="file:AGENTS.md"]'), null, 20000).catch(() => null);
+    await until('the second copy', () => /Another copy of exhibit-site is on this/.test(document.querySelector('.prj-page').textContent), null, 20000).catch(() => null);
     await delay(800);
-    step('the instructions card lists each file, its state and who reads it', await page.evaluate(() => {
-      const t = (document.getElementById('prj-agents-instructions') || {}).textContent || '';
+    step('the second copy of this project on this computer is a needs-you item, with ONE fix', await page.evaluate(() =>
+      [...document.querySelectorAll('.kit-band-need')].some((li) => /Another copy of exhibit-site is on this/.test(li.textContent) && /exhibit-site-old/.test(li.textContent)
+        && li.querySelectorAll('.kit-band-need-fix button').length === 1)));
+    await pressAt('[data-prj-panel="agents"] [data-kit-row="instructions"]', '.kit-row-chev');
+    await until('the instructions drawer with files', () => !!document.querySelector('#reader-root [data-kit-row-open="file:AGENTS.md"]'), null, 15000).catch(() => null);
+    step('the instructions drawer lists each file, its state and who reads it, in the set folder', await page.evaluate(() => {
+      const t = (document.getElementById('reader-root') || {}).textContent || '';
       return /AGENTS\.md/.test(t) && /CLAUDE\.md/.test(t) && /read by/.test(t) && /~\/code\/exhibit-site/.test(t);
-    }), await page.evaluate(() => ((document.getElementById('prj-agents-instructions') || {}).textContent || '').replace(/\s+/g, ' ').slice(0, 400)));
-    step('the second copy of this project on this computer is said (both modes: a kit notice)', await page.evaluate(() =>
-      [...document.querySelectorAll('[data-prj-panel="agents"] .kit-notice')].some((n) => /Another copy of exhibit-site is on this/.test(n.textContent) && /exhibit-site-old/.test(n.textContent))));
-    const cardFacts = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-cl')].map((c) => ({
-      id: c.id, folded: !!c.querySelector('.kit-cl-ticks'),
-      items: [...c.querySelectorAll('.kit-cl-item')].map((li) => ({ key: li.getAttribute('data-cl-item'), buttons: li.querySelectorAll('button').length,
-        lead: ((li.querySelector('.kit-cl-lead') || {}).textContent || ''), route: !!li.querySelector('.kit-cl-route') })),
-      next: c.querySelectorAll('.kit-cl-item.is-next').length, why: ((c.querySelector('.kit-cl-why') || {}).textContent || '').trim(),
-      chip: ((c.querySelector('.kit-cl-status .kit-chip-label') || {}).textContent || '').trim() })));
-    const open = cardFacts.filter((c) => !c.folded);
-    step('each agent not Ready: four lines (Connected · Knows how · Knows this project · Has saved), each with a route and its state in words',
-      open.length >= 1 && open.every((c) => c.items.map((i) => i.key).join() === 'connect,skills,instructions,save' && c.items.every((i) => i.route && /\.$/.test(i.lead))), JSON.stringify(cardFacts).slice(0, 600));
-    step('…one action a line, the instructions line always its pair (Copy + Show the file); at most one tinted to-do line',
-      open.every((c) => c.items.every((i) => i.buttons <= (i.key === 'instructions' ? 2 : 1)) && c.items.find((i) => i.key === 'instructions').buttons === 2 && c.next <= 1), JSON.stringify(open));
-    step('…and a "Needs you" never stands without its reason', cardFacts.every((c) => c.chip !== 'Needs you' || c.why.length > 10), JSON.stringify(cardFacts.map((c) => [c.chip, c.why])));
-    await shot('agents-setup-simple-1440');
-    // A press inside a checklist line returns focus to that line, never body.
-    const ag = open.find((c) => /antigravity/.test(c.id)) || open[0];
-    await recordClipboard();
-    await pressAt('#' + ag.id + '-instructions [data-setup-act="copy-block"]');
-    await delay(1500);
-    const f1 = await page.evaluate(() => { const a = document.activeElement; return { body: a === document.body, inItem: !!(a && a.closest && a.closest('.kit-cl-item')), id: a && (a.id || a.getAttribute('data-setup-act')) }; });
-    step('a press inside a checklist line copies, and focus stays in that line after the repaint (never body)', !f1.body && f1.inItem && (await copied()).length === 1, JSON.stringify(f1));
-    // Show the file: the file opens in the reader.
-    await pressAt('#' + ag.id + '-instructions [data-setup-act="file-open"]');
-    await until('the file reader', () => /AGENTS\.md|CLAUDE\.md/.test((document.querySelector('#reader-root') || {}).textContent || '') && !!document.querySelector('#reader-root .reader-body, #reader-root article, #reader-root [class*="reader"]'), null, 10000).catch(() => null);
-    await delay(500);
-    step('Show the file opens the instruction file in the reader', await page.evaluate(() => /exhibit-site/.test((document.querySelector('#reader-root') || {}).textContent || '')));
-    await key('Escape', 'Escape', 27);
-    await delay(600);
-    step('…closing it, focus is not on body', !(await active()).body, JSON.stringify(await active()));
-    // The agent's reader: the one step left first.
-    await pressAt('#' + ag.id + ' .kit-cl-open');
-    await until('the agent reader', () => !!document.querySelector('#reader-root .mem-setup-reader'), null, 10000);
-    await delay(500);
-    const rd = await page.evaluate(() => {
-      const r = document.querySelector('#reader-root .mem-setup-reader');
-      const pos = (s) => { const el = r.querySelector(s); return el ? [...r.querySelectorAll('*')].indexOf(el) : -1; };
-      return { todo: pos('.mem-setup-todo'), done: pos('.mem-setup-done'), ev: pos('.mem-setup-evfold'), type: ((document.querySelector('#reader-root') || {}).textContent || '').includes('Agent'),
-        text: r.textContent.replace(/\s+/g, ' ').slice(0, 300) };
+    }), await page.evaluate(() => ((document.getElementById('reader-root') || {}).textContent || '').replace(/\s+/g, ' ').slice(0, 400)));
+    await esc(); await closedReader(); await delay(300);
+    // A harness's drawer: the four lines with their routes; a press inside a line keeps focus there.
+    const r2 = await rowsInfo();
+    const ag = r2.find((r) => /antigravity/.test(r.id)) || r2[0];
+    const agSel = '[data-prj-panel="agents"] .kit-row[data-kit-row="' + ag.id + '"]';
+    await pressAt(agSel, '.kit-row-chev');
+    await until('the harness drawer', () => !!document.querySelector('#reader-root .kit-drawer-panel .kit-cl'), null, 10000);
+    await delay(400);
+    const cl = await page.evaluate(() => {
+      const c = document.querySelector('#reader-root .kit-cl'); if (!c) return null;
+      return { folded: !!c.querySelector('.kit-cl-ticks'), items: [...c.querySelectorAll('.kit-cl-item')].map((li) => ({ key: li.getAttribute('data-cl-item'), buttons: li.querySelectorAll('button').length,
+        lead: ((li.querySelector('.kit-cl-lead') || {}).textContent || ''), route: !!li.querySelector('.kit-cl-route') })), next: c.querySelectorAll('.kit-cl-item.is-next').length };
     });
-    step('the reader: the one step left first, then what is done, then the evidence folded', rd.todo >= 0 && rd.todo < rd.done && rd.done < rd.ev, JSON.stringify(rd));
-    await shot('agents-setup-reader-1440');
-    const hasOpenIn = await page.evaluate(() => !!document.querySelector('#reader-root [data-setup-act="open-in-agent"]'));
-    if (hasOpenIn) {
+    step('the harness drawer: four lines (Connected · Knows how · Knows this project · Has saved), each with its route and its state in words; one action a line (the instructions pair the exception); at most one tinted line',
+      !!cl && (cl.folded || (cl.items.map((i) => i.key).join() === 'connect,skills,instructions,save' && cl.items.every((i) => i.route && /\.$/.test(i.lead))
+        && cl.items.every((i) => i.buttons <= (i.key === 'instructions' ? 2 : 1)) && cl.next <= 1)), JSON.stringify(cl).slice(0, 600));
+    await shot('agents-setup-drawer-1440');
+    if (cl && !cl.folded) {
+      await recordClipboard();
+      await pressAt('#reader-root .kit-cl-item[data-cl-item="instructions"] [data-setup-act="copy-block"]');
+      await delay(1500);
+      const f1 = await page.evaluate(() => { const a = document.activeElement; return { body: a === document.body, inItem: !!(a && a.closest && a.closest('.kit-cl-item')), inReader: !!(a && document.getElementById('reader-root').contains(a)) }; });
+      step('a press inside a checklist line copies, and focus stays in that line (never body)', !f1.body && f1.inItem && f1.inReader && (await copied()).length === 1, JSON.stringify(f1));
+    }
+    // "Open this project in ‹harness›": the folder sheet.
+    if (await exists('#reader-root [data-setup-act="open-in-agent"]')) {
       await pressAt('#reader-root [data-setup-act="open-in-agent"]');
       await until('the folder sheet', () => !!document.getElementById('mem-setup-open-h'), null, 8000);
       await delay(400);
-      step('"Open this project in ‹agent›": the exact folder, three steps, the check prompt and its answer; focus on its heading', await page.evaluate(() => {
+      step('"Open this project in ‹harness›": the exact folder, three steps, the check prompt and its answer; focus on its heading', await page.evaluate(() => {
         const r = document.querySelector('#reader-root .mem-setup-open-sheet'); const t = r.textContent;
         return /~\/code\/exhibit-site/.test(t) && r.querySelectorAll('.settings-block-num').length === 3 && /print your working folder/.test(t) && /early-computing\/exhibit-site/.test(t)
           && document.activeElement && document.activeElement.id === 'mem-setup-open-h';
@@ -685,110 +735,42 @@ try {
       await pressAt('#reader-root [data-setup-act="copy-check-prompt"]');
       await delay(500);
       step('…Copy puts the check prompt on the clipboard', /print your working folder/.test((await copied())[0] || ''), (await copied())[0]);
-      await shot('agents-setup-open-sheet-1440');
-      // Fix round (audit M5): "Use the other one" in the sheet sets that copy
-      // as the folder; the sheet repaints in place and focus never lands on body.
       const useSel = '#reader-root .mem-setup-open-sheet [data-setup-act="use-repo"]';
-      if (await page.evaluate((x) => !!document.querySelector(x), useSel)) {
+      if (await exists(useSel)) {
         await pressAt(useSel);
         await until('the sheet on the other copy', () => /exhibit-site-old/.test(((document.querySelector('#reader-root .mem-setup-open-sheet .mem-setup-folder') || {}).textContent) || ''), null, 20000).catch(() => null);
         await delay(800);
         const f = await page.evaluate(() => { const a = document.activeElement; const r = document.getElementById('reader-root');
-          return { body: a === document.body, inReader: !!(a && r && r.contains(a)), id: a && (a.id || a.getAttribute('data-setup-act')),
-            folder: ((document.querySelector('#reader-root .mem-setup-open-sheet .mem-setup-folder') || {}).textContent || '').replace(/\s+/g, ' ') }; });
+          return { body: a === document.body, inReader: !!(a && r && r.contains(a)), folder: ((document.querySelector('#reader-root .mem-setup-open-sheet .mem-setup-folder') || {}).textContent || '').replace(/\s+/g, ' ') }; });
         step('M5: "Use the other one" in the sheet sets that copy as the folder; the sheet follows, focus stays in it (never body)', !f.body && f.inReader && /exhibit-site-old/.test(f.folder), JSON.stringify(f));
-        await shot('agents-setup-use-other-1440');
-        // Back to the first folder for the rest of this section.
         await page.evaluate(async (p) => fetch('/api/setup/projects/early-computing/exhibit-site/repo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) }), repo);
       } else step('M5: the sheet offers "Use the other one" for the second copy', false);
-    } else {
-      step('"Open this project in ‹agent›" is reachable from the reader (the to-do box, or the save step under Then)', false, rd.text);
-    }
-    await key('Escape', 'Escape', 27);
-    await delay(600);
-    step('closing the reader, focus is not on body', !(await active()).body, JSON.stringify(await active()));
-    await pressAt('[data-prj-panel="agents"] [data-setup-act="check"]');
-    await delay(2500);
-    // 375 px, Simple.
-    await page.setViewport(375, 812, 2);
-    await delay(600);
-    step('375 px, Simple › Agents with the checklist: no sideways scroll', await noSideways());
-    await shot('agents-setup-simple-375');
-    // Pro: All computers / This Mac.
-    await page.setViewport(1440, 1000, 1);
-    await setPro(true);
-    await tab('agents');
-    step('Pro: the toggle is All computers / This ‹computer›, never "Per harness"; a Reason column', await page.evaluate(() => {
-      const p = document.querySelector('[data-prj-panel="agents"]'); const t = p.textContent;
-      return !!p.querySelector('[data-kit-seg="all"]') && !!p.querySelector('[data-kit-seg="here"]') && /All computers/.test(t) && !/Per harness/.test(t)
-        && [...p.querySelectorAll('th')].some((h) => /Reason/.test(h.textContent));
-    }));
-    step('Pro: the instructions card is there too', await page.evaluate(() => !!document.getElementById('prj-agents-instructions')));
-    // Fix round (audit M6): Pro's table FITS at 1440 as the mockup does — the
-    // routes under the column names, every column inside the panel, and a
-    // Reason column wide enough to read (it was ~80 px, five lines).
-    const fit = await page.evaluate(() => {
-      const t = document.querySelector('[data-kit-table="prj-agents"] table'); const panel = document.querySelector('[data-prj-panel="agents"]');
-      if (!t || !panel) return null;
-      const pr = panel.getBoundingClientRect(); const ths = [...t.querySelectorAll('th')];
-      const reason = ths.find((h) => /^Reason/.test(h.textContent.trim()));
-      return { tableRight: Math.round(t.getBoundingClientRect().right), panelRight: Math.round(pr.right), vw: innerWidth,
-        last: Math.round(ths[ths.length - 1].getBoundingClientRect().right), reasonW: reason ? Math.round(reason.getBoundingClientRect().width) : 0,
-        subs: t.querySelectorAll('.kit-th-sub').length };
-    });
-    step('M6 Pro at 1440: every column fits in the panel, the routes sit under the names, Reason is readable (≥ 180 px)',
-      !!fit && fit.last <= fit.panelRight + 1 && fit.tableRight <= fit.vw && fit.reasonW >= 180 && fit.subs >= 5, JSON.stringify(fit));
-    await shot('agents-setup-pro-all-1440');
-    await pressAt('[data-kit-seg="here"]');
-    await delay(800);
-    step('This ‹computer›: every row names this computer; focus stays on the toggle', await page.evaluate(() => {
-      const rows = [...document.querySelectorAll('[data-kit-table="prj-agents"] tbody tr')];
-      return rows.length >= 1 && rows.every((r) => /this /.test(r.textContent)) && document.activeElement && document.activeElement.getAttribute('data-kit-seg') === 'here';
-    }));
-    await pressAt('[data-kit-seg="all"]');
-    await delay(600);
-    await page.setViewport(375, 812, 2);
-    await delay(600);
-    step('375 px, Pro › Agents: no sideways scroll', await noSideways());
-    await shot('agents-setup-pro-375');
-    await page.setViewport(1360, 1000, 1);
-    // Leave the page as the next section expects it: on Now.
+    } else step('"Open this project in ‹harness›" is in the harness drawer', false);
+    await esc(); await closedReader(); await delay(600);
+    step('closing it, focus is not on body', !(await active()).body, JSON.stringify(await active()));
+    // Leave the page as the next section expects it: on Now (its kept paint
+    // needs no setup check, so the remembered scroll is measured on it).
     await tab('now');
   }
+
+  // ── 8. a warm arrival that carries a request starts at the top (v4.5.1 M1) ──
   {
-    // v4.5.1 fix round (audit M1 and p05): an arrival that CARRIES a project
-    // request starts at the TOP and opens what was asked for, even when the
-    // page is warm (kept index) and was left scrolled down. Real pointer
-    // presses at coordinates throughout (elementFromPoint + CDP mouse events).
-    const press = async (sel) => {
-      const h = await page.evaluate((x) => {
-        const el = document.querySelector(x); if (!el) return null;
-        el.scrollIntoView({ block: 'center' });
-        const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
-        const hit = document.elementFromPoint(cx, cy);
-        return { x: cx, y: cy, ok: !!hit && (hit === el || el.contains(hit)) };
-      }, sel);
-      if (!h || !h.ok) throw new Error('press refused (covered or missing): ' + sel);
-      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
-      await page.click(h.x, h.y);
-    };
     await page.setViewport(1360, 520, 1);
     await setPro(true);
     await until('Projects', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
-    await press('#rail .rail-btn[data-view="domains"]'); await until('Domains', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000); await delay(500);
-    await press('#rail .rail-btn[data-view="memory"]'); await until('Projects again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000); await delay(600);
+    await pressAt('#rail .rail-btn[data-view="domains"]'); await until('Domains', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000); await delay(500);
+    await pressAt('#rail .rail-btn[data-view="memory"]'); await until('Projects again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000); await delay(600);
     const max = await page.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = Math.min(400, m.scrollHeight - m.clientHeight); return m.scrollTop; });
-    await press('#rail .rail-btn[data-view="domains"]'); await until('Domains', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000); await delay(500);
-    await press('#rail .rail-btn[data-view="memory"]'); await until('Projects (warm)', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000); await delay(400);
+    await pressAt('#rail .rail-btn[data-view="domains"]'); await until('Domains', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000); await delay(500);
+    await pressAt('#rail .rail-btn[data-view="memory"]'); await until('Projects (warm)', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000); await delay(400);
     const plain = await page.evaluate(() => document.getElementById('main').scrollTop);
     step('control: a plain warm return to Projects is at its remembered scroll', max > 40 && Math.abs(plain - max) <= 4, 'left at ' + max + ', back at ' + plain);
-    await press('#rail .rail-btn[data-view="domains"]'); await until('Domains', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000); await delay(500);
-    await press('#dmt-tab-projects');
+    await pressAt('#rail .rail-btn[data-view="domains"]'); await until('Domains', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000); await delay(500);
+    await pressAt('#dmt-tab-projects');
     await until('the domain\'s projects', () => !!document.querySelector('[data-dm-panel="projects"] [data-kit-row-open^="project:"]'), null, 15000);
     await delay(300);
-    // Sample #main's scroll in every frame from the press until the page settles.
     await page.evaluate(() => { window.__m1 = []; const t0 = performance.now(); const tick = () => { const m = document.getElementById('main'); window.__m1.push({ t: performance.now() - t0, st: m ? m.scrollTop : -1, prj: !!document.querySelector('.prj-page') }); if (performance.now() - t0 < 1500) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
-    await press('[data-dm-panel="projects"] [data-kit-row-open="project:exhibit-site"]');
+    await pressAt('[data-dm-panel="projects"] [data-kit-row-open="project:exhibit-site"]');
     await until('Projects › exhibit-site', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await delay(1600);
     const frames = await page.evaluate(() => window.__m1.filter((f) => f.prj));
@@ -796,7 +778,7 @@ try {
     step('AUDIT M1: "Open in Projects" on a warm page starts at the TOP in every frame (never the remembered scroll)',
       frames.length > 3 && frames.every((f) => f.st <= 4), 'frames ' + frames.length + ', scrolls ' + [...new Set(frames.map((f) => Math.round(f.st)))].join(','));
     step('…and opens the project it asked for', /exhibit-site/i.test(opened), opened);
-    await page.setViewport(1360, 1000, 1);
+    await page.setViewport(1440, 1000, 1);
   }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));

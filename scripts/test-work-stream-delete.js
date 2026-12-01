@@ -466,19 +466,27 @@ try {
     // both draw the SAME `data-ws-delete` press that `bindWorkStreamRows`
     // (driven below) opens the card from. Driven through the REAL page.js.
     const P = await import('../src/public/next/views/projects/page.js');
-    const card = (deleteScope) => P.nowPanel({ hasSave: true, notices: [], earlier: [],
-      handoff: { title: 'T', bodyHtml: '<p>b</p>', footer: 'x', deleteScope } });
+    // Release 6.1: the latest note's card (model `note`), its foot carries the press.
+    const card = (deleteScope) => P.nowPanel({ hasSave: true, notices: [], others: [],
+      note: { title: 'T', by: 'x', mainHtml: '<p>b</p>', deleteScope } });
     const w = card('a"b');
     ok('the Now card carries ONE delete press for the handoff on it, with the name escaped',
       (w.match(/data-ws-delete=/g) || []).length === 1 && w.includes('data-ws-delete="a&quot;b"'), w);
-    ok('...saying whose notes it deletes', w.includes('>Delete the notes saved as “a&quot;b”…</button>'), w);
-    const w2 = P.nowPanel({ hasSave: true, notices: [], earlier: [], handoff: { title: 'T', bodyHtml: '', footer: 'x', deleteScope: 'main', deleteWho: 'Claude Code' },
+    // (kit v2 buttons wrap their label in a <span>)
+    ok('...saying whose notes it deletes', w.includes('<span>Delete the notes saved as “a&quot;b”…</span></button>'), w);
+    const w2 = P.nowPanel({ hasSave: true, notices: [], others: [{ scope: 'x', machine: 'm', title: 'Earlier notes row', meta: 'm' }],
+      note: { title: 'T', by: 'Claude Code · this Mac', mainHtml: '', deleteScope: 'main', deleteWho: 'Claude Code' },
       deleteHtml: '<div class="mem-wsdel-card">CARD</div>' });
     ok('...by the NOTES\' name even when an agent is known (re-audit 2 item 3: "main" may hold several agents\' saves)',
-      w2.includes('>Delete the notes saved as “main”…</button>') && !/Claude Code’s notes/.test(w2), w2);
+      w2.includes('<span>Delete the notes saved as “main”…</span></button>') && !/Claude Code’s notes/.test(w2), w2);
     ok('the confirm card renders AT the press — right after the note card, before Earlier notes',
-      w2.indexOf('CARD') > w2.indexOf('data-ws-delete') && w2.indexOf('CARD') < (w2.indexOf('Earlier notes') < 0 ? Infinity : w2.indexOf('Earlier notes')));
-    ok('...a neutral ghost button, never red (the red is the confirm\'s only)', /class="btn btn-ghost btn-xs" data-ws-delete=/.test(w) && !/btn-danger/.test(w));
+      w2.indexOf('CARD') > w2.indexOf('data-ws-delete') && w2.indexOf('CARD') < w2.indexOf('Other work-streams') && w2.indexOf('Other work-streams') > 0);
+    // RETIRED BY NAME (release 6.1, kit v2): '...a neutral ghost button, never
+    // red (the red is the confirm\'s only)'. Kit v2's rule (page-language §5):
+    // a delete press is the DESTRUCTIVE OUTLINE that asks first ("…"); the
+    // SOLID red face exists only inside the confirm it opens. Re-pointed:
+    ok('...the kit\'s destructive OUTLINE that asks first, never the solid red face (the confirm\'s only)',
+      /class="btn btn-danger btn-xs kit-btn" data-kit-btn="destructive"[^>]*data-ws-delete=/.test(w) && !/btn-danger-solid/.test(w) && /…<\/span><\/button>/.test(w));
     ok('no handoff to delete (a read-only mirror: the view passes no scope) → NO press at all', !/data-ws-delete/.test(card(null)));
     const rows = [{ id: 'note:a', scope: 'a"b', machine: 'm1', harness: 'Claude Code', model: '', headline: 'h', bytes: 10, seconds: 60, when: '1 min ago', computer: 'this Mac' }];
     const hist = P.historyPanel({ rows, harnesses: [], canDelete: true });

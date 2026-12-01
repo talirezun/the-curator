@@ -50,6 +50,7 @@
  *       to-fix line sits inside its step, never twice.
  *   §24 the Tools fold says what "ready" takes, in one sentence.
  */
+import { readFileSync } from 'node:fs';
 import { EXPLAINERS } from '../src/public/next/shared/explainers.js';
 
 let passed = 0;
@@ -479,13 +480,19 @@ section('§12 the head');
 section('§13 the explainer');
 {
   const e = EXPLAINERS['context.setup'];
-  ok(!!e && e.title === 'Agents', 'context.setup is an explainer titled Agents (the tab it opens from, phase 2)');
+  // RETIRED BY NAME (release 6.1, P6-D0): 'context.setup is an explainer
+  // titled Agents (the tab it opens from, phase 2)'. It is the ⓘ of the
+  // Agent harnesses tab's readiness grid now:
+  ok(!!e && e.title === 'Ready to resume' && /Another computer shows only what a save there proves/.test(e.lead), 'context.setup is the readiness grid\'s explainer ("Ready to resume"), and says another computer shows only what a save proves');
   const all = [e.lead, ...(e.points || []).map((p) => p.text), e.try || '', ...((e.visual && e.visual.rows) || []).flat()].join(' ');
-  ok(/\*\*Check again\*\* reads the files/.test(all), 'Check again (the one verb, phase 2) reads the files again; the agent harnesses need not be running');
+  // RETIRED BY NAME (release 6.1): 'Check again (the one verb, phase 2) reads
+  // the files again; the agent harnesses need not be running' — the explainer
+  // no longer explains the button (its words are on the button, CHECK_AGAIN).
   ok(/code checkout, not your knowledge folder; set per computer/.test(all), 'the repository: a code checkout, separate from the knowledge folder, per computer');
   ok(/two installs on one Mac count once/.test(all), 'Computers: installs on one Mac are grouped');
   ok(/whole knowledge folder, every domain/.test(all), 'Sync now syncs the whole knowledge folder');
-  ok(/\*\*Another harness…\*\*/.test(all), 'custom agent harnesses');
+  // Re-pointed (release 6.1): the connect flow's own word for a custom harness.
+  ok(/\*\*Another agent…\*\*/.test(all) && /'Another agent…'/.test(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8')), 'custom agent harnesses: the ⓘ names the connect flow\'s own "Another agent…"');
   // v3.79.0 (contract §B): the marks table became HOW EACH PART TRAVELS; what
   // each mark means moved to the user guide.
   ok(JSON.stringify(e.visual.rows.map((r) => r[0])) === JSON.stringify(['Computers', 'Repository on this computer', 'Agent harnesses']),
@@ -496,7 +503,10 @@ section('§13 the explainer');
   '…handoffs and the brief by Sync now; instruction files and the marker by the project’s git; MCP, skills and hooks set up per computer');
   ok(!/ready|can’t check here/.test(JSON.stringify(e.visual)), '…and the marks table is gone from the ⓘ');
   const ov = EXPLAINERS['context.overview'];
-  ok(ov.title === 'History' && /lists the latest note of each work-stream/.test(ov.lead) && !/every note an agent saved/.test(ov.lead) && !/jump to its step|Six readings/.test(JSON.stringify(ov)), 'the overview explainer is History\'s now (phase 2): no six readings, no step jumps');
+  // RETIRED BY NAME (release 6.1): 'the overview explainer is History\'s now
+  // (phase 2): no six readings, no step jumps' — History is Now's Record band;
+  // context.overview is the RELAY's ⓘ. Re-pointed:
+  ok(ov.title === 'The relay' && /resumes from the newest note/.test(ov.lead) && /off the line/.test(JSON.stringify(ov.points)) && !/jump to its step|Six readings/.test(JSON.stringify(ov)), 'the overview explainer is the relay\'s now (6.1): the newest note, a save off the line; no six readings, no step jumps');
 }
 
 
@@ -750,7 +760,7 @@ section('§19 a file reads as a DOCUMENT: soft line breaks inside a paragraph (s
 {
   // The REAL shared renderer, module body eval'd with `icon` stubbed (its only
   // import) — test-next-memory-view.js's own lift.
-  const { readFileSync } = await import('fs');
+  // readFileSync: imported at the top (release 6.1)
   const mdSrc = readFileSync(new URL('../src/public/next/shared/markdown.js', import.meta.url), 'utf8')
     .replace(/^import\s+\{[^}]*\}\s+from\s+'\.\.\/app\.js';\s*$/m, '')
     .replace(/^export\s+/gm, '');

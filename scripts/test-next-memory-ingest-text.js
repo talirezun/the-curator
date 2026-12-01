@@ -165,13 +165,24 @@ for (const name of ingImports) {
 // explains itself behind the `context.page` mark.
 {
   const pg = read('views/projects/page.js');
-  const primary = (/primaryAction: ('[^\n]*'),/.exec(pg) || ['', ''])[1];
+  // Release 6.1 (kit v2, P6-D0): the object page is drawn through the five
+  // bands (pageBands); the header's action is kit v2's button "Connect an
+  // agent harness" — the primary while nothing needs you, secondary while a
+  // needs-you fix holds the primary (P6-V8). RETIRED BY NAME: 'exactly ONE
+  // btn-primary in the header, and it is Connect an agent' (a literal
+  // btn-primary in page.js's primaryAction) — re-pointed at the rendered page.
+  const PP = await import('../src/public/next/views/projects/page.js');
+  const calm = PP.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: [] });
+  const busy = PP.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: [{ reason: 'r', fix: { label: 'Fix', attrs: { 'data-prj-act': 'reload' } } }] });
+  const primary = (/<button[^>]*id="prj-connect"[^>]*>[\s\S]*?<\/button>/.exec(calm) || [''])[0];
   ok('memory.js: the centre is the object page (views/projects/page.js renderProjectsPage)',
-    callSiteCount(memSrc, 'renderProjectsPageHtml', { within: 'renderProjectsPage' }) > 0 && /objectPage\(\{/.test(pg));
-  ok('...and it explains itself behind the context.page mark', /explainerMark\('prj-page-info', 'context\.page'/.test(pg));
-  ok('exactly ONE btn-primary in the header, and it is Connect an agent',
-    (primary.match(/btn-primary/g) || []).length === 1 && /id="prj-connect"/.test(primary) && /Connect an agent/.test(primary), primary);
-  ok('...at the md rung, not btn-xs', !/btn-xs/.test(primary), primary);
+    callSiteCount(memSrc, 'renderProjectsPageHtml', { within: 'renderProjectsPage' }) > 0 && /pageBands\(\{/.test(pg));
+  ok('...and it explains itself behind the context.page mark', /info: infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(pg));
+  ok('ONE btn-primary on a calm page, and it is "Connect an agent harness" in the header',
+    (calm.match(/class="btn btn-primary/g) || []).length === 1 && /btn-primary/.test(primary) && /Connect an agent harness/.test(primary), primary);
+  ok('...and it steps down to secondary while a needs-you fix holds the primary',
+    /<button[^>]*class="btn btn-secondary[^"]*"[^>]*id="prj-connect"/.test(busy) && (busy.match(/class="btn btn-primary/g) || []).length === 1);
+  ok('...at the md rung, not btn-xs', !/btn-xs|data-kit-size="sm"/.test(primary), primary);
   ok('Copy agent instructions is still one press away, in the "···" menu',
     /value: 'copy-agent', label: 'Copy agent instructions'/.test(memSrc));
 }
@@ -867,11 +878,12 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
 // the MAIN header is handed that explainer (asserted above).
 {
   const about = explainerHtml('context.page', { here: 'agent-memory' });
-  ok('the split is stated in the MAIN header\u2019s \u24d8 — you write the brief, agents save Handoffs',
-    /You write <b>the brief<\/b>/.test(about) && /Your agents save <b>Handoffs<\/b>/.test(about));
+  // Release 6.1 (P6-D0): reworded — agent harnesses save Notes.
+  ok('the split is stated in the MAIN header\u2019s \u24d8 — you write the brief, agent harnesses save Notes',
+    /You write <b>the brief<\/b>/.test(about) && /Agent harnesses save <b>Notes<\/b>/.test(about));
   // PHASE 2: the page's one mark (views/projects/page.js), not a paragraph.
   ok('...as the page\u2019s info mark, not as a paragraph beside it',
-    /explainerMark\('prj-page-info', 'context\.page'/.test(read('views/projects/page.js')));
+    /info: infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(read('views/projects/page.js')));
 }
 ok('...and the rail offers NO \u24d8 of its own any more — the component has no such option',
   !/variant: 'sidebar'/.test(memCode) && /renderSidebarHead\(\{/.test(memCode));

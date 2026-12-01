@@ -3792,7 +3792,7 @@ function makeRevalidator(stateObj, responder, opts = {}) {
 
   const body =
     'let pollTimer = null;\n' +
-    'let renderedSignature = null;\n' +
+    'let renderedSignature = null;\nlet prjDrawerOpen = null;\n' +
     'let pendingFocusId = null;\n' +
     // THE SHIPPED render(), not a paraphrase of it — with its two focus
     // helpers, which it calls unconditionally.
@@ -4568,7 +4568,7 @@ function makeFocusRig({ activeId = null, presentIds = [], detailLoading = false 
     extractFunction(viewSrc, 'render', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'captureFocus', 'memory.js') + '\n' +
     extractFunction(viewSrc, 'restoreFocus', 'memory.js') + '\n' +
-    'let renderedSignature = null;\n' +
+    'let renderedSignature = null;\nlet prjDrawerOpen = null;\n' +
     'function screenSignature() { return "SIG"; }\n' +
     'return { render, captureFocus, restoreFocus, pending: () => pendingFocusId, sig: () => renderedSignature };';
   const painted = { sidebar: 0, main: 0, wire: 0 };
@@ -4597,7 +4597,7 @@ try { blockStart();
 try { blockStart();
   // A stale mount paints nothing at all.
   const body =
-    'let pendingFocusId = null;\nlet renderedSignature = null;\n' +
+    'let pendingFocusId = null;\nlet renderedSignature = null;\nlet prjDrawerOpen = null;\n' +
     'function screenSignature() { return "SIG"; }\n' +
     // v3.67.0: render() asks for step ④'s measurement after it paints; that
     // path is driven in §25, so here it is a named no-op.
@@ -6425,7 +6425,7 @@ try { blockStart();
       activeElement: null,
     };
     const body =
-      'let pendingFocusId = null;\nlet renderedSignature = null;\n' +
+      'let pendingFocusId = null;\nlet renderedSignature = null;\nlet prjDrawerOpen = null;\n' +
       'function screenSignature() { return "SIG"; }\n' +
       // v3.67.0: render() asks for step ④'s measurement after it paints; that
     // path is driven in §25, so here it is a named no-op.
@@ -7436,7 +7436,8 @@ try { blockStart();
     /<li class="xp-node is-here" aria-current="true">[^]*?Agent memory[^]*?you are here/.test(about));
   ok('the sidebar\'s lock CARD is gone and its sentence is behind the rail\'s own mark',
     !/mem-sidebar-foot/.test(src)
-    && /Your agents save \*\*Handoffs\*\*/.test(EXPLAINERS['context.page'].points.map((p) => p.text).join(' ')));
+    // Release 6.1 (P6-D0): reworded — "Agent harnesses save **Notes**".
+    && /Agent harnesses save \*\*Notes\*\*/.test(EXPLAINERS['context.page'].points.map((p) => p.text).join(' ')));
   ok('"Copy agent instructions" is in the header\'s action slot, not floating in the breadcrumb',
     /actionsHtml:[\s\S]{0,240}id="mem-copy-agent"/.test(src)
     && callSiteCount(src, 'renderViewHeader', { within: 'renderMain' }) > 0);
@@ -11188,7 +11189,7 @@ try { blockStart();
         'encodeURIComponent', 'screenSignature', 'foundationsFacts',
         'foundationsSummaryMeta', 'foundationsBudgetWarning', 'foundationsMonitor',
         'maybeLoadSessionStart', 'START_STATES',
-        'let renderedSignature = null;\n'
+        'let renderedSignature = null;\nlet prjDrawerOpen = null;\n'
         + extractFunction(viewSrc, 'writeStartState', 'memory.js') + '\n'
         + extractFunction(viewSrc, 'setStartState', 'memory.js')
         + '\nreturn { setStartState, sig: () => renderedSignature };')(
@@ -12825,8 +12826,9 @@ try { blockStart();
   // pinned words are P2's reviewed ones rather than a second copy typed here.
   {
     const about = explainerHtml('context.page', { here: 'agent-memory' });
-    ok('the header ⓘ OPENS on the model: a notebook agents read when they start and write in when they stop (phase 2 wording)',
-      about.includes('<p class="xp-lead">A notebook your agents share: they read it when they start, and write in it when they stop.</p>'),
+    // Release 6.1 (P6-D0): reworded for "agent harness"; the same model.
+    ok('the header ⓘ OPENS on the model: a notebook agent harnesses read when they start and write in when they stop (6.1 wording)',
+      about.includes('<p class="xp-lead">A notebook your agent harnesses share: they read it when they start, and write in it when they stop.</p>'),
       about.slice(0, 300));
     const page = makeRenderers(withSS(ssData())).renderProject();
     const panel = (id) => { const p = panelSpans(page).find((x) => x.id === 'settings-block-info-' + id); return p ? p.body : ''; };
@@ -13750,9 +13752,17 @@ ok('PHASE 2: every name retired as gone is really gone from memory.js', GONE_WIT
 // the DOM, and are driven in a real browser by scripts/e2e-projects.mjs.
 const PROJECTS_GLUE = 'phase 2 glue: gathers state into views/projects/model.js / page.js (EXECUTED in test-projects-page.js) or wires the DOM; driven in a real browser by e2e-projects.mjs';
 for (const n of ['readRememberedTab', 'rememberTab', 'currentTab', 'prjSeconds', 'prjMachineName', 'prjHarnessRows', 'prjNewestDetail',
-  'prjSentence', 'prjTiles', 'prjMoreCfg', 'prjNowModel', 'prjAgentsModel', 'prjKitModel', 'prjHistoryModel', 'prjHistoryHarnessCfg',
-  'prjBudgetNotices', 'prjBudgetModel', 'prjComputersModel', 'prjPanelHtml', 'renderProjectsPage', 'prjFocus', 'openBriefReader',
+  'prjSentence', 'prjMoreCfg', 'prjNowModel', 'prjAgentsModel', 'prjKitModel', 'prjHistoryModel', 'prjHistoryHarnessCfg',
+  'prjBudgetNotices', 'prjBudgetModel', 'prjPanelHtml', 'renderProjectsPage', 'prjFocus', 'openBriefReader',
   'startBriefEdit', 'copyContinuePrompt', 'prjPairOf', 'wireProjects', 'maybeLoadNewest']) NOT_EXECUTED[n] = PROJECTS_GLUE;
+// RELEASE 6.1 (kit v2): prjTiles and prjComputersModel are GONE (the tile
+// strip and the Computers tab were retired; the figures are the glance's,
+// the computers table the Agent harnesses Record band). The new glue:
+const PROJECTS_61_LIFTED = 'release 6.1: LIFTED from this file and EXECUTED in scripts/test-projects-page.js (prjSplitNotices §3/§4, prjKitNeeds §5b, harnessDrawer and instructionsDrawer §R8 over 17 real payloads, both modes)';
+for (const n of ['prjSplitNotices', 'prjKitNeeds', 'harnessDrawer', 'instructionsDrawer']) NOT_EXECUTED[n] = PROJECTS_61_LIFTED;
+const PROJECTS_61_GLUE = 'release 6.1 glue: gathers state into views/projects/model.js / page.js (relayModel, gridModel, needsItems, renderProjectsPage — EXECUTED in test-projects-page.js and test-page-language.js §11) or opens/repaints a drawer through the shell\'s reader; driven in a real browser by e2e-projects.mjs';
+for (const n of ['prjCapture', 'prjIsHere', 'prjFigures', 'prjNowRecord', 'prjAgentsRecord', 'prjNeeds', 'prjKitFigure', 'prjKitStack', 'prjGlance',
+  'budgetDrawer', 'showPrjDrawer', 'refreshPrjDrawer']) NOT_EXECUTED[n] = PROJECTS_61_GLUE;
 const CONNECT_FLOW = 'phase 2, the one connect flow (D8) in the reader: connectFlowHtml is EXECUTED in test-projects-page.js; the install calls are views/mcp-install.js\'s (test-next-mcp-install.js); the flow is driven in a real browser by e2e-projects.mjs';
 for (const n of ['openConnectFlow', 'connectModel', 'plainOf', 'paintConnect', 'connectChoose', 'connectStatus', 'connectPlan', 'connectApply', 'connectCopy', 'connectAdd']) NOT_EXECUTED[n] = CONNECT_FLOW;
 // v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,
