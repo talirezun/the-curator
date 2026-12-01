@@ -1,0 +1,68 @@
+/* shared/button.css — kit v2 (phase 6, release 6.0): what the v2 buttons ADD
+   to the shell's button tiers (shell.css `.btn-*`, which carry every face and
+   both sizes): the AI-paid cost segment, the square icon button, the link,
+   and the ⓘ toggletip anchor. Owns `kit-btn`, `kit-link` and `kit-tip`.
+   Cost has no colour of its own: a spark glyph and a mono figure. */
+
+.kit-btn .kit-ic { flex: none; }
+.kit-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+
+/* AI-paid: [✦ label | ≈ $0.003] — the price ON the button that spends it. */
+.kit-btn-paid { gap: 0; padding-right: 0; }
+.kit-btn-label { display: inline-flex; align-items: center; gap: var(--space-3); padding-right: var(--space-5); }
+.kit-btn-paid .kit-btn-label .kit-ic { color: var(--accent-text); }
+.kit-btn-cost {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-5);
+  border-left: 1px solid var(--border-strong);
+  font: var(--weight-medium) var(--text-xs)/1 var(--font-mono);
+  color: var(--text-2);
+}
+.kit-btn-paid[data-kit-btn="primary"] .kit-btn-cost,
+.kit-btn-paid[data-kit-btn="primary"] .kit-btn-label .kit-ic {
+  color: inherit;
+  border-left-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+
+/* The icon button: square, quiet. Its label is its accessible name. */
+.kit-btn-icon { width: var(--control-md); padding: 0; }
+.kit-btn-icon[data-kit-size="sm"] { width: var(--control-sm); }
+
+/* A link only navigates ("Open Sync ›", "GitHub ↗"). */
+.kit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-link);
+  font: var(--weight-medium) var(--text-md)/1.3 var(--font-sans);
+  cursor: pointer;
+  text-decoration: none;
+}
+.kit-link:hover { color: var(--text-link-hover); text-decoration: underline; text-underline-offset: 2px; }
+
+/* The ⓘ toggletip: shared/text.js renderInfoMark's button + panel inside a
+   positioned anchor, so the panel FLOATS (it never pushes the page down). */
+.kit-tip { position: relative; display: inline-flex; align-items: center; vertical-align: middle; }
+.kit-tip > [role="group"] {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: -8px;
+  z-index: 30;
+  width: 300px;
+  max-width: min(300px, 80vw);
+  margin: 0;
+  padding: var(--space-6) var(--space-7);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-pop);
+  font: var(--weight-regular) var(--text-sm)/1.5 var(--font-sans);
+  color: var(--text-2);
+  white-space: normal;
+}
+.kit-tip-more { display: flex; margin-top: var(--space-3); font-size: var(--text-sm); }

@@ -128,6 +128,12 @@ async function main() {
     ok(cols.length === 2, 'two theme columns');
     if (cols[0]) await shoot(page, 'kit-dark.png', cols[0]);
     if (cols[1]) await shoot(page, 'kit-light.png', cols[1]);
+    // Kit v2 (phase 6, release 6.0): its dark and light panels, one above the other.
+    for (let i = 0; i < 50 && !(await page.evaluate(() => document.documentElement.getAttribute('data-kit-v2-ready') === '1')); i++) await delay(100);
+    const k2 = await page.evaluate(() => [...document.querySelectorAll('.k2-col')].map((c) => { const r = c.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, width: r.width, height: r.height }; }));
+    ok(k2.length === 2, 'kit v2: a dark and a light panel');
+    if (k2[0]) await shoot(page, 'kit-v2-dark.png', k2[0]);
+    if (k2[1]) await shoot(page, 'kit-v2-light.png', k2[1]);
 
     console.log('\nBehaviour, in the browser');
     ok(errors.length === 0, 'no error was thrown while the page rendered' + (errors.length ? ': ' + errors.join(' | ') : ''));
@@ -189,6 +195,42 @@ async function main() {
     ok(why === 'Why?|true|true', 'notice: "Why?" opens its explainer (' + why + ')');
     await page.evaluate(() => document.querySelector('#kit-why-setup-dark-btn').click());
 
+    console.log('\nKit v2, in the browser');
+    // ⓘ: a real press opens the toggletip, which FLOATS (nothing below moves).
+    const tipBox = await center('#k2-tip-dark-btn');
+    const belowBefore = await page.evaluate(() => document.querySelector('.k2-col .k2-small').getBoundingClientRect().top);
+    await page.click(tipBox.cx, tipBox.y);
+    const tip = await page.evaluate((before) => {
+      const p = document.getElementById('k2-tip-dark');
+      const b = document.getElementById('k2-tip-dark-btn');
+      return { open: !!p && !p.hidden && b.getAttribute('aria-expanded') === 'true', pos: p && getComputedStyle(p).position,
+        moved: Math.abs(document.querySelector('.k2-col .k2-small').getBoundingClientRect().top - before) > 0.5 };
+    }, belowBefore);
+    ok(tip.open && tip.pos === 'absolute' && !tip.moved, 'ⓘ: a press opens the toggletip, absolutely placed, and nothing below it moves (' + JSON.stringify(tip) + ')');
+    await page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    ok(await page.evaluate(() => document.getElementById('k2-tip-dark').hidden && document.activeElement === document.getElementById('k2-tip-dark-btn')),
+      'ⓘ: Escape closes it and focus returns to the ⓘ');
+    // A filter chip is pressed, and says so.
+    const chipBox = await center('.k2-col [data-kit-filter="need"]');
+    await page.click(chipBox.cx, chipBox.y);
+    ok(await page.evaluate(() => document.querySelector('.k2-col [data-kit-filter="need"]').getAttribute('aria-pressed') === 'true'
+      && document.querySelector('.k2-col [data-kit-filter="all"]').getAttribute('aria-pressed') === 'false'), 'chip: a press turns that filter on and the other off');
+    // Colour: needs-you is the amber token, working is NEUTRAL (--text-2), and
+    // the agents' page wears its brain on the active tab line.
+    const colours = await page.evaluate(() => {
+      const col = document.querySelector('.k2-col');
+      const probe = (v) => { const s = document.createElement('span'); s.style.color = 'var(' + v + ')'; col.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; };
+      const tabLine = getComputedStyle(document.querySelector('.k2-col .kit-op-v2 .kit-tab[aria-selected="true"]'), '::after').backgroundColor;
+      const art = document.querySelector('.k2-col .kit-op-v2');
+      const s = document.createElement('span'); s.style.color = 'var(--brain)'; art.appendChild(s); const brain = getComputedStyle(s).color; s.remove();
+      return { need: getComputedStyle(col.querySelector('.kit-mk-needs-you')).color, attn: probe('--status-attn'),
+        work: getComputedStyle(col.querySelector('.kit-mk-working')).color, text2: probe('--text-2'), tabLine, brain, agents: probe('--brain-agents') };
+    });
+    ok(colours.need === colours.attn, 'marker: needs you is the amber status ink (' + colours.need + ')');
+    ok(colours.work === colours.text2, 'marker: working is neutral --text-2, not violet (' + colours.work + ')');
+    ok(colours.tabLine === colours.agents && colours.brain === colours.agents, 'brain: the agents’ page wears --brain-agents on its active tab line (' + colours.tabLine + ')');
+    ok(await page.evaluate(() => [...document.querySelectorAll('.k2-col .kit-viz-svg')].every((s) => s.getAttribute('aria-hidden') === 'true')), 'every visual’s picture is aria-hidden (its facts are text)');
+
     console.log('\nNarrow');
     await page.evaluate(() => window.scrollTo(0, 0));
     await open(page, server.origin, 820);
@@ -196,7 +238,10 @@ async function main() {
     ok(stacked === 'block', 'table: below 900 px a row is a stacked card (display ' + stacked + ')');
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
     ok(sideways, 'nothing scrolls sideways at 820 px');
-    await shoot(page, 'kit-narrow.png');
+    // The page is very tall at 820 px since kit v2 joined it; a full-page
+    // capture timed out, so the narrow shot is the top 5,000 px (kit v2's
+    // panels stacked to one column, and the start of v1).
+    await shoot(page, 'kit-narrow.png', { x: 0, y: 0, width: 820, height: Math.min(5000, await page.evaluate(() => document.documentElement.scrollHeight)) });
     ok(errors.length === 0, 'no uncaught exception in the page' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await page.close();
   } finally {

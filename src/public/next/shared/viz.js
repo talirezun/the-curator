@@ -1,0 +1,489 @@
+/**
+ * shared/viz.js — THE SEVEN VISUAL COMPONENTS (kit v2, phase 6 release 6.0;
+ * owner decision P6-V5, 2026-12-01). The app's ONLY charts.
+ *
+ *   #  part             answers                                 data it takes
+ *   1  healthRing       "mostly fine, a sliver needs me"        pages healthy · free repairs · your choice
+ *   2  activityBars     rhythm and staleness                    a count per day/week (null = not known)
+ *   3  stackBar         a whole in parts                        parts of a total (type triad, a budget, a share)
+ *   4  relay            "will the next harness resume, from     every save of a work-stream: when, which
+ *                       what?"                                  harness, which computer; saves outside the chain
+ *   5  stepsRail        "where am I"                            ≤ 5 ordered steps, each a state
+ *   6  readinessGrid    harness × computer readiness            four checks per cell + the cell's state
+ *   7  flowDiagram      how the brains connect                  nodes (brains, things) and what moves between them
+ *
+ * EVERY ONE IS A PURE FUNCTION FROM PLAIN DATA TO ACCESSIBLE MARKUP:
+ *   · the picture is an <svg aria-hidden="true">, and the SAME FACTS are
+ *     written out as text beside it — a list in the figure's <figcaption>
+ *     (visually hidden unless `showText: true`), or, for the steps rail and
+ *     the grid, words that are already in the markup. Every fact the picture
+ *     shows is in that text (scripts/test-page-language.js §7 proves it per
+ *     part, from the input data).
+ *   · A VISUAL NEVER CARRIES A WARNING ALONE. The page that hosts one still
+ *     says the same thing on a row with its word (never-hide). The text here
+ *     is the screen-reader path, not that row.
+ *   · AMBER (--st-need) appears only where the data says a person must act:
+ *     a "choice" arc, a `need` part, a save outside the chain, a pip or cell
+ *     that needs you, an edge with something waiting. Every amber mark carries
+ *     a `kit-viz-need` / `-need` class, and nothing else does.
+ *   · "Not known" is drawn as not known (a dashed mark, the word Unknown),
+ *     never as 0 or as fine.
+ *   · Bad data THROWS (a negative count, an unknown tone, a save on a lane
+ *     that does not exist) — a broken figure in development, never a
+ *     plausible wrong picture in production.
+ *
+ * Sizes are drawn 1:1 (an svg's width = its viewBox width), so the CSS type
+ * ramp reaches the words inside them. DOM-free: returns strings.
+ */
+
+import { markerShape, marker } from './status.js';
+import { iconBody, icon } from './icons.js';
+import { fmtCount, fmtTokens, fmtSize, fmtAge } from './format.js';
+import { brainOf } from './brains.js';
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
+const isWhole = (n) => Number.isInteger(n) && n >= 0;
+const num = (n) => (Math.round(n * 10) / 10).toString();
+const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : many);
+
+/** The seven, in the order the system names them. */
+export const VIZ_KINDS = Object.freeze(['ring', 'bars', 'stack', 'relay', 'steps', 'grid', 'flow']);
+
+/** One figure: the picture (aria-hidden) and its facts as text. */
+function figure(kind, label, svg, facts, opts) {
+  const shown = opts && opts.showText === true;
+  return '<figure class="kit-viz kit-viz-' + kind + '" data-viz="' + kind + '">' + svg +
+    '<figcaption class="kit-viz-alt' + (shown ? ' is-shown' : ' visually-hidden') + '">' +
+      '<span class="kit-viz-alt-title">' + escapeHtml(label) + '</span>' +
+      '<ul class="kit-viz-facts">' + facts.map((f) => '<li>' + escapeHtml(f) + '</li>').join('') + '</ul>' +
+    '</figcaption></figure>';
+}
+const svgOpen = (w, h, cls) => '<svg class="kit-viz-svg' + (cls ? ' ' + cls : '') + '" width="' + num(w) + '" height="' + num(h) +
+  '" viewBox="0 0 ' + num(w) + ' ' + num(h) + '" aria-hidden="true" focusable="false">';
+
+// ═══ 1 · HEALTH RING ═══════════════════════════════════════════════════════
+/**
+ * healthRing({ healthy, free, choice, unknown?, size?, label?, showText? })
+ *   healthy  pages with no issue          → teal
+ *   free     pages a free repair fixes    → pale teal
+ *   choice   pages that need your choice  → amber (the only amber)
+ *   unknown  true when Health has not been checked: a dashed ring and the
+ *            words "Not checked yet" — never a ring of zeros.
+ *   size     'lg' (88 px, with the "17/23 healthy" centre) | 'sm' (18 px, the
+ *            sidebar mark)
+ */
+export function healthRing(o) {
+  const opts = o || {};
+  const lg = opts.size !== 'sm';
+  const s = lg ? 88 : 18;
+  const r = s / 2 - (lg ? 9 : 2.5);
+  const sw = lg ? 11 : 4;
+  const c = 2 * Math.PI * r;
+  const label = str(opts.label) || 'Page health';
+  const ring = (cls, extra) => '<circle class="' + cls + '" cx="' + s / 2 + '" cy="' + s / 2 + '" r="' + num(r) + '" fill="none" stroke-width="' + sw + '"' + (extra || '') + '/>';
+  if (opts.unknown === true) {
+    return figure('ring', label, svgOpen(s, s) + ring('kit-ring-track kit-ring-unk', ' stroke-dasharray="3 3"') + '</svg>', ['Not checked yet.'], opts);
+  }
+  for (const k of ['healthy', 'free', 'choice']) {
+    if (!isWhole(opts[k])) throw new Error('healthRing: "' + k + '" must be a whole number ≥ 0 (got ' + opts[k] + ')');
+  }
+  const total = opts.healthy + opts.free + opts.choice;
+  const segs = [['healthy', 'kit-ring-done'], ['free', 'kit-ring-pale'], ['choice', 'kit-ring-need kit-viz-need']].filter(([k]) => opts[k] > 0);
+  const gap = segs.length > 1 ? (lg ? 3 : 1.2) : 0;
+  let off = 0;
+  let arcs = ring('kit-ring-track');
+  for (const [k, cls] of segs) {
+    const len = (opts[k] / total) * c;
+    const dash = Math.max(len - gap, 0.5);
+    arcs += ring(cls, ' stroke-dasharray="' + num(dash) + ' ' + num(c - dash) + '" stroke-dashoffset="' + num(-off) + '" transform="rotate(-90 ' + s / 2 + ' ' + s / 2 + ')" data-seg="' + k + '"');
+    off += len;
+  }
+  const centre = lg
+    ? '<text class="kit-viz-t-fig" x="50%" y="47%" text-anchor="middle">' + fmtCount(opts.healthy) + '/' + fmtCount(total) + '</text>' +
+      '<text class="kit-viz-t-cap" x="50%" y="64%" text-anchor="middle">healthy</text>'
+    : '';
+  const facts = total === 0 ? ['No pages yet.'] : [
+    fmtCount(opts.healthy) + ' of ' + plural(total, 'page', 'pages') + ' healthy.',
+    opts.free ? plural(opts.free, 'page', 'pages') + ' can be repaired for free.' : 'Nothing to repair for free.',
+    opts.choice ? plural(opts.choice, 'page needs', 'pages need') + ' your choice.' : 'Nothing needs your choice.',
+  ];
+  return figure('ring', label, svgOpen(s, s) + arcs + centre + '</svg>', facts, opts);
+}
+
+// ═══ 2 · ACTIVITY BARS ═════════════════════════════════════════════════════
+/**
+ * activityBars({ label, unit, buckets: [{ label, n }], lowerBound?, width?, height?, showText? })
+ *   n        a whole number ≥ 0, or null when that bucket is NOT KNOWN (a
+ *            dashed bar, said "not known" — never 0).
+ *   unit     what is counted, plural ("saves", "ingests", "sends").
+ *   lowerBound  true when the record read is a tail (the working-state index
+ *            reads the last 16 KB of a journal): the words say "at least".
+ *   The newest (last) bucket wears the brain accent when it has any.
+ */
+export function activityBars(o) {
+  const opts = o || {};
+  const unit = str(opts.unit);
+  if (!unit) throw new Error('activityBars: a unit is required ("saves", "ingests"…)');
+  const b = Array.isArray(opts.buckets) ? opts.buckets : [];
+  if (b.length < 1 || b.length > 60) throw new Error('activityBars: 1–60 buckets');
+  for (const x of b) {
+    if (!x || !str(x.label)) throw new Error('activityBars: every bucket needs a label');
+    if (x.n !== null && !isWhole(x.n)) throw new Error('activityBars: a bucket count is a whole number ≥ 0 or null (not known)');
+  }
+  const w = Number.isFinite(opts.width) ? opts.width : 160;
+  const h = Number.isFinite(opts.height) ? opts.height : 36;
+  const n = b.length;
+  const bw = (w - (n - 1) * 2) / n;
+  const max = Math.max(1, ...b.map((x) => x.n || 0));
+  let o2 = '';
+  b.forEach((x, i) => {
+    const xx = i * (bw + 2);
+    if (x.n === null) {
+      o2 += '<rect class="kit-bar-unk" x="' + num(xx + 0.5) + '" y="' + num(h - 10.5) + '" width="' + num(Math.max(bw - 1, 1)) + '" height="10" rx="1.5" fill="none" stroke-dasharray="2 2"/>';
+      return;
+    }
+    const bh = x.n ? Math.max(3, (x.n / max) * (h - 2)) : 2;
+    const cls = !x.n ? 'kit-bar-zero' : i === n - 1 ? 'kit-bar-new' : 'kit-bar';
+    o2 += '<rect class="' + cls + '" x="' + num(xx) + '" y="' + num(h - bh) + '" width="' + num(bw) + '" height="' + num(bh) + '" rx="1.5"/>';
+  });
+  const known = b.filter((x) => x.n !== null);
+  const total = known.reduce((s, x) => s + x.n, 0);
+  const lb = opts.lowerBound === true;
+  const facts = b.map((x, i) => x.label + (i === n - 1 ? ' (newest)' : '') + ': ' +
+    (x.n === null ? 'not known' : (lb ? 'at least ' : '') + plural(x.n, unit.replace(/s$/, ''), unit)) + '.');
+  facts.push((lb ? 'At least ' : 'In all: ') + fmtCount(total) + ' ' + unit + (known.length < n ? ' in the ' + plural(known.length, 'bucket', 'buckets') + ' that are known' : '') + '.');
+  return figure('bars', str(opts.label) || 'Activity', svgOpen(w, h) + o2 + '</svg>', facts, opts);
+}
+
+// ═══ 3 · STACK BAR ═════════════════════════════════════════════════════════
+/** The tones a part may take. `need` is amber and means "needs you". */
+export const STACK_TONES = Object.freeze(['entity', 'concept', 'summary', 'done', 'need', 'off', 'brain', 'neutral']);
+const UNIT_FMT = {
+  pages: (v) => plural(v, 'page', 'pages'),
+  tokens: (v) => fmtTokens(v) + ' tokens',
+  bytes: (v) => fmtSize(v),
+  count: (v) => fmtCount(v),
+};
+/**
+ * stackBar({ label, parts: [{ label, value, tone }], total?, unit?, width?, height?, showText? })
+ *   total    the whole (a budget, a window). Absent = the sum of the parts.
+ *            Must be ≥ the sum; the rest is drawn as empty track and said as
+ *            "left".
+ *   unit     'pages' | 'tokens' | 'bytes' | 'count' (default) — the ONE
+ *            formatter (shared/format.js) says the figures.
+ */
+let stackSeq = 0;
+export function stackBar(o) {
+  const opts = o || {};
+  const parts = Array.isArray(opts.parts) ? opts.parts : [];
+  if (!parts.length) throw new Error('stackBar: at least one part');
+  const unit = opts.unit === undefined ? 'count' : opts.unit;
+  if (!UNIT_FMT[unit]) throw new Error('stackBar: unknown unit "' + unit + '"');
+  for (const p of parts) {
+    if (!p || !str(p.label)) throw new Error('stackBar: every part needs a label');
+    if (STACK_TONES.indexOf(p.tone) === -1) throw new Error('stackBar: unknown tone "' + (p && p.tone) + '" (' + STACK_TONES.join(', ') + ')');
+    if (typeof p.value !== 'number' || !Number.isFinite(p.value) || p.value < 0) throw new Error('stackBar: a part value is a number ≥ 0');
+  }
+  const sum = parts.reduce((s, p) => s + p.value, 0);
+  const hasTotal = opts.total !== undefined;
+  if (hasTotal && (typeof opts.total !== 'number' || !(opts.total >= sum) || opts.total <= 0)) throw new Error('stackBar: the total must be ≥ the sum of the parts');
+  const tot = hasTotal ? opts.total : sum;
+  const w = Number.isFinite(opts.width) ? opts.width : 240;
+  const h = Number.isFinite(opts.height) ? opts.height : 10;
+  let x = 0;
+  let bars = '<rect class="kit-stack-track" width="' + w + '" height="' + h + '" rx="' + h / 2 + '"/>';
+  const clip = 'kit-stack-' + (++stackSeq);
+  bars += '<clipPath id="' + clip + '"><rect width="' + w + '" height="' + h + '" rx="' + h / 2 + '"/></clipPath><g clip-path="url(#' + clip + ')">';
+  for (const p of parts) {
+    const pw = tot ? (p.value / tot) * w : 0;
+    if (pw > 0) bars += '<rect class="kit-stack-' + p.tone + (p.tone === 'need' ? ' kit-viz-need' : '') + '" x="' + num(x) + '" y="0" width="' + num(Math.max(pw - 1.5, 0.5)) + '" height="' + h + '"/>';
+    x += pw;
+  }
+  bars += '</g>';
+  const say = UNIT_FMT[unit];
+  const pct = (v) => (tot ? Math.round((v / tot) * 100) : 0) + '%';
+  const facts = parts.map((p) => p.label + ': ' + say(p.value) + ' (' + pct(p.value) + ').');
+  facts.push(hasTotal ? 'Of ' + say(tot) + '; ' + say(tot - sum) + ' left.' : 'In all: ' + say(tot) + '.');
+  return figure('stack', str(opts.label) || 'Parts of a whole', svgOpen(w, h) + bars + '</svg>', facts, opts);
+}
+
+// ═══ 4 · RELAY ═════════════════════════════════════════════════════════════
+/**
+ * relay({ label, lanes: [{ id, name, sub? }], saves: [{ lane, at, harness,
+ *         harnessName, outside?, note? }], now, from?, ticks?: [{ at, label }],
+ *         next?: { label }, partial?, width?, showText? })
+ *   lanes    one per computer.
+ *   saves    every save of the work-stream: `at` (ms or ISO), `harness` a
+ *            monogram of ≤ 3 letters ("CC"), `harnessName` its name. The
+ *            CHAIN is every save not `outside`, in time order; its LAST is the
+ *            latest — derived here, never passed in. `outside: true` is a save
+ *            that is not part of the chain (e.g. under another scope name):
+ *            it sits off the line with an amber ◆ and `note` says why.
+ *   next     the dashed "next" node after the latest ("next session").
+ *   partial  true when only the newest saves were read (a journal tail):
+ *            the words say "at least".
+ */
+export function relay(o) {
+  const opts = o || {};
+  const lanes = Array.isArray(opts.lanes) ? opts.lanes : [];
+  const saves = Array.isArray(opts.saves) ? opts.saves : [];
+  if (!lanes.length) throw new Error('relay: at least one lane (computer)');
+  const laneAt = new Map(lanes.map((l, i) => {
+    if (!l || !str(l.id) || !str(l.name)) throw new Error('relay: every lane needs an id and a name');
+    return [l.id, i];
+  }));
+  const ms = (t) => (typeof t === 'number' ? t : Date.parse(t));
+  const now = ms(opts.now);
+  if (!Number.isFinite(now)) throw new Error('relay: `now` is required (ms or ISO)');
+  const list = saves.map((s) => {
+    if (!s || !laneAt.has(s.lane)) throw new Error('relay: a save on an unknown lane "' + (s && s.lane) + '"');
+    const at = ms(s.at);
+    if (!Number.isFinite(at)) throw new Error('relay: a save needs a time');
+    if (!/^[A-Za-z0-9]{1,3}$/.test(String(s.harness || ''))) throw new Error('relay: a harness monogram is 1–3 letters');
+    if (!str(s.harnessName)) throw new Error('relay: a save needs its harness name');
+    return { ...s, at, li: laneAt.get(s.lane) };
+  });
+  const chain = list.filter((s) => !s.outside).sort((a, b) => a.at - b.at);
+  const latest = chain[chain.length - 1] || null;
+  const from = Number.isFinite(ms(opts.from)) ? ms(opts.from) : Math.min(now, ...list.map((s) => s.at));
+  const w = Number.isFinite(opts.width) ? opts.width : 720;
+  const L = 132, top = 30, lh = 54, pw = w - L - 110;
+  const h = top + lanes.length * lh + 14;
+  const X = (t) => L + (now > from ? ((t - from) / (now - from)) * pw : pw);
+  const Y = (i) => top + i * lh + lh / 2;
+  let g = '';
+  lanes.forEach((ln, i) => {
+    g += '<line class="kit-relay-lane" x1="' + L + '" x2="' + (w - 8) + '" y1="' + Y(i) + '" y2="' + Y(i) + '" stroke-dasharray="2 4"/>';
+    g += '<text class="kit-viz-t-name" x="0" y="' + (Y(i) - 2) + '">' + escapeHtml(ln.name) + '</text>';
+    if (str(ln.sub)) g += '<text class="kit-viz-t-cap" x="0" y="' + (Y(i) + 14) + '">' + escapeHtml(ln.sub) + '</text>';
+  });
+  for (const t of Array.isArray(opts.ticks) ? opts.ticks : []) {
+    const at = ms(t.at);
+    if (Number.isFinite(at) && str(t.label)) g += '<text class="kit-viz-t-tick" x="' + num(X(at)) + '" y="11" text-anchor="middle">' + escapeHtml(t.label) + '</text>';
+  }
+  if (chain.length > 1) {
+    let d = '';
+    chain.forEach((s, i) => {
+      const x = X(s.at), y = Y(s.li);
+      if (!i) { d = 'M' + num(x) + ' ' + y; return; }
+      const p = chain[i - 1], px = X(p.at), py = Y(p.li), mx = (px + x) / 2;
+      d += ' C' + num(mx) + ' ' + py + ' ' + num(mx) + ' ' + y + ' ' + num(x) + ' ' + y;
+    });
+    g += '<path class="kit-relay-line" d="' + d + '" fill="none" stroke-width="2"/>';
+  }
+  if (latest && opts.next && str(opts.next.label)) {
+    const x1 = X(latest.at), y = Y(latest.li), x2 = w - 40;
+    g += '<path class="kit-relay-next" d="M' + num(x1 + 16) + ' ' + y + ' H' + (x2 - 18) + '" stroke-width="2" stroke-dasharray="4 4" fill="none"/>' +
+      '<path class="kit-relay-next" d="M' + (x2 - 24) + ' ' + (y - 5) + ' l6 5 -6 5" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<circle class="kit-relay-next" cx="' + x2 + '" cy="' + y + '" r="15" fill="none" stroke-width="1.6" stroke-dasharray="3 3"/>' +
+      '<text class="kit-viz-t-mono kit-relay-next-t" x="' + x2 + '" y="' + (y + 4) + '" text-anchor="middle">next</text>' +
+      '<text class="kit-viz-t-cap" x="' + x2 + '" y="' + (y + 32) + '" text-anchor="middle">' + escapeHtml(opts.next.label) + '</text>';
+  }
+  for (const s of list) {
+    const x = X(s.at), y = Y(s.li), isLatest = s === latest, r = isLatest ? 15 : 11;
+    if (isLatest) g += '<circle class="kit-relay-halo" cx="' + num(x) + '" cy="' + y + '" r="22"/>';
+    g += '<circle class="kit-relay-save' + (isLatest ? ' is-latest' : '') + (s.outside ? ' kit-viz-need' : '') + '" cx="' + num(x) + '" cy="' + y + '" r="' + r + '" stroke-width="' + (isLatest ? 2 : 1.4) + '"' + (s.outside ? ' stroke-dasharray="3 2.5"' : '') + '/>';
+    g += '<text class="kit-viz-t-mono' + (isLatest ? ' is-latest' : '') + '" x="' + num(x) + '" y="' + (y + 3.5) + '" text-anchor="middle">' + escapeHtml(String(s.harness).toUpperCase()) + '</text>';
+    if (s.outside) {
+      g += '<rect class="kit-viz-need-fill" x="' + num(x + 6) + '" y="' + (y - 15) + '" width="9" height="9" rx="1.5" transform="rotate(45 ' + num(x + 10.5) + ' ' + (y - 10.5) + ')"/>';
+      if (str(s.note)) g += '<text class="kit-viz-t-cap kit-viz-need-text" x="' + num(x) + '" y="' + (y + 30) + '" text-anchor="middle">' + escapeHtml(s.note) + '</text>';
+    } else if (isLatest) {
+      g += '<text class="kit-viz-t-cap is-latest" x="' + num(x) + '" y="' + (y - 21) + '" text-anchor="middle">latest · ' + escapeHtml(fmtAge(s.at, now) || '') + '</text>';
+    }
+  }
+  const laneName = (s) => lanes[s.li].name;
+  const when = (s) => fmtAge(s.at, now) || 'at an unreadable time';
+  const facts = [];
+  if (latest) facts.push('Latest save: ' + latest.harnessName + ' on ' + laneName(latest) + ', ' + when(latest) + ' — the next agent harness resumes from it.');
+  else facts.push('No save in the chain yet — the next agent harness starts fresh.');
+  facts.push((opts.partial === true ? 'At least ' : '') + plural(chain.length, 'save', 'saves') + ' in the chain, oldest first:');
+  for (const s of chain) facts.push(s.harnessName + ' on ' + laneName(s) + ', ' + when(s) + '.');
+  for (const s of list.filter((x) => x.outside)) {
+    facts.push('Needs you: ' + s.harnessName + ' on ' + laneName(s) + ' saved outside the chain, ' + when(s) + (str(s.note) ? ' (' + s.note + ')' : '') + '.');
+  }
+  return figure('relay', str(opts.label) || 'Handoffs across computers', svgOpen(w, h, 'kit-relay') + g + '</svg>', facts, opts);
+}
+
+// ═══ 5 · STEPS RAIL ════════════════════════════════════════════════════════
+/** A step's states: the marker kinds a step can be in, plus 'todo'. */
+export const STEP_STATES = Object.freeze(['done', 'needs-you', 'working', 'error', 'todo']);
+const STEP_WORD = { done: 'done', 'needs-you': 'needs you', working: 'working', error: 'failed', todo: 'to do' };
+const STEP_KIND = { done: 'ready', 'needs-you': 'needs-you', working: 'working', error: 'error' };
+export const STEPS_MAX = 5;
+/**
+ * stepsRail({ label, steps: [{ label, state, sub? }], vertical? })
+ *   ≤ 5 steps (more THROWS); a state outside STEP_STATES THROWS. The rail is
+ *   an ordered list whose words ARE the text: each step says its number, its
+ *   label and its state ("Step 2 of 4, Invite: needs you").
+ */
+export function stepsRail(o) {
+  const opts = o || {};
+  const steps = Array.isArray(opts.steps) ? opts.steps : [];
+  if (steps.length < 1 || steps.length > STEPS_MAX) throw new Error('stepsRail: 1–' + STEPS_MAX + ' steps (got ' + steps.length + ')');
+  const n = steps.length;
+  const items = steps.map((st, i) => {
+    if (!st || !str(st.label)) throw new Error('stepsRail: every step needs a label');
+    if (STEP_STATES.indexOf(st.state) === -1) throw new Error('stepsRail: unknown step state "' + (st && st.state) + '" (' + STEP_STATES.join(', ') + ')');
+    const mark = st.state === 'todo'
+      ? '<span class="kit-steps-num" aria-hidden="true">' + (i + 1) + '</span>'
+      : markerShape(STEP_KIND[st.state], 16);
+    return '<li class="kit-steps-item is-' + st.state + (st.state === 'needs-you' ? ' kit-viz-need-step' : '') + '" data-step-state="' + st.state + '">' +
+      '<span class="kit-steps-mark">' + mark + '</span>' +
+      '<span class="kit-steps-label"><span class="visually-hidden">Step ' + (i + 1) + ' of ' + n + ', </span>' + escapeHtml(st.label) +
+        '<span class="visually-hidden">: ' + STEP_WORD[st.state] + '</span></span>' +
+      (str(st.sub) ? '<span class="kit-steps-sub">' + escapeHtml(st.sub) + '</span>' : '') +
+    '</li>';
+  }).join('');
+  return '<ol class="kit-viz kit-viz-steps' + (opts.vertical === true ? ' is-vertical' : '') + '" data-viz="steps" aria-label="' + escapeHtml(str(opts.label) || 'Steps') + '">' + items + '</ol>';
+}
+
+// ═══ 6 · READINESS GRID ════════════════════════════════════════════════════
+/** The four checks, in pip order. The fourth is the proof. */
+export const GRID_CHECKS = Object.freeze([
+  Object.freeze({ key: 'connected', word: 'Connected' }),
+  Object.freeze({ key: 'skills', word: 'Knows The Curator' }),
+  Object.freeze({ key: 'project', word: 'Knows this project' }),
+  Object.freeze({ key: 'saved', word: 'Saved here (the proof)' }),
+]);
+export const PIP_STATES = Object.freeze(['done', 'needs-you', 'off', 'unknown']);
+const PIP_WORD = { done: 'done', 'needs-you': 'needs you', off: 'not yet', unknown: 'unknown here' };
+/** A cell's one state, derived from its pips — never passed in. */
+export function cellState(cell) {
+  const v = GRID_CHECKS.map((c) => cell[c.key]);
+  if (v.includes('needs-you')) return { kind: 'needs-you', word: 'Needs you' };
+  if (cell.saved === 'done') return { kind: 'ready', word: 'Resumes' };
+  if (v.every((x) => x === 'unknown')) return { kind: 'unknown', word: 'Unknown' };
+  return { kind: 'off', word: 'Not yet' };
+}
+/**
+ * readinessGrid({ label, computers: [{ id, name, here }], harnesses: [{ id, name }],
+ *                 cells: { [harnessId]: { [computerId]: { connected, skills, project, saved } | null } } })
+ *   Each pip is 'done' | 'needs-you' | 'off' | 'unknown'.
+ *   TRUTH RULE FOR ANOTHER COMPUTER (`here: false`): the app reads setup on
+ *   THIS computer only (v4.9.0, B2 deferred); about another computer it knows
+ *   only what a save proves. So there `skills` must be 'unknown', and
+ *   `connected` may be 'done' only when a save from there exists (`saved`
+ *   'done', or 'needs-you' for a save under another name), and `project`
+ *   only when `saved` is 'done' (a save under the harness's own name proves
+ *   the instructions); otherwise 'unknown'. Anything else THROWS.
+ */
+export function readinessGrid(o) {
+  const opts = o || {};
+  const comps = Array.isArray(opts.computers) ? opts.computers : [];
+  const hs = Array.isArray(opts.harnesses) ? opts.harnesses : [];
+  if (!comps.length || !hs.length) throw new Error('readinessGrid: at least one computer and one harness');
+  const cells = opts.cells || {};
+  const label = str(opts.label) || 'Agent harnesses on each computer';
+  const head = '<tr><th scope="col"><span class="visually-hidden">Agent harness</span></th>' + comps.map((c) => {
+    if (!c || !str(c.id) || !str(c.name)) throw new Error('readinessGrid: every computer needs an id and a name');
+    return '<th scope="col" class="kit-grid-comp">' + icon('computer', { size: 14 }) + escapeHtml(c.name) + (c.here ? '<span class="visually-hidden"> (this computer)</span>' : '') + '</th>';
+  }).join('') + '</tr>';
+  const body = hs.map((h) => {
+    if (!h || !str(h.id) || !str(h.name)) throw new Error('readinessGrid: every harness needs an id and a name');
+    return '<tr><th scope="row" class="kit-grid-harness">' + icon('harness', { size: 15 }) + escapeHtml(h.name) + '</th>' + comps.map((c) => {
+      const cell = cells[h.id] ? cells[h.id][c.id] : null;
+      if (cell === null || cell === undefined) return '<td class="kit-grid-cell is-none"><span aria-hidden="true">—</span><span class="visually-hidden">No record of ' + escapeHtml(h.name) + ' on ' + escapeHtml(c.name) + '.</span></td>';
+      for (const ck of GRID_CHECKS) {
+        if (PIP_STATES.indexOf(cell[ck.key]) === -1) throw new Error('readinessGrid: "' + ck.key + '" is ' + PIP_STATES.join(' | ') + ' (got ' + cell[ck.key] + ')');
+      }
+      if (!c.here) {
+        if (cell.skills !== 'unknown') throw new Error('readinessGrid: on another computer "skills" cannot be known (only this computer is read; B2 deferred)');
+        // Any save from there proves it was connected; only a save under the
+        // harness's OWN name proves it knows this project.
+        if (cell.connected !== 'unknown' && !(cell.connected === 'done' && (cell.saved === 'done' || cell.saved === 'needs-you'))) {
+          throw new Error('readinessGrid: on another computer "connected" is known only from a save there, else unknown');
+        }
+        if (cell.project !== 'unknown' && !(cell.project === 'done' && cell.saved === 'done')) {
+          throw new Error('readinessGrid: on another computer "project" is known only from a save under the harness’s own name, else unknown');
+        }
+      }
+      const st = cellState(cell);
+      const pips = GRID_CHECKS.map((ck) => '<span class="kit-pip kit-pip-' + cell[ck.key] + '"></span>').join('');
+      const words = GRID_CHECKS.map((ck) => ck.word + ': ' + PIP_WORD[cell[ck.key]] + '.').join(' ');
+      return '<td class="kit-grid-cell is-' + st.kind + (st.kind === 'needs-you' ? ' kit-viz-need-cell' : '') + '" data-cell-state="' + st.kind + '">' +
+        '<span class="kit-grid-pips" aria-hidden="true">' + pips + '</span>' + marker(st.kind, { word: st.word }) +
+        '<span class="visually-hidden"> ' + words + '</span></td>';
+    }).join('') + '</tr>';
+  }).join('');
+  const legend = '<p class="kit-grid-legend"><span class="kit-grid-pips" aria-hidden="true"><span class="kit-pip kit-pip-done"></span><span class="kit-pip kit-pip-done"></span><span class="kit-pip kit-pip-done"></span><span class="kit-pip kit-pip-done"></span></span>' +
+    '<span>' + GRID_CHECKS.map((c) => escapeHtml(c.word)).join(' · ') + '</span>' +
+    '<span class="kit-grid-key"><span class="kit-pip kit-pip-needs-you" aria-hidden="true"></span>needs you</span>' +
+    '<span class="kit-grid-key"><span class="kit-pip kit-pip-off" aria-hidden="true"></span>not yet</span>' +
+    '<span class="kit-grid-key"><span class="kit-pip kit-pip-unknown" aria-hidden="true"></span>unknown here</span></p>';
+  return '<div class="kit-viz kit-viz-grid" data-viz="grid"><table class="kit-grid"><caption class="visually-hidden">' + escapeHtml(label) + '</caption>' +
+    '<thead>' + head + '</thead><tbody>' + body + '</tbody></table>' + legend + '</div>';
+}
+
+// ═══ 7 · FLOW DIAGRAM ══════════════════════════════════════════════════════
+/** What moves along an edge — the verbs the thesis uses, closed. */
+export const FLOW_VERBS = Object.freeze(['feeds', 'reads', 'is read by', 'sends to', 'pulls from', 'flows into']);
+/**
+ * flowDiagram({ label, nodes: [{ id, col, row, title, sub?, brain?, icon? }],
+ *               edges: [{ from, to, verb, label?, waiting?, what? }], showText? })
+ *   node.brain  'you' | 'team' | 'agents' — a brain CONTAINER (its accent line
+ *               and tile, the one place a brain colour frames content).
+ *   node.icon   otherwise, an icon from the set names its kind.
+ *   col, row    a grid position (row may be fractional to centre a node).
+ *   edge.waiting  a whole number > 0 of things waiting ON YOU along this
+ *               edge: the edge and its count turn amber ("◆ 23 to send");
+ *               0 or absent leaves it neutral.
+ */
+export function flowDiagram(o) {
+  const opts = o || {};
+  const nodes = Array.isArray(opts.nodes) ? opts.nodes : [];
+  const edges = Array.isArray(opts.edges) ? opts.edges : [];
+  if (!nodes.length) throw new Error('flowDiagram: at least one node');
+  const NW = 176, NH = 60, GX = 96, RH = 84, PAD = 8;
+  const N = new Map();
+  for (const n of nodes) {
+    if (!n || !str(n.id) || !str(n.title)) throw new Error('flowDiagram: every node needs an id and a title');
+    if (!(n.col >= 0) || !(n.row >= 0)) throw new Error('flowDiagram: a node needs col ≥ 0 and row ≥ 0');
+    if (n.brain !== undefined) brainOf(n.brain);
+    else iconBody(n.icon || 'domain');
+    N.set(n.id, { ...n, x: PAD + n.col * (NW + GX), y: PAD + n.row * RH });
+  }
+  const w = Math.max(...[...N.values()].map((n) => n.x + NW)) + PAD;
+  const h = Math.max(...[...N.values()].map((n) => n.y + NH)) + PAD + 6;
+  let paths = '', pills = '';
+  const facts = [];
+  const nodeFacts = [];
+  for (const e of edges) {
+    const a = N.get(e && e.from), b = N.get(e && e.to);
+    if (!a || !b) throw new Error('flowDiagram: an edge between unknown nodes');
+    if (FLOW_VERBS.indexOf(e.verb) === -1) throw new Error('flowDiagram: unknown verb "' + e.verb + '" (' + FLOW_VERBS.join(', ') + ')');
+    if (e.waiting !== undefined && !isWhole(e.waiting)) throw new Error('flowDiagram: `waiting` is a whole number ≥ 0');
+    const need = e.waiting > 0;
+    const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, mx = (x1 + x2) / 2;
+    const cls = 'kit-flow-edge' + (need ? ' kit-viz-need' : '');
+    paths += '<path class="' + cls + '" d="M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + (x2 - 4) + ' ' + y2 + '" fill="none" stroke-width="' + (need ? 2 : 1.6) + '"/>' +
+      '<path class="' + cls + '" d="M' + (x2 - 9) + ' ' + (y2 - 4.5) + ' l5 4.5 -5 4.5" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+    const words = need ? fmtCount(e.waiting) + ' ' + (str(e.what) || 'waiting') : str(e.label);
+    if (words) {
+      const pw = words.length * 6.6 + (need ? 30 : 18), px = mx - pw / 2, py = (y1 + y2) / 2 - 11;
+      pills += '<g class="kit-flow-pill' + (need ? ' kit-viz-need' : '') + '"><rect x="' + num(px) + '" y="' + num(py) + '" width="' + num(pw) + '" height="22" rx="11"/>' +
+        (need ? '<rect class="kit-viz-need-fill" x="' + num(px + 11) + '" y="' + num(py + 8) + '" width="6" height="6" transform="rotate(45 ' + num(px + 14) + ' ' + num(py + 11) + ')"/>' : '') +
+        '<text class="kit-viz-t-cap" x="' + num(px + (need ? 22 : 9)) + '" y="' + num(py + 15) + '">' + escapeHtml(words) + '</text></g>';
+    }
+    facts.push(a.title + ' ' + e.verb + ' ' + b.title + '.' + (need ? ' Needs you: ' + fmtCount(e.waiting) + ' ' + (str(e.what) || 'waiting') + '.' : str(e.label) ? ' ' + str(e.label) + '.' : ''));
+  }
+  let boxes = '';
+  for (const n of N.values()) {
+    const b = n.brain !== undefined ? brainOf(n.brain) : null;
+    boxes += '<g class="kit-flow-node' + (b ? ' is-brain' : '') + '"' + (b ? ' data-brain="' + b.id + '"' : '') + '>' +
+      (b ? '<rect class="kit-flow-halo" x="' + (n.x - 4) + '" y="' + (n.y - 4) + '" width="' + (NW + 8) + '" height="' + (NH + 8) + '" rx="15"/>' : '') +
+      '<rect class="kit-flow-box" x="' + n.x + '" y="' + n.y + '" width="' + NW + '" height="' + NH + '" rx="12"/>' +
+      (b ? '<rect class="kit-flow-tile" x="' + (n.x + 12) + '" y="' + (n.y + 10) + '" width="22" height="22" rx="6"/>' : '') +
+      '<g class="' + (b ? 'kit-flow-glyph' : 'kit-flow-ic') + '" transform="translate(' + (n.x + (b ? 15.5 : 13)) + ' ' + (n.y + (b ? 13.5 : 12)) + ') scale(' + (b ? 0.625 : 0.75) + ')" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+        iconBody(b ? b.glyph : (n.icon || 'domain')) + '</g>' +
+      '<text class="kit-viz-t-name" x="' + (n.x + 42) + '" y="' + (n.y + 26) + '">' + escapeHtml(n.title) + '</text>' +
+      (str(n.sub) ? '<text class="kit-viz-t-cap" x="' + (n.x + 12) + '" y="' + (n.y + 48) + '">' + escapeHtml(n.sub) + '</text>' : '') +
+    '</g>';
+    nodeFacts.push(n.title + (b ? ' (' + b.name + ')' : '') + (str(n.sub) ? ': ' + n.sub : '') + '.');
+  }
+  return figure('flow', str(opts.label) || 'How the brains connect', svgOpen(w, h, 'kit-flow') + paths + boxes + pills + '</svg>', nodeFacts.concat(facts), opts);
+}

@@ -1,0 +1,187 @@
+// src/dev/kit/kit-v2.js — the KIT PAGE's v2 half (phase 6, release 6.0: the
+// acceptance surface for the visual system the owner approved on 2026-12-01).
+//
+// DEV-ONLY, served by src/routes/kit-page.js only with CURATOR_KIT_PAGE=1.
+// Every v2 part in every state, in the DARK and the LIGHT theme one above the
+// other, laid out like the hand-off's cheatsheet.png so the two can be put
+// side by side. Synthetic data, a fixed clock; it fetches and writes nothing.
+
+import { marker, MARKER_WORDS } from '/next/shared/status.js';
+import { tag, count, filterChip } from '/next/shared/labels.js';
+import { button, iconButton, linkButton, infoTip } from '/next/shared/button.js';
+import { icon, ICON_NAMES, ICON_MEANS } from '/next/shared/icons.js';
+import { BRAINS, BRAIN_IDS, brainTile, brainRail } from '/next/shared/brains.js';
+import { healthRing, activityBars, stackBar, relay, stepsRail, readinessGrid, flowDiagram } from '/next/shared/viz.js';
+import { pageBands, glanceBand, needsBand, recordBand, quietLine } from '/next/shared/bands.js';
+import { row } from '/next/shared/row.js';
+import { tabs, tabPanelAttrs } from '/next/shared/tabs.js';
+import { renderFoldItem } from '/next/shared/section.js';
+
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NOW = Date.parse('2026-12-01T12:00:00Z');
+const H = 3600e3, D = 24 * H;
+
+const card = (eyebrow, inner, wide) => '<section class="k2-card' + (wide ? ' k2-wide' : '') + '"><p class="k2-eyebrow">' + esc(eyebrow) + '</p>' + inner + '</section>';
+const line = (left, right) => '<div class="k2-line"><span>' + left + '</span><span class="k2-note">' + esc(right) + '</span></div>';
+
+function brains() {
+  const rows = BRAIN_IDS.map((id) => {
+    const b = BRAINS[id];
+    return '<div class="k2-brain" data-brain="' + id + '">' + brainTile(id, { size: 'lg' }) +
+      '<div><b>' + esc(b.name) + '</b><small>' + esc(b.places.join(' · ')) + '</small></div><code class="k2-hex">--brain-' + id + '</code></div>';
+  }).join('');
+  return card('Three brains · chrome only', rows +
+    line('<span class="cur-sb-dot cur-sb-dot-1" aria-hidden="true"></span> Domain = a dot before its name', 'brain = a tile or a line'));
+}
+
+function states() {
+  const w = (k) => MARKER_WORDS[k];
+  return card('States · shape + colour + word',
+    line(marker('ready', { word: 'Done' }) + ' ' + marker('ready', { word: 'Resumes' }), 'teal ✓ — ' + w('ready').join(' · ')) +
+    line(marker('needs-you') + ' ' + marker('needs-you', { count: 3 }), 'amber ◆ — the only amber') +
+    line(marker('working') + ' ' + marker('working', { word: 'Saving…' }), 'neutral, moving') +
+    line(marker('error') + ' ' + marker('error', { word: 'Refused' }), 'red ✕ + the reason') +
+    line(marker('off', { word: 'Not set up' }) + ' ' + marker('unknown'), 'grey ring; dashed = unknown') +
+    line('<span class="k2-quiet">' + icon('info') + ' info: no colour</span> <span class="k2-quiet">≈ <code>$0.003</code> cost: no colour</span>', 'never a state'));
+}
+
+function labels() {
+  return card('Small labels · one job each',
+    line(marker('needs-you'), 'marker = a state · row’s right end') +
+    line(tag({ label: 'entity', type: 'entity' }) + ' ' + tag({ label: 'CC', mono: true }) + ' ' + tag({ label: 'admin' }), 'tag = what it is · neutral') +
+    line(count(23) + ' ' + count(3, { need: true }), 'count = how many · amber if they need you') +
+    line('<span class="k2-chips">' + filterChip({ id: 'all', label: 'All', on: true }) + filterChip({ id: 'need', label: 'Needs you', count: 3 }) + '</span>', 'chip = a filter you press'));
+}
+
+function buttons(theme) {
+  const md = button({ kind: 'primary', label: 'Fix it', asks: true }) +
+    button({ kind: 'secondary', label: 'Connect an agent harness', icon: 'plus' }) +
+    button({ kind: 'secondary', label: 'Suggest links', paid: { usd: 0.003 } }) +
+    button({ kind: 'destructive', label: 'Remove', asks: true }) +
+    button({ kind: 'quiet', label: 'Cancel' }) + iconButton({ icon: 'more', label: 'More' });
+  const sm = button({ kind: 'primary', size: 'sm', label: 'Repair all 13' }) +
+    button({ kind: 'secondary', size: 'sm', label: 'Check again' }) +
+    button({ kind: 'primary', size: 'sm', label: 'Send 23', paid: { low: 0.02, high: 0.11 } }) +
+    button({ kind: 'destructive', size: 'sm', label: 'Delete 1 page', solid: true, inConfirm: true }) +
+    button({ kind: 'quiet', size: 'sm', label: 'Close' }) + iconButton({ icon: 'copy', label: 'Copy', size: 'sm' });
+  return card('Buttons · md 32 in headers · sm 28 in rows',
+    '<div class="k2-btns">' + md + '</div><div class="k2-btns">' + sm + '</div>' +
+    '<div class="k2-btns">' + linkButton({ label: 'Open Sync' }) + linkButton({ label: 'GitHub', href: 'https://github.com/', external: true }) +
+      '<span class="k2-tiprow">The relay ' + infoTip({ id: 'k2-tip-' + theme, label: 'About the relay', text: 'Every save an agent harness makes on this project, on every computer. The next harness you open reads the newest note at the end of the line.', more: { label: 'More in the drawer' } }) + '</span></div>' +
+    '<p class="k2-small"><b>primary</b> the one next thing (the needs-you fix wins) · <b>secondary</b> everything else · <b>AI-paid</b> spark + price ON the button · <b>destructive</b> outline → confirm → solid · <b>quiet</b> Cancel/Close only · “…” asks first · <b>link</b> only navigates · ⓘ is a toggletip, never a word</p>', true);
+}
+
+function bandsList() {
+  const items = ['Header · brain kicker · title ⓘ · one sentence · actions', 'Glance · ONE visual + ≤ 3 figures', 'Needs you · reason + one fix per row',
+    'Content · tabs → sections → one card of rows', 'Record · folded, dashed, last → quiet line'];
+  return card('Every page, in this order', '<ol class="k2-bands">' + items.map((t, i) => '<li>' + (i === 2 ? count(3, { need: true }) : count(i + 1)) + ' ' + esc(t) + '</li>').join('') + '</ol>' +
+    '<p class="k2-small">Row: icon · title + why · marker · ONE button · › drawer</p>');
+}
+
+function icons() {
+  return card('Icons · 24 grid · 1.6 stroke', '<div class="k2-icons">' + ICON_NAMES.map((n) => '<span class="k2-icon">' + icon(n, { size: 20 }) + '<small>' + esc(ICON_MEANS[n]) + '</small></span>').join('') + '</div>', true);
+}
+
+const RELAY = {
+  now: NOW, from: NOW - 6 * D, label: 'Saves on exhibit-site, this week',
+  lanes: [{ id: 'mac', name: 'This Mac', sub: 'studio-laptop' }, { id: 'mini', name: 'Studio Mini', sub: 'office' }],
+  ticks: [{ at: NOW - 5 * D, label: 'Wed' }, { at: NOW - 3 * D, label: 'Fri' }, { at: NOW - D, label: 'Sun' }, { at: NOW, label: 'now' }],
+  saves: [
+    { lane: 'mac', at: NOW - 5.6 * D, harness: 'CC', harnessName: 'Claude Code' },
+    { lane: 'mini', at: NOW - 4.6 * D, harness: 'CX', harnessName: 'Codex' },
+    { lane: 'mac', at: NOW - 3.4 * D, harness: 'CC', harnessName: 'Claude Code' },
+    { lane: 'mini', at: NOW - 1.9 * D, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'saved as “main”' },
+    { lane: 'mini', at: NOW - 1.2 * D, harness: 'CX', harnessName: 'Codex' },
+    { lane: 'mac', at: NOW - 8 * 60e3, harness: 'CC', harnessName: 'Claude Code' },
+  ],
+  next: { label: 'next session' },
+};
+const GRID = {
+  label: 'Agent harnesses on each computer',
+  computers: [{ id: 'mac', name: 'This Mac', here: true }, { id: 'mini', name: 'Studio Mini', here: false }],
+  harnesses: [{ id: 'cc', name: 'Claude Code' }, { id: 'cx', name: 'Codex' }, { id: 'ag', name: 'Antigravity' }],
+  cells: {
+    cc: { mac: { connected: 'done', skills: 'done', project: 'done', saved: 'done' }, mini: null },
+    cx: { mac: { connected: 'done', skills: 'done', project: 'done', saved: 'done' }, mini: { connected: 'done', skills: 'unknown', project: 'done', saved: 'done' } },
+    ag: { mac: null, mini: { connected: 'done', skills: 'unknown', project: 'unknown', saved: 'needs-you' } },
+  },
+};
+const FLOW = {
+  label: 'How Early Computing connects',
+  nodes: [
+    { id: 'dom', col: 0, row: 0.5, title: 'Early Computing', sub: 'Your brain · 23 pages', brain: 'you' },
+    { id: 'lab', col: 1, row: 0, title: 'Lab Notes', sub: 'fed by it', brain: 'team' },
+    { id: 'ex', col: 1, row: 1, title: 'exhibit-site', sub: 'reads it', brain: 'agents' },
+  ],
+  edges: [{ from: 'dom', to: 'lab', verb: 'feeds', waiting: 23, what: 'to send' }, { from: 'dom', to: 'ex', verb: 'is read by' }],
+};
+
+function visuals(theme) {
+  const cell = (title, sub, inner) => '<div class="k2-viz"><div class="k2-viz-pic">' + inner + '</div><b>' + esc(title) + '</b><small>' + esc(sub) + '</small></div>';
+  const ring = healthRing({ healthy: 17, free: 4, choice: 2, label: 'Early Computing, page health' });
+  const minis = '<span class="k2-minis">' + healthRing({ healthy: 20, free: 2, choice: 1, size: 'sm' }) + healthRing({ healthy: 6, free: 0, choice: 0, size: 'sm' }) + healthRing({ unknown: true, size: 'sm' }) + '</span>';
+  const bars = '<div data-brain="you">' + activityBars({ label: 'Ingests per day, last 10 days', unit: 'ingests', buckets: [0, 1, 0, 2, 4, 1, 0, 2, null, 3].map((n, i) => ({ label: i === 9 ? 'today' : (9 - i) + ' days ago', n })) }) + '</div>';
+  const stack = stackBar({ label: 'What Early Computing holds', unit: 'pages', parts: [{ label: 'Entities', value: 12, tone: 'entity' }, { label: 'Concepts', value: 7, tone: 'concept' }, { label: 'Summaries', value: 4, tone: 'summary' }] }) +
+    '<div class="k2-gap">' + stackBar({ label: 'What every harness gets at start', unit: 'tokens', total: 200000, parts: [{ label: 'Brief', value: 2100, tone: 'brain' }, { label: 'Latest note', value: 6400, tone: 'neutral' }, { label: 'Read first', value: 14800, tone: 'off' }] }) + '</div>';
+  return card('Seven visual components · one per glance band',
+    '<div class="k2-vizgrid">' +
+      cell('1 · Health ring', 'pages fine / free / choice', '<div class="k2-row">' + ring + minis + '</div>') +
+      cell('2 · Activity strip', 'rhythm, staleness (a dashed bar = not known)', bars) +
+      cell('3 · Stack bar', 'a whole, in parts', '<div data-brain="agents">' + stack + '</div>') +
+      cell('7 · Flow', 'how the brains connect', flowDiagram(FLOW)) +
+    '</div>' +
+    '<div class="k2-vizgrid k2-vizgrid-2">' +
+      cell('4 · Relay', 'handoffs across harnesses × computers', '<div data-brain="agents">' + relay(RELAY) + '</div>') +
+      cell('5 · Steps rail', 'where am I', stepsRail({ label: 'Shared Brain setup', steps: [{ label: 'Send', state: 'done' }, { label: 'Invite', state: 'needs-you', sub: 'your turn' }, { label: 'Synthesis', state: 'todo' }, { label: 'Pull', state: 'todo' }] }) +
+        '<div class="k2-gap">' + stepsRail({ label: 'Save to wiki', vertical: true, steps: [{ label: 'Read the conversation', state: 'done' }, { label: 'Write pages', state: 'working', sub: '3 of 5' }, { label: 'Link and index', state: 'todo' }] }) + '</div>') +
+    '</div>' +
+    cell('6 · Readiness grid', 'harness × computer — another computer shows only what a save proves', readinessGrid(GRID)) +
+    '<details class="k2-alt"><summary>The text every visual carries (shown with showText)</summary>' +
+      healthRing({ healthy: 17, free: 4, choice: 2, showText: true }) + relay({ ...RELAY, width: 560, showText: true }) + flowDiagram({ ...FLOW, showText: true }) +
+    '</details>', true);
+}
+
+function page(theme) {
+  const tabId = 'k2-tabs-' + theme;
+  const rowsHtml = [
+    row({ id: 'r1-' + theme, icon: 'harness', title: 'Claude Code', meta: 'Saved 8 min ago on this Mac — the next harness resumes from it', status: marker('ready', { word: 'Resumes' }), opens: true }),
+    row({ id: 'r2-' + theme, icon: 'harness', title: 'Antigravity', meta: 'Saved under another name on Studio Mini', status: marker('needs-you'), opens: true }),
+    row({ id: 'r3-' + theme, icon: 'harness', title: 'OpenCode', meta: 'Connected; no save from this Mac yet', status: marker('off', { word: 'Not yet' }), action: { label: 'Copy the first message' }, opens: true }),
+  ].join('');
+  const content = '<div' + tabPanelAttrs(tabId, 'harnesses') + '><div class="kit-demo-card">' + rowsHtml + '</div></div>';
+  const bands = pageBands({
+    brain: 'agents', place: 'Projects', title: 'exhibit-site',
+    info: infoTip({ id: 'k2-pi-' + theme, label: 'About this project', text: 'A project holds the brief, the latest note and what every agent harness reads at start.' }),
+    sentence: 'Claude Code saved 8 minutes ago on this Mac. Antigravity needs one step from you.',
+    actions: button({ kind: 'secondary', label: 'Connect an agent harness', icon: 'plus' }),
+    more: iconButton({ icon: 'more', label: 'More' }),
+    glance: glanceBand({ visual: relay({ ...RELAY, width: 620 }), figures: [{ label: 'Saves this week', value: 6 }, { label: 'Computers', value: 2 }] }),
+    needs: needsBand({ items: [{ icon: 'harness', reason: 'Antigravity saved under another name', detail: 'Its save on Studio Mini is outside the chain, so the next harness will not resume from it.', fix: button({ kind: 'primary', size: 'sm', label: 'Fix it', asks: true }) }] }),
+    tabs: tabs({ id: tabId, label: 'exhibit-site', items: [{ id: 'now', label: 'Now' }, { id: 'harnesses', label: 'Agent harnesses', count: 3 }, { id: 'kit', label: 'Starting kit' }], active: 'harnesses', pro: false }),
+    content,
+    record: recordBand({ label: 'History', count: 45, bodyHtml: renderFoldItem({ main: '8 min ago', meta: 'Claude Code · Checkout flow: tests green' }) }),
+    quiet: quietLine({ path: 'domains/work/state/projects/exhibit-site/', proHint: 'More in Pro: every save, by computer' }),
+  });
+  return card('The five bands, assembled · the rail (Home · three brains · Sync · Settings)',
+    '<div class="k2-shell">' + brainRail({ active: 'agents', counts: { home: count(3, { need: true }), sync: count(12) } }) + '<div class="k2-main">' + bands + '</div></div>', true);
+}
+
+function column(theme) {
+  return '<section class="k2-col"' + (theme === 'light' ? ' data-theme="light"' : '') + ' aria-label="Kit v2, ' + theme + ' theme">' +
+    '<p class="kit-demo-theme">Kit v2 · ' + (theme === 'light' ? 'Light' : 'Dark') + '</p>' +
+    '<div class="k2-grid">' + brains() + states() + labels() + buttons(theme) + bandsList() + icons() + visuals(theme) + page(theme) + '</div></section>';
+}
+
+const root = document.getElementById('kit-v2-root');
+root.innerHTML = column('dark') + column('light');
+root.addEventListener('click', (e) => {
+  const chip = e.target.closest && e.target.closest('[data-kit-filter]');
+  if (!chip) return;
+  for (const c of chip.parentElement.querySelectorAll('[data-kit-filter]')) {
+    const on = c === chip;
+    c.classList.toggle('is-on', on);
+    c.setAttribute('aria-pressed', String(on));
+  }
+});
+document.documentElement.setAttribute('data-kit-v2-ready', '1');

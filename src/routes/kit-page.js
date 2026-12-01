@@ -33,7 +33,7 @@ export function kitPageAllowed({ env = process.env } = {}) {
 
 const router = express.Router();
 
-const FILES = { '/next/kit.html': 'kit.html', '/next/kit.js': 'kit.js' };
+const FILES = { '/next/kit.html': 'kit.html', '/next/kit.js': 'kit.js', '/next/kit-v2.js': 'kit-v2.js' };
 for (const [route, file] of Object.entries(FILES)) {
   router.get(route, (req, res) => {
     if (!kitPageAllowed()) return res.status(404).type('text/plain').send('Not found');

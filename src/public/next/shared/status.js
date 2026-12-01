@@ -87,3 +87,91 @@ export function statusChip(kind, o) {
     '<span class="kit-chip-label">' + escapeHtml(text) + '</span>' +
   '</span>';
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  THE STATE MARKER (kit v2, phase 6 release 6.0; owner-approved 2026-12-01)
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// The v2 form of the same closed vocabulary: SHAPE + COLOUR + WORD, with no
+// box — a state at the right end of a row, one per row. The KINDS are the
+// chip's six (one list of kinds app-wide); the WORDS are the v2 list below,
+// and anything else THROWS, exactly like statusChip(). The chip keeps working
+// until its pages migrate (6.1–6.4).
+//
+//   kind        shape (an inline SVG)        colour token   words
+//   ready       ✓ filled circle               --st-done      Ready · Done · Saved · Up to date · Resumes · Works · Nothing new
+//   needs-you   ◆ diamond                     --st-need      Needs you          (THE ONLY AMBER)
+//   working     spinning arc (still under     --st-work      Working… · Writing… · Saving… · Checking…
+//               prefers-reduced-motion)       (neutral)
+//   off         ring                          --st-off       Off · Not set up · Not yet · Not connected
+//   unknown     dashed ring                   --st-off       Unknown
+//   error       ✕ rounded square              --st-fail      Failed · Refused
+//
+// "Working" is NEUTRAL here (the v1 chip's violet stays on the chip until its
+// pages migrate): violet keeps two jobs only — the primary action and Your
+// brain's chrome.
+//
+//   marker(kind, { word?, count?, solo? }) → HTML
+//
+//   word   one of the kind's words (default: the first).
+//   count  a whole number ≥ 0 said after the word ("Needs you 3").
+//   solo   the SHAPE-ONLY form — ONLY inside a grid that draws a legend
+//          (shared/viz.js readinessGrid). The word is still in the markup,
+//          visually hidden, so a screen reader always hears the state.
+
+/** kind → the words a marker may say (the first is the default). */
+export const MARKER_WORDS = Object.freeze({
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new']),
+  'needs-you': Object.freeze(['Needs you']),
+  'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
+  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected']),
+  'unknown': Object.freeze(['Unknown']),
+  'error': Object.freeze(['Failed', 'Refused']),
+});
+
+/** The shapes, on a 16-unit box. The tick and cross are cut out in the
+ *  canvas colour (a class, so each theme gets its own). */
+export const MARKER_SHAPES = Object.freeze({
+  'ready': '<circle cx="8" cy="8" r="7" fill="currentColor"/><path class="kit-mk-cut" d="M4.8 8.3l2.1 2.1 4.3-4.5" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>',
+  'needs-you': '<rect x="3.3" y="3.3" width="9.4" height="9.4" rx="1.7" transform="rotate(45 8 8)" fill="currentColor"/>',
+  'working': '<g class="kit-mk-spin"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-opacity=".28" stroke-width="2"/><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>',
+  'off': '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/>',
+  'unknown': '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2.7 2.3"/>',
+  'error': '<rect x="1.5" y="1.5" width="13" height="13" rx="3.6" fill="currentColor"/><path class="kit-mk-cut" d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke-width="1.9" stroke-linecap="round"/>',
+});
+
+/** The shape alone, as an <svg>, in its state colour (for parts that draw a
+ *  state inside their own figure). Decorative: the caller says the word. */
+export function markerShape(kind, size) {
+  if (!Object.prototype.hasOwnProperty.call(MARKER_WORDS, kind)) {
+    throw new Error('marker: unknown state "' + kind + '" (the vocabulary is closed: ' + STATUS_KINDS.join(', ') + ')');
+  }
+  const s = Number.isFinite(size) && size > 0 ? Math.round(size) : 14;
+  return '<svg class="kit-mk-shape kit-mk-' + kind + '" width="' + s + '" height="' + s + '" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+    MARKER_SHAPES[kind] + '</svg>';
+}
+
+/**
+ * @param {string} kind  one of STATUS_KINDS
+ * @param {{word?: string, count?: number, solo?: boolean}} [o]
+ * @returns {string} HTML
+ */
+export function marker(kind, o) {
+  const shape = markerShape(kind);
+  const opts = o || {};
+  let word = MARKER_WORDS[kind][0];
+  if (opts.word !== undefined) {
+    if (MARKER_WORDS[kind].indexOf(opts.word) === -1) {
+      throw new Error('marker: "' + opts.word + '" is not a word of "' + kind + '" (' + MARKER_WORDS[kind].join(' · ') + ')');
+    }
+    word = opts.word;
+  }
+  let count = '';
+  if (opts.count !== undefined && opts.count !== null) {
+    if (!Number.isInteger(opts.count) || opts.count < 0) throw new Error('marker: a count must be a whole number ≥ 0');
+    count = ' <span class="kit-mk-count">' + fmtCount(opts.count) + '</span>';
+  }
+  const solo = opts.solo === true;
+  return '<span class="kit-mk kit-mk-' + kind + (solo ? ' kit-mk-solo' : '') + '" data-state="' + kind + '">' + shape +
+    '<span class="' + (solo ? 'visually-hidden' : 'kit-mk-word') + '">' + escapeHtml(word) + count + '</span></span>';
+}

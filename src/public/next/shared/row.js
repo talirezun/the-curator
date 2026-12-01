@@ -30,8 +30,15 @@
  * the control's name, and the one action sits above the stretch, separately
  * focusable — no nested interactive content.
  *
+ *   icon     (kit v2) a name from shared/icons.js: the row's icon TILE, which
+ *            names the KIND of thing (the marker in `status` names its state).
+ *            An unknown name THROWS. Without it the markup is byte-identical
+ *            to v1.
+ *
  * DOM-free at import; wireRows() touches only the root it is given.
  */
+
+import { icon as iconSvg } from './icons.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -73,6 +80,7 @@ export function row(o) {
   const href = opts.opens ? safeHref(opts.href) : null;
   if (opts.opens && opts.href !== undefined && href === null) throw new Error('row: unsafe href');
   const opens = !!opts.opens;
+  const tile = opts.icon !== undefined ? '<span class="kit-row-ic" aria-hidden="true">' + iconSvg(opts.icon, { size: 16 }) + '</span>' : '';
   const titleHtml = escapeHtml(title);
   // `targetId` (phase 2): a DOM id on the open target, so a reader the row
   // opened can hand focus back to it on close (focus never lands on body).
@@ -88,7 +96,7 @@ export function row(o) {
     ? '<button type="button" class="btn btn-xs btn-secondary kit-row-act"' + attrsHtml(a.attrs) + '>' + escapeHtml(a.label) + '</button>'
     : '';
   return '<div class="kit-row' + (opens ? ' kit-row-opens' : '') + (opts.wrap ? ' kit-row-wrap' : '') + '"' + (id ? ' data-kit-row="' + escapeHtml(id) + '"' : '') + '>' +
-      (dot ? '<span class="kit-row-dot cur-sb-dot ' + dot + '" aria-hidden="true"></span>' : '') +
+      (dot ? '<span class="kit-row-dot cur-sb-dot ' + dot + '" aria-hidden="true"></span>' : '') + tile +
       '<span class="kit-row-text">' + target +
         (meta ? '<span class="kit-row-meta" title="' + escapeHtml(meta) + '">' + escapeHtml(meta) + '</span>' : '') +
       '</span>' +

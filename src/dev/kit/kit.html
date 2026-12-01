@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Curator — kit v1 (dev only)</title>
+<title>The Curator — kit (dev only)</title>
 <!-- DEV-ONLY: served by src/routes/kit-page.js only with CURATOR_KIT_PAGE=1
      (`CURATOR_KIT_PAGE=1 npm start`, then /next/kit.html); never in navigation.
      The same token and shared sheets the shell links, in the shell's order
@@ -30,6 +30,11 @@
 <link rel="stylesheet" href="/next/shared/tabs.css">
 <link rel="stylesheet" href="/next/shared/table.css">
 <link rel="stylesheet" href="/next/shared/object-page.css">
+<link rel="stylesheet" href="/next/shared/checklist.css">
+<link rel="stylesheet" href="/next/shared/marker.css">
+<link rel="stylesheet" href="/next/shared/button.css">
+<link rel="stylesheet" href="/next/shared/viz.css">
+<link rel="stylesheet" href="/next/shared/bands.css">
 <link rel="stylesheet" href="/next/shared/section.css">
 <style>
   /* The kit page's own layout only — every part below is drawn by its module. */
@@ -50,14 +55,50 @@
   .kit-demo-stack { display: grid; gap: var(--space-6); }
   .kit-demo-out { margin: var(--space-4) var(--space-8); }
   @media (max-width: 1100px) { #kit-root { grid-template-columns: 1fr; } }
+  /* Kit v2's layout (cheatsheet-shaped): the parts are drawn by their modules. */
+  #kit-v2-root { display: grid; gap: var(--space-12); padding: var(--space-12) var(--space-16) 0; }
+  .k2-col { background: var(--canvas); color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: var(--space-12); min-width: 0; }
+  .k2-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8); }
+  .k2-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-window); padding: var(--space-8) var(--space-8) var(--space-10); min-width: 0; }
+  .k2-wide { grid-column: 1 / -1; }
+  .k2-eyebrow { margin: 0 0 var(--space-8); font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); }
+  .k2-line { display: flex; justify-content: space-between; align-items: center; gap: var(--space-6); padding: var(--space-3) 0; }
+  .k2-line > span:first-child { display: inline-flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
+  .k2-note { color: var(--text-3); font-size: var(--text-xs); text-align: right; }
+  .k2-quiet { display: inline-flex; gap: var(--space-2); align-items: center; color: var(--text-3); font-size: var(--text-sm); }
+  .k2-brain { display: grid; grid-template-columns: 40px 1fr auto; gap: var(--space-6); align-items: center; padding: var(--space-3) 0; }
+  .k2-brain b { display: block; font-size: var(--text-md); } .k2-brain small { color: var(--text-3); font-size: var(--text-xs); }
+  .k2-hex { color: var(--brain); font-size: var(--text-xs); }
+  .k2-chips { display: inline-flex; gap: var(--space-4); }
+  .k2-btns { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; margin-bottom: var(--space-6); }
+  .k2-tiprow { display: inline-flex; gap: var(--space-2); align-items: center; margin-left: var(--space-8); font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+  .k2-small { margin: 0; color: var(--text-3); font-size: var(--text-xs); line-height: 1.6; }
+  .k2-bands { margin: 0 0 var(--space-6); padding: 0; list-style: none; display: grid; gap: var(--space-5); font-size: var(--text-md); }
+  .k2-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: var(--space-6) var(--space-4); }
+  .k2-icon { display: grid; justify-items: center; gap: var(--space-2); color: var(--text); }
+  .k2-icon small { color: var(--text-3); font-size: var(--text-2xs); text-align: center; }
+  .k2-vizgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(480px, 1.6fr); gap: var(--space-12); margin-bottom: var(--space-12); align-items: end; }
+  .k2-vizgrid-2 { grid-template-columns: 3fr 2fr; }
+  .k2-viz { min-width: 0; } .k2-viz b { display: block; margin-top: var(--space-6); font-size: var(--text-md); } .k2-viz small { color: var(--text-3); font-size: var(--text-xs); }
+  .k2-viz-pic { min-width: 0; overflow-x: auto; }
+  .k2-row, .k2-minis { display: flex; gap: var(--space-8); align-items: center; }
+  .k2-minis { gap: var(--space-4); }
+  .k2-gap { margin-top: var(--space-8); }
+  .k2-alt { margin-top: var(--space-10); color: var(--text-2); font-size: var(--text-sm); }
+  .k2-alt summary { cursor: pointer; color: var(--text-3); }
+  .k2-shell { display: grid; grid-template-columns: 92px minmax(0, 1fr); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); overflow: hidden; }
+  .k2-main { padding: var(--space-12) var(--space-16) var(--space-16); background: var(--canvas); min-width: 0; }
+  @media (max-width: 1100px) { .k2-grid { grid-template-columns: 1fr; } .k2-vizgrid, .k2-vizgrid-2 { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <div class="kit-demo-intro">
-  <h1>The shared kit, v1</h1>
-  <p>Every part in every state, dark and light side by side. Synthetic data; this page fetches nothing. Dev only.</p>
+  <h1>The shared kit, v2 — then v1</h1>
+  <p>Kit v2 (phase 6, release 6.0): the three brains, the five states, four small labels, buttons and the ⓘ toggletip, the icon set, the seven visual components and the five-band page, dark then light. Below it, kit v1 as before, dark and light side by side. Synthetic data; this page fetches nothing. Dev only.</p>
 </div>
+<div id="kit-v2-root"></div>
 <main id="kit-root"></main>
+<script type="module" src="/next/kit-v2.js"></script>
 <script type="module" src="/next/kit.js"></script>
 </body>
 </html>

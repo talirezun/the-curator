@@ -263,6 +263,45 @@
   --graph-edge-live: rgba(124,90,245,0.55);
   --grid-line:       rgba(255,255,255,0.045);
 
+  /* ── KIT v2 (phase 6, release 6.0; owner-approved 2026-12-01) ──────────
+     THE THREE BRAINS — CHROME ONLY. The rail item's icon and active bar, the
+     page kicker tile, the active tab's underline, the glance band's top rule,
+     a brain container in a flow diagram, the newest bar of an activity strip,
+     the relay line. NEVER a dot, never text in a row, never a state, never a
+     button (docs/dev/decisions-app.md, "Kit v2"). A page declares its brain
+     once with data-brain="you|team|agents" (shared/bands.css maps it to
+     --brain). Measured (WCAG, against --surface) dark / light:
+       --brain-you     7.13 / 6.57      --brain-team    7.65 / 5.55
+       --brain-agents  7.78 / 6.29
+     and ΔE00 ≥ 16 apart from each other and ≥ 21 from every status ink
+     (the design hand-off's colors.py; recomputed by
+     scripts/test-page-language.js §1). Team sits ΔE 4 from domain slot 12
+     and agents ΔE 3 from slot 11: shape and place keep them apart (a brain
+     is a tile or a line, a domain is a round dot). */
+  --brain-you:          #A08CFF;
+  --brain-you-tint:     rgba(160,140,255,0.14);
+  --brain-you-line:     rgba(160,140,255,0.45);
+  --brain-team:         #4FA8F5;
+  --brain-team-tint:    rgba(79,168,245,0.14);
+  --brain-team-line:    rgba(79,168,245,0.45);
+  --brain-agents:       #EB7AE0;
+  --brain-agents-tint:  rgba(235,122,224,0.14);
+  --brain-agents-line:  rgba(235,122,224,0.45);
+
+  /* THE FIVE STATES (kit v2) — each is SHAPE + COLOUR + WORD (shared/status.js
+     marker()). Aliases of the measured --status-* inks, restated in the light
+     block so a nested [data-theme] panel computes its own. Two deliberate
+     differences from the v1 chip: WORKING is neutral --text-2 with motion
+     (violet keeps two jobs only, the brand/primary action and Your brain's
+     chrome), and --st-need is THE ONLY AMBER: it is used only for something a
+     person must act on (scripts/test-page-language.js holds the kit to it).
+     Cost and info have no colour at all. */
+  --st-done:  var(--status-ok);
+  --st-need:  var(--status-attn);
+  --st-work:  var(--text-2);
+  --st-fail:  var(--status-err);
+  --st-off:   var(--text-3);
+
   color-scheme: dark;
 }
 
@@ -358,6 +397,22 @@
   --graph-edge:      rgba(20,20,31,0.18);
   --graph-edge-live: rgba(101,56,224,0.45);
   --grid-line:       rgba(16,16,26,0.05);
+
+  /* Kit v2 — the three brains and the five states; see the :root block. */
+  --brain-you:          #6538E0;
+  --brain-you-tint:     rgba(101,56,224,0.09);
+  --brain-you-line:     rgba(101,56,224,0.35);
+  --brain-team:         #1766C9;
+  --brain-team-tint:    rgba(23,102,201,0.09);
+  --brain-team-line:    rgba(23,102,201,0.35);
+  --brain-agents:       #A62598;
+  --brain-agents-tint:  rgba(166,37,152,0.09);
+  --brain-agents-line:  rgba(166,37,152,0.35);
+  --st-done:  var(--status-ok);
+  --st-need:  var(--status-attn);
+  --st-work:  var(--text-2);
+  --st-fail:  var(--status-err);
+  --st-off:   var(--text-3);
 
   color-scheme: light;
 }

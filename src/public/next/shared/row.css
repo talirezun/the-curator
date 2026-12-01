@@ -20,6 +20,18 @@
 .kit-row:first-child { border-top: 0; }
 
 .kit-row-dot { flex: none; }
+/* kit v2: the row's icon tile — names the KIND of thing (a neutral tile; the
+   marker at the row's end names its state). */
+.kit-row-ic {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  background: var(--surface-active);
+  color: var(--text-2);
+}
 
 .kit-row-text {
   display: flex;

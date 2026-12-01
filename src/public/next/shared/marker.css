@@ -1,0 +1,94 @@
+/* shared/marker.css — kit v2 (phase 6, release 6.0): the STATE MARKER
+   (shared/status.js marker()), the TAG, the COUNT and the FILTER CHIP
+   (shared/labels.js), and the icon base (shared/icons.js). Owns `kit-mk`,
+   `kit-tag`, `kit-count`, `kit-filter` and `kit-ic`.
+
+   AMBER IS NEEDS-YOU ONLY: every rule here that takes --st-need or
+   --status-attn* names `need` in its selector (scripts/test-page-language.js
+   §2 holds every kit v2 sheet to it). */
+
+.kit-ic { display: inline-block; flex: none; vertical-align: middle; }
+
+/* ── The marker: shape + colour + word, no box ─────────────────────────── */
+.kit-mk {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font: var(--weight-semibold) var(--text-sm)/1.2 var(--font-sans);
+  white-space: nowrap;
+}
+.kit-mk-shape { flex: none; display: block; }
+.kit-mk-cut { stroke: var(--canvas); }
+.kit-mk-count { font-family: var(--font-mono); font-weight: var(--weight-semibold); }
+.kit-mk-ready { color: var(--st-done); }
+.kit-mk-needs-you { color: var(--st-need); }
+.kit-mk-working { color: var(--st-work); }
+.kit-mk-off, .kit-mk-unknown { color: var(--st-off); }
+.kit-mk-error { color: var(--st-fail); }
+.kit-mk-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: curator-spin 1s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kit-mk-spin { animation: none; }
+}
+
+/* ── The tag: a KIND, neutral; the only colour is the page-type data dot ── */
+.kit-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 20px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font: var(--weight-regular) var(--text-xs)/1 var(--font-sans);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.kit-tag-mono { font-family: var(--font-mono); }
+.kit-tag-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.kit-tag-dot-entity { background: var(--type-entity); }
+.kit-tag-dot-concept { background: var(--type-concept); }
+.kit-tag-dot-summary { background: var(--type-summary); }
+
+/* ── The count: how many. Grey = how many exist; amber ◆ = how many need you ── */
+.kit-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 18px;
+  min-width: 18px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--surface-active);
+  color: var(--text-2);
+  font: var(--weight-semibold) var(--text-xs)/1 var(--font-mono);
+}
+.kit-count-need { background: var(--status-attn-tint); color: var(--st-need); }
+.kit-count-need .kit-count-mark {
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+
+/* ── The filter chip: a FILTER you press, only above a list or table ────── */
+.kit-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 26px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-2);
+  font: var(--weight-medium) var(--text-sm)/1 var(--font-sans);
+  cursor: pointer;
+}
+.kit-filter:hover { background: var(--surface-hover); }
+.kit-filter.is-on { background: var(--text); border-color: var(--text); color: var(--canvas); font-weight: var(--weight-semibold); }

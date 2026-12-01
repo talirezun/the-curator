@@ -31,6 +31,20 @@
  *   body            TRUSTED HTML: the selected tab's panel (wrap it with
  *                   tabPanelAttrs()).
  *
+ *   ── kit v2 (phase 6, release 6.0) — the five-band page ──────────────────
+ *   Each field below is optional; without them the markup is byte-identical
+ *   to v1. shared/bands.js pageBands() is the one caller that sets them, and
+ *   checks the bands' rules before it does.
+ *   brain           'you' | 'team' | 'agents' — `data-brain` on the article
+ *                   (the accent's one switch).
+ *   kickerHtml      TRUSTED HTML: replaces the kicker line (the brain kicker,
+ *                   shared/brains.js brainKicker).
+ *   titleInfo       TRUSTED HTML: the ⓘ after the title (shared/button.js
+ *                   infoTip).
+ *   needs           TRUSTED HTML: the needs-you band, after the glance
+ *                   (`strip`) and before the tabs.
+ *   after           TRUSTED HTML: the record band and the quiet line, after
+ *                   the body.
  * The TRUSTED fields follow shared/section.js's contract: they are markup the
  * view composed from kit parts, never text a user or a provider typed.
  *
@@ -59,16 +73,21 @@ export function objectPage(o) {
   const kicker = str(opts.kicker);
   const status = str(opts.statusSentence);
   const acts = (opts.primaryAction || '') + (opts.moreMenu || '');
-  return '<article class="kit-op">' +
+  const brain = opts.brain === 'you' || opts.brain === 'team' || opts.brain === 'agents' ? opts.brain : '';
+  const kickerHtml = typeof opts.kickerHtml === 'string' && opts.kickerHtml ? opts.kickerHtml : '';
+  const info = typeof opts.titleInfo === 'string' ? opts.titleInfo : '';
+  return '<article class="kit-op' + (brain ? ' kit-op-v2' : '') + '"' + (brain ? ' data-brain="' + brain + '"' : '') + '>' +
       '<header class="kit-op-head">' +
         '<div class="kit-op-titles">' +
-          (kicker || dot
+          (kickerHtml ? kickerHtml : kicker || dot
             ? '<p class="kit-op-kicker">' +
                 (dot ? '<span class="cur-sb-dot ' + dot + '" aria-hidden="true"></span>' : '') +
                 (kicker ? '<span>' + escapeHtml(kicker) + '</span>' : '') +
               '</p>'
             : '') +
-          '<h1 class="kit-op-title">' + escapeHtml(title) + '</h1>' +
+          (info
+            ? '<div class="kit-op-title-row"><h1 class="kit-op-title">' + escapeHtml(title) + '</h1>' + info + '</div>'
+            : '<h1 class="kit-op-title">' + escapeHtml(title) + '</h1>') +
         '</div>' +
         (acts ? '<div class="kit-op-acts">' + acts + '</div>' : '') +
       '</header>' +
@@ -76,7 +95,9 @@ export function objectPage(o) {
         ? '<span class="kit-op-status-text">' + escapeHtml(status) + '</span>' + opts.statusMark
         : escapeHtml(status)) + '</p>' : '') +
       (opts.strip ? '<div class="kit-op-strip">' + opts.strip + '</div>' : '') +
+      (typeof opts.needs === 'string' && opts.needs ? opts.needs : '') +
       (opts.tabs ? '<div class="kit-op-tabs">' + opts.tabs + '</div>' : '') +
       (opts.body ? '<div class="kit-op-body">' + opts.body + '</div>' : '') +
+      (typeof opts.after === 'string' && opts.after ? opts.after : '') +
     '</article>';
 }

@@ -37,7 +37,7 @@
   bottom: -1px;
   height: 2px;
   border-radius: 2px;
-  background: var(--accent);
+  background: var(--brain, var(--accent));   /* kit v2: a page with data-brain wears its brain on the active tab line */
 }
 /* A Pro tab is drawn only while Pro is on, in the SAME style as every tab
    (review item 3, v4.3.0 fix round: an accent label read as a link, and D5

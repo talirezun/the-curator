@@ -350,14 +350,20 @@ section('§6  DATA TABLE');
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§7  THE FOLD RULE — `cur-fold` is the one fold');
-const KIT_JS = ['format.js', 'status.js', 'notice.js', 'row.js', 'tabs.js', 'table.js', 'object-page.js', 'verbs.js', 'checklist.js'];
-const KIT_CSS = ['status.css', 'notice.css', 'row.css', 'tabs.css', 'table.css', 'object-page.css', 'checklist.css'];
+const KIT_JS = ['format.js', 'status.js', 'notice.js', 'row.js', 'tabs.js', 'table.js', 'object-page.js', 'verbs.js', 'checklist.js',
+  // kit v2 (phase 6, release 6.0)
+  'icons.js', 'labels.js', 'button.js', 'brains.js', 'viz.js', 'bands.js'];
+const KIT_CSS = ['status.css', 'notice.css', 'row.css', 'tabs.css', 'table.css', 'object-page.css', 'checklist.css',
+  // kit v2 (phase 6, release 6.0)
+  'marker.css', 'button.css', 'viz.css', 'bands.css'];
 {
   for (const f of KIT_JS) {
     const src = read('shared/' + f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
     ok(!/<details|<summary/.test(src), 'shared/' + f + ' emits no <details>/<summary> (a fold is shared/section.js renderFoldRow, cur-fold)');
   }
-  for (const f of KIT_CSS) ok(!/fold|details|summary/i.test(stripCss(read('shared/' + f))), 'shared/' + f + ' styles no fold of its own');
+  // A fold is a 'fold' class or a details/summary ELEMENT selector; the page-type word "summary" inside a name (--type-summary, kit-stack-summary — kit v2's type triad) is not one.
+  for (const f of KIT_CSS) { const c = stripCss(read('shared/' + f)); ok(!/fold/i.test(c) && !/(^|[^-\w])(details|summary)\b/i.test(c), 'shared/' + f + ' styles no fold of its own'); }
+  ok(/(^|[^-\w])(details|summary)\b/i.test('.x > summary { }') && !/(^|[^-\w])(details|summary)\b/i.test('.a { fill: var(--type-summary); }'), 'control: the fold detector sees a summary selector and not the page-type token');
   ok(/class="' \+ cls\('cur-fold'/.test(read('shared/section.js')), 'control: the one fold really is shared/section.js\'s cur-fold');
 }
 

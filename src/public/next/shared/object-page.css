@@ -24,6 +24,8 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
+/* kit v2: the title and its toggletip on one line (shared/bands.js). */
+.kit-op-title-row { display: flex; align-items: center; gap: var(--space-4); }
 .kit-op-acts {
   flex: none;
   display: flex;
