@@ -182,6 +182,13 @@ src/
                     it hosts). projects.css — layout only (`prj-*`). views/memory.js keeps the state,
                     requests and listeners and gathers them into the models (`prj*Model`).
                     Guards: scripts/test-projects-page.js; browser: scripts/e2e-projects.mjs.
+                    Release 6.1 (phase 6): rebuilt on KIT v2 — the five bands (header, glance with
+                    the relay / readiness grid / stack bar / steps rail, needs-you, tabs Now · Agent
+                    harnesses · Starting kit, the folded Record band), "agent harness" everywhere;
+                    model.js adds relayModel, whoResumes, gridModel, harnessListRows,
+                    instructionsRow, needsItems, noteSections; page.js adds the glances,
+                    recordBody, matrixTable, harnessDrawerBody; History / Budget / Computers tabs
+                    retired (RETIRED_TABS). Also scripts/test-agents-setup.js.
     next/views/domain/ — phase 3 (2026-11-28): THE DOMAIN PAGE on the kit (view id `domains`).
                     model.js — pure, DOM-free: the tabs (Simple Add · Pages · Health + Projects /
                     Shared Brain when present; Pro + Files), the one status sentence, Pro's figure
@@ -287,9 +294,15 @@ src/
                     Sync · Settings, labels overridable, no logo); the seven visuals (healthRing,
                     activityBars, stackBar, relay, stepsRail, readinessGrid, flowDiagram — the
                     picture aria-hidden, every fact also text); the five bands (glanceBand,
-                    needsBand, recordBand, quietLine, pageBands on object-page.js). No page uses
-                    them yet (6.1–6.5). scripts/test-page-language.js is the page-language
+                    needsBand, recordBand, quietLine, pageBands on object-page.js). First page on
+                    them: Projects (6.1); the rest follow in 6.2–6.5. scripts/test-page-language.js is the page-language
                     contract (docs/dev/decisions-app.md "Kit v2")
+    next/shared/drawer.js + drawer.css — KIT v2, release 6.1: THE DRAWER, the one detail
+                    surface — a payload of the shell's ONE reader (app.js openReader), not a second
+                    overlay: drawerContent (kicker, title + ⓘ, marker + line, body, footer:
+                    destructive left, Close right, ≤ 1 primary), drawerSection, drawerFacts,
+                    drawerMarkup (app.js draws it) and trapTab (Tab stays inside). First user:
+                    the Projects page (6.1). DOM-free; held by scripts/test-page-language.js
 src/dev/kit/        — the DEV-ONLY kit page (kit.html; kit.js for v1, kit-v2.js for v2), every part in every
                     state, both themes. Outside src/public/; served at /next/kit.html only with
                     CURATOR_KIT_PAGE=1 by src/routes/kit-page.js. scripts/kit-shots.mjs renders it
