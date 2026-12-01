@@ -42,25 +42,53 @@ const E = {
   'context.page': {
     label: 'About a project',
     title: 'A project',
-    lead: 'A notebook your agents share: they read it when they start, and write in it when they stop.',
+    lead: 'A notebook your agent harnesses share: they read it when they start, and write in it when they stop.',
     visual: { type: 'frame', here: 'agent-memory' },
     points: [
-      { icon: 'layers', text: '**Now**, **Agents** and **Starting kit** each answer one question.' },
+      { icon: 'layers', text: '**Now**, **Agent harnesses** and **Starting kit** each answer one question.' },
       { icon: 'pencil', text: 'You write **the brief** and choose the **Documents**.' },
-      { icon: 'agent', text: 'Your agents save **Handoffs** as they work; Pro adds **History**.' },
+      { icon: 'agent', text: 'Agent harnesses save **Notes** as they work, as plain markdown.' },
     ],
-    try: 'Press **Connect an agent**, then ask your agent to save where you are.',
+    try: 'Press **Connect an agent harness**, then ask it to save where you are.',
     guide: { key: 'context.page', heading: 'Project context — what the screen shows' },
   },
 
-  'context.overview': {
-    label: 'About History',
-    title: 'History',
-    lead: '**History** lists the latest note of each work-stream: one row per work-stream and computer, newest first.',
+  // Release 6.1 (phase 6) — "Your agents' brain" on kit v2. "Agent harness"
+  // everywhere (owner P6-D0). The page reuses the context.* entries below,
+  // reworded; these two are new.
+  'projects.harness': {
+    label: 'About an agent harness',
+    title: 'An agent harness',
+    lead: 'The app an AI agent runs in — Claude Code, Codex, Cursor, Antigravity. It needs three things, then one save.',
     points: [
-      { icon: 'clock', text: 'Times are when the agent saved, or when the file arrived here.' },
-      { icon: 'agent', text: '**Agent connections** says not logged when there is no usage log.' },
-      { icon: 'search', text: 'Search a headline, or pick one harness.' },
+      { icon: 'harness', text: 'Connected and knowing The Curator are set up on each computer.' },
+      { icon: 'folder', text: 'Knowing this project is the instruction file, in the project’s git.' },
+      { icon: 'check', text: 'The first save from a computer is the proof.' },
+    ],
+    guide: { key: 'context.setup', heading: 'The Setup check in the app' },
+  },
+
+  'projects.budget': {
+    label: 'About the reading budget',
+    title: 'The reading budget',
+    lead: 'How much of the model’s window the starting kit takes, part by part, on this computer.',
+    visual: { type: 'meter' },
+    points: [
+      { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
+      { icon: 'gauge', text: '**Reading budget** — the most The Curator sends. Standard suits most.' },
+      { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
+    ],
+    guide: { key: 'context.session-start', heading: 'Session start and the context window' },
+  },
+
+  'context.overview': {
+    label: 'About the relay',
+    title: 'The relay',
+    lead: 'Every save of the last days, one line per computer. The next agent harness resumes from the newest note.',
+    points: [
+      { icon: 'agent', text: 'A circle is one save; its letters name the agent harness.' },
+      { icon: 'clock', text: 'A save under another name sits off the line, in amber.' },
+      { icon: 'search', text: 'Journals are read from their end, so counts can be a floor.' },
     ],
     guide: { key: 'context.overview', heading: 'The freshness dot, one scale everywhere' },
   },
@@ -88,9 +116,9 @@ const E = {
   },
 
   'context.memory': {
-    label: 'About Now',
-    title: 'Now',
-    lead: '**Now** shows the note the last agent left: where the work stands and what comes next.',
+    label: 'About the latest note',
+    title: 'The latest note',
+    lead: 'The note the last agent harness left: where the work stands and what comes next.',
     visual: {
       type: 'table',
       caption: 'Who writes what',
@@ -125,14 +153,14 @@ const E = {
   'context.session-start': {
     label: 'About the Starting kit',
     title: 'Starting kit',
-    lead: 'What an agent is handed the moment it starts: **the brief**, the latest note, and **Always read** documents.',
+    lead: 'What an agent harness is handed the moment it starts: **the brief**, the latest note, and **Always read** documents.',
     visual: { type: 'meter' },
     points: [
       { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
       { icon: 'gauge', text: '**Reading budget** — the most The Curator sends. Standard suits most.' },
-      { icon: 'harness', text: '**Your harness’s share** — its own prompt, tools and files; estimated, meter only.' },
+      { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
-    try: 'In Pro, **Budget** shows every layer and the three settings.',
+    try: 'The **Reading budget** row opens every layer and the three settings.',
     guide: { key: 'context.session-start', heading: 'Session start and the context window' },
   },
 
@@ -143,9 +171,9 @@ const E = {
   // channels and the one that is not a channel; what each mark means moved
   // to the user guide (the step's marks are words on screen already).
   'context.setup': {
-    label: 'About Agents',
-    title: 'Agents',
-    lead: '**Agents** checks each harness (the app your agent runs in) reaches this project. **Check again** reads the files.',
+    label: 'About ready to resume',
+    title: 'Ready to resume',
+    lead: 'Each agent harness on each computer, by four checks. Another computer shows only what a save there proves.',
     visual: {
       type: 'table',
       caption: 'How each part reaches another computer (Pro: the Computers tab)',
@@ -161,7 +189,7 @@ const E = {
       { icon: 'computer', text: '**Computers** saved this project; two installs on one Mac count once.' },
       { icon: 'refresh', text: '**Sync now** syncs your whole knowledge folder, every domain.' },
     ],
-    try: 'Press **Connect an agent**. Unlisted? **Another harness…**',
+    try: 'Press **Connect an agent harness**. Unlisted? Pick **Another agent…**',
     guide: { key: 'context.setup', heading: 'The Setup check in the app' },
   },
 
@@ -896,6 +924,8 @@ export const SCREEN_WORDS = [
   // Phase 2 (Projects): the page's own words.
   'Always read', 'When needed', 'Hidden', 'Agents', 'Starting kit', 'Now', 'History', 'Budget',
   'Connect an agent', 'Notes',
+  // Release 6.1 (phase 6, P6-D0): the Projects page's words.
+  'Agent harnesses', 'Connect an agent harness', 'Another agent…',
   'Window', 'Reading budget', 'Documents at start', 'Copy agent instructions',
   'domain', 'Projects', 'New domain', 'Ingest', 'PROJECT', 'Length', 'Model',
   'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge base', 'MCP bridge',

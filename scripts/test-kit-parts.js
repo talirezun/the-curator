@@ -352,10 +352,14 @@ section('§6  DATA TABLE');
 section('§7  THE FOLD RULE — `cur-fold` is the one fold');
 const KIT_JS = ['format.js', 'status.js', 'notice.js', 'row.js', 'tabs.js', 'table.js', 'object-page.js', 'verbs.js', 'checklist.js',
   // kit v2 (phase 6, release 6.0)
-  'icons.js', 'labels.js', 'button.js', 'brains.js', 'viz.js', 'bands.js'];
+  'icons.js', 'labels.js', 'button.js', 'brains.js', 'viz.js', 'bands.js',
+  // kit v2 (release 6.1): the drawer
+  'drawer.js'];
 const KIT_CSS = ['status.css', 'notice.css', 'row.css', 'tabs.css', 'table.css', 'object-page.css', 'checklist.css',
   // kit v2 (phase 6, release 6.0)
-  'marker.css', 'button.css', 'viz.css', 'bands.css'];
+  'marker.css', 'button.css', 'viz.css', 'bands.css',
+  // kit v2 (release 6.1): the drawer
+  'drawer.css'];
 {
   for (const f of KIT_JS) {
     const src = read('shared/' + f).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -401,6 +405,7 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
     'marker.css': ['kit-mk', 'kit-tag', 'kit-count', 'kit-filter', 'kit-ic'], 'button.css': ['kit-btn', 'kit-link', 'kit-tip'],
     'viz.css': ['kit-viz', 'kit-ring', 'kit-bar', 'kit-stack', 'kit-relay', 'kit-steps', 'kit-grid', 'kit-pip', 'kit-flow'],
     'bands.css': ['kit-brain', 'kit-band', 'kit-rail'],
+    'drawer.css': ['kit-drawer'],
   };
   const BRAIN_SWITCH = new Set(['[data-brain="you"]', '[data-brain="team"]', '[data-brain="agents"]']);
   const cssRules = (css) => {

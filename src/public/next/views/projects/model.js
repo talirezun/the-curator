@@ -401,22 +401,25 @@ export function statusSentence(o) {
   const rows = Array.isArray(opts.harnessRows) ? opts.harnessRows : null;
   const parts = [];
   if (!newest) {
-    parts.push('No agent has saved here yet.');
+    parts.push('No agent harness has saved here yet.');
     parts.push(rows && rows.some((r) => r.connected) ? 'Ask one to save where you are.' : 'Connect one to start.');
     return parts.join(' ');
   }
-  const who = (isStr(newest.harnessLabel) && newest.harnessLabel) || (isStr(newest.harness) && newest.harness) || 'An agent';
+  // Release 6.1 (mockup v2/02): the sentence says whom the NEXT agent
+  // harness resumes from — the newest note, whatever its work-stream, is what
+  // get_project_context opens by default.
   const secs = (opts.secondsOf || saveSeconds)(newest);
-  const age = secs === null ? null : fmtAge(Date.now() - secs * 1000);
   const here = opts.thisNames instanceof Set && isStr(newest.machine) ? opts.thisNames.has(newest.machine) : null;
-  const where = here === true ? 'on this ' + (opts.machineWord || 'computer')
-    : isStr(newest.machine) ? 'on ' + (typeof opts.machineName === 'function' ? opts.machineName(newest.machine) : newest.machine)
-      : '';
-  parts.push([who, 'saved a note', age, where].filter(Boolean).join(' ') + '.');
+  parts.push(resumeClause(newest, {
+    seconds: secs === null ? undefined : secs,
+    here: here === true,
+    machineWord: opts.machineWord,
+    where: here === true ? '' : isStr(newest.machine) ? (typeof opts.machineName === 'function' ? opts.machineName(newest.machine) : newest.machine) : '',
+  }));
   if (rows) {
     const need = harnessesNeedingYou(rows).filter((r) => r.kind === 'needs-you');
     if (need.length === 1) parts.push(need[0].label + ' needs one step from you.');
-    else if (need.length > 1) parts.push(fmtCount(need.length) + ' agents need a step from you.');
+    else if (need.length > 1) parts.push(fmtCount(need.length) + ' agent harnesses need a step from you.');
   }
   if (opts.readonly) parts.push('This is a read-only Shared Brain mirror.');
   return parts.join(' ');
@@ -1264,4 +1267,332 @@ export function copyNotices(data, o = {}) {
       + ' An agent opened there reads that copy’s instructions.' + (repo ? ' Open ' + (repo.display || repo.path) + ' instead, or set the other one as this project’s folder.' : ''),
     actions: [{ label: 'Use the other one', attrs: { 'data-setup-act': 'use-repo', 'data-path': c.path } }],
   }));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// RELEASE 6.1 — "YOUR AGENTS' BRAIN" ON KIT V2 (phase 6; owner-approved
+// round 2, mockups v2/02 and v2/03; P6-D0 "agent harness" everywhere)
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// What the rebuilt page draws, decided once and mode-free: the RELAY (every
+// save in the window, per computer), WHO RESUMES (this computer's readiness
+// per harness), the READINESS GRID (harness × computer — another computer
+// only what a save proves), the NEEDS-YOU items (one per problem, reason
+// first, exactly one fix), the harness rows and the note's sections.
+
+/** Two-letter monograms for the harnesses the app knows; others derive one. */
+export const HARNESS_MONOGRAMS = Object.freeze({
+  'claude-code': 'CC', 'claude-desktop': 'CD', codex: 'CX', antigravity: 'AG', cursor: 'CU', opencode: 'OC',
+  'gemini-cli': 'GE', windsurf: 'WS', 'deepseek-harness': 'DS', copilot: 'CP', cline: 'CL', zed: 'ZD',
+});
+/** A harness's monogram (1–3 letters, what the relay prints in a node). */
+export function monogram(id, label) {
+  if (isStr(id) && HARNESS_MONOGRAMS[id]) return HARNESS_MONOGRAMS[id];
+  const words = String(label || id || '').replace(/[^A-Za-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  const w = words[0] || 'AH';
+  return w.slice(0, 2).toUpperCase();
+}
+
+const DAY = 86400000;
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/**
+ * THE RELAY'S DATA (capture route `relay`: every save in the window, journal
+ * tails). `o` = { machineName(raw) → display, isHere(raw) → bool, machineWord, now }.
+ *
+ *   lanes    one per COMPUTER, by display name (two spellings of one
+ *            computer share a name, so they share a lane); this computer first.
+ *   saves    every save; a save under ANOTHER name (`wrongScope`, judged by
+ *            the server per save with the Saved check's rule) is drawn off the
+ *            line with an amber ◆ — EXCEPT the newest save of all: the next
+ *            agent harness resumes from the newest note whatever its name, so
+ *            drawing it outside the chain would be false (its needs-you row
+ *            still says it went under another name).
+ *   partial  a journal read only from its tail, or the cap: "at least".
+ * Returns null when there is no save to draw.
+ */
+export function relayModel(relay, o = {}) {
+  const r = relay && Array.isArray(relay.saves) ? relay : null;
+  if (!r || !r.saves.length) return null;
+  const now = Number.isFinite(o.now) ? o.now : Date.now();
+  const nameOf = typeof o.machineName === 'function' ? o.machineName : (x) => x;
+  const here = typeof o.isHere === 'function' ? o.isHere : () => false;
+  const word = o.machineWord || 'computer';
+  const list = r.saves.filter((s) => s && isStr(s.machine) && Number.isFinite(Date.parse(s.at)))
+    .map((s) => ({ ...s, ms: Date.parse(s.at) }))
+    .sort((a, b) => b.ms - a.ms);
+  if (!list.length) return null;
+  const laneId = (s) => (here(s.machine) ? 'here' : 'm:' + String(nameOf(s.machine) || s.machine));
+  const lanes = [];
+  const seen = new Set();
+  const hereLane = list.some((s) => here(s.machine));
+  if (hereLane) { lanes.push({ id: 'here', name: 'This ' + word }); seen.add('here'); }
+  for (const s of list) {
+    const id = laneId(s);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    lanes.push({ id, name: String(nameOf(s.machine) || s.machine) });
+  }
+  const newest = list[0];
+  const saves = list.slice().reverse().map((s) => {
+    const name = isStr(s.label) ? s.label : (isStr(s.tool) ? s.tool : 'An agent harness');
+    const outside = s.wrongScope === true && s !== newest;
+    return {
+      lane: laneId(s),
+      at: s.ms,
+      harness: monogram(s.tool, name),
+      harnessName: name,
+      ...(outside ? { outside: true, note: 'saved as “' + s.scope + '”' } : {}),
+    };
+  });
+  const since = Date.parse(r.since);
+  const oldest = list[list.length - 1].ms;
+  const from = Math.min(Number.isFinite(since) ? since : oldest, oldest);
+  // Two notes under saves close in time would print over each other: the
+  // note is kept on the first of a crowd (every outside save still carries
+  // its amber mark, and the text alternative names each one).
+  let lastNoted = -Infinity;
+  const span = Math.max(1, now - from);
+  for (const s of saves) {
+    if (!s.outside) continue;
+    if ((s.at - lastNoted) / span < 0.16) delete s.note;
+    else lastNoted = s.at;
+  }
+  const ticks = [];
+  const d0 = new Date(from);
+  let t = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + 1).getTime();
+  while (t < now - DAY / 4 && ticks.length < 8) {
+    ticks.push({ at: t, label: WEEKDAY[new Date(t).getDay()] });
+    t += DAY;
+  }
+  ticks.push({ at: now, label: 'now' });
+  const days = Number.isInteger(r.windowDays) ? r.windowDays : 7;
+  const inWindow = Number.isFinite(since) && oldest >= since;
+  return {
+    label: inWindow ? 'The relay · last ' + days + ' days' : 'The relay · the newest save',
+    lanes,
+    saves,
+    from,
+    now,
+    ticks,
+    next: { label: 'next session' },
+    partial: r.partial === true,
+    newest: { harness: isStr(newest.label) ? newest.label : (newest.tool || 'An agent harness'), at: newest.at,
+      machine: newest.machine, here: here(newest.machine), wrongScope: newest.wrongScope === true, scope: newest.scope },
+    outside: saves.filter((s) => s.outside).length,
+  };
+}
+
+/** A harness's kind → the word its marker says on this page. */
+export function kindWord(kind, connected) {
+  if (kind === 'ready') return 'Resumes';
+  if (kind === 'needs-you') return 'Needs you';
+  if (kind === 'off') return connected ? 'Not set up' : 'Not connected';
+  if (kind === 'working') return 'Checking…';
+  if (kind === 'error') return 'Failed';
+  return 'Unknown';
+}
+
+/**
+ * WHO RESUMES FROM IT — on THIS computer (the only one whose setup the app can
+ * read): one line per harness, its kind from harnessRow (agentKindOf — the
+ * same function as the card, the grid's cell, the row and the drawer).
+ */
+export function whoResumes(data, o = {}) {
+  return harnessRows(data, o).map((h) => ({ id: h.id, name: h.label, kind: h.kind, word: kindWord(h.kind, h.connected) }));
+}
+
+const PIP_OF = { done: 'done', fix: 'needs-you', todo: 'off', wait: 'unknown', cant: 'unknown', optional: 'unknown', skip: 'unknown', unknown: 'unknown' };
+const STEP_PIP = { mcp: 'connected', skills: 'skills', block: 'project', save: 'saved' };
+
+/**
+ * THIS COMPUTER'S CELL for one harness, from the guide's four steps. The
+ * cell's derived state (viz.js cellState) agrees with agentKind: the step
+ * the user is on is marked needs-you when the harness needs a step from you
+ * (v4.9.0 decision 2: only the first save left still says Needs you).
+ */
+export function hereCell(t, data) {
+  const { steps } = toolGuideSteps(t, data);
+  const cell = { connected: 'unknown', skills: 'unknown', project: 'unknown', saved: 'off' };
+  for (const st of steps) {
+    const k = STEP_PIP[st && st.key];
+    if (k) cell[k] = PIP_OF[st.state] || 'unknown';
+  }
+  const kind = agentKindOf(harnessRowModel(t, data).status, !!(steps[0] && steps[0].state === 'done'));
+  if (kind === 'needs-you' && !Object.values(cell).includes('needs-you')) {
+    const nx = nextGuideStep(steps);
+    const k = nx ? STEP_PIP[nx.key] : null;
+    if (k) cell[k] = 'needs-you';
+    else {
+      const first = ['connected', 'skills', 'project', 'saved'].find((x) => cell[x] !== 'done');
+      if (first) cell[first] = 'needs-you';
+    }
+  }
+  if (kind === 'off' && cell.saved === 'done' && !Object.values(cell).includes('off')) cell.connected = 'off';
+  return cell;
+}
+
+/**
+ * THE READINESS GRID'S DATA (P6-V12). THIS computer: the four pips read
+ * here. ANOTHER computer: only what a save from there PROVES (the part's
+ * truth rule): a save there → connected; under the harness's own name →
+ * knows this project and saved (the proof); under another name → that save
+ * needs you; skills are never known there; no save there → no cell ("—").
+ * Returns null before the setup check answers or with no harness.
+ */
+export function gridModel(data, o = {}) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  if (!tools.length) return null;
+  const word = o.machineWord || 'computer';
+  const groups = physicalOf(data);
+  const computers = [{ id: 'here', name: 'This ' + word, here: true }];
+  const others = groups.filter((g) => !g.thisComputer);
+  others.forEach((g, i) => computers.push({ id: 'c' + i, name: g.name, here: false }));
+  const cells = {};
+  for (const t of tools) {
+    cells[t.id] = { here: hereCell(t, data) };
+    const oc = otherComputersOf(t, data);
+    others.forEach((g, i) => {
+      const c = oc.find((x) => x.name === g.name);
+      cells[t.id]['c' + i] = c
+        ? { connected: 'done', skills: 'unknown', project: c.own ? 'done' : 'unknown', saved: c.own ? 'done' : 'needs-you' }
+        : null;
+    });
+  }
+  return {
+    label: 'Ready to resume · agent harness × computer',
+    computers,
+    harnesses: tools.map((t) => ({ id: t.id, name: labelOf(t) })),
+    cells,
+  };
+}
+
+/**
+ * ONE ROW PER AGENT HARNESS (the Agent harnesses tab): reason first (the
+ * same agentReason as the drawer's checklist), then where it saved; one
+ * marker; at most ONE button — "Set it up for me…" for a harness not yet
+ * connected here (its fix is not in the needs-you band, which holds only
+ * what needs you); a harness that needs you carries none, because its fix
+ * is the band's (a fix appears once). The chevron opens its drawer.
+ */
+export function harnessListRows(data, o = {}) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  const word = o.machineWord || 'computer';
+  return tools.map((t) => {
+    const h = harnessRow(t, data, o);
+    const hereAt = ownSaveHereAt(t, data);
+    const where = [];
+    if (hereAt) where.push('this ' + word + ' · saved ' + fmtAge(hereAt));
+    for (const c of otherComputersOf(t, data)) where.push(c.name + ' · saved ' + fmtAge(c.at) + (c.own ? '' : ' under “' + c.scope + '”'));
+    const reason = h.kind === 'ready' ? '' : agentReason(t, data, o);
+    const parts = toolParts(t);
+    const connectable = h.kind === 'off' && parts.mcp.state !== 'ok' && parts.mcp.state !== 'cant-check';
+    return {
+      id: 'harness:' + t.id,
+      tool: t.id,
+      title: h.label,
+      meta: [reason, where.join(' · ')].filter(Boolean).join(' — ') || (h.kind === 'ready' ? 'Ready on this ' + word : ''),
+      kind: h.kind,
+      word: kindWord(h.kind, h.connected),
+      reason,
+      action: connectable ? { label: 'Set it up for me…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
+      targetId: 'mem-setup-tool-' + t.id,
+      removable: h.removable,
+    };
+  });
+}
+
+/** The project's instructions as ONE row (the v4.9.0 card's summary): its
+ *  files and route, Copy the instructions on the row, the files in its drawer. */
+export function instructionsRow(data, o = {}) {
+  const ic = instructionsCard(data, o);
+  if (!ic) return null;
+  const files = (ic.rows || []).map((r) => r.name).filter(isStr);
+  const needs = (ic.rows || []).some((r) => r.kind === 'needs-you');
+  return {
+    id: 'instructions',
+    title: 'This project’s instructions',
+    meta: (files.length ? files.join(' · ') + ' · ' : '') + 'carried by the project’s git',
+    kind: needs ? 'needs-you' : (ic.rows || []).length && (ic.rows || []).every((r) => r.kind === 'ready') ? 'ready' : 'unknown',
+    action: { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } },
+    targetId: 'prj-agents-instructions',
+    card: ic,
+  };
+}
+
+/**
+ * THE NEEDS-YOU ITEMS (band 3): ONE PER PROBLEM, reason first, exactly ONE
+ * fix. Built from the SAME to-fix lines the v4.9.0 notices said (every
+ * warning keeps its words — never-hide), another copy of the project, and a
+ * harness whose only step left is its first save (v4.9.0 decision 2), plus
+ * the page's own (`o.extra`, e.g. the read-first documents over budget).
+ * A line with no press of its own gets "Open its steps…" (its drawer); a line
+ * with neither stays a notice on its tab (`o.rest` collects it).
+ */
+export function needsItems(data, o = {}) {
+  const out = [];
+  const word = o.machineWord || 'computer';
+  const pro = !!o.pro;
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  if (data) {
+    const ns = toFixNotices(data, pro, { lines: false, machineWord: word });
+    ns.forEach((n, i) => {
+      const t = n.tool ? tools.find((x) => x.id === n.tool) : null;
+      const first = (n.actions || []).find((a) => !(a.attrs && a.attrs['data-setup-act'] === 'tool-open')) || null;
+      const fix = first || (t ? { label: 'Open its steps…', attrs: { 'data-prj-act': 'harness-open', 'data-tool': t.id } } : null);
+      if (!fix) { if (Array.isArray(o.rest)) o.rest.push(n); return; }
+      out.push({ id: 'fix:' + i, icon: n.kind === 'wrong-scope' ? 'handoff' : 'harness', reason: n.title, detail: n.line, fix, tool: n.tool || null });
+    });
+    copyNotices(data, { machineWord: word }).forEach((n, i) => {
+      out.push({ id: 'copy:' + i, icon: 'project', reason: n.title, detail: n.line, fix: n.actions[0], tool: null });
+    });
+    for (const t of tools) {
+      if (out.some((x) => x.tool === t.id)) continue;
+      const h = harnessRow(t, data, o);
+      if (h.kind !== 'needs-you') continue;
+      const card = agentChecklist(t, data, { machineWord: word, simple: !pro });
+      const line = card.items.find((x) => x.next) || card.items.find((x) => x.action) || null;
+      const fix = line && line.action ? { label: line.action.label, attrs: line.action.attrs }
+        : { label: 'Open its steps…', attrs: { 'data-prj-act': 'harness-open', 'data-tool': t.id } };
+      out.push({ id: 'save:' + t.id, icon: 'harness', reason: h.label + ': ' + card.reason.replace(/\.$/, ''), detail: line ? line.reason : '', fix, tool: t.id });
+    }
+  }
+  for (const x of Array.isArray(o.extra) ? o.extra : []) if (x && isStr(x.reason) && x.fix) out.push(x);
+  return out;
+}
+
+/** "The relay" sentence: whom the next agent harness resumes from. */
+export function resumeClause(newest, o = {}) {
+  if (!newest) return '';
+  const who = (isStr(newest.harnessLabel) && newest.harnessLabel) || (isStr(newest.harness) && newest.harness) || 'an agent harness';
+  const age = Number.isFinite(o.seconds) ? fmtAge(Date.now() - o.seconds * 1000) : null;
+  const where = o.here === true ? 'on this ' + (o.machineWord || 'computer') : isStr(o.where) ? 'on ' + o.where : '';
+  return 'The next agent harness resumes from ' + who + '’s note' + (age ? ', ' + age : '') + (where ? ', ' + where : '') + '.';
+}
+
+/**
+ * THE NOTE'S SECTIONS (Now, P6-V11): the readable note in two columns —
+ * "Where things stand" on the left, "Next steps" and "Open questions" on the
+ * right — and every other part folded as "N more parts". Split on the
+ * store's own `## ` headings; a note without them is one column. Pure.
+ */
+export const NOTE_MAIN = Object.freeze(['where things stand']);
+export const NOTE_SIDE = Object.freeze(['next steps', 'open questions', 'open question']);
+export function noteSections(markdown) {
+  const text = String(markdown || '');
+  const parts = [];
+  let lead = '';
+  let cur = null;
+  for (const line of text.split('\n')) {
+    const m = /^##\s+(.+?)\s*$/.exec(line);
+    if (m) { cur = { heading: m[1], body: '' }; parts.push(cur); continue; }
+    if (cur) cur.body += line + '\n'; else lead += line + '\n';
+  }
+  const key = (p) => p.heading.toLowerCase().replace(/[^a-z ]+/g, '').trim();
+  const main = parts.filter((p) => NOTE_MAIN.includes(key(p)));
+  const side = parts.filter((p) => NOTE_SIDE.includes(key(p)));
+  const more = parts.filter((p) => !main.includes(p) && !side.includes(p));
+  if (!main.length && !side.length) return { lead: '', main: [{ heading: '', body: text }], side: [], more: [] };
+  return { lead: lead.trim(), main, side, more };
 }

@@ -279,6 +279,7 @@
 import { queueBusyTransition } from './shared/ingest-queue-logic.js';
 import { docsUrl } from './shared/docs-links.js';
 import { fmtSize } from './shared/format.js';
+import { drawerMarkup, trapTab } from './shared/drawer.js';
 import { createSidebarDrawer } from './shared/sidebar-drawer.js';
 import { checkModelRetirement } from './shared/model-retirement.js';
 import { checkSettingsFiles, armSettingsFileRecheck } from './shared/settings-file-banner.js';
@@ -1660,7 +1661,12 @@ function renderReader() {
           '</button>'
         )).join('');
 
-    bodyInner =
+    // ── A DRAWER (release 6.1, shared/drawer.js) ─────────────────────────
+    // The one detail surface is THIS reader: a payload with a `drawer` part
+    // draws the drawer's head (kicker, title + ⓘ, marker), the caller's kit
+    // body and the footer instead of a wiki page's title, chip and backlinks.
+    if (p.drawer && typeof p.drawer === 'object') bodyInner = drawerMarkup(p);
+    else bodyInner =
       // ── THE READ-ONLY NOTE, AND WHOSE SENTENCE IT IS (v3.61.0) ─────────
       // `readonly` is a FLAG; the sentence beside it is the CALLER'S, because
       // there is more than one reason a document cannot be edited here. The
@@ -1695,8 +1701,15 @@ function renderReader() {
         '<div class="reader-backlinks">' + backlinksHtml + '</div>');
   }
 
+  const isDrawer = !!(p.drawer && typeof p.drawer === 'object' && !p.loading && !p.error);
   const open = liveReaderScrim();
+  const firstOpen = !open;
   if (open) {
+    const pnl = open.querySelector('.reader-panel');
+    if (pnl && pnl.classList) {
+      pnl.classList.toggle('kit-drawer-panel', isDrawer);
+      pnl.setAttribute('aria-label', isDrawer ? title : 'Page reader');
+    }
     // ALREADY OPEN — patch, never replace. See this function's header: a
     // replacement here is what would cut the entrance short, because the
     // loading -> content swap lands inside the 180 ms the panel is sliding.
@@ -1717,7 +1730,7 @@ function renderReader() {
     // state, flushed, then opened. Both halves are required; see the header.
     root.innerHTML =
       '<div class="reader-scrim" id="reader-scrim">' +
-        '<div class="reader-panel" role="dialog" aria-modal="true" aria-label="Page reader">' +
+        '<div class="reader-panel' + (isDrawer ? ' kit-drawer-panel' : '') + '" role="dialog" aria-modal="true" aria-label="' + (isDrawer ? escapeHtml(title) : 'Page reader') + '">' +
           '<div class="reader-header">' +
             icon('book', 14) +
             '<span class="reader-path mono">' + escapeHtml(p.slug || '') + '</span>' +
@@ -1765,6 +1778,22 @@ function renderReader() {
     });
   }
 
+  if (isDrawer) {
+    const live = liveReaderScrim();
+    if (live) {
+      // Close, Cancel… in the footer close it the way Esc does (focus back
+      // to the opener).
+      live.querySelectorAll('[data-drawer-close]').forEach((b) => b.addEventListener('click', () => dismissReader()));
+      // Focus moves INTO the drawer when it opens (the heading), unless the
+      // opener already put it on a control inside.
+      const act = document.activeElement;
+      if (firstOpen && !(act && live.contains(act))) {
+        const h = live.querySelector('#kit-drawer-title');
+        if (h && typeof h.focus === 'function') { try { h.focus({ preventScroll: true }); } catch { h.focus(); } }
+      }
+    }
+    return;
+  }
   if (!p.loading && !p.error) loadReaderSource(p.domain, p.slug, readerEpoch);
 }
 
@@ -3701,6 +3730,14 @@ import { maybeShowOnboarding } from './views/onboarding.js';
 // Esc closes the reader — global shell state, handled directly here. The
 // composer's model/length picker is view-owned; its own Escape handling
 // lives in views/chat.js, wired up only while Chat is the mounted view.
+
+// Release 6.1: Tab stays inside an open DRAWER (shared/drawer.js trapTab).
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || !state.reader || !state.reader.drawer) return;
+  const live = liveReaderScrim();
+  const panel = live ? live.querySelector('.reader-panel') : null;
+  if (panel) trapTab(e, panel, document);
+});
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;

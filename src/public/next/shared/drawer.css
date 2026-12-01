@@ -1,0 +1,29 @@
+/* shared/drawer.css — THE DRAWER (kit v2, release 6.1): the head, body and
+   footer a drawer payload draws inside the shell's one reader panel
+   (app.js). Classes `kit-drawer-*` only; the panel, scrim and ✕ are the
+   reader's own (shell.css). */
+.kit-drawer { display: flex; flex-direction: column; min-height: 100%; gap: var(--space-10); }
+.kit-drawer-head { display: grid; gap: var(--space-3); }
+.kit-drawer-kicker { display: inline-flex; align-items: center; gap: var(--space-4); margin: 0; font: var(--weight-regular) var(--text-sm)/1.2 var(--font-sans); color: var(--text-3); }
+.kit-drawer-title-row { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.kit-drawer-title { margin: 0; font: var(--weight-semibold) var(--text-xl)/1.2 var(--font-sans); letter-spacing: -0.01em; color: var(--text); overflow-wrap: anywhere; }
+.kit-drawer-title:focus { outline: none; }
+.kit-drawer-title:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-control); }
+.kit-drawer-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); margin: 0; font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); color: var(--text-2); }
+.kit-drawer-body { display: grid; gap: var(--space-10); align-content: start; flex: 1; min-width: 0; }
+.kit-drawer-sec { display: grid; gap: var(--space-5); }
+.kit-drawer-eyebrow { display: flex; align-items: center; gap: var(--space-3); margin: 0; font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.kit-drawer-facts { display: grid; grid-template-columns: minmax(120px, auto) minmax(0, 1fr); gap: var(--space-4) var(--space-8); margin: 0; font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); }
+.kit-drawer-facts dt { color: var(--text-3); }
+.kit-drawer-facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.kit-drawer-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); padding-top: var(--space-8); border-top: 1px solid var(--border-subtle); }
+.kit-drawer-foot-start, .kit-drawer-foot-end { display: inline-flex; flex-wrap: wrap; gap: var(--space-4); }
+.kit-drawer-foot-end { margin-left: auto; }
+/* A checklist card inside a drawer has the drawer's width, not the page's:
+   it stacks like the narrow layout (the reason and the presses under the
+   title), so no column is squeezed to a word. */
+.kit-drawer-body .kit-cl-item { grid-template-columns: 22px minmax(0, 1fr); }
+.kit-drawer-body .kit-cl-reason,
+.kit-drawer-body .kit-cl-acts { grid-column: 2; }
+.kit-drawer-body .kit-cl-acts { flex-direction: row; flex-wrap: wrap; }
+.kit-drawer-body .kit-cl-route { white-space: normal; }

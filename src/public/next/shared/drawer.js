@@ -1,0 +1,116 @@
+/**
+ * shared/drawer.js — THE DRAWER, the one detail surface (kit v2, phase 6
+ * release 6.1; P6-V4 / round-1 D4: "the owner's Connect drawer generalised").
+ *
+ * NOT A SECOND MECHANISM. The app already has ONE right-side overlay — the
+ * shell's reader (app.js `openReader` / `dismissReader`: a modal dialog,
+ * Esc and ✕ close it, `returnFocusTo` hands focus back to the opener, a scrim
+ * press never throws typed text away). A drawer is a reader PAYLOAD with a
+ * `drawer` part: app.js draws this head and footer around the body instead of
+ * a wiki page's title, type chip and backlinks, traps Tab inside the panel
+ * while it is open, and closes on any `[data-drawer-close]` press the same way
+ * Esc does (focus back to the opener).
+ *
+ *   drawerContent({ title, kicker?, brain?, infoHtml?, marker?, line?, body,
+ *                   footer?: { start?: [btn], end?: [btn] }, returnFocusTo?, slug? })
+ *     → a payload for openReader()
+ *
+ *   title    the ONE heading (an <h2>, focus lands on it when the drawer opens).
+ *   kicker   a small word above it ("agent harness", "project"); with `brain`
+ *            the brain's tile leads it (chrome only — shared/brains.js).
+ *   infoHtml the ⓘ after the title — TRUSTED: a shared/button.js infoTip the
+ *            caller composed with a LITERAL explainer key (the adoption suite
+ *            reads every key where it is written).
+ *   marker   { kind, word? } — the state (shared/status.js marker), and
+ *            `line`: a short plain sentence beside it.
+ *   body     TRUSTED HTML composed from kit parts by the caller.
+ *   footer   kit buttons (shared/button.js): `start` holds the destructive
+ *            outline(s) (they ask first: "…"), `end` the rest; a quiet Close is
+ *            added at the end unless the caller gives its own. Each spec is
+ *            { kind, label, attrs?, asks?, id? }; a primary in a drawer footer
+ *            is allowed (the drawer is its own view), at most ONE.
+ *
+ * Pure and DOM-free: scripts/test-page-language.js renders it in Node.
+ */
+
+import { button } from './button.js';
+import { marker as markerHtml } from './status.js';
+import { brainTile } from './brains.js';
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
+const ID_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
+
+/** The quiet Close every drawer ends with (it carries `data-drawer-close`). */
+export const DRAWER_CLOSE = Object.freeze({ kind: 'quiet', label: 'Close', attrs: Object.freeze({ 'data-drawer-close': '1' }) });
+
+function footerHtml(f) {
+  const foot = f || {};
+  const start = Array.isArray(foot.start) ? foot.start : [];
+  const end = Array.isArray(foot.end) ? foot.end.slice() : [];
+  for (const b of start) {
+    if (!b || b.kind !== 'destructive') throw new Error('drawer: the footer’s start holds destructive outlines only (they ask first)');
+  }
+  if (!end.some((b) => b && b.attrs && b.attrs['data-drawer-close'])) end.push(DRAWER_CLOSE);
+  const all = start.concat(end);
+  if (all.filter((b) => b && b.kind === 'primary').length > 1) throw new Error('drawer: one primary per drawer');
+  const btn = (b) => button({ kind: b.kind, size: 'md', label: b.label, attrs: b.attrs, asks: b.asks, id: b.id });
+  return '<footer class="kit-drawer-foot"><span class="kit-drawer-foot-start">' + start.map(btn).join('') + '</span>' +
+    '<span class="kit-drawer-foot-end">' + end.map(btn).join('') + '</span></footer>';
+}
+
+export function drawerContent(o) {
+  const opts = o || {};
+  const title = str(opts.title);
+  if (!title) throw new Error('drawer: a title is required');
+  if (typeof opts.body !== 'string') throw new Error('drawer: a body (kit markup) is required');
+  const kicker = str(opts.kicker);
+  const tile = opts.brain !== undefined && opts.brain !== null ? brainTile(opts.brain) : '';
+  const info = typeof opts.infoHtml === 'string' ? opts.infoHtml : '';
+  const mk = opts.marker && typeof opts.marker === 'object'
+    ? markerHtml(opts.marker.kind, opts.marker.word !== undefined ? { word: opts.marker.word } : undefined) : '';
+  const line = str(opts.line);
+  const head = '<header class="kit-drawer-head">' +
+      (kicker || tile ? '<p class="kit-drawer-kicker">' + tile + (kicker ? '<span>' + escapeHtml(kicker) + '</span>' : '') + '</p>' : '') +
+      '<div class="kit-drawer-title-row"><h2 class="kit-drawer-title" id="kit-drawer-title" tabindex="-1">' + escapeHtml(title) + '</h2>' + info + '</div>' +
+      (mk || line ? '<p class="kit-drawer-state">' + mk + (line ? '<span class="kit-drawer-line">' + escapeHtml(line) + '</span>' : '') + '</p>' : '') +
+    '</header>';
+  const back = typeof opts.returnFocusTo === 'string' && ID_RE.test(opts.returnFocusTo) ? opts.returnFocusTo : undefined;
+  return {
+    slug: typeof opts.slug === 'string' ? opts.slug : '',
+    title,
+    bodyHtml: opts.body,
+    hideBacklinks: true,
+    returnFocusTo: back,
+    drawer: { headHtml: head, footHtml: footerHtml(opts.footer) },
+  };
+}
+
+/** The markup app.js draws for a drawer payload (pure, so a suite can render it). */
+export function drawerMarkup(p) {
+  const d = p && p.drawer;
+  if (!d || typeof d.headHtml !== 'string') return '';
+  return '<div class="kit-drawer" data-kit-drawer>' + d.headHtml +
+    '<div class="kit-drawer-body">' + (typeof p.bodyHtml === 'string' ? p.bodyHtml : '') + '</div>' +
+    (typeof d.footHtml === 'string' ? d.footHtml : '') + '</div>';
+}
+
+/** Tab stays inside the panel while a drawer is open (the focus trap).
+ *  `panel` is the dialog element; returns true when it moved focus. */
+export function trapTab(e, panel, doc) {
+  if (!e || e.key !== 'Tab' || !panel || typeof panel.querySelectorAll !== 'function') return false;
+  const sel = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  const list = Array.prototype.filter.call(panel.querySelectorAll(sel), (el) => !el.hidden && !(el.closest && el.closest('[hidden]')));
+  if (!list.length) return false;
+  const first = list[0];
+  const last = list[list.length - 1];
+  const act = doc && doc.activeElement;
+  const inside = act && panel.contains(act);
+  if (e.shiftKey && (act === first || !inside)) { e.preventDefault(); last.focus(); return true; }
+  if (!e.shiftKey && (act === last || !inside)) { e.preventDefault(); first.focus(); return true; }
+  return false;
+}

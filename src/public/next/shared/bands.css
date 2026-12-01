@@ -62,6 +62,14 @@
 .kit-band-visual { overflow-x: auto; }
 .kit-band-fig-label { margin: 0; font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
 .kit-band-fig-value { margin: var(--space-4) 0 0; font: var(--weight-semibold) var(--text-2xl)/1.1 var(--font-sans); letter-spacing: -0.02em; color: var(--text); }
+.kit-band-eyebrow { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-5); font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+/* Release 6.1: a short list beside the visual ("Who resumes from it"). */
+.kit-band-glance.kit-band-glance-aside { grid-template-columns: minmax(0, 2.4fr) minmax(220px, 1fr); }
+.kit-band-aside-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); }
+.kit-band-aside-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); min-width: 0; }
+.kit-band-aside-name { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; font: var(--weight-semibold) var(--text-base)/1.25 var(--font-sans); color: var(--text); }
+.kit-band-aside-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kit-band-aside-name svg { flex: none; color: var(--text-3); }
 .kit-band-fig-sub { margin: var(--space-2) 0 0; font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
 
 /* ── Band 3 · needs you: amber, one row per item, reason first + ONE fix ── */
@@ -149,7 +157,7 @@
 .kit-rail-count { position: absolute; top: 2px; right: 8px; }
 
 @media (max-width: 700px) {
-  .kit-band-glance { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+  .kit-band-glance, .kit-band-glance.kit-band-glance-aside { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
   .kit-band-cell + .kit-band-cell { border-left: 0; border-top: 1px solid var(--border-subtle); }
   .kit-band-need { grid-template-columns: 28px minmax(0, 1fr); }
   .kit-band-need-fix { grid-column: 2; }

@@ -92,7 +92,10 @@ export function tabs(o) {
       ' aria-selected="' + (on ? 'true' : 'false') + '" tabindex="' + (on ? '0' : '-1') + '"' +
       ' data-kit-tab="' + tid + '">' +
       '<span class="kit-tab-label">' + escapeHtml(t.label) + '</span>' +
-      (count !== null ? '<span class="kit-tab-count">' + count + '</span>' : '') +
+      // `countHtml` (kit v2, release 6.1): a shared/labels.js count() — TRUSTED
+      // markup, so a tab can carry the amber needs-you count. Absent: v1.
+      (typeof t.countHtml === 'string' && t.countHtml ? t.countHtml
+        : count !== null ? '<span class="kit-tab-count">' + count + '</span>' : '') +
     '</button>';
   }).join('');
   return '<div class="kit-tabs" role="tablist" data-kit-tabs="' + id + '"' +

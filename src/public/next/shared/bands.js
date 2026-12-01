@@ -14,7 +14,13 @@
  *                dashed, always last. Then the QUIET LINE: the plain-markdown
  *                path with the markdown (or git) glyph, and "More in Pro".
  *
- *   glanceBand({ visual, figures? })     visual: ONE shared/viz.js output
+ *   glanceBand({ visual, figures?, eyebrow?, aside? })     visual: ONE shared/viz.js output
+ *               eyebrow  { label, info? } — the visual's small caps name and
+ *                        its ⓘ (TRUSTED: a shared/button.js infoTip).
+ *               aside    { label, items: [{ name, kind, word? }] } — a short
+ *                        list beside the visual (release 6.1: "Who resumes
+ *                        from it"), each line a name and its marker; it is
+ *                        not a figure and holds no control.
  *                                        (none or two THROWS); ≤ 3 figures
  *                                        [{ label, value, sub? }] (a fourth THROWS).
  *   needsBand({ items: [{ icon?, reason, detail?, fix }] })
@@ -52,6 +58,7 @@ import { brainKicker, brainOf } from './brains.js';
 import { renderFoldRows, renderFoldRow } from './section.js';
 import { icon } from './icons.js';
 import { count } from './labels.js';
+import { marker } from './status.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -93,7 +100,19 @@ export function glanceBand(o) {
       '<p class="kit-band-fig-value">' + escapeHtml(f.value) + '</p>' +
       (str(f.sub) ? '<p class="kit-band-fig-sub">' + escapeHtml(f.sub) + '</p>' : '') + '</div>';
   }).join('');
-  return '<section class="kit-band-glance" aria-label="At a glance"><div class="kit-band-cell kit-band-visual">' + visual + '</div>' + cells + '</section>';
+  const eb = opts.eyebrow && typeof opts.eyebrow === 'object' && str(opts.eyebrow.label)
+    ? '<p class="kit-band-eyebrow"><span>' + escapeHtml(opts.eyebrow.label) + '</span>' + (typeof opts.eyebrow.info === 'string' ? opts.eyebrow.info : '') + '</p>' : '';
+  let aside = '';
+  if (opts.aside && typeof opts.aside === 'object') {
+    const items = Array.isArray(opts.aside.items) ? opts.aside.items : [];
+    aside = '<div class="kit-band-cell kit-band-aside">' + (str(opts.aside.label) ? '<p class="kit-band-eyebrow"><span>' + escapeHtml(opts.aside.label) + '</span></p>' : '') +
+      '<ul class="kit-band-aside-list">' + items.map((it) => {
+        if (!it || !str(it.name)) throw new Error('glanceBand: an aside line needs a name');
+        return '<li class="kit-band-aside-item"><span class="kit-band-aside-name">' + icon('harness', { size: 15 }) + '<span>' + escapeHtml(it.name) + '</span></span>' +
+          marker(it.kind, it.word !== undefined ? { word: it.word } : undefined) + '</li>';
+      }).join('') + '</ul>' + (str(opts.aside.empty) && !items.length ? '<p class="kit-band-fig-sub">' + escapeHtml(opts.aside.empty) + '</p>' : '') + '</div>';
+  }
+  return '<section class="kit-band-glance' + (aside ? ' kit-band-glance-aside' : '') + '" aria-label="At a glance"><div class="kit-band-cell kit-band-visual">' + eb + visual + '</div>' + aside + cells + '</section>';
 }
 
 export function needsBand(o) {
@@ -121,7 +140,11 @@ export function recordBand(o) {
   const label = str(opts.label) || 'History';
   return '<section class="kit-band-record" aria-label="' + escapeHtml(label) + '">' +
     renderFoldRows(renderFoldRow({ key: str(opts.key) || 'kit-record', label, pill: Number.isInteger(opts.count) ? opts.count : undefined,
-      open: false, bodyHtml: typeof opts.bodyHtml === 'string' ? opts.bodyHtml : '' })) + '</section>';
+      meta: str(opts.meta) || undefined,
+      // Closed by default, always. `userOpened` (release 6.1) is the user's
+      // OWN press carried across a repaint — a view passes it only after the
+      // user opened the fold, so a background paint does not shut it.
+      open: opts.userOpened === true, bodyHtml: typeof opts.bodyHtml === 'string' ? opts.bodyHtml : '' })) + '</section>';
 }
 
 export function quietLine(o) {

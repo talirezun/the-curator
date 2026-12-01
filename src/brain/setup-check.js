@@ -1152,6 +1152,22 @@ function toolOf(label) {
 }
 
 /**
+ * ONE SAVE'S VERDICT (release 6.1, the relay): which agent harness made it and
+ * whether it went under ANOTHER name — the same rule the Saved check applies
+ * to a harness's newest save (`scope !== id && toolScopeIds().has(scope)`),
+ * here applied to EVERY save, so the Projects relay can draw each save that
+ * went under another harness's name (or "main") off the line. Pure.
+ *   → { tool: {id, label}|null, wrongScope: boolean }
+ * A save with no recognisable harness is never "wrong": nothing names whose
+ * own scope it should have used.
+ */
+export function saveScopeVerdict(harnessLabel, scope) {
+  const tool = toolOf(harnessLabel);
+  const sc = typeof scope === 'string' ? scope : '';
+  return { tool, wrongScope: !!tool && !!sc && sc !== tool.id && toolScopeIds().has(sc) };
+}
+
+/**
  * The machine segment of an incoming state path for this project, or null.
  * `<domain>/state/<project>/<scope>/<machine>/…` for a named project;
  * `<domain>/state/<scope>/<machine>/…` for the domain's own.

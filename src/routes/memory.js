@@ -212,6 +212,7 @@ import { listDomains, isDomainReadonly } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { sessionStartReport } from '../brain/session-start.js';
 import { normaliseHarness } from '../brain/harness-names.js';
+import { saveScopeVerdict } from '../brain/setup-check.js';
 import { captureWindowFacts, computePulse } from '../brain/tray-summary.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import path from 'path';
@@ -3879,10 +3880,59 @@ function captureLimit(raw) {
  *
  * Null when nothing could be read (not measured, never zero). Never throws.
  */
-async function projectSavesByTool(store, domain, project) {
-  let idx;
-  try { idx = await store.listWorkingScopes(domain, { project, withSaveTimes: true }); }
+async function projectSaveIndex(store, domain, project) {
+  try { return await store.listWorkingScopes(domain, { project, withSaveTimes: true }); }
   catch { return null; }
+}
+
+/**
+ * EVERY SAVE IN THE RELAY'S WINDOW (release 6.1). The Projects page draws the
+ * saves of the last `RELAY_WINDOW_DAYS` days on one line per computer — the
+ * relay — and needs each save's time, work-stream, machine and harness, and
+ * whether it went under ANOTHER name (setup-check.js `saveScopeVerdict`, the
+ * same rule the Saved check applies to the newest save, here per save).
+ *
+ * From the SAME index read as `savesByTool` (journal tails, `saveTimes` /
+ * `saveHarnesses` index-aligned by the store), so the two never describe
+ * different sets. When the window holds no save, the newest save is kept, so
+ * the page can still say whom the next agent harness resumes from. A journal
+ * read only from its tail, or the cap, makes the list a FLOOR (`partial`).
+ * Machine ids are raw (the view names them). Null when nothing was read.
+ */
+export const RELAY_WINDOW_DAYS = 7;
+const RELAY_MAX_SAVES = 200;
+export function projectRelaySaves(idx, now = Date.now()) {
+  if (!idx || !idx.ok || !Array.isArray(idx.scopes)) return null;
+  const since = now - RELAY_WINDOW_DAYS * 86400000;
+  const all = [];
+  let partial = idx.truncated === true;
+  for (const p of idx.scopes) {
+    if (!p || typeof p.scope !== 'string' || typeof p.machine !== 'string') continue;
+    if (p.journalTailTruncated === true) partial = true;
+    const times = Array.isArray(p.saveTimes) ? p.saveTimes : [];
+    const hs = Array.isArray(p.saveHarnesses) ? p.saveHarnesses : [];
+    times.forEach((t, i) => {
+      if (!Number.isFinite(t)) return;
+      const label = typeof hs[i] === 'string' ? hs[i] : null;
+      const v = saveScopeVerdict(label, p.scope);
+      all.push({ at: t, scope: p.scope, machine: p.machine,
+        tool: v.tool ? v.tool.id : null, label: v.tool ? v.tool.label : label, wrongScope: v.wrongScope });
+    });
+  }
+  all.sort((a, b) => b.at - a.at);
+  let inWindow = all.filter((x) => x.at >= since);
+  if (!inWindow.length && all.length) inWindow = [all[0]];
+  if (inWindow.length > RELAY_MAX_SAVES) { inWindow = inWindow.slice(0, RELAY_MAX_SAVES); partial = true; }
+  return {
+    windowDays: RELAY_WINDOW_DAYS,
+    since: new Date(since).toISOString(),
+    partial,
+    saves: inWindow.map((x) => ({ ...x, at: new Date(x.at).toISOString() })),
+  };
+}
+
+async function projectSavesByTool(store, domain, project, preRead) {
+  const idx = preRead !== undefined ? preRead : await projectSaveIndex(store, domain, project);
   if (!idx || !idx.ok || !Array.isArray(idx.scopes)) return null;
   const pairs = idx.scopes
     .filter((p) => p && typeof p.scope === 'string' && typeof p.machine === 'string')
@@ -3958,7 +4008,11 @@ router.get('/:domain/:project/capture', async (req, res) => {
     const win = present === true
       ? captureWindowFacts(records, sinceMs, Date.now())
       : { logStartsAt: null, windowStartsAt: null, windowDaysCovered: null, windowCovered: null };
-    const savesByTool = await projectSavesByTool(store, domain, project);
+    const saveIdx = await projectSaveIndex(store, domain, project);
+    const savesByTool = await projectSavesByTool(store, domain, project, saveIdx);
+    // Release 6.1: every save in the relay's window, from the same read.
+    let relay = null;
+    try { relay = projectRelaySaves(saveIdx); } catch { relay = null; }
     // UNCAPPED totals, THEN the display slice — never the other order.
     const shown = summary.sessions.slice(0, limit).map((s) => ({
       sid: s.sid, client: s.client, startedAt: s.startedAt, endedAt: s.endedAt,
@@ -4055,6 +4109,8 @@ router.get('/:domain/:project/capture', async (req, res) => {
       windowCovered: win.windowCovered,
       // v3.74.0 (parity): this project's saves per tool, last 7 days.
       savesByTool,
+      // Release 6.1 (additive): the saves the Projects relay draws.
+      relay,
     });
   } catch (err) {
     console.error('Memory capture read error:', err);
