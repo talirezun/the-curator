@@ -2190,6 +2190,26 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const st = liftMem(['prjKitStack'], { sessionStartFor: () => ({ data: { meter: {} } }), bucketModel: () => ({ layers, harness: 0, windowTokens: 200000 }), meterModel: () => ({}) }).prjKitStack();
     ok(st && st.parts.length === 5 && st.parts.every((x) => !['concept', 'entity', 'summary'].includes(x.tone)), 'm7: no starting-kit layer wears a page-type ink (concept, entity, summary)', JSON.stringify(st && st.parts.map((x) => x.tone)));
   }
+  // S3 — the detail rule holds for every item that reaches the band (the page's own too).
+  {
+    const it = M.needsItems(null, { extra: [{ id: 'k', reason: 'Over the window by ≈7.4k tokens.', detail: 'Over the window by ≈7.4k tokens. Choose a smaller reading budget.', fix: { label: 'Open the reading budget', attrs: { 'data-prj-act': 'budget-open' } } }] });
+    ok(it.length === 1 && it[0].detail === 'Choose a smaller reading budget.', 'S3: an item\'s detail that repeats its reason drops the repeat (needsItems, every item)', JSON.stringify(it));
+  }
+  // m8 — a to-fix line with no press of its own opens its drawer: "Open its steps", no "…".
+  {
+    const d = demo();
+    d.toFix.push({ tool: 'claude-code', kind: 'something-new', text: 'Claude Code needs something this app has no button for.', fixes: [] });
+    const it = M.needsItems(d, { machineWord: 'Mac' }).find((x) => /no button for/.test(x.reason));
+    ok(it && it.fix.label === 'Open its steps' && it.fix.attrs['data-prj-act'] === 'harness-open', 'm8: a line with no press opens its drawer — "Open its steps", never "Open its steps…" (no question is asked)', JSON.stringify(it && it.fix));
+  }
+  // The instructions line's own press (its pair's first, Copy the
+  // instructions) is the item's fix — never "Open its steps" when the line
+  // has a press (a line with no to-fix item of its own: an older server).
+  {
+    const d = P0('ready'); d.toFix = [];
+    const it = M.needsItems(d, { machineWord: 'Mac' }).find((x) => x.id === 'save:claude-code');
+    ok(it && /instructions don’t mention this project/.test(it.reason) && it.fix.attrs['data-setup-act'] === 'copy-block', 'a harness whose next line is its instructions: the item\'s ONE fix is that line\'s Copy the instructions', JSON.stringify(it && it.fix));
+  }
   // m8 — a fix that opens a drawer does not end in "…" (that promises a question).
   {
     const bad = [];
@@ -2219,6 +2239,29 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const css = readFileSync(join(ROOT, 'src/public/next/shared/checklist.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const amber = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /--status-attn|--st-need/.test(m[2])).map((m) => m[1].trim());
     ok(amber.length > 0 && amber.every((sel) => sel.split(',').every((x) => /fix|need|next/.test(x))), 'm6: the checklist\'s amber rules name only a line to fix / needs you (never a to-do or waiting mark)', amber.join(' | '));
+  }
+  // F5 / m11 — the shell's dismissReader (the REAL one, app.js): a way back to
+  // a control that is gone lands on #main, never body; a reader opened from a
+  // drawer brings the drawer back (afterDismiss) and places focus itself.
+  {
+    const APP = readFileSync(join(ROOT, 'src/public/next/app.js'), 'utf8');
+    const run = (reader, ids) => {
+      const focused = [];
+      const el = (id) => ({ id, focus: () => focused.push(id) });
+      const env = { state: { reader }, liveReaderScrim: () => null, resolvedMotionMs: () => 0, closeReader: () => { env.state.reader = null; },
+        readerEpoch: 0, document: { getElementById: (id) => (ids.includes(id) ? el(id) : null) } };
+      const scope = new Proxy({}, { has: (t, k) => typeof k === 'string' && k !== 'dismissReader',
+        get: (t, k) => (k === Symbol.unscopables ? undefined : Object.prototype.hasOwnProperty.call(env, k) ? env[k] : globalThis[k]),
+        set: (t, k, v) => { env[k] = v; return true; } });
+      // eslint-disable-next-line no-new-func
+      new Function('__scope', 'with (__scope) {\n' + liftSrc(APP, 'dismissReader') + '\nreturn dismissReader;\n}')(scope)();
+      return focused;
+    };
+    ok(JSON.stringify(run({ returnFocusTo: 'prj-need-x' }, ['prj-need-x', 'main'])) === '["prj-need-x"]', 'CONTROL: the control that opened the drawer takes focus back');
+    ok(JSON.stringify(run({ returnFocusTo: 'mem-setup-tool-codex' }, ['main'])) === '["main"]', 'F5: a way back to a control that is gone (a row on another tab) lands on #main, never body');
+    let called = 0;
+    ok(JSON.stringify(run({ returnFocusTo: 'row', afterDismiss: () => { called++; return true; } }, ['row', 'main'])) === '[]' && called === 1, 'm11: afterDismiss (the drawer comes back) places focus itself — no second focus');
+    ok(JSON.stringify(run({ returnFocusTo: 'row', afterDismiss: () => false }, ['row', 'main'])) === '["row"]', '…and when it cannot, focus falls back to the way back');
   }
   // F7 — the sidebar's create door can step down (Projects: the band's fix owns the primary).
   {

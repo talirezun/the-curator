@@ -401,11 +401,14 @@ export function relay(o) {
       // above and of the latest node's halo.
       g += '<rect class="kit-viz-need-fill" x="' + num(x + r + 1) + '" y="' + (y - 4) + '" width="8" height="8" rx="1.5" transform="rotate(45 ' + num(x + r + 5) + ' ' + y + ')"/>';
       if (str(s.note)) {
-        // The note sits under its node; kept clear of the "next" zone and of
-        // every other caption (it is in the text alternative either way).
+        // The note sits under its node, on the off-chain row — below the
+        // lane's line, the latest's caption and the "next" node and its
+        // caption, so it cannot print into the "next" zone; a note that would
+        // touch any caption already drawn (another note in a crowd) is left
+        // out (the text alternative says it either way).
         let anchor = 'middle'; let nx = x;
         let b = boxOf(nx, y + 23, s.note, anchor);
-        if (nextWords && b.x1 > x2 - 18 - (String(nextWords).length * 6.4) / 2) { anchor = 'end'; nx = x + r; b = boxOf(nx, y + 23, s.note, anchor); }
+        if (b.x1 > w) { anchor = 'end'; nx = x + r; b = boxOf(nx, y + 23, s.note, anchor); }
         if (b.x0 < 0) { anchor = 'start'; nx = Math.max(0, x - r); b = boxOf(nx, y + 23, s.note, anchor); }
         if (!hits(b)) {
           boxes.push(b);

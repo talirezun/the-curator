@@ -575,13 +575,31 @@ const GRID = {
       }
     }
     ok(faults.length === 0, 'relay geometry: an off-chain save is OFF the line, no node covers another, no caption prints over another (1 min / 1 hr / 1 day before the latest; 660 and 480 px)', faults.join('\n'));
+    // A crowd of off-chain saves (two harnesses under another name an hour
+    // apart): the nodes stand apart, no note prints over another, and the
+    // text alternative still says both.
+    const two = relay({ now: NOW, width: 660, from: NOW - 7 * D, lanes: [{ id: 'mac', name: 'This Mac' }], next: { label: 'next session' }, saves: [
+      { lane: 'mac', at: NOW - 3 * D, harness: 'CC', harnessName: 'Claude Code' },
+      { lane: 'mac', at: NOW - 3 * 3600e3, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'saved as “main”' },
+      { lane: 'mac', at: NOW - 2 * 3600e3, harness: 'CX', harnessName: 'Codex', outside: true, note: 'saved as “antigravity”' },
+      { lane: 'mac', at: NOW - 10 * 60e3, harness: 'CC', harnessName: 'Claude Code' }] });
+    const g2 = geom(two);
+    const over = [];
+    for (let i = 0; i < g2.caps.length; i++) for (let j = i + 1; j < g2.caps.length; j++) {
+      const a = g2.caps[i]; const b = g2.caps[j];
+      if (a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) over.push(a.t + ' / ' + b.t);
+    }
+    const near = g2.nodes.filter((n) => n.out);
+    ok(over.length === 0 && near.length === 2 && Math.abs(near[0].x - near[1].x) >= near[0].r + near[1].r
+      && /saved as “main”/.test(altText(two)) && /saved as “antigravity”/.test(altText(two)),
+      'relay: two off-chain saves an hour apart stand apart; no note prints over another; the text says both', over.join(' | ') + ' ' + JSON.stringify(near));
     // A save ahead of this computer's clock is drawn at "now", never over the "next" node (m11).
     const ahead = geom(relay({ now: NOW, width: 660, lanes: [{ id: 'm', name: 'M' }], next: { label: 'next session' }, saves: [
       { lane: 'm', at: NOW - D, harness: 'CC', harnessName: 'Claude Code' }, { lane: 'm', at: NOW + D, harness: 'CX', harnessName: 'Codex' }] }));
     ok(ahead.nodes.every((n) => n.x <= 660 - 110 + 0.5), 'relay: a save dated ahead of this computer\'s clock is drawn at "now", never right of it (m11)', JSON.stringify(ahead.nodes));
     // Time marks never print over each other: a crowd of day marks on a narrow figure keeps "now".
-    const crowd = geom(relay({ now: NOW, width: 480, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - 6 * D, harness: 'CC', harnessName: 'C' }],
-      ticks: Array.from({ length: 8 }, (_, i) => ({ at: NOW - (7 - i) * D + 1, label: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon'][i] })).concat([{ at: NOW, label: 'now' }]) }));
+    const crowd = geom(relay({ now: NOW, width: 480, from: NOW - 30 * D, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - 6 * D, harness: 'CC', harnessName: 'C' }],
+      ticks: Array.from({ length: 8 }, (_, i) => ({ at: NOW - (8 - i) * D, label: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon'][i] })).concat([{ at: NOW, label: 'now' }]) }));
     const ticks = crowd.caps.filter((c) => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun|now)$/.test(c.t));
     ok(ticks.some((c) => c.t === 'now') && ticks.every((a, i) => ticks.every((b, j) => i === j || !(a.x0 < b.x1 && b.x0 < a.x1))), 'relay: time marks that would touch are left out, "now" kept', ticks.map((c) => c.t).join());
   }

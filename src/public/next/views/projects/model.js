@@ -1632,7 +1632,10 @@ export function needsItems(data, o = {}) {
       const line = card.items.find((x) => x.next) || card.items.find((x) => x.action) || null;
       // The folder is not set: the project's problem, said once below.
       if (!data.repo && line && line.key === 'instructions' && line.state === 'wait') { folderless.push(t.id); continue; }
-      const fix = line && line.action ? { label: line.action.label, attrs: line.action.attrs }
+      // The line's own press — the instructions line's is its pair's first,
+      // Copy the instructions — else its drawer.
+      const own = line && (line.action || (Array.isArray(line.actions) && line.actions[0])) || null;
+      const fix = own ? { label: own.label, attrs: own.attrs }
         : { label: 'Open its steps', attrs: { 'data-prj-act': 'harness-open', 'data-tool': t.id } };
       saves.push({ id: 'save:' + t.id, icon: 'harness', reason: h.label + ': ' + card.reason.replace(/\.$/, ''), detail: line ? line.reason : '', fix, tool: t.id, tools: [t.id] });
     }
