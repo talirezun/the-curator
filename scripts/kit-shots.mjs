@@ -100,7 +100,9 @@ async function open(page, origin, width) {
   await page.navigate(origin + '/next/kit.html');
   for (let i = 0; i < 80 && !(await page.evaluate(() => document.documentElement.getAttribute('data-kit-ready') === '1')); i++) await delay(100);
   await page.evaluate(() => document.fonts && document.fonts.ready.then(() => true));
-  const h = await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight));
+  // Capped: with kit v2 on the page, the 820 px column passes 16,384 px — past
+  // the compositor's texture limit, where a capture never returns.
+  const h = Math.min(16000, await page.evaluate(() => Math.ceil(document.documentElement.scrollHeight)));
   await page.setViewport(width, h, 1);
   await page.send('Browser.setWindowBounds', { windowId: (await page.conn.send('Browser.getWindowForTarget', {}, page.sessionId)).windowId, bounds: { width, height: h } }).catch(() => {});
   await delay(300);
@@ -241,6 +243,8 @@ async function main() {
     // The page is very tall at 820 px since kit v2 joined it; a full-page
     // capture timed out, so the narrow shot is the top 5,000 px (kit v2's
     // panels stacked to one column, and the start of v1).
+    await page.setViewport(820, 5000, 1);
+    await page.evaluate(() => window.scrollTo(0, 0));
     await shoot(page, 'kit-narrow.png', { x: 0, y: 0, width: 820, height: Math.min(5000, await page.evaluate(() => document.documentElement.scrollHeight)) });
     ok(errors.length === 0, 'no uncaught exception in the page' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await page.close();

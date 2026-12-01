@@ -276,7 +276,21 @@ src/
                     columns, stacks < 900 px), the page anatomy and the verb list. Own the `kit-`
                     prefix; new views draw only these (docs/dev/decisions-app.md "The shared kit
                     (v1)"). scripts/test-kit-parts.js drives them in test-helpers/kit-dom.js
-src/dev/kit/        — kit v1: the DEV-ONLY kit page (kit.html + kit.js), every part in every
+    next/shared/icons.js, labels.js + marker.css, button.js + button.css, brains.js,
+    next/shared/viz.js + viz.css, bands.js + bands.css — KIT v2 (phase 6, release 6.0;
+                    owner-approved 2026-12-01): the closed icon set (24 grid, 1.6 stroke); the
+                    state marker (status.js marker(): shape + colour + word, five states, amber =
+                    needs you only); tag · count · filter chip; buttons (primary / secondary /
+                    destructive / quiet, md 32 / sm 28, AI-paid with its cost ON the button) and
+                    the ⓘ toggletip (renderInfoMark in a floating kit-tip); the three brains as
+                    data (BRAINS, the rail Home · Your brain · Team's brain · Agents' brain ·
+                    Sync · Settings, labels overridable, no logo); the seven visuals (healthRing,
+                    activityBars, stackBar, relay, stepsRail, readinessGrid, flowDiagram — the
+                    picture aria-hidden, every fact also text); the five bands (glanceBand,
+                    needsBand, recordBand, quietLine, pageBands on object-page.js). No page uses
+                    them yet (6.1–6.5). scripts/test-page-language.js is the page-language
+                    contract (docs/dev/decisions-app.md "Kit v2")
+src/dev/kit/        — the DEV-ONLY kit page (kit.html; kit.js for v1, kit-v2.js for v2), every part in every
                     state, both themes. Outside src/public/; served at /next/kit.html only with
                     CURATOR_KIT_PAGE=1 by src/routes/kit-page.js. scripts/kit-shots.mjs renders it
     next/shared/settings-file-banner.js — v4.1.2: the shell's persistent banner for a damaged

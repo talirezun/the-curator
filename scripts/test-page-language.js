@@ -212,6 +212,8 @@ section('§5  BUTTONS — five kinds, two sizes, the price ON the button');
   ok(/^Suggest links\s*≈ \$0\.003$/.test(text(paid)) && /data-icon="spark"/.test(paid), 'AI-paid: the spark, the label and the price ON the button ("≈ $0.003")', text(paid));
   ok(text(button({ kind: 'primary', label: 'Send 23', paid: { low: 0.02, high: 0.11 } })).endsWith('≈ $0.020–$0.11'), 'AI-paid: a range says both ends');
   throws(() => button({ kind: 'secondary', label: 'Suggest', paid: {} }), 'AI-paid with no price THROWS');
+  throws(() => button({ kind: 'secondary', label: 'Suggest', paid: true }), 'AI-paid given as a bare flag (no price object) THROWS');
+  throws(() => button({ kind: 'secondary', label: 'Suggest', paid: 0.003 }), 'AI-paid given as a bare number THROWS (the price is {usd} or {low, high})');
   throws(() => button({ kind: 'secondary', label: 'Suggest', paid: { usd: NaN } }), 'AI-paid with an unreadable price THROWS');
   throws(() => button({ kind: 'secondary', label: 'Suggest', paid: { usd: -1 } }), 'AI-paid with a negative price THROWS');
   throws(() => button({ kind: 'secondary', label: 'Suggest', paid: { low: 0.2, high: 0.1 } }), 'AI-paid with low > high THROWS');
@@ -406,7 +408,12 @@ section('§9  THE FIVE BANDS, AND THE BRAINS AS DATA');
   throws(() => needsBand({ items: [{ fix }] }), 'needs you: an item without its reason THROWS');
   ok(/Needs you 1 item/.test(text(base.needs)), 'needs you: the head says how many, amber');
   // primary rules
-  throws(() => pageBands({ ...base, actions: button({ kind: 'primary', label: 'Connect an agent harness' }) }), 'with a needs-you item, a header primary THROWS (the fix wins the primary)');
+  // Isolated from the one-primary rule: the needs-you fix here is a SECONDARY,
+  // so the page holds ONE primary (the header's) and only this rule can refuse it.
+  const softNeeds = needsBand({ items: [{ reason: 'Antigravity saved under another name', fix: button({ kind: 'secondary', size: 'sm', label: 'Fix it' }) }] });
+  let why = '';
+  try { pageBands({ ...base, needs: softNeeds, actions: button({ kind: 'primary', label: 'Connect an agent harness' }) }); } catch (e) { why = e.message; }
+  ok(/needs-you fix wins the primary/.test(why), 'with a needs-you item, a header primary THROWS (the fix wins the primary; the header steps down)', why || 'no throw');
   ok(!!pageBands({ ...base, needs: '', actions: button({ kind: 'primary', label: 'Connect' }) }), 'with nothing needing you, the header may hold the one primary');
   throws(() => pageBands({ ...base, needs: '', actions: button({ kind: 'primary', label: 'A' }), content: button({ kind: 'primary', label: 'B' }) }), 'two primaries on one view THROW');
   throws(() => pageBands({ ...base, brain: 'brand' }), 'an unknown brain THROWS');

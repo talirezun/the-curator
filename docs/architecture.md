@@ -425,7 +425,15 @@ the-curator/
 │           │                    First user: the Projects page (v4.3.0). Dev-only kit page: src/dev/kit/
 │           │                    (kit.html + kit.js — every part, every state, both themes side by side),
 │           │                    served at /next/kit.html only with CURATOR_KIT_PAGE=1 (src/routes/kit-page.js;
-│           │                    never in the packaged app's navigation); scripts/kit-shots.mjs renders it
+│           │                    never in the packaged app's navigation); scripts/kit-shots.mjs renders it to PNGs.
+│           │                    icons.js · status.js marker() · labels.js · button.js · brains.js · viz.js ·
+│           │                    bands.js (+ marker.css · button.css · viz.css · bands.css) — KIT v2 (phase 6,
+│           │                    release 6.0): the closed icon set, the five-state marker, tag / count /
+│           │                    filter chip, buttons (AI-paid carries its cost) and the ⓘ toggletip, the
+│           │                    three brains as data (glyph, name, accent, rail label), the seven visual
+│           │                    components (health ring, activity bars, stack bar, relay, steps rail,
+│           │                    readiness grid, flow — each with its facts as text) and the five-band
+│           │                    page; held by scripts/test-page-language.js. No page uses them yet.
 │           └── views/          One file + one same-named CSS file per registered VIEW (chat, domains,
 │                                ingest, memory, settings, shared, sync — all real). Since v3.64.0 only
 │                                three of them are rail entries: ingest and shared are HOSTED_VIEWS,
