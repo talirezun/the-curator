@@ -561,6 +561,40 @@ section('§W findOtherCopies: a linked worktree is the same repository; the cap 
   } finally { rmSync(home, { recursive: true, force: true }); }
 }
 
+section('§P v4.9.0 pins: the same-origin remap; a Ready card\'s can\'t-check tick; the grid\'s "Saved from here" is this computer\'s own save');
+{
+  // P1 — findOtherCopies over a real world: a copy found by the SET folder's origin
+  // (no marker, no foundations mirror) is 'same-origin', never 'git-remote'.
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'agents-origin-')));
+  try {
+    const repo = (rel, marker) => { const p = join(home, rel); mkdirSync(join(p, '.git'), { recursive: true });
+      writeFileSync(join(p, '.git', 'config'), '[remote "origin"]\n\turl = git@github.com:ana/exhibit-site.git\n');
+      if (marker) writeFileSync(join(p, '.curator-project'), marker + '\n'); return p; };
+    const own = repo('code/exhibit-site', 'early-computing/exhibit-site');
+    const fork = repo('Desktop/fork', null);
+    const run = (githubRepos) => C.findOtherCopies({ home, domain: 'early-computing', project: 'exhibit-site', repoPath: own,
+      git: async () => ({ ok: false, out: '' }), githubRepos, sources: [{ path: fork, why: 'claude-code' }] });
+    const out = await run([]);
+    ok(out.length === 1 && out[0].path === fork && out[0].why === 'same-origin' && /no \.curator-project/.test(out[0].whyText), 'P1: a copy found only by the set folder\'s origin is why "same-origin"', JSON.stringify(out));
+    const mirr = await run(['ana/exhibit-site']);
+    ok(mirr.length === 1 && mirr[0].why === 'git-remote', 'CONTROL P1: the same copy, when the foundations mirror that repository, stays "git-remote"', JSON.stringify(mirr));
+  } finally { rmSync(home, { recursive: true, force: true }); }
+
+  // P2 — a Ready card whose skills cannot be checked here says so in its tick.
+  const d = base(); d.tools[0].parts.skills = { state: 'cant-check', word: 'can’t check here' };
+  d.tools[0].skillsTarget = { path: '~/.claude/skills', verified: true, accountHeld: true }; // account-held, as the real 'ready' payload's Claude Code
+  const card = M.agentChecklist(d.tools[0], d, { machineWord: 'Mac', simple: true });
+  const sk = (card.ticks || []).find((x) => x.state === 'cant');
+  ok(card.kind === 'ready' && sk && sk.label === 'Skills · can’t check here', 'P2: a Ready card\'s skills tick ends "· can’t check here"', JSON.stringify([card.kind, card.ticks]));
+  ok(card.ticks.filter((x) => x.state === 'done').every((x) => !/can’t check/.test(x.label)), 'CONTROL P2: a done tick does not say it');
+
+  // P3 — Pro's Computers grid: "Saved from here" is THIS computer's own save.
+  const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'agents-setup');
+  const so = JSON.parse(readFileSync(join(FX, 'saved-only-elsewhere.json'), 'utf8'));
+  const row = M.agentByComputer(so.tools.find((t) => t.id === 'antigravity'), so, { machineWord: 'Mac' }).rows.find((r) => r.key === 'saved');
+  ok(row.here === 'not yet' && row.others.length === 1 && row.others[0] !== 'not yet', 'P3: saved only on travel-air — the grid says "not yet" here and the save under travel-air', JSON.stringify(row));
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log(`${failed ? '✗' : '✓'} test-agents-setup: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
