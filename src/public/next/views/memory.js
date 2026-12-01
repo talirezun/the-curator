@@ -4608,8 +4608,15 @@ function prjGlance(read, tab) {
   return stepsGlance({ pro, steps: connectChecklist({ harnessRows: prjHarnessRows(), setup: data }), who, machineWord: word, figures: prjFigures(read, 'now') });
 }
 
-/** The selected tab's panel. */
+/** The selected tab's panel. m2 (audit 2026-12-01): a tab that cannot be
+ *  drawn is a neutral line in its place, never the whole page's error card. */
 function prjPanelHtml(tab, read) {
+  try { return prjPanelHtmlOf(tab, read); } catch (err) {
+    console.warn('[projects] the tab could not be drawn', err);
+    return notice({ tone: 'error', title: 'Could not draw this tab.', line: String((err && err.message) || err || '') });
+  }
+}
+function prjPanelHtmlOf(tab, read) {
   if (state.detailError && !read) {
     return notice({ tone: 'error', title: 'Could not read this project’s context.', line: state.detailError });
   }
@@ -4651,12 +4658,7 @@ function renderProjectsPage() {
       harnesses: rows ? rows.length : undefined,
       harnessNeeds: rows ? rows.filter((r) => r.kind === 'needs-you').length : undefined,
     },
-    panelHtml: renderCopyOutcome() + (() => {
-      try { return prjPanelHtml(tab, read); } catch (err) {
-        console.warn('[projects] the tab could not be drawn', err);
-        return notice({ tone: 'error', title: 'Could not draw this tab.', line: String((err && err.message) || err || '') });
-      }
-    })(),
+    panelHtml: renderCopyOutcome() + prjPanelHtml(tab, read),
     record,
     quietPath: domain && project ? domain + '/state/' + (project === domain ? '' : project + '/') + ' · plain markdown in your knowledge folder' : '',
   });
