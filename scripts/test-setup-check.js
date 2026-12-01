@@ -699,6 +699,16 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
       'this Mac, saved AFTER the file last changed: says so, hedged (a session reads the file when it starts), asks for its own name', wa);
   }
 
+  // (c2) S3 (6.1 audit, 2026-12-01): NO folder set — the wrong-name line says
+  // its OWN problem and carries its own fix alone. "The folder is not set" is
+  // the project's one problem, said once by the page (never in this line).
+  {
+    const r = run({ pairs: agSave('mac-a-111111', '2026-09-25T12:00:00Z'), machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: null });
+    const ws = r.toFix.find((f) => f.kind === 'wrong-scope' && f.tool === 'antigravity');
+    ok(ws && ws.fixes.map((x) => x.kind).join() === 'copy-block' && !/folder|Set the/i.test(ws.detail) && /paste them at the top of AGENTS\.md if they are not there\.$/.test(ws.detail),
+      'no folder set: the wrong-name line carries Copy the instructions ALONE and says nothing of the folder', ws && [ws.detail, ws.fixes]);
+  }
+
   // (d) an OUTDATED block: one line, the block's, which explains the save
   {
     const oldRepo = path.join(ROOT, 'oldrepo');

@@ -10,8 +10,8 @@
 //
 // ── THE FIVE BANDS (shared/bands.js pageBands) ──────────────────────────────
 //   1 header   brain kicker "Your agents' brain / Projects", the project's
-//              name + ⓘ, ONE sentence (whom the next agent harness resumes
-//              from, who needs a step), "Connect an agent harness" and "···".
+//              name + ⓘ, ONE sentence (which agent harnesses resume from the
+//              newest note, who needs a step), "Connect an agent harness" and "···".
 //   2 glance   ONE visual per tab: Now → the RELAY + "Who resumes from it";
 //              Agent harnesses → the READINESS GRID; Starting kit → the STACK
 //              BAR of what every agent harness gets at the start. Before the
@@ -53,7 +53,7 @@ import { CHECK_AGAIN, SYNC_NOW } from '../../shared/verbs.js';
 import { wsDeleteLabel } from '../ws-delete.js';
 import { checklist } from '../../shared/checklist.js';
 import { HOOKS_INFO } from '../setup-step.js';
-import { pageBands, glanceBand, needsBand, recordBand, quietLine, primaryCount } from '../../shared/bands.js';
+import { pageBands, glanceBand, needsBand, recordBand, quietLine, primaryCount, vizCount, figureCount, GLANCE_MAX_FIGURES } from '../../shared/bands.js';
 import { relay, readinessGrid, stackBar, stepsRail } from '../../shared/viz.js';
 import { marker } from '../../shared/status.js';
 import { count } from '../../shared/labels.js';
@@ -122,8 +122,23 @@ const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-bar"><h2 class="prj-
  */
 export function renderProjectsPage(m) {
   const pro = !!m.pro;
-  const needs = Array.isArray(m.needs) ? m.needs : [];
   const c = m.counts || {};
+  // m2 (audit 2026-12-01): ONE BAND THAT CANNOT BE DRAWN NEVER TAKES THE
+  // PAGE. A band that breaks its part's contract is drawn as a neutral line
+  // in its place (its facts are still said: a needs-you item's reason and
+  // detail as a notice, never dropped); the rest of the page stands.
+  const broken = [];
+  let needs = Array.isArray(m.needs) ? m.needs : [];
+  let needsBandHtml = '';
+  try { needsBandHtml = needsHtml(needs); } catch (e) {
+    broken.push(notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: needs.map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') }));
+    needs = [];
+  }
+  let glanceHtml = String(m.glanceHtml || '');
+  if (glanceHtml && (vizCount(glanceHtml) !== 1 || figureCount(glanceHtml) > GLANCE_MAX_FIGURES)) glanceHtml = '';
+  if (m.glanceError || (!glanceHtml && m.glanceHtml)) {
+    broken.push(notice({ tone: 'info', title: 'Could not draw this tab’s picture.', line: 'The rows below say the same facts.' }));
+  }
   const items = TAB_ITEMS.map((t) => (t.id !== 'agents' ? t : {
     ...t,
     count: Number.isInteger(c.harnesses) && c.harnesses > 0 ? c.harnesses : undefined,
@@ -136,7 +151,7 @@ export function renderProjectsPage(m) {
   const panel0 = String(m.panelHtml || '');
   const rec0 = m.record ? String(m.record.bodyHtml || '') : '';
   const flowPrimary = primaryCount(panel0) + primaryCount(rec0) > 0;
-  const panelHtml = needs.length ? stepDownPrimaries(panel0) : stepDownPrimaries(panel0, 1);
+  const panelHtml = broken.join('') + (needs.length ? stepDownPrimaries(panel0) : stepDownPrimaries(panel0, 1));
   const recordHtml = needs.length || primaryCount(panel0) > 0 ? stepDownPrimaries(rec0) : stepDownPrimaries(rec0, 1);
   const proHint = pro ? '' : '<span>' + esc(MORE_IN_PRO_LINE) + '</span> '
     + linkButton({ label: 'Turn on Pro', attrs: { 'data-prj-act': 'pro-on' } });
@@ -148,8 +163,8 @@ export function renderProjectsPage(m) {
     sentence: m.sentence || '',
     actions: button({ kind: needs.length || flowPrimary ? 'secondary' : 'primary', label: CONNECT_LABEL, icon: 'plus', id: 'prj-connect', attrs: { 'data-prj-act': 'connect' } }),
     more: m.menuHtml || '',
-    glance: m.glanceHtml || '',
-    needs: needsHtml(needs),
+    glance: glanceHtml,
+    needs: needsBandHtml,
     tabs: strip,
     content: '<div class="prj-panel"' + tabPanelAttrs(TABS_ID, m.tab) + ' data-prj-panel="' + esc(m.tab) + '">' + panelHtml + '</div>',
     record: m.record ? recordBand({ key: 'prj-record', label: m.record.label, meta: m.record.meta, count: m.record.count,
@@ -183,14 +198,20 @@ export function stepDownPrimaries(html, keep = 0) {
     .replace(/(\bclass\s*=\s*')([^']*)'/g, swap("'"));
 }
 
-/** The needs-you band: the FIRST fix is the page's one primary. */
+/** The needs-you band: the FIRST fix is the page's one primary. Each fix
+ *  carries a STABLE id (F5): a drawer it opens hands focus back to it, on
+ *  whichever tab it was pressed. */
+export function needsFixId(item, i) {
+  const k = String((item && item.id) || i).replace(/[^A-Za-z0-9_-]+/g, '-');
+  return 'prj-need-' + k;
+}
 export function needsHtml(items) {
   const list = Array.isArray(items) ? items : [];
   return needsBand({ items: list.map((it, i) => ({
     reason: it.reason,
     detail: it.detail,
     icon: it.icon || 'choice',
-    fix: button({ kind: i === 0 ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs }),
+    fix: button({ kind: i === 0 ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs, id: needsFixId(it, i) }),
   })) });
 }
 
@@ -203,13 +224,23 @@ export function loadingPanel(words) {
 // THE GLANCE — one visual per tab
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** Now's glance: the relay + who resumes from it (P6-V11). */
+/** The relay's drawn width for a viewport (F2): the full width on a desktop,
+ *  a narrower one on a phone; wider than its cell, it opens at its newest end. */
+export function relayWidthFor(viewport) {
+  return Number.isFinite(viewport) && viewport <= 700 ? 480 : 660;
+}
+/** Now's glance: the relay + who resumes from it (P6-V11). `whoEmpty` says
+ *  why the list is empty (m9: never "Checking…" after the check failed). */
 export function relayGlance(m) {
   const r = m.relay;
+  const word = m.machineWord || 'computer';
+  // m10: a relay read only in part says so where it can be SEEN, not only in
+  // the hidden text alternative.
+  const floor = r.partial === true ? '<p class="prj-sub prj-relay-floor">At least: only the newest saves were read — there may be more.</p>' : '';
   return glanceBand({
     eyebrow: { label: r.label, info: infoTip({ id: 'prj-relay-info', key: 'context.overview' }) },
-    visual: relay({ label: 'Handoffs across computers', width: 660, lanes: r.lanes, saves: r.saves, now: r.now, from: r.from, ticks: r.ticks, next: r.next, partial: r.partial }),
-    aside: { label: 'Who resumes from it · this ' + (m.machineWord || 'computer'), items: m.who || [], empty: 'Checking this ' + (m.machineWord || 'computer') + '…' },
+    visual: relay({ label: 'Handoffs across computers', width: Number.isFinite(m.width) ? m.width : 660, lanes: r.lanes, saves: r.saves, now: r.now, from: r.from, ticks: r.ticks, next: r.next, partial: r.partial }) + floor,
+    aside: { label: 'Who resumes from it · this ' + word, items: m.who || [], empty: isStr(m.whoEmpty) ? m.whoEmpty : 'Checking this ' + word + '…' },
     figures: m.pro ? (m.figures || []) : [],
   });
 }
@@ -358,15 +389,16 @@ export function agentsPanel(m) {
     out.push(card('<div class="prj-empty"><p>No agent harness on this project yet. An agent harness is the app an AI agent runs in — Claude Code, Codex, Cursor, Antigravity.</p></div>', 'Agent harnesses'));
   } else if (m.pro && m.view === 'table' && m.matrix) {
     out.push(matrixTable(m.matrix));
-    out.push('<p class="prj-sub">' + esc('Reason is why an agent harness is not Ready on that computer. On another computer The Curator can’t read the files: a cell says what a save there proves, otherwise unknown. ' + HOOKS_INFO) + '</p>');
+    out.push('<p class="prj-sub">' + esc('Reason is why an agent harness does not resume on that computer. On another computer The Curator can’t read the files: a cell says what a save there proves, otherwise unknown. ' + HOOKS_INFO) + '</p>');
+    // m4 (audit 2026-12-01): the instructions row, with Copy the
+    // instructions, is on this tab in both modes and both views (v4.9.0
+    // decision 5) — the table is about the harnesses, not a reason to drop it.
+    if (m.instructions) out.push(card('<div class="prj-list">' + instructionsRowHtml(m.instructions) + '</div>', 'This project’s instructions'));
   } else {
     out.push(card('<div class="prj-list">' + m.rows.map((r) => row({
       id: r.id, icon: 'harness', title: r.title, meta: r.meta, status: marker(r.kind, { word: r.word }),
       action: r.action || undefined, opens: true, targetId: r.targetId, wrap: true,
-    })).join('') + (m.instructions ? row({
-      id: 'instructions', icon: 'markdown', title: m.instructions.title, meta: m.instructions.meta,
-      action: m.instructions.action, opens: true, targetId: m.instructions.targetId, wrap: true,
-    }) : '') + '</div>', 'Agent harnesses'));
+    })).join('') + (m.instructions ? instructionsRowHtml(m.instructions) : '') + '</div>', 'Agent harnesses'));
   }
   out.push(notices(m.notices));
   if (m.unsynced) {
@@ -379,11 +411,19 @@ export function agentsPanel(m) {
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';
 }
 
+/** The project's instructions as one row (both modes, both views). */
+function instructionsRowHtml(ins) {
+  return row({ id: 'instructions', icon: 'markdown', title: ins.title, meta: ins.meta,
+    action: ins.action, opens: true, targetId: ins.targetId, wrap: true });
+}
+
 /** A check cell: the word itself ("yes", "needs a fix", "unknown"…), never colour alone. */
 function checkCell(word) {
   return { text: String(word || 'unknown'), sort: String(word || '') };
 }
-const KIND_TEXT = { ready: 'Ready', 'needs-you': 'Needs you', off: 'Not connected', working: 'Checking…', unknown: 'Unknown', error: 'Failed' };
+// m5 (audit 2026-12-01): one state, one word — the rows, the grid and this
+// table all say "Resumes" for a harness ready on this computer.
+const KIND_TEXT = { ready: 'Resumes', 'needs-you': 'Needs you', off: 'Not connected', working: 'Checking…', unknown: 'Unknown', error: 'Failed' };
 
 /** Pro's Table view: one row per agent harness per computer; a computer on every row. */
 export function matrixTable(mx) {
@@ -393,7 +433,7 @@ export function matrixTable(mx) {
     cells: {
       harness: r.harness,
       computer: r.computer,
-      status: { html: marker(r.kind in KIND_TEXT ? r.kind : 'unknown'), sort: r.kind },
+      status: { html: marker(r.kind in KIND_TEXT ? r.kind : 'unknown', r.kind === 'ready' ? { word: KIND_TEXT.ready } : undefined), sort: r.kind },
       // This computer's reason is a never-hide item (the row and the drawer
       // say the same sentence); another computer's "can't read" is Pro's instrument.
       reason: r.here && r.reason && r.reason !== '—' ? { html: '<span data-never-pro>' + esc(r.reason) + '</span>', sort: r.reason } : (r.reason || '—'),

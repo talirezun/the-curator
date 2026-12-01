@@ -64,11 +64,11 @@ Each row links straight to that section.
 | 13c. Making capture real | The my-curator command, per-harness hooks, and the capture meter | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13c-making-capture-real--the-command-the-hooks-and-the-meter |
 | 13d. Several agent tools and several computers | The setup checklist, each row with where the app shows it | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist |
 | 13d. What travels between your computers | Personal Sync versus the project's git versus per-computer setup, a day on two computers, common mistakes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-travels-between-your-computers-and-how |
-| 13e. The Setup check in the app | A project's Agents tab: every warning, its meaning and its fix | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-the-setup-check-in-the-app |
-| 13e. The Agents tab | One checklist per agent: connected, skills, instructions, the first save as proof | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#the-agents-tab--one-row-per-agent |
+| 13e. The Setup check in the app | A project's Agent harnesses tab: every warning, its meaning and its fix | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-the-setup-check-in-the-app |
+| 13e. The Agent harnesses tab | Three things and one save per agent harness: connected, skills, instructions, a save from this computer as proof | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#the-agents-tab--one-row-per-agent |
 | 13e. Adding a harness | The + Add an agent harness menu, removing a harness | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#adding-a-harness |
 | 13e. A harness that isn't listed | Another harness… | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#a-harness-that-isnt-listed |
-| 13e. Why a repository folder? | Why the Agents tab asks for the project's folder, and how it finds it | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#why-a-repository-folder |
+| 13e. Why a repository folder? | Why the Agent harnesses tab asks for the project's folder, and how it finds it | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#why-a-repository-folder |
 | 13e. How many computers? | Why two installs on one Mac count as one computer | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#how-many-computers |
 | 14. Daily workflow | A suggested routine for regulars | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#14-daily-workflow |
 | 15. Sync across computers | GitHub backup across your own machines | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15-sync-across-computers |

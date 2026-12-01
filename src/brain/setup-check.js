@@ -1965,11 +1965,14 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
       simpleDetail: `${label} reads no instruction file, so tell it in the conversation to save under its own name.`,
     }, []);
   }
+  // S3 (audit 2026-12-01): with no folder set this line says ITS OWN problem
+  // and carries its own fix alone. "The folder is not set" is one problem of
+  // the project, said once by the page (never in every harness's line).
   return item({ ...fields, kind: 'wrong-scope', text, simpleText,
     detail: repoPath
       ? `Paste the current instructions at the very top of ${names[0]}; they tell it to save under its own name.`
-      : `The current instructions tell it to save under its own name. Set this project’s folder so Setup can check ${names.join(' and ')}.`,
-  }, [FIX.copyBlock(names[0]), ...(repoPath ? [] : [FIX.changeRepo('Set the folder')])]);
+      : `The current instructions tell it to save under its own name; paste them at the top of ${names[0]} if they are not there.`,
+  }, [FIX.copyBlock(names[0])]);
 }
 
 /**

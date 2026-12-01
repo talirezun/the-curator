@@ -63,9 +63,12 @@
   color: var(--text-3);
 }
 .kit-cl-mark-done { color: var(--status-ok); border-color: currentColor; }
-.kit-cl-mark-fix,
+/* m6 (audit 2026-12-01): amber is needs-you only — a line to FIX. A step
+   still to do, or waiting on something, is neutral (the tinted line says
+   which step is next). */
+.kit-cl-mark-fix { color: var(--status-attn); border-color: currentColor; }
 .kit-cl-mark-todo,
-.kit-cl-mark-wait { color: var(--status-attn); border-color: currentColor; }
+.kit-cl-mark-wait { color: var(--text-2); border-color: currentColor; }
 .kit-cl-mark-cant,
 .kit-cl-mark-unknown { border-style: dashed; }
 

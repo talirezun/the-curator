@@ -66,9 +66,15 @@
 /* Release 6.1: a short list beside the visual ("Who resumes from it"). */
 .kit-band-glance.kit-band-glance-aside { grid-template-columns: minmax(0, 2.4fr) minmax(220px, 1fr); }
 .kit-band-aside-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-5); }
-.kit-band-aside-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); min-width: 0; }
+.kit-band-aside-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-5); min-width: 0; }
 .kit-band-aside-name { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; font: var(--weight-semibold) var(--text-base)/1.25 var(--font-sans); color: var(--text); }
-.kit-band-aside-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* F2: a name wraps; it is never cut to "Claude …". */
+.kit-band-aside-name > span { overflow-wrap: anywhere; }
+/* F2: with an aside AND figures, the figures take a second row, so the
+   picture keeps the width it needs beside the aside (Pro at 1440 px). */
+.kit-band-glance.kit-band-glance-split { grid-auto-flow: row; }
+.kit-band-figrow { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--border-subtle); }
+.kit-band-figrow > .kit-band-cell + .kit-band-cell { border-left: 1px solid var(--border-subtle); }
 .kit-band-aside-name svg { flex: none; color: var(--text-3); }
 .kit-band-fig-sub { margin: var(--space-2) 0 0; font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
 
@@ -159,6 +165,8 @@
 @media (max-width: 700px) {
   .kit-band-glance, .kit-band-glance.kit-band-glance-aside { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
   .kit-band-cell + .kit-band-cell { border-left: 0; border-top: 1px solid var(--border-subtle); }
+  .kit-band-figrow > .kit-band-cell + .kit-band-cell { border-top: 0; border-left: 1px solid var(--border-subtle); }
+  .kit-band-figrow > .kit-band-cell { padding: var(--space-6) var(--space-6); }
   .kit-band-need { grid-template-columns: 28px minmax(0, 1fr); }
   .kit-band-need-fix { grid-column: 2; }
 }

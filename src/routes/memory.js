@@ -3908,8 +3908,16 @@ export function projectRelaySaves(idx, now = Date.now()) {
   let partial = idx.truncated === true;
   for (const p of idx.scopes) {
     if (!p || typeof p.scope !== 'string' || typeof p.machine !== 'string') continue;
-    if (p.journalTailTruncated === true) partial = true;
     const times = Array.isArray(p.saveTimes) ? p.saveTimes : [];
+    // m10 (audit 2026-12-01): a journal read only from its tail is a floor
+    // ONLY when that tail does not reach back past the window's start. A
+    // tail that already holds a save older than the window covered every
+    // save in it (the journal is time-ordered), so the window is complete.
+    if (p.journalTailTruncated === true) {
+      let oldest = Infinity;
+      for (const t of times) if (Number.isFinite(t) && t < oldest) oldest = t;
+      if (!(oldest < since)) partial = true;
+    }
     const hs = Array.isArray(p.saveHarnesses) ? p.saveHarnesses : [];
     times.forEach((t, i) => {
       if (!Number.isFinite(t)) return;

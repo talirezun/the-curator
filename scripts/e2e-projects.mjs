@@ -199,12 +199,26 @@ try {
   const bandsInOrder = (b) => [b.title, b.glance, b.needs, b.tabs, b.record, b.quiet].filter((x) => x >= 0).every((x, i, a) => i === 0 || x > a[i - 1])
     && b.title >= 0 && b.glance >= 0 && b.tabs >= 0 && b.quiet >= 0;
   /** The one-primary rule, read on screen. */
+  // F7 (audit 2026-12-01): ONE primary per VIEW — counted over the sidebar
+  // AND the main column (the sidebar's "+ New project" was a second one).
   const primaries = () => page.evaluate(() => {
-    const ps = [...document.querySelectorAll('.prj-page .btn-primary')].filter((b) => b.offsetParent !== null);
+    const ps = [...document.querySelectorAll('#sidebar .btn-primary, #view-root .btn-primary')].filter((b) => b.offsetParent !== null);
     const band = document.querySelector('.prj-page .kit-band-needs');
     const c = document.getElementById('prj-connect');
     return { n: ps.length, inBand: ps.length === 1 && !!band && band.contains(ps[0]), needs: !!band,
       connectPrimary: !!c && c.classList.contains('btn-primary'), connectText: c ? c.textContent.trim() : '' };
+  });
+  /** F2: the relay's newest end is IN VIEW inside its cell (the latest node's box). */
+  const relayInView = () => page.evaluate(() => {
+    const fig = document.querySelector('.kit-band-glance [data-viz="relay"]');
+    const cell = document.querySelector('.kit-band-glance .kit-band-visual');
+    const latest = fig && fig.querySelector('circle.kit-relay-save.is-latest');
+    if (!fig || !cell || !latest) return { ok: false, why: 'no relay or no latest node' };
+    const f = fig.getBoundingClientRect(); const c = cell.getBoundingClientRect(); const l = latest.getBoundingClientRect();
+    const left = Math.max(f.left, c.left); const right = Math.min(f.right, c.right);
+    const names = [...document.querySelectorAll('.kit-band-aside-name > span')].map((x) => ({ t: x.textContent, cut: x.scrollWidth > x.clientWidth + 1 }));
+    return { ok: l.left >= left - 0.5 && l.right <= right + 0.5, latest: [Math.round(l.left), Math.round(l.right)], cell: [Math.round(left), Math.round(right)],
+      namesWhole: names.every((n) => !n.cut && !/…$/.test(n.t)), names };
   });
   /** Tab presses inside an open drawer: focus never leaves the panel. */
   const tabStaysInside = async (n, shift) => {
@@ -227,8 +241,17 @@ try {
   const tabsOf = () => page.evaluate(() => [...document.querySelectorAll('[data-kit-tab]')].map((b) => b.getAttribute('data-kit-tab') + ':' + (b.querySelector('.kit-tab-label') || b).textContent.trim()));
   const simpleTabs = await tabsOf();
   step('Simple draws three tabs: Now · Agent harnesses · Starting kit', JSON.stringify(simpleTabs) === '["now:Now","agents:Agent harnesses","kit:Starting kit"]', simpleTabs);
-  step('the title is the project\'s name; the sentence says whom the next agent harness resumes from', await page.evaluate(() => document.querySelector('.kit-op-title').textContent === 'exhibit-site'
-    && /The next agent harness resumes from .+’s note/.test(document.querySelector('.kit-op-status').textContent)), await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
+  // RE-POINTED (6.1 fix round, S2): "resumes" is a harness's state on this
+  // computer — the sentence names the harnesses "Who resumes from it" marks
+  // Resumes, or says the newest note and that none is ready yet.
+  step('the title is the project\'s name; the sentence agrees with "Who resumes from it" (one meaning of "resumes")', await page.evaluate(() => {
+    const t = document.querySelector('.kit-op-status').textContent;
+    const ready = [...document.querySelectorAll('.kit-band-aside-item')].filter((li) => /Resumes/.test(li.textContent)).map((li) => li.querySelector('.kit-band-aside-name').textContent.trim());
+    const m = /^([^.]+?) resumes? from .+’s note/.exec(t);
+    const said = m ? m[1].split(/, | and /) : [];
+    return document.querySelector('.kit-op-title').textContent === 'exhibit-site'
+      && (ready.length ? JSON.stringify(said.sort()) === JSON.stringify(ready.sort()) : /^The newest note is .+’s/.test(t) && /is ready to resume from it yet/.test(t));
+  }), await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
   await tab('now');
   step('Now: the five bands in order (header · glance · needs you · tabs · record · quiet line)', bandsInOrder(await bands()), JSON.stringify(await bands()));
   step('Now\'s glance: the RELAY with its text alternative, and "Who resumes from it · this ‹computer›" beside it', await page.evaluate(() => {
@@ -244,6 +267,7 @@ try {
     if (p.needs) step('…every needs-you item says its reason first and carries exactly ONE fix', await page.evaluate(() => [...document.querySelectorAll('.kit-band-need')].every((li) =>
       (li.querySelector('.kit-band-need-reason') || {}).textContent.length > 5 && li.querySelectorAll('.kit-band-need-fix button, .kit-band-need-fix a').length === 1)));
   }
+  { const v = await relayInView(); step('F2: Simple › Now at 1440: the relay\'s latest node is inside its cell (the newest end in view)', v.ok, JSON.stringify(v)); }
   step('Now shows the latest note on the page, in its columns', await page.evaluate(() => !!document.querySelector('.prj-latest-title') && ((document.querySelector('.prj-latest-cols') || {}).textContent || '').length > 40));
   step('one quiet "More in Pro" line, and no PRO label anywhere', await page.evaluate(() => (document.querySelector('.kit-band-quiet') || {}).textContent.includes('More in Pro')
     && document.querySelectorAll('.prj-page .kit-band-quiet').length === 1 && !document.querySelector('.prj-page [data-pro-mark], .prj-page [data-pro-drawn], .prj-page [data-detail="pro"]')));
@@ -373,7 +397,8 @@ try {
   step('Pro draws the SAME three tabs (History, Budget, Computers are retired)', JSON.stringify(proTabs) === JSON.stringify(simpleTabs), proTabs);
   step('Pro: no PRO label on the page', await page.evaluate(() => !document.querySelector('.prj-page [data-pro-mark], .prj-page [data-pro-drawn]')));
   await tab('now');
-  step('Pro › Now: the glance adds ≤ 3 figures beside the relay', await page.evaluate(() => { const n = document.querySelectorAll('.kit-band-glance .kit-band-fig').length; return n >= 1 && n <= 3; }));
+  step('Pro › Now: the glance adds ≤ 3 figures, on their own row under the relay and its aside (F2)', await page.evaluate(() => { const n = document.querySelectorAll('.kit-band-glance .kit-band-figrow .kit-band-fig').length; return n >= 1 && n <= 3; }));
+  { const v = await relayInView(); step('F2: Pro › Now at 1440: the relay\'s latest node is inside its cell, and the aside\'s names are whole (never "Claude …")', v.ok && v.namesWhole, JSON.stringify(v)); }
   { const p = await primaries(); step('Pro › Now: still ONE primary, by the same rule', p.n === 1 && (p.needs ? p.inBand : p.connectPrimary), JSON.stringify(p)); }
   await pressAt('.kit-band-record details > summary');
   await delay(400);
@@ -488,6 +513,13 @@ try {
         walk(m, 0);
         return 'main ' + m.scrollWidth + '/' + m.clientWidth + ' doc ' + document.documentElement.scrollWidth + ' · ' + wide.join(' | ') + ' · culprit path: ' + culprits.join(' > ');
       }));
+      if (id === 'now') { const v = await relayInView(); step('F2: 375 px, ' + (pro ? 'Pro' : 'Simple') + ' › Now: the relay opens at its newest end (the latest node in view)', v.ok, JSON.stringify(v)); }
+      if (id === 'now') {
+        // m11: the note's Delete is never cut by its card at phone width.
+        const del = await page.evaluate(() => { const b = document.querySelector('[data-prj-panel="now"] [data-ws-delete]'); const c = b && b.closest('.prj-card');
+          if (!b || !c) return { ok: true, none: true }; const r = b.getBoundingClientRect(); const k = c.getBoundingClientRect(); return { ok: r.right <= k.right + 0.5 && r.left >= k.left - 0.5, b: [Math.round(r.left), Math.round(r.right)], card: [Math.round(k.left), Math.round(k.right)] }; });
+        step('m11: 375 px, ' + (pro ? 'Pro' : 'Simple') + ' › Now: "Delete the notes saved as …" fits inside its card', del.ok, JSON.stringify(del));
+      }
       await shot((pro ? 'pro-' : 'simple-') + id + '-375');
     }
     // A drawer at phone width: inside the screen, no sideways scroll.
@@ -522,10 +554,18 @@ try {
   await until('the deferred paint after the menu closes', () => /just now/.test(document.querySelector('.kit-op-status').textContent), null, 15000).catch(() => null);
   step('...and the deferred paint lands once it closes', await page.evaluate(() => /just now/.test(document.querySelector('.kit-op-status').textContent)),
     await page.evaluate(() => document.querySelector('.kit-op-status').textContent));
-  if (await exists('[data-prj-panel="agents"] .kit-notice [data-setup-act="choose-repo"]')) {
-    step('the folder prompt is a kit notice, optional for a project without code', await page.evaluate(() =>
-      [...document.querySelectorAll('[data-prj-panel="agents"] .kit-notice')].some((n) => /If this project has a folder on this/.test(n.textContent) && /without code can skip/.test(n.textContent))));
-    await pressAt('[data-prj-panel="agents"] .kit-notice [data-setup-act="choose-repo"]');
+  // RE-POINTED (6.1 fix round, S3): with a harness held back by it, the
+  // folder not set is ONE needs-you item (its fix "Set the folder…"), and the
+  // tab's optional prompt is not said a second time.
+  if (await exists('.kit-band-need [data-setup-act="choose-repo"]')) {
+    step('S3: the folder not set is ONE needs-you item, "This project’s folder is not set on this …", with "Set the folder…"', await page.evaluate(() => {
+      const items = [...document.querySelectorAll('.kit-band-need')];
+      const f = items.filter((li) => /This project’s folder is not set on this/.test(li.textContent));
+      return f.length === 1 && /Set the folder…/.test(f[0].querySelector('.kit-band-need-fix').textContent)
+        && !items.some((li) => li !== f[0] && /Set this project’s folder/.test(li.textContent))
+        && ![...document.querySelectorAll('[data-prj-panel="agents"] .kit-notice')].some((n) => /If this project has a folder on this/.test(n.textContent));
+    }), await page.evaluate(() => [...document.querySelectorAll('.kit-band-need')].map((li) => li.textContent.replace(/\s+/g, ' ').slice(0, 90)).join(' | ')));
+    await pressAt('.kit-band-need [data-setup-act="choose-repo"]');
     await until('the folder field', () => !!document.getElementById('mem-setup-repo-input'), null, 5000).catch(() => null);
     await page.evaluate(() => { const f = document.getElementById('mem-setup-repo-input'); if (f) { f.focus(); f.value = '/tmp/typing-here'; } });
     agentSave('claude-code', 'A SAVE WHILE TYPING');
@@ -536,7 +576,7 @@ try {
       await page.evaluate(() => JSON.stringify({ a: document.activeElement && (document.activeElement.id || document.activeElement.tagName), f: !!document.getElementById('mem-setup-repo-input') })));
     await page.evaluate(() => { const f = document.getElementById('mem-setup-repo-input'); if (f) f.blur(); });
     await delay(1200);
-  } else step('the folder prompt (Set the folder) is on the Agent harnesses tab before a folder is set', false);
+  } else step('S3: the folder not set is a needs-you item with "Set the folder…" before a folder is set', false);
   // Audit B1: a NEW work-stream saved after mount becomes the Now note.
   await tab('now');
   agentSave('session-after-mount', 'A NEW WORK-STREAM AFTER MOUNT');
@@ -567,6 +607,19 @@ try {
   await page.evaluate(async () => { await fetch('/api/config/context-window', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contextWindowTokens: 8000, harnessEstimateTokens: 6000 }) }); });
   await page.evaluate(() => location.reload());
   await until('the page again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+  // F5 (audit 2026-12-01): a drawer opened from the needs-you band on ANOTHER
+  // tab (Now) hands focus back to the pressed fix — never body.
+  await tab('now');
+  await until('the measurement on Now', () => !!document.querySelector('.kit-band-need [data-prj-act="budget-open"]'), null, 15000).catch(() => null);
+  if (await exists('.kit-band-need [data-prj-act="budget-open"]')) {
+    const fixId = await page.evaluate(() => document.querySelector('.kit-band-need [data-prj-act="budget-open"]').id);
+    await pressAt('.kit-band-need [data-prj-act="budget-open"]');
+    await until('the budget drawer from Now', () => (document.querySelector('#reader-root .reader-panel') || { getAttribute: () => '' }).getAttribute('aria-label') === 'Reading budget', null, 10000).catch(() => null);
+    await delay(300);
+    await esc(); await closedReader(); await delay(400);
+    const a = await active();
+    step('F5: Now → the band\'s "Open the reading budget" → the drawer → Esc: focus is back on that fix (never body)', !!fixId && a.id === fixId && !a.body, JSON.stringify({ fixId, a }));
+  } else step('F5: the over-the-window item is in the band on Now', false);
   await tab('kit');
   await until('the measurement', () => /Over the window by ≈/.test(document.querySelector('.prj-page').textContent), null, 15000).catch(() => null);
   step('M1: Simple says "Over the window by …" as a needs-you item when the start does not fit', await page.evaluate(() =>
@@ -735,11 +788,14 @@ try {
       await until('the file reader', () => /exhibit-site/.test((document.querySelector('#reader-root') || {}).textContent || '') && !document.querySelector('#reader-root .kit-drawer-panel'), null, 10000).catch(() => null);
       await delay(500);
       step('Show the file opens the instruction file in the reader', await page.evaluate(() => /exhibit-site/.test((document.querySelector('#reader-root') || {}).textContent || '') && !document.querySelector('#reader-root .kit-drawer-panel')));
-      await esc(); await closedReader(); await delay(500);
-      step('…closing it, focus is not on body', !(await active()).body, JSON.stringify(await active()));
-      await pressAt(agSel, '.kit-row-chev');
-      await until('the harness drawer again', () => !!document.querySelector('#reader-root .kit-drawer-panel .kit-cl'), null, 10000);
-      await delay(400);
+      await esc();
+      await until('the drawer back', () => !!document.querySelector('#reader-root .kit-drawer-panel .kit-cl'), null, 8000).catch(() => null);
+      await delay(500);
+      // m11 (audit 2026-12-01): a reader opened from a drawer brings the
+      // drawer back when it closes, focus on the press that opened it.
+      step('m11: closing the file brings the harness drawer BACK, focus on "Show the file" inside it (never body)', await page.evaluate(() => {
+        const a = document.activeElement; return !!document.querySelector('#reader-root .kit-drawer-panel .kit-cl') && !!a && a.getAttribute('data-setup-act') === 'file-open'
+          && document.getElementById('reader-root').contains(a); }), JSON.stringify(await active()));
     }
     // "Open this project in ‹harness›": the folder sheet.
     if (await exists('#reader-root [data-setup-act="open-in-agent"]')) {
@@ -768,8 +824,12 @@ try {
         await page.evaluate(async (p) => fetch('/api/setup/projects/early-computing/exhibit-site/repo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) }), repo);
       } else step('M5: the sheet offers "Use the other one" for the second copy', false);
     } else step('"Open this project in ‹harness›" is in the harness drawer', false);
+    await esc();
+    await until('the drawer back after the sheet', () => !!document.querySelector('#reader-root .kit-drawer-panel'), null, 8000).catch(() => null);
+    await delay(500);
+    step('closing the sheet brings the drawer back, focus inside it (never body)', !(await active()).body && (await active()).inReader, JSON.stringify(await active()));
     await esc(); await closedReader(); await delay(600);
-    step('closing it, focus is not on body', !(await active()).body, JSON.stringify(await active()));
+    step('…and closing the drawer, focus is not on body', !(await active()).body, JSON.stringify(await active()));
     // Leave the page as the next section expects it: on Now (its kept paint
     // needs no setup check, so the remembered scroll is measured on it).
     await tab('now');

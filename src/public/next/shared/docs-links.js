@@ -153,7 +153,7 @@ export const DOCS_LINKS = {
   // old ones said Foundations, working state and "Step ④". The same retitle
   // moved `memory.foundations` above to the new Documents heading.
   'context.page': { file: 'user-guide.md', anchor: 'project-context--what-the-screen-shows' },
-  'context.overview': { file: 'user-guide.md', anchor: 'the-freshness-dot-one-scale-everywhere' },
+  'context.overview': { file: 'user-guide.md', anchor: 'the-picture-at-a-glance' },
   'context.documents': { file: 'user-guide.md', anchor: 'documents--the-files-that-travel-with-a-project' },
   'context.memory': { file: 'user-guide.md', anchor: 'memory--the-brief-handoffs-and-the-journal' },
   'context.knowledge': { file: 'user-guide.md', anchor: 'the-three-layers-and-the-one-rule-that-separates-them' },

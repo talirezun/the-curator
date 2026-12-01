@@ -1647,7 +1647,7 @@ context**, from v3.62.0 to v4.2.x — same screen, same files on disk, same MCP 
 the page is headed **Your agents' brain / Projects**. Pick a project in the sidebar and the page
 shows **one project**, in **five bands**, the same five in Simple and in Pro:
 
-![The Projects page in release 6.1, on the synthetic demo workspace, light theme. Header: "Your agents' brain / Projects", the project exhibit-site with its info mark, the sentence "The next agent harness resumes from Claude Code's note, 1 hr ago, on this Mac. 2 agent harnesses need a step from you." and the button "Connect an agent harness". Below it the relay: one line for This Mac with the week's saves (CC for Claude Code, AG for Antigravity), the latest save ringed, a dashed "next" node, and one save marked "saved as main" off the line; beside it "Who resumes from it · this Mac" with Claude Code and Antigravity, each Needs you. Then the amber Needs you band with two rows, each with its reason and one fix — "Copy agent instructions" is the filled button. Then the tabs Now, Agent harnesses (with an amber count of 2) and Starting kit, and the latest note in two columns: Where things stand, and Next steps with Open questions, with "2 more parts" folded under it.](images/curator-projects-page.png)
+![The Projects page in release 6.1, on the synthetic demo workspace, light theme. Header: "Your agents' brain / Projects", the project exhibit-site with its info mark, the sentence "The newest note is Claude Code's, 8 min ago, on this Mac. No agent harness on this Mac is ready to resume from it yet: 2 need a step from you." and the outlined button "Connect an agent harness". Below it the relay: one line for This Mac with the week's saves (CC for Claude Code, AG for Antigravity), the latest save ringed and labelled "latest · 8 min ago", a dashed "next" node marked "next session", and, on its own row under the line, one Antigravity save with an amber diamond and the note "saved as main"; beside it "Who resumes from it · this Mac" with Claude Code and Antigravity, each Needs you. Then the amber Needs you band with two rows, each with its reason and one fix: Antigravity's last save went under "main", with the filled button "Copy agent instructions", and "This project's folder is not set on this Mac.", with "Set the folder…". Then the tabs Now, Agent harnesses (with an amber count of 2) and Starting kit, and the latest note in two columns: Where things stand, and Next steps with Open questions, with "2 more parts" folded under it. In the sidebar, "+ New project" is an outlined button](images/curator-projects-page.png)
 
 *The Projects page in 6.1, Simple, on the synthetic demo workspace. The diagram and tables below describe each band.*
 
@@ -1665,10 +1665,10 @@ flowchart TB
 
 | Band | What it holds |
 |---|---|
-| **① Header** | *Your agents' brain / Projects*, the project's name and **ⓘ** (what a project is, with a link to this section), and **one sentence** composed from what is really on disk — whom the next agent harness resumes from, and who needs a step: *"The next agent harness resumes from Claude Code's note, 8 min ago, on this Mac. Antigravity needs one step from you."* On a new project: *"No agent harness has saved here yet. Connect one to start."* |
+| **① Header** | *Your agents' brain / Projects*, the project's name and **ⓘ** (what a project is, with a link to this section), and **one sentence** composed from what is really on disk and from the same rows as *Who resumes from it* — which agent harnesses on this computer resume from the newest note, and who needs a step: *"Claude Code and Codex resume from Claude Code's note, 8 min ago, on this Mac. Antigravity won't until one step from you."* When none is ready here: *"The newest note is Claude Code's, 1 hr ago, on this Mac. No agent harness on this Mac is ready to resume from it yet: 2 need a step from you."* Before the check has answered, only the newest note. On a new project: *"No agent harness has saved here yet. Connect one to start."* **Resumes** means one thing everywhere: an agent harness on a computer where all four checks hold. A note never "resumes" — it is *the newest note* |
 | **Connect an agent harness** | Opens the [connect flow](#connect-an-agent--one-flow) in a drawer. It is the page's one primary button **only when nothing needs you**; otherwise it steps down and the first fix in the needs-you band is the primary |
 | **"···"** | **Copy agent instructions** (the block for the file your agent harness reads, [§13b](#making-sure-your-agent-actually-does-it)) and **Check again** |
-| **② At a glance** | **One picture** for the open tab ([below](#the-picture-at-a-glance)). With Pro on, up to three figures beside it |
+| **② At a glance** | **One picture** for the open tab ([below](#the-picture-at-a-glance)). With Pro on, up to three figures (on a row of their own under a picture that has a list beside it) |
 | **③ Needs you** | One row per problem, on every tab, in both layouts: **the reason first, then exactly one fix**. Drawn only while something needs you ([below](#the-needs-you-band)) |
 | **④ Tabs** | **Now · Agent harnesses · Starting kit**, the same three in Simple and in Pro. Each tab is a few sections of rows; a row's **›** opens its [drawer](#the-drawer--one-reader-on-the-right) |
 | **⑤ Record** | Last, **folded**: Now's journal, or Agent harnesses' computers. It stays open or closed as you left it, even while the page repaints |
@@ -1685,16 +1685,17 @@ flowchart TB
 | **Starting kit** | **The stack bar** — what every agent harness gets at the start, part by part, against the window set on this computer | — | At the start · Documents |
 | *Before the first save* | **Three steps, then your agent harness remembers** — a rail of three steps | Who resumes from it, once a harness is listed | as for Now |
 
-**The relay** answers *"whom will the next session resume from?"*:
+**The relay** answers *"which note will the next session open, and where did each save happen?"*:
 
 | On the relay | Means |
 |---|---|
 | A line | One **computer**; this one first (*This Mac*), each other one by its name |
 | A circle with letters | One **save**; the letters name the agent harness (**CC** Claude Code, **AG** Antigravity, **CX** Codex, **CU** Cursor, **OC** opencode…) |
-| The dashed node at the end | **next session** — it resumes from the **newest** note, whichever line it is on |
-| An amber ◆ off the line, *saved as "main"* | A save **under another name** (another harness's name, or `main`) — shown only while it is still that harness's **newest** save, and **never** for the newest save of all (the next harness resumes from that one whatever its name; the needs-you band says it went under another name). Once the harness saves under its own name again, the old save sits on the line like any other |
-| *At least …* | A journal was read only from its newest part, so the count is a **floor** |
-| *The relay · the newest save* | No save in the last 7 days: the newest one alone |
+| The dashed node at the end | **next session** — it opens the **newest** note, whichever line it is on |
+| An amber ◆ on its own row **under** the line, *saved as "main"* | A save **under another name** (another harness's name, or `main`) — shown only while it is still that harness's **newest** save, and **never** for the newest save of all (the next session opens that one whatever its name; the needs-you band says it went under another name). It is drawn under its computer's line, so it never hides under — or covers — a save on the line, however close in time. Once the harness saves under its own name again, the old save sits on the line like any other |
+| *At least …* | A journal was read only from its newest part and that part did not reach back over the whole week, so the count is a **floor** — said under the picture |
+| *The relay · the newest save* | No save in the last 7 days: the newest one alone, marked with its date and *now* |
+| A wide relay on a narrow screen | It scrolls inside its box and **opens at its newest end** (the latest save and the *next* node) |
 
 **Who resumes from it** says, for each agent harness, one word for THIS computer: **Resumes**,
 **Needs you**, **Not connected**, **Not set up**, **Checking…**, **Unknown** or **Failed**.
@@ -1708,9 +1709,11 @@ flowchart TB
 | **Knows this project** (the instruction file) | Read from the project's folder | **done** only if a save there went under the harness's own name |
 | **Saved here** — *the proof* | Its own save from this computer | its own save there; a save under another name **needs you** |
 
-A cell reads **Resumes** (a save, and nothing off), **Needs you**, **Not connected**, **Not set up**,
-**Not yet** or **Unknown**; a computer the harness never saved from shows **—**. The Curator reads
-setup on this computer only, so another computer's cell never claims more than a save there proves.
+On this computer a cell reads **Resumes** (all four checks hold), **Needs you**, **Not connected**,
+**Not set up** or **Not yet**. Another computer's cell reads **Saved ‹age›** — what its last save
+there proves, in the past tense — **Needs you** (a save there under another name) or **Unknown**;
+never *Resumes*. A computer the harness never saved from shows **—**. The Curator reads setup on
+this computer only, so another computer's cell never claims more than a save there proves.
 
 <a id="the-needs-you-band"></a>
 
@@ -1721,7 +1724,8 @@ Every warning keeps its words; only where its button sits changed.
 
 | A row appears when | Its fix |
 |---|---|
-| An agent harness's setup has a line to fix (a missing connection, an old skill, an instruction file without the block…) | That line's own button; a line with none gets **Open its steps…** (the harness's drawer) |
+| An agent harness's setup has a line to fix on **this** computer (a missing connection, an old skill, an instruction file without the block…) | That line's own button; a line with none gets **Open its steps** (the harness's drawer) |
+| **This project's folder is not set on this computer** and an agent harness is waiting on it | ONE row for the project (never one per harness): **Use ‹folder›** when one was found, else **Set the folder…** |
 | Another copy of this project is on this computer | **Use the other one** |
 | An agent harness is set up here and **only its first save is left** | That step's button (for example **Copy the first message**) |
 | The **Always read** documents are over their budget | **Choose documents** |
@@ -1729,7 +1733,10 @@ Every warning keeps its words; only where its button sits changed.
 | A warning on Now asks you to press something | Its button |
 
 A warning that asks for nothing stays a plain notice on its tab — never amber. Amber means
-*needs you*, and only that.
+*needs you*, and only that. A save **another computer** made under another name is that
+computer's matter: a plain notice on the Agent harnesses tab and in the harness's drawer, never
+a needs-you row here. A row's detail never repeats its reason. A drawer opened from a row's fix
+hands focus back to that fix when it closes, on whichever tab you pressed it.
 
 #### The tabs
 
@@ -1777,12 +1784,15 @@ page or a note, holding a drawer instead.
 | **Footer** | A destructive button on the left, when there is one, and **Close** on the right |
 
 Focus moves to the drawer's title when it opens and **Tab stays inside** it. **Esc**, **✕** or
-**Close** shuts it, and focus returns to the row or button that opened it. A drawer that is open
-while the page re-checks follows the new reading in place.
+**Close** shuts it, and focus returns to the row or button that opened it — a fix pressed in the
+needs-you band on any tab gets focus back. A file or a sheet opened **from** a drawer (**Show the
+file**, **Open this project in ‹harness›**) takes its place; closing it brings the drawer back,
+focus on the button that opened it. A drawer that is open while the page re-checks follows the
+new reading in place.
 
 | Drawer | Opens from | Holds |
 |---|---|---|
-| **An agent harness** | Its row's **›**, or **Open its steps…** | The checklist on this computer — Connected · Knows how to use The Curator · Knows this project · Has saved from this computer (the proof) — each line with where it lives, how it travels and one action; **Open this project in ‹harness› ›**; **On your other computers** (what a save there proves); with Pro on, its facts; **Every step, in full**, folded. Footer: **Remove from this computer's list** for a harness you added |
+| **An agent harness** | Its row's **›**, or **Open its steps** | The checklist on this computer — Connected · Knows how to use The Curator · Knows this project · Has saved from this computer (the proof) — each line with where it lives, how it travels and one action; **Open this project in ‹harness› ›**; **On your other computers** (what a save there proves); with Pro on, its facts; **Every step, in full**, folded. Footer: **Remove from this computer's list** for a harness you added |
 | **Connect an agent harness** | The header's button, **Set it up for me…** | [The connect flow](#connect-an-agent--one-flow) |
 | **This project's instructions** | Its row's **›** | Each instruction file with its state; **Change folder** (or **Set the folder**) |
 | **Reading budget** | Starting kit › **Reading budget ›**, or **Open the reading budget** | The Window, Reading budget and harness-share pickers, the meter, a table of every layer, and **What an agent harness receives, in full** |
@@ -1886,7 +1896,7 @@ The words on disk and in the MCP tools did not change (`read-first`, `on-request
 3. **Read the Reading budget row.** Say your window is 1M tokens (Claude in Claude Code). The Curator's part —
    brief ≈1.2k, handoff ≈2.1k, journal ≈0.4k, index ≈0.3k, two always-read documents ≈12k — is a
    session start of **≈16k tokens, about 1.6% of the window**, and the Starting kit says *"The
-   starting kit uses 2% of your agent's memory — plenty of room left"*. Aim for **well under
+   starting kit uses 2% of the agent harness's window — plenty of room left"*. Aim for **well under
    10–15%**. If it is higher, mark fewer documents Always read or choose a smaller budget.
 
 ### Session start and the context window
@@ -1901,7 +1911,7 @@ drawer, in both layouts — Pro's **Budget** tab is retired.)*
 start (brief, note, journal, documents…) and, when you set it, the agent harness's own share,
 against the window set on this computer. The **Reading budget** row says the meter's own figure:
 
-> **The starting kit uses 3% of your agent's memory**
+> **The starting kit uses 3% of the agent harness's window**
 
 with the **Reading budget** picker under the rows (the same setting the drawer changes). A setting
 that is not at its default — a reading budget, a window, the agent harness's own share — is stated
@@ -2082,10 +2092,10 @@ stack bar:
 
 | Row | Its line | Its button |
 |---|---|---|
-| **Brief** | *"Your standing instructions for every agent · 3,038 words"*, or *"Not written yet — your standing instructions for every agent."* | **Edit** — the brief editor ([Editing the standing brief](#editing-the-standing-brief)) |
-| **Documents** | *"9 documents · 2 always read, 7 when needed"* (and *N hidden* when there are any), or *"No documents yet — add the ones every agent should know."* Press the row to open the list | **Add** — the add doors below |
+| **Brief** | *"Your standing instructions for every agent harness · 3,038 words"*, or *"Not written yet — your standing instructions for every agent harness."* | **Edit** — the brief editor ([Editing the standing brief](#editing-the-standing-brief)) |
+| **Documents** | *"9 documents · 2 always read, 7 when needed"* (and *N hidden* when there are any), or *"No documents yet — add the ones every agent harness should know."* Press the row to open the list | **Add** — the add doors below |
 | **Knowledge** | The domains this project draws on, with their identity dots and pages | **Add a domain** — [Knowledge](#knowledge--which-domains-a-project-draws-on) |
-| **Reading budget** | *"The starting kit uses 3% of your agent's memory"*, and any setting not at its default | **›** — the [Reading budget drawer](#session-start-and-the-context-window) |
+| **Reading budget** | *"The starting kit uses 3% of the agent harness's window"*, and any setting not at its default | **›** — the [Reading budget drawer](#session-start-and-the-context-window) |
 
 A read-only Shared Brain mirror shows the rows without their buttons. **Pressing the Documents
 row opens the documents as a table, in both layouts** — **Document · Source · At start · Tokens ·
@@ -6347,7 +6357,7 @@ setup checks hold and you give the agent a task.
 | Part | What it holds |
 |---|---|
 | **The readiness grid** *(the picture at the top)* | One row per agent harness, one column per computer, the four checks per cell. This computer is read from its files; another computer shows only what a save from there proves ([the grid's rules](#the-picture-at-a-glance)) |
-| **The needs-you band** | Every harness that needs you, as one row: the reason first, then its one fix (*Set it up for me*, *Get the skills*, *Copy the first message*, **Open its steps…**…). **A fix appears once** — on this band, not again on the harness's row |
+| **The needs-you band** | Every harness that needs you, as one row: the reason first, then its one fix (*Set it up for me*, *Get the skills*, *Copy the first message*, **Open its steps**…). **A fix appears once** — on this band, not again on the harness's row |
 | **The toolbar** | When this computer was last checked and **Check again**; with Pro on, **Rows / Table** and **+ Add an agent harness** |
 | **One row per agent harness** | Its **reason first**, then where it saved (*this Mac · saved 8 min ago · travel-air · saved 2 months ago*); **one marker** — Resumes · Needs you · Not connected · Not set up…; at most **one button** — **Set it up for me…** for a harness not connected here; **›** opens its drawer |
 | **This project's instructions** | A row: the instruction files, *carried by the project's git*, and **Copy the instructions**; **›** opens the instructions drawer (each file with its state; **Change folder** or **Set the folder**) |
@@ -6387,7 +6397,7 @@ project at once and checks again behind it.
 
 ### The agent harness's drawer — the checklist
 
-A row's **›** (or **Open its steps…** in the needs-you band) opens the harness in the
+A row's **›** (or **Open its steps** in the needs-you band) opens the harness in the
 [drawer](#the-drawer--one-reader-on-the-right) on the right — kicker *agent harness*, its name and
 **ⓘ**, its marker and reason:
 

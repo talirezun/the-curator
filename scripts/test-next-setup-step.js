@@ -506,7 +506,9 @@ section('§13 the explainer');
   // RETIRED BY NAME (release 6.1): 'the overview explainer is History\'s now
   // (phase 2): no six readings, no step jumps' — History is Now's Record band;
   // context.overview is the RELAY's ⓘ. Re-pointed:
-  ok(ov.title === 'The relay' && /resumes from the newest note/.test(ov.lead) && /off the line/.test(JSON.stringify(ov.points)) && !/jump to its step|Six readings/.test(JSON.stringify(ov)), 'the overview explainer is the relay\'s now (6.1): the newest note, a save off the line; no six readings, no step jumps');
+  // Re-pointed (6.1 fix round, S2): a note never "resumes" — the lead says
+  // the next session OPENS the newest note ('resumes' is a harness's state).
+  ok(ov.title === 'The relay' && /opens the newest note/.test(ov.lead) && !/resumes/.test(ov.lead) && /off the line/.test(JSON.stringify(ov.points)) && !/jump to its step|Six readings/.test(JSON.stringify(ov)), 'the overview explainer is the relay\'s now (6.1): the newest note, a save off the line; no six readings, no step jumps');
 }
 
 

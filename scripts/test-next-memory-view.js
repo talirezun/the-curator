@@ -13762,7 +13762,7 @@ const PROJECTS_61_LIFTED = 'release 6.1: LIFTED from this file and EXECUTED in s
 for (const n of ['prjSplitNotices', 'prjKitNeeds', 'harnessDrawer', 'instructionsDrawer']) NOT_EXECUTED[n] = PROJECTS_61_LIFTED;
 const PROJECTS_61_GLUE = 'release 6.1 glue: gathers state into views/projects/model.js / page.js (relayModel, gridModel, needsItems, renderProjectsPage — EXECUTED in test-projects-page.js and test-page-language.js §11) or opens/repaints a drawer through the shell\'s reader; driven in a real browser by e2e-projects.mjs';
 for (const n of ['prjCapture', 'prjIsHere', 'prjFigures', 'prjNowRecord', 'prjAgentsRecord', 'prjNeeds', 'prjKitFigure', 'prjKitStack', 'prjGlance',
-  'budgetDrawer', 'showPrjDrawer', 'refreshPrjDrawer']) NOT_EXECUTED[n] = PROJECTS_61_GLUE;
+  'budgetDrawer', 'showPrjDrawer', 'refreshPrjDrawer', 'prjDrawerBack']) NOT_EXECUTED[n] = PROJECTS_61_GLUE;
 const CONNECT_FLOW = 'phase 2, the one connect flow (D8) in the reader: connectFlowHtml is EXECUTED in test-projects-page.js; the install calls are views/mcp-install.js\'s (test-next-mcp-install.js); the flow is driven in a real browser by e2e-projects.mjs';
 for (const n of ['openConnectFlow', 'connectModel', 'plainOf', 'paintConnect', 'connectChoose', 'connectStatus', 'connectPlan', 'connectApply', 'connectCopy', 'connectAdd']) NOT_EXECUTED[n] = CONNECT_FLOW;
 // v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,

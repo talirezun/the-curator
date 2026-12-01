@@ -304,7 +304,8 @@ section('§7 Pro — "Per harness" retired; ONE table over all computers; a comp
   // Rows / Table; the Table is ONE table over ALL computers.
   const html = P.agentsPanel(agentsModel(d, true, 'table'));
   ok(/data-kit-seg="rows"/.test(html) && /data-kit-seg="table"/.test(html) && !/data-kit-seg="all"|data-kit-seg="here"|All computers/.test(html) && !/Per harness/.test(words(html)), 'Pro\'s switch reads Rows / Table; no All computers / This Mac, no "Per harness"');
-  ok((html.match(/data-kit-row="/g) || []).length === rows.length && /travel-air/.test(words(html)) && /this Mac/.test(words(html)), 'the Table lists this Mac AND travel-air, each row naming its computer');
+  // (6.1 fix round, m4: the instructions row is drawn under the Table too — it is not a harness row.)
+  ok((html.match(/data-kit-row="(?!instructions")/g) || []).length === rows.length && /travel-air/.test(words(html)) && /this Mac/.test(words(html)), 'the Table lists this Mac AND travel-air, each row naming its computer');
   ok(/Reason/.test(words(html)) && />Connection<span class="kit-th-sub">this computer only</.test(html) && />Instructions<span class="kit-th-sub">project’s git</.test(html), 'a Reason column; the route under each check\'s name');
   const g = M.agentByComputer(d.tools[0], d, { machineWord: 'Mac' });
   ok(g.computers.join() === 'travel-air' && g.rows.find((r) => r.key === 'skills').others[0] === 'unknown' && g.rows.find((r) => r.key === 'instructions').travels === 'yes — git pull', 'Computers grid: per agent, this Mac beside travel-air, what travels');

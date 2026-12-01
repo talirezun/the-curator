@@ -112,7 +112,12 @@ export function glanceBand(o) {
           marker(it.kind, it.word !== undefined ? { word: it.word } : undefined) + '</li>';
       }).join('') + '</ul>' + (str(opts.aside.empty) && !items.length ? '<p class="kit-band-fig-sub">' + escapeHtml(opts.aside.empty) + '</p>' : '') + '</div>';
   }
-  return '<section class="kit-band-glance' + (aside ? ' kit-band-glance-aside' : '') + '" aria-label="At a glance"><div class="kit-band-cell kit-band-visual">' + eb + visual + '</div>' + aside + cells + '</section>';
+  // With an aside AND figures, the figures take their own row (F2, audit
+  // 2026-12-01): three figure cells beside a picture and its aside left the
+  // picture a third of the band, its newest end out of sight.
+  const split = !!aside && !!cells;
+  return '<section class="kit-band-glance' + (aside ? ' kit-band-glance-aside' : '') + (split ? ' kit-band-glance-split' : '') + '" aria-label="At a glance"><div class="kit-band-cell kit-band-visual">' + eb + visual + '</div>' + aside
+    + (split ? '<div class="kit-band-figrow">' + cells + '</div>' : cells) + '</section>';
 }
 
 export function needsBand(o) {

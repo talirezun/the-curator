@@ -265,7 +265,11 @@
 .prj-latest-col h1, .prj-latest-col h2, .prj-latest-col h3 { font: var(--weight-semibold) var(--text-md)/var(--leading-snug) var(--font-sans); color: var(--text); margin: 0 0 var(--space-4); }
 .prj-latest-wait { padding: var(--space-2) 0; }
 .prj-latest-foot { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-10) var(--space-6); border-top: 1px solid var(--border-subtle); }
-.prj-latest-facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin: 0; font: var(--weight-regular) var(--text-sm)/1.3 var(--font-mono); color: var(--text-3); }
+.prj-latest-facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin: 0; min-width: 0; font: var(--weight-regular) var(--text-sm)/1.3 var(--font-mono); color: var(--text-3); overflow-wrap: anywhere; }
+/* m11 (audit 2026-12-01): at 375 px "Delete the notes saved as “…”" was cut
+   by its card; it wraps inside it instead. */
+.prj-latest-facts > button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; height: auto; }
+.prj-relay-floor { margin: var(--space-3) 0 0; }
 .prj-latest-part + .prj-latest-part { margin-top: var(--space-6); }
 /* The drawer's own small parts. */
 .prj-drawer-links { display: flex; flex-wrap: wrap; gap: var(--space-6); }

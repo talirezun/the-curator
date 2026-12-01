@@ -398,7 +398,7 @@ import { isPro, onProChange, setPro } from '../shared/pro.js';
 import {
   TAB_ITEMS, RETIRED_TABS, renderProjectsPage as renderProjectsPageHtml, loadingPanel, nowPanel, agentsPanel, kitPanel,
   historyPanel, budgetPanel, documentsTable, connectFlowHtml, CONNECT_LABEL,
-  relayGlance, gridGlance, kitGlance, stepsGlance, recordBody, harnessDrawerBody, instructionsCardHtml,
+  relayGlance, gridGlance, kitGlance, stepsGlance, recordBody, harnessDrawerBody, instructionsCardHtml, relayWidthFor, needsFixId,
 } from './projects/page.js';
 import {
   statusSentence, newestScope, harnessRows, thisComputerNames, nowNotices, earlierNotes,
@@ -3894,6 +3894,10 @@ function renderSidebar(token) {
       label: '+ New project',
       id: 'mem-new-project',
       className: 'mem-new-project',
+      // F7 (audit 2026-12-01, P6-V8): ONE primary per view — on Projects the
+      // needs-you fix (or "Connect an agent harness") wins it, so the
+      // sidebar's create door is drawn as an outline (the mockup's).
+      kind: 'secondary',
     },
     secondary: {
       label: 'Check again',
@@ -4241,7 +4245,10 @@ function prjAgentsModel() {
   const pro = isPro();
   const word = thisMachine();
   const rest = [];
-  if (data) needsItems(data, { pro, machineWord: word, rest });
+  const items = data ? needsItems(data, { pro, machineWord: word, rest }) : [];
+  // S3: the folder not set is ONE needs-you item (its fix there); the tab's
+  // optional folder prompt is not said a second time (a fix appears once).
+  const folderNeed = items.some((x) => x && x.id === 'folder');
   const conn = connectionNotice(prjCapture());
   const m = {
     pro,
@@ -4260,7 +4267,7 @@ function prjAgentsModel() {
     checkedWords: data && data.checkedAt ? ageWordsFor(data.checkedAt, Date.now(), 'checked') : '',
     pickerHtml: data ? renderListboxHtml(setupToolPickerCfg(data, state.setupAdding === true)) : '',
     customHtml: data ? customField({ customOpen: state.setupCustomOpen, customDraft: state.setupCustomDraft, customError: state.setupCustomError }) : '',
-    repoHtml: data ? (((n) => (n ? notice({ ...n, tone: n.tone === 'attention' ? 'info' : n.tone }) : ''))(repoNotice(data, repoCandidatesOf(data), repoCheckedFiles(data), word))
+    repoHtml: data ? (((n) => (n ? notice({ ...n, tone: n.tone === 'attention' ? 'info' : n.tone }) : ''))(folderNeed ? null : repoNotice(data, repoCandidatesOf(data), repoCheckedFiles(data), word))
       + ((state.setupRepoForceOpen || state.setupEditRepo) ? simpleRepo({ ...data, repo: data.repo || { path: '' } }, {
         forceRepoOpen: state.setupRepoForceOpen, editRepo: state.setupEditRepo, repoDraft: state.setupRepoDraft,
         repoError: state.setupRepoError, pickUnavailable: state.setupPickUnavailable,
@@ -4382,7 +4389,7 @@ function prjKitModel(read) {
     brief: { meta: briefMeta({ present: !!b, words: b ? briefStats(b.text || '').words : 0 }) },
     documents: { meta: documentsMeta(facts) },
     knowledge: {
-      meta: domains.join(', ') + (known ? ' · ' + fmtPages(pages) + ' an agent can search' : ''),
+      meta: domains.join(', ') + (known ? ' · ' + fmtPages(pages) + ' an agent harness can search' : ''),
       dot: state.domainIdentity && domains[0] ? domainIdentityClass(state.domainIdentity, domains[0]) : '',
     },
     // The reading budget row: the meter's own words (audit M1's arithmetic),
@@ -4547,7 +4554,10 @@ function prjKitStack() {
   const data = ss && ss.data;
   const g = data && data.meter ? bucketModel(meterModel(data)) : null;
   if (!g) return null;
-  const tones = ['brain', 'neutral', 'concept', 'entity', 'summary'];
+  // m7 (audit 2026-12-01): a layer is not a page type — the type triad's
+  // inks (concept, entity, summary) are kept for page types, and none of the
+  // layers may come out amber beside the needs-you band. Brain, then neutral.
+  const tones = ['brain', 'neutral'];
   const parts = g.layers.filter((l) => l.tokens > 0).map((l, i) => ({ label: l.label, value: l.tokens, tone: tones[i % tones.length] }));
   if (g.harness > 0) parts.push({ label: 'The agent harness’s own share (your estimate)', value: g.harness, tone: 'off' });
   if (!parts.length) return null;
@@ -4573,7 +4583,11 @@ function prjGlance(read, tab) {
   const scopes = (read && read.scopes) || [];
   const cap = prjCapture();
   const r = cap ? relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word }) : null;
-  if (r) return relayGlance({ pro, relay: r, who, machineWord: word, figures: prjFigures(read, 'now') });
+  // F2: drawn to fit a phone; wider than its cell, it opens at its newest end.
+  const width = relayWidthFor(typeof window !== 'undefined' ? window.innerWidth : NaN);
+  // m9: the aside never says "Checking…" after the check failed.
+  const whoEmpty = s && s.error && !data ? 'Could not check this ' + word + '.' : undefined;
+  if (r) return relayGlance({ pro, relay: r, who, whoEmpty, width, machineWord: word, figures: prjFigures(read, 'now') });
   if (!scopes.length) {
     return stepsGlance({ pro, steps: connectChecklist({ harnessRows: prjHarnessRows(), setup: data }), who, machineWord: word, figures: prjFigures(read, 'now') });
   }
@@ -4586,7 +4600,10 @@ function prjGlance(read, tab) {
     const one = relayModel({ since: at, windowDays: 7, partial: true, saves: [{ at, scope: newest.scope, machine: newest.machine,
       tool: null, label: newest.harnessLabel || newest.harness || 'An agent harness', wrongScope: false }] },
     { machineName: prjMachineName, isHere: prjIsHere, machineWord: word });
-    if (one) return relayGlance({ pro, relay: { ...one, label: 'The relay · reading the saves…' }, who, machineWord: word, figures: prjFigures(read, 'now') });
+    // m9: "reading the saves…" only while the read is in flight; after a
+    // failed read the picture says what it is — the newest save alone.
+    const failed = !!(state.capture && state.capture.error && state.capture.domain === state.activeDomain && state.capture.project === state.activeProject);
+    if (one) return relayGlance({ pro, relay: { ...one, label: failed ? 'The relay · the newest save (the others could not be read)' : 'The relay · reading the saves…' }, who, whoEmpty, width, machineWord: word, figures: prjFigures(read, 'now') });
   }
   return stepsGlance({ pro, steps: connectChecklist({ harnessRows: prjHarnessRows(), setup: data }), who, machineWord: word, figures: prjFigures(read, 'now') });
 }
@@ -4610,9 +4627,13 @@ function renderProjectsPage() {
   const rows = prjHarnessRows();
   let needs = [];
   let glance = '';
+  let glanceError = false;
   if (read) {
-    needs = prjNeeds(read);
-    glance = prjGlance(read, tab);
+    // m2 (audit 2026-12-01): one band that cannot be drawn never replaces
+    // the whole page with the mount-error card — page.js draws a neutral
+    // line in its place.
+    try { needs = prjNeeds(read); } catch (err) { needs = []; console.warn('[projects] the needs-you list could not be drawn', err); }
+    try { glance = prjGlance(read, tab); } catch (err) { glance = ''; glanceError = true; console.warn('[projects] the glance could not be drawn', err); }
   }
   const record = !read ? null : tab === 'agents' ? prjAgentsRecord() : tab === 'now' ? prjNowRecord(read) : null;
   const domain = String(state.activeDomain || '');
@@ -4624,12 +4645,18 @@ function renderProjectsPage() {
     sentence: read ? prjSentence(read) : '',
     menuHtml: renderListboxHtml(prjMoreCfg()),
     glanceHtml: glance,
+    glanceError,
     needs,
     counts: {
       harnesses: rows ? rows.length : undefined,
       harnessNeeds: rows ? rows.filter((r) => r.kind === 'needs-you').length : undefined,
     },
-    panelHtml: renderCopyOutcome() + prjPanelHtml(tab, read),
+    panelHtml: renderCopyOutcome() + (() => {
+      try { return prjPanelHtml(tab, read); } catch (err) {
+        console.warn('[projects] the tab could not be drawn', err);
+        return notice({ tone: 'error', title: 'Could not draw this tab.', line: String((err && err.message) || err || '') });
+      }
+    })(),
     record,
     quietPath: domain && project ? domain + '/state/' + (project === domain ? '' : project + '/') + ' · plain markdown in your knowledge folder' : '',
   });
@@ -4710,14 +4737,32 @@ function budgetDrawer() {
   });
 }
 
+/** Where a page drawer hands focus back (F5): the press that opened it. */
+function prjDrawerBack(which, own) {
+  if (which && typeof which.back === 'string' && which.back) return which.back;
+  if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return own || null;
+  if (own && document.getElementById(own)) return own;
+  const a = document.activeElement;
+  const root = document.getElementById('view-root');
+  if (a && a.id && root && root.contains(a)) return a.id;
+  return own || null;
+}
+
 /** Open (or repaint) a page drawer and bind its controls. */
 function showPrjDrawer(which, token) {
-  const content = which.kind === 'harness' ? harnessDrawer(which.key)
+  let content = which.kind === 'harness' ? harnessDrawer(which.key)
     : which.kind === 'instructions' ? instructionsDrawer()
       : which.kind === 'budget' ? budgetDrawer() : null;
   if (!content) return;
+  // F5 (audit 2026-12-01): focus goes back to the control that was PRESSED.
+  // A drawer opened from the needs-you band (on any tab) names that fix
+  // (`which.back`, its stable id); otherwise its own row, when that row is on
+  // the page — else the control that has focus now (the press), never a row
+  // that exists only on another tab.
+  const back = prjDrawerBack(which, content.returnFocusTo);
+  if (back) content = { ...content, returnFocusTo: back };
   const epoch = openReader(content, token);
-  prjDrawerOpen = { kind: which.kind, key: which.key, epoch, lastBody: content.bodyHtml };
+  prjDrawerOpen = { kind: which.kind, key: which.key, back: back || null, epoch, lastBody: content.bodyHtml };
   if (which.kind === 'harness') setupReader = { kind: 'tool', key: which.key, epoch };
   const root = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('reader-root') : null;
   if (!root) return;
@@ -10706,14 +10751,14 @@ async function setupCopy(text, title, line) {
  * views/setup-step.js `toolReaderContent`; its buttons are step 5's own
  * `data-setup-act` controls, bound here on the reader's live root.
  */
-function openSetupToolReader(toolId, token, step = null, focusIn = false) {
+function openSetupToolReader(toolId, token, step = null, focusIn = false, back = null) {
   // Release 6.1: a harness opens in its DRAWER (shared/drawer.js): the v4.9.0
   // checklist, then "Every step, in full" (toolReaderContent, folded) — a
   // press that names a step opens that fold at it.
   if (step) state.prjDrawerSteps = true;
   const s = setupFor();
   if (!(s && s.data && (s.data.tools || []).some((x) => x && x.id === toolId))) return;
-  showPrjDrawer({ kind: 'harness', key: toolId }, token);
+  showPrjDrawer({ kind: 'harness', key: toolId, back }, token);
   // "Continue setup" / "Show the fix" open the reader AT their step.
   if (step && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
     const el = document.getElementById('mem-setup-gstep-' + step);
@@ -10756,18 +10801,35 @@ function showSetupReader(which, content, token) {
   if (content && content.returnFocusTo && typeof document !== 'undefined' && typeof document.getElementById === 'function'
     && !document.getElementById(content.returnFocusTo)) content = { ...content, returnFocusTo: undefined };
   let back = null;
-  if (content && !content.returnFocusTo && prjDrawerOpen && isCurrentReader(prjDrawerOpen.epoch)) {
-    back = prjDrawerOpen.kind === 'harness' ? 'mem-setup-tool-' + prjDrawerOpen.key
+  if (content && prjDrawerOpen && isCurrentReader(prjDrawerOpen.epoch)) {
+    back = content.returnFocusTo || prjDrawerOpen.back || (prjDrawerOpen.kind === 'harness' ? 'mem-setup-tool-' + prjDrawerOpen.key
       : prjDrawerOpen.kind === 'instructions' ? 'prj-agents-instructions'
-        : prjDrawerOpen.kind === 'budget' ? 'prj-kit-budget' : null;
-  } else if (content && !content.returnFocusTo && setupReader && setupReader.back && setupReader.kind === which.kind
+        : prjDrawerOpen.kind === 'budget' ? 'prj-kit-budget' : null);
+    // m11 (audit 2026-12-01): a reader opened FROM a drawer (Show the file,
+    // Open this project in…) replaces it; closing that reader brings the
+    // drawer BACK, focus on the control that opened the reader — the user is
+    // where they were, not dropped on the page.
+    const drawer = { kind: prjDrawerOpen.kind, key: prjDrawerOpen.key, back: prjDrawerOpen.back || null };
+    const a = typeof document !== 'undefined' ? document.activeElement : null;
+    const key = a && a.getAttribute ? (a.id ? '#' + a.id : a.getAttribute('data-setup-act') ? '[data-setup-act="' + a.getAttribute('data-setup-act') + '"]' : null) : null;
+    content = { ...content, afterDismiss: () => {
+      showPrjDrawer(drawer, token);
+      const root = typeof document !== 'undefined' ? document.getElementById('reader-root') : null;
+      let el = null;
+      try { el = key && root ? root.querySelector(key) : null; } catch { el = null; }
+      if (!el && root) el = root.querySelector('#kit-drawer-title');
+      if (el && typeof el.focus === 'function') { try { el.focus({ preventScroll: true }); } catch { el.focus(); } }
+      return !!el;
+    } };
+  } else if (content && setupReader && setupReader.kind === which.kind
     && setupReader.key === which.key && isCurrentReader(setupReader.epoch)) {
     // The same page repainted (the file's text arrived): it keeps its way back.
-    back = setupReader.back;
+    back = content.returnFocusTo || setupReader.back;
+    if (setupReader.after) content = { ...content, afterDismiss: setupReader.after };
   }
   if (back) content = { ...content, returnFocusTo: back };
   const epoch = openReader(content, token);
-  setupReader = { ...which, epoch, back };
+  setupReader = { ...which, epoch, back, after: content && typeof content.afterDismiss === 'function' ? content.afterDismiss : null };
   if (typeof document !== 'undefined' && typeof document.getElementById === 'function') {
     const root = document.getElementById('reader-root');
     if (root) bindSetup(root, token);
@@ -10955,6 +11017,9 @@ function setupRepoSet() {
 /** The set-the-folder prompt, open, in view, with the caret in its field. */
 function openRepoPrompt(token) {
   state.setupRepoForceOpen = true;
+  // S3: "Set the folder…" is a needs-you fix on every tab; its field lives on
+  // Agent harnesses, so the press goes there (the field in view, the caret in it).
+  if (typeof currentTab === 'function' && currentTab() !== 'agents') { state.tab = 'agents'; rememberTab('agents'); }
   patchSetup(token, true);
   const fold = document.querySelector('[data-mem-fold="setup-repo"]') || document.getElementById('mem-setup-repo-input');
   if (fold && typeof fold.scrollIntoView === 'function') fold.scrollIntoView({ block: 'nearest' });
@@ -12849,7 +12914,7 @@ function openBriefReader(token) {
     typeLabel: 'brief',
     bodyHtml: b ? (b.truncated ? renderDescription('This brief is longer than an agent is handed at the start; the end shown here is where agents stop reading.') : '')
       + '<div class="mem-reader-doc">' + renderMarkdown(body) + '</div>'
-      : renderDescription('No brief yet. Press Edit on the Starting kit tab to write the standing instructions every agent reads first.'),
+      : renderDescription('No brief yet. Press Edit on the Starting kit tab to write the standing instructions every agent harness reads first.'),
     backlinks: [],
     hideBacklinks: true,
     returnFocusTo: 'prj-kit-brief',
@@ -13014,8 +13079,8 @@ function wireProjects(token) {
     if (!b || !page.contains(b)) return;
     const act = b.getAttribute('data-prj-act');
     if (act === 'connect') { openConnectFlow(token); return; }
-    if (act === 'harness-open') { openSetupToolReader(b.getAttribute('data-tool') || '', token, null, true); return; }
-    if (act === 'budget-open') { state.tab = 'kit'; rememberTab('kit'); render(token); showPrjDrawer({ kind: 'budget' }, token); return; }
+    if (act === 'harness-open') { openSetupToolReader(b.getAttribute('data-tool') || '', token, null, true, b.id || null); return; }
+    if (act === 'budget-open') { const back = b.id || null; state.tab = 'kit'; rememberTab('kit'); render(token); showPrjDrawer({ kind: 'budget', back }, token); return; }
     if (act === 'tab-kit') { state.tab = 'kit'; rememberTab('kit'); render(token); prjFocus('prj-tab-kit'); return; }
     // Agents setup: a checklist's "Set it up for me" opens the ONE connect
     // flow at that agent (the install-with-preview flow; nothing is written

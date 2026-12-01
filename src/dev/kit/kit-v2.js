@@ -146,7 +146,7 @@ function visuals(theme) {
 function page(theme) {
   const tabId = 'k2-tabs-' + theme;
   const rowsHtml = [
-    row({ id: 'r1-' + theme, icon: 'harness', title: 'Claude Code', meta: 'Saved 8 min ago on this Mac — the next harness resumes from it', status: marker('ready', { word: 'Resumes' }), opens: true }),
+    row({ id: 'r1-' + theme, icon: 'harness', title: 'Claude Code', meta: 'Saved 8 min ago from this Mac — all four checks hold', status: marker('ready', { word: 'Resumes' }), opens: true }),
     row({ id: 'r2-' + theme, icon: 'harness', title: 'Antigravity', meta: 'Saved under another name on Studio Mini', status: marker('needs-you'), opens: true }),
     row({ id: 'r3-' + theme, icon: 'harness', title: 'OpenCode', meta: 'Connected; no save from this Mac yet', status: marker('off', { word: 'Not yet' }), action: { label: 'Copy the first message' }, opens: true }),
   ].join('');

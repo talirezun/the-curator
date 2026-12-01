@@ -251,7 +251,10 @@ export function stackBar(o) {
  *            CHAIN is every save not `outside`, in time order; its LAST is the
  *            latest — derived here, never passed in. `outside: true` is a save
  *            that is not part of the chain (e.g. under another scope name):
- *            it sits off the line with an amber ◆ and `note` says why.
+ *            it sits OFF the line — on its own row under its lane's line,
+ *            never under or over a node of the chain — with an amber ◆, and
+ *            `note` says why (kept clear of the "next" zone and of every
+ *            other caption; the text alternative always says it).
  *   next     the dashed "next" node after the latest ("next session").
  *   from     the left edge of the time line (ms or ISO). Absent = the oldest
  *            save. A save OLDER than `from` THROWS (it would be drawn off the
@@ -290,60 +293,132 @@ export function relay(o) {
     if (s.at < from) throw new Error('relay: a save older than `from` would be drawn off the figure — pass only the saves in the window, or leave `from` out');
   }
   const w = Number.isFinite(opts.width) ? opts.width : 720;
-  const L = 132, top = 30, lh = 54, pw = w - L - 110;
+  // A narrow figure (a phone) gives the lane names less room.
+  const L = w < 560 ? 104 : 132, top = 30, pw = w - L - 110;
+  // A save OUTSIDE the chain is drawn OFF its lane's line (S1, audit
+  // 2026-12-01): on its own row under the line, so it can never sit under —
+  // or cover — a node of the chain, whatever its time. Lanes grow to hold it.
+  const hasOut = list.some((s) => s.outside);
+  const lh = hasOut ? 88 : 54;
+  const OFF = 32;
   const h = top + lanes.length * lh + 14;
-  const X = (t) => L + (now > from ? ((t - from) / (now - from)) * pw : pw);
-  const Y = (i) => top + i * lh + lh / 2;
+  // A save dated after `now` (another computer's clock ahead of this one) is
+  // drawn AT now, never right of it over the "next" node (m11).
+  const X = (t) => L + (now > from ? ((Math.min(t, now) - from) / (now - from)) * pw : pw);
+  const Y = (i) => top + i * lh + (hasOut ? 26 : lh / 2);
+  // Every caption's box, to keep words from printing over each other (an
+  // estimate from the type ramp: the drawn words are --text-xs / --text-2xs).
+  const boxes = [];
+  const boxOf = (x, y, text, anchor, cw) => {
+    const tw = String(text).length * (cw || 6.4);
+    const x0 = anchor === 'end' ? x - tw : anchor === 'start' ? x : x - tw / 2;
+    return { x0, x1: x0 + tw, y0: y - 10, y1: y + 3 };
+  };
+  const hits = (b) => boxes.some((o) => b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1);
   let g = '';
   lanes.forEach((ln, i) => {
     g += '<line class="kit-relay-lane" x1="' + L + '" x2="' + (w - 8) + '" y1="' + Y(i) + '" y2="' + Y(i) + '" stroke-dasharray="2 4"/>';
     g += '<text class="kit-viz-t-name" x="0" y="' + (Y(i) - 2) + '">' + escapeHtml(ln.name) + '</text>';
     if (str(ln.sub)) g += '<text class="kit-viz-t-cap" x="0" y="' + (Y(i) + 14) + '">' + escapeHtml(ln.sub) + '</text>';
   });
-  const tickWords = [];
-  for (const t of Array.isArray(opts.ticks) ? opts.ticks : []) {
-    const at = t ? ms(t.at) : NaN;
-    if (Number.isFinite(at) && at >= from && at <= now && str(t.label)) {
-      g += '<text class="kit-viz-t-tick" x="' + num(X(at)) + '" y="11" text-anchor="middle">' + escapeHtml(t.label) + '</text>';
-      tickWords.push(str(t.label));
+  // The nodes: the chain on its lane's line, an outside save on its own row.
+  // Two nodes on one row closer than their radii are nudged apart, the older
+  // one to the left — never one under another (the latest is never moved).
+  const nodes = list.map((s) => {
+    const isLatest = s === latest;
+    return { s, isLatest, x: X(s.at), y: s.outside ? Y(s.li) + OFF : Y(s.li), r: isLatest ? 15 : s.outside ? 9 : 11 };
+  });
+  const rows = new Map();
+  for (const n of nodes) { if (!rows.has(n.y)) rows.set(n.y, []); rows.get(n.y).push(n); }
+  for (const row of rows.values()) {
+    row.sort((a, b) => (b.isLatest - a.isLatest) || (b.x - a.x) || (b.s.at - a.s.at));
+    for (let i = 1; i < row.length; i++) {
+      const p = row.slice(0, i).reduce((m, q) => (q.x < m.x ? q : m), row[0]);
+      const n = row[i];
+      // An off-chain node carries its ◆ at its right: room for it too.
+      const gap = p.r + n.r + 2 + (n.s.outside ? 8 : 0);
+      if (Math.abs(p.x - n.x) < gap) n.x = Math.max(L, p.x - gap);
     }
   }
+  const at = new Map(nodes.map((n) => [n.s, n]));
   if (chain.length > 1) {
     let d = '';
     chain.forEach((s, i) => {
-      const x = X(s.at), y = Y(s.li);
+      const { x, y } = at.get(s);
       if (!i) { d = 'M' + num(x) + ' ' + y; return; }
-      const p = chain[i - 1], px = X(p.at), py = Y(p.li), mx = (px + x) / 2;
-      d += ' C' + num(mx) + ' ' + py + ' ' + num(mx) + ' ' + y + ' ' + num(x) + ' ' + y;
+      const p = at.get(chain[i - 1]), mx = (p.x + x) / 2;
+      d += ' C' + num(mx) + ' ' + p.y + ' ' + num(mx) + ' ' + y + ' ' + num(x) + ' ' + y;
     });
     g += '<path class="kit-relay-line" d="' + d + '" fill="none" stroke-width="2"/>';
   }
-  if (latest && opts.next && str(opts.next.label)) {
-    const x1 = X(latest.at), y = Y(latest.li), x2 = w - 40;
+  const nextWords = latest && opts.next && str(opts.next.label) ? str(opts.next.label) : '';
+  const x2 = w - 40;
+  if (nextWords) {
+    const ln = at.get(latest), x1 = ln.x, y = ln.y;
     g += '<path class="kit-relay-next" d="M' + num(x1 + 16) + ' ' + y + ' H' + (x2 - 18) + '" stroke-width="2" stroke-dasharray="4 4" fill="none"/>' +
       '<path class="kit-relay-next" d="M' + (x2 - 24) + ' ' + (y - 5) + ' l6 5 -6 5" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<circle class="kit-relay-next" cx="' + x2 + '" cy="' + y + '" r="15" fill="none" stroke-width="1.6" stroke-dasharray="3 3"/>' +
       '<text class="kit-viz-t-mono kit-relay-next-t" x="' + x2 + '" y="' + (y + 4) + '" text-anchor="middle">next</text>' +
-      '<text class="kit-viz-t-cap" x="' + x2 + '" y="' + (y + 32) + '" text-anchor="middle">' + escapeHtml(opts.next.label) + '</text>';
+      '<text class="kit-viz-t-cap kit-relay-next-cap" x="' + x2 + '" y="' + (y + 32) + '" text-anchor="middle">' + escapeHtml(nextWords) + '</text>';
+    boxes.push(boxOf(x2, y + 32, nextWords, 'middle'));
+    // The "next" zone: no note prints into it.
+    boxes.push({ x0: x2 - 18, x1: x2 + 18, y0: y - 18, y1: y + 18 });
   }
-  for (const s of list) {
-    const x = X(s.at), y = Y(s.li), isLatest = s === latest, r = isLatest ? 15 : 11;
+  if (latest) {
+    const ln = at.get(latest);
+    const words = 'latest · ' + (fmtAge(latest.at, now) || '');
+    g += '<text class="kit-viz-t-cap is-latest kit-relay-latest-cap" x="' + num(ln.x) + '" y="' + (ln.y - 21) + '" text-anchor="middle">' + escapeHtml(words) + '</text>';
+    boxes.push(boxOf(ln.x, ln.y - 21, words, 'middle'));
+  }
+  // Time marks: "now" always; any other whose words would touch a kept one is left out.
+  const tickWords = [];
+  const tickList = (Array.isArray(opts.ticks) ? opts.ticks : [])
+    .map((t) => ({ at: t ? ms(t.at) : NaN, label: t ? str(t.label) : '' }))
+    .filter((t) => Number.isFinite(t.at) && t.at >= from && t.at <= now && t.label);
+  const tickBoxes = [];
+  const nowTick = tickList.filter((t) => t.at === now).slice(-1)[0] || null;
+  if (nowTick) tickBoxes.push(boxOf(X(nowTick.at), 11, nowTick.label, 'middle', 6.6));
+  for (const t of tickList) {
+    if (t === nowTick) continue;
+    const b = boxOf(X(t.at), 11, t.label, 'middle', 6.6);
+    b.x0 -= 4; b.x1 += 4;
+    if (tickBoxes.some((o) => b.x0 < o.x1 && o.x0 < b.x1)) continue;
+    tickBoxes.push(b);
+    g += '<text class="kit-viz-t-tick" x="' + num(X(t.at)) + '" y="11" text-anchor="middle">' + escapeHtml(t.label) + '</text>';
+    tickWords.push(t.label);
+  }
+  if (nowTick) {
+    g += '<text class="kit-viz-t-tick" x="' + num(X(nowTick.at)) + '" y="11" text-anchor="middle">' + escapeHtml(nowTick.label) + '</text>';
+    tickWords.push(nowTick.label);
+  }
+  for (const n of nodes) {
+    const { s, isLatest, x, y, r } = n;
     if (isLatest) g += '<circle class="kit-relay-halo" cx="' + num(x) + '" cy="' + y + '" r="22"/>';
     g += '<circle class="kit-relay-save' + (isLatest ? ' is-latest' : '') + (s.outside ? ' kit-viz-need' : '') + '" cx="' + num(x) + '" cy="' + y + '" r="' + r + '" stroke-width="' + (isLatest ? 2 : 1.4) + '"' + (s.outside ? ' stroke-dasharray="3 2.5"' : '') + '/>';
     g += '<text class="kit-viz-t-mono' + (isLatest ? ' is-latest' : '') + '" x="' + num(x) + '" y="' + (y + 3.5) + '" text-anchor="middle">' + escapeHtml(String(s.harness).toUpperCase()) + '</text>';
     if (s.outside) {
-      g += '<rect class="kit-viz-need-fill" x="' + num(x + 6) + '" y="' + (y - 15) + '" width="9" height="9" rx="1.5" transform="rotate(45 ' + num(x + 10.5) + ' ' + (y - 10.5) + ')"/>';
-      if (str(s.note)) g += '<text class="kit-viz-t-cap kit-viz-need-text" x="' + num(x) + '" y="' + (y + 30) + '" text-anchor="middle">' + escapeHtml(s.note) + '</text>';
-    } else if (isLatest) {
-      g += '<text class="kit-viz-t-cap is-latest" x="' + num(x) + '" y="' + (y - 21) + '" text-anchor="middle">latest · ' + escapeHtml(fmtAge(s.at, now) || '') + '</text>';
+      // The ◆ sits at the node's right, at its height — clear of the line
+      // above and of the latest node's halo.
+      g += '<rect class="kit-viz-need-fill" x="' + num(x + r + 1) + '" y="' + (y - 4) + '" width="8" height="8" rx="1.5" transform="rotate(45 ' + num(x + r + 5) + ' ' + y + ')"/>';
+      if (str(s.note)) {
+        // The note sits under its node; kept clear of the "next" zone and of
+        // every other caption (it is in the text alternative either way).
+        let anchor = 'middle'; let nx = x;
+        let b = boxOf(nx, y + 23, s.note, anchor);
+        if (nextWords && b.x1 > x2 - 18 - (String(nextWords).length * 6.4) / 2) { anchor = 'end'; nx = x + r; b = boxOf(nx, y + 23, s.note, anchor); }
+        if (b.x0 < 0) { anchor = 'start'; nx = Math.max(0, x - r); b = boxOf(nx, y + 23, s.note, anchor); }
+        if (!hits(b)) {
+          boxes.push(b);
+          g += '<text class="kit-viz-t-cap kit-viz-need-text" x="' + num(nx) + '" y="' + (y + 23) + '" text-anchor="' + anchor + '">' + escapeHtml(s.note) + '</text>';
+        }
+      }
     }
   }
   const laneName = (s) => lanes[s.li].name;
   const when = (s) => fmtAge(s.at, now) || 'at an unreadable time';
   const facts = [];
-  const nextWords = latest && opts.next && str(opts.next.label) ? str(opts.next.label) : '';
-  if (latest) facts.push('Latest save: ' + latest.harnessName + ' on ' + laneName(latest) + ', ' + when(latest) + ' — the next agent harness resumes from it.');
-  else facts.push('No save in the chain yet — the next agent harness starts fresh.');
+  if (latest) facts.push('Latest save: ' + latest.harnessName + ' on ' + laneName(latest) + ', ' + when(latest) + ' — the note the next session opens.');
+  else facts.push('No save in the chain yet — the next session starts fresh.');
   facts.push((opts.partial === true ? 'At least ' : '') + plural(chain.length, 'save', 'saves') + ' in the chain, oldest first:');
   for (const s of chain) facts.push(s.harnessName + ' on ' + laneName(s) + ', ' + when(s) + '.');
   for (const s of list.filter((x) => x.outside)) {
@@ -423,6 +498,23 @@ export function cellState(cell) {
   return { kind: 'off', word: 'Not yet' };
 }
 /**
+ * ANOTHER COMPUTER'S CELL (F4, audit 2026-12-01). "Resumes" is a state of an
+ * agent harness on a computer where all four checks HOLD — known only on this
+ * computer. About another one the app knows what a save from there proves,
+ * and when: the cell says "Saved" and that save's age (`cell.at`, ms or ISO),
+ * in the past tense, never "Resumes". A save there under another name needs
+ * you; no save there is unknown.
+ */
+export function otherCellState(cell) {
+  const v = GRID_CHECKS.map((c) => cell[c.key]);
+  if (v.includes('needs-you')) return { kind: 'needs-you', word: 'Needs you' };
+  if (cell.saved === 'done') {
+    const t = typeof cell.at === 'number' ? cell.at : Date.parse(cell.at);
+    return { kind: 'ready', word: 'Saved', age: Number.isFinite(t) ? (fmtAge(t) || '') : '' };
+  }
+  return { kind: 'unknown', word: 'Unknown' };
+}
+/**
  * readinessGrid({ label, computers: [{ id, name, here }], harnesses: [{ id, name }],
  *                 cells: { [harnessId]: { [computerId]: { connected, skills, project, saved } | null } } })
  *   Each pip is 'done' | 'needs-you' | 'off' | 'unknown'.
@@ -471,11 +563,12 @@ export function readinessGrid(o) {
           throw new Error('readinessGrid: on another computer "project" is known only from a save under the harness’s own name, else unknown');
         }
       }
-      const st = cellState(cell);
+      const st = c.here === true ? cellState(cell) : otherCellState(cell);
       const pips = GRID_CHECKS.map((ck) => '<span class="kit-pip kit-pip-' + cell[ck.key] + '"></span>').join('');
       const words = GRID_CHECKS.map((ck) => ck.word + ': ' + PIP_WORD[cell[ck.key]] + '.').join(' ');
       return '<td class="kit-grid-cell is-' + st.kind + (st.kind === 'needs-you' ? ' kit-viz-need-cell' : '') + '" data-cell-state="' + st.kind + '">' +
         '<span class="kit-grid-pips" aria-hidden="true">' + pips + '</span>' + marker(st.kind, { word: st.word }) +
+        (st.age ? ' <span class="kit-grid-age">' + escapeHtml(st.age) + '</span>' : '') +
         '<span class="visually-hidden"> ' + words + '</span></td>';
     }).join('') + '</tr>';
   }).join('');

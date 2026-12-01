@@ -1486,6 +1486,11 @@ export function closeReader() {
 function dismissReader() {
   const back = state.reader && typeof state.reader.returnFocusTo === 'string'
     ? state.reader.returnFocusTo : null;
+  // `afterDismiss` (release 6.1, m11): a reader opened from a page drawer
+  // brings that drawer back when it closes; the view places focus. If it
+  // cannot, focus falls back as below.
+  const after = state.reader && typeof state.reader.afterDismiss === 'function'
+    ? state.reader.afterDismiss : null;
 
   const scrim = liveReaderScrim();
   const ms = scrim ? resolvedMotionMs(READER_CLOSE_TOKEN) : 0;
@@ -1498,8 +1503,15 @@ function dismissReader() {
     detachReaderScrim(scrim, ms);
   }
 
+  if (after) {
+    let placed = false;
+    try { placed = after() === true; } catch { placed = false; }
+    if (placed) return;
+  }
   if (!back) return;
-  const el = document.getElementById(back);
+  // F5 (audit 2026-12-01): the control to return to is gone (a repaint, a
+  // tab switch): focus lands on the main column, never on body.
+  const el = document.getElementById(back) || document.getElementById('main');
   if (!el || typeof el.focus !== 'function') return;
   // preventScroll: the row is where the user left it, and scrolling to it
   // would undo the reading position the page kept while the reader was up.

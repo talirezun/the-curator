@@ -519,7 +519,9 @@ const GRID = {
     { lane: 'mini', at: NOW - D, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'saved as “main”' },
     { lane: 'mac', at: NOW - 8 * 60e3, harness: 'CC', harnessName: 'Claude Code' }], next: { label: 'next session' } });
   const rt = altText(relayFull);
-  ok(/Latest save: Claude Code on This Mac, 8 min ago — the next agent harness resumes from it/.test(rt), 'relay: the latest is DERIVED (newest save in the chain) and said', rt);
+  // RE-POINTED (6.1 fix round, S2): a note never "resumes" (that is a
+  // harness's state on a computer); the latest is the note the next session opens.
+  ok(/Latest save: Claude Code on This Mac, 8 min ago — the note the next session opens\./.test(rt) && !/resumes/.test(rt), 'relay: the latest is DERIVED (newest save in the chain) and said — the note the next session opens', rt);
   ok(/3 saves in the chain/.test(rt) && /Codex on Studio Mini, 2 days ago/.test(rt) && /Claude Code on This Mac, 3 days ago/.test(rt), 'relay: every save in the chain, with harness, computer and age');
   ok(/Needs you: Antigravity on Studio Mini saved outside the chain, 1 day ago \(saved as “main”\)/.test(rt), 'relay: the save outside the chain is said as needs-you with why');
   ok(/At least 1 save/.test(altText(relay({ now: NOW, partial: true, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - H, harness: 'CC', harnessName: 'Claude Code' }] }))), 'relay: a partial read says "at least"');
@@ -527,6 +529,62 @@ const GRID = {
   throws(() => relay({ now: NOW, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'x', at: NOW, harness: 'CC', harnessName: 'C' }] }), 'relay: a save on an unknown lane THROWS');
   throws(() => relay({ now: NOW, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW, harness: 'CLAUDE', harnessName: 'C' }] }), 'relay: a monogram over 3 letters THROWS');
   throws(() => relay({ lanes: [{ id: 'm', name: 'M' }], saves: [] }), 'relay: no `now` THROWS');
+  // S1 / F1 (audit 2026-12-01): THE RELAY'S GEOMETRY, read off the generated
+  // SVG. An off-chain save is drawn OFF its lane's line, never under or over
+  // another node, and no caption prints over another — for a save under
+  // another name 1 minute, 1 hour and 1 day before the latest, on ONE
+  // computer (the common case) and at a phone's width.
+  {
+    const geom = (html) => {
+      const svg = (/<svg[\s\S]*?<\/svg>/.exec(html) || [''])[0];
+      const nodes = [...svg.matchAll(/<circle class="kit-relay-save([^"]*)" cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)"/g)]
+        .map((m) => ({ out: /kit-viz-need/.test(m[1]), latest: /is-latest/.test(m[1]), x: +m[2], y: +m[3], r: +m[4] }));
+      const lines = [...svg.matchAll(/<line class="kit-relay-lane"[^>]* y1="([-\d.]+)"/g)].map((m) => +m[1]);
+      const caps = [...svg.matchAll(/<text class="kit-viz-t-(cap|tick)([^"]*)" x="([-\d.]+)" y="([-\d.]+)"(?: text-anchor="(\w+)")?>([^<]*)<\/text>/g)].map((m) => {
+        const tw = m[6].replace(/&[a-z#0-9]+;/g, '_').length * (m[1] === 'tick' ? 6.6 : 6.4);
+        const x = +m[3]; const y = +m[4]; const a = m[5] || 'start';
+        const x0 = a === 'end' ? x - tw : a === 'middle' ? x - tw / 2 : x;
+        return { t: m[6], x0, x1: x0 + tw, y0: y - 10, y1: y + 3 };
+      });
+      return { nodes, lines, caps };
+    };
+    const faults = [];
+    for (const width of [660, 480]) {
+      for (const [gap, name] of [[60e3, '1 minute'], [3600e3, '1 hour'], [D, '1 day']]) {
+        const latestAt = NOW - 8 * 60e3;
+        const html = relay({ now: NOW, width, from: NOW - 7 * D, lanes: [{ id: 'mac', name: 'This Mac' }], next: { label: 'next session' },
+          ticks: [{ at: NOW - 5 * D, label: 'Wed' }, { at: NOW - 3 * D, label: 'Fri' }, { at: NOW, label: 'now' }], saves: [
+            { lane: 'mac', at: NOW - 3 * D, harness: 'CC', harnessName: 'Claude Code' },
+            { lane: 'mac', at: latestAt - gap - 4 * 3600e3, harness: 'AG', harnessName: 'Antigravity' },
+            { lane: 'mac', at: latestAt - gap, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'saved as “main”' },
+            { lane: 'mac', at: latestAt, harness: 'CC', harnessName: 'Claude Code' }] });
+        const g = geom(html);
+        const tag = width + ' px, ' + name + ' before the latest: ';
+        const out = g.nodes.filter((n) => n.out);
+        if (out.length !== 1) faults.push(tag + 'the off-chain node is not drawn (' + out.length + ')');
+        for (const n of out) if (g.lines.some((y) => Math.abs(y - n.y) < n.r + 2)) faults.push(tag + 'the off-chain node sits ON a lane\'s line');
+        for (let i = 0; i < g.nodes.length; i++) for (let j = i + 1; j < g.nodes.length; j++) {
+          const a = g.nodes[i]; const b = g.nodes[j];
+          if (Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r) faults.push(tag + 'two nodes cover each other ' + JSON.stringify([a, b]));
+        }
+        for (let i = 0; i < g.caps.length; i++) for (let j = i + 1; j < g.caps.length; j++) {
+          const a = g.caps[i]; const b = g.caps[j];
+          if (a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) faults.push(tag + 'captions "' + a.t + '" and "' + b.t + '" print over each other');
+        }
+        if (!g.caps.some((c) => /saved as/.test(c.t))) faults.push(tag + 'the note under the off-chain save is not drawn');
+      }
+    }
+    ok(faults.length === 0, 'relay geometry: an off-chain save is OFF the line, no node covers another, no caption prints over another (1 min / 1 hr / 1 day before the latest; 660 and 480 px)', faults.join('\n'));
+    // A save ahead of this computer's clock is drawn at "now", never over the "next" node (m11).
+    const ahead = geom(relay({ now: NOW, width: 660, lanes: [{ id: 'm', name: 'M' }], next: { label: 'next session' }, saves: [
+      { lane: 'm', at: NOW - D, harness: 'CC', harnessName: 'Claude Code' }, { lane: 'm', at: NOW + D, harness: 'CX', harnessName: 'Codex' }] }));
+    ok(ahead.nodes.every((n) => n.x <= 660 - 110 + 0.5), 'relay: a save dated ahead of this computer\'s clock is drawn at "now", never right of it (m11)', JSON.stringify(ahead.nodes));
+    // Time marks never print over each other: a crowd of day marks on a narrow figure keeps "now".
+    const crowd = geom(relay({ now: NOW, width: 480, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - 6 * D, harness: 'CC', harnessName: 'C' }],
+      ticks: Array.from({ length: 8 }, (_, i) => ({ at: NOW - (7 - i) * D + 1, label: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'Mon'][i] })).concat([{ at: NOW, label: 'now' }]) }));
+    const ticks = crowd.caps.filter((c) => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun|now)$/.test(c.t));
+    ok(ticks.some((c) => c.t === 'now') && ticks.every((a, i) => ticks.every((b, j) => i === j || !(a.x0 < b.x1 && b.x0 < a.x1))), 'relay: time marks that would touch are left out, "now" kept', ticks.map((c) => c.t).join());
+  }
   // 5 · steps
   const st = text(stepsRail({ steps: [{ label: 'Send', state: 'done' }, { label: 'Invite', state: 'needs-you' }, { label: 'Synthesis', state: 'todo' }, { label: 'Pull', state: 'working' }] }));
   ok(/Step 1 of 4, Send: done/.test(st) && /Step 2 of 4, Invite: needs you/.test(st) && /Step 3 of 4, Synthesis: to do/.test(st) && /Pull: working/.test(st), 'steps: each step says its place, label and state in words', st);
@@ -548,6 +606,15 @@ const GRID = {
   throws(elsewhere({ connected: 'done', skills: 'unknown', project: 'done', saved: 'needs-you' }), 'grid TRUTH: "knows this project" elsewhere from a save under another name THROWS');
   ok(!!elsewhere({ connected: 'done', skills: 'unknown', project: 'unknown', saved: 'needs-you' })(), 'grid: a save under another name elsewhere proves only "connected"');
   ok(!!elsewhere({ connected: 'unknown', skills: 'unknown', project: 'unknown', saved: 'unknown' })(), 'grid: all-unknown elsewhere renders (said "Unknown")');
+  // F4 (audit 2026-12-01): another computer never "Resumes" — what a save
+  // there proves is said in the past tense, with its age.
+  {
+    const old = elsewhere({ connected: 'done', skills: 'unknown', project: 'done', saved: 'done', at: NOW - 61 * D })();
+    const t0 = text(old);
+    ok(!/Resumes/.test(t0) && /Saved\s*2 months ago/.test(t0), 'grid: another computer\'s cell says "Saved ‹age›" (its last save), never "Resumes"', t0);
+    const here = text(readinessGrid({ computers: [{ id: 'h', name: 'This Mac', here: true }], harnesses: [{ id: 'x', name: 'X' }], cells: { x: { h: { connected: 'done', skills: 'done', project: 'done', saved: 'done' } } } }));
+    ok(/Resumes/.test(here), 'CONTROL: this computer\'s cell with all four checks says "Resumes"', here);
+  }
   throws(() => readinessGrid({ ...GRID, cells: { cc: { mac: { connected: 'yes', skills: 'done', project: 'done', saved: 'done' } } } }), 'grid: an unknown pip THROWS');
   // 7 · flow
   const fd = flowDiagram({ nodes: [{ id: 'd', col: 0, row: 0.5, title: 'Early Computing', brain: 'you' }, { id: 't', col: 1, row: 0, title: 'Lab Notes', brain: 'team' }, { id: 'p', col: 1, row: 1, title: 'exhibit-site', brain: 'agents', sub: 'reads it' }],

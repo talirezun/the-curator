@@ -273,8 +273,12 @@ export function renderSidebarHead(o) {
     '</button>';
   };
 
+  // The create slot keeps its place and its layout class; its FACE steps
+  // down to secondary when the page beside it owns the view's one primary
+  // (kit v2 P6-V8: one primary per view — Projects, F7 of the 6.1 audit).
+  const createFace = opts.primary && opts.primary.kind === 'secondary' ? 'btn-secondary' : 'btn-primary';
   return '<div class="sidebar-title">' + escapeHtml(title) + '</div>' +
-    action(opts.primary, 'btn-primary', 'cur-sb-primary') +
+    action(opts.primary, createFace, 'cur-sb-primary') +
     action(opts.secondary, 'btn-secondary', 'cur-sb-secondary');
 }
 

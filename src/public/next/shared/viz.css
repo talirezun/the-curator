@@ -16,6 +16,13 @@
    their own figure instead; the page never scrolls sideways. */
 .kit-viz-relay, .kit-viz-flow { overflow-x: auto; }
 .kit-viz-relay .kit-viz-svg, .kit-viz-flow .kit-viz-svg { max-width: none; }
+/* F2 (audit 2026-12-01): a relay wider than its cell starts at its NEWEST
+   end — the latest save, the "next" node and any amber mark are what the
+   picture is for. The figure scrolls right-to-left; its contents read
+   left-to-right, and a relay that fits sits at the left. */
+.kit-viz-relay { direction: rtl; }
+.kit-viz-relay > * { direction: ltr; }
+.kit-viz-relay .kit-viz-svg { margin-left: 0; margin-right: auto; }
 .kit-viz-alt.is-shown { margin-top: var(--space-4); font: var(--weight-regular) var(--text-sm)/1.45 var(--font-sans); color: var(--text-2); }
 .kit-viz-alt-title { display: block; font-weight: var(--weight-semibold); color: var(--text); }
 .kit-viz-facts { margin: var(--space-1) 0 0; padding-left: var(--space-8); }
@@ -123,6 +130,7 @@
 .kit-grid-comp { font-weight: var(--weight-medium); color: var(--text-3); font-size: var(--text-xs); }
 .kit-grid-cell { padding: var(--space-4) var(--space-5); border-radius: 9px; background: var(--surface-sunken); border: 1px solid var(--border-subtle); white-space: nowrap; }
 .kit-grid-cell > .kit-mk { margin-left: var(--space-5); }
+.kit-grid-age { margin-left: var(--space-2); font: var(--weight-regular) var(--text-xs)/1 var(--font-sans); color: var(--text-3); }
 .kit-grid-cell.is-none { background: none; border-color: transparent; color: var(--text-3); }
 .kit-grid-cell.is-needs-you { background: var(--status-attn-tint); border-color: var(--status-attn-border); }
 .kit-grid-pips { display: inline-flex; gap: var(--space-2); align-items: center; vertical-align: middle; }

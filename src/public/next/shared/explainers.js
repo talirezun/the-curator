@@ -84,13 +84,13 @@ const E = {
   'context.overview': {
     label: 'About the relay',
     title: 'The relay',
-    lead: 'Every save of the last days, one line per computer. The next agent harness resumes from the newest note.',
+    lead: 'Every save of the last days, one line per computer. The next session opens the newest note.',
     points: [
       { icon: 'agent', text: 'A circle is one save; its letters name the agent harness.' },
       { icon: 'clock', text: 'A save under another name sits off the line, in amber.' },
       { icon: 'search', text: 'Journals are read from their end, so counts can be a floor.' },
     ],
-    guide: { key: 'context.overview', heading: 'The freshness dot, one scale everywhere' },
+    guide: { key: 'context.overview', heading: 'The picture at a glance' },
   },
 
   'context.documents': {
