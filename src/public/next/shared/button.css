@@ -5,7 +5,7 @@
    Cost has no colour of its own: a spark glyph and a mono figure. */
 
 .kit-btn .kit-ic { flex: none; }
-.kit-btn[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.kit-btn[aria-disabled="true"] { opacity: var(--opacity-disabled); cursor: not-allowed; }
 
 /* AI-paid: [✦ label | ≈ $0.003] — the price ON the button that spends it. */
 .kit-btn-paid { gap: 0; padding-right: 0; }

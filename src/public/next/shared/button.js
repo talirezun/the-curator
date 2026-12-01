@@ -110,8 +110,8 @@ export function button(o) {
   }
   const lead = paid ? icon('spark', { size: 15 }) : opts.icon ? icon(opts.icon, { size: 15 }) : '';
   const id = typeof opts.id === 'string' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(opts.id) ? ' id="' + opts.id + '"' : '';
-  const cls = 'btn ' + face + (size === 'sm' ? ' btn-xs' : '') + ' kit-btn' + (paid ? ' kit-btn-paid' : '');
-  return '<button type="button" class="' + cls + '"' + id + ' data-kit-btn="' + kind + '" data-kit-size="' + size + '"' +
+  const cls = face + (size === 'sm' ? ' btn-xs' : '') + ' kit-btn' + (paid ? ' kit-btn-paid' : '');
+  return '<button type="button" class="btn ' + cls + '"' + id + ' data-kit-btn="' + kind + '" data-kit-size="' + size + '"' +
     (paid ? ' data-kit-cost="' + escapeHtml(cost) + '"' : '') +
     (opts.disabled === true ? ' aria-disabled="true"' : '') + attrsHtml(opts.attrs) + '>' +
     (paid

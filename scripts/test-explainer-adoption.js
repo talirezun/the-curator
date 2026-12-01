@@ -148,7 +148,8 @@ function infoExprProblem(expr, bindings) {
 
 // ── the scanners, as functions, so §6 can feed them broken sources ─────────
 const MARK_ALLOWED = new Set(['shared/text.js']);
-const RENDER_INFO_MARK_ALLOWED = new Set(['shared/text.js', 'shared/explainer.js', 'shared/overview.js']);
+// shared/button.js (kit v2, 6.0): infoTip() IS the ⓘ toggletip's one public address — renderInfoMark inside a floating kit-tip anchor, the same mechanism, no second glyph or panel.
+const RENDER_INFO_MARK_ALLOWED = new Set(['shared/text.js', 'shared/explainer.js', 'shared/overview.js', 'shared/button.js']);
 const GLYPH_PATH = 'M12 11v5M12 8h.01';
 
 function scanMarkup(rel, src) {

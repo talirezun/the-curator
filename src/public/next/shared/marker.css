@@ -28,7 +28,7 @@
 .kit-mk-spin {
   transform-box: fill-box;
   transform-origin: center;
-  animation: curator-spin 1s linear infinite;
+  animation: curator-spin 1.15s linear infinite;   /* the app's one rotate cadence (test-next-press-motion.js) */
 }
 @media (prefers-reduced-motion: reduce) {
   .kit-mk-spin { animation: none; }
