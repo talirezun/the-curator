@@ -529,7 +529,8 @@ section('§7  The stylesheet: inherited motion, tokenised type, no reach-in');
     'chat.css declares NO `pring-` selector — the prefix stays owned by one file');
 
   // The clock's own rule: chat-owned id, tokenised, contrast-aware.
-  const clockRule = /#chat-think-elapsed\s*\{([^}]*)\}/.exec(cssSrc);
+  // The rule may be a selector LIST that includes the id (grouped with #chat-compile-elapsed).
+  const clockRule = /(?:^|\})\s*(?:#[\w-]+\s*,\s*)*#chat-think-elapsed\s*(?:,\s*#[\w-]+\s*)*\{([^}]*)\}/.exec(cssSrc.replace(/\/\*[\s\S]*?\*\//g, ''));
   ok(!!clockRule, '#chat-think-elapsed carries a rule');
   ok(clockRule && /color:\s*var\(--text-2\)/.test(clockRule[1]),
     'the clock takes --text-2 (measured pass) rather than inheriting the sublabel\'s --text-3 (4.27/4.14, a fail)');
