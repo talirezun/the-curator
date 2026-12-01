@@ -12,8 +12,13 @@
  *   · Simple: Add · Pages · Health (+ Projects, the demo domain has two), the
  *     one status sentence, no numbered section, the quiet "More in Pro" line;
  *     the Add tab's run line with its cost before a file, and a picked tiny .md
- *     file's own estimate (the UI path up to the cost — Ingest is NOT pressed:
- *     a real ingest needs a full model stub, see the report);
+ *     file's own estimate (the UI path up to the cost — no real ingest: a
+ *     real ingest needs a full model stub, see the report);
+ *   · Ingest pressed by a real pointer with the ingest STREAM answered in the
+ *     page (a canned `done` frame, no model, no write): the finished report
+ *     beside the drop field with their tops aligned and equal widths at 1440,
+ *     stacked with the same left edge and width at 1100 and 375 (owner
+ *     report, 2026-12-01);
  *   · the tab strip by keyboard (←/→ move AND select, focus stays on a tab);
  *     Pages: search, a row opens the reader, Esc puts focus back on the row;
  *   · Health: a FREE repair (no model) — the outcome on the row, focus never on body;
@@ -171,6 +176,65 @@ try {
       await page.evaluate(() => /Runs on .+\$/.test(document.getElementById('ing-runline').textContent) && !document.getElementById('ing-submit-btn').disabled),
       await page.evaluate(() => document.getElementById('ing-runline').textContent));
     await shot('simple-add-file-dark');
+  }
+
+  // ── 1b. ★ The finished report beside the drop field: aligned, proportionate ─
+  // Owner report (2026-12-01): after an ingest the "Ingest finished" report
+  // sat beside the drop field with its top lower (the report's own top
+  // margin) and, stacked at a narrower window, narrower than the field (a
+  // 640 px cap inside a wider cell). The ingest stream is answered IN THE PAGE
+  // (a canned SSE `done` frame for POST /api/ingest only): no model call, no
+  // write. Ingest is pressed with a real pointer.
+  {
+    await page.evaluate(() => {
+      window.__realFetch = window.fetch;
+      window.fetch = async (url, opts) => {
+        if (String(url) === '/api/ingest' && opts && opts.method === 'POST') {
+          const done = { type: 'done', title: 'A tiny note', pagesWritten: [], warnings: [
+            'On 4 pages (entities/charles-babbage.md, entities/ada-lovelace.md, …and 2 more), some new wording was not added because it looked mostly like what the page already says. What each page held is untouched.'],
+            changes: ['summaries/a-tiny-note.md', 'entities/charles-babbage.md', 'entities/analytical-engine.md', 'concepts/difference-engine.md']
+              .map((p, i) => ({ canonPath: p, status: i ? 'updated' : 'created', bytesBefore: 900, bytesAfter: 1100 + i * 40, bulletsAdded: i ? 1 : 0 })) };
+          const body = 'data: ' + JSON.stringify({ type: 'progress', pct: 40, message: 'Writing pages…' }) + '\n\n' + 'data: ' + JSON.stringify(done) + '\n\n';
+          return new Response(new Blob([body]).stream(), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+        }
+        return window.__realFetch(url, opts);
+      };
+    });
+    const h = await page.evaluate(() => {
+      const el = document.getElementById('ing-submit-btn');
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect();
+      const x = r.x + r.width / 2; const y = r.y + r.height / 2;
+      const top = document.elementFromPoint(x, y);
+      return { ok: !!top && (top === el || el.contains(top)), x, y };
+    });
+    step('Ingest is hit by a real pointer at its centre', h.ok);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+    await page.click(h.x, h.y);
+    await until('the finished report', () => !!document.querySelector('[data-dm-panel="add"] .ing-result .ing-warnings'), null, 15000);
+    await page.evaluate(() => { window.fetch = window.__realFetch; });
+    const geo = () => page.evaluate(() => {
+      const dz = document.querySelector('[data-dm-panel="add"] .ing-drop-zone').getBoundingClientRect();
+      const rs = document.querySelector('[data-dm-panel="add"] .ing-result').getBoundingClientRect();
+      const r = (b) => ({ top: Math.round(b.top), left: Math.round(b.left), width: Math.round(b.width), bottom: Math.round(b.bottom) });
+      return { dz: r(dz), rs: r(rs) };
+    });
+    for (const [w, hgt, layout] of [[1440, 1000, 'side'], [1100, 1000, 'stack'], [375, 812, 'stack']]) {
+      await page.setViewport(w, hgt, w === 375 ? 2 : 1);
+      await delay(500);
+      const g = await geo();
+      if (layout === 'side') {
+        step('★ ' + w + ' px: the report sits BESIDE the drop field with their tops aligned (≤ 4 px)', g.rs.left > g.dz.left + g.dz.width && Math.abs(g.rs.top - g.dz.top) <= 4, JSON.stringify(g));
+        step('★ ' + w + ' px: …and the two are the same width (equal columns, ≤ 4 px)', Math.abs(g.rs.width - g.dz.width) <= 4, JSON.stringify(g));
+      } else {
+        step('★ ' + w + ' px: the report is STACKED under the drop field', g.rs.top >= g.dz.bottom, JSON.stringify(g));
+        step('★ ' + w + ' px: …with the same left edge and the same width (≤ 2 px)', Math.abs(g.rs.left - g.dz.left) <= 2 && Math.abs(g.rs.width - g.dz.width) <= 2, JSON.stringify(g));
+      }
+      step(w + ' px: no sideways scroll with the report open', await noSideways());
+      await shot('simple-add-report-' + w);
+    }
+    await page.setViewport(1360, 1000, 1);
+    await delay(400);
   }
 
   // ── 2. The tab strip by keyboard ──────────────────────────────────────────

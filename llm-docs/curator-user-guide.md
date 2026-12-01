@@ -576,8 +576,8 @@ A chat is a good place to think out loud, but the conversation is not part of yo
 
 1. Press **Save to wiki**. The button reads **Checking cost…** for a moment.
 2. A confirmation names the estimated cost and where the pages will land. Nothing has been spent yet. The estimate itself is free: no AI call and no network request.
-3. Press **Save to wiki** in it. Now the paid work starts, with a progress line (Saving… N%). **Cancel** spends nothing.
-4. After 15 to 45 seconds a result card appears in the conversation: pages created and updated, and a "Ran on … · $…" line with what it actually cost.
+3. Press **Save to wiki** in it. Now the paid work starts: the button reads Saving… N%, and a progress card appears in the conversation below the last message (a turning ring, "Saving to wiki ·" and the current step, and a running clock). **Cancel** spends nothing.
+4. After 15 to 45 seconds the result card takes the progress card's place, without the rest of the conversation being redrawn: pages created and updated, and a "Ran on … · $…" line with what it actually cost.
 
 The cost is a range because half of it is knowable and half is not. The prompt is measured exactly in characters; its token count is an estimate (±15%). How many pages the AI writes cannot be known in advance. The range is generous on the high side; across eleven measured saves every bill landed inside it. It is your wiki's size, not your chat's length, that dominates: the same four-turn conversation measured 5,740 prompt characters on a fresh domain and 12,431 on one of 180 pages.
 
