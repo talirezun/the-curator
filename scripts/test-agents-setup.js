@@ -26,9 +26,10 @@
  *   §9  findOtherCopies (B3): local refs only, never a fetch, never the set
  *       folder itself
  */
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync, readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 const M = await import('../src/public/next/views/projects/model.js');
@@ -240,6 +241,8 @@ section('§6 "Open this project in ‹agent›"');
 {
   const d = build('another copy of the repo on this Mac');
   d.markerLine = 'software/harbor-api';
+  // The answer is the line the folder's .curator-project holds (fix round, audit M2).
+  d.repo.marker = { present: true, line: 'software/harbor-api', namesThis: true };
   const s = S.openInAgentContent(d, 'antigravity', { pro: false, word: 'Mac' });
   const w = words(s.bodyHtml);
   ok(s.title === 'Open this project in Antigravity' && /data-setup-act="copy-path" data-path="\/u\/code\/harbor-api"/.test(s.bodyHtml) && /Show in Finder/.test(w), 'the exact folder, Copy, Show in Finder');
@@ -270,7 +273,7 @@ section('§7 Pro — "Per harness" retired; All computers / This Mac; a computer
   ok(M.agentMatrixView(rows, 'here').length === 1 && M.agentMatrixView(rows, 'all').length === 2, 'This Mac / All computers');
   const html = P.agentsPanel(agentsModel(d, true));
   ok(/data-kit-seg="all"/.test(html) && /data-kit-seg="here"/.test(html) && /All computers/.test(words(html)) && /This Mac/.test(words(html)) && !/Per harness/.test(words(html)), 'the toggle reads All computers / This Mac; no "Per harness"');
-  ok(/Reason/.test(words(html)) && /Connection · this computer only/.test(words(html)) && /Instructions · project’s git/.test(words(html)), 'a Reason column; the route under each check\'s name');
+  ok(/Reason/.test(words(html)) && />Connection<span class="kit-th-sub">this computer only</.test(html) && />Instructions<span class="kit-th-sub">project’s git</.test(html), 'a Reason column; the route under each check\'s name');
   const g = M.agentByComputer(d.tools[0], d, { machineWord: 'Mac' });
   ok(g.computers.join() === 'travel-air' && g.rows.find((r) => r.key === 'skills').others[0] === 'unknown' && g.rows.find((r) => r.key === 'instructions').travels === 'yes — git pull', 'Computers grid: per agent, this Mac beside travel-air, what travels');
 }
@@ -362,6 +365,200 @@ section('§F a fix appears ONCE (owner decision, 2026-11-30): on its checklist l
   const c2 = M.agentChecklist(d2.tools[0], d2, { machineWord: 'Mac' }).items.find((i) => i.key === 'connect');
   const n2 = M.toFixNotices(d2, false, { machineWord: 'Mac' })[0];
   ok(c2.action === null && !n2.pointsTo && n2.actions.some((a) => a.attrs['data-setup-act'] === 'tool-open'), 'CONTROL: a line with no press does not take the fix — its notice keeps the way to its steps', JSON.stringify([c2.action, n2]));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§R REAL payloads (the audit\'s worlds: git repos, state files, agent configs under a fake HOME; /api/setup/projects as served, simpleText included)');
+{
+  const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'agents-setup');
+  const load = (n) => JSON.parse(readFileSync(join(FX, n + '.json'), 'utf8'));
+  const names = readdirSync(FX).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
+  ok(names.length >= 12, 'the real-payload fixtures are there (' + names.length + ')');
+  const o = { machineWord: 'Mac' };
+  const ag = (d) => d.tools.find((t) => t.id === 'antigravity');
+  const reader = (d, pro, id = 'antigravity') => S.toolReaderContent(d, id, { pro, word: 'Mac' }).bodyHtml;
+  const kindOfReader = (h) => (/data-agent-kind="([^"]+)"/.exec(h) || [])[1];
+  const simpleNotices = (d) => M.toFixNotices(d, false, o);
+  const KIND_WORD = { ready: 'Ready', 'needs-you': 'Needs you', off: 'Not connected' };
+
+  // M1 — on EVERY real payload, for every agent: the reader's status is the card's.
+  for (const n of names) {
+    const d = load(n);
+    for (const t of d.tools) {
+      const card = M.agentChecklist(t, d, { ...o, simple: true });
+      const row = M.harnessRow(t, d, o);
+      for (const pro of [false, true]) {
+        const h = reader(d, pro, t.id);
+        const st = (/<p class="mem-setup-ev-status"[^>]*>([\s\S]*?)<\/p>/.exec(h) || [])[1] || '';
+        const okk = kindOfReader(h) === card.kind && row.kind === card.kind && words(st).startsWith(KIND_WORD[card.kind])
+          && !/partly checked|some parts could not be checked here|no save from here|not saved from this computer yet/.test(words(st));
+        if (!okk || (t.id === 'antigravity' && !pro)) ok(okk, 'M1 ' + n + ' · ' + t.id + (pro ? ' (Pro)' : '') + ': the reader says the card\'s status — ' + card.kind, JSON.stringify([kindOfReader(h), row.kind, card.kind, words(st)]));
+      }
+    }
+  }
+  {
+    // The audit's three: saved only elsewhere 3/3 done · saved on both · skills missing.
+    const both = load('saved-both');
+    ok(M.agentChecklist(ag(both), both, o).kind === 'ready' && kindOfReader(reader(both, false)) === 'ready', 'M1 saved on both computers: card Ready, reader Ready (it said "some parts could not be checked here")');
+    const sk = load('skills-missing');
+    ok(M.agentChecklist(ag(sk), sk, o).kind === 'needs-you' && kindOfReader(reader(sk, false)) === 'needs-you' && !/>ready</.test(reader(sk, false)), 'M1 skills missing: card Needs you, reader Needs you (it said "ready" above "1 step left")');
+  }
+
+  // M2 — the check prompt's expected answer is what is IN the folder.
+  {
+    const answer = (h) => (/<dl class="mem-setup-answer">([\s\S]*?)<\/dl>/.exec(h) || [])[1] || '';
+    const sheet = (d) => S.openInAgentContent(d, 'antigravity', { pro: false, word: 'Mac' }).bodyHtml;
+    const bare = load('marker-bare-name');
+    const a1 = answer(sheet(bare));
+    ok(/data-marker-state="present"><code[^>]*>exhibit-site<\/code>/.test(a1), 'M2 a bare-name marker: the expected answer is the line the file holds, “exhibit-site”', a1);
+    const miss = load('marker-missing');
+    const h2 = sheet(miss);
+    ok(/data-marker-state="absent"/.test(answer(h2)) && /data-setup-act="copy-marker"/.test(h2) && !/should show [^.]*\.curator-project/.test(words(h2)),
+      'M2 no .curator-project: the answer says there is none, offers the project line, and the file list does not promise it', words(h2).slice(0, 400));
+    const ready = load('ready');
+    ok(/data-marker-state="present"><code[^>]*>early-computing\/exhibit-site<\/code>/.test(answer(sheet(ready))) && /should show AGENTS\.md and \.curator-project/.test(words(sheet(ready))), 'M2 CONTROL: a full marker and a present AGENTS.md are said as they are');
+    const gem = load('block-in-gemini-md-only');
+    ok(/should show GEMINI\.md and \.curator-project/.test(words(sheet(gem))), 'M2 the file named is the one with the block (GEMINI.md), not the agent\'s first name', words(sheet(gem)).slice(0, 500));
+    const absent = load('block-file-absent');
+    ok(!/should show AGENTS\.md/.test(words(sheet(absent))), 'M2 an absent instruction file is not promised in the file list');
+    const nf = load('folder-not-set');
+    ok(/data-marker-state="unknown"/.test(answer(sheet(nf))) && /data-setup-act="choose-repo"/.test(sheet(nf)), 'M2 folder not set: the answer names no line; the sheet asks for the folder');
+  }
+
+  // M4 — another computer's save under another name is that computer's.
+  {
+    const d = load('saved-here-own-then-there-other-name');
+    const t = ag(d);
+    const card = M.agentChecklist(t, d, { ...o, simple: true });
+    const save = card.items.find((i) => i.key === 'save');
+    ok(card.kind === 'ready' && save.state === 'done' && /^Saved 5 days ago from this Mac\.$/.test(card.reason), 'M4 saved here 5 days ago, on travel-air under “main” 2 h ago: this Mac\'s card is Ready, its save line done', JSON.stringify([card.kind, save.state, card.reason]));
+    const ns = simpleNotices(d).filter((x) => x.tool === 'antigravity');
+    ok(ns.length === 1 && !ns[0].pointsTo && /travel-air/.test(ns[0].title) && !/travel-air-9a8b7c|“antigravity”/.test(ns[0].title + ns[0].line),
+      'M4 the notice names travel-air (not its folder id, not the agent\'s id) and points to no line of this Mac', JSON.stringify(ns));
+    const h = reader(d, false);
+    const other = (/<section class="mem-setup-ev mem-setup-other"[\s\S]*?<\/section>/.exec(h) || [''])[0];
+    ok(/data-away-fix/.test(other) && /git pull/.test(words(other)) && !/mem-setup-todo/.test(h), 'M4 the reader says it under "On your other computer", with what clears it; no to-do box on this Mac');
+    const row = M.agentMatrix(d, o).find((r) => !r.here && r.tool === 'antigravity');
+    ok(row && /went under “main”/.test(row.reason), 'M4 Pro: the other computer\'s row says why', row && row.reason);
+    const e = load('saved-elsewhere-other-name');
+    const c2 = M.agentChecklist(ag(e), e, { ...o, simple: true });
+    ok(c2.kind === 'needs-you' && /^Has not saved from this Mac yet — it last saved .+ on travel-air, under “main”\.$/.test(c2.reason) && c2.items.find((i) => i.key === 'save').state === 'todo',
+      'M4 saved only on travel-air under “main”: this Mac has not saved — said with where and under which name', JSON.stringify([c2.kind, c2.reason]));
+    ok(simpleNotices(e).filter((x) => x.tool === 'antigravity').every((x) => !x.pointsTo), '…and its notice points to no line of this Mac');
+    // CONTROL: a save under another name FROM THIS Mac is still this Mac's fix, with the folder and the first message.
+    const hereD = load('saved-here-other-name');
+    const c3 = M.agentChecklist(ag(hereD), hereD, { ...o, simple: true });
+    const box = (/<section class="mem-setup-todo[\s\S]*?<\/section>/.exec(reader(hereD, false)) || [''])[0];
+    ok(c3.kind === 'needs-you' && c3.items.find((i) => i.key === 'save').state === 'fix' && /data-setup-act="copy-first-task"/.test(box) && /data-setup-act="copy-path"/.test(box) && /from this Mac/.test(words(box)) && !/from this computer/.test(words(box)),
+      'CONTROL M4: a save under another name from THIS Mac stays this Mac\'s fix; its box names the folder, the first message, "this Mac"', words(box).slice(0, 400));
+    ok(!/“antigravity”|demo-mac-4d3e2f/.test(c3.items.find((i) => i.key === 'save').reason), 'minor 4: Simple\'s save line carries no internal id', c3.items.find((i) => i.key === 'save').reason);
+  }
+
+  // M3 — with no folder the pair is still drawn; its press is handled (memory.js, e2e) — here: what the model says.
+  {
+    const d = load('folder-not-set');
+    const it = M.agentChecklist(ag(d), d, o).items.find((i) => i.key === 'instructions');
+    ok(it.actions.length === 2 && it.actions[1].label === 'Show the file' && it.state === 'wait', 'M3 folder not set: the line keeps Copy + Show the file (its press opens the set-the-folder prompt, e2e-projects)');
+    ok(M.instructionsCard(d, o).actions.some((a) => a.attrs['data-setup-act'] === 'choose-repo'), '…and the instructions card offers Set the folder');
+  }
+
+  // minor 1, 2 — other copies.
+  {
+    ok((load('other-copy-worktree-and-symlink').otherCopies || []).length === 0, 'minor 1: a linked worktree of the same repository (and a symlink, a subfolder) is not another copy');
+    const g = load('other-copy-git-remote-no-marker');
+    const n = M.copyNotices(g, o)[0];
+    ok(n && !/names this project too/.test(n.line) && /same as this project’s folder’s/.test(n.line) && !/foundations mirror/.test(n.line), 'minor 2: a copy found by the set folder\'s origin says so (no marker, no "foundations mirror")', n && n.line);
+    const mk = M.copyNotices(load('other-copy-marker'), o)[0];
+    ok(mk && /1 commit behind/.test(mk.line) && /\.curator-project names this project/.test(mk.line), 'CONTROL minor 2: a copy whose marker names it says that, and how far behind', mk && mk.line);
+  }
+
+  // minor 5, 6 — skills words; an absent file; Show the files opens a present one.
+  {
+    const r = load('ready');
+    const pro = words(reader(r, true));
+    ok(/2 of 2 current in ~\/\.gemini\/config\/skills\b/.test(pro) && !/<plugin>/.test(pro), 'minor 5: Pro\'s reader names the folder the skills were found in, not the template path', pro.slice(0, 600));
+    const cc = M.agentChecklist(r.tools.find((t) => t.id === 'claude-code'), r, { ...o, simple: true }).items.find((i) => i.key === 'skills');
+    ok(cc.state === 'cant' && !/^Can’t check here/.test(cc.reason) && /Claude account/.test(cc.where), 'minor 5: account-held skills: the reason is not "Can\'t check here" twice; where says the Claude account', JSON.stringify([cc.reason, cc.where]));
+    const ab = load('block-file-absent');
+    const it = M.agentChecklist(ag(ab), ab, o).items.find((i) => i.key === 'instructions');
+    ok(/is not in ~\/code\/exhibit-site yet/.test(it.reason) && !/doesn’t mention/.test(it.reason), 'minor 6: an absent file: the line says it is not in the folder yet, as the instructions card does', it.reason);
+    const gem = load('block-in-gemini-md-only');
+    const ic = M.instructionsCard(gem, o).actions.find((a) => a.attrs['data-setup-act'] === 'file-open');
+    ok(ic && ic.attrs['data-name'] === 'GEMINI.md', 'minor 6: Show the files opens a file that is there (GEMINI.md), not the first name alphabetically', ic && ic.attrs['data-name']);
+  }
+
+  // The pins the audit found unpinned (X6, X13, X16, X18).
+  {
+    const both = load('saved-both');
+    const sv = M.agentChecklist(ag(both), both, o).items.find((i) => i.key === 'save');
+    ok(sv.state === 'done' && /^Saved 5 days ago from this Mac\.$/.test(sv.reason), 'X6: the card\'s save line reads THIS Mac\'s own save (5 days), never the newest anywhere (2 hr, travel-air)', sv.reason);
+    const gem = load('block-in-gemini-md-only');
+    const pair = M.agentChecklist(ag(gem), gem, o).items.find((i) => i.key === 'instructions').actions[1];
+    ok(pair.attrs['data-name'] === 'GEMINI.md', 'X13: Show the file opens the file the agent reads here (GEMINI.md), never always AGENTS.md', pair.attrs['data-name']);
+    const g = load('other-copy-git-remote-no-marker');
+    const zero = { ...g, otherCopies: [{ ...g.otherCopies[0], behind: 0 }] };
+    ok(!/behind/.test(M.copyNotices(g, o)[0].line) && !/behind/.test(M.copyNotices(zero, o)[0].line) && !/behind/.test(words(S.openInAgentContent(zero, 'antigravity', { pro: false, word: 'Mac' }).bodyHtml)),
+      'X16: "N commits behind" is never said when git knows none (null) or 0');
+    const so = load('saved-only-elsewhere');
+    const line = M.agentChecklist(ag(so), so, o).items.find((i) => i.key === 'save').reason;
+    ok(line.includes('Open ~/code/exhibit-site in Antigravity'), 'X18: the save line names the SET folder', line);
+  }
+}
+
+section('§M minors on synthetic data: two stale skills, the Then marks, Set it up for me');
+{
+  const d = build('skills stale');
+  d.toFix[0].skills = ['my-curator', 'curator-continuity'];
+  d.toFix[0].fixes = [{ kind: 'download-skill', skill: 'my-curator' }, { kind: 'download-skill', skill: 'curator-continuity' }];
+  const it = M.agentChecklist(d.tools[0], d, { machineWord: 'Mac' }).items.find((i) => i.key === 'skills');
+  ok(it.action && it.action.attrs['data-setup-act'] === 'tool-open' && it.action.attrs['data-step'] === 'skills', 'minor 9: two stale skills: the line opens the step with both downloads, not one download', JSON.stringify(it.action));
+  const one = build('skills stale');
+  ok(M.agentChecklist(one.tools[0], one, { machineWord: 'Mac' }).items.find((i) => i.key === 'skills').action.attrs['data-setup-act'] === 'download', 'CONTROL minor 9: one stale skill keeps its one download');
+  // minor 7: under Then a step to DO is "○", a step to FIX "!".
+  const t2 = build('skills missing');
+  t2.toFix = []; t2.tools[0].parts.skills = { state: 'none', word: 'missing' }; t2.tools[0].skillsTarget = { path: '~/.gemini/config/skills', verified: true };
+  t2.tools[0].saved = { state: 'none', at: null };
+  t2.tools[0].parts.mcp = { state: 'none', word: 'not found' };
+  const h = S.toolReaderContent(t2, 'antigravity', { pro: false, word: 'Mac' }).bodyHtml;
+  const then = (/<section class="mem-setup-ev" aria-label="Then">[\s\S]*?<\/section>/.exec(h) || [''])[0];
+  ok(then && !/aria-hidden="true">!<\/span>/.test(then) && /aria-hidden="true">○<\/span>/.test(then), 'minor 7: a step to do under Then carries ○, not "!"', then.slice(0, 300));
+  // minor 8: Set it up for me in the reader's connect step, and in Pro's table.
+  const box = (/<section class="mem-setup-todo[\s\S]*?<\/section>/.exec(h) || [''])[0];
+  ok(/data-setup-act="connect-tool" data-tool="antigravity"/.test(box), 'minor 8: the reader\'s connect step offers Set it up for me', box.slice(0, 300));
+  const html = P.matrixTable({ rows: M.agentMatrix(t2, { machineWord: 'Mac' }), view: 'all' });
+  ok(/data-prj-act="connect-tool" data-tool="antigravity"/.test(html), 'minor 8: Pro\'s table offers Set it up for me where this computer is not connected');
+  ok(!/data-prj-act="connect-tool"/.test(P.matrixTable({ rows: M.agentMatrix(base(), { machineWord: 'Mac' }), view: 'all' })), 'CONTROL minor 8: not where it is connected');
+  // M6: the routes are under the column names, not in them.
+  ok(/>Connection<span class="kit-th-sub">this computer only<\/span>/.test(html) && !/Connection · this computer only<\/th>/.test(html), 'M6: the route sits under its column name');
+}
+
+section('§W findOtherCopies: a linked worktree is the same repository; the cap counts after the exclusions');
+{
+  const { execFileSync } = await import('node:child_process');
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'agents-wt-')));
+  try {
+    const gitc = (cwd, ...a) => execFileSync('git', a, { cwd, stdio: 'ignore', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', HOME: home, GIT_AUTHOR_NAME: 'a', GIT_AUTHOR_EMAIL: 'a@example.com', GIT_COMMITTER_NAME: 'a', GIT_COMMITTER_EMAIL: 'a@example.com' } });
+    const own = join(home, 'code', 'harbor-api'); mkdirSync(own, { recursive: true });
+    gitc(own, 'init', '-q', '-b', 'main');
+    writeFileSync(join(own, '.curator-project'), 'software/harbor-api\n');
+    gitc(own, 'add', '-A'); gitc(own, 'commit', '-q', '-m', 'i');
+    const wt = join(own, '.claude', 'worktrees', 'agent-1'); mkdirSync(join(own, '.claude', 'worktrees'), { recursive: true });
+    gitc(own, 'worktree', 'add', '-q', wt, '-b', 'wt1');
+    ok(C.gitCommonDir(wt) !== null && C.gitCommonDir(wt) === C.gitCommonDir(own), 'a linked worktree and its checkout share one git common dir');
+    const clone = join(home, 'Desktop', 'harbor-old'); mkdirSync(join(home, 'Desktop'), { recursive: true });
+    gitc(home, 'clone', '-q', own, clone);
+    ok(C.gitCommonDir(clone) !== C.gitCommonDir(own), 'CONTROL: a clone is another repository');
+    const git = async () => ({ ok: false, out: '' });
+    const out = await C.findOtherCopies({ home, domain: 'software', project: 'harbor-api', repoPath: own, git,
+      sources: [{ path: wt, why: 'claude-code' }, { path: clone, why: 'claude-code' }] });
+    ok(out.length === 1 && out[0].path === clone, 'minor 1: the worktree is not another copy; the clone is', JSON.stringify(out.map((c) => c.path)));
+    // minor 3: five excluded paths first (the set folder, worktrees) do not use up the cap of five.
+    const wts = [];
+    for (let i = 2; i <= 6; i++) { const w = join(own, '.claude', 'worktrees', 'agent-' + i); gitc(own, 'worktree', 'add', '-q', w, '-b', 'wt' + i); wts.push(w); }
+    const out2 = await C.findOtherCopies({ home, domain: 'software', project: 'harbor-api', repoPath: own, git,
+      sources: [{ path: own, why: 'claude-code' }, ...wts.map((w) => ({ path: w, why: 'claude-code' })), { path: clone, why: 'claude-code' }] });
+    ok(out2.length === 1 && out2[0].path === clone, 'minor 3: the cap counts after the set folder and its worktrees are left out', JSON.stringify(out2.map((c) => c.path)));
+  } finally { rmSync(home, { recursive: true, force: true }); }
 }
 
 console.log('\n' + '─'.repeat(60));

@@ -848,7 +848,32 @@ const REPO_WHY_TEXT = Object.freeze({
   foundations: 'This project’s foundation documents were read from this folder, and its .curator-project names this project.',
   'hook-log': 'A Curator hook started a session for this project in this folder.',
   'git-remote': 'Its git remote is the GitHub repository this project’s foundations mirror (it has no .curator-project for this project yet).',
+  'same-origin': 'Its git remote is the same as this project’s folder’s (it has no .curator-project for this project yet).',
 });
+
+/**
+ * The real path of a folder's git COMMON directory — the same for a checkout
+ * and every linked worktree of it (`.git` is then a file "gitdir: …/.git/
+ * worktrees/<name>", whose `commondir` points back). Read from the files, no
+ * subprocess. Null when the folder is not a git checkout.
+ */
+export function gitCommonDir(dir) {
+  try {
+    const g = path.join(dir, '.git');
+    const st = statSync(g);
+    let gitdir;
+    if (st.isDirectory()) gitdir = g;
+    else if (st.isFile()) {
+      const m = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(g, 'utf8').slice(0, 4096));
+      if (!m) return null;
+      gitdir = path.resolve(dir, m[1]);
+    } else return null;
+    let common = gitdir;
+    const cf = path.join(gitdir, 'commondir');
+    if (existsSync(cf)) common = path.resolve(gitdir, readFileSync(cf, 'utf8').slice(0, 4096).trim());
+    return realpathSync(common);
+  } catch { return null; }
+}
 
 /** `owner/repo` of a folder's `origin`, read from `.git/config` — no subprocess, no fetch. */
 export function originRepoOf(dir) {
@@ -878,7 +903,7 @@ export function originRepoOf(dir) {
  *   githubRepos — `owner/repo` strings from the project's foundation sources
  * @returns {Array<{path, display, why, whyText}>} at most REPO_CANDIDATE_MAX
  */
-export function findRepoCandidates({ home, domain, project, sources = [], githubRepos = [] }) {
+export function findRepoCandidates({ home, domain, project, sources = [], githubRepos = [], exclude = null }) {
   const out = [];
   const seen = new Set();
   const remotes = new Set((githubRepos || []).filter((x) => typeof x === 'string').map((x) => x.toLowerCase()));
@@ -896,6 +921,7 @@ export function findRepoCandidates({ home, domain, project, sources = [], github
     const p = usable(s && s.path);
     if (!p || seen.has(p)) continue;
     seen.add(p);
+    if (typeof exclude === 'function' && exclude(p)) continue;
     const mk = readMarkerLine(p, { domain, project });
     if (mk.namesThis) out.push({ path: p, display: tildeUnder(home, p), why: s.why, whyText: REPO_WHY_TEXT[s.why] || '' });
     else if (!mk.present && remotes.size) later.push(p);
@@ -928,8 +954,17 @@ export async function findOtherCopies({ home, domain, project, repoPath, sources
   const remotes = [...(githubRepos || [])];
   const origin = originRepoOf(repoPath);
   if (origin) remotes.push(origin);
-  const found = findRepoCandidates({ home, domain, project, sources, githubRepos: remotes })
-    .filter((c) => real(c.path) !== own);
+  // NOT another copy (fix round): the set folder itself (by its real path,
+  // so a symlink to it is it), and a linked git worktree of the SAME
+  // repository (orchestrator decision on audit minor 1: a worktree under
+  // .claude/worktrees/ is the same repository, not a second checkout). The
+  // exclusion happens BEFORE the cap of REPO_CANDIDATE_MAX (minor 3).
+  const ownCommon = gitCommonDir(repoPath);
+  const exclude = (p) => real(p) === own || (ownCommon !== null && gitCommonDir(p) === ownCommon);
+  const found = findRepoCandidates({ home, domain, project, sources, githubRepos: remotes, exclude })
+    .map((c) => (c.why === 'git-remote' && origin && originRepoOf(c.path) === origin && !(githubRepos || []).map((x) => String(x).toLowerCase()).includes(origin)
+      // Found by the SET FOLDER'S origin, not a foundations mirror (minor 2).
+      ? { ...c, why: 'same-origin', whyText: REPO_WHY_TEXT['same-origin'] } : c));
   const out = [];
   for (const c of found) {
     let behind = null;
@@ -1346,11 +1381,18 @@ export function collectProjectSetup(o) {
           : { state: STATES.UNMEASURED, word: best ? 'AGENTS.md has an older or other block' : 'AGENTS.md has no Curator block', note: 'which file this agent harness reads is not known' });
       } else if (!best) {
         const f = names[0];
+        // The file may not be there at all (audit minor 6): say so, as the
+        // instructions card does ("not in the folder yet").
+        const absent = !(row.block.files || []).some((x) => x && x.name === f && x.present);
         Object.assign(row.block, { state: STATES.FIX, word: 'missing', note: `${fileWord} has no Curator block` });
-        blockItem = item({ ...at, kind: 'block-missing', file: f,
-          text: `${f} in ${repoDisplay} has no Curator instructions, so ${label} doesn’t know this project and may overwrite another agent harness’s handoff.`,
+        blockItem = item({ ...at, kind: 'block-missing', file: f, ...(absent ? { absent: true } : {}),
+          text: absent
+            ? `${f} is not in ${repoDisplay}, so ${label} doesn’t know this project and may overwrite another agent harness’s handoff.`
+            : `${f} in ${repoDisplay} has no Curator instructions, so ${label} doesn’t know this project and may overwrite another agent harness’s handoff.`,
           detail: `${names.includes('CLAUDE.md') ? '' : `${label} reads ${names.join(' and ')}, not CLAUDE.md. `}Paste them at the very top (create the file if it isn’t there), then commit and push.`,
-          simpleText: `The instruction file ${f} in ${repoDisplay} doesn’t mention this project, so ${label} doesn’t know it and may overwrite another agent’s notes.`,
+          simpleText: absent
+            ? `There is no instruction file ${f} in ${repoDisplay} yet, so ${label} doesn’t know this project and may overwrite another agent’s notes.`
+            : `The instruction file ${f} in ${repoDisplay} doesn’t mention this project, so ${label} doesn’t know it and may overwrite another agent’s notes.`,
           simpleDetail: `${names.includes('CLAUDE.md') ? '' : `${label} reads ${names.join(' and ')}, not CLAUDE.md. `}Paste the agent instructions at the very top (create the file if it isn’t there), then commit and push.`,
         }, blockFixes(f, 'Add The Curator instructions'));
       } else if (best.wrongProject) {
@@ -1386,7 +1428,8 @@ export function collectProjectSetup(o) {
 
     // The wrong-name save (v3.79.0), decided now that the block is known.
     if (s && row.saved.wrongScope) {
-      const it = wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gitOf, commitFixes });
+      const it = wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gitOf, commitFixes,
+        machineShort: shortMachineNames(pairs.map((p) => p.machine)).get(s.machine) || null });
       if (it) toFix.push(it);
     }
     {
@@ -1851,9 +1894,13 @@ export function machineRowVerdicts(m, home = '') {
  * file when its session STARTS. So "saved after the instructions changed"
  * does not prove the session saw the current text; the wording says so.
  */
-function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gitOf, commitFixes }) {
+function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gitOf, commitFixes, machineShort = null }) {
   const when = shortDate(s.at);
   const where = s.thisMachine ? thisMachineText() : (s.machine || 'another computer');
+  // Simple names the computer as the app does everywhere (travel-air, not
+  // travel-air-9a8b7c) and never the agent's internal id (audit minor 4).
+  const whereSimple = s.thisMachine ? thisMachineText() : (machineShort || s.machine || 'another computer');
+  const simpleText = `${label}’s last save (${when ? `${when}, ` : ''}on ${whereSimple}) went under “${s.scope}”, not under its own name.`;
   const fields = { tool: id, at: s.at, machine: s.machine || null, thisMachine: !!s.thisMachine, scope: s.scope };
   if (blockItem) {
     // The block line already carries the fix; it explains the save too.
@@ -1869,12 +1916,13 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
     if (!s.thisMachine) {
       if (g && (g.committed === false || g.pushed === false)) {
         return item({ ...fields, kind: 'wrong-scope', blockCurrent: true, file,
-          text,
+          text, simpleText,
           detail: `Your instructions here are current but not yet ${g.committed === false ? 'committed and pushed' : 'pushed'}, so ${where} can’t have them: commit and push ${file} here, then run git pull there.`,
+          simpleDetail: `Your instructions here are current but not yet ${g.committed === false ? 'committed and pushed' : 'pushed'}, so ${whereSimple} can’t have them: commit and push ${file} here, then run git pull there.`,
         }, commitFixes(file, 'Update The Curator instructions'));
       }
       return item({ ...fields, kind: 'wrong-scope', blockCurrent: true, file,
-        text,
+        text, simpleText,
         detail: `Your instructions here are already current, so this clears the next time ${label} saves — after that computer runs git pull.`,
       }, []);
     }
@@ -1883,23 +1931,25 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
     if (changedAt !== null && Date.parse(s.at) > changedAt + 2000) {
       return item({ ...fields, kind: 'wrong-scope', blockCurrent: true, file, savedAfterInstructions: true,
         instructionsChangedAt: new Date(changedAt).toISOString(),
-        text,
+        text, simpleText,
         detail: `Your instructions here are already current, but it saved after ${file} last changed (${shortDate(new Date(changedAt).toISOString())}). If that session started before the change, this clears next time; if not, ask it to save under “${id}”.`,
+        simpleDetail: `Your instructions here are already current, but it saved after ${file} last changed (${shortDate(new Date(changedAt).toISOString())}). If that session started before the change, this clears next time; if not, ask it to save under its own name.`,
       }, []);
     }
     return item({ ...fields, kind: 'wrong-scope', blockCurrent: true, file,
-      text,
+      text, simpleText,
       detail: `Your instructions here are already current, so this clears the next time ${label} saves.`,
     }, []);
   }
   // No block line to carry it: no folder set, a tool that reads no
   // instruction file, or a custom tool whose file is assumed.
   if (!names.length) {
-    return item({ ...fields, kind: 'wrong-scope', text,
+    return item({ ...fields, kind: 'wrong-scope', text, simpleText,
       detail: `${label} reads no instruction file, so tell it in the conversation to save under “${id}”.`,
+      simpleDetail: `${label} reads no instruction file, so tell it in the conversation to save under its own name.`,
     }, []);
   }
-  return item({ ...fields, kind: 'wrong-scope', text,
+  return item({ ...fields, kind: 'wrong-scope', text, simpleText,
     detail: repoPath
       ? `Paste the current instructions at the very top of ${names[0]}; they tell it to save under its own name.`
       : `The current instructions tell it to save under its own name. Set this project’s folder so Setup can check ${names.join(' and ')}.`,

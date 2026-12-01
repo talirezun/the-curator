@@ -10339,12 +10339,42 @@ function patchSetup(token, pressed = false) {
     if (setupReader.kind === 'file') openSetupFileReader(setupReader.key, token, true);
     else if (setupReader.kind === 'computer') openSetupComputerReader(setupReader.key, token);
     // The folder sheet follows the new reading in place (its notices may change).
-    else if (setupReader.kind === 'open') {
-      const c = openInAgentContent(s1.data, setupReader.key, { pro: isPro(), word: thisMachine() });
-      if (c) showSetupReader({ kind: 'open', key: setupReader.key }, c, token);
-    } else refreshSetupToolReader(setupReader.key, token);
+    else if (setupReader.kind === 'open') refreshOpenSheet(setupReader.key, s1.data, token);
+    else refreshSetupToolReader(setupReader.key, token);
   }
   if (state.connect && state.connect.epoch !== null && isCurrentReader(state.connect.epoch)) paintConnect(token);
+}
+
+/**
+ * THE FOLDER SHEET FOLLOWS A NEW READING WITHOUT DROPPING FOCUS (fix round,
+ * audit M5): "Use the other one" sets that copy as the folder, and the
+ * repaint removed the pressed button — focus fell to <body>. The control
+ * pressed comes back when it is still drawn (same action, same path), else
+ * the sheet's heading takes focus; the sheet keeps its scroll.
+ */
+function refreshOpenSheet(toolId, data, token) {
+  const root = document.getElementById('reader-root');
+  const body = root ? root.querySelector('.reader-body') : null;
+  const scroll = body ? body.scrollTop : 0;
+  const act = document.activeElement;
+  const inside = !!(act && root && root.contains(act));
+  const lost = !act || act === document.body;
+  const key = inside && act.getAttribute ? [act.getAttribute('data-setup-act'), act.getAttribute('data-path')] : null;
+  const c = openInAgentContent(data, toolId, { pro: isPro(), word: thisMachine() });
+  if (!c) return;
+  showSetupReader({ kind: 'open', key: toolId }, c, token);
+  const root2 = document.getElementById('reader-root');
+  if (!root2) return;
+  const body2 = root2.querySelector('.reader-body');
+  if (body2) body2.scrollTop = scroll;
+  if (!inside && !lost) return;
+  let back = null;
+  if (key && key[0]) {
+    back = [...root2.querySelectorAll('[data-setup-act="' + key[0].replace(/[^\w-]/g, '') + '"]')]
+      .find((b) => (b.getAttribute('data-path') || null) === (key[1] || null)) || null;
+  }
+  if (!back) back = document.getElementById('mem-setup-open-h');
+  if (back && typeof back.focus === 'function') { try { back.focus({ preventScroll: true }); } catch { back.focus(); } }
 }
 
 /**
@@ -10611,6 +10641,23 @@ async function saveSetupRepo(p, token) {
   maybeLoadSetup(token, true, true);
 }
 
+/** True when this project's folder is set (and there) in the reading on screen. */
+function setupRepoSet() {
+  const s = setupFor();
+  const r = s && s.data && s.data.repo;
+  return !!(r && typeof r.path === 'string' && r.path && r.exists !== false);
+}
+
+/** The set-the-folder prompt, open, in view, with the caret in its field. */
+function openRepoPrompt(token) {
+  state.setupRepoForceOpen = true;
+  patchSetup(token, true);
+  const fold = document.querySelector('[data-mem-fold="setup-repo"]') || document.getElementById('mem-setup-repo-input');
+  if (fold && typeof fold.scrollIntoView === 'function') fold.scrollIntoView({ block: 'nearest' });
+  const input = document.getElementById('mem-setup-repo-input');
+  if (input && typeof input.focus === 'function') { try { input.focus({ preventScroll: true }); } catch { input.focus(); } }
+}
+
 /** Every control step 5 draws (on the page, or in the reader), bound once per node. */
 function bindSetup(root, token) {
   if (!root || typeof root.querySelectorAll !== 'function') return;
@@ -10672,7 +10719,18 @@ function bindSetup(root, token) {
         && document.getElementById('reader-root') && document.getElementById('reader-root').contains(el)) closeReader();
       if (act === 'check') { maybeLoadSetup(token, true, true); return; }
       if (act === 'tool-open') { openSetupToolReader(el.dataset.tool || '', token, el.dataset.step || null); return; }
+      // "Show the file" with no folder set (audit M3: it was a dead press — a
+      // new user's first state): it opens the set-the-folder prompt and says
+      // why, instead of doing nothing.
+      if (act === 'file-open' && !setupRepoSet()) {
+        if (document.getElementById('reader-root') && document.getElementById('reader-root').contains(el)) closeReader();
+        showToast({ key: 'setup-copy', tone: 'neutral', title: 'Set this project’s folder first', lines: ['Then The Curator can show ' + (el.dataset.name || 'the file') + ' and check it.'] });
+        openRepoPrompt(token);
+        return;
+      }
       if (act === 'file-open') { await openSetupFileReader(el.dataset.name || '', token); return; }
+      // Set it up for me, from the reader's connect step (audit minor 8).
+      if (act === 'connect-tool') { openConnectFlow(token, el.dataset.tool || ''); return; }
       if (act === 'computer-open') { openSetupComputerReader(el.dataset.computer || '', token); return; }
       if (act === 'copy-block') { copyAgentInstructions(token); return; }
       // v4.6.0 (owner P-2): the reader's "What to do next" for a harness that
@@ -10800,15 +10858,7 @@ function bindSetup(root, token) {
         await removeSetupTool(el.dataset.tool || '', token);
         return;
       }
-      if (act === 'choose-repo') {
-        state.setupRepoForceOpen = true;
-        patchSetup(token, true);
-        const fold = document.querySelector('[data-mem-fold="setup-repo"]') || document.getElementById('mem-setup-repo-input');
-        if (fold && typeof fold.scrollIntoView === 'function') fold.scrollIntoView({ block: 'nearest' });
-        const input = document.getElementById('mem-setup-repo-input');
-        if (input && typeof input.focus === 'function') { try { input.focus({ preventScroll: true }); } catch { input.focus(); } }
-        return;
-      }
+      if (act === 'choose-repo') { openRepoPrompt(token); return; }
       if (act === 'change-repo') {
         state.setupEditRepo = true;
         state.setupRepoError = null;

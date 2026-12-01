@@ -683,6 +683,10 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     ok(ws && /^Your instructions here are already current, so this clears the next time Antigravity saves — after that computer runs git pull\.$/.test(ws.detail), '…"already current… clears the next time… git pull"', ws?.detail);
     ok(ws && ws.fixes.length === 0 && ws.fix === null && ws.at === '2026-09-25T12:00:00Z' && ws.machine === 'mac-b-222222' && ws.thisMachine === false, '…NO copy button; at / machine / thisMachine carried', ws);
     ok(!/scope/i.test(`${ws.text} ${ws.detail}`), '…and the words say "name", never "scope"');
+    // Agents setup fix round (audit minor 4): Simple names the computer as the
+    // app does (mac-b, not its folder id mac-b-222222) and never the agent's id.
+    ok(ws && ws.simpleText === 'Antigravity’s last save (25 Sep, on mac-b) went under “main”, not under its own name.' && !/mac-b-222222|“antigravity”/.test(`${ws.simpleText} ${ws.simpleDetail}`),
+      '…its Simple twin says the computer\'s name, not its folder id, and not the agent\'s internal id', ws && ws.simpleText);
     const unpushed = run({ pairs: agSave('mac-b-222222', '2026-09-25T12:00:00Z'), machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' }, instructionGit: { 'AGENTS.md': { committed: false, pushed: null } } });
     const wu = unpushed.toFix.find((f) => f.kind === 'wrong-scope');
     ok(wu && /not yet committed and pushed/.test(wu.detail) && wu.fixes.length === 1 && /git push$/.test(wu.fixes[0].command), 'current here but NOT committed: say so, and offer the commit-and-push command (that computer cannot pull it yet)', wu);
@@ -711,8 +715,15 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     mkdirSync(miss, { recursive: true });
     const m = run({ pairs: [], machine: { ids: [] }, machineRows: [], repo: { path: miss, source: 'set' }, addedTools: ['antigravity'] });
     const bm = m.toFix.find((f) => f.kind === 'block-missing');
-    ok(bm && bm.text === `AGENTS.md in ${S.tildeUnder(ROOT, miss)} has no Curator instructions, so Antigravity doesn’t know this project and may overwrite another agent harness’s handoff.`
-      && /Paste them at the very top \(create the file if it isn’t there\), then commit and push\.$/.test(bm.detail), 'block-missing: the contract\'s two lines', bm);
+    // Agents setup fix round (audit minor 6): the file is not there at all, and the line says so.
+    ok(bm && bm.absent === true && bm.text === `AGENTS.md is not in ${S.tildeUnder(ROOT, miss)}, so Antigravity doesn’t know this project and may overwrite another agent harness’s handoff.`
+      && /^There is no instruction file AGENTS\.md in .+ yet,/.test(bm.simpleText)
+      && /Paste them at the very top \(create the file if it isn’t there\), then commit and push\.$/.test(bm.detail), 'block-missing, the file absent: the contract\'s two lines, saying it is not there', bm);
+    writeFileSync(path.join(miss, 'AGENTS.md'), '# Agents\nnothing here\n');
+    const m2 = run({ pairs: [], machine: { ids: [] }, machineRows: [], repo: { path: miss, source: 'set' }, addedTools: ['antigravity'] });
+    const bm2 = m2.toFix.find((f) => f.kind === 'block-missing');
+    ok(bm2 && !bm2.absent && bm2.text === `AGENTS.md in ${S.tildeUnder(ROOT, miss)} has no Curator instructions, so Antigravity doesn’t know this project and may overwrite another agent harness’s handoff.`,
+      'CONTROL: a file that is there without the block says it has no Curator instructions', bm2);
   }
 
   // (e)(f) the marker, through real git

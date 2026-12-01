@@ -426,7 +426,8 @@ section('§10 a tool\'s evidence, in the reader');
   ok(r.title === 'Claude Code' && r.returnFocusTo === 'mem-setup-tool-claude-code', 'titled by the tool; focus returns to its row');
   ok(/<h3 class="mem-setup-ev-h">MCP<\/h3>/.test(r.bodyHtml) && /data-setup-act="reveal" data-path="\/Users\/t\/\.claude\.json">Reveal \.claude\.json/.test(r.bodyHtml),
     'the payload\'s evidence, with its reveal button');
-  ok(/cur-setup-st-q">partly checked</.test(r.bodyHtml), 'the status word at the top');
+  // Fix round (Agents setup audit M1): the status at the top is the card's kind, not the server's word.
+  ok(new RegExp('data-agent-kind="' + S.agentKind(maint().tools.find((t) => t.id === 'claude-code'), maint()) + '"').test(r.bodyHtml) && !/partly checked/.test(r.bodyHtml), 'the status at the top is the card\'s kind (never the server\'s "partly checked")');
   const o = S.toolReaderContent(old(), 'antigravity');
   ok(/AGENTS\.md has no Curator block/.test(o.bodyHtml) && /data-setup-act="copy-block"/.test(o.bodyHtml), 'v3.77.0 shape: the tool\'s own to-fix lines with their fixes');
   ok(/<h3 class="mem-setup-ev-h">Hooks<\/h3>/.test(o.bodyHtml) && /stop hook seen/.test(o.bodyHtml) && /as main — not its own name/.test(o.bodyHtml),

@@ -6,7 +6,12 @@
  *
  *   table({ id, caption?, columns, rows, sortBy?, opens?, pro? }) → HTML
  *
- *   columns  [{ id, label, align?: 'left'|'right', numeric?, sort?, pro? }]
+ *   columns  [{ id, label, sub?, align?: 'left'|'right', numeric?, sort?, pro? }]
+ *            `sub`: a quiet second line under the head (e.g. the route a
+ *            check travels by); a stacked card's label says it after a ·
+ *            `wide`: the column keeps room to read a sentence (min 15em)
+ *   compact  true: tighter cells, top-aligned, the small type — a wide
+ *            table of words (Pro's Agents table) fits its column
  *            `numeric` right-aligns the column in tabular figures (and sorts it
  *            as numbers); `align: 'right'` alone right-aligns text.
  *            `sort: true` makes the head a button (wireTable → onSort).
@@ -116,15 +121,17 @@ export function table(o) {
   const sortBy = opts.sortBy && cols.some((c) => c.id === opts.sortBy.id && c.sort) ? opts.sortBy : null;
   const rows = sortRows(opts.rows, cols, sortBy);
   const right = (c) => c.numeric || c.align === 'right';
+  const subOf = (c) => (typeof c.sub === 'string' && c.sub ? '<span class="kit-th-sub">' + escapeHtml(c.sub) + '</span>' : '');
+  const labelOf = (c) => c.label + (typeof c.sub === 'string' && c.sub ? ' · ' + c.sub : '');
   const head = cols.map((c) => {
-    const cls = 'kit-th' + (right(c) ? ' kit-num' : '');
-    if (!c.sort) return '<th scope="col" class="' + cls + '">' + escapeHtml(c.label) + '</th>';
+    const cls = 'kit-th' + (right(c) ? ' kit-num' : '') + (subOf(c) ? ' kit-th-has-sub' : '') + (c.wide ? ' kit-wide' : '');
+    if (!c.sort) return '<th scope="col" class="' + cls + '">' + escapeHtml(c.label) + subOf(c) + '</th>';
     const state = sortBy && sortBy.id === c.id ? (sortBy.dir === 'desc' ? 'desc' : 'asc') : 'none';
     return '<th scope="col" class="' + cls + '"' +
       (state === 'none' ? '' : ' aria-sort="' + (state === 'asc' ? 'ascending' : 'descending') + '"') + '>' +
       '<button type="button" class="kit-th-btn" data-kit-sort="' + c.id + '">' +
         escapeHtml(c.label) + sortGlyph(state) +
-      '</button></th>';
+      '</button>' + subOf(c) + '</th>';
   }).join('');
   const body = rows.map((r) => {
     const rid = r && typeof r.id === 'string' ? r.id : '';
@@ -134,11 +141,11 @@ export function table(o) {
       const inner = opens && i === 0
         ? '<button type="button" class="kit-td-open"' + (r && typeof r.targetId === 'string' && /^[A-Za-z][A-Za-z0-9_-]*$/.test(r.targetId) ? ' id="' + r.targetId + '"' : '') + ' data-kit-row-open="' + escapeHtml(rid) + '">' + p.html + '</button>'
         : p.html;
-      return '<td class="kit-td' + (right(c) ? ' kit-num' : '') + '" data-label="' + escapeHtml(c.label) + '">' + inner + '</td>';
+      return '<td class="kit-td' + (right(c) ? ' kit-num' : '') + (c.wide ? ' kit-wide' : '') + '" data-label="' + escapeHtml(labelOf(c)) + '">' + inner + '</td>';
     }).join('');
     return '<tr class="kit-tr' + (opens ? ' kit-tr-opens' : '') + '"' + (rid ? ' data-kit-row="' + escapeHtml(rid) + '"' : '') + '>' + tds + '</tr>';
   }).join('');
-  return '<div class="kit-table-wrap" data-kit-table="' + opts.id + '">' +
+  return '<div class="kit-table-wrap' + (opts.compact ? ' kit-table-compact' : '') + '" data-kit-table="' + opts.id + '">' +
     '<table class="kit-table">' +
       (opts.caption ? '<caption class="kit-table-caption">' + escapeHtml(opts.caption) + '</caption>' : '') +
       '<thead><tr>' + head + '</tr></thead>' +

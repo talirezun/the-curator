@@ -286,7 +286,24 @@ export function toolParts(t) {
 
 /** How many to-fix lines name this tool. */
 function fixCountFor(t, data) {
-  return (Array.isArray(data && data.toFix) ? data.toFix : []).filter((f) => f && f.tool === t.id).length;
+  return itemsHere(t, data).length;
+}
+
+/**
+ * A SAVE UNDER ANOTHER NAME MADE ON ANOTHER COMPUTER (fix round, audit M4):
+ * the server's `wrong-scope` item with `thisMachine: false`. It is that
+ * computer's matter — nothing on THIS one fixes it (its instructions here are
+ * current; the other computer runs git pull) — so it never decides this
+ * computer's status, its save line or its tinted line. It is said as a
+ * notice about that computer and in the reader's "On your other computer".
+ */
+export function isElsewhereItem(f) {
+  return !!(f && f.kind === 'wrong-scope' && f.thisMachine === false);
+}
+
+/** The to-fix items about `t` that belong to THIS computer. Pure. */
+export function itemsHere(t, data) {
+  return (Array.isArray(data && data.toFix) ? data.toFix : []).filter((f) => f && t && f.tool === t.id && !isElsewhereItem(f));
 }
 
 /**
@@ -1073,16 +1090,21 @@ export function guideTally(steps) {
  *   ready     nothing left                → "Ready"
  */
 export function harnessRowModel(t, data) {
-  const items = ((data && data.toFix) || []).filter((f) => f && f.tool === t.id);
+  const items = itemsHere(t, data);
   const { steps } = toolGuideSteps(t, data);
   const tally = guideTally(steps);
   const left = tally.left;
   const cantLine = tally.cantWords ? escapeHtml(tally.cantWords) : '';
   const sv = t.saved && isStr(t.saved.at) ? t.saved : null;
   const id = ' data-tool="' + escapeHtml(t.id) + '"';
-  const savedLine = sv
-    ? 'saved ' + ageSpan(sv.at, null) + ' ' + escapeHtml(sv.thisMachine ? 'on this ' + thisMachine() : 'on ' + (isStr(sv.machine) ? machineName(sv.machine, data) : 'another computer'))
-    : escapeHtml('not saved yet');
+  // THIS computer's own save when it has one (fix round: a Ready row said
+  // "saved 2 hr ago on travel-air" beside a card that said 5 days ago here).
+  const hereAt = ownSaveHereAt(t, data);
+  const savedLine = hereAt
+    ? 'saved ' + ageSpan(hereAt, null) + ' ' + escapeHtml('on this ' + thisMachine())
+    : sv
+      ? 'saved ' + ageSpan(sv.at, null) + ' ' + escapeHtml(sv.thisMachine ? 'on this ' + thisMachine() : 'on ' + (isStr(sv.machine) ? machineName(sv.machine, data) : 'another computer'))
+      : escapeHtml('not saved yet');
   const unmeasured = t.measured === false || ((data && data.addable) || []).some((a) => a && a.id === t.id && a.measured === false);
   const untested = unmeasured ? escapeHtml('The Curator hasn’t tested this harness, so check its own settings too.') : '';
   if (items.length) {
@@ -1120,6 +1142,68 @@ export function harnessRowModel(t, data) {
   // the Claude account): "Ready" only beside the design's sub-line (§3.2).
   return { status: 'ready', word: 'Ready', state: 'ok', action: '', cant: tally.cant.length,
     lines: [cantLine ? cantLine + ' · ' + savedLine : savedLine, untested].filter(Boolean) };
+}
+
+/**
+ * THE AGENT'S STATUS KIND (shared/status.js's closed vocabulary), decided
+ * ONCE for the card, the row, Pro's table and the reader (fix round, audit
+ * M1: the reader printed the server's own word — built on the newest save
+ * anywhere — and said "some parts could not be checked here" beside a card
+ * that said Needs you, or "ready" above "1 step left"). Pure.
+ *   fix        → needs-you
+ *   not-here   → off
+ *   steps      → off when not connected here yet, else needs-you
+ *   ready      → ready
+ */
+export function agentKindOf(status, connected) {
+  if (status === 'fix') return 'needs-you';
+  if (status === 'not-here') return 'off';
+  if (status === 'steps') return connected ? 'needs-you' : 'off';
+  return 'ready';
+}
+export function agentKind(t, data) {
+  const m = harnessRowModel(t, data);
+  const { steps } = toolGuideSteps(t, data);
+  return agentKindOf(m.status, !!(steps[0] && steps[0].state === 'done'));
+}
+/** The kind's words (shared/status.js STATUS_WORDS' first word) and the reader's ink. */
+export const KIND_WORDS = Object.freeze({ ready: ['ok', 'Ready'], 'needs-you': ['fix', 'Needs you'], off: ['none', 'Not connected'] });
+
+/**
+ * The instruction file an agent reads in this folder: the one with a current
+ * block, else one with any block, else the first present, else its first
+ * name (moved here from projects/model.js so the folder sheet names the same
+ * file the card does — audit M2). Pure.
+ */
+export function effectiveFile(t) {
+  const files = ((t && t.block && t.block.files) || []).filter((f) => f && isStr(f.name));
+  const cur = files.find((f) => f.present && f.hasBlock && f.current && !f.wrongProject);
+  if (cur) return cur.name;
+  const withBlock = files.find((f) => f.present && f.hasBlock);
+  if (withBlock) return withBlock.name;
+  const present = files.find((f) => f.present);
+  if (present) return present.name;
+  const reads = Array.isArray(t && t.reads) ? t.reads.filter(isStr) : [];
+  return reads[0] || (files[0] && files[0].name) || (FIRST_FILE[t && t.id]) || 'AGENTS.md';
+}
+
+/**
+ * WHERE THE SKILLS WERE FOUND on this computer (audit minor 5): the folder
+ * the evidence names ("my-curator at ~/.gemini/config/skills/my-curator"),
+ * never the adapter's template path (~/.gemini/config/plugins/<plugin>/skills/).
+ * Else the home root it reads, else the template. Pure.
+ */
+export function skillsFolderOf(t) {
+  const ev = (Array.isArray(t && t.evidence) ? t.evidence : []).find((e) => e && e.heading === 'Skills');
+  for (const l of (ev && Array.isArray(ev.lines) ? ev.lines : [])) {
+    const m = /\bat (\S+)\/(?:my-curator|curator-continuity)\b/.exec(String(l));
+    if (m) return m[1];
+  }
+  const tree = t && t.skillsTarget && typeof t.skillsTarget === 'object' ? t.skillsTarget : null;
+  const roots = Array.isArray(tree && tree.roots) ? tree.roots.filter((r) => r && isStr(r.display)) : [];
+  const home = roots.find((r) => r.base === 'home');
+  if (tree && isStr(tree.path) && !/<[^>]*>/.test(tree.path)) return tree.path;
+  return home ? home.display : (tree && isStr(tree.path) ? tree.path : null);
 }
 
 /** One harness, one row: the whole row opens its reader (memory.js binds `data-setup-row`). Pure. */
@@ -1422,6 +1506,8 @@ export function guideStepReason(step, t, o = {}) {
   const sv = t && t.saved && isStr(t.saved.at) ? t.saved : null;
   const elsewhere = () => (sv && !sv.thisMachine && o.data
     ? ' — it last saved ' + (ageWordsFor(sv.at, Date.now(), null) || 'earlier') + ' on ' + (isStr(sv.machine) ? machineName(sv.machine, o.data) : 'another computer')
+      // A save there under another name says the name (audit M4).
+      + (isStr(sv.scope) && t && sv.scope !== t.id && wrongSave({ ...sv, tool: t.id }, o.data) ? ', under “' + sv.scope + '”' : '')
     : '');
   if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on ' + here + ' yet' + elsewhere();
   if (step.key === 'skills') return fix ? 'Its skills need a fix' : 'Its skills are not installed yet';
@@ -1510,14 +1596,6 @@ export function simpleReaderWords(line) {
     .replace(/\bcopy the entry\b/g, 'copy the setup text');
 }
 
-/** The status word the reader shows, in the mode's words. Pure. */
-function readerStatusWord(s, simple) {
-  if (!simple) return s.word;
-  if (s.status === 'partly') return 'some parts could not be checked here';
-  if (s.status === 'no-save') return 'not saved from this computer yet';
-  return s.word;
-}
-
 /** This app's own skill downloads for a tool (a payload href is data). */
 function zipLinksFor(t) {
   const own = Array.isArray(t && t.skillZips) ? t.skillZips.filter((z) => z && isStr(z.href) && SKILL_HREF_RE.test(z.href)) : [];
@@ -1550,7 +1628,7 @@ export function toolGuideSteps(t, data) {
   const parts = toolParts(t);
   const repo = data && data.repo && data.repo.exists !== false ? data.repo : null;
   const repoWhere = repo ? (repo.display || repo.path) : null;
-  const items = ((data && data.toFix) || []).filter((f) => f && f.tool === t.id);
+  const items = itemsHere(t, data);
   const placed = new Set();
   const take = (key) => {
     const got = items.filter((f) => STEP_KINDS[key](String(f.kind || '')));
@@ -1593,6 +1671,9 @@ export function toolGuideSteps(t, data) {
       if (got.length) doors = fromItems(got).doors;
       if (snip && !/data-setup-act="copy-snippet"/.test(doors)) doors = btn2('copy-snippet', setupWordsSimple() ? 'Copy the setup text' : 'Copy MCP entry', ' data-tool="' + escapeHtml(t.id) + '"') + doors;
       if (!snip && !doors) doors = btn2('settings', 'Open Settings › Agents');
+      // Set it up for me (fix round, audit minor 8): the ONE connect flow,
+      // here too, where The Curator can install with a preview.
+      if (!got.length && INSTALL_TOOLS.includes(t.id)) doors = btn2('connect-tool', 'Set it up for me', ' data-tool="' + escapeHtml(t.id) + '"') + doors;
       if (target && isStr(target.file) && !doors.includes('data-path="' + escapeHtml(target.file) + '"')) {
         doors += btnG('reveal', 'Reveal ' + baseName(target.file), ' data-path="' + escapeHtml(target.file) + '"');
       }
@@ -1670,7 +1751,7 @@ export function toolGuideSteps(t, data) {
   {
     const got = take('block');
     const names = readsOf(t);
-    const file = names[0] || 'AGENTS.md';
+    const file = effectiveFile(t);
     let state;
     let html;
     let doors = '';
@@ -1720,7 +1801,7 @@ export function toolGuideSteps(t, data) {
     let html;
     let doors = '';
     const how = 'Open a new conversation in ' + label + ' in your project’s folder' + (repoWhere ? ' (' + repoWhere + ')' : '')
-      + ' and give it a task. It turns ready once it saves this project from this computer under its own name, “' + t.id + '”.';
+      + ' and give it a task. It turns ready once it saves this project from this computer under its own name' + (setupWordsSimple() ? '.' : ', “' + t.id + '”.');
     if (got.length) {
       state = 'fix';
       ({ html, doors } = fromItems(got));
@@ -1860,11 +1941,16 @@ export function todoBox(t, data, step, o = {}) {
   let title = step.title;
   let body = step.html;
   let doors = step.doors;
-  if (step.key === 'save' && step.state !== 'fix') {
+  if (step.key === 'save') {
     title = 'Let it save once, from this ' + word;
     const repo = repoHere(data);
     const project = isStr(data && data.project) ? data.project : 'this project';
-    if (repo) {
+    const fixed = step.state === 'fix';
+    if (fixed) {
+      // A save under another name FROM THIS COMPUTER (audit M4): what went
+      // wrong, then the same exact folder and first message as a first save.
+      body = step.html + (repo ? folderRow(repo, word) : '<p class="mem-setup-ev-p">' + escapeHtml('Set this project’s folder here and this box names the exact folder to open.') + '</p>');
+    } else if (repo) {
       body = '<p class="mem-setup-ev-p">' + escapeHtml(simple
         ? 'Open this folder in ' + label + ' on this ' + word + ', start a new conversation and give it a task. When it saves, it turns Ready.'
         : 'Open ' + repo.display + ' (this ' + word + '’s folder for ' + project + ') in ' + label + ' and give it a task. It turns Ready when it saves under “' + t.id + '” from this ' + word + '.') + '</p>'
@@ -1872,12 +1958,11 @@ export function todoBox(t, data, step, o = {}) {
     } else {
       body = '<p class="mem-setup-ev-p">' + escapeHtml('Open ' + label + ' in this project’s folder on this ' + word + ' and give it a task. It turns Ready after its first save. Set the folder here and this box names it exactly.') + '</p>';
     }
-    doors = '<button type="button" class="btn btn-primary btn-xs" data-setup-act="copy-first-task" data-tool="' + escapeHtml(t.id) + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '">Copy the first message</button>'
+    doors = (fixed ? (step.doors || '') : '')
+      + '<button type="button" class="btn ' + (fixed && step.doors ? 'btn-secondary' : 'btn-primary') + ' btn-xs" data-setup-act="copy-first-task" data-tool="' + escapeHtml(t.id) + '" data-prompt="' + escapeHtml(firstTaskPrompt(data)) + '">Copy the first message</button>'
       + btnG('open-in-agent', 'Which folder, and how to check? ›', ' data-tool="' + escapeHtml(t.id) + '"')
-      + (repo ? '' : btnG('choose-repo', 'Set the folder'));
+      + (repo || (fixed && /data-setup-act="(?:choose|change)-repo"/.test(step.doors || '')) ? '' : btnG('choose-repo', 'Set the folder'));
   }
-  // A save under another name (a fix): its own fix first, then the folder sheet.
-  if (step.key === 'save' && step.state === 'fix') doors = (doors || '') + btnG('open-in-agent', 'Which folder, and how to check? ›', ' data-tool="' + escapeHtml(t.id) + '"');
   return '<section class="mem-setup-todo mem-setup-gstep" id="mem-setup-gstep-' + step.key + '" tabindex="-1" data-guide-step="' + step.key + '" data-guide-state="' + step.state + '" aria-label="' + escapeHtml(title) + '">'
     + '<div class="mem-setup-gbody">'
     + '<div class="mem-setup-ghead"><h3 class="mem-setup-gtitle" id="mem-setup-guide-h" tabindex="-1">' + escapeHtml(title) + '</h3>' + st(cls, w) + '</div>'
@@ -1901,7 +1986,7 @@ function doneItem(t, data, x, o) {
     doors = target && isStr(target.file) ? btn2('reveal', simple ? 'Show the entry' : 'Reveal', ' data-path="' + escapeHtml(target.file) + '"') : '';
   } else if (x.state === 'done' && x.key === 'skills') {
     const ev = (Array.isArray(t.evidence) ? t.evidence : []).find((e) => e && e.heading === 'Skills' && isStr(e.reveal));
-    const tree = t.skillsTarget && isStr(t.skillsTarget.path) ? t.skillsTarget.path : null;
+    const tree = skillsFolderOf(t);
     line = '<p class="mem-setup-ev-p">' + escapeHtml(simple ? 'Both skills installed and current.'
       : toolParts(t).skills.word + (tree ? ' in ' + tree : '') + '.') + '</p>';
     doors = ev ? btn2('reveal', simple ? 'Show the folder' : 'Reveal', ' data-path="' + escapeHtml(ev.reveal) + '"') : '';
@@ -1979,6 +2064,9 @@ export function otherComputersHtml(t, data) {
   const list = otherComputersOf(t, data);
   if (!list.length) return '';
   const label = t.label || t.id;
+  const simple = setupWordsSimple();
+  const away = (Array.isArray(data && data.toFix) ? data.toFix : []).filter((f) => f && f.tool === t.id && isElsewhereItem(f));
+  const awayFor = (c) => (c.own ? null : away.find((f) => !isStr(f.scope) || f.scope === c.scope) || null);
   return '<section class="mem-setup-ev mem-setup-other" aria-label="On your other computer">'
     + '<h3 class="mem-setup-ev-h">' + (list.length === 1 ? 'On your other computer' : 'On your other computers') + '</h3>'
     + '<ul class="mem-setup-steps">' + list.map((c) => '<li class="mem-setup-gstep mem-setup-done-item" data-other-computer="' + escapeHtml(c.name) + '">'
@@ -1987,6 +2075,7 @@ export function otherComputersHtml(t, data) {
       + '<p class="mem-setup-ev-p">' + escapeHtml('Saved ') + ageSpan(c.at, null)
         + escapeHtml((c.own ? ', so it worked there then.' : ' under “' + (c.scope || 'another name') + '”, so it reached The Curator there then.')
           + ' The Curator can’t read that computer’s settings — open this project there to see ' + label + '’s checklist.') + '</p>'
+      + (awayFor(c) ? '<p class="mem-setup-ev-p mem-setup-away" data-away-fix>' + ICON_TRI + ' ' + withPaths(String((simple && isStr(awayFor(c).simpleDetail) ? awayFor(c).simpleDetail : awayFor(c).detail) || '')) + '</p>' : '')
       + '</div></li>').join('') + '</ul></section>';
 }
 
@@ -1997,7 +2086,8 @@ export function otherComputersHtml(t, data) {
 export function toolReaderContent(data, toolId, opts = {}) {
   const t = ((data && data.tools) || []).find((x) => x && x.id === toolId);
   if (!t) return null;
-  const s = toolStatus(t, data);
+  // M1: the card's own status kind, never the server's word.
+  const [kCls, kWord] = KIND_WORDS[agentKind(t, data)] || KIND_WORDS['needs-you'];
   const simple = typeof opts.pro === 'boolean' ? !opts.pro : setupWordsSimple();
   const word = isStr(opts.word) ? opts.word : thisMachine();
   const { steps, placed } = toolGuideSteps(t, data);
@@ -2011,7 +2101,7 @@ export function toolReaderContent(data, toolId, opts = {}) {
   const save = steps.find((x) => x.key === 'save');
   const settled = setup.filter((x) => !LEFT_STATES.includes(x.state));
   const done = setup.filter((x) => x.state === 'done').length;
-  const fixes = (data.toFix || []).filter((f) => f && f.tool === t.id && !placed.has(f));
+  const fixes = itemsHere(t, data).filter((f) => !placed.has(f));
   const notes = fixes.map((f) => fixNote(f, data)).join('');
   const o = { simple, word };
   const also = left.slice(1);
@@ -2020,7 +2110,7 @@ export function toolReaderContent(data, toolId, opts = {}) {
       + also.map((x) => {
         const [cls, w] = GUIDE_MARKS[x.state] || GUIDE_MARKS.todo;
         return '<li class="mem-setup-gstep" id="mem-setup-gstep-' + x.key + '" tabindex="-1" data-guide-step="' + x.key + '" data-guide-state="' + x.state + '">'
-          + '<span class="mem-setup-dmark" data-mark="' + x.state + '" aria-hidden="true">' + (x.key === 'save' ? '○' : '!') + '</span>'
+          + '<span class="mem-setup-dmark" data-mark="' + x.state + '" aria-hidden="true">' + (x.state === 'fix' ? '!' : '○') + '</span>'
           + '<div class="mem-setup-gbody"><div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(x.key === 'save' ? 'Let it save once, from this ' + word : x.title) + '</span>' + st(cls, w)
           + travelsPill(ITEM_ROUTE[x.key], routeWords(ITEM_ROUTE[x.key], simple, word)) + '</div>'
           + (x.key === 'save' && x.state !== 'fix'
@@ -2056,7 +2146,7 @@ export function toolReaderContent(data, toolId, opts = {}) {
     : '';
   const bodyHtml = '<div class="mem-setup-reader">'
     + readerHead(t, data, tally, simple, word)
-    + '<p class="mem-setup-ev-status">' + st(s.state, readerStatusWord(s, simple)) + (tally.cantWords ? ' <span class="mem-setup-gwhen">' + escapeHtml(tally.cantWords) + '</span>' : '') + '</p>'
+    + '<p class="mem-setup-ev-status" data-agent-kind="' + escapeHtml(agentKind(t, data)) + '">' + st(kCls, kWord) + (tally.cantWords ? ' <span class="mem-setup-gwhen">' + escapeHtml(tally.cantWords) + '</span>' : '') + '</p>'
     + todoBox(t, data, left[0] || null, o)
     + notes
     + alsoHtml
@@ -2096,9 +2186,17 @@ export function openInAgentContent(data, toolId, opts = {}) {
   const label = t.label || t.id;
   const repo = repoHere(data);
   const project = isStr(data && data.project) ? data.project : 'this project';
-  const marker = isStr(data && data.markerLine) ? data.markerLine : [data && data.domain, data && data.project].filter(isStr).join('/');
-  const names = readsOf(t);
-  const file = names[0] || 'AGENTS.md';
+  // THE EXPECTED ANSWER IS WHAT IS IN THE FOLDER (audit M2): the line the
+  // set folder's .curator-project really holds (a bare "exhibit-site" too),
+  // never the line The Curator would write; and the instruction file the
+  // card names (effectiveFile), never the agent's first file name.
+  const wanted = isStr(data && data.markerLine) ? data.markerLine : [data && data.domain, data && data.project].filter(isStr).join('/');
+  const mk = repo && data.repo.marker && typeof data.repo.marker === 'object' ? data.repo.marker : null;
+  const markerState = !repo || !mk ? 'unknown' : mk.present && isStr(mk.line) ? 'present' : 'absent';
+  const marker = markerState === 'present' ? mk.line : null;
+  const file = effectiveFile(t);
+  const fileRec = ((t.block && t.block.files) || []).find((f) => f && f.name === file) || null;
+  const filePresent = !!(repo && fileRec && fileRec.present);
   const out = [];
   for (const c of (Array.isArray(data && data.otherCopies) ? data.otherCopies : []).filter((x) => x && isStr(x.path))) {
     const behind = Number.isInteger(c.behind) && c.behind > 0
@@ -2117,7 +2215,17 @@ export function openInAgentContent(data, toolId, opts = {}) {
   const step = (n, title, html) => '<li class="mem-setup-gstep"><span class="settings-block-num mem-setup-gnum" aria-hidden="true">' + n + '</span>'
     + '<div class="mem-setup-gbody"><div class="mem-setup-ghead"><span class="mem-setup-gtitle">' + escapeHtml(title) + '</span></div>' + html + '</div></li>';
   const answer = '<dl class="mem-setup-answer"><dt>folder</dt><dd><code class="mem-setup-inline-path">' + escapeHtml(repo ? repo.path : '(the project’s folder)') + '</code></dd>'
-    + '<dt>.curator-project</dt><dd><code class="mem-setup-inline-path">' + escapeHtml(marker || '—') + '</code></dd></dl>';
+    + '<dt>.curator-project</dt><dd data-marker-state="' + markerState + '">' + (markerState === 'present'
+      ? '<code class="mem-setup-inline-path">' + escapeHtml(marker) + '</code>'
+      : escapeHtml(markerState === 'absent' ? 'no such file — this folder has none yet' : 'the line in the folder’s .curator-project')) + '</dd></dl>'
+    + (markerState === 'absent'
+      ? '<p class="mem-setup-ev-p">' + escapeHtml('To name this project, save a file named .curator-project in that folder with this line, then commit it: ' + wanted + '.') + '</p>'
+        + '<span class="mem-k-doors mem-setup-gdoors">' + btn2('copy-marker', simple ? 'Copy the project line' : 'Copy marker line') + '</span>'
+      : '');
+  const shows = [filePresent ? file : null, markerState === 'present' ? '.curator-project' : null].filter(Boolean);
+  const listLine = shows.length
+    ? 'Its file list should show ' + shows.join(' and ') + ' at the top.'
+    : repo ? 'Its file list should show the files of ' + repo.display + '.' : 'Its file list should show this project’s files.';
   const body = '<div class="mem-setup-reader mem-setup-open-sheet">'
     + '<h3 class="mem-setup-ev-h" id="mem-setup-open-h" tabindex="-1">' + escapeHtml('Open this project in ' + label) + '</h3>'
     + '<p class="mem-setup-ev-p">' + escapeHtml(label + ' reads this project’s instructions from the folder it is opened in. Open this folder — not a folder above it, and not another copy.') + '</p>'
@@ -2128,7 +2236,7 @@ export function openInAgentContent(data, toolId, opts = {}) {
     + out.join('')
     + '<ol class="mem-setup-steps">'
     + step(1, 'Open the folder in ' + label, '<p class="mem-setup-ev-p">' + escapeHtml('Use ' + label + '’s open-folder command and pick ' + (repo ? repo.display : 'the project’s folder') + '. ' + unmeasured) + '</p>')
-    + step(2, 'Check it is the same folder', '<p class="mem-setup-ev-p">' + escapeHtml('Its file list should show ' + file + ' and .curator-project at the top. Or paste this as the first message:') + '</p>'
+    + step(2, 'Check it is the same folder', '<p class="mem-setup-ev-p">' + escapeHtml(listLine + ' Or paste this as the first message:') + '</p>'
       + '<pre class="mem-setup-snippet"><code>' + escapeHtml(CHECK_PROMPT) + '</code></pre>'
       + '<p class="mem-setup-ev-p">' + escapeHtml('It should answer:') + '</p>' + answer
       + '<span class="mem-k-doors mem-setup-gdoors">' + btn2('copy-check-prompt', 'Copy', ' data-prompt="' + escapeHtml(CHECK_PROMPT) + '"') + '</span>')

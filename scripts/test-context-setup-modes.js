@@ -422,7 +422,12 @@ section('§8 ONE COUNT — the row, the Pro reader and the guide agree (v4.2.0 f
   ok(/skills can’t be checked here/.test(textOf(rowOf(simple(d), 'claude-code').all)), '...and the sub-line is on the rendered row');
   ok(guideLeft(reader) === 0 && /Nothing left to do on this \w+\./.test(textOf(reader)) && /skills can’t be checked here/.test(textOf(reader)),
     '...and its reader says the same: nothing left to do, skills can’t be checked (never "1 step to do")', textOf(reader).slice(0, 400));
-  ok(/partly checked/.test(textOf(reader)), '...the reader keeps Pro\'s status word (partly checked), so Pro and the reader still agree');
+  // Fix round (Agents setup audit M1): the reader's status is the CARD's kind
+  // ("Ready"), beside "skills can't be checked here" — the server's own
+  // "partly checked" no longer reaches it, so the row, Pro's table and the
+  // reader say the same word.
+  ok(/data-agent-kind="ready"/.test(reader) && /cur-setup-st-ok">Ready</.test(reader) && !/partly checked/.test(textOf(reader)),
+    '...the reader says the row\'s status (Ready) with the sub-line, never the server\'s "partly checked"');
   // Every harness of every arm: the row's number IS the guide's number.
   let checked = 0;
   for (const [name, mk] of [...ARMS, ['Claude Code, skills unchecked', cc]]) {

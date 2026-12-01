@@ -591,6 +591,20 @@ try {
     await until('the copy', () => (window.__copied || []).length > 0, null, 8000).catch(() => null);
     const block = (await copied())[0] || '';
     step('Copy the instructions puts the project\'s instructions on the clipboard (a real press)', /exhibit-site/.test(block) && block.length > 200, block.slice(0, 120));
+    // Fix round (audit M3): "Show the file" with NO folder set was a dead
+    // press — a new user's first state. It opens the set-the-folder prompt,
+    // with the caret in its field, and says why.
+    const noFolderShow = '[data-prj-panel="agents"] .kit-cl-item[data-cl-item="instructions"] [data-setup-act="file-open"]';
+    if (await page.evaluate((x) => !!document.querySelector(x), noFolderShow)) {
+      await pressAt(noFolderShow);
+      await until('the folder prompt', () => document.activeElement && document.activeElement.id === 'mem-setup-repo-input', null, 8000).catch(() => null);
+      await delay(300);
+      step('M3: Show the file with no folder set opens the set-the-folder prompt, caret in its field, and says why (never a dead press)', await page.evaluate(() => {
+        const a = document.activeElement; const toast = [...document.querySelectorAll('.cur-toast')].map((t) => t.textContent).join(' ');
+        return !!a && a.id === 'mem-setup-repo-input' && /Set this project’s folder first/.test(toast);
+      }), JSON.stringify(await active()));
+      await shot('agents-setup-show-file-no-folder-1440');
+    } else step('M3: an agent card\'s "Show the file" is drawn before the folder is set', false);
     // A project folder on this computer with the instructions in it, and a
     // SECOND copy of it (decision 8), both named in Claude Code's folder list.
     const repo = path.join(ws.home, 'code', 'exhibit-site');
@@ -672,12 +686,29 @@ try {
       await delay(500);
       step('…Copy puts the check prompt on the clipboard', /print your working folder/.test((await copied())[0] || ''), (await copied())[0]);
       await shot('agents-setup-open-sheet-1440');
+      // Fix round (audit M5): "Use the other one" in the sheet sets that copy
+      // as the folder; the sheet repaints in place and focus never lands on body.
+      const useSel = '#reader-root .mem-setup-open-sheet [data-setup-act="use-repo"]';
+      if (await page.evaluate((x) => !!document.querySelector(x), useSel)) {
+        await pressAt(useSel);
+        await until('the sheet on the other copy', () => /exhibit-site-old/.test(((document.querySelector('#reader-root .mem-setup-open-sheet .mem-setup-folder') || {}).textContent) || ''), null, 20000).catch(() => null);
+        await delay(800);
+        const f = await page.evaluate(() => { const a = document.activeElement; const r = document.getElementById('reader-root');
+          return { body: a === document.body, inReader: !!(a && r && r.contains(a)), id: a && (a.id || a.getAttribute('data-setup-act')),
+            folder: ((document.querySelector('#reader-root .mem-setup-open-sheet .mem-setup-folder') || {}).textContent || '').replace(/\s+/g, ' ') }; });
+        step('M5: "Use the other one" in the sheet sets that copy as the folder; the sheet follows, focus stays in it (never body)', !f.body && f.inReader && /exhibit-site-old/.test(f.folder), JSON.stringify(f));
+        await shot('agents-setup-use-other-1440');
+        // Back to the first folder for the rest of this section.
+        await page.evaluate(async (p) => fetch('/api/setup/projects/early-computing/exhibit-site/repo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) }), repo);
+      } else step('M5: the sheet offers "Use the other one" for the second copy', false);
     } else {
       step('"Open this project in ‹agent›" is reachable from the reader (the to-do box, or the save step under Then)', false, rd.text);
     }
     await key('Escape', 'Escape', 27);
     await delay(600);
     step('closing the reader, focus is not on body', !(await active()).body, JSON.stringify(await active()));
+    await pressAt('[data-prj-panel="agents"] [data-setup-act="check"]');
+    await delay(2500);
     // 375 px, Simple.
     await page.setViewport(375, 812, 2);
     await delay(600);
@@ -693,6 +724,20 @@ try {
         && [...p.querySelectorAll('th')].some((h) => /Reason/.test(h.textContent));
     }));
     step('Pro: the instructions card is there too', await page.evaluate(() => !!document.getElementById('prj-agents-instructions')));
+    // Fix round (audit M6): Pro's table FITS at 1440 as the mockup does — the
+    // routes under the column names, every column inside the panel, and a
+    // Reason column wide enough to read (it was ~80 px, five lines).
+    const fit = await page.evaluate(() => {
+      const t = document.querySelector('[data-kit-table="prj-agents"] table'); const panel = document.querySelector('[data-prj-panel="agents"]');
+      if (!t || !panel) return null;
+      const pr = panel.getBoundingClientRect(); const ths = [...t.querySelectorAll('th')];
+      const reason = ths.find((h) => /^Reason/.test(h.textContent.trim()));
+      return { tableRight: Math.round(t.getBoundingClientRect().right), panelRight: Math.round(pr.right), vw: innerWidth,
+        last: Math.round(ths[ths.length - 1].getBoundingClientRect().right), reasonW: reason ? Math.round(reason.getBoundingClientRect().width) : 0,
+        subs: t.querySelectorAll('.kit-th-sub').length };
+    });
+    step('M6 Pro at 1440: every column fits in the panel, the routes sit under the names, Reason is readable (≥ 180 px)',
+      !!fit && fit.last <= fit.panelRight + 1 && fit.tableRight <= fit.vw && fit.reasonW >= 180 && fit.subs >= 5, JSON.stringify(fit));
     await shot('agents-setup-pro-all-1440');
     await pressAt('[data-kit-seg="here"]');
     await delay(800);

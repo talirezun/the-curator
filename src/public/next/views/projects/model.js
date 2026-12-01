@@ -29,8 +29,12 @@ import { isPro } from '../../shared/pro.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, machineNamesOf, fixListOf,
   guideStepReason, nextGuideStep, guideTally, stepKeyOfItem, firstTaskPrompt, itemTitle, routeWords,
-  otherComputersOf, hooksWord, ownSaveHereAt,
+  otherComputersOf, hooksWord, ownSaveHereAt, itemsHere, isElsewhereItem, agentKindOf, effectiveFile, skillsFolderOf,
 } from '../setup-step.js';
+
+// The instruction file an agent reads (moved to setup-step.js so the folder
+// sheet and the card name the same file); re-exported for this module's callers.
+export { effectiveFile };
 
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : (many || one + 's'));
@@ -141,18 +145,15 @@ export function harnessRow(t, data, o = {}) {
   const m = harnessRowModel(t, data);
   const { steps } = toolGuideSteps(t, data);
   const connected = !!(steps[0] && steps[0].state === 'done');
-  let kind;
-  if (m.status === 'fix') kind = 'needs-you';
-  else if (m.status === 'not-here') kind = 'off';
-  else if (m.status === 'steps') kind = connected ? 'needs-you' : 'off';
-  else kind = 'ready';
+  // ONE mapping for the card, the row, Pro's table and the reader (audit M1).
+  const kind = agentKindOf(m.status, connected);
   const fixLines = Number.isInteger(m.fixLines) ? m.fixLines : 0;
   const lines = (m.lines || []).slice(fixLines).map(plainText).filter(Boolean);
   // REVIEW item 1 (v4.3.0 fix round): a row whose to-fix lines are said IN
   // FULL in the notices under the list carries a SHORT reason, never the
   // notice's sentence again — and no fix button of its own: the notice holds
   // the fix, so it appears once (the whole row still opens its steps).
-  const first = ((data && data.toFix) || []).find((f) => f && f.tool === t.id) || null;
+  const first = itemsHere(t, data)[0] || null;
   // v4.6.0 (owner P-2): EVERY row that is not ready says WHY, first, in a
   // short phrase from the step that is next ("Has not saved from this
   // computer yet"), never only a count ("1 step left") the reader has to open
@@ -165,7 +166,7 @@ export function harnessRow(t, data, o = {}) {
   // The row leads with the reason its reader leads with (final round 2): the
   // to-fix line of the step the reader opens on, when one names it.
   const lead = fixLines
-    ? (((data && data.toFix) || []).find((f) => f && f.tool === t.id && next && stepKeyOfItem(f) === next.key) || first)
+    ? (itemsHere(t, data).find((f) => next && stepKeyOfItem(f) === next.key) || first)
     : null;
   // Agents setup: a reason that already says where and when it last saved
   // ("— it last saved 2 months ago on travel-air") is not followed by the
@@ -267,7 +268,7 @@ export function toFixNotices(data, pro, o = {}) {
   const cards = new Map();
   const lineOf = (f, t) => {
     const key = { mcp: 'connect', skills: 'skills', block: 'instructions', save: 'save' }[stepKeyOfItem(f)];
-    if (!lines || !t || !key) return null;
+    if (!lines || !t || !key || isElsewhereItem(f)) return null;
     if (!cards.has(t.id)) cards.set(t.id, agentChecklist(t, data, { machineWord: o.machineWord, simple: true }));
     const it = cards.get(t.id).items.find((x) => x.key === key);
     // Only a line that carries a press takes the fix; otherwise it stays here.
@@ -813,6 +814,8 @@ export function agentMatrix(data, o = {}) {
       lastSave: savedHere,
       saves7: Number.isInteger(saves7.get(t.id)) ? saves7.get(t.id) : null,
       removable: h.removable,
+      // Set it up for me, from Pro's table too (audit minor 8).
+      connectable: !(parts.mcp.state === 'ok') && parts.mcp.state !== 'cant-check',
       here: true,
     });
     const groups = physicalOf(data);
@@ -825,7 +828,7 @@ export function agentMatrix(data, o = {}) {
         harness: labelOf(t),
         computer: c.name,
         kind: 'unknown',
-        reason: 'Can’t read another computer’s files',
+        reason: !c.own && c.scope ? 'Its last save there went under “' + c.scope + '”' : 'Can’t read another computer’s files',
         connected: worked,
         skills: 'unknown',
         instructions: c.own ? worked : 'unknown',
@@ -948,19 +951,6 @@ export function instructionsPair(fileName) {
   ];
 }
 
-/** The instruction file an agent reads in this folder: the one with a current block, else the first present, else its first name. */
-export function effectiveFile(t) {
-  const files = ((t && t.block && t.block.files) || []).filter((f) => f && isStr(f.name));
-  const cur = files.find((f) => f.present && f.hasBlock && f.current && !f.wrongProject);
-  if (cur) return cur.name;
-  const withBlock = files.find((f) => f.present && f.hasBlock);
-  if (withBlock) return withBlock.name;
-  const present = files.find((f) => f.present);
-  if (present) return present.name;
-  const reads = Array.isArray(t && t.reads) ? t.reads.filter(isStr) : [];
-  return reads[0] || (files[0] && files[0].name) || 'AGENTS.md';
-}
-
 /** "committed and pushed" — a file's git words, '' when none was read. */
 export function gitPhrase(g) {
   if (!g || typeof g !== 'object') return '';
@@ -977,7 +967,9 @@ export function agentReason(t, data, o = {}) {
   // The reason is the TINTED line's (the guide's next step): a to-fix item of
   // that step says it in its short words; another step's fix is on its own
   // line and in its notice. A fix that belongs to no step leads.
-  const mine = ((data && data.toFix) || []).filter((f) => f && f.tool === t.id);
+  // THIS computer's items only: another computer's save under another name
+  // is that computer's (audit M4) and never this computer's reason.
+  const mine = itemsHere(t, data);
   const nx = nextGuideStep(steps);
   const first = (nx ? mine.find((f) => stepKeyOfItem(f) === nx.key) : null) || mine.find((f) => !stepKeyOfItem(f)) || (nx ? null : mine[0]) || null;
   if (first) {
@@ -1005,7 +997,7 @@ export function agentChecklist(t, data, o = {}) {
   const h = harnessRow(t, data, o);
   const { steps } = toolGuideSteps(t, data);
   const by = Object.fromEntries(steps.map((x) => [x.key, x]));
-  const items4 = ((data && data.toFix) || []).filter((f) => f && f.tool === t.id);
+  const items4 = itemsHere(t, data);
   const itemOf = (key) => items4.find((f) => stepKeyOfItem(f) === key) || null;
   const repo = data && data.repo && isStr(data.repo.path) && data.repo.exists !== false ? data.repo : null;
   const repoWord = repo ? (repo.display || repo.path) : null;
@@ -1051,9 +1043,14 @@ export function agentChecklist(t, data, o = {}) {
       if (ev) action = { label: 'Show the folder', attrs: { 'data-setup-act': 'reveal', 'data-path': ev.reveal } };
     } else if (x.state === 'fix' && f) {
       reason = fixWords(f);
-      action = fixActionOf(f, t, data, simple);
+      // Two skills to download are two presses: the line opens the step that
+      // holds both (audit minor 9), never one download for two skills.
+      action = fixListOf(f).filter((fx) => fx && fx.kind === 'download-skill').length > 1
+        ? { label: 'Get the skills', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'data-step': 'skills' } }
+        : fixActionOf(f, t, data, simple);
     } else if (x.state === 'cant') {
-      reason = t.skillsTarget && t.skillsTarget.accountHeld ? 'Can’t check here: ' + label + ' keeps skills in your Claude account.' : 'The Curator can’t check ' + label + '’s skills here.';
+      // The line's state already says "can't check here" (audit minor 5: it was said twice).
+      reason = t.skillsTarget && t.skillsTarget.accountHeld ? label + ' keeps skills in your Claude account, which The Curator can’t read.' : 'The Curator did not read ' + label + '’s skills folder on this ' + word + '.';
       action = { label: 'Get the skills', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'data-step': 'skills' } };
     } else if (x.state === 'skip') {
       reason = label + ' has no skills support. The instructions carry what it needs.';
@@ -1064,8 +1061,10 @@ export function agentChecklist(t, data, o = {}) {
       reason = 'The two skills are not in ' + label + '’s skills folder yet.';
       action = { label: 'Get the skills', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'data-step': 'skills' }, primary: next === x };
     }
+    const held = !!(t.skillsTarget && t.skillsTarget.accountHeld);
     items.push({ key: 'skills', title: itemTitle('skills', simple, word),
-      where: simple ? '2 skills, in ' + label + '’s skills folder' : (tree || 'skills'),
+      where: held ? (simple ? '2 skills, in your Claude account or ' + label + '’s skills folder' : 'Claude account · ' + (skillsFolderOf(t) || tree || 'skills'))
+        : simple ? '2 skills, in ' + label + '’s skills folder' : (skillsFolderOf(t) || tree || 'skills'),
       route: route('this-computer'), state: x.state, reason, action });
   }
   // 3 · Knows this project — THE PAIR, always (decision 1)
@@ -1077,12 +1076,18 @@ export function agentChecklist(t, data, o = {}) {
     const nothing = ' Nothing to paste into ' + label + ' itself — it reads ' + file + ' from the folder you open.';
     if (x.state === 'done') {
       reason = 'The instructions are current' + (fileRec && fileRec.atTop ? ', at the top of ' : ' in ') + file + (g ? ', ' + g : '') + '.' + nothing;
+    } else if (x.state === 'fix' && f && repo && fileRec && fileRec.present === false) {
+      // The file is not there at all: the card says so (audit minor 6), as
+      // the project's instructions card does ("not in the folder yet").
+      reason = file + ' is not in ' + repoWord + ' yet, so ' + label + ' doesn’t know this project. Create it with the instructions at the very top, then commit and push.';
     } else if (x.state === 'fix' && f) {
       reason = fixWords(f) + ' Paste the instructions at the very top of ' + file + ', then commit and push.';
     } else if (x.state === 'wait') {
       reason = 'Set this project’s folder so its instructions can be checked. ' + label + ' reads ' + file + ' from the folder you open.';
     } else if (x.state === 'optional') {
       reason = label + ' reads no instruction file The Curator knows. Paste the instructions into its own rules, or skip this.';
+    } else if (fileRec && fileRec.present === false) {
+      reason = file + ' is not in ' + (repoWord || 'the project’s folder') + ' yet. Create it with the instructions at the very top, then commit and push.';
     } else {
       reason = file + ' doesn’t mention this project yet. Paste the instructions at its very top, then commit and push.';
     }
@@ -1170,7 +1175,9 @@ export function instructionsCard(data, o = {}) {
     const g = r ? gitPhrase(r.git) : '';
     return { id: 'file:' + f.name, name: f.name, kind, meta: [word, 'read by ' + f.readers.join(', '), g].filter(Boolean).join(' · ') };
   }).sort((a, b) => a.name.localeCompare(b.name));
-  const first = rows[0] ? rows[0].name : 'AGENTS.md';
+  // Show the file(s) opens a file that IS in the folder (audit minor 6), else the first name.
+  const there = [...files.values()].filter((f) => f.rec && f.rec.present).map((f) => f.name).sort((a, b) => a.localeCompare(b));
+  const first = there[0] || (rows[0] ? rows[0].name : 'AGENTS.md');
   return {
     title: 'This project’s agent instructions',
     line: repo
@@ -1249,7 +1256,11 @@ export function copyNotices(data, o = {}) {
   return (Array.isArray(data && data.otherCopies) ? data.otherCopies : []).filter((c) => c && isStr(c.path)).slice(0, 3).map((c) => ({
     tone: 'attention',
     title: 'Another copy of ' + project + ' is on this ' + word + '.',
-    line: (isStr(c.display) ? c.display : c.path) + (Number.isInteger(c.behind) && c.behind > 0 ? ' is ' + plural(c.behind, 'commit') + ' behind its remote, as of its last fetch.' : ' names this project too.')
+    // WHY it is a copy, in the server's words (audit minor 2: a copy found by
+    // its git origin has no .curator-project, so "names this project too"
+    // was false); "behind" only when git said a number above 0.
+    line: (isStr(c.display) ? c.display : c.path) + ' — ' + (isStr(c.whyText) ? c.whyText : 'Its .curator-project names this project too.')
+      + (Number.isInteger(c.behind) && c.behind > 0 ? ' It is ' + plural(c.behind, 'commit') + ' behind its remote, as of its last fetch.' : '')
       + ' An agent opened there reads that copy’s instructions.' + (repo ? ' Open ' + (repo.display || repo.path) + ' instead, or set the other one as this project’s folder.' : ''),
     actions: [{ label: 'Use the other one', attrs: { 'data-setup-act': 'use-repo', 'data-path': c.path } }],
   }));

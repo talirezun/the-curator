@@ -44,6 +44,32 @@
   cursor: pointer;
 }
 .kit-th-btn:hover { color: var(--text); }
+/* A column's quiet second line (the route a check travels by): never an
+   eyebrow, never upper-case. */
+.kit-th-sub {
+  display: block;
+  margin-top: var(--space-1);
+  font: var(--weight-regular) var(--text-xs)/1.2 var(--font-sans);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text-3);
+}
+@media (max-width: 900px) { .kit-table .kit-th-sub { display: none; } }
+/* `compact` (a wide table of words, Pro's Agents table — audit M6 of the
+   Agents setup round): tighter cells, top-aligned, the small type, so ten
+   columns fit a 1440 px window; a `wide` column keeps room for a sentence. */
+@media (min-width: 901px) {
+  .kit-table-compact .kit-table { font-size: var(--text-sm); }
+  .kit-table-compact .kit-th,
+  .kit-table-compact .kit-td { padding: var(--space-4) var(--space-3); vertical-align: top; }
+  .kit-table-compact .kit-td { overflow-wrap: break-word; }
+  /* A two-word head may take two lines here ("Saved from / it"), so the
+     figures, not the eyebrows, decide each column's width. */
+  .kit-table-compact .kit-th { white-space: normal; }
+  .kit-table-compact .kit-th-btn { text-align: left; }
+  .kit-table-compact .kit-th.kit-num { white-space: nowrap; }
+  .kit-table .kit-wide { min-width: 15em; }
+}
 .kit-th[aria-sort] { color: var(--text-2); }
 .kit-th-sort { flex: none; }
 .kit-td {

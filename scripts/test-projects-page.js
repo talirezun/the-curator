@@ -784,7 +784,11 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
       ['maybeLoadSetup', /loadSetup\(domain, project, token, pressed\)/],
     ]) ok(re.test(lift(mv, fn)), fn + ': a press\'s paint is marked pressed', lift(mv, fn).slice(0, 200));
     const bs = lift(mv, 'bindSetup');
-    ok(!/patchSetup\(token\)/.test(bs) && (bs.match(/patchSetup\(token, true\)/g) || []).length >= 7, 'bindSetup: every patchSetup in the press handlers is pressed (none is a background paint)');
+    // Fix round: "Set the folder" and "Show the file" with no folder both open
+    // the prompt through openRepoPrompt — a press, so its paint is pressed.
+    ok(!/patchSetup\(token\)/.test(bs) && (bs.match(/patchSetup\(token, true\)/g) || []).length >= 6
+      && /openRepoPrompt\(token\)/.test(bs) && /patchSetup\(token, true\)/.test(lift(mv, 'openRepoPrompt')) && !/patchSetup\(token\)/.test(lift(mv, 'openRepoPrompt')),
+      'bindSetup: every patchSetup in the press handlers is pressed (none is a background paint)');
     ok(!/maybeLoadSetup\(token, true\)/.test(bs) && /act === 'check'\) \{ maybeLoadSetup\(token, true, true\)/.test(bs), '...and every re-check a press asks for is pressed');
     ok(/maybeLoadSetup\(token, true\);/.test(lift(mv, 'refreshSetupOnWake')), 'the wake re-check stays a background paint');
   }

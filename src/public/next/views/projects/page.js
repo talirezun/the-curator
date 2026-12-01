@@ -349,7 +349,11 @@ export function matrixTable(mx) {
       // This computer's reason is a never-hide item (Simple's card says the
       // same sentence); another computer's "can't read" is Pro's instrument.
       reason: r.here && r.reason && r.reason !== '—' ? { html: '<span data-never-pro>' + esc(r.reason) + '</span>', sort: r.reason } : (r.reason || '—'),
-      connected: checkCell(r.connected),
+      // Set it up for me from Pro's table (audit minor 8): the ONE connect
+      // flow, where this computer's connection is not done.
+      connected: r.here && r.connectable
+        ? { html: esc(r.connected || 'unknown') + ' ' + btn('Set it up for me', { 'data-prj-act': 'connect-tool', 'data-tool': r.tool }), sort: String(r.connected || '') }
+        : checkCell(r.connected),
       skills: checkCell(r.skills),
       instructions: checkCell(r.instructions),
       // re-audit 2 item 8: "never" beside a 7-day save count was false after a
@@ -362,6 +366,7 @@ export function matrixTable(mx) {
   }));
   return table({
     id: 'prj-agents',
+    compact: true,
     caption: mx.view === 'here' ? 'Every check, on this computer' : 'Every check, per agent and computer',
     opens: true,
     sortBy: mx.sortBy || null,
@@ -369,12 +374,15 @@ export function matrixTable(mx) {
       { id: 'harness', label: 'Harness', sort: true },
       { id: 'computer', label: 'Computer', sort: true },
       { id: 'status', label: 'Status', sort: true },
-      { id: 'reason', label: 'Reason' },
-      { id: 'connected', label: 'Connection · this computer only' },
-      { id: 'skills', label: 'Skills · this computer only' },
-      { id: 'instructions', label: 'Instructions · project’s git' },
-      { id: 'last', label: 'Saved from it · Sync now', sort: true },
-      { id: 'hooks', label: 'Hooks · optional' },
+      // The route each check travels by sits UNDER its name (the mockup;
+      // audit M6: in the head it pushed every column after Instructions
+      // past 1440 px and left Reason ~80 px wide).
+      { id: 'reason', label: 'Reason', wide: true },
+      { id: 'connected', label: 'Connection', sub: 'this computer only' },
+      { id: 'skills', label: 'Skills', sub: 'this computer only' },
+      { id: 'instructions', label: 'Instructions', sub: 'project’s git' },
+      { id: 'last', label: 'Saved from it', sub: 'the note: Sync now', sort: true },
+      { id: 'hooks', label: 'Hooks', sub: 'optional' },
       { id: 'saves', label: 'Saves 7 d', numeric: true, sort: true },
     ].concat((mx.rows || []).some((r) => r.removable) ? [{ id: 'remove', label: 'Remove' }] : []),
     rows,

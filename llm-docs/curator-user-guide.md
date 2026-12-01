@@ -871,7 +871,7 @@ It checks, for this project on this computer: each harness's MCP entry; both ski
 | Ready | Connected, current instructions, saved from this computer | "Saved 8 min ago from this Mac." |
 | Working | The check is running | — |
 
-A step that can't be checked here is never counted as done (Claude Code's skills in the Claude account: "can't check here"). Since 4.6.0 a skills folder The Curator could not read (GitHub Copilot CLI, goose and Kilo read `.agents/skills/` in the project's folder, read only once that folder is set) also says "Its skills can't be checked here", never "not installed", and an agent used on two computers counts its own save from this computer, not only the newest save anywhere. Computers are shown by name, not by folder id. **The agent's reader** puts the one step left first (for the first save: the exact folder with Copy and Show in Finder, Copy the first message, and "Which folder, and how to check?" — a sheet with three steps and a check prompt whose expected answer is the folder and the .curator-project line), then what is done with each route, then the other computer (what a save there proves; the rest unknown), then the evidence folded. The folder a save came from is not recorded yet ("unknown").
+A step that can't be checked here is never counted as done (Claude Code's skills in the Claude account: "can't check here"). Since 4.6.0 a skills folder The Curator could not read (GitHub Copilot CLI, goose and Kilo read `.agents/skills/` in the project's folder, read only once that folder is set) also says "Its skills can't be checked here", never "not installed", and an agent used on two computers counts its own save from this computer, not only the newest save anywhere. Computers are shown by name, not by folder id; another computer's save under another name is that computer's matter (a notice names it; this computer's card follows its own save). Show the file with no folder set opens the set-the-folder prompt. A linked git worktree of the same repository is not "another copy". **The agent's reader** shows the card's status chip and puts the one step left first (for the first save: the exact folder with Copy and Show in Finder, Copy the first message, and "Which folder, and how to check?" — a sheet with three steps and a check prompt whose expected answer is the folder and the line that folder's .curator-project really holds, or that it has none), then what is done with each route, then the other computer (what a save there proves; the rest unknown), then the evidence folded. The folder a save came from is not recorded yet ("unknown").
 
 **With Pro on** (Pro): one table, one row per agent per computer, a computer on every row, **All computers / This Mac** ("Per harness" is retired): Harness · Computer · Status · Reason · Connection · Skills · Instructions · Saved from it · Hooks (not wired / wired · seen ‹age› / not seen running; optional, never decides Ready) · Saves 7 d. Another computer's row says what a save proves ("worked 2 months ago (its last save)") and "unknown" for the rest. The Computers tab (Pro) adds a per-agent grid: this computer beside the others.
 
@@ -887,7 +887,6 @@ The words in Pro's table cells (yes, needs a fix, can’t check here, not checke
 |---|---|
 | ready | Checked, and it works. A harness is ready only once it has saved this project from this computer under its own name |
 | to fix | Shown at the top, with its fix |
-| partly checked | Some of its parts could not be checked here |
 | no save from here | It has not saved this project from this computer yet |
 | can't check here | Nothing on this computer to read, for example skills held by your Claude account |
 | not checked | Needs the project's folder to be set first |
@@ -931,20 +930,20 @@ Each warning is a notice on the Agents tab, in Simple and Pro alike, with its fi
 | `.curator-project` is missing, names another project, isn't committed, or isn't pushed | Use the git command the line offers (it creates or rewrites, commits and pushes); if another computer already saved this project, `git pull` first |
 | Another computer's newer handoff is waiting on GitHub | **Sync now** before you start the agent |
 
-## How do I add an agent harness to Setup, and what are the four steps?
+## How do I add an agent harness to Setup, and what does its checklist ask?
 
 With Pro on, press **+ Add an agent harness** on the Agents tab (called "+ Add a tool" before 4.2.0; with Pro off use **+ Connect an agent**, whose first step is the same choice); a pick opens the connect flow at that harness. The menu has two groups, **Known harnesses** and **Other**; each row gives the harness's name, then what it reads and where its MCP settings live, with "not measured" where that location hasn't been verified. Its foot line: "Adds it to this list so Setup can guide you through it on this computer." Nothing is written.
 
-The harness's page then opens in the side panel on four numbered steps, the same in both views (a harness that is already ready opens on its evidence instead):
+Its card on the Agents tab has three things and a proof, the same in both views (Pro shows them as table columns); its reader in the side panel opens on the one step left, then what is done:
 
-| Step | What it asks | How often |
+| Line | What it asks | Route |
 |---|---|---|
-| 1. Connect it to The Curator | Put the MCP entry in the exact file it reads: **Copy MCP entry**, **Reveal** if the file exists, **Install for me** where offered | Once per computer, for every project |
-| 2. Teach it how to use The Curator | Install the two skills. A skill is a short instruction pack a harness loads when a task calls for it: my-curator teaches it to read and write your wiki, curator-continuity when to save a handoff. A skill never updates itself, so an old copy can miss a rule added since. Skip when the harness has no skills support | Once per computer, for every project |
-| 3. Point it at this project | Paste the agent instructions at the very top of the file it reads, then commit and push; "not checked yet" until the project's folder is set | Once per project, carried by its git |
-| 4. Let it save once, from this computer | Open a new conversation in the project's folder and give it a task; ready once it saves under its own name | Once per computer |
+| Connected to The Curator | The connection in the harness's own settings: **Set it up for me** (a preview, then Apply), or **Copy the setup text** | This computer only |
+| Knows how to use The Curator | The two skills. A skill is a short instruction pack a harness loads when a task calls for it: my-curator teaches it to read and write your wiki, curator-continuity when to save a handoff. A skill never updates itself, so an old copy can miss a rule added since. Skipped when the harness has no skills support | This computer only |
+| Knows this project | The agent instructions at the very top of the file it reads in the project's folder, committed and pushed; always **Copy the instructions** and **Show the file**; "not checked yet" until the project's folder is set | The project's git |
+| Has saved from this computer (the proof) | Open the project's folder in it and give it a task; Ready once it saves under its own name from this computer | Your notes, Sync now |
 
-A warning about the harness appears inside the step it belongs to. Closing the side panel returns focus to the row.
+A warning about the harness appears on the line it belongs to. Closing the side panel returns focus to the card.
 
 ## How do I add a harness that isn't in the list?
 

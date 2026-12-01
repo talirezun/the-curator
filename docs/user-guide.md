@@ -1949,9 +1949,11 @@ above the note](#the-notices-above-the-note).
 
 ##### Agents — who can open this notebook
 
-One row per agent harness on this project, each with **one status** (Ready · Needs you · Not
-connected), at most **one action**, and a row that opens that agent's setup steps in the reader. The
-full chapter — the rows, the four setup steps, every check and what Pro's table adds — is
+The project's instructions card, then one checklist card per agent, each with **one status**
+(Ready · Needs you · Not connected) and its reason beside it, and four lines — Connected · Knows how
+to use The Curator · Knows this project · Has saved from this computer (the proof) — each with one
+action. **Details ›** opens the agent in the reader, the one step left first. The full chapter — the
+cards, the reader, the folder sheet and what Pro's table adds — is
 [§13e, The Setup check in the app](#13e-the-setup-check-in-the-app).
 
 ##### Starting kit — what every agent reads first
@@ -2887,7 +2889,7 @@ page](#10-manage-your-domains) (v4.4.0), [Chat](#9-chat-with-your-brain) (v4.5.0
 | **Header** | Name and one status sentence | + six tiles: Last save · Agents · Saves (7 days) · Documents · Knowledge · Starting kit |
 | **Sidebar** | Your projects | + a filter field and each project's work-stream count |
 | **Now** | The latest note as text, Earlier notes | + the note's facts and its work-stream's journal, as tables |
-| **Agents** | One row per agent, one status | + one table row per agent per computer — Connected · Skills · Instructions · Hooks · Last save · Saves 7 d |
+| **Agents** | The instructions card and one checklist card per agent: one status, its reason, four lines | + one table row per agent per computer — Reason · Connection · Skills · Instructions · Saved from it · Hooks · Saves 7 d |
 | **Starting kit** | Brief · Documents · Knowledge, one bar with the **Reading budget** picker; the Documents row opens the documents table with its **At start** pickers | + that table kept open, and the reading-plan helper |
 | **History · Budget · Computers** | One quiet line naming what Pro adds, with **Turn on Pro ›** | Three more tabs |
 
@@ -4857,10 +4859,11 @@ All three read the same `domains/` folder. Nothing to sync between them. The int
 > version, the MCP and skills in every harness, the block in `CLAUDE.md` *and* `AGENTS.md`, the
 > committed `.curator-project`, syncing at both ends — are one checklist in
 > [§13d](#13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist), and
-> the app checks them for you: **Projects → a project → Agents** shows one row per agent
-> with its status and its next step, and the four setup steps (Connect, Teach, Point it at this
-> project, Let it save once) in the reader ([§13e](#13e-the-setup-check-in-the-app)); **Connect an
-> agent** walks them in one flow. What an agent is handed at the start is the **Starting kit**
+> the app checks them for you: **Projects → a project → Agents** shows one checklist card per
+> agent — Connected, Knows how to use The Curator, Knows this project, and its first save from this
+> computer as the proof — with its status, its reason and the one step to do; the agent's reader
+> puts that step first ([§13e](#13e-the-setup-check-in-the-app)); **Connect an agent** walks the
+> per-computer part in one flow. What an agent is handed at the start is the **Starting kit**
 > ([§7](#session-start-and-the-context-window)).
 > How to write the brief itself is [Writing a standing brief](#writing-a-standing-brief), below.
 
@@ -6237,16 +6240,21 @@ setup lines hold and you give the agent a task.
    the project's folder, which is read only once that folder is set, so until then the line says
    *"Its skills can't be checked here"* and never "not installed". An agent saved on two computers
    counts its own save from THIS one, however old, not only the newest save anywhere; a computer is
-   shown by its **name**, never by its folder id such as `studio-mac-aa11bb`. **Details ›** (on a Ready card **Open
-   its checklist ›**) opens the agent's reader.
+   shown by its **name**, never by its folder id such as `studio-mac-aa11bb`. A save **under another
+   name made on another computer** is that computer's matter: this computer's card follows its own
+   checks and its own save, and a notice names the other computer (the fix there is usually
+   `git pull`). **Show the file** with no project folder set opens the set-the-folder prompt.
+   **Details ›** (on a Ready card **Open its checklist ›**) opens the agent's reader.
 4. **Every warning, as a notice, never folded** — each to-fix line, in Simple and in Pro alike. **A fix
    appears once**: in Simple a warning about one of an agent's four lines says what is wrong and
    ends *"Its fix is on ‹agent›'s checklist, on the “‹line›” line."* — the button is on that line, not
    on the notice. With Pro on (no cards) the notice carries the fix. A
    notice also says when **another copy of this project is on this computer** (*"Another copy of
    ‹project› is on this Mac."* — a folder whose `.curator-project` names this project, or whose origin
-   is the same repository, with how many commits it is behind *as of its last fetch*; The Curator never
-   fetches) with **Use the other one**: an agent opened there reads that copy's instructions.
+   is the same repository, and the notice says which; how many commits it is behind *as of its last
+   fetch*, only when git knows a number above zero; The Curator never fetches) with **Use the other
+   one**: an agent opened there reads that copy's instructions. A linked git worktree of the same
+   repository (for example under `.claude/worktrees/`) is not another copy.
 5. **Files not on GitHub yet** — *"N files are only on this computer."* — *"Counted across all
    domains. Your other computers see the newest note after you sync."* with **Sync now**, when there
    are any.
@@ -6261,16 +6269,20 @@ With **no agent yet**, the tab is one sentence and **Connect an agent**.
 **The agent's reader — the one step left first.** A card's **Details ›** opens the agent in the
 reader on the right, typed *Agent* (Pro: *Agent harness*):
 
-1. One line: how many steps are left **on this ‹computer›**, and when and where it last saved.
+1. One line: how many steps are left **on this ‹computer›**, and when and where it last saved; then
+   the agent's status — the same chip its card shows.
 2. **The step left, first**, tinted. For the first save: *"Let it save once, from this Mac"* — the
    exact folder with **Copy** and **Show in Finder**, **Copy the first message** (a prompt that loads
    the project and ends in a save) and **Which folder, and how to check? ›**. For any other step, that
-   step's words and buttons. Further steps left follow under **Then**.
+   step's words and buttons (the connect step offers **Set it up for me**). A save under another
+   name from this computer shows what went wrong above the same folder and first message. Further
+   steps left follow under **Then**.
 3. **Done on this ‹computer›** — each settled line with its route and its buttons (the instructions
    line again with **Copy the instructions** and **Show the file**). With Pro on, file paths, sizes,
    committed / pushed, the scope, and **Hooks** as an optional line.
 4. **On your other computer** — what a save there proves (*"Saved 2 months ago, so it worked there
-   then."*) and that The Curator can't read that computer's settings.
+   then."*) and that The Curator can't read that computer's settings; a save there under another name
+   says so, with what clears it.
 5. **What The Curator read on this ‹computer›** (Pro: *What Setup read*) — the evidence, folded in
    Simple, open in Pro.
 
@@ -6281,8 +6293,10 @@ updates it in place.
 folder (**Copy**, **Show in Finder**) — *"open this folder, not a folder above it, and not another
 copy"* — and three steps: open the folder with the agent's open-folder command (The Curator has
 **not** checked each agent's menu words, and the sheet says so), check it is the same folder (its
-file list shows the instruction file and `.curator-project`, or paste the **check prompt** — it should
-answer with this folder and this project's line in `.curator-project`), and let it save. The sheet
+file list shows the instruction file and `.curator-project` that are really there, or paste the
+**check prompt** — it should answer with this folder and the line that folder's `.curator-project`
+holds, as it is; with no `.curator-project` there the sheet says so and offers **Copy the project
+line**), and let it save. The sheet
 repeats the *another copy on this computer* notice and, when the folder is not set, asks for it. The
 folder an agent's save came from is **not recorded** yet, so the sheet says it is *unknown* rather
 than guessing.
@@ -6297,7 +6311,7 @@ until v4.6.0, is retired: it put another computer's newest save beside this comp
 |---|---|
 | **Harness** · **Computer** | Which agent, on which computer |
 | **Status** · **Reason** | The same chip and the same reason as Simple's card |
-| **Connection** · **Skills** *(this computer only)* | One word each: *configured*, *needs a fix*, *can't check here*, *no*… |
+| **Connection** · **Skills** *(this computer only)* | One word each: *configured*, *needs a fix*, *can't check here*, *no*…; where this computer is not connected, **Set it up for me** |
 | **Instructions** *(project's git)* | The file's state |
 | **Saved from it** *(Sync now)* · **Saves 7 d** | When it last saved this project from that computer (*not yet*), and how many times in 7 days |
 | **Hooks** *(optional)* | *not wired* · *wired · seen ‹age›* · *not seen running* — hooks remind an agent to read at the start and to save before it stops; they never decide **Ready** |
@@ -6306,7 +6320,9 @@ until v4.6.0, is retired: it put another computer's newest save beside this comp
 **Another computer's row.** The Curator cannot read another computer's files. A cell there says only
 what a save proves — *"worked 2 months ago (its last save)"* for the connection, and for the
 instructions when the save was under the agent's own name — and *unknown* for the rest, never *done*.
-Its Reason reads *"Can't read another computer's files"*. Pro's **Computers** tab adds a grid per
+Its Reason reads *"Can't read another computer's files"*, or, when its last save there went under
+another name, *"Its last save there went under “main”"*. The route each check travels by sits under
+its column name. Pro's **Computers** tab adds a grid per
 agent: this computer beside each other computer, line by line, with whether each line travels.
 
 **Filter…** narrows the table; a row opens that agent's reader. The notices are the same ones
