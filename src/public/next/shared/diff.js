@@ -45,7 +45,13 @@ export function wordDiff(o) {
   const all = diffLines(opts.diff, opts.show);
   const max = Number.isInteger(opts.max) && opts.max > 0 ? opts.max : DIFF_MAX_LINES;
   const shown = all.slice(0, max);
-  const hidden = all.length - shown.length;
+  // A server that lists only some runs says how many it left out (a count
+  // field, whatever its name ends in): those are counted too, never dropped.
+  const d0 = opts.diff && typeof opts.diff === 'object' ? opts.diff : {};
+  const leftOut = Object.keys(d0).filter((k) => /(?:LeftOut|Omitted|More)$/.test(k) && Number.isInteger(d0[k]) && d0[k] > 0)
+    .filter((k) => opts.show === 'yours' ? /^added/.test(k) : opts.show === 'current' ? /^missing/.test(k) : true)
+    .reduce((n, k) => n + d0[k], 0);
+  const hidden = all.length - shown.length + leftOut;
   const truncated = !!(opts.diff && opts.diff.truncated === true);
   if (!shown.length) return '';
   return '<div class="kit-diff" data-part="diff"' + (str(opts.label) ? ' aria-label="' + escapeHtml(opts.label) + '"' : '') + '>'

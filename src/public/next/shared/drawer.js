@@ -145,12 +145,12 @@ export function drawerGroup(o) {
       const acts = r.action ? [r.action] : [];
       if (Array.isArray(r.actions) && r.actions.length) throw new Error('drawer: one action per line');
       const unseen = r.unseen === true && r.kind === 'unknown';
-      return '<div class="kit-drawer-line is-' + r.kind + '" data-state="' + r.kind + '">' + markerShape(r.kind, 16, unseen ? 'unseen' : undefined) +
-        '<span class="kit-drawer-line-text"><span class="kit-drawer-line-title">' + escapeHtml(r.title) +
+      return '<div class="kit-drawer-row is-' + r.kind + '" data-state="' + r.kind + '">' + markerShape(r.kind, 16, unseen ? 'unseen' : undefined) +
+        '<span class="kit-drawer-row-text"><span class="kit-drawer-row-title">' + escapeHtml(r.title) +
           '<span class="visually-hidden">: ' + escapeHtml(unseen ? UNSEEN_WORD : MARKER_WORDS[r.kind][0]) + '</span></span>' +
-          (str(r.sub) ? '<span class="kit-drawer-line-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</span>' +
-        (acts.length ? '<span class="kit-drawer-line-act">' + acts.map((a) => button({ kind: a.kind || 'secondary', size: 'sm', label: a.label, attrs: a.attrs, id: a.id })).join('') + '</span>' : '') +
-        (typeof r.extraHtml === 'string' && r.extraHtml ? '<div class="kit-drawer-line-extra">' + r.extraHtml + '</div>' : '') +
+          (str(r.sub) ? '<span class="kit-drawer-row-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</span>' +
+        (acts.length ? '<span class="kit-drawer-row-act">' + acts.map((a) => button({ kind: a.kind || 'secondary', size: 'sm', label: a.label, attrs: a.attrs, id: a.id })).join('') + '</span>' : '') +
+        (typeof r.extraHtml === 'string' && r.extraHtml ? '<div class="kit-drawer-row-extra">' + r.extraHtml + '</div>' : '') +
       '</div>';
     }).join('') + '</section>';
 }

@@ -128,7 +128,7 @@
 // previous placeholder promised that distinction; it is honoured here.
 
 import {
-  registerView, setSidebar, setMain, escapeHtml, icon,
+  registerView, setSidebar, setMain, patchMain, patchSidebar, escapeHtml, icon,
   isCurrentMount, reportAsyncMountFailure, reportAsyncActionFailure, refreshSyncBadge,
   // THE SHELL'S READER, the panel the wiki opens a page in. A work-stream row
   // opens its handoff there instead of the page printing it (see
@@ -369,7 +369,7 @@ import {
 // (scripts/test-work-stream-delete.js); this file owns the state, the two
 // requests and the listeners.
 import {
-  wsDeleteCardHtml, wsDeleteConfirmMatches, wsDeleteCanSubmit, wsDeleteBody,
+  wsDeleteCardHtml, wsDeleteConfirmMatches, wsDeleteCanSubmit, wsDeleteBody, wsDeleteLabel,
   wsDeleteOutcomeText,
 } from './ws-delete.js';
 // v3.77.0 — step 5 "Setup": the words live in a DOM-free module (its suite
@@ -398,13 +398,15 @@ import { isPro, onProChange, setPro } from '../shared/pro.js';
 import {
   TAB_ITEMS, RETIRED_TABS, renderProjectsPage as renderProjectsPageHtml, loadingPanel, nowPanel, agentsPanel, kitPanel,
   historyPanel, budgetPanel, documentsTable, connectFlowHtml, CONNECT_LABEL,
-  relayGlance, gridGlance, kitGlance, stepsGlance, recordBody, harnessDrawerBody, instructionsCardHtml, relayWidthFor, needsFixId,
+  harnessDrawerBody, instructionsDrawerBody, noteDrawerBody, historyDrawerBody, historyBars, diffFold, relayWidthFor, needsFixId,
+  COPY_INSTRUCTIONS, stepDownPrimaries,
 } from './projects/page.js';
 import {
   statusSentence, newestScope, harnessRows, thisComputerNames, nowNotices, earlierNotes,
   connectChecklist, documentsMeta, briefMeta, kitBudgetFigure, historyRows, filterHistory, connectionsSummary, connectionNotice,
-  agentMatrix, agentChecklist, instructionsCard, NOT_TRAVEL_NOTICE, computerRows, TRAVEL_ROUTES, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
-  relayModel, whoResumes, gridModel, harnessListRows, instructionsRow, needsItems, noteSections, kindWord,
+  agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
+  relayModel, harnessListRows, needsItems, noteSections,
+  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, primaryByState, needTitle, noteCardModel, monogram, skillsFolders,
 } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -413,7 +415,8 @@ import { activeTab, wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows } from '../shared/row.js';
 import { wireTable, nextSort } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
-import { statusChip } from '../shared/status.js';
+import { statusChip, marker as kitMarker } from '../shared/status.js';
+import { count as kitCount } from '../shared/labels.js';
 import {
   fetchInstallStatus, requestPlan, requestApply, renderPlanCard, renderResults, isInstallable, failureWords, copyPlanFor,
 } from './mcp-install.js';
@@ -3532,10 +3535,18 @@ function render(token, why) {
     }
   }
 
-  wire(token);
-  // phase 2: the Projects page's own listeners (tabs, rows, tables, menu).
-  // Called unconditionally — a suite that lifts render() stubs it by name.
-  wireProjects(token);
+  // P7-12 / S4: a patched paint keeps nodes, so their wiring goes through
+  // the ledger (one listener per element and handler, the latest paint's).
+  // `typeof`: a suite that lifts render() has no ledger, and needs none.
+  if (typeof prjLedger !== 'undefined') prjLedger.begin();
+  try {
+    wire(token);
+    // phase 2: the Projects page's own listeners (tabs, rows, tables, menu).
+    // Called unconditionally — a suite that lifts render() stubs it by name.
+    wireProjects(token);
+  } finally {
+    if (typeof prjLedger !== 'undefined') prjLedger.end();
+  }
   restoreFocus();
   // Release 6.1: an open page drawer (a harness, the instructions, the
   // reading budget) follows the new reading.
@@ -3744,7 +3755,7 @@ export function sidebarBandSignature(projects, now = Date.now()) {
   }).join('|');
 }
 
-export function renderProjectGroups(projects, activeDomain, activeProject, identityMap, pro = false) {
+export function renderProjectGroups(projects, activeDomain, activeProject, identityMap, pro = false, markOf = null) {
   const rows = Array.isArray(projects) ? projects.filter(Boolean) : [];
   const order = [];
   const byDomain = new Map();
@@ -3848,7 +3859,10 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
         // OMITTED rather than filled with a placeholder when there is none.
         // v3.74.0: the TOOL leads line three and the headline follows it —
         // the widget's "project · tool" order, in the kit's two event slots.
-        event: p.headline || '',
+        // P7-11 (owner 2026-12-02): TWO lines — the name, then harness + age; the
+        // headline (a third line, truncated) was noise. One marker or ◆ count
+        // on the right, from this project's last-known reading (`markOf`).
+        badgesHtml: typeof markOf === 'function' ? (markOf(p) || '') : '',
         active,
         stateClass: has ? '' : 'mem-row-quiet',
         ariaCurrent: active,
@@ -3863,6 +3877,27 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
   // a store where nothing saved today shows IDLE alone, never an empty head.
   return renderSidebarGroup({ eyebrow: 'Active · last 24 h', alias: 'mem', rowsHtml: activeRows.map(rowHtml).join('') })
     + renderSidebarGroup({ eyebrow: 'Idle', alias: 'mem', rowsHtml: idleRows.map(rowHtml).join('') });
+}
+
+/**
+ * A SIDEBAR ROW'S ONE MARK (P7-11): from the project's LAST-KNOWN reading
+ * (this session's, or the one kept on this computer, S3) — ◆ n when it needs
+ * you, ✓ when an agent harness resumes, ○ before a first save, the turning
+ * mark while the open project is checked. A project never checked here has
+ * no mark: the app does not guess.
+ */
+function prjSidebarMark(p) {
+  if (!p) return '';
+  if (!(p.scopeCount > 0)) return kitMarker('off', { word: 'Not yet', solo: true });
+  const key = keyOf(p.domain, p.project);
+  const open = state.setup && state.setup.domain === p.domain && state.setup.project === p.project ? state.setup : null;
+  const data = (open && open.data) || setupKept.get(key) || null;
+  if (!data) return open && open.loading ? kitMarker('working', { word: 'Checking…', solo: true }) : '';
+  let n = 0;
+  try { n = needsItems(data, { pro: false, machineWord: thisMachine() }).length; } catch { n = 0; }
+  if (n > 0) return kitCount(n, { need: true });
+  const rows = harnessRows(data, { machineWord: thisMachine() });
+  return rows.some((r) => r.kind === 'ready') ? kitMarker('ready', { word: 'Resumes', solo: true }) : '';
 }
 
 function renderSidebar(token) {
@@ -3899,11 +3934,8 @@ function renderSidebar(token) {
       // sidebar's create door is drawn as an outline (the mockup's).
       kind: 'secondary',
     },
-    secondary: {
-      label: 'Check again',
-      id: 'mem-refresh',
-      className: 'mem-refresh',
-    },
+    // P7-11 (owner 2026-12-02): Check again moved to the Agent harnesses
+    // tab, where the checks it re-reads are shown.
   });
 
   if (state.loading) {
@@ -3945,7 +3977,7 @@ function renderSidebar(token) {
     ? '<div class="prj-sidebar-filter"><input type="search" class="prj-search" id="prj-filter" placeholder="Filter projects…"'
       + ' aria-label="Filter projects" autocomplete="off" value="' + escapeHtml(state.projectFilter || '') + '"></div>' : '';
   const rows = filter + renderProjectGroups(
-    listed, state.activeDomain, state.activeProject, state.domainIdentity, isPro());
+    listed, state.activeDomain, state.activeProject, state.domainIdentity, isPro(), prjSidebarMark);
   // v3.76.0 (F4): what the grouping was cut on, for the tick to compare.
   sidebarBandSig = sidebarBandSignature(state.projects);
 
@@ -3953,7 +3985,11 @@ function renderSidebar(token) {
   // glyph and a sentence under the list, belonging to nothing; the second was
   // an eyebrow captioning two ghost buttons. Both are gone, and what is left
   // is the shape all three sidebars share: a title, two actions, and groups.
-  setSidebar(head + rows, token);
+  // P7-12 / S4: a refresh of the same list is a patch (focus and scroll stay).
+  const liveList = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+    ? document.querySelector('#sidebar .mem-row[data-mem-project]') : null;
+  if (liveList && typeof patchSidebar === 'function' && typeof prjLedger !== 'undefined') patchSidebar(head + rows, token);
+  else setSidebar(head + rows, token);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -4076,33 +4112,6 @@ function prjIsHere(raw) {
   return !!(s && s.data && thisComputerNames(s.data).has(raw));
 }
 
-/**
- * PRO'S GLANCE FIGURES (≤ 3, release 6.1): readings about the whole project,
- * beside the tab's one picture. Not a warning, not a cost.
- */
-function prjFigures(read, tab) {
-  const scopes = (read && read.scopes) || [];
-  const cap = prjCapture();
-  const sbt = cap && cap.savesByTool && Array.isArray(cap.savesByTool.tools) ? cap.savesByTool : null;
-  const saves7 = sbt ? sbt.tools.reduce((n, t) => n + (Number.isInteger(t.events) ? t.events : 0), 0) : null;
-  const s = setupFor();
-  const comps = s && s.data ? computerRows(s.data).length : null;
-  if (tab === 'kit') {
-    const facts = foundationsFacts(read);
-    const ss = sessionStartFor();
-    const mcpT = ss && ss.data && ss.data.tokens && Number.isInteger(ss.data.tokens.mcp) ? ss.data.tokens.mcp : null;
-    return [
-      { label: 'At the start', value: mcpT === null ? '—' : tok(mcpT), sub: mcpT === null ? 'not measured yet' : ssPct(mcpT, contextWindowNow()) + ' of ' + windowWord(contextWindowNow()) },
-      { label: 'Documents', value: fmtCount(facts.count), sub: fmtCount(facts.readFirstCount) + ' read first' },
-    ];
-  }
-  return [
-    { label: 'Saves · 7 days', value: saves7 === null ? '—' : (sbt.lowerBound ? '≥ ' : '') + fmtCount(saves7), sub: saves7 === null ? 'not read yet' : sbt.lowerBound ? 'at least: journals read from their newest part' : 'every agent harness' },
-    { label: 'Work-streams', value: fmtCount(new Set(scopes.map((x) => x && x.scope).filter(Boolean)).size) },
-    { label: 'Computers', value: comps === null ? '—' : fmtCount(comps), sub: comps === null ? 'checking…' : 'that saved this project' },
-  ];
-}
-
 /** A notice that asks for a press is a NEEDS-YOU item (amber, its one fix);
  *  one without a press stays a notice — neutral, never amber (P6-V6). */
 function prjSplitNotices(list, idPrefix) {
@@ -4116,23 +4125,25 @@ function prjSplitNotices(list, idPrefix) {
   return { needs, rest };
 }
 
-/** The "···" menu: actions, not a value (listbox action rows). */
+/** The "···" menu: actions, not a value (listbox action rows). P7-11: Check
+ *  again lives on the Agent harnesses tab, where the checks are shown. */
 function prjMoreCfg() {
   return {
     id: 'prj-more',
     triggerText: '···',
     ariaLabel: 'More actions for this project',
     triggerClass: 'btn btn-secondary',
-    actionValues: ['copy-agent', 'check-again'],
+    actionValues: ['copy-agent'],
     options: [
-      { value: 'copy-agent', label: 'Copy agent instructions', action: true },
-      { value: 'check-again', label: 'Check again', action: true },
+      { value: 'copy-agent', label: COPY_INSTRUCTIONS, action: true },
     ],
   };
 }
 
-/** NOW — the model for views/projects/page.js nowPanel (release 6.1). */
-function prjNowModel(read) {
+/** The newest note's warnings (Now's notices), split into needs-you items
+ *  (with a press) and plain notices. One read, shared by the tab and the
+ *  page's needs count. */
+function prjNowSplit(read) {
   const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
   const newest = newestScope(scopes, prjSeconds);
   const nd = prjNewestDetail(newest);
@@ -4146,7 +4157,7 @@ function prjNowModel(read) {
     ? read.unlistedReason
     : n + ' director' + (n === 1 ? 'y entry is' : 'ies are') + ' not addressable by name. They are on disk and are NOT read.';
   const src = cur || newest || {};
-  const split0 = prjSplitNotices(nowNotices({
+  return prjSplitNotices(nowNotices({
     readonly,
     staleWrite: !!state.staleWrite,
     lastSaveKind: src.lastSaveKind || null,
@@ -4158,87 +4169,179 @@ function prjNowModel(read) {
     truncated: !!(cur && cur.truncated),
     sanitised: !!(cur && cur.sanitisedOnRead),
   }), 'now:');
+}
+
+/** The first visit's three steps (j, j2): the rail, and the ONE button of
+ *  the step that is pending (P7-10's primary before a first save). */
+function prjFirstRail(data) {
+  const word = thisMachine();
+  const steps = connectChecklist({ harnessRows: prjHarnessRows(), setup: data }).filter((s) => !s.pre);
+  const pending = steps.find((s) => !s.done) || null;
+  const rail = steps.map((s) => ({ label: s.title, state: s.done ? 'done' : s === pending ? 'needs-you' : 'todo', sub: s.line || '' }));
+  const tools = (data && data.tools) || [];
+  const first = tools[0] || null;
+  const repo = data && data.repo && (data.repo.display || data.repo.path) ? (data.repo.display || data.repo.path) : '';
+  let actions = [];
+  let note = '';
+  if (pending && pending.action) actions = [{ label: pending.action.label, attrs: pending.action.attrs }];
+  if (pending && pending.key === 'tell') {
+    actions = [{ label: COPY_INSTRUCTIONS, attrs: { 'data-setup-act': 'copy-block' }, id: 'prj-first-copy' }];
+    if (data && data.repo) actions.push({ label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': first ? (first.reads && first.reads[0]) || 'AGENTS.md' : 'AGENTS.md' } });
+  }
+  if (pending && pending.key === 'save' && first) {
+    actions = [{ label: 'Copy the first message', attrs: { 'data-setup-act': 'copy-first-task', 'data-tool': first.id, 'data-prompt': firstTaskPromptOf(data) }, id: 'prj-first-message' }];
+    note = 'for ' + (first.label || first.id) + (repo ? ', in ' + repo : '') + ' on this ' + word;
+  }
+  if (pending && pending.key === 'connect' && !actions.length) actions = [{ label: CONNECT_LABEL, attrs: { 'data-prj-act': 'connect' }, id: 'prj-first-connect' }];
+  return { steps: rail.slice(0, 5), actions, note };
+}
+/** The first message a harness is given (setup-step.js firstTaskPrompt's words). */
+function firstTaskPromptOf(data) {
+  const project = data && typeof data.project === 'string' ? data.project : 'this project';
+  const domain = data && typeof data.domain === 'string' ? data.domain : '';
+  return 'Load the project context for "' + project + '"' + (domain ? ' in the "' + domain + '" domain' : '')
+    + ' from The Curator (get_project_context), read the latest note, tell me in two lines where the work stands,'
+    + ' then save your working state (save_working_state).';
+}
+
+/** The week's saves per day (Pro's History row), from the relay's read. */
+function prjSavesPerDay(cap) {
+  const saves = cap && cap.relay && Array.isArray(cap.relay.saves) ? cap.relay.saves : null;
+  if (!saves) return null;
+  const DAY = 86400000;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const t0 = today.getTime() - i * DAY;
+    days.push({ t0, label: ['S', 'M', 'T', 'W', 'T', 'F', 'S'][new Date(t0).getDay()], n: 0 });
+  }
+  for (const s of saves) {
+    const t = Date.parse(s && s.at);
+    if (!Number.isFinite(t)) continue;
+    const d = days.find((x) => t >= x.t0 && t < x.t0 + DAY);
+    if (d) d.n++;
+  }
+  const out = days.map((d) => ({ label: d.label, n: d.n }));
+  out.lowerBound = cap.relay.partial === true;
+  return out;
+}
+
+/** NEXT SESSION — the model for views/projects/page.js nowPanel (P7-1, P7-3, P7-6, P7-10). */
+function prjNowModel(read) {
+  const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
+  const newest = newestScope(scopes, prjSeconds);
+  const nd = prjNewestDetail(newest);
+  const d = state.detail;
+  const cur = nd && nd.current && nd.current.present ? nd.current : null;
+  const readonly = !!(d && d.readonly) || !!(read && read.readonly);
+  const split0 = prjNowSplit(read);
   const onThis = (x) => !!x && x.domain === state.activeDomain && x.project === state.activeProject;
   const deleteHtml = (!readonly && onThis(state.wsDelete) ? wsDeleteCardHtml(state.wsDelete) : '')
     + (onThis(state.wsDeleteOutcome)
       ? '<div class="mem-wsdel-outcome" role="status"><span>' + escapeHtml(state.wsDeleteOutcome.text) + '</span>'
         + '<button type="button" class="btn btn-ghost btn-xs" id="mem-ws-del-dismiss">Dismiss</button></div>'
       : '');
+  const pro = isPro();
+  const s = setupFor();
+  const data = s && s.data;
+  const word = thisMachine();
   const m = {
-    pro: isPro(),
-    notices: split0.rest,
-    needs: split0.needs,
+    pro,
+    notices: split0.rest.slice(),
     hasSave: scopes.length > 0,
     error: state.detailError && !nd ? state.detailError : null,
     deleteHtml,
-    moreOpen: state.prjFolds && state.prjFolds['prj-latest-more'] === true,
   };
-  if (!m.hasSave) {
-    const s = setupFor();
-    m.steps = connectChecklist({ harnessRows: prjHarnessRows(), setup: s && s.data });
-    return m;
-  }
+  if (!m.hasSave) { m.rail = prjFirstRail(data); return m; }
+  m.needs = prjNeeds(read);
+  m.primary = primaryByState({ hasSave: true, needs: m.needs.length });
   const openIsNewest = !d || (newest && d.scope === newest.scope && (d.machine || null) === (newest.machine || null));
-  const split = cur ? splitHandoffPreamble(cur.text || '') : null;
   const eff = effectiveSave(cur || newest);
   const who = (newest && (newest.harnessLabel || newest.harness)) || harnessOf(nd) || '';
   const computer = nd && nd.machineIsThisMachine === true ? 'this ' + thisMachine()
     : newest && newest.machine ? prjMachineName(newest.machine) : '';
-  const parts = cur ? noteSections(split.body) : null;
-  const md = (list) => (list || []).map((x) => (x.heading ? '<h4 class="prj-latest-h">' + escapeHtml(x.heading) + '</h4>' : '') + renderMarkdown(x.body)).join('');
-  m.note = {
-    title: (split && split.headline) || (newest && newest.headline) || (newest && newest.scope) || 'Handoff',
-    by: [who, computer, formatAge(eff.seconds)].filter(Boolean).join(' · '),
-    leadHtml: parts && parts.lead ? renderMarkdown(parts.lead) : '',
-    mainHtml: parts ? md(parts.main) : '',
-    sideHtml: parts ? md(parts.side) : '',
-    more: parts ? parts.more.map((x) => ({ heading: x.heading, html: renderMarkdown(x.body) })) : [],
-    waitHtml: cur ? '' : (nd && nd.current && !nd.current.present
-      ? '<p class="prj-wait">' + escapeHtml(nd.message || 'Nothing has been saved under this handoff on this machine yet.') + '</p>'
-      : (state.nowFailed && state.nowFailed.key === activeKey()
-        ? '<p class="prj-wait" role="alert">' + escapeHtml('The newest note could not be read: ' + state.nowFailed.error) + '</p>'
-        : '<p class="prj-wait" aria-busy="true">Reading the note…</p>')),
-    size: [newest && Number.isInteger(newest.bytes) ? fmtSize(newest.bytes) : '', newest ? 'work-stream “' + newest.scope + '”' : ''].filter(Boolean).join(' · '),
-    targetId: openIsNewest ? 'mem-ws-active' : undefined,
-    deleteScope: readonly || !newest ? null : newest.scope,
-  };
-  m.others = earlierNotes(scopes, newest, { secondsOf: prjSeconds, machineName: prjMachineName, limit: m.pro ? 12 : 4 })
+  if (cur) {
+    const split = splitHandoffPreamble(cur.text || '');
+    const c = noteCardModel(split.body);
+    m.note = {
+      by: [who, computer, formatAge(eff.seconds)].filter(Boolean).join(' · '),
+      mono: who ? monogram(newest && newest.harness, who) : '',
+      title: (split && split.headline) || (newest && newest.headline) || (newest && newest.scope) || 'Handoff',
+      line: c.line,
+      counts: c.counts,
+      size: newest && Number.isInteger(newest.bytes) ? fmtSize(newest.bytes) : '',
+      targetId: openIsNewest ? 'mem-ws-active' : 'prj-note-open',
+    };
+  } else if (nd && nd.current && !nd.current.present) {
+    m.notices.push({ tone: 'info', title: nd.message || 'Nothing has been saved under this handoff on this machine yet.' });
+  } else if (state.nowFailed && state.nowFailed.key === activeKey()) {
+    m.notices.push({ tone: 'error', title: 'The newest note could not be read.', line: state.nowFailed.error });
+  } else {
+    m.noteWait = 'Reading the note…';
+  }
+  m.picksLabel = 'Picks it up on this ' + word;
+  m.picks = data ? harnessPicks(data, { machineWord: word, pro })
+    : (s && s.error ? [] : [{ id: 'checking', mono: '', name: 'This ' + word, kind: 'working', word: 'Checking…' }]);
+  if (s && s.error && !data) m.notices.push({ tone: 'info', title: 'Could not check this ' + word + '.', line: String(s.error) });
+  const cap = prjCapture();
+  const sbt = cap && cap.savesByTool && Array.isArray(cap.savesByTool.tools) ? cap.savesByTool : null;
+  const saves7 = sbt ? sbt.tools.reduce((n, t) => n + (Number.isInteger(t.events) ? t.events : 0), 0) : null;
+  const usedBy = sbt ? sbt.tools.filter((t) => Number.isInteger(t.events) && t.events > 0).length : null;
+  const comps = data ? computerRows(data).length : null;
+  const lb = sbt && sbt.lowerBound ? 'at least ' : '';
+  if (pro && cap) {
+    const r = relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word });
+    if (r) {
+      m.relay = r;
+      m.relayWidth = relayWidthFor(typeof window !== 'undefined' ? window.innerWidth : NaN);
+      m.relayAside = [saves7 === null ? '' : lb + fmtCount(saves7) + ' save' + (saves7 === 1 ? '' : 's'), comps === null ? '' : fmtCount(comps) + ' computer' + (comps === 1 ? '' : 's')].filter(Boolean).join(' · ');
+    }
+  }
+  m.others = earlierNotes(scopes, newest, { secondsOf: prjSeconds, machineName: prjMachineName, limit: pro ? 12 : 4 })
     .map((e) => ({ ...e, targetId: d && !openIsNewest && d.scope === e.scope && (d.machine || null) === e.machine ? 'mem-ws-active' : undefined }));
+  m.history = {
+    line: saves7 === null
+      ? (state.capture && state.capture.error && onThis(state.capture) ? 'The saves could not be read' : 'Reading the saves…')
+      : [lb + fmtCount(saves7) + ' save' + (saves7 === 1 ? '' : 's') + ' in ' + CAPTURE_WINDOW_DAYS + ' days',
+        comps === null ? '' : fmtCount(comps) + ' computer' + (comps === 1 ? '' : 's'),
+        usedBy === null ? '' : fmtCount(usedBy) + ' agent harness' + (usedBy === 1 ? '' : 'es')].filter(Boolean).join(' · '),
+    bars: pro ? historyBars(prjSavesPerDay(cap)) : '',
+  };
   return m;
 }
 
-/** NOW's Record band: this work-stream's journal (+ Pro: every note). */
-function prjNowRecord(read) {
+/** The History drawer's model (P7-6): the relay, this work-stream's journal,
+ *  and (Pro) every note of every work-stream. */
+function prjHistoryDrawerModel(read) {
   const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
   const newest = newestScope(scopes, prjSeconds);
-  if (!newest) return null;
-  const nd = prjNewestDetail(newest);
+  const nd = newest ? prjNewestDetail(newest) : null;
   const entries = nd && nd.journal && Array.isArray(nd.journal.entries) ? nd.journal.entries : [];
   const pro = isPro();
-  const first = entries[0] || null;
+  const cap = prjCapture();
+  const word = thisMachine();
+  const r = cap ? relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word }) : null;
   return {
-    label: 'Record · this work-stream’s journal',
-    meta: entries.length ? (nd.journal.hasMore ? 'the newest ' : '') + fmtCount(entries.length) + ' save' + (entries.length === 1 ? '' : 's')
-      + (first && first.at ? ' · newest ' + (formatAge(effectiveSave({ writtenAt: first.at }).seconds) || '') : '') : '',
-    open: !!(state.prjFolds && state.prjFolds['prj-record'] === true),
-    bodyHtml: recordBody({
-      pro,
-      journal: {
-        rows: entries.map((e, i) => ({ id: 'j' + i, cells: {
-          when: { text: formatAge(effectiveSave({ writtenAt: e.at }).seconds) || '—', sort: Date.parse(e.at) || null },
-          harness: e.harnessLabel || e.harness || '—', model: e.model || '—', headline: e.headline || '—',
-          notes: journalNotes(e.rejections) || '—',
-        } })),
-        moreHtml: nd && nd.journal && nd.journal.hasMore
-          ? '<div class="prj-actions"><button type="button" class="btn btn-ghost btn-xs" id="mem-journal-more">Show more</button></div>' : '',
-      },
-      journalWords: nd ? 'No journal line was read for this work-stream yet.' : 'Reading the journal…',
-      history: pro ? prjHistoryModel(read) : null,
-    }),
+    pro,
+    relay: r,
+    relayLabel: r ? r.label.replace(/^The relay · /, 'Saves · ') : 'Saves',
+    relayWidth: 460,
+    relayWords: state.capture && state.capture.error ? 'The saves could not be read: ' + String(state.capture.error) : 'Reading the saves…',
+    journal: {
+      rows: entries.map((e, i) => ({ id: 'j' + i, cells: {
+        when: { text: formatAge(effectiveSave({ writtenAt: e.at }).seconds) || '—', sort: Date.parse(e.at) || null },
+        harness: e.harnessLabel || e.harness || '—', model: e.model || '—', headline: e.headline || '—',
+        notes: journalNotes(e.rejections) || '—',
+      } })),
+      moreHtml: nd && nd.journal && nd.journal.hasMore
+        ? '<div class="prj-actions"><button type="button" class="btn btn-ghost btn-xs" id="mem-journal-more">Show more</button></div>' : '',
+    },
+    journalWords: nd ? 'No journal line was read for this work-stream yet.' : 'Reading the journal…',
+    history: pro ? prjHistoryModel(read) : null,
   };
 }
 
-/** AGENT HARNESSES — the model for agentsPanel (release 6.1). */
+/** AGENT HARNESSES — the model for agentsPanel (P7-7, P7-11). */
 function prjAgentsModel() {
   const s = setupFor();
   const data = s && s.data;
@@ -4246,22 +4349,26 @@ function prjAgentsModel() {
   const word = thisMachine();
   const rest = [];
   const items = data ? needsItems(data, { pro, machineWord: word, rest }) : [];
-  // S3: the folder not set is ONE needs-you item (its fix there); the tab's
-  // optional folder prompt is not said a second time (a fix appears once).
   const folderNeed = items.some((x) => x && x.id === 'folder');
   const conn = connectionNotice(prjCapture());
-  const m = {
+  const tbl = data ? stepsTableModel(data, { machineWord: word, pro }) : null;
+  if (tbl) {
+    const crs = computerRows(data);
+    tbl.computers = tbl.computers.map((c) => ({ ...c, index: (crs.find((r) => r.name === c.name) || {}).index }));
+  }
+  const files = data ? instructionFiles(data) : [];
+  return {
     pro,
     machineWord: word,
-    rows: data ? harnessListRows(data, { machineWord: word }) : [],
-    instructions: data ? instructionsRow(data, { machineWord: word }) : null,
-    view: pro && state.agentsView === 'table' ? 'table' : 'rows',
+    table: tbl,
+    files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })),
+    filesNeed: files.some((f) => f.kind === 'needs-you'),
+    skills: pro && data ? skillsFolders(data) : [],
     travel: data && (data.tools || []).length ? NOT_TRAVEL_NOTICE : null,
     state: !s || (s.loading && !data) ? 'loading' : data ? 'ok' : 'error',
+    checking: !!(s && s.loading),
     error: s && s.error,
     recheckError: data && s.error ? s.error : null,
-    // A to-fix line with no press of its own stays here as a notice
-    // (neutral: it asks for nothing), with the connections note.
     notices: rest.map((n) => ({ ...n, tone: 'info' })).concat(conn ? [{ ...conn, tone: 'info' }] : []),
     unsynced: data && data.sync && data.sync.configured && Number.isInteger(data.sync.pending) && data.sync.pending > 0 ? data.sync.pending : 0,
     checkedWords: data && data.checkedAt ? ageWordsFor(data.checkedAt, Date.now(), 'checked') : '',
@@ -4274,53 +4381,72 @@ function prjAgentsModel() {
       }) : '')) + (state.setupRepoError && !(state.setupRepoForceOpen || state.setupEditRepo)
       ? '<p class="mem-setup-err" role="alert">' + escapeHtml(state.setupRepoError) + '</p>' : '') : '',
   };
-  if (pro && data) {
-    m.matrix = {
-      sortBy: state.agentsSort || null,
-      rows: agentMatrix(data, { savesByTool: prjCapture() && prjCapture().savesByTool, machineWord: word }),
+}
+
+/** The read bar's parts, in user words (gate #10): each part its sub-label. */
+const READ_PARTS = Object.freeze({
+  framing: { label: 'The Curator’s guide', sub: 'how to use The Curator', tone: 'neutral' },
+  brief: { label: 'Brief', sub: 'your standing instructions', tone: 'brain' },
+  handoff: { label: 'Latest note', sub: 'where the last session stopped', tone: 'brain-soft' },
+  journal: { label: 'Recent saves', sub: 'one line per save', tone: 'brain-dim' },
+  index: { label: 'Document list', sub: 'the names of your documents', tone: 'off' },
+  read: { label: 'Documents', sub: 'read first, within the reading budget', tone: 'off' },
+});
+/** ≈ words from ≈ tokens (Simple says words, P7: no token arithmetic). */
+const wordsOf = (tokens) => Math.round((tokens * 0.75) / 10) * 10;
+
+/**
+ * WHAT THEY READ — THE BAR'S MODEL (P7-9). Checked against the store: the
+ * reading budget caps ONLY the documents' text (bucket.js `budgetTokens`,
+ * working-state.js `readingBudgetBytes`), so the bar is drawn on the start's
+ * own scale and the budget is said as what it caps — never "17% of the
+ * reading budget" for a total it does not limit.
+ */
+function prjReadBar() {
+  const ss = sessionStartFor();
+  const data = ss && ss.data;
+  const g = data && data.meter ? bucketModel(meterModel(data)) : null;
+  if (!g) return null;
+  const pro = isPro();
+  const layers = g.layers.filter((l) => l.tokens > 0);
+  if (!layers.length) return null;
+  const total = layers.reduce((a, l) => a + l.tokens, 0);
+  const readT = layers.filter((l) => l.key === 'read').reduce((a, l) => a + l.tokens, 0);
+  const budget = Number.isFinite(g.budget) && g.budget > 0 ? g.budget : (data.meter && Number.isFinite(data.meter.budgetTokens) ? data.meter.budgetTokens : 0);
+  const pct = budget > 0 ? Math.round((readT / budget) * 100) : null;
+  const unit = pro ? 'tokens' : 'words';
+  const val = (t) => (pro ? t : wordsOf(t));
+  const parts = layers.map((l) => {
+    const p = READ_PARTS[l.key] || { label: l.label, sub: '', tone: 'neutral' };
+    return { label: p.label, sub: p.sub, value: val(l.tokens), tone: p.tone };
+  });
+  const m = {
+    unit,
+    parts,
+    totalWords: pro ? tok(total) + ' tokens' : '≈' + fmtCount(wordsOf(total)) + ' words',
+    subWords: readT > 0 && pct !== null ? 'documents use ' + (pct === 0 ? '<1' : pct) + '% of their reading budget' : 'no document read first',
+  };
+  if (pro) {
+    const chosen = Number.isInteger(state.prjWindow) ? state.prjWindow : contextWindowNow();
+    const choices = [...new Set(CONTEXT_WINDOW_CHOICES.concat([contextWindowNow()]))].sort((a, b) => a - b);
+    const harness = harnessNow() || 0;
+    const used = total + harness;
+    const wparts = [{ label: 'What they read', sub: 'the bar above', value: total, tone: 'brain' }];
+    if (harness > 0) wparts.push({ label: 'The agent harness’s own share', sub: 'your estimate', value: harness, tone: 'off' });
+    m.window = {
+      name: windowWord(chosen),
+      chips: choices.map((c) => ({ id: String(c), label: windowWord(c) + (c === contextWindowNow() ? ' · this ' + thisMachine() : ''), on: c === chosen })),
+      share: ssPct(total, chosen),
+      left: used <= chosen ? tok(chosen - used) : '0',
+      parts: wparts,
+      total: used <= chosen ? chosen : undefined,
+      note: 'Each agent harness has its own window; The Curator does not know it. Compare against a size here — the setting for this ' + thisMachine() + ' is in the Reading budget drawer.',
     };
   }
   return m;
 }
 
-/** AGENT HARNESSES' Record band: what each computer last proved (v4.x's
- *  Computers tab, folded in), and how each part reaches another computer. */
-function prjAgentsRecord() {
-  const s = setupFor();
-  const data = s && s.data;
-  if (!data) return null;
-  const rows = computerRows(data);
-  const sync = data.sync || {};
-  const pending = sync.configured && Number.isInteger(sync.pending) ? sync.pending : null;
-  const facts = [
-    { k: 'Project folder on this computer', v: data.repo && (data.repo.display || data.repo.path) ? (data.repo.display || data.repo.path) : 'not set' },
-    { k: 'Files not on GitHub yet', v: pending !== null ? fmtCount(pending) + ' (all domains)' : (sync.configured ? 'unknown' : 'Sync is not set up here') },
-  ];
-  return {
-    label: 'Record · what each computer last proved',
-    meta: fmtCount(rows.length) + ' computer' + (rows.length === 1 ? '' : 's'),
-    open: !!(state.prjFolds && state.prjFolds['prj-record'] === true),
-    bodyHtml: '<div class="prj-stack">'
-      + kitTable({ id: 'prj-computers', caption: 'Computers that saved this project', opens: true, columns: [
-        { id: 'name', label: 'Computer', sort: true }, { id: 'installs', label: 'App', pro: true },
-        { id: 'harnesses', label: 'Agent harnesses' }, { id: 'curator', label: 'Curator version', pro: true },
-        { id: 'last', label: 'Last save', sort: true }, { id: 'waiting', label: 'Not sent', numeric: true }],
-      pro: isPro(),
-      rows: rows.map((r) => ({ id: 'comp:' + r.index, cells: {
-        name: r.name, installs: r.installs || '—', harnesses: r.harnesses || '—', curator: r.curator || 'not recorded',
-        last: { text: r.lastSave ? fmtAge(r.lastSave) : 'never', sort: r.lastSave ? -Date.parse(r.lastSave) : null },
-        waiting: r.waiting ? r.waiting : { text: '—', sort: 0 },
-      } })) })
-      + kitTable({ id: 'prj-routes', caption: 'How each part reaches your other computers', columns: [
-        { id: 'what', label: 'What' }, { id: 'how', label: 'Travels by' }],
-      rows: TRAVEL_ROUTES.map((r, i) => ({ id: 'r' + i, cells: { what: r.what, how: r.how } })) })
-      + kitTable({ id: 'prj-computer-facts', caption: 'This computer', columns: [{ id: 'k', label: 'Reading' }, { id: 'v', label: 'Value' }],
-        rows: facts.map((f, i) => ({ id: 'cf' + i, cells: { k: f.k, v: f.v } })) })
-      + '</div>',
-  };
-}
-
-/** STARTING KIT — the model for kitPanel. */
+/** WHAT THEY READ — the model for kitPanel. */
 function prjKitModel(read) {
   const facts = foundationsFacts(read);
   const readonly = !!(state.detail && state.detail.readonly) || !!(read && read.readonly);
@@ -4335,24 +4461,15 @@ function prjKitModel(read) {
     const k = state.knowledge instanceof Map ? state.knowledge.get(dm) : null;
     if (k && k.data && Number.isInteger(k.data.pageCount)) { pages += k.data.pageCount; known++; }
   }
-  const mcpT = data && data.tokens && Number.isInteger(data.tokens.mcp) ? data.tokens.mcp
-    : (data && data.bytes && Number.isInteger(data.bytes.mcp) ? Math.round(data.bytes.mcp / 4) : null);
   // A setting that is not at its default is SAID in Simple, in words (D1).
   const owner = read && Number.isInteger(read.readingBudgetBytes) ? read.readingBudgetBytes : null;
   const said = [];
-  if (owner !== null) said.push('Reading budget: ' + presetName(owner));
   if (!contextWindowIsDefault() && state.ctxSettings) said.push('Window: ' + windowWord(contextWindowNow()));
-  // re-audit 2 item 8: no "harness" in Simple's words; the picker (Pro's
-  // Budget) keeps HARNESS_LABEL.
   if (harnessNow() !== null) said.push('The agent harness’s own share: ' + tok(harnessNow()) + ' (your estimate)');
-  // Release 6.1: the over-budget documents and an over-full start are
-  // NEEDS-YOU items (page-level, prjKitNeeds); the rest are said here.
   const notices = [];
   notices.push(...prjBudgetNotices());
-  // audit M1: the measurement's own notes, in both modes.
   notices.push(...routeNoteNotices(data && data.notes));
   if (state.knowledgeSaveError) notices.push({ tone: 'error', title: 'The knowledge domains were not changed.', line: String(state.knowledgeSaveError) });
-  // e2e m2: Save brief says what happened (for a minute after the save).
   if (state.briefSaved && state.briefSaved.key === activeKey() && Date.now() - state.briefSaved.at < 60000) {
     notices.unshift({ tone: 'info', title: 'Brief saved.', line: 'Every agent harness reads it at the start of its next session.' });
   }
@@ -4371,45 +4488,35 @@ function prjKitModel(read) {
       tokens: fmtTokens(bytes / 4), tokenCount: bytes / 4,
       updated: d.updatedAt ? (formatAge(Math.max(0, Math.round((Date.now() - Date.parse(d.updatedAt)) / 1000))) || fw.word) : fw.word,
       updatedSort: d.updatedAt ? -Date.parse(d.updatedAt) : null,
-      // Owner decision 2026-11-27: today's edit (kept documents only — the
-      // route refuses a mirrored one) and delete, with today's confirms.
       actionsHtml: readonly ? '' : (['written', 'copied'].includes(FSRC.rowKind(d, facts.sources))
         ? '<button type="button" class="btn btn-ghost btn-xs" data-fnd-edit="' + escapeHtml(slug) + '" aria-label="'
           + escapeHtml('Edit ' + (d.title || slug)) + '">Edit</button>' : '')
         + FSRC.deleteIconHtml(d),
     };
   });
+  const briefWords = b ? briefStats(b.text || '').words : 0;
   return {
     pro,
     readonly,
     open,
     notices,
-    sessionNoticesHtml: foundationsNotices(read) + (data ? sessionNoticesHtml(data, facts, readonly) : ''),
-    // e2e m1: the SAME count the editor shows (the whole stored brief).
-    brief: { meta: briefMeta({ present: !!b, words: b ? briefStats(b.text || '').words : 0 }) },
-    documents: { meta: documentsMeta(facts) },
-    knowledge: {
-      meta: domains.join(', ') + (known ? ' · ' + fmtPages(pages) + ' an agent harness can search' : ''),
-      dot: state.domainIdentity && domains[0] ? domainIdentityClass(state.domainIdentity, domains[0]) : '',
-    },
-    // The reading budget row: the meter's own words (audit M1's arithmetic),
-    // and any non-default setting said in Simple (D1); the drawer holds the rest.
-    budget: (() => {
-      const f = prjKitFigure();
-      return { meta: [f ? f.words : (mcpT === null ? 'Not measured yet' : ''), said.join(' · ')].filter(Boolean).join(' · ') };
-    })(),
-    // Owner decision 2026-11-27: the reading-budget picker beside the bar, in both modes.
-    kitBudgetPickerHtml: readonly ? ''
-      : '<span class="mem-ss-ctl"><span class="mem-ss-ctl-label" id="mem-ss-budget-label">Reading budget</span>'
-        + renderListboxHtml(budgetPickerCfg(read, data, state.budgetSaving === true)) + '</span>',
+    bar: prjReadBar(),
     figureError: ss && ss.error && !data ? ss.error : null,
+    sessionNoticesHtml: foundationsNotices(read) + (data ? sessionNoticesHtml(data, facts, readonly) : ''),
+    brief: { meta: briefMeta({ present: !!b, words: briefWords }) + (b ? ' · read first' : '') },
+    documents: { meta: facts.docs.length ? documentsMeta(facts) : 'none yet' },
+    knowledge: {
+      meta: domains.join(', ') + (known ? ' · ' + fmtPages(pages) : '') + ' · searched when needed, not read first',
+    },
+    // The reading budget row says WHAT IT CAPS (checked: the documents read
+    // first only), its setting, and any non-default window/share (D1).
+    budget: { meta: [(owner === null ? 'Default' : presetName(owner)), 'caps the documents read first'].concat(said).join(' · ') },
     settingsWords: said.join(' · '),
     briefEditorHtml: readonly ? '' : renderBriefEditor(read, readonly),
     documentsHtml: renderFoundations(read, { noTable: true }),
-    docTable: (pro || open === 'documents') && docRows.length && !(planFor() && planFor().result && Array.isArray(planFor().result.proposals))
+    docTable: open === 'documents' && docRows.length && !(planFor() && planFor().result && Array.isArray(planFor().result.proposals))
       ? documentsTable(docRows) : '',
     knowledgeHtml: renderKnowledge(),
-    plannerHtml: data ? plannerFoldHtml(read, data, readonly) : '',
   };
 }
 
@@ -4455,8 +4562,8 @@ function prjHistoryHarnessCfg(harnesses) {
   };
 }
 
-/** The outcome of a reading-budget or window press: said on Starting kit (both
- *  modes) AND beside the pickers on Budget, the same words (D1 parity). */
+/** The outcome of a reading-budget or window press: said on What they read
+ *  (both modes) AND beside the pickers in the drawer, the same words (D1). */
 function prjBudgetNotices() {
   const out = [];
   if (state.budgetError && state.budgetError.domain === state.activeDomain && state.budgetError.project === state.activeProject) {
@@ -4466,7 +4573,8 @@ function prjBudgetNotices() {
   return out;
 }
 
-/** BUDGET (Pro) — the model for budgetPanel. */
+/** The Reading budget drawer's model (P7-9: the select, the meter, the
+ *  per-layer table and the planner live here). */
 function prjBudgetModel(read) {
   const readonly = !!(state.detail && state.detail.readonly) || !!(read && read.readonly);
   const ss = sessionStartFor();
@@ -4478,8 +4586,6 @@ function prjBudgetModel(read) {
     ? '<span class="mem-ss-budget-fixed">' + escapeHtml(owner === null ? 'Default' : presetName(owner)) + '</span>'
     : renderListboxHtml(budgetPickerCfg(read, data, state.budgetSaving === true));
   const win = contextWindowNow();
-  // ONE SOURCE per figure (e2e m6): a layer's tokens are the meter's own,
-  // so the table and the bar never disagree; the bytes are the route's.
   const meterTokens = new Map(((data && data.meter && Array.isArray(data.meter.layers)) ? data.meter.layers : [])
     .filter((l) => l && l.key && Number.isFinite(l.tokens)).map((l) => [l.key, l.tokens]));
   const layers = data && Array.isArray(data.layers) ? data.layers.map((l) => {
@@ -4491,35 +4597,53 @@ function prjBudgetModel(read) {
       size: fmtSize((data.bytes && data.bytes.mcp) || 0), bytes: (data.bytes && data.bytes.mcp) || 0,
       share: ssPct(data.tokens.mcp, win) + ' of ' + windowWord(win) });
   }
+  const facts = foundationsFacts(read);
   return {
+    caps: 'The reading budget caps only the text of the documents marked read first. The Curator’s guide, the brief, the latest note and the recent saves are read whatever it is.',
     budgetPickersHtml: '<div class="mem-ss-head">'
       + ctl('Window', 'mem-ss-window-label', renderListboxHtml(windowPickerCfg(ctxBusy)))
       + ctl('Reading budget', 'mem-ss-budget-label', budgetCtl)
       + ctl(escapeHtml(HARNESS_LABEL), 'mem-ss-harness-label', renderListboxHtml(harnessPickerCfg(ctxBusy)))
       + '</div>' + ctxEditHtml(),
-    // A measurement that failed is said on the Starting kit tab (both modes);
-    // here the meter only stands back until there is one to draw.
     meterHtml: data ? sessionMeterHtml(data, null)
-      : '<p class="prj-wait"' + (ss && ss.error ? '>No measurement to draw — the Starting kit tab says why.' : ' aria-busy="true">Measuring what an agent receives…') + '</p>',
+      : '<p class="prj-wait"' + (ss && ss.error ? '>No measurement to draw — the What they read tab says why.' : ' aria-busy="true">Measuring what an agent receives…') + '</p>',
     notices: prjBudgetNotices(),
     layers,
+    plannerHtml: data && isPro() ? plannerFoldHtml(read, data, readonly) : '',
     reachHtml: data ? sessionReachMonitor(data) : '',
+    facts,
   };
 }
 
-/** THE NEEDS-YOU ITEMS for the whole page (band 3, page-level, every tab):
- *  the setup's to-fix lines and copies, the agent harnesses whose first save
- *  is left, the Starting kit's over-budget documents and start, and Now's
- *  warnings that ask for a press. One per problem, ONE fix each. */
+/** The page's needs-you items (P7-3): this computer's to-fix lines, another
+ *  copy, the folder, a harness whose first save is left, the documents over
+ *  budget and an over-full start, and the note's warnings that ask for a
+ *  press — ONE home, the top of Next session. Each item's title says the
+ *  EFFECT with the harness's name (P7-4's reason, in a sentence); the
+ *  server's sentence is its detail; its › opens the drawer with the steps. */
 function prjNeeds(read) {
   const s = setupFor();
   const data = s && s.data;
   const kit = prjKitNeeds(read);
-  const now = read && Array.isArray(read.scopes) && read.scopes.length ? prjNowModel(read).needs : [];
-  return needsItems(data || null, { pro: isPro(), machineWord: thisMachine(), extra: now.concat(kit) });
+  const now = read && Array.isArray(read.scopes) && read.scopes.length ? prjNowSplit(read).needs : [];
+  const items = needsItems(data || null, { pro: isPro(), machineWord: thisMachine(), extra: now.concat(kit) });
+  const toFix = Array.isArray(data && data.toFix) ? data.toFix.filter(Boolean) : [];
+  const tools = (data && data.tools) || [];
+  return items.map((it) => {
+    const m = /^fix:(\d+)$/.exec(String(it.id || ''));
+    const f = m ? toFix[Number(m[1])] : null;
+    const t = it.tool ? tools.find((x) => x && x.id === it.tool) : null;
+    const title = f && t ? needTitle(f.kind, t.label || t.id, f) : null;
+    const isBlock = !!(f && /^block-/.test(String(f.kind || '')));
+    // One name everywhere (P7-14): the instruction block's copy is "Copy the instructions".
+    const fix = it.fix && it.fix.attrs && it.fix.attrs['data-setup-act'] === 'copy-block' ? { ...it.fix, label: COPY_INSTRUCTIONS } : it.fix;
+    const opens = isBlock || it.id === 'folder' ? { id: 'instructions', label: 'Open this project’s instructions' }
+      : t ? { id: 'harness:' + t.id, label: 'Open ' + (t.label || t.id) + '’s steps' } : null;
+    return { ...it, reason: title || it.reason, detail: title ? [it.reason, it.detail].filter(Boolean).join(' ') : it.detail, fix, opens };
+  });
 }
 
-/** The Starting kit's needs-you items (both are attention in v4.x, with a press). */
+/** What they read's needs-you items (both are attention in v4.x, with a press). */
 function prjKitNeeds(read) {
   const out = [];
   const readonly = !!(state.detail && state.detail.readonly) || !!(read && read.readonly);
@@ -4527,7 +4651,7 @@ function prjKitNeeds(read) {
   const budgetSentence = foundationsBudgetWarning(facts);
   if (budgetSentence) {
     out.push({ id: 'kit:docs-over', icon: 'markdown', reason: 'The read-first documents are over their budget.', detail: budgetSentence,
-      fix: readonly ? { label: 'Open Starting kit', attrs: { 'data-prj-act': 'tab-kit' } } : { label: 'Choose documents', attrs: { 'data-prj-act': 'documents-open' } } });
+      fix: readonly ? { label: 'Open What they read', attrs: { 'data-prj-act': 'tab-kit' } } : { label: 'Choose documents', attrs: { 'data-prj-act': 'documents-open' } } });
   }
   const f = prjKitFigure();
   if (f && f.over > 0) {
@@ -4537,7 +4661,7 @@ function prjKitNeeds(read) {
   return out;
 }
 
-/** The starting kit's size against the window (the meter's own arithmetic). */
+/** The start's size against the window (the meter's own arithmetic). */
 function prjKitFigure() {
   const ss = sessionStartFor();
   const data = ss && ss.data;
@@ -4547,69 +4671,8 @@ function prjKitFigure() {
   return mcpT === null ? null : kitBudgetFigure(mcpT, contextWindowNow(), { harness: harnessNow() || 0 });
 }
 
-/** The Starting kit's stack bar: each layer, the agent harness's own share,
- *  against the window set on this computer (null before a measurement). */
-function prjKitStack() {
-  const ss = sessionStartFor();
-  const data = ss && ss.data;
-  const g = data && data.meter ? bucketModel(meterModel(data)) : null;
-  if (!g) return null;
-  // m7 (audit 2026-12-01): a layer is not a page type — the type triad's
-  // inks (concept, entity, summary) are kept for page types, and none of the
-  // layers may come out amber beside the needs-you band. Brain, then neutral.
-  const tones = ['brain', 'neutral'];
-  const parts = g.layers.filter((l) => l.tokens > 0).map((l, i) => ({ label: l.label, value: l.tokens, tone: tones[i % tones.length] }));
-  if (g.harness > 0) parts.push({ label: 'The agent harness’s own share (your estimate)', value: g.harness, tone: 'off' });
-  if (!parts.length) return null;
-  const sum = parts.reduce((a, p) => a + p.value, 0);
-  return { label: 'The starting kit against the window', parts, total: sum <= g.windowTokens ? g.windowTokens : undefined };
-}
-
-/** The tab's one picture (band 2). */
-function prjGlance(read, tab) {
-  const pro = isPro();
-  const word = thisMachine();
-  const s = setupFor();
-  const data = s && s.data;
-  const who = data ? whoResumes(data, { machineWord: word }) : [];
-  if (tab === 'agents' && data) {
-    const g = gridModel(data, { machineWord: word });
-    if (g) return gridGlance({ pro, grid: g, figures: prjFigures(read, tab) });
-  }
-  if (tab === 'kit') {
-    const st = prjKitStack();
-    if (st) return kitGlance({ pro, stack: st, figures: prjFigures(read, tab) });
-  }
-  const scopes = (read && read.scopes) || [];
-  const cap = prjCapture();
-  const r = cap ? relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word }) : null;
-  // F2: drawn to fit a phone; wider than its cell, it opens at its newest end.
-  const width = relayWidthFor(typeof window !== 'undefined' ? window.innerWidth : NaN);
-  // m9: the aside never says "Checking…" after the check failed.
-  const whoEmpty = s && s.error && !data ? 'Could not check this ' + word + '.' : undefined;
-  if (r) return relayGlance({ pro, relay: r, who, whoEmpty, width, machineWord: word, figures: prjFigures(read, 'now') });
-  if (!scopes.length) {
-    return stepsGlance({ pro, steps: connectChecklist({ harnessRows: prjHarnessRows(), setup: data }), who, machineWord: word, figures: prjFigures(read, 'now') });
-  }
-  // Saves exist but the relay's read has not landed (or failed): the newest
-  // save alone, from the project read, so the picture never says "none".
-  const newest = newestScope(scopes, prjSeconds);
-  const eff = newest ? effectiveSave(newest) : null;
-  if (newest && newest.machine && eff && eff.seconds !== null) {
-    const at = new Date(Date.now() - eff.seconds * 1000).toISOString();
-    const one = relayModel({ since: at, windowDays: 7, partial: true, saves: [{ at, scope: newest.scope, machine: newest.machine,
-      tool: null, label: newest.harnessLabel || newest.harness || 'An agent harness', wrongScope: false }] },
-    { machineName: prjMachineName, isHere: prjIsHere, machineWord: word });
-    // m9: "reading the saves…" only while the read is in flight; after a
-    // failed read the picture says what it is — the newest save alone.
-    const failed = !!(state.capture && state.capture.error && state.capture.domain === state.activeDomain && state.capture.project === state.activeProject);
-    if (one) return relayGlance({ pro, relay: { ...one, label: failed ? 'The relay · the newest save (the others could not be read)' : 'The relay · reading the saves…' }, who, whoEmpty, width, machineWord: word, figures: prjFigures(read, 'now') });
-  }
-  return stepsGlance({ pro, steps: connectChecklist({ harnessRows: prjHarnessRows(), setup: data }), who, machineWord: word, figures: prjFigures(read, 'now') });
-}
-
-/** The selected tab's panel. m2 (audit 2026-12-01): a tab that cannot be
- *  drawn is a neutral line in its place, never the whole page's error card. */
+/** The selected tab's panel. A tab that cannot be drawn is a neutral line in
+ *  its place, never the whole page's error card. */
 function prjPanelHtml(tab, read) {
   try { return prjPanelHtmlOf(tab, read); } catch (err) {
     console.warn('[projects] the tab could not be drawn', err);
@@ -4620,59 +4683,64 @@ function prjPanelHtmlOf(tab, read) {
   if (state.detailError && !read) {
     return notice({ tone: 'error', title: 'Could not read this project’s context.', line: state.detailError });
   }
-  if (!read) return loadingPanel('Reading this project…');
+  // P7-12: a tab with no data yet is its skeleton, in its final shape.
   if (tab === 'agents') return agentsPanel(prjAgentsModel());
+  if (!read) return loadingPanel('Reading this project…', tab === 'kit' ? 'kit' : 'now');
   if (tab === 'kit') return kitPanel(prjKitModel(read));
   return nowPanel(prjNowModel(read));
 }
 
-/** The whole project page (release 6.1: the five bands). */
+/** The whole project page (round 3: the tabbed page, P7-5). */
 function renderProjectsPage() {
   const read = state.projectRead;
   const tab = currentTab();
   const pro = isPro();
   const rows = prjHarnessRows();
+  const s = setupFor();
   let needs = [];
-  let glance = '';
-  let glanceError = false;
   if (read) {
-    // m2 (audit 2026-12-01): one band that cannot be drawn never replaces
-    // the whole page with the mount-error card — page.js draws a neutral
-    // line in its place.
     try { needs = prjNeeds(read); } catch (err) { needs = []; console.warn('[projects] the needs-you list could not be drawn', err); }
-    try { glance = prjGlance(read, tab); } catch (err) { glance = ''; glanceError = true; console.warn('[projects] the glance could not be drawn', err); }
   }
-  const record = !read ? null : tab === 'agents' ? prjAgentsRecord() : tab === 'now' ? prjNowRecord(read) : null;
   const domain = String(state.activeDomain || '');
   const project = String(state.activeProject || '');
+  let panel = renderCopyOutcome() + prjPanelHtml(tab, read);
+  // P7-10: ONE primary per view. On Next session the view's primary is the
+  // first fix, else Copy "continue" prompt, else the pending step; an open
+  // flow's own primary (Save brief) keeps it only where nothing else holds one.
+  panel = stepDownPrimaries(panel, 1);
   return renderProjectsPageHtml({
     pro,
     tab,
     title: project,
     sentence: read ? prjSentence(read) : '',
+    checking: !!(s && s.loading) || !s,
+    machineWord: thisMachine(),
+    needs: read && Array.isArray(read.scopes) && read.scopes.length ? needs.length : 0,
     menuHtml: renderListboxHtml(prjMoreCfg()),
-    glanceHtml: glance,
-    glanceError,
-    needs,
-    counts: {
-      harnesses: rows ? rows.length : undefined,
-      harnessNeeds: rows ? rows.filter((r) => r.kind === 'needs-you').length : undefined,
-    },
-    panelHtml: renderCopyOutcome() + prjPanelHtml(tab, read),
-    record,
+    counts: { harnesses: rows ? rows.length : undefined },
+    panelHtml: panel,
     quietPath: domain && project ? domain + '/state/' + (project === domain ? '' : project + '/') + ' · plain markdown in your knowledge folder' : '',
   });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// THE DRAWERS (release 6.1, shared/drawer.js — the reader's drawer payload)
+// THE DRAWERS (P7-13: one pattern — kicker, title + ⓘ, marker + one line,
+// a step rail where there are steps, grouped sections with route labels,
+// one action per line, a short note, the footer)
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** Which page drawer is open (repainted with the page), or null. */
 let prjDrawerOpen = null;
 
-/** One agent harness's drawer: the checklist, Open this project in it, what
- *  other computers' saves prove, Pro's facts, and every step in full folded. */
+/** A checklist line's state → a marker kind (the drawer's lines). */
+function prjLineKind(it) {
+  if (it.state === 'done') return 'ready';
+  if (it.state === 'fix' || it.next) return 'needs-you';
+  if (it.state === 'cant' || it.state === 'optional' || it.state === 'skip') return 'unknown';
+  return 'off';
+}
+
+/** One agent harness's drawer (P7-13, mockup e1). */
 function harnessDrawer(toolId) {
   const s = setupFor();
   const data = s && s.data;
@@ -4681,61 +4749,149 @@ function harnessDrawer(toolId) {
   const word = thisMachine();
   const pro = isPro();
   const card = agentChecklist(t, data, { machineWord: word, simple: !pro });
-  const row = harnessListRows(data, { machineWord: word }).find((r) => r.tool === toolId);
-  const old = toolReaderContent(data, toolId, { pro, word });
+  const st = harnessState(t, data, { machineWord: word });
+  const sr = stepsTableModel(data, { machineWord: word }).rows.find((r) => r.tool === toolId);
+  const label = card.label;
+  const by = Object.fromEntries(card.items.map((it) => [it.key, it]));
+  const file = (by.instructions && by.instructions.where || '').split(' ')[0] || 'AGENTS.md';
+  const rec = ((t.block && t.block.files) || []).find((f) => f && f.name === file) || null;
+  const lineFor = (it, title, sub, extra) => {
+    // The folder not set: the line's one action is to set it (copying the
+    // instructions cannot be checked until it is).
+    const a = (it.state === 'wait' || it.noFolder) ? { label: 'Set the folder…', attrs: { 'data-setup-act': 'choose-repo' } }
+      : it.action || (Array.isArray(it.actions) && it.actions[0]) || null;
+    const kind = prjLineKind(it);
+    return { kind, unseen: it.state === 'cant', title, sub, action: kind === 'ready' || !a ? undefined : { label: a.attrs && a.attrs['data-setup-act'] === 'copy-block' ? COPY_INSTRUCTIONS : a.label, attrs: a.attrs }, extraHtml: extra };
+  };
+  const target = t.mcpTarget && t.mcpTarget.display ? t.mcpTarget.display : by.connect.where;
+  const diff = rec && rec.diff ? rec.diff : null;
+  const groups = [
+    { label: 'Connection', route: 'this computer only', rows: [lineFor(by.connect, 'Its settings file', [target, by.connect.state === 'done' ? 'starts this copy of The Curator' : by.connect.reason].filter(Boolean).join(' · '))] },
+    { label: 'Skills', route: 'this computer only', rows: [lineFor(by.skills, 'Its skills folder', [by.skills.where, by.skills.state === 'done' ? 'up to date' : by.skills.reason].filter(Boolean).join(' · '))] },
+    { label: 'Instructions', route: 'the project’s git', rows: [lineFor(by.instructions,
+      file + ' · ' + (rec ? (rec.current ? (rec.edited ? 'current + your edits' : 'current') : rec.present ? (rec.hasBlock ? 'old instructions' : 'no instructions') : 'missing') : 'not checked'),
+      by.instructions.state === 'done' && rec && rec.edited ? 'The Curator’s part is current; your edits are kept' : by.instructions.reason,
+      diff ? diffFold(rec && rec.current ? 'Your edits' : 'What changed', rec && rec.current ? { ...diff, missing: [] } : diff, pro, 'prj-diff-' + toolId) : '')] },
+    { label: 'The proof', route: 'this computer', rows: [lineFor(by.save, by.save.state === 'done' ? by.save.reason.replace(/\.$/, '') : by.save.state === 'fix' ? 'Saved to the wrong place' : 'No save from this ' + word + ' yet',
+      by.save.state === 'done' ? 'under its own name, “' + t.id + '”' : by.save.reason)] },
+  ];
+  const checks = sr ? [
+    { kind: sr.cells.connected.kind, label: 'Connected', unseen: sr.cells.connected.unseen },
+    { kind: sr.cells.curator.kind, label: 'Knows The Curator', unseen: sr.cells.curator.unseen },
+    { kind: sr.cells.project.kind, label: 'Knows this project', unseen: sr.cells.project.unseen },
+    { kind: sr.cells.saved.kind, label: 'Saved from here', unseen: sr.cells.saved.unseen },
+  ] : [];
+  const rail = card.items.map((it) => ({ label: it.title, state: it.state === 'done' ? 'done' : (it.state === 'fix' || it.next) ? 'needs-you' : 'todo' }));
   const others = otherComputersOfTool(t, data).map((c) => ({ name: c.name,
     line: (c.own ? 'saved ' : 'its last save went under “' + c.scope + '”, ') + fmtAge(c.at) + (c.own ? ' — that proves it was connected and knew this project there.' : ' — connected there; it does not know this project’s name yet.') }));
   const cap = prjCapture();
   const t7 = cap && cap.savesByTool && Array.isArray(cap.savesByTool.tools) ? cap.savesByTool.tools.find((x) => x && x.id === toolId) : null;
+  const old = toolReaderContent(data, toolId, { pro, word });
   const facts = pro ? [
     { k: 'Project folder', v: data.repo && (data.repo.display || data.repo.path) ? (data.repo.display || data.repo.path) : 'not set' },
     { k: 'Saves · 7 days', v: t7 && Number.isInteger(t7.events) ? (cap.savesByTool.lowerBound ? 'at least ' : '') + fmtCount(t7.events) : '—' },
     { k: 'Hooks', v: 'optional · ' + hooksWordOf(t) },
     { k: 'Instruction file', v: effectiveFileOf(t) },
   ] : null;
-  const body = harnessDrawerBody({ card, kindWord: row ? row.word : undefined, word, openIn: { tool: toolId, label: card.label }, others, facts })
-    + (old && old.bodyHtml ? '<details class="cur-fold prj-drawer-steps"' + (state.prjDrawerSteps ? ' open' : '') + ' data-fold-key="prj-drawer-steps"><summary class="cur-fold-summary"><span class="cur-fold-label">Every step, in full</span></summary><div class="cur-fold-body">' + old.bodyHtml + '</div></details>' : '');
+  const body = harnessDrawerBody({ ready: st.kind === 'ready' && !card.items.some((it) => it.noFolder), checks, rail, groups, others, facts, word, openIn: { tool: toolId, label } })
+    + (old && old.bodyHtml ? '<details class="cur-fold prj-drawer-steps"' + (pro || state.prjDrawerSteps ? ' open' : '') + ' data-fold-key="prj-drawer-steps"><summary class="cur-fold-summary"><span class="cur-fold-label">What Setup read, in full</span></summary><div class="cur-fold-body">' + old.bodyHtml + '</div></details>' : '');
+  const repo = data.repo && (data.repo.display || data.repo.path);
+  const removable = harnessListRows(data, { machineWord: word }).find((r) => r.tool === toolId);
   return drawerContent({
-    kicker: 'agent harness', brain: 'agents', title: card.label,
+    kicker: 'agent harness', brain: 'agents', title: label,
     infoHtml: kitInfoTip({ id: 'prj-dr-harness-info', key: 'projects.harness' }),
-    marker: row ? { kind: row.kind, word: row.word } : undefined,
-    line: row && row.reason ? row.reason : (card.reason || ''),
+    marker: { kind: st.kind, word: st.word },
+    line: 'this ' + word + (st.kind === 'ready' ? '' : ' · ' + (card.reason || '')),
     body,
-    // Remove only stops this computer's check (nothing is uninstalled, and
-    // Connect brings it back), so it acts at once: a quiet secondary press,
-    // not a destructive outline that would promise a confirm ("…").
-    footer: { end: row && row.removable ? [{ kind: 'secondary', label: 'Remove from this computer’s list', attrs: { 'data-setup-act': 'remove-tool', 'data-tool': toolId } }] : [] },
+    footer: {
+      end: (repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': file } }] : [])
+        .concat(removable && removable.removable ? [{ kind: 'quiet', label: 'Remove from this computer’s list', attrs: { 'data-setup-act': 'remove-tool', 'data-tool': toolId } }] : []),
+    },
     returnFocusTo: 'mem-setup-tool-' + toolId,
   });
 }
 
-/** The project's instructions drawer (the v4.9.0 card, both modes). */
+/** The project's instructions drawer (P7-8 / P7-14, mockup e2). */
 function instructionsDrawer() {
   const s = setupFor();
   const data = s && s.data;
   if (!data) return null;
-  const ic = instructionsCard(data, { machineWord: thisMachine() });
-  if (!ic) return null;
-  const repo = data.repo && (data.repo.display || data.repo.path) ? (data.repo.display || data.repo.path) : null;
+  const files = instructionFiles(data);
+  if (!files.length) return null;
+  const pro = isPro();
+  const old = files.find((f) => f.kind === 'needs-you') || null;
+  const ok = files.filter((f) => f.kind === 'ready').length;
+  const repo = data.repo && data.repo.exists !== false && (data.repo.display || data.repo.path) ? { display: data.repo.display || data.repo.path } : null;
+  const there = files.filter((f) => f.present).map((f) => f.name);
   return drawerContent({
-    kicker: 'project', brain: 'agents', title: 'This project’s instructions',
+    kicker: 'instructions', brain: 'agents', title: 'This project’s instructions',
     infoHtml: kitInfoTip({ id: 'prj-dr-instr-info', key: 'projects.harness' }),
-    line: repo ? 'In ' + repo + ' on this ' + thisMachine() + '.' : 'This project’s folder is not set on this ' + thisMachine() + '.',
-    body: instructionsCardHtml(ic),
-    footer: { end: [{ kind: 'secondary', label: repo ? 'Change folder' : 'Set the folder', attrs: { 'data-setup-act': repo ? 'change-repo' : 'choose-repo' } }] },
+    marker: old ? { kind: 'needs-you', word: old.word === 'old' ? 'Instructions old' : 'No instructions' } : repo ? { kind: 'ready', word: 'Up to date' } : { kind: 'needs-you', word: 'Folder not set' },
+    line: repo ? fmtCount(ok) + ' of ' + fmtCount(files.length) + ' current' : 'The project’s folder is not set on this ' + thisMachine(),
+    body: instructionsDrawerBody({ pro, files, old: old ? { name: old.name } : null, folder: repo }),
+    footer: { end: repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : [] },
     returnFocusTo: 'prj-agents-instructions',
   });
 }
 
-/** The reading budget drawer (round-1 D10: Budget folded into Starting kit). */
+/** The reading budget drawer (P7-9). */
 function budgetDrawer() {
   const read = state.projectRead;
   if (!read) return null;
   return drawerContent({
-    kicker: 'starting kit', brain: 'agents', title: 'Reading budget',
+    kicker: 'what they read', brain: 'agents', title: 'Reading budget',
     infoHtml: kitInfoTip({ id: 'prj-dr-budget-info', key: 'projects.budget' }),
     body: budgetPanel(prjBudgetModel(read)),
     returnFocusTo: 'prj-kit-budget',
+  });
+}
+
+/** The latest note, in full (P7-1, mockup c). */
+function noteDrawer() {
+  const read = state.projectRead;
+  const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
+  const newest = newestScope(scopes, prjSeconds);
+  if (!newest) return null;
+  const nd = prjNewestDetail(newest);
+  const cur = nd && nd.current && nd.current.present ? nd.current : null;
+  const readonly = !!(state.detail && state.detail.readonly) || !!(read && read.readonly);
+  const who = newest.harnessLabel || newest.harness || harnessOf(nd) || '';
+  const eff = effectiveSave(cur || newest);
+  const computer = nd && nd.machineIsThisMachine === true ? 'this ' + thisMachine() : newest.machine ? prjMachineName(newest.machine) : '';
+  const split = cur ? splitHandoffPreamble(cur.text || '') : null;
+  const c = cur ? noteCardModel(split.body) : null;
+  const items = (body) => String(body || '').split('\n').filter((l) => /^\s*(?:[-*+]|\d+[.)])\s+\S/.test(l)).length;
+  const parts = c ? (c.lead ? [{ heading: '', body: c.lead }] : []).concat(c.parts).map((p) => ({ heading: p.heading, count: /next steps|open question/i.test(p.heading || '') ? items(p.body) : null, html: renderMarkdown(p.body) })) : [];
+  const entries = nd && nd.journal && Array.isArray(nd.journal.entries) ? nd.journal.entries : [];
+  const earlierN = entries.filter((e) => (e.harnessLabel || e.harness) === who).length - 1;
+  const onThis = (x) => !!x && x.domain === state.activeDomain && x.project === state.activeProject;
+  return drawerContent({
+    kicker: 'the latest note', brain: 'agents',
+    title: (split && split.headline) || newest.headline || newest.scope || 'The latest note',
+    line: [who, computer, formatAge(eff.seconds)].filter(Boolean).join(' · '),
+    body: noteDrawerBody({
+      parts,
+      waitHtml: cur ? '' : '<p class="prj-wait" aria-busy="true">Reading the note…</p>',
+      earlier: earlierN > 0 ? fmtCount(earlierN) + ' earlier note' + (earlierN === 1 ? '' : 's') + ' from ' + who + ' in' : '',
+      deleteHtml: !readonly && onThis(state.wsDelete) ? wsDeleteCardHtml(state.wsDelete) : '',
+    }),
+    footer: {
+      start: readonly ? [] : [{ kind: 'destructive', label: wsDeleteLabel(newest.scope).replace(/…$/, ''), asks: true, attrs: { 'data-ws-delete': newest.scope } }],
+      end: [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }],
+    },
+    returnFocusTo: 'mem-ws-active',
+  });
+}
+
+/** History (P7-6): the relay, the journal, and (Pro) every note. */
+function historyDrawer() {
+  const read = state.projectRead;
+  if (!read) return null;
+  return drawerContent({
+    kicker: 'history', brain: 'agents', title: 'History',
+    infoHtml: kitInfoTip({ id: 'prj-dr-history-info', key: 'context.overview' }),
+    body: historyDrawerBody(prjHistoryDrawerModel(read)),
+    returnFocusTo: 'prj-history-open',
   });
 }
 
@@ -4750,17 +4906,19 @@ function prjDrawerBack(which, own) {
   return own || null;
 }
 
+/** The drawer content for a `which`. */
+function prjDrawerContent(w) {
+  return w.kind === 'harness' ? harnessDrawer(w.key)
+    : w.kind === 'instructions' ? instructionsDrawer()
+      : w.kind === 'budget' ? budgetDrawer()
+        : w.kind === 'note' ? noteDrawer()
+          : w.kind === 'history' ? historyDrawer() : null;
+}
+
 /** Open (or repaint) a page drawer and bind its controls. */
 function showPrjDrawer(which, token) {
-  let content = which.kind === 'harness' ? harnessDrawer(which.key)
-    : which.kind === 'instructions' ? instructionsDrawer()
-      : which.kind === 'budget' ? budgetDrawer() : null;
+  let content = prjDrawerContent(which);
   if (!content) return;
-  // F5 (audit 2026-12-01): focus goes back to the control that was PRESSED.
-  // A drawer opened from the needs-you band (on any tab) names that fix
-  // (`which.back`, its stable id); otherwise its own row, when that row is on
-  // the page — else the control that has focus now (the press), never a row
-  // that exists only on another tab.
   const back = prjDrawerBack(which, content.returnFocusTo);
   if (back) content = { ...content, returnFocusTo: back };
   const epoch = openReader(content, token);
@@ -4772,22 +4930,71 @@ function showPrjDrawer(which, token) {
   wireRows(root, (id) => {
     const s = String(id || '');
     if (s.startsWith('file:')) openSetupFileReader(s.slice(5), token).catch((err) => reportAsyncMountFailure(token, err));
+    else if (s.startsWith('note:')) { const p = prjPairOf(s); openWorkStream(p.scope, p.machine, token).catch((err) => reportAsyncMountFailure(token, err)); }
   });
   root.querySelectorAll('[data-prj-act]').forEach((b) => b.addEventListener('click', () => {
     const act = b.getAttribute('data-prj-act');
     if (act === 'connect-tool') openConnectFlow(token, b.getAttribute('data-tool') || '');
     else if (act === 'receives-full') openSessionFullReader(token);
+    else if (act === 'copy-continue') prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness');
+    else if (act === 'history-open') showPrjDrawer({ kind: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
+    else if (act === 'copy-update-message') prjCopy(b, updateInstructionsMessage(b.getAttribute('data-file') || '', composeAgentInstructionsFull({ domain: state.activeDomain, project: state.activeProject, domainNeeded: prjDomainNeeded() })), 'Copied — paste it into your agent harness');
+  }));
+  // The note's Delete: the confirm card is the page's (under the latest
+  // note); the drawer closes and the card opens there, focus on it.
+  root.querySelectorAll('[data-ws-delete]').forEach((b) => b.addEventListener('click', () => {
+    const scope = b.getAttribute('data-ws-delete');
+    if (!scope) return;
+    closeReader();
+    openWorkStreamDelete(scope, token).catch((err) => reportAsyncMountFailure(token, err));
   }));
   const steps = root.querySelector('[data-fold-key="prj-drawer-steps"]');
   if (steps) steps.addEventListener('toggle', () => { state.prjDrawerSteps = !!steps.open; });
+  if (which.kind === 'history') {
+    if (root.querySelector('#prj-history-harness')) {
+      const read = state.projectRead;
+      const all = historyRows((read && read.scopes) || [], { secondsOf: prjSeconds });
+      const cfg = prjHistoryHarnessCfg([...new Set(all.map((r) => r.harness).filter(Boolean))].sort());
+      cfg.onChange = (v) => { state.historyHarness = v || ''; refreshPrjDrawer(token); };
+      mountListbox(cfg);
+    }
+    const q = root.querySelector('#prj-history-q');
+    if (q) q.addEventListener('input', () => { state.historyQ = q.value; refreshPrjDrawer(token); });
+    bindWorkStreamRows(root, token);
+    const more = root.querySelector('#mem-journal-more');
+    if (more) more.addEventListener('click', () => {
+      state.journalLimit = JOURNAL_MORE;
+      const m = state.detail ? state.detail.machine : state.machine;
+      loadScope(state.scope, m, token, { keepDetail: true }).catch((err) => reportAsyncMountFailure(token, err));
+    });
+    wireTable(root, {
+      onSort: (col, tableId) => {
+        if (tableId !== 'prj-history') return;
+        state.historySort = nextSort(state.historySort, col, [{ id: 'size', numeric: true }, { id: 'when', numeric: true }]);
+        refreshPrjDrawer(token);
+      },
+      onOpen: (rowId) => {
+        const s = String(rowId || '');
+        if (s.startsWith('note:')) { const p = prjPairOf(s); openWorkStream(p.scope, p.machine, token).catch((err) => reportAsyncMountFailure(token, err)); }
+      },
+    });
+  }
+}
+
+/** Is this project's NAME in more than one domain? (copyAgentInstructions' rule) */
+function prjDomainNeeded() {
+  const su = state.setup;
+  const domain = state.activeDomain;
+  const project = state.activeProject;
+  return !!(su && su.domain === domain && su.project === project && su.data && su.data.domainNeeded === true)
+    || (Array.isArray(state.projects) ? state.projects : []).some((r) => r && r.domain === domain && r.project === project && r.domainNeeded === true);
 }
 
 /** After a page paint: a page drawer still open follows the new reading. */
 function refreshPrjDrawer(token) {
   if (!prjDrawerOpen || !isCurrentReader(prjDrawerOpen.epoch)) { prjDrawerOpen = null; return; }
-  // Nothing new to say: leave the drawer (and the reader's place in it) alone.
   const w = prjDrawerOpen;
-  const next = w.kind === 'harness' ? harnessDrawer(w.key) : w.kind === 'instructions' ? instructionsDrawer() : w.kind === 'budget' ? budgetDrawer() : null;
+  const next = prjDrawerContent(w);
   if (!next || next.bodyHtml === w.lastBody) return;
   const root = document.getElementById('reader-root');
   const body = root ? root.querySelector('.reader-body') : null;
@@ -4795,6 +5002,7 @@ function refreshPrjDrawer(token) {
   const act = document.activeElement;
   const inside = !!(act && root && root.contains(act));
   const key = inside && act.getAttribute ? (act.id ? '#' + act.id : act.getAttribute('data-setup-act') ? '[data-setup-act="' + act.getAttribute('data-setup-act') + '"]' : null) : null;
+  const caret = inside && typeof act.selectionStart === 'number' ? act.selectionStart : null;
   if (root && root.querySelector('[aria-expanded="true"][data-lb-trigger]')) return; // a picker is open: wait
   showPrjDrawer(prjDrawerOpen, token);
   const root2 = document.getElementById('reader-root');
@@ -4805,8 +5013,103 @@ function refreshPrjDrawer(token) {
     try { back = key ? root2.querySelector(key) : null; } catch { back = null; }
     if (!back) back = root2 && root2.querySelector('#kit-drawer-title');
     if (back && typeof back.focus === 'function') { try { back.focus({ preventScroll: true }); } catch { back.focus(); } }
+    if (back && caret !== null && typeof back.setSelectionRange === 'function') { try { back.setSelectionRange(caret, caret); } catch { /* not a text field */ } }
   }
 }
+
+// ── P7-12: FEEDBACK WITHIN 100 MS (S7) ──────────────────────────────────────
+// A Copy press says "Copied" AT ONCE — written before the clipboard promise
+// resolves — and is rolled back (with a toast) if the write is refused. The
+// face is remembered (`prjFlash`) so a repaint in between keeps it.
+let prjFlash = null;
+const PRJ_FLASH_MS = 1500;
+function prjFlashOn(btn) {
+  if (!btn) return;
+  const sel = btn.id ? '#' + btn.id : btn.getAttribute('data-prj-act') ? '[data-prj-act="' + btn.getAttribute('data-prj-act') + '"]'
+    : btn.getAttribute('data-setup-act') ? '[data-setup-act="' + btn.getAttribute('data-setup-act') + '"]' : null;
+  if (!sel) return;
+  prjFlash = { sel, until: Date.now() + PRJ_FLASH_MS };
+  prjFlashApply();
+  setTimeout(() => { if (prjFlash && prjFlash.until <= Date.now()) { prjFlash = null; prjFlashApply(true); } }, PRJ_FLASH_MS + 20);
+}
+function prjFlashApply(clear) {
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+  if (clear || !prjFlash) {
+    document.querySelectorAll('[data-prj-flash]').forEach((b) => { b.removeAttribute('data-prj-flash'); });
+    return;
+  }
+  let list = [];
+  try { list = document.querySelectorAll(prjFlash.sel); } catch { list = []; }
+  list.forEach((b) => b.setAttribute('data-prj-flash', 'Copied ✓'));
+}
+async function prjCopy(btn, text, title) {
+  prjFlashOn(btn);
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast({ key: 'prj-copy', tone: 'success', title, lines: [String(text).split('\n')[0]] });
+  } catch {
+    prjFlash = null; prjFlashApply(true);
+    showToast({ key: 'prj-copy', tone: 'danger', title: 'Could not copy', lines: ['Select it by hand:', text] });
+  }
+}
+
+/** The project the main column last painted (S4: patch only the same one). */
+let prjPaintedKey = null;
+
+/**
+ * THE WIRING LEDGER (P7-12 / S4). This view binds its controls PER ELEMENT
+ * after every paint (`wire`, ~460 lines of addEventListener). With a
+ * replace-the-column paint every node was new, so nothing was bound twice;
+ * with a PATCH a kept node would collect a second, third… listener. While a
+ * paint's wiring runs (begin → end), every listener added to an ELEMENT is
+ * recorded under (type, capture, the handler's source): a kept node that is
+ * bound again with the same code gets the NEW closure in the SAME slot —
+ * exactly one listener, always the latest paint's — instead of a second one.
+ * Slots a paint did not re-bind on a record it touched fall silent. A
+ * binding guarded by its own flag (bound once, never again) is untouched.
+ * `once` listeners and non-elements (document, window) pass straight through.
+ */
+const prjLedger = (() => {
+  const recs = new Map();       // Element → Map(key → { pass, used, slots })
+  let pass = 0;
+  let on = false;
+  let orig = null;
+  const install = () => {
+    if (orig || typeof EventTarget === 'undefined' || !EventTarget.prototype) return;
+    orig = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function ledgered(type, fn, opts) {
+      const once = opts && typeof opts === 'object' && opts.once === true;
+      if (!on || once || typeof fn !== 'function' || !this || this.nodeType !== 1) return orig.call(this, type, fn, opts);
+      const cap = opts && typeof opts === 'object' ? !!opts.capture : !!opts;
+      const key = type + '\u0000' + cap + '\u0000' + String(fn);
+      let m = recs.get(this);
+      if (!m) { m = new Map(); recs.set(this, m); }
+      let r = m.get(key);
+      if (!r) { r = { pass: -1, used: 0, slots: [] }; m.set(key, r); }
+      if (r.pass !== pass) { r.pass = pass; r.used = 0; }
+      const i = r.used++;
+      if (i < r.slots.length) { r.slots[i].fn = fn; return undefined; }
+      const slot = { fn };
+      r.slots.push(slot);
+      return orig.call(this, type, function ledgerSlot(e) { return slot.fn.call(this, e); }, opts);
+    };
+  };
+  return {
+    begin() { install(); pass++; on = true; },
+    end() {
+      on = false;
+      for (const [el, m] of recs) {
+        if (!el.isConnected) { recs.delete(el); continue; }
+        for (const r of m.values()) {
+          if (r.pass !== pass) continue;
+          for (let i = r.used; i < r.slots.length; i++) r.slots[i].fn = () => {};
+        }
+      }
+    },
+    /** For the guard suite: how many listeners an element carries through the ledger. */
+    count(el) { const m = recs.get(el); let n = 0; if (m) for (const r of m.values()) n += r.slots.length; return n; },
+  };
+})();
 
 function renderMain(token) {
   let body;
@@ -4820,9 +5123,23 @@ function renderMain(token) {
   } else if (!state.activeProject) {
     body = renderNoProjects();
   } else {
-    setMain(renderProjectsPage(), token);
+    // P7-12 / S4: A REFRESH IS A PATCH, NOT A REPAINT. The project's FIRST
+    // paint replaces the column; every paint after it for the SAME project
+    // patches it through shared/morph.js (app.js patchMain): unchanged nodes
+    // stay — focus, a caret, scroll, a running transition — and an identical
+    // reading changes nothing at all. The listeners a repaint re-binds on a
+    // KEPT node go through the wiring ledger (prjLedger), so nothing is bound
+    // twice. `typeof` guards: suites lift this function with stubs.
+    const html = renderProjectsPage();
+    const key = activeKey();
+    const live = typeof document !== 'undefined' && typeof document.querySelector === 'function'
+      ? document.querySelector('#view-root > .main-inner > .prj-page') : null;
+    if (typeof patchMain === 'function' && typeof prjLedger !== 'undefined' && live && prjPaintedKey === key) patchMain(html, token);
+    else setMain(html, token);
+    if (typeof prjPaintedKey !== 'undefined') prjPaintedKey = key;
     return;
   }
+  if (typeof prjPaintedKey !== 'undefined') prjPaintedKey = null;
   setMain('<div class="prj-page">' + body + '</div>', token);
 }
 
@@ -10751,6 +11068,7 @@ async function setupCopy(text, title, line) {
     await navigator.clipboard.writeText(text);
     showToast({ key: 'setup-copy', tone: 'success', title, lines: [line] });
   } catch {
+    if (typeof prjFlashApply === 'function') { prjFlash = null; prjFlashApply(true); }
     showToast({ key: 'setup-copy', tone: 'danger', title: 'Could not copy', lines: [text] });
   }
 }
@@ -12964,10 +13282,13 @@ function prjPairOf(id) {
   return { scope: decodeURIComponent(parts[1] || ''), machine: parts[2] ? decodeURIComponent(parts[2]) : null };
 }
 
+
 function wireProjects(token) {
   // audit B1: the newest pair's read, when the paint asked for one.
   maybeLoadNewest(token);
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  // P7-12: a "Copied ✓" face survives the repaint it may have caused.
+  prjFlashApply();
   const pf = typeof document.getElementById === 'function' ? document.getElementById('prj-filter') : null;
   if (pf && !pf.__prjBound) {
     pf.__prjBound = true;
@@ -12981,19 +13302,7 @@ function wireProjects(token) {
     const cfg = prjMoreCfg();
     cfg.onChange = (v) => {
       if (v === 'copy-agent') copyAgentInstructions(token).catch((err) => reportAsyncMountFailure(token, err));
-      if (v === 'check-again') {
-        refreshIndex(token).catch((err) => reportAsyncMountFailure(token, err));
-        reloadActive(token).catch((err) => reportAsyncMountFailure(token, err));
-        maybeLoadSetup(token, true, true);
-      }
     };
-    mountListbox(cfg);
-  }
-  if (document.getElementById('prj-history-harness')) {
-    const read = state.projectRead;
-    const all = historyRows((read && read.scopes) || [], { secondsOf: prjSeconds });
-    const cfg = prjHistoryHarnessCfg([...new Set(all.map((r) => r.harness).filter(Boolean))].sort());
-    cfg.onChange = (v) => { state.historyHarness = v || ''; render(token); prjFocus('prj-history-harness'); };
     mountListbox(cfg);
   }
 
@@ -13005,25 +13314,37 @@ function wireProjects(token) {
     render(token);
     prjFocus('prj-tab-' + id);
   });
-  wireSegmented(page, (id) => {
-    state.agentsView = id === 'table' ? 'table' : 'rows';
-    render(token);
-    const b = document.querySelector('[data-kit-seg="' + state.agentsView + '"]');
-    if (b && typeof b.focus === 'function') b.focus();
-  });
+  // P7-12: PREFETCH a tab's data on hover or focus of the tab, and the
+  // note's read on hover of its card — the press then lands on data.
+  const prefetch = (e) => {
+    const el = e && e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-kit-tab], .kit-ho-note, [data-kit-row-open="history"]') : null;
+    if (!el || !page.contains(el)) return;
+    const tab = el.getAttribute('data-kit-tab');
+    if (tab === 'kit') maybeLoadSessionStart(token);
+    else if (tab === 'agents') maybeLoadSetup(token);
+    else maybeLoadNewest(token);
+  };
+  page.addEventListener('pointerover', prefetch);
+  page.addEventListener('focusin', prefetch);
   wireRows(page, (id) => {
     const s = String(id || '');
-    if (s.startsWith('tool:')) { openSetupToolReader(s.slice(5), token, null, true); return; }
-    if (s.startsWith('harness:')) { openSetupToolReader(s.slice(8), token, null, true); return; }
-    if (s === 'instructions') { showPrjDrawer({ kind: 'instructions' }, token); return; }
+    if (s.startsWith('harness:') || s.startsWith('tool:')) {
+      const tool = s.startsWith('harness:') ? s.slice(8) : s.slice(5);
+      const back = document.activeElement && document.activeElement.id ? document.activeElement.id : null;
+      showPrjDrawer({ kind: 'harness', key: tool, back }, token);
+      return;
+    }
+    if (s === 'instructions') { showPrjDrawer({ kind: 'instructions', back: document.activeElement && document.activeElement.id || null }, token); return; }
     if (s === 'kit:budget') { showPrjDrawer({ kind: 'budget' }, token); return; }
+    if (s === 'history') { showPrjDrawer({ kind: 'history' }, token); return; }
+    if (s === 'note:latest') { showPrjDrawer({ kind: 'note', back: document.activeElement && document.activeElement.id || null }, token); return; }
     if (s.startsWith('note:')) {
       const p = prjPairOf(s);
       openWorkStream(p.scope, p.machine, token).catch((err) => reportAsyncMountFailure(token, err));
       return;
     }
+    if (s.startsWith('comp:')) { openSetupComputerReader(s.slice(5), token); return; }
     if (s === 'kit:brief') { openBriefReader(token); return; }
-    // The instructions card's files open in the file reader.
     if (s.startsWith('file:')) { openSetupFileReader(s.slice(5), token).catch((err) => reportAsyncMountFailure(token, err)); return; }
     if (s === 'kit:documents' || s === 'kit:knowledge') {
       const what = s.slice(4);
@@ -13032,79 +13353,48 @@ function wireProjects(token) {
       prjFocus('prj-kit-' + what);
     }
   });
-  const SORT_COLS = {
-    'prj-history': [{ id: 'size', numeric: true }, { id: 'when', numeric: true }],
-    'prj-agents': [{ id: 'saves', numeric: true }],
-    'prj-docs': [{ id: 'tokens', numeric: true }],
-  };
   wireTable(page, {
     onSort: (col, tableId) => {
-      const key = tableId === 'prj-history' ? 'historySort' : tableId === 'prj-agents' ? 'agentsSort' : tableId === 'prj-docs' ? 'docsSort' : null;
+      const key = tableId === 'prj-docs' ? 'docsSort' : null;
       if (!key) return;
-      state[key] = nextSort(state[key], col, SORT_COLS[tableId] || []);
+      state[key] = nextSort(state[key], col, [{ id: 'tokens', numeric: true }]);
       render(token);
       const b = document.querySelector('[data-kit-table="' + tableId + '"] [data-kit-sort="' + col + '"]');
       if (b && typeof b.focus === 'function') b.focus();
     },
     onOpen: (rowId) => {
       const s = String(rowId || '');
-      if (s.startsWith('note:')) {
-        const p = prjPairOf(s);
-        openWorkStream(p.scope, p.machine, token).catch((err) => reportAsyncMountFailure(token, err));
-      } else if (s.startsWith('tool:')) {
-        // A row for ANOTHER computer opens that computer's reader (its saves,
-        // its install); this computer's row opens the harness's steps.
-        const part = s.split(':');
-        if (/^c\d+$/.test(part[2] || '')) openSetupComputerReader(part[2].slice(1), token);
-        else openSetupToolReader(part[1] || '', token, null, true);
-      } else if (s.startsWith('doc:')) {
-        openFoundation(s.slice(4), token).catch((err) => reportAsyncMountFailure(token, err));
-      } else if (s.startsWith('comp:')) {
-        openSetupComputerReader(s.slice(5), token);
-      }
+      if (s.startsWith('doc:')) openFoundation(s.slice(4), token).catch((err) => reportAsyncMountFailure(token, err));
     },
   });
 
-  // Release 6.1: the Record band and the note's "more parts" stay as the
-  // user left them across a repaint (closed until the user opens them).
-  page.querySelectorAll('details[data-fold-key="prj-record"], details[data-fold-key="prj-latest-more"]').forEach((el) => {
-    const key = el.getAttribute('data-fold-key');
-    el.__prjWas = !!el.open;
-    el.addEventListener('toggle', () => {
-      if (!!el.open === el.__prjWas) return;
-      el.__prjWas = !!el.open;
-      if (!state.prjFolds) state.prjFolds = {};
-      state.prjFolds[key] = !!el.open;
-    });
-  });
-  page.addEventListener('input', (e) => {
-    const t = e.target;
-    const which = t && t.getAttribute ? t.getAttribute('data-prj-filter') : null;
-    if (which === 'agents') { state.agentsFilter = t.value; render(token); prjFocus('prj-agents-filter', true); }
-    if (which === 'history') { state.historyQ = t.value; render(token); prjFocus('prj-history-q', true); }
-  });
+  // P7-12: FEEDBACK WITHIN 100 MS — every Copy press on the page says
+  // "Copied ✓" at once (capture phase, before its handler awaits the
+  // clipboard); a refused write rolls it back with its toast.
+  page.addEventListener('click', (e) => {
+    const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('button[data-prj-act^="copy"], button[data-setup-act^="copy"]') : null;
+    if (b && page.contains(b)) prjFlashOn(b);
+  }, true);
 
   page.addEventListener('click', (e) => {
+    const chip = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-kit-filter^="win-"]') : null;
+    if (chip && page.contains(chip)) {
+      const v = Number(String(chip.getAttribute('data-kit-filter')).slice(4));
+      if (Number.isInteger(v) && v > 0) { state.prjWindow = v; render(token); const again = document.querySelector('[data-kit-filter="win-' + v + '"]'); if (again) again.focus(); }
+      return;
+    }
     const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-prj-act]') : null;
     if (!b || !page.contains(b)) return;
     const act = b.getAttribute('data-prj-act');
     if (act === 'connect') { openConnectFlow(token); return; }
-    if (act === 'harness-open') { openSetupToolReader(b.getAttribute('data-tool') || '', token, null, true, b.id || null); return; }
+    if (act === 'harness-open') { showPrjDrawer({ kind: 'harness', key: b.getAttribute('data-tool') || '', back: b.id || null }, token); return; }
     if (act === 'budget-open') { const back = b.id || null; state.tab = 'kit'; rememberTab('kit'); render(token); showPrjDrawer({ kind: 'budget', back }, token); return; }
     if (act === 'tab-kit') { state.tab = 'kit'; rememberTab('kit'); render(token); prjFocus('prj-tab-kit'); return; }
-    // Agents setup: a checklist's "Set it up for me" opens the ONE connect
-    // flow at that agent (the install-with-preview flow; nothing is written
-    // before its Apply).
     if (act === 'connect-tool') { openConnectFlow(token, b.getAttribute('data-tool') || ''); return; }
     if (act === 'pro-on') { setPro(true); return; }
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
-    if (act === 'copy-continue') { copyContinuePrompt(); return; }
-    if (act === 'open-note') {
-      const read = state.projectRead;
-      const newest = newestScope((read && read.scopes) || [], prjSeconds);
-      if (newest) openWorkStream(newest.scope, newest.machine || null, token).catch((err) => reportAsyncMountFailure(token, err));
-      return;
-    }
+    if (act === 'copy-continue') { prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness'); return; }
+    if (act === 'history-open') { showPrjDrawer({ kind: 'history' }, token); return; }
     if (act === 'brief-edit') { startBriefEdit(token); return; }
     if (act === 'documents-add' || act === 'documents-open') {
       state.tab = 'kit'; state.kitOpen = 'documents';
