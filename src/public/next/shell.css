@@ -1103,6 +1103,14 @@ textarea {
   pointer-events: none;
 }
 .cur-leaving-at { position: absolute; }
+/* A leaving picture is the page AS IT WAS: moving its nodes into the layer
+   re-inserts them, and a re-inserted element replays its CSS entrance
+   animation from the first keyframe — Projects' `.prj-panel` (curator-panel-in,
+   opacity 0 → 1) went transparent under the fade-out and left a blank frame
+   on Projects → Chat / Domains (e2e-navigation G1, fix round p7). No
+   animation runs inside a leaving layer; the layer's own fade is on the
+   layer itself. */
+.cur-leaving-at * { animation: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .cur-leaving { animation: none; display: none; }
