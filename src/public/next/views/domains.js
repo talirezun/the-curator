@@ -4882,7 +4882,7 @@ function onDomainMenu(value, domain) {
   // drawer, opened on the door the item named. It turns Shared Brain on first
   // when it is off (teamFlow), as the old in-place wizard did.
   if (value === 'join-shared' || value === 'start-shared') {
-    goToTeamBrain(null, { drawer: 'start-join', chosen: value === 'start-shared' ? 'start' : 'join' });
+    goToTeamBrain(null, { drawer: 'start-join', chosen: value === 'start-shared' ? 'start' : 'join', domain: (domain && domain.slug) || null });
     return;
   }
 }

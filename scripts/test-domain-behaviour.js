@@ -472,7 +472,7 @@ section('§D the "···" menu opens the detail panels (B-3; audit M3)');
   ok(/data-dm-detail="projects"/.test(shown) && !/data-dm-panel="pages"/.test(shown), '…which is shown in place of the tab panels');
   sb.setState(world()); sb.reset();
   sb.onDomainMenu('join-shared', sb.getState().domains[0]);
-  ok(!sb.getState().detail && !sb.calls.sbFlow.length && sb.calls.nav.join() === 'team::{"drawer":"start-join","chosen":"join"}',
+  ok(!sb.getState().detail && !sb.calls.sbFlow.length && sb.calls.nav.join() === 'team::{"drawer":"start-join","chosen":"join","domain":"early-computing"}',
     'Join a Shared Brain… opens Team\'s brain\'s Start or join drawer on the Join door (integration, 2026-12-02)', sb.calls.nav.join());
   sb.onDomainMenu('projects', sb.getState().domains[0]);
   sb.closeDomainDetail();

@@ -4488,7 +4488,10 @@ export function goToTeamBrain(connId, opts) {
   // Your brain's "···" › Join / Start (integration, 2026-12-02): the list
   // opens with its Start or join drawer on the door the item named.
   tbPendingDrawer = !tbPendingOpen && opts && opts.drawer === 'start-join'
-    ? { kind: 'start-join', chosen: opts.chosen === 'start' ? 'start' : 'join' } : null;
+    ? { kind: 'start-join', chosen: opts.chosen === 'start' ? 'start' : 'join',
+      // Fix round A (D16, e2e restored): opened from a domain's "···", that
+      // domain is carried to the wizard and pre-ticked as the contributor.
+      domain: typeof opts.domain === 'string' && opts.domain ? opts.domain : null } : null;
   navigate('shared');
 }
 let tbPendingConfirm = null;
@@ -5001,8 +5004,9 @@ function teamDrawerAct(token, act, el) {
       return;
     case 'continue': {
       const kind = el.getAttribute('data-door') === 'start' ? 'create' : 'join';
+      const fromDomain = d && d.domain ? d.domain : null;
       closeReader(); tb.drawer = null;
-      teamFlow(token, kind);
+      teamFlow(token, kind, fromDomain);
       return;
     }
     case 'invite-copy': {
@@ -5060,9 +5064,9 @@ function teamDrawerAct(token, act, el) {
 /** Join or Start from Team's brain: with Shared Brain off, the same press
  *  turns it on first (the press that asks to join is the consent), then
  *  opens the wizard; a refusal is said on the page. */
-function teamFlow(token, kind) {
+function teamFlow(token, kind, domain) {
   const mode = kind === 'create' ? 'create' : 'join';
-  const open = () => openSharedBrainWizard(mode, { onSaved: () => { if (isCurrentMount(token)) refreshConnections(token).catch(reportAsyncActionFailure); } });
+  const open = () => openSharedBrainWizard(mode, { ...(domain ? { domain } : {}), onSaved: () => { if (isCurrentMount(token)) refreshConnections(token).catch(reportAsyncActionFailure); } });
   state.leftOutcome = null;
   if (state.enabled && !state.flagError) { open(); return; }
   if (tb.flowBusy) return;

@@ -422,12 +422,12 @@ section('§E Join / Start in place (P5-D8)');
   // panel, then the wizard IN PLACE" and "…the same, in create mode".
   const menu = new Function('openDomainDetail', 'focusId', 'focusOffBody', 'goToTeamBrain', 'openLifecycle', 'openProjectLifecycle', 'DOMAIN_TABS_ID', 'sharedBrainOfDomain',
     extract(DOM, 'onDomainMenu') + '\nreturn onDomainMenu;')(
-    (id) => calls.push('detail:' + id), (id) => { calls.push('focus:' + id); return true; }, () => {}, (id, o) => calls.push('team:' + (id || '') + (o ? ':' + o.drawer + ':' + o.chosen : '')), () => {}, () => {}, 'dmt', () => 'c9');
+    (id) => calls.push('detail:' + id), (id) => { calls.push('focus:' + id); return true; }, () => {}, (id, o) => calls.push('team:' + (id || '') + (o ? ':' + o.drawer + ':' + o.chosen + (o.domain ? ':' + o.domain : '') : '')), () => {}, () => {}, 'dmt', () => 'c9');
   menu('join-shared', { slug: 'notes' });
-  ok(calls.join() === 'team::start-join:join', '"···" › Join a Shared Brain…: Team\'s brain, its Start or join drawer on the Join door', calls.join());
+  ok(calls.join() === 'team::start-join:join:notes', '"···" › Join a Shared Brain…: Team\'s brain, its Start or join drawer on the Join door, carrying the domain (to pre-tick it)', calls.join());
   calls.length = 0;
   menu('start-shared', { slug: 'notes' });
-  ok(calls.join() === 'team::start-join:start', '"···" › Start a new Shared Brain…: the same drawer on the Start door', calls.join());
+  ok(calls.join() === 'team::start-join:start:notes', '"···" › Start a new Shared Brain…: the same drawer on the Start door, carrying the domain', calls.join());
   calls.length = 0;
   menu('shared', { slug: 'notes' });
   ok(calls.join() === 'team:c9', '"···" › Shared Brain…: the domain\'s Shared Brain page in Team\'s brain', calls.join());

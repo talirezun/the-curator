@@ -570,6 +570,27 @@ try {
   step('Invite: three steps, Open GitHub, Copy the invite code, no admin token', /Add them on GitHub/.test(iw) && /Open GitHub/.test(iw) && /Copy the invite code/.test(iw) && !/sbat_/.test(iw), iw.slice(0, 300));
   await key('Escape', 'Escape', 27);
   await delay(400);
+  // Fix round A (audit M1, its own repro): every return to Team's brain asks
+  // again who wrote it — the kept reading first, then a background re-read.
+  await page.evaluate(() => {
+    window.__membersReads = [];
+    if (!window.__membersCounted) {
+      const f = window.fetch.bind(window);
+      window.fetch = (u, i) => { const m = /\/api\/sharedbrain\/([^/]+)\/members/.exec(String(u)); if (m) window.__membersReads.push(m[1]); return f(u, i); };
+      window.__membersCounted = true;
+    }
+  });
+  for (let lap = 1; lap <= 2; lap++) {
+    await press('#rail [data-view="home"]');
+    await until('Home', () => !!document.querySelector('.hm-page'), null, 20000);
+    await delay(500);
+    const before = await page.evaluate(() => window.__membersReads.length);
+    await press('#rail [data-view="shared"]');
+    await until('the Shared Brains list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 20000);
+    await delay(1500);
+    const reads = await page.evaluate((n) => window.__membersReads.slice(n), before);
+    step("revisit " + lap + ": Team's brain asks again who wrote it (cache first, then a refresh)", reads.includes(SB_IDS.lab), JSON.stringify(reads));
+  }
   await page.setViewport(375, 800, 1);
   await delay(600);
   step("375 px: Team's brain has no sideways scroll", await noSideways());
@@ -602,9 +623,8 @@ try {
   //     "…and the Shared Brain tab is drawn and selected beneath it" — Join opens
   //     Team's brain's Start or join drawer on the Join door (asserted);
   //   · "…walked to the domains step with real presses: Notes, and only Notes,
-  //     is pre-ticked" — Team's brain does not carry the domain the menu was
-  //     opened from, so there is no pre-tick; the walk to the domains step and
-  //     Notes being offered there are kept;
+  //     is pre-ticked" — RESTORED in fix round A: the "···" item carries the
+  //     domain through the Start or join drawer to the wizard (D16);
   //   · "Start a new Shared Brain… (the tab, Simple): the create wizard opens in
   //     place over Notes" — Start is the drawer's other door (asserted).
   console.log('\n5. Shared Brain off: "···" › Join a Shared Brain… opens Team’s brain’s Start or join drawer');
@@ -668,6 +688,10 @@ try {
     await until('the domains', () => document.querySelectorAll('[role="dialog"] input.cur-check[value]').length > 0, null, 10000);
     const offered = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] input.cur-check[value]')].map((x) => x.value + (x.checked ? '✓' : '')));
     step('…walked to the domains step with real presses: Notes is offered', offered.some((x) => /^notes/.test(x)), JSON.stringify(offered));
+    // Restored (fix round A; retired in the integration without a decision):
+    // opened from Notes's "···", the wizard pre-ticks Notes and ONLY Notes.
+    const ticked = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] input.cur-check[value]')].filter((x) => x.checked).map((x) => x.value));
+    step('…walked to the domains step with real presses: Notes, and only Notes, is pre-ticked', ticked.join() === 'notes', JSON.stringify(ticked));
     await shot('simple-join-pretick-1440');
     await page.evaluate(() => { if (window.__ofw) window.fetch = window.__ofw; });
   }
