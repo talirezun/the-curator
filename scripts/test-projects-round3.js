@@ -208,11 +208,14 @@ section('§5 P7-9 — the read bar says only what the reading budget caps');
 // ═══════════════════════════════════════════════════════════════════════════
 section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; the message');
 {
-  const diff = { added: Array.from({ length: 10 }, (_, i) => ({ text: '<img src=x onerror=alert(' + i + ')>', after: 'the end' })), missing: [{ text: 'domain "work"', after: '' }], truncated: false, addedLeftOut: 4 };
+  const diff = { added: Array.from({ length: 10 }, (_, i) => ({ text: '<img src=x onerror=alert(' + i + ')>', after: 'the end' })), missing: [{ text: 'domain "work"', after: '' }], truncated: true, addedRuns: 14, omittedRuns: 4, omittedWords: 30, missingRuns: 1, changed: [{ from: "save_working_state", to: "**save_working_state**" }], changedWords: 3 };
   const h = wordDiff({ diff });
   ok(!/<img/.test(h) && /&lt;img/.test(h), 'the owner’s file text is escaped');
-  ok((h.match(/kit-diff-l is-(yours|current)/g) || []).length === 8, 'at most 8 lines are drawn');
-  ok(/7 more not shown/.test(text(h)), 'the rest are counted, the server’s own "left out" count included (3 + 4)', text(h).slice(-60));
+  ok((h.match(/kit-diff-l is-(yours|changed|current)/g) || []).length === 8, 'at most 8 lines are drawn');
+  ok(/…and 10 more not shown/.test(text(h)), "the rest are counted — the runs the server listed but were not drawn AND the ones it left out (14 added − 6 drawn, 3 changed − 1 drawn → 10 more)", text(h).slice(-60));
+  ok((h.match(/kit-diff-l is-changed/g) || []).length >= 1 && /save_working_state” → “\*\*save_working_state\*\*”/.test(text(h)), "a word written differently is its own line, from → to");
+  const neg = wordDiff({ diff: { added: [{ text: "a", after: "" }, { text: "never save", after: "x", negation: true }], addedRuns: 2 } });
+  ok(neg.indexOf("never save") < neg.indexOf("“a”") && /says not \/ never/.test(text(neg)), "a run that says not / never is drawn FIRST and says so");
   ok(!/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(readFileSync(path.join(ROOT, 'src/public/next/shared/diff.css'), 'utf8')), 'diff.css carries no colour literal (tokens only; no state colour)');
   ok(/>yours</.test(h) && />current</.test(h), 'the gutter word says whose line it is');
   const files = [{ name: 'CLAUDE.md', kind: 'ready', word: 'current + your edits', readers: ['Claude Code'], diff: { added: [{ text: 'my own line', after: '' }], missing: [] }, edited: true },
