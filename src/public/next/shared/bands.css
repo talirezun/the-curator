@@ -163,8 +163,10 @@
   font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans);
   color: var(--text-3);
 }
-.kit-band-md { display: inline-flex; align-items: center; gap: var(--space-4); }
-.kit-band-md code { font: var(--weight-regular) var(--text-sm)/1 var(--font-mono); color: var(--text-3); background: none; padding: 0; }
+.kit-band-md { display: inline-flex; align-items: center; gap: var(--space-4); min-width: 0; max-width: 100%; }
+/* A long folder path wraps inside the line rather than pushing the page
+   sideways on a phone (fix round A, gate #1). */
+.kit-band-md code { font: var(--weight-regular) var(--text-sm)/1.4 var(--font-mono); color: var(--text-3); background: none; padding: 0; overflow-wrap: anywhere; min-width: 0; }
 
 /* ── The rail, as data (shown on the dev kit page in 6.0) ──────────────── */
 .kit-rail {

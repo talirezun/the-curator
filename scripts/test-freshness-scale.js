@@ -483,13 +483,15 @@ section('§7  Both sidebar renderers emit the shared classes, EXECUTED');
   // about what reaches the DOM, which is this repo's most-recorded guard
   // defect ("assert behaviour, not the presence of a line of source").
   const bothCalls = [];
-  for (const [rel, call] of [['views/ingest.js', /freshnessDotHtml\(([^)]*)\)/],
-    ['views/domains.js', /freshnessDotHtml\(([^)]*)\)/]]) {
+  // Fix round A (gate #14): Your brain's sidebar row no longer draws the
+  // freshness ring (its age is said in words; its one state is the health
+  // mark), so ingest.js is the one caller left.
+  for (const [rel, call] of [['views/ingest.js', /freshnessDotHtml\(([^)]*)\)/]]) {
     const m = call.exec(stripComments(read(rel)).replace(/\/\/[^\n]*/g, ''));
     ok(m !== null, `${rel} calls freshnessDotHtml`);
     if (m) bothCalls.push(m[1].trim());
   }
-  eq(bothCalls, ['d.lastIngestDate, now', 'd.lastIngestDate, now'],
+  eq(bothCalls, ['d.lastIngestDate, now'],
     'both call it with the DATE and the clock — the per-view class PREFIX argument is gone, ' +
     'because a function that takes a prefix is a function expecting more than one ladder');
 

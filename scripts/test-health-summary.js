@@ -127,6 +127,29 @@ section('1. The store');
   await hs.recordHealthSummary('../escape', report);
   ok(!JSON.parse(readFileSync(file, 'utf8'))['../escape'], '1.11 a non-slug key is refused');
   await hs.recordHealthSummary('beta', rb);
+
+  // Fix round A (audit M2): the summary keeps the Health page's own CHOICES
+  // and FREE REPAIRS counts (views/domain/health-model.js choiceRows /
+  // freeRows — one source), so every ◆ for a domain is the same number.
+  const HMOD = await import(pathToFileURL(path.join(REPO, 'src/public/next/views/domain/health-model.js')).href);
+  await hs.recordHealthSummary('pin-a', report);
+  const a2 = (await hs.readHealthSummaries(['pin-a']))['pin-a'];
+  ok(a2 && a2.choices === HMOD.choiceRows(report, {}).length && a2.free === HMOD.freeRows(report).length,
+    '1.12 the served summary carries choices and free repairs, by the Health page\'s own rules', JSON.stringify(a2));
+  const mixed = { scannedAt: new Date(Date.now() + 2000).toISOString(), brokenLinks: [{ sourceFile: 'entities/a.md', linkText: 'x', suggestedTarget: 'y' }, { sourceFile: 'entities/a.md', linkText: 'z' }],
+    orphans: [{ path: 'entities/b.md' }, { path: 'entities/c.md' }], missingBacklinks: [{ summary: 'summaries/s.md', entity: 'entities/a.md' }],
+    crossFolderDupes: [], hyphenVariants: [], folderPrefixLinks: [], summaryLinkSections: [], indexDrift: [] };
+  ok(JSON.stringify(hs.countChoicesAndFree(mixed)) === '{"choices":2,"free":2}' && hs.countOpenIssues(mixed) === 5,
+    '1.13 five issues: 2 choices (pages nothing links to · a link to nowhere), 2 free repairs — never the five', JSON.stringify(hs.countChoicesAndFree(mixed)));
+  // An entry kept before choices were recorded is served without them.
+  const f = getHealthSummaryPath();
+  const all = JSON.parse(readFileSync(f, 'utf8'));
+  all.legacy = { count: 6, scannedAt: '2026-09-01T00:00:00.000Z', logMark: null };
+  writeFileSync(f, JSON.stringify(all));
+  const lg = (await hs.readHealthSummaries(['legacy'])).legacy;
+  ok(lg && lg.count === 6 && lg.choices === null && lg.free === null, '1.14 a legacy entry is served with choices and free null (never guessed from its issue total)', JSON.stringify(lg));
+  await hs.forgetHealthSummary('legacy');
+  await hs.forgetHealthSummary('pin-a');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -208,13 +231,14 @@ section('4. The routes, over real HTTP');
 // ═══════════════════════════════════════════════════════════════════════════
 section('5. The view — the badge and the seed');
 {
-  const { domainHealthBadgeHtml, seedHealthSummaries } = new Function('formatAge',
-    lift('domainHealthBadgeHtml') + '\n' + lift('seedHealthSummaries') + '\nreturn { domainHealthBadgeHtml, seedHealthSummaries };')(formatAge);
+  const { markerShape } = await import(pathToFileURL(path.join(REPO, 'src/public/next/shared/status.js')).href);
+  const { domainHealthBadgeHtml, seedHealthSummaries } = new Function('formatAge', 'markerShape',
+    lift('domainHealthBadgeHtml') + '\n' + lift('seedHealthSummaries') + '\nreturn { domainHealthBadgeHtml, seedHealthSummaries };')(formatAge, markerShape);
   const now = Date.parse('2026-09-26T12:00:00Z');
   const twoDays = '2026-09-24T12:00:00Z';
-  const fresh = domainHealthBadgeHtml({ count: 4, scannedAt: twoDays, stale: false }, now, false);
-  ok(/dm-row-attn/.test(fresh) && /4 open health issues, checked 2 days ago/.test(fresh), '5.1 a fresh persisted scan shows its count and "checked 2 days ago"', fresh);
-  const stale = domainHealthBadgeHtml({ count: 4, scannedAt: twoDays, stale: true }, now, false);
+  const fresh = domainHealthBadgeHtml({ count: 9, choices: 4, free: 2, scannedAt: twoDays, stale: false }, now, false);
+  ok(/dm-row-health" data-state="needs-you"/.test(fresh) && /4 choices wait, checked 2 days ago/.test(fresh) && !/\b9\b/.test(fresh.replace(/<[^>]*>/g, ' ')), '5.1 a fresh persisted scan shows its CHOICES (4 of 9 issues) and "checked 2 days ago"', fresh);
+  const stale = domainHealthBadgeHtml({ count: 4, choices: 4, free: 0, scannedAt: twoDays, stale: true }, now, false);
   ok(/dm-row-unscanned-dot/.test(stale) && !/dm-row-attn/.test(stale) && !/4 open/.test(stale),
     '5.2 a STALE scan never shows its count — the hollow ring', stale);
   ok(/Health checked 2 days ago, before the wiki last changed/.test(stale), '5.3 …and says it was checked before the wiki last changed', stale);

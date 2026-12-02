@@ -612,5 +612,36 @@ section('§8 The integration run of e2e-wiki-health (2026-12-02): each defect it
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+section('§A Fix round A: the unchecked offer is its own card; no closing prose; the model behind an ⓘ; Ready, not Done');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  // Gate #7: "Nothing to look at" never holds the AI offer that contradicts it.
+  const clean = RENDER({ report: cleanReport() }).html;
+  const nothing = (/<section class="yh-lane yh-lane-clear"[^]*?<\/section>/.exec(clean) || [''])[0];
+  ok(!!nothing && !/Possible duplicates|Compare|Not checked/.test(words(nothing)), '"Nothing to look at" holds no row — the AI offer is not inside it', words(nothing));
+  const after = clean.slice(clean.indexOf(nothing) + nothing.length);
+  ok(/aria-label="Not checked yet"/.test(after) && /Possible duplicates/.test(words(after)), 'the AI offer is its own "Not checked yet" card, under it');
+  let threw = false;
+  try { PAGE.nothingCard({ checks: 8, rowsHtml: '<li>x</li>' }); } catch { threw = true; }
+  ok(threw, 'nothingCard THROWS when handed a row');
+  // Gate #8: no closing prose; undo is the Recent changes row.
+  for (const [name, rep] of [['demo', demoReport()], ['clean', cleanReport()]]) {
+    const t = words(RENDER({ report: rep }).html);
+    ok(!/Every change here can be undone/.test(t) && /Recent changes [^]*undo for 30 days/.test(t), name + ': no undo sentence at the end; the Recent changes row says "undo for 30 days"');
+    ok(!/Runs on Flash Lite 3\.5 · each AI action shows its cost/.test(t), name + ': the model line is not a closing line');
+    ok(/runs on Flash Lite 3\.5/.test(t) && /Each AI check shows its price on its button/.test(t) && /Change model/.test(t), name + ': the model is the AI card’s note, the rest behind its ⓘ (with Change model)');
+  }
+  // A WARNING about the model stays on screen, in both modes.
+  for (const pro of [false, true]) {
+    const nk = RENDER({ report: demoReport(), pro, mutate: (w) => { w.state.aiAvailable = false; w.state.aiRunsOn = { job: 'wiki-health', needsKey: true }; } }).html;
+    ok(/Needs an AI provider key/.test(words(nk)) && !/id="yh-ai-info/.test(nk), (pro ? 'Pro' : 'Simple') + ': with no key the warning line stays, and no ⓘ replaces it');
+  }
+  // The free lane's ✓ reads Ready to a screen reader while repairs wait (audit minor 3).
+  const demo = RENDER({ report: demoReport() }).html;
+  const freeHead = (/aria-label="Free repairs"[^>]*>(<h3[^]*?<\/h3>)/.exec(demo) || [])[1] || '';
+  ok(/Ready/.test(words(freeHead)) && !/Done/.test(words(freeHead)), 'Free repairs with repairs waiting: its mark says "Ready", never "Done"', words(freeHead));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 if (fail) { console.log('Your brain › Health assertions FAILED'); process.exit(1); }

@@ -255,6 +255,8 @@ export const YOUR_BRAIN_LINES = [
   'The page list is out of date', 'Two pages may be the same', 'Pages that may be the same',
   'undo for 30 days', 'Recent changes', 'Left as is', 'Check', 'Affects', 'Last time', '—',
   'Runs on {name} · each AI action shows its cost · Change model', 'each AI action shows its cost',
+  // Fix round A (gate #8): the model's name is the AI lane's note; the rest is its ⓘ.
+  'runs on {name}', 'Each AI check shows its price on its button before it runs. Nothing is spent until you press it.', '›',
   'keep it, or let the AI suggest links', 'keep them, or let the AI suggest links',
   'The 1 pair was compared · none left', 'All {n} pairs compared · none left',
   '{n} pairs with names that differ · not compared yet', '1 pair with names that differ · not compared yet',

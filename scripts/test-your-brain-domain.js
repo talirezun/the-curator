@@ -172,7 +172,7 @@ function world(over) {
     domains: [{ slug, displayName: readonly ? 'Shared Cohort' : 'Early Computing', identitySlot: 1, pageCount: o.pages === undefined ? 3 : o.pages, lastIngestDate: day(2),
       pageCounts: { entities: 1, concepts: 1, summaries: 1, other: 0 } }],
     readonlySet: new Set(readonly ? [slug] : []),
-    healthSummary: { [slug]: { count: o.choices === undefined ? 2 : o.choices, stale: false } },
+    healthSummary: { [slug]: { count: o.choices === undefined ? 2 : o.choices, choices: o.choices === undefined ? 2 : o.choices, free: 0, stale: false } },
     browse: { slug, loading: false, error: null, filter: '', folder: 'all', lens: 'wiki', truncated: false, entries: o.pages === 0 ? [] : ENTRIES, memory: [], hasStats: true,
       activity: { ingestDays: [{ date: day(2), n: 2 }, { date: day(20), n: 1 }] } },
     projects: { slug, loading: false, error: null, rows: o.projects || [], canWrite: !readonly, readonly },

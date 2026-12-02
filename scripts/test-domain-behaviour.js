@@ -704,7 +704,7 @@ section('§H the final fix round (re-audit items 1–4), driven through the real
 // Health tab's badge, as any domain (its Health tab already listed them).
 for (const pro of [false, true]) {
   sb.setPro(pro); sb.setState(world({ readonly: true, slug: 'shared-cohort', state: { tab: 'pages' } })); sb.reset();
-  sb.getState().healthSummary = { 'shared-cohort': { count: 3, stale: false } };
+  sb.getState().healthSummary = { 'shared-cohort': { count: 3, choices: 3, free: 0, stale: false } };
   sb.renderMain(1);
   const html = sb.calls.setMain[sb.calls.setMain.length - 1] || '';
   const status = (/<p class="kit-op-status">([\s\S]*?)<\/p>/.exec(html) || [])[1] || '';

@@ -34,7 +34,9 @@ export const DRAWER_MEDIA = '(max-width: 799px)';
 export function isChoosingClick(target) {
   if (!target || typeof target.closest !== 'function') return false;
   if (target.closest('.row-act, input, select, textarea, .row-select-mode')) return false;
-  return !!target.closest('.cur-sb-row, .btn-primary');
+  // The create slot (`cur-sb-primary`) chooses too, whatever its face: New
+  // domain and New project are secondary-faced since fix round A / P6-V8.
+  return !!target.closest('.cur-sb-row, .btn-primary, .cur-sb-primary');
 }
 
 /**

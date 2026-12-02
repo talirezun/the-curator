@@ -850,6 +850,22 @@ const E = {
     lead: 'Your AI model summarises each new or changed page. Only that summary goes to the group — never your sources.',
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
+  // Fix round A (gate #8): the model line under Health's AI offer, folded
+  // behind the lane's ⓘ in Simple (Pro keeps the line).
+  'domains.health-ai': {
+    label: 'About the AI checks',
+    title: 'The AI checks',
+    lead: 'Each AI check shows its price on its button before it runs. Nothing is spent until you press it.',
+    guide: { key: 'domains.health', heading: 'Wiki Health' },
+  },
+
+  'domains.more-pro': {
+    label: 'What Pro adds here',
+    title: 'More in Pro',
+    lead: 'Pro shows every page in a table with its links and size, and this domain’s own files.',
+    guide: { key: 'domains.health', heading: 'Wiki Health' },
+  },
+
   'home.page': {
     label: 'About Home',
     title: 'Home',

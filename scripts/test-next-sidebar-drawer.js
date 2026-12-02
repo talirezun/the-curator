@@ -115,7 +115,8 @@ function px(expr, vw, depth = 0) {
 /** The main column's width at `vw`, computed from #app-shell's grid. */
 function layoutAt(vw) {
   const cols = valueAt('#app-shell', 'grid-template-columns', vw).split(/\s+(?![^(]*\))/);
-  const fixed = cols.filter((c) => c !== '1fr').map((c) => px(c, vw));
+  // `minmax(0, 1fr)` (the phone band, fix round A) is the flexible track too.
+  const fixed = cols.filter((c) => c !== '1fr' && !/^minmax\(0,\s*1fr\)$/.test(c)).map((c) => px(c, vw));
   const sidebarFixed = valueAt('.sidebar', 'position', vw) === 'fixed';
   return {
     columns: cols.length,
@@ -146,12 +147,19 @@ section('§1  The geometry at each band, evaluated from shell.css');
   eq(w800.guidePadRight, '0', '...and the right-hand strip is released, not kept alongside');
   // < 800: drawer.
   ok(!w568.sidebarInGrid, '568: the sidebar leaves the grid (position: fixed — a drawer)');
-  eq(w568.columns, 2, '568: #app-shell has two columns, so <main> cannot auto-place into a 0px one');
-  eq(w568.main, 496, '568: main column 496px (was 224)');
+  // 600-799: the rail column and the main column (the drawer band).
+  const w700 = layoutAt(700);
+  eq(w700.columns, 2, '700: #app-shell has two columns, so <main> cannot auto-place into a 0px one');
+  eq(w700.main, 628, '700: main column 628px (the 72px rail beside it)');
+  // < 600 (fix round A, gate #1, picture p1): the rail is a TOP BAR, so the
+  // grid is one column (the bar is row 1, <main> is placed in row 2 by rule).
+  eq(w568.columns, 1, '568: one column — the rail is a top bar above the page');
+  eq(valueAt('.main', 'grid-row', 568), '2', '568: <main> is placed in row 2 by rule, never auto-placed under the bar');
+  eq(w568.main, 568, '568: the page takes the whole width (was 496 beside the rail)');
   eq(w568.sidebarCol, 0, '568: --app-sidebar-col is 0, so the reader and the guide clip to the full column');
-  ok(w568.sidebarW >= 240 && w568.sidebarW <= 300, `568: the drawer is ${w568.sidebarW}px — a real sidebar width`);
-  ok(568 - 72 - w568.sidebarW >= 48, '568: the drawer leaves >= 48px of scrim to click away on');
-  ok(layoutAt(360).sidebarW <= 360 - 72 - 48, '360: the drawer shrinks rather than covering the whole column');
+  ok(w568.sidebarW >= 240 && w568.sidebarW <= 320, `568: the drawer is ${w568.sidebarW}px — a real sidebar width`);
+  ok(568 - w568.sidebarW >= 48, '568: the drawer leaves >= 48px of scrim to click away on');
+  ok(layoutAt(360).sidebarW <= 360 - 48, '360: the drawer shrinks rather than covering the whole column');
   // Content box (main minus .main-inner's 28px sides) at the two reported widths.
   ok(w800.main - 56 >= 420 && w568.main - 56 >= 420,
     `the view's content box is >= 420px at 800 (${w800.main - 56}) and 568 (${w568.main - 56}); it was 197 and 74 with the guide open`);

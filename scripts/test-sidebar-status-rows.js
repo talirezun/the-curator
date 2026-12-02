@@ -128,6 +128,7 @@ const ageUrl = pathToFileURL(path.join(ROOT, 'src/public/next/shared/age.js')).h
 const brain = await import(filesUrl);
 const ageMod = await import(ageUrl);
 const { __readLogLatest: readLogLatest } = brain;
+const { markerShape } = await import('../src/public/next/shared/status.js');
 const { formatAge, formatDayAge, dayFreshnessStep, dayFreshnessTier, freshnessDotHtml,
   clockGlyph } = ageMod;
 // ── THE REAL KIT, NOT A STUB (v3.65.0) ────────────────────────────────────
@@ -752,11 +753,11 @@ let PRO = true;
 function isPro() { return PRO; }
 `;
   const make = new Function('formatDayAge', 'freshnessDotHtml', 'clockGlyph',
-    'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'identitySlotClass', 'formatAge', 'sidebarFigure',
+    'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow', 'identitySlotClass', 'formatAge', 'sidebarFigure', 'markerShape',
     PREAMBLE + NEED.map((n) => bodies[n]).join('\n\n') +
     '\nreturn { run: (s) => { state = s; renderSidebar(2); return captured; }, pro: (v) => { PRO = v; } };');
   const api = make(formatDayAge, freshnessDotHtml, clockGlyph,
-    renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge, sidebarFigure);
+    renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge, sidebarFigure, markerShape);
 
   const today = (() => {
     const d = new Date();
@@ -792,10 +793,12 @@ function isPro() { return PRO; }
     return html.slice(start, end + 9);
   };
 
+  // Fix round A (gate #14): the ○ freshness ring and the ◷ clock left the row
+  // — a reader could not tell what they meant. The age stays, in words.
+  // Retired by name: "the ‹slug› row carries fresh-dot fresh-‹tier›".
   for (const [slug, date] of [['articles', today], ['business', daysAgo(42)]]) {
-    const tier = dayFreshnessTier(date, Date.now());
-    ok(rowOf(slug).includes('fresh-dot fresh-' + tier),
-      `the "${slug}" row carries fresh-dot fresh-${tier}, matching what the scale independently decides`);
+    ok(!rowOf(slug).includes('fresh-dot') && !rowOf(slug).includes('cur-sb-clock') && !/data-age-clock|clock-glyph/.test(rowOf(slug)),
+      `the "${slug}" row draws no freshness ring and no clock glyph`, rowOf(slug).slice(0, 600));
     ok(rowOf(slug).includes(formatDayAge(date, Date.now())),
       `…and the relative age "${formatDayAge(date, Date.now())}" in visible text`);
   }
@@ -805,8 +808,8 @@ function isPro() { return PRO; }
     'a compile-only domain says Compiled — the fact the old row could not carry at all');
   ok(rowOf('articles').includes('&lt;b&gt;') && !rowOf('articles').includes('<b>fresh</b>'),
     'a title carrying markup arrives escaped');
-  ok(rowOf('fresh').includes('fresh-dot fresh-unknown') && rowOf('fresh').includes('nothing written yet'),
-    'a brand-new domain reads "nothing written yet" with the dashed ring');
+  ok(rowOf('fresh').includes('nothing written yet'),
+    'a brand-new domain reads "nothing written yet"');
   ok(!rowOf('fresh').includes('dm-row-event'), '…and carries no event line');
   ok(rowOf('articles').includes('(' + today + ')') && rowOf('articles').includes('visually-hidden'),
     'the absolute date is kept, in the accessible name');
@@ -834,20 +837,20 @@ function isPro() { return PRO; }
     ok(tokens.filter((t) => /-dot-\d+$/.test(t)).every((t) => t.endsWith('-9')),
       '...and every slot token on it names the SAME slot — two names, one colour');
   }
-  ok(rowOf('articles').includes('dm-row-attn'),
-    'and so does the ATTENTION dot — open health issues is a different question from freshness');
-  ok(rowOf('articles').includes('4 open health issue'),
-    '…with its count still in the row\'s accessible name');
+  ok(/dm-row-health" data-state="needs-you"[^>]*>[\s\S]*?4<\/span>/.test(rowOf('articles')),
+    'and so does the health mark — ◆ 4, the CHOICES that wait (fix round A, audit M2)', rowOf('articles').slice(-500));
+  ok(rowOf('articles').includes('4 choices wait'),
+    '…with its count in the row\'s accessible name, in choices');
 
   // ── §8c THE HEALTH MARK HAS THREE STATES, NOT TWO (v3.76.0) ───────────
   // Before: issues -> a dot; anything else -> nothing, so a domain nobody had
   // scanned read exactly like a clean one. Now NOT CHECKED has its own hollow
   // ring and words, and "no issues" is said only with a scan result in hand.
-  ok(rowOf('business').includes('dm-row-unscanned-dot') && !rowOf('business').includes('dm-row-attn'),
+  ok(rowOf('business').includes('dm-row-unscanned-dot') && !rowOf('business').includes('data-state="needs-you"'),
     '★ a domain with NO scan result wears the hollow NOT-CHECKED ring, never the issues dot', rowOf('business').slice(-400));
   ok(rowOf('business').includes('Health not checked yet') && rowOf('business').includes('run a scan'),
     '★ …and says so in its accessible name: "Health not checked yet — open this domain to run a scan"');
-  ok(!/No open health issues/.test(rowOf('business')),
+  ok(!/Healthy/.test(rowOf('business')),
     '★ …and NEVER "no issues" without a scan result');
   ok(!rowOf('articles').includes('dm-row-unscanned-dot'),
     'a SCANNED domain carries no not-checked ring');
@@ -855,22 +858,30 @@ function isPro() { return PRO; }
   const h2 = api.run({
     loaded: true, loadError: null, activeSlug: 'fresh', healthLoading: true,
     readonlySet: new Set(),
-    healthSummary: { articles: { count: 0, scannedAt }, business: { count: 2, scannedAt } },
+    healthSummary: { articles: { count: 0, choices: 0, free: 0, scannedAt }, business: { count: 7, choices: 2, free: 1, scannedAt },
+      // Fix round A: free repairs alone are not a need; a summary with no choices count is not a count.
+      freeonly: { count: 3, choices: 0, free: 2, scannedAt }, legacy: { count: 5, scannedAt } },
     domains: [
       { slug: 'articles', displayName: 'Articles', pageCount: 3, lastIngestDate: today, identitySlot: 1 },
       { slug: 'business', displayName: 'Business', pageCount: 3, lastIngestDate: today, identitySlot: 2 },
       { slug: 'fresh', displayName: 'Fresh', pageCount: 0, lastIngestDate: null, identitySlot: 3 },
+      { slug: 'freeonly', displayName: 'Free only', pageCount: 3, lastIngestDate: today, identitySlot: 4 },
+      { slug: 'legacy', displayName: 'Legacy', pageCount: 3, lastIngestDate: today, identitySlot: 5 },
     ],
   });
   const rowOf2 = (slug) => {
     const i = h2.indexOf('data-domain-slug="' + slug + '"');
     return i < 0 ? '' : h2.slice(h2.lastIndexOf('<button', i), h2.indexOf('</button>', i) + 9);
   };
-  ok(!rowOf2('articles').includes('dm-row-attn') && !rowOf2('articles').includes('dm-row-unscanned-dot')
-    && rowOf2('articles').includes('No open health issues, checked 5 min ago'),
-    '★ a scanned CLEAN domain: no glyph, and "No open health issues, checked 5 min ago" — the scan\'s age', rowOf2('articles').slice(-300));
-  ok(rowOf2('business').includes('dm-row-attn') && rowOf2('business').includes('2 open health issues, checked 5 min ago'),
-    '★ a scanned domain WITH issues: the dot, the count and the scan\'s age', rowOf2('business').slice(-300));
+  ok(rowOf2('articles').includes('dm-row-health" data-state="ready"') && !rowOf2('articles').includes('dm-row-unscanned-dot')
+    && rowOf2('articles').includes('Healthy, checked 5 min ago'),
+    '★ a scanned CLEAN domain: ✓, and "Healthy, checked 5 min ago" — the scan\'s age', rowOf2('articles').slice(-300));
+  ok(rowOf2('business').includes('data-state="needs-you"') && rowOf2('business').includes('2 choices wait, checked 5 min ago') && !/\b7\b/.test(rowOf2('business').replace(/<[^>]+>/g, ' ').replace(/Business|pages/g, '')),
+    '★ seven issues, two of them choices: ◆ 2 and "2 choices wait" — never the issue total', rowOf2('business').slice(-300));
+  ok(rowOf2('freeonly').includes('dm-row-unscanned-dot') && !rowOf2('freeonly').includes('needs-you') && rowOf2('freeonly').includes('2 free repairs, checked 5 min ago') && !/Healthy/.test(rowOf2('freeonly')),
+    '★ free repairs alone: a neutral ring and "2 free repairs" — never ◆, never Healthy', rowOf2('freeonly').slice(-300));
+  ok(rowOf2('legacy').includes('Health not checked yet') && !rowOf2('legacy').includes('needs-you'),
+    '★ a summary kept before choices were recorded reads "not checked", never its issue total', rowOf2('legacy').slice(-300));
   ok(rowOf2('fresh').includes('dm-row-unscanned-dot') && rowOf2('fresh').includes('Health check running'),
     'the OPEN domain whose scan is running says "Health check running" beside the same hollow ring', rowOf2('fresh').slice(-300));
 
@@ -881,7 +892,7 @@ function isPro() { return PRO; }
   api.pro(false);
   const simple = api.run({
     loaded: true, loadError: null, activeSlug: 'articles',
-    readonlySet: new Set(['mirror']), healthSummary: { articles: { count: 4, scannedAt } },
+    readonlySet: new Set(['mirror']), healthSummary: { articles: { count: 4, choices: 4, free: 0, scannedAt } },
     domains: [
       { slug: 'articles', displayName: 'Articles', pageCount: 3421, lastIngestDate: today, lastIngestKind: 'ingest', lastIngestTitle: 'Fresh', identitySlot: 9 },
       { slug: 'mirror', displayName: 'Mirror', pageCount: 6, lastIngestDate: today, identitySlot: 2 },
@@ -894,9 +905,16 @@ function isPro() { return PRO; }
   // "Your brain" (y1, 2026-12-02): the health mark ends the row in BOTH modes
   // now; the last-event line stays Pro's. Retired by name: "Simple: no
   // last-event line and no health mark (Pro adds them)".
-  ok(!sRow('articles').includes('cur-sb-event') && /open health issue/.test(sRow('articles')),
+  ok(!sRow('articles').includes('cur-sb-event') && /choices wait/.test(sRow('articles')),
     'Simple: no last-event line, and the health mark is drawn (both modes, "Your brain")', sRow('articles'));
   ok(sRow('mirror').includes('dm-row-mirror'), 'Simple: a mirror still says RO (a fact about writing, not a Pro detail)');
+  // Fix round A (one primary per view; pictures y2/y4): New domain is a
+  // SECONDARY button — the page beside it owns the one primary.
+  {
+    const btn = (/<button[^>]*id="dm-new-domain-btn"[^>]*>/.exec(simple) || [''])[0];
+    ok(/btn-secondary/.test(btn) && !/btn-primary/.test(btn), 'New domain is secondary-faced, never a second primary', btn);
+    ok(!/btn-primary/.test(simple), '…and the Your brain sidebar draws no primary at all');
+  }
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -1086,11 +1104,11 @@ function isPro() { return PRO; }
       return kit
         ? new Function('formatDayAge', 'freshnessDotHtml', 'clockGlyph',
             'renderSidebarHead', 'renderSidebarGroup', 'renderSidebarRow',
-            'identitySlotClass', 'formatAge', 'sidebarFigure', body)(
+            'identitySlotClass', 'formatAge', 'sidebarFigure', 'markerShape', body)(
             formatDayAge, freshnessDotHtml, clockGlyph,
-            renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge, sidebarFigure)
-        : new Function('formatDayAge', 'freshnessDotHtml', 'clockGlyph', 'formatAge', body)(
-            formatDayAge, freshnessDotHtml, clockGlyph, formatAge);
+            renderSidebarHead, renderSidebarGroup, renderSidebarRow, identitySlotClass, formatAge, sidebarFigure, markerShape)
+        : new Function('formatDayAge', 'freshnessDotHtml', 'clockGlyph', 'formatAge', 'markerShape', body)(
+            formatDayAge, freshnessDotHtml, clockGlyph, formatAge, markerShape);
     };
     const refApi = build(REF, false);
     const nowApi = build(NOW, true);
@@ -1137,7 +1155,19 @@ function isPro() { return PRO; }
     const stripHealth = (h) => h
       .replace(/<span class="dm-row-unscanned-dot" aria-hidden="true"><\/span>/g, '')
       .replace(/<span class="visually-hidden">(?:Health not checked yet[^<]*|Health check running|No open health issues[^<]*)<\/span>/g, '');
-    const normalise = (h) => stripHealth(h)
+    // Fix round A — A FIFTH, NAMED NORMALISATION: the health mark counts
+    // CHOICES with the kit's marker (◆ N / ✓), and the row's ○ freshness ring
+    // and ◷ clock are gone (gate #14). Both halves are stripped from both arms
+    // here and asserted on their own in §8 / §8c.
+    const stripRoundA = (h) => h
+      .replace(/<span class="dm-row-health"[^>]*>[\s\S]*?<\/svg>\d*<\/span>/g, '')
+      .replace(/<span class="dm-row-attn"><\/span>/g, '')
+      .replace(/<span class="visually-hidden">(?:\d+ open health issues?[^<]*|\d+ choices? waits?[^<]*|\d+ free repairs?[^<]*|Healthy[^<]*)<\/span>/g, '')
+      .replace(/<span class="fresh-dot[^"]*" aria-hidden="true"><\/span>/g, '')
+      .replace(/<svg width="12" height="12"[\s\S]*?<\/svg>/g, '')
+      // …and New domain's face is secondary (one primary per view, pictures y2/y4).
+      .replace(/btn-secondary( cur-sb-primary)/g, 'btn-primary$1');
+    const normalise = (h) => stripRoundA(stripHealth(h))
       .replace(/cur-sb-[a-z0-9-]+ ?/g, '')
       .replace(/ type="button"/g, '')
       .replace(/<div class="cur-eyebrow" style="margin-top:10px">/g, '<div class="cur-eyebrow">');
@@ -1172,8 +1202,8 @@ function isPro() { return PRO; }
       'CONTROL — the v3.76.0 health strip leaves the ISSUES state (the reference\'s own) untouched');
     ok(stripHealth(nowApi.run(st())) !== nowApi.run(st()),
       'CONTROL — …and it really does remove the new states from this fixture (mirror and fresh are unchecked, business is clean)');
-    const nowRows = stripHealth(nowApi.run(st()));
-    const refRows = refApi.run(st());
+    const nowRows = stripRoundA(stripHealth(nowApi.run(st())));
+    const refRows = stripRoundA(refApi.run(st()));
     const classesOf = (h) => [...h.matchAll(/class="([^"]*)"/g)].map((m) => m[1]);
     const refCls = classesOf(refRows);
     const nowCls = classesOf(nowRows);

@@ -36,11 +36,11 @@ const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
 const NOW = Date.now();
 const ago = (h) => new Date(NOW - h * 3600 * 1000).toISOString();
 const DOMAINS = [
-  { slug: 'early-computing', displayName: 'Early Computing', pageCount: 312, lastIngestDate: ago(48), health: { count: 3, stale: false, scannedAt: ago(0.05) } },
-  { slug: 'night-sky', displayName: 'Night Sky', pageCount: 48, lastIngestDate: ago(500), health: { count: 0, stale: false, scannedAt: ago(70) } },
-  { slug: 'reading', displayName: 'Reading', pageCount: 141, lastIngestDate: ago(20), health: { count: 1, stale: true, scannedAt: ago(30) } },
+  { slug: 'early-computing', displayName: 'Early Computing', pageCount: 312, lastIngestDate: ago(48), health: { count: 9, choices: 3, free: 2, stale: false, scannedAt: ago(0.05) } },
+  { slug: 'night-sky', displayName: 'Night Sky', pageCount: 48, lastIngestDate: ago(500), health: { count: 0, choices: 0, free: 0, stale: false, scannedAt: ago(70) } },
+  { slug: 'reading', displayName: 'Reading', pageCount: 141, lastIngestDate: ago(20), health: { count: 4, choices: 1, free: 1, stale: true, scannedAt: ago(30) } },
   { slug: 'fresh', displayName: 'Fresh', pageCount: 2, lastIngestDate: ago(1), health: null },
-  { slug: 'shared-lab-notes', displayName: 'Lab Notes', pageCount: 120, readonly: true, health: { count: 9 } },
+  { slug: 'shared-lab-notes', displayName: 'Lab Notes', pageCount: 120, readonly: true, health: { count: 9, choices: 9, free: 0 } },
 ];
 const EST = { modelLabel: 'Flash Lite 3.5', costNote: 'priced', push: { pages: 23, usdLow: 0.02, usdHigh: 0.11 }, resolve: { usd: 0.0005 } };
 const TEAM = { enabled: true, connections: [
@@ -50,8 +50,8 @@ const TEAM = { enabled: true, connections: [
   { id: 'c4', label: 'Book Circle', read_only: true, local_domains: [], pending_pages: 0, last_pull_at: ago(24) },
 ] };
 const PROJECTS = [
-  { domain: 'projects', project: 'tidepool', lastWriteAt: ago(0.2), needs: ['Codex reads old instructions', 'Antigravity saves to the wrong place'], resumes: false },
-  { domain: 'projects', project: 'harbor-api', lastWriteAt: ago(3), needs: [], resumes: true },
+  { domain: 'projects', project: 'tidepool', lastWriteAt: ago(0.2), keptAt: ago(0.1), needs: ['Codex reads old instructions', 'Antigravity saves to the wrong place'], resumes: false },
+  { domain: 'projects', project: 'harbor-api', lastWriteAt: ago(3), keptAt: ago(2), needs: [], resumes: true },
   { domain: 'projects', project: 'never-read', lastWriteAt: null, needs: null, resumes: false },
 ];
 const DATA = { domains: DOMAINS, team: TEAM, projects: PROJECTS, now: NOW, sync: { configured: true, lastSync: ago(2) }, folder: '~/Curator' };
@@ -103,7 +103,7 @@ section('§3 never-hide and Pro parity over the real render');
   ok(/How your knowledge moves/.test(words(p)) && !/How your knowledge moves/.test(words(s)), 'the flow is Pro only (B-18)');
   ok(!/\bin[\s-]+sync\b/i.test(words(s) + words(p)), 'Home never says "In sync"');
   ok(/Pulled 6 days ago/.test(words(s)), 'Star Club reads "Pulled 6 days ago" on its card (a state)');
-  ok(/backed up 2 hr ago/.test(words(s)) && /4 need you/.test(words(s)), 'the header: backed up ‹age› · ◆ 4 need you', words(s).slice(0, 300));
+  ok(/backed up 2 hr ago/.test(words(s)) && !/need you/.test(words(s).split('Needs you')[0]) && /Needs you 4/.test(words(s)), 'the header: backed up ‹age›; the count once, in the band head (gate #9)', words(s).slice(0, 300));
   ok(/Team’s brain · from Early Computing/.test(words(s)), 'each row is tagged with its brain');
   const loading = homePageHtml({ pro: false, loading: true, needs: [], cards: null });
   ok(/aria-busy="true"/.test(loading) && /Reading what needs you/.test(words(loading)), 'loading: skeletons with words for a screen reader');
@@ -130,6 +130,46 @@ section('§4 the cards');
   const order = [...page.matchAll(/class="hm-card" data-brain="([a-z]+)"/g)].map((m) => m[1]).join(',');
   eq(order, 'you,team,agents', 'three cards in brain order');
   ok(/Your brain/.test(words(page)) && /Team’s brain/.test(words(page)) && /Agents’ brain/.test(words(page)), 'one label per brain (B-26)');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5 fix round A — one ◆ count per domain (M2), kept readings by age (M6), no path (gate #9)');
+{
+  const d = (health) => ({ slug: 'x', displayName: 'X', pageCount: 5, health });
+  // ◆ counts CHOICES, never the raw issue total.
+  const n = HM.homeNeeds({ domains: [d({ count: 9, choices: 3, free: 2, scannedAt: ago(1) })], now: NOW });
+  ok(n.length === 1 && /^3 choices wait in X$/.test(n[0].title), 'nine issues, three of them choices: "3 choices wait" (the picture h1)', JSON.stringify(n.map((x) => x.title)));
+  eq(HM.homeCards({ domains: [d({ count: 9, choices: 3, free: 2, scannedAt: ago(1) })], now: NOW }).you.rows[0].word, '3', 'the card counts the same three');
+  // Free repairs alone are not a need, and not "Healthy" either.
+  const free = d({ count: 7, choices: 0, free: 1, scannedAt: ago(1) });
+  eq(HM.homeNeeds({ domains: [free], now: NOW }).length, 0, 'free repairs alone: no need');
+  const fr = HM.homeCards({ domains: [free], now: NOW }).you.rows[0];
+  ok(fr.kind === 'off' && fr.word === '1 free repair', 'free repairs alone: a neutral "1 free repair", never ◆ or Healthy', JSON.stringify(fr));
+  // Audit survivor m14: a stale zero count is never Healthy.
+  for (const h of [{ count: 0, choices: 0, free: 0, stale: true, scannedAt: ago(1) }, { count: 3, choices: 0, free: 3, stale: true, scannedAt: ago(1) }]) {
+    const r = HM.homeCards({ domains: [d(h)], now: NOW }).you.rows[0];
+    ok(r.kind !== 'ready' && !/Healthy/.test(r.word), 'a stale zero is never Healthy (' + JSON.stringify(h) + ' → ' + r.kind + ' ' + r.word + ')');
+    eq(HM.domainHealth(d(h)).kind, 'unknown', '…domainHealth says unknown');
+  }
+  // A summary kept before choices were recorded is not a count.
+  const legacy = HM.homeCards({ domains: [d({ count: 4, scannedAt: ago(1) })], now: NOW }).you.rows[0];
+  ok(legacy.kind === 'unknown' && legacy.word === 'Not checked', 'a summary with no choices count: "Not checked", never a guess');
+  eq(HM.homeNeeds({ domains: [d({ count: 4, scannedAt: ago(1) })], now: NOW }).length, 0, '…and no need');
+  // M6: a kept Agents' brain reading older than a day is not drawn as a state.
+  const oldP = [{ domain: 'p', project: 'old-one', lastWriteAt: ago(1), keptAt: ago(30), needs: ['No save yet'], resumes: false },
+    { domain: 'p', project: 'old-ready', lastWriteAt: ago(1), keptAt: ago(48), needs: [], resumes: true },
+    { domain: 'p', project: 'no-date', lastWriteAt: ago(1), needs: ['No save yet'], resumes: false }];
+  eq(HM.homeNeeds({ projects: oldP, now: NOW }).length, 0, 'an old (or undated) kept reading raises no ◆');
+  const rows = HM.homeCards({ projects: oldP, now: NOW }).agents.rows;
+  ok(rows.every((r) => r.kind === 'unknown' && r.word === 'Open to check'), 'old readings read neutral "Open to check" — never ◆, never Resumes', JSON.stringify(rows));
+  ok(/checked 1 day ago|checked 30 hr ago|checked 1 d/.test(rows[0].sub) || /checked /.test(rows[0].sub), 'the row says the reading’s age', rows[0].sub);
+  const fresh = HM.homeNeeds({ projects: [{ domain: 'p', project: 'f', keptAt: ago(2), needs: ['No save yet'] }], now: NOW });
+  ok(fresh.length === 1 && /checked 2 hr ago/.test(fresh[0].detail), 'a fresh reading is a need, with its age', JSON.stringify(fresh.map((x) => x.detail)));
+  // Gate #9: no folder path in the sentence; the quiet line carries it once.
+  const sent = HM.homeSentence({ folder: '/var/folders/r0/x/domains', sync: { configured: true, lastSync: ago(2) }, now: NOW });
+  ok(!/\/var|folders|~/.test(sent) && /^Plain markdown, yours · backed up/.test(sent), 'the sentence names no folder path', sent);
+  const page = homePageHtml({ pro: false, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: null, folder: '~/Curator' });
+  eq((words(page).match(/~\/Curator/g) || []).length, 1, 'the folder appears once on the page (the quiet line)');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

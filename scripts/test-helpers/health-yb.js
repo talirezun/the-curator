@@ -11,6 +11,7 @@
 import * as MODEL from '../../src/public/next/views/domain/health-model.js';
 import * as PAGE from '../../src/public/next/views/domain/health-page.js';
 import { marker } from '../../src/public/next/shared/status.js';
+import { infoTip } from '../../src/public/next/shared/button.js';
 
 /** The view functions the new render calls, beyond the ones a suite already lifts. */
 export const YB_FNS = Object.freeze(['renderYourBrainHealth', 'renderCompareRowV2', 'healthChoiceInputs', 'healthPaidButton',
@@ -20,4 +21,4 @@ export const YB_FNS = Object.freeze(['renderYourBrainHealth', 'renderCompareRowV
 export const YB_CONSTS = Object.freeze(['PRO_CLEAR_FREE', 'PRO_CLEAR_CHOICE']);
 
 /** The real modules, by the names domains.js imports them under. */
-export const YB_DEPS = Object.freeze(Object.assign({}, MODEL, PAGE, { marker, isPro: () => false }));
+export const YB_DEPS = Object.freeze(Object.assign({}, MODEL, PAGE, { marker, infoTip, isPro: () => false }));

@@ -75,6 +75,11 @@ section('§2 the one state line and the health marker');
   ok(M.healthMark({ n: 1 }).word === '1 choice waits', 'singular: "1 choice waits"');
   ok(JSON.stringify(M.healthMark({ n: 0 })) === '{"kind":"ready","word":"Healthy"}', 'none: ✓ "Healthy"');
   ok(JSON.stringify(M.healthMark({ n: null })) === '{"kind":"off","word":"Health not checked yet"}', 'not checked: ○ "Health not checked yet" (never "Healthy")');
+  // Fix round A (audit M2): "Healthy" only with no choice AND no free repair;
+  // free repairs alone are a neutral count, never ◆.
+  ok(JSON.stringify(M.healthMark({ n: 0, free: 1 })) === '{"kind":"off","word":"1 free repair"}', 'free repairs alone: ○ "1 free repair" — never "Healthy", never ◆');
+  ok(JSON.stringify(M.healthMark({ n: 0, free: 3, stale: true })) === '{"kind":"off","word":"3 free repairs at the last check"}', '…plural, and a stale one says so');
+  ok(M.healthMark({ n: 2, free: 5 }).kind === 'needs-you' && M.healthMark({ n: 2, free: 5 }).word === '2 choices wait', 'choices and free repairs: ◆ counts the choices only');
   ok(M.healthMark({ n: 4, stale: true }).word === '4 choices wait at the last check' && M.healthMark({ n: 0, stale: true }).word === 'Healthy at the last check',
     'a count from a check made before the wiki changed says "at the last check"');
   for (const f of ['model.js', 'page.js']) {
@@ -290,6 +295,10 @@ section('§8 the panel markers');
   const row = P.detailBackRow('shared', 'Add', false);
   ok(/data-dm-backrow="shared" hidden/.test(row) && /‹ Back to Add/.test(row), 'the hosted Shared Brain\'s back line is its own column child (the hosted fold is never re-composed)');
   ok(P.moreInProLine(true) === '' && /data-dm-act="pro-on"/.test(P.moreInProLine(false)), 'the quiet "More in Pro" line is Simple\'s, with its one door');
+  // Fix round A (gate #8): one short line, as on Home; the list of what Pro adds
+  // is behind its ⓘ, and a domain never speaks of "project files".
+  ok(!/project files/i.test(P.moreInProLine(false)) && /data-explainer="domains.more-pro"/.test(P.moreInProLine(false))
+    && /^<p class="dmp-quiet">More in Pro </.test(P.moreInProLine(false)), 'the line reads "More in Pro ⓘ Turn on Pro ›", no "project files"');
   const proj = P.projectsPanel({ ...projectsModel, manageFor: 'exhibit-site', manageHtml: '<button class="btn btn-secondary btn-xs" data-proj-rename="exhibit-site">Rename</button>' });
   ok(/aria-expanded="true"/.test(proj) && /data-proj-rename="exhibit-site"/.test(proj), 'Projects: a row\'s Manage opens today\'s controls under it');
   ok(/id="dm-proj-new-btn"/.test(P.projectsPanel(projectsModel)) && !/id="dm-proj-new-btn"/.test(P.projectsPanel({ ...projectsModel, canWrite: false })), 'New project is offered only where it can be written');

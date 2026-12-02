@@ -62,9 +62,11 @@ export async function readHome() {
   const shown = list.slice(0, HOME_PROJECT_CAP);
   const projects = await Promise.all(shown.map(async (p) => {
     let reading = null;
+    let keptAt = null;
     try {
       const last = await getJson('/api/setup/projects/' + encodeURIComponent(p.domain) + '/' + encodeURIComponent(p.project) + '/last');
       reading = last && last.ok && last.reading ? last.reading : null;
+      keptAt = reading && typeof last.keptAt === 'string' ? last.keptAt : null;
     } catch { reading = null; }
     let needs = null;
     let resumes = false;
@@ -74,7 +76,7 @@ export async function readHome() {
         resumes = whoResumes(reading).some((h) => h.kind === 'ready');
       } catch { needs = null; }
     }
-    return { domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, resumes };
+    return { domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, resumes, keptAt };
   }));
   return {
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],

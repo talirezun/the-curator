@@ -53,7 +53,7 @@ import { createCompareAll } from './health-compare.js';
 // Your brain › Health (B-4 … B-8): what it says (DOM-free) and how it is drawn.
 import { HEALTH_CHECKS, healthTally, ringLegend, freeRows, choiceRows, freeRepairScope, healthPrimary, affectsText, lastTimeOf, pagesOf } from './domain/health-model.js';
 import { ringCard, healthRow, lane, nothingCard, quietRows, proTable } from './domain/health-page.js';
-import { marker } from '../shared/status.js';
+import { marker, markerShape } from '../shared/status.js';
 import { drawerContent, drawerSection, drawerChecks, drawerNote, drawerMarkup } from '../shared/drawer.js';
 import { infoTip } from '../shared/button.js';
 import { holdLeavingRows, startRowMotion, releaseHeldRows, createScrollFloor } from '../shared/row-motion.js';
@@ -1630,9 +1630,15 @@ function relTime(iso) {
  * host markup (an integer and fixed words; the age is formatAge's words).
  */
 function domainHealthBadgeHtml(entry, now, scanning) {
-  const e = typeof entry === 'number' ? { count: entry, scannedAt: null }
+  // Fix round A (audit M2, gate #9/#14): the row's mark counts CHOICES — the
+  // rows of Health's "Your choices", the same figure as the domain header,
+  // the Health tab and Home — never the raw issue total. Free repairs alone
+  // are not a need (a hollow ring, said in words). A summary kept before
+  // choices were recorded is "not checked".
+  const e = typeof entry === 'number' ? { choices: entry, scannedAt: null }
     : (entry && typeof entry === 'object' ? entry : null);
-  const count = e && Number.isInteger(e.count) && e.count >= 0 ? e.count : null;
+  const count = e && Number.isInteger(e.choices) && e.choices >= 0 ? e.choices : null;
+  const free = e && Number.isInteger(e.free) && e.free > 0 ? e.free : 0;
   const t = e && e.scannedAt ? Date.parse(e.scannedAt) : NaN;
   const age = Number.isFinite(t) && Number.isFinite(now)
     ? formatAge(Math.max(0, Math.round((now - t) / 1000))) : null;
@@ -1655,10 +1661,15 @@ function domainHealthBadgeHtml(entry, now, scanning) {
   }
   const when = age ? ', checked ' + age : '';
   if (count > 0) {
-    return '<span class="dm-row-attn"></span>' +
-      '<span class="visually-hidden">' + count + ' open health issue' + (count === 1 ? '' : 's') + when + '</span>';
+    return '<span class="dm-row-health" data-state="needs-you" aria-hidden="true">' + markerShape('needs-you', 10) + count + '</span>' +
+      '<span class="visually-hidden">' + count + (count === 1 ? ' choice waits' : ' choices wait') + when + '</span>';
   }
-  return '<span class="visually-hidden">No open health issues' + when + '</span>';
+  if (free > 0) {
+    return '<span class="dm-row-unscanned-dot" aria-hidden="true"></span>' +
+      '<span class="visually-hidden">' + free + (free === 1 ? ' free repair' : ' free repairs') + when + '</span>';
+  }
+  return '<span class="dm-row-health" data-state="ready" aria-hidden="true">' + markerShape('ready', 10) + '</span>' +
+    '<span class="visually-hidden">Healthy' + when + '</span>';
 }
 
 function pluralize(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
@@ -2597,6 +2608,9 @@ async function loadHealth(slug, token, opts) {
     if (state.cache) (state.cache[slug] || (state.cache[slug] = {})).health = report;
     state.healthSummary[slug] = {
       count: totalOpenIssues(report),
+      // Fix round A (audit M2): the row's ◆ is the page's own choices count.
+      choices: choiceRows(report, healthChoiceInputs(!!(state.readonlySet && state.readonlySet.has(slug)))).length,
+      free: freeRows(report).length,
       scannedAt: typeof report.scannedAt === 'string' ? report.scannedAt : null,
     };
   } catch (err) {
@@ -3128,7 +3142,8 @@ function seedHealthSummaries(summary, rows) {
     const cur = summary[r.slug];
     const curAt = cur && typeof cur === 'object' && cur.scannedAt ? Date.parse(cur.scannedAt) : NaN;
     if (Number.isFinite(curAt) && curAt > Date.parse(h.scannedAt)) continue;
-    summary[r.slug] = { count: h.count, scannedAt: h.scannedAt, stale: h.stale === true };
+    summary[r.slug] = { count: h.count, choices: Number.isInteger(h.choices) ? h.choices : null,
+      free: Number.isInteger(h.free) ? h.free : null, scannedAt: h.scannedAt, stale: h.stale === true };
   }
 }
 
@@ -3770,8 +3785,10 @@ function renderSidebar(token) {
   // are the whole vocabulary and why there is no ⓘ option on a sidebar title.
   const newBtn = renderSidebarHead({
     title: 'Domains',
+    // Fix round A (audit, gate #14; pictures y2/y4): a SECONDARY face — the
+    // page beside it owns the view's one primary (as New project already is).
     primary: {
-      label: 'New domain', id: 'dm-new-domain-btn',
+      label: 'New domain', id: 'dm-new-domain-btn', kind: 'secondary',
       className: 'dm-new-btn', iconHtml: icon('grid', 13),
     },
     secondary: knowledgeFolderBtn(),
@@ -3872,7 +3889,11 @@ function renderSidebar(token) {
       name: d.displayName || d.slug,
       dotClass: identitySlotClass(d.identitySlot),
       figure: pagesText,
-      markHtml: freshnessDotHtml(d.lastIngestDate, now),
+      // Fix round A (gate #14): no ○ ring and no ◷ clock on the line — a
+      // reader could not tell what they meant. The age is said in words; the
+      // row's one state is its health mark at the right end (✓ / ◆ N / ○).
+      markHtml: '',
+      clock: false,
       age: formatDayAge(d.lastIngestDate, now),
       ageFallback: 'nothing written yet',
       // The absolute date, kept and REACHABLE — visually hidden rather than a
@@ -4295,19 +4316,23 @@ function rememberDomainTab(id) {
   try { localStorage.setItem(DOMAIN_TAB_KEY, id); } catch { /* private window — the app forgets */ }
 }
 
-/** Open Health items for the domain: the last scan's count on this computer. */
+/** Health's "choices waiting" for the domain, and its free repairs. */
 function healthCountFor(domain) {
-  // YOUR BRAIN › HEALTH (B-5, F1): with this domain's own report in hand, the count
-  // is the CHOICES that wait — the rows of Your choices ◆K, one unit, the same
-  // figure the Health tab draws. Without one (another domain in the list) only the
-  // server's summary of open issues exists, and that is what is returned (`issues`).
+  // YOUR BRAIN › HEALTH (B-5, F1; fix round A, audit M2): ONE count per domain
+  // everywhere — the CHOICES that wait, the rows of Your choices ◆K. With this
+  // domain's own report in hand it is that report's; otherwise the server's
+  // summary keeps the same figure (health-summary.js `choices`, from the page's
+  // own choiceRows). A summary with no choices count is "not checked", never
+  // the issue total. `free` is said in neutral words, never as ◆.
   if (state.health && state.healthSlug === domain.slug && state.activeSlug === domain.slug && typeof choiceRows === 'function') {
     const readonly = !!(state.readonlySet && state.readonlySet.has(domain.slug));
-    return { n: choiceRows(state.health, healthChoiceInputs(readonly)).length, stale: false, choices: true };
+    return { n: choiceRows(state.health, healthChoiceInputs(readonly)).length, free: freeRows(state.health).length, stale: false, choices: true };
   }
   const e = (state.healthSummary && state.healthSummary[domain.slug]) || domain.health || null;
-  if (e && Number.isInteger(e.count) && e.count >= 0) return { n: e.count, stale: e.stale === true };
-  return { n: null, stale: false };
+  if (e && Number.isInteger(e.choices) && e.choices >= 0) {
+    return { n: e.choices, free: Number.isInteger(e.free) && e.free > 0 ? e.free : 0, stale: e.stale === true, choices: true };
+  }
+  return { n: null, free: 0, stale: false };
 }
 
 /** Is the domain on screen part of a Shared Brain (as the panel reported)? */
@@ -8005,18 +8030,32 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
   }
 
   // ── Not checked yet (B-5c): an offer, not a need ──
+  // Fix round A (gate #7/#8): it is ALWAYS its own card under the list, never
+  // inside "Nothing to look at" (which would contradict it). The model line
+  // folds into the lane: its name as the note, the rest behind its ⓘ (with
+  // Change model); the WARNING "Needs an AI provider key" stays on screen.
   const compare = renderCompareRowV2(runsOn, state.busyKey, crossMountBusy, hold, readonly);
+  // The one warning this line carries is "Needs an AI provider key" (a price
+  // that is not published is said on each priced button).
+  const runWarns = !!(runsOn && runsOn.needsKey === true);
+  const quiet = !readonly && !runWarns && runsOn && (runsOn.modelLabel || runsOn.model);
+  // The same in both modes (never-hide): the model's name as the lane's note,
+  // the rest of the old line ("each AI action shows its cost · Change model")
+  // behind its ⓘ.
+  const aiNote = quiet ? 'runs on ' + String(runsOn.modelLabel || runsOn.model) : '';
+  const aiInfo = quiet ? infoTip({ id: 'yh-ai-info', key: 'domains.health-ai', more: { label: 'Change model', attrs: { 'data-ai-run-door': 'model' } } }) : '';
   if (pro) {
-    lanes.push(lane({ kind: 'unchecked', pro, count: 1, rowsHtml: compare }));
+    lanes.push(lane({ kind: 'unchecked', pro, count: 1, rowsHtml: compare, note: aiNote, actionHtml: aiInfo }));
     html.push(proTable(lanes.join('')));
   } else if (nothing && !state.healthTrace) {
-    html.push(lanes.join('') + nothingCard({ checks: HEALTH_CHECKS.length, rowsHtml: compare }));
+    html.push(nothingCard({ checks: HEALTH_CHECKS.length }) + lane({ kind: 'unchecked', count: 1, rowsHtml: compare, note: aiNote, actionHtml: aiInfo }));
   } else {
-    html.push(lanes.join('') + lane({ kind: 'unchecked', count: 1, rowsHtml: compare }));
+    html.push(lanes.join('') + lane({ kind: 'unchecked', count: 1, rowsHtml: compare, note: aiNote, actionHtml: aiInfo }));
   }
   if (!readonly) {
-    // The model, and the no-key door, under every AI action (never Pro-only).
-    const runLine = renderRunsOn(runsOn, { id: 'dm-quick-runs-on', figuresNote: 'each AI action shows its cost' });
+    // The no-key WARNING stays its own line in both modes; the spend of the
+    // last run is an outcome, always shown.
+    const runLine = runWarns ? renderRunsOn(runsOn, { id: 'dm-quick-runs-on', figuresNote: 'each AI action shows its cost' }) : '';
     const spent = state.aiSpent && domain && state.aiSpent.slug === domain.slug
       ? renderSpent(state.aiSpent.spent, { id: 'dm-quick-spent', lastRun: true }) : '';
     if (runLine || spent) html.push('<div class="dm-lane-run yh-run">' + runLine + spent + '</div>');
@@ -8028,7 +8067,7 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
     changes: readonly ? null : recentChangeCount(), left,
     after: { changes: renderAnchorHere('quiet:changes', crossMountBusy), left: renderAnchorHere('quiet:left', crossMountBusy) },
   }));
-  if (!readonly) html.push('<p class="yh-undo-note">' + escapeHtml(GIT_UNDO_NOTE) + '</p>');
+  // Fix round A (gate #8): no closing prose — undo is the Recent changes row.
   return '<div class="yh' + (pro ? ' yh-pro' : '') + (revealCls || '') + '" data-yh-mode="' + (pro ? 'pro' : 'simple') + '">' + html.join('') + '</div>';
 }
 

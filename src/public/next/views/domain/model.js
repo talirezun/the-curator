@@ -127,17 +127,20 @@ export function domainStateLine(o, now = Date.now()) {
 
 /**
  * The health marker beside the state line, from the SAME number the Health
- * tab carries (healthCountFor → "choices waiting"):
- *   n > 0   ◆ needs-you  "3 choices wait" / "1 choice waits"
- *   n = 0   ✓ ready      "Healthy"
- *   null    ○ off        "Health not checked yet"
+ * tab carries (healthCountFor → "choices waiting"; fix round A, audit M2):
+ *   n > 0             ◆ needs-you  "3 choices wait" / "1 choice waits"
+ *   n = 0, free > 0   ○ off        "2 free repairs" — never ◆, never Healthy
+ *   n = 0, free = 0   ✓ ready      "Healthy"
+ *   null              ○ off        "Health not checked yet"
  * A count from a check made before the wiki last changed says so.
  */
 export function healthMark(o) {
   const h = o || {};
   const n = whole(h.n);
+  const free = whole(h.free) || 0;
   const tail = h.stale ? ' at the last check' : '';
   if (n === null) return { kind: 'off', word: 'Health not checked yet' };
+  if (n === 0 && free > 0) return { kind: 'off', word: (free === 1 ? '1 free repair' : fmtCount(free) + ' free repairs') + tail };
   if (n === 0) return { kind: 'ready', word: 'Healthy' + tail };
   return { kind: 'needs-you', word: (n === 1 ? '1 choice waits' : fmtCount(n) + ' choices wait') + tail };
 }

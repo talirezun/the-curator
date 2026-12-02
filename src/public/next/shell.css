@@ -2997,7 +2997,7 @@ body.guide-docked .main {
     height: 7px;
     border-radius: 1px;
     transform: rotate(45deg);
-    background: var(--st-need, var(--warning));
+    background: var(--st-need);
   }
   .rail .rail-menu-toggle:hover,
   .rail .rail-sidebar-toggle:hover { background: var(--mat-row-hover); }
@@ -3010,7 +3010,7 @@ body.guide-docked .main {
     gap: var(--space-3);
     min-width: 0;
     font-weight: 600;
-    color: var(--text-1);
+    color: var(--text);
   }
   .rail-place-tile {
     display: inline-grid;

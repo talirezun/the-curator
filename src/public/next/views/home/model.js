@@ -43,13 +43,39 @@ export function yourDomains(domains) {
     .sort((a, b) => String(b.lastIngestDate || '').localeCompare(String(a.lastIngestDate || '')) || String(a.slug).localeCompare(String(b.slug)));
 }
 
-/** A domain's health, as far as THIS computer's last scan says. */
+/**
+ * A domain's health, as far as THIS computer's last scan says (fix round A,
+ * audit M2 / gate #9). ◆ counts CHOICES — the rows of Health's "Your choices"
+ * (B-5/B-6, picture h1 "3 choices wait"), the same figure as the domain
+ * header, the Health tab and the sidebar — never the raw issue total. Free
+ * repairs are never a need: alone they are a neutral "N free repairs".
+ * "Healthy" only when the last scan found no choice and no free repair AND
+ * the wiki has not changed since. A summary kept before choices were recorded
+ * (`choices` absent) is "not checked", never a guess.
+ */
 export function domainHealth(d) {
   const h = d && d.health && typeof d.health === 'object' ? d.health : null;
-  if (!h || num(h.count) === null) return { kind: 'unknown', count: null, word: 'not checked', stale: false };
-  if (h.count > 0) return { kind: 'needs-you', count: h.count, word: fmtCount(h.count), stale: h.stale === true, at: h.scannedAt || null };
-  if (h.stale === true) return { kind: 'unknown', count: 0, word: 'checked before the last change', stale: true, at: h.scannedAt || null };
-  return { kind: 'ready', count: 0, word: 'healthy', stale: false, at: h.scannedAt || null };
+  const at = h && h.scannedAt ? h.scannedAt : null;
+  if (!h || num(h.choices) === null || h.choices < 0) return { kind: 'unknown', count: null, word: 'not checked', stale: false };
+  const stale = h.stale === true;
+  const free = num(h.free) !== null && h.free > 0 ? Math.floor(h.free) : 0;
+  if (h.choices > 0) return { kind: 'needs-you', count: Math.floor(h.choices), free, word: fmtCount(h.choices), stale, at };
+  if (stale) return { kind: 'unknown', count: 0, free, word: 'checked before the last change', stale: true, at };
+  if (free > 0) return { kind: 'off', count: 0, free, word: fmtCount(free) + (free === 1 ? ' free repair' : ' free repairs'), stale: false, at };
+  return { kind: 'ready', count: 0, free: 0, word: 'healthy', stale: false, at };
+}
+
+/** How old a kept Agents' brain reading may be and still be drawn as a state
+ *  (fix round A, audit M6): older, the row reads "Open to check". */
+export const KEPT_READING_FRESH_MS = 24 * 60 * 60 * 1000;
+
+/** A project's kept reading as Home may say it: fresh, or too old to say. */
+export function projectReading(p, now = Date.now()) {
+  const at = p && typeof p.keptAt === 'string' ? Date.parse(p.keptAt) : NaN;
+  const needs = Array.isArray(p && p.needs) ? p.needs : null;
+  if (needs === null) return { state: 'none', age: null };
+  if (!Number.isFinite(at)) return { state: 'old', age: null };
+  return { state: now - at > KEPT_READING_FRESH_MS ? 'old' : 'fresh', age: fmtAge(p.keptAt, now) || null };
 }
 
 /**
@@ -86,7 +112,7 @@ export function homeNeeds(o = {}) {
     if (h.kind !== 'needs-you') continue;
     out.push({
       key: 'you:' + d.slug, brain: 'you',
-      title: fmtCount(h.count) + (h.count === 1 ? ' health issue waits in ' : ' health issues wait in ') + (str(d.displayName) || d.slug),
+      title: fmtCount(h.count) + (h.count === 1 ? ' choice waits in ' : ' choices wait in ') + (str(d.displayName) || d.slug),
       detail: 'Health · checked ' + (fmtAge(h.at, now) || 'earlier') + (h.stale ? ', before the wiki last changed' : ''),
       fix: { kind: 'review', label: 'Review…', target: d.slug },
     });
@@ -94,10 +120,14 @@ export function homeNeeds(o = {}) {
   for (const p of Array.isArray(o.projects) ? o.projects : []) {
     const needs = Array.isArray(p && p.needs) ? p.needs.filter((x) => typeof x === 'string' && x) : [];
     if (!needs.length) continue;
+    // A reading older than a day is not a need any more: the card says
+    // "Open to check" (audit M6), never a ◆ from an old check.
+    const r = projectReading(p, now);
+    if (r.state !== 'fresh') continue;
     out.push({
       key: 'agents:' + p.domain + '/' + p.project, brain: 'agents',
       title: str(p.project) + ': ' + fmtCount(needs.length) + (needs.length === 1 ? ' needs a step before the next session' : ' need a step before the next session'),
-      detail: needs.slice(0, 2).join(' · ') + (needs.length > 2 ? ' · and ' + fmtCount(needs.length - 2) + ' more' : ''),
+      detail: needs.slice(0, 2).join(' · ') + (needs.length > 2 ? ' · and ' + fmtCount(needs.length - 2) + ' more' : '') + (r.age ? ' · checked ' + r.age : ''),
       fix: { kind: 'open', label: 'Open', target: { domain: p.domain, project: p.project } },
     });
   }
@@ -114,7 +144,10 @@ export function homeCards(o = {}) {
     return {
       key: d.slug, title: str(d.displayName) || d.slug,
       sub: (pages === null ? '' : fmtCount(pages) + (pages === 1 ? ' page' : ' pages')) + (d.lastIngestDate ? ' · ' + (fmtAge(d.lastIngestDate, now) || '') : ''),
-      kind: h.kind, word: h.kind === 'needs-you' ? fmtCount(h.count) : h.kind === 'ready' ? 'Healthy' : 'Not checked',
+      kind: h.kind,
+      word: h.kind === 'needs-you' ? fmtCount(h.count) : h.kind === 'ready' ? 'Healthy'
+        : h.kind === 'off' ? h.word : h.stale ? 'Checked before a change' : 'Not checked',
+      label: h.kind === 'needs-you' ? fmtCount(h.count) + (h.count === 1 ? ' choice waits' : ' choices wait') : undefined,
     };
   });
   const teamOn = o.team && o.team.enabled === true;
@@ -136,11 +169,16 @@ export function homeCards(o = {}) {
   });
   const agents = (Array.isArray(o.projects) ? o.projects : []).map((p) => {
     const needs = Array.isArray(p.needs) ? p.needs.length : null;
+    const r = projectReading(p, now);
+    const saved = p.lastWriteAt ? 'saved ' + (fmtAge(p.lastWriteAt, now) || '') : 'no save yet';
+    // A kept reading says its age; past a day it is neutral "Open to check" —
+    // never a ◆ and never "Resumes" from an old check (audit M6).
+    const old = r.state === 'old';
     return {
       key: p.domain + '/' + p.project, title: str(p.project),
-      sub: p.lastWriteAt ? 'saved ' + (fmtAge(p.lastWriteAt, now) || '') : 'no save yet',
-      kind: needs === null ? 'unknown' : needs > 0 ? 'needs-you' : p.resumes ? 'ready' : 'off',
-      word: needs === null ? 'Not checked here' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : p.resumes ? 'Resumes' : 'No harness resumes',
+      sub: saved + (r.age ? ' · checked ' + r.age : ''),
+      kind: needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : p.resumes ? 'ready' : 'off',
+      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : p.resumes ? 'Resumes' : 'No harness resumes',
       target: { domain: p.domain, project: p.project },
     };
   });
@@ -152,11 +190,13 @@ export function homeCards(o = {}) {
   };
 }
 
-/** The header's one sentence: where the knowledge lives, the backup, the count. */
+/** The header's one sentence: the knowledge is yours, and the backup. The
+ *  folder's path is NOT here (gate #9): the quiet line at the foot carries
+ *  it, once. The count is NOT here either: the band head and the rail say it. */
 export function homeSentence(o = {}) {
   const now = num(o.now) !== null ? o.now : Date.now();
   const bits = [];
-  bits.push(str(o.folder) ? 'Plain markdown in ' + o.folder : 'Plain markdown, yours');
+  bits.push('Plain markdown, yours');
   const s = o.sync;
   if (s && s.configured === true && s.lastSync) bits.push('backed up ' + (fmtAge(s.lastSync, now) || 'earlier'));
   else if (s && s.configured === true) bits.push('backup set up, not run yet');

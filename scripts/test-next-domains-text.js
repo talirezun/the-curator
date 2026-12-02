@@ -599,7 +599,10 @@ section('§5  THE SPEND GATE — the cost promise is never folded, never dyed');
   // (Your brain › Health: these two moved with the list into renderYourBrainHealth.)
   const ybSrc = extractFunction(domainsSrc, 'renderYourBrainHealth');
   void panelSrc;
-  ok(/escapeHtml\(GIT_UNDO_NOTE\)/.test(ybSrc), 'the recovery note is single-sourced from GIT_UNDO_NOTE, the list\'s last line');
+  // Fix round A (gate #8): the closing undo sentence is gone — the Recent
+  // changes row ("undo for 30 days") says it; test-your-brain-health §A
+  // renders the panel and pins both halves.
+  ok(!/GIT_UNDO_NOTE/.test(ybSrc), 'Health ends with no prose undo sentence (the Recent changes row carries it)');
   ok(/crossMountBusy && !state\.busyKey\) html\.push\(renderStatus\(\{ state: 'attention', title: 'An earlier fix/.test(ybSrc),
      'the in-flight-write warning is a STATUS, and only when it is not this mount\'s own action');
 

@@ -186,6 +186,20 @@
   padding: 1px 4px;
 }
 
+/* Fix round A (gate #9/#14): the row's health mark is the kit marker —
+   ◆ N in the needs-you amber for choices, ✓ for healthy. The words are in the
+   row's accessible name (domainHealthBadgeHtml). */
+.dm-row-health {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: var(--type-caption);
+  font-variant-numeric: tabular-nums;
+}
+.dm-row-health[data-state="needs-you"] { color: var(--st-need); }
+.dm-row-health[data-state="ready"] { color: var(--st-done); }
+
 .dm-row-attn {
   flex: none;
   width: 6px;

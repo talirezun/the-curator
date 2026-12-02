@@ -18,6 +18,16 @@
  *   · `scannedAt` — the report's own `scannedAt`: when the wiki was READ.
  *   · `logMark`   — the domain's wiki/log.md identity (mtime in ns + size)
  *                   at record time.
+ *   · `choices`   — (fix round A, audit M2) the rows of Health's "Your
+ *                   choices" this report alone gives (the view's own
+ *                   choiceRows, health-model.js — ONE source): the figure
+ *                   every ◆ for a domain counts (Home, the rail, the sidebar,
+ *                   the domain header). A pair the AI found is added by the
+ *                   open domain's page, which holds the comparison.
+ *   · `free`      — the rows of Health's "Free repairs" (freeRows): never a
+ *                   need; said in neutral words.
+ *   An entry kept before `choices` was recorded is served without it, and
+ *   the views read that as "not checked", never as a guess.
  *
  * STALE, HONESTLY. Every write path that changes a wiki's content through the
  * app — ingest, compile (app and MCP), a sync pull — also touches log.md, so
@@ -36,6 +46,19 @@ import path from 'path';
 import { getHealthSummaryPath } from './paths.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { wikiPath } from './files.js';
+// The Health page's own row rules, so a domain's ◆ is the same count on every
+// screen. The model is DOM-free and import-free (src/public/next/views/domain/
+// health-model.js); setup-check.js reads shared/ the same way.
+import { choiceRows, freeRows } from '../public/next/views/domain/health-model.js';
+
+/** The report's own choices and free repairs, by the Health page's rules. */
+export function countChoicesAndFree(report) {
+  try {
+    return { choices: choiceRows(report || {}, {}).length, free: freeRows(report || {}).length };
+  } catch {
+    return { choices: null, free: null };
+  }
+}
 
 /** The eight categories the Domains view sums (views/domains.js HEALTH_CATEGORIES); v3.83.0 added indexDrift (0 or 1), v3.84.0 summaryLinkSections. */
 export const HEALTH_ISSUE_KEYS = Object.freeze([
@@ -101,7 +124,8 @@ export async function recordHealthSummary(domain, report) {
       // An older report (a scan cache hit carries its original scannedAt) never
       // overwrites a newer one.
       if (prev && Date.parse(prev.scannedAt) > Date.parse(scannedAt)) return false;
-      all[domain] = { count: countOpenIssues(report), scannedAt, logMark };
+      const { choices, free } = countChoicesAndFree(report);
+      all[domain] = { count: countOpenIssues(report), choices, free, scannedAt, logMark };
       return true;
     });
   } catch (err) {
@@ -110,8 +134,9 @@ export async function recordHealthSummary(domain, report) {
 }
 
 /**
- * The served summary for each of `domains`: `{count, scannedAt, stale}`, or
- * absent (never scanned on this machine).
+ * The served summary for each of `domains`: `{count, choices, free, scannedAt,
+ * stale}`, or absent (never scanned on this machine). `choices` and `free` are
+ * null for an entry recorded before they were kept.
  */
 export async function readHealthSummaries(domains) {
   const all = await readAll();
@@ -120,7 +145,8 @@ export async function readHealthSummaries(domains) {
     const e = all[d];
     if (!e || !Number.isInteger(e.count) || e.count < 0 || typeof e.scannedAt !== 'string') return;
     const mark = await wikiLogMark(d);
-    out[d] = { count: e.count, scannedAt: e.scannedAt, stale: mark !== (e.logMark ?? null) };
+    const whole = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
+    out[d] = { count: e.count, choices: whole(e.choices), free: whole(e.free), scannedAt: e.scannedAt, stale: mark !== (e.logMark ?? null) };
   }));
   return out;
 }

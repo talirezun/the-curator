@@ -54,7 +54,10 @@ function esc(s) {
 }
 
 /** The words of the quiet line under the panels in Simple. */
-export const MORE_IN_PRO_LINE = 'More in Pro: every page in a table with its links and size, the project files, and this domain’s own files.';
+// Fix round A (gate #8): the line is short, as on Home ("More in Pro · Turn
+// on Pro"); what Pro adds is behind its ⓘ (explainer `domains.more-pro`), and
+// a domain never speaks of "project files".
+export const MORE_IN_PRO_LINE = 'More in Pro';
 
 /** One sentence at the top of a DETAIL panel (B-3). Explanation only. The
  *  tabs carry no sentence: their picture says what they hold (y1, y4). */
@@ -213,7 +216,7 @@ export function domainMenuOptions(o) {
 /** The quiet line under the panels in Simple. */
 export function moreInProLine(pro) {
   if (pro) return '';
-  return '<p class="dmp-quiet">' + esc(MORE_IN_PRO_LINE)
+  return '<p class="dmp-quiet">' + esc(MORE_IN_PRO_LINE) + ' ' + infoTip({ id: 'dmp-more-pro-info', key: 'domains.more-pro' })
     + ' <button type="button" class="dmp-link" data-dm-act="pro-on">Turn on Pro ›</button></p>';
 }
 

@@ -131,7 +131,9 @@ export function lane(o) {
       '<ul class="kit-home-needs-list yh-rows">' + o.rowsHtml + '</ul>' + (o.endHtml || '') + '</section>';
   }
   const title = kind === 'free' ? 'Free repairs' : 'Not checked yet';
-  const mk = kind === 'free' ? marker('ready', { solo: true, word: 'Done' }) : marker('off', { solo: true, word: 'Not yet' });
+  // Fix round A: the free lane's ✓ says "Ready" to a screen reader — its
+  // repairs are ready to run — never "Done" while they wait.
+  const mk = kind === 'free' ? marker('ready', { solo: true, word: o.count > 0 ? 'Ready' : 'Done' }) : marker('off', { solo: true, word: 'Not yet' });
   return '<section class="yh-lane yh-lane-' + kind + '" data-row-key="lane:' + (kind === 'free' ? 'free' : 'ai') + '" aria-label="' + title + '">' +
     '<h3 class="yh-lane-head">' + mk + '<span class="yh-lane-title">' + title + '</span>' +
       (kind === 'free' ? count(o.count, { label: o.count === 1 ? 'repair' : 'repairs' }) : '') +
@@ -140,12 +142,15 @@ export function lane(o) {
     '<ul class="yh-rows">' + o.rowsHtml + '</ul>' + (o.endHtml || '') + '</section>';
 }
 
-/** y3: nothing to look at — a head row, "N checks · no AI", and no button. */
+/** y3: nothing to look at — a head row, "N checks · no AI", and no button.
+ *  It holds NO row (fix round A, gate #7): an unchecked AI offer is its own
+ *  card under it ("Not checked yet"), never inside a card that says nothing
+ *  is left to look at. A row handed in THROWS. */
 export function nothingCard(o) {
+  if (o && o.rowsHtml) throw new Error('health-page: "Nothing to look at" holds no row (the AI offer is its own card)');
   return '<section class="yh-lane yh-lane-clear" data-row-key="lane:clear" aria-label="Nothing to look at">' +
     '<h3 class="yh-lane-head">' + marker('ready', { solo: true, word: 'Done' }) + '<span class="yh-lane-title yh-clear-title">Nothing to look at</span>' +
-      '<span class="yh-lane-note">' + escapeHtml(n(o.checks) + ' checks · no AI') + '</span></h3>' +
-    (o.rowsHtml ? '<ul class="yh-rows">' + o.rowsHtml + '</ul>' : '') + '</section>';
+      '<span class="yh-lane-note">' + escapeHtml(n(o.checks) + ' checks · no AI') + '</span></h3></section>';
 }
 
 /** B-7: the two quiet rows at the end, each opening the drawer. */

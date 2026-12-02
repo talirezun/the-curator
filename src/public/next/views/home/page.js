@@ -76,9 +76,10 @@ export function homePageHtml(m) {
   const needs = Array.isArray(m.needs) ? m.needs : [];
   const actions = button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'hm-ask', attrs: { 'data-hm-act': 'ask' } }) +
     button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'hm-add', attrs: { 'data-hm-act': 'add' } });
-  const sentence = (m.sentence || 'Plain markdown, yours') + (needs.length ? ' · ' : '.');
-  const statusMark = needs.length ? '<span class="kit-mk kit-mk-needs-you" data-state="needs-you">' + markerShape('needs-you') +
-    '<span class="kit-mk-word">' + fmtCount(needs.length) + (needs.length === 1 ? ' needs you' : ' need you') + '</span></span>' : '';
+  // The count is said ONCE on the page — the band head — and once on the
+  // rail; never a third time in the sentence (gate #9).
+  const sentence = (m.sentence || 'Plain markdown, yours') + '.';
+  const statusMark = '';
   const loadingNeeds = m.loading
     ? '<section class="hm-needs" aria-busy="true"><h2 class="hm-sec-head">Needs you</h2><div class="hm-sk">' + skeletonRows(2) + '<span class="visually-hidden">Reading what needs you…</span></div></section>'
     : (needs.length ? needsList(needs) : '<p class="hm-clear">' + mark('ready', 'Nothing needs you right now') + '</p>');
