@@ -391,6 +391,27 @@ section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, 
   ok(!/won’t until/.test(sent) && sent.split('. ').length <= 2, 'the header sentence is one short line (no "won’t until a step from you")', sent);
 }
 {
+  // R-c: the relay as the app now draws it (460 · 480 · 820 px, no chain line):
+  // every node inside the figure, the newest last, no curve.
+  const R = await import('../src/public/next/shared/viz.js');
+  const now = Date.now();
+  const saves = Array.from({ length: 9 }, (_, i) => ({ lane: i % 3 ? 'here' : 'm:studio', at: now - (i + 1) * 9 * 3600e3, harness: i % 2 ? 'CC' : 'CX', harnessName: i % 2 ? 'Claude Code' : 'Codex' }));
+  for (const w of [460, 480, 820]) {
+    const h = R.relay({ label: 'Saves', width: w, lanes: [{ id: 'here', name: 'This Mac' }, { id: 'm:studio', name: 'Studio Mini' }], saves, now, chainLine: false, next: { label: 'next session' } });
+    const xs = [...h.matchAll(/<circle class="kit-relay-save[^"]*" cx="([\d.]+)"/g)].map((m) => Number(m[1]));
+    const latest = Number((/<circle class="kit-relay-save is-latest" cx="([\d.]+)"/.exec(h) || [])[1]);
+    ok(xs.length > 0 && xs.every((x) => x >= 0 && x <= w) && latest === Math.max(...xs), 'R-c: at ' + w + ' px every node is inside the figure and the latest is the rightmost', JSON.stringify([w, Math.min(...xs), Math.max(...xs), latest]));
+    ok(!/class="kit-relay-line"/.test(h), 'R-c: at ' + w + ' px no curve is drawn between computers (gate #5)');
+  }
+  // R-d: with no folder, the drawer's instructions line offers "Set the folder…" (what it draws).
+  const fd = JSON.parse(readFileSync(path.join(FX, 'folder-not-set.json'), 'utf8'));
+  for (const t of fd.tools) {
+    const dm = M.harnessDrawerModel(t, fd, { machineWord: 'Mac' });
+    const line = dm.groups.find((g) => g.label === 'Instructions').rows[0];
+    ok(line.action && line.action.label === 'Set the folder…' && line.action.attrs['data-setup-act'] === 'choose-repo', 'R-d: ' + t.id + ' with no folder: its instructions line’s one action is Set the folder…', JSON.stringify(line.action));
+  }
+}
+{
   // m12: the ledger removes a listener its un-subscriber names.
   const src = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   const a = src.indexOf('const prjLedger = (() => {');

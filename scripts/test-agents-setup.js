@@ -188,7 +188,10 @@ for (const name of Object.keys(CAUSES)) {
   const dP = cardHtml(null, d.tools[0], d, true);
   const faults = pageParityFaults({ simpleTabs: { agents: simple, drawer: dS, instr: instrHtml(d) }, proTabs: { agents: pro, table: proTable, drawer: dP, instr: instrHtml(d) }, proOnly: [] });
   ok(faults.length === 0, name + ': every never-hide item Pro shows (page, table or drawer) is in Simple', faults);
-  ok(words(simple).includes('What does not travel') && words(pro).includes('What does not travel'), '…"What does not travel" in both modes');
+  // RETIRED BY NAME (fix round, orchestrator addendum 2): '…"What does not
+  // travel" in both modes' — the paragraph is behind the section's ⓘ
+  // (projects.harness), the same in both modes; no prose card on the page.
+  ok(!words(simple).includes('What does not travel') && !words(pro).includes('What does not travel'), '…no "What does not travel" paragraph on the page, in either mode');
   // RETIRED BY NAME (release 6.1): '…the instructions card in both modes'
   // ("This project’s agent instructions" on the tab). The card is the
   // instructions DRAWER now; the tab carries its row in both modes:
@@ -738,7 +741,7 @@ section('§RP "Resumes, proven by its save" (owner decision 2026-12-02): an own-
     ok(it2.length === 1 && it2[0].id === 'folder' && it2[0].tools.length === 0, '(a) with every harness resuming, the folder is still ONE needs-you item (naming no harness)', JSON.stringify(it2));
     const sentence = M.statusSentence({ read: { scopes: [{ scope: 'claude-code', machine: 'demo-mac-4d3e2f', savedAt: tool(d, 'claude-code').saved.at }] },
       harnessRows: M.harnessRows(d, o), thisNames: M.thisComputerNames(d), machineWord: 'Mac' });
-    ok(/^Claude Code resumes from /.test(sentence) && /Antigravity won’t until one step from you\./.test(sentence), '(a) the status sentence agrees: Claude Code resumes, Antigravity won’t', sentence);
+    ok(/^Claude Code resumes from /.test(sentence) && !/Antigravity/.test(sentence), '(a) the status sentence agrees: Claude Code resumes (Antigravity’s step is the ◆ count’s, not a second sentence)', sentence);
     // The window: 7 days back from the check, inclusive of 6.9 days, not 7.1.
     const aged = (days) => {
       const x = load('folder-not-set');

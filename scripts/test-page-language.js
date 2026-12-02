@@ -1090,9 +1090,16 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
     const amber = (html.match(/kit-mk-needs-you|kit-count-need|kit-home-needs|kit-viz-need/g) || []).length;
     const anyNeedKind = data.tools.some((t) => SS.agentKind(t, data) === 'needs-you');
     ok(isCalm && !anyNeedKind ? amber === 0 : amber > 0, m + ': amber ' + (isCalm ? 'nowhere (nothing needs you)' : 'where a needs-you item / kind is'), amber);
+    // R-e (audit p7, restored): outside the needs-you home, a marker, a count,
+    // a steps cell and a handoff line (each a needs-you STATE), nothing is amber.
+    if (!isCalm) {
+      const rest = html.replace(/<section class="kit-home-needs"[\s\S]*?<\/section>/, '')
+        .replace(/kit-mk-needs-you|kit-count-need|kit-viz-need-cell|kit-home-need[\w-]*|class="kit-ho-line is-need kit-viz-need"|kit-ho-pick is-need|kit-file is-needs-you|kit-st-cell is-needs-you|kit-st-row is-need|is-needs-you|prj-needs-line/g, '');
+      ok(!NEED_RE.test(rest), m + ': no other need mark outside the home, the markers, the counts, the cells and the lines', (rest.match(/class="[^"]*need[^"]*"/) || [''])[0]);
+    }
     ok(!/How this works|Learn more/.test(text(html)), m + ': no "How this works" / "Learn more" word marks');
     ok(!/Connect an agent(?! harness)/.test(text(html)) && /Connect an agent harness/.test(text(html)), m + ': "Connect an agent harness", never a bare "Connect an agent" button');
-    const strip = html.slice(html.indexOf('data-kit-tabs="prj"'), html.indexOf('data-kit-tabs="prj"') + 2000);
+    const strip =html.slice(html.indexOf('data-kit-tabs="prj"'), html.indexOf('data-kit-tabs="prj"') + 2000);
     ok(/Next session/.test(text(strip)) && /Agent harnesses/.test(text(strip)) && /What they read/.test(text(strip)) && !/>Agents</.test(html) && !/Starting kit/.test(text(html)), m + ': the tabs are Next session · Agent harnesses · What they read');
   }
 }

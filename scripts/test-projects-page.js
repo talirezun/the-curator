@@ -213,20 +213,26 @@ section('§2 the header\'s one status sentence');
   // you\./). "Resumes" has ONE meaning: an agent harness on a computer where
   // all four checks hold (agentKind's ready) — the same rows as "Who resumes
   // from it" and the grid. A note never resumes; it is the newest note.
-  ok(/^Claude Code resumes from Claude Code’s note, 27 min ago, on this Mac\./.test(s), 'some ready here: the READY harnesses resume from the newest note — harness, age, "this Mac"', s);
-  ok(/Antigravity won’t until one step from you\./.test(s), '…and the ONE that needs the owner won\'t until one step from you', s);
-  const two = rows.map((r) => (r.id === 'opencode' ? { ...r, kind: 'needs-you' } : r));
-  ok(/Antigravity and OpenCode won’t until a step from you\./.test(M.statusSentence({ read: read(), harnessRows: two, thisNames: new Set(['mac-a']), machineWord: 'Mac' })), 'two that need the owner are named');
+  // RETIRED BY NAME (fix round, orchestrator addendum 1 — mockups a, b): 'some
+  // ready here: … harness, age, "this Mac"', '…and the ONE that needs the
+  // owner won't until one step from you' and 'two that need the owner are
+  // named' — the header is ONE line: "‹Harness› resumes from ‹harness›'s
+  // note, ‹age›." (its own computer unsaid), then the ◆ count; who needs a
+  // step is said by the count, the picks and the rows.
+  ok(s === 'Claude Code resumes from Claude Code’s note, 27 min ago.', 'some ready here: ONE line — the ready harnesses resume from the newest note, its age (this computer unsaid)', s);
+  ok(!/won’t until/.test(s), '…and no second sentence about who needs a step', s);
   const none = rows.map((r) => (r.kind === 'ready' ? { ...r, kind: 'needs-you' } : r));
   const sn = M.statusSentence({ read: read(), harnessRows: none, thisNames: new Set(['mac-a']), machineWord: 'Mac' });
-  ok(/^The newest note is Claude Code’s, 27 min ago, on this Mac\. No agent harness on this Mac is ready to resume from it yet: 2 need a step from you\.$/.test(sn),
-    'none ready here: "The newest note is …’s" and NO harness is said to resume ("2 need a step from you" — agent harnesses counted)', sn);
+  ok(sn === 'The newest note is Claude Code’s, 27 min ago. No agent harness on this Mac resumes from it yet.',
+    'none ready here: "The newest note is …’s" and NO harness is said to resume', sn);
   const nc = M.statusSentence({ read: read(), harnessRows: null, thisNames: new Set(['mac-a']), machineWord: 'Mac' });
-  ok(nc === 'The newest note is Claude Code’s, 27 min ago, on this Mac.', 'the setup check has not answered: the newest note, and no claim about who resumes', nc);
+  ok(nc === 'The newest note is Claude Code’s, 27 min ago.', 'the setup check has not answered: the newest note, and no claim about who resumes', nc);
   const blank = M.statusSentence({ read: { scopes: [] }, harnessRows: [] });
-  ok(blank === 'No agent harness has saved here yet. Connect one to start.', 'no save, nothing connected → the blank-slate sentence', blank);
-  const conn = M.statusSentence({ read: { scopes: [] }, harnessRows: rows });
-  ok(conn === 'No agent harness has saved here yet. Ask one to save where you are.', 'no save but an agent harness connected → ask it to save', conn);
+  // RETIRED BY NAME (fix round, mockup j): 'no save, nothing connected → the
+  // blank-slate sentence' and 'no save but an agent harness connected → ask it
+  // to save' — before a first save the header says the state ("No save yet.")
+  // and the view adds the rail's "N of 3 steps done".
+  ok(blank === 'No save yet.', 'no save: "No save yet." (the rail says the steps)', blank);
   const else_ = M.statusSentence({ read: { scopes: [read().scopes[1]] }, harnessRows: rows, thisNames: new Set(['mac-a']), machineWord: 'Mac', machineName: () => 'Studio' });
   ok(/resumes from Cursor’s note, 3 days ago, on Studio\./.test(else_), 'a save from another computer names that computer', else_);
   ok(!/\bagents?\b(?! harness)/.test(s.replace(/agent harness(es)?/g, '')), 'the sentence says "agent harness", never a bare "agent" (P6-D0)', s);
@@ -243,7 +249,7 @@ section('§2 the header\'s one status sentence');
     const sayers = said ? said[1].split(/, | and /) : [];
     const ready = who.filter((w) => w.word === 'Resumes').map((w) => w.name);
     if (JSON.stringify(sayers.slice().sort()) !== JSON.stringify(ready.slice().sort())) bad.push(name + ': the sentence says ' + JSON.stringify(sayers) + ' resume, Who resumes says ' + JSON.stringify(ready));
-    if (!ready.length && !/is ready to resume from it yet/.test(sent)) bad.push(name + ': none ready, and the sentence does not say so: ' + sent);
+    if (!ready.length && !/resumes from it yet/.test(sent)) bad.push(name + ': none ready, and the sentence does not say so: ' + sent);
   }
   ok(bad.length === 0, 'over every real payload, the sentence says "resume" of exactly the harnesses marked Resumes (one meaning)', bad.join('\n'));
 }
@@ -648,7 +654,7 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
   // harness per computer, ALL computers in one table' — Pro\'s table is the
   // steps table, where another computer is a COLUMN (its last save there).
   const st = P.agentsPanel(agentsModel(true));
-  ok(/<th scope="col"[^>]*>studio-mac<small>its last save there<\/small>/.test(st) && (st.match(/<tr class="kit-st-row/g) || []).length === demo().tools.length,
+  ok(/<th scope="col"[^>]*>studio-mac<small>its last save there<\/small>/.test(st) && (st.match(/<tr role="row" class="kit-st-row/g) || []).length === demo().tools.length,
     'Pro: one row per agent harness, studio-mac a column (never this Mac\'s checks beside another computer\'s save)');
   ok(M.computerRows(demo()).length === 2 && /this computer/.test(M.computerRows(demo())[0].name), 'Computers: one row per physical computer, this one marked');
   ok(/get_project_context/.test(M.continuePrompt('work', 'my-app')) && /"my-app"/.test(M.continuePrompt('work', 'my-app')), 'the "continue" prompt names the project and the tool to load it');
@@ -691,7 +697,8 @@ section('§9 every to-fix line is a needs-you item in BOTH modes, with ONE fix')
       ok(!/kit-home-needs/.test(h) && again.length === 0, mode + ' ' + tab + ': no needs-you row and no needs-you fix repeated (state only)', again.map((n) => n.fix.label).join(' | '));
     }
     const html = P.agentsPanel(agentsModel(pro));
-    ok(/2 files are only on this computer\./.test(words(html)), mode + ': "2 files are only on this computer" with Sync now');
+    // Orchestrator addendum 2: ONE quiet line, no notice card.
+    ok(/2 files are only on this computer \(all domains\)/.test(words(html)) && /data-setup-act="sync"/.test(html) && !/What does not travel/.test(words(html)), mode + ': "2 files are only on this computer" is one quiet line with Sync now; no travel paragraph on the page');
     ok((html.slice(html.indexOf('<tbody>'), html.indexOf('</tbody>')).match(/<button\b[^>]*>/g) || []).every((b) => /kit-st-open/.test(b)), mode + ': the steps table carries no fix button (a row opens its drawer)');
   }
 }
