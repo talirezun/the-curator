@@ -309,6 +309,23 @@ section('§7 A6 — GET …/last refuses a bad name, an unknown domain, and answ
   paths.__setUserDataDirOverride(null);
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+section('§8 merge leftover e — a Now card read after the last write never says "An agent saved here since you opened this page"');
+{
+  const W = Date.parse('2026-12-03T10:00:00.000Z');
+  const mk = (nowAt, key) => {
+    const state = { activeDomain: 'work', activeProject: 'p', projects: [{ domain: 'work', project: 'p', lastWriteAt: new Date(W).toISOString() }],
+      nowDetail: nowAt === null ? null : { key: key || 'work/p', d: {}, sig: 's', at: nowAt } };
+    return liftMem(['prjNewestReadSinceWrite'], { state, activeKey: () => 'work/p' }).prjNewestReadSinceWrite();
+  };
+  ok(mk(W + 5) === true, 'the newest note read AFTER the write: the card shows it, no stale row');
+  ok(mk(W - 5) === false && mk(null) === false, 'read before the write, or never read: the stale row stands');
+  ok(mk(W + 5, 'work/other') === false, 'another project\'s read never counts');
+  const src = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
+  ok(/staleWrite: !!state\.staleWrite && !prjNewestReadSinceWrite\(\)/.test(src) && /nowDetail = \{ key: w\.key, d: read\.data, sig: w\.sig, at: startedAt \}/.test(src),
+    'the Now tab\'s notices ask it, and the newest read records when it started');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

@@ -4089,10 +4089,11 @@ function maybeLoadNewest(token) {
   state.nowFetching = id;
   const q = { scope: w.scope };
   if (w.machine) q.machine = w.machine;
+  const startedAt = Date.now();
   fetchState(state.activeDomain, state.activeProject, q, token).then((read) => {
     if (state.nowFetching === id) state.nowFetching = null;
     if (!isCurrentMount(token) || activeKey() !== w.key) return;
-    if (read && read.data) { state.nowDetail = { key: w.key, d: read.data, sig: w.sig }; state.nowFailed = null; }
+    if (read && read.data) { state.nowDetail = { key: w.key, d: read.data, sig: w.sig, at: startedAt }; state.nowFailed = null; }
     else state.nowFailed = { id, key: w.key, error: (read && read.error) || 'The newest note could not be read.' };
     render(token, 'idle');
   }).catch((err) => reportAsyncMountFailure(token, err));
@@ -4137,6 +4138,22 @@ function prjSplitNotices(list, idPrefix) {
   return { needs, rest };
 }
 
+/**
+ * Is the newest note on screen a read that STARTED after the project's last
+ * write? Then the Now card already shows that write, and "An agent saved here
+ * since you opened this page" would be false on this page (merge leftover e,
+ * 2026-12-03: e2e-projects R4's layout shift of 0.0226 was that row appearing
+ * after three saves the card had already drawn). `state.staleWrite` itself is
+ * unchanged: it still speaks for the document open in the reader.
+ */
+function prjNewestReadSinceWrite() {
+  const nd = state.nowDetail;
+  if (!nd || nd.key !== activeKey() || !Number.isFinite(nd.at)) return false;
+  const row = (state.projects || []).find((p) => p.domain === state.activeDomain && p.project === state.activeProject);
+  const wroteAt = row && row.lastWriteAt ? Date.parse(row.lastWriteAt) : NaN;
+  return Number.isFinite(wroteAt) && nd.at >= wroteAt;
+}
+
 /** The "···" menu: actions, not a value (listbox action rows). P7-11: Check
  *  again lives on the Agent harnesses tab, where the checks are shown. */
 function prjMoreCfg() {
@@ -4171,7 +4188,7 @@ function prjNowSplit(read) {
   const src = cur || newest || {};
   return prjSplitNotices(nowNotices({
     readonly,
-    staleWrite: !!state.staleWrite,
+    staleWrite: !!state.staleWrite && !prjNewestReadSinceWrite(),
     lastSaveKind: src.lastSaveKind || null,
     lastSaveNote: firstNote(src.lastSaveNotes),
     sharedHandoffs: scopes.filter((x) => x && x.harnessShared === true)

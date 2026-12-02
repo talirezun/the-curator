@@ -13757,7 +13757,7 @@ const PROJECTS_GLUE = 'phase 2 glue: gathers state into views/projects/model.js 
 for (const n of ['readRememberedTab', 'rememberTab', 'currentTab', 'prjSeconds', 'prjMachineName', 'prjHarnessRows', 'prjNewestDetail',
   'prjSentence', 'prjMoreCfg', 'prjNowModel', 'prjAgentsModel', 'prjKitModel', 'prjHistoryModel', 'prjHistoryHarnessCfg',
   'prjBudgetNotices', 'prjBudgetModel', 'prjPanelHtml', 'renderProjectsPage', 'prjFocus', 'openBriefReader',
-  'startBriefEdit', 'copyContinuePrompt', 'prjPairOf', 'wireProjects', 'maybeLoadNewest']) NOT_EXECUTED[n] = PROJECTS_GLUE;
+  'startBriefEdit', 'copyContinuePrompt', 'prjPairOf', 'wireProjects', 'maybeLoadNewest', 'prjNewestReadSinceWrite']) NOT_EXECUTED[n] = PROJECTS_GLUE;
 // RELEASE 6.1 (kit v2): prjTiles and prjComputersModel are GONE (the tile
 // strip and the Computers tab were retired; the figures are the glance's,
 // the computers table the Agent harnesses Record band). The new glue:

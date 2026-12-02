@@ -339,7 +339,11 @@ try {
   {
     await page.evaluate(() => { const b = document.getElementById('prj-copy-continue'); b.focus(); window.__keep = document.querySelector('.kit-ho-note');
       window.__before = new Map([...document.querySelectorAll('.prj-page *')].map((el) => [el, window.__realListeners(el)]));
-      window.__cls = 0; window.__clsSrc = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) { window.__cls += e.value; for (const s of e.sources || []) { const n = s.node; window.__clsSrc.push(((n && n.id) || (n && n.className && String(n.className).slice(0, 40)) || (n && n.nodeName) || '?') + ' ' + Math.round(s.previousRect.y) + '→' + Math.round(s.currentRect.y) + ' h' + Math.round(s.previousRect.height) + '→' + Math.round(s.currentRect.height)); } } }).observe({ type: 'layout-shift', buffered: false }); } catch { window.__cls = -1; } });
+      window.__cls = 0; window.__clsSrc = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) { window.__cls += e.value; for (const s of e.sources || []) { const n = s.node; window.__clsSrc.push(((n && n.id) || (n && n.className && String(n.className).slice(0, 40)) || (n && n.nodeName) || '?') + ' ' + Math.round(s.previousRect.y) + '→' + Math.round(s.currentRect.y) + ' h' + Math.round(s.previousRect.height) + '→' + Math.round(s.currentRect.height)); } } }).observe({ type: 'layout-shift', buffered: false }); } catch { window.__cls = -1; }
+      // What GREW above the note when it shifts: every element added or resized in the page, with its height.
+      window.__grew = []; const pg = document.querySelector('.prj-page');
+      try { new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { const h = Math.round(n.getBoundingClientRect().height); if (h) window.__grew.push('+' + String(n.className || n.nodeName).slice(0, 40) + ' h' + h + ' in ' + String((m.target && m.target.className) || '').slice(0, 30) + ' “' + (n.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 90) + '” at ' + Math.round(performance.now())); } })
+        .observe(pg, { childList: true, subtree: true }); } catch {} });
     const heads = ['Lighting plan sent to the gallery', 'Lighting plan checked by the curator', 'Lighting plan signed by the gallery'];
     let drawn = 0;
     for (const h of heads) {
@@ -359,12 +363,12 @@ try {
     const kept = await page.evaluate(() => {
       let grew = 0; let kept = 0;
       for (const [el, n] of window.__before) { if (!el.isConnected) continue; kept++; if (window.__realListeners(el) > n) grew++; }
-      return { same: window.__keep === document.querySelector('.kit-ho-note'), focus: (document.activeElement || {}).id, cls: window.__cls, src: (window.__clsSrc || []).slice(0, 8), grew, kept };
+      return { same: window.__keep === document.querySelector('.kit-ho-note'), focus: (document.activeElement || {}).id, cls: window.__cls, src: (window.__clsSrc || []).slice(0, 8), grewAbove: window.__cls > 0 ? (window.__grew || []).slice(0, 12) : [], grew, kept };
     });
     step('R4: three saves between paints are each DRAWN (the patch really changed the page)', drawn === 3, 'drawn ' + drawn + ' of 3');
     step('P7-12 / S4: …and the note card is the same node through all three (no innerHTML repaint)', drawn === 3 && kept.same, JSON.stringify(kept));
     step('…and focus stays where it was', drawn === 3 && kept.focus === 'prj-copy-continue', JSON.stringify(kept));
-    step('…and nothing shifts (cumulative layout shift < 0.02)', drawn === 3 && kept.cls >= 0 && kept.cls < 0.02, String(kept.cls) + ' ' + JSON.stringify(kept.src));
+    step('…and nothing shifts (cumulative layout shift < 0.02)', drawn === 3 && kept.cls >= 0 && kept.cls < 0.02, String(kept.cls) + ' ' + JSON.stringify(kept.src) + ' added: ' + JSON.stringify(kept.grewAbove));
     step('…and exactly one listener per element and handler: no kept node gains a real listener across three patches (the wiring ledger)', drawn === 3 && kept.kept > 20 && kept.grew === 0, JSON.stringify(kept));
     const once = await page.evaluate(() => { let n = 0;
       const orig = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = (t) => { n++; return orig(t).catch(() => {}); };
