@@ -632,6 +632,13 @@ const GRID = {
           const natLatest = (width < 560 ? 104 : 132) + ((7 * D - Math.min(...mins) * 60e3) / (7 * D)) * pwid;
           if (lat.length !== 1 || Math.abs(lat[0].x - natLatest) > 0.5) faults.push(tag + 'the latest is not drawn at its own time');
           if (b.nodes.some((n) => n.x > lat[0].x)) faults.push(tag + 'a node is drawn right of the latest');
+          // No save drawn on its own sits more than about a day (or one node's
+          // width, whichever is more) left of its time: the rest go into a count.
+          const L0 = width < 560 ? 104 : 132; const dayPx = pwid / 7;
+          for (const n of b.nodes.filter((q) => !q.count && !q.latest)) {
+            const i = +n.label.slice(1); const nat = L0 + ((7 * D - mins[i] * 60e3) / (7 * D)) * pwid;
+            if (nat - n.x > Math.max(dayPx, 40) + 0.5) faults.push(tag + 'save ' + i + ' is drawn ' + Math.round(nat - n.x) + ' px left of its time (a day is ' + Math.round(dayPx) + ' px)');
+          }
           // The saves each node holds, read right to left.
           const counts = b.nodes.filter((n) => n.count);
           if (counts.length !== b.countFacts.length) { faults.push(tag + counts.length + ' count nodes, ' + b.countFacts.length + ' count facts'); continue; }
