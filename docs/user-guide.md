@@ -1728,6 +1728,20 @@ The reason words are a **closed list**. They say the effect; the cause is the de
 | **Folder not set** | This project's folder is not set on this computer and a harness is waiting on it |
 | **Not connected here** | Not installed or not set up on this computer; a quiet **Connect…** is offered, never amber |
 
+A row's title is never a file path: a folder is named by its last name (the full path is in the
+drawer, and in Pro's detail line). When the problem is a file in the project's folder — the
+folder isn't marked as this project yet (no `.curator-project`), it names another project, or
+that file isn't committed or pushed — the fix is **Copy a message for your agent harness**: a
+message asking your agent harness to make that one change and to commit and push it. You paste
+it into the agent harness; The Curator never writes to the folder and never asks you to run a
+command.
+
+When an agent harness **on this computer** saved under another name (**Saves to the wrong
+place**, *"under “main”"*), the fix is **Copy the fix message**: a message to that harness telling
+it to save under its own name from now on, to update the old Curator part of its instruction file
+when it is old (your own lines stay), and to save once now. It carries the same instructions
+**Copy the instructions** copies.
+
 A save **another computer** made under another name is that computer's matter: a plain notice,
 never a needs-you row here.
 
@@ -1741,7 +1755,8 @@ the note will be. Anything that already needs you — a folder without its `.cur
 instruction file that names another project, another copy of the project on this computer — is
 listed **under the rail** in **Before your next session**, and counted on the header (**◆ N need a
 step**), on the tab and on the project's sidebar row; the rail's pending step keeps the page's one
-primary button, so the rows' fixes are secondary. The sidebar, the header and the tab always show
+primary button, so the rows' fixes are secondary. A press appears once: a row whose fix would be
+the rail's own button (**Copy the instructions**) opens its agent harness's steps instead. The sidebar, the header and the tab always show
 the same count.
 
 <a id="the-tabs"></a>
@@ -1792,8 +1807,8 @@ in place.
 
 | Drawer | Opens from | Holds |
 |---|---|---|
-| **An agent harness** | Its row's name or **›**, a needs-you row's **›** | Kicker *agent harness*, the title, a marker and one line. When it resumes: **four status checks** (separate marks, no connecting line). When a step is left: the **to-do steps rail** (P7-15). Then groups: **Connection · this computer only** (its settings file) · **Skills · this computer only** · **Instructions · the project's git** (the file and its word — *current*, *current + your edits* or *old instructions* — with a fold, **Your edits** or **What changed**, showing the word-level difference without colour: a gutter word *yours* or *current* on a current block; on an **old** block the lines that are only in your file say *old Curator words* when they are The Curator's own earlier wording, which the update replaces, and *in your file* otherwise — never *yours*; folded in Simple, open in Pro. When your edits include "not" or "never", one quiet line says so **outside** the fold: *Your edits include "not" or "never" — check they still mean what you want.*) · **The proof · this computer** (*Saved … under its own name*, or *Saved to the wrong place*). Footer: **Show the file** and **Remove from this computer's list**; a fold **What Setup read, in full** (open in Pro) |
-| **This project's instructions** | The file chips and the **›** on Agent harnesses | One group per file (*"Read by Codex · the project's git"*) with its word and the difference fold; a **Project folder** group (**Change folder** / **Set the folder…**). When a file is old, an **"Update AGENTS.md · 3 steps"** rail: **Copy the instructions** → **Replace the old Curator part** (keep your own lines) → **Save the change to the project**. Buttons: **Copy the instructions** (primary) and **Copy a message for your agent harness** — a message asking the harness to replace only the old Curator part, keep your lines, keep the block at the top, then commit and push, with the current instructions appended. **The app never writes the file** |
+| **An agent harness** | Its row's name or **›**, a needs-you row's **›** | Kicker *agent harness*, the title, a marker and one line. When it resumes: **four status checks** (separate marks, no connecting line). When a step is left: the **to-do steps rail** (P7-15). Then groups: **Connection · this computer only** (its settings file) · **Skills · this computer only** · **Instructions · the project's git** (the file and its word — *current*, *current + your edits* or *old instructions* — with a fold, **Your edits** or **What changed**, which in Simple says the difference **line by line in one sentence** — *"3 old Curator lines to replace · 1 new line comes in · your 1 line stays · the domain you added is kept"*, or *"The Curator's part is current · your 2 lines stay"* — and in Pro adds, under that sentence, the word-level difference without colour (no markdown code ticks): a gutter word *yours* or *current* on a current block; on an **old** block the lines that are only in your file say *old Curator words* when they are The Curator's own earlier wording, which the update replaces, and *in your file* otherwise — never *yours*; folded in Simple, open in Pro. When your edits include "not" or "never", one quiet line says so **outside** the fold: *Your edits include "not" or "never" — check they still mean what you want.*) · **The proof · this computer** (*Saved … under its own name*, or *Saved to the wrong place*). Footer: **Show the file** and **Remove from this computer's list**; a fold **What Setup read, in full** (open in Pro) |
+| **This project's instructions** | The file chips and the **›** on Agent harnesses | The line under the title counts the files by state (*"1 old · 1 missing"*, *"2 current"*). One group per file (*"Read by Codex · the project's git"*) with its word and the difference fold (a one-sentence line summary in Simple; the word-level runs in Pro); a **Project folder** group (**Change folder** / **Set the folder…**). When a file is old, an **"Update AGENTS.md · 3 steps"** rail: **Copy the instructions** → **Replace the old Curator part** (keep your own lines) → **Save the change to the project**. Buttons: **Copy the instructions** (primary) and **Copy a message for your agent harness** — a message asking the harness to replace only the old Curator part, keep your lines, keep the block at the top, then commit and push, with the current instructions appended. **The app never writes the file** |
 | **The latest note** | The latest-note card | Every part of the note. **Delete these notes…** on the left (it asks first), **Copy "continue" prompt** on the right. The full reader is [Reading a handoff](#reading-a-handoff) |
 | **History** | The History row | The relay (this work-stream's journal of saves); in Pro every note of every work-stream with search and a filter by agent harness |
 | **Connect an agent harness** | The header's button, **Set it up for me…** | [The connect flow](#connect-an-agent--one-flow) |
@@ -6437,10 +6452,10 @@ in one plain line: *"Runs in Terminal · ChatGPT app · IDE extension"*.
 | **Claude Code** | Terminal · the Claude app's **Code** tab · VS Code · JetBrains | `~/.claude.json` (or `.mcp.json` in a project). The Code tab **also** loads the Claude app's chat servers; the Terminal and VS Code do not | `~/.claude/skills` | `CLAUDE.md` | code.claude.com (settings, desktop, plugins), 2026-12-02 |
 | **Claude app (chat)** — Your brain | the Claude app's **Chat** | `claude_desktop_config.json` (Mac: `~/Library/Application Support/Claude/`). **One install covers the Chat and the Code tab** | on your Claude account (Customize → Skills) — can't be checked here | none (no project) | modelcontextprotocol.io; code.claude.com/docs/en/desktop, 2026-12-02 |
 | **Codex** | Terminal (`codex`) · ChatGPT app · IDE extension | `~/.codex/config.toml` — *"The ChatGPT desktop app, Codex CLI, and IDE extension share this configuration."* | `~/.agents/skills` | `AGENTS.md` | learn.chatgpt.com (MCP, skills, AGENTS.md), 2026-12-02 |
-| **Antigravity** | App · IDE · Terminal (`agy`) | `~/.gemini/config/mcp_config.json` (and two more files the app reads, observed) | `~/.gemini/config/skills` (or a plugin under it) | `AGENTS.md`, `GEMINI.md` | antigravity.google/docs |
+| **Antigravity** | IDE · Terminal (`agy`) — *App: not confirmed (Google names the settings file for the IDE and the CLI only)* | `~/.gemini/config/mcp_config.json` (and two more files the app reads, observed) | `~/.gemini/config/skills` (or a plugin under it) | `AGENTS.md`, `GEMINI.md` | antigravity.google/docs |
 | **Gemini CLI** | Terminal (`gemini`) · VS Code (Gemini Code Assist) | `~/.gemini/settings.json` | `~/.gemini/skills` or `~/.agents/skills` | `GEMINI.md` | geminicli.com; docs.cloud.google.com (agent mode), 2026-12-02 |
 | **Gemini Code Assist in JetBrains** — its own setup | JetBrains | its own `mcp.json` in the IDE's configuration folder | — | — | docs.cloud.google.com, 2026-12-02; **The Curator can't check it** |
-| **GitHub Copilot** | Terminal (`copilot`) · VS Code | `~/.copilot/mcp-config.json` (Copilot in VS Code reads it too) | `~/.copilot/skills` or `~/.agents/skills` | `AGENTS.md`, `.github/copilot-instructions.md` (also `CLAUDE.md`, `GEMINI.md`, read 2026-10-31) | docs.github.com; code.visualstudio.com, 2026-12-02 |
+| **GitHub Copilot** | Terminal (`copilot`) · VS Code | `~/.copilot/mcp-config.json` (GitHub says Copilot in VS Code shares these servers but does not name the file: not confirmed) | `~/.copilot/skills` or `~/.agents/skills` | `AGENTS.md`, `.github/copilot-instructions.md` (also `CLAUDE.md`, `GEMINI.md`, read 2026-10-31) | docs.github.com; code.visualstudio.com, 2026-12-02 |
 | **Cursor** | Editor · Terminal (`grok`) — *Agents Window and `cursor-agent`: not confirmed* | `~/.cursor/mcp.json` (*"the editor or the Grok Build TUI"*) | `~/.agents/skills`, `~/.cursor/skills` (and `~/.claude/skills`) | `AGENTS.md`, `.cursor/rules` | docs.grok.com/build, 2026-12-02 |
 | **Cline** | VS Code · JetBrains · Terminal (`cline`) | `~/.cline/data/settings/cline_mcp_settings.json` | `~/.cline/skills` or `~/.agents/skills` | `AGENTS.md` (and `.clinerules/`) | docs.cline.bot; the installed VS Code extension, 2026-12-02 |
 | **OpenCode** | Terminal (`opencode`) — *desktop app, IDE extension: not confirmed* | `~/.config/opencode/opencode.json(c)` | `.agents/skills` in the project, `~/.claude/skills` | `AGENTS.md`, `CLAUDE.md` | opencode.ai/docs |

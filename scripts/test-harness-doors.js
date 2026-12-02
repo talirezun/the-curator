@@ -131,9 +131,11 @@ section('§3 D7 — the renames; every old name still resolves to the same harne
     ok(HN.harnessId(label) === id && HN.normaliseHarness(id).label === label, '…and the saved-name table agrees both ways');
   }
   for (const [old, id] of [['OpenAI Codex CLI', 'codex'], ['Claude Desktop', 'claude-desktop'], ['Windsurf / Devin Desktop', 'windsurf'], ['GitHub Copilot CLI', 'copilot-cli'],
-    ['Codex app', 'codex'], ['ChatGPT Codex', 'codex'], ['Devin Desktop', 'windsurf'], ['github copilot', 'copilot-cli'], ['Claude app', 'claude-desktop']]) {
+    ['Codex app', 'codex'], ['ChatGPT Codex', 'codex'], ['Devin Desktop', 'windsurf'], ['github copilot', 'copilot-cli'], ['Claude app (chat)', 'claude-desktop'], ['Claude app (Code tab)', 'claude-code']]) {
     ok(HN.harnessId(old) === id, '"' + old + '" → ' + id + ' (a save under it is the same work-stream)');
   }
+  // Audit M4 (2026-12-02, orchestrator ruling): bare "Claude app" hosts two products, so it names neither.
+  ok(!['claude-code', 'claude-desktop'].includes(HN.harnessId('Claude app')), 'bare "Claude app" is ambiguous (chat or Code tab) and merges with neither product', HN.harnessId('Claude app'));
   ok(HN.harnessId('Claude Code (Claude app)') === 'claude-code', 'control: "Claude Code (Claude app)" stays Claude Code (a trailing variant, never a merge)');
   ok(HN.HARNESS_ALIAS_COLLISIONS.length === 0, 'no alias names two products');
   ok(A.appNameFor('claude-desktop') === 'the Claude app' && A.appNameFor('cursor') === 'Cursor', 'a quit sentence quits the APP ("the Claude app"), whatever the row is called');
@@ -181,6 +183,15 @@ section('§5 D10 — "Runs in …": Simple confirmed places only; Pro marks the 
   ok(HP.runsInWords(det) === 'Runs in Terminal · Claude app (Code tab) · VS Code · JetBrains', 'Simple never says what was found (D10)');
   ok(HP.runsInWords(det, { pro: true }) === 'Runs in Terminal (found here) · Claude app (Code tab) · VS Code · JetBrains', 'Pro: "found here" only for true — false and can\'t-tell say nothing');
   ok(HP.runsInWords([]) === '' && HP.runsInWords([{ label: 'X', verified: false }]) === '', 'nothing confirmed: no line at all (never "Runs in" alone)');
+  // Fix round B (audit minor 7): `observed` is verified for the table, but Simple names only documented places.
+  ok(HP.runsInWords([{ label: 'Doc', verified: true, source: 'docs' }, { label: 'Seen', verified: true, source: 'observed' }]) === 'Runs in Doc', 'Simple: an `observed` place is never named, only a documented one');
+  ok(/Seen \(found here\)|Seen/.test(HP.runsInWords([{ label: 'Seen', verified: true, source: 'observed', detected: true }], { pro: true })), 'Pro still lists the observed place');
+  const ag = byId('antigravity').surfaces.find((s) => s.id === 'app');
+  ok(ag && ag.verified === false && /not confirmed/.test(byId('antigravity').oneSetup), 'Antigravity: the App\'s settings file is unverified, and the one-setup line says so', byId('antigravity').oneSetup);
+  ok(!/\bApp\b/.test(HP.runsInWords(byId('antigravity').surfaces)), '…so Simple does not say it runs in the App');
+  ok(/not confirmed/.test(byId('copilot-cli').oneSetup) && /does not name the file/.test(byId('copilot-cli').oneSetup), 'GitHub Copilot: the shared file is marked not confirmed', byId('copilot-cli').oneSetup);
+  ok(!A.surfaceSignals().some((s) => s.app === 'OpenCode.app'), 'OpenCode.app (no stated source) is never probed, so never "found here"');
+  ok(A.surfaceSignals().every((sig) => { const s = A.harnessSurfaces(sig.harness).surfaces.find((x) => x.id === sig.surface); return s.verified === true || sig.app === 'Antigravity.app'; }) , 'every detect signal sits on a confirmed place, except the Antigravity App bundle (its name is known from APP_BUNDLES; its settings file is not)');
   ok(HP.oneSetupLead(byId('codex').surfaces) === 'One setup covers all three.' && HP.oneSetupLead(byId('zed').surfaces) === '', '"One setup covers all three." only where the vendor confirms several places');
   const head = text(HP.chosenHeadHtml(byId('codex')));
   ok(/Runs in Terminal · ChatGPT app · IDE extension/.test(head) && /One setup covers all three\./.test(head) && /~\/\.codex\/config\.toml/.test(head), 'the picked Codex (m2): where it runs, one setup, and the file', head);

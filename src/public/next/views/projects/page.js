@@ -63,7 +63,7 @@ import { renderFoldRows, renderFoldRow } from '../../shared/section.js';
 import { handoff } from '../../shared/handoff.js';
 import { icon } from '../../shared/icons.js';
 import { stepsTable, filesLine } from '../../shared/steps-table.js';
-import { wordDiff } from '../../shared/diff.js';
+import { wordDiff, diffLines, diffTotals } from '../../shared/diff.js';
 import { skeletonHandoff, skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleton.js';
 
 function esc(s) {
@@ -161,7 +161,12 @@ export function renderProjectsPage(m) {
   // place (invisible while off, so it kept a gap before the marker) and the
   // reading's age come after it.
   const mark = needsLine(needs) + (m.sentence ? '<span class="prj-checking"' + (m.checking ? ' data-on="1">' + checking
-    : ' aria-hidden="true">' + checking.replace('<span class="kit-mk-word">Checking…</span>', '<span class="kit-mk-word prj-checking-ph" data-word="Checking…"></span>')) + '</span>' : '')
+    : ' aria-hidden="true">' + checking.replace('<span class="kit-mk-word">Checking…</span>', '<span class="kit-mk-word prj-checking-ph" data-word="Checking…"></span>')
+      // Audit M3 (2026-12-02): the hidden place keeps the SVG for its width
+      // but never its spin class — an infinite animation under
+      // visibility:hidden still ran and cost every rail press from this page
+      // a frame (e2e-navigation G2 x4).
+      .replace('class="kit-mk-spin"', 'class="prj-checking-still"')) + '</span>' : '')
     + (m.asOf ? '<span class="prj-asof">' + esc(m.asOf) + '</span>' : '');
   return '<div class="prj-page" data-prj-mode="' + (pro ? 'pro' : 'simple') + '">' + tabbedPage({
     brain: 'agents',
@@ -194,6 +199,30 @@ export function stepDownPrimaries(html, keep = 0) {
   return String(html || '')
     .replace(/(\bclass\s*=\s*")([^"]*)"/g, swap('"'))
     .replace(/(\bclass\s*=\s*')([^']*)'/g, swap("'"));
+}
+
+/** A press's identity: what it does, not its words ('' when it has none). */
+export function fixKey(a) {
+  const at = a && a.attrs;
+  if (!at) return '';
+  const act = at['data-setup-act'] || at['data-prj-act'] || '';
+  if (!act) return '';
+  // A copy of composed text is the same press only for the same text.
+  return act + '|' + (at['data-message'] || at['data-prompt'] || at['data-cmd'] || at['data-tool'] && act === 'harness-open' && at['data-tool'] || '');
+}
+
+/**
+ * Fix round B (gate #6) — THE NOTE CARD'S ONE LINE: a raw field label
+ * ("BODY", "Summary:") never leaks into it, and a line that only repeats the
+ * note's title is not drawn (the counts say the rest). '' when nothing is left.
+ */
+export function noteCardLine(line, title) {
+  const strip = (s) => String(s || '').replace(/^\s*(?:BODY\s+|(?:[Bb]ody|[Ss]ummary|[Hh]eadline|[Nn]ote|[Tt]ext)\s*[:—–-]\s+)/, '').trim();
+  const l = strip(line);
+  const norm = (s) => String(s || '').toLowerCase().replace(/[“”"’'‘.,;:!?…\s]+/g, ' ').trim();
+  const t = norm(title);
+  if (!l || (t && norm(l) === t)) return '';
+  return l;
 }
 
 /** A needs-you item's fix carries a STABLE id: a drawer it opens hands focus back to it. */
@@ -265,7 +294,15 @@ export function nowPanel(m) {
       + (acts || r.note ? '<div class="prj-rail-foot">' + acts + (r.note ? '<span class="prj-sub">' + esc(r.note) + '</span>' : '') + '</div>' : ''), 'Three steps'));
     // Audit M1 (never-hide): what needs you is said before the first save too,
     // under the rail; the rail's pending step keeps the view's one primary.
-    const early = Array.isArray(m.needs) ? m.needs : [];
+    // Fix round B (gate #2, page j): a press appears ONCE per view — a row
+    // whose fix is the rail's own press (Copy the instructions) keeps its
+    // reason (never-hide) but opens its harness's steps instead; one with no
+    // harness to open is the rail's step itself and is not drawn twice.
+    const railKeys = new Set((r.actions || []).map((a) => fixKey(a)).filter(Boolean));
+    const early = (Array.isArray(m.needs) ? m.needs : []).map((n) => {
+      if (!(n && n.fix && railKeys.has(fixKey(n.fix)))) return n;
+      return n.tool ? { ...n, fix: { label: 'Open its steps', attrs: { 'data-prj-act': 'harness-open', 'data-tool': n.tool } } } : null;
+    }).filter(Boolean);
     if (early.length) {
       try { out.push(needsHtml(early, { primary: false })); } catch (e) {
         out.push(notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: early.map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') }));
@@ -287,7 +324,7 @@ export function nowPanel(m) {
   const cont = button({ kind: m.primary === 'continue' ? 'primary' : 'secondary', size: 'sm', label: COPY_CONTINUE, icon: 'copy', id: 'prj-copy-continue', attrs: { 'data-prj-act': 'copy-continue' } });
   if (m.note) {
     out.push(handoff({
-      note: { by: m.note.by, mono: m.note.mono, title: m.note.title, line: m.note.line, counts: m.note.counts, size: m.pro ? m.note.size : '', openId: 'note:latest', targetId: m.note.targetId },
+      note: { by: m.note.by, mono: m.note.mono, title: m.note.title, line: noteCardLine(m.note.line, m.note.title), counts: m.note.counts, size: m.pro ? m.note.size : '', openId: 'note:latest', targetId: m.note.targetId },
       picks: m.picks || [],
       picksLabel: m.picksLabel,
       foot: cont,
@@ -431,7 +468,7 @@ export function harnessDrawerBody(m) {
   else if (Array.isArray(m.rail) && m.rail.length) out.push(stepsRail({ label: 'What is left', steps: m.rail }));
   for (const g of m.groups || []) {
     out.push(drawerGroup({ ...g, rows: (g.rows || []).map((r) => (r.diff
-      ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey, r.diffOld === true) } : r)) }));
+      ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey, r.diffOld === true, m.domain) } : r)) }));
   }
   if (m.openIn) out.push('<div class="prj-drawer-links">' + linkButton({ label: 'Open this project in ' + m.openIn.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': m.openIn.tool } }) + '</div>');
   out.push(drawerSection({ label: 'On your other computers', body: (m.others && m.others.length
@@ -442,11 +479,49 @@ export function harnessDrawerBody(m) {
   return out.join('');
 }
 
+/**
+ * Fix round B (gate #3) — THE DIFFERENCE IN ONE LINE, for Simple:
+ *   old block      "3 old Curator lines to replace · 2 new lines come in · your 1 line stays · the domain you added is kept"
+ *   current block  "The Curator’s part is current · your 2 lines stay"
+ * Counted from the SAME runs Pro lists (diffLines / diffTotals); a run of the
+ * owner's that names the project's domain is said as "the domain you added
+ * is kept". '' when there is nothing to say.
+ */
+export function diffSummary(diff, o = {}) {
+  const d = diff && typeof diff === 'object' ? diff : {};
+  const old = o.old === true;
+  const l = diffLines(old ? { ...d, __old: true } : d);
+  const t = diffTotals(d);
+  const dom = typeof o.domain === 'string' && o.domain.trim() ? o.domain.trim().toLowerCase() : '';
+  const mine = l.yours.filter((x) => x.who !== 'oldCurator');
+  const domainRun = dom ? mine.find((x) => String(x.text).toLowerCase().includes(dom)) : null;
+  const listedOld = l.yours.length - mine.length;
+  // Runs the server counted beyond the ones it listed are split like the listed ones.
+  const extraAdded = Math.max(0, t.yours - l.yours.length);
+  const oldN = (old ? listedOld + (listedOld && !mine.length ? extraAdded : 0) : 0) + t.changed;
+  const yoursN = mine.length - (domainRun ? 1 : 0) + (!old || !listedOld ? extraAdded : 0);
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const parts = [];
+  if (old) {
+    if (oldN) parts.push(plural(oldN, 'old Curator line', 'old Curator lines') + ' to replace');
+    if (t.current) parts.push(plural(t.current, 'new line comes in', 'new lines come in'));
+  } else {
+    parts.push('The Curator’s part is current');
+  }
+  if (yoursN > 0) parts.push('your ' + plural(yoursN, 'line stays', 'lines stay'));
+  if (domainRun) parts.push('the domain you added is kept');
+  return parts.length ? (parts.join(' · ').charAt(0).toUpperCase() + parts.join(' · ').slice(1)) : '';
+}
+
 /** A fold under a drawer line: "Your edits" / "What changed" with the
  *  colourless difference (P7-8; closed in Simple, open in Pro). */
-export function diffFold(label, diff, open, key, old) {
-  const body = wordDiff({ diff, label, old: old === true });
-  if (!body) return '';
+export function diffFold(label, diff, open, key, old, domain) {
+  // Fix round B (gate #3): Simple says the difference LINE by line in one
+  // sentence; the word-level runs are Pro only (under the same sentence).
+  const words = wordDiff({ diff, label, old: old === true });
+  if (!words) return '';
+  const sum = diffSummary(diff, { old: old === true, domain });
+  const body = (sum ? '<p class="prj-sub prj-diff-sum">' + esc(sum) + '</p>' : '') + (open ? words : '');
   // Audit m1 (never-hide): a WARNING never sits inside a closed fold — an
   // edit of the owner's that says not / never is said OUTSIDE it, quiet, in
   // both modes.
@@ -470,7 +545,7 @@ export const NEGATION_LINE = 'Your edits include “not” or “never” — ch
 export function instructionsDrawerBody(m) {
   const out = [];
   for (const f of m.files || []) {
-    const fold = f.diff ? diffFold(f.kind === 'ready' ? 'Your edits' : 'What changed', f.kind === 'ready' ? { ...f.diff, missing: [] } : f.diff, !!m.pro, 'prj-diff-' + f.name, f.kind !== 'ready') : '';
+    const fold = f.diff ? diffFold(f.kind === 'ready' ? 'Your edits' : 'What changed', f.kind === 'ready' ? { ...f.diff, missing: [] } : f.diff, !!m.pro, 'prj-diff-' + f.name, f.kind !== 'ready', m.domain) : '';
     out.push(drawerGroup({ label: 'Read by ' + (f.readers || []).join(', '), route: 'the project’s git', rows: [{
       kind: f.kind, title: f.name + ' · ' + (f.kind === 'ready' ? f.word : f.word === 'old' ? 'old instructions' : f.word),
       sub: [f.kind === 'ready' && f.edited ? 'The Curator’s part is current; your own lines are kept' : f.kind === 'needs-you' && f.word === 'old' ? 'The Curator’s part is older — replacing it keeps your lines outside it' : '', f.git].filter(Boolean).join(' · '),
@@ -478,7 +553,9 @@ export function instructionsDrawerBody(m) {
     }] }));
   }
   if (m.folder) {
-    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'ready', title: m.folder.display, sub: 'Where The Curator reads the instruction files',
+    // Gate #3: Simple names the folder by its last name; Pro keeps the full path.
+    const last = String(m.folder.display || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || m.folder.display;
+    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'ready', title: m.pro ? m.folder.display : last, sub: 'Where The Curator reads the instruction files',
       action: { label: 'Change folder', attrs: { 'data-setup-act': 'change-repo' } } }] }));
   } else {
     out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'needs-you', title: 'Not set on this computer', sub: 'Set it, so The Curator can check the instruction files',

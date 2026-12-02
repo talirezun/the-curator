@@ -1478,13 +1478,15 @@ const SURFACES = Object.freeze({
   antigravity: fz({
     useCases: ['project', 'knowledge'],
     surfaces: [
-      surface('app', 'App', 'desktop', 'docs', { detect: { app: 'Antigravity.app' }, ref: 'antigravity.google/docs/mcp' }),
+      // Fix round B (audit minor 7): the vendor page gives the MCP path for the
+      // IDE and the CLI only, so that the App reads it too is NOT confirmed.
+      surface('app', 'App', 'desktop', 'unverified', { detect: { app: 'Antigravity.app' }, ref: 'antigravity.google/docs/mcp names the settings file for the IDE and the CLI, not for the App (2026-12-02)' }),
       surface('ide', 'IDE', 'editor', 'docs', { detect: { app: 'Antigravity IDE.app' }, ref: 'antigravity.google/docs/mcp' }),
       surface('terminal', 'Terminal (agy)', 'terminal', 'docs', { detect: { cli: 'agy' }, ref: 'antigravity.google/docs/skills' }),
     ],
     outOfReach: [],
     pickAliases: ['antigravity', 'agy', 'antigravity ide', 'antigravity cli', 'google', 'terminal'],
-    oneSetup: 'The Antigravity app, the IDE and the agy command read the same settings (~/.gemini/config).',
+    oneSetup: 'The Antigravity IDE and the agy command read the same settings (~/.gemini/config). Google does not say which file the Antigravity app reads (not confirmed).',
   }),
   cursor: fz({
     useCases: ['project', 'knowledge'],
@@ -1506,7 +1508,9 @@ const SURFACES = Object.freeze({
     ],
     outOfReach: ['The Copilot cloud agent runs on GitHub’s servers and cannot reach The Curator on this computer.'],
     pickAliases: ['copilot', 'github copilot', 'copilot cli', 'github', 'vs code', 'vscode', 'terminal'],
-    oneSetup: 'The copilot command and Copilot in VS Code read the same settings file (~/.copilot/mcp-config.json).',
+    // Fix round B (audit minor 7): VS Code's page says the servers are shared
+    // with Copilot CLI but does not name ~/.copilot/mcp-config.json.
+    oneSetup: 'The copilot command reads ~/.copilot/mcp-config.json. GitHub says Copilot in VS Code shares those servers, but does not name the file (not confirmed).',
   }),
   cline: fz({
     useCases: ['project', 'knowledge'],
@@ -1525,7 +1529,9 @@ const SURFACES = Object.freeze({
     useCases: ['project', 'knowledge'],
     surfaces: [
       surface('terminal', 'Terminal', 'terminal', 'docs', { detect: { cli: 'opencode' }, ref: 'opencode.ai/docs' }),
-      surface('desktop', 'Desktop app', 'desktop', 'unverified', { detect: { app: 'OpenCode.app' }, ref: 'that the desktop app reads the same file was not re-checked (2026-12-02)' }),
+      // Fix round B (audit minor 7): the app bundle's name has no stated
+      // source, so it carries no detect signal (as Codex's ChatGPT app).
+      surface('desktop', 'Desktop app', 'desktop', 'unverified', { ref: 'that the desktop app reads the same file was not re-checked; its bundle name is not stated (2026-12-02)' }),
       surface('ide', 'IDE extension', 'extension', 'unverified', { ref: 'not re-checked (2026-12-02)' }),
     ],
     outOfReach: [],

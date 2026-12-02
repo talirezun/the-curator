@@ -100,7 +100,9 @@ export function matchesPick(e, query) {
 export function runsInWords(surfaces, o = {}) {
   const pro = o.pro === true;
   const list = (Array.isArray(surfaces) ? surfaces : []).filter((s) => s && str(s.label));
-  const shown = pro ? list : list.filter((s) => s.verified === true);
+  // Simple admits a place only when a vendor document, source or repo states
+  // it — never one merely `observed` on a machine (audit minor 7, D10).
+  const shown = pro ? list : list.filter((s) => s.verified === true && s.source !== 'observed');
   if (!shown.length) return '';
   return 'Runs in ' + shown.map((s) => {
     if (!pro) return s.label;

@@ -1852,6 +1852,7 @@ export function collectProjectSetup(o) {
     if (o.repo.exists === false) {
       toFix.push(item({ ...at, kind: 'repo-missing',
         text: `${repoDisplay} isn’t on ${thisMachineText()}.`,
+        simpleText: `This project’s folder isn’t on ${thisMachineText()}. It was set to ${path.basename(String(o.repo.path || '').replace(/[\\/]+$/, '')) || 'a folder'}, which isn’t there.`,
         detail: 'Clone the project’s git repository here, then choose the folder.',
       }, [FIX.changeRepo('Choose the folder')]));
     }
@@ -1860,6 +1861,10 @@ export function collectProjectSetup(o) {
       const create = `printf '%s\\n' ${shq(line)} > .curator-project`;
       const createPush = `${create} && ${commitPushCommand('.curator-project', 'Add The Curator project marker')}`;
       const gitRepo = mk.git?.repo !== false;
+      // Fix round B (gate #2): a needs-you row's title is never a file path —
+      // the Simple twin names the folder by its last name only.
+      const base = path.basename(String(repoPath).replace(/[\\/]+$/, '')) || 'this folder';
+      const msg = (kind, extra = {}) => FIX.message(markerFixMessage(kind, { line, gitRepo, ...extra }));
       if (!mk.present) {
         let detail;
         let fixes;
@@ -1881,26 +1886,33 @@ export function collectProjectSetup(o) {
         }
         toFix.push(item({ ...at, kind: 'marker-missing', otherComputerSaved,
           text: `${repoDisplay} has no .curator-project, so agents and hooks can’t tell which project this folder is.`,
-          simpleText: `${repoDisplay} has no project name file (.curator-project), so agents can’t tell which project this folder is.`,
+          simpleText: `This folder isn’t marked as this project yet. Agents opened in ${base} can’t tell which project it is.`,
+          simpleDetail: `Your agent harness can add the one-line project file${gitRepo ? ', commit it and push it' : ''}: copy the message and paste it there.`,
           detail,
-        }, fixes));
+        }, [...fixes, msg('marker-missing', { pull: !!(gitRepo && otherComputerSaved) })]));
       } else if (!mk.namesThis) {
         const said = mk.line || '(nothing)';
         const rewrite = gitRepo ? `${create} && ${commitPushCommand('.curator-project', 'Point .curator-project at this project')}` : create;
         toFix.push(item({ ...at, kind: 'marker-wrong',
           text: `${repoDisplay}/.curator-project says ${said}, so every agent here opens ${said}.`,
+          simpleText: `This folder is marked as another project (${said}). Every agent opened in ${base} works on ${said}.`,
+          simpleDetail: `Your agent harness can change the project file to ${line}${gitRepo ? ', commit it and push it' : ''}: copy the message and paste it there.`,
           detail: `Change it to ${line}${gitRepo ? ', then commit and push' : ''}.`,
-        }, [FIX.command(rewrite, gitRepo ? 'Copy the command that rewrites, commits and pushes it' : 'Copy the command that rewrites it', repoPath, h), FIX.copyMarker()]));
+        }, [FIX.command(rewrite, gitRepo ? 'Copy the command that rewrites, commits and pushes it' : 'Copy the command that rewrites it', repoPath, h), FIX.copyMarker(), msg('marker-wrong', { said })]));
       } else if (mk.git?.repo && (mk.git.tracked === false || mk.git.uncommitted === true)) {
         toFix.push(item({ ...at, kind: 'marker-uncommitted',
           text: `${repoDisplay}/.curator-project isn’t committed to the project’s git repository.`,
+          simpleText: 'This folder’s project mark isn’t saved to the project yet.',
+          simpleDetail: 'Your other computers get it only after it is committed and pushed here, then pulled there. Your agent harness can do it: copy the message and paste it there.',
           detail: 'Your other computers get it only after you commit and push it here, then pull there.',
-        }, [FIX.command(commitPushCommand('.curator-project', 'Add The Curator project marker'), 'Copy the git command that commits and pushes it', repoPath, h)]));
+        }, [FIX.command(commitPushCommand('.curator-project', 'Add The Curator project marker'), 'Copy the git command that commits and pushes it', repoPath, h), msg('marker-uncommitted')]));
       } else if (mk.git?.repo && mk.git.unpushed === true) {
         toFix.push(item({ ...at, kind: 'marker-unpushed',
           text: `${repoDisplay}/.curator-project is committed but not pushed.`,
+          simpleText: 'This folder’s project mark is saved here but not sent to the project’s other copies yet.',
+          simpleDetail: 'Your other computers get it only after it is pushed here, then pulled there. Your agent harness can push it: copy the message and paste it there.',
           detail: 'Your other computers get it only after you push it here, then pull there.',
-        }, [FIX.command('git push', 'Copy git push', repoPath, h)]));
+        }, [FIX.command('git push', 'Copy git push', repoPath, h), msg('marker-unpushed')]));
       }
     }
   }
@@ -1996,7 +2008,40 @@ export const FIX = Object.freeze({
   // v4.6.0 (P5-D3): Settings › MCP bridge is Settings › Agents.
   settings: () => ({ kind: 'settings', label: 'Open Settings › Agents' }),
   recheck: () => ({ kind: 'recheck', label: 'Check again' }),
+  // Fix round B (gate #2): the fix for a project-file problem is a MESSAGE
+  // the owner pastes into their agent harness, which makes the change and
+  // saves it to the project — never a shell or git command for the user, and
+  // never a write by the app (D6). Views prefer it over a command.
+  message: (message) => ({ kind: 'copy-message', message, label: 'Copy a message for your agent harness' }),
 });
+
+/**
+ * The message for a project-marker problem (fix round B, gate #2): plain
+ * steps an agent harness can follow in the project's folder. `o` =
+ * {line, said?, gitRepo, pull?}. Pure.
+ */
+export function markerFixMessage(kind, o = {}) {
+  const line = String(o.line || '');
+  const steps = [];
+  const save = (msg) => o.gitRepo ? 'Save the change to the project: commit .curator-project with the message “' + msg + '” and push it.' : '';
+  if (kind === 'marker-missing') {
+    if (o.pull) steps.push('Pull the latest changes first. If .curator-project is then there and holds the one line ' + line + ', stop: nothing else is needed.');
+    steps.push('At the root of this project’s folder, create a file named .curator-project that holds exactly one line: ' + line);
+    steps.push(save('Add The Curator project marker'));
+  } else if (kind === 'marker-wrong') {
+    steps.push('At the root of this project’s folder, the file .curator-project says ' + (o.said || 'something else') + '. Replace its one line with: ' + line);
+    steps.push(save('Point .curator-project at this project'));
+  } else if (kind === 'marker-uncommitted') {
+    steps.push('Commit the file .curator-project at the root of this project’s folder, with the message “Add The Curator project marker”, and push it. Commit only that file.');
+  } else if (kind === 'marker-unpushed') {
+    steps.push('Push the commit that adds .curator-project, so the project’s other computers get it.');
+  }
+  steps.push('Change nothing else.');
+  const intro = kind === 'marker-uncommitted' || kind === 'marker-unpushed'
+    ? 'Please save The Curator’s project file to this project.'
+    : 'Please mark this folder as The Curator project ' + line + '.';
+  return intro + '\n\n' + steps.filter(Boolean).map((s, i) => (i + 1) + '. ' + s).join('\n') + '\n';
+}
 
 /**
  * A to-fix item: `fixes` in button order, and `fix` = the first (a v3.78.0 view reads that).

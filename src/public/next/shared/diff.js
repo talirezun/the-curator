@@ -112,12 +112,14 @@ export function wordDiff(o) {
   const totals = diffTotals(opts.diff, opts.show);
   const hidden = (totals.yours - pick.yours.length) + (totals.changed - pick.changed.length) + (totals.current - pick.current.length);
   if (!shown.length && !(hidden > 0)) return '';
+  // Fix round B (gate #3): markdown's code ticks are not shown (“`get_working_state`” → “get_working_state”).
+  const tick = (s) => escapeHtml(String(s == null ? '' : s).replace(/\\?`/g, ''));
   const line = (x) => '<div class="kit-diff-l is-' + x.who + (x.negation ? ' is-negation' : '') + '"><span class="kit-diff-who">' + DIFF_WORDS[x.who] + '</span>'
     + '<span class="kit-diff-text">' + (x.who === 'changed'
-      ? '“' + escapeHtml(x.from) + '” → “' + escapeHtml(x.to) + '”'
-      : '“' + escapeHtml(x.text) + '”'
+      ? '“' + tick(x.from) + '” → “' + tick(x.to) + '”'
+      : '“' + tick(x.text) + '”'
         + (x.negation ? '<span class="kit-diff-after">' + escapeHtml(NEGATION_NOTE) + '</span>' : '')
-        + (x.after ? '<span class="kit-diff-after">after “…' + escapeHtml(x.after) + '”</span>' : ''))
+        + (x.after ? '<span class="kit-diff-after">after “…' + tick(x.after) + '”</span>' : ''))
     + '</span></div>';
   return '<div class="kit-diff" data-part="diff"' + (str(opts.label) ? ' aria-label="' + escapeHtml(opts.label) + '"' : '') + '>'
     + shown.map(line).join('')

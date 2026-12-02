@@ -236,7 +236,8 @@ section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; 
     f.edited = true; f.diff = { added: [{ text: 'MY OWN WORDS', after: 'save' }], missing: [], changed: [], addedRuns: 1 };
     const sH = P.harnessDrawerBody(M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro: false }));
     const pH = P.harnessDrawerBody(M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro: true }));
-    ok(/Your edits/.test(text(sH)) && /MY OWN WORDS/.test(sH), 'the harness drawer: an edited block shows "Your edits" with the owner’s words');
+    // Fix round B (gate #3): Simple says it line by line; the owner's words are listed in Pro.
+    ok(/Your edits/.test(text(sH)) && /your 1 line stays/i.test(text(sH)) && !/MY OWN WORDS/.test(sH) && /MY OWN WORDS/.test(pH), 'the harness drawer: an edited block shows "Your edits" — a line summary in Simple, the owner’s words in Pro');
     ok(!/<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b|<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-/.test(sH) && /<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-|<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b/.test(pH), '…folded in Simple, open in Pro');
   }
   const msg = M.updateInstructionsMessage('AGENTS.md', 'INSTRUCTIONS-TEXT');
@@ -455,6 +456,133 @@ section('§11 the integration fixes (orchestrator screen comparison, 2026-12-02)
   ok(kick({ kicker: 'chat app', brain: 'you' }) === 'Your brain · chat app', 'Your brain: “Your brain · chat app”');
   ok(kick({ kicker: 'Team’s brain · invite', brain: 'team' }) === 'Team’s brain · invite', 'a kicker that already names its brain is left as written');
   ok(kick({ kicker: 'project' }) === 'project', 'no brain, no prefix');
+}
+
+section('§12 fix round B — gate #2: a needs-you row is said in user words, its fix is a message, a press once per view');
+{
+  const SC = await import('../src/brain/setup-check.js');
+  const base = payloads.find(([n]) => n === 'marker-missing')[1];
+  // A marker-missing item in the server's CURRENT shape (both words, the
+  // commands for Pro's steps, and the message the views lead with).
+  const repoDisplay = '/var/folders/r0/5wxrfabc/T/lecture-repo';
+  const item = {
+    kind: 'marker-missing',
+    text: repoDisplay + ' has no .curator-project, so agents and hooks can’t tell which project this folder is.',
+    simpleText: 'This folder isn’t marked as this project yet. Agents opened in lecture-repo can’t tell which project it is.',
+    detail: 'Create it, then commit and push.',
+    simpleDetail: 'Your agent harness can add the one-line project file, commit it and push it: copy the message and paste it there.',
+    fixes: [SC.FIX.command("printf '%s\\n' d/p > .curator-project && git push", 'Copy the command that creates, commits and pushes it', repoDisplay, ''),
+      SC.FIX.copyMarker(), SC.FIX.message(SC.markerFixMessage('marker-missing', { line: 'd/p', gitRepo: true }))],
+  };
+  for (const pro of [false, true]) {
+    const d = JSON.parse(JSON.stringify(base));
+    d.toFix = [item];
+    const n = M.toFixNotices(d, pro)[0];
+    ok(!M.hasPath(n.title) && /^This folder isn’t marked as this project yet\.$/.test(n.title), (pro ? 'Pro' : 'Simple') + ': the row\'s TITLE is user words, never a path', n.title);
+    ok(n.actions[0] && n.actions[0].label === 'Copy a message for your agent harness' && n.actions[0].attrs['data-setup-act'] === 'copy-message', (pro ? 'Pro' : 'Simple') + ': its one fix is Copy a message for your agent harness', JSON.stringify(n.actions[0]));
+    ok(!n.actions.some((a) => a.attrs && a.attrs['data-setup-act'] === 'copy-command'), (pro ? 'Pro' : 'Simple') + ': no shell or git command is offered on the row');
+    const it = M.needsItems(d, { pro, machineWord: 'Mac' }).find((x) => x.fix && x.fix.attrs['data-setup-act'] === 'copy-message');
+    ok(it && !M.hasPath(it.reason), (pro ? 'Pro' : 'Simple') + ': the needs-you item leads with the message and a plain reason', it && it.reason);
+    if (pro) ok(n.line.includes(repoDisplay), 'Pro: the technical sentence (with its folder) is still said, in the line — nothing hidden', n.line);
+  }
+  const msg = SC.markerFixMessage('marker-missing', { line: 'd/p', gitRepo: true });
+  ok(/create a file named \.curator-project/.test(msg) && /commit/.test(msg) && /push/.test(msg) && /Change nothing else/.test(msg), 'the message asks the harness to create the file, commit and push — and nothing else', msg);
+  ok(!/commit|push/.test(SC.markerFixMessage('marker-missing', { line: 'd/p', gitRepo: false }).replace(/Change nothing else\./, '')), 'outside a git repository the message only creates the file');
+  ok(M.shortenPaths('CLAUDE.md is not in ~/code/exhibit-site.') === 'CLAUDE.md is not in exhibit-site.' && M.shortenPaths('/var/folders/r0/T/lecture-repo has no file') === 'lecture-repo has no file'
+    && M.shortenPaths('see https://x.org/a/b') === 'see https://x.org/a/b', 'shortenPaths: a folder by its last name; a URL untouched');
+  for (const [name, d] of payloads) for (const pro of [false, true]) {
+    const bad = M.needsItems(d, { pro, machineWord: 'Mac' }).filter((x) => M.hasPath(x.reason));
+    ok(!bad.length, name + (pro ? ' (Pro)' : '') + ': no needs-you title names a path', bad.map((x) => x.reason));
+  }
+  ok(M.hasPath('/var/folders/x/y has no file') && M.hasPath('~/code/x is gone') && M.hasPath('repo/.curator-project says') && !M.hasPath('This folder is marked as another project (projects/ott).'), 'CONTROL: hasPath reads a path, not a domain/project line');
+  // Page j: Copy the instructions once — the rail owns it; the row keeps its reason.
+  const railAct = { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } };
+  const needs = [
+    { id: 'fix:0', reason: 'Claude Code doesn’t know this project', detail: 'CLAUDE.md is not in the folder yet', fix: { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }, tool: 'claude-code', tools: ['claude-code'] },
+    { id: 'fix:1', reason: 'This folder isn’t marked as this project yet.', fix: { label: 'Copy a message for your agent harness', attrs: { 'data-setup-act': 'copy-message', 'data-message': msg } }, tool: null, tools: [] },
+  ];
+  const j = P.nowPanel({ hasSave: false, rail: { steps: [{ label: 'Knows this project', state: 'needs-you' }], actions: [railAct] }, needs });
+  ok((j.match(/data-setup-act="copy-block"/g) || []).length === 1, 'page j: Copy the instructions appears ONCE (the rail\'s), never again on a row', (j.match(/data-setup-act="copy-block"/g) || []).length);
+  ok(text(j).includes('Claude Code doesn’t know this project') && /data-prj-act="harness-open"/.test(j), '…and the row keeps its reason, opening its harness\'s steps instead (never-hide)');
+  ok(!/\/var\/folders/.test(text(j)), 'page j: no temp path anywhere on the panel');
+  const two = JSON.parse(JSON.stringify(base));
+  const its = M.needsItems(two, { machineWord: 'Mac' });
+  const keys = its.map((x) => P.fixKey(x.fix)).filter(Boolean);
+  ok(keys.length === new Set(keys).size, 'Next session: no two rows share one press', keys);
+  const dup = JSON.parse(JSON.stringify(base));
+  const tids = (dup.tools || []).map((t) => t.id).slice(0, 2);
+  dup.toFix = tids.map((id) => ({ kind: 'block-missing', tool: id, text: id + ' has no instructions.', fixes: [SC.FIX.copyBlock('AGENTS.md')] }));
+  const dItems = M.needsItems(dup, { machineWord: 'Mac' });
+  const copies = dItems.filter((x) => x.fix && x.fix.attrs['data-setup-act'] === 'copy-block');
+  ok(tids.length === 2 && copies.length === 1 && dItems.filter((x) => x.fix && x.fix.attrs['data-prj-act'] === 'harness-open').length >= 1,
+    'two harnesses that both need the instructions: ONE Copy the instructions, the other row opens its steps', dItems.map((x) => x.fix.label));
+}
+
+section('§13 fix round B — gate #4: the wrong-place row offers Copy the fix message, never Copy the instructions');
+{
+  const here = payloads.find(([n]) => n === 'saved-here-other-name')[1];
+  for (const pro of [false, true]) {
+    const its = M.needsItems(here, { pro, machineWord: 'Mac' });
+    const wp = its.find((x) => /wrong place|another name|went under/i.test(x.reason + ' ' + (x.detail || '')) || (x.fix && x.fix.attrs['data-setup-act'] === 'copy-fix-message'));
+    ok(wp && wp.fix.label === 'Copy the fix message' && wp.fix.attrs['data-setup-act'] === 'copy-fix-message' && wp.fix.attrs['data-tool'], (pro ? 'Pro' : 'Simple') + ': this computer\'s save under another name → Copy the fix message', JSON.stringify(its.map((x) => [x.reason, x.fix.label])));
+    ok(!its.some((x) => x === wp ? false : x.tool === wp.tool && x.fix.label === 'Copy the instructions'), (pro ? 'Pro' : 'Simple') + ': …and that harness has no Copy the instructions row for it');
+    const t = (here.tools || []).find((x) => x.id === wp.fix.attrs['data-tool']);
+    const card = M.agentChecklist(t, here, { machineWord: 'Mac', simple: !pro });
+    const save = card.items.find((x) => x.key === 'save');
+    ok(!save.action || save.action.label === 'Copy the fix message', (pro ? 'Pro' : 'Simple') + ': the checklist\'s save line says the same fix', save.action && save.action.label);
+  }
+  const instr = 'This repository\'s working state lives in The Curator (project `projects/curator`).';
+  const msg = M.wrongPlaceMessage({ id: 'antigravity', label: 'Antigravity', scope: 'main', file: 'AGENTS.md', current: false, instructions: instr });
+  ok(/scope "antigravity"/.test(msg) && /under “main”/.test(msg) && /never "main"/.test(msg) && msg.endsWith(instr + '\n') && /Update The Curator instructions in AGENTS\.md/.test(msg) && /Save once now under "antigravity"/.test(msg),
+    'the message tells the harness its own name, to update old instructions, and to save once — composed from the same instructions', msg);
+  ok(!/Update The Curator instructions in/.test(M.wrongPlaceMessage({ id: 'antigravity', scope: 'main', file: 'AGENTS.md', current: true, instructions: instr })), 'with current instructions, no update step');
+  const els = payloads.find(([n]) => n === 'saved-elsewhere-other-name')[1];
+  const elsF = (els.toFix || []).find((f) => f.kind === 'wrong-scope');
+  ok(elsF && M.wrongPlaceAction(elsF, (els.tools || []).find((x) => x.id === elsF.tool)) === null, 'another computer\'s save under another name is that computer\'s matter: no fix message here');
+  const mv = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
+  ok(/act === 'copy-fix-message'/.test(mv) && /wrongPlaceMessage\(/.test(mv) && /composeAgentInstructionsFull\(/.test(mv.slice(mv.indexOf("act === 'copy-fix-message'"), mv.indexOf("act === 'copy-fix-message'") + 800)), 'the press is handled, and composes from the same instructions as Copy the instructions');
+}
+
+section('§14 fix round B — gate #6: no raw "BODY" label in the note card; a line that repeats the title is not drawn');
+{
+  ok(P.noteCardLine('BODY Gallery map checked against the floor plan', 'Gallery map checked against the floor plan') === '', 'the gate\'s case: "BODY ‹title›" draws no line');
+  ok(P.noteCardLine('Body: the API is wired; tests next', 'Checkout flow') === 'the API is wired; tests next', 'a "Body:" label is stripped, the rest is kept');
+  ok(P.noteCardLine('Checkout flow.', 'Checkout flow') === '', 'a line that only repeats the title is not drawn');
+  ok(P.noteCardLine('Somebody checked the floor plan', 'X') === 'Somebody checked the floor plan' && P.noteCardLine('Note that the API is wired', 'X') === 'Note that the API is wired' && P.noteCardLine('Body of work is done', 'X') === 'Body of work is done', 'CONTROL: ordinary words that start like a label are kept');
+  const c = M.noteCardModel('## Where things stand\n\nBODY Gallery map checked against the floor plan\n');
+  ok(!/^BODY/i.test(c.line), 'noteCardModel never leads with the label', c.line);
+  const html = P.nowPanel({ hasSave: true, needs: [], primary: 'continue', note: { by: 'Antigravity · this Mac · 1 min ago', mono: 'AG', title: 'Gallery map checked against the floor plan', line: 'BODY Gallery map checked against the floor plan', counts: [] }, picks: [] });
+  const tx = text(html);
+  ok(!/\bBODY\b/.test(tx) && tx.split('Gallery map checked against the floor plan').length === 2, 'the card says the title ONCE and never "BODY"', tx.slice(0, 300));
+}
+
+section('§15 fix round B — gate #3: What changed is a LINE summary in Simple; the header counts states truthfully');
+{
+  const oldDiff = { added: [{ text: 'call `get_working_state` first', after: 'with `save_working_state`' }, { text: 'scope "main"', after: 'y' }, { text: 'My own rule about tests', after: 'z' }, { text: 'domain early-computing', after: 'w' }],
+    changed: [{ from: 'save', to: '**save**' }], missing: [{ text: 'get_project_context', after: 'q' }], addedRuns: 4, changedWords: 1, missingRuns: 1 };
+  const sum = P.diffSummary(oldDiff, { old: true, domain: 'early-computing' });
+  ok(sum === '3 old Curator lines to replace · 1 new line comes in · your 1 line stays · the domain you added is kept', 'the line summary for an old block', sum);
+  ok(P.diffSummary({ added: [{ text: 'mine' }, { text: 'mine too' }], addedRuns: 2 }) === 'The Curator’s part is current · your 2 lines stay', 'the line summary for a current block with edits', P.diffSummary({ added: [{ text: 'mine' }, { text: 'mine too' }], addedRuns: 2 }));
+  const files = [
+    { name: 'AGENTS.md', kind: 'needs-you', word: 'old', readers: ['Codex'], diff: oldDiff, present: true },
+    { name: 'CLAUDE.md', kind: 'needs-you', word: 'missing', readers: ['Claude Code'], diff: null, present: false },
+  ];
+  for (const pro of [false, true]) {
+    const html = P.instructionsDrawerBody({ pro, files, old: { name: 'AGENTS.md' }, folder: { display: '~/code/x' }, domain: 'early-computing' });
+    const tx = text(html);
+    ok(tx.includes('3 old Curator lines to replace'), (pro ? 'Pro' : 'Simple') + ': What changed says the line summary', tx.slice(0, 300));
+    ok(!/`/.test(tx), (pro ? 'Pro' : 'Simple') + ': no backtick ever shows', (tx.match(/.{20}`.{20}/) || [''])[0]);
+    if (!pro) ok(!/old Curator words|in your file|kit-diff-l/.test(html), 'Simple: no word-level runs (no "old Curator words" / "in your file" rows)');
+    else ok(/kit-diff-l/.test(html) && /get_working_state/.test(tx), 'Pro: the word-level runs are listed under the summary');
+  }
+  const longF = '/var/folders/r0/5wx/T/curator-e2e/exhibit-repo';
+  const sF = text(P.instructionsDrawerBody({ pro: false, files, old: { name: 'AGENTS.md' }, folder: { display: longF } }));
+  const pF = text(P.instructionsDrawerBody({ pro: true, files, old: { name: 'AGENTS.md' }, folder: { display: longF } }));
+  ok(!sF.includes(longF) && sF.includes('exhibit-repo') && pF.includes(longF), 'Simple names the project folder by its last name; Pro keeps the full path');
+  ok(M.instructionsCountLine(files) === '1 old · 1 missing', 'the header: "1 old · 1 missing", never "0 of 2 current"', M.instructionsCountLine(files));
+  ok(M.instructionsCountLine([{ kind: 'ready', word: 'current' }, { kind: 'ready', word: 'current + your edits' }]) === '2 current', '…and "2 current" when both are', M.instructionsCountLine([{ kind: 'ready' }, { kind: 'ready' }]));
+  const mv = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
+  ok(/line: repo \? instructionsCountLine\(files\)/.test(mv) && !/' of ' \+ fmtCount\(files\.length\) \+ ' current'/.test(mv), 'the instructions drawer’s line is instructionsCountLine');
 }
 
 console.log('\n' + '─'.repeat(60));

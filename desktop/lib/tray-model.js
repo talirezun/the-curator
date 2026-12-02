@@ -1182,7 +1182,8 @@ export const PROJECT_MIN_CHARS = 10;
 // for `formatAge` — a copy that drifts goes red.
 const HARNESS_PRODUCTS = [
   { id: 'claude-code', label: 'Claude Code', aliases: ['claude-code', 'claudecode'] },
-  { id: 'claude-desktop', label: 'Claude app (chat)', aliases: ['claude-desktop', 'claude-ai', 'claude-app'] },
+  // Audit M4 (fix round B): "Claude app" hosts two products; its variant decides (HARNESS_APP_VARIANTS).
+  { id: 'claude-desktop', label: 'Claude app (chat)', aliases: ['claude-desktop', 'claude-ai'] },
   { id: 'codex', label: 'Codex', aliases: ['codex', 'codex-cli', 'openai-codex', 'openai-codex-cli', 'codex-mcp-client', 'codex-app', 'chatgpt-codex'] },
   { id: 'gemini-cli', label: 'Gemini CLI', aliases: ['gemini-cli', 'gemini-cli-mcp-client'] },
   { id: 'cursor', label: 'Cursor', aliases: ['cursor', 'cursor-vscode'] },
@@ -1197,6 +1198,7 @@ const HARNESS_PRODUCTS = [
   { id: 'aider', label: 'Aider', aliases: ['aider'] },
   { id: 'antigravity', label: 'Antigravity', aliases: ['antigravity', 'google-antigravity'] },
 ];
+const HARNESS_APP_VARIANTS = new Map([['claude-app', new Map([['chat', 'claude-desktop'], ['code-tab', 'claude-code'], ['code', 'claude-code']])]]);
 const HARNESS_BY_ALIAS = new Map();
 for (const p of HARNESS_PRODUCTS) for (const a of p.aliases) if (!HARNESS_BY_ALIAS.has(a)) HARNESS_BY_ALIAS.set(a, p);
 
@@ -1229,7 +1231,13 @@ export function normaliseHarness(raw) {
     base = m[1].trim();
     variant = m[2].trim() || null;
   }
-  const known = HARNESS_BY_ALIAS.get(harnessLookupKey(base));
+  const shared = HARNESS_APP_VARIANTS.get(harnessLookupKey(base));
+  if (shared) {
+    const pid = variant ? shared.get(harnessLookupKey(variant)) : null;
+    const prod = pid ? HARNESS_PRODUCTS.find((p) => p.id === pid) : null;
+    if (prod) return { id: prod.id, label: prod.label, variant, raw: trimmed };
+  }
+  const known = shared ? null : HARNESS_BY_ALIAS.get(harnessLookupKey(base));
   if (known) return { id: known.id, label: known.label, variant, raw: trimmed };
   const label = base.replace(/\s+/g, ' ');
   return { id: label.toLowerCase(), label, variant, raw: trimmed };

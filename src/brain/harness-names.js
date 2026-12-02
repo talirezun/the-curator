@@ -50,9 +50,11 @@ const PRODUCTS = [
   { id: 'claude-code', label: 'Claude Code', aliases: ['claude-code', 'claudecode'] },
   // A DIFFERENT PRODUCT. See rule 1 — and mcp-clients.js, which maps the
   // desktop app's own client name `claude-ai` here, never to claude-code.
-  // v4.11 (owner D7): the label is "Claude app (chat)"; `claude-app` is its
-  // lookup key (the trailing "(chat)" is a variant), the old name stays one.
-  { id: 'claude-desktop', label: 'Claude app (chat)', aliases: ['claude-desktop', 'claude-ai', 'claude-app'] },
+  // v4.11 (owner D7): the label is "Claude app (chat)". `claude-app` is NOT
+  // an alias here: the Claude app hosts TWO products (its chat, and its Code
+  // tab, which is Claude Code), so the bare name is ambiguous and the variant
+  // decides — see APP_VARIANTS below (audit M4, 2026-12-02).
+  { id: 'claude-desktop', label: 'Claude app (chat)', aliases: ['claude-desktop', 'claude-ai'] },
   { id: 'codex', label: 'Codex', aliases: ['codex', 'codex-cli', 'openai-codex', 'openai-codex-cli', 'codex-mcp-client', 'codex-app', 'chatgpt-codex'] },
   { id: 'gemini-cli', label: 'Gemini CLI', aliases: ['gemini-cli', 'gemini-cli-mcp-client'] },
   { id: 'cursor', label: 'Cursor', aliases: ['cursor', 'cursor-vscode'] },
@@ -70,6 +72,23 @@ const PRODUCTS = [
   // record spelled it `Antigravity`.
   { id: 'antigravity', label: 'Antigravity', aliases: ['antigravity', 'google-antigravity'] },
 ];
+
+/**
+ * A name shared by an app that hosts more than one product: the trailing
+ * parenthetical (the variant) decides which product, and a variant not listed
+ * here — or no variant at all — passes the name through as UNKNOWN (rule 2),
+ * never to either product (rule 1). Keys are lookup keys (see `lookupKey`).
+ * `Claude app (Code tab)` is the exact surface label harness-adapters.js
+ * prints for Claude Code's Code tab, so an agent naming itself by what the
+ * screen says lands on claude-code, never on the chat product.
+ */
+const APP_VARIANTS = new Map([
+  ['claude-app', new Map([
+    ['chat', 'claude-desktop'],
+    ['code-tab', 'claude-code'],
+    ['code', 'claude-code'],
+  ])],
+]);
 
 /** alias key → product row. Built once. */
 const BY_ALIAS = new Map();
@@ -116,7 +135,13 @@ export function normaliseHarness(raw) {
     base = m[1].trim();
     variant = m[2].trim() || null;
   }
-  const known = BY_ALIAS.get(lookupKey(base));
+  const shared = APP_VARIANTS.get(lookupKey(base));
+  if (shared) {
+    const pid = variant ? shared.get(lookupKey(variant)) : null;
+    const prod = pid ? PRODUCTS.find((p) => p.id === pid) : null;
+    if (prod) return { id: prod.id, label: prod.label, variant, raw: trimmed };
+  }
+  const known = shared ? null : BY_ALIAS.get(lookupKey(base));
   if (known) return { id: known.id, label: known.label, variant, raw: trimmed };
   // UNKNOWN: passed through. Case and whitespace folded for the id, nothing
   // else; the label is the agent's own spelling.

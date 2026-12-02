@@ -406,7 +406,7 @@ import {
   connectChecklist, documentsMeta, briefMeta, kitBudgetFigure, historyRows, filterHistory, connectionsSummary, connectionNotice,
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
   relayModel, harnessListRows, needsItems, noteSections,
-  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, plainSteps,
+  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, plainSteps,
 } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -4822,15 +4822,14 @@ function instructionsDrawer() {
   if (!files.length) return null;
   const pro = isPro();
   const old = files.find((f) => f.kind === 'needs-you') || null;
-  const ok = files.filter((f) => f.kind === 'ready').length;
   const repo = data.repo && data.repo.exists !== false && (data.repo.display || data.repo.path) ? { display: data.repo.display || data.repo.path } : null;
   const there = files.filter((f) => f.present).map((f) => f.name);
   return drawerContent({
     kicker: 'instructions', brain: 'agents', title: 'This project’s instructions',
     infoHtml: kitInfoTip({ id: 'prj-dr-instr-info', key: 'projects.harness' }),
     marker: old ? { kind: 'needs-you', word: old.word === 'old' ? 'Instructions old' : 'No instructions' } : repo ? { kind: 'ready', word: 'Up to date' } : { kind: 'needs-you', word: 'Folder not set' },
-    line: repo ? fmtCount(ok) + ' of ' + fmtCount(files.length) + ' current' : 'The project’s folder is not set on this ' + thisMachine(),
-    body: instructionsDrawerBody({ pro, files, old: old ? { name: old.name } : null, folder: repo }),
+    line: repo ? instructionsCountLine(files) : 'The project’s folder is not set on this ' + thisMachine(),
+    body: instructionsDrawerBody({ pro, files, old: old ? { name: old.name } : null, folder: repo, domain: state.activeDomain }),
     footer: { end: repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : [] },
     returnFocusTo: 'prj-agents-instructions',
   });
@@ -11477,6 +11476,23 @@ function bindSetup(root, token) {
       if (act === 'copy-block') { copyAgentInstructions(token); return; }
       // v4.6.0 (owner P-2): the reader's "What to do next" for a harness that
       // has not saved from this computer — a first task that ends in a save.
+      // Fix round B (gate #2/#4): a composed fix message for the agent harness
+      // (setup-check.js FIX.message, projects/model.js fixSpec) — the harness
+      // makes the change; the app writes nothing (D6).
+      if (act === 'copy-message') {
+        await setupCopy(el.dataset.message || '', 'Message copied', 'Paste it into your agent harness in this project’s folder. It makes the change and saves it.');
+        return;
+      }
+      // Fix round B (gate #4): the wrong-place fix, composed from the SAME
+      // instructions Copy the instructions copies (P7-14).
+      if (act === 'copy-fix-message') {
+        const su = state.setup;
+        const domainNeeded = !!(su && su.domain === state.activeDomain && su.project === state.activeProject && su.data && su.data.domainNeeded === true);
+        const text = wrongPlaceMessage({ id: el.dataset.tool || '', label: el.dataset.label || '', scope: el.dataset.scope || '', file: el.dataset.file || '',
+          current: el.dataset.current === '1', instructions: composeAgentInstructionsFull({ domain: state.activeDomain, project: state.activeProject, domainNeeded }) });
+        await setupCopy(text, 'Fix message copied', 'Paste it into ' + (el.dataset.label || 'the agent harness') + ' in this project’s folder.');
+        return;
+      }
       if (act === 'copy-first-task') {
         await setupCopy(el.dataset.prompt || '', 'First message copied', 'Paste it into the agent in this project’s folder. It turns Ready after its first save.');
         return;
@@ -13447,7 +13463,9 @@ function wireProjects(token) {
     const act = b.getAttribute('data-prj-act');
     if (act === 'connect') { openConnectFlow(token); return; }
     if (act === 'harness-open') { showPrjDrawer({ kind: 'harness', key: b.getAttribute('data-tool') || '', back: b.id || null }, token); return; }
-    if (act === 'budget-open') { const back = b.id || null; state.tab = 'kit'; rememberTab('kit'); render(token); showPrjDrawer({ kind: 'budget', back }, token); return; }
+    // Fix round B (F5, restored live): a press from Before your next session
+    // keeps its tab, so Esc hands focus back to the pressed fix.
+    if (act === 'budget-open') { const back = b.id || null; if (!b.closest('.kit-home-needs')) { state.tab = 'kit'; rememberTab('kit'); render(token); } showPrjDrawer({ kind: 'budget', back }, token); return; }
     if (act === 'tab-kit') { state.tab = 'kit'; rememberTab('kit'); render(token); prjFocus('prj-tab-kit'); return; }
     if (act === 'connect-tool') { openConnectFlow(token, b.getAttribute('data-tool') || ''); return; }
     if (act === 'pro-on') { setPro(true); return; }

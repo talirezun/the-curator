@@ -762,6 +762,17 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     const ma = alone.toFix.find((f) => f.kind === 'marker-missing');
     ok(ma && ma.detail === 'Create it, then commit and push.' && /^printf '%s\\n' projects\/ott > \.curator-project && git add -- \.curator-project && git commit -m ".+" -- \.curator-project && git push$/.test(ma.fixes[0].command),
       'marker missing, no other computer: one command that creates, commits and pushes it', ma?.fixes?.[0]);
+    // Fix round B (gate #2): the plain twin names no path, and the fix a view
+    // leads with is a MESSAGE for the agent harness (never a command; D6).
+    const PATHY = /(^|[\s(“"'])(~?\/|[A-Za-z]:\\)[^\s]*[\/\\]|[^\s]+\/\.[a-z]/;
+    ok(ma && /^This folder isn’t marked as this project yet\./.test(ma.simpleText) && !PATHY.test(ma.simpleText) && ma.simpleText.includes(path.basename(gRepo)),
+      'gate #2: the Simple twin says "This folder isn’t marked as this project yet." and names the folder by its last name, no path', ma && ma.simpleText);
+    const mmsg = ma && ma.fixes.find((f) => f.kind === 'copy-message');
+    ok(mmsg && mmsg.label === 'Copy a message for your agent harness' && /create a file named \.curator-project/.test(mmsg.message) && mmsg.message.includes('projects/ott')
+      && /commit \.curator-project/.test(mmsg.message) && /push it/.test(mmsg.message) && !/printf|git add/.test(mmsg.message),
+      'gate #2: …and it offers a message asking the agent harness to create the file, commit and push (no shell command in it)', mmsg);
+    const mmm = mm && mm.fixes.find((f) => f.kind === 'copy-message');
+    ok(mmm && /^Please mark this folder/.test(mmm.message) && /Pull the latest changes first/.test(mmm.message), 'gate #2: another computer saved: the message asks it to pull first', mmm && mmm.message);
     // Run the offered create command's FIRST half for real: it writes the marker this project reads.
     execFileSync('/bin/sh', ['-c', ma.fixes[0].command.split(' && ')[0]], { cwd: gRepo });
     mk = await S.inspectMarker(gRepo, { domain: 'projects', project: 'ott' });

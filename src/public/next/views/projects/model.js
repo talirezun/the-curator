@@ -28,6 +28,7 @@ import { overWindowSentence } from '../../shared/bucket.js';
 import { isPro } from '../../shared/pro.js';
 // v4.11 (harness setup, D1/D10): the plain "Runs in …" line.
 import { runsInWords } from '../../shared/harness-pick.js';
+import { fixKey } from './page.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, machineNamesOf, fixListOf,
   guideStepReason, nextGuideStep, guideTally, stepKeyOfItem, firstTaskPrompt, itemTitle, routeWords,
@@ -284,13 +285,33 @@ export function toFixNotices(data, pro, o = {}) {
     // draws it): never run it through plainText, which would eat a harness
     // label such as "<my agent>" (audit minor).
     const flat = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
-    const text = flat(simple && isStr(f.simpleText) ? f.simpleText : f.text);
-    const [title, rest] = noticeTitle(text);
+    const text0 = flat(simple && isStr(f.simpleText) ? f.simpleText : f.text);
+    // Fix round B (gate #2): a row's TITLE is never a file path. When the
+    // technical first sentence names one (Pro), the title is the plain twin's
+    // first sentence and the technical sentence leads the line (nothing hidden).
+    let [title, rest] = noticeTitle(text0);
+    if (hasPath(title) && isStr(f.simpleText) && !hasPath(noticeTitle(flat(f.simpleText))[0])) {
+      title = noticeTitle(flat(f.simpleText))[0];
+      rest = text0;
+    }
+    // Still a path (the twin names one too): the folder by its last name in
+    // the title; Pro's line keeps the full sentence.
+    if (hasPath(title)) {
+      const full = title;
+      title = shortenPaths(title);
+      if (!simple && rest.indexOf(full) === -1) rest = [full, rest].filter(Boolean).join(' ');
+    }
     const detail = flat(simple && isStr(f.simpleDetail) ? f.simpleDetail : f.detail);
     const t = isStr(f.tool) ? tools.find((x) => x && x.id === f.tool) : null;
     // `fixes[]`, or v3.78.0's singular `fix` (setup-step.js fixListOf).
-    const fixes = fixListOf(f);
+    // Fix round B (gate #2): a message for the agent harness, when the server
+    // offers one, is THE fix — never a shell or git command for the owner.
+    const fixes0 = fixListOf(f);
+    const fixes = fixes0.filter((fx) => fx && fx.kind === 'copy-message').concat(fixes0.filter((fx) => !(fx && fx.kind === 'copy-message')));
     const actions = [];
+    // Fix round B (gate #4): this computer's wrong-place save → Copy the fix message.
+    const wp = wrongPlaceAction(f, t);
+    if (wp) actions.push(wp);
     // The fix buttons setup-step.js would draw for this line (its own words).
     for (const fx of fixes) {
       if (actions.length) break;
@@ -323,7 +344,20 @@ export function toFixNotices(data, pro, o = {}) {
  * Returns null only for an entry that cannot be acted on (no command, no path).
  */
 export const FIX_KINDS = Object.freeze(['copy-block', 'copy-marker', 'copy-command', 'copy-snippet', 'sync', 'settings',
-  'change-repo', 'choose-folder', 'choose-repo', 'recheck', 'reveal', 'download-skill', 'skills']);
+  'change-repo', 'choose-folder', 'choose-repo', 'recheck', 'reveal', 'download-skill', 'skills', 'copy-message']);
+
+/** A sentence that names a file path ("~/code/x", "/var/folders/…", "x/.curator-project"). */
+export function hasPath(s) {
+  return /(^|[\s(“"'])(~?\/|[A-Za-z]:\\)[^\s]*[\/\\]|[^\s]+\/\.[a-z][\w.-]*/.test(String(s || ''));
+}
+/** Every path in a sentence said by its last name ("~/code/exhibit-site" → "exhibit-site"). */
+export function shortenPaths(s) {
+  return String(s || '').replace(/(^|[\s(“"'])((?:~?\/|[A-Za-z]:\\)[^\s,;:)”"']*|[^\s,;:)”"'(“]+\/\.[A-Za-z][\w.-]*)/g, (m, pre, p) => {
+    const parts = p.replace(/[.]+$/, '').split(/[\/\\]+/).filter(Boolean);
+    const dot = p.endsWith('.') ? '.' : '';
+    return pre + (parts.length ? parts[parts.length - 1] : p) + dot;
+  });
+}
 const SKILL_HREF = /^\/api\/setup\/skills\/[a-z0-9-]+\.zip$/;
 const SKILL_NAME = /^[a-z0-9-]+$/;
 export function fixSpec(fx, t, repo, simple) {
@@ -333,7 +367,12 @@ export function fixSpec(fx, t, repo, simple) {
   const said = simple === true && isStr(fx.simpleLabel) ? fx.simpleLabel : fx.label;
   const label = (d) => (isStr(said) && !/^Open Tools on this /.test(said) ? said : d);
   switch (fx.kind) {
-    case 'copy-block': return { label: 'Copy agent instructions', attrs: { 'data-setup-act': 'copy-block' } };
+    // P7-14: one name everywhere, Copy the instructions.
+    case 'copy-block': return { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } };
+    // Fix round B (gate #2/#4): a composed message for the agent harness.
+    case 'copy-message': return isStr(fx.message)
+      ? { label: isStr(fx.label) ? fx.label : 'Copy a message for your agent harness', attrs: { 'data-setup-act': 'copy-message', 'data-message': fx.message } }
+      : null;
     case 'copy-marker': return { label: label(simple === true ? 'Copy the project line' : 'Copy marker line'), attrs: { 'data-setup-act': 'copy-marker' } };
     case 'copy-command': return isStr(fx.command)
       ? { label: label('Copy command'), attrs: { 'data-setup-act': 'copy-command', 'data-cmd': fx.command, 'data-cwd': isStr(fx.cwdDisplay) ? fx.cwdDisplay : '' } }
@@ -981,7 +1020,41 @@ export const size = (b) => (Number.isFinite(b) && b >= 0 ? fmtSize(b) : '—');
 const LEFT = ['todo', 'fix', 'wait'];
 
 /** A to-fix item → its item's action spec (the notice's own first fix). */
+/**
+ * Fix round B (gate #4) — THE WRONG-PLACE FIX: THIS computer's save under
+ * another name is fixed by a composed message to that harness (save under
+ * your own name; update the instructions if they are old), never by "Copy
+ * the instructions" alone. The glue composes the text (wrongPlaceMessage)
+ * from the same instructions Copy the instructions copies (P7-14).
+ */
+export const COPY_FIX_MESSAGE = 'Copy the fix message';
+export function wrongPlaceAction(f, t) {
+  if (!f || f.kind !== 'wrong-scope' || !t || isElsewhereItem(f)) return null;
+  const file = isStr(f.file) ? f.file : (effectiveFile(t) || '');
+  return { label: COPY_FIX_MESSAGE, attrs: { 'data-setup-act': 'copy-fix-message', 'data-tool': t.id, 'data-label': labelOf(t),
+    'data-scope': isStr(f.scope) ? f.scope : '', 'data-file': file, 'data-current': f.blockCurrent === true ? '1' : '' } };
+}
+
+/** The message itself (pure): to the harness, in plain steps, then the current instructions. */
+export function wrongPlaceMessage(o = {}) {
+  const id = isStr(o.id) ? o.id : 'your-own-name';
+  const label = isStr(o.label) ? o.label : 'the agent harness';
+  const file = isStr(o.file) ? o.file : '';
+  const steps = [
+    'Your last save for this project went under ' + (isStr(o.scope) ? '“' + o.scope + '”' : 'another name') + ', not under your own name. From now on, call save_working_state with scope "' + id + '" and harness "' + id + '" — never another tool\'s name, and never "main".',
+  ];
+  if (file && !o.current) {
+    steps.push('Update The Curator instructions in ' + file + ': replace the old Curator part (the paragraphs that begin “' + BLOCK_LEAD_WORDS + '”) with the instructions below, keep every line outside it exactly as it is, keep the block at the very top, then commit ' + file + ' with the message “Update The Curator instructions” and push it.');
+  }
+  steps.push('Save once now under "' + id + '", so The Curator can see it worked.');
+  return 'Please fix where you save your Curator notes for this project (you are ' + label + ').\n\n'
+    + steps.map((s, i) => (i + 1) + '. ' + s).join('\n') + '\n'
+    + (isStr(o.instructions) ? '\nThe current instructions:\n\n' + String(o.instructions).trim() + '\n' : '');
+}
+
 function fixActionOf(f, t, data, simple) {
+  const wp = wrongPlaceAction(f, t);
+  if (wp) return wp;
   for (const fx of fixListOf(f)) {
     const spec = fixSpec(fx, t, data && data.repo, simple);
     if (spec) return spec;
@@ -1689,8 +1762,18 @@ export function needsItems(data, o = {}) {
     saves.forEach(push);
   }
   for (const x of Array.isArray(o.extra) ? o.extra : []) if (x && isStr(x.reason) && x.fix) push(x);
+  // Fix round B (gate #2): a press appears ONCE per view. A later row whose
+  // fix is the same press as an earlier row's (two harnesses that both need
+  // Copy the instructions) opens its own harness's steps instead.
+  const seen = new Set();
+  for (const it of out) {
+    const k = fixKey(it.fix);
+    if (k && seen.has(k) && it.tool) it.fix = { label: 'Open its steps', attrs: { 'data-prj-act': 'harness-open', 'data-tool': it.tool } };
+    else if (k) seen.add(k);
+  }
   return out;
 }
+
 
 /** A needs-you item's detail without the sentences that only repeat its reason. */
 export function detailBeyond(reason, detail) {
@@ -1704,6 +1787,22 @@ export function detailBeyond(reason, detail) {
     d = after.trim();
   }
   return d;
+}
+
+/**
+ * Fix round B (gate #3) — THE INSTRUCTIONS DRAWER'S LINE, counted truthfully
+ * by state: "1 old · 1 missing", "2 current" — never "0 of 2 current" when a
+ * file is missing rather than old.
+ */
+export function instructionsCountLine(files) {
+  const order = ['current', 'old', 'missing', 'no instructions', 'another project', 'not checked'];
+  const by = new Map();
+  for (const f of Array.isArray(files) ? files : []) {
+    const w = f && f.kind === 'ready' ? 'current' : String((f && f.word) || 'not checked');
+    by.set(w, (by.get(w) || 0) + 1);
+  }
+  return [...by.entries()].sort((a, b) => (order.indexOf(a[0]) + 99 * (order.indexOf(a[0]) < 0)) - (order.indexOf(b[0]) + 99 * (order.indexOf(b[0]) < 0)))
+    .map(([w, n]) => fmtCount(n) + ' ' + w).join(' · ');
 }
 
 /** The newest note's harness, age and computer, as the sentence says them. */
@@ -2230,5 +2329,6 @@ export function noteCardModel(markdown) {
   if (nq) counts.push(fmtCount(nq) + ' open question' + (nq === 1 ? '' : 's'));
   const rest = all.filter((p) => p !== steps && p !== qs && !parts.main.includes(p) && p.heading).length;
   if (rest) counts.push(fmtCount(rest) + ' more part' + (rest === 1 ? '' : 's'));
-  return { line: plain(stand).slice(0, 240), counts, lead: parts.lead, parts: all.filter((p) => p.heading || String(p.body || '').trim()) };
+  // Gate #6: a raw field label ("BODY", "Summary:") never leads the line.
+  return { line: plain(stand).replace(/^\s*(?:BODY\s+|(?:[Bb]ody|[Ss]ummary|[Hh]eadline|[Nn]ote|[Tt]ext)\s*[:—–-]\s+)/, '').slice(0, 240), counts, lead: parts.lead, parts: all.filter((p) => p.heading || String(p.body || '').trim()) };
 }
