@@ -878,7 +878,7 @@ Since release 6.1 a project's page is headed "Your agents' brain / Projects" and
 
 | Band | What it holds |
 |---|---|
-| Header | The project's name, one sentence, e.g. "Claude Code resumes from Claude Code's note, 8 min ago, on this Mac. Antigravity won't until one step from you." (or, when no agent harness is ready here: "The newest note is Claude Code's, … No agent harness on this Mac is ready to resume from it yet: 2 need a step from you."); "resumes" means all four checks hold on this computer, **Connect an agent harness** (the main button only when nothing needs you) and ··· (Copy agent instructions, Check again) |
+| Header | The project's name, one sentence, e.g. "Claude Code resumes from Claude Code's note, 8 min ago, on this Mac. Antigravity won't until one step from you." (or, when no agent harness is ready here: "The newest note is Claude Code's, … No agent harness on this Mac is ready to resume from it yet: 2 need a step from you."); "resumes" means all four checks hold on this computer, or the only one left can't be checked (folder not set) and its own save from here in the last 7 days proves it, **Connect an agent harness** (the main button only when nothing needs you) and ··· (Copy agent instructions, Check again) |
 | At a glance | One picture for the open tab; Pro adds up to three figures on a row under it |
 | Needs you | One row per problem, the reason first, exactly one fix; the first fix is the page's main button. A fix appears once |
 | Tabs | **Now · Agent harnesses · Starting kit** |
@@ -892,7 +892,7 @@ Since release 6.1 a project's page is headed "Your agents' brain / Projects" and
 
 Before the first save the picture is three steps: connect an agent harness, tell it about the project, ask it to "save where we are".
 
-Relay rules: the next session opens the **newest** note, whichever computer it is on. A save made under another name (another harness's name, or "main") is drawn off the line with an amber mark only while it is still that harness's newest save, and never when it is the newest save of all. When journals were read only from their end, counts say "at least". Grid rules: this computer is read from its files; another computer shows only what a save from there proves (a save there: connected; under the harness's own name: knows this project and saved; skills there are always unknown; no save: "—").
+Relay rules: the next session opens the **newest** note, whichever computer it is on. A save made under another name (another harness's name, or "main") is drawn off the line with an amber mark only while it is still that harness's newest save, and never when it is the newest save of all. Older saves close together are drawn as one node marked "×5" (the text alternative names them). When journals were read only from their end, counts say "at least". Grid rules: this computer is read from its files; another computer shows only what a save from there proves (a save there: connected; under the harness's own name: knows this project and saved; under another name: a neutral "Unknown · saved ‹age› under “main”"; skills there are always unknown; no save: "—").
 
 **The drawer.** Details open in the app's one side panel on the right: a small kicker, a title with ⓘ, a marker and one line, the body, and a footer (a destructive button on the left, Close on the right). Focus moves to its title, Tab stays inside, Esc, the close cross or Close shuts it and focus returns to what opened it. Drawers: an agent harness (its row's ›), Connect an agent harness, This project's instructions, and the Reading budget. Coming back to Projects shows the last setup reading at once and checks again.
 
@@ -914,7 +914,7 @@ It checks, for this project on this computer: each harness's MCP entry; both ski
 |---|---|---|
 | Needs you | Something is wrong, or steps are left — including only the first save | "Has not saved from this Mac yet — it last saved 2 months ago on travel-air." |
 | Not connected | Not set up on this computer | "Not connected to The Curator on this Mac yet." (Set it up for me…: preview, then Apply) |
-| Resumes | Connected, current instructions, saved from this computer; or the instructions can't be checked (the project's folder is not set) and it saved here under its own name in the last 7 days — the folder is then one needs-you item | where it saved |
+| Resumes | Connected, current instructions, saved from this computer; or the instructions can't be checked (the project's folder is not set) and it saved here under its own name (any name but another harness's or "main") in the last 7 days — the folder is then one needs-you item | where it saved |
 | Checking… | The check is running | — |
 
 The row, the drawer, the needs-you band and Pro's Reason column say one reason from one rule. A step that can't be checked here is never counted as done (Claude Code's skills in the Claude account: "can't check here"); a skills folder The Curator could not read (GitHub Copilot CLI, goose and Kilo read `.agents/skills/` in the project's folder) says "Its skills can't be checked here". A harness used on two computers counts its own save from this computer. Computers are shown by name, not by folder id; another computer's save under another name is that computer's matter. The folder a save came from is not recorded yet ("unknown").

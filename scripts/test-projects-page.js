@@ -1828,9 +1828,10 @@ section('§R4 gridModel — this computer agrees with agentKind; another compute
         if (!cell) continue;
         others++;
         if (cell.skills !== 'unknown') badOther.push(name + '/' + t.id + '@' + comp.name + ': skills ' + cell.skills);
-        if (cell.connected === 'done' && !['done', 'needs-you'].includes(cell.saved)) badOther.push(name + '/' + t.id + ': connected without a save');
+        const underName = cell.saved === 'off' && typeof cell.under === 'string'; // R5: a save there under another name
+        if (cell.connected === 'done' && !['done', 'needs-you'].includes(cell.saved) && !underName) badOther.push(name + '/' + t.id + ': connected without a save');
         if (cell.project === 'done' && cell.saved !== 'done') badOther.push(name + '/' + t.id + ': project without an own-name save');
-        if (cell.saved === 'off') badOther.push(name + '/' + t.id + ': a cell drawn with no save there');
+        if (cell.saved === 'off' && !underName) badOther.push(name + '/' + t.id + ': a cell drawn with no save there');
       }
     }
   }
@@ -1842,7 +1843,9 @@ section('§R4 gridModel — this computer agrees with agentKind; another compute
   const d = JSON.parse(JSON.stringify(PAYLOADS.find((p) => p.name === 'saved-elsewhere-other-name').data));
   const g = M.gridModel(d, MW);
   const oc = Object.values(g.cells).flatMap((c) => Object.entries(c).filter(([k, v]) => k !== 'here' && v).map(([, v]) => v));
-  ok(oc.some((c) => c.saved === 'needs-you' && c.project === 'unknown'), 'a save there under another name: that save needs you, the project unknown', JSON.stringify(oc));
+  // R5 (re-audit) re-pointed: "that save needs you" retired — the band names
+  // no item for another computer (F6), so its cell is neutral, with the name.
+  ok(oc.some((c) => c.saved === 'off' && c.under === 'main' && c.project === 'unknown'), 'a save there under another name: said with the name it went under, neutral (never needs you), the project unknown', JSON.stringify(oc));
   ok(g.computers[0].here === true && g.computers[0].name === 'This Mac' && g.computers.filter((x) => x.here).length === 1, 'one computer is this one, first');
   ok(M.gridModel({ tools: [] }, MW) === null && M.gridModel(null, MW) === null, 'no harness: no grid (nothing invented)');
 }
@@ -2094,6 +2097,15 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     ok(agRow.kind === 'ready' && !named.has('antigravity') && named.size === rows2.filter((r) => r.kind === 'needs-you').length,
       'F6 (b): a harness that Resumes here is named by no needs-you item; the band names exactly the harnesses the tab counts', JSON.stringify({ kind: agRow.kind, named: [...named] }));
     ok(!/Antigravity won’t/.test(sentence), '…and the sentence does not say it needs a step', sentence);
+    // R5 (re-audit): the grid's cell for that other computer is never amber
+    // — the band holds no item for it — and says "Saved ‹age› under “main”".
+    const g2 = M.gridModel(d2, MW);
+    const html2 = VZ.readinessGrid({ label: g2.label, computers: g2.computers, harnesses: g2.harnesses, cells: g2.cells });
+    const agTr = (/<tr><th scope="row"[^>]*>[\s\S]*?Antigravity<\/th>([\s\S]*?)<\/tr>/.exec(html2) || [])[1] || '';
+    const agTds = [...agTr.matchAll(/<td class="kit-grid-cell[^"]*"[^>]*>[\s\S]*?<\/td>/g)].map((m) => m[0]);
+    const there = agTds.slice(1);
+    ok(there.length >= 1 && there.every((td) => !/needs-you|kit-viz-need/.test(td)) && there.some((td) => /saved .* under “main”/.test(words(td)) && /ago|now/.test(words(td))),
+      'R5: another computer\'s save under another name — its grid cell is neutral, "Unknown · saved ‹age› under “main”", never amber (the band names no item for it)', there.map((td) => td.slice(0, 60) + ' | ' + words(td)).join(' || '));
   }
   // M9 (survivor) — a to-fix line with no press and no harness becomes a notice, never dropped.
   {
@@ -2272,6 +2284,14 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const h = SB.renderSidebarHead({ title: 'Projects', primary: { label: '+ New project', id: 'mem-new-project', kind: 'secondary' }, secondary: { label: 'Check again', id: 'mem-refresh' } });
     ok(/class="btn btn-secondary cur-sb-primary[^"]*" id="mem-new-project"/.test(h) && !/btn-primary/.test(h), 'F7: "+ New project" draws as a secondary on Projects (one primary per view)', h);
     ok(/btn-primary/.test(SB.renderSidebarHead({ title: 'Domains', primary: { label: 'New domain' } })), 'CONTROL: a place not yet migrated keeps its primary');
+    // R8 / F7 (re-audit): the REAL renderSidebar (memory.js, lifted) — the
+    // pin above built its own arguments, so the call site was unpinned.
+    let drawn = '';
+    const real = liftMem(['renderSidebar'], { renderSidebarHead: SB.renderSidebarHead, state: { loading: true },
+      setSidebar: (html) => { drawn = html; }, gatedLoader: () => '', loadGate: null });
+    real.renderSidebar(1);
+    ok(/id="mem-new-project"/.test(drawn) && /class="btn btn-secondary[^"]*" id="mem-new-project"/.test(drawn) && !/btn-primary/.test(drawn),
+      'F7 (R8): memory.js\'s own sidebar draws "+ New project" as a secondary — no primary in the Projects sidebar', drawn.slice(0, 400));
   }
 }
 

@@ -1559,7 +1559,8 @@ export const PROVEN_SAVE_WINDOW_DAYS = 7;
 /**
  * This computer's own-name save when it is recent enough to PROVE the agent
  * found this project (the ISO time), else null. A save under another name
- * never proves it (it is a to-fix item of its own). Pure.
+ * never proves it (it is a to-fix item of its own), nor one stamped more than
+ * a day after the check. Pure.
  */
 export function provenSaveAt(t, data) {
   const at = ownSaveHereAt(t, data);
@@ -1567,7 +1568,9 @@ export function provenSaveAt(t, data) {
   const ref = Date.parse(data && data.checkedAt);
   const now = Number.isFinite(ref) ? ref : Date.now();
   const ms = Date.parse(at);
-  return Number.isFinite(ms) && ms >= now - PROVEN_SAVE_WINDOW_DAYS * 86400000 ? at : null;
+  // A save stamped more than a day after the check (a clock that was ahead)
+  // proves nothing: it would otherwise prove for ever (R3, re-audit).
+  return Number.isFinite(ms) && ms >= now - PROVEN_SAVE_WINDOW_DAYS * 86400000 && ms <= now + 86400000 ? at : null;
 }
 
 /**

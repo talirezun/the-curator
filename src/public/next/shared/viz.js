@@ -569,14 +569,22 @@ export function cellState(cell) {
  * computer. About another one the app knows what a save from there proves,
  * and when: the cell says "Saved" and that save's age (`cell.at`, ms or ISO),
  * in the past tense, never "Resumes". A save there under another name needs
- * you; no save there is unknown.
+ * you only when a caller marks it so; the app's own grid passes it as
+ * `saved: 'off'` with `under` (the name it went under), drawn neutral:
+ * "Unknown · saved ‹age› under “main”" (R5). No save there is unknown.
  */
 export function otherCellState(cell) {
   const v = GRID_CHECKS.map((c) => cell[c.key]);
   if (v.includes('needs-you')) return { kind: 'needs-you', word: 'Needs you' };
-  if (cell.saved === 'done') {
-    const t = typeof cell.at === 'number' ? cell.at : Date.parse(cell.at);
-    return { kind: 'ready', word: 'Saved', age: Number.isFinite(t) ? (fmtAge(t) || '') : '' };
+  const t = typeof cell.at === 'number' ? cell.at : Date.parse(cell.at);
+  const age = Number.isFinite(t) ? (fmtAge(t) || '') : '';
+  if (cell.saved === 'done') return { kind: 'ready', word: 'Saved', age };
+  // A save from there under another name (`under`, R5 re-audit): said in
+  // neutral ink — "Unknown · saved ‹age› under “main”" — never amber, because
+  // the band holds no needs-you item for another computer (F6; its line is a
+  // notice), and never "Saved" with a tick, because it proves nothing there.
+  if (cell.saved === 'off' && typeof cell.under === 'string') {
+    return { kind: 'unknown', word: 'Unknown', age: age ? 'saved ' + age : 'saved', under: str(cell.under) ? 'under “' + str(cell.under) + '”' : 'under another name' };
   }
   return { kind: 'unknown', word: 'Unknown' };
 }
@@ -591,7 +599,8 @@ export function otherCellState(cell) {
  *   THIS computer only (v4.9.0, B2 deferred); about another computer it knows
  *   only what a save proves. So there `skills` must be 'unknown', and
  *   `connected` may be 'done' only when a save from there exists (`saved`
- *   'done', or 'needs-you' for a save under another name), and `project`
+ *   'done'; or 'off' with `under`, the name a save there went under, R5;
+ *   or 'needs-you' when a caller marks such a save so), and `project`
  *   only when `saved` is 'done' (a save under the harness's own name proves
  *   the instructions); otherwise 'unknown'. Anything else THROWS.
  */
@@ -622,7 +631,7 @@ export function readinessGrid(o) {
         if (cell.skills !== 'unknown') throw new Error('readinessGrid: on another computer "skills" cannot be known (only this computer is read; B2 deferred)');
         // Any save from there proves it was connected; only a save under the
         // harness's OWN name proves it knows this project.
-        if (cell.connected !== 'unknown' && !(cell.connected === 'done' && (cell.saved === 'done' || cell.saved === 'needs-you'))) {
+        if (cell.connected !== 'unknown' && !(cell.connected === 'done' && (cell.saved === 'done' || cell.saved === 'needs-you' || (cell.saved === 'off' && typeof cell.under === 'string')))) {
           throw new Error('readinessGrid: on another computer "connected" is known only from a save there, else unknown');
         }
         if (cell.project !== 'unknown' && !(cell.project === 'done' && cell.saved === 'done')) {
@@ -634,7 +643,7 @@ export function readinessGrid(o) {
       const words = GRID_CHECKS.map((ck) => ck.word + ': ' + PIP_WORD[cell[ck.key]] + '.').join(' ');
       return '<td class="kit-grid-cell is-' + st.kind + (st.kind === 'needs-you' ? ' kit-viz-need-cell' : '') + '" data-cell-state="' + st.kind + '">' +
         '<span class="kit-grid-pips" aria-hidden="true">' + pips + '</span>' + marker(st.kind, { word: st.word }) +
-        (st.age ? ' <span class="kit-grid-age">' + escapeHtml(st.age) + '</span>' : '') +
+        (st.age || st.under ? ' <span class="kit-grid-age">' + escapeHtml([st.age, st.under || ''].filter(Boolean).join(' ')) + '</span>' : '') +
         '<span class="visually-hidden"> ' + words + '</span></td>';
     }).join('') + '</tr>';
   }).join('');

@@ -1125,7 +1125,9 @@ export function agentChecklist(t, data, o = {}) {
     } else if (x.state === 'cant' && x.why === 'no-folder') {
       // Resumes, proven by its save (owner, 2026-12-02): said honestly —
       // can't check here, never done; the folder is the project's one item.
-      reason = 'Can’t check here — set this project’s folder. ' + label + ' reads ' + file + ' from the folder you open; its own save from this ' + word + ' shows it found this project.';
+      // The line's state word already says "Can’t check here." (R7): the
+      // reason starts with what to do.
+      reason = 'Set this project’s folder to check it. ' + label + ' reads ' + file + ' from the folder you open; its own save from this ' + word + ' shows it found this project.';
     } else if (x.state === 'optional') {
       reason = label + ' reads no instruction file The Curator knows. Paste the instructions into its own rules, or skip this.';
     } else if (fileRec && fileRec.present === false) {
@@ -1168,7 +1170,7 @@ export function agentChecklist(t, data, o = {}) {
   // Resumes, proven by its save (owner, 2026-12-02): a Ready card with a
   // line that can't be checked because the folder is not set does NOT fold
   // (decision 10's fold is for a card with nothing to say): its lines are
-  // drawn, so "Can't check here — set this project's folder" is on screen
+  // drawn, so "Can't check here. Set this project's folder…" is on screen
   // with its pair (Show the file opens the set-the-folder prompt).
   const fold = ready && !items.some((it) => it.noFolder);
   const tickWord = (it) => ({
@@ -1519,7 +1521,10 @@ export function gridModel(data, o = {}) {
     others.forEach((g, i) => {
       const c = oc.find((x) => x.name === g.name);
       cells[t.id]['c' + i] = c
-        ? { connected: 'done', skills: 'unknown', project: c.own ? 'done' : 'unknown', saved: c.own ? 'done' : 'needs-you', at: c.at }
+        // A save there under another name is that computer's matter (F6):
+        // neutral "Saved ‹age› under “main”", never amber (R5, re-audit).
+        ? (c.own ? { connected: 'done', skills: 'unknown', project: 'done', saved: 'done', at: c.at }
+          : { connected: 'done', skills: 'unknown', project: 'unknown', saved: 'off', under: c.scope || '', at: c.at })
         : null;
     });
   }
@@ -1654,8 +1659,10 @@ export function needsItems(data, o = {}) {
     // Resumes, proven by its save (owner, 2026-12-02): a harness that
     // resumes although its instructions can't be checked (the folder is not
     // set) names no item — but the folder is still the project's ONE
-    // needs-you item, so it is said even when no harness needs you for it.
-    const unchecked = data.repo ? [] : tools.filter((t) => toolGuideSteps(t, data).steps.some((x) => x.key === 'block' && x.why === 'no-folder'));
+    // needs-you item, so it is said even when no harness needs you for it,
+    // and whatever a harness's next step is (R4, re-audit: one named by a
+    // to-fix line of its own still waits on the folder for its instructions).
+    const unchecked = data.repo ? [] : tools.filter((t) => toolGuideSteps(t, data).steps.some((x) => x.key === 'block' && (x.state === 'wait' || x.why === 'no-folder')));
     if (folderless.length || unchecked.length) {
       const cands = repoCandidatesOf(data);
       const files = [];

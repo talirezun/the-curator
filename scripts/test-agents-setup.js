@@ -681,7 +681,15 @@ section('§RP "Resumes, proven by its save" (owner decision 2026-12-02): an own-
     ok(M.whoResumes(d, o).find((x) => x.id === 'claude-code').word === 'Resumes', '(a) …"Who resumes from it" says Resumes');
     const card = M.agentChecklist(tool(d, 'claude-code'), d, { ...o, simple: true });
     const ins = card.items.find((i) => i.key === 'instructions');
-    ok(ins.state === 'cant' && /^Can’t check here — set this project’s folder\./.test(ins.reason), '(a) the drawer\'s checklist says the unchecked line honestly: "Can’t check here — set this project’s folder" (never done)', JSON.stringify([ins.state, ins.reason]));
+    ok(ins.state === 'cant' && /^Set this project’s folder to check it\./.test(ins.reason), '(a) the drawer\'s checklist says the unchecked line honestly: "Can’t check here." then "Set this project’s folder to check it." (never done)', JSON.stringify([ins.state, ins.reason]));
+    // R7 (re-audit): the state word and the reason never say it twice, in the drawer either mode.
+    for (const pro of [false, true]) {
+      const c = M.agentChecklist(tool(d, 'claude-code'), d, { ...o, simple: !pro });
+      const body = P.harnessDrawerBody({ card: c, word: 'Mac', openIn: { tool: 'claude-code', label: 'Claude Code' }, others: [], facts: null })
+        .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/ \./g, '.');
+      ok(/Can’t check here\. Set this project’s folder to check it\./.test(body) && !/Can’t check here\W+Can’t check here/i.test(body),
+        '(a) R7: the drawer (' + (pro ? 'Pro' : 'Simple') + ') says "Can’t check here. Set this project’s folder to check it." — never "Can’t check here" twice in a row', body.slice(0, 400));
+    }
     ok(card.kind === 'ready' && card.ticks === null && card.foldAction === null && ins.noFolder === true && Array.isArray(ins.actions) && ins.actions.some((x) => x.attrs && x.attrs['data-setup-act'] === 'file-open'),
       '(a) …and the Ready card does NOT fold: the unchecked line is drawn with its pair (Show the file → the folder prompt)', JSON.stringify([card.kind, card.ticks, ins.actions]));
     const ready = load('ready');
@@ -708,6 +716,11 @@ section('§RP "Resumes, proven by its save" (owner decision 2026-12-02): an own-
     };
     ok(S.agentKind(tool(aged(6.9), 'claude-code'), aged(6.9)) === 'ready' && S.agentKind(tool(aged(7.1), 'claude-code'), aged(7.1)) === 'needs-you',
       '(a) the window is the relay\'s 7 days, counted from the check: a 6.9-day-old save proves it, a 7.1-day-old one does not', S.PROVEN_SAVE_WINDOW_DAYS);
+    // R3 (re-audit): a save stamped more than a day AFTER the check (a clock
+    // that was ahead) proves nothing — it would otherwise prove for ever.
+    ok(S.agentKind(tool(aged(-0.9), 'claude-code'), aged(-0.9)) === 'ready' && S.agentKind(tool(aged(-1.1), 'claude-code'), aged(-1.1)) === 'needs-you'
+      && S.provenSaveAt(tool(aged(-400), 'claude-code'), aged(-400)) === null,
+      '(a) R3: a save stamped 0.9 day after the check still proves it; one 1.1 days (or a year) after does not', JSON.stringify([S.agentKind(tool(aged(-1.1), 'claude-code'), aged(-1.1))]));
   }
 
   // (b) own-name save here + skills missing (a CHECKABLE step that fails) → Needs you, folder set or not.
@@ -726,6 +739,32 @@ section('§RP "Resumes, proven by its save" (owner decision 2026-12-02): an own-
     ok(S.agentKind(tool(st, 'antigravity'), st) === 'needs-you', '(b) skills-stale + folder not set · Antigravity: Needs you (a to-fix item still decides)');
     const wn = load('saved-here-other-name'); wn.repo = null;
     ok(S.agentKind(tool(wn, 'antigravity'), wn) === 'needs-you', '(b) saved-here-other-name + folder not set · Antigravity: Needs you (a save under another name proves nothing)');
+    // R8 / RP7 (re-audit): the guard itself, when the server sends NO to-fix
+    // line for the wrong-name save — only ownSaveHereAt's own check is left to
+    // say that a save under another name, here, is not this harness's.
+    const bare = load('saved-here-other-name'); bare.repo = null;
+    bare.toFix = (bare.toFix || []).filter((x) => x.tool !== 'antigravity');
+    const ag = tool(bare, 'antigravity'); ag.saved = { ...ag.saved, state: 'ok', at: new Date(Date.parse(bare.checkedAt) - 3600e3).toISOString() };
+    ok(S.ownSaveHereAt(ag, bare) === null && S.provenSaveAt(ag, bare) === null && S.agentKind(ag, bare) !== 'ready',
+      '(b) RP7: with no to-fix line from the server, a save here under "main" an hour before the check is still not this harness\'s own save — no proof, not Resumes',
+      JSON.stringify([S.ownSaveHereAt(ag, bare), S.agentKind(ag, bare)]));
+    // R4 (re-audit): the folder is said whenever it is not set and a
+    // harness's instructions step waits on it — even when every harness is
+    // named by a to-fix line of its own (here: saved under another name).
+    {
+      // folder-not-set (the server's own no-folder payload), with Antigravity
+      // the only harness, saved here under "main" (its saved record and to-fix
+      // line taken from the real saved-here-other-name payload).
+      const src = load('saved-here-other-name');
+      const one = load('folder-not-set'); one.tools = one.tools.filter((t) => t.id === 'antigravity');
+      tool(one, 'antigravity').saved = { ...tool(src, 'antigravity').saved, at: new Date(Date.parse(one.checkedAt) - 3600e3).toISOString() };
+      one.toFix = src.toFix.filter((x) => x.tool === 'antigravity' && x.kind === 'wrong-scope');
+      const its = M.needsItems(one, o);
+      ok(S.toolGuideSteps(tool(one, 'antigravity'), one).steps.some((x) => x.key === 'block' && x.state === 'wait')
+        && its.some((x) => (x.tools || []).includes('antigravity') && x.id !== 'folder')
+        && its.filter((x) => x.id === 'folder').length === 1,
+        '(b) R4: folder not set and the only harness named by its own to-fix line — the folder is still ONE needs-you item', JSON.stringify(its.map((x) => [x.id, x.reason])));
+    }
   }
 
   // (c) no save here + folder not set → not Resumes.
