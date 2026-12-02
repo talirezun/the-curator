@@ -229,34 +229,23 @@ try {
     }
   };
   const openWizard = async (mode) => {
-    await press('#rail .rail-btn[data-view="domains"]').catch(() => {});
-    await until('the domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 40000);
-    await delay(500);
-    await press('#dmt-tab-shared');
-    // v4.7.0: the tab's own Join / Start open the wizard IN PLACE (and turn
-    // the install flag on in the same press); older layouts had a door to the
-    // full view, still followed when that is what is drawn.
-    await until('the Shared Brain panel', () => !!document.getElementById('btn-sb-enable') || !!document.getElementById('btn-sb-create')
-      || !!document.getElementById('btn-sb-create-2') || !!document.getElementById('btn-sb-open-view')
-      || !!document.getElementById('sbp-join'), null, 20000)
+    // The three brains joined up (2026-12-02): the wizard opens from Team's
+    // brain — Start or join › the door › Continue (which turns Shared Brain
+    // on first when it is off). The domain page hosts no Shared Brain panel.
+    await press('#rail .rail-btn[data-view="shared"]').catch(() => {});
+    await until('Team\'s brain', () => !!document.getElementById('tb-start-join'), null, 40000)
       .catch(async (e) => { console.log('    buttons:', await page.evaluate(() => [...document.querySelectorAll('#view-root button')].map((b) => b.id || b.textContent.trim().slice(0, 30)).join(' | '))); throw e; });
-    if (await page.evaluate(() => !!document.getElementById('sbp-join'))) {
-      await press(mode === 'create' ? '#sbp-start' : '#sbp-join');
-      await until('the wizard', () => !!document.querySelector('.sbw-card'), null, 20000);
-      await delay(400);
-      return;
+    await delay(400);
+    await press('#tb-start-join');
+    await until('the Start or join drawer', () => !!document.querySelector('#reader-root .tb-doors'), null, 8000);
+    const door = mode === 'create' ? 'start' : 'join';
+    const pressed = await page.evaluate((d) => { const b = document.querySelector('#reader-root [data-tb-act="door-' + d + '"], #reader-root [data-door="' + d + '"][aria-pressed]'); return b ? b.getAttribute('aria-pressed') : null; }, door);
+    if (pressed !== 'true') {
+      await press('#reader-root [data-tb-act="door-' + door + '"], #reader-root .tb-doors [data-door="' + door + '"]');
+      await delay(300);
     }
-    if (await page.evaluate(() => !!document.getElementById('btn-sb-open-view') && !document.getElementById('btn-sb-create') && !document.getElementById('btn-sb-enable'))) {
-      await press('#btn-sb-open-view');
-      await until('the Shared Brain view', () => !!document.getElementById('btn-sb-enable') || !!document.getElementById('btn-sb-create') || !!document.getElementById('btn-sb-create-2'), null, 20000);
-    }
-    if (await page.evaluate(() => !!document.getElementById('btn-sb-enable'))) await press('#btn-sb-enable');
-    const want = mode === 'create' ? ['btn-sb-create', 'btn-sb-create-2'] : ['btn-sb-join', 'btn-sb-join-2'];
-    await until('the ' + mode + ' door', (ids) => ids.some((i) => !!document.getElementById(i)), want, 20000);
-    await delay(300);
-    const id = await page.evaluate((ids) => ids.find((i) => !!document.getElementById(i)), want);
-    await press('#' + id);
-    await until('the wizard', () => !!document.querySelector('.sbw-card'));
+    await press('#reader-root [data-tb-act="continue"][data-door="' + door + '"]');
+    await until('the wizard', () => !!document.querySelector('.sbw-card'), null, 20000);
     await delay(400);
   };
 
@@ -308,14 +297,14 @@ try {
   step('Enter on that question keeps editing (the wizard and its text stay)', !s.confirm && s.open && s.repo === PASTED_LINK, JSON.stringify(s));
   v = await inject(TRAY_PROJECTS_JS);
   s = await st();
-  step('the tray\'s Open Project Context (an injected click on the Projects rail button) asks too', v === 'view' && s.confirm && /Going to Projects/.test(s.confirmText), JSON.stringify({ v, t: s.confirmText }));
+  step('the tray\'s Open Project Context (an injected click on the Projects rail button) asks too', v === 'view' && s.confirm && /Going to Agents’ brain/.test(s.confirmText), JSON.stringify({ v, t: s.confirmText }));
   await key('Escape', 'Escape', 27);
   s = await st();
   step('…Escape answers the QUESTION only: no discard bar, the wizard, its text and the field\'s focus stay', !s.confirm && s.open && !s.bar && s.repo === PASTED_LINK && s.active === 'sbw-admin-repo', JSON.stringify(s));
   await page.evaluate(async () => { const app = await import('/next/app.js'); app.navigate('sync'); });
   await delay(350);
   s = await st();
-  step('a programmatic navigate() asks the same question', s.confirm && /Going to Sync/.test(s.confirmText) && s.open, JSON.stringify(s));
+  step('a programmatic navigate() asks the same question', s.confirm && /Going to Backup/.test(s.confirmText) && s.open, JSON.stringify(s));
   await press('.cfd-cancel');
 
   // The pasted link is a repository.
