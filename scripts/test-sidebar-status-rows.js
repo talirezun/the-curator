@@ -736,6 +736,7 @@ function icon() { return '<svg data-kit-icon></svg>'; }
 function gatedLoader() { return '<loader/>'; }
 function renderStatus(o) { return '<div>' + escapeHtml(o && o.title || '') + '</div>'; }
 function bindSidebarButtons() {}
+function yourBrainSidebarFootHtml() { return ""; } function sidebarFootCtx() { return {}; } function bindSidebarFoot() {}
 function openLifecycle() {}
 function selectDomain() {}
 function onChooseKnowledgeFolder() { return Promise.resolve(); }
@@ -890,8 +891,11 @@ function isPro() { return PRO; }
   const sRow = (slug) => { const i = simple.indexOf('data-domain-slug="' + slug + '"'); return i < 0 ? '' : simple.slice(simple.lastIndexOf('<button', i), simple.indexOf('</button>', i) + 9); };
   ok(sRow('articles').includes('3,421 pages') && sRow('articles').includes('cur-sb-dot-9') && sRow('articles').includes(formatDayAge(today, Date.now())),
     'Simple: the identity dot, the name, "3,421 pages" and the age');
-  ok(!sRow('articles').includes('cur-sb-event') && !sRow('articles').includes('dm-row-attn') && !/open health issue/.test(sRow('articles')),
-    'Simple: no last-event line and no health mark (Pro adds them)', sRow('articles'));
+  // "Your brain" (y1, 2026-12-02): the health mark ends the row in BOTH modes
+  // now; the last-event line stays Pro's. Retired by name: "Simple: no
+  // last-event line and no health mark (Pro adds them)".
+  ok(!sRow('articles').includes('cur-sb-event') && /open health issue/.test(sRow('articles')),
+    'Simple: no last-event line, and the health mark is drawn (both modes, "Your brain")', sRow('articles'));
   ok(sRow('mirror').includes('dm-row-mirror'), 'Simple: a mirror still says RO (a fact about writing, not a Pro detail)');
 }
 
@@ -1048,6 +1052,7 @@ function icon(n, sz) { return '<svg data-icon="' + n + '" width="' + sz + '"></s
 function gatedLoader() { return '<loader/>'; }
 function renderStatus(o) { return '<div>' + escapeHtml(o && o.title || '') + '</div>'; }
 function bindSidebarButtons() {}
+function yourBrainSidebarFootHtml() { return ""; } function sidebarFootCtx() { return {}; } function bindSidebarFoot() {}
 function selectDomain() {}
 // THE FROZEN REFERENCE CARRIES ITS OWN FROZEN HELPER (v3.65.1).
 // domainDotClass was lifted from the LIVE views/domains.js and shared by both
