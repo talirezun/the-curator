@@ -370,7 +370,7 @@ try {
   // ── 8. The doors ────────────────────────────────────────────────────────
   {
     const door = async (id) => {
-      await press('[data-view="chat"]');
+      await press('#rail [data-view="domains"]'); // Chat is hosted (Ask), not on the rail
       await delay(600);
       await page.evaluate(async (s) => { const app = await import('/next/app.js'); app.requestSettingsSection(s); }, id);
       await press('[data-view="settings"]');
@@ -390,6 +390,9 @@ try {
       /Not checked yet · running v\d|You’re up to date · running v\d/.test(await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent || '')),
       await page.evaluate(() => (document.querySelector('[data-stg-update-state]') || {}).textContent));
     // A REAL door from another view (audit M5): Domain › Add's "Change model".
+    // Your brain › Add (Y-S6): "· Change" is Pro's, so the rail's Pro switch first.
+    await press('#rail-pro-switch');
+    await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on', null, 8000);
     await press('[data-view="domains"]');
     await until('Domains', () => !!document.getElementById('dmt-tab-add'), null, 15000);
     await delay(600);
@@ -400,10 +403,15 @@ try {
     await until('Settings', () => !!document.querySelector('.stg-head'), null, 15000);
     await delay(1600);
     step('Domain › Add\'s "Change model" (pressed with the mouse) lands on AI model & keys', await selected() === 'providers', await selected());
+    const focusedBefore = await activeId();
     step('…with Your AI model in view and focused — never <body>', await page.evaluate(() => {
       const a = document.activeElement; const m = document.getElementById('stg-model'); const r = m && m.getBoundingClientRect();
       return !!a && a !== document.body && a.id === 'stg-model' && r && r.top < innerHeight && r.bottom > 0; }), await activeId());
     await shot('simple-providers-door-change-model');
+    void focusedBefore;
+    await press('#rail-pro-switch');
+    await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off', null, 8000);
+    await delay(500);
     await door('health');
     step('Health\'s door ("health") lands on AI model & keys › Spending limits, in view', await selected() === 'providers'
       && await page.evaluate(() => { const r = document.getElementById('stg-limits').getBoundingClientRect(); return r.top < innerHeight && r.bottom > 0; }));
@@ -423,7 +431,7 @@ try {
       window.fetch = (u, o) => (/\/api\/mcp\/install\/status|\/api\/setup\/machine/.test(String(u))
         ? new Promise((r) => setTimeout(r, 4000)).then(() => real(u, o)) : real(u, o));
     });
-    await press('[data-view="chat"]');
+    await press('#rail [data-view="domains"]'); // Chat is hosted (Ask), not on the rail
     await delay(600);
     await press('[data-view="settings"]');
     await until('Settings', () => !!document.querySelector('.stg-head'));
@@ -439,7 +447,7 @@ try {
       return !!i && i.__mark === 1 && i.value === 'sk-typing' && document.activeElement === i && i.selectionStart === 2; }));
     await press('[data-cancel-replace="anthropic"]');
     await delay(300);
-    await press('[data-view="chat"]');
+    await press('#rail [data-view="domains"]'); // Chat is hosted (Ask), not on the rail
     await delay(600);
     await press('[data-view="settings"]');
     await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'));
@@ -476,7 +484,7 @@ try {
         return real(u, o);
       };
     });
-    await press('[data-view="chat"]');
+    await press('#rail [data-view="domains"]'); // Chat is hosted (Ask), not on the rail
     await delay(600);
     await press('[data-view="settings"]');
     await until('the model picker', () => !!document.querySelector('[data-lb-trigger="build-model-lb"]'), null, 15000);
