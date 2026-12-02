@@ -372,6 +372,14 @@ try {
   await until('its list', () => !!document.querySelector('#cc-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000);
   step('…the Claude app\'s chat is listed under Chat apps, with where it runs', await page.evaluate(() => {
     const r = document.querySelector('#cc-pick-q-list [data-kit-row="pick:claude-desktop"]'); return !!r && /Runs in Chat/.test(r.textContent); }));
+  // Fix round A (gate #18): a drawer's bar shows no slug and no book icon —
+  // the drawer's own head names it; the ✕ stays.
+  step('…the bar above the drawer shows no internal slug, only its ✕', await page.evaluate(() => {
+    const h = document.querySelector('#reader-root .reader-header');
+    const path = h && h.querySelector('.reader-path');
+    const vis = (el) => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
+    return !!h && (!path || (path.textContent === '' && !vis(path))) && vis(h.querySelector('.reader-close')) && !vis(h.querySelector(':scope > svg'));
+  }));
   await shot('simple-connect-chat-1440');
   await key('Escape', 'Escape', 27);
   await until('the drawer to close', () => !document.querySelector('#reader-root .reader-panel'), null, 6000).catch(() => null);

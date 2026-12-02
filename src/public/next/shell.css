@@ -3070,3 +3070,12 @@ body.guide-docked .main {
   body.rail-open .rail .rail-badge { position: static; margin-left: auto; }
   body.rail-open .rail .rail-theme-toggle { align-self: flex-start; margin-left: var(--space-5); }
 }
+
+/* ── A DRAWER'S BAR (fix round A, gate #18) ─────────────────────────────────
+   A kit drawer names itself in its own head (kicker, title), so the reader's
+   bar above it carries only the ✕: no book icon, no path (it printed an
+   internal slug, "health/changes"), and the esc keycap in Pro only. */
+.kit-drawer-panel > .reader-header > svg:first-child,
+.kit-drawer-panel > .reader-header > .reader-path { display: none; }
+:root:not([data-pro="on"]) .kit-drawer-panel > .reader-header > .reader-keycap { display: none; }
+.kit-drawer-panel > .reader-header > .reader-close { margin-left: auto; }

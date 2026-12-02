@@ -1747,7 +1747,7 @@ function renderReader() {
     // replacement here is what would cut the entrance short, because the
     // loading -> content swap lands inside the 180 ms the panel is sliding.
     const pathEl = open.querySelector('.reader-path');
-    if (pathEl) pathEl.textContent = p.slug || '';
+    if (pathEl) pathEl.textContent = isDrawer ? '' : (p.slug || '');
     const body = open.querySelector('.reader-body');
     if (body) {
       body.innerHTML = bodyInner;
@@ -1766,7 +1766,9 @@ function renderReader() {
         '<div class="reader-panel' + (isDrawer ? ' kit-drawer-panel' : '') + '" role="dialog" aria-modal="true" aria-label="' + (isDrawer ? escapeHtml(title) : 'Page reader') + '">' +
           '<div class="reader-header">' +
             icon('book', 14) +
-            '<span class="reader-path mono">' + escapeHtml(p.slug || '') + '</span>' +
+            // A drawer names itself in its own head: the bar shows no slug
+            // ("health/changes" leaked an internal id — fix round A, gate #18).
+            '<span class="reader-path mono">' + (isDrawer ? '' : escapeHtml(p.slug || '')) + '</span>' +
             '<span class="reader-keycap">esc</span>' +
             '<button class="reader-close" id="reader-close-btn" title="Close" aria-label="Close">' + icon('close', 15) + '</button>' +
           '</div>' +
