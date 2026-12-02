@@ -95,7 +95,7 @@ section('§2 Check entry sends an id and nothing else');
   const html = renderMcpPage(baseState({ mcpChecks: st.mcpChecks })).html;
   const apps = html.slice(html.indexOf('id="mcp-card-apps"'), html.indexOf('id="mcp-card-apps"') + 6000).replace(/<details[\s\S]*?<\/details>/g, '');
   const cd = html.slice(html.indexOf('data-fold-key="app-claude-desktop"'), html.indexOf('data-fold-key="app-antigravity"'));
-  ok(/Connected\. Works — My Curator starts the way Claude Desktop starts it and answers with all 24 tools\./.test(cd),
+  ok(/Connected\. Works — My Curator starts the way the Claude app starts it and answers with all 24 tools\./.test(cd),
     'the outcome replaces the second half of the app’s one sentence (v3.90.0, the copy deck)');
   ok(!/Works — /.test(apps), '…said once, in its own app’s fold, not as a separate status');
 }
