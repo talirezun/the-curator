@@ -264,11 +264,11 @@ try {
     /Combined: \d+ pages? written/.test(t) && await notBody(), (t.match(/Combined[^.]*\./g) || []).join(' | ') + ' ' + JSON.stringify(await active()));
   step('…the page never says "synthesis"', !/\bsynthesis\b/i.test(t), (t.match(/.{40}synthesis.{40}/i) || [''])[0]);
   await press(LAB_PAGE + ' [data-sb-action="pull"]');
-  await until('the pull outcome', (s) => /Updates pulled\./.test((document.querySelector(s) || {}).innerText || ''), LAB_PAGE, 60000);
+  await until('the pull outcome', (s) => /Got the group’s updates\./.test((document.querySelector(s) || {}).innerText || ''), LAB_PAGE, 60000);
   await delay(800);
   t = await mainWords();
   a = await active();
-  step('a REAL Get updates: "Pull complete:", "Pulled …" on the row, focus never on body', /Pull complete:/.test(t) && /Pulled /.test(t) && a && !a.body, JSON.stringify(a));
+  step('a REAL Get updates: "Got … new pages", "Pulled …" on the row, no log words or slug, focus never on body', /Got \d+ new pages?/.test(t) && !/Pull complete|Local domain/.test(t) && /Pulled /.test(t) && a && !a.body, JSON.stringify(a));
   step('…never "In sync"', !IN_SYNC.test(t));
   await shot('simple-after-synthesis-pull-1440');
 
@@ -307,11 +307,11 @@ try {
   step('Pro: it names you as "You" and River, never by id', /\bYou\b/.test(t) && /River/.test(t) && !/aa11bb22|dd44ee55/.test(t));
   step('Pro: This connection’s facts (Repository · Your copy · Last combine run · Admin token kept on this computer)',
     /Repository/i.test(t) && /Your copy/i.test(t) && /Last combine run/i.test(t) && /kept on this computer/.test(t));
-  step('Pro: the last outcome (the pull) is still said after the switch', /Updates pulled\./.test(t));
+  step('Pro: the last outcome (the pull) is still said after the switch', /Got the group’s updates\./.test(t));
   await shot('pro-admin-1440');
   await shot('t6-admin-pro');
   await proSwitch(false);
-  step('Pro off: the pull outcome is still said in Simple', /Updates pulled\./.test(await mainWords()));
+  step('Pro off: the pull outcome is still said in Simple, in plain words', /Got the group’s updates\./.test(await mainWords()) && /Got \d+ new pages?/.test(await mainWords()));
 
   // ── Rotate the admin token, by real pointer (audit M3 / M5; minors 2, 7) ──
   await proSwitch(true);

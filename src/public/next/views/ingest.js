@@ -5906,7 +5906,8 @@ function addOutcomeHtml() {
     const notes = notesCount(fresh);
     return '<div class="ing-add-outcome" role="status" data-never-pro>' + marker('ready', { word: 'Done' }) +
       '<span class="ing-add-outcome-text">Added “' + escapeHtml(fresh.title) + '”: ' + escapeHtml(recentCountsText(fresh)) +
-        (notes ? ' · ' + notes + (notes === 1 ? ' note' : ' notes') : '') + '.</span>' +
+        (notes ? ' · ' + notes + (notes === 1 ? ' note' : ' notes') : '') +
+        (recentSpentText(fresh) ? ' · ' + escapeHtml(recentSpentText(fresh)) : '') + '.</span>' +
       button({ kind: 'quiet', size: 'sm', label: 'Open the report', attrs: { 'data-ing-report': 'just-now' } }) +
     '</div>';
   }
@@ -5924,6 +5925,20 @@ function addOutcomeHtml() {
   return '';
 }
 
+/** What a finished ingest spent, in words for its row (fix round A, audit
+ *  minor 1: a cost never sits behind a press — the drawer has the detail,
+ *  the row and the outcome line say the figure). '' when not recorded. */
+function recentSpentText(r) {
+  if (r && r.spent && typeof r.spent === 'object') {
+    const usd = typeof r.spent.usd === 'number' && Number.isFinite(r.spent.usd) ? r.spent.usd : null;
+    return usd === null ? 'price not published' : 'spent ' + (r.spent.estimated ? '≈ ' : '') + formatUsdHonest(usd);
+  }
+  if (r && r.batch && Number.isFinite(r.batch.spentUsd) && !r.batch.spendUnknown) {
+    return 'a batch of ' + r.batch.files + ' that spent ' + (r.batch.spendIsEstimated ? '≈ ' : '') + formatUsdHonest(r.batch.spentUsd);
+  }
+  return '';
+}
+
 function addRecentHtml() {
   const rows = recentRows();
   let body;
@@ -5936,6 +5951,8 @@ function addRecentHtml() {
     body = '<div class="ing-add-recent-list">' + rows.map((r, i) => {
       const notes = notesCount(r);
       const meta = [recentAgeText(r), recentCountsText(r)];
+      const spent = recentSpentText(r);
+      if (spent) meta.push(spent);
       if (pro && r.source) meta.push(r.source);
       return row({
         id: 'recent:' + i,

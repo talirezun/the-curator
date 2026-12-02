@@ -459,6 +459,20 @@ section('§7 Added recently: newest first, the just-finished run on top, a row o
   const full = v.recentReportDrawer(v.recentRows()[0], null);
   const fb = textOf(tree(full.bodyHtml));
   ok(/New pages · 2/.test(fb) && /Updated · 1/.test(fb) && /\$0\.03/.test(fb), '§7 the just-finished run\'s report: 2 new, 1 updated, $0.03 spent');
+  // Fix round A (audit minor 1): the spend is ON the row and in the outcome
+  // line, never only behind the press into the drawer.
+  v.setState({ recent: rows, result: { title: 'On Computable Numbers', changes: [{ canonPath: 'summaries/on-computable-numbers.md', status: 'created' }],
+    pagesWritten: [], warnings: [], spent: { usd: 0.03, estimated: false, modelLabel: 'Flash Lite 3.5' } } });
+  const hs = html(v);
+  const listEl = findAll(tree(hs), (x) => x.attrs && /ing-add-recent-list/.test(x.attrs.class || ''))[0];
+  const rowEls = listEl ? (listEl.children || []).filter((c) => c && c.attrs) : [];
+  const rowText = (title) => { const n = rowEls.find((x) => textOf(x).includes(title)); return n ? textOf(n) : ''; };
+  ok(/spent \$0\.03/.test(rowText('On Computable Numbers')), '§7 the just-finished run\'s ROW says "spent $0.03"', rowText('On Computable Numbers'));
+  ok(/a batch of 2 that spent \$0\.05/.test(rowText('Babbage notes')), '§7 a batch run\'s row says what its batch spent', rowText('Babbage notes'));
+  const outcome = findAll(tree(hs), (x) => x.attrs && /ing-add-outcome-text/.test(x.attrs.class || ''))[0];
+  ok(outcome && /spent \$0\.03/.test(textOf(outcome)), '§7 …and the outcome line says it too', outcome && textOf(outcome));
+  ok(!/spent/.test(rowText('Colossus at Bletchley Park')), '§7 a run whose cost was not recorded claims no figure on its row');
+  v.setState({ recent: rows, result: null });
   const logOnly = textOf(tree(v.recentReportDrawer(rows[1], null).bodyHtml));
   ok(/Pages written · 2/.test(logOnly) && /not recorded on this computer/.test(logOnly), '§7 a log-only run says pages written, and that its cost was not recorded here');
 }
