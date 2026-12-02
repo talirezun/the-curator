@@ -1271,7 +1271,7 @@ section('S6 -- The actions: what the view actually sends');
     // documents were not set up; neither is a suffix to the other (v3.16.1).
     ok('...and the refusal is a SECOND fact, not a suffix to the first',
       /not set up/.test(d) && /not on this computer/.test(d), d);
-    ok('...naming where to finish the job', /Projects › Starting kit › Documents/.test(d));
+    ok('...naming where to finish the job', /Projects › What they read › Documents/.test(d));
     eq('...while the success half still says what DID happen',
       lc.outcomeDetail, 'The project and its brief are saved.');
     const done = renderProjectCreated(lc);

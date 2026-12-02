@@ -13772,6 +13772,9 @@ for (const n of ['prjCapture', 'prjIsHere', 'prjNeeds', 'prjKitFigure',
 const PROJECTS_R3 = 'round 3 (P7): gathers state into views/projects/model.js / page.js (harnessPicks, stepsTableModel, readBarModel, harnessDrawerModel, noteCardModel — EXECUTED in test-projects-round3.js and test-projects-page.js), opens a drawer through the shell\'s reader, or is the press/loading contract (prjCopy, prjFlash*, the ledger: test-projects-round3.js §7); driven in a real browser by e2e-projects.mjs';
 for (const n of ['prjSidebarMark', 'prjNowSplit', 'prjFirstRail', 'firstTaskPromptOf', 'prjSavesPerDay', 'prjHistoryDrawerModel', 'prjReadBar',
   'noteDrawer', 'historyDrawer', 'prjDrawerContent', 'prjDomainNeeded', 'prjFlashOn', 'prjFlashApply', 'prjCopy']) NOT_EXECUTED[n] = PROJECTS_R3;
+// Fix round p7: the one monogram (m8) and the quiet re-check (G4 / m6) are
+// EXECUTED, lifted from this file with the real glue, in test-projects-glue.js §4 and §6.
+for (const n of ['prjMonoOf', 'prjCheckingShown']) NOT_EXECUTED[n] = 'fix round p7: EXECUTED in test-projects-glue.js (§4 prjCheckingShown and the kept reading; §6 m8 one monogram), which lifts this file\'s glue over the 17 real payloads';
 const CONNECT_FLOW = 'phase 2, the one connect flow (D8) in the reader: connectFlowHtml is EXECUTED in test-projects-page.js; the install calls are views/mcp-install.js\'s (test-next-mcp-install.js); the flow is driven in a real browser by e2e-projects.mjs';
 for (const n of ['openConnectFlow', 'connectModel', 'plainOf', 'paintConnect', 'connectChoose', 'connectStatus', 'connectPlan', 'connectApply', 'connectCopy', 'connectAdd']) NOT_EXECUTED[n] = CONNECT_FLOW;
 // v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,

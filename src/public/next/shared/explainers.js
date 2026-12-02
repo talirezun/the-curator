@@ -61,7 +61,7 @@ const E = {
     title: 'An agent harness',
     lead: 'The app an AI agent runs in — Claude Code, Codex, Cursor, Antigravity. It needs three things, then one save.',
     points: [
-      { icon: 'harness', text: 'Connected and knowing The Curator are set up once on each computer; the instructions and your notes travel by themselves.' },
+      { icon: 'harness', text: 'Connected and knowing The Curator are set up on each computer.' },
       { icon: 'folder', text: 'Knowing this project is the instruction file, in the project’s git.' },
       { icon: 'check', text: 'The first save from a computer is the proof.' },
     ],

@@ -283,7 +283,7 @@ section('§6  explainerMark IS renderInfoMark, WITH THE ENTRY\'S LABEL');
     '…so the ⓘ keeps its id, its data-tx-info and its accessible name — the listener needs nothing new');
   ok(/^<div class="tx-vh-panel" id="mem-step-memory" role="group" aria-label="About the latest note" hidden><div class="xp"/.test(m.panel),
     '…and the panel is the same hidden, in-flow group, now holding the explainer');
-  ok(explainerLabel('context.session-start') === 'About the Starting kit', 'explainerLabel gives the ⓘ its name');
+  ok(explainerLabel('context.session-start') === 'About what they read', 'explainerLabel gives the ⓘ its name');
   const here = explainerMark('x', 'domains.page', { here: 'shared-brain' });
   ok(/is-here[\s\S]*?Shared Brain/.test(here.panel), 'opts pass through to the body');
 }
