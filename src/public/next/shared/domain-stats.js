@@ -4,8 +4,8 @@
 // Opening Your brain mounts the domain page AND its hosted Add panel; each
 // read the domain list on its own, so every arrival asked the server twice
 // for the same answer (measured: two GET /api/domains/stats per Home → Your
-// brain). Both now ask here: a read that starts within SHARE_MS of the last
-// one shares its answer. Each caller gets its OWN copy (a structured clone),
+// brain). Both now ask here: a read that starts while another is still in
+// flight (and within SHARE_MS of it) shares its answer. Each caller gets its OWN copy (a structured clone),
 // so neither can change what the other reads.
 //
 // A failed read is never shared: the next caller asks again.
@@ -30,7 +30,10 @@ export function readDomainStats(loader, now = Date.now()) {
     startedAt = now;
     const p = Promise.resolve().then(loader);
     inflight = p;
-    p.catch(() => { if (inflight === p) inflight = null; });
+    // Shared only while it is IN FLIGHT: once it answers, the next caller asks
+    // again — a read after a write (a rename) must never get the answer from
+    // before it.
+    p.then(() => { if (inflight === p) inflight = null; }, () => { if (inflight === p) inflight = null; });
   }
   return inflight.then(clone);
 }

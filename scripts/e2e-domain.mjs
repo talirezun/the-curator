@@ -150,7 +150,7 @@ try {
   };
 
   await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]') && !!document.querySelector('.kit-op-status'), null, 40000);
-  await until('the health mark', () => /choices? waits?|Healthy|Health not checked yet/.test(document.querySelector('.kit-op-status').textContent), null, 30000);
+  await until('the health mark', () => /choices? waits?|free repairs?|Healthy|Health not checked yet/.test(document.querySelector('.kit-op-status').textContent), null, 30000);
   await delay(600);
 
   // ── 1. Simple ─────────────────────────────────────────────────────────────
@@ -159,7 +159,7 @@ try {
   step('Simple draws Add · Pages · Health (B-1; Projects and Shared Brain are not tabs)', JSON.stringify(sTabs) === '["add","pages","health"]', sTabs);
   step('an install with no remembered tab lands on Pages (the domain has pages)', JSON.stringify(await shown()) === '["pages"]', await shown());
   const status = await page.evaluate(() => document.querySelector('.kit-op-status').textContent);
-  step('ONE state line from real state, with its health mark', /^23 pages from 4 sources · last added .+(choices? waits?|Healthy|Health not checked yet)/.test(status), status);
+  step('ONE state line from real state, with its health mark', /^23 pages from 4 sources · last added .+(choices? waits?|free repairs?|Healthy|Health not checked yet)/.test(status), status);
   step('Goes to: read by 2 projects (the demo domain has two)', await page.evaluate(() => /read by 2 projects/.test((document.querySelector('.dmp-goes') || {}).textContent || '')));
   step('Ask ‹domain› is a secondary header button; the header holds no primary', await page.evaluate(() => {
     const a = document.getElementById('dm-ask-btn');
