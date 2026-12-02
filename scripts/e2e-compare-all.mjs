@@ -161,7 +161,7 @@ async function openDomain(app, slug) {
   await page.navigate(origin + '/api/version');
   await page.evaluate((theme) => {
     localStorage.clear(); sessionStorage.clear();
-    localStorage.setItem('curator-next-theme', theme); localStorage.setItem('curator-next-view', 'domains'); localStorage.setItem('curator-domain-tab-v1', 'health');
+    localStorage.setItem('curator-next-theme', theme); localStorage.setItem('curator-next-view', 'domains'); localStorage.setItem('curator-domain-tab-v2', 'health');
     localStorage.setItem('curator-next-onboarding-dismissed-v1', '1'); localStorage.setItem('curator-ai-health-disclosure-seen-v1', 'yes');
     sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1');
   }, profile.light ? 'light' : 'dark');

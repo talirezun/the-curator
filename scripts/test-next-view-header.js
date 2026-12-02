@@ -655,11 +655,13 @@ ok('domains.js: ONE header builder serves all four list branches',
 ok('domains.js: the four list branches call it, and none hand-rolls the header',
   (VIEWS['domains.js'].match(/domainsHeader\(\)/g) || []).length >= 5
   && !/eyebrow\('your brain'\) \+ '<h1/.test(VIEWS['domains.js']));
-// Phase 3: the DETAIL header is the kit's object page, its one action in the
-// primary slot and "···" (Rename, Delete) beside it.
-ok('domains.js: the DETAIL header is the kit object page, with Ask this domain as its primary action',
+// "Your brain" (B-19, 2026-12-02): the DETAIL header is the kit's TABBED page,
+// with Ask ‹domain› a SECONDARY header action (the primary is chosen inside the
+// tab, P7-10) and "···" beside it. Retired by name: "…with Ask this domain as
+// its primary action".
+ok('domains.js: the DETAIL header is the kit tabbed page, with Ask ‹domain› as a secondary action',
   /return renderDomainHeader\(\{/.test(VIEWS['domains.js'])
-  && /objectPage\(\{[\s\S]{0,400}primaryAction: '<button type="button" class="btn btn-primary" id="dm-ask-btn">Ask this domain<\/button>'/.test(read('views/domain/page.js')));
+  && /tabbedPage\(\{[\s\S]{0,600}actions: button\(\{ kind: 'secondary', label: 'Ask ' \+ title, icon: 'chat', id: 'dm-ask-btn' \}\)/.test(read('views/domain/page.js')));
 ok('shared.js: the centre header is the component',
   /renderViewHeader\(\{[\s\S]{0,120}title: 'Shared Brain',/.test(VIEWS['shared.js']));
 // v3.71.1: the sidebar header carries NO ⓘ (the standing rule: no ⓘ on a
@@ -937,10 +939,13 @@ section('§9c  EVERY NEW/REWRITTEN ⓘ (v3.71.0) RENDERS ITS OWN EXPLAINER KEY')
 
   ok('D1/D2 (domains.js): DOMAIN_BLURB is explainerHtml against domains.page',
     /const DOMAIN_BLURB = explainerHtml\('domains\.page'\);/.test(VIEWS['domains.js']));
-  ok('D1/D2: a mirror\'s header ⓘ is explainerMark against domains.page-mirror (views/domain/page.js)',
-    /m\.mirror \? explainerMark\('dm-page-info', 'domains\.page-mirror'\) : explainerMark\('dm-page-info', 'domains\.page'\)/.test(read('views/domain/page.js')));
-  ok('G3: the Pages tab\'s "How this works" is the domains.pages explainer (views/domain/page.js lede)',
-    /explainerWordMark\('dm-why-pages', 'domains\.pages', W\)/.test(read('views/domain/page.js')));
+  // "Your brain": the header's ⓘ is the kit infoTip (a mirror's is
+  // domains.page-mirror), and the Pages explainer is the ⓘ on the picture's
+  // "What it holds". Retired by name: the explainerMark / "How this works" forms.
+  ok('D1/D2: a mirror\'s header ⓘ is the infoTip against domains.page-mirror (views/domain/page.js)',
+    /m\.readonly \? infoTip\(\{ id: 'dm-page-info', key: 'domains\.page-mirror' \}\) : infoTip\(\{ id: 'dm-page-info', key: 'domains\.page' \}\)/.test(read('views/domain/page.js')));
+  ok('G3: the Pages picture\'s ⓘ is the domains.pages explainer (views/domain/page.js)',
+    /infoTip\(\{ id: 'dm-pages-info', key: 'domains\.pages' \}\)/.test(read('views/domain/page.js')));
   ok('G4 (domains.js): the Wiki health ⓘ is explainerMark against domains.health',
     /const HEALTH_INFO = explainerMark\('dm-health-info', 'domains\.health'\);/.test(VIEWS['domains.js']));
   ok('D1/D2/G3/G4: domains.js imports explainerHtml AND explainerMark from the ONE shared kit module',

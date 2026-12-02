@@ -416,14 +416,17 @@ section('§E Join / Start in place (P5-D8)');
 
   // The domain page's "···" › Join / Start (views/domains.js onDomainMenu, REAL).
   const calls = [];
-  const menu = new Function('openDomainTab', 'focusId', 'openSharedBrainFlow', 'openLifecycle', 'openProjectLifecycle', 'DOMAIN_TABS_ID',
+  // "Your brain" (B-3, 2026-12-02): the Shared Brain is a DETAIL panel now —
+  // the menu opens it (openDomainDetail, which focuses its back line), then
+  // the wizard. Retired by name: "…opens the tab, focuses it, opens the wizard".
+  const menu = new Function('openDomainDetail', 'focusId', 'focusOffBody', 'openSharedBrainFlow', 'openLifecycle', 'openProjectLifecycle', 'DOMAIN_TABS_ID',
     extract(DOM, 'onDomainMenu') + '\nreturn onDomainMenu;')(
-    (id) => calls.push('tab:' + id), (id) => { calls.push('focus:' + id); return true; }, (k, o) => calls.push('flow:' + k + (o && o.domain ? ':' + o.domain : '')), () => {}, () => {}, 'dmt');
+    (id) => calls.push('detail:' + id), (id) => { calls.push('focus:' + id); return true; }, () => {}, (k, o) => calls.push('flow:' + k + (o && o.domain ? ':' + o.domain : '')), () => {}, () => {}, 'dmt');
   menu('join-shared', { slug: 'notes' });
-  ok(calls.join() === 'tab:shared,focus:dmt-tab-shared,flow:join:notes', '"···" › Join a Shared Brain…: opens the tab, focuses it, opens the wizard IN PLACE (B-SB1), naming the domain on screen', calls.join());
+  ok(calls.join() === 'detail:shared,flow:join:notes', '"···" › Join a Shared Brain…: opens the Shared Brain panel, then the wizard IN PLACE (B-SB1), naming the domain on screen', calls.join());
   calls.length = 0;
   menu('start-shared', { slug: 'notes' });
-  ok(calls.join() === 'tab:shared,focus:dmt-tab-shared,flow:create:notes', '"···" › Start a new Shared Brain…: the same, in create mode', calls.join());
+  ok(calls.join() === 'detail:shared,flow:create:notes', '"···" › Start a new Shared Brain…: the same, in create mode', calls.join());
 
   // The named domain is what the wizard pre-ticks, even when the hosted
   // section still points at another domain or is not a section at all.

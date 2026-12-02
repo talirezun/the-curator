@@ -562,7 +562,7 @@ try {
       localStorage.setItem('curator-next-theme', 'dark');
       localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
       sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1');
-      localStorage.setItem('curator-domain-tab-v1', 'pages');
+      localStorage.setItem('curator-domain-tab-v2', 'pages');
       localStorage.setItem('curator-next-chat-domain', 'early-computing');
       localStorage.setItem('curator-next-view', v);
     }, view);

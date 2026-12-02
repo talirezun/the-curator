@@ -788,6 +788,8 @@ section('§I Add: Clear all and the live Pro switch (re-audit item 2)');
     const renders = [];
     function stopIngest() {}
     function freshState() { return {}; }
+    // views/ingest.js's hosted Add tab wires its own listeners (Your brain › Add, B-9).
+    function installAddTabListeners() {}
     function onProChange(fn) { subs.push(fn); return () => { subs.splice(subs.indexOf(fn), 1); }; }
     function isCurrentMount() { return true; }
     function render(t) { renders.push(t); }

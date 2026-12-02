@@ -238,6 +238,11 @@ const FNS = [
 const PREAMBLE = `
 let state = {};
 let myMountToken = 1;
+// "Your brain" (B-10): the sidebar's foot comes from views/domain/sidebar-foot.js
+// (a module import) — stood in here; test-your-brain-domain.js §7 pins it.
+function yourBrainSidebarFootHtml() { return ''; }
+function sidebarFootCtx() { return {}; }
+function bindSidebarFoot() {}
 const calls = { render: 0, fetch: [], loadDomainsList: 0, listeners: [], openLifecycle: 0, sidebar: [] };
 let nextResponses = [];
 let domainsAfterReload = [];
