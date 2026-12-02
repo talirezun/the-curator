@@ -161,7 +161,12 @@ export function renderProjectsPage(m) {
   // place (invisible while off, so it kept a gap before the marker) and the
   // reading's age come after it.
   const mark = needsLine(needs) + (m.sentence ? '<span class="prj-checking"' + (m.checking ? ' data-on="1">' + checking
-    : ' aria-hidden="true">' + checking.replace('<span class="kit-mk-word">Checking…</span>', '<span class="kit-mk-word prj-checking-ph" data-word="Checking…"></span>')) + '</span>' : '')
+    : ' aria-hidden="true">' + checking.replace('<span class="kit-mk-word">Checking…</span>', '<span class="kit-mk-word prj-checking-ph" data-word="Checking…"></span>')
+      // Audit M3 (2026-12-02): the hidden place keeps the SVG for its width
+      // but never its spin class — an infinite animation under
+      // visibility:hidden still ran and cost every rail press from this page
+      // a frame (e2e-navigation G2 x4).
+      .replace('class="kit-mk-spin"', 'class="prj-checking-still"')) + '</span>' : '')
     + (m.asOf ? '<span class="prj-asof">' + esc(m.asOf) + '</span>' : '');
   return '<div class="prj-page" data-prj-mode="' + (pro ? 'pro' : 'simple') + '">' + tabbedPage({
     brain: 'agents',

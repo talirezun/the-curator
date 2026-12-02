@@ -180,6 +180,8 @@ section('§4 audit M2 / G4 and m6 — cached first, quiet re-check; a kept-from-
   ok(/class="prj-checking" aria-hidden="true"/.test(calm) && /class="prj-checking" data-on="1"/.test(busy), 'the marker’s place is reserved in both (no layout shift); only data-on shows it');
   ok(!/Checking…/.test(calm.replace(/data-word="Checking…"/g, '')) && /class="kit-mk-word prj-checking-ph" data-word="Checking…"><\/span>/.test(calm) && />Checking…</.test(busy),
     'G4: while off, the reserved place has NO loading word in the page text (CSS draws it from data-word, same width); on, the word is real text');
+  ok(!/kit-mk-spin/.test(calm.slice(calm.indexOf('prj-checking'), calm.indexOf('prj-checking') + 600)) && /<svg/.test(calm.slice(calm.indexOf('prj-checking'), calm.indexOf('prj-checking') + 600)) && /kit-mk-spin/.test(busy),
+    'audit M3: the hidden Checking… place keeps its SVG (same width) but has NO spinning element; on, it spins');
   const d = payload('ready');
   const kept = glue(d, READ, { setup: { domain: 'early-computing', project: 'exhibit-site', data: d, loading: true, keptAt: iso(3 * 86400e3), since: Date.now() } });
   const picks = kept.api.prjNowModel(READ).picks;
