@@ -1,0 +1,350 @@
+#!/usr/bin/env node
+/**
+ * test-team-brain.js — OFFLINE suite: TEAM'S BRAIN (owner-approved 2026-12-02,
+ * B-11…B-17, B-24, B-27; pictures t1–t6).
+ *
+ * Drives the REAL code: views/team/model.js and page.js directly, and the
+ * page's composition in views/shared.js (teamMainHtml and everything it calls)
+ * LIFTED by brace-match into a sandbox with only I/O and the shell stubbed —
+ * the house technique of test-shared-brain-behaviour.js.
+ *
+ *   §1 B-24 — a copy that is behind is a STATE, never a need: pullState over
+ *      a fuzz of times is ready|off only; no string this page draws says
+ *      "In sync" (any case), in either mode, in any state.
+ *   §2 B-27 — Combine says what waits: "N people sent since" from each
+ *      person's last send against the last combine; "Nothing new to combine"
+ *      and NO button when nobody sent since; never a total price.
+ *   §3 B-12 — the list: one action per row; the ONE primary is the first row
+ *      that needs you; a pull is never primary; read-only rows send nothing.
+ *   §4 the REAL page, every state, both modes: one primary by state (one while
+ *      pages wait; none when nothing needs you; an open confirm owns it);
+ *      never-hide parity (pageParityFaults over the Simple and Pro renders);
+ *      the price and the reason line ON the Send row in Simple; skipped pages
+ *      and a rejected token said in Simple; no sidebar markup.
+ *   §5 the drawers: Invite (three steps, Copy the invite code, never a
+ *      token-shaped string), This connection (Leave… in it, its consequences
+ *      on asking), a person (Remove only for an admin, never for yourself),
+ *      Start or join (two doors, Continue).
+ */
+import './test-helpers/format-globals.js';
+import './test-helpers/net-globals.js';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = readFileSync(join(ROOT, 'src/public/next/views/shared.js'), 'utf8');
+const APP = readFileSync(join(ROOT, 'src/public/next/app.js'), 'utf8');
+
+const TM = await import('../src/public/next/views/team/model.js');
+const TP = await import('../src/public/next/views/team/page.js');
+const SBM = await import('../src/public/next/views/shared-brain/model.js');
+const SBP = await import('../src/public/next/views/shared-brain/page.js');
+const { notice } = await import('../src/public/next/shared/notice.js');
+const { statusChip } = await import('../src/public/next/shared/status.js');
+const { button, infoTip } = await import('../src/public/next/shared/button.js');
+const { explainerMark } = await import('../src/public/next/shared/explainer.js');
+const { identitySlotClass } = await import('../src/public/next/shared/sidebar.js');
+const { primaryCount } = await import('../src/public/next/shared/bands.js');
+
+let pass = 0;
+let fail = 0;
+function ok(cond, name, detail) {
+  if (cond) { pass++; console.log('  ✓ ' + name); } else { fail++; console.log('  ✗ ' + name + (detail !== undefined ? '\n      ' + String(detail).slice(0, 1400) : '')); }
+}
+const section = (t) => console.log('\n' + t);
+const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
+const IN_SYNC = /\bin[\s-]+sync\b/i;
+
+const NOW = Date.now();
+const ago = (h) => new Date(NOW - h * 3600 * 1000).toISOString();
+const DAY = 24;
+const EST = { model: 'm', modelLabel: 'Flash Lite 3.5', costNote: 'priced', push: { pages: 23, usdLow: 0.02, usdHigh: 0.11 }, resolve: { usd: 0.0005 } };
+const LAB = {
+  id: 'c-lab', label: 'Lab Notes', storage_type: 'github', github_repo_owner: 'lab', github_repo_name: 'lab-notes', github_branch: 'main',
+  shared_domain: 'lab-notes', shared_brain_slug: 'lab-notes', local_domains: ['early-computing'], has_admin_token: true, read_only: false,
+  pending_pages: 23, pending_retry_pages: 0, permanent_skip: [], last_push_at: ago(DAY), last_pull_at: ago(DAY), last_synthesis_at: ago(4 * DAY),
+  last_contribution_at: ago(DAY), fellow_id: 'f-you', estimate: EST,
+};
+const STAR = {
+  id: 'c-star', label: 'Star Club', storage_type: 'github', github_repo_owner: 'club', github_repo_name: 'star', github_branch: 'main',
+  shared_domain: 'star', shared_brain_slug: 'star-club', local_domains: ['night-sky'], has_admin_token: false, read_only: false,
+  pending_pages: 0, pending_retry_pages: 0, permanent_skip: [], last_push_at: ago(3 * DAY), last_pull_at: ago(6 * DAY),
+  last_contribution_at: ago(3 * DAY), fellow_id: 'f-you2', estimate: { ...EST, push: { pages: 0, usdLow: 0, usdHigh: 0 } },
+};
+const BOOK = {
+  id: 'c-book', label: 'Book Circle', storage_type: 'github', github_repo_owner: 'b', github_repo_name: 'c', github_branch: 'main',
+  shared_domain: 'book', shared_brain_slug: 'book-circle', local_domains: [], has_admin_token: false, read_only: true,
+  pending_pages: 0, last_pull_at: ago(DAY), fellow_id: 'f-you3', estimate: null,
+};
+const MEMBERS = [
+  { fellow_id: 'f-you', display_name: 'Mira', pages: 57, submissions: 104, first_contributed_at: ago(90 * DAY), last_contributed_at: ago(DAY) },
+  { fellow_id: 'f-river', display_name: 'River', pages: 48, submissions: 77, first_contributed_at: ago(60 * DAY), last_contributed_at: ago(2 * DAY) },
+  { fellow_id: 'f-sam', display_name: 'Sam', pages: 15, submissions: 19, first_contributed_at: ago(30 * DAY), last_contributed_at: ago(21 * DAY) },
+];
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§1 B-24 — a copy that is behind is a state, never a need; never "In sync"');
+{
+  const kinds = new Set();
+  for (let h = 0; h < 24 * 400; h += 7) {
+    const s = TM.pullState({ last_pull_at: ago(h) }, NOW);
+    kinds.add(s.kind);
+    if (IN_SYNC.test(s.text)) { ok(false, 'pullState never says In sync', s.text); break; }
+  }
+  ok([...kinds].every((k) => k === 'ready' || k === 'off'), 'pullState over 1,372 ages is ready or off only (never needs-you)', [...kinds].join(','));
+  eq(TM.pullState({ last_pull_at: ago(DAY) }, NOW).kind, 'ready', 'a pull 1 day ago reads ✓');
+  eq(TM.pullState({ last_pull_at: ago(6 * DAY) }, NOW).kind, 'off', 'a pull 6 days ago reads ○ (neutral)');
+  ok(/^Pulled 6 days ago$/.test(TM.pullState({ last_pull_at: ago(6 * DAY) }, NOW).text), '…and says "Pulled 6 days ago"', TM.pullState({ last_pull_at: ago(6 * DAY) }, NOW).text);
+  eq(TM.pullState({}, NOW).text, 'Not pulled yet', 'never pulled: "Not pulled yet" (○)');
+  const rows = TM.listRows([STAR], { now: NOW });
+  ok(rows[0].action && rows[0].action.kind === 'pull' && rows[0].action.primary === false, 'an old pull offers Get updates, SECONDARY (never the primary)');
+  eq(TM.listRows([{ ...STAR, last_pull_at: ago(2) }], { now: NOW })[0].action, null, 'a recent pull offers no button at all');
+}
+function eq(a, b, name) { ok(a === b, name, 'got ' + JSON.stringify(a) + ', expected ' + JSON.stringify(b)); }
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§2 B-27 — Combine says what waits, honestly');
+{
+  const cs = TM.combineState(LAB, MEMBERS, 'f-you');
+  eq(cs.count, 2, 'two people sent after the last combine (4 days ago): You 1 day ago, River 2 days ago');
+  eq(cs.text, '2 people sent since', '"2 people sent since"');
+  ok(cs.canRun === true && cs.kind === 'off', '…a neutral state with Combine offered');
+  const one = TM.combineState({ ...LAB, last_synthesis_at: ago(1.5 * DAY) }, MEMBERS, 'f-you');
+  eq(one.text, '1 person sent since', 'one person: "1 person sent since"');
+  ok(/You sent since the last combine/.test(TM.combineLine({ ...LAB, last_synthesis_at: ago(1.5 * DAY) }, one, NOW)), 'the line names who', TM.combineLine({ ...LAB, last_synthesis_at: ago(1.5 * DAY) }, one, NOW));
+  const none = TM.combineState({ ...LAB, last_synthesis_at: ago(2) }, MEMBERS, 'f-you');
+  ok(none.text === 'Nothing new to combine' && none.canRun === false && none.count === 0, 'nobody since: "Nothing new to combine", no button');
+  const never = TM.combineState({ ...LAB, last_synthesis_at: null }, MEMBERS, 'f-you');
+  eq(never.count, 3, 'never combined: everyone who sent is waiting');
+  eq(TM.combineState(LAB, null).kind, 'unknown', 'the people not read yet: unknown, never a count');
+  const paid = TM.combinePaid(LAB);
+  ok(paid && paid.usd === 0.0005 && paid.per === 'difference', 'the price is PER DIFFERENCE', JSON.stringify(paid));
+  const b = button({ kind: 'secondary', label: 'Combine', paid });
+  ok(/≈ \$0\.0005 per difference/.test(words(b)) && !/total/i.test(words(b)), 'the button says "≈ $0.0005 per difference", no total', words(b));
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§3 B-12 — the list: one action per row; the first need is the one primary');
+{
+  const rows = TM.listRows([STAR, LAB, { ...LAB, id: 'c-lab2', label: 'Lab 2' }, BOOK], { now: NOW });
+  const prim = rows.filter((r) => r.action && r.action.primary);
+  ok(prim.length === 1 && prim[0].id === 'c-lab', 'exactly one primary: the FIRST row that needs you (Lab Notes)', JSON.stringify(rows.map((r) => [r.id, r.action])));
+  eq(rows[2].action.primary, false, 'a second row that needs you is secondary');
+  ok(rows[3].readOnly && rows[3].send.kind === 'none' && rows[3].from.length === 0, 'a read-only row sends nothing and draws "—"');
+  eq(TM.sendState({ ...LAB, pending_pages: null }).kind, 'unknown', 'a pending count that could not be taken is "Not counted", never "All sent"');
+  eq(TM.sendState({ ...LAB, pending_pages: 0, last_contribution_at: null }).kind, 'off', 'nothing sent yet and nothing waiting: "Nothing to send yet"');
+  ok(TM.rowMeta({ people: 0, pages: null }) === 'nobody has sent yet', 'zero people reads "nobody has sent yet", never "0 people" (gate F10)');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// THE REAL COMPOSITION, lifted from views/shared.js
+// ═════════════════════════════════════════════════════════════════════════
+function extract(source, name) {
+  const fm = new RegExp(`(?:^|\\n)(?:export\\s+)?(?:async\\s+)?function ${name}\\s*\\(`).exec(source);
+  if (fm) {
+    const start = fm.index + (fm[0].startsWith('\n') ? 1 : 0);
+    let p = source.indexOf('(', start); let pd = 0;
+    for (; p < source.length; p++) { if (source[p] === '(') pd++; else if (source[p] === ')') { pd--; if (pd === 0) { p++; break; } } }
+    let i = source.indexOf('{', p); let d = 0;
+    for (; i < source.length; i++) { if (source[i] === '{') d++; else if (source[i] === '}') { d--; if (d === 0) { i++; break; } } }
+    return source.slice(start, i).replace(/^export\s+/, '');
+  }
+  const cm = new RegExp(`(?:^|\\n)const ${name} =`).exec(source);
+  if (!cm) throw new Error(`extract: "${name}" not found`);
+  let i = cm.index + (cm[0].startsWith('\n') ? 1 : 0);
+  const start = i; let d = 0;
+  for (; i < source.length; i++) {
+    const c = source[i];
+    if ('({['.includes(c)) d++; else if (')}]'.includes(c)) d--; else if (c === ';' && d === 0) { i++; break; }
+  }
+  return source.slice(start, i);
+}
+const TOP = new Set([...SRC.matchAll(/(?:^|\n)(?:export\s+)?(?:async\s+)?function ([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1])
+  .concat([...SRC.matchAll(/(?:^|\n)const ([A-Za-z_$][\w$]*) =/g)].map((m) => m[1])));
+const STUBBED = new Set(['render', 'loadCohortDetails', 'onShowInvite', 'loadRevokeMembers', 'refreshConnections', 'loadConnections',
+  'loadAll', 'startShared', 'stopShared', 'notifyHost', 'onCardButton', 'wireListeners', 'copyInviteToken', 'runRevoke', 'wireTeam',
+  'SHELL_HOST', 'onSharedRailClick', 'onSharedBeforeUnload', 'renderSidebar', 'renderMain', 'loadTeamPeople', 'loadTeamStats', 'teamCache']);
+function lift(roots) {
+  const order = []; const seen = new Set();
+  const visit = (n) => {
+    if (seen.has(n) || STUBBED.has(n) || !TOP.has(n)) return;
+    seen.add(n);
+    const body = extract(SRC, n);
+    for (const m of body.matchAll(/\b([A-Za-z_$][\w$]*)\b/g)) if (m[1] !== n) visit(m[1]);
+    order.push([n, body]);
+  };
+  roots.forEach(visit);
+  return order;
+}
+const LIFTED = lift(['teamMainHtml', 'teamDrawerContent', 'freshState', 'freshTeam', 'ensureCard', 'teamOneConfirm']);
+const appEscape = extract(APP, 'escapeHtml');
+
+function sandbox() {
+  const env = { pro: false, busy: new Set() };
+  const deps = {
+    TM, TP, SBM, SBP, notice, statusChip, button, infoTip, explainerMark, identitySlotClass,
+    isPro: () => env.pro, setPro: () => {}, onProChange: () => () => {},
+    icon: () => '<svg></svg>', isCurrentMount: () => true,
+    reportAsyncActionFailure: () => {}, reportAsyncMountFailure: () => {},
+    isDomainWriteBusy: (d) => env.busy.has(d), getDomainWriteLabel: () => 'pull',
+    gatedLoader: () => '<p class="STUB-loader">Loading…</p>', navigate: () => {},
+    openSharedBrainWizard: () => {}, closeSharedBrainWizardIfOpen: () => {}, isSharedBrainWizardOpen: () => false,
+    render: () => {}, loadCohortDetails: () => Promise.resolve(), onShowInvite: () => Promise.resolve(), loadRevokeMembers: () => Promise.resolve(),
+    refreshConnections: () => Promise.resolve(), loadConnections: () => Promise.resolve(), loadAll: () => Promise.resolve(),
+    loadTeamPeople: () => {}, loadTeamStats: () => {},
+    fetch: () => new Promise(() => {}),
+    localStorage: { getItem: () => null, setItem: () => {} },
+  };
+  const names = Object.keys(deps);
+  const body = appEscape + '\n' +
+    'let state; let myMountToken = 7; let loadGate = null; let viewMounted = true; let tbPendingConfirm = null; let tbPendingOpen = null;\n' +
+    'const SHELL_HOST = Object.freeze({ mode: "view", el: null }); let hostCtx = SHELL_HOST;\n' +
+    'const teamCache = { connections: null, enabled: null, names: null, people: {} };\n' +
+    'let tb;\n' +
+    LIFTED.map(([, b]) => b).join('\n\n') + '\n' +
+    'state = freshState(); state.loading = false; state.enabled = true; tb = freshTeam();\n' +
+    'return { teamMainHtml, teamDrawerContent, ensureCard, teamOneConfirm, get state() { return state; }, set state(v) { state = v; }, get tb() { return tb; }, set tb(v) { tb = v; }, fresh: () => freshState(), freshTeam: () => freshTeam(), setPending: (v) => { tbPendingConfirm = v; } };';
+  const box = new Function('__env', ...names, body)(env, ...names.map((n) => deps[n]));
+  return { box, env };
+}
+
+const STATS = { 'early-computing': { name: 'Early Computing', pages: 312 }, 'night-sky': { name: 'Night Sky', pages: 48 }, 'shared-lab-notes': { name: 'Lab Notes', pages: 120 }, 'shared-star-club': { name: 'Star Club', pages: 260 } };
+function view(o) {
+  const { box, env } = sandbox();
+  box.state = Object.assign(box.fresh(), { loading: false, enabled: true }, o.state || {});
+  box.state.connections = o.connections || [];
+  box.tb = Object.assign(box.freshTeam(), { stats: STATS, openId: o.open || null, people: o.people || {} });
+  for (const [id, over] of Object.entries(o.cards || {})) Object.assign(box.ensureCard(id), over);
+  env.pro = !!o.pro;
+  for (const b of o.busy || []) env.busy.add(b);
+  return { html: box.teamMainHtml(), box, env };
+}
+function both(label, o) {
+  const s = view({ ...o, pro: false });
+  const p = view({ ...o, pro: true });
+  const faults = pageParityFaults({ simpleTabs: { team: s.html }, proTabs: { team: p.html } });
+  ok(faults.length === 0, label + ': never-hide parity over the REAL render, both modes', faults.join('\n      '));
+  ok(!IN_SYNC.test(words(s.html)) && !IN_SYNC.test(words(p.html)), label + ': never "In sync"');
+  ok(!/class="sidebar|sb-conn-list/.test(s.html), label + ': no sidebar markup (B-11)');
+  return { simple: s.html, pro: p.html, sw: words(s.html), pw: words(p.html), box: s.box };
+}
+const PEOPLE_LAB = { 'c-lab': { members: MEMBERS, self: 'f-you', at: ago(0.1) } };
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§4 the REAL page: every state, both modes; one primary by state');
+{
+  const L = both('the list (t1)', { connections: [LAB, STAR, BOOK], people: PEOPLE_LAB });
+  eq(primaryCount(L.simple), 1, 'the list with pages waiting: exactly ONE primary');
+  ok(/Send 23/.test(L.sw) && /Send 23 ≈ \$0\.020?–\$0\.11/.test(L.sw), 'the primary is "Send 23" with its price ON it (Simple)', L.sw.slice(0, 600));
+  ok(/AI summaries only/.test(L.sw), 'the reason in its short form on the narrow cell (Simple)');
+  ok(/Your pages → group/.test(L.sw) && /Group → your copy/.test(L.sw) && /From your domain/.test(L.sw), 'the columns are the legend');
+  ok(/Pulled 6 days ago/.test(L.sw) && /Get updates/.test(L.sw), 'Star Club: ○ Pulled 6 days ago with Get updates');
+  ok(/Start or join/.test(L.sw), 'Start or join is a header button');
+  ok(/3 people/.test(L.sw), 'the people who sent, counted from the cached members');
+
+  const quiet = both('the list, nothing waits', { connections: [STAR, BOOK] });
+  eq(primaryCount(quiet.simple), 0, 'nothing needs you: NO primary on the list (B-24)');
+
+  const conf = both('the list, Send’s confirm open', { connections: [LAB, STAR], cards: { 'c-lab': { pushConfirmOpen: true } } });
+  eq(primaryCount(conf.simple), 1, 'a confirm open: still ONE primary (the confirm owns it)');
+  ok(/Nothing has been sent yet/.test(conf.sw) && /spends API credits/.test(conf.sw), 'the confirm says the price and that nothing was sent (Simple)');
+
+  const loading = view({ state: { loading: true } });
+  ok(/aria-busy="true"/.test(loading.html) && /Reading your Shared Brains/.test(words(loading.html)), 'loading: a skeleton shaped like the list, with words for a screen reader');
+  const off = both('Shared Brain off', { state: { enabled: false } });
+  ok(/Join/.test(off.sw) && /Start a new one/.test(off.sw) && /turns it on/.test(off.sw), 'off: the two doors, and that joining turns it on');
+  const empty = both('in none', { connections: [] });
+  ok(/no Shared Brain yet/.test(empty.sw) && /Start a new one/.test(empty.sw), 'empty: the same two doors');
+  const err = both('list error', { state: { listError: 'The server did not answer.' } });
+  ok(/Could not load your Shared Brain connections/.test(err.sw) && /Try again/.test(err.sw), 'a list error is said, with Try again');
+
+  const A = both('admin page (t3)', { connections: [LAB, STAR], open: 'c-lab', people: PEOPLE_LAB });
+  eq(primaryCount(A.simple), 1, 'admin page with pages waiting: exactly ONE primary (Send)');
+  ok(/23 pages from Early Computing are ready to send/.test(A.sw), 'the Send row says what waits, from where');
+  ok(/only an AI summary of each page is shared, never your source/.test(A.sw), 'the reason line rides the Send row (Simple)');
+  ok(/Send 23 ≈ \$0\.020?–\$0\.11/.test(A.sw), 'the price is ON Send (Simple)');
+  ok(/Send and receive/.test(A.sw) && /Get updates/.test(A.sw) && /Combine/.test(A.sw), '"Send and receive": Get updates and Combine');
+  ok(/2 people sent since/.test(A.sw) && /per difference/.test(A.sw), 'Combine: what waits, priced per difference');
+  ok(/Pulled 1 day ago/.test(A.sw), '"Pulled 1 day ago", never "In sync"');
+  ok(/Who wrote it/.test(A.sw) && /River/.test(A.sw) && /48 pages · 40%/.test(A.sw), '"Who wrote it": people who sent, each with their share');
+  ok(/As of/.test(A.sw), 'the cached people are dated ("As of …")');
+  ok(/This connection/.test(A.sw) && !/Leave/.test(A.sw), 'This connection is a row; Leave is not on the page (it is in the drawer)');
+  ok(/Ask Lab Notes/.test(A.sw), 'Ask ‹name› in the header (its copy is on this computer)');
+  ok(/How Lab Notes moves/.test(A.simple), 'the flow picture (B-17) is drawn, named');
+  ok(/kit-viz-flow/.test(A.simple), '…as the kit flow component');
+  ok(/Times sent/.test(A.pw) && /First sent/.test(A.pw) && /104/.test(A.pw), 'Pro: the people TABLE (times sent, first sent)');
+  ok(/Repository/.test(A.pw) && /Pages that failed to send/.test(A.pw), 'Pro: the connection facts');
+
+  const M = both('member page, all sent (t2)', { connections: [STAR], open: 'c-star', people: { 'c-star': { members: [], self: 'f-you2', at: ago(1) } } });
+  eq(primaryCount(M.simple), 0, 'a member with nothing to send: NO primary (Get updates is secondary)');
+  ok(/All sent/.test(M.sw) && /Pulled 6 days ago/.test(M.sw), '✓ All sent · ○ Pulled 6 days ago');
+  ok(!/Combine/.test(M.sw), 'a member has no Combine row');
+
+  const R = both('read-only page', { connections: [BOOK], open: 'c-book' });
+  ok(!/Send your pages/.test(R.sw) && /Get updates/.test(R.sw), 'a read-only member: no Send row; Get updates');
+
+  const SK = both('skipped pages + a rejected token', {
+    connections: [{ ...LAB, permanent_skip: ['concepts/a.md', 'concepts/b.md'] }], open: 'c-lab', people: PEOPLE_LAB,
+    cards: { 'c-lab': { tokenCheck: { kind: 'rejected', message: 'GitHub said the token is not valid.' } } },
+  });
+  ok(/2 pages failed to send/.test(SK.sw) && /Retry on next send/.test(SK.sw), 'skipped pages: a warning row with its one button (Simple)');
+  ok(/GitHub rejected the stored token/.test(SK.sw), 'a rejected token is said on the page (Simple)');
+
+  const C2 = both('Send confirm + Combine confirm requested together', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { synthesizeConfirmOpen: true } } });
+  eq(primaryCount(C2.simple), 1, 'Combine’s confirm open: ONE primary (the confirm’s); Send steps down');
+  ok(/Combine the new sends now\?/.test(C2.sw) && /Nothing has been written yet/.test(C2.sw), 'the Combine confirm says what it does and that nothing is written yet');
+  const sb = sandbox().box;
+  Object.assign(sb.ensureCard('c-a'), { synthesizeConfirmOpen: true });
+  Object.assign(sb.ensureCard('c-b'), { pushConfirmOpen: true });
+  sb.teamOneConfirm('push-open');
+  ok(!sb.ensureCard('c-a').synthesizeConfirmOpen && !sb.ensureCard('c-b').pushConfirmOpen, 'opening a confirm closes every other simple confirm (one at a time)');
+
+  const out = both('an outcome', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { message: 'Synthesis complete: 38 pages written.', lastAction: 'synthesize', error: false } } });
+  ok(/Combined\./.test(out.sw) && !/Synthesis/.test(out.sw), 'an outcome says "Combined", never "Synthesis" (B-16)');
+
+  const pend = view({ connections: [LAB], open: 'c-lab', people: PEOPLE_LAB });
+  pend.box.setPending('c-lab');
+  const h2 = pend.box.teamMainHtml();
+  ok(/Nothing has been sent yet/.test(words(h2)), "Home's Send opens this page WITH Send's priced confirm open (never skipped)");
+
+  const GH = both('admin GitHub page', { connections: [{ ...LAB, storage_type: 'github' }], open: 'c-lab', people: PEOPLE_LAB });
+  ok(/Invite/.test(GH.sw), 'an admin of a GitHub Shared Brain has Invite in the header');
+  const LOCAL = both('admin local page', { connections: [{ ...LAB, storage_type: 'local', local_storage_path: '/x' }], open: 'c-lab', people: PEOPLE_LAB });
+  ok(!/\bInvite\b/.test(LOCAL.sw), 'a local-folder brain has no Invite (an invite names a GitHub repository)');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5 the drawers');
+{
+  const inv = TP.inviteDrawer({ name: 'Lab Notes', collaboratorsUrl: 'https://github.com/lab/lab-notes/settings/access', repoPath: 'lab/lab-notes', code: 'cur_inv_abc', loading: false });
+  const iw = words(inv.drawer.headHtml + inv.bodyHtml + inv.drawer.footHtml);
+  ok(/Invite someone to Lab Notes/.test(iw) && /Add them on GitHub/.test(iw) && /Send them the code/.test(iw) && /They join/.test(iw), 'Invite: a three-step rail');
+  ok(/Copy the invite code/.test(iw) && /Open GitHub/.test(iw), 'Invite: Open GitHub and Copy the invite code');
+  ok(/not a password, not your admin token/.test(iw), 'Invite: says it is not a password and not the admin token');
+  ok(!/cur_inv_abc|sbat_/.test(inv.bodyHtml), 'Invite: the code is never drawn as a field (copy only), no admin token');
+  ok(/Copied ✓/.test(words(TP.inviteDrawer({ name: 'x', code: 'c', copied: true }).bodyHtml)), 'Invite: Copied ✓ after the copy');
+
+  const cd = TP.connectionDrawer({ name: 'Lab Notes', github: true, facts: TM.connectionFacts(LAB), admin: true, leavesLine: 'An AI summary of each page.' });
+  const cw = words(cd.drawer.headHtml + cd.bodyHtml + cd.drawer.footHtml);
+  ok(/Leave Lab Notes…/.test(cw), 'This connection: Leave ‹name›… is in the drawer (F11)');
+  ok(/Check now/.test(cw) && /Replace token…/.test(cw) && /Rotate…/.test(cw), 'This connection: token check, Replace token…, Rotate… (admin)');
+  const ask = TP.connectionDrawer({ name: 'Lab Notes', github: true, facts: TM.connectionFacts(LAB), leaveAsk: true, leaveWords: 'Your wiki files stay.', leaveExtra: 'You are this Shared Brain’s admin.' });
+  const aw = words(ask.bodyHtml + ask.drawer.footHtml);
+  ok(/Leave Lab Notes\?/.test(aw) && /Your wiki files stay/.test(aw) && /admin/.test(aw), 'Leave asks first and says what it removes');
+
+  const rows = TM.peopleRows(MEMBERS, 'f-you');
+  const pd = TP.personDrawer({ person: rows[1], canRemove: true });
+  ok(/Remove River…/.test(words(pd.drawer.footHtml)), 'a person: Remove ‹name›… for an admin');
+  ok(!/Remove/.test(words(TP.personDrawer({ person: rows[0], canRemove: true }).drawer.footHtml)), 'never Remove yourself');
+  ok(!/Remove/.test(words(TP.personDrawer({ person: rows[1], canRemove: false }).drawer.footHtml)), 'a member cannot Remove');
+
+  const sj = TP.startJoinDrawer({ chosen: 'join' });
+  const sw = words(sj.bodyHtml + sj.drawer.footHtml);
+  ok(/Join/.test(sw) && /Start a new one/.test(sw) && /Paste the invite/.test(sw) && /Continue to join/.test(sw), 'Start or join: two doors, the join steps, Continue');
+  ok(/the app does not create it/.test(words(TP.startJoinDrawer({ chosen: 'start' }).bodyHtml)), 'Start: the repository is made on GitHub first');
+}
+
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

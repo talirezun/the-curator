@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+/**
+ * test-home.js — OFFLINE suite: HOME (B-18, owner-approved 2026-12-02; h1).
+ *
+ * Drives the REAL views/home/model.js and page.js in plain Node:
+ *   §1 aggregation truth — Needs you is exactly the things that need you,
+ *      counted from the data the app already has: a Shared Brain's pages
+ *      waiting (a pull that is behind NEVER), a domain's last Health scan with
+ *      issues (never a domain never scanned, never a read-only mirror), a
+ *      project's kept reading with needs (never a project with no reading);
+ *      each row tagged with its brain; nothing invented when a part could not
+ *      be read.
+ *   §2 one primary by state — the FIRST row's button, priced when it is a
+ *      Send; none when nothing needs you.
+ *   §3 never-hide and Pro parity over the real render — Pro adds only the
+ *      flow; the price and the reason ride the Send row in Simple; Home never
+ *      says "In sync".
+ *   §4 the cards — three, one per brain, in order, ≤ 3 rows, the rest counted;
+ *      "Not checked" for what was never read, never ✓.
+ */
+import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+
+const HM = await import('../src/public/next/views/home/model.js');
+const { homePageHtml } = await import('../src/public/next/views/home/page.js');
+const { primaryCount } = await import('../src/public/next/shared/bands.js');
+
+let pass = 0;
+let fail = 0;
+function ok(cond, name, detail) {
+  if (cond) { pass++; console.log('  ✓ ' + name); } else { fail++; console.log('  ✗ ' + name + (detail !== undefined ? '\n      ' + String(detail).slice(0, 1200) : '')); }
+}
+const eq = (a, b, name) => ok(a === b, name, 'got ' + JSON.stringify(a) + ', expected ' + JSON.stringify(b));
+const section = (t) => console.log('\n' + t);
+const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
+
+const NOW = Date.now();
+const ago = (h) => new Date(NOW - h * 3600 * 1000).toISOString();
+const DOMAINS = [
+  { slug: 'early-computing', displayName: 'Early Computing', pageCount: 312, lastIngestDate: ago(48), health: { count: 3, stale: false, scannedAt: ago(0.05) } },
+  { slug: 'night-sky', displayName: 'Night Sky', pageCount: 48, lastIngestDate: ago(500), health: { count: 0, stale: false, scannedAt: ago(70) } },
+  { slug: 'reading', displayName: 'Reading', pageCount: 141, lastIngestDate: ago(20), health: { count: 1, stale: true, scannedAt: ago(30) } },
+  { slug: 'fresh', displayName: 'Fresh', pageCount: 2, lastIngestDate: ago(1), health: null },
+  { slug: 'shared-lab-notes', displayName: 'Lab Notes', pageCount: 120, readonly: true, health: { count: 9 } },
+];
+const EST = { modelLabel: 'Flash Lite 3.5', costNote: 'priced', push: { pages: 23, usdLow: 0.02, usdHigh: 0.11 }, resolve: { usd: 0.0005 } };
+const TEAM = { enabled: true, connections: [
+  { id: 'c1', label: 'Lab Notes', local_domains: ['early-computing'], pending_pages: 23, has_admin_token: true, last_pull_at: ago(24), estimate: EST },
+  { id: 'c2', label: 'Star Club', local_domains: ['night-sky'], pending_pages: 0, last_pull_at: ago(24 * 6), last_contribution_at: ago(72), estimate: EST },
+  { id: 'c3', label: 'Unknown Count', local_domains: ['reading'], pending_pages: null, last_pull_at: ago(1), estimate: EST },
+  { id: 'c4', label: 'Book Circle', read_only: true, local_domains: [], pending_pages: 0, last_pull_at: ago(24) },
+] };
+const PROJECTS = [
+  { domain: 'projects', project: 'tidepool', lastWriteAt: ago(0.2), needs: ['Codex reads old instructions', 'Antigravity saves to the wrong place'], resumes: false },
+  { domain: 'projects', project: 'harbor-api', lastWriteAt: ago(3), needs: [], resumes: true },
+  { domain: 'projects', project: 'never-read', lastWriteAt: null, needs: null, resumes: false },
+];
+const DATA = { domains: DOMAINS, team: TEAM, projects: PROJECTS, now: NOW, sync: { configured: true, lastSync: ago(2) }, folder: '~/Curator' };
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§1 aggregation truth');
+{
+  const n = HM.homeNeeds(DATA);
+  eq(n.length, 4, 'four things need you: Lab Notes send, Early Computing (3), Reading (1), tidepool (2)');
+  eq(n.map((x) => x.brain).join(','), 'team,you,you,agents', 'the order: Team’s sends, Your brain, Agents’ brain');
+  ok(/23 pages are ready to send to Lab Notes/.test(n[0].title), 'the send row says how many and where', n[0].title);
+  ok(n[0].detail.includes('only an AI summary of each page is shared, never your source'), 'it carries the reason line');
+  ok(!n.some((x) => x.key === 'team:c2'), 'Star Club (pulled 6 days ago, nothing to send) is NOT a need (B-24)');
+  ok(!n.some((x) => x.key === 'team:c3'), 'a pending count that could not be taken is not a need (and not "fine")');
+  ok(!n.some((x) => x.key === 'team:c4'), 'a read-only membership sends nothing, so needs nothing');
+  ok(!n.some((x) => x.key === 'you:fresh'), 'a domain never scanned is not a need (no invented count)');
+  ok(!n.some((x) => /shared-/.test(x.key)), 'a read-only mirror is not one of Your brain’s domains');
+  ok(n.some((x) => x.key === 'you:reading' && /before the wiki last changed/.test(x.detail)), 'a stale scan says it was checked before the last change');
+  ok(!n.some((x) => /never-read|harbor/.test(x.key)), 'a project with no kept reading, or nothing to do, is not a need');
+  ok(/tidepool: 2 need a step/.test(n[3].title) && /Codex reads old instructions · Antigravity/.test(n[3].detail), 'the project row names its steps');
+  eq(HM.homeNeeds({}).length, 0, 'nothing read: nothing listed (never a guess)');
+  eq(HM.homeNeeds({ team: { enabled: false, connections: TEAM.connections } }).length, 0, 'Shared Brain off: its connections add nothing');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§2 one primary by state');
+{
+  const n = HM.homeNeeds(DATA);
+  eq(n.filter((x) => x.primary).length, 1, 'exactly one row is primary');
+  ok(n[0].primary && n[0].fix.kind === 'send' && n[0].fix.paid && n[0].fix.paid.low === 0.02, 'the first row, and its Send carries the price');
+  const html = homePageHtml({ pro: false, needs: n, cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator' });
+  eq(primaryCount(html), 1, 'the page draws ONE primary');
+  ok(/Send 23 ≈ \$0\.020?–\$0\.11/.test(words(html)), 'the primary is Send 23 with its price ON it', words(html).slice(0, 400));
+  const quiet = homePageHtml({ pro: false, needs: [], cards: HM.homeCards({}), sentence: 'Plain markdown, yours', flow: null });
+  eq(primaryCount(quiet), 0, 'nothing needs you: no primary');
+  ok(/Nothing needs you right now/.test(words(quiet)), '…and it says so');
+  const onlyHealth = HM.homeNeeds({ domains: DOMAINS });
+  ok(onlyHealth[0].primary && onlyHealth[0].fix.label === 'Review…', 'with no send waiting, the first health row is the primary (Review…)');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§3 never-hide and Pro parity over the real render');
+{
+  const model = (pro) => ({ pro, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator' });
+  const s = homePageHtml(model(false));
+  const p = homePageHtml(model(true));
+  const faults = pageParityFaults({ simpleTabs: { home: s }, proTabs: { home: p } });
+  ok(faults.length === 0, 'never-hide parity, Simple vs Pro', faults.join('\n      '));
+  ok(/How your knowledge moves/.test(words(p)) && !/How your knowledge moves/.test(words(s)), 'the flow is Pro only (B-18)');
+  ok(!/\bin[\s-]+sync\b/i.test(words(s) + words(p)), 'Home never says "In sync"');
+  ok(/Pulled 6 days ago/.test(words(s)), 'Star Club reads "Pulled 6 days ago" on its card (a state)');
+  ok(/backed up 2 hr ago/.test(words(s)) && /4 need you/.test(words(s)), 'the header: backed up ‹age› · ◆ 4 need you', words(s).slice(0, 300));
+  ok(/Team’s brain · from Early Computing/.test(words(s)), 'each row is tagged with its brain');
+  const loading = homePageHtml({ pro: false, loading: true, needs: [], cards: null });
+  ok(/aria-busy="true"/.test(loading) && /Reading what needs you/.test(words(loading)), 'loading: skeletons with words for a screen reader');
+  const missing = homePageHtml({ pro: false, needs: [], cards: HM.homeCards({}), missing: ['team'] });
+  ok(/Team’s brain could not be read just now/.test(words(missing)) && /Read again/.test(words(missing)), 'a part that could not be read is said, never silently dropped');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§4 the cards');
+{
+  const c = HM.homeCards(DATA);
+  eq(c.you.rows.length, 3, 'Your brain: three rows');
+  eq(c.you.more, 1, '…and "1 more" (the four non-mirror domains)');
+  ok(c.you.rows.every((r) => r.title !== 'Lab Notes'), 'no mirror on Your brain’s card');
+  const fresh = HM.homeCards({ domains: [DOMAINS[3]] }).you.rows[0];
+  ok(fresh.kind === 'unknown' && fresh.word === 'Not checked', 'a domain never scanned: "Not checked", never ✓');
+  eq(HM.homeCards({ domains: [DOMAINS[1]] }).you.rows[0].kind, 'ready', 'a clean, current scan: ✓ Healthy');
+  const t = c.team.rows;
+  ok(t[0].kind === 'needs-you' && t[0].word === '23 to send', 'Lab Notes: ◆ 23 to send');
+  ok(t[1].kind === 'off' && t[1].word === 'Pulled 6 days ago', 'Star Club: ○ Pulled 6 days ago');
+  const a = c.agents.rows;
+  ok(a[0].kind === 'needs-you' && a[1].kind === 'ready' && a[1].word === 'Resumes' && a[2].word === 'Not checked here', 'Agents’ brain: ◆ needs a step · ✓ Resumes · ○ Not checked here');
+  const page = homePageHtml({ pro: false, needs: [], cards: c, sentence: 'x' });
+  const order = [...page.matchAll(/class="hm-card" data-brain="([a-z]+)"/g)].map((m) => m[1]).join(',');
+  eq(order, 'you,team,agents', 'three cards in brain order');
+  ok(/Your brain/.test(words(page)) && /Team’s brain/.test(words(page)) && /Agents’ brain/.test(words(page)), 'one label per brain (B-26)');
+}
+
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

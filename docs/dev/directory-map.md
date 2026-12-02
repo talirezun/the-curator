@@ -246,6 +246,14 @@ src/
                     views/chat.js messageCostUsd (tier-aware, cache multipliers), so Settings says
                     Chat's typical range with Chat's own formula; held EQUAL to the real messageCostUsd
                     by scripts/test-settings-page.js §6.
+    next/views/team/  — Team's brain (2026-12-02): model.js (the words: pullState never "In sync",
+                    sendState, combineState "N people sent since", listRows' one primary, the flow),
+                    page.js (the list, one Shared Brain's page, the drawers: Invite, Start or join,
+                    This connection, a person, a row), team.css (layout only, `tb-*`). Gathered by
+                    views/shared.js's Team's brain block (registerView('shared'), no sidebar).
+    next/views/home.js + next/views/home/ — Home (2026-12-02, B-18): home.js gathers the local reads
+                    and draws; model.js decides Needs you and the three cards; page.js draws them;
+                    home.css (layout only, `hm-*`).
     next/views/shared-brain/ — phase 5 release 2 (v4.7.0, CONTRACT-sharedbrain-v470): the Domain
                     page's SHARED BRAIN TAB on the kit. model.js — pure, DOM-free: the role, the ONE
                     status sentence, the "Next steps" checklist (ticked from last_push_at /

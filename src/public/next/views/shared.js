@@ -4565,9 +4565,9 @@ function teamPeopleOf(id) {
 
 /** Is a flow with its own primary open on this card (a confirm, the Replace
  *  token panel, the revoke panel or the shown-once admin token)? */
-function teamFlowOpen(card) {
+function teamFlowOpen(card, conn) {
   return !!(card && (card.pushConfirmOpen || card.synthesizeConfirmOpen || card.rotateConfirmOpen || card.shownAdminToken
-    || card.revokeOpen || (card.tokenForm && card.tokenForm.open)));
+    || card.revokeOpen || (card.tokenForm && card.tokenForm.open) || (conn && sbTokenPanelOpen(conn, card))));
 }
 /** One simple confirm at a time on Team's brain: opening Send's or Combine's
  *  confirm closes the other one (on every Shared Brain). Confirms that hold a
@@ -4632,7 +4632,7 @@ function teamListModel() {
   m.rowBusy = {};
   // An open confirm (or a shown-once token) owns the view's one primary: the
   // row's Send steps down while it is on screen.
-  if (state.connections.some((c) => teamFlowOpen(ensureCard(c.id)))) for (const r of m.rows) if (r.action) r.action.primary = false;
+  if (state.connections.some((c) => teamFlowOpen(ensureCard(c.id), c))) for (const r of m.rows) if (r.action) r.action.primary = false;
   for (const r of m.rows) {
     const conn = findConnection(r.id);
     const card = ensureCard(r.id);
@@ -4690,7 +4690,7 @@ function teamBrainModel(conn) {
   let sendRow = null;
   // The page's one primary: Send while pages wait — unless a confirm, a
   // token panel or a shown-once token is open, which owns it then.
-  const sendPrimary = send.kind === 'needs-you' && !teamFlowOpen(card);
+  const sendPrimary = send.kind === 'needs-you' && !teamFlowOpen(card, conn);
   if (!readOnly) {
     const w = TM.sendRowWords(conn, { nameOf: teamName });
     const paid = TM.sendPaid(conn);
