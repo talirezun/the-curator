@@ -150,6 +150,16 @@ try {
     rmSync(path.join(DOMAINS, 'beta', 'state', 'beacon'), { recursive: true, force: true });
     amb3 = await agree('the same project deleted outside the store');
     ok(!amb3.has('beacon'), 'M1: … its deletion is seen at once');
+    // A folder already in state/ that turns INTO a project (project.md
+    // written inside it): only that folder's own mtime changes.
+    mkdirSync(path.join(DOMAINS, 'beta', 'state', 'beacon'), { recursive: true });
+    amb3 = await agree('an empty folder in state/ (not a project yet)');
+    ok(!amb3.has('beacon'), 'M1: … an empty folder is no project');
+    writeFileSync(path.join(DOMAINS, 'beta', 'state', 'beacon', 'project.md'), '# Project brief — beacon\n');
+    amb3 = await agree('project.md written into that existing folder');
+    ok(JSON.stringify(amb3.get('beacon')) === JSON.stringify(['alpha', 'beta']), 'M1: … is seen at once (the folder\'s own mtime is in the signature)', [...amb3]);
+    rmSync(path.join(DOMAINS, 'beta', 'state', 'beacon'), { recursive: true, force: true });
+    await agree('and removed again');
     // A domain created by another process, named like a project.
     makeDomain('solo');
     amb3 = await agree('a domain created outside the store');
@@ -265,8 +275,8 @@ try {
       const plainP = composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light' });
       const holes = plainP.split('\n\n').map((para, k) => (k === 1 ? para.split(/\s+/).filter((_, x) => x % 6 !== 3).join(' ') : para)).join('\n\n');
       const r3 = analyse(holes, {});
-      ok(r3.blockState === 'older' && r3.blockDiff.missingRuns > 12 && r3.blockDiff.missing.length === 12 && r3.blockDiff.truncated === true,
-        'many holes: 12 listed, the true count in missingRuns, truncated said', { runs: r3.blockDiff.missingRuns, listed: r3.blockDiff.missing.length });
+      ok(r3.blockState === 'older' && !!r3.blockDiff && r3.blockDiff.missingRuns > 12 && r3.blockDiff.missing.length === 12 && r3.blockDiff.truncated === true,
+        'many holes (the lead sentence among them): 12 listed, the true count in missingRuns, truncated said', r3.blockDiff && { runs: r3.blockDiff.missingRuns, listed: r3.blockDiff.missing.length });
     }
     const oneWord = plain.replace('ALWAYS before you stop', 'sometimes before you stop');
     const ow = analyse(oneWord, {});
@@ -436,7 +446,7 @@ try {
     // a negation past the budget is still listed.
     let pile = plain;
     const words = P1(plain).split(/\s+/);
-    for (let k = 4; k < words.length - 4; k += 4) pile = pile.replace(' ' + words.slice(k, k + 2).join(' ') + ' ', ' ' + words.slice(k, k + 2).join(' ') + ' ' + 'Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore '.repeat(3) + ' ');
+    for (let k = 12; k < words.length - 4; k += 4) pile = pile.replace(' ' + words.slice(k, k + 2).join(' ') + ' ', ' ' + words.slice(k, k + 2).join(' ') + ' ' + 'Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore '.repeat(3) + ' ');
     pile = pile.replace('record the `seen` map', 'never record anything. record the `seen` map');
     const sp = analyse(pile, {});
     ok(sp.blockState === 'edited' && sp.blockDiff.omittedRuns > 0 && sp.blockDiff.omittedWords > 0 && sp.blockDiff.truncated === true,
@@ -495,7 +505,7 @@ try {
     // Minor 3 — an insertion inside the lead sentence.
     const inLead = plain.replace("This repository's working state lives", "This repository's shared working state lives");
     const sl = analyse(inLead, {});
-    ok(sl.blockState === 'edited' && sl.blockDiff.added.some((x) => x.text === 'shared') && sl.blockStart !== null,
+    ok(sl.blockState === 'edited' && !!sl.blockDiff && sl.blockDiff.added.some((x) => x.text === 'shared') && sl.blockStart !== null,
       'minor 3: a word added inside the lead sentence is found, compared and framed (edited, "shared" listed)', { st: sl.blockState, d: sl.blockDiff });
     const inLeadOld = inLead.replace('ALWAYS before you stop', 'before you stop');
     const slo = analyse(inLeadOld, {});
