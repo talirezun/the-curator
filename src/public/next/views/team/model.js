@@ -1,0 +1,309 @@
+// views/team/model.js — what TEAM'S BRAIN says, decided from plain data
+// (B-11…B-17, B-22…B-24, B-27; owner-approved 2026-12-02; acceptance pictures
+// t1–t6 in handoffs/2026-12-02-brains-design/).
+//
+// DOM-FREE and import-light: scripts/test-team-brain.js runs every function
+// here in plain Node. views/shared.js gathers its state (GET /list, the cached
+// members, each connection's card) into these calls and views/team/page.js
+// draws the answers from the kit.
+//
+// ── HONEST BY CONSTRUCTION ──────────────────────────────────────────────────
+//   · A copy that is behind is a STATE, never a need (B-24): "○ Pulled 6 days
+//     ago", with Get updates secondary. ✓ "Pulled …" only for a recent pull.
+//     NEVER "In sync": the app cannot know what the group holds without a
+//     network read (P11). `pullState` is the one place this is decided.
+//   · Combine says what waits (B-27): "○ N people sent since" — each person's
+//     LAST send against the last combine, from the members data the page
+//     already has (a per-send count is not in that data), or "Nothing new to
+//     combine" with no button. Its price is per difference, never a total
+//     (the number of differences is only known during the run).
+//   · "Who wrote it" lists only people who have SENT (invited-but-never-sent
+//     people are invisible in the data, B-14).
+//   · There is no send or pull history: only the last timestamps (B-17).
+//
+// The word "In sync" (any case) never comes out of this file; the suite holds
+// every string it returns to that.
+
+import { fmtCount, fmtPages, fmtAge } from '../../shared/format.js';
+import * as SBM from '../shared-brain/model.js';
+
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const str = (v) => (typeof v === 'string' ? v : '');
+const ms = (iso) => { const t = typeof iso === 'string' ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : null; };
+const DAY = 86400000;
+
+/** A pull within this many days reads ✓ (B-24); older reads ○, never ◆. */
+export const PULL_RECENT_DAYS = 3;
+
+/** The reason line every Send carries (F3): what leaves, and only that. */
+export const SEND_REASON = 'only an AI summary of each page is shared, never your source';
+/** Its short form, for the list's narrow cell. */
+export const SEND_REASON_SHORT = 'AI summaries only';
+
+/** Words this page may never say (B-24 and the Simple words rule). */
+export const TEAM_FORBIDDEN = Object.freeze([/\bin sync\b/i, /\bfellow\b/i, /\bcohort\b/i, /\bsynthesis\b/i]);
+
+const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// THE TWO DIRECTIONS (the table's columns are the legend, B-12)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * Group → your copy. { kind: 'ready' | 'off', text, recent }
+ *   ready  ✓ "Pulled 1 day ago" — a pull within PULL_RECENT_DAYS
+ *   off    ○ "Pulled 6 days ago" / "Not pulled yet" — neutral, NEVER a need
+ */
+export function pullState(conn, now = Date.now()) {
+  const t = ms(conn && conn.last_pull_at);
+  if (t === null) return { kind: 'off', text: 'Not pulled yet', recent: false };
+  const age = fmtAge(conn.last_pull_at, now) || 'a while ago';
+  const recent = now - t <= PULL_RECENT_DAYS * DAY;
+  return { kind: recent ? 'ready' : 'off', text: 'Pulled ' + age, recent };
+}
+
+/**
+ * Your pages → group. { kind, text, sub?, count }
+ *   read-only  none (the cell is "—"): you read this brain, you send nothing
+ *   needs-you  ◆ "23 to send" + "AI summaries only"
+ *   unknown    "Not counted" — the count could not be taken (never "all sent")
+ *   ready      ✓ "All sent" + "3 days ago" (only after a real send)
+ *   off        ○ "Nothing to send yet"
+ */
+export function sendState(conn, now = Date.now()) {
+  if (conn && conn.read_only === true) return { kind: 'none', text: '', count: 0 };
+  const { pending } = SBM.pendingOf(conn);
+  if (pending === null) return { kind: 'unknown', text: 'Not counted', sub: 'the pages waiting could not be counted', count: null };
+  if (pending > 0) return { kind: 'needs-you', text: fmtCount(pending) + ' to send', sub: SEND_REASON_SHORT, count: pending };
+  if (SBM.hasPushed(conn)) return { kind: 'ready', text: 'All sent', sub: fmtAge(conn.last_contribution_at, now) || '', count: 0 };
+  return { kind: 'off', text: 'Nothing to send yet', count: 0 };
+}
+
+/** The price of sending `pending` pages, as a kit button's `paid` (or null
+ *  when there is no honest figure — the reason line then says why). */
+export function sendPaid(conn) {
+  const est = conn && conn.estimate;
+  const s = SBM.priceState(est);
+  if (s === 'free') return { low: 0, high: 0 };
+  if (s === 'priced') return { low: est.push.usdLow, high: est.push.usdHigh };
+  return null;
+}
+
+/** Why Send has no price on it (never-hide), or ''. */
+export function sendPriceNote(conn) {
+  const est = conn && conn.estimate;
+  const s = SBM.priceState(est);
+  if (s === 'needs-key') return 'add an AI key in Settings to send';
+  if (s === 'unpriced') return 'summarised on ' + (str(est.modelLabel) || 'your AI model') + ' · its price is not published, so no estimate';
+  if (s === 'unknown') return 'spends API credits · no estimate could be made';
+  return '';
+}
+
+/** Combine's per-difference price as a kit `paid` ({usd, per}), or null. */
+export function combinePaid(conn) {
+  const est = conn && conn.estimate;
+  const s = SBM.priceState(est);
+  if (s === 'free') return { usd: 0, per: 'difference' };
+  if (est && est.resolve && num(est.resolve.usd) !== null) return { usd: est.resolve.usd, per: 'difference' };
+  return null;
+}
+
+/**
+ * What waits for Combine (B-27). `members` is the cached members list, or
+ * null when it has not been read.
+ *   { kind: 'unknown', text: 'Not read yet' }       members not read
+ *   { kind: 'ready', text: 'Nothing new to combine', count: 0, canRun: false }
+ *   { kind: 'off', text: '1 person sent since', count: 1, names: ['River'], canRun: true }
+ * "since" = after the last combine run from this computer
+ * (`last_synthesis_at`); never run → everyone who has sent.
+ */
+export function combineState(conn, members, selfId) {
+  if (!Array.isArray(members)) return { kind: 'unknown', text: 'Not read yet', count: null, names: [], canRun: true };
+  const since = ms(conn && conn.last_synthesis_at);
+  const after = members.filter((m) => {
+    const t = ms(m && m.last_contributed_at);
+    return t !== null && (since === null || t > since);
+  });
+  if (!after.length) return { kind: 'ready', text: 'Nothing new to combine', count: 0, names: [], canRun: false };
+  const names = after.map((m) => SBM.memberName(m, selfId)).map((n) => (n === 'you' ? 'You' : n));
+  return {
+    kind: 'off',
+    text: fmtCount(after.length) + (after.length === 1 ? ' person sent since' : ' people sent since'),
+    count: after.length,
+    names,
+    canRun: true,
+  };
+}
+
+/** The Combine row's second line: who sent since, when the last run was, and what the AI is asked. */
+export function combineLine(conn, cs, now = Date.now()) {
+  const last = ms(conn && conn.last_synthesis_at) !== null ? fmtAge(conn.last_synthesis_at, now) : null;
+  const who = cs && cs.count > 0 ? SBM.listWords(cs.names.slice(0, 3)) + (cs.names.length > 3 ? ' and ' + fmtCount(cs.names.length - 3) + ' more' : '') : '';
+  const lead = who
+    ? (last ? who + ' sent since the last combine, ' + last : 'Never combined from this computer · ' + who + ' sent')
+    : (last ? 'Last combined ' + last : 'Never combined from this computer');
+  return lead + ' · the AI is asked only where two people say different things';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// THE LIST (t1): one row per Shared Brain, one action per row
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * The rows. `nameOf(slug)` gives a domain's display name; `peopleOf(id)` the
+ * cached number of people who sent (or null); `mirrorPagesOf(conn)` the local
+ * copy's page count (or null).
+ * Each row: { id, name, role, roleWord, people, pages, from: [names], send, pull,
+ *             action: { kind: 'send'|'pull'|null, primary }, readOnly }
+ * The ONE primary is the first row that needs you (a Send); every other
+ * action is secondary (B-12, P7-10). A copy that is behind is never a need.
+ */
+export function listRows(conns, o = {}) {
+  const now = num(o.now) !== null ? o.now : Date.now();
+  const nameOf = typeof o.nameOf === 'function' ? o.nameOf : (d) => d;
+  const peopleOf = typeof o.peopleOf === 'function' ? o.peopleOf : () => null;
+  const pagesOf = typeof o.mirrorPagesOf === 'function' ? o.mirrorPagesOf : () => null;
+  let primaryGiven = false;
+  return (Array.isArray(conns) ? conns : []).map((c) => {
+    const role = SBM.roleOf(c);
+    const send = sendState(c, now);
+    const pull = pullState(c, now);
+    let action = null;
+    if (send.kind === 'needs-you') {
+      action = { kind: 'send', primary: !primaryGiven };
+      primaryGiven = true;
+    } else if (!pull.recent) {
+      action = { kind: 'pull', primary: false };
+    }
+    return {
+      id: str(c && c.id), name: str(c && c.label) || '(unnamed)', role,
+      roleWord: role === 'read-only' ? 'reads only' : role,
+      people: peopleOf(c && c.id), pages: pagesOf(c),
+      from: role === 'read-only' ? [] : SBM.localsOf(c).map(nameOf),
+      send, pull, action, readOnly: role === 'read-only',
+    };
+  });
+}
+
+/** The list's one sentence: how many you're in (the needs-you mark beside it
+ *  is the page's: "◆ Pages wait to send", only when one does). */
+export function listSentence(rows) {
+  const n = rows.length;
+  return 'You’re in ' + fmtCount(n) + (n === 1 ? ' Shared Brain' : ' Shared Brains');
+}
+/** Does any row need you (a Send waiting)? */
+export function listNeedsYou(rows) {
+  return rows.some((r) => r.send && r.send.kind === 'needs-you');
+}
+
+/** A row's meta line: "3 people · 120 shared pages" (what is known). */
+export function rowMeta(r) {
+  const bits = [];
+  // "0 people" reads as broken (gate F10): nobody has sent yet, said so.
+  if (num(r.people) !== null) bits.push(r.people === 0 ? 'nobody has sent yet' : fmtCount(r.people) + (r.people === 1 ? ' person' : ' people'));
+  if (num(r.pages) !== null) bits.push(fmtCount(r.pages) + ' shared ' + (r.pages === 1 ? 'page' : 'pages'));
+  return bits.join(' · ');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ONE SHARED BRAIN (t2, t3, t6)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** "Who wrote it" (B-14): people who have SENT, each with their share. */
+export function peopleRows(members, selfId, now = Date.now()) {
+  const rows = SBM.memberRows(members, selfId, now);
+  const list = Array.isArray(members) ? members : [];
+  return rows.map((r, i) => {
+    const m = list[i] || {};
+    const first = ms(m.first_contributed_at);
+    return {
+      ...r,
+      display: r.self ? 'You' : r.name,
+      initials: (r.self ? 'You' : r.name).replace(/[^A-Za-z0-9 ]/g, '').trim().slice(0, 2).toUpperCase() || '··',
+      sends: num(m.submissions),
+      since: first === null ? '' : 'since ' + new Date(first).toLocaleString('en', { month: 'short', timeZone: 'UTC' }),
+      firstText: first === null ? '—' : new Date(first).toLocaleString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+      sentText: r.lastText === 'not reported' ? 'not reported' : 'sent ' + r.lastText,
+    };
+  });
+}
+
+/** The header's facts line: "3 people · 120 shared pages". */
+export function brainFacts(o) {
+  const bits = [];
+  if (num(o.people) !== null) bits.push(o.people === 0 ? 'nobody has sent yet' : fmtCount(o.people) + (o.people === 1 ? ' person' : ' people'));
+  if (num(o.pages) !== null) bits.push(fmtCount(o.pages) + ' shared ' + (o.pages === 1 ? 'page' : 'pages'));
+  return bits.join(' · ');
+}
+
+/**
+ * The flow (B-17): You (+ your domains) and the others → the shared wiki →
+ * your copy. Edges carry state only where it matters: your edge carries the
+ * pages waiting (◆ N to send, null = not known), and the pull edge is labelled
+ * with the pull's age; a read-only member has no edge of their own.
+ */
+export function flowModel(conn, o = {}) {
+  const now = num(o.now) !== null ? o.now : Date.now();
+  const role = SBM.roleOf(conn);
+  const send = sendState(conn, now);
+  const pull = pullState(conn, now);
+  const others = Array.isArray(o.otherNames) ? o.otherNames : null;
+  const nameOf = typeof o.nameOf === 'function' ? o.nameOf : (d) => d;
+  const name = str(conn && conn.label) || 'the Shared Brain';
+  const nodes = [
+    { id: 'you', col: 0, row: 0, title: 'You', sub: role === 'read-only' ? 'you read it' : (SBM.listWords(SBM.localsOf(conn).map(nameOf)) || 'your domains'), icon: 'person' },
+    { id: 'others', col: 0, row: 1, title: others === null ? 'Others' : (others.length ? fmtCount(others.length) + (others.length === 1 ? ' other' : ' others') : 'No one else yet'),
+      sub: others === null ? 'not read yet' : others.slice(0, 4).join(', '), icon: 'person' },
+    { id: 'wiki', col: 1, row: 0.5, title: name, sub: 'shared wiki · ' + (num(o.pages) !== null ? fmtPages(o.pages) : 'not on this computer yet'), brain: 'team' },
+    { id: 'copy', col: 2, row: 0.5, title: 'Your copy', sub: 'read-only · on this computer', icon: 'pull' },
+  ];
+  const edges = [];
+  if (role !== 'read-only') {
+    edges.push({ from: 'you', to: 'wiki', verb: 'sends to', what: 'to send', waiting: send.kind === 'unknown' ? null : (send.count || 0) });
+  }
+  edges.push({ from: 'others', to: 'wiki', verb: 'sends to' });
+  edges.push({ from: 'wiki', to: 'copy', verb: 'flows into', label: 'pull' });
+  return { nodes, edges, label: 'How ' + name + ' moves' };
+}
+
+/** The Send row's words (t3): "23 pages from Early Computing are ready to send". */
+export function sendRowWords(conn, o = {}) {
+  const now = num(o.now) !== null ? o.now : Date.now();
+  const nameOf = typeof o.nameOf === 'function' ? o.nameOf : (d) => d;
+  const send = sendState(conn, now);
+  const from = SBM.listWords(SBM.localsOf(conn).map(nameOf));
+  if (send.kind === 'needs-you') {
+    const since = ms(conn && conn.last_push_at) !== null ? 'new or changed since ' + fmtAge(conn.last_push_at, now) : 'new or changed pages';
+    return {
+      title: fmtPages(send.count) + (from ? ' from ' + from : '') + (send.count === 1 ? ' is ready to send' : ' are ready to send'),
+      line: since + ' · ' + SEND_REASON,
+    };
+  }
+  if (send.kind === 'unknown') return { title: 'Send your pages', line: 'The pages waiting could not be counted · ' + SEND_REASON };
+  return { title: 'Send your pages', line: (from ? 'from ' + from + ' · ' : '') + SEND_REASON };
+}
+
+/** The steps rail before a first send (B-15: Next steps only before it). */
+export function firstSteps(conn) {
+  const steps = SBM.nextSteps({ conn, invited: true });
+  if (!steps || SBM.hasPushed(conn)) return null;
+  return steps.map((s) => ({ key: s.key, label: s.title, state: s.done ? 'done' : 'todo' }));
+}
+
+/** This connection's facts (Simple: one row; Pro: the facts grid; the drawer: all). */
+export function connectionFacts(conn, o = {}) {
+  const now = num(o.now) !== null ? o.now : Date.now();
+  const repo = SBM.repoOf(conn);
+  const role = SBM.roleOf(conn);
+  const skips = Array.isArray(conn && conn.permanent_skip) ? conn.permanent_skip.filter((p) => typeof p === 'string') : [];
+  return {
+    repo: repo.label + (conn && conn.storage_type === 'github' ? ' · ' + (str(conn.github_branch) || 'main') : ''),
+    repoUrl: repo.url,
+    copy: conn && conn.shared_brain_slug ? 'shared-' + conn.shared_brain_slug : '—',
+    lastCombine: ms(conn && conn.last_synthesis_at) !== null ? fmtAge(conn.last_synthesis_at, now) : (role === 'admin' ? 'never run' : 'run by the admin'),
+    failed: skips.length,
+    adminToken: role === 'admin' ? 'kept on this computer' : '',
+    role,
+    parts: ['your GitHub token', 'what is shared'].concat(role === 'admin' ? ['admin token'] : []),
+  };
+}

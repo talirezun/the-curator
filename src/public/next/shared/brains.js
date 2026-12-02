@@ -2,7 +2,10 @@
  * shared/brains.js — THE THREE BRAINS, the app's spine (kit v2, phase 6
  * release 6.0; owner decisions P6-V1 and the rail decision of 2026-12-01).
  *
- * Your brain · Your team's brain · Your agents' brain. Each brain has a glyph
+ * Your brain · Team's brain · Agents' brain — ONE short label per brain
+ * everywhere: the rail, breadcrumbs, drawer kickers and Home cards (B-26,
+ * owner 2026-12-02; the long forms "Your team's brain" / "Your agents'
+ * brain" retired). Each brain has a glyph
  * (shared/icons.js), a name and an ACCENT (tokens/color.css --brain-*), used on
  * CHROME ONLY: the rail item's icon and active bar, the page kicker tile, the
  * active tab's underline, the glance band's top rule, a brain container in a
@@ -11,8 +14,9 @@
  * brain once with `data-brain="you|team|agents"` (shared/bands.css maps it to
  * --brain).
  *
- * THE RAIL (owner, 2026-12-01, replacing P6-V2): Home · Your brain · Team's
- * brain · Agents' brain, then Sync · Settings in the footer. Your brain = Ask
+ * THE RAIL (owner, 2026-12-01, replacing P6-V2; B-19/B-25 2026-12-02): Home ·
+ * Your brain · Team's brain · Agents' brain, then Backup · Pro · Settings in
+ * the footer (app.js draws it from these records). Your brain = Ask
  * (chat) + your domains; Team's brain = your Shared Brains + "Start or join";
  * Agents' brain = your projects + "New project". Things inside keep their
  * names; on-disk, API and view ids are unchanged.
@@ -35,16 +39,18 @@ import { icon } from './icons.js';
 export const BRAINS = Object.freeze({
   you: Object.freeze({ id: 'you', name: 'Your brain', rail: 'Your brain', glyph: 'you',
     places: Object.freeze(['Ask', 'Domains']), holds: 'Ask (chat) and your domains' }),
-  team: Object.freeze({ id: 'team', name: 'Your team’s brain', rail: 'Team’s brain', glyph: 'team',
+  team: Object.freeze({ id: 'team', name: 'Team’s brain', rail: 'Team’s brain', glyph: 'team',
     places: Object.freeze(['Shared Brains', 'Start or join']), holds: 'your Shared Brains' }),
-  agents: Object.freeze({ id: 'agents', name: 'Your agents’ brain', rail: 'Agents’ brain', glyph: 'agents',
+  agents: Object.freeze({ id: 'agents', name: 'Agents’ brain', rail: 'Agents’ brain', glyph: 'agents',
     places: Object.freeze(['Projects', 'New project']), holds: 'your projects' }),
 });
 export const BRAIN_IDS = Object.freeze(Object.keys(BRAINS));
 /** The rail's first place and its footer — not brains, so no accent. */
 export const RAIL_HOME = Object.freeze({ id: 'home', rail: 'Home', glyph: 'home' });
 export const RAIL_FOOTER = Object.freeze([
-  Object.freeze({ id: 'sync', rail: 'Sync', glyph: 'sync' }),
+  // B-25 (owner, 2026-12-02): the rail's Sync reads "Backup" — your own copy
+  // on GitHub and your other computers. The view id, routes and API stay sync.
+  Object.freeze({ id: 'sync', rail: 'Backup', glyph: 'sync' }),
   Object.freeze({ id: 'settings', rail: 'Settings', glyph: 'gear' }),
 ]);
 

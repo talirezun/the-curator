@@ -837,6 +837,26 @@ const E = {
 
   // ── Shared Brain (views/shared.js, views/shared-brain-wizard.js) ─────────
   // "Shared Brain is off on this install" — `sb-enable-info`.
+  // Team's brain (2026-12-02): two short answers beside the page's own words.
+  'team.who-wrote': {
+    label: 'About Who wrote it',
+    title: 'Who wrote it',
+    lead: 'People who have sent pages here, with their share. Someone you invited appears after their first send.',
+    guide: { key: 'shared.page', heading: 'Shared Brain' },
+  },
+  'team.send': {
+    label: 'About what is sent',
+    title: 'What is sent',
+    lead: 'Your AI model summarises each new or changed page. Only that summary goes to the group — never your sources.',
+    guide: { key: 'shared.page', heading: 'Shared Brain' },
+  },
+  'home.page': {
+    label: 'About Home',
+    title: 'Home',
+    lead: 'Everything that needs you, across your three brains, in one list. Each row has one button.',
+    guide: { key: 'app.first-run', heading: 'First run — the Getting started panel' },
+  },
+
   'shared.enable': {
     label: 'What enabling does',
     title: 'Turning it on',

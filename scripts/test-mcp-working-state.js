@@ -326,7 +326,7 @@ ok(/read-only Shared Brain mirror/i.test(mirrorSave.error || ''),
 // must be the one that answers, because it is the chokepoint every other
 // mutating tool here shares and the one test-next-mcp-wizard.js counts to tell
 // the user how many of these tools write.
-ok(/Push contributions/i.test(mirrorSave.error || '') && /would not propagate to other contributors/i.test(mirrorSave.error || ''),
+ok(/press "Send" on that Shared Brain/i.test(mirrorSave.error || '') && /would not propagate to other contributors/i.test(mirrorSave.error || ''),
   '…and it is the MCP\'s OWN refuseIfReadonly that answered, not the store\'s fallback behind it (this is what makes the guard load-bearing rather than decorative)');
 ok(!existsSync(path.join(DOMAINS_DIR, MIRROR, 'state')),
   '…and NOTHING was written: the mirror has no state/ directory on disk');
@@ -1004,7 +1004,7 @@ ok(strFlag?.ok === false && strFlag?.reason === 'not-commissioned',
 ok(!existsSync(path.join(DOMAINS_DIR, P, 'state', 'foundations')),
   '…and nothing was written: no foundations/ folder exists yet');
 const mirrorSf = asJson(await callTool('save_foundation', { project: MIRROR, slug: 'architecture', text: '# A\n', commissioned_by_owner: true }));
-ok(mirrorSf?.ok === false && /Push contributions/i.test(mirrorSf.error || ''),
+ok(mirrorSf?.ok === false && /press "Send" on that Shared Brain/i.test(mirrorSf.error || ''),
   'save_foundation on a read-only mirror is refused by the MCP\'s OWN refuseIfReadonly (mutator #7)');
 ok(!existsSync(path.join(DOMAINS_DIR, MIRROR, 'state')), '…and the mirror still has no state/ directory');
 

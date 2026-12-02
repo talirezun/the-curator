@@ -312,8 +312,8 @@ The response's `links` field shows `broken_count: 0` — all links grounded. ✓
 
 > **You:** *"Saved to your `work-ai` domain: one summary + one new concept page (`concepts/context-engineering.md`). To make this appear in the cohort's shared brain:*
 >
-> *1. Open the Curator app → Domains → your domain → the **Shared Brain** section (it is no longer a rail item; press through for the full Shared Brain view)*
-> *2. On your cohort's connection card, click **Push contributions***
+> *1. Open the Curator app → **Team's brain** on the rail → your cohort's Shared Brain*
+> *2. Press **Send** (it shows its price and asks first)*
 > *3. The admin will run synthesis (usually weekly) — your contribution will then show up in everyone's `shared-cohort` mirror on their next Pull*
 >
 > *I can't trigger the Push myself — there are no push/pull/synthesize MCP tools, and that is intentional rather than a gap. Anything else you want me to add to your `work-ai` domain before you push?"*
@@ -323,7 +323,7 @@ The user clicks Push themselves. A week later when the admin synthesises, the co
 **Key moves**
 - Never compile to a `shared-*` mirror — those writes are refused at the tool level AND would be overwritten on next Pull.
 - `list_domains` distinguishes personal (no `shared-` prefix) from mirror (`shared-` prefix). Ask the user which personal domain feeds the shared brain when ambiguous.
-- After compiling, be PRECISE in the wrap-up: *"saved to your personal domain"* — not *"saved to the shared brain"*. Mention the manual **Push contributions** step in the **Shared Brain** view. Don't promise something MCP can't do.
+- After compiling, be PRECISE in the wrap-up: *"saved to your personal domain"* — not *"saved to the shared brain"*. Mention the manual **Send** step on that Shared Brain's page in **Team's brain**. Don't promise something MCP can't do.
 - For "what does our cohort brain say about X?" requests (the read direction), all read tools work directly on the `shared-cohort` mirror — no detour through personal domain needed.
 
 ---

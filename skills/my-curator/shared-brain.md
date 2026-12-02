@@ -27,8 +27,8 @@ refuse with this error, quoted verbatim from the code:
 
 > *"Domain 'shared-cohort' is a read-only Shared Brain mirror. Direct writes here would not
 > propagate to other contributors and would be overwritten on the next pull. To contribute,
-> call this tool on your personal opted-in domain (e.g. 'work-ai'), then run "Push
-> contributions" from the Shared Brain view."*
+> call this tool on your personal opted-in domain (e.g. 'work-ai'), then press "Send" on
+> that Shared Brain's page, from the Team’s brain view."*
 
 `scan_wiki_health`, `scan_semantic_duplicates` and `get_health_dismissed` are **not**
 guarded, and that is correct — they only read. Scanning a mirror to answer *"is the
@@ -50,16 +50,16 @@ What you do over MCP                Where it happens     What it does
 
 2. Tell the user clearly:           Conversation         User now needs to
    "Pages are in <domain>.                               complete the loop in
-   To push them to the                                   the Curator app.
-   cohort wiki, click
-   'Push contributions' in
-   the Shared Brain view."
+   To send them to the                                   the Curator app.
+   cohort wiki, press
+   'Send' on its page in
+   Team's brain."
 
 ──────────────────────── steps below are NOT MCP-driven ────────────────────────
 
 3. (User) opens Curator             Curator app          The local LLM
-   Shared Brain view →                                   pre-processes the
-   clicks "Push contributions"                           changed pages into
+   Team's brain → Send                                   pre-processes the
+                                                         changed pages into
                                                          DeltaSummaries and
                                                          uploads them to
                                                          shared storage.
@@ -100,8 +100,8 @@ When the user says one of these phrases, follow the matching script.
    → ground links → `compile_to_wiki`).
 3. **Tell the user how the contribution reaches the cohort**: *"I've saved this to your
    `work-ai` domain. To make it appear in the shared brain for your cohort, open the
-   Curator app's **Shared Brain** view and click **Push contributions**. The admin will
-   then run synthesis (usually weekly) and everyone will see it on their next Pull."*
+   Curator app's **Team's brain**, open the Shared Brain and press **Send**. The admin will
+   then combine the new sends (usually weekly) and everyone will see it on their next Get updates."*
 
 ### "What does our cohort wiki / shared brain say about X?"
 
@@ -144,7 +144,7 @@ These are not MCP operations, in any release. Tell the user:
   domain. The mirror's writes do not propagate and would be overwritten on the next Pull.
 - **Don't promise the user "I've added this to the shared brain"** when you have actually
   compiled to their personal domain. Be precise: *"Saved to your `work-ai` domain — it'll
-  appear in the shared brain after you click **Push contributions** in the Shared Brain
-  view and the admin runs synthesis."* The Push and synthesise steps are not yours to do.
+  appear in the shared brain after you press **Send** on its page in Team's brain and the
+  admin combines the new sends."* The Push and synthesise steps are not yours to do.
 
 A worked end-to-end contribution dialogue is Example 5 in [examples.md](examples.md).

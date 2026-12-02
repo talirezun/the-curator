@@ -347,7 +347,7 @@ section('§6  save_project_brief — provenance, wholeness, and the mirror refus
   // the MCP asserts about EVERY tool of its own that mutates, and it is what
   // scripts/test-next-mcp-wizard.js counts to tell the user how many of these
   // tools write. So the assertion keys on wording only refuseIfReadonly emits.
-  ok(/Push contributions/i.test(mirror.error || '')
+  ok(/press "Send" on that Shared Brain/i.test(mirror.error || '')
     && /would not propagate to other contributors/i.test(mirror.error || ''),
     '…and it is the MCP\'s OWN refuseIfReadonly that answered, which is what makes the guard load-bearing rather than decorative',
     String(mirror.error).slice(0, 180));

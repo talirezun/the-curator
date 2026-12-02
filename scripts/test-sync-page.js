@@ -117,7 +117,8 @@ section('§4 the header, both modes');
   const base = { sentence: M.statusSentence({ status, remote }, NOW), statusMark: '<span class="sync-checking"> — checking…</span>', primaryHtml: '<button id="btn-sync-now">Sync now</button>', menuHtml: '<button id="sync-more">···</button>', tiles: M.syncTiles({ status, remote, domains: ['a'] }, NOW), tab: 'changes', connected: true };
   const simple = P.syncHeader({ ...base, pro: false });
   const pro = P.syncHeader({ ...base, pro: true });
-  ok(/<p class="kit-op-kicker"><span>Sync<\/span><\/p><h1 class="kit-op-title">Sync<\/h1>/.test(simple), 'kicker Sync, title Sync (the object page)');
+  // 2026-12-02 (B-25): the place reads Backup on screen; the view id stays sync.
+  ok(/<p class="kit-op-kicker"><span>Backup<\/span><\/p><h1 class="kit-op-title">Backup and your computers<\/h1>/.test(simple), 'kicker Backup, title "Backup and your computers" (the object page)');
   ok(/<p class="kit-op-status"><span class="kit-op-status-text">Backed up to [^<]*not here yet\.<\/span><span class="sync-checking"> — checking…<\/span><\/p>/.test(simple), 'the checking mark sits INSIDE the status paragraph, after the counts it qualifies');
   ok(!/role="tablist"/.test(simple) && !/cur-ov/.test(simple), 'Simple: no tab strip, no figure strip');
   ok(/data-kit-tabs="synt"/.test(pro) && /cur-ov/.test(pro), 'Pro: the tab strip and the figure strip');

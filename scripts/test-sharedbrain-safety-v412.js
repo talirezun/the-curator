@@ -23,6 +23,17 @@
  *   §7 B6/B9 — the wizard: Create mode spoke to a contributor and let an admin
  *      continue with a read-only token; an empty ADMIN TOKEN row on join step
  *      5; a doubled "Update The Curator" sentence.
+ *   §8 B-22 (Team's brain build, 2026-12-02; SB-INVITE-CHECK) — POST
+ *      /generate-invite never writes the credential file: N calls carrying the
+ *      connection's id, an admin_token and a nested connection leave
+ *      .sharedbrain-config.json sha256-identical and the stored admin token
+ *      unchanged; the invite's payload keys are exactly the seven allow-listed
+ *      names; the returned candidate is refused by rotate. Mutations that turn
+ *      it red: a saveSharedBrain/patchSharedBrain in the handler; req.body
+ *      spread into the invite payload.
+ *   §9 T-S3 — GET /:id/members?cached=1 answers from memory with cached_at,
+ *      while the connection's timestamps are unchanged; a plain GET reads the
+ *      storage every time.
  *
  * Every refusal is paired with an ACCEPTANCE on the same path, and every
  * refusal asserts the STATE after it (files byte-identical, config sha256
@@ -79,7 +90,7 @@ syncBuiltinESMExports();
 const express = (await import('express')).default;
 const { default: sharedBrainRouter, __testing: routesT } = await import('../src/routes/sharedbrain.js');
 const { __setDomainsDirOverride, setSharedBrainEnabled } = await import('../src/brain/config.js');
-const { getSharedBrainWithToken } = await import('../src/brain/sharedbrain-config.js');
+const { getSharedBrainWithToken, patchSharedBrain } = await import('../src/brain/sharedbrain-config.js');
 const { pullCollective, loadPriorContent } = await import('../src/brain/sharedbrain.js');
 const { LocalFolderStorageAdapter } = await import('../src/brain/sharedbrain-local-adapter.js');
 const { registerWrite } = await import('../src/brain/write-registry.js');
@@ -125,6 +136,15 @@ async function stage(sharedDomain) {
   await storeAdapter.writePage(sharedDomain, 'concepts/collective-page.md', '# Collective Page\n\nFrom the cohort.\n');
 }
 const patchFn = () => null;
+// The invite's payload, decoded the way the route encodes it (base64url JSON
+// behind the version prefix) — read from the token, not from the route's source.
+function decodeInvitePayload(tok) {
+  const body = String(tok).replace(/^[^_]*_/, '');
+  for (const enc of ['base64url', 'base64']) {
+    try { const j = JSON.parse(Buffer.from(body, enc).toString('utf8')); if (j && typeof j === 'object') return j; } catch { /* next */ }
+  }
+  return routesT && typeof routesT.decodeInviteToken === 'function' ? routesT.decodeInviteToken(tok) : {};
+}
 
 try {
   // ═══ §1 — B1: a Pull never deletes a person's own pages ═══════════════════
@@ -384,6 +404,66 @@ try {
     ok(typeof prior === 'string' && prior.includes('old'), 'control: the prior version is read through git', prior);
     ok(gitCalls.length >= 2, `both git calls went through execFile (${gitCalls.length})`);
     ok(gitCalls.length > 0 && gitCalls.every((a) => a[2] && a[2].windowsHide === true), 'every one passes windowsHide: true');
+  }
+
+  // ═══ §8 — B-22: /generate-invite leaves the credential file as it was ═════
+  section('8. B-22 — generate-invite: config byte-identical, seven keys, candidate refused');
+  {
+    const stored = 'sbat_' + 'e'.repeat(40);
+    const made = await req('POST', '/save', { connection: localConn('cohort-inv', { shared_domain: 'inv', admin_token: stored }) });
+    eq(made.status, 200, 'control: an admin connection is created');
+    const iid = made.body.connection.id;
+    const before = sha(CFG);
+    ok(before !== 'absent', 'control: the config file exists before the calls');
+    const meta = { repo: 'acme/inv', name: 'Inv', shared_domain: 'inv', branch: 'main', storage_type: 'github', data_handling_terms: 'contributor_retains' };
+    const minted = new Set();
+    const invites = new Set();
+    for (let i = 0; i < 12; i++) {
+      const r = await req('POST', '/generate-invite', { ...meta, id: iid, admin_token: 'sbat_' + String(i).repeat(40).slice(0, 40), connection: { id: iid, admin_token: 'sbat_x' }, extra: 'smuggled' });
+      if (r.status !== 200) { ok(false, 'generate-invite answered 200', r.body); break; }
+      minted.add(r.body.admin_token);
+      invites.add(r.body.token);
+    }
+    eq(sha(CFG), before, 'twelve calls carrying the id, an admin_token and a nested connection leave the config sha256-identical');
+    eq(getSharedBrainWithToken(iid).admin_token, stored, 'the stored admin token is the creation one');
+    eq(invites.size, 1, 'the invite is deterministic (one value over twelve calls)');
+    eq(minted.size, 12, 'each call returns a fresh candidate');
+    const payload = decodeInvitePayload([...invites][0]);
+    eq(JSON.stringify(Object.keys(payload).sort()), JSON.stringify(['branch', 'data_handling_terms', 'name', 'repo', 'shared_domain', 'storage_type', 'v']),
+      'the invite payload holds exactly the seven allow-listed keys');
+    ok(!/sbat_|admin/i.test(JSON.stringify(payload)), 'no admin token and no "admin" in the invite payload');
+    const cand = [...minted][0];
+    const rot = await req('POST', `/${iid}/admin-token/rotate`, { admin_token: cand });
+    eq(rot.status, 403, 'the returned candidate is refused by rotate');
+    eq(rot.body && rot.body.code, 'admin_token_mismatch', 'with code admin_token_mismatch');
+    eq(sha(CFG), before, 'and the refusal left the config sha256-identical too');
+    await req('DELETE', `/${iid}`);
+  }
+
+  // ═══ §9 — T-S3: the members, cached per Shared Brain ══════════════════════
+  section('9. T-S3 — /members?cached=1 answers from memory, honestly dated');
+  {
+    const made = await req('POST', '/save', { connection: localConn('cohort-mem', { shared_domain: 'mem' }) });
+    const mid = made.body.connection.id;
+    const fellow = made.body.connection.fellow_id;
+    await storeAdapter.storeContribution(fellow, '00000000-0000-4000-8000-000000000001', { contributed_at: '2026-11-01T00:00:00.000Z', fellow_display_name: 'Ana', deltas: [{ path: 'concepts/a.md' }] });
+    const a = await req('GET', `/${mid}/members?cached=1`);
+    eq(a.status, 200, 'a first cached read answers');
+    ok(typeof a.body.cached_at === 'string' && a.body.members.length === 1, 'with cached_at and the one person who sent', a.body);
+    await storeAdapter.storeContribution(fellow, '00000000-0000-4000-8000-000000000002', { contributed_at: '2026-11-02T00:00:00.000Z', fellow_display_name: 'Ana', deltas: [{ path: 'concepts/b.md' }] });
+    const b = await req('GET', `/${mid}/members?cached=1`);
+    ok(b.body.cached_at === a.body.cached_at && b.body.members[0].submissions === 1, 'a second cached read is the SAME reading (no storage read), dated the same', b.body);
+    const c = await req('GET', `/${mid}/members`);
+    ok(c.body.members[0].submissions === 2 && c.body.cached_at === undefined, 'a plain read reads the storage again (2 submissions), undated as before', c.body);
+    const d = await req('GET', `/${mid}/members?cached=1`);
+    ok(d.body.members[0].submissions === 2, 'and refreshed the cached entry', d.body);
+    patchSharedBrain(mid, { last_pull_at: new Date().toISOString() });
+    await storeAdapter.storeContribution(fellow, '00000000-0000-4000-8000-000000000003', { contributed_at: '2026-11-03T00:00:00.000Z', fellow_display_name: 'Ana', deltas: [{ path: 'concepts/c.md' }] });
+    const e = await req('GET', `/${mid}/members?cached=1`);
+    ok(e.body.members[0].submissions === 3, 'a pull (a changed timestamp) makes the next cached read re-read the storage', e.body);
+    const f = await req('GET', `/${mid}/members?cached=1&surface=admin`);
+    ok(f.body.cached_at === undefined, 'the admin’s picker (surface=admin) is never answered from the cache');
+    await req('DELETE', `/${mid}`);
   }
 
   // ═══ §7 — B6/B9: the wizard, its own functions executed ═══════════════════

@@ -951,8 +951,11 @@ const secBox = new Function(
   // The view's own main write and the section's go through ONE function.
   ok(!/\n\s*setMain\(/.test(bodyOf(sharedCode, 'renderMain')),
     'shared.js: renderMain writes through hostSetMain, not setMain — one chokepoint, two hosts');
-  ok(/setMain\(html, token\)/.test(bodyOf(sharedCode, 'hostSetMain')),
-    '…and in VIEW mode hostSetMain delegates to the shell\'s setMain unchanged');
+  // RETIRED 2026-12-02: "in VIEW mode hostSetMain delegates to the shell's
+  // setMain unchanged" — Team's brain repaints by MORPH (B-21), so view mode
+  // goes through the shell's patchMain (scripts/test-team-brain.js renders it).
+  ok(/patchMain\(html, token\)/.test(bodyOf(sharedCode, 'hostSetMain')),
+    '…and in VIEW mode hostSetMain patches through the shell\'s patchMain (a morph, never a whole-pane repaint)');
 }
 
 {

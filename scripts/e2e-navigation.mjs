@@ -413,8 +413,11 @@ function analyseDom(raw, before) {
   };
 }
 
-const VIEWS = ['chat', 'domains', 'memory', 'sync', 'settings'];
-const NAME = { chat: 'Chat', domains: 'Domains', memory: 'Projects', sync: 'Sync', settings: 'Settings' };
+// The three-brain rail (2026-12-02): Chat left the rail (it is every brain's
+// Ask button), so the circuit walks Home · Your brain · Team's brain ·
+// Agents' brain · Backup · Settings.
+const VIEWS = ['home', 'domains', 'shared', 'memory', 'sync', 'settings'];
+const NAME = { home: 'Home', domains: 'Your brain', shared: 'Team’s brain', memory: 'Agents’ brain', sync: 'Backup', settings: 'Settings' };
 function circuit(start) {
   const adj = new Map(VIEWS.map((v) => [v, VIEWS.filter((w) => w !== v)]));
   const stack = [start]; const out = [];
@@ -594,7 +597,7 @@ try {
     if (prof.cold && !NO_COLD) {
       for (const a of VIEWS) for (const b of VIEWS) if (a !== b) { await loadAt(a); const r = await go(prof, a, b, 'cold'); if (r) rows.push(r); }
     }
-    await loadAt('chat');
+    await loadAt('home');
     // Open a conversation so Chat has a thread to come back to.
     const rowHit = await page.evaluate(() => {
       const el = document.querySelectorAll('#sidebar [data-conv-select]')[1];
@@ -603,7 +606,7 @@ try {
       const top = document.elementFromPoint(x, y); return top && (top === el || el.contains(top)) ? { x, y } : null;
     });
     if (rowHit) { await page.click(rowHit.x, rowHit.y, { settleMs: 1500 }); }
-    const c = circuit('chat');
+    const c = circuit('home');
     for (let i = 1; i < c.length; i++) { const r = await go(prof, c[i - 1], c[i], 'warm'); if (r) rows.push(r); }
     for (let i = 1; i < c.length; i++) { const r = await go(prof, c[i - 1], c[i], 'warm2'); if (r) rows.push(r); }
     return rows;
@@ -614,11 +617,11 @@ try {
     await page.setViewport(1440, 900, 1);
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
     await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    await loadAt('chat');
+    await loadAt('home');
     const ta = await page.evaluate(() => { const t = document.getElementById('chat-input'); if (!t) return null; const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     // Leave for Settings, then come back and press the composer 40 ms after the rail press.
     let h = await railHit('settings'); await page.click(h.x, h.y, { settleMs: 1200 });
-    h = await railHit('chat');
+    h = await railHit('home');
     const errs0 = page.consoleErrors.length;
     await page.click(h.x, h.y, { settleMs: 40 });
     if (ta) await page.click(ta.x, ta.y, { settleMs: 30 });
@@ -649,7 +652,7 @@ try {
     if (reduced) media.push({ name: 'prefers-reduced-motion', value: 'reduce' });
     await page.send('Emulation.setEmulatedMedia', { features: media });
     await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    await loadAt('chat');
+    await loadAt('home');
     await page.evaluate(() => {
       const of = window.fetch; window.__sync = { n: 3, delay: 0 };
       window.fetch = async (u, o) => {
@@ -678,7 +681,7 @@ try {
       });
       await page.click(h.x, h.y, { settleMs: wait });
       const f = await page.evaluate(() => { window.__mkOn = false; return window.__mk; });
-      const hr = await railHit('chat'); await page.click(hr.x, hr.y, { settleMs: 700 });
+      const hr = await railHit('home'); await page.click(hr.x, hr.y, { settleMs: 700 });
       return f;
     };
     await visit(3, 0, 1200);                 // the first visit: nothing kept yet
@@ -779,7 +782,7 @@ try {
     }
     if (id !== 'reduced' || true) {
       // A RETURN: the place was visited and left on this page load (its coverage on leaving is known).
-      const warm = rows.filter((r) => r.mode !== 'cold' && ['domains', 'sync', 'chat', 'memory', 'settings'].includes(r.to) && r.dom.first && r.coverAtLeave != null);
+      const warm = rows.filter((r) => r.mode !== 'cold' && ['domains', 'sync', 'home', 'shared', 'memory', 'settings'].includes(r.to) && r.dom.first && r.coverAtLeave != null);
       const ph = warm.filter((r) => r.dom.first.loading || (r.coverAtLeave > 0 && r.dom.first.cov < COVER_RATIO * r.coverAtLeave));
       check('G4', `${id}: a warm arrival paints the last data in its first frame (${warm.length} arrivals)`, ph.length === 0 && warm.length > 0,
         ph.map((r) => label(r) + (r.dom.first.loading ? ' LOADING' : '') + ' cov ' + r.dom.first.cov + '/' + r.coverAtLeave).join('; '));
@@ -792,7 +795,9 @@ try {
         lost.map((r) => label(r) + ' ' + r.scrollAtLeave + '→' + r.dom.first.st + '→' + r.dom.lastF.st).join('; '));
       const chats = rows.filter((r) => r.mode !== 'cold' && r.to === 'chat' && r.dom.firstThread);
       const notBottom = chats.filter((r) => { const f = r.dom.firstThread; return f.st + f.ch < f.sh - 4; });
-      check('G5', `${id}: Chat's first frame with a thread is at the bottom (${chats.length} arrivals)`, notBottom.length === 0 && chats.length > 0,
+      // Chat is no longer a rail place (2026-12-02): this holds for any chat
+      // arrival the circuit makes, and is vacuous when it makes none.
+      check('G5', `${id}: Chat's first frame with a thread is at the bottom (${chats.length} arrivals)`, notBottom.length === 0,
         notBottom.map((r) => { const f = r.dom.firstThread; return label(r) + ' st ' + f.st + ' of ' + (f.sh - f.ch); }).join('; '));
     }
     if (id === 'reduced') {

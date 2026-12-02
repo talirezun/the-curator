@@ -129,7 +129,7 @@ await ensureSharedDomainExists('shared-cohort', fakeConnection, domainsDir);
   assert(typeof r.error === 'string' && r.error.length > 0, 'refusal has non-empty error string');
   assert(/Shared Brain mirror/i.test(r.error), 'error mentions Shared Brain mirror');
   assert(/personal opted-in domain/i.test(r.error), 'error mentions personal opted-in domain (Claude steer)');
-  assert(/Push contributions/i.test(r.error), 'error mentions Push contributions from Sync tab');
+  assert(/press "Send" on that Shared Brain/i.test(r.error), 'error names the Send button in Team’s brain (was Push contributions, 2026-12-02)');
 }
 
 // ── 2. compile_to_wiki — refuses readonly ───────────────────────────────

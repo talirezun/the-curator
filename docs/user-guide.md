@@ -33,6 +33,7 @@ Nothing has been renumbered; only grouped.
 7. [Finding your way around](#7-finding-your-way-around)
 7b. [The three places — ask, knowledge, context](#7b-the-three-places--ask-knowledge-context)
 7c. [Simple and Pro](#7c-simple-and-pro)
+7d. [Home and Team's brain](#7d-home-and-teams-brain)
 
 **KNOWLEDGE — building a wiki and asking it questions**
 
@@ -1372,36 +1373,45 @@ http://localhost:3333
 There are no tabs across the top. Everything is reached from a narrow **icon rail down the left edge**, and the screen is three columns: the rail, a **contextual panel** beside it that changes with the view, and the **main column**.
 
 At the very top of the rail is **the mark — and it is a button.** Click it to
-go **Home**, which is the **Domains** overview: every domain you have, its page
-and conversation counts, and its projects. Wherever you are in the app, the
-logo takes you back to the thing the app is about.
+go **Home**: one list of everything that needs you, across your three brains.
 
-**The rail is three places, and they are the three questions** (since v3.64.0 — it was five, with
-a dividing line, through v3.63.0). **Every icon carries its name underneath it** — you do not have
-to hover and wait to find out what something is:
+**The rail is Home and your three brains** (since 2026-12; it was Chat · Domains · Projects from
+v3.64.0). **Every icon carries its name underneath it**, and each brain wears its own colour on
+its icon — chrome only, never a state:
 
-| Rail item | Caption | The question | What it's for |
-|---|---|---|---|
-| **Chat** | Chat | *ask* | Ask questions of one domain's wiki — and, with a project pinned, of that project's context as well. |
-| **Domains** | Domains | *knowledge* | One subject at a time: its overview, its sources, its pages, its projects, its Shared Brain connections and its wiki health. This is **Home**, and where a first launch opens. |
-| **Projects** | Projects | *context* | One project at a time — a notebook your agents share: they read it when they start, and write in it when they stop. Tabs **Next session · Agent harnesses · What they read**; see [Project context — what the screen shows](#project-context--what-the-screen-shows). It was **Project context** / *Context* until v4.3.0. |
+```
+ ⌂  Home            what needs me, anywhere?
+ ✳  Your brain      your domains — what is in them, are they healthy, add to them
+ △  Team's brain    your Shared Brains — what you send, what you get, who wrote it
+ ◎  Agents' brain   your projects — the notebook your agents share
+ ───
+ ⟳  Backup · Pro · Settings
+```
 
-There is **no dividing line** any more. Three places do not need grouping, and the old line said
-"everything below this is advanced" about a screen half this app's users came for.
+| Rail item | Caption | What it's for |
+|---|---|---|
+| **Home** | Home | **Needs you** — one list across the three brains, each row tagged with its brain and holding one button — then one card per brain. See [§7d](#7d-home-and-teams-brain). Where a first launch opens. |
+| **Your brain** | Your brain | Your domains (it was **Domains**): one subject at a time — its pages, its health, adding sources. |
+| **Team's brain** | Team's brain | Your **Shared Brains** (it was the domain page's Shared Brain tab and a separate Shared Brain view): one table of every Shared Brain you are in, and one page per Shared Brain. No sidebar. See [§7d](#7d-home-and-teams-brain). |
+| **Agents' brain** | Agents' brain | Your projects (it was **Projects**): a notebook your agents share. Tabs **Now · Agent harnesses · Starting kit**; see [Project context — what the screen shows](#project-context--what-the-screen-shows). |
 
-**Ingest and Shared Brain left the rail and did not leave the app.** Both are now **tabs of
-the domain page** (**Add** and **Shared Brain**) — the page that already describes the domain they
-act on. The full-page Shared Brain view is reachable from its tab in Pro (**Open the Shared Brain
-page**, under *Your shared brains*); everything you do with a brain is on the tab itself. The
-full-page Ingest view has no button any more, and still restores if it was the screen you last had
-open. See [§7b](#7b-the-three-places--ask-knowledge-context).
+**One name per brain, everywhere:** *Your brain*, *Team's brain*, *Agents' brain* — on the rail,
+in each page's kicker, in drawers and on Home's cards. (The longer *Your team's brain* and *Your
+agents' brain* are retired.)
+
+**Chat is now Ask, and it is a button, not a rail item.** Every brain's header carries **Ask**:
+**Ask ‹Shared Brain›** on a Shared Brain's page, **Ask a Shared Brain** on the list, **Ask** on Home.
+It opens the same chat as before — and chat still answers **one wiki at a time** (its domain chips
+pick which), so Ask on Home opens it on the domain you used last, and the Shared Brains' Ask opens it
+on that Shared Brain's read-only copy. Past conversations are in the chat's own list. The view was
+not removed: a screen you last had open there still restores.
 
 Then, at the **bottom of the rail**, separated by a gap:
 
 | Rail footer | Caption | What it's for |
 |---|---|---|
 | **☀/☾ theme toggle** | — | Switch between the dark and light themes. Also in **Settings → General → Appearance**, alongside a **text size** control — four steps from compact to largest, applied across the whole app and remembered in this browser. It scales the type, button and text-box labels included; control heights and icons deliberately stay put, so buttons don't grow into each other. |
-| **Sync** | Sync | Back your wiki up to a private GitHub repository. |
+| **Backup** | Backup | Back your wiki up to a private GitHub repository and carry it to your other computers (it was captioned **Sync** until 2026-12; the page is titled **Backup and your computers**, and its button is still **Sync now**). |
 | **Pro switch** *(v4.2.0)* | Pro | The simple layout, or every detail and control in tables. Directly above Settings, so it is on every screen; free, and never hides a warning, a cost or a task — see [§7c](#7c-simple-and-pro). |
 | **Settings** | Settings | Five tabs: General (version, updates, appearance, Pro), AI model & keys (keys, your model, spending limits), Knowledge folder, Agents, Trash. |
 
@@ -1438,20 +1448,16 @@ narrow.
 
 ### Which screen you land on
 
-**The first time you open The Curator, it opens on Domains** — the overview, so
-the first thing you see is what you have (or, on a fresh install, the button
-that creates your first domain). Chat used to be the opening screen, which
-meant a brand-new install greeted you with a composer that could not answer
-anything yet.
+**The first time you open The Curator, it opens on Home** — what needs you, and one card per
+brain (on a fresh install, the cards say what is not there yet).
 
 **After that, it opens wherever you left off.** The Curator remembers the last
-screen you were on, per browser, and returns you to it — so if you spend your
-week in Chat, you open in Chat. Two deliberate exceptions:
+screen you were on, per browser, and returns you to it. Two deliberate exceptions:
 
 - If a screen **failed to load** last time, that one is not restored. You get
-  Domains instead, rather than the same error every launch.
+  Home instead, rather than the same error every launch.
 - If an update **removes or renames** a screen, a stored name that no longer
-  exists is ignored and you get Domains.
+  exists is ignored and you get Home.
 
 Nothing is remembered across machines; this is a per-browser preference, not
 part of your wiki.
@@ -2854,6 +2860,11 @@ rules — is in **[working-state.md](working-state.md)**.
 
 ## 7b. The three places — ask, knowledge, context
 
+> **Since 2026-12 the rail is Home · Your brain · Team's brain · Agents' brain** — see
+> [§7 The layout](#the-layout) and [§7d](#7d-home-and-teams-brain). This section records the
+> three-place rail (Chat · Domains · Projects) it replaced; its reasoning about one panel per
+> question still holds, but Chat is now the **Ask** button and Shared Brain is Team's brain.
+
 **New in v3.64.0.** The rail used to be five entries with a dividing line across it. It is now
 three, and each one answers a different question:
 
@@ -3002,6 +3013,91 @@ domain's **Add** tab for you, rather than sending you to a view that is no longe
 optional, because the context layer and the MCP bridge do not need one.
 
 ---
+
+## 7d. Home and Team's brain
+
+### Home — what needs me, anywhere?
+
+```
+ The Curator / Home                                   [Ask] [Add a source]
+ Home
+ Plain markdown in ~/Curator · backed up 2 h ago · ◆ 4 need you
+
+ NEEDS YOU ◆4
+ ┃ △ 23 pages are ready to send to Lab Notes        [ Send 23 │ ≈ $0.02–0.11 ]
+ ┃   Team's brain · from Early Computing · only an AI summary of each page is shared, never your source
+ ┃ ✳ 3 health issues wait in Early Computing                       [Review…]
+ ┃ ◎ tidepool: 2 need a step before the next session                  [Open]
+
+ ┌ Your brain ── Open › ┐ ┌ Team's brain ── Open › ┐ ┌ Agents' brain ── Open › ┐
+ │ Early Computing ◆3   │ │ Lab Notes  ◆ 23 to send│ │ tidepool ◆ 2 need a step│
+ │ Night Sky  ✓ Healthy │ │ Star Club ○ Pulled 6 d │ │ harbor-api ✓ Resumes    │
+ └──────────────────────┘ └────────────────────────┘ └─────────────────────────┘
+```
+
+- **Needs you** is one list across the three brains. Each row says which brain it is in and has
+  **one button**; the first row's is the violet one, with its price on it when it costs money.
+  **Send 23** opens that Shared Brain's page with Send's priced confirm open — nothing is sent
+  until you confirm there. **Review…** opens the domain; **Open** opens the project.
+- **Nothing is invented.** Home reads only what this computer already has: each domain's last
+  Health scan, each Shared Brain's pages waiting, and each project's last setup reading kept on
+  this computer. A domain never scanned, or a project never checked here, is **not checked** —
+  never a need and never ✓. A Shared Brain copy that is behind is a state, never a need.
+- The rail's **Home** icon carries the same **◆ N**.
+- **Pro** adds one picture under the cards: *how your knowledge moves* (Your brain sends to Team's
+  brain and is read by Agents' brain). Everything else is the same in both modes.
+
+### Team's brain — the Shared Brains list
+
+```
+ Team's brain / Shared Brains                    [Ask a Shared Brain] [+ Start or join]
+ Shared Brains
+ You're in 3 Shared Brains · ◆ Pages wait to send
+
+ SHARED BRAIN          FROM YOUR DOMAIN   YOUR PAGES → GROUP   GROUP → YOUR COPY
+ Lab Notes   admin     Early Computing    ◆ 23 to send         ✓ Pulled 1 day ago   [Send 23 │ ≈ $…]
+ Star Club   member    Night Sky          ✓ All sent           ○ Pulled 6 days ago  [Get updates]
+ Book Circle reads only —                 —                    ✓ Pulled 1 day ago
+```
+
+The table's **columns are the legend**: what you send, and what you get. One button per row; the
+violet one is the first Shared Brain that needs you. **There is no "In sync"**: The Curator cannot
+know what the group has written since your last pull without asking GitHub, so it says when you
+last pulled — ✓ for a recent pull, ○ (neutral, never a need) for an older one, with **Get updates**
+beside it. **Start or join** (top right) opens a drawer with two doors — **Join** (paste an invite)
+and **Start a new one** (you'll be its admin; make the empty repository on GitHub first) — and
+**Continue** opens the setup wizard at that door. If Shared Brain is off on this computer, the
+same press turns it on.
+
+### One Shared Brain's page
+
+Press a Shared Brain's name. Member and admin share **one page**; the breadcrumb **Shared
+Brains** goes back.
+
+1. **The picture**: you (and your domains) and the others → the shared wiki → your read-only copy.
+   Your arrow turns amber with *◆ N to send* when pages wait.
+2. **The Send row**, amber, only when pages wait: *“23 pages from Early Computing are ready to
+   send”*, its reason — **only an AI summary of each page is shared, never your source** — and
+   **Send 23** with its price. Send asks first, with the price; nothing leaves until you confirm.
+   Before your first send, a short steps rail shows what comes next.
+3. **Send and receive**: **Get the group's updates** (*Pulled N days ago*, **Get updates**) and, for
+   an admin, **Combine new sends into the shared wiki** (it was *Run synthesis*). Combine says what
+   waits — *“1 person sent since”* — or *“Nothing new to combine”* with no button. Its price is
+   **per difference** (≈ $0.0005 per difference): how many differences a run meets is only known
+   while it runs, so there is never a made-up total; the outcome says what it did.
+4. **Who wrote it**: the people who have **sent** pages, each with their share. Someone you invited
+   appears after their first send. It is read from GitHub once and kept (*“As of 5 min ago ·
+   Read again”*); a send, a pull or a Combine reads it again. Pro shows it as a table (pages,
+   share, times sent, last and first sent). An admin removes someone from **their** drawer.
+5. **This connection**: one row that opens a drawer — your GitHub token (**Check now**,
+   **Replace token…**), what is shared, the admin token (**Rotate…**, admin only), the facts, and
+   **Leave ‹name›…**, which asks first and says what it removes (this connection only; your files
+   and your copy stay). Typed tokens and the shown-once new admin token always appear **on the
+   page**, never inside the drawer, so nothing secret can be lost by closing it.
+
+**Invite** (admins of a GitHub Shared Brain) is a header button: a three-step drawer — add them as
+a collaborator on GitHub (**Open GitHub**), **Copy the invite code**, they join with it. The code
+is not a password and not your admin token.
 
 ## 7c. Simple and Pro
 
@@ -6202,7 +6298,7 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 
 | What | Where it lives | How it reaches your other computer | What you do | What the app shows if it's missing |
 |---|---|---|---|---|
-| A project's **brief, handoffs, journal and Documents** | Your knowledge folder (`domains/<domain>/state/<project>/`) | ① Personal Sync | **Sync now** (the **Sync** icon in the rail) — before you start, and after the last save | On the other computer: *"‹computer› saved a newer handoff; it's waiting in your Personal Sync on GitHub."* with a **Sync now** button, once the app's last check of GitHub has seen it. On this computer, the **Agent harnesses** tab says *"N files are only on this computer"* with **Sync now** |
+| A project's **brief, handoffs, journal and Documents** | Your knowledge folder (`domains/<domain>/state/<project>/`) | ① Personal Sync | **Sync now** (the **Backup** icon in the rail — captioned *Sync* until 2026-12) — before you start, and after the last save | On the other computer: *"‹computer› saved a newer handoff; it's waiting in your Personal Sync on GitHub."* with a **Sync now** button, once the app's last check of GitHub has seen it. On this computer, the **Agent harnesses** tab says *"N files are only on this computer"* with **Sync now** |
 | **Wiki pages, chat conversations, domain schemas, Health dismissals** | Your knowledge folder (`domains/`) | ① Personal Sync — the same **Sync now** | The same | Not a Setup check — the **Sync** badge counts what is not on GitHub yet |
 | Your **source files** (`raw/`: the PDFs and text files you ingested) | Your knowledge folder | **Never synced** — they stay on the computer you ingested on | Copy them yourself if you need them elsewhere | — |
 | **The code**, **`CLAUDE.md` / `AGENTS.md` / `GEMINI.md`**, and **`.curator-project`** | The project folder (a git clone) | ② The project's own git | Commit and `git push` here; `git pull` there (the first time, `git clone`) | *"AGENTS.md in ‹folder› has no Curator instructions…"* · *"‹folder› has no .curator-project…"* · *".curator-project isn't committed…"* · *"…is committed but not pushed"* |
@@ -6296,7 +6392,7 @@ asserted.
 | 3 | **Both skills, current, in every agent harness** | Once per tool, per computer — and again after every release that changes a skill | Download the two `.zip` files from step ② of the tool's guide, or copy the whole `skills/my-curator/` and `skills/curator-continuity/` folders, to where that tool reads skills (below) | Ask *"what skills are available?"* | The agent harness's drawer on **Agent harnesses** — its *Knows how to use The Curator* line (Pro: the **Skills** column). A notice when a skill is older than the app's copy, or one of the two is missing; *can't check here* for skills held by your Claude account |
 | 4 | **The Copy agent instructions block at the TOP of both `CLAUDE.md` and `AGENTS.md`** | Once per project repository — and again after a release that changes the block | **Copy the instructions** for **this** project (the Agent harnesses tab's **This project's instructions** row, any agent's *Knows this project* line, or the Projects page's **"···"** menu), paste at the very top of each file, then commit and push | The agent's first reply names the rules from your brief | **Agent harnesses**: the instructions row and drawer, each agent's *Knows this project* line (Pro: the **Instructions** column), and a notice per file in trouble — *no Curator block*, *names ‹other project›*, *block outdated*, *block doesn't name the domain*, *block past what it reads*. A block with your own additions reads *current, with your edits* (Ready). A file opens in the reader, block framed, with what differs listed |
 | 5 | **Commit `.curator-project`** | Once per project repository | **Copy marker line**, into a file named `.curator-project` at the repository root; commit and push it. Setup's to-fix line hands you one command that does all three | `git ls-files .curator-project` prints the name | **Agent harnesses**: a notice when it is missing, names another project, is not committed or not pushed; the evidence under **Every step, in full** in an agent harness's drawer lists the repository files checked |
-| 6 | **Sync now before you start, and after your last save** | Every session, on every computer | **Sync** in the rail → **Sync now** | The Sync page says *Everything here is on GitHub* after your last save | **Agent harnesses**: *"N files are only on this computer"* with **Sync now**; a notice when another computer's newer handoff is waiting on GitHub. The Record band: *Not sent* |
+| 6 | **Sync now before you start, and after your last save** | Every session, on every computer | **Backup** in the rail → **Sync now** | The Backup page says *Everything here is on GitHub* after your last save | **Agent harnesses**: *"N files are only on this computer"* with **Sync now**; a notice when another computer's newer handoff is waiting on GitHub. The Record band: *Not sent* |
 | 7 | **Pull and push the project's code** | Every session | `git pull` before you start, commit and `git push` when you stop | `git status` is clean and not behind | Only for `.curator-project` (row 5). The rest of the code is yours to check |
 | 8 | **Start a new conversation, or say "continue"** | Every time you switch tool or computer | A new conversation always reads first. Since v3.76.1 the block also tells an open one to read again on *"continue"* or *"resume"* | The agent's reply says which handoff it opened, from which tool and machine | Not checked. An agent harness reads **Resumes** only after it has saved this project from this computer — its fourth check, *the proof*; its drawer's **Open this project in ‹harness› ›** gives a prompt that prints the folder it was opened in |
 | 9 | *Optional:* **hooks** | Once per tool, per computer | `my-curator install-hooks claude-code` · `my-curator install-hooks antigravity` | `my-curator hook-log` lists every hook run. Antigravity's session-start hook was seen running once, on the maintainer's Mac, on 2026-09-26; its end-of-session save ask has **not** been observed | Pro's **Table** view on Agent harnesses: the **Hooks** column — *not wired*, *wired · seen ‹age›* or *not seen running*; never a to-fix notice, never part of **Ready** |
@@ -7159,6 +7255,12 @@ If Sync stops with a message, the [error catalogue](errors.md#sync) lists every 
 ---
 
 ## 15b. Shared Brain
+
+> **Where it lives (2026-12):** the rail's **Team's brain** — one list of your Shared Brains and a
+> page per Shared Brain ([§7d](#7d-home-and-teams-brain)). The words on screen changed with it:
+> **Send** (was Push), **Get updates** (was Pull), **Combine** (was Run synthesis), **Who wrote it**
+> (was Members). The domain page's Shared Brain tab and the separate Shared Brain view are retired;
+> where this section names them, read Team's brain. The mechanism below is unchanged.
 
 **Collective wikis with a cohort or team.** Opt-in beta. **Shared Brain** is a separate feature from Personal Sync (above). Personal Sync backs up YOUR full wiki to YOUR private repo. Shared Brain lets a **group of people** contribute to a **shared wiki** without merging private data.
 

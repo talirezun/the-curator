@@ -1,0 +1,166 @@
+/* views/team/team.css — TEAM'S BRAIN's layout (2026-12-02; pictures t1–t6).
+
+   LAYOUT ONLY, plus the one amber the needs-you cell and row wear. Every
+   button, marker, tag, drawer, flow and steps rail is the kit's; this file
+   places them: the page's stack, a card that holds rows, the two-way table,
+   the row shape (icon · title + line · state · ONE button · ›), the doors,
+   the facts grid, the share bar. */
+
+.tb-page { min-width: 0; }
+.tb-body { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
+.tb-brain { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
+
+/* The breadcrumb: "Shared Brains" is a button back to the list. */
+.tb-crumb {
+  background: none; border: 0; padding: 0; font: inherit; color: var(--text-2);
+  cursor: pointer; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px;
+}
+.tb-crumb:hover { color: var(--text); }
+.tb-role { margin-inline: var(--space-3); vertical-align: middle; }
+
+/* A card holds rows or a table. */
+.tb-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  min-width: 0;
+  overflow: hidden;
+}
+.tb-sk { padding: var(--space-4) 0; }
+
+/* ── The two-way table (t1): its columns are the legend ─────────────── */
+.tb-table-wrap { overflow-x: auto; }
+.tb-table { width: 100%; border-collapse: collapse; }
+.tb-th {
+  padding: var(--space-6) var(--space-8) var(--space-5);
+  text-align: left; vertical-align: bottom;
+  font: var(--weight-medium) var(--text-2xs)/1.35 var(--font-mono);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.tb-th small { display: block; text-transform: none; letter-spacing: 0; font-family: inherit; color: var(--text-3); margin-top: 2px; }
+.tb-th-chev, .tb-td-chev { width: 32px; padding-inline: var(--space-2) var(--space-6); }
+.tb-td { padding: var(--space-6) var(--space-8); vertical-align: middle; color: var(--text-2); border-top: 1px solid var(--border-subtle); }
+.tb-tr:first-child .tb-td { border-top: 0; }
+.tb-td-name { text-align: left; font-weight: normal; display: flex; gap: var(--space-5); align-items: center; }
+.tb-name-ic { color: var(--brain-team); display: inline-flex; }
+.tb-name-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tb-name-meta { color: var(--text-3); font: var(--type-body-sm); }
+.tb-open { background: none; border: 0; padding: 0; font: var(--type-body); font-weight: 600; color: var(--text); cursor: pointer; text-align: left; }
+.tb-open:hover { text-decoration: underline; }
+.tb-td-send.is-need { background: var(--status-attn-tint); }
+.tb-cell-sub { display: block; color: var(--text-3); font: var(--type-body-sm); margin-top: 3px; }
+.tb-td-act { text-align: right; white-space: nowrap; }
+.tb-tr-under .tb-td { border-top: 0; padding-top: 0; }
+.tb-none { color: var(--text-3); }
+.tb-num { text-align: right; font-variant-numeric: tabular-nums; }
+.tb-chev-btn {
+  background: none; border: 0; padding: var(--space-2); border-radius: var(--radius-sm);
+  color: var(--text-3); cursor: pointer; display: inline-flex;
+}
+.tb-chev-btn:hover { color: var(--text); background: var(--mat-row-hover); }
+
+/* A state with free words keeps the kit marker's shape and colour. */
+.tb-mk { white-space: nowrap; }
+
+/* ── The flow (t2/t3): the brain's one picture ───────────────────────── */
+.tb-glance {
+  border: 1px solid var(--border); border-top: 2px solid var(--brain-team-line);
+  border-radius: var(--radius-lg); background: var(--surface-raised);
+  padding: var(--space-8) var(--space-10); overflow-x: auto;
+}
+
+/* ── Rows: icon · title + line · state · ONE button · › ──────────────── */
+.tb-row {
+  display: flex; align-items: center; gap: var(--space-6);
+  padding: var(--space-6) var(--space-8);
+  border-top: 1px solid var(--border-subtle); min-width: 0;
+}
+.tb-card > .tb-row:first-child { border-top: 0; }
+.tb-row.is-need { background: var(--status-attn-tint); box-shadow: inset 3px 0 0 var(--st-need); }
+.tb-row-ic {
+  width: 28px; height: 28px; border-radius: var(--radius-md); flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--mat-row-hover); color: var(--text-2);
+}
+.tb-row-text { display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-width: 0; }
+.tb-row-title { color: var(--text); font-weight: 600; }
+.tb-row-line { color: var(--text-3); font: var(--type-body-sm); }
+.tb-row-state { flex: none; }
+.tb-row-act { flex: none; display: inline-flex; gap: var(--space-3); flex-wrap: wrap; justify-content: flex-end; }
+.tb-under { padding: 0 var(--space-8) var(--space-6) calc(var(--space-8) + 28px + var(--space-6)); }
+.tb-need-card.is-need { border-color: var(--status-attn-border); }
+
+.tb-sec { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.tb-sec-head {
+  display: flex; align-items: center; gap: var(--space-3); margin: 0;
+  font: var(--weight-medium) var(--text-2xs)/1.35 var(--font-mono);
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3);
+}
+.tb-steps { padding: var(--space-8) var(--space-10); }
+
+/* ── Who wrote it ───────────────────────────────────────────────────── */
+.tb-avatar {
+  width: 30px; height: 30px; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--mat-row-hover); color: var(--text-2);
+  font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono);
+}
+.tb-person-share { display: flex; flex-direction: column; gap: 4px; width: 220px; flex: none; }
+.tb-share-words { color: var(--text-3); font: var(--type-body-sm); }
+.tb-share { display: block; height: 5px; border-radius: 3px; background: var(--border-subtle); overflow: hidden; min-width: 80px; }
+.tb-share-fill { display: block; height: 100%; background: var(--brain-team); }
+.tb-share-pct { color: var(--text-3); font: var(--type-body-sm); }
+.tb-person-sent { width: 130px; flex: none; }
+.tb-asof { margin: var(--space-2) 0 0; color: var(--text-3); font: var(--type-body-sm); }
+
+/* ── This connection (Pro: the facts grid; the drawer: one column) ──── */
+.tb-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-12); margin: 0; padding: var(--space-8) var(--space-10); }
+.tb-facts-1 { grid-template-columns: minmax(0, 1fr); padding: 0; }
+.tb-fact { display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: var(--space-6); }
+.tb-fact dt { color: var(--text-3); }
+.tb-fact dd { margin: 0; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.tb-mono { font-family: var(--font-mono); }
+.tb-panels { display: flex; flex-direction: column; gap: var(--space-6); }
+
+/* ── The doors (t1 empty, t5) ───────────────────────────────────────── */
+.tb-empty { display: flex; flex-direction: column; gap: var(--space-8); }
+.tb-empty-line { margin: 0; color: var(--text-2); max-width: 68ch; }
+.tb-doors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); }
+.tb-door {
+  display: flex; flex-direction: column; gap: var(--space-3); text-align: left;
+  padding: var(--space-8) var(--space-10); border-radius: var(--radius-lg);
+  border: 1px solid var(--border); background: var(--surface-raised); color: var(--text); cursor: pointer;
+}
+.tb-door:hover { border-color: var(--border-strong); }
+.tb-door.is-on { border-color: var(--brain-team-line); box-shadow: 0 0 0 1px var(--brain-team-line); }
+.tb-door-title { display: inline-flex; align-items: center; gap: var(--space-4); font-weight: 600; }
+.tb-door-title svg { color: var(--brain-team); }
+.tb-door-line { color: var(--text-3); font: var(--type-body-sm); }
+
+.tb-quiet { margin: var(--space-4) 0; color: var(--text-3); font: var(--type-body-sm); }
+.tb-strong { color: var(--text-2); }
+.tb-leave-ask { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-8); margin-top: var(--space-8); }
+.tb-acts { display: flex; gap: var(--space-4); margin-top: var(--space-6); }
+.tb-revoke { margin-top: var(--space-2); }
+
+/* ── Phone width: the table stacks; rows wrap; the doors stack ──────── */
+@media (max-width: 720px) {
+  .tb-table thead { display: none; }
+  .tb-table, .tb-table tbody, .tb-table tr, .tb-table td, .tb-table th { display: block; width: 100%; }
+  .tb-tr { border-top: 1px solid var(--border-subtle); padding: var(--space-4) 0; }
+  .tb-tr:first-child { border-top: 0; }
+  .tb-td { border-top: 0; padding: var(--space-3) var(--space-8); }
+  .tb-td[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font: var(--type-body-sm); margin-bottom: 2px; }
+  .tb-td-act { text-align: left; }
+  .tb-td-chev { display: none !important; }
+  .tb-row { flex-wrap: wrap; }
+  .tb-row-text { flex-basis: calc(100% - 40px); }
+  .tb-row-state, .tb-row-act { margin-left: calc(28px + var(--space-6)); }
+  .tb-person-share, .tb-person-sent { width: auto; margin-left: calc(30px + var(--space-6)); }
+  .tb-under { padding-left: var(--space-8); }
+  .tb-facts { grid-template-columns: minmax(0, 1fr); }
+  .tb-fact { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .tb-doors { grid-template-columns: minmax(0, 1fr); }
+  .tb-glance { padding: var(--space-6); }
+}

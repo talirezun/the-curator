@@ -219,6 +219,7 @@ const REQUIRED = [
   'settings.mcp-skills', 'settings.health', 'settings.storage', 'settings.vault-folder',
   'settings.trash',
   'settings.github-token',
+  'team.who-wrote', 'team.send', 'home.page',   // Team's brain and Home (2026-12-02)
   'shared.enable', 'shared.token-check', 'shared.wizard-repo', 'shared.wizard-token',
   'shared.wizard-attribution', 'sync.page',
   // v3.77.0 — Context step 5 and MCP bridge block 5.
