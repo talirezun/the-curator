@@ -1165,6 +1165,12 @@ export function agentChecklist(t, data, o = {}) {
   const nextKey = next ? { mcp: 'connect', skills: 'skills', block: 'instructions', save: 'save' }[next.key] : null;
   for (const it of items) if (it.key === nextKey && LEFT.includes(it.state)) it.next = true;
   const ready = h.kind === 'ready';
+  // Resumes, proven by its save (owner, 2026-12-02): a Ready card with a
+  // line that can't be checked because the folder is not set does NOT fold
+  // (decision 10's fold is for a card with nothing to say): its lines are
+  // drawn, so "Can't check here — set this project's folder" is on screen
+  // with its pair (Show the file opens the set-the-folder prompt).
+  const fold = ready && !items.some((it) => it.noFolder);
   const tickWord = (it) => ({
     connect: 'Connected', skills: 'Skills', instructions: 'Knows this project · ' + file, save: 'Saved from this ' + word,
   }[it.key]);
@@ -1181,8 +1187,8 @@ export function agentChecklist(t, data, o = {}) {
     ready,
     items,
     // decision 10: a Ready agent folds to one line of ticks + Copy the instructions.
-    ticks: ready ? items.map((it) => ({ state: it.state, label: tickWord(it) + (it.state === 'cant' ? ' · can’t check here' + (it.noFolder ? ' — set the folder' : '') : '') })) : null,
-    foldAction: ready ? { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } } : null,
+    ticks: fold ? items.map((it) => ({ state: it.state, label: tickWord(it) + (it.state === 'cant' ? ' · can’t check here' : '') })) : null,
+    foldAction: fold ? { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } } : null,
     open: { label: ready ? 'Open its checklist ›' : 'Details ›', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'aria-label': 'Open ' + label + '’s checklist' } },
     targetId: 'mem-setup-tool-' + t.id,
   };

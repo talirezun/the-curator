@@ -682,7 +682,10 @@ section('§RP "Resumes, proven by its save" (owner decision 2026-12-02): an own-
     const card = M.agentChecklist(tool(d, 'claude-code'), d, { ...o, simple: true });
     const ins = card.items.find((i) => i.key === 'instructions');
     ok(ins.state === 'cant' && /^Can’t check here — set this project’s folder\./.test(ins.reason), '(a) the drawer\'s checklist says the unchecked line honestly: "Can’t check here — set this project’s folder" (never done)', JSON.stringify([ins.state, ins.reason]));
-    ok((card.ticks || []).some((x) => x.state === 'cant' && /Knows this project · CLAUDE\.md · can’t check here — set the folder$/.test(x.label)), '(a) …and its Ready fold\'s tick says "can’t check here — set the folder"', JSON.stringify(card.ticks));
+    ok(card.kind === 'ready' && card.ticks === null && card.foldAction === null && ins.noFolder === true && Array.isArray(ins.actions) && ins.actions.some((x) => x.attrs && x.attrs['data-setup-act'] === 'file-open'),
+      '(a) …and the Ready card does NOT fold: the unchecked line is drawn with its pair (Show the file → the folder prompt)', JSON.stringify([card.kind, card.ticks, ins.actions]));
+    const ready = load('ready');
+    ok(M.agentChecklist(tool(ready, 'antigravity'), ready, { ...o, simple: true }).ticks, 'CONTROL: a Ready card with nothing unchecked for want of a folder still folds (decision 10)');
     const items = M.needsItems(d, o);
     const folder = items.filter((x) => /folder is not set/.test(x.reason));
     ok(folder.length === 1 && folder[0].id === 'folder' && folder[0].reason === 'This project’s folder is not set on this Mac.' && folder[0].fix.attrs['data-setup-act'] === 'choose-repo',
