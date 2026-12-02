@@ -661,9 +661,35 @@ try {
     return !!card && !document.querySelector('[data-prj-panel="agents"] table[data-part="steps-table"] thead').textContent.match(/studio/i); }));
   await shot('d-running');
   await tab('now');
+  // Merge leftover a (2026-12-03): at 375 px a harness's state word was cut
+  // at its card's edge ("Res" for Resumes). Every marker word on the page must
+  // lie inside every ancestor that clips, and inside the viewport.
+  const clippedWords = () => page.evaluate(() => {
+    const out = []; const seen = [];
+    for (const mk of document.querySelectorAll('#view-root .kit-mk')) {
+      // The WORDS' extent, not the box's: a marker squeezed into a 14 px column keeps a 14 px box while its text runs on.
+      const box0 = mk.getBoundingClientRect(); if (!box0.width) continue;
+      const rg = document.createRange(); rg.selectNodeContents(mk); const r = rg.getBoundingClientRect();
+      if (r.right > box0.right + 1) { out.push(mk.textContent.trim() + ' runs past its own box (' + Math.round(r.right) + ' > ' + Math.round(box0.right) + ')'); }
+      seen.push(mk.textContent.trim() + '@' + Math.round(r.left) + '-' + Math.round(r.right));
+      if (r.right > window.innerWidth + 1 || r.left < -1) { out.push(mk.textContent.trim() + ' off the viewport (' + Math.round(r.right) + ')'); continue; }
+      // …and inside the card or row that holds it (a word painted over its own border reads as cut).
+      const box = mk.parentElement && mk.parentElement.closest('.kit-ho-pick, tr, li, .kit-card, [class*="-card"]');
+      if (box) { const br = box.getBoundingClientRect(); const pad = parseFloat(getComputedStyle(box).paddingRight) || 0;
+        if (r.right > br.right - Math.min(pad, 4) + 1) { out.push(mk.textContent.trim() + ' past its ' + String(box.className || box.tagName).slice(0, 30) + ' (' + Math.round(r.right) + ' > ' + Math.round(br.right) + ')'); continue; } }
+      for (let a = mk.parentElement; a && a !== document.body; a = a.parentElement) {
+        const cs = getComputedStyle(a); if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+        if (a.scrollWidth > a.clientWidth + 1 && /auto|scroll/.test(cs.overflowX)) continue; // a scroller shows it by scrolling
+        const ar = a.getBoundingClientRect();
+        if (r.right > ar.right + 1 || r.left < ar.left - 1) { out.push(mk.textContent.trim() + ' cut by ' + String(a.className || a.tagName).slice(0, 40) + ' (' + Math.round(r.right) + ' > ' + Math.round(ar.right) + ')'); break; }
+      }
+    }
+    return { out, seen };
+  });
   // ── R9. 375 px ──
   await page.setViewport(375, 812, 2);
   await delay(800);
+  { const c = await clippedWords(); step('375: every state word on Next session is whole (none cut at a card\u2019s edge)', c.seen.length >= 2 && c.out.length === 0, c.out.join('; ') + ' | seen ' + c.seen.join(', ')); }
   step('375: no sideways scroll on Next session', await noSideways());
   step('375: the tab strip scrolls and keeps the full names', await page.evaluate(() => {
     const t = document.querySelector('[data-kit-tabs="prj"]'); return !!t && getComputedStyle(t).overflowX !== 'visible'
@@ -671,6 +697,7 @@ try {
   await shot('r3-next-session-375');
   await tab('agents');
   step('375: no sideways scroll on Agent harnesses', await noSideways());
+  { const c = await clippedWords(); step('375: every state word on Agent harnesses is whole', c.seen.length >= 2 && c.out.length === 0, c.out.join('; ') + ' | seen ' + c.seen.join(', ')); }
   step('375: the table stacks as cards — each cell names its column', await page.evaluate(() => {
     const td = document.querySelector('table[data-part="steps-table"] td.kit-st-cell'); if (!td) return false;
     return getComputedStyle(td, '::before').content.replace(/"/g, '') === td.getAttribute('data-label'); }));
@@ -684,6 +711,7 @@ try {
   await esc(); await closedReader();
   await setPro(true);
   step('375 Pro: no sideways scroll on Next session', await noSideways());
+  { const c = await clippedWords(); step('375 Pro: every state word on Next session is whole', c.seen.length >= 2 && c.out.length === 0, c.out.join('; ') + ' | seen ' + c.seen.join(', ')); }
   await setPro(false);
   await page.setViewport(1440, 1000, 1);
   await tab('now');
