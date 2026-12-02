@@ -679,7 +679,7 @@ for your project, to paste into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or your Cu
 
 <p align="center">
   <picture>
-    <img src="docs/images/curator-projects-page.png" alt="One project on the Projects page (release 6.1): the sentence The newest note is Claude Code&#x27;s, and which agent harnesses on this Mac are ready to resume from it; the relay — every save of the week on one line per computer, with a dashed next node and a save under another name on its own row under the line; who resumes from it; the amber Needs you band with one fix per row; the tabs Now, Agent harnesses and Starting kit; and the latest note in two columns." width="800">
+    <img src="docs/images/curator-projects-page.png" alt="One project on the Projects page (release 6.1): the sentence Claude Code resumes from Claude Code&#x27;s note, 8 min ago, on this Mac — Antigravity won&#x27;t until one step from you; the relay — every save of the week on one line per computer, with a dashed next node and a save under another name on its own row under the line; who resumes from it (Claude Code Resumes, Antigravity Needs you); the amber Needs you band with one fix per row; the tabs Now, Agent harnesses and Starting kit; and the latest note in two columns." width="800">
   </picture><br>
   <em>Layer 3, on disk: which project, which handoff, which tool on which machine, and how long ago an agent last wrote it down — here two tools, Claude Code and Antigravity, working one project.</em>
 </p>
