@@ -150,6 +150,24 @@ export function peopleCount(conn, people) {
   return n;
 }
 
+/**
+ * A pull's outcome in the page's words (fix round A, gate #12 / t6): one verb
+ * ("Get updates" → "Got …"), no log phrasing, no local slug. The server's
+ * "Pull complete: 23 new, 1 updated, 0 unchanged. Local domain: shared-x"
+ * becomes "Got 23 new pages, 1 updated, 0 unchanged." Anything else is
+ * returned as it came.
+ */
+export function pullOutcomeWords(message) {
+  const m = /^Pull complete:\s*([^.]*)\.?(?:\s*Local domain:\s*\S+)?\s*$/.exec(String(message || '').trim());
+  if (!m) return String(message || '');
+  const parts = m[1].split(/,\s*/).filter(Boolean);
+  if (parts.length && /^(\d+) new$/.test(parts[0])) {
+    const n = Number(/^(\d+)/.exec(parts[0])[1]);
+    parts[0] = n + (n === 1 ? ' new page' : ' new pages');
+  }
+  return 'Got ' + parts.join(', ') + '.';
+}
+
 export function combineState(conn, members, selfId, o) {
   if (!Array.isArray(members)) return { kind: 'unknown', text: 'Not read yet', count: null, names: [], canRun: true };
   // A reading that is not current (older than PEOPLE_FRESH_MS, or from before

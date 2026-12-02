@@ -303,6 +303,14 @@ section('§4 the REAL page: every state, both modes; one primary by state');
 
   const out = both('an outcome', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { message: 'Synthesis complete: 38 pages written.', lastAction: 'synthesize', error: false } } });
   ok(/Combined\./.test(out.sw) && !/Synthesis/.test(out.sw), 'an outcome says "Combined", never "Synthesis" (B-16)');
+  // Fix round A (gate #12, t6): a pull's outcome is said in BOTH modes, in plain words.
+  const pullOut = both('a pull outcome', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { message: 'Pull complete: 23 new, 1 updated, 0 unchanged. Local domain: shared-lab-notes', lastAction: 'pull', error: false } } });
+  for (const [mode, t] of [['Simple', pullOut.sw], ['Pro', pullOut.pw]]) {
+    ok(/Got the group’s updates\./.test(t) && /Got 23 new pages, 1 updated, 0 unchanged\./.test(t) && !/Pull complete|Local domain/.test(t) && !/Got[^.]*shared-lab-notes/.test(t),
+      mode + ': the pull outcome says "Got 23 new pages, 1 updated, 0 unchanged." — no log words, no slug', (t.match(/.{60}(Pull complete|Local domain|shared-lab-notes).{60}/g) || []).join(' | ') || t.slice(0, 200));
+  }
+  eq(TM.pullOutcomeWords('Pull complete: 1 new, 0 updated. Local domain: x'), 'Got 1 new page, 0 updated.', 'one new page is singular');
+  eq(TM.pullOutcomeWords('Something else.'), 'Something else.', 'any other message passes through');
 
   const pend = view({ connections: [LAB], open: 'c-lab', people: PEOPLE_LAB });
   pend.box.setPending('c-lab');

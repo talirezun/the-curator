@@ -4640,6 +4640,11 @@ const TB_BUSY = Object.freeze({ push: 'Sending…', pull: 'Getting updates…', 
 
 /** The words an outcome is titled with on this page (Combine, not synthesis). */
 function teamOutcome(card) {
+  // A pull says what it got in plain words, the same in both modes (fix
+  // round A, t6): "Got the group’s updates." / "Got 23 new pages, 1 updated…".
+  if (card && card.lastAction === 'pull' && !card.error && !card.acting && typeof card.message === 'string') {
+    return notice({ tone: 'info', title: 'Got the group’s updates.', line: TM.pullOutcomeWords(groupWords(card.message)) });
+  }
   const html = sbOutcomeHtml(card);
   return html.replace(/Synthesis finished\./g, 'Combined.').replace(/Synthesis did not finish\./g, 'Combine did not finish.')
     .replace(/Synthesis complete:/g, 'Combined:');
