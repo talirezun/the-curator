@@ -4572,11 +4572,11 @@ See [the three kinds of context](#the-three-kinds-of-context-it-carries).
 
 ### Health
 
-The domain's **Wiki health**, in its tab and unchanged: the three lanes (**Free repairs**, **Your
-decision**, **AI help**), every AI button wearing its cost, the review desk and **Recent changes**
-with its 30-day undo. See [§17](#17-wiki-health). The tab's badge is the number of things to look
-at from the last check on this computer. Health is the same in both layouts, and its outcomes are
-shown under the tab strip, above the panel, so no tab can hide one.
+The domain's **Wiki health**: a ring that counts your pages (fine · in a free repair · waiting for
+your choice), then **one list** — **Free repairs**, **Your choices**, **Not checked yet** — and two
+quiet rows, **Recent changes** (undo for 30 days) and **Left as is**. Every row opens the right-side
+drawer; every AI button wears its price. See [§17](#17-wiki-health). The tab's badge is the number
+of choices that wait (◆). Pro draws the same list as one table. Its outcomes are never Pro-only.
 
 ### Shared Brain
 
@@ -8723,7 +8723,9 @@ These are measurements, not endorsements. Your documents are not the documents t
 
 **Wiki health lives inside a domain, not in a tab of its own.** Open **Domains** in the rail, click a domain, and the **Wiki health** panel is that domain page's **Health** tab (v4.4.0; through v4.3.0 it was the last of the page's six sections). That's where it belongs: a health problem is always a problem with one specific wiki, and it is the section you go looking for on the days something is wrong rather than the one you read first.
 
-**It checks by itself.** You don't have to press anything: selecting a domain runs the free, local check and the panel fills in. The section's heading says the result in one line, *Checked just now · 16 to look at*. Under it, **one card holds up to three lanes**, sorted by what each action costs you, and each lane is drawn only when it has something in it. A clean wiki is one line, *Nothing to fix. All 23 pages were checked just now.*, plus **Check again**. **Scan details** at the foot of the card holds the figures.
+**It checks by itself.** You don't have to press anything: selecting a domain runs the free, local check and the panel fills in. At the top, **the ring counts your pages**: how many are fine, how many are in a free repair, and how many wait for your choice — *284 of 312 pages fine · 16 pages in 3 free repairs · 12 pages in 3 choices* — with *checked 2 min ago* and **Check again** beside it. Under the ring is **one list** (next section). A clean wiki is a full ring and one line, *Nothing to look at · 8 checks · no AI*, with no button invented for you. Coming back to a domain you checked before shows its last result at once, says *checking…*, and holds every button until the fresh result is in.
+
+> **How the ring counts.** Every issue is counted on the page it is about (a broken link on the page it is written on, a missing link back on the page that lacks it, both pages of a possible duplicate). A page with any choice waiting counts there; otherwise a page with a free repair counts there; the rest are fine. The page-list check names only its first few missing pages, so the rest are counted as *not fine* without a name: the ring never calls a page fine that might not be.
 
 **The button says what it will do.** Once a check has produced a result for that domain the action reads **Check again**. If a check **fails** and there is no result at all, a folder that has gone away or a disk that stopped answering, it reads **Check this wiki**, and the card shows the error rather than a stale result.
 
@@ -8735,24 +8737,44 @@ Use it if your wiki starts to feel messy — broken links, duplicate entities, p
 
 > 📖 **For the AI-assisted features** (finding targets for broken links, finding links for pages nothing links to, comparing pages for duplicates: what each does, what data leaves your machine, exact cost math), see **[docs/ai-health.md](ai-health.md)**. They are the **AI help** lane, below.
 
-### The three lanes
+### The one list
 
-| Lane | What it promises | What is in it |
-|---|---|---|
-| **Free repairs** | No AI, no cost, no page deleted | Pages missing a link back · Links written with a folder name · Summaries with untidy link lists · Broken links with a known target · Pages missing from the page list. Each row has **Repair N**. With two or more rows the lane has **Repair all N**. |
-| **Your decision** | Only you can tell. Nothing happens until you choose | Possible duplicates (**Review**) · Spelling variants, Same name in two folders, Nearly the same name (**Merge N**, each saying on the row how many pages it deletes) · Pages nothing links to and Broken links with no target (**Leave as is**, per item) · Left as is (**Bring back**, per item) |
-| **AI help** | Uses your AI model. Each action shows its cost first | Compare pages for duplicates (**Compare the next N**) · Find links for N pages nothing links to (**Suggest**) · Find targets for N broken links (**Suggest**). Every button wears its cost. |
+Every row has the same shape: an icon, a title, one line that says what it affects (with its unit: *9 pages*, *4 pages · 4 links*), at most **one** button, and **›**, which opens the drawer.
 
-```mermaid
-flowchart TD
-    A[Wiki health checks the wiki] --> B{Anything to look at?}
-    B -- "no" --> C[One line: Nothing to fix.<br/>Check again]
-    B -- "yes" --> D[Free repairs<br/>runs on the press]
-    B -- "yes" --> E[Your decision<br/>a deletion asks first]
-    B -- "yes" --> F[AI help<br/>the cost is on the button,<br/>then asks first]
+```
+ ┌───────────────────────────────────────────────────────────────┐
+ │ (ring)  284 pages fine                      checked 2 min ago │
+ │         16 pages in 3 free repairs              [Check again] │
+ │         12 pages in 3 choices                                 │
+ └───────────────────────────────────────────────────────────────┘
+ ✓ Free repairs 3        no AI · nothing deleted [Repair 13 pages · free]
+   Pages missing a link back · 9 pages                          ›
+   Links written with a folder name · 4 pages · 4 links          ›
+   The page list is out of date · 3 pages … [Preview the rebuild] ›
+ YOUR CHOICES ◆3   (amber: these need you)
+   Two pages may be the same · 2 pages · merging deletes 1 page [Review…]
+   4 pages nothing links to                 [Suggest links | ≈ $0.003] ›
+   6 links point to pages that don't exist  [Find targets  | ≈ $0.004] ›
+ ○ Not checked yet
+   Possible duplicates · names differ · not compared yet  [Compare 40 pairs | ≈ $0.06]
+ ↶ Recent changes 2 · undo for 30 days                            ›
+ ◷ Left as is 3                                                   ›
 ```
 
-A long list shows 20 items and **Show N more**, so a wiki with thousands of pages still opens as a screen of rows, not a list you scroll for a minute.
+| Part | What it promises | What is in it |
+|---|---|---|
+| **Free repairs** | No AI, no cost, no page deleted | Pages missing a link back · Links written with a folder name · Summaries with untidy link lists · Broken links with a known target. **Repair N pages · free** runs these and only these (it never runs a merge). **The page list is out of date** has its own **Preview the rebuild**: it is rebuilt only after you see the preview. |
+| **Your choices ◆** | Only you can tell | Two pages may be the same (**Review…** opens the review desk) · Spelling variants · Same name in two folders · Nearly the same name (**Review…** opens the drawer) · Pages nothing links to (**Suggest links**, price on the button) · Links to pages that don't exist (**Find targets**, price on the button). A row whose fix deletes a page says so: *merging deletes 1 page*. |
+| **Not checked yet** | An offer, not a problem | Possible duplicates: the AI compares pages whose names differ. *○ Not checked* until you run it, *✓ Checked* once every pair was compared. |
+| **Recent changes** · **Left as is** | One press away | Each opens the drawer: every change with **Undo** (all or nothing, 30 days, this computer), every item you left with **Bring back**. |
+
+**The one blue button.** While a choice waits, the first choice's button is the page's one primary button and **Repair N pages · free** is secondary beside it. With no choice waiting, **Repair N pages · free** is the primary. With nothing to do, there is none.
+
+**The drawer.** A row's **›** opens the right-side drawer: *Your brain · Health*, the title, a line that says what it means (*◆ Merging deletes 1 page · Early Computing*), the list itself — each item with its own action, such as **Leave as is** — and the buttons at the foot. A merge's foot names what it deletes (**Merge · deletes concepts/google…**); pressing it closes the drawer and asks you **on the row** first, with the undo warning, and nothing is deleted until you say yes. *What the merge does* is listed as checks: the lines move into the page that stays under *Merged from ‹page›*, links are pointed at it, and no line is lost — checked before anything is deleted.
+
+**Pro** draws the same list as one table — **Check · Affects · Last time** — with every check listed (*✓ Clear* when nothing is open) and *Last time* from Recent changes on this computer (*repaired 2 weeks ago*, or *—*). The buttons and the primary are the same.
+
+A long list in a drawer shows 20 items and **Show N more**.
 
 ### What it checks
 
@@ -8775,10 +8797,10 @@ Every button in Wiki health answers where you pressed it.
 | When you press | What you see |
 |---|---|
 | **Any button** | Its own label changes straight away ("Repairing…", "Saving…", "Merging…"), at the same width. It is never silent. |
-| **Repair N**, **Repair all N** | No question. It runs, and the row says **Repaired N**. **Repair all** runs each free row in turn and says how far it has got. It never runs the two kinds that delete a page. |
-| **Merge N** on *Same name in two folders*, *Nearly the same name* or *Spelling variants* | A question opens **directly under the row you pressed**, saying how many pages go, with the undo warning and focus on **Cancel**. Escape closes it. Its button says **Merge and delete N**, in red. |
-| **Leave as is** | The row stays where it is and says *Left as is.*, with **Undo**. Nothing under it moves, so you can walk down a list. **Check again** clears those rows. When it was the last one in its row, the row goes after a moment and **Left as is** has it. |
-| **Review** | Swaps the card for the review desk, one pair at a time, with both pages already on screen. **Done** brings the lanes back. |
+| **Repair N pages · free** (and **Repair N pages · free** in one row's drawer) | No question. It runs, and the row says **Repaired N**. It runs each free row in turn and says how far it has got. It never runs the two kinds that delete a page. |
+| **Merge · deletes ‹page›** in the drawer of *Same name in two folders*, *Nearly the same name* or *Spelling variants* | The drawer closes and a question opens **directly under that row**, saying how many pages go, with the undo warning; nothing is deleted until you answer yes. |
+| **Leave as is** (in a row's drawer) | The row stays where it is and says *Left as is.*, with **Undo**. Nothing under it moves, so you can walk down a list. **Check again** clears those rows. When it was the last one in its row, the row goes after a moment and **Left as is** has it. |
+| **Review…** on *Two pages may be the same* | Swaps the list for the review desk, one pair at a time, with both pages already on screen; **Merge** opens only once both have been on screen half a second. **Done** brings the list back. |
 | **An AI button** | Its cost question opens under the row. The yes wears the cost: **Compare for ≈ $0.04**. |
 | **The yes of a question**, **Add these links**, **Apply**, **Rebuild the list** | The card stays open and says what is happening, then says what happened, then leaves. |
 
@@ -8794,7 +8816,7 @@ While a check re-reads the wiki, the figures stay where they are and the section
 
 **From the keyboard**, focus moves to the next row when a row leaves, and holding Enter does not press the next button. A screen reader hears progress and outcomes through one polite announcement.
 
-**A deletion is stated on the row**, as *deletes 3 pages*, before you press anything. **Repair N** deletes nothing.
+**A deletion is stated on the row**, as *merging deletes 3 pages*, before you press anything. **Repair N pages · free** deletes nothing.
 
 ### The AI help lane
 

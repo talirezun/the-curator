@@ -2598,6 +2598,12 @@ async function loadHealth(slug, token, opts) {
     if (state.aiAvailable) syncSemanticScan(slug, token, true);
   }
   render(token);
+  // Y-S2 (B-21): THE PRICES DO NOT WAIT FOR THE SCAN. With this domain's last report
+  // on screen, its paid buttons' estimates are read now, beside the re-check (each
+  // estimate route reuses the server's scan by signature), so a price is on its
+  // button as soon as the list is. A figure still kept from before is not re-read.
+  const earlyEstimates = !!(known && state.aiAvailable);
+  if (earlyEstimates) loadEstimates(slug, token, { onlyMissing: true }).catch(reportAsyncActionFailure);
 
   try {
     const report = await fetchJSON('/api/health/' + encodeURIComponent(slug));
@@ -2641,21 +2647,24 @@ async function loadHealth(slug, token, opts) {
   }
 
   if (state.aiAvailable && state.health && slug === state.activeSlug && isCurrentMount(token)) {
-    loadEstimates(slug, token).catch(reportAsyncActionFailure);
+    // After an early read (Y-S2) only a type that appeared with the new report is asked for.
+    loadEstimates(slug, token, earlyEstimates ? { onlyMissing: true } : undefined).catch(reportAsyncActionFailure);
     // Opening asks the server to settle a filtered list once (`?reconcile=1`); after a
     // merge the quiet reading is exact and costs no pass.
     if (!known) syncSemanticScan(slug, token, !silent);
   }
 }
 
-async function loadEstimates(slug, token) {
-  const jobs = [];
+async function loadEstimates(slug, token, opts) {
+  let jobs = [];
   if ((state.health.brokenLinks || []).length > 0) {
     jobs.push(['brokenLinks', '/api/health/' + encodeURIComponent(slug) + '/broken-links/estimate']);
   }
   if ((state.health.orphans || []).length > 0) {
     jobs.push(['orphans', '/api/health/' + encodeURIComponent(slug) + '/orphans/estimate']);
   }
+  // `onlyMissing` (Y-S2): a figure already in hand, or already being read, is not asked again.
+  if (opts && opts.onlyMissing) jobs = jobs.filter(([key]) => !state.estimates[key] || (state.estimates[key] && state.estimates[key].error));
   // H4 fix: the semantic-duplicate estimate used to be pushed here
   // unconditionally on every domain open/switch — see the file-header
   // comment above for why that's the expensive one. It's now fetched only
@@ -4299,6 +4308,14 @@ function rememberDomainTab(id) {
 
 /** Open Health items for the domain: the last scan's count on this computer. */
 function healthCountFor(domain) {
+  // YOUR BRAIN › HEALTH (B-5, F1): with this domain's own report in hand, the count
+  // is the CHOICES that wait — the rows of Your choices ◆K, one unit, the same
+  // figure the Health tab draws. Without one (another domain in the list) only the
+  // server's summary of open issues exists, and that is what is returned (`issues`).
+  if (state.health && state.healthSlug === domain.slug && state.activeSlug === domain.slug && typeof choiceRows === 'function') {
+    const readonly = !!(state.readonlySet && state.readonlySet.has(domain.slug));
+    return { n: choiceRows(state.health, healthChoiceInputs(readonly)).length, stale: false, choices: true };
+  }
   const e = (state.healthSummary && state.healthSummary[domain.slug]) || domain.health || null;
   if (e && Number.isInteger(e.count) && e.count >= 0) return { n: e.count, stale: e.stale === true };
   return { n: null, stale: false };
@@ -7522,6 +7539,34 @@ function afterHealthPaint() {
   moveHealthFocusForQuestion();
   announceHealthBusy();
   paintHealthLive();
+  keepHealthDrawerFocus();
+}
+
+// FOCUS NEVER LANDS ON BODY INSIDE THE DRAWER EITHER. A question answered there
+// (Undo a change) closes, and its control is replaced: focus goes to that row's
+// own control if it is still there, else to the drawer's title.
+function keepHealthDrawerFocus() {
+  if (!healthDrawer || !isCurrentReader(healthDrawer.epoch) || typeof document === 'undefined') return;
+  const act = document.activeElement;
+  // Parked on the title only while the pressed row's control was still arming.
+  const parked = !!(act && act.id === 'kit-drawer-title' && healthDrawer.pressedRow);
+  if (act && act !== document.body && !parked) return;
+  const root = document.getElementById('reader-root');
+  if (!root) return;
+  const id = state.pressOpener && state.pressOpener.indexOf('change:') === 0 ? state.pressOpener.slice(7) : null;
+  let back = null;
+  if (id) for (const b of root.querySelectorAll('[data-change-id]')) if (b.getAttribute('data-change-id') === id && !b.disabled) back = b;
+  if (!back && healthDrawer.pressedRow) {
+    for (const r of root.querySelectorAll('[data-row-key]')) {
+      if (r.getAttribute('data-row-key') !== healthDrawer.pressedRow) continue;
+      back = r.querySelector('button:not([disabled])');
+      if (back) break;
+    }
+    if (back) healthDrawer.pressedRow = null;
+  }
+  if (!back && parked) return;
+  if (!back) back = root.querySelector('#kit-drawer-title');
+  if (back) back.focus({ preventScroll: true });
 }
 
 function paintHealthLive() {
@@ -8070,7 +8115,7 @@ function healthDrawerContent(key) {
     return drawerContent(Object.assign(base, {
       line: (list ? n0(list.length) : n0(report.dismissedRecords || 0)) + ' left as is · ' + name,
       body: drawerSection({ label: 'What you chose to leave', body }) +
-        drawerNote('Bring back puts an item on its list again at the next check. What you leave as is stays left on every computer that syncs.'),
+        drawerNote('Bring back puts an item on its list again. What you leave as is stays left on every computer that syncs.'),
     }));
   }
   if (key === 'compare') {
@@ -8247,6 +8292,9 @@ function onHealthDrawerClick(e) {
   // Everything else is a page control drawn in the drawer (Leave as is, Undo,
   // Bring back, the question's yes/no, Show more): the page's own handler.
   drawer.__dmHealthDomain = domain;
+  // The row it was pressed on: focus returns to that row's control after the paint.
+  const row = btn.closest('[data-row-key]');
+  healthDrawer.pressedRow = row ? row.getAttribute('data-row-key') : null;
   onHealthClick({ currentTarget: drawer, target, preventDefault() { e.preventDefault(); }, stopPropagation() { e.stopPropagation(); } });
 }
 

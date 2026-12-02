@@ -246,9 +246,17 @@ export function healthTally(report, o) {
   unChoice += whole(opts.walkWaiting);
   // A page in any choice counts there; free only when it is in no choice.
   for (const p of choiceSet) freeSet.delete(p);
-  const choices = choiceSet.size + unChoice;
-  const free = freeSet.size + unFree;
-  // Floored at 0: an unplaced page may be one already counted by name.
+  let choices = choiceSet.size + unChoice;
+  let free = freeSet.size + unFree;
+  // Floored at 0: an unplaced page may be one already counted by name. And never
+  // more pages than the wiki has: when the unplaced pages push past the total they
+  // overlapped named ones, so the free lane takes only what is left after choices
+  // (choices first — they are the ones that need you). A report with no page counts
+  // (total 0) is drawn as it is.
+  if (total > 0) {
+    choices = Math.min(choices, total);
+    free = Math.min(free, total - choices);
+  }
   const fine = Math.max(0, total - choices - free);
   const fr = freeRows(report);
   const cr = choiceRows(report, opts);

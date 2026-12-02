@@ -84,9 +84,12 @@ const SEL = {
   main: '#main',
   viewRoot: '#view-root',
   domainRow: '.dm-row[data-domain-slug]',
-  healthReady: '.dm-health .cur-card',
+  // Your brain › Health (B-4 … B-8, 2026-12-02): the ring card, the one list, and
+  // the right-side drawer (#reader-root) that a row's › and Review… open.
+  healthReady: '.dm-health .yh-ring-card',
   rescan: '#dm-rescan-btn',
-  fixAll: (key) => `[data-group-key="${key}"] .dm-group-fixall-btn`,
+  // One type's repair / merge is in its drawer's footer (openFoldsOn opens it).
+  fixAll: (key) => `#reader-root [data-health-do][data-type="${key}"]`,
   repairAll: '#dm-repair-all-btn',
   findDupes: '.dm-quick-btn[data-action="semanticDupes"]',
   confirmYes: '#dm-confirm-yes',
@@ -96,19 +99,19 @@ const SEL = {
   review: '.dm-review-btn',
   desk: '.hr-desk', deskTitle: '#hr-title', deskMerge: '#hr-merge', deskKeep: '#hr-keep', deskFlip: '#hr-flip', deskNext: '#hr-next', deskPrev: '#hr-prev', deskDone: '#hr-done',
   deskOutcome: '.hr-outcome', deskPanes: '.hr-panes', deskText: '.hr-pane-text',
-  dismissIn: (group) => `[data-group-key="${group}"] .dm-issue-row .dm-dismiss-btn`,
+  dismissIn: () => '#reader-root .kit-drawer .dm-issue-row .dm-dismiss-btn',
   leftUndo: '.dm-left-undo-btn',
-  restore: '.dm-restore-btn',
-  changeUndo: '[data-group-key="changes"] .dm-change-undo-btn',
+  restore: '#reader-root .dm-restore-btn',
+  changeUndo: '#reader-root .dm-change-undo-btn',
   fold: (key) => `[data-group-key="${key}"]`,
-  lane: (name) => `.dm-lane[data-row-key="lane:${name}"]`,
-  laneTitle: '.dm-lane-title',
+  lane: (name) => `.yh-lane[data-row-key="lane:${name}"]`,
+  laneTitle: '.yh-lane-title',
   reading: '.dm-health-reading',
-  laneReading: '.dm-lane-reading',
+  laneReading: '.yh-trace',
   // outcomes (first one that exists wins)
   banner: '.dm-health .dm-banner',
   done: '.dm-health .dm-row-done',
-  outcome: '.dm-health .dm-outcome',
+  outcome: '.dm-health .dm-outcome, #reader-root .dm-outcome',
   plan: '.dm-health .dm-plan-card[data-row-key="plan"]',
   planApply: '#dm-plan-apply-btn',
   indexPlan: '[data-group-key="indexDrift"] .dm-quick-btn[data-action="indexPlan"]',
@@ -118,11 +121,11 @@ const SEL = {
   confirmCard: '.dm-confirm-card',
   coverage: '[data-group-key="compare"]',
   // the row a press belongs to (nearest ancestor): used to split "above" from "below"
-  rows: '.hr-desk, .dm-issue-row, .dm-group, .dm-lane-head, .dm-confirm-card, .dm-plan-card, .dm-health-top',
+  rows: '.hr-desk, .dm-issue-row, .yh-row, .yh-lane-head, .dm-confirm-card, .dm-plan-card, .yh-ring-card',
   // landmarks sampled every frame (each: base selector + how many matches)
   landmarks: [
-    { base: '.dm-health', max: 1 }, { base: '.dm-health .cur-section-hd', max: 1 }, { base: '.dm-lane-head', max: 3 },
-    { base: '.dm-group-scan', max: 1 }, { base: '.dm-group[data-group-key]', max: 14 }, { base: '.dm-confirm-card', max: 1 },
+    { base: '.dm-health', max: 1 }, { base: '.dm-health .cur-section-hd', max: 1 }, { base: '.yh-lane-head', max: 4 },
+    { base: '.yh-ring-card', max: 1 }, { base: '.yh-row[data-group-key]', max: 14 }, { base: '.dm-confirm-card', max: 1 },
     { base: '.dm-plan-card', max: 1 },
   ],
   live: '.dm-health [aria-live]',
@@ -603,9 +606,16 @@ async function act(app, profile, name, o) {
   console.log(`    ${name.padEnd(18)} ${Object.entries(a.m).map(([k, v]) => k.replace(/Px$/, '').replace(/^outcome/, 'out') + '=' + v).join(' ')}  focus=${a.focusEnd.slice(0, 24)}${a.m.aboveMovePx > 1 ? ' above:' + a.aboveWho : ''}${a.m.belowSnapPx ? ' snap:' + o.snapWho : ''}`);
   return a.m;
 }
+// Your brain › Health: nothing folds. A row's list opens in the drawer, one at a
+// time, so this opens the drawer of the LAST key given that is on the page
+// ('dismissed' is the Left as is row, 'changes' Recent changes).
 async function openFoldsOn(page, keys) {
-  await page.evaluate((ks) => { for (const k of ks) { const d = document.querySelector('[data-group-key="' + k + '"]'); if (d) d.open = true; } }, keys);
-  await delay(200);
+  await page.evaluate((ks) => {
+    const id = (k) => 'yh-open-' + (k === 'dismissed' ? 'left' : k);
+    const k = ks.slice().reverse().find((x) => document.getElementById(id(x)));
+    if (k) document.getElementById(id(k)).click();
+  }, keys);
+  await delay(400);
 }
 const compareReady = async (page) => {
   await page.evaluate((s, m) => { const e = document.querySelector(s); if (e) document.querySelector(m).scrollTop += e.getBoundingClientRect().top - 300; }, SEL.coverage, SEL.main);
@@ -635,14 +645,14 @@ async function scenarios(app, profile) {
   if (run('S1') && sub('S1')) {
     await openDomain(app, 'h1'); await openFoldsOn(page, FOLDS);
     for (const key of ['missingBacklinks', 'folderPrefixLinks']) {
-      const fb = SEL.fixAll(key);
+      await openFoldsOn(page, [key]); const fb = SEL.fixAll(key);
       if (!(await page.evaluate((s) => !!document.querySelector(s), fb))) { note(`[${profile.name}] no Fix all in "${key}" on this data`); continue; }
       const m = await act(app, profile, `fixall-${key}`, { press: fb, place: 500, outcome: [SEL.done, SEL.outcome], settle: HELD, runs: true });
       step(`[${profile.name}] a free Fix all opens no question`, m && !(await page.evaluate((s) => !!document.querySelector(s), SEL.confirmCard)));
       await openFoldsOn(page, FOLDS);
     }
     for (const key of ['crossFolderDupes', 'hyphenVariants']) {
-      const fb = SEL.fixAll(key);
+      await openFoldsOn(page, [key]); const fb = SEL.fixAll(key);
       if (!(await page.evaluate((s) => !!document.querySelector(s), fb))) { note(`[${profile.name}] no Fix all in "${key}" on this data`); continue; }
       await act(app, profile, `fixall-${key}-press`, { press: fb, place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
       const f = await page.evaluate(() => document.activeElement && document.activeElement.id);
@@ -857,24 +867,25 @@ async function scenarios(app, profile) {
     const titles = () => page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => e.textContent), SEL.laneTitle);
     const audit = async (label) => { const a = await wordAudit(page); step(`[${profile.name}] words, ${label}: every visible string is in the deck`, a.bad.length === 0, a.bad.slice(0, 8).join(' | ')); step(`[${profile.name}] words, ${label}: none banned, none in capitals`, a.banned.length === 0, a.banned.slice(0, 8).join(' | ')); };
     await openDomain(app, 'h14'); await toHealth(); await delay(300);
-    step(`[${profile.name}] three lanes, in cost order, each once`, JSON.stringify(await titles()) === JSON.stringify(['Free repairs', 'Your decision', 'AI help']), JSON.stringify(await titles()));
+    step(`[${profile.name}] one list: Free repairs, Your choices, Not checked yet, each once`, JSON.stringify(await titles()) === JSON.stringify(['Free repairs', 'Your choices', 'Not checked yet']), JSON.stringify(await titles()));
     await shot('issues'); await audit('issues');
     const shape = await page.evaluate(() => ({
-      aiOutside: [...document.querySelectorAll('.dm-health .btn-ai')].filter((b) => !b.closest('.dm-lane-ai')).length,
+      aiOutside: [...document.querySelectorAll('.dm-health .btn-ai')].filter((b) => !b.closest('.yh-lane-choices, .yh-lane-unchecked, .yh-lane-clear, .dm-confirm-card')).length,
       banner: document.querySelectorAll('.dm-health .dm-banner').length,
       primary: document.querySelectorAll('.dm-health .btn-primary').length,
-      del: (document.querySelector('[data-group-key="crossFolderDupes"] .dm-lane-deletes') || {}).innerText || '',
+      del: ((document.querySelector('[data-group-key="crossFolderDupes"] .yh-delete-note') || {}).innerText || '').replace(/^\s*·\s*/, ''),
       cap: [...document.querySelectorAll('.dm-health *')].filter((e) => getComputedStyle(e).textTransform === 'uppercase').length,
     }));
-    step(`[${profile.name}] AI buttons only in AI help; no banner; nothing primary; nothing uppercase`, shape.aiOutside === 0 && shape.banner === 0 && shape.primary === 0 && shape.cap === 0, JSON.stringify(shape));
-    step(`[${profile.name}] a deletion is stated on the row`, /^deletes \d+ pages?$/.test(shape.del), shape.del);
-    await openFoldsOn(page, ['missingBacklinks', 'orphans', 'folderPrefixLinks', 'summaryLinkSections', 'crossFolderDupes', 'brokenLinksOpen']); await delay(200);
-    await shot('folds-open'); await audit('folds open');
+    step(`[${profile.name}] AI buttons only on a choice or the offer; no banner; ONE primary (B-6); nothing uppercase`, shape.aiOutside === 0 && shape.banner === 0 && shape.primary === 1 && shape.cap === 0, JSON.stringify(shape));
+    step(`[${profile.name}] a deletion is stated on the row`, /^merging deletes \d+ pages?$/.test(shape.del), shape.del);
+    await openFoldsOn(page, ['crossFolderDupes']); await delay(200);
+    await shot('drawer-open'); await audit('a drawer open');
     await act(app, profile, 'lane-merge-press', { press: SEL.fixAll('crossFolderDupes'), place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
     await shot('merge-confirm'); await audit('merge confirm');
     const conf = await page.evaluate((y) => { const b = document.querySelector(y); const c = b.closest('.dm-confirm-card'); return { cls: b.className, label: b.innerText, warn: /Recent changes for 30 days/.test(c.innerText) }; }, SEL.confirmYes);
     step(`[${profile.name}] the deleting yes is danger, names its result and carries the warning`, /btn-danger/.test(conf.cls) && /^Merge and delete \d+$/.test(conf.label) && conf.warn, JSON.stringify(conf));
     await page.evaluate((n) => document.querySelector(n).click(), SEL.confirmNo); await delay(400);
+    await openFoldsOn(page, ['missingBacklinks']);
     const m = await act(app, profile, 'lane-repair-row', { press: SEL.fixAll('missingBacklinks'), place: 450, outcome: [SEL.done], settle: 120, runs: true });
     await shot('row-done');
     step(`[${profile.name}] a free repair opens no question`, !!m && !(await page.evaluate((s) => !!document.querySelector(s), SEL.confirmCard)));
@@ -882,6 +893,7 @@ async function scenarios(app, profile) {
     const tr = await page.evaluate((s) => (document.querySelector(s) || {}).innerText || '', SEL.lane('free') + ' ' + SEL.laneReading);
     step(`[${profile.name}] and it leaves its trace in the lane's head`, /^Repaired \d+ /.test(tr), tr);
     await shot('after'); await audit('after');
+    await openFoldsOn(page, ['orphans']);
     await act(app, profile, 'lane-leave', { press: SEL.dismissIn('orphans'), place: 500, outcome: [SEL.leftUndo], settle: 500, runs: true });
     await shot('left-as-is'); await audit('left as is');
     await compareReady(page);
@@ -899,9 +911,10 @@ async function scenarios(app, profile) {
       await shot('spelling-confirm'); await audit('spelling confirm');
       await page.evaluate((n) => document.querySelector(n).click(), SEL.confirmNo); await delay(300);
     }
-    await page.evaluate((s) => { const d = document.querySelector(s); if (d) d.open = true; }, SEL.fold('compare')); await delay(200);
-    if (await page.evaluate(() => !!document.getElementById('dm-semantic-reset-btn'))) {
-      await act(app, profile, 'lane-forget-press', { press: '#dm-semantic-reset-btn', place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
+    await page.evaluate(() => { const c = document.querySelector('#reader-root [data-drawer-close]'); if (c) c.click(); }); await delay(300);
+    await openFoldsOn(page, ['compare']);
+    if (await page.evaluate(() => !!document.querySelector('#reader-root [data-health-do="forget"]'))) {
+      await act(app, profile, 'lane-forget-press', { press: '#reader-root [data-health-do="forget"]', place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
       await shot('forget-confirm'); await audit('forget confirm');
       await page.evaluate((n) => document.querySelector(n).click(), SEL.confirmNo); await delay(300);
     }
@@ -910,8 +923,8 @@ async function scenarios(app, profile) {
     await page.evaluate(() => document.getElementById('dm-plan-discard-btn').click()); await delay(300);
     // Clean: one line and Check again, and AI help still says how far it has got.
     await openDomain(app, 'hclean'); await toHealth(); await delay(600);
-    const clean = await page.evaluate(() => ({ line: (document.querySelector('.dm-clean') || {}).innerText || '', titles: [...document.querySelectorAll('.dm-lane-title')].map((e) => e.textContent), again: (document.getElementById('dm-rescan-btn') || {}).innerText || '', reading: (document.querySelector('.dm-health-reading') || {}).innerText || '' }));
-    step(`[${profile.name}] clean: one line plus Check again; only AI help stays`, /^Nothing to fix\.\s+All 2 pages were checked/.test(clean.line) && clean.again.trim() === 'Check again' && JSON.stringify(clean.titles) === JSON.stringify(['AI help']) && /nothing to look at$/.test(clean.reading), JSON.stringify(clean));
+    const clean = await page.evaluate(() => ({ line: (document.querySelector('.yh-lane-clear .yh-lane-head') || {}).innerText || '', titles: [...document.querySelectorAll('.yh-lane-title')].map((e) => e.textContent), again: (document.getElementById('dm-rescan-btn') || {}).innerText || '', reading: (document.querySelector('.dm-health-reading') || {}).innerText || '' }));
+    step(`[${profile.name}] clean (y3): "Nothing to look at · 8 checks · no AI", Check again, and no button invented`, /Nothing to look at\s+8 checks · no AI/.test(clean.line) && clean.again.trim() === 'Check again' && JSON.stringify(clean.titles) === JSON.stringify(['Nothing to look at']) && /nothing to look at$/.test(clean.reading), JSON.stringify(clean));
     await shot('clean'); await audit('clean');
     const n1 = await page.evaluate((s) => { document.querySelector(s).__mark = 1; return true; }, '.dm-health');
     await act(app, profile, 'clean-check-again', { press: SEL.rescan, outcome: [SEL.rescan], settle: 800, runs: true, stay: true });
@@ -935,7 +948,7 @@ async function scenarios(app, profile) {
     step(`[${profile.name}] the run says so on its own domain`, /Comparing/.test(await healthText()));
     await row('h15b');
     await waitFor(page, (r) => !!document.querySelector(r), 'other domain', 400, SEL.rescan); await delay(500);
-    const other = await page.evaluate(() => ({ text: document.querySelector('.dm-health').innerText, busy: document.querySelectorAll('.dm-health [aria-busy="true"]').length, fix: document.querySelector('.dm-group-fixall-btn') ? document.querySelector('.dm-group-fixall-btn').disabled : null }));
+    const other = await page.evaluate(() => ({ text: document.querySelector('.dm-health').innerText, busy: document.querySelectorAll('.dm-health [aria-busy="true"]').length, fix: document.querySelector('#dm-repair-all-btn, .yh-review-btn') ? document.querySelector('#dm-repair-all-btn, .yh-review-btn').disabled : null }));
     step(`[${profile.name}] another domain shows nothing of it, and its buttons work`, !/Comparing|Merging/.test(other.text) && other.busy <= 1 && other.fix === false, JSON.stringify({ busy: other.busy, fix: other.fix }));
     await row('h15');
     await waitFor(page, (r) => !!document.querySelector(r), 'back', 400, SEL.rescan); await delay(200);
@@ -947,15 +960,16 @@ async function scenarios(app, profile) {
     await delay(600);
     step(`[${profile.name}] the last one left as is says so`, await page.evaluate((u) => !!document.querySelector(u), SEL.leftUndo));
     await delay(1800);
-    const gone = await page.evaluate(() => ({ row: !!document.querySelector('[data-group-key="orphans"]'), left: !!document.querySelector('[data-group-key="dismissed"]') }));
+    const gone = await page.evaluate(() => ({ row: !!document.querySelector('[data-group-key="orphans"]'), left: /Left as is\s*1/.test((document.getElementById('yh-open-left') || {}).innerText || '') }));
     step(`[${profile.name}] then the empty row goes, and Left as is has it`, !gone.row && gone.left, JSON.stringify(gone));
     // 3. Merge never waits for a count; 7. focus goes to a named target, never a paid one.
     await openDomain(app, 'h15'); await slow('/api/health/h15$', 2500);
+    await openFoldsOn(page, ['crossFolderDupes']);
     const mb = SEL.fixAll('crossFolderDupes');
     const t0 = Date.now();
     await page.evaluate((s) => { const b = document.querySelector(s); b.focus(); b.click(); }, mb);
     await delay(100);
-    const ask = await page.evaluate((c, b) => ({ q: !!document.querySelector(c), label: document.querySelector(b).innerText }), SEL.confirmCard, mb);
+    const ask = await page.evaluate((c) => ({ q: !!document.querySelector(c), label: (document.querySelector('[data-group-key="crossFolderDupes"] .yh-review-btn') || {}).innerText || '' }), SEL.confirmCard);
     step(`[${profile.name}] Merge asks at once, with a read running behind it`, ask.q && !/Checking/.test(ask.label), JSON.stringify(ask) + ' ' + (Date.now() - t0) + ' ms');
     await delay(400); // a question has to be on screen a moment before it can be answered
     await page.evaluate((s) => { const b = document.querySelector(s); b.focus(); b.click(); }, SEL.confirmYes);
@@ -963,7 +977,7 @@ async function scenarios(app, profile) {
     const focus = await page.evaluate(() => { const a = document.activeElement; return { tag: a && a.tagName, ai: !!(a && a.classList.contains('btn-ai')), text: a && a.innerText.slice(0, 24), inSection: !!(a && a.closest('.dm-health')) }; });
     step(`[${profile.name}] after a merge focus is on the next thing, never a paid button`, focus.inSection && !focus.ai && focus.tag !== 'BODY', JSON.stringify(focus));
     // With nothing left to decide, the next thing is Check again, not the button that spends.
-    await openDomain(app, 'hdup');
+    await openDomain(app, 'hdup'); await openFoldsOn(page, ['crossFolderDupes']);
     await page.evaluate((s) => { const b = document.querySelector(s); b.focus(); b.click(); }, SEL.fixAll('crossFolderDupes'));
     await waitFor(page, exists, 'question', 200, SEL.confirmYes);
     await delay(400); // a question has to be on screen a moment before it can be answered
@@ -976,7 +990,7 @@ async function scenarios(app, profile) {
     await row('h15'); await waitFor(page, (r) => !!document.querySelector(r), 'h15', 400, SEL.rescan); await delay(600);
     await slow('/api/health/h15b$', 3000);
     await row('h15b'); await delay(300);
-    const backNow = await page.evaluate(() => ({ text: document.querySelector('.dm-health').innerText, lanes: document.querySelectorAll('.dm-health .dm-lane').length, reading: document.querySelector('.dm-health-reading').innerText }));
+    const backNow = await page.evaluate(() => ({ text: document.querySelector('.dm-health').innerText, lanes: document.querySelectorAll('.dm-health .yh-lane').length, reading: document.querySelector('.dm-health-reading').innerText }));
     step(`[${profile.name}] coming back during a slow read shows what is known, and says it is checking`, !/Scanning…/.test(backNow.text) && backNow.lanes >= 2 && /Checking/.test(backNow.reading), JSON.stringify({ lanes: backNow.lanes, reading: backNow.reading }));
     await delay(3200);
     step(`[${profile.name}] then the answer lands in place`, /Checked /.test(await page.evaluate(() => document.querySelector('.dm-health-reading').innerText)));
@@ -1002,9 +1016,9 @@ async function scenarios(app, profile) {
     const pages = await page.evaluate(() => (document.querySelector('.dm-health') ? 1 : 0));
     step(`[${profile.name}] the big domain opens`, pages === 1, (Date.now() - t0) + ' ms');
     // Summary first: the lanes on a 4,600-page wiki are a screen and a bit, not a list.
-    const shape = await page.evaluate(() => ({ h: document.querySelector('.dm-health').getBoundingClientRect().height, rows: document.querySelectorAll('.dm-health .dm-issue-row').length }));
+    const shape = await page.evaluate(() => ({ h: document.querySelector('.dm-health').getBoundingClientRect().height, rows: document.querySelectorAll('#reader-root .dm-issue-row').length }));
     note(`[${profile.name}] with two folds open the section is ${Math.round(shape.h)} px and draws ${shape.rows} item rows`);
-    step(`[${profile.name}] a long list shows a page and says how many more`, await page.evaluate(() => /Show \d+ more/.test((document.querySelector('[data-group-key="orphans"] .dm-show-more-btn') || document.querySelector('.dm-show-more-btn') || {}).innerText || 'Show 0 more')));
+    step(`[${profile.name}] a long list shows a page and says how many more`, await page.evaluate(() => /Show \d+ more/.test((document.querySelector('#reader-root .dm-show-more-btn') || document.querySelector('.dm-show-more-btn') || {}).innerText || 'Show 0 more')));
     await act(app, profile, 'big-leave', { press: SEL.dismissIn('orphans'), place: 450, outcome: [SEL.leftUndo], settle: HELD, runs: true });
     const t1 = Date.now(); await compareReady(page);
     note(`[${profile.name}] the cost on the Compare button took ${Date.now() - t1} ms to arrive`);
@@ -1061,18 +1075,18 @@ async function undoScene(app, profile) {
   // rows above it by 26 px at 375 (and the scroll by 27 at 1280) with or without Recent
   // changes (measured with the row switched off, 2026-11-07). That is the merge's own
   // defect, reported, and this scene measures the undo.
-  await place(page, SEL.fixAll('crossFolderDupes'), 400);
+  await openFoldsOn(page, ['crossFolderDupes']);
   await page.evaluate((s) => document.querySelector(s).click(), SEL.fixAll('crossFolderDupes'));
   await waitFor(page, exists, 'question', 200, SEL.confirmYes); await delay(400);
   await page.evaluate((s) => document.querySelector(s).click(), SEL.confirmYes);
-  await waitFor(page, exists, 'Recent changes', 400, SEL.fold('changes'));
+  await waitFor(page, exists, 'Recent changes', 400, '#yh-open-changes');
   await delay(HELD);
   step(`[${profile.name}] the merge changed the wiki`, treeOf() !== before);
-  step(`[${profile.name}] Recent changes appears, counting 1`, /Recent changes\s*1/.test(await text(SEL.fold('changes'))), await text(SEL.fold('changes')));
-  await place(page, SEL.fold('changes'), 300);
-  await page.evaluate((s) => { document.querySelector(s + ' summary').click(); }, SEL.fold('changes'));
+  step(`[${profile.name}] Recent changes counts 1`, /Recent changes\s*1/.test(await text('#yh-open-changes')), await text('#yh-open-changes'));
+  await place(page, '#yh-open-changes', 300);
+  await openFoldsOn(page, ['changes']);
   await waitFor(page, exists, 'the Undo button', 200, SEL.changeUndo); await delay(300);
-  const row = await text(SEL.fold('changes'));
+  const row = await text('#reader-root .kit-drawer');
   step(`[${profile.name}] the list says what changed, how many pages, when`, /Merged concepts\/same into entities\/same/.test(row) && /\d+ pages( and the page list)? · (just now|.+ ago)/.test(row), row);
   step(`[${profile.name}] Undo is a real button`, await page.evaluate((s) => { const b = document.querySelector(s); return !!b && b.tagName === 'BUTTON' && b.innerText.trim() === 'Undo'; }, SEL.changeUndo));
   await shot('recent-changes'); await audit('recent changes');
@@ -1467,7 +1481,7 @@ async function reviewDeskScene(app, profile) {
   await bringIn(SEL.deskDone);
   await press(SEL.deskDone);
   await delay(500);
-  const back = await page.evaluate((r, m) => ({ lanes: document.querySelectorAll('.dm-lane').length, desk: !!document.querySelector('.hr-desk'), focus: document.activeElement && (document.activeElement.className || document.activeElement.tagName), review: !!document.querySelector(r), marker: document.querySelector('.dm-health').__marker === 1 }), SEL.review);
+  const back = await page.evaluate((r, m) => ({ lanes: document.querySelectorAll('.yh-lane').length, desk: !!document.querySelector('.hr-desk'), focus: document.activeElement && (document.activeElement.className || document.activeElement.tagName), review: !!document.querySelector(r), marker: document.querySelector('.dm-health').__marker === 1 }), SEL.review);
   step(`[${pn}] Done goes back to the lanes, focus on Review`, back.lanes > 0 && !back.desk && /dm-review-btn/.test(back.focus || ''), JSON.stringify(back));
   step(`[${pn}] and it is the same section`, back.marker);
 

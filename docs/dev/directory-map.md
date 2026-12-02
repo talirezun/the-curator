@@ -211,7 +211,11 @@ src/
                     the Domain files rows, the project rows. page.js — DOM-free markup from kit
                     parts only (tabbedPage, tabs, rows with tags, filter chips, stackBar,
                     activityBars, table, notices, buttons, ⓘ); panelAttrs/asPanel mark each tab
-                    panel, detailAttrs/detailBackRow each detail panel. sidebar-foot.js — THE
+                    panel, detailAttrs/detailBackRow each detail panel. health-model.js (B-4 … B-8)
+                    — pure: the ring's page tally (healthTally), the one list's rows, Repair's
+                    scope, the one primary. health-page.js — DOM-free: the ring card, the row,
+                    the lanes (Pro: one table), the quiet rows. health.css — their layout (yh-*).
+                    sidebar-foot.js — THE
                     HOOK for the foot of Your brain's sidebar (setYourBrainSidebarFoot({ render,
                     bind }); default: "Connect a chat app" → Settings › Agents).
                     domain.css — layout only (`dmp-*`). views/domains.js keeps the state, requests,

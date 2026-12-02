@@ -615,13 +615,15 @@ If new pages do not appear after an ingest, press Command-R or Control-R in Obsi
 
 ## What does Wiki health check and fix?
 
-Wiki health lives inside a domain, as the **Health** tab of that domain's page. Selecting a domain runs the free local check by itself. The heading says the result, "Checked just now · 16 to look at". The button reads **Check again**, or **Check this wiki** if a check failed and there is no result. One card holds three lanes, each drawn only when it has rows; a clean wiki is one line, "Nothing to fix.", plus Check again.
+Wiki health lives inside a domain, as the **Health** tab of that domain's page. Selecting a domain runs the free local check by itself. At the top a ring counts the domain's pages: fine, in a free repair, or waiting for your choice ("284 of 312 pages fine · 16 pages in 3 free repairs · 12 pages in 3 choices"), with "checked 2 min ago" and **Check again** (**Check this wiki** if a check failed and there is no result). A page that cannot be named (the page-list check names only a few) is never counted as fine. Under the ring is one list:
 
-| Lane | Promise | Rows and buttons |
+| Part | Promise | Rows and buttons |
 |---|---|---|
-| **Free repairs** | No AI, no cost, no page deleted | Pages missing a link back, Links written with a folder name, Summaries with untidy link lists, Broken links with a known target: **Repair N**, and **Repair all N** with two or more rows. Pages missing from the page list (`index.md`): **Preview the rebuild**, then **Rebuild the list**; refused if the wiki changed since. |
-| **Your decision** | Only you can tell | Possible duplicates: **Review**. Spelling variants, Same name in two folders (`entities/` and `concepts/`), Nearly the same name (`tali-rezun`, `dr.-tali-rezun`): **Merge N**, stating on the row "deletes N pages", and asking first. Pages nothing links to, Broken links with no target: **Leave as is**, then **Undo** on the row. Left as is: **Bring back**. |
-| **AI help** | Each action shows its cost first | Compare pages for duplicates: **Compare the next N ≈ $x**, and once a run has been made, **Compare all N ≈ $x**. Find links for N pages nothing links to, Find targets for N broken links: **Suggest ≈ $x**. |
+| **Free repairs** | No AI, no cost, no page deleted | Pages missing a link back, Links written with a folder name, Summaries with untidy link lists, Broken links with a known target: **Repair N pages · free** (it never runs a merge). The page list is out of date (`index.md`): its own **Preview the rebuild**. |
+| **Your choices** (amber, ◆) | Only you can tell | Two pages may be the same: **Review…** opens the review desk. Spelling variants, Same name in two folders, Nearly the same name: **Review…** opens the drawer, whose **Merge · deletes ‹page›** asks on the row first; the row says "merging deletes N pages". Pages nothing links to: **Suggest links ≈ $x**. Links to pages that don't exist: **Find targets ≈ $x**. |
+| **Not checked yet** | An offer, not a problem | Possible duplicates: **Compare N pairs ≈ $x**; "Not checked" until run, "Checked" when every pair was compared. |
+
+Each row's **›** opens the right-side drawer with its items (each with **Leave as is**). **Recent changes** (Undo, 30 days, this computer, all or nothing) and **Left as is** (Bring back) are two quiet rows at the end, each opening the drawer. While a choice waits, the first choice's button is the one primary button; with none, **Repair N pages · free** is. A clean wiki is a full ring and "Nothing to look at · 8 checks · no AI". Pro draws the same list as one table: Check · Affects · Last time.
 
 **Every button answers where you pressed it:** its own label changes at once, a question opens directly under the row, and the outcome appears on the row, then the row closes smoothly. There is no banner. A free repair runs without asking; anything that deletes a page asks first. A failure stays on the row, with **Try again**, until you act.
 

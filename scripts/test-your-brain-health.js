@@ -205,7 +205,9 @@ section('§1 B-4: the ring counts PAGES — every check attributed, unplaced nev
   ok(both.choices === 1 && both.free === 0 && both.fine === 9, 'a page in a choice and a free repair counts ONCE, in choices');
   // Unplaced never fine, floored at 0.
   const over = MODEL.healthTally({ counts: { entities: 5 }, indexDrift: [{ missing: 40, sampleMissing: [] }] });
-  ok(over.fine === 0 && over.free === 40, 'more unplaced pages than pages: fine is floored at 0, never negative and never "all fine"', JSON.stringify(over));
+  ok(over.fine === 0 && over.free === 5, 'more unplaced pages than pages: fine is 0 (never "all fine"), and the lane never counts more pages than the wiki has', JSON.stringify(over));
+  const overC = MODEL.healthTally({ counts: { entities: 12 }, orphans: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ path: 'entities/o' + i + '.md' })), indexDrift: [{ missing: 11, sampleMissing: ['entities/a.md'] }] });
+  ok(overC.choices === 8 && overC.free === 4 && overC.fine === 0 && overC.choices + overC.free + overC.fine === 12, 'past the total, choices keep their count and free takes what is left (the three always add up)', JSON.stringify(overC));
   const unnamed = MODEL.healthTally({ counts: { entities: 5 }, orphans: [{}] });
   ok(unnamed.choices === 1 && unnamed.fine === 4, 'an issue that names no page still takes one page out of fine');
   const clean = MODEL.healthTally(cleanReport());
@@ -431,6 +433,17 @@ section('§7 Y-S1: the SAME domain\'s cached report at once; never another domai
   const st2 = { activeSlug: 'c', health: A, healthSlug: 'a', healthLoading: false, healthSummary: {}, aiAvailable: false, cache: { a: { health: A } }, expandedGroups: new Set() };
   build(st2, ...names.map((n) => deps[n]))('c', 1);
   ok(st2.health === null && st2.healthSlug === null, 'a domain with no cache of its own draws NOTHING of another domain\'s (the slug gate holds)');
+  // Y-S2: the estimates are read BESIDE the re-check, not after it.
+  const est = [];
+  const deps2 = Object.assign({}, deps, { loadEstimates: (slug, t, o) => { est.push({ slug, o }); return Promise.resolve(); } });
+  const build2 = new Function('state', ...names, extract(SRC, 'loadHealth') + '\nreturn loadHealth;');
+  const st3 = { activeSlug: 'b', health: A, healthSlug: 'a', healthLoading: false, healthSummary: {}, aiAvailable: true, cache: { b: { health: B } }, expandedGroups: new Set(), estimates: {} };
+  build2(st3, ...names.map((n) => deps2[n]))('b', 1);
+  ok(est.length === 1 && est[0].slug === 'b' && est[0].o && est[0].o.onlyMissing === true, 'with the domain\'s cached report on screen, its prices are asked for at once, while the scan still runs (the scan never resolves here)', JSON.stringify(est));
+  const est2 = [];
+  const deps3 = Object.assign({}, deps, { loadEstimates: () => { est2.push(1); return Promise.resolve(); } });
+  build2({ activeSlug: 'c', health: null, healthSlug: null, healthLoading: false, healthSummary: {}, aiAvailable: true, cache: {}, expandedGroups: new Set(), estimates: {} }, ...names.map((n) => deps3[n]))('c', 1);
+  ok(est2.length === 0, 'a first visit (nothing cached) asks for no price before the scan says what needs one');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

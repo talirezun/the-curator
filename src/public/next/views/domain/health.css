@@ -19,7 +19,7 @@
   background: var(--surface);
 }
 .yh-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.yh-legend-row { display: grid; grid-template-columns: 12px 3.5em minmax(0, 1fr); gap: var(--space-4); align-items: baseline; }
+.yh-legend-row { display: grid; grid-template-columns: 12px minmax(2.5ch, auto) minmax(0, 1fr); gap: var(--space-4); align-items: baseline; }
 .yh-swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 .yh-swatch-healthy { background: var(--st-done); }
 .yh-swatch-free { background: var(--st-done); opacity: 0.38; }
@@ -86,7 +86,7 @@
 
 /* Pro's column heads (y7). */
 .yh-pro-head {
-  display: grid; grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto 28px;
+  display: grid; grid-template-columns: 0 minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto 28px;
   gap: var(--space-7); padding: 0 var(--space-6) 0 var(--space-8);
   font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3);
 }
@@ -101,7 +101,7 @@
 .yh-lane-pro > .yh-lane-head { background: var(--surface-active); font-size: var(--text-sm); }
 .yh-lane-choices-pro[data-state="needs-you"] > .yh-lane-head { box-shadow: inset 3px 0 0 var(--st-need); }
 .yh-lane-pro .yh-row { min-height: 48px; }
-.yh-lane-pro .yh-ic { display: none; }
+.yh-lane-pro .yh-ic { visibility: hidden; width: 0; overflow: hidden; }
 .yh-lane-pro .yh-row.yh-row-pro { grid-template-columns: 0 minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto 28px; }
 
 /* ── AI run line, the quiet rows, the undo note ────────────────────────── */
