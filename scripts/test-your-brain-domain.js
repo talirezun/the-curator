@@ -410,8 +410,8 @@ section('§6 the detail panel is reachable; the column keeps its shape (B-3); Sh
   sb.calls.nav.length = 0;
   sb.onDomainMenu('start-shared', sb.getState().domains[0]);
   sb.onDomainMenu('join-shared', sb.getState().domains[0]);
-  ok(sb.calls.nav.join() === 'team::{"drawer":"start-join","chosen":"start"},team::{"drawer":"start-join","chosen":"join"}' && !sb.calls.sbFlow.length,
-    '"···" › Start / Join open Team\'s brain\'s Start or join drawer on that door (no wizard over the domain page)', sb.calls.nav.join());
+  ok(sb.calls.nav.join() === 'team::{"drawer":"start-join","chosen":"start","domain":"early-computing"},team::{"drawer":"start-join","chosen":"join","domain":"early-computing"}' && !sb.calls.sbFlow.length,
+    '"···" › Start / Join open Team\'s brain\'s Start or join drawer on that door, carrying the domain to pre-tick (no wizard over the domain page)', sb.calls.nav.join());
 }
 
 

@@ -346,6 +346,7 @@ section('§4b fix round A — a stale reading never says "Nothing new" (M1); one
   // Gate #10: one figure for the list and the page.
   eq(TM.peopleCount(LAB, { members: [], at: ago(48) }), null, 'a reading of nobody, from before this computer sent: no figure (never "nobody has sent yet")');
   eq(TM.peopleCount({ ...LAB, last_contribution_at: null }, { members: [], at: ago(1) }), 0, 'never sent, nobody read: 0 (said "nobody has sent yet")');
+  eq(TM.peopleCount(LAB, { members: [], at: ago(1) }), null, 'a reading of nobody AFTER this computer sent is impossible, so it says nothing either');
   eq(TM.peopleCount(LAB, { members: MEMBERS, at: ago(1) }), 3, 'three people: 3');
   const empty = { 'c-lab': { members: [], self: 'f-you', at: ago(48) } };
   const L = both('list, empty old reading', { connections: [LAB], people: empty });
