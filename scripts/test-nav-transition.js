@@ -1006,14 +1006,17 @@ function dropperOf(src, label) {
   ok(box.seen[0] && box.seen[0].loaded === false, '6.1 an EMPTY kept list is not painted as current (the loading state first, then the read)');
 
   // DOMAINS d03: Simple's list sorts numerically ("Page 2" before "Page 10").
-  const pr = new Function(`
+  // "Your brain" (B-2): the order comes from the REAL sortPagesForList
+  // (newest first when every page has its clock, else by title, numerically).
+  const { sortPagesForList } = await import('../src/public/next/views/domain/model.js');
+  const pr = new Function('sortPagesForList', `
     const state = { pagesSort: null };
     function isPro() { return false; }
     function filterPages(e) { return e; } function filterProjectFiles() { return []; }
-    function simplePageRow(e) { return e.title; }
+    function pageRowModel(e) { return e.title; }
     ${fn(DOMAINS, 'pagesRowsNow')}
     return pagesRowsNow;
-  `)();
+  `)(sortPagesForList);
   const out = pr({ entries: [{ title: 'Page 10' }, { title: 'page 2' }, { title: 'Page 9' }], filter: '', folder: 'all' });
   ok(out.rows.join('|') === 'page 2|Page 9|Page 10', '6.2 Simple\'s page list sorts numerically and without case (got ' + out.rows.join('|') + ')');
 

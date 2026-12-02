@@ -1,4 +1,5 @@
-/* views/domain/domain.css — the Domain page's LAYOUT (phase 3, 2026-11-28).
+/* views/domain/domain.css — the Domain page's LAYOUT (phase 3, 2026-11-28;
+   "Your brain" header, Goes to, Pages picture and detail panels 2026-12-02).
    views/domain/page.js owns the markup. Every class here is `dmp-` and
    LAYOUT ONLY: a panel's stack, a list's card, a toolbar, the search field,
    the quiet line. Rows, chips, notices, tables and tabs are the kit's
@@ -6,6 +7,112 @@
    names one, and refuses a rule here that restyles a kit- class. */
 
 .dmp-head { min-width: 0; }
+/* The tab strip sits under the "Goes to" line, outside the article. */
+.dmp-tabs { margin: var(--space-12) 0 var(--space-12); }
+/* The health marker beside the state line. */
+.dmp-state-mark { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-4); font: var(--weight-semibold) var(--text-sm)/1.2 var(--font-sans); }
+/* The five states' colours (shared/marker.css's): amber ONLY for needs-you. */
+.dmp-state-mark[data-state="needs-you"] { color: var(--st-need); }
+.dmp-state-mark[data-state="ready"] { color: var(--st-done); }
+.dmp-state-mark[data-state="off"] { color: var(--st-off); }
+
+/* "Goes to" (B-3): one line of link chips under the state line. */
+.dmp-goes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  margin: var(--space-6) 0 0;
+}
+.dmp-goes-label {
+  margin-right: var(--space-2);
+  font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.dmp-goes-link {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 28px;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text);
+  font: var(--weight-regular) var(--text-sm)/1.2 var(--font-sans);
+  cursor: pointer;
+}
+.dmp-goes-link:hover { background: var(--mat-row-hover); }
+.dmp-goes-link:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.dmp-goes-state { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); }
+.dmp-goes-state[data-state="needs-you"] { color: var(--st-need); }
+.dmp-goes-chev { color: var(--text-3); }
+
+/* A detail panel's quiet "‹ Back to ‹tab›" line. */
+.dmp-back { margin: 0 0 var(--space-8); font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); }
+.dmp-detail-back[hidden] { display: none; }
+
+/* Pages' picture: "What it holds" beside "Sources added · 12 weeks". */
+.dmp-picture {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  overflow: hidden;
+}
+.dmp-picture::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--brain-you), transparent 70%);
+  opacity: 0.75;
+}
+.dmp-picture-part { padding: var(--space-8) var(--space-10); min-width: 0; overflow-x: auto; }
+.dmp-picture-part + .dmp-picture-part { border-left: 1px solid var(--border-subtle); }
+.dmp-caption {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-5);
+  font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.dmp-sub { margin: var(--space-4) 0 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
+
+/* The list's right end: one fact, then the age. */
+.dmp-fact, .dmp-age {
+  display: inline-block;
+  font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
+  color: var(--text-3);
+  font-variant-numeric: var(--numeric-tabular);
+}
+.dmp-fact { min-width: 9rem; }
+.dmp-age { min-width: 6rem; margin-left: var(--space-8); text-align: right; }
+.dmp-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.dmp-search-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 20rem;
+  padding: 0 var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-inset);
+  color: var(--text-3);
+}
+.dmp-search-wrap:focus-within { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.dmp-empty { margin: 0; color: var(--text-3); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
 .dmp-panel { min-width: 0; }
 .dmp-panel[hidden] { display: none; }
 .dmp-panel:focus { outline: none; }
@@ -32,18 +139,16 @@
 .dmp-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-6); }
 .dmp-toolbar-end { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-4); }
 .dmp-search {
-  flex: 1 1 14rem;
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: 24rem;
   height: var(--control-md);
-  padding: 0 var(--space-6);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-inset);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--text);
   font: var(--weight-regular) var(--text-md)/1 var(--font-sans);
 }
-.dmp-search:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.dmp-search:focus-visible { outline: none; }
 
 /* A project's manage strip (today's copy, rename and delete controls). */
 .dmp-manage {
@@ -74,7 +179,46 @@
 .dmp-link:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); }
 
 @media (max-width: 600px) {
-  .dmp-search { max-width: none; flex-basis: 100%; }
+  .dmp-search-wrap { max-width: none; flex-basis: 100%; }
+  .dmp-picture { grid-template-columns: minmax(0, 1fr); }
+  .dmp-picture-part + .dmp-picture-part { border-left: 0; border-top: 1px solid var(--border-subtle); }
+  .dmp-fact { min-width: 0; }
+  .dmp-age { min-width: 0; margin-left: var(--space-5); }
   .dmp-toolbar-end { margin-left: 0; }
   .dmp-manage { padding: var(--space-6); }
 }
+
+/* The foot of Your brain's sidebar (B-10): the "Connect a chat app" door
+   (views/domain/sidebar-foot.js). It sits at the bottom of the sidebar. */
+.sidebar-inner:has(> .dmp-sb-foot) { min-height: 100%; box-sizing: border-box; }
+.dmp-sb-foot { margin-top: auto; padding-top: var(--space-6); border-top: 1px solid var(--border-subtle); }
+.dmp-sb-foot-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  width: 100%;
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: none;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.dmp-sb-foot-btn:hover { background: var(--mat-row-hover); }
+.dmp-sb-foot-btn:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.dmp-sb-foot-ic {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-control);
+  background: var(--surface-active);
+  color: var(--text-2);
+}
+.dmp-sb-foot-text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1 1 auto; }
+.dmp-sb-foot-title { font: var(--weight-semibold) var(--text-base)/var(--leading-snug) var(--font-sans); }
+.dmp-sb-foot-line { font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans); color: var(--text-3); }
+.dmp-sb-foot-chev { flex: none; color: var(--text-3); }

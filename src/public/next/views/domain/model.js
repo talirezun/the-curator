@@ -1,16 +1,24 @@
-// views/domain/model.js — what the Domain page SAYS, decided from plain data
-// (phase 3 of the Simple/Pro redesign, CONTRACT-domain-v3, 2026-11-28).
+// views/domain/model.js — what the Domain page SAYS, decided from plain data.
 //
-// DOM-FREE and import-light: scripts/test-domain-page.js runs every function
-// here in plain Node. views/domains.js gathers its state into these calls and
+// DOM-FREE and import-light: scripts/test-domain-page.js and
+// scripts/test-your-brain-domain.js run every function here in plain Node.
+// views/domains.js gathers its state into these calls and
 // views/domain/page.js draws the answers from the shared kit.
 //
-// ── THE PAGE (owner decisions D1, D2) ───────────────────────────────────────
-// One object page: kicker "Domain", the name, ONE status sentence, Ask this
-// domain, a "···" menu, then a tab strip. Simple draws Add · Pages · Health
-// (+ Projects / Shared Brain when this domain has one); Pro draws all six.
-// Numbered sections and the five-colour tile row are gone; Pro has a figure
-// strip in the header instead.
+// ── "YOUR BRAIN" (owner decisions B-1, B-2, B-3, B-19, B-20; 2026-12-02) ────
+// The page is a TABBED page (kit v2, P7-5): header → tabs → [the tab's
+// picture → its rows]. The header is the brain kicker "Your brain / Domains",
+// the domain's dot + name + ⓘ, ONE state line ("312 pages from 53 sources ·
+// last added 2 days ago" + the health marker), the "Goes to" line, and two
+// secondary actions: Ask ‹domain› and "···".
+//
+//   tabs     Add · Pages · Health (B-1). Pages opens first; Add for an EMPTY
+//            domain; the remembered tab wins when it is drawn; a mirror has
+//            no Add. Files merged into Pages (B-2).
+//   details  Shared Brain and Projects LEFT the strip (B-3). Until Team's
+//            brain lands, their panels stay in the column as DETAIL panels,
+//            reached from the "Goes to" chips and the "···" menu, each with a
+//            quiet "‹ Back to ‹tab›" line.
 
 import { fmtCount, fmtPages, fmtAge, fmtSize } from '../../shared/format.js';
 
@@ -18,141 +26,64 @@ import { fmtCount, fmtPages, fmtAge, fmtSize } from '../../shared/format.js';
 export const DOMAIN_TABS_ID = 'dmt';
 
 /** The two hosted panels keep the DOM ids the column patch recognises them by
- *  (views/domains.js patchMainAroundHosts): the tab controls them by these. */
+ *  (views/domains.js patchMainAroundHosts): they are never renamed. */
 export const HOSTED_PANEL_IDS = Object.freeze({ add: 'dm-sources-fold', shared: 'dm-shared-fold' });
 
-/** Every tab, in order. `always` = drawn in both modes; `ifPresent` = drawn in
- *  Simple only when the domain has one (or the user asked to open it). */
+/** The three tabs, in order (B-1). */
 export const DOMAIN_TABS = Object.freeze([
-  { id: 'add', label: 'Add', kind: 'always' },
-  { id: 'pages', label: 'Pages', kind: 'always' },
-  { id: 'health', label: 'Health', kind: 'always' },
-  { id: 'projects', label: 'Projects', kind: 'ifPresent' },
-  { id: 'shared', label: 'Shared Brain', kind: 'ifPresent' },
-  { id: 'files', label: 'Files', kind: 'pro' },
+  { id: 'add', label: 'Add' },
+  { id: 'pages', label: 'Pages' },
+  { id: 'health', label: 'Health' },
 ]);
 export const DOMAIN_TAB_IDS = Object.freeze(DOMAIN_TABS.map((t) => t.id));
 
+/** The two DETAIL panels (B-3): in the column, never in the strip. */
+export const DETAIL_PANELS = Object.freeze([
+  { id: 'shared', label: 'Shared Brain' },
+  { id: 'projects', label: 'Projects' },
+]);
+export const DETAIL_IDS = Object.freeze(DETAIL_PANELS.map((d) => d.id));
+
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const whole = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
+const ms = (iso) => { const t = typeof iso === 'string' ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : null; };
+const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : many);
+
 /**
- * The items for shared/tabs.js tabs(). A tab that Simple does not draw carries
- * `pro: true`, so the kit draws it only while Pro is on.
- *
- *   readonly      a `shared-*` mirror: no Add tab (ingest refuses a mirror).
- *   hasProjects   the domain has at least one project.
- *   inShared      the domain contributes to, or mirrors, a Shared Brain.
- *   opened        Set of `ifPresent` tab ids the user asked to open from the
- *                 "···" menu (New project, Join a Shared Brain) — the one way
- *                 to START those tasks in Simple, so every task finishes there.
- *   counts        { pages, toLookAt, projects } — null = unknown (no badge).
+ * The items for shared/tabs.js tabs().
+ *   readonly   a `shared-*` mirror: no Add tab (ingest refuses a mirror).
+ *   counts     { pages, choices } — `choices` is Health's "choices waiting"
+ *              (views/domains.js healthCountFor; null = not known → no badge;
+ *              0 → no badge). Pages carries its page count; Health carries
+ *              ◆ N as `need` (page.js draws it as the amber count).
  */
 export function domainTabItems(o) {
   const opts = o || {};
-  const opened = opts.opened instanceof Set ? opts.opened : new Set(opts.opened || []);
   const counts = opts.counts || {};
   const out = [];
   for (const t of DOMAIN_TABS) {
     if (t.id === 'add' && opts.readonly) continue;
     const item = { id: t.id, label: t.label };
     if (HOSTED_PANEL_IDS[t.id]) item.panelId = HOSTED_PANEL_IDS[t.id];
-    if (t.kind === 'pro') item.pro = true;
-    if (t.kind === 'ifPresent') {
-      const present = t.id === 'projects' ? !!opts.hasProjects : !!opts.inShared;
-      if (!present && !opened.has(t.id)) item.pro = true;
-    }
-    const c = t.id === 'pages' ? counts.pages : t.id === 'health' ? counts.toLookAt
-      : t.id === 'projects' ? counts.projects : undefined;
-    if (typeof c === 'number' && Number.isFinite(c)) item.count = c;
+    if (t.id === 'pages' && whole(counts.pages) !== null) item.count = counts.pages;
+    if (t.id === 'health' && whole(counts.choices) !== null && counts.choices > 0) item.need = counts.choices;
     out.push(item);
   }
   return out;
 }
 
-/** The tab to draw: the remembered one when it is drawn in this mode, else the
- *  first drawn (Add, or Pages on a mirror). A remembered Pro-only tab falls
- *  back with Pro off — and comes back when Pro is on again. */
-export function resolveDomainTab(items, remembered, pro) {
-  const drawn = (items || []).filter((t) => !t.pro || pro);
-  if (drawn.some((t) => t.id === remembered)) return remembered;
-  return drawn.length ? drawn[0].id : null;
-}
-
-/** The type segmented control on Pages: Simple's plain words, Pro's store words. */
-export const SIMPLE_TYPE_CHOICES = Object.freeze([
-  { id: 'all', label: 'All' },
-  { id: 'entities', label: 'People & things' },
-  { id: 'concepts', label: 'Ideas' },
-  { id: 'summaries', label: 'Sources' },
-]);
-export const PRO_TYPE_CHOICES = Object.freeze([
-  { id: 'all', label: 'All' },
-  { id: 'entities', label: 'Entities' },
-  { id: 'concepts', label: 'Concepts' },
-  { id: 'summaries', label: 'Summaries' },
-]);
-/** Pro's lens: which kind of document the table lists (v4.3.0 KNOWN item:
- *  "Context" and "Memory" are named plainly now). */
-export const LENS_CHOICES = Object.freeze([
-  { id: 'wiki', label: 'Wiki' },
-  { id: 'context', label: 'Project files' },
-  { id: 'all', label: 'All' },
-]);
-
-/** The Pro table's columns. `page` is always drawn; the rest are the Columns
- *  picker's to show or hide. */
-export const PAGE_COLUMNS = Object.freeze([
-  { id: 'page', label: 'Page', sort: true, fixed: true },
-  { id: 'type', label: 'Type', sort: true },
-  { id: 'path', label: 'Path', sort: true },
-  { id: 'linksIn', label: 'Links in', sort: true, numeric: true },
-  { id: 'linksOut', label: 'Links out', sort: true, numeric: true },
-  { id: 'size', label: 'Size', sort: true, numeric: true },
-  { id: 'changed', label: 'Changed', sort: true, numeric: true },
-]);
-export const DEFAULT_HIDDEN_COLUMNS = Object.freeze([]);
-
-const TYPE_WORD = { entities: 'entity', concepts: 'concept', summaries: 'summary' };
-const SIMPLE_TYPE_WORD = { entities: 'Person or thing', concepts: 'Idea', summaries: 'Source' };
-const MEMORY_TYPE_WORD = { brief: 'brief', handoff: 'handoff', foundation: 'document' };
-
-const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const ms = (iso) => { const t = typeof iso === 'string' ? Date.parse(iso) : NaN; return Number.isFinite(t) ? t : null; };
-
 /**
- * ONE STATUS SENTENCE (D2), from real state:
- *   "3,527 pages from 100 sources. Last added 1 week ago. 21 things to look at."
- *
- *   pages       the domain's page count (pageCount, every .md under wiki/)
- *   sources     summaries — one summary page is written per source read
- *   lastAdded   the last ingest date ('YYYY-MM-DD' or ISO), or null
- *   toLookAt    open Health items (null = not checked yet on this computer)
- *   stale       the count is from a check made before the wiki last changed
- *   mirror      a read-only Shared Brain mirror
+ * The tab to draw (B-1): the remembered one when it is drawn; else Add for an
+ * EMPTY domain (0 pages, and Add is drawn); else Pages.
+ *   o = { empty }   (a boolean third argument is the old `pro` flag: ignored)
  */
-export function domainStatusSentence(o, now = Date.now()) {
-  const d = o || {};
-  const pages = num(d.pages);
-  const parts = [];
-  if (pages === null) parts.push('Reading this domain…');
-  else if (pages === 0) parts.push(d.mirror ? 'No pages yet. A read-only Shared Brain mirror.' : 'No pages yet. Add a source to start.');
-  else {
-    const src = num(d.sources);
-    parts.push(fmtPages(pages) + (src && src > 0 ? ' from ' + fmtCount(src) + (src === 1 ? ' source' : ' sources') : '') + '.');
-    if (d.mirror) parts.push('A read-only Shared Brain mirror.');
-    const age = d.lastAdded ? dayAge(d.lastAdded, now) : null;
-    if (age && !d.mirror) parts.push('Last added ' + age + '.');
-  }
-  // A mirror is checked by Health like any domain (its Health tab lists what
-  // it finds; the fixes belong in the contributing domain), so its sentence
-  // says what that check found, from the same count — never a made-up
-  // "Nothing to look at." when it was not checked (v4.4.0 re-audit, item 5:
-  // a mirror with three issues said nothing here while its tab said three).
-  if (pages !== null && pages > 0) {
-    const n = num(d.toLookAt);
-    if (n === null) parts.push('Health not checked yet.');
-    else if (n === 0) parts.push(d.stale ? 'Nothing to look at at the last check.' : 'Nothing to look at.');
-    else parts.push(fmtCount(n) + (n === 1 ? ' thing' : ' things') + ' to look at' + (d.stale ? ' at the last check' : '') + '.');
-  }
-  return parts.join(' ');
+export function resolveDomainTab(items, remembered, o) {
+  const drawn = (items || []).map((t) => t.id);
+  if (drawn.includes(remembered)) return remembered;
+  const empty = !!(o && typeof o === 'object' && o.empty === true);
+  if (empty && drawn.includes('add')) return 'add';
+  if (drawn.includes('pages')) return 'pages';
+  return drawn.length ? drawn[0] : null;
 }
 
 /** A day-precision age for a 'YYYY-MM-DD' log date ("today", "1 week ago"). */
@@ -168,52 +99,181 @@ export function dayAge(dateStr, now = Date.now()) {
   return fmtAge(then, today);
 }
 
-/** The sidebar row's meta: "3,527 pages · 1 week ago" (age by the sidebar kit). */
+/**
+ * THE STATE LINE (y1): "312 pages from 53 sources · last added 2 days ago".
+ * Every figure says its unit (F1). The health state is NOT in these words:
+ * it is the marker beside them (healthMark), from the same count the Health
+ * tab uses.
+ *   pages      the domain's page count (every .md under wiki/), null = unknown
+ *   sources    summaries — one summary page is written per source read
+ *   lastAdded  the last ingest date ('YYYY-MM-DD' or ISO), or null
+ *   mirror     a read-only Shared Brain mirror: never "last added"
+ */
+export function domainStateLine(o, now = Date.now()) {
+  const d = o || {};
+  const pages = num(d.pages);
+  if (pages === null) return 'Reading this domain…';
+  if (pages === 0) return d.mirror ? 'No pages yet · a read-only copy of a Shared Brain' : 'No pages yet · add a source to start';
+  const src = num(d.sources);
+  const parts = [fmtPages(pages) + (src && src > 0 ? ' from ' + plural(src, 'source', 'sources') : '')];
+  if (d.mirror) parts.push('a read-only copy of a Shared Brain');
+  else {
+    const age = d.lastAdded ? dayAge(d.lastAdded, now) : null;
+    if (age) parts.push('last added ' + age);
+  }
+  return parts.join(' · ');
+}
+
+/**
+ * The health marker beside the state line, from the SAME number the Health
+ * tab carries (healthCountFor → "choices waiting"):
+ *   n > 0   ◆ needs-you  "3 choices wait" / "1 choice waits"
+ *   n = 0   ✓ ready      "Healthy"
+ *   null    ○ off        "Health not checked yet"
+ * A count from a check made before the wiki last changed says so.
+ */
+export function healthMark(o) {
+  const h = o || {};
+  const n = whole(h.n);
+  const tail = h.stale ? ' at the last check' : '';
+  if (n === null) return { kind: 'off', word: 'Health not checked yet' };
+  if (n === 0) return { kind: 'ready', word: 'Healthy' + tail };
+  return { kind: 'needs-you', word: (n === 1 ? '1 choice waits' : fmtCount(n) + ' choices wait') + tail };
+}
+
+/**
+ * THE "GOES TO" LINE (B-3): where this domain's knowledge goes, on every tab.
+ *   brains    [{ id, name, pending }] — each Shared Brain this domain
+ *             contributes to (`local_domains[]`). `pending` is the
+ *             connection's own local "pages to send" count when the app
+ *             already has it (GET /api/sharedbrain/list, an mtime scan; no
+ *             network); null = not known → the chip is just the name.
+ *   from      { id, name } — a MIRROR's Shared Brain (it comes FROM it).
+ *   projects  the domain's project count (null = not read yet).
+ * Returns null when there is nothing to say (the line is not drawn).
+ */
+export function goesToModel(o) {
+  const g = o || {};
+  if (g.readonly) {
+    const from = g.from && typeof g.from === 'object' ? g.from : null;
+    return { dir: 'from', label: 'Comes from', items: [{ kind: 'brain', id: from && from.id ? String(from.id) : '', name: from && from.name ? String(from.name) : 'a Shared Brain', pending: null }] };
+  }
+  const items = [];
+  for (const b of Array.isArray(g.brains) ? g.brains : []) {
+    if (!b || typeof b.name !== 'string' || !b.name.trim()) continue;
+    items.push({ kind: 'brain', id: String(b.id || ''), name: b.name.trim(), pending: whole(b.pending) });
+  }
+  const p = whole(g.projects);
+  if (p !== null && p > 0) items.push({ kind: 'projects', n: p, word: 'read by ' + plural(p, 'project', 'projects') });
+  return items.length ? { dir: 'to', label: 'Goes to', items } : null;
+}
+
+/** A Shared Brain chip's state words, only from data the app has. */
+export function brainChipState(item) {
+  const n = item ? whole(item.pending) : null;
+  if (n === null || n === 0) return null;
+  return { kind: 'needs-you', word: plural(n, 'page', 'pages') + ' to send', n };
+}
+
+/** The sidebar row's figure: "3,527 pages" (the age by the sidebar kit). */
 export function sidebarFigure(pageCount) {
   return fmtPages(num(pageCount)) || '— pages';
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// PAGES (B-2): the tab's picture, then the list
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** The list's kind chips: ONE set of words in both modes (one name per thing);
+ *  Pro adds Domain files (CLAUDE.md, index.md, log.md and the originals). */
+export const KIND_CHOICES = Object.freeze([
+  { id: 'all', label: 'All' },
+  { id: 'entities', label: 'People & things' },
+  { id: 'concepts', label: 'Ideas' },
+  { id: 'summaries', label: 'Sources' },
+]);
+export const FILES_CHOICE = Object.freeze({ id: 'files', label: 'Domain files' });
+/** Pro's lens: which kind of document the table lists. */
+export const LENS_CHOICES = Object.freeze([
+  { id: 'wiki', label: 'Wiki' },
+  { id: 'context', label: 'Project files' },
+  { id: 'all', label: 'All' },
+]);
+
+/** How many pages of each kind the list holds (the chips' counts). */
+export function kindCounts(entries) {
+  const c = { all: 0, entities: 0, concepts: 0, summaries: 0 };
+  for (const e of entries || []) {
+    c.all += 1;
+    if (e && Object.prototype.hasOwnProperty.call(c, e.folder) && e.folder !== 'all') c[e.folder] += 1;
+  }
+  return c;
+}
+
 /**
- * Pro's figure strip: Pages · Entities · Concepts · Summaries · Sources · Size.
- * The folder sits under Pages (it holds them); Size says what it sums — the
- * page files in the list, not the whole folder (v4.4.0 audit, minor 2). A
- * mirror's sources were added elsewhere, so it never says "last added".
+ * "WHAT IT HOLDS" (y1, B-20): the parts in SHADES OF THE BRAIN COLOUR, with
+ * words — never the entity/concept/summary hues (the summary hue is amber and
+ * would read as "needs you"). From the domain's own counts.
  */
-export function domainTiles(o, now = Date.now()) {
-  const d = o || {};
-  const c = d.counts || {};
-  const tile = (label, value, sub) => ({ label, value: value === null || value === undefined ? '—' : value, sub: sub || '' });
-  const lastAge = d.lastAdded ? dayAge(d.lastAdded, now) : null;
-  const pagesSub = num(c.other) > 0 ? fmtCount(c.other) + ' not in the list' : (d.folder ? 'in ' + d.folder : 'in this domain');
+export function holdsParts(counts) {
+  const c = counts || {};
   return [
-    tile('Pages', fmtCount(num(d.pages)), pagesSub),
-    tile('Entities', fmtCount(num(c.entities)), 'people, tools, places'),
-    tile('Concepts', fmtCount(num(c.concepts)), 'ideas'),
-    tile('Summaries', fmtCount(num(c.summaries)), 'one per source'),
-    tile('Sources', fmtCount(num(d.sources)), d.mirror ? 'added in the Shared Brain' : (lastAge ? 'last ' + lastAge : 'none added yet')),
-    tile('Size', num(d.bytes) === null ? '—' : fmtSize(d.bytes), 'of the pages in the list'),
+    { label: 'People & things', value: whole(c.entities) || 0, tone: 'brain' },
+    { label: 'Ideas', value: whole(c.concepts) || 0, tone: 'brain-soft' },
+    { label: 'Sources', value: whole(c.summaries) || 0, tone: 'brain-dim' },
   ];
 }
 
-/**
- * F8 (v3.72.1) on the new page: `pageCount` counts EVERY .md under wiki/, and
- * the list holds only the three canonical folders — so when OTHER files exist
- * the Pages count and the list differ, and the page says why instead of
- * letting two figures disagree. null when there are none.
- */
-export function otherFilesLine(other) {
-  const n = num(other);
-  if (!n || n <= 0) return null;
-  return fmtCount(n) + (n === 1 ? ' other file in this domain is' : ' other files in this domain are') + ' not in this list (they are not in the three page folders).';
+/** A local calendar day as 'YYYY-MM-DD'. */
+function dayKey(t) {
+  const d = new Date(t);
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 
-/** Filter the wiki entries by text and type. */
+/**
+ * "SOURCES ADDED · 12 WEEKS": the ingests per week, newest last, from the
+ * list payload's `activity.ingestDays` (log.md's ingest headings; src/brain/
+ * wiki-read.js ingestActivity). A week is seven local days ending today.
+ * `days` null/absent (an older server) → every bucket is null ("not known"),
+ * never a row of zeros.
+ */
+export function weekBuckets(days, now = Date.now(), weeks = 12) {
+  const known = Array.isArray(days);
+  const n0 = new Date(now);
+  const today = new Date(n0.getFullYear(), n0.getMonth(), n0.getDate());
+  const byDay = new Map();
+  if (known) for (const d of days) if (d && typeof d.date === 'string' && whole(d.n) !== null) byDay.set(d.date, (byDay.get(d.date) || 0) + d.n);
+  const out = [];
+  for (let w = weeks - 1; w >= 0; w--) {
+    let n = 0;
+    for (let k = 0; k < 7; k++) {
+      const t = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (w * 7 + k));
+      n += byDay.get(dayKey(t.getTime())) || 0;
+    }
+    out.push({ label: w === 0 ? 'This week' : w === 1 ? 'Last week' : w + ' weeks ago', n: known ? n : null });
+  }
+  return out;
+}
+
+/** The bars' sub-line: "33 sources in 12 weeks · newest 2 days ago". */
+export function sourcesLine(buckets, lastAdded, now = Date.now()) {
+  const b = Array.isArray(buckets) ? buckets : [];
+  if (!b.length || b.some((x) => x.n === null)) return 'Not known on this server';
+  const total = b.reduce((s, x) => s + x.n, 0);
+  const age = lastAdded ? dayAge(lastAdded, now) : null;
+  return plural(total, 'source', 'sources') + ' in ' + plural(b.length, 'week', 'weeks') + (age ? ' · newest ' + age : '');
+}
+
+const KIND_WORD = { entities: 'Person or thing', concepts: 'Idea', summaries: 'Source' };
+
+/** Filter the wiki entries by text and kind. */
 export function filterPages(entries, filter, type) {
   const q = String(filter || '').trim().toLowerCase();
   return (entries || []).filter((e) => {
     if (type && type !== 'all' && e.folder !== type) return false;
     if (!q) return true;
-    return ((e.slug || '') + ' ' + (e.title || '')).toLowerCase().includes(q);
+    return ((e.slug || '') + ' ' + (e.title || '') + ' ' + (e.source || '')).toLowerCase().includes(q);
   });
 }
 
@@ -224,10 +284,65 @@ export function filterProjectFiles(rows, filter) {
   return (rows || []).filter((r) => ((r.title || '') + ' ' + (r.path || '')).toLowerCase().includes(q));
 }
 
-/** Simple's page row: title, and the page's kind in plain words. */
-export function simplePageRow(e) {
-  return { id: 'page:' + e.path, title: e.title || e.slug || e.path, meta: SIMPLE_TYPE_WORD[e.folder] || '' };
+/** Newest first when every page carries its clock, else by title. */
+export function sortPagesForList(entries) {
+  const list = (entries || []).slice();
+  const order = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+  const byTitle = (x, y) => order.compare(String(x.title || x.slug), String(y.title || y.slug));
+  if (list.length && list.every((e) => ms(e.changedAt) !== null)) {
+    return list.sort((x, y) => (ms(y.changedAt) - ms(x.changedAt)) || byTitle(x, y));
+  }
+  return list.sort(byTitle);
 }
+
+/**
+ * ONE ROW of the Pages list (both modes' data; Simple draws it as a row):
+ *   kind    the neutral tag word (Source / Person or thing / Idea) — no hue
+ *   source  a Source's ORIGINAL file (its `source:` frontmatter), or null
+ *   fact    ONE figure the data carries, with its unit, or null (never made up):
+ *           a Source → "links to N pages"; a page → "from N sources" when
+ *           sources link to it, else "N links in"
+ *   age     how long since the page file changed, or null
+ */
+export function pageRowModel(e, now = Date.now()) {
+  const folder = e.folder;
+  let fact = null;
+  if (folder === 'summaries') {
+    const out = whole(e.linksOut);
+    if (out !== null && out > 0) fact = 'links to ' + plural(out, 'page', 'pages');
+  } else {
+    const src = whole(e.sourcesIn);
+    const inn = whole(e.linksIn);
+    if (src !== null && src > 0) fact = 'from ' + plural(src, 'source', 'sources');
+    else if (inn !== null && inn > 0) fact = plural(inn, 'link', 'links') + ' in';
+  }
+  const at = ms(e.changedAt);
+  return {
+    id: 'page:' + e.path,
+    title: e.title || e.slug || e.path,
+    kind: KIND_WORD[folder] || 'Page',
+    icon: folder === 'summaries' ? 'source' : 'page',
+    source: folder === 'summaries' && typeof e.source === 'string' && e.source.trim() ? e.source.trim() : null,
+    fact,
+    age: at === null ? null : fmtAge(at, now),
+  };
+}
+
+/** The Pro table's columns. `page` is always drawn; the rest are the Columns
+ *  picker's to show or hide. Type is plain words (B-20: no hue). */
+export const PAGE_COLUMNS = Object.freeze([
+  { id: 'page', label: 'Page', sort: true, fixed: true },
+  { id: 'type', label: 'Type', sort: true },
+  { id: 'path', label: 'Path', sort: true },
+  { id: 'linksIn', label: 'Links in', sort: true, numeric: true },
+  { id: 'linksOut', label: 'Links out', sort: true, numeric: true },
+  { id: 'size', label: 'Size', sort: true, numeric: true },
+  { id: 'changed', label: 'Changed', sort: true, numeric: true },
+]);
+export const DEFAULT_HIDDEN_COLUMNS = Object.freeze([]);
+
+const TYPE_WORD = { entities: 'Person or thing', concepts: 'Idea', summaries: 'Source' };
+const MEMORY_TYPE_WORD = { brief: 'brief', handoff: 'handoff', foundation: 'document' };
 
 /** Pro's table row for a wiki page. Figures are numbers (the table sorts them)
  *  with their words from shared/format.js. */
@@ -266,13 +381,25 @@ export function proProjectFileRow(r, now = Date.now()) {
   };
 }
 
-/** "Showing 150 of 3,527" — null when everything is shown. */
+/** "7 of 312" — null when everything is shown. */
 export function showingLine(shown, total) {
   if (!(total > shown)) return null;
-  return 'Showing ' + fmtCount(shown) + ' of ' + fmtCount(total);
+  return fmtCount(shown) + ' of ' + fmtCount(total);
 }
 
-/** Files tab: one row per file, from GET /api/wiki/:domain/files. */
+/**
+ * F8 (v3.72.1): `pageCount` counts EVERY .md under wiki/, and the list holds
+ * only the three page folders — so when OTHER files exist the page says why
+ * the two figures differ. null when there are none.
+ */
+export function otherFilesLine(other) {
+  const n = num(other);
+  if (!n || n <= 0) return null;
+  return fmtCount(n) + (n === 1 ? ' other file in this domain is' : ' other files in this domain are') + ' not in this list (they are not in the three page folders).';
+}
+
+/** Domain files (Pro chip; was the Files tab): one row per file, from
+ *  GET /api/wiki/:domain/files. */
 const FILE_KIND = { raw: 'Original source', wiki: 'Wiki file', schema: 'Domain schema', other: 'Other note' };
 export function fileRows(listing, now = Date.now()) {
   const l = listing || {};
@@ -298,7 +425,7 @@ export const FILE_COLUMNS = Object.freeze([
   { id: 'changed', label: 'Changed', sort: true, numeric: true },
 ]);
 
-/** A project row in the domain's Projects tab. */
+/** A project row in the domain's Projects detail panel. */
 export function projectRowModel(r, now = Date.now()) {
   const saved = r.writtenAt || r.lastWriteAt || null;
   const age = saved ? fmtAge(saved, now) : null;

@@ -103,8 +103,10 @@ try {
   __clearWikiReadCache();
   const st = await get('/api/wiki/acme/list?include=stats');
   const by = Object.fromEntries(st.body.entries.map((e) => [e.path, e]));
-  eq('…with stats, an entry adds bytes, changedAt, linksIn, linksOut',
-    Object.keys(by['entities/foo.md']).sort(), ['bytes', 'changedAt', 'folder', 'linksIn', 'linksOut', 'path', 'slug', 'title']);
+  // "Your brain" (2026-12-02): + sourcesIn (summaries linking in); a summary
+  // with a declared `source:` also carries `source` (test-your-brain-domain §8).
+  eq('…with stats, an entry adds bytes, changedAt, linksIn, linksOut, sourcesIn',
+    Object.keys(by['entities/foo.md']).sort(), ['bytes', 'changedAt', 'folder', 'linksIn', 'linksOut', 'path', 'slug', 'sourcesIn', 'title']);
   eq('foo links out to four distinct targets (bar, concepts/bar, entities/ghost, itself)', by['entities/foo.md'].linksOut, 4);
   eq('summaries/src links out twice (a repeated link counts once)', by['summaries/src.md'].linksOut, 2);
   // foo is linked from bar, src and the stray root note (three distinct pages).

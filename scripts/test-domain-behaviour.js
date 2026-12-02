@@ -165,8 +165,10 @@ section('§A Add: the typical run line (REVIEW-screen-v440 item 1; audit M3)');
 const LIFT = [
   'renderMain', 'readDomainTab', 'rememberDomainTab', 'healthCountFor', 'domainInShared', 'domainPageItems', 'domainTabFor',
   'domainMenuCfg', 'domainHeaderHtml', 'pagesRowsNow', 'otherCountNow', 'columnsCfg', 'pagesPanelHtml', 'ensureBrowseStats',
-  'activeFiles', 'loadFiles', 'ensureFilesShown', 'filesPanelHtml', 'openFileRow', 'projectManageHtml', 'projectsPanelHtml',
+  'activeFiles', 'loadFiles', 'ensureFilesShown', 'domainFilesModel', 'openFileRow', 'projectManageHtml', 'projectsPanelHtml',
   'focusId', 'switchDomainTab', 'openDomainTab', 'onDomainMenu', 'currentItemsForFocus', 'activeBrowse', 'activeProjects',
+  'domainIsEmpty', 'domainDetailNow', 'goesToBrains', 'goesFromBrain', 'loadSharedList', 'openDomainDetail', 'closeDomainDetail',
+  'onGoesTo', 'tabLabelFor', 'projectCount',
   'browseWindow', 'renderBanner', 'renderCopyOutcome', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
   'onDomainProChange', 'onColumnsPick', 'reopenColumns', 'focusOffBody', 'refreshDomainFigures', 'retryFiles',
 ];
@@ -174,7 +176,7 @@ const sandboxSrc = `
   let state = {};
   let pro = false;
   const isPro = () => pro;
-  const calls = { setMain: [], fetch: [], renders: [], reader: [], focus: [], lifecycle: [], projectLc: [], loads: [], timers: [] };
+  const calls = { setMain: [], fetch: [], renders: [], reader: [], focus: [], lifecycle: [], projectLc: [], loads: [], timers: [], nav: [], sbFlow: [] };
   let fetchAnswer = async () => ({});
   const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = () => '';
@@ -211,18 +213,24 @@ const sandboxSrc = `
   function explainerLabel() { return ''; }
   function wireDomainPage() {}
   function goToChatScoped() {}
+  const shell = { navigate(v) { calls.nav.push(v); } };
+  function requestProject(slug, name) { calls.nav.push('request:' + slug + '/' + name); }
   function bindLifecycleListeners() {}
   function bindProjectListeners() {}
   function bindKnowledgeListeners() {}
   function bindHealthListeners() {}
   function closeAllListboxes() {}
+  function openSharedBrainFlow(kind, o) { calls.sbFlow.push(kind + ':' + (o && o.domain)); }
   function openLifecycle(mode) { calls.lifecycle.push(mode); }
   function openProjectLifecycle(mode) { calls.projectLc.push(mode); }
   function reportAsyncActionFailure(e) { throw e; }
   function plainError(e) { return e && e.message ? e.message : String(e); }
   function renderMarkdown(t) { return '<div class="md">' + escapeHtml(t) + '</div>'; }
   function renderStatus(o) { return '<div class="tx-status tx-status-' + o.state + '">' + escapeHtml(o.title) + ' ' + escapeHtml(o.detail || '') + '</div>'; }
-  async function fetchJSON(url) { calls.fetch.push(url); return fetchAnswer(url); }
+  // The "Goes to" line's list (GET /api/sharedbrain/list) answers on its own,
+  // so a test's held promise is never this read's.
+  let sbAnswer = async () => ({ connections: [] });
+  async function fetchJSON(url) { calls.fetch.push(url); return String(url).endsWith('/api/sharedbrain/list') ? sbAnswer(url) : fetchAnswer(url); }
   function openReader(o) { calls.reader.push(o); return calls.reader.length; }
   function loadBrowse(slug) { calls.loads.push('browse:' + slug); return Promise.resolve(); }
   const localStorage = { _v: {}, getItem(k) { return this._v[k] === undefined ? null : this._v[k]; }, setItem(k, v) { this._v[k] = String(v); } };
@@ -237,26 +245,28 @@ const sandboxSrc = `
   return {
     renderMain, switchDomainTab, onDomainMenu, domainMenuCfg, domainPageItems, ensureBrowseStats, openFileRow, onDomainProChange,
     loadFiles, calls, onColumnsPick, reopenColumns, focusOffBody, refreshDomainFigures, retryFiles,
+    openDomainDetail, closeDomainDetail, onGoesTo, loadSharedList, domainTabFor,
     setMount: (v) => { mountLive = v; }, setCols: (c) => { colsListbox = c; },
     setDoc: (d) => { document = d || defaultDocument; },
     setState: (s) => { state = s; }, getState: () => state, setPro: (v) => { pro = v; },
     setFetch: (fn) => { fetchAnswer = fn; },
+    setSbList: (fn) => { sbAnswer = fn; },
     reset: () => { for (const k of Object.keys(calls)) calls[k].length = 0; mountLive = true; colsListbox = null; document = defaultDocument; },
   };
 `;
 const sb = new Function(
-  'DOMAIN_TABS_ID', 'DOMAIN_TAB_IDS', 'domainTabItems', 'resolveDomainTab', 'domainStatusSentence', 'domainTiles',
-  'filterPages', 'filterProjectFiles', 'simplePageRow', 'proPageRow', 'proProjectFileRow', 'showingLine', 'fileRows',
-  'projectRowModel', 'totalBytes', 'PAGE_COLUMNS', 'FILE_COLUMNS', 'otherFilesLine',
-  'renderDomainHeader', 'domainMenuOptions', 'moreInProLine', 'pagesPanel', 'filesPanel', 'projectsPanel', 'asPanel', 'panelAttrs', 'tabLede',
-  'notice', 'renderListboxHtml', 'sortRows', 'nextSort', 'fmtCount',
+  'DOMAIN_TABS_ID', 'DOMAIN_TAB_IDS', 'DETAIL_IDS', 'domainTabItems', 'resolveDomainTab', 'domainStateLine', 'healthMark', 'goesToModel',
+  'filterPages', 'filterProjectFiles', 'pageRowModel', 'sortPagesForList', 'proPageRow', 'proProjectFileRow', 'showingLine', 'fileRows',
+  'projectRowModel', 'totalBytes', 'PAGE_COLUMNS', 'FILE_COLUMNS', 'otherFilesLine', 'kindCounts', 'holdsParts', 'weekBuckets', 'sourcesLine',
+  'renderDomainHeader', 'domainMenuOptions', 'moreInProLine', 'pagesPanel', 'projectsPanel', 'asPanel', 'panelAttrs', 'detailAttrs', 'detailBackRow', 'tabLede',
+  'notice', 'renderListboxHtml', 'sortRows', 'nextSort', 'fmtCount', 'fmtSize',
   sandboxSrc,
 )(
-  M.DOMAIN_TABS_ID, M.DOMAIN_TAB_IDS, M.domainTabItems, M.resolveDomainTab, M.domainStatusSentence, M.domainTiles,
-  M.filterPages, M.filterProjectFiles, M.simplePageRow, M.proPageRow, M.proProjectFileRow, M.showingLine, M.fileRows,
-  M.projectRowModel, M.totalBytes, M.PAGE_COLUMNS, M.FILE_COLUMNS, M.otherFilesLine,
-  P.renderDomainHeader, P.domainMenuOptions, P.moreInProLine, P.pagesPanel, P.filesPanel, P.projectsPanel, P.asPanel, P.panelAttrs, P.lede,
-  notice, renderListboxHtml, sortRows, nextSort, globalThis.fmtCount,
+  M.DOMAIN_TABS_ID, M.DOMAIN_TAB_IDS, M.DETAIL_IDS, M.domainTabItems, M.resolveDomainTab, M.domainStateLine, M.healthMark, M.goesToModel,
+  M.filterPages, M.filterProjectFiles, M.pageRowModel, M.sortPagesForList, M.proPageRow, M.proProjectFileRow, M.showingLine, M.fileRows,
+  M.projectRowModel, M.totalBytes, M.PAGE_COLUMNS, M.FILE_COLUMNS, M.otherFilesLine, M.kindCounts, M.holdsParts, M.weekBuckets, M.sourcesLine,
+  P.renderDomainHeader, P.domainMenuOptions, P.moreInProLine, P.pagesPanel, P.projectsPanel, P.asPanel, P.panelAttrs, P.detailAttrs, P.detailBackRow, P.lede,
+  notice, renderListboxHtml, sortRows, nextSort, globalThis.fmtCount, fmtSize,
 );
 
 const ENTRIES = [
@@ -302,6 +312,15 @@ function renderTabs(w, pro) {
     const html = sb.calls.setMain[sb.calls.setMain.length - 1] || '';
     out[t.id] = shownHtml(html);
   }
+  // The two DETAIL panels ("Your brain", B-3): shown when opened.
+  for (const id of ['projects', 'shared']) {
+    sb.setState(world(w));
+    sb.getState().tab = 'pages';
+    sb.getState().detail = { slug: sb.getState().activeSlug, id };
+    sb.reset();
+    sb.renderMain(1);
+    out['detail:' + id] = shownHtml(sb.calls.setMain[sb.calls.setMain.length - 1] || '');
+  }
   return out;
 }
 
@@ -341,7 +360,7 @@ const FIXTURES = {
 for (const [name, fx] of Object.entries(FIXTURES)) {
   let simpleTabs; let proTabs;
   try { simpleTabs = renderTabs(fx.w, false); proTabs = renderTabs(fx.w, true); } catch (e) { ok(false, name + ': renderMain ran', e && e.stack); continue; }
-  const faults = pageParityFaults({ simpleTabs, proTabs, proOnly: ['files'] });
+  const faults = pageParityFaults({ simpleTabs, proTabs, proOnly: [] });
   ok(faults.length === 0, name + ': every protected text Pro shows is on a Simple tab', faults.join('\n'));
   const visible = (tabs) => Object.values(tabs).map((h) => words(h)).join(' ');
   if (fx.marked) ok(Object.values(simpleTabs).concat(Object.values(proTabs)).every((h) => fx.marked.test(h)), name + ': marked never-hide (data-never-pro) on every tab, in both modes (mutation N5)');
@@ -355,30 +374,38 @@ for (const [name, fx] of Object.entries(FIXTURES)) {
   const s = renderTabs({}, false);
   const p = renderTabs({}, true);
   const planted = { ...p, pages: p.pages + '<div class="dm-banner dm-banner-success" data-never-pro><span>Only in Pro</span></div>' };
-  ok(pageParityFaults({ simpleTabs: s, proTabs: planted, proOnly: ['files'] }).some((f) => /Only in Pro/.test(f)), 'CONTROL: an outcome drawn only in Pro is caught');
+  ok(pageParityFaults({ simpleTabs: s, proTabs: planted, proOnly: [] }).some((f) => /Only in Pro/.test(f)), 'CONTROL: an outcome drawn only in Pro is caught');
   const hiddenOnly = shownHtml('<div>a</div><section hidden><p class="tx-status">gone</p></section>');
   ok(!/gone/.test(hiddenOnly), 'CONTROL: a hidden panel is not counted as on screen');
-  ok(Object.keys(s).join() === 'add,pages,health' && Object.keys(p).join() === 'add,pages,health,projects,shared,files', 'CONTROL: Simple draws three tabs here, Pro six', Object.keys(s) + ' / ' + Object.keys(p));
+  ok(Object.keys(s).join() === 'add,pages,health,detail:projects,detail:shared' && Object.keys(p).join() === Object.keys(s).join(),
+    'CONTROL: both modes draw the same three tabs and two detail panels (B-1, B-3)', Object.keys(s) + ' / ' + Object.keys(p));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§C the Files list loads whenever Files is shown (audit M1, M3)');
+section('§C Pages › Domain files (Pro; was the Files tab, B-2) loads whenever it is shown (audit M1, M3)');
 // ═══════════════════════════════════════════════════════════════════════════
 const listing = { schema: [{ area: 'schema', name: 'CLAUDE.md', bytes: 10, changedAt: null }], raw: [{ area: 'raw', name: 'a.md', bytes: 5, changedAt: null }], wiki: [], other: [] };
 const flush = () => new Promise((r) => setTimeout(r, 0));
+/** A world with Pages shown and its Domain files chip pressed. */
+function filesWorld(over) {
+  const w = world(over);
+  w.tab = 'pages';
+  w.browse.folder = 'files';
+  return w;
+}
 {
-  // (1) a press on the Files tab
-  sb.setPro(true); sb.setState(world()); sb.reset();
+  // (1) Pages shown with the chip pressed: the paint reads the list once
+  sb.setPro(true); sb.setState(filesWorld()); sb.reset();
   sb.setFetch(async () => listing);
-  sb.switchDomainTab('files');
-  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'pressing Files reads the list once (mutation 11)', sb.calls.fetch.join(', '));
+  sb.switchDomainTab('pages');
+  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'Pages with Domain files pressed reads the list once (mutation 11)', sb.calls.fetch.join(', '));
   await flush();
   ok(/data-kit-table="dm-files"/.test(sb.calls.setMain[sb.calls.setMain.length - 1]), '…and the table is painted when it lands');
 
-  // (2) a cold boot with Files remembered: the first paint reads it
-  sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  // (2) a cold boot with the chip pressed: the first paint reads it
+  sb.setState(filesWorld()); sb.reset();
   sb.renderMain(1);
-  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'a paint with Files shown and no list reads it (cold boot, M1)', sb.calls.fetch.join(', '));
+  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'a paint with Domain files shown and no list reads it (cold boot, M1)', sb.calls.fetch.join(', '));
   ok(/aria-busy="true">Reading the files/.test(sb.calls.setMain[0]), '…saying so while it reads');
   await flush();
   ok(/data-kit-table="dm-files"/.test(sb.calls.setMain[sb.calls.setMain.length - 1]), '…and the table lands without a press');
@@ -386,31 +413,34 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
   sb.renderMain(1);
   ok(sb.calls.fetch.length === after, 'a list already read is not read again by the next paint');
 
-  // (3) the Pro switch with Files remembered
-  sb.setPro(false); sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  // (3) Simple has no Domain files chip and never reads the list; the Pro
+  // switch with the chip remembered reads it.
+  sb.setPro(false); sb.setState(filesWorld()); sb.reset();
   sb.renderMain(1);
-  ok(sb.calls.fetch.length === 0, 'Simple never reads the Files list');
-  const idle = sb.calls.setMain[0];
-  const filesPart = idle.slice(idle.indexOf('data-dm-panel="files"'));
-  ok(!/aria-busy/.test(filesPart.slice(0, filesPart.indexOf('</section>'))), 'Simple: the hidden, unread Files panel is not marked busy (M1)');
+  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 0, 'Simple never reads the Domain files list');
+  sb.setPro(true); sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
+  sb.renderMain(1);
+  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 0, 'Pro Pages with All pressed never reads the Domain files list (only its chip does; mutation M15)');
+  sb.setPro(false); sb.setState(filesWorld()); sb.reset();
+  sb.renderMain(1);
+  ok(!/data-kit-filter="files"/.test(sb.calls.setMain[0]) && /data-kit-filter="all" aria-pressed="true"/.test(sb.calls.setMain[0]),
+    'Simple draws no Domain files chip, and lists All');
   sb.setPro(true); sb.reset();
   sb.onDomainProChange(1);
   ok(sb.calls.renders.length >= 1, 'the Pro switch repaints the page (mutation 26)', sb.calls.renders.join());
-  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'turning Pro on with Files remembered reads the list (M1)');
+  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'turning Pro on with Domain files remembered reads the list (M1)');
   await flush();
   ok(/data-kit-table="dm-files"/.test(sb.calls.setMain[sb.calls.setMain.length - 1]), '…and the table lands without a press');
 
-  // (4) re-read after a write, DRIVEN (re-audit item 2: this was a source
-  // regex): the REAL refreshDomainFigures, after a write on the shown domain
-  // with Files shown and its list already read, reads the list again.
-  sb.setPro(true); sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  // (4) re-read after a write, DRIVEN: the REAL refreshDomainFigures.
+  sb.setPro(true); sb.setState(filesWorld()); sb.reset();
   sb.setFetch(async () => listing);
   sb.renderMain(1); await flush();
-  ok(sb.getState().files && sb.getState().files.listing && sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'setup: the Files list was read once');
+  ok(sb.getState().files && sb.getState().files.listing && sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, 'setup: the Domain files list was read once');
   sb.setFetch(async (u) => (/\/stats$/.test(u) ? { slug: 'early-computing', pageCount: 6 } : listing));
   await sb.refreshDomainFigures('early-computing', 1);
   await flush();
-  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 2, 'a write on the shown domain reads its Files list again (M1: re-read after an ingest; behavioural, re-audit item 2)', sb.calls.fetch.join(', '));
+  ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 2, 'a write on the shown domain reads its Domain files list again (M1)', sb.calls.fetch.join(', '));
   ok(/data-kit-table="dm-files"/.test(sb.calls.setMain[sb.calls.setMain.length - 1]), '…and the fresh list is painted');
   sb.setState(world({ state: { tab: 'pages' } })); sb.reset();
   sb.getState().files = { slug: 'other-domain', loading: false, error: null, listing };
@@ -420,25 +450,32 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§D the "···" menu starts the tasks Simple has no tab for (audit M3)');
+section('§D the "···" menu opens the detail panels (B-3; audit M3)');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   sb.setPro(false); sb.setState(world()); const st = sb.getState();
-  const items = sb.domainPageItems(st.domains[0], false);
-  const vals = sb.domainMenuCfg(st.domains[0], false, items).options.map((o) => o.value);
-  ok(vals.includes('project-new') && vals.includes('join-shared'), 'Simple, no project and no Shared Brain: "New project…" and "Join a Shared Brain…" are offered (mutation 12)', vals.join());
-  sb.setState(world({ projects: [PROJECT_ROW] }));
-  const st2 = sb.getState();
-  const vals2 = sb.domainMenuCfg(st2.domains[0], false, sb.domainPageItems(st2.domains[0], false)).options.map((o) => o.value);
-  ok(!vals2.includes('project-new'), 'once Simple draws Projects, the menu does not offer it twice');
+  const vals = sb.domainMenuCfg(st.domains[0], false, sb.domainPageItems(st.domains[0], false)).options.map((o) => o.value);
+  ok(JSON.stringify(vals) === '["rename","projects","project-new","shared","join-shared","start-shared","delete"]',
+    'the menu: Rename · Projects… · New project… · Shared Brain… · Join · Start · Delete (mutation 12)', vals.join());
   sb.setState(world({ readonly: true }));
   const st3 = sb.getState();
   const vals3 = sb.domainMenuCfg(st3.domains[0], true, sb.domainPageItems(st3.domains[0], true)).options.map((o) => o.value);
-  ok(!vals3.includes('project-new') && vals3.includes('rename') && vals3.includes('delete'), 'a mirror: no New project; Rename and Delete stay');
+  ok(!vals3.includes('project-new') && !vals3.includes('join-shared') && vals3.includes('rename') && vals3.includes('delete') && vals3.includes('projects'),
+    'a mirror: no New project, no Join; Rename, Projects… and Delete stay');
   sb.setState(world()); sb.reset();
   sb.onDomainMenu('project-new', sb.getState().domains[0]);
-  ok(sb.calls.projectLc.includes('create') && (sb.getState().openedTabs['early-computing'] || []).includes('projects') && sb.getState().tab === 'projects',
-    'choosing it draws Projects for this domain and opens the create form');
+  ok(sb.calls.projectLc.includes('create') && sb.getState().detail && sb.getState().detail.id === 'projects',
+    'New project… opens the Projects detail panel and its create form');
+  const shown = shownHtml(sb.calls.setMain[sb.calls.setMain.length - 1] || '');
+  ok(/data-dm-detail="projects"/.test(shown) && !/data-dm-panel="pages"/.test(shown), '…which is shown in place of the tab panels');
+  sb.setState(world()); sb.reset();
+  sb.onDomainMenu('join-shared', sb.getState().domains[0]);
+  ok(sb.getState().detail && sb.getState().detail.id === 'shared' && sb.calls.sbFlow.join() === 'join:early-computing', 'Join a Shared Brain… opens the Shared Brain panel and the join flow over it');
+  sb.closeDomainDetail();
+  ok(sb.getState().detail === null, 'the back line closes the detail panel');
+  sb.onDomainMenu('shared', sb.getState().domains[0]);
+  sb.switchDomainTab('health');
+  ok(sb.getState().detail === null && sb.getState().tab === 'health', 'a tab press closes a detail panel too');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -533,10 +570,10 @@ section('§H the final fix round (re-audit items 1–4), driven through the real
 {
   // ITEM 1: a Files read that lands after its mount was left drops its entry,
   // so coming back reads the list again (it stuck on "Reading the files…").
-  sb.setPro(true); sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  sb.setPro(true); sb.setState(filesWorld()); sb.reset();
   let release;
   sb.setFetch(() => new Promise((r) => { release = () => r(listing); }));
-  sb.switchDomainTab('files');
+  sb.switchDomainTab('pages');
   ok(sb.getState().files && sb.getState().files.loading === true, 'setup: Files is being read');
   sb.setMount(false);           // the user left Domains (pressed Chat)
   release(); await flush(); await flush();
@@ -548,7 +585,7 @@ section('§H the final fix round (re-audit items 1–4), driven through the real
   ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === before1 + 1, '…and the page, shown again, reads the list again');
   ok(/data-kit-table="dm-files"/.test(sb.calls.setMain[sb.calls.setMain.length - 1]), '…and the table lands (never "Reading the files…" for ever)');
   // A NEWER read's entry is never dropped by an older, stale one.
-  sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  sb.setState(filesWorld()); sb.reset();
   let releaseOld;
   sb.setFetch(() => new Promise((r) => { releaseOld = () => r(listing); }));
   const old = sb.loadFiles('early-computing', 1);
@@ -558,19 +595,19 @@ section('§H the final fix round (re-audit items 1–4), driven through the real
   ok(sb.getState().files === newer, 'CONTROL: a stale read leaves a newer read\'s entry alone');
 
   // ITEM 2: a Files read ERROR clears "being read" and says so, with Try again.
-  sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  sb.setState(filesWorld()); sb.reset();
   sb.setFetch(async () => { throw new Error('the folder could not be read'); });
   await sb.loadFiles('early-computing', 1);
   const fe = sb.getState().files;
   ok(fe && fe.loading === false && fe.error === 'the folder could not be read', 'a read error clears loading and keeps the error (re-audit item 2)', JSON.stringify(fe));
   const errHtml = sb.calls.setMain[sb.calls.setMain.length - 1] || '';
-  const filesPart = errHtml.slice(errHtml.indexOf('data-dm-panel="files"'));
+  const filesPart = errHtml.slice(errHtml.indexOf('data-dm-panel="pages"'));
   ok(!/Reading the files/.test(filesPart.slice(0, 2000)) && /data-dm-act="files-retry"/.test(filesPart) && /the folder could not be read/.test(filesPart),
     '…the panel shows the error and Try again, not "Reading the files…"');
 
   // ITEM 3: Files › Try again keeps focus off <body> (the button it pressed is
   // repainted away by "Reading the files…"): focus goes to the Files tab.
-  sb.setState(world({ state: { tab: 'files' } })); sb.reset();
+  sb.setState(filesWorld()); sb.reset();
   const fd = { body: { id: 'BODY' }, activeElement: null, els: {} };
   fd.activeElement = fd.body;
   fd.getElementById = (id) => fd.els[id] || (fd.els[id] = { id, isConnected: true, addEventListener() {}, contains: () => false, focus() { fd.activeElement = this; }, scrollIntoView() {} });
@@ -578,7 +615,7 @@ section('§H the final fix round (re-audit items 1–4), driven through the real
   sb.setDoc(fd);
   sb.setFetch(() => new Promise(() => {}));
   sb.retryFiles(1);
-  ok(fd.activeElement && fd.activeElement.id === 'dmt-tab-files', 'Files › Try again: focus goes to the Files tab, never <body> (re-audit item 3)', fd.activeElement && fd.activeElement.id);
+  ok(fd.activeElement && fd.activeElement.id === 'dmt-tab-pages', 'Domain files › Try again: focus goes to the Pages tab, never <body> (re-audit item 3)', fd.activeElement && fd.activeElement.id);
   ok(sb.calls.fetch.filter((u) => /\/files$/.test(u)).length === 1, '…and the list is read again');
 
   // focusOffBody, offline (only e2e-domain caught it before): lost focus goes
@@ -666,10 +703,12 @@ for (const pro of [false, true]) {
   sb.getState().healthSummary = { 'shared-cohort': { count: 3, stale: false } };
   sb.renderMain(1);
   const html = sb.calls.setMain[sb.calls.setMain.length - 1] || '';
-  const sentence = (/<p class="kit-op-status">([^<]*)<\/p>/.exec(html) || [])[1] || '';
-  ok(/read-only Shared Brain mirror\. 3 things to look at\./.test(sentence), (pro ? 'Pro' : 'Simple') + ': a mirror\'s sentence says its 3 things to look at (re-audit item 5)', sentence);
+  const status = (/<p class="kit-op-status">([\s\S]*?)<\/p>/.exec(html) || [])[1] || '';
+  const sentence = words(status);
+  ok(/a read-only copy of a Shared Brain/.test(sentence) && /3 choices wait/.test(sentence) && /kit-mk-needs-you/.test(status),
+    (pro ? 'Pro' : 'Simple') + ': a mirror\'s state line says it is a read-only copy, and its marker says 3 choices wait (re-audit item 5)', sentence);
   const healthTab = (/<button[^>]*data-kit-tab="health"[^>]*>[\s\S]*?<\/button>/.exec(html) || [''])[0];
-  ok(/kit-tab-count">3</.test(healthTab), (pro ? 'Pro' : 'Simple') + ': …and its Health tab carries the badge 3', healthTab.slice(0, 300));
+  ok(/kit-count-need[\s\S]*>3</.test(healthTab), (pro ? 'Pro' : 'Simple') + ': …and its Health tab carries ◆ 3', healthTab.slice(0, 300));
 }
 
 // ── New project / New domain take focus in their name field (re-audit item 3)

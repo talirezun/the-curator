@@ -1,44 +1,50 @@
 // views/domain/page.js — the Domain page's MARKUP, composed only from the
-// shared kit (phase 3 of the Simple/Pro redesign, CONTRACT-domain-v3).
+// shared kit ("Your brain", owner decisions B-1 B-2 B-3 B-19 B-20, 2026-12-02;
+// on kit v1's object page since phase 3).
 //
 // DOM-FREE: every function returns a string from a plain model
-// (views/domain/model.js), so scripts/test-domain-page.js renders it in plain
-// Node, in both modes, and compares them.
+// (views/domain/model.js), so scripts/test-domain-page.js and
+// scripts/test-your-brain-domain.js render it in plain Node, in both modes.
 //
 // ── WHAT THIS FILE MAY DRAW ─────────────────────────────────────────────────
-// The page anatomy (shared/object-page.js), tabs and segmented
-// (shared/tabs.js), rows (shared/row.js), data tables (shared/table.js),
-// notices (shared/notice.js) and the figure strip (shared/overview.js). Its
-// own classes (`dmp-*`, views/domain/domain.css) are LAYOUT ONLY: a panel's
-// stack, the card that holds a list, a toolbar, the search field, the quiet
-// line. A `dmp-` class that names a row, chip, note, table or fold is refused
-// by scripts/test-domain-page.js (the kit guard).
+// The tabbed page (shared/bands.js tabbedPage), tabs (shared/tabs.js), rows
+// (shared/row.js), tags, counts and filter chips (shared/labels.js), the two
+// pictures (shared/viz.js stackBar, activityBars), buttons and ⓘ
+// (shared/button.js), data tables (shared/table.js) and notices
+// (shared/notice.js). Its own classes (`dmp-*`, views/domain/domain.css) are
+// LAYOUT ONLY. A `dmp-` class that names a row, chip, note, table or fold is
+// refused by scripts/test-domain-page.js (the kit guard).
 //
 // ── THE COLUMN IS SIBLINGS, NOT ONE ARTICLE ────────────────────────────────
 // views/domains.js patches the main column child by child and recognises the
 // two HOSTED panels (Ingest, Shared Brain) by their own ids among the
 // column's TOP-LEVEL children, never replacing them (a drop held over the
 // drop zone, a push in flight, a shown-once admin token keep their nodes).
-// So the header is one child and every tab panel is its own child, marked
-// `data-dm-panel`; a panel that is not the selected tab is `hidden`, never
-// removed, so switching tabs paints nothing and a hosted panel never remounts.
+// So the header is one child and every panel — the three tabs AND the two
+// detail panels — is its own child, marked `data-dm-panel`; a panel that is
+// not shown is `hidden`, never removed, so switching tabs (or opening a
+// detail panel) paints nothing and a hosted panel never remounts.
 //
-// ── NEVER-HIDE (owner decision D1) ──────────────────────────────────────────
+// ── NEVER-HIDE ──────────────────────────────────────────────────────────────
 // Every warning, cost, refusal, confirm and outcome is drawn in BOTH modes:
-// Pro-only parts here are data (the figure strip, the Pages table's columns,
-// the Files list), never a notice. scripts/test-domain-page.js renders both
-// modes tab by tab and fails on a notice that exists in Pro only.
+// Pro-only parts here are data (the Pages table's columns, the Domain files
+// chip and its table, the size figure), never a notice.
 
-import { objectPage } from '../../shared/object-page.js';
+import { tabbedPage } from '../../shared/bands.js';
 import { tabs, segmented } from '../../shared/tabs.js';
 import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
-import { renderOverview } from '../../shared/overview.js';
-import { explainerMark, explainerWordMark, explainerHtml, explainerLabel } from '../../shared/explainer.js';
+import { tag, count, filterChip } from '../../shared/labels.js';
+import { stackBar, activityBars } from '../../shared/viz.js';
+import { button, infoTip } from '../../shared/button.js';
+import { markerShape } from '../../shared/status.js';
+import { icon } from '../../shared/icons.js';
+import { explainerWordMark } from '../../shared/explainer.js';
+import { skeletonBlock, skeletonRows } from '../../shared/skeleton.js';
 import {
-  DOMAIN_TABS_ID, HOSTED_PANEL_IDS, PAGE_COLUMNS, FILE_COLUMNS,
-  SIMPLE_TYPE_CHOICES, PRO_TYPE_CHOICES, LENS_CHOICES,
+  DOMAIN_TABS_ID, HOSTED_PANEL_IDS, PAGE_COLUMNS, FILE_COLUMNS, KIND_CHOICES, FILES_CHOICE, LENS_CHOICES,
+  DETAIL_PANELS, brainChipState,
 } from './model.js';
 
 function esc(s) {
@@ -47,40 +53,32 @@ function esc(s) {
   ));
 }
 
-/** The one quiet line under the tabs in Simple. */
-export const MORE_IN_PRO_LINE = 'More in Pro: every page in a table with its links and size, the project files, and this domain’s other files.';
+/** The words of the quiet line under the panels in Simple. */
+export const MORE_IN_PRO_LINE = 'More in Pro: every page in a table with its links and size, the project files, and this domain’s own files.';
 
-/** One sentence per tab, said once at the top of the panel. Explanation only. */
+/** One sentence at the top of a DETAIL panel (B-3). Explanation only. The
+ *  tabs carry no sentence: their picture says what they hold (y1, y4). */
 export const TAB_LEDES = Object.freeze({
-  add: 'Drop a source and The Curator writes it into this domain’s wiki.',
-  pages: 'Every page The Curator wrote from your sources.',
-  // Pro's lens (v4.4.0 audit, minor 2): the sentence names what is listed.
-  'pages-context': 'The briefs, handoffs and documents agents keep for this domain’s projects.',
-  'pages-all': 'Every page The Curator wrote, and the files agents keep for this domain’s projects.',
-  health: 'What needs tidying, and what it costs.',
   projects: 'The projects agents work on in this domain.',
   shared: 'Share this domain’s pages with a group, or get theirs.',
-  files: 'The originals, the index, the log and the schema — read-only.',
 });
-/** The tab's sentence and its "How this works" (the explainer that was the old
- *  numbered section's ⓘ), opened in place. Literal keys, one call each
- *  (scripts/test-explainer-adoption.js reads them). */
-export function lede(tab, variant) {
+/** A detail panel's sentence and its explainer, opened in place. Literal keys,
+ *  one call each (scripts/test-explainer-adoption.js reads them). */
+export function lede(tab) {
   const W = 'How this works';
-  const words = (variant && TAB_LEDES[tab + '-' + variant]) || TAB_LEDES[tab] || '';
-  const mark = tab === 'add' ? explainerWordMark('dm-why-add', 'ingest.page', W)
-    : tab === 'pages' ? explainerWordMark('dm-why-pages', 'domains.pages', W)
-      : tab === 'projects' ? explainerWordMark('dm-why-projects', 'domains.projects', W)
-        : tab === 'shared' ? explainerWordMark('dm-why-shared', 'domains.shared-brain', W)
-          : null;
+  const words = TAB_LEDES[tab] || '';
+  if (!words) return '';
+  const mark = tab === 'projects' ? explainerWordMark('dm-why-projects', 'domains.projects', W)
+    : tab === 'shared' ? explainerWordMark('dm-why-shared', 'domains.shared-brain', W)
+      : null;
   return '<div class="dmp-lede"><p class="dmp-lede-text">' + esc(words) + '</p>'
     + (mark ? mark.btn : '') + '</div>' + (mark ? mark.panel : '');
 }
 
 /**
- * The attributes of one top-level panel child (leading space).
+ * The attributes of one top-level TAB panel child (leading space).
  *   tab     the tab id
- *   active  whether it is the selected tab (else `hidden`)
+ *   active  whether it is the shown tab (else `hidden`)
  *   first   the panel's FIRST child carries the tabpanel role and the id the
  *           tab controls; later siblings of the same tab only the marker.
  */
@@ -92,6 +90,29 @@ export function panelAttrs(tab, active, first) {
         + ' role="tabpanel" aria-labelledby="' + DOMAIN_TABS_ID + '-tab-' + esc(tab) + '" tabindex="-1"'
       : '')
     + (active ? '' : ' hidden');
+}
+
+/** The attributes of a DETAIL panel (B-3): a named region, not a tab panel —
+ *  the strip has no tab for it. The hosted Shared Brain fold keeps its id. */
+export function detailAttrs(id, active) {
+  const d = DETAIL_PANELS.find((x) => x.id === id);
+  const label = d ? d.label : id;
+  return ' data-dm-panel="' + esc(id) + '" data-dm-detail="' + esc(id) + '"'
+    + (HOSTED_PANEL_IDS[id] ? '' : ' id="dm-detail-' + esc(id) + '"')
+    + ' role="region" aria-label="' + esc(label) + '" tabindex="-1"'
+    + (active ? '' : ' hidden');
+}
+
+/** The quiet "‹ Back to ‹tab›" line at the top of a detail panel. */
+export function backLine(tabLabel, forId) {
+  return '<p class="dmp-back" data-dm-backline="' + esc(forId || '') + '"><button type="button" class="dmp-link" data-dm-act="detail-back">‹ Back to ' + esc(tabLabel || 'Pages') + '</button></p>';
+}
+
+/** The Shared Brain detail panel's back line, as its OWN column child: the
+ *  hosted fold is never re-composed (views/domains.js patchMainAroundHosts
+ *  carries only its `hidden`), so a line inside it would go stale. */
+export function detailBackRow(id, tabLabel, active) {
+  return '<div class="dmp-detail-back" data-dm-backrow="' + esc(id) + '"' + (active ? '' : ' hidden') + '>' + backLine(tabLabel, id) + '</div>';
 }
 
 /**
@@ -107,50 +128,88 @@ export function asPanel(html, tab, active, first) {
   return m[1] + panelAttrs(tab, active, first) + html.slice(m[1].length);
 }
 
+/** The health marker beside the state line (model.js healthMark): the kit's
+ *  marker shape and colour, with the page's own count in words. */
+export function healthMarkHtml(h) {
+  if (!h || !h.kind || !h.word) return '';
+  return '<span class="dmp-state-mark" data-state="' + esc(h.kind) + '">'
+    + markerShape(h.kind, 12) + '<span>' + esc(h.word) + '</span></span>';
+}
+
 /**
- * The header child: kicker, name, ONE status sentence, Ask this domain, the
- * "···" menu, Pro's figure strip, the tab strip.
- *   m = { pro, title, identityDot, sentence, menuHtml, tiles, items, tab, mirror }
+ * THE "GOES TO" LINE (B-3), on every tab. Each item is a LINK (it goes
+ * somewhere): a Shared Brain opens its panel; "read by N projects" goes to
+ * the Agents' brain place (Projects). A state appears only where the data
+ * carries one (brainChipState). A mirror's line says where it comes FROM.
+ */
+export function goesToLine(g) {
+  if (!g || !Array.isArray(g.items) || !g.items.length) return '';
+  const items = g.items.map((it) => {
+    if (it.kind === 'projects') {
+      return '<button type="button" class="dmp-goes-link" data-dm-goes="projects">' + icon('agents', { size: 14 })
+        + '<span>' + esc(it.word) + '</span><span class="dmp-goes-chev" aria-hidden="true">›</span></button>';
+    }
+    const st = brainChipState(it);
+    return '<button type="button" class="dmp-goes-link" data-dm-goes="shared"' + (it.id ? ' data-dm-brain="' + esc(it.id) + '"' : '') + '>'
+      + icon('team', { size: 14 }) + '<span>' + esc(it.name) + '</span>'
+      + (st ? '<span class="dmp-goes-state" data-state="needs-you">' + markerShape('needs-you', 10) + '<span>' + esc(st.word) + '</span></span>' : '')
+      + '<span class="dmp-goes-chev" aria-hidden="true">›</span></button>';
+  }).join('');
+  return '<div class="dmp-goes" role="group" aria-label="' + esc(g.label) + '"><span class="dmp-goes-label" aria-hidden="true">' + esc(g.label) + '</span>' + items + '</div>';
+}
+
+/**
+ * The header child: brain kicker, the domain's dot + name + ⓘ, ONE state line
+ * with the health marker, Ask ‹domain› (secondary, B-19) and "···", the
+ * "Goes to" line, then the tab strip.
+ *   m = { pro, title, identityDot, readonly, stateLine, health, goesTo,
+ *         menuHtml, items, tab, detail }
+ * With a detail panel shown, the strip still marks the tab its back line
+ * returns to (pressing it closes the detail).
  */
 export function renderDomainHeader(m) {
   const pro = !!m.pro;
-  const strip = pro && Array.isArray(m.tiles) && m.tiles.length
-    // minTrack 96 (v4.4.0 audit, minor 4): at 375 px the six tiles sat in one
-    // column and pushed the tabs two screens down; a lower track floor keeps
-    // two to a row there (one row of six on a desktop, as before).
-    ? renderOverview({ id: 'dm-ov', eyebrow: 'Overview', cards: m.tiles, minTrack: 96, infoText: explainerHtml('domains.overview'), infoLabel: explainerLabel('domains.overview'), infoHtml: true })
-    : '';
-  return '<div class="dmp-head" data-dm-mode="' + (pro ? 'pro' : 'simple') + '">' + objectPage({
+  const items = (m.items || []).map((t) => (Number.isInteger(t.need) && t.need > 0
+    ? { ...t, countHtml: count(t.need, { need: true, label: t.need === 1 ? 'choice waits' : 'choices wait' }) } : t));
+  const title = String(m.title || 'Domain');
+  const page = tabbedPage({
+    brain: 'you',
+    place: 'Domains',
+    title,
     identityDot: m.identityDot || '',
-    kicker: m.mirror ? 'Domain · read-only mirror' : 'Domain',
-    title: m.title,
-    statusSentence: m.sentence,
-    primaryAction: '<button type="button" class="btn btn-primary" id="dm-ask-btn">Ask this domain</button>',
-    // What a domain is (the old header's ⓘ), beside the menu.
-    moreMenu: (m.menuHtml || '') + (m.mirror ? explainerMark('dm-page-info', 'domains.page-mirror') : explainerMark('dm-page-info', 'domains.page')).btn,
-    strip,
-    tabs: tabs({ id: DOMAIN_TABS_ID, label: 'Domain', items: m.items, active: m.tab, pro }),
-  }) + (m.mirror ? explainerMark('dm-page-info', 'domains.page-mirror') : explainerMark('dm-page-info', 'domains.page')).panel + '</div>';
+    // Literal keys, one call each (scripts/test-explainer-adoption.js reads them).
+    info: m.readonly ? infoTip({ id: 'dm-page-info', key: 'domains.page-mirror' }) : infoTip({ id: 'dm-page-info', key: 'domains.page' }),
+    sentence: m.stateLine || '',
+    statusMark: healthMarkHtml(m.health),
+    actions: button({ kind: 'secondary', label: 'Ask ' + title, icon: 'chat', id: 'dm-ask-btn' }),
+    more: m.menuHtml || '',
+  });
+  return '<div class="dmp-head" data-dm-mode="' + (pro ? 'pro' : 'simple') + '">' + page
+    + goesToLine(m.goesTo)
+    + '<div class="dmp-tabs">' + tabs({ id: DOMAIN_TABS_ID, label: 'Domain', items, active: m.tab, pro }) + '</div>'
+    + '</div>';
 }
 
-/** The "···" menu's options (shared/listbox.js action rows). */
+/** The "···" menu's options (shared/listbox.js action rows). Every task the
+ *  strip no longer has a tab for starts here (B-3). */
 export function domainMenuOptions(o) {
   const opts = o || {};
   const out = [];
-  // Rename and Delete on every domain, a mirror included — as the old header
-  // drew them; their confirms are today's (the lifecycle card).
   out.push({ value: 'rename', label: 'Rename…', action: true });
-  if (opts.offerProject) out.push({ value: 'project-new', label: 'New project…', action: true });
-  if (opts.offerShared) {
+  out.push({ value: 'projects', label: 'Projects…', action: true });
+  if (!opts.mirror) out.push({ value: 'project-new', label: 'New project…', action: true });
+  // Always offered (the menu is mounted once per page): the panel itself says
+  // whether this domain is in a Shared Brain, with its own doors.
+  out.push({ value: 'shared', label: 'Shared Brain…', action: true });
+  if (!opts.mirror) {
     out.push({ value: 'join-shared', label: 'Join a Shared Brain…', action: true });
-    // v4.7.0 (P5-D8, B-SB1): create from the domain, too — opens the wizard in place.
     out.push({ value: 'start-shared', label: 'Start a new Shared Brain…', action: true });
   }
   out.push({ value: 'delete', label: 'Delete…', action: true });
   return out;
 }
 
-/** The quiet line under the tabs in Simple. */
+/** The quiet line under the panels in Simple. */
 export function moreInProLine(pro) {
   if (pro) return '';
   return '<p class="dmp-quiet">' + esc(MORE_IN_PRO_LINE)
@@ -158,90 +217,125 @@ export function moreInProLine(pro) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// PAGES
+// PAGES (B-2): the tab's picture, then the list
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * m = { pro, state: 'loading'|'error'|'ready', error, filter, type, lens,
- *       rows (Simple: [{id,title,meta}]; Pro: table rows), shownLine, more,
- *       truncated, sortBy, hiddenColumns, columnsMenuHtml, emptyWords, active }
+ * The picture: "WHAT IT HOLDS" (a stack bar in shades of the brain colour,
+ * with words and counts) beside "SOURCES ADDED · 12 WEEKS" (activity bars and
+ * a sub-line). Every figure says its unit. Pro adds the pages' size.
+ *   p = { parts, buckets, barsLine, sizeLine? }
+ */
+export function pagesPicture(p) {
+  if (!p || !Array.isArray(p.parts)) return '';
+  const total = p.parts.reduce((s, x) => s + x.value, 0);
+  if (!(total > 0)) return '';
+  const holds = stackBar({ label: 'What it holds', parts: p.parts, unit: 'pages', legend: true, fluid: true, width: 560, height: 12 });
+  const bars = Array.isArray(p.buckets) && p.buckets.length
+    ? activityBars({ label: 'Sources added, 12 weeks', unit: 'sources', buckets: p.buckets, width: 300, height: 40 })
+    : '';
+  return '<section class="dmp-picture" aria-label="What this domain holds">'
+    + '<div class="dmp-picture-part"><p class="dmp-caption"><span>What it holds</span>' + infoTip({ id: 'dm-pages-info', key: 'domains.pages' }) + '</p>' + holds
+      + (p.sizeLine ? '<p class="dmp-sub">' + esc(p.sizeLine) + '</p>' : '') + '</div>'
+    + (bars ? '<div class="dmp-picture-part"><p class="dmp-caption">Sources added · 12 weeks</p>' + bars
+      + (p.barsLine ? '<p class="dmp-sub">' + esc(p.barsLine) + '</p>' : '') + '</div>' : '')
+    + '</section>';
+}
+
+/** One Simple row: icon · title · the kind tag (+ a Source's original file)
+ *  · one fact · age · ›. No type hue (B-20). */
+export function pageRowHtml(r) {
+  const metaHtml = (r.kind ? tag({ label: r.kind }) : '') + (r.source ? tag({ label: r.source, mono: true }) : '');
+  const right = (r.fact ? '<span class="dmp-fact">' + esc(r.fact) + '</span>' : '')
+    + (r.age ? '<span class="dmp-age">' + esc(r.age) + '</span>' : '');
+  return row({ id: r.id, title: r.title, icon: r.icon, metaHtml, status: right || undefined, opens: true });
+}
+
+/**
+ * m = { pro, state: 'loading'|'error'|'ready', error, picture, filter, kind,
+ *       counts, lens, rows (Simple: pageRowModel; Pro: table rows), shownLine,
+ *       more, truncated, sortBy, hiddenColumns, columnsMenuHtml, emptyWords,
+ *       files (Pro, the Domain files chip: { state, rows, sortBy, notes, error }),
+ *       otherLine, active }
  */
 export function pagesPanel(m) {
   const pro = !!m.pro;
-  const head = lede('pages', pro && (m.lens === 'context' || m.lens === 'all') ? m.lens : null);
   let body;
   if (m.state === 'loading') {
-    body = '<p class="dmp-wait" aria-busy="true">Reading the pages…</p>';
+    // A skeleton, never a blank wait (P7-12): the list's own shape.
+    body = skeletonBlock('<div class="dmp-card dmp-list">' + skeletonRows(5) + '</div>', 'Reading the pages…');
   } else if (m.state === 'error') {
     body = notice({ tone: 'error', title: 'Could not list pages.', line: m.error || '', actions: [{ label: 'Try again', attrs: { 'data-dm-act': 'pages-retry' } }] });
   } else {
-    const search = '<input type="search" class="dmp-search" id="dm-browse-filter" placeholder="Search pages…" aria-label="Search pages" value="' + esc(m.filter || '') + '">';
-    const type = segmented({ id: 'dm-type', label: 'Which pages', items: pro ? PRO_TYPE_CHOICES : SIMPLE_TYPE_CHOICES, active: m.type || 'all' });
-    const lens = pro ? segmented({ id: 'dm-lens', label: 'Which documents', items: LENS_CHOICES, active: m.lens || 'wiki' }) : '';
-    const toolbar = '<div class="dmp-toolbar">' + search + (m.lens === 'context' ? '' : type) + lens
-      + (pro && m.columnsMenuHtml ? '<span class="dmp-toolbar-end">' + m.columnsMenuHtml + '</span>' : '') + '</div>';
-    const trunc = m.truncated
-      ? notice({ tone: 'attention', title: 'This list is incomplete.', line: 'This domain has more pages than the list can return.' })
-      : '';
-    let list;
-    const rows = Array.isArray(m.rows) ? m.rows : [];
-    if (!rows.length) {
-      list = '<p class="dmp-wait">' + esc(m.emptyWords || 'No pages match that search.') + '</p>';
-    } else if (pro) {
-      const hidden = new Set(m.hiddenColumns || []);
-      const cols = PAGE_COLUMNS.filter((c) => c.fixed || !hidden.has(c.id));
-      list = table({ id: 'dm-pages', caption: 'Pages', columns: cols, rows, sortBy: m.sortBy || null, opens: true });
+    const kind = m.kind === 'files' && !pro ? 'all' : (m.kind || 'all');
+    const c = m.counts || {};
+    const search = '<label class="dmp-search-wrap">' + icon('search', { size: 15 })
+      + '<input type="search" class="dmp-search" id="dm-browse-filter" placeholder="Find a page…" aria-label="Find a page" value="' + esc(m.filter || '') + '"></label>';
+    const chips = KIND_CHOICES.map((k) => filterChip({ id: k.id, label: k.label, on: kind === k.id, count: Number.isInteger(c[k.id]) ? c[k.id] : undefined }))
+      .concat(pro ? [filterChip({ id: FILES_CHOICE.id, label: FILES_CHOICE.label, on: kind === 'files' })] : []).join('');
+    // Pro's lens, with the ⓘ that tells the wiki (knowledge) from the project files (memory, documents).
+    const lens = pro && kind !== 'files' ? segmented({ id: 'dm-lens', label: 'Which documents', items: LENS_CHOICES, active: m.lens || 'wiki' })
+      + infoTip({ id: 'dm-lens-info', key: 'domains.overview' }) : '';
+    const toolbar = '<div class="dmp-toolbar">' + search + '<span class="dmp-chips" role="group" aria-label="Which pages">' + chips + '</span>' + lens
+      + (pro && kind !== 'files' && m.columnsMenuHtml ? '<span class="dmp-toolbar-end">' + m.columnsMenuHtml + '</span>' : '') + '</div>';
+    if (kind === 'files') {
+      body = toolbar + filesList(m.files || {});
     } else {
-      list = '<div class="dmp-card dmp-list">' + rows.map((r) => row({ id: r.id, title: r.title, meta: r.meta, opens: true })).join('') + '</div>';
+      const trunc = m.truncated
+        ? notice({ tone: 'attention', title: 'This list is incomplete.', line: 'This domain has more pages than the list can return.' })
+        : '';
+      let list;
+      const rows = Array.isArray(m.rows) ? m.rows : [];
+      if (!rows.length) {
+        list = '<p class="dmp-empty">' + esc(m.emptyWords || 'No pages match that search.') + '</p>';
+      } else if (pro) {
+        const hidden = new Set(m.hiddenColumns || []);
+        const cols = PAGE_COLUMNS.filter((col) => col.fixed || !hidden.has(col.id));
+        list = table({ id: 'dm-pages', caption: 'Pages', columns: cols, rows, sortBy: m.sortBy || null, opens: true });
+      } else {
+        list = '<div class="dmp-card dmp-list" id="dm-pages-list">' + rows.map(pageRowHtml).join('') + '</div>';
+      }
+      const more = m.shownLine
+        ? '<p class="dmp-more">' + esc(m.shownLine)
+          + (m.more ? ' · <button type="button" class="dmp-link" id="dm-browse-more" data-dm-act="pages-more">Show more</button>' : '') + '</p>'
+        : '';
+      body = toolbar + trunc + list + more;
     }
-    const more = m.shownLine
-      ? '<p class="dmp-more">' + esc(m.shownLine)
-        + (m.more ? ' · <button type="button" class="dmp-link" id="dm-browse-more" data-dm-act="pages-more">Show ' + esc(m.more) + ' more</button>' : '') + '</p>'
-      : '';
     // Why the Pages count and the list differ: never Pro-only (data-never-pro).
-    const other = m.otherLine ? '<p class="dmp-more" data-never-pro>' + esc(m.otherLine) + '</p>' : '';
-    body = toolbar + trunc + list + more + other;
+    if (m.otherLine) body += '<p class="dmp-more" data-never-pro>' + esc(m.otherLine) + '</p>';
+    body = pagesPicture(m.picture) + body;
   }
-  return '<section class="dmp-panel"' + panelAttrs('pages', m.active, true) + '>' + head + '<div class="dmp-stack">' + body + '</div></section>';
+  return '<section class="dmp-panel"' + panelAttrs('pages', m.active, true) + '><div class="dmp-stack">' + body + '</div></section>';
+}
+
+/** The Domain files list (Pro's chip on Pages; was the Files tab):
+ *  f = { state, error, rows, sortBy, notes } */
+export function filesList(f) {
+  if (f.state === 'loading' || f.state === 'idle') return '<p class="dmp-empty" aria-busy="true">Reading the files…</p>';
+  if (f.state === 'error') return notice({ tone: 'error', title: 'Could not list this domain’s files.', line: f.error || '', actions: [{ label: 'Try again', attrs: { 'data-dm-act': 'files-retry' } }] });
+  if (!f.rows || !f.rows.length) return '<p class="dmp-empty">No other files in this domain.</p>';
+  return table({ id: 'dm-files', caption: 'Domain files', columns: FILE_COLUMNS, rows: f.rows, sortBy: f.sortBy || null, opens: true })
+    + (Array.isArray(f.notes) ? f.notes.map((n) => '<p class="dmp-more">' + esc(n) + '</p>').join('') : '');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// FILES (Pro)
-// ═══════════════════════════════════════════════════════════════════════════
-
-/** m = { state, error, rows, sortBy, notes: [string], active } */
-export function filesPanel(m) {
-  let body;
-  // 'idle' = not read yet and not shown: nothing is being read, so the panel
-  // is not marked busy (M1, v4.4.0 audit: a hidden idle panel kept aria-busy).
-  if (m.state === 'loading') body = '<p class="dmp-wait" aria-busy="true">Reading the files…</p>';
-  else if (m.state === 'idle') body = '<p class="dmp-wait">The files are listed when this tab is open.</p>';
-  else if (m.state === 'error') body = notice({ tone: 'error', title: 'Could not list this domain’s files.', line: m.error || '', actions: [{ label: 'Try again', attrs: { 'data-dm-act': 'files-retry' } }] });
-  else if (!m.rows || !m.rows.length) body = '<p class="dmp-wait">No other files in this domain.</p>';
-  else {
-    body = table({ id: 'dm-files', caption: 'Files', columns: FILE_COLUMNS, rows: m.rows, sortBy: m.sortBy || null, opens: true })
-      + (Array.isArray(m.notes) ? m.notes.map((n) => '<p class="dmp-more">' + esc(n) + '</p>').join('') : '');
-  }
-  return '<section class="dmp-panel"' + panelAttrs('files', m.active, true) + '>' + lede('files') + '<div class="dmp-stack">' + body + '</div></section>';
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// PROJECTS
+// PROJECTS (a DETAIL panel since "Your brain", B-3)
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
  * m = { state, error, rows: [{id,title,meta}], canWrite, readonly, truncatedLine,
  *       manageHtml (TRUSTED: the open project's manage strip — today's copy,
  *       rename and delete controls), manageFor, formHtml (TRUSTED: today's
- *       create/rename/delete card), outcomeHtml (TRUSTED), notes: [string], active }
+ *       create/rename/delete card), outcomeHtml (TRUSTED), notes: [string],
+ *       active, backTo (the tab label the back line returns to) }
  */
 export function projectsPanel(m) {
   const out = [];
   if (m.outcomeHtml) out.push(m.outcomeHtml);
-  if (m.state === 'loading') out.push('<p class="dmp-wait" aria-busy="true">Reading the projects…</p>');
+  if (m.state === 'loading') out.push('<p class="dmp-empty" aria-busy="true">Reading the projects…</p>');
   else if (m.state === 'error') out.push(notice({ tone: 'error', title: 'Could not read this domain’s projects.', line: m.error || '' }));
   else if (!m.rows || !m.rows.length) {
-    out.push('<p class="dmp-wait">No projects yet. A project is a thing you build inside this domain; agents keep their working notes per project.</p>');
+    out.push('<p class="dmp-empty">No projects yet. A project is a thing you build inside this domain; agents keep their working notes per project.</p>');
   } else {
     out.push('<div class="dmp-card dmp-list">' + m.rows.map((r) => row({
       id: r.id, title: r.title, meta: r.meta, opens: true, targetId: 'dm-prj-open-' + r.index,
@@ -257,5 +351,5 @@ export function projectsPanel(m) {
   }
   if (m.formHtml) out.push(m.formHtml);
   else if (m.canWrite) out.push('<div class="dmp-actions"><button type="button" class="btn btn-secondary" id="dm-proj-new-btn">New project</button></div>');
-  return '<section class="dmp-panel"' + panelAttrs('projects', m.active, true) + '>' + lede('projects') + '<div class="dmp-stack">' + out.join('') + '</div></section>';
+  return '<section class="dmp-panel"' + detailAttrs('projects', m.active) + '>' + backLine(m.backTo, 'projects') + lede('projects') + '<div class="dmp-stack">' + out.join('') + '</div></section>';
 }

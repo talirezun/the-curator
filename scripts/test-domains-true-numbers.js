@@ -395,8 +395,11 @@ section('7. F5 — the Dismissed group counts records');
   state.expandedGroups.add('dismissed');
   state.dismissedRecords = [{ type: 'a' }, { type: 'b' }, { type: 'c' }, { type: 'd' }];
   ok(/dm-group-pill">4</.test(fns.renderDismissedGroup(count(report))), '7.3 an open, loaded list counts itself');
-  ok(/key: 'left as is', value: report\.counts\.dismissed/.test(SRC),
-    '7.4 the scan monitor names its figure in the words on the row');
+  // RETIRED, by name: "7.4 the scan monitor names its figure in the words on the
+  // row" — the Scan details monitor is gone (Your brain › Health, B-7). Its rule
+  // now: the Left as is quiet row counts the RECORDS first, as the lane did (7.0).
+  ok(/Number\.isInteger\(report\.dismissedRecords\) \? report\.dismissedRecords : \(report\.counts\.dismissed \|\| 0\)/.test(lift('renderYourBrainHealth')),
+    '7.4 the Left as is row counts the records first, the old figure if the server sends none');
 
   // The route sends the record count.
   const { default: router } = await import(pathToFileURL(path.join(REPO, 'src/routes/health.js')).href);
@@ -460,10 +463,14 @@ section('10. F8 — the PAGES figure when OTHER files exist (phase 3: the Domain
   // promise is kept by the new page's model: the Pro tile and the Pages tab
   // (both modes) say that OTHER files are not in the list.
   const DM = await import('../src/public/next/views/domain/model.js');
-  const tiles = DM.domainTiles({ pages: 412, counts: { entities: 400, concepts: 5, summaries: 4, other: 3 }, sources: 4 });
-  ok(tiles[0].value === '412' && /3 not in the list/.test(tiles[0].sub), '10.1 PAGES 412 says 3 are not in the list', JSON.stringify(tiles[0]));
+  // "Your brain" (2026-12-02): Pro's tile strip left (P7-5); the header's
+  // state line says the TRUE count (every .md), and the Pages tab says why
+  // the list holds fewer. Retired by name: "10.1 PAGES 412 says 3 are not in
+  // the list" (the tile) → 10.1 below.
+  const line = DM.domainStateLine({ pages: 412, sources: 4 });
+  ok(/^412 pages from 4 sources/.test(line), '10.1 the state line says 412 pages (every page file, OTHER included)', line);
   ok(/^3 other files in this domain are not in this list/.test(DM.otherFilesLine(3)), '10.2 the Pages tab says it under the list', DM.otherFilesLine(3));
-  ok(DM.otherFilesLine(0) === null && DM.domainTiles({ pages: 409, counts: { other: 0 } })[0].sub === 'in this domain', '10.3 CONTROL — no OTHER, nothing extra is said');
+  ok(DM.otherFilesLine(0) === null, '10.3 CONTROL — no OTHER, nothing extra is said');
   ok(/otherLine: otherFilesLine\(otherCountNow\(\)\)/.test(SRC), '10.4 the view passes the domain\'s own OTHER count to the Pages tab');
 }
 

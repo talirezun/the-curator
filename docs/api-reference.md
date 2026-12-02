@@ -1652,7 +1652,7 @@ Reads are allowed on read-only Shared Brain mirror domains, matching `/page` —
 
 | Parameter | Description |
 |-----------|-------------|
-| `include` | Comma-separated. Two values are recognised: `memory` (v3.50.0), which since v3.64.0 also carries the projects' **foundations** in the same inventory, and `stats` (v4.4.0, below). Anything else is ignored. |
+| `include` | Comma-separated. Three values are recognised: `memory` (v3.50.0), which since v3.64.0 also carries the projects' **foundations** in the same inventory, `stats` (v4.4.0, below) and `activity` ("Your brain", below). Anything else is ignored. |
 
 **`include=stats` (v4.4.0).** The Domain page's Pro **Pages** table asks for it. Each entry gains four
 fields: `bytes` (the file's size), `changedAt` (its modification time, ISO 8601), `linksIn` (how many
@@ -1661,6 +1661,24 @@ pages it links to). They come from the reader's own cached link index (`wikiPage
 `src/brain/wiki-read.js`), so `linksIn` equals the number of backlinks `GET /:domain/page` reports
 for the same page minus itself. Opt-in because it reads every page once; without it the entry keeps
 exactly its four shipped fields.
+
+*"Your brain" (2026-12-02)* adds two more, from the same cached index: `sourcesIn` (how many of the
+pages that link to it are **summaries** — one summary per source, so the Pages row's *"from N
+sources"*) and, on a summary only, `source` — its declared original file, the `source:` frontmatter
+as display text (control characters become spaces, at most 200 characters; absent when none is
+declared). It is LLM-authored and hand-editable, so it is never a link and never fetched; the
+reader's RAW bar resolves the file itself (`GET /:domain/source`). The domain page now asks for
+`include=memory,stats,activity` in its ONE list read, in both modes — the Pages rows and picture use
+these figures in Simple too, and Pro's table no longer makes a second full read.
+
+**`include=activity` ("Your brain", 2026-12-02).** The Pages picture's *Sources added · 12 weeks*.
+The response gains `activity: { since, days, ingestDays: [{ date, n }] }`: the number of
+`## [YYYY-MM-DD] ingest | …` headings in the domain's `wiki/log.md` per local calendar day over the
+last `days` (84) days, oldest first; a day with none is absent; `since` is the first day counted.
+One ingest writes exactly one such heading (`src/brain/ingest.js`), so it counts sources added;
+compile, repair and Shared Brain pull entries are not counted. No `log.md` → an empty list. Read-only,
+cached on the log's own mtime + size (`ingestActivity` in `src/brain/wiki-read.js`); pinned by
+`scripts/test-your-brain-domain.js` §8.
 
 **Success response** `200 OK`
 

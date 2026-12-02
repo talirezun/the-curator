@@ -532,9 +532,25 @@ async function buildLinkIndex(wikiDir) {
       links.push(m[1].trim());
     }
 
-    entries.push({ relPath, folder, slug, title, links, readable: folder !== null, bytes: s.size, mtimeMs: s.mtimeMs });
+    // "Your brain" Pages (2026-12-02, B-2): a summary's ORIGINAL file, as its
+    // `source:` frontmatter declares it — the name the Pages list shows on a
+    // Source row. Text only: it is LLM-authored and hand-editable, so it is
+    // narrowed here (no control characters, ≤ 200 chars) and every renderer
+    // escapes it; it is never a link and never fetched (the reader's RAW bar
+    // resolves the file through raw-store.js).
+    const declaredSource = folder === 'summaries' ? narrowDeclaredSource(frontmatter.source) : null;
+    entries.push({ relPath, folder, slug, title, links, readable: folder !== null, bytes: s.size, mtimeMs: s.mtimeMs, declaredSource });
   }
   return { signature: { count, sumMtimeMs, sumSizeBytes }, entries };
+}
+
+/** A declared `source:` as display text, or null (see buildLinkIndex). */
+function narrowDeclaredSource(v) {
+  if (typeof v !== 'string') return null;
+  // eslint-disable-next-line no-control-regex
+  const t = v.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  return t.length > 200 ? t.slice(0, 199) + '\u2026' : t;
 }
 
 async function getOrBuildIndex(domain, wikiDir) {
@@ -567,7 +583,12 @@ export function __clearWikiReadCache(domain) {
  * linksIn   distinct OTHER pages with a link that resolves to this page, by
  *           linkPointsToPage()'s rule (the reader's backlinks rule).
  *
- * Returns Map(relPath → {bytes, changedAt, linksIn, linksOut}).
+ * sourcesIn (2026-12-02, "Your brain" Pages) how many of those linking pages
+ *           are SUMMARIES — one summary per source read, so "from N sources".
+ * source    a summary's declared original file (its `source:` frontmatter),
+ *           display text only; absent on every other page.
+ *
+ * Returns Map(relPath → {bytes, changedAt, linksIn, linksOut, sourcesIn, source?}).
  */
 export async function wikiPageStats(domain) {
   const wikiDir = wikiPath(domain);
@@ -596,13 +617,23 @@ export async function wikiPageStats(domain) {
     const key = (e.folder || '') + '/' + e.slug;
     const srcs = e.folder ? inbound.get(key) : null;
     let linksIn = 0;
-    if (srcs) for (const s of srcs) if (s !== e.relPath) linksIn += 1;
-    out.set(e.relPath, {
+    let sourcesIn = 0;
+    if (srcs) {
+      for (const s of srcs) {
+        if (s === e.relPath) continue;
+        linksIn += 1;
+        if (s.startsWith('summaries/')) sourcesIn += 1;
+      }
+    }
+    const row = {
       bytes: typeof e.bytes === 'number' ? e.bytes : null,
       changedAt: Number.isFinite(e.mtimeMs) ? new Date(e.mtimeMs).toISOString() : null,
       linksIn,
       linksOut: new Set(e.links).size,
-    });
+      sourcesIn,
+    };
+    if (e.declaredSource) row.source = e.declaredSource;
+    out.set(e.relPath, row);
   }
   return out;
 }
@@ -959,4 +990,62 @@ export async function listWikiInventory(domain) {
     total,
     truncated,
   };
+}
+
+// ── Sources added, by day ("Your brain" Pages, 2026-12-02, B-2) ─────────────
+//
+// The Pages picture's "Sources added · 12 weeks" bars. The ONE honest record of
+// when a source was added is wiki/log.md: every ingest appends exactly one
+// `## [YYYY-MM-DD] ingest | <title>` heading (src/brain/ingest.js), dated by
+// the LOCAL calendar day the write finished. Compile, repair and Shared Brain
+// pull entries are not sources and are not counted. A log edited by hand
+// counts what it says. Read-only; cached on the log's own mtime + size so a
+// repeat read of an unchanged log costs one stat.
+const INGEST_DAY_RE = /^## \[(\d{4}-\d{2}-\d{2})\][ \t]*ingest\b/gm;
+const activityCache = new Map(); // logPath → { sig, byDay: Map(date → n) }
+
+/** Count `## [date] ingest` headings per date in a log's text (pure). */
+export function countIngestDays(content) {
+  const byDay = new Map();
+  INGEST_DAY_RE.lastIndex = 0;
+  let m;
+  while ((m = INGEST_DAY_RE.exec(String(content || ''))) !== null) {
+    byDay.set(m[1], (byDay.get(m[1]) || 0) + 1);
+  }
+  return byDay;
+}
+
+/**
+ * The ingests (= sources added) per local calendar day over the last `days`
+ * days, oldest first: { since: 'YYYY-MM-DD', ingestDays: [{ date, n }] }.
+ * A day with none is absent. No log.md → an empty list (nothing was added
+ * through The Curator), never an error.
+ */
+export async function ingestActivity(domain, opts = {}) {
+  const days = Number.isInteger(opts.days) && opts.days > 0 && opts.days <= 400 ? opts.days : 84;
+  const now = Number.isFinite(opts.now) ? opts.now : Date.now();
+  const d = new Date(now);
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (days - 1));
+  const pad = (n) => String(n).padStart(2, '0');
+  const since = start.getFullYear() + '-' + pad(start.getMonth() + 1) + '-' + pad(start.getDate());
+  const logPath = path.join(wikiPath(domain), 'log.md');
+  let byDay = new Map();
+  try {
+    const st = await stat(logPath, { bigint: true });
+    const sig = `${st.mtimeNs}:${st.size}`;
+    const hit = activityCache.get(logPath);
+    if (hit && hit.sig === sig) byDay = hit.byDay;
+    else {
+      byDay = countIngestDays(await readFile(logPath, 'utf8'));
+      if (activityCache.size >= 512) activityCache.clear();
+      activityCache.set(logPath, { sig, byDay });
+    }
+  } catch {
+    byDay = new Map();
+  }
+  const ingestDays = [...byDay.entries()]
+    .filter(([date]) => date >= since)
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([date, n]) => ({ date, n }));
+  return { since, days, ingestDays };
 }

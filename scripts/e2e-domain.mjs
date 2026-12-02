@@ -9,8 +9,11 @@
  * is possible, and the stub's refusal log is asserted empty. Then, the way a
  * person does it:
  *
- *   · Simple: Add · Pages · Health (+ Projects, the demo domain has two), the
- *     one status sentence, no numbered section, the quiet "More in Pro" line;
+ *   · "Your brain" (2026-12-02): Add · Pages · Health in BOTH modes, Pages
+ *     first; the state line with its health mark, Goes to (read by 2
+ *     projects), Ask ‹domain› secondary; the Pages picture and kind chips;
+ *     Domain files (Pro's chip, was the Files tab); the Projects detail panel
+ *     from "···" with its back line; no figure strip; the quiet line;
  *     the Add tab's run line with its cost before a file, and a picked tiny .md
  *     file's own estimate (the UI path up to the cost — no real ingest: a
  *     real ingest needs a full model stub, see the report);
@@ -23,9 +26,8 @@
  *     Pages: search, a row opens the reader, Esc puts focus back on the row;
  *   · Health: a FREE repair (no model) — the outcome on the row, focus never on body;
  *   · "···" › Rename… and Delete…: today's confirm cards, Cancel changes nothing;
- *   · tab memory across a reload; Pro on: six tabs, the figure strip, the Pages
- *     table with real links and sizes, Files, Projects; a remembered Files tab
- *     falls back to Add with Pro off and comes back with Pro on;
+ *   · tab memory across a reload; Pro on: the same three tabs, the Pages
+ *     table with real links and sizes, Domain files, the Projects panel;
  *   · a background paint never closes the open "···" menu;
  *   · 375 px: no sideways scroll in either mode, the tab strip scrolls, the
  *     table stacks; both themes.
@@ -148,16 +150,23 @@ try {
   };
 
   await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]') && !!document.querySelector('.kit-op-status'), null, 40000);
-  await until('the health count', () => /things? to look at|Nothing to look at/.test(document.querySelector('.kit-op-status').textContent), null, 30000);
+  await until('the health mark', () => /choices? waits?|Healthy|Health not checked yet/.test(document.querySelector('.kit-op-status').textContent), null, 30000);
   await delay(600);
 
   // ── 1. Simple ─────────────────────────────────────────────────────────────
   step('opens in Simple (Pro off)', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
   const sTabs = await tabsDrawn();
-  step('Simple draws Add · Pages · Health, plus Projects because this domain has two', JSON.stringify(sTabs) === '["add","pages","health","projects"]', sTabs);
-  step('an install with no remembered tab lands on Add', JSON.stringify(await shown()) === '["add"]', await shown());
+  step('Simple draws Add · Pages · Health (B-1; Projects and Shared Brain are not tabs)', JSON.stringify(sTabs) === '["add","pages","health"]', sTabs);
+  step('an install with no remembered tab lands on Pages (the domain has pages)', JSON.stringify(await shown()) === '["pages"]', await shown());
   const status = await page.evaluate(() => document.querySelector('.kit-op-status').textContent);
-  step('ONE status sentence from real state', /^23 pages from 4 sources\. Last added .+\. \d+ things? to look at\.$/.test(status), status);
+  step('ONE state line from real state, with its health mark', /^23 pages from 4 sources · last added .+(choices? waits?|Healthy|Health not checked yet)/.test(status), status);
+  step('Goes to: read by 2 projects (the demo domain has two)', await page.evaluate(() => /read by 2 projects/.test((document.querySelector('.dmp-goes') || {}).textContent || '')));
+  step('Ask ‹domain› is a secondary header button; the header holds no primary', await page.evaluate(() => {
+    const a = document.getElementById('dm-ask-btn');
+    return !!a && a.getAttribute('data-kit-btn') === 'secondary' && /^Ask /.test(a.textContent.trim()) && !document.querySelector('.dmp-head .btn-primary');
+  }));
+  step('the Pages picture: What it holds and Sources added', await page.evaluate(() => !!document.querySelector('[data-dm-panel="pages"] [data-viz="stack"]') && !!document.querySelector('[data-dm-panel="pages"] [data-viz="bars"]')));
+  await tab('add');
   step('no numbered section, no overview tiles, no PRO label', await page.evaluate(() => !document.querySelector('.cur-section-num, .dm-section-num, .cur-ov, [data-pro-mark], [data-detail="pro"]')
     && !/[①②③④⑤]/.test(document.querySelector('#view-root').textContent)));
   step('one quiet "More in Pro" line', await page.evaluate(() => document.querySelectorAll('.dmp-quiet:not([hidden])').length === 1));
@@ -269,12 +278,14 @@ try {
   step('← back to Pages', (await active()).tab === 'pages');
 
   // ── 3. Pages ──────────────────────────────────────────────────────────────
-  step('Pages: rows by title, each opening the reader', await page.evaluate(() => {
-    const t = [...document.querySelectorAll('[data-dm-panel="pages"] .kit-row-title')].map((x) => x.textContent);
-    return t.length === 23 && t[0] === 'Ada Lovelace';
+  step('Pages: one row per page, each with its kind tag, each opening the reader', await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('[data-dm-panel="pages"] .kit-row[data-kit-row^="page:"]')];
+    return rows.length === 23 && rows.every((r) => !!r.querySelector('.kit-tag'));
   }));
-  step('Pages: the type control says All · People & things · Ideas · Sources', await page.evaluate(() =>
-    [...document.querySelectorAll('[data-kit-segmented="dm-type"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'All · People & things · Ideas · Sources'));
+  step('Pages: the chips say All · People & things · Ideas · Sources, with counts', await page.evaluate(() =>
+    [...document.querySelectorAll('[data-dm-panel="pages"] [data-kit-filter]')].map((b) => b.getAttribute('data-kit-filter')).join() === 'all,entities,concepts,summaries'));
+  step('a Source row shows its original file (B-2)', await page.evaluate(() =>
+    [...document.querySelectorAll('[data-dm-panel="pages"] .kit-row[data-kit-row^="page:summaries/"]')].some((r) => !!r.querySelector('.kit-tag-mono'))));
   await page.evaluate(() => { const i = document.getElementById('dm-browse-filter'); i.focus(); i.value = 'turing'; i.dispatchEvent(new Event('input', { bubbles: true })); });
   await delay(400);
   step('search filters as you type and keeps the caret in the field', await page.evaluate(() => document.activeElement && document.activeElement.id === 'dm-browse-filter'
@@ -372,8 +383,8 @@ try {
   // ── 9. Pro ────────────────────────────────────────────────────────────────
   await setPro(true);
   const pTabs = await tabsDrawn();
-  step('Pro draws six tabs: Add · Pages · Health · Projects · Shared Brain · Files', JSON.stringify(pTabs) === '["add","pages","health","projects","shared","files"]', pTabs);
-  step('Pro: the figure strip under the sentence', await page.evaluate(() => document.querySelectorAll('.dmp-head .cur-ov-card, .dmp-head [class*="cur-ov"]').length > 0));
+  step('Pro draws the same three tabs: Add · Pages · Health', JSON.stringify(pTabs) === '["add","pages","health"]', pTabs);
+  step('Pro: no figure strip above the tabs (P7-5)', await page.evaluate(() => !document.querySelector('.dmp-head [class*="cur-ov"]')));
   await tab('pages');
   await until('the page figures', () => [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Size"]')].some((td) => /bytes|KB/.test(td.textContent)), null, 20000);
   step('Pro Pages: a sortable table with Links in, Links out, Size and Changed read from disk', await page.evaluate(() => {
@@ -408,9 +419,9 @@ try {
   await delay(400);
   step('Project files lists the briefs and notes in the same table', await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Type"]')].some((t) => /brief|handoff/.test(t.textContent))));
   await click('[data-kit-segmented="dm-lens"] [data-kit-seg="wiki"]');
-  await tab('files');
+  await click('[data-dm-panel="pages"] [data-kit-filter="files"]');
   await until('the files', () => !!document.querySelector('[data-kit-table="dm-files"]'), null, 15000);
-  step('Files lists the schema, index, log and the original source', await page.evaluate(() => {
+  step('Pages › Domain files lists the schema, index, log and the original source', await page.evaluate(() => {
     const t = document.querySelector('[data-kit-table="dm-files"]').textContent;
     return /CLAUDE\.md/.test(t) && /wiki\/index\.md/.test(t) && /wiki\/log\.md/.test(t) && /raw\/on-early-machines\.md/.test(t);
   }));
@@ -420,36 +431,39 @@ try {
   await key('Escape', 'Escape', 27);
   await delay(400);
   await shot('pro-files-dark');
-  await tab('projects');
+  await click('[data-dm-panel="pages"] [data-kit-filter="all"]');
+  await click('#dm-more');
+  await until('the menu', () => !!document.querySelector('[role="option"][data-lb-value="projects"]'), null, 5000);
+  await page.evaluate(() => document.querySelector('[role="option"][data-lb-value="projects"]').click());
+  await until('the Projects panel', () => { const p = document.querySelector('[data-dm-detail="projects"]'); return p && !p.hidden; }, null, 8000);
   await shot('pro-projects-dark');
-  step('Projects: one kit row per project, opening in Projects', await page.evaluate(() => document.querySelectorAll('[data-dm-panel="projects"] [data-kit-row-open^="project:"]').length === 2));
+  step('"···" › Projects…: the panel, one kit row per project, opening in Projects', await page.evaluate(() => document.querySelectorAll('[data-dm-panel="projects"] [data-kit-row-open^="project:"]').length === 2
+    && [...document.querySelectorAll('[data-dm-panel]')].filter((p) => !p.hidden && /^(add|pages|health)$/.test(p.getAttribute('data-dm-panel'))).length === 0));
+  step('…with focus on its "‹ Back to" line', await page.evaluate(() => (document.activeElement || {}).getAttribute && document.activeElement.getAttribute('data-dm-act') === 'detail-back'));
+  await click('[data-dm-backline="projects"] [data-dm-act="detail-back"]');
+  await delay(300);
+  step('the back line returns to the tab, focus on it', JSON.stringify(await shown()) === '["pages"]' && (await active()).tab === 'pages');
   await setTheme('light');
   await tab('pages');
   await shot('pro-pages-light');
   await setTheme('dark');
 
-  // ── 10. the Pro fallback ─────────────────────────────────────────────────
-  await tab('files');
-  await setPro(false);
-  step('a remembered Files tab falls back to Add with Pro off', JSON.stringify(await shown()) === '["add"]', await shown());
-  await setPro(true);
-  step('...and Files is the tab again with Pro on', JSON.stringify(await shown()) === '["files"]', await shown());
-  // M1 (v4.4.0 audit): a cold boot with Files remembered reads the list with
-  // no press — the table lands, and no idle hidden panel stays aria-busy.
-  const filesLanded = await until('the files table after a cold boot', () => !!document.querySelector('[data-dm-panel="files"]:not([hidden]) [data-kit-table="dm-files"]'), null, 15000).catch(() => false);
-  step('a cold boot on a remembered Files tab lists the files (no press)', !!filesLanded,
-    await page.evaluate(() => (document.querySelector('[data-dm-panel="files"]') || {}).innerText));
-  // …and the live Pro switch, off then on, with Files remembered.
+  // ── 10. Domain files is Pro's (B-2) ─────────────────────────────────────
+  // (Retired by name, "Your brain": "a remembered Files tab falls back to Add
+  // with Pro off", "...and Files is the tab again with Pro on", "a cold boot on
+  // a remembered Files tab lists the files", "turning Pro on with Files
+  // remembered lists the files" and "the hidden, unread Files panel is not
+  // marked busy" — there is no Files tab; the chip's loading is pinned
+  // offline, scripts/test-domain-behaviour.js §C.)
+  await tab('pages');
+  await click('[data-dm-panel="pages"] [data-kit-filter="files"]');
+  await until('the files', () => !!document.querySelector('[data-kit-table="dm-files"]'), null, 15000);
   await page.evaluate(() => document.querySelector('[data-pro-switch]').click());
   await until('Simple', () => document.documentElement.getAttribute('data-pro') === 'off', null, 8000);
-  await page.evaluate(() => document.querySelector('[data-pro-switch]').click());
-  await until('Pro', () => document.documentElement.getAttribute('data-pro') === 'on', null, 8000);
-  const afterSwitch = await until('the files table after the Pro switch', () => !!document.querySelector('[data-dm-panel="files"]:not([hidden]) [data-kit-table="dm-files"]'), null, 15000).catch(() => false);
-  step('turning Pro on with Files remembered lists the files (no press)', !!afterSwitch,
-    await page.evaluate(() => (document.querySelector('[data-dm-panel="files"]') || {}).innerText));
+  await delay(500);
+  step('with Pro off there is no Domain files chip and the list is All', await page.evaluate(() => !document.querySelector('[data-kit-filter="files"]')
+    && !!document.querySelector('[data-kit-filter="all"][aria-pressed="true"]') && !document.querySelector('[data-kit-table="dm-files"]')));
   await setPro(false);
-  step('Simple after a reload: the hidden, unread Files panel is not marked busy',
-    await page.evaluate(() => { const p = document.querySelector('[data-dm-panel="files"]'); return !!p && p.hidden && !p.querySelector('[aria-busy="true"]'); }));
 
   // ── 11. 375 px ────────────────────────────────────────────────────────────
   await page.setViewport(375, 812, 2);

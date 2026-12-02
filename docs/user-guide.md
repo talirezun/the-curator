@@ -2939,13 +2939,32 @@ appear, or a fifth channel, without changing what the four already documented he
 
 ### The domain page, top to bottom
 
-*Rebuilt in v4.4.0.* Open **Domains** and pick a domain. Its page has the same anatomy as a
-project: the kicker **Domain**, the name, **one status sentence** (*"23 pages from 4 sources. Last
-added 2 weeks ago. 9 things to look at."*), **Ask this domain** and a **···** menu — then a row of
-**tabs**: **Add · Pages · Health** in Simple, plus **Projects** and **Shared Brain** when the domain
-has one; Pro draws all six, **Files** included, and adds an Overview strip of figures under the
-sentence. The five numbered sections (*1 Ingest … 5 Wiki health*) and the five-colour tile row are
-gone. Every tab, what it holds in each layout, and the menu are in [§10](#10-manage-your-domains).
+*Rebuilt as "Your brain" (2026-12-02; first rebuilt in v4.4.0).* Open **Domains** and pick a
+domain. Its page answers *what is in it, and is it healthy?* at a glance:
+
+```
+Your brain / Domains                                   [ Ask Early Computing ] [ ··· ]
+● Early Computing ⓘ
+312 pages from 53 sources · last added 2 days ago   ◆ 3 choices wait
+GOES TO  [ Lab Notes ◆ 23 pages to send › ]  [ read by 2 projects › ]
+ Add    Pages 312    Health ◆3
+```
+
+- **The state line** says the pages, the sources and when you last added one, then the health
+  mark: **◆ N choices wait** (amber — something waits for your decision), **✓ Healthy**, or
+  **○ Health not checked yet**. It is the same figure the Health tab carries.
+- **Goes to** says where this domain's knowledge goes: one link per **Shared Brain** it sends to
+  (with **◆ N pages to send** when there are pages waiting), then **read by N projects**. A
+  Shared Brain link opens that Shared Brain's panel on this page; *read by N projects* goes to
+  **Projects**. A read-only mirror says **Comes from** its Shared Brain instead. No Shared Brain
+  and no project: no line.
+- **Three tabs: Add · Pages · Health**, the same in Simple and Pro. **Pages opens first**; an
+  empty domain opens on **Add**; the tab you last chose wins when you come back. A mirror has no
+  Add. **Files** is now part of Pages (see [§10](#pages)).
+- **Ask ‹domain›** opens Chat scoped to this domain; **···** holds Rename, **Projects…**, **New
+  project…**, **Shared Brain…**, Join / Start a Shared Brain, and Delete.
+
+Every tab, what it holds in each layout, and the menu are in [§10](#10-manage-your-domains).
 
 Three things did not change: **Add** is the full Ingest panel; **Wiki health** keeps its name,
 lanes and undo, because it scans the wiki and nothing else; and **every page still opens in the
@@ -3028,12 +3047,12 @@ page](#10-manage-your-domains) (v4.4.0), [Chat](#9-chat-with-your-brain) (v4.5.0
 
 | On a domain's page | Simple | Pro |
 |---|---|---|
-| **Header** | Name and one status sentence | + six tiles: Pages · Entities · Concepts · Summaries · Sources · Size |
-| **Sidebar** | Each domain's dot, name, pages and age | + its last write and its health mark |
-| **Tabs** | Add · Pages · Health (+ Projects / Shared Brain when the domain has one) | All six, Files included |
+| **Header** | Dot, name, the state line with its health mark, Goes to, Ask ‹domain›, ··· | — (the same; the six-tile strip is gone) |
+| **Sidebar** | Each domain's dot, name, pages and age, and its health mark (◆ N or ✓); **Connect a chat app** at the foot | + its last write |
+| **Tabs** | Add · Pages · Health | — (the same three; Shared Brain and Projects open from Goes to and ···) |
 | **Add** | Each staged file's price, the total on the one **Add N to the wiki** button, Added recently (a row opens its report) | + tokens and AI calls per file, **Change** beside the model, the source file on each row |
-| **Pages** | Rows by title, search, four types | + a sortable table with links and size, Columns, the Wiki · Project files · All lens |
-| **Files** | — (one quiet line names it, with **Turn on Pro ›**) | The schema, index, log, originals and other notes, read-only |
+| **Pages** | What it holds and Sources added (the picture); search; All · People & things · Ideas · Sources; rows newest first with a kind tag, a Source's original file, one figure and an age | + the pages' size in the picture; a sortable table with links and size, Columns, the Wiki · Project files · All lens; the **Domain files** chip |
+| **Domain files** *(was the Files tab)* | — (a Source row shows its original; the reader opens it) | CLAUDE.md, index.md, log.md, the originals and other notes, read-only |
 
 | In Chat | Simple | Pro |
 |---|---|---|
@@ -4363,7 +4382,7 @@ heading, one row each:
 
 | | Simple | Pro |
 |---|---|---|
-| **A row** | The domain's identity dot, its name, *"23 pages · 2 weeks ago"* | + the last write on a second line (*"Ingested · Lumina Project Overview"*) and the health mark on the right |
+| **A row** | The domain's identity dot, its name, *"312 pages · 2 days ago"*, and its health mark on the right: **◆ N** (choices wait) or **✓** | + the last write on a third line (*"Ingested · Lumina Project Overview"*) |
 | **RO** badge | A read-only Shared Brain mirror | The same |
 
 The marks a row can carry answer different questions:
@@ -4372,15 +4391,17 @@ The marks a row can carry answer different questions:
 |---|---|
 | The **coloured dot on the left** | Which domain is this? (identity — each domain keeps its colour) |
 | The **freshness dot and age** | How current is it? |
-| A small **filled dot on the right** *(Pro)* | It has open health issues (the row's screen-reader name gives the count and how long ago it was checked) |
-| A small **hollow ring on the right** *(Pro)* | Its health has **not been checked yet** on this computer, or was checked **before the wiki last changed** — open the domain and its scan runs |
-| **No mark on the right** *(Pro)* | Checked, and no open health issues |
+| The **health mark on the right** | Does anything wait for my decision? — drawn by Wiki health ([§17](#17-wiki-health)): **◆ N** when choices wait, **✓** when none do; a domain not checked yet on this computer, or checked before the wiki last changed, is never shown as healthy |
 
-**No mark never means "not checked"** in Pro: a domain without a scan result wears the hollow ring.
 The last scan of each domain is kept on this computer (never synced), so after a restart a domain
 you scanned yesterday still shows its result, and a result from **before the wiki last changed** is
-never shown as a current count. In Simple the same facts are in the domain page's status sentence
-(*"Health not checked yet."*, *"9 things to look at at the last check."*).
+never shown as a current count. The domain page's state line says the same in words (*"Health not
+checked yet"*, *"3 choices wait at the last check"*).
+
+*"Your brain" (2026-12-02):* the health mark is on every row in both layouts (it was Pro's), and
+the foot of the list holds **Connect a chat app** — the door to using this brain from the Claude
+app. Today it opens **Settings › Agents**, where the Claude app is set up; it shows no status,
+because whether the app is connected is only known once its settings file is read there.
 
 Above the list are **New domain** and **Use existing folder** — the second points the app at a
 `domains/` folder you already have rather than creating an empty one
@@ -4388,44 +4409,46 @@ Above the list are **New domain** and **Use existing folder** — the second poi
 
 ### What a domain's page shows you
 
-The top of the page is the same in both layouts:
+*"Your brain" (2026-12-02).* The top of the page is the same in both layouts:
 
-- the kicker **Domain** (on a mirror, **Domain · read-only mirror**), the domain's **name** and an
-  **ⓘ** that says what a domain is (**Esc** closes it);
-- **one status sentence**, from real state: *"23 pages from 4 sources. Last added 2 weeks ago. 9
-  things to look at."* A domain Health has not checked yet says *"Health not checked yet."*; a
-  count from a check made before the wiki last changed ends *"… at the last check."*; a mirror says
-  it is a read-only Shared Brain mirror, and what Health found there, as any domain (its fixes
-  belong in your own contributing domain);
-- **Ask this domain**, which opens Chat already scoped here;
-- **···**, a menu with **Rename…** and **Delete…** (their confirmations are
-  [below](#creating-renaming-deleting)). In Simple it also holds **New project…** while the domain
-  has no project and **Join a Shared Brain…** while it is in none — the two tasks whose tabs Simple
-  does not draw until they exist. Choosing one draws that tab and starts the task there.
+- the kicker **Your brain / Domains**, the domain's **identity dot**, its **name** and an **ⓘ**
+  that says what a domain is (on a mirror, what a mirror is; **Esc** closes it);
+- **one state line**, from real state, every figure with its unit: *"312 pages from 53 sources ·
+  last added 2 days ago"*. A mirror says *"a read-only copy of a Shared Brain"* and never *last
+  added*. Beside it, the **health mark** — the same figure the Health tab carries:
 
-**Pro adds an Overview strip** under the sentence: **Pages** (with the folder, *in
-domains/articles/*) · **Entities** · **Concepts** · **Summaries** · **Sources** (when the last one
-was added) · **Size** (*of the pages in the list* — the page files, not the whole folder). At a
-phone's width the six tiles sit two to a row.
+  | Mark | Means |
+  |---|---|
+  | **◆ 3 choices wait** (amber) | Health found things only you can decide |
+  | **✓ Healthy** | The last check found nothing waiting for you |
+  | **○ Health not checked yet** | No check on this computer yet — never shown as healthy |
 
-Then the **tabs**. Simple draws the ones every domain needs; Pro draws all six:
+  A figure from a check made before the wiki last changed ends *"… at the last check"*;
+- **Goes to** — where this domain's knowledge goes: a link per **Shared Brain** it sends to (with
+  *◆ N pages to send* when its own local count says pages wait — no state is shown when the app has
+  no count), then **read by N projects**. A Shared Brain link opens its panel on this page, with
+  **‹ Back to ‹tab›** at the top; *read by N projects* opens **Projects**. A mirror's line reads
+  **Comes from** its Shared Brain. Nothing to say: no line;
+- **Ask ‹domain›** (a secondary button), which opens Chat already scoped here;
+- **···**, a menu with **Rename…**, **Projects…** (this domain's project list, to create, rename or
+  delete one), **New project…**, **Shared Brain…** (this domain's Shared Brain panel), **Join a
+  Shared Brain…**, **Start a new Shared Brain…** and **Delete…** (their confirmations are
+  [below](#creating-renaming-deleting)). A mirror has no New project or Join / Start.
 
-| Tab | Simple | Pro |
-|---|---|---|
-| **Add** | Yes (not on a mirror: a mirror cannot be ingested into) | Yes |
-| **Pages**, with the page count | Yes | Yes |
-| **Health**, with the count of things to look at | Yes | Yes |
-| **Projects**, with the project count | When the domain has a project (or **··· › New project…** opened it) | Always |
-| **Shared Brain** | When the domain is in one (or **··· › Join a Shared Brain…** opened it) | Always |
-| **Files** | — | Always (read-only) |
+Then the **tabs**, the same three in Simple and Pro:
 
-The tab you last opened is remembered on this computer, across reloads. A remembered tab that only
-Pro draws falls back to the first tab while Pro is off, and comes back when Pro is on again. Under
-the tabs Simple keeps one quiet line — *"More in Pro: every page in a table with its links and
-size, the project files, and this domain's other files."* — with **Turn on Pro ›**.
+| Tab | What it answers |
+|---|---|
+| **Add** | How do I add to it? (not on a mirror: a mirror cannot be ingested into) |
+| **Pages**, with the page count | What is in it? |
+| **Health**, with **◆ N** when choices wait | What needs my decision? |
 
-Every tab opens with one sentence saying what it is for, and a **How this works** link that opens
-the longer explanation in place.
+**Pages opens first.** An **empty** domain opens on **Add**. The tab you last chose is remembered on
+this computer and wins when you come back. *Until "Your brain" the strip also held Projects, Shared
+Brain and (in Pro) Files; Files is now [part of Pages](#pages), and Shared Brain and Projects open
+from **Goes to** and **···** as panels on this page.* Under the panels Simple keeps one quiet line —
+*"More in Pro: every page in a table with its links and size, the project files, and this domain's
+own files."* — with **Turn on Pro ›**.
 
 ### Add
 
@@ -4481,21 +4504,55 @@ Before a file is staged, the line under the card says what a typical article run
 
 ### Pages
 
+*"Your brain" (2026-12-02): Files merged into Pages.* The tab opens with its **picture**, then the
+list:
+
+```
+WHAT IT HOLDS                                        │ SOURCES ADDED · 12 WEEKS
+███████████████▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░                     │ ▁ ▃▁  ▅▂ ▁  ▃▁▁▂
+People & things 141 pages · Ideas 118 pages ·        │ 33 sources in 12 weeks ·
+Sources 53 pages                                     │ newest 2 days ago
+```
+
+- **What it holds** — one bar in shades of the brain's violet (never the page-type colours), with
+  each kind's name and count.
+- **Sources added · 12 weeks** — one bar per week, read from the domain's `log.md` (one entry per
+  source you added; a compile or a repair is not counted), with *"33 sources in 12 weeks · newest
+  2 days ago"* under it. An older server that cannot say draws every week as *not known*, never 0.
+
 | | Simple | Pro |
 |---|---|---|
-| **Find** | A search box, and **All · People & things · Ideas · Sources** | The same search, **All · Entities · Concepts · Summaries**, and the lens below |
-| **The list** | One row per page, by title, each with its kind | A table: **Page · Type · Path · Links in · Links out · Size · Changed**. Press a column's head to sort; **Columns** hides or shows any column but Page, and stays open while you pick |
-| **What it lists** | Wiki pages | Wiki pages, the project files, or both (the lens) |
+| **Find** | A search box, and **All · People & things · Ideas · Sources**, each with its count | The same, plus **Domain files** and the lens below |
+| **The list** | One row per page, **newest first**: its title, a plain **kind** tag (*Person or thing*, *Idea*, *Source*), one figure (*from 4 sources*, *23 links in*, or for a Source *links to 9 pages*), and how long ago it changed. A **Source** row also shows its **original file** (*turing-1936.pdf*) | A table: **Page · Type · Path · Links in · Links out · Size · Changed**. Press a column's head to sort; **Columns** hides or shows any column but Page, and stays open while you pick |
+| **The picture** | What it holds, Sources added | + the pages' size (*2.4 MB of pages*) |
 
-**Every row opens the page in the reader on the right**, in both layouts. *Links in* counts the
-other pages that link to this one (a page's link to itself is not counted); *Links out* counts the
-distinct pages it links to.
+**Every row opens the page in the reader on the right**, in both layouts. A Source's reader shows
+its original file at the top (*RAW turing-1936.pdf*, with **Reveal in Finder**), or says it is not
+on this computer — originals are never synced. *Links in* counts the other pages that link to this
+one; *Links out* counts the distinct pages it links to; *from N sources* counts the Sources that
+link to it.
 
-On a large domain the first **150** matching rows are drawn, with *"Showing 150 of 3,410 · Show 150
-more"* under them; each press adds the next 150, and typing a search or changing the type starts
-again at 150. When the domain holds `.md` files outside the three page folders, a line under the
-list says so — *"3 other files in this domain are not in this list (they are not in the three page
-folders)."* — in both layouts, so the Pages count and the list never disagree without a reason.
+On a large domain the first **150** matching rows are drawn, with *"150 of 3,410 · Show more"* under
+them; each press adds the next 150, and typing a search or changing the kind starts again at 150.
+When the domain holds `.md` files outside the three page folders, a line under the list says so —
+*"3 other files in this domain are not in this list (they are not in the three page folders)."* — in
+both layouts, so the Pages count and the list never disagree without a reason.
+
+**Domain files** *(Pro; was the Files tab until "Your brain")* — everything in the domain that is
+not a wiki page, **read-only**:
+
+| Kind | What it is |
+|---|---|
+| **Domain schema** | `CLAUDE.md`, the instructions the AI follows when it ingests into this domain |
+| **Wiki file** | `wiki/index.md` and `wiki/log.md`, the two files the app keeps up to date |
+| **Original source** | Each file in `raw/` — the original of something you ingested |
+| **Other note** | Any other `.md` under `wiki/` that is not one of the listed pages |
+
+Columns: **File · Kind · Size · Changed**, sortable. A row opens the file in the reader, read-only: a
+PDF shows its text, a binary file is refused rather than shown, and a long file is cut at 200 KB
+with the reader saying so. Under the table: *"Original sources stay on the computer that added them;
+they are not synced."* In Simple, a Source row's original is the way to an original; the schema,
+index and log are Pro's (and in the domain's folder, plain markdown).
 
 ### The Pages tab — Wiki · Project files · All
 
@@ -4507,8 +4564,7 @@ folders)."* — in both layouts, so the Pages count and the list never disagree 
 | **Project files** | What the domain holds *about the work*: each project's standing brief, each work-stream's latest handoff, and its canonical documents |
 | **All** | Both, in one table |
 
-The tab's opening sentence follows the lens (*"The briefs, handoffs and documents agents keep for
-this domain's projects."* under Project files). The lens is remembered for the whole install.
+The ⓘ beside the lens says what each kind is. The lens is remembered for the whole install.
 *Until v4.4.0 the lens read **Wiki · Context · All** and a **Memory** filter sat beside the type
 filters; both are named plainly now, and both are Pro's.* A wiki page and a handoff are different
 kinds of thing — one accumulates, one supersedes — which is why they are not one list by default.
@@ -4524,7 +4580,9 @@ shown under the tab strip, above the panel, so no tab can hide one.
 
 ### Shared Brain
 
-*(Rebuilt on the shared kit in v4.7.0.)* The brains this domain contributes to: the brain's name,
+*(A panel on the domain's page since "Your brain", 2026-12-02 — open it from a **Goes to** link or
+**··· › Shared Brain…**; **‹ Back to ‹tab›** at its top returns to the tab. Until Team's brain has
+its own place, this is where it lives. Rebuilt on the shared kit in v4.7.0.)* The brains this domain contributes to: the brain's name,
 your role, *N to send*, the repository and one sentence about where things stand; on a new brain a
 **Next steps** checklist (Send · Invite · Run a synthesis · Get updates, ✓ as each is done); then one
 row per task — **What leaves this computer**, **Send your contributions** (with a typical price
@@ -4542,24 +4600,6 @@ the page with this domain ticked, and turn Shared Brain on in the same press whe
 domain already in a brain, Simple's quiet *Another group?* line offers the same two. See [§15b](#15b-shared-brain) and the
 [Shared Brain user guide](shared-brain-user-guide.md#the-domains-shared-brain-tab-v470).
 
-### Files
-
-*(Pro, new in v4.4.0.)* Everything in the domain that is not a wiki page, **read-only**:
-
-| Kind | What it is |
-|---|---|
-| **Domain schema** | `CLAUDE.md`, the instructions the AI follows when it ingests into this domain |
-| **Wiki file** | `wiki/index.md` and `wiki/log.md`, the two files the app keeps up to date |
-| **Original source** | Each file in `raw/` — the original of something you ingested |
-| **Other note** | Any other `.md` under `wiki/` that is not one of the listed pages (a stray root note, a nested file) |
-
-Columns: **File · Kind · Size · Changed**, sortable. A row opens the file in the reader, read-only:
-a PDF shows its text, a binary file is refused rather than shown, and a long file is cut at 200 KB
-with the reader saying so. Dot-files and links (symlinks) are never listed or followed. Under the
-table: *"Original sources stay on the computer that added them; they are not synced."* — so another
-computer's list of originals can be shorter. The list is read when the tab is shown and again after
-a write to the domain.
-
 ### Projects inside a domain
 
 *New in v3.48.0.* A domain is where **knowledge** lives. A **project** is a thing you build with
@@ -4567,13 +4607,15 @@ that knowledge, and a domain can hold as many as you like — so two builds can 
 without sharing one set of agent handoffs. The full model, and when to reach for which level, is
 in [§13b](#one-domain-one-project-or-one-more-work-stream).
 
-The **Projects** tab on a domain's page lists each project as one row: its name, whether its
+The **Projects** panel on a domain's page (*since "Your brain": open it from **··· › Projects…** or
+**··· › New project…**, with **‹ Back to ‹tab›** at its top; **read by N projects** in the header
+goes to **Projects** in the rail instead*) lists each project as one row: its name, whether its
 standing brief is written, and when it was last saved to. Press a row to open that project in
 **Projects** in the rail. Each row has one button, **Manage**, which opens that project's controls
 under it (press it again, **Close**, to put them away). A domain where nothing has been saved and
 no brief written yet lists **nothing** — there is no project to describe until one of those
-exists — and **New project** under the list creates one. *(Simple draws this tab once the domain
-has a project; until then **··· › New project…** draws it and opens the form.)* Six controls:
+exists — and **New project** under the list creates one. *(**··· › New project…** opens the panel
+and the form in one press.)* Six controls:
 
 | Control | What it does |
 |---|---|

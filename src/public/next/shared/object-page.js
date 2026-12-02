@@ -85,8 +85,11 @@ export function objectPage(o) {
                 (kicker ? '<span>' + escapeHtml(kicker) + '</span>' : '') +
               '</p>'
             : '') +
-          (info
-            ? '<div class="kit-op-title-row"><h1 class="kit-op-title">' + escapeHtml(title) + '</h1>' + info + '</div>'
+          // kit v2 ("Your brain", 2026-12-02): with a brain kicker the identity
+          // dot has no kicker line to sit in, so it leads the title row.
+          (info || (kickerHtml && dot)
+            ? '<div class="kit-op-title-row">' + (kickerHtml && dot ? '<span class="cur-sb-dot ' + dot + '" aria-hidden="true"></span>' : '') +
+              '<h1 class="kit-op-title">' + escapeHtml(title) + '</h1>' + info + '</div>'
             : '<h1 class="kit-op-title">' + escapeHtml(title) + '</h1>') +
         '</div>' +
         (acts ? '<div class="kit-op-acts">' + acts + '</div>' : '') +
