@@ -89,7 +89,7 @@ function page(o) {
   const html = objectPage({
     brain: 'team', kickerHtml: o.kickerHtml, title: o.title, titleInfo: o.info || '',
     statusSentence: o.sentence, statusMark: o.statusMark || '',
-    primaryAction: o.actions || '', body: o.body, after: o.after || '',
+    primaryAction: o.actions || '', body: '<div class="tb-body">' + o.body + '</div>', after: o.after || '',
   });
   const p = primaryCount(html);
   if (p > 1) onePrimaryBroken('team page: one primary per view (got ' + p + ')');
@@ -195,7 +195,7 @@ function listTable(rows, m) {
         '<span class="tb-name-text"><button type="button" class="tb-open" data-tb-act="open" data-tb-id="' + esc(r.id) + '" id="tb-open-' + esc(r.id) + '">' + esc(r.name) + '</button>' +
         '<span class="tb-name-meta"><span class="kit-tag">' + esc(r.roleWord) + '</span>' + (meta ? ' ' + esc(meta) : '') + '</span></span></th>' +
       '<td class="tb-td" data-label="From your domain">' + (r.from.length ? esc(r.from.join(', ')) : '<span class="tb-none">—</span>') + '</td>' +
-      '<td class="tb-td tb-td-send' + (r.send.kind === 'needs-you' ? ' kit-viz-need-cell' : '') + '" data-label="Your pages → group">' + sendCell + '</td>' +
+      '<td class="tb-td tb-td-send' + (r.send.kind === 'needs-you' ? ' is-need' : '') + '" data-label="Your pages → group">' + sendCell + '</td>' +
       '<td class="tb-td" data-label="Group → your copy">' + stateMark(r.pull.kind, r.pull.text) + '</td>' +
       '<td class="tb-td tb-td-act">' + action + '</td>' +
       '<td class="tb-td tb-td-chev"><button type="button" class="tb-chev-btn" data-tb-act="open" data-tb-id="' + esc(r.id) + '" aria-label="Open ' + esc(r.name) + '">' + CHEV + '</button></td></tr>' +

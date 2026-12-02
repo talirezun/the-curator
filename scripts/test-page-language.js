@@ -714,7 +714,7 @@ const GRID = {
   const fd = flowDiagram({ nodes: [{ id: 'd', col: 0, row: 0.5, title: 'Early Computing', brain: 'you' }, { id: 't', col: 1, row: 0, title: 'Lab Notes', brain: 'team' }, { id: 'p', col: 1, row: 1, title: 'exhibit-site', brain: 'agents', sub: 'reads it' }],
     edges: [{ from: 'd', to: 't', verb: 'feeds', waiting: 23, what: 'to send' }, { from: 'd', to: 'p', verb: 'is read by' }] });
   const ft = altText(fd);
-  ok(/Early Computing \(Your brain\)/.test(ft) && /Lab Notes \(Your team’s brain\)/.test(ft) && /exhibit-site \(Your agents’ brain\): reads it/.test(ft), 'flow: every node with its brain', ft);
+  ok(/Early Computing \(Your brain\)/.test(ft) && /Lab Notes \(Team’s brain\)/.test(ft) && /exhibit-site \(Agents’ brain\): reads it/.test(ft), 'flow: every node with its brain', ft);
   ok(/Early Computing feeds Lab Notes\. Needs you: 23 to send\./.test(ft) && /Early Computing is read by exhibit-site\./.test(ft), 'flow: every edge as a sentence; the waiting one says needs you and the count');
   throws(() => flowDiagram({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A', brain: 'brand' }] }), 'flow: an unknown brain THROWS');
   throws(() => flowDiagram({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A', icon: 'rocket' }] }), 'flow: an icon outside the set THROWS');
@@ -807,7 +807,7 @@ section('§9  THE FIVE BANDS, AND THE BRAINS AS DATA');
   const at = (needle) => html.indexOf(needle);
   const order = [at('kit-band-kicker'), at('kit-op-status'), at('kit-band-glance'), at('kit-band-needs'), at('kit-tabs-probe'), at('kit-content-probe'), at('kit-band-record'), at('kit-band-quiet')];
   ok(order.every((i, k) => i > 0 && (k === 0 || i > order[k - 1])), 'header → glance → needs you → tabs → content → record → quiet line, in that order', order.join(','));
-  ok(/data-brain="agents"/.test(html) && /Your agents’ brain/.test(text(html)) && /Projects/.test(text(html)), 'the page declares its brain once and the kicker names it');
+  ok(/data-brain="agents"/.test(html) && /Agents’ brain/.test(text(html)) && /Projects/.test(text(html)), 'the page declares its brain once and the kicker names it');
   ok(parse(html).querySelectorAll('h1').length === 1 && /data-tx-info="pi"/.test(html), 'one <h1>, the ⓘ after it');
   // glance
   throws(() => glanceBand({ visual: '<p>no visual</p>' }), 'glance: no visual THROWS');
@@ -856,7 +856,7 @@ section('§9  THE FIVE BANDS, AND THE BRAINS AS DATA');
   ok(JSON.stringify(BRAIN_IDS) === '["you","team","agents"]' && Object.isFrozen(BRAINS), 'three brains, frozen');
   const rail = parse(brainRail({ active: 'team' }));
   const words = [...rail.querySelectorAll('.kit-rail-word')].map((e) => e.textContent);
-  ok(JSON.stringify(words) === JSON.stringify(['Home', 'Your brain', 'Team’s brain', 'Agents’ brain', 'Sync', 'Settings']), 'the rail: Home · Your brain · Team’s brain · Agents’ brain · Sync · Settings', words.join(' · '));
+  ok(JSON.stringify(words) === JSON.stringify(['Home', 'Your brain', 'Team’s brain', 'Agents’ brain', 'Backup', 'Settings']), 'the rail: Home · Your brain · Team’s brain · Agents’ brain · Backup · Settings (B-25/B-26, 2026-12-02)', words.join(' · '));
   ok(rail.querySelector('[aria-current="page"]') && rail.querySelector('[aria-current="page"]').getAttribute('data-brain') === 'team', 'the active brain is aria-current');
   const renamed = [...parse(brainRail({ labels: { team: 'Shared' } })).querySelectorAll('.kit-rail-word')].map((e) => e.textContent);
   ok(renamed[2] === 'Shared', 'a rail label is DATA: an override renames it without code');

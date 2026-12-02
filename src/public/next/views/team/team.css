@@ -7,7 +7,7 @@
    the facts grid, the share bar. */
 
 .tb-page { min-width: 0; }
-.tb-page .kit-op-body { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
+.tb-body { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
 .tb-brain { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
 
 /* The breadcrumb: "Shared Brains" is a button back to the list. */
@@ -48,7 +48,7 @@
 .tb-name-meta { color: var(--text-3); font: var(--type-body-sm); }
 .tb-open { background: none; border: 0; padding: 0; font: var(--type-body); font-weight: 600; color: var(--text); cursor: pointer; text-align: left; }
 .tb-open:hover { text-decoration: underline; }
-.tb-td-send.kit-viz-need-cell { background: var(--status-attn-tint); }
+.tb-td-send.is-need { background: var(--status-attn-tint); }
 .tb-cell-sub { display: block; color: var(--text-3); font: var(--type-body-sm); margin-top: 3px; }
 .tb-td-act { text-align: right; white-space: nowrap; }
 .tb-tr-under .tb-td { border-top: 0; padding-top: 0; }

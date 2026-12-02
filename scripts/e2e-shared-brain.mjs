@@ -463,6 +463,79 @@ try {
   step('no provider or GitHub call left the machine (the stub refused nothing)', !/"blocked"/.test(stubA), stubA.split('\n').filter((l) => /blocked/.test(l)).slice(0, 3).join(' '));
   step('the push and the token check went to the STUB (model deltas, GitHub 401)', /"what":"delta"/.test(stubA) && /"kind":"github"/.test(stubA));
 
+  // ── 4b. TEAM'S BRAIN and HOME (2026-12-02, B-11…B-18, B-24) ─────────────
+  console.log("\n4b. Team's brain (the rail's place) and Home");
+  const primaries = () => page.evaluate(() => [...document.querySelectorAll('#view-root .btn-primary')].filter((b) => b.getClientRects().length).length);
+  const mainWords = () => page.evaluate(() => document.getElementById('view-root').innerText.replace(/\s+/g, ' '));
+  const IN_SYNC = /\bin[\s-]+sync\b/i;
+  await press('#rail [data-view="shared"]');
+  await until('the Shared Brains list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 20000);
+  await delay(600);
+  let tw = await mainWords();
+  step("Team's brain: the list's columns are the legend", /From your domain/i.test(tw) && /Your pages → group/i.test(tw) && /Group → your copy/i.test(tw), tw.slice(0, 300));
+  step("Team's brain: no sidebar (data-no-sidebar)", await page.evaluate(() => document.documentElement.hasAttribute('data-no-sidebar')));
+  step("Team's brain: at most ONE primary on the list", (await primaries()) <= 1, String(await primaries()));
+  step('never "In sync" on the list', !IN_SYNC.test(tw));
+  step('Start or join is a header button', /Start or join/.test(tw));
+  await press('#tb-start-join');
+  await until('the Start or join drawer', () => !!document.querySelector('#reader-root .tb-doors'), null, 5000);
+  const sj = await page.evaluate(() => document.getElementById('reader-root').innerText.replace(/\s+/g, ' '));
+  step('Start or join: two doors and the join steps', /Join/.test(sj) && /Start a new one/.test(sj) && /Paste the invite/.test(sj), sj.slice(0, 200));
+  await key('Escape', 'Escape', 27);
+  await delay(500);
+  step('Esc closes the drawer and focus returns to Start or join', (await active()).id === 'tb-start-join', JSON.stringify(await active()));
+  await press('#tb-open-' + SB_IDS.lab);
+  await until('the Lab Notes page', () => !!document.querySelector('.tb-page[data-tb-page="brain"] .tb-brain'), null, 10000);
+  await delay(800);
+  tw = await mainWords();
+  step('one Shared Brain page: the flow, Send and receive, Who wrote it, This connection', !!(await page.evaluate(() => document.querySelector('.tb-glance [data-viz="flow"]'))) && /Send and receive/i.test(tw) && /Who wrote it/i.test(tw) && /This connection/.test(tw), tw.slice(0, 400));
+  step('Get updates says when it last pulled, never "In sync"', /Pulled|Not pulled yet/.test(tw) && !IN_SYNC.test(tw));
+  step('the page has at most ONE primary', (await primaries()) <= 1, String(await primaries()));
+  step('Leave is not on the page (it is in This connection’s drawer)', !/\bLeave\b/.test(tw));
+  await press('#tb-conn-open');
+  await until('This connection’s drawer', () => /This connection/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
+  const cw = await page.evaluate(() => document.getElementById('reader-root').innerText.replace(/\s+/g, ' '));
+  step('This connection’s drawer holds what is shared and Leave Lab Notes…', /What is shared/i.test(cw) && /Leave Lab Notes…/.test(cw), cw.slice(0, 300));
+  await press('#reader-root [data-tb-act="leave"]');
+  await until('the leave question in the drawer', () => !!document.querySelector('#reader-root .tb-leave-ask'), null, 5000);
+  step('Leave asks first, in the drawer, and says what it removes', /only the connection is removed/.test(await page.evaluate(() => document.getElementById('reader-root').innerText)));
+  await press('#reader-root [data-tb-act="leave-cancel"]');
+  await delay(300);
+  await key('Escape', 'Escape', 27);
+  await delay(500);
+  step('closing the drawer returns focus to This connection’s ›', (await active()).id === 'tb-conn-open', JSON.stringify(await active()));
+  await press('#tb-crumb-list');
+  await until('back on the list', () => !!document.querySelector('.tb-page[data-tb-page="list"]'), null, 5000);
+  await press('#tb-open-' + SB_IDS.reading);
+  await until('the Reading Group page', () => !!document.getElementById('tb-invite'), null, 10000);
+  await press('#tb-invite');
+  await until('the invite drawer', () => /Copy the invite code|Copied/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 10000);
+  const iw = await page.evaluate(() => document.getElementById('reader-root').innerText.replace(/\s+/g, ' '));
+  step('Invite: three steps, Open GitHub, Copy the invite code, no admin token', /Add them on GitHub/.test(iw) && /Open GitHub/.test(iw) && /Copy the invite code/.test(iw) && !/sbat_/.test(iw), iw.slice(0, 300));
+  await key('Escape', 'Escape', 27);
+  await delay(400);
+  await page.setViewport(375, 800, 1);
+  await delay(600);
+  step("375 px: Team's brain has no sideways scroll", await noSideways());
+  await page.setViewport(1440, 1000, 1);
+  await press('#rail [data-view="home"]');
+  await until('Home', () => !!document.querySelector('.hm-page .hm-cards') && !document.querySelector('.hm-card[aria-busy]'), null, 20000);
+  await delay(600);
+  const hw = await mainWords();
+  const hm = await page.evaluate(() => ({ rows: document.querySelectorAll('.hm-need').length, badge: ((document.querySelector('#rail [data-view="home"] .rail-need') || {}).textContent || '').trim() }));
+  step('Home: three brain cards', /Your brain/.test(hw) && /Team’s brain/.test(hw) && /Agents’ brain/.test(hw));
+  step('Home: the rail ◆ N equals the Needs you rows', hm.rows === 0 ? hm.badge === '' : hm.badge === String(hm.rows), JSON.stringify(hm));
+  step('Home: at most ONE primary', (await primaries()) <= 1, String(await primaries()));
+  step('Home never says "In sync"', !IN_SYNC.test(hw));
+  if (await page.evaluate(() => !!document.querySelector('.hm-need [data-hm-act="send"]'))) {
+    await press('.hm-need [data-hm-act="send"]');
+    await until('the Shared Brain page with Send’s confirm open', () => !!document.querySelector('.tb-brain .sbp-confirm'), null, 15000);
+    step('Home’s Send opens the Shared Brain page with its priced confirm open (never skipped)', /Nothing has been sent yet/.test(await mainWords()));
+    await press('.sbp-confirm [data-sb-action="push-cancel"]');
+  } else {
+    step('Home: no send waits, so no Send row (nothing invented)', !/ready to send/.test(hw));
+  }
+
   // ── 5. the flag off: Join / Start from "···", in place ──────────────────
   console.log('\n5. Shared Brain off: "···" › Join / Start open the wizard in place');
   B = await boot({ flagOff: true });

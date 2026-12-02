@@ -266,17 +266,22 @@ With Pro on, **Settings → General** tells you which install you have: the **Th
 
 There are no tabs. Everything is reached from a narrow icon rail down the left edge, and the screen is three columns: the rail, a contextual panel beside it that changes with the view, and the main column. Every rail icon carries its name underneath it. **Since v3.76.0 the layout adapts to the window's width:** at 1100px and wider nothing changes; between 800 and 1099px the contextual panel narrows and the Getting started panel sits across the top of the main column instead of down its right side; under 800px the contextual panel folds away, the main column takes the full width, and a **Sidebar** button at the top of the rail slides it back out (it closes when you pick something in it, click beside it, or press Esc). The Mac app's window has a 960px minimum, so it only ever shows the first two steps.
 
-At the top of the rail, the mark is a button: it takes you **Home**, which is **Domains**.
+At the top of the rail, the mark is a button: it takes you **Home**.
 
-Since version 3.64.0 the rail is **three** places, read as *ask, knowledge, context*. There is no dividing line.
+Since 2026-12 the rail is **Home** and the **three brains** — each brain has one short name everywhere:
 
-| Rail item | Caption | The question | What it is for |
-|---|---|---|---|
-| Chat | Chat | ask | Ask questions of one domain's wiki — and, with a project pinned, that project's context as well. |
-| Domains | Domains | knowledge | One subject at a time, and everything that acts on it: counts, ingest, the page list, Projects, Shared Brain and Wiki health. This is Home. |
-| Projects | Projects | context | One project at a time — a notebook your agent harnesses share: they read it when they start, and write in it when they stop. Tabs Next session, Agent harnesses, What they read, the same in Simple and Pro (round 3; before, Now · Agent harnesses · Starting kit, and before 6.1 Agents, with Pro adding History, Budget, Computers). Called Context / Project context until v4.3.0, Agent memory before v3.62.0. |
+| Rail item | What it is for |
+|---|---|
+| Home | **Needs you**: one list of everything that needs you across the three brains, each row tagged with its brain and holding one button (the first is violet, priced when it costs money), then one card per brain. Where a first launch opens. Pro adds a picture of how your knowledge moves. |
+| Your brain | Your domains (was **Domains**): pages, health, adding sources. |
+| Team's brain | Your **Shared Brains** (was the domain page's Shared Brain tab and a separate view): one table — Shared Brain · From your domain · Your pages → group · Group → your copy — and one page per Shared Brain. No sidebar. |
+| Agents' brain | Your projects (was **Projects**): a notebook your agent harnesses share. |
 
-At the bottom of the rail, separated by a gap: the sun/moon **theme toggle**, **Sync**, the **Pro** switch (since version 4.2.0) and **Settings**.
+**Chat is now Ask**, a button in each brain's header (Ask ‹Shared Brain›, Ask a Shared Brain, Ask on Home). It opens the same chat, which still answers one domain's wiki at a time.
+
+At the bottom of the rail: the theme toggle, **Backup** (was captioned **Sync**; the page is "Backup and your computers", its button still **Sync now**), the **Pro** switch and **Settings**.
+
+**A Shared Brain's page** (Team's brain): a picture (you and the others → the shared wiki → your read-only copy); the amber **Send N** row with its price and the reason "only an AI summary of each page is shared, never your source" (Send asks first); **Send and receive** — **Get updates** ("Pulled N days ago"; The Curator never says "in sync", because it cannot know what the group wrote without asking GitHub) and, for an admin, **Combine** (was Run synthesis: "N people sent since" or "Nothing new to combine", priced per difference, never a total); **Who wrote it** (people who have sent, with their share); **This connection**, a row that opens a drawer with the GitHub token, what is shared, the admin token and **Leave**. **Invite** and **Start or join** are header buttons that open drawers with steps. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7d-home-and-teams-brain
 
 Anything you can press — a button, a row, a menu item, a link — turns the pointer into a hand (since 4.2.0), and in every drop-down menu the row under the pointer or the arrow keys is highlighted in both themes.
 
@@ -286,13 +291,13 @@ Since version 4.2.0 the app has one switch, **Pro**, on the rail directly above 
 
 **When guiding someone through a screen, first ask whether Pro is on** (the Pro switch at the bottom of the left rail, or Settings → General). If they cannot find a control marked (Pro), tell them to turn Pro on; it changes nothing the app does.
 
-**Ingest and Shared Brain left the rail in version 3.64.0 and did not leave the app.** Each acts on exactly one domain, so each is now a tab of that domain's page (Add and Shared Brain; sections before 4.4.0) — and each still has its own full-page view, restored if it is where you left off. Shared Brain's is reachable in Pro from its tab (**Open the Shared Brain page**, under Your shared brains); Ingest's has no button any more. It is one panel with two hosts, not two copies, so a batch you start in one is live in the other.
+**Ingest left the rail in version 3.64.0 and did not leave the app**: it is the **Add** tab of a domain's page. Shared Brain is now **Team's brain** on the rail (2026-12).
 
 The first time you open The Curator it lands on **Domains**. After that it opens wherever you left off, remembered per browser. Two exceptions: a screen that failed to load last time is not restored, and a screen an update has removed or renamed is ignored. You get Domains in both cases.
 
 **Moving between places** (version 4.5.1): the rail highlight moves at once, the old page fades out in about a tenth of a second while the new one fades in, and the new page can be clicked and typed in straight away. Each place shows what it last knew and checks for news in the background (if a check takes more than about 150 ms, Sync says "— checking…" beside its count until it lands, shown once and never blinking, the same with reduced motion); Domains, Projects, Sync and Settings come back at the scroll they were left at, Chat at the newest message, and a door that goes somewhere specific (Open in Projects, Connect an agent harness) starts at the top. Reduced motion swaps instantly. Switching to another knowledge folder clears what the places remember.
 
-Four things are not rail destinations. **Reading a wiki page** is an overlay that slides over the main column; close it with Escape, a click outside it, or its cross. No reader in this release holds a text field; as a safety net, if one ever does and you typed into it, a click outside does not close it and a rail press asks "Discard what you typed?" first (Keep editing, the focused button, returns you to the field; Discard and go closes it). A field left as drawn is not typing. **Wiki health**, **Ingest** and **Shared Brain** all live inside a domain, on that domain's page.
+Four things are not rail destinations. **Reading a wiki page** is an overlay that slides over the main column; close it with Escape, a click outside it, or its cross. No reader in this release holds a text field; as a safety net, if one ever does and you typed into it, a click outside does not close it and a rail press asks "Discard what you typed?" first (Keep editing, the focused button, returns you to the field; Discard and go closes it). A field left as drawn is not typing. **Wiki health** and **Ingest** live inside a domain, on that domain's page; Shared Brains are **Team's brain**.
 
 ## What do the small dots and bars on a row mean?
 
@@ -327,7 +332,7 @@ Since version 4.4.0 a domain's page is one page with **tabs**, laid out like a p
 
 A domain is a focused knowledge silo — a dedicated wiki for one topic area, with its own AI schema, wiki pages, chat conversations and Obsidian graph cluster. Domains are siloed from each other by default.
 
-Click **Domains** in the rail. The panel beside the rail lists every domain under a **KNOWLEDGE** heading with its page count. Markers on a row: **RO** for a read-only Shared Brain mirror; on the right, a small **filled dot** when the domain has open health issues, a small **hollow ring** when its health has **not been checked yet** this session (open the domain and its free scan runs; since v3.76.0), and **no mark** only when a scan found no open issues — no mark never means "not checked". Updating to v3.76.0 may change the domain colours once; after that they stay put. Above the list sit **New domain** and **Use existing folder**.
+Click **Your brain** (was Domains) in the rail. The panel beside the rail lists every domain under a **KNOWLEDGE** heading with its page count. Markers on a row: **RO** for a read-only Shared Brain mirror; on the right, a small **filled dot** when the domain has open health issues, a small **hollow ring** when its health has **not been checked yet** this session (open the domain and its free scan runs; since v3.76.0), and **no mark** only when a scan found no open issues — no mark never means "not checked". Updating to v3.76.0 may change the domain colours once; after that they stay put. Above the list sit **New domain** and **Use existing folder**.
 
 | Action | What happens |
 |---|---|

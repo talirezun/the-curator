@@ -94,7 +94,7 @@ export function homePageHtml(m) {
     title: 'Home', titleInfo: infoTip({ id: 'hm-info', key: 'home.page' }),
     statusSentence: sentence, statusMark,
     primaryAction: actions,
-    body: loadingNeeds + missing + cards + flow,
+    body: '<div class="hm-body">' + loadingNeeds + missing + cards + flow + '</div>',
     after: quietLine({ path: (m.folder || 'your knowledge folder') + ' · plain markdown, yours', kind: 'markdown',
       proHint: pro ? '' : 'More in Pro <button type="button" class="kit-link" data-hm-act="pro-on">Turn on Pro</button>' }),
   });

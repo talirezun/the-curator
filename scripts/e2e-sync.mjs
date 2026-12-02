@@ -255,7 +255,15 @@ try {
   // ═══ 1. Not connected ═══════════════════════════════════════════════════
   await until('the Sync page', () => !!document.querySelector('.syn-page .kit-op-status'), null, 40000);
   await until('the connect card', () => !!document.getElementById('setup-repo-url'), null, 20000);
-  step('not connected: kicker Sync, title Sync, one sentence', /^Not connected\./.test(await sentence()), await sentence());
+  step('not connected: one sentence', /^Not connected\./.test(await sentence()), await sentence());
+  // B-25 (2026-12-02): the place reads Backup on screen — the rail caption and
+  // the page's kicker and title; the view id stays sync.
+  step('Backup on screen: rail caption, kicker and title "Backup and your computers"', await page.evaluate(() => {
+    const cap = document.querySelector('#rail [data-view="sync"] .rail-cap');
+    const k = document.querySelector('.syn-page .kit-op-kicker');
+    const t = document.querySelector('.syn-page .kit-op-title');
+    return !!cap && cap.textContent.trim() === 'Backup' && !!k && k.textContent.trim() === 'Backup' && !!t && t.textContent.trim() === 'Backup and your computers';
+  }));
   step('a COLD load of Sync: focus parked on #main, never body (audit 12)', await page.evaluate(() => document.activeElement && document.activeElement.id === 'main'), JSON.stringify(await active()));
   step('not connected: today\'s connect card, its three starting directions', await page.evaluate(() =>
     [...document.querySelectorAll('.sync-setup-field .theme-seg-btn')].map((b) => b.dataset.mode).join() === 'push,merge,pull'));

@@ -256,6 +256,12 @@ function buildSandbox({ dividerAfter } = {}) {
   return new Function('__env', `
     const { document, icon, syncBadgeTitle, syncBadgeMarkup, renderThemeToggleIcon,
             renderRailActive, applySyncBadge, toggleTheme, navigate, state, proSwitchHtml, PRO_TOOLTIP } = __env;
+    // 2026-12-02: the three-brain rail draws brain glyphs from the kit's set and
+    // Home's needs-you count (app.js kitIcon / homeNeedsMarkup / homeNeedsAria).
+    const kitIcon = __env.kitIcon || ((n) => '<svg data-kit-icon="' + n + '"></svg>');
+    const homeNeedsMarkup = __env.homeNeedsMarkup || (() => '');
+    const homeNeedsAria = __env.homeNeedsAria || (() => '');
+    let _homeNeeds = null;
     let _syncPendingCount = __env.syncPending;
     ${extractConst(appJs, 'NAV_VIEWS')}
     ${extractConst(appJs, 'HOSTED_VIEWS')}
@@ -341,8 +347,12 @@ const buttons = R.tags.filter((t) => t.tag === 'button' && 'data-view' in t.attr
 const captionOf = (view) => {
   const b = buttons.find((x) => x.attrs['data-view'] === view);
   if (!b) return null;
-  const m = /<span class="rail-cap"[^>]*>([^<]*)<\/span>/.exec(b.inner);
-  return m ? m[1] : null;
+  // A two-word caption (2026-12-02, "Team's brain") is two stacked word spans
+  // inside .rail-cap.rail-cap-2: the caption is their words, space-joined.
+  const m = /<span class="rail-cap[^"]*"[^>]*>((?:<span>[^<]*<\/span>)+|[^<]*)<\/span>/.exec(b.inner);
+  if (!m) return null;
+  const parts = [...m[1].matchAll(/<span>([^<]*)<\/span>/g)].map((x) => x[1]);
+  return parts.length ? parts.join(' ') : m[1];
 };
 
 const ALL = [...R.api.NAV_VIEWS, ...R.api.FOOTER_VIEWS];
@@ -351,7 +361,14 @@ for (const v of ALL) {
   const cap = captionOf(v);
   ok(cap !== null && cap.length > 0, `${v} renders a non-empty caption (got ${JSON.stringify(cap)})`);
   eq(cap, R.api.VIEW_META[v].caption, `${v}'s rendered caption is VIEW_META.${v}.caption`);
-  ok(!/\s/.test(cap || ' '), `${v}'s caption is ONE word — a two-word caption is what forced "Shared Brain" to "Shared"`);
+  // RETIRED 2026-12-02: "${v}'s caption is ONE word" — the three-brain rail
+  // (B-19/B-26) names its places "Your brain", "Team's brain", "Agents' brain".
+  // The failure that pin guarded (a silent wrap) is kept away by drawing each
+  // word as its own nowrap span, pinned here instead.
+  if (/\s/.test(cap || '')) {
+    const b = buttons.find((x) => x.attrs['data-view'] === v);
+    ok(/class="rail-cap rail-cap-2"/.test(b.inner), `${v}'s two-word caption is stacked words (.rail-cap-2), each nowrap — never a silent wrap`);
+  }
 }
 // The two shortenings are the whole reason `caption` is a separate field from
 // `label` and `title`. Pin them by NAME, so shortening a third one silently is
@@ -365,14 +382,16 @@ for (const v of ALL) {
 // thing, which is the property that lets the rail be read without the tooltip
 // and the reason the field could be re-pointed at a different word at all. An
 // abbreviation would have had to stay "Memory".
-eq(R.api.VIEW_META.shared.caption, 'Shared', 'Shared Brain shortens to "Shared" on the rail');
+// RETIRED 2026-12-02 (B-26): "Shared Brain shortens to Shared" and "the project
+// view is Projects on the rail" — one short label per brain everywhere.
+eq(R.api.VIEW_META.shared.caption, 'Team’s brain', 'the shared view is "Team’s brain" on the rail (B-26)');
 // PHASE 2 (2026-11-27, owner decision D3): the view is "Projects" — one word,
 // so its caption, label and title are the same word; only Shared Brain still
 // shortens.
-eq(R.api.VIEW_META.memory.caption, 'Projects', 'the project view is "Projects" on the rail');
-ok(R.api.VIEW_META.shared.title === 'Shared Brain' && R.api.VIEW_META.memory.title === 'Projects'
-  && R.api.VIEW_META.memory.label === 'Projects',
-  'the FULL names survive on `title` — the caption shortens the rail, not the app');
+eq(R.api.VIEW_META.memory.caption, 'Agents’ brain', 'the project view is "Agents’ brain" on the rail (B-26)');
+ok(R.api.VIEW_META.shared.title === 'Team’s brain' && R.api.VIEW_META.memory.title === 'Agents’ brain'
+  && R.api.VIEW_META.domains.title === 'Your brain',
+  'the rail title, caption and label are the ONE short name per brain');
 // THE VIEW ID DOES NOT MOVE (rename Tier C, refused). `memory` is the stored
 // `curator-next-view` value, the onboarding agent door's target, and the
 // attribute the Electron main process evaluates across a process boundary —
@@ -387,7 +406,7 @@ for (const v of ALL) {
 }
 // The caption must not be announced a second time on top of aria-label.
 {
-  const capTags = R.tags.filter((t) => (t.attrs.class || '') === 'rail-cap');
+  const capTags = R.tags.filter((t) => (t.attrs.class || '').split(/\s+/).includes('rail-cap'));
   // +1: v3.76.0's Sidebar toggle (the narrow-window drawer) is a rail
   // button with a caption and no data-view — it opens a panel, not a view.
   // Its own behaviour is scripts/test-next-sidebar-drawer.js's.
@@ -417,8 +436,10 @@ const renderedNav = buttons
 // working session. Shared Brain is opt-in and entered rarely. Both stay in the
 // advanced group and the divider is unchanged, because it follows `domains` by
 // NAME rather than by index.
-ok(JSON.stringify(renderedNav) === JSON.stringify(['chat', 'domains', 'memory']),
-  `the rendered nav order is chat, domains, memory — ask, knowledge, context (got ${renderedNav.join(', ')})`);
+// RETIRED 2026-12-02: "the rendered nav order is chat, domains, memory" — the
+// rail is Home and the three brains (B-19); Chat is every brain's Ask button.
+ok(JSON.stringify(renderedNav) === JSON.stringify(['home', 'domains', 'shared', 'memory']),
+  `the rendered nav order is home, domains, shared, memory — Home · Your brain · Team’s brain · Agents’ brain (got ${renderedNav.join(', ')})`);
 eq(renderedNav[1], 'domains',
   'Domains is SECOND — the rail is three PLACES now, not five tabs; Ingest was second and is a section of the domain page');
 ok(JSON.stringify(renderedNav) === JSON.stringify(R.api.NAV_VIEWS),
@@ -450,8 +471,10 @@ section('§3b  HOSTED VIEWS — off the rail, and still reachable');
 const HOSTED = R.api.HOSTED_VIEWS;
 ok(Array.isArray(HOSTED) && HOSTED.length > 0,
   `HOSTED_VIEWS exists and is not empty (${JSON.stringify(HOSTED)})`);
-ok(JSON.stringify([...HOSTED].sort()) === JSON.stringify(['ingest', 'shared']),
-  'HOSTED_VIEWS is exactly ingest and shared — the two panels that gained a second host on the domain page');
+// RETIRED 2026-12-02: "HOSTED_VIEWS is exactly ingest and shared" — shared is
+// Team's brain on the rail; chat left it (the Ask button opens it).
+ok(JSON.stringify([...HOSTED].sort()) === JSON.stringify(['chat', 'ingest']),
+  'HOSTED_VIEWS is exactly chat and ingest — reachable, restorable, off the rail');
 
 for (const v of HOSTED) {
   // (a) NO RAIL BUTTON. The positive statement of what left — asserted
@@ -612,7 +635,7 @@ ok(R.api.RAIL_DIVIDER_AFTER === null || R.api.NAV_VIEWS.includes(R.api.RAIL_DIVI
 // block would catch it.
 {
   let ctrl = null;
-  try { ctrl = render({ box: buildSandbox({ dividerAfter: 'chat' }) }); }
+  try { ctrl = render({ box: buildSandbox({ dividerAfter: 'home' }) }); }
   catch (err) { ok(false, `CONTROL sandbox failed to build — ${err.message}`); }
   if (ctrl) {
     const cButtons = ctrl.tags.filter((t) => t.tag === 'button' && 'data-view' in t.attrs && (t.attrs.class || '').includes('rail-btn'));
@@ -622,7 +645,7 @@ ok(R.api.RAIL_DIVIDER_AFTER === null || R.api.NAV_VIEWS.includes(R.api.RAIL_DIVI
       const d = cDividers[0];
       const before = cButtons.filter((b) => b.index < d.index).sort((a, b) => b.index - a.index)[0];
       const after = cButtons.filter((b) => b.index > d.index).sort((a, b) => a.index - b.index)[0];
-      eq(before.attrs['data-view'], 'chat', 'CONTROL: the divider follows the NAMED view, not a hardcoded index');
+      eq(before.attrs['data-view'], 'home', 'CONTROL: the divider follows the NAMED view, not a hardcoded index');
       eq(after.attrs['data-view'], 'domains', 'CONTROL: and the next button follows it');
       eq(d.attrs['aria-hidden'], 'true', 'CONTROL: the divider is hidden from assistive technology');
       eq(d.attrs.role, 'presentation', 'CONTROL: it carries role="presentation" — grouping, not a landmark');
@@ -651,7 +674,7 @@ ok(!!home, 'the rail renders an element with id="rail-home"');
 if (home) {
   eq(home.tag, 'button', 'the logo is a <button> — not an <img> that absorbs the click');
   eq(home.attrs['data-view'], R.api.HOME_VIEW, 'the Home button carries data-view = HOME_VIEW');
-  eq(home.attrs['data-view'], 'domains', 'Home is the Domains overview');
+  eq(home.attrs['data-view'], 'home', 'Home is its own place (B-18; was the Domains overview until 2026-12-02)');
   ok((home.attrs['aria-label'] || '').trim().length > 0, `the Home button has an accessible name (${JSON.stringify(home.attrs['aria-label'])})`);
   ok(/home/i.test(home.attrs['aria-label'] || ''), 'and that name says "Home"');
   ok(/home/i.test(home.attrs.title || ''), 'the tooltip says "Home" too');
@@ -665,14 +688,14 @@ if (mark) {
 }
 // BEHAVIOUR, not markup: run the handler renderRail actually bound.
 {
-  const wired = R.clicks.find((c) => c.view === 'domains');
+  const wired = R.clicks.find((c) => c.view === 'home');
   ok(!!wired, 'a click handler was bound for the Home button\'s data-view');
   const probe = render();
   const homeClick = probe.clicks[0];       // the Home button is the first [data-view] in the markup
-  eq(homeClick.view, 'domains', 'the FIRST bound [data-view] is the Home button');
+  eq(homeClick.view, 'home', 'the FIRST bound [data-view] is the Home button');
   homeClick.fn();
-  ok(probe.navigated.length === 1 && probe.navigated[0] === 'domains',
-    `clicking the logo calls navigate('domains') (got ${JSON.stringify(probe.navigated)})`);
+  ok(probe.navigated.length === 1 && probe.navigated[0] === 'home',
+    `clicking the logo calls navigate('home') (got ${JSON.stringify(probe.navigated)})`);
 }
 // One delegation point: nobody may bind a second, divergent handler.
 {
@@ -681,8 +704,8 @@ if (mark) {
   const doubled = Object.entries(perView).filter(([, n]) => n > 1).map(([v]) => v);
   // Home and the Domains nav button legitimately SHARE data-view="domains",
   // so 'domains' is expected twice and nothing else is.
-  ok(JSON.stringify(doubled) === JSON.stringify(['domains']),
-    `only "domains" is wired twice — the Home button and the Domains nav button (got ${JSON.stringify(doubled)})`);
+  ok(JSON.stringify(doubled) === JSON.stringify(['home']),
+    `only "home" is wired twice — the logo and the Home nav button (got ${JSON.stringify(doubled)})`);
 }
 
 // ════════════════════════════════════════════════════════════════════════
@@ -690,7 +713,7 @@ section('§6  Which view a launch opens');
 // ════════════════════════════════════════════════════════════════════════
 
 const { pickStartView, HOME_VIEW, ALL_VIEWS } = R.api;
-eq(HOME_VIEW, 'domains', 'HOME_VIEW is the Domains overview');
+eq(HOME_VIEW, 'home', 'HOME_VIEW is Home (B-18)');
 eq(pickStartView(null), HOME_VIEW, 'a FIRST launch (nothing stored) opens HOME_VIEW, not Chat');
 eq(pickStartView(undefined), HOME_VIEW, 'storage disabled / read returned undefined opens HOME_VIEW');
 eq(pickStartView(''), HOME_VIEW, 'an empty stored value opens HOME_VIEW');

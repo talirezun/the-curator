@@ -575,8 +575,10 @@ ok(/read-only Shared Brain mirror/i.test(mirrorRefusal),
   'the mirror refusal still fires (precondition — otherwise the wording checks below are vacuous)');
 ok(!/Sync tab/i.test(mirrorRefusal),
   'the mirror refusal no longer sends the caller to the Sync tab, which has not owned Push since v3.9.0');
-ok(/Push contributions/.test(mirrorRefusal),
-  'it still names the real button label, which did NOT change — only its location did');
+// 2026-12-02 (Team's brain): the button is "Send" now (it was "Push
+// contributions"); the refusal names the label the app draws.
+ok(/press \\?"Send\\?"/.test(mirrorRefusal),
+  'it names the real button label, "Send"');
 const railLabels = Object.values(
   JSON.parse('[' + (/const VIEW_META = \{([\s\S]*?)\n\};/.exec(
     readFileSync(path.join(REPO_ROOT, 'src/public/next/app.js'), 'utf8'))?.[1] || '')
@@ -585,8 +587,8 @@ const railLabels = Object.values(
 ).map(String);
 ok(railLabels.length >= 5,
   `precondition: the shipping rail labels were actually parsed (${JSON.stringify(railLabels)})`);
-ok(railLabels.includes('Shared Brain'),
-  'the shipping frontend really does have a "Shared Brain" rail item');
+ok(railLabels.includes('Team’s brain'),
+  'the shipping frontend really does have a "Team’s brain" rail item (was "Shared Brain" until 2026-12-02)');
 ok(!railLabels.includes('Health'),
   'and no "Health" rail item — Health lives inside Domains, which is why "Health tab" was stale in mcp/tools/*.js too');
 const namedView = railLabels.find((l) => new RegExp(`from the ${l} view`).test(mirrorRefusal));

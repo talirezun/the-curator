@@ -4,7 +4,7 @@
    counts, brain tiles and the flow are the kit's. */
 
 .hm-page { min-width: 0; }
-.hm-page .kit-op-body { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
+.hm-body { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
 .hm-kicker { color: var(--text-3); }
 .hm-kicker svg { color: var(--text-3); }
 

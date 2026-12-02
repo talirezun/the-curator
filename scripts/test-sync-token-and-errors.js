@@ -1009,7 +1009,7 @@ section('§9  The view and the runner');
   // The rail's tooltip reads remote-status's remoteErrorCode.
   const VIEW_META = { sync: { title: 'Sync' } };
   const badgeTitle = new Function('VIEW_META', extractFunction(appSrc, 'syncBadgeTitle', 'app.js') + '\nreturn syncBadgeTitle;')(VIEW_META);
-  ok(/open Sync and use Replace token/.test(badgeTitle(0, null, 'sync-token-rejected')) && !/"/.test(badgeTitle(0, null, 'sync-token-rejected')), 'the rail tooltip: a refused token says to open Sync and use Replace token', badgeTitle(0, null, 'sync-token-rejected'));
+  ok(/open Backup and use Replace token/.test(badgeTitle(0, null, 'sync-token-rejected')) && !/"/.test(badgeTitle(0, null, 'sync-token-rejected')), 'the rail tooltip: a refused token says to open Backup (the rail word since 2026-12-02, B-25) and use Replace token', badgeTitle(0, null, 'sync-token-rejected'));
   ok(badgeTitle(0, null, null) === 'Sync — could not check GitHub for incoming changes' && badgeTitle(0, null) === badgeTitle(0, null, 'sync-offline'), 'CONTROL: any other failed check keeps the old tooltip');
 
   const panelSt = box.freshState();

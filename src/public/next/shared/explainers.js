@@ -819,19 +819,19 @@ const E = {
   'team.who-wrote': {
     label: 'About Who wrote it',
     title: 'Who wrote it',
-    lead: 'The people who have **sent** pages to this Shared Brain, with their share of the pages. Someone you invited appears here after their first send.',
+    lead: 'People who have sent pages here, with their share. Someone you invited appears after their first send.',
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
   'team.send': {
     label: 'About what is sent',
     title: 'What is sent',
-    lead: 'Each new or changed page is summarised by your AI model, and only that summary goes to the group’s repository — never your source files, never your other domains.',
+    lead: 'Your AI model summarises each new or changed page. Only that summary goes to the group — never your sources.',
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
   'home.page': {
     label: 'About Home',
     title: 'Home',
-    lead: 'Everything that needs you, across your three brains, in one list. Each row says which brain it is in and has one button.',
+    lead: 'Everything that needs you, across your three brains, in one list. Each row has one button.',
     guide: { key: 'app.first-run', heading: 'First run — the Getting started panel' },
   },
 

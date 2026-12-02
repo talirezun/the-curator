@@ -470,6 +470,12 @@ section('§4 the wiring a browser runs');
   const box = new Function('__env', `
     const { document, icon, syncBadgeTitle, syncBadgeMarkup, renderThemeToggleIcon, renderRailActive,
             applySyncBadge, toggleTheme, navigate, state, proSwitchHtml, PRO_TOOLTIP, sidebarDrawer } = __env;
+    // 2026-12-02: the three-brain rail draws brain glyphs from the kit's set and
+    // Home's needs-you count (app.js kitIcon / homeNeedsMarkup / homeNeedsAria).
+    const kitIcon = __env.kitIcon || ((n) => '<svg data-kit-icon="' + n + '"></svg>');
+    const homeNeedsMarkup = __env.homeNeedsMarkup || (() => '');
+    const homeNeedsAria = __env.homeNeedsAria || (() => '');
+    let _homeNeeds = null;
     let _syncPendingCount = 0;
     ${['NAV_VIEWS', 'HOSTED_VIEWS', 'FOOTER_VIEWS', 'ALL_VIEWS', 'RAIL_DIVIDER_AFTER', 'HOME_VIEW', 'VIEW_META'].map(constSrc).join('\n')}
     ${fnSrc('escapeHtml')}

@@ -172,8 +172,17 @@ console.log('\n=== 2. Every VIEW_META[*].icon exists in ICON_BODY ===');
 const viewNames = Object.keys(VIEW_META);
 ok(viewNames.length >= 7, `VIEW_META has ${viewNames.length} views (sanity floor)`);
 
+// 2026-12-02 (B-19): a BRAIN place (and Home) draws its glyph from the kit's
+// icon set (shared/icons.js), not app.js's ICON_BODY — renderRail picks the
+// set by `brain`/`kit`, so each set is checked against its own table.
+const KIT = await import('../src/public/next/shared/icons.js');
+const kitView = (v) => !!(VIEW_META[v].brain || VIEW_META[v].kit);
 for (const v of viewNames) {
   const iconName = VIEW_META[v].icon;
+  if (kitView(v)) {
+    ok(KIT.isIcon(iconName), `VIEW_META.${v}.icon ("${iconName}") is a real KIT icon (shared/icons.js)`);
+    continue;
+  }
   ok(Object.prototype.hasOwnProperty.call(ICON_BODY, iconName),
      `VIEW_META.${v}.icon ("${iconName}") is a real ICON_BODY key`);
 }
@@ -182,6 +191,7 @@ for (const v of viewNames) {
 // through to the missing-icon placeholder, and must never log an error.
 console.log('\n=== 3. Rendering every VIEW_META icon hits a real glyph, not the placeholder ===');
 for (const v of viewNames) {
+  if (kitView(v)) continue;   // checked against the kit's own table above
   consoleLog.length = 0;
   const iconName = VIEW_META[v].icon;
   const rendered = icon(iconName, 18);
