@@ -1437,6 +1437,7 @@ The layout adapts to the window's width, in three steps:
 | **1100px and wider** | Nothing. Rail, contextual panel (272px) and main column, as described above. |
 | **800–1099px** | The contextual panel narrows to 240px so the main column keeps more room. If the **Getting started** panel is open, it sits **across the top** of the main column instead of down its right side, and the page starts below it — nothing is covered, and it takes at most about half the window's height (it scrolls inside itself past that). |
 | **Under 800px** | The contextual panel folds away and the main column takes the full width. A **Sidebar** button appears at the top of the rail, just under the logo: press it to slide the panel out over the main column. It closes again when you pick something in it (a conversation, a domain, a project, *New chat*), when you click beside it, when you press **Esc**, or when you press **Sidebar** again. Page previews open over the whole main column. |
+| **Under 600px** (a phone) | The rail becomes a **top bar**: a menu button (**☰**), the place you are in (its brain's tile and name) and the **Sidebar** button. **☰** opens every place — Home, Your brain, Team's brain, Agents' brain, Backup, Pro, Settings — as a panel over the page (a small ◆ on it when something needs you); a choice, **Esc** or a press outside closes it. The page takes the whole width: tab names scroll sideways when they do not fit, and every priced button is whole on screen, its price never cut. |
 
 Measured on the same two domains before and after, with the Getting started panel open: at an
 800px window the page's usable width went from **197px to 421px**; at 568px, from **74px to
@@ -3003,8 +3004,10 @@ GOES TO  [ Lab Notes ◆ 23 pages to send › ]  [ read by 2 projects › ]
 ```
 
 - **The state line** says the pages, the sources and when you last added one, then the health
-  mark: **◆ N choices wait** (amber — something waits for your decision), **✓ Healthy**, or
-  **○ Health not checked yet**. It is the same figure the Health tab carries.
+  mark: **◆ N choices wait** (amber — something waits for your decision), **○ N free repairs**
+  (neutral — free fixes that need no decision), **✓ Healthy** (no choice and no free repair), or
+  **○ Health not checked yet**. It is the same figure the Health tab, the sidebar and Home carry:
+  ◆ always counts **choices**, never every open issue.
 - **Goes to** says where this domain's knowledge goes: one link per **Shared Brain** it sends to
   (with **◆ N pages to send** when there are pages waiting), then **read by N projects**. A
   Shared Brain link opens that Shared Brain's panel on this page; *read by N projects* goes to
@@ -3041,12 +3044,12 @@ optional, because the context layer and the MCP bridge do not need one.
 ```
  The Curator / Home                                   [Ask] [Add a source]
  Home
- Plain markdown in ~/Curator · backed up 2 h ago · ◆ 4 need you
+ Plain markdown, yours · backed up 2 h ago.
 
  NEEDS YOU ◆4
  ┃ △ 23 pages are ready to send to Lab Notes        [ Send 23 │ ≈ $0.02–0.11 ]
  ┃   Team's brain · from Early Computing · only an AI summary of each page is shared, never your source
- ┃ ✳ 3 health issues wait in Early Computing                       [Review…]
+ ┃ ✳ 3 choices wait in Early Computing                             [Review…]
  ┃ ◎ tidepool: 2 need a step before the next session                  [Open]
 
  ┌ Your brain ── Open › ┐ ┌ Team's brain ── Open › ┐ ┌ Agents' brain ── Open › ┐
@@ -3102,7 +3105,10 @@ Brains** goes back.
    Before your first send, a short steps rail shows what comes next.
 3. **Send and receive**: **Get the group's updates** (*Pulled N days ago*, **Get updates**) and, for
    an admin, **Combine new sends into the shared wiki** (it was *Run synthesis*). Combine says what
-   waits — *“1 person sent since”* — or *“Nothing new to combine”* with no button. Its price is
+   waits — *“1 person sent since”* — or *“Nothing new to combine”* with no button. That last
+   is said only from a current reading: who wrote it is asked again each time you open Team's
+   brain, and a reading older than ten minutes (or from before your own last send) reads
+   *“None seen · as of ‹age›”* and keeps **Combine**. Its price is
    **per difference** (≈ $0.0005 per difference): how many differences a run meets is only known
    while it runs, so there is never a made-up total; the outcome says what it did.
 4. **Who wrote it**: the people who have **sent** pages, each with their share. Someone you invited
@@ -4527,8 +4533,8 @@ The marks a row can carry answer different questions:
 | Mark | Question it answers |
 |---|---|
 | The **coloured dot on the left** | Which domain is this? (identity — each domain keeps its colour) |
-| The **freshness dot and age** | How current is it? |
-| The **health mark on the right** | Does anything wait for my decision? — drawn by Wiki health ([§17](#17-wiki-health)): **◆ N** when choices wait, **✓** when none do; a domain not checked yet on this computer, or checked before the wiki last changed, is never shown as healthy |
+| The **age** | How current is it? (in words; the row has no ring or clock glyph) |
+| The **health mark on the right** | Does anything wait for my decision? — drawn by Wiki health ([§17](#17-wiki-health)): **◆ N** when choices wait, **✓** when no choice and no free repair waits, a neutral **○** otherwise (free repairs only, not checked yet on this computer, or checked before the wiki last changed — never shown as healthy) |
 
 The last scan of each domain is kept on this computer (never synced), so after a restart a domain
 you scanned yesterday still shows its result, and a result from **before the wiki last changed** is
@@ -4586,8 +4592,8 @@ Then the **tabs**, the same three in Simple and Pro:
 this computer and wins when you come back. *Until "Your brain" the strip also held Projects, Shared
 Brain and (in Pro) Files; Files is now [part of Pages](#pages), and Shared Brain and Projects open
 from **Goes to** and **···** as panels on this page.* Under the panels Simple keeps one quiet line —
-*"More in Pro: every page in a table with its links and size, the project files, and this domain's
-own files."* — with **Turn on Pro ›**.
+*"More in Pro ⓘ"* — with **Turn on Pro ›**; the ⓘ says what Pro adds (every page in a table with its
+links and size, and this domain's own files).
 
 ### Add
 
