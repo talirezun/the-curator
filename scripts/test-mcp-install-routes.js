@@ -106,7 +106,7 @@ try {
     ok('restorable is a boolean (false before any write)', cu.restorable === false);
     const cd = tool(s.body, 'claude-desktop');
     ok('Claude Desktop: detected by app, NOT running (CursorUIViewService does not count for anyone)', cd && cd.detected.by === 'app' && cd.running.running === false);
-    ok('Claude Desktop gets the quit-first hint', /quit it first|Quit Claude Desktop first/i.test(cd.restartHint));
+    ok('Claude Desktop gets the quit-first hint', /quit it first|Quit the Claude app first/i.test(cd.restartHint));
     ok('Antigravity (nothing on disk) is in notFound', s.body.notFound.some((n) => n.id === 'antigravity'));
     ok('a manual snippet is offered for every MCP tool (Copy)', ['cursor', 'claude-code', 'codex'].every((id) => typeof s.body.manualSnippets[id] === 'string'));
     ok('no other server\'s value leaves the status', !JSON.stringify(s.body).includes('sk-PLANTED'));

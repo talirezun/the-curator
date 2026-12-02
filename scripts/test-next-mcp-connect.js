@@ -95,7 +95,7 @@ section('§2 Check entry sends an id and nothing else');
   const html = renderMcpPage(baseState({ mcpChecks: st.mcpChecks })).html;
   const apps = html.slice(html.indexOf('id="mcp-card-apps"'), html.indexOf('id="mcp-card-apps"') + 6000).replace(/<details[\s\S]*?<\/details>/g, '');
   const cd = html.slice(html.indexOf('data-fold-key="app-claude-desktop"'), html.indexOf('data-fold-key="app-antigravity"'));
-  ok(/Connected\. Works — My Curator starts the way Claude Desktop starts it and answers with all 24 tools\./.test(cd),
+  ok(/Connected\. Works — My Curator starts the way the Claude app starts it and answers with all 24 tools\./.test(cd),
     'the outcome replaces the second half of the app’s one sentence (v3.90.0, the copy deck)');
   ok(!/Works — /.test(apps), '…said once, in its own app’s fold, not as a separate status');
 }
@@ -137,7 +137,8 @@ section('§5 the client list lives in the ⓘ, and the docs back it');
   const e = EXPLAINERS['settings.mcp-connect'];
   const all = JSON.stringify(e);
   const guide = readFileSync(path.join(ROOT, 'docs/mcp-user-guide.md'), 'utf8');
-  for (const c of ['Claude Desktop', 'Claude Code', 'Cursor']) { ok(all.includes(c), `the ⓘ names ${c}`); ok(guide.includes(c), `CONTROL: docs/mcp-user-guide.md names ${c} too`); }
+  // v4.11 (owner D7): the chat app is named "the Claude app" on screen.
+  for (const c of ['Claude app', 'Claude Code', 'Cursor']) { ok(all.includes(c), `the ⓘ names ${c}`); ok(guide.includes(c), `CONTROL: docs/mcp-user-guide.md names ${c} too`); }
   ok(/ChatGPT[^.]*cannot run (?:a )?local server/.test(all), '…and the honest exclusion, as a MECHANISM');
   ok(e.title === 'Agent harnesses', 'the ⓘ is titled like the section');
   const { renderMcpPage, baseState } = await import('./test-helpers/mcp-page-sandbox.js');

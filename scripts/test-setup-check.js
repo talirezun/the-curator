@@ -191,7 +191,15 @@ section('§2  the measured false negatives');
   const m2 = S.collectMachineSetup({ home: HOME2, repo: REPO, skillsDir, domainsDir: DOMAINS });
   const cc2 = row(m2, 'claude-code');
   ok(cc2.bridge.state === 'ok' && cc2.bridge.via === 'readAlso', 'Claude Code configured ONLY in Claude Desktop\'s config reads as configured, via that file', cc2.bridge);
-  ok(/Observed 2026-09-26/.test(cc2.bridge.observation || '') && /2026-09-26/.test(cc2.bridge.note || ''), '…with the dated observation carried verbatim (and a short, dated note for the cell)');
+  // v4.11: the behaviour is DOCUMENTED now (code.claude.com/docs/en/desktop):
+  // the Code tab loads the chat's servers, the Terminal and VS Code do not.
+  // RETIRED BY NAME: "with the dated observation carried verbatim (and a
+  // short, dated note for the cell)" — the cell's note now says WHICH surface
+  // is connected, and the observation keeps its first date.
+  ok(/Documented/.test(cc2.bridge.observation || '') && /first observed on 2026-09-26/i.test(cc2.bridge.observation || '')
+    && /Code tab/.test(cc2.bridge.note || '') && /Terminal and VS Code do not/.test(cc2.bridge.note || '')
+    && JSON.stringify(cc2.bridge.surfacesOnly) === '["code-tab"]',
+  '…documented now: the note says the Code tab uses it and the Terminal and VS Code do not, and the observation keeps its first date', cc2.bridge);
   // A readAlso entry whose launch file is gone is "to fix", not "configured".
   const HOME3 = path.join(ROOT, 'home3');
   w(path.join(HOME3, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'),
@@ -860,24 +868,31 @@ section('§17 what a setup guide and a Remove need (v3.80.0)');
   ok(r2.tools.find((x) => x.id === 'antigravity')?.userAdded === false && r2.tools.find((x) => x.id === 'antigravity').removable.ok === false,
     'CONTROL: a configured tool nobody added is not "userAdded" and not removable');
   // reads: every row says which files it reads (a custom tool: the AGENTS.md convention).
-  ok(JSON.stringify(t('windsurf').reads) === '[]' && JSON.stringify(t('codex').reads) === '["AGENTS.md"]'
+  // v4.11: Devin Desktop (Windsurf) reads AGENTS.md (docs.devin.ai, 2026-12-02).
+  ok(JSON.stringify(t('windsurf').reads) === '["AGENTS.md"]' && JSON.stringify(t('codex').reads) === '["AGENTS.md"]'
     && JSON.stringify(t('antigravity').reads) === '["AGENTS.md","GEMINI.md"]' && JSON.stringify(t('fancy bot').reads) === '["AGENTS.md"]', 'reads: the files each tool reads');
   // mcpTarget: the file that names us, else the first that exists, else the first; `file` only when it exists.
   const wsT = t('windsurf').mcpTarget;
   ok(wsT && wsT.display === '~/.codeium/windsurf/mcp_config.json' && wsT.file === path.join(H, '.codeium', 'windsurf', 'mcp_config.json') && wsT.exists === true && wsT.format === 'json',
-    'Windsurf: its existing config file, with the absolute path for Reveal', wsT);
+    'Windsurf: its existing config file (the legacy one, the only one present), with the absolute path for Reveal', wsT);
   const cxT = t('codex').mcpTarget;
   ok(cxT && cxT.display === '~/.codex/config.toml' && !('file' in cxT) && cxT.exists === false && cxT.format === 'toml', 'Codex: no file yet — the display path only, never a path to reveal', cxT);
   ok(t('antigravity').mcpTarget?.display === '~/.gemini/config/mcp_config.json', 'Antigravity: the file that already names my-curator', t('antigravity').mcpTarget);
   ok(t('fancy bot').mcpTarget === null && t('fancy bot').skillsTarget === null, 'a custom tool: no target and no skills folder claimed');
+  // v4.11: Devin Desktop's skills folder is documented now (~/.agents/skills,
+  // ~/.config/devin/skills). RETIRED BY NAME: "…/ not known" — no MCP harness
+  // in the table has an unknown skills folder any more.
   ok(t('antigravity').skillsTarget?.verified === true && /plugins/.test(t('antigravity').skillsTarget.path) && t('claude-code').skillsTarget?.accountHeld === true
-    && t('windsurf').skillsTarget?.verified === false, 'skillsTarget: verified folder / account-held / not known', [t('antigravity').skillsTarget, t('claude-code').skillsTarget, t('windsurf').skillsTarget]);
+    && t('windsurf').skillsTarget?.verified === true && t('windsurf').skillsTarget.path === '~/.agents/skills'
+    && t('windsurf').skillsTarget.roots.some((r) => r.display === '~/.config/devin/skills'),
+  'skillsTarget: verified folder / account-held / Devin Desktop\'s documented folders', [t('antigravity').skillsTarget, t('claude-code').skillsTarget, t('windsurf').skillsTarget]);
   // instructionFixes: the file's own doors, where its block is not ok.
   const fx = t('codex').instructionFixes;
   ok(Array.isArray(fx) && fx.map((x) => x.kind).join() === 'copy-block,reveal,copy-command' && fx[1].path === path.join(REPO, 'AGENTS.md') && /git add -- AGENTS\.md/.test(fx[2].command),
     'a tool whose block is not current: copy, reveal and the commit-and-push command for its file', fx);
-  ok(JSON.stringify(t('windsurf').instructionFixes) === '[]' && JSON.stringify(r2.tools.find((x) => x.id === 'antigravity').instructionFixes) === '[]',
-    'none for a tool that reads no file, or with no repository set');
+  // v4.11: Devin Desktop reads AGENTS.md now, so it gets the file's doors.
+  ok(t('windsurf').instructionFixes.map((x) => x.kind).join() === 'copy-block,reveal,copy-command' && JSON.stringify(r2.tools.find((x) => x.id === 'antigravity').instructionFixes) === '[]',
+    'Devin Desktop (it reads AGENTS.md) gets the file\'s doors; none with no repository set', t('windsurf').instructionFixes);
   ok(!JSON.stringify(r).includes(SECRET) && !JSON.stringify(r).includes(OTHER), 'privacy holds on the new fields (no other server\'s name or value)');
 }
 

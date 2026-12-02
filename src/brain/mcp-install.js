@@ -323,7 +323,7 @@ export function resolveWinClaude({ home, roots, io = defaultIO(), appx } = {}) {
   const w = adapterFor('claude-desktop')?.mcpConfig?.platforms?.win32;
   const out = { roots: roots || null, candidates: [], live: [], installed: null, msix: null, legacy: false, decision: null };
   if (!home || !roots || !w) {
-    out.decision = { ok: false, reason: 'appdata_unknown', message: 'The Curator could not find your AppData folders (%LOCALAPPDATA% and %APPDATA%), so it will not write Claude Desktop\'s settings. Copy the entry in by hand.' };
+    out.decision = { ok: false, reason: 'appdata_unknown', message: 'The Curator could not find your AppData folders (%LOCALAPPDATA% and %APPDATA%), so it will not write the Claude app\'s settings. Copy the entry in by hand.' };
     return out;
   }
   const P = pathFor(home);
@@ -371,17 +371,17 @@ export function resolveWinClaude({ home, roots, io = defaultIO(), appx } = {}) {
 
   const names = (list) => list.map((c) => c.display).join(' and ');
   if (unlisted) {
-    out.decision = { ok: false, reason: 'config_moving', message: `The Curator could not look inside ${d(claudeData)}, so it cannot tell whether Claude Desktop is moving its data. Open Claude Desktop, wait a minute, then press Check again — or copy the entry in by hand.` };
+    out.decision = { ok: false, reason: 'config_moving', message: `The Curator could not look inside ${d(claudeData)}, so it cannot tell whether the Claude app is moving its data. Open the Claude app, wait a minute, then press Check again — or copy the entry in by hand.` };
   } else if (moving.length) {
-    out.decision = { ok: false, reason: 'config_moving', message: 'Claude Desktop is moving its data to a new folder right now. Open Claude Desktop, wait a minute, then press Check again.' };
+    out.decision = { ok: false, reason: 'config_moving', message: 'The Claude app is moving its data to a new folder right now. Open the Claude app, wait a minute, then press Check again.' };
   } else if (out.live.length > 1) {
-    out.decision = { ok: false, reason: 'config_ambiguous', message: `Claude Desktop has more than one settings file (${names(out.live)}), and The Curator cannot tell which one it reads. Add the entry by hand to the one Claude Desktop opens from Settings › Developer › Edit Config.` };
+    out.decision = { ok: false, reason: 'config_ambiguous', message: `The Claude app has more than one settings file (${names(out.live)}), and The Curator cannot tell which one it reads. Add the entry by hand to the one the Claude app opens from Settings › Developer › Edit Config.` };
   } else if (out.live.length === 1) {
     const c = out.live[0];
     if (!c.write) {
-      out.decision = { ok: false, reason: 'config_unverified', message: `Claude Desktop's settings are in ${c.display}, a location The Curator has not verified yet, so it will not write there. Copy the entry in by hand.` };
+      out.decision = { ok: false, reason: 'config_unverified', message: `The Claude app's settings are in ${c.display}, a location The Curator has not verified yet, so it will not write there. Copy the entry in by hand.` };
     } else if (c.n === 4 && out.msix !== false) {
-      out.decision = { ok: false, reason: 'config_unconfirmed', message: `${c.display} exists, but Claude Desktop ${out.msix ? 'is installed as a Windows app package, which may keep its settings elsewhere' : 'could not be checked for a Windows app package install'}, so The Curator cannot be sure this is the file it reads. Add the entry by hand from Settings › Developer › Edit Config.` };
+      out.decision = { ok: false, reason: 'config_unconfirmed', message: `${c.display} exists, but the Claude app ${out.msix ? 'is installed as a Windows app package, which may keep its settings elsewhere' : 'could not be checked for a Windows app package install'}, so The Curator cannot be sure this is the file it reads. Add the entry by hand from Settings › Developer › Edit Config.` };
     } else if (!isUnderHome(home, c.file, platform)) {
       out.decision = { ok: false, reason: 'outside_home', message: `${c.display} is outside your user folder, so The Curator will not write it. Copy the entry in by hand.` };
     } else {
@@ -392,7 +392,7 @@ export function resolveWinClaude({ home, roots, io = defaultIO(), appx } = {}) {
     if (out.legacy && legacyFile && legacyFile.write && !legacyFile.exists && isUnderHome(home, legacyFile.file, platform)) {
       out.decision = { ok: true, file: legacyFile.file, n: 4, role: 'documented', createAllowed: true };
     } else {
-      out.decision = { ok: false, reason: 'config_not_found', message: `Claude Desktop's settings file was not found. Open Claude Desktop once, then press Check again. (Looked in ${names(out.candidates.filter((c) => c.write))}.)` };
+      out.decision = { ok: false, reason: 'config_not_found', message: `The Claude app's settings file was not found. Open the Claude app once, then press Check again. (Looked in ${names(out.candidates.filter((c) => c.write))}.)` };
     }
   }
   return out;
@@ -1036,7 +1036,7 @@ export function planTool(id, action, ctx) {
 }
 
 /** The win32 refusal while Claude Desktop is running. */
-export const APP_RUNNING_MESSAGE = 'Quit Claude Desktop fully (system tray → Quit), then press Install for me';
+export const APP_RUNNING_MESSAGE = 'Quit the Claude app fully (system tray → Quit), then press Install for me';
 
 /** Strip the executor-only fields for a response. */
 export function publicItem(it) {
@@ -1217,7 +1217,7 @@ export function replaceWithRetry(item, text, { io, key, jsonc, platform, display
       if (!LOCK_CODES.includes(code) || attempt >= WIN_RENAME_BACKOFF_MS.length) {
         cleanup();
         return LOCK_CODES.includes(code)
-          ? { outcome: 'refused', reason: 'file_locked', message: `${display} is in use by another program (${code}). Nothing was written — quit Claude Desktop and try again. A leftover .tmp-… file beside it may remain; it is safe to delete.`, backup: kept }
+          ? { outcome: 'refused', reason: 'file_locked', message: `${display} is in use by another program (${code}). Nothing was written — quit the Claude app and try again. A leftover .tmp-… file beside it may remain; it is safe to delete.`, backup: kept }
           : { outcome: 'refused', reason: 'write_failed', message: `Could not write ${display} (${code || 'error'}). The original is unchanged.`, backup: kept };
       }
       io.sleep(WIN_RENAME_BACKOFF_MS[attempt]);

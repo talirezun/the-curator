@@ -327,6 +327,25 @@ try {
   await key('Escape', 'Escape', 27);
   await delay(300);
 
+  // ── 6b. v4.11 (harness setup, owner D2, mockup m5): "···" › Connect a chat app… —
+  //    Your brain's door, a right-side drawer; Esc hands focus back to "···". ──
+  await click('#dm-more');
+  await until('the menu', () => !!document.querySelector('[role="listbox"]'), null, 5000);
+  step('"···" offers Connect a chat app… (Your brain\'s door)', await page.evaluate(() => !!document.querySelector('[role="option"][data-lb-value="connect-chat"]')));
+  await page.evaluate(() => document.querySelector('[role="option"][data-lb-value="connect-chat"]').click());
+  await until('the chat app drawer', () => /Connect a chat app/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 8000);
+  step('…it opens at once as a drawer with the question, the search field and Which app? · Connect · Teach it · Try it', await page.evaluate(() => {
+    const r = document.getElementById('reader-root'); return !!r.querySelector('input#cc-pick-q[type="search"]') && /Which do you use\?/.test(r.textContent)
+      && /Which app\?/.test(r.textContent) && /Try it/.test(r.textContent) && !!r.querySelector('.kit-brain-tile[data-brain="you"]'); }));
+  await until('its list', () => !!document.querySelector('#cc-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000);
+  step('…the Claude app\'s chat is listed under Chat apps, with where it runs', await page.evaluate(() => {
+    const r = document.querySelector('#cc-pick-q-list [data-kit-row="pick:claude-desktop"]'); return !!r && /Runs in Chat/.test(r.textContent); }));
+  await shot('simple-connect-chat-1440');
+  await key('Escape', 'Escape', 27);
+  await until('the drawer to close', () => !document.querySelector('#reader-root .reader-panel'), null, 6000).catch(() => null);
+  await delay(300);
+  step('…Esc closes it and focus returns to "···"', await page.evaluate(() => (document.activeElement || {}).id === 'dm-more'), JSON.stringify(await active()));
+
   // ── 7. tab memory across a reload ─────────────────────────────────────────
   await tab('pages');
   await page.evaluate(() => location.reload());

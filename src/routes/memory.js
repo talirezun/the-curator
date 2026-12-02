@@ -4098,7 +4098,7 @@ router.get('/:domain/:project/capture', async (req, res) => {
     let note = null;
     if (noSessionsButSaves) {
       note = 'Saves in this window arrived through a bridge that logged no sessions — '
-        + 'restart the app that launched it (usually Claude Desktop)';
+        + 'restart the app that launched it (usually the Claude app)';
     } else if (!present) {
       note = 'no usage log yet — the meter starts counting with the first bridge session on v3.63.0';
     } else if (summary.totals.legacyLines > 0) {

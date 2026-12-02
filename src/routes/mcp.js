@@ -860,7 +860,7 @@ export function revealConfigHandler(_req, res, deps = null) {
       ok: false,
       reason: 'unsupported',
       error: 'Showing a file in the file manager is only supported on macOS. ' +
-             'In Claude Desktop, Settings > Developer > Edit Config opens its config file.',
+             'In the Claude app, Settings > Developer > Edit Config opens its config file.',
     });
   }
   const run = (deps && deps.execFile) || execFile;

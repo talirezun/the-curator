@@ -2118,6 +2118,8 @@ section('§19 cross-file pins against the modules that DRAW the two pictures');
       const matrix = ['Claude Code', 'Claude Code (desktop)', 'Claude Code (desktop app)', 'Claude Code (worker agent)',
         'claude-code', 'claudecode', 'CLAUDE_CODE', 'claude-desktop', 'Claude Desktop', 'claude-ai', 'Antigravity',
         'google antigravity', 'OpenAI Codex CLI', 'codex', 'codex-cli', 'Windsurf / Devin Desktop', 'goose-desktop',
+        // v4.11 (owner D7): the new labels and their lookup keys.
+        'Codex', 'Claude app (chat)', 'Claude app', 'Devin Desktop (Windsurf)', 'GitHub Copilot', 'codex app',
         'harness-two', 'Harness Two', '  spaced   name  ', 'x'.repeat(120), 'A (b) c', '(only parens)', '', '   ', null, 42];
       const diff = matrix.filter((v) => JSON.stringify(hn.normaliseHarness(v)) !== JSON.stringify(model.normaliseHarness(v)));
       eq(diff.map(String), [], `the tray's normaliseHarness agrees with src/brain/harness-names.js on all ${matrix.length} inputs`);
@@ -2228,8 +2230,11 @@ section('§20 line one under Layout A — the budget over three fixtures, includ
     `the worst line keeps its age and is ${w.length} characters, within the stated bound of ${bound}: "${w}"`);
   const pts = (n) => n * model.MENU_CHAR_POINTS + model.ROW_ICON_POINTS + model.MENU_ICON_GAP_POINTS + model.MENU_CHROME_POINTS;
   console.log(`    budget row ${model.ROW_LABEL_CHARS} chars ≈ ${pts(model.ROW_LABEL_CHARS).toFixed(0)}pt; worst bounded row ${bound} chars ≈ ${pts(bound).toFixed(0)}pt (the menu is ${model.MENU_WIDTH_POINTS}pt)`);
-  eq(['codex', 'copilot-cli', 'dsh', 'windsurf'].map((id) => model.harnessToken(id, model.HARNESS_LABELS[id])),
-    ['Codex CLI', 'Copilot CLI', 'DeepSeek', 'Windsurf'], 'the known products whose labels are long get SHORT forms, never an ellipsis');
+  // v4.11 (owner D7): RETIRED BY NAME the short forms "Codex CLI", "Copilot CLI"
+  // and "Windsurf" — the products are now Codex, GitHub Copilot and Devin
+  // Desktop (Windsurf), and "Claude app (chat)" needs a short form of its own.
+  eq(['claude-desktop', 'codex', 'copilot-cli', 'dsh', 'windsurf'].map((id) => model.harnessToken(id, model.HARNESS_LABELS[id])),
+    ['Claude app', 'Codex', 'Copilot', 'DeepSeek', 'Devin Desktop'], 'the known products whose labels are long get SHORT forms, never an ellipsis');
   ok(Object.entries(model.HARNESS_LABELS).every(([id, l]) => model.harnessToken(id, l).length <= model.HARNESS_TOKEN_CHARS
     && !model.harnessToken(id, l).endsWith('…')), 'every known product fits the harness token whole');
   eq(model.harnessToken(null, null), model.UNKNOWN_HARNESS, 'a save that named no tool says "unknown tool" — absent is not blank');
@@ -2337,8 +2342,8 @@ section('§21 line two: `[warnings ·][machine ·]model — headline`, whole-tok
   ok(sameTool.rows[0].label.includes('Claude Code') && /recorded as “Claude Code \(desktop\)”/.test(sameTool.rows[0].toolTip),
     '…the row says `Claude Code`, and the agent\'s own spelling stays in the tooltip');
   const realHandover = build([R({ scope: 'b', harness: 'Claude Desktop', previousHarness: 'claude-code' })]);
-  ok(realHandover.rows[0].sublabel.startsWith('Claude Desktop ← Claude Code'),
-    'CONTROL — Claude Desktop after Claude Code IS a handover: two products, never merged');
+  ok(/^Claude app( \(chat\))? ← Claude Code/.test(realHandover.rows[0].sublabel),
+    'CONTROL — the Claude app\'s chat (saved as “Claude Desktop”) after Claude Code IS a handover: two products, never merged');
 
   // ── `handoff trimmed`, AND ONLY FOR `trimmed` ──────────────────────────
   const kinds = build([

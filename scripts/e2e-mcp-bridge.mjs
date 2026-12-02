@@ -236,7 +236,7 @@ try {
     const ov = await text('[data-stg-panel] > .cur-ov');
     step('the overview: CONNECTED · NEEDS ATTENTION · TOOLS WORKING · LAST USED', /CONNECTED[^]*NEEDS ATTENTION[^]*TOOLS WORKING[^]*LAST USED/.test(ov || '') && !/HANDOFF|SAVES/.test(ov || ''), (ov || '').slice(0, 200));
     const nx = await text('#mcpi-next-step');
-    step('Next step lists Claude Desktop as not connected yet', /Next step · \d+ to do/.test(nx || '') && /Claude Desktop isn’t connected yet\./.test(nx || ''), (nx || '').slice(0, 300));
+    step('Next step lists Claude Desktop as not connected yet', /Next step · \d+ to do/.test(nx || '') && /Claude app \(chat\) isn’t connected yet\./.test(nx || ''), (nx || '').slice(0, 300));
   }
 
   // ── 0b. ② Skills ──────────────────────────────────────────────────────
@@ -361,7 +361,7 @@ try {
     let parsed = null;
     try { parsed = JSON.parse(entry); } catch { /* not JSON */ }
     step('Install for me shows "Check the change · nothing written yet", "{App} — {path}" and "Adds:" with the exact setup text',
-      /Check the change · nothing written yet/.test(plan || '') && /Claude Desktop —~\/Library\/Application Support\/Claude\/claude_desktop_config\.json/.test(plan || '')
+      /Check the change · nothing written yet/.test(plan || '') && /Claude app \(chat\) —~\/Library\/Application Support\/Claude\/claude_desktop_config\.json/.test(plan || '')
       && /Adds:/.test(plan || '') && !!parsed && typeof parsed.command === 'string', (plan || '').slice(0, 300));
     step('…"Your other connections stay as they are: other-server."', kept === 'Your other connections stay as they are: other-server.', kept);
     step('…"Backup: {file name}"', /Backup: claude_desktop_config\.json\.curator-backup-/.test(plan || ''), (plan || '').match(/Backup:[^\n]*/)?.[0]);
@@ -379,8 +379,9 @@ try {
     const backups = readdirSync(path.dirname(CLAUDE)).filter((f) => f.startsWith('claude_desktop_config.json.curator-backup-'));
     step('…with a backup of the original beside it', backups.length === 1 && readFileSync(path.join(path.dirname(CLAUDE), backups[0]), 'utf8') === ORIGINAL, backups.join(', '));
     const line = await text('[data-mcpi-results] [data-mcpi-result]');
-    step('the result: "✓ Claude Desktop is set up. Quit Claude Desktop completely and open it again to use My Curator."',
-      /✓ Claude Desktop is set up\. Quit Claude Desktop completely and open it again to use My Curator\./.test(line || ''), line);
+    // v4.11 (owner D7): the row is "Claude app (chat)"; the app quit is "the Claude app".
+    step('the result: "✓ Claude app (chat) is set up. Quit the Claude app completely and open it again to use My Curator."',
+      /✓ Claude app \(chat\) is set up\. Quit the Claude app completely and open it again to use My Curator\./.test(line || ''), line);
     step('the other apps were not written', !existsSync(CURSOR) && !/my-curator/.test(readFileSync(AG, 'utf8')));
   }
   await click('[data-mcpi-act="check-again"]');
@@ -393,7 +394,7 @@ try {
     await openRow('claude-desktop');
     const def = await text('#mcpi-rows [data-mcpi-tool="claude-desktop"] [data-mcpi-default]');
     step('its one sentence: "Connected. Claude Desktop hasn’t used My Curator since it was set up {age} — quit and reopen …"',
-      /^Connected\. Claude Desktop hasn’t used My Curator since it was set up .+ — quit and reopen Claude Desktop if it doesn’t show up\.Test connection$/.test((def || '').trim()), def);
+      /^Connected\. Claude app \(chat\) hasn’t used My Curator since it was set up .+ — quit and reopen the Claude app if it doesn’t show up\.Test connection$/.test((def || '').trim()), def);
   }
 
   // ── 2. Test connection ─────────────────────────────────────────────────
@@ -402,7 +403,7 @@ try {
   {
     const t = await text('#mcpi-rows [data-mcpi-tool="claude-desktop"] [data-mcpi-default]');
     step('Test connection on Claude Desktop: "Works — My Curator starts the way Claude Desktop starts it and answers with all 24 tools."',
-      /Connected\. Works — My Curator starts the way Claude Desktop starts it and answers with all 24 tools\./.test(t || ''), t);
+      /Connected\. Works — My Curator starts the way the Claude app starts it and answers with all 24 tools\./.test(t || ''), t);
   }
 
   // ── 3. Remove ─────────────────────────────────────────────────────────
@@ -411,7 +412,7 @@ try {
   {
     const rm = await page.evaluate(() => { const b = document.querySelector('#mcpi-rows [data-mcpi-tool="claude-desktop"] [data-mcpi-act="remove"]');
       return b ? b.className + ' | ' + b.closest('.cur-fold-line').textContent : null; });
-    step('Details: "Remove The Curator from Claude Desktop" with Remove as the danger button', /btn-danger/.test(rm || '') && /Remove The Curator from Claude Desktop/.test(rm || ''), rm);
+    step('Details: "Remove The Curator from Claude Desktop" with Remove as the danger button', /btn-danger/.test(rm || '') && /Remove The Curator from Claude app \(chat\)/.test(rm || ''), rm);
   }
   await click('#mcpi-rows [data-mcpi-tool="claude-desktop"] [data-mcpi-act="remove"]');
   await until('the remove preview', () => !!document.querySelector('[data-mcpi-plan]'));

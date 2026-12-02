@@ -1,0 +1,122 @@
+// views/connect-chat-model.js — the PURE half of Your brain › Connect a chat
+// app (v4.11, owner decision D2; acceptance picture m5): the model and the
+// markup, DOM-free, so scripts/test-harness-doors.js renders the drawer's body
+// in Node, in both modes. The drawer itself (the reader, the presses, the
+// installer calls) is views/connect-chat.js.
+
+import { drawerGroup } from '../shared/drawer.js';
+import { stepsRail } from '../shared/viz.js';
+import { linkButton } from '../shared/button.js';
+import { notice } from '../shared/notice.js';
+import {
+  CHAT_DOOR, AGENT_DOOR, pickModel, pickListHtml, pickStepHtml, pickSkeletonHtml, pickCountWords,
+  chosenHeadHtml, chosenNoteHtml,
+} from '../shared/harness-pick.js';
+import { renderPlanCard, renderResults, isInstallable, skillDownloadLink } from './mcp-install.js';
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+const isStr = (v) => typeof v === 'string' && v.trim().length > 0;
+
+/** The question to try, and the drawer's ids. */
+export const TRY_QUESTION = 'What domains are in my Curator?';
+export const CHAT_DOOR_ID = 'dm-connect-chat';
+export const CC_INPUT_ID = 'cc-pick-q';
+const INPUT_ID = CC_INPUT_ID;
+
+/** What the answer to the try-it question should name. */
+export function tryAnswerWords(domainCount) {
+  if (!Number.isInteger(domainCount) || domainCount < 0) return 'the answer should name your domains';
+  if (domainCount === 0) return 'the answer should say there are no domains yet';
+  return 'the answer should name your ' + (domainCount === 1 ? 'one domain' : domainCount + ' domains');
+}
+
+/**
+ * THE MODEL (pure).
+ *   s = { step: 'pick'|'app', id, query, busy, error, plan, results }
+ *   catalogue  the install status's catalogue, or null while it loads
+ *   status     the full install status (tools, platform, manualSnippets), or null
+ *   o = { pro, machineWord, domainCount }
+ */
+export function chatDoorModel(s, catalogue, status, o = {}) {
+  const word = isStr(o.machineWord) ? o.machineWord : 'computer';
+  const st = s || { step: 'pick' };
+  const m = { step: st.step === 'app' ? 'app' : 'pick', pro: o.pro === true, machineWord: word, loading: !Array.isArray(catalogue) };
+  const steps = ['Which app?', 'Connect', 'Teach it', 'Try it'];
+  if (m.step === 'pick') {
+    m.rail = steps.map((label) => ({ label, state: 'todo' }));
+    m.pick = m.loading ? null : pickModel(catalogue, { door: 'knowledge', query: st.query, pro: m.pro });
+    return m;
+  }
+  const e = (catalogue || []).find((x) => x && x.id === st.id) || null;
+  m.entry = e;
+  const row = status && Array.isArray(status.tools) ? status.tools.find((t) => t && t.id === st.id) : null;
+  const connected = !!(e && e.connected);
+  const platform = status && status.platform;
+  m.rail = steps.map((label, i) => ({ label, state: i === 0 || (i === 1 && connected) ? 'done' : 'todo',
+    sub: i === 0 && e ? e.label : undefined }));
+  m.error = isStr(st.error) ? st.error : null;
+  // 1 · CONNECTED — today's installer where it can write, else the entry to copy.
+  const installable = !!(row && isInstallable(row, platform));
+  const needsUpdate = !!(row && row.status === 'needs-update');
+  m.connect = {
+    kind: connected && !needsUpdate ? 'ready' : needsUpdate ? 'needs-you' : 'off',
+    title: 'Connected to The Curator',
+    sub: (e ? e.label.replace(/\s*\(chat\)$/i, '') + '’s settings file' : 'the app’s settings file') + ' · this ' + word + ' only',
+    action: connected && !needsUpdate ? null
+      : installable ? { kind: 'primary', label: needsUpdate ? 'Update it' : 'Connect', attrs: { 'data-cc-act': 'plan' } }
+        : row ? { kind: connected ? 'secondary' : 'primary', label: 'Copy the entry', attrs: { 'data-cc-act': 'copy-entry' } } : null,
+    after: installable && !connected ? 'You see what changes first, and a copy of the file is kept. Then quit and reopen the app.' : '',
+  };
+  m.plan = st.plan || null;
+  m.results = st.results || null;
+  m.busy = st.busy || null;
+  // 2 · KNOWS HOW TO USE THE CURATOR — the skill on the app's account: unseeable here.
+  m.skill = {
+    kind: 'unknown', unseen: true,
+    title: 'Knows how to use The Curator',
+    sub: 'the my-curator skill · kept on your Claude account, so it can’t be checked here · upload it in Claude: Customize → Skills',
+  };
+  // 3 · TRY IT — a question, never a gate.
+  m.tryIt = { title: 'Try it', sub: 'Ask this in a new chat; ' + tryAnswerWords(o.domainCount) + '.', question: TRY_QUESTION };
+  m.noteHtml = e ? chosenNoteHtml(e) : '';
+  return m;
+}
+
+/** THE MARKUP (pure). `infoHtml` TRUSTED. */
+export function chatDoorHtml(m, o = {}) {
+  const rail = stepsRail({ label: CHAT_DOOR, steps: m.rail });
+  const cross = '<p class="kit-pick-cross-link">' + esc('Want an agent harness to work on a project too?') + ' '
+    + linkButton({ label: 'Agents’ brain › ' + AGENT_DOOR, attrs: { 'data-cc-act': 'agent-door' } }) + '</p>';
+  if (m.step === 'pick') {
+    const list = m.loading ? pickSkeletonHtml() : pickListHtml(m.pick, { pro: m.pro, machineWord: m.machineWord });
+    return '<div class="cc-door" data-door="knowledge">' + rail
+      + '<p class="kit-pick-runs">' + esc('Two things, then a question to try. The chat can then search your domains and save to them.') + ' <strong>' + esc('No project, no instruction file, no first save.') + '</strong></p>'
+      + pickStepHtml({ inputId: INPUT_ID, query: o.query || '', listHtml: list, countWords: m.loading ? '' : pickCountWords(m.pick) })
+      + cross + '</div>';
+  }
+  const e = m.entry;
+  const planHtml = m.results ? renderResults(m.results, [], null)
+    : m.plan ? renderPlanCard(m.plan, [], m.busy) : '';
+  const groups = drawerGroup({
+    label: 'Two things', route: 'this ' + m.machineWord,
+    rows: [
+      { kind: m.connect.kind, title: m.connect.title, sub: [m.connect.sub, m.connect.after].filter(Boolean).join(' · '),
+        action: m.plan || m.results ? null : m.connect.action, extraHtml: planHtml },
+      { kind: m.skill.kind, unseen: m.skill.unseen, title: m.skill.title, sub: m.skill.sub,
+        extraHtml: skillDownloadLink('my-curator', 'Download the skill') },
+    ],
+  }) + drawerGroup({
+    label: 'Try it', route: 'a question, not a check',
+    rows: [{ kind: 'off', title: m.tryIt.title, sub: m.tryIt.sub, action: { kind: 'secondary', label: 'Copy', attrs: { 'data-cc-act': 'copy-try' } },
+      extraHtml: '<div class="kit-pick-copy"><pre data-part="try-question">' + esc(m.tryIt.question) + '</pre></div>' }],
+  });
+  return '<div class="cc-door" data-door="knowledge">' + rail
+    + (e ? chosenHeadHtml(e, { pro: m.pro }) : '')
+    + (m.error ? notice({ tone: 'error', title: 'That did not finish.', line: m.error }) : '')
+    + groups + m.noteHtml + cross + '</div>';
+}
+

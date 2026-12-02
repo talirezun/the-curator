@@ -161,7 +161,7 @@ section('§5 the default view and Test connection');
   ok(/Connected\. Claude Desktop last used My Curator <span data-age-at=[^>]*>2 days ago<\/span>\.[^]*data-mcpi-act="check-entry" data-tool="claude-desktop">Test connection/.test(row(h, 'claude-desktop')),
     'connected and used: "Connected. {App} last used My Curator {age}." [Test connection]');
   const fresh = status([{ ...SAMPLE[0], lastStartedAt: iso(9 * 86400e3), entryWrittenAt: iso(3600e3) }]);
-  ok(/Connected\. Claude Desktop hasn’t used My Curator since it was set up <span data-age-at=[^>]*>1 hr ago<\/span> — quit and reopen Claude Desktop if it doesn’t show up\./.test(M.renderAgentApps({ status: fresh })),
+  ok(/Connected\. Claude Desktop hasn’t used My Curator since it was set up <span data-age-at=[^>]*>1 hr ago<\/span> — quit and reopen the Claude app if it doesn’t show up\./.test(M.renderAgentApps({ status: fresh })),
     'not used since we set it up: the deck’s sentence with the age');
   ok(!/check-entry/.test(row(h, 'antigravity')), 'Test connection only where the server can test (`checkEntry`)');
   const r = (c) => M.testResultWords('Claude Desktop', c, 'darwin');
@@ -174,7 +174,7 @@ section('§5 the default view and Test connection');
   ok(r({ result: { results: [{ ran: false, starts: false, code: 'launch_file_missing', path: '/old/launch' }] } }).text
     === 'Doesn’t start: it points at /old/launch, which is no longer on this Mac.', 'a missing file: named');
   const tested = M.renderAgentApps({ status: st, checks: { 'claude-desktop': { result: { results: [{ ran: true, starts: true, toolCount: 24 }] } } } });
-  ok(/Connected\. Works — My Curator starts the way Claude Desktop starts it/.test(row(tested, 'claude-desktop')), 'the result replaces the sentence’s second half');
+  ok(/Connected\. Works — My Curator starts the way the Claude app starts it/.test(row(tested, 'claude-desktop')), 'the result replaces the sentence’s second half');
 }
 
 section('§6 Details: only files that exist, plus the one Install for me would create');

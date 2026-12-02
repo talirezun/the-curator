@@ -474,7 +474,7 @@ try {
       for (const action of ['install', 'remove']) {
         const its = plan(w, action, { running: { checked: true, running: true } });
         ok(`[${K}] ${action} while Claude Desktop runs → refused app_running, in words`, its.length === 1 && its[0].refused && its[0].refused.reason === 'app_running'
-          && its[0].refused.message === 'Quit Claude Desktop fully (system tray → Quit), then press Install for me' && its[0]._nextText === undefined);
+          && its[0].refused.message === 'Quit the Claude app fully (system tray → Quit), then press Install for me' && its[0]._nextText === undefined);
         ok(`[${K}] …and the executor writes nothing for it`, run(w, its[0]).reason === 'app_running');
       }
       ok(`[${K}] a running probe that could NOT look (checked:false) does not block`, plan(w, 'install', { running: { checked: false, running: false } })[0].action === 'update');
@@ -541,7 +541,7 @@ try {
       w.renameHook = (a, b) => { if (b === L.c[1]) throw Object.assign(new Error('locked'), { code: 'EACCES' }); };
       const r = run(w, it);
       w.renameHook = null;
-      ok(`[${K}] locked for good → refused file_locked`, r.outcome === 'refused' && r.reason === 'file_locked' && /quit Claude Desktop/i.test(r.message));
+      ok(`[${K}] locked for good → refused file_locked`, r.outcome === 'refused' && r.reason === 'file_locked' && /quit the Claude app/i.test(r.message));
       ok(`[${K}] …the message says a leftover .tmp-… file may remain and is safe to delete`, /\.tmp-/.test(r.message) && /safe to delete/.test(r.message));
       eq(`[${K}] …after ${M.WIN_RENAME_BACKOFF_MS.length + 1} attempts`, w.renames, M.WIN_RENAME_BACKOFF_MS.length + 1);
       ok(`[${K}] …waiting at most ~3 s in all`, sum(w.sleeps) <= 3000 && sum(w.sleeps) === sum(M.WIN_RENAME_BACKOFF_MS));
@@ -701,7 +701,7 @@ try {
       appxOut = 'Claude_pzs8sxrjxfjjc\r\n';
       s = await call('GET', '/api/mcp/install/status');
       let pre = cdOf(s);
-      ok(`[${K}] an MSIX package that was never opened → shown, manual config_not_found ("Open Claude Desktop once")`, pre && pre.status === 'manual' && pre.reason.code === 'config_not_found' && /Open Claude Desktop once/.test(pre.reason.message) && pre.detected.by === 'app');
+      ok(`[${K}] an MSIX package that was never opened → shown, manual config_not_found ("Open the Claude app once", v4.11)`, pre && pre.status === 'manual' && pre.reason.code === 'config_not_found' && /Open the Claude app once/.test(pre.reason.message) && pre.detected.by === 'app');
       ok(`[${K}] …with every writable candidate named, and Copy still offered`, pre.candidates.filter((c) => c.write).length === 3 && typeof s.body.manualSnippets['claude-desktop'] === 'string');
       appxOut = '';
       w.mkdir(L.pkg);

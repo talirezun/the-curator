@@ -160,6 +160,9 @@ export const DOCS_LINKS = {
   'context.session-start': { file: 'user-guide.md', anchor: 'session-start-and-the-context-window' },
   // v3.77.0 — Context step 5 "Setup" and MCP bridge "Tools on this Mac".
   'context.setup': { file: 'user-guide.md', anchor: '13e-the-setup-check-in-the-app' },
+  // v4.11 (harness setup, owner D1 · D2): the two Connect doors' ⓘ cards.
+  'connect.one-setup': { file: 'user-guide.md', anchor: 'where-each-agent-harness-runs--one-setup-several-places' },
+  'connect.chat-app': { file: 'user-guide.md', anchor: 'connect-a-chat-app-your-brain' },
   'settings.github-token': { file: 'user-guide.md', anchor: 'github-read-only-token' },
   'app.what-is-this': { file: 'user-guide.md', anchor: '1-what-is-this-app' },
   'app.first-run': { file: 'user-guide.md', anchor: '5-first-run--the-getting-started-panel' },

@@ -69,11 +69,11 @@ section('§2 the stale-connection rule');
   ok(!/data-mcpi-item="tools-changed"/.test(same) && !/data-mcpi-extra/.test(row(same, 'claude-desktop')),
     'the SAME tools: nothing in Next step, no extra line in its fold');
   const changed = renderMcpPage(withBridge({ tools: 'changed', notice: 'warn', missing: ['save_foundation'] })).html;
-  ok(/data-mcpi-item="tools-changed"[^>]*><p class="cur-fold-line-text"><strong>Claude Desktop is still using the previous version of My Curator\. Quit Claude Desktop completely and open it again\.<\/strong>/.test(next(changed)),
+  ok(/data-mcpi-item="tools-changed"[^>]*><p class="cur-fold-line-text"><strong>Claude Desktop is still using the previous version of My Curator\. Quit the Claude app completely and open it again\.<\/strong>/.test(next(changed)),
     'CHANGED tools: the deck’s bold sentence in the Next step card');
   ok(/data-mcpi-extra[^>]*><p class="cur-fold-line-text"><strong>Claude Desktop is still using the previous version/.test(row(changed, 'claude-desktop')), '…and in its fold');
   const unknown = renderMcpPage(withBridge({ tools: 'unknown', notice: 'soft' })).html;
-  ok(/Claude Desktop has been open since \d\d:\d\d, from before The Curator updated\. If My Curator seems to be missing something there, quit Claude Desktop completely and open it again\./.test(row(unknown, 'claude-desktop'))
+  ok(/Claude Desktop has been open since \d\d:\d\d, from before The Curator updated\. If My Curator seems to be missing something there, quit the Claude app completely and open it again\./.test(row(unknown, 'claude-desktop'))
     && !/data-mcpi-item="tools-changed"/.test(unknown), 'UNKNOWN tools: the deck’s plain sentence in its fold, never a Next step item');
 }
 
@@ -100,8 +100,8 @@ section('§4 one app, one reading');
     connectedVia: { id: 'claude-desktop', label: 'Claude Desktop' }, usedAt: iso(17 * 60e3), verdict: 'connected', toFix: 0 }); d.manualSnippets['claude-code'] = '{"mcpServers":{"my-curator":{}}}'; });
   const h = renderMcpPage(via).html;
   ok(/<span class="cur-fold-meta">connected<\/span>/.test(row(h, 'claude-code'))
-    && /Connected through Claude Desktop’s settings\. Claude Code last used My Curator <span data-age-at=[^>]*>17 min ago<\/span>\./.test(row(h, 'claude-code')),
-  'Claude Code: "connected", and "Connected through Claude Desktop’s settings. Claude Code last used My Curator 17 min ago."');
+    && /Connected through the Claude app’s settings\. Claude Code last used My Curator <span data-age-at=[^>]*>17 min ago<\/span>\./.test(row(h, 'claude-code')),
+  'Claude Code: "connected", and "Connected through the Claude app’s settings. Claude Code last used My Curator 17 min ago." (v4.11, owner D7)');
 }
 
 section('§5 no machine name');

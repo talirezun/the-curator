@@ -1134,9 +1134,16 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   // states say done / to do in words); the pin re-pointed from prj-step's
   // is-current/✓ to the rail's data-step-state.
   const states = (h) => [...h.matchAll(/data-step-state="([a-z-]+)"/g)].map((x) => x[1]).join();
-  ok(states(atComputer) === 'done,todo,todo' && states(atProject) === 'done,done,todo' && states(done) === 'done,done,done',
-    'the step header ADVANCES with the readings (computer → project → all done)', [states(atComputer), states(atProject), states(done)]);
-  ok(/aria-label="Connect an agent harness"/.test(done) && /Pick the agent harness/.test(words(done)), 'the rail says "agent harness" (P6-D0)');
+  // v4.11 (harness setup, owner D2, mockups m1/m2): the rail is the FOUR
+  // things — Which do you use? · Set it up here · Knows this project · First
+  // save. RETIRED BY NAME: the three-step 'done,todo,todo' header and "Pick
+  // the agent harness" (the steps of the 6.1 flow).
+  const atBlock = P.connectFlowHtml({ step: 'computer', chosen: { id: 'c', label: 'Cursor' }, computerHtml: '<p>c</p>', projectHtml: '<p>p</p>', computerDone: true, blockDone: true });
+  ok(states(atComputer) === 'done,todo,todo,todo' && states(atProject) === 'done,done,todo,todo' && states(atBlock) === 'done,done,done,todo' && states(done) === 'done,done,done,done',
+    'the step header ADVANCES with the readings (picked → set up here → knows this project → first save)', [states(atComputer), states(atProject), states(atBlock), states(done)]);
+  ok(/aria-label="Connect an agent harness"/.test(done) && /Which do you use\?/.test(words(done)) && /Set it up here/.test(words(done)) && /First save/.test(words(done)),
+    'the rail says "agent harness" (P6-D0) and names the four things');
+  ok(/kit-steps-sub">Cursor</.test(atComputer), '…and the picked harness rides under the first step');
   ok(/data-prj-connect="done"/.test(atComputer) && /set up for this project/.test(words(done)), 'there is a Done, and a finished flow says so');
   ok(/On this computer[\s\S]*For this project/.test(words(atComputer)), 'the computer part comes first, then the project part');
   const cm = lift(mv, 'connectModel');

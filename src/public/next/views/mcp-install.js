@@ -85,7 +85,7 @@ export const WINDOWS_INSTALLABLE = Object.freeze(['claude-desktop']);
 /** The small greyscale label on the one Windows row that can be installed. */
 export const WINDOWS_NEW_LABEL = 'New on Windows — tell us if it works';
 /** Said OPEN after Claude Desktop is changed on Windows. */
-export const WINDOWS_RESTART_LINE = 'Quit Claude Desktop fully (system tray → Quit), reopen it, then press Check again';
+export const WINDOWS_RESTART_LINE = 'Quit the Claude app fully (system tray → Quit), reopen it, then press Check again';
 
 /** Whether a click may write this app's file on this platform ('' / darwin / linux: the status decides). */
 function writableHere(tool, platform) {
@@ -320,7 +320,7 @@ export function adaptInstallTool(t, machine) {
 export function viaWord(tool) {
   const v = tool && tool.via;
   if (!v) return '';
-  return 'through ' + (v.id === 'claude-desktop' ? 'Claude Desktop' : (v.label || 'another app'));
+  return 'through ' + (v.id === 'claude-desktop' ? 'the Claude app' : (v.label || 'another app'));
 }
 
 const btnG = (act, label, extra = '') => '<button type="button" class="btn btn-ghost btn-xs" data-mcpi-act="' + act + '"' + extra + '>' + escapeHtml(label) + '</button>';
@@ -383,11 +383,11 @@ export function reasonWords(tool) {
   const r = tool && tool.reason;
   const code = r && typeof r === 'object' ? r.code : '';
   const names = (list) => (Array.isArray(list) ? list : []).map((x) => (isStr(x) ? x : x && (x.display || x.file))).filter(isStr);
-  if (code === 'config_not_found') return 'Open Claude Desktop once, then press Check again';
+  if (code === 'config_not_found') return 'Open the Claude app once, then press Check again';
   if (code === 'config_ambiguous') {
     const live = (Array.isArray(tool.candidates) ? tool.candidates : []).filter((x) => x && x.live);
     const c = names(r.candidates).length ? names(r.candidates) : names(live).length ? names(live) : names(tool.files);
-    return 'Claude Desktop has more than one config file' + (c.length ? ': ' + c.join(' · ') : '')
+    return 'The Claude app has more than one config file' + (c.length ? ': ' + c.join(' · ') : '')
       + ' — nothing was changed. Add the entry to the one it uses.';
   }
   return reasonText(r);
@@ -413,7 +413,7 @@ function revealPathFor(tool, paths) {
  * file while it runs (`app_running`), so the row says so before anyone clicks.
  * macOS keeps its warn-and-allow lines unchanged.
  */
-export const APP_RUNNING_WORDS = 'Claude Desktop is running. Quit Claude Desktop fully (system tray → Quit), then press Install for me.';
+export const APP_RUNNING_WORDS = 'The Claude app is running. Quit the Claude app fully (system tray → Quit), then press Install for me.';
 /** Windows only: Claude Desktop is running, so Install for me is refused until it is quit. */
 function appRunningHere(tool, platform) {
   const r = tool && tool.running;
@@ -753,6 +753,9 @@ const btnS = (act, label, extra = '') => '<button type="button" class="btn btn-s
 const btnDanger = (act, label, extra = '') => '<button type="button" class="btn btn-danger btn-xs" data-mcpi-act="' + act + '"' + extra + '>' + escapeHtml(label) + '</button>';
 const showFileBtn = (p, label = 'Show the file') => '<button type="button" class="btn btn-secondary btn-xs" data-setup-act="reveal" data-path="' + escapeHtml(p) + '">' + escapeHtml(label) + '</button>';
 
+/** v4.11 (owner D7): the APP a quit sentence names — "the Claude app" for the row "Claude app (chat)". */
+function appWord(m) { return m && m.id === 'claude-desktop' ? 'the Claude app' : (m && m.label) || 'the app'; }
+
 /** A skill's own download — a link to this app's own copy, styled as the secondary button (every platform). */
 export function skillDownloadLink(skill, label) {
   const s = String(skill || '').replace(/[^A-Za-z0-9_-]/g, '') || 'my-curator';
@@ -876,8 +879,8 @@ export function appDefaultView(m, ctx = {}) {
     acts = copyBtn;
   } else {
     // Connected — its own line, or another app's (Claude Code through Claude Desktop's).
-    const head = m.via ? 'Connected through ' + (m.via.id === 'claude-desktop' ? 'Claude Desktop' : (m.via.label || 'another app')) + '’s settings.' : 'Connected.';
-    const res = testResultWords(m.label, check, m.platform);
+    const head = m.via ? 'Connected through ' + (m.via.id === 'claude-desktop' ? 'the Claude app' : (m.via.label || 'another app')) + '’s settings.' : 'Connected.';
+    const res = testResultWords(m.id === 'claude-desktop' ? 'the Claude app' : m.label, check, m.platform);
     const started = isStr(t.lastStartedAt) && Number.isFinite(Date.parse(t.lastStartedAt)) ? t.lastStartedAt : null;
     const written = isStr(t.entryWrittenAt) && Number.isFinite(Date.parse(t.entryWrittenAt)) ? t.entryWrittenAt : null;
     const used = newest(started, isStr(t.usedAt) ? t.usedAt : null);
@@ -885,7 +888,7 @@ export function appDefaultView(m, ctx = {}) {
     if (res) tail = ' ' + escapeHtml(res.text);
     else if (!m.via && written && (!started || Date.parse(started) < Date.parse(written))) {
       tail = ' ' + escapeHtml(m.label + ' hasn’t used My Curator since it was set up ') + ageHtml(written, now)
-        + escapeHtml(' — quit and reopen ' + m.label + ' if it doesn’t show up.');
+        + escapeHtml(' — quit and reopen ' + appWord(m) + ' if it doesn’t show up.');
     } else if (used && ageHtml(used, now)) {
       tail = ' ' + escapeHtml(m.label + ' last used My Curator ') + ageHtml(used, now) + '.';
     }
@@ -899,11 +902,11 @@ export function appDefaultView(m, ctx = {}) {
   const fact = rowBridgeFact(t.bridges) || bridgeFactFor(m.id, ctx.bridges);
   const notice = fact ? (NOTICES.has(fact.notice) ? fact.notice : noticeFor(fact.tools)) : 'none';
   if (notice === 'warn') {
-    extras.push(strong(m.label + ' is still using the previous version of My Curator. Quit ' + m.label + ' completely and open it again.'));
+    extras.push(strong(m.label + ' is still using the previous version of My Curator. Quit ' + appWord(m) + ' completely and open it again.'));
   } else if (notice === 'soft') {
     const at = clockWords(fact.startedAt, now);
     extras.push(escapeHtml(m.label + ' has been open since ' + (at || 'earlier') + ', from before The Curator updated. If My Curator seems to be missing something there, quit '
-      + m.label + ' completely and open it again.'));
+      + appWord(m) + ' completely and open it again.'));
   }
   for (const s of outdatedSkills(m)) extras.push(escapeHtml('Its ' + s + ' skill is out of date — see Skills below.'));
   return { html, acts, extras };
@@ -1036,7 +1039,7 @@ export function nextStepItems(models) {
     }
     const fact = rowBridgeFact(m.tool.bridges);
     if (fact && (NOTICES.has(fact.notice) ? fact.notice : noticeFor(fact.tools)) === 'warn') {
-      items.push({ key: 'tools-changed', id: m.id, html: strong(m.label + ' is still using the previous version of My Curator. Quit ' + m.label + ' completely and open it again.') });
+      items.push({ key: 'tools-changed', id: m.id, html: strong(m.label + ' is still using the previous version of My Curator. Quit ' + appWord(m) + ' completely and open it again.') });
     }
     for (const s of outdatedSkills(m)) {
       items.push({ key: 'skill', id: m.id, skill: s,
@@ -1133,7 +1136,8 @@ export function resultHtml(r, action, platform) {
     const why = isStr(r.message) ? r.message : isStr(r.reason) ? r.reason : 'it was left as it is';
     return { ok: false, html: '✗ ' + strong(label) + escapeHtml(' was not changed: ' + lowerFirst(why).replace(/\.$/, '') + '.') };
   }
-  const quit = strong('Quit ' + label + ' completely and open it again');
+  // v4.11: the APP is quit ("the Claude app"), whatever the row is called.
+  const quit = strong('Quit ' + (isStr(r.appName) ? r.appName : label) + ' completely and open it again');
   if (action === 'remove' || action === 'restore') {
     const what = action === 'remove' ? 'Remove The Curator from ' + label : 'Put back the original settings file';
     return { ok: true, html: '✓ ' + strong(label) + escapeHtml(' — ' + what + '. ') + (outcome === 'unchanged' ? '' : quit + '.') };

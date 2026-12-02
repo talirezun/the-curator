@@ -127,7 +127,8 @@ const CC_MACHINE = {
 
   const c = S.machineRowVerdicts(CC_MACHINE, HOME);
   eq('Claude Code configured only through Claude Desktop’s file → connectedVia Claude Desktop', c.connectedVia && c.connectedVia.id, 'claude-desktop');
-  eq('…with the quiet line', c.connectedVia.text, 'Uses Claude Desktop’s entry.');
+  // v4.11 (owner D7): the app is "the Claude app" on screen (its row: "Claude app (chat)").
+  eq('…with the quiet line', c.connectedVia.text, 'Uses the Claude app’s entry.');
   eq('…naming the file', c.connectedVia.display, '~/Library/Application Support/Claude/claude_desktop_config.json');
   ok('…and `named` is true (a file this check reads names my-curator)', c.named === true);
   ok('a bridge configured in its OWN file has no connectedVia',
@@ -199,7 +200,8 @@ R.__setBridgeDeps({
   ok('Claude Desktop carries its open bridge', cd && cd.bridges && cd.bridges.count === 1, cd && cd.bridges);
   eq('…whose tools are different → notice warn', cd.bridges.notice, 'warn');
   eq('…naming the version it runs', cd.bridges.version, '3.86.0');
-  ok('…with the remedy for Claude Desktop', /^Quit Claude Desktop \(Claude › Quit, or ⌘Q/.test(cd.bridges.remedy || ''), cd.bridges.remedy);
+  // v4.11 (owner D7): the row is "Claude app (chat)"; the APP is what is quit.
+  ok('…with the remedy for the Claude app', /^Quit the Claude app \(Claude › Quit, or ⌘Q/.test(cd.bridges.remedy || ''), cd.bridges.remedy);
   eq('…and the current tool count beside it', cd.bridges.toolCount, cur.toolCount);
   eq('…so the row is to-fix (changed tools)', cd.verdict, 'to-fix');
   eq('…counting ONE reason: "can be added" is not-connected, never a fix', cd.toFix, 1);
@@ -211,7 +213,7 @@ R.__setBridgeDeps({
   const cc = row('claude-code');
   eq('Claude Code keeps its installer status (copy only)', cc.status, 'manual');
   eq('…but reads connected through Claude Desktop', cc.verdict, 'connected');
-  eq('…with the relation', cc.connectedVia && cc.connectedVia.label, 'Claude Desktop');
+  eq('…with the relation', cc.connectedVia && cc.connectedVia.label, 'the Claude app');
 
   const oc = row('opencode');
   eq('OpenCode: used, per the log', oc.usedAt, USED);

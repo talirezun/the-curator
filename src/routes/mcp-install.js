@@ -43,14 +43,14 @@ import express from 'express';
 import { existsSync } from 'node:fs';
 import { getDomainsDir } from '../brain/config.js';
 import { getMcpLauncherPath, getMcpServerPath } from '../brain/mcp-launcher.js';
-import { adapterFor, mcpEntryFor } from '../brain/harness-adapters.js';
+import { adapterFor, appNameFor, mcpEntryFor, harnessCatalogue } from '../brain/harness-adapters.js';
 import { tildeUnder, machineWord, collectMachineSetup, machineRowVerdicts, STATES } from '../brain/setup-check.js';
 import { detectBridgeProcesses, bridgesByApp } from '../brain/mcp-bridge-status.js';
 import { appPath } from '../brain/paths.js';
 import { userErrorText } from '../brain/user-errors.js';
 import { readUsageLinesUnion, summariseSessions } from '../brain/mcp-usage.js';
 import {
-  detectRunning, detectTools, detectWinAppx, detectWinClaudeRunning,
+  detectRunning, detectTools, detectWinAppx, detectWinClaudeRunning, detectClis, detectSurfaces, surfaceBins, cliBinFor,
 } from '../brain/harness-detect.js';
 import {
   ACTIONS, INSTALL_IDS, TOKEN_RE, TOKEN_TTL_MS, executeItem, inspectTool, installActionFor, installAppsDirs,
@@ -186,7 +186,7 @@ async function winClaude(home, theIO, deps, { eagerAppx = false } = {}) {
   return { roots, win: w };
 }
 
-const WIN_RESTART = 'Quit Claude Desktop fully (system tray → Quit), reopen it, then press Check again';
+const WIN_RESTART = 'Quit the Claude app fully (system tray → Quit), reopen it, then press Check again';
 
 /**
  * The launch line (ONLY from buildCuratorEntry) and whether it needs the
@@ -225,8 +225,8 @@ function canWriteHere() { const p = installPlatform(); return p === 'darwin' || 
 function restartHint(id, label, running) {
   if (id === 'claude-desktop') {
     return running.checked && running.running
-      ? 'Quit Claude Desktop first for the safest install — it rewrites its own config file — then reopen it.'
-      : 'Claude Desktop rewrites its own config file: quit it first for the safest install, then open it.';
+      ? 'Quit the Claude app first for the safest install — it rewrites its own config file — then reopen it.'
+      : 'The Claude app rewrites its own config file: quit it first for the safest install, then open it.';
   }
   if (running.checked && running.running) return `Quit and reopen ${label}`;
   if (running.checked) return `Open ${label} to load the change`;
@@ -311,8 +311,11 @@ export async function buildStatus() {
       : windows ? (wc ? wc.win.candidates.map((c) => c.file) : [])
         : targetsFor(id, home, theIO).map((t) => t.file);
   }
+  // v4.11: ONE login shell answers for the install rows' commands AND the
+  // surfaces' commands (Pro's "found here", owner decision D10).
+  const clis = await detectClis([...new Set([...mcpHarnessIds().map(cliBinFor).filter(Boolean), ...(mac ? surfaceBins() : [])])], deps);
   const [detected, running, stamps, bp] = await Promise.all([
-    detectTools({ home, configFiles, deps }),
+    detectTools({ home, configFiles, deps, clis }),
     mac ? detectRunning(deps) : Promise.resolve({ checked: false, byId: {} }),
     sessionStampsById(),
     bridgeReading(),
@@ -503,7 +506,30 @@ export async function buildStatus() {
     tools,
     notFound,
     manualSnippets,
+    catalogue: statusCatalogue(tools, mac ? detectSurfaces({ home, clis, deps }) : null),
   };
+}
+
+/**
+ * v4.11 (owner decisions D1, D2, D10): the two doors' pick list — one entry
+ * per agent harness (plus the extra picks, which have their own setup), with
+ * where it runs and, on a Mac, which of those surfaces were FOUND here
+ * (`detected`: true · false · null = can't tell). `found` is the row's own
+ * detection (app, command or config file). Read-only; nothing here decides a
+ * state.
+ */
+export function statusCatalogue(tools, surfaces) {
+  const byId = new Map((tools || []).map((r) => [r.id, r]));
+  return harnessCatalogue().map((e) => {
+    const row = byId.get(e.id) || null;
+    const det = surfaces && surfaces.byHarness ? surfaces.byHarness[e.id] || {} : null;
+    return {
+      ...e,
+      surfaces: e.surfaces.map((s) => ({ ...s, detected: det && s.id in det ? det[s.id] : null })),
+      found: !!(row && row.detected && row.detected.by),
+      connected: !!(row && (row.status === 'connected' || row.status === 'needs-update' || row.connectedVia)),
+    };
+  });
 }
 
 router.get('/status', async (_req, res) => {
@@ -658,8 +684,8 @@ export async function applyHandler(req, res) {
           : executeItem(it, { home: plan.home, io: theIO });
       }
       const restart = (r.outcome === 'written' || r.outcome === 'created')
-        ? (plan.platform === 'win32' ? WIN_RESTART : `Quit and reopen ${it.label}`) : null;
-      results.push({ ...pub, action: it.action, outcome: r.outcome, ...(r.reason ? { reason: r.reason } : {}), message: r.message, ...(r.backup ? { backup: r.backup } : {}), restart });
+        ? (plan.platform === 'win32' ? WIN_RESTART : `Quit and reopen ${appNameFor(it.id) || it.label}`) : null;
+      results.push({ ...pub, appName: appNameFor(it.id) || it.label, action: it.action, outcome: r.outcome, ...(r.reason ? { reason: r.reason } : {}), message: r.message, ...(r.backup ? { backup: r.backup } : {}), restart });
     }
     for (const k of rec.basis.keys()) {
       if (seen.has(k)) continue;

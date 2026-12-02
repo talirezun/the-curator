@@ -1881,6 +1881,10 @@ section('S6 -- THE TEARDOWN TAKES BOTH PANELS DOWN');
     function subscribeAgeTicker() { ageSubs.on++; return () => { ageSubs.off++; }; }
     // Phase 3: the page follows the Pro switch; inert here.
     function onProChange() { return () => {}; }
+    // v4.11: the chat door's one-shot request (views/connect-chat.js). Inert here: none pending.
+    function takeConnectChatRequest() { return false; }
+    function prefetchCatalogue() {}
+    function openChatDoor() {}
     function closeAllListboxes() {}
     let renderDeferred = null;
     function disarmSemanticScan() {}

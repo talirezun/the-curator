@@ -96,6 +96,9 @@ import { showToast } from '../shared/toast.js';
 // is hoisted and available whichever of the two views evaluates first — and it
 // is called from a click handler, long after both have finished evaluating.
 import { requestProject } from './memory.js';
+// v4.11: Your brain › Connect a chat app (owner D2).
+import { openConnectChat, takeConnectChatRequest } from './connect-chat.js';
+import { prefetchCatalogue } from './harness-catalogue.js';
 
 // ── THE TWO PANELS THIS PAGE HOSTS (v3.64.0) ─────────────────────────────
 //
@@ -4296,6 +4299,7 @@ function domainMenuCfg(domain, readonly, items) {
     mirror: readonly,
     offerProject: !readonly && !simpleDrawn('projects'),
     offerShared: !readonly && !simpleDrawn('shared'),
+    offerChat: true,
   });
   return {
     id: 'dm-more',
@@ -4712,7 +4716,24 @@ function onDomainMenu(value, domain) {
     openDomainTab('shared');
     focusId(DOMAIN_TABS_ID + '-tab-shared');
     openSharedBrainFlow(value === 'start-shared' ? 'create' : 'join', { domain: domain && domain.slug });
+    return;
   }
+  if (value === 'connect-chat') openChatDoor('dm-more');
+}
+
+/**
+ * v4.11 (harness setup, owner D2): Your brain › Connect a chat app — the
+ * right-side drawer (views/connect-chat.js). Its cross-link to the agent
+ * door goes to Projects and opens Connect an agent harness there.
+ */
+function openChatDoor(returnFocusTo) {
+  openConnectChat({
+    token: myMountToken,
+    returnFocusTo: returnFocusTo || 'dm-more',
+    machineWord: thisMachine(),
+    domainCount: Array.isArray(state.domains) ? state.domains.filter((d) => d && !state.readonlySet.has(d.slug)).length : null,
+    onAgentDoor: () => { requestProject(null, null, { connect: true }); shell.navigate('memory'); },
+  });
 }
 
 /** The tab items for the domain on screen (for a focus decision outside a paint). */
@@ -10432,8 +10453,14 @@ registerView('domains', {
     // guarded, for the reason that import's comment gives.
     const unsubscribeWriteGate = typeof shell.onWriteGateChange === 'function'
       ? shell.onWriteGateChange(() => onWriteGateEdge(mountToken)) : null;
+    // v4.11: the agent door's cross-link asked for Your brain's chat door.
+    // Consumed here, synchronously (it clears on read, as the domain request
+    // does); opened once the list is in, so the drawer knows the domains.
+    const wantChatDoor = takeConnectChatRequest();
+    if (wantChatDoor) prefetchCatalogue();
     loadDomainsList(mountToken)
       .then(() => onWriteGateEdge(mountToken))
+      .then(() => { if (wantChatDoor && isCurrentMount(mountToken)) openChatDoor('dm-more'); })
       .catch((err) => reportAsyncMountFailure(mountToken, err));
     // F12 (v3.72.1): the relative ages on this page ("scanned 4 min ago",
     // "last save …") tick, through the ONE app clock (shared/age-ticker.js),

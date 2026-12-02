@@ -245,7 +245,13 @@ export function displayTemplate(tpl) {
 const ENTRIES = [
   {
     id: 'claude-desktop',
-    label: 'Claude Desktop',
+    // v4.11 (owner D7, 2026-12-02): "Claude app (chat)". The id stays
+    // `claude-desktop` (saved names and the installer key on it). The chat is
+    // a KNOWLEDGE door (Your brain); the same app's Code tab is Claude Code.
+    label: 'Claude app (chat)',
+    // The APP's name, for a sentence that quits or reopens it ("Quit the
+    // Claude app"): the label names the chat, the app is one.
+    appName: 'the Claude app',
     // Not in the record's §B.3 table; carried because this repo already writes
     // this file (routes/mcp.js:44-50) and doctor.js lists both paths.
     mcpConfig: fact('repo', {
@@ -382,9 +388,15 @@ const ENTRIES = [
       // the bridge's tools. The only file that named it was Claude Desktop's
       // config. A setup check reads it FOR this row too, labelled as such, and
       // never writes it on this row's behalf (the wizard owns that file).
+      // v4.11: DOCUMENTED since (code.claude.com/docs/en/desktop, read 2026-12-02):
+      // "The Desktop app loads MCP servers from claude_desktop_config.json into
+      // local Code tab sessions" and "The standalone CLI does not read
+      // claude_desktop_config.json". So a connection found ONLY there connects
+      // the Code tab, not the Terminal or VS Code.
       readAlso: [H('Library', 'Application Support', 'Claude', 'claude_desktop_config.json')],
-      readAlsoNote: 'Observed 2026-09-26: Claude Code sessions in the Claude app had the my-curator tools while '
-        + '~/.claude.json named none; Claude Desktop\'s config did.',
+      readAlsoSource: 'docs',
+      readAlsoNote: 'Documented (code.claude.com/docs/en/desktop, read 2026-12-02): the Claude app\'s Code tab also loads the chat\'s '
+        + 'servers from claude_desktop_config.json; the Terminal and VS Code do not. First observed on 2026-09-26.',
     }),
     instructionFile: fact('docs', { names: ['CLAUDE.md'], cap: null, firstMatch: false, note: null }),
     hooks: fact('docs', {
@@ -455,7 +467,9 @@ const ENTRIES = [
   },
   {
     id: 'codex',
-    label: 'OpenAI Codex CLI',
+    // v4.11 (owner D7): "Codex" — the CLI, the ChatGPT desktop app and the IDE
+    // extension share one setup (learn.chatgpt.com/docs/extend/mcp, read 2026-12-02).
+    label: 'Codex',
     // §2.2 (241-262). The TIMEOUTS are the finding: SessionEnd is 1 s default
     // / 3 s MAX — not an MCP round trip — while Stop has 600 s and PreCompact
     // can BLOCK. That inverts the naive mapping, which is why it is in the
@@ -519,7 +533,10 @@ const ENTRIES = [
       // 600 s on Stop is the documented budget; the entry asks for far less.
       timeoutSeconds: { stop: 600, 'pre-compact': 30 },
     }),
-    skillsTree: fact('unverified', { path: null, note: 'Whether Codex has a skills tree is unverified, and it decides whether Codex gets the full playbook or the block alone (§2.12).' }),
+    // learn.chatgpt.com/docs/build-skills (read 2026-12-02): USER `$HOME/.agents/skills`,
+    // REPO `.agents/skills` from the working folder up to the repository root.
+    // `~/.codex/skills` is NOT listed there.
+    skillsTree: fact('docs', { path: '~/.agents/skills', roots: [H('.agents'), P('.agents')], verifiedOn: '2026-12-02' }),
     captureClass: CAPTURE_CLASSES.HOOK_ASSISTED,
     clientInfo: fact('source', { names: ['codex-mcp-client'] }),
     measured: null,
@@ -556,6 +573,12 @@ const ENTRIES = [
       timeoutKey: 'timeout',
       user: [H('.gemini', 'settings.json')],
       project: [P('.gemini', 'settings.json')],
+      // D9 (owner, 2026-12-02): a dated note, never a gate.
+      transition: Object.freeze({
+        date: '2026-06-18', posted: '2026-05-19', successor: 'antigravity',
+        source: 'developers.googleblog.com/en/an-important-update-transitioning-gemini-cli-to-antigravity-cli/',
+        text: 'Since 18 June 2026, Gemini CLI no longer serves free, Google AI Pro and Ultra individual accounts; Google moved them to the Antigravity CLI. Standard and Enterprise licences and paid API keys are unchanged.',
+      }),
       note: 'settings.json is JSONC (comments allowed). Also read by Gemini CLI: the system settings file '
         + '/Library/Application Support/GeminiCli/settings.json (override: GEMINI_CLI_SYSTEM_SETTINGS_PATH) — '
         + 'not listed in the paths here, which are home and project only.',
@@ -590,7 +613,10 @@ const ENTRIES = [
       },
       shapeVerified: false,
     }),
-    skillsTree: fact('unverified', { path: null }),
+    // geminicli.com/docs/cli/using-agent-skills (read 2026-12-02): user skills in
+    // `~/.gemini/skills/` or the `~/.agents/skills/` alias; workspace `.gemini/skills/`
+    // or `.agents/skills/`.
+    skillsTree: fact('docs', { path: '~/.agents/skills', roots: [H('.agents'), H('.gemini'), P('.agents'), P('.gemini')], verifiedOn: '2026-12-02' }),
     captureClass: CAPTURE_CLASSES.HOOK_ASSISTED,
     clientInfo: fact('source', { names: ['gemini-cli-mcp-client'] }),
     measured: null,
@@ -791,14 +817,20 @@ const ENTRIES = [
     // v4.6.0 final round 2 (re-audit open 3): the folder it reads is known,
     // so Setup looks in it — without roots the guide said "not installed"
     // about a folder nobody had read.
-    skillsTree: fact('docs', { path: '~/.claude/skills', roots: [H('.claude')], note: 'Cursor reads ~/.claude/skills, so an Agent-Skills install reaches it.' }),
+    // docs.grok.com/build/agents-window/skills (read 2026-12-02): ~/.agents/skills/
+    // and ~/.cursor/skills/; "for compatibility" also ~/.claude/skills/ and
+    // ~/.codex/skills/. ~/.agents/skills/ is the one folder every Cursor surface reads.
+    skillsTree: fact('docs', { path: '~/.agents/skills', roots: [H('.agents'), H('.cursor'), H('.claude')], verifiedOn: '2026-12-02',
+      note: 'Cursor reads ~/.agents/skills and ~/.cursor/skills (and ~/.claude/skills for compatibility).' }),
     captureClass: CAPTURE_CLASSES.HOOK_ASSISTED,
     clientInfo: fact('community', { names: ['cursor-vscode'], note: 'Community-reported only, not documented (§2.13).' }),
     measured: null,
   },
   {
     id: 'copilot-cli',
-    label: 'GitHub Copilot CLI',
+    // v4.11 (owner D7): "GitHub Copilot" — the CLI and the VS Code agent share
+    // ~/.copilot/mcp-config.json (code.visualstudio.com, read 2026-12-02).
+    label: 'GitHub Copilot',
     // §2.5 (295-310). The richest lifecycle surface — sessionEnd, agentStop
     // AND preCompact all exist, the only harness of the thirteen with all
     // three; "hooks run synchronously and block agent execution". It is also
@@ -826,7 +858,11 @@ const ENTRIES = [
       user: [H('.copilot', 'mcp-config.json')],
       project: [P('.github', 'mcp.json'), P('.mcp.json')],
     }),
-    instructionFile: fact('docs', { names: ['CLAUDE.md', 'GEMINI.md'], cap: null, firstMatch: false, note: 'Copilot CLI reads CLAUDE.md and GEMINI.md as well as its own instructions file.' }),
+    // AGENTS.md (docs.github.com use-copilot-cli, read 2026-12-02: "Agent files such
+    // as AGENTS.md") is added FIRST. CLAUDE.md and GEMINI.md are kept from the
+    // 2026-10-31 reading; the 2026-12-02 pages did not name them again.
+    instructionFile: fact('docs', { names: ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md'], cap: null, firstMatch: false, verifiedOn: '2026-12-02',
+      note: 'GitHub Copilot reads AGENTS.md and .github/copilot-instructions.md; CLAUDE.md and GEMINI.md as well (read 2026-10-31, not re-checked).' }),
     hooks: fact('docs', {
       state: HOOK_STATES.UNVERIFIED,
       reason: 'the events are documented and block synchronously; the ask SHAPE is unmeasured',
@@ -845,7 +881,10 @@ const ENTRIES = [
       },
       shapeVerified: false,
     }),
-    skillsTree: fact('docs', { path: '.agents/skills/', roots: [P('.agents')] }),
+    // docs.github.com about-agent-skills (read 2026-12-02): personal skills in
+    // `~/.copilot/skills` or `~/.agents/skills`; project skills in
+    // `.github/skills`, `.claude/skills` or `.agents/skills`.
+    skillsTree: fact('docs', { path: '~/.agents/skills', roots: [H('.agents'), H('.copilot'), P('.agents'), P('.github'), P('.claude')], verifiedOn: '2026-12-02' }),
     captureClass: CAPTURE_CLASSES.HOOK_ASSISTED,
     clientInfo: fact('docs', {
       names: ['copilot-cli', 'github-copilot-developer'],
@@ -885,7 +924,11 @@ const ENTRIES = [
       note: 'Legacy, migrated from and never a write target: the old VS Code extension kept '
         + '~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json.',
     }),
-    instructionFile: fact('unverified', { names: [], cap: null, firstMatch: false, note: 'Which instruction file Cline reads is unverified.' }),
+    // docs.cline.bot/customization/cline-rules (read 2026-12-02) and the installed
+    // VS Code extension (saoudrizwan.claude-dev 4.1.26, `agentsRulesFile: "AGENTS.md"`,
+    // `clineRules: ".clinerules"`): AGENTS.md, .clinerules/ and .cline/rules/.
+    instructionFile: fact('docs', { names: ['AGENTS.md'], cap: null, firstMatch: false, verifiedOn: '2026-12-02',
+      note: 'Cline reads AGENTS.md, and its own rules in .clinerules/ or .cline/rules/ (also .cursorrules and .windsurfrules).' }),
     hooks: fact('unverified', {
       state: HOOK_STATES.UNVERIFIED,
       reason: 'the hook configuration PATH for this harness is not measured — writing to a guessed path is how a feature ships doing nothing',
@@ -900,7 +943,10 @@ const ENTRIES = [
       configPath: { user: [], project: [], local: [] },
       shapeVerified: false,
     }),
-    skillsTree: fact('unverified', { path: null }),
+    // docs.cline.bot/customization/skills (read 2026-12-02) and the installed
+    // extension's source (global `~/.cline/skills` and `~/.agents/skills`;
+    // project `.cline/skills`, `.clinerules/skills`, `.claude/skills`, `.agents/skills`).
+    skillsTree: fact('source', { path: '~/.agents/skills', roots: [H('.agents'), H('.cline'), P('.agents'), P('.cline'), P('.claude')], verifiedOn: '2026-12-02' }),
     captureClass: CAPTURE_CLASSES.HOOK_ASSISTED,
     clientInfo: fact('source', {
       names: ['Cline', '@cline/core'],
@@ -982,7 +1028,10 @@ const ENTRIES = [
       user: [H('.config', 'goose', 'config.yaml')],
       project: [],
     }),
-    instructionFile: fact('unverified', { names: [], cap: null, firstMatch: false, note: 'Which instruction file goose reads is unverified.' }),
+    // goose-docs.ai using-goosehints (read 2026-12-02): "goose looks for `AGENTS.md`
+    // then `.goosehints` files by default" (CONTEXT_FILE_NAMES overrides it).
+    instructionFile: fact('docs', { names: ['AGENTS.md', '.goosehints'], cap: null, firstMatch: false, verifiedOn: '2026-12-02',
+      note: 'goose reads AGENTS.md, then .goosehints (the CONTEXT_FILE_NAMES variable can change the list).' }),
     hooks: fact('docs', {
       state: HOOK_STATES.UNVERIFIED,
       reason: 'the events and the file are documented; the response envelope is unmeasured',
@@ -1006,7 +1055,9 @@ const ENTRIES = [
       },
       shapeVerified: false,
     }),
-    skillsTree: fact('docs', { path: '.agents/skills/', roots: [P('.agents')] }),
+    // goose-docs.ai using-skills (read 2026-12-02): `~/.agents/skills/` global,
+    // `.agents/skills/` in a project; `~/.claude/skills/` for compatibility.
+    skillsTree: fact('docs', { path: '~/.agents/skills', roots: [H('.agents'), H('.claude'), P('.agents')], verifiedOn: '2026-12-02' }),
     captureClass: CAPTURE_CLASSES.HOOK_ASSISTED,
     clientInfo: fact('observed', { names: ['goose-desktop'] }),
     measured: null,
@@ -1033,7 +1084,10 @@ const ENTRIES = [
       project: [P('kilo.json'), P('.kilo', 'kilo.json')],
       note: 'Shape as OpenCode (a fork); the files may carry comments (JSONC).',
     }),
-    instructionFile: fact('unverified', { names: ['AGENTS.md', 'CLAUDE.md'], cap: null, firstMatch: false, note: 'As OpenCode; unverified on this fork.' }),
+    // kilo.ai/docs/customize/agents-md (read 2026-12-02): "Supported filenames (in
+    // order of precedence): 1. AGENTS.md … 2. AGENT.md". CLAUDE.md is not named.
+    instructionFile: fact('docs', { names: ['AGENTS.md'], cap: null, firstMatch: false, verifiedOn: '2026-12-02',
+      note: 'Kilo reads AGENTS.md (AGENT.md as a fallback).' }),
     hooks: fact('docs', {
       state: HOOK_STATES.PRESENT_USELESS,
       mechanism: 'ts-plugin',
@@ -1047,7 +1101,10 @@ const ENTRIES = [
       configPath: { user: [], project: [], local: [] },
       shapeVerified: false,
     }),
-    skillsTree: fact('docs', { path: '.agents/skills/', roots: [P('.agents')] }),
+    // kilo.ai/docs/customize/skills (read 2026-12-02): `~/.kilo/skills/` and
+    // `~/.agents/skills/` (open standard, loaded by default); ~/.claude/skills only
+    // with Claude Code compatibility switched on.
+    skillsTree: fact('docs', { path: '~/.agents/skills', roots: [H('.agents'), H('.kilo'), P('.agents'), P('.kilo')], verifiedOn: '2026-12-02' }),
     captureClass: CAPTURE_CLASSES.PLUGIN_ONLY,
     clientInfo: fact('docs', { names: ['kilo'] }),
     measured: null,
@@ -1154,7 +1211,9 @@ const ENTRIES = [
   },
   {
     id: 'windsurf',
-    label: 'Windsurf / Devin Desktop',
+    // v4.11 (owner D7): "Devin Desktop (Windsurf)" — the vendor's own wording
+    // (docs.devin.ai changelog: "Devin Desktop (Windsurf) stable release").
+    label: 'Devin Desktop (Windsurf)',
     // §2.7 (325-334). TWELVE hooks, and not one of them is a session-end,
     // stop or pre-compaction hook. So capture here is the instruction block
     // and the skill, exactly as today — the honest output for this harness,
@@ -1174,20 +1233,29 @@ const ENTRIES = [
       // ~/.codeium/windsurf/mcp_config.json any more. All three are READ (the
       // first stays first: it is what a Windsurf install wrote); none is a
       // write target, hence installer 'manual'.
+      // v4.11 (read 2026-12-02, docs.devin.ai/desktop/devin-local/customizations
+      // and cli/extensibility/mcp/configuration): the user file is
+      // ~/.config/devin/mcp_config.json, now FIRST; ~/.config/devin/config.json held
+      // the servers before v3000.3; ~/.codeium/windsurf/mcp_config.json is the old
+      // Windsurf editor's discovery file. All three are still READ.
+      verifiedOn: '2026-12-02',
       user: [
-        H('.codeium', 'windsurf', 'mcp_config.json'),
-        H('.config', 'devin', 'config.json'),
         H('.config', 'devin', 'mcp_config.json'),
+        H('.config', 'devin', 'config.json'),
+        H('.codeium', 'windsurf', 'mcp_config.json'),
       ],
       project: [],
-      note: 'Windsurf is now Devin Desktop and its config location is in flux: the vendor docs name '
-        + '~/.config/devin/config.json and ~/.config/devin/mcp_config.json (and no longer ~/.codeium/windsurf/mcp_config.json). '
+      note: 'Devin Desktop (Windsurf) and the Devin CLI read ~/.config/devin/mcp_config.json. '
+        + 'Older versions kept the servers in ~/.config/devin/config.json, and the Windsurf editor in ~/.codeium/windsurf/mcp_config.json. '
         + 'All three are read; copy the entry by hand.',
     }),
     // Rule files are capped at 6,000 / 12,000 CHARACTERS. The lower figure is
     // the cap carried here: a cap that is sometimes wrong in the user's favour
     // is worse than one that is always safe.
-    instructionFile: fact('docs', { names: [], cap: 6000, capMax: 12000, firstMatch: false, note: 'Rule files are capped at 6,000 / 12,000 characters.' }),
+    // docs.devin.ai/desktop/devin-local/customizations (read 2026-12-02): AGENTS.md,
+    // AGENTS.local.md, AGENT.md and .devin/rules/*.md.
+    instructionFile: fact('docs', { names: ['AGENTS.md'], cap: 6000, capMax: 12000, firstMatch: false, verifiedOn: '2026-12-02',
+      note: 'Devin Desktop reads AGENTS.md (and its rules in .devin/rules/). Rule files are capped at 6,000 / 12,000 characters.' }),
     hooks: fact('docs', {
       state: HOOK_STATES.PRESENT_USELESS,
       reason: 'twelve hooks exist and NONE of them is a stop, session-end or pre-compaction hook — no hook here can carry the ask',
@@ -1200,7 +1268,10 @@ const ENTRIES = [
       configPath: { user: [], project: [], local: [] },
       shapeVerified: false,
     }),
-    skillsTree: fact('unverified', { path: null }),
+    // docs.devin.ai/desktop/devin-local/customizations (read 2026-12-02): global
+    // ~/.config/devin/skills/<name>/ (and ~/.agents/skills/); workspace .devin/skills/
+    // (and .agents/skills/).
+    skillsTree: fact('docs', { path: '~/.agents/skills', roots: [H('.agents'), H('.config', 'devin'), P('.agents'), P('.devin')], verifiedOn: '2026-12-02' }),
     captureClass: CAPTURE_CLASSES.ADVISORY_ONLY,
     clientInfo: fact('docs', { names: ['Windsurf'] }),
     measured: null,
@@ -1253,7 +1324,9 @@ const ENTRIES = [
       configPath: { user: [], project: [], local: [] },
       shapeVerified: false,
     }),
-    skillsTree: fact('unverified', { path: null }),
+    // zed.dev/docs/ai/skills (read 2026-12-02): "Zed loads skills from two
+    // locations": ~/.agents/skills/ and <worktree>/.agents/skills/ (trusted only).
+    skillsTree: fact('docs', { path: '~/.agents/skills', roots: [H('.agents'), P('.agents')], verifiedOn: '2026-12-02' }),
     captureClass: CAPTURE_CLASSES.ADVISORY_ONLY,
     clientInfo: fact('docs', { names: ['Zed'] }),
     measured: null,
@@ -1288,6 +1361,312 @@ const ENTRIES = [
     measured: null,
   },
 ];
+
+// ─────────────────────────────────────────────────────────────────────────
+// WHERE EACH HARNESS RUNS — "works in" (v4.11, owner decisions D1 · D7 · D10,
+// 2026-12-02; the design record: harness-surfaces/{recommendations,design,
+// facts}.md, kept outside the repo)
+//
+// ONE ENTRY PER AGENT HARNESS, and a harness is ONE SETUP on a computer: every
+// surface listed under it (its terminal command, its desktop app, its editor
+// extension) reads the same MCP entry, the same skills folder and the same
+// instruction file. So a surface NEVER changes readiness — the setup check
+// reads per harness, as before — and a surface is shown, never checked.
+//
+// EVERY SURFACE IS A FACT WITH ITS SOURCE. `verified` is derived from `source`
+// exactly as for every other fact here: a surface whose sharing of the setup
+// is not stated by the vendor (or read in its installed source) is
+// `unverified`, and Simple never draws it (D10: "Simple shows the verified
+// surface tags"; Pro draws it, saying it is not confirmed).
+//
+// `detect` is a READ-ONLY signal for Pro's "found here" mark, and only a
+// signal whose NAME was verified is seeded (an app bundle the vendor or this
+// Mac shows, a command the docs name, a VS Code extension id seen on disk).
+// A surface without one is `detected: null` — "can't tell", never "absent".
+//
+// `useCases`: 'project' — listed by Agents' brain › Connect an agent harness;
+// 'knowledge' — listed by Your brain › Connect a chat app. A harness with both
+// appears in both (connecting it for a project also covers knowledge: its
+// skill set includes my-curator). The Claude app's CHAT is knowledge only; the
+// same app's Code tab is Claude Code (owner observation 2026-12-02: one
+// install into the Claude app's settings covers Chat AND the Code tab).
+//
+// `outOfReach`: surfaces that run on the vendor's servers and so can never
+// start The Curator on this computer — said once, quietly, never a setup.
+//
+// THE REAL TWO-SETUP CASES (D1), as verified on 2026-12-02:
+//   1. the Claude app's chat vs its Code tab — two rows (claude-desktop,
+//      claude-code), both adapter rows already;
+//   2. Gemini Code Assist in JetBrains vs Gemini CLI / VS Code — its own
+//      mcp.json in the IDE's configuration folder (docs.cloud.google.com
+//      use-agentic-chat-pair-programmer): an EXTRA pick below, never checked;
+//   3. Cursor's `grok` terminal vs the editor — NOT separate as of 2026-12-02:
+//      docs.grok.com/build/agents-window/mcp says ~/.cursor/mcp.json serves
+//      "the editor or the Grok Build TUI". It is a Cursor surface;
+//   4. Windsurf plugins vs Devin Desktop — NOT separate for MCP as of
+//      2026-12-02: the plugin's Cascade opens ~/.config/devin/mcp_config.json
+//      (docs.devin.ai/windsurf/plugins/cascade/mcp); only the editor's own
+//      discovery file (~/.codeium/windsurf/mcp_config.json) is separate, and
+//      the setup check already reads it. It is a Devin Desktop surface.
+// ─────────────────────────────────────────────────────────────────────────
+
+/** The surface kinds a tag can name. A surface's `kind` is one of these. */
+export const SURFACE_KINDS = Object.freeze(['terminal', 'desktop', 'editor', 'extension', 'chat', 'web']);
+/** The detection signals a surface may carry. */
+export const DETECT_SIGNALS = Object.freeze(['app', 'cli', 'vscodeExt']);
+/** The two doors (D2). */
+export const USE_CASES = Object.freeze(['project', 'knowledge']);
+
+function surface(id, label, kind, source, rest = {}) {
+  if (!SURFACE_KINDS.includes(kind)) throw new Error(`harness-adapters: unknown surface kind "${kind}"`);
+  const { detect, ...more } = rest;
+  if (detect) {
+    for (const k of Object.keys(detect)) if (!DETECT_SIGNALS.includes(k)) throw new Error(`harness-adapters: unknown detect signal "${k}"`);
+  }
+  return Object.freeze({ id, label, kind, ...fact(source, more), ...(detect ? { detect: Object.freeze({ ...detect }) } : {}) });
+}
+
+const fz = (o) => Object.freeze({ ...o, useCases: Object.freeze(o.useCases), surfaces: Object.freeze(o.surfaces),
+  outOfReach: Object.freeze(o.outOfReach), pickAliases: Object.freeze(o.pickAliases) });
+
+const SURFACES = Object.freeze({
+  'claude-code': fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('terminal', 'Terminal', 'terminal', 'docs', { detect: { cli: 'claude' }, ref: 'code.claude.com/docs/en/settings' }),
+      surface('code-tab', 'Claude app (Code tab)', 'desktop', 'docs', { detect: { app: 'Claude.app' }, ref: 'code.claude.com/docs/en/desktop' }),
+      // The extension id was seen on disk on the maintainer's Mac, 2026-12-02.
+      surface('vscode', 'VS Code', 'extension', 'docs', { detect: { vscodeExt: 'anthropic.claude-code' }, ref: 'code.claude.com/docs/en/settings' }),
+      surface('jetbrains', 'JetBrains', 'extension', 'docs', { ref: 'code.claude.com/docs/en/jetbrains (it runs the installed claude command)' }),
+    ],
+    outOfReach: ['Claude Code on the web runs on Anthropic’s servers and cannot reach The Curator on this computer.'],
+    pickAliases: ['claude', 'claude code', 'claude app', 'code tab', 'vs code', 'vscode', 'jetbrains', 'terminal'],
+    oneSetup: 'The Terminal, the Claude app’s Code tab, VS Code and JetBrains read the same settings (~/.claude.json and ~/.claude/skills).',
+  }),
+  'claude-desktop': fz({
+    useCases: ['knowledge'],
+    surfaces: [
+      surface('chat', 'Chat', 'chat', 'docs', { detect: { app: 'Claude.app' }, ref: 'modelcontextprotocol.io/docs/develop/connect-local-servers' }),
+    ],
+    outOfReach: ['Claude on the web and on your phone cannot reach The Curator: it runs on this computer.'],
+    pickAliases: ['claude', 'claude app', 'claude desktop', 'claude chat', 'chat'],
+    // The owner's observation (2026-12-02), documented by Anthropic.
+    oneSetup: 'One install into the Claude app’s settings covers its Chat and its Code tab. The Terminal and VS Code read Claude Code’s own settings.',
+  }),
+  codex: fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('terminal', 'Terminal', 'terminal', 'docs', { detect: { cli: 'codex' }, ref: 'learn.chatgpt.com/docs/extend/mcp' }),
+      // The app bundle's name is UNVERIFIED, so it carries no detect signal.
+      surface('chatgpt-app', 'ChatGPT app', 'desktop', 'docs', { ref: 'learn.chatgpt.com/docs/extend/mcp: "The ChatGPT desktop app, Codex CLI, and IDE extension share this configuration."' }),
+      surface('ide', 'IDE extension', 'extension', 'docs', { ref: 'learn.chatgpt.com/docs/extend/mcp' }),
+    ],
+    outOfReach: ['Codex cloud tasks run on OpenAI’s servers and cannot reach The Curator on this computer.'],
+    pickAliases: ['codex', 'codex app', 'chatgpt', 'chatgpt app', 'chatgpt codex', 'openai', 'terminal'],
+    oneSetup: 'The Codex command, the ChatGPT app and the IDE extension read the same settings file (~/.codex/config.toml).',
+  }),
+  'gemini-cli': fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('terminal', 'Terminal', 'terminal', 'docs', { detect: { cli: 'gemini' }, ref: 'geminicli.com/docs/cli/settings' }),
+      surface('vscode', 'VS Code (Gemini Code Assist)', 'extension', 'docs', { ref: 'docs.cloud.google.com/gemini/docs/codeassist/agent-mode: "Agent mode in VS Code uses the Gemini CLI"' }),
+    ],
+    outOfReach: [],
+    pickAliases: ['gemini', 'gemini cli', 'gemini code assist', 'code assist', 'google', 'vs code', 'vscode', 'terminal'],
+    oneSetup: 'The gemini command and Gemini Code Assist in VS Code read the same settings file (~/.gemini/settings.json).',
+  }),
+  antigravity: fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('app', 'App', 'desktop', 'docs', { detect: { app: 'Antigravity.app' }, ref: 'antigravity.google/docs/mcp' }),
+      surface('ide', 'IDE', 'editor', 'docs', { detect: { app: 'Antigravity IDE.app' }, ref: 'antigravity.google/docs/mcp' }),
+      surface('terminal', 'Terminal (agy)', 'terminal', 'docs', { detect: { cli: 'agy' }, ref: 'antigravity.google/docs/skills' }),
+    ],
+    outOfReach: [],
+    pickAliases: ['antigravity', 'agy', 'antigravity ide', 'antigravity cli', 'google', 'terminal'],
+    oneSetup: 'The Antigravity app, the IDE and the agy command read the same settings (~/.gemini/config).',
+  }),
+  cursor: fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('editor', 'Editor', 'editor', 'docs', { detect: { app: 'Cursor.app' }, ref: 'docs.grok.com/build/agents-window/mcp' }),
+      surface('grok', 'Terminal (grok)', 'terminal', 'docs', { detect: { cli: 'grok' }, ref: 'docs.grok.com/build/agents-window/mcp: ~/.cursor/mcp.json "for tools in every project you open in the editor or the Grok Build TUI"' }),
+      surface('agents-window', 'Agents Window', 'desktop', 'unverified', { ref: 'not named as reading ~/.cursor/mcp.json (2026-12-02)' }),
+      surface('cursor-agent', 'Terminal (cursor-agent)', 'terminal', 'unverified', { ref: 'the legacy command; its settings were not found in the docs (2026-12-02)' }),
+    ],
+    outOfReach: ['Cursor’s Cloud Agents run on the vendor’s servers and cannot reach The Curator on this computer.'],
+    pickAliases: ['cursor', 'grok', 'grok build', 'cursor agent', 'cursor-agent', 'terminal'],
+    oneSetup: 'The Cursor editor and the grok command read the same settings file (~/.cursor/mcp.json).',
+  }),
+  'copilot-cli': fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('terminal', 'Terminal', 'terminal', 'docs', { detect: { cli: 'copilot' }, ref: 'docs.github.com/en/copilot/how-tos/use-copilot-agents/use-copilot-cli' }),
+      surface('vscode', 'VS Code', 'extension', 'docs', { ref: 'code.visualstudio.com/docs/copilot/customization/mcp-servers: "shared across … compatible Copilot experiences on the same host, including Copilot CLI"' }),
+    ],
+    outOfReach: ['The Copilot cloud agent runs on GitHub’s servers and cannot reach The Curator on this computer.'],
+    pickAliases: ['copilot', 'github copilot', 'copilot cli', 'github', 'vs code', 'vscode', 'terminal'],
+    oneSetup: 'The copilot command and Copilot in VS Code read the same settings file (~/.copilot/mcp-config.json).',
+  }),
+  cline: fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      // Read in the installed extension (saoudrizwan.claude-dev 4.1.26,
+      // 2026-12-02): it reads ~/.cline/data/settings/cline_mcp_settings.json.
+      surface('vscode', 'VS Code', 'extension', 'source', { detect: { vscodeExt: 'saoudrizwan.claude-dev' }, ref: 'the installed extension’s source, 2026-12-02' }),
+      surface('jetbrains', 'JetBrains', 'extension', 'docs', { ref: 'docs.cline.bot/getting-started/config: "applies globally across all Cline applications, including IDE, CLI, and SDK"' }),
+      surface('terminal', 'Terminal', 'terminal', 'docs', { detect: { cli: 'cline' }, ref: 'docs.cline.bot/mcp/mcp-overview' }),
+    ],
+    outOfReach: [],
+    pickAliases: ['cline', 'vs code', 'vscode', 'jetbrains', 'terminal'],
+    oneSetup: 'Cline in VS Code, in JetBrains and the cline command read the same settings (~/.cline).',
+  }),
+  opencode: fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('terminal', 'Terminal', 'terminal', 'docs', { detect: { cli: 'opencode' }, ref: 'opencode.ai/docs' }),
+      surface('desktop', 'Desktop app', 'desktop', 'unverified', { detect: { app: 'OpenCode.app' }, ref: 'that the desktop app reads the same file was not re-checked (2026-12-02)' }),
+      surface('ide', 'IDE extension', 'extension', 'unverified', { ref: 'not re-checked (2026-12-02)' }),
+    ],
+    outOfReach: [],
+    pickAliases: ['opencode', 'open code', 'terminal'],
+    oneSetup: 'The opencode command reads ~/.config/opencode/opencode.json.',
+  }),
+  kilo: fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('terminal', 'Terminal', 'terminal', 'docs', { ref: 'kilo.ai/docs/code-with-ai/platforms/cli' }),
+      surface('vscode', 'VS Code', 'extension', 'unverified', { ref: 'that it reads the same kilo.json was not found in the docs (2026-12-02)' }),
+      surface('jetbrains', 'JetBrains', 'extension', 'unverified', { ref: 'not found in the docs (2026-12-02)' }),
+    ],
+    outOfReach: [],
+    pickAliases: ['kilo', 'kilo code', 'kilocode', 'terminal'],
+    oneSetup: 'The kilo command reads ~/.config/kilo/kilo.json.',
+  }),
+  dsh: fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('terminal', 'Terminal (dsh)', 'terminal', 'source', { detect: { cli: 'dsh' }, ref: 'github.com/deepseek-ai/deepseek-harness (2026-09-28)' }),
+      surface('desktop', 'Desktop app', 'desktop', 'unverified', { ref: 'whether it shares ~/.dsh is unverified' }),
+      surface('web', 'Web UI', 'web', 'unverified', { ref: 'dsh web: whether it shares ~/.dsh is unverified' }),
+    ],
+    outOfReach: [],
+    pickAliases: ['deepseek', 'deepseek harness', 'dsh', 'terminal'],
+    oneSetup: 'The dsh command reads ~/.dsh/cordis.patch.yml.',
+  }),
+  windsurf: fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('desktop', 'Devin Desktop', 'desktop', 'docs', { ref: 'docs.devin.ai/desktop/devin-local/customizations' }),
+      surface('cli', 'Terminal (Devin CLI)', 'terminal', 'docs', { ref: 'docs.devin.ai: "Devin Local shares its agent harness with Devin CLI"' }),
+      surface('plugin', 'Windsurf plugin', 'extension', 'docs', { ref: 'docs.devin.ai/windsurf/plugins/cascade/mcp: Cascade opens ~/.config/devin/mcp_config.json' }),
+    ],
+    outOfReach: [],
+    pickAliases: ['devin', 'devin desktop', 'windsurf', 'devin cli', 'cascade', 'jetbrains', 'vs code', 'vscode', 'terminal'],
+    oneSetup: 'Devin Desktop, the Devin CLI and the Windsurf plugin’s Cascade read the same settings file (~/.config/devin/mcp_config.json).',
+  }),
+  goose: fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('terminal', 'Terminal', 'terminal', 'docs', { detect: { cli: 'goose' }, ref: 'goose-docs.ai/docs/guides/config-files' }),
+      surface('desktop', 'Desktop app', 'desktop', 'unverified', { ref: 'that goose Desktop reads the same config.yaml is not stated (2026-12-02)' }),
+    ],
+    outOfReach: [],
+    pickAliases: ['goose', 'goose desktop', 'block', 'terminal'],
+    oneSetup: 'The goose command reads ~/.config/goose/config.yaml.',
+  }),
+  zed: fz({
+    useCases: ['project', 'knowledge'],
+    surfaces: [
+      surface('editor', 'Editor', 'editor', 'docs', { ref: 'zed.dev/docs/ai/mcp' }),
+    ],
+    outOfReach: [],
+    pickAliases: ['zed'],
+    oneSetup: 'Zed reads its own settings.json.',
+  }),
+  // No MCP client: never in a pick list (no use case).
+  aider: fz({ useCases: [], surfaces: [surface('terminal', 'Terminal', 'terminal', 'unverified')], outOfReach: [], pickAliases: ['aider'], oneSetup: null }),
+});
+
+/**
+ * A pick with NO adapter row (D1's real two-setup case 2): it has its own
+ * setup the app cannot check, so it is listed, explained and never checked.
+ */
+const EXTRA_PICKS = Object.freeze([
+  fz({
+    id: 'gemini-jetbrains',
+    label: 'Gemini Code Assist in JetBrains',
+    useCases: ['project'],
+    surfaces: [surface('jetbrains', 'JetBrains', 'extension', 'docs', { ref: 'docs.cloud.google.com/gemini/docs/codeassist/use-agentic-chat-pair-programmer' })],
+    outOfReach: [],
+    pickAliases: ['gemini', 'gemini code assist', 'code assist', 'jetbrains', 'intellij', 'google'],
+    sameAs: 'gemini-cli',
+    oneSetup: null,
+    ownSetup: 'Gemini Code Assist in JetBrains keeps its own mcp.json in your IDE’s configuration folder, separate from Gemini CLI and VS Code. The Curator can’t check it from here.',
+  }),
+]);
+
+/** The ids of the extra picks (never adapter ids, never saved names). */
+export const EXTRA_PICK_IDS = Object.freeze(EXTRA_PICKS.map((x) => x.id));
+
+/**
+ * Where one harness runs: `{useCases, surfaces, outOfReach, pickAliases,
+ * oneSetup}` (the table's own frozen record) or null for an unknown id.
+ */
+export function harnessSurfaces(id) {
+  const a = adapterFor(id);
+  return a ? (SURFACES[a.id] || null) : null;
+}
+
+/** One surface as plain JSON (what a payload carries). */
+export function surfaceJson(s) {
+  return { id: s.id, label: s.label, kind: s.kind, verified: s.verified, source: s.source };
+}
+
+function catalogueEntry(id, label, r, extra) {
+  const a = adapterFor(id);
+  const tr = a?.mcpConfig?.transition || null;
+  return {
+    id, label,
+    useCases: r.useCases.slice(),
+    surfaces: r.surfaces.map(surfaceJson),
+    outOfReach: r.outOfReach.slice(),
+    pickAliases: r.pickAliases.slice(),
+    oneSetup: r.oneSetup || null,
+    ...(tr ? { transition: { date: tr.date, text: tr.text } } : {}),
+    ...extra,
+  };
+}
+
+/**
+ * The whole pick list for the two doors: every adapter row that has an MCP
+ * client and a use case, then the extra picks. Plain JSON.
+ */
+export function harnessCatalogue() {
+  const out = [];
+  for (const e of ENTRIES) {
+    const r = SURFACES[e.id];
+    if (!r || !r.useCases.length || !e.mcpConfig) continue;
+    out.push(catalogueEntry(e.id, e.label, r, { adapter: true }));
+  }
+  for (const x of EXTRA_PICKS) out.push(catalogueEntry(x.id, x.label, x, { adapter: false, sameAs: x.sameAs, ownSetup: x.ownSetup }));
+  return out;
+}
+
+/** Every detect signal in the table: `[{harness, surface, app?|cli?|vscodeExt?}]`. */
+export function surfaceSignals() {
+  const out = [];
+  for (const [hid, r] of Object.entries(SURFACES)) {
+    for (const s of r.surfaces) if (s.detect) out.push({ harness: hid, surface: s.id, ...s.detect });
+  }
+  return out;
+}
+
+/** The app's own name for a quit/reopen sentence: `appName`, else the label. */
+export function appNameFor(id) {
+  const a = adapterFor(id);
+  return a ? (a.appName || a.label) : null;
+}
 
 /** id → adapter, frozen. */
 export const ADAPTERS = Object.freeze(Object.fromEntries(

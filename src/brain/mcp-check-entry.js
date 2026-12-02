@@ -201,9 +201,9 @@ function vetAppBinary(entry, args, ctx, deps, refuse) {
     const names = env && typeof env === 'object' && !Array.isArray(env)
       ? Object.keys(env).filter((k) => k !== 'ELECTRON_RUN_AS_NODE').slice(0, 5) : [];
     if (names.length) {
-      return refuse('not_allowed', `Its entry sets environment variables The Curator never writes (${names.join(', ')}), so The Curator does not run it: Claude Desktop would start something this check cannot vouch for. Install for me rewrites it.`);
+      return refuse('not_allowed', `Its entry sets environment variables The Curator never writes (${names.join(', ')}), so The Curator does not run it: the Claude app would start something this check cannot vouch for. Install for me rewrites it.`);
     }
-    return refuse('not_allowed', 'Its entry starts The Curator without ELECTRON_RUN_AS_NODE=1, so Claude Desktop would open a second copy of the app instead of My Curator. Install for me fixes it.');
+    return refuse('not_allowed', 'Its entry starts The Curator without ELECTRON_RUN_AS_NODE=1, so the Claude app would open a second copy of the app instead of My Curator. Install for me fixes it.');
   }
   // OUR strings, never the entry's.
   return { ok: true, command: ours, args: [server], shape: 'app-binary' };

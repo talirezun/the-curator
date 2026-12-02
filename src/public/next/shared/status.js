@@ -139,10 +139,12 @@ export const UNSEEN_WORD = 'Can’t be seen from here';
 
 /** kind → the words a marker may say (the first is the default). */
 export const MARKER_WORDS = Object.freeze({
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new']),
+  // v4.11: 'On this project' / 'Not on this project' — a harness's place in
+  // the Connect drawer's pick list (harness-surfaces D2, mockup m1).
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'On this project']),
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
-  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there']),
+  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project']),
   'unknown': Object.freeze(['Unknown', UNSEEN_WORD]),
   'error': Object.freeze(['Failed', 'Refused']),
 });
