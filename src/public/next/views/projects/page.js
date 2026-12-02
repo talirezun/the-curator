@@ -63,7 +63,7 @@ import { renderFoldRows, renderFoldRow } from '../../shared/section.js';
 import { handoff } from '../../shared/handoff.js';
 import { icon } from '../../shared/icons.js';
 import { stepsTable, filesLine } from '../../shared/steps-table.js';
-import { wordDiff } from '../../shared/diff.js';
+import { wordDiff, diffLines, diffTotals } from '../../shared/diff.js';
 import { skeletonHandoff, skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleton.js';
 
 function esc(s) {
@@ -468,7 +468,7 @@ export function harnessDrawerBody(m) {
   else if (Array.isArray(m.rail) && m.rail.length) out.push(stepsRail({ label: 'What is left', steps: m.rail }));
   for (const g of m.groups || []) {
     out.push(drawerGroup({ ...g, rows: (g.rows || []).map((r) => (r.diff
-      ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey, r.diffOld === true) } : r)) }));
+      ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey, r.diffOld === true, m.domain) } : r)) }));
   }
   if (m.openIn) out.push('<div class="prj-drawer-links">' + linkButton({ label: 'Open this project in ' + m.openIn.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': m.openIn.tool } }) + '</div>');
   out.push(drawerSection({ label: 'On your other computers', body: (m.others && m.others.length
@@ -479,11 +479,49 @@ export function harnessDrawerBody(m) {
   return out.join('');
 }
 
+/**
+ * Fix round B (gate #3) — THE DIFFERENCE IN ONE LINE, for Simple:
+ *   old block      "3 old Curator lines to replace · 2 new lines come in · your 1 line stays · the domain you added is kept"
+ *   current block  "The Curator’s part is current · your 2 lines stay"
+ * Counted from the SAME runs Pro lists (diffLines / diffTotals); a run of the
+ * owner's that names the project's domain is said as "the domain you added
+ * is kept". '' when there is nothing to say.
+ */
+export function diffSummary(diff, o = {}) {
+  const d = diff && typeof diff === 'object' ? diff : {};
+  const old = o.old === true;
+  const l = diffLines(old ? { ...d, __old: true } : d);
+  const t = diffTotals(d);
+  const dom = typeof o.domain === 'string' && o.domain.trim() ? o.domain.trim().toLowerCase() : '';
+  const mine = l.yours.filter((x) => x.who !== 'oldCurator');
+  const domainRun = dom ? mine.find((x) => String(x.text).toLowerCase().includes(dom)) : null;
+  const listedOld = l.yours.length - mine.length;
+  // Runs the server counted beyond the ones it listed are split like the listed ones.
+  const extraAdded = Math.max(0, t.yours - l.yours.length);
+  const oldN = (old ? listedOld + (listedOld && !mine.length ? extraAdded : 0) : 0) + t.changed;
+  const yoursN = mine.length - (domainRun ? 1 : 0) + (!old || !listedOld ? extraAdded : 0);
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const parts = [];
+  if (old) {
+    if (oldN) parts.push(plural(oldN, 'old Curator line', 'old Curator lines') + ' to replace');
+    if (t.current) parts.push(plural(t.current, 'new line comes in', 'new lines come in'));
+  } else {
+    parts.push('The Curator’s part is current');
+  }
+  if (yoursN > 0) parts.push('your ' + plural(yoursN, 'line stays', 'lines stay'));
+  if (domainRun) parts.push('the domain you added is kept');
+  return parts.length ? (parts.join(' · ').charAt(0).toUpperCase() + parts.join(' · ').slice(1)) : '';
+}
+
 /** A fold under a drawer line: "Your edits" / "What changed" with the
  *  colourless difference (P7-8; closed in Simple, open in Pro). */
-export function diffFold(label, diff, open, key, old) {
-  const body = wordDiff({ diff, label, old: old === true });
-  if (!body) return '';
+export function diffFold(label, diff, open, key, old, domain) {
+  // Fix round B (gate #3): Simple says the difference LINE by line in one
+  // sentence; the word-level runs are Pro only (under the same sentence).
+  const words = wordDiff({ diff, label, old: old === true });
+  if (!words) return '';
+  const sum = diffSummary(diff, { old: old === true, domain });
+  const body = (sum ? '<p class="prj-sub prj-diff-sum">' + esc(sum) + '</p>' : '') + (open ? words : '');
   // Audit m1 (never-hide): a WARNING never sits inside a closed fold — an
   // edit of the owner's that says not / never is said OUTSIDE it, quiet, in
   // both modes.
@@ -507,7 +545,7 @@ export const NEGATION_LINE = 'Your edits include “not” or “never” — ch
 export function instructionsDrawerBody(m) {
   const out = [];
   for (const f of m.files || []) {
-    const fold = f.diff ? diffFold(f.kind === 'ready' ? 'Your edits' : 'What changed', f.kind === 'ready' ? { ...f.diff, missing: [] } : f.diff, !!m.pro, 'prj-diff-' + f.name, f.kind !== 'ready') : '';
+    const fold = f.diff ? diffFold(f.kind === 'ready' ? 'Your edits' : 'What changed', f.kind === 'ready' ? { ...f.diff, missing: [] } : f.diff, !!m.pro, 'prj-diff-' + f.name, f.kind !== 'ready', m.domain) : '';
     out.push(drawerGroup({ label: 'Read by ' + (f.readers || []).join(', '), route: 'the project’s git', rows: [{
       kind: f.kind, title: f.name + ' · ' + (f.kind === 'ready' ? f.word : f.word === 'old' ? 'old instructions' : f.word),
       sub: [f.kind === 'ready' && f.edited ? 'The Curator’s part is current; your own lines are kept' : f.kind === 'needs-you' && f.word === 'old' ? 'The Curator’s part is older — replacing it keeps your lines outside it' : '', f.git].filter(Boolean).join(' · '),

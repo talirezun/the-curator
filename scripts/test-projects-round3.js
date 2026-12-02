@@ -236,7 +236,8 @@ section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; 
     f.edited = true; f.diff = { added: [{ text: 'MY OWN WORDS', after: 'save' }], missing: [], changed: [], addedRuns: 1 };
     const sH = P.harnessDrawerBody(M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro: false }));
     const pH = P.harnessDrawerBody(M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro: true }));
-    ok(/Your edits/.test(text(sH)) && /MY OWN WORDS/.test(sH), 'the harness drawer: an edited block shows "Your edits" with the owner’s words');
+    // Fix round B (gate #3): Simple says it line by line; the owner's words are listed in Pro.
+    ok(/Your edits/.test(text(sH)) && /your 1 line stays/i.test(text(sH)) && !/MY OWN WORDS/.test(sH) && /MY OWN WORDS/.test(pH), 'the harness drawer: an edited block shows "Your edits" — a line summary in Simple, the owner’s words in Pro');
     ok(!/<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b|<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-/.test(sH) && /<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-|<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b/.test(pH), '…folded in Simple, open in Pro');
   }
   const msg = M.updateInstructionsMessage('AGENTS.md', 'INSTRUCTIONS-TEXT');
@@ -553,6 +554,31 @@ section('§14 fix round B — gate #6: no raw "BODY" label in the note card; a l
   const html = P.nowPanel({ hasSave: true, needs: [], primary: 'continue', note: { by: 'Antigravity · this Mac · 1 min ago', mono: 'AG', title: 'Gallery map checked against the floor plan', line: 'BODY Gallery map checked against the floor plan', counts: [] }, picks: [] });
   const tx = text(html);
   ok(!/\bBODY\b/.test(tx) && tx.split('Gallery map checked against the floor plan').length === 2, 'the card says the title ONCE and never "BODY"', tx.slice(0, 300));
+}
+
+section('§15 fix round B — gate #3: What changed is a LINE summary in Simple; the header counts states truthfully');
+{
+  const oldDiff = { added: [{ text: 'call `get_working_state` first', after: 'x' }, { text: 'scope "main"', after: 'y' }, { text: 'My own rule about tests', after: 'z' }, { text: 'domain early-computing', after: 'w' }],
+    changed: [{ from: 'save', to: '**save**' }], missing: [{ text: 'get_project_context', after: 'q' }], addedRuns: 4, changedWords: 1, missingRuns: 1 };
+  const sum = P.diffSummary(oldDiff, { old: true, domain: 'early-computing' });
+  ok(sum === '3 old Curator lines to replace · 1 new line comes in · your 1 line stays · the domain you added is kept', 'the line summary for an old block', sum);
+  ok(P.diffSummary({ added: [{ text: 'mine' }, { text: 'mine too' }], addedRuns: 2 }) === 'The Curator’s part is current · your 2 lines stay', 'the line summary for a current block with edits', P.diffSummary({ added: [{ text: 'mine' }, { text: 'mine too' }], addedRuns: 2 }));
+  const files = [
+    { name: 'AGENTS.md', kind: 'needs-you', word: 'old', readers: ['Codex'], diff: oldDiff, present: true },
+    { name: 'CLAUDE.md', kind: 'needs-you', word: 'missing', readers: ['Claude Code'], diff: null, present: false },
+  ];
+  for (const pro of [false, true]) {
+    const html = P.instructionsDrawerBody({ pro, files, old: { name: 'AGENTS.md' }, folder: { display: '~/code/x' }, domain: 'early-computing' });
+    const tx = text(html);
+    ok(tx.includes('3 old Curator lines to replace'), (pro ? 'Pro' : 'Simple') + ': What changed says the line summary', tx.slice(0, 300));
+    ok(!/`/.test(tx), (pro ? 'Pro' : 'Simple') + ': no backtick ever shows', (tx.match(/.{20}`.{20}/) || [''])[0]);
+    if (!pro) ok(!/old Curator words|in your file|kit-diff-l/.test(html), 'Simple: no word-level runs (no "old Curator words" / "in your file" rows)');
+    else ok(/kit-diff-l/.test(html) && /get_working_state/.test(tx), 'Pro: the word-level runs are listed under the summary');
+  }
+  ok(M.instructionsCountLine(files) === '1 old · 1 missing', 'the header: "1 old · 1 missing", never "0 of 2 current"', M.instructionsCountLine(files));
+  ok(M.instructionsCountLine([{ kind: 'ready', word: 'current' }, { kind: 'ready', word: 'current + your edits' }]) === '2 current', '…and "2 current" when both are', M.instructionsCountLine([{ kind: 'ready' }, { kind: 'ready' }]));
+  const mv = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
+  ok(/line: repo \? instructionsCountLine\(files\)/.test(mv) && !/' of ' \+ fmtCount\(files\.length\) \+ ' current'/.test(mv), 'the instructions drawer’s line is instructionsCountLine');
 }
 
 console.log('\n' + '─'.repeat(60));

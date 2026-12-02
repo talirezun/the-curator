@@ -1789,6 +1789,22 @@ export function detailBeyond(reason, detail) {
   return d;
 }
 
+/**
+ * Fix round B (gate #3) — THE INSTRUCTIONS DRAWER'S LINE, counted truthfully
+ * by state: "1 old · 1 missing", "2 current" — never "0 of 2 current" when a
+ * file is missing rather than old.
+ */
+export function instructionsCountLine(files) {
+  const order = ['current', 'old', 'missing', 'no instructions', 'another project', 'not checked'];
+  const by = new Map();
+  for (const f of Array.isArray(files) ? files : []) {
+    const w = f && f.kind === 'ready' ? 'current' : String((f && f.word) || 'not checked');
+    by.set(w, (by.get(w) || 0) + 1);
+  }
+  return [...by.entries()].sort((a, b) => (order.indexOf(a[0]) + 99 * (order.indexOf(a[0]) < 0)) - (order.indexOf(b[0]) + 99 * (order.indexOf(b[0]) < 0)))
+    .map(([w, n]) => fmtCount(n) + ' ' + w).join(' · ');
+}
+
 /** The newest note's harness, age and computer, as the sentence says them. */
 export function noteWhoWhenWhere(newest, o = {}) {
   if (!newest) return null;

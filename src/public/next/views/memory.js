@@ -406,7 +406,7 @@ import {
   connectChecklist, documentsMeta, briefMeta, kitBudgetFigure, historyRows, filterHistory, connectionsSummary, connectionNotice,
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
   relayModel, harnessListRows, needsItems, noteSections,
-  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, plainSteps,
+  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, plainSteps,
 } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -4822,15 +4822,14 @@ function instructionsDrawer() {
   if (!files.length) return null;
   const pro = isPro();
   const old = files.find((f) => f.kind === 'needs-you') || null;
-  const ok = files.filter((f) => f.kind === 'ready').length;
   const repo = data.repo && data.repo.exists !== false && (data.repo.display || data.repo.path) ? { display: data.repo.display || data.repo.path } : null;
   const there = files.filter((f) => f.present).map((f) => f.name);
   return drawerContent({
     kicker: 'instructions', brain: 'agents', title: 'This project’s instructions',
     infoHtml: kitInfoTip({ id: 'prj-dr-instr-info', key: 'projects.harness' }),
     marker: old ? { kind: 'needs-you', word: old.word === 'old' ? 'Instructions old' : 'No instructions' } : repo ? { kind: 'ready', word: 'Up to date' } : { kind: 'needs-you', word: 'Folder not set' },
-    line: repo ? fmtCount(ok) + ' of ' + fmtCount(files.length) + ' current' : 'The project’s folder is not set on this ' + thisMachine(),
-    body: instructionsDrawerBody({ pro, files, old: old ? { name: old.name } : null, folder: repo }),
+    line: repo ? instructionsCountLine(files) : 'The project’s folder is not set on this ' + thisMachine(),
+    body: instructionsDrawerBody({ pro, files, old: old ? { name: old.name } : null, folder: repo, domain: state.activeDomain }),
     footer: { end: repo && there.length ? [{ kind: 'secondary', label: there.length > 1 ? 'Show the files' : 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': (old && old.present ? old.name : there[0]) } }] : [] },
     returnFocusTo: 'prj-agents-instructions',
   });
