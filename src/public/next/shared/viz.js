@@ -703,7 +703,27 @@ export function flowDiagram(o) {
   const nodes = Array.isArray(opts.nodes) ? opts.nodes : [];
   const edges = Array.isArray(opts.edges) ? opts.edges : [];
   if (!nodes.length) throw new Error('flowDiagram: at least one node');
-  const NW = 176, NH = 60, GX = 96, RH = 84, PAD = 8;
+  const NW = 176, GX = 96, PAD = 8;
+  // A node's second line wraps to a third rather than running out of its box
+  // and under an edge's label (fix round A, picture t3: "shared wiki · not on
+  // this computer yet"). The caption face is ~6.4 px a character; the line
+  // starts 12 px in and keeps 12 px clear of the right edge.
+  const SUB_CHARS = Math.floor((NW - 24) / 6.4);
+  const subLines = (t) => {
+    const text = str(t);
+    if (!text || text.length <= SUB_CHARS) return text ? [text] : [];
+    const cut = (s) => {
+      // At the " · " between two facts when the rest then fits, else at a space.
+      const dot = s.lastIndexOf(' · ', SUB_CHARS);
+      if (dot > 0 && s.length - dot - 3 <= SUB_CHARS) return [s.slice(0, dot), s.slice(dot + 3)];
+      const at = s.lastIndexOf(' ', SUB_CHARS);
+      return at > 0 ? [s.slice(0, at), s.slice(at + 1)] : [s.slice(0, SUB_CHARS), s.slice(SUB_CHARS)];
+    };
+    const [a, b] = cut(text);
+    return [a, b.length > SUB_CHARS ? b.slice(0, SUB_CHARS - 1) + '…' : b];
+  };
+  const twoLine = nodes.some((n) => n && subLines(n.sub).length > 1);
+  const NH = twoLine ? 74 : 60, RH = twoLine ? 98 : 84;
   const N = new Map();
   for (const n of nodes) {
     if (!n || !str(n.id) || !str(n.title)) throw new Error('flowDiagram: every node needs an id and a title');
@@ -759,7 +779,7 @@ export function flowDiagram(o) {
       '<g class="' + (b ? 'kit-flow-glyph' : 'kit-flow-ic') + '" transform="translate(' + (n.x + (b ? 15.5 : 13)) + ' ' + (n.y + (b ? 13.5 : 12)) + ') scale(' + (b ? 0.625 : 0.75) + ')" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
         iconBody(b ? b.glyph : (n.icon || 'domain')) + '</g>' +
       '<text class="kit-viz-t-name" x="' + (n.x + 42) + '" y="' + (n.y + 26) + '">' + escapeHtml(n.title) + '</text>' +
-      (str(n.sub) ? '<text class="kit-viz-t-cap" x="' + (n.x + 12) + '" y="' + (n.y + 48) + '">' + escapeHtml(n.sub) + '</text>' : '') +
+      subLines(n.sub).map((line, i) => '<text class="kit-viz-t-cap" x="' + (n.x + 12) + '" y="' + (n.y + 48 + i * 15) + '">' + escapeHtml(line) + '</text>').join('') +
     '</g>';
     nodeFacts.push(n.title + (b ? ' (' + b.name + ')' : '') + (str(n.sub) ? ': ' + n.sub : '') + '.');
   }

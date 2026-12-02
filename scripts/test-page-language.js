@@ -1104,6 +1104,21 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
   }
 }
 
+// Fix round A (picture t3): a node's second line never runs out of its box.
+{
+  const long = 'shared wiki · not on this computer yet';
+  const fd = flowDiagram({ nodes: [{ id: 'y', col: 0, row: 0, title: 'You', brain: 'you' }, { id: 'w', col: 1, row: 0, title: 'Lab Notes', icon: 'domain', sub: long }],
+    edges: [{ from: 'y', to: 'w', verb: 'sends to', waiting: 3, what: 'to send' }] });
+  const node = (/<g class="kit-flow-node">[^]*?(?=<g class="kit-flow-node|<g class="kit-flow-pill|<\/svg>)/.exec(fd) || [''])[0];
+  const caps = [...node.matchAll(/<text class="kit-viz-t-cap" x="([\d.]+)" y="([\d.]+)">([^<]*)<\/text>/g)];
+  const bx = /<rect class="kit-flow-box" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/.exec(node);
+  ok(caps.length === 2 && caps.map((c) => c[3]).join(' ').replace(/ · /g, ' ') === 'shared wiki not on this computer yet', 'a long second line wraps to two lines, every word kept', JSON.stringify(caps.map((c) => c[3])));
+  ok(!!bx && caps.every((c) => Number(c[1]) + c[3].length * 6.4 <= Number(bx[1]) + Number(bx[3]) - 8 && Number(c[2]) <= Number(bx[2]) + Number(bx[4]) - 6),
+    'each line fits inside its node box (width at 6.4 px a character, and height)', JSON.stringify({ box: bx && bx.slice(1), caps: caps.map((c) => [c[1], c[2], c[3].length]) }));
+  const short = flowDiagram({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A', icon: 'domain', sub: 'reads it' }], edges: [] });
+  ok(/height="60"/.test(short) && (short.match(/kit-viz-t-cap/g) || []).length === 1, 'control: a short line stays one line in a 60 px box');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);
