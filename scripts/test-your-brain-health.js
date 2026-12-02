@@ -93,7 +93,8 @@ const FNS = ['renderYourBrainHealth', 'healthRescanButton', 'renderCompareRowV2'
   'formatUsd', 'relTime', 'healthDrawerContent', 'drawerIssueRows', 'renderIssueRow', 'renderShowMore', 'healthPageThatGoes',
   'deletedPageCount', 'describeDismissed', 'changeMeta', 'undoWords', 'listPages', 'renderOutcomeLine', 'renderAnchorStack',
   'renderAnchorHere', 'renderConfirmCard', 'renderPendingPlan', 'liveBatchPairs', 'activeSemanticScan', 'activeSemanticQuote',
-  'semanticCoverageFrom', 'semanticPairKey', 'repairAllFree', 'freeRepairCount', 'confirmFixAllOfType', 'mergeQuestion'];
+  'semanticCoverageFrom', 'semanticPairKey', 'repairAllFree', 'freeRepairCount', 'confirmFixAllOfType', 'mergeQuestion',
+  'renderAnsweredCard', 'healthStackHome', 'undismissIssue', 'dropIssuesLocally'];
 const CONSTS = ['PRO_CLEAR_FREE', 'PRO_CLEAR_CHOICE', 'HEALTH_DRAWER_TITLES', 'FREE_REPAIR_TYPES_SET', 'DESTRUCTIVE_FIX_TYPES', 'FREE_REPAIR_ORDER'];
 
 function world(opts) {
@@ -116,7 +117,7 @@ function world(opts) {
     compareAll: { reading: () => '', actions: (slug, button) => button, line: () => '' },
     beginDomainWrite: () => () => {}, isCurrentMount: () => true, myMountToken: 1,
     plainError: (e) => String(e && e.message || e), userMessageFrom: () => ({ detail: '' }),
-    loadHealth: async () => {}, render: () => {},
+    loadHealth: async () => {}, render: () => {}, loadDismissedRecords: async () => {},
   };
   const names = Object.keys(inject);
   const body = `
@@ -449,6 +450,166 @@ section('§7 Y-S1: the SAME domain\'s cached report at once; never another domai
   const deps3 = Object.assign({}, deps, { loadEstimates: () => { est2.push(1); return Promise.resolve(); } });
   build2({ activeSlug: 'c', health: null, healthSlug: null, healthLoading: false, healthSummary: {}, aiAvailable: true, cache: {}, expandedGroups: new Set(), estimates: {} }, ...names.map((n) => deps3[n]))('c', 1);
   ok(est2.length === 0, 'a first visit (nothing cached) asks for no price before the scan says what needs one');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§8 The integration run of e2e-wiki-health (2026-12-02): each defect it found, pinned');
+// ═══════════════════════════════════════════════════════════════════════════
+// Each was measured in the browser walk (scripts/e2e-wiki-health.mjs) and is held
+// here on the REAL code, so it fails offline before it fails a person.
+{
+  const { parse } = await import('./test-helpers/kit-dom.js');
+  // kit-dom answers selectors; these few calls are what the view's paint helpers also use.
+  const augment = (root) => {
+    const proto = Object.getPrototypeOf(root);
+    if (!proto.__yhAug) {
+      proto.__yhAug = true;
+      // An id selector, as the attribute it is (kit-dom reads classes and attributes).
+      const matches = proto.matches;
+      proto.matches = function (sel) { return matches.call(this, sel.replace(/#([A-Za-z][\w-]*)/g, '[id="$1"]')); };
+      Object.defineProperty(proto, 'style', { get() { return this.__style || (this.__style = {}); } });
+      proto.getBoundingClientRect = function () { const b = this.__box || { top: 0, height: 20, width: 100 }; return { top: b.top, bottom: b.top + b.height, height: b.height, width: b.width, left: 0, right: b.width }; };
+      proto.getClientRects = function () { return [this.getBoundingClientRect()]; };
+      proto.replaceWith = function (n) { const i = this.parent.children.indexOf(this); this.parent.children[i] = n; n.parent = this.parent; };
+      proto.appendChild = function (n) { this.children.push(n); n.parent = this; return n; };
+      Object.defineProperty(proto, 'ownerDocument', { get() { return { createElement: (t) => { const n = parse('<' + t + '></' + t + '>').children[0]; n.parent = null; return n; } }; } });
+      Object.defineProperty(proto, 'className', { get() { return this.attrs.class || ''; }, set(v) { this.attrs.class = v; } });
+      Object.defineProperty(proto, 'innerHTML', { set(v) { this.children = parse(v).children; for (const c of this.children) c.parent = this; }, get() { return ''; } });
+      Object.defineProperty(proto, 'isConnected', { get() { return true; } });
+    }
+    return root;
+  };
+
+  // P1. A free type repaired from its drawer: its ROW answers at once (aria-busy, the
+  // working ring in the icon's box), and takes no new room (no button appears).
+  {
+    const busy = RENDER({ report: demoReport(), mutate: (w) => { w.state.busyKey = 'group:missingBacklinks'; } }).html;
+    const row = /<li[^>]*data-group-key="missingBacklinks"[^]*?<\/li>/.exec(busy)[0];
+    ok(/^<li aria-busy="true" class="yh-row/.test(row) && /<span class="yh-ic"><span class="ring"><\/span><span class="visually-hidden">Repairing…<\/span><\/span>/.test(row),
+      'a free type at work from its drawer: its row is aria-busy, the working ring in the icon\'s own box', row.slice(0, 300));
+    ok(!/<button(?![^>]*yh-open)/.test(row), '…and no button is added to the row (a busy button grew it 28 px at phone width)', row);
+    const idle = RENDER({ report: demoReport() }).html;
+    ok(!/aria-busy="true" class="yh-row/.test(idle), 'at rest no row is busy');
+  }
+
+  // P2. The slot under a row is always drawn, so a leaving question, plan or line has a
+  // place in the next paint (row-motion puts it back into the same parent).
+  {
+    const h = PAGE.healthRow({ key: 'x', icon: 'page', title: 'T', reason: 'r' });
+    ok(/<div class="yh-after"><\/div><\/li>$/.test(h), 'healthRow draws an EMPTY .yh-after when nothing is under the row (a plan card vanished in one frame without it; the rows under it jumped 181 px)', h);
+    ok(/<div class="yh-after"><\/div><\/li>/.test(PAGE.quietRows({ changes: 1, left: 0 })), 'the quiet rows too');
+  }
+
+  // P3. Bring back, in the Left as is drawer: the sentence is a line IN the drawer (the
+  // item leaves the list; nothing there holds a leaving row), else under the quiet row.
+  {
+    const { w } = RENDER({ report: demoReport() });
+    const rec = { type: 'orphans', path: 'entities/q.md' };
+    w.state.expandedGroups.add('dismissed');
+    w.state.dismissedRecords = [];
+    ok(w.healthStackHome('restore:' + JSON.stringify(rec)) === 'drawer:left', 'brought back, its item gone from the open drawer: its line lives in that drawer');
+    w.state.expandedGroups.delete('dismissed');
+    ok(w.healthStackHome('restore:' + JSON.stringify(rec)) === 'quiet:left', '…with the drawer shut, under the Left as is row on the page (not lane-end:decision, behind the drawer)');
+    w.state.expandedGroups.add('dismissed');
+    w.state.rowLines = { 'drawer:left': { key: 'restore:x', tone: 'success', text: 'Brought back.' } };
+    ok(/dm-outcome[^]*Brought back\./.test(w.healthDrawerContent('left').bodyHtml), 'the Left as is drawer draws that line');
+    w.state.health = demoReport(); w.state.dismissedRecords = [rec];
+    await w.undismissIssue('early-computing', rec);
+    ok(w.state.rowNote && w.state.rowNote.text === 'Brought back.' && w.state.rowNote.held !== true,
+      'Bring back files a LINE, not a held row (a held row is the page\'s, and the drawer showed nothing)', JSON.stringify(w.state.rowNote));
+  }
+
+  // P4. The LAST item left as is: its list is empty, but the row stays, saying so, with Undo.
+  {
+    const { w } = RENDER({ report: Object.assign(demoReport(), { orphans: [] }) });
+    const issue = { path: 'entities/eniac.md', type: 'entity', slug: 'eniac' };
+    const k = 'issue:orphans:' + JSON.stringify(issue);
+    w.state.leftRows = { [k]: { slug: 'early-computing', key: k, group: 'orphans', type: 'orphans', issue, index: 0 } };
+    const body = w.healthDrawerContent('orphans').bodyHtml;
+    ok(/dm-left-undo-btn/.test(body) && /entities\/eniac\.md/.test(body), 'the last one left as is is still drawn in its drawer, with Undo (it vanished: no outcome, no Undo)', words(body).slice(0, 200));
+    w.state.leftRows = {};
+    ok(/Nothing is left on this list\./.test(words(w.healthDrawerContent('orphans').bodyHtml)), '…and when it has gone, the list says it is empty');
+  }
+
+  // P5. A held free row says its outcome IN PLACE of its reason line, at that line's
+  // height: appended, it opened a new grid row and grew the row by 32 px.
+  {
+    const deps = { heldOutcome: (k) => (k === 'group:missingBacklinks' ? { text: 'Repaired 2' } : null), icon: () => '', escapeHtml: (x) => String(x) };
+    const decorate = new Function(...Object.keys(deps), extract(SRC, 'decorateLeavingRow') + '\nreturn decorateLeavingRow;')(...Object.values(deps));
+    const html = PAGE.healthRow({ key: 'missingBacklinks', icon: 'page', title: 'Pages missing a link back', reason: '2 pages' });
+    const live = augment(parse(html)).children[0];
+    const clone = parse(html).children[0];
+    live.querySelector('.yh-reason').__box = { top: 0, height: 17, width: 120 };
+    const hadGcs = globalThis.getComputedStyle;
+    globalThis.getComputedStyle = () => ({ marginTop: '2px' });
+    decorate(clone, 'group:missingBacklinks', live);
+    globalThis.getComputedStyle = hadGcs;
+    const text = clone.querySelector('.yh-text');
+    const done = text.children.find((c) => c.classList && c.classList.contains('dm-row-done'));
+    ok(!!done && !text.querySelector('.yh-reason') && done.style.height === '17px' && done.style.marginTop === '2px',
+      'the held row\'s sentence takes the reason line\'s place, at its height and margin', JSON.stringify(done && done.style));
+    ok(!clone.children.some((c) => c.classList && c.classList.contains('dm-row-done')), '…and nothing is appended to the row (no new grid row)');
+  }
+
+  // P6. A press holds its width with min-width too (a row's end shrank the locked width
+  // 175 → 133 px at phone width), holds the pressed row's reason line, and holds a
+  // control in the Health drawer.
+  {
+    const root = augment(parse(
+      '<section class="dm-health"><li class="yh-row" data-group-key="compare"><span class="yh-text"><span class="yh-reason">r</span></span>' +
+      '<span class="yh-end"><button class="btn" data-action="semanticDupes" aria-disabled="true">Compare…</button></span></li></section>' +
+      '<div id="reader-root"><div class="kit-drawer"><button id="dm-confirm-yes" aria-disabled="true">Undoing…</button></div></div>'));
+    const doc = { querySelector: (q) => root.querySelector(q) };
+    const st = { busyKey: 'x', healthLoading: false, rowBusy: new Set(), confirm: null, pressLocks: { 'action:semanticDupes': 175, '@reason:compare': 52, '#dm-confirm-yes': 90 } };
+    const fns = ['findHealthControl', 'healthMorphKey', 'applyPressLocks'].map((f) => extract(SRC, f)).join('\n');
+    new Function('state', 'document', fns + '\nreturn applyPressLocks;')(st, doc)();
+    const btn = root.querySelector('[data-action="semanticDupes"]');
+    ok(btn.style.width === '175px' && btn.style.minWidth === '175px', 'a pressed control keeps its width AND min-width while it works', JSON.stringify(btn.style));
+    ok(root.querySelector('.yh-reason').style.minHeight === '52px', 'the pressed row\'s reason line keeps its height while it works (a shorter reading moved the question under it up 32 px)');
+    ok(root.querySelector('#dm-confirm-yes').style.width === '90px', 'a control pressed in the Health drawer keeps its width (Undo\'s yes grew 30 px)');
+  }
+
+  // P7. A question answered IN the drawer is drawn answered there for the moment it is
+  // read, under the pointer; the line follows (the drawer said nothing for a second).
+  {
+    const { w } = RENDER({ report: demoReport() });
+    w.state.drawerAnswered = { anchor: 'change:c1', title: 'Undo “x”?', body: 'b', warn: '', text: 'Undone. 2 pages are back as they were.' };
+    const card = w.renderAnchorStack('change:c1', false);
+    ok(/dm-confirm-card[^]*dm-confirm-actions"><span class="dm-row-done"[^]*Undone\. 2 pages are back as they were\./.test(card) && !/dm-confirm-yes/.test(card),
+      'the answered card says its outcome where its buttons were', card);
+    const deps = { isCurrentMount: () => true, render: () => {}, HEALTH_HOLD_MS: 1000, healthRowCollapseMs: () => 240, noteHealthTrace: () => {}, dropIssuesLocally: () => {}, HEALTH_EMPTY_ROW_MS: 1500 };
+    const st = { rowNote: { key: 'change:c1', tone: 'success', text: 'Undone.' }, rowNoteFrom: null, activeSlug: 's', pressAnchor: null, rowOutcomes: {}, leftRows: {}, rowArming: {}, rowAway: {},
+      confirm: { busy: true, anchor: 'change:c1', title: 'Undo?', body: 'b' } };
+    const doc = { querySelector: (q) => (q === '#reader-root .kit-drawer #dm-confirm-yes' ? {} : null) };
+    const take = new Function('state', 'document', ...Object.keys(deps), 'let planLeaving = false;\n' + extract(SRC, 'takeHealthNote') + '\nreturn takeHealthNote;')(st, doc, ...Object.values(deps));
+    take(1);
+    ok(st.drawerAnswered && st.drawerAnswered.text === 'Undone.' && !st.rowOutcomes.confirm && st.rowOutcomes['change:c1'].notBefore > 0,
+      'answered in the drawer: the card is drawn answered, and the line waits behind it', JSON.stringify({ a: st.drawerAnswered, o: st.rowOutcomes }));
+  }
+
+  // P8. Rows above the press, settled by the reading that follows it, settle with the page
+  // held still: the anchor is one of Your brain's rows or lane heads (the .dm- pair alone
+  // found none at all, and the page moved 186 px). Focus after a press finds Your brain's lanes.
+  {
+    const root = augment(parse('<section class="dm-health"><section class="yh-lane"><h3 class="yh-lane-head">Your choices</h3><ul><li class="yh-row" data-group-key="orphans">o</li></ul></section></section>'));
+    let held = null;
+    const deps = { healthFloor: { position: () => 100, hold: (v) => { held = v; } }, releaseHeldRows: () => {}, pageY: () => 500, healthPressY: 400, healthRowKey: () => null };
+    const doc = { querySelector: (q) => root.querySelector(q) };
+    new Function('document', ...Object.keys(deps), extract(SRC, 'settleHealthRows') + '\nreturn settleHealthRows;')(doc, ...Object.values(deps))();
+    ok(held !== null, 'a settle finds an anchor among Your brain\'s rows and holds the page by it');
+    const sec = augment(parse('<section class="dm-health"><section class="yh-lane" data-row-key="lane:decision"><button id="a">Review…</button></section><section class="yh-lane" data-row-key="lane:free"><button id="b">Repair</button></section><button id="dm-rescan-btn">Check again</button></section>')).children[0];
+    const next = new Function('state', extract(SRC, 'healthNextTargets') + '\nreturn healthNextTargets;')({ pressAnchor: 'group:orphans' })(sec);
+    ok(next[0] && next[0].getAttribute('id') === 'a' && next[1] && next[1].getAttribute('id') === 'b', 'focus after a press finds the next control in Your brain\'s lanes (.yh-lane), its own lane first', next.map((b) => b && b.getAttribute('id')).join());
+  }
+
+  // P9. The trace's place is always drawn, so at phone width its reserved line is there
+  // before a trace arrives (a trace moving lanes moved the rows above the press 24 px).
+  {
+    const h = RENDER({ report: demoReport() }).html;
+    const head = (label) => (new RegExp('aria-label="' + label + '"[^>]*>(<h3[^]*?</h3>)').exec(h) || [])[1] || '';
+    ok(/<span class="yh-trace"><\/span>/.test(head('Free repairs')), 'Free repairs\' head holds an empty trace slot', head('Free repairs'));
+    ok(/<span class="yh-lane-aside"><span class="yh-trace"><\/span><\/span>/.test(head('Your choices')), 'Your choices\' head holds an empty trace slot', head('Your choices'));
+  }
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

@@ -104,13 +104,17 @@ const SEL = {
   restore: '#reader-root .dm-restore-btn',
   changeUndo: '#reader-root .dm-change-undo-btn',
   fold: (key) => `[data-group-key="${key}"]`,
+  // The page row a drawer press lands on (B-8).
+  pageRow: (key) => `.dm-health .yh-row[data-group-key="${key}"]`,
   lane: (name) => `.yh-lane[data-row-key="lane:${name}"]`,
   laneTitle: '.yh-lane-title',
-  reading: '.dm-health-reading',
-  laneReading: '.yh-trace',
+  // The reading a person sees: the ring card's "checked ‹age›" (B-4). The section's
+  // own reading (.dm-health-reading) is for a screen reader only now.
+  reading: '.yh-ring-card .yh-checked',
+  laneReading: '.yh-trace:not(:empty)',
   // outcomes (first one that exists wins)
   banner: '.dm-health .dm-banner',
-  done: '.dm-health .dm-row-done',
+  done: '.dm-health .dm-row-done, #reader-root .dm-row-done',
   outcome: '.dm-health .dm-outcome, #reader-root .dm-outcome',
   plan: '.dm-health .dm-plan-card[data-row-key="plan"]',
   planApply: '#dm-plan-apply-btn',
@@ -412,7 +416,10 @@ const SAMPLER = String.raw`(() => {
       s.html = html;
       s.pressSig = press ? sigOf(press) : null; s.pressTag = press ? press.tagName.toLowerCase() : 'button'; s.pressHtml = press ? html(press) : null; s.pressLabel = label(press);
       s.pressW0 = press ? press.getBoundingClientRect().width : 0;
-      const row = press ? (press.closest(cfg.rows) || press) : null; s.rowEl = row;
+      // A press in the drawer whose control leaves with it (B-8: the drawer closes and
+      // the action lands on its row on the page): that page row is the row.
+      const row = cfg.lands ? document.querySelector(cfg.lands) : press ? (press.closest(cfg.rows) || press) : null; s.rowEl = row;
+      s.a0 = cfg.lands && row ? row.outerHTML.replace(/ style="[^"]*"/g, '') : null;
       const rowTop = row ? row.getBoundingClientRect().top : 0;
       s.lms = [];
       for (const lm of cfg.landmarks) {
@@ -434,14 +441,21 @@ const SAMPLER = String.raw`(() => {
       const tick = () => {
         if (s.done) return;
         const t = performance.now();
-        const f = { t, sc: Math.round(main.scrollTop * 10) / 10, ws: Math.round(window.scrollY * 10) / 10, lm: [], focus: desc(document.activeElement) };
+        // The drawer's own scroller (#reader-root) counts too: a list there is a list on screen.
+        const dr = document.querySelector('#reader-root .reader-body');
+        const f = { t, sc: Math.round(main.scrollTop * 10) / 10, ws: Math.round(window.scrollY * 10) / 10, ds: dr ? Math.round(dr.scrollTop * 10) / 10 : 0, lm: [], focus: desc(document.activeElement) };
         const p = s.pressSig ? [...document.querySelectorAll(s.pressTag)].find((e) => sigOf(e) === s.pressSig) : null;
         f.p = p ? s.html(p) : null;
         f.pw = p ? p.getBoundingClientRect().width : null;
         f.pt = p ? label(p) : null;
         f.busy = !!(p && p.getAttribute('aria-busy') === 'true');
-        for (const sel of cfg.outcome || []) { const e = document.querySelector(sel); if (e) { const r = e.getBoundingClientRect(); if (r.height > 0) { f.out = { top: r.top, bottom: r.bottom }; break; } } }
-        for (const lm of s.lms) { const el = resolve(lm); if (!el) { f.lm.push(null); continue; } const r = el.getBoundingClientRect(); f.lm.push([Math.round(r.top * 10) / 10, Math.round(r.height * 10) / 10]); }
+        if (cfg.lands) { const a = document.querySelector(cfg.lands); f.a = a ? a.outerHTML.replace(/ style="[^"]*"/g, '') : null; f.abusy = !!(a && (a.getAttribute('aria-busy') === 'true' || a.querySelector('[aria-busy="true"]'))); }
+        // The first match that is drawn: a list may match a collapsed row on the page before
+        // the line in the drawer.
+        for (const sel of cfg.outcome || []) { const e = [...document.querySelectorAll(sel)].find((x) => x.getBoundingClientRect().height > 0); if (e) { const r = e.getBoundingClientRect(); f.out = { top: r.top, bottom: r.bottom }; break; } }
+        // A row on its way out (row-motion's leaving ghost) has left: its collapse is the
+        // outcome's own motion, not a landmark moving. What it pushes is still measured.
+        for (const lm of s.lms) { const el = resolve(lm); if (!el || el.closest('[data-row-leaving]')) { f.lm.push(null); continue; } const r = el.getBoundingClientRect(); f.lm.push([Math.round(r.top * 10) / 10, Math.round(r.height * 10) / 10]); }
         f.live = [...document.querySelectorAll(cfg.live)].map((e) => e.textContent.trim()).join('|');
         if (s.tDown !== null && t - s.tDown < 400 && cfg.pointer) {
           const u = document.elementFromPoint(cfg.pointer.x, cfg.pointer.y); const b = u && u.closest('button');
@@ -461,7 +475,7 @@ const SAMPLER = String.raw`(() => {
       const rootLost = !!s.root && !s.root.isConnected;
       return { frames: s.frames, tDown: s.tDown, muts: s.muts, pressHtml: s.pressHtml, pressLabel: s.pressLabel, pressSig: s.pressSig, pressW0: s.pressW0,
         lms: s.lms.map((l) => ({ name: l.name, rel: l.rel, top0: l.top0, h0: l.h0 })), lost, rootLost, marked: s.lms.filter((l) => l.rel !== 'row').length + 1,
-        focusEnd: desc(document.activeElement), live0: s.live0 };
+        focusEnd: desc(document.activeElement), live0: s.live0, a0: s.a0 };
     },
   };
 })();`;
@@ -474,7 +488,9 @@ function analyse(raw, ctx) {
   // An action that runs must answer in its LABEL. An attribute is not an answer
   // anyone can see. A press that only opens a question keeps its words and stays
   // visibly pressed, so for that one the markup is what counts.
-  const changed = ctx.runs ? fr.find((f) => f.pt !== null && f.pt !== raw.pressLabel) : fr.find((f) => f.p !== null && f.p !== raw.pressHtml);
+  // A press whose control leaves with the drawer (B-8) is answered by the row it lands on.
+  const changed = ctx.lands ? fr.find((f) => f.a != null && f.a !== raw.a0)
+    : ctx.runs ? fr.find((f) => f.pt !== null && f.pt !== raw.pressLabel) : fr.find((f) => f.p !== null && f.p !== raw.pressHtml);
   m.changeMs = changed ? Math.round(changed.t - t0) : 9999;
   const gone = fr.find((f) => f.p === null);
   const goneMs = gone ? Math.round(gone.t - t0) : null;
@@ -511,20 +527,22 @@ function analyse(raw, ctx) {
   // gained a cost it did not have when it was pressed.
   const widths = fr.filter((f) => f.busy).map((f) => f.pw).filter((v) => v != null);
   m.pressWidthDeltaPx = widths.length ? Math.round(Math.max(...widths.map((w) => Math.abs(w - raw.pressW0)))) : 0;
-  m.busyMissing = ctx.runs && !fr.some((f) => f.busy) ? 1 : 0;
+  m.busyMissing = ctx.runs && !fr.some((f) => (ctx.lands ? f.abusy : f.busy)) ? 1 : 0;
   const firstOut = ctx.settled ? null : fr.find((f) => f.out);
   if (firstOut) {
     const py = ctx.pressY;
     m.outcomeOffscreen = firstOut.out.bottom > 0 && firstOut.out.top < ctx.viewH ? 0 : 1;
     m.outcomeDistancePx = Math.round(firstOut.out.top > py ? firstOut.out.top - py : firstOut.out.bottom < py ? py - firstOut.out.bottom : 0);
   }
-  const sc0 = fr[0]?.sc ?? 0; const ws0 = fr[0]?.ws ?? 0;
-  m.scrollDeltaPx = Math.round(Math.max(0, ...fr.map((f) => Math.max(Math.abs(f.sc - sc0), Math.abs(f.ws - ws0)))));
+  const sc0 = fr[0]?.sc ?? 0; const ws0 = fr[0]?.ws ?? 0; const ds0 = fr[0]?.ds ?? 0;
+  m.scrollDeltaPx = Math.round(Math.max(0, ...fr.map((f) => Math.max(Math.abs(f.sc - sc0), Math.abs(f.ws - ws0), Math.abs((f.ds ?? 0) - ds0)))));
   m.focusBody = raw.focusEnd === 'BODY' ? 1 : 0;
   m.identityLost = raw.lost.length + (raw.rootLost ? 1 : 0);
   m.paints = raw.muts;
   const swap = fr.some((f) => f.ptr && !f.ptr.same && !f.ptr.disabled && f.ptr.sig !== raw.pressSig && f.ptr.label !== raw.pressLabel);
-  m.pointerSwap = swap ? 1 : 0;
+  // A drawer press: the drawer closes on the press (B-8, the owner's design), so what is
+  // under the pointer next is the page; that is not a control taking the press's place.
+  m.pointerSwap = swap && !ctx.lands ? 1 : 0;
   const liveNow = fr.map((f) => f.live).filter((x) => x && x !== '');
   const live0 = raw.live0.join('|');
   m.liveMissing = liveNow.some((x) => x !== live0) ? 0 : 1;
@@ -538,7 +556,8 @@ const DETAIL = {};
 const inject = (page) => page.send('Runtime.evaluate', { expression: SAMPLER });
 async function place(page, sel, y) {
   await page.evaluate((s, y, mainSel) => {
-    const e = document.querySelector(s); const m = document.querySelector(mainSel); if (!e) return;
+    // The press's own scroller: the page, or the Health drawer's body (B-8).
+    const e = document.querySelector(s); if (!e) return; const m = e.closest('#reader-root .reader-body') || document.querySelector(mainSel);
     const want = Math.min(y, innerHeight * 0.55);
     m.scrollTop += e.getBoundingClientRect().top - want;
     const left = e.getBoundingClientRect().top - want; if (Math.abs(left) > 2) window.scrollBy(0, left);
@@ -549,7 +568,10 @@ async function act(app, profile, name, o) {
   const { page } = app;
   const store = (RESULTS[profile.name] ||= {});
   await inject(page);
-  if (o.edge) await page.evaluate((s, mainSel, h) => { const e = document.querySelector(s); const m = document.querySelector(mainSel); m.scrollTop += e.getBoundingClientRect().top - (h - 60); }, o.press, SEL.main, profile.h);
+  // At the viewport's bottom edge, in whatever scrolls the press: the page, or the drawer.
+  if (o.edge) await page.evaluate((s, mainSel, h) => { const e = document.querySelector(s); const m = e.closest('#reader-root .reader-body') || document.querySelector(mainSel); m.scrollTop += e.getBoundingClientRect().top - (h - 60); }, o.press, SEL.main, profile.h);
+  // A drawer press: the drawer does not scroll with the page; its row on the page is placed.
+  else if (o.place && o.lands) await place(page, o.lands, o.place);
   else if (o.place) {
     await place(page, o.press, o.place);
     // Scrolling there lets rows waiting on a scroll go, as it does for a person, who then
@@ -571,7 +593,9 @@ async function act(app, profile, name, o) {
     x = Math.round(r2.left + Math.min(r2.width / 2, 40)); y = Math.round(r2.top + r2.height / 2);
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y }); await delay(60);
   }
-  await page.evaluate((cfg) => window.__hs.begin(cfg), { press: o.press, main: SEL.main, viewRoot: SEL.viewRoot, health: SEL.health, rows: SEL.rows, landmarks: SEL.landmarks, live: SEL.live, pointer: { x, y }, outcome: o.outcome || [] });
+  // A drawer press lands on its page row: the outcome is judged from there.
+  const landsY = o.lands ? await page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const q = e.getBoundingClientRect(); return Math.round(q.top + Math.min(q.height, 60) / 2); }, o.lands) : null;
+  await page.evaluate((cfg) => window.__hs.begin(cfg), { press: o.press, lands: o.lands || null, main: SEL.main, viewRoot: SEL.viewRoot, health: SEL.health, rows: SEL.rows, landmarks: SEL.landmarks, live: SEL.live, pointer: { x, y }, outcome: o.outcome || [] });
   const underBefore = await page.evaluate((px, py) => { const e = document.elementFromPoint(px, py); return e ? e.tagName + '.' + String(e.className).split(' ')[0] + ' "' + (e.innerText || '').slice(0, 24) + '"' : 'nothing'; }, x, y);
   await page.click(x, y, { settleMs: 20 });
   if (underBefore && !/^(BUTTON|SPAN|SVG|path|svg)/.test(underBefore)) note(`[${profile.name}] ${name}: under the pointer at the press: ${underBefore}, at ${x},${y}`);
@@ -579,11 +603,11 @@ async function act(app, profile, name, o) {
   if (o.until) await waitFor(page, o.until, name, o.untilTries || 600, ...(o.args || []));
   await delay(o.settle ?? 600);
   const raw = await page.evaluate(() => window.__hs.end());
-  const actx = { ...o, reduced: !!profile.reduced, pressY: y, viewH: profile.h }; const a = analyse(raw, actx); o.snapWho = actx.snapWho;
+  const actx = { ...o, reduced: !!profile.reduced, pressY: landsY ?? y, viewH: profile.h }; const a = analyse(raw, actx); o.snapWho = actx.snapWho;
   // outcome + overflow, measured after the settle
   const out = await page.evaluate((sels, pressY, healthSel) => {
     let found = null;
-    for (const s of sels) { const e = document.querySelector(s); if (e) { const r = e.getBoundingClientRect(); if (r.height > 0) { found = r; break; } } }
+    for (const s of sels) { const e = [...document.querySelectorAll(s)].find((x) => x.getBoundingClientRect().height > 0); if (e) { found = e.getBoundingClientRect(); break; } }
     const h = document.querySelector(healthSel); const hr = h ? h.getBoundingClientRect() : null;
     let over = 0;
     if (h) for (const e of h.querySelectorAll('*')) {
@@ -595,7 +619,7 @@ async function act(app, profile, name, o) {
     const inView = found.bottom > 0 && found.top < innerHeight;
     const dist = found.top > pressY ? found.top - pressY : found.bottom < pressY ? pressY - found.bottom : 0;
     return { found: true, inView, dist: Math.round(dist), top: Math.round(found.top), over: Math.round(over) };
-  }, o.outcome || [], y, SEL.health);
+  }, o.outcome || [], landsY ?? y, SEL.health);
   // Seen at any moment during the action (a held row has gone by now), else now.
   if (a.m.outcomeOffscreen === undefined) a.m.outcomeOffscreen = (out.found && out.inView) ? 0 : 1;
   if (a.m.outcomeDistancePx === undefined) a.m.outcomeDistancePx = out.found ? out.dist : 9999;
@@ -618,12 +642,24 @@ async function openFoldsOn(page, keys) {
   await delay(400);
 }
 const compareReady = async (page) => {
+  // An open drawer covers Compare at 1280 and the whole page at 375: a person closes it.
+  if (await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer [data-drawer-close]'))) { await tap(page, '#reader-root .kit-drawer [data-drawer-close]'); await delay(400); }
   await page.evaluate((s, m) => { const e = document.querySelector(s); if (e) document.querySelector(m).scrollTop += e.getBoundingClientRect().top - 300; }, SEL.coverage, SEL.main);
   await waitFor(page, (s) => { const b = document.querySelector(s); return !!b && !b.disabled; }, 'Compare enabled', 2400, SEL.findDupes);
   await delay(200);
 };
 // Serialised and called in the page with `args`: it must take the selector itself.
 const exists = (s) => !!document.querySelector(s);
+// A real pointer press on a control that is not being measured (setup): scrolled into
+// view if it is off screen, hovered, then a mouse press at its centre. Never el.click().
+async function tap(page, sel) {
+  await page.evaluate((s, m) => { const e = document.querySelector(s); if (!e) return; const r = e.getBoundingClientRect(); if (r.top >= 0 && r.bottom <= innerHeight) return; const sc = e.closest('#reader-root .reader-body') || document.querySelector(m); sc.scrollTop += r.top - innerHeight / 2; }, sel, SEL.main);
+  const c = await page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.left + Math.min(r.width / 2, 40)), y: Math.round(r.top + r.height / 2) }; }, sel);
+  if (!c) return false;
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c.x, y: c.y }); await delay(40);
+  await page.click(c.x, c.y, { settleMs: 20 });
+  return true;
+}
 
 // ═══ 9. THE SCENARIOS ═══════════════════════════════════════════════════════
 const ON_CONFIRM = '.dm-confirm-card .dm-row-done';
@@ -647,27 +683,30 @@ async function scenarios(app, profile) {
     for (const key of ['missingBacklinks', 'folderPrefixLinks']) {
       await openFoldsOn(page, [key]); const fb = SEL.fixAll(key);
       if (!(await page.evaluate((s) => !!document.querySelector(s), fb))) { note(`[${profile.name}] no Fix all in "${key}" on this data`); continue; }
-      const m = await act(app, profile, `fixall-${key}`, { press: fb, place: 500, outcome: [SEL.done, SEL.outcome], settle: HELD, runs: true });
+      const m = await act(app, profile, `fixall-${key}`, { press: fb, lands: SEL.pageRow(key), place: 500, outcome: [SEL.done, SEL.outcome], settle: HELD, runs: true });
       step(`[${profile.name}] a free Fix all opens no question`, m && !(await page.evaluate((s) => !!document.querySelector(s), SEL.confirmCard)));
       await openFoldsOn(page, FOLDS);
     }
     for (const key of ['crossFolderDupes', 'hyphenVariants']) {
       await openFoldsOn(page, [key]); const fb = SEL.fixAll(key);
       if (!(await page.evaluate((s) => !!document.querySelector(s), fb))) { note(`[${profile.name}] no Fix all in "${key}" on this data`); continue; }
-      await act(app, profile, `fixall-${key}-press`, { press: fb, place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
+      await act(app, profile, `fixall-${key}-press`, { press: fb, lands: SEL.pageRow(key), place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
       const f = await page.evaluate(() => document.activeElement && document.activeElement.id);
       step(`[${profile.name}] a deleting Fix all asks, and focus lands on Cancel`, f === 'dm-confirm-no', f);
       await act(app, profile, `fixall-${key}-confirm`, { press: SEL.confirmYes, outcome: [ON_CONFIRM], settle: HELD + 600, runs: true });
     }
     await delay(600);
     if (await page.evaluate((s) => !!document.querySelector(s), SEL.repairAll)) {
-      const m = await act(app, profile, 'repair-all-free', { press: SEL.repairAll, place: 300, outcome: [SEL.done, SEL.laneReading], settle: HELD, runs: true });
+      // Repair all's own outcome is its lane head's trace (B-5); the rows' are below it.
+      const m = await act(app, profile, 'repair-all-free', { press: SEL.repairAll, place: 300, outcome: [SEL.lane('free') + ' ' + SEL.laneReading, SEL.done], settle: HELD, runs: true });
       step(`[${profile.name}] Repair all opens no question`, m && !(await page.evaluate((s) => !!document.querySelector(s), SEL.confirmCard)));
     }
   }
   // S2 — Repair all deletes nothing, in the free order; Check again moves nothing.
   if (run('S2') && sub('S2')) {
-    await openDomain(app, 'h2'); await openFoldsOn(page, ['orphans', 'brokenLinksOpen']);
+    // Nothing folds now (B-5): every row is on the page, and an open drawer would cover
+    // Check again and Repair at 1280, so none is opened here.
+    await openDomain(app, 'h2');
     const age = () => page.evaluate((r) => { const e = document.querySelector(r + ' [data-age-at]'); return e ? { at: Date.parse(e.getAttribute('data-age-at')), text: e.textContent } : null; }, SEL.reading);
     await delay(1100);
     const a0 = await age();
@@ -675,7 +714,7 @@ async function scenarios(app, profile) {
     const a1 = await age();
     step(`[${profile.name}] Check again on an unchanged wiki shows it was checked just now`, a0 && a1 && a1.at > a0.at && Date.now() - a1.at < 5000, JSON.stringify([a0, a1]));
     await page.evaluate(() => { const real = window.fetch; window.__fixes = []; window.fetch = (u, o) => { if (/\/fix(-all-safe)?$/.test(String(u))) window.__fixes.push(String(u).endsWith('safe') ? 'fix-all-safe' : JSON.parse(o.body).type); return real(u, o); }; });
-    await act(app, profile, 'repair-all', { press: SEL.repairAll, place: 300, outcome: [SEL.done, SEL.laneReading], settle: HELD + 400, runs: true });
+    await act(app, profile, 'repair-all', { press: SEL.repairAll, place: 300, outcome: [SEL.lane('free') + ' ' + SEL.laneReading, SEL.done], settle: HELD + 400, runs: true });
     const fixes = await page.evaluate(() => window.__fixes);
     step(`[${profile.name}] Repair all runs the free types in the server's order, and nothing that deletes`,
       JSON.stringify(fixes.filter((t) => ['folderPrefixLinks', 'missingBacklinks', 'brokenLinks', 'summaryLinkSections'].includes(t))) === JSON.stringify(fixes) &&
@@ -686,11 +725,12 @@ async function scenarios(app, profile) {
   }
   // S5 — Dismiss, Restore
   if (run('S5') && sub('S5')) {
-    await openDomain(app, 'h5'); await openFoldsOn(page, ['orphans', 'brokenLinksOpen']);
-    // One link written twice on one page: one row, saying so.
-    const twice = await page.evaluate(() => { const r = [...document.querySelectorAll('[data-group-key="brokenLinksOpen"] .dm-issue-row')].filter((e) => /mac-os/.test(e.innerText)); return { n: r.length, text: r[0] ? r[0].innerText : '' }; });
+    await openDomain(app, 'h5'); await openFoldsOn(page, ['brokenLinksOpen']);
+    // One link written twice on one page: one row in its drawer, saying so.
+    const twice = await page.evaluate(() => { const r = [...document.querySelectorAll('#reader-root .kit-drawer .dm-issue-row')].filter((e) => /mac-os/.test(e.innerText)); return { n: r.length, text: r[0] ? r[0].innerText : '' }; });
     step(`[${profile.name}] a link written twice on one page is one row, and says so`, twice.n === 1 && /2 times on this page/.test(twice.text), JSON.stringify(twice));
-    const rows = () => page.evaluate((s) => document.querySelectorAll(s).length, `${SEL.fold('orphans')} .dm-dismiss-btn`);
+    await openFoldsOn(page, ['orphans']);
+    const rows = () => page.evaluate((s) => document.querySelectorAll(s).length, '#reader-root .kit-drawer .dm-dismiss-btn');
     const before = await rows();
     await act(app, profile, 'leave-as-is', { press: SEL.dismissIn('orphans'), place: 450, outcome: [SEL.leftUndo], settle: HELD, runs: true });
     // Nothing here may depend on an event that reduced motion never fires.
@@ -699,7 +739,9 @@ async function scenarios(app, profile) {
     step(`[${profile.name}] Undo brings it back, in its place`, (await rows()) === before && /Brought back/.test(await page.evaluate((o) => (document.querySelector(o) || {}).innerText || '', SEL.outcome)));
     await act(app, profile, 'leave-as-is-2', { press: SEL.dismissIn('orphans'), place: 450, outcome: [SEL.leftUndo], settle: 800, runs: true });
     await openFoldsOn(page, ['dismissed']); await delay(500);
-    await act(app, profile, 'bring-back', { press: SEL.restore, place: 450, outcome: [SEL.done], settle: HELD, runs: true });
+    // Bring back is in the Left as is drawer: its item leaves the list and the sentence
+    // is a line in that drawer (B-7), not a held row.
+    await act(app, profile, 'bring-back', { press: SEL.restore, place: 450, outcome: [SEL.done, SEL.outcome], settle: HELD, runs: true });
   }
   // S6 — the paid plans and the free rebuild: Rescue, Apply plan, Rebuild index.
   if (run('S6') && sub('S6')) {
@@ -709,7 +751,7 @@ async function scenarios(app, profile) {
     await act(app, profile, 'apply-plan', { press: SEL.planApply, outcome: [ON_PLAN], until: exists, args: [SEL.outcome], untilTries: 600, settle: 1200, runs: true });
     await delay(800);
     // The section's reading is whole.
-    const fit = await page.evaluate(() => { const t = document.querySelector('.dm-health-reading'); return { trace: t ? t.innerText : null, fits: !t || t.scrollWidth <= t.clientWidth + 1, right: t ? t.getBoundingClientRect().right : 0, card: document.querySelector('.dm-health').getBoundingClientRect().right, ov: t ? getComputedStyle(t).textOverflow : '' }; });
+    const fit = await page.evaluate((r) => { const t = document.querySelector(r); return { trace: t ? t.innerText : null, fits: !!t && t.scrollWidth <= t.clientWidth + 1, right: t ? t.getBoundingClientRect().right : 0, card: document.querySelector('.dm-health').getBoundingClientRect().right, ov: t ? getComputedStyle(t).textOverflow : '' }; }, SEL.reading);
     step(`[${profile.name}] the section's reading is whole`, fit.fits && fit.right <= fit.card + 1 && fit.ov !== 'ellipsis', JSON.stringify(fit));
     await act(app, profile, 'rebuild-press', { press: SEL.indexPlan, place: 300, outcome: [SEL.plan], until: exists, args: [SEL.planApply], untilTries: 400, settle: 400, runs: true });
     await page.evaluate(() => document.getElementById('dm-plan-discard-btn').focus());
@@ -723,16 +765,17 @@ async function scenarios(app, profile) {
   // S7 — at the very end of the page, shrinking must not clamp the scroll.
   if (run('S7') && sub('S7')) {
     await openDomain(app, 'h7'); await openFoldsOn(page, ['orphans']); await delay(200);
-    const toEnd = () => page.evaluate((m) => { const e = document.querySelector(m); e.scrollTop = e.scrollHeight; window.scrollTo(0, document.documentElement.scrollHeight); }, SEL.main);
+    // The end of the page, and the end of the drawer's list (where the rows now are, B-8).
+    const toEnd = () => page.evaluate((m) => { const e = document.querySelector(m); e.scrollTop = e.scrollHeight; window.scrollTo(0, document.documentElement.scrollHeight); const d = document.querySelector('#reader-root .reader-body'); if (d) d.scrollTop = d.scrollHeight; }, SEL.main);
     await toEnd(); await delay(150);
-    await act(app, profile, 'end-dismiss', { press: `${SEL.fold('orphans')} .dm-issue-row:last-child .dm-dismiss-btn`, outcome: [SEL.leftUndo], settle: HELD, runs: true, stay: true });
+    await act(app, profile, 'end-dismiss', { press: '#reader-root .kit-drawer .dm-issue-row:last-child .dm-dismiss-btn', outcome: [SEL.leftUndo], settle: HELD, runs: true, stay: true });
     await toEnd(); await delay(150);
     await openFoldsOn(page, ['dismissed']); await delay(500); await toEnd(); await delay(150);
-    await act(app, profile, 'end-bring-back', { press: SEL.restore, outcome: [SEL.done], settle: HELD, runs: true, stay: true });
+    await act(app, profile, 'end-bring-back', { press: SEL.restore, outcome: [SEL.done, SEL.outcome], settle: HELD, runs: true, stay: true });
     // Pressed at the viewport's bottom edge: the next control is off-screen, and
     // moving focus to it must not scroll the page there.
     await openDomain(app, 'h7'); await openFoldsOn(page, ['orphans']); await delay(150);
-    await act(app, profile, 'edge-dismiss', { press: `${SEL.fold('orphans')} .dm-dismiss-btn`, edge: true, outcome: [SEL.leftUndo], settle: HELD, runs: true });
+    await act(app, profile, 'edge-dismiss', { press: SEL.dismissIn('orphans'), edge: true, outcome: [SEL.leftUndo], settle: HELD, runs: true });
     await toEnd(); await delay(150);
     const floor = await page.evaluate((m) => document.querySelector(m).style.getPropertyValue('--dm-health-floor'), SEL.main);
     note(`[${profile.name}] floor under the section after the end-of-page repairs: ${floor || '0'}`);
@@ -743,10 +786,10 @@ async function scenarios(app, profile) {
   }
   // S8 — a failure stays on the row, with Try again, until you act.
   if (run('S8') && sub('S8')) {
-    await openDomain(app, 'h8'); await openFoldsOn(page, FOLDS);
+    await openDomain(app, 'h8'); await openFoldsOn(page, ['missingBacklinks']);
     await page.evaluate(() => { const real = window.fetch; window.__realFetch = real; window.fetch = (u, o) => (/\/fix$/.test(String(u)) ? Promise.resolve(new Response(JSON.stringify({ error: 'The disk went away' }), { status: 500, headers: { 'content-type': 'application/json' } })) : real(u, o)); });
     const fb = SEL.fixAll('missingBacklinks');
-    await act(app, profile, 'failure', { press: fb, place: 400, outcome: [SEL.outcome], until: exists, args: [SEL.retry], settle: 300, runs: true });
+    await act(app, profile, 'failure', { press: fb, lands: SEL.pageRow('missingBacklinks'), place: 400, outcome: [SEL.outcome], until: exists, args: [SEL.retry], settle: 300, runs: true });
     await delay(5000);
     const stays = await page.evaluate((o, r) => { const e = document.querySelector(o); const b = document.querySelector(r); return e && b ? { text: e.innerText, top: e.getBoundingClientRect().top } : null; }, SEL.outcome, SEL.retry);
     step(`[${profile.name}] the failure is still on the row 5 s later, with Try again`, !!stays && /could not repair/i.test(stays.text), JSON.stringify(stays));
@@ -759,12 +802,20 @@ async function scenarios(app, profile) {
   // S10 — a row above the press is settled by the reading that follows it. It must
   // not move what was pressed: it stays, marked, until the user scrolls.
   if (run('S10') && sub('S10')) {
-    await openDomain(app, 'h10'); await openFoldsOn(page, ['orphans']); await delay(200);
-    rmSync(path.join(app.ws.domains, 'h10', 'wiki', 'summaries', 'module-handoff.md'));
-    await act(app, profile, 'row-above-settled', { press: SEL.dismissIn('orphans'), place: 500, outcome: [SEL.leftUndo], settle: HELD, runs: true });
+    // Re-pointed at the integration: Leave as is is pressed in the drawer now (B-8), where
+    // no page row is above the press. The page press that reads the wiki again is a merge's
+    // yes, on its row in Your choices, under Free repairs: the untidy summary row there is
+    // what the reading settles (its doubled link is tidied on disk while the question is
+    // open; deleting the summary instead also changed the page header's "from 1 source",
+    // which is the header's reflow, not Health's).
+    await openDomain(app, 'h10'); await openFoldsOn(page, ['crossFolderDupes']);
+    await act(app, profile, 'row-above-ask', { press: SEL.fixAll('crossFolderDupes'), lands: SEL.pageRow('crossFolderDupes'), place: 500, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
+    { const f = path.join(app.ws.domains, 'h10', 'wiki', 'summaries', 'module-handoff.md'); writeFileSync(f, readFileSync(f, 'utf8').replace('- [[ai-agents]]\n- [[ai-agents]]\n', '- [[ai-agents]]\n')); }
+    await delay(400); // a question has to be on screen a moment before it can be answered
+    await act(app, profile, 'row-above-settled', { press: SEL.confirmYes, outcome: [ON_CONFIRM], settle: HELD, runs: true });
     const waiting = await page.evaluate(() => { const e = document.querySelector('[data-row-deferred]'); return e ? e.innerText : null; });
     step(`[${profile.name}] the settled row above the press stays and says so`, !!waiting && /Resolved/.test(waiting), String(waiting));
-    const pressedAt = () => page.evaluate((s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }, SEL.leftUndo);
+    const pressedAt = () => page.evaluate((s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }, SEL.lane('decision'));
     const t0 = await pressedAt();
     await delay(2600);
     step(`[${profile.name}] and it goes by itself a moment later, not when somebody scrolls`, await page.evaluate(() => !document.querySelector('[data-row-deferred]')));
@@ -775,7 +826,7 @@ async function scenarios(app, profile) {
   // S11 — an outcome belongs to the domain it ran on.
   if (run('S11') && sub('S11')) {
     await openDomain(app, 'h11'); await slowFix(800);
-    await page.evaluate((s) => document.querySelector(s).click(), SEL.fixAll('missingBacklinks'));
+    await openFoldsOn(page, ['missingBacklinks']); await tap(page, SEL.fixAll('missingBacklinks'));
     await delay(120);
     await page.evaluate((sel) => { [...document.querySelectorAll(sel)].find((n) => n.dataset.domainSlug === 'h10').click(); }, SEL.domainRow);
     await waitFor(page, (r) => !!document.querySelector(r), 'other domain', 400, SEL.rescan);
@@ -791,23 +842,25 @@ async function scenarios(app, profile) {
   // S12 — left while it ran, and a delete warning read fresh.
   if (run('S12') && sub('S12')) {
     await openDomain(app, 'h12'); await slowFix(1200);
-    await act(app, profile, 'stale-press', { press: SEL.fixAll('crossFolderDupes'), place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
+    await openFoldsOn(page, ['crossFolderDupes']);
+    await act(app, profile, 'stale-press', { press: SEL.fixAll('crossFolderDupes'), lands: SEL.pageRow('crossFolderDupes'), place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
     await delay(400); // a question has to be on screen a moment before it can be answered
-    await page.evaluate((s) => document.querySelector(s).click(), SEL.confirmYes);
+    await tap(page, SEL.confirmYes);
     await delay(150);
-    await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="chat"]').click());
+    // Chat is hosted now, not on the rail: leaving is to Settings.
+    await tap(page, '#rail .rail-btn[data-view="settings"]');
     await delay(400);
-    await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="domains"]').click());
+    await tap(page, '#rail .rail-btn[data-view="domains"]');
     await waitFor(page, (r) => !!document.querySelector(r), 'back', 400, SEL.rescan);
     await delay(2600);
-    const after = await page.evaluate((s) => ({ row: !!document.querySelector(s), line: (document.querySelector('.dm-health .dm-outcome') || {}).innerText || null }), SEL.fixAll('crossFolderDupes'));
+    const after = await page.evaluate((s) => ({ row: !!document.querySelector(s), line: (document.querySelector('.dm-health .dm-outcome') || {}).innerText || null }), SEL.pageRow('crossFolderDupes'));
     step(`[${profile.name}] left and came back: the merged row has gone`, !after.row, JSON.stringify(after));
     step(`[${profile.name}] and the outcome is kept`, /Merged/.test(after.line || ''), JSON.stringify(after));
     // What is on screen goes stale behind the app's back: no warning from that.
     mkdirSync(path.join(app.ws.domains, 'h13', 'wiki', 'entities'), { recursive: true });
-    await openDomain(app, 'h13');
+    await openDomain(app, 'h13'); await openFoldsOn(page, ['crossFolderDupes']);
     rmSync(path.join(app.ws.domains, 'h13', 'wiki', 'entities', 'deployment.md'));
-    await page.evaluate((s) => document.querySelector(s).click(), SEL.fixAll('crossFolderDupes'));
+    await tap(page, SEL.fixAll('crossFolderDupes'));
     await delay(1500);
     const ask = await page.evaluate(() => ({ asked: !!document.querySelector('.dm-confirm-card'), line: (document.querySelector('.dm-health .dm-outcome') || {}).innerText || null }));
     step(`[${profile.name}] a page gone behind its back: the question closes when the read lands, and it says why`, !ask.asked && /Nothing left/.test(ask.line || ''), JSON.stringify(ask));
@@ -864,7 +917,9 @@ async function scenarios(app, profile) {
   if (run('S14') && sub('S14')) {
     const shot = async (state) => { if (!SHOTS) return; mkdirSync(SHOTS, { recursive: true }); const b = await page.send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(SHOTS, `${state}--${profile.name}.png`), Buffer.from(b.data, 'base64')); };
     const toHealth = () => page.evaluate((s, m) => { const e = document.querySelector(s); document.querySelector(m).scrollTop += e.getBoundingClientRect().top - 40; }, '.dm-health', SEL.main);
-    const titles = () => page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => e.textContent), SEL.laneTitle);
+    // A lane's name is its region's name (aria-label): the choices lane's head is the kit's
+    // needs head ("Your choices ◆3"), with no .yh-lane-title of its own.
+    const titles = () => page.evaluate(() => [...document.querySelectorAll('.dm-health .yh-lane[aria-label]')].map((e) => e.getAttribute('aria-label')));
     const audit = async (label) => { const a = await wordAudit(page); step(`[${profile.name}] words, ${label}: every visible string is in the deck`, a.bad.length === 0, a.bad.slice(0, 8).join(' | ')); step(`[${profile.name}] words, ${label}: none banned, none in capitals`, a.banned.length === 0, a.banned.slice(0, 8).join(' | ')); };
     await openDomain(app, 'h14'); await toHealth(); await delay(300);
     step(`[${profile.name}] one list: Free repairs, Your choices, Not checked yet, each once`, JSON.stringify(await titles()) === JSON.stringify(['Free repairs', 'Your choices', 'Not checked yet']), JSON.stringify(await titles()));
@@ -880,13 +935,13 @@ async function scenarios(app, profile) {
     step(`[${profile.name}] a deletion is stated on the row`, /^merging deletes \d+ pages?$/.test(shape.del), shape.del);
     await openFoldsOn(page, ['crossFolderDupes']); await delay(200);
     await shot('drawer-open'); await audit('a drawer open');
-    await act(app, profile, 'lane-merge-press', { press: SEL.fixAll('crossFolderDupes'), place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
+    await act(app, profile, 'lane-merge-press', { press: SEL.fixAll('crossFolderDupes'), lands: SEL.pageRow('crossFolderDupes'), place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
     await shot('merge-confirm'); await audit('merge confirm');
     const conf = await page.evaluate((y) => { const b = document.querySelector(y); const c = b.closest('.dm-confirm-card'); return { cls: b.className, label: b.innerText, warn: /Recent changes for 30 days/.test(c.innerText) }; }, SEL.confirmYes);
     step(`[${profile.name}] the deleting yes is danger, names its result and carries the warning`, /btn-danger/.test(conf.cls) && /^Merge and delete \d+$/.test(conf.label) && conf.warn, JSON.stringify(conf));
     await page.evaluate((n) => document.querySelector(n).click(), SEL.confirmNo); await delay(400);
     await openFoldsOn(page, ['missingBacklinks']);
-    const m = await act(app, profile, 'lane-repair-row', { press: SEL.fixAll('missingBacklinks'), place: 450, outcome: [SEL.done], settle: 120, runs: true });
+    const m = await act(app, profile, 'lane-repair-row', { press: SEL.fixAll('missingBacklinks'), lands: SEL.pageRow('missingBacklinks'), place: 450, outcome: [SEL.done], settle: 120, runs: true });
     await shot('row-done');
     step(`[${profile.name}] a free repair opens no question`, !!m && !(await page.evaluate((s) => !!document.querySelector(s), SEL.confirmCard)));
     await delay(HELD);
@@ -898,7 +953,8 @@ async function scenarios(app, profile) {
     await shot('left-as-is'); await audit('left as is');
     await compareReady(page);
     const label = await page.evaluate((s) => document.querySelector(s).innerText.replace(/\s+/g, ' ').trim(), SEL.findDupes);
-    step(`[${profile.name}] Compare wears its count and cost before you press`, /^Compare the next [\d,]+ (≈ )?(<\s*)?\$[\d.]+$/.test(label), label);
+    // B-5's Not checked yet row: "Compare N pairs ≈ $x" (the next N, priced on the button).
+    step(`[${profile.name}] Compare wears its count and cost before you press`, /^Compare (the next )?[\d,]+( pairs?)? (≈ )?(<\s*)?\$[\d.]+$/.test(label), label);
     await act(app, profile, 'lane-compare-press', { press: SEL.findDupes, place: 300, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmYes], settle: 300, runs: true });
     await shot('ai-confirm'); await audit('AI confirm');
     await act(app, profile, 'lane-compare-run', { press: SEL.confirmYes, outcome: [ON_CONFIRM], until: exists, args: [SEL.review], untilTries: 800, settle: 1800, runs: true });
@@ -914,7 +970,7 @@ async function scenarios(app, profile) {
     await page.evaluate(() => { const c = document.querySelector('#reader-root [data-drawer-close]'); if (c) c.click(); }); await delay(300);
     await openFoldsOn(page, ['compare']);
     if (await page.evaluate(() => !!document.querySelector('#reader-root [data-health-do="forget"]'))) {
-      await act(app, profile, 'lane-forget-press', { press: '#reader-root [data-health-do="forget"]', place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
+      await act(app, profile, 'lane-forget-press', { press: '#reader-root [data-health-do="forget"]', lands: SEL.pageRow('compare'), place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmNo], settle: 300 });
       await shot('forget-confirm'); await audit('forget confirm');
       await page.evaluate((n) => document.querySelector(n).click(), SEL.confirmNo); await delay(300);
     }
@@ -1012,7 +1068,8 @@ async function scenarios(app, profile) {
   // S9 — real size: thousands of pages, hundreds of pairs.
   if (run('S9') && profile.big) {
     const t0 = Date.now();
-    await openDomain(app, 'hbig'); await openFoldsOn(page, ['orphans', 'missingBacklinks']);
+    // One drawer at a time now (B-8): the orphans' list, where Leave as is is pressed.
+    await openDomain(app, 'hbig'); await openFoldsOn(page, ['orphans']);
     const pages = await page.evaluate(() => (document.querySelector('.dm-health') ? 1 : 0));
     step(`[${profile.name}] the big domain opens`, pages === 1, (Date.now() - t0) + ' ms');
     // Summary first: the lanes on a 4,600-page wiki are a screen and a bit, not a list.
@@ -1098,7 +1155,7 @@ async function undoScene(app, profile) {
   await act(app, profile, 'undo-run', { press: SEL.confirmYes, outcome: [ON_CONFIRM, SEL.outcome], until: (s) => /Undone\./.test((document.querySelector(s) || {}).innerText || ''), args: ['.dm-health'], settle: 900, runs: true });
   await delay(600);
   step(`[${profile.name}] after Undo every file is byte-identical to before the merge`, treeOf() === before);
-  const after = await text(SEL.fold('changes'));
+  const after = await text('#reader-root .kit-drawer');
   step(`[${profile.name}] the row says Undone, and offers no second Undo`, /Undone/.test(after) && !(await page.evaluate((s) => !!document.querySelector(s), SEL.changeUndo)), after);
   await shot('undo-done'); await audit('undo done');
   // A page changed since: merge again, edit the kept page on disk, and Undo refuses on the row.
@@ -1487,6 +1544,7 @@ async function reviewDeskScene(app, profile) {
 
   // ── By touch, the wait is longer and says so.
   if (profile.w < 720) {
+    await bringIn(SEL.review);   // a person scrolls to Review first: at phone width it can be under the fold
     await press(SEL.review);
     await waitFor(page, (s) => !!document.querySelector(s), 'text', 200, SEL.deskText);
     await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
@@ -1535,7 +1593,12 @@ async function wordAudit(page) {
     const blocks = new Set();
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) { if (!n.nodeValue.trim() || skip(n.parentElement)) continue; if (!n.parentElement.closest('details[open], :not(details)')) continue; const closedFold = n.parentElement.closest('details:not([open])'); if (closedFold && !n.parentElement.closest('summary')) continue; blocks.add(n.parentElement); }
-    for (const b of blocks) { let t = ''; for (const c of b.childNodes) t += c.nodeType === 3 ? c.nodeValue : (c.classList && (c.classList.contains('mono') || c.classList.contains('ai-run-model')) ? 'NAME' : (c.textContent || '')); out.push(t.replace(/\s+/g, ' ').trim()); }
+    // A child is read into its block as it is SEEN: a visually hidden label is a screen
+    // reader's (Your brain's count chips, B-5: "4" on screen, "4 repairs" to a reader), and
+    // a count chip or the deleting note is its own line, audited on its own.
+    const ownLine = (c) => c.classList && ['kit-count', 'yh-delete-note', 'yh-trace', 'yh-lane-aside'].some((k) => c.classList.contains(k));
+    const seen = (c) => { let t = ''; for (const k of c.childNodes) t += k.nodeType === 3 ? k.nodeValue : (k.classList && k.classList.contains('visually-hidden') ? '' : seen(k)); return t; };
+    for (const b of blocks) { let t = ''; for (const c of b.childNodes) t += c.nodeType === 3 ? c.nodeValue : (c.classList && (c.classList.contains('mono') || c.classList.contains('ai-run-model')) ? 'NAME' : (c.classList && c.classList.contains('visually-hidden')) || ownLine(c) ? '' : seen(c)); out.push(t.replace(/\s+/g, ' ').trim()); }
     return out;
   }, SEL.health);
   const bad = []; const banned = [];

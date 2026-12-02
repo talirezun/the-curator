@@ -583,6 +583,7 @@ const state = {
   banner: null,           // { tone: 'success'|'error'|'info', text }: the page's own notices, drawn above ⑤, never in it
   // THE PRESS RULE (Wiki health): see the block of that name below morphHealthSection.
   rowNote: null,          // the outcome an action just produced; render() files it on its row
+  drawerAnswered: null,   // a question answered in the Health drawer, drawn answered for a moment
   rowOutcomes: {},        // row key -> the outcome on that row
   rowNoteFrom: null,      // { slug, token }: the domain and mount that note came from
   rowAway: {},            // domain -> outcomes waiting for it to be on screen again
@@ -7017,7 +7018,9 @@ function scheduleHealthSettle(section) {
 function settleHealthRows() {
   const section = document.querySelector('.dm-health');
   if (!section) return;
-  const stays = Array.from(section.querySelectorAll('.dm-group, .dm-lane-head')).filter((el) => !el.closest('[data-row-leaving]') && !el.hasAttribute('data-row-waiting') && el.getClientRects().length > 0);
+  // Your brain's rows and lane heads (.yh-, B-5) are what stays now; the .dm- pair is the
+  // markup before it. With neither found there was no anchor, and a settle moved the page.
+  const stays = Array.from(section.querySelectorAll('.dm-group, .dm-lane-head, .yh-row, .yh-lane-head')).filter((el) => !el.closest('[data-row-leaving]') && !el.hasAttribute('data-row-waiting') && el.getClientRects().length > 0);
   const anchor = stays.find((el) => healthPressY === null || pageY(el) + el.getBoundingClientRect().height >= healthPressY) || stays[stays.length - 1];
   const was = anchor ? anchor.getBoundingClientRect().top : 0;
   const top = healthFloor.position();
@@ -7078,8 +7081,24 @@ function decorateLeavingRow(clone, key, row) {
     const was = row.querySelector(SLOT);
     if (was) done.style.minHeight = was.getBoundingClientRect().height + 'px';
     slot.replaceWith(done);
+    return;
   }
-  else (clone.querySelector('summary') || clone).appendChild(done);
+  // Your brain's one row shape (B-5) has no such slot on a free row: the sentence takes
+  // the reason line's place, at the reason line's height. Appended to the row instead,
+  // it opened a new grid row and the held row grew (measured: 32 px, pushing the rows
+  // under it down while the press waited below them).
+  const reason = clone.querySelector('.yh-text .yh-reason');
+  const wasReason = row.querySelector('.yh-text .yh-reason');
+  if (reason && wasReason) {
+    done.style.minHeight = '0';
+    done.style.height = wasReason.getBoundingClientRect().height + 'px';
+    done.style.marginLeft = '0';
+    done.style.marginTop = getComputedStyle(wasReason).marginTop;
+    done.style.display = 'flex';
+    reason.replaceWith(done);
+    return;
+  }
+  (clone.querySelector('summary') || clone).appendChild(done);
 }
 
 // ── Focus ─────────────────────────────────────────────────────────────────
@@ -7172,7 +7191,7 @@ function focusHealthOpener(section) {
 function healthNextTargets(section) {
   const free = /^(group:(missingBacklinks|folderPrefixLinks|summaryLinkSections|brokenLinks|indexDrift)|lane:free)$/.test(state.pressAnchor || '');
   const lanes = free ? ['lane:free', 'lane:decision'] : ['lane:decision', 'lane:free'];
-  const inLane = (l) => Array.from(section.querySelectorAll('.dm-lane[data-row-key="' + l + '"] button'));
+  const inLane = (l) => Array.from(section.querySelectorAll('.dm-lane[data-row-key="' + l + '"] button, .yh-lane[data-row-key="' + l + '"] button'));
   return [...inLane(lanes[0]), ...inLane(lanes[1]), section.querySelector('#dm-rescan-btn')];
 }
 
@@ -7237,8 +7256,10 @@ function healthStackHome(anchor) {
   }
   if (a.indexOf('restore:') === 0) {
     const want = a.slice(8);
-    return Array.isArray(state.dismissedRecords) && state.expandedGroups.has('dismissed') &&
-      state.dismissedRecords.some((r) => JSON.stringify(r) === want) ? a : 'lane-end:decision';
+    // Brought back, it has left the Left as is list: what it says stays in that list's
+    // drawer while it is open, else under the Left as is row (never hidden).
+    if (!state.expandedGroups.has('dismissed')) return 'quiet:left';
+    return Array.isArray(state.dismissedRecords) && state.dismissedRecords.some((r) => JSON.stringify(r) === want) ? a : 'drawer:left';
   }
   if (a.indexOf('group:') === 0) {
     const key = a.slice(6);
@@ -7343,7 +7364,22 @@ function takeHealthNote(token) {
   // The card says so, is held, and leaves; a line takes over as it goes, and stays.
   const answered = planLeaving ? 'plan' : (state.confirm && state.confirm.busy ? 'confirm' : null);
   planLeaving = false;
-  if (answered && note.tone !== 'error') {
+  // A question answered in the Health drawer (Undo a change): nothing there holds a
+  // leaving card (row-motion runs on the page), so the card itself is drawn answered —
+  // its sentence where its buttons were, under the pointer — for the same moment, then
+  // the line takes over. Without it the drawer said nothing for a second.
+  const inDrawer = answered === 'confirm' && typeof document !== 'undefined' && typeof document.querySelector === 'function' &&
+    !!document.querySelector('#reader-root .kit-drawer #dm-confirm-yes');
+  if (inDrawer && note.tone !== 'error') {
+    const card = { anchor: state.confirm.anchor, title: state.confirm.title, body: state.confirm.body, warn: state.confirm.warn, text: note.text };
+    state.drawerAnswered = card;
+    if (!outcome.held) outcome.notBefore = outcome.at + HEALTH_HOLD_MS;
+    setTimeout(() => {
+      if (state.drawerAnswered === card) state.drawerAnswered = null;
+      if (isCurrentMount(token)) render(token);
+    }, HEALTH_HOLD_MS);
+  }
+  if (answered && note.tone !== 'error' && !inDrawer) {
     const onCard = { key: answered, slug: state.activeSlug, at: outcome.at, held: true, tone: note.tone, text: note.text };
     state.rowOutcomes[answered] = onCard;
     if (!outcome.held) outcome.notBefore = outcome.at + HEALTH_HOLD_MS;
@@ -7431,9 +7467,18 @@ function applyPressLocks() {
   if (!state.busyKey && !state.healthLoading && state.rowBusy.size === 0 && !(state.confirm && state.confirm.busy)) { state.pressLocks = {}; return; }
   const section = document.querySelector('.dm-health');
   if (!section) return;
+  // A press in the Health drawer (Undo's question, Leave as is) holds its width there too.
+  const drawer = document.querySelector('#reader-root .kit-drawer');
   for (const key of Object.keys(state.pressLocks)) {
-    const btn = findHealthControl(section, key);
-    if (btn && btn.getAttribute('aria-disabled') === 'true') btn.style.width = state.pressLocks[key] + 'px';
+    if (key.indexOf('@reason:') === 0) {
+      const r = section.querySelector('.yh-row[data-group-key="' + key.slice(8) + '"] .yh-text .yh-reason');
+      if (r) r.style.minHeight = state.pressLocks[key] + 'px';
+      continue;
+    }
+    const btn = findHealthControl(section, key) || (drawer ? findHealthControl(drawer, key) : null);
+    // min-width as well: in a row's end at phone width (B-5, flex 0 1 auto) the width
+    // alone was shrunk back to the shorter busy label's (measured 175 → 133 px).
+    if (btn && btn.getAttribute('aria-disabled') === 'true') { btn.style.width = state.pressLocks[key] + 'px'; btn.style.minWidth = state.pressLocks[key] + 'px'; }
   }
 }
 
@@ -7596,6 +7641,11 @@ function paintHealthLive() {
 function noteHealthPress(btn) {
   const key = healthMorphKey(btn);
   if (key && typeof btn.getBoundingClientRect === 'function') state.pressLocks[key] = btn.getBoundingClientRect().width;
+  // The pressed row's reason line keeps its height while it works: at phone width a
+  // shorter reading ("Comparing…") took two lines out from above the question under it.
+  const hostRow = typeof btn.closest === 'function' ? btn.closest('.yh-row[data-group-key]') : null;
+  const reason = hostRow && hostRow.querySelector('.yh-text .yh-reason');
+  if (reason && typeof reason.getBoundingClientRect === 'function') state.pressLocks['@reason:' + hostRow.getAttribute('data-group-key')] = reason.getBoundingClientRect().height;
   let anchor = null;
   const fold = typeof btn.closest === 'function' ? btn.closest('[data-group-key]') : null;
   if (btn.id === 'dm-repair-all-btn') anchor = 'lane:free';
@@ -7625,6 +7675,7 @@ function resetHealthPressRule() {
   }
   state.rowOutcomes = {};
   state.rowLines = {};
+  state.drawerAnswered = null;
   state.rowBusy = new Set();
   state.pressAnchor = null;
   state.pressOpener = null;
@@ -7644,7 +7695,7 @@ function resetHealthPressRule() {
 // can move it. What is running says so on the control itself.
 function renderAnchorStack(anchor, crossMountBusy) {
   const here = (o) => o && o.anchor === anchor;
-  return (here(state.confirm) ? renderConfirmCard() : '') +
+  return (here(state.confirm) ? renderConfirmCard() : here(state.drawerAnswered) ? renderAnsweredCard(state.drawerAnswered) : '') +
     (here(state.pendingPlan) ? renderPendingPlan(crossMountBusy) : '') +
     (state.rowLines[anchor] ? renderOutcomeLine(state.rowLines[anchor]) : '');
 }
@@ -7889,7 +7940,7 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
 
   // ── Free repairs (B-5a) ──
   if (!nothing || pro || state.healthTrace) {
-    const rows = free.map((r) => healthRow({
+    const rows = free.map((r) => { const rowHtml = healthRow({
       key: r.key, icon: r.icon, title: r.title, reason: r.reason, pro: proCells(r),
       buttonHtml: r.preview && !readonly ? actionChip({
         action: 'indexPlan', alias: 'dm',
@@ -7899,7 +7950,13 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
       }) : '',
       open: { key: r.key, label: 'Show what ' + r.title.toLowerCase() + ' lists' },
       afterHtml: renderAnchorHere('group:' + r.key, crossMountBusy),
-    }));
+    });
+    // A free type repaired from its drawer (the drawer closes on the press, B-8): its row
+    // answers at once and stays at work until the outcome lands on it (the press rule).
+    // The row is aria-busy and its icon is the working ring, in the icon's own 28 px box,
+    // so the answer takes no room: a button there grew the row by 28 px at phone width.
+    return state.busyKey !== 'group:' + r.key ? rowHtml : rowHtml.replace('<li class="yh-row', '<li aria-busy="true" class="yh-row')
+      .replace(/<span class="yh-ic">[\s\S]*?<\/span>/, '<span class="yh-ic">' + buttonRingHtml() + '<span class="visually-hidden">Repairing…</span></span>'); });
     if (pro) for (const [k, t] of PRO_CLEAR_FREE) if (!free.some((r) => r.key === k)) rows.push(clearRow(k, t));
     const here = renderAnchorHere('lane:free', crossMountBusy);
     const end = renderAnchorHere('lane-end:free', crossMountBusy);
@@ -7913,7 +7970,9 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
             (running ? buttonRingHtml() + (run ? ' Repairing ' + n0(run.i) + ' of ' + n0(run.n) + '…' : ' Repairing…')
               : 'Repair ' + n0(scope.pages) + (scope.pages === 1 ? ' page' : ' pages') + ' · free') + '</button>';
       lanes.push(lane({ kind: 'free', pro, count: free.length, note: readonly || (!free.length && pro) ? '' : 'no AI · nothing deleted',
-        actionHtml: (trace ? '<span class="yh-trace">' + trace + '</span>' : '') + repair,
+        // The trace's place is always drawn (empty when there is none): at phone width it
+        // is its own reserved line, so a trace arriving or moving lanes moves nothing.
+        actionHtml: '<span class="yh-trace">' + trace + '</span>' + repair,
         hereHtml: here, rowsHtml: rows.join(''), endHtml: end }));
     }
   }
@@ -7937,7 +7996,7 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
     if (pro) for (const [k, t] of PRO_CLEAR_CHOICE) if (!choices.some((r) => r.key === k)) rows.push(clearRow(k, t));
     const end = renderAnchorHere('lane-end:decision', crossMountBusy);
     const trace = renderLaneTrace('decision');
-    const aside = trace ? '<span class="yh-trace">' + trace + '</span>' : '';
+    const aside = '<span class="yh-trace">' + trace + '</span>';
     if (choices.length || pro) {
       lanes.push(lane({ kind: 'choices', pro, count: choices.length, rowsHtml: rows.join(''), endHtml: end, asideHtml: aside }));
     } else if (end || trace) {
@@ -8133,7 +8192,7 @@ function healthDrawerContent(key) {
       }).join('') + '</div>';
     return drawerContent(Object.assign(base, {
       line: (list ? n0(list.length) : n0(report.dismissedRecords || 0)) + ' left as is · ' + name,
-      body: drawerSection({ label: 'What you chose to leave', body }) +
+      body: drawerSection({ label: 'What you chose to leave', body: renderAnchorHere('drawer:left', crossMountBusy) + body }) +
         drawerNote('Bring back puts an item on its list again. What you leave as is stays left on every computer that syncs.'),
     }));
   }
@@ -8205,7 +8264,9 @@ function healthDrawerContent(key) {
   ]) }) + drawerNote('You can undo it in Recent changes for 30 days, on this computer.') : '';
   return drawerContent(Object.assign(base, {
     marker: mk, line,
-    body: drawerSection({ label: issues.length === 1 ? 'The 1 on this list' : 'The ' + n0(issues.length) + ' on this list', body: issues.length ? drawerIssueRows(key, type, issues, readonly) : drawerNote('Nothing is left on this list.') }) + checks +
+    // The last one just left as is is still drawn, saying so with its Undo, until it goes
+    // (takeHealthNote's lastInGroup): an empty list would have dropped its outcome.
+    body: drawerSection({ label: issues.length === 1 ? 'The 1 on this list' : 'The ' + n0(issues.length) + ' on this list', body: issues.length || Object.keys(state.leftRows || {}).some((k) => state.leftRows[k].group === key && state.leftRows[k].slug === state.activeSlug) ? drawerIssueRows(key, type, issues, readonly) : drawerNote('Nothing is left on this list.') }) + checks +
       (key === 'orphans' || key === 'brokenLinksOpen' ? drawerNote('Leave as is takes one off the list on every computer that syncs; Left as is brings it back.') : ''),
     footer,
   }));
@@ -8967,6 +9028,17 @@ function renderConfirmCard() {
       '</div>' +
     '</div>'
   );
+}
+
+// A question answered in the drawer, for the moment its answer is read: the card as it
+// was, its sentence in the place of its buttons (as decorateLeavingRow does on the page).
+function renderAnsweredCard(a) {
+  return '<div class="dm-confirm-card" data-row-key="confirm" role="group" aria-label="' + escapeHtml(a.title) + '">' +
+      '<div class="dm-confirm-title">' + escapeHtml(a.title) + '</div>' +
+      '<div class="dm-confirm-body">' + escapeHtml(a.body) + '</div>' +
+      (a.warn ? '<div class="dm-confirm-warn">' + escapeHtml(a.warn) + '</div>' : '') +
+      '<div class="dm-confirm-actions"><span class="dm-row-done" tabindex="-1">' + icon('check', 13) + '<span>' + escapeHtml(a.text) + '</span></span></div>' +
+    '</div>';
 }
 
 function renderPendingPlan(crossMountBusy) {
@@ -10899,7 +10971,9 @@ async function undismissIssue(slug, record) {
     if (!state.expandedGroups.has('dismissed')) state.dismissedRecords = null;
     if (!isCurrentMount(token)) return;
     state.rowNoteFrom = { slug, token };
-    state.rowNote = { key: rowKey, held: true, tone: 'success', text: 'Brought back.', drop: { restored: record } };
+    // Not held: the item leaves the drawer's list at once (nothing there holds a leaving
+    // row), so the sentence is a line in the drawer, under the list's head (healthStackHome).
+    state.rowNote = { key: rowKey, tone: 'success', text: 'Brought back.', drop: { restored: record } };
     await loadHealth(slug, token, { silent: true, keepSemanticScan: true });
     if (state.expandedGroups.has('dismissed') && state.dismissedRecords !== null) await loadDismissedRecords(slug);
   } catch (err) {

@@ -86,7 +86,11 @@ export function healthRow(o) {
     pro +
     '<span class="yh-end">' + (o.markerHtml || '') + (o.buttonHtml || '') + '</span>' +
     (o.open ? openButton(o.open.key, o.open.label) : '<span class="yh-open-gap" aria-hidden="true"></span>') +
-    (o.afterHtml ? '<div class="yh-after">' + o.afterHtml + '</div>' : '') +
+    // The slot under the row is ALWAYS drawn (empty, it takes no room: .yh-after:empty).
+    // A question, plan or line that leaves it is held there by shared/row-motion.js,
+    // which puts a leaving card back into the same parent in the next paint; with no
+    // slot in that paint the card vanished in one frame and the rows under it jumped.
+    '<div class="yh-after">' + (o.afterHtml || '') + '</div>' +
   '</li>';
 }
 
@@ -151,7 +155,7 @@ export function quietRows(o) {
       '<button type="button" class="yh-quiet-btn" id="yh-open-' + key + '" data-health-open="' + key + '">' + icon(ic, { size: 15 }) +
         '<span class="yh-quiet-label">' + escapeHtml(label) + '</span>' + count(num, { label: num === 1 ? 'item' : 'items' }) +
         '<span class="yh-quiet-note">' + escapeHtml(note || '') + '</span>' + CHEV + '</button>' +
-      (o.after && o.after[key] ? '<div class="yh-after">' + o.after[key] + '</div>' : '') +
+      '<div class="yh-after">' + (o.after && o.after[key] ? o.after[key] : '') + '</div>' +
     '</li>';
   return '<ul class="yh-quiet" aria-label="Record">' +
     (o.changes === null ? '' : row('changes', 'undo', 'Recent changes', o.changes, 'undo for 30 days')) +

@@ -5,7 +5,10 @@
    amber needs surface (kit-home-needs) are the kit's — this file restyles no
    kit- class. Amber is used only where the kit's needs surface already uses it. */
 
-.yh { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+/* The section is the container its narrow layout answers to: the column it sits in
+   is narrow at an 800 px window too (beside the sidebar), where a viewport rule left
+   a row's end on one line and squeezed its words to one letter a line. */
+.yh { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; container: yh / inline-size; }
 
 /* ── The ring card ─────────────────────────────────────────────────────── */
 .yh-ring-card {
@@ -49,6 +52,8 @@
 .yh-clear-title { color: var(--st-done); }
 .yh-trace { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-2); text-transform: none; letter-spacing: 0; }
 .yh-lane-end-only { min-width: 0; }
+/* The trace's place is always in the markup; with nothing in it, it takes no room here. */
+.yh-lane-head .yh-trace:empty { display: none; }
 
 /* ── The one row shape: icon · title + reason · [Pro cells] · end · › ───── */
 .yh-rows { list-style: none; margin: 0; padding: 0; }
@@ -115,12 +120,17 @@
 .yh-quiet-btn > svg:last-child { color: var(--text-faint); }
 .yh-undo-note { margin: 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); color: var(--text-3); }
 
-/* The drawer's lists. */
+/* The drawer's lists. A row's words wrap inside it, as on the page (.dm-health
+   .dm-issue-row): in a phone-width drawer the name was squeezed to one letter a
+   line beside its meta and button (Recent changes: 500 px tall, Undo off screen). */
 .yh-drawer-list { display: block; }
+.yh-drawer-list > .dm-issue-row { flex-wrap: wrap; }
+.yh-drawer-list .dm-issue-main { flex: 1 1 14rem; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.yh-drawer-list .dm-issue-meta { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .yh-drawer-wait { margin: 0; color: var(--text-3); }
 
-/* ── Phone width (p1) ──────────────────────────────────────────────────── */
-@media (max-width: 720px) {
+/* ── Phone width (p1), and any column as narrow ─────────────────────────── */
+@container yh (max-width: 600px) {
   .yh-ring-card { grid-template-columns: auto minmax(0, 1fr); padding: var(--space-7); }
   .yh-ring-side { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
   .yh-row, .yh-row.yh-row-pro { grid-template-columns: 28px minmax(0, 1fr) 28px; }
@@ -129,4 +139,18 @@
   .yh-row .yh-open, .yh-row .yh-open-gap { grid-column: 3; grid-row: 1; }
   .yh-pro-head { display: none; }
   .yh-lane-end { margin-left: 0; width: 100%; }
+  /* A lane head's lines are fixed at phone width, so nothing in it reflows when a
+     button's label, a trace or the Repair button comes or goes (the press rule:
+     nothing above the press moves). Free repairs: the note, the button's line (held
+     at a control's height), the trace's line (held at a line's height). */
+  .yh-lane-free > .yh-lane-head .yh-lane-end, .yh-lane-free-pro > .yh-lane-head .yh-lane-end {
+    display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; row-gap: var(--space-2);
+    grid-template-rows: auto minmax(var(--control-sm), auto) minmax(1.3em, auto);
+  }
+  .yh-lane-free > .yh-lane-head .yh-lane-note, .yh-lane-free-pro > .yh-lane-head .yh-lane-note { grid-row: 1; }
+  .yh-lane-free > .yh-lane-head .dm-lane-btn, .yh-lane-free-pro > .yh-lane-head .dm-lane-btn { grid-row: 2; }
+  .yh-lane-free > .yh-lane-head .yh-trace, .yh-lane-free-pro > .yh-lane-head .yh-trace { grid-row: 3; display: inline-flex; }
+  /* Your choices: the trace's line under the head, always there. */
+  .yh-lane-aside { flex-basis: 100%; margin-left: 0; min-height: 1.3em; }
+  .yh-lane-aside .yh-trace:empty { display: inline-flex; }
 }
