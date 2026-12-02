@@ -553,7 +553,9 @@ export function instructionsDrawerBody(m) {
     }] }));
   }
   if (m.folder) {
-    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'ready', title: m.folder.display, sub: 'Where The Curator reads the instruction files',
+    // Gate #3: Simple names the folder by its last name; Pro keeps the full path.
+    const last = String(m.folder.display || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || m.folder.display;
+    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'ready', title: m.pro ? m.folder.display : last, sub: 'Where The Curator reads the instruction files',
       action: { label: 'Change folder', attrs: { 'data-setup-act': 'change-repo' } } }] }));
   } else {
     out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'needs-you', title: 'Not set on this computer', sub: 'Set it, so The Curator can check the instruction files',

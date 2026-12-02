@@ -815,6 +815,8 @@ try {
     await pressAt('#prj-agents-instructions');
     await until('the instructions drawer again', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
     await delay(300);
+    await page.evaluate(() => document.querySelectorAll('#reader-root details').forEach((d) => { d.open = true; }));
+    await delay(200);
     await shot('drawer-r3-instructions-old');
     await page.evaluate(() => document.querySelectorAll('.cur-toast').forEach((t) => { t.style.display = 'none'; }));
     await pressAt('#reader-root #prj-dr-copy-message'); await delay(400);

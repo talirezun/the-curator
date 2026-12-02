@@ -575,6 +575,10 @@ section('§15 fix round B — gate #3: What changed is a LINE summary in Simple;
     if (!pro) ok(!/old Curator words|in your file|kit-diff-l/.test(html), 'Simple: no word-level runs (no "old Curator words" / "in your file" rows)');
     else ok(/kit-diff-l/.test(html) && /get_working_state/.test(tx), 'Pro: the word-level runs are listed under the summary');
   }
+  const longF = '/var/folders/r0/5wx/T/curator-e2e/exhibit-repo';
+  const sF = text(P.instructionsDrawerBody({ pro: false, files, old: { name: 'AGENTS.md' }, folder: { display: longF } }));
+  const pF = text(P.instructionsDrawerBody({ pro: true, files, old: { name: 'AGENTS.md' }, folder: { display: longF } }));
+  ok(!sF.includes(longF) && sF.includes('exhibit-repo') && pF.includes(longF), 'Simple names the project folder by its last name; Pro keeps the full path');
   ok(M.instructionsCountLine(files) === '1 old · 1 missing', 'the header: "1 old · 1 missing", never "0 of 2 current"', M.instructionsCountLine(files));
   ok(M.instructionsCountLine([{ kind: 'ready', word: 'current' }, { kind: 'ready', word: 'current + your edits' }]) === '2 current', '…and "2 current" when both are', M.instructionsCountLine([{ kind: 'ready' }, { kind: 'ready' }]));
   const mv = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
