@@ -914,7 +914,7 @@ It checks, for this project on this computer: each harness's MCP entry; both ski
 |---|---|---|
 | Needs you | Something is wrong, or steps are left — including only the first save | "Has not saved from this Mac yet — it last saved 2 months ago on travel-air." |
 | Not connected | Not set up on this computer | "Not connected to The Curator on this Mac yet." (Set it up for me…: preview, then Apply) |
-| Resumes | Connected, current instructions, saved from this computer | where it saved |
+| Resumes | Connected, current instructions, saved from this computer; or the instructions can't be checked (the project's folder is not set) and it saved here under its own name in the last 7 days — the folder is then one needs-you item | where it saved |
 | Checking… | The check is running | — |
 
 The row, the drawer, the needs-you band and Pro's Reason column say one reason from one rule. A step that can't be checked here is never counted as done (Claude Code's skills in the Claude account: "can't check here"); a skills folder The Curator could not read (GitHub Copilot CLI, goose and Kilo read `.agents/skills/` in the project's folder) says "Its skills can't be checked here". A harness used on two computers counts its own save from this computer. Computers are shown by name, not by folder id; another computer's save under another name is that computer's matter. The folder a save came from is not recorded yet ("unknown").

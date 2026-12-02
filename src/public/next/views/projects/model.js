@@ -394,7 +394,9 @@ export function thisComputerNames(data) {
  * name. Returns '' when nothing has been read.
  *
  * ONE MEANING OF "RESUMES" (S2, audit 2026-12-01): it is a state of an agent
- * harness on a computer where all four checks hold (agentKind's `ready`, the
+ * harness on a computer where all four checks hold — or the only one left
+ * can't be checked and an own-name save proves it, setup-step.js
+ * provenSaveAt, owner 2026-12-02 — (agentKind's `ready`, the
  * SAME rows "Who resumes from it" and the grid's cell are drawn from). A note
  * never "resumes": it is "the newest note". So the sentence composes from
  * the harness rows:

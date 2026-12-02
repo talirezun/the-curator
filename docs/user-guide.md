@@ -1665,7 +1665,7 @@ flowchart TB
 
 | Band | What it holds |
 |---|---|
-| **① Header** | *Your agents' brain / Projects*, the project's name and **ⓘ** (what a project is, with a link to this section), and **one sentence** composed from what is really on disk and from the same rows as *Who resumes from it* — which agent harnesses on this computer resume from the newest note, and who needs a step: *"Claude Code and Codex resume from Claude Code's note, 8 min ago, on this Mac. Antigravity won't until one step from you."* When none is ready here: *"The newest note is Claude Code's, 1 hr ago, on this Mac. No agent harness on this Mac is ready to resume from it yet: 2 need a step from you."* Before the check has answered, only the newest note. On a new project: *"No agent harness has saved here yet. Connect one to start."* **Resumes** means one thing everywhere: an agent harness on a computer where all four checks hold. A note never "resumes" — it is *the newest note* |
+| **① Header** | *Your agents' brain / Projects*, the project's name and **ⓘ** (what a project is, with a link to this section), and **one sentence** composed from what is really on disk and from the same rows as *Who resumes from it* — which agent harnesses on this computer resume from the newest note, and who needs a step: *"Claude Code and Codex resume from Claude Code's note, 8 min ago, on this Mac. Antigravity won't until one step from you."* When none is ready here: *"The newest note is Claude Code's, 1 hr ago, on this Mac. No agent harness on this Mac is ready to resume from it yet: 2 need a step from you."* Before the check has answered, only the newest note. On a new project: *"No agent harness has saved here yet. Connect one to start."* **Resumes** means one thing everywhere: an agent harness on a computer where all four checks hold — or where the only one left is one The Curator **can't check** there (the project's folder is not set, so its instruction file can't be read) and the harness has **saved this project from this computer under its own name in the last 7 days**, which proves it found the project. A note never "resumes" — it is *the newest note* |
 | **Connect an agent harness** | Opens the [connect flow](#connect-an-agent--one-flow) in a drawer. It is the page's one primary button **only when nothing needs you**; otherwise it steps down and the first fix in the needs-you band is the primary |
 | **"···"** | **Copy agent instructions** (the block for the file your agent harness reads, [§13b](#making-sure-your-agent-actually-does-it)) and **Check again** |
 | **② At a glance** | **One picture** for the open tab ([below](#the-picture-at-a-glance)). With Pro on, up to three figures (on a row of their own under a picture that has a list beside it) |
@@ -1709,7 +1709,7 @@ flowchart TB
 | **Knows this project** (the instruction file) | Read from the project's folder | **done** only if a save there went under the harness's own name |
 | **Saved here** — *the proof* | Its own save from this computer | its own save there; a save under another name **needs you** |
 
-On this computer a cell reads **Resumes** (all four checks hold), **Needs you**, **Not connected**,
+On this computer a cell reads **Resumes** (all four checks hold, or the only one left can't be checked here and its own save from here in the last 7 days proves it), **Needs you**, **Not connected**,
 **Not set up** or **Not yet**. Another computer's cell reads **Saved ‹age›** — what its last save
 there proves, in the past tense — **Needs you** (a save there under another name) or **Unknown**;
 never *Resumes*. A computer the harness never saved from shows **—**. The Curator reads setup on
@@ -6371,7 +6371,7 @@ harness** is the way in.
 |---|---|---|
 | **Needs you** | Something about this harness is wrong, or it is connected here and has steps left — including when **only its first save is left** | *"Has not saved from this Mac yet — it last saved 2 months ago on travel-air."* · *"Its instructions are out of date, so it may skip saving."* · *"It saved under another name."* · *"Set this project's folder so its instructions can be checked."* |
 | **Not connected** · **Not set up** | Not set up on this computer | *"Not connected to The Curator on this Mac yet."* — the row's **Set it up for me…** opens the connect flow (a preview of the change, then Apply; nothing is written before) |
-| **Resumes** | Connected here, reads current instructions, and has saved this project from this computer | Where it saved (*"this Mac · saved 8 min ago"*), or *"Ready on this Mac"* |
+| **Resumes** | Connected here, reads current instructions, and has saved this project from this computer — or the instructions **can't be checked** because the project's folder is not set, and it saved here under its own name in the last 7 days (*resumes, proven by its save*; its drawer's line says *can't check here — set the folder*, and the folder is one item in the needs-you band) | Where it saved (*"this Mac · saved 8 min ago"*), or *"Ready on this Mac"* |
 | **Checking…** | The check is running | — |
 
 The reason on the row, the drawer's line, the needs-you band and Pro's Reason column are **one
