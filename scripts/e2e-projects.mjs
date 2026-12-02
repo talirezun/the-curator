@@ -524,8 +524,9 @@ try {
 
   // ── R7f. the Connect drawer ──
   await pressAt('#prj-connect');
-  await until('the connect drawer', () => !!document.querySelector('#reader-root #prj-connect-h'), null, 8000);
-  step('Connect an agent harness opens its drawer (pick the agent harness)', /Which agent harness/.test(await page.evaluate(() => document.querySelector('#reader-root').textContent)));
+  // v4.11 (harness setup): the drawer opens on the searchable pick list.
+  await until('the connect drawer', () => !!document.querySelector('#reader-root #prj-pick-q, #reader-root #prj-connect-h'), null, 8000);
+  step('Connect an agent harness opens its drawer (pick the agent harness)', /Which do you use\?|Which agent harness/.test(await page.evaluate(() => document.querySelector('#reader-root').textContent)));
   await esc(); await closedReader();
   step('…and Esc returns focus to Connect', (await active()).id === 'prj-connect', JSON.stringify(await active()));
 
@@ -662,7 +663,9 @@ try {
     const plain = await page.evaluate(() => document.getElementById('main').scrollTop);
     step('control: a plain warm return to Projects is at its remembered scroll', max > 40 && Math.abs(plain - max) <= 4, 'left at ' + max + ', back at ' + plain);
     await pressAt('#rail .rail-btn[data-view="domains"]'); await until('Domains', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000); await delay(500);
-    await pressAt('#dmt-tab-projects');
+    // Your brain (B-3): a domain's projects are a detail panel, opened from "···" › Projects….
+    await pressAt('#dm-more'); await until('the menu', () => !!document.querySelector('[role="option"][data-lb-value="projects"]'), null, 5000);
+    await pressAt('[role="option"][data-lb-value="projects"]');
     await until('the domain\'s projects', () => !!document.querySelector('[data-dm-panel="projects"] [data-kit-row-open^="project:"]'), null, 15000);
     await delay(300);
     await page.evaluate(() => { window.__m1 = []; const t0 = performance.now(); const tick = () => { const m = document.getElementById('main'); window.__m1.push({ t: performance.now() - t0, st: m ? m.scrollTop : -1, prj: !!document.querySelector('.prj-page') }); if (performance.now() - t0 < 1500) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
