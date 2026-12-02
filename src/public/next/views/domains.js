@@ -11191,7 +11191,7 @@ function onDomainProChange(mountToken) {
   render(mountToken);
   if (isPro()) ensureBrowseStats(mountToken).catch(reportAsyncActionFailure);
   // Pro's Last time column (y7): the Recent changes it reads, once.
-  if (changeRecordsWanted() && state.changeRecords === null && state.health && state.healthSlug === state.activeSlug) loadChangeRecords(state.activeSlug).catch(reportAsyncActionFailure);
+  if (state.health && state.healthSlug === state.activeSlug && state.changeRecords === null && changeRecordsWanted()) loadChangeRecords(state.activeSlug).catch(reportAsyncActionFailure);
   if (hadFocus && (!document.activeElement || document.activeElement === document.body)) {
     focusId(DOMAIN_TABS_ID + '-tab-' + (domainTabFor(currentItemsForFocus()) || 'pages'), { scroll: true });
   }
