@@ -32,6 +32,9 @@ import {
 } from '../brain/ingest-activity.js';
 // ONE per-file cap for single-file and batch ingest, and the words that state it.
 import { MAX_FILE_BYTES, MAX_FILE_MB } from '../brain/ingest-queue.js';
+// "Added recently" on the Add tab (2026-12-02, B-9): read-only, see GET /recent.
+import { listJobs, toWire } from '../brain/ingest-queue.js';
+import { recentIngests } from '../brain/ingest-recent.js';
 
 // v3.99.2 plain-language errors: an SSE `error` frame never passes through the
 // res.json wrapper, so it is translated here, at the exit. On a hit the frame
@@ -426,6 +429,32 @@ router.get('/activity', (req, res) => {
   } catch (err) {
     console.error('[ingest] activity error:', err);
     res.json({ ok: true, serverNow: Date.now(), activity: [] });
+  }
+});
+
+// GET /api/ingest/recent?domain=<slug> — "Added recently" (2026-12-02, B-9).
+//
+// READ-ONLY, like /activity above: no lock, no write, no model call, so it is not
+// registered as a write and not guarded. The rows come from the domain's own
+// log.md (every ingest appends an entry), enriched where this computer still knows
+// more — a batch job's per-file counts, the last single-file run's full report —
+// by src/brain/ingest-recent.js. The domain is checked against listDomains() before
+// any path is built from it (the v3.2.0 L1 rule for a route param).
+router.get('/recent', async (req, res) => {
+  try {
+    const domain = typeof req.query.domain === 'string' ? req.query.domain : '';
+    if (!domain) return res.status(400).json({ error: 'domain is required' });
+    const domains = await listDomains();
+    if (!domains.includes(domain)) return res.status(404).json({ error: `Unknown domain: ${domain}` });
+    let activity = [];
+    try { activity = listActivity().activity; } catch { activity = []; }
+    let jobs = [];
+    try { jobs = (await listJobs()).filter((j) => j && j.domain === domain).map(toWire); } catch { jobs = []; }
+    const recent = await recentIngests(domain, { activity, jobs });
+    res.json({ ok: true, recent });
+  } catch (err) {
+    console.error('[ingest] recent error:', err);
+    res.status(500).json({ error: 'Could not read what was added recently.' });
   }
 });
 

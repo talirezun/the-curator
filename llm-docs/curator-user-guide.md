@@ -314,7 +314,7 @@ Since version 4.4.0 a domain's page is one page with **tabs**, laid out like a p
 
 | Tab | Simple | Pro |
 |---|---|---|
-| **Add** | The Ingest panel; before a file, "Runs on ‹model› · about $0.04–$0.07 for a typical article". Not on a mirror. | + the tokens: "≈60k tokens … For a typical article (20 KB of text)." |
+| **Add** | The drop card, each staged file's price, one **Add N to the wiki** button with the total, Added recently (a row opens its report). Before a file: "AI model: ‹model› · about $0.04–$0.07 for a typical article". Not on a mirror. | + tokens and AI calls per file, **Change** beside the model, each run's source file |
 | **Pages** | A search box, All · People & things · Ideas · Sources, rows by title | (Pro) a sortable table: Page · Type · Path · Links in · Links out · Size · Changed, a **Columns** menu, and a **Wiki · Project files · All** lens (it was Wiki · Context · All with a Memory filter before 4.4.0) |
 | **Health** | Wiki health, unchanged; the badge is the count from the last check | Same |
 | **Projects** | Only when the domain has a project: a row per project, **Manage** (Copy marker line, Copy agent instructions, Rename, Delete), **New project** | Always |
@@ -377,12 +377,18 @@ Save `.txt` and `.md` files as UTF-8. A file saved in another encoding (an older
 
 ## How do I ingest a document?
 
-1. Click **Domains** in the rail, pick your destination domain, and open its **Add** tab. (The full-page Ingest view has no button any more; it opens on its own only if it is where you last left off.)
-2. Confirm the destination domain. In the section it is the domain whose page you are on; in the full-page view it comes from the picker above the drop zone or from the destination list in the panel beside it. That list shows one row per domain with its page count and when it was last written to — "last write" rather than "last ingest", because compiling a conversation writes to a domain too.
-3. Drag your file onto the drop zone, which reads **"Drop a source here"**, **"or browse your files"**, **"Accepts .txt · .md · .pdf"**, with **"2 or more files at once starts a batch"** underneath. Or click **browse your files**. A cross beside the file name removes it before you ingest.
-4. Click **Ingest**. Since version 3.67.0, once a file is picked, a line under Ingest says what it will run on and roughly what it will cost — nothing is uploaded until you press Ingest.
-5. A progress bar names the current step with a percentage and a running timer. This usually takes 15 to 60 seconds. Do not close the browser or refresh.
-6. You get a specific result — for example "Wrote 7 new pages · updated 4 existing · +6.1 KB" — followed by the full list of pages created or updated. Since version 3.67.0 the result also says what actually ran and what it cost, beside the call count.
+On a domain's **Add** tab (the redesign of 2026-12-02):
+
+1. Click **Domains** in the rail, pick your destination domain, and open its **Add** tab. The destination is the domain whose page you are on.
+2. Drop one or more PDF, Markdown or text files on the card that reads **"Drop sources here"** — "PDF · Markdown · text · add several at once" — or press **Choose files…**. The files stay in a list until you add them; **Remove** takes one out, **Clear** empties the list.
+3. Each file shows its own price as soon as it is in the list (a grey bar while the app works it out, then for example "≈ $0.020–$0.050"). Working out the price is free: no AI call, nothing uploaded. A file the app has already read says "$0 · no AI call".
+4. Press **Add N to the wiki** — the one button carries the total of the rows, for example "Add 2 to the wiki ≈ $0.030–$0.080". It waits while a price is still being worked out, so nothing is spent unpriced. Beside it: "AI model: ‹name›" with an ⓘ; Pro adds **Change** and the tokens per file.
+5. Progress runs in the file's own row: the step, and how long this step has taken. Two or more files run as a batch (below); its spending cap and "re-read files already added" are under **Options**, whose summary says what they are set to.
+6. When it finishes, one line says what happened — for example "Added "On Computable Numbers": 9 new pages · 4 updated · 1 note." — and the run is first in **Added recently**.
+
+**Added recently** lists what reached this domain, newest first: when, how many pages were new and how many updated, and a tag with how many notes the run left (a page dropped, redirected or renamed, a shortened source). Press a row to open its report on the right: the new pages, the updated ones, every note in full, and what it cost. The list is read from the domain's log, so it includes runs from your other computers; the new/updated split and the cost are kept only for recent runs on this computer, and an older run says "N pages written".
+
+The full-page Ingest view (no button any more; it opens only if it is where you last left off) still has the earlier form: a domain picker, a drop zone, **Ingest**, a progress bar and the result under it.
 
 Dragging from Finder works anywhere in the full-page Ingest view, not only on the drop zone exactly. In the **Add** tab of a domain's page the target is the tab itself: a file dropped elsewhere on that page is refused rather than opened, because dropping a file on a web page normally navigates away from the app. Dropping two or more files at once starts a batch, exactly as picking several from the file browser does.
 

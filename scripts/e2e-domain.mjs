@@ -161,30 +161,40 @@ try {
   step('no numbered section, no overview tiles, no PRO label', await page.evaluate(() => !document.querySelector('.cur-section-num, .dm-section-num, .cur-ov, [data-pro-mark], [data-detail="pro"]')
     && !/[①②③④⑤]/.test(document.querySelector('#view-root').textContent)));
   step('one quiet "More in Pro" line', await page.evaluate(() => document.querySelectorAll('.dmp-quiet:not([hidden])').length === 1));
-  await until('the typical run line', () => !!document.getElementById('ing-typical-runline'), null, 15000);
-  step('Add: the run line says the model and the cost before a file is chosen',
-    await page.evaluate(() => /Runs on .+\$/.test(document.getElementById('ing-typical-runline').textContent) && /typical article/.test(document.getElementById('ing-typical-runline').textContent)),
+  // The Add tab (2026-12-02, "Your brain" B-9 / Y-S6): one card — the drop
+  // field, the staged files each with its own price, ONE priced button — and
+  // Added recently under it. (If Add is not the tab on screen, open it.)
+  await page.evaluate(() => { const t = document.getElementById('dmt-tab-add'); if (t) t.click(); });
+  await until('the typical model line', () => !!document.getElementById('ing-typical-runline'), null, 15000);
+  step('Add: the model and a typical article\'s price are said before a file is chosen',
+    await page.evaluate(() => /AI model:/.test(document.getElementById('ing-typical-runline').textContent) && /typical article/.test(document.getElementById('ing-typical-runline').textContent)),
     await page.evaluate(() => document.getElementById('ing-typical-runline').textContent));
   step('Add: the domain picker is not drawn on the domain\'s own page', await page.evaluate(() => !document.getElementById('ing-domain')));
+  step('Add: with nothing staged there is NO primary in the Add panel',
+    await page.evaluate(() => document.querySelectorAll('[data-dm-panel="add"] [data-kit-btn="primary"]').length === 0));
   await shot('simple-add-dark');
   {
     const { root } = await page.send('DOM.getDocument', { depth: -1, pierce: true });
     const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#ing-file-input' });
     await page.send('DOM.setFileInputFiles', { nodeId, files: [tiny] });
-    await until('the file\'s own estimate', () => !!document.getElementById('ing-runline'), null, 15000);
-    step('a picked file: its own run line with tokens and cost, and Ingest enabled (not pressed: no model call)',
-      await page.evaluate(() => /Runs on .+\$/.test(document.getElementById('ing-runline').textContent) && !document.getElementById('ing-submit-btn').disabled),
-      await page.evaluate(() => document.getElementById('ing-runline').textContent));
+    await until('the staged file\'s own price', () => { const b = document.getElementById('ing-add-btn'); return !!b && !b.disabled && !!b.getAttribute('data-kit-cost'); }, null, 15000);
+    step('a staged file: its row with its size and its own price, and ONE priced button (not pressed yet)',
+      await page.evaluate(() => {
+        const rows = document.querySelectorAll('[data-dm-panel="add"] [data-kit-row^="staged:"]');
+        const btn = document.getElementById('ing-add-btn');
+        return rows.length === 1 && /\$/.test(rows[0].textContent) && /KB|B/.test(rows[0].textContent)
+          && document.querySelectorAll('[data-dm-panel="add"] [data-kit-btn="primary"]').length === 1 && /Add 1 to the wiki/.test(btn.textContent);
+      }),
+      await page.evaluate(() => (document.querySelector('[data-kit-row^="staged:"]') || {}).textContent));
     await shot('simple-add-file-dark');
   }
 
-  // ── 1b. ★ The finished report beside the drop field: aligned, proportionate ─
-  // Owner report (2026-12-01): after an ingest the "Ingest finished" report
-  // sat beside the drop field with its top lower (the report's own top
-  // margin) and, stacked at a narrower window, narrower than the field (a
-  // 640 px cap inside a wider cell). The ingest stream is answered IN THE PAGE
-  // (a canned SSE `done` frame for POST /api/ingest only): no model call, no
-  // write. Ingest is pressed with a real pointer.
+  // ── 1b. ★ The press: progress in the row, the outcome announced, the run first
+  // in Added recently, and its report one press away in the drawer ──────────────
+  // The ingest stream is answered IN THE PAGE (a canned SSE `done` frame for POST
+  // /api/ingest only): no model call, no write. Add is pressed with a real pointer.
+  // (Replaces v4.9.1's "report beside the drop field" geometry: the report no
+  // longer sits beside the field — it opens in the drawer.)
   {
     await page.evaluate(() => {
       window.__realFetch = window.fetch;
@@ -201,37 +211,44 @@ try {
       };
     });
     const h = await page.evaluate(() => {
-      const el = document.getElementById('ing-submit-btn');
+      const el = document.getElementById('ing-add-btn');
       el.scrollIntoView({ block: 'center' });
       const r = el.getBoundingClientRect();
       const x = r.x + r.width / 2; const y = r.y + r.height / 2;
       const top = document.elementFromPoint(x, y);
       return { ok: !!top && (top === el || el.contains(top)), x, y };
     });
-    step('Ingest is hit by a real pointer at its centre', h.ok);
+    step('Add is hit by a real pointer at its centre', h.ok);
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
     await page.click(h.x, h.y);
-    await until('the finished report', () => !!document.querySelector('[data-dm-panel="add"] .ing-result .ing-warnings'), null, 15000);
+    await until('the outcome', () => !!document.querySelector('[data-dm-panel="add"] .ing-add-outcome'), null, 15000);
     await page.evaluate(() => { window.fetch = window.__realFetch; });
-    const geo = () => page.evaluate(() => {
-      const dz = document.querySelector('[data-dm-panel="add"] .ing-drop-zone').getBoundingClientRect();
-      const rs = document.querySelector('[data-dm-panel="add"] .ing-result').getBoundingClientRect();
-      const r = (b) => ({ top: Math.round(b.top), left: Math.round(b.left), width: Math.round(b.width), bottom: Math.round(b.bottom) });
-      return { dz: r(dz), rs: r(rs) };
-    });
-    for (const [w, hgt, layout] of [[1440, 1000, 'side'], [1100, 1000, 'stack'], [375, 812, 'stack']]) {
+    step('★ the outcome is announced in words (role=status): what was added, and its note',
+      await page.evaluate(() => { const o = document.querySelector('[data-dm-panel="add"] .ing-add-outcome'); return o.getAttribute('role') === 'status' && /A tiny note/.test(o.textContent) && /1 new page · 3 updated · 1 note/.test(o.textContent); }),
+      await page.evaluate(() => document.querySelector('[data-dm-panel="add"] .ing-add-outcome').textContent));
+    step('★ the run is FIRST in Added recently, with its note ON the row',
+      await page.evaluate(() => { const r = document.querySelector('[data-dm-panel="add"] [data-kit-row="recent:0"]'); return !!r && /A tiny note/.test(r.textContent) && /1 note/.test(r.textContent); }));
+    step('★ the staged list is empty again and focus is not on body', await page.evaluate(() => !document.querySelector('[data-kit-row^="staged:"]') && document.activeElement !== document.body));
+    const o = await page.evaluate(() => { const el = document.getElementById('ing-recent-open-0'); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x + 20, y: r.y + r.height / 2 }; });
+    await page.click(o.x, o.y);
+    await until('the report drawer', () => !!document.querySelector('[data-kit-drawer]'), null, 8000);
+    step('★ the row opens the REPORT in the drawer: kicker, new / updated, notes, cost',
+      await page.evaluate(() => { const d = document.querySelector('[data-kit-drawer]').textContent; return /Your brain · Add/.test(d) && /New pages · 1/.test(d) && /Updated · 3/.test(d) && /Notes · 1/.test(d) && /What it cost/.test(d); }));
+    await key('Escape', 'Escape', 27);
+    await delay(300);
+    step('Esc closes it and focus returns to the row', await page.evaluate(() => (document.activeElement || {}).id === 'ing-recent-open-0'));
+    for (const [w, hgt] of [[1440, 1000], [1100, 1000], [375, 812]]) {
       await page.setViewport(w, hgt, w === 375 ? 2 : 1);
       await delay(500);
-      const g = await geo();
-      if (layout === 'side') {
-        step('★ ' + w + ' px: the report sits BESIDE the drop field with their tops aligned (≤ 4 px)', g.rs.left > g.dz.left + g.dz.width && Math.abs(g.rs.top - g.dz.top) <= 4, JSON.stringify(g));
-        step('★ ' + w + ' px: …and the two are the same width (equal columns, ≤ 4 px)', Math.abs(g.rs.width - g.dz.width) <= 4, JSON.stringify(g));
-      } else {
-        step('★ ' + w + ' px: the report is STACKED under the drop field', g.rs.top >= g.dz.bottom, JSON.stringify(g));
-        step('★ ' + w + ' px: …with the same left edge and the same width (≤ 2 px)', Math.abs(g.rs.left - g.dz.left) <= 2 && Math.abs(g.rs.width - g.dz.width) <= 2, JSON.stringify(g));
-      }
-      step(w + ' px: no sideways scroll with the report open', await noSideways());
-      await shot('simple-add-report-' + w);
+      const g = await page.evaluate(() => {
+        const card = document.querySelector('[data-dm-panel="add"] .ing-add-card').getBoundingClientRect();
+        const list = document.querySelector('[data-dm-panel="add"] .ing-add-recent').getBoundingClientRect();
+        return { cardLeft: Math.round(card.left), cardWidth: Math.round(card.width), listLeft: Math.round(list.left), listWidth: Math.round(list.width), listTop: Math.round(list.top), cardBottom: Math.round(card.bottom) };
+      });
+      step('★ ' + w + ' px: one column — Added recently UNDER the card, same left edge and width (≤ 2 px)',
+        g.listTop >= g.cardBottom && Math.abs(g.listLeft - g.cardLeft) <= 2 && Math.abs(g.listWidth - g.cardWidth) <= 2, JSON.stringify(g));
+      step(w + ' px: no sideways scroll on the Add tab', await noSideways());
+      await shot('simple-add-recent-' + w);
     }
     await page.setViewport(1360, 1000, 1);
     await delay(400);

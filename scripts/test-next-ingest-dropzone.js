@@ -398,6 +398,20 @@ const sidebarKit = await import('../src/public/next/shared/sidebar.js');
 // v3.71.1: the main header's ⓘ is explainerHtml('ingest.page'). The REAL kit
 // (import-free, headless), for the same reason as the modules above.
 const explainerKit = await import('../src/public/next/shared/explainer.js');
+// 2026-12-02 ("Your brain" B-9): hosted, the panel is the Add tab, drawn from the
+// kit v2 parts. REAL modules, for the reason above: a stub would let the tab's
+// markup drift from the parts that own it.
+const kitButton = await import('../src/public/next/shared/button.js');
+const kitRow = await import('../src/public/next/shared/row.js');
+const kitLabels = await import('../src/public/next/shared/labels.js');
+const kitStatus = await import('../src/public/next/shared/status.js');
+const kitNotice = await import('../src/public/next/shared/notice.js');
+const kitIcons = await import('../src/public/next/shared/icons.js');
+const kitSkeleton = await import('../src/public/next/shared/skeleton.js');
+const kitDrawer = await import('../src/public/next/shared/drawer.js');
+const kitSection = await import('../src/public/next/shared/section.js');
+const kitFormat = await import('../src/public/next/shared/format.js');
+const kitAiRun = await import('../src/public/next/shared/ai-run.js');
 
 let strippedControlDone = false;
 function loadView(dom) {
@@ -470,6 +484,18 @@ function loadView(dom) {
     ...logic, ...text, ...usd, ...ring, ...gate, ...age,
     identitySlotClass: sidebarKit.identitySlotClass,
     explainerHtml: explainerKit.explainerHtml,
+    // The Add tab's kit v2 parts (see the imports above).
+    button: kitButton.button, costText: kitButton.costText, infoTip: kitButton.infoTip,
+    row: kitRow.row, tag: kitLabels.tag, marker: kitStatus.marker, notice: kitNotice.notice,
+    kitIcon: kitIcons.icon,
+    skeletonBar: kitSkeleton.skeletonBar, skeletonBlock: kitSkeleton.skeletonBlock, skeletonRows: kitSkeleton.skeletonRows,
+    drawerContent: kitDrawer.drawerContent, drawerSection: kitDrawer.drawerSection,
+    drawerFacts: kitDrawer.drawerFacts, drawerNote: kitDrawer.drawerNote,
+    renderFoldRow: kitSection.renderFoldRow,
+    fmtSize: kitFormat.fmtSize, fmtSizeDelta: kitFormat.fmtSizeDelta, fmtTokens: kitFormat.fmtTokens, fmtTokenFigure: kitFormat.fmtTokenFigure,
+    renderRunsOn: kitAiRun.renderRunsOn, renderSpent: kitAiRun.renderSpent,
+    aiActionDisabledAttrs: kitAiRun.aiActionDisabledAttrs, wireAiRunDoors: kitAiRun.wireAiRunDoors,
+    openReader: () => {},
     // v4.4.0: the hosted section's typical run line asks the mode, and the
     // section repaints on the switch. Simple, and a switch that never flips.
     isPro: () => false,
@@ -1277,9 +1303,13 @@ const settle = () => new Promise((r) => setTimeout(r, 0));
   const inner = host.querySelector('.ing-section-inner') || host;
   const insideNotZone = dom.dispatch(inner, 'drop', { dataTransfer: fakeTransfer([fakeFile('aimed.pdf', 10)]) });
   ok(insideNotZone.defaultPrevented, '§13h a drop inside the section is refused too');
-  ok(view.getState().file && view.getState().file.name === 'aimed.pdf',
-    '§13h …and IS routed to the zone — aiming at a 168px target is precision ' +
-    'a desktop app should not ask for, and the section is the boundary');
+  // 2026-12-02 (B-9): hosted, the panel is the Add tab, which STAGES every file
+  // (one or many) in one list with its own price; nothing is set to run until
+  // the one priced button is pressed. So "routed to the zone" now reads the
+  // staged list, not the single-file slot (retired: `state.file === 'aimed.pdf'`).
+  ok(view.getState().selectedFiles.some((f) => f && f.name === 'aimed.pdf') && view.getState().file === null,
+    '§13h …and IS routed to the zone (staged on the Add tab, not yet running) — aiming at a ' +
+    '168px target is precision a desktop app should not ask for, and the section is the boundary');
 
   view.unmountIngestSection();
 }

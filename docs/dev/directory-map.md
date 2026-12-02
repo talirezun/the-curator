@@ -53,6 +53,7 @@ src/
     compile.js    — conversation compilation (v2.5.0): turns a chat thread into wiki pages via the same writePage pipeline
     llm.js        — LLM abstraction (Gemini or Claude, auto-detected via config.js)
     chat.js       — multi-turn chat against the wiki
+    ingest-recent.js — "Added recently" for the Add tab (2026-12-02): log.md's ingest entries, newest first, enriched by the single-file activity record and batch items; read-only
     recent-new-pages.js — which pages recent ingests created (per domain, in the user-data dir, outside domains/); only orders the duplicate scan
     sync.js       — GitHub sync (git --git-dir / --work-tree). v4.1.2: argv-only git() (a string is refused);
                     the synced folder recorded as `curator.workTree` in the sync repo's git config
@@ -129,7 +130,7 @@ src/
                     `mcp/server.js`'s and `package.json`'s mtime. `checked: false` on any refusal
                     (non-macOS, `ps` missing) — never rendered as a clean bill
   routes/
-    ingest.js     — POST /api/ingest (SSE streaming)
+    ingest.js     — POST /api/ingest (SSE streaming); GET /activity; GET /recent (Added recently, read-only)
     compile.js    — POST /api/compile/conversation (SSE streaming, v2.5.0)
     domains.js    — domain CRUD
     chat.js       — chat endpoints

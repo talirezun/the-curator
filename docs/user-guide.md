@@ -3031,7 +3031,7 @@ page](#10-manage-your-domains) (v4.4.0), [Chat](#9-chat-with-your-brain) (v4.5.0
 | **Header** | Name and one status sentence | + six tiles: Pages · Entities · Concepts · Summaries · Sources · Size |
 | **Sidebar** | Each domain's dot, name, pages and age | + its last write and its health mark |
 | **Tabs** | Add · Pages · Health (+ Projects / Shared Brain when the domain has one) | All six, Files included |
-| **Add** | The run line in words: *about $0.04–$0.07 for a typical article* | + the tokens |
+| **Add** | Each staged file's price, the total on the one **Add N to the wiki** button, Added recently (a row opens its report) | + tokens and AI calls per file, **Change** beside the model, the source file on each row |
 | **Pages** | Rows by title, search, four types | + a sortable table with links and size, Columns, the Wiki · Project files · All lens |
 | **Files** | — (one quiet line names it, with **Turn on Pro ›**) | The schema, index, log, originals and other notes, read-only |
 
@@ -3188,6 +3188,10 @@ If the figures matter, ingest that source with the stronger model (see [§16b](#
 ![The Ingest panel of the Early Computing demo domain (the panel the Add tab hosts) with a two-file batch staged. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The section heads 'Batch ingest — 2 files' over '1.5 KB total · Gemini · Flash Lite 2.5', a Domain picker, a dashed drop zone reading Drop more files here, and WILL BE INGESTED (LARGEST FIRST) listing manchester-baby.md (875 B) and the-z3.md (615 B), each with a remove cross. A card reads Estimated cost ≈$0.0019, sized against this wiki's real page list, and Estimated tokens 5,192 in / 3,334 out · 2 AI calls, with the line 'Runs on Flash Lite 2.5 · ≈9k tokens · ≈$0.0019 · Change model' and a 'How this range was worked out' info mark. Under it an optional Budget cap field reading No cap, an unticked 'Overwrite existing pages for files already ingested' box, and three buttons: a violet-tinted Start batch, Add more files and Clear all.](images/curator-ingest.png)
 
 *The batch confirm gate, in the two-column shape it takes when the column is wide enough — here as the Add tab of a domain page. **Left is what you are about to spend on** — destination, drop zone, the file list. **Right is the decision** — the cost, the budget cap, the overwrite switch and the actions. The three buttons at the foot are the [button family](#buttons--what-the-look-tells-you) in one row: **Start batch** is tinted because it spends money, **Add more files** is an ordinary action, and **Clear all** is reversible. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
+
+> **On a domain's Add tab (2026-12-02)** the steps are shorter: drop or choose the files, read each
+> one's price, press **Add N to the wiki** — see [Add](#add). The steps below describe the
+> full-page **Ingest** view, which still opens if it was the last screen you used.
 
 1. Open **Domains**, pick your destination domain, and open its **Add** tab (or the full-page **Ingest** view, if that is where you left off)
 2. Confirm the **destination domain**. On the Add tab it is the domain whose page you are on; in the full-page view it comes from the picker or the **destination list** in the panel beside the rail
@@ -4425,24 +4429,55 @@ the longer explanation in place.
 
 ### Add
 
-Where sources go in: the same panel as [§8](#8-ingest-a-source), on the domain's own page. The
-destination is this domain, so the page draws no second domain picker. Drop a PDF, Markdown or text
-file, or **browse your files**; two or more files at once start a batch.
+Where sources go in, on the domain's own page: **one card** and **one list** under it. The
+destination is this domain, so there is no domain picker.
 
-Before you choose a file, the line beside **Ingest** says what a typical article would run on and
-cost — the same free estimate (no AI call, nothing uploaded) the app makes for a real file:
+```
+┌ ▤ Drop sources here                                         [Choose files…] ┐
+│   PDF · Markdown · text · add several at once                                │
+│ ▤ turing-1936.pdf    58 KB                           ≈ $0.020–$0.050  Remove │
+│ ▤ babbage.md         22 KB                           ≈ $0.010–$0.030  Remove │
+│ [✦ Add 2 to the wiki │ ≈ $0.030–$0.080]  Clear          AI model: Flash Lite ⓘ│
+└──────────────────────────────────────────────────────────────────────────────┘
+ADDED RECENTLY
+▤ On Computable Numbers   2 days ago · 9 new pages · 4 updated         1 note ›
+▤ Colossus at Bletchley   2 weeks ago · 6 pages written                       ›
+```
 
-| | The line before a file is chosen |
-|---|---|
-| **Simple** | *Runs on Flash Lite 3.5 · about $0.04–$0.07 for a typical article · Change model* |
-| **Pro** | *Runs on Flash Lite 3.5 · ≈60k tokens · ≈$0.04–$0.07 · Change model* — *For a typical article (20 KB of text).* |
+- **Drop files on the card, or press Choose files…** — one file or many; they stay in the list
+  until you add them. A file that is not a PDF, Markdown or text file is named in a notice and left
+  out.
+- **Each file shows its own price** the moment it is staged — a grey bar while the app works it out
+  (the free estimate: no AI call, nothing uploaded), then *≈ $0.020–$0.050*. A file the app has
+  already read says *$0 · no AI call* and why.
+- **One button carries the total**: *Add 2 to the wiki ≈ $0.030–$0.080* — the sum of the rows. It
+  is the tab's only primary button, and it appears only when something is staged. It waits while a
+  price is still being worked out, so nothing is ever spent unpriced; pressing it starts the upload
+  straight away. **Clear** empties the list.
+- **Progress runs in the file's own row** (the ring, the step, and how long this step has taken);
+  the rest of the page stays still. Two or more files run as a batch, with its pause, cancel, spend
+  and spending cap exactly as before; the batch's **Options** (a spending cap, and whether to re-read
+  files already added) sit under the button and say what they are set to.
+- **When it finishes**, one line says what happened — *Added "On Computable Numbers": 9 new pages ·
+  4 updated · 1 note.* — and the run is first in **Added recently**.
 
-The figure is the same in both. A 20 KB article is about 5,000 tokens of text, but an ingest sends
-it more than once — an outline pass, then one pass per batch of pages, each with the source and the
-domain's index — which is where *≈60k tokens* comes from; the range runs from plain prose to
-figure-heavy text. Pick a file and its own line replaces this one. Everything else — the progress,
-every warning, the spend, the batch queue and its confirm — is exactly as on the Ingest screen, in
-both layouts.
+**Added recently** lists what reached this domain, newest first. Each row says when, how many
+pages were new and how many updated, and, as a tag on the row, how many **notes** the run left (a
+page dropped, redirected or renamed, a shortened source — the same notes the old report listed).
+Press a row to open its **report** in the panel on the right: the new pages, the updated ones,
+every note in full, and what it cost.
+
+The list is read from the domain's log, so it also shows runs from your other computers. The split
+into new and updated pages, and the cost, are kept only for recent runs on this computer; an older
+or another computer's run says *N pages written* and its report says so.
+
+| | Simple | Pro |
+|---|---|---|
+| **Add** | Each file's price, the total on the button, *AI model: ‹name›* ⓘ | + tokens and AI calls per file, *· Change* beside the model, the source file's name on each Added recently row |
+
+Before a file is staged, the line under the card says what a typical article runs on and costs —
+*AI model: Flash Lite 3.5 · about $0.04–$0.07 for a typical article* — the same free estimate, for
+20 KB of text. Every price, warning and outcome is the same in both layouts.
 
 ### Pages
 
