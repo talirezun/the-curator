@@ -241,7 +241,7 @@ function panelsFor(pro) {
   // The column keeps its shape in both modes: every panel is always a child.
   const rm = fnBody('renderMain');
   ok(rm && /\+\n\s*pagesPanelHtml\(on\('pages'\)\) \+/.test(rm) && /projectsPanelHtml\(readonly, detail === 'projects'\)/.test(rm)
-    && !/id="dm-shared-fold"/.test(rm) && /<p class="dmp-quiet" hidden><\/p>/.test(rm) && !/filesPanelHtml/.test(rm),
+    && !/id="dm-shared-fold"/.test(rm) && /<div class="dmp-quiet" hidden><\/div>/.test(rm) && !/filesPanelHtml/.test(rm),
     'renderMain draws every panel in both modes (hidden when not shown), so a tab switch, a detail panel or a Pro toggle never remounts a hosted panel');
 }
 
@@ -298,7 +298,7 @@ section('§8 the panel markers');
   // Fix round A (gate #8): one short line, as on Home; the list of what Pro adds
   // is behind its ⓘ, and a domain never speaks of "project files".
   ok(!/project files/i.test(P.moreInProLine(false)) && /data-explainer="domains.more-pro"/.test(P.moreInProLine(false))
-    && /^<p class="dmp-quiet">More in Pro </.test(P.moreInProLine(false)), 'the line reads "More in Pro ⓘ Turn on Pro ›", no "project files"');
+    && /^<div class="dmp-quiet">More in Pro [^]*data-dm-act="pro-on"[^]*<\/div>$/.test(P.moreInProLine(false)) && !/<p\b/.test(P.moreInProLine(false)), 'the line reads "More in Pro ⓘ Turn on Pro ›", no "project files"');
   const proj = P.projectsPanel({ ...projectsModel, manageFor: 'exhibit-site', manageHtml: '<button class="btn btn-secondary btn-xs" data-proj-rename="exhibit-site">Rename</button>' });
   ok(/aria-expanded="true"/.test(proj) && /data-proj-rename="exhibit-site"/.test(proj), 'Projects: a row\'s Manage opens today\'s controls under it');
   ok(/id="dm-proj-new-btn"/.test(P.projectsPanel(projectsModel)) && !/id="dm-proj-new-btn"/.test(P.projectsPanel({ ...projectsModel, canWrite: false })), 'New project is offered only where it can be written');

@@ -216,8 +216,11 @@ export function domainMenuOptions(o) {
 /** The quiet line under the panels in Simple. */
 export function moreInProLine(pro) {
   if (pro) return '';
-  return '<p class="dmp-quiet">' + esc(MORE_IN_PRO_LINE) + ' ' + infoTip({ id: 'dmp-more-pro-info', key: 'domains.more-pro' })
-    + ' <button type="button" class="dmp-link" data-dm-act="pro-on">Turn on Pro ›</button></p>';
+  // A <div>, never a <p>: the ⓘ toggletip carries block content, and a <p> is
+  // closed by the parser at it — Turn on Pro fell OUT of the line and its
+  // listener (measured: e2e-domain's "Pro on" timed out).
+  return '<div class="dmp-quiet">' + esc(MORE_IN_PRO_LINE) + ' ' + infoTip({ id: 'dmp-more-pro-info', key: 'domains.more-pro' })
+    + ' <button type="button" class="dmp-link" data-dm-act="pro-on">Turn on Pro ›</button></div>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

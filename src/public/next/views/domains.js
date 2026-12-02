@@ -5209,7 +5209,7 @@ function renderMain(token) {
     // always in the column, shown only when opened from "Goes to" or "···".
     projectsPanelHtml(readonly, detail === 'projects') +
     // Always a child (hidden in Pro), so the column keeps its shape.
-    (pro ? '<p class="dmp-quiet" hidden></p>' : moreInProLine(false));
+    (pro ? '<div class="dmp-quiet" hidden></div>' : moreInProLine(false));
 
   setMain(html, token);
   const askBtn = document.getElementById('dm-ask-btn');
