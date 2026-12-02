@@ -428,6 +428,35 @@ section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, 
   delete globalThis.EventTarget;
 }
 
+section('§11 the integration fixes (orchestrator screen comparison, 2026-12-02)');
+{
+  const D = await import('../src/public/next/shared/diff.js');
+  const { drawerContent } = await import('../src/public/next/shared/drawer.js');
+  // 1. punctuation-only "changed" runs are noise: not listed, still counted.
+  const diff = { added: [{ text: 'never push without asking', negation: true }],
+    changed: [{ from: '"exhibit-site"', to: '"exhibit-site",' }, { from: 'decision,', to: 'decision' }, { from: 'scope', to: 'project' }],
+    missing: [], addedRuns: 1, changedWords: 3 };
+  ok(D.punctuationOnly('decision,', 'decision') && D.punctuationOnly('"exhibit-site"', '"exhibit-site",') && !D.punctuationOnly('scope', 'project') && !D.punctuationOnly('a', 'a'),
+    'punctuationOnly: the same letters and digits, a different spelling of punctuation only');
+  const html = D.wordDiff({ diff, label: 'What changed' });
+  ok(!/exhibit-site/.test(html) && !/“decision,”/.test(html), 'a punctuation-only change is not listed in What changed', html);
+  ok(/“scope” → “project”/.test(html), 'a real word change is still listed');
+  ok(/…and 2 more not shown/.test(html), '…and N more still counts the two punctuation-only runs', html);
+  ok(html.indexOf('never push') < html.indexOf('scope'), 'the negation line stays first');
+  const onlyPunct = D.wordDiff({ diff: { changed: [{ from: 'x,', to: 'x' }], changedWords: 1 } });
+  ok(/…and 1 more not shown/.test(onlyPunct), 'a diff of punctuation only still says how many it left out (never silently empty)', onlyPunct);
+  // 2. the ◆ marker sits right after the sentence (before the reserved Checking… place).
+  const page = P.renderProjectsPage({ pro: false, tab: 'now', title: 'exhibit-site', sentence: 'Claude Code saved 2 hours ago.', needs: 2, panelHtml: '<p>x</p>', checking: false });
+  const st = page.slice(page.indexOf('kit-op-status'));
+  ok(st.indexOf('prj-needs-line') > -1 && st.indexOf('prj-needs-line') < st.indexOf('prj-checking'), 'the ◆ "N need a step" marker comes right after the sentence, before the reserved Checking… place', st.slice(0, 400));
+  // 3. every drawer kicker carries its brain (P7-13).
+  const kick = (o) => { const h = drawerContent({ title: 'T', body: '<p>b</p>', ...o }).drawer.headHtml; const m = /kit-drawer-kicker">[\s\S]*?<span>([^<]*)<\/span>/.exec(h); return m ? m[1] : ''; };
+  ok(kick({ kicker: 'instructions', brain: 'agents' }) === 'Agents’ brain · instructions', 'Projects: “Agents’ brain · instructions”', kick({ kicker: 'instructions', brain: 'agents' }));
+  ok(kick({ kicker: 'chat app', brain: 'you' }) === 'Your brain · chat app', 'Your brain: “Your brain · chat app”');
+  ok(kick({ kicker: 'Team’s brain · invite', brain: 'team' }) === 'Team’s brain · invite', 'a kicker that already names its brain is left as written');
+  ok(kick({ kicker: 'project' }) === 'project', 'no brain, no prefix');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

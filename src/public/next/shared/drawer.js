@@ -17,7 +17,10 @@
  *
  *   title    the ONE heading (an <h2>, focus lands on it when the drawer opens).
  *   kicker   a small word above it ("agent harness", "project"); with `brain`
- *            the brain's tile leads it (chrome only — shared/brains.js).
+ *            the brain's tile leads it (chrome only — shared/brains.js) and
+ *            the brain's short name leads the words ("Agents’ brain ·
+ *            instructions", the P7-13 pattern), unless the caller already
+ *            wrote it.
  *   infoHtml the ⓘ after the title — TRUSTED: a shared/button.js infoTip the
  *            caller composed with a LITERAL explainer key (the adoption suite
  *            reads every key where it is written).
@@ -35,7 +38,7 @@
 
 import { button } from './button.js';
 import { marker as markerHtml, markerShape, MARKER_WORDS, STATUS_KINDS, UNSEEN_WORD } from './status.js';
-import { brainTile } from './brains.js';
+import { brainTile, brainOf } from './brains.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -68,8 +71,14 @@ export function drawerContent(o) {
   const title = str(opts.title);
   if (!title) throw new Error('drawer: a title is required');
   if (typeof opts.body !== 'string') throw new Error('drawer: a body (kit markup) is required');
-  const kicker = str(opts.kicker);
-  const tile = opts.brain !== undefined && opts.brain !== null ? brainTile(opts.brain) : '';
+  const hasBrain = opts.brain !== undefined && opts.brain !== null;
+  const tile = hasBrain ? brainTile(opts.brain) : '';
+  // P7-13 (integration fix, 2026-12-02): the kicker carries its brain — one
+  // place decides it, so no drawer can forget. A kicker that already names
+  // the brain ("Team’s brain · invite") is left as written.
+  const brainName = hasBrain ? brainOf(opts.brain).name : '';
+  const own = str(opts.kicker);
+  const kicker = brainName && own && own.toLowerCase().indexOf(brainName.toLowerCase()) !== 0 ? brainName + ' · ' + own : own;
   const info = typeof opts.infoHtml === 'string' ? opts.infoHtml : '';
   const mk = opts.marker && typeof opts.marker === 'object'
     ? markerHtml(opts.marker.kind, opts.marker.word !== undefined ? { word: opts.marker.word } : undefined) : '';

@@ -49,6 +49,17 @@ export const DIFF_MAX_LINES = 8;
 /** The words a negation line carries (it may turn an instruction around). */
 export const NEGATION_NOTE = 'says not / never — check it still means what you want';
 
+/** Whether a changed run differs only in punctuation (`"decision,"` →
+ *  `"decision"`): the same letters and digits in the same order. Such a run
+ *  is noise on the list; it still counts in "…and N more" (integration fix,
+ *  orchestrator screen comparison 2026-12-02). Emphasis markers (* _ `) are
+ *  NOT punctuation here: "save_working_state" → "**save_working_state**" is
+ *  a word written differently and stays on the list. */
+export function punctuationOnly(from, to) {
+  const core = (s) => String(s == null ? '' : s).replace(/[^\p{L}\p{N}*_`]+/gu, '');
+  return String(from) !== String(to) && core(from) === core(to);
+}
+
 /** The lines a diff draws, by kind, in order (negations first among yours). */
 export function diffLines(diff, show) {
   const d = diff && typeof diff === 'object' ? diff : {};
@@ -57,11 +68,16 @@ export function diffLines(diff, show) {
   const yours = want === 'current' ? [] : (Array.isArray(d.added) ? d.added : []).filter((x) => x && str(x.text))
     .map((x) => ({ who: old ? (OLD_CURATOR_RE.test(x.text) ? 'oldCurator' : 'file') : 'yours', text: x.text, after: str(x.after), negation: x.negation === true }))
     .sort((a, b) => (b.negation ? 1 : 0) - (a.negation ? 1 : 0));
-  const changed = want === 'yours' ? [] : (Array.isArray(d.changed) ? d.changed : []).filter((x) => x && (str(x.from) || str(x.to)))
-    .map((x) => ({ who: 'changed', from: str(x.from), to: str(x.to) }));
+  const changed = want === 'yours' ? [] : changedRuns(d).filter((x) => !punctuationOnly(x.from, x.to));
   const current = want === 'yours' ? [] : (Array.isArray(d.missing) ? d.missing : []).filter((x) => x && str(x.text))
     .map((x) => ({ who: 'current', text: x.text, after: str(x.after) }));
   return { yours, changed, current };
+}
+
+/** Every changed run the check listed, punctuation-only ones included. */
+function changedRuns(d) {
+  return (Array.isArray(d.changed) ? d.changed : []).filter((x) => x && (str(x.from) || str(x.to)))
+    .map((x) => ({ who: 'changed', from: str(x.from), to: str(x.to) }));
 }
 
 /** How many runs of each kind the check found in all (listed or not). */
@@ -70,7 +86,8 @@ export function diffTotals(diff, show) {
   const l = diffLines(d, show);
   const want = show === 'yours' || show === 'current' ? show : 'both';
   const addedAll = want === 'current' ? 0 : Math.max(l.yours.length, whole(d.addedRuns) ?? (l.yours.length + (whole(d.omittedRuns) || 0)));
-  const changedAll = want === 'yours' ? 0 : Math.max(l.changed.length, whole(d.changedWords) ?? l.changed.length);
+  const listed = changedRuns(d).length;
+  const changedAll = want === 'yours' ? 0 : Math.max(listed, whole(d.changedWords) ?? listed);
   const currentAll = want === 'yours' ? 0 : Math.max(l.current.length, (whole(d.missingRuns) ?? l.current.length) + (d.domainMissing ? 1 : 0));
   return { yours: addedAll, changed: changedAll, current: currentAll };
 }
@@ -92,9 +109,9 @@ export function wordDiff(o) {
   }
   for (const k of kinds) for (const x of l[k]) if (left > 0 && !pick[k].includes(x)) { pick[k].push(x); left--; }
   const shown = pick.yours.concat(pick.changed, pick.current);
-  if (!shown.length) return '';
   const totals = diffTotals(opts.diff, opts.show);
   const hidden = (totals.yours - pick.yours.length) + (totals.changed - pick.changed.length) + (totals.current - pick.current.length);
+  if (!shown.length && !(hidden > 0)) return '';
   const line = (x) => '<div class="kit-diff-l is-' + x.who + (x.negation ? ' is-negation' : '') + '"><span class="kit-diff-who">' + DIFF_WORDS[x.who] + '</span>'
     + '<span class="kit-diff-text">' + (x.who === 'changed'
       ? '“' + escapeHtml(x.from) + '” → “' + escapeHtml(x.to) + '”'

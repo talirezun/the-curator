@@ -156,9 +156,13 @@ export function renderProjectsPage(m) {
   // so the place keeps its width and a warm arrival's first frame says
   // nothing is loading.
   const checking = marker('working', { word: 'Checking…' });
-  const mark = (m.sentence ? '<span class="prj-checking"' + (m.checking ? ' data-on="1">' + checking
+  // Integration fix (orchestrator's screen comparison, mockup b): the ◆ "N
+  // need a step" marker sits RIGHT AFTER the sentence; the reserved Checking…
+  // place (invisible while off, so it kept a gap before the marker) and the
+  // reading's age come after it.
+  const mark = needsLine(needs) + (m.sentence ? '<span class="prj-checking"' + (m.checking ? ' data-on="1">' + checking
     : ' aria-hidden="true">' + checking.replace('<span class="kit-mk-word">Checking…</span>', '<span class="kit-mk-word prj-checking-ph" data-word="Checking…"></span>')) + '</span>' : '')
-    + (m.asOf ? '<span class="prj-asof">' + esc(m.asOf) + '</span>' : '') + needsLine(needs);
+    + (m.asOf ? '<span class="prj-asof">' + esc(m.asOf) + '</span>' : '');
   return '<div class="prj-page" data-prj-mode="' + (pro ? 'pro' : 'simple') + '">' + tabbedPage({
     brain: 'agents',
     place: 'Projects',
