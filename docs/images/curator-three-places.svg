@@ -8,7 +8,7 @@
     context. Domains is "knowledge": one subject at a time, and the column lists the domain page's
     six sections in order — Overview, Ingest, Pages with a Wiki, Context and All lens, Projects,
     Shared Brain, and Wiki health. Projects is the project layer: one project at a time, its
-    header and one status sentence, then three tabs — Now, Agents and Starting kit. Two of the sections, Ingest and Shared Brain, are marked as
+    header and one status sentence, then three tabs — Next session, Agent harnesses and What they read. Two of the sections, Ingest and Shared Brain, are marked as
     having a second host: a full-page view still reachable one press from the section, the same
     panel rather than a copy of it. A caption at the foot reads: one panel, two hosts — the
     section and the full view are the same code, so they can never drift apart.
@@ -118,8 +118,8 @@
   <text class="h" x="148" y="350">Projects</text>
   <text class="ask" x="230" y="349" fill="var(--accent-2)">CONTEXT</text>
   <text class="meta" x="148" y="372">A notebook your agents share: they read it when they start, and write</text>
-  <text class="meta" x="148" y="387">in it when they stop. Tabs: Now (the last note) · Agents (who can open it)</text>
-  <text class="meta" x="148" y="402">· Starting kit (what every agent reads first). Pro adds History · Budget · Computers.</text>
+  <text class="meta" x="148" y="387">in it when they stop. Tabs: Next session (the last note) · Agent harnesses (who can open it)</text>
+  <text class="meta" x="148" y="402">· What they read (what every agent reads first). Pro adds more detail.</text>
 
   <text class="foot" x="20" y="452">One panel, two hosts: a section and its full view are the same code, so they cannot drift apart.</text>
   <text class="foot" x="20" y="472">Sync and Settings sit at the foot of the rail. There is no dividing line — three places need no grouping.</text>

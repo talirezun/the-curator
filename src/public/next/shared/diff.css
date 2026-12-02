@@ -1,0 +1,16 @@
+/* shared/diff.css — THE INSTRUCTION DIFFERENCE, COLOURLESS (kit v2 addition,
+   P7-8). Owns `kit-diff*`. No colour says good or bad: the gutter word says
+   whose line it is (yours · current). */
+.kit-diff {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunken);
+  font: var(--weight-regular) var(--text-xs)/1.6 var(--font-mono);
+  overflow: hidden;
+}
+.kit-diff-l { display: grid; grid-template-columns: 64px minmax(0, 1fr); }
+.kit-diff-l + .kit-diff-l { border-top: 1px solid var(--border-subtle); }
+.kit-diff-who { padding: var(--space-2) var(--space-4); border-right: 1px solid var(--border-subtle); text-align: right; font-size: var(--text-2xs); letter-spacing: 0.04em; color: var(--text-3); }
+.kit-diff-text { padding: var(--space-2) var(--space-5); color: var(--text); background: var(--surface-active); overflow-wrap: anywhere; }
+.kit-diff-after { display: block; font: var(--weight-regular) var(--text-2xs)/1.4 var(--font-sans); color: var(--text-3); }
+.kit-diff-l.is-gap .kit-diff-text { background: none; color: var(--text-3); font-style: italic; }

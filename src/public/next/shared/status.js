@@ -119,13 +119,29 @@ export function statusChip(kind, o) {
 //          (shared/viz.js readinessGrid). The word is still in the markup,
 //          visually hidden, so a screen reader always hears the state.
 
+/**
+ * THE NEEDS-YOU REASON WORDS (P7-4, owner 2026-12-02): a needs marker says
+ * WHY in a word or two — the EFFECT, never the cause ("Saves to the wrong
+ * place", never "under main"; the cause is the row's detail line). The shape
+ * and the amber still mean "needs you"; the word is from this closed list.
+ * The full sentence is on the row or in the drawer.
+ */
+export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', 'Skills old', 'No instructions',
+  'Instructions old', 'Saves to the wrong place', 'No save yet', 'Folder not set', 'Not connected here']);
+
+/** "Can't be seen from here" (P7-15, gate #8): another computer's set-up,
+ *  which this computer cannot read. NOT unknown-as-loading: it has its own
+ *  STATIC glyph (a ring with a question mark), never the dashed ring a
+ *  reader mistook for the "checking" arc. */
+export const UNSEEN_WORD = 'Can’t be seen from here';
+
 /** kind → the words a marker may say (the first is the default). */
 export const MARKER_WORDS = Object.freeze({
   'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new']),
-  'needs-you': Object.freeze(['Needs you']),
+  'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
-  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected']),
-  'unknown': Object.freeze(['Unknown']),
+  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there']),
+  'unknown': Object.freeze(['Unknown', UNSEEN_WORD]),
   'error': Object.freeze(['Failed', 'Refused']),
 });
 
@@ -140,15 +156,21 @@ export const MARKER_SHAPES = Object.freeze({
   'error': '<rect x="1.5" y="1.5" width="13" height="13" rx="3.6" fill="currentColor"/><path class="kit-mk-cut" d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke-width="1.9" stroke-linecap="round"/>',
 });
 
+/** The "can't be seen from here" glyph: a STATIC ring with a question mark
+ *  (P7-15) — never the dashed ring, never the turning arc. */
+export const UNSEEN_SHAPE = '<circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.3 6.4a1.8 1.8 0 1 1 2.5 1.6c-.5.2-.8.6-.8 1.1v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.4" r=".9" fill="currentColor"/>';
+
 /** The shape alone, as an <svg>, in its state colour (for parts that draw a
- *  state inside their own figure). Decorative: the caller says the word. */
-export function markerShape(kind, size) {
+ *  state inside their own figure). Decorative: the caller says the word.
+ *  `variant: 'unseen'` draws the static can't-be-seen glyph (kind unknown). */
+export function markerShape(kind, size, variant) {
   if (!Object.prototype.hasOwnProperty.call(MARKER_WORDS, kind)) {
     throw new Error('marker: unknown state "' + kind + '" (the vocabulary is closed: ' + STATUS_KINDS.join(', ') + ')');
   }
   const s = Number.isFinite(size) && size > 0 ? Math.round(size) : 14;
-  return '<svg class="kit-mk-shape kit-mk-' + kind + '" width="' + s + '" height="' + s + '" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
-    MARKER_SHAPES[kind] + '</svg>';
+  const unseen = variant === 'unseen' && kind === 'unknown';
+  return '<svg class="kit-mk-shape kit-mk-' + kind + (unseen ? ' kit-mk-unseen' : '') + '" width="' + s + '" height="' + s + '" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+    (unseen ? UNSEEN_SHAPE : MARKER_SHAPES[kind]) + '</svg>';
 }
 
 /**
@@ -157,8 +179,8 @@ export function markerShape(kind, size) {
  * @returns {string} HTML
  */
 export function marker(kind, o) {
-  const shape = markerShape(kind);
   const opts = o || {};
+  const shape = markerShape(kind, undefined, kind === 'unknown' && opts.word === UNSEEN_WORD ? 'unseen' : undefined);
   let word = MARKER_WORDS[kind][0];
   if (opts.word !== undefined) {
     if (MARKER_WORDS[kind].indexOf(opts.word) === -1) {

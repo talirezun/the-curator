@@ -474,7 +474,10 @@ ok(selectOffenders.length === 0,
 //     listbox became Pro's Short · Balanced · Long kit segmented
 //     (views/chat/page.js lengthSegmentedHtml) — three choices are a
 //     segmented control by the kit's own rule (shared/tabs.js, 2–4 choices).
-const expectAdoptions = { 'ingest.js': 2, 'settings.js': 5, 'chat.js': 4, 'memory.js': 10 };
+//   · Projects round 3 (P7-9, owner 2026-12-02), memory.js 10 -> 9: the
+//     reading-budget picker beside the bar is gone — the budget select lives
+//     ONLY in the Reading budget drawer (the same `budgetPickerCfg`).
+const expectAdoptions = { 'ingest.js': 2, 'settings.js': 5, 'chat.js': 4, 'memory.js': 9 };
 let total = 0;
 for (const f of ADOPTERS) {
   const src = readFileSync(path.join(VIEWS, f), 'utf8');
@@ -491,7 +494,7 @@ for (const f of ADOPTERS) {
   ok((code.match(/closeAllListboxes\(\)/g) || []).length >= 1,
     `${f} closes any open menu on teardown/repaint (in CODE, not in a comment)`);
 }
-ok(total === 21, `TWENTY-ONE adoptions across four views (found ${total})`);
+ok(total === 20, `TWENTY adoptions across four views (found ${total})`);
 
 // ── §5b — memory.js has exactly ONE picker, and it is this one ────────────
 //

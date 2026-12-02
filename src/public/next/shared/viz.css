@@ -62,6 +62,29 @@
 .kit-stack-off { fill: var(--text-faint); }
 .kit-stack-brain { fill: var(--brain, var(--accent)); }
 .kit-stack-neutral { fill: var(--text-3); }
+/* P7-9: the brain's accent at two lower strengths, so four parts of one
+   whole read apart without a second hue (chrome only, never a state). */
+.kit-stack-brain-soft { fill: var(--brain, var(--accent)); fill-opacity: 0.62; }
+.kit-stack-brain-dim { fill: var(--brain, var(--accent)); fill-opacity: 0.36; }
+/* The visible legend (P7-9): swatch · name · figure, a plain sub-label. */
+.kit-stack-fluid { display: block; width: 100%; }
+.kit-stack-scale { display: flex; justify-content: space-between; margin: var(--space-3) 0 0; font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono); color: var(--text-faint); }
+.kit-stack-legend { list-style: none; margin: var(--space-6) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); }
+.kit-stack-lg { display: grid; gap: var(--space-1); }
+.kit-stack-lg-name { display: inline-flex; align-items: center; gap: var(--space-3); font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-2); }
+.kit-stack-lg-v { font: var(--weight-regular) var(--text-xs)/1 var(--font-mono); color: var(--text-3); }
+.kit-stack-lg small { padding-left: 17px; font: var(--weight-regular) var(--text-xs)/1.3 var(--font-sans); color: var(--text-3); }
+.kit-stack-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.kit-stack-sw.kit-stack-entity { background: var(--type-entity); }
+.kit-stack-sw.kit-stack-concept { background: var(--type-concept); }
+.kit-stack-sw.kit-stack-summary { background: var(--type-summary); }
+.kit-stack-sw.kit-stack-done { background: var(--st-done); }
+.kit-stack-sw.kit-stack-need { background: var(--st-need); }
+.kit-stack-sw.kit-stack-off { background: var(--text-faint); }
+.kit-stack-sw.kit-stack-brain { background: var(--brain, var(--accent)); }
+.kit-stack-sw.kit-stack-neutral { background: var(--text-3); }
+.kit-stack-sw.kit-stack-brain-soft { background: var(--brain, var(--accent)); opacity: 0.62; }
+.kit-stack-sw.kit-stack-brain-dim { background: var(--brain, var(--accent)); opacity: 0.36; }
 
 /* 4 · relay */
 .kit-relay-lane { stroke: var(--border); }

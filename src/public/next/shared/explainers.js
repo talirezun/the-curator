@@ -71,11 +71,11 @@ const E = {
   'projects.budget': {
     label: 'About the reading budget',
     title: 'The reading budget',
-    lead: 'How much of the model’s window the starting kit takes, part by part, on this computer.',
+    lead: 'What every agent harness reads at the start, part by part, against the model’s window on this computer.',
     visual: { type: 'meter' },
     points: [
       { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
-      { icon: 'gauge', text: '**Reading budget** — the most The Curator sends. Standard suits most.' },
+      { icon: 'gauge', text: '**Reading budget** — caps the documents read first. The rest is always read.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
     guide: { key: 'context.session-start', heading: 'Session start and the context window' },
@@ -157,7 +157,7 @@ const E = {
     visual: { type: 'meter' },
     points: [
       { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
-      { icon: 'gauge', text: '**Reading budget** — the most The Curator sends. Standard suits most.' },
+      { icon: 'gauge', text: '**Reading budget** — caps the documents read first. The rest is always read.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
     try: 'The **Reading budget** row opens every layer and the three settings.',

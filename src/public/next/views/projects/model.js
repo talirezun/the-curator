@@ -1734,3 +1734,447 @@ export function noteSections(markdown) {
   if (!main.length && !side.length) return { lead: '', main: [{ heading: '', body: text }], side: [], more: [] };
   return { lead: lead.trim(), main, side, more };
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ROUND 3 (P7, owner-approved 2026-12-02): Next session · Agent harnesses ·
+// What they read. The words and states below are decided ONCE here; page.js
+// draws them; views/memory.js gathers the state.
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * P7-4 — THE REASON WORD of a to-fix item, by its kind (the server's closed
+ * set, src/brain/setup-check.js). The EFFECT, never the cause ("Saves to the
+ * wrong place"; "under “main”" is the detail line). Every HARNESS-level kind
+ * has a word from shared/status.js NEEDS_REASONS. The PROJECT-level kinds
+ * that name no harness (the project line's git state, a newer note waiting
+ * in Sync) draw no marker on a pick or a cell: their row in "Before your next
+ * session" says the full sentence, so they map to null here.
+ */
+export const REASON_OF_KIND = Object.freeze({
+  bridge: 'Not connected',
+  'bridge-file': 'Not connected',
+  skills: 'Skills old', // by reason: missing → No skills (reasonWordOfItem)
+  'block-missing': 'No instructions',
+  'block-wrong': 'No instructions',
+  'block-cap': 'No instructions',
+  'block-outdated': 'Instructions old',
+  'wrong-scope': 'Saves to the wrong place',
+  'repo-missing': 'Folder not set',
+  'marker-missing': 'No instructions',
+  'marker-wrong': 'No instructions',
+  'marker-uncommitted': null,
+  'marker-unpushed': null,
+  'sync-incoming': null,
+});
+export function reasonWordOfItem(f) {
+  const k = String((f && f.kind) || '');
+  if (k === 'skills') return f && f.reason === 'missing' ? 'No skills' : 'Skills old';
+  return Object.prototype.hasOwnProperty.call(REASON_OF_KIND, k) ? REASON_OF_KIND[k] : null;
+}
+
+/** The step a harness is on → its reason word, when no to-fix item names one. */
+const STEP_REASON = Object.freeze({ mcp: 'Not connected', skills: 'No skills', block: 'No instructions', save: 'No save yet' });
+
+/**
+ * ONE harness's state on THIS computer, said as a marker: { kind, word }.
+ *   ready     → Resumes (the "Resumes, proven by its save" rule: harnessRow's
+ *               kind, from setup-step.js agentKindOf — ONE place)
+ *   needs-you → a reason word (the to-fix item of the step it is on, else the
+ *               step's own word; the folder not set → Folder not set)
+ *   off       → Not connected here / Not set up
+ */
+export function harnessState(t, data, o = {}) {
+  const h = harnessRow(t, data, o);
+  if (h.kind === 'ready') return { kind: 'ready', word: 'Resumes' };
+  if (h.kind === 'off') return { kind: 'off', word: h.connected ? 'Not set up' : 'Not connected here' };
+  if (h.kind !== 'needs-you') return { kind: h.kind, word: undefined };
+  const { steps } = toolGuideSteps(t, data);
+  const nx = nextGuideStep(steps);
+  const mine = itemsHere(t, data);
+  const f = (nx ? mine.find((x) => stepKeyOfItem(x) === nx.key) : null) || mine.find((x) => reasonWordOfItem(x)) || null;
+  const w = f ? reasonWordOfItem(f) : null;
+  if (w) return { kind: 'needs-you', word: w };
+  if (nx && nx.key === 'block' && (nx.state === 'wait' || nx.why === 'no-folder')) return { kind: 'needs-you', word: 'Folder not set' };
+  return { kind: 'needs-you', word: (nx && STEP_REASON[nx.key]) || 'Needs you' };
+}
+
+/** "12 min ago" → "12 min" (a cell's figure; the column says what it is). */
+const shortAge = (at) => String(fmtAge(at) || '').replace(/ ago$/, '');
+
+/**
+ * WHO PICKS IT UP ON THIS COMPUTER (P7-1, the handoff picture's right half):
+ * one pick per agent harness, its state from harnessState (the same words as
+ * the steps table's last column and the drawer); Pro adds its last save
+ * from here. A harness not connected here carries a quiet "Connect…".
+ */
+export function harnessPicks(data, o = {}) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  return tools.map((t) => {
+    const st = harnessState(t, data, o);
+    const parts = toolParts(t);
+    const hereAt = ownSaveHereAt(t, data);
+    const connectable = st.kind === 'off' && parts.mcp.state !== 'ok' && parts.mcp.state !== 'cant-check';
+    return {
+      id: t.id,
+      mono: monogram(t.id, labelOf(t)),
+      name: labelOf(t),
+      sub: o.pro && hereAt ? '· ' + shortAge(hereAt) : '',
+      kind: st.kind,
+      word: st.word,
+      action: connectable ? { label: 'Connect…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
+      openId: 'harness:' + t.id,
+      targetId: 'prj-pick-' + t.id.replace(/[^A-Za-z0-9_-]/g, '-'),
+    };
+  });
+}
+
+/** P7-7 — the steps table's four checks: the columns ARE the legend. */
+export const STEP_COLUMNS = Object.freeze([
+  Object.freeze({ id: 'connected', label: 'Connected', sub: 'its settings file' }),
+  Object.freeze({ id: 'curator', label: 'Knows The Curator', sub: 'skills folder' }),
+  Object.freeze({ id: 'project', label: 'Knows this project', sub: 'its instruction file' }),
+  Object.freeze({ id: 'saved', label: 'Saved from here', sub: 'the proof' }),
+]);
+
+/** An instruction file's word (current · current + your edits · old · …). */
+export function fileWord(rec) {
+  if (!rec) return { kind: 'unknown', word: 'not checked' };
+  if (!rec.present) return { kind: 'needs-you', word: 'missing' };
+  if (!rec.hasBlock) return { kind: 'needs-you', word: 'no instructions' };
+  if (rec.wrongProject) return { kind: 'needs-you', word: 'another project' };
+  if (!rec.current) return { kind: 'needs-you', word: 'old' };
+  return { kind: 'ready', word: rec.edited === true ? 'current + your edits' : 'current' };
+}
+
+/**
+ * ONE ROW of the steps table for a harness on THIS computer: each check from
+ * the guide's own step (setup-step.js toolGuideSteps — the steps the drawer
+ * and the checklist read), the outcome from harnessState.
+ *   cell { kind, text?, line?, unseen? } — a needs-you cell says the reason
+ *   in a word ("old", "wrong place"); a check that can't be read here is the
+ *   static can't-be-seen glyph, never the loading arc.
+ */
+export function stepsRow(t, data, o = {}) {
+  const { steps } = toolGuideSteps(t, data);
+  const by = Object.fromEntries(steps.map((x) => [x.key, x]));
+  const mine = itemsHere(t, data);
+  const itemOf = (key) => mine.find((f) => stepKeyOfItem(f) === key) || null;
+  const st = harnessState(t, data, o);
+  const cellOf = (x, f, ok, extra = {}) => {
+    if (!x) return { kind: 'unknown', text: 'unknown' };
+    if (x.state === 'done') return { kind: 'ready', ...ok };
+    if (x.state === 'fix') return { kind: 'needs-you', text: f ? String(reasonWordOfItem(f) || 'needs a fix').toLowerCase() : 'needs a fix', ...extra };
+    if (x.state === 'cant' || x.state === 'optional' || x.state === 'skip') return { kind: 'unknown', unseen: x.state === 'cant', text: x.state === 'skip' ? 'not used' : x.state === 'optional' ? 'not known' : 'can’t check here', ...extra };
+    if (x.state === 'wait') return { kind: st.kind === 'needs-you' && st.word === 'Folder not set' ? 'needs-you' : 'off', text: 'folder not set', ...extra };
+    return { kind: 'off', text: 'not yet', ...extra };
+  };
+  const file = effectiveFile(t);
+  const rec = ((t.block && t.block.files) || []).find((f) => f && f.name === file) || null;
+  const fw = fileWord(rec);
+  const sf = itemOf('save');
+  const hereAt = ownSaveHereAt(t, data);
+  const cells = {
+    connected: cellOf(by.mcp, itemOf('mcp'), {}),
+    curator: cellOf(by.skills, itemOf('skills'), {}),
+    project: by.block && by.block.state === 'fix' && rec
+      ? { kind: 'needs-you', text: fw.kind === 'needs-you' ? fw.word : 'needs a fix', line: file }
+      : cellOf(by.block, itemOf('block'), { line: file + (fw.kind === 'ready' ? ' · ' + fw.word : '') }, { line: file }),
+    saved: by.save && by.save.state === 'fix' && sf
+      ? { kind: 'needs-you', text: 'wrong place', line: [isStr(sf.at) ? shortAge(sf.at) + ' ago' : '', isStr(sf.scope) ? 'under “' + sf.scope + '”' : ''].filter(Boolean).join(', ') }
+      : by.save && by.save.state === 'done' && hereAt ? { kind: 'ready', text: shortAge(hereAt) }
+        : cellOf(by.save, sf, {}),
+  };
+  // The step it is on carries the amber (as hereCell did for the grid): a
+  // harness that needs you never shows its outcome amber over grey cells.
+  if (st.kind === 'needs-you' && !Object.values(cells).some((c) => c.kind === 'needs-you')) {
+    const nx = nextGuideStep(steps);
+    const col = nx ? { mcp: 'connected', skills: 'curator', block: 'project', save: 'saved' }[nx.key] : null;
+    if (col) cells[col] = { ...cells[col], kind: 'needs-you', unseen: false, text: String(st.word || 'needs you').toLowerCase() };
+  }
+  return { id: 'harness:' + t.id, tool: t.id, name: labelOf(t), cells, end: st, openId: 'harness:' + t.id, targetId: 'mem-setup-tool-' + t.id };
+}
+
+/**
+ * THE STEPS TABLE'S MODEL (P7-7): this computer's rows; ANOTHER COMPUTER is
+ * a ROW in Simple (`computers`, below the table: what its last save proved,
+ * "Setup can't be seen from here") and a COLUMN in Pro (each harness's last
+ * save there: "2 days", "never saved there"). The same facts in both modes.
+ */
+export function stepsTableModel(data, o = {}) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  const groups = physicalOf(data).filter((g) => !g.thisComputer);
+  const listRows = harnessListRows(data, o);
+  const rows = tools.map((t) => {
+    const r = stepsRow(t, data, o);
+    // The row's sub line: its reason and where it saved (harnessListRows'
+    // meta, the v4.10.0 words) — both modes, so a save on another computer
+    // is said in words in Simple too.
+    const lr = listRows.find((x) => x.tool === t.id);
+    r.sub = lr && lr.kind !== 'ready' ? lr.meta : '';
+    r.others = otherComputersOf(t, data);
+    return r;
+  });
+  const columns = STEP_COLUMNS.map((c) => ({ ...c }));
+  if (o.pro) {
+    groups.forEach((g, i) => {
+      const id = 'c' + i;
+      columns.push({ id, label: g.name, sub: 'its last save there' });
+      for (const r of rows) {
+        const c = r.others.find((x) => x.name === g.name);
+        r.cells[id] = c
+          ? (c.own ? { kind: 'ready', text: shortAge(c.at) } : { kind: 'off', text: shortAge(c.at), line: 'under “' + (c.scope || '') + '”' })
+          : { kind: 'off', text: 'never saved there' };
+      }
+    });
+  }
+  const computers = groups.map((g) => {
+    let best = null;
+    for (const i of g.installs || []) for (const s of i.saves || []) if (s && isStr(s.at) && (!best || Date.parse(s.at) > Date.parse(best.at))) best = s;
+    const tool = best ? tools.find((t) => t.id === best.tool) : null;
+    const who = best ? (tool ? labelOf(tool) : (isStr(best.tool) ? best.tool : 'an agent harness')) : '';
+    return { name: g.name, line: best ? 'last save ' + fmtAge(best.at) + ', by ' + who : 'no save from there yet' };
+  });
+  return { columns, rows: rows.map(({ others, ...r }) => r), computers };
+}
+
+/**
+ * THE PROJECT'S INSTRUCTION FILES as chips and as the instructions drawer's
+ * lines (P7-8): one per file, the harnesses that read it, its word
+ * ("current + your edits" — never "old" for an edited block), and the
+ * bounded difference the check computed (setup-check.js `diff`).
+ */
+export function instructionFiles(data) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  const repo = data && data.repo && isStr(data.repo.path) && data.repo.exists !== false ? data.repo : null;
+  const files = new Map();
+  for (const t of tools) {
+    const name = effectiveFile(t);
+    if (!isStr(name)) continue;
+    const rec = ((t.block && t.block.files) || []).find((f) => f && f.name === name) || null;
+    if (!files.has(name)) files.set(name, { name, rec, readers: [] });
+    files.get(name).readers.push(labelOf(t));
+  }
+  return [...files.values()].map((f) => {
+    const w = repo ? fileWord(f.rec) : { kind: 'off', word: 'folder not set' };
+    return { name: f.name, kind: w.kind, word: w.word, readers: f.readers, diff: f.rec && f.rec.diff ? f.rec.diff : null,
+      edited: !!(f.rec && f.rec.edited === true), present: !!(f.rec && f.rec.present), git: f.rec ? gitPhrase(f.rec.git) : '' };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * THE SKILLS FOLDERS ON THIS COMPUTER (Pro, mockup d2): one row per folder,
+ * the harnesses that read it, its state ("Up to date", "Skills old", …). One
+ * folder can serve several agent harnesses.
+ */
+export function skillsFolders(data) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  const by = new Map();
+  for (const t of tools) {
+    const folder = skillsFolderOf(t) || (t.skillsTarget && isStr(t.skillsTarget.path) ? t.skillsTarget.path : null);
+    if (!isStr(folder)) continue;
+    const p = toolParts(t).skills;
+    const mine = itemsHere(t, data).find((f) => f.kind === 'skills') || null;
+    const st = p.state === 'ok' ? { kind: 'ready', word: 'Up to date' }
+      : mine ? { kind: 'needs-you', word: reasonWordOfItem(mine) }
+        : p.state === 'cant-check' ? { kind: 'unknown', word: 'Unknown' } : { kind: 'off', word: 'Not set up' };
+    if (!by.has(folder)) by.set(folder, { id: folder.replace(/[^A-Za-z0-9_-]+/g, '-'), folder, readers: [], st });
+    const rec = by.get(folder);
+    rec.readers.push(labelOf(t));
+    // The folder's state is its worst reader's (needs-you wins).
+    if (st.kind === 'needs-you' || (rec.st.kind === 'ready' && st.kind !== 'ready')) rec.st = st;
+  }
+  return [...by.values()].map((r) => ({ id: r.id, folder: r.folder, meta: 'read by ' + r.readers.join(', '), kind: r.st.kind, word: r.st.word, tool: null }));
+}
+
+/** A checklist line's state → the marker kind its drawer line draws. */
+export function lineKind(it) {
+  if (!it) return 'unknown';
+  if (it.state === 'done') return 'ready';
+  if (it.state === 'fix' || it.next) return 'needs-you';
+  if (it.state === 'cant' || it.state === 'optional' || it.state === 'skip') return 'unknown';
+  return 'off';
+}
+
+/**
+ * ONE AGENT HARNESS'S DRAWER, AS A MODEL (P7-13, mockup e1): the four checks
+ * as STATUS (no line) when it resumes, or the to-do RAIL when a step is left
+ * (P7-15); then one group per thing with its route label and ONE action per
+ * line — built on the v4.9.0 checklist (agentChecklist), so the drawer, the
+ * steps table and the pick say the same words. The instruction line carries
+ * the check's word-level difference (`diff`) for page.js to fold.
+ *   o = { machineWord, pro }
+ */
+export function harnessDrawerModel(t, data, o = {}) {
+  const word = o.machineWord || 'computer';
+  const pro = !!o.pro;
+  const card = agentChecklist(t, data, { machineWord: word, simple: !pro });
+  const st = harnessState(t, data, { machineWord: word });
+  const sr = stepsRow(t, data, { machineWord: word });
+  const by = Object.fromEntries(card.items.map((it) => [it.key, it]));
+  const file = effectiveFile(t) || 'AGENTS.md';
+  const rec = ((t.block && t.block.files) || []).find((f) => f && f.name === file) || null;
+  const lineFor = (it, title, sub, extra = {}) => {
+    // The folder not set: the line's one action is to set it (the
+    // instructions cannot be checked until it is).
+    const a = (it.state === 'wait' || it.noFolder) ? { label: 'Set the folder…', attrs: { 'data-setup-act': 'choose-repo' } }
+      : it.action || (Array.isArray(it.actions) && it.actions[0]) || null;
+    const kind = lineKind(it);
+    return { kind, unseen: it.state === 'cant' && !it.noFolder, title, sub,
+      action: kind === 'ready' || !a ? undefined : { label: a.attrs && a.attrs['data-setup-act'] === 'copy-block' ? 'Copy the instructions' : a.label, attrs: a.attrs }, ...extra };
+  };
+  const target = t.mcpTarget && isStr(t.mcpTarget.display) ? t.mcpTarget.display : by.connect.where;
+  const fileState = rec ? (rec.current ? (rec.edited ? 'current + your edits' : 'current') : rec.present ? (rec.hasBlock ? 'old instructions' : 'no instructions') : 'missing') : 'not checked';
+  const groups = [
+    { label: 'Connection', route: 'this computer only', rows: [lineFor(by.connect, 'Its settings file', [target, by.connect.state === 'done' ? 'starts this copy of The Curator' : by.connect.reason].filter(Boolean).join(' · '))] },
+    { label: 'Skills', route: 'this computer only', rows: [lineFor(by.skills, 'Its skills folder', [by.skills.where, by.skills.state === 'done' ? 'up to date' : by.skills.reason].filter(Boolean).join(' · '))] },
+    { label: 'Instructions', route: 'the project’s git', rows: [lineFor(by.instructions, file + ' · ' + fileState,
+      by.instructions.state === 'done' && rec && rec.edited ? 'The Curator’s part is current; your edits are kept' : by.instructions.reason,
+      rec && rec.diff ? { diff: rec.current ? { ...rec.diff, missing: [] } : rec.diff, diffLabel: rec.current ? 'Your edits' : 'What changed', diffKey: 'prj-diff-' + t.id } : {})] },
+    { label: 'The proof', route: 'this computer', rows: [lineFor(by.save,
+      by.save.state === 'done' ? by.save.reason.replace(/\.$/, '') : by.save.state === 'fix' ? 'Saved to the wrong place' : 'No save from this ' + word + ' yet',
+      by.save.state === 'done' ? 'under its own name, “' + t.id + '”' : by.save.reason)] },
+  ];
+  const checks = [
+    { kind: sr.cells.connected.kind, label: 'Connected', unseen: sr.cells.connected.unseen },
+    { kind: sr.cells.curator.kind, label: 'Knows The Curator', unseen: sr.cells.curator.unseen },
+    { kind: sr.cells.project.kind, label: 'Knows this project', unseen: sr.cells.project.unseen },
+    { kind: sr.cells.saved.kind, label: 'Saved from here', unseen: sr.cells.saved.unseen },
+  ];
+  const rail = card.items.map((it) => ({ label: it.title, state: it.state === 'done' ? 'done' : (it.state === 'fix' || it.next) ? 'needs-you' : 'todo' }));
+  const others = otherComputersOf(t, data).map((c) => ({ name: c.name,
+    line: (c.own ? 'saved ' : 'its last save went under “' + c.scope + '”, ') + fmtAge(c.at) + (c.own ? ' — that proves it was connected and knew this project there.' : ' — connected there; it does not know this project’s name yet.') }));
+  return {
+    id: t.id, label: card.label, file, pro,
+    kind: st.kind, word: st.word,
+    // The drawer's ONE line beside its marker: where, and why (the card's reason).
+    line: 'this ' + word + (st.kind === 'ready' ? '' : ' · ' + (card.reason || '')),
+    reason: card.reason,
+    // Resumes → STATUS (no line), even with a line that can't be checked
+    // (the folder): a to-do rail only when a step is left (P7-15).
+    ready: st.kind === 'ready',
+    checks, rail, groups, others,
+    openIn: { tool: t.id, label: card.label },
+  };
+}
+
+/** The read bar's parts, in user words (gate #10): each part its sub-label. */
+export const READ_PARTS = Object.freeze({
+  framing: Object.freeze({ label: 'The Curator’s guide', sub: 'how to use The Curator', tone: 'neutral' }),
+  brief: Object.freeze({ label: 'Brief', sub: 'your standing instructions', tone: 'brain' }),
+  handoff: Object.freeze({ label: 'Latest note', sub: 'where the last session stopped', tone: 'brain-soft' }),
+  journal: Object.freeze({ label: 'Recent saves', sub: 'one line per save', tone: 'brain-dim' }),
+  index: Object.freeze({ label: 'Document list', sub: 'the names of your documents', tone: 'off' }),
+  read: Object.freeze({ label: 'Documents', sub: 'read first, within the reading budget', tone: 'off' }),
+});
+/** ≈ words from ≈ tokens (Simple says words: no token arithmetic, P7). */
+export const wordsOfTokens = (tokens) => Math.round((tokens * 0.75) / 10) * 10;
+
+/**
+ * WHAT THEY READ — THE BAR'S MODEL (P7-9). CHECKED AGAINST THE STORE: the
+ * reading budget caps ONLY the documents' text (src/brain/working-state.js
+ * `readingBudgetBytes` — "how much document TEXT an agent is handed at
+ * session start"; shared/bucket.js `budgetTokens` — "the reading-budget
+ * ceiling (read-first)"). The guide, the brief, the latest note and the
+ * recent saves are read whatever it is. So the bar is drawn on the START'S
+ * OWN scale and only the documents are said against the budget — never "17%
+ * of the reading budget" for a total the budget does not limit.
+ *   g = shared/bucket.js bucketModel(meter): { layers: [{key, label, tokens}], budget }
+ *   o = { pro, budgetTokens? }
+ */
+export function readBarModel(g, o = {}) {
+  if (!g || !Array.isArray(g.layers)) return null;
+  const layers = g.layers.filter((l) => l && Number.isFinite(l.tokens) && l.tokens > 0);
+  if (!layers.length) return null;
+  const pro = !!o.pro;
+  const total = layers.reduce((a, l) => a + l.tokens, 0);
+  const readT = layers.filter((l) => l.key === 'read').reduce((a, l) => a + l.tokens, 0);
+  const budget = Number.isFinite(o.budgetTokens) && o.budgetTokens > 0 ? o.budgetTokens : (Number.isFinite(g.budget) && g.budget > 0 ? g.budget : 0);
+  const pct = budget > 0 ? Math.round((readT / budget) * 100) : null;
+  return {
+    unit: pro ? 'tokens' : 'words',
+    total,
+    readTokens: readT,
+    budgetTokens: budget,
+    parts: layers.map((l) => {
+      const p = READ_PARTS[l.key] || { label: l.label || 'Other', sub: '', tone: 'neutral' };
+      return { label: p.label, sub: p.sub, value: pro ? l.tokens : wordsOfTokens(l.tokens), tone: p.tone };
+    }),
+    totalWords: pro ? fmtTokens(total) + ' tokens' : '≈' + fmtCount(wordsOfTokens(total)) + ' words',
+    subWords: readT > 0 && pct !== null ? 'documents use ' + (pct === 0 ? '<1' : pct) + '% of their reading budget' : 'no document read first',
+  };
+}
+
+/** The first sentence every Curator instruction block has carried (setup-check.js BLOCK_LEAD's start). */
+export const BLOCK_LEAD_WORDS = 'This repository\'s working state lives in The Curator';
+
+/**
+ * P7-14 — THE MESSAGE FOR YOUR AGENT HARNESS: it asks the harness to replace
+ * the OLD Curator part of the file with the instructions it carries, to KEEP
+ * every line the owner wrote, and to save the change to the project (commit
+ * and push). The app never writes the file (D6): the harness does, in the
+ * owner's own session.
+ */
+export function updateInstructionsMessage(file, instructions) {
+  const f = isStr(file) ? file : 'the instruction file';
+  return 'Please update The Curator instructions in ' + f + ' in this project.\n\n'
+    + '1. In ' + f + ', find the old Curator part: the paragraphs that begin “' + BLOCK_LEAD_WORDS + '” and mention get_project_context and save_working_state. Replace only that part with the instructions below.\n'
+    + '2. Keep every other line of ' + f + ' exactly as it is — those lines are mine.\n'
+    + '3. Keep The Curator instructions at the very top of ' + f + '.\n'
+    + '4. Save the change to the project: commit ' + f + ' with the message “Update The Curator instructions” and push it.\n\n'
+    + 'The current instructions:\n\n' + String(instructions || '').trim() + '\n';
+}
+
+/**
+ * P7-10 — ONE PRIMARY PER VIEW, BY STATE:
+ *   'step'      before a first save: the pending step's own button
+ *   'fix'       something needs you: the first row's fix
+ *   'continue'  nothing needs you: Copy "continue" prompt
+ * Connect an agent harness is always secondary.
+ */
+export function primaryByState(o) {
+  if (!o || !o.hasSave) return 'step';
+  if (Number.isInteger(o.needs) && o.needs > 0) return 'fix';
+  return 'continue';
+}
+
+/**
+ * THE NEEDS-YOU ROW'S TITLE (P7-3): the effect, with the harness's name
+ * ("Codex reads old instructions"); the server's full sentence becomes the
+ * detail. An item that names no harness keeps its own title (null here).
+ */
+export function needTitle(kind, label, f) {
+  const n = isStr(label) ? label : 'An agent harness';
+  switch (kind) {
+    case 'bridge': case 'bridge-file': return n + ' isn’t connected to The Curator';
+    case 'skills': return f && f.reason === 'missing' ? n + ' has no Curator skills' : n + '’s Curator skills are old';
+    case 'block-missing': return n + ' doesn’t know this project';
+    case 'block-wrong': return n + ' opens another project';
+    case 'block-outdated': return f && f.reason === 'domain-missing' ? n + ' can’t tell which domain this project is in' : n + ' reads old instructions';
+    case 'block-cap': return n + ' can’t read its instructions in full';
+    case 'wrong-scope': return n + ' saves to the wrong place, so it starts blank';
+    default: return null;
+  }
+}
+
+/**
+ * THE LATEST NOTE AS A COMPACT CARD (P7-1): ONE line of "Where things
+ * stand", counts as tags, and the parts for the drawer. Pure.
+ */
+export function noteCardModel(markdown) {
+  const parts = noteSections(markdown);
+  const all = parts.main.concat(parts.side, parts.more);
+  const key = (p) => String(p.heading || '').toLowerCase().replace(/[^a-z ]+/g, '').trim();
+  const items = (body) => String(body || '').split('\n').filter((l) => /^\s*(?:[-*+]|\d+[.)])\s+\S/.test(l)).length;
+  const plain = (s) => String(s || '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*_>#]/g, '').replace(/\s+/g, ' ').trim();
+  const stand = parts.main[0] ? parts.main[0].body : (parts.lead || (all[0] ? all[0].body : ''));
+  const counts = [];
+  const steps = all.find((p) => key(p) === 'next steps');
+  const qs = all.find((p) => key(p) === 'open questions' || key(p) === 'open question');
+  const ns = steps ? items(steps.body) : 0;
+  const nq = qs ? items(qs.body) : 0;
+  if (ns) counts.push(fmtCount(ns) + ' next step' + (ns === 1 ? '' : 's'));
+  if (nq) counts.push(fmtCount(nq) + ' open question' + (nq === 1 ? '' : 's'));
+  const rest = all.filter((p) => p !== steps && p !== qs && !parts.main.includes(p) && p.heading).length;
+  if (rest) counts.push(fmtCount(rest) + ' more part' + (rest === 1 ? '' : 's'));
+  return { line: plain(stand).slice(0, 240), counts, lead: parts.lead, parts: all.filter((p) => p.heading || String(p.body || '').trim()) };
+}

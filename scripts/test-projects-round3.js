@@ -1,0 +1,349 @@
+#!/usr/bin/env node
+/**
+ * test-projects-round3.js — Projects, round 3 (P7-1 … P7-15, owner-approved
+ * "as recommended" 2026-12-02). OFFLINE. Drives the REAL model.js, page.js
+ * and kit parts with the 17 real setup payloads (scripts/fixtures/agents-setup)
+ * and proves, by behaviour:
+ *
+ *   §1  P7-4  every to-fix KIND the server can send has a reason word, from
+ *             the closed list (status.js NEEDS_REASONS) or explicitly none
+ *             (a project-level kind, never drawn on a pick or a cell);
+ *   §2  "Resumes" from ONE place: the pick, the steps table's last column
+ *             and harnessRow agree, over every payload and harness;
+ *   §3  P7-7  the steps table: the columns are the legend; another computer
+ *             is a ROW in Simple and a COLUMN in Pro, with the same facts;
+ *             "can't be seen" is the static glyph, never the loading arc;
+ *   §4  P7-5 / P7-3 / P7-10  the tabbed page: no page-level glance or needs
+ *             band; the needs-you items once, at the top of Next session;
+ *             ONE primary per view chosen by state; Connect always secondary;
+ *             Simple and Pro never-hide parity (pageParityFaults);
+ *   §5  P7-9  the read bar is honest about what the reading budget caps;
+ *   §6  P7-8 / P7-14  the colourless difference, the message for the agent
+ *             harness, one name "Copy the instructions";
+ *   §7  P7-12  a refresh PATCHES (renderMain), the wiring ledger binds ONE
+ *             listener per element and handler and runs the latest closure;
+ *   §8  P7-12 / S3  the last-known reading store: content-free, 0600, its
+ *             own pair only, never stale beyond 30 days;
+ *   §9  P7-1  the note card: one line, counts as tags, the parts for the drawer.
+ */
+
+import { readFileSync, readdirSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parse } from './test-helpers/kit-dom.js';
+import { pageParityFaults } from './test-helpers/pro-guard.js';
+import * as M from '../src/public/next/views/projects/model.js';
+import * as P from '../src/public/next/views/projects/page.js';
+import * as SS from '../src/public/next/views/setup-step.js';
+import { NEEDS_REASONS, MARKER_WORDS, UNSEEN_WORD, marker } from '../src/public/next/shared/status.js';
+import { primaryCount, tabbedPage, needsHome } from '../src/public/next/shared/bands.js';
+import { wordDiff } from '../src/public/next/shared/diff.js';
+import { stepsTable } from '../src/public/next/shared/steps-table.js';
+import { handoff } from '../src/public/next/shared/handoff.js';
+import { button } from '../src/public/next/shared/button.js';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+let passed = 0, failed = 0;
+function ok(c, m, detail) {
+  if (c) { passed++; console.log('  ✓ ' + m); }
+  else { failed++; console.log('  ✗ ' + m + (detail !== undefined ? ' — ' + String(detail).slice(0, 600) : '')); }
+}
+function throws(fn, m) { let t = false; try { fn(); } catch { t = true; } ok(t, m); }
+function section(t) { console.log('\n' + t); }
+const text = (html) => parse(html).textContent.replace(/\s+/g, ' ').trim();
+const FX = path.join(ROOT, 'scripts/fixtures/agents-setup');
+const payloads = readdirSync(FX).filter((f) => f.endsWith('.json')).map((f) => [f.replace(/\.json$/, ''), JSON.parse(readFileSync(path.join(FX, f), 'utf8'))]);
+const MW = { machineWord: 'Mac' };
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§1 P7-4 — every to-fix kind has its reason word (the effect, from the closed list)');
+{
+  const src = readFileSync(path.join(ROOT, 'src/brain/setup-check.js'), 'utf8');
+  // The kinds the server emits: `kind: '<x>'` inside an item(…) call, plus the
+  // ones built through a `base` object.
+  const kinds = new Set();
+  for (const m of src.matchAll(/item\(\{[^}]*?kind: '([a-z-]+)'/g)) kinds.add(m[1]);
+  for (const m of src.matchAll(/const base = \{[^}]*kind: '([a-z-]+)'/g)) kinds.add(m[1]);
+  for (const m of src.matchAll(/^\s+kind: '([a-z-]+)', machine:/gm)) kinds.add(m[1]);
+  ok(kinds.size >= 12 && kinds.has('wrong-scope') && kinds.has('block-outdated') && kinds.has('bridge'), 'control: the server\'s to-fix kinds were read from setup-check.js (' + kinds.size + ')', [...kinds].join(', '));
+  for (const k of kinds) {
+    ok(Object.prototype.hasOwnProperty.call(M.REASON_OF_KIND, k), '"' + k + '" is mapped (a word, or explicitly none)');
+  }
+  for (const [k, w] of Object.entries(M.REASON_OF_KIND)) {
+    if (w !== null) ok(NEEDS_REASONS.includes(w), '"' + k + '" → "' + w + '" is a word of the closed list');
+  }
+  ok(M.reasonWordOfItem({ kind: 'skills', reason: 'missing' }) === 'No skills' && M.reasonWordOfItem({ kind: 'skills', reason: 'outdated' }) === 'Skills old', 'skills: missing → No skills, outdated → Skills old');
+  // Every HARNESS-level item in the real payloads has a word.
+  let n = 0;
+  for (const [name, d] of payloads) for (const f of d.toFix || []) {
+    if (!f || !f.tool) continue;
+    n++;
+    ok(NEEDS_REASONS.includes(M.reasonWordOfItem(f)), name + ': ' + f.kind + ' (' + f.tool + ') → ' + M.reasonWordOfItem(f));
+  }
+  ok(n > 5, 'control: harness-level items were found in the real payloads', n);
+  // The words are marker words of needs-you, so a pick can say them.
+  for (const w of NEEDS_REASONS) ok(MARKER_WORDS['needs-you'].includes(w), 'needs-you may say "' + w + '"');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§2 "Resumes" from ONE place: pick = steps table = harnessRow, every payload');
+{
+  let cells = 0;
+  for (const [name, d] of payloads) {
+    const picks = M.harnessPicks(d, MW);
+    const table = M.stepsTableModel(d, MW);
+    for (const t of d.tools || []) {
+      const h = M.harnessRow(t, d, MW);
+      const pk = picks.find((p) => p.id === t.id);
+      const rw = table.rows.find((r) => r.tool === t.id);
+      cells++;
+      ok(pk.kind === h.kind && rw.end.kind === h.kind && pk.word === rw.end.word, name + ' · ' + t.id + ': ' + h.kind + ' / ' + pk.word);
+      if (h.kind === 'ready') ok(pk.word === 'Resumes', name + ' · ' + t.id + ': ready says Resumes');
+      if (h.kind === 'needs-you') ok(NEEDS_REASONS.includes(pk.word), name + ' · ' + t.id + ': needs-you says a reason word, ' + pk.word);
+      if (h.kind === 'needs-you') ok(Object.values(rw.cells).some((c) => c.kind === 'needs-you'), name + ' · ' + t.id + ': the amber outcome has an amber cell (the step it is on)');
+      if (h.kind !== 'needs-you') ok(!Object.values(rw.cells).some((c) => c.kind === 'needs-you'), name + ' · ' + t.id + ': no amber cell on a harness that does not need you');
+    }
+  }
+  ok(cells > 25, 'control: harness cells checked', cells);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§3 P7-7 — the steps table: another computer is a row in Simple and a column in Pro');
+{
+  const d = JSON.parse(readFileSync(path.join(FX, 'saved-both.json'), 'utf8'));
+  const simple = M.stepsTableModel(d, { ...MW, pro: false });
+  const pro = M.stepsTableModel(d, { ...MW, pro: true });
+  ok(simple.computers.length === 1 && simple.columns.length === 4, 'Simple: four check columns, the other computer as a row', simple.columns.length);
+  ok(pro.columns.length === 5 && pro.columns[4].label === simple.computers[0].name, 'Pro: the other computer is a fifth column, named', pro.columns.map((c) => c.label).join(' · '));
+  const sHtml = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: simple, files: [], notices: [] });
+  const pHtml = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: pro, files: [], notices: [] });
+  ok(/Other computers/.test(text(sHtml)) && text(sHtml).includes(simple.computers[0].name), 'Simple names the other computer in its own row');
+  ok(text(sHtml).includes(UNSEEN_WORD) && /kit-mk-unseen/.test(sHtml), 'Simple: its set-up "can’t be seen from here", with the static glyph');
+  ok(!/Other computers/.test(text(pHtml)) && text(pHtml).includes(simple.computers[0].name), 'Pro names it as a column, not a second row');
+  const unseen = marker('unknown', { word: UNSEEN_WORD });
+  ok(/kit-mk-unseen/.test(unseen) && !/stroke-dasharray/.test(unseen) && !/kit-mk-spin/.test(unseen), 'the can’t-be-seen glyph is static: no dashed ring, no turning arc');
+  ok(/stroke-dasharray/.test(marker('unknown')), 'control: plain Unknown keeps its dashed ring');
+  const h = stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: '<b>x</b>', sub: 'Runs in "a"', openId: 'harness:x', cells: { connected: { kind: 'ready' } }, end: { kind: 'ready', word: 'Resumes' } }] });
+  ok(/<th scope="col"[^>]*>Connected<small>its settings file<\/small>/.test(h) && /<th scope="row"/.test(h), 'a real table: the columns head the checks, the harness heads its row');
+  ok(!/<b>x<\/b>/.test(h) && /&lt;b&gt;x&lt;\/b&gt;/.test(h), 'the name is escaped');
+  throws(() => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: {}, end: { kind: 'fine' } }] }), 'an unknown state THROWS');
+  ok(/data-label="Saved from here"/.test(stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { saved: { kind: 'off', text: 'not yet' } }, end: { kind: 'off' } }] })), 'at phone width each cell carries its column’s name (the legend survives the stack)');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§4 P7-5 / P7-3 / P7-10 — the tabbed page, the needs home, one primary by state');
+{
+  throws(() => tabbedPage({ brain: 'agents', place: 'Projects', title: 'x', sentence: 's', glance: '<figure data-viz="relay"></figure>' }), 'a glance band above the tabs THROWS (P7-5)');
+  throws(() => tabbedPage({ brain: 'agents', place: 'Projects', title: 'x', sentence: 's', needs: '<section></section>' }), 'a page-level needs band THROWS (P7-3)');
+  throws(() => tabbedPage({ brain: 'agents', place: 'Projects', title: 'x', sentence: 's', actions: button({ kind: 'primary', label: 'Go' }) }), 'a primary in the header THROWS (P7-10)');
+  throws(() => needsHome({ items: [{ reason: 'r', fix: button({ kind: 'primary', label: 'a' }) + button({ kind: 'secondary', label: 'b' }) }] }), 'a needs-you row with two fixes THROWS');
+  throws(() => needsHome({ items: [{ reason: 'r', fix: '' }] }), 'a needs-you row with no fix THROWS');
+  const busy = JSON.parse(readFileSync(path.join(FX, 'saved-here-other-name.json'), 'utf8'));
+  const needs = M.needsItems(busy, { machineWord: 'Mac' }).map((it) => ({ ...it, opens: it.tool ? { id: 'harness:' + it.tool } : null }));
+  ok(needs.length >= 2, 'control: a real payload with needs-you items', needs.length);
+  const note = { by: 'Codex · this Mac · 12 min ago', mono: 'CX', title: 'Offline queue merged', line: 'The field app…', counts: ['3 next steps'], size: '2.1 KB' };
+  const picks = M.harnessPicks(busy, MW);
+  const page = (pro, tab, withNeeds) => {
+    const model = { pro, hasSave: true, needs: withNeeds ? needs : [], primary: M.primaryByState({ hasSave: true, needs: withNeeds ? needs.length : 0 }),
+      note, picks, picksLabel: 'Picks it up on this Mac', others: [], history: { line: '9 saves in 7 days' }, notices: [] };
+    const panel = tab === 'now' ? P.nowPanel(model)
+      : tab === 'agents' ? P.agentsPanel({ pro, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(busy, { ...MW, pro }), files: M.instructionFiles(busy), filesNeed: M.instructionFiles(busy).some((f) => f.kind === 'needs-you'), notices: [] })
+        : P.kitPanel({ pro, notices: [], brief: { meta: 'b' }, documents: { meta: 'none yet' }, knowledge: { meta: 'k' }, budget: { meta: 'r' }, bar: M.readBarModel({ layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 1800 }] }, { pro }) });
+    return P.renderProjectsPage({ pro, tab, title: 'tidepool', sentence: 'Claude Code resumes from Codex’s note, 12 min ago.', needs: withNeeds ? needs.length : 0,
+      counts: { harnesses: busy.tools.length }, panelHtml: P.stepDownPrimaries(panel, 1), quietPath: 'work/state/tidepool/' });
+  };
+  for (const pro of [false, true]) {
+    const mode = pro ? 'Pro' : 'Simple';
+    const nowN = page(pro, 'now', true);
+    const nowCalm = page(pro, 'now', false);
+    ok(!/kit-band-glance|kit-band-needs"/.test(nowN), mode + ': no page-level glance or needs band');
+    const home = (/<section class="kit-home-needs"[\s\S]*?<\/section>/.exec(nowN) || [''])[0];
+    ok(home && nowN.indexOf('kit-home-needs') > nowN.indexOf('data-kit-tabs="prj"'), mode + ': the needs-you home sits UNDER the tab strip, in Next session');
+    ok(primaryCount(nowN) === 1 && primaryCount(home) === 1, mode + ' Next session (needs): ONE primary, and it is the first fix');
+    ok(primaryCount(nowCalm) === 1 && /id="prj-copy-continue"[^>]*>|class="btn btn-primary[^"]*"[^>]*id="prj-copy-continue"/.test(nowCalm) && /btn-primary[^"]*"\s+id="prj-copy-continue"/.test(nowCalm), mode + ' Next session (nothing needs you): Copy “continue” prompt is the ONE primary');
+    ok(!/btn-primary[^"]*"\s+id="prj-connect"/.test(nowN + nowCalm), mode + ': Connect an agent harness is never the primary');
+    for (const tab of ['agents', 'kit']) {
+      const h = page(pro, tab, true);
+      ok(!/kit-home-needs/.test(h), mode + ' ' + tab + ': the needs-you items are NOT repeated here (one home)');
+      ok(primaryCount(h) <= 1, mode + ' ' + tab + ': at most one primary', primaryCount(h));
+      ok(/data-state="needs-you"/.test(h.slice(0, h.indexOf('data-kit-tabs="prj"') + 3000)), mode + ' ' + tab + ': the needs count stays visible as STATE in the header line and on the tab');
+    }
+    const ag = page(pro, 'agents', true);
+    ok(primaryCount(ag) === 1 && /btn-primary[^"]*"\s+id="prj-copy-instructions"/.test(ag), mode + ' Agent harnesses: an old instruction file makes Copy the instructions the one primary');
+  }
+  // Never-hide: Pro draws nothing that Simple hides (warnings, refusals, outcomes).
+  const tabsOf = (pro) => ({ now: page(pro, 'now', true), agents: page(pro, 'agents', true), kit: page(pro, 'kit', true) });
+  const faults = pageParityFaults({ simpleTabs: tabsOf(false), proTabs: tabsOf(true) });
+  ok(faults.length === 0, 'Simple and Pro: two layouts, one data model (pageParityFaults over the real render)', faults.join(' | '));
+  // The tab names follow the questions; the ids are unchanged.
+  ok(JSON.stringify(P.TAB_ITEMS.map((t) => t.id)) === '["now","agents","kit"]' && P.TAB_ITEMS.map((t) => t.label).join(' · ') === 'Next session · Agent harnesses · What they read', 'tabs: Next session · Agent harnesses · What they read (ids now · agents · kit)');
+  // Before a first save: the rail, the pending step's button is the primary.
+  const first = P.nowPanel({ hasSave: false, rail: { steps: [{ label: 'Connect an agent harness', state: 'done' }, { label: 'Give it this project’s instructions', state: 'needs-you' }, { label: 'Let it save once', state: 'todo' }], actions: [{ label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }, { label: 'Show the file', attrs: {} }] } });
+  ok(primaryCount(first) === 1 && /data-viz="steps"/.test(first) && /No note yet/.test(text(first)), 'before a first save: the steps rail, ONE primary (the pending step), the note’s slot');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§5 P7-9 — the read bar says only what the reading budget caps');
+{
+  const g = { layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 1373 }, { key: 'handoff', tokens: 800 }, { key: 'journal', tokens: 500 }, { key: 'read', tokens: 300 }] };
+  const s = M.readBarModel(g, { pro: false, budgetTokens: 30720 });
+  const p = M.readBarModel(g, { pro: true, budgetTokens: 30720 });
+  ok(s.unit === 'words' && /^≈[\d,]+ words$/.test(s.totalWords) && p.unit === 'tokens' && /tokens$/.test(p.totalWords), 'Simple says words, Pro says tokens', s.totalWords + ' / ' + p.totalWords);
+  ok(s.subWords === 'documents use 1% of their reading budget', 'the budget is said ONLY of the documents (300 of 30,720 tokens)', s.subWords);
+  const html = P.readBar(s);
+  ok(!/of the reading budget/.test(text(html).replace(/documents use [^%]+% of their reading budget/, '')), 'the total is never said "of the reading budget"');
+  ok(/The Curator’s guide/.test(text(html)) && /how to use The Curator/.test(text(html)) && !/Starting kit/.test(text(html)), 'the parts in user words with their sub-labels; no "Starting kit"');
+  const noDocs = M.readBarModel({ layers: [{ key: 'framing', tokens: 2000 }] }, { budgetTokens: 30720 });
+  ok(noDocs.subWords === 'no document read first', 'no document read first: said so, not "0% of the budget"');
+  ok(M.readBarModel({ layers: [{ key: 'read', tokens: 3 }] }, { budgetTokens: 30720 }).subWords === 'documents use <1% of their reading budget', 'a sliver is "<1%", never "0%"');
+  const src = readFileSync(path.join(ROOT, 'src/brain/working-state.js'), 'utf8');
+  ok(/`readingBudgetBytes` in `project\.json`: how much document TEXT an agent is/.test(src), 'control: the store still defines the budget as document text (re-check this suite if it changes)');
+  const kit = P.kitPanel({ pro: false, notices: [], brief: { meta: 'b' }, documents: { meta: 'none yet' }, knowledge: { meta: 'k' }, budget: { meta: 'Default · caps the documents read first' }, bar: s });
+  ok(!/<select|data-lb-trigger/.test(kit), 'the budget select is not on the tab (it lives in the Reading budget drawer)');
+  ok((text(kit).match(/none yet/g) || []).length === 1 && !/kit-notice[\s\S]*No documents/.test(kit), 'no empty-documents notice: the row’s own word says it');
+  ok((kit.match(/data-kit-row="kit:/g) || []).length === 4, 'four rows: Brief, Documents, Knowledge, Reading budget');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; the message');
+{
+  const diff = { added: Array.from({ length: 10 }, (_, i) => ({ text: '<img src=x onerror=alert(' + i + ')>', after: 'the end' })), missing: [{ text: 'domain "work"', after: '' }], truncated: true, addedRuns: 14, omittedRuns: 4, omittedWords: 30, missingRuns: 1, changed: [{ from: "save_working_state", to: "**save_working_state**" }], changedWords: 3 };
+  const h = wordDiff({ diff });
+  ok(!/<img/.test(h) && /&lt;img/.test(h), 'the owner’s file text is escaped');
+  ok((h.match(/kit-diff-l is-(yours|changed|current)/g) || []).length === 8, 'at most 8 lines are drawn');
+  ok(/…and 10 more not shown/.test(text(h)), "the rest are counted — the runs the server listed but were not drawn AND the ones it left out (14 added − 6 drawn, 3 changed − 1 drawn → 10 more)", text(h).slice(-60));
+  ok((h.match(/kit-diff-l is-changed/g) || []).length >= 1 && /save_working_state” → “\*\*save_working_state\*\*”/.test(text(h)), "a word written differently is its own line, from → to");
+  const neg = wordDiff({ diff: { added: [{ text: "a", after: "" }, { text: "never save", after: "x", negation: true }], addedRuns: 2 } });
+  ok(neg.indexOf("never save") < neg.indexOf("“a”") && /says not \/ never/.test(text(neg)), "a run that says not / never is drawn FIRST and says so");
+  ok(!/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(readFileSync(path.join(ROOT, 'src/public/next/shared/diff.css'), 'utf8')), 'diff.css carries no colour literal (tokens only; no state colour)');
+  ok(/>yours</.test(h) && />current</.test(h), 'the gutter word says whose line it is');
+  const files = [{ name: 'CLAUDE.md', kind: 'ready', word: 'current + your edits', readers: ['Claude Code'], diff: { added: [{ text: 'my own line', after: '' }], missing: [] }, edited: true },
+    { name: 'AGENTS.md', kind: 'needs-you', word: 'old', readers: ['Codex'], diff: { added: [], missing: [{ text: 'save_working_state', after: '' }] }, present: true }];
+  const sDr = P.instructionsDrawerBody({ pro: false, files, old: { name: 'AGENTS.md' }, folder: { display: '~/code/tidepool' } });
+  const pDr = P.instructionsDrawerBody({ pro: true, files, old: { name: 'AGENTS.md' }, folder: { display: '~/code/tidepool' } });
+  ok(/current \+ your edits/.test(text(sDr)) && !/CLAUDE\.md · old/.test(text(sDr)), 'an edited block reads "current + your edits", never "old"');
+  ok(!/<details[^>]*\bopen\b/.test(sDr) && /<details[^>]*\bopen\b/.test(pDr), '"What changed" / "Your edits" folded in Simple, open in Pro');
+  ok(/Your edits/.test(sDr) && /What changed/.test(sDr), 'the folds are named for whose words they hold');
+  ok(primaryCount(sDr) === 1 && /Copy the instructions/.test(text(sDr)) && /Copy a message for your agent harness/.test(text(sDr)), 'the to-do: Copy the instructions (the drawer’s one primary) and Copy a message for your agent harness');
+  ok(/data-viz="steps"/.test(sDr) && /Replace the old Curator part/.test(text(sDr)) && /keep your own lines/.test(text(sDr)) && /Save the change to the project/.test(text(sDr)), 'the to-do rail: Copy → Replace the old Curator part (keep your own lines) → Save the change to the project');
+  ok(!/Copy the block|commit and push/i.test(text(sDr)), 'one name ("Copy the instructions"), no developer words in the steps');
+  // The HARNESS drawer's instructions line carries the same fold (M15 survivor pin).
+  {
+    const d = JSON.parse(readFileSync(path.join(FX, 'ready.json'), 'utf8'));
+    const t = d.tools.find((x) => SS.agentKind(x, d) === 'ready');
+    const f = (t.block.files || []).find((x) => x.name === M.effectiveFile(t));
+    f.edited = true; f.diff = { added: [{ text: 'MY OWN WORDS', after: 'save' }], missing: [], changed: [], addedRuns: 1 };
+    const sH = P.harnessDrawerBody(M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro: false }));
+    const pH = P.harnessDrawerBody(M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro: true }));
+    ok(/Your edits/.test(text(sH)) && /MY OWN WORDS/.test(sH), 'the harness drawer: an edited block shows "Your edits" with the owner’s words');
+    ok(!/<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b|<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-/.test(sH) && /<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-|<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b/.test(pH), '…folded in Simple, open in Pro');
+  }
+  const msg = M.updateInstructionsMessage('AGENTS.md', 'INSTRUCTIONS-TEXT');
+  ok(/AGENTS\.md/.test(msg) && /Replace only that part/.test(msg) && /Keep every other line/.test(msg) && /commit/.test(msg) && /push/.test(msg) && /INSTRUCTIONS-TEXT\n$/.test(msg), 'the message asks to replace the old Curator part, keep the owner’s lines, then commit and push; it carries the instructions');
+  const lead = readFileSync(path.join(ROOT, 'src/brain/setup-check.js'), 'utf8').match(/const BLOCK_LEAD = "([^"]+)"/);
+  ok(lead && lead[1] === M.BLOCK_LEAD_WORDS, 'the message names the block by the SAME lead sentence the check finds it by');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§7 P7-12 — a refresh patches; the wiring ledger binds once and runs the latest');
+{
+  const src = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
+  // The real renderMain, with spies.
+  const start = src.indexOf('function renderMain(token) {');
+  let depth = 0; let end = start;
+  for (let i = src.indexOf('{', start); i < src.length; i++) { if (src[i] === '{') depth++; else if (src[i] === '}') { depth--; if (!depth) { end = i + 1; break; } } }
+  const body = src.slice(start, end);
+  const calls = [];
+  const live = { live: true };
+  const mk = (painted, liveEl) => new Function('state', 'renderProjectsPage', 'activeKey', 'document', 'patchMain', 'setMain', 'prjLedger', 'gatedLoader', 'renderStatus', 'renderNoProjects', 'supportOf', 'loadGate',
+    'let prjPaintedKey = ' + JSON.stringify(painted) + ';\n' + body + '\nreturn { renderMain, get key() { return prjPaintedKey; } };')(
+    { activeProject: 'tidepool' }, () => '<div class="prj-page">x</div>', () => 'work/tidepool',
+    { querySelector: () => liveEl }, (h) => calls.push('patch'), (h) => calls.push('set'), { begin() {}, end() {} }, () => '', () => '', () => '', () => '', null);
+  const first = mk(null, null); first.renderMain(1);
+  ok(calls.join() === 'set' && first.key === 'work/tidepool', 'the first paint of a project replaces the column (setMain) and records the project');
+  calls.length = 0;
+  const again = mk('work/tidepool', live); again.renderMain(1);
+  ok(calls.join() === 'patch', 'a repaint of the SAME project PATCHES the column (patchMain) — never innerHTML on refresh', calls.join());
+  calls.length = 0;
+  const other = mk('work/other', live); other.renderMain(1);
+  ok(calls.join() === 'set', 'another project’s first paint replaces it', calls.join());
+  // The ledger, run as written, on a fake element.
+  const a = src.indexOf('const prjLedger = (() => {');
+  const b = src.indexOf('})();', a) + 5;
+  ok(a > 0 && b > a, 'control: the ledger was found');
+  class ET { constructor() { this.ls = []; } addEventListener(t, f, o) { this.ls.push({ t, f, o }); } }
+  globalThis.EventTarget = ET;
+  const ledger = new Function(src.slice(a, b) + '\nreturn prjLedger;')();
+  const el = new ET(); el.nodeType = 1; el.isConnected = true;
+  let seen = [];
+  const bind = (n) => el.addEventListener('click', () => { seen.push(n); });
+  ledger.begin(); bind(1); ledger.end();
+  ledger.begin(); bind(2); ledger.end();
+  ledger.begin(); bind(3); ledger.end();
+  ok(el.ls.length === 1, 'three paints bind the same handler on a kept element: ONE listener', el.ls.length);
+  el.ls.forEach((l) => l.f.call(el, {}));
+  ok(seen.join() === '3', 'and it runs the LATEST paint’s closure', seen.join());
+  const doc = new ET(); doc.nodeType = 9;
+  ledger.begin(); doc.addEventListener('keydown', () => {}); doc.addEventListener('keydown', () => {}); ledger.end();
+  ok(doc.ls.length === 2, 'a document-level listener passes straight through (not an element)');
+  ledger.begin(); el.addEventListener('focus', () => {}, { once: true }); el.addEventListener('focus', () => {}, { once: true }); ledger.end();
+  ok(el.ls.filter((l) => l.t === 'focus').length === 2, 'a once listener passes straight through');
+  seen = [];
+  ledger.begin(); ledger.end();
+  el.ls.filter((l) => l.t === 'click').forEach((l) => l.f.call(el, {}));
+  ok(seen.join() === '3', 'a guarded binding (bound once, not re-bound) keeps working');
+  delete globalThis.EventTarget;
+  // render() runs the wiring inside the ledger.
+  const render = src.slice(src.indexOf('function render(token, why) {'), src.indexOf('function captureFocus() {'));
+  ok(/ledger\.begin\(\);[\s\S]*wire\(token\);[\s\S]*wireProjects\(token\);[\s\S]*ledger\.end\(\)/.test(render), 'render() wires inside the ledger');
+  // S1: the setup check starts on selection, not after the project read.
+  const mls = src.slice(src.indexOf('function maybeLoadSetup('), src.indexOf('function refreshSetupOnWake('));
+  ok(!/state\.projectRead/.test(mls), 'S1: the setup check no longer waits for the project read');
+  // S7: Copy feedback first.
+  const pc = src.slice(src.indexOf('async function prjCopy('), src.indexOf('async function prjCopy(') + 600);
+  ok(pc.indexOf('prjFlashOn(btn)') < pc.indexOf('await navigator.clipboard.writeText'), 'S7: "Copied ✓" is written BEFORE the clipboard promise resolves');
+  ok(/catch \{\s*prjFlash = null; prjFlashApply\(true\);/.test(pc), 'S7: a refused write rolls the face back');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§8 S3 — the last-known reading: content-free, 0600, its own pair, never stale');
+{
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'curator-setup-readings-'));
+  const paths = await import('../src/brain/paths.js');
+  paths.__setUserDataDirOverride(dir);
+  const R = await import('../src/brain/setup-readings.js');
+  const payload = { ok: true, domain: 'work', project: 'tidepool', tools: [{ id: 'codex', block: { files: [{ name: 'AGENTS.md', diff: { added: [{ text: 'MY PRIVATE LINE' }] } }] } }] };
+  ok(await R.keepSetupReading('work', 'tidepool', payload) === true, 'a good reading is kept');
+  const last = await R.lastSetupReading('work', 'tidepool');
+  ok(last && last.reading.tools[0].id === 'codex' && !JSON.stringify(last.reading).includes('MY PRIVATE LINE'), 'it comes back without the owner’s file text (no diff)');
+  const file = readdirSync(paths.getSetupReadingsDir()).map((f) => path.join(paths.getSetupReadingsDir(), f))[0];
+  ok(file && (statSync(file).mode & 0o777) === 0o600, 'written 0600', file && (statSync(file).mode & 0o777).toString(8));
+  ok(!paths.getSetupReadingsDir().includes(path.sep + 'domains' + path.sep), 'outside domains/ (never synced)');
+  ok(await R.lastSetupReading('work', 'other') === null, 'another project gets nothing');
+  ok(await R.lastSetupReading('work', 'tidepool', Date.now() + R.SETUP_READING_MAX_AGE_MS + 1000) === null, 'a reading older than 30 days is not served');
+  ok(await R.keepSetupReading('work', 'tidepool', { ok: false }) === false, 'a failed check is never kept');
+  writeFileSync(file, '{ not json');
+  ok(await R.lastSetupReading('work', 'tidepool') === null, 'an unreadable file is no reading (never a throw)');
+  paths.__setUserDataDirOverride(null);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§9 P7-1 — the latest note as a compact card');
+{
+  const md = '## Where things stand\nThe field app keeps survey points offline and sends them when the signal returns.\n\n## Next steps\n1. Cap retries.\n2. Show waiting.\n3. Test.\n\n## Open question\n- Keep a photo?\n\n## Firm decisions\n- Points first.\n\n## Traps\n- Emulator.\n';
+  const c = M.noteCardModel(md);
+  ok(/^The field app keeps/.test(c.line) && !/\n/.test(c.line), 'ONE line of "Where things stand"');
+  ok(c.counts.join(' · ') === '3 next steps · 1 open question · 2 more parts', 'counts as tags', c.counts.join(' · '));
+  ok(c.parts.length === 5, 'every part goes to the drawer', c.parts.length);
+  const h = handoff({ note: { by: 'Codex · this Mac', mono: 'CX', title: '<script>x</script>', line: c.line, counts: c.counts, openId: 'note:latest' }, picks: [{ id: 'a', mono: 'CC', name: 'Claude Code', kind: 'ready', word: 'Resumes', openId: 'harness:a' }] });
+  ok(!/<script>x/.test(h) && /data-kit-row-open="note:latest"/.test(h), 'the card opens the note drawer; its text is escaped');
+  ok(/kit-ho-line is-done/.test(h) && !/kit-viz-need/.test(h), 'a harness that resumes: a solid teal line, no amber');
+  const n = handoff({ note: { by: 'x', title: 't' }, picks: [{ id: 'a', mono: 'AG', name: 'Antigravity', kind: 'needs-you', word: 'Saves to the wrong place' }] });
+  ok(/kit-ho-line is-need kit-viz-need/.test(n) && /Saves to the wrong place/.test(text(n)), 'a harness that needs you: a dashed amber line and its reason word');
+  throws(() => handoff({ note: { title: 't' }, picks: [{ name: 'x', kind: 'good' }] }), 'an unknown pick state THROWS');
+}
+
+console.log('\n' + '─'.repeat(60));
+console.log('Passed: ' + passed + '   Failed: ' + failed);
+process.exit(failed ? 1 : 0);

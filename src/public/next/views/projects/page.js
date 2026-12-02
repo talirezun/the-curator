@@ -1,65 +1,70 @@
 // views/projects/page.js — the Projects page's MARKUP: "Your agents' brain",
-// rebuilt on kit v2 (phase 6, release 6.1; owner-approved round 2, mockups
-// v2/02-projects-now and v2/03-projects-harnesses; P6-D0 "agent harness"
-// everywhere, Simple and Pro).
+// round 3 (P7-1 … P7-15, owner-approved "as recommended" 2026-12-02; the
+// acceptance pictures are the round-3 mockups a, a2, b, c, d, d2, e1, e2, f,
+// g, h, i, j, j2).
 //
 // DOM-FREE: every function returns a string from a plain model (model.js
 // decides the words; views/memory.js gathers the state), so
 // scripts/test-projects-page.js renders the whole page in plain Node, in both
 // modes, and compares them.
 //
-// ── THE FIVE BANDS (shared/bands.js pageBands) ──────────────────────────────
-//   1 header   brain kicker "Your agents' brain / Projects", the project's
-//              name + ⓘ, ONE sentence (which agent harnesses resume from the
-//              newest note, who needs a step), "Connect an agent harness" and "···".
-//   2 glance   ONE visual per tab: Now → the RELAY + "Who resumes from it";
-//              Agent harnesses → the READINESS GRID; Starting kit → the STACK
-//              BAR of what every agent harness gets at the start. Before the
-//              first save: the STEPS RAIL. Pro adds ≤ 3 figures.
-//   3 needs    one row per problem, reason first, exactly ONE fix — the first
-//              fix is the page's one primary (the header action steps down).
-//   4 content  tabs Now · Agent harnesses · Starting kit → sections (eyebrow +
-//              ⓘ) → one card of rows (icon · title + why · marker · one
-//              button · › the drawer).
-//   5 record   this work-stream's journal, folded, last; then the quiet line
-//              (the plain-markdown path; in Simple "More in Pro").
+// ── THE TABBED PAGE (P7-5, shared/bands.js tabbedPage) ─────────────────────
+//   header   brain kicker "Your agents' brain / Projects", the project's name
+//            + ⓘ, ONE line of state (who resumes from which note) with the
+//            needs-you count as a ◆ marker, "Connect an agent harness" —
+//            ALWAYS secondary (P7-10) — and "···".
+//   tabs     Next session · Agent harnesses · What they read (P7-2; the ids
+//            now · agents · kit are unchanged, so a remembered tab lands).
+//   [the tab's picture → its rows] — content a tab controls sits BELOW it.
+//   quiet    the plain-markdown path; in Simple "More in Pro".
+// There is NO page-level glance band and NO page-level needs band.
 //
-// ── WHAT THIS FILE MAY DRAW ─────────────────────────────────────────────────
-// Kit v2 parts only (bands, viz, status marker, labels, button, row with its
-// icon tile, tabs, table, the fold) plus kit v1's notice for a warning that
-// has no fix (never amber: amber is needs-you only). Its own classes
-// (`prj-*`, views/projects/projects.css) are LAYOUT ONLY.
+// ── EACH TAB ANSWERS ONE QUESTION ──────────────────────────────────────────
+//   Next session     "Will my next session resume, and if not, what is the
+//                    one thing?" — Before your next session (the ONLY home of
+//                    the needs-you items, P7-3) → the latest note as a card →
+//                    who picks it up (shared/handoff.js) → Pro: the week's
+//                    saves on straight lanes (P7-6) → other work-streams →
+//                    History (a row that opens the relay and the journal).
+//   Agent harnesses  "Where is each set up, and what's missing?" — the steps
+//                    table (P7-7) → this project's instructions (file chips,
+//                    Copy the instructions) → other computers (Simple: rows;
+//                    Pro: a column) → Pro: the skills folders on this Mac.
+//   What they read   "What does my agent read when it starts?" — ONE bar
+//                    (P7-9) → four rows, one action each; the reading budget's
+//                    controls live in its drawer.
 //
-// ── TRUSTED INPUTS ──────────────────────────────────────────────────────────
-// The handoff body (shared/markdown.js, escape-first), the "···" listbox and
-// the pickers (shared/listbox.js), and the EMBEDDED FLOWS named below —
-// today's code (the brief editor, the documents list with its add doors, the
-// knowledge picker, the reading-plan helper, the meter, the repository
-// field…), reused so every task still finishes in Simple, wrapped in
-// `prj-flow`.
+// ── ONE PRIMARY PER VIEW, BY STATE (P7-10) ─────────────────────────────────
+// Before a first save: the pending step's button. Something needs you: the
+// first row's fix in "Before your next session". Nothing needs you: Copy
+// "continue" prompt. On Agent harnesses: Copy the instructions when a file
+// needs you, else none; What they read: none (P2 bent: nothing to do).
 //
 // ── NEVER-HIDE (owner decision D1) ──────────────────────────────────────────
-// Simple and Pro draw the SAME bands, rows, notices and needs-you items from
-// the SAME models; Pro adds figures, the Rows/Table switch and more facts in
-// a drawer. A warning, cost, refusal or outcome is never Pro-only
-// (scripts/test-projects-page.js renders both modes and compares).
+// Simple and Pro draw the same rows, notices and needs-you items from the
+// same models; Pro adds density (the relay in Next session, a column per
+// other computer, the window bar, tokens). A warning, cost, refusal or
+// outcome is never Pro-only.
 
-import { tabs, tabPanelAttrs, segmented } from '../../shared/tabs.js';
+import { tabs, tabPanelAttrs } from '../../shared/tabs.js';
 import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
-import { fmtAge, fmtCount, fmtSize } from '../../shared/format.js';
+import { fmtCount, fmtSize } from '../../shared/format.js';
 import { CHECK_AGAIN, SYNC_NOW } from '../../shared/verbs.js';
 import { wsDeleteLabel } from '../ws-delete.js';
-import { checklist } from '../../shared/checklist.js';
-import { HOOKS_INFO } from '../setup-step.js';
-import { pageBands, glanceBand, needsBand, recordBand, quietLine, primaryCount, vizCount, figureCount, GLANCE_MAX_FIGURES } from '../../shared/bands.js';
-import { relay, readinessGrid, stackBar, stepsRail } from '../../shared/viz.js';
-import { marker } from '../../shared/status.js';
-import { count } from '../../shared/labels.js';
+import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/bands.js';
+import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
+import { marker, markerShape, UNSEEN_WORD } from '../../shared/status.js';
+import { count, filterChip } from '../../shared/labels.js';
 import { button, linkButton, infoTip } from '../../shared/button.js';
+import { drawerSection, drawerFacts, drawerChecks, drawerGroup, drawerPart, drawerNote } from '../../shared/drawer.js';
 import { renderFoldRows, renderFoldRow } from '../../shared/section.js';
-import { drawerSection, drawerFacts } from '../../shared/drawer.js';
+import { handoff } from '../../shared/handoff.js';
+import { icon } from '../../shared/icons.js';
+import { stepsTable, filesLine } from '../../shared/steps-table.js';
+import { wordDiff } from '../../shared/diff.js';
+import { skeletonHandoff, skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleton.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -68,15 +73,13 @@ function esc(s) {
 }
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 
-/** The tab strip's id prefix, and the tabs in order (P6-V12, round-1 D10:
- *  History and Computers fold into Now's Record band and the grid; Budget is
- *  a drawer from Starting kit). The ids are the v4.x ids, so a remembered
- *  tab still lands; a remembered retired tab falls back to Now. */
+/** The tab strip's id prefix and the tabs in order (P7-2: the names follow
+ *  the questions; the ids are the v4.x ids, so a remembered tab still lands). */
 export const TABS_ID = 'prj';
 export const TAB_ITEMS = Object.freeze([
-  { id: 'now', label: 'Now' },
+  { id: 'now', label: 'Next session' },
   { id: 'agents', label: 'Agent harnesses' },
-  { id: 'kit', label: 'Starting kit' },
+  { id: 'kit', label: 'What they read' },
 ]);
 export const SIMPLE_TABS = Object.freeze(TAB_ITEMS.map((t) => t.id));
 export const PRO_ONLY_TABS = Object.freeze([]);
@@ -86,105 +89,86 @@ export const RETIRED_TABS = Object.freeze({ history: 'now', budget: 'kit', compu
 /** The embedded flows (today's code, reused), by the model key that carries each. */
 export const EMBEDDED_FLOWS = Object.freeze([
   'briefEditorHtml', 'documentsHtml', 'knowledgeHtml', 'plannerHtml', 'meterHtml',
-  'sessionNoticesHtml', 'repoHtml', 'customHtml', 'pickerHtml', 'deleteHtml', 'budgetPickersHtml', 'kitBudgetPickerHtml',
+  'sessionNoticesHtml', 'repoHtml', 'customHtml', 'pickerHtml', 'deleteHtml', 'budgetPickersHtml',
   'receivesHtml', 'reachHtml', 'copyOutcomeHtml', 'mirrorsHtml',
 ]);
 
-/** The one header action (P6-D0 wording). Secondary while anything needs you
- *  (the needs-you fix wins the primary, P6-V8). */
+/** The one header action (P6-D0 wording). ALWAYS secondary (P7-10). */
 export const CONNECT_LABEL = 'Connect an agent harness';
 
 /** What the connect flow does, said where it starts. */
 export const CONNECT_PROMISE = 'The Curator sets it up for you where it can; otherwise it shows exactly what to paste.';
 
 /** The quiet line's door to Pro, in Simple. */
-export const MORE_IN_PRO_LINE = 'More in Pro: figures beside each picture, every check in one table, every note of every work-stream.';
+export const MORE_IN_PRO_LINE = 'More in Pro';
+
+/** The names on screen (one name per thing). */
+export const COPY_CONTINUE = 'Copy “continue” prompt';
+export const COPY_INSTRUCTIONS = 'Copy the instructions';
+export const COPY_MESSAGE = 'Copy a message for your agent harness';
+export const NEEDS_HOME_LABEL = 'Before your next session';
 
 const flow = (html, key) => (isStr(html) ? '<div class="prj-flow" data-prj-flow="' + esc(key) + '">' + html + '</div>' : '');
 const notices = (list) => (Array.isArray(list) ? list : []).map((n) => notice(n)).join('');
 const card = (inner, label, id) => '<section class="prj-card"' + (id ? ' id="' + esc(id) + '"' : '') + (label ? ' aria-label="' + esc(label) + '"' : '') + '>' + inner + '</section>';
 const btn = (label, attrs, kind, id) => button({ kind: kind || 'secondary', size: 'sm', label, attrs, id });
-/** A section's eyebrow: small caps name, an optional count, ⓘ, and an aside. */
+/** A section's head: small caps name, an optional count, ⓘ, and an aside. */
 const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-bar"><h2 class="prj-eyebrow"' + (o.id ? ' id="' + esc(o.id) + '" tabindex="-1"' : '') + '>'
-  + esc(label) + (Number.isInteger(o.count) ? ' ' + count(o.count) : '') + '</h2>' + (o.info || '')
+  + esc(label) + (Number.isInteger(o.count) ? ' ' + count(o.count, o.need ? { need: true } : undefined) : '') + '</h2>' + (o.info || '')
   + (o.aside ? '<span class="prj-eyebrow-aside">' + o.aside + '</span>' : '') + '</div>';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // THE PAGE
 // ═══════════════════════════════════════════════════════════════════════════
 
+/** The header's needs marker: "◆ 2 need a step" (a count, said in words). */
+export function needsLine(n) {
+  if (!Number.isInteger(n) || n <= 0) return '';
+  return '<span class="prj-needs-line" data-state="needs-you">' + markerShape('needs-you', 12)
+    + '<span>' + esc(fmtCount(n) + (n === 1 ? ' needs a step' : ' need a step')) + '</span></span>';
+}
+
 /**
  * The whole main column for one project.
- *   m = { pro, tab, title, sentence, menuHtml, glanceHtml, needs: [items],
- *         panelHtml, record: {label, meta, count, bodyHtml, open}|null,
- *         quietPath, counts: {harnesses, harnessNeeds} }
- * A needs item: { id, reason, detail?, icon?, fix: {label, attrs} }.
+ *   m = { pro, tab, title, sentence, needs (count on Next session), menuHtml,
+ *         counts: {harnesses}, panelHtml, quietPath, checking }
  */
 export function renderProjectsPage(m) {
   const pro = !!m.pro;
   const c = m.counts || {};
-  // m2 (audit 2026-12-01): ONE BAND THAT CANNOT BE DRAWN NEVER TAKES THE
-  // PAGE. A band that breaks its part's contract is drawn as a neutral line
-  // in its place (its facts are still said: a needs-you item's reason and
-  // detail as a notice, never dropped); the rest of the page stands.
-  const broken = [];
-  let needs = Array.isArray(m.needs) ? m.needs : [];
-  let needsBandHtml = '';
-  try { needsBandHtml = needsHtml(needs); } catch (e) {
-    broken.push(notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: needs.map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') }));
-    needs = [];
-  }
-  let glanceHtml = String(m.glanceHtml || '');
-  if (glanceHtml && (vizCount(glanceHtml) !== 1 || figureCount(glanceHtml) > GLANCE_MAX_FIGURES)) glanceHtml = '';
-  if (m.glanceError || (!glanceHtml && m.glanceHtml)) {
-    broken.push(notice({ tone: 'info', title: 'Could not draw this tab’s picture.', line: 'The rows below say the same facts.' }));
-  }
-  const items = TAB_ITEMS.map((t) => (t.id !== 'agents' ? t : {
-    ...t,
-    count: Number.isInteger(c.harnesses) && c.harnesses > 0 ? c.harnesses : undefined,
-    countHtml: Number.isInteger(c.harnessNeeds) && c.harnessNeeds > 0 ? count(c.harnessNeeds, { need: true }) : undefined,
-  }));
+  const needs = Number.isInteger(m.needs) ? m.needs : 0;
+  const items = TAB_ITEMS.map((t) => {
+    if (t.id === 'now') return needs > 0 ? { ...t, countHtml: count(needs, { need: true }) } : t;
+    if (t.id === 'agents') return { ...t, count: Number.isInteger(c.harnesses) && c.harnesses > 0 ? c.harnesses : undefined };
+    return t;
+  });
   const strip = tabs({ id: TABS_ID, label: 'Project', items, active: m.tab, pro });
-  // While anything needs you, an embedded flow's primary steps down; with
-  // nothing needing you, the FIRST open flow's primary is the page's one and
-  // the header's Connect steps down (one primary per view).
-  const panel0 = String(m.panelHtml || '');
-  const rec0 = m.record ? String(m.record.bodyHtml || '') : '';
-  const flowPrimary = primaryCount(panel0) + primaryCount(rec0) > 0;
-  const panelHtml = broken.join('') + (needs.length ? stepDownPrimaries(panel0) : stepDownPrimaries(panel0, 1));
-  const recordHtml = needs.length || primaryCount(panel0) > 0 ? stepDownPrimaries(rec0) : stepDownPrimaries(rec0, 1);
   const proHint = pro ? '' : '<span>' + esc(MORE_IN_PRO_LINE) + '</span> '
     + linkButton({ label: 'Turn on Pro', attrs: { 'data-prj-act': 'pro-on' } });
-  return '<div class="prj-page" data-prj-mode="' + (pro ? 'pro' : 'simple') + '">' + pageBands({
+  // The header's state line: the one sentence, a "checking…" marker while
+  // the check is out (P7-12: cached first, then revalidated quietly), and
+  // the needs count as a ◆ marker (P7-3: state everywhere, the fixes once).
+  const mark = (m.checking ? '<span class="prj-checking">' + marker('working', { word: 'Checking…' }) + '</span>' : '') + needsLine(needs);
+  return '<div class="prj-page" data-prj-mode="' + (pro ? 'pro' : 'simple') + '">' + tabbedPage({
     brain: 'agents',
     place: 'Projects',
     title: String(m.title || 'Project'),
     info: infoTip({ id: 'prj-page-info', key: 'context.page' }),
-    sentence: m.sentence || '',
-    actions: button({ kind: needs.length || flowPrimary ? 'secondary' : 'primary', label: CONNECT_LABEL, icon: 'plus', id: 'prj-connect', attrs: { 'data-prj-act': 'connect' } }),
+    sentence: m.sentence || (m.checking ? 'Checking this ' + (m.machineWord || 'computer') + '…' : ''),
+    statusMark: mark,
+    actions: button({ kind: 'secondary', label: CONNECT_LABEL, icon: 'plus', id: 'prj-connect', attrs: { 'data-prj-act': 'connect' } }),
     more: m.menuHtml || '',
-    glance: glanceHtml,
-    needs: needsBandHtml,
     tabs: strip,
-    content: '<div class="prj-panel"' + tabPanelAttrs(TABS_ID, m.tab) + ' data-prj-panel="' + esc(m.tab) + '">' + panelHtml + '</div>',
-    record: m.record ? recordBand({ key: 'prj-record', label: m.record.label, meta: m.record.meta, count: m.record.count,
-      bodyHtml: recordHtml, userOpened: m.record.open === true }) : '',
+    content: '<div class="prj-panel"' + tabPanelAttrs(TABS_ID, m.tab) + ' data-prj-panel="' + esc(m.tab) + '">' + String(m.panelHtml || '') + '</div>',
     quiet: m.quietPath ? quietLine({ path: m.quietPath, kind: 'markdown', proHint }) : '',
   }) + '</div>';
 }
 
 /**
- * THE NEEDS-YOU FIX WINS THE PRIMARY (kit v2, P6-V8) — also over an EMBEDDED
- * FLOW. Today's editors reused on the page (the brief editor's Save, the
- * documents' add doors, a confirm…) carry their own `btn-primary`; while a
- * needs-you item is on the page, each steps down to secondary, so the band's
- * first fix stays the page's ONE primary (shared/bands.js pageBands refuses
- * the page otherwise — found by e2e-projects: Edit on the Brief row threw and
- * the editor never opened while anything needed you). Only the face changes;
- * ids, data attributes and handlers are untouched. With NOTHING needing you,
- * an open flow's primary (Save brief) is the page's one primary and the
- * header's Connect steps down — the same crash otherwise (two primaries).
- * `keep` leaves the first N primaries as they are.
+ * THE VIEW'S ONE PRIMARY (P7-10): an embedded flow's own `btn-primary`
+ * (today's editors carry one) steps down to secondary when the view's
+ * primary is elsewhere. `keep` leaves the first N primaries as they are.
+ * Only the face changes; ids, data attributes and handlers are untouched.
  */
 export function stepDownPrimaries(html, keep = 0) {
   let left = Number.isInteger(keep) && keep > 0 ? keep : 0;
@@ -198,136 +182,100 @@ export function stepDownPrimaries(html, keep = 0) {
     .replace(/(\bclass\s*=\s*')([^']*)'/g, swap("'"));
 }
 
-/** The needs-you band: the FIRST fix is the page's one primary. Each fix
- *  carries a STABLE id (F5): a drawer it opens hands focus back to it, on
- *  whichever tab it was pressed. */
+/** A needs-you item's fix carries a STABLE id: a drawer it opens hands focus back to it. */
 export function needsFixId(item, i) {
   const k = String((item && item.id) || i).replace(/[^A-Za-z0-9_-]+/g, '-');
   return 'prj-need-' + k;
 }
+
+/** "Before your next session" (P7-3): one row per problem, its reason, ONE
+ *  fix (the FIRST is the view's primary) and a › to its drawer. */
 export function needsHtml(items) {
   const list = Array.isArray(items) ? items : [];
-  return needsBand({ items: list.map((it, i) => ({
+  return needsHome({ label: NEEDS_HOME_LABEL, items: list.map((it, i) => ({
+    key: it.id,
     reason: it.reason,
     detail: it.detail,
     icon: it.icon || 'choice',
-    fix: button({ kind: i === 0 ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs, id: needsFixId(it, i) }),
+    fix: button({ kind: i === 0 ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs, id: needsFixId(it, i), icon: /^Copy\b/.test(it.fix.label) ? 'copy' : undefined }),
+    opens: it.opens || undefined,
   })) });
 }
 
-/** A panel that has not got its data yet. */
-export function loadingPanel(words) {
-  return '<p class="prj-wait" aria-busy="true">' + esc(words || 'Reading…') + '</p>';
+/** A panel that has not got its data yet: a skeleton in its final shape (P7-12). */
+export function loadingPanel(words, shape) {
+  if (shape === 'agents') return skeletonBlock(skeletonTable(5, 3), words || 'Checking this computer…');
+  if (shape === 'kit') return skeletonBlock('<div class="prj-card prj-bar-card">' + skeletonRows(1) + '</div>' + skeletonRows(4), words || 'Measuring what an agent reads…');
+  return skeletonBlock(eyebrow('The latest note') + skeletonHandoff({ picks: 3 }) + eyebrow('Other work-streams') + skeletonRows(1), words || 'Reading this project…');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// THE GLANCE — one visual per tab
+// NEXT SESSION
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** The relay's drawn width for a viewport (F2): the full width on a desktop,
- *  a narrower one on a phone; wider than its cell, it opens at its newest end. */
+/** The relay's drawn width for a viewport: the full width on a desktop, a
+ *  narrower one on a phone; wider than its cell, it opens at its newest end. */
 export function relayWidthFor(viewport) {
-  return Number.isFinite(viewport) && viewport <= 700 ? 480 : 660;
-}
-/** Now's glance: the relay + who resumes from it (P6-V11). `whoEmpty` says
- *  why the list is empty (m9: never "Checking…" after the check failed). */
-export function relayGlance(m) {
-  const r = m.relay;
-  const word = m.machineWord || 'computer';
-  // m10: a relay read only in part says so where it can be SEEN, not only in
-  // the hidden text alternative.
-  const floor = r.partial === true ? '<p class="prj-sub prj-relay-floor">At least: only the newest saves were read — there may be more.</p>' : '';
-  return glanceBand({
-    eyebrow: { label: r.label, info: infoTip({ id: 'prj-relay-info', key: 'context.overview' }) },
-    visual: relay({ label: 'Handoffs across computers', width: Number.isFinite(m.width) ? m.width : 660, lanes: r.lanes, saves: r.saves, now: r.now, from: r.from, ticks: r.ticks, next: r.next, partial: r.partial }) + floor,
-    aside: { label: 'Who resumes from it · this ' + word, items: m.who || [], empty: isStr(m.whoEmpty) ? m.whoEmpty : 'Checking this ' + word + '…' },
-    figures: m.pro ? (m.figures || []) : [],
-  });
+  return Number.isFinite(viewport) && viewport <= 700 ? 480 : 820;
 }
 
-/** Before the first save: the steps rail (the connect checklist as a picture). */
-export function stepsGlance(m) {
-  return glanceBand({
-    eyebrow: { label: 'Three steps, then your agent harness remembers' },
-    // The project already exists (the checklist's ✓ "pre" item): the rail
-    // draws the three steps that remain, as the eyebrow says.
-    visual: stepsRail({ label: 'Connect an agent harness', steps: (m.steps || []).filter((s) => !s.pre).map((s) => ({ label: s.title, state: s.done ? 'done' : 'todo' })) }),
-    aside: m.who && m.who.length ? { label: 'Who resumes from it · this ' + (m.machineWord || 'computer'), items: m.who } : undefined,
-    figures: m.pro ? (m.figures || []) : [],
-  });
-}
+/** The legend under the relay (P7-6 / gate #5): one line, plain. */
+export const RELAY_LEGEND = 'Each dot is one save, by the agent harness it names · the ringed dot is the latest note · the dashed one is your next session';
 
-/** Agent harnesses' glance: the readiness grid (P6-V12). */
-export function gridGlance(m) {
-  return glanceBand({
-    eyebrow: { label: m.grid.label, info: infoTip({ id: 'prj-grid-info', key: 'context.setup' }) },
-    visual: readinessGrid({ label: m.grid.label, computers: m.grid.computers, harnesses: m.grid.harnesses, cells: m.grid.cells }),
-    figures: m.pro ? (m.figures || []) : [],
-  });
+/** The week's saves, drawn as dots on straight lanes (P7-6; Pro's Next
+ *  session and the History drawer, both modes). */
+export function relayFigure(r, width) {
+  return relay({ label: r.label, width: Number.isFinite(width) ? width : 820, lanes: r.lanes, saves: r.saves, now: r.now, from: r.from,
+    ticks: r.ticks, next: r.next, partial: r.partial, chainLine: false })
+    + '<p class="prj-sub prj-relay-legend">' + esc(RELAY_LEGEND) + '</p>'
+    + (r.partial === true ? '<p class="prj-sub prj-relay-floor">At least: only the newest saves were read — there may be more.</p>' : '');
 }
-
-/** Starting kit's glance: what every agent harness gets at the start, against the window. */
-export function kitGlance(m) {
-  return glanceBand({
-    eyebrow: { label: 'What every agent harness gets at the start', info: infoTip({ id: 'prj-kit-info', key: 'projects.budget' }) },
-    visual: stackBar({ label: m.stack.label, parts: m.stack.parts, total: m.stack.total, unit: 'tokens', showText: true }),
-    figures: m.pro ? (m.figures || []) : [],
-  });
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// NOW
-// ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * m = { notices, error, hasSave, steps: [connect checklist], note: {title,
- *       by, leadHtml, mainHtml, sideHtml, more: [{heading, html}], size,
- *       deleteScope, targetId, waitHtml}, others: [{scope, machine, title, meta,
- *       targetId}], deleteHtml, moreOpen }
+ * m = { error, notices, hasSave, rail: {steps, actions, note}, needs: [items],
+ *       note: {by, mono, title, line, counts, size, targetId}|null, noteWait,
+ *       picks, picksLabel, primary: 'continue'|'fix'|'step', relay, relayAside,
+ *       relayWidth, others: [rows], history: {line, bars}|null, deleteHtml, pro }
  */
 export function nowPanel(m) {
   const out = [];
   if (m.error) out.push(notice({ tone: 'error', title: 'Could not read this project’s notes.', line: m.error }));
   out.push(notices(m.notices));
   if (!m.hasSave) {
-    out.push(eyebrow('Three steps, then your agent harness remembers', { id: 'prj-check-h' }));
-    out.push(card('<div class="prj-list">' + (m.steps || []).map((s) => row({
-      id: 'step:' + s.key,
-      icon: s.key === 'tell' ? 'markdown' : s.key === 'save' ? 'handoff' : s.key === 'create' ? 'project' : 'harness',
-      title: s.title,
-      meta: s.line || (s.done ? 'Done' : ''),
-      status: marker(s.done ? 'ready' : 'off', { word: s.done ? 'Done' : 'Not yet' }),
-      action: s.action ? { label: s.action.label, attrs: s.action.attrs } : undefined,
-      wrap: true,
-    })).join('') + '</div>', 'Three steps'));
+    // Before the first save (j, j2): three steps, then the slot of the note.
+    const r = m.rail || { steps: [], actions: [] };
+    out.push(eyebrow('Three steps, then your agent harness remembers', { id: 'prj-check-h', info: infoTip({ id: 'prj-steps-info', key: 'context.setup' }) }));
+    const acts = (r.actions || []).map((a, i) => btn(a.label, a.attrs, i === 0 ? 'primary' : 'secondary', a.id)).join('');
+    out.push(card('<div class="prj-rail">' + stepsRail({ label: 'Three steps, then your agent harness remembers', steps: r.steps.length ? r.steps : [{ label: 'Connect an agent harness', state: 'todo' }] }) + '</div>'
+      + (acts || r.note ? '<div class="prj-rail-foot">' + acts + (r.note ? '<span class="prj-sub">' + esc(r.note) + '</span>' : '') + '</div>' : ''), 'Three steps'));
+    out.push(eyebrow('The latest note'));
+    out.push('<div class="prj-card prj-card-dashed">' + row({ id: 'note:none', icon: 'handoff', title: 'No note yet', meta: 'It appears here after the first save', status: marker('off', { word: 'Not yet' }) }) + '</div>');
     return '<div class="prj-stack" data-prj-section="now">' + out.join('') + '</div>';
   }
-  const n = m.note;
-  if (n) {
-    out.push(eyebrow('The latest note', {
-      id: 'prj-now-h',
-      info: infoTip({ id: 'prj-latest-info', key: 'context.memory' }),
-      aside: '<span class="prj-by">' + esc(n.by || '') + '</span>'
-        + btn('Copy “continue” prompt', { 'data-prj-act': 'copy-continue' }, 'secondary', 'prj-copy-continue')
-        + btn('Open', { 'data-prj-act': 'open-note', 'aria-label': 'Open the latest note' }, 'secondary', n.targetId),
+  const needs = Array.isArray(m.needs) ? m.needs : [];
+  // m2 (audit 2026-12-01), kept: a needs-you list that cannot be drawn never
+  // takes the tab — its words are said in a neutral line in its place.
+  if (needs.length) {
+    try { out.push(needsHtml(needs)); } catch (e) {
+      out.push(notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: needs.map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') }));
+    }
+  }
+  out.push(eyebrow('The latest note', { id: 'prj-now-h', info: infoTip({ id: 'prj-latest-info', key: 'context.memory' }) }));
+  const cont = button({ kind: m.primary === 'continue' ? 'primary' : 'secondary', size: 'sm', label: COPY_CONTINUE, icon: 'copy', id: 'prj-copy-continue', attrs: { 'data-prj-act': 'copy-continue' } });
+  if (m.note) {
+    out.push(handoff({
+      note: { by: m.note.by, mono: m.note.mono, title: m.note.title, line: m.note.line, counts: m.note.counts, size: m.pro ? m.note.size : '', openId: 'note:latest', targetId: m.note.targetId },
+      picks: m.picks || [],
+      picksLabel: m.picksLabel,
+      foot: cont,
     }));
-    const more = Array.isArray(n.more) ? n.more : [];
-    const body = n.waitHtml ? '<div class="prj-latest-wait">' + n.waitHtml + '</div>'
-      : '<div class="prj-latest-cols' + (n.sideHtml ? '' : ' is-one') + '">'
-        + '<div class="prj-latest-col">' + (n.leadHtml || '') + (n.mainHtml || '') + '</div>'
-        + (n.sideHtml ? '<div class="prj-latest-col">' + n.sideHtml + '</div>' : '') + '</div>';
-    const foot = '<footer class="prj-latest-foot">'
-      + (more.length ? renderFoldRows(renderFoldRow({ key: 'prj-latest-more', open: m.moreOpen === true,
-        label: fmtCount(more.length) + ' more part' + (more.length === 1 ? '' : 's') + ': ' + more.map((x) => x.heading).join(' · '),
-        bodyHtml: more.map((x) => '<section class="prj-latest-part"><h4 class="prj-latest-h">' + esc(x.heading) + '</h4>' + x.html + '</section>').join('') })) : '')
-      + '<p class="prj-latest-facts">' + esc(n.size || '')
-      + (n.deleteScope ? ' ' + button({ kind: 'destructive', size: 'sm', label: wsDeleteLabel(n.deleteScope).replace(/…$/, ''), asks: true, attrs: { 'data-ws-delete': n.deleteScope } }) : '')
-      + '</p></footer>';
-    out.push(card('<article class="prj-latest">' + (n.title ? '<h3 class="prj-latest-title">' + esc(n.title) + '</h3>' : '') + body + '</article>' + foot, 'The latest note'));
-    // e2e M7 (v4.3.0): the confirm card sits AT the press, under the note.
-    out.push(flow(m.deleteHtml, 'deleteHtml'));
-  } else {
-    out.push(flow(m.deleteHtml, 'deleteHtml'));
+  } else if (m.noteWait) {
+    out.push(skeletonBlock(skeletonHandoff({ picks: (m.picks || []).length || 2 }), m.noteWait));
+  }
+  out.push(flow(m.deleteHtml, 'deleteHtml'));
+  if (m.pro && m.relay) {
+    out.push(eyebrow(m.relay.label.replace(/^The relay · /, 'Saves · '), { info: infoTip({ id: 'prj-relay-info', key: 'context.overview' }), aside: esc(m.relayAside || '') }));
+    out.push(card('<div class="prj-relay">' + relayFigure(m.relay, m.relayWidth) + '</div>', 'The week’s saves'));
   }
   const others = Array.isArray(m.others) ? m.others : [];
   if (others.length) {
@@ -337,24 +285,49 @@ export function nowPanel(m) {
       icon: 'handoff', title: e.title, meta: e.meta, opens: true, targetId: e.targetId,
     })).join('') + '</div>', 'Other work-streams'));
   }
+  if (m.history) {
+    out.push(card('<div class="prj-list prj-history">' + row({ id: 'history', icon: 'clock', title: 'History', meta: m.history.line, opens: true, targetId: 'prj-history-open',
+      status: m.pro && m.history.bars ? m.history.bars : '' }) + '</div>', 'History'));
+  }
   return '<div class="prj-stack" data-prj-section="now">' + out.join('') + '</div>';
 }
 
-/** Now's Record band body: this work-stream's journal, and in Pro every
- *  note of every work-stream (v4.x's History tab, folded in). */
-export function recordBody(m) {
+/** The week's saves per day, for Pro's History row (gate #11: labelled). */
+export function historyBars(days) {
+  if (!Array.isArray(days) || !days.length) return '';
+  return '<span class="prj-daybars"><span class="prj-sub">saves per day</span>'
+    + activityBars({ label: 'Saves per day, last 7 days', buckets: days.map((d) => ({ label: d.label, n: d.n })), unit: 'saves', width: 120, height: 22, lowerBound: days.lowerBound === true }) + '</span>';
+}
+
+/** The note drawer's body (P7-1, mockup c): the note in parts, then where its
+ *  earlier notes are. Parts are TRUSTED markdown (shared/markdown.js). */
+export function noteDrawerBody(m) {
+  const parts = (m.parts || []).map((p) => drawerPart({ label: p.heading, count: p.count, html: p.html })).join('');
+  return (m.waitHtml || parts || '<p class="prj-sub">This note is empty.</p>')
+    + (m.earlier ? drawerNote(m.earlier, linkButton({ label: 'History', attrs: { 'data-prj-act': 'history-open' } })) : '')
+    + flow(m.deleteHtml, 'deleteHtml');
+}
+
+/** The History drawer's body (P7-6): the relay on straight lanes, then this
+ *  work-stream's journal, then (Pro) every note of every work-stream. */
+export function historyDrawerBody(m) {
   const out = [];
+  out.push(drawerSection({ label: m.relayLabel || 'Saves', body: m.relay ? relayFigure(m.relay, m.relayWidth || 460) : '<p class="prj-sub">' + esc(m.relayWords || 'Reading the saves…') + '</p>' }));
+  out.push(drawerSection({ label: 'This work-stream’s journal', body: recordBody(m) }));
+  if (m.pro && m.history) out.push(drawerSection({ label: 'Every note', body: historyPanel(m.history) }));
+  return out.join('');
+}
+
+/** This work-stream's journal (the History drawer). */
+export function recordBody(m) {
   if (m.journal && Array.isArray(m.journal.rows) && m.journal.rows.length) {
-    out.push(table({ id: 'prj-journal', caption: 'This work-stream’s journal', columns: [
+    return table({ id: 'prj-journal', caption: 'This work-stream’s journal', columns: [
       { id: 'when', label: 'When' }, { id: 'harness', label: 'Agent harness' }, { id: 'model', label: 'Model', pro: true },
       { id: 'headline', label: 'Headline' }, { id: 'notes', label: 'Notes' }],
     pro: !!m.pro,
-    rows: m.journal.rows }) + (m.journal.moreHtml || ''));
-  } else {
-    out.push('<p class="prj-sub">' + esc(m.journalWords || 'No journal line was read for this work-stream yet.') + '</p>');
+    rows: m.journal.rows }) + (m.journal.moreHtml || '');
   }
-  if (m.pro && m.history) out.push(historyPanel(m.history));
-  return '<div class="prj-stack">' + out.join('') + '</div>';
+  return '<p class="prj-sub">' + esc(m.journalWords || 'No journal line was read for this work-stream yet.') + '</p>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -362,43 +335,49 @@ export function recordBody(m) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * m = { pro, state: 'loading'|'error'|'ok', error, recheckError, rows,
- *       instructions (row), view: 'rows'|'table', matrix: {rows, sortBy},
- *       notices, travel, checkedWords, unsynced, pickerHtml, customHtml, repoHtml }
+ * m = { pro, state: 'loading'|'error'|'ok', error, recheckError, machineWord,
+ *       table: {columns, rows, computers}, files: [chips], filesNeed,
+ *       skills: [rows] (Pro), notices, travel, checkedWords, checking,
+ *       unsynced, pickerHtml, customHtml, repoHtml }
  */
 export function agentsPanel(m) {
   const out = [];
-  const tools = '<span class="prj-toolbar">'
-    + (m.checkedWords ? '<span class="prj-sub">' + esc(m.checkedWords) + '</span>' : '')
-    + btn(m.state === 'loading' ? 'Checking…' : CHECK_AGAIN, { 'data-setup-act': 'check' })
-    + (m.pro ? segmented({ id: 'prj-agents-view', label: 'Show as', items: [{ id: 'rows', label: 'Rows' }, { id: 'table', label: 'Table' }], active: m.view === 'table' ? 'table' : 'rows' }) : '')
-    + (m.pro ? flow(m.pickerHtml, 'pickerHtml') : '')
-    + '</span>';
-  out.push(eyebrow('Agent harnesses on this project', {
-    count: Array.isArray(m.rows) ? m.rows.length : undefined,
-    info: infoTip({ id: 'prj-harness-info', key: 'projects.harness' }),
-    aside: tools,
-  }));
+  const word = m.machineWord || 'computer';
+  const tools = (m.checkedWords ? '<span class="prj-sub">' + esc(m.checkedWords) + '</span>' : '')
+    + btn(m.checking ? 'Checking…' : CHECK_AGAIN, { 'data-setup-act': 'check' }, 'secondary', 'prj-check-again');
+  out.push(eyebrow('On this ' + word, { info: infoTip({ id: 'prj-harness-info', key: 'projects.harness' }), aside: tools }));
   out.push(flow(m.customHtml, 'customHtml'));
   if (m.recheckError) out.push(notice({ tone: 'info', title: 'The last check did not finish.', line: m.recheckError + ' What is shown is the reading before it.' }));
-  if (m.state === 'loading' && !(m.rows && m.rows.length)) {
-    out.push(card('<div class="prj-list">' + row({ id: 'checking', icon: 'computer', title: 'Checking this computer…', status: marker('working', { word: 'Checking…' }) }) + '</div>'));
-  } else if (m.state === 'error' && !(m.rows && m.rows.length)) {
-    out.push(notice({ tone: 'error', title: 'Could not check this computer.', line: m.error || '' }));
-  } else if (!m.rows || !m.rows.length) {
+  const rows = m.table && Array.isArray(m.table.rows) ? m.table.rows : [];
+  if (m.state === 'loading' && !rows.length) {
+    out.push(skeletonBlock(skeletonTable(5, 3), 'Checking this ' + word + '…'));
+  } else if (m.state === 'error' && !rows.length) {
+    out.push(notice({ tone: 'error', title: 'Could not check this ' + word + '.', line: m.error || '' }));
+  } else if (!rows.length) {
     out.push(card('<div class="prj-empty"><p>No agent harness on this project yet. An agent harness is the app an AI agent runs in — Claude Code, Codex, Cursor, Antigravity.</p></div>', 'Agent harnesses'));
-  } else if (m.pro && m.view === 'table' && m.matrix) {
-    out.push(matrixTable(m.matrix));
-    out.push('<p class="prj-sub">' + esc('Reason is why an agent harness does not resume on that computer. On another computer The Curator can’t read the files: a cell says what a save there proves, otherwise unknown. ' + HOOKS_INFO) + '</p>');
-    // m4 (audit 2026-12-01): the instructions row, with Copy the
-    // instructions, is on this tab in both modes and both views (v4.9.0
-    // decision 5) — the table is about the harnesses, not a reason to drop it.
-    if (m.instructions) out.push(card('<div class="prj-list">' + instructionsRowHtml(m.instructions) + '</div>', 'This project’s instructions'));
   } else {
-    out.push(card('<div class="prj-list">' + m.rows.map((r) => row({
-      id: r.id, icon: 'harness', title: r.title, meta: r.meta, status: marker(r.kind, { word: r.word }),
-      action: r.action || undefined, opens: true, targetId: r.targetId, wrap: true,
-    })).join('') + (m.instructions ? instructionsRowHtml(m.instructions) : '') + '</div>', 'Agent harnesses'));
+    out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ', and the four things it needs',
+      lead: { label: 'Agent harness' }, end: { label: 'Next session' }, columns: m.table.columns, rows }));
+  }
+  if (m.pro) out.push(flow(m.pickerHtml, 'pickerHtml'));
+  // This project's instructions: the file chips, Copy the instructions (the
+  // view's primary when a file needs you), › the instructions drawer.
+  if (Array.isArray(m.files) && m.files.length) {
+    out.push(eyebrow('This project’s instructions', { info: infoTip({ id: 'prj-instr-info', key: 'context.setup' }), aside: '<span class="prj-sub">carried by the project’s git</span>' }));
+    out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files: m.files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
+      action: button({ kind: m.filesNeed ? 'primary' : 'secondary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', id: 'prj-copy-instructions', attrs: { 'data-setup-act': 'copy-block' } }) }));
+  }
+  // Another computer: a ROW in Simple (P7-7); in Pro it is a column of the table.
+  const comps = m.table && Array.isArray(m.table.computers) ? m.table.computers : [];
+  if (comps.length && !m.pro) {
+    out.push(eyebrow('Other computers', { info: infoTip({ id: 'prj-computers-info', key: 'context.setup' }) }));
+    out.push(card('<div class="prj-list">' + comps.map((c, i) => row({ id: 'comp:' + (c.index === undefined ? i : c.index), icon: 'computer', title: c.name, meta: c.line,
+      status: marker('unknown', { word: UNSEEN_WORD }), opens: true })).join('') + '</div>', 'Other computers'));
+  }
+  if (m.pro && Array.isArray(m.skills) && m.skills.length) {
+    out.push(eyebrow('Skills on this ' + word, { count: m.skills.length, info: infoTip({ id: 'prj-skills-info', key: 'projects.harness' }), aside: '<span class="prj-sub">one folder can serve several agent harnesses</span>' }));
+    out.push(card('<div class="prj-list">' + m.skills.map((s) => row({ id: 'skills:' + s.id, icon: 'markdown', title: s.folder, meta: s.meta,
+      status: marker(s.kind, s.word ? { word: s.word } : undefined), opens: true })).join('') + '</div>', 'Skills on this ' + word));
   }
   out.push(notices(m.notices));
   if (m.unsynced) {
@@ -411,133 +390,156 @@ export function agentsPanel(m) {
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';
 }
 
-/** The project's instructions as one row (both modes, both views). */
-function instructionsRowHtml(ins) {
-  return row({ id: 'instructions', icon: 'markdown', title: ins.title, meta: ins.meta,
-    action: ins.action, opens: true, targetId: ins.targetId, wrap: true });
-}
-
-/** A check cell: the word itself ("yes", "needs a fix", "unknown"…), never colour alone. */
-function checkCell(word) {
-  return { text: String(word || 'unknown'), sort: String(word || '') };
-}
-// m5 (audit 2026-12-01): one state, one word — the rows, the grid and this
-// table all say "Resumes" for a harness ready on this computer.
-const KIND_TEXT = { ready: 'Resumes', 'needs-you': 'Needs you', off: 'Not connected', working: 'Checking…', unknown: 'Unknown', error: 'Failed' };
-
-/** Pro's Table view: one row per agent harness per computer; a computer on every row. */
-export function matrixTable(mx) {
-  const rows = (mx.rows || []).map((r) => ({
-    id: r.id,
-    targetId: r.here ? 'mem-setup-tool-' + r.tool : undefined,
-    cells: {
-      harness: r.harness,
-      computer: r.computer,
-      status: { html: marker(r.kind in KIND_TEXT ? r.kind : 'unknown', r.kind === 'ready' ? { word: KIND_TEXT.ready } : undefined), sort: r.kind },
-      // This computer's reason is a never-hide item (the row and the drawer
-      // say the same sentence); another computer's "can't read" is Pro's instrument.
-      reason: r.here && r.reason && r.reason !== '—' ? { html: '<span data-never-pro>' + esc(r.reason) + '</span>', sort: r.reason } : (r.reason || '—'),
-      connected: r.here && r.connectable
-        ? { html: esc(r.connected || 'unknown') + ' ' + btn('Set it up for me…', { 'data-prj-act': 'connect-tool', 'data-tool': r.tool }), sort: String(r.connected || '') }
-        : checkCell(r.connected),
-      skills: checkCell(r.skills),
-      instructions: checkCell(r.instructions),
-      last: { text: r.lastSave ? fmtAge(r.lastSave) : (Number.isInteger(r.saves7) && r.saves7 > 0 ? 'no note kept' : 'not yet'), sort: r.lastSave ? -Date.parse(r.lastSave) : null },
-      hooks: checkCell(r.hooks),
-      saves: r.saves7 === null || r.saves7 === undefined ? { text: '—', sort: null } : r.saves7,
-    },
-  }));
-  return table({
-    id: 'prj-agents',
-    compact: true,
-    caption: 'Every check, per agent harness and computer',
-    opens: true,
-    sortBy: mx.sortBy || null,
-    columns: [
-      { id: 'harness', label: 'Agent harness', sort: true },
-      { id: 'computer', label: 'Computer', sort: true },
-      { id: 'status', label: 'Status', sort: true },
-      { id: 'reason', label: 'Reason', wide: true },
-      { id: 'connected', label: 'Connection', sub: 'this computer only' },
-      { id: 'skills', label: 'Skills', sub: 'this computer only' },
-      { id: 'instructions', label: 'Instructions', sub: 'project’s git' },
-      { id: 'last', label: 'Saved from it', sub: 'the note: Sync now', sort: true },
-      { id: 'hooks', label: 'Hooks', sub: 'optional' },
-      { id: 'saves', label: 'Saves 7 d', numeric: true, sort: true },
-    ],
-    rows,
-  });
-}
-
 /**
- * ONE AGENT HARNESS'S DRAWER BODY (P6-V12): the v4.9.0 checklist — three
- * things and one save, on THIS computer — then "Open this project in
- * ‹harness›", what a save from another computer proves, and (Pro) the facts.
- *   m = { card (model.js agentChecklist), kindWord, word, openIn: {tool, label},
- *         others: [{name, line}], facts: [{k, v}]|null }
+ * ONE AGENT HARNESS'S DRAWER BODY (P7-13, mockup e1): the four checks — as
+ * STATUS (separate marks, no line) when nothing is left, as the connected
+ * steps RAIL when a step is (P7-15) — then one group per thing with its route
+ * label and one action per line; the instruction difference folded under
+ * "Your edits" / "What changed" (open in Pro); what other computers' saves
+ * prove; Pro's facts and every step in full.
+ *   m = { ready, checks: [{kind, label, unseen?}], rail: [{label, state}],
+ *         groups: [drawerGroup opts], others: [{name, line}], facts, word,
+ *         openIn: {tool, label} }
  */
 export function harnessDrawerBody(m) {
-  const c = m.card;
   const out = [];
-  const base = { id: c.cardId, title: 'Three things and one save · this ' + (m.word || 'computer'), status: marker(c.kind, m.kindWord ? { word: m.kindWord } : undefined), reason: c.reason };
-  out.push(c.ready && c.ticks ? checklist({ ...base, ticks: c.ticks, action: c.foldAction }) : checklist({ ...base, items: c.items }));
-  out.push('<div class="prj-drawer-links">' + linkButton({ label: 'Open this project in ' + m.openIn.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': m.openIn.tool } }) + '</div>');
+  if (m.ready) out.push(drawerChecks(m.checks || []));
+  else if (Array.isArray(m.rail) && m.rail.length) out.push(stepsRail({ label: 'What is left', steps: m.rail }));
+  for (const g of m.groups || []) {
+    out.push(drawerGroup({ ...g, rows: (g.rows || []).map((r) => (r.diff
+      ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey) } : r)) }));
+  }
+  if (m.openIn) out.push('<div class="prj-drawer-links">' + linkButton({ label: 'Open this project in ' + m.openIn.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': m.openIn.tool } }) + '</div>');
   out.push(drawerSection({ label: 'On your other computers', body: (m.others && m.others.length
     ? '<ul class="prj-drawer-list">' + m.others.map((o) => '<li><strong>' + esc(o.name) + '</strong> — ' + esc(o.line) + '</li>').join('') + '</ul>'
     : '<p class="prj-sub">' + esc('No save from another computer yet. On each one it needs the same three things and one save.') + '</p>')
-    + '<p class="prj-sub">' + esc('The Curator reads set-up on this computer only; about another computer it knows what a save from there proves.') + '</p>' }));
+    + drawerNote('Set-up on another computer can’t be seen from here; a save from there is what proves it was connected and knew this project.') }));
   if (m.facts && m.facts.length) out.push(drawerSection({ label: 'Facts', body: drawerFacts(m.facts) }));
   return out.join('');
 }
 
-/** The project's instructions card — the instructions drawer's body (both modes). */
-export function instructionsCardHtml(ic) {
-  return drawerSection({ label: ic.title, eyebrow: false, id: 'prj-agents-instructions-card', body: '<p class="prj-sub">' + esc(ic.line) + '</p>'
-    + (ic.rows && ic.rows.length ? '<div class="prj-list prj-card">' + ic.rows.map((r) => row({
-      id: r.id, icon: 'markdown', title: r.name, meta: r.meta, status: marker(r.kind in KIND_TEXT ? r.kind : 'unknown'), opens: true,
-    })).join('') + '</div>' : '')
-    + '<div class="prj-actions">' + (ic.actions || []).map((a) => btn(a.label, a.attrs)).join('') + '</div>' });
+/** A fold under a drawer line: "Your edits" / "What changed" with the
+ *  colourless difference (P7-8; closed in Simple, open in Pro). */
+export function diffFold(label, diff, open, key) {
+  const body = wordDiff({ diff, label });
+  if (!body) return '';
+  return renderFoldRows(renderFoldRow({ key: key || 'prj-diff', label, open: !!open, bodyHtml: body }));
+}
+
+/**
+ * THE INSTRUCTIONS DRAWER'S BODY (P7-8 / P7-14, mockup e2): one group per
+ * file ("READ BY CODEX · THE PROJECT'S GIT"), its word, the difference
+ * folded; then, when a file is old, the to-do rail — Copy the instructions →
+ * Replace the old Curator part (keep your own lines) → Save the change to
+ * the project — with Copy the instructions (the drawer's primary) and Copy a
+ * message for your agent harness (it does steps 2 and 3). Never a write (D6).
+ *   m = { pro, files: [{name, kind, word, readers, diff, edited, git}], old:
+ *         {name}|null, folder: {display}|null }
+ */
+export function instructionsDrawerBody(m) {
+  const out = [];
+  for (const f of m.files || []) {
+    const fold = f.diff ? diffFold(f.kind === 'ready' ? 'Your edits' : 'What changed', f.kind === 'ready' ? { ...f.diff, missing: [] } : f.diff, !!m.pro, 'prj-diff-' + f.name) : '';
+    out.push(drawerGroup({ label: 'Read by ' + (f.readers || []).join(', '), route: 'the project’s git', rows: [{
+      kind: f.kind, title: f.name + ' · ' + (f.kind === 'ready' ? f.word : f.word === 'old' ? 'old instructions' : f.word),
+      sub: [f.kind === 'ready' && f.edited ? 'The Curator’s part is current; your own lines are kept' : f.kind === 'needs-you' && f.word === 'old' ? 'The Curator’s part is older · your own lines stay' : '', f.git].filter(Boolean).join(' · '),
+      extraHtml: fold,
+    }] }));
+  }
+  if (m.folder) {
+    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'ready', title: m.folder.display, sub: 'Where The Curator reads the instruction files',
+      action: { label: 'Change folder', attrs: { 'data-setup-act': 'change-repo' } } }] }));
+  } else {
+    out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'needs-you', title: 'Not set on this computer', sub: 'Set it, so The Curator can check the instruction files',
+      action: { label: 'Set the folder…', attrs: { 'data-setup-act': 'choose-repo' } } }] }));
+  }
+  if (m.old) {
+    out.push(drawerSection({ label: 'Update ' + m.old.name + ' · 3 steps', id: 'prj-update-steps', body:
+      stepsRail({ label: 'Update ' + m.old.name, steps: [
+        { label: COPY_INSTRUCTIONS, state: 'needs-you' },
+        { label: 'Replace the old Curator part', state: 'todo', sub: 'keep your own lines' },
+        { label: 'Save the change to the project', state: 'todo' },
+      ] })
+      + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', id: 'prj-dr-copy-instructions', attrs: { 'data-setup-act': 'copy-block' } }) + '</div>'
+      + drawerNote('or let your agent harness do steps 2 and 3:')
+      + '<div class="prj-actions">' + button({ kind: 'secondary', size: 'sm', label: COPY_MESSAGE, icon: 'copy', id: 'prj-dr-copy-message', attrs: { 'data-prj-act': 'copy-update-message', 'data-file': m.old.name } }) + '</div>' }));
+  } else {
+    out.push('<div class="prj-actions">' + button({ kind: 'secondary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', attrs: { 'data-setup-act': 'copy-block' } }) + '</div>');
+  }
+  return out.join('');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// STARTING KIT
+// WHAT THEY READ
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * m = { pro, readonly, open, brief: {meta}, documents: {meta}, knowledge: {meta},
- *       budget: {meta}, figureError, notices, sessionNoticesHtml,
- *       briefEditorHtml, documentsHtml, knowledgeHtml, plannerHtml, docTable,
- *       kitBudgetPickerHtml }
+ * THE BAR (P7-9, mockups f, g): what every agent harness reads at the start
+ * of a session, in named parts. HONEST LABEL (checked against the store,
+ * src/brain/working-state.js): the reading budget caps ONLY the documents'
+ * text (`readFirst`); the guide, the brief, the latest note and the recent
+ * saves are read whatever it is. So the bar's scale is the start itself,
+ * and the budget is said on its own row as what it caps.
+ *   m = { pro, total, unit ('words'|'tokens'), parts: [{label, sub, value, tone}],
+ *         sub (Simple: the documents against their budget),
+ *         window: {chips, chosen, share, left, total, parts}|null (Pro) }
+ */
+export function readBar(m) {
+  const big = '<p class="prj-bar-head"><span class="prj-bar-big">' + esc(m.totalWords) + '</span>'
+    + (m.subWords ? '<span class="prj-sub"> · ' + esc(m.subWords) + '</span>' : '') + '</p>';
+  const bar = m.parts && m.parts.length
+    ? stackBar({ label: 'What they read at the start', parts: m.parts, unit: m.unit || 'words', width: 1000, height: 14, fluid: true, legend: true,
+      scale: { start: '0', end: m.unit === 'tokens' ? 'at the start ' + m.totalWords : 'at the start' } })
+    : '';
+  let win = '';
+  if (m.window) {
+    const w = m.window;
+    win = '<div class="prj-bar-window"><div class="prj-window-head"><span class="prj-eyebrow">Against the window</span>' + infoTip({ id: 'prj-window-info', key: 'projects.budget' })
+      + '<span class="prj-window-chips" role="group" aria-label="Compare against a window">' + (w.chips || []).map((c) => filterChip({ id: 'win-' + c.id, label: c.label, on: c.on })).join('') + '</span>'
+      + '<span class="prj-window-fig"><strong>' + esc(w.share) + '</strong> at start · <strong>' + esc(w.left) + '</strong> left for the work</span></div>'
+      + stackBar({ label: 'Against a ' + w.name + ' window', parts: w.parts, total: w.total, unit: 'tokens', width: 1000, height: 12, fluid: true, legend: true,
+        scale: { start: '0', end: w.name } })
+      + '<p class="prj-sub">' + esc(w.note || '') + '</p></div>';
+  }
+  return '<section class="prj-card prj-bar-card" aria-label="What they read at the start">' + big + bar + win + '</section>';
+}
+
+/**
+ * m = { pro, readonly, open, bar (readBar model)|null, barWait, brief: {meta},
+ *       documents: {meta}, knowledge: {meta}, budget: {meta}, figureError,
+ *       notices, sessionNoticesHtml, briefEditorHtml, documentsHtml,
+ *       knowledgeHtml, plannerHtml, docTable }
  */
 export function kitPanel(m) {
   const out = [];
   out.push(notices(m.notices));
   out.push(flow(m.sessionNoticesHtml, 'sessionNoticesHtml'));
-  out.push(eyebrow('What an agent harness reads first', { info: infoTip({ id: 'prj-kitrows-info', key: 'context.session-start' }) }));
+  out.push(eyebrow('What they read at the start of every session', { info: infoTip({ id: 'prj-kitrows-info', key: 'context.session-start' }) }));
+  if (m.bar) out.push(readBar(m.bar));
+  else if (m.figureError) out.push(notice({ tone: 'info', title: 'What an agent harness reads could not be measured.', line: m.figureError }));
+  else out.push(skeletonBlock('<div class="prj-card prj-bar-card">' + skeletonRows(1) + '</div>', m.barWait || 'Measuring what an agent reads…'));
+  out.push(eyebrow('What goes into it'));
   out.push(card('<div class="prj-list">'
     + row({ id: 'kit:brief', icon: 'page', title: 'Brief', meta: m.brief && m.brief.meta, opens: true, targetId: 'prj-kit-brief', wrap: true,
       action: m.readonly ? undefined : { label: 'Edit', attrs: { 'data-prj-act': 'brief-edit' } } })
     + row({ id: 'kit:documents', icon: 'markdown', title: 'Documents', meta: m.documents && m.documents.meta, opens: true, targetId: 'prj-kit-documents', wrap: true,
-      action: m.readonly ? undefined : { label: 'Add', attrs: { 'data-prj-act': 'documents-add' } } })
+      action: m.readonly ? undefined : { label: 'Add…', attrs: { 'data-prj-act': 'documents-add' } } })
     + row({ id: 'kit:knowledge', icon: 'domain', title: 'Knowledge', meta: m.knowledge && m.knowledge.meta, opens: true, targetId: 'prj-kit-knowledge', wrap: true,
       action: m.readonly ? undefined : { label: 'Add a domain', attrs: { 'data-prj-act': 'knowledge-add' } } })
     + row({ id: 'kit:budget', icon: 'clock', title: 'Reading budget', meta: m.budget && m.budget.meta, opens: true, targetId: 'prj-kit-budget', wrap: true })
-    + '</div>', 'What an agent harness reads first'));
-  if (isStr(m.kitBudgetPickerHtml)) out.push('<div class="prj-actions prj-kit-picker">' + flow(m.kitBudgetPickerHtml, 'kitBudgetPickerHtml') + '</div>');
-  if (m.figureError) out.push(notice({ tone: 'info', title: 'What an agent harness receives could not be measured.', line: m.figureError }));
+    + '</div>', 'What goes into it'));
   // The Documents row opens the list in BOTH modes (each document's
-  // read-first picker, open, edit, delete); Pro keeps it open.
-  if (m.docTable && (m.pro || m.open === 'documents')) {
+  // read-first picker, open, edit, delete).
+  if (m.docTable && m.open === 'documents') {
     out.push(eyebrow('Documents — what each one is at the start', { info: infoTip({ id: 'prj-readfirst-info', key: 'context.documents' }) }));
     out.push(m.docTable);
   }
   if (m.open === 'brief') out.push(flow(m.briefEditorHtml, 'briefEditorHtml'));
-  if (m.open === 'documents' || m.pro) out.push(flow(m.documentsHtml, 'documentsHtml'));
+  if (m.open === 'documents') out.push(flow(m.documentsHtml, 'documentsHtml'));
   if (m.open === 'knowledge') {
     out.push(eyebrow('Knowledge an agent harness may search', { info: infoTip({ id: 'prj-knowledge-info', key: 'context.knowledge' }) }));
     out.push(flow(m.knowledgeHtml, 'knowledgeHtml'));
   }
-  if (m.pro) out.push(flow(m.plannerHtml, 'plannerHtml'));
   return '<div class="prj-stack" data-prj-section="kit">' + out.join('') + '</div>';
 }
 
@@ -562,9 +564,11 @@ export function documentsTable(docs) {
   });
 }
 
-/** The Budget drawer's body (round-1 D10: Budget folded into Starting kit). */
+/** The Reading budget drawer's body: what it caps, the pickers, the meter and
+ *  the per-layer table (P7-9: the table lives here, both modes). */
 export function budgetPanel(m) {
   const out = [];
+  if (m.caps) out.push(drawerNote(m.caps));
   out.push(notices(m.notices));
   out.push(flow(m.budgetPickersHtml, 'budgetPickersHtml'));
   out.push(flow(m.meterHtml, 'meterHtml'));
@@ -576,12 +580,13 @@ export function budgetPanel(m) {
       size: { text: l.size, sort: l.bytes }, share: l.share } })) }));
   }
   out.push('<div class="prj-actions">' + btn('What an agent harness receives, in full', { 'data-prj-act': 'receives-full' }) + '</div>');
+  out.push(flow(m.plannerHtml, 'plannerHtml'));
   out.push(flow(m.reachHtml, 'reachHtml'));
   return '<div class="prj-stack">' + out.join('') + '</div>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// EVERY NOTE (Pro, inside Now's Record band — v4.x's History tab)
+// EVERY NOTE (Pro, inside the History drawer)
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** m = { rows, q, harnesses, harnessPickerHtml, summary, savesLine, sortBy, canDelete, deleteHtml } */
@@ -627,6 +632,8 @@ export function historyPanel(m) {
 // THE CONNECT FLOW — the "Connect an agent harness" drawer's body
 // ═══════════════════════════════════════════════════════════════════════════
 
+const KIND_TEXT = { ready: 'Resumes', 'needs-you': 'Needs you', off: 'Not connected', working: 'Checking…', unknown: 'Unknown', error: 'Failed' };
+
 /**
  * m = { step: 'pick'|'computer'|'project', harnesses: [{id, label, meta, kind}],
  *       chosen: {id, label}|null, computerHtml (trusted), projectHtml (trusted),
@@ -653,7 +660,7 @@ export function connectFlowHtml(m) {
     const name = (m.chosen && m.chosen.label) || 'Your agent harness';
     body = '<h3 class="prj-h" id="prj-connect-h" tabindex="-1">' + esc(name) + '</h3>'
       + (m.outcome ? notice(m.outcome) : '')
-      + (m.complete ? notice({ tone: 'info', title: name + ' is set up for this project.', line: 'Open it and say “save where we are” — the note appears on the Now tab.' }) : '')
+      + (m.complete ? notice({ tone: 'info', title: name + ' is set up for this project.', line: 'Open it and say “save where we are” — the note appears on the Next session tab.' }) : '')
       + (m.computerHtml ? drawerSection({ label: 'On this computer', body: m.computerHtml }) : '')
       + (m.projectHtml ? drawerSection({ label: 'For this project', body: m.projectHtml }) : '')
       + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: 'Done', attrs: { 'data-prj-connect': 'done' } })
@@ -661,3 +668,6 @@ export function connectFlowHtml(m) {
   }
   return '<div class="prj-connect">' + head + body + '</div>';
 }
+
+/** Is the view's one primary somewhere in this markup? (P7-10's guard, for the view.) */
+export function viewPrimaryCount(html) { return primaryCount(html); }

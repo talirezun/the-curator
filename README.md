@@ -105,8 +105,8 @@ an agent opens by name when the work calls for it. A project's standing brief ca
 each document has a third state too, **not at start**, and each project has its own reading
 budget — since v3.70.0, seven presets named in tokens, Index only (0) through Max (200k) — under
 the governing rule **"the right context, not all of it": an agent gets its foundations, the last
-state and the standing brief at the start; everything else is on demand.** The Starting kit says
-it in one bar, with the reading-budget picker beside it, and Pro's **Budget** tab draws that
+state and the standing brief at the start; everything else is on demand.** The **What they read** tab says
+it in one bar (the reading budget caps only the documents set to Always read), and the **Reading budget** drawer draws that
 bootstrap as a **context-window meter** — your window to scale, **your harness's share** (your own
 estimate of what the agent harness loads for itself) hatched, and
 The Curator's own share broken out layer by layer — so "the right context" is something you can
@@ -291,7 +291,7 @@ marker; **nothing** for MCP settings, skills and hooks, which are set up on each
 |---|---|
 | **Chat** | Ask across one domain's wiki — and, with a project pinned, its context as well. |
 | **Domains** | One subject at a time: its overview, its sources, its pages, its projects, its Shared Brain connections and its wiki health. |
-| **Projects** | One project at a time — a notebook your agents share: the note the last agent left (**Now**), the agents that can open it (**Agents**), and what every agent reads first (**Starting kit**). |
+| **Projects** | One project at a time — a notebook your agents share: what the next session will pick up (**Next session**), the agent harnesses that can open it (**Agent harnesses**), and what every agent harness reads first (**What they read**). |
 
 Sync and Settings sit in the rail's footer. Ingest and Shared Brain are no longer rail entries —
 they are tabs of the domain page they describe (**Add** and **Shared Brain**, beside **Pages**,
@@ -679,7 +679,7 @@ for your project, to paste into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or your Cu
 
 <p align="center">
   <picture>
-    <img src="docs/images/curator-projects-page.png" alt="One project on the Projects page (release 6.1): the sentence Claude Code resumes from Claude Code&#x27;s note, 8 min ago, on this Mac — Antigravity won&#x27;t until one step from you; the relay — every save of the week on one line per computer, with a dashed next node and a save under another name on its own row under the line; who resumes from it (Claude Code Resumes, Antigravity Needs you); the amber Needs you band with one fix per row; the tabs Now, Agent harnesses and Starting kit; and the latest note in two columns." width="800">
+    <img src="docs/images/curator-projects-page.png" alt="The Projects page as it was in release 6.1 (this picture predates the round-3 tabs Next session, Agent harnesses and What they read): the sentence Claude Code resumes from Claude Code&#x27;s note, 8 min ago, on this Mac — Antigravity won&#x27;t until one step from you; the relay — every save of the week on one line per computer, with a dashed next node and a save under another name on its own row under the line; who resumes from it (Claude Code Resumes, Antigravity Needs you); the amber Needs you band with one fix per row; the tabs Now, Agent harnesses and Starting kit; and the latest note in two columns." width="800">
   </picture><br>
   <em>Layer 3, on disk: which project, which handoff, which tool on which machine, and how long ago an agent last wrote it down — here two tools, Claude Code and Antigravity, working one project.</em>
 </p>
