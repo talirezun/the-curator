@@ -32,7 +32,7 @@
  * connect flow's MCP entry would show — that step is never photographed.
  */
 import { spawn, execFileSync } from 'node:child_process';
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -298,6 +298,11 @@ try {
     const r = document.querySelector('#sidebar .mem-row.active'); return !!r && !r.querySelector('.cur-sb-event') && !document.getElementById('mem-refresh'); }));
   step('no sideways scroll at 1440', await noSideways());
   await shot('r3-next-session-1440');
+  // Audit M3 (fix round B): a settled page runs NO animation — the hidden
+  // "Checking…" place once spun forever and cost every rail press a frame.
+  await delay(1500);
+  const anims = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => (a.effect && a.effect.target && (a.effect.target.getAttribute('class') || a.effect.target.tagName)) || '?'));
+  step('a settled page runs no animation (the hidden Checking… place never spins)', anims.length === 0, JSON.stringify(anims));
 
   // ── R2. the note drawer ──
   await pressAt('.kit-ho-note');
@@ -309,7 +314,9 @@ try {
     return !!f.querySelector('.kit-drawer-foot-start [data-ws-delete]') && !!f.querySelector('.kit-drawer-foot-end .btn-primary[data-prj-act="copy-continue"]')
       && document.querySelectorAll('#reader-root .kit-drawer-grp').length >= 1; }));
   await shot('drawer-r3-note');
-  step('Tab stays inside the drawer', await tabStaysInside(8));
+  // Fix round B (audit Tests): main's thresholds restored — 25 Tabs and 10 Shift+Tabs.
+  step('Tab, pressed 25 times, never leaves the drawer', await tabStaysInside(25, false));
+  step('…nor does Shift+Tab, pressed 10 times', await tabStaysInside(10, true));
   await esc(); await closedReader();
   const backNote = await active();
   step('Esc closes it and focus returns to the card (never body)', !!backNote && !backNote.body && /mem-ws-active|prj-note-open/.test(backNote.id), JSON.stringify(backNote));
@@ -539,8 +546,83 @@ try {
   await pressAt('#reader-root [data-ws-delete]');
   await until('the confirm card', () => !!document.querySelector('#view-root .mem-wsdel-card, #view-root [id^="mem-ws-del"]'), null, 8000);
   step('Delete these notes… closes the drawer and opens ONE confirm card on the page', await page.evaluate(() => !document.querySelector('#reader-root .reader-panel') && document.querySelectorAll('#view-root .mem-wsdel-card').length === 1));
-  await page.evaluate(() => { const n = document.getElementById('mem-ws-del-no'); if (n) n.click(); });
+  // Fix round B (audit Tests): restored from main — the card names the notes
+  // and who saved them; Keep it is a real press and focus lands on the page.
+  await until('the delete card ready', () => !!document.querySelector('.mem-wsdel-card') && !document.querySelector('.mem-wsdel-card [disabled]#mem-ws-del-no'), null, 8000);
+  step('…the card shows the name to type, and says who saved them, by agent and computer', await page.evaluate(() => !!document.querySelector('.mem-wsdel-card code.mem-wsdel-name')
+    && /^Saved by .+ \(.+\)\.$/.test(((document.querySelector('.mem-wsdel-card .mem-wsdel-savedby') || {}).textContent || '').trim())),
+    await page.evaluate(() => (document.querySelector('.mem-wsdel-card .mem-wsdel-savedby') || {}).textContent || 'none'));
+  step('…its field is focused and the card is in view', await page.evaluate(() => { const c = document.querySelector('.mem-wsdel-card').getBoundingClientRect();
+    return c.top < innerHeight && c.bottom > 0 && document.activeElement && document.activeElement.id === 'mem-ws-del-input'; }));
+  await pressAt('#mem-ws-del-no');
+  await until('the card gone', () => !document.querySelector('.mem-wsdel-card'), null, 5000).catch(() => null);
   await delay(400);
+  const keep = await active();
+  step('Keep it (a real press) closes the card and puts focus on the Next session heading (never body)', !(await exists('.mem-wsdel-card')) && !keep.body && keep.id === 'prj-now-h', JSON.stringify(keep));
+
+  // ── R7h. a REAL delete, on a work-stream made for it (the rest of the world is untouched) ──
+  agentSave('stream-to-delete', 'A STREAM MADE TO BE DELETED');
+  await wake();
+  await until('the new stream as the latest note', () => /A STREAM MADE TO BE DELETED/.test((document.querySelector('[data-prj-panel="now"] .kit-ho-note') || {}).textContent || ''), null, 15000).catch(() => null);
+  await pressAt('.kit-ho-note');
+  await until('its note drawer', () => (document.querySelector('#reader-root [data-ws-delete]') || { getAttribute: () => '' }).getAttribute('data-ws-delete') === 'stream-to-delete', null, 8000);
+  await page.evaluate(() => document.querySelectorAll('.cur-toast').forEach((t) => { t.style.display = 'none'; }));
+  await pressAt('#reader-root [data-ws-delete]');
+  await until('the delete preview', () => !!document.querySelector('.mem-wsdel-card code.mem-wsdel-name') && !!document.querySelector('.mem-wsdel-list'), null, 8000);
+  await page.evaluate(() => { const i = document.getElementById('mem-ws-del-input'); i.focus(); });
+  await page.send('Input.insertText', { text: 'stream-to-delete' });
+  await until('Delete enabled', () => { const g = document.getElementById('mem-ws-del-go'); return !!g && !g.disabled; }, null, 5000);
+  await pressAt('#mem-ws-del-go');
+  await until('the outcome', () => !!document.getElementById('mem-ws-del-dismiss'), null, 15000);
+  await delay(2500);
+  const gone = await page.evaluate(() => ({
+    outcome: (document.querySelector('.mem-wsdel-outcome') || {}).textContent || '',
+    listed: [...document.querySelectorAll('[data-kit-row-open^="note:"], [data-ws-delete]')].some((b) => /stream-to-delete/.test(decodeURIComponent(b.getAttribute('data-kit-row-open') || b.getAttribute('data-ws-delete') || ''))),
+    latest: /A STREAM MADE TO BE DELETED/.test((document.querySelector('[data-prj-panel="now"]') || {}).textContent || ''),
+  }));
+  step('a real delete (pressed, typed, confirmed): the work-stream is listed nowhere and is no longer the latest note; the outcome prints no long path', !gone.listed && !gone.latest && !/\/Users\/|\.curator-trash/.test(gone.outcome), JSON.stringify(gone));
+  step('…and it is gone from disk', !existsSync(path.join(STATE, 'stream-to-delete', 'demo-mac-4d3e2f', 'current.md')));
+  await pressAt('#mem-ws-del-dismiss');
+  await delay(500);
+  step('Dismiss puts focus on the page (never body)', !(await active()).body, JSON.stringify(await active()));
+
+  // ── R7i. a background refresh never takes focus from a field the user is in ──
+  await tab('kit');
+  await pressAt('[data-prj-act="brief-edit"]');
+  await until('the brief editor', () => !!document.getElementById('mem-brief-text'), null, 8000);
+  await page.evaluate(() => { const t = document.getElementById('mem-brief-text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+  await page.send('Input.insertText', { text: ' TYPING-HERE' });
+  agentSave('claude-code', 'A SAVE WHILE TYPING');
+  await wake();
+  await delay(3000);
+  step('a background refresh never takes focus from a field the user is in (nor its text)', await page.evaluate(() =>
+    document.activeElement && document.activeElement.id === 'mem-brief-text' && /TYPING-HERE$/.test(document.activeElement.value)),
+    await page.evaluate(() => JSON.stringify({ a: document.activeElement && (document.activeElement.id || document.activeElement.tagName) })));
+  await page.evaluate(() => { const b = document.querySelector('[data-brief-act="cancel"], #mem-brief-cancel'); if (b) b.click(); });
+  await delay(400);
+
+  // ── R7j. over the window: said in Simple, as a needs-you row with its one fix ──
+  await page.evaluate(async () => { await fetch('/api/config/context-window', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contextWindowTokens: 8000, harnessEstimateTokens: 6000 }) }); });
+  await page.evaluate(() => location.reload());
+  await until('the page again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+  await tab('now');
+  await until('the measurement on Next session', () => [...document.querySelectorAll('.kit-home-need')].some((li) => /Over the window by ≈/.test(li.textContent)), null, 20000).catch(() => null);
+  step('Simple says "Over the window by …" as a needs-you row when the start does not fit, with Open the reading budget', await page.evaluate(() =>
+    [...document.querySelectorAll('.kit-home-need')].some((li) => /Over the window by ≈/.test(li.textContent) && !!li.querySelector('[data-prj-act="budget-open"]'))),
+    await page.evaluate(() => [...document.querySelectorAll('.kit-home-need')].map((li) => li.textContent.replace(/\s+/g, ' ').slice(0, 80)).join(' | ')));
+  if (await exists('.kit-home-need [data-prj-act="budget-open"]')) {
+    const fixId = await page.evaluate(() => document.querySelector('.kit-home-need [data-prj-act="budget-open"]').id);
+    await pressAt('.kit-home-need [data-prj-act="budget-open"]');
+    await until('the budget drawer', () => (document.querySelector('#reader-root .reader-panel') || { getAttribute: () => '' }).getAttribute('aria-label') === 'Reading budget', null, 10000).catch(() => null);
+    step('…its one fix opens the Reading budget drawer', (await drawerOpen() || {}).label === 'Reading budget', JSON.stringify(await drawerOpen()));
+    await esc(); await closedReader(); await delay(400);
+    const a = await active();
+    step('…Esc hands focus back to that fix (never body)', !!fixId && a.id === fixId && !a.body, JSON.stringify({ fixId, a }));
+  }
+  await page.evaluate(async () => { await fetch('/api/config/context-window', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contextWindowTokens: 200000, harnessEstimateTokens: null }) }); });
+  await page.evaluate(() => location.reload());
+  await until('the page again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+  await delay(800);
 
   // ── R8. Pro, 1440 ──
   await setPro(true);
@@ -621,12 +703,16 @@ try {
       const all = [...document.querySelectorAll('.prj-page *')]; const rail = document.querySelector('.prj-rail'); const home = document.querySelector('.prj-page .kit-home-needs');
       const ps = [...document.querySelectorAll('#sidebar .btn-primary, #view-root .btn-primary')].filter((b) => b.offsetParent !== null);
       const tabN = (document.querySelector('#prj-tab-now .kit-count, #prj-tab-now .kit-tab-count') || {}).textContent || '';
-      return { home: !!home, under: !!home && all.indexOf(home) > all.indexOf(rail), marker: !!home && /\.curator-project|project name file/.test(home.textContent),
+      return { home: !!home, under: !!home && all.indexOf(home) > all.indexOf(rail), marker: !!home && /This folder isn’t marked as this project yet/.test(home.textContent),
+        titlesNoPath: !!home && [...home.querySelectorAll('.kit-home-need-reason')].every((r) => !/(^|\s)(~?\/)\S*\//.test(r.textContent)),
+        message: !!home && !!home.querySelector('[data-setup-act="copy-message"]') && !home.querySelector('[data-setup-act="copy-command"]'),
+        copyOnce: document.querySelectorAll('.prj-page [data-setup-act="copy-block"]').length <= 1,
         rows: home ? home.querySelectorAll('.kit-home-need, li').length : 0, tabN, header: ((document.querySelector('.prj-page .prj-needs-line') || {}).textContent || '').trim(),
         primaries: ps.length, primaryInRail: ps.length === 1 && !!document.querySelector('.prj-rail-foot, .prj-rail') && !!ps[0].closest('.kit-card, .prj-rail-foot') && !(home && home.contains(ps[0])) };
     });
     step('first visit: the folder was set (the route answered 200)', put === 200, String(put));
-    step('M1: before a first save, the needs-you home is drawn UNDER the three-step rail, naming the missing .curator-project', fv.home && fv.under && fv.marker, JSON.stringify(fv));
+    step('M1: before a first save, the needs-you home is drawn UNDER the three-step rail, saying the folder isn’t marked as this project yet', fv.home && fv.under && fv.marker, JSON.stringify(fv));
+    step('gate #2: no row title is a path; the fix is Copy a message for your agent harness (no command); Copy the instructions once', fv.titlesNoPath && fv.message && fv.copyOnce, JSON.stringify(fv));
     step('M1: …and counted on the tab and in the header (a real count, never 0)', /[1-9]/.test(fv.tabN) && /^[1-9]\d* needs? a step$/.test(fv.header), JSON.stringify(fv));
     step('…ONE primary on the view, and it is the rail’s pending step (the rows’ fixes are secondary)', fv.primaries === 1 && fv.primaryInRail, JSON.stringify(fv));
     await shot('j-running');
