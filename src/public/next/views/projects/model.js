@@ -2313,5 +2313,6 @@ export function noteCardModel(markdown) {
   if (nq) counts.push(fmtCount(nq) + ' open question' + (nq === 1 ? '' : 's'));
   const rest = all.filter((p) => p !== steps && p !== qs && !parts.main.includes(p) && p.heading).length;
   if (rest) counts.push(fmtCount(rest) + ' more part' + (rest === 1 ? '' : 's'));
-  return { line: plain(stand).slice(0, 240), counts, lead: parts.lead, parts: all.filter((p) => p.heading || String(p.body || '').trim()) };
+  // Gate #6: a raw field label ("BODY", "Summary:") never leads the line.
+  return { line: plain(stand).replace(/^\s*(?:BODY\s+|(?:[Bb]ody|[Ss]ummary|[Hh]eadline|[Nn]ote|[Tt]ext)\s*[:—–-]\s+)/, '').slice(0, 240), counts, lead: parts.lead, parts: all.filter((p) => p.heading || String(p.body || '').trim()) };
 }

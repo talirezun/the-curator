@@ -542,6 +542,19 @@ section('§13 fix round B — gate #4: the wrong-place row offers Copy the fix m
   ok(/act === 'copy-fix-message'/.test(mv) && /wrongPlaceMessage\(/.test(mv) && /composeAgentInstructionsFull\(/.test(mv.slice(mv.indexOf("act === 'copy-fix-message'"), mv.indexOf("act === 'copy-fix-message'") + 800)), 'the press is handled, and composes from the same instructions as Copy the instructions');
 }
 
+section('§14 fix round B — gate #6: no raw "BODY" label in the note card; a line that repeats the title is not drawn');
+{
+  ok(P.noteCardLine('BODY Gallery map checked against the floor plan', 'Gallery map checked against the floor plan') === '', 'the gate\'s case: "BODY ‹title›" draws no line');
+  ok(P.noteCardLine('Body: the API is wired; tests next', 'Checkout flow') === 'the API is wired; tests next', 'a "Body:" label is stripped, the rest is kept');
+  ok(P.noteCardLine('Checkout flow.', 'Checkout flow') === '', 'a line that only repeats the title is not drawn');
+  ok(P.noteCardLine('Somebody checked the floor plan', 'X') === 'Somebody checked the floor plan' && P.noteCardLine('Note that the API is wired', 'X') === 'Note that the API is wired' && P.noteCardLine('Body of work is done', 'X') === 'Body of work is done', 'CONTROL: ordinary words that start like a label are kept');
+  const c = M.noteCardModel('## Where things stand\n\nBODY Gallery map checked against the floor plan\n');
+  ok(!/^BODY/i.test(c.line), 'noteCardModel never leads with the label', c.line);
+  const html = P.nowPanel({ hasSave: true, needs: [], primary: 'continue', note: { by: 'Antigravity · this Mac · 1 min ago', mono: 'AG', title: 'Gallery map checked against the floor plan', line: 'BODY Gallery map checked against the floor plan', counts: [] }, picks: [] });
+  const tx = text(html);
+  ok(!/\bBODY\b/.test(tx) && tx.split('Gallery map checked against the floor plan').length === 2, 'the card says the title ONCE and never "BODY"', tx.slice(0, 300));
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

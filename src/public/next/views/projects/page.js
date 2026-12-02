@@ -211,6 +211,20 @@ export function fixKey(a) {
   return act + '|' + (at['data-message'] || at['data-prompt'] || at['data-cmd'] || at['data-tool'] && act === 'harness-open' && at['data-tool'] || '');
 }
 
+/**
+ * Fix round B (gate #6) — THE NOTE CARD'S ONE LINE: a raw field label
+ * ("BODY", "Summary:") never leaks into it, and a line that only repeats the
+ * note's title is not drawn (the counts say the rest). '' when nothing is left.
+ */
+export function noteCardLine(line, title) {
+  const strip = (s) => String(s || '').replace(/^\s*(?:BODY\s+|(?:[Bb]ody|[Ss]ummary|[Hh]eadline|[Nn]ote|[Tt]ext)\s*[:—–-]\s+)/, '').trim();
+  const l = strip(line);
+  const norm = (s) => String(s || '').toLowerCase().replace(/[“”"’'‘.,;:!?…\s]+/g, ' ').trim();
+  const t = norm(title);
+  if (!l || (t && norm(l) === t)) return '';
+  return l;
+}
+
 /** A needs-you item's fix carries a STABLE id: a drawer it opens hands focus back to it. */
 export function needsFixId(item, i) {
   const k = String((item && item.id) || i).replace(/[^A-Za-z0-9_-]+/g, '-');
@@ -310,7 +324,7 @@ export function nowPanel(m) {
   const cont = button({ kind: m.primary === 'continue' ? 'primary' : 'secondary', size: 'sm', label: COPY_CONTINUE, icon: 'copy', id: 'prj-copy-continue', attrs: { 'data-prj-act': 'copy-continue' } });
   if (m.note) {
     out.push(handoff({
-      note: { by: m.note.by, mono: m.note.mono, title: m.note.title, line: m.note.line, counts: m.note.counts, size: m.pro ? m.note.size : '', openId: 'note:latest', targetId: m.note.targetId },
+      note: { by: m.note.by, mono: m.note.mono, title: m.note.title, line: noteCardLine(m.note.line, m.note.title), counts: m.note.counts, size: m.pro ? m.note.size : '', openId: 'note:latest', targetId: m.note.targetId },
       picks: m.picks || [],
       picksLabel: m.picksLabel,
       foot: cont,

@@ -207,7 +207,7 @@ try {
     mkdirSync(dir, { recursive: true });
     const at = new Date().toISOString();
     writeFileSync(path.join(dir, 'current.md'), '# Working state — ' + scope + '\n\n> ' + headline + '\n\n_Machine: demo-mac-4d3e2f · Scope: ' + scope
-      + ' · Saved: ' + at + ' · Harness: ' + harness + ' · Model: claude-opus-5-5 · Curator: 4.3.0_\n\n## Where things stand\n\nBODY ' + headline + '\n');
+      + ' · Saved: ' + at + ' · Harness: ' + harness + ' · Model: claude-opus-5-5 · Curator: 4.3.0_\n\n## Where things stand\n\n' + headline + '. The next step is in the list below.\n\n## Next steps\n\n- Check it on the second computer\n');
     appendFileSync(path.join(dir, 'journal.jsonl'), JSON.stringify({ at, scope, machine: 'demo-mac-4d3e2f', harness, model: 'claude-opus-5-5', curator: '4.3.0', headline, bytes: 300, rejections: [] }) + '\n');
   };
   const wake = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
