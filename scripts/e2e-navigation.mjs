@@ -524,6 +524,14 @@ try {
     const before = await viewState();
     before.to = to;
     leaveScroll[from] = st; leaveCov[from] = before.cov;
+    // Below 600 px the rail is a top bar (fix round A, gate #1): a person opens
+    // its menu first, then presses the place — real pointer events both.
+    const menu = await page.evaluate(() => { const m = document.getElementById('rail-menu-toggle'); if (!m || !m.getClientRects().length || m.getAttribute('aria-expanded') === 'true') return null; const r = m.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    if (menu) {
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: menu.x, y: menu.y });
+      await page.click(menu.x, menu.y, { settleMs: 40 });
+      await delay(300);
+    }
     const h = await railHit(to);
     if (!h.ok) { check('PRESS', `${prof.id} ${mode} ${NAME[from]}→${NAME[to]}`, false, 'rail press refused: ' + h.why); return null; }
     const geom = await geometry(); geom.rail = h.rect;
