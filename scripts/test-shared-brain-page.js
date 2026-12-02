@@ -93,7 +93,7 @@ section('§2 the Next steps checklist');
   // synthesis confirm": the owner decided (2026-11-29) that Run synthesis is
   // the admin's in BOTH modes.
   const p = M.nextSteps({ conn: adminNew, invited: false, pro: true });
-  ok(s[2].action.label === 'Run synthesis…' && s[2].action.attrs['data-sb-action'] === 'synthesize-open' && !/in Pro/.test(s[2].line)
+  ok(s[2].action.label === 'Combine…' && s[2].action.attrs['data-sb-action'] === 'synthesize-open' && !/in Pro/.test(s[2].line)
     && JSON.stringify(p[2]) === JSON.stringify(s[2]),
     'owner decision: step 3 runs the synthesis confirm in BOTH modes, the same step in Simple and Pro');
   // REVIEW-screen-v470 item 3: a real GitHub brain ALWAYS shows the Invite
@@ -125,12 +125,12 @@ section('§2 the Next steps checklist');
   // Fix round, minor 9: RETIRED by name — "last_pull_at ticks step 4".
   ok(M.nextSteps({ conn: { ...adminNew, last_pull_at: ago(1) }, mirrorPages: 12 })[3].done, 'a pull that brought pages ticks step 4');
   const empty = M.nextSteps({ conn: { ...adminNew, last_pull_at: ago(1) }, mirrorPages: 0 });
-  ok(!empty[3].done && /The shared wiki was empty when you pulled\. Pull again after you run a synthesis\./.test(empty[3].line),
+  ok(!empty[3].done && /The shared wiki was empty when you got updates\. Get updates again after you combine the sends\./.test(empty[3].line),
     'minor 9: a pull of an EMPTY collective leaves step 4 open, and says why');
   ok(!M.nextSteps({ conn: { ...adminNew, last_pull_at: ago(3), last_synthesis_at: ago(1) } })[3].done
     && M.nextSteps({ conn: { ...adminNew, last_pull_at: ago(1), last_synthesis_at: ago(3) } })[3].done,
     'minor 9: page count unknown — an admin\'s pull counts only after their synthesis');
-  ok(/after the admin runs a synthesis/.test(M.nextSteps({ conn: { ...member, last_pull_at: ago(1) }, mirrorPages: 0 })[1].line), '…a member is told to wait for the admin');
+  ok(/after the admin combines the sends/.test(M.nextSteps({ conn: { ...member, last_pull_at: ago(1) }, mirrorPages: 0 })[1].line), '…a member is told to wait for the admin');
   ok(M.nextSteps({ conn: { ...adminNew, last_contribution_at: ago(3), last_synthesis_at: ago(2), last_pull_at: ago(1) }, invited: true, mirrorPages: 4 }) === null,
     'every step done: the checklist leaves');
   const none = M.nextSteps({ conn: { ...adminNew, pending_pages: 0 } });

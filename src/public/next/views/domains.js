@@ -2606,7 +2606,8 @@ async function loadHealth(slug, token, opts) {
     // A new change since the list was read: an open list reads it again, a shut one forgets it.
     // An open list that a full reading emptied is read again too, or it would say Loading… for ever.
     const changesStale = Array.isArray(state.changeRecords) && Number.isInteger(report.recentChanges) && report.recentChanges !== state.changeRecords.length;
-    if (state.expandedGroups.has('changes') && (changesStale || state.changeRecords === null)) loadChangeRecords(slug).catch(reportAsyncActionFailure);
+    // Pro's Last time column (y7) reads the same records, so Pro reads them as the open list does.
+    if (changeRecordsWanted() && (changesStale || state.changeRecords === null)) loadChangeRecords(slug).catch(reportAsyncActionFailure);
     else if (changesStale) state.changeRecords = null;
     if (state.cache) (state.cache[slug] || (state.cache[slug] = {})).health = report;
     state.healthSummary[slug] = {
@@ -7916,6 +7917,12 @@ function healthReviewButton(row, primary, hold, crossMountBusy) {
     (running ? buttonRingHtml() + ' Merging…' : 'Review…') + '</button>';
 }
 
+// Who reads the Recent changes: the open list, and Pro's Last time column (y7),
+// which drew "—" on every row while the list stayed shut (it was never read).
+function changeRecordsWanted() {
+  return state.expandedGroups.has('changes') || isPro();
+}
+
 // Pro's Last time cell: the newest Recent change of that check on THIS computer.
 function lastTimeHtml(key) {
   const last = lastTimeOf(key, state.changeRecords);
@@ -11183,6 +11190,8 @@ function onDomainProChange(mountToken) {
   const hadFocus = !!(act && root && root.contains(act));
   render(mountToken);
   if (isPro()) ensureBrowseStats(mountToken).catch(reportAsyncActionFailure);
+  // Pro's Last time column (y7): the Recent changes it reads, once.
+  if (changeRecordsWanted() && state.changeRecords === null && state.health && state.healthSlug === state.activeSlug) loadChangeRecords(state.activeSlug).catch(reportAsyncActionFailure);
   if (hadFocus && (!document.activeElement || document.activeElement === document.body)) {
     focusId(DOMAIN_TABS_ID + '-tab-' + (domainTabFor(currentItemsForFocus()) || 'pages'), { scroll: true });
   }

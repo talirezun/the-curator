@@ -94,7 +94,7 @@ const FNS = ['renderYourBrainHealth', 'healthRescanButton', 'renderCompareRowV2'
   'deletedPageCount', 'describeDismissed', 'changeMeta', 'undoWords', 'listPages', 'renderOutcomeLine', 'renderAnchorStack',
   'renderAnchorHere', 'renderConfirmCard', 'renderPendingPlan', 'liveBatchPairs', 'activeSemanticScan', 'activeSemanticQuote',
   'semanticCoverageFrom', 'semanticPairKey', 'repairAllFree', 'freeRepairCount', 'confirmFixAllOfType', 'mergeQuestion',
-  'renderAnsweredCard', 'healthStackHome', 'undismissIssue', 'dropIssuesLocally'];
+  'renderAnsweredCard', 'healthStackHome', 'undismissIssue', 'dropIssuesLocally', 'changeRecordsWanted'];
 const CONSTS = ['PRO_CLEAR_FREE', 'PRO_CLEAR_CHOICE', 'HEALTH_DRAWER_TITLES', 'FREE_REPAIR_TYPES_SET', 'DESTRUCTIVE_FIX_TYPES', 'FREE_REPAIR_ORDER'];
 
 function world(opts) {
@@ -371,6 +371,11 @@ section('§5 Never-hide and Simple/Pro parity over the REAL Health render');
   const lastPro = RENDER({ report: demoReport(), pro: true, mutate: (w) => { w.state.changeRecords = [{ id: '1', kind: 'missingBacklinks', at: '2026-11-20T10:00:00Z', title: 'x', pages: 1 }]; } }).html;
   ok(/repaired <span data-age-at="2026-11-20T10:00:00Z"/.test(lastPro), 'Pro: Last time from this computer\'s Recent changes ("repaired ‹age›")');
   ok(MODEL.lastTimeOf('orphans', []) === null && /<span class="yh-cell yh-last">—<\/span>/.test(lastPro), 'no record, no claim: "—"');
+  // Merge leftover c (2026-12-03): the column was "—" on every row in the running app, because the
+  // records were read only when Recent changes was opened. Pro reads them; Simple still waits for the list.
+  { const wp = world({ pro: true }); const ws = world({ pro: false }); const wo = world({ pro: false }); wo.state.expandedGroups.add('changes');
+    ok(wp.changeRecordsWanted() === true && ws.changeRecordsWanted() === false && wo.changeRecordsWanted() === true,
+      'Pro reads Recent changes for its Last time column with the list shut; Simple reads them only for the open list'); }
   // F1 also in Simple's legend units are always in words.
   ok(MODEL.ringLegend({ fine: 1, free: 1, choices: 1, freeRows: 1, choiceRows: 1 }).map((l) => l.text).join('|') === 'page fine|page in 1 free repair|page in 1 choice', 'the legend\'s singulars');
 }

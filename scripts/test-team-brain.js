@@ -372,6 +372,10 @@ section('§4c fix round A (audit M5) — model-read and user-read text names Tea
     ...readdirSync(join(ROOT, 'src/routes')).filter((f) => f.endsWith('.js')).map((f) => 'src/routes/' + f),
     ...readdirSync(join(ROOT, 'mcp/tools')).filter((f) => f.endsWith('.js')).map((f) => 'mcp/tools/' + f),
     'mcp/util.js', 'src/public/next/shared/user-errors.js',
+    // Merge leftover b (2026-12-03): the view's older renderers (the section's Combine row, the
+    // card's actions and confirms) said Push contributions / Run synthesis / Pull updates.
+    'src/public/next/views/shared.js',
+    'src/public/next/views/shared-brain/model.js', 'src/public/next/views/shared-brain/page.js',
   ];
   const hits = [];
   for (const f of files) {

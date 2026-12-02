@@ -1568,13 +1568,13 @@ function sbBlock(conn, kind, pro) {
     // outcome. The checklist's step 3 opens this SAME confirm.
     {
       adminItems.push({
-        key: 'synth', title: 'Run synthesis',
+        key: 'synth', title: 'Combine',
         meta: SBM.lastSynthesisMeta(conn),
         lineHtml: escapeHtml(SBM.synthCostWords(est)),
-        action: { label: card.acting === 'synthesize' ? 'Synthesizing…' : 'Run synthesis…', attrs: sbAct(id, 'synthesize-open', busy || mirrorBusy) },
+        action: { label: card.acting === 'synthesize' ? 'Combining…' : 'Combine…', attrs: sbAct(id, 'synthesize-open', busy || mirrorBusy) },
         underHtml: (card.synthesizeConfirmOpen
-          ? sbConfirm(id, { question: 'Run a synthesis now?', line: 'It merges every pending contribution into the shared wiki. ' + SBM.synthCostWords(est) + ' Nothing has been written yet.',
-            go: 'Run synthesis', goAction: 'synthesize-confirm', cancelAction: 'synthesize-cancel', busy: busy || mirrorBusy })
+          ? sbConfirm(id, { question: 'Combine the new sends now?', line: 'It merges every pending send into the shared wiki. ' + SBM.synthCostWords(est) + ' Nothing has been written yet.',
+            go: 'Combine', goAction: 'synthesize-confirm', cancelAction: 'synthesize-cancel', busy: busy || mirrorBusy })
           : '') + under('synth'),
       });
       drawn.add('synth');
@@ -2314,12 +2314,12 @@ function renderActions(conn, card, busy, readOnly, pushBusyDomain, mirrorBusy) {
       html += renderPushConfirm(conn, pushDisabled);
     } else {
       html += '<button type="button" class="btn btn-ai" data-sb-action="push-open"' + (pushDisabled ? ' disabled' : '') + '>' +
-        icon('sparkles', 14) + ' ' + (card.acting === 'push' ? 'Pushing…' : 'Push contributions') + '</button>';
+        icon('sparkles', 14) + ' ' + (card.acting === 'push' ? 'Sending…' : 'Send') + '</button>';
     }
   }
 
   html += '<button type="button" class="btn btn-secondary" data-sb-action="pull"' + (pullSynthDisabled ? ' disabled' : '') + '>' +
-    icon('refresh', 14) + ' ' + (card.acting === 'pull' ? 'Pulling…' : 'Pull updates') + '</button>';
+    icon('refresh', 14) + ' ' + (card.acting === 'pull' ? 'Getting updates…' : 'Get updates') + '</button>';
 
   if (!readOnly) {
     if (card.synthesizeConfirmOpen) {
@@ -2329,7 +2329,7 @@ function renderActions(conn, card, busy, readOnly, pushBusyDomain, mirrorBusy) {
         // "(admin)" was a false label (D10): POST /:id/synthesize has no admin
         // gate, and every write member reaches it. The confirm says who
         // usually runs it instead.
-        icon('sparkles', 14) + ' ' + (card.acting === 'synthesize' ? 'Synthesizing…' : 'Run synthesis') + '</button>';
+        icon('sparkles', 14) + ' ' + (card.acting === 'synthesize' ? 'Combining…' : 'Combine') + '</button>';
     }
   }
 
@@ -2347,7 +2347,7 @@ function renderPushConfirm(conn, busy) {
       '— this spends API credits, and Shared Brain pushes don’t have a cost estimate yet — then send the summaries to the ' +
       'shared repository. Nothing has been sent yet.</span>' +
       '<div class="sb-confirm-actions">' +
-        '<button type="button" class="btn btn-primary btn-xs" data-sb-action="push-confirm"' + (busy ? ' disabled' : '') + '>Push contributions</button>' +
+        '<button type="button" class="btn btn-primary btn-xs" data-sb-action="push-confirm"' + (busy ? ' disabled' : '') + '>Send</button>' +
         '<button type="button" class="btn btn-ghost btn-xs" data-sb-action="push-cancel">Cancel</button>' +
       '</div>' +
     '</div>'
@@ -2361,7 +2361,7 @@ function renderSynthesizeConfirm(busy) {
       'resolve any conflicting facts — this spends API credits, and Shared Brain synthesis doesn’t have a cost estimate ' +
       'yet. It’s usually run by the brain admin, weekly or after a batch of pushes. Nothing has been written yet.</span>' +
       '<div class="sb-confirm-actions">' +
-        '<button type="button" class="btn btn-primary btn-xs" data-sb-action="synthesize-confirm"' + (busy ? ' disabled' : '') + '>Run synthesis</button>' +
+        '<button type="button" class="btn btn-primary btn-xs" data-sb-action="synthesize-confirm"' + (busy ? ' disabled' : '') + '>Combine</button>' +
         '<button type="button" class="btn btn-ghost btn-xs" data-sb-action="synthesize-cancel">Cancel</button>' +
       '</div>' +
     '</div>'

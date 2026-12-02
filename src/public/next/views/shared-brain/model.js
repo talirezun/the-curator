@@ -262,7 +262,7 @@ export function pullRow(conn, mirror, mirrorPages, acting, now = Date.now()) {
   return {
     title: 'Get the group’s updates',
     meta: pulled.charAt(0).toUpperCase() + pulled.slice(1) + into,
-    action: acting === 'pull' ? 'Pulling…' : 'Pull updates',
+    action: acting === 'pull' ? 'Getting updates…' : 'Get updates',
   };
 }
 
@@ -358,11 +358,11 @@ export function nextSteps(o) {
   if (role === 'admin') {
     const synthDone = ms(conn.last_synthesis_at) !== null;
     steps.push({
-      key: 'synth', title: 'Run a synthesis so the shared wiki fills', done: synthDone,
+      key: 'synth', title: 'Combine, so the shared wiki fills', done: synthDone,
       // Owner decision 2026-11-29: Run synthesis is in BOTH modes for an admin;
       // this press opens the SAME confirm as the Run synthesis row, under it.
       line: 'It merges everyone’s summaries into the shared wiki.',
-      action: { label: 'Run synthesis…', attrs: { 'data-sb-action': 'synthesize-open' } },
+      action: { label: 'Combine…', attrs: { 'data-sb-action': 'synthesize-open' } },
     });
   }
   // A pull ticks only when it brought pages (fix round, minor 9): a pull of
@@ -377,9 +377,9 @@ export function nextSteps(o) {
   steps.push({
     key: 'pull', title: 'Get the group’s updates', done: pullDone,
     line: pulledEmpty
-      ? 'The shared wiki was empty when you pulled. Pull again after ' + (role === 'admin' ? 'you run' : 'the admin runs') + ' a synthesis.'
+      ? 'The shared wiki was empty when you got updates. Get updates again after ' + (role === 'admin' ? 'you combine' : 'the admin combines') + ' the sends.'
       : 'Pull brings the shared wiki onto this computer, read-only.',
-    action: { label: 'Pull updates', attrs: { 'data-sb-action': 'pull' } },
+    action: { label: 'Get updates', attrs: { 'data-sb-action': 'pull' } },
   });
   if (steps.every((s) => s.done)) return null;
   return steps.map((s, i) => ({ ...s, n: i + 1, action: s.done ? null : s.action }));

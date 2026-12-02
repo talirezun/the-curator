@@ -220,7 +220,7 @@ S.admin = both('new admin brain', { connections: [base], mirrorPages: null });
 ok(/You have 33 pages ready to send\. You have not run a synthesis yet, so the shared wiki is empty until you do\./.test(S.admin.sw), 'admin: the ONE status sentence', S.admin.sw.slice(0, 300));
 ok(/33 to send/.test(S.admin.sw) && /admin/.test(S.admin.sw) && /acme\/emerald/.test(S.admin.sw), 'admin: the identity row (role, "N to send", repo)');
 S.member = both('member', { connections: [{ ...base, has_admin_token: false, pending_pages: 0, last_push_at: ago(30), last_contribution_at: ago(30), last_pull_at: ago(72) }] });
-ok(!/Run synthesis|Admin token|Invite your group/.test(S.member.pw), 'a member sees no admin tools, in either mode');
+ok(!/Combine…|data-sb-item="synth"|Admin token|Invite your group/.test(S.member.pw), 'a member sees no admin tools, in either mode');
 const ro = { ...base, id: 'r1', has_admin_token: false, read_only: true, local_domains: [], pending_pages: null };
 S.readOnly = both('read-only member on the mirror', { connections: [ro], domain: 'shared-emerald' });
 ok(/Get the group’s updates/.test(S.readOnly.sw) && /data-sb-action="pull"/.test(S.readOnly.simple), 'read-only member, on the mirror: Pull is here (its one task)');
@@ -288,7 +288,8 @@ section('§B the never-hide list, in Simple');
   // green. RETIRED by name: "a synthesis confirm opened in Pro stays in
   // Simple, with its price per pair". The price is read INSIDE the confirm.
   const synConfirm = (syn.simple.match(/<div class="sbp-frame sbp-confirm"[\s\S]*?<\/div><\/div>/) || [''])[0];
-  ok(/Run a synthesis now\?/.test(words(synConfirm)) && /about \$0\.0005 for each such pair/.test(words(synConfirm)),
+  // Merge leftover b (2026-12-03): the confirm asks in Team's brain's words.
+  ok(/Combine the new sends now\?/.test(words(synConfirm)) && /about \$0\.0005 for each such pair/.test(words(synConfirm)),
     'a synthesis confirm opened in Pro stays in Simple, and the CONFIRM itself says the price per pair', words(synConfirm));
   ok(/Next steps/.test(S.admin.sw) && /Next steps/.test(S.admin.pw), 'the checklist is drawn in both modes');
   const left = both('a Leave that finished', { connections: [], domain: 'articles', state: { leftOutcome: { label: 'Emerald Shield' } } });
@@ -342,7 +343,7 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
   ok(simpleRows.join() === 'leaves,send,synth,invite,pull,token,leave',
     'owner decisions: Simple\'s admin rows carry Run synthesis and Invite someone right after Send', simpleRows.join());
   const synthRow = (S.admin.simple.match(/<div class="sbp-item" data-sb-item="synth">[\s\S]*?<\/div>\s*<div class="sbp-item"/) || [''])[0];
-  ok(/data-sb-action="synthesize-open"/.test(synthRow) && /Run synthesis…/.test(synthRow) && /about \$0\.0005 for each such pair/.test(words(synthRow)),
+  ok(/data-sb-action="synthesize-open"/.test(synthRow) && /Combine…/.test(synthRow) && /about \$0\.0005 for each such pair/.test(words(synthRow)),
     '…with its button and its per-pair price, in Simple', words(synthRow));
   ok(/data-sb-step="synth"[\s\S]*?data-sb-action="synthesize-open"[\s\S]*?<\/li>/.test(S.admin.simple) && !/data-sb-act="pro-on"[^>]*>Turn on Pro ›<\/button><\/li>/.test(S.admin.simple),
     '…and the checklist\'s step 3 runs it in Simple (no Turn on Pro there)');
@@ -351,7 +352,7 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
   ok(!/Rotate admin token…|data-sb-revoke-member/.test(S.admin.simple) && /Rotate admin token…/.test(S.admin.pro),
     'rotate and Revoke stay in Pro');
   const synSimple = render({ connections: [base], cards: { c1: { synthesizeConfirmOpen: true } }, pro: false });
-  ok(/<div class="sbp-item" data-sb-item="synth">[\s\S]*?sbp-confirm[\s\S]*?Run a synthesis now\?/.test(synSimple.html)
+  ok(/<div class="sbp-item" data-sb-item="synth">[\s\S]*?sbp-confirm[\s\S]*?Combine the new sends now\?/.test(synSimple.html)
     && (synSimple.html.match(/sbp-confirm/g) || []).length === 1,
     'Simple: the synthesis confirm opens under the Run synthesis row, once');
   const synOutS = render({ connections: [base], cards: { c1: { message: 'Synthesis complete: 4 pages written.', error: false, lastAction: 'synthesize' } }, pro: false });
@@ -382,7 +383,7 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
   // synthesis, Invite token, Admin token" (the owner's 2026-11-30 words).
   ok(/You are this brain’s admin\. Rotating the admin token and removing a member are in Pro\./.test(S.admin.sw) && /data-sb-act="pro-on"/.test(S.admin.simple) && !/You are this brain’s admin\./.test(S.admin.pw),
     'Simple: the owner\'s sentence (rotate and remove are Pro\'s) + Turn on Pro ›; Pro: the tools themselves');
-  ok(/Rotate admin token…/.test(S.admin.pw) && /Invite someone/.test(S.admin.pw) && /Run synthesis/.test(S.admin.pw) && !/Show invite token/.test(S.admin.pw),
+  ok(/Rotate admin token…/.test(S.admin.pw) && /Invite someone/.test(S.admin.pw) && /Combine/.test(S.admin.pw) && !/Show invite token/.test(S.admin.pw),
     'Pro\'s Admin card: Run synthesis, Invite someone, Admin token (one invite door, the same as Simple\'s)');
 }
 
