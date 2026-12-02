@@ -1115,8 +1115,10 @@ export function agentChecklist(t, data, o = {}) {
     let reason;
     const nothing = ' Nothing to paste into ' + label + ' itself — it reads ' + file + ' from the folder you open.';
     if (x.state === 'done') {
-      reason = 'The instructions are current' + (fileRec && fileRec.edited === true ? ', with your edits,' : '')
-        + (fileRec && fileRec.atTop ? ', at the top of ' : ' in ') + file + (g ? ', ' + g : '') + '.' + nothing;
+      // Fix round minor 1: "current, with your edits, at the top of …" —
+      // one comma between the parts, never two.
+      reason = 'The instructions are current' + (fileRec && fileRec.edited === true ? ', with your edits' : '')
+        + (fileRec && fileRec.atTop ? ', at the top of ' : (fileRec && fileRec.edited === true ? ', in ' : ' in ')) + file + (g ? ', ' + g : '') + '.' + nothing;
     } else if (x.state === 'fix' && f && repo && fileRec && fileRec.present === false) {
       // The file is not there at all: the card says so (audit minor 6), as
       // the project's instructions card does ("not in the folder yet").

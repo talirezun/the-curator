@@ -2433,19 +2433,35 @@ export function blockDiffHtml(block) {
   if (!d) return '';
   const added = (Array.isArray(d.added) ? d.added : []).filter((x) => x && isStr(x.text));
   const missing = (Array.isArray(d.missing) ? d.missing : []).filter((x) => x && isStr(x.text));
-  if (!added.length && !missing.length) return '';
-  const li = (verb, x) => '<li>' + escapeHtml(verb + ' “' + x.text + '”' + (isStr(x.after) && x.after ? ' after “…' + x.after + '”' : '') + '.') + '</li>';
+  const changed = (Array.isArray(d.changed) ? d.changed : []).filter((x) => x && isStr(x.from) && isStr(x.to));
+  if (!added.length && !missing.length && !changed.length) return '';
+  const where = (x) => (isStr(x.after) && x.after ? ' after “…' + x.after + '”' : '');
+  const li = (verb, x) => '<li' + (x.negation ? ' data-negation="true"' : '') + '>' + escapeHtml(verb + ' “' + x.text + '”' + where(x) + '.') + '</li>';
   const edited = block.state === 'edited';
   const lead = edited
-    ? 'Every word of the current agent instructions is here. Your additions:'
+    ? 'Every word of the first paragraph of the current agent instructions is here. Your edits:'
     : missing.length && d.domainMissing && !d.missingWords
       ? 'This project’s name is in more than one domain, and these instructions don’t name the domain:'
-      : 'What differs from the current agent instructions:';
+      : 'What differs from the first paragraph of the current agent instructions:';
+  // Fix round M2: every addition is listed; what a size limit left out is
+  // SAID, with its count; an addition that says not / never is marked.
+  const count = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const more = [];
+  if (Number.isInteger(d.omittedRuns) && d.omittedRuns > 0) {
+    more.push(count(d.omittedRuns, 'more addition', 'more additions') + ' (' + count(d.omittedWords || 0, 'word', 'words') + ') — too long to list here; they are in the file below');
+  }
+  const mr = (Number.isInteger(d.missingRuns) ? d.missingRuns : missing.length) + (d.domainMissing ? 1 : 0) - missing.length;
+  if (mr > 0) more.push(count(mr, 'more missing part', 'more missing parts'));
+  const cr = (Number.isInteger(d.changedWords) ? d.changedWords : changed.length) - changed.length;
+  if (cr > 0) more.push(count(cr, 'more changed word', 'more changed words'));
+  if (!more.length && d.truncated) more.push('more differences than are listed here');
   return '<section class="mem-setup-ev" data-block-diff="' + (edited ? 'edited' : 'older') + '"><h3 class="mem-setup-ev-h">'
     + escapeHtml(edited ? 'Your edits' : 'What is missing') + '</h3>'
     + '<p class="mem-setup-ev-p">' + escapeHtml(lead) + '</p><ul class="mem-setup-ev-lines">'
-    + missing.map((x) => li('Missing', x)).join('') + added.map((x) => li('Added', x)).join('')
-    + '</ul>' + (d.truncated ? '<p class="mem-setup-ev-p">' + escapeHtml('There are more differences than are listed here.') + '</p>' : '')
+    + missing.map((x) => li('Missing', x)).join('')
+    + added.map((x) => li(x.negation ? 'Added, and it says not or never — check it means what you want:' : 'Added', x)).join('')
+    + changed.map((x) => '<li>' + escapeHtml('Changed “' + x.from + '” to “' + x.to + '”.') + '</li>').join('')
+    + '</ul>' + (more.length ? '<p class="mem-setup-ev-p" data-block-diff-more="true">' + escapeHtml('Not listed: ' + more.join('; ') + '.') + '</p>' : '')
     + '</section>';
 }
 
