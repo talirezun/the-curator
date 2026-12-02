@@ -2119,7 +2119,7 @@ section('§19 cross-file pins against the modules that DRAW the two pictures');
         'claude-code', 'claudecode', 'CLAUDE_CODE', 'claude-desktop', 'Claude Desktop', 'claude-ai', 'Antigravity',
         'google antigravity', 'OpenAI Codex CLI', 'codex', 'codex-cli', 'Windsurf / Devin Desktop', 'goose-desktop',
         // v4.11 (owner D7): the new labels and their lookup keys.
-        'Codex', 'Claude app (chat)', 'Claude app', 'Devin Desktop (Windsurf)', 'GitHub Copilot', 'codex app',
+        'Codex', 'Claude app (chat)', 'Claude app', 'Claude app (Code tab)', 'Devin Desktop (Windsurf)', 'GitHub Copilot', 'codex app',
         'harness-two', 'Harness Two', '  spaced   name  ', 'x'.repeat(120), 'A (b) c', '(only parens)', '', '   ', null, 42];
       const diff = matrix.filter((v) => JSON.stringify(hn.normaliseHarness(v)) !== JSON.stringify(model.normaliseHarness(v)));
       eq(diff.map(String), [], `the tray's normaliseHarness agrees with src/brain/harness-names.js on all ${matrix.length} inputs`);
