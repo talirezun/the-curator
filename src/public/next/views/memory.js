@@ -4147,8 +4147,15 @@ function prjSplitNotices(list, idPrefix) {
  * unchanged: it still speaks for the document open in the reader.
  */
 function prjNewestReadSinceWrite() {
+  const k = activeKey();
+  // A newer save the card has already ASKED for (prjNewestDetail runs first in
+  // the same paint): the card is about to draw it, so the row would appear for
+  // one read and go again — two shifts (measured: CLS 0.11–0.14). A read that
+  // FAILED is not following: the row stands.
+  const w = state.nowWant;
+  if (w && w.key === k && !(state.nowFailed && state.nowFailed.key === k)) return true;
   const nd = state.nowDetail;
-  if (!nd || nd.key !== activeKey() || !Number.isFinite(nd.at)) return false;
+  if (!nd || nd.key !== k || !Number.isFinite(nd.at)) return false;
   const row = (state.projects || []).find((p) => p.domain === state.activeDomain && p.project === state.activeProject);
   const wroteAt = row && row.lastWriteAt ? Date.parse(row.lastWriteAt) : NaN;
   return Number.isFinite(wroteAt) && nd.at >= wroteAt;

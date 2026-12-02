@@ -313,14 +313,16 @@ section('§7 A6 — GET …/last refuses a bad name, an unknown domain, and answ
 section('§8 merge leftover e — a Now card read after the last write never says "An agent saved here since you opened this page"');
 {
   const W = Date.parse('2026-12-03T10:00:00.000Z');
-  const mk = (nowAt, key) => {
+  const mk = (nowAt, key, extra) => {
     const state = { activeDomain: 'work', activeProject: 'p', projects: [{ domain: 'work', project: 'p', lastWriteAt: new Date(W).toISOString() }],
-      nowDetail: nowAt === null ? null : { key: key || 'work/p', d: {}, sig: 's', at: nowAt } };
+      nowDetail: nowAt === null ? null : { key: key || 'work/p', d: {}, sig: 's', at: nowAt }, ...(extra || {}) };
     return liftMem(['prjNewestReadSinceWrite'], { state, activeKey: () => 'work/p' }).prjNewestReadSinceWrite();
   };
   ok(mk(W + 5) === true, 'the newest note read AFTER the write: the card shows it, no stale row');
   ok(mk(W - 5) === false && mk(null) === false, 'read before the write, or never read: the stale row stands');
   ok(mk(W + 5, 'work/other') === false, 'another project\'s read never counts');
+  ok(mk(W - 5, null, { nowWant: { key: 'work/p', scope: 'main', sig: 't' } }) === true, 'a newer note the card has asked for: no row for the one read in between (it would come and go: two shifts)');
+  ok(mk(W - 5, null, { nowWant: { key: 'work/p', scope: 'main', sig: 't' }, nowFailed: { id: 'x', key: 'work/p' } }) === false, '…unless that read FAILED: then the row stands');
   const src = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   ok(/staleWrite: !!state\.staleWrite && !prjNewestReadSinceWrite\(\)/.test(src) && /nowDetail = \{ key: w\.key, d: read\.data, sig: w\.sig, at: startedAt \}/.test(src),
     'the Now tab\'s notices ask it, and the newest read records when it started');
