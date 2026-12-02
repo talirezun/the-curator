@@ -39,6 +39,7 @@ import {
 // buttons stay VISIBLE and disabled, described by the no-key line, whose door
 // lands on Settings › Providers & keys (it used to land on General).
 import { renderRunsOn, renderSpent, aiActionDisabledAttrs, wireAiRunDoors } from '../shared/ai-run.js';
+import { readDomainStats } from '../shared/domain-stats.js';
 import { patchInPlace } from '../shared/morph.js';
 // v3.99.2 — plain-language errors. Every failure this view shows is the plain
 // sentence (deliberate server prose passes through unchanged), with the
@@ -1778,7 +1779,9 @@ async function loadDomainsList(token) {
   // render (this function continues on to loadHealth) paint through it.
   let commit;
   try {
-    const data = await fetchJSON('/api/domains/stats');
+    // One read per arrival, shared with the hosted Add panel (fix round A).
+    const data = typeof readDomainStats === 'function'
+      ? await readDomainStats(() => fetchJSON('/api/domains/stats')) : await fetchJSON('/api/domains/stats');
     if (!isCurrentMount(token)) return; // H1 fix
     commit = () => {
       const nextRows = Array.isArray(data.domains) ? data.domains : [];

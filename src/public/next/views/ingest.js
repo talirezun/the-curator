@@ -211,6 +211,7 @@ import { renderDepthCell } from '../shared/depth-bar.js';
 // single-file outcome. See shared/ai-run.js for its rules (human model label,
 // `formatUsdHonest` only, no tone colour, disabled-never-hidden with no key).
 import { renderRunsOn, renderSpent, aiActionDisabledAttrs, wireAiRunDoors } from '../shared/ai-run.js';
+import { readDomainStats } from '../shared/domain-stats.js';
 // v3.99.2 plain-language errors: one sentence a person can act on, and the raw
 // text below it as "Technical detail (for support):", always visible.
 import {
@@ -1364,8 +1365,10 @@ function dismissSettledElsewhere(id, token) {
  */
 async function fetchDomainStats() {
   try {
-    const res = await fetch('/api/domains/stats');
-    const data = await res.json();
+    // One read per arrival, shared with the domain page (shared/domain-stats.js,
+    // fix round A); a suite's lifted copy without the helper reads on its own.
+    const load = () => fetch('/api/domains/stats').then((r) => r.json());
+    const data = typeof readDomainStats === 'function' ? await readDomainStats(load) : await load();
     const readonly = new Set(data.readonlyDomains || []);
     return {
       list: (data.domains || [])

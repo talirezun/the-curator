@@ -489,6 +489,32 @@ section('§8 the read-only payload: sourcesIn, source, and sources added');
   }
 }
 
+// Fix round A (audit minor 6): ONE GET /api/domains/stats per arrival — the
+// domain page and its hosted Add panel share a read that starts within
+// SHARE_MS, each with its own copy; a failure is never shared.
+{
+  const DS = await import('../src/public/next/shared/domain-stats.js');
+  DS.__resetDomainStats();
+  let calls = 0;
+  const loader = () => { calls++; return Promise.resolve({ domains: [{ slug: 'a' }] }); };
+  const t0 = 1_000_000;
+  const [a, b] = await Promise.all([DS.readDomainStats(loader, t0), DS.readDomainStats(loader, t0 + 200)]);
+  ok(calls === 1, 'two reads 200 ms apart: ONE request (got ' + calls + ')');
+  ok(a !== b && JSON.stringify(a) === JSON.stringify(b), '…each caller gets its own copy of the same answer');
+  a.domains[0].slug = 'changed';
+  ok(b.domains[0].slug === 'a', '…so one caller cannot change what the other reads');
+  await DS.readDomainStats(loader, t0 + DS.SHARE_MS + 1);
+  ok(calls === 2, 'a read after SHARE_MS asks again');
+  DS.__resetDomainStats();
+  let failed = 0;
+  const bad = () => { failed++; return Promise.reject(new Error('offline')); };
+  await DS.readDomainStats(bad, t0).catch(() => {});
+  await new Promise((r) => setTimeout(r, 0));
+  await DS.readDomainStats(loader, t0 + 10);
+  ok(failed === 1 && calls === 3, 'a failed read is never shared: the next caller asks again');
+  DS.__resetDomainStats();
+}
+
 rmSync(TMP, { recursive: true, force: true });
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 if (fail) { console.log('FAIL'); process.exit(1); }

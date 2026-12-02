@@ -496,6 +496,27 @@ try {
     && !!document.querySelector('[data-kit-filter="all"][aria-pressed="true"]') && !document.querySelector('[data-kit-table="dm-files"]')));
   await setPro(false);
 
+  // ── 10b. Home → Your brain reads the domain list ONCE (fix round A, audit
+  //    minor 6: the page and its hosted Add panel each fetched it). ──────────
+  {
+    await click('#rail .rail-btn[data-view="home"]');
+    await until('Home', () => !document.querySelector('[data-kit-tabs="dmt"]') && !!document.querySelector('#view-root [data-brain], #view-root .hm-page'), null, 15000).catch(() => null);
+    await delay(1200);
+    await page.evaluate(() => {
+      window.__statsReads = 0;
+      if (!window.__fetchCounted) {
+        const f = window.fetch.bind(window);
+        window.fetch = (u, i) => { if (String(u).split('?')[0] === '/api/domains/stats') window.__statsReads++; return f(u, i); };
+        window.__fetchCounted = true;
+      }
+    });
+    await click('#rail .rail-btn[data-view="domains"]');
+    await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 15000);
+    await delay(2000);
+    const reads = await page.evaluate(() => window.__statsReads);
+    step('Home → Your brain: ONE GET /api/domains/stats (the page and its Add panel share it)', reads === 1, 'reads: ' + reads);
+  }
+
   // ── 11. 375 px ────────────────────────────────────────────────────────────
   await page.setViewport(375, 812, 2);
   await delay(600);
