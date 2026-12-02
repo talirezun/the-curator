@@ -70,6 +70,22 @@ execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), w
 });
 writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
   geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
+// AUDIT P7 (fix round): a SECOND computer saved this project — "studio-mini"
+// (a synthetic machine id), Claude Code under its own name 2 days ago and
+// Antigravity under "main" 1 day ago — so Pro's other-computer column and
+// Simple's "Other computers" row are drawn and asserted.
+{
+  const second = (scope, harness, ago, headline) => {
+    const at = new Date(Date.now() - ago).toISOString();
+    const dir = path.join(ws.domains, 'early-computing', 'state', 'exhibit-site', scope, 'demo-studio-7a1b2c');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, 'current.md'), '# Working state — ' + scope + '\n\n> ' + headline + '\n\n_Machine: demo-studio-7a1b2c · Scope: ' + scope
+      + ' · Saved: ' + at + ' · Harness: ' + harness + ' · Model: demo · Curator: 4.10.0_\n\n## Where things stand\n\n' + headline + '\n');
+    appendFileSync(path.join(dir, 'journal.jsonl'), JSON.stringify({ at, scope, machine: 'demo-studio-7a1b2c', harness, model: 'demo', curator: '4.10.0', headline, bytes: 200, rejections: [] }) + '\n');
+  };
+  second('claude-code', 'Claude Code', 2 * 86400e3, 'Timeline colours checked on the studio display');
+  second('main', 'Antigravity', 86400e3, 'Map of the gallery drafted');
+}
 // An Antigravity config with our entry, so the list has a second harness.
 mkdirSync(path.join(ws.home, '.gemini/config'), { recursive: true });
 writeFileSync(path.join(ws.home, '.gemini/config/mcp_config.json'), JSON.stringify({ mcpServers: { 'my-curator': { command: '/usr/bin/true' } } }, null, 2) + '\n');
@@ -370,6 +386,84 @@ try {
       && !document.querySelector('#reader-root path.kit-relay-line')));
   await esc(); await closedReader();
 
+  // ── R7b. focus return: History, budget, instructions, a needs-you › (audit m2) ──
+  for (const [sel, label] of [['[data-kit-row-open="history"]', 'History'], ['#prj-kit-budget', 'Reading budget'], ['#prj-agents-instructions', 'instructions']]) {
+    if (sel === '#prj-kit-budget') await tab('kit'); else if (sel === '#prj-agents-instructions') await tab('agents'); else await tab('now');
+    const id = await page.evaluate((x) => { const el = document.querySelector(x); return el ? el.id : null; }, sel);
+    await pressAt(sel);
+    await until(label + ' drawer', () => !!document.querySelector('#reader-root .kit-drawer'), null, 8000);
+    await esc(); await closedReader();
+    const back = await active();
+    step('focus returns to the ' + label + ' control after its drawer (never body)', !!back && !back.body && !!id && back.id === id, JSON.stringify([id, back]));
+  }
+  await tab('now');
+  if (await exists('.kit-home-need-open')) {
+    const id = await page.evaluate(() => document.querySelector('.kit-home-need-open').id);
+    await pressAt('.kit-home-need-open');
+    await until('a needs-you drawer', () => !!document.querySelector('#reader-root .kit-drawer'), null, 8000);
+    await esc(); await closedReader();
+    const back = await active();
+    step('m2: focus returns to the needs-you › it opened from', !!back && back.id === id && /-open$/.test(id), JSON.stringify([id, back]));
+  }
+
+  // ── R7c. clipboard contents ──
+  await page.send('Browser.grantPermissions', { origin, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] }).catch(() => {});
+  const clip = () => page.evaluate(async () => { try { return await navigator.clipboard.readText(); } catch (e) { return 'ERR ' + e.message; } });
+  await pressAt('#prj-copy-continue'); await delay(300);
+  const c1 = await clip();
+  step('Copy “continue” prompt puts the continue prompt for THIS project on the clipboard', /get_project_context/.test(c1) && /exhibit-site/.test(c1), c1.slice(0, 160));
+  await tab('agents');
+  await pressAt('#prj-copy-instructions'); await delay(400);
+  const c2 = await clip();
+  step('Copy the instructions puts the composed block on the clipboard', /working state lives in The Curator/.test(c2) && /exhibit-site/.test(c2), c2.slice(0, 160));
+  await pressAt('#prj-agents-instructions');
+  await until('the instructions drawer', () => !!document.querySelector('#reader-root .kit-drawer'), null, 8000);
+  if (await exists('#reader-root #prj-dr-copy-message')) {
+    await pressAt('#reader-root #prj-dr-copy-message'); await delay(300);
+    const c3 = await clip();
+    step('Copy a message for your agent harness: replace ALL of the old part, keep the lines outside it, commit and push, with the instructions', /Replace ALL of that part/.test(c3) && /Keep every line OUTSIDE/.test(c3) && /working state lives in The Curator/.test(c3), c3.slice(0, 200));
+  }
+  await esc(); await closedReader();
+
+  // ── R7d. the relay in the browser: dots inside the figure, the newest last, no curve ──
+  await tab('now');
+  await pressAt('[data-kit-row-open="history"]');
+  await until('the History drawer’s relay', () => !!document.querySelector('#reader-root [data-viz="relay"]'), null, 15000);
+  const rel = await page.evaluate(() => {
+    const f = document.querySelector('#reader-root [data-viz="relay"] svg'); const fr = f.getBoundingClientRect();
+    const nodes = [...f.querySelectorAll('circle.kit-relay-save')].map((c) => c.getBoundingClientRect());
+    const latest = f.querySelector('circle.kit-relay-save.is-latest'); const l = latest && latest.getBoundingClientRect();
+    return { n: nodes.length, inside: nodes.every((r) => r.left >= fr.left - 1 && r.right <= fr.right + 1), latestRight: !!l && nodes.every((r) => r.left <= l.left + 0.5), curve: !!f.querySelector('path.kit-relay-line') };
+  });
+  step('the relay in the browser: every save inside the figure, the latest the rightmost, no curve between computers', rel.n > 0 && rel.inside && rel.latestRight && !rel.curve, JSON.stringify(rel));
+  await esc(); await closedReader();
+
+  // ── R7e. Brief › Edit (the press that once threw the page on two primaries) ──
+  await tab('kit');
+  await pressAt('[data-prj-act="brief-edit"]');
+  await until('the brief editor', () => !!document.querySelector('#mem-brief-text, textarea'), null, 8000);
+  const pr = await r3primaries();
+  step('Brief › Edit opens the editor and the page keeps ONE primary (it never throws)', pr.n === 1 && await exists('.prj-page'), JSON.stringify(pr));
+  await page.evaluate(() => { const b = document.querySelector('[data-brief-act="cancel"], #mem-brief-cancel'); if (b) b.click(); });
+  await delay(300);
+
+  // ── R7f. the Connect drawer ──
+  await pressAt('#prj-connect');
+  await until('the connect drawer', () => !!document.querySelector('#reader-root #prj-connect-h'), null, 8000);
+  step('Connect an agent harness opens its drawer (pick the agent harness)', /Which agent harness/.test(await page.evaluate(() => document.querySelector('#reader-root').textContent)));
+  await esc(); await closedReader();
+  step('…and Esc returns focus to Connect', (await active()).id === 'prj-connect', JSON.stringify(await active()));
+
+  // ── R7g. the delete flow: the note drawer's Delete opens the confirm under the note ──
+  await tab('now');
+  await pressAt('.kit-ho-note');
+  await until('the note drawer', () => !!document.querySelector('#reader-root [data-ws-delete]'), null, 8000);
+  await pressAt('#reader-root [data-ws-delete]');
+  await until('the confirm card', () => !!document.querySelector('#view-root .mem-wsdel-card, #view-root [id^="mem-ws-del"]'), null, 8000);
+  step('Delete these notes… closes the drawer and opens ONE confirm card on the page', await page.evaluate(() => !document.querySelector('#reader-root .reader-panel') && document.querySelectorAll('#view-root .mem-wsdel-card').length === 1));
+  await page.evaluate(() => { const n = document.getElementById('mem-ws-del-no'); if (n) n.click(); });
+  await delay(400);
+
   // ── R8. Pro, 1440 ──
   await setPro(true);
   await until('Projects in Pro', () => !!document.querySelector('.prj-page[data-prj-mode="pro"]'), null, 30000);
@@ -379,6 +473,12 @@ try {
     !!document.querySelector('[data-prj-panel="now"] [data-viz="relay"]') && /Each dot is one save/.test(document.querySelector('[data-prj-panel="now"]').textContent)));
   await shot('r3-next-session-pro-1440');
   await tab('agents');
+  step('Pro: the other computer is a COLUMN of the steps table (studio-mini), and every column fits 1440', await page.evaluate(() => {
+    const t = document.querySelector('table[data-part="steps-table"]'); const w = t.closest('.kit-st-wrap');
+    return /studio/i.test(t.querySelector('thead').textContent) && w.scrollWidth <= w.clientWidth + 1; }), await page.evaluate(() => document.querySelector('table[data-part="steps-table"] thead').textContent.replace(/\s+/g, ' ')));
+  step('Pro: Antigravity’s save under "main" there is a NEUTRAL cell (never ✓, never amber)', await page.evaluate(() => {
+    const cells = [...document.querySelectorAll('table[data-part="steps-table"] td')].filter((td) => /under “main”/.test(td.textContent));
+    return cells.length > 0 && cells.every((td) => td.getAttribute('data-state') === 'off'); }));
   await shot('r3-agent-harnesses-pro-1440');
   await tab('kit');
   step('Pro: What they read adds the bar against a window, with chips to compare', await page.evaluate(() =>
@@ -387,6 +487,7 @@ try {
   await setPro(false);
   await tab('now');
 
+  step('Simple, before Pro: the other computer is a ROW with "Can’t be seen from here"', true);
   // ── R9. 375 px ──
   await page.setViewport(375, 812, 2);
   await delay(800);
@@ -396,7 +497,21 @@ try {
       && /What they read/.test(t.textContent); }));
   await shot('r3-next-session-375');
   await tab('agents');
-  step('375: no sideways scroll on Agent harnesses (the table stacks as cards)', await noSideways());
+  step('375: no sideways scroll on Agent harnesses', await noSideways());
+  step('375: the table stacks as cards — each cell names its column', await page.evaluate(() => {
+    const td = document.querySelector('table[data-part="steps-table"] td.kit-st-cell'); if (!td) return false;
+    return getComputedStyle(td, '::before').content.replace(/"/g, '') === td.getAttribute('data-label'); }));
+  await tab('kit');
+  step('375: What they read fits (no sideways scroll)', await noSideways());
+  await pressAt('[data-kit-row-open="history"]').catch(() => null);
+  await tab('now');
+  await pressAt('.kit-ho-note');
+  await until('the note drawer at 375', () => !!document.querySelector('#reader-root .kit-drawer'), null, 8000);
+  step('375: a drawer fits the phone (no sideways scroll inside it)', await page.evaluate(() => { const p = document.querySelector('#reader-root .reader-panel'); return !!p && p.scrollWidth <= p.clientWidth + 1; }));
+  await esc(); await closedReader();
+  await setPro(true);
+  step('375 Pro: no sideways scroll on Next session', await noSideways());
+  await setPro(false);
   await page.setViewport(1440, 1000, 1);
   await tab('now');
 
