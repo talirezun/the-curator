@@ -1,0 +1,25 @@
+/* shared/harness-pick.css — "Which do you use?" (v4.11, the two Connect
+   drawers' pick step, shared/harness-pick.js). Classes `kit-pick-*` only. */
+.kit-pick { display: grid; gap: var(--space-7); }
+.kit-pick-q { margin: 0; font: var(--weight-semibold) var(--text-md)/1.3 var(--font-sans); color: var(--text); }
+.kit-pick-search { position: relative; display: flex; align-items: center; }
+.kit-pick-glass { position: absolute; left: var(--space-5); color: var(--text-3); pointer-events: none; }
+.kit-pick-input {
+  width: 100%; min-height: 36px; padding: var(--space-4) var(--space-6) var(--space-4) calc(var(--space-5) + 22px);
+  border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface);
+  font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text);
+}
+.kit-pick-input::placeholder { color: var(--text-3); }
+.kit-pick-input:focus { outline: none; border-color: var(--border-focus); }
+.kit-pick-input:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.kit-pick-results { display: grid; gap: var(--space-8); }
+.kit-pick-list { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); overflow: hidden; }
+.kit-pick-list > .kit-row + .kit-row,
+.kit-pick-list > .kit-pick-more { border-top: 1px solid var(--border-subtle); }
+.kit-pick-empty { margin: 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); color: var(--text-2); }
+.kit-pick-two { margin: 0; }
+/* The chosen harness's head: "Runs in …" and the one-setup sentence. */
+.kit-pick-runs { margin: 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); color: var(--text-2); }
+.kit-pick-copy { display: grid; gap: var(--space-3); }
+.kit-pick-copy pre { margin: 0; padding: var(--space-5) var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); font: var(--weight-regular) var(--text-sm)/1.4 var(--font-mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.kit-pick-cross-link { margin: 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); color: var(--text-2); }

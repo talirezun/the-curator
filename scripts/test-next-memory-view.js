@@ -13774,6 +13774,8 @@ for (const n of ['prjSidebarMark', 'prjNowSplit', 'prjFirstRail', 'firstTaskProm
   'noteDrawer', 'historyDrawer', 'prjDrawerContent', 'prjDomainNeeded', 'prjFlashOn', 'prjFlashApply', 'prjCopy']) NOT_EXECUTED[n] = PROJECTS_R3;
 const CONNECT_FLOW = 'phase 2, the one connect flow (D8) in the reader: connectFlowHtml is EXECUTED in test-projects-page.js; the install calls are views/mcp-install.js\'s (test-next-mcp-install.js); the flow is driven in a real browser by e2e-projects.mjs';
 for (const n of ['openConnectFlow', 'connectModel', 'plainOf', 'paintConnect', 'connectChoose', 'connectStatus', 'connectPlan', 'connectApply', 'connectCopy', 'connectAdd']) NOT_EXECUTED[n] = CONNECT_FLOW;
+const CONNECT_PICK = 'v4.11 (harness setup, D1/D2): the agent door\'s "Which do you use?" glue — it feeds the catalogue into shared/harness-pick.js (pickModel, pickListHtml, chosenHeadHtml: EXECUTED in test-harness-doors.js over the real catalogue) and repaints only the list on a keystroke; driven in a real browser by e2e-projects.mjs';
+for (const n of ['connectPickModel', 'catalogueFromSetup', 'connectPickListHtml', 'repaintConnectList', 'connectPick', 'goChatDoor']) NOT_EXECUTED[n] = CONNECT_PICK;
 // v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,
 // with the real loadIndex, initialPick and a recorded selectProject, in
 // scripts/test-nav-transition.js §5; measured in a browser by e2e-navigation.mjs.

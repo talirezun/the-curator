@@ -50,17 +50,19 @@ const PRODUCTS = [
   { id: 'claude-code', label: 'Claude Code', aliases: ['claude-code', 'claudecode'] },
   // A DIFFERENT PRODUCT. See rule 1 — and mcp-clients.js, which maps the
   // desktop app's own client name `claude-ai` here, never to claude-code.
-  { id: 'claude-desktop', label: 'Claude Desktop', aliases: ['claude-desktop', 'claude-ai'] },
-  { id: 'codex', label: 'OpenAI Codex CLI', aliases: ['codex', 'codex-cli', 'openai-codex', 'openai-codex-cli', 'codex-mcp-client'] },
+  // v4.11 (owner D7): the label is "Claude app (chat)"; `claude-app` is its
+  // lookup key (the trailing "(chat)" is a variant), the old name stays one.
+  { id: 'claude-desktop', label: 'Claude app (chat)', aliases: ['claude-desktop', 'claude-ai', 'claude-app'] },
+  { id: 'codex', label: 'Codex', aliases: ['codex', 'codex-cli', 'openai-codex', 'openai-codex-cli', 'codex-mcp-client', 'codex-app', 'chatgpt-codex'] },
   { id: 'gemini-cli', label: 'Gemini CLI', aliases: ['gemini-cli', 'gemini-cli-mcp-client'] },
   { id: 'cursor', label: 'Cursor', aliases: ['cursor', 'cursor-vscode'] },
-  { id: 'copilot-cli', label: 'GitHub Copilot CLI', aliases: ['copilot-cli', 'github-copilot-cli', 'copilot', 'github-copilot-developer'] },
+  { id: 'copilot-cli', label: 'GitHub Copilot', aliases: ['copilot-cli', 'github-copilot-cli', 'copilot', 'github-copilot-developer', 'github-copilot'] },
   { id: 'cline', label: 'Cline', aliases: ['cline', '@cline-core'] },
   { id: 'opencode', label: 'OpenCode', aliases: ['opencode'] },
   { id: 'goose', label: 'goose', aliases: ['goose', 'goose-desktop'] },
   { id: 'kilo', label: 'Kilo', aliases: ['kilo'] },
   { id: 'dsh', label: 'DeepSeek Harness', aliases: ['dsh', 'deepseek-harness', 'dsh-mcp-client'] },
-  { id: 'windsurf', label: 'Windsurf / Devin Desktop', aliases: ['windsurf', 'windsurf-devin-desktop'] },
+  { id: 'windsurf', label: 'Devin Desktop (Windsurf)', aliases: ['windsurf', 'windsurf-devin-desktop', 'devin-desktop'] },
   { id: 'zed', label: 'Zed', aliases: ['zed'] },
   { id: 'aider', label: 'Aider', aliases: ['aider'] },
   // The adapter row landed in v3.76.0 (same id and label, asserted by

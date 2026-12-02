@@ -137,7 +137,8 @@ section('§5 the client list lives in the ⓘ, and the docs back it');
   const e = EXPLAINERS['settings.mcp-connect'];
   const all = JSON.stringify(e);
   const guide = readFileSync(path.join(ROOT, 'docs/mcp-user-guide.md'), 'utf8');
-  for (const c of ['Claude Desktop', 'Claude Code', 'Cursor']) { ok(all.includes(c), `the ⓘ names ${c}`); ok(guide.includes(c), `CONTROL: docs/mcp-user-guide.md names ${c} too`); }
+  // v4.11 (owner D7): the chat app is named "the Claude app" on screen.
+  for (const c of ['Claude app', 'Claude Code', 'Cursor']) { ok(all.includes(c), `the ⓘ names ${c}`); ok(guide.includes(c), `CONTROL: docs/mcp-user-guide.md names ${c} too`); }
   ok(/ChatGPT[^.]*cannot run (?:a )?local server/.test(all), '…and the honest exclusion, as a MECHANISM');
   ok(e.title === 'Agent harnesses', 'the ⓘ is titled like the section');
   const { renderMcpPage, baseState } = await import('./test-helpers/mcp-page-sandbox.js');

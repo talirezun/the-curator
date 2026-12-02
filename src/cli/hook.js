@@ -126,7 +126,7 @@ export const HARNESS_HOOKS = Object.freeze({
   },
   codex: {
     id: 'codex',
-    label: 'OpenAI Codex CLI',
+    label: 'Codex',
     // `SessionStart` exists, but its context-injection envelope is unmeasured.
     sessionStart: { emit: null, withheld: 'the session-start injection envelope is unverified on this harness' },
     // The ONE blocking pre-compaction hook the research found. `{"continue":
@@ -158,7 +158,7 @@ export const HARNESS_HOOKS = Object.freeze({
   },
   'copilot-cli': {
     id: 'copilot-cli',
-    label: 'GitHub Copilot CLI',
+    label: 'GitHub Copilot',
     sessionStart: { emit: null, withheld: 'the sessionStart envelope is unverified on this harness' },
     preCompact: { emit: null, withheld: 'the preCompact envelope is unverified on this harness' },
     stop: { emit: null, withheld: 'the agentStop envelope is unverified — hooks block execution, but the ask shape is unmeasured' },

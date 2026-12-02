@@ -146,6 +146,9 @@ export function domainMenuOptions(o) {
     // v4.7.0 (P5-D8, B-SB1): create from the domain, too — opens the wizard in place.
     out.push({ value: 'start-shared', label: 'Start a new Shared Brain…', action: true });
   }
+  // v4.11 (harness setup, owner D2): Your brain's door for a chat app. It
+  // lives here until the three-brain rail gives Your brain its own header.
+  if (opts.offerChat) out.push({ value: 'connect-chat', label: 'Connect a chat app…', action: true });
   out.push({ value: 'delete', label: 'Delete…', action: true });
   return out;
 }

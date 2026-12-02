@@ -68,6 +68,28 @@ const E = {
     guide: { key: 'context.setup', heading: 'The Setup check in the app' },
   },
 
+  // v4.11 (harness setup, owner D1 · D2, 2026-12-02): the two Connect doors.
+  'connect.one-setup': {
+    label: 'About one setup',
+    title: 'One setup, several places',
+    lead: 'A terminal, a desktop app and an editor extension of one agent harness share one setup. Set it up once.',
+    points: [
+      { icon: 'harness', text: 'Simple names the places its maker confirms.' },
+      { icon: 'computer', text: 'A cloud or web version cannot reach this computer.' },
+    ],
+    guide: { key: 'connect.one-setup', heading: 'Where each agent harness runs — one setup, several places' },
+  },
+  'connect.chat-app': {
+    label: 'About connecting a chat app',
+    title: 'A chat app',
+    lead: 'A chat app searches your domains and saves to them. It needs the connection and the my-curator skill.',
+    points: [
+      { icon: 'harness', text: 'No project, instruction file or first save.' },
+      { icon: 'check', text: 'Try one question; the answer names your domains.' },
+    ],
+    guide: { key: 'connect.chat-app', heading: 'Connect a chat app (Your brain)' },
+  },
+
   'projects.budget': {
     label: 'About the reading budget',
     title: 'The reading budget',
@@ -201,7 +223,7 @@ const E = {
       { icon: 'agent', text: 'Your agent writes the drafts; The Curator sends nothing to a model.' },
       { icon: 'check', text: 'Nothing is kept until you approve each document.' },
     ],
-    try: 'Paste it into Claude Code, Claude Desktop or Cursor.',
+    try: 'Paste it into Claude Code, the Claude app or Cursor.',
     guide: { key: 'memory.foundations-edit', heading: 'Start a project' },
   },
 
@@ -679,7 +701,7 @@ const E = {
     title: 'Agent harnesses',
     lead: 'One row per agent harness found on this computer, and whether it reaches My Curator.',
     points: [
-      { icon: 'computer', text: 'Works with Claude Desktop, Claude Code, Cursor and Antigravity.' },
+      { icon: 'computer', text: 'Works with the Claude app, Claude Code, Cursor and Antigravity.' },
       { icon: 'check', text: 'Install for me changes only The Curator’s own line, keeping a backup.' },
       { icon: 'search', text: 'ChatGPT’s web app cannot connect: it cannot run local servers.' },
     ],

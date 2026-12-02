@@ -149,7 +149,7 @@ export const WIN_PROCS_SCRIPT = "$ErrorActionPreference='SilentlyContinue'; "
  * change concludes the reading is wrong.
  */
 export const STALE_REMEDY =
-  'Restart the app that launched it — usually Claude Desktop — so it loads the current version.';
+  'Restart the app that launched it — usually the Claude app — so it loads the current version.';
 
 /**
  * The remedy for ONE app (v3.88.0, the owner's decision 3): the app's name and
@@ -170,10 +170,10 @@ export function staleRemedyFor(app, platform = process.platform) {
   if (a.via === 'cli') return `End that ${label} session (type /exit, or close its terminal) and start a new one.`;
   if (platform === 'darwin') {
     const menu = isDesktop ? 'Claude › Quit, or ⌘Q' : '⌘Q';
-    return `Quit ${label} (${menu} — closing the window is not enough) and reopen it.${codeTab}`;
+    return `Quit ${isDesktop ? 'the Claude app' : label} (${menu} — closing the window is not enough) and reopen it.${codeTab}`;
   }
-  if (platform === 'win32') return `Quit ${label} fully (system tray → Quit) and reopen it.${codeTab}`;
-  return `Quit ${label} and reopen it.${codeTab}`;
+  if (platform === 'win32') return `Quit ${isDesktop ? 'the Claude app' : label} fully (system tray → Quit) and reopen it.${codeTab}`;
+  return `Quit ${isDesktop ? 'the Claude app' : label} and reopen it.${codeTab}`;
 }
 
 /**

@@ -155,7 +155,10 @@ section('§1  The adapter row says what the vendor docs say, and no more');
   // control is a harness whose row still carries none. v4.6.0 final round 2:
   // Cursor gained ~/.claude (re-audit open 3), so the control moved to Cline,
   // whose skills folder is unverified.
-  ok(A.skillRootsFor('cline', { home: '/h', project: '/p' }).length === 0,
+  // v4.11: Cline's skills folders were verified (docs.cline.bot and the
+  // installed extension), so the control moved to Aider, which has no MCP
+  // client and no skills folder.
+  ok(A.skillRootsFor('aider', { home: '/h', project: '/p' }).length === 0,
     '…and a harness whose row carries no roots gets none (the control)');
   const hn = await import('../src/brain/harness-names.js');
   ok(hn.harnessId('Antigravity') === 'antigravity' && hn.normaliseHarness('antigravity').label === a.label,

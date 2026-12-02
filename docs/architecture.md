@@ -2540,6 +2540,30 @@ authors are addressed to a human.
 `scripts/test-harness-adapters.js` requires set equality with the first and an envelope-class match
 with the second, so a drift reds the suite.
 
+**Where each harness runs (v4.11, owner decisions D1 · D7 · D10, 2026-12-02).** The table also
+carries, per harness, `surfaces` — the places it runs (a terminal command, a desktop app, an editor
+extension) that read ONE setup on a computer — each a fact with `source` and a derived `verified`,
+an optional `detect` signal (`app` · `cli` · `vscodeExt`, seeded only with names that were
+verified) and a `ref` saying where it was checked; `useCases` (`project` lists it in Agents' brain ›
+Connect an agent harness, `knowledge` in Your brain › Connect a chat app); `pickAliases` for the
+search; `outOfReach` (cloud and web versions, said once, never a setup); and `oneSetup`, the sentence
+naming the shared file. A surface never changes readiness: the setup check still reads per harness.
+`harnessCatalogue()` is the doors' list — every MCP harness with a use case, plus the extra picks
+for a real separate setup the app cannot check (`gemini-jetbrains`: Gemini Code Assist in JetBrains
+keeps its own `mcp.json`). The two other "two-setup" cases the research named turned out not to be
+(Cursor's `grok` terminal reads `~/.cursor/mcp.json`; the Windsurf plugin's Cascade reads the Devin
+file), so they are surfaces. The labels are the owner's D7 names (Codex · Claude app (chat) · Devin
+Desktop (Windsurf) · GitHub Copilot); the ids, and so every saved name, are unchanged, and
+`harness-names.js` (and the tray's copy) keep every old label as a lookup key. `appNameFor(id)` is
+the app a quit sentence names ("the Claude app"). `harness-detect.js detectSurfaces()` reads those
+signals for Pro's "found here" (folder names only), sharing the one login-shell answer with
+`detectTools()`; `routes/mcp-install.js statusCatalogue()` puts both into the install status.
+In the views, `shared/harness-pick.js` is the pick step (the pure search, the "Runs in …" line, the
+groups), `views/harness-catalogue.js` reads the status once per session (prefetched on hover or
+focus of a door), `views/connect-chat-model.js` + `connect-chat.js` are Your brain's door (opened
+from a domain page's "···" menu until the three-brain rail), and `views/memory.js` drives the agent
+door with the same pick. `scripts/test-harness-doors.js` holds all of it.
+
 ### `src/brain/github-read-client.js` (v3.63.0)
 
 The HTTP plumbing tier 0's remote mirror needs, **extracted from

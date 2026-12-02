@@ -35,7 +35,7 @@ import path from 'node:path';
 import { shortMachineNames } from '../public/next/shared/machine-name.js';
 import { renderTemplate } from '../public/next/shared/agent-instructions.js';
 import {
-  MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor,
+  MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
 import { normaliseHarness } from './harness-names.js';
 import { gitInvocation } from './subprocess-env.js';
@@ -1306,7 +1306,10 @@ export function collectMachineSetup(o = {}) {
     } else if (namedAlso.length) {
       // The short form on the cell; the dated observation itself rides on
       // the file row (`readAlsoNote`), where Settings prints it in full.
-      bridge = { state: STATES.OK, word: 'configured', via: 'readAlso', note: 'found only in Claude Desktop’s config — observed working that way (2026-09-26)', observation: a?.mcpConfig?.readAlsoNote || null };
+      // v4.11: DOCUMENTED (code.claude.com/docs/en/desktop): the Claude app's
+      // Code tab loads the chat's servers; the Terminal and VS Code do not.
+      // So "connected" here is true for the Code tab only, and the row says so.
+      bridge = { state: STATES.OK, word: 'configured', via: 'readAlso', surfacesOnly: ['code-tab'], note: 'found only in the Claude app’s chat settings — the Code tab uses them; the Terminal and VS Code do not', observation: a?.mcpConfig?.readAlsoNote || null };
     } else if (own.some((f) => f.opaque && f.present)) {
       bridge = { state: STATES.CANT, word: 'config present, format not read' };
     } else {
@@ -1771,6 +1774,14 @@ export function collectProjectSetup(o) {
     // The view builds a numbered guide in the tool's reader from these, and
     // offers Remove only where it would actually take the row away.
     row.reads = [...names];
+    // v4.11 (D1, D10): where this harness runs — static facts from the adapter
+    // table, never a check. Simple draws the verified ones only.
+    {
+      const sf = a ? harnessSurfaces(a.id) : null;
+      row.surfaces = sf ? sf.surfaces.map(surfaceJson) : [];
+      if (sf && sf.oneSetup) row.oneSetup = sf.oneSetup;
+      if (sf && sf.outOfReach.length) row.outOfReach = sf.outOfReach.slice();
+    }
     if (a) row.userAdded = (o.addedTools || []).includes(id);
     // WHY A ROW IS LISTED decides whether it can be removed: a tool that has
     // SAVED this project stays (its saves are this project's record), and a
@@ -2178,7 +2189,7 @@ export function machineRowVerdicts(m, home = '') {
   if (b.state === STATES.OK && b.via === 'readAlso') {
     const f = (m.files || []).find((x) => x.via === 'readAlso' && x.named);
     // Today the only `readAlso` is Claude Desktop's file (harness-adapters.js).
-    const owner = f && /[\\/]Claude[\\/]claude_desktop_config\.json$/.test(f.file) ? { id: 'claude-desktop', label: 'Claude Desktop' } : { id: null, label: 'another app' };
+    const owner = f && /[\\/]Claude[\\/]claude_desktop_config\.json$/.test(f.file) ? { id: 'claude-desktop', label: 'the Claude app' } : { id: null, label: 'another app' };
     connectedVia = { ...owner, display: f ? f.display : null,
       text: `Uses ${owner.label}’s entry.`, note: b.note || null, observation: b.observation || null };
   }

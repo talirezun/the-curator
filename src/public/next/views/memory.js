@@ -412,7 +412,7 @@ import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
 import { infoTip as kitInfoTip } from '../shared/button.js';
 import { activeTab, wireTabs, wireSegmented } from '../shared/tabs.js';
-import { wireRows } from '../shared/row.js';
+import { wireRows, row as kitRowHtml } from '../shared/row.js';
 import { wireTable, nextSort } from '../shared/table.js';
 import { notice } from '../shared/notice.js';
 import { statusChip, marker as kitMarker } from '../shared/status.js';
@@ -420,6 +420,13 @@ import { count as kitCount } from '../shared/labels.js';
 import {
   fetchInstallStatus, requestPlan, requestApply, renderPlanCard, renderResults, isInstallable, failureWords, copyPlanFor,
 } from './mcp-install.js';
+// v4.11 (harness setup, owner D1 · D2 · D10): "Which do you use?" with search,
+// the shared cached catalogue, and the cross-link to Your brain's chat door.
+import {
+  pickModel, pickListHtml, pickStepHtml, pickSkeletonHtml, pickCountWords, chosenHeadHtml, chosenNoteHtml,
+} from '../shared/harness-pick.js';
+import { cachedCatalogue, loadCatalogue, prefetchCatalogue } from './harness-catalogue.js';
+import { requestConnectChat } from './connect-chat.js';
 // v4.2.0 fix (e2e A, confusion 7): a computer is shown by its NAME, never its folder id.
 import { machineDisplayName } from '../shared/machine-name.js';
 // v3.99.2: plain-language errors. A failed request on this page becomes the
@@ -4365,7 +4372,20 @@ function prjAgentsModel() {
   const items = data ? needsItems(data, { pro, machineWord: word, rest }) : [];
   const folderNeed = items.some((x) => x && x.id === 'folder');
   const conn = connectionNotice(prjCapture());
-  const tbl = data ? stepsTableModel(data, { machineWord: word, pro }) : null;
+  // v4.11 (D10): Pro marks the places each harness runs that were FOUND on
+  // this computer — from the shared, cached install status, read once (a
+  // paint never waits on it; it repaints when it lands).
+  let found = null;
+  if (pro) {
+    const cat = cachedCatalogue();
+    if (cat) found = Object.fromEntries(cat.map((e) => [e.id, Object.fromEntries((e.surfaces || []).map((x) => [x.id, x.detected === true ? true : x.detected === false ? false : null]))]));
+    else if (!state.prjCatalogueAsked) {
+      state.prjCatalogueAsked = true;
+      const tk = myMountToken;
+      loadCatalogue().then((r) => { if (r && r.ok && isCurrentMount(tk) && isPro()) render(tk); });
+    }
+  }
+  const tbl = data ? stepsTableModel(data, { machineWord: word, pro, found }) : null;
   if (tbl) {
     const crs = computerRows(data);
     tbl.computers = tbl.computers.map((c) => ({ ...c, index: (crs.find((r) => r.name === c.name) || {}).index }));
@@ -13340,6 +13360,15 @@ function wireProjects(token) {
     if (b && page.contains(b)) prjFlashOn(b);
   }, true);
 
+  // v4.11 (fluency): the Connect drawer's pick list is read on HOVER or
+  // FOCUS of its door, so the press finds it already in hand.
+  const warmConnect = (e) => {
+    const b = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-prj-act="connect"]') : null;
+    if (b && page.contains(b)) prefetchCatalogue();
+  };
+  page.addEventListener('pointerover', warmConnect);
+  page.addEventListener('focusin', warmConnect);
+
   page.addEventListener('click', (e) => {
     const chip = e.target && typeof e.target.closest === 'function' ? e.target.closest('[data-kit-filter^="win-"]') : null;
     if (chip && page.contains(chip)) {
@@ -13388,9 +13417,22 @@ function wireProjects(token) {
 // a preview of the exact change, exactly as Settings › MCP bridge does.
 
 function openConnectFlow(token, toolId = '') {
-  state.connect = { step: 'pick', tool: null, status: null, plan: null, results: null, busy: null, error: null, epoch: null };
+  state.connect = { step: 'pick', tool: null, status: null, plan: null, results: null, busy: null, error: null, epoch: null, query: '', extra: null };
   if (!setupFor()) maybeLoadSetup(token);
   paintConnect(token);
+  // v4.11: the pick list (one entry per harness, where it runs, what was
+  // found here) comes from the shared, cached install status; until it
+  // lands the list is a skeleton, and only the list is repainted.
+  if (!cachedCatalogue()) {
+    const c = state.connect;
+    loadCatalogue().then((r) => {
+      if (state.connect !== c) return;
+      // A status that could not be read is not the end of the flow: the
+      // list falls back to this project's setup reading (no "found here").
+      if (!r || !r.ok) c.catalogueFailed = true;
+      if (c.step === 'pick' && isCurrentMount(token)) repaintConnectList();
+    });
+  }
   if (toolId && toolId !== CUSTOM_TOOL_VALUE) connectChoose(toolId, token).catch((err) => reportAsyncMountFailure(token, err));
 }
 
@@ -13402,16 +13444,21 @@ function connectModel() {
   const data = s && s.data;
   const m = { step: c.step, chosen: null };
   if (c.step === 'pick') {
-    const rows = data ? harnessRows(data, { machineWord: thisMachine() }) : [];
-    m.harnesses = rows.map((r) => ({ id: r.id, label: r.label, kind: r.kind,
-      meta: r.kind === 'ready' ? 'Connected here and ready' : r.meta || 'On this project’s list' }));
-    for (const a of (data && data.addable) || []) {
-      if (!a || !a.id || rows.some((r) => r.id === a.id)) continue;
-      m.harnesses.push({ id: a.id, label: a.id === CUSTOM_TOOL_VALUE ? 'Another agent…' : (a.label || a.id),
-        meta: a.id === CUSTOM_TOOL_VALUE ? 'Any other agent that can connect to The Curator — you name it' : 'Not set up for this project yet',
-        kind: a.id === CUSTOM_TOOL_VALUE ? '' : 'off' });
-    }
-    if (!data) m.harnesses = [{ id: 'wait', label: 'Checking this computer…', meta: '', kind: 'working' }];
+    // v4.11 (owner D1 · D2, mockups m1/m4): "Which do you use?" with search.
+    m.pickHtml = pickStepHtml({ inputId: CONNECT_PICK_ID, query: c.query || '', listHtml: connectPickListHtml(),
+      countWords: connectPickModel() ? pickCountWords(connectPickModel()) : '' });
+    m.otherHtml = '<p class="kit-pick-cross-link">' + escapeHtml('Using the Claude app’s chat to read your notes, not to work on this project? That is a chat app, set up in Your brain.')
+      + ' <button type="button" class="kit-link" data-kit-link data-prj-connect="chat-door">Connect a chat app<span aria-hidden="true">›</span></button></p>';
+    return m;
+  }
+  if (c.step === 'extra') {
+    // An entry with its own setup the app cannot check (D1's real two-setup
+    // case: Gemini Code Assist in JetBrains). Said, never checked.
+    const e = (cachedCatalogue() || []).find((x) => x && x.id === c.tool) || null;
+    m.step = 'computer';
+    m.chosen = { id: c.tool, label: e ? e.label : c.tool };
+    m.chosenHeadHtml = e ? chosenHeadHtml(e, { pro: isPro() }) : '';
+    m.computerHtml = '<p class="prj-sub">' + escapeHtml(e && e.ownSetup ? e.ownSetup : 'The Curator can’t check this one from here.') + '</p>';
     return m;
   }
   const t = data && (data.tools || []).find((x) => x && x.id === c.tool);
@@ -13419,6 +13466,16 @@ function connectModel() {
   // the user goes ahead; until then its words come from the addable list.
   const a = !t && data ? (data.addable || []).find((x) => x && x.id === c.tool) : null;
   m.chosen = { id: c.tool, label: (t && t.label) || (a && a.label) || c.tool };
+  // v4.11 (mockup m2): where it runs, "one setup covers …", and what this
+  // setup does not cover — from the shared catalogue when it is in hand.
+  {
+    const e = (cachedCatalogue() || []).find((x) => x && x.id === c.tool) || null;
+    const base = e || (t && Array.isArray(t.surfaces) ? { surfaces: t.surfaces, oneSetup: t.oneSetup || null, outOfReach: t.outOfReach || [] } : null);
+    if (base) {
+      m.chosenHeadHtml = chosenHeadHtml(base, { pro: isPro() });
+      m.noteHtml = chosenNoteHtml(base);
+    }
+  }
   if (c.error) m.outcome = { tone: 'error', title: 'That did not finish.', line: c.error };
   if (c.busy === 'status' || c.busy === 'add' || (!t && !a)) {
     m.computerHtml = '<p class="prj-wait" aria-busy="true">Checking ' + escapeHtml(m.chosen.label) + ' on this computer…</p>';
@@ -13467,8 +13524,80 @@ function connectModel() {
       + '<div class="prj-actions"><button type="button" class="btn btn-primary btn-xs" data-prj-connect="go-ahead">'
       + escapeHtml('Add ' + m.chosen.label + ' to this project') + '</button></div>';
   m.computerDone = !!t && mine.length > 0 && mine.every(settled);
+  m.blockDone = !!t && project.filter((x) => x.key === 'block').every(settled);
   m.complete = !!t && m.computerDone && project.length > 0 && project.every(settled);
   return m;
+}
+
+// ── v4.11: THE PICK LIST of the agent door ────────────────────────────────
+const CONNECT_PICK_ID = 'prj-pick-q';
+
+/** The pick list's model, or null while the catalogue loads. */
+function connectPickModel() {
+  const c = state.connect;
+  const s = setupFor();
+  const data = s && s.data;
+  const cat = cachedCatalogue() || (c && c.catalogueFailed && data ? catalogueFromSetup(data) : null);
+  if (!c || !cat) return null;
+  const onProject = new Set(((data && data.tools) || []).filter((t) => t && t.id).map((t) => t.id));
+  return pickModel(cat, { door: 'project', query: c.query || '', onProject, pro: isPro() });
+}
+
+/** The pick list from the setup payload alone (tools + addable carry `surfaces`). */
+function catalogueFromSetup(data) {
+  const out = [];
+  for (const t of (data && data.tools) || []) {
+    if (t && t.id && t.label) out.push({ id: t.id, label: t.label, useCases: ['project', 'knowledge'], surfaces: t.surfaces || [], pickAliases: [], adapter: true, found: false, connected: false });
+  }
+  for (const a of (data && data.addable) || []) {
+    if (!a || !a.id || a.id === CUSTOM_TOOL_VALUE || out.some((x) => x.id === a.id)) continue;
+    out.push({ id: a.id, label: a.label || a.id, useCases: Array.isArray(a.useCases) ? a.useCases : ['project'], surfaces: a.surfaces || [], pickAliases: [], adapter: true, found: false, connected: false });
+  }
+  return out;
+}
+
+/** The list under the field: a skeleton until the catalogue is in. */
+function connectPickListHtml() {
+  const m = connectPickModel();
+  if (!m) return pickSkeletonHtml();
+  const s = setupFor();
+  const data = s && s.data;
+  const onProject = new Set(((data && data.tools) || []).filter((t) => t && t.id).map((t) => t.id));
+  return pickListHtml(m, { pro: isPro(), onProject, machineWord: thisMachine(), othersOpen: state.connect && state.connect.othersOpen === true,
+    otherRowHtml: kitRowHtml({ id: 'connect:' + CUSTOM_TOOL_VALUE, title: 'Another agent…', meta: 'Any other agent that can connect to The Curator — you name it', icon: 'harness', opens: true }) });
+}
+
+/** A keystroke repaints ONLY the list and its count (the field keeps focus and caret). */
+function repaintConnectList() {
+  if (typeof document === 'undefined') return;
+  const list = document.getElementById(CONNECT_PICK_ID + '-list');
+  if (!list) return;
+  list.innerHTML = connectPickListHtml();
+  const m = connectPickModel();
+  const cnt = document.getElementById(CONNECT_PICK_ID + '-count');
+  if (cnt) cnt.textContent = m ? pickCountWords(m) : '';
+}
+
+/** A pick-list press: a chat app crosses to Your brain; an extra pick is said; the rest is today's flow. */
+function connectPick(id, token) {
+  const e = (cachedCatalogue() || []).find((x) => x && x.id === id) || null;
+  const uc = e && Array.isArray(e.useCases) ? e.useCases : [];
+  if (e && !uc.includes('project')) { goChatDoor(); return; }
+  if (e && e.adapter === false) {
+    const c = state.connect;
+    c.step = 'extra'; c.tool = id; c.error = null;
+    paintConnect(token);
+    return;
+  }
+  connectChoose(id, token).catch((err) => reportAsyncMountFailure(token, err));
+}
+
+/** Your brain › Connect a chat app lives on the Domains page (until the three-brain rail). */
+function goChatDoor() {
+  state.connect = null;
+  closeReader();
+  requestConnectChat();
+  navigate('domains');
 }
 
 /** Markup → text, for a one-line notice. */
@@ -13492,14 +13621,22 @@ function paintConnect(token) {
     ? document.getElementById('reader-root') : null;
   if (!root) return;
   bindSetup(root, token);
-  wireRows(root, (id) => {
+  // #reader-root outlives every paint: ONE delegated row listener at a time
+  // (v4.11; before, each repaint added another, and a press ran once per paint).
+  if (connectUnwire) connectUnwire();
+  connectUnwire = wireRows(root, (id) => {
     const s = String(id || '');
+    if (state.connect !== c || !isCurrentReader(c.epoch)) return;
+    if (s.startsWith('pick:')) { connectPick(s.slice(5), token); return; }
     if (s.startsWith('connect:') && s !== 'connect:wait') connectChoose(s.slice(8), token).catch((err) => reportAsyncMountFailure(token, err));
   });
+  const pickInput = document.getElementById(CONNECT_PICK_ID);
+  if (pickInput) pickInput.addEventListener('input', () => { if (state.connect === c) { c.query = pickInput.value; repaintConnectList(); } });
   root.querySelectorAll('[data-prj-connect], [data-mcpi-act]').forEach((b) => {
     b.addEventListener('click', () => {
       const a = b.getAttribute('data-prj-connect') || b.getAttribute('data-mcpi-act');
       if (a === 'back') { c.step = 'pick'; c.tool = null; c.plan = null; c.results = null; c.error = null; paintConnect(token); }
+      else if (a === 'chat-door') goChatDoor();
       else if (a === 'done') { state.connect = null; closeReader(); prjFocus('prj-connect'); }
       else if (a === 'go-ahead') connectAdd(token).then(() => paintConnect(token)).catch((err) => reportAsyncMountFailure(token, err));
       else if (a === 'plan') connectPlan(token).catch((err) => reportAsyncMountFailure(token, err));
@@ -13512,8 +13649,9 @@ function paintConnect(token) {
       else if (a === 'dismiss') { c.results = null; paintConnect(token); }
     });
   });
-  prjFocus('prj-connect-h');
+  prjFocus(c.step === 'pick' && document.getElementById(CONNECT_PICK_ID) ? CONNECT_PICK_ID : 'prj-connect-h');
 }
+let connectUnwire = null;
 
 /** Copy one agent's setup text (the same text Settings › MCP bridge copies),
  *  with the line that says where it goes; a refusal hands the text over. */
@@ -13610,6 +13748,8 @@ async function connectApply(token) {
   if (r.ok) {
     c.results = { action: c.plan.action, planItems: c.plan.items, items: r.data.results };
     c.plan = null;
+    // v4.11: the doors' pick list says "connected" from the status — re-read it.
+    loadCatalogue({ fresh: true }).catch(() => {});
     await loadSetup(state.activeDomain, state.activeProject, token, true);
     if (state.connect !== c) return;
   } else {

@@ -158,7 +158,8 @@ try {
     eq('...otherMachines counts them', pv.otherMachines, 2);
     eq('this machine\'s newest headline is the SECOND save', mine && mine.headline, 'Second on this machine');
     ok('...with the agent time it was written', mine && typeof mine.writtenAt === 'string' && !Number.isNaN(Date.parse(mine.writtenAt)));
-    eq('...the harness label, normalised from what the agent typed', mine && mine.harnessLabel, 'OpenAI Codex CLI');
+    // v4.11 (owner D7): the canonical label is "Codex".
+    eq('...the harness label, normalised from what the agent typed', mine && mine.harnessLabel, 'Codex');
     ok('...its size in bytes', mine && Number.isInteger(mine.bytes) && mine.bytes > 0);
     eq('...and that a previous.md exists beside it', mine && mine.hasPrevious, true);
     eq('a machine with a single save has no previous.md', pv.machines.find((m) => m.machine === 'laptop-b').hasPrevious, false);

@@ -26,6 +26,8 @@ import { fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens } from '../../shared/for
 import { overWindowSentence } from '../../shared/bucket.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
+// v4.11 (harness setup, D1/D10): the plain "Runs in …" line.
+import { runsInWords } from '../../shared/harness-pick.js';
 import {
   harnessRowModel, toolGuideSteps, toolParts, physicalOf, removableOf, machineNamesOf, fixListOf,
   guideStepReason, nextGuideStep, guideTally, stepKeyOfItem, firstTaskPrompt, itemTitle, routeWords,
@@ -801,7 +803,7 @@ export function connectionNotice(capture) {
   return {
     tone: 'attention',
     title: 'An agent saved here, but no connection was logged.',
-    line: 'The save came through a bridge that logs no sessions. Restart the app that launched it (usually Claude Desktop), then the count starts again.',
+    line: 'The save came through a bridge that logs no sessions. Restart the app that launched it (usually the Claude app), then the count starts again.',
   };
 }
 
@@ -1895,6 +1897,17 @@ export function stepsRow(t, data, o = {}) {
 }
 
 /**
+ * A harness's surfaces (the setup payload's `surfaces`, v4.11) with Pro's
+ * "found here" readings merged in from `found` (the install status's
+ * per-surface detection). Never invents a surface; unknown stays unknown.
+ */
+export function surfacesOf(t, found) {
+  const list = Array.isArray(t && t.surfaces) ? t.surfaces.filter((s) => s && isStr(s.label)) : [];
+  const det = found && t && found[t.id] && typeof found[t.id] === 'object' ? found[t.id] : null;
+  return list.map((s) => ({ ...s, detected: det && Object.prototype.hasOwnProperty.call(det, s.id) ? det[s.id] : (s.detected === true ? true : null) }));
+}
+
+/**
  * THE STEPS TABLE'S MODEL (P7-7): this computer's rows; ANOTHER COMPUTER is
  * a ROW in Simple (`computers`, below the table: what its last save proved,
  * "Setup can't be seen from here") and a COLUMN in Pro (each harness's last
@@ -1910,7 +1923,11 @@ export function stepsTableModel(data, o = {}) {
     // meta, the v4.10.0 words) — both modes, so a save on another computer
     // is said in words in Simple too.
     const lr = listRows.find((x) => x.tool === t.id);
-    r.sub = lr && lr.kind !== 'ready' ? lr.meta : '';
+    // v4.11 (D1, D10): where it runs, in plain words after the reason —
+    // Simple the confirmed places; Pro every place, marking the ones found
+    // on this computer (`o.found`: {toolId: {surfaceId: true|false|null}},
+    // from the install status; absent, Pro marks none).
+    r.sub = [lr && lr.kind !== 'ready' ? lr.meta : '', runsInWords(surfacesOf(t, o.found), { pro: !!o.pro })].filter(Boolean).join(' · ');
     r.others = otherComputersOf(t, data);
     return r;
   });

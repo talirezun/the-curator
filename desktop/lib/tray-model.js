@@ -1182,17 +1182,17 @@ export const PROJECT_MIN_CHARS = 10;
 // for `formatAge` — a copy that drifts goes red.
 const HARNESS_PRODUCTS = [
   { id: 'claude-code', label: 'Claude Code', aliases: ['claude-code', 'claudecode'] },
-  { id: 'claude-desktop', label: 'Claude Desktop', aliases: ['claude-desktop', 'claude-ai'] },
-  { id: 'codex', label: 'OpenAI Codex CLI', aliases: ['codex', 'codex-cli', 'openai-codex', 'openai-codex-cli', 'codex-mcp-client'] },
+  { id: 'claude-desktop', label: 'Claude app (chat)', aliases: ['claude-desktop', 'claude-ai', 'claude-app'] },
+  { id: 'codex', label: 'Codex', aliases: ['codex', 'codex-cli', 'openai-codex', 'openai-codex-cli', 'codex-mcp-client', 'codex-app', 'chatgpt-codex'] },
   { id: 'gemini-cli', label: 'Gemini CLI', aliases: ['gemini-cli', 'gemini-cli-mcp-client'] },
   { id: 'cursor', label: 'Cursor', aliases: ['cursor', 'cursor-vscode'] },
-  { id: 'copilot-cli', label: 'GitHub Copilot CLI', aliases: ['copilot-cli', 'github-copilot-cli', 'copilot', 'github-copilot-developer'] },
+  { id: 'copilot-cli', label: 'GitHub Copilot', aliases: ['copilot-cli', 'github-copilot-cli', 'copilot', 'github-copilot-developer', 'github-copilot'] },
   { id: 'cline', label: 'Cline', aliases: ['cline', '@cline-core'] },
   { id: 'opencode', label: 'OpenCode', aliases: ['opencode'] },
   { id: 'goose', label: 'goose', aliases: ['goose', 'goose-desktop'] },
   { id: 'kilo', label: 'Kilo', aliases: ['kilo'] },
   { id: 'dsh', label: 'DeepSeek Harness', aliases: ['dsh', 'deepseek-harness', 'dsh-mcp-client'] },
-  { id: 'windsurf', label: 'Windsurf / Devin Desktop', aliases: ['windsurf', 'windsurf-devin-desktop'] },
+  { id: 'windsurf', label: 'Devin Desktop (Windsurf)', aliases: ['windsurf', 'windsurf-devin-desktop', 'devin-desktop'] },
   { id: 'zed', label: 'Zed', aliases: ['zed'] },
   { id: 'aider', label: 'Aider', aliases: ['aider'] },
   { id: 'antigravity', label: 'Antigravity', aliases: ['antigravity', 'google-antigravity'] },
@@ -1247,11 +1247,14 @@ export function normaliseHarness(raw) {
  * the tooltip — because an unbounded string an agent typed must not be able
  * to set the width of the menu.
  */
+// v4.11 (owner D7): the renamed products' short forms — "Claude app (chat)"
+// is 17 characters, past the token; the rest follow their new names.
 export const HARNESS_SHORT = Object.freeze({
-  codex: 'Codex CLI',
-  'copilot-cli': 'Copilot CLI',
+  'claude-desktop': 'Claude app',
+  codex: 'Codex',
+  'copilot-cli': 'Copilot',
   dsh: 'DeepSeek',
-  windsurf: 'Windsurf',
+  windsurf: 'Devin Desktop',
 });
 export const HARNESS_TOKEN_CHARS = 14;
 /** Said when a save names no harness at all. Absent is not a tool, and it is

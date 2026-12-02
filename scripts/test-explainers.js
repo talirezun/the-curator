@@ -225,6 +225,8 @@ const REQUIRED = [
   'context.setup',
   // Release 6.1 — the Projects page on kit v2: an agent harness, the reading budget.
   'projects.harness', 'projects.budget',
+  // v4.11 — the harness setup's two doors (owner D1 · D2): one setup, several places; a chat app.
+  'connect.one-setup', 'connect.chat-app',
 ];
 for (const k of REQUIRED) ok(keys.includes(k), `COPY.md §2–§3 entry "${k}" is present`);
 ok(keys.every((k) => REQUIRED.includes(k)), `…and nothing else (${keys.length} entries) — a new entry is added here as well, on purpose`);

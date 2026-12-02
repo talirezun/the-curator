@@ -51,7 +51,7 @@ import {
   readJsonFile, SKILL_NAMES, STATES, TRAVELS, skillsByName, setupDisplay, setupPlatform, setupWinRoots,
 } from '../brain/setup-check.js';
 import { zipFolder } from '../brain/setup-skill-zip.js';
-import { adapterFor, displayTemplate, listHarnesses, mcpEntryFor, MCP_SERVER_NAME } from '../brain/harness-adapters.js';
+import { adapterFor, displayTemplate, listHarnesses, mcpEntryFor, MCP_SERVER_NAME, harnessSurfaces, surfaceJson } from '../brain/harness-adapters.js';
 import { normaliseHarness } from '../brain/harness-names.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { buildCuratorEntry } from './mcp.js';
@@ -299,7 +299,10 @@ function addableFor(shownIds) {
       // — `reads` for "reads AGENTS.md", `configPaths` (the tool's own user
       // paths first) for "MCP config in ~/.codex". `detail` stays for a
       // v3.79.0 view.
-      return { id, label: a.label, group: 'known', detail, measured, reads: [...names], configPaths: measured ? paths : [] };
+      // v4.11 (D1): where it runs, and which door lists it.
+      const sf = harnessSurfaces(id);
+      return { id, label: a.label, group: 'known', detail, measured, reads: [...names], configPaths: measured ? paths : [],
+        surfaces: sf ? sf.surfaces.map(surfaceJson) : [], useCases: sf ? sf.useCases.slice() : [] };
     });
   return [...known, { id: '__custom', label: 'Another harness…', group: 'other', detail: 'Any other MCP client: a generic entry, AGENTS.md and the skill .zip files.', measured: false, reads: ['AGENTS.md'], configPaths: [] }];
 }

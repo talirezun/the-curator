@@ -32,9 +32,9 @@
  * never spawn the user's login shell and never stat the real /Applications.
  */
 import { execFile } from 'node:child_process';
-import { existsSync, lstatSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { adapterFor, listHarnesses, resolveTemplates } from './harness-adapters.js';
+import { adapterFor, listHarnesses, resolveTemplates, surfaceSignals } from './harness-adapters.js';
 
 /** App bundles per tool (contract §2). Only the three install-capable tools have one. */
 export const APP_BUNDLES = Object.freeze({
@@ -151,10 +151,12 @@ export async function detectClis(bins, deps = {}) {
  * config signal to the files the caller treats as this tool's on this OS
  * (Claude Desktop's Linux path is not evidence of Claude Desktop on a Mac).
  */
-export async function detectTools({ home, configFiles = {}, deps = {} } = {}) {
+export async function detectTools({ home, configFiles = {}, deps = {}, clis: given = null } = {}) {
   const ids = listHarnesses().filter((id) => adapterFor(id)?.mcpConfig);
   const bins = ids.map(cliBinFor).filter(Boolean);
-  const clis = await detectClis(bins, deps);
+  // v4.11: a caller that already asked the login shell (for the surfaces'
+  // commands too) passes that ONE answer in, so a request spawns one shell.
+  const clis = given && typeof given === 'object' && given.byBin ? given : await detectClis(bins, deps);
   const apps = applicationsDirs(home, deps);
   const out = {};
   for (const id of ids) {
@@ -177,6 +179,54 @@ export async function detectTools({ home, configFiles = {}, deps = {} } = {}) {
     out[id] = { id, detected, cliChecked: bin ? clis.checked : null };
   }
   return out;
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// WHERE A HARNESS RUNS ON THIS MAC — per surface (v4.11, owner decision D10)
+// ─────────────────────────────────────────────────────────────────────────
+//
+// Pro marks the surfaces it FOUND here ("found here"); Simple never uses
+// this. READ-ONLY and names only: an app bundle's folder exists, a command is
+// on the login-shell PATH (the same one shell as detectTools), a VS Code
+// extension's FOLDER NAME in ~/.vscode/extensions starts with its id — never a
+// file's contents. Each signal comes from the adapter table's `detect`, which
+// seeds only names that were verified. A surface with no signal, or one the
+// probe could not read, is `null` ("can't tell"), never `false`.
+
+/** Every command a surface names, for the one login-shell probe. */
+export function surfaceBins() {
+  return [...new Set(surfaceSignals().map((s) => s.cli).filter((b) => typeof b === 'string' && BIN_RE.test(b)))];
+}
+
+/** The folder names in ~/.vscode/extensions, lower-cased; null when unreadable, [] when absent. */
+function vscodeExtensionNames(home, deps) {
+  if (!home) return null;
+  const read = deps.readdir || ((d) => readdirSync(d));
+  try { return read(path.join(home, '.vscode', 'extensions')).map((n) => String(n).toLowerCase()); }
+  catch (err) { return err && err.code === 'ENOENT' ? [] : null; }
+}
+
+/**
+ * `{byHarness: {id: {surfaceId: true|false|null}}}` — never throws.
+ * `clis` is a detectClis answer (or null: every command surface is null).
+ */
+export function detectSurfaces({ home, clis = null, deps = {} } = {}) {
+  const apps = applicationsDirs(home, deps);
+  const exts = vscodeExtensionNames(home, deps);
+  const byHarness = {};
+  for (const sig of surfaceSignals()) {
+    let found = null;
+    if (typeof sig.app === 'string') {
+      found = apps.some((dir) => isDirOrBundle(path.join(dir, sig.app), deps));
+    } else if (typeof sig.cli === 'string') {
+      found = clis && clis.checked ? !!(clis.byBin && clis.byBin[sig.cli]) : null;
+    } else if (typeof sig.vscodeExt === 'string') {
+      const id = sig.vscodeExt.toLowerCase() + '-';
+      found = exts ? exts.some((n) => n.startsWith(id)) : null;
+    }
+    (byHarness[sig.harness] ||= {})[sig.surface] = found;
+  }
+  return { byHarness };
 }
 
 // ─────────────────────────────────────────────────────────────────────────

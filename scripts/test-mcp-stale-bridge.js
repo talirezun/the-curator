@@ -128,7 +128,8 @@ section('§1  The real table — two bridges, both Claude Desktop\'s, classified
   const [a, b] = r.bridges;
   eq(a.pid, 29123, 'oldest first');
   eq(a.app.id, 'claude-desktop', 'the walk from the bridge\'s PARENT (disclaimer) reaches Claude.app → Claude Desktop');
-  eq(a.app.label, 'Claude Desktop', '…by the adapter\'s own label');
+  // v4.11 (owner D7): the app is "the Claude app" on screen (its row: "Claude app (chat)").
+  eq(a.app.label, 'Claude app (chat)', '…by the adapter\'s own label');
   eq(a.tools, 'same', 'its signature equals the code on disk → "same", although it predates the code (the v3.87 false alarm)');
   eq(a.olderThanCode, true, '…the mtime fact is still reported, as a fact');
   eq(a.notice, 'quiet', '…so it gets ONE quiet line (older version, same tools) — never a warning');
@@ -137,7 +138,7 @@ section('§1  The real table — two bridges, both Claude Desktop\'s, classified
   eq(b.tools, 'different', 'a different signature → "different", although it STARTED AFTER the code changed');
   eq(b.notice, 'warn', '…which is the only warning');
   eq(b.client, 'other', '…and its own client label rides along (Claude Desktop\'s Code tab reads `other`)');
-  ok(/^Quit Claude Desktop \(Claude › Quit, or ⌘Q — closing the window is not enough\) and reopen it\. This also ends Claude Code sessions in its Code tab\.$/.test(b.remedy),
+  ok(/^Quit the Claude app \(Claude › Quit, or ⌘Q — closing the window is not enough\) and reopen it\. This also ends Claude Code sessions in its Code tab\.$/.test(b.remedy),
     '…with the remedy naming the app, the exact quit step, and what the quit costs', b.remedy);
   eq(r.stale.length, 1, '`stale` (the old field) now lists ONLY the proven-different bridge');
   eq(r.stale[0].pid, 97330, '…by pid');
@@ -172,7 +173,7 @@ section('§2  Unknown, pid reuse, and the mtime used for ONE decision only');
   const r = await B.detectBridgeProcesses({ ...baseDeps, execFile: fakePs({ stdout: REAL_TABLE }) });
   eq(r.bridges[0].tools, 'unknown', 'no signature → "unknown", never "same"');
   eq(r.bridges[0].notice, 'soft', '…and started before the code changed → ONE soft warning');
-  ok(/^Quit Claude Desktop/.test(r.bridges[0].remedy), '…which carries the remedy');
+  ok(/^Quit the Claude app/.test(r.bridges[0].remedy), '…which carries the remedy');
   eq(r.bridges[1].notice, 'none', 'unknown but started AFTER the code changed → nothing (it loaded the files on disk)');
   eq(r.stale.length, 0, 'unknown is never in `stale`: only a PROVEN difference is');
 
@@ -412,7 +413,7 @@ section('§6  The route field — GET /api/mcp/config carries it, and its remedy
     '…and discloses the comparison point (or null when it could not be read)');
   eq(body.bridge_stale_remedy, B.STALE_REMEDY,
     'the remedy SENTENCE rides on the payload — the view never authors a second copy');
-  ok(/Restart the app that launched it/.test(B.STALE_REMEDY) && /Claude Desktop/.test(B.STALE_REMEDY),
+  ok(/Restart the app that launched it/.test(B.STALE_REMEDY) && /the Claude app/.test(B.STALE_REMEDY),
     '…and it names the act and the usual actor');
   ok(!/restart The Curator/i.test(B.STALE_REMEDY),
     '…and NOT The Curator, which is exactly what does not help');

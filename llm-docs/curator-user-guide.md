@@ -818,7 +818,7 @@ The page has four sections: ① *Agent harnesses*, ② *Skills*, ③ *Connection
 
 **Skills (since version 3.90.0).** Section ② lists the two skills, `my-curator` and `curator-continuity`, with **Download** for each and every agent harness's copy. Skills don't update on their own: after an update, download them again. For Claude, upload the .zip in Claude under **Customize → Skills**; The Curator cannot see your Claude account, so it cannot tell whether that copy is current. For Antigravity the row says "up to date", "out of date" or "not installed" and offers **Show the folder**.
 
-Which agent harnesses can be installed this way depends on the computer: on a Mac, Claude Desktop, Cursor and Antigravity; on Windows, Claude Desktop only, and Claude Desktop must be fully quit first (right-click its icon by the clock, Quit). Every other app says "can't be set up automatically yet" with **Copy the setup text**.
+Which agent harnesses can be installed this way depends on the computer: on a Mac, the Claude app, Cursor and Antigravity; on Windows, the Claude app only, and it must be fully quit first (right-click its icon by the clock, Quit). Every other app says "can't be set up automatically yet" with **Copy the setup text**.
 
 **In the Windows app** the entry Install for me writes starts The Curator's own `The Curator.exe` as the bridge, with the setting `ELECTRON_RUN_AS_NODE=1` so it runs as a background helper instead of opening a second window; the copied setup text for other tools includes that setting too. Install for me refuses, with the reason, when the app runs from Downloads or a temporary folder: install it with the installer and open it from the Start menu. The entry is started and checked by an automated test on Windows, but Claude Desktop itself starting it has not yet been watched on a real PC.
 
@@ -911,11 +911,34 @@ It checks, for this project on this computer: each harness's MCP entry; both ski
 | Resumes | Connected, current instructions, saved from this computer; or the instructions can't be checked (the project's folder is not set) and it saved here under its own name (any name but another harness's or "main") in the last 7 days — the folder is then one needs-you item | where it saved |
 | Checking… | The check is running | — |
 
-The row, the drawer, the needs-you band and Pro's Reason column say one reason from one rule. A step that can't be checked here is never counted as done (Claude Code's skills in the Claude account: "can't check here"); a skills folder The Curator could not read (GitHub Copilot CLI, goose and Kilo read `.agents/skills/` in the project's folder) says "Its skills can't be checked here". A harness used on two computers counts its own save from this computer. Computers are shown by name, not by folder id; another computer's save under another name is that computer's matter. The folder a save came from is not recorded yet ("unknown").
+The row, the drawer, the needs-you band and Pro's Reason column say one reason from one rule. A step that can't be checked here is never counted as done (Claude Code's skills in the Claude account: "can't check here"); a skills folder in the project's folder (for example `.agents/skills/`) is read only once the project's folder is set; until then it says "Its skills can't be checked here". A harness used on two computers counts its own save from this computer. Computers are shown by name, not by folder id; another computer's save under another name is that computer's matter. The folder a save came from is not recorded yet ("unknown").
 
 **With Pro on** (Pro): **Rows / Table**; the table has one row per harness per computer: Agent harness · Computer · Status · Reason · Connection · Skills · Instructions · Saved from it · Hooks (not wired / wired · seen ‹age› / not seen running; optional, never decides Ready) · Saves 7 d. Another computer's row says what a save proves ("worked 2 months ago (its last save)") and "unknown" for the rest.
 
-**Connect an agent harness** (the header's button) walks one harness through the same steps in a drawer: pick it, connect it on this computer, point it at this project.
+**Connect an agent harness** (the header's button) walks one harness through four steps in a drawer: **Which do you use?** (a search field: type an app, an editor or a command, such as "VS Code", "ChatGPT app", "claude" or "agy"; harnesses **Found on this Mac** come first, then **Others The Curator knows**), **Set it up here**, **Knows this project**, **First save**. Each row is one agent harness with a plain line saying where it runs ("Runs in Terminal · ChatGPT app · IDE extension").
+
+## Which places does each agent harness run in, and how do I connect a chat app?
+
+The Curator lists **one entry per agent harness**: its terminal command, desktop app and editor extension read the **same setup** on a computer (one MCP entry, one skills folder, one instruction file), so one setup covers them all. In Simple the line names only the places the maker confirms; with Pro on it also names unconfirmed places, marked "not confirmed", and marks places found on this computer "found here" (names of apps, commands on the PATH and VS Code extension folders; never file contents). A cloud or web version cannot reach The Curator on your computer.
+
+| Agent harness | Runs in (one setup) | Skills folder | Instruction file |
+|---|---|---|---|
+| Claude Code | Terminal, the Claude app's Code tab, VS Code, JetBrains | `~/.claude/skills` | `CLAUDE.md` |
+| Claude app (chat) | the Claude app's Chat (Your brain only) | your Claude account | none |
+| Codex | Terminal, ChatGPT app, IDE extension | `~/.agents/skills` | `AGENTS.md` |
+| Antigravity | App, IDE, Terminal (`agy`) | `~/.gemini/config/skills` | `AGENTS.md`, `GEMINI.md` |
+| Gemini CLI | Terminal, VS Code (Gemini Code Assist) | `~/.gemini/skills` or `~/.agents/skills` | `GEMINI.md` |
+| GitHub Copilot | Terminal, VS Code | `~/.copilot/skills` or `~/.agents/skills` | `AGENTS.md` |
+| Cursor | Editor, Terminal (`grok`) | `~/.agents/skills` or `~/.cursor/skills` | `AGENTS.md`, `.cursor/rules` |
+| Cline | VS Code, JetBrains, Terminal | `~/.cline/skills` or `~/.agents/skills` | `AGENTS.md` |
+| Devin Desktop (Windsurf) | Devin Desktop, Devin CLI, the Windsurf plugin | `~/.config/devin/skills` or `~/.agents/skills` | `AGENTS.md` |
+| Kilo, goose, OpenCode, DeepSeek Harness, Zed | Terminal or editor (others not confirmed) | `~/.agents/skills` (OpenCode: `.agents/skills` in the project) | `AGENTS.md` |
+
+Two cases need two setups. The **Claude app** holds two things: its **Chat** is a chat app with its own settings file and skills on your Claude account; its **Code** tab is Claude Code. One install into the Claude app's settings covers the Chat and the Code tab; the Terminal and VS Code read Claude Code's own settings. **Gemini Code Assist in JetBrains** keeps its own `mcp.json` in the IDE's configuration folder; The Curator lists it and cannot check it. Since 18 June 2026 Google serves free, Google AI Pro and Ultra individual accounts through the Antigravity CLI instead of Gemini CLI.
+
+**Connect a chat app** (a domain page's **"···"** menu → **Connect a chat app…**) is Your brain's door: **Which app?**, **Connect** (the same one-press install with a preview and a kept copy; then quit and reopen the Claude app), **Teach it** (download the `my-curator` skill and upload it in Claude under **Customize → Skills**; this can't be checked here) and **Try it** ("What domains are in my Curator?"; the answer should name your domains). No project, no instruction file, no first save. Any agent harness you already connected reads your brain too.
+
+Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#where-each-agent-harness-runs--one-setup-several-places
 
 Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-the-setup-check-in-the-app
 

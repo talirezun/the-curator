@@ -99,6 +99,8 @@ src/
                     Fails closed (no home) under CURATOR_TEST_USER_DATA_DIR unless CURATOR_TEST_INSTALL_HOME
     harness-detect.js— v3.85.0: which tools are on this Mac (app bundle, CLI on the login-shell PATH,
                     or a config file) and which are running (one `ps` over a fixed argv). Read-only
+                    v4.11: `detectSurfaces()` — where each harness runs, found on this Mac (app
+                    bundle, command, VS Code extension FOLDER NAME), for Pro's "found here"
     win-folder-dialog.js— v3.87.1: Windows' own folder dialog for pick-folder / pick-path —
                     absolute powershell.exe, -STA, a constant -EncodedCommand script, a TopMost owner,
                     UTF-8 base64 answer, 10-minute timeout. Never throws
@@ -323,6 +325,12 @@ src/
     next/shared/diff.js + diff.css — round 3: the instruction block's word-level difference,
                     drawn without colour (gutter words "yours" / "current")
     next/shared/skeleton.js + skeleton.css — round 3: loading panes in their final shape
+    next/shared/harness-pick.js + harness-pick.css — v4.11 (harness setup, D1/D2/D10): "Which do
+                    you use?" — the search, the "Runs in …" line, the doors' groups, the picked
+                    harness's head (one setup covers …) and its not-covered note
+    next/views/harness-catalogue.js — v4.11: the install status's `catalogue`, read once per session
+    next/views/connect-chat-model.js + connect-chat.js — v4.11: Your brain › Connect a chat app
+                    (pure model/markup, then the drawer; opened from a domain page's "···" menu)
 src/dev/kit/        — the DEV-ONLY kit page (kit.html; kit.js for v1, kit-v2.js for v2), every part in every
                     state, both themes. Outside src/public/; served at /next/kit.html only with
                     CURATOR_KIT_PAGE=1 by src/routes/kit-page.js. scripts/kit-shots.mjs renders it

@@ -636,33 +636,46 @@ const KIND_TEXT = { ready: 'Resumes', 'needs-you': 'Needs you', off: 'Not connec
 
 /**
  * m = { step: 'pick'|'computer'|'project', harnesses: [{id, label, meta, kind}],
- *       chosen: {id, label}|null, computerHtml (trusted), projectHtml (trusted),
- *       outcome, computerDone, complete, otherHtml }
+ *       pickHtml (TRUSTED: shared/harness-pick.js's question, search and list
+ *       — v4.11), chosen: {id, label}|null, chosenHeadHtml (TRUSTED: where it
+ *       runs and "one setup covers …" — v4.11), computerHtml (trusted),
+ *       projectHtml (trusted), noteHtml (TRUSTED: what this setup does not
+ *       cover — v4.11), outcome, computerDone, blockDone, complete, otherHtml }
+ *
+ * v4.11 (harness setup, owner D2; mockups m1, m2): the rail is the four
+ * things — Which do you use? · Set it up here · Knows this project · First
+ * save — and the picked harness's name rides under the first step.
  */
 export function connectFlowHtml(m) {
   const steps = [
-    { key: 'pick', title: 'Pick the agent harness' },
-    { key: 'computer', title: 'Connect it on this computer' },
-    { key: 'project', title: 'Point it at this project' },
+    { key: 'pick', title: 'Which do you use?' },
+    { key: 'computer', title: 'Set it up here' },
+    { key: 'project', title: 'Knows this project' },
+    { key: 'save', title: 'First save' },
   ];
-  const at = m.step === 'pick' ? 0 : m.complete ? steps.length : m.computerDone ? 2 : 1;
+  const at = m.step === 'pick' ? 0 : m.complete ? steps.length : m.computerDone ? (m.blockDone ? 3 : 2) : 1;
   const head = stepsRail({ label: 'Connect an agent harness', vertical: true,
-    steps: steps.map((s, i) => ({ label: s.title, state: i < at ? 'done' : 'todo' })) });
+    steps: steps.map((s, i) => ({ label: s.title, state: i < at ? 'done' : 'todo',
+      sub: i === 0 && at > 0 && m.chosen && isStr(m.chosen.label) ? m.chosen.label : undefined })) });
   let body = '';
   if (m.step === 'pick') {
-    body = '<h3 class="prj-h" id="prj-connect-h" tabindex="-1">Which agent harness do you use?</h3>'
+    body = isStr(m.pickHtml)
+      ? '<p class="prj-sub">' + esc(CONNECT_PROMISE) + '</p>' + m.pickHtml
+      : '<h3 class="prj-h" id="prj-connect-h" tabindex="-1">Which agent harness do you use?</h3>'
       + '<p class="prj-sub">' + esc(CONNECT_PROMISE) + '</p>'
       + '<div class="prj-list prj-card">' + (m.harnesses || []).map((h) => row({
         id: 'connect:' + h.id, icon: 'harness', title: h.label, meta: h.meta, status: h.kind ? marker(h.kind in KIND_TEXT ? h.kind : 'unknown') : '', opens: true,
-      })).join('') + '</div>'
-      + (m.otherHtml ? flow(m.otherHtml, 'pickerHtml') : '');
+      })).join('') + '</div>';
+    body += (m.otherHtml ? flow(m.otherHtml, 'pickerHtml') : '');
   } else {
     const name = (m.chosen && m.chosen.label) || 'Your agent harness';
     body = '<h3 class="prj-h" id="prj-connect-h" tabindex="-1">' + esc(name) + '</h3>'
+      + (isStr(m.chosenHeadHtml) ? m.chosenHeadHtml : '')
       + (m.outcome ? notice(m.outcome) : '')
       + (m.complete ? notice({ tone: 'info', title: name + ' is set up for this project.', line: 'Open it and say “save where we are” — the note appears on the Next session tab.' }) : '')
       + (m.computerHtml ? drawerSection({ label: 'On this computer', body: m.computerHtml }) : '')
       + (m.projectHtml ? drawerSection({ label: 'For this project', body: m.projectHtml }) : '')
+      + (isStr(m.noteHtml) ? m.noteHtml : '')
       + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: 'Done', attrs: { 'data-prj-connect': 'done' } })
       + btn('Pick another agent harness', { 'data-prj-connect': 'back' }) + '</div>';
   }

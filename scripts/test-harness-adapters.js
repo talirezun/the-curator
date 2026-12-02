@@ -452,10 +452,14 @@ section('§2b  THE REGISTRY CORRECTIONS (v3.84.1) — paths, install kinds, vend
   ok(sameSet(userOf('antigravity'), ['~/.gemini/config/mcp_config.json', '~/.gemini/antigravity/mcp_config.json', '~/.gemini/antigravity-ide/mcp_config.json'])
     && sameSet(projOf('antigravity'), ['.agents/mcp_config.json']),
   'Antigravity: the three user files kept, plus the workspace .agents/mcp_config.json', { u: userOf('antigravity'), p: projOf('antigravity') });
-  ok(userOf('windsurf')[0] === '~/.codeium/windsurf/mcp_config.json'
-    && userOf('windsurf').includes('~/.config/devin/config.json') && userOf('windsurf').includes('~/.config/devin/mcp_config.json')
+  // v4.11 (re-verified 2026-12-02, docs.devin.ai): the documented user file
+  // ~/.config/devin/mcp_config.json is now FIRST; the pre-v3000.3 config.json
+  // and the old Windsurf editor file are still read. RETIRED BY NAME: "the
+  // legacy one still first" — the vendor's own file leads now.
+  ok(userOf('windsurf')[0] === '~/.config/devin/mcp_config.json'
+    && userOf('windsurf').includes('~/.config/devin/config.json') && userOf('windsurf').includes('~/.codeium/windsurf/mcp_config.json')
     && A.adapterFor('windsurf').mcpConfig.verified === true,
-  'Windsurf/Devin: all three locations are read, the legacy one still first, source unchanged', userOf('windsurf'));
+  'Devin Desktop (Windsurf): all three locations are read, the documented ~/.config/devin/mcp_config.json first, source unchanged', userOf('windsurf'));
   ok(userOf('claude-desktop')[0] === '~/Library/Application Support/Claude/claude_desktop_config.json'
     && userOf('claude-desktop')[1] === '~/.config/Claude/claude_desktop_config.json',
   'Claude Desktop: the macOS path is first (the write target); the Linux path is only read');
@@ -482,8 +486,8 @@ section('§2b  THE REGISTRY CORRECTIONS (v3.84.1) — paths, install kinds, vend
     'verifiedOn, where present, is a YYYY-MM-DD date');
   ok(['goose', 'codex', 'gemini-cli', 'claude-code', 'copilot-cli', 'cline', 'antigravity', 'kilo', 'zed', 'claude-desktop', 'opencode', 'dsh']
     .every((id) => A.adapterFor(id).mcpConfig.verifiedOn === '2026-10-31')
-    && A.adapterFor('cursor').mcpConfig.verifiedOn === undefined && A.adapterFor('windsurf').mcpConfig.verifiedOn === undefined,
-  'verifiedOn is 2026-10-31 on the re-verified rows only; cursor and windsurf carry none');
+    && A.adapterFor('cursor').mcpConfig.verifiedOn === undefined && A.adapterFor('windsurf').mcpConfig.verifiedOn === '2026-12-02',
+  'verifiedOn is 2026-10-31 on the rows re-verified then, 2026-12-02 on Devin Desktop (v4.11); cursor carries none');
   ok(A.adapterFor('windsurf').mcpConfig.installer === 'manual', 'Windsurf: installer manual (its location is in flux)');
   // The Codex addCommand output is unchanged by the new `cli` data.
   ok(A.mcpEntryFor('codex', { command: '/usr/bin/node', args: ['/x/server.js'] }).addCommand === "codex mcp add my-curator -- /usr/bin/node /x/server.js",
