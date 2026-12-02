@@ -79,9 +79,6 @@
 .yh-after { grid-column: 2 / -1; min-width: 0; }
 .yh-after:empty { display: none; }
 
-/* The first choice's paid button as the view's one primary. */
-.yh-row .btn.btn-primary.btn-ai { background-color: var(--accent); color: var(--text-on-accent); border-color: transparent; }
-.yh-row .btn.btn-primary.btn-ai:hover { background-color: var(--accent-hover); }
 .yh-cost-sk .yh-sk-bar { display: inline-block; width: 3.2em; height: 10px; vertical-align: middle; border-radius: 3px; background: var(--surface-active); }
 
 /* Pro's column heads (y7). */

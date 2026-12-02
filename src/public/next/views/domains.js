@@ -7117,10 +7117,15 @@ function keepHealthFocus(section, focus) {
   if (done) { done.focus({ preventScroll: true }); return; }
   // A question or plan that closed with nothing to say hands back to what opened it.
   if (focus.row && /^(confirm|plan)$/.test(focus.row.getAttribute('data-row-key') || '') && focusHealthOpener(section)) return;
-  const unpaid = (el) => !el.classList.contains('btn-ai');
+  const unpaid = (el) => !healthIsPaid(el);
   const after = (focus.index >= 0 ? focus.list.slice(focus.index + 1) : focus.list).filter(unpaid);
   const before = (focus.index >= 0 ? focus.list.slice(0, focus.index).reverse() : []).filter(unpaid);
   if (!focusFirstAlive(after.concat(before))) focusFirstAlive(healthNextTargets(section));
+}
+
+// A button that spends money: the AI chip, or the first choice's paid primary.
+function healthIsPaid(el) {
+  return !!(el && el.classList && (el.classList.contains('btn-ai') || el.classList.contains('kit-btn-paid')));
 }
 
 function onHealthRowCollapse(el) {
@@ -7135,7 +7140,7 @@ function onHealthRowCollapse(el) {
   // A question or a plan closing gives focus back to what opened it.
   if (/^(confirm|plan)$/.test(el.getAttribute('data-row-key') || '') && focusHealthOpener(section)) return;
   const list = healthFocusables(section);
-  const unpaid = (c) => !c.classList.contains('btn-ai');
+  const unpaid = (c) => !healthIsPaid(c);
   const following = list.filter((c) => unpaid(c) && el.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING);
   const preceding = list.filter((c) => unpaid(c) && el.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_PRECEDING).reverse();
   focusFirstAlive(following.concat(preceding));
@@ -7799,12 +7804,14 @@ function stateAttrs(running, blocked) {
 
 // The paid button on a choice (Suggest links / Find targets): the existing chip,
 // its price ON it (a "…" skeleton while the estimate is read, Y-S2). As the view's
-// ONE primary it wears the primary face but keeps `btn-ai`, so focus never moves
-// onto it by itself (keepHealthFocus skips a paid button).
+// ONE primary it wears the kit's paid-primary face, and focus still never moves
+// onto it by itself (keepHealthFocus skips a paid button, healthIsPaid).
 function healthPaidButton(row, primary, crossMountBusy, runsOn, hold) {
   let html = quickAiButton(row.action, row.aiLabel, state.busyKey || (hold ? 'hold' : null), crossMountBusy, runsOn);
   if (state.estimates[row.action] === 'loading') html = html.replace('<span class="cur-action-cost dm-quick-cost">…</span>', '<span class="cur-action-cost dm-quick-cost yh-cost-sk" aria-label="working out the cost"><span class="yh-sk-bar" aria-hidden="true"></span></span>');
-  return primary ? html.replace('class="btn btn-ai ', 'class="btn btn-primary btn-ai yh-paid-primary ') : html;
+  // The primary face is the kit's paid primary (`kit-btn-paid`), never a restyled
+  // btn-ai; focus logic treats both as paid (healthIsPaid).
+  return primary ? html.replace('class="btn btn-ai ', 'class="btn btn-primary kit-btn-paid ') : html;
 }
 
 function healthReviewButton(row, primary, hold, crossMountBusy) {

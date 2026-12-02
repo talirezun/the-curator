@@ -287,7 +287,12 @@ const primaries = (html) => [...html.matchAll(/<button[^>]*class="btn btn-primar
   const oh = RENDER({ report: only, mutate: (w) => { w.state.estimates.orphans = { estimatedUsd: 0.003, priceKnown: true }; } }).html;
   p = primaries(oh);
   ok(p.length === 1 && /Suggest links/.test(p[0]) && /\$0\.003/.test(p[0]), 'a paid first choice is the primary, its price on it', JSON.stringify(p));
-  ok(/btn btn-primary btn-ai/.test(oh), '…and it keeps btn-ai, so focus never lands on a paid button by itself');
+  ok(/btn btn-primary kit-btn-paid/.test(oh) && !/btn-primary btn-ai/.test(oh), '…in the kit\'s paid-primary face (never a restyled btn-ai)');
+  {
+    const paid = new Function(extract(SRC, 'healthIsPaid') + '\nreturn healthIsPaid;')();
+    const el = (c) => ({ classList: { contains: (x) => c.split(' ').includes(x) } });
+    ok(paid(el('btn btn-primary kit-btn-paid')) && paid(el('btn btn-ai')) && !paid(el('btn btn-primary')), 'focus treats the paid primary as paid, so it never lands there by itself');
+  }
   // Y-S2: while its estimate is read, the paid button shows a price SKELETON and cannot be pressed.
   const sk = RENDER({ report: only, mutate: (w) => { w.state.estimates.orphans = 'loading'; } }).html;
   const skBtn = /<button[^>]*data-action="orphans"[^>]*>[^]*?<\/button>/.exec(sk)[0];

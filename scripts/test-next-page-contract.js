@@ -491,7 +491,7 @@ function healthContractViolations(html) {
     // Not-checked offer, or answers its own question; nowhere else.
     const inAi = !!ancestorWith(n, (p) => hasClass(p, 'yh-lane-choices') || hasClass(p, 'yh-lane-unchecked') || hasClass(p, 'yh-lane-clear') ||
       hasClass(p, 'yh-lane-choices-pro') || hasClass(p, 'yh-lane-unchecked-pro') || hasClass(p, 'dm-confirm-card'));
-    if (hasClass(n, 'btn-ai')) {
+    if (hasClass(n, 'btn-ai') || hasClass(n, 'kit-btn-paid')) {
       if (!inAi) bad.push('btn-ai outside a choice or Not checked yet');
       const costed = (n.children || []).some((c) => hasClass(c, 'cur-action-cost'));
       const quiet = 'disabled' in n.attrs || n.attrs['aria-busy'] === 'true';
