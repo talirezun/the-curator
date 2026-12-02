@@ -496,6 +496,15 @@ try {
     && !!document.querySelector('[data-kit-filter="all"][aria-pressed="true"]') && !document.querySelector('[data-kit-table="dm-files"]')));
   await setPro(false);
 
+  // ── 10a. The rail's footer is named for what it shows (fix round A, gate:
+  //    "52" on Backup read as errors; the theme icon had no label). ─────────
+  step('the Backup badge is named for what it counts ("N files not backed up yet"), for a pointer and a screen reader', await page.evaluate(() => {
+    const b = document.querySelector('#rail .rail-btn[data-view="sync"]');
+    const badge = b && b.querySelector('.rail-badge');
+    return !!badge && /\d+ files? not backed up yet/.test(b.getAttribute('aria-label') || '') && /\d+ files? not backed up yet/.test(b.title || '');
+  }), await page.evaluate(() => { const b = document.querySelector('#rail .rail-btn[data-view="sync"]'); return b && b.getAttribute('aria-label'); }));
+  step('the theme button says what it does', await page.evaluate(() => /^Switch to (light|dark) theme$/.test((document.getElementById('rail-theme-toggle') || {}).getAttribute?.('aria-label') || '')));
+
   // ── 10b. Home → Your brain reads the domain list ONCE (fix round A, audit
   //    minor 6: the page and its hosted Add panel each fetched it). ──────────
   {
@@ -576,7 +585,8 @@ try {
   //    staged file, the chat-app drawer, Home; Health in Pro; Health at 375. ──
   if (SHOTS) {
     await page.setViewport(1440, 1000, 1);
-    await setTheme('light');
+    // Fix round A: the orchestrator's captures are taken in the DARK theme.
+    await setTheme('dark');
     await tab('pages'); await delay(500); await shot('y1-running');
     await tab('health'); await until('the ring', () => !!document.querySelector('.dm-health .yh-ring-card'), null, 20000).catch(() => null); await delay(500);
     await shot('y2-running');
