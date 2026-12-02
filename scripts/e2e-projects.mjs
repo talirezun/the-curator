@@ -119,6 +119,16 @@ try {
     localStorage.setItem('curator-next-view', 'memory'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
     localStorage.setItem('curator-memory-last-project-v1', JSON.stringify({ 'early-computing': 'exhibit-site' }));
     sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
+  // R4 (audit item 8): count the listeners that REALLY reach the DOM. This
+  // wrapper is installed before the app, so the wiring ledger captures it as
+  // its own `orig`: every registration it lets through (a new slot's
+  // trampoline, or a pass-through) is counted here per element; a slot the
+  // ledger re-uses is never counted again.
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+    const reg = new WeakMap(); window.__realListeners = (el) => reg.get(el) || 0;
+    const o = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (t, f, x) { if (this && this.nodeType === 1) reg.set(this, (reg.get(this) || 0) + 1); return o.call(this, t, f, x); };
+  })();` });
   await page.navigate(origin);
   for (let i = 0; i < 100 && !(await page.evaluate(() => !!window.__curatorBooted)); i++) await delay(100);
 
@@ -298,6 +308,7 @@ try {
     const f = document.querySelector('#reader-root .kit-drawer-foot'); if (!f) return false;
     return !!f.querySelector('.kit-drawer-foot-start [data-ws-delete]') && !!f.querySelector('.kit-drawer-foot-end .btn-primary[data-prj-act="copy-continue"]')
       && document.querySelectorAll('#reader-root .kit-drawer-grp').length >= 1; }));
+  await shot('drawer-r3-note');
   step('Tab stays inside the drawer', await tabStaysInside(8));
   await esc(); await closedReader();
   const backNote = await active();
@@ -315,20 +326,44 @@ try {
   }
 
   // ── R4. P7-12: a refresh PATCHES — no blink, no layout shift, focus kept ──
+  // Audit item 8: NOT vacuous. Three real saves land between paints, each
+  // with a new headline, and each wake must DRAW that headline (the patch
+  // happened) before the checks run.
   {
     await page.evaluate(() => { const b = document.getElementById('prj-copy-continue'); b.focus(); window.__keep = document.querySelector('.kit-ho-note');
+      window.__before = new Map([...document.querySelectorAll('.prj-page *')].map((el) => [el, window.__realListeners(el)]));
       window.__cls = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: false }); } catch { window.__cls = -1; } });
-    await wake();
-    await delay(2500);
-    const kept = await page.evaluate(() => ({ same: window.__keep === document.querySelector('.kit-ho-note'), focus: (document.activeElement || {}).id, cls: window.__cls }));
-    step('P7-12 / S4: a check that returns PATCHES the page — the note card is the same node (no innerHTML repaint)', kept.same, JSON.stringify(kept));
-    step('…and focus stays where it was', kept.focus === 'prj-copy-continue', JSON.stringify(kept));
-    step('…and nothing shifts (cumulative layout shift < 0.02)', kept.cls >= 0 && kept.cls < 0.02, String(kept.cls));
-    const once = await page.evaluate(() => { let n = 0; const b = document.getElementById('prj-copy-continue');
+    const heads = ['Lighting plan sent to the gallery', 'Lighting plan checked by the curator', 'Lighting plan signed by the gallery'];
+    let drawn = 0;
+    for (const h of heads) {
+      agentSave('claude-code', h);
+      // The poll's own path, woken until it lands (a wake while a refresh
+      // is in flight is dropped by design, as a poll tick would be).
+      let ok = false;
+      for (let w = 0; w < 12 && !ok; w++) {
+        await wake();
+        ok = await until('the patch drawing “' + h + '”', (x) => (document.querySelector('.prj-page') || {}).textContent && document.querySelector('.kit-ho-note') && document.querySelector('.kit-ho-note').textContent.includes(x), h, 1500).catch(() => false);
+      }
+      if (ok) drawn++;
+      else console.log('R4 debug:', JSON.stringify(await page.evaluate(() => ({ hidden: document.hidden, note: ((document.querySelector('.kit-ho-note') || {}).textContent || '').slice(0, 200),
+        inPage: /Lighting plan/.test((document.querySelector('.prj-page') || {}).textContent || '') }))));
+      await delay(300);
+    }
+    const kept = await page.evaluate(() => {
+      let grew = 0; let kept = 0;
+      for (const [el, n] of window.__before) { if (!el.isConnected) continue; kept++; if (window.__realListeners(el) > n) grew++; }
+      return { same: window.__keep === document.querySelector('.kit-ho-note'), focus: (document.activeElement || {}).id, cls: window.__cls, grew, kept };
+    });
+    step('R4: three saves between paints are each DRAWN (the patch really changed the page)', drawn === 3, 'drawn ' + drawn + ' of 3');
+    step('P7-12 / S4: …and the note card is the same node through all three (no innerHTML repaint)', drawn === 3 && kept.same, JSON.stringify(kept));
+    step('…and focus stays where it was', drawn === 3 && kept.focus === 'prj-copy-continue', JSON.stringify(kept));
+    step('…and nothing shifts (cumulative layout shift < 0.02)', drawn === 3 && kept.cls >= 0 && kept.cls < 0.02, String(kept.cls));
+    step('…and exactly one listener per element and handler: no kept node gains a real listener across three patches (the wiring ledger)', drawn === 3 && kept.kept > 20 && kept.grew === 0, JSON.stringify(kept));
+    const once = await page.evaluate(() => { let n = 0;
       const orig = navigator.clipboard.writeText.bind(navigator.clipboard); navigator.clipboard.writeText = (t) => { n++; return orig(t).catch(() => {}); };
       window.__nCopy = () => n; return true; });
     await pressAt('#prj-copy-continue'); await delay(300);
-    step('…and a press after the patch runs ONCE (the wiring ledger: no doubled listener)', once && (await page.evaluate(() => window.__nCopy())) === 1, String(await page.evaluate(() => window.__nCopy())));
+    step('…and a press after the patches runs ONCE', once && (await page.evaluate(() => window.__nCopy())) === 1, String(await page.evaluate(() => window.__nCopy())));
   }
 
   // ── R5. Agent harnesses: the steps table, the instructions line, the harness drawer ──
@@ -360,6 +395,7 @@ try {
   await until('the instructions drawer', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
   step('the instructions drawer: one group per file, read by which agent harness, from the project’s git', await page.evaluate(() =>
     /Read by/i.test((document.querySelector('#reader-root .kit-drawer-grp-h') || {}).textContent || '')));
+  await shot('drawer-r3-instructions');
   await esc(); await closedReader();
 
   // ── R6. What they read: one bar + four rows; Reading budget drawer ──
@@ -433,9 +469,10 @@ try {
     const f = document.querySelector('#reader-root [data-viz="relay"] svg'); const fr = f.getBoundingClientRect();
     const nodes = [...f.querySelectorAll('circle.kit-relay-save')].map((c) => c.getBoundingClientRect());
     const latest = f.querySelector('circle.kit-relay-save.is-latest'); const l = latest && latest.getBoundingClientRect();
-    return { n: nodes.length, inside: nodes.every((r) => r.left >= fr.left - 1 && r.right <= fr.right + 1), latestRight: !!l && nodes.every((r) => r.left <= l.left + 0.5), curve: !!f.querySelector('path.kit-relay-line') };
+    return { n: nodes.length, inside: nodes.every((r) => r.left >= fr.left - 1 && r.right <= fr.right + 1), latestRight: !!l && nodes.filter((r) => Math.abs((r.top + r.bottom) / 2 - (l.top + l.bottom) / 2) < 2).every((r) => r.left <= l.left + 0.5), curve: !!f.querySelector('path.kit-relay-line'),
+      xs: nodes.map((r) => Math.round(r.left)), lx: l ? Math.round(l.left) : null, label: (f.getAttribute('aria-label') || (f.querySelector('title') || {}).textContent || '').slice(0, 300) };
   });
-  step('the relay in the browser: every save inside the figure, the latest the rightmost, no curve between computers', rel.n > 0 && rel.inside && rel.latestRight && !rel.curve, JSON.stringify(rel));
+  step('the relay in the browser: every save inside the figure, the latest the rightmost of its row (x order is time order), no curve between computers', rel.n > 0 && rel.inside && rel.latestRight && !rel.curve, JSON.stringify(rel));
   await esc(); await closedReader();
 
   // ── R7e. Brief › Edit (the press that once threw the page on two primaries) ──
@@ -458,6 +495,8 @@ try {
   await tab('now');
   await pressAt('.kit-ho-note');
   await until('the note drawer', () => !!document.querySelector('#reader-root [data-ws-delete]'), null, 8000);
+  await until('no toast over the drawer', () => ![...document.querySelectorAll('.cur-toast')].some((t) => t.offsetParent !== null), null, 8000).catch(() => null);
+  await page.evaluate(() => document.querySelectorAll('.cur-toast').forEach((t) => { t.style.display = 'none'; }));
   await pressAt('#reader-root [data-ws-delete]');
   await until('the confirm card', () => !!document.querySelector('#view-root .mem-wsdel-card, #view-root [id^="mem-ws-del"]'), null, 8000);
   step('Delete these notes… closes the drawer and opens ONE confirm card on the page', await page.evaluate(() => !document.querySelector('#reader-root .reader-panel') && document.querySelectorAll('#view-root .mem-wsdel-card').length === 1));
@@ -476,9 +515,15 @@ try {
   step('Pro: the other computer is a COLUMN of the steps table (studio-mini), and every column fits 1440', await page.evaluate(() => {
     const t = document.querySelector('table[data-part="steps-table"]'); const w = t.closest('.kit-st-wrap');
     return /studio/i.test(t.querySelector('thead').textContent) && w.scrollWidth <= w.clientWidth + 1; }), await page.evaluate(() => document.querySelector('table[data-part="steps-table"] thead').textContent.replace(/\s+/g, ' ')));
-  step('Pro: Antigravity’s save under "main" there is a NEUTRAL cell (never ✓, never amber)', await page.evaluate(() => {
-    const cells = [...document.querySelectorAll('table[data-part="steps-table"] td')].filter((td) => /under “main”/.test(td.textContent));
-    return cells.length > 0 && cells.every((td) => td.getAttribute('data-state') === 'off'); }));
+  step('Pro: in the other computer’s column, Antigravity’s save under "main" there is a NEUTRAL cell (never ✓, never amber) and Claude Code’s own-name save there is ✓ (R-a, live)', await page.evaluate(() => {
+    const t = document.querySelector('table[data-part="steps-table"]');
+    const col = [...t.querySelectorAll('thead th')].findIndex((th) => /studio/i.test(th.textContent));
+    const row = (re) => [...t.querySelectorAll('tbody tr')].find((tr) => re.test((tr.children[0] || {}).textContent || ''));
+    const ag = row(/Antigravity/); const cc = row(/Claude Code/);
+    const agCell = ag && ag.children[col]; const ccCell = cc && cc.children[col];
+    return col > 0 && !!agCell && agCell.getAttribute('data-state') === 'off' && /under “main”/.test(agCell.textContent)
+      && !!ccCell && ccCell.getAttribute('data-state') === 'ready'; }), await page.evaluate(() =>
+    JSON.stringify([...document.querySelectorAll('table[data-part="steps-table"] tbody tr')].map((tr) => [...tr.children].map((c) => (c.getAttribute('data-state') || '') + ':' + c.textContent.replace(/\s+/g, ' ').trim().slice(0, 40))))));
   await shot('r3-agent-harnesses-pro-1440');
   await tab('kit');
   step('Pro: What they read adds the bar against a window, with chips to compare', await page.evaluate(() =>
@@ -487,7 +532,13 @@ try {
   await setPro(false);
   await tab('now');
 
-  step('Simple, before Pro: the other computer is a ROW with "Can’t be seen from here"', true);
+  await tab('agents');
+  step('Simple: the other computer is a ROW under "Other computers" saying “Can’t be seen from here” (never this Mac’s checks)', await page.evaluate(() => {
+    const card = [...document.querySelectorAll('[data-prj-panel="agents"] [aria-label="Other computers"], [data-prj-panel="agents"] section, [data-prj-panel="agents"] .kit-card')]
+      .find((c) => /Can’t be seen from here/.test(c.textContent) && /studio/i.test(c.textContent));
+    return !!card && !document.querySelector('[data-prj-panel="agents"] table[data-part="steps-table"] thead').textContent.match(/studio/i); }));
+  await shot('d-running');
+  await tab('now');
   // ── R9. 375 px ──
   await page.setViewport(375, 812, 2);
   await delay(800);
@@ -514,6 +565,37 @@ try {
   await setPro(false);
   await page.setViewport(1440, 1000, 1);
   await tab('now');
+
+  // ── R9b. the first visit (audit M1): before a first save, what needs you is
+  // drawn under the three-step rail, counted on the header and the tab ──
+  {
+    const repo = path.join(base, 'lecture-repo');
+    mkdirSync(repo, { recursive: true });
+    execFileSync('git', ['init', '-q', repo]);
+    const put = await page.evaluate(async (p) => (await fetch('/api/setup/projects/early-computing/lecture-series/repo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) })).status, repo);
+    await page.evaluate(() => localStorage.setItem('curator-memory-last-project-v1', JSON.stringify({ 'early-computing': 'lecture-series' })));
+    await page.evaluate(() => location.reload());
+    await until('lecture-series’ first visit', () => !!document.querySelector('.prj-page .prj-rail') && /lecture-series/.test((document.querySelector('.kit-op-title') || {}).textContent || ''), null, 30000);
+    await until('its setup check', () => !!document.querySelector('.prj-page .kit-home-needs') || !document.querySelector('.kit-mk-working'), null, 30000);
+    await delay(800);
+    const fv = await page.evaluate(() => {
+      const all = [...document.querySelectorAll('.prj-page *')]; const rail = document.querySelector('.prj-rail'); const home = document.querySelector('.prj-page .kit-home-needs');
+      const ps = [...document.querySelectorAll('#sidebar .btn-primary, #view-root .btn-primary')].filter((b) => b.offsetParent !== null);
+      const tabN = (document.querySelector('#prj-tab-now .kit-count, #prj-tab-now .kit-tab-count') || {}).textContent || '';
+      return { home: !!home, under: !!home && all.indexOf(home) > all.indexOf(rail), marker: !!home && /\.curator-project|project name file/.test(home.textContent),
+        rows: home ? home.querySelectorAll('.kit-home-need, li').length : 0, tabN, header: ((document.querySelector('.prj-page .prj-needs-line') || {}).textContent || '').trim(),
+        primaries: ps.length, primaryInRail: ps.length === 1 && !!document.querySelector('.prj-rail-foot, .prj-rail') && !!ps[0].closest('.kit-card, .prj-rail-foot') && !(home && home.contains(ps[0])) };
+    });
+    step('first visit: the folder was set (the route answered 200)', put === 200, String(put));
+    step('M1: before a first save, the needs-you home is drawn UNDER the three-step rail, naming the missing .curator-project', fv.home && fv.under && fv.marker, JSON.stringify(fv));
+    step('M1: …and counted on the tab and in the header (a real count, never 0)', /[1-9]/.test(fv.tabN) && /^[1-9]\d* needs? a step$/.test(fv.header), JSON.stringify(fv));
+    step('…ONE primary on the view, and it is the rail’s pending step (the rows’ fixes are secondary)', fv.primaries === 1 && fv.primaryInRail, JSON.stringify(fv));
+    await shot('j-running');
+    await page.evaluate(() => localStorage.setItem('curator-memory-last-project-v1', JSON.stringify({ 'early-computing': 'exhibit-site' })));
+    await page.evaluate(() => location.reload());
+    await until('back on exhibit-site', () => !!document.querySelector('.prj-page [role="tablist"]') && /exhibit-site/.test((document.querySelector('.kit-op-title') || {}).textContent || ''), null, 30000);
+    await delay(600);
+  }
 
   // ── R10. the skeleton: a fresh arrival is drawn in its final shape, never blank ──
   {
@@ -555,6 +637,38 @@ try {
       frames.length > 3 && frames.every((f) => f.st <= 4), 'frames ' + frames.length + ', scrolls ' + [...new Set(frames.map((f) => Math.round(f.st)))].join(','));
     step('…and opens the project it asked for', /exhibit-site/i.test(opened), opened);
     await page.setViewport(1440, 1000, 1);
+  }
+  // ── R11. an OLD instruction block, live (audit M3): the difference never
+  // calls The Curator's own retired words "yours" ──
+  {
+    const repo = path.join(base, 'exhibit-repo');
+    mkdirSync(repo, { recursive: true });
+    execFileSync('git', ['init', '-q', repo]);
+    writeFileSync(path.join(repo, '.curator-project'), 'early-computing/exhibit-site\n');
+    writeFileSync(path.join(repo, 'AGENTS.md'), '# Exhibit site\n\n' + [
+      "This repository's working state lives in The Curator (project `early-computing/exhibit-site`, see",
+      '`.curator-project`). At the START of every session call the my-curator MCP tool',
+      '`get_working_state` with project "exhibit-site" and scope "latest" and read the standing',
+      'brief before acting. SAVE with `save_working_state` under project "exhibit-site", scope',
+      '"main", after every material decision and at least every ten tool calls, and ALWAYS',
+      'before you stop; a save overwrites, so send the complete state each time.',
+    ].join('\n') + '\n\nNever push to main without asking me first.\n');
+    const put = await page.evaluate(async (p) => (await fetch('/api/setup/projects/early-computing/exhibit-site/repo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) })).status, repo);
+    await page.evaluate(() => location.reload());
+    await until('exhibit-site with its folder', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+    await until('its check', () => !!document.querySelector('.kit-ho-pick .kit-mk') && !document.querySelector('.kit-ho-pick .kit-mk-working'), null, 30000);
+    await delay(800);
+    await tab('agents');
+    await pressAt('#prj-agents-instructions');
+    await until('the instructions drawer', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
+    await page.evaluate(() => document.querySelectorAll('#reader-root details').forEach((d) => { d.open = true; }));
+    await delay(300);
+    const diff = await page.evaluate(() => { const r = document.getElementById('reader-root');
+      const words = [...r.querySelectorAll('[class*="kit-diff"]')].filter((x) => !x.children.length).map((x) => x.textContent.trim());
+      return { oldWords: /old Curator words/.test(r.textContent), yours: words.some((w) => w === 'yours'), text: r.textContent.replace(/\s+/g, ' ').slice(0, 300) }; });
+    step('M3 live: an old AGENTS.md block’s difference labels The Curator’s retired words “old Curator words”, never “yours”', put === 200 && diff.oldWords && !diff.yours, JSON.stringify({ put, ...diff }));
+    await shot('drawer-r3-instructions-old');
+    await esc(); await closedReader();
   }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
