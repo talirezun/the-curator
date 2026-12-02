@@ -589,7 +589,14 @@ async function printInstructions(adapter, flags, cwd, json) {
     }
     d = r.domain; p = r.project;
   }
-  const snip = await instructionSnippetFor(adapter.id, { domain: d, project: p });
+  // v4.10.1: a project name found in more than one domain gets the domain
+  // named at both calls — the same block the app's Copy hands out.
+  let domainNeeded = false;
+  try {
+    const ws = await import('../brain/working-state.js');
+    domainNeeded = ((await ws.ambiguousProjectNames()).get(p) || []).length > 1;
+  } catch { domainNeeded = false; }
+  const snip = await instructionSnippetFor(adapter.id, { domain: d, project: p, domainNeeded });
   if (!snip.ok) {
     if (json) out(JSON.stringify(snip));
     note(snip.message);
