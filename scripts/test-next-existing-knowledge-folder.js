@@ -658,8 +658,11 @@ section('§6  THE TRAP: the route must survive the wrong click');
   __setState(baseState());
   renderSidebar(1);
   const emptyHtml = __calls().sidebar.join('');
-  ok(/id="dm-new-domain-btn"/.test(emptyHtml) && /btn-primary[^"]*dm-new-btn/.test(emptyHtml),
-     'and "New domain" keeps its PRIMARY styling in the sidebar — which is what lets the empty ' +
+  // Fix round A (orchestrator ruling, pictures y2/y4): New domain is SECONDARY
+  // everywhere — the page beside it owns the one primary; the create path is
+  // still the sidebar's first action. Retired by name: "keeps its PRIMARY styling".
+  ok(/id="dm-new-domain-btn"/.test(emptyHtml) && /btn-secondary[^"]*dm-new-btn/.test(emptyHtml),
+     'and "New domain" is a secondary button in the sidebar (one primary per view) — the empty ' +
      'card make the other action primary without demoting the create path anywhere on screen');
 
   // The buttons are actually WIRED. A binder that covers one control and not

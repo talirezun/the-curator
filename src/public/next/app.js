@@ -1741,6 +1741,7 @@ function renderReader() {
     const pnl = open.querySelector('.reader-panel');
     if (pnl && pnl.classList) {
       pnl.classList.toggle('kit-drawer-panel', isDrawer);
+      pnl.classList.toggle('reader-panel-drawer', isDrawer);
       pnl.setAttribute('aria-label', isDrawer ? title : 'Page reader');
     }
     // ALREADY OPEN — patch, never replace. See this function's header: a
@@ -1763,7 +1764,7 @@ function renderReader() {
     // state, flushed, then opened. Both halves are required; see the header.
     root.innerHTML =
       '<div class="reader-scrim" id="reader-scrim">' +
-        '<div class="reader-panel' + (isDrawer ? ' kit-drawer-panel' : '') + '" role="dialog" aria-modal="true" aria-label="' + (isDrawer ? escapeHtml(title) : 'Page reader') + '">' +
+        '<div class="reader-panel' + (isDrawer ? ' kit-drawer-panel reader-panel-drawer' : '') + '" role="dialog" aria-modal="true" aria-label="' + (isDrawer ? escapeHtml(title) : 'Page reader') + '">' +
           '<div class="reader-header">' +
             icon('book', 14) +
             // A drawer names itself in its own head: the bar shows no slug
@@ -2374,7 +2375,7 @@ function renderRail() {
   const menuBtn = document.getElementById('rail-menu-toggle');
   if (menuBtn) {
     menuBtn.addEventListener('click', () => setRailMenuOpen(!railMenuOpen(), { focus: true }));
-    paintMenuNeeds();
+    if (typeof paintMenuNeeds === 'function') paintMenuNeeds();
   }
   document.getElementById('rail-theme-toggle').addEventListener('click', toggleTheme);
   // The rail was just rebuilt, so the drawer's toggle is a new node: hand it

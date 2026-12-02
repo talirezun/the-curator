@@ -2967,6 +2967,9 @@ body.guide-docked .main {
     height: var(--app-topbar-h);
     padding: 0 var(--space-4);
     gap: var(--space-3);
+    background: var(--mat-sidebar);
+    -webkit-backdrop-filter: blur(var(--mat-blur)) saturate(var(--mat-sat));
+    backdrop-filter: blur(var(--mat-blur)) saturate(var(--mat-sat));
     box-shadow: inset 0 -1px 0 var(--mat-edge-lo), inset 0 -2px 0 var(--mat-edge-hi);
     min-width: 0;
   }
@@ -3050,7 +3053,8 @@ body.guide-docked .main {
     gap: var(--space-2);
     overflow-y: auto;
     background: var(--surface);
-    box-shadow: inset -1px 0 0 var(--mat-edge-lo), inset -2px 0 0 var(--mat-edge-hi);
+    box-shadow: none;
+    border-right: 1px solid var(--border);
   }
   body.rail-open .rail > * { display: flex; }
   body.rail-open .rail > .rail-home,
@@ -3075,7 +3079,7 @@ body.guide-docked .main {
    A kit drawer names itself in its own head (kicker, title), so the reader's
    bar above it carries only the ✕: no book icon, no path (it printed an
    internal slug, "health/changes"), and the esc keycap in Pro only. */
-.kit-drawer-panel > .reader-header > svg:first-child,
-.kit-drawer-panel > .reader-header > .reader-path { display: none; }
-:root:not([data-pro="on"]) .kit-drawer-panel > .reader-header > .reader-keycap { display: none; }
-.kit-drawer-panel > .reader-header > .reader-close { margin-left: auto; }
+.reader-panel-drawer > .reader-header > svg:first-child,
+.reader-panel-drawer > .reader-header > .reader-path { display: none; }
+:root:not([data-pro="on"]) .reader-panel-drawer > .reader-header > .reader-keycap { display: none; }
+.reader-panel-drawer > .reader-header > .reader-close { margin-left: auto; }
