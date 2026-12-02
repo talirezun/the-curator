@@ -512,6 +512,48 @@ try {
   }
   await setPro(false);
 
+  // ── SHOTS for the orchestrator (only with --shots): the running app at 1440
+  //    Simple unless noted — Pages, Health, a Health item's drawer, Add with a
+  //    staged file, the chat-app drawer, Home; Health in Pro; Health at 375. ──
+  if (SHOTS) {
+    await page.setViewport(1440, 1000, 1);
+    await setTheme('light');
+    await tab('pages'); await delay(500); await shot('y1-running');
+    await tab('health'); await until('the ring', () => !!document.querySelector('.dm-health .yh-ring-card'), null, 20000).catch(() => null); await delay(500);
+    await shot('y2-running');
+    if (await click('.dm-health [data-health-open]')) {
+      await until('a health drawer', () => !!document.querySelector('#reader-root .kit-drawer-title'), null, 8000).catch(() => null);
+      await delay(500); await shot('y5-running');
+      await key('Escape', 'Escape', 27); await delay(400);
+    }
+    await tab('add'); await delay(400);
+    {
+      const { root } = await page.send('DOM.getDocument', { depth: -1, pierce: true });
+      const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#ing-file-input' });
+      if (nodeId) {
+        await page.send('DOM.setFileInputFiles', { nodeId, files: [tiny] });
+        await until('staged', () => !!document.querySelector('[data-kit-row^="staged:"]'), null, 15000).catch(() => null);
+        await delay(800); await shot('y4-running');
+        await click('[data-ing-unstage]'); await delay(300);
+      }
+    }
+    await click('#dm-chat-app-door');
+    await until('the chat app drawer', () => /Connect a chat app/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 8000).catch(() => null);
+    await until('its list', () => !!document.querySelector('#cc-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000).catch(() => null);
+    await delay(400); await shot('y6-running');
+    await key('Escape', 'Escape', 27); await delay(400);
+    await setPro(true);
+    await tab('health'); await delay(800); await shot('y7-running');
+    await setPro(false);
+    await page.setViewport(375, 812, 1); await delay(400);
+    await tab('health'); await delay(800); await shot('p1-running');
+    await page.setViewport(1440, 1000, 1);
+    await click('#rail .rail-btn[data-view="home"]');
+    await until('Home', () => !!document.querySelector('#view-root [data-brain]') && !document.querySelector('[data-kit-tabs="dmt"]'), null, 15000).catch(() => null);
+    await delay(1200); await shot('h1-running-demo');
+    await setTheme('dark');
+  }
+
   step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'), readFileSync(stubLog, 'utf8').slice(0, 300));
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));

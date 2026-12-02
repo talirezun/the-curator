@@ -1112,12 +1112,14 @@ function watchKnowledgeFolderSwitch(target) {
 
 // ── Scroll per place (v4.5.1) ────────────────────────────────────────────
 // Each place's main-column scroll is remembered when it is left and given
-// back when it is returned to — Domains, Projects, Sync and Settings. Chat is
+// back when it is returned to — Home, Domains, Projects, Sync and Settings
+// (Home since the integration, 2026-12-02: a return drew its top, not the
+// list the person left; e2e-navigation G4 375). Chat is
 // not on the list: it pins its own thread to the bottom. An arrival that
 // carries a REQUEST (a domain, a fold, a Settings section, a chat scope) is
 // going somewhere specific and starts at the top, as resetMainScroll says.
 // Only scrollTop is written: a restore never moves focus.
-const SCROLL_KEPT_VIEWS = new Set(['domains', 'memory', 'sync', 'settings']);
+const SCROLL_KEPT_VIEWS = new Set(['home', 'domains', 'memory', 'sync', 'settings']);
 const _scrollByView = new Map();
 
 function navigationRequestPending(name) {

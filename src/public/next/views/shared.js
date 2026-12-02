@@ -329,7 +329,18 @@ function inSection() {
  * page's mount token: when it stops being current the domain page is gone
  * and so is our element.
  */
+let teamPaintedMount = null;
 function hostSetMain(html, token) {
+  if (!inSection() && teamPaintedMount !== token) {
+    // A mount's FIRST paint is a whole-column write (integration fix,
+    // 2026-12-02): a patch here morphed the LEAVING view's nodes into Team's
+    // brain when no leaving layer had lifted them (reduced motion) — keeping
+    // that view's elements and their listeners (e2e-navigation G6: no new
+    // view in the DOM at all). Later paints patch.
+    if (typeof isCurrentMount !== 'function' || isCurrentMount(token)) teamPaintedMount = token;
+    setMain(html, token);
+    return;
+  }
   if (!inSection()) {
     // Team's brain (B-21): a repaint is a PATCH (shared/morph.js through the
     // shell's patchMain), so focus, a caret and the scroll stay, and a row
@@ -666,9 +677,10 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 // Factored IN PLACE out of registerView('shared')'s onEnter and its
 // teardown — same statements, same order, no behaviour moved.
 
-function startShared(token) {
+function startShared(token, beforeFirstPaint) {
   state = freshState();
   myMountToken = token;
+  if (typeof beforeFirstPaint === 'function') beforeFirstPaint();
   loadGate = createLoadingGate({
     onChange: () => { if (isCurrentMount(token)) render(token); },
   });
@@ -814,7 +826,10 @@ registerView('shared', {
     // setup wizard's CTAs exist.
     hostCtx = SHELL_HOST;
     viewMounted = true;
-    startShared(mountToken);
+    // Cache first (B-21): the kept list is put in place BEFORE startShared's
+    // first paint, so a warm arrival's first frame is the last list, never
+    // the skeleton (integration fix, 2026-12-02; e2e-navigation G4).
+    startShared(mountToken, () => teamPrime(mountToken));
     teamOnEnter(mountToken);
 
     return () => {
@@ -4479,7 +4494,9 @@ export function goToTeamBrain(connId, opts) {
 let tbPendingConfirm = null;
 let tbPendingDrawer = null;
 
-function teamOnEnter(token) {
+/** The kept reads, in place before the first paint (called by startShared
+ *  right after the fresh state, so the first frame draws them). */
+function teamPrime() {
   tb = freshTeam();
   if (tbPendingOpen) { tb.openId = tbPendingOpen; tbPendingOpen = null; }
   for (const id of Object.keys(teamCache.people)) tb.people[id] = teamCache.people[id];
@@ -4491,6 +4508,9 @@ function teamOnEnter(token) {
     state.loading = false;
   }
   if (teamCache.names) tb.stats = teamCache.names;
+}
+
+function teamOnEnter(token) {
   loadTeamStats(token);
   render(token);
   if (tbPendingDrawer) { const d = tbPendingDrawer; tbPendingDrawer = null; openTeamDrawer(token, d); }

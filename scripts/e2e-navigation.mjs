@@ -791,7 +791,7 @@ try {
       const jumpOf = (r) => (r.to === 'chat' ? r.dom.headingJump : r.dom.headingJumpAny);
       const jumps = rows.filter((r) => jumpOf(r) > HEADING_PX);
       check('G5', `${id}: the heading never moves after the new view paints (any heading; Chat: the same heading)`, jumps.length === 0, jumps.map((r) => label(r) + ' ' + jumpOf(r) + 'px').join('; '));
-      const ret = rows.filter((r) => r.mode !== 'cold' && ['domains', 'memory', 'sync', 'settings'].includes(r.to) && r.scrollAtLeave > 0 && r.dom.first);
+      const ret = rows.filter((r) => r.mode !== 'cold' && ['home', 'domains', 'memory', 'sync', 'settings'].includes(r.to) && r.scrollAtLeave > 0 && r.dom.first);
       const lost = ret.filter((r) => Math.abs(r.dom.first.st - r.scrollAtLeave) > SCROLL_PX || Math.abs(r.dom.lastF.st - r.scrollAtLeave) > SCROLL_PX);
       check('G5', `${id}: a return keeps its scroll, first frame and last (${ret.length} returns)`, lost.length === 0 && (ret.length > 0 || id === 'reduced'),
         lost.map((r) => label(r) + ' ' + r.scrollAtLeave + '→' + r.dom.first.st + '→' + r.dom.lastF.st).join('; '));

@@ -577,6 +577,7 @@ try {
   await press('#rail [data-view="home"]');
   await until('Home', () => !!document.querySelector('.hm-page .hm-cards') && !document.querySelector('.hm-card[aria-busy]'), null, 20000);
   await delay(600);
+  await shot('h1-running');
   const hw = await mainWords();
   const hm = await page.evaluate(() => ({ rows: document.querySelectorAll('.hm-need').length, badge: ((document.querySelector('#rail [data-view="home"] .rail-need') || {}).textContent || '').trim() }));
   step('Home: three brain cards', /Your brain/.test(hw) && /Team’s brain/.test(hw) && /Agents’ brain/.test(hw));
