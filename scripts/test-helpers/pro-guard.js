@@ -88,6 +88,9 @@ export const PROTECTED_CLASSES = Object.freeze([
   // Kit v2 (release 6.1): the NEEDS-YOU band's item — a reason the owner must
   // act on is a warning wherever it is drawn (shared/bands.js needsBand).
   /^kit-band-need$/,
+  // Round 3 (P7-3): the needs-you HOME on a tabbed page ("Before your next
+  // session", shared/bands.js needsHome) — the same warning, one home.
+  /^kit-home-need$/,
   // …and by MEANING, not by a list: any class whose last word says it is a
   // note, a notice, a warning, an error or a failure is protected, so a new
   // warning surface is covered the day it is written (`*-note`, `*-warn`,

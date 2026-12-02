@@ -1,0 +1,124 @@
+/* shared/handoff.css — THE HANDOFF PICTURE (kit v2 addition, Projects round
+   3, P7-1): the latest note as a compact card → the lines → who picks it up
+   on this computer. Owns `kit-ho-*`. The lines' tones are the states' own
+   (the only amber is needs-you); the card's hover is the brain's line. */
+
+.kit-ho {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  overflow: hidden;
+}
+.kit-ho-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 80px minmax(300px, 400px);
+  align-items: center;
+  padding: var(--space-10) var(--space-10);
+}
+.kit-ho.is-alone .kit-ho-main { grid-template-columns: minmax(0, 1fr); }
+
+/* The note card: the whole card opens the note's drawer. */
+.kit-ho-note {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-8) var(--space-10);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color var(--t-state), background var(--t-state);
+}
+.kit-ho-note:hover { border-color: var(--brain-line, var(--border-strong)); }
+.kit-ho-note:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
+.kit-ho-by { display: flex; align-items: center; gap: var(--space-4); padding-right: var(--space-10); font: var(--weight-regular) var(--text-xs)/1.3 var(--font-sans); color: var(--text-3); }
+.kit-ho-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font: var(--weight-semibold) var(--text-lg)/1.35 var(--font-sans);
+  letter-spacing: -0.005em;
+  color: var(--text);
+}
+.kit-ho-line1 { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--weight-regular) var(--text-sm)/1.5 var(--font-sans); color: var(--text-2); }
+.kit-ho-counts { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-1); }
+.kit-ho-chev { color: var(--text-faint); flex: none; }
+.kit-ho-note > .kit-ho-chev { position: absolute; top: var(--space-7); right: var(--space-7); }
+.kit-ho-mono {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  font: var(--weight-semibold) var(--text-2xs)/1 var(--font-mono);
+  color: var(--text-2);
+}
+
+/* The lines from the card to each pick. */
+.kit-ho-flow { position: relative; align-self: stretch; display: grid; align-items: center; }
+.kit-ho-flow svg { width: 100%; height: auto; overflow: visible; }
+.kit-ho-down { display: none; }
+.kit-ho-origin { fill: var(--brain, var(--accent)); }
+.kit-ho-line.is-done { stroke: var(--st-done); }
+.kit-ho-line.is-need { stroke: var(--st-need); }
+.kit-ho-line.is-off { stroke: var(--text-faint); }
+
+/* Who picks it up. */
+.kit-ho-picks { display: grid; gap: var(--space-3); min-width: 0; }
+.kit-ho-picks-h { margin: 0 0 var(--space-2) var(--space-1); font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.kit-ho-pick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.kit-ho-pick {
+  display: grid;
+  grid-template-columns: 26px auto minmax(0, 1fr) auto auto 14px;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 46px;
+  padding: var(--space-3) var(--space-6);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunken);
+}
+.kit-ho-pick.is-need { background: var(--status-attn-tint); border-color: var(--status-attn-border); }
+.kit-ho-pick-open, .kit-ho-pick-name {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: var(--weight-semibold) var(--text-base)/1.25 var(--font-sans);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.kit-ho-pick-open { cursor: pointer; }
+.kit-ho-pick-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.kit-ho-pick-sub { font: var(--weight-regular) var(--text-xs)/1.2 var(--font-sans); color: var(--text-3); white-space: nowrap; }
+
+.kit-ho-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); padding: var(--space-6) var(--space-10); border-top: 1px solid var(--border-subtle); }
+
+/* The skeleton (shared/skeleton.js): the same shape, still. */
+.kit-ho-note.is-sk { gap: var(--space-5); }
+.kit-ho-pick.is-sk { grid-template-columns: 26px minmax(0, 1fr) 0 0 auto 14px; }
+
+@media (max-width: 900px) {
+  .kit-ho-main { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-7); }
+  .kit-ho-flow { justify-items: center; }
+  .kit-ho-flow svg { display: none; }
+  .kit-ho-down { display: block; font-size: var(--text-xl); line-height: 1; color: var(--brain, var(--accent)); }
+  .kit-ho-foot { padding: var(--space-6) var(--space-7); }
+}
+@media (max-width: 480px) {
+  .kit-ho-pick { grid-template-columns: 26px minmax(0, 1fr) auto 14px; }
+  .kit-ho-pick-sub { display: none; }
+  .kit-ho-pick-act:empty { display: none; }
+  .kit-ho-pick-act { grid-column: 2 / 4; grid-row: 2; }
+}

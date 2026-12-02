@@ -466,28 +466,49 @@ try {
     // both draw the SAME `data-ws-delete` press that `bindWorkStreamRows`
     // (driven below) opens the card from. Driven through the REAL page.js.
     const P = await import('../src/public/next/views/projects/page.js');
-    // Release 6.1: the latest note's card (model `note`), its foot carries the press.
-    const card = (deleteScope) => P.nowPanel({ hasSave: true, notices: [], others: [],
-      note: { title: 'T', by: 'x', mainHtml: '<p>b</p>', deleteScope } });
+    const PM = await import('../src/public/next/views/projects/model.js');
+    const D = await import('../src/public/next/shared/drawer.js');
+    const WSD = await import('../src/public/next/views/ws-delete.js');
+    // Round 3 (P7-1, owner 2026-12-02): the latest note is a compact card that
+    // opens the NOTE DRAWER; its footer carries the delete press (destructive,
+    // left), so the press is pinned on the REAL noteDrawer (memory.js).
+    // RETIRED BY NAME: "the Now card carries ONE delete press for the handoff
+    // on it" and "the confirm card renders AT the press — right after the note
+    // card, before Earlier notes" — re-pinned below on the drawer, whose press
+    // closes the drawer and opens the confirm card under the latest note.
+    const noteDrawerSrc = lift('noteDrawer');
+    const card = (scope, readonly = false) => {
+      const newest = scope === null ? null : { scope, machine: 'm', headline: 'T', harnessLabel: 'Claude Code', writtenAt: new Date().toISOString() };
+      const f = new Function('state', 'newestScope', 'prjSeconds', 'prjNewestDetail', 'splitHandoffPreamble', 'noteCardModel', 'renderMarkdown',
+        'effectiveSave', 'harnessOf', 'thisMachine', 'prjMachineName', 'formatAge', 'fmtCount', 'wsDeleteCardHtml', 'drawerContent', 'noteDrawerBody', 'wsDeleteLabel',
+        noteDrawerSrc + '\nreturn noteDrawer;');
+      const fn = f({ projectRead: { scopes: newest ? [newest] : [], readonly }, detail: null, wsDelete: null },
+        (s) => s[0] || null, () => 60, () => ({ current: { present: true, text: '## Where things stand\nb' }, journal: { entries: [] } }),
+        (t) => ({ headline: 'T', body: t }), PM.noteCardModel, (md) => '<p>' + md + '</p>',
+        () => ({ seconds: 60 }), () => '', () => 'Mac', (x) => x, () => '1 min ago', String, () => '', D.drawerContent, P.noteDrawerBody, WSD.wsDeleteLabel);
+      const c = fn();
+      return c ? D.drawerMarkup(c) : '';
+    };
     const w = card('a"b');
-    ok('the Now card carries ONE delete press for the handoff on it, with the name escaped',
+    ok('the note drawer carries ONE delete press for the handoff on it, with the name escaped',
       (w.match(/data-ws-delete=/g) || []).length === 1 && w.includes('data-ws-delete="a&quot;b"'), w);
     // (kit v2 buttons wrap their label in a <span>)
     ok('...saying whose notes it deletes', w.includes('<span>Delete the notes saved as “a&quot;b”…</span></button>'), w);
-    const w2 = P.nowPanel({ hasSave: true, notices: [], others: [{ scope: 'x', machine: 'm', title: 'Earlier notes row', meta: 'm' }],
-      note: { title: 'T', by: 'Claude Code · this Mac', mainHtml: '', deleteScope: 'main', deleteWho: 'Claude Code' },
-      deleteHtml: '<div class="mem-wsdel-card">CARD</div>' });
+    const w2 = card('main');
     ok('...by the NOTES\' name even when an agent is known (re-audit 2 item 3: "main" may hold several agents\' saves)',
       w2.includes('<span>Delete the notes saved as “main”…</span></button>') && !/Claude Code’s notes/.test(w2), w2);
-    ok('the confirm card renders AT the press — right after the note card, before Earlier notes',
-      w2.indexOf('CARD') > w2.indexOf('data-ws-delete') && w2.indexOf('CARD') < w2.indexOf('Other work-streams') && w2.indexOf('Other work-streams') > 0);
-    // RETIRED BY NAME (release 6.1, kit v2): '...a neutral ghost button, never
-    // red (the red is the confirm\'s only)'. Kit v2's rule (page-language §5):
-    // a delete press is the DESTRUCTIVE OUTLINE that asks first ("…"); the
-    // SOLID red face exists only inside the confirm it opens. Re-pointed:
+    ok('...in the drawer footer’s DESTRUCTIVE place (left), apart from Copy “continue” prompt (right)',
+      w.indexOf('data-ws-delete') > w.indexOf('kit-drawer-foot-start') && w.indexOf('data-ws-delete') < w.indexOf('kit-drawer-foot-end'));
     ok('...the kit\'s destructive OUTLINE that asks first, never the solid red face (the confirm\'s only)',
-      /class="btn btn-danger btn-xs kit-btn" data-kit-btn="destructive"[^>]*data-ws-delete=/.test(w) && !/btn-danger-solid/.test(w) && /…<\/span><\/button>/.test(w));
-    ok('no handoff to delete (a read-only mirror: the view passes no scope) → NO press at all', !/data-ws-delete/.test(card(null)));
+      /class="btn btn-danger kit-btn" data-kit-btn="destructive"[^>]*data-ws-delete=/.test(w) && !/btn-danger-solid/.test(w) && /…<\/span><\/button>/.test(w), w);
+    ok('no handoff to delete (a read-only mirror) → NO press at all', !/data-ws-delete/.test(card('main', true)));
+    const bindSrc = viewSrc.slice(viewSrc.indexOf('function showPrjDrawer('), viewSrc.indexOf('function prjDomainNeeded('));
+    ok('the drawer’s press closes the drawer and opens the confirm on the page (the same openWorkStreamDelete)',
+      /querySelectorAll\('\[data-ws-delete\]'\)[\s\S]*?closeReader\(\);\s*openWorkStreamDelete\(scope, token\)/.test(bindSrc));
+    const w0 = P.nowPanel({ hasSave: true, notices: [], others: [{ scope: 'x', machine: 'm', title: 'Earlier notes row', meta: 'm' }],
+      note: { title: 'T', by: 'Claude Code · this Mac' }, picks: [], deleteHtml: '<div class="mem-wsdel-card">CARD</div>' });
+    ok('the confirm card renders under the latest note, before the other work-streams',
+      w0.indexOf('CARD') > w0.indexOf('data-part="handoff"') && w0.indexOf('CARD') < w0.indexOf('Other work-streams') && w0.indexOf('Other work-streams') > 0);
     const rows = [{ id: 'note:a', scope: 'a"b', machine: 'm1', harness: 'Claude Code', model: '', headline: 'h', bytes: 10, seconds: 60, when: '1 min ago', computer: 'this Mac' }];
     const hist = P.historyPanel({ rows, harnesses: [], canDelete: true });
     ok('History: one delete press per row, the same data-ws-delete and label',

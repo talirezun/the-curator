@@ -165,26 +165,33 @@ for (const name of ingImports) {
 // explains itself behind the `context.page` mark.
 {
   const pg = read('views/projects/page.js');
-  // Release 6.1 (kit v2, P6-D0): the object page is drawn through the five
-  // bands (pageBands); the header's action is kit v2's button "Connect an
-  // agent harness" — the primary while nothing needs you, secondary while a
-  // needs-you fix holds the primary (P6-V8). RETIRED BY NAME: 'exactly ONE
-  // btn-primary in the header, and it is Connect an agent' (a literal
-  // btn-primary in page.js's primaryAction) — re-pointed at the rendered page.
+  // Round 3 (P7-5 / P7-10, owner 2026-12-02): the object page is drawn through
+  // kit v2's TABBED variant (tabbedPage); the header's "Connect an agent
+  // harness" is ALWAYS secondary, and the view's one primary is chosen by
+  // state inside the tab. RETIRED BY NAME: 'ONE btn-primary on a calm page,
+  // and it is "Connect an agent harness" in the header' and '...and it steps
+  // down to secondary while a needs-you fix holds the primary' — re-pointed:
+  // Connect is secondary on a calm page AND a busy one, the header holds no
+  // primary, and the tab's Copy "continue" prompt is the calm page's primary.
+  // 'Copy agent instructions is still one press away, in the "···" menu' —
+  // P7-14's one name: "Copy the instructions".
   const PP = await import('../src/public/next/views/projects/page.js');
-  const calm = PP.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: [] });
-  const busy = PP.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: [{ reason: 'r', fix: { label: 'Fix', attrs: { 'data-prj-act': 'reload' } } }] });
+  const calmPanel = PP.nowPanel({ hasSave: true, notices: [], needs: [], primary: 'continue', note: { title: 'T', by: 'x' }, picks: [] });
+  const busyPanel = PP.nowPanel({ hasSave: true, notices: [], needs: [{ id: 'a', reason: 'r', fix: { label: 'Fix', attrs: { 'data-prj-act': 'reload' } } }], primary: 'fix', note: { title: 'T', by: 'x' }, picks: [] });
+  const calm = PP.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: 0, panelHtml: calmPanel });
+  const busy = PP.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's', needs: 1, panelHtml: busyPanel });
   const primary = (/<button[^>]*id="prj-connect"[^>]*>[\s\S]*?<\/button>/.exec(calm) || [''])[0];
-  ok('memory.js: the centre is the object page (views/projects/page.js renderProjectsPage)',
-    callSiteCount(memSrc, 'renderProjectsPageHtml', { within: 'renderProjectsPage' }) > 0 && /pageBands\(\{/.test(pg));
+  ok('memory.js: the centre is the object page (views/projects/page.js renderProjectsPage, the tabbed variant)',
+    callSiteCount(memSrc, 'renderProjectsPageHtml', { within: 'renderProjectsPage' }) > 0 && /tabbedPage\(\{/.test(pg));
   ok('...and it explains itself behind the context.page mark', /info: infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(pg));
-  ok('ONE btn-primary on a calm page, and it is "Connect an agent harness" in the header',
-    (calm.match(/class="btn btn-primary/g) || []).length === 1 && /btn-primary/.test(primary) && /Connect an agent harness/.test(primary), primary);
-  ok('...and it steps down to secondary while a needs-you fix holds the primary',
+  ok('"Connect an agent harness" is in the header and SECONDARY on a calm page (P7-10)',
+    /btn-secondary/.test(primary) && /Connect an agent harness/.test(primary) && (calm.match(/class="btn btn-primary/g) || []).length === 1
+    && /btn-primary[^"]*"\s+id="prj-copy-continue"/.test(calm), primary);
+  ok('...and on a busy page too, where the first fix holds the ONE primary',
     /<button[^>]*class="btn btn-secondary[^"]*"[^>]*id="prj-connect"/.test(busy) && (busy.match(/class="btn btn-primary/g) || []).length === 1);
   ok('...at the md rung, not btn-xs', !/btn-xs|data-kit-size="sm"/.test(primary), primary);
-  ok('Copy agent instructions is still one press away, in the "···" menu',
-    /value: 'copy-agent', label: 'Copy agent instructions'/.test(memSrc));
+  ok('Copy the instructions is still one press away, in the "···" menu',
+    /value: 'copy-agent', label: COPY_INSTRUCTIONS/.test(memSrc));
 }
 // COMMENT-STRIPPED, and that is not a loosening. memory.js's own docblocks
 // explain the move and NAME the component that used to do it ("this was a
@@ -1036,10 +1043,13 @@ ok('CONTROL: the "no <details> on the estimate" detector fires when one is plant
   ok('the Projects sidebar is the SIDEBAR component, not the view header',
     /renderSidebarHead\(\{\s*title: 'Projects',/.test(stripComments(memSrc))
     && !/variant: 'sidebar'/.test(stripComments(memSrc)));
-  ok('...and it passes a PRIMARY and a SECONDARY, which is what made the two '
-    + 'ghost buttons buttons again',
+  // Round 3 (P7-11): Check again moved to the Agent harnesses tab, where the
+  // checks are shown — RETIRED BY NAME: '...and it passes a PRIMARY and a
+  // SECONDARY' (the secondary was Check again). Re-pointed: the create door
+  // stays, and Check again is no longer in the sidebar.
+  ok('...and it passes the PRIMARY create door; Check again is NOT in the sidebar (P7-11)',
     /primary: \{\s*label: '\+ New project'/.test(stripComments(memSrc))
-    && /secondary: \{\s*label: 'Check again'/.test(stripComments(memSrc)));
+    && !/secondary: \{\s*label: 'Check again'/.test(stripComments(memSrc)));
   ok('and the sentence has NOT returned as a paragraph under that title, in EITHER shape',
     !/class="sidebar-hint">The working brief/.test(stripComments(memSrc))
     && !/renderDescription\(\s*'The working brief your agents leave/.test(stripComments(memSrc)));

@@ -75,6 +75,10 @@ src/
                     `githubReadToken` ever had. v4.1.2: EVERY write refuses (`config_unreadable`) over a damaged
                     file at the one writer (`writeRaw`); keeps a 0600 copy `<file>.unreadable-<sha12>`;
                     inspectSettingsFile / setAsideDamagedConfig (helpers shared with sharedbrain-config.js)
+    setup-readings.js— Projects round 3 (P7-12): a project's LAST-KNOWN setup reading kept on THIS computer
+                    (`<user data>/.setup-readings/<sha256(domain\nproject)[0:32]>.json`, 0600, atomic, outside
+                    `domains/`, never synced; every `diff` — the owner's file text — stripped; a reading older
+                    than 30 days is not served). Written by GET /api/setup/projects/:d/:p, read by its `/last` twin.
     working-state.js— the memory layer STORE (v3.17.0; tier 0 `foundations/` v3.59.0): four tiers under domains/<project>/state/ —
                     project.md (standing brief, human-authored), <scope>/<machine>/current.md
                     (OVERWRITTEN each save), journal.jsonl (append-only). Deliberately NOT routed
@@ -189,6 +193,14 @@ src/
                     instructionsRow, needsItems, noteSections; page.js adds the glances,
                     recordBody, matrixTable, harnessDrawerBody; History / Budget / Computers tabs
                     retired (RETIRED_TABS). Also scripts/test-agents-setup.js.
+                    Projects ROUND 3 (P7-1..P7-15, 2026-12-02): rebuilt as a TABBED page — tabs Next
+                    session · Agent harnesses · What they read (remembered ids now / agents / kit),
+                    no page-level glance or needs-you band; needs-you has ONE home at the top of Next
+                    session (bands.js needsHome); model.js has the ROUND 3 models, memory.js the
+                    prjNowModel / prjAgentsModel / prjKitModel / prjReadBar, the harness, instructions,
+                    note and history drawers, prjSidebarMark, prjLedger / prjCopy. Guards:
+                    scripts/test-projects-round3.js (new) + the re-pinned test-projects-page,
+                    test-kit-parts, test-page-language.
     next/views/domain/ — phase 3 (2026-11-28): THE DOMAIN PAGE on the kit (view id `domains`).
                     model.js — pure, DOM-free: the tabs (Simple Add · Pages · Health + Projects /
                     Shared Brain when present; Pro + Files), the one status sentence, Pro's figure
@@ -303,6 +315,14 @@ src/
                     destructive left, Close right, ≤ 1 primary), drawerSection, drawerFacts,
                     drawerMarkup (app.js draws it) and trapTab (Tab stays inside). First user:
                     the Projects page (6.1). DOM-free; held by scripts/test-page-language.js
+    next/shared/handoff.js + handoff.css — Projects round 3: the HANDOFF picture, the latest
+                    note flowing into "Picks it up on this Mac" (one pick per agent harness)
+    next/shared/steps-table.js + steps-table.css — round 3: the STEPS TABLE (agent harness ×
+                    Connected · Knows The Curator · Knows this project · Saved from here → Next
+                    session; other computers a row in Simple, a column in Pro) and its file chips
+    next/shared/diff.js + diff.css — round 3: the instruction block's word-level difference,
+                    drawn without colour (gutter words "yours" / "current")
+    next/shared/skeleton.js + skeleton.css — round 3: loading panes in their final shape
 src/dev/kit/        — the DEV-ONLY kit page (kit.html; kit.js for v1, kit-v2.js for v2), every part in every
                     state, both themes. Outside src/public/; served at /next/kit.html only with
                     CURATOR_KIT_PAGE=1 by src/routes/kit-page.js. scripts/kit-shots.mjs renders it

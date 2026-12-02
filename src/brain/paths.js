@@ -839,6 +839,20 @@ export function getHealthUndoDir() {
 }
 
 /**
+ * Projects' LAST-KNOWN setup readings (P7-12 / S3, Projects round 3): one
+ * JSON file per project, written by `src/brain/setup-readings.js` after each
+ * setup check, so a relaunch draws the last reading at once ("checking…")
+ * instead of a blank page while the check runs. OUTSIDE `domains/` like the
+ * caches above: it is a fact about THIS computer's set-up, never synced. Lost,
+ * the page waits for the check, as it did before.
+ *
+ * Pure resolver — never creates the directory.
+ */
+export function getSetupReadingsDir() {
+  return userDataPath('.setup-readings');
+}
+
+/**
  * Which pages recent ingests created, one JSON file per domain, written by
  * `src/brain/recent-new-pages.js`. OUTSIDE `domains/` like the two around it: it
  * only orders this machine's duplicate scan. Lost, the scan uses its old order.

@@ -498,12 +498,14 @@ const MEMORY_SRC = read('src/public/next/views/memory.js');
 // one copier, and the copy's outcome is painted on the page.
 {
   const code = MEMORY_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
-  ok('the page header\'s "···" menu offers Copy agent instructions (an action row)',
-    /value: 'copy-agent', label: 'Copy agent instructions', action: true/.test(code));
+  // Round 3 (P7-14, owner 2026-12-02): ONE name everywhere — the menu row says
+  // "Copy the instructions" (page.js COPY_INSTRUCTIONS); re-pinned by name.
+  ok('the page header\'s "···" menu offers Copy the instructions (an action row)',
+    /value: 'copy-agent', label: COPY_INSTRUCTIONS, action: true/.test(code) && /export const COPY_INSTRUCTIONS = 'Copy the instructions';/.test(readFileSync(new URL('../src/public/next/views/projects/page.js', import.meta.url), 'utf8')));
   ok('...and its press calls the ONE copier, copyAgentInstructions (no second composer)',
     /if \(v === 'copy-agent'\) copyAgentInstructions\(token\)/.test(code));
   ok('the copy\'s outcome (or its refusal, with the block to select by hand) is painted above the tab panel',
-    /panelHtml: renderCopyOutcome\(\) \+ prjPanelHtml\(tab, read\)/.test(code));
+    /let panel = renderCopyOutcome\(\) \+ prjPanelHtml\(tab, read\)/.test(code));
   ok('the setup steps\' "Copy agent instructions" door calls the same copier',
     /if \(act === 'copy-block'\) \{ copyAgentInstructions\(token\); return; \}/.test(code));
 }

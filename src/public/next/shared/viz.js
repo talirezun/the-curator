@@ -189,12 +189,15 @@ export function activityBars(o) {
 
 // ═══ 3 · STACK BAR ═════════════════════════════════════════════════════════
 /** The tones a part may take. `need` is amber and means "needs you". */
-export const STACK_TONES = Object.freeze(['entity', 'concept', 'summary', 'done', 'need', 'off', 'brain', 'neutral']);
+export const STACK_TONES = Object.freeze(['entity', 'concept', 'summary', 'done', 'need', 'off', 'brain', 'neutral', 'brain-soft', 'brain-dim']);
 const UNIT_FMT = {
   pages: (v) => plural(v, 'page', 'pages'),
   tokens: (v) => fmtTokens(v) + ' tokens',
   bytes: (v) => fmtSize(v),
   count: (v) => fmtCount(v),
+  // Projects round 3 (P7-9): Simple says what an agent reads in WORDS — an
+  // estimate, always "≈" (no token arithmetic in Simple, principle 7).
+  words: (v) => '≈' + fmtCount(Math.round(v)) + ' words',
 };
 /**
  * stackBar({ label, parts: [{ label, value, tone }], total?, unit?, width?, height?, showText? })
@@ -237,7 +240,21 @@ export function stackBar(o) {
   const pct = (v) => (tot ? Math.round((v / tot) * 100) : 0) + '%';
   const facts = parts.map((p) => p.label + ': ' + say(p.value) + ' (' + pct(p.value) + ').');
   facts.push(hasTotal ? 'Of ' + say(tot) + '; ' + say(tot - sum) + ' left.' : 'In all: ' + say(tot) + '.');
-  return figure('stack', str(opts.label) || 'Parts of a whole', svgOpen(w, h) + bars + '</svg>', facts, opts);
+  // P7-9 (owner 2026-12-02): a VISIBLE legend under the bar — each part's
+  // swatch, name, figure and a plain sub-label ("how to use The Curator") —
+  // and the scale's two ends. The legend repeats the text alternative's
+  // facts on screen; it is not aria-hidden (it is the words).
+  let legend = '';
+  if (opts.legend === true) {
+    const fig = typeof opts.legendValue === 'function' ? opts.legendValue : say;
+    legend = (opts.scale && typeof opts.scale === 'object'
+      ? '<p class="kit-stack-scale" aria-hidden="true"><span>' + escapeHtml(str(opts.scale.start) || '0') + '</span><span>' + escapeHtml(str(opts.scale.end)) + '</span></p>' : '') +
+      '<ul class="kit-stack-legend">' + parts.map((p) => '<li class="kit-stack-lg"><span class="kit-stack-lg-name"><span class="kit-stack-sw kit-stack-' + p.tone + (p.tone === 'need' ? ' kit-viz-need' : '') + '" aria-hidden="true"></span>' +
+        escapeHtml(p.label) + ' <span class="kit-stack-lg-v">' + escapeHtml(fig(p.value)) + '</span></span>' +
+        (str(p.sub) ? '<small>' + escapeHtml(p.sub) + '</small>' : '') + '</li>').join('') + '</ul>';
+  }
+  const fw = opts.fluid === true ? '<svg class="kit-viz-svg kit-stack-fluid" width="100%" height="' + num(h) + '" viewBox="0 0 ' + num(w) + ' ' + num(h) + '" preserveAspectRatio="none" aria-hidden="true" focusable="false">' : svgOpen(w, h);
+  return figure('stack', str(opts.label) || 'Parts of a whole', fw + bars + '</svg>' + legend, facts, opts);
 }
 
 // ═══ 4 · RELAY ═════════════════════════════════════════════════════════════
@@ -386,7 +403,10 @@ export function relay(o) {
   const at = new Map();
   for (const n of nodes) for (const q of n.saves) at.set(q, n);
 
-  if (chain.length > 1) {
+  // P7-6 / gate #5 (owner 2026-12-02): `chainLine: false` draws the saves as
+  // dots on STRAIGHT lanes — no curve meandering between computers, whose
+  // shape meant nothing; the host gives a one-line legend.
+  if (chain.length > 1 && opts.chainLine !== false) {
     let d = '';
     chain.forEach((s, i) => {
       const { x, y } = at.get(s);

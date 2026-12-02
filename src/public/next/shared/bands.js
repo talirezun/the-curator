@@ -164,6 +164,84 @@ export function quietLine(o) {
     (typeof opts.proHint === 'string' && opts.proHint ? '<span class="kit-band-pro">' + opts.proHint + '</span>' : '') + '</p>';
 }
 
+/**
+ * THE NEEDS-YOU HOME (P7-3, owner 2026-12-02): on a TABBED page the needs-you
+ * items live ONCE, at the top of the default tab — "Before your next
+ * session" on Projects — never in a page-level band above the tabs.
+ *   needsHome({ label, items: [{ icon?, reason, detail?, fix, opens? }] })
+ *     reason   the row's title (the effect, in plain words)
+ *     detail   the cause and where (one line)
+ *     fix      EXACTLY ONE control (a shared/button.js button); none or two THROWS
+ *     opens    { id, label } — the row's › that opens its drawer (the steps
+ *              behind the fix); a button with `data-kit-row-open`.
+ * The FIRST fix is the view's one primary (the caller passes it so). No items
+ * → '' (the card is not drawn). Amber: this is the needs-you surface.
+ */
+export function needsHome(o) {
+  const opts = o || {};
+  const items = Array.isArray(opts.items) ? opts.items : [];
+  if (!items.length) return '';
+  const label = str(opts.label) || 'Needs you';
+  const rows = items.map((it) => {
+    const reason = it && str(it.reason);
+    if (!reason) throw new Error('needsHome: every item says its reason');
+    const fix = it && typeof it.fix === 'string' ? it.fix : '';
+    const n = controlCount(fix);
+    if (n !== 1) throw new Error('needsHome: every item has exactly ONE fix (got ' + n + ')');
+    const op = it.opens && typeof it.opens === 'object' && str(it.opens.id) ? it.opens : null;
+    return '<li class="kit-home-need" data-state="needs-you"' + (str(it.key) ? ' data-need="' + escapeHtml(it.key) + '"' : '') + '>' +
+      '<span class="kit-home-need-ic">' + icon(it.icon || 'choice', { size: 16 }) + '</span>' +
+      '<span class="kit-home-need-text"><span class="kit-home-need-reason">' + escapeHtml(reason) + '</span>' +
+        (str(it.detail) ? '<span class="kit-home-need-detail">' + escapeHtml(it.detail) + '</span>' : '') + '</span>' +
+      '<span class="kit-home-need-fix">' + fix + '</span>' +
+      (op ? '<button type="button" class="kit-home-need-open" data-kit-row-open="' + escapeHtml(op.id) + '" aria-label="' + escapeHtml(str(op.label) || 'Open its steps') + '">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>' : '') +
+    '</li>';
+  }).join('');
+  return '<section class="kit-home-needs" data-state="needs-you" aria-label="' + escapeHtml(label) + '">' +
+    '<h2 class="kit-home-needs-head">' + escapeHtml(label) + ' ' + count(items.length, { need: true }) + '</h2>' +
+    '<ul class="kit-home-needs-list">' + rows + '</ul></section>';
+}
+
+/**
+ * THE TABBED PAGE (P7-5, owner 2026-12-02): header → tabs → [the tab's
+ * picture → its rows] → quiet line. Content a tab controls sits BELOW that
+ * tab: there is no page-level glance band and no page-level needs band (the
+ * needs-you items live in the default tab, needsHome).
+ *   tabbedPage({ brain?, place, title, info?, sentence, statusMark?, actions?,
+ *                more?, tabs, content, quiet? })
+ * PAGE RULES (a broken page THROWS in development):
+ *   · ONE primary button per view (the page AND its open tab).
+ *   · The header's actions hold no primary (P7-10: Connect is always
+ *     secondary; the primary is chosen by state INSIDE the tab).
+ *   · No glance (`data-viz` above the tabs) and no page-level needs band.
+ */
+export function tabbedPage(o) {
+  const opts = o || {};
+  const hasBrain = opts.brain !== undefined && opts.brain !== null;
+  if (hasBrain) brainOf(opts.brain);
+  if (opts.glance || opts.needs) throw new Error('tabbedPage: no page-level glance or needs band on a tabbed page (P7-5)');
+  const actions = typeof opts.actions === 'string' ? opts.actions : '';
+  if (primaryCount(actions) > 0) throw new Error('tabbedPage: the header’s actions are secondary; the primary is chosen inside the tab (P7-10)');
+  const html = objectPage({
+    brain: hasBrain ? opts.brain : undefined,
+    kicker: hasBrain ? undefined : opts.place,
+    kickerHtml: hasBrain ? brainKicker(opts.brain, opts.place, { labels: opts.labels }) : '',
+    title: opts.title,
+    titleInfo: typeof opts.info === 'string' ? opts.info : '',
+    statusSentence: opts.sentence,
+    statusMark: typeof opts.statusMark === 'string' ? opts.statusMark : '',
+    primaryAction: actions,
+    moreMenu: typeof opts.more === 'string' ? opts.more : '',
+    tabs: opts.tabs,
+    body: opts.content,
+    after: typeof opts.quiet === 'string' ? opts.quiet : '',
+  });
+  const p = primaryCount(html);
+  if (p > 1) throw new Error('tabbedPage: one primary per view (got ' + p + ')');
+  return html;
+}
+
 export function pageBands(o) {
   const opts = o || {};
   const hasBrain = opts.brain !== undefined && opts.brain !== null;

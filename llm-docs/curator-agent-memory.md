@@ -92,11 +92,11 @@ Freshness is **computed, never remembered**: there is no stored flag, only a sha
 
 Each document is capped at 512 KB and is refused above it, because a canonical document cannot be honestly trimmed. A project's foundations are capped at 200 KB in total, and an over-budget save there is accepted and disclosed rather than refused — the same rule a handoff follows, since a rejected save loses the document outright.
 
-In the app, documents are the **Starting kit**'s Documents row (Pro: a table with each document's source, start state, tokens and age); pressing one opens it in the side panel.
+In the app, documents are the **What they read** tab's Documents row (Pro: a table with each document's source, start state, tokens and age); pressing one opens it in the side panel.
 
 ## How do I start a project, and where do its foundations come from?
 
-Creating a project — Domains → Projects → New project — asks a second question below the brief: where do this project's first documents come from? **As of v3.69.0 this is a convenience for the moment of creation, not a lasting restriction** — both Add doors on the Starting kit's Documents stay open afterward regardless of what you pick, and any number of sources can be added later.
+Creating a project — Domains → Projects → New project — asks a second question below the brief: where do this project's first documents come from? **As of v3.69.0 this is a convenience for the moment of creation, not a lasting restriction** — both Add doors on the What they read tab's Documents stay open afterward regardless of what you pick, and any number of sources can be added later.
 
 Three choices. **Curator keeps them** (the default) seeds four skeleton documents immediately — architecture, decisions, conventions and roadmap — each a prompt to answer, not a fact. **Mirror from a repository on this Mac** points at a checkout (a plain folder works too, no git required) and scans it for candidate documents to copy byte-for-byte, becoming the project's first source. **Decide later** writes nothing, and the same choice reappears the first time you open that project's Documents block.
 
@@ -130,7 +130,7 @@ Reads never write. The bootstrap does not mark anything as seen on your behalf; 
 
 ## How do I choose which documents an agent gets automatically?
 
-Since version 3.67.0 each document has one of three **start states**, set from its own **At start** picker: Projects → Starting kit → press the **Documents** row (both layouts; Pro keeps the list open). On screen since 4.3.0 (on disk unchanged: `read-first`, `on-request`, `not-at-start`):
+Since version 3.67.0 each document has one of three **start states**, set from its own **At start** picker: Projects → What they read → press the **Documents** row (both layouts; Pro keeps the list open). On screen since 4.3.0 (on disk unchanged: `read-first`, `on-request`, `not-at-start`):
 
 - **Always read** (was "read first") — its text arrives with every session, within the reading budget.
 - **When needed** (was "on request") — listed at the start; the agent opens it by name when the task needs it.
@@ -165,13 +165,15 @@ Seven presets, all owner-written only — no MCP tool, no CLI flag and no hook e
 The picker names each preset with the same figure the meter draws (bytes ÷ 4). A project already holding an older 120 KB or 200 KB value keeps it, unchanged, and reads as
 **Custom** with its nearest preset named.
 
-The **Reading budget** picker sits under the Starting kit's rows, in both layouts. The **Reading budget** drawer (Pro's Budget tab before 6.1; step ④ "Session start" before 4.3.0) draws that bootstrap as one
+**What the reading budget caps:** only the text of the documents set to Always read. The guide, the brief, the latest note and the recent saves are read whatever the budget is, so the What they read bar is on the start's own scale and its line says how much of the reading budget the documents use.
+
+The **Reading budget** picker sits in the What they read tab's Reading budget row, in both layouts. The **Reading budget** drawer (Pro's Budget tab before 6.1; step ④ "Session start" before 4.3.0) draws that bootstrap as one
 bar: your whole context window to scale, your harness's share hatched at the left (an
 owner-entered estimate of what your agent harness loads for itself, never measured, never added
 to what The Curator sends), then The Curator's own layers, each named, and a dashed room the
 width of your reading budget. **Window** and **Your harness's share** (Pro; "Your tool's share"
 before 4.2.0) are set once per computer, and the menu bar widget reads the same two settings. Every figure is a token estimate, bytes ÷ 4,
-shown with "≈". When every session is handed more than 32 KB of documents, a line on the Starting kit says so, with
+shown with "≈". When every session is handed more than 32 KB of documents, a line on the What they read tab says so, with
 **Set a reading budget** (it opens that picker) beside it. A start over the window is a needs-you row: "Over the window by ≈N tokens at the start of a session.", with "It does not fit: choose a smaller reading budget, or fewer documents to always read." **A bootstrap larger than about 80 KB (≈20k tokens) arrives in
 more than one MCP reply — the picker's own row states how many** — because Claude Code shows an
 MCP reply of at most ≈25,000 tokens and silently saves anything larger to a file instead of
@@ -179,7 +181,7 @@ putting it in the model's window.
 
 ## Can The Curator suggest which documents to mark?
 
-Yes — **Suggest a reading plan**, on the Starting kit (Pro), since version 3.67.0. It proposes a start state for every document without changing anything; you review the **Suggested** column and press **Apply suggestion** for the rows you want, or **Dismiss**.
+Yes — **Suggest a reading plan**, on the What they read tab (Pro), since version 3.67.0. It proposes a start state for every document without changing anything; you review the **Suggested** column and press **Apply suggestion** for the rows you want, or **Dismiss**.
 
 **Suggest (free)** needs no AI key. It follows your standing brief's "Read before you…" list (those stay on request, since you have already said when to open them), each document's role and size, and your reading budget: conventions, decisions and architecture documents are proposed read first while they fit the budget and never when one alone is larger than half of it; skeletons stay on request; a stale roadmap over 64 KB may be proposed not at start; a document you already keep not at start stays there.
 
@@ -308,7 +310,7 @@ One `.curator-project` file, holding `domain/project`, serves every tool: the co
 
 Antigravity has its own row in Setup. `my-curator doctor` reports whether its MCP config names the bridge (it checks `~/.gemini/config/mcp_config.json`, `~/.gemini/antigravity/mcp_config.json` and `~/.gemini/antigravity-ide/mcp_config.json`), whether `AGENTS.md` or `GEMINI.md` in the current folder carries the block, and whether the installed skills match this version. `my-curator install-hooks antigravity` wires `PreInvocation` (the project's context before its first model call) and `Stop` (one save ask when it stopped after reading without saving), in the project-level `<repo>/.agents/hooks.json` by default (`--git-exclude` keeps it out of git). On 26 September 2026 the session-start injection was seen used from that file (from the user-level `~/.gemini/config/hooks.json` it ran but was not used); the Stop ask has not been observed. `my-curator hook-log` prints one content-free line per hook run. Antigravity's sessions appear as `other` in the usage log. If the agent's first reply names none of the brief's rules, the pointer did not reach it.
 
-Since version 3.77.0 the app shows all of this without a terminal: **Projects → a project → Agent harnesses** (the Agents tab until 6.1; step 5 of the Context page before 4.3.0) shows, for that project on this computer, the readiness grid and one row per agent harness with what is left, its checklist in its drawer, each fix a copy, reveal or Sync now button, and **Settings → MCP bridge → Agent harnesses** lists each harness's config files, skills and hooks. The Setup check only reads those files, to see whether they name `my-curator`; the app writes that one entry only when you press **Set it up for me** (in Connect an agent harness) or **Install for me** (in Settings → MCP bridge). The user-guide file answers what each Setup warning means, how to add or remove a harness, and what travels by Personal Sync, by the project's git, or not at all. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-the-setup-check-in-the-app
+Since version 3.77.0 the app shows all of this without a terminal: **Projects → a project → Agent harnesses** (the Agents tab until 6.1; step 5 of the Context page before 4.3.0) shows, for that project on this computer, the steps table, one row per agent harness with what is left, its checklist in its drawer, each fix a copy, reveal or Sync now button, and **Settings → MCP bridge → Agent harnesses** lists each harness's config files, skills and hooks. The Setup check only reads those files, to see whether they name `my-curator`; the app writes that one entry only when you press **Set it up for me** (in Connect an agent harness) or **Install for me** (in Settings → MCP bridge). The user-guide file answers what each Setup warning means, how to add or remove a harness, and what travels by Personal Sync, by the project's git, or not at all. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-the-setup-check-in-the-app
 
 Skills for Antigravity, from its documentation: a `skills/` folder under `~/.gemini/config/` for every project or `.agents/` in the project, or a plugin's `skills/` folder such as `~/.gemini/config/plugins/the-curator/skills/`. Copy each skill folder whole, companion files included; Setup, or `my-curator doctor`, names a skill that differs from this version or is missing.
 
@@ -550,7 +552,7 @@ A hook never writes CLAUDE.md, AGENTS.md, GEMINI.md or your Cursor rules. That p
 
 ## How do I know whether my agents are actually saving?
 
-Projects' Now tab, in its Record band with Pro on (Pro's History tab from 4.3.0 until 6.1), shows a row called **Agent connections** (called *Agent sessions* through version 3.73.x, *Capture* through version 3.69.0; on-disk field names unchanged) that answers exactly that. It is built from the same recessed, monospace, terminal-like reading component — a "monitor" — the app uses for every live-state display. Its closed summary already carries the count and the three qualifying clauses:
+Projects' Next session tab, in the History drawer with Pro on (Pro's History tab from 4.3.0 until 6.1, Now's Record band until round 3), shows a row called **Agent connections** (called *Agent sessions* through version 3.73.x, *Capture* through version 3.69.0; on-disk field names unchanged) that answers exactly that. It is built from the same recessed, monospace, terminal-like reading component — a "monitor" — the app uses for every live-state display. Its closed summary already carries the count and the three qualifying clauses:
 
 ```
 CONNECTIONS   6 connections in the last 30 days
@@ -733,19 +735,21 @@ The standing brief is the one file two machines can genuinely conflict on, becau
 
 ## Where do I see this inside the app?
 
-Since version 4.3.0 the rail item is **Projects** (it was **Context**). One sentence: *a project is a notebook your agent harnesses share: they read it when they start, and write in it when they stop.* Since release 6.1 the page ("Your agents' brain / Projects") says **agent harness** everywhere, in Simple and Pro, and has five bands, the same in both: a **header** (the name, one sentence such as "The next agent harness resumes from Claude Code's note, 8 min ago, on this Mac. Antigravity needs one step from you.", **Connect an agent harness**, and ··· with Copy agent instructions and Check again); **at a glance**, one picture per tab (Pro adds up to three figures); **needs you**, one row per problem, reason first, exactly one fix; the **tabs**; and a folded **Record** band, then a quiet line naming the plain-markdown folder.
+Since version 4.3.0 the rail item is **Projects** (it was **Context**). One sentence: *a project is a notebook your agent harnesses share: they read it when they start, and write in it when they stop.* The page ("Your agents' brain / Projects") says **agent harness** everywhere, in Simple and Pro. Since Projects round 3 (December 2026) it is a **tabbed page**: a **header** (the name, one line of state with a "N need a step" count, **Connect an agent harness**, always secondary, and ··· with **Copy the instructions**) and three tabs, **Next session · Agent harnesses · What they read**, the same in both layouts. There is no page-wide glance band and no page-wide needs-you band: each tab has its own picture, and everything that needs you is in one place, **Before your next session**, at the top of Next session.
 
-| Tab | Picture | Content | Record |
-|---|---|---|---|
-| **Now** | **The relay**: every save in the last 7 days, one line per computer, one lettered circle per save, a dashed "next session" node; beside it "Who resumes from it · this Mac" | The latest note in two columns (Where things stand; Next steps and Open questions), the rest folded as "N more parts"; **Copy "continue" prompt**, **Open** (side panel), **Delete the notes saved as "‹work-stream›"…** (asks first); Other work-streams. Before the first save: three steps — Connect an agent harness · Tell it about this project · Open it and say "save where we are" | This work-stream's journal; Pro adds every note of every work-stream (search, Delete) |
-| **Agent harnesses** | **The readiness grid**: harness × computer, four checks (Connected · Knows The Curator · Knows this project · Saved here, the proof) | One row per harness (reason first, one marker, at most one button), "This project's instructions" (Copy the instructions); a row's › opens its drawer (the checklist); Pro: Rows / Table | The computers that saved here, how each part travels |
-| **Starting kit** | **A stack bar** against the window | Brief (Edit), Documents (Add), Knowledge (Add a domain), Reading budget (its drawer: Window, Reading budget and harness-share pickers, the meter, a per-layer table), and the Reading budget picker | — |
+| Tab | Content |
+|---|---|
+| **Next session** | **Before your next session**: one row per problem, the effect as its title (for example "Codex reads old instructions"), one fix, a › to a drawer with its steps. Then **The latest note** as a compact card (harness, computer, age, headline, counts such as "3 next steps · 1 open question · 2 more parts") that opens the note drawer (every part, Delete these notes…, **Copy "continue" prompt**), flowing into **Picks it up on this Mac**: one pick per agent harness, Resumes, a reason word, or Not connected here. Other work-streams, then a **History** row (opens a drawer with the journal; in Pro every note, search, filter). Pro adds "Saves · last 7 days" (dots on lanes per computer). Before the first save: three steps (Connect an agent harness, give it this project's instructions, let it save once) |
+| **Agent harnesses** | **On this Mac**, "checked … ago", **Check again**. The **steps table**: one row per harness × Connected · Knows The Curator · Knows this project · Saved from here (the proof) → Next session (Resumes or a reason word); a row's name opens its drawer (four checks, groups, the instruction difference). Another computer is one row in Simple ("Can't be seen from here") and a column in Pro. **This project's instructions**: file chips ("CLAUDE.md · current + your edits", "AGENTS.md · old"), **Copy the instructions**, and an instructions drawer that, for an old file, gives a 3-step update and **Copy a message for your agent harness** (the app never writes the file). Pro adds Skills on this Mac |
+| **What they read** | One bar ("≈3,800 words" in Simple, tokens in Pro) in named parts: The Curator's guide, Brief, Latest note, Recent saves, Document list, Documents. Rows: Brief (Edit), Documents (Add…), Knowledge (Add a domain), Reading budget (its drawer: Window, Reading budget and harness-share pickers, the meter, a per-layer table). Pro adds "Against the window" chips (200K, 400K, 1M, this computer's setting; compare only) |
 
-Truth rules: the next session opens the **newest** note; an agent harness "resumes" only where all four checks hold on that computer, or where the only one left can't be checked (the project's folder is not set) and it saved there under its own name (any name but another harness's or "main") in the last 7 days. A save under another name (another harness's, or "main") sits off the relay's line in amber only while it is that harness's newest save, never when it is the newest of all; journals read only from their end make counts "at least". The grid reads this computer's files; another computer shows only what a save from there proves (skills there: always unknown). Coming back to Projects shows the last setup reading at once and checks again. History, Budget and Computers tabs, "All computers / This Mac", "About this note" and "Open the full note" were retired in 6.1.
+Reason words, a closed list: Not connected · No skills · Skills old · No instructions · Instructions old · Saves to the wrong place · No save yet · Folder not set · Not connected here. When nothing needs you, Copy "continue" prompt is the page's one primary button. The sidebar rows are two lines (name; harness and age) with one mark from the project's last reading: a needs-you count when n steps need you, a tick when a harness resumes, an empty circle before a first save.
+
+Truth rules: the next session opens the **newest** note; an agent harness "resumes" only where all four checks hold on that computer, or where the only one left can't be checked (the project's folder is not set) and it saved there under its own name (any name but another harness's or "main") in the last 7 days. A save under another name (another harness's, or "main") is "Saves to the wrong place"; another computer's save under another name is that computer's matter, a notice, never a needs-you row. **The reading budget caps only the documents set to Always read**; the guide, brief, latest note and recent saves are read whatever it is, so the bar says "documents use N% of their reading budget" and does not show a percentage of a window. The app cannot see another computer's setup (skills there are always unknown). The setup check starts when a project is selected, and the last reading is kept on this computer and shown at once after a relaunch. Before round 3 the tabs were Now · Agent harnesses · Starting kit under a relay and a readiness grid; History, Budget and Computers tabs, "All computers / This Mac", "About this note" and "Open the full note" were retired in 6.1.
 
 The **Pro** switch (rail, above Settings; Settings → General) changes the layout, not the data: a warning, cost, refusal, confirm or result is never Pro-only, and every task finishes in Simple. **When guiding someone, ask first whether Pro is on**; a control marked (Pro) appears only then. Start states on screen are **Always read / When needed / Hidden** (on disk still `read-first`, `on-request`, `not-at-start`). **Connect an agent harness** is one flow in a drawer: pick the harness → connect it on this computer (**Set it up for me** where The Curator can, otherwise the setup text to paste; skills) → point it at this project (instructions, first save); **Done** closes it. The harness joins the project only when you go ahead. Settings → Agents (**Install for me**, Pro) opens with "Connect agents from a project." and a **Connect an agent** button. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows
 
-Notices above the note on **Now**, never folded (a healthy save shows none):
+Notices above the note on **Next session**, never folded (a healthy save shows none):
 
 | Notice | Means |
 |---|---|
@@ -843,7 +847,7 @@ Reads are capped at the source, so a hand-edited or synced oversized file cannot
 
 ## Something is wrong — what do I check?
 
-**A project's Now tab shows only the three steps.** Nothing has saved yet. Install the `curator-continuity` skill, and paste the block from **Copy agent instructions** into the file your tool loads every session. That is the write half, and it is not code.
+**A project's Next session tab shows only the three steps.** Nothing has saved yet. Install the `curator-continuity` skill, and paste the block from **Copy the instructions** (on the Projects page; Domains → Projects calls it Copy agent instructions) into the file your tool loads every session. That is the write half, and it is not code.
 
 **My agent says it is going to save and then nothing appears.** Check that the MCP bridge is connected — Settings, Agents, Test connection. In one measured run the agent said it would save, failed to issue the call, and tried a shell workaround instead.
 

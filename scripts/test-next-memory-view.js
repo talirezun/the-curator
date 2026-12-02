@@ -5403,8 +5403,12 @@ try { blockStart();
   ok('an IDLE project names the tool of its newest save', /mem-row-head">Antigravity</.test(idleOne), idleOne);
   const noTool = g([{ domain: 'alpha', project: 'p', scopeCount: 1, hasBrief: true, writtenAgeSeconds: 60,
     headline: 'Only a headline' }], null, null, ['alpha']);
-  ok('CONTROL: a save that named no tool shows its headline alone — never a guessed tool',
-    /mem-row-head">Only a headline<\/span>/.test(noTool) && !/cur-sb-event-detail/.test(noTool), noTool);
+  // RETIRED BY NAME (round 3, P7-11): 'CONTROL: a save that named no tool
+  // shows its headline alone — never a guessed tool' — the rail row is TWO
+  // lines (name · harness + age); the headline (line three) was noise. The
+  // guarantee that survives: no guessed tool, and no headline line at all.
+  ok('CONTROL: a save that named no tool names no tool — never a guessed one — and its headline is not a third line',
+    !/mem-row-head/.test(noTool) && !/Only a headline/.test(noTool) && !/Claude Code|Antigravity|Cursor/.test(noTool), noTool);
   eq('no projects renders nothing at all', g([], null, null), '');
   // ── THE CLOCK, WHICH IS WHAT THE REPORT WAS ABOUT ────────────────────
   // *"it has clocks showing when it was changed; in Context we don't have
@@ -7575,12 +7579,11 @@ try { blockStart();
   // a LAST EVENT, which is the slot Domains' "Ingested · <title>" occupies.
   // `mem-row-head` is the kit's `event` slot under its alias, so the name is
   // unchanged and the POSITION is what this now asserts.
-  ok('the rail row carries the headline too, on the LAST-EVENT line',
-    /class="cur-sb-event mem-row-head">Rewriting the memory view</.test(rail), rail.slice(0, 600));
-  ok('...and it comes AFTER the figure and the age, not before them',
-    rail.indexOf('cur-sb-event') > rail.indexOf('cur-sb-meta'), rail.slice(0, 900));
-  eq('...and a project with none gets no empty line',
-    (rail.match(/class="cur-sb-event mem-row-head"/g) || []).length, 1);
+  // RETIRED BY NAME (round 3, P7-11): 'the rail row carries the headline
+  // too, on the LAST-EVENT line', '...and it comes AFTER the figure and the
+  // age' and '...and a project with none gets no empty line' — rows are TWO
+  // lines; the headline is in the note card and its drawer.
+  ok('the rail row is TWO lines: no headline line (P7-11)', !/cur-sb-event/.test(rail) && !/Rewriting the memory view/.test(rail), rail.slice(0, 600));
   ok('the rail row wears the freshness dot, on the shared scale',
     /class="cur-sb-meta mem-row-meta">[\s\S]{0,120}class="fresh-dot fresh-recent"/.test(rail), rail.slice(0, 900));
   ok('...and a row with no age at all takes the `unknown` tier, not `dormant`',
@@ -12683,7 +12686,7 @@ try { blockStart();
     mk(herePl).api.maybeLoadSessionStart(1);
     ok('...and one made on THIS project is kept', herePl.planner && herePl.planner.draft['a.md'] === 'read-first');
     ok('render() asks after it paints — the measurement is never on a switch\'s critical path',
-      /wire\(token\);\s*wireProjects\(token\);\s*restoreFocus\(\);[\s\S]{0,300}maybeLoadSessionStart\(token\);\s*maybeLoadSetup\(token\);\s*\}$/.test(
+      /wire\(token\);\s*wireProjects\(token\);[\s\S]{0,120}restoreFocus\(\);[\s\S]{0,300}maybeLoadSessionStart\(token\);\s*maybeLoadSetup\(token\);\s*\}$/.test(
         stripComments(extractFunction(viewSrc, 'render', 'memory.js')).trim()));
     ok('...and selectProject never asks for it at all', !/sessionStart|session-start/.test(
       extractFunction(viewSrc, 'selectProject', 'memory.js')));
@@ -13761,8 +13764,14 @@ for (const n of ['readRememberedTab', 'rememberTab', 'currentTab', 'prjSeconds',
 const PROJECTS_61_LIFTED = 'release 6.1: LIFTED from this file and EXECUTED in scripts/test-projects-page.js (prjSplitNotices §3/§4, prjKitNeeds §5b, harnessDrawer and instructionsDrawer §R8 over 17 real payloads, both modes)';
 for (const n of ['prjSplitNotices', 'prjKitNeeds', 'harnessDrawer', 'instructionsDrawer']) NOT_EXECUTED[n] = PROJECTS_61_LIFTED;
 const PROJECTS_61_GLUE = 'release 6.1 glue: gathers state into views/projects/model.js / page.js (relayModel, gridModel, needsItems, renderProjectsPage — EXECUTED in test-projects-page.js and test-page-language.js §11) or opens/repaints a drawer through the shell\'s reader; driven in a real browser by e2e-projects.mjs';
-for (const n of ['prjCapture', 'prjIsHere', 'prjFigures', 'prjNowRecord', 'prjAgentsRecord', 'prjNeeds', 'prjKitFigure', 'prjKitStack', 'prjGlance',
+// ROUND 3 (P7, 2026-12-02): prjFigures, prjNowRecord, prjAgentsRecord,
+// prjKitStack and prjGlance are GONE (no page-level glance, no Record band:
+// the relay and the journal are the History drawer). The new glue:
+for (const n of ['prjCapture', 'prjIsHere', 'prjNeeds', 'prjKitFigure',
   'budgetDrawer', 'showPrjDrawer', 'refreshPrjDrawer', 'prjDrawerBack', 'prjPanelHtmlOf']) NOT_EXECUTED[n] = PROJECTS_61_GLUE;
+const PROJECTS_R3 = 'round 3 (P7): gathers state into views/projects/model.js / page.js (harnessPicks, stepsTableModel, readBarModel, harnessDrawerModel, noteCardModel — EXECUTED in test-projects-round3.js and test-projects-page.js), opens a drawer through the shell\'s reader, or is the press/loading contract (prjCopy, prjFlash*, the ledger: test-projects-round3.js §7); driven in a real browser by e2e-projects.mjs';
+for (const n of ['prjSidebarMark', 'prjNowSplit', 'prjFirstRail', 'firstTaskPromptOf', 'prjSavesPerDay', 'prjHistoryDrawerModel', 'prjReadBar',
+  'noteDrawer', 'historyDrawer', 'prjDrawerContent', 'prjDomainNeeded', 'prjFlashOn', 'prjFlashApply', 'prjCopy']) NOT_EXECUTED[n] = PROJECTS_R3;
 const CONNECT_FLOW = 'phase 2, the one connect flow (D8) in the reader: connectFlowHtml is EXECUTED in test-projects-page.js; the install calls are views/mcp-install.js\'s (test-next-mcp-install.js); the flow is driven in a real browser by e2e-projects.mjs';
 for (const n of ['openConnectFlow', 'connectModel', 'plainOf', 'paintConnect', 'connectChoose', 'connectStatus', 'connectPlan', 'connectApply', 'connectCopy', 'connectAdd']) NOT_EXECUTED[n] = CONNECT_FLOW;
 // v4.5.1 (CONTRACT-nav-v451): the kept index a return paints from. EXECUTED,
