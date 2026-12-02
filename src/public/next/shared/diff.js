@@ -119,7 +119,7 @@ export function wordDiff(o) {
       ? '“' + tick(x.from) + '” → “' + tick(x.to) + '”'
       : '“' + tick(x.text) + '”'
         + (x.negation ? '<span class="kit-diff-after">' + escapeHtml(NEGATION_NOTE) + '</span>' : '')
-        + (x.after ? '<span class="kit-diff-after">after “…' + escapeHtml(x.after) + '”</span>' : ''))
+        + (x.after ? '<span class="kit-diff-after">after “…' + tick(x.after) + '”</span>' : ''))
     + '</span></div>';
   return '<div class="kit-diff" data-part="diff"' + (str(opts.label) ? ' aria-label="' + escapeHtml(opts.label) + '"' : '') + '>'
     + shown.map(line).join('')

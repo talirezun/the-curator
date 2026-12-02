@@ -558,7 +558,7 @@ section('§14 fix round B — gate #6: no raw "BODY" label in the note card; a l
 
 section('§15 fix round B — gate #3: What changed is a LINE summary in Simple; the header counts states truthfully');
 {
-  const oldDiff = { added: [{ text: 'call `get_working_state` first', after: 'x' }, { text: 'scope "main"', after: 'y' }, { text: 'My own rule about tests', after: 'z' }, { text: 'domain early-computing', after: 'w' }],
+  const oldDiff = { added: [{ text: 'call `get_working_state` first', after: 'with `save_working_state`' }, { text: 'scope "main"', after: 'y' }, { text: 'My own rule about tests', after: 'z' }, { text: 'domain early-computing', after: 'w' }],
     changed: [{ from: 'save', to: '**save**' }], missing: [{ text: 'get_project_context', after: 'q' }], addedRuns: 4, changedWords: 1, missingRuns: 1 };
   const sum = P.diffSummary(oldDiff, { old: true, domain: 'early-computing' });
   ok(sum === '3 old Curator lines to replace · 1 new line comes in · your 1 line stays · the domain you added is kept', 'the line summary for an old block', sum);
