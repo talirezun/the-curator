@@ -1443,10 +1443,37 @@ export async function estimateIngestQueueCost(domain, files, opts = {}) {
     basisLede: buildBasisLede({ sizeMultiplier }),
   };
 
+  // THE SAME FIGURES, PER FILE (2026-12-02, "Your brain" Add tab, B-9): the Add tab
+  // prints each staged file's own price before the press. Read-only and additive: every
+  // entry is a value already computed above for the batch total, so the per-file prices
+  // sum to `estimate.usdLow` / `usdHigh` (to the millionth of a dollar both are rounded
+  // to), and a file that will finish without an AI call is priced at $0 here as it is in
+  // the total. In the order the run will process them (largest first), like
+  // `files.accepted`. `perFile` is parallel to `priced`, so it is walked by position, not
+  // looked up by name (two accepted files may share a name).
+  let pricedAt = 0;
+  const perFileWire = accepted.map((a) => {
+    if (noCall.has(a.name)) {
+      return { name: a.name, bytes: a.size, noCall: true, usdLow: price ? 0 : null, usdHigh: price ? 0 : null, inputTokens: 0, outputTokens: 0, calls: 0 };
+    }
+    const e = perFile[pricedAt++] || {};
+    return {
+      name: a.name,
+      bytes: a.size,
+      noCall: false,
+      usdLow: price && Number.isFinite(e.usdLow) ? round6(e.usdLow) : null,
+      usdHigh: price && Number.isFinite(e.usdHigh) ? round6(e.usdHigh) : null,
+      inputTokens: Number.isFinite(e.inputTokens) ? e.inputTokens : null,
+      outputTokens: Number.isFinite(e.outputTokens) ? e.outputTokens : null,
+      calls: Number.isFinite(e.totalCalls) ? e.totalCalls : null,
+    };
+  });
+
   return {
     ok: true,
     provider,
     model,
+    perFile: perFileWire,
     files: {
       count: accepted.length,
       totalBytes,

@@ -1,0 +1,455 @@
+#!/usr/bin/env node
+/**
+ * test-your-brain-health.js — OFFLINE. Your brain › Health (the "Your brain"
+ * redesign, owner decisions B-4 … B-8 and B-21, pictures y2 / y3 / y5 / y7 / p1,
+ * 2026-12-02).
+ *
+ * WHAT IT HOLDS
+ *   §1  B-4 the ring counts PAGES: every check's per-page attribution, a page in
+ *       any choice counts there, a page that cannot be placed NEVER counts as
+ *       fine, and the totals add up.
+ *   §2  B-5 ONE list in order (Free repairs → Your choices → Not checked yet →
+ *       Recent changes / Left as is), one unit per number on every row and in the
+ *       legend, choices named by outcome, a deleting choice says so on its row.
+ *   §3  B-6 the ONE primary by state: a choice waits → the first choice's button;
+ *       none → Repair N pages · free; nothing → no primary. Exactly one.
+ *   §4  Repair N pages · free calls ONLY the free types through /fix — never
+ *       /fix-all-safe and never a type that deletes (requests intercepted).
+ *   §5  Never-hide and Simple/Pro parity over the REAL Health render (the same
+ *       lifted code the page runs), both modes, every arm.
+ *   §6  The drawer: a merge choice's destructive button names what it deletes,
+ *       asks first, and the press asks ON ITS ROW (no write); a pair's Review…
+ *       opens the review desk, whose 500 ms seen-gate and server basis are the
+ *       desk's own (scripts/test-merge-basis-gate.js, test-next-semantic-gate.js
+ *       — this suite proves the choice never bypasses it).
+ *   §7  Y-S1: a domain switch draws the SAME domain's cached report at once with
+ *       "checking…" and every action held; another domain's cache never shows.
+ *
+ * EVERYTHING RUNS REAL CODE: views/domain/health-{model,page}.js are imported,
+ * and the view's functions are cut out of views/domains.js by brace-matching
+ * (this repo's house technique) and run with `new Function` against the REAL
+ * kit (section.js, ai-run.js, drawer.js, status.js, text.js). Only I/O, the
+ * shell's icon and the compare job are stood in for.
+ */
+import './test-helpers/format-globals.js';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pageParityFaults, proGuardFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+import { SECTION_KIT } from './test-helpers/section-kit.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = readFileSync(join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
+const MODEL = await import('../src/public/next/views/domain/health-model.js');
+const PAGE = await import('../src/public/next/views/domain/health-page.js');
+const { renderRunsOn, renderSpent, aiActionDisabledAttrs } = await import('../src/public/next/shared/ai-run.js');
+const { renderStatus } = await import('../src/public/next/shared/text.js');
+const { marker } = await import('../src/public/next/shared/status.js');
+const DRAWER = await import('../src/public/next/shared/drawer.js');
+const { infoTip } = await import('../src/public/next/shared/button.js');
+const { formatUsdHonest } = await import('../src/public/next/shared/format-usd.js');
+
+let pass = 0;
+let fail = 0;
+function ok(cond, name, detail) {
+  if (cond) { pass++; console.log('  ✓ ' + name); } else { fail++; console.log('  ✗ ' + name + (detail !== undefined ? '\n      ' + String(detail).slice(0, 900) : '')); }
+}
+const section = (t) => console.log('\n' + t);
+const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
+
+function extract(source, name) {
+  const re = new RegExp(`(?:^|\\n)(?:async\\s+)?function ${name}\\s*\\(`);
+  const m = re.exec(source);
+  if (!m) throw new Error(`extract: "${name}" not found`);
+  const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
+  let p = source.indexOf('(', start); let pd = 0;
+  for (; p < source.length; p++) { if (source[p] === '(') pd++; else if (source[p] === ')') { pd--; if (pd === 0) { p++; break; } } }
+  let i = source.indexOf('{', p); let d = 0;
+  for (; i < source.length; i++) { if (source[i] === '{') d++; else if (source[i] === '}') { d--; if (d === 0) { i++; break; } } }
+  const out = source.slice(start, i);
+  if (out.includes('\n') && !/\n\}$/.test(out)) throw new Error(`extract: "${name}" desynced`);
+  return out;
+}
+// A `const NAME = [ … ];` or `= { … };` spanning lines, brace-matched.
+function extractConstBlock(source, name) {
+  const re = new RegExp(`(?:^|\\n)const ${name} = ([\\[{(]|new )`);
+  const m = re.exec(source);
+  if (!m) throw new Error(`extractConstBlock: "${name}" not found`);
+  const start = m.index + (source[m.index] === '\n' ? 1 : 0);
+  let i = start; let d = 0; let seen = false;
+  for (; i < source.length; i++) {
+    const c = source[i];
+    if (c === '[' || c === '{' || c === '(') { d++; seen = true; }
+    else if (c === ']' || c === '}' || c === ')') { d--; if (seen && d === 0) { i++; break; } }
+  }
+  return source.slice(start, source.indexOf(';', i) + 1);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// THE SANDBOX: the view's Health renderers, as shipped.
+// ═══════════════════════════════════════════════════════════════════════════
+const FNS = ['renderYourBrainHealth', 'healthRescanButton', 'renderCompareRowV2', 'healthChoiceInputs', 'healthPaidButton', 'healthReviewButton',
+  'lastTimeHtml', 'stateAttrs', 'quickAiButton', 'renderLaneTrace', 'n0', 'healthScanLabel', 'recentChangeCount', 'costReadout',
+  'formatUsd', 'relTime', 'healthDrawerContent', 'drawerIssueRows', 'renderIssueRow', 'renderShowMore', 'healthPageThatGoes',
+  'deletedPageCount', 'describeDismissed', 'changeMeta', 'undoWords', 'listPages', 'renderOutcomeLine', 'renderAnchorStack',
+  'renderAnchorHere', 'renderConfirmCard', 'renderPendingPlan', 'liveBatchPairs', 'activeSemanticScan', 'activeSemanticQuote',
+  'semanticCoverageFrom', 'semanticPairKey', 'repairAllFree', 'freeRepairCount', 'confirmFixAllOfType', 'mergeQuestion'];
+const CONSTS = ['PRO_CLEAR_FREE', 'PRO_CLEAR_CHOICE', 'HEALTH_DRAWER_TITLES', 'FREE_REPAIR_TYPES_SET', 'DESTRUCTIVE_FIX_TYPES', 'FREE_REPAIR_ORDER'];
+
+function world(opts) {
+  const o = opts || {};
+  const inject = {
+    ...SECTION_KIT,
+    ...MODEL, ...PAGE, marker, infoTip, renderRunsOn, renderSpent, aiActionDisabledAttrs, renderStatus, formatUsdHonest,
+    drawerContent: DRAWER.drawerContent, drawerSection: DRAWER.drawerSection, drawerChecks: DRAWER.drawerChecks, drawerNote: DRAWER.drawerNote,
+    escapeHtml: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    icon: () => '', buttonRingHtml: () => '<span class="ring"></span>', formatAge: () => '2 min ago',
+    renderMirrorNote: () => '<div class="tx-status">This domain is a read-only Shared Brain mirror</div>',
+    renderErrorDetail: () => '',
+    GIT_UNDO_NOTE: 'Every change here can be undone in Recent changes for 30 days, on this computer, while its pages stay unchanged.',
+    GIT_UNDO_WARN: 'WARN',
+    AUTO_FIX_TYPES: new Set(['brokenLinks', 'orphans', 'folderPrefixLinks', 'crossFolderDupes', 'hyphenVariants', 'missingBacklinks', 'summaryLinkSections']),
+    HEALTH_DRAWER_INFO: '<span class="kit-tip"></span>',
+    HEALTH_INFO: { btn: '<button type="button" class="tx-info-btn" aria-label="About Wiki health">i</button>', panel: '' },
+    ISSUE_PAGE: 20,
+    inFlightWriteSlugs: new Set(o.crossMount ? ['early-computing'] : []),
+    compareAll: { reading: () => '', actions: (slug, button) => button, line: () => '' },
+    beginDomainWrite: () => () => {}, isCurrentMount: () => true, myMountToken: 1,
+    plainError: (e) => String(e && e.message || e), userMessageFrom: () => ({ detail: '' }),
+    loadHealth: async () => {}, render: () => {},
+  };
+  const names = Object.keys(inject);
+  const body = `
+    let pro = ${o.pro ? 'true' : 'false'};
+    const isPro = () => pro;
+    const state = __state;
+    const fetchJSON = __fetch;
+    ${CONSTS.map((c) => extractConstBlock(SRC, c)).join('\n')}
+    ${FNS.map((f) => extract(SRC, f)).join('\n')}
+    return { ${FNS.join(', ')}, setPro(v) { pro = v; } };`;
+  const st = Object.assign({
+    activeSlug: 'early-computing', healthSlug: 'early-computing', health: null, healthLoading: false,
+    domains: [{ slug: 'early-computing', name: 'Early Computing' }], readonlySet: new Set(),
+    busyKey: null, estimates: {}, semanticScan: null, semanticQuote: null, semanticQuoteLoading: false,
+    rowLines: {}, rowBusy: new Set(), rowArming: {}, leftRows: {}, groupVisible: {}, confirm: null, pendingPlan: null,
+    healthTrace: null, aiAvailable: true, aiRunsOn: { model: 'flash-lite', modelLabel: 'Flash Lite 3.5' }, aiSpent: null,
+    changeRecords: null, dismissedRecords: null, expandedGroups: new Set(), compareArrivals: null, aiProgress: null,
+    countProgress: null, laneRun: null,
+  }, o.state || {});
+  const calls = [];
+  const fetchImpl = o.fetch || (async (url, init) => { calls.push({ url, method: (init && init.method) || 'GET', body: init && init.body }); return { fixed: 1, total: 1 }; });
+  const api = new Function('__state', '__fetch', ...names, body)(st, async (u, i) => { calls.push({ url: u, method: (i && i.method) || 'GET', body: i && i.body }); if (fetchImpl === o.fetch) return o.fetch(u, i); if (/^\/api\/health\/[^/]+$/.test(u)) return JSON.parse(JSON.stringify(st.health)); return { fixed: 1, total: 1 }; }, ...names.map((n) => inject[n]));
+  return Object.assign(api, { state: st, calls });
+}
+
+// The demo-shaped report (PROPOSAL §7), with every check present.
+const P = (f, s) => f + '/' + s + '.md';
+function demoReport() {
+  return {
+    domain: 'early-computing', scannedAt: '2026-12-02T10:00:00Z', checkedAt: '2026-12-02T10:00:00Z',
+    counts: { entities: 200, concepts: 100, summaries: 12, dismissed: 3 }, dismissedRecords: 3, recentChanges: 2,
+    missingBacklinks: [
+      { summary: P('summaries', 's1'), entity: P('entities', 'babbage'), summarySlug: 's1' },
+      { summary: P('summaries', 's2'), entity: P('entities', 'babbage'), summarySlug: 's2' },
+      { summary: P('summaries', 's1'), entity: P('entities', 'lovelace'), summarySlug: 's1' },
+    ],
+    folderPrefixLinks: [{ sourceFile: P('entities', 'turing'), linkText: 'entities/enigma' }],
+    summaryLinkSections: [{ summary: P('summaries', 's3'), duplicateLines: 1, conceptsToMove: 0, entitiesToMove: 0 }],
+    brokenLinks: [
+      { sourceFile: P('entities', 'zuse'), linkText: 'z3', suggestedTarget: 'z3-computer' },
+      { sourceFile: P('entities', 'hopper'), linkText: 'cobol-lang' },
+      { sourceFile: P('entities', 'hopper'), linkText: 'mark-ii' },
+    ],
+    orphans: [{ path: 'entities/eniac.md', type: 'entity', slug: 'eniac' }, { path: 'concepts/stored-program.md', type: 'concept', slug: 'stored-program' }],
+    crossFolderDupes: [{ keep: 'entities/analytical-engine.md', remove: 'concepts/analytical-engine.md' }],
+    hyphenVariants: [{ files: ['vonneumann', 'von-neumann'], suggestedSlug: 'von-neumann' }],
+    indexDrift: [{ missing: 14, stale: 0, duplicates: 0, repointable: 0, sampleMissing: ['entities/a1.md', 'entities/a2.md', 'entities/babbage.md'] }],
+  };
+}
+function cleanReport() {
+  return { domain: 'night-sky', scannedAt: '2026-12-02T10:00:00Z', counts: { entities: 30, concepts: 10, summaries: 8, dismissed: 0 }, dismissedRecords: 0,
+    missingBacklinks: [], folderPrefixLinks: [], summaryLinkSections: [], brokenLinks: [], orphans: [], crossFolderDupes: [], hyphenVariants: [], indexDrift: [] };
+}
+const PAIR = { keepFolder: 'entities', keepSlug: 'charles-babbage', removeFolder: 'entities', removeSlug: 'charles-babage', confidence: 'high', status: 'open', spellingVariant: false };
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§1 B-4: the ring counts PAGES — every check attributed, unplaced never fine');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const pk = MODEL.pagesOf;
+  ok(JSON.stringify(pk('brokenLinks', { sourceFile: 'entities/x.md' })) === '["entities/x"]', 'brokenLinks → the page the link is written on (sourceFile)');
+  ok(JSON.stringify(pk('folderPrefixLinks', { sourceFile: 'concepts/y.md' })) === '["concepts/y"]', 'folderPrefixLinks → sourceFile');
+  ok(JSON.stringify(pk('orphans', { path: 'entities/o.md' })) === '["entities/o"]', 'orphans → path');
+  ok(JSON.stringify(pk('missingBacklinks', { summary: 'summaries/s.md', entity: 'entities/e.md' })) === '["entities/e"]', 'missingBacklinks → the page MISSING the link (entity), not the summary');
+  ok(JSON.stringify(pk('summaryLinkSections', { summary: 'summaries/s.md' })) === '["summaries/s"]', 'summaryLinkSections → the summary');
+  ok(JSON.stringify(pk('crossFolderDupes', { keep: 'entities/k.md', remove: 'concepts/k.md' })) === '["entities/k","concepts/k"]', 'crossFolderDupes → keep + remove');
+  ok(JSON.stringify(pk('hyphenVariants', { files: ['ab', 'a-b'] })) === '["entities/ab","entities/a-b"]', 'hyphenVariants → every page of the group (entity stems)');
+  ok(JSON.stringify(pk('pair', PAIR)) === '["entities/charles-babbage","entities/charles-babage"]', 'a duplicate pair → both pages');
+  ok(pk('orphans', {}).length === 0 && pk('nonsense', { path: 'x' }).length === 0, 'an issue that names no page is attributed to none (counted unplaced)');
+  const d = MODEL.indexDriftPages({ indexDrift: [{ missing: 14, sampleMissing: ['entities/a.md', 'entities/b.md'] }] });
+  ok(d.named.length === 2 && d.unplaced === 12, 'indexDrift: the sample is named, the rest (14 − 2 = 12) cannot be placed');
+
+  const r = demoReport();
+  const t = MODEL.healthTally(r, { pairs: [PAIR] });
+  ok(t.total === 312, 'total = the scan\'s entities + concepts + summaries (312)', t.total);
+  // choices: pair (2) + cross (2) + hyphen (2) + orphans (2) + open broken on hopper (1) = 9 distinct
+  ok(t.choices === 9, 'choices: every page a choice names, distinct (pair 2 + same name 2 + nearly 2 + orphans 2 + hopper 1 = 9)', t.choices);
+  // free: babbage, lovelace (backlinks), turing (prefix), s3 (summary), zuse (broken known), a1, a2 (drift; babbage
+  // is already free) + 11 unplaced drift pages (14 − 3 named) = 7 + 11 = 18
+  ok(t.unplaced.free === 11, 'the page-list check\'s unnamed pages are UNPLACED (14 missing − 3 named = 11)', t.unplaced.free);
+  ok(t.free === 18, 'free: distinct named pages (7) + unplaced (11) = 18', t.free);
+  ok(t.fine === 312 - 18 - 9, 'fine = total − free − choices (285): an unplaced page is SUBTRACTED from fine', t.fine);
+  ok(t.fine + t.free + t.choices === t.total, 'the three add up to the total');
+  // A page in a choice AND a free repair counts once, in choices.
+  const both = MODEL.healthTally({ counts: { entities: 10 }, orphans: [{ path: 'entities/x.md' }], missingBacklinks: [{ entity: 'entities/x.md', summary: 'summaries/s.md' }] });
+  ok(both.choices === 1 && both.free === 0 && both.fine === 9, 'a page in a choice and a free repair counts ONCE, in choices');
+  // Unplaced never fine, floored at 0.
+  const over = MODEL.healthTally({ counts: { entities: 5 }, indexDrift: [{ missing: 40, sampleMissing: [] }] });
+  ok(over.fine === 0 && over.free === 5, 'more unplaced pages than pages: fine is 0 (never "all fine"), and the lane never counts more pages than the wiki has', JSON.stringify(over));
+  const overC = MODEL.healthTally({ counts: { entities: 12 }, orphans: [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ path: 'entities/o' + i + '.md' })), indexDrift: [{ missing: 11, sampleMissing: ['entities/a.md'] }] });
+  ok(overC.choices === 8 && overC.free === 4 && overC.fine === 0 && overC.choices + overC.free + overC.fine === 12, 'past the total, choices keep their count and free takes what is left (the three always add up)', JSON.stringify(overC));
+  const unnamed = MODEL.healthTally({ counts: { entities: 5 }, orphans: [{}] });
+  ok(unnamed.choices === 1 && unnamed.fine === 4, 'an issue that names no page still takes one page out of fine');
+  const clean = MODEL.healthTally(cleanReport());
+  ok(clean.fine === 48 && clean.free === 0 && clean.choices === 0, 'a clean wiki: every page fine (48 of 48)');
+  ok(MODEL.healthTally(r, { pairs: [PAIR], walkWaiting: 3 }).choices === 12, 'a family walk\'s waiting pages count as choices (unplaced)');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§2 B-5: ONE list, in order, one unit per number');
+// ═══════════════════════════════════════════════════════════════════════════
+const RENDER = (o) => {
+  const w = world(o);
+  w.state.health = o.report;
+  if (o.pairs) w.state.semanticScan = { slug: 'early-computing', pairs: o.pairs, previewed: new Set(), coverage: o.coverage || null };
+  if (o.mutate) o.mutate(w);
+  return { w, html: w.renderYourBrainHealth(w.state.domains[0], o.report, !!o.readonly, !!o.crossMount, !!o.revalidating, '<span>2 min ago</span>', o.report.checkedAt || o.report.scannedAt, '', w.healthRescanButton(true, !!o.revalidating)) };
+};
+{
+  const { html } = RENDER({ report: demoReport(), pairs: [PAIR] });
+  const order = ['class="yh-ring-card"', 'aria-label="Free repairs"', 'aria-label="Your choices"', 'aria-label="Not checked yet"', 'id="yh-open-changes"', 'id="yh-open-left"'];
+  const at = order.map((n) => html.indexOf(n));
+  ok(at.every((i) => i >= 0) && at.every((i, k) => k === 0 || i > at[k - 1]), 'the order: ring → Free repairs → Your choices → Not checked yet → Recent changes → Left as is', at.join(','));
+  const keys = [...html.matchAll(/data-group-key="([^"]+)"/g)].map((m) => m[1]);
+  ok(keys.join(',') === 'missingBacklinks,folderPrefixLinks,summaryLinkSections,brokenLinks,indexDrift,duplicates,crossFolderDupes,hyphenVariants,orphans,brokenLinksOpen,compare',
+    'free rows, then choices named by outcome, then the compare offer', keys.join(','));
+  const t = words(html);
+  ok(/\b285 pages fine\b/.test(t) && /\b18 pages in 5 free repairs\b/.test(t) && /\b9 pages in 5 choices\b/.test(t),
+    'the legend: "N pages fine · N pages in K free repairs · N pages in K choices" — rows counted per lane', t.slice(0, 300));
+  ok(/Pages missing a link back 2 pages · 3 links to add/.test(t), 'a row\'s reason carries its own units ("2 pages · 3 links to add")');
+  ok(/Links written with a folder name 1 page · 1 link/.test(t), '"1 page · 1 link"');
+  ok(/The page list is out of date 14 pages missing from it · rebuilt on its own, after a preview/.test(t), 'the page-list row says how it is fixed');
+  ok(/Two pages may be the same charles-babbage ↔ charles-babage · 2 pages · merging deletes 1 page/.test(t), 'a pair is named by outcome, says its pages and that merging deletes 1');
+  ok(/Same name in two folders 2 pages · 1 pair · merging deletes 1 page/.test(t), 'same name in two folders: pages · pairs · what merging deletes');
+  ok(/2 pages nothing links to keep them, or let the AI suggest links/.test(t), 'orphans: "N pages nothing links to"');
+  ok(/2 links point to pages that don’t exist on 1 page/.test(t), 'broken links: "N links point to pages that don\'t exist · on N pages"');
+  ok(/Your choices 5/.test(t), 'the choices head counts ROWS: "Your choices ◆5"');
+  ok(/Possible duplicates names differ · not compared yet Not checked/.test(t), 'Not checked yet: "Possible duplicates · names differ · not compared yet · ○ Not checked"');
+  ok(!/data-state="needs-you"[^>]*data-group-key="compare"/.test(html) && /aria-label="Not checked yet"/.test(html), 'the compare offer is NOT in the ◆ lane');
+  ok(/Recent changes 2[^]*undo for 30 days/.test(t) && /Left as is 3/.test(t), 'the two quiet rows carry their counts');
+  // Every number on a row carries a unit word right after it.
+  const rows = [...html.matchAll(/<span class="yh-reason[^"]*"[^>]*>([^]*?)<\/span><\/span>/g)].map((m) => words(m[1]));
+  const bare = rows.filter((x) => /\b\d[\d,]*\b(?!\s*(pages?|links?|pairs?|groups?|rows?|summaries|of|%))/.test(x.replace(/charles-\w+/g, '')));
+  ok(rows.length >= 8 && bare.length === 0, 'F1: every figure in a reason line carries its unit', bare.join(' | '));
+  // Nothing folds (B-5, B-7): no row is a <details>; detail is one press away, in the drawer.
+  ok(!/<details/.test(html) && !/<details/.test(RENDER({ report: demoReport(), pairs: [PAIR], pro: true }).html), 'no row folds, in either mode: every detail opens in the drawer');
+  // y3: nothing to look at
+  const clean = RENDER({ report: cleanReport() }).html;
+  const ct = words(clean);
+  ok(/Nothing to look at 8 checks · no AI/.test(ct), 'y3: "Nothing to look at · 8 checks · no AI"');
+  const legend = words(/<ul class="yh-legend">[^]*?<\/ul>/.exec(clean)[0]);
+  ok(legend === '48 pages fine', 'y3: the full ring, nothing but "pages fine" in the legend', legend);
+  ok(!/aria-label="Free repairs"|aria-label="Your choices"/.test(clean), 'y3: no empty lanes are drawn');
+  // Compared, none found: ✓ Checked
+  const checked = RENDER({ report: cleanReport(), pairs: [], coverage: { total: 40, checked: 40, left: 0, next: 0 } }).html;
+  ok(/All 40 pairs compared · none left Checked/.test(words(checked)) && !/semanticDupes/.test(checked), 'compared and none found: "✓ Checked", and no Compare button');
+  // A mirror: the list, no fix buttons, the mirror note.
+  const mirror = RENDER({ report: demoReport(), pairs: [PAIR], readonly: true }).html;
+  ok(/read-only Shared Brain mirror/.test(mirror), 'a mirror says so');
+  ok(!/id="dm-repair-all-btn"|dm-review-btn|yh-review-btn|data-action="(orphans|brokenLinks|indexPlan|semanticDupes)"/.test(mirror), 'a mirror draws the list with NO fix buttons');
+  ok(!/btn-primary/.test(mirror), 'a mirror has no primary');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§3 B-6: the ONE primary, chosen by state');
+// ═══════════════════════════════════════════════════════════════════════════
+const primaries = (html) => [...html.matchAll(/<button[^>]*class="btn btn-primary[^"]*"[^>]*>([^]*?)<\/button>/g)].map((m) => words(m[1]));
+{
+  let p = primaries(RENDER({ report: demoReport(), pairs: [PAIR] }).html);
+  ok(p.length === 1 && p[0] === 'Review…', 'a choice waits: the FIRST choice\'s Review… is the one primary', JSON.stringify(p));
+  const html = RENDER({ report: demoReport(), pairs: [PAIR] }).html;
+  ok(/class="btn btn-secondary btn-xs dm-lane-btn" id="dm-repair-all-btn"/.test(html), '…and Repair N pages · free is secondary beside it');
+  // No pair: the first choice is Same name in two folders.
+  p = primaries(RENDER({ report: demoReport() }).html);
+  ok(p.length === 1 && p[0] === 'Review…' && /class="btn btn-primary btn-xs yh-review-btn" data-health-open="crossFolderDupes"/.test(RENDER({ report: demoReport() }).html), 'without a pair, the next first choice (Same name in two folders) holds it');
+  // Only orphans: its paid button is the primary, price ON it.
+  const only = Object.assign(cleanReport(), { orphans: [{ path: 'entities/x.md' }] });
+  const oh = RENDER({ report: only, mutate: (w) => { w.state.estimates.orphans = { estimatedUsd: 0.003, priceKnown: true }; } }).html;
+  p = primaries(oh);
+  ok(p.length === 1 && /Suggest links/.test(p[0]) && /\$0\.003/.test(p[0]), 'a paid first choice is the primary, its price on it', JSON.stringify(p));
+  ok(/btn btn-primary kit-btn-paid/.test(oh) && !/btn-primary btn-ai/.test(oh), '…in the kit\'s paid-primary face (never a restyled btn-ai)');
+  {
+    const paid = new Function(extract(SRC, 'healthIsPaid') + '\nreturn healthIsPaid;')();
+    const el = (c) => ({ classList: { contains: (x) => c.split(' ').includes(x) } });
+    ok(paid(el('btn btn-primary kit-btn-paid')) && paid(el('btn btn-ai')) && !paid(el('btn btn-primary')), 'focus treats the paid primary as paid, so it never lands there by itself');
+  }
+  // Y-S2: while its estimate is read, the paid button shows a price SKELETON and cannot be pressed.
+  const sk = RENDER({ report: only, mutate: (w) => { w.state.estimates.orphans = 'loading'; } }).html;
+  const skBtn = /<button[^>]*data-action="orphans"[^>]*>[^]*?<\/button>/.exec(sk)[0];
+  ok(/yh-cost-sk/.test(skBtn) && /\sdisabled/.test(skBtn) && !/\$/.test(skBtn), 'estimating: a price skeleton on the button, never a figure it has not got, and no press');
+  // No choice: Repair is primary.
+  const freeOnly = Object.assign(cleanReport(), { missingBacklinks: [{ summary: 'summaries/s.md', entity: 'entities/e.md' }] });
+  p = primaries(RENDER({ report: freeOnly }).html);
+  ok(p.length === 1 && /^Repair 1 page · free$/.test(p[0]), 'no choice waits: "Repair N pages · free" is the primary', JSON.stringify(p));
+  // Nothing: none.
+  ok(primaries(RENDER({ report: cleanReport() }).html).length === 0, 'nothing to do: NO primary (never invented)');
+  // Only the page list: its Preview is not invented into a primary.
+  const driftOnly = Object.assign(cleanReport(), { indexDrift: [{ missing: 2, sampleMissing: ['entities/a.md'] }] });
+  const dh = RENDER({ report: driftOnly }).html;
+  ok(primaries(dh).length === 0 && /Preview the rebuild/.test(dh) && !/dm-repair-all-btn/.test(dh), 'only the page list: Preview the rebuild, no Repair button and no primary');
+  ok(MODEL.healthPrimary({ choiceRows: [{ key: 'a' }], repairPages: 4 }) === 'choice:a' && MODEL.healthPrimary({ choiceRows: [], repairPages: 4 }) === 'repair' &&
+    MODEL.healthPrimary({ choiceRows: [], repairPages: 0 }) === null && MODEL.healthPrimary({ readonly: true, choiceRows: [{ key: 'a' }] }) === null, 'healthPrimary: choice → repair → none; a mirror none');
+  // Pro: same primary.
+  p = primaries(RENDER({ report: demoReport(), pairs: [PAIR], pro: true }).html);
+  ok(p.length === 1 && p[0] === 'Review…', 'Pro: the same one primary');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§4 Repair N pages · free: the free types only, never /fix-all-safe, never a delete');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const scope = MODEL.freeRepairScope(demoReport());
+  ok(JSON.stringify(scope.types) === '["folderPrefixLinks","missingBacklinks","brokenLinks","summaryLinkSections"]', 'its scope is the four free types, in /fix-all-safe\'s order without the two that delete', JSON.stringify(scope.types));
+  ok(scope.pages === 5, 'N counts distinct PAGES the free types touch (babbage, lovelace, turing, zuse, s3 = 5)', scope.pages);
+  ok(MODEL.FREE_REPAIR_TYPES.every((t) => MODEL.DELETING_TYPES.indexOf(t) === -1), 'no deleting type is a free type');
+  const { w } = RENDER({ report: demoReport(), pairs: [PAIR] });
+  ok(/Repair 5 pages · free/.test(RENDER({ report: demoReport(), pairs: [PAIR] }).html), 'the button names its scope: "Repair 5 pages · free"');
+  await w.repairAllFree('early-computing');
+  const posts = w.calls.filter((c) => c.method === 'POST');
+  ok(posts.length === 4 && posts.every((c) => /\/fix$/.test(c.url)), 'it calls POST /fix once per free type, and nothing else', posts.map((c) => c.url).join(' '));
+  ok(!w.calls.some((c) => /fix-all-safe/.test(c.url)), 'it NEVER calls /fix-all-safe');
+  const types = posts.map((c) => JSON.parse(c.body).type);
+  ok(types.every((t) => MODEL.FREE_REPAIR_TYPES.indexOf(t) !== -1) && !types.some((t) => /crossFolderDupes|hyphenVariants/.test(t)), 'every type it sends is free; never crossFolderDupes or hyphenVariants', types.join(','));
+  ok(!w.calls.some((c) => /index\/apply|index\/plan/.test(c.url)), 'the page list is NOT part of it (it keeps its own Preview the rebuild)');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§5 Never-hide and Simple/Pro parity over the REAL Health render');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const arms = {
+    demo: { report: demoReport(), pairs: [PAIR] },
+    clean: { report: cleanReport() },
+    mirror: { report: demoReport(), pairs: [PAIR], readonly: true },
+    crossMount: { report: demoReport(), crossMount: true },
+    revalidating: { report: demoReport(), revalidating: true },
+    noKey: { report: demoReport(), mutate: (w) => { w.state.aiAvailable = false; w.state.aiRunsOn = null; } },
+    outcome: { report: demoReport(), mutate: (w) => { w.state.rowLines = { 'group:orphans': { key: 'group:orphans', tone: 'error', text: 'Could not save: offline' } }; } },
+    question: { report: demoReport(), mutate: (w) => { w.state.confirm = { anchor: 'group:crossFolderDupes', tier: 'danger', title: 'Merge 1 page with the same name?', body: '1 page is deleted', warn: 'WARN', confirmLabel: 'Merge and delete 1' }; } },
+  };
+  for (const [name, arm] of Object.entries(arms)) {
+    const simple = RENDER(Object.assign({}, arm, { pro: false })).html;
+    const pro = RENDER(Object.assign({}, arm, { pro: true })).html;
+    const faults = pageParityFaults({ simpleTabs: { health: simple }, proTabs: { health: pro } });
+    ok(faults.length === 0, name + ': every warning, cost, question and outcome in Pro is in Simple too', faults.join(' | '));
+    ok(proGuardFaults(simple).length === 0 && proGuardFaults(pro).length === 0, name + ': nothing protected sits in a Pro-only element');
+    ok(primaries(simple).length <= 1 && primaries(pro).length <= 1, name + ': at most one primary in either mode');
+  }
+  // CONTROL: the parity check catches a Pro-only warning.
+  const simple = RENDER({ report: demoReport(), pro: false }).html;
+  const planted = RENDER({ report: demoReport(), pro: true }).html.replace('</ul>', '<li class="dm-plan-note">Only in Pro: 3 pages are deleted</li></ul>');
+  ok(pageParityFaults({ simpleTabs: { health: simple }, proTabs: { health: planted } }).length > 0, 'CONTROL: a warning drawn only in Pro is caught');
+  // Pro adds cells and Clear rows, never different words for the same thing.
+  const pro = RENDER({ report: demoReport(), pairs: [PAIR], pro: true }).html;
+  const pt = words(pro);
+  ok(/Check Affects Last time/.test(words(pro.replace(/aria-hidden="true"/g, ''))), 'Pro: the table\'s heads Check · Affects · Last time');
+  ok(/Links written with a folder name 1 page · 1 link/.test(pt) && /Two pages may be the same [^]*2 pages · 1 pair/.test(pt), 'Pro: Affects carries its units ("1 page · 1 link", "2 pages · 1 pair")');
+  const cleanPro = words(RENDER({ report: cleanReport(), pro: true }).html);
+  ok((cleanPro.match(/Clear/g) || []).length === 10, 'Pro: every check with nothing open reads "✓ Clear" (5 free + 5 choice checks)', (cleanPro.match(/Clear/g) || []).length);
+  ok(/8 checks/.test(cleanPro) && !/0\.\d s/.test(cleanPro), 'Pro: "· 8 checks" (known), no scan time (not in the report, so not claimed)');
+  const lastPro = RENDER({ report: demoReport(), pro: true, mutate: (w) => { w.state.changeRecords = [{ id: '1', kind: 'missingBacklinks', at: '2026-11-20T10:00:00Z', title: 'x', pages: 1 }]; } }).html;
+  ok(/repaired <span data-age-at="2026-11-20T10:00:00Z"/.test(lastPro), 'Pro: Last time from this computer\'s Recent changes ("repaired ‹age›")');
+  ok(MODEL.lastTimeOf('orphans', []) === null && /<span class="yh-cell yh-last">—<\/span>/.test(lastPro), 'no record, no claim: "—"');
+  // F1 also in Simple's legend units are always in words.
+  ok(MODEL.ringLegend({ fine: 1, free: 1, choices: 1, freeRows: 1, choiceRows: 1 }).map((l) => l.text).join('|') === 'page fine|page in 1 free repair|page in 1 choice', 'the legend\'s singulars');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§6 The drawer: outcome-named, it asks first, the pair goes through the desk');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const { w } = RENDER({ report: demoReport(), pairs: [PAIR] });
+  const cross = w.healthDrawerContent('crossFolderDupes');
+  const foot = cross.drawer.footHtml;
+  ok(/data-kit-btn="destructive"[^>]*data-health-do="merge-type"[^>]*>[^]*Merge · deletes concepts\/analytical-engine…/.test(foot),
+    'Same name in two folders: the destructive button NAMES the page it deletes, and asks ("…")', words(foot));
+  ok(/kit-drawer-foot-start"><button[^>]*btn-danger/.test(foot), '…on the start side of the footer (destructive left)');
+  ok(/Merging deletes 1 page · Early Computing/.test(words(cross.drawer.headHtml)) && /data-state="needs-you"/.test(cross.drawer.headHtml), 'head: ◆ + "Merging deletes 1 page · ‹domain›"');
+  ok(/What the merge does[^]*No line is lost — checked before anything is deleted/.test(words(cross.bodyHtml)), 'what the merge does, as status checks, the last: no line is lost');
+  ok(/kicker[^]*Health/.test(cross.drawer.headHtml) && /data-brain|kit-brain|brain/.test(cross.drawer.headHtml), 'kicker: Your brain · Health');
+  const hy = w.healthDrawerContent('hyphenVariants');
+  ok(/Merge · deletes vonneumann…/.test(words(hy.drawer.footHtml)), 'Nearly the same name: names the page that goes (not the suggested name)');
+  // The press asks on the row; it never writes.
+  w.state.health = demoReport();
+  await w.confirmFixAllOfType('early-computing', 'crossFolderDupes');
+  ok(w.state.confirm && w.state.confirm.tier === 'danger' && /Merge and delete 1/.test(w.state.confirm.confirmLabel), 'the merge press opens the danger question first');
+  ok(!w.calls.some((c) => c.method === 'POST'), '…and writes NOTHING until it is answered');
+  // A free type's drawer: Repair · free, no destructive.
+  const fr = w.healthDrawerContent('missingBacklinks');
+  ok(/Repair 2 pages · free/.test(words(fr.drawer.footHtml)) && !/btn-danger/.test(fr.drawer.footHtml), 'a free repair\'s drawer: "Repair N pages · free", nothing destructive');
+  ok(/No AI · nothing deleted · Early Computing/.test(words(fr.drawer.headHtml)), '…and says no AI, nothing deleted');
+  // Orphans: each item with its own outcome-named action.
+  const or = w.healthDrawerContent('orphans');
+  ok((or.bodyHtml.match(/dm-dismiss-btn/g) || []).length === 2 && /Leave as is/.test(or.bodyHtml), 'Pages nothing links to: every item with its own "Leave as is"');
+  // Recent changes and Left as is open with their lists.
+  w.state.changeRecords = [{ id: 'c1', at: '2026-12-01T10:00:00Z', title: 'Added 2 links back', status: 'ready', pages: 2, pageList: ['a', 'b'] }];
+  ok(/dm-change-undo-btn" data-change-id="c1"/.test(w.healthDrawerContent('changes').bodyHtml), 'Recent changes: each change with Undo (the all-or-nothing undo, unchanged)');
+  w.state.dismissedRecords = [{ type: 'orphans', path: 'entities/q.md' }];
+  ok(/dm-restore-btn/.test(w.healthDrawerContent('left').bodyHtml) && /Bring back/.test(w.healthDrawerContent('left').bodyHtml), 'Left as is: each with Bring back');
+  // The pair: Review… opens the DESK (dm-review-btn), never a merge.
+  const html = RENDER({ report: demoReport(), pairs: [PAIR] }).html;
+  const pairRow = /<li[^>]*data-group-key="duplicates"[^]*?<\/li>/.exec(html)[0];
+  ok(/class="btn btn-primary btn-xs dm-review-btn" data-review="1"/.test(pairRow) && !/hr-merge|merge-type|btn-danger/.test(pairRow), 'the pair\'s Review… opens the review desk (its 500 ms seen-gate and server basis), never a merge');
+  ok(!/data-health-open="duplicates"/.test(html), '…and it has no drawer route around the desk');
+  // Busy while revalidating: every action held (Y-S1).
+  const rv = RENDER({ report: demoReport(), pairs: [PAIR], revalidating: true }).html;
+  const live = [...rv.matchAll(/<button[^>]*>/g)].map((m) => m[0]).filter((b) => /dm-review-btn|yh-review-btn|dm-repair-all-btn|data-action="/.test(b) && !/\sdisabled|aria-disabled="true"/.test(b));
+  ok(live.length === 0, 'revalidating: every fix and AI button is held until the report is current', live.join('\n'));
+  ok(/checking…/.test(words(rv)) && /aria-busy="true"[^>]*>[^]*Checking…/.test(rv), 'revalidating: the ring card says "checking…" and Check again is busy');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§7 Y-S1: the SAME domain\'s cached report at once; never another domain\'s');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const deps = {
+    resetDomainScopedHealthState: () => {}, totalOpenIssues: () => 1, loadEstimates: () => Promise.resolve(),
+    reportAsyncActionFailure: () => {}, isCurrentMount: () => true, render: () => {}, fetchJSON: () => new Promise(() => {}),
+    syncSemanticScan: () => {}, loadChangeRecords: () => Promise.resolve(),
+  };
+  const names = Object.keys(deps);
+  const build = new Function('state', ...names, extract(SRC, 'loadHealth') + '\nreturn loadHealth;');
+  const A = { counts: {}, scannedAt: 'a' };
+  const B = { counts: {}, scannedAt: 'b' };
+  const st = { activeSlug: 'b', health: A, healthSlug: 'a', healthLoading: false, healthSummary: {}, aiAvailable: false, cache: { a: { health: A }, b: { health: B } }, expandedGroups: new Set() };
+  build(st, ...names.map((n) => deps[n]))('b', 1);
+  ok(st.health === B && st.healthSlug === 'b', 'a switch to b draws b\'s OWN cached report at once');
+  ok(st.healthStale === true && st.healthLoading === true, '…flagged stale while it is checked again ("checking…", actions held)');
+  const st2 = { activeSlug: 'c', health: A, healthSlug: 'a', healthLoading: false, healthSummary: {}, aiAvailable: false, cache: { a: { health: A } }, expandedGroups: new Set() };
+  build(st2, ...names.map((n) => deps[n]))('c', 1);
+  ok(st2.health === null && st2.healthSlug === null, 'a domain with no cache of its own draws NOTHING of another domain\'s (the slug gate holds)');
+  // Y-S2: the estimates are read BESIDE the re-check, not after it.
+  const est = [];
+  const deps2 = Object.assign({}, deps, { loadEstimates: (slug, t, o) => { est.push({ slug, o }); return Promise.resolve(); } });
+  const build2 = new Function('state', ...names, extract(SRC, 'loadHealth') + '\nreturn loadHealth;');
+  const st3 = { activeSlug: 'b', health: A, healthSlug: 'a', healthLoading: false, healthSummary: {}, aiAvailable: true, cache: { b: { health: B } }, expandedGroups: new Set(), estimates: {} };
+  build2(st3, ...names.map((n) => deps2[n]))('b', 1);
+  ok(est.length === 1 && est[0].slug === 'b' && est[0].o && est[0].o.onlyMissing === true, 'with the domain\'s cached report on screen, its prices are asked for at once, while the scan still runs (the scan never resolves here)', JSON.stringify(est));
+  const est2 = [];
+  const deps3 = Object.assign({}, deps, { loadEstimates: () => { est2.push(1); return Promise.resolve(); } });
+  build2({ activeSlug: 'c', health: null, healthSlug: null, healthLoading: false, healthSummary: {}, aiAvailable: true, cache: {}, expandedGroups: new Set(), estimates: {} }, ...names.map((n) => deps3[n]))('c', 1);
+  ok(est2.length === 0, 'a first visit (nothing cached) asks for no price before the scan says what needs one');
+}
+
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
+if (fail) { console.log('Your brain › Health assertions FAILED'); process.exit(1); }

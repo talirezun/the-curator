@@ -215,8 +215,11 @@
    MORE acute rather than less: an unqualified `appearance: none` added to
    the rule below would strip that input's spinner, and there is no longer a
    <select> anywhere in this view to make such an addition look reasonable.
-   Do not add one. */
-.ing-select {
+   Do not add one. The Add tab's budget field (2026-12-02, its Options fold)
+   is the same kind of <input type="number"> and takes the same look under
+   its own class, `.ing-add-budget`. */
+.ing-select,
+.ing-add-budget {
   width: 100%;
   height: var(--control-md);
   padding: 0 var(--space-5);
@@ -1459,3 +1462,142 @@
    the first child must not open with a margin the header used to justify. */
 .ing-section-inner > :first-child { margin-top: 0; }
 .ing-section-inner > :last-child { margin-bottom: 0; }
+
+/* ── THE ADD TAB ("Your brain" B-9 / Y-S6, 2026-12-02; picture y4) ─────────
+   ONE card (the drop field, the staged files with their own prices, the one
+   priced button) and ONE list under it (Added recently). A single column at
+   every width: the report no longer sits beside the drop field, so the
+   v4.9.1 column-alignment rules above (`.ing-confirm-col…`) no longer apply
+   on the Add tab — they stay for the full-page Ingest view, which still uses
+   the two-column grid. Layout and type only: colours are the kit's tokens. */
+.ing-add { display: flex; flex-direction: column; gap: var(--space-12); min-width: 0; }
+.ing-add-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  min-width: 0;
+  overflow: hidden;
+}
+.ing-add-card-batch { padding: var(--space-8) var(--space-10); overflow: visible; }
+
+/* The drop field: a dashed strip inside the card — icon, words, Choose files…
+   It reuses `.ing-drop-zone` (and so its drag classes and copy swap); only the
+   layout differs: one row, not a tall centred block. */
+.ing-drop-zone.ing-add-drop {
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 0;
+  margin: var(--space-8);
+  padding: var(--space-10) var(--space-10);
+  text-align: left;
+}
+.ing-add-drop-ic {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-control);
+  background: var(--surface-active);
+  color: var(--text-2);
+}
+.ing-add-drop-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.ing-add-drop .ing-drop-headline { font: var(--weight-medium) var(--text-base)/var(--leading-snug) var(--font-sans); color: var(--text); }
+.ing-add-drop-sub { font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans); color: var(--text-2); }
+.ing-drop-zone-active .ing-add-drop-sub { visibility: hidden; }
+.ing-add-drop > button { flex: none; }
+
+/* The staged files: kit rows, one per file, the price in the row's state slot. */
+.ing-add-list { border-top: 1px solid var(--border-subtle); }
+.ing-add-list:focus { outline: none; }
+.ing-add-list:focus-visible { box-shadow: inset 0 0 0 2px var(--border-focus); }
+.ing-add-price {
+  font: var(--weight-regular) var(--text-sm)/1.2 var(--font-mono);
+  color: var(--text-2);
+  font-variant-numeric: var(--numeric-tabular);
+  white-space: nowrap;
+}
+.ing-add-progress { display: inline-flex; align-items: center; max-width: 22rem; }
+.ing-add-progress .ing-add-ring { margin: 0; }
+
+/* The action row: the one priced button and Clear on the left, the model on the right. */
+.ing-add-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
+  padding: var(--space-8) var(--space-10);
+  border-top: 1px solid var(--border-subtle);
+}
+.ing-add-buttons { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.ing-add-pricing { display: inline-flex; align-items: center; gap: var(--space-4); }
+.ing-add-model {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
+  color: var(--text-2);
+  min-width: 0;
+}
+.ing-add-model-name { color: var(--text); }
+.ing-add-sep { color: var(--text-faint); }
+.ing-add-actions > .ai-run { margin: 0; }
+.ing-add-typical { padding: 0 var(--space-10) var(--space-8); }
+.ing-add-lede {
+  margin: 0;
+  padding: 0 var(--space-10) var(--space-8);
+  font: var(--weight-regular) var(--text-xs)/var(--leading-normal) var(--font-sans);
+  color: var(--text-2);
+}
+.ing-add-card > [role="alert"],
+.ing-add-card > [role="status"],
+.ing-add-card > .ing-status-block,
+.ing-add-card > .ing-duplicate { margin: 0 var(--space-10) var(--space-8); }
+.ing-add-options { border-top: 1px solid var(--border-subtle); padding: 0 var(--space-10); }
+.ing-add-options .ing-field { margin-bottom: var(--space-6); }
+
+/* Added recently. */
+.ing-add-recent { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.ing-add-eyebrow {
+  margin: 0;
+  font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.ing-add-recent-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+.ing-add-empty { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
+.ing-add-outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+  font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
+  color: var(--text);
+}
+.ing-add-outcome-text { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+
+/* The report drawer's lists. */
+.ing-rep-list, .ing-rep-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.ing-rep-list li { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.ing-rep-name { font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text); overflow-wrap: anywhere; min-width: 0; }
+.ing-rep-notes li { font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
+.ing-rep-note-kind { font-weight: var(--weight-medium); color: var(--text-2); }
+.ing-rep-more { font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-2); }
+
+/* A narrow window: the drop field stacks, the button row and model line stack. */
+@media (max-width: 600px) {
+  .ing-drop-zone.ing-add-drop { flex-wrap: wrap; margin: var(--space-6); padding: var(--space-8); }
+  .ing-add-drop > button { margin-left: auto; }
+  .ing-add-actions, .ing-add-lede, .ing-add-typical { padding-left: var(--space-8); padding-right: var(--space-8); }
+}

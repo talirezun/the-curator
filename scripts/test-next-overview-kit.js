@@ -153,11 +153,20 @@ const shape = (html) => tags(html)
 // of the header exactly as the browser draws it. The old stat cards
 // (`renderStatCards`, the dm- alias, the facet toggles and jump tiles) are
 // gone: scripts/test-helpers/domain-gone.js.
-const DMODEL = await import('../src/public/next/views/domain/model.js');
-const DPAGE = await import('../src/public/next/views/domain/page.js');
+// "YOUR BRAIN" (2026-12-02, P7-5): the Domain page's Pro figure strip LEFT —
+// a tabbed page has no page-level glance; Pro adds the pages' size to the
+// Pages picture instead (scripts/test-your-brain-domain.js). The first
+// adopter here is now the Sync page's Pro strip: the REAL `syncTiles`
+// (views/sync/model.js) through the REAL header (views/sync/page.js
+// syncHeader), cut out exactly as the browser draws it. Retired by name:
+// "the grid holds six figures on a domain", "Domains: …its panel body IS the
+// domains.overview explainer" and the Domains ⓘ anatomy (the strip's ⓘ left
+// with it; the ⓘ-in-the-head anatomy is the kit's own, §4 and §6).
+const SMODEL = await import('../src/public/next/views/sync/model.js');
+const SPAGE = await import('../src/public/next/views/sync/page.js');
 function domainsOverview() {
-  const head = DPAGE.renderDomainHeader({ pro: true, title: 'Alpha', sentence: 'x.', items: [], tab: 'pages',
-    tiles: DMODEL.domainTiles({ pages: 6274, counts: { entities: 3416, concepts: 2717, summaries: 141, other: 0 }, sources: 141, lastAdded: '2026-09-17', bytes: 14 * 1024 * 1024, folder: 'domains/alpha/' }) });
+  const head = SPAGE.syncHeader({ pro: true, connected: true, sentence: 'x.', tab: 'pending',
+    tiles: SMODEL.syncTiles({ status: { ahead: 2, changedFiles: 3, lastSync: '2026-09-17T10:00:00Z' }, remote: { behind: 1, checkedAt: '2026-09-17T10:00:00Z' }, domains: ['alpha', 'beta'] }, Date.parse('2026-09-18T10:00:00Z')) });
   const i = head.indexOf('<section class="cur-ov"');
   const j = head.indexOf('</section>', i);
   return i < 0 ? '' : head.slice(i, j + '</section>'.length);
@@ -208,8 +217,8 @@ const CTX = contextOverview();
     c.slice(1, 5).join(' > '),
     'DIV.cur-ov-head > DIV.cur-ov-eyebrow > DIV.cur-ov-group > DIV.cur-ov-grid');
 
-  eq('the grid holds six figures on a domain: Pages · Entities · Concepts · Summaries · Sources · Size (phase 3)',
-    withClass(DOM, 'cur-ov-card').length, 6);
+  eq('the grid holds five figures on Sync: Not on GitHub · In commits · Not here yet · Last synced · Domains',
+    withClass(DOM, 'cur-ov-card').length, 5);
   // v3.65.0's Context package: the fixture's `state.knowledge` is a Map
   // keyed by domain, exactly the shape `renderLayerStrip` requires — with it
   // supplied (see contextOverview() above), the KNOWLEDGE card the fixture
@@ -220,14 +229,13 @@ const CTX = contextOverview();
   // v3.77.0: SIX — the SETUP reading (hidden until step 5's check lands).
   eq('...and six on a project', withClass(CTX, 'cur-ov-card').length, 6);
   eq('every figure on both carries a `.cur-ov-value`',
-    withClass(DOM, 'cur-ov-value').length + '/' + withClass(CTX, 'cur-ov-value').length, '6/6');
-  ok(/class="cur-eyebrow">Pages</.test(DOM) && /class="cur-eyebrow">Documents</i.test(CTX),
+    withClass(DOM, 'cur-ov-value').length + '/' + withClass(CTX, 'cur-ov-value').length, '5/6');
+  ok(/class="cur-eyebrow">Not on GitHub</.test(DOM) && /class="cur-eyebrow">Documents</i.test(CTX),
     'and every figure is captioned by the SAME `.cur-eyebrow` the kit uses everywhere');
 
   // THE EYEBROW AND ITS ⓘ — one pattern, one word, one component.
   for (const [name, html, id, label] of [
-    // v3.71.1: the Domains ⓘ is named by its explainer's own label.
-    ['Domains', DOM, 'dm-ov', XP.explainerLabel('domains.overview')],
+    // (The Domains strip's ⓘ left with the strip — "Your brain", P7-5.)
   ]) {
     if (name === 'Domains') {
       ok(html.includes('hidden>' + XP.explainerHtml('domains.overview') + '</div>'),
@@ -273,7 +281,7 @@ const CTX = contextOverview();
   // place, a per-host TRACK FLOOR — different content, one design.
   section('§1c — the two adopters may differ in exactly three ways');
   // Phase 3: the Domain strip's tiles carry a second line each, like Projects'.
-  eq('the Domains figures carry one second line each (phase 3)', withClass(DOM, 'cur-ov-sub').length, 6);
+  eq('the Sync figures carry one second line each', withClass(DOM, 'cur-ov-sub').length, 5);
   // v3.72.1: 4 — AGENT SESSIONS gained "last 30 days" when a count was taken
   // (truth audit F3), beside DOCUMENTS/MEMORY/KNOWLEDGE's own second lines.
   eq('the Projects figures carry one each (all six, every reading in hand)', withClass(CTX, 'cur-ov-sub').length, 6);

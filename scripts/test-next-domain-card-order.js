@@ -453,6 +453,10 @@ section('S3 -- "Check this wiki" vs "Check again" (the words of Stage 2; the rul
     relTime: () => '10s ago', buttonRingHtml: () => '<RING/>',
     totalOpenIssues: () => 2, renderBanner: () => '', renderMirrorNote: () => '<MIRROR/>',
     renderHealthLanes: () => '<QUICK/><GROUPS/>', renderAnchorHere: () => '',
+    // Your brain › Health (B-4): Check again rides on the ring card inside the list;
+    // renderHealthPanel composes it (healthRescanButton, lifted below) and hands it
+    // in, so the list is a marker that draws exactly that button.
+    renderYourBrainHealth: (d, r, ro, cmb, rv, age, at, cls, rescan) => '<YB>' + rescan + '</YB>',
     GIT_UNDO_NOTE: 'Every change here can be undone in Recent changes for 30 days, on this computer, while its pages stay unchanged.',
     GIT_UNDO_NOTE: 'Every change here can be undone in Recent changes for 30 days, on this computer, while its pages stay unchanged.',
     renderConfirmCard: () => '', renderPendingPlan: () => '',
@@ -485,6 +489,7 @@ section('S3 -- "Check this wiki" vs "Check again" (the words of Stage 2; the rul
     extractFunction(SRC, 'healthScanLabel') + '\n' +
     extractConstText(SRC, 'HEALTH_INFO') + '\n' +
     extractFunction(SRC, 'healthSection') + '\n' +
+    extractFunction(SRC, 'healthRescanButton') + '\n' +
     extractFunction(SRC, 'renderHealthPanel') + '\nreturn renderHealthPanel;'
   );
   // `expandedGroups` joined the state this panel reads in v3.65.0: the scan's

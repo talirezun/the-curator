@@ -19,7 +19,7 @@
 
 /** name → why it is gone, and where what it did is pinned now. */
 export const DOMAIN_GONE = Object.freeze({
-  renderStatCards: 'the OVERVIEW stat cards and jump tiles: Simple has ONE status sentence; Pro has the figure strip (views/domain/model.js domainTiles) — test-domain-page.js §2/§3',
+  renderStatCards: 'the OVERVIEW stat cards and jump tiles: the header’s ONE state line (both modes; the Pro strip left with "Your brain", P7-5) and the Pages picture — test-domain-page.js §2/§3, test-your-brain-domain.js §3',
   bindStatCardListeners: 'the stat cards were controls (facet and jump tiles); tabs replace both — test-domain-page.js §1, e2e-domain.mjs',
   renderBrowsePanel: 'the ② Pages section: now the Pages TAB (views/domain/page.js pagesPanel) — test-domain-page.js §4, e2e-domain.mjs §3/§9',
   browseRowHtml: 'the browse row: now a kit Row (Simple) or a kit Table row (Pro) — test-domain-page.js §4',

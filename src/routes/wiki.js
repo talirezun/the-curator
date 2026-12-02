@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { execFile } from 'child_process';
 import { readWikiPages, listDomains, isDomainReadonly } from '../brain/files.js';
-import { getWikiPage, listWikiInventory, wikiPageStats } from '../brain/wiki-read.js';
+import { getWikiPage, listWikiInventory, wikiPageStats, ingestActivity } from '../brain/wiki-read.js';
 import { listDomainFiles, readDomainFile } from '../brain/domain-files.js';
 import { listProjects, listWorkingScopes, listFoundations } from '../brain/working-state.js';
 import { sourceForSummary, hashRawSource } from '../brain/raw-store.js';
@@ -303,6 +303,11 @@ router.get('/:domain/list', async (req, res) => {
         const st = stats.get(e.path);
         if (st) Object.assign(e, st);
       }
+    }
+    // "Your brain" Pages (2026-12-02): sources added per day over the last 12
+    // weeks, from log.md's ingest headings (the picture's bars). Opt-in.
+    if (include.includes('activity')) {
+      result.activity = await ingestActivity(domain);
     }
     if (include.includes('memory')) {
       const mem = await memoryInventory(domain);

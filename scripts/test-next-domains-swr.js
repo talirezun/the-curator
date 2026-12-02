@@ -106,8 +106,11 @@ import { retire } from './test-helpers/domain-gone.js';
 const PAGE_DEPS = {
   isPro: () => false, renderListboxHtml: () => '', sortRows, fmtCount,
   pagesPanel: DP.pagesPanel, showingLine: DM.showingLine, otherFilesLine: DM.otherFilesLine, filterPages: DM.filterPages,
-  filterProjectFiles: DM.filterProjectFiles, simplePageRow: DM.simplePageRow, proPageRow: DM.proPageRow,
+  filterProjectFiles: DM.filterProjectFiles, pageRowModel: DM.pageRowModel, sortPagesForList: DM.sortPagesForList, proPageRow: DM.proPageRow,
   proProjectFileRow: DM.proProjectFileRow, PAGE_COLUMNS: DM.PAGE_COLUMNS,
+  // "Your brain" (B-2): the Pages picture and the kind chips.
+  weekBuckets: DM.weekBuckets, holdsParts: DM.holdsParts, sourcesLine: DM.sourcesLine, kindCounts: DM.kindCounts,
+  totalBytes: DM.totalBytes, fmtSize: (n) => String(n), domainFilesModel: () => null,
 };
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');

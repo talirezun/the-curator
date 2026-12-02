@@ -30,6 +30,10 @@
  * the control's name, and the one action sits above the stretch, separately
  * focusable — no nested interactive content.
  *
+ *   metaHtml (kit v2, "Your brain" Pages 2026-12-02) TRUSTED markup for the
+ *            meta line, composed ONLY from kit parts (shared/labels.js tag()):
+ *            a page's kind tag and a Source's original-file tag. Used instead
+ *            of `meta` when given; without it the markup is byte-identical.
  *   icon     (kit v2) a name from shared/icons.js: the row's icon TILE, which
  *            names the KIND of thing (the marker in `status` names its state).
  *            An unknown name THROWS. Without it the markup is byte-identical
@@ -98,7 +102,9 @@ export function row(o) {
   return '<div class="kit-row' + (opens ? ' kit-row-opens' : '') + (opts.wrap ? ' kit-row-wrap' : '') + '"' + (id ? ' data-kit-row="' + escapeHtml(id) + '"' : '') + '>' +
       (dot ? '<span class="kit-row-dot cur-sb-dot ' + dot + '" aria-hidden="true"></span>' : '') + tile +
       '<span class="kit-row-text">' + target +
-        (meta ? '<span class="kit-row-meta" title="' + escapeHtml(meta) + '">' + escapeHtml(meta) + '</span>' : '') +
+        (typeof opts.metaHtml === 'string' && opts.metaHtml
+          ? '<span class="kit-row-meta kit-row-meta-tags">' + opts.metaHtml + '</span>'
+          : meta ? '<span class="kit-row-meta" title="' + escapeHtml(meta) + '">' + escapeHtml(meta) + '</span>' : '') +
       '</span>' +
       (opts.status ? '<span class="kit-row-status">' + opts.status + '</span>' : '') +
       actionHtml +

@@ -208,8 +208,10 @@ export function needsHome(o) {
  * picture → its rows] → quiet line. Content a tab controls sits BELOW that
  * tab: there is no page-level glance band and no page-level needs band (the
  * needs-you items live in the default tab, needsHome).
- *   tabbedPage({ brain?, place, title, info?, sentence, statusMark?, actions?,
- *                more?, tabs, content, quiet? })
+ *   tabbedPage({ brain?, place, title, identityDot?, info?, sentence, statusMark?,
+ *                actions?, more?, tabs, content, quiet? })
+ *     identityDot  a domain's identity CLASS (shared/sidebar.js
+ *                  identitySlotClass): the dot before the title.
  * PAGE RULES (a broken page THROWS in development):
  *   · ONE primary button per view (the page AND its open tab).
  *   · The header's actions hold no primary (P7-10: Connect is always
@@ -227,6 +229,8 @@ export function tabbedPage(o) {
     brain: hasBrain ? opts.brain : undefined,
     kicker: hasBrain ? undefined : opts.place,
     kickerHtml: hasBrain ? brainKicker(opts.brain, opts.place, { labels: opts.labels }) : '',
+    // "Your brain" (2026-12-02): a domain's identity dot before its name.
+    identityDot: typeof opts.identityDot === 'string' ? opts.identityDot : '',
     title: opts.title,
     titleInfo: typeof opts.info === 'string' ? opts.info : '',
     statusSentence: opts.sentence,

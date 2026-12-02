@@ -108,7 +108,7 @@ import {
   registerView, setSidebar, setMain, eyebrow, emptyCard, escapeHtml, icon,
   isCurrentMount, reportAsyncMountFailure, reportAsyncActionFailure,
   beginDomainWrite, isDomainWriteBusy, getDomainWriteLabel, onWriteGateChange,
-  reportPossibleActiveJob, navigate, requestSettingsSection,
+  reportPossibleActiveJob, navigate, requestSettingsSection, openReader,
 } from '../app.js';
 
 // The 13 pure data helpers — byte-identical copies of src/public/app.js's
@@ -160,7 +160,18 @@ import { formatUsdHonest } from '../shared/format-usd.js';
 // v4.4.0: the hosted Add tab's typical run line says its cost in plain words
 // in Simple and with tokens in Pro, and repaints when the switch flips.
 import { isPro, onProChange } from '../shared/pro.js';
-import { fmtSize, fmtSizeDelta } from '../shared/format.js';
+import { fmtSize, fmtSizeDelta, fmtTokens, fmtTokenFigure } from '../shared/format.js';
+// THE ADD TAB (2026-12-02, "Your brain" B-9): kit v2 parts only — see the
+// block "THE ADD TAB" near the end of this file.
+import { button, costText, infoTip } from '../shared/button.js';
+import { row } from '../shared/row.js';
+import { tag } from '../shared/labels.js';
+import { marker } from '../shared/status.js';
+import { notice } from '../shared/notice.js';
+import { icon as kitIcon } from '../shared/icons.js';
+import { skeletonBar, skeletonBlock, skeletonRows } from '../shared/skeleton.js';
+import { drawerContent, drawerSection, drawerFacts, drawerNote } from '../shared/drawer.js';
+import { renderFoldRow } from '../shared/section.js';
 // v3.71.1: the main header's ⓘ is the `ingest.page` explainer — the SAME
 // entry the domain page's ① Ingest carries.
 import { explainerHtml } from '../shared/explainer.js';
@@ -316,6 +327,14 @@ function freshState() {
     // It exists because the alternative is SILENCE after a deliberate user
     // action, which is the exact complaint this release started from.
     queueDropIgnored: false,
+
+    // ── The Add tab (2026-12-02, B-9) ────────────────────────────────
+    stageRefused: [],            // names refused at staging (not a PDF / Markdown / text file)
+    stagedPrev: null,            // {key, est}: the last estimate, kept while a new one is worked out
+    queueEstimateFor: null,      // the addEstimateKey() the current estimate was asked for
+    recent: null,                // GET /api/ingest/recent rows, or null before the first answer
+    recentError: null,
+    addOptionsOpen: false,       // the batch Options fold, kept across a repaint
   };
 }
 
@@ -575,6 +594,7 @@ function startIngest(mountToken, ctx) {
       // so this must run AFTER a destination exists.
       if (isCurrentMount(mountToken)) refreshActivity(mountToken).catch(() => {});
       if (isCurrentMount(mountToken)) refreshTypicalEstimate(mountToken).catch(() => {});
+      if (isCurrentMount(mountToken)) refreshRecent(mountToken).catch(() => {});
     })
     .catch((err) => reportAsyncMountFailure(mountToken, err));
 
@@ -639,6 +659,9 @@ function startIngest(mountToken, ctx) {
   // render, and document listeners added there would accumulate.
   if (removeDocumentDragGuards) { removeDocumentDragGuards(); removeDocumentDragGuards = null; }
   removeDocumentDragGuards = installDocumentDragGuards(mountToken);
+  // The Add tab's controls: ONE delegated listener set on the host element,
+  // installed once per mount (the panel's own nodes are repainted).
+  if (hostCtx && hostCtx.domain) installAddTabListeners(hostCtx.el);
 }
 
 /**
@@ -696,6 +719,7 @@ function stopIngest() {
   // keep swallowing file drops — and keep answering isCurrentMount with a
   // dead token — for the life of the page.
   if (removeDocumentDragGuards) { removeDocumentDragGuards(); removeDocumentDragGuards = null; }
+  if (removeAddTabListeners) { removeAddTabListeners(); removeAddTabListeners = null; }
   renderedActivitySignature = null;
   activityRunningIds = new Set();
 
@@ -1161,6 +1185,8 @@ async function refreshActivity(token) {
     const transition = settledSinceLastPoll(activityRunningIds, got.activity);
     activityRunningIds = transition.running;
     if (transition.settled) refreshDomainStats(token).catch(() => {});
+    // …and Added recently, which lists that run (the Add tab).
+    if (transition.settled && typeof refreshRecent === 'function') refreshRecent(token).catch(() => {});
 
     // Every settled record, RAW — the acknowledgement filter is applied at read
     // time (see settledActivity in freshState) so a dismissal repaints at once
@@ -1903,6 +1929,9 @@ function renderMain(token) {
       title: 'No domains to ingest into yet',
       body: 'Create a domain from the Domains view first, then come back here to add a source to it.',
     });
+  } else if (typeof isAddTab === 'function' && isAddTab()) {
+    // Hosted on a domain's own page: the Add tab (B-9). See "THE ADD TAB".
+    body = renderAddTab();
   } else if (state.queueModeActive || state.queueJob) {
     body = renderQueueSection();
   } else {
@@ -3400,6 +3429,9 @@ function handleSelectedFiles(token, fileList) {
     return;
   }
 
+  // The Add tab stages every file the same way, one or many (B-9).
+  if (typeof isAddTab === 'function' && isAddTab()) { stageFiles(token, incoming); return; }
+
   if (!state.queueModeActive) {
     if (incoming.length === 1 && !state.file) {
       pickSingleFile(token, incoming);
@@ -3664,6 +3696,8 @@ async function runIngest(token, overwrite) {
     // to `state` before checking isCurrentMount(token).
     if (!isCurrentMount(token)) return;
     state.progress = { pct, label, waiting: !!waiting, phaseStartedAt, startedAt: ingestStartedAt };
+    // The Add tab: progress runs IN THE ROW — patch its cell, not the pane.
+    if (typeof patchAddRowProgress === 'function' && patchAddRowProgress(token)) return;
     render(token);
   };
 
@@ -3771,7 +3805,11 @@ async function runIngest(token, overwrite) {
         newPagesToCompare: finalData.newPagesToCompare || null,
         unchangedExpanded: false,
       };
+      // The Add tab: the file leaves the staged list, and Added recently is
+      // asked again (it shows this run first meanwhile, from this result).
+      if (typeof unstageAfterRun === 'function') unstageAfterRun(file);
       render(token);
+      if (typeof refreshRecent === 'function') refreshRecent(token).catch(() => {});
       // The write that just landed is exactly what makes the sidebar's page
       // count wrong — measured at 59 on screen against 96 on disk. Refresh it
       // now, on the one event that guarantees it moved. Deliberately AFTER the
@@ -3971,6 +4009,10 @@ async function queueFileSha256(file) {
 // live list.
 async function startQueueSelection(token) {
   const files = state.selectedFiles;
+  // The Add tab keeps the last answer while the next is worked out, so a price
+  // already on a row stays there (it is that file's own, and per file).
+  if (state.queueEstimate) state.stagedPrev = { key: state.queueEstimateFor, est: state.queueEstimate };
+  const estimateFor = String(state.domain || '') + '|' + (state.queueOverwriteInput ? '1' : '0');
   state.queueEstimate = null;
   state.queueEstimateError = null;
   state.queueEstimateLoading = true;
@@ -3997,6 +4039,7 @@ async function startQueueSelection(token) {
     if (!isCurrentMount(token)) return;
     if (!res.ok || !data.ok) throw errorFromResponse(res, data, 'The Curator could not estimate the cost of this batch.');
     state.queueEstimate = data;
+    state.queueEstimateFor = estimateFor;
     state.queueEstimateLoading = false;
     // The estimate's run line carries a door; wire it before it paints.
     if (data.runsOn) ensureAiRunDoors();
@@ -4129,6 +4172,8 @@ function applyQueueJobSnapshot(job, token) {
     // EDGE, not to the snapshot, so it fires once per batch instead of on
     // every progress frame.
     if (busyDecision === 'exit') refreshDomainStats(token).catch(() => {});
+    // …and the Add tab's Added recently, which lists what the batch added.
+    if (busyDecision === 'exit' && typeof refreshRecent === 'function') refreshRecent(token).catch(() => {});
   }
   // Structural guarantee, ported from app.js's own comment: a snapshot can
   // report 'running' from a source that never attaches a stream in THIS
@@ -5393,6 +5438,690 @@ function wireQueueListeners() {
   }
   const dismissBtn = document.getElementById('ing-queue-dismiss-btn');
   if (dismissBtn) dismissBtn.addEventListener('click', () => dismissQueuePanel(myMountToken));
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// THE ADD TAB — "Your brain" › a domain › Add (owner-approved 2026-12-02:
+// B-9, PROPOSAL Y5 and Y-S6; acceptance picture y4-domain-add.png)
+// ═════════════════════════════════════════════════════════════════════════
+//
+// Hosted on a domain's own page this panel is ONE card and ONE list:
+//
+//   ┌ Drop sources here · PDF · Markdown · text · add several at once  [Choose files…] ┐
+//   │ ▤ turing-1936.pdf   58 KB                          ≈ $0.02–0.05   Remove │
+//   │ ▤ babbage.md        22 KB                          ≈ $0.01–0.03   Remove │
+//   │ [✦ Add 2 to the wiki | ≈ $0.03–0.08]  Clear              AI model: X ⓘ  │
+//   └───────────────────────────────────────────────────────────────────────────┘
+//   ADDED RECENTLY
+//   ▤ On Computable Numbers   2 days ago · 9 new pages · 4 updated     [1 note] ›
+//
+// WHAT CHANGED, AND WHAT DID NOT.
+//   · Each staged file shows its OWN price, worked out WHEN IT IS STAGED (the
+//     free estimate route, metadata + sha256 only, no upload, no model call),
+//     with a skeleton in the price cell meanwhile. The route answers per file
+//     (`perFile`, read-only, src/brain/ingest-queue.js), so a row's figure is that
+//     file's own, never a share of a batch total.
+//   · ONE AI-paid button carries the total (the sum of the rows' lows and highs).
+//     It is this tab's one primary, and only while something is staged.
+//   · Y-S6: the press does not wait on an estimate — the price is already on the
+//     button. One file goes through the single-file path (its duplicate question,
+//     its full report), two or more through the batch queue (budget cap, PAUSED
+//     recovery, nothing auto-starts spend) exactly as before. The press is refused
+//     while the price is still being worked out, so nothing is spent unpriced.
+//   · Progress runs IN THE ROW: the single-file path patches the row's own cell on
+//     every progress event (patchAddRowProgress), never the whole pane; a batch
+//     shows its existing panel, whose rows already carry their own progress.
+//   · "Added recently" replaces the inline report: newest first, from GET
+//     /api/ingest/recent (the domain's log.md, enriched by what this computer still
+//     knows). A row opens its REPORT in the right-side drawer. A run's notes (the
+//     pipeline's warnings: anything dropped, redirected or renamed) are a tag ON
+//     THE ROW, so they are seen without opening it, in both modes.
+//
+// The full-page Ingest view (off the rail, still restorable) keeps the earlier
+// form; everything below runs only when `isAddTab()` is true.
+
+const RECENT_SHOWN = 8;
+/** Cached rows per domain: the list paints from the last answer, then refreshes. */
+const recentCache = new Map();
+let recentSeq = 0;
+/** The ONE delegated listener set on the host element (installed per mount). */
+let removeAddTabListeners = null;
+
+function isAddTab() {
+  return typeof hostCtx !== 'undefined' && !!(hostCtx && hostCtx.domain);
+}
+
+/** Which estimate a staged price belongs to: destination + the overwrite choice. */
+function addEstimateKey() {
+  return String(state.domain || '') + '|' + (state.queueOverwriteInput ? '1' : '0');
+}
+
+/** Stage files on the Add tab: accumulate, refuse what is not a source, price. */
+function stageFiles(token, incoming) {
+  const ok = [];
+  const refused = [];
+  for (const f of incoming) {
+    const name = String((f && f.name) || '');
+    const ext = '.' + (name.split('.').pop() || '').toLowerCase();
+    if (ALLOWED_EXT.includes(ext)) ok.push(f); else refused.push(name);
+  }
+  state.stageRefused = refused;
+  // A new staging starts a new decision: the last outcome line steps aside
+  // (its run stays first in Added recently, one press away).
+  state.result = null;
+  state.errorMessage = null;
+  state.errorCode = null;
+  state.errorDetail = '';
+  state.duplicate = null;
+  state.queueSubmitError = null;
+  if (!ok.length) { render(token); return; }
+  state.queueModeActive = true;
+  state.selectedFiles = dedupeQueueFiles([...state.selectedFiles, ...ok]);
+  startQueueSelection(token);
+}
+
+/** The staged files, each with what the estimate says about it. Pure over `state`. */
+function stagedModel() {
+  const est = state.queueEstimate;
+  const key = addEstimateKey();
+  const prev = state.stagedPrev && state.stagedPrev.key === key ? state.stagedPrev.est : null;
+  const loading = !!state.queueEstimateLoading;
+  const source = est || (loading ? prev : null);
+  const per = new Map();
+  for (const e of (source && Array.isArray(source.perFile) ? source.perFile : [])) {
+    if (e && typeof e.name === 'string') per.set(e.name + '|' + e.bytes, e);
+  }
+  const files = est && est.files ? est.files : {};
+  const rejected = new Map((Array.isArray(files.rejected) ? files.rejected : [])
+    .filter((r) => r && typeof r.name === 'string').map((r) => [r.name, String(r.reason || 'not supported')]));
+  const noCall = new Map((Array.isArray(files.noCall) ? files.noCall : [])
+    .filter((r) => r && typeof r.name === 'string').map((r) => [r.name, String(r.reason || '')]));
+  const keyFacts = new Set(Array.isArray(files.keyFactsReread) ? files.keyFactsReread : []);
+  const rows = (state.selectedFiles || []).map((f) => {
+    const name = String((f && f.name) || '');
+    const bytes = f && Number.isFinite(f.size) ? f.size : null;
+    return {
+      file: f, name, bytes,
+      entry: per.get(name + '|' + bytes) || null,
+      rejected: est ? (rejected.get(name) || null) : null,
+      note: est ? queueRowNote(noCall.get(name) || null, keyFacts.has(name)) : '',
+    };
+  });
+  const accepted = rows.filter((r) => !r.rejected);
+  const runsOn = (est && est.runsOn && typeof est.runsOn === 'object') ? est.runsOn
+    : (source && source.runsOn && typeof source.runsOn === 'object') ? source.runsOn : null;
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  // THE TOTAL IS THE ROWS' SUM — the figure on the button is the sum of the
+  // figures on the rows, so the two cannot disagree. A server too old to send
+  // `perFile` falls back to its own batch total (and the rows say nothing).
+  let lo = 0, hi = 0, priced = !!est && !loading && accepted.length > 0;
+  if (priced && accepted.every((r) => r.entry)) {
+    for (const r of accepted) {
+      if (!isNum(r.entry.usdLow) || !isNum(r.entry.usdHigh)) { priced = false; break; }
+      lo += r.entry.usdLow; hi += r.entry.usdHigh;
+    }
+  } else if (priced && est.estimate && isNum(est.estimate.usdLow) && isNum(est.estimate.usdHigh)) {
+    lo = est.estimate.usdLow; hi = est.estimate.usdHigh;
+  } else {
+    priced = false;
+  }
+  return {
+    est, rows, accepted, runsOn, loading,
+    error: state.queueEstimateError || null,
+    total: priced ? { low: Math.round(lo * 1e6) / 1e6, high: Math.round(hi * 1e6) / 1e6 } : null,
+  };
+}
+
+/** One kit notice (shared/notice.js); `kind` is its tone: info · attention · error. */
+function addNotice(kind, title, line, actions) {
+  return notice({ tone: kind, title, line, actions });
+}
+
+/** A row's price in words: the same formatter as the button's cost segment. */
+function stagedPriceText(r, runsOn) {
+  const e = r.entry;
+  if (r.rejected) return 'won’t be added';
+  if (!e) return '';
+  if (e.noCall) return '$0 · no AI call';
+  if (runsOn && runsOn.free === true) return 'free';
+  if (runsOn && runsOn.needsKey === true) return 'needs an AI key';
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  if (isNum(e.usdLow) && isNum(e.usdHigh)) return costText({ low: e.usdLow, high: Math.max(e.usdLow, e.usdHigh) });
+  return 'price not published';
+}
+
+/** Is the press allowed, and if not, why (the reason is said, never hidden). */
+function addPressState(m) {
+  const n = m.accepted.length;
+  if (!n) return { ok: false, why: '' };
+  if (state.submitting || state.queueSubmitting) return { ok: false, why: 'Adding…' };
+  if (state.domain && (isDomainWriteBusy(state.domain) || isRemoteIngestRunning())) return { ok: false, why: 'busy' };
+  // While a price is worked out the estimate is null (startQueueSelection clears
+  // it first), so the `!m.est` line below is the one refusal for both cases.
+  if (m.error) return n === 1 ? { ok: true, why: 'unpriced' } : { ok: false, why: 'error' };
+  if (!m.est) return { ok: false, why: 'pricing' };
+  if (m.runsOn && m.runsOn.needsKey === true) return { ok: false, why: 'key' };
+  return { ok: true, why: '' };
+}
+
+/** The press. Nothing is awaited before the upload: the price is already shown. */
+function pressAdd(token) {
+  const m = stagedModel();
+  if (!addPressState(m).ok) return;
+  const files = m.accepted.map((r) => r.file);
+  const budgetSet = String(state.queueBudgetInput == null ? '' : state.queueBudgetInput).trim() !== '';
+  if (files.length === 1 && !budgetSet) {
+    state.file = files[0];
+    state.fileError = null;
+    state.singleRunsOn = m.runsOn;
+    runIngest(token, !!state.queueOverwriteInput);
+  } else {
+    state.selectedFiles = files;
+    beginQueueJob(token);
+  }
+  // The pressed button is now disabled (its node replaced): focus goes to the
+  // list where the progress is, never to <body>.
+  const list = document.getElementById('ing-add-list');
+  if (list && typeof list.focus === 'function') list.focus({ preventScroll: true });
+}
+
+/** After a single-file run succeeds: its file leaves the staged list. */
+function unstageAfterRun(file) {
+  if (!isAddTab()) return;
+  state.selectedFiles = (state.selectedFiles || []).filter((f) => f !== file);
+  if (!state.selectedFiles.length) {
+    state.queueModeActive = false;
+    state.queueEstimate = null;
+    state.stagedPrev = null;
+  }
+}
+
+/** The row's progress cell for the single-file run (ring + phase + this step's clock). */
+function renderAddRowProgress() {
+  const p = state.progress;
+  if (!p) return marker('working', { word: 'Writing…' });
+  const pct = Number.isFinite(p.pct) ? Math.max(0, Math.min(100, p.pct)) : 0;
+  const { stage, stageProgress } = mapIngestPctToStage(pct);
+  const elapsed = p.phaseStartedAt ? formatElapsedMs(Date.now() - p.phaseStartedAt) : '';
+  const label = pct >= 100 ? 'Finishing' : (p.label || 'Working…');
+  return progressRingHtml({
+    stages: INGEST_STAGES, stage, stageProgress, size: 22, center: 'none',
+    tone: pct >= 100 ? 'ok' : (p.waiting ? 'warn' : 'busy'),
+    labelHtml: escapeHtml(label),
+    sublabelHtml: pct >= 100 ? '' : 'this step <span class="ing-num" id="ing-elapsed">' + escapeHtml(elapsed) + '</span>',
+    className: 'ing-add-ring',
+  });
+}
+
+/**
+ * PROGRESS IN THE ROW (P7-12, B-21): a progress event patches the running row's
+ * own cell and nothing else. Returns false when there is no such cell (another
+ * host, or the row is not on screen), and the caller paints as it always did.
+ */
+function patchAddRowProgress(token) {
+  if (!isAddTab() || !isCurrentMount(token)) return false;
+  const cell = document.getElementById('ing-add-progress');
+  if (!cell) return false;
+  cell.innerHTML = renderAddRowProgress();
+  return true;
+}
+
+function stagedRowHtml(r, i, m) {
+  const running = state.submitting && state.file === r.file;
+  const uploading = state.queueSubmitting;
+  const pro = typeof isPro === 'function' && isPro();
+  const meta = [fmtSize(r.bytes) || ''];
+  if (r.note) meta.push(r.note);
+  if (pro && r.entry && !r.entry.noCall && Number.isFinite(r.entry.inputTokens)) {
+    const tok = (r.entry.inputTokens || 0) + (r.entry.outputTokens || 0);
+    meta.push(fmtTokens(tok) + ' tokens' + (Number.isFinite(r.entry.calls) ? ' · ' + r.entry.calls + ' AI call' + (r.entry.calls === 1 ? '' : 's') : ''));
+  }
+  let status;
+  if (running) status = '<span class="ing-add-progress" id="ing-add-progress" role="status">' + renderAddRowProgress() + '</span>';
+  else if (uploading) status = marker('working', { word: 'Saving…' });
+  else if (r.rejected) status = tag({ label: 'Won’t be added' });
+  else if (!r.entry && (m.loading || !m.est) && !m.error) status = '<span class="ing-add-price" aria-label="Working out the price">' + skeletonBar(84, 12) + '</span>';
+  else status = '<span class="ing-add-price">' + escapeHtml(stagedPriceText(r, m.runsOn)) + '</span>';
+  const busy = state.submitting || state.queueSubmitting;
+  return row({
+    id: 'staged:' + i,
+    icon: 'source',
+    title: r.name || 'Untitled file',
+    meta: meta.filter(Boolean).join(' · '),
+    status,
+    action: busy ? null : { label: 'Remove', attrs: { 'data-ing-unstage': '1', 'data-name': r.name, 'data-bytes': r.bytes == null ? '' : String(r.bytes), 'aria-label': 'Remove ' + r.name } },
+  });
+}
+
+/** "AI model: <name> ⓘ" — Pro adds "· Change" and the tokens; never a cost in Pro only. */
+function addModelLineHtml(runsOn, est) {
+  if (!runsOn) return '';
+  if (runsOn.needsKey === true) return renderRunsOn(runsOn, { id: 'ing-add-runline' });
+  const label = runsOn.modelLabel || runsOn.model;
+  if (!label) return '';
+  const pro = typeof isPro === 'function' && isPro();
+  const parts = [];
+  if (runsOn.costNote === 'price-not-published' || runsOn.priceKnown === false) parts.push('price not published: your provider bills at its rate');
+  if (pro && est && est.estimate) {
+    const e = est.estimate;
+    if (Number.isFinite(e.inputTokensHigh)) parts.push(fmtTokens((e.inputTokensHigh || 0) + (e.outputTokensHigh || 0)) + ' tokens');
+  }
+  return '<p class="ing-add-model" id="ing-add-runline">' +
+    '<span>AI model: <span class="ing-add-model-name">' + escapeHtml(label) + (runsOn.free === true && !/\(free\)\s*$/i.test(String(label)) ? ' (free)' : '') + '</span></span>' +
+    infoTip({ id: 'ing-add-model-info', key: 'settings.build' }) +
+    parts.map((t) => '<span class="ing-add-sep" aria-hidden="true">·</span><span>' + escapeHtml(t) + '</span>').join('') +
+    (pro ? '<span class="ing-add-sep" aria-hidden="true">·</span><button type="button" class="ai-run-door" data-ai-run-door="model">Change</button>' : '') +
+  '</p>';
+}
+
+/** The drop field: the one card's head. The whole field takes a drop or a press. */
+function addDropHtml() {
+  const disabled = !!state.submitting;
+  return (
+    '<div class="ing-drop-zone ing-add-drop' + (state.dragActive ? ' ing-drop-zone-active' : '') + '" id="ing-drop-zone">' +
+      '<span class="ing-add-drop-ic" aria-hidden="true">' + kitIcon('source', { size: 18 }) + '</span>' +
+      '<span class="ing-add-drop-text">' +
+        '<span class="ing-drop-headline"><span class="ing-drop-idle">Drop sources here</span><span class="ing-drop-hot">Release to add</span></span>' +
+        '<span class="ing-add-drop-sub">PDF · Markdown · text · add several at once</span>' +
+      '</span>' +
+      button({ kind: 'secondary', label: 'Choose files…', id: 'ing-add-choose', disabled }) +
+      '<input type="file" id="ing-file-input" accept=".txt,.md,.pdf" multiple hidden' + (disabled ? ' disabled' : '') + ' aria-label="Choose sources to add" />' +
+    '</div>'
+  );
+}
+
+function addStagedHtml(m) {
+  if (!m.rows.length) return '';
+  const press = addPressState(m);
+  const n = m.accepted.length;
+  const label = state.submitting || state.queueSubmitting ? 'Adding ' + n + ' to the wiki' : 'Add ' + n + ' to the wiki';
+  const paid = m.total && !(m.runsOn && m.runsOn.free === true) ? { low: m.total.low, high: m.total.high } : null;
+  const addBtn = n
+    ? (paid
+      ? button({ kind: 'primary', label, paid, id: 'ing-add-btn', disabled: !press.ok, attrs: press.why === 'key' ? { 'aria-describedby': 'ing-add-runline' } : undefined })
+      : '<span class="ing-add-pricing">' + button({ kind: 'primary', label, id: 'ing-add-btn', disabled: !press.ok }) +
+          ((m.loading || (!m.est && !m.error)) ? skeletonBar(96, 28) : '') + '</span>')
+    : '';
+  const clearBtn = (state.submitting || state.queueSubmitting) ? '' : button({ kind: 'quiet', label: 'Clear', id: 'ing-queue-clear-btn' });
+
+  const notes = [];
+  const refusedHere = Array.isArray(state.stageRefused) ? state.stageRefused : [];
+  const refusedThere = m.rows.filter((r) => r.rejected);
+  if (refusedHere.length || refusedThere.length) {
+    const words = refusedHere.map((nm) => nm + ' (only PDF, Markdown and text files)')
+      .concat(refusedThere.map((r) => r.name + ' (' + r.rejected + ')'));
+    notes.push(addNotice('attention', words.length === 1 ? 'One file won’t be added' : words.length + ' files won’t be added', words.join(' · ')));
+  }
+  const warnings = m.est && Array.isArray(m.est.warnings) ? m.est.warnings : [];
+  if (warnings.length) notes.push(addNotice('attention', warnings.length === 1 ? 'Before you add' : 'Before you add (' + warnings.length + ' notes)', warnings.map(String).join(' · ')));
+  if (m.error) {
+    notes.push(addNotice('error', 'The price could not be worked out',
+      (n === 1 ? 'You can still add it; its cost will show in the report. ' : 'Try again before adding these files. ') + String(m.error),
+      [{ label: 'Try again', attrs: { 'data-ing-reprice': '1' } }]));
+  }
+  if (press.why === 'busy' && !isRemoteIngestRunning()) {
+    notes.push(addNotice('attention', 'Waiting on another write in this domain',
+      'A write (' + (getDomainWriteLabel(state.domain) || 'write') + ') is running here. Add becomes available when it finishes.'));
+  }
+  if (state.queueSubmitError) {
+    notes.push(addNotice('error', 'These files could not be added', String(state.queueSubmitError)));
+  }
+
+  // The cost caveat stays visible in both modes (a cost is never behind a
+  // chevron); the full account of the range is behind its ⓘ.
+  const e2 = m.est && m.est.estimate ? m.est.estimate : {};
+  const lede = typeof e2.basisLede === 'string' ? e2.basisLede.trim() : '';
+  const basis = typeof e2.basis === 'string' ? e2.basis.trim() : '';
+  // The SAME panel as the batch gate's (one id, one title): the estimate's own
+  // basis, the one prose ⓘ this view has (test-explainer-adoption §1).
+  const mark = lede && basis
+    ? renderInfoMark('ing-estimate-basis', 'How this range was worked out', basis)
+    : { btn: '', panel: '' };
+  const ledeHtml = lede ? '<p class="ing-add-lede">' + escapeHtml(lede) + mark.btn + '</p>' + mark.panel : '';
+
+  // THE BATCH'S OPTIONS: a spending cap and "re-read files already added". Shown
+  // whenever more than one file is staged (the batch path reads them) or either
+  // is set — and the summary says what they are set to, so a set cap is never
+  // folded away unsaid.
+  const budget = String(state.queueBudgetInput == null ? '' : state.queueBudgetInput).trim();
+  const optionsShown = n > 1 || budget !== '' || state.queueOverwriteInput;
+  const options = optionsShown && !(state.submitting || state.queueSubmitting)
+    ? renderFoldRow({
+        key: 'ing-add-options',
+        label: 'Options',
+        meta: (budget !== '' ? 'stop at $' + budget : 'no spending cap') + ' · ' + (state.queueOverwriteInput ? 're-read files already added' : 'skip files already added'),
+        open: !!state.addOptionsOpen,
+        hostClass: 'ing-add-options',
+        bodyHtml:
+          '<div class="ing-field ing-queue-budget-row">' +
+            '<label class="ing-label" for="ing-queue-budget">Stop when the batch has spent (optional, in US dollars)</label>' +
+            '<input type="number" class="ing-add-budget ing-queue-budget-input" id="ing-queue-budget" min="0" step="0.01" placeholder="No cap" value="' + escapeHtml(state.queueBudgetInput) + '">' +
+          '</div>' +
+          '<label class="ing-queue-overwrite-row"><input type="checkbox" class="cur-check" id="ing-queue-overwrite"' + (state.queueOverwriteInput ? ' checked' : '') + '> <span>Re-read files already added to this domain</span></label>',
+      })
+    : '';
+
+  return (
+    '<div class="ing-add-list" id="ing-add-list" tabindex="-1" aria-label="Files to add"' + (m.loading ? ' aria-busy="true"' : '') + '>' +
+      m.rows.map((r, i) => stagedRowHtml(r, i, m)).join('') +
+    '</div>' +
+    notes.join('') +
+    renderDuplicate() +
+    renderIngestFailure(state.errorMessage, state.errorCode, state.errorDetail) +
+    '<div class="ing-add-actions">' +
+      '<span class="ing-add-buttons">' + addBtn + clearBtn + '</span>' +
+      addModelLineHtml(m.runsOn, m.est) +
+    '</div>' +
+    ledeHtml +
+    options
+  );
+}
+
+/** One word-count phrase: "9 new pages · 4 updated", or "13 pages written". */
+function recentCountsText(r) {
+  const n = (v) => (Number.isFinite(v) ? v : null);
+  const created = n(r.created), updated = n(r.updated);
+  if (created !== null || updated !== null) {
+    const parts = [];
+    if (created) parts.push(created + ' new ' + (created === 1 ? 'page' : 'pages'));
+    if (updated) parts.push(updated + ' updated');
+    return parts.length ? parts.join(' · ') : 'no pages changed';
+  }
+  const w = n(r.pagesWritten) || 0;
+  return w + (w === 1 ? ' page written' : ' pages written');
+}
+
+function recentAgeText(r) {
+  const day = r.date || (r.finishedAt ? String(r.finishedAt).slice(0, 10) : null);
+  return (day && formatDayAge(day)) || 'date unknown';
+}
+
+/** A row built from the run this mount just watched, until the list's answer lands. */
+function recentFromResult(res) {
+  if (!res || !res.title) return null;
+  const changes = Array.isArray(res.changes) ? res.changes : [];
+  const c = { created: 0, updated: 0, unchanged: 0 };
+  for (const x of changes) if (x && Object.prototype.hasOwnProperty.call(c, x.status)) c[x.status]++;
+  const warnings = Array.isArray(res.warnings) ? res.warnings : [];
+  return {
+    id: 'just-now', title: res.title, date: localDayString(new Date()), finishedAt: new Date().toISOString(),
+    source: null, pagesWritten: Array.isArray(res.pagesWritten) ? res.pagesWritten.length : changes.length,
+    pages: Array.isArray(res.pagesWritten) ? res.pagesWritten : [], created: c.created, updated: c.updated, unchanged: c.unchanged,
+    changes: changes.map((x) => ({ canonPath: x.canonPath, status: x.status })), notes: warnings, notesTotal: warnings.length,
+    spent: res.spent || null, tokenUsage: res.tokenUsage || null, ranIn: 'single', batch: null, fullReport: true,
+  };
+}
+
+function localDayString(d) {
+  const p = (x) => String(x).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+/** The rows shown: the just-finished run first, then the server's list. */
+function recentRows() {
+  const list = Array.isArray(state.recent) ? state.recent.slice() : (recentCache.get(state.domain) || null);
+  const fresh = recentFromResult(state.result);
+  if (!list) return fresh ? [fresh] : null;
+  // The run just watched is the log's newest entry once the list is re-read:
+  // one row for it, carrying the fuller of the two reports.
+  if (fresh && list[0] && list[0].title === fresh.title) { if (!list[0].fullReport) list[0] = fresh; }
+  else if (fresh) list.unshift(fresh);
+  return list.slice(0, RECENT_SHOWN);
+}
+
+function notesCount(r) {
+  return Math.max(Number.isFinite(r.notesTotal) ? r.notesTotal : 0, Array.isArray(r.notes) ? r.notes.length : 0);
+}
+
+/** The outcome, announced — the just-finished run, or one that finished while away. */
+function addOutcomeHtml() {
+  const fresh = recentFromResult(state.result);
+  if (fresh) {
+    const notes = notesCount(fresh);
+    return '<div class="ing-add-outcome" role="status" data-never-pro>' + marker('ready', { word: 'Done' }) +
+      '<span class="ing-add-outcome-text">Added “' + escapeHtml(fresh.title) + '”: ' + escapeHtml(recentCountsText(fresh)) +
+        (notes ? ' · ' + notes + (notes === 1 ? ' note' : ' notes') : '') + '.</span>' +
+      button({ kind: 'quiet', size: 'sm', label: 'Open the report', attrs: { 'data-ing-report': 'just-now' } }) +
+    '</div>';
+  }
+  const r = pendingRemoteOutcome();
+  if (r && r.status === 'error') return renderRemoteOutcome();
+  if (r && r.result) {
+    const notes = Array.isArray(r.result.warnings) ? r.result.warnings.length : 0;
+    const res = recentFromResult(r.result);
+    return '<div class="ing-add-outcome" role="status" data-never-pro>' + marker('ready', { word: 'Done' }) +
+      '<span class="ing-add-outcome-text">Added while you were away: “' + escapeHtml(r.result.title || r.filename || 'a source') + '”' +
+        (res ? ': ' + escapeHtml(recentCountsText(res)) : '') + (notes ? ' · ' + notes + (notes === 1 ? ' note' : ' notes') : '') + '.</span>' +
+      button({ kind: 'quiet', size: 'sm', label: 'Dismiss', id: 'ing-remote-dismiss' }) +
+    '</div>';
+  }
+  return '';
+}
+
+function addRecentHtml() {
+  const rows = recentRows();
+  let body;
+  if (rows === null) {
+    body = state.recentError ? '' : skeletonBlock(skeletonRows(3), 'Reading what was added recently…');
+  } else if (!rows.length) {
+    body = '<p class="ing-add-empty">Nothing added yet. What you add appears here, newest first.</p>';
+  } else {
+    const pro = typeof isPro === 'function' && isPro();
+    body = '<div class="ing-add-recent-list">' + rows.map((r, i) => {
+      const notes = notesCount(r);
+      const meta = [recentAgeText(r), recentCountsText(r)];
+      if (pro && r.source) meta.push(r.source);
+      return row({
+        id: 'recent:' + i,
+        icon: 'source',
+        title: r.title || r.source || 'Untitled source',
+        meta: meta.join(' · '),
+        // THE NOTES ARE ON THE ROW (never-hide): a run whose pipeline dropped,
+        // redirected or renamed something says so here, in both modes.
+        status: notes ? tag({ label: notes + (notes === 1 ? ' note' : ' notes') }) : '',
+        opens: true,
+        targetId: 'ing-recent-open-' + i,
+      });
+    }).join('') + '</div>';
+  }
+  return (
+    '<section class="ing-add-recent" aria-labelledby="ing-add-recent-h">' +
+      '<h2 class="ing-add-eyebrow" id="ing-add-recent-h">Added recently</h2>' +
+      addOutcomeHtml() +
+      (state.recentError ? addNotice('error', 'Could not read what was added recently', String(state.recentError)) : '') +
+      body +
+    '</section>'
+  );
+}
+
+/** The Add tab, whole. Replaces the form and the confirm gate when hosted. */
+function renderAddTab() {
+  const batch = !!(state.queueJob || queueJobId);
+  const m = stagedModel();
+  const card = batch
+    ? '<div class="ing-add-card ing-add-card-batch">' + renderQueueSection() + '</div>'
+    : '<div class="ing-add-card">' + addDropHtml() + addStagedHtml(m) +
+        (m.rows.length ? '' : addTypicalLineHtml()) + '</div>';
+  return '<div class="ing-add" data-ing-add>' + renderRemoteProgress() + card + addRecentHtml() + '</div>';
+}
+
+/** Before anything is staged: the model and a typical article's price, in words. */
+function addTypicalLineHtml() {
+  const r = state.typicalRunsOn;
+  if (!r) return '';
+  if (r.needsKey === true) return '<div class="ing-add-typical">' + renderRunsOn(r, { id: 'ing-typical-runline' }) + '</div>';
+  const label = r.modelLabel || r.model;
+  if (!label) return '';
+  return '<p class="ing-add-typical ing-add-model" id="ing-typical-runline">' +
+    '<span>AI model: <span class="ing-add-model-name">' + escapeHtml(label) + '</span></span>' +
+    infoTip({ id: 'ing-add-model-info', key: 'settings.build' }) +
+    '<span class="ing-add-sep" aria-hidden="true">·</span><span>' + escapeHtml(typicalCostWords(r)) + '</span>' +
+    (typeof isPro === 'function' && isPro() ? '<span class="ing-add-sep" aria-hidden="true">·</span><button type="button" class="ai-run-door" data-ai-run-door="model">Change</button>' : '') +
+  '</p>';
+}
+
+// ── The report drawer ─────────────────────────────────────────────────────
+
+function pageTypeOf(p) {
+  const s = String(p || '');
+  if (s.startsWith('entities/')) return 'entity';
+  if (s.startsWith('concepts/')) return 'concept';
+  if (s.startsWith('summaries/')) return 'summary';
+  return null;
+}
+function pageNameOf(p) {
+  return String(p || '').replace(/^.*\//, '').replace(/\.md$/i, '');
+}
+function reportListHtml(paths) {
+  const list = Array.isArray(paths) ? paths : [];
+  const shown = list.slice(0, 60);
+  return '<ul class="ing-rep-list">' + shown.map((p) => {
+    const t = pageTypeOf(p);
+    return '<li>' + (t ? tag({ label: t, type: t }) : '') + '<span class="ing-rep-name">' + escapeHtml(pageNameOf(p)) + '</span></li>';
+  }).join('') + (list.length > shown.length ? '<li class="ing-rep-more">…and ' + (list.length - shown.length) + ' more</li>' : '') + '</ul>';
+}
+
+/** The REPORT of one run, as a drawer payload (P7-13). Pure over the row. */
+function recentReportDrawer(r, returnFocusTo) {
+  const pro = typeof isPro === 'function' && isPro();
+  const secs = [];
+  if (Array.isArray(r.changes) && r.changes.length) {
+    const created = r.changes.filter((c) => c && c.status === 'created').map((c) => c.canonPath);
+    const updated = r.changes.filter((c) => c && c.status === 'updated').map((c) => c.canonPath);
+    const unchanged = r.changes.filter((c) => c && c.status === 'unchanged').map((c) => c.canonPath);
+    if (created.length) secs.push(drawerSection({ label: 'New pages · ' + created.length, body: reportListHtml(created) }));
+    if (updated.length) secs.push(drawerSection({ label: 'Updated · ' + updated.length, body: reportListHtml(updated) }));
+    if (unchanged.length) secs.push(drawerSection({ label: 'Already up to date · ' + unchanged.length, body: reportListHtml(unchanged) }));
+    if (!created.length && !updated.length) secs.push(drawerNote('No pages changed: every page was already up to date.'));
+  } else {
+    if (Number.isFinite(r.created) || Number.isFinite(r.updated)) {
+      secs.push(drawerFacts([
+        { k: 'New pages', v: String(Number.isFinite(r.created) ? r.created : 0) },
+        { k: 'Updated', v: String(Number.isFinite(r.updated) ? r.updated : 0) },
+      ]));
+    }
+    if (Array.isArray(r.pages) && r.pages.length) secs.push(drawerSection({ label: 'Pages written · ' + r.pagesWritten, body: reportListHtml(r.pages) }));
+  }
+  const notes = Array.isArray(r.notes) ? r.notes : [];
+  const nTotal = notesCount(r);
+  if (nTotal) {
+    secs.push(drawerSection({
+      label: 'Notes · ' + nTotal,
+      body: '<ul class="ing-rep-notes">' + notes.map((w) => {
+        const c = classifyIngestEntry(w);
+        return '<li><span class="ing-rep-note-kind">' + escapeHtml(c.label) + '</span> ' + escapeHtml(w) + '</li>';
+      }).join('') + (nTotal > notes.length ? '<li class="ing-rep-more">…and ' + (nTotal - notes.length) + ' more, not kept here</li>' : '') + '</ul>',
+    }));
+  }
+  const facts = [];
+  if (r.spent && typeof r.spent === 'object') {
+    const usd = typeof r.spent.usd === 'number' && Number.isFinite(r.spent.usd) ? r.spent.usd : null;
+    facts.push({ k: 'Spent', v: usd === null ? 'price not published' : (r.spent.estimated ? '≈ ' : '') + formatUsdHonest(usd) });
+    if (r.spent.modelLabel || r.spent.model) facts.push({ k: 'AI model', v: r.spent.modelLabel || r.spent.model });
+  } else if (r.batch) {
+    const b = r.batch;
+    facts.push({ k: 'Spent', v: b.spendUnknown ? 'part of a batch of ' + b.files + ' files; price not published'
+      : (b.spentUsd === null ? 'part of a batch of ' + b.files + ' files'
+        : 'part of a batch of ' + b.files + ' files that spent ' + (b.spendIsEstimated ? '≈ ' : '') + formatUsdHonest(b.spentUsd)) });
+    if (b.ranOn && (b.ranOn.modelLabel || b.ranOn.model)) facts.push({ k: 'AI model', v: b.ranOn.modelLabel || b.ranOn.model });
+  } else {
+    facts.push({ k: 'Spent', v: 'not recorded on this computer' });
+  }
+  if (r.source) facts.push({ k: 'Source file', v: r.source });
+  if (pro && r.tokenUsage && typeof r.tokenUsage === 'object') {
+    const u = r.tokenUsage;
+    if (Number.isFinite(u.inputTokens) || Number.isFinite(u.outputTokens)) {
+      facts.push({ k: 'Tokens', v: fmtTokenFigure(u.inputTokens || 0) + ' in · ' + fmtTokenFigure(u.outputTokens || 0) + ' out' + (Number.isFinite(u.calls) ? ' · ' + u.calls + ' AI call' + (u.calls === 1 ? '' : 's') : '') });
+    }
+  }
+  secs.push(drawerSection({ label: 'What it cost', body: drawerFacts(facts) }));
+  if (!r.fullReport && !r.batch) {
+    secs.push(drawerNote('This comes from the domain’s log, which records the pages written and the notes. Which pages were new, and the cost, are kept only for recent runs on this computer.'));
+  }
+  return drawerContent({
+    brain: 'you',
+    kicker: 'Your brain · Add',
+    title: r.title || r.source || 'Untitled source',
+    marker: { kind: 'ready', word: 'Done' },
+    line: 'Added ' + recentAgeText(r) + ' · ' + recentCountsText(r) + (nTotal ? ' · ' + nTotal + (nTotal === 1 ? ' note' : ' notes') : ''),
+    body: secs.join(''),
+    returnFocusTo,
+  });
+}
+
+function openRecentReport(key, focusId) {
+  let r = null;
+  if (key === 'just-now') r = recentFromResult(state.result);
+  else {
+    const i = Number(String(key).replace(/^recent:/, ''));
+    const rows = recentRows() || [];
+    r = Number.isInteger(i) ? rows[i] || null : null;
+  }
+  if (!r) return;
+  openReader(recentReportDrawer(r, focusId || undefined), myMountToken);
+}
+
+// ── Data ─────────────────────────────────────────────────────────────────
+
+async function refreshRecent(token) {
+  if (!isAddTab()) return;
+  const domain = state.domain || (hostCtx && hostCtx.domain);
+  if (!domain) return;
+  const seq = ++recentSeq;
+  let rows = null;
+  let error = null;
+  try {
+    const res = await fetch('/api/ingest/recent?domain=' + encodeURIComponent(domain));
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.ok || !Array.isArray(body.recent)) throw errorFromResponse(res, body, 'The list could not be read.');
+    rows = body.recent;
+  } catch (err) {
+    error = plainError(err);
+  }
+  if (seq !== recentSeq || !isCurrentMount(token) || state.domain !== domain) return;
+  if (rows) {
+    recentCache.set(domain, rows);
+    state.recent = rows;
+    state.recentError = null;
+    // The list now carries the run this mount watched (its full report, from the
+    // server's activity record): the provisional row steps aside.
+  } else {
+    state.recentError = state.recent || recentCache.has(domain) ? null : error;
+  }
+  render(token);
+}
+
+/** ONE delegated listener set on the host element, for every Add-tab control. */
+function installAddTabListeners(el) {
+  if (removeAddTabListeners) { removeAddTabListeners(); removeAddTabListeners = null; }
+  if (!el || typeof el.addEventListener !== 'function') return;
+  const click = (e) => {
+    const t = e && e.target && typeof e.target.closest === 'function' ? e.target : null;
+    if (!t) return;
+    if (t.closest('#ing-add-btn')) { pressAdd(myMountToken); return; }
+    const rm = t.closest('[data-ing-unstage]');
+    if (rm) {
+      removeQueueFile(myMountToken, rm.getAttribute('data-name') || '', rm.getAttribute('data-bytes') || '');
+      const a = document.activeElement;
+      if (!a || a === document.body || !a.isConnected) document.getElementById('ing-add-choose')?.focus();
+      return;
+    }
+    if (t.closest('[data-ing-reprice]')) { startQueueSelection(myMountToken); return; }
+    const rep = t.closest('[data-ing-report]');
+    if (rep) { openRecentReport(rep.getAttribute('data-ing-report'), null); return; }
+    const open = t.closest('[data-kit-row-open]');
+    if (open && /^recent:\d+$/.test(open.getAttribute('data-kit-row-open') || '')) {
+      openRecentReport(open.getAttribute('data-kit-row-open'), open.id || null);
+    }
+  };
+  // A <details> 'toggle' does not bubble; caught on the way down instead.
+  const toggle = (e) => {
+    const d = e && e.target;
+    if (d && d.getAttribute && d.getAttribute('data-fold-key') === 'ing-add-options') state.addOptionsOpen = !!d.open;
+  };
+  el.addEventListener('click', click);
+  el.addEventListener('toggle', toggle, true);
+  removeAddTabListeners = () => { el.removeEventListener('click', click); el.removeEventListener('toggle', toggle, true); };
 }
 
 // ═════════════════════════════════════════════════════════════════════════

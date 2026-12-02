@@ -315,18 +315,15 @@ None of the twelve identity colours is also used for freshness, danger or a warn
 
 ## What is on a domain's page?
 
-Since version 4.4.0 a domain's page is one page with **tabs**, laid out like a project. At the top: the kicker **Domain** (on a mirror, "Domain · read-only mirror"), the name with an information mark, **one status sentence** such as "23 pages from 4 sources. Last added 2 weeks ago. 9 things to look at.", **Ask this domain** (opens Chat scoped to it) and a **···** menu with **Rename…** and **Delete…**. In Simple the menu also holds **New project…** while the domain has no project, and **Join a Shared Brain…** and **Start a new Shared Brain…** while it is in none (version 4.7.0: they open the wizard over the page with this domain ticked, turning Shared Brain on in the same press if it is off). The OVERVIEW card and the five numbered sections are gone.
+Since the "Your brain" redesign (December 2026) a domain's page answers "what is in it, and is it healthy?" at a glance. At the top: **Your brain / Domains**, the domain's colour dot and name with an information mark, **one state line** such as "312 pages from 53 sources · last added 2 days ago" with a health mark beside it (**◆ 3 choices wait** in amber, **Healthy** (a tick), or **○ Health not checked yet**), then **Goes to**: one link per Shared Brain the domain sends to (with "◆ 23 pages to send" when pages wait) and "read by 2 projects" (opens Projects). A mirror says **Comes from** its Shared Brain. Buttons: **Ask ‹domain›** (opens Chat scoped to it) and **···** with **Rename…**, **Projects…**, **New project…**, **Shared Brain…**, **Join a Shared Brain…**, **Start a new Shared Brain…** and **Delete…**. The tabs are **Add · Pages · Health** in both layouts; **Pages** opens first, an empty domain opens on **Add**, and the tab you last chose wins. **Shared Brain** and **Projects** are no longer tabs: they open as panels on the page from Goes to or **···**, with **‹ Back to ‹tab›** at the top. The Files tab is now part of Pages.
 
 | Tab | Simple | Pro |
 |---|---|---|
-| **Add** | The Ingest panel; before a file, "Runs on ‹model› · about $0.04–$0.07 for a typical article". Not on a mirror. | + the tokens: "≈60k tokens … For a typical article (20 KB of text)." |
-| **Pages** | A search box, All · People & things · Ideas · Sources, rows by title | (Pro) a sortable table: Page · Type · Path · Links in · Links out · Size · Changed, a **Columns** menu, and a **Wiki · Project files · All** lens (it was Wiki · Context · All with a Memory filter before 4.4.0) |
+| **Add** | The drop card, each staged file's price, one **Add N to the wiki** button with the total, Added recently (a row opens its report). Before a file: "AI model: ‹model› · about $0.04–$0.07 for a typical article". Not on a mirror. | + tokens and AI calls per file, **Change** beside the model, each run's source file |
+| **Pages** | A picture: What it holds (People & things, Ideas, Sources, with counts) and Sources added per week over 12 weeks ("33 sources in 12 weeks · newest 2 days ago"). Then a search box, chips All · People & things · Ideas · Sources with counts, and rows newest first: a kind tag, a Source's original file name, one figure ("from 4 sources", "23 links in", "links to 9 pages") and an age | (Pro) + the pages' size, a sortable table: Page · Type · Path · Links in · Links out · Size · Changed, a **Columns** menu, a **Wiki · Project files · All** lens, and a **Domain files** chip: read-only `CLAUDE.md`, `wiki/index.md`, `wiki/log.md`, the originals in `raw/` and other notes (originals are not synced) |
 | **Health** | Wiki health, unchanged; the badge is the count from the last check | Same |
-| **Projects** | Only when the domain has a project: a row per project, **Manage** (Copy marker line, Copy agent instructions, Rename, Delete), **New project** | Always |
-| **Shared Brain** | Only when the domain is in one | Always |
-| **Files** | — | (Pro) read-only: the schema `CLAUDE.md`, `wiki/index.md`, `wiki/log.md`, the originals in `raw/`, other notes; original sources are not synced |
 
-(Pro) also adds six tiles under the sentence: Pages · Entities · Concepts · Summaries · Sources · Size (Size is the listed page files, not the whole folder). Simple ends with one quiet line naming what Pro adds and **Turn on Pro ›**. Every row opens in the right-side reader. Every warning, cost and outcome is in both layouts; Health's outcomes sit under the tab strip, above the panel. The last tab is remembered; a Pro-only tab falls back to the first tab with Pro off. On a large domain 150 rows are drawn at a time, with **Show 150 more**; a line under the list says when `.md` files outside the three page folders are not listed.
+Every row opens in the right-side reader; a Source's reader shows its original file (**Reveal in Finder**) or says it is not on this computer. Every warning, cost and outcome is in both layouts. On a large domain 150 rows are drawn at a time, with **Show more**; a line under the list says when `.md` files outside the three page folders are not listed. The sidebar marks each domain with **◆ N** or a tick, and its foot has **Connect a chat app** (opens Settings → Agents).
 
 ## What is a domain, and how do I create one?
 
@@ -382,12 +379,18 @@ Save `.txt` and `.md` files as UTF-8. A file saved in another encoding (an older
 
 ## How do I ingest a document?
 
-1. Click **Domains** in the rail, pick your destination domain, and open its **Add** tab. (The full-page Ingest view has no button any more; it opens on its own only if it is where you last left off.)
-2. Confirm the destination domain. In the section it is the domain whose page you are on; in the full-page view it comes from the picker above the drop zone or from the destination list in the panel beside it. That list shows one row per domain with its page count and when it was last written to — "last write" rather than "last ingest", because compiling a conversation writes to a domain too.
-3. Drag your file onto the drop zone, which reads **"Drop a source here"**, **"or browse your files"**, **"Accepts .txt · .md · .pdf"**, with **"2 or more files at once starts a batch"** underneath. Or click **browse your files**. A cross beside the file name removes it before you ingest.
-4. Click **Ingest**. Since version 3.67.0, once a file is picked, a line under Ingest says what it will run on and roughly what it will cost — nothing is uploaded until you press Ingest.
-5. A progress bar names the current step with a percentage and a running timer. This usually takes 15 to 60 seconds. Do not close the browser or refresh.
-6. You get a specific result — for example "Wrote 7 new pages · updated 4 existing · +6.1 KB" — followed by the full list of pages created or updated. Since version 3.67.0 the result also says what actually ran and what it cost, beside the call count.
+On a domain's **Add** tab (the redesign of 2026-12-02):
+
+1. Click **Domains** in the rail, pick your destination domain, and open its **Add** tab. The destination is the domain whose page you are on.
+2. Drop one or more PDF, Markdown or text files on the card that reads **"Drop sources here"** — "PDF · Markdown · text · add several at once" — or press **Choose files…**. The files stay in a list until you add them; **Remove** takes one out, **Clear** empties the list.
+3. Each file shows its own price as soon as it is in the list (a grey bar while the app works it out, then for example "≈ $0.020–$0.050"). Working out the price is free: no AI call, nothing uploaded. A file the app has already read says "$0 · no AI call".
+4. Press **Add N to the wiki** — the one button carries the total of the rows, for example "Add 2 to the wiki ≈ $0.030–$0.080". It waits while a price is still being worked out, so nothing is spent unpriced. Beside it: "AI model: ‹name›" with an ⓘ; Pro adds **Change** and the tokens per file.
+5. Progress runs in the file's own row: the step, and how long this step has taken. Two or more files run as a batch (below); its spending cap and "re-read files already added" are under **Options**, whose summary says what they are set to.
+6. When it finishes, one line says what happened — for example "Added "On Computable Numbers": 9 new pages · 4 updated · 1 note." — and the run is first in **Added recently**.
+
+**Added recently** lists what reached this domain, newest first: when, how many pages were new and how many updated, and a tag with how many notes the run left (a page dropped, redirected or renamed, a shortened source). Press a row to open its report on the right: the new pages, the updated ones, every note in full, and what it cost. The list is read from the domain's log, so it includes runs from your other computers; the new/updated split and the cost are kept only for recent runs on this computer, and an older run says "N pages written".
+
+The full-page Ingest view (no button any more; it opens only if it is where you last left off) still has the earlier form: a domain picker, a drop zone, **Ingest**, a progress bar and the result under it.
 
 Dragging from Finder works anywhere in the full-page Ingest view, not only on the drop zone exactly. In the **Add** tab of a domain's page the target is the tab itself: a file dropped elsewhere on that page is refused rather than opened, because dropping a file on a web page normally navigates away from the app. Dropping two or more files at once starts a batch, exactly as picking several from the file browser does.
 
@@ -617,13 +620,15 @@ If new pages do not appear after an ingest, press Command-R or Control-R in Obsi
 
 ## What does Wiki health check and fix?
 
-Wiki health lives inside a domain, as the **Health** tab of that domain's page. Selecting a domain runs the free local check by itself. The heading says the result, "Checked just now · 16 to look at". The button reads **Check again**, or **Check this wiki** if a check failed and there is no result. One card holds three lanes, each drawn only when it has rows; a clean wiki is one line, "Nothing to fix.", plus Check again.
+Wiki health lives inside a domain, as the **Health** tab of that domain's page. Selecting a domain runs the free local check by itself. At the top a ring counts the domain's pages: fine, in a free repair, or waiting for your choice ("284 of 312 pages fine · 16 pages in 3 free repairs · 12 pages in 3 choices"), with "checked 2 min ago" and **Check again** (**Check this wiki** if a check failed and there is no result). A page that cannot be named (the page-list check names only a few) is never counted as fine. Under the ring is one list:
 
-| Lane | Promise | Rows and buttons |
+| Part | Promise | Rows and buttons |
 |---|---|---|
-| **Free repairs** | No AI, no cost, no page deleted | Pages missing a link back, Links written with a folder name, Summaries with untidy link lists, Broken links with a known target: **Repair N**, and **Repair all N** with two or more rows. Pages missing from the page list (`index.md`): **Preview the rebuild**, then **Rebuild the list**; refused if the wiki changed since. |
-| **Your decision** | Only you can tell | Possible duplicates: **Review**. Spelling variants, Same name in two folders (`entities/` and `concepts/`), Nearly the same name (`tali-rezun`, `dr.-tali-rezun`): **Merge N**, stating on the row "deletes N pages", and asking first. Pages nothing links to, Broken links with no target: **Leave as is**, then **Undo** on the row. Left as is: **Bring back**. |
-| **AI help** | Each action shows its cost first | Compare pages for duplicates: **Compare the next N ≈ $x**, and once a run has been made, **Compare all N ≈ $x**. Find links for N pages nothing links to, Find targets for N broken links: **Suggest ≈ $x**. |
+| **Free repairs** | No AI, no cost, no page deleted | Pages missing a link back, Links written with a folder name, Summaries with untidy link lists, Broken links with a known target: **Repair N pages · free** (it never runs a merge). The page list is out of date (`index.md`): its own **Preview the rebuild**. |
+| **Your choices** (amber, ◆) | Only you can tell | Two pages may be the same: **Review…** opens the review desk. Spelling variants, Same name in two folders, Nearly the same name: **Review…** opens the drawer, whose **Merge · deletes ‹page›** asks on the row first; the row says "merging deletes N pages". Pages nothing links to: **Suggest links ≈ $x**. Links to pages that don't exist: **Find targets ≈ $x**. |
+| **Not checked yet** | An offer, not a problem | Possible duplicates: **Compare N pairs ≈ $x**; "Not checked" until run, "Checked" when every pair was compared. |
+
+Each row's **›** opens the right-side drawer with its items (each with **Leave as is**). **Recent changes** (Undo, 30 days, this computer, all or nothing) and **Left as is** (Bring back) are two quiet rows at the end, each opening the drawer. While a choice waits, the first choice's button is the one primary button; with none, **Repair N pages · free** is. A clean wiki is a full ring and "Nothing to look at · 8 checks · no AI". Pro draws the same list as one table: Check · Affects · Last time.
 
 **Every button answers where you pressed it:** its own label changes at once, a question opens directly under the row, and the outcome appears on the row, then the row closes smoothly. There is no banner. A free repair runs without asking; anything that deletes a page asks first. A failure stays on the row, with **Try again**, until you act.
 

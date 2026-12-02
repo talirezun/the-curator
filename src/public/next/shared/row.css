@@ -56,6 +56,10 @@
   white-space: nowrap;
 }
 
+/* `metaHtml` (kit v2, 2026-12-02): a meta line of kit tags (a page's kind,
+   a Source's original file) on one line, the tags keeping their own box. */
+.kit-row-meta-tags { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+
 /* `wrap: true` (v4.7.0): the title wraps rather than being cut off. */
 .kit-row-wrap .kit-row-title { white-space: normal; overflow-wrap: anywhere; }
 

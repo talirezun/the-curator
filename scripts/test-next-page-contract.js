@@ -30,6 +30,7 @@
  * OFFLINE. No network, no browser, no user data.
  */
 
+import { YB_FNS, YB_CONSTS, YB_DEPS } from './test-helpers/health-yb.js';
 import { fmtSize, fmtCount } from '../src/public/next/shared/format.js';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -78,16 +79,20 @@ const MCP_CONTRACT = MCP_PAGE_CONTRACT;
  *  card. */
 const DOMAIN_HEALTH_CONTRACT = Object.freeze({
   name: 'Domains › ⑤ Wiki health',
-  allow: [...KIT_CLASSES, 'dm-*', 'hr-*', 'content-reveal', 'ai-run', 'ai-run-*', 'ring-*', 'cur-ring*'],
+  // Your brain › Health (B-4 … B-8, 2026-12-02): the ring card, the one list and
+  // the quiet rows are views/domain/health-page.js's `yh-*` layout around kit v2
+  // parts (`kit-*`: the ring, markers, counts, the needs surface).
+  allow: [...KIT_CLASSES, 'dm-*', 'hr-*', 'yh', 'yh-*', 'kit-*', 'content-reveal', 'ai-run', 'ai-run-*', 'ring-*', 'cur-ring*'],
   forbid: ['mcpi-*', 'settings-*'],
   column: { kinds: [['section', ['dm-health']]], pattern: /^section$/ },
-  buttonHomes: ['cur-card'],
+  buttonHomes: ['cur-card', 'yh-ring-card', 'yh-lane', 'yh-quiet', 'yh-table', 'yh-run'],
   foldClass: 'cur-fold',
   noMonitorHead: true,
   footnotes: { classes: ['tx-desc', 'tx-note'], lastIn: ['cur-card', 'cur-fold-body'],
     slots: ['cur-action-footnote', 'cur-mon-note', 'tx-vh-panel'] },
   styleAllow: [/^min-height:\d+(\.\d+)?px$/, DEPTH_BAR_WIDTH],
-  maxPrimary: 0,
+  // B-6 (P7-10 strictly): ONE primary — the first choice's button, else Repair.
+  maxPrimary: 1,
   monoInProse: false,
 });
 
@@ -231,8 +236,8 @@ function renderDomainHealth(stateOver) {
     'quickAiButton', 'costReadout', 'formatUsd', 'pluralize', 'semanticPairKey', 'isSemanticPreviewed', 'canMergeSemanticPair',
     'countOf', 'totalOpenIssues', 'renderIssueRow', 'renderDismissedGroup', 'renderChangesRow', 'recentChangeCount', 'changeMeta',
     'describeDismissed', 'relTime', 'renderConfirmCard', 'renderPendingPlan', 'renderOutcomeLine', 'renderAnchorStack',
-    'busyRingLabel', 'fmtKB'];
-  const CONSTS = ['HEALTH_CATEGORIES', 'AUTO_FIX_TYPES', 'GIT_UNDO_NOTE', 'HEALTH_INFO', 'BUSY_LABELS', 'DESTRUCTIVE_FIX_TYPES', 'ISSUE_PAGE', 'FREE_ROWS'];
+    'busyRingLabel', 'fmtKB', ...YB_FNS];
+  const CONSTS = ['HEALTH_CATEGORIES', 'AUTO_FIX_TYPES', 'GIT_UNDO_NOTE', 'HEALTH_INFO', 'BUSY_LABELS', 'DESTRUCTIVE_FIX_TYPES', 'ISSUE_PAGE', 'FREE_ROWS', ...YB_CONSTS];
   const deps = {
     escapeHtml: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
       { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
@@ -246,6 +251,8 @@ function renderDomainHealth(stateOver) {
     renderMonitor, freshnessTier, formatAge, renderStatus, renderDescription, explainerMark, formatUsdHonest,
     renderRunsOn, renderSpent, aiActionDisabledAttrs,
     progressRingHtml: () => '<span class="cur-ring"></span>', ringValueFromCounts: () => null,
+    // Your brain › Health (B-4 … B-8): the real model, page and kit parts.
+    ...YB_DEPS,
     ...SECTION_KIT,
   };
   const names = Object.keys(deps).filter((n) => !SECTION_KIT_NAMES.includes(n));
@@ -354,29 +361,33 @@ const PLAN_INDEX = { kind: 'indexRebuild', anchor: 'group:indexDrift', basis: 'b
   samples: { add: [{ path: 'concepts/p.md', description: 'd' }, { path: 'concepts/q.md', description: 'e' }], removeStale: [{ target: 'gone', description: 'r' }] } };
 const lane = (st) => ({ health: FULL_REPORT, expandedGroups: OPEN_ALL, ...st });
 const PRESS_ARMS = [
-  ['issues, every lane full', WITH_YES, lane({}), ['Free repairs', 'Your decision', 'AI help', 'Repair all', 'deletes 1 page', 'deletes 2 pages']],
+  ['issues, every lane full', WITH_YES, lane({}), ['Free repairs', 'Your choices', 'Not checked yet', 'Repair ', 'deletes 1 page', 'deletes 2 pages']],
   ['a question that deletes, under its row', WITH_YES, lane({ confirm: { ...ASKED, anchor: 'group:crossFolderDupes' } }), ['dm-confirm-card', 'id="dm-confirm-no"', 'btn-danger']],
   ['a question answered, running', WITH_YES, lane({ busyKey: 'group:crossFolderDupes', confirm: { ...ASKED, anchor: 'group:crossFolderDupes', busy: true, busyLabel: 'Merging…' } }), ['aria-busy="true"', 'Merging…']],
-  ['an AI question, under its row', WITH_YES, lane({ confirm: { ...AI_ASKED, anchor: 'group:aiOrphans' } }), ['btn-ai', 'Ask for']],
+  ['an AI question, under its row', WITH_YES, lane({ confirm: { ...AI_ASKED, anchor: 'group:orphans' } }), ['btn-ai', 'Ask for']],
   ['forgetting comparisons', WITH_YES, lane({ semanticScan: SCAN, confirm: { ...FORGET, anchor: 'group:compare' } }), ['Forget']],
   ['the first AI use', WITH_YES, lane({ confirm: { ...FIRST_USE, anchor: 'group:compare' } }), ['Before you use AI help.']],
   ['a run refused', WITH_YES, lane({ confirm: { ...REFUSED, anchor: 'group:compare' } }), ['Open scan limits', 'Close']],
-  ['the links plan open', WITH_YES, lane({ pendingPlan: { kind: 'orphans', anchor: 'group:aiOrphans', plan: [{}], summary: { rescuable: 2, noHome: 3 } } }), ['id="dm-plan-apply-btn"', 'Add these links']],
-  ['the targets plan open', WITH_YES, lane({ pendingPlan: { kind: 'brokenLinks', anchor: 'group:aiBroken', plan: [{}], summary: { retarget: 2, strip: 3 } } }), ['Apply', 'Discard']],
+  ['the links plan open', WITH_YES, lane({ pendingPlan: { kind: 'orphans', anchor: 'group:orphans', plan: [{}], summary: { rescuable: 2, noHome: 3 } } }), ['id="dm-plan-apply-btn"', 'Add these links']],
+  ['the targets plan open', WITH_YES, lane({ pendingPlan: { kind: 'brokenLinks', anchor: 'group:brokenLinksOpen', plan: [{}], summary: { retarget: 2, strip: 3 } } }), ['Apply', 'Discard']],
   ['the rebuild plan open', WITH_YES, lane({ pendingPlan: PLAN_INDEX }), ['Rebuild the list', 'Cancel']],
-  ['a repair running', DOMAIN_HEALTH_CONTRACT, lane({ busyKey: 'group:missingBacklinks', pressAnchor: 'group:missingBacklinks' }), ['aria-busy="true"', 'Repairing…']],
+  // RETIRED ARM, by name: "a repair running" pinned one type's own Repair button busy
+  // on its row. The free rows carry no per-type button now (B-5: one row shape, the
+  // lane's Repair N pages · free); one type's repair is in its drawer, and its
+  // running face is the lane's (the next arm).
   ['Repair all running', DOMAIN_HEALTH_CONTRACT, lane({ busyKey: 'laneFree', laneRun: { i: 2, n: 5 } }), ['aria-busy="true"', 'Repairing 2 of 5…']],
   ['AI help running', DOMAIN_HEALTH_CONTRACT, lane({ semanticScan: SCAN, busyKey: 'semanticDupesScan', aiProgress: { key: 'semanticDupesScan', processed: 12, total: 500 } }), ['Comparing 12 of 500…']],
   ['a row failed', DOMAIN_HEALTH_CONTRACT, lane({ rowLines: { 'group:missingBacklinks': { key: 'group:missingBacklinks', tone: 'error', text: 'Could not repair: the disk went away', retry() {} } } }), ['dm-outcome-failed', 'Try again']],
-  ['the trace', DOMAIN_HEALTH_CONTRACT, lane({ healthTrace: { slug: 'early-computing', lane: 'free', text: 'Repaired 2', at: '2026-11-05T10:00:00Z' }, activeSlug: 'early-computing' }), ['dm-lane-reading', 'Repaired 2']],
-  ['a row left as is, with Undo', DOMAIN_HEALTH_CONTRACT, lane({ activeSlug: 'early-computing', leftRows: { 'issue:orphans:{"path":"concepts/w.md"}': { slug: 'early-computing', group: 'orphans', index: 0, issue: { path: 'concepts/w.md' }, type: 'orphans' } } }), ['Left as is.', 'Undo']],
-  ['a walk left with pages no pair names', DOMAIN_HEALTH_CONTRACT, lane({ semanticScan: { ...SCAN, pairs: SCAN.pairs.map((p) => ({ ...p, status: 'merged' })), walkWaiting: 2 } }), ['Possible duplicates', 'Review']],
-  ['pairs waiting, with the spelling row', DOMAIN_HEALTH_CONTRACT, lane({ semanticScan: SCAN }), ['Possible duplicates', 'Review', 'Spelling variants', '500 of 2,108 pairs compared', 'could not be compared']],
+  ['the trace', DOMAIN_HEALTH_CONTRACT, lane({ healthTrace: { slug: 'early-computing', lane: 'free', text: 'Repaired 2', at: '2026-11-05T10:00:00Z' }, activeSlug: 'early-computing' }), ['yh-trace', 'Repaired 2']],
+  // RETIRED ARM, by name: "a row left as is, with Undo" — issue rows are drawn in the
+  // Health drawer now (B-8); test-your-brain-health.js §6 renders the drawer's rows.
+  ['a walk left with pages no pair names', DOMAIN_HEALTH_CONTRACT, lane({ semanticScan: { ...SCAN, pairs: SCAN.pairs.map((p) => ({ ...p, status: 'merged' })), walkWaiting: 2 } }), ['Two pages may be the same', 'Review…']],
+  ['pairs waiting, with the spelling row', DOMAIN_HEALTH_CONTRACT, lane({ semanticScan: SCAN }), ['Two pages may be the same', 'Review…', 'Spelling variants', '500 of 2,108 pairs compared', 'could not be compared']],
   ['no key', DOMAIN_HEALTH_CONTRACT, lane({ aiAvailable: false, aiRunsOn: { job: 'wiki-health', needsKey: true } }), ['Needs an AI provider key', 'disabled aria-disabled="true"']],
   ['a read-only mirror', DOMAIN_HEALTH_CONTRACT, lane({ readonlyArm: true }), ['read-only Shared Brain mirror']],
-  ['a page list with only rows whose page has gone', DOMAIN_HEALTH_CONTRACT, lane({ health: { ...FULL_REPORT, indexDrift: [{ missing: 0, stale: 4 }] } }), ['Rows in the page list with no page']],
+  ['a page list with only rows whose page has gone', DOMAIN_HEALTH_CONTRACT, lane({ health: { ...FULL_REPORT, indexDrift: [{ missing: 0, stale: 4 }] } }), ['4 rows with no page']],
   ['a question with no busy word of its own', WITH_YES, lane({ busyKey: 'x', confirm: { ...FORGET, anchor: 'group:compare', busy: true } }), ['Saving…']],
-  ['clean', DOMAIN_HEALTH_CONTRACT, { health: CLEAN_REPORT, expandedGroups: new Set(['scan']) }, ['Nothing to fix.', 'All 2 pages were checked', 'dm-rescan-btn', 'nothing to look at']],
+  ['clean', DOMAIN_HEALTH_CONTRACT, { health: CLEAN_REPORT, expandedGroups: new Set(['scan']) }, ['Nothing to look at', '8 checks · no AI', 'pages fine', 'dm-rescan-btn', 'nothing to look at']],
   ['clean, with a repair just done', DOMAIN_HEALTH_CONTRACT, { health: CLEAN_REPORT, expandedGroups: new Set(), activeSlug: 'early-computing', healthTrace: { slug: 'early-computing', lane: 'free', text: 'Repaired 5', at: '2026-11-05T10:00:00Z' } }, ['Repaired 5']],
 ];
 for (const [label, contract, over, must] of PRESS_ARMS) {
@@ -436,7 +447,7 @@ for (const [label, html, must] of DESK_ARMS) {
 
 // ── THE WORDS AND THE LANES (PLAN §3). Each is proved to fail, below, and each by
 // mutating the real code in the stage's mutation run.
-const LANE_TITLES = ['Free repairs', 'Your decision', 'AI help'];
+const LANE_TITLES = ['Free repairs', 'Your choices', 'Not checked yet'];
 const WARN = 'You can undo this in Recent changes for 30 days, on this computer only, while none of these pages has changed since.';
 const hasClass = (n, c) => (n.classes || []).includes(c);
 const ancestorWith = (n, pred) => { for (let p = n.parent; p; p = p.parent) if (pred(p)) return p; return null; };
@@ -468,7 +479,7 @@ function healthContractViolations(html) {
   if (/role="button"|onclick=|<a\s/.test(html.replace(/<a class="xp-guide"/g, ''))) bad.push('something clickable that is not a <button>');
   if ((html.match(/aria-live=/g) || []).length !== 1) bad.push('the section must hold exactly one live region');
   for (const t of LANE_TITLES) {
-    const n = (html.match(new RegExp('class="dm-lane-title">' + t + '<', 'g')) || []).length;
+    const n = (html.match(new RegExp('class="(?:dm|yh)-lane-title">' + t + '<', 'g')) || []).length;
     if (n > 1) bad.push('the lane title "' + t + '" appears ' + n + ' times');
   }
   walk(root, (n) => {
@@ -476,14 +487,23 @@ function healthContractViolations(html) {
       if (hasClass(n, 'btn')) bad.push('a .btn that is not a <button>: ' + n.tag);
       return;
     }
-    const inAi = !!ancestorWith(n, (p) => hasClass(p, 'dm-lane-ai'));
-    if (hasClass(n, 'btn-ai')) {
-      if (!inAi) bad.push('btn-ai outside AI help');
+    // B-5: a paid action sits on the choice it helps (Your choices) or on the
+    // Not-checked offer, or answers its own question; nowhere else.
+    const inAi = !!ancestorWith(n, (p) => hasClass(p, 'yh-lane-choices') || hasClass(p, 'yh-lane-unchecked') || hasClass(p, 'yh-lane-clear') ||
+      hasClass(p, 'yh-lane-choices-pro') || hasClass(p, 'yh-lane-unchecked-pro') || hasClass(p, 'dm-confirm-card'));
+    if (hasClass(n, 'btn-ai') || hasClass(n, 'kit-btn-paid')) {
+      if (!inAi) bad.push('btn-ai outside a choice or Not checked yet');
       const costed = (n.children || []).some((c) => hasClass(c, 'cur-action-cost'));
       const quiet = 'disabled' in n.attrs || n.attrs['aria-busy'] === 'true';
       if (!costed && !quiet) bad.push('an AI button with no cost');
     }
-    if (hasClass(n, 'btn-primary')) bad.push('btn-primary: nothing here leans toward an action');
+    // B-6: the ONE primary is the first choice's button or Repair N pages · free —
+    // never a question's yes, a drawer opener or anything that deletes.
+    if (hasClass(n, 'btn-primary')) {
+      const firstChoice = !!ancestorWith(n, (p) => (hasClass(p, 'yh-lane-choices') || hasClass(p, 'yh-lane-choices-pro')));
+      if (!(n.attrs.id === 'dm-repair-all-btn' || firstChoice)) bad.push('btn-primary: only the first choice or Repair N pages · free leans toward an action');
+      if (ancestorWith(n, (p) => hasClass(p, 'dm-confirm-card'))) bad.push('btn-primary inside a question');
+    }
     if (hasClass(n, 'btn-danger')) {
       const ownText = (m) => (m.children || []).map((c) => (c.tag === '#text' ? (c.text || c.value || '') : ownText(c))).join('');
       const label = ownText(n).trim();
@@ -528,30 +548,34 @@ for (const p of PAGES) {
   ok(pressRuleViolations(base + '<div aria-live="polite"></div>').length === 1, 'CONTROL — a second live region goes red');
   const full = renderDomainHealth(lane({}));
   ok(pressRuleViolations(full + '<div class="dm-lane-title">Free repairs</div>').some((v) => /appears 2 times/.test(v)), 'CONTROL — a lane title twice goes red');
-  ok(pressRuleViolations(full + '<button class="btn btn-ai">Go<span class="cur-action-cost">$1</span></button>').some((v) => /outside AI help/.test(v)), 'CONTROL — an AI button outside the lane goes red');
+  ok(pressRuleViolations(full + '<button class="btn btn-ai">Go<span class="cur-action-cost">$1</span></button>').some((v) => /outside a choice/.test(v)), 'CONTROL — an AI button outside a choice goes red');
   ok(pressRuleViolations(full.replace(/<span class="cur-action-cost[^"]*">[^<]*<\/span>/g, '')).some((v) => /with no cost/.test(v)), 'CONTROL — an AI button with no cost goes red');
-  ok(pressRuleViolations(full + '<button class="btn btn-primary">Go</button>').some((v) => /btn-primary/.test(v)), 'CONTROL — a primary button goes red');
+  ok(pressRuleViolations(full + '<button class="btn btn-primary">Go</button>').some((v) => /btn-primary/.test(v)), 'CONTROL — a primary button outside the first choice and Repair goes red');
   ok(pressRuleViolations(full + '<div class="dm-confirm-card"><button class="btn btn-danger">Delete</button></div>').some((v) => /does not name/.test(v)), 'CONTROL — a danger button that names nothing goes red');
   ok(pressRuleViolations(full + '<div>Fix the orphan pages</div>').some((v) => /banned word/.test(v)), 'CONTROL — a banned word goes red');
   ok(pressRuleViolations(full + '<div>OVERVIEW OF THINGS</div>').some((v) => /capitals/.test(v)), 'CONTROL — capitals go red');
   ok(pressRuleViolations(full + '<div>Words nobody agreed</div>').some((v) => /not in the deck/.test(v)), 'CONTROL — a word outside the deck goes red');
   const emptyLanes = renderDomainHealth({ health: CLEAN_REPORT, expandedGroups: new Set() });
-  ok(!/Free repairs|Your decision/.test(emptyLanes) && /AI help/.test(emptyLanes), 'an empty lane renders nothing, title included; AI help stays');
-  ok(!/AI help|btn-ai|dm-lane-title/.test(renderDomainHealth(lane({ readonlyArm: true }))), 'a mirror draws the facts, and no lane and no AI action');
+  ok(!/Free repairs|Your choices/.test(emptyLanes) && /Nothing to look at/.test(emptyLanes) && /Possible duplicates/.test(emptyLanes), 'an empty lane renders nothing, title included; the compare offer stays (y3)');
+  ok(!/btn-ai|dm-repair-all-btn|dm-review-btn/.test(renderDomainHealth(lane({ readonlyArm: true }))), 'a mirror draws the list, and no fix and no AI action');
   // No uppercase anywhere in the section, whatever a shared part does elsewhere.
   ok(/\.dm-section\.dm-health \* \{ text-transform: none; \}/.test(readFileSync(join(ROOT, 'src/public/next/views/domains.css'), 'utf8')), 'nothing in the section can be uppercased by a shared part');
 }
 {
   // ANTI-VACUITY for the first client: the rendered card really holds the
   // things the rules are about, so a pass is a finding.
+  // Your brain › Health (B-4 … B-8): the ring card, the lanes, a paid choice and
+  // the quiet rows. (RETIRED, by name: "the ⑤ render holds fold rows, AI help, the
+  // control-row button, a monitor and a footnote" — the folds, the AI lane and the
+  // Scan details monitor are gone with B-5/B-7.)
   const html = renderDomainHealth();
-  ok(/<details class="cur-fold dm-group/.test(html) && /dm-lane-ai/.test(html)
-    && /<button class="btn btn-secondary" id="dm-rescan-btn"/.test(html) && /class="cur-mon/.test(html)
-    && /class="tx-desc/.test(html),
-  'CONTROL — the ⑤ render holds fold rows, AI help, the control-row button, a monitor and a footnote');
-  const mutated = html.replace('<div class="cur-card-top dm-health-top">', '</div><div class="cur-card-top dm-health-top">');
-  ok(checkPageContract(mutated, DOMAIN_HEALTH_CONTRACT).length > 0,
+  ok(/class="yh-ring-card"/.test(html) && /aria-label="Free repairs"/.test(html) && /aria-label="Your choices"/.test(html)
+    && /id="dm-rescan-btn"/.test(html) && /btn-ai/.test(html) && /id="yh-open-changes"/.test(html),
+  'CONTROL — the render holds the ring card with Check again, the lanes, a paid choice and the quiet rows');
+  const mutated = html.replace('<span class="yh-ring-side">', '').replace('<div class="yh-ring-side">', '</div><div class="yh-ring-side">');
+  ok(checkPageContract(html.replace(/<div class="yh-ring-card"[^>]*>/, '<div class="yh-ring-cardx">'), DOMAIN_HEALTH_CONTRACT).length > 0,
     'CONTROL — the same render with Check again moved out of its card goes red');
+  void mutated;
 }
 
 // ═════════════════════════════════════════════════════════════════════════

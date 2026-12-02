@@ -1,0 +1,132 @@
+/* views/domain/health.css — Your brain › Health's LAYOUT (B-4 … B-8, 2026-12-02).
+   views/domain/health-page.js owns the markup. Every class here is `yh-` and
+   LAYOUT ONLY: the ring card's three columns, the one row shape, the lane heads,
+   Pro's extra cells, the quiet rows. Markers, counts, buttons, the drawer and the
+   amber needs surface (kit-home-needs) are the kit's — this file restyles no
+   kit- class. Amber is used only where the kit's needs surface already uses it. */
+
+.yh { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+
+/* ── The ring card ─────────────────────────────────────────────────────── */
+.yh-ring-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-8) var(--space-12);
+  align-items: center;
+  padding: var(--space-8) var(--space-10);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+.yh-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.yh-legend-row { display: grid; grid-template-columns: 12px minmax(2.5ch, auto) minmax(0, 1fr); gap: var(--space-4); align-items: baseline; }
+.yh-swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.yh-swatch-healthy { background: var(--st-done); }
+.yh-swatch-free { background: var(--st-done); opacity: 0.38; }
+.yh-swatch-choice { background: var(--st-need); }
+.yh-legend-n { font: var(--weight-semibold) var(--text-md)/1.3 var(--font-mono); color: var(--text); font-variant-numeric: tabular-nums; }
+.yh-legend-t { font: var(--weight-regular) var(--text-md)/1.3 var(--font-sans); color: var(--text-2); }
+.yh-ring-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-4); }
+.yh-checked { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
+
+/* ── Lanes ─────────────────────────────────────────────────────────────── */
+.yh-lane { min-width: 0; }
+.yh-lane-free, .yh-lane-unchecked, .yh-lane-clear, .yh-lane-cleared {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  overflow: hidden;
+}
+.yh-lane-head {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4);
+  margin: 0; padding: var(--space-5) var(--space-8);
+  font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); color: var(--text);
+}
+.yh-lane-free > .yh-lane-head, .yh-lane-unchecked > .yh-lane-head, .yh-lane-clear > .yh-lane-head, .yh-lane-cleared > .yh-lane-head { border-bottom: 1px solid var(--border-subtle); }
+.yh-lane-choices > .yh-lane-head { padding: 0; }
+.yh-lane-end, .yh-lane-aside { margin-left: auto; display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
+.yh-lane-note { font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
+.yh-clear-title { color: var(--st-done); }
+.yh-trace { display: inline-flex; align-items: center; gap: var(--space-2); font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-2); text-transform: none; letter-spacing: 0; }
+.yh-lane-end-only { min-width: 0; }
+
+/* ── The one row shape: icon · title + reason · [Pro cells] · end · › ───── */
+.yh-rows { list-style: none; margin: 0; padding: 0; }
+.yh-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto 28px;
+  gap: var(--space-4) var(--space-7);
+  align-items: center;
+  min-height: 60px;
+  padding: var(--space-5) var(--space-6) var(--space-5) var(--space-8);
+}
+.yh-row + .yh-row { border-top: 1px solid var(--border-subtle); }
+.yh-row.yh-row-pro { grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto 28px; }
+.yh-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-control); background: var(--surface-active); color: var(--text-2); }
+.yh-text { min-width: 0; }
+.yh-title { display: block; font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); color: var(--text); }
+.yh-reason { display: block; margin-top: var(--space-1); font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); color: var(--text-3); overflow-wrap: anywhere; }
+.yh-delete-note { color: var(--st-need); }
+.yh-cell { min-width: 0; font: var(--weight-regular) var(--text-sm)/1.35 var(--font-mono); color: var(--text-2); }
+.yh-end { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-4); }
+.yh-open {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-faint); cursor: pointer;
+  transition: background var(--t-state), color var(--t-state);
+}
+.yh-open:hover { background: var(--surface-hover); color: var(--text-2); }
+.yh-open-gap { width: 28px; }
+.yh-after { grid-column: 2 / -1; min-width: 0; }
+.yh-after:empty { display: none; }
+
+.yh-cost-sk .yh-sk-bar { display: inline-block; width: 3.2em; height: 10px; vertical-align: middle; border-radius: 3px; background: var(--surface-active); }
+
+/* Pro's column heads (y7). */
+.yh-pro-head {
+  display: grid; grid-template-columns: 0 minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto 28px;
+  gap: var(--space-7); padding: 0 var(--space-6) 0 var(--space-8);
+  font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3);
+}
+.yh-pro-head > span:first-child { grid-column: 1 / 3; }
+.yh-pro-head > span:nth-child(2) { grid-column: 3; }
+.yh-pro-head > span:nth-child(3) { grid-column: 4; }
+
+/* Pro's one table (y7): the column heads, then each lane as a sub-head row. */
+.yh-table { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); overflow: hidden; }
+.yh-table > .yh-pro-head { padding-top: var(--space-5); padding-bottom: var(--space-5); border-bottom: 1px solid var(--border-subtle); }
+.yh-lane-pro + .yh-lane-pro { border-top: 1px solid var(--border-subtle); }
+.yh-lane-pro > .yh-lane-head { background: var(--surface-active); font-size: var(--text-sm); }
+.yh-lane-choices-pro[data-state="needs-you"] > .yh-lane-head { box-shadow: inset 3px 0 0 var(--st-need); }
+.yh-lane-pro .yh-row { min-height: 48px; }
+.yh-lane-pro .yh-ic { visibility: hidden; width: 0; overflow: hidden; }
+.yh-lane-pro .yh-row.yh-row-pro { grid-template-columns: 0 minmax(0, 1.4fr) minmax(0, 0.8fr) minmax(0, 0.8fr) auto 28px; }
+
+/* ── AI run line, the quiet rows, the undo note ────────────────────────── */
+.yh-run { margin: 0; }
+.yh-quiet { list-style: none; margin: 0; padding: 0; border: 1px dashed var(--border-strong); border-radius: var(--radius-xl); }
+.yh-quiet-row + .yh-quiet-row { border-top: 1px dashed var(--border-subtle); }
+.yh-quiet-btn {
+  display: flex; align-items: center; gap: var(--space-4); width: 100%;
+  padding: var(--space-6) var(--space-8); border: 0; background: transparent; cursor: pointer;
+  font: var(--weight-regular) var(--text-base)/1.3 var(--font-sans); color: var(--text-2); text-align: left;
+}
+.yh-quiet-btn:hover { background: var(--surface-hover); }
+.yh-quiet-note { margin-left: auto; font-size: var(--text-sm); color: var(--text-3); }
+.yh-quiet-btn > svg:last-child { color: var(--text-faint); }
+.yh-undo-note { margin: 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); color: var(--text-3); }
+
+/* The drawer's lists. */
+.yh-drawer-list { display: block; }
+.yh-drawer-wait { margin: 0; color: var(--text-3); }
+
+/* ── Phone width (p1) ──────────────────────────────────────────────────── */
+@media (max-width: 720px) {
+  .yh-ring-card { grid-template-columns: auto minmax(0, 1fr); padding: var(--space-7); }
+  .yh-ring-side { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+  .yh-row, .yh-row.yh-row-pro { grid-template-columns: 28px minmax(0, 1fr) 28px; }
+  .yh-row .yh-end { grid-column: 2; grid-row: 2; justify-content: flex-start; }
+  .yh-row .yh-cell { grid-column: 2; }
+  .yh-row .yh-open, .yh-row .yh-open-gap { grid-column: 3; grid-row: 1; }
+  .yh-pro-head { display: none; }
+  .yh-lane-end { margin-left: 0; width: 100%; }
+}

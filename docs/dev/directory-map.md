@@ -53,6 +53,7 @@ src/
     compile.js    — conversation compilation (v2.5.0): turns a chat thread into wiki pages via the same writePage pipeline
     llm.js        — LLM abstraction (Gemini or Claude, auto-detected via config.js)
     chat.js       — multi-turn chat against the wiki
+    ingest-recent.js — "Added recently" for the Add tab (2026-12-02): log.md's ingest entries, newest first, enriched by the single-file activity record and batch items; read-only
     recent-new-pages.js — which pages recent ingests created (per domain, in the user-data dir, outside domains/); only orders the duplicate scan
     sync.js       — GitHub sync (git --git-dir / --work-tree). v4.1.2: argv-only git() (a string is refused);
                     the synced folder recorded as `curator.workTree` in the sync repo's git config
@@ -131,7 +132,7 @@ src/
                     `mcp/server.js`'s and `package.json`'s mtime. `checked: false` on any refusal
                     (non-macOS, `ps` missing) — never rendered as a clean bill
   routes/
-    ingest.js     — POST /api/ingest (SSE streaming)
+    ingest.js     — POST /api/ingest (SSE streaming); GET /activity; GET /recent (Added recently, read-only)
     compile.js    — POST /api/compile/conversation (SSE streaming, v2.5.0)
     domains.js    — domain CRUD
     chat.js       — chat endpoints
@@ -203,15 +204,27 @@ src/
                     note and history drawers, prjSidebarMark, prjLedger / prjCopy. Guards:
                     scripts/test-projects-round3.js (new) + the re-pinned test-projects-page,
                     test-kit-parts, test-page-language.
-    next/views/domain/ — phase 3 (2026-11-28): THE DOMAIN PAGE on the kit (view id `domains`).
-                    model.js — pure, DOM-free: the tabs (Simple Add · Pages · Health + Projects /
-                    Shared Brain when present; Pro + Files), the one status sentence, Pro's figure
-                    strip, the Pages rows/table rows, the Files rows, the project rows. page.js —
-                    DOM-free markup from kit parts only (object page, tabs, segmented, rows, table,
-                    notices, the overview strip); panelAttrs/asPanel mark each top-level panel.
+    next/views/domain/ — phase 3 (2026-11-28): THE DOMAIN PAGE on the kit (view id `domains`);
+                    "Your brain" (2026-12-02, B-1 B-2 B-3 B-10 B-19 B-20): a tabbed page.
+                    model.js — pure, DOM-free: the tabs (Add · Pages · Health in both modes; the
+                    opening tab by state), the two DETAIL panels (Shared Brain, Projects), the
+                    state line + health mark, the "Goes to" model, the Pages picture (holdsParts,
+                    weekBuckets, sourcesLine), the page rows (pageRowModel) and Pro's table rows,
+                    the Domain files rows, the project rows. page.js — DOM-free markup from kit
+                    parts only (tabbedPage, tabs, rows with tags, filter chips, stackBar,
+                    activityBars, table, notices, buttons, ⓘ); panelAttrs/asPanel mark each tab
+                    panel, detailAttrs/detailBackRow each detail panel. health-model.js (B-4 … B-8)
+                    — pure: the ring's page tally (healthTally), the one list's rows, Repair's
+                    scope, the one primary. health-page.js — DOM-free: the ring card, the row,
+                    the lanes (Pro: one table), the quiet rows. health.css — their layout (yh-*).
+                    sidebar-foot.js — THE
+                    HOOK for the foot of Your brain's sidebar (setYourBrainSidebarFoot({ render,
+                    bind }); default: "Connect a chat app" → Settings › Agents).
                     domain.css — layout only (`dmp-*`). views/domains.js keeps the state, requests,
                     the column patch and the hosted Ingest / Shared Brain / Wiki health.
-                    Guards: scripts/test-domain-page.js, scripts/test-domain-files.js,
+                    Guards: scripts/test-domain-page.js, scripts/test-your-brain-domain.js
+                    ("Your brain": opening tab, Goes to, units, no hue, parity, detail panels,
+                    the sidebar foot, the sourcesIn/source/activity payload), scripts/test-domain-files.js,
                     scripts/test-domain-behaviour.js (v4.4.0: the REAL renderMain in both modes —
                     never-hide, the Files list loading, focus, Add's typical run line); browser:
                     scripts/e2e-domain.mjs; the old suites' retired sections: test-helpers/domain-gone.js.

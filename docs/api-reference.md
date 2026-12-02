@@ -457,6 +457,32 @@ classified as transient, so it fails one item instead of pausing the job for eve
 See [docs/model-lifecycle.md § When a provider removes a model](model-lifecycle.md#when-a-provider-removes-a-model)
 and [`POST /api/config/models/check`](#post-apiconfigmodelscheck).
 
+## GET /api/ingest/recent
+
+**Added recently** for one domain (2026-12-02, the Add tab, B-9). Read-only: no lock, no write, no model call.
+
+```bash
+curl 'http://localhost:3333/api/ingest/recent?domain=ai-tech'
+```
+
+**Response** `200 OK` — `{ "ok": true, "recent": [ … ] }`, newest first, at most 10 rows:
+
+```json
+{ "id": "r0-2026-11-30", "title": "On Computable Numbers", "date": "2026-11-30",
+  "finishedAt": "2026-11-30T11:02:41.000Z", "source": "turing-1936.pdf",
+  "pagesWritten": 13, "pages": ["summaries/on-computable-numbers.md", "…"],
+  "created": 9, "updated": 4, "unchanged": 0,
+  "changes": [{ "canonPath": "entities/alan-turing.md", "status": "created" }],
+  "notes": ["…the pipeline's warnings for that run…"], "notesTotal": 1,
+  "spent": { "usd": 0.031, "estimated": false, "modelLabel": "Flash Lite 3.5" },
+  "tokenUsage": { "inputTokens": 41000, "outputTokens": 6000, "calls": 7 },
+  "ranIn": "single", "batch": null, "fullReport": true }
+```
+
+Each row is an `ingest` entry of the domain's `wiki/log.md` (synced, so it includes runs from other computers): the date, the title, the pages written and its warnings (`notes`). Where this computer still knows more, the row is **enriched**: the single-file run's activity record (`ranIn: "single"`, `fullReport: true` — every change, the spend) or a batch item (`ranIn: "batch"` — its created/updated counts, and `batch: {files, spentUsd, spendIsEstimated, spendUnknown, ranOn}` for the whole batch). A record enriches only the entry with the same title on the same local day, once. A log-only row has `created`/`updated`/`changes`/`spent` `null`.
+
+**Errors:** `400` no `domain`; `404` a domain that is not in the list; `500` an unreadable state (the body says so in words).
+
 ## GET /api/ingest/activity
 
 What the server currently knows about **single-file** ingests (`POST /api/ingest`), so a view that was not watching while one ran can still show its progress and its outcome.
@@ -735,6 +761,15 @@ Free. Reads no file bytes — `files` is metadata only (`{name, size}`). Runs th
 `basisLede` is the **short** form of `basis` — at most 20 visible words, carrying the per-batch multiple (when one was computed) and, always, the sentence that actual spend can land above the range. The two describe the same estimate and always quote the same multiple: `basis` is the full account, `basisLede` is the one line that has to stay on screen. The Ingest confirm gate renders `basisLede` as the cost readout's provenance and puts `basis` behind an ⓘ; a client that shows only one of the two should show `basisLede`, never `basis` alone truncated. When the domain is small enough that the multiple would be noise (under 1.05x), both strings drop it rather than quoting "about 1.0x". Both fields also appear on a job's `estimate` object (`GET /api/ingest-queue/:id`).
 
 A file whose size is missing or not a valid non-negative number is placed in `rejected` (not silently priced at $0) with a reason naming the problem.
+
+**`perFile`** (2026-12-02, additive, read-only — the Add tab's per-file prices): one entry per accepted file, in the order the run will process them (largest first, like `files.accepted`):
+
+```json
+"perFile": [{ "name": "report.pdf", "bytes": 812345, "noCall": false,
+              "usdLow": 1.9, "usdHigh": 2.4, "inputTokens": 180000, "outputTokens": 9000, "calls": 7 }]
+```
+
+The entries are the same per-file figures the batch total is summed from, so their `usdLow` / `usdHigh` add up to `estimate.usdLow` / `usdHigh` (to the millionth of a dollar both are rounded to). A file that will finish without an AI call (`files.noCall`) has `noCall: true`, `$0` and `calls: 0`. `usdLow`/`usdHigh` are `null` when the model has no published price or is free, exactly as the totals are.
 
 **Errors**
 
@@ -1617,7 +1652,7 @@ Reads are allowed on read-only Shared Brain mirror domains, matching `/page` —
 
 | Parameter | Description |
 |-----------|-------------|
-| `include` | Comma-separated. Two values are recognised: `memory` (v3.50.0), which since v3.64.0 also carries the projects' **foundations** in the same inventory, and `stats` (v4.4.0, below). Anything else is ignored. |
+| `include` | Comma-separated. Three values are recognised: `memory` (v3.50.0), which since v3.64.0 also carries the projects' **foundations** in the same inventory, `stats` (v4.4.0, below) and `activity` ("Your brain", below). Anything else is ignored. |
 
 **`include=stats` (v4.4.0).** The Domain page's Pro **Pages** table asks for it. Each entry gains four
 fields: `bytes` (the file's size), `changedAt` (its modification time, ISO 8601), `linksIn` (how many
@@ -1626,6 +1661,24 @@ pages it links to). They come from the reader's own cached link index (`wikiPage
 `src/brain/wiki-read.js`), so `linksIn` equals the number of backlinks `GET /:domain/page` reports
 for the same page minus itself. Opt-in because it reads every page once; without it the entry keeps
 exactly its four shipped fields.
+
+*"Your brain" (2026-12-02)* adds two more, from the same cached index: `sourcesIn` (how many of the
+pages that link to it are **summaries** — one summary per source, so the Pages row's *"from N
+sources"*) and, on a summary only, `source` — its declared original file, the `source:` frontmatter
+as display text (control characters become spaces, at most 200 characters; absent when none is
+declared). It is LLM-authored and hand-editable, so it is never a link and never fetched; the
+reader's RAW bar resolves the file itself (`GET /:domain/source`). The domain page now asks for
+`include=memory,stats,activity` in its ONE list read, in both modes — the Pages rows and picture use
+these figures in Simple too, and Pro's table no longer makes a second full read.
+
+**`include=activity` ("Your brain", 2026-12-02).** The Pages picture's *Sources added · 12 weeks*.
+The response gains `activity: { since, days, ingestDays: [{ date, n }] }`: the number of
+`## [YYYY-MM-DD] ingest | …` headings in the domain's `wiki/log.md` per local calendar day over the
+last `days` (84) days, oldest first; a day with none is absent; `since` is the first day counted.
+One ingest writes exactly one such heading (`src/brain/ingest.js`), so it counts sources added;
+compile, repair and Shared Brain pull entries are not counted. No `log.md` → an empty list. Read-only,
+cached on the log's own mtime + size (`ingestActivity` in `src/brain/wiki-read.js`); pinned by
+`scripts/test-your-brain-domain.js` §8.
 
 **Success response** `200 OK`
 
