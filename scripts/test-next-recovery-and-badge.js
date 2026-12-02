@@ -342,8 +342,8 @@ ok(!/["'<>]/.test(String(syncBadgeMarkup(9)).replace(/<span class="rail-badge">|
 
 // 2026-12-02 (B-25): the rail word is Backup; the tooltip leads with it.
 eq(syncBadgeTitle(0), 'Backup', 'zero keeps the plain "Backup" tooltip');
-eq(syncBadgeTitle(1), 'Backup — 1 local change not yet pushed to GitHub', 'one change is singular');
-eq(syncBadgeTitle(2), 'Backup — 2 local changes not yet pushed to GitHub', 'two changes are plural');
+eq(syncBadgeTitle(1), 'Backup — 1 file not backed up yet', 'one change is singular');
+eq(syncBadgeTitle(2), 'Backup — 2 files not backed up yet', 'two changes are plural');
 ok(!/["]/.test(syncBadgeTitle(2)),
   'the title never emits a double quote (it is interpolated into a title="…" attribute)');
 

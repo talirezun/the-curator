@@ -547,6 +547,8 @@ const ICON_BODY = {
   // v3.76.0 — the rail's Sidebar toggle, shown only in narrow-window drawer
   // mode. Lucide panel-left: a window with its left column drawn in.
   sidebar: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.8"/><path d="M9.5 4.5v15"/>',
+  // Fix round A (gate #1): the phone top bar's menu button. Lucide menu.
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
 };
 
 // DEFECT 1 FIX, the class-level half: `icon()` used to fall back to
@@ -2188,9 +2190,11 @@ function renderThemeToggleIcon() {
   const btn = document.getElementById('rail-theme-toggle');
   if (!btn) return;
   btn.innerHTML = icon(state.theme === 'dark' ? 'sun' : 'moon', 15);
-  btn.title = state.theme === 'dark'
-    ? 'Switch to light theme (temporary control — Settings owns this later)'
-    : 'Switch to dark theme (temporary control — Settings owns this later)';
+  // Fix round A (gate, "the sun icon above Backup has no label"): the button
+  // is named for what it does, for a pointer (title) and a screen reader.
+  const label = state.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
 }
 
 // ── Rail ───────────────────────────────────────────────────────────────
@@ -2311,6 +2315,13 @@ function renderRail() {
   // the accessible name ("Home"); an alt of "The Curator" inside a button
   // labelled "Home" would be announced as both.
   rail.innerHTML =
+    // Fix round A (gate #1, picture p1): below PHONE_MEDIA the rail is a top
+    // bar — this menu button, the place's kicker, and the sidebar toggle; the
+    // rest of the rail opens as a panel from the button. Above it both are
+    // display:none (shell.css, THE PHONE TOP BAR).
+    '<button type="button" class="rail-menu-toggle" id="rail-menu-toggle" aria-expanded="false" aria-controls="rail" ' +
+      'title="Menu" aria-label="Show the menu">' + icon('menu', 18) + '</button>' +
+    '<span class="rail-place" id="rail-place" aria-hidden="true"></span>' +
     '<button class="rail-home" id="rail-home" data-view="' + HOME_VIEW + '" ' +
       'title="Home — what needs you, across your three brains" aria-label="The Curator — Home">' +
       '<img class="rail-mark" src="' + markSrc + '" alt="" aria-hidden="true" width="26" height="26">' +
@@ -2327,7 +2338,7 @@ function renderRail() {
     '</button>' +
     navBtns +
     '<div class="rail-spacer"></div>' +
-    '<button class="rail-theme-toggle" id="rail-theme-toggle" title="Toggle theme"></button>' +
+    '<button type="button" class="rail-theme-toggle" id="rail-theme-toggle" title="Switch theme" aria-label="Switch theme"></button>' +
     '<button class="rail-btn rail-btn-sm" data-view="sync" title="' + syncBadgeTitle(_syncPendingCount) + '" aria-label="' + syncMeta.title + '">' +
       icon(syncMeta.icon, 18) +
       '<span class="rail-cap" aria-hidden="true">' + escapeHtml(syncMeta.caption) + '</span>' +
@@ -2356,8 +2367,13 @@ function renderRail() {
   // that clicking the logo highlights Domains in the rail, which is
   // correct: it IS Domains, not a separate place.
   rail.querySelectorAll('[data-view]').forEach((btn) => {
-    btn.addEventListener('click', () => navigate(btn.dataset.view));
+    btn.addEventListener('click', () => { setRailMenuOpen(false); navigate(btn.dataset.view); });
   });
+  const menuBtn = document.getElementById('rail-menu-toggle');
+  if (menuBtn) {
+    menuBtn.addEventListener('click', () => setRailMenuOpen(!railMenuOpen(), { focus: true }));
+    paintMenuNeeds();
+  }
   document.getElementById('rail-theme-toggle').addEventListener('click', toggleTheme);
   // The rail was just rebuilt, so the drawer's toggle is a new node: hand it
   // over. Guarded — a test harness's recording DOM has no #sidebar to wire.
@@ -2399,14 +2415,76 @@ export function setHomeNeedsCount(n) {
     const html = homeNeedsMarkup(next);
     if (html) btn.insertAdjacentHTML('beforeend', html);
     btn.setAttribute('aria-label', VIEW_META.home.title + homeNeedsAria(next));
+    paintMenuNeeds();
   } catch { /* no rail yet — the next renderRail() draws it */ }
 }
 export function homeNeedsCount() { return _homeNeeds; }
+// On a phone the Home item lives inside the menu, so the menu button carries
+// the same count (fix round A): its name says it, a small ◆ shows it.
+function paintMenuNeeds() {
+  const m = typeof document !== 'undefined' && document.getElementById ? document.getElementById('rail-menu-toggle') : null;
+  if (!m) return;
+  const n = _homeNeeds;
+  if (Number.isInteger(n) && n > 0) m.setAttribute('data-needs', String(n)); else m.removeAttribute('data-needs');
+  const open = m.getAttribute('aria-expanded') === 'true';
+  m.setAttribute('aria-label', (open ? 'Hide the menu' : 'Show the menu') + homeNeedsAria(n));
+}
 
 function renderRailActive() {
   document.querySelectorAll('.rail-btn[data-view]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === state.view);
   });
+  // The phone top bar's kicker names the place you are in (picture p1).
+  const place = document.getElementById('rail-place');
+  if (place) place.innerHTML = railPlaceHtml(state.view);
+}
+
+// ── THE PHONE TOP BAR (fix round A, gate #1) ───────────────────────────
+// Below PHONE_MEDIA the rail is a 48 px top bar (shell.css). Its menu button
+// opens the rest of the rail as a panel over the page; a choice, Escape, a
+// press outside it or widening the window closes it.
+export const PHONE_MEDIA = '(max-width: 599px)';
+export function railPlaceHtml(view) {
+  const meta = VIEW_META[view];
+  if (!meta) return '';
+  const glyph = meta.brain || meta.kit ? kitIcon(meta.icon, { size: 15 }) : icon(meta.icon, 15);
+  return '<span class="rail-place-tile"' + (meta.brain ? ' data-brain="' + meta.brain + '"' : '') + '>' + glyph + '</span>' +
+    '<span class="rail-place-name">' + escapeHtml(meta.label) + '</span>';
+}
+function railMenuOpen() {
+  return typeof document !== 'undefined' && !!document.body && document.body.classList.contains('rail-open');
+}
+function setRailMenuOpen(open, opts) {
+  if (typeof document === 'undefined' || !document.body) return;
+  let phone = false;
+  try { phone = !!(window.matchMedia && window.matchMedia(PHONE_MEDIA).matches); } catch { phone = false; }
+  const next = !!open && phone;
+  document.body.classList.toggle('rail-open', next);
+  const btn = document.getElementById('rail-menu-toggle');
+  if (btn) {
+    btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+    paintMenuNeeds();
+  }
+  if (opts && opts.focus && btn) {
+    if (next) {
+      const first = document.querySelector('#rail .rail-btn[data-view]');
+      if (first) first.focus();
+    } else btn.focus();
+  }
+}
+if (typeof document !== 'undefined' && typeof window !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && railMenuOpen()) { e.stopPropagation(); setRailMenuOpen(false, { focus: true }); }
+  }, true);
+  document.addEventListener('pointerdown', (e) => {
+    if (!railMenuOpen()) return;
+    const rail = document.getElementById('rail');
+    if (rail && e.target && !rail.contains(e.target)) setRailMenuOpen(false);
+  }, true);
+  try {
+    const mq = window.matchMedia && window.matchMedia(PHONE_MEDIA);
+    if (mq && mq.addEventListener) mq.addEventListener('change', () => { if (!mq.matches) setRailMenuOpen(false); });
+  } catch { /* no matchMedia — the bar is a narrow-window affordance only */ }
 }
 
 // ── Rail sync badge ─────────────────────────────────────────────────────
@@ -2539,7 +2617,9 @@ function syncBadgeMarkup(count) {
 function syncBadgeTitle(count, behind, remoteCode) {
   const parts = [];
   if (count > 0) {
-    parts.push(count + ' local change' + (count === 1 ? '' : 's') + ' not yet pushed to GitHub');
+    // Fix round A (gate: "52" on Backup read as errors): the badge counts
+    // files not backed up yet, and its name says so.
+    parts.push(count + ' file' + (count === 1 ? '' : 's') + ' not backed up yet');
   }
   if (typeof behind === 'number' && behind > 0) {
     parts.push(behind + ' file' + (behind === 1 ? '' : 's') + ' waiting to pull from GitHub');
@@ -2601,6 +2681,8 @@ function applySyncBadge() {
   btn.classList.toggle('is-syncing', !!run);
   btn.title = run ? syncRunTitle(run.kind) : syncBadgeTitle(_syncPendingCount, _syncBehindCount, _syncRemoteErrorCode)
     + (_syncBadgeChecking ? ' \u2014 checking\u2026' : '');
+  // The button's accessible name carries what the badge counts (fix round A).
+  btn.setAttribute('aria-label', btn.title);
   const label = syncBadgeLabel(_syncPendingCount, _syncBehindCount);
   if (label) {
     if (existing) {

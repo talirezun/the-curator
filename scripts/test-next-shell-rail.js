@@ -262,6 +262,10 @@ function buildSandbox({ dividerAfter } = {}) {
     const homeNeedsMarkup = __env.homeNeedsMarkup || (() => '');
     const homeNeedsAria = __env.homeNeedsAria || (() => '');
     let _homeNeeds = null;
+    // Fix round A: the phone menu's state (the click handler closes it first).
+    const setRailMenuOpen = __env.setRailMenuOpen || (() => {});
+    const railMenuOpen = __env.railMenuOpen || (() => false);
+    const paintMenuNeeds = __env.paintMenuNeeds || (() => {});
     let _syncPendingCount = __env.syncPending;
     ${extractConst(appJs, 'NAV_VIEWS')}
     ${extractConst(appJs, 'HOSTED_VIEWS')}
@@ -1033,6 +1037,28 @@ section('§9b  THE DOMAIN-FOLD REQUEST (v3.64.0) — the third member of the fam
 ok(/--app-rail-w:\s*\d+px;/.test(shellCss), 'shell.css defines --app-rail-w');
 ok(!/grid-template-columns:\s*60px/.test(shellCss),
   '#app-shell no longer hardcodes the old 60px rail column');
+
+// ── THE PHONE TOP BAR (fix round A, gate #1, picture p1) ──────────────────
+// Below 600 px the rail is a top bar: the band in shell.css must be the one
+// app.js's PHONE_MEDIA names, it must hide the rail's items and show the menu
+// button and the place, and renderRail() must draw both.
+{
+  const media = (/export const PHONE_MEDIA = '\(max-width: (\d+)px\)';/.exec(appJs) || [])[1];
+  ok(!!media, 'app.js exports PHONE_MEDIA');
+  const at = shellCss.indexOf('@media (max-width: ' + media + 'px)');
+  ok(at > 0, 'shell.css has the phone band PHONE_MEDIA names (' + media + ' px)');
+  const band = at > 0 ? shellCss.slice(at, at + 6000) : '';
+  ok(/--app-rail-w:\s*0px/.test(band), 'the phone band gives the rail no column (--app-rail-w: 0px)');
+  ok(/\.rail > \* \{ display: none; \}/.test(band) && /\.rail \.rail-menu-toggle,[\s\S]{0,60}\.rail \.rail-sidebar-toggle \{\s*display: inline-flex/.test(band),
+    'the bar hides the rail items and shows the menu button and the sidebar toggle');
+  ok(/body\.rail-open \.rail > \* \{ display: flex; \}/.test(band), 'the open menu shows every rail item');
+  ok(/\.rail \.rail-menu-toggle,\s*\.rail \.rail-place \{ display: none; \}/.test(shellCss.slice(0, at)),
+    'above the band the menu button and the place do not exist for anyone');
+  const menu = render().tags.find((t) => t.attrs.id === 'rail-menu-toggle');
+  ok(!!menu && menu.attrs['aria-controls'] === 'rail' && menu.attrs['aria-expanded'] === 'false' && /menu/.test(menu.attrs['aria-label'] || ''),
+    'renderRail draws the menu button, closed, named, controlling the rail');
+  ok(render().tags.some((t) => t.attrs.id === 'rail-place'), 'renderRail draws the place slot');
+}
 
 console.log(`\n────────────────────────────────────────────────────────────`);
 console.log(`Passed: ${passed}   Failed: ${failed}`);

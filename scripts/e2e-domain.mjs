@@ -496,7 +496,37 @@ try {
     for (const t of ['add', 'pages', 'health']) {
       await tab(t);
       step(mode + ' 375 px ' + t + ': no sideways scroll', await noSideways());
+      // Fix round A (gate #1): every priced button is whole on screen — its
+      // price is never clipped by the window or by its own box.
+      const priced = await page.evaluate(() => [...document.querySelectorAll('#view-root button')]
+        .filter((b) => b.offsetParent && /\$\s?\d/.test(b.textContent))
+        .map((b) => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim().slice(0, 40), l: r.left, r: r.right, clip: b.scrollWidth > b.clientWidth + 1 }; }));
+      step(mode + ' 375 px ' + t + ': every priced button fits, its price whole', priced.every((b) => b.l >= 0 && b.r <= 375.5 && !b.clip), JSON.stringify(priced));
+      const tabsWhole = await page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="dmt"] [data-kit-tab]')].every((b) => b.scrollWidth <= b.clientWidth + 1));
+      step(mode + ' 375 px ' + t + ': no tab name is cut inside its tab', tabsWhole);
     }
+    // Fix round A (gate #1, picture p1): no rail below 600 px — a top bar with
+    // the menu button and the place; the page takes the whole width.
+    const bar = await page.evaluate(() => {
+      const r = document.getElementById('rail').getBoundingClientRect();
+      const m = document.querySelector('main.main').getBoundingClientRect();
+      const menu = document.getElementById('rail-menu-toggle');
+      const place = document.getElementById('rail-place');
+      return { rw: r.width, rh: r.height, ml: m.left, mt: m.top, menu: !!menu && menu.offsetParent !== null,
+        place: place ? place.textContent.trim() : '', nav: [...document.querySelectorAll('#rail .rail-btn[data-view]')].filter((b) => b.offsetParent).length };
+    });
+    step(mode + ' 375 px: the rail is a top bar (menu button, the place), the page starts at the left edge',
+      bar.rh <= 56 && bar.rw >= 374 && bar.ml === 0 && bar.mt >= 40 && bar.menu && bar.place === 'Your brain' && bar.nav === 0, JSON.stringify(bar));
+    await click('#rail-menu-toggle'); await delay(350);
+    const menuOpen = await page.evaluate(() => ({ exp: document.getElementById('rail-menu-toggle').getAttribute('aria-expanded'),
+      nav: [...document.querySelectorAll('#rail .rail-btn[data-view]')].filter((b) => b.offsetParent).map((b) => b.dataset.view),
+      focus: document.activeElement && document.activeElement.getAttribute('data-view') }));
+    step(mode + ' 375 px: the menu button opens every place, focus on the first',
+      menuOpen.exp === 'true' && ['home', 'domains', 'shared', 'memory', 'sync', 'settings'].every((v) => menuOpen.nav.includes(v)) && menuOpen.focus === 'home', JSON.stringify(menuOpen));
+    await key('Escape', 'Escape', 27); await delay(300);
+    step(mode + ' 375 px: Escape closes the menu and focus returns to its button', await page.evaluate(() =>
+      document.getElementById('rail-menu-toggle').getAttribute('aria-expanded') === 'false' && document.activeElement && document.activeElement.id === 'rail-menu-toggle'
+      && [...document.querySelectorAll('#rail .rail-btn[data-view]')].every((b) => !b.offsetParent)));
     step(mode + ' 375 px: the tab strip scrolls rather than wraps or clips', await page.evaluate(() => {
       const s = document.querySelector('[data-kit-tabs="dmt"]');
       return s && (s.scrollWidth <= s.clientWidth + 1 || getComputedStyle(s).overflowX !== 'visible');
