@@ -228,6 +228,17 @@ section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; 
   ok(primaryCount(sDr) === 1 && /Copy the instructions/.test(text(sDr)) && /Copy a message for your agent harness/.test(text(sDr)), 'the to-do: Copy the instructions (the drawer’s one primary) and Copy a message for your agent harness');
   ok(/data-viz="steps"/.test(sDr) && /Replace the old Curator part/.test(text(sDr)) && /keep your own lines/.test(text(sDr)) && /Save the change to the project/.test(text(sDr)), 'the to-do rail: Copy → Replace the old Curator part (keep your own lines) → Save the change to the project');
   ok(!/Copy the block|commit and push/i.test(text(sDr)), 'one name ("Copy the instructions"), no developer words in the steps');
+  // The HARNESS drawer's instructions line carries the same fold (M15 survivor pin).
+  {
+    const d = JSON.parse(readFileSync(path.join(FX, 'ready.json'), 'utf8'));
+    const t = d.tools.find((x) => SS.agentKind(x, d) === 'ready');
+    const f = (t.block.files || []).find((x) => x.name === M.effectiveFile(t));
+    f.edited = true; f.diff = { added: [{ text: 'MY OWN WORDS', after: 'save' }], missing: [], changed: [], addedRuns: 1 };
+    const sH = P.harnessDrawerBody(M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro: false }));
+    const pH = P.harnessDrawerBody(M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro: true }));
+    ok(/Your edits/.test(text(sH)) && /MY OWN WORDS/.test(sH), 'the harness drawer: an edited block shows "Your edits" with the owner’s words');
+    ok(!/<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b|<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-/.test(sH) && /<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-|<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b/.test(pH), '…folded in Simple, open in Pro');
+  }
   const msg = M.updateInstructionsMessage('AGENTS.md', 'INSTRUCTIONS-TEXT');
   ok(/AGENTS\.md/.test(msg) && /Replace only that part/.test(msg) && /Keep every other line/.test(msg) && /commit/.test(msg) && /push/.test(msg) && /INSTRUCTIONS-TEXT\n$/.test(msg), 'the message asks to replace the old Curator part, keep the owner’s lines, then commit and push; it carries the instructions');
   const lead = readFileSync(path.join(ROOT, 'src/brain/setup-check.js'), 'utf8').match(/const BLOCK_LEAD = "([^"]+)"/);
