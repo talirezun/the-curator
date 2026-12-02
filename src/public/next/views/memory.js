@@ -406,7 +406,7 @@ import {
   connectChecklist, documentsMeta, briefMeta, kitBudgetFigure, historyRows, filterHistory, connectionsSummary, connectionNotice,
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
   relayModel, harnessListRows, needsItems, noteSections,
-  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, plainSteps,
+  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, plainSteps,
 } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -11482,6 +11482,16 @@ function bindSetup(root, token) {
       // makes the change; the app writes nothing (D6).
       if (act === 'copy-message') {
         await setupCopy(el.dataset.message || '', 'Message copied', 'Paste it into your agent harness in this project’s folder. It makes the change and saves it.');
+        return;
+      }
+      // Fix round B (gate #4): the wrong-place fix, composed from the SAME
+      // instructions Copy the instructions copies (P7-14).
+      if (act === 'copy-fix-message') {
+        const su = state.setup;
+        const domainNeeded = !!(su && su.domain === state.activeDomain && su.project === state.activeProject && su.data && su.data.domainNeeded === true);
+        const text = wrongPlaceMessage({ id: el.dataset.tool || '', label: el.dataset.label || '', scope: el.dataset.scope || '', file: el.dataset.file || '',
+          current: el.dataset.current === '1', instructions: composeAgentInstructionsFull({ domain: state.activeDomain, project: state.activeProject, domainNeeded }) });
+        await setupCopy(text, 'Fix message copied', 'Paste it into ' + (el.dataset.label || 'the agent harness') + ' in this project’s folder.');
         return;
       }
       if (act === 'copy-first-task') {

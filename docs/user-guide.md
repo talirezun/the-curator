@@ -1727,6 +1727,20 @@ The reason words are a **closed list**. They say the effect; the cause is the de
 | **Folder not set** | This project's folder is not set on this computer and a harness is waiting on it |
 | **Not connected here** | Not installed or not set up on this computer; a quiet **Connect…** is offered, never amber |
 
+A row's title is never a file path: a folder is named by its last name (the full path is in the
+drawer, and in Pro's detail line). When the problem is a file in the project's folder — the
+folder isn't marked as this project yet (no `.curator-project`), it names another project, or
+that file isn't committed or pushed — the fix is **Copy a message for your agent harness**: a
+message asking your agent harness to make that one change and to commit and push it. You paste
+it into the agent harness; The Curator never writes to the folder and never asks you to run a
+command.
+
+When an agent harness **on this computer** saved under another name (**Saves to the wrong
+place**, *"under “main”"*), the fix is **Copy the fix message**: a message to that harness telling
+it to save under its own name from now on, to update the old Curator part of its instruction file
+when it is old (your own lines stay), and to save once now. It carries the same instructions
+**Copy the instructions** copies.
+
 A save **another computer** made under another name is that computer's matter: a plain notice,
 never a needs-you row here.
 
@@ -1740,7 +1754,8 @@ the note will be. Anything that already needs you — a folder without its `.cur
 instruction file that names another project, another copy of the project on this computer — is
 listed **under the rail** in **Before your next session**, and counted on the header (**◆ N need a
 step**), on the tab and on the project's sidebar row; the rail's pending step keeps the page's one
-primary button, so the rows' fixes are secondary. The sidebar, the header and the tab always show
+primary button, so the rows' fixes are secondary. A press appears once: a row whose fix would be
+the rail's own button (**Copy the instructions**) opens its agent harness's steps instead. The sidebar, the header and the tab always show
 the same count.
 
 <a id="the-tabs"></a>

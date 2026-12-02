@@ -487,6 +487,12 @@ section('§12 fix round B — gate #2: a needs-you row is said in user words, it
   const msg = SC.markerFixMessage('marker-missing', { line: 'd/p', gitRepo: true });
   ok(/create a file named \.curator-project/.test(msg) && /commit/.test(msg) && /push/.test(msg) && /Change nothing else/.test(msg), 'the message asks the harness to create the file, commit and push — and nothing else', msg);
   ok(!/commit|push/.test(SC.markerFixMessage('marker-missing', { line: 'd/p', gitRepo: false }).replace(/Change nothing else\./, '')), 'outside a git repository the message only creates the file');
+  ok(M.shortenPaths('CLAUDE.md is not in ~/code/exhibit-site.') === 'CLAUDE.md is not in exhibit-site.' && M.shortenPaths('/var/folders/r0/T/lecture-repo has no file') === 'lecture-repo has no file'
+    && M.shortenPaths('see https://x.org/a/b') === 'see https://x.org/a/b', 'shortenPaths: a folder by its last name; a URL untouched');
+  for (const [name, d] of payloads) for (const pro of [false, true]) {
+    const bad = M.needsItems(d, { pro, machineWord: 'Mac' }).filter((x) => M.hasPath(x.reason));
+    ok(!bad.length, name + (pro ? ' (Pro)' : '') + ': no needs-you title names a path', bad.map((x) => x.reason));
+  }
   ok(M.hasPath('/var/folders/x/y has no file') && M.hasPath('~/code/x is gone') && M.hasPath('repo/.curator-project says') && !M.hasPath('This folder is marked as another project (projects/ott).'), 'CONTROL: hasPath reads a path, not a domain/project line');
   // Page j: Copy the instructions once — the rail owns it; the row keeps its reason.
   const railAct = { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } };
@@ -509,6 +515,31 @@ section('§12 fix round B — gate #2: a needs-you row is said in user words, it
   const copies = dItems.filter((x) => x.fix && x.fix.attrs['data-setup-act'] === 'copy-block');
   ok(tids.length === 2 && copies.length === 1 && dItems.filter((x) => x.fix && x.fix.attrs['data-prj-act'] === 'harness-open').length >= 1,
     'two harnesses that both need the instructions: ONE Copy the instructions, the other row opens its steps', dItems.map((x) => x.fix.label));
+}
+
+section('§13 fix round B — gate #4: the wrong-place row offers Copy the fix message, never Copy the instructions');
+{
+  const here = payloads.find(([n]) => n === 'saved-here-other-name')[1];
+  for (const pro of [false, true]) {
+    const its = M.needsItems(here, { pro, machineWord: 'Mac' });
+    const wp = its.find((x) => /wrong place|another name|went under/i.test(x.reason + ' ' + (x.detail || '')) || (x.fix && x.fix.attrs['data-setup-act'] === 'copy-fix-message'));
+    ok(wp && wp.fix.label === 'Copy the fix message' && wp.fix.attrs['data-setup-act'] === 'copy-fix-message' && wp.fix.attrs['data-tool'], (pro ? 'Pro' : 'Simple') + ': this computer\'s save under another name → Copy the fix message', JSON.stringify(its.map((x) => [x.reason, x.fix.label])));
+    ok(!its.some((x) => x === wp ? false : x.tool === wp.tool && x.fix.label === 'Copy the instructions'), (pro ? 'Pro' : 'Simple') + ': …and that harness has no Copy the instructions row for it');
+    const t = (here.tools || []).find((x) => x.id === wp.fix.attrs['data-tool']);
+    const card = M.agentChecklist(t, here, { machineWord: 'Mac', simple: !pro });
+    const save = card.items.find((x) => x.key === 'save');
+    ok(!save.action || save.action.label === 'Copy the fix message', (pro ? 'Pro' : 'Simple') + ': the checklist\'s save line says the same fix', save.action && save.action.label);
+  }
+  const instr = 'This repository\'s working state lives in The Curator (project `projects/curator`).';
+  const msg = M.wrongPlaceMessage({ id: 'antigravity', label: 'Antigravity', scope: 'main', file: 'AGENTS.md', current: false, instructions: instr });
+  ok(/scope "antigravity"/.test(msg) && /under “main”/.test(msg) && /never "main"/.test(msg) && msg.endsWith(instr + '\n') && /Update The Curator instructions in AGENTS\.md/.test(msg) && /Save once now under "antigravity"/.test(msg),
+    'the message tells the harness its own name, to update old instructions, and to save once — composed from the same instructions', msg);
+  ok(!/Update The Curator instructions in/.test(M.wrongPlaceMessage({ id: 'antigravity', scope: 'main', file: 'AGENTS.md', current: true, instructions: instr })), 'with current instructions, no update step');
+  const els = payloads.find(([n]) => n === 'saved-elsewhere-other-name')[1];
+  const elsF = (els.toFix || []).find((f) => f.kind === 'wrong-scope');
+  ok(elsF && M.wrongPlaceAction(elsF, (els.tools || []).find((x) => x.id === elsF.tool)) === null, 'another computer\'s save under another name is that computer\'s matter: no fix message here');
+  const mv = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
+  ok(/act === 'copy-fix-message'/.test(mv) && /wrongPlaceMessage\(/.test(mv) && /composeAgentInstructionsFull\(/.test(mv.slice(mv.indexOf("act === 'copy-fix-message'"), mv.indexOf("act === 'copy-fix-message'") + 800)), 'the press is handled, and composes from the same instructions as Copy the instructions');
 }
 
 console.log('\n' + '─'.repeat(60));

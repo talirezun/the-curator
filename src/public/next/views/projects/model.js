@@ -294,6 +294,13 @@ export function toFixNotices(data, pro, o = {}) {
       title = noticeTitle(flat(f.simpleText))[0];
       rest = text0;
     }
+    // Still a path (the twin names one too): the folder by its last name in
+    // the title; Pro's line keeps the full sentence.
+    if (hasPath(title)) {
+      const full = title;
+      title = shortenPaths(title);
+      if (!simple && rest.indexOf(full) === -1) rest = [full, rest].filter(Boolean).join(' ');
+    }
     const detail = flat(simple && isStr(f.simpleDetail) ? f.simpleDetail : f.detail);
     const t = isStr(f.tool) ? tools.find((x) => x && x.id === f.tool) : null;
     // `fixes[]`, or v3.78.0's singular `fix` (setup-step.js fixListOf).
@@ -302,6 +309,9 @@ export function toFixNotices(data, pro, o = {}) {
     const fixes0 = fixListOf(f);
     const fixes = fixes0.filter((fx) => fx && fx.kind === 'copy-message').concat(fixes0.filter((fx) => !(fx && fx.kind === 'copy-message')));
     const actions = [];
+    // Fix round B (gate #4): this computer's wrong-place save → Copy the fix message.
+    const wp = wrongPlaceAction(f, t);
+    if (wp) actions.push(wp);
     // The fix buttons setup-step.js would draw for this line (its own words).
     for (const fx of fixes) {
       if (actions.length) break;
@@ -339,6 +349,14 @@ export const FIX_KINDS = Object.freeze(['copy-block', 'copy-marker', 'copy-comma
 /** A sentence that names a file path ("~/code/x", "/var/folders/…", "x/.curator-project"). */
 export function hasPath(s) {
   return /(^|[\s(“"'])(~?\/|[A-Za-z]:\\)[^\s]*[\/\\]|[^\s]+\/\.[a-z][\w.-]*/.test(String(s || ''));
+}
+/** Every path in a sentence said by its last name ("~/code/exhibit-site" → "exhibit-site"). */
+export function shortenPaths(s) {
+  return String(s || '').replace(/(^|[\s(“"'])((?:~?\/|[A-Za-z]:\\)[^\s,;:)”"']*|[^\s,;:)”"'(“]+\/\.[A-Za-z][\w.-]*)/g, (m, pre, p) => {
+    const parts = p.replace(/[.]+$/, '').split(/[\/\\]+/).filter(Boolean);
+    const dot = p.endsWith('.') ? '.' : '';
+    return pre + (parts.length ? parts[parts.length - 1] : p) + dot;
+  });
 }
 const SKILL_HREF = /^\/api\/setup\/skills\/[a-z0-9-]+\.zip$/;
 const SKILL_NAME = /^[a-z0-9-]+$/;
@@ -1002,7 +1020,41 @@ export const size = (b) => (Number.isFinite(b) && b >= 0 ? fmtSize(b) : '—');
 const LEFT = ['todo', 'fix', 'wait'];
 
 /** A to-fix item → its item's action spec (the notice's own first fix). */
+/**
+ * Fix round B (gate #4) — THE WRONG-PLACE FIX: THIS computer's save under
+ * another name is fixed by a composed message to that harness (save under
+ * your own name; update the instructions if they are old), never by "Copy
+ * the instructions" alone. The glue composes the text (wrongPlaceMessage)
+ * from the same instructions Copy the instructions copies (P7-14).
+ */
+export const COPY_FIX_MESSAGE = 'Copy the fix message';
+export function wrongPlaceAction(f, t) {
+  if (!f || f.kind !== 'wrong-scope' || !t || isElsewhereItem(f)) return null;
+  const file = isStr(f.file) ? f.file : (effectiveFile(t) || '');
+  return { label: COPY_FIX_MESSAGE, attrs: { 'data-setup-act': 'copy-fix-message', 'data-tool': t.id, 'data-label': labelOf(t),
+    'data-scope': isStr(f.scope) ? f.scope : '', 'data-file': file, 'data-current': f.blockCurrent === true ? '1' : '' } };
+}
+
+/** The message itself (pure): to the harness, in plain steps, then the current instructions. */
+export function wrongPlaceMessage(o = {}) {
+  const id = isStr(o.id) ? o.id : 'your-own-name';
+  const label = isStr(o.label) ? o.label : 'the agent harness';
+  const file = isStr(o.file) ? o.file : '';
+  const steps = [
+    'Your last save for this project went under ' + (isStr(o.scope) ? '“' + o.scope + '”' : 'another name') + ', not under your own name. From now on, call save_working_state with scope "' + id + '" and harness "' + id + '" — never another tool\'s name, and never "main".',
+  ];
+  if (file && !o.current) {
+    steps.push('Update The Curator instructions in ' + file + ': replace the old Curator part (the paragraphs that begin “' + BLOCK_LEAD_WORDS + '”) with the instructions below, keep every line outside it exactly as it is, keep the block at the very top, then commit ' + file + ' with the message “Update The Curator instructions” and push it.');
+  }
+  steps.push('Save once now under "' + id + '", so The Curator can see it worked.');
+  return 'Please fix where you save your Curator notes for this project (you are ' + label + ').\n\n'
+    + steps.map((s, i) => (i + 1) + '. ' + s).join('\n') + '\n'
+    + (isStr(o.instructions) ? '\nThe current instructions:\n\n' + String(o.instructions).trim() + '\n' : '');
+}
+
 function fixActionOf(f, t, data, simple) {
+  const wp = wrongPlaceAction(f, t);
+  if (wp) return wp;
   for (const fx of fixListOf(f)) {
     const spec = fixSpec(fx, t, data && data.repo, simple);
     if (spec) return spec;
