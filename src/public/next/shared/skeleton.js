@@ -34,7 +34,7 @@ export function skeletonBar(width, height) {
 }
 
 export function skeletonBlock(html, words) {
-  return '<div class="kit-sk-block" aria-busy="true"><span class="visually-hidden">' + escapeHtml(words || 'Loading…') + '</span>'
+  return '<div class="kit-sk-block" aria-busy="true"><span class="visually-hidden">' + escapeHtml(words || 'Reading…') + '</span>'
     + '<div aria-hidden="true">' + String(html || '') + '</div></div>';
 }
 

@@ -55,6 +55,7 @@ import { adapterFor, displayTemplate, listHarnesses, mcpEntryFor, MCP_SERVER_NAM
 import { normaliseHarness } from '../brain/harness-names.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { buildCuratorEntry } from './mcp.js';
+import { keepSetupReading, lastSetupReading } from '../brain/setup-readings.js';
 
 const router = express.Router();
 
@@ -424,9 +425,31 @@ router.get('/projects/:domain/:project', async (req, res) => {
   try {
     const ctx = await checkProject(req, res);
     if (!ctx) return;
-    res.json(await projectPayload(ctx.domain, ctx.project));
+    const payload = await projectPayload(ctx.domain, ctx.project);
+    res.json(payload);
+    // P7-12 / S3: keep this computer's last good reading (best effort, after
+    // the answer; a cache outside domains/, src/brain/setup-readings.js).
+    keepSetupReading(ctx.domain, ctx.project, payload).catch(() => {});
   } catch (err) {
     console.error('Setup project check error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+/**
+ * P7-12 / S3 — the project's LAST-KNOWN reading on this computer, at once,
+ * without running the check: `{ ok: true, keptAt, reading }`, or
+ * `{ ok: false, reason: 'no-reading' }` (a 200: no reading yet is not an error). A read; the page draws it marked
+ * "checking…" and the GET above replaces it.
+ */
+router.get('/projects/:domain/:project/last', async (req, res) => {
+  try {
+    const ctx = await checkProject(req, res);
+    if (!ctx) return;
+    const last = await lastSetupReading(ctx.domain, ctx.project);
+    if (!last) return res.json({ ok: false, reason: 'no-reading' });
+    res.json({ ok: true, keptAt: last.keptAt, reading: last.reading });
+  } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });

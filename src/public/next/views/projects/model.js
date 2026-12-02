@@ -1984,6 +1984,124 @@ export function skillsFolders(data) {
   return [...by.values()].map((r) => ({ id: r.id, folder: r.folder, meta: 'read by ' + r.readers.join(', '), kind: r.st.kind, word: r.st.word, tool: null }));
 }
 
+/** A checklist line's state → the marker kind its drawer line draws. */
+export function lineKind(it) {
+  if (!it) return 'unknown';
+  if (it.state === 'done') return 'ready';
+  if (it.state === 'fix' || it.next) return 'needs-you';
+  if (it.state === 'cant' || it.state === 'optional' || it.state === 'skip') return 'unknown';
+  return 'off';
+}
+
+/**
+ * ONE AGENT HARNESS'S DRAWER, AS A MODEL (P7-13, mockup e1): the four checks
+ * as STATUS (no line) when it resumes, or the to-do RAIL when a step is left
+ * (P7-15); then one group per thing with its route label and ONE action per
+ * line — built on the v4.9.0 checklist (agentChecklist), so the drawer, the
+ * steps table and the pick say the same words. The instruction line carries
+ * the check's word-level difference (`diff`) for page.js to fold.
+ *   o = { machineWord, pro }
+ */
+export function harnessDrawerModel(t, data, o = {}) {
+  const word = o.machineWord || 'computer';
+  const pro = !!o.pro;
+  const card = agentChecklist(t, data, { machineWord: word, simple: !pro });
+  const st = harnessState(t, data, { machineWord: word });
+  const sr = stepsRow(t, data, { machineWord: word });
+  const by = Object.fromEntries(card.items.map((it) => [it.key, it]));
+  const file = effectiveFile(t) || 'AGENTS.md';
+  const rec = ((t.block && t.block.files) || []).find((f) => f && f.name === file) || null;
+  const lineFor = (it, title, sub, extra = {}) => {
+    // The folder not set: the line's one action is to set it (the
+    // instructions cannot be checked until it is).
+    const a = (it.state === 'wait' || it.noFolder) ? { label: 'Set the folder…', attrs: { 'data-setup-act': 'choose-repo' } }
+      : it.action || (Array.isArray(it.actions) && it.actions[0]) || null;
+    const kind = lineKind(it);
+    return { kind, unseen: it.state === 'cant' && !it.noFolder, title, sub,
+      action: kind === 'ready' || !a ? undefined : { label: a.attrs && a.attrs['data-setup-act'] === 'copy-block' ? 'Copy the instructions' : a.label, attrs: a.attrs }, ...extra };
+  };
+  const target = t.mcpTarget && isStr(t.mcpTarget.display) ? t.mcpTarget.display : by.connect.where;
+  const fileState = rec ? (rec.current ? (rec.edited ? 'current + your edits' : 'current') : rec.present ? (rec.hasBlock ? 'old instructions' : 'no instructions') : 'missing') : 'not checked';
+  const groups = [
+    { label: 'Connection', route: 'this computer only', rows: [lineFor(by.connect, 'Its settings file', [target, by.connect.state === 'done' ? 'starts this copy of The Curator' : by.connect.reason].filter(Boolean).join(' · '))] },
+    { label: 'Skills', route: 'this computer only', rows: [lineFor(by.skills, 'Its skills folder', [by.skills.where, by.skills.state === 'done' ? 'up to date' : by.skills.reason].filter(Boolean).join(' · '))] },
+    { label: 'Instructions', route: 'the project’s git', rows: [lineFor(by.instructions, file + ' · ' + fileState,
+      by.instructions.state === 'done' && rec && rec.edited ? 'The Curator’s part is current; your edits are kept' : by.instructions.reason,
+      rec && rec.diff ? { diff: rec.current ? { ...rec.diff, missing: [] } : rec.diff, diffLabel: rec.current ? 'Your edits' : 'What changed', diffKey: 'prj-diff-' + t.id } : {})] },
+    { label: 'The proof', route: 'this computer', rows: [lineFor(by.save,
+      by.save.state === 'done' ? by.save.reason.replace(/\.$/, '') : by.save.state === 'fix' ? 'Saved to the wrong place' : 'No save from this ' + word + ' yet',
+      by.save.state === 'done' ? 'under its own name, “' + t.id + '”' : by.save.reason)] },
+  ];
+  const checks = [
+    { kind: sr.cells.connected.kind, label: 'Connected', unseen: sr.cells.connected.unseen },
+    { kind: sr.cells.curator.kind, label: 'Knows The Curator', unseen: sr.cells.curator.unseen },
+    { kind: sr.cells.project.kind, label: 'Knows this project', unseen: sr.cells.project.unseen },
+    { kind: sr.cells.saved.kind, label: 'Saved from here', unseen: sr.cells.saved.unseen },
+  ];
+  const rail = card.items.map((it) => ({ label: it.title, state: it.state === 'done' ? 'done' : (it.state === 'fix' || it.next) ? 'needs-you' : 'todo' }));
+  const others = otherComputersOf(t, data).map((c) => ({ name: c.name,
+    line: (c.own ? 'saved ' : 'its last save went under “' + c.scope + '”, ') + fmtAge(c.at) + (c.own ? ' — that proves it was connected and knew this project there.' : ' — connected there; it does not know this project’s name yet.') }));
+  return {
+    id: t.id, label: card.label, file, pro,
+    kind: st.kind, word: st.word,
+    // The drawer's ONE line beside its marker: where, and why (the card's reason).
+    line: 'this ' + word + (st.kind === 'ready' ? '' : ' · ' + (card.reason || '')),
+    reason: card.reason,
+    // Resumes → STATUS (no line), even with a line that can't be checked
+    // (the folder): a to-do rail only when a step is left (P7-15).
+    ready: st.kind === 'ready',
+    checks, rail, groups, others,
+    openIn: { tool: t.id, label: card.label },
+  };
+}
+
+/** The read bar's parts, in user words (gate #10): each part its sub-label. */
+export const READ_PARTS = Object.freeze({
+  framing: Object.freeze({ label: 'The Curator’s guide', sub: 'how to use The Curator', tone: 'neutral' }),
+  brief: Object.freeze({ label: 'Brief', sub: 'your standing instructions', tone: 'brain' }),
+  handoff: Object.freeze({ label: 'Latest note', sub: 'where the last session stopped', tone: 'brain-soft' }),
+  journal: Object.freeze({ label: 'Recent saves', sub: 'one line per save', tone: 'brain-dim' }),
+  index: Object.freeze({ label: 'Document list', sub: 'the names of your documents', tone: 'off' }),
+  read: Object.freeze({ label: 'Documents', sub: 'read first, within the reading budget', tone: 'off' }),
+});
+/** ≈ words from ≈ tokens (Simple says words: no token arithmetic, P7). */
+export const wordsOfTokens = (tokens) => Math.round((tokens * 0.75) / 10) * 10;
+
+/**
+ * WHAT THEY READ — THE BAR'S MODEL (P7-9). CHECKED AGAINST THE STORE: the
+ * reading budget caps ONLY the documents' text (src/brain/working-state.js
+ * `readingBudgetBytes` — "how much document TEXT an agent is handed at
+ * session start"; shared/bucket.js `budgetTokens` — "the reading-budget
+ * ceiling (read-first)"). The guide, the brief, the latest note and the
+ * recent saves are read whatever it is. So the bar is drawn on the START'S
+ * OWN scale and only the documents are said against the budget — never "17%
+ * of the reading budget" for a total the budget does not limit.
+ *   g = shared/bucket.js bucketModel(meter): { layers: [{key, label, tokens}], budget }
+ *   o = { pro, budgetTokens? }
+ */
+export function readBarModel(g, o = {}) {
+  if (!g || !Array.isArray(g.layers)) return null;
+  const layers = g.layers.filter((l) => l && Number.isFinite(l.tokens) && l.tokens > 0);
+  if (!layers.length) return null;
+  const pro = !!o.pro;
+  const total = layers.reduce((a, l) => a + l.tokens, 0);
+  const readT = layers.filter((l) => l.key === 'read').reduce((a, l) => a + l.tokens, 0);
+  const budget = Number.isFinite(o.budgetTokens) && o.budgetTokens > 0 ? o.budgetTokens : (Number.isFinite(g.budget) && g.budget > 0 ? g.budget : 0);
+  const pct = budget > 0 ? Math.round((readT / budget) * 100) : null;
+  return {
+    unit: pro ? 'tokens' : 'words',
+    total,
+    readTokens: readT,
+    budgetTokens: budget,
+    parts: layers.map((l) => {
+      const p = READ_PARTS[l.key] || { label: l.label || 'Other', sub: '', tone: 'neutral' };
+      return { label: p.label, sub: p.sub, value: pro ? l.tokens : wordsOfTokens(l.tokens), tone: p.tone };
+    }),
+    totalWords: pro ? fmtTokens(total) + ' tokens' : '≈' + fmtCount(wordsOfTokens(total)) + ' words',
+    subWords: readT > 0 && pct !== null ? 'documents use ' + (pct === 0 ? '<1' : pct) + '% of their reading budget' : 'no document read first',
+  };
+}
+
 /** The first sentence every Curator instruction block has carried (setup-check.js BLOCK_LEAD's start). */
 export const BLOCK_LEAD_WORDS = 'This repository\'s working state lives in The Curator';
 

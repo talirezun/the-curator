@@ -36,6 +36,7 @@ const M = await import('../src/public/next/views/projects/model.js');
 const P = await import('../src/public/next/views/projects/page.js');
 const S = await import('../src/public/next/views/setup-step.js');
 const C = await import('../src/brain/setup-check.js');
+const D = await import('../src/public/next/shared/drawer.js');
 
 let passed = 0; let failed = 0;
 function ok(cond, name, detail) {
@@ -102,26 +103,37 @@ function agentsModel(d, pro, view) {
   const o = { machineWord: 'Mac' };
   const rest = [];
   M.needsItems(d, { pro, machineWord: 'Mac', rest });
-  const m = { pro, machineWord: 'Mac', state: 'ok', rows: M.harnessListRows(d, o),
-    instructions: M.instructionsRow(d, o), view: pro && view === 'table' ? 'table' : 'rows',
+  const files = M.instructionFiles(d);
+  // Round 3 (P7-7): the steps table, the instruction file chips; Pro's
+  // Rows/Table switch and the per-computer matrix are retired (another
+  // computer is a column of the steps table in Pro, a row in Simple).
+  return { pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(d, { ...o, pro }),
+    files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
+    skills: pro ? M.skillsFolders(d) : [],
     travel: M.NOT_TRAVEL_NOTICE,
     notices: rest.map((n) => ({ ...n, tone: 'info' })), checkedWords: 'checked just now' };
-  if (pro) m.matrix = { rows: M.agentMatrix(d, o) };
-  return m;
 }
-/** The whole Agent harnesses tab as the page draws it: the needs-you band
- *  (page-level) + the tab (release 6.1). */
+/** Round 3 (P7-3): the needs-you items live ONCE, at the top of Next
+ *  session; the Agent harnesses tab shows them only as state. So the page a
+ *  person sees for a harness is the two together: Next session's "Before
+ *  your next session" and the Agent harnesses tab. */
 function agentsPage(d, pro, view, needsOverride) {
-  return P.renderProjectsPage({ pro, tab: 'agents', title: 'harbor-api', sentence: 's',
-    needs: needsOverride || M.needsItems(d, { pro, machineWord: 'Mac' }), panelHtml: P.agentsPanel(agentsModel(d, pro, view)) });
+  const needs = needsOverride || M.needsItems(d, { pro, machineWord: 'Mac' });
+  const home = P.nowPanel({ pro, hasSave: true, notices: [], needs, primary: M.primaryByState({ hasSave: true, needs: needs.length }),
+    note: { title: 'The latest note', by: 'Claude Code · this Mac' }, picks: M.harnessPicks(d, { machineWord: 'Mac', pro }), picksLabel: 'Picks it up on this Mac' });
+  return P.renderProjectsPage({ pro, tab: 'now', title: 'harbor-api', sentence: 's', needs: needs.length, panelHtml: home })
+    + P.renderProjectsPage({ pro, tab: 'agents', title: 'harbor-api', sentence: 's', needs: needs.length, panelHtml: P.agentsPanel(agentsModel(d, pro, view)) });
 }
 /** One harness's checklist as the DRAWER draws it (release 6.1: the v4.9.0
  *  card moved from the page into the harness drawer, both modes). */
-function cardHtml(card) {
-  return P.harnessDrawerBody({ card, word: 'Mac', openIn: { tool: card.tool || 'antigravity', label: card.label }, others: [] });
+function cardHtml(card, t, d, pro = false) {
+  // Round 3 (P7-13): the drawer is model.js harnessDrawerModel drawn by page.js; its
+  // head line carries the card's reason beside the marker.
+  const dm = M.harnessDrawerModel(t, d, { machineWord: 'Mac', pro });
+  return D.drawerMarkup(D.drawerContent({ title: dm.label, marker: { kind: dm.kind, word: dm.word }, line: dm.line, body: P.harnessDrawerBody(dm) }));
 }
 /** The instructions drawer's body (the v4.9.0 instructions card). */
-const instrHtml = (d) => P.instructionsCardHtml(M.instructionsCard(d, { machineWord: 'Mac' }));
+const instrHtml = (d) => P.instructionsDrawerBody({ files: M.instructionFiles(d), old: (M.instructionFiles(d).find((f) => f.kind === 'needs-you') || null), folder: d.repo ? { display: d.repo.display || d.repo.path } : null });
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§1 the TRUE reason for each cause — one function for the card, the row and Pro');
@@ -135,7 +147,7 @@ for (const [name, c] of Object.entries(CAUSES)) {
   const next = card.items.filter((i) => i.next).map((i) => i.key);
   ok(JSON.stringify(next) === JSON.stringify(c.next ? [c.next] : []), '…the ONE tinted line is ' + (c.next || 'none'), JSON.stringify(next));
   if (!card.ready) {
-    const html = cardHtml(card);
+    const html = cardHtml(card, d.tools[0], d);
     ok(words(html).includes(card.reason), '…the card (in the harness drawer) prints the reason beside its status (never "Needs you" alone)');
     const row = M.harnessListRows(d, { machineWord: 'Mac' })[0];
     ok(row.reason === card.reason && row.meta.startsWith(card.reason), '…and the harness ROW leads with the same sentence (one function)', JSON.stringify([row.reason, card.reason]));
@@ -172,15 +184,15 @@ for (const name of Object.keys(CAUSES)) {
   const simple = agentsPage(d, false);
   const pro = agentsPage(d, true);
   const proTable = agentsPage(d, true, 'table');
-  const dS = cardHtml(M.agentChecklist(d.tools[0], d, { machineWord: 'Mac', simple: true }));
-  const dP = cardHtml(M.agentChecklist(d.tools[0], d, { machineWord: 'Mac', simple: false }));
+  const dS = cardHtml(null, d.tools[0], d, false);
+  const dP = cardHtml(null, d.tools[0], d, true);
   const faults = pageParityFaults({ simpleTabs: { agents: simple, drawer: dS, instr: instrHtml(d) }, proTabs: { agents: pro, table: proTable, drawer: dP, instr: instrHtml(d) }, proOnly: [] });
   ok(faults.length === 0, name + ': every never-hide item Pro shows (page, table or drawer) is in Simple', faults);
   ok(words(simple).includes('What does not travel') && words(pro).includes('What does not travel'), '…"What does not travel" in both modes');
   // RETIRED BY NAME (release 6.1): '…the instructions card in both modes'
   // ("This project’s agent instructions" on the tab). The card is the
   // instructions DRAWER now; the tab carries its row in both modes:
-  ok(words(simple).includes('This project’s instructions') && words(pro).includes('This project’s instructions') && /data-kit-row="instructions"/.test(simple), '…the instructions row in both modes (its card is the drawer)');
+  ok(words(simple).includes('This project’s instructions') && words(pro).includes('This project’s instructions') && /data-kit-row-open="instructions"/.test(simple), "…the instructions line in both modes (its card is the drawer; round 3: file chips + Copy the instructions + ›)");
   if (CAUSES[name].copy) {
     ok(/Another copy of harbor-api is on this Mac\./.test(words(simple)) && /Another copy of harbor-api is on this Mac\./.test(words(pro))
       && /3 commits behind its remote, as of its last fetch/.test(words(simple)), '…the second-copy item in both modes, "behind" as of its last fetch');
@@ -190,8 +202,8 @@ for (const name of Object.keys(CAUSES)) {
   // The guard can fail: a Simple page that drops the reason is caught.
   const d = build('first save missing (saved on another computer)');
   const lost = M.needsItems(d, { pro: false, machineWord: 'Mac' }).map((n) => ({ ...n, reason: 'Needs you.', detail: '' }));
-  const sm = agentsModel(d, false); sm.rows = sm.rows.map((r) => ({ ...r, meta: 'Needs you.' }));
-  const simple = P.renderProjectsPage({ pro: false, tab: 'agents', title: 'h', sentence: 's', needs: lost, panelHtml: P.agentsPanel(sm) });
+  const sm = agentsModel(d, false); sm.table.rows = sm.table.rows.map((r) => ({ ...r, sub: 'Needs you.' }));
+  const simple = agentsPage(d, false, undefined, lost).replace(/<table[\s\S]*?<\/table>/, P.agentsPanel(sm));
   const faults = pageParityFaults({ simpleTabs: { agents: simple }, proTabs: { agents: agentsPage(d, true) }, proOnly: [] });
   ok(faults.some((f) => /Has not saved from this Mac yet/.test(f)), 'CONTROL: a Simple page without the reason is caught', faults);
 }
@@ -224,15 +236,19 @@ section('§4 a Ready agent folds (decision 10)');
 {
   const d = base();
   const card = M.agentChecklist(d.tools[0], d, { machineWord: 'Mac' });
-  const html = cardHtml(card);
+  const html = cardHtml(card, d.tools[0], d);
   const doc = parseHtml(html);
-  ok(card.ready && card.ticks.length === 4 && !/kit-cl-item"/.test(html) && /kit-cl-tick/.test(html), 'one line of four ticks, no items');
+  // RETIRED BY NAME (round 3, P7-13 / P7-15): 'one line of four ticks, no
+  // items', '…Copy the instructions and "Open this project in Antigravity",
+  // nothing else' and '…the ticks say what is done, in words' — the v4.9.0
+  // folded card is replaced by the one drawer pattern: four STATUS checks
+  // with no connecting line, then one group per thing. Re-pinned:
+  ok(card.ready && (html.match(/class="kit-drawer-check is-ready"/g) || []).length === 4 && !/data-viz="steps"/.test(html), 'a Ready harness: four status checks, all done, and NO steps rail (status, not a to-do)');
   // RETIRED BY NAME (release 6.1): '…Copy the instructions and the door to
   // its checklist, nothing else' — the card is IN the harness drawer, so it
   // has no door to itself; the drawer adds "Open this project in ‹harness›".
-  ok((html.match(/<button/g) || []).length === 2 && /data-setup-act="copy-block"/.test(html) && !/Open its checklist/.test(html) && /data-setup-act="open-in-agent"/.test(html),
-    '…Copy the instructions and "Open this project in Antigravity", nothing else (no door to the checklist it is already in)');
-  ok(/Knows this project · AGENTS\.md/.test(words(html)) && /Saved from this Mac/.test(words(html)) && doc, '…the ticks say what is done, in words');
+  ok(/data-setup-act="open-in-agent"/.test(html) && !/Open its checklist/.test(html) && !/data-setup-act="copy-block"/.test(html), '…"Open this project in Antigravity"; nothing to fix, so no fix button', (html.match(/<button[^>]*>/g) || []).join(' '));
+  ok(/Connected/.test(words(html)) && /Knows this project/.test(words(html)) && /Saved from here/.test(words(html)) && /AGENTS\.md · current/.test(words(html)) && doc, '…the checks and the lines say what is done, in words');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -302,11 +318,17 @@ section('§7 Pro — "Per harness" retired; ONE table over all computers; a comp
   // RETIRED BY NAME (release 6.1): 'This Mac / All computers' and 'the toggle
   // reads All computers / This Mac; no "Per harness"'. Pro's switch is
   // Rows / Table; the Table is ONE table over ALL computers.
-  const html = P.agentsPanel(agentsModel(d, true, 'table'));
-  ok(/data-kit-seg="rows"/.test(html) && /data-kit-seg="table"/.test(html) && !/data-kit-seg="all"|data-kit-seg="here"|All computers/.test(html) && !/Per harness/.test(words(html)), 'Pro\'s switch reads Rows / Table; no All computers / This Mac, no "Per harness"');
-  // (6.1 fix round, m4: the instructions row is drawn under the Table too — it is not a harness row.)
-  ok((html.match(/data-kit-row="(?!instructions")/g) || []).length === rows.length && /travel-air/.test(words(html)) && /this Mac/.test(words(html)), 'the Table lists this Mac AND travel-air, each row naming its computer');
-  ok(/Reason/.test(words(html)) && />Connection<span class="kit-th-sub">this computer only</.test(html) && />Instructions<span class="kit-th-sub">project’s git</.test(html), 'a Reason column; the route under each check\'s name');
+  // RETIRED BY NAME (round 3, P7-7): 'Pro\'s switch reads Rows / Table…',
+  // 'the Table lists this Mac AND travel-air, each row naming its computer'
+  // and 'a Reason column; the route under each check\'s name' — Pro\'s
+  // Rows/Table switch and its check table are replaced by the steps table,
+  // where another computer is a COLUMN in Pro and a ROW in Simple. Re-pinned:
+  const html = P.agentsPanel(agentsModel(d, true));
+  const simpleHtml = P.agentsPanel(agentsModel(d, false));
+  ok(!/data-kit-seg=/.test(html) && /data-part="steps-table"/.test(html), 'Pro: no Rows / Table switch — the steps table');
+  ok(/<th scope="col"[^>]*>travel-air<small>its last save there<\/small>/.test(html) && !/Other computers/.test(words(html)), 'Pro: travel-air is a COLUMN of the table, naming what it shows');
+  ok(/Other computers/.test(words(simpleHtml)) && /travel-air/.test(words(simpleHtml)) && !/<th scope="col"[^>]*>travel-air/.test(simpleHtml), 'Simple: travel-air is a ROW under the table');
+  ok(/Connected<small>its settings file<\/small>/.test(html) && /Knows this project<small>its instruction file<\/small>/.test(html), 'the columns say where each check lives (the legend)');
   const g = M.agentByComputer(d.tools[0], d, { machineWord: 'Mac' });
   ok(g.computers.join() === 'travel-air' && g.rows.find((r) => r.key === 'skills').others[0] === 'unknown' && g.rows.find((r) => r.key === 'instructions').travels === 'yes — git pull', 'Computers grid: per agent, this Mac beside travel-air, what travels');
 }
@@ -367,14 +389,15 @@ section('§F a fix appears ONCE (owner decision, 2026-11-30): in the needs-you b
     const d = build(name);
     if (!(d.toFix || []).length) continue;
     for (const pro of [false, true]) {
-      const page = agentsPage(d, pro);
+      // Round 3 (P7-3): once PER VIEW — Next session holds the fixes; the
+      // Agent harnesses tab carries only the instructions line's Copy (the
+      // named exception, below).
+      const page = agentsPage(d, pro).split('<div class="prj-page"').slice(0, 2).join('<div class="prj-page"');
       const items = M.needsItems(d, { pro, machineWord: 'Mac' });
       // The instructions row's "Copy the instructions" is the ONE named
       // exception (v4.9.0 decisions 1 and 5: the project's instructions are
       // always one press away, in both modes) — it is not counted as a repeat.
-      const instrRow = (/<div class="kit-row[^"]*"[^>]*data-kit-row="instructions"[\s\S]*?<\/div><\/div>/.exec(page) || [''])[0];
-      ok(!instrRow || /data-setup-act="copy-block"/.test(instrRow), 'CONTROL: the instructions row is found and carries Copy');
-      const pageLessInstr = page.replace(/data-kit-row="instructions"[\s\S]*?data-setup-act="copy-block"/, 'data-kit-row="instructions"');
+      const pageLessInstr = page;
       for (const it of items) {
         checked++;
         const n = presses(pageLessInstr).filter((p) => p === sigOf(it.fix)).length;
@@ -382,20 +405,25 @@ section('§F a fix appears ONCE (owner decision, 2026-11-30): in the needs-you b
       }
       const row = M.harnessListRows(d, { machineWord: 'Mac' })[0];
       if (items.some((it) => it.tool === d.tools[0].id)) ok(row.action === null, name + (pro ? ' (Pro)' : ' (Simple)') + ': the harness row carries no button (its fix is the band\'s)', JSON.stringify(row.action));
+      const tab = agentsPage(d, pro).split('<div class="prj-page"')[2] || '';
+      for (const it of items) {
+        if (it.fix && it.fix.attrs && it.fix.attrs['data-setup-act'] === 'copy-block') continue; // the instructions line's Copy: the named exception
+        ok(presses(tab).filter((p) => p === sigOf(it.fix)).length === 0, name + (pro ? ' (Pro)' : ' (Simple)') + ': the Agent harnesses tab repeats no needs-you fix (its rows open the drawer)');
+      }
     }
     // In the drawer, the to-fix line carries the fix; the drawer's footer none of it.
     const card = M.agentChecklist(d.tools[0], d, { machineWord: 'Mac', simple: true });
-    const html = cardHtml(card);
+    const html = cardHtml(card, d.tools[0], d);
     for (const n of M.toFixNotices(d, false, { machineWord: 'Mac' })) {
       if (!n.pointsTo) continue;
       const line = card.items.find((i) => i.key === n.pointsTo.line);
-      if (line.key === 'instructions') {
-        ok(line.actions.length === 2 && line.actions[0].attrs['data-setup-act'] === 'copy-block', name + ': in the drawer, its line carries the instructions pair (the one named exception)');
-      } else if (line.action) {
-        const sig = sigOf(line.action);
-        // The instructions line's pair (Copy + Show the file) is the named exception.
-        const pair = card.items.some((i) => i.key === 'instructions' && i.actions && i.actions.some((a) => sigOf(a) === sig)) ? 1 : 0;
-        ok(presses(html).filter((p) => p === sig).length === 1 + pair, name + ': in the drawer, the line\'s fix (' + line.action.label + ') is on its line, once (+ the instructions pair)', sig);
+      // Round 3 (P7-13): ONE action per line; Show the file is the footer's.
+      // RETIRED BY NAME: '…its line carries the instructions pair (the one
+      // named exception)' and '…is on its line, once (+ the instructions pair)'.
+      const spec = line.key === 'instructions' ? (line.state === 'wait' || line.noFolder ? null : line.actions[0]) : line.action;
+      if (spec) {
+        const sig = sigOf(spec);
+        ok(presses(html).filter((p) => p === sig).length === 1, name + ': in the drawer, the line\'s fix (' + spec.label + ') is on its line, once', sig);
       }
     }
   }
@@ -570,15 +598,18 @@ section('§M minors on synthetic data: two stale skills, the Then marks, Set it 
   // minor 8: Set it up for me in the reader's connect step, and in Pro's table.
   const box = (/<section class="mem-setup-todo[\s\S]*?<\/section>/.exec(h) || [''])[0];
   ok(/data-setup-act="connect-tool" data-tool="antigravity"/.test(box), 'minor 8: the reader\'s connect step offers Set it up for me', box.slice(0, 300));
-  const html = P.matrixTable({ rows: M.agentMatrix(t2, { machineWord: 'Mac' }) });
-  ok(/data-prj-act="connect-tool" data-tool="antigravity"/.test(html), 'minor 8: Pro\'s table offers Set it up for me where this computer is not connected');
-  ok(!/data-prj-act="connect-tool"/.test(P.matrixTable({ rows: M.agentMatrix(base(), { machineWord: 'Mac' }) })), 'CONTROL minor 8: not where it is connected');
+  // RETIRED BY NAME (round 3): 'minor 8: Pro\'s table offers Set it up for
+  // me…' — Pro\'s table is gone; the pick in Next session carries Connect…
+  const pk = M.harnessPicks(t2, { machineWord: 'Mac' })[0];
+  ok(pk.kind === 'off' && pk.word === 'Not connected here' && pk.action && pk.action.attrs['data-prj-act'] === 'connect-tool', 'minor 8 (round 3): a harness not connected here: its pick says "Not connected here" and offers Connect…', JSON.stringify(pk));
+  ok(!M.harnessPicks(base(), { machineWord: 'Mac' })[0].action, 'CONTROL minor 8: not where it is connected');
   // Release 6.1: Simple's row offers the same "Set it up for me…" (its one button).
   const r8 = M.harnessListRows(t2, { machineWord: 'Mac' })[0];
   ok(r8.kind === 'off' && r8.action && r8.action.label === 'Set it up for me…' && r8.action.attrs['data-prj-act'] === 'connect-tool', 'minor 8 (6.1): a harness not connected here offers "Set it up for me…" on its row — its ONE button', JSON.stringify(r8.action));
   ok(M.harnessListRows(base(), { machineWord: 'Mac' })[0].action === null, 'CONTROL: a connected harness\'s row carries no button');
-  // M6: the routes are under the column names, not in them.
-  ok(/>Connection<span class="kit-th-sub">this computer only<\/span>/.test(html) && !/Connection · this computer only<\/th>/.test(html), 'M6: the route sits under its column name');
+  // M6: the routes are under the column names, not in them (round 3: the steps table's own sub line).
+  const st = P.agentsPanel(agentsModel(t2, true));
+  ok(/>Connected<small>its settings file<\/small>/.test(st) && !/Connected · its settings file<\/th>/.test(st), 'M6: where a check lives sits under its column name');
 }
 
 section('§W findOtherCopies: a linked worktree is the same repository; the cap counts after the exclusions');
@@ -685,10 +716,12 @@ section('§RP "Resumes, proven by its save" (owner decision 2026-12-02): an own-
     // R7 (re-audit): the state word and the reason never say it twice, in the drawer either mode.
     for (const pro of [false, true]) {
       const c = M.agentChecklist(tool(d, 'claude-code'), d, { ...o, simple: !pro });
-      const body = P.harnessDrawerBody({ card: c, word: 'Mac', openIn: { tool: 'claude-code', label: 'Claude Code' }, others: [], facts: null })
+      // Round 3 (P7-13): the drawer is harnessDrawerModel's lines; the unchecked
+      // line says "not checked" in its title and what to do in its sub line.
+      const body = P.harnessDrawerBody(M.harnessDrawerModel(tool(d, 'claude-code'), d, { ...o, pro }))
         .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').replace(/ \./g, '.');
-      ok(/Can’t check here\. Set this project’s folder to check it\./.test(body) && !/Can’t check here\W+Can’t check here/i.test(body),
-        '(a) R7: the drawer (' + (pro ? 'Pro' : 'Simple') + ') says "Can’t check here. Set this project’s folder to check it." — never "Can’t check here" twice in a row', body.slice(0, 400));
+      ok(/[A-Z]+\.md · not checked/.test(body) && /Set this project’s folder to check it\./.test(body) && !/Can’t check here\W+Can’t check here/i.test(body) && !/AGENTS\.md · not checked: Can’t be seen from here/.test(body),
+        '(a) R7 (round 3): the drawer (' + (pro ? 'Pro' : 'Simple') + ') says "not checked" and "Set this project’s folder to check it." — never twice, never "can’t be seen" (that is another computer\'s)', body.slice(0, 400));
     }
     ok(card.kind === 'ready' && card.ticks === null && card.foldAction === null && ins.noFolder === true && Array.isArray(ins.actions) && ins.actions.some((x) => x.attrs && x.attrs['data-setup-act'] === 'file-open'),
       '(a) …and the Ready card does NOT fold: the unchecked line is drawn with its pair (Show the file → the folder prompt)', JSON.stringify([card.kind, card.ticks, ins.actions]));

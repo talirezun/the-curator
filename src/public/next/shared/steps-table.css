@@ -32,9 +32,8 @@
   color: var(--text);
   font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans);
   text-align: left;
-  cursor: pointer;
 }
-.kit-st-name { cursor: default; }
+.kit-st-open { cursor: pointer; }
 .kit-st-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 .kit-st-sub { display: block; margin-top: var(--space-2); font: var(--weight-regular) var(--text-xs)/1.4 var(--font-sans); color: var(--text-3); }
 .kit-st-cell { padding: var(--space-6); vertical-align: middle; min-height: 62px; }
@@ -91,4 +90,14 @@
     text-transform: uppercase;
     color: var(--text-3);
   }
+}
+/* The instructions line: tile · chips · one action · ›. */
+.kit-files-line { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 28px; align-items: center; gap: var(--space-6); padding: var(--space-6) var(--space-6) var(--space-6) var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); }
+.kit-files-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-control); background: var(--surface-active); color: var(--text-2); }
+.kit-files-open { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-faint); cursor: pointer; }
+.kit-files-open:hover { background: var(--surface-hover); color: var(--text-2); }
+@media (max-width: 700px) {
+  .kit-files-line { grid-template-columns: minmax(0, 1fr) 28px; }
+  .kit-files-ic { display: none; }
+  .kit-files-act { grid-column: 1; }
 }

@@ -155,6 +155,25 @@ export function drawerGroup(o) {
     }).join('') + '</section>';
 }
 
+/**
+ * A PART OF A DOCUMENT shown in a drawer (P7-1: the latest note, by its own
+ * parts): a route-label head ("NEXT STEPS · 3") over TRUSTED rendered
+ * markdown (shared/markdown.js, escape-first). No head when `label` is empty.
+ */
+export function drawerPart(o) {
+  const opts = o || {};
+  const label = str(opts.label);
+  const n = Number.isInteger(opts.count) && opts.count > 0 ? ' · ' + opts.count : '';
+  return '<section class="kit-drawer-grp" aria-label="' + escapeHtml(label || 'Text') + '">' +
+    (label ? '<h3 class="kit-drawer-grp-h">' + escapeHtml(label) + n + '</h3>' : '') +
+    '<div class="kit-drawer-part">' + (typeof opts.html === 'string' ? opts.html : '') + '</div></section>';
+}
+
+/** A drawer's short note (P7-13): quiet words, plus an optional TRUSTED link (a kit linkButton). */
+export function drawerNote(words, linkHtml) {
+  return '<p class="kit-drawer-note">' + escapeHtml(words) + (typeof linkHtml === 'string' && linkHtml ? ' ' + linkHtml : '') + '</p>';
+}
+
 /** A drawer's facts: [{ k, v }] as a definition list (text only, escaped). */
 export function drawerFacts(list) {
   const facts = (Array.isArray(list) ? list : []).filter((f) => f && str(String(f.k == null ? '' : f.k)));

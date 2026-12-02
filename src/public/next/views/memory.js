@@ -406,7 +406,7 @@ import {
   connectChecklist, documentsMeta, briefMeta, kitBudgetFigure, historyRows, filterHistory, connectionsSummary, connectionNotice,
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
   relayModel, harnessListRows, needsItems, noteSections,
-  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, primaryByState, needTitle, noteCardModel, monogram, skillsFolders,
+  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel,
 } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -4276,6 +4276,19 @@ function prjNowModel(read) {
     m.notices.push({ tone: 'info', title: nd.message || 'Nothing has been saved under this handoff on this machine yet.' });
   } else if (state.nowFailed && state.nowFailed.key === activeKey()) {
     m.notices.push({ tone: 'error', title: 'The newest note could not be read.', line: state.nowFailed.error });
+  } else if (newest && (newest.headline || newest.scope)) {
+    // P7-12 / S5: the note's own read is still out — the card is drawn at
+    // once from the project read's index entry (headline, harness, age);
+    // its one line and counts fill in when the note lands.
+    m.note = {
+      by: [who, computer, formatAge(eff.seconds)].filter(Boolean).join(' · '),
+      mono: who ? monogram(newest.harness, who) : '',
+      title: newest.headline || newest.scope,
+      line: '',
+      counts: [],
+      size: Number.isInteger(newest.bytes) ? fmtSize(newest.bytes) : '',
+      targetId: openIsNewest ? 'mem-ws-active' : 'prj-note-open',
+    };
   } else {
     m.noteWait = 'Reading the note…';
   }
@@ -4383,24 +4396,10 @@ function prjAgentsModel() {
   };
 }
 
-/** The read bar's parts, in user words (gate #10): each part its sub-label. */
-const READ_PARTS = Object.freeze({
-  framing: { label: 'The Curator’s guide', sub: 'how to use The Curator', tone: 'neutral' },
-  brief: { label: 'Brief', sub: 'your standing instructions', tone: 'brain' },
-  handoff: { label: 'Latest note', sub: 'where the last session stopped', tone: 'brain-soft' },
-  journal: { label: 'Recent saves', sub: 'one line per save', tone: 'brain-dim' },
-  index: { label: 'Document list', sub: 'the names of your documents', tone: 'off' },
-  read: { label: 'Documents', sub: 'read first, within the reading budget', tone: 'off' },
-});
-/** ≈ words from ≈ tokens (Simple says words, P7: no token arithmetic). */
-const wordsOf = (tokens) => Math.round((tokens * 0.75) / 10) * 10;
-
 /**
- * WHAT THEY READ — THE BAR'S MODEL (P7-9). Checked against the store: the
- * reading budget caps ONLY the documents' text (bucket.js `budgetTokens`,
- * working-state.js `readingBudgetBytes`), so the bar is drawn on the start's
- * own scale and the budget is said as what it caps — never "17% of the
- * reading budget" for a total it does not limit.
+ * WHAT THEY READ — the bar (P7-9): model.js readBarModel decides the words
+ * (checked: the reading budget caps only the documents read first); Pro adds
+ * the comparison against a window.
  */
 function prjReadBar() {
   const ss = sessionStartFor();
@@ -4408,24 +4407,9 @@ function prjReadBar() {
   const g = data && data.meter ? bucketModel(meterModel(data)) : null;
   if (!g) return null;
   const pro = isPro();
-  const layers = g.layers.filter((l) => l.tokens > 0);
-  if (!layers.length) return null;
-  const total = layers.reduce((a, l) => a + l.tokens, 0);
-  const readT = layers.filter((l) => l.key === 'read').reduce((a, l) => a + l.tokens, 0);
-  const budget = Number.isFinite(g.budget) && g.budget > 0 ? g.budget : (data.meter && Number.isFinite(data.meter.budgetTokens) ? data.meter.budgetTokens : 0);
-  const pct = budget > 0 ? Math.round((readT / budget) * 100) : null;
-  const unit = pro ? 'tokens' : 'words';
-  const val = (t) => (pro ? t : wordsOf(t));
-  const parts = layers.map((l) => {
-    const p = READ_PARTS[l.key] || { label: l.label, sub: '', tone: 'neutral' };
-    return { label: p.label, sub: p.sub, value: val(l.tokens), tone: p.tone };
-  });
-  const m = {
-    unit,
-    parts,
-    totalWords: pro ? tok(total) + ' tokens' : '≈' + fmtCount(wordsOf(total)) + ' words',
-    subWords: readT > 0 && pct !== null ? 'documents use ' + (pct === 0 ? '<1' : pct) + '% of their reading budget' : 'no document read first',
-  };
+  const m = readBarModel(g, { pro, budgetTokens: data.meter && Number.isFinite(data.meter.budgetTokens) ? data.meter.budgetTokens : undefined });
+  if (!m) return null;
+  const total = m.total;
   if (pro) {
     const chosen = Number.isInteger(state.prjWindow) ? state.prjWindow : contextWindowNow();
     const choices = [...new Set(CONTEXT_WINDOW_CHOICES.concat([contextWindowNow()]))].sort((a, b) => a - b);
@@ -4732,14 +4716,6 @@ function renderProjectsPage() {
 /** Which page drawer is open (repainted with the page), or null. */
 let prjDrawerOpen = null;
 
-/** A checklist line's state → a marker kind (the drawer's lines). */
-function prjLineKind(it) {
-  if (it.state === 'done') return 'ready';
-  if (it.state === 'fix' || it.next) return 'needs-you';
-  if (it.state === 'cant' || it.state === 'optional' || it.state === 'skip') return 'unknown';
-  return 'off';
-}
-
 /** One agent harness's drawer (P7-13, mockup e1). */
 function harnessDrawer(toolId) {
   const s = setupFor();
@@ -4748,42 +4724,8 @@ function harnessDrawer(toolId) {
   if (!t) return null;
   const word = thisMachine();
   const pro = isPro();
-  const card = agentChecklist(t, data, { machineWord: word, simple: !pro });
-  const st = harnessState(t, data, { machineWord: word });
-  const sr = stepsTableModel(data, { machineWord: word }).rows.find((r) => r.tool === toolId);
-  const label = card.label;
-  const by = Object.fromEntries(card.items.map((it) => [it.key, it]));
-  const file = (by.instructions && by.instructions.where || '').split(' ')[0] || 'AGENTS.md';
-  const rec = ((t.block && t.block.files) || []).find((f) => f && f.name === file) || null;
-  const lineFor = (it, title, sub, extra) => {
-    // The folder not set: the line's one action is to set it (copying the
-    // instructions cannot be checked until it is).
-    const a = (it.state === 'wait' || it.noFolder) ? { label: 'Set the folder…', attrs: { 'data-setup-act': 'choose-repo' } }
-      : it.action || (Array.isArray(it.actions) && it.actions[0]) || null;
-    const kind = prjLineKind(it);
-    return { kind, unseen: it.state === 'cant', title, sub, action: kind === 'ready' || !a ? undefined : { label: a.attrs && a.attrs['data-setup-act'] === 'copy-block' ? COPY_INSTRUCTIONS : a.label, attrs: a.attrs }, extraHtml: extra };
-  };
-  const target = t.mcpTarget && t.mcpTarget.display ? t.mcpTarget.display : by.connect.where;
-  const diff = rec && rec.diff ? rec.diff : null;
-  const groups = [
-    { label: 'Connection', route: 'this computer only', rows: [lineFor(by.connect, 'Its settings file', [target, by.connect.state === 'done' ? 'starts this copy of The Curator' : by.connect.reason].filter(Boolean).join(' · '))] },
-    { label: 'Skills', route: 'this computer only', rows: [lineFor(by.skills, 'Its skills folder', [by.skills.where, by.skills.state === 'done' ? 'up to date' : by.skills.reason].filter(Boolean).join(' · '))] },
-    { label: 'Instructions', route: 'the project’s git', rows: [lineFor(by.instructions,
-      file + ' · ' + (rec ? (rec.current ? (rec.edited ? 'current + your edits' : 'current') : rec.present ? (rec.hasBlock ? 'old instructions' : 'no instructions') : 'missing') : 'not checked'),
-      by.instructions.state === 'done' && rec && rec.edited ? 'The Curator’s part is current; your edits are kept' : by.instructions.reason,
-      diff ? diffFold(rec && rec.current ? 'Your edits' : 'What changed', rec && rec.current ? { ...diff, missing: [] } : diff, pro, 'prj-diff-' + toolId) : '')] },
-    { label: 'The proof', route: 'this computer', rows: [lineFor(by.save, by.save.state === 'done' ? by.save.reason.replace(/\.$/, '') : by.save.state === 'fix' ? 'Saved to the wrong place' : 'No save from this ' + word + ' yet',
-      by.save.state === 'done' ? 'under its own name, “' + t.id + '”' : by.save.reason)] },
-  ];
-  const checks = sr ? [
-    { kind: sr.cells.connected.kind, label: 'Connected', unseen: sr.cells.connected.unseen },
-    { kind: sr.cells.curator.kind, label: 'Knows The Curator', unseen: sr.cells.curator.unseen },
-    { kind: sr.cells.project.kind, label: 'Knows this project', unseen: sr.cells.project.unseen },
-    { kind: sr.cells.saved.kind, label: 'Saved from here', unseen: sr.cells.saved.unseen },
-  ] : [];
-  const rail = card.items.map((it) => ({ label: it.title, state: it.state === 'done' ? 'done' : (it.state === 'fix' || it.next) ? 'needs-you' : 'todo' }));
-  const others = otherComputersOfTool(t, data).map((c) => ({ name: c.name,
-    line: (c.own ? 'saved ' : 'its last save went under “' + c.scope + '”, ') + fmtAge(c.at) + (c.own ? ' — that proves it was connected and knew this project there.' : ' — connected there; it does not know this project’s name yet.') }));
+  // The words and states: model.js harnessDrawerModel (one place, both modes).
+  const dm = harnessDrawerModel(t, data, { machineWord: word, pro });
   const cap = prjCapture();
   const t7 = cap && cap.savesByTool && Array.isArray(cap.savesByTool.tools) ? cap.savesByTool.tools.find((x) => x && x.id === toolId) : null;
   const old = toolReaderContent(data, toolId, { pro, word });
@@ -4793,18 +4735,18 @@ function harnessDrawer(toolId) {
     { k: 'Hooks', v: 'optional · ' + hooksWordOf(t) },
     { k: 'Instruction file', v: effectiveFileOf(t) },
   ] : null;
-  const body = harnessDrawerBody({ ready: st.kind === 'ready' && !card.items.some((it) => it.noFolder), checks, rail, groups, others, facts, word, openIn: { tool: toolId, label } })
+  const body = harnessDrawerBody({ ...dm, facts, word })
     + (old && old.bodyHtml ? '<details class="cur-fold prj-drawer-steps"' + (pro || state.prjDrawerSteps ? ' open' : '') + ' data-fold-key="prj-drawer-steps"><summary class="cur-fold-summary"><span class="cur-fold-label">What Setup read, in full</span></summary><div class="cur-fold-body">' + old.bodyHtml + '</div></details>' : '');
   const repo = data.repo && (data.repo.display || data.repo.path);
   const removable = harnessListRows(data, { machineWord: word }).find((r) => r.tool === toolId);
   return drawerContent({
-    kicker: 'agent harness', brain: 'agents', title: label,
+    kicker: 'agent harness', brain: 'agents', title: dm.label,
     infoHtml: kitInfoTip({ id: 'prj-dr-harness-info', key: 'projects.harness' }),
-    marker: { kind: st.kind, word: st.word },
-    line: 'this ' + word + (st.kind === 'ready' ? '' : ' · ' + (card.reason || '')),
+    marker: { kind: dm.kind, word: dm.word },
+    line: dm.line,
     body,
     footer: {
-      end: (repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': file } }] : [])
+      end: (repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': dm.file } }] : [])
         .concat(removable && removable.removable ? [{ kind: 'quiet', label: 'Remove from this computer’s list', attrs: { 'data-setup-act': 'remove-tool', 'data-tool': toolId } }] : []),
     },
     returnFocusTo: 'mem-setup-tool-' + toolId,
@@ -10927,7 +10869,10 @@ const setupKept = new Map();
 function maybeLoadSetup(token, force = false, pressed = false) {
   const domain = state.activeDomain;
   const project = state.activeProject;
-  if (!domain || !project || !state.projectRead) return;
+  // P7-12 / S1: the check needs only the pair, so it starts ON SELECTION, in
+  // parallel with the project read (it used to wait for that read: two
+  // round trips in series before the header line, the picks and the counts).
+  if (!domain || !project) return;
   const cur = setupFor();
   if (cur && !force && !cur.kept) return;
   const key = keyOf(domain, project);
@@ -10954,6 +10899,18 @@ async function loadSetup(domain, project, token, pressed = false) {
   const prev = setupFor();
   state.setup = { domain, project, data: prev ? prev.data : null, error: null, loading: true };
   if (prev) patchSetup(token, pressed);
+  // P7-12 / S3: no reading in this session yet — draw the LAST-KNOWN one
+  // kept on this computer at once (marked "checking…"), while the check runs.
+  if (!prev) {
+    fetch('/api/setup/projects/' + encodeURIComponent(domain) + '/' + encodeURIComponent(project) + '/last')
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((last) => {
+        if (!last || !last.ok || !last.reading || seq !== setupSeq || !isCurrentMount(token)) return;
+        const s = state.setup;
+        if (!s || s.domain !== domain || s.project !== project || s.data || !s.loading) return;
+        state.setup = { ...s, data: last.reading, kept: true, keptAt: last.keptAt };
+        patchSetup(token, false);
+      });
+  }
   let next;
   try {
     const res = await fetch('/api/setup/projects/' + encodeURIComponent(domain) + '/' + encodeURIComponent(project));

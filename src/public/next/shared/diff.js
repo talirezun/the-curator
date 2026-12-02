@@ -44,7 +44,12 @@ export function wordDiff(o) {
   const opts = o || {};
   const all = diffLines(opts.diff, opts.show);
   const max = Number.isInteger(opts.max) && opts.max > 0 ? opts.max : DIFF_MAX_LINES;
-  const shown = all.slice(0, max);
+  // Both kinds keep a place when both exist: ten additions never hide the
+  // one line of The Curator's text that is missing.
+  const yours = all.filter((l) => l.who === 'yours');
+  const cur = all.filter((l) => l.who === 'current');
+  const curTake = yours.length && cur.length ? Math.min(cur.length, Math.max(Math.ceil(max / 2), max - yours.length)) : Math.min(cur.length, max);
+  const shown = yours.slice(0, max - curTake).concat(cur.slice(0, curTake));
   // A server that lists only some runs says how many it left out (a count
   // field, whatever its name ends in): those are counted too, never dropped.
   const d0 = opts.diff && typeof opts.diff === 'object' ? opts.diff : {};

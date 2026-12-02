@@ -93,3 +93,12 @@
   .kit-tab { flex: 0 0 auto; white-space: nowrap; }
   .kit-tab[aria-selected="true"]::after { bottom: 0; }
 }
+
+/* Projects round 3 (gate #13): on a phone the strip scrolls sideways, full
+   names kept (one name per thing), and fades at its edge so a third tab
+   reads as "more", never as cut off. */
+@media (max-width: 520px) {
+  .kit-tabs { overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, black 82%, transparent); mask-image: linear-gradient(90deg, black 82%, transparent); }
+  .kit-tabs::-webkit-scrollbar { display: none; }
+  .kit-tab { flex: none; }
+}

@@ -58,10 +58,11 @@ import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
 import { marker, markerShape, UNSEEN_WORD } from '../../shared/status.js';
 import { count, filterChip } from '../../shared/labels.js';
 import { button, linkButton, infoTip } from '../../shared/button.js';
-import { drawerSection, drawerFacts, drawerChecks, drawerGroup } from '../../shared/drawer.js';
+import { drawerSection, drawerFacts, drawerChecks, drawerGroup, drawerPart, drawerNote } from '../../shared/drawer.js';
+import { renderFoldRows, renderFoldRow } from '../../shared/section.js';
 import { handoff } from '../../shared/handoff.js';
 import { icon } from '../../shared/icons.js';
-import { stepsTable, fileChips } from '../../shared/steps-table.js';
+import { stepsTable, filesLine } from '../../shared/steps-table.js';
 import { wordDiff } from '../../shared/diff.js';
 import { skeletonHandoff, skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleton.js';
 
@@ -141,7 +142,7 @@ export function renderProjectsPage(m) {
     if (t.id === 'agents') return { ...t, count: Number.isInteger(c.harnesses) && c.harnesses > 0 ? c.harnesses : undefined };
     return t;
   });
-  const strip = '<div class="prj-tabwrap">' + tabs({ id: TABS_ID, label: 'Project', items, active: m.tab, pro }) + '<span class="prj-tabmore" aria-hidden="true">›</span></div>';
+  const strip = tabs({ id: TABS_ID, label: 'Project', items, active: m.tab, pro });
   const proHint = pro ? '' : '<span>' + esc(MORE_IN_PRO_LINE) + '</span> '
     + linkButton({ label: 'Turn on Pro', attrs: { 'data-prj-act': 'pro-on' } });
   // The header's state line: the one sentence, a "checking…" marker while
@@ -279,7 +280,7 @@ export function nowPanel(m) {
     })).join('') + '</div>', 'Other work-streams'));
   }
   if (m.history) {
-    out.push(card('<div class="prj-list prj-history-row">' + row({ id: 'history', icon: 'clock', title: 'History', meta: m.history.line, opens: true, targetId: 'prj-history-open',
+    out.push(card('<div class="prj-list prj-history">' + row({ id: 'history', icon: 'clock', title: 'History', meta: m.history.line, opens: true, targetId: 'prj-history-open',
       status: m.pro && m.history.bars ? m.history.bars : '' }) + '</div>', 'History'));
   }
   return '<div class="prj-stack" data-prj-section="now">' + out.join('') + '</div>';
@@ -295,11 +296,9 @@ export function historyBars(days) {
 /** The note drawer's body (P7-1, mockup c): the note in parts, then where its
  *  earlier notes are. Parts are TRUSTED markdown (shared/markdown.js). */
 export function noteDrawerBody(m) {
-  const parts = (m.parts || []).map((p) => '<section class="kit-drawer-grp" aria-label="' + esc(p.heading || 'The note') + '">'
-    + (p.heading ? '<h3 class="kit-drawer-grp-h">' + esc(p.heading) + (Number.isInteger(p.count) && p.count > 0 ? ' · ' + fmtCount(p.count) : '') + '</h3>' : '')
-    + '<div class="kit-drawer-part">' + p.html + '</div></section>').join('');
+  const parts = (m.parts || []).map((p) => drawerPart({ label: p.heading, count: p.count, html: p.html })).join('');
   return (m.waitHtml || parts || '<p class="prj-sub">This note is empty.</p>')
-    + (m.earlier ? '<p class="kit-drawer-note">' + esc(m.earlier) + ' ' + linkButton({ label: 'History', attrs: { 'data-prj-act': 'history-open' } }) + '</p>' : '')
+    + (m.earlier ? drawerNote(m.earlier, linkButton({ label: 'History', attrs: { 'data-prj-act': 'history-open' } })) : '')
     + flow(m.deleteHtml, 'deleteHtml');
 }
 
@@ -359,12 +358,8 @@ export function agentsPanel(m) {
   // view's primary when a file needs you), › the instructions drawer.
   if (Array.isArray(m.files) && m.files.length) {
     out.push(eyebrow('This project’s instructions', { info: infoTip({ id: 'prj-instr-info', key: 'context.setup' }), aside: '<span class="prj-sub">carried by the project’s git</span>' }));
-    out.push(card('<div class="prj-files-row">' + '<span class="kit-row-ic" aria-hidden="true">' + icon('markdown', { size: 16 }) + '</span>'
-      + fileChips({ files: m.files })
-      + '<span class="prj-files-act">' + button({ kind: m.filesNeed ? 'primary' : 'secondary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', id: 'prj-copy-instructions', attrs: { 'data-setup-act': 'copy-block' } }) + '</span>'
-      + '<button type="button" class="kit-home-need-open" data-kit-row-open="instructions" id="prj-agents-instructions" aria-label="Open this project’s instructions">'
-      + '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>'
-      + '</div>', 'This project’s instructions'));
+    out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files: m.files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
+      action: button({ kind: m.filesNeed ? 'primary' : 'secondary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', id: 'prj-copy-instructions', attrs: { 'data-setup-act': 'copy-block' } }) }));
   }
   // Another computer: a ROW in Simple (P7-7); in Pro it is a column of the table.
   const comps = m.table && Array.isArray(m.table.computers) ? m.table.computers : [];
@@ -404,12 +399,15 @@ export function harnessDrawerBody(m) {
   const out = [];
   if (m.ready) out.push(drawerChecks(m.checks || []));
   else if (Array.isArray(m.rail) && m.rail.length) out.push(stepsRail({ label: 'What is left', steps: m.rail }));
-  for (const g of m.groups || []) out.push(drawerGroup(g));
+  for (const g of m.groups || []) {
+    out.push(drawerGroup({ ...g, rows: (g.rows || []).map((r) => (r.diff
+      ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey) } : r)) }));
+  }
   if (m.openIn) out.push('<div class="prj-drawer-links">' + linkButton({ label: 'Open this project in ' + m.openIn.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': m.openIn.tool } }) + '</div>');
   out.push(drawerSection({ label: 'On your other computers', body: (m.others && m.others.length
     ? '<ul class="prj-drawer-list">' + m.others.map((o) => '<li><strong>' + esc(o.name) + '</strong> — ' + esc(o.line) + '</li>').join('') + '</ul>'
     : '<p class="prj-sub">' + esc('No save from another computer yet. On each one it needs the same three things and one save.') + '</p>')
-    + '<p class="kit-drawer-note">' + esc('Set-up on another computer can’t be seen from here; a save from there is what proves it was connected and knew this project.') + '</p>' }));
+    + drawerNote('Set-up on another computer can’t be seen from here; a save from there is what proves it was connected and knew this project.') }));
   if (m.facts && m.facts.length) out.push(drawerSection({ label: 'Facts', body: drawerFacts(m.facts) }));
   return out.join('');
 }
@@ -419,8 +417,7 @@ export function harnessDrawerBody(m) {
 export function diffFold(label, diff, open, key) {
   const body = wordDiff({ diff, label });
   if (!body) return '';
-  return '<details class="cur-fold prj-diff-fold"' + (open ? ' open' : '') + ' data-fold-key="' + esc(key || 'prj-diff') + '"><summary class="cur-fold-summary"><span class="cur-fold-label">'
-    + esc(label) + '</span></summary><div class="cur-fold-body">' + body + '</div></details>';
+  return renderFoldRows(renderFoldRow({ key: key || 'prj-diff', label, open: !!open, bodyHtml: body }));
 }
 
 /**
@@ -451,17 +448,15 @@ export function instructionsDrawerBody(m) {
       action: { label: 'Set the folder…', attrs: { 'data-setup-act': 'choose-repo' } } }] }));
   }
   if (m.old) {
-    out.push('<section class="kit-drawer-sec prj-todo" aria-label="Update ' + esc(m.old.name) + '">'
-      + '<h3 class="kit-drawer-eyebrow">' + esc('Update ' + m.old.name + ' · 3 steps') + '</h3>'
-      + stepsRail({ label: 'Update ' + m.old.name, steps: [
+    out.push(drawerSection({ label: 'Update ' + m.old.name + ' · 3 steps', id: 'prj-update-steps', body:
+      stepsRail({ label: 'Update ' + m.old.name, steps: [
         { label: COPY_INSTRUCTIONS, state: 'needs-you' },
         { label: 'Replace the old Curator part', state: 'todo', sub: 'keep your own lines' },
         { label: 'Save the change to the project', state: 'todo' },
       ] })
       + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', id: 'prj-dr-copy-instructions', attrs: { 'data-setup-act': 'copy-block' } }) + '</div>'
-      + '<p class="kit-drawer-note">or let your agent harness do steps 2 and 3:</p>'
-      + '<div class="prj-actions">' + button({ kind: 'secondary', size: 'sm', label: COPY_MESSAGE, icon: 'copy', id: 'prj-dr-copy-message', attrs: { 'data-prj-act': 'copy-update-message', 'data-file': m.old.name } }) + '</div>'
-      + '</section>');
+      + drawerNote('or let your agent harness do steps 2 and 3:')
+      + '<div class="prj-actions">' + button({ kind: 'secondary', size: 'sm', label: COPY_MESSAGE, icon: 'copy', id: 'prj-dr-copy-message', attrs: { 'data-prj-act': 'copy-update-message', 'data-file': m.old.name } }) + '</div>' }));
   } else {
     out.push('<div class="prj-actions">' + button({ kind: 'secondary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', attrs: { 'data-setup-act': 'copy-block' } }) + '</div>');
   }
@@ -493,7 +488,7 @@ export function readBar(m) {
   let win = '';
   if (m.window) {
     const w = m.window;
-    win = '<div class="prj-bar-window"><div class="prj-window-head"><span class="prj-eyebrow">Against the window</span>'
+    win = '<div class="prj-bar-window"><div class="prj-window-head"><span class="prj-eyebrow">Against the window</span>' + infoTip({ id: 'prj-window-info', key: 'projects.budget' })
       + '<span class="prj-window-chips" role="group" aria-label="Compare against a window">' + (w.chips || []).map((c) => filterChip({ id: 'win-' + c.id, label: c.label, on: c.on })).join('') + '</span>'
       + '<span class="prj-window-fig"><strong>' + esc(w.share) + '</strong> at start · <strong>' + esc(w.left) + '</strong> left for the work</span></div>'
       + stackBar({ label: 'Against a ' + w.name + ' window', parts: w.parts, total: w.total, unit: 'tokens', width: 1000, height: 12, fluid: true, legend: true,
@@ -567,7 +562,7 @@ export function documentsTable(docs) {
  *  the per-layer table (P7-9: the table lives here, both modes). */
 export function budgetPanel(m) {
   const out = [];
-  if (m.caps) out.push('<p class="kit-drawer-note">' + esc(m.caps) + '</p>');
+  if (m.caps) out.push(drawerNote(m.caps));
   out.push(notices(m.notices));
   out.push(flow(m.budgetPickersHtml, 'budgetPickersHtml'));
   out.push(flow(m.meterHtml, 'meterHtml'));

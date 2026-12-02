@@ -377,11 +377,12 @@ section('§4  THE TWO NEW ADOPTIONS, AT NAMED SITES');
   // explainer marked "you are here", rendered as HTML by the explainer kit.
   {
     const pg = readFileSync(join(HERE, '..', 'src', 'public', 'next', 'views', 'projects', 'page.js'), 'utf8');
-    // Release 6.1: the object page is drawn through kit v2's five bands
+    // Round 3 (P7-5): the object page is drawn through kit v2's TABBED variant
+    // (shared/bands.js tabbedPage → object-page.js); release 6.1 drew it through five bands
     // (shared/bands.js pageBands → object-page.js) and its ONE mark is kit
     // v2's ⓘ toggletip (infoTip) on the same context.page explainer.
     ok('memory.js centre: the object page, with the page explainer behind its one mark',
-      /pageBands\(\{/.test(pg) && /info: infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(pg)
+      /tabbedPage\(\{/.test(pg) && /info: infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(pg)
         && /renderProjectsPageHtml\(\{/.test(m),
       'the centre is not the object page with its context.page mark');
     ok('memory.js centre: ...and no second page header is drawn over it', !/renderViewHeader\(\{/.test(m));

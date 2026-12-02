@@ -298,104 +298,106 @@ section('§3 the Now tab\'s warnings — every one a kit notice');
 // LIFTED from memory.js and run.
 const MW = { machineWord: 'Mac' };
 const NOW_WARNINGS = () => M.nowNotices({ staleWrite: true, lastSaveKind: 'replaced', truncated: true });
+// Round 3 (P7, owner 2026-12-02): the latest note is a compact card (P7-1).
 const noteModel = () => ({
-  title: 'Checkout flow: tests green', by: 'Claude Code · this Mac · 27 min ago',
-  leadHtml: '', mainHtml: '<p>Cart and address steps are done.</p>', sideHtml: '<ul><li>Payment retry</li></ul>',
-  more: [{ heading: 'Decisions', html: '<p>Keep Stripe.</p>' }, { heading: 'Traps', html: '<p>Flaky test.</p>' }],
-  size: '1.8 KB · work-stream “checkout”', deleteScope: 'checkout', targetId: 'mem-ws-active',
+  title: 'Checkout flow: tests green', by: 'Claude Code · this Mac · 27 min ago', mono: 'CC',
+  line: 'Cart and address steps are done.', counts: ['1 next step', '2 more parts'],
+  size: '1.8 KB', targetId: 'mem-ws-active',
 });
-const nowModel = (pro) => ({
-  pro, notices: SPLIT(NOW_WARNINGS(), 'now:').rest, hasSave: true, note: noteModel(),
-  others: M.earlierNotes(read().scopes, read().scopes[0], { limit: pro ? 12 : 4 }),
-});
+const nowModel = (pro, needs) => {
+  const items = needs !== undefined ? needs : needsOf(pro);
+  return {
+    pro, notices: SPLIT(NOW_WARNINGS(), 'now:').rest, hasSave: true, note: noteModel(),
+    needs: items, primary: M.primaryByState({ hasSave: true, needs: items.length }),
+    picks: M.harnessPicks(demo(), { ...MW, pro }), picksLabel: 'Picks it up on this Mac',
+    others: M.earlierNotes(read().scopes, read().scopes[0], { limit: pro ? 12 : 4 }),
+    history: { line: '12 saves in 30 days · 2 computers · 3 agent harnesses' },
+  };
+};
 const agentsModel = (pro, view, data0) => {
   const data = data0 || demo();
   const rest = [];
   M.needsItems(data, { pro, machineWord: 'Mac', rest });
+  const files = M.instructionFiles(data);
   return {
-    pro, machineWord: 'Mac', state: 'ok', rows: M.harnessListRows(data, MW), instructions: M.instructionsRow(data, MW),
-    view: pro && view === 'table' ? 'table' : 'rows',
+    pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(data, { ...MW, pro }),
+    files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
+    skills: pro ? M.skillsFolders(data) : [],
     notices: rest.map((n) => ({ ...n, tone: 'info' })), unsynced: 2,
     checkedWords: 'checked just now',
-    matrix: pro ? { rows: M.agentMatrix(data, MW) } : undefined,
     travel: M.NOT_TRAVEL_NOTICE,
   };
 };
 // The outcome of a failed reading-budget save: the view (memory.js
-// prjBudgetNotices) puts the SAME notice on Starting kit (both modes) and in
+// prjBudgetNotices) puts the SAME notice on What they read (both modes) and in
 // the Reading budget drawer — the fixture does the same, so §5 sees a real pair.
 const BUDGET_FAIL = { tone: 'error', title: 'The reading budget was not changed.', line: 'The store refused the write.' };
 const kitModel = (pro) => ({
   pro, notices: [BUDGET_FAIL],
+  bar: M.readBarModel({ layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 4900 }, { key: 'read', tokens: 8400 }] }, { pro, budgetTokens: 16384 }),
   brief: { meta: M.briefMeta({ present: true, words: 3038 }) },
   documents: { meta: M.documentsMeta({ count: 9, readFirstCount: 2, hiddenCount: 0 }) },
-  knowledge: { meta: 'Work · 1,070 pages an agent harness can search' },
-  budget: { meta: M.kitBudgetFigure(25900, 1000000).words + ' · Reading budget: Standard ≈16.4k' },
-  docTable: pro ? P.documentsTable([{ slug: 'arch', title: 'Architecture', source: 'this computer', startWord: 'Always read', tokens: '≈8.4k', tokenCount: 8400, updated: '2 days ago' }]) : '',
+  knowledge: { meta: 'Work · 1,070 pages · searched when needed, not read first' },
+  budget: { meta: 'Standard ≈16.4k · caps the documents read first' },
 });
-/** The Starting kit's needs-you items, from the REAL prjKitNeeds (memory.js). */
+/** What they read's needs-you items, from the REAL prjKitNeeds (memory.js). */
 const KIT_NEEDS = (figure, budgetSentence) => liftMem(['prjKitNeeds'], {
   state: { detail: null }, foundationsFacts: () => ({ docs: [], sources: [] }),
   foundationsBudgetWarning: () => budgetSentence || '', prjKitFigure: () => figure || null,
 }).prjKitNeeds({ readonly: false });
 const kitNeedsFixture = () => KIT_NEEDS(null, 'The always-read documents are 70 KB of a 64 KB budget.');
 /** The page's needs-you items, as prjNeeds gathers them. */
-const needsOf = (pro, data0) => M.needsItems(data0 || demo(), { pro, machineWord: 'Mac',
-  extra: SPLIT(NOW_WARNINGS(), 'now:').needs.concat(kitNeedsFixture()) });
+function needsOf(pro, data0) {
+  return M.needsItems(data0 || demo(), { pro, machineWord: 'Mac',
+    extra: SPLIT(NOW_WARNINGS(), 'now:').needs.concat(kitNeedsFixture()) });
+}
 const RELAY = () => ({ windowDays: 7, since: iso(7 * 86400e3), partial: false, saves: [
   { at: iso(27 * 60e3), scope: 'claude-code', machine: 'mac-a', tool: 'claude-code', label: 'Claude Code', wrongScope: false },
   { at: iso(2 * 3600e3), scope: 'main', machine: 'mac-a', tool: 'antigravity', label: 'Antigravity', wrongScope: true },
   { at: iso(26 * 3600e3), scope: 'opencode', machine: 'studio-mac', tool: 'opencode', label: 'OpenCode', wrongScope: false },
 ] });
 const relayOf = () => M.relayModel(RELAY(), { machineName: (x) => x, isHere: (x) => x === 'mac-a', machineWord: 'Mac' });
-const FIGS = [{ label: 'Saves · 7 days', value: '12', sub: 'every agent harness' }, { label: 'Work-streams', value: '3' }, { label: 'Computers', value: '2', sub: 'that saved this project' }];
-const glanceOf = (pro, tab, data0) => {
-  const data = data0 || demo();
-  if (tab === 'agents') return P.gridGlance({ pro, grid: M.gridModel(data, MW), figures: FIGS });
-  if (tab === 'kit') return P.kitGlance({ pro, stack: { label: 'The starting kit against the window', parts: [{ label: 'Brief', value: 4900, tone: 'brain' }, { label: 'Read first', value: 8400, tone: 'neutral' }], total: 200000 }, figures: FIGS.slice(0, 2) });
-  return P.relayGlance({ pro, relay: relayOf(), who: M.whoResumes(data, MW), machineWord: 'Mac', figures: FIGS });
-};
-const panelOf = (pro, tab, view) => (tab === 'agents' ? P.agentsPanel(agentsModel(pro, view)) : tab === 'kit' ? P.kitPanel(kitModel(pro)) : P.nowPanel(nowModel(pro)));
-const recordOf = (pro) => ({ label: 'Record · this work-stream’s journal', meta: '3 saves · newest 27 min ago',
-  bodyHtml: P.recordBody({ pro, journal: { rows: [{ id: 'j0', cells: { when: '27 min ago', harness: 'Claude Code', model: 'opus', headline: 'x', notes: '—' } }] },
-    history: pro ? { rows: M.historyRows(read().scopes), harnesses: ['Claude Code', 'Cursor'], canDelete: true,
-      summary: M.connectionsSummary({ totals: { sessions: 11, read: 7, saved: 11, readNoSave: 0 } }) } : null }) });
+const panelOf = (pro, tab, view, needs) => (tab === 'agents' ? P.agentsPanel(agentsModel(pro, view)) : tab === 'kit' ? P.kitPanel(kitModel(pro)) : P.nowPanel(nowModel(pro, needs)));
 const whole = (pro, tab, o = {}) => {
   const data = o.data || demo();
   const rows = M.harnessRows(data, MW);
+  const needs = o.needs !== undefined ? o.needs : needsOf(pro, data);
   return P.renderProjectsPage({ pro, tab, title: 'my-app',
     sentence: M.statusSentence({ read: read(), harnessRows: rows, thisNames: M.thisComputerNames(data), machineWord: 'Mac' }),
-    menuHtml: '', needs: o.needs !== undefined ? o.needs : needsOf(pro, data),
-    glanceHtml: o.glanceHtml !== undefined ? o.glanceHtml : glanceOf(pro, tab, data),
-    counts: { harnesses: rows.length, harnessNeeds: rows.filter((r) => r.kind === 'needs-you').length },
-    panelHtml: o.panelHtml !== undefined ? o.panelHtml : panelOf(pro, tab, o.view),
-    record: tab === 'kit' ? null : recordOf(pro), quietPath: 'work/state/my-app/ · plain markdown in your knowledge folder' });
+    menuHtml: '', needs: needs.length,
+    counts: { harnesses: rows.length },
+    panelHtml: P.stepDownPrimaries(o.panelHtml !== undefined ? o.panelHtml : panelOf(pro, tab, o.view, needs), 1),
+    quietPath: 'work/state/my-app/ · plain markdown in your knowledge folder' });
 };
 /** One agent harness's drawer, from the REAL harnessDrawer (memory.js). */
 const harnessDrawerOf = (pro, toolId, data0) => {
   const data = data0 || demo();
   const api = liftMem(['harnessDrawer'], {
     setupFor: () => ({ data }), thisMachine: () => 'Mac', isPro: () => pro, state: {},
-    agentChecklist: M.agentChecklist, harnessListRows: M.harnessListRows, toolReaderContent: S.toolReaderContent,
-    otherComputersOfTool: S.otherComputersOf, prjCapture: () => null, fmtAge: F.fmtAge, fmtCount: F.fmtCount,
+    harnessDrawerModel: M.harnessDrawerModel, harnessListRows: M.harnessListRows,
+    toolReaderContent: S.toolReaderContent, prjCapture: () => null, fmtAge: F.fmtAge, fmtCount: F.fmtCount,
     hooksWordOf: S.hooksWord, effectiveFileOf: S.effectiveFile, harnessDrawerBody: P.harnessDrawerBody,
     drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip, escapeHtml: (x) => String(x),
   });
   return api.harnessDrawer(toolId);
 };
-const instructionsDrawerOf = (data0) => {
+const instructionsDrawerOf = (data0, pro = false) => {
   const data = data0 || demo();
-  return liftMem(['instructionsDrawer'], { setupFor: () => ({ data }), thisMachine: () => 'Mac', instructionsCard: M.instructionsCard,
-    instructionsCardHtml: P.instructionsCardHtml, drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip }).instructionsDrawer();
+  return liftMem(['instructionsDrawer'], { setupFor: () => ({ data }), thisMachine: () => 'Mac', isPro: () => pro, instructionFiles: M.instructionFiles,
+    fmtCount: F.fmtCount, instructionsDrawerBody: P.instructionsDrawerBody, drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip }).instructionsDrawer();
 };
 const budgetDrawerBody = () => P.budgetPanel({ notices: [BUDGET_FAIL], layers: [{ layer: 'Brief', tokens: '≈4.9k', tokenCount: 4900, size: '19 KB', bytes: 19500, share: '0.5%' }] });
-/** Everything a mode draws: each tab's WHOLE page, every drawer, the record open. */
+const historyDrawerBody = (pro) => P.historyDrawerBody({ pro, relay: relayOf(), relayLabel: 'Saves · last 7 days',
+  journal: { rows: [{ id: 'j0', cells: { when: '27 min ago', harness: 'Claude Code', model: 'opus', headline: 'x', notes: '—' } }] },
+  history: pro ? { rows: M.historyRows(read().scopes), harnesses: ['Claude Code', 'Cursor'], canDelete: true,
+    summary: M.connectionsSummary({ totals: { sessions: 11, read: 7, saved: 11, readNoSave: 0 } }) } : null });
+/** Everything a mode draws: each tab's WHOLE page and every drawer. */
 const pages = (pro) => {
   const out = { now: whole(pro, 'now'), agents: whole(pro, 'agents'), kit: whole(pro, 'kit') };
-  if (pro) out['agents-table'] = whole(true, 'agents', { view: 'table' });
   for (const t of demo().tools) out['drawer:' + t.id] = D.drawerMarkup(harnessDrawerOf(pro, t.id));
-  out['drawer:instructions'] = D.drawerMarkup(instructionsDrawerOf());
+  out['drawer:instructions'] = D.drawerMarkup(instructionsDrawerOf(undefined, pro));
   out['drawer:budget'] = budgetDrawerBody();
+  out['drawer:history'] = historyDrawerBody(pro);
   return out;
 };
 const tabIds = (h) => [...h.matchAll(/data-kit-tab="([a-z]+)"/g)].map((x) => x[1]);

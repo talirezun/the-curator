@@ -98,23 +98,22 @@
   font: var(--weight-semibold) var(--text-base)/1.25 var(--font-sans);
   text-align: left;
   overflow-wrap: anywhere;
-  cursor: pointer;
 }
-.kit-ho-pick-name { cursor: default; }
+.kit-ho-pick-open { cursor: pointer; }
 .kit-ho-pick-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 .kit-ho-pick-sub { font: var(--weight-regular) var(--text-xs)/1.2 var(--font-sans); color: var(--text-3); white-space: nowrap; }
 
 .kit-ho-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); padding: var(--space-6) var(--space-10); border-top: 1px solid var(--border-subtle); }
 
 /* The skeleton (shared/skeleton.js): the same shape, still. */
-.kit-ho-note.is-sk { cursor: default; gap: var(--space-5); }
+.kit-ho-note.is-sk { gap: var(--space-5); }
 .kit-ho-pick.is-sk { grid-template-columns: 26px minmax(0, 1fr) 0 0 auto 14px; }
 
 @media (max-width: 900px) {
   .kit-ho-main { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding: var(--space-7); }
   .kit-ho-flow { justify-items: center; }
   .kit-ho-flow svg { display: none; }
-  .kit-ho-down { display: block; font-size: 20px; line-height: 1; color: var(--brain, var(--accent)); }
+  .kit-ho-down { display: block; font-size: var(--text-xl); line-height: 1; color: var(--brain, var(--accent)); }
   .kit-ho-foot { padding: var(--space-6) var(--space-7); }
 }
 @media (max-width: 480px) {

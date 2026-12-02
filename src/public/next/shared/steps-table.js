@@ -101,6 +101,23 @@ export function stepsTable(o) {
     + head + '<tbody>' + body + '</tbody></table></div>';
 }
 
+/**
+ * THE INSTRUCTIONS LINE (mockup d): the markdown tile, the file chips, ONE
+ * action (TRUSTED: a shared/button.js button) and the › that opens the
+ * instructions drawer (`openId`, with an element id `targetId` so the drawer
+ * hands focus back to it).
+ */
+export function filesLine(o) {
+  const opts = o || {};
+  const oid = str(opts.openId);
+  const tid = str(opts.targetId) && ID_RE.test(opts.targetId) ? ' id="' + opts.targetId + '"' : '';
+  return '<div class="kit-files-line"><span class="kit-files-ic" aria-hidden="true">' + (typeof opts.iconHtml === 'string' ? opts.iconHtml : '') + '</span>'
+    + fileChips({ files: opts.files })
+    + '<span class="kit-files-act">' + (typeof opts.action === 'string' ? opts.action : '') + '</span>'
+    + (oid ? '<button type="button" class="kit-files-open" data-kit-row-open="' + escapeHtml(oid) + '"' + tid + ' aria-label="' + escapeHtml(str(opts.openLabel) || 'Open') + '">' + CHEV + '</button>' : '')
+    + '</div>';
+}
+
 /** The project's instruction files as chips: mark · name · its word. */
 export function fileChips(o) {
   const files = o && Array.isArray(o.files) ? o.files : [];

@@ -1030,7 +1030,7 @@ section('§10b THE DRAWER — the one detail surface (release 6.1, shared/drawer
     'Close closes like Esc (dismissReader, focus back to the opener); the dialog is named by the drawer\'s title');
 }
 
-section('§11 PAGES HELD TO THE CONTRACT: Projects (release 6.1) — the REAL renderProjectsPage, both modes, every tab');
+section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL tabbed page, both modes, every tab');
 {
   const PM = await import('../src/public/next/views/projects/model.js');
   const PP = await import('../src/public/next/views/projects/page.js');
@@ -1041,26 +1041,27 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (release 6.1) — the REAL re
   const READ = { scopes: [
     { scope: 'claude-code', machine: 'demo-mac-4d3e2f', headline: 'Checkout flow', harness: 'claude-code', harnessLabel: 'Claude Code', bytes: 1800, writtenAt: ago(27 * 60e3) },
     { scope: 'antigravity', machine: 'studio', headline: 'Setup', harness: 'antigravity', harnessLabel: 'Antigravity', bytes: 900, writtenAt: ago(3 * 86400e3) }] };
+  // RETIRED BY NAME (round 3, P7-5): "the five bands in order" and "ONE
+  // visual, with its text alternative" for the glance — a tabbed page has no
+  // page-level glance or needs band; each tab's picture sits under the tab
+  // strip. "nothing needs you — Connect an agent harness is the one primary"
+  // — P7-10: Connect is always secondary; Copy "continue" prompt is the
+  // primary when nothing needs you.
   const build = (data, pro, tab, calm) => {
     const rows = PM.harnessRows(data, MW);
     const needs = calm ? [] : PM.needsItems(data, { pro, machineWord: 'Mac' });
-    const relayM = PM.relayModel({ windowDays: 7, since: ago(7 * 86400e3), partial: false, saves: [
-      { at: ago(27 * 60e3), scope: 'claude-code', machine: 'demo-mac-4d3e2f', tool: 'claude-code', label: 'Claude Code', wrongScope: false },
-      { at: ago(3 * 86400e3), scope: 'antigravity', machine: 'studio', tool: 'antigravity', label: 'Antigravity', wrongScope: false }] },
-    { machineName: (x) => x, isHere: (x) => /demo-mac/.test(x), machineWord: 'Mac' });
-    const figs = [{ label: 'Saves · 7 days', value: '4' }, { label: 'Work-streams', value: '2' }];
-    const glance = tab === 'agents' ? PP.gridGlance({ pro, grid: PM.gridModel(data, MW), figures: figs })
-      : tab === 'kit' ? PP.kitGlance({ pro, stack: { label: 'The starting kit against the window', parts: [{ label: 'Brief', value: 4900, tone: 'brain' }], total: 200000 }, figures: figs })
-        : PP.relayGlance({ pro, relay: relayM, who: PM.whoResumes(data, MW), machineWord: 'Mac', figures: figs });
+    const files = PM.instructionFiles(data);
     const panel = tab === 'agents'
-      ? PP.agentsPanel({ pro, state: 'ok', rows: PM.harnessListRows(data, MW), instructions: PM.instructionsRow(data, MW), notices: [], matrix: pro ? { rows: PM.agentMatrix(data, MW) } : undefined })
-      : tab === 'kit' ? PP.kitPanel({ pro, notices: [], brief: { meta: 'b' }, documents: { meta: 'd' }, knowledge: { meta: 'k' }, budget: { meta: 'r' } })
-        : PP.nowPanel({ pro, hasSave: true, notices: [], note: { title: 'Checkout flow', by: 'Claude Code · this Mac · 27 min ago', mainHtml: '<p>m</p>', size: '1.8 KB' }, others: PM.earlierNotes(READ.scopes, READ.scopes[0], {}) });
+      ? PP.agentsPanel({ pro, state: 'ok', machineWord: 'Mac', table: PM.stepsTableModel(data, { ...MW, pro }), files, filesNeed: files.some((f) => f.kind === 'needs-you'), notices: [] })
+      : tab === 'kit' ? PP.kitPanel({ pro, notices: [], brief: { meta: 'b' }, documents: { meta: 'd' }, knowledge: { meta: 'k' }, budget: { meta: 'r' },
+        bar: PM.readBarModel({ layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 1300 }] }, { pro }) })
+        : PP.nowPanel({ pro, hasSave: true, notices: [], needs, primary: PM.primaryByState({ hasSave: true, needs: needs.length }),
+          note: { title: 'Checkout flow', by: 'Claude Code · this Mac · 27 min ago', mono: 'CC', line: 'Cart is done.', counts: ['2 next steps'] },
+          picks: PM.harnessPicks(data, { ...MW, pro }), picksLabel: 'Picks it up on this Mac', others: PM.earlierNotes(READ.scopes, READ.scopes[0], {}), history: { line: '2 saves in 30 days' } });
     return PP.renderProjectsPage({ pro, tab, title: 'harbor-api',
       sentence: PM.statusSentence({ read: READ, harnessRows: rows, thisNames: PM.thisComputerNames(data), machineWord: 'Mac' }),
-      needs, glanceHtml: glance, panelHtml: panel,
-      counts: { harnesses: rows.length, harnessNeeds: rows.filter((r) => r.kind === 'needs-you').length },
-      record: tab === 'kit' ? null : { label: 'Record', meta: '2 saves', bodyHtml: '<p>r</p>' }, quietPath: 'software/state/harbor-api/' });
+      needs: needs.length, panelHtml: PP.stepDownPrimaries(panel, 1),
+      counts: { harnesses: rows.length }, quietPath: 'software/state/harbor-api/' });
   };
   const busy = fx('saved-both');
   const calm = fx('ready'); calm.tools = calm.tools.filter((t) => SS.agentKind(t, calm) === 'ready'); calm.toFix = []; calm.otherCopies = [];
@@ -1070,30 +1071,29 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (release 6.1) — the REAL re
     let html = '';
     try { html = build(data, pro, tab, isCalm); } catch (e) { ok(false, m + ': renders', e.message); continue; }
     const at = (re) => { const x = re.exec(html); return x ? x.index : -1; };
-    const order = [at(/<h1 /), at(/class="kit-band-glance/)].concat(isCalm ? [] : [at(/class="kit-band-needs"/)]).concat([at(/data-kit-tabs="prj"/)])
-      .concat(tab === 'kit' ? [] : [at(/class="kit-band-record"/)]).concat([at(/class="kit-band-quiet"/)]);
-    ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), m + ': the five bands in order', JSON.stringify(order));
-    ok(primaryCount(html) === 1, m + ': exactly ONE primary', primaryCount(html));
-    if (!isCalm) {
-      const band = (/<section class="kit-band-needs"[\s\S]*?<\/section>/.exec(html) || [''])[0];
-      ok(primaryCount(band) === 1, m + ': the needs-you fix wins the primary (the header\'s Connect steps down)');
+    const order = [at(/<h1 /), at(/data-kit-tabs="prj"/), at(/data-prj-panel=/), at(/class="kit-band-quiet"/)];
+    ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), m + ': header → tabs → the tab’s content → quiet line (the tabbed variant)', JSON.stringify(order));
+    ok(!/class="kit-band-glance|class="kit-band-needs"/.test(html), m + ': no page-level glance band, no page-level needs band');
+    ok(primaryCount(html) <= 1, m + ': at most ONE primary', primaryCount(html));
+    ok(!/btn-primary[^"]*"\s+id="prj-connect"/.test(html), m + ': Connect an agent harness is never the primary (P7-10)');
+    if (tab === 'now') {
+      ok(primaryCount(html) === 1, m + ': Next session has its ONE primary');
+      if (!isCalm) {
+        const home = (/<section class="kit-home-needs"[\s\S]*?<\/section>/.exec(html) || [''])[0];
+        ok(home && primaryCount(home) === 1, m + ': the first needs-you fix wins the primary (in "Before your next session")');
+      } else {
+        ok(/btn-primary[^"]*"\s+id="prj-copy-continue"/.test(html), m + ': nothing needs you — Copy “continue” prompt is the one primary');
+      }
     } else {
-      ok(/<button[^>]*class="btn btn-primary[^"]*"[^>]*id="prj-connect"|id="prj-connect"[^>]*class="btn btn-primary/.test(html), m + ': nothing needs you — "Connect an agent harness" is the one primary');
+      ok(!/kit-home-needs/.test(html), m + ': the needs-you rows are not repeated on this tab (one home, P7-3)');
     }
-    // Amber only where a needs-you item or a needs-you kind exists.
-    const amber = (html.match(/kit-mk-needs-you|kit-count-need|kit-band-needs|kit-viz-need/g) || []).length;
+    const amber = (html.match(/kit-mk-needs-you|kit-count-need|kit-home-needs|kit-viz-need/g) || []).length;
     const anyNeedKind = data.tools.some((t) => SS.agentKind(t, data) === 'needs-you');
     ok(isCalm && !anyNeedKind ? amber === 0 : amber > 0, m + ': amber ' + (isCalm ? 'nowhere (nothing needs you)' : 'where a needs-you item / kind is'), amber);
-    // Outside the band, the picture (its needs-you pips and marks are data),
-    // a marker and the tab's count, nothing is amber.
-    if (!isCalm) ok(!NEED_RE.test(html.replace(/<section class="kit-band-needs"[\s\S]*?<\/section>/, '').replace(/<section class="kit-band-glance[\s\S]*?<\/section>/, '').replace(/kit-mk-needs-you|kit-count-need/g, '')), m + ': no other need mark outside the band, the picture, the markers and the tab count');
-    // Every visual carries its text alternative.
-    const d = parse(html);
-    const viz = d.querySelectorAll('[data-viz]');
-    ok(viz.length === 1 && altText(html).length > 20, m + ': ONE visual, with its text alternative', viz.length);
     ok(!/How this works|Learn more/.test(text(html)), m + ': no "How this works" / "Learn more" word marks');
     ok(!/Connect an agent(?! harness)/.test(text(html)) && /Connect an agent harness/.test(text(html)), m + ': "Connect an agent harness", never a bare "Connect an agent" button');
-    ok(/Agent harnesses/.test(text(d.querySelector('[data-kit-tabs="prj"]') ? html.slice(html.indexOf('data-kit-tabs="prj"'), html.indexOf('data-kit-tabs="prj"') + 2000) : '')) && !/>Agents</.test(html), m + ': the tab is "Agent harnesses", no "Agents" tab');
+    const strip = html.slice(html.indexOf('data-kit-tabs="prj"'), html.indexOf('data-kit-tabs="prj"') + 2000);
+    ok(/Next session/.test(text(strip)) && /Agent harnesses/.test(text(strip)) && /What they read/.test(text(strip)) && !/>Agents</.test(html) && !/Starting kit/.test(text(html)), m + ': the tabs are Next session · Agent harnesses · What they read');
   }
 }
 
