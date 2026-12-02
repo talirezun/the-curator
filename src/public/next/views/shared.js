@@ -5171,7 +5171,11 @@ function wireTeam(token) {
     const c = state.cards[id];
     const was = tb.acting[id] || null;
     const now = c ? c.acting || null : null;
-    if (was && !now && (was === 'push' || was === 'pull' || was === 'synthesize' || was === 'revoke')) delete tb.people[id];
+    if (was && !now && (was === 'push' || was === 'pull' || was === 'synthesize' || was === 'revoke')) {
+      delete tb.people[id];
+      // …and it is asked again (the once-per-mount guard must not hold it back).
+      if (tb.peopleAsked) tb.peopleAsked.delete(id);
+    }
     tb.acting[id] = now;
   }
   teamEnsurePeople(token);
