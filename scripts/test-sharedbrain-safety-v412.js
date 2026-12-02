@@ -463,7 +463,37 @@ try {
     ok(e.body.members[0].submissions === 3, 'a pull (a changed timestamp) makes the next cached read re-read the storage', e.body);
     const f = await req('GET', `/${mid}/members?cached=1&surface=admin`);
     ok(f.body.cached_at === undefined, 'the admin’s picker (surface=admin) is never answered from the cache');
+    // Fix round A (audit M1): an entry EXPIRES. Another member's send moves
+    // none of this computer's timestamps, so only an age limit re-reads.
+    const { __ageMembers, MEMBERS_CACHE_TTL_MS } = await import('../src/routes/sharedbrain.js');
+    ok(MEMBERS_CACHE_TTL_MS > 0 && MEMBERS_CACHE_TTL_MS <= 15 * 60 * 1000, 'the members cache has a short life (' + MEMBERS_CACHE_TTL_MS + ' ms)');
+    const g0 = await req('GET', `/${mid}/members?cached=1`);
+    await storeAdapter.storeContribution(fellow, '00000000-0000-4000-8000-000000000004', { contributed_at: '2026-11-04T00:00:00.000Z', fellow_display_name: 'Ana', deltas: [{ path: 'concepts/d.md' }] });
+    const g1 = await req('GET', `/${mid}/members?cached=1`);
+    ok(g1.body.members[0].submissions === g0.body.members[0].submissions, 'within its life, another send is not seen (the cached reading, dated)');
+    __ageMembers(mid, MEMBERS_CACHE_TTL_MS + 1000);
+    const g2 = await req('GET', `/${mid}/members?cached=1`);
+    ok(g2.body.members[0].submissions === g0.body.members[0].submissions + 1 && g2.body.cached_at !== g0.body.cached_at,
+      'past its life, a cached read re-reads the storage and is dated anew (another member’s send is seen)', JSON.stringify(g2.body));
     await req('DELETE', `/${mid}`);
+  }
+  // Audit survivor m03: a revoke forgets the cached members (the people changed).
+  {
+    const adminTok = 'sbat_' + 'r'.repeat(40);
+    const made = await req('POST', '/save', { connection: localConn('cohort-rv', { shared_domain: 'rv', admin_token: adminTok }) });
+    const rid = made.body.connection.id;
+    const rfellow = made.body.connection.fellow_id;
+    await storeAdapter.storeContribution(rfellow, '00000000-0000-4000-8000-0000000000a1', { contributed_at: '2026-11-01T00:00:00.000Z', fellow_display_name: 'Ana', deltas: [{ path: 'concepts/a.md' }] });
+    const r0 = await req('GET', `/${rid}/members?cached=1`);
+    await storeAdapter.storeContribution(rfellow, '00000000-0000-4000-8000-0000000000a2', { contributed_at: '2026-11-02T00:00:00.000Z', fellow_display_name: 'Ana', deltas: [{ path: 'concepts/b.md' }] });
+    const stranger = '11111111-1111-4111-8111-111111111111';
+    const rv = await req('POST', `/${rid}/revoke`, { admin_token: adminTok, fellow_id: stranger, confirmation: 'REVOKE-' + stranger });
+    ok(rv.status === 200, 'control: the revoke passed its gate and ran (its stream answered)', rv.status + ' ' + rv.text.slice(0, 200));
+    const r1 = await req('GET', `/${rid}/members?cached=1`);
+    const mineR = (b) => (b.members || []).find((m) => m.fellow_id === rfellow) || {};
+    ok(mineR(r0.body).submissions === 1 && mineR(r1.body).submissions === 2 && r1.body.cached_at !== r0.body.cached_at,
+      'after a revoke the next cached read re-reads the storage (the entry was forgotten)', JSON.stringify(r1.body));
+    await req('DELETE', `/${rid}`);
   }
 
   // ═══ §7 — B6/B9: the wizard, its own functions executed ═══════════════════

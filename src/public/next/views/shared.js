@@ -4547,12 +4547,20 @@ function loadTeamStats(token) {
 
 /** The people who sent, for one Shared Brain: the server's cached reading
  *  (`?cached=1`, dated `cached_at`), or a fresh read when asked. */
-function loadTeamPeople(token, connId, fresh) {
+function loadTeamPeople(token, connId, fresh, background) {
   const cur = tb.people[connId];
   if (cur === 'loading') return;
-  tb.people[connId] = 'loading';
   const mine = tb;
-  if (isCurrentMount(token) && viewMounted && cur === undefined) { /* the skeleton is already drawn */ } else if (isCurrentMount(token) && viewMounted) render(token);
+  // Fix round A (audit M1): a mount draws the kept reading at once and asks
+  // again behind it — the kept list stays on screen (dated "as of ‹age›")
+  // while the new one is read; only a first read shows the skeleton.
+  if (background && cur && typeof cur === 'object' && Array.isArray(cur.members)) {
+    if (mine.peopleReading && mine.peopleReading.has(connId)) return;
+    (mine.peopleReading || (mine.peopleReading = new Set())).add(connId);
+  } else {
+    tb.people[connId] = 'loading';
+    if (isCurrentMount(token) && viewMounted && cur === undefined) { /* the skeleton is already drawn */ } else if (isCurrentMount(token) && viewMounted) render(token);
+  }
   fetch('/api/sharedbrain/' + encodeURIComponent(connId) + '/members' + (fresh ? '' : '?cached=1'))
     .then((res) => res.json().catch(() => ({})).then((body) => ({ res, body })))
     .then(({ res, body }) => {
@@ -4562,15 +4570,29 @@ function loadTeamPeople(token, connId, fresh) {
       mine.people[connId] = v;
       teamCache.people[connId] = v;
     })
-    .catch((err) => { if (mine === tb) mine.people[connId] = { error: plainError(err) }; })
-    .finally(() => { if (mine === tb && isCurrentMount(token) && viewMounted) render(token); });
+    // A background re-read that fails keeps the kept reading (it stays dated).
+    .catch((err) => { if (mine === tb && !(background && cur && Array.isArray(cur.members))) mine.people[connId] = { error: plainError(err) }; })
+    .finally(() => {
+      if (mine.peopleReading) mine.peopleReading.delete(connId);
+      if (mine === tb && isCurrentMount(token) && viewMounted) render(token);
+    });
 }
 
-/** Prefetch (B-21): the people for every connection on screen, once. */
+/** Prefetch (B-21): the people for every connection on screen. A reading
+ *  kept from an earlier mount is drawn at once and asked again ONCE per mount
+ *  in the background (fix round A, audit M1): cache first, then refresh. */
 function teamEnsurePeople(token) {
   if (!viewMounted || state.loading || !state.enabled) return;
   const ids = tb.openId ? [tb.openId] : state.connections.map((c) => c.id);
-  for (const id of ids) if (tb.people[id] === undefined) loadTeamPeople(token, id, false);
+  const asked = tb.peopleAsked || (tb.peopleAsked = new Set());
+  for (const id of ids) {
+    if (asked.has(id)) continue;
+    const cur = tb.people[id];
+    if (cur === 'loading') continue;
+    asked.add(id);
+    if (cur === undefined) loadTeamPeople(token, id, false);
+    else if (cur && Array.isArray(cur.members)) loadTeamPeople(token, id, false, true);
+  }
 }
 
 function teamName(slug) {
@@ -4657,7 +4679,8 @@ function teamListModel() {
   m.state = 'ready';
   m.rows = TM.listRows(state.connections, {
     nameOf: teamName,
-    peopleOf: (id) => { const p = teamPeopleOf(id); return p ? p.members.length : null; },
+    // ONE figure for the list and the page (fix round A, gate #10).
+    peopleOf: (id) => TM.peopleCount(findConnection(id), teamPeopleOf(id)),
     mirrorPagesOf: teamMirrorPages,
   });
   m.rowBusy = {};
@@ -4758,7 +4781,7 @@ function teamBrainModel(conn) {
   drawn.add('pull');
   // ── Combine (admin, B-16/B-27): what waits, honestly; per-difference price ──
   if (isAdmin && !readOnly) {
-    const cs = TM.combineState(conn, people ? people.members : null, people ? people.self : null);
+    const cs = TM.combineState(conn, people ? people.members : null, people ? people.self : null, { at: people ? people.at : null });
     const paid = TM.combinePaid(conn);
     rows.push({
       key: 'synth', icon: 'merge', title: 'Combine new sends into the shared wiki',
@@ -4827,7 +4850,7 @@ function teamBrainModel(conn) {
   return {
     pro, id, name: conn.label || '(unnamed)',
     roleWord: role === 'read-only' ? 'reads only' : role,
-    facts: TM.brainFacts({ people: people ? people.members.length : null, pages }) || ' ',
+    facts: TM.brainFacts({ people: TM.peopleCount(conn, people), pages }) || ' ',
     needWord: send.kind === 'needs-you' ? 'Pages wait to send' : '',
     flow: TM.flowModel(conn, { nameOf: teamName, otherNames: others, pages }),
     sendRow: sendRow && sendRow.need ? sendRow : null,

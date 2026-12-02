@@ -117,13 +117,56 @@ export function combinePaid(conn) {
  * "since" = after the last combine run from this computer
  * (`last_synthesis_at`); never run → everyone who has sent.
  */
-export function combineState(conn, members, selfId) {
+/**
+ * How long a reading of "who wrote it" may be said as current (fix round A,
+ * audit M1). It matches the server's members cache (routes/sharedbrain.js
+ * MEMBERS_CACHE_TTL_MS): a page re-asks on every mount, and a reading older
+ * than this — or one taken before this computer's own last send — is drawn
+ * "as of ‹age›", never as a fact about now.
+ */
+export const PEOPLE_FRESH_MS = 10 * 60 * 1000;
+
+/** Is a reading of the people current enough to say "nothing new" from? */
+export function peopleStale(conn, at, now = Date.now()) {
+  const t = ms(at);
+  if (t === null) return true;
+  if (now - t > PEOPLE_FRESH_MS) return true;
+  const mine = ms(conn && conn.last_contribution_at);
+  return mine !== null && t < mine;
+}
+
+/**
+ * How many people sent, ONE figure for the list and the page (fix round A,
+ * gate #10). A reading taken before this computer's own last send cannot say
+ * "nobody has sent yet" — this computer has — so it says nothing (null).
+ */
+export function peopleCount(conn, people) {
+  if (!people || !Array.isArray(people.members)) return null;
+  const n = people.members.length;
+  const mine = ms(conn && conn.last_contribution_at);
+  const at = ms(people.at);
+  if (n === 0 && SBM.hasPushed(conn)) return null;
+  if (mine !== null && at !== null && at < mine && n === 0) return null;
+  return n;
+}
+
+export function combineState(conn, members, selfId, o) {
   if (!Array.isArray(members)) return { kind: 'unknown', text: 'Not read yet', count: null, names: [], canRun: true };
+  // A reading that is not current (older than PEOPLE_FRESH_MS, or from before
+  // this computer's own last send) never says "Nothing new": it says its age,
+  // neutral, and Combine keeps its button (audit M1).
+  const opts = o || {};
+  const now = num(opts.now) !== null ? opts.now : Date.now();
+  const stale = opts.at === undefined ? false : peopleStale(conn, opts.at, now);
   const since = ms(conn && conn.last_synthesis_at);
   const after = members.filter((m) => {
     const t = ms(m && m.last_contributed_at);
     return t !== null && (since === null || t > since);
   });
+  if (!after.length && stale) {
+    const age = fmtAge(opts.at, now);
+    return { kind: 'unknown', text: 'None seen' + (age ? ' · as of ' + age : ''), count: null, names: [], canRun: true, stale: true };
+  }
   if (!after.length) return { kind: 'ready', text: 'Nothing new to combine', count: 0, names: [], canRun: false };
   const names = after.map((m) => SBM.memberName(m, selfId)).map((n) => (n === 'you' ? 'You' : n));
   return {

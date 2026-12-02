@@ -316,6 +316,41 @@ section('§4 the REAL page: every state, both modes; one primary by state');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
+section('§4b fix round A — a stale reading never says "Nothing new" (M1); one people count (gate #10); the confirm keeps its price (m22)');
+{
+  // M1: the model.
+  const fresh = TM.combineState({ ...LAB, last_synthesis_at: ago(2) }, MEMBERS, 'f-you', { at: ago(0.05), now: NOW });
+  ok(fresh.text === 'Nothing new to combine' && fresh.canRun === false, 'a CURRENT reading with nobody since: "Nothing new to combine", no button');
+  const old = TM.combineState({ ...LAB, last_synthesis_at: ago(2) }, MEMBERS, 'f-you', { at: ago(1), now: NOW });
+  ok(old.kind === 'unknown' && old.canRun === true && /^None seen · as of /.test(old.text) && !/Nothing new/.test(old.text),
+    'a reading older than ' + TM.PEOPLE_FRESH_MS / 60000 + ' min: neutral "None seen · as of ‹age›", and Combine KEEPS its button', JSON.stringify(old));
+  const beforeMine = TM.combineState({ ...LAB, last_synthesis_at: ago(30), last_contribution_at: ago(0.02) }, MEMBERS.map((m) => ({ ...m, last_contributed_at: ago(40) })), 'f-you', { at: ago(0.05), now: NOW });
+  ok(beforeMine.canRun === true && beforeMine.kind === 'unknown', 'a reading taken before this computer’s own last send is not current either', JSON.stringify(beforeMine));
+  const some = TM.combineState(LAB, MEMBERS, 'f-you', { at: ago(5), now: NOW });
+  ok(some.text === '2 people sent since' && some.canRun, 'what a reading DID see is still said (2 people sent since), with the button');
+  // M1: the REAL page, stale reading → the Combine button is drawn, dated.
+  const stalePeople = { 'c-lab': { members: MEMBERS.map((m) => ({ ...m, last_contributed_at: ago(5 * DAY) })), self: 'f-you', at: ago(2) } };
+  const S = both('admin page, an old reading', { connections: [LAB], open: 'c-lab', people: stalePeople });
+  ok(/data-sb-action="synthesize-open"/.test(S.simple) && /None seen · as of/.test(S.sw) && !/Nothing new to combine/.test(S.sw),
+    'the page: a stale reading keeps Combine and says "None seen · as of ‹age›", never "Nothing new"', S.sw.slice(0, 400));
+  const F = both('admin page, a current reading, nobody since', { connections: [LAB], open: 'c-lab', people: { 'c-lab': { ...stalePeople['c-lab'], at: ago(0.02) } } });
+  ok(!/data-sb-action="synthesize-open"/.test(F.simple) && /Nothing new to combine/.test(F.sw), 'control: a current reading with nobody since draws "Nothing new to combine" and no button');
+  // Gate #10: one figure for the list and the page.
+  eq(TM.peopleCount(LAB, { members: [], at: ago(48) }), null, 'a reading of nobody, from before this computer sent: no figure (never "nobody has sent yet")');
+  eq(TM.peopleCount({ ...LAB, last_contribution_at: null }, { members: [], at: ago(1) }), 0, 'never sent, nobody read: 0 (said "nobody has sent yet")');
+  eq(TM.peopleCount(LAB, { members: MEMBERS, at: ago(1) }), 3, 'three people: 3');
+  const empty = { 'c-lab': { members: [], self: 'f-you', at: ago(48) } };
+  const L = both('list, empty old reading', { connections: [LAB], people: empty });
+  const P = both('page, empty old reading', { connections: [LAB], open: 'c-lab', people: empty });
+  ok(!/nobody has sent yet/.test(L.sw) && !/nobody has sent yet/.test(P.sw), 'the list and the page agree: neither says "nobody has sent yet" after this computer sent');
+  // Audit survivor m22: the Combine confirm keeps its cost sentence.
+  const C = both('Combine confirm open', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { synthesizeConfirmOpen: true } } });
+  const confirmSrc = C.simple.slice(C.simple.indexOf('Combine the new sends now?'));
+  const cost = SBM.synthCostWords(LAB.estimate);
+  ok(cost && words(confirmSrc).includes(words(cost)) && /\$0\.0005/.test(words(confirmSrc)), 'the Combine confirm SAYS its price (' + words(cost) + ')', words(confirmSrc).slice(0, 300));
+}
+
+// ═════════════════════════════════════════════════════════════════════════
 section('§5 the drawers');
 {
   const inv = TP.inviteDrawer({ name: 'Lab Notes', collaboratorsUrl: 'https://github.com/lab/lab-notes/settings/access', repoPath: 'lab/lab-notes', code: 'cur_inv_abc', loading: false });

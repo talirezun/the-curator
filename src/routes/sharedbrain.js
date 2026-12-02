@@ -1088,12 +1088,23 @@ router.post('/generate-invite', gate, (req, res) => {
 // `?cached=1` (the token check, the admin's revoke picker) always reads
 // GitHub, exactly as before, and refreshes the entry.
 const membersCache = new Map();
+// Fix round A (audit M1): an entry also EXPIRES. Another member's send moves
+// none of this computer's timestamps, so without an age limit a cached list
+// could say "nothing new to combine" for ever. Past this age a cached read
+// re-reads GitHub; the page re-asks on every mount and dates what it draws.
+// The view's PEOPLE_FRESH_MS (views/team/model.js) is the same figure.
+export const MEMBERS_CACHE_TTL_MS = 10 * 60 * 1000;
 function membersSignature(conn) {
   return [conn.last_push_at, conn.last_pull_at, conn.last_synthesis_at, conn.last_contribution_at]
     .map((v) => (typeof v === 'string' ? v : '')).join('|');
 }
 export function forgetMembers(id) { membersCache.delete(id); }
 export function __membersCacheSize() { return membersCache.size; }
+/** Test seam (fix round A): age an entry by `ms`, so a suite can prove the TTL. */
+export function __ageMembers(id, ms) {
+  const hit = membersCache.get(id);
+  if (hit) hit.at = new Date(Date.parse(hit.at) - ms).toISOString();
+}
 
 router.get('/:id/members', gate, async (req, res) => {
   const conn = loadConnectionOr404(req.params.id, res);
@@ -1102,7 +1113,8 @@ router.get('/:id/members', gate, async (req, res) => {
   const sig = membersSignature(conn);
   if (wantCached) {
     const hit = membersCache.get(conn.id);
-    if (hit && hit.sig === sig) {
+    const young = hit && Number.isFinite(Date.parse(hit.at)) && Date.now() - Date.parse(hit.at) < MEMBERS_CACHE_TTL_MS;
+    if (hit && hit.sig === sig && young) {
       return res.json({ members: hit.members, self_fellow_id: conn.fellow_id, cached_at: hit.at });
     }
   }
