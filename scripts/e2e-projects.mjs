@@ -623,6 +623,7 @@ try {
   await page.evaluate(() => location.reload());
   await until('the page again', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
   await delay(800);
+  await tab('now');
 
   // ── R8. Pro, 1440 ──
   await setPro(true);
@@ -792,8 +793,28 @@ try {
     await delay(300);
     const diff = await page.evaluate(() => { const r = document.getElementById('reader-root');
       const words = [...r.querySelectorAll('[class*="kit-diff"]')].filter((x) => !x.children.length).map((x) => x.textContent.trim());
-      return { oldWords: /old Curator words/.test(r.textContent), yours: words.some((w) => w === 'yours'), text: r.textContent.replace(/\s+/g, ' ').slice(0, 300) }; });
-    step('M3 live: an old AGENTS.md block’s difference labels The Curator’s retired words “old Curator words”, never “yours”', put === 200 && diff.oldWords && !diff.yours, JSON.stringify({ put, ...diff }));
+      return { oldWords: /old Curator words/.test(r.textContent), yours: words.some((w) => w === 'yours'), runs: r.querySelectorAll('.kit-diff-l').length,
+        summary: /old Curator lines? to replace/.test(r.textContent) && /your \d+ lines? stays?/.test(r.textContent), ticks: /`/.test(r.textContent),
+        line: ((r.querySelector('.kit-drawer-line, .kit-drawer-head p') || {}).textContent || ''), text: r.textContent.replace(/\s+/g, ' ').slice(0, 300) }; });
+    // Fix round B (gate #3): Simple says it line by line, no word runs, no ticks; the header counts by state.
+    step('gate #3 live (Simple): What changed is one line summary ("N old Curator lines to replace · your N line stays"), no word-level runs, no backticks', put === 200 && diff.summary && diff.runs === 0 && !diff.ticks && !diff.yours, JSON.stringify({ put, ...diff }));
+    step('gate #3 live: the drawer counts files by state, never "0 of N current"', !/ of \d+ current/.test(diff.text) && /\d+ old/.test(diff.text), diff.text);
+    await esc(); await closedReader();
+    await setPro(true);
+    await tab('agents');
+    await pressAt('#prj-agents-instructions');
+    await until('the instructions drawer (Pro)', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
+    await delay(300);
+    const dp = await page.evaluate(() => { const r = document.getElementById('reader-root');
+      const words = [...r.querySelectorAll('[class*="kit-diff"]')].filter((x) => !x.children.length).map((x) => x.textContent.trim());
+      return { oldWords: /old Curator words/.test(r.textContent), yours: words.some((w) => w === 'yours'), ticks: /`/.test(r.textContent) }; });
+    step('M3 live (Pro): the word-level runs label The Curator’s retired words “old Curator words”, never “yours”, and show no backticks', dp.oldWords && !dp.yours && !dp.ticks, JSON.stringify(dp));
+    await esc(); await closedReader();
+    await setPro(false);
+    await tab('agents');
+    await pressAt('#prj-agents-instructions');
+    await until('the instructions drawer again', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
+    await delay(300);
     await shot('drawer-r3-instructions-old');
     await page.evaluate(() => document.querySelectorAll('.cur-toast').forEach((t) => { t.style.display = 'none'; }));
     await pressAt('#reader-root #prj-dr-copy-message'); await delay(400);
