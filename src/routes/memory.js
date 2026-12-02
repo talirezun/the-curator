@@ -743,6 +743,20 @@ async function withScopeFacts(store, rows) {
 }
 
 /**
+ * v4.10.1 — mark the rows whose project NAME is in more than one domain
+ * (`domainNeeded: true`, absent otherwise): an MCP call naming only the
+ * project is refused as ambiguous there, so Copy agent instructions names the
+ * domain too. The store's own rule (`ambiguousProjectNames`); a store without
+ * it (a suite's stub) marks nothing.
+ */
+async function withNameFacts(store, rows) {
+  if (!rows.length || typeof store.ambiguousProjectNames !== 'function') return rows;
+  let amb;
+  try { amb = await store.ambiguousProjectNames(); } catch { return rows; }
+  return rows.map((r) => (r && amb.has(r.project) ? { ...r, domainNeeded: true } : r));
+}
+
+/**
  * Every project in one domain, newest first.
  *
  * `total` is the STORE's, which it takes before its own cap, so a truncated
@@ -753,8 +767,8 @@ async function withScopeFacts(store, rows) {
 async function projectsIn(store, domain) {
   const out = await store.listProjects(domain);
   if (out && out.ok === false) return { projects: [], total: 0, truncated: false, refusal: out };
-  const rows = await withScopeFacts(
-    store, (out && Array.isArray(out.projects) ? out.projects : []).map((r) => projectRow(domain, r)));
+  const rows = await withNameFacts(store, await withScopeFacts(
+    store, (out && Array.isArray(out.projects) ? out.projects : []).map((r) => projectRow(domain, r))));
   return {
     projects: rows,
     total: Number.isInteger(out && out.total) ? out.total : rows.length,
@@ -781,7 +795,7 @@ async function allProjects(store) {
   return {
     // ENRICHED AFTER THE CAP, never before: the per-row work is bounded by
     // what is actually returned.
-    projects: await withScopeFacts(store, rows.slice(0, MAX_PROJECTS)),
+    projects: await withNameFacts(store, await withScopeFacts(store, rows.slice(0, MAX_PROJECTS))),
     total,
     truncated: rows.length > MAX_PROJECTS || !!(out && out.truncated),
     layoutWarning: (out && out.layoutWarning) || null,

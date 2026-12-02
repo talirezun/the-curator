@@ -6353,8 +6353,12 @@ async function copyProjectAgentInstructions(project) {
  */
 async function copyForProject(project, kind) {
   const domain = state.activeSlug;
+  // v4.10.1: the row says when the project's name is in more than one domain
+  // (`domainNeeded`, the store's rule); the block then names the domain too.
+  const rows = state.projects && state.projects.slug === domain && Array.isArray(state.projects.rows) ? state.projects.rows : [];
+  const domainNeeded = rows.some((r) => r && r.project === project && r.domainNeeded === true);
   const text = kind === 'agent'
-    ? composeAgentInstructionsFull({ domain, project })
+    ? composeAgentInstructionsFull({ domain, project, domainNeeded })
     : domain + '/' + project;
   const token = myMountToken;
   let ok = false;

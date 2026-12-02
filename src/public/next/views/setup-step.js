@@ -916,10 +916,10 @@ export function repoFileRows(data) {
     const s = !f.present ? { state: 'none', word: 'no such file' }
       : !f.hasBlock ? { state: 'fix', word: 'no Curator block' }
         : f.wrongProject ? { state: 'fix', word: 'names ' + f.namesProject }
-          : !f.current ? { state: 'fix', word: 'block outdated' }
+          : !f.current ? { state: 'fix', word: f.diff && f.diff.domainMissing && f.diff.missingWords === 0 ? 'block doesn’t name the domain' : 'block outdated' }
             // v3.79.0 (amendment 2): the block does not fit in what the tool reads.
             : f.blockPastCap === true ? { state: 'fix', word: 'block past what it reads' }
-              : { state: 'ok', word: f.atTop ? 'block current · at the top' : 'block current' };
+              : { state: 'ok', word: (f.edited === true ? 'block current, with your edits' : 'block current') + (f.atTop ? ' · at the top' : '') };
     rows.push({ name: f.name, kind: 'instruction', present: !!f.present, ...s, readBy: f.tools.join(', '),
       tools: f.tools, toolIds: f.toolIds, path: root + '/' + f.name });
   }
@@ -2315,6 +2315,9 @@ export function openInAgentContent(data, toolId, opts = {}) {
 // `pill` ∈ ok · fix — the pill, when sent, decides the ink.
 const BLOCK_WORDS = {
   current: ['ok', 'current'],
+  // v4.10.1: every word of the current instructions is there, with the
+  // owner's own additions (a domain, a note) — Ready, never "older".
+  edited: ['ok', 'current, with your edits'],
   outdated: ['fix', 'outdated'],
   'wrong-project': ['fix', 'names another project'],
   'past-cap': ['fix', 'past what the harness reads'],
@@ -2419,6 +2422,34 @@ export function fileBodyHtml(text, block, cap, capLabel, md) {
 }
 
 /**
+ * WHAT DIFFERS from the current agent instructions (v4.10.1): the file
+ * route's bounded `block.diff` (added / missing runs of words, each with the
+ * current words just before it), said as one evidence section. Nothing when
+ * the block is byte-for-byte current. Every string is the file's or the
+ * current block's text, so all of it is escaped. Pure.
+ */
+export function blockDiffHtml(block) {
+  const d = block && block.diff && typeof block.diff === 'object' ? block.diff : null;
+  if (!d) return '';
+  const added = (Array.isArray(d.added) ? d.added : []).filter((x) => x && isStr(x.text));
+  const missing = (Array.isArray(d.missing) ? d.missing : []).filter((x) => x && isStr(x.text));
+  if (!added.length && !missing.length) return '';
+  const li = (verb, x) => '<li>' + escapeHtml(verb + ' “' + x.text + '”' + (isStr(x.after) && x.after ? ' after “…' + x.after + '”' : '') + '.') + '</li>';
+  const edited = block.state === 'edited';
+  const lead = edited
+    ? 'Every word of the current agent instructions is here. Your additions:'
+    : missing.length && d.domainMissing && !d.missingWords
+      ? 'This project’s name is in more than one domain, and these instructions don’t name the domain:'
+      : 'What differs from the current agent instructions:';
+  return '<section class="mem-setup-ev" data-block-diff="' + (edited ? 'edited' : 'older') + '"><h3 class="mem-setup-ev-h">'
+    + escapeHtml(edited ? 'Your edits' : 'What is missing') + '</h3>'
+    + '<p class="mem-setup-ev-p">' + escapeHtml(lead) + '</p><ul class="mem-setup-ev-lines">'
+    + missing.map((x) => li('Missing', x)).join('') + added.map((x) => li('Added', x)).join('')
+    + '</ul>' + (d.truncated ? '<p class="mem-setup-ev-p">' + escapeHtml('There are more differences than are listed here.') + '</p>' : '')
+    + '</section>';
+}
+
+/**
  * The reader payload for one Repository file. `resp` is the file route's
  * answer: undefined while it is being read; `{error}` when it could not be
  * (an older server has no such route — the reader then still shows the
@@ -2472,6 +2503,7 @@ export function fileReaderContent(data, name, resp, opts = {}) {
     const gw = gitWords(isMarker && resp.marker && typeof resp.marker === 'object' ? resp.marker : resp.git);
     if (gw) lines.push(gw);
     if (!isMarker && !resp.block) lines.push('No agent instructions in this file.');
+    const diffHtml = !isMarker && resp.block ? blockDiffHtml(resp.block) : '';
     if (resp.block && Number.isFinite(resp.block.start) && resp.block.start >= text.length) {
       lines.push('The agent instructions start past the part shown here.');
     }
@@ -2479,6 +2511,7 @@ export function fileReaderContent(data, name, resp, opts = {}) {
       lines.push((capTool || 'The harness') + ' reads the first ' + resp.cap.bytes.toLocaleString('en-US') + ' bytes; this file is shorter.');
     }
     body = (lines.length ? '<p class="mem-setup-ev-p">' + escapeHtml(lines.join(' ')) + '</p>' : '')
+      + diffHtml
       + '<div class="mem-setup-file">' + (isMarker
         ? escPre(text)
         : fileBodyHtml(text, resp.block || null, resp.cap && Number.isFinite(resp.cap.at) ? resp.cap : null, capTool, opts.md)) + '</div>';

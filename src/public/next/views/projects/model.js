@@ -211,7 +211,9 @@ export function shortReason(f) {
   if (k === 'bridge' || k === 'bridge-file') return 'Its connection to The Curator needs a fix';
   if (k === 'skills') return f && f.reason === 'missing' ? 'Its skills are not installed' : 'Its skills are out of date';
   if (k === 'block-missing') return 'Its instructions don’t mention this project yet';
-  if (k === 'block-outdated') return 'Its instructions are out of date, so it may skip saving';
+  if (k === 'block-outdated') return f && f.reason === 'domain-missing'
+    ? 'Its instructions don’t name the domain, so its calls are refused'
+    : 'Its instructions are out of date, so it may skip saving';
   if (k === 'block-wrong') return 'Its instructions point at another project';
   if (k === 'block-cap') return 'Its instruction file is too long to be read in full';
   if (k === 'wrong-scope') return 'It saved under another name';
@@ -1113,7 +1115,8 @@ export function agentChecklist(t, data, o = {}) {
     let reason;
     const nothing = ' Nothing to paste into ' + label + ' itself — it reads ' + file + ' from the folder you open.';
     if (x.state === 'done') {
-      reason = 'The instructions are current' + (fileRec && fileRec.atTop ? ', at the top of ' : ' in ') + file + (g ? ', ' + g : '') + '.' + nothing;
+      reason = 'The instructions are current' + (fileRec && fileRec.edited === true ? ', with your edits,' : '')
+        + (fileRec && fileRec.atTop ? ', at the top of ' : ' in ') + file + (g ? ', ' + g : '') + '.' + nothing;
     } else if (x.state === 'fix' && f && repo && fileRec && fileRec.present === false) {
       // The file is not there at all: the card says so (audit minor 6), as
       // the project's instructions card does ("not in the folder yet").
@@ -1220,8 +1223,8 @@ export function instructionsCard(data, o = {}) {
     else if (!r.present) { kind = 'needs-you'; word = 'not in the folder yet'; }
     else if (!r.hasBlock) { kind = 'needs-you'; word = 'doesn’t mention this project'; }
     else if (r.wrongProject) { kind = 'needs-you'; word = 'names another project'; }
-    else if (!r.current) { kind = 'needs-you'; word = 'older instructions'; }
-    else { kind = 'ready'; word = 'current' + (r.atTop ? ' · at the top' : ''); }
+    else if (!r.current) { kind = 'needs-you'; word = r.diff && r.diff.domainMissing && r.diff.missingWords === 0 ? 'doesn’t name the domain' : 'older instructions'; }
+    else { kind = 'ready'; word = (r.edited === true ? 'current, with your edits' : 'current') + (r.atTop ? ' · at the top' : ''); }
     const g = r ? gitPhrase(r.git) : '';
     return { id: 'file:' + f.name, name: f.name, kind, meta: [word, 'read by ' + f.readers.join(', '), g].filter(Boolean).join(' · ') };
   }).sort((a, b) => a.name.localeCompare(b.name));

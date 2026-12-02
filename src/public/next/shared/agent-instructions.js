@@ -186,7 +186,8 @@ export const TEMPLATE = [
  * handoff later. Every caller reads both names off a row the store produced,
  * so there is no legitimate path here with either missing.
  *
- * @param {{domain: string, project: string}} args
+ * @param {{domain: string, project: string, domainNeeded?: boolean}} args
+ *   `domainNeeded: true` names the domain at both calls (see renderTemplate).
  * @returns {string} heading, blank line, block; one trailing newline.
  */
 export function composeAgentInstructions(args) {
@@ -200,10 +201,38 @@ export function composeAgentInstructions(args) {
   if (!domain || !project) {
     throw new Error('composeAgentInstructions needs both a domain and a project');
   }
-  const body = TEMPLATE
+  return HEADING + '\n\n' + renderTemplate(TEMPLATE, { domain, project, domainNeeded: a.domainNeeded === true });
+}
+
+/**
+ * The one place a template's placeholders are filled — the Copy control
+ * (above) and Setup's instruction-file check (src/brain/setup-check.js,
+ * which is handed `TEMPLATE` and calls this) read the SAME composed text.
+ *
+ * `domainNeeded` (v4.10.1) is true when the project's NAME is found in more
+ * than one domain (`ambiguousProjectNames()` in src/brain/working-state.js,
+ * the same rule by which the store refuses a call without `domain` as
+ * `project_ambiguous`). Then, and only then, each of the paragraph's two
+ * `project "{{PROJECT}}"` calls is rendered as
+ * `project "<project>" and domain "<domain>"`. TEMPLATE itself is NOT edited
+ * and its pins do not move: a name found in one domain renders byte for byte
+ * what it always did. The ambiguous rendering is UNMEASURED (the 2026-09-25/26
+ * runs used one-domain names) — but the measured text, for such a name, gets
+ * every read and save refused, so there is nothing measured to preserve.
+ *
+ * @param {string} template
+ * @param {{domain: string, project: string, domainNeeded?: boolean}} args
+ * @returns {string}
+ */
+export function renderTemplate(template, { domain, project, domainNeeded = false } = {}) {
+  let t = String(template);
+  if (domainNeeded === true) {
+    t = t.split('project "{{PROJECT}}"').join('project "{{PROJECT}}" and domain "{{DOMAIN}}"');
+  }
+  return t
     .split('{{DOMAIN_PROJECT}}').join(domain + '/' + project)
+    .split('{{DOMAIN}}').join(domain)
     .split('{{PROJECT}}').join(project);
-  return HEADING + '\n\n' + body;
 }
 
 /**

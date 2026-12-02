@@ -2401,6 +2401,55 @@ function nearProjectNames(wanted, rows) {
 }
 
 /**
+ * Every (domain, project) a bare project NAME reaches when no domain is
+ * given — THE rule `resolveProject`'s no-domain arm applies, and the only
+ * copy of it: more than one hit is the `project_ambiguous` refusal.
+ *
+ * The bare-domain arm is added to the hits rather than checked first, so a
+ * NAMED project that happens to share a domain's name is reported as the
+ * ambiguity it is instead of one silently winning.
+ *
+ * Pure: `rows` is `listAllProjects(...).projects`, `domains` is
+ * `listDomains()`.
+ */
+function projectNameHits(name, rows, domains) {
+  const hits = (rows || []).filter((p) => p.project === name);
+  if ((domains || []).includes(name) && !hits.some((h) => h.domain === name && h.project === name)) {
+    hits.push({ domain: name, project: name, isDefaultProject: true });
+  }
+  return hits;
+}
+
+/**
+ * The project names that an MCP call WITHOUT a domain refuses as ambiguous
+ * (v4.10.1): name → the domains it is found in, sorted, for every name found
+ * in more than one. Read with exactly the calls `resolveProject` makes, and
+ * through `projectNameHits`, so "the app says the domain is needed" and "the
+ * store refuses the call without it" cannot disagree.
+ *
+ * Used by Copy agent instructions (the block then names the domain at its two
+ * calls) and by Setup's instruction-file check. Read-only; never throws.
+ *
+ * @returns {Promise<Map<string, string[]>>}
+ */
+export async function ambiguousProjectNames() {
+  let domains = [];
+  try { domains = await listDomains(); } catch { domains = []; }
+  let rows = [];
+  try {
+    const all = await listAllProjects({ namesOnly: true });
+    rows = Array.isArray(all && all.projects) ? all.projects : [];
+  } catch { rows = []; }
+  const names = new Set([...rows.map((r) => r && r.project).filter((n) => typeof n === 'string' && n), ...domains]);
+  const out = new Map();
+  for (const name of names) {
+    const ds = [...new Set(projectNameHits(name, rows, domains).map((h) => h.domain))].sort();
+    if (ds.length > 1) out.set(name, ds);
+  }
+  return out;
+}
+
+/**
  * Resolve a project name to exactly one (domain, project), or refuse.
  *
  * NEVER GUESSES. Several hits are an ambiguity reported with its candidates;
@@ -2478,13 +2527,7 @@ export async function resolveProject(input = {}) {
     return { ok: false, error: 'project_required', message: 'Name a project, or a domain.', candidates: [] };
   }
   const all = await listAllProjects({ namesOnly: true });
-  const hits = (all.projects || []).filter((p) => p.project === wantProject);
-  // The bare-domain arm. Added to `hits` rather than checked first, so a NAMED
-  // project that happens to share a domain's name is reported as the ambiguity
-  // it is instead of one silently winning.
-  if (domains.includes(wantProject) && !hits.some((h) => h.domain === wantProject && h.project === wantProject)) {
-    hits.push({ domain: wantProject, project: wantProject, isDefaultProject: true });
-  }
+  const hits = projectNameHits(wantProject, all.projects || [], domains);
   if (hits.length === 1) {
     return {
       ok: true, domain: hits[0].domain, project: hits[0].project,

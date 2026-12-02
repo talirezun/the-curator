@@ -33,6 +33,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { shortMachineNames } from '../public/next/shared/machine-name.js';
+import { renderTemplate } from '../public/next/shared/agent-instructions.js';
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor,
 } from './harness-adapters.js';
@@ -679,11 +680,12 @@ function locateBlock(norm, leadIndex, bodyEnd) {
  * check and by the file reader route, so the two never disagree. Offsets are
  * into the LF-normalised text, returned as `norm`.
  */
-export function analyseInstructionText(text, { domain, project, template, cap = null } = {}) {
+export function analyseInstructionText(text, { domain, project, template, cap = null, domainNeeded = false } = {}) {
   const raw = String(text ?? '');
   const norm = raw.replace(/\r\n/g, '\n');
   const rec = {
     bytes: Buffer.byteLength(raw), hasBlock: false, current: false, namesProject: null, wrongProject: false,
+    edited: false, blockState: null, blockDiff: null,
     atTop: false, overCap: false, blockPastCap: false, blockStartsPastCap: false,
     blockStart: null, blockEnd: null, blockStartBytes: null, blockEndBytes: null, norm,
   };
@@ -703,8 +705,13 @@ export function analyseInstructionText(text, { domain, project, template, cap = 
   rec.namesProject = m ? m[1] : null;
   rec.wrongProject = !!(rec.namesProject && domain && project && rec.namesProject !== `${domain}/${project}`);
   let bodyEnd = null;
+  let plainBody = null;
   if (typeof template === 'string' && domain && project) {
-    const body = template.split('{{DOMAIN_PROJECT}}').join(`${domain}/${project}`).split('{{PROJECT}}').join(project);
+    // The SAME composition Copy agent instructions hands out (renderTemplate,
+    // agent-instructions.js) — with the domain at both calls when the
+    // project's name is found in more than one domain (v4.10.1).
+    const body = renderTemplate(template, { domain, project, domainNeeded: domainNeeded === true });
+    plainBody = renderTemplate(template, { domain, project });
     // WHITESPACE-INSENSITIVE, WORD-EXACT (v3.77.0 screen review): an owner's
     // paste or editor re-wraps the block's lines, and a block identical in
     // every word but wrapped differently IS the current text. Runs of
@@ -716,8 +723,30 @@ export function analyseInstructionText(text, { domain, project, template, cap = 
     const c = collapseWithMap(norm);
     const at = want ? c.out.indexOf(want) : -1;
     rec.current = at !== -1;
-    if (rec.current) bodyEnd = c.map[at + want.length - 1] + 1;
+    if (rec.current) { bodyEnd = c.map[at + want.length - 1] + 1; rec.blockState = 'current'; }
   }
+  // v4.10.1 — CURRENT, WITH YOUR EDITS. Not byte-equal is not "older": an
+  // owner adds `domain "projects"` to a call, a note inside the paragraph, a
+  // sentence of their own. compareBlock lines the block up word by word
+  // against the current paragraph; when every word of it is still there, in
+  // order, the block is current with additions (Ready, and the additions are
+  // listed). A word of the current paragraph that is NOT there is what makes
+  // it older — every released earlier paragraph misses some
+  // (scripts/fixtures/agent-instructions-history/).
+  if (!rec.current && !rec.wrongProject && plainBody !== null && lead !== -1) {
+    const region = locateBlock(norm, lead, null);
+    const cmp = compareBlock(plainBody, norm.slice(lead, region.end), {
+      domain, project, domainNeeded: domainNeeded === true,
+    });
+    rec.blockDiff = cmp.diff;
+    if (cmp.complete) {
+      rec.current = true;
+      rec.edited = true;
+      rec.blockState = 'edited';
+      bodyEnd = lead + cmp.endOffset;
+    } else rec.blockState = 'older';
+  } else if (rec.wrongProject) rec.blockState = 'wrong-project';
+  else if (!rec.current && plainBody !== null) rec.blockState = 'older';
   if (lead !== -1) {
     const { start, end } = locateBlock(norm, lead, bodyEnd);
     rec.blockStart = start;
@@ -746,6 +775,133 @@ export function analyseInstructionText(text, { domain, project, template, cap = 
     }
   }
   return rec;
+}
+
+/** At most this many words of a block are compared (the region runs to the next heading). */
+const COMPARE_MAX_WORDS = 3000;
+/** At most this many added / missing runs are reported, each cut to RUN_MAX_CHARS. */
+const DIFF_MAX_RUNS = 6;
+const RUN_MAX_CHARS = 160;
+const CONTEXT_WORDS = 5;
+
+/** Words of `s` with their offsets: split on whitespace, the same collapse as the exact check. */
+function wordsOf(s) {
+  const out = [];
+  const re = /\S+/g;
+  let m;
+  while ((m = re.exec(s)) && out.length < COMPARE_MAX_WORDS) out.push({ w: m[0], at: m.index, end: m.index + m[0].length });
+  return out;
+}
+
+const cut = (raw) => { const t = String(raw).replace(/\s+/g, ' ').trim(); return t.length > RUN_MAX_CHARS ? t.slice(0, RUN_MAX_CHARS - 1) + '…' : t; };
+
+/**
+ * The file's block against the CURRENT paragraph, word by word (v4.10.1).
+ *
+ * `want` is the current paragraph 1 for this project (the ONE-domain
+ * rendering); `region` is the file's text from the block's lead sentence to
+ * the next heading. Words are whitespace-separated, so a re-wrapped or
+ * re-indented block compares equal (the exact check's own rule); every other
+ * character of a word must match.
+ *
+ * The alignment is a longest common subsequence, backtracked from the
+ * EARLIEST end that reaches its full length (so prose after the paragraph —
+ * the next three paragraphs, the owner's own text — is "after the block",
+ * never mistaken for an addition) and preferring the LATEST match inside it
+ * (so an insertion "and domain "x" (…) and read" is reported as the words the
+ * owner typed, not shifted onto a repeated "and").
+ *
+ *   complete  every word of `want` is in the region, in order — and, when the
+ *             project's name is found in more than one domain, the matched
+ *             span names this domain (`domain "<d>"`, `domain: <d>`, …) —
+ *             so the block is current with additions;
+ *   diff      { added: [{text, after}], missing: [{text, after}],
+ *               addedWords, missingWords, truncated, domainMissing } —
+ *             bounded: at most DIFF_MAX_RUNS runs each, RUN_MAX_CHARS per run.
+ *
+ * Pure.
+ */
+export function compareBlock(want, region, { domain = '', domainNeeded = false } = {}) {
+  const a = wordsOf(String(want ?? ''));
+  const b = wordsOf(String(region ?? ''));
+  const n = a.length;
+  const m = b.length;
+  // P[i][j] = LCS of a[0..i) and b[0..j), rows of m+1.
+  const W = m + 1;
+  const P = new Uint16Array((n + 1) * W);
+  for (let i = 1; i <= n; i++) {
+    const ai = a[i - 1].w;
+    for (let j = 1; j <= m; j++) {
+      P[i * W + j] = ai === b[j - 1].w ? P[(i - 1) * W + j - 1] + 1
+        : Math.max(P[(i - 1) * W + j], P[i * W + j - 1]);
+    }
+  }
+  const best = P[n * W + m];
+  let jEnd = m;
+  while (jEnd > 0 && P[n * W + jEnd - 1] === best) jEnd--;
+  // Backtrack from (n, jEnd), diagonal first.
+  const matchedB = new Array(m).fill(false);
+  const matchedA = new Array(n).fill(false);
+  const pairB = new Array(m).fill(-1);
+  let i = n;
+  let j = jEnd;
+  while (i > 0 && j > 0) {
+    if (a[i - 1].w === b[j - 1].w && P[i * W + j] === P[(i - 1) * W + j - 1] + 1) {
+      matchedA[i - 1] = true; matchedB[j - 1] = true; pairB[j - 1] = i - 1; i--; j--;
+    } else if (P[i * W + j - 1] >= P[(i - 1) * W + j]) j--;
+    else i--;
+  }
+  const firstB = matchedB.indexOf(true);
+  const lastB = matchedB.lastIndexOf(true);
+  const runs = (matched, from, to) => {
+    const out = [];
+    let k = from;
+    while (k < to) {
+      if (matched[k]) { k++; continue; }
+      const s = k;
+      while (k < to && !matched[k]) k++;
+      out.push([s, k]);
+    }
+    return out;
+  };
+  // An addition is a word INSIDE the matched span; before the first matched
+  // word cannot happen (the region starts at the lead) and after the last is
+  // the rest of the file.
+  const addedRuns = firstB === -1 ? [] : runs(matchedB, firstB, lastB + 1);
+  const missingRuns = runs(matchedA, 0, n);
+  /** The few `want` words just before a position — where a run sits. */
+  const afterA = (k) => a.slice(Math.max(0, k - CONTEXT_WORDS), k).map((x) => x.w).join(' ');
+  /** For an added run at b[s]: the want words matched just before it. */
+  const afterB = (s) => {
+    let k = s - 1;
+    while (k >= 0 && !matchedB[k]) k--;
+    return k < 0 ? '' : afterA(pairB[k] + 1);
+  };
+  const regionText = String(region ?? '');
+  const span = firstB === -1 ? '' : regionText.slice(b[firstB].at, b[lastB].end);
+  let domainMissing = false;
+  if (domainNeeded && domain) {
+    const esc = String(domain).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    domainMissing = !new RegExp('\\bdomain\\b[`"\'*]*\\s*[:=]?\\s*[`"\'*]*' + esc + '(?![A-Za-z0-9_-])').test(span);
+  }
+  const missingWords = missingRuns.reduce((t, [s, e]) => t + (e - s), 0);
+  const addedWords = addedRuns.reduce((t, [s, e]) => t + (e - s), 0);
+  const diff = {
+    added: addedRuns.slice(0, DIFF_MAX_RUNS).map(([s, e]) => ({ text: cut(regionText.slice(b[s].at, b[e - 1].end)), after: afterB(s) })),
+    missing: [
+      ...(domainMissing ? [{ text: `domain "${domain}"`, after: '', domain: true }] : []),
+      ...missingRuns.map(([s, e]) => ({ text: cut(a.slice(s, e).map((x) => x.w).join(' ')), after: afterA(s) })),
+    ].slice(0, DIFF_MAX_RUNS),
+    addedWords,
+    missingWords,
+    truncated: addedRuns.length > DIFF_MAX_RUNS || missingRuns.length + (domainMissing ? 1 : 0) > DIFF_MAX_RUNS || b.length >= COMPARE_MAX_WORDS,
+    domainMissing,
+  };
+  return {
+    complete: n > 0 && missingWords === 0 && !domainMissing,
+    endOffset: lastB === -1 ? 0 : b[lastB].end,
+    diff,
+  };
 }
 
 /** Run git read-only in `cwd`. Never throws; resolves `{ok, out}`. */
@@ -1373,7 +1529,7 @@ export function collectProjectSetup(o) {
     else if (!repoPath) row.block = { state: STATES.NOT_CHECKED, word: 'not checked', note: 'no repository set on this computer' };
     else {
       const files = names.map((n) => ({ ...inspectInstructionFile(path.join(repoPath, n), {
-        domain, project, template: o.template, cap,
+        domain, project, template: o.template, cap, domainNeeded: o.domainNeeded === true,
       }), name: n }));
       const withBlock = files.filter((f) => f.hasBlock);
       best = withBlock.find((f) => f.current && !f.wrongProject) || withBlock[0] || null;
@@ -1381,6 +1537,9 @@ export function collectProjectSetup(o) {
         travels: TRAVELS.PROJECT_GIT,
         files: files.map((f) => ({
           name: f.name, present: f.present, hasBlock: f.hasBlock, current: f.current, wrongProject: f.wrongProject,
+          // v4.10.1: current · edited (current, with your edits) · older ·
+          // wrong-project; `diff` the bounded word-level difference.
+          ...(f.hasBlock ? { blockState: f.blockState, edited: f.edited === true, ...(f.blockDiff ? { diff: f.blockDiff } : {}) } : {}),
           namesProject: f.namesProject, atTop: f.atTop, overCap: f.overCap, blockPastCap: f.blockPastCap, bytes: f.bytes,
           mtime: Number.isFinite(f.mtimeMs) ? new Date(f.mtimeMs).toISOString() : null,
           ...(cap ? { cap } : {}),
@@ -1419,11 +1578,28 @@ export function collectProjectSetup(o) {
           simpleText: `The instruction file ${best.name} in ${repoDisplay} names another project (${best.namesProject}), so ${label} opens that one instead of ${domain}/${project}.`,
         }, blockFixes(best.name, 'Use this project’s Curator instructions'));
       } else if (!best.current) {
-        Object.assign(row.block, { state: STATES.FIX, word: 'outdated', note: best.name });
-        blockItem = item({ ...at, kind: 'block-outdated', file: best.name,
-          text: `${best.name} in ${repoDisplay} has older Curator instructions, so ${label} may not re-read on “continue” or save under its own name.`,
-          simpleText: `The instruction file ${best.name} in ${repoDisplay} has older instructions, so ${label} may not re-read on “continue” or save under its own name.`,
-          detail: 'Replace them with the current instructions at the very top, then commit and push.',
+        // v4.10.1 — say WHAT is missing. A block that has every word of the
+        // current paragraph but not the domain (the project's name is in
+        // more than one domain) is its own reason: the calls are refused.
+        const dfx = best.blockDiff || null;
+        const onlyDomain = !!(dfx && dfx.domainMissing && dfx.missingWords === 0);
+        const missing = dfx ? dfx.missing.map((x) => x.text) : [];
+        const missingLine = missing.length
+          ? ` Missing from it: ${missing.slice(0, 3).map((x) => `“${x}”`).join(', ')}${missing.length > 3 || dfx.truncated ? ' and more' : ''}.`
+          : '';
+        Object.assign(row.block, { state: STATES.FIX, word: onlyDomain ? 'doesn’t name the domain' : 'outdated', note: best.name });
+        const domainsWord = Array.isArray(o.nameInDomains) && o.nameInDomains.length > 1 ? o.nameInDomains.join(' and ') : 'more than one domain';
+        blockItem = item({ ...at, kind: 'block-outdated', file: best.name, ...(onlyDomain ? { reason: 'domain-missing' } : {}),
+          ...(missing.length ? { missing: missing.slice(0, 6) } : {}),
+          text: onlyDomain
+            ? `${best.name} in ${repoDisplay} doesn’t name the domain ${domain}, and the project name ${project} is in ${domainsWord}, so ${label}’s Curator calls are refused as ambiguous.`
+            : `${best.name} in ${repoDisplay} has older Curator instructions, so ${label} may not re-read on “continue” or save under its own name.`,
+          simpleText: onlyDomain
+            ? `The instruction file ${best.name} in ${repoDisplay} doesn’t say which domain ${project} is in, and that name is in ${domainsWord}, so ${label} can’t open it.`
+            : `The instruction file ${best.name} in ${repoDisplay} has older instructions, so ${label} may not re-read on “continue” or save under its own name.`,
+          detail: (onlyDomain
+            ? 'Replace them with the current instructions (they name the domain) at the very top, then commit and push.'
+            : 'Replace them with the current instructions at the very top, then commit and push.') + (onlyDomain ? '' : missingLine),
         }, blockFixes(best.name, 'Update The Curator instructions'));
       } else if (cap && best.blockPastCap) {
         // v3.79.0 — ONLY when the block does not fit in what the tool reads.
@@ -1437,7 +1613,8 @@ export function collectProjectSetup(o) {
           detail: 'Move them to the top, then commit and push.',
         }, [FIX.reveal(path.join(repoPath, best.name), `Reveal ${best.name}`), ...commitFixes(best.name, 'Move The Curator instructions to the top')]);
       } else {
-        Object.assign(row.block, { state: STATES.OK, word: best.atTop ? 'current · at the top' : 'current', note: best.name });
+        const cw = best.edited ? 'current, with your edits' : 'current';
+        Object.assign(row.block, { state: STATES.OK, word: best.atTop ? `${cw} · at the top` : cw, note: best.name, ...(best.edited ? { edited: true } : {}) });
       }
       if (blockItem) toFix.push(blockItem);
     }
@@ -1452,7 +1629,11 @@ export function collectProjectSetup(o) {
       const lines = [row.block.word + (row.block.note ? ` — ${row.block.note}` : '')];
       if (names.length) lines.push(`${label} reads ${names.join(' and ')}${a?.instructionFile?.firstMatch ? ' (the first one found wins)' : ''}.`);
       for (const f of row.block.files || []) {
-        lines.push(`${f.name}: ${!f.present ? 'not in the repository' : !f.hasBlock ? 'no Curator block' : f.wrongProject ? `block names ${f.namesProject}` : f.current ? `current${f.atTop ? ', at the top' : ''}` : 'an older block'}.`);
+        lines.push(`${f.name}: ${!f.present ? 'not in the repository' : !f.hasBlock ? 'no Curator block' : f.wrongProject ? `block names ${f.namesProject}` : f.current ? `current${f.edited ? ', with your edits' : ''}${f.atTop ? ', at the top' : ''}` : 'an older block'}.`);
+        if (f.hasBlock && f.diff) {
+          for (const x of f.diff.added.slice(0, 3)) lines.push(`${f.name}: added “${x.text}”${x.after ? ` after “…${x.after}”` : ''}.`);
+          for (const x of f.diff.missing.slice(0, 3)) lines.push(`${f.name}: missing “${x.text}”${x.after ? ` after “…${x.after}”` : ''}.`);
+        }
       }
       const first = (row.block.files || []).find((f) => f.present) || (row.block.files || [])[0];
       evidence.push({ heading: 'Instruction block', lines, ...(repoPath && first ? { reveal: path.join(repoPath, first.name) } : {}) });

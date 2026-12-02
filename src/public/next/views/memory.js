@@ -4928,6 +4928,19 @@ function renderCopyOutcome() {
 }
 
 /**
+ * v4.10.1 — is this project's NAME in more than one domain? Then an MCP call
+ * naming only the project is refused as ambiguous, and the copied block names
+ * the domain too. The server says so (`domainNeeded`, the store's own rule) on
+ * the setup payload and on the project's index row; either is enough.
+ */
+function domainNeededFor(domain, project) {
+  const s = state.setup;
+  if (s && s.domain === domain && s.project === project && s.data && s.data.domainNeeded === true) return true;
+  const rows = Array.isArray(state.projects) ? state.projects : [];
+  return rows.some((r) => r && r.domain === domain && r.project === project && r.domainNeeded === true);
+}
+
+/**
  * Compose the block for the project on screen and put it on the clipboard.
  *
  * The pair is captured BEFORE the await and the outcome is stamped with it,
@@ -4938,7 +4951,7 @@ function renderCopyOutcome() {
 async function copyAgentInstructions(token) {
   const domain = state.activeDomain;
   const project = state.activeProject;
-  const text = composeAgentInstructionsFull({ domain, project });
+  const text = composeAgentInstructionsFull({ domain, project, domainNeeded: domainNeededFor(domain, project) });
   let ok = false;
   try {
     await navigator.clipboard.writeText(text);

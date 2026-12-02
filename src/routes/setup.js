@@ -432,6 +432,19 @@ router.get('/projects/:domain/:project', async (req, res) => {
 });
 
 /** The whole project check, as the GET answers it (also run by the file reader when it has no tool list yet). */
+/**
+ * v4.10.1 — the domains this project's NAME is found in, when more than one
+ * (`ambiguousProjectNames`, the store's own `project_ambiguous` rule), else
+ * []. Copy agent instructions then names the domain at both calls, and the
+ * instruction-file check expects it. Never throws.
+ */
+async function nameDomainsOf(project) {
+  try {
+    const amb = await workingState.ambiguousProjectNames();
+    return amb.get(project) || [];
+  } catch { return []; }
+}
+
 async function projectPayload(domain, project) {
   {
     const repoPath = getProjectRepo(domain, project);
@@ -492,10 +505,12 @@ async function projectPayload(domain, project) {
         if (isFile) instructionGit[n] = await inspectGitFile(repoPath, n);
       }
     }
+    const nameInDomains = await nameDomainsOf(project);
+    const domainNeeded = nameInDomains.length > 1;
     const result = collectProjectSetup({
       domain, project, pairs, machine: mf, machineRows, home: home(),
       repo, marker, template: TEMPLATE, addedTools: getSetupTools(), customTools: customToolIds(),
-      sync, thisVersion: appVersion(), instructionGit,
+      sync, thisVersion: appVersion(), instructionGit, domainNeeded, nameInDomains,
     });
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));
     // Copyable entries and skill links on each row (v3.78.0).
@@ -545,6 +560,10 @@ async function projectPayload(domain, project) {
       repoSuggestions: candidates.map((c) => ({ root: c.path, reachable: true, inGit: existsSync(path.join(c.path, '.git')), rootDisplay: c.display })),
       machine: { ids: mf.ids, split: mf.ids.length > 1, installIds: mf.installIds, installs: mf.installs },
       markerLine: `${domain}/${project}`,
+      // v4.10.1: the project's name is in more than one domain, so the agent
+      // instructions name the domain (Copy composes them with it).
+      domainNeeded,
+      ...(domainNeeded ? { nameInDomains: nameInDomains.slice(0, 20) } : {}),
       addedTools: getSetupTools(),
       customTools: getSetupCustomTools(),
       addable: addableFor(result.tools.map((t) => t.id)),
@@ -682,15 +701,20 @@ router.get('/projects/:domain/:project/file', async (req, res) => {
       return res.json(out);
     }
     const cap = capOf();
-    const a = analyseInstructionText(raw, { domain, project, template: TEMPLATE, cap: cap ? cap.bytes : null });
+    const domainNeeded = (await nameDomainsOf(project)).length > 1;
+    const a = analyseInstructionText(raw, { domain, project, template: TEMPLATE, cap: cap ? cap.bytes : null, domainNeeded });
+    // v4.10.1: `edited` = current, with the owner's own additions; `diff` is
+    // the bounded word-level difference (added / missing runs), never the file.
+    const okWord = a.edited ? 'edited' : 'current';
+    const diffOf = a.blockDiff && (a.edited || !a.current) && !a.wrongProject ? { diff: a.blockDiff } : {};
     if (a.hasBlock && Number.isInteger(a.blockStart)) {
-      const state = a.wrongProject ? 'wrong-project' : !a.current ? 'outdated' : (cap && a.blockPastCap) ? 'past-cap' : 'current';
+      const state = a.wrongProject ? 'wrong-project' : !a.current ? 'outdated' : (cap && a.blockPastCap) ? 'past-cap' : okWord;
       out.block = {
-        start: a.blockStart, end: a.blockEnd, state, pill: state === 'current' ? 'ok' : 'fix',
-        namesProject: a.namesProject, startBytes: a.blockStartBytes, endBytes: a.blockEndBytes,
+        start: a.blockStart, end: a.blockEnd, state, pill: state === 'current' || state === 'edited' ? 'ok' : 'fix',
+        namesProject: a.namesProject, startBytes: a.blockStartBytes, endBytes: a.blockEndBytes, ...diffOf,
       };
     } else if (a.hasBlock) {
-      out.block = { start: null, end: null, state: a.wrongProject ? 'wrong-project' : a.current ? 'current' : 'outdated', pill: a.current && !a.wrongProject ? 'ok' : 'fix', namesProject: a.namesProject };
+      out.block = { start: null, end: null, state: a.wrongProject ? 'wrong-project' : a.current ? okWord : 'outdated', pill: a.current && !a.wrongProject ? 'ok' : 'fix', namesProject: a.namesProject, ...diffOf };
     }
     if (cap) {
       // The char offset in `text` where the tool stops reading, or null when
