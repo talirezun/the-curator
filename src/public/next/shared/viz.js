@@ -304,7 +304,11 @@ export function relay(o) {
   const h = top + lanes.length * lh + 14;
   // A save dated after `now` (another computer's clock ahead of this one) is
   // drawn AT now, never right of it over the "next" node (m11).
-  const X = (t) => L + (now > from ? ((Math.min(t, now) - from) / (now - from)) * pw : pw);
+  // `pad` stays 0 unless the latest sits so near the lane's start that the
+  // count node of its cluster has no room left of it (R1): then the time
+  // line starts a node's width in, and the layout runs again.
+  let pad = 0;
+  const X = (t) => L + pad + (now > from ? ((Math.min(t, now) - from) / (now - from)) * (pw - pad) : pw - pad);
   const Y = (i) => top + i * lh + (hasOut ? 26 : lh / 2);
   // Every caption's box, to keep words from printing over each other (an
   // estimate from the type ramp: the drawn words are --text-xs / --text-2xs).
@@ -321,32 +325,75 @@ export function relay(o) {
     g += '<text class="kit-viz-t-name" x="0" y="' + (Y(i) - 2) + '">' + escapeHtml(ln.name) + '</text>';
     if (str(ln.sub)) g += '<text class="kit-viz-t-cap" x="0" y="' + (Y(i) + 14) + '">' + escapeHtml(ln.sub) + '</text>';
   });
-  // The nodes: the chain on its lane's line, an outside save on its own row.
-  // Two nodes on one row closer than their radii are nudged apart, the older
-  // one to the left — never one under another (the latest is never moved).
-  const nodes = list.map((s) => {
-    const isLatest = s === latest;
-    return { s, isLatest, x: X(s.at), y: s.outside ? Y(s.li) + OFF : Y(s.li), r: isLatest ? 15 : s.outside ? 9 : 11 };
-  });
-  const rows = new Map();
-  for (const n of nodes) { if (!rows.has(n.y)) rows.set(n.y, []); rows.get(n.y).push(n); }
-  for (const row of rows.values()) {
-    row.sort((a, b) => (b.isLatest - a.isLatest) || (b.x - a.x) || (b.s.at - a.s.at));
-    for (let i = 1; i < row.length; i++) {
-      const p = row.slice(0, i).reduce((m, q) => (q.x < m.x ? q : m), row[0]);
-      const n = row[i];
-      // An off-chain node carries its ◆ at its right: room for it too.
-      const gap = p.r + n.r + 2 + (n.s.outside ? 8 : 0);
-      if (Math.abs(p.x - n.x) < gap) n.x = Math.max(L, p.x - gap);
+  // The nodes: the chain on its lane's line, an outside save on its own row
+  // (R1, re-audit 2026-12-02). Each row is walked NEWEST FIRST with a running
+  // left edge: a node that would touch the one placed before it (on its
+  // right) moves just left of it, so no node ever covers another and x order
+  // is time order. The latest never moves. When a cluster would be pushed past
+  // the lane's start, or a save would sit more than about a day (and more
+  // than one node's width) left of its time, the cluster's older saves are
+  // drawn as ONE count node ("×5"); the text alternative names its count and
+  // span, and still lists every save.
+  const COUNT_R = 12;
+  const gapOf = (a, b) => a.r + b.r + 2 + (b.out ? 8 : 0);
+  const layout = () => {
+    const placedAll = [];
+    const dayPx = now > from ? (86400e3 * (pw - pad)) / (now - from) : Infinity;
+    const limit = Math.max(dayPx, 40);
+    const rows = new Map();
+    for (const s of list) {
+      const y = s.outside ? Y(s.li) + OFF : Y(s.li);
+      if (!rows.has(y)) rows.set(y, []);
+      const isLatest = s === latest;
+      rows.get(y).push({ s, isLatest, out: !!s.outside, y, nat: X(s.at), r: isLatest ? 15 : s.outside ? 9 : 11 });
     }
-  }
-  const at = new Map(nodes.map((n) => [n.s, n]));
+    for (const row of rows.values()) {
+      row.sort((a, b) => (b.isLatest - a.isLatest) || (b.s.at - a.s.at));
+      const placed = [];
+      let head = -1; // the current cluster's head: the newest node drawn at its own time
+      for (let i = 0; i < row.length; i++) {
+        const n = row[i];
+        const prev = placed[placed.length - 1];
+        const want = prev ? Math.min(n.nat, prev.x - gapOf(prev, n)) : n.nat;
+        if (want === n.nat) { placed.push({ ...n, x: n.nat, saves: [n.s] }); head = placed.length - 1; continue; }
+        if (want >= L && n.nat - want <= limit) { placed.push({ ...n, x: want, saves: [n.s] }); continue; }
+        // The cluster overflows: its displaced nodes and this one become one
+        // count node just left of the node on its right.
+        const group = placed.splice(head + 1).flatMap((p) => p.saves).concat([n.s]);
+        const count = { s: n.s, isLatest: false, out: n.out, y: n.y, r: COUNT_R, count: true };
+        let x;
+        for (;;) {
+          const b = placed[placed.length - 1];
+          if (!b) { x = Math.max(L, ...group.map((q) => X(q.at))); break; }
+          x = b.x - gapOf(b, count);
+          if (x >= L) break;
+          if (b.isLatest) return null; // no room left of the latest: pad and lay out again
+          placed.pop();
+          group.push(...b.saves);
+        }
+        // Every older save that would touch the count node joins it.
+        while (i + 1 < row.length && row[i + 1].nat > x - gapOf(count, row[i + 1])) { i++; group.push(row[i].s); }
+        group.sort((a, b) => a.at - b.at);
+        placed.push({ ...count, s: group[group.length - 1], x, saves: group });
+        head = placed.length - 1;
+      }
+      placedAll.push(...placed);
+    }
+    return placedAll;
+  };
+  let nodes = layout();
+  if (!nodes) { pad = 30; nodes = layout(); }
+  const at = new Map();
+  for (const n of nodes) for (const q of n.saves) at.set(q, n);
+
   if (chain.length > 1) {
     let d = '';
     chain.forEach((s, i) => {
       const { x, y } = at.get(s);
       if (!i) { d = 'M' + num(x) + ' ' + y; return; }
-      const p = at.get(chain[i - 1]), mx = (p.x + x) / 2;
+      const p = at.get(chain[i - 1]);
+      if (p === at.get(s)) return; // two saves held by one count node
+      const mx = (p.x + x) / 2;
       d += ' C' + num(mx) + ' ' + p.y + ' ' + num(mx) + ' ' + y + ' ' + num(x) + ' ' + y;
     });
     g += '<path class="kit-relay-line" d="' + d + '" fill="none" stroke-width="2"/>';
@@ -393,6 +440,14 @@ export function relay(o) {
   }
   for (const n of nodes) {
     const { s, isLatest, x, y, r } = n;
+    if (n.count) {
+      // A count node: the cluster's older saves, said by their number.
+      const k = n.saves.length;
+      g += '<circle class="kit-relay-save kit-relay-count' + (s.outside ? ' kit-viz-need' : '') + '" cx="' + num(x) + '" cy="' + y + '" r="' + r + '" stroke-width="1.4"' + (s.outside ? ' stroke-dasharray="3 2.5"' : '') + ' data-count="' + k + '"/>';
+      g += '<text class="kit-viz-t-mono kit-relay-count-t" x="' + num(x) + '" y="' + (y + 3.5) + '" text-anchor="middle">' + (k > 99 ? '99+' : '×' + k) + '</text>';
+      if (s.outside) g += '<rect class="kit-viz-need-fill" x="' + num(x + r + 1) + '" y="' + (y - 4) + '" width="8" height="8" rx="1.5" transform="rotate(45 ' + num(x + r + 5) + ' ' + y + ')"/>';
+      continue;
+    }
     if (isLatest) g += '<circle class="kit-relay-halo" cx="' + num(x) + '" cy="' + y + '" r="22"/>';
     g += '<circle class="kit-relay-save' + (isLatest ? ' is-latest' : '') + (s.outside ? ' kit-viz-need' : '') + '" cx="' + num(x) + '" cy="' + y + '" r="' + r + '" stroke-width="' + (isLatest ? 2 : 1.4) + '"' + (s.outside ? ' stroke-dasharray="3 2.5"' : '') + '/>';
     g += '<text class="kit-viz-t-mono' + (isLatest ? ' is-latest' : '') + '" x="' + num(x) + '" y="' + (y + 3.5) + '" text-anchor="middle">' + escapeHtml(String(s.harness).toUpperCase()) + '</text>';
@@ -424,6 +479,14 @@ export function relay(o) {
   else facts.push('No save in the chain yet — the next session starts fresh.');
   facts.push((opts.partial === true ? 'At least ' : '') + plural(chain.length, 'save', 'saves') + ' in the chain, oldest first:');
   for (const s of chain) facts.push(s.harnessName + ' on ' + laneName(s) + ', ' + when(s) + '.');
+  for (const n of nodes.filter((q) => q.count)) {
+    const k = n.saves.length;
+    const by = new Map();
+    for (const q of n.saves) by.set(q.harnessName, (by.get(q.harnessName) || 0) + 1);
+    facts.push('Drawn as one node marked “' + (k > 99 ? '99+' : '×' + k) + '”: ' + plural(k, 'save', 'saves') + (n.s.outside ? ' outside the chain' : '') +
+      ' on ' + laneName(n.s) + ', from ' + when(n.saves[0]) + ' to ' + when(n.saves[k - 1]) + ' (' +
+      [...by].map(([nm, c]) => nm + ' ' + fmtCount(c)).join(', ') + ').');
+  }
   for (const s of list.filter((x) => x.outside)) {
     facts.push('Needs you: ' + s.harnessName + ' on ' + laneName(s) + ' saved outside the chain, ' + when(s) + (str(s.note) ? ' (' + s.note + ')' : '') + '.');
   }

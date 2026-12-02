@@ -593,6 +593,75 @@ const GRID = {
     ok(over.length === 0 && near.length === 2 && Math.abs(near[0].x - near[1].x) >= near[0].r + near[1].r
       && /saved as “main”/.test(altText(two)) && /saved as “antigravity”/.test(altText(two)),
       'relay: two off-chain saves an hour apart stand apart; no note prints over another; the text says both', over.join(' | ') + ' ' + JSON.stringify(near));
+    // R1 (re-audit 2026-12-02): A BURST OF SAVES. Agents save every few
+    // minutes; on a 7-day line a node is hours wide. Read off the generated
+    // SVG, for 3, 5 and 13 saves inside an hour, 30 in a day and a realistic
+    // week of 18, at 660 and 480 px: no node covers another; the latest is
+    // drawn at its own time and is the rightmost; read right to left, the
+    // nodes hold the saves newest to oldest (x order is time order); a count
+    // node ("×k") holds k saves and the text alternative names each of them;
+    // the nodes hold every save exactly once, and the text lists every save.
+    {
+      const burst = (mins, width) => {
+        const saves = mins.map((m, i) => ({ lane: 'mac', at: NOW - m * 60e3, harness: 'S' + String(i).padStart(2, '0'), harnessName: 'H' + String(i).padStart(2, '0') }));
+        const html = relay({ now: NOW, width, from: NOW - 7 * D, lanes: [{ id: 'mac', name: 'This Mac' }], next: { label: 'next session' },
+          ticks: [{ at: NOW - 5 * D, label: 'Wed' }, { at: NOW, label: 'now' }], saves });
+        const svg = (/<svg[\s\S]*?<\/svg>/.exec(html) || [''])[0];
+        const nodes = [...svg.matchAll(/<circle class="kit-relay-save([^"]*)" cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)"[^>]*?(?: data-count="(\d+)")?\/>\s*<text[^>]*>([^<]*)<\/text>/g)]
+          .map((m) => ({ latest: /is-latest/.test(m[1]), count: /kit-relay-count/.test(m[1]), x: +m[2], y: +m[3], r: +m[4], k: m[5] ? +m[5] : 1, label: m[6] }));
+        const facts = [...parse(html).querySelectorAll('.kit-viz-facts li')].map((li) => li.textContent);
+        const countFacts = facts.filter((t) => /^Drawn as one node marked/.test(t));
+        return { mins, saves, html, nodes, facts, countFacts };
+      };
+      const faults = [];
+      const worlds = [['3 in an hour', [5, 25, 45]], ['5 in an hour', [3, 15, 27, 39, 51]],
+        ['13 in an hour', Array.from({ length: 13 }, (_, i) => 2 + i * 4.5)], ['30 in a day', Array.from({ length: 30 }, (_, i) => 5 + i * 47)],
+        ['a week of 18', [8, 40, 95, 300, 1500, 1520, 1560, 2900, 2930, 4300, 4310, 4340, 4400, 5800, 7200, 7230, 8600, 9900]]];
+      let counted = 0;
+      for (const width of [660, 480]) {
+        for (const [name, mins] of worlds) {
+          const b = burst(mins, width);
+          const tag = width + ' px, ' + name + ': ';
+          const N = mins.length;
+          for (let i = 0; i < b.nodes.length; i++) for (let j = i + 1; j < b.nodes.length; j++) {
+            const p = b.nodes[i]; const q = b.nodes[j];
+            if (Math.hypot(p.x - q.x, p.y - q.y) < p.r + q.r) faults.push(tag + 'two nodes cover each other ' + JSON.stringify([p, q]));
+          }
+          const lat = b.nodes.filter((n) => n.latest);
+          const pwid = width - (width < 560 ? 104 : 132) - 110;
+          const natLatest = (width < 560 ? 104 : 132) + ((7 * D - Math.min(...mins) * 60e3) / (7 * D)) * pwid;
+          if (lat.length !== 1 || Math.abs(lat[0].x - natLatest) > 0.5) faults.push(tag + 'the latest is not drawn at its own time');
+          if (b.nodes.some((n) => n.x > lat[0].x)) faults.push(tag + 'a node is drawn right of the latest');
+          // The saves each node holds, read right to left.
+          const counts = b.nodes.filter((n) => n.count);
+          if (counts.length !== b.countFacts.length) { faults.push(tag + counts.length + ' count nodes, ' + b.countFacts.length + ' count facts'); continue; }
+          let ci = 0;
+          const held = b.nodes.map((n) => {
+            if (!n.count) return { x: n.x, ids: [+n.label.slice(1)] };
+            const fact = b.countFacts[ci++];
+            const ids = [...fact.matchAll(/H(\d\d) 1\b/g)].map((m) => +m[1]);
+            if (n.label !== '×' + n.k) faults.push(tag + 'a count node reads "' + n.label + '" for ' + n.k + ' saves');
+            if (!fact.includes('“×' + n.k + '”') || !fact.includes(n.k + ' saves') || ids.length !== n.k) faults.push(tag + 'the text does not name the count node\'s ' + n.k + ' saves: ' + fact);
+            if (!/from .+ to .+/.test(fact)) faults.push(tag + 'the count node\'s span is not said: ' + fact);
+            counted++;
+            return { x: n.x, ids };
+          }).sort((p, q) => q.x - p.x);
+          const order = held.flatMap((hh) => hh.ids.sort((p, q) => p - q));
+          const want = mins.map((_, i) => i); // index 0 is the newest
+          if (JSON.stringify(order) !== JSON.stringify(want)) faults.push(tag + 'right to left the nodes do not hold the saves newest to oldest, each once: ' + JSON.stringify(order));
+          if (b.nodes.reduce((a, n) => a + n.k, 0) !== N) faults.push(tag + 'the nodes hold ' + b.nodes.reduce((a, n) => a + n.k, 0) + ' saves, not ' + N);
+          const listed = b.facts.filter((t) => /^H\d\d on This Mac, /.test(t)).length;
+          if (listed !== N || !b.facts.some((t) => t.startsWith(N + ' saves in the chain'))) faults.push(tag + 'the text lists ' + listed + ' of ' + N + ' saves');
+        }
+      }
+      ok(faults.length === 0 && counted >= 8, 'relay burst (R1): 3, 5, 13 saves in an hour, 30 in a day, a week of 18, at 660 and 480 px — no node covers another, the latest at its time and rightmost, x order is time order, count nodes sum to every save and the text names each (' + counted + ' count nodes)', faults.slice(0, 8).join('\n'));
+      // The latest at the very start of its line (every save at one instant):
+      // the time line starts a node in, so the count still has room on its left.
+      const same = relay({ now: NOW, width: 480, lanes: [{ id: 'mac', name: 'This Mac' }], saves: [0, 1, 2, 3].map((i) => ({ lane: 'mac', at: NOW - 6 * H, harness: 'CC', harnessName: 'Claude Code' })) });
+      const sx = [...same.matchAll(/<circle class="kit-relay-save([^"]*)" cx="([-\d.]+)"[^>]*?(?: data-count="(\d+)")?\/>/g)].map((m) => ({ x: +m[2], k: m[3] ? +m[3] : 1 }));
+      ok(sx.length === 2 && sx.every((n) => n.x >= 104) && Math.abs(sx[0].x - sx[1].x) >= 27 && sx[0].k + sx[1].k === 4,
+        'relay burst (R1): four saves at one instant at the line\'s start — the latest and a "×3" both on the line, apart', JSON.stringify(sx));
+    }
     // A save ahead of this computer's clock is drawn at "now", never over the "next" node (m11).
     const ahead = geom(relay({ now: NOW, width: 660, lanes: [{ id: 'm', name: 'M' }], next: { label: 'next session' }, saves: [
       { lane: 'm', at: NOW - D, harness: 'CC', harnessName: 'Claude Code' }, { lane: 'm', at: NOW + D, harness: 'CX', harnessName: 'Codex' }] }));
