@@ -316,6 +316,28 @@ section('§3 staging draws a price per row: a skeleton first, then each file\'s 
   ok(/58 KB/.test(after) && /22 KB/.test(after), '§3 each row says its size with its unit');
 }
 
+// Audit survivor m19: a file that needs no AI call is NOT in `perFile`, so a
+// price matched by position shifts every row after it by one. Each row's
+// price is its OWN file's (matched by name and size).
+section('§3b each staged file keeps its own price after a file that needs no call');
+{
+  const v = loadView();
+  const N = file('already-read.md', 9 * 1024);
+  const est = estimateFor([T, B], [[0.02, 0.05], [0.01, 0.03]]);
+  est.files = { ...est.files, count: 3, accepted: [T.name, N.name, B.name], noCall: [{ name: N.name, reason: 'This exact file was already added' }] };
+  v.setFetch(() => jsonRes(est));
+  v.stageFiles(1, [T, N, B]);
+  await settle(); await settle(); await settle();
+  const rows = findAll(tree(html(v)), (n) => n.attrs && /\bkit-row\b/.test(n.attrs.class || '') && (n.attrs['data-kit-row'] || '').startsWith('staged:'));
+  const txt = (name) => { const r = rows.find((x) => textOf(x).includes(name)); return r ? textOf(r) : ''; };
+  const pT = mods.button.costText({ low: 0.02, high: 0.05 });
+  const pB = mods.button.costText({ low: 0.01, high: 0.03 });
+  ok(rows.length === 3, '§3b three staged rows', rows.length);
+  ok(txt(T.name).includes(pT) && !txt(T.name).includes(pB), '§3b the first file shows its own price, ' + pT, txt(T.name));
+  ok(!txt(N.name).includes(pT) && !txt(N.name).includes(pB), '§3b the file that needs no call shows neither of the others\' prices', txt(N.name));
+  ok(txt(B.name).includes(pB) && !txt(B.name).includes(pT), '§3b the file AFTER it still shows its own price, ' + pB + ' (never shifted by one)', txt(B.name));
+}
+
 section('§4 ONE AI-paid button carries the total; nothing staged, no primary');
 {
   const v = loadView();

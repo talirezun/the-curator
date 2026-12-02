@@ -419,6 +419,35 @@ section('§6 The drawer: outcome-named, it asks first, the pair goes through the
   ok(/checking…/.test(words(rv)) && /aria-busy="true"[^>]*>[^]*Checking…/.test(rv), 'revalidating: the ring card says "checking…" and Check again is busy');
 }
 
+// Audit survivor m17: a DISABLED (or aria-disabled) action in a Health drawer
+// does nothing — no close, no question, no dispatch. The REAL click handler.
+{
+  const mk = (attrs) => {
+    const btn = { disabled: !!attrs.disabled, hasAttribute: (a) => a in attrs, getAttribute: (a) => (a in attrs ? attrs[a] : null), closest: (sel) => (sel === 'button' ? btn : sel === '.kit-drawer' ? {} : null) };
+    return btn;
+  };
+  const run = (attrs) => {
+    const log = [];
+    const fn = new Function('healthDrawer', 'isCurrentReader', 'isCurrentMount', 'myMountToken', 'state', 'shell', 'closeHealthDrawerState', 'dispatchHealthAction',
+      'confirmFixAllOfType', 'runIndexRebuildPlan', 'mergeSemanticDuplicates', 'confirmSemanticReset', 'document', 'onHealthClick',
+      extract(SRC, 'onHealthDrawerClick') + '\nreturn onHealthDrawerClick;')(
+      { key: 'crossFolderDupes', epoch: 1 }, () => true, () => true, 1,
+      { domains: [{ slug: 'early-computing' }], activeSlug: 'early-computing' },
+      { closeReader: () => log.push('close') }, () => log.push('closeState'), (f) => { log.push('dispatch'); return f(); },
+      () => log.push('confirm'), () => log.push('plan'), () => log.push('merge'), () => log.push('reset'),
+      { querySelector: () => null }, () => log.push('page'));
+    const btn = mk(attrs);
+    fn({ target: btn, preventDefault() {}, stopPropagation() {} });
+    return log;
+  };
+  const on = run({ 'data-health-do': 'merge-type', 'data-type': 'crossFolderDupes' });
+  ok(on.includes('dispatch') && on.includes('close'), 'CONTROL — an enabled drawer action closes the drawer and asks on its row', on.join(','));
+  for (const attrs of [{ 'data-health-do': 'merge-type', 'data-type': 'crossFolderDupes', 'aria-disabled': 'true' }, { 'data-health-do': 'repair-type', 'data-type': 'missingBacklinks', disabled: true }]) {
+    const log = run(attrs);
+    ok(log.length === 0, 'a ' + (attrs.disabled ? 'disabled' : 'aria-disabled') + ' drawer action does NOTHING (no close, no question, no dispatch)', log.join(','));
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 section('§7 Y-S1: the SAME domain\'s cached report at once; never another domain\'s');
 // ═══════════════════════════════════════════════════════════════════════════
