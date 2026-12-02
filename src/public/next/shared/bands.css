@@ -111,6 +111,47 @@
 .kit-band-need-reason { display: block; font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); color: var(--text); }
 .kit-band-need-detail { display: block; margin-top: var(--space-1); font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); color: var(--text-3); }
 
+/* ── P7-3 · the needs-you HOME on a tabbed page (top of the default tab) ── */
+.kit-home-needs-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin: 0 var(--space-1) var(--space-5);
+  font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.kit-home-needs-list {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--status-attn-border);
+  border-radius: var(--radius-xl);
+  background: linear-gradient(90deg, var(--status-attn-tint), transparent 60%), var(--surface);
+  overflow: hidden;
+}
+.kit-home-needs-list::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--st-need); }
+.kit-home-need {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  gap: var(--space-7);
+  align-items: center;
+  min-height: 64px;
+  padding: var(--space-6) var(--space-6) var(--space-6) var(--space-8);
+}
+.kit-home-need + .kit-home-need { border-top: 1px solid var(--border-subtle); }
+.kit-home-need-ic { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-control); background: var(--status-attn-tint); color: var(--st-need); }
+.kit-home-need-reason { display: block; font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); color: var(--text); }
+.kit-home-need-detail { display: block; margin-top: var(--space-1); font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); color: var(--text-3); overflow-wrap: anywhere; }
+.kit-home-need-open {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-faint); cursor: pointer;
+  transition: background var(--t-state), color var(--t-state);
+}
+.kit-home-need-open:hover { background: var(--surface-hover); color: var(--text-2); }
+
 /* ── Band 5 · record (folded, dashed, last) and the quiet line ─────────── */
 .kit-band-record { margin: var(--space-14) 0 0; border: 1px dashed var(--border-strong); border-radius: var(--radius-window); padding: var(--space-2) var(--space-4); }
 .kit-band-quiet {
@@ -169,4 +210,7 @@
   .kit-band-figrow > .kit-band-cell { padding: var(--space-6) var(--space-6); }
   .kit-band-need { grid-template-columns: 28px minmax(0, 1fr); }
   .kit-band-need-fix { grid-column: 2; }
+  .kit-home-need { grid-template-columns: 28px minmax(0, 1fr) 28px; }
+  .kit-home-need-fix { grid-column: 2; grid-row: 2; }
+  .kit-home-need-open { grid-column: 3; grid-row: 1; }
 }

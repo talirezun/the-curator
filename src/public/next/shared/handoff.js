@@ -1,0 +1,125 @@
+/**
+ * shared/handoff.js — THE HANDOFF PICTURE (kit v2 addition, Projects round 3,
+ * P7-1 / P7-10, owner-approved 2026-12-02; mockups a, b, h).
+ *
+ * It answers ONE question: "will my next session resume, and from what?"
+ *
+ *   [ the latest note, as a compact card ] ──▶ [ who picks it up on this Mac ]
+ *
+ *   handoff({ label?, note, picks, picksLabel?, foot? })
+ *     note   { by, mono?, title, line?, counts?: [string], openId?, targetId?, size? }
+ *            by       "Codex · this Mac · 12 min ago" (text)
+ *            mono     the harness monogram ("CX", ≤ 3 letters)
+ *            title    the note's headline (clamped to two lines by CSS; the
+ *                     full text is in the drawer the card opens)
+ *            line     ONE line of the note (clamped to one line)
+ *            counts   tags: "3 next steps", "1 open question", "2 more parts"
+ *            openId   the row id the card opens (`data-kit-row-open`)
+ *            targetId an element id on the card (focus comes back to it)
+ *     picks  [{ id, mono, name, sub?, kind, word?, action?, openId }]
+ *            one line per agent harness on THIS computer: its state marker
+ *            (shared/status.js) with its word — ✓ Resumes · ◆ a reason word ·
+ *            ○ Not connected here — an optional quiet action ("Connect…") and
+ *            a › that opens its drawer.
+ *     foot   TRUSTED HTML (kit buttons): Copy "continue" prompt.
+ *
+ * THE LINES ARE THE STATES: a solid teal line into a harness that resumes, a
+ * dashed amber line into one that needs you, a dashed grey line into one
+ * that is off or unknown. The picture (an <svg aria-hidden>) never carries a
+ * fact alone: every line's state is the marker WORD on its pick.
+ *
+ * Phone width (CSS): the card, then a ↓, then the picks.
+ *
+ * DOM-free: returns a string. Bad data THROWS.
+ */
+
+import { marker, STATUS_KINDS } from './status.js';
+import { button } from './button.js';
+import { tag } from './labels.js';
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
+const ID_RE = /^[A-Za-z][A-Za-z0-9_-]*$/;
+const CHEV = '<svg class="kit-ho-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+
+/** A monogram tile ("CX"): ≤ 3 letters or digits, else THROWS. */
+export function monoTile(mono) {
+  const m = str(mono);
+  if (m && !/^[A-Za-z0-9]{1,3}$/.test(m)) throw new Error('handoff: a monogram is 1–3 letters (got "' + m + '")');
+  return '<span class="kit-ho-mono" aria-hidden="true">' + escapeHtml(m) + '</span>';
+}
+
+/** The line tone a pick's state draws (the only amber is needs-you). */
+export function lineTone(kind) {
+  if (kind === 'ready') return 'done';
+  if (kind === 'needs-you') return 'need';
+  return 'off';
+}
+
+const ROW_H = 46;
+const ROW_GAP = 8;
+
+/** The flow lines, from the card's middle to each pick's middle. */
+function linesSvg(picks) {
+  const n = picks.length;
+  const h = n * ROW_H + (n - 1) * ROW_GAP;
+  const y0 = h / 2;
+  const w = 80;
+  let g = '<circle class="kit-ho-origin" cx="2.5" cy="' + y0 + '" r="3.5"/>';
+  picks.forEach((p, i) => {
+    const y = i * (ROW_H + ROW_GAP) + ROW_H / 2;
+    const tone = lineTone(p.kind);
+    g += '<path class="kit-ho-line is-' + tone + (tone === 'need' ? ' kit-viz-need' : '') + '" d="M4 ' + y0 + ' C40 ' + y0 + ' 40 ' + y + ' ' + (w - 2) + ' ' + y + '"'
+      + (tone === 'done' ? '' : ' stroke-dasharray="3 4"') + ' fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/>';
+  });
+  return '<span class="kit-ho-flow" aria-hidden="true"><svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" focusable="false">' + g + '</svg>'
+    + '<span class="kit-ho-down">↓</span></span>';
+}
+
+export function handoff(o) {
+  const opts = o || {};
+  const n = opts.note;
+  if (!n || typeof n !== 'object') throw new Error('handoff: a note is required');
+  const title = str(n.title);
+  if (!title) throw new Error('handoff: the note needs its headline');
+  const picks = Array.isArray(opts.picks) ? opts.picks : [];
+  for (const p of picks) {
+    if (!p || !str(p.name)) throw new Error('handoff: every pick needs a name');
+    if (STATUS_KINDS.indexOf(p.kind) === -1) throw new Error('handoff: unknown pick state "' + (p && p.kind) + '"');
+  }
+  const openId = str(n.openId);
+  const tid = str(n.targetId) && ID_RE.test(n.targetId) ? ' id="' + n.targetId + '"' : '';
+  const counts = (Array.isArray(n.counts) ? n.counts : []).filter(str);
+  const card = '<button type="button" class="kit-ho-note"' + tid + (openId ? ' data-kit-row-open="' + escapeHtml(openId) + '"' : '') + ' aria-label="' + escapeHtml('Open the latest note: ' + title) + '">'
+    + '<span class="kit-ho-by">' + (str(n.mono) ? monoTile(n.mono) : '') + '<span>' + escapeHtml(str(n.by)) + '</span>'
+      + (str(n.size) ? '<span class="kit-ho-size"> · ' + escapeHtml(n.size) + '</span>' : '') + '</span>'
+    + '<span class="kit-ho-title">' + escapeHtml(title) + '</span>'
+    + (str(n.line) ? '<span class="kit-ho-line1">' + escapeHtml(n.line) + '</span>' : '')
+    + (counts.length ? '<span class="kit-ho-counts">' + counts.map((c) => tag({ label: c })).join('') + '</span>' : '')
+    + CHEV + '</button>';
+  const picksHtml = picks.length
+    ? '<div class="kit-ho-picks">' + (str(opts.picksLabel) ? '<p class="kit-ho-picks-h">' + escapeHtml(opts.picksLabel) + '</p>' : '')
+      + '<ul class="kit-ho-pick-list">' + picks.map((p) => {
+        const a = p.action && typeof p.action === 'object' && str(p.action.label)
+          ? button({ kind: 'quiet', size: 'sm', label: p.action.label, attrs: p.action.attrs }) : '';
+        const oid = str(p.openId);
+        return '<li class="kit-ho-pick' + (p.kind === 'needs-you' ? ' is-need' : '') + '" data-state="' + p.kind + '">'
+          + monoTile(p.mono)
+          + (oid ? '<button type="button" class="kit-ho-pick-open" data-kit-row-open="' + escapeHtml(oid) + '"' + (str(p.targetId) && ID_RE.test(p.targetId) ? ' id="' + p.targetId + '"' : '') + '>' + escapeHtml(p.name) + '</button>'
+            : '<span class="kit-ho-pick-name">' + escapeHtml(p.name) + '</span>')
+          + (str(p.sub) ? '<span class="kit-ho-pick-sub">' + escapeHtml(p.sub) + '</span>' : '<span></span>')
+          + '<span class="kit-ho-pick-act">' + a + '</span>'
+          + marker(p.kind, p.word !== undefined ? { word: p.word } : undefined)
+          + (oid ? CHEV : '<span></span>')
+          + '</li>';
+      }).join('') + '</ul></div>'
+    : '';
+  return '<section class="kit-ho' + (picks.length ? '' : ' is-alone') + '" data-part="handoff" aria-label="' + escapeHtml(str(opts.label) || 'The latest note and who picks it up') + '">'
+    + '<div class="kit-ho-main">' + card + (picks.length ? linesSvg(picks) + picksHtml : '') + '</div>'
+    + (typeof opts.foot === 'string' && opts.foot ? '<div class="kit-ho-foot">' + opts.foot + '</div>' : '')
+    + '</section>';
+}

@@ -27,3 +27,26 @@
 .kit-drawer-body .kit-cl-acts { grid-column: 2; }
 .kit-drawer-body .kit-cl-acts { flex-direction: row; flex-wrap: wrap; }
 .kit-drawer-body .kit-cl-route { white-space: normal; }
+/* P7-15: STATUS CHECKS — separate marks, NO connecting line (a status, not a
+   to-do; the to-do is the connected steps rail). */
+.kit-drawer-checks { list-style: none; margin: 0; padding: var(--space-7); display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); }
+.kit-drawer-check { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); font: var(--weight-semibold) var(--text-sm)/1.3 var(--font-sans); color: var(--text); }
+.kit-drawer-check.is-ready svg, .kit-drawer-line.is-ready > svg { color: var(--st-done); }
+.kit-drawer-check.is-needs-you svg, .kit-drawer-line.is-needs-you > svg { color: var(--st-need); }
+.kit-drawer-check.is-off svg, .kit-drawer-check.is-unknown svg, .kit-drawer-line.is-off > svg, .kit-drawer-line.is-unknown > svg { color: var(--st-off); }
+.kit-drawer-check.is-working svg, .kit-drawer-line.is-working > svg { color: var(--st-work); }
+/* P7-13: a GROUP of lines under its route label, one action per line. */
+.kit-drawer-grp { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); overflow: hidden; }
+.kit-drawer-grp + .kit-drawer-grp { margin-top: calc(-1 * var(--space-6)); }
+.kit-drawer-grp-h { margin: 0; padding: var(--space-4) var(--space-7); background: var(--surface-sunken); border-bottom: 1px solid var(--border-subtle); font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.kit-drawer-line { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: var(--space-5); align-items: start; padding: var(--space-6) var(--space-7); }
+.kit-drawer-line + .kit-drawer-line { border-top: 1px solid var(--border-subtle); }
+.kit-drawer-line > svg { margin-top: 2px; }
+.kit-drawer-line-title { display: block; font: var(--weight-semibold) var(--text-sm)/1.35 var(--font-sans); color: var(--text); overflow-wrap: anywhere; }
+.kit-drawer-line-sub { display: block; margin-top: var(--space-1); font: var(--weight-regular) var(--text-xs)/1.4 var(--font-sans); color: var(--text-3); overflow-wrap: anywhere; }
+.kit-drawer-line-extra { grid-column: 2 / -1; min-width: 0; }
+.kit-drawer-note { margin: 0; font: var(--weight-regular) var(--text-xs)/1.5 var(--font-sans); color: var(--text-3); }
+/* The latest note, in parts (P7-1): each part a section of the card. */
+.kit-drawer-part { padding: var(--space-6) var(--space-7); color: var(--text); font: var(--weight-regular) var(--text-sm)/1.55 var(--font-sans); overflow-wrap: anywhere; }
+.kit-drawer-part ul, .kit-drawer-part ol { padding-left: var(--space-10); display: grid; gap: var(--space-2); margin: 0; }
+.kit-drawer-part p { margin: 0 0 var(--space-3); }

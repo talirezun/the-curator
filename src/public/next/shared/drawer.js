@@ -34,7 +34,7 @@
  */
 
 import { button } from './button.js';
-import { marker as markerHtml } from './status.js';
+import { marker as markerHtml, markerShape, MARKER_WORDS, STATUS_KINDS, UNSEEN_WORD } from './status.js';
 import { brainTile } from './brains.js';
 
 function escapeHtml(s) {
@@ -103,6 +103,56 @@ export function drawerSection(o) {
   return '<section class="kit-drawer-sec" aria-label="' + escapeHtml(label) + '"' + id + '>' +
     (opts.eyebrow === false ? '' : '<h3 class="kit-drawer-eyebrow">' + escapeHtml(label) + '</h3>') +
     (typeof opts.body === 'string' ? opts.body : '') + '</section>';
+}
+
+/**
+ * STATUS CHECKS (P7-15, gate #14): what is TRUE, drawn as separate marks with
+ * NO connecting line — so a status never reads as a to-do. The to-do is the
+ * connected steps rail (shared/viz.js stepsRail).
+ *   drawerChecks([{ kind, label }]) — kind a shared/status.js state; the
+ *   label is the check's name ("Connected"), the state its marker word for a
+ *   screen reader. `unseen: true` draws the static can't-be-seen glyph.
+ */
+export function drawerChecks(list) {
+  const items = (Array.isArray(list) ? list : []).filter((x) => x && str(x.label));
+  if (!items.length) return '';
+  return '<ul class="kit-drawer-checks" data-part="checks">' + items.map((x) => {
+    if (STATUS_KINDS.indexOf(x.kind) === -1) throw new Error('drawer: unknown check state "' + x.kind + '"');
+    const unseen = x.unseen === true && x.kind === 'unknown';
+    return '<li class="kit-drawer-check is-' + x.kind + '" data-state="' + x.kind + '">' + markerShape(x.kind, 16, unseen ? 'unseen' : undefined) +
+      '<span class="kit-drawer-check-label">' + escapeHtml(x.label) + '</span>' +
+      '<span class="visually-hidden">: ' + escapeHtml(unseen ? UNSEEN_WORD : (str(x.word) || MARKER_WORDS[x.kind][0])) + '</span></li>';
+  }).join('') + '</ul>';
+}
+
+/**
+ * A GROUP OF DRAWER LINES under a route label (P7-13, the one drawer
+ * pattern): "CONNECTION · THIS COMPUTER ONLY", one line per thing, each with
+ * its mark, a title, a quiet sub line and AT MOST ONE action. `extraHtml` is
+ * TRUSTED kit markup under the line (a fold with the difference).
+ *   drawerGroup({ label, route?, rows: [{ kind, title, sub?, action?, extraHtml?, unseen? }] })
+ */
+export function drawerGroup(o) {
+  const opts = o || {};
+  const label = str(opts.label);
+  if (!label) throw new Error('drawer: a group needs a label');
+  const rows = Array.isArray(opts.rows) ? opts.rows : [];
+  return '<section class="kit-drawer-grp" aria-label="' + escapeHtml(label) + '">' +
+    '<h3 class="kit-drawer-grp-h">' + escapeHtml(label) + (str(opts.route) ? '<span class="kit-drawer-grp-route"> · ' + escapeHtml(opts.route) + '</span>' : '') + '</h3>' +
+    rows.map((r) => {
+      if (!r || !str(r.title)) throw new Error('drawer: a line needs a title');
+      if (STATUS_KINDS.indexOf(r.kind) === -1) throw new Error('drawer: unknown line state "' + r.kind + '"');
+      const acts = r.action ? [r.action] : [];
+      if (Array.isArray(r.actions) && r.actions.length) throw new Error('drawer: one action per line');
+      const unseen = r.unseen === true && r.kind === 'unknown';
+      return '<div class="kit-drawer-line is-' + r.kind + '" data-state="' + r.kind + '">' + markerShape(r.kind, 16, unseen ? 'unseen' : undefined) +
+        '<span class="kit-drawer-line-text"><span class="kit-drawer-line-title">' + escapeHtml(r.title) +
+          '<span class="visually-hidden">: ' + escapeHtml(unseen ? UNSEEN_WORD : MARKER_WORDS[r.kind][0]) + '</span></span>' +
+          (str(r.sub) ? '<span class="kit-drawer-line-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</span>' +
+        (acts.length ? '<span class="kit-drawer-line-act">' + acts.map((a) => button({ kind: a.kind || 'secondary', size: 'sm', label: a.label, attrs: a.attrs, id: a.id })).join('') + '</span>' : '') +
+        (typeof r.extraHtml === 'string' && r.extraHtml ? '<div class="kit-drawer-line-extra">' + r.extraHtml + '</div>' : '') +
+      '</div>';
+    }).join('') + '</section>';
 }
 
 /** A drawer's facts: [{ k, v }] as a definition list (text only, escaped). */

@@ -1,0 +1,18 @@
+/* shared/skeleton.css — SKELETONS SHAPED LIKE THE CONTENT (kit v2 addition,
+   the motion and loading contract, P7-12). Owns `kit-sk*`. One shimmer, 1.4 s;
+   still under prefers-reduced-motion. */
+.kit-sk {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--radius-control);
+  background: linear-gradient(90deg, var(--surface-active) 0%, var(--border) 50%, var(--surface-active) 100%);
+  background-size: 200% 100%;
+  animation: kit-sk-shimmer 1.4s ease-in-out infinite;
+}
+.kit-sk-row { display: flex; gap: var(--space-3); }
+.kit-sk-row > .kit-sk { flex: none; }
+.kit-sk-rows { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); }
+.kit-sk-line .kit-row-ic { background: var(--surface-active); }
+.kit-sk-line .kit-row-text { display: grid; gap: var(--space-3); flex: 1; }
+@keyframes kit-sk-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .kit-sk { animation: none; } }
