@@ -123,6 +123,50 @@ try {
     ok(disagree.length === 0, 'for every name: "the domain is needed" ⇔ resolveProject refuses it as project_ambiguous, with the same domains', disagree);
     const withDomain = await store.resolveProject({ project: 'harbor-light', domain: 'projects' });
     ok(withDomain.ok === true && withDomain.domain === 'projects', 'with the domain named, the same call resolves', withDomain);
+
+    // Fix round M1: the answer is memoised on a signature of the folders, so
+    // a repeat costs no scan — and a change made by ANOTHER process (written
+    // here with plain fs calls, never through the store) is seen at once.
+    const st0 = store.__projectNamesMemoStats();
+    await store.ambiguousProjectNames();
+    await store.ambiguousProjectNames();
+    const st1 = store.__projectNamesMemoStats();
+    ok(st1.scans === st0.scans && st1.hits === st0.hits + 2, 'M1: an unchanged tree is answered from the memo (no scan)', { st0, st1 });
+    const agree = async (label) => {
+      const amb2 = await store.ambiguousProjectNames();
+      const bad = [];
+      for (const n of ['harbor-light', 'shared-name', 'solo', 'beacon', 'newdom', 'projects']) {
+        const r = await store.resolveProject({ project: n });
+        if ((r.ok === false && r.error === 'project_ambiguous') !== amb2.has(n)) bad.push(n);
+      }
+      ok(bad.length === 0, `M1: ${label} — still agrees with resolveProject for every name`, bad);
+      return amb2;
+    };
+    // A project created by another process: beacon now in alpha AND beta.
+    mkdirSync(path.join(DOMAINS, 'beta', 'state', 'beacon'), { recursive: true });
+    writeFileSync(path.join(DOMAINS, 'beta', 'state', 'beacon', 'project.md'), '# Project brief — beacon\n');
+    let amb3 = await agree('a project created outside the store');
+    ok(JSON.stringify(amb3.get('beacon')) === JSON.stringify(['alpha', 'beta']), 'M1: … is seen at once (beacon in two domains)', [...amb3]);
+    rmSync(path.join(DOMAINS, 'beta', 'state', 'beacon'), { recursive: true, force: true });
+    amb3 = await agree('the same project deleted outside the store');
+    ok(!amb3.has('beacon'), 'M1: … its deletion is seen at once');
+    // A domain created by another process, named like a project.
+    makeDomain('solo');
+    amb3 = await agree('a domain created outside the store');
+    ok(JSON.stringify(amb3.get('solo')) === JSON.stringify(['projects', 'solo']), 'M1: … is seen at once (solo is a project AND a domain)', [...amb3]);
+    rmSync(path.join(DOMAINS, 'solo', 'CLAUDE.md'));
+    amb3 = await agree('the domain\'s CLAUDE.md removed (no longer a domain)');
+    ok(!amb3.has('solo'), 'M1: … is seen at once');
+    rmSync(path.join(DOMAINS, 'solo'), { recursive: true, force: true });
+    // A project renamed by another process.
+    const from = path.join(DOMAINS, 'alpha', 'state', 'shared-name');
+    const to = path.join(DOMAINS, 'alpha', 'state', 'renamed-name');
+    execFileSync('mv', [from, to]);
+    amb3 = await agree('a project renamed outside the store');
+    ok(!amb3.has('shared-name'), 'M1: … is seen at once (shared-name is in one domain now)', [...amb3]);
+    execFileSync('mv', [to, from]);
+    amb3 = await agree('renamed back');
+    ok(amb3.has('shared-name'), 'M1: … and back');
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -216,8 +260,13 @@ try {
       ok(r.blockDiff.added.length === 0, 'v3.76.0: and it added nothing', r.blockDiff.added);
       const v352 = HISTORY.versions.find((v) => v.commit === '852bb05');
       const r2 = analyse('## Working state\n\n' + v352.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light'), {});
-      ok(r2.blockDiff.missing.length <= 6 && r2.blockDiff.added.length <= 6 && r2.blockDiff.missing.every((x) => x.text.length <= 160)
-        && r2.blockDiff.added.every((x) => x.text.length <= 160), 'the diff is bounded (≤ 6 runs each, ≤ 160 characters a run)', r2.blockDiff);
+      ok(r2.blockDiff.missing.length <= 12 && r2.blockDiff.missing.every((x) => x.text.length <= 600) && r2.blockDiff.added.every((x) => x.text.length <= 600),
+        'the missing list is bounded (≤ 12 runs, ≤ 600 characters a run)', r2.blockDiff);
+      const plainP = composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light' });
+      const holes = plainP.split('\n\n').map((para, k) => (k === 1 ? para.split(/\s+/).filter((_, x) => x % 6 !== 3).join(' ') : para)).join('\n\n');
+      const r3 = analyse(holes, {});
+      ok(r3.blockState === 'older' && r3.blockDiff.missingRuns > 12 && r3.blockDiff.missing.length === 12 && r3.blockDiff.truncated === true,
+        'many holes: 12 listed, the true count in missingRuns, truncated said', { runs: r3.blockDiff.missingRuns, listed: r3.blockDiff.missing.length });
     }
     const oneWord = plain.replace('ALWAYS before you stop', 'sometimes before you stop');
     const ow = analyse(oneWord, {});
@@ -319,6 +368,26 @@ try {
     const dl = await call('GET', '/api/memory/projects/projects');
     const drow = (dl.body.projects || []).find((r) => r.project === 'harbor-light');
     ok(drow && drow.domainNeeded === true, 'the per-domain project list marks it too (the Domain page\'s Copy)', dl.body.projects && dl.body.projects.map((r) => [r.project, r.domainNeeded]));
+
+    // Fix round M3 (A15, A6): the ONE-DOMAIN block on the ambiguous name —
+    // the state this fix exists to catch — through the real routes.
+    writeFileSync(path.join(REPO, 'CLAUDE.md'), composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light' }));
+    const g2 = await call('GET', '/api/setup/projects/projects/harbor-light');
+    const t2 = (g2.body.tools || []).find((x) => x.id === 'claude-code');
+    const fx2 = (g2.body.toFix || []).find((f) => f.kind === 'block-outdated' && f.tool === 'claude-code');
+    ok(t2 && t2.block.word === 'doesn’t name the domain', 'A15: the setup payload reads the plain block on an ambiguous name as "doesn’t name the domain"', t2 && t2.block);
+    ok(fx2 && fx2.reason === 'domain-missing', 'A15: … with a block-outdated to-fix line, reason domain-missing', g2.body.toFix);
+    const f2 = await call('GET', '/api/setup/projects/projects/harbor-light/file?name=CLAUDE.md');
+    ok(f2.body.block && f2.body.block.state === 'outdated' && f2.body.block.pill === 'fix' && f2.body.block.diff && f2.body.block.diff.domainMissing === true,
+      'A6: the file route frames it outdated, the diff saying the domain is missing', f2.body.block);
+    // And the block Copy composes for it reads current on both.
+    writeFileSync(path.join(REPO, 'CLAUDE.md'), composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light', domainNeeded: true }));
+    const g3 = await call('GET', '/api/setup/projects/projects/harbor-light');
+    const t3 = (g3.body.tools || []).find((x) => x.id === 'claude-code');
+    const f3 = await call('GET', '/api/setup/projects/projects/harbor-light/file?name=CLAUDE.md');
+    ok(t3 && /^current/.test(t3.block.word) && !/edits/.test(t3.block.word) && f3.body.block && f3.body.block.state === 'current',
+      'the block Copy composes (with the domain) is current on the payload and the file route', { w: t3 && t3.block.word, s: f3.body.block && f3.body.block.state });
+    writeFileSync(path.join(REPO, 'CLAUDE.md'), EDITED_MD);
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -347,6 +416,139 @@ try {
     const reader = step.fileReaderContent(data, 'CLAUDE.md', { ok: true, exists: true, text: EDITED_MD, block: { start: 0, end: 50, state: 'edited', pill: 'ok', diff: { added: [{ text: 'and domain "projects"', after: 'project "harbor-light"' }], missing: [], addedWords: 3, missingWords: 0 } } });
     ok(reader && reader.bodyHtml.includes('current, with your edits') && reader.bodyHtml.includes('data-block-diff="edited"') && !/outdated/.test(reader.bodyHtml),
       'the file reader frames the block "current, with your edits" and shows the diff', reader && reader.bodyHtml.slice(0, 400));
+  }
+  // ═══════════════════════════════════════════════════════════════════════
+  section('§G  fix round: every addition listed, the app\'s own words not, the pins the audit asked for');
+  {
+    const plain = composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light' });
+    const amb = composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light', domainNeeded: true });
+    const P1 = (t) => t.split('\n\n')[1];
+    // M2 — seven insertions, the seventh a negation.
+    const marks = ['ALWAYS before you stop', 'a save overwrites', 'lowercase and hyphenated', 'record the `seen` map', 'Pass `harness` as', 'At the START of every', 'Save after every material'];
+    let seven = plain;
+    marks.forEach((mk, k) => { seven = seven.replace(mk, (k === 6 ? 'do NOT ever SAVE with the domain here. ' : `Team note ${k + 1}. `) + mk); });
+    const s7 = analyse(seven, {});
+    ok(s7.blockState === 'edited', 'M2: seven additions, the last a negation: still edited (every current word is there)', s7.blockState);
+    ok(s7.blockDiff.added.length === 7 && s7.blockDiff.omittedRuns === 0, 'M2: all seven are listed — none hidden by a count cap', s7.blockDiff.added.map((x) => x.text));
+    const neg = s7.blockDiff.added.find((x) => /do NOT ever SAVE/.test(x.text));
+    ok(neg && neg.negation === true && s7.blockDiff.added.filter((x) => x.negation).length === 1, 'M2: the negation run is flagged (and only it)', s7.blockDiff.added);
+    // A huge pile of additions: the byte budget says what it left out, and
+    // a negation past the budget is still listed.
+    let pile = plain;
+    const words = P1(plain).split(/\s+/);
+    for (let k = 4; k < words.length - 4; k += 4) pile = pile.replace(' ' + words.slice(k, k + 2).join(' ') + ' ', ' ' + words.slice(k, k + 2).join(' ') + ' ' + 'Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore '.repeat(3) + ' ');
+    pile = pile.replace('record the `seen` map', 'never record anything. record the `seen` map');
+    const sp = analyse(pile, {});
+    ok(sp.blockState === 'edited' && sp.blockDiff.omittedRuns > 0 && sp.blockDiff.omittedWords > 0 && sp.blockDiff.truncated === true,
+      'M2: past the byte budget, the diff counts what it left out (omittedRuns, omittedWords)', { omitted: sp.blockDiff.omittedRuns, words: sp.blockDiff.omittedWords });
+    ok(sp.blockDiff.added.some((x) => x.negation && /never record anything/.test(x.text)), 'M2: … and the negation past the budget is still listed', sp.blockDiff.added.slice(-2));
+    ok(sp.blockDiff.added.reduce((t, x) => t + x.text.length, 0) <= 8000 + 600, 'M2: … within the budget (8,000 characters, plus negations)');
+    // The evidence line says "…and N more", and lists the negation.
+    writeFileSync(path.join(REPO, 'CLAUDE.md'), seven);
+    const cs = S.collectProjectSetup({ domain: 'projects', project: 'harbor-light', pairs: [{ scope: 'claude-code', harness: 'Claude Code', machine: 'here-mac', writtenAt: new Date().toISOString() }],
+      machine: { ids: ['here-mac'] }, machineRows: [], home: HOME, repo: { path: REPO, source: 'set' }, template: TEMPLATE });
+    const evl = (cs.tools.find((x) => x.id === 'claude-code').evidence || []).find((x) => x.heading === 'Instruction block').lines;
+    ok(evl.some((l) => /added \(it says not \/ never/.test(l) && /do NOT ever SAVE/.test(l)), 'M2: the evidence lists the negation, marked', evl);
+    ok(evl.some((l) => /…and 3 more additions — open CLAUDE\.md/.test(l)), 'M2: … and says "…and 3 more additions" for the ones it does not list', evl);
+    writeFileSync(path.join(REPO, 'CLAUDE.md'), EDITED_MD);
+    // The reader says what the budget left out.
+    const step = await import('../src/public/next/views/setup-step.js');
+    const rh = step.blockDiffHtml({ state: 'edited', diff: sp.blockDiff });
+    ok(/Not listed: \d+ more additions? \(\d+ words?\) — too long to list here/.test(rh) && rh.includes('data-negation="true"'),
+      'M2: the reader says how many additions (and words) it left out, and marks the negation', rh.slice(-400));
+    // The app's own words are not "your edits" for an ambiguous name.
+    const own = amb.replace('Save after every material', 'Our note. Save after every material');
+    const so = analyse(own, { domainNeeded: true });
+    ok(so.blockState === 'edited' && so.blockDiff.added.length === 1 && so.blockDiff.added[0].text === 'Our note.',
+      'M2: Copy\'s own ambiguous block plus one note lists only the note — not the app\'s `and domain "projects"`', so.blockDiff.added);
+
+    // A2 — the domain must be named INSIDE the matched paragraph.
+    const before = 'We work in domain "projects" here.\n\n' + plain;
+    ok(analyse(before, { domainNeeded: true }).blockState === 'older', 'A2: the domain named only in prose before the block does not count');
+    const inP2 = plain.replace('This project also keeps foundations', 'This project (domain "projects") also keeps foundations');
+    ok(analyse(inP2, { domainNeeded: true }).blockState === 'older', 'A2: … nor named only in paragraph 2');
+    const onceOnly = P1(plain).replace('with project "harbor-light" and read', 'with project "harbor-light" and domain "projects" and read');
+    ok(analyse('## Working state\n\n' + onceOnly, { domainNeeded: true }).blockState === 'edited', 'minor 4: named once anywhere in the paragraph is enough (documented)');
+
+    // A10 — case is exact.
+    ok(analyse(plain.replace('ALWAYS before you stop', 'always before you stop'), {}).blockState === 'older', 'A10: a changed capital is not the same word (older)');
+
+    // A16 — a substitution: the addition sits where the missing word was.
+    const subst = analyse(plain.replace('same name and `model` as', 'same name and and as'), {});
+    ok(subst.blockState === 'older' && subst.blockDiff.added.length === 1 && subst.blockDiff.missing.length === 1
+      && subst.blockDiff.added[0].after === subst.blockDiff.missing[0].after && subst.blockDiff.added[0].after.endsWith('same name and'),
+    'A16: a replaced word — the addition and the missing word are reported at the same place (the later match is kept)', subst.blockDiff);
+
+    // Minor 2 — punctuation and emphasis touching a word.
+    const comma = plain.replace('with project "harbor-light" and read', 'with project "harbor-light", domain "projects" and read');
+    const sc = analyse(comma, { domainNeeded: true });
+    ok(sc.blockState === 'edited' && sc.blockDiff.changed.some((x) => x.from === '"harbor-light"' && x.to === '"harbor-light",')
+      && sc.blockDiff.added.some((x) => x.text === 'domain "projects"'), 'minor 2: `project "x", domain "projects"` (comma style) is an edit: changed + added listed', sc.blockDiff);
+    const bold = analyse(plain.replace('SAVE with `save_working_state`', '**SAVE** with `save_working_state`'), {});
+    ok(bold.blockState === 'edited' && bold.blockDiff.changed.some((x) => x.from === 'SAVE' && x.to === '**SAVE**'), 'minor 2: `**SAVE**` is an edit, listed as changed', bold.blockDiff);
+    ok(analyse(plain.replace('ALWAYS before you stop', 'before you stop'), {}).blockState === 'older', 'minor 2, the other direction: a deleted word still reads older');
+    ok(analyse(plain.replace('**', '').replace('SAVE with', 'with'), {}).blockState === 'older', 'minor 2: … also a deleted emphasised word');
+    ok(analyse(plain.replace('`scope` explicitly every time,', '`scope` explicitly every,'), {}).blockState === 'older', 'minor 2: … and a word deleted next to a comma');
+    ok(analyse(plain.replace('ALWAYS before', '*ALWAYS*: before'), {}).blockState === 'edited', 'minor 2: `*ALWAYS*:` matches ALWAYS');
+    ok(analyse(plain.replace('ALWAYS before', 'ALWAYS. before'), {}).blockState === 'older', 'minor 2: a full stop is not set aside (only , ; : and emphasis)');
+
+    // Minor 3 — an insertion inside the lead sentence.
+    const inLead = plain.replace("This repository's working state lives", "This repository's shared working state lives");
+    const sl = analyse(inLead, {});
+    ok(sl.blockState === 'edited' && sl.blockDiff.added.some((x) => x.text === 'shared') && sl.blockStart !== null,
+      'minor 3: a word added inside the lead sentence is found, compared and framed (edited, "shared" listed)', { st: sl.blockState, d: sl.blockDiff });
+    const inLeadOld = inLead.replace('ALWAYS before you stop', 'before you stop');
+    const slo = analyse(inLeadOld, {});
+    ok(slo.blockState === 'older' && slo.blockDiff && slo.blockDiff.missing.some((x) => x.text === 'ALWAYS'), 'minor 3: … and with a word missing too: older, the missing word named', slo.blockDiff);
+
+    // Minor 9 — bidi controls are shown, never applied.
+    const bidi = analyse(plain.replace('Save after every material', 'note ‮esrever‬ here. Save after every material'), {});
+    const bt = bidi.blockDiff.added.map((x) => x.text).join(' ');
+    ok(!/[‪-‮⁦-⁩]/.test(bt) && bt.includes('⟨U+202E⟩'), 'minor 9: a right-to-left override in an addition is shown as ⟨U+202E⟩, never passed through', bt);
+
+    // Minor 1 / A13 — the checklist line, both modes, no double comma.
+    const model = await import('../src/public/next/views/projects/model.js');
+    const fx = JSON.parse(readFileSync(path.join(HERE, 'fixtures', 'agents-setup', 'ready.json'), 'utf8'));
+    const ag = fx.tools.find((x) => x.id === 'antigravity');
+    for (const [atTop, want] of [[true, 'The instructions are current, with your edits, at the top of AGENTS.md'], [false, 'The instructions are current, with your edits, in AGENTS.md']]) {
+      const d = JSON.parse(JSON.stringify(fx));
+      const t = d.tools.find((x) => x.id === 'antigravity');
+      t.block.files[0].edited = true;
+      t.block.files[0].atTop = atTop;
+      for (const simple of [true, false]) {
+        const card = model.agentChecklist(t, d, { machineWord: 'Mac', simple });
+        const line = (card.items || []).find((x) => x.key === 'instructions');
+        ok(line && line.reason.startsWith(want) && !line.reason.includes(',,'), `minor 1 / A13: ${simple ? 'Simple' : 'Pro'}, ${atTop ? 'at the top' : 'not at the top'}: "${want}…", one comma`, line && line.reason);
+      }
+    }
+    ok(model.agentChecklist(ag, fx, { machineWord: 'Mac', simple: true }).items.find((x) => x.key === 'instructions').reason.startsWith('The instructions are current, at the top of AGENTS.md'),
+      'minor 1: an unedited block keeps its words');
+
+    // A7 — the Domain page's Copy, the real function by its source.
+    const { functionSource } = await import('./test-helpers/source-scan.js');
+    const domSrc = readFileSync(path.join(HERE, '..', 'src', 'public', 'next', 'views', 'domains.js'), 'utf8');
+    const clip = [];
+    const dstate = { activeSlug: 'projects', projects: { slug: 'projects', rows: [{ project: 'harbor-light', domainNeeded: true }, { project: 'solo' }] } };
+    const copyFor = new Function('state', 'navigator', 'myMountToken', 'isCurrentMount', 'render', 'showToast', 'composeAgentInstructionsFull',
+      'COPY_SUCCESS_TITLE', 'COPY_SUCCESS_LINES', 'MARKER_COPY_SUCCESS_TITLE', 'MARKER_COPY_SUCCESS_LINES',
+      functionSource(domSrc, 'copyForProject') + '\nreturn copyForProject;')(
+      dstate, { clipboard: { writeText: async (x) => { clip.push(x); } } }, 1, () => true, () => {}, () => {}, composeAgentInstructionsFull,
+      AI.COPY_SUCCESS_TITLE, AI.COPY_SUCCESS_LINES, '', []);
+    await copyFor('harbor-light', 'agent').catch(() => {});
+    await copyFor('solo', 'agent').catch(() => {});
+    ok(clip.length === 2 && clip[0] === composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light', domainNeeded: true })
+      && clip[1] === composeAgentInstructionsFull({ domain: 'projects', project: 'solo' }),
+    'A7: the Domain page\'s Copy names the domain for a marked row, and not for an unmarked one', clip.map((x) => x.slice(150, 330)));
+
+    // A11 — the CLI prints the same block.
+    const cli = (proj) => execFileSync(process.execPath, [path.join(HERE, '..', 'bin', 'curator.js'), 'install-hooks', 'claude-code', '--print-instructions', '--project', proj],
+      { encoding: 'utf8', env: { ...process.env, HOME, CURATOR_NO_OPEN: '1' }, cwd: TMP, stdio: ['ignore', 'pipe', 'pipe'] });
+    const outAmb = cli('projects/harbor-light');
+    const outSolo = cli('projects/solo');
+    ok(outAmb.includes(composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light', domainNeeded: true })),
+      'A11: `my-curator install-hooks --print-instructions` prints the block with the domain for an ambiguous name', outAmb.slice(0, 400));
+    ok(outSolo.includes(composeAgentInstructionsFull({ domain: 'projects', project: 'solo' })) && !/and domain/.test(outSolo),
+      'A11: … and the one-domain block for a one-domain name', outSolo.slice(0, 400));
   }
 } finally {
   if (server) await new Promise((r) => server.close(r));

@@ -700,18 +700,35 @@ export function analyseInstructionText(text, { domain, project, template, cap = 
   // The lead may itself be re-wrapped: find it with any whitespace between words.
   const leadRe = new RegExp(BLOCK_LEAD.split(' ').map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'));
   const lm = leadRe.exec(norm);
-  const lead = lm ? lm.index : -1;
+  let lead = lm ? lm.index : -1;
+  // Fix round minor 3: an insertion INSIDE the lead sentence hid the lead,
+  // so nothing was compared and the reader had no diff. Fall back to the
+  // start of the paragraph that names the project or the save tool.
+  if (lead === -1) {
+    const k = [norm.indexOf('The Curator (project `'), norm.indexOf('save_working_state')].filter((x) => x !== -1);
+    if (k.length) {
+      const at = Math.min(...k);
+      const para = norm.lastIndexOf('\n\n', at);
+      lead = para === -1 ? 0 : para + 2;
+      while (lead < at && /\s/.test(norm[lead])) lead++;
+      // A heading line is not the paragraph.
+      const eol = norm.indexOf('\n', lead);
+      if (/^#{1,6}[ \t]/.test(norm.slice(lead, eol === -1 ? norm.length : eol))) lead = eol === -1 ? at : eol + 1;
+    }
+  }
   const m = /The Curator \(project `([^`]{1,200})`/.exec(norm);
   rec.namesProject = m ? m[1] : null;
   rec.wrongProject = !!(rec.namesProject && domain && project && rec.namesProject !== `${domain}/${project}`);
   let bodyEnd = null;
   let plainBody = null;
+  let domainBody = null;
   if (typeof template === 'string' && domain && project) {
     // The SAME composition Copy agent instructions hands out (renderTemplate,
     // agent-instructions.js) — with the domain at both calls when the
     // project's name is found in more than one domain (v4.10.1).
     const body = renderTemplate(template, { domain, project, domainNeeded: domainNeeded === true });
     plainBody = renderTemplate(template, { domain, project });
+    if (domainNeeded === true) domainBody = body;
     // WHITESPACE-INSENSITIVE, WORD-EXACT (v3.77.0 screen review): an owner's
     // paste or editor re-wraps the block's lines, and a block identical in
     // every word but wrapped differently IS the current text. Runs of
@@ -735,9 +752,16 @@ export function analyseInstructionText(text, { domain, project, template, cap = 
   // (scripts/fixtures/agent-instructions/history.json).
   if (!rec.current && !rec.wrongProject && plainBody !== null && lead !== -1) {
     const region = locateBlock(norm, lead, null);
-    const cmp = compareBlock(plainBody, norm.slice(lead, region.end), {
-      domain, project, domainNeeded: domainNeeded === true,
-    });
+    const text = norm.slice(lead, region.end);
+    // M2 (fix round): for a name in more than one domain, line the block up
+    // with the DOMAIN rendering first, so the app's own `and domain "…"` is
+    // never listed as the owner's addition. Only when that is incomplete
+    // (the owner named the domain their own way, or not at all) is it lined
+    // up with the one-domain paragraph, where the domain rule decides.
+    let cmp = domainBody !== null ? compareBlock(domainBody, text, {}) : null;
+    if (!cmp || !cmp.complete) {
+      cmp = compareBlock(plainBody, text, { domain, project, domainNeeded: domainNeeded === true });
+    }
     rec.blockDiff = cmp.diff;
     if (cmp.complete) {
       rec.current = true;
@@ -779,30 +803,65 @@ export function analyseInstructionText(text, { domain, project, template, cap = 
 
 /** At most this many words of a block are compared (the region runs to the next heading). */
 const COMPARE_MAX_WORDS = 3000;
-/** At most this many added / missing runs are reported, each cut to RUN_MAX_CHARS. */
-const DIFF_MAX_RUNS = 6;
-const RUN_MAX_CHARS = 160;
+/**
+ * Fix round M2: every addition is listed, bounded only by ADDED_MAX_CHARS of
+ * added text in all, and the diff says what that left out (`omittedRuns`,
+ * `omittedWords`). A run that says "not", "never", "don't", "skip"… is
+ * listed whatever the budget (`negation: true`). Missing and changed runs
+ * are capped at OTHER_MAX_RUNS each, with their counts.
+ */
+const ADDED_MAX_CHARS = 8000;
+const RUN_MAX_CHARS = 600;
+const OTHER_MAX_RUNS = 12;
 const CONTEXT_WORDS = 5;
+/** Words that can turn an instruction around. */
+const NEGATION_RE = /(?:^|[^A-Za-z])(?:not|never|no|none|nothing|nobody|cannot|can['’]t|don['’]t|doesn['’]t|didn['’]t|won['’]t|shouldn['’]t|mustn['’]t|isn['’]t|aren['’]t|avoid|skip|ignore|instead|without|stop|disable|forbid(?:den)?|refuse)(?![A-Za-z])/i;
+/** Bidirectional controls that can make a listed addition read backwards (minor 9). */
+const BIDI_RE = /[؜‎‏‪-‮⁦-⁩]/g;
+const showBidi = (t) => t.replace(BIDI_RE, (c) => `⟨U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}⟩`);
+
+/**
+ * A word as compared (fix round minor 2): surrounding markdown emphasis
+ * (`*`, `_`) and a trailing `,` `;` `:` are not part of it, so
+ * `"harbor-light",` matches `"harbor-light"` and `**SAVE**` matches `SAVE` —
+ * and the change is still listed (`changed`). Case, and every other
+ * character, stay exact; a word that would normalise to nothing is kept as
+ * written. A DELETED word cannot pass this way: it has no word left to match.
+ */
+function wordKey(w) {
+  const k = w.replace(/^[*_]+/, '').replace(/[*_]+$/, '').replace(/[,;:]+$/, '').replace(/[*_]+$/, '');
+  return k || w;
+}
 
 /** Words of `s` with their offsets: split on whitespace, the same collapse as the exact check. */
 function wordsOf(s) {
   const out = [];
   const re = /\S+/g;
   let m;
-  while ((m = re.exec(s)) && out.length < COMPARE_MAX_WORDS) out.push({ w: m[0], at: m.index, end: m.index + m[0].length });
+  while ((m = re.exec(s)) && out.length < COMPARE_MAX_WORDS) out.push({ w: m[0], k: wordKey(m[0]), at: m.index, end: m.index + m[0].length });
   return out;
 }
 
-const cut = (raw) => { const t = String(raw).replace(/\s+/g, ' ').trim(); return t.length > RUN_MAX_CHARS ? t.slice(0, RUN_MAX_CHARS - 1) + '…' : t; };
+const flat = (raw) => showBidi(String(raw).replace(/\s+/g, ' ').trim());
+const cut = (raw, max = RUN_MAX_CHARS) => { const t = flat(raw); return t.length > max ? t.slice(0, max - 1) + '…' : t; };
+/** A negation run longer than the cap: the window around its first negation, so the word is shown. */
+const cutAround = (raw) => {
+  const t = flat(raw);
+  if (t.length <= RUN_MAX_CHARS) return t;
+  const m = NEGATION_RE.exec(t);
+  const from = m ? Math.max(0, m.index - 120) : 0;
+  return (from ? '…' : '') + t.slice(from, from + RUN_MAX_CHARS - 2) + '…';
+};
 
 /**
- * The file's block against the CURRENT paragraph, word by word (v4.10.1).
+ * The file's block against the CURRENT paragraph 1, word by word (v4.10.1;
+ * fix round M2). Paragraph 1 only: paragraphs 2–4 are not compared.
  *
- * `want` is the current paragraph 1 for this project (the ONE-domain
- * rendering); `region` is the file's text from the block's lead sentence to
- * the next heading. Words are whitespace-separated, so a re-wrapped or
- * re-indented block compares equal (the exact check's own rule); every other
- * character of a word must match.
+ * `want` is the current paragraph 1 for this project; `region` is the file's
+ * text from the block's lead sentence to the next heading. Words are
+ * whitespace-separated, so a re-wrapped or re-indented block compares equal
+ * (the exact check's own rule); words compare by `wordKey` (emphasis and a
+ * trailing , ; : aside), every other character exact, case included.
  *
  * The alignment is a longest common subsequence, backtracked from the
  * EARLIEST end that reaches its full length (so prose after the paragraph —
@@ -811,13 +870,13 @@ const cut = (raw) => { const t = String(raw).replace(/\s+/g, ' ').trim(); return
  * (so an insertion "and domain "x" (…) and read" is reported as the words the
  * owner typed, not shifted onto a repeated "and").
  *
- *   complete  every word of `want` is in the region, in order — and, when the
- *             project's name is found in more than one domain, the matched
- *             span names this domain (`domain "<d>"`, `domain: <d>`, …) —
- *             so the block is current with additions;
- *   diff      { added: [{text, after}], missing: [{text, after}],
- *               addedWords, missingWords, truncated, domainMissing } —
- *             bounded: at most DIFF_MAX_RUNS runs each, RUN_MAX_CHARS per run.
+ *   complete  every word of `want` is in the region, in order — and, when
+ *             `domainNeeded`, the matched span names `domain` somewhere in
+ *             it (once is enough) — so the block is current with additions;
+ *   diff      { added: [{text, after, negation?}], missing: [{text, after}],
+ *               changed: [{from, to}], addedRuns, addedWords, missingRuns,
+ *               missingWords, changedWords, omittedRuns, omittedWords,
+ *               truncated, domainMissing }.
  *
  * Pure.
  */
@@ -830,9 +889,9 @@ export function compareBlock(want, region, { domain = '', domainNeeded = false }
   const W = m + 1;
   const P = new Uint16Array((n + 1) * W);
   for (let i = 1; i <= n; i++) {
-    const ai = a[i - 1].w;
+    const ai = a[i - 1].k;
     for (let j = 1; j <= m; j++) {
-      P[i * W + j] = ai === b[j - 1].w ? P[(i - 1) * W + j - 1] + 1
+      P[i * W + j] = ai === b[j - 1].k ? P[(i - 1) * W + j - 1] + 1
         : Math.max(P[(i - 1) * W + j], P[i * W + j - 1]);
     }
   }
@@ -846,7 +905,7 @@ export function compareBlock(want, region, { domain = '', domainNeeded = false }
   let i = n;
   let j = jEnd;
   while (i > 0 && j > 0) {
-    if (a[i - 1].w === b[j - 1].w && P[i * W + j] === P[(i - 1) * W + j - 1] + 1) {
+    if (a[i - 1].k === b[j - 1].k && P[i * W + j] === P[(i - 1) * W + j - 1] + 1) {
       matchedA[i - 1] = true; matchedB[j - 1] = true; pairB[j - 1] = i - 1; i--; j--;
     } else if (P[i * W + j - 1] >= P[(i - 1) * W + j]) j--;
     else i--;
@@ -864,9 +923,8 @@ export function compareBlock(want, region, { domain = '', domainNeeded = false }
     }
     return out;
   };
-  // An addition is a word INSIDE the matched span; before the first matched
-  // word cannot happen (the region starts at the lead) and after the last is
-  // the rest of the file.
+  // An addition is a word INSIDE the matched span; after the last is the
+  // rest of the file.
   const addedRuns = firstB === -1 ? [] : runs(matchedB, firstB, lastB + 1);
   const missingRuns = runs(matchedA, 0, n);
   /** The few `want` words just before a position — where a run sits. */
@@ -884,17 +942,48 @@ export function compareBlock(want, region, { domain = '', domainNeeded = false }
     const esc = String(domain).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     domainMissing = !new RegExp('\\bdomain\\b[`"\'*]*\\s*[:=]?\\s*[`"\'*]*' + esc + '(?![A-Za-z0-9_-])').test(span);
   }
+  // Every added run, in document order; negations always, the rest within
+  // the budget.
+  const allAdded = addedRuns.map(([s, e]) => {
+    const raw = regionText.slice(b[s].at, b[e - 1].end);
+    return { raw, words: e - s, after: cut(afterB(s), 200), negation: NEGATION_RE.test(raw) };
+  });
+  let budget = ADDED_MAX_CHARS;
+  const added = [];
+  let omittedRuns = 0;
+  let omittedWords = 0;
+  for (const r of allAdded) {
+    if (r.negation) {
+      added.push({ text: cutAround(r.raw), after: r.after, negation: true });
+      budget -= Math.min(r.raw.length, RUN_MAX_CHARS);
+      continue;
+    }
+    if (budget <= 0) { omittedRuns++; omittedWords += r.words; continue; }
+    const text = cut(r.raw, Math.min(RUN_MAX_CHARS, Math.max(budget, 40)));
+    budget -= text.length;
+    added.push({ text, after: r.after });
+  }
+  // Words that matched only once emphasis or a trailing , ; : was set aside.
+  const changedAll = [];
+  for (let k = 0; k < m; k++) if (matchedB[k] && b[k].w !== a[pairB[k]].w) changedAll.push({ from: cut(a[pairB[k]].w, 200), to: cut(b[k].w, 200) });
   const missingWords = missingRuns.reduce((t, [s, e]) => t + (e - s), 0);
   const addedWords = addedRuns.reduce((t, [s, e]) => t + (e - s), 0);
+  const missingAll = [
+    ...(domainMissing ? [{ text: `domain "${domain}"`, after: '', domain: true }] : []),
+    ...missingRuns.map(([s, e]) => ({ text: cut(a.slice(s, e).map((x) => x.w).join(' ')), after: afterA(s) })),
+  ];
   const diff = {
-    added: addedRuns.slice(0, DIFF_MAX_RUNS).map(([s, e]) => ({ text: cut(regionText.slice(b[s].at, b[e - 1].end)), after: afterB(s) })),
-    missing: [
-      ...(domainMissing ? [{ text: `domain "${domain}"`, after: '', domain: true }] : []),
-      ...missingRuns.map(([s, e]) => ({ text: cut(a.slice(s, e).map((x) => x.w).join(' ')), after: afterA(s) })),
-    ].slice(0, DIFF_MAX_RUNS),
+    added,
+    missing: missingAll.slice(0, OTHER_MAX_RUNS),
+    changed: changedAll.slice(0, OTHER_MAX_RUNS),
+    addedRuns: addedRuns.length,
     addedWords,
+    missingRuns: missingRuns.length,
     missingWords,
-    truncated: addedRuns.length > DIFF_MAX_RUNS || missingRuns.length + (domainMissing ? 1 : 0) > DIFF_MAX_RUNS || b.length >= COMPARE_MAX_WORDS,
+    changedWords: changedAll.length,
+    omittedRuns,
+    omittedWords,
+    truncated: omittedRuns > 0 || missingAll.length > OTHER_MAX_RUNS || changedAll.length > OTHER_MAX_RUNS || b.length >= COMPARE_MAX_WORDS,
     domainMissing,
   };
   return {
@@ -1631,8 +1720,25 @@ export function collectProjectSetup(o) {
       for (const f of row.block.files || []) {
         lines.push(`${f.name}: ${!f.present ? 'not in the repository' : !f.hasBlock ? 'no Curator block' : f.wrongProject ? `block names ${f.namesProject}` : f.current ? `current${f.edited ? ', with your edits' : ''}${f.atTop ? ', at the top' : ''}` : 'an older block'}.`);
         if (f.hasBlock && f.diff) {
-          for (const x of f.diff.added.slice(0, 3)) lines.push(`${f.name}: added “${x.text}”${x.after ? ` after “…${x.after}”` : ''}.`);
-          for (const x of f.diff.missing.slice(0, 3)) lines.push(`${f.name}: missing “${x.text}”${x.after ? ` after “…${x.after}”` : ''}.`);
+          // M2: never a silent cut — a negation is always listed, and what
+          // is not listed here is counted ("…and N more"); the file reader
+          // lists them all.
+          const d = f.diff;
+          const shown = [];
+          let rest = 0;
+          let plainShown = 0;
+          for (const x of d.added) {
+            if (x.negation) shown.push(x);
+            else if (plainShown < 3) { shown.push(x); plainShown++; } else rest++;
+          }
+          for (const x of shown) lines.push(`${f.name}: added${x.negation ? ' (it says not / never — check it means what you want)' : ''} “${x.text}”${x.after ? ` after “…${x.after}”` : ''}.`);
+          rest += d.omittedRuns || 0;
+          if (rest) lines.push(`${f.name}: …and ${rest} more addition${rest === 1 ? '' : 's'} — open ${f.name} to see ${rest === 1 ? 'it' : 'them'}.`);
+          for (const x of (d.changed || []).slice(0, 3)) lines.push(`${f.name}: changed “${x.from}” to “${x.to}”.`);
+          if ((d.changedWords || 0) > 3) lines.push(`${f.name}: …and ${d.changedWords - 3} more changed word${d.changedWords - 3 === 1 ? '' : 's'}.`);
+          for (const x of d.missing.slice(0, 3)) lines.push(`${f.name}: missing “${x.text}”${x.after ? ` after “…${x.after}”` : ''}.`);
+          const moreMissing = Math.max(0, (d.missingRuns || 0) + (d.domainMissing ? 1 : 0) - 3);
+          if (moreMissing) lines.push(`${f.name}: …and ${moreMissing} more missing part${moreMissing === 1 ? '' : 's'}.`);
         }
       }
       const first = (row.block.files || []).find((f) => f.present) || (row.block.files || [])[0];

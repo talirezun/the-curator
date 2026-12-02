@@ -149,7 +149,7 @@
  */
 
 import { readdir, stat, lstat, mkdir, appendFile, open, rename, rm, realpath, readFile } from 'fs/promises';
-import { readFileSync, writeFileSync } from 'fs';
+import { readFileSync, writeFileSync, readdirSync, statSync } from 'fs';
 import { randomBytes, createHash } from 'crypto';
 import { hostname } from 'os';
 import path from 'path';
@@ -2433,6 +2433,69 @@ function projectNameHits(name, rows, domains) {
  * @returns {Promise<Map<string, string[]>>}
  */
 export async function ambiguousProjectNames() {
+  // M1 (audit 2026-12-02): a full scan of every domain on every setup
+  // payload, file read and project list was +200 ms a request at 30 × 50.
+  // Memoised on a SIGNATURE of the directories whose change can change the
+  // answer, re-read on every call (one readdir of the knowledge folder, one
+  // of each domain's state/, a stat of each folder in it). It is the
+  // filesystem's own record, so a write from ANY process — the app, the MCP
+  // server, Sync, a hand edit — changes it:
+  //   · a domain created, deleted or renamed      → the knowledge folder's entries
+  //   · CLAUDE.md added or removed (domain-ness)  → that domain folder's mtime
+  //   · a project created, deleted or renamed     → its state/ folder's entries
+  //   · a project's shape (project.md, a scope    → that project folder's mtime
+  //     folder) added inside it
+  // A shape that changes only deeper (a file two levels down in an existing
+  // folder) is caught by the TTL, never later than STATE_NAMES_TTL_MS.
+  const sig = stateNamesSignature();
+  const now = Date.now();
+  if (namesMemo && sig !== null && namesMemo.sig === sig && now - namesMemo.at < STATE_NAMES_TTL_MS) {
+    namesMemoStats.hits++;
+    return new Map(namesMemo.map);
+  }
+  namesMemoStats.scans++;
+  const map = await scanAmbiguousProjectNames();
+  if (sig !== null) namesMemo = { sig, at: now, map: new Map(map) };
+  return map;
+}
+
+/** How long a memoised answer may stand when no signature changed (a deep-only change). */
+export const STATE_NAMES_TTL_MS = 30_000;
+let namesMemo = null;
+const namesMemoStats = { hits: 0, scans: 0 };
+/** Test seam: drop the memo. */
+export function __resetProjectNamesMemo() { namesMemo = null; }
+/** Test seam: how often the memo answered and how often the tree was scanned. */
+export function __projectNamesMemoStats() { return { ...namesMemoStats }; }
+
+/**
+ * The cheap signature `ambiguousProjectNames` is memoised on: the knowledge
+ * folder, and per domain its folder's mtime, its state/ folder's entries and
+ * each entry's mtime. Synchronous stats only; null when the folder cannot be
+ * read (then nothing is memoised).
+ */
+function stateNamesSignature() {
+  let base;
+  try { base = path.dirname(domainPath('x')); } catch { return null; }
+  const parts = [base];
+  let entries;
+  try { entries = readdirSync(base, { withFileTypes: true }); } catch { return null; }
+  const st = (p) => { try { const s = statSync(p); return `${s.mtimeMs}:${s.ino}`; } catch { return '-'; } };
+  for (const e of entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))) {
+    if (e.name.startsWith('.')) continue;
+    const dir = path.join(base, e.name);
+    parts.push(`D${e.name}=${e.isSymbolicLink() ? 'L' : ''}${st(dir)}`);
+    const state = path.join(dir, STATE_DIRNAME);
+    parts.push(`S=${st(state)}`);
+    let kids = [];
+    try { kids = readdirSync(state, { withFileTypes: true }); } catch { kids = []; }
+    for (const k of kids) if (k.isDirectory() || k.isSymbolicLink()) parts.push(`${k.name}=${st(path.join(state, k.name))}`);
+  }
+  return createHash('sha256').update(parts.join('\n')).digest('hex');
+}
+
+/** The uncached read `ambiguousProjectNames` memoises. */
+async function scanAmbiguousProjectNames() {
   let domains = [];
   try { domains = await listDomains(); } catch { domains = []; }
   let rows = [];
