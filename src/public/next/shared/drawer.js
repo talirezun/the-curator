@@ -121,7 +121,7 @@ export function drawerChecks(list) {
     const unseen = x.unseen === true && x.kind === 'unknown';
     return '<li class="kit-drawer-check is-' + x.kind + '" data-state="' + x.kind + '">' + markerShape(x.kind, 16, unseen ? 'unseen' : undefined) +
       '<span class="kit-drawer-check-label">' + escapeHtml(x.label) + '</span>' +
-      '<span class="visually-hidden">: ' + escapeHtml(unseen ? UNSEEN_WORD : (str(x.word) || MARKER_WORDS[x.kind][0])) + '</span></li>';
+      '<span class="visually-hidden">: ' + escapeHtml(unseen ? UNSEEN_WORD : (str(x.word) || (x.kind === 'ready' ? 'Done' : MARKER_WORDS[x.kind][0]))) + '</span></li>';
   }).join('') + '</ul>';
 }
 
@@ -147,7 +147,7 @@ export function drawerGroup(o) {
       const unseen = r.unseen === true && r.kind === 'unknown';
       return '<div class="kit-drawer-row is-' + r.kind + '" data-state="' + r.kind + '">' + markerShape(r.kind, 16, unseen ? 'unseen' : undefined) +
         '<span class="kit-drawer-row-text"><span class="kit-drawer-row-title">' + escapeHtml(r.title) +
-          '<span class="visually-hidden">: ' + escapeHtml(unseen ? UNSEEN_WORD : MARKER_WORDS[r.kind][0]) + '</span></span>' +
+          '<span class="visually-hidden">: ' + escapeHtml(unseen ? UNSEEN_WORD : (r.kind === 'ready' ? 'Done' : MARKER_WORDS[r.kind][0])) + '</span></span>' +
           (str(r.sub) ? '<span class="kit-drawer-row-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</span>' +
         (acts.length ? '<span class="kit-drawer-row-act">' + acts.map((a) => button({ kind: a.kind || 'secondary', size: 'sm', label: a.label, attrs: a.attrs, id: a.id })).join('') + '</span>' : '') +
         (typeof r.extraHtml === 'string' && r.extraHtml ? '<div class="kit-drawer-row-extra">' + r.extraHtml + '</div>' : '') +

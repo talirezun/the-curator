@@ -3538,14 +3538,15 @@ function render(token, why) {
   // P7-12 / S4: a patched paint keeps nodes, so their wiring goes through
   // the ledger (one listener per element and handler, the latest paint's).
   // `typeof`: a suite that lifts render() has no ledger, and needs none.
-  if (typeof prjLedger !== 'undefined') prjLedger.begin();
+  const ledger = typeof prjLedger !== 'undefined' && prjLedger && typeof prjLedger.begin === 'function' ? prjLedger : null;
+  if (ledger) ledger.begin();
   try {
     wire(token);
     // phase 2: the Projects page's own listeners (tabs, rows, tables, menu).
     // Called unconditionally — a suite that lifts render() stubs it by name.
     wireProjects(token);
   } finally {
-    if (typeof prjLedger !== 'undefined') prjLedger.end();
+    if (ledger) ledger.end();
   }
   restoreFocus();
   // Release 6.1: an open page drawer (a harness, the instructions, the
@@ -3988,7 +3989,7 @@ function renderSidebar(token) {
   // P7-12 / S4: a refresh of the same list is a patch (focus and scroll stay).
   const liveList = typeof document !== 'undefined' && typeof document.querySelector === 'function'
     ? document.querySelector('#sidebar .mem-row[data-mem-project]') : null;
-  if (liveList && typeof patchSidebar === 'function' && typeof prjLedger !== 'undefined') patchSidebar(head + rows, token);
+  if (liveList && typeof patchSidebar === 'function' && typeof prjLedger !== 'undefined' && prjLedger && typeof prjLedger.begin === 'function') patchSidebar(head + rows, token);
   else setSidebar(head + rows, token);
 }
 
@@ -4583,7 +4584,7 @@ function prjBudgetModel(read) {
   }
   const facts = foundationsFacts(read);
   return {
-    caps: 'The reading budget caps only the text of the documents marked read first. The Curator’s guide, the brief, the latest note and the recent saves are read whatever it is.',
+    caps: 'The reading budget caps only the text of the documents set to Always read. The Curator’s guide, the brief, the latest note and the recent saves are read whatever it is.',
     budgetPickersHtml: '<div class="mem-ss-head">'
       + ctl('Window', 'mem-ss-window-label', renderListboxHtml(windowPickerCfg(ctxBusy)))
       + ctl('Reading budget', 'mem-ss-budget-label', budgetCtl)
@@ -4892,6 +4893,9 @@ function showPrjDrawer(which, token) {
   }));
   const steps = root.querySelector('[data-fold-key="prj-drawer-steps"]');
   if (steps) steps.addEventListener('toggle', () => { state.prjDrawerSteps = !!steps.open; });
+  // The Reading budget drawer's pickers (window, budget, the harness share)
+  // and the planner are today's controls, bound on the drawer's own root.
+  if (which.kind === 'budget') bindSessionAndPlan(root, token);
   if (which.kind === 'history') {
     if (root.querySelector('#prj-history-harness')) {
       const read = state.projectRead;
@@ -5076,7 +5080,7 @@ function renderMain(token) {
     const key = activeKey();
     const live = typeof document !== 'undefined' && typeof document.querySelector === 'function'
       ? document.querySelector('#view-root > .main-inner > .prj-page') : null;
-    if (typeof patchMain === 'function' && typeof prjLedger !== 'undefined' && live && prjPaintedKey === key) patchMain(html, token);
+    if (typeof patchMain === 'function' && typeof prjLedger !== 'undefined' && prjLedger && typeof prjLedger.begin === 'function' && live && prjPaintedKey === key) patchMain(html, token);
     else setMain(html, token);
     if (typeof prjPaintedKey !== 'undefined') prjPaintedKey = key;
     return;
@@ -12491,7 +12495,10 @@ function bindSessionAndPlan(root, token) {
   const setBudget = one('#mem-ss-set-budget');
   if (once(setBudget)) {
     setBudget.addEventListener('click', () => {
-      const trigger = document.getElementById('mem-budget-lb');
+      // Round 3 (P7-9): the reading-budget picker lives ONLY in the Reading
+      // budget drawer — open it there, then its picker.
+      showPrjDrawer({ kind: 'budget', back: 'mem-ss-set-budget' }, token);
+      const trigger = document.querySelector('#reader-root #mem-budget-lb') || document.getElementById('mem-budget-lb');
       if (trigger && !trigger.disabled) trigger.click();
     });
   }

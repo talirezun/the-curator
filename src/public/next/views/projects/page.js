@@ -253,7 +253,13 @@ export function nowPanel(m) {
     return '<div class="prj-stack" data-prj-section="now">' + out.join('') + '</div>';
   }
   const needs = Array.isArray(m.needs) ? m.needs : [];
-  if (needs.length) out.push(needsHtml(needs));
+  // m2 (audit 2026-12-01), kept: a needs-you list that cannot be drawn never
+  // takes the tab — its words are said in a neutral line in its place.
+  if (needs.length) {
+    try { out.push(needsHtml(needs)); } catch (e) {
+      out.push(notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: needs.map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') }));
+    }
+  }
   out.push(eyebrow('The latest note', { id: 'prj-now-h', info: infoTip({ id: 'prj-latest-info', key: 'context.memory' }) }));
   const cont = button({ kind: m.primary === 'continue' ? 'primary' : 'secondary', size: 'sm', label: COPY_CONTINUE, icon: 'copy', id: 'prj-copy-continue', attrs: { 'data-prj-act': 'copy-continue' } });
   if (m.note) {

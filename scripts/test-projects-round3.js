@@ -245,7 +245,7 @@ section('§7 P7-12 — a refresh patches; the wiring ledger binds once and runs 
   const mk = (painted, liveEl) => new Function('state', 'renderProjectsPage', 'activeKey', 'document', 'patchMain', 'setMain', 'prjLedger', 'gatedLoader', 'renderStatus', 'renderNoProjects', 'supportOf', 'loadGate',
     'let prjPaintedKey = ' + JSON.stringify(painted) + ';\n' + body + '\nreturn { renderMain, get key() { return prjPaintedKey; } };')(
     { activeProject: 'tidepool' }, () => '<div class="prj-page">x</div>', () => 'work/tidepool',
-    { querySelector: () => liveEl }, (h) => calls.push('patch'), (h) => calls.push('set'), {}, () => '', () => '', () => '', () => '', null);
+    { querySelector: () => liveEl }, (h) => calls.push('patch'), (h) => calls.push('set'), { begin() {}, end() {} }, () => '', () => '', () => '', () => '', null);
   const first = mk(null, null); first.renderMain(1);
   ok(calls.join() === 'set' && first.key === 'work/tidepool', 'the first paint of a project replaces the column (setMain) and records the project');
   calls.length = 0;
@@ -282,7 +282,7 @@ section('§7 P7-12 — a refresh patches; the wiring ledger binds once and runs 
   delete globalThis.EventTarget;
   // render() runs the wiring inside the ledger.
   const render = src.slice(src.indexOf('function render(token, why) {'), src.indexOf('function captureFocus() {'));
-  ok(/prjLedger\.begin\(\);[\s\S]*wire\(token\);[\s\S]*wireProjects\(token\);[\s\S]*prjLedger\.end\(\)/.test(render), 'render() wires inside the ledger');
+  ok(/ledger\.begin\(\);[\s\S]*wire\(token\);[\s\S]*wireProjects\(token\);[\s\S]*ledger\.end\(\)/.test(render), 'render() wires inside the ledger');
   // S1: the setup check starts on selection, not after the project read.
   const mls = src.slice(src.indexOf('function maybeLoadSetup('), src.indexOf('function refreshSetupOnWake('));
   ok(!/state\.projectRead/.test(mls), 'S1: the setup check no longer waits for the project read');

@@ -59,7 +59,8 @@ export function stepsCell(c, label) {
   checkKind('stepsTable', cell.kind);
   const unseen = cell.unseen === true && cell.kind === 'unknown';
   const text = str(cell.text);
-  const word = MARKER_WORDS[cell.kind][0];
+  // A check that holds says "Done" (never "Ready": "Resumes" is the outcome's word).
+  const word = cell.kind === 'ready' ? 'Done' : MARKER_WORDS[cell.kind][0];
   const mark = markerShape(cell.kind, 14, unseen ? 'unseen' : undefined);
   return '<td class="kit-st-cell is-' + cell.kind + (cell.kind === 'needs-you' ? ' kit-viz-need-cell' : '') + '" data-state="' + cell.kind + '"' + dl + '>'
     + '<span class="kit-st-in"><span class="kit-st-mark">' + mark

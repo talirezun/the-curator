@@ -76,7 +76,7 @@ function linesSvg(picks) {
     g += '<path class="kit-ho-line is-' + tone + (tone === 'need' ? ' kit-viz-need' : '') + '" d="M4 ' + y0 + ' C40 ' + y0 + ' 40 ' + y + ' ' + (w - 2) + ' ' + y + '"'
       + (tone === 'done' ? '' : ' stroke-dasharray="3 4"') + ' fill="none" stroke-width="1.8" vector-effect="non-scaling-stroke"/>';
   });
-  return '<span class="kit-ho-flow" aria-hidden="true"><svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" focusable="false">' + g + '</svg>'
+  return '<span class="kit-ho-flow" aria-hidden="true"><svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true" focusable="false">' + g + '</svg>'
     + '<span class="kit-ho-down">↓</span></span>';
 }
 
