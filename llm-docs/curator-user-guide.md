@@ -979,7 +979,7 @@ Each warning is a row in the project page's needs-you band (one that asks for no
 
 ## I edited the Curator instructions in my CLAUDE.md. Will the app call them outdated?
 
-No, since 4.10.1. If every word of the current instructions is still there, in order, your additions (a domain on a call, a note, a sentence of your own) are fine: the file reads **current, with your edits**, counts as Ready, and the file's reader lists what you added. Line breaks and spacing never count. Only a block missing words of the current one is outdated, and the app says which words. When a project's name is in more than one domain, **Copy agent instructions** names the domain at both calls, because a call without it is refused as ambiguous.
+No, since 4.10.1. The check compares the first paragraph of the instructions (the one naming the project and the two calls). If every word of it is still there, in order, your additions (a domain on a call, a note, a sentence of your own) are fine: the file reads **current, with your edits**, counts as Ready, and the file's reader lists every addition, marking any that says not, never or skip, and says how many it left out if they are very long. Line breaks, spacing, `**bold**` and a comma stuck to a word don't count. Only a block missing words of that paragraph is outdated, and the app says which words. When a project's name is in more than one domain, **Copy agent instructions** names the domain at both calls, because a call without it is refused as ambiguous; that wording is not measured with agents yet, and the check is satisfied when the domain is named once anywhere in the first paragraph.
 
 ## How do I add an agent harness to Setup, and what does its checklist ask?
 

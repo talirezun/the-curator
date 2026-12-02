@@ -5770,22 +5770,32 @@ into whichever of these your tool reads:
 Unsure which applies to you? The app's **Agent harnesses** tab (Projects → the project → Agent harnesses,
 [§13e](#13e-the-setup-check-in-the-app)) checks each file your harnesses read — whether the block
 is there, current and at the top — and raises a notice for any that is not; press the file to read it.
+In a terminal, **`my-curator doctor`** ([§13c](#13c-making-capture-real--the-command-the-hooks-and-the-meter))
+reports the same for the file your harness will actually read on this machine.
 
 **When a project's name is in more than one domain** (say a project `harbor-light` in `projects`
 and a wiki domain also called `harbor-light`), a my-curator call that names only the project is
 refused as ambiguous. Since v4.10.1 **Copy agent instructions** then names the domain at both
-calls — *with project "harbor-light" and domain "projects"* — and the check expects it. A name in
-one domain gets exactly the block it always did.
+calls — *with project "harbor-light" and domain "projects"*. A name in one domain gets exactly the
+block it always did. **This wording is not measured yet:** the block's other words were tested
+with real agents (the numbers are in [§13b](#making-sure-your-agent-actually-does-it)); the added
+`and domain "…"` was not. The check is satisfied when the domain is named **anywhere in the first
+paragraph**, once is enough — so a block that names it on the read call only reads Ready, though
+its save call would still be refused; Copy's own block names it on both.
 
-**Your own edits to the block are fine.** The check compares the block word by word with the
-current one (line breaks and spacing don't count). If every word of the current block is still
-there, in order, and you added something — a domain on a call, a note of your own, a sentence
-inside the paragraph — the file reads **current, with your edits**: Ready, with no notice, and
-the file's reader lists exactly what you added under **Your edits**. Only a block that is
-*missing* words of the current one reads as **outdated**, and its notice and reader say what is
-missing. A note *above* or *below* the block was never part of it.
-In a terminal, **`my-curator doctor`** ([§13c](#13c-making-capture-real--the-command-the-hooks-and-the-meter))
-reports the same for the file your harness will actually read on this machine.
+**Your own edits to the block are fine.** The check compares the block's **first paragraph** (the
+one that names the project and the two calls) word by word with the current one; line breaks and
+spacing don't count, and neither do `*` / `_` emphasis or a `,` `;` `:` stuck to a word (`**SAVE**`,
+`"harbor-light",`). If every word of it is still there, in order, and you added something — a
+domain on a call, a note of your own, a sentence inside the paragraph — the file reads **current,
+with your edits**: Ready, with no notice. The file's reader lists **every** addition under **Your
+edits** (and each word you restyled); if your additions are very long it lists them up to about
+8,000 characters and says how many it left out, which are in the file shown below it. An addition
+that says *not*, *never*, *don't*, *skip*… is always listed and marked, because it can turn an
+instruction around — the check cannot tell what your words mean, only that they are there. Only a
+block that is *missing* words of the current first paragraph reads as **outdated**, and its notice
+and reader say what is missing. The other three paragraphs are not compared, and a note *above* or
+*below* the block was never part of it.
 
 **Since v3.67.2, pressing the button tells you where to paste it, not just that it copied.** A
 short note appears — bottom-right, closing on its own after 30 seconds (it waits while your pointer
@@ -6536,7 +6546,7 @@ instead — a `git pull` there cannot bring a file this Mac never pushed.
 | MCP entry **is in one of Antigravity's config files but not the others** | Antigravity keeps three config files; a window that reads another may not reach The Curator | **Install for me** (it fills in the files that lack it), or **Copy MCP entry** and add it to the file the line names; then restart Antigravity | This one |
 | Instruction file **has no Curator instructions** | The tool doesn't know this project, and its agent may overwrite another tool's handoff | **Copy instructions**, paste at the very top (create the file if needed), commit and push | The repository, from any computer that has it cloned |
 | Instruction file **has another project's instructions** | The block here names a different `domain/project`, so this tool opens the wrong one | **Replace them with this project's instructions**, commit and push | Same |
-| Instruction file **is outdated** | Words of the current block are missing (an older block, or one cut down by hand) — it may not re-read on "continue" or save under its own name. The notice and the file's reader say what is missing. A block that has every current word plus your own additions is **not** outdated: it reads *current, with your edits* | **Replace them with the current instructions**, commit and push | Same |
+| Instruction file **is outdated** | Words of the current first paragraph are missing (an older block, or one cut down by hand) — it may not re-read on "continue" or save under its own name. The notice and the file's reader say what is missing. A block whose first paragraph has every current word plus your own additions is **not** outdated: it reads *current, with your edits*, and its reader lists every addition | **Replace them with the current instructions**, commit and push | Same |
 | Instruction file **doesn't name the domain** | This project's name is in more than one domain, and the block doesn't say which, so the agent harness's calls are refused as ambiguous | **Copy instructions** (they name the domain), replace the block, commit and push — or add `domain "‹domain›"` to its calls yourself | Same |
 | Instruction file's block **runs past what the tool reads** | The tool caps how much of the file it loads, and the block starts or ends after that cap | Move the block to the top, commit and push | Same |
 | A tool's newest save **went under another name** (a "wrong-name save") | See "The wrong-name save," above | Nothing, if the block here is current; otherwise fix the block | This one, or wherever it saved |
