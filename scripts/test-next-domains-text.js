@@ -371,7 +371,11 @@ section('§3  THE REPORTED DEFECT — the health panel is a report, not a senten
     GIT_UNDO_NOTE: 'Every change here can be undone in Recent changes for 30 days, on this computer, while its pages stay unchanged.',
     renderConfirmCard: () => '', renderPendingPlan: () => '',
     activeSemanticScan: () => null, renderSemanticScanResult: () => '',
-    
+    // Your brain › Health (B-4): the ring and the one list are drawn by
+    // renderYourBrainHealth (held by scripts/test-your-brain-health.js). Here it is
+    // a marker carrying exactly what renderHealthPanel hands it: the report's
+    // counts and the age it composed, so this section stays about the call site.
+    renderYourBrainHealth: (d, report, ro, cmb, rv, ageSpan) => '<YB counts=' + JSON.stringify(report.counts) + '>' + ageSpan + '</YB>',
     HEALTH_CATEGORIES: [{ key: 'brokenLinks', label: 'Broken links' }],
     inFlightWriteSlugs: new Set(),
     renderDescription, renderStatus,
@@ -400,7 +404,7 @@ section('§3  THE REPORTED DEFECT — the health panel is a report, not a senten
     // section eyebrow, by a helper. LIFTED, not stubbed, for the same reason
     // healthScanLabel is: what these renders show has to be the shipped
     // markup, and a stub would hide the wrapper the section-rhythm work added.
-    extractFunction(domainsSrc, 'healthSection') + '\n' +
+    extractFunction(domainsSrc, 'healthSection') + '\n' + extractFunction(domainsSrc, 'healthRescanButton') + '\n' +
     extractFunction(domainsSrc, 'renderHealthPanel'),
     'renderHealthPanel'
   );
@@ -417,39 +421,23 @@ section('§3  THE REPORTED DEFECT — the health panel is a report, not a senten
 
   const settled = callOrFail('settled health panel', () => render(base));
   if (settled) {
-    // THE FIGURES ARE AN INSTRUMENT — AND SINCE v3.65.0 IT IS THE MONITOR.
-    // They were a five-cell `renderReadoutGroup`, which was the right answer
-    // to the defect this section records (three roles welded into one prose
-    // <div>) and the wrong answer to the one after it: the maintainer put
-    // this block beside the MCP bridge's Connected strip and Context's Last
-    // saved card and asked why one idea had three designs. Same five
-    // measurements, same provenance, one instrument — catalogue entry M6.
-    ok(settled.includes('class="cur-mon"'), 'the counts render as a MONITOR, not a prose sentence');
-    // v3.66.0: the Scan row carries TWO monitors (the totals, then issues per
-    // category), so the six lines are counted inside the FIRST one only.
-    const firstMon = settled.slice(settled.indexOf('class="cur-mon"'),
-      settled.indexOf('class="cur-mon"', settled.indexOf('class="cur-mon"') + 1) >>> 0);
-    ok((firstMon.match(/class="cur-mon-line[ "]/g) || []).length === 6,
-       'six lines — open issues, the four scan counts, and when the scan happened ' +
-       `(got ${(firstMon.match(/class="cur-mon-line[ "]/g) || []).length})`);
-    ok(/cur-mon-value">3</.test(settled) && /cur-mon-value">41</.test(settled) &&
-       /cur-mon-value">331</.test(settled) && /cur-mon-value">7</.test(settled),
-       'every figure is in a monitor VALUE — mono, --text, tabular, the design system\'s own rule for counts');
-    ok(!settled.includes('tx-readout'),
-       '…and NO readout survives beside it: one reading, one treatment, which is the whole '
-       + 'reason the monitor exists');
-    // THE STEP-BODY RULE (v3.64.2's remainder). The block is inside a fold
-    // row whose SUMMARY carries the reading that decides whether to open it.
-    ok(/data-group-key="scan"/.test(settled),
-       'the report sits in a `Scan` fold row, like every other part of this section');
-    ok(settled.indexOf('data-group-key="scan"') < settled.indexOf('class="cur-mon"'),
-       '…and the monitor is the row\'s BODY, not a block above it');
+    // RETIRED PINS, by name (Your brain › Health, B-4/B-7, 2026-12-02: the Scan
+    // details monitor and its fold are gone — the ring card says the pages and
+    // when it was checked, the Left as is row its count): "the counts render as a
+    // MONITOR, not a prose sentence", "six lines — open issues, the four scan
+    // counts, and when the scan happened", "every figure is in a monitor VALUE",
+    // "…and NO readout survives beside it", "the report sits in a `Scan` fold
+    // row", "…and the monitor is the row's BODY", "Scan details is one monitor",
+    // "when the scan happened is a line of the same instrument", "…carrying the
+    // app's own freshness dot". What they guarded now: the figures reach the list
+    // (below) and the ring card's words (test-your-brain-health.js §2).
+    ok(/<YB counts=\{"entities":41,"concepts":331,"summaries":7,"dismissed":0\}>/.test(settled),
+       'THIS report\'s figures are handed to the ring and the list, untouched');
+    ok(/<YB[^>]*><span data-age-at="[^"]+" data-age-text>10s ago<\/span><\/YB>/.test(settled),
+       '…with the age as a ticking span (the ring card says "checked ‹age›")');
     // v3.72.1 (F12): the age is a ticking [data-age-at] span, in the section's reading now.
     ok(/dm-health-reading">Checked <span data-age-at="[^"]+" data-age-text>10s ago<\/span> · 3 to look at</.test(settled),
        '…and the section head reads the headline and the age, so a closed row answers the question the section is for');
-    // STAGE 2: the lanes are the per-category reading, so its monitor and bars went.
-    ok(!/Issues per category/.test(settled) && (settled.match(/class="cur-mon"/g) || []).length === 1,
-       'Scan details is one monitor: the lanes say what is in each category');
     // THE WELD IS GONE. This is the maintainer's own report: three roles in
     // one <div>, which is why it read as a clarification and not a report.
     ok(!/class="dm-health-body">(?!Scanning)/.test(settled),
@@ -458,15 +446,6 @@ section('§3  THE REPORTED DEFECT — the health panel is a report, not a senten
        'the figures are no longer welded into an English sentence');
     ok(!/last scanned/.test(settled),
        'the timestamp is no longer a clause inside that sentence');
-
-    // PROVENANCE IS PART OF THE INSTRUMENT, not a separate sentence — and it
-    // is the one TIME-BASED reading here, so it takes the app's freshness dot
-    // with the age in WORDS beside it. Never a dot alone.
-    ok(/cur-mon-key">checked</.test(settled) && /10s ago<\/span>/.test(settled),
-       'when the scan happened is a line of the same instrument, quieter treatment');
-    ok(/<span class="fresh-dot fresh-[a-z]+" aria-hidden="true"><\/span>10s ago/.test(settled),
-       '…carrying the app\'s own freshness dot, aria-hidden, with the age in words beside it',
-       (/<span class="cur-mon-value">[^]{0,90}/.exec(settled) || ['(none)'])[0]);
 
     // A settled panel makes no claim about being stale.
     ok(!settled.includes('tx-status'), 'a settled panel shows no status box — nothing to report is not a state');
@@ -482,13 +461,13 @@ section('§3  THE REPORTED DEFECT — the health panel is a report, not a senten
        'a check behind a cached report SAYS it is checking, in the section head');
     // ORDER IS A PRIORITY ORDER. A caveat printed after the number it
     // qualifies has already been read too late.
-    ok(revalidating.indexOf('dm-health-reading') < revalidating.indexOf('data-group-key="scan"'),
+    ok(revalidating.indexOf('dm-health-reading') < revalidating.indexOf('<YB'),
        'the caveat renders BEFORE the figures it qualifies');
     // AND IT IS NOT IN THE FOLD. v3.16.1, unmoved: a warning, a cost or an outcome may
     // never sit behind a chevron.
-    ok(revalidating.indexOf('dm-health-reading') < revalidating.indexOf('<details'),
+    ok(!/<details/.test(revalidating.slice(0, revalidating.indexOf('dm-health-reading'))),
        '…outside every fold on the card, because a caveat behind a chevron is not a caveat');
-    ok(/cur-mon-value">3</.test(revalidating),
+    ok(/<YB counts=\{"entities":41/.test(revalidating),
        'and the cached figures stay on screen — the whole point of not collapsing the panel');
   }
 
@@ -501,7 +480,7 @@ section('§3  THE REPORTED DEFECT — the health panel is a report, not a senten
     ok(errored.includes('Could not check this wiki'), 'with a constant headline');
     ok(errored.includes('tx-status-detail') && errored.includes('ENOENT: no such file'),
        'and the server\'s own message as the DETAIL rather than glued onto our sentence with an em dash');
-    ok(!/cur-mon-value/.test(errored) && !/tx-readout-value/.test(errored),
+    ok(!/<YB/.test(errored) && !/cur-mon-value/.test(errored),
        'and NO stale figures underneath it implying the scan succeeded');
   }
   const hostileErr = callOrFail('errored health panel, hostile message', () =>
@@ -530,6 +509,8 @@ section('§4  ABSENT IS NOT ZERO — at this call site, not just in the module')
     GIT_UNDO_NOTE: 'Every change here can be undone in Recent changes for 30 days, on this computer, while its pages stay unchanged.',
     renderConfirmCard: () => '', renderPendingPlan: () => '',
     activeSemanticScan: () => null, renderSemanticScanResult: () => '',
+    // See §3: the list as a marker of what the call site hands it.
+    renderYourBrainHealth: (d, report, ro, cmb, rv, ageSpan, lookedAt) => '<YB counts=' + JSON.stringify(report.counts) + ' at=' + String(lookedAt) + '>' + ageSpan + '</YB>',
     HEALTH_CATEGORIES: [], inFlightWriteSlugs: new Set(),
     renderDescription, renderStatus,
     // v3.65.0: the scan's figures are a MONITOR (M6), so renderHealthPanel
@@ -551,7 +532,7 @@ section('§4  ABSENT IS NOT ZERO — at this call site, not just in the module')
       extractFunction(domainsSrc, 'healthScanLabel') + '\n' +
       extractConstText(domainsSrc, 'HEALTH_INFO') + '\n' +
       // v3.50.0 — see the §3 harness above.
-      extractFunction(domainsSrc, 'healthSection') + '\n' +
+      extractFunction(domainsSrc, 'healthSection') + '\n' + extractFunction(domainsSrc, 'healthRescanButton') + '\n' +
       extractFunction(domainsSrc, 'renderHealthPanel'),
       'renderHealthPanel'
     )({ healthLoading: false, health: report, healthSlug: 'articles', healthError: null, busyKey: null, expandedGroups: new Set() },
@@ -571,39 +552,22 @@ section('§4  ABSENT IS NOT ZERO — at this call site, not just in the module')
   if (noStamp) {
     ok(!noStamp.includes('never'),
        'a report with no scannedAt does NOT render the word "never" — that is a claim nobody measured');
-    ok(!/cur-mon-key">checked</.test(noStamp) && !noStamp.includes('tx-readout-prov'),
-       'it renders NO `checked` line at all, rather than a dash or a placeholder');
-    ok(!/fresh-dot/.test(noStamp),
-       '…and no freshness dot either — a mark with nothing to qualify is a state invented '
-       + 'out of a missing field');
-    ok(/cur-mon-value">4</.test(noStamp),
+    ok(/<YB[^>]* at=undefined><\/YB>/.test(noStamp),
+       'it hands on NO age at all, rather than a dash or a placeholder (the ring card then says no "checked")');
+    ok(/<YB counts=\{"entities":4,"concepts":5,"summaries":6/.test(noStamp),
        'and the figures it DOES have still render — an absent stamp does not suppress a real measurement');
     ok(!/data-age-at/.test(noStamp),
        '…and the section head drops the age clause rather than printing a separator with nothing after it');
   }
 
-  const noDismissed = callOrFail('report with no dismissed count', () =>
-    render({ counts: { entities: 4, concepts: 5, summaries: 6 }, scannedAt: '2026-08-29T12:00:00Z' }));
-  if (noDismissed) {
-    ok(!noDismissed.includes('undefined'),
-       'a missing count renders NOTHING — it used to render the literal string "undefined dismissed"');
-    ok((noDismissed.match(/class="cur-mon-line[ "]/g) || []).length === 5,
-       'the entry is dropped and the other five lines survive — the four figures and the stamp ' +
-       `(got ${(noDismissed.match(/class="cur-mon-line[ "]/g) || []).length})`);
-    ok(!/cur-mon-key">left as is</.test(noDismissed),
-       '…and it is the LEFT AS IS line specifically that is missing');
-  }
-
-  const zeroes = callOrFail('report with real zeroes', () =>
-    render({ counts: { entities: 0, concepts: 0, summaries: 0, dismissed: 0 }, scannedAt: '2026-08-29T12:00:00Z' }));
-  if (zeroes) {
-    ok((zeroes.match(/class="cur-mon-line[ "]/g) || []).length === 6,
-       'a MEASURED zero is a measurement and still renders — absent is not zero, and zero is not absent');
-    ok((zeroes.match(/cur-mon-value">0</g) || []).length === 5, 'all five read 0');
-    ok(!/cur-mon-warn/.test(zeroes),
-       '…and with nothing open, nothing is toned: a warn class on a zero would be a mark '
-       + 'claiming a state the figure denies');
-  }
+  // RETIRED PINS, by name (B-7: the Scan details monitor is gone): "a missing count
+  // renders NOTHING", "the entry is dropped and the other five lines survive",
+  // "…and it is the LEFT AS IS line specifically that is missing", "a MEASURED zero
+  // is a measurement and still renders", "all five read 0", "…and with nothing open,
+  // nothing is toned". Their rule now lives where the figures are drawn: the ring's
+  // tally (a zero-page wiki is "no pages", absent counts are 0 pages — never
+  // "undefined") in scripts/test-your-brain-health.js §1, and Left as is counts the
+  // records (`dismissedRecords`) as before.
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -632,8 +596,11 @@ section('§5  THE SPEND GATE — the cost promise is never folded, never dyed');
   }
   // The recovery note is the card's last line, and the in-flight warning is a status.
   const panelSrc = extractFunction(domainsSrc, 'renderHealthPanel');
-  ok(/renderDescription\(GIT_UNDO_NOTE\)/.test(panelSrc), 'the recovery note is a DESCRIPTION, single-sourced from GIT_UNDO_NOTE');
-  ok(/crossMountBusy && !busy \? renderStatus\(\{ state: 'attention', title: 'An earlier fix/.test(panelSrc),
+  // (Your brain › Health: these two moved with the list into renderYourBrainHealth.)
+  const ybSrc = extractFunction(domainsSrc, 'renderYourBrainHealth');
+  void panelSrc;
+  ok(/escapeHtml\(GIT_UNDO_NOTE\)/.test(ybSrc), 'the recovery note is single-sourced from GIT_UNDO_NOTE, the list\'s last line');
+  ok(/crossMountBusy && !state\.busyKey\) html\.push\(renderStatus\(\{ state: 'attention', title: 'An earlier fix/.test(ybSrc),
      'the in-flight-write warning is a STATUS, and only when it is not this mount\'s own action');
 
   // v3.67.0 (package SD): with no key the AI actions are disabled, never hidden, and the

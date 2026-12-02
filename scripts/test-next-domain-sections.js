@@ -2271,7 +2271,9 @@ section('S9 -- BOUND ONCE PER NODE (v3.64.1)');
   {
     const w = extractFunction(SRC, 'wireDomainPage');
     ok('wireDomainPage wires each panel once per node (an expando, never an attribute)',
-      /wireOnce\(head, '__dmWired'\)/.test(w) && /wireOnce\(pages, '__dmWired'\)/.test(w) && /wireOnce\(files, '__dmWired'\)/.test(w)
+      // "Your brain" (B-2): the Files tab is Pages' Domain files chip, wired
+      // with the Pages panel; the detail panels' back lines are wired once each.
+      /wireOnce\(head, '__dmWired'\)/.test(w) && /wireOnce\(pages, '__dmWired'\)/.test(w) && /wireOnce\(el, '__dmBackWired'\)/.test(w)
       && /projects\.__dmWiredRows = true/.test(w) && /el\[key\] = true/.test(extractFunction(SRC, 'wireOnce')));
     ok('bindProjectListeners guards on the Projects TAB panel (the old .dm-projects is gone)',
       /querySelector\('\[data-dm-panel="projects"\]'\)/.test(extractFunction(SRC, 'bindProjectListeners')));
@@ -2365,100 +2367,17 @@ section('S10 -- EVERY ROW IN SECTION 5 SHIPS CLOSED, AND SAYS SO BY EXECUTION');
 // directions: closed with a fresh preference, open when the preference names
 // that row and no other.
 {
-  const deps = {
-    icon: () => '<ICON/>', escapeHtml: (x) => String(x),
-    pluralize: (n, w) => n + ' ' + w + (n === 1 ? '' : 's'),
-    relTime: () => '10s ago', buttonRingHtml: () => '<RING/>',
-    totalOpenIssues: (r) => ((r.brokenLinks || []).length + (r.orphans || []).length),
-    renderBanner: () => '', renderMirrorNote: () => '<MIRROR/>',
-    renderAiLane: () => '<QUICK/>', renderFreeLane: () => '', renderAnchorHere: () => '',
-    renderCompareRowStub: null, deletedPageCount: () => 0, renderIssueFoldStub: null,
-    liveBatchPairs: () => [], semanticPairKey: () => '', mergeRowButton: () => '', deletesReading: () => '', renderLaneTrace: () => '', renderLaneHead: () => '',
-    GIT_UNDO_NOTE: 'NOTE',
-    renderConfirmCard: () => '', renderPendingPlan: () => '',
-    activeSemanticScan: () => null, renderSemanticScanResult: () => '',
-    // THE REAL ISSUE GROUPS, not a stub: this section is ABOUT their open
-    // state, and `renderIssueGroups: () => '<GROUPS/>'` -- which is what every
-    // other sandbox in the repo passes -- is exactly why the mutation that
-    // opens all three was invisible everywhere.
-    HEALTH_CATEGORIES: [
-      { key: 'brokenLinks', label: 'Broken links' },
-      { key: 'orphans', label: 'Orphan pages', violet: true },
-    ],
-    AUTO_FIX_TYPES: new Set(['brokenLinks']),
-    inFlightWriteSlugs: new Set(),
-    gatedLoader: () => '<LOADER/>', loadGate: {},
-    describeDismissed: (r) => String(r && r.type),
-    renderIssueRow: () => '<div class="dm-issue-row"></div>',
-    renderMonitor, freshnessTier, renderStatus, renderDescription,
-    // v3.71.0 (G4): healthSection's own ⓘ, `HEALTH_INFO`.
-    explainerMark,
-    // v3.89.0: the card, control row and fold rows are the section kit's.
-    ...SECTION_KIT,
-  };
-  const names = Object.keys(deps);
-  const build = () => new Function(
-    'state', ...names,
-    extractFunction(SRC, 'shouldKeepHealthOnReload') + '\n' +
-    extractFunction(SRC, 'healthScanLabel') + '\n' +
-    extractConstText(SRC, 'HEALTH_INFO') + '\n' +
-    extractFunction(SRC, 'healthSection') + '\n' +
-    'const ISSUE_PAGE = 20;\n' +
-    extractFunction(SRC, 'renderHealthLanes') + '\n' +
-    extractFunction(SRC, 'renderShowMore') + '\n' +
-    extractFunction(SRC, 'n0') + '\n' +
-    extractFunction(SRC, 'renderIssueFold') + '\n' +
-    extractFunction(SRC, 'renderDecisionLane') + '\n' +
-    extractFunction(SRC, 'renderDismissedGroup') + '\n' +
-    extractFunction(SRC, 'recentChangeCount') + '\n' +
-    extractFunction(SRC, 'renderChangesRow') + '\n' +
-    extractFunction(SRC, 'renderHealthPanel') + '\nreturn renderHealthPanel;'
-  );
-  const REPORT = {
-    counts: { entities: 41, concepts: 331, summaries: 7, dismissed: 2 },
-    scannedAt: '2026-08-29T12:00:00Z',
-    brokenLinks: [{ a: 1 }, { a: 2 }], orphans: [{ b: 1 }],
-  };
-  const render = (open) => build()({
-    healthLoading: false, health: REPORT, healthSlug: 'articles', healthError: null,
-    busyKey: null, expandedGroups: new Set(open || []), dismissedRecords: null,
-  }, ...names.map((n) => deps[n]))({ slug: 'articles' }, false);
-
-  // Every `<details …data-group-key="k">` in the panel, and whether it is open.
-  const rowsOf = (html) => [...html.matchAll(/<details([^>]*)data-group-key="([^"]+)"([^>]*)>/g)]
-    .map((m) => ({ key: m[2], open: /(^|\s)open(\s|$)/.test(m[1] + ' ' + m[3]) }));
-
-  const fresh = callOrFail('the real health panel renders with a fresh preference',
-    () => render([]));
-  if (fresh) {
-    const rows = rowsOf(fresh);
-    const keys = rows.map((r) => r.key);
-    // CONTROL FIRST. Four rows have to BE there, or "none of them is open" is
-    // a statement about an empty list -- the vacuity this suite keeps finding.
-    // Five since 2026-11-07: Recent changes (Undo) is always drawn above Scan details.
-    eq('CONTROL -- section 5 renders five fold rows', keys.length, 5);
-    ok('...and they are the two issue kinds and Left as is, in the lane, then Recent changes and Scan details',
-      keys.join(',') === 'orphans,brokenLinksOpen,dismissed,changes,scan', keys.join(','));
-    ok('EVERY one of them ships CLOSED when the preference names none -- the headline '
-      + 'in each summary IS the reading, and the breakdown is the dive-in',
-      rows.every((r) => !r.open), rows.map((r) => r.key + '=' + r.open).join(' '));
-  }
-
-  // ...AND EACH ONE OPENS, ON ITS OWN, WHEN THE PREFERENCE NAMES IT. Without
-  // this half, "nothing is open" is satisfiable by a panel that can never open
-  // anything at all.
-  for (const key of ['scan', 'brokenLinksOpen', 'orphans', 'dismissed', 'changes']) {
-    const html = callOrFail('the panel renders with ' + key + ' remembered', () => render([key]));
-    if (!html) continue;
-    const rows = rowsOf(html);
-    const mine = rows.find((r) => r.key === key);
-    const others = rows.filter((r) => r.key !== key);
-    ok('`' + key + '` opens when the preference names it, and ONLY it -- so the state '
-      + 'that decides is read per row rather than shared',
-      !!mine && mine.open && others.length === 4 && others.every((r) => !r.open),
-      rows.map((r) => r.key + '=' + r.open).join(' '));
-  }
-
+  // RETIRED, BY NAME (Your brain › Health, owner decisions B-5/B-7, 2026-12-02):
+  // "CONTROL -- section 5 renders five fold rows", "...and they are the two issue
+  // kinds and Left as is, in the lane, then Recent changes and Scan details",
+  // "EVERY one of them ships CLOSED when the preference names none" and the five
+  // "`<key>` opens when the preference names it, and ONLY it". Health has NO fold
+  // rows now: one list whose rows open the right-side drawer, and Recent changes /
+  // Left as is are quiet rows that open it too. The property these guarded — nothing
+  // in Health opens by itself — is held by scripts/test-your-brain-health.js §2
+  // (no <details> in the real render; no drawer opens without a press).
+  console.log('  ⊘ RETIRED test-next-domain-sections S10 (the five Health fold rows) — Health is one list of rows into the drawer (B-5, B-7); see test-your-brain-health.js §2');
+  const fresh = null;
   // ── THE ECHO CANNOT REACH A PREFERENCE, AND THE REASON IS STRUCTURAL ───
   // MEASURED in v3.64.1: a `<details open>` created by an innerHTML assignment
   // fires `toggle` ONCE, after the listener is attached. For the two SECTION

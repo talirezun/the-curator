@@ -137,10 +137,10 @@ export const UNSEEN_WORD = 'Can’t be seen from here';
 
 /** kind → the words a marker may say (the first is the default). */
 export const MARKER_WORDS = Object.freeze({
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new']),
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'Checked']),
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
-  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there']),
+  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not checked']),
   'unknown': Object.freeze(['Unknown', UNSEEN_WORD]),
   'error': Object.freeze(['Failed', 'Refused']),
 });

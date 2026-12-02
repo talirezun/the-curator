@@ -636,6 +636,12 @@ section('§7  BEHAVIOURAL — health stale-while-revalidate, and the slug gate')
     relTime: () => 'just now', buttonRingHtml: () => '<RING/>',
     totalOpenIssues: () => 6, renderBanner: () => '', renderMirrorNote: () => '',
     renderHealthLanes: () => '<QUICK/><GROUPS/>', renderAnchorHere: () => '', renderChangesRow: () => '',
+    // Your brain › Health (B-4): the list is stubbed to a marker that carries the
+    // report it was drawn from, so what is asserted is renderHealthPanel's branching
+    // and WHOSE figures it hands on.
+    // Check again lives on the ring card inside it; renderHealthPanel composes the
+    // REAL button (healthRescanButton, lifted) and hands it in — the marker draws it.
+    renderYourBrainHealth: (domain, report, ro, cmb, revalidating, age, at, cls, rescan) => '<YB counts=' + JSON.stringify(report.counts) + '/>' + rescan,
     GIT_UNDO_NOTE: 'Every change here can be undone in Recent changes for 30 days, on this computer, while its pages stay unchanged.',
     GIT_UNDO_NOTE: 'Every change here can be undone in Recent changes for 30 days, on this computer, while its pages stay unchanged.',
     renderConfirmCard: () => '', renderPendingPlan: () => '',
@@ -665,7 +671,7 @@ section('§7  BEHAVIOURAL — health stale-while-revalidate, and the slug gate')
     // eyebrow. Lifted for the same reason healthScanLabel is — this suite
     // renders the REAL panel, and the collapsed/settled patterns it matches
     // have to be found in the shipped markup, wrapper and all.
-    extractFunction(domainsSrc, 'healthSection', 'domains.js') + '\n' +
+    extractFunction(domainsSrc, 'healthSection', 'domains.js') + '\n' + extractFunction(domainsSrc, 'healthRescanButton', 'domains.js') + '\n' +
     extractFunction(domainsSrc, 'renderHealthPanel', 'domains.js') + '\nreturn renderHealthPanel;'
   );
   const render = (state) => fn(state, ...names.map(n => deps[n]))({ slug: 'articles' }, false);
@@ -680,7 +686,9 @@ section('§7  BEHAVIOURAL — health stale-while-revalidate, and the slug gate')
   // unchanged and is the one that matters: whether THIS domain's cached
   // figures are on screen. The four sibling counts are 1/2/3/0, so this
   // matches only the total.
-  const FIGURES = /cur-mon-value">6</;
+  // (Was the Scan details monitor's `cur-mon-value">6<`; the monitor is gone with the
+  // folds, B-7. The needle is now the list's own input: THIS report's counts.)
+  const FIGURES = /<YB counts=\{"entities":1,"concepts":2,"summaries":3,"dismissed":0\}/;
 
   // THE DEFECT: re-entry used to null the report and collapse the panel.
   let h = render({ healthLoading: true, health: REPORT, healthSlug: 'articles', healthError: null, busyKey: null, expandedGroups: new Set() });

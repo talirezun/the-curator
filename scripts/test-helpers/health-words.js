@@ -241,11 +241,43 @@ function toRegex(line) {
 }
 const COMPILED = [...DECK, ...OUTSIDE_THE_DECK].map(toRegex);
 
+/**
+ * YOUR BRAIN › HEALTH (B-4 … B-8, owner-approved 2026-12-02). The ring, the one
+ * list, the quiet rows and the drawer's words, from the approved pictures (y2,
+ * y3, y5, y7) with the units F1 asks for. Patterns, because every figure is
+ * said with its own unit in the singular and the plural.
+ */
+const PG = '[\\d,]+ pages?';
+export const YOUR_BRAIN_LINES = [
+  'healthy', 'no pages', 'Nothing to look at', '{n} checks · no AI', '· {n} checks', 'checked {age}', 'checking…',
+  'no AI · nothing deleted', 'Your choices', 'Not checked yet', 'Not checked', 'Checked', 'Clear', 'Review…',
+  'Suggest links', 'Find targets', 'Compare…', 'Possible duplicates', 'names differ · not compared yet',
+  'The page list is out of date', 'Two pages may be the same', 'Pages that may be the same',
+  'undo for 30 days', 'Recent changes', 'Left as is', 'Check', 'Affects', 'Last time', '—',
+  'Runs on {name} · each AI action shows its cost · Change model', 'each AI action shows its cost',
+  'keep it, or let the AI suggest links', 'keep them, or let the AI suggest links',
+  'The 1 pair was compared · none left', 'All {n} pairs compared · none left',
+  '{n} pairs with names that differ · not compared yet', '1 pair with names that differ · not compared yet',
+  '1 page nothing links to', '{n} pages nothing links to',
+  '1 link points to a page that doesn’t exist', '{n} links point to pages that don’t exist',
+].map(toRegex).concat([
+  /^pages? (?:fine|in [\d,]+ (?:free repairs?|choices?))$/,
+  /^Repair [\d,]+ pages? · free$/,
+  /^Compare [\d,]+ pairs?$/,
+  new RegExp('^(?:on )?' + PG + '(?: · [\\d,]+ (?:links?(?: to add)?|pairs?|groups?))?(?: · (?:no link is removed|leave (?:it|them), or let the AI find targets))?$'),
+  new RegExp('^' + PG + ' missing from it(?: · [\\d,]+ rows? with no page)? · rebuilt on its own, after a preview$'),
+  /^[\d,]+ rows? (?:with no page|to tidy) · rebuilt on its own, after a preview$/,
+  /^.+ ↔ .+ · [\d,]+ pages?$/, /^[\d,]+ pairs? · [\d,]+ pages?$/,
+  /^· merging deletes (?:[\d,]+ pages?|1 page per pair)$/,
+  /^(?:repaired|merged|rebuilt) (?:just now|.{1,24}? ago)$/,
+  /^[\d,]+ of [\d,]+ pairs? compared$/,
+]);
+
 /** Is this visible line one the deck allows? */
 export function wordAllowed(line) {
   const t = String(line).replace(/\s+/g, ' ').trim();
   if (!t) return true;
-  return ITEM_FACT.test(t) || FOLD_LINE.test(t) || MARKS_LINE.test(t) || COMPILED.some((re) => re.test(t));
+  return ITEM_FACT.test(t) || FOLD_LINE.test(t) || MARKS_LINE.test(t) || COMPILED.some((re) => re.test(t)) || YOUR_BRAIN_LINES.some((re) => re.test(t));
 }
 
 /**

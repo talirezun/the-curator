@@ -71,6 +71,8 @@ function world() {
     ${(VIEW.match(/const FREE_REPAIR_ORDER = [^;]+;/) || [''])[0]}
     const inFlightWriteSlugs = new Set(); const beginDomainWrite = () => () => {}; const loadHealth = async () => {};
     let healthPressY = null; let planLeaving = false;
+    // Your brain › Health: an issue row is drawn only in the open Health drawer.
+    let healthDrawer = null; const isCurrentReader = (e) => e === 7;
     const pluralize = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
     const countSafeFixable = (r) => (r.missingBacklinks || []).length + (r.crossFolderDupes || []).length;
     const fixAllOfType = (slug, type) => { __ran.push('fixAll ' + type); };
@@ -81,7 +83,7 @@ function world() {
     const pageY = (r) => r.y; const myMountToken = 1;
     const setTimeout = (fn, ms) => { __timers.push({ fn, ms }); return 0; };
     ${FNS.map(fnSource).join('\n')}
-    return { state, ${FNS.join(', ')}, setPress(y) { healthPressY = y; }, setFetch(r, f) { fetchResult = r; fetchFails = f; }, setFixFetch(fn) { fixFn = fn; }, fetchCount() { return fetchCalls; } };`;
+    return { state, ${FNS.join(', ')}, setDrawer(k) { healthDrawer = k ? { key: k, epoch: 7 } : null; }, setPress(y) { healthPressY = y; }, setFetch(r, f) { fetchResult = r; fetchFails = f; }, setFixFetch(fn) { fixFn = fn; }, fetchCount() { return fetchCalls; } };`;
   const api = new Function('__ran', '__timers', body)(ran, timers);
   return { ...api, ran, timers };
 }
@@ -313,7 +315,16 @@ section('§3 Nothing is stranded: a row that has gone gives its question a home'
   w.state.health = { missingBacklinks: [{ a: 1 }] };
   ok(w.healthStackHome('group:missingBacklinks') === 'group:missingBacklinks', 'CONTROL: with rows, it stays under its row');
   ok(w.healthStackHome(null) === 'quick', 'no anchor is the section\'s own control row');
-  ok(w.healthStackHome('issue:missingBacklinks:{"a":1}') === 'issue:missingBacklinks:{"a":1}', 'an issue row still there keeps its line');
+  // RETIRED PIN, by name: "an issue row still there keeps its line" held with no
+  // drawer at all. Your brain › Health (B-8) draws issue rows only in the open
+  // Health drawer, so the pin now holds with that drawer open, and a new pin says
+  // where the line goes with it shut (it must still be drawn somewhere).
+  ok(w.healthStackHome('issue:missingBacklinks:{"a":1}') === 'lane-end:decision', 'with its drawer shut, an issue row\'s line goes to the end of Your choices, where it is drawn');
+  w.setDrawer('missingBacklinks');
+  ok(w.healthStackHome('issue:missingBacklinks:{"a":1}') === 'issue:missingBacklinks:{"a":1}', 'an issue row still there (its drawer open) keeps its line');
+  w.setDrawer('orphans');
+  ok(w.healthStackHome('issue:missingBacklinks:{"a":1}') === 'lane-end:decision', 'another list\'s drawer open: the line is not drawn there, so it goes to the lane');
+  w.setDrawer('missingBacklinks');
   ok(w.healthStackHome('issue:missingBacklinks:{"a":2}') === 'lane-end:decision', 'one that has gone hands it to the lane');
   w.state.leftRows = { 'issue:missingBacklinks:{"a":2}': {} };
   ok(w.healthStackHome('issue:missingBacklinks:{"a":2}') === 'issue:missingBacklinks:{"a":2}', 'a row left as is this round still stands');

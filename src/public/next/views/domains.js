@@ -50,6 +50,12 @@ import {
 import { createReviewDesk } from './health-review.js';
 import { restoreWalks } from './health-family.js';
 import { createCompareAll } from './health-compare.js';
+// Your brain › Health (B-4 … B-8): what it says (DOM-free) and how it is drawn.
+import { HEALTH_CHECKS, healthTally, ringLegend, freeRows, choiceRows, freeRepairScope, healthPrimary, affectsText, lastTimeOf, pagesOf } from './domain/health-model.js';
+import { ringCard, healthRow, lane, nothingCard, quietRows, proTable } from './domain/health-page.js';
+import { marker } from '../shared/status.js';
+import { drawerContent, drawerSection, drawerChecks, drawerNote, drawerMarkup } from '../shared/drawer.js';
+import { infoTip } from '../shared/button.js';
 import { holdLeavingRows, startRowMotion, releaseHeldRows, createScrollFloor } from '../shared/row-motion.js';
 
 // Second import of the SAME module, as a namespace. It was added for one
@@ -276,14 +282,18 @@ import { machineWord as thisMachine } from '../shared/platform.js';
 // The page's words are decided in views/domain/model.js and drawn from the
 // shared kit in views/domain/page.js; this view gathers its state into them.
 import {
-  DOMAIN_TABS_ID, DOMAIN_TAB_IDS, domainTabItems, resolveDomainTab, domainStatusSentence, domainTiles,
-  filterPages, filterProjectFiles, simplePageRow, proPageRow, proProjectFileRow, showingLine, fileRows,
+  DOMAIN_TABS_ID, DOMAIN_TAB_IDS, DETAIL_IDS, domainTabItems, resolveDomainTab, domainStateLine, healthMark, goesToModel,
+  filterPages, filterProjectFiles, pageRowModel, sortPagesForList, proPageRow, proProjectFileRow, showingLine, fileRows,
   projectRowModel, totalBytes, PAGE_COLUMNS, FILE_COLUMNS, sidebarFigure, otherFilesLine,
+  kindCounts, holdsParts, weekBuckets, sourcesLine,
 } from './domain/model.js';
 import {
-  renderDomainHeader, domainMenuOptions, moreInProLine, pagesPanel, filesPanel, projectsPanel, asPanel, panelAttrs,
+  renderDomainHeader, domainMenuOptions, moreInProLine, pagesPanel, projectsPanel, asPanel, panelAttrs, detailAttrs, detailBackRow,
   lede as tabLede,
 } from './domain/page.js';
+// "Your brain" (B-10, 2026-12-02): the sidebar's foot — the "Connect a chat
+// app" door. Another build owns the drawer; this hook is its slot.
+import { yourBrainSidebarFootHtml, bindYourBrainSidebarFoot } from './domain/sidebar-foot.js';
 import { wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
@@ -771,7 +781,15 @@ const state = {
 
   // ── PHASE 3: the tabbed page ─────────────────────────────────────────
   tab: null,              // the selected tab (remembered install-wide, DOMAIN_TAB_KEY)
-  openedTabs: {},         // slug -> Simple-hidden tabs the "···" menu opened
+  openedTabs: {},         // (retired by "Your brain"; kept so a stale reader finds an object)
+  // "Your brain" (B-3, 2026-12-02): a DETAIL panel shown in place of the tab
+  // panels — { slug, id: 'shared' | 'projects' } — or null. Cleared by a tab
+  // press, the back line and a domain switch.
+  detail: null,
+  // The Shared Brain connections this install has (GET /api/sharedbrain/list,
+  // a local mtime scan, no network) — the "Goes to" line's names and their
+  // "pages to send". null = not read (or Shared Brain off): no chips.
+  sbList: null,
   pagesSort: { id: 'page', dir: 'asc' },
   pagesHidden: (() => { try { const v = JSON.parse(localStorage.getItem('curator-domain-columns-v1') || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } })(),
   files: null,            // { slug, loading, error, listing } — the Files tab (Pro)
@@ -1297,6 +1315,12 @@ function onSharedLensChange(summary) {
   // remounted and does not report again.
   const after = state.activeSlug ? domainInShared(state.activeSlug, false) : false;
   if (before !== after && isCurrentMount(myMountToken)) render(myMountToken, 'idle');
+  // "Goes to" (B-3): the panel's report means its list changed (a join, a
+  // leave, a send); the line re-reads the connections and their counts.
+  // `typeof` guarded: suites lift this function into sandboxes without it.
+  if (typeof loadSharedList === 'function' && isCurrentMount(myMountToken)) {
+    loadSharedList(myMountToken, true).catch(reportAsyncActionFailure);
+  }
 }
 
 /**
@@ -1832,11 +1856,8 @@ async function loadDomainsList(token) {
         // (onDomainMenu): with another tab shown the form sat in a hidden
         // panel and focus stayed on <body> (v4.5.0 final round; the v4.4.0
         // e2e-projects "+ New project" step).
-        if (!state.openedTabs) state.openedTabs = {};
-        const opened = state.openedTabs[state.activeSlug] || (state.openedTabs[state.activeSlug] = []);
-        if (!opened.includes('projects')) opened.push('projects');
-        state.tab = 'projects';
-        rememberDomainTab('projects');
+        // "Your brain" (B-3): Projects is a DETAIL panel now, opened in place.
+        state.detail = { slug: state.activeSlug, id: 'projects' };
       }
       state.loaded = true;
       // Measured: the domain card painted at ~15 ms and the health panel's
@@ -3914,16 +3935,20 @@ function renderSidebar(token) {
           ? '<span class="dm-row-mirror">RO</span>' +
             '<span class="visually-hidden">Read-only Shared Brain mirror</span>'
           : '') +
-        (pro ? domainHealthBadgeHtml(state.healthSummary[d.slug], now, scanningNow) : ''),
+        // "Your brain" (y1): the health mark ends the row in BOTH modes — ◆ N
+        // or ✓ — drawn by Wiki health's own badge (its content is Health's).
+        domainHealthBadgeHtml(state.healthSummary[d.slug], now, scanningNow),
     });
   }).join('');
 
   setSidebar(
-    newBtn + renderSidebarGroup({ eyebrow: 'KNOWLEDGE', alias: 'dm', rowsHtml: rows }),
+    newBtn + renderSidebarGroup({ eyebrow: 'KNOWLEDGE', alias: 'dm', rowsHtml: rows })
+      + yourBrainSidebarFootHtml(sidebarFootCtx()),
     token
   );
 
   bindSidebarButtons();
+  bindSidebarFoot();
   document.querySelectorAll('.dm-row[data-domain-slug]').forEach((btn) => {
     btn.addEventListener('click', () => selectDomain(btn.dataset.domainSlug));
   });
@@ -3932,6 +3957,21 @@ function renderSidebar(token) {
 // Both sidebar actions, in one place, because both are emitted by all four
 // of renderSidebar's branches and a binder that covered only one of them
 // would leave a live-looking button dead in three of them.
+/** The sidebar foot's context (views/domain/sidebar-foot.js): today's door,
+ *  Settings › Agents, where the Claude app install lives. */
+function sidebarFootCtx() {
+  return {
+    openSettingsAgents() {
+      requestSettingsSection('mcp');
+      navigate('settings');
+    },
+  };
+}
+function bindSidebarFoot() {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  bindYourBrainSidebarFoot(document.getElementById('sidebar'), sidebarFootCtx());
+}
+
 function bindSidebarButtons() {
   const btn = document.getElementById('dm-new-domain-btn');
   if (btn) btn.addEventListener('click', () => openLifecycle('create'));
@@ -3981,6 +4021,8 @@ function selectDomain(slug) {
   state.projects = null;
   state.copied = null;
   state.projManage = null;
+  // A detail panel (Shared Brain, Projects) belongs to the domain it opened on.
+  state.detail = null;
 
   // ── AND THEN THIS DOMAIN'S OWN LAST-SEEN LISTS COME BACK ───────────────
   //
@@ -4010,6 +4052,8 @@ function selectDomain(slug) {
       entries: cached.browse.entries, memory: cached.browse.memory,
       memoryTruncated: cached.browse.memoryTruncated, truncated: cached.browse.truncated,
       total: cached.browse.total,
+      // The picture's record and the rows' figures came with the list.
+      activity: cached.browse.activity || null, hasStats: cached.browse.hasStats === true,
       // The filter, the facet and the window are a statement about what the
       // user was doing on the LAST visit, not about the domain. They reset,
       // so a switch lands on the whole list the way it always has.
@@ -4239,7 +4283,9 @@ function domainsHeader() {
 // remounted by either. The Shared Brain host is mounted even when its tab is
 // not drawn: it is how this page learns whether the domain is in one.
 
-const DOMAIN_TAB_KEY = 'curator-domain-tab-v1';
+// v2 ("Your brain", B-1): Pages now opens first; the v1 key remembered Add
+// for most installs (it was the first tab), so it is not carried over.
+const DOMAIN_TAB_KEY = 'curator-domain-tab-v2';
 
 function readDomainTab() {
   try {
@@ -4268,35 +4314,39 @@ function domainInShared(slug, readonly) {
 }
 
 function domainPageItems(domain, readonly) {
-  const p = activeProjects();
-  const ready = !!(p && !p.loading && !p.error && Array.isArray(p.rows));
-  const opened = new Set((state.openedTabs && state.openedTabs[domain.slug]) || []);
   return domainTabItems({
     readonly,
-    hasProjects: ready && p.rows.length > 0,
-    inShared: domainInShared(domain.slug, readonly),
-    opened,
     counts: {
       pages: typeof domain.pageCount === 'number' ? domain.pageCount : null,
-      toLookAt: healthCountFor(domain).n,
-      projects: ready ? p.rows.length : null,
+      // Health's ◆ N: the "choices waiting" figure Wiki health owns
+      // (healthCountFor); null or 0 draws no badge.
+      choices: healthCountFor(domain).n,
     },
   });
 }
 
-/** The tab drawn now: the remembered one when this mode draws it. */
+/** Whether the domain has no pages (B-1: Add opens first then). */
+function domainIsEmpty(domain) {
+  return typeof domain.pageCount === 'number' && domain.pageCount === 0;
+}
+
+/** The tab drawn now (B-1): the remembered one when drawn; Add for an empty
+ *  domain; else Pages. */
 function domainTabFor(items) {
   if (!state.tab) state.tab = readDomainTab();
-  return resolveDomainTab(items, state.tab, isPro()) || 'pages';
+  const d = (state.domains || []).find((x) => x.slug === state.activeSlug);
+  return resolveDomainTab(items, state.tab, { empty: !!(d && domainIsEmpty(d)) }) || 'pages';
+}
+
+/** The detail panel shown now (B-3), or null. */
+function domainDetailNow() {
+  const d = state.detail;
+  return d && d.slug === state.activeSlug && DETAIL_IDS.includes(d.id) ? d.id : null;
 }
 
 function domainMenuCfg(domain, readonly, items) {
-  const simpleDrawn = (id) => items.some((t) => t.id === id && !t.pro);
-  const options = domainMenuOptions({
-    mirror: readonly,
-    offerProject: !readonly && !simpleDrawn('projects'),
-    offerShared: !readonly && !simpleDrawn('shared'),
-  });
+  void items; void domain;
+  const options = domainMenuOptions({ mirror: readonly });
   return {
     id: 'dm-more',
     triggerText: '···',
@@ -4307,28 +4357,67 @@ function domainMenuCfg(domain, readonly, items) {
   };
 }
 
+// ── "GOES TO" (B-3) ──────────────────────────────────────────────────────
+// The Shared Brains a domain goes to come from GET /api/sharedbrain/list —
+// the install's connections and each one's LOCAL "pages to send" count (an
+// mtime scan; no network, no LLM). Read once per mount and after the hosted
+// panel reports a change; a failure, or Shared Brain off, draws no chips.
+
+/** The connections this domain contributes to: [{ id, name, pending }]. */
+function goesToBrains(slug) {
+  const list = Array.isArray(state.sbList) ? state.sbList : [];
+  return list.filter((c) => c && Array.isArray(c.local_domains) && c.local_domains.includes(slug))
+    .map((c) => ({ id: String(c.id || ''), name: String(c.label || c.shared_brain_slug || 'Shared Brain'),
+      pending: Number.isInteger(c.pending_pages) && c.pending_pages >= 0 ? c.pending_pages : null }));
+}
+
+/** A mirror's Shared Brain ({ id, name }), or null when no connection makes it. */
+function goesFromBrain(slug) {
+  const list = Array.isArray(state.sbList) ? state.sbList : [];
+  const c = list.find((x) => x && typeof x.shared_brain_slug === 'string' && 'shared-' + x.shared_brain_slug === slug);
+  return c ? { id: String(c.id || ''), name: String(c.label || c.shared_brain_slug) } : null;
+}
+
+/** Read the connection list (Goes to). `force` re-reads a list already held. */
+async function loadSharedList(token, force) {
+  if (state.sbList && !force) return;
+  if (state.sbLoading) return;
+  state.sbLoading = true;
+  let next = null;
+  try {
+    const body = await fetchJSON('/api/sharedbrain/list');
+    next = Array.isArray(body && body.connections) ? body.connections : [];
+  } catch {
+    next = [];   // Shared Brain off (the route refuses) or unreadable: no chips
+  } finally {
+    state.sbLoading = false;
+  }
+  if (!isCurrentMount(token)) return;
+  const before = JSON.stringify(state.sbList);
+  state.sbList = next;
+  if (JSON.stringify(next) !== before) render(token, 'idle');
+}
+
 function domainHeaderHtml(domain, readonly, items, tab) {
   const counts = domain.pageCounts || { entities: 0, concepts: 0, summaries: 0, other: 0 };
   const pages = typeof domain.pageCount === 'number'
     ? domain.pageCount : (counts.entities + counts.concepts + counts.summaries + (counts.other || 0));
-  const h = healthCountFor(domain);
-  const b = activeBrowse();
   const now = Date.now();
   return renderDomainHeader({
     pro: isPro(),
     title: domain.displayName || domain.slug,
     identityDot: identitySlotClass(domain.identitySlot),
-    sentence: domainStatusSentence({
-      pages, sources: counts.summaries, lastAdded: domain.lastIngestDate,
-      toLookAt: h.n, stale: h.stale, mirror: readonly,
-    }, now),
+    readonly,
+    stateLine: domainStateLine({ pages, sources: counts.summaries, lastAdded: domain.lastIngestDate, mirror: readonly }, now),
+    health: healthMark(healthCountFor(domain)),
+    goesTo: goesToModel({
+      readonly,
+      brains: goesToBrains(domain.slug),
+      from: readonly ? goesFromBrain(domain.slug) : null,
+      projects: projectCount(),
+    }),
     menuHtml: renderListboxHtml(domainMenuCfg(domain, readonly, items)),
-    tiles: domainTiles({
-      pages, counts, sources: counts.summaries, lastAdded: domain.lastIngestDate,
-      bytes: b && !b.loading && !b.error && b.hasStats ? totalBytes(b.entries) : null,
-      folder: 'domains/' + domain.slug + '/', mirror: readonly,
-    }, now),
-    items, tab, mirror: readonly,
+    items, tab, detail: domainDetailNow(),
   });
 }
 
@@ -4338,15 +4427,16 @@ function domainHeaderHtml(domain, readonly, items, tab) {
 function pagesRowsNow(b) {
   const pro = isPro();
   const lens = pro ? (b.lens === 'context' || b.lens === 'all' ? b.lens : 'wiki') : 'wiki';
-  const type = b.folder && b.folder !== 'memory' ? b.folder : 'all';
+  // The kind chip (B-2). 'files' (Pro's Domain files) lists no pages here.
+  const type = b.folder && b.folder !== 'memory' && b.folder !== 'files' ? b.folder : 'all';
   const wiki = lens === 'context' ? [] : filterPages(b.entries, b.filter, type);
   const files = lens === 'wiki' ? [] : filterProjectFiles(b.memory || [], b.filter);
   if (!pro) {
-    // One collator per sort, not one per comparison (v4.5.1: a collator per
-    // localeCompare call dominated a 1,500-page mount).
-    const order = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
-    const byTitle = wiki.slice().sort((x, y) => order.compare(String(x.title || x.slug), String(y.title || y.slug)));
-    return { lens, type, all: byTitle, rows: byTitle.map(simplePageRow) };
+    // Newest first when the first read carried each page's clock (it does:
+    // the stats ride the list, Y-S5), else by title — one collator per sort.
+    const now = Date.now();
+    const sorted = sortPagesForList(wiki);
+    return { lens, type, all: sorted, rows: sorted.map((e) => pageRowModel(e, now)) };
   }
   const now = Date.now();
   const rows = wiki.map((e) => proPageRow(e, now)).concat(files.map((r) => proProjectFileRow(r, now)));
@@ -4381,8 +4471,24 @@ function pagesPanelHtml(active) {
   const win = browseWindow(b);
   const shown = r.rows.slice(0, win);
   const left = r.rows.length - shown.length;
+  const now = Date.now();
+  const d = (state.domains || []).find((x) => x.slug === state.activeSlug) || {};
+  const pc = d.pageCounts || {};
+  // The picture (B-2): what it holds, from the domain's own counts, and the
+  // sources added per week, from the list payload's log.md activity.
+  const buckets = weekBuckets(b.activity && Array.isArray(b.activity.ingestDays) ? b.activity.ingestDays : null, now);
+  const bytes = pro && b.hasStats ? totalBytes(b.entries) : null;
   return pagesPanel({
     pro, state: 'ready', active,
+    picture: {
+      parts: holdsParts(pc),
+      buckets,
+      barsLine: sourcesLine(buckets, d.lastIngestDate, now),
+      sizeLine: bytes === null ? null : fmtSize(bytes) + ' of pages',
+    },
+    counts: kindCounts(b.entries),
+    kind: pro && b.folder === 'files' ? 'files' : r.type,
+    files: pro && b.folder === 'files' ? domainFilesModel() : null,
     filter: b.filter, type: r.type, lens: r.lens,
     rows: shown,
     shownLine: showingLine(shown.length, r.rows.length),
@@ -4493,7 +4599,10 @@ async function loadFiles(slug, token, opts) {
  * domain paint; a list already read (or being read) for this domain is left.
  */
 function ensureFilesShown(token, tab) {
-  if (tab !== 'files' || !isPro() || !state.activeSlug || activeFiles()) return;
+  // "Your brain" (B-2): the Files tab is Pages' Domain files chip (Pro).
+  const b = activeBrowse();
+  const shown = tab === 'pages' && !domainDetailNow() && !!(b && b.folder === 'files');
+  if (!shown || !isPro() || !state.activeSlug || activeFiles()) return;
   loadFiles(state.activeSlug, token, { paint: false }).catch(reportAsyncActionFailure);
 }
 
@@ -4544,17 +4653,16 @@ function retryFiles(token) {
   focusOffBody(['[data-dm-act="files-retry"]']);
 }
 
-function filesPanelHtml(active) {
+/** Pages › Domain files (Pro; was the Files tab, B-2): the list's model. The
+ *  paint that shows it starts the read (ensureFilesShown). */
+function domainFilesModel() {
   const f = activeFiles();
-  // Not read yet: on a hidden panel nothing is being read, so it is not busy;
-  // on the shown one the paint that draws it starts the read (ensureFilesShown).
-  if (!f) return filesPanel({ state: active ? 'loading' : 'idle', active });
-  if (f.loading) return filesPanel({ state: 'loading', active });
-  if (f.error) return filesPanel({ state: 'error', error: f.error, active });
+  if (!f || f.loading) return { state: 'loading' };
+  if (f.error) return { state: 'error', error: f.error };
   const l = f.listing || {};
   const notes = ['Original sources stay on the computer that added them; they are not synced.'];
   if (l.rawTruncated || l.otherTruncated) notes.push('This list is incomplete: the folder holds more files than it shows.');
-  return filesPanel({ state: 'ready', rows: fileRows(l, Date.now()), sortBy: state.filesSort, notes, active });
+  return { state: 'ready', rows: fileRows(l, Date.now()), sortBy: state.filesSort, notes };
 }
 
 async function openFileRow(id) {
@@ -4629,7 +4737,13 @@ function projectsPanelHtml(readonly, active) {
     formHtml: renderProjectLifecycleCard(),
     outcomeHtml: renderCopyOutcome(),
     active,
+    backTo: tabLabelFor(domainTabFor(currentItemsForFocus())),
   });
+}
+
+/** A tab's label, for a detail panel's back line. */
+function tabLabelFor(id) {
+  return id === 'add' ? 'Add' : id === 'health' ? 'Health' : 'Pages';
 }
 
 // ── THE TAB SWITCH, THE MENU, THE WIRING ──────────────────────────────────
@@ -4674,44 +4788,81 @@ function focusOffBody(selectors) {
 function switchDomainTab(id, opts) {
   if (!DOMAIN_TAB_IDS.includes(id)) return;
   state.tab = id;
+  // A tab press closes a detail panel (B-3): the strip is the way back too.
+  state.detail = null;
   rememberDomainTab(id);
   closeAllListboxes();
   const token = myMountToken;
-  // Files is read by the paint below (ensureFilesShown), as on every paint
-  // that shows it — a press, a cold boot, the Pro switch (v4.4.0 audit M1).
+  // The Domain files list is read by the paint below (ensureFilesShown), as on
+  // every paint that shows it — a press, a cold boot, the Pro switch.
   if (id === 'pages') ensureBrowseStats(token).catch(reportAsyncActionFailure);
   render(token);
   if (!opts || opts.focus !== false) focusId(DOMAIN_TABS_ID + '-tab-' + id);
 }
 
-/** Draw a Simple-hidden tab for this domain (the "···" menu's two doors). */
-function openDomainTab(id) {
+/**
+ * Show a DETAIL panel (B-3: Shared Brain, Projects) in place of the tab
+ * panels. The panel is already in the column (hidden), so this paints only
+ * the `hidden` flags; the hosted Shared Brain panel is never remounted.
+ * Focus goes to the panel's back line, never body.
+ */
+function openDomainDetail(id, opts) {
   const slug = state.activeSlug;
-  if (!slug) return;
-  if (!state.openedTabs) state.openedTabs = {};
-  const list = state.openedTabs[slug] || (state.openedTabs[slug] = []);
-  if (!list.includes(id)) list.push(id);
+  if (!slug || !DETAIL_IDS.includes(id)) return;
+  state.detail = { slug, id };
+  closeAllListboxes();
+  render(myMountToken);
+  if (!opts || opts.focus !== false) {
+    const panel = typeof document !== 'undefined' && document.querySelector
+      ? document.querySelector('[data-dm-backline="' + id + '"] [data-dm-act="detail-back"]') : null;
+    if (panel && typeof panel.focus === 'function') { try { panel.focus({ preventScroll: true }); } catch { panel.focus(); } }
+  }
+}
+
+/** The back line: close the detail panel, focus the tab it returns to. */
+function closeDomainDetail() {
+  state.detail = null;
+  render(myMountToken);
+  focusId(DOMAIN_TABS_ID + '-tab-' + (domainTabFor(currentItemsForFocus()) || 'pages'), { scroll: true });
+}
+
+/** Kept for a caller that still names the old door: a detail id opens its
+ *  panel, a tab id selects the tab. */
+function openDomainTab(id) {
+  if (DETAIL_IDS.includes(id)) { openDomainDetail(id, { focus: false }); return; }
   switchDomainTab(id, { focus: false });
 }
 
 function onDomainMenu(value, domain) {
   if (value === 'rename') { openLifecycle('rename', domain); focusId('dm-lc-name'); return; }
   if (value === 'delete') { openLifecycle('delete', domain); return; }
+  if (value === 'projects') { openDomainDetail('projects'); return; }
+  if (value === 'shared') { openDomainDetail('shared'); return; }
   if (value === 'project-new') {
-    openDomainTab('projects');
+    openDomainDetail('projects', { focus: false });
     openProjectLifecycle('create');
-    if (!focusId('dm-proj-name')) focusId(DOMAIN_TABS_ID + '-tab-projects');
+    if (!focusId('dm-proj-name')) focusOffBody(['[data-dm-backline="projects"] [data-dm-act="detail-back"]']);
     return;
   }
-  // P5-D8 (v4.7.0, B-SB1): "Join a Shared Brain…" used to land on a tab that
-  // said "isn't part of a Shared Brain" with a door to another page. Now the
-  // tab opens and the wizard opens over it, in place; with Shared Brain off on
-  // this install the same press turns it on first (openSharedBrainFlow).
-  // "Start a new Shared Brain…" is the owner's case: create from the domain.
+  // P5-D8 (v4.7.0, B-SB1): "Join a Shared Brain…" opens the panel and the
+  // wizard over it, in place; with Shared Brain off on this install the same
+  // press turns it on first (openSharedBrainFlow). "Start a new Shared
+  // Brain…" is the owner's case: create from the domain.
   if (value === 'join-shared' || value === 'start-shared') {
-    openDomainTab('shared');
-    focusId(DOMAIN_TABS_ID + '-tab-shared');
+    openDomainDetail('shared');
     openSharedBrainFlow(value === 'start-shared' ? 'create' : 'join', { domain: domain && domain.slug });
+  }
+}
+
+/** A "Goes to" link (B-3): a Shared Brain opens its panel; "read by N
+ *  projects" goes to the Agents' brain place (Projects). */
+function onGoesTo(kind) {
+  if (kind === 'shared') { openDomainDetail('shared'); return; }
+  if (kind === 'projects') {
+    const p = activeProjects();
+    const first = p && Array.isArray(p.rows) && p.rows.length ? p.rows[0] : null;
+    if (first && state.activeSlug) requestProject(state.activeSlug, String(first.project));
+    shell.navigate('memory');
   }
 }
 
@@ -4736,19 +4887,44 @@ function wireDomainPage(domain, readonly, token) {
     const cfg = domainMenuCfg(domain, readonly, domainPageItems(domain, readonly));
     cfg.onChange = (v) => onDomainMenu(v, domain);
     mountListbox(cfg);
+    // "Goes to" (B-3): delegated, so a repaint of the line keeps working.
+    head.addEventListener('click', (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('[data-dm-goes]') : null;
+      if (t) onGoesTo(t.getAttribute('data-dm-goes'));
+    });
+  }
+  // A detail panel's back line (B-3). Each line is wired once; a line a paint
+  // replaced is a new node and is wired again.
+  for (const el of document.querySelectorAll('[data-dm-backline]')) {
+    if (wireOnce(el, '__dmBackWired')) el.addEventListener('click', () => closeDomainDetail());
   }
   const pages = document.querySelector('[data-dm-panel="pages"]');
   if (wireOnce(pages, '__dmWired')) {
-    const filterEl = document.getElementById('dm-browse-filter');
-    if (filterEl) {
-      filterEl.addEventListener('input', () => {
-        const b = activeBrowse();
-        if (!b) return;
-        b.filter = filterEl.value;
-        b.window = BROWSE_RENDER_CAP;
-        render(token);
-      });
-    }
+    // DELEGATED on the panel (it is wired once and outlives its contents: the
+    // field is not in the panel while the list is still being read).
+    pages.addEventListener('input', (e) => {
+      const el = e.target;
+      if (!el || el.id !== 'dm-browse-filter') return;
+      const b = activeBrowse();
+      if (!b) return;
+      b.filter = el.value;
+      b.window = BROWSE_RENDER_CAP;
+      render(token);
+    });
+    // The kind chips (B-2): All · People & things · Ideas · Sources, and Pro's
+    // Domain files. The pressed chip keeps focus.
+    pages.addEventListener('click', (e) => {
+      const chip = e.target && e.target.closest ? e.target.closest('[data-kit-filter]') : null;
+      if (!chip) return;
+      const b = activeBrowse();
+      if (!b) return;
+      const id = chip.getAttribute('data-kit-filter');
+      b.folder = id === 'files' && !isPro() ? 'all' : id;
+      b.window = BROWSE_RENDER_CAP;
+      render(token);
+      const again = document.querySelector('[data-dm-panel="pages"] [data-kit-filter="' + id + '"]');
+      if (again && typeof again.focus === 'function') again.focus();
+    });
     wireSegmented(pages, (id, btn, group) => {
       const b = activeBrowse();
       if (!b) return;
@@ -4768,18 +4944,28 @@ function wireDomainPage(domain, readonly, token) {
     });
     wireRows(pages, (id) => openPageRow(id));
     wireTable(pages, {
-      onSort: (col) => {
-        state.pagesSort = nextSort(state.pagesSort, col, PAGE_COLUMNS);
+      onSort: (col, which) => {
+        if (which === 'dm-files') {
+          state.filesSort = nextSort(state.filesSort, col, FILE_COLUMNS);
+        } else {
+          state.pagesSort = nextSort(state.pagesSort, col, PAGE_COLUMNS);
+        }
         render(token);
-        const again = document.querySelector('[data-kit-table="dm-pages"] [data-kit-sort="' + col + '"]');
+        const again = document.querySelector('[data-kit-table="' + (which || 'dm-pages') + '"] [data-kit-sort="' + col + '"]');
         if (again && typeof again.focus === 'function') again.focus();
       },
-      onOpen: (id) => openPageRow(id),
+      // Pages › Domain files rows ("raw:", "schema:", "wiki:", "other:") open
+      // the read-only file reader the Files tab used; pages open the page.
+      onOpen: (id) => {
+        if (/^(page|file):/.test(String(id || ''))) openPageRow(id);
+        else openFileRow(id).catch(reportAsyncActionFailure);
+      },
     });
     pages.addEventListener('click', (e) => {
       const t = e.target && e.target.closest ? e.target.closest('[data-dm-act]') : null;
       if (!t) return;
       const act = t.getAttribute('data-dm-act');
+      if (act === 'files-retry' && state.activeSlug) { retryFiles(token); return; }
       if (act === 'pages-retry' && state.activeSlug) loadBrowse(state.activeSlug, token).catch(reportAsyncActionFailure);
       if (act === 'pages-more') {
         const b = activeBrowse();
@@ -4800,22 +4986,8 @@ function wireDomainPage(domain, readonly, token) {
     const api = mountListbox(cols);
     if (api) colsListbox = api;
   }
-  const files = document.querySelector('[data-dm-panel="files"]');
-  if (wireOnce(files, '__dmWired')) {
-    wireTable(files, {
-      onSort: (col) => {
-        state.filesSort = nextSort(state.filesSort, col, FILE_COLUMNS);
-        render(token);
-        const again = document.querySelector('[data-kit-table="dm-files"] [data-kit-sort="' + col + '"]');
-        if (again && typeof again.focus === 'function') again.focus();
-      },
-      onOpen: (id) => { openFileRow(id).catch(reportAsyncActionFailure); },
-    });
-    files.addEventListener('click', (e) => {
-      const t = e.target && e.target.closest ? e.target.closest('[data-dm-act="files-retry"]') : null;
-      if (t && state.activeSlug) retryFiles(token);
-    });
-  }
+  // (The Files tab's own wiring is gone: Domain files is a chip on Pages, B-2,
+  // and its table and Try again are wired with the Pages panel above.)
   const projects = document.querySelector('[data-dm-panel="projects"]');
   if (projects && !projects.__dmWiredRows) {
     projects.__dmWiredRows = true;
@@ -4940,7 +5112,9 @@ function renderMain(token) {
   const pro = isPro();
   const items = domainPageItems(domain, readonly);
   const tab = domainTabFor(items);
-  const on = (id) => tab === id;
+  // B-3: a DETAIL panel (Shared Brain, Projects) shows in place of the tabs.
+  const detail = domainDetailNow();
+  const on = (id) => !detail && tab === id;
   // Wiki health, hosted unchanged: its section keeps its own markup, morph and
   // press rule; only its opening tag gains the tab-panel marker.
   const healthHtml = (typeof renderReviewPanel === 'function' && !readonly && reviewDesk.isOpen())
@@ -4966,14 +5140,16 @@ function renderMain(token) {
     (healthHtml
       ? asPanel(healthHtml, 'health', on('health'))
       : '<section class="dmp-panel"' + panelAttrs('health', on('health')) + '><p class="dmp-wait" aria-busy="true">Checking this wiki…</p></section>') +
-    projectsPanelHtml(readonly, on('projects')) +
+    // PROJECTS and SHARED BRAIN are DETAIL panels since "Your brain" (B-3):
+    // always in the column, shown only when opened from "Goes to" or "···".
+    projectsPanelHtml(readonly, detail === 'projects') +
+    detailBackRow('shared', tabLabelFor(tab), detail === 'shared') +
     // SHARED BRAIN, hosted unchanged, mounted on every domain (it reports
-    // whether the domain is in one) and shown when its tab is selected.
-    '<section class="dm-fold dm-shared" id="dm-shared-fold"' + panelAttrs('shared', on('shared')) + '>' +
+    // whether the domain is in one) and shown when its detail is opened.
+    '<section class="dm-fold dm-shared" id="dm-shared-fold"' + detailAttrs('shared', detail === 'shared') + '>' +
       tabLede('shared') +
       '<div class="dm-fold-body"><div class="dm-host" id="dm-shared-host"></div></div>' +
     '</section>' +
-    filesPanelHtml(on('files')) +
     // Always a child (hidden in Pro), so the column keeps its shape.
     (pro ? '<p class="dmp-quiet" hidden></p>' : moreInProLine(false));
 
@@ -4984,9 +5160,12 @@ function renderMain(token) {
     askBtn.addEventListener('click', () => goToChatScoped(domain.slug));
   }
   wireDomainPage(domain, readonly, token);
-  // Pro's Pages table reads each page's size, clock and links once per list.
+  // Pro's Pages table: the figures ride the first list read (Y-S5); this
+  // asks again only for a list from an older server that sent none.
   if (pro) ensureBrowseStats(token).catch(reportAsyncActionFailure);
   ensureFilesShown(token, tab);
+  // "Goes to" (B-3): the install's Shared Brain connections, once per mount.
+  if (!state.sbList) loadSharedList(token).catch(reportAsyncActionFailure);
   bindLifecycleListeners();
   bindProjectListeners();
   bindKnowledgeListeners();
@@ -5528,7 +5707,11 @@ async function loadBrowse(slug, token) {
     // this is the caller that wants it: the memory facet needs the list, and
     // its COUNT has to be right on the very first paint or the facet would
     // read "Memory 0" until something else happened to refresh it.
-    const data = await fetchJSON('/api/wiki/' + encodeURIComponent(slug) + '/list?include=memory');
+    // "Your brain" (2026-12-02): the per-page figures (`stats`: links, the
+    // clock, a Source's original file) and the sources-added record
+    // (`activity`) ride the SAME read — the Pages rows and picture need them in
+    // both modes, and Pro's table no longer pays a second full read (Y-S5).
+    const data = await fetchJSON('/api/wiki/' + encodeURIComponent(slug) + '/list?include=memory,stats,activity');
     if (!isCurrentMount(token)) return;
     const b = state.browse;
     if (!b || b.slug !== slug) return; // domain switched mid-fetch
@@ -5538,7 +5721,8 @@ async function loadBrowse(slug, token) {
     // deprecated memory alias exists for), and the honest degradation is an
     // empty facet, never a thrown render.
     const memory = Array.isArray(data.memory) ? data.memory : [];
-    const sig = browseSignature(entries, memory, data.truncated, data.memoryTruncated);
+    const activity = data.activity && typeof data.activity === 'object' ? data.activity : null;
+    const sig = browseSignature(entries, memory, data.truncated, data.memoryTruncated) + JSON.stringify(activity);
     // NULL-SAFE, like loadProjects's copy: a state object without a `cache`
     // gets a throwaway slot rather than a TypeError. Every sandbox in the tree
     // supplies `state` as a bare object, and a crash there reads like a pass
@@ -5554,7 +5738,10 @@ async function loadBrowse(slug, token) {
     if (painted && slot.browseSig === sig) { slot.at = Date.now(); return; }
 
     b.entries = entries;
-    b.hasStats = false;   // Pro's figures belong to the list they were read for
+    // The figures belong to the list they were read for: a server that sent
+    // them (every entry carries `linksIn`) needs no second read.
+    b.hasStats = entries.length > 0 && entries.every((e) => e && typeof e.linksIn === 'number');
+    b.activity = activity;
     b.memory = memory;
     b.memoryTruncated = !!data.memoryTruncated;
     b.truncated = !!data.truncated;
@@ -5569,6 +5756,7 @@ async function loadBrowse(slug, token) {
 
     slot.browse = {
       entries, memory, memoryTruncated: b.memoryTruncated, truncated: b.truncated, total: b.total,
+      activity, hasStats: b.hasStats,
       // The WINDOW travels with the cached list rather than being re-derived
       // at the seed site: selectDomain must not name BROWSE_RENDER_CAP, which
       // is this view's constant and not part of what a switch knows about.
@@ -6361,11 +6549,26 @@ async function copyForProject(project, kind) {
     ? composeAgentInstructionsFull({ domain, project, domainNeeded })
     : domain + '/' + project;
   const token = myMountToken;
+  // FEEDBACK FIRST (Y-S7, P7-12): the pressed control says "Copied" before
+  // the clipboard is awaited; a refusal rolls it back and says so.
+  // `state.copyPressed`, not a module variable: suites lift this function
+  // into sandboxes that supply `state` and nothing else of this file's.
+  const pressed = state.copyPressed;
+  state.copyPressed = null;
+  const btn = pressed && pressed.isConnected !== false && typeof pressed.setAttribute === 'function' ? pressed : null;
+  const label = btn ? btn.textContent : '';
+  if (btn) { btn.textContent = 'Copied'; btn.setAttribute('data-dm-copied', ''); }
   let ok = false;
   try {
     await navigator.clipboard.writeText(text);
     ok = true;
   } catch { ok = false; }
+  if (btn && !ok) {
+    btn.textContent = label;
+    btn.removeAttribute('data-dm-copied');
+    showToast({ key: 'copy-refused', tone: 'attention', title: 'Could not copy',
+      lines: ['Your browser refused clipboard access. The text is shown on the page to copy by hand.'] });
+  }
   if (!isCurrentMount(token)) return;
   // ── A SUCCESS IS A TOAST; ONLY A REFUSAL STAYS ON THE PAGE (v3.67.2) ───
   // The one app-wide pattern for a message that results from an action
@@ -6437,11 +6640,13 @@ function bindProjectListeners() {
   });
   document.querySelectorAll('[data-proj-marker]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      state.copyPressed = btn;
       copyProjectMarker(btn.dataset.projMarker).catch(reportAsyncActionFailure);
     });
   });
   document.querySelectorAll('[data-proj-agent]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      state.copyPressed = btn;
       copyProjectAgentInstructions(btn.dataset.projAgent).catch(reportAsyncActionFailure);
     });
   });
@@ -6646,18 +6851,24 @@ function healthScanLabel(hasResult) {
 // v3.16.1). Computed once: this function's own body has no per-call state.
 const HEALTH_INFO = explainerMark('dm-health-info', 'domains.health');
 
-function healthSection(inner, reading) {
+function healthSection(inner, reading, quietTitle) {
   if (!inner) return '';
   // Some suites lift this function with no `state` in reach.
   const st = typeof state === 'undefined' ? {} : state;
+  // YOUR BRAIN › HEALTH (B-4, P7-5): the tab names the place and the ring card
+  // says when it was checked, so the drawn report keeps its heading for a screen
+  // reader only (one fact, said once) and its ⓘ sits on the ring card.
   return (
-    '<section class="dm-section dm-health">' +
-      renderSectionTitle({ title: 'Wiki health', alias: 'dm',
+    '<section class="dm-section dm-health' + (quietTitle ? ' dm-health-yb' : '') + '">' +
+      (quietTitle
+        ? '<div class="visually-hidden">' + renderSectionTitle({ title: 'Wiki health', alias: 'dm',
+            infoBtnHtml: '<span class="dm-health-reading">' + (reading || '') + '</span>' }) + '</div>'
+        : renderSectionTitle({ title: 'Wiki health', alias: 'dm',
         // The section's one reading. The slot is always there, empty or not: at phone
         // width it is its own line, and one that appeared later would push everything
         // under it down. It is trusted markup: the caller escapes what it puts in.
         infoBtnHtml: HEALTH_INFO.btn + '<span class="dm-health-reading">' + (reading || '') + '</span>' }) +
-      HEALTH_INFO.panel +
+      HEALTH_INFO.panel) +
       inner +
       // ONE polite live region, for progress and outcome. It is here in every
       // state of the section, because a region that arrives with its first
@@ -6979,7 +7190,11 @@ function healthStackHome(anchor) {
     const cut = a.indexOf(':', 6);
     const list = state.health[a.slice(6, cut)];
     const want = a.slice(cut + 1);
-    return (Array.isArray(list) && list.some((i) => JSON.stringify(i) === want)) || (state.leftRows && state.leftRows[a]) ? a : 'lane-end:decision';
+    // Its row is drawn only in the open Health drawer: with that drawer shut, what it
+    // has to say goes to the end of Your choices, where it can be read.
+    const type = a.slice(6, cut);
+    const shown = typeof healthDrawer !== 'undefined' && !!healthDrawer && isCurrentReader(healthDrawer.epoch) && (healthDrawer.key === type || (type === 'brokenLinks' && healthDrawer.key === 'brokenLinksOpen'));
+    return shown && ((Array.isArray(list) && list.some((i) => JSON.stringify(i) === want)) || (state.leftRows && state.leftRows[a])) ? a : 'lane-end:decision';
   }
   if (a.indexOf('change:') === 0) {
     const id = a.slice(7);
@@ -7166,7 +7381,8 @@ function moveHealthFocusForQuestion() {
   confirmOpenedAt = c && !c.busy ? Date.now() : 0;
   if (!section) return;
   if (c && !c.busy) {
-    const cancel = section.querySelector('#dm-confirm-no');
+    // A question asked inside the Health drawer (Undo a change) is answered there.
+    const cancel = section.querySelector('#dm-confirm-no') || document.querySelector('#reader-root #dm-confirm-no');
     if (cancel) cancel.focus({ preventScroll: true });
     state.healthLive = 'A question appeared: ' + c.title;
     return;
@@ -7295,6 +7511,8 @@ function watchCountProgress() {
 }
 
 function afterHealthPaint() {
+  // First: a question the drawer holds must be in it before focus looks for it.
+  refreshHealthDrawer();
   watchCountProgress();
   reviewDesk.afterPaint();
   compareAll.afterPaint(activeSemanticScan() && activeSemanticScan().coverage);
@@ -7464,10 +7682,9 @@ function renderHealthPanel(domain, readonly) {
   if (!report) return '';
 
   const total = totalOpenIssues(report);
-  const busy = state.busyKey;
   // MEDIUM-5 fix: a write against THIS domain started by an earlier,
   // already-abandoned mount that hasn't actually finished on disk yet.
-  // Distinct from `busy` (this mount's OWN action, reset on unmount) —
+  // Distinct from `state.busyKey` (this mount's OWN action, reset on unmount) —
   // this one tracks the real backend operation and survives remounts.
   const crossMountBusy = inFlightWriteSlugs.has(domain.slug);
 
@@ -7475,43 +7692,11 @@ function renderHealthPanel(domain, readonly) {
   // the scan cache with the older `scannedAt`, so a check used to go on saying "13 min
   // ago" straight after it had checked. `checkedAt` is the server's time of this answer.
   const lookedAt = report.checkedAt || report.scannedAt;
-  const scannedSec = lookedAt
-    ? Math.max(0, (Date.now() - new Date(lookedAt).getTime()) / 1000) : null;
   const ageSpan = lookedAt
     ? '<span data-age-at="' + escapeHtml(lookedAt) + '" data-age-text>' + escapeHtml(relTime(lookedAt)) + '</span>' : '';
-
-  // ── SCAN DETAILS IS A MONITOR IN A FOLD (v3.65.0, catalogue entry M6). The lanes
-  // are the per-category reading now, so the bars went with the column they drew.
-  // ABSENT IS NOT ZERO: a line whose value is `undefined` is DROPPED by the
-  // component, so a report with no `scannedAt` claims no time and a missing count
-  // renders no line, while a real 0 is a measurement and does.
-  const healthMonitor = renderMonitor({
-    label: 'Scan details',
-    lines: [
-      { key: total === 1 ? 'open issue' : 'open issues', value: total,
-        // TONE ON THE FIGURE, not a word painted red: the monitor puts a tone
-        // on a MARK or a rule, never on text.
-        tone: total > 0 ? 'warn' : undefined },
-      { key: 'entities', value: report.counts.entities },
-      { key: 'concepts', value: report.counts.concepts },
-      { key: 'summaries', value: report.counts.summaries },
-      // NOT the Left as is list's size (v3.72.1, F5): how many of THIS scan's issues
-      // a dismissal hid. That list counts every record on disk.
-      { key: 'left as is', value: report.counts.dismissed, tone: 'quiet' },
-      ...(lookedAt
-        ? [{ key: 'checked', value: relTime(lookedAt),
-             sub: 'at ' + new Date(lookedAt).toLocaleString([], {
-               month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-             markHtml: '<span class="fresh-dot fresh-' + freshnessTier(scannedSec) +
-               '" aria-hidden="true"></span>' }]
-        : []),
-    ],
-  });
-  const scanRow = renderFoldRow({
-    key: 'scan', hostClass: 'dm-group-scan', label: 'Scan details', open: state.expandedGroups.has('scan'), alias: 'dm',
-    bodyClass: 'dm-scan-body',
-    bodyHtml: healthMonitor,
-  });
+  // Scan details (the monitor in a fold, v3.65.0) is gone with the folds (B-5, B-7):
+  // its page counts are the ring's total, its "checked" is the ring card's, and its
+  // "left as is" is the Left as is row's count.
 
   // Same one-shot token as the page list's, same reason: a report that lands
   // after a 750 ms scan has missed the shell's arrival fade entirely, so it
@@ -7526,32 +7711,543 @@ function renderHealthPanel(domain, readonly) {
   // What the section's one reading counts: every row with something to look at.
   const openPairs = (activeSemanticScan() ? activeSemanticScan().pairs : []).filter((p) => p.status === 'open').length + ((activeSemanticScan() || {}).walkWaiting || 0);
   const toLook = total + openPairs + (state.compareArrivals && state.compareArrivals.slug === domain.slug ? state.compareArrivals.count : 0);
-  const pageCount = (Number(report.counts.entities) || 0) + (Number(report.counts.concepts) || 0) + (Number(report.counts.summaries) || 0);
-  const clean = total + openPairs === 0;
   const reading = revalidating ? 'Checking…'
     : (lookedAt ? 'Checked ' + ageSpan + ' · ' : '') +
       (toLook === 0 ? 'nothing to look at' : (toLook === 1 ? '1 to look at' : toLook.toLocaleString('en-US') + ' to look at'));
 
-  const cleanLines = clean
-    ? '<div class="dm-clean"><div class="dm-clean-line">Nothing to fix.</div>' +
-        '<div class="dm-clean-sub">' + (pageCount === 1 ? 'The 1 page was checked ' : 'All ' + pageCount.toLocaleString('en-US') + ' pages were checked ') + (ageSpan || 'just now') + '.</div></div>'
-    : '';
+  // ── YOUR BRAIN › HEALTH (B-4 … B-8): the ring, then ONE list ──────────────
+  // The ring card, then Free repairs, Your choices, Not checked yet, and the two
+  // quiet rows. views/domain/health-model.js decides what each says and which
+  // button is the ONE primary; health-page.js draws it; every control keeps the
+  // classes and ids this file's press rule and dispatch already answer to.
+  return healthSection(renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalidating, ageSpan, lookedAt, healthRevealCls,
+    healthRescanButton(!!report, revalidating)), reading, true);
+}
 
-  return healthSection(renderCard(
-      // aria-disabled while it runs, not disabled: a disabled control drops focus.
-      renderControlRow(
-        cleanLines +
-        '<button class="btn btn-secondary" id="dm-rescan-btn"' +
-          (revalidating ? ' aria-busy="true" aria-disabled="true"' : (busy ? ' disabled' : '')) + '>' +
-          (revalidating ? buttonRingHtml() + ' Checking…' : healthScanLabel(!!report)) +
-        '</button>', { alias: 'dm' }) +
-      renderAnchorHere('quick', crossMountBusy) +
-      (crossMountBusy && !busy ? renderStatus({ state: 'attention', title: 'An earlier fix on this domain is still running. Wait for it to finish before starting another.' }) : '') +
-      (readonly ? renderMirrorNote() : '') +
-      renderHealthLanes(domain, report, readonly, crossMountBusy) +
-      renderFoldRows(renderChangesRow(readonly, crossMountBusy) + scanRow, { alias: 'dm', hostClass: 'dm-groups-scan' }) +
-      (readonly ? '' : renderDescription(GIT_UNDO_NOTE)),
-    { alias: 'dm', hostClass: healthRevealCls.trim() }), reading);
+// Check again, on the ring card. aria-disabled while it runs, not disabled: a
+// disabled control drops focus.
+function healthRescanButton(hasReport, revalidating) {
+  return '<button type="button" class="btn btn-secondary btn-xs" id="dm-rescan-btn"' +
+    (revalidating ? ' aria-busy="true" aria-disabled="true"' : (state.busyKey ? ' disabled' : '')) + '>' +
+    (revalidating ? buttonRingHtml() + ' Checking…' : healthScanLabel(hasReport)) + '</button>';
+}
+
+// The open pairs, the walk's waiting pages and the spelling batch: what the
+// model needs from the semantic scan, read through LAYER 2 only.
+function healthChoiceInputs(readonly) {
+  const scan = activeSemanticScan();
+  return {
+    pairs: scan ? scan.pairs.filter((p) => p.status === 'open') : [],
+    walkWaiting: (scan && scan.walkWaiting) || 0,
+    batch: readonly || (scan && scan.holdSpelling) ? [] : liveBatchPairs(),
+  };
+}
+
+// A control on a row while the report revalidates (Y-S1): drawn, never pressable.
+const HOLD_ATTRS = ' disabled';
+
+// Every button's state the same way: running (aria-busy, keeps focus), else
+// disabled while anything else runs or the report is being re-read.
+function stateAttrs(running, blocked) {
+  return running ? ' aria-busy="true" aria-disabled="true"' : (blocked ? ' disabled' : '');
+}
+
+// The paid button on a choice (Suggest links / Find targets): the existing chip,
+// its price ON it (a "…" skeleton while the estimate is read, Y-S2). As the view's
+// ONE primary it wears the primary face but keeps `btn-ai`, so focus never moves
+// onto it by itself (keepHealthFocus skips a paid button).
+function healthPaidButton(row, primary, crossMountBusy, runsOn, hold) {
+  let html = quickAiButton(row.action, row.aiLabel, state.busyKey || (hold ? 'hold' : null), crossMountBusy, runsOn);
+  if (state.estimates[row.action] === 'loading') html = html.replace('<span class="cur-action-cost dm-quick-cost">…</span>', '<span class="cur-action-cost dm-quick-cost yh-cost-sk" aria-label="working out the cost"><span class="yh-sk-bar" aria-hidden="true"></span></span>');
+  return primary ? html.replace('class="btn btn-ai ', 'class="btn btn-primary btn-ai yh-paid-primary ') : html;
+}
+
+function healthReviewButton(row, primary, hold, crossMountBusy) {
+  const face = primary ? 'btn-primary btn-xs' : 'btn-secondary btn-xs';
+  const blocked = hold || !!state.busyKey || (row.kind !== 'pairs' && crossMountBusy);
+  if (row.kind === 'pairs') {
+    return '<button type="button" class="btn ' + face + ' dm-review-btn" data-review="1"' + stateAttrs(false, blocked) + '>Review…</button>';
+  }
+  const running = row.key === 'spelling' ? state.busyKey === 'semanticMerge' : state.busyKey === 'group:' + row.key;
+  return '<button type="button" class="btn ' + face + ' yh-review-btn" data-health-open="' + row.key + '"' + stateAttrs(running, blocked && !running) + '>' +
+    (running ? buttonRingHtml() + ' Merging…' : 'Review…') + '</button>';
+}
+
+// Pro's Last time cell: the newest Recent change of that check on THIS computer.
+function lastTimeHtml(key) {
+  const last = lastTimeOf(key, state.changeRecords);
+  if (!last) return '—';
+  return escapeHtml(last.verb) + ' <span data-age-at="' + escapeHtml(last.at) + '" data-age-text>' + escapeHtml(relTime(last.at)) + '</span>';
+}
+
+// The checks Pro lists as "Clear" when nothing is open (y7), by lane.
+const PRO_CLEAR_FREE = [
+  ['missingBacklinks', 'Pages missing a link back'], ['folderPrefixLinks', 'Links written with a folder name'],
+  ['summaryLinkSections', 'Summaries with untidy link lists'], ['brokenLinks', 'Broken links with a known target'],
+  ['indexDrift', 'The page list is out of date'],
+];
+const PRO_CLEAR_CHOICE = [
+  ['duplicates', 'Two pages may be the same'], ['crossFolderDupes', 'Same name in two folders'],
+  ['hyphenVariants', 'Nearly the same name'], ['orphans', 'Pages nothing links to'], ['brokenLinksOpen', 'Links to pages that don’t exist'],
+];
+
+function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalidating, ageSpan, lookedAt, revealCls, rescan) {
+  const pro = isPro();
+  const hold = !!revalidating;
+  const inputs = healthChoiceInputs(readonly);
+  const tally = healthTally(report, inputs);
+  const free = freeRows(report);
+  const choices = choiceRows(report, inputs);
+  const scope = freeRepairScope(report);
+  const primary = healthPrimary({ readonly, choiceRows: choices, repairPages: scope.types.length ? scope.pages : 0 });
+  const runsOn = state.aiRunsOn || (state.aiAvailable ? null : { job: 'wiki-health', needsKey: true });
+
+  // ── The ring card (B-4) ──
+  const checked = revalidating ? 'checking…' : (lookedAt ? 'checked ' + ageSpan : '');
+  const html = [ringCard({
+    tally, legend: ringLegend(tally), revalidating,
+    checkedHtml: HEALTH_INFO.btn + checked,
+    // Pro adds what the app knows about the run: how many checks. The time a scan
+    // took is not in the report, so it is not claimed (y7 shows "· 0.7 s").
+    proLine: pro ? HEALTH_CHECKS.length + ' checks' : '',
+    rescanHtml: rescan,
+  }) + HEALTH_INFO.panel];
+
+  html.push(renderAnchorHere('quick', crossMountBusy));
+  if (crossMountBusy && !state.busyKey) html.push(renderStatus({ state: 'attention', title: 'An earlier fix on this domain is still running. Wait for it to finish before starting another.' }));
+  if (readonly) html.push(renderMirrorNote());
+
+  const proCells = (row) => (pro ? { affects: affectsText(row), lastHtml: lastTimeHtml(row.key) } : null);
+  const clearRow = (key, title) => healthRow({ key: 'clear-' + key, icon: 'page', title, clear: true, pro: { affects: '', lastHtml: lastTimeHtml(key) } });
+  const nothing = free.length === 0 && choices.length === 0;
+  // Simple: each lane is its own card. Pro (y7): ONE table, every lane a sub-head.
+  const lanes = [];
+
+  // ── Free repairs (B-5a) ──
+  if (!nothing || pro || state.healthTrace) {
+    const rows = free.map((r) => healthRow({
+      key: r.key, icon: r.icon, title: r.title, reason: r.reason, pro: proCells(r),
+      buttonHtml: r.preview && !readonly ? actionChip({
+        action: 'indexPlan', alias: 'dm',
+        attrs: stateAttrs(state.busyKey === 'indexRebuildPlan', hold || !!state.busyKey || crossMountBusy),
+        leadHtml: state.busyKey === 'indexRebuildPlan' ? buttonRingHtml() : '',
+        label: state.busyKey === 'indexRebuildPlan' ? 'Working it out…' : 'Preview the rebuild',
+      }) : '',
+      open: { key: r.key, label: 'Show what ' + r.title.toLowerCase() + ' lists' },
+      afterHtml: renderAnchorHere('group:' + r.key, crossMountBusy),
+    }));
+    if (pro) for (const [k, t] of PRO_CLEAR_FREE) if (!free.some((r) => r.key === k)) rows.push(clearRow(k, t));
+    const here = renderAnchorHere('lane:free', crossMountBusy);
+    const end = renderAnchorHere('lane-end:free', crossMountBusy);
+    const trace = renderLaneTrace('free');
+    if (rows.length || here || end || trace) {
+      const running = state.busyKey === 'laneFree';
+      const run = state.laneRun;
+      const repair = readonly || !scope.types.length ? ''
+        : '<button type="button" class="btn ' + (primary === 'repair' ? 'btn-primary' : 'btn-secondary') + ' btn-xs dm-lane-btn" id="dm-repair-all-btn"' +
+            stateAttrs(running, hold || !!state.busyKey || crossMountBusy) + '>' +
+            (running ? buttonRingHtml() + (run ? ' Repairing ' + n0(run.i) + ' of ' + n0(run.n) + '…' : ' Repairing…')
+              : 'Repair ' + n0(scope.pages) + (scope.pages === 1 ? ' page' : ' pages') + ' · free') + '</button>';
+      lanes.push(lane({ kind: 'free', pro, count: free.length, note: readonly || (!free.length && pro) ? '' : 'no AI · nothing deleted',
+        actionHtml: (trace ? '<span class="yh-trace">' + trace + '</span>' : '') + repair,
+        hereHtml: here, rowsHtml: rows.join(''), endHtml: end }));
+    }
+  }
+
+  // ── Your choices ◆K (B-5b): the approved needs surface, amber ──
+  {
+    const rows = choices.map((r, i) => {
+      const isPrimary = primary === 'choice:' + r.key && i === 0;
+      let button = '';
+      if (!readonly) {
+        button = r.button === 'ai' ? healthPaidButton(r, isPrimary, crossMountBusy, runsOn, hold)
+          : healthReviewButton(r, isPrimary, hold, crossMountBusy);
+      }
+      return healthRow({
+        key: r.key, icon: r.icon, title: r.title, reason: r.reason, deletes: r.deletes, need: true, pro: proCells(r),
+        buttonHtml: button,
+        open: r.kind === 'pairs' ? null : { key: r.key, label: 'Show the ' + n0(r.units) + ' on this list' },
+        afterHtml: renderAnchorHere('group:' + r.key, crossMountBusy),
+      });
+    });
+    if (pro) for (const [k, t] of PRO_CLEAR_CHOICE) if (!choices.some((r) => r.key === k)) rows.push(clearRow(k, t));
+    const end = renderAnchorHere('lane-end:decision', crossMountBusy);
+    const trace = renderLaneTrace('decision');
+    const aside = trace ? '<span class="yh-trace">' + trace + '</span>' : '';
+    if (choices.length || pro) {
+      lanes.push(lane({ kind: 'choices', pro, count: choices.length, rowsHtml: rows.join(''), endHtml: end, asideHtml: aside }));
+    } else if (end || trace) {
+      lanes.push('<div class="yh-lane-end-only" data-row-key="lane:decision">' + (trace ? '<p class="yh-trace">' + trace + '</p>' : '') + end + '</div>');
+    }
+  }
+
+  // ── Not checked yet (B-5c): an offer, not a need ──
+  const compare = renderCompareRowV2(runsOn, state.busyKey, crossMountBusy, hold, readonly);
+  if (pro) {
+    lanes.push(lane({ kind: 'unchecked', pro, count: 1, rowsHtml: compare }));
+    html.push(proTable(lanes.join('')));
+  } else if (nothing && !state.healthTrace) {
+    html.push(lanes.join('') + nothingCard({ checks: HEALTH_CHECKS.length, rowsHtml: compare }));
+  } else {
+    html.push(lanes.join('') + lane({ kind: 'unchecked', count: 1, rowsHtml: compare }));
+  }
+  if (!readonly) {
+    // The model, and the no-key door, under every AI action (never Pro-only).
+    const runLine = renderRunsOn(runsOn, { id: 'dm-quick-runs-on', figuresNote: 'each AI action shows its cost' });
+    const spent = state.aiSpent && domain && state.aiSpent.slug === domain.slug
+      ? renderSpent(state.aiSpent.spent, { id: 'dm-quick-spent', lastRun: true }) : '';
+    if (runLine || spent) html.push('<div class="dm-lane-run yh-run">' + runLine + spent + '</div>');
+  }
+
+  // ── The two quiet rows (B-7) ──
+  const left = Number.isInteger(report.dismissedRecords) ? report.dismissedRecords : (report.counts.dismissed || 0);
+  html.push(quietRows({
+    changes: readonly ? null : recentChangeCount(), left,
+    after: { changes: renderAnchorHere('quiet:changes', crossMountBusy), left: renderAnchorHere('quiet:left', crossMountBusy) },
+  }));
+  if (!readonly) html.push('<p class="yh-undo-note">' + escapeHtml(GIT_UNDO_NOTE) + '</p>');
+  return '<div class="yh' + (pro ? ' yh-pro' : '') + (revealCls || '') + '" data-yh-mode="' + (pro ? 'pro' : 'simple') + '">' + html.join('') + '</div>';
+}
+
+// THE NOT-CHECKED ROW: Possible duplicates, an AI-paid offer (B-5c, F1). The same
+// reading, quote, job and gate as the Compare row before it; drawn in the one row
+// shape. "○ Not checked" until a comparison ran; "✓ Checked" once every pair was.
+function renderCompareRowV2(runsOn, busy, crossMountBusy, hold, readonly) {
+  const s = activeSemanticScan();
+  const q = activeSemanticQuote();
+  const est = q && q.est && !q.est.error ? q.est : null;
+  const c = (s && s.coverage) || (est ? semanticCoverageFrom(est) : null);
+  const estimating = state.busyKey === 'semanticDupesEstimate';
+  const running = state.busyKey === 'semanticDupesScan';
+  const quoting = !!state.semanticQuoteLoading && !est;
+  const counting = !!(s && s.counting && !c);
+  const p = state.aiProgress && state.aiProgress.key === 'semanticDupesScan' ? state.aiProgress : null;
+  let reading = compareAll.reading(state.activeSlug);
+  if (reading) { /* the job says where it is */ }
+  else if (running) reading = p ? 'Comparing ' + n0(p.processed) + ' of ' + n0(p.total) + '…' : 'Comparing…';
+  else if (estimating || quoting || counting) {
+    const cp = state.countProgress && state.countProgress.slug === state.activeSlug ? state.countProgress.percent : 0;
+    reading = cp > 0 ? 'Working out the cost… ' + cp + '%' : 'Working out the cost…';
+  }
+  else if (!c) reading = 'names differ · not compared yet';
+  else if (c.total === 0) reading = 'No two page names look alike';
+  else if (c.left === 0) reading = c.total === 1 ? 'The 1 pair was compared · none left' : 'All ' + n0(c.total) + ' pairs compared · none left';
+  else if (c.checked === 0) reading = n0(c.total) + (c.total === 1 ? ' pair' : ' pairs') + ' with names that differ · not compared yet';
+  else reading = (s && s.counting ? 'About ' : '') + n0(c.checked) + ' of ' + n0(c.total) + (c.total === 1 ? ' pair compared' : ' pairs compared');
+  const done = !!(c && (c.total === 0 || c.left === 0));
+  const mark = done ? marker('ready', { word: 'Checked' }) : marker('off', { word: 'Not checked' });
+  let actions = '';
+  if (!readonly) {
+    const noKeyAttrs = aiActionDisabledAttrs(runsOn, 'dm-quick-runs-on');
+    const fits = est && c && (q.forNext === c.next || est.candidatePairs === c.next);
+    const scaled = est && c && !fits && est.candidatePairs > 0 && typeof est.estimatedUsd === 'number'
+      ? Object.assign({}, est, { estimatedUsd: est.estimatedUsd * (c.next / est.candidatePairs) }) : est;
+    const cost = est && c ? (costReadout(scaled, { compact: true }) || '') : '';
+    const quoteFailed = !!(q && q.est && q.est.error);
+    const label = c && c.next > 0 && !estimating && !quoting ? 'Compare ' + n0(c.next) + (c.next === 1 ? ' pair' : ' pairs') : 'Compare…';
+    const button = done ? '' : actionChip({
+      tier: 'ai', action: 'semanticDupes', alias: 'dm',
+      attrs: estimating ? ' aria-busy="true" aria-disabled="true"' : (noKeyAttrs || ((busy || crossMountBusy || hold || quoting || counting || (!cost && !quoteFailed)) ? ' disabled' : '')),
+      leadHtml: estimating ? buttonRingHtml() : icon('sparkles', 12),
+      label,
+      // The price skeleton while the quote is read (Y-S2): the button never claims a figure it has not got.
+      cost: estimating ? '' : (cost || (quoting || counting ? '…' : '')),
+    });
+    actions = compareAll.actions(state.activeSlug, button, c, { noKeyAttrs, disabled: !!(busy || crossMountBusy || hold) });
+  }
+  const failed = s && s.failedPairs > 0 && !s.failedAll
+    ? '<div class="dm-lane-note" data-row-key="compare-failed">' + n0(s.failedPairs) + (s.failedPairs === 1 ? ' pair' : ' pairs') + ' could not be compared because the AI call failed. They will be tried again next time.</div>'
+    : '';
+  const arrivals = state.compareArrivals && state.compareArrivals.slug === state.activeSlug ? state.compareArrivals.count : 0;
+  const total = c ? c.total : null;
+  return healthRow({
+    key: 'compare', icon: 'merge', title: 'Possible duplicates', reason: reading,
+    markerHtml: mark, buttonHtml: actions,
+    pro: isPro() ? { affects: total === null ? '—' : n0(c.checked) + ' of ' + n0(total) + (total === 1 ? ' pair compared' : ' pairs compared'), lastHtml: lastTimeHtml('duplicates') } : null,
+    open: c && c.checked > 0 && !readonly ? { key: 'compare', label: 'Show the comparisons' } : null,
+    afterHtml: renderAnchorHere('group:compare', crossMountBusy) + failed + compareAll.line(state.activeSlug, arrivals),
+  }).replace('<span class="yh-reason">', '<span class="yh-reason dm-compare-reading" data-compare-reading>');
+}
+
+// ── THE HEALTH DRAWER (B-7, B-8; P7-13, one drawer pattern) ────────────────
+// A row's › (and Review… on a merge choice, Recent changes, Left as is) opens the
+// shell's reader as a kit drawer: kicker "Your brain · Health" → title + ⓘ →
+// marker + one line → the list, each item with its own outcome-named action →
+// footer. The drawer is a VIEW of this file's state: it is composed by
+// healthDrawerContent on every paint while it is open (refreshHealthDrawer), and
+// its buttons are answered by the SAME onHealthClick as the page's, so every
+// action, question, outcome and safety check is the page's own, unchanged.
+//
+// What asks first (a merge that deletes, a free repair of one type, the page-list
+// preview, forgetting the comparisons) closes the drawer and asks ON ITS ROW on the
+// page, exactly where the press rule has always put a question: the drawer never
+// holds a deleting yes of its own.
+//
+// The duplicate-PAIR review stays the review desk on the page (Review… opens it
+// in place of the list, both pages side by side) — its 500 ms seen-gate watches
+// the panes with an IntersectionObserver and its focus and fit code read the
+// page; hosting it in the reader was not proven safe for that gate, so the desk
+// keeps its home (a recorded departure from y5).
+const HEALTH_DRAWER_TITLES = {
+  missingBacklinks: 'Pages missing a link back', folderPrefixLinks: 'Links written with a folder name',
+  summaryLinkSections: 'Summaries with untidy link lists', brokenLinks: 'Broken links with a known target',
+  indexDrift: 'The page list is out of date', spelling: 'Spelling variants',
+  crossFolderDupes: 'Same name in two folders', hyphenVariants: 'Nearly the same name',
+  orphans: 'Pages nothing links to', brokenLinksOpen: 'Links to pages that don’t exist',
+  compare: 'Possible duplicates', changes: 'Recent changes', left: 'Left as is',
+};
+const HEALTH_DRAWER_INFO = infoTip({ id: 'yh-drawer-info', key: 'domains.health' });
+
+// The issue rows a drawer lists, as the page drew them (Leave as is, Undo).
+function drawerIssueRows(key, type, issues, readonly) {
+  const visible = (state.groupVisible && state.groupVisible[key]) || ISSUE_PAGE;
+  const left = state.leftRows || {};
+  const merged = issues.slice();
+  for (const k of Object.keys(left)) {
+    const l = left[k];
+    if (l.group !== key || l.slug !== state.activeSlug) continue;
+    if (issues.some((i) => JSON.stringify(i) === JSON.stringify(l.issue))) continue;
+    merged.splice(Math.min(l.index, merged.length), 0, l.issue);
+  }
+  return '<div class="yh-drawer-list cur-fold-body">' + merged.slice(0, visible).map((issue) => {
+    const rowKey = 'issue:' + type + ':' + JSON.stringify(issue);
+    return renderIssueRow(type, issue, readonly, {
+      saving: !!(state.rowBusy && state.rowBusy.has(rowKey)),
+      left: !!left[rowKey] && !issues.some((i) => JSON.stringify(i) === JSON.stringify(issue)),
+      arming: !!(left[rowKey] && left[rowKey].arming) || !!(state.rowArming && state.rowArming[rowKey]),
+      afterHtml: state.rowLines && state.rowLines[rowKey] ? renderOutcomeLine(state.rowLines[rowKey]) : '',
+    });
+  }).join('') + renderShowMore(key, merged.length - visible) + '</div>';
+}
+
+function healthDrawerContent(key) {
+  const report = state.health;
+  const domain = state.domains.find((d) => d.slug === state.activeSlug);
+  if (!report || !domain || state.healthSlug !== domain.slug) return null;
+  const readonly = state.readonlySet.has(domain.slug);
+  const crossMountBusy = inFlightWriteSlugs.has(domain.slug);
+  const blocked = !!state.busyKey || crossMountBusy || !!state.healthLoading;
+  const title = HEALTH_DRAWER_TITLES[key];
+  if (!title) return null;
+  const base = { kicker: 'Health', brain: 'you', title, infoHtml: HEALTH_DRAWER_INFO, slug: 'health/' + key, returnFocusTo: 'yh-open-' + key };
+  const name = domain.name || domain.slug;
+  const act = (kind, label, attrs, o) => Object.assign({ kind, label, attrs: Object.assign({ 'data-health-act': '1' }, attrs || {}) }, o || {});
+  const lock = blocked ? { 'aria-disabled': 'true' } : {};
+
+  if (key === 'changes') {
+    const list = Array.isArray(state.changeRecords) ? state.changeRecords : null;
+    const body = list === null ? '<p class="yh-drawer-wait" aria-busy="true">Reading the changes…</p>'
+      : !list.length ? drawerNote('Nothing was changed here in the last 30 days.')
+      : '<div class="yh-drawer-list cur-fold-body">' + list.map((c) => {
+        const rowKey = 'change:' + c.id;
+        const busy = !!(state.rowBusy && state.rowBusy.has(rowKey));
+        const action = c.status === 'ready'
+          ? '<button class="btn btn-secondary dm-change-undo-btn" data-change-id="' + escapeHtml(c.id) + '"' +
+              (busy ? ' aria-busy="true" aria-disabled="true"' : ((state.busyKey || crossMountBusy) ? ' disabled' : '')) + '>' + (busy ? 'Checking…' : 'Undo') + '</button>'
+          : c.status === 'undone' ? '<span class="dm-change-done">' + icon('check', 13) + '<span>Undone</span></span>' : '';
+        return renderFoldItem({ alias: 'dm', rowKey, main: c.title, metaHtml: changeMeta(c), actionHtml: action, afterHtml: renderAnchorStack(rowKey, crossMountBusy) });
+      }).join('') + '</div>';
+    return drawerContent(Object.assign(base, {
+      line: (list ? n0(list.length) + (list.length === 1 ? ' change' : ' changes') : 'Changes') + ' · ' + name,
+      body: drawerSection({ label: 'Undo for 30 days, on this computer', body }) +
+        drawerNote('Undo puts back every page of a change exactly as it was, or none: it refuses if any of them has changed since, and never reaches other computers.'),
+    }));
+  }
+  if (key === 'left') {
+    const list = Array.isArray(state.dismissedRecords) ? state.dismissedRecords : null;
+    const body = list === null ? '<p class="yh-drawer-wait" aria-busy="true">Reading the list…</p>'
+      : !list.length ? drawerNote('Nothing is left as is.')
+      : '<div class="yh-drawer-list cur-fold-body">' + list.map((r) => {
+        const rowKey = 'restore:' + JSON.stringify(r);
+        const saving = !!(state.rowBusy && state.rowBusy.has(rowKey));
+        return renderFoldItem({
+          alias: 'dm', main: describeDismissed(r), meta: r.type === 'semanticDupe' ? 'kept both' : undefined, rowKey,
+          actionHtml: '<button class="btn btn-secondary dm-restore-btn" data-restore-key=\'' + escapeHtml(JSON.stringify(r)) + '\'' +
+            (saving ? ' aria-busy="true" aria-disabled="true"' : '') + '>' + (saving ? 'Saving…' : 'Bring back') + '</button>',
+          afterHtml: state.rowLines && state.rowLines[rowKey] ? renderOutcomeLine(state.rowLines[rowKey]) : '',
+        });
+      }).join('') + '</div>';
+    return drawerContent(Object.assign(base, {
+      line: (list ? n0(list.length) : n0(report.dismissedRecords || 0)) + ' left as is · ' + name,
+      body: drawerSection({ label: 'What you chose to leave', body }) +
+        drawerNote('Bring back puts an item on its list again at the next check. What you leave as is stays left on every computer that syncs.'),
+    }));
+  }
+  if (key === 'compare') {
+    const s = activeSemanticScan();
+    const c = s && s.coverage;
+    return drawerContent(Object.assign(base, {
+      line: (c ? n0(c.checked) + ' of ' + n0(c.total) + ' pairs compared' : 'Not compared yet') + ' · ' + name,
+      body: drawerSection({ label: 'What was compared', body: drawerNote('The AI read pairs of pages whose names differ. Its answers are kept, so a pair is never paid for twice.') }),
+      footer: readonly ? undefined : { start: [act('destructive', 'Forget all comparisons', Object.assign({ 'data-health-do': 'forget' }, lock), { asks: true })] },
+    }));
+  }
+  if (key === 'spelling') {
+    const batch = readonly ? [] : liveBatchPairs();
+    return drawerContent(Object.assign(base, {
+      marker: { kind: 'needs-you' }, line: 'Merging deletes ' + n0(batch.length) + (batch.length === 1 ? ' page' : ' pages') + ' · ' + name,
+      body: drawerSection({ label: 'The pages that go, and where', body: '<div class="yh-drawer-list cur-fold-body">' + batch.slice(0, 200).map((p) => renderFoldItem({ alias: 'dm', rowKey: 'spelling:' + semanticPairKey(p), main: p.removeSlug + ' → ' + p.keepSlug })).join('') + '</div>' }) +
+        drawerSection({ label: 'What the merge does', body: drawerChecks([
+          { kind: 'ready', label: 'Each page’s lines move into the page that stays, under “Merged from ‹page›”' },
+          { kind: 'ready', label: 'Links to a page that goes are pointed at the page that stays' },
+          { kind: 'ready', label: 'No line is lost — checked before anything is deleted' },
+        ]) }) + drawerNote('You can undo it in Recent changes for 30 days, on this computer.'),
+      footer: readonly || !batch.length ? undefined : { start: [act('destructive', 'Merge ' + n0(batch.length) + ' · deletes ' + n0(batch.length) + (batch.length === 1 ? ' page' : ' pages'), Object.assign({ 'data-health-do': 'merge-spelling' }, lock), { asks: true })] },
+    }));
+  }
+  const typeOf = { brokenLinksOpen: 'brokenLinks' };
+  const type = typeOf[key] || key;
+  if (key === 'indexDrift') {
+    const d = Array.isArray(report.indexDrift) ? report.indexDrift[0] : null;
+    if (!d) return null;
+    const sample = Array.isArray(d.sampleMissing) ? d.sampleMissing : [];
+    const more = Math.max(0, (Number(d.missing) || 0) - sample.length);
+    return drawerContent(Object.assign(base, {
+      line: n0(d.missing || 0) + ' pages missing from the page list · ' + name,
+      body: drawerSection({ label: 'Pages missing from it', body: sample.length
+        ? '<div class="yh-drawer-list cur-fold-body">' + sample.map((p) => renderFoldItem({ alias: 'dm', main: p })).join('') + '</div>' +
+          (more ? drawerNote('And ' + n0(more) + ' more: the scan names the first ' + n0(sample.length) + '.') : '')
+        : drawerNote('No page is missing; ' + n0(d.stale || 0) + ' rows point to pages that are gone.') }) +
+        drawerNote('Rebuilt on its own, with no AI and no cost, after you see a preview of every change.'),
+      footer: readonly ? undefined : { end: [act('secondary', 'Preview the rebuild', Object.assign({ 'data-health-do': 'index-plan' }, lock))] },
+    }));
+  }
+  const all = Array.isArray(report[type]) ? report[type] : [];
+  const issues = type === 'brokenLinks' ? all.filter((i) => (key === 'brokenLinks' ? !!i.suggestedTarget : !i.suggestedTarget)) : all;
+  const free = FREE_REPAIR_TYPES_SET.has(key);
+  const deleting = DESTRUCTIVE_FIX_TYPES.has(type);
+  const pageCount = new Set(issues.flatMap((i) => pagesOf(type, i))).size;
+  let line = n0(issues.length) + ' on the list · ' + name;
+  let mk;
+  let footer;
+  if (free) {
+    line = 'No AI · nothing deleted · ' + name;
+    footer = readonly || !issues.length ? undefined : { end: [act('secondary', 'Repair ' + n0(pageCount) + (pageCount === 1 ? ' page' : ' pages') + ' · free', Object.assign({ 'data-health-do': 'repair-type', 'data-type': type }, lock))] };
+  } else if (deleting) {
+    const goes = deletedPageCount(type, issues);
+    // The destructive button NAMES what it deletes (B-8): the page itself when it is
+    // one, else how many.
+    const one = goes === 1 ? healthPageThatGoes(type, issues[0]) : '';
+    mk = { kind: 'needs-you' };
+    line = 'Merging deletes ' + n0(goes) + (goes === 1 ? ' page' : ' pages') + ' · ' + name;
+    footer = readonly || !issues.length ? undefined : { start: [act('destructive', 'Merge · deletes ' + (one || n0(goes) + (goes === 1 ? ' page' : ' pages')), Object.assign({ 'data-health-do': 'merge-type', 'data-type': type }, lock), { asks: true })] };
+  } else {
+    mk = { kind: 'needs-you' };
+  }
+  const checks = deleting ? drawerSection({ label: 'What the merge does', body: drawerChecks([
+    { kind: 'ready', label: 'The page that goes moves into the page that stays, under “Merged from ‹page›”' },
+    { kind: 'ready', label: 'Links to the page that goes are pointed at the page that stays' },
+    { kind: 'ready', label: 'No line is lost — checked before anything is deleted' },
+  ]) }) + drawerNote('You can undo it in Recent changes for 30 days, on this computer.') : '';
+  return drawerContent(Object.assign(base, {
+    marker: mk, line,
+    body: drawerSection({ label: issues.length === 1 ? 'The 1 on this list' : 'The ' + n0(issues.length) + ' on this list', body: issues.length ? drawerIssueRows(key, type, issues, readonly) : drawerNote('Nothing is left on this list.') }) + checks +
+      (key === 'orphans' || key === 'brokenLinksOpen' ? drawerNote('Leave as is takes one off the list on every computer that syncs; Left as is brings it back.') : ''),
+    footer,
+  }));
+}
+const FREE_REPAIR_TYPES_SET = new Set(['missingBacklinks', 'folderPrefixLinks', 'summaryLinkSections', 'brokenLinks']);
+
+// The page a one-page merge deletes, by name: a same-name pair's `remove`; a
+// nearly-same-name group of two, the page that is not the suggested name.
+function healthPageThatGoes(type, issue) {
+  if (!issue) return '';
+  if (type === 'crossFolderDupes') return String(issue.remove || '').replace(/\.md$/, '');
+  if (type === 'hyphenVariants' && Array.isArray(issue.files)) {
+    const gone = issue.files.filter((f) => f !== issue.suggestedSlug);
+    return gone.length === 1 ? String(gone[0]) : '';
+  }
+  return '';
+}
+
+let healthDrawer = null; // { key, epoch }
+
+function openHealthDrawer(key) {
+  const content = healthDrawerContent(key);
+  if (!content) return;
+  if (key === 'changes') { state.expandedGroups.add('changes'); if (state.changeRecords === null) loadChangeRecords(state.activeSlug).catch(reportAsyncActionFailure); }
+  if (key === 'left') { state.expandedGroups.add('dismissed'); if (state.dismissedRecords === null) loadDismissedRecords(state.activeSlug).catch(reportAsyncActionFailure); }
+  const epoch = openReader(content, myMountToken);
+  healthDrawer = { key, epoch, lastBody: content.bodyHtml, lastFoot: content.drawer.footHtml, slug: state.activeSlug };
+  bindHealthDrawer();
+}
+
+function closeHealthDrawerState() {
+  if (!healthDrawer) return;
+  if (healthDrawer.key === 'changes') state.expandedGroups.delete('changes');
+  if (healthDrawer.key === 'left') state.expandedGroups.delete('dismissed');
+  healthDrawer = null;
+}
+
+// Every paint while it is open: the drawer says what the page now knows. Closed by
+// the user (Esc, ✕, scrim) or by another reader, it lets go of its lists.
+function refreshHealthDrawer() {
+  if (!healthDrawer) return;
+  if (!isCurrentReader(healthDrawer.epoch) || healthDrawer.slug !== state.activeSlug) { closeHealthDrawerState(); return; }
+  const next = healthDrawerContent(healthDrawer.key);
+  if (!next) { shell.closeReader(); closeHealthDrawerState(); return; }
+  if (next.bodyHtml === healthDrawer.lastBody && next.drawer.footHtml === healthDrawer.lastFoot) return;
+  const root = document.getElementById('reader-root');
+  const live = root && root.querySelector('.kit-drawer');
+  if (!live) return;
+  // Patched in place, never replaced: focus and the scroll position stay (P7-12).
+  const tmp = document.createElement('div');
+  tmp.innerHTML = drawerMarkup(next);
+  const fresh = tmp.firstElementChild;
+  if (!fresh || !patchInPlace(live, fresh, { keyOf: healthMorphKey })) {
+    const body = root.querySelector('.reader-body');
+    const top = body ? body.scrollTop : 0;
+    healthDrawer.epoch = openReader(next, myMountToken);
+    const body2 = root.querySelector('.reader-body');
+    if (body2) body2.scrollTop = top;
+  }
+  healthDrawer.lastBody = next.bodyHtml;
+  healthDrawer.lastFoot = next.drawer.footHtml;
+}
+
+// ONE listener on the reader's root, for the life of the module: the drawer's
+// nodes are patched, and a duplicate listener would be a duplicate request.
+function bindHealthDrawer() {
+  const root = typeof document !== 'undefined' && document.getElementById ? document.getElementById('reader-root') : null;
+  if (!root || root.__dmHealthDrawer) return;
+  root.__dmHealthDrawer = true;
+  root.addEventListener('click', onHealthDrawerClick);
+}
+
+function onHealthDrawerClick(e) {
+  if (!healthDrawer || !isCurrentReader(healthDrawer.epoch) || !isCurrentMount(myMountToken)) return;
+  const target = e.target;
+  if (!target || typeof target.closest !== 'function') return;
+  const drawer = target.closest('.kit-drawer');
+  const btn = target.closest('button');
+  if (!drawer || !btn || btn.hasAttribute('data-drawer-close')) return;
+  const domain = state.domains.find((d) => d.slug === state.activeSlug);
+  if (!domain) return;
+  const key = healthDrawer.key;
+  const doIt = btn.getAttribute('data-health-do');
+  if (doIt) {
+    if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') return;
+    // What asks first asks on its row, on the page: the drawer closes, the
+    // question opens under the row, and focus goes there (the press rule).
+    const anchorKey = doIt === 'forget' ? 'compare' : (key === 'brokenLinks' && doIt === 'repair-type' ? 'brokenLinks' : key);
+    state.pressAnchor = 'group:' + anchorKey;
+    state.pressOpener = '#yh-open-' + anchorKey;
+    shell.closeReader();
+    closeHealthDrawerState();
+    const slug = domain.slug;
+    if (doIt === 'repair-type' || doIt === 'merge-type') dispatchHealthAction(() => confirmFixAllOfType(slug, btn.getAttribute('data-type')));
+    else if (doIt === 'index-plan') dispatchHealthAction(() => runIndexRebuildPlan(slug));
+    else if (doIt === 'merge-spelling') dispatchHealthAction(() => mergeSemanticDuplicates(slug));
+    else if (doIt === 'forget') dispatchHealthAction(() => confirmSemanticReset(slug));
+    const row = document.querySelector('.dm-health [data-group-key="' + anchorKey + '"]');
+    const focusTo = row && (row.querySelector('#yh-open-' + anchorKey) || row.querySelector('button'));
+    if (focusTo) focusTo.focus({ preventScroll: true });
+    return;
+  }
+  // Everything else is a page control drawn in the drawer (Leave as is, Undo,
+  // Bring back, the question's yes/no, Show more): the page's own handler.
+  drawer.__dmHealthDomain = domain;
+  onHealthClick({ currentTarget: drawer, target, preventDefault() { e.preventDefault(); }, stopPropagation() { e.stopPropagation(); } });
 }
 
 // ── COMPARE ALL REMAINING ──────────────────────────────────────────────────
@@ -8629,6 +9325,11 @@ function onHealthClick(e) {
   if (typeof btn.closest === 'function' && btn.closest('summary')) e.preventDefault();
 
   if (compareAll.onClick(btn)) return;
+  // A row's ›, Review… on a merge choice, Recent changes, Left as is: the drawer.
+  if (btn.hasAttribute('data-health-open')) {
+    openHealthDrawer(btn.getAttribute('data-health-open'));
+    return;
+  }
   if (btn.classList.contains('dm-review-btn')) {
     releaseArrivals(domain.slug);
     reviewDesk.open();
