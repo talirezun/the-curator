@@ -184,6 +184,13 @@ try {
       'nor the paragraphs and headings after it');
     ok(e1.blockStart !== null && EDITED_MD.slice(e1.blockStart).startsWith('## Working state') && e1.blockEnd <= EDITED_MD.indexOf('## Model tiers'),
       'the block\'s frame runs from its heading to the next heading', [e1.blockStart, e1.blockEnd]);
+    // Prose AFTER the paragraph that repeats its last words must stay "after
+    // the block", never pull paragraphs 2–4 in as additions (the alignment
+    // ends at the EARLIEST place the whole paragraph is matched).
+    const echo = EDITED_MD.replace('## Model tiers', 'Remember to record the `seen` map as `foundations_read`.\n\n## Model tiers');
+    const ee = analyse(echo, { domainNeeded: true });
+    ok(ee.blockState === 'edited' && ee.blockDiff.added.length === 1 && ee.blockDiff.addedWords === 18,
+      'a later sentence repeating the paragraph\'s last words is not read as the paragraph (only the domain run is added)', ee.blockDiff);
     const e2 = analyse(EDITED_MD, { domainNeeded: false });
     ok(e2.blockState === 'edited', 'the same file for a one-domain name: still current, with your edits (a domain named anyway is an addition)');
     const inside = plain.replace('Save after every material', 'Our team note: keep handoffs short. Save after every material');
