@@ -573,7 +573,9 @@ section('§6 THE KIT GUARD — the page\'s own classes are layout only');
     .filter((c) => /^[a-z][a-z0-9-]*$/.test(c));
   // `kit-mk-word` once: the reserved Checking… place re-dresses the kit
   // marker's own word span as a CSS-drawn placeholder (G4, fix round p7).
-  const allowed = (c) => /^prj-/.test(c) || /^btn(-|$)/.test(c) || c === 'visually-hidden' || c === 'is-done' || c === 'is-current' || c === 'is-one' || c === 'kit-mk-word';
+  const allowed = (c) => /^prj-/.test(c) || /^btn(-|$)/.test(c) || c === 'visually-hidden' || c === 'is-done' || c === 'is-current' || c === 'is-one' || c === 'kit-mk-word'
+    // `kit-mk-spin` is the class the hidden place REMOVES (audit M3, fix round B), never one it draws.
+    || c === 'kit-mk-spin';
   const stray = [...new Set(literalClasses.filter((c) => !allowed(c)))];
   ok(stray.length === 0, 'page.js writes no class outside its layout set and the buttons (kit parts — the drawer\'s sections and facts included — come from the kit\'s calls)', stray.join(', '));
   ok(!/\bmem-[a-z]/.test(page.replace(/'mem-ws-active'|mem-setup-tool-/g, '')), 'page.js draws no mem-* class (the old page\'s)');
