@@ -294,6 +294,7 @@
 .prj-needs-line { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-4); font: var(--weight-semibold) var(--text-sm)/1.2 var(--font-sans); color: var(--st-need); }
 .prj-checking { display: inline-flex; margin-left: var(--space-4); }
 .prj-checking:not([data-on]) { visibility: hidden; }
+.prj-checking-ph::before { content: attr(data-word); }
 .prj-asof { margin-left: var(--space-4); font: var(--weight-regular) var(--text-sm)/1.2 var(--font-sans); color: var(--text-3); }
 /* The first visit's steps rail and its one button. */
 .prj-rail { padding: var(--space-10) var(--space-10) var(--space-8); }

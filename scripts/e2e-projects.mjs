@@ -454,11 +454,7 @@ try {
   step('Copy the instructions puts the composed block on the clipboard', /working state lives in The Curator/.test(c2) && /exhibit-site/.test(c2), c2.slice(0, 160));
   await pressAt('#prj-agents-instructions');
   await until('the instructions drawer', () => !!document.querySelector('#reader-root .kit-drawer'), null, 8000);
-  if (await exists('#reader-root #prj-dr-copy-message')) {
-    await pressAt('#reader-root #prj-dr-copy-message'); await delay(300);
-    const c3 = await clip();
-    step('Copy a message for your agent harness: replace ALL of the old part, keep the lines outside it, commit and push, with the instructions', /Replace ALL of that part/.test(c3) && /Keep every line OUTSIDE/.test(c3) && /working state lives in The Curator/.test(c3), c3.slice(0, 200));
-  }
+  // (Copy a message for your agent harness is pressed in R11, where the drawer has an old block to update.)
   await esc(); await closedReader();
 
   // ── R7d. the relay in the browser: dots inside the figure, the newest last, no curve ──
@@ -654,7 +650,7 @@ try {
       'before you stop; a save overwrites, so send the complete state each time.',
     ].join('\n') + '\n\nNever push to main without asking me first.\n');
     const put = await page.evaluate(async (p) => (await fetch('/api/setup/projects/early-computing/exhibit-site/repo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p }) })).status, repo);
-    await page.evaluate(() => location.reload());
+    await setPro(false);
     await until('exhibit-site with its folder', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await until('its check', () => !!document.querySelector('.kit-ho-pick .kit-mk') && !document.querySelector('.kit-ho-pick .kit-mk-working'), null, 30000);
     await delay(800);
@@ -668,6 +664,10 @@ try {
       return { oldWords: /old Curator words/.test(r.textContent), yours: words.some((w) => w === 'yours'), text: r.textContent.replace(/\s+/g, ' ').slice(0, 300) }; });
     step('M3 live: an old AGENTS.md block’s difference labels The Curator’s retired words “old Curator words”, never “yours”', put === 200 && diff.oldWords && !diff.yours, JSON.stringify({ put, ...diff }));
     await shot('drawer-r3-instructions-old');
+    await page.evaluate(() => document.querySelectorAll('.cur-toast').forEach((t) => { t.style.display = 'none'; }));
+    await pressAt('#reader-root #prj-dr-copy-message'); await delay(400);
+    const c3 = await clip();
+    step('Copy a message for your agent harness puts the update message on the clipboard: replace ALL of the old part, keep the lines outside it, then the current instructions', /Please update The Curator instructions in AGENTS\.md/.test(c3) && /Replace ALL of that part/.test(c3) && /Keep every line OUTSIDE/.test(c3) && /working state lives in The Curator/.test(c3), c3.slice(0, 200));
     await esc(); await closedReader();
   }
 } catch (err) {

@@ -151,7 +151,13 @@ export function renderProjectsPage(m) {
   // P7-12 / audit M2: the "Checking…" place is RESERVED whenever there is a
   // sentence, and shown only while the view says so — so it never shifts the
   // line; a reading kept from an earlier run says how old it is.
-  const mark = (m.sentence ? '<span class="prj-checking"' + (m.checking ? ' data-on="1"' : ' aria-hidden="true"') + '>' + marker('working', { word: 'Checking…' }) + '</span>' : '')
+  // G4 (e2e-navigation): the reserved place carries NO loading word in the
+  // page's text while it is off — the word is drawn by CSS from data-word,
+  // so the place keeps its width and a warm arrival's first frame says
+  // nothing is loading.
+  const checking = marker('working', { word: 'Checking…' });
+  const mark = (m.sentence ? '<span class="prj-checking"' + (m.checking ? ' data-on="1">' + checking
+    : ' aria-hidden="true">' + checking.replace('<span class="kit-mk-word">Checking…</span>', '<span class="kit-mk-word prj-checking-ph" data-word="Checking…"></span>')) + '</span>' : '')
     + (m.asOf ? '<span class="prj-asof">' + esc(m.asOf) + '</span>' : '') + needsLine(needs);
   return '<div class="prj-page" data-prj-mode="' + (pro ? 'pro' : 'simple') + '">' + tabbedPage({
     brain: 'agents',

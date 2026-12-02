@@ -178,6 +178,8 @@ section('§4 audit M2 / G4 and m6 — cached first, quiet re-check; a kept-from-
   const calm = P.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's.', checking: false, needs: 0, panelHtml: '' });
   const busy = P.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's.', checking: true, needs: 0, panelHtml: '' });
   ok(/class="prj-checking" aria-hidden="true"/.test(calm) && /class="prj-checking" data-on="1"/.test(busy), 'the marker’s place is reserved in both (no layout shift); only data-on shows it');
+  ok(!/Checking…/.test(calm.replace(/data-word="Checking…"/g, '')) && /class="kit-mk-word prj-checking-ph" data-word="Checking…"><\/span>/.test(calm) && />Checking…</.test(busy),
+    'G4: while off, the reserved place has NO loading word in the page text (CSS draws it from data-word, same width); on, the word is real text');
   const d = payload('ready');
   const kept = glue(d, READ, { setup: { domain: 'early-computing', project: 'exhibit-site', data: d, loading: true, keptAt: iso(3 * 86400e3), since: Date.now() } });
   const picks = kept.api.prjNowModel(READ).picks;
@@ -266,7 +268,8 @@ section('§7 A6 — GET …/last refuses a bad name, an unknown domain, and answ
   if (typeof cfg.__setDomainsDirOverride === 'function') cfg.__setDomainsDirOverride(domains);
   const express = (await import('express')).default;
   const router = (await import('../src/routes/setup.js')).default;
-  const app = express(); app.use('/api/setup', router);
+  const memRouter = (await import('../src/routes/memory.js')).default;
+  const app = express(); app.use(express.json()); app.use('/api/setup', router); app.use('/api/memory', memRouter);
   const srv = await new Promise((res) => { const s = app.listen(0, '127.0.0.1', () => res(s)); });
   const url = 'http://127.0.0.1:' + srv.address().port + '/api/setup/projects/';
   const get = async (p) => { const r = await fetch(url + p); let b = null; try { b = await r.json(); } catch { b = null; } return { status: r.status, body: b }; };
@@ -283,6 +286,23 @@ section('§7 A6 — GET …/last refuses a bad name, an unknown domain, and answ
   const got = await get('work/fresh/last');
   ok(got.body && got.body.ok === true && got.body.reading.tools[0].id === 'x' && !JSON.stringify(got.body).includes('MY SECRET LINE'), 'a kept reading comes back WITHOUT its evidence lines (audit m4: no file text kept)', JSON.stringify(got.body).slice(0, 200));
   ok(await R.forgetSetupReading('work', 'fresh') === true && (await get('work/fresh/last')).body.reason === 'no-reading', 'forgetting a project’s reading (its delete) removes it');
+  // The ROUTE forgets it (not only the module): a project deleted through the
+  // app takes its kept reading with it (fix round p7, audit m4).
+  const mem = 'http://127.0.0.1:' + srv.address().port + '/api/memory/work/projects';
+  const made = await fetch(mem, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: 'doomed' }) });
+  ok(made.ok, 'control: a project is created through the route', made.status);
+  await R.keepSetupReading('work', 'doomed', { ok: true, tools: [{ id: 'y' }] });
+  ok((await get('work/doomed/last')).body.ok === true, 'control: its reading is kept before the delete');
+  // The file itself (the route may 404 once the project is gone, which would prove nothing).
+  const { existsSync: ex } = await import('fs');
+  const { createHash } = await import('crypto');
+  const file = join(paths.getSetupReadingsDir(), createHash('sha256').update('work\ndoomed').digest('hex').slice(0, 32) + '.json');
+  ok(ex(file), 'control: the kept reading’s file is on disk before the delete');
+  const del = await fetch(mem + '/doomed', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'doomed' }) });
+  ok(del.ok, 'the project is deleted through the route', del.status);
+  let gone = false;
+  for (let i = 0; i < 40 && !gone; i++) { gone = !ex(file); if (!gone) await new Promise((x) => setTimeout(x, 25)); }
+  ok(gone, 'DELETE /api/memory/:domain/projects/:project forgets its kept reading (its file is gone)', file.slice(-40));
   srv.close();
   paths.__setUserDataDirOverride(null);
 }
