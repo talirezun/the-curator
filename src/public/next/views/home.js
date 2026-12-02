@@ -1,0 +1,155 @@
+// views/home.js — HOME, the rail's first place (B-18, owner-approved
+// 2026-12-02; picture h1): "what needs me, anywhere?"
+//
+// It GATHERS and DRAWS; it decides nothing. The words and the aggregation are
+// views/home/model.js's, the markup views/home/page.js's. Every read is a
+// LOCAL one the app already answers elsewhere — nothing new over the network:
+//   GET /api/domains/stats      (Your brain: pages, last addition, last Health scan)
+//   GET /api/sharedbrain/list   (Team's brain: pages waiting, last pull; 404 = off)
+//   GET /api/memory             (Agents' brain: the projects)
+//   GET /api/setup/projects/:d/:p/last  (each project's KEPT reading on this
+//                                computer — never the check itself)
+//   GET /api/sync/status        (the backup's last run; local git only)
+//   GET /api/config             (the knowledge folder, for the quiet line)
+// They run in parallel. A revisit draws the last reading at once (cache
+// first) and revalidates; every repaint after the first is a morph
+// (patchMain). The rail's "◆ N" on Home is set from the same count.
+//
+// Each press goes to the place that owns the fix: a Send opens that Shared
+// Brain's page with its priced confirm open (the confirm is the safety step,
+// never skipped); Review… opens the domain; Open opens the project.
+
+import {
+  registerView, setMain, patchMain, setSidebar, isCurrentMount, navigate,
+  requestDomain, setHomeNeedsCount, reportAsyncMountFailure,
+} from '../app.js';
+import { isPro, onProChange, setPro } from '../shared/pro.js';
+import * as HM from './home/model.js';
+import { homePageHtml } from './home/page.js';
+import { goToTeamBrain } from './shared.js';
+import { requestProject } from './memory.js';
+import { needsItems, whoResumes } from './projects/model.js';
+
+/** The last reading, kept across mounts (memory only). */
+let homeCache = null;
+let myToken = 0;
+let painted = false;
+
+/** How many projects Home reads a kept reading for (the newest saves). */
+export const HOME_PROJECT_CAP = 8;
+
+const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(Object.assign(new Error('HTTP ' + r.status), { status: r.status }))));
+
+function folderWord(p) {
+  if (typeof p !== 'string' || !p) return '';
+  return p.replace(/^\/Users\/[^/]+/, '~').replace(/^\/home\/[^/]+/, '~').replace(/^[A-Za-z]:\\Users\\[^\\]+/, '~');
+}
+
+/** Read everything Home shows, in parallel. Never throws: a part that could
+ *  not be read is named in `missing` and adds nothing. */
+export async function readHome() {
+  const missing = [];
+  const [stats, team, memory, sync, config] = await Promise.all([
+    getJson('/api/domains/stats').catch(() => { missing.push('you'); return null; }),
+    getJson('/api/sharedbrain/list').then((d) => ({ enabled: true, connections: Array.isArray(d.connections) ? d.connections : [] }))
+      .catch((e) => (e && e.status === 404 ? { enabled: false, connections: [] } : (missing.push('team'), null))),
+    getJson('/api/memory').catch(() => { missing.push('agents'); return null; }),
+    getJson('/api/sync/status').catch(() => null),
+    getJson('/api/config').catch(() => null),
+  ]);
+  const list = memory && Array.isArray(memory.projects) ? memory.projects.slice() : [];
+  list.sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || '')));
+  const shown = list.slice(0, HOME_PROJECT_CAP);
+  const projects = await Promise.all(shown.map(async (p) => {
+    let reading = null;
+    try {
+      const last = await getJson('/api/setup/projects/' + encodeURIComponent(p.domain) + '/' + encodeURIComponent(p.project) + '/last');
+      reading = last && last.ok && last.reading ? last.reading : null;
+    } catch { reading = null; }
+    let needs = null;
+    let resumes = false;
+    if (reading) {
+      try {
+        needs = needsItems(reading, { machineWord: 'computer' }).map((it) => it.reason);
+        resumes = whoResumes(reading).some((h) => h.kind === 'ready');
+      } catch { needs = null; }
+    }
+    return { domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, resumes };
+  }));
+  return {
+    domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
+    team, projects, sync, folder: folderWord(config && config.domainsPath), missing,
+  };
+}
+
+function modelOf(data) {
+  const needs = HM.homeNeeds(data);
+  return {
+    pro: isPro(), loading: false, needs,
+    cards: HM.homeCards(data), sentence: HM.homeSentence(data), flow: HM.homeFlow(data),
+    folder: data.folder, missing: data.missing,
+  };
+}
+
+function paint(token) {
+  if (!isCurrentMount(token)) return;
+  const m = homeCache ? modelOf(homeCache) : { pro: isPro(), loading: true, needs: [], cards: null };
+  const html = homePageHtml(m);
+  if (!painted) { setMain(html, token); painted = true; } else patchMain(html, token);
+  bind(token);
+  if (homeCache) setHomeNeedsCount(m.needs.length);
+}
+
+function refresh(token) {
+  return readHome().then((data) => {
+    homeCache = data;
+    setHomeNeedsCount(HM.homeNeeds(data).length);
+    paint(token);
+  });
+}
+
+function bind(token) {
+  const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
+  if (!root) return;
+  root.querySelectorAll('[data-hm-act]').forEach((el) => {
+    if (el.__hmBound) return;
+    el.__hmBound = true;
+    el.addEventListener('click', () => onAct(token, el));
+  });
+}
+
+function onAct(token, el) {
+  const act = el.getAttribute('data-hm-act');
+  switch (act) {
+    case 'send': goToTeamBrain(el.getAttribute('data-hm-target') || '', { confirm: 'push' }); return;
+    case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
+    case 'open': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || ''); navigate('memory'); return;
+    case 'place': {
+      const b = el.getAttribute('data-hm-brain');
+      navigate(b === 'you' ? 'domains' : b === 'team' ? 'shared' : 'memory');
+      return;
+    }
+    case 'ask': navigate('chat'); return;
+    case 'add': navigate('ingest'); return;
+    case 'pro-on': setPro(true); return;
+    case 'retry': refresh(token).catch((err) => reportAsyncMountFailure(token, err)); return;
+    default: return;
+  }
+}
+
+registerView('home', {
+  // Home lists the three brains itself: no sidebar.
+  noSidebar: true,
+  onEnter(token) {
+    myToken = token;
+    painted = false;
+    setSidebar('', token);
+    paint(token);
+    refresh(token).catch((err) => reportAsyncMountFailure(token, err));
+    return () => { painted = false; };
+  },
+});
+
+if (typeof onProChange === 'function') {
+  onProChange(() => { if (isCurrentMount(myToken) && painted) paint(myToken); });
+}

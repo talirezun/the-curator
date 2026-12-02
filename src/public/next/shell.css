@@ -780,6 +780,27 @@ textarea {
 .rail-btn svg { width: 19px; height: 19px; }
 .rail-btn.rail-btn-sm svg { width: 18px; height: 18px; }
 
+/* ── THE THREE BRAINS ON THE RAIL (B-19/B-26, 2026-12-02) ─────────────────
+   A two-word caption ("Your brain", "Team's brain") is two stacked words;
+   each word keeps .rail-cap's nowrap, so a too-narrow column still overflows
+   visibly instead of wrapping silently. A brain's glyph wears its accent
+   (chrome only — shared/brains.js); the active item takes the brain's tint. */
+.rail-cap-2 { display: flex; flex-direction: column; align-items: center; line-height: 1.12; }
+.rail-btn[data-brain] svg { color: var(--brain); opacity: 0.9; }
+.rail-btn.active[data-brain] {
+  background: var(--brain-tint);
+  color: var(--text);
+  border-color: var(--brain-line);
+}
+.rail-btn.active[data-brain]:active { background: var(--brain-tint); }
+/* Home's "◆ N": the amber needs-you count (never a neutral number). */
+.rail-badge.rail-need {
+  background: var(--status-attn-tint);
+  color: var(--st-need);
+  display: inline-flex; align-items: center; gap: 3px;
+}
+.rail-need-mark { width: 6px; height: 6px; background: currentColor; transform: rotate(45deg); border-radius: 1px; }
+
 .rail-spacer { flex: 1; }
 
 /* Temporary theme toggle — Settings owns the real segmented control later

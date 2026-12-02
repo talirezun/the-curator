@@ -77,8 +77,10 @@ export function syncHeader(m) {
     ? '<div class="syn-strip">' + renderOverview({ id: 'syn-ov', eyebrow: 'Overview', cards: m.tiles, minTrack: 96 }) + '</div>'
     : '';
   return '<div class="syn-head" data-syn-mode="' + (m.pro ? 'pro' : 'simple') + '">' + objectPage({
-    kicker: 'Sync',
-    title: 'Sync',
+    // B-25 (owner, 2026-12-02): the place reads Backup on screen — your own
+    // copy on GitHub and your other computers. The view id and API stay sync.
+    kicker: 'Backup',
+    title: 'Backup and your computers',
     statusSentence: m.sentence,
     statusMark: m.statusMark || '',
     primaryAction: m.primaryHtml || '',

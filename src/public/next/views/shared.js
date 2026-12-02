@@ -171,7 +171,16 @@ import {
   // view (v3.64.0). Section mode renders no enable control and no wizard CTA
   // — both are install-level, and this is the one press that reaches them.
   navigate,
+  // Team's brain (2026-12-02): a refresh is a morph, never a whole-pane
+  // repaint (B-21), and its drawers are the shell's one reader.
+  patchMain, openReader, closeReader, isCurrentReader,
 } from '../app.js';
+// Team's brain: its words (views/team/model.js) and its markup (page.js).
+import * as TM from './team/model.js';
+import * as TP from './team/page.js';
+import { button, infoTip } from '../shared/button.js';
+import { fmtCount, fmtPages, fmtAge } from '../shared/format.js';
+import { goToChatScoped } from '../shared/chat-scope.js';
 import { openSharedBrainWizard, closeSharedBrainWizardIfOpen, isSharedBrainWizardOpen } from './shared-brain-wizard.js';
 // The app's own confirm dialog — never a native window.confirm (the /next
 // rule test-next-confirm-dialog enforces). Used by the shown-once admin
@@ -322,7 +331,28 @@ function inSection() {
  */
 function hostSetMain(html, token) {
   if (!inSection()) {
-    setMain(html, token);
+    // Team's brain (B-21): a repaint is a PATCH (shared/morph.js through the
+    // shell's patchMain), so focus, a caret and the scroll stay, and a row
+    // whose words did not change is not touched. A field holding a typed
+    // admin token (`data-sb-secret`, the rotate confirm and the revoke panel)
+    // that the person is not in keeps its value: read before, put back after,
+    // in this one synchronous write — never into state or markup.
+    const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
+    const kept = [];
+    try {
+      if (root) for (const i of root.querySelectorAll('input[data-sb-secret]')) {
+        if (typeof i.value === 'string' && i.value) kept.push([i.getAttribute('id'), i.value]);
+      }
+    } catch { /* nothing to keep */ }
+    patchMain(html, token);
+    if (kept.length && root) {
+      try {
+        for (const i of root.querySelectorAll('input[data-sb-secret]')) {
+          const k = kept.find((x) => x[0] === i.getAttribute('id'));
+          if (k && !i.value) i.value = k[1];
+        }
+      } catch { /* nothing to refill */ }
+    }
     return;
   }
   if (!hostCtx.el || !isCurrentMount(token)) return;
@@ -774,6 +804,8 @@ function domainsForAction(conn, action) {
 }
 
 registerView('shared', {
+  // TEAM'S BRAIN has no sidebar (B-11): the place opens on the one list.
+  noSidebar: true,
   onEnter(mountToken) {
     // The full-page host. Off the rail since v3.64.0, still registered and
     // still reachable — navigate('shared'), the onboarding door, and the
@@ -783,8 +815,10 @@ registerView('shared', {
     hostCtx = SHELL_HOST;
     viewMounted = true;
     startShared(mountToken);
+    teamOnEnter(mountToken);
 
     return () => {
+      teamOnExit();
       viewMounted = false;
       stopShared();
     };
@@ -800,9 +834,13 @@ async function loadAll(token) {
   // loader that is legitimately up. A cancelled gate ignores settle(), so
   // the stale path becomes a no-op instead.
   const gate = loadGate;
-  await loadFlag(token);
+  // Team's brain (B-21, T-S1): the flag and the list are asked TOGETHER, not
+  // one after the other. A list asked while the flag is off answers 404,
+  // which loadConnections already reads as "off" (state.enabled false, no
+  // connections) — so the order of the two answers cannot matter.
+  await Promise.all([loadFlag(token), loadConnections(token)]);
   if (!isCurrentMount(token)) return;
-  if (state.enabled) await loadConnections(token);
+  if (!state.enabled) state.connections = [];
   if (!isCurrentMount(token)) return;
   settleGate(gate, () => {
     state.loading = false;
@@ -883,6 +921,10 @@ function render(token) {
 }
 
 function renderSidebar(token) {
+  // TEAM'S BRAIN HAS NO SIDEBAR (B-11, 2026-12-02): the view registers
+  // `noSidebar`, so the column is out of the grid; it is emptied here so no
+  // stale list stays in it for the next view's first frame.
+  if (!inSection()) { setSidebar('', token); return; }
   let body;
   if (state.loading) {
     body = gatedLoader(loadGate, 'Loading…', 'sidebar-note');
@@ -933,6 +975,12 @@ function renderMain(token) {
   // install-wide CTAs, and the connection list LENSED to this one domain.
   if (inSection()) {
     hostSetMain(renderSharedTab(), token);
+    return;
+  }
+
+  // TEAM'S BRAIN (2026-12-02): the list, or one Shared Brain's page.
+  if (!inSection()) {
+    hostSetMain(teamMainHtml(), token);
     return;
   }
 
@@ -3773,11 +3821,23 @@ async function runRevoke(token, connId) {
 // ── Listeners ─────────────────────────────────────────────────────────────
 
 function wireListeners(token) {
-  document.getElementById('btn-sb-enable')?.addEventListener('click', () => onEnableFlag(token));
+  // ONE LISTENER PER NODE (Team's brain, 2026-12-02): view mode repaints by
+  // MORPH, which keeps a node that did not change — so a listener added on
+  // every paint would stack, and one press would run its action twice. Each
+  // binding below marks the node it bound (`bindOnce`); a node a paint
+  // replaced is new and unmarked, so it is bound as before.
+  const bindOnce = (el, type, fn) => {
+    if (!el) return;
+    const k = '__sbBound_' + type;
+    if (el[k]) return;
+    el[k] = true;
+    el.addEventListener(type, fn);
+  };
+  bindOnce(document.getElementById('btn-sb-enable'), 'click', () => onEnableFlag(token));
   // Section mode only — the door to the full view. It NAVIGATES; it does not
   // enable anything, and it posts nowhere (D-G).
-  document.getElementById('btn-sb-open-view')?.addEventListener('click', () => navigate('shared'));
-  document.getElementById('btn-sb-retry-list')?.addEventListener('click', () => { refreshConnections(token); });
+  bindOnce(document.getElementById('btn-sb-open-view'), 'click', () => navigate('shared'));
+  bindOnce(document.getElementById('btn-sb-retry-list'), 'click', () => { refreshConnections(token); });
 
   // Wizard entry points — both the empty-state CTAs and the "+ Join
   // another" / "+ Set up another" row once connections exist. onSaved
@@ -3785,15 +3845,15 @@ function wireListeners(token) {
   // does (refreshConnections re-checks isCurrentMount internally).
   const openJoin = () => openSharedBrainWizard('join', { onSaved: () => refreshConnections(token) });
   const openCreate = () => openSharedBrainWizard('create', { onSaved: () => refreshConnections(token) });
-  document.getElementById('btn-sb-join')?.addEventListener('click', openJoin);
-  document.getElementById('btn-sb-create')?.addEventListener('click', openCreate);
-  document.getElementById('btn-sb-join-2')?.addEventListener('click', openJoin);
-  document.getElementById('btn-sb-create-2')?.addEventListener('click', openCreate);
+  bindOnce(document.getElementById('btn-sb-join'), 'click', openJoin);
+  bindOnce(document.getElementById('btn-sb-create'), 'click', openCreate);
+  bindOnce(document.getElementById('btn-sb-join-2'), 'click', openJoin);
+  bindOnce(document.getElementById('btn-sb-create-2'), 'click', openCreate);
 
   document.querySelectorAll('.sb-card[data-conn-id]').forEach((cardEl) => {
     const connId = cardEl.dataset.connId;
     cardEl.querySelectorAll('button[data-sb-action]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      bindOnce(btn, 'click', () => {
         // v4.7.0: a control that cannot run right now is aria-disabled (focus
         // stays on it) rather than disabled; its press does nothing.
         if (btn.getAttribute('aria-disabled') === 'true') return;
@@ -3802,6 +3862,7 @@ function wireListeners(token) {
         const last = sbLastActionOf(action);
         if (last) card.lastAction = last;
         if (inSection()) sbFocusWant = sbFocusAfterPress(card, connId, action, btn.getAttribute('data-sb-key'));
+        else teamOneConfirm(action);
         onCardButton(token, connId, action);
       });
     });
@@ -3811,7 +3872,7 @@ function wireListeners(token) {
   // invite helper, Turn on Pro, a member's Revoke…, the retries).
   if (inSection() && hostCtx.el && typeof hostCtx.el.querySelectorAll === 'function') {
     hostCtx.el.querySelectorAll('button[data-sb-act], button[data-sb-revoke-member]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      bindOnce(btn, 'click', () => {
         if (btn.getAttribute('aria-disabled') === 'true') return;
         const root = typeof btn.closest === 'function' ? btn.closest('.sb-card[data-conn-id]') : null;
         const connId = root ? root.getAttribute('data-conn-id') : null;
@@ -3827,8 +3888,8 @@ function wireListeners(token) {
     const connId = input.dataset.sbTokenInput;
     const card = ensureCard(connId);
     input.value = (card.tokenForm && card.tokenForm.token) || '';
-    input.addEventListener('input', () => { card.tokenForm.token = input.value; });
-    input.addEventListener('keydown', (e) => {
+    bindOnce(input, 'input', () => { card.tokenForm.token = input.value; });
+    bindOnce(input, 'keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); onReplaceSharedBrainToken(token, connId).catch(reportAsyncActionFailure); }
     });
     const f = card.tokenForm;
@@ -3841,14 +3902,14 @@ function wireListeners(token) {
   });
 
   document.querySelectorAll('.sb-card-skips[data-sb-skips]').forEach((el) => {
-    el.addEventListener('toggle', () => {
+    bindOnce(el, 'toggle', () => {
       const id = el.dataset.sbSkips;
       if (el.open) state.expandedSkips.add(id); else state.expandedSkips.delete(id);
     });
   });
 
   document.querySelectorAll('.sb-card-admin[data-sb-admin]').forEach((el) => {
-    el.addEventListener('toggle', () => {
+    bindOnce(el, 'toggle', () => {
       const id = el.dataset.sbAdmin;
       if (el.open) state.expandedAdmin.add(id); else state.expandedAdmin.delete(id);
     });
@@ -3863,14 +3924,14 @@ function wireListeners(token) {
     const connId = cardEl.dataset.connId;
     const card = ensureCard(connId);
     cardEl.querySelectorAll('input[data-sb-input]').forEach((input) => {
-      input.addEventListener('input', () => {
+      bindOnce(input, 'input', () => {
         if (input.dataset.sbInput === 'confirm') card.revokeTyped = input.value;
         else card.revokeTokenPresent = input.value.trim().length >= 16;
         updateRevokeGateUi(cardEl, connId);
       });
     });
     cardEl.querySelectorAll('input[data-sb-member]').forEach((radio) => {
-      radio.addEventListener('change', () => {
+      bindOnce(radio, 'change', () => {
         selectRevokeMember(card, radio.dataset.sbMember);
         render(token);
       });
@@ -3882,7 +3943,7 @@ function wireListeners(token) {
   // view's panel does; closing the Admin row also forgets the full view's
   // admin-open mark, so the two hosts agree about it.
   document.querySelectorAll('details[data-sb-sec-row]').forEach((el) => {
-    el.addEventListener('toggle', () => {
+    bindOnce(el, 'toggle', () => {
       const k = el.dataset.sbSecRow || '';
       const cut = k.lastIndexOf(':');
       const id = cut > 0 ? k.slice(0, cut) : '';
@@ -3901,7 +3962,7 @@ function wireListeners(token) {
   });
 
   document.querySelectorAll('.sb-card-cohort[data-sb-cohort]').forEach((el) => {
-    el.addEventListener('toggle', () => {
+    bindOnce(el, 'toggle', () => {
       const id = el.dataset.sbCohort;
       if (el.open) {
         state.expandedCohort.add(id);
@@ -3915,6 +3976,8 @@ function wireListeners(token) {
 
   // v4.7.0: a press never leaves focus on <body> (the tab's focus keys).
   if (inSection()) restoreSbFocus();
+  // Team's brain's own presses and its prefetch (view mode only).
+  if (!inSection()) wireTeam(token);
 }
 
 function onCardButton(token, connId, action) {
@@ -4356,4 +4419,695 @@ async function onEnableFlag(token) {
   } finally {
     if (isCurrentMount(token)) { state.enabling = false; render(token); }
   }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════
+// TEAM'S BRAIN — the full-page host, rebuilt (B-11…B-17, B-21…B-24, B-27;
+// owner-approved 2026-12-02; acceptance pictures t1–t6)
+// ═══════════════════════════════════════════════════════════════════════
+//
+// registerView('shared') is Team's brain: no sidebar, the Shared Brains list
+// (one two-way table), and one Shared Brain page a breadcrumb below it. The
+// view id `shared` is the STABLE ROUTE: navigate('shared') opens the list;
+// goToTeamBrain(connId) opens one Shared Brain's page (the "Goes to" links of
+// Your brain call it). The old card view (renderEnabled/renderCard) is no
+// longer drawn; its functions stay where they are because the safety flows
+// it shares with this page (the Replace token panel, the rotate confirm, the
+// shown-once admin token, the revoke panel and its outcome) live in them and
+// are pinned by their own suites.
+//
+// WHAT THIS BLOCK OWNS: the page model it gathers (views/team/model.js
+// decides the words), the drawers (views/team/page.js draws them), the
+// cached reads (the list, the domains' names and page counts, and the people
+// who sent — `?cached=1`, dated), and the presses with `data-tb-act`. Every
+// action that writes (Send, Get updates, Combine, Retry, Leave, Rotate,
+// Replace token, Remove) goes through the SAME handlers the card used
+// (onCardButton → startAction/runSseAction, onLeave, onRotateAdminToken,
+// onReplaceSharedBrainToken, runRevoke), with their confirms in the page.
+//
+// MOTION AND LOADING (B-21): the first paint is a skeleton shaped like the
+// table; a revisit draws the last list at once (cache first) and revalidates;
+// every later paint is a morph (patchMain), never a whole-pane repaint; the
+// people who sent are prefetched per Shared Brain from the server's cache.
+
+/** Kept across mounts (memory only): the last list, names and people read. */
+const teamCache = { connections: null, enabled: null, names: null, people: {} };
+/** This mount's Team's brain state. */
+let tb = freshTeam();
+function freshTeam() {
+  return { openId: null, drawer: null, stats: null, statsLoading: false, people: {}, acting: {}, flowBusy: false, flowError: null };
+}
+/** A pending "open this Shared Brain" from another view (goToTeamBrain). */
+let tbPendingOpen = null;
+
+/**
+ * THE STABLE ROUTE into Team's brain: open one Shared Brain's page (or the
+ * list when `connId` is falsy). Callers: Your brain's "Goes to" line, Home.
+ */
+export function goToTeamBrain(connId, opts) {
+  tbPendingOpen = typeof connId === 'string' && connId ? connId : null;
+  // Home's "Send N": the page opens with Send's priced CONFIRM open — the
+  // confirm is the safety step and is never skipped.
+  tbPendingConfirm = tbPendingOpen && opts && opts.confirm === 'push' ? tbPendingOpen : null;
+  navigate('shared');
+}
+let tbPendingConfirm = null;
+
+function teamOnEnter(token) {
+  tb = freshTeam();
+  if (tbPendingOpen) { tb.openId = tbPendingOpen; tbPendingOpen = null; }
+  for (const id of Object.keys(teamCache.people)) tb.people[id] = teamCache.people[id];
+  // Cache first: a revisit draws the last list at once; loadAll revalidates.
+  if (Array.isArray(teamCache.connections) && teamCache.enabled === true && state.loading) {
+    state.connections = teamCache.connections;
+    for (const c of state.connections) ensureCard(c.id);
+    state.enabled = true;
+    state.loading = false;
+  }
+  if (teamCache.names) tb.stats = teamCache.names;
+  loadTeamStats(token);
+  render(token);
+}
+
+function teamOnExit() {
+  if (tb.drawer) { try { closeReader(); } catch { /* the shell closes it on navigate anyway */ } }
+  tb.drawer = null;
+}
+
+/** GET /api/domains/stats once per mount: each domain's display name and page
+ *  count (local, no network). The list keeps its last reading meanwhile. */
+function loadTeamStats(token) {
+  if (tb.statsLoading) return;
+  tb.statsLoading = true;
+  const mine = tb;
+  fetch('/api/domains/stats').then((r) => (r.ok ? r.json() : null)).then((data) => {
+    if (mine !== tb) return;
+    mine.statsLoading = false;
+    const map = {};
+    for (const d of (data && Array.isArray(data.domains) ? data.domains : [])) {
+      if (d && typeof d.slug === 'string') map[d.slug] = { name: typeof d.displayName === 'string' && d.displayName ? d.displayName : d.slug, pages: Number.isFinite(d.pageCount) ? d.pageCount : null };
+    }
+    mine.stats = map;
+    teamCache.names = map;
+    if (isCurrentMount(token) && viewMounted) render(token);
+  }).catch(() => { if (mine === tb) mine.statsLoading = false; });
+}
+
+/** The people who sent, for one Shared Brain: the server's cached reading
+ *  (`?cached=1`, dated `cached_at`), or a fresh read when asked. */
+function loadTeamPeople(token, connId, fresh) {
+  const cur = tb.people[connId];
+  if (cur === 'loading') return;
+  tb.people[connId] = 'loading';
+  const mine = tb;
+  if (isCurrentMount(token) && viewMounted && cur === undefined) { /* the skeleton is already drawn */ } else if (isCurrentMount(token) && viewMounted) render(token);
+  fetch('/api/sharedbrain/' + encodeURIComponent(connId) + '/members' + (fresh ? '' : '?cached=1'))
+    .then((res) => res.json().catch(() => ({})).then((body) => ({ res, body })))
+    .then(({ res, body }) => {
+      if (mine !== tb) return;
+      if (!res.ok) throw errorFromResponse(res, body, 'Could not read who wrote it.');
+      const v = { members: Array.isArray(body.members) ? body.members : [], self: body.self_fellow_id || null, at: typeof body.cached_at === 'string' ? body.cached_at : new Date().toISOString() };
+      mine.people[connId] = v;
+      teamCache.people[connId] = v;
+    })
+    .catch((err) => { if (mine === tb) mine.people[connId] = { error: plainError(err) }; })
+    .finally(() => { if (mine === tb && isCurrentMount(token) && viewMounted) render(token); });
+}
+
+/** Prefetch (B-21): the people for every connection on screen, once. */
+function teamEnsurePeople(token) {
+  if (!viewMounted || state.loading || !state.enabled) return;
+  const ids = tb.openId ? [tb.openId] : state.connections.map((c) => c.id);
+  for (const id of ids) if (tb.people[id] === undefined) loadTeamPeople(token, id, false);
+}
+
+function teamName(slug) {
+  const s = tb.stats && tb.stats[slug];
+  return s && s.name ? s.name : slug;
+}
+function teamMirrorPages(conn) {
+  const slug = mirrorDomainFor(conn);
+  if (!slug) return null;
+  const fresh = state.freshPages ? state.freshPages[slug] : undefined;
+  if (Number.isFinite(fresh)) return fresh;
+  const s = tb.stats && tb.stats[slug];
+  return s && Number.isFinite(s.pages) ? s.pages : null;
+}
+function teamMirrorHere(conn) {
+  const slug = mirrorDomainFor(conn);
+  return !!(slug && tb.stats && tb.stats[slug]);
+}
+function teamPeopleOf(id) {
+  const p = tb.people[id];
+  return p && typeof p === 'object' && Array.isArray(p.members) ? p : null;
+}
+
+/** Is a flow with its own primary open on this card (a confirm, the Replace
+ *  token panel, the revoke panel or the shown-once admin token)? */
+function teamFlowOpen(card) {
+  return !!(card && (card.pushConfirmOpen || card.synthesizeConfirmOpen || card.rotateConfirmOpen || card.shownAdminToken
+    || card.revokeOpen || (card.tokenForm && card.tokenForm.open)));
+}
+/** One simple confirm at a time on Team's brain: opening Send's or Combine's
+ *  confirm closes the other one (on every Shared Brain). Confirms that hold a
+ *  typed value (rotate, Replace token, revoke) are never closed by this. */
+function teamOneConfirm(action) {
+  if (action !== 'push-open' && action !== 'synthesize-open') return;
+  for (const id of Object.keys(state.cards)) {
+    const c = state.cards[id];
+    if (!c) continue;
+    c.pushConfirmOpen = false;
+    c.synthesizeConfirmOpen = false;
+  }
+}
+
+/** A busy action's words, said on its own button. */
+const TB_BUSY = Object.freeze({ push: 'Sending…', pull: 'Getting updates…', synthesize: 'Combining…', unskip: 'Re-queuing…', leave: 'Leaving…', rotate: 'Rotating…', revoke: 'Removing…' });
+
+/** The words an outcome is titled with on this page (Combine, not synthesis). */
+function teamOutcome(card) {
+  const html = sbOutcomeHtml(card);
+  return html.replace(/Synthesis finished\./g, 'Combined.').replace(/Synthesis did not finish\./g, 'Combine did not finish.')
+    .replace(/Synthesis complete:/g, 'Combined:');
+}
+
+/** The push confirm, as the card asked it (price, from where, nothing sent yet). */
+function teamPushConfirm(conn, card, blocked) {
+  return sbConfirm(conn.id, { ...SBM.pushConfirmWords({ conn, estimate: conn.estimate || null, nameOf: teamName }), go: 'Send', goAction: 'push-confirm', cancelAction: 'push-cancel', busy: !!card.acting || blocked });
+}
+
+/** THE LIST (t1). */
+function teamListModel() {
+  const pro = isPro();
+  const m = { pro, rows: [] };
+  if (state.leftOutcome) {
+    m.outcomeHtml = notice({ tone: 'info', title: 'You left ' + state.leftOutcome.label + '.',
+      line: 'Your wiki files stayed as they were; only the connection was removed from this computer.' });
+  }
+  const flowErr = tb.flowError || state.flowError;
+  m.flowErrorHtml = flowErr ? notice({ tone: 'error', title: 'Shared Brain could not be turned on.', line: flowErr }) + errorDetailHtml(flowErr) : '';
+  m.flowBusy = !!(tb.flowBusy || state.flagFlow);
+  if (state.loading) { m.state = 'loading'; return m; }
+  if (state.flagError) {
+    m.state = 'flag-error';
+    m.errorHtml = notice({ tone: 'error', title: 'Could not tell whether Shared Brain is on.', line: state.flagError,
+      actions: [{ label: 'Try again', attrs: { 'data-tb-act': 'retry' } }] }) + errorDetailHtml(state.flagError);
+    return m;
+  }
+  if (!state.enabled) { m.state = 'off'; return m; }
+  if (state.listError) {
+    m.state = 'list-error';
+    m.errorHtml = notice({ tone: 'error', title: 'Could not load your Shared Brain connections.', line: state.listError,
+      actions: [{ label: 'Try again', attrs: { 'data-tb-act': 'retry' } }] }) + errorDetailHtml(state.listError);
+    return m;
+  }
+  if (!state.connections.length) { m.state = 'empty'; return m; }
+  m.state = 'ready';
+  m.rows = TM.listRows(state.connections, {
+    nameOf: teamName,
+    peopleOf: (id) => { const p = teamPeopleOf(id); return p ? p.members.length : null; },
+    mirrorPagesOf: teamMirrorPages,
+  });
+  m.rowBusy = {};
+  // An open confirm (or a shown-once token) owns the view's one primary: the
+  // row's Send steps down while it is on screen.
+  if (state.connections.some((c) => teamFlowOpen(ensureCard(c.id)))) for (const r of m.rows) if (r.action) r.action.primary = false;
+  for (const r of m.rows) {
+    const conn = findConnection(r.id);
+    const card = ensureCard(r.id);
+    r.paid = TM.sendPaid(conn);
+    if (card.acting && TB_BUSY[card.acting]) m.rowBusy[r.id] = TB_BUSY[card.acting];
+    const blocked = domainsForAction(conn, 'push').some((d) => isDomainWriteBusy(d));
+    r.underHtml = (card.pushConfirmOpen ? teamPushConfirm(conn, card, blocked) : '') + (card.message ? teamOutcome(card) : '');
+  }
+  m.sentence = TM.listSentence(m.rows);
+  m.needsYou = TM.listNeedsYou(m.rows);
+  const asks = state.connections.filter((c) => teamMirrorHere(c)).map((c) => mirrorDomainFor(c));
+  m.askDomain = asks[0] || '';
+  return m;
+}
+
+/** ONE SHARED BRAIN (t2, t3, t6). */
+function teamBrainModel(conn) {
+  const pro = isPro();
+  const id = conn.id;
+  const card = ensureCard(id);
+  const busy = !!card.acting;
+  const role = SBM.roleOf(conn);
+  const readOnly = role === 'read-only';
+  const isAdmin = role === 'admin';
+  const mirror = mirrorDomainFor(conn);
+  const pages = teamMirrorPages(conn);
+  const pushBusyDomain = !busy && !readOnly ? domainsForAction(conn, 'push').find((d) => isDomainWriteBusy(d)) : null;
+  const mirrorBusy = !busy && !!mirror && isDomainWriteBusy(mirror);
+  const people = teamPeopleOf(id);
+  const send = TM.sendState(conn);
+  const pull = TM.pullState(conn);
+  const skips = Array.isArray(conn.permanent_skip) ? conn.permanent_skip.filter((p) => typeof p === 'string') : [];
+  const aff = adminAffordances(conn, card);
+  const github = tokenCheckApplies(conn);
+  const drawn = new Set();
+  const under = (key) => (card.message && SB_OUTCOME_ROW[card.lastAction] === key ? teamOutcome(card) : '');
+  const actId = (what) => 'tb-act-' + String(id).replace(/[^A-Za-z0-9_-]/g, '') + '-' + what;
+
+  const notices = [];
+  const blocked = [];
+  if (pushBusyDomain) blocked.push(pushBusyDomain);
+  if (mirrorBusy) blocked.push(mirror);
+  if (blocked.length) {
+    notices.push(notice({ tone: 'attention', title: 'Another write is already running.',
+      line: 'It is writing ' + SBM.listWords(blocked) + '. Send and Get updates come back on their own when it finishes.' }));
+  }
+  const verdict = card.tokenCheck;
+  if (verdict && (verdict.kind === 'rejected' || verdict.kind === 'unreachable')) {
+    notices.push(notice({ tone: verdict.kind === 'rejected' ? 'error' : 'attention',
+      title: verdict.kind === 'rejected' ? 'GitHub rejected the stored token.' : 'The token check could not run.',
+      line: groupWords(verdict.message) }) + renderErrorDetail(verdict.detail, verdict.code));
+  }
+
+  // ── The Send row: amber and above everything when pages wait ─────────
+  let sendRow = null;
+  // The page's one primary: Send while pages wait — unless a confirm, a
+  // token panel or a shown-once token is open, which owns it then.
+  const sendPrimary = send.kind === 'needs-you' && !teamFlowOpen(card);
+  if (!readOnly) {
+    const w = TM.sendRowWords(conn, { nameOf: teamName });
+    const paid = TM.sendPaid(conn);
+    const note = TM.sendPriceNote(conn);
+    const canSend = send.kind === 'needs-you' || send.kind === 'unknown';
+    const label = card.acting === 'push' ? 'Sending…' : (send.kind === 'needs-you' ? 'Send ' + send.count : 'Send…');
+    const reasonTip = infoTip({ id: 'tb-send-info-' + String(id).replace(/[^A-Za-z0-9_-]/g, ''), key: 'team.send' });
+    sendRow = {
+      title: w.title,
+      lineHtml: escapeHtml(w.line) + (note ? ' · ' + escapeHtml(note) : '') + ' ' + reasonTip,
+      need: send.kind === 'needs-you',
+      stateHtml: send.kind === 'ready' ? TP.stateMark('ready', 'All sent' + (send.sub ? ' · ' + send.sub : ''))
+        : send.kind === 'off' ? TP.stateMark('off', send.text) : '',
+      actionHtml: canSend ? button({ kind: sendPrimary ? 'primary' : 'secondary', size: 'sm', label, paid: paid || undefined, id: actId('push'),
+        attrs: { 'data-sb-action': 'push-open', 'data-sb-key': sbKey(id, 'push-open'), ...((busy || !!pushBusyDomain) ? { 'aria-disabled': 'true' } : {}) } }) : '',
+      open: { act: 'row', id: 'send', label: 'What Send does', target: 'tb-row-send' },
+      underHtml: (card.pushConfirmOpen ? teamPushConfirm(conn, card, !!pushBusyDomain) : '') + under('send'),
+    };
+    drawn.add('send');
+  }
+
+  const rows = [];
+  if (sendRow && !sendRow.need) { rows.push({ ...sendRow, key: 'send', icon: 'send' }); }
+  // ── Get the group's updates: a state, never a need (B-24) ─────────────
+  rows.push({
+    key: 'pull', icon: 'pull', title: 'Get the group’s updates',
+    line: 'into your read-only copy on this computer' + (Number.isFinite(pages) ? ' · ' + fmtPages(pages) : ''),
+    stateHtml: TP.stateMark(pull.kind, pull.text),
+    actionHtml: button({ kind: 'secondary', size: 'sm', label: card.acting === 'pull' ? 'Getting updates…' : 'Get updates', icon: 'pull', id: actId('pull'),
+      attrs: { 'data-sb-action': 'pull', 'data-sb-key': sbKey(id, 'pull'), ...((busy || mirrorBusy) ? { 'aria-disabled': 'true' } : {}) } }),
+    open: { act: 'row', id: 'pull', label: 'What Get updates does', target: 'tb-row-pull' },
+    underHtml: under('pull'),
+  });
+  drawn.add('pull');
+  // ── Combine (admin, B-16/B-27): what waits, honestly; per-difference price ──
+  if (isAdmin && !readOnly) {
+    const cs = TM.combineState(conn, people ? people.members : null, people ? people.self : null);
+    const paid = TM.combinePaid(conn);
+    rows.push({
+      key: 'synth', icon: 'merge', title: 'Combine new sends into the shared wiki',
+      line: TM.combineLine(conn, cs),
+      stateHtml: TP.stateMark(cs.kind, cs.text),
+      actionHtml: cs.canRun ? button({ kind: 'secondary', size: 'sm', label: card.acting === 'synthesize' ? 'Combining…' : 'Combine', paid: paid || undefined, icon: paid ? undefined : 'merge', id: actId('combine'),
+        attrs: { 'data-sb-action': 'synthesize-open', 'data-sb-key': sbKey(id, 'synthesize-open'), ...((busy || mirrorBusy) ? { 'aria-disabled': 'true' } : {}) } }) : '',
+      open: { act: 'row', id: 'synth', label: 'What Combine does', target: 'tb-row-synth' },
+      underHtml: (card.synthesizeConfirmOpen
+        ? sbConfirm(id, { question: 'Combine the new sends now?', line: 'It merges every new send into the shared wiki. ' + SBM.synthCostWords(conn.estimate || null) + ' Nothing has been written yet.',
+          go: 'Combine', goAction: 'synthesize-confirm', cancelAction: 'synthesize-cancel', busy: busy || mirrorBusy })
+        : '') + under('synth'),
+    });
+    drawn.add('synth');
+  }
+  // ── Skipped pages: a warning row in BOTH modes (never-hide) ───────────
+  const sk = SBM.skippedRow(skips);
+  if (sk) {
+    rows.push({
+      key: 'skipped', icon: 'repair', title: fmtCount(skips.length) + (skips.length === 1 ? ' page failed to send' : ' pages failed to send'), need: true,
+      line: sk.meta,
+      actionHtml: button({ kind: 'secondary', size: 'sm', label: card.acting === 'unskip' ? 'Re-queuing…' : 'Retry on next send', id: actId('unskip'),
+        attrs: { 'data-sb-action': 'unskip', 'data-sb-key': sbKey(id, 'unskip'), ...(busy ? { 'aria-disabled': 'true' } : {}) } }),
+      underHtml: under('skipped'),
+    });
+    drawn.add('skipped');
+  }
+
+  // ── The people who sent ─────────────────────────────────────────────
+  const p = tb.people[id];
+  const peopleM = p === undefined || p === 'loading' ? { state: 'loading' }
+    : p && p.error ? { state: 'error', errorHtml: notice({ tone: 'error', title: 'Who wrote it could not be read.', line: groupWords(p.error),
+      actions: [{ label: 'Try again', attrs: { 'data-tb-act': 'people-refresh' } }] }) + errorDetailHtml(p.error) }
+      : { state: 'ready', rows: TM.peopleRows(p.members, p.self), asOf: 'As of ' + (fmtAge(p.at) || 'just now') };
+
+  // ── This connection: one row (Pro: its facts) → the drawer ─────────
+  const facts = TM.connectionFacts(conn);
+  const tokenState = card.tokenChecking ? TP.stateMark('working', 'Checking…')
+    : verdict && verdict.kind === 'ok' ? TP.stateMark('ready', 'Token works')
+      : verdict && verdict.kind === 'rejected' ? TP.stateMark('error', 'Token rejected')
+        : verdict && verdict.kind === 'unknown' ? TP.stateMark('unknown', 'Not conclusive')
+          : '';
+  // The safety flows, placed under This connection (never in a drawer).
+  const panels = [];
+  const repl = renderReplaceToken(conn, card, false);
+  if (repl) panels.push(repl + under('token'));
+  if (card.rotateConfirmOpen) panels.push(sbRotateConfirm(conn, card, busy));
+  if (card.message && (card.lastAction === 'rotate' || card.lastAction === 'leave' || card.lastAction === 'token-check')) panels.push(teamOutcome(card));
+  drawn.add('rotate'); drawn.add('leave'); drawn.add('token');
+  if (card.message && !drawn.has(SB_OUTCOME_ROW[card.lastAction])) notices.push(teamOutcome(card));
+
+  const revokeOpen = aff.showRevoke && card.revokeOpen;
+  const revokeHtml = (revokeOpen
+    ? '<section class="sbp-frame tb-revoke" aria-label="Remove someone">'
+      + '<header class="sbp-card-head"><h3 class="sbp-h">Remove someone — irreversible</h3>'
+        + SBP.btn('Close', sbAct(id, 'revoke-close', card.acting === 'revoke'), 'ghost') + '</header>'
+      + '<p class="sbp-quiet">GDPR Article 17: erases this person’s sends and every shared page carrying them, then rebuilds the shared wiki from everyone else. It cannot be undone.</p>'
+      + renderRevokePanel(conn, card, busy, mirrorBusy, {
+        whoOf: (mem) => (typeof mem.display_name === 'string' && mem.display_name.trim() ? mem.display_name.trim() : 'Unnamed person')
+          + (pro && typeof mem.short_id === 'string' && mem.short_id ? ' (' + mem.short_id + '…)' : ''),
+      }) + '</section>'
+    : '') + (card.revokeOutcome ? renderRevokeOutcomeHtml(card.revokeOutcome) : '');
+
+  const others = people ? people.members.filter((mm) => mm && mm.fellow_id !== people.self).map((mm) => SBM.memberName(mm, people.self)) : null;
+  const repo = SBM.repoOf(conn);
+  return {
+    pro, id, name: conn.label || '(unnamed)',
+    roleWord: role === 'read-only' ? 'reads only' : role,
+    facts: TM.brainFacts({ people: people ? people.members.length : null, pages }) || ' ',
+    needWord: send.kind === 'needs-you' ? 'Pages wait to send' : '',
+    flow: TM.flowModel(conn, { nameOf: teamName, otherNames: others, pages }),
+    sendRow: sendRow && sendRow.need ? sendRow : null,
+    steps: !readOnly ? TM.firstSteps(conn) : null,
+    rows,
+    people: peopleM,
+    revokeHtml,
+    connection: { stateHtml: tokenState, facts },
+    noticesHtml: notices.join(''),
+    panelsHtml: panels.length ? '<div class="tb-panels">' + panels.join('') + '</div>' : '',
+    shownTokenHtml: card.shownAdminToken ? SBP.shownTokenHtml({ value: card.shownAdminToken, brain: conn.label, keyCopy: sbKey(id, 'token-copy'), keyHide: sbKey(id, 'token-hide') }) : '',
+    askDomain: teamMirrorHere(conn) ? mirror : '',
+    canInvite: isAdmin && !readOnly && inviteAffordance(conn, card).show,
+    repoLine: (repo.url ? repo.url.replace(/^https:\/\//, '') : repo.label) + ' · plain markdown in a repository the group owns',
+  };
+}
+
+/** The whole main column in view mode. */
+function teamMainHtml() {
+  const open = tb.openId ? findConnection(tb.openId) : null;
+  if (tb.openId && !open && !state.loading) tb.openId = null;
+  if (open && tbPendingConfirm === open.id) {
+    tbPendingConfirm = null;
+    const p = SBM.pendingOf(open).pending;
+    if (p === null || p > 0) ensureCard(open.id).pushConfirmOpen = true;
+  }
+  if (open && !state.loading) return TP.brainPageHtml(teamBrainModel(open));
+  return TP.teamListHtml(teamListModel());
+}
+
+// ── Drawers ──────────────────────────────────────────────────────────────
+
+function teamDrawerContent(d) {
+  const conn = d.connId ? findConnection(d.connId) : null;
+  if (d.kind === 'start-join') return TP.startJoinDrawer({ chosen: d.chosen, errorHtml: '' });
+  if (!conn) return null;
+  const card = ensureCard(conn.id);
+  if (d.kind === 'invite') {
+    const repo = SBM.repoOf(conn);
+    return TP.inviteDrawer({
+      name: conn.label || 'this Shared Brain', collaboratorsUrl: repo.collaboratorsUrl, repoPath: repo.label,
+      code: card.inviteToken || '', loading: !!card.inviteLoading, copied: !!d.copied,
+      errorHtml: card.inviteError ? notice({ tone: 'error', title: 'The invite code could not be made.', line: groupWords(card.inviteError) }) + errorDetailHtml(card.inviteError) : '',
+      cautionHtml: sbInviteCaution(conn, card),
+    });
+  }
+  if (d.kind === 'connection') {
+    const verdict = card.tokenCheck;
+    const github = tokenCheckApplies(conn);
+    const role = SBM.roleOf(conn);
+    const skips = Array.isArray(conn.permanent_skip) ? conn.permanent_skip.filter((p) => typeof p === 'string') : [];
+    const sk = SBM.skippedRow(skips);
+    return TP.connectionDrawer({
+      name: conn.label || 'this Shared Brain', github, checking: !!card.tokenChecking,
+      tokenLine: TOKEN_EXPIRY_NOTE + (verdict && verdict.message ? ' ' + groupWords(verdict.message) : ''),
+      tokenKind: card.tokenChecking ? 'working' : verdict ? (verdict.kind === 'ok' ? 'ready' : verdict.kind === 'rejected' ? 'error' : 'unknown') : undefined,
+      tokenStateHtml: card.tokenChecking ? TP.stateMark('working', 'Checking…') : verdict && verdict.kind === 'ok' ? TP.stateMark('ready', 'Token works')
+        : verdict && verdict.kind === 'rejected' ? TP.stateMark('error', 'Token rejected') : '',
+      tokenNoticeHtml: verdict && verdict.kind === 'rejected' ? renderErrorDetail(verdict.detail, verdict.code) : '',
+      leavesLine: SBM.whatLeaves(conn, teamName).line,
+      admin: role === 'admin' && adminAffordances(conn, card).showRotate,
+      facts: TM.connectionFacts(conn),
+      skipsHtml: sk ? '<p class="tb-quiet">' + escapeHtml(sk.meta) + '</p>' : '',
+      leaveAsk: !!d.leaveAsk, leaving: card.acting === 'leave',
+      leaveWords: SBM.leaveConfirmWords(mirrorDomainFor(conn)),
+      leaveExtra: leaveConsequences(conn) ? leaveConsequences(conn).trim().replace(/&#39;/g, '’').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>') : '',
+    });
+  }
+  if (d.kind === 'person') {
+    const p = teamPeopleOf(conn.id);
+    const rows = p ? TM.peopleRows(p.members, p.self) : [];
+    const person = rows.find((r) => r.id === d.personId);
+    if (!person) return null;
+    return TP.personDrawer({ person, canRemove: adminAffordances(conn, card).showRevoke });
+  }
+  if (d.kind === 'row') {
+    const name = conn.label || 'this Shared Brain';
+    if (d.rowKey === 'send') {
+      return TP.rowDrawer({ name, title: 'Send your pages', back: 'tb-row-send', paras: [
+        SBM.whatLeaves(conn, teamName).line,
+        SBM.pushCostLine(conn.estimate || null, SBM.pendingOf(conn).pending),
+        'Send asks first, with the price; nothing leaves this computer until you confirm.',
+      ] });
+    }
+    if (d.rowKey === 'pull') {
+      return TP.rowDrawer({ name, title: 'Get the group’s updates', back: 'tb-row-pull', paras: [
+        'Get updates brings the shared wiki onto this computer as ' + (mirrorDomainFor(conn) || 'a read-only domain') + ', read-only. It costs nothing.',
+        'The Curator cannot know what the group has written since your last pull without asking GitHub, so it says when you last pulled — never “in step”.',
+      ] });
+    }
+    if (d.rowKey === 'synth') {
+      return TP.rowDrawer({ name, title: 'Combine new sends', back: 'tb-row-synth', paras: [
+        'Combine merges every new send into the shared wiki. The AI is called only where two people state a fact differently.',
+        SBM.synthCostWords(conn.estimate || null),
+        'How many differences a run meets is only known while it runs, so the price is per difference, never a total. The outcome says what it spent.',
+      ] });
+    }
+  }
+  return null;
+}
+
+function openTeamDrawer(token, d) {
+  const content = teamDrawerContent(d);
+  if (!content) return;
+  tb.drawer = d;
+  d.epoch = openReader(content, token);
+  bindTeamDrawer(token);
+}
+function refreshTeamDrawer(token) {
+  const d = tb.drawer;
+  if (!d || !isCurrentReader(d.epoch)) { tb.drawer = null; return; }
+  openTeamDrawer(token, d);
+}
+function bindTeamDrawer(token) {
+  const root = typeof document !== 'undefined' ? document.getElementById('reader-root') : null;
+  if (!root) return;
+  root.querySelectorAll('[data-tb-act]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      if (el.getAttribute('aria-disabled') === 'true') { e.preventDefault(); return; }
+      teamDrawerAct(token, el.getAttribute('data-tb-act'), el);
+    });
+  });
+}
+
+function focusSoon(id) {
+  Promise.resolve().then(() => {
+    try { const el = document.getElementById(id); if (el && typeof el.focus === 'function') el.focus(); } catch { /* not focusable */ }
+  });
+}
+
+function teamDrawerAct(token, act, el) {
+  const d = tb.drawer;
+  const connId = d && d.connId;
+  const card = connId ? ensureCard(connId) : null;
+  switch (act) {
+    case 'door-join': case 'door-start':
+      if (d) { d.chosen = act === 'door-join' ? 'join' : 'start'; refreshTeamDrawer(token); }
+      return;
+    case 'continue': {
+      const kind = el.getAttribute('data-door') === 'start' ? 'create' : 'join';
+      closeReader(); tb.drawer = null;
+      teamFlow(token, kind);
+      return;
+    }
+    case 'invite-copy': {
+      if (!card || !card.inviteToken) return;
+      // Feedback first (T-S7): the button says Copied at once; a refusal
+      // rolls it back with a toast.
+      d.copied = true;
+      refreshTeamDrawer(token);
+      const value = card.inviteToken;
+      Promise.resolve().then(() => (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(value) : Promise.reject(new Error('no clipboard'))))
+        .then(() => { markInvited(connId); })
+        .catch(() => {
+          if (tb.drawer === d) { d.copied = false; refreshTeamDrawer(token); }
+          showToast({ tone: 'error', title: 'Could not copy the invite code', line: 'Your browser refused the clipboard. Try again.' });
+        });
+      return;
+    }
+    case 'token-check':
+      if (!connId) return;
+      onCheckStoredToken(token, connId).then(() => refreshTeamDrawer(token)).catch(reportAsyncActionFailure);
+      refreshTeamDrawer(token);
+      return;
+    case 'token-replace':
+      closeReader(); tb.drawer = null;
+      onCardButton(token, connId, 'token-replace-open');
+      return;
+    case 'rotate':
+      closeReader(); tb.drawer = null;
+      card.lastAction = 'rotate';
+      onCardButton(token, connId, 'rotate-open');
+      focusSoon('sb-rotate-token-' + connId);
+      return;
+    case 'leave':
+      d.leaveAsk = true; refreshTeamDrawer(token);
+      return;
+    case 'leave-cancel':
+      d.leaveAsk = false; refreshTeamDrawer(token);
+      return;
+    case 'leave-confirm':
+      closeReader(); tb.drawer = null;
+      card.lastAction = 'leave';
+      onLeave(token, connId).then(() => { if (!findConnection(connId)) { tb.openId = null; render(token); focusSoon('tb-start-join'); } });
+      return;
+    case 'remove': {
+      const fellow = el.getAttribute('data-fellow') || '';
+      closeReader(); tb.drawer = null;
+      if (fellow) selectRevokeMember(card, fellow);
+      onCardButton(token, connId, 'revoke-open');
+      return;
+    }
+    default: return;
+  }
+}
+
+/** Join or Start from Team's brain: with Shared Brain off, the same press
+ *  turns it on first (the press that asks to join is the consent), then
+ *  opens the wizard; a refusal is said on the page. */
+function teamFlow(token, kind) {
+  const mode = kind === 'create' ? 'create' : 'join';
+  const open = () => openSharedBrainWizard(mode, { onSaved: () => { if (isCurrentMount(token)) refreshConnections(token).catch(reportAsyncActionFailure); } });
+  state.leftOutcome = null;
+  if (state.enabled && !state.flagError) { open(); return; }
+  if (tb.flowBusy) return;
+  tb.flowBusy = true;
+  tb.flowError = null;
+  render(token);
+  const mine = tb;
+  fetch('/api/sharedbrain/enable-flag', { method: 'POST' })
+    .then((res) => res.json().catch(() => ({})).then((body) => ({ res, body })))
+    .then(async ({ res, body }) => {
+      if (!res.ok || body.enabled !== true) throw errorFromResponse(res, body, 'Could not turn Shared Brain on.');
+      if (mine !== tb) return;
+      state.enabled = true; state.flagError = null;
+      await loadConnections(token);
+      mine.flowBusy = false;
+      if (isCurrentMount(token)) render(token);
+      open();
+    })
+    .catch((err) => {
+      if (mine !== tb) return;
+      mine.flowBusy = false;
+      mine.flowError = plainError(err);
+      if (isCurrentMount(token)) render(token);
+    });
+}
+
+/** The page's own presses (`data-tb-act`). */
+function teamPageAct(token, act, el) {
+  const id = el.getAttribute('data-tb-id') || '';
+  switch (act) {
+    case 'list': {
+      const was = tb.openId;
+      tb.openId = null;
+      render(token);
+      try { const m = document.getElementById('main'); if (m) m.scrollTop = 0; } catch { /* no column */ }
+      if (was) focusSoon('tb-open-' + was);
+      return;
+    }
+    case 'open':
+      if (!findConnection(id)) return;
+      tb.openId = id;
+      render(token);
+      try { const m = document.getElementById('main'); if (m) m.scrollTop = 0; } catch { /* no column */ }
+      focusSoon('tb-crumb-list');
+      return;
+    case 'ask': {
+      const dom = el.getAttribute('data-domain') || '';
+      if (dom) goToChatScoped(dom);
+      return;
+    }
+    case 'start-join': openTeamDrawer(token, { kind: 'start-join', chosen: 'join' }); return;
+    case 'door-join': teamFlow(token, 'join'); return;
+    case 'door-start': teamFlow(token, 'create'); return;
+    case 'invite': {
+      const conn = findConnection(tb.openId);
+      if (!conn) return;
+      const card = ensureCard(conn.id);
+      openTeamDrawer(token, { kind: 'invite', connId: conn.id });
+      if (!card.inviteToken && !card.inviteLoading) {
+        // The invite is static per connection: made once per mount, kept.
+        onShowInvite(token, conn.id).then(() => refreshTeamDrawer(token)).catch(reportAsyncActionFailure);
+        refreshTeamDrawer(token);
+      }
+      return;
+    }
+    case 'connection': if (tb.openId) openTeamDrawer(token, { kind: 'connection', connId: tb.openId }); return;
+    case 'person': if (tb.openId) openTeamDrawer(token, { kind: 'person', connId: tb.openId, personId: id }); return;
+    case 'row': if (tb.openId) openTeamDrawer(token, { kind: 'row', connId: tb.openId, rowKey: id }); return;
+    case 'people-refresh': if (tb.openId) loadTeamPeople(token, tb.openId, true); return;
+    case 'pro-on': setPro(true); return;
+    case 'retry': loadAll(token).catch(reportAsyncActionFailure); return;
+    default: return;
+  }
+}
+
+/** Bound after every view-mode paint (wireListeners calls it). A morph keeps
+ *  nodes, so a node already bound is skipped. */
+function wireTeam(token) {
+  const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
+  if (!root) return;
+  root.querySelectorAll('[data-tb-act]').forEach((el) => {
+    if (el.__tbBound) return;
+    el.__tbBound = true;
+    el.addEventListener('click', () => {
+      if (el.getAttribute('aria-disabled') === 'true') return;
+      teamPageAct(token, el.getAttribute('data-tb-act'), el);
+    });
+  });
+  // The connections are read: remember them for the next visit, and fetch
+  // the people who sent for the ones on screen.
+  if (!state.loading && state.enabled && !state.listError) {
+    teamCache.connections = state.connections;
+    teamCache.enabled = true;
+  } else if (!state.loading && !state.enabled && !state.flagError) {
+    teamCache.connections = null; teamCache.enabled = false;
+  }
+  // An action that can change who sent (Send, Get updates, Combine, Remove)
+  // just finished: the people are read again (the server's cache is keyed by
+  // the connection's timestamps, so this read is a fresh one when they moved).
+  for (const id of Object.keys(state.cards)) {
+    const c = state.cards[id];
+    const was = tb.acting[id] || null;
+    const now = c ? c.acting || null : null;
+    if (was && !now && (was === 'push' || was === 'pull' || was === 'synthesize' || was === 'revoke')) delete tb.people[id];
+    tb.acting[id] = now;
+  }
+  teamEnsurePeople(token);
+}
+
+if (typeof onProChange === 'function') {
+  onProChange(() => { if (!inSection() && viewMounted && isCurrentMount(myMountToken)) render(myMountToken); });
 }

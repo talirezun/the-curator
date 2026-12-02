@@ -294,6 +294,8 @@ import { confirmThen } from './shared/confirm.js';
 // app.js too, and nothing here runs before both have evaluated.
 import { sharedBrainWizardHoldsTyping, sharedBrainWizardLeaveQuestion, returnFocusToSharedBrainWizard } from './views/shared-brain-wizard.js';
 import { patchInPlace } from './shared/morph.js';
+// The three-brain rail (B-19/B-26) draws each brain's glyph from the kit's set.
+import { icon as kitIcon } from './shared/icons.js';
 // v4.2 — the app-wide Pro switch. initPro() runs first in boot(); the rail
 // draws the switch with proSwitchHtml(), which reads the current state.
 import { initPro, proSwitchHtml, PRO_TOOLTIP } from './shared/pro.js';
@@ -350,7 +352,14 @@ const FONT_SCALE_KEY = 'curator-next-font-scale';
 // HOSTED_VIEWS and ALL_VIEWS below, which is the distinction that keeps a
 // stored `curator-next-view` of 'ingest' restorable and keeps navigate()
 // able to reach both.
-const NAV_VIEWS = ['chat', 'domains', 'memory'];
+// ── THE THREE-BRAIN RAIL (B-19/B-25/B-26, owner 2026-12-02) ──────────────
+// Home · Your brain · Team's brain · Agents' brain. The view ids, routes and
+// on-disk names are unchanged: Your brain is the `domains` view, Team's brain
+// the `shared` view (rebuilt as the Shared Brains place, no sidebar),
+// Agents' brain the `memory` view. Chat left the rail: "Ask" is a button in
+// every brain's header (it opens this same chat view, scoped), so `chat`
+// moved to HOSTED_VIEWS — still registered, restorable and reachable.
+const NAV_VIEWS = ['home', 'domains', 'shared', 'memory'];
 
 // ── HOSTED VIEWS (v3.64.0) ──────────────────────────────────────────────
 // Registered, navigable, restorable — and NOT on the rail, because their
@@ -371,7 +380,7 @@ const NAV_VIEWS = ['chat', 'domains', 'memory'];
 //   • navigate() — its gate is the registry, and both files still call
 //     registerView(), so the onboarding door, the tray's rail-button clicks
 //     and a stored last view all still land.
-const HOSTED_VIEWS = ['ingest', 'shared'];
+const HOSTED_VIEWS = ['chat', 'ingest'];
 
 const FOOTER_VIEWS = ['sync', 'settings'];
 const ALL_VIEWS = [...NAV_VIEWS, ...HOSTED_VIEWS, ...FOOTER_VIEWS];
@@ -395,7 +404,9 @@ const RAIL_DIVIDER_AFTER = null;
 // means in an app whose whole subject is a knowledge base. It is also
 // answerable with no API key and no cohort, unlike Chat, which was the old
 // default and greets a fresh install with a composer it cannot yet use.
-const HOME_VIEW = 'domains';
+// B-18 (2026-12-02): Home is its own place — "what needs me, anywhere" — and
+// the logo and a first launch go there.
+const HOME_VIEW = 'home';
 
 // `caption` is the rail's own label, rendered UNDER the icon (v3.49.0).
 // It is deliberately not `label` and not `title`:
@@ -415,14 +426,20 @@ const HOME_VIEW = 'domains';
 // Keeping all three means widening the rail is a layout decision, never a
 // truncation decision — nothing loses its real name to fit.
 const VIEW_META = {
-  chat:     { label: 'Chat',             caption: 'Chat',     icon: 'messageSquare', title: 'Chat' },
-  domains:  { label: 'Domains',          caption: 'Domains',  icon: 'grid',          title: 'Domains' },
-  shared:   { label: 'Shared Brain',     caption: 'Shared',   icon: 'users',         title: 'Shared Brain' },
-  // Phase 2 (2026-11-27, owner decision D3): the rail word is Projects; the
-  // view id, URLs, API and on-disk names are unchanged.
-  memory:   { label: 'Projects',         caption: 'Projects', icon: 'cpu',           title: 'Projects' },
+  // `brain` names the brain a place belongs to (shared/brains.js): the rail
+  // draws its glyph and wears its accent when active. One label per brain
+  // everywhere (B-26): the rail caption, the title and the page kicker agree.
+  home:     { label: 'Home',             caption: 'Home',         icon: 'home',          title: 'Home', kit: true },
+  chat:     { label: 'Ask',              caption: 'Ask',          icon: 'messageSquare', title: 'Ask' },
+  domains:  { label: 'Your brain',       caption: 'Your brain',   icon: 'you',           title: 'Your brain', brain: 'you' },
+  shared:   { label: 'Team’s brain',     caption: 'Team’s brain', icon: 'team',          title: 'Team’s brain', brain: 'team' },
+  // Phase 2 (2026-11-27, owner decision D3): the rail word was Projects; since
+  // B-26 the place is Agents' brain. The view id, URLs, API and on-disk names
+  // are unchanged.
+  memory:   { label: 'Agents’ brain',    caption: 'Agents’ brain', icon: 'agents',       title: 'Agents’ brain', brain: 'agents' },
   ingest:   { label: 'Ingest',           caption: 'Ingest',   icon: 'upload',        title: 'Ingest' },
-  sync:     { label: 'Sync',             caption: 'Sync',     icon: 'refresh',       title: 'Sync' },
+  // B-25: "Sync" reads Backup on screen; routes and API unchanged.
+  sync:     { label: 'Backup',           caption: 'Backup',   icon: 'refresh',       title: 'Backup' },
   settings: { label: 'Settings',         caption: 'Settings', icon: 'settings',      title: 'Settings' },
 };
 
@@ -2254,13 +2271,24 @@ function renderRail() {
       // buttons that already announce their own names is noise.
       ? '<div class="rail-divider" role="presentation" aria-hidden="true"></div>'
       : '';
+    // THE THREE BRAINS (B-19/B-26): a brain's item draws its glyph from the
+    // kit's icon set and carries data-brain, so its active state wears the
+    // brain's accent (shell.css). A two-word caption ("Team's brain") is two
+    // stacked words, each still nowrap — the overflow rule above holds per word.
+    const glyph = meta.brain || meta.kit ? kitIcon(meta.icon, { size: 19 }) : icon(meta.icon, 19);
+    const words = String(meta.caption).split(' ');
+    const cap = words.length > 1
+      ? '<span class="rail-cap rail-cap-2" aria-hidden="true">' + words.map((w) => '<span>' + escapeHtml(w) + '</span>').join('') + '</span>'
+      : '<span class="rail-cap" aria-hidden="true">' + escapeHtml(meta.caption) + '</span>';
     return (
-      '<button class="rail-btn" data-view="' + id + '" title="' + meta.title + '" aria-label="' + meta.title + '">' +
-        icon(meta.icon, 19) +
+      '<button class="rail-btn" data-view="' + id + '"' + (meta.brain ? ' data-brain="' + meta.brain + '"' : '') +
+        ' title="' + escapeHtml(meta.title) + '" aria-label="' + escapeHtml(meta.title) + (id === 'home' ? homeNeedsAria(_homeNeeds) : '') + '">' +
+        glyph +
         // aria-hidden on the caption: the button already carries the FULL
         // name in aria-label, and an unhidden caption would make a screen
-        // reader read "Shared Brain, Shared".
-        '<span class="rail-cap" aria-hidden="true">' + escapeHtml(meta.caption) + '</span>' +
+        // reader read the name twice.
+        cap +
+        (id === 'home' ? homeNeedsMarkup(_homeNeeds) : '') +
       '</button>' + divider
     );
   }).join('');
@@ -2282,7 +2310,7 @@ function renderRail() {
   // labelled "Home" would be announced as both.
   rail.innerHTML =
     '<button class="rail-home" id="rail-home" data-view="' + HOME_VIEW + '" ' +
-      'title="Home — your domains overview" aria-label="Home">' +
+      'title="Home — what needs you, across your three brains" aria-label="The Curator — Home">' +
       '<img class="rail-mark" src="' + markSrc + '" alt="" aria-hidden="true" width="26" height="26">' +
     '</button>' +
     // v3.76.0 — the drawer toggle. Below 800px the sidebar leaves the grid
@@ -2344,6 +2372,34 @@ function renderRail() {
   // title attribute.
   applySyncBadge();
 }
+
+// ── THE HOME COUNT (B-18) ───────────────────────────────────────────────
+// "◆ N" on Home: how many things need you across the three brains, from
+// views/home.js's ONE aggregation (it calls setHomeNeedsCount after each
+// reading). null = not read yet (no badge — never a guessed 0 or number).
+let _homeNeeds = null;
+function homeNeedsMarkup(n) {
+  return Number.isInteger(n) && n > 0
+    ? '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>' + n + '</span>' : '';
+}
+function homeNeedsAria(n) {
+  return Number.isInteger(n) && n > 0 ? ' — ' + n + (n === 1 ? ' thing needs' : ' things need') + ' you' : '';
+}
+export function setHomeNeedsCount(n) {
+  const next = Number.isInteger(n) && n >= 0 ? n : null;
+  if (next === _homeNeeds) return;
+  _homeNeeds = next;
+  try {
+    const btn = document.querySelector('#rail .rail-btn[data-view="home"]');
+    if (!btn) return;
+    const old = btn.querySelector('.rail-need');
+    if (old) old.remove();
+    const html = homeNeedsMarkup(next);
+    if (html) btn.insertAdjacentHTML('beforeend', html);
+    btn.setAttribute('aria-label', VIEW_META.home.title + homeNeedsAria(next));
+  } catch { /* no rail yet — the next renderRail() draws it */ }
+}
+export function homeNeedsCount() { return _homeNeeds; }
 
 function renderRailActive() {
   document.querySelectorAll('.rail-btn[data-view]').forEach((btn) => {
@@ -2486,12 +2542,12 @@ function syncBadgeTitle(count, behind, remoteCode) {
   if (typeof behind === 'number' && behind > 0) {
     parts.push(behind + ' file' + (behind === 1 ? '' : 's') + ' waiting to pull from GitHub');
   } else if (behind === null && (remoteCode === 'sync-token-rejected' || remoteCode === 'sync-token-no-access')) {
-    parts.push('GitHub did not accept the saved token: open Sync and use Replace token');
+    parts.push('GitHub did not accept the saved token: open Backup and use Replace token');
   } else if (behind === null) {
     parts.push('could not check GitHub for incoming changes');
   }
   if (!parts.length) return VIEW_META.sync.title;
-  return 'Sync — ' + parts.join('; ');
+  return VIEW_META.sync.title + ' — ' + parts.join('; ');
 }
 
 // PURE. Turns whatever GET /api/sync/remote-status produced into the
@@ -3721,6 +3777,7 @@ export function reportPossibleActiveJob() {
 // navigate() — by then this whole module has finished evaluating. Do not
 // add a new top-level (call-at-import-time) shell call without checking
 // it holds up under the same cyclic-evaluation-order constraint.
+import './views/home.js';
 import './views/chat.js';
 import './views/domains.js';
 import './views/shared.js';

@@ -108,7 +108,12 @@ export function costText(paid) {
   if (!paid || typeof paid !== 'object') throw new Error('button: an AI-paid button needs its price (paid: {usd} or {low, high})');
   if (paid.usd !== undefined) {
     if (!isPrice(paid.usd)) throw new Error('button: an AI-paid price must be a number ≥ 0 (got ' + paid.usd + ')');
-    return '≈ ' + formatUsdTypical(paid.usd);
+    // ADDITIVE (Team's brain, B-27): a UNIT price — "≈ $0.0005 per
+    // difference" — for a run whose count is only known while it runs. Only
+    // a single `usd` takes a unit; a range is always a total.
+    const per = typeof paid.per === 'string' && /^[a-z][a-z ]{0,23}$/.test(paid.per) ? ' per ' + paid.per : '';
+    if (paid.per !== undefined && !per) throw new Error('button: `per` is a short lower-case unit ("difference")');
+    return '≈ ' + formatUsdTypical(paid.usd) + per;
   }
   if (!isPrice(paid.low) || !isPrice(paid.high) || paid.high < paid.low) {
     throw new Error('button: an AI-paid range needs low ≤ high, both numbers ≥ 0');
