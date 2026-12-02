@@ -32,7 +32,7 @@
  * connect flow's MCP entry would show — that step is never photographed.
  */
 import { spawn, execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -669,6 +669,28 @@ try {
     const c3 = await clip();
     step('Copy a message for your agent harness puts the update message on the clipboard: replace ALL of the old part, keep the lines outside it, then the current instructions', /Please update The Curator instructions in AGENTS\.md/.test(c3) && /Replace ALL of that part/.test(c3) && /Keep every line OUTSIDE/.test(c3) && /working state lives in The Curator/.test(c3), c3.slice(0, 200));
     await esc(); await closedReader();
+  }
+  // ── R12. nothing needs you (audit item 9: R1's second primary state) ──
+  // The folder gets the CURRENT instructions (what Copy the instructions put
+  // on the clipboard in R7c), and Antigravity saves under its own name.
+  {
+    const repo = path.join(base, 'exhibit-repo');
+    writeFileSync(path.join(repo, 'AGENTS.md'), c2.trim() + '\n');
+    writeFileSync(path.join(repo, 'CLAUDE.md'), c2.trim() + '\n');
+    execFileSync('git', ['-C', repo, 'add', '-A']);
+    execFileSync('git', ['-C', repo, '-c', 'user.name=demo', '-c', 'user.email=demo@example.invalid', 'commit', '-q', '-m', 'instructions']);
+    agentSave('antigravity', 'Gallery map checked against the floor plan', 'Antigravity');
+    // …and its skills are installed where Antigravity reads them (this app's own skills).
+    for (const sk of ['my-curator', 'curator-continuity']) cpSync(path.join(REPO, 'skills', sk), path.join(ws.home, '.gemini/config/plugins/the-curator/skills', sk), { recursive: true });
+    await page.evaluate(() => location.reload());
+    await until('exhibit-site, all set', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+    await tab('now');
+    await until('its check', () => !!document.querySelector('.kit-ho-pick .kit-mk') && !document.querySelector('.kit-ho-pick .kit-mk-working'), null, 30000);
+    await delay(800);
+    const p12 = await r3primaries();
+    const left = await page.evaluate(() => [...document.querySelectorAll('.prj-page .kit-home-need')].map((x) => x.textContent.replace(/\s+/g, ' ').trim().slice(0, 90)));
+    step('R1’s other state: with nothing needing you there is no needs home, and the ONE primary is Copy “continue” prompt', !p12.home && p12.n === 1 && p12.ids[0] === 'prj-copy-continue', JSON.stringify({ p12, left }));
+    await shot('a-running');
   }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
