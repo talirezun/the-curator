@@ -344,6 +344,69 @@ section('§9 P7-1 — the latest note as a compact card');
   throws(() => handoff({ note: { title: 't' }, picks: [{ name: 'x', kind: 'good' }] }), 'an unknown pick state THROWS');
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, m10, m12');
+{
+  // A4: another computer's WRONG-name save is a neutral cell (never ✓) in Pro's column.
+  const d = JSON.parse(readFileSync(path.join(FX, 'saved-elsewhere-other-name.json'), 'utf8'));
+  const pro = M.stepsTableModel(d, { ...MW, pro: true });
+  const col = pro.columns[4];
+  const wrong = pro.rows.map((r) => r.cells[col.id]).find((c) => c && /under/.test(c.line || ''));
+  ok(col && wrong && wrong.kind === 'off', 'A4: another computer’s save under another name is NEUTRAL in Pro’s column, with "under “…”"', JSON.stringify(wrong));
+  const own = M.stepsTableModel(JSON.parse(readFileSync(path.join(FX, 'saved-both.json'), 'utf8')), { ...MW, pro: true });
+  ok(own.rows.some((r) => r.cells[own.columns[4].id] && r.cells[own.columns[4].id].kind === 'ready'), 'A4 control: its own-name save there is ✓');
+  // A8: a cell's second line is escaped.
+  const h = stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { project: { kind: 'needs-you', text: '<i>old</i>', line: '<img src=x onerror=alert(1)>' } }, end: { kind: 'needs-you', word: 'Instructions old' } }] });
+  ok(!/<img|<i>old/.test(h) && /&lt;img/.test(h) && /&lt;i&gt;old/.test(h), 'A8: a cell’s word and its second line are escaped');
+  ok(/kit-st-word">&lt;i&gt;old&lt;\/i&gt;<\/span><span class="visually-hidden"> \(Needs you\)<\/span>/.test(h), 'm13: a cell with a word also says its state to a screen reader');
+  ok(/<table role="table"/.test(h) && /<tr role="row"/.test(h) && /role="rowheader"/.test(h), 'm13: the table keeps its roles when it stacks as cards');
+  // M3: on an OLD block the file-side runs are never "yours".
+  const oldDiff = { added: [{ text: 'get_working_state', after: '' }, { text: 'scope "main",', after: '' }, { text: 'my team uses Linear', after: '' }], missing: [{ text: 'get_project_context', after: '' }], addedRuns: 3, missingRuns: 1 };
+  const o = wordDiff({ diff: oldDiff, old: true });
+  ok(!/>yours</.test(o) && /old Curator words/.test(o) && /in your file/.test(o), 'M3: an old block says "old Curator words" and "in your file" — never "yours"', text(o));
+  ok(/old Curator words<\/span><span class="kit-diff-text">“scope &quot;main&quot;,”/.test(o), 'M3: scope "main" is The Curator’s old words (it goes with the update)');
+  ok(/>yours</.test(wordDiff({ diff: { added: [{ text: 'my own line' }] } })), 'M3 control: a current block’s additions are "yours"');
+  const e2 = P.instructionsDrawerBody({ files: [{ name: 'AGENTS.md', kind: 'needs-you', word: 'old', readers: ['Codex'], diff: oldDiff }], old: { name: 'AGENTS.md' }, folder: { display: '~/x' }, pro: true });
+  ok(!/>yours</.test(e2) && /old Curator words/.test(e2), 'M3: the instructions drawer draws an old file’s difference with the honest labels');
+  // m1: a negation in the owner's edits is said OUTSIDE the closed fold, both modes.
+  const negDiff = { added: [{ text: 'Never push to main', after: '', negation: true }], addedRuns: 1 };
+  for (const pr of [false, true]) {
+    const f = P.diffFold('Your edits', negDiff, pr, 'k');
+    const outside = f.slice(0, f.indexOf('<details'));
+    ok(/Your edits include “not” or “never”/.test(outside) && !/kit-viz-need|status-attn/.test(outside), 'm1 (' + (pr ? 'Pro' : 'Simple') + '): the negation is said outside the fold, quiet (not amber)');
+  }
+  // m2: the needs-you › carries a stable id.
+  const nh = P.needsHtml([{ id: 'fix:block-outdated:codex', reason: 'r', detail: 'd', fix: { label: 'F', attrs: { 'data-prj-act': 'x' } }, opens: { id: 'instructions' } }]);
+  ok(/id="prj-need-fix-block-outdated-codex-open" data-kit-row-open="instructions"/.test(nh), 'm2: the ›’s id is the item’s, so a drawer hands focus back to it');
+  ok(/id="prj-need-fix-block-outdated-codex"/.test(nh), 'm10: a fix button’s id is keyed on the item’s kind and harness, never its index');
+  // m5: the two new reason words.
+  ok(M.reasonWordOfItem({ kind: 'block-wrong' }) === 'Wrong project' && M.reasonWordOfItem({ kind: 'block-cap' }) === 'Instructions cut off', 'm5: block-wrong → Wrong project, block-cap → Instructions cut off');
+  // M5: the short needs line.
+  ok(M.needShortLine({ kind: 'block-outdated', file: 'AGENTS.md' }) === 'in AGENTS.md · replace the old Curator part, keep your own lines', 'M5: the old-instructions row is the picture’s one line');
+  ok(/^its save .* went under “main” · one message fixes it$/.test(M.needShortLine({ kind: 'wrong-scope', scope: 'main', at: new Date(Date.now() - 7200e3).toISOString() })), 'M5: the wrong-place row is the picture’s one line');
+  ok(!/commit and push/.test(M.plainSteps('Paste them at the top, then commit and push.')), 'M5: no "commit and push" in Simple');
+  // The header sentence is ONE line (addendum 1).
+  const rows = M.harnessRows(d, MW);
+  const sent = M.statusSentence({ read: { scopes: [{ scope: 'a', machine: 'demo-mac-4d3e2f', harness: 'claude-code', harnessLabel: 'Claude Code', writtenAt: new Date(Date.now() - 600e3).toISOString() }] }, harnessRows: rows, thisNames: M.thisComputerNames(d), machineWord: 'Mac' });
+  ok(!/won’t until/.test(sent) && sent.split('. ').length <= 2, 'the header sentence is one short line (no "won’t until a step from you")', sent);
+}
+{
+  // m12: the ledger removes a listener its un-subscriber names.
+  const src = readFileSync(path.join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
+  const a = src.indexOf('const prjLedger = (() => {');
+  const b = src.indexOf('})();', a) + 5;
+  class ET { constructor() { this.ls = []; } addEventListener(t, f, o) { this.ls.push({ t, f, o }); } removeEventListener(t, f) { this.ls = this.ls.filter((x) => !(x.t === t && x.f === f)); } }
+  globalThis.EventTarget = ET;
+  const ledger = new Function(src.slice(a, b) + '\nreturn prjLedger;')();
+  const el = new ET(); el.nodeType = 1; el.isConnected = true;
+  const fn = () => {};
+  ledger.begin(); el.addEventListener('click', fn); ledger.end();
+  ok(el.ls.length === 1, 'control: one ledger listener');
+  el.removeEventListener('click', fn);
+  ok(el.ls.length === 0, 'm12: removeEventListener with the ORIGINAL function removes the ledger’s stand-in (un-subscribers work)');
+  delete globalThis.EventTarget;
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

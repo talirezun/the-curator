@@ -1,0 +1,292 @@
+#!/usr/bin/env node
+/**
+ * test-projects-glue.js — THE GLUE THAT BUILDS THE REAL MODELS, RUN (audit p7,
+ * R-f / R-g: "the glue … is executed by no offline suite"; source-regex pins
+ * turned back into behaviour pins). OFFLINE.
+ *
+ * Lifts the REAL views/memory.js functions (prjNowModel, prjNeeds,
+ * prjFirstRail, prjAgentsModel, renderProjectsPage, prjSidebarMark,
+ * prjCheckingShown, maybeLoadSetup, prjCopy, wireProjects, harnessDrawer…)
+ * and runs them over the 17 real setup payloads with the real model.js and
+ * page.js, so a page fact is proved by what the page DRAWS:
+ *
+ *   §1 audit M1 — before a first save, the needs-you items are drawn (under
+ *      the rail) and COUNTED in the header and on the tab (A11);
+ *   §2 one count source: the sidebar's mark is the header's count (m3);
+ *   §3 the drawer HEAD says what harnessState says (A3), every payload;
+ *   §4 audit M2 / G4: "Checking…" only with nothing to draw or after 400 ms;
+ *      a kept-from-disk reading never draws a fresh "Resumes" (m6);
+ *   §5 S1, S7, A5 and the step-down, by behaviour;
+ *   §6 M4 the History window; m8 one monogram; M5 one short needs line;
+ *   §7 A6 — the /last route refuses a bad name (in-process express).
+ */
+
+import { readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseHtml, textOf } from './test-helpers/pro-guard.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const M = await import('../src/public/next/views/projects/model.js');
+const P = await import('../src/public/next/views/projects/page.js');
+const S = await import('../src/public/next/views/setup-step.js');
+const D = await import('../src/public/next/shared/drawer.js');
+const BTN = await import('../src/public/next/shared/button.js');
+const F = await import('../src/public/next/shared/format.js');
+const BANDS = await import('../src/public/next/shared/bands.js');
+const LABELS = await import('../src/public/next/shared/labels.js');
+const STATUS = await import('../src/public/next/shared/status.js');
+const MV = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
+
+let passed = 0; let failed = 0;
+function ok(c, m, detail) {
+  if (c) { passed++; console.log('  ✓ ' + m); }
+  else { failed++; console.log('  ✗ ' + m + (detail !== undefined ? ' — ' + String(detail).slice(0, 600) : '')); }
+}
+const section = (t) => console.log('\n' + t);
+const words = (h) => textOf(parseHtml(h)).replace(/\s+/g, ' ').trim();
+
+function liftSrc(src, name) {
+  const m = new RegExp('(?:^|\\n)(?:export\\s+)?(?:async\\s+)?function ' + name + '\\s*\\(').exec(src);
+  if (!m) throw new Error('lift: "' + name + '" not found');
+  const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
+  let p = src.indexOf('(', start), d = 0;
+  for (; p < src.length; p++) { if (src[p] === '(') d++; else if (src[p] === ')') { d--; if (!d) { p++; break; } } }
+  let i = src.indexOf('{', p); d = 0;
+  for (; i < src.length; i++) { if (src[i] === '{') d++; else if (src[i] === '}') { d--; if (!d) { i++; break; } } }
+  return src.slice(start, i).replace(/^export\s+/, "");
+}
+function liftMem(names, env) {
+  const stub = () => '';
+  const scope = new Proxy({}, {
+    has: (t, k) => typeof k === 'string' && !names.includes(k),
+    get: (t, k) => {
+      if (k === Symbol.unscopables) return undefined;
+      if (Object.prototype.hasOwnProperty.call(env, k)) return env[k];
+      if (k in globalThis) return globalThis[k];
+      return stub;
+    },
+    set: (t, k, v) => { env[k] = v; return true; },
+  });
+  // eslint-disable-next-line no-new-func
+  return new Function('__scope', 'with (__scope) {\n' + names.map((n) => liftSrc(MV, n)).join('\n')
+    + '\nreturn { ' + names.join(', ') + ' };\n}')(scope);
+}
+
+const FX = join(ROOT, 'scripts/fixtures/agents-setup');
+const PAYLOADS = readdirSync(FX).filter((f) => f.endsWith('.json')).sort().map((f) => ({ name: f.replace(/\.json$/, ''), data: JSON.parse(readFileSync(join(FX, f), 'utf8')) }));
+const payload = (n) => JSON.parse(JSON.stringify(PAYLOADS.find((p) => p.name === n).data));
+const iso = (ms) => new Date(Date.now() - ms).toISOString();
+const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** The Projects glue, lifted, over a setup payload and a project read. */
+const NAMES = ['prjNowModel', 'prjNowSplit', 'prjSplitNotices', 'prjNeeds', 'prjKitNeeds', 'prjFirstRail', 'firstTaskPromptOf', 'prjSavesPerDay', 'prjMonoOf',
+  'renderProjectsPage', 'prjCheckingShown', 'prjSidebarMark', 'prjAgentsModel', 'harnessDrawer', 'formatAge', 'effectiveSave', 'splitHandoffPreamble', 'harnessOf'];
+function glue(data, read, o = {}) {
+  const calls = { page: null };
+  const state = { activeDomain: 'early-computing', activeProject: 'exhibit-site', projectRead: read, detail: o.detail || null, wsDelete: null, wsDeleteOutcome: null, ...(o.state || {}) };
+  const setup = o.setup !== undefined ? o.setup : { domain: 'early-computing', project: 'exhibit-site', data, loading: false };
+  const env = {
+    ...M, ...P, state, isPro: () => !!o.pro, thisMachine: () => 'Mac',
+    setupFor: () => setup, setupKept: new Map(), keyOf: (a, b) => a + '/' + b, activeKey: () => 'early-computing/exhibit-site',
+    prjSeconds: (row) => { const t = Date.parse(row && (row.writtenAt || row.at)); return Number.isFinite(t) ? Math.round((Date.now() - t) / 1000) : null; },
+    prjNewestDetail: () => o.detail || null, prjMachineName: (x) => x, prjCapture: () => o.capture || null, prjIsHere: () => true,
+    prjHarnessRows: () => (data ? M.harnessRows(data, { machineWord: 'Mac' }) : null),
+    newerOnAnotherMachine: () => null, unlistedCount: () => 0, firstNote: () => null, wsDeleteCardHtml: () => '', escapeHtml: esc,
+    fmtSize: F.fmtSize, fmtCount: F.fmtCount, fmtAge: F.fmtAge, CAPTURE_WINDOW_DAYS: 30, PRJ_QUIET_CHECK_MS: 400,
+    computerRows: M.computerRows, relayWidthFor: P.relayWidthFor, historyBars: P.historyBars, relayModel: M.relayModel,
+    foundationsFacts: () => ({ docs: [], sources: [] }), foundationsBudgetWarning: () => '', prjKitFigure: () => null,
+    COPY_INSTRUCTIONS: P.COPY_INSTRUCTIONS, CONNECT_LABEL: P.CONNECT_LABEL,
+    kitCount: LABELS.count, kitMarker: STATUS.marker,
+    renderCopyOutcome: () => '', prjPanelHtml: o.panel || ((tab, rd) => (rd && rd.scopes && rd.scopes.length ? '' : '')),
+    renderListboxHtml: () => '', prjMoreCfg: () => ({}), prjSentence: () => 'sentence.',
+    renderProjectsPageHtml: (m) => { calls.page = m; return P.renderProjectsPage(m); },
+    stepDownPrimaries: P.stepDownPrimaries, currentTab: () => o.tab || 'now', setupFor0: null,
+    drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip, toolReaderContent: () => null, hooksWordOf: S.hooksWord, effectiveFileOf: S.effectiveFile,
+    connectionNotice: () => null, ageWordsFor: () => '', setupToolPickerCfg: () => ({}), customField: () => '', repoNotice: () => null, repoCandidatesOf: () => [], repoCheckedFiles: () => '', simpleRepo: () => '',
+  };
+  const api = liftMem(NAMES, env);
+  return { api, calls, env, state };
+}
+const NOREAD = { scopes: [], brief: { present: true, text: 'x' } };
+const READ = { scopes: [
+  { scope: 'claude-code', machine: 'demo-mac-4d3e2f', headline: 'Checkout flow', harness: 'claude-code', harnessLabel: 'Claude Code', bytes: 1800, writtenAt: iso(27 * 60e3) }] };
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§1 audit M1 — before a first save the needs-you items are drawn AND counted (A11)');
+{
+  const d = payload('marker-missing');
+  const g = glue(d, NOREAD);
+  const items = g.api.prjNeeds(NOREAD);
+  ok(items.length >= 2, 'control: the real payload has needs-you items with no save', items.length);
+  const m = g.api.prjNowModel(NOREAD);
+  ok(!m.hasSave && Array.isArray(m.needs) && m.needs.length === items.length, 'prjNowModel draws the needs before a first save (never-hide)', m.needs && m.needs.length);
+  const html = P.nowPanel(m);
+  const home = (/<section class="kit-home-needs"[\s\S]*?<\/section>/.exec(html) || [''])[0];
+  ok(home && html.indexOf('kit-home-needs') > html.indexOf('data-viz="steps"'), 'they are UNDER the first-visit rail');
+  ok(items.every((it) => words(home).includes(words(it.reason))), 'every item says its reason', words(home).slice(0, 200));
+  ok(BANDS.primaryCount(home) === 0 && BANDS.primaryCount(html) <= 1, 'the rail’s pending step keeps the one primary; the rows’ fixes are secondary');
+  g.api.renderProjectsPage();
+  ok(g.calls.page && g.calls.page.needs === items.length, 'A11: the header and tab are given the REAL count (no save)', g.calls.page && g.calls.page.needs);
+  const page = P.renderProjectsPage(g.calls.page);
+  ok(/◆|data-state="needs-you"/.test(page.slice(0, page.indexOf('data-prj-panel'))) && new RegExp(items.length + ' need').test(words(page)), 'the header says "N need a step" and the tab carries the ◆ count', words(page).slice(0, 200));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§2 one count source — the open project’s sidebar mark is the header’s count (m3)');
+{
+  for (const { name } of PAYLOADS) {
+    const d = payload(name);
+    const g = glue(d, READ);
+    const n = g.api.prjNeeds(READ).length;
+    g.api.renderProjectsPage();
+    const mark = g.api.prjSidebarMark({ domain: 'early-computing', project: 'exhibit-site', scopeCount: 1 });
+    const got = (/<span class="kit-count kit-count-need"[^>]*>(?:<span[^>]*><\/span>)?(\d+)/.exec(mark) || [])[1];
+    ok(n === 0 ? !/kit-count-need/.test(mark) : Number(got) === n && g.calls.page.needs === n, name + ': sidebar ' + (got || 0) + ' = header ' + g.calls.page.needs + ' = items ' + n);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§3 the drawer HEAD says what harnessState says (A3)');
+{
+  let cells = 0;
+  for (const { name } of PAYLOADS) for (const pro of [false, true]) {
+    const d = payload(name);
+    const g = glue(d, READ, { pro });
+    for (const t of d.tools) {
+      const c = g.api.harnessDrawer(t.id);
+      const st = M.harnessState(t, d, { machineWord: 'Mac' });
+      const head = c.drawer.headHtml;
+      cells++;
+      ok(new RegExp('data-state="' + st.kind + '"').test(head) && (!st.word || words(head).includes(st.word)), name + ' · ' + t.id + (pro ? ' (Pro)' : '') + ': the head says ' + st.kind + ' / ' + st.word, words(head).slice(0, 120));
+    }
+  }
+  ok(cells >= 60, 'control: drawer heads checked', cells);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§4 audit M2 / G4 and m6 — cached first, quiet re-check; a kept-from-disk reading never says a fresh Resumes');
+{
+  const g = glue(payload('ready'), READ);
+  const now = 10_000;
+  ok(g.api.prjCheckingShown(null, now) === true, 'nothing to draw: "Checking…" shows');
+  ok(g.api.prjCheckingShown({ loading: false, data: {} }, now) === false, 'a reading, no check running: nothing shows');
+  ok(g.api.prjCheckingShown({ loading: true, data: {}, since: now - 100 }, now) === false, 'a re-check over a reading, under 400 ms: NOTHING shows (G4, the first frame)');
+  ok(g.api.prjCheckingShown({ loading: true, data: {}, since: now - 900 }, now) === true, '…over 400 ms: the quiet marker shows');
+  ok(g.api.prjCheckingShown({ loading: true, data: null, since: now }, now) === true, 'loading with no data: shows');
+  const calm = P.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's.', checking: false, needs: 0, panelHtml: '' });
+  const busy = P.renderProjectsPage({ pro: false, tab: 'now', title: 'p', sentence: 's.', checking: true, needs: 0, panelHtml: '' });
+  ok(/class="prj-checking" aria-hidden="true"/.test(calm) && /class="prj-checking" data-on="1"/.test(busy), 'the marker’s place is reserved in both (no layout shift); only data-on shows it');
+  const d = payload('ready');
+  const kept = glue(d, READ, { setup: { domain: 'early-computing', project: 'exhibit-site', data: d, loading: true, keptAt: iso(3 * 86400e3), since: Date.now() } });
+  const picks = kept.api.prjNowModel(READ).picks;
+  ok(picks.length && !picks.some((p) => p.word === 'Resumes'), 'm6: a reading kept on disk, while the check runs, draws no "Resumes" (its ready picks say Checking…)', JSON.stringify(picks.map((p) => p.word)));
+  kept.api.renderProjectsPage();
+  ok(/^as of /.test(kept.calls.page.asOf), 'm6: …and the header says how old it is ("as of ‹age›")', kept.calls.page.asOf);
+  const fresh = glue(d, READ);
+  ok(fresh.api.prjNowModel(READ).picks.some((p) => p.word === 'Resumes'), 'control: a fresh reading says Resumes');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§5 behaviour pins — S1, S7, A5, the step-down');
+{
+  // S1: the setup check starts with NO project read yet.
+  const calls = [];
+  const s1 = liftMem(['maybeLoadSetup'], { state: { activeDomain: 'd', activeProject: 'p', projectRead: null }, setupFor: () => null, keyOf: (a, b) => a + '/' + b,
+    setupInFlight: null, loadSetup: (dm, pr) => { calls.push(dm + '/' + pr); return Promise.resolve(); }, reportAsyncMountFailure: () => {} });
+  s1.maybeLoadSetup(1);
+  ok(calls.join() === 'd/p', 'S1: the setup check starts on selection, before the project read lands', calls.join());
+  // S7: "Copied ✓" is on the button BEFORE the clipboard answers; a refusal rolls it back.
+  const attrs = new Map();
+  const btn = { id: 'prj-copy-continue', getAttribute: () => null };
+  const doc = { querySelectorAll: (sel) => (sel === '#prj-copy-continue' ? [{ setAttribute: (k, v) => attrs.set(k, v) }] : sel === '[data-prj-flash]' ? [...(attrs.has('data-prj-flash') ? [{ removeAttribute: () => attrs.delete('data-prj-flash') }] : [])] : []) };
+  let resolveCopy; let rejectCopy;
+  const toasts = [];
+  const env7 = { document: doc, navigator: { clipboard: { writeText: () => new Promise((res, rej) => { resolveCopy = res; rejectCopy = rej; }) } }, showToast: (t) => toasts.push(t.tone),
+    PRJ_FLASH_MS: 1500, setTimeout: () => 0, prjFlash: null };
+  const s7 = liftMem(['prjCopy', 'prjFlashOn', 'prjFlashApply'], env7);
+  const pr = s7.prjCopy(btn, 'x', 'Copied');
+  ok(attrs.get('data-prj-flash') === 'Copied ✓', 'S7: "Copied ✓" is on the pressed button before the clipboard promise resolves');
+  resolveCopy(); await pr;
+  ok(toasts.join() === 'success', '…and the success toast follows');
+  const pr2 = s7.prjCopy(btn, 'x', 'Copied');
+  rejectCopy(new Error('no')); await pr2;
+  ok(!attrs.has('data-prj-flash') && toasts.includes('danger'), 'S7: a refused write rolls the face back, with a toast');
+  // A5: the face is re-applied after every paint (wireProjects calls prjFlashApply before its once-guard).
+  let applied = 0;
+  const page = { __prjWired: true };
+  liftMem(['wireProjects'], { maybeLoadNewest: () => {}, prjFlashApply: () => { applied++; }, document: { querySelector: (s) => (s === '.prj-page' ? page : null), getElementById: () => null } }).wireProjects(1);
+  ok(applied === 1, 'A5: every paint re-applies "Copied ✓" (wireProjects, even when the page is already wired)');
+  // The step-down: an open editor's primary and the view's primary never make two (the page would throw).
+  const flow = '<button type="button" class="btn btn-primary" id="mem-brief-save">Save</button><button type="button" class="btn btn-primary" id="other">x</button>';
+  const sd = glue(payload('ready'), READ, { panel: () => flow, tab: 'kit' });
+  let threw = '';
+  try { sd.api.renderProjectsPage(); } catch (e) { threw = e.message; }
+  const out = threw ? '' : P.renderProjectsPage(sd.calls.page);
+  ok(!threw && BANDS.primaryCount(out) === 1 && /class="btn btn-primary" id="mem-brief-save"/.test(out), 'the view steps an extra primary down — ONE primary, the page never throws', threw);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§6 M4 the History window; m8 one monogram; M5 one short needs line');
+{
+  const d = payload('saved-both');
+  const cap = { savesByTool: { windowSeconds: 7 * 86400, tools: [{ id: 'antigravity', events: 5 }, { id: 'claude-code', events: 2 }] }, relay: { saves: [] } };
+  const g = glue(d, READ, { capture: cap });
+  const m = g.api.prjNowModel(READ);
+  ok(/^7 saves in 7 days/.test(m.history.line), 'M4: the History line says the count’s OWN window ("7 saves in 7 days")', m.history.line);
+  const cap30 = { savesByTool: { windowSeconds: 30 * 86400, tools: [{ id: 'antigravity', events: 5 }] }, relay: { saves: [] } };
+  ok(/in 30 days/.test(glue(d, READ, { capture: cap30 }).api.prjNowModel(READ).history.line), 'M4: …from the data, not a constant');
+  const rd = { scopes: [{ scope: 'codex', machine: 'm', headline: 'h', harness: 'codex', harnessLabel: 'OpenAI Codex CLI', writtenAt: iso(60e3) }] };
+  const dd = payload('ready'); dd.tools.push({ ...dd.tools[0], id: 'codex', label: 'OpenAI Codex CLI' });
+  const g8 = glue(dd, rd, { detail: { current: { present: true, text: '## Where things stand\nx' } } });
+  const m8 = g8.api.prjNowModel(rd);
+  const pk = m8.picks.find((p) => p.id === 'codex');
+  ok(m8.note && pk && m8.note.mono === pk.mono && pk.mono === 'CX', 'm8: the note card’s monogram is the pick’s ("CX", never "OC")', JSON.stringify([m8.note && m8.note.mono, pk && pk.mono]));
+  for (const { name } of PAYLOADS) {
+    const items = glue(payload(name), READ).api.prjNeeds(READ);
+    // A row with a drawer is ONE short line (the sentence is in the drawer);
+    // a row with no drawer keeps its own words (never-hide), in plain steps.
+    for (const it of items) {
+      ok(!/commit and push|Missing from it/i.test(it.detail || '') && (!it.opens || String(it.detail || '').length <= 160), name + ': "' + String(it.reason).slice(0, 50) + '" — one short line, no developer words', it.detail);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§7 A6 — GET …/last refuses a bad name, an unknown domain, and answers a good one');
+{
+  const base = mkdtempSync(join(os.tmpdir(), 'curator-last-'));
+  const domains = join(base, 'domains'); mkdirSync(join(domains, 'work', 'wiki'), { recursive: true });
+  writeFileSync(join(domains, 'work', 'CLAUDE.md'), '# work\n');
+  process.env.CURATOR_TEST_DOMAINS_DIR = domains;
+  const paths = await import('../src/brain/paths.js');
+  paths.__setUserDataDirOverride(join(base, 'ud'));
+  const cfg = await import('../src/brain/config.js');
+  if (typeof cfg.__setDomainsDirOverride === 'function') cfg.__setDomainsDirOverride(domains);
+  const express = (await import('express')).default;
+  const router = (await import('../src/routes/setup.js')).default;
+  const app = express(); app.use('/api/setup', router);
+  const srv = await new Promise((res) => { const s = app.listen(0, '127.0.0.1', () => res(s)); });
+  const url = 'http://127.0.0.1:' + srv.address().port + '/api/setup/projects/';
+  const get = async (p) => { const r = await fetch(url + p); let b = null; try { b = await r.json(); } catch { b = null; } return { status: r.status, body: b }; };
+  const bad = await get('work/..%2F..%2Fetc/last');
+  ok(bad.status === 400, 'a traversal in the project name is refused (400)', bad.status);
+  const bad2 = await get('..%2Fx/p/last');
+  ok(bad2.status === 400 || bad2.status === 404, 'a bad domain is refused', bad2.status);
+  const unk = await get('nope/p/last');
+  ok(unk.status === 404, 'an unknown domain is 404', unk.status);
+  const none = await get('work/fresh/last');
+  ok(none.status === 200 && none.body && none.body.ok === false && none.body.reason === 'no-reading', 'a good pair with no reading: 200 {ok:false, reason:"no-reading"}', JSON.stringify(none));
+  const R = await import('../src/brain/setup-readings.js');
+  await R.keepSetupReading('work', 'fresh', { ok: true, tools: [{ id: 'x', evidence: [{ heading: 'Instruction block', lines: ['added “MY SECRET LINE”'] }] }] });
+  const got = await get('work/fresh/last');
+  ok(got.body && got.body.ok === true && got.body.reading.tools[0].id === 'x' && !JSON.stringify(got.body).includes('MY SECRET LINE'), 'a kept reading comes back WITHOUT its evidence lines (audit m4: no file text kept)', JSON.stringify(got.body).slice(0, 200));
+  ok(await R.forgetSetupReading('work', 'fresh') === true && (await get('work/fresh/last')).body.reason === 'no-reading', 'forgetting a project’s reading (its delete) removes it');
+  srv.close();
+  paths.__setUserDataDirOverride(null);
+}
+
+console.log('\n' + '─'.repeat(60));
+console.log('Passed: ' + passed + '   Failed: ' + failed);
+process.exit(failed ? 1 : 0);
