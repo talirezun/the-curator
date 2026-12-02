@@ -3862,7 +3862,7 @@ function wireListeners(token) {
         const last = sbLastActionOf(action);
         if (last) card.lastAction = last;
         if (inSection()) sbFocusWant = sbFocusAfterPress(card, connId, action, btn.getAttribute('data-sb-key'));
-        else teamOneConfirm(action);
+        else { teamOneConfirm(action); teamWantFocus(btn, connId, action); }
         onCardButton(token, connId, action);
       });
     });
@@ -4915,6 +4915,10 @@ function refreshTeamDrawer(token) {
   const d = tb.drawer;
   if (!d || !isCurrentReader(d.epoch)) { tb.drawer = null; return; }
   openTeamDrawer(token, d);
+  // The drawer re-drawn (the invite code arrived): focus that was in it —
+  // now on body — lands on the control pressed or the drawer's heading.
+  tbFocus = tbFocus || { want: [], at: Date.now() };
+  teamRestoreFocus();
 }
 function bindTeamDrawer(token) {
   const root = typeof document !== 'undefined' ? document.getElementById('reader-root') : null;
@@ -4922,6 +4926,7 @@ function bindTeamDrawer(token) {
   root.querySelectorAll('[data-tb-act]').forEach((el) => {
     el.addEventListener('click', (e) => {
       if (el.getAttribute('aria-disabled') === 'true') { e.preventDefault(); return; }
+      teamWantFocus(el, '', el.getAttribute('data-tb-act'));
       teamDrawerAct(token, el.getAttribute('data-tb-act'), el);
     });
   });
@@ -5090,6 +5095,7 @@ function wireTeam(token) {
     el.__tbBound = true;
     el.addEventListener('click', () => {
       if (el.getAttribute('aria-disabled') === 'true') return;
+      teamWantFocus(el, el.getAttribute('data-tb-id') || '', el.getAttribute('data-tb-act'));
       teamPageAct(token, el.getAttribute('data-tb-act'), el);
     });
   });
@@ -5112,6 +5118,63 @@ function wireTeam(token) {
     tb.acting[id] = now;
   }
   teamEnsurePeople(token);
+  teamRestoreFocus();
+}
+
+// ── Focus on Team's brain (integration fix, 2026-12-02) ──────────────────
+// The old Shared Brain tab put focus back after a repaint (sbFocusWant /
+// restoreSbFocus) only when it was HOSTED; Team's brain had no such step, so
+// a press whose control a repaint removed (Send's Cancel and Send, Combine,
+// Turn on Pro, "I've stored it — hide", Remove ‹member›, a finished revoke,
+// the Invite drawer re-opened when its code loads, the wizard closing) left
+// focus on <body>. The press records where focus should go; after each paint
+// that finds focus on body (or the document), the first of those that is
+// drawn takes it: the same control, a confirm's Cancel, the control that
+// opens what was just closed, then the drawer's or the page's heading.
+// It never takes focus from a control the person moved to. The request is
+// kept until the next press or TB_FOCUS_MS, so an action's later paints are
+// covered too.
+let tbFocus = null;
+const TB_FOCUS_MS = 120000;
+function teamWantFocus(el, connId, action) {
+  const a = String(action || '');
+  const want = [];
+  if (el && typeof el.getAttribute === 'function') {
+    if (el.id) want.push('#' + el.id);
+    const k = el.getAttribute('data-sb-key');
+    if (k) want.push('[data-sb-key="' + k.replace(/["\\]/g, '') + '"]');
+  }
+  want.push('.sbp-confirm [data-sb-action$="-cancel"]');
+  const open = a.replace(/-(confirm|cancel|close)$/, '-open');
+  if (open !== a) {
+    const scope = connId ? '.sb-card[data-conn-id="' + String(connId).replace(/["\\]/g, '') + '"] ' : '';
+    want.push(scope + '[data-sb-action="' + open + '"]', '[data-sb-action="' + open + '"]');
+  }
+  tbFocus = { want, at: Date.now() };
+}
+function teamRestoreFocus() {
+  if (typeof document === 'undefined' || !tbFocus) return;
+  if (Date.now() - tbFocus.at > TB_FOCUS_MS) { tbFocus = null; return; }
+  const a = document.activeElement;
+  if (a && a !== document.body && a !== document.documentElement) return;
+  const reader = document.getElementById('reader-root');
+  const readerOpen = !!(reader && reader.querySelector && reader.querySelector('#kit-drawer-title'));
+  const view = document.getElementById('view-root');
+  const q = (root, sel) => { try { return root ? root.querySelector(sel) : null; } catch { return null; } };
+  const visible = (el) => !!el && typeof el.getClientRects === 'function' && el.getClientRects().length > 0;
+  const roots = readerOpen ? [reader] : [view];
+  let el = null;
+  for (const sel of tbFocus.want) {
+    for (const r of roots) { const c = q(r, sel); if (visible(c)) { el = c; break; } }
+    if (el) break;
+  }
+  el = el || (readerOpen ? q(reader, '#kit-drawer-title')
+    : (q(view, '#tb-crumb-list') || q(view, '#tb-start-join') || q(view, '.kit-op-title, h1')));
+  if (!el || typeof el.focus !== 'function') return;
+  if (!el.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) el.setAttribute('tabindex', '-1');
+  try { el.focus({ preventScroll: true }); } catch { try { el.focus(); } catch { /* not focusable */ } }
+  // Kept (until the next press or its expiry): an action's later paints —
+  // Sending… then its outcome — can replace the control focus went to.
 }
 
 if (typeof onProChange === 'function') {

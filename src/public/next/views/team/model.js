@@ -287,7 +287,10 @@ export function sendRowWords(conn, o = {}) {
 export function firstSteps(conn) {
   const steps = SBM.nextSteps({ conn, invited: true });
   if (!steps || SBM.hasPushed(conn)) return null;
-  return steps.map((s) => ({ key: s.key, label: s.title, state: s.done ? 'done' : 'todo' }));
+  // Team's brain says "Combine", never "synthesis" (TEAM_FORBIDDEN): the
+  // card's step title is the old tab's words (integration fix, 2026-12-02).
+  const words = { synth: 'Combine, so the shared wiki fills' };
+  return steps.map((s) => ({ key: s.key, label: words[s.key] || s.title, state: s.done ? 'done' : 'todo' }));
 }
 
 /** This connection's facts (Simple: one row; Pro: the facts grid; the drawer: all). */

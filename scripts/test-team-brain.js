@@ -346,5 +346,14 @@ section('§5 the drawers');
   ok(/the app does not create it/.test(words(TP.startJoinDrawer({ chosen: 'start' }).bodyHtml)), 'Start: the repository is made on GitHub first');
 }
 
+// Integration fix (2026-12-02): the first-steps rail never says "synthesis".
+{
+  const fresh = { ...LAB, last_contribution_at: null, last_push_at: null, last_synthesis_at: null, last_pull_at: null, pushed_count: 0 };
+  const steps = TM.firstSteps(fresh) || [];
+  const labels = steps.map((s) => s.label).join(' · ');
+  ok(steps.length > 0 && steps.some((s) => s.key === 'synth') && TM.TEAM_FORBIDDEN.every((re) => !re.test(labels)) && /Combine/.test(labels),
+    'before a first send, the steps rail says Combine and none of the forbidden words', labels);
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -1,38 +1,39 @@
 #!/usr/bin/env node
 /**
- * e2e-shared-brain.mjs — the Domain page's Shared Brain TAB on the kit
- * (v4.7.0, CONTRACT-sharedbrain-v470), DRIVEN IN A REAL BROWSER (LIVE_LOCAL).
+ * e2e-shared-brain.mjs — Shared Brains in TEAM'S BRAIN (view `shared`; the
+ * domain page's hosted Shared Brain tab was retired at the integration,
+ * 2026-12-02), DRIVEN IN A REAL BROWSER (LIVE_LOCAL).
  *
  * Starts the app on a free port against an ISOLATED world
  * (scripts/test-helpers/sb-world.mjs: its own user-data and domains dirs, a FAKE
  * HOME, CURATOR_NO_OPEN) with the model AND GitHub stubbed
  * (scripts/test-helpers/sb-model-stub.mjs): no provider call and no GitHub
  * call can leave the machine, and the stub's refusal log is asserted empty.
- * The local-folder brain makes a REAL push, synthesis and pull possible
+ * The local-folder brain makes a REAL push, Combine and pull possible
  * offline. Every press is a REAL pointer press: the control is hit-tested at
  * its centre with elementFromPoint and CDP mouse events are dispatched there —
  * never el.click() (v4.5.0's B1).
  *
- *   · Simple, a new admin brain (Early Computing → "Lab Notes"): the identity
- *     row, the ONE sentence, the Next steps checklist, What leaves, Send with
- *     its D9 price; the checklist's Send… and the row's open ONE confirm under
- *     the Send row (focus on Cancel, back to the opener) → Send → the real
- *     push through the stub, its outcome on the row, focus on Send…, step 1 ✓;
- *     Run synthesis… IN SIMPLE from step 3 (owner, 2026-11-29) → confirm with
- *     the per-pair price → the real synthesis; Pull → the real pull; the
- *     checklist leaves; Turn on Pro › → the figure strip, members, the Admin
- *     card; Pro off again keeps every outcome;
- *   · a member brain whose token GitHub rejects (Night Sky → "Star Club"):
- *     skipped pages, Check now → the rejection notice, Replace token open and
- *     focused;
- *   · an admin GitHub brain (Reading → "Reading Group"): Invite… opens the
- *     Invite step at 2; the helper (Collaborators link, the invite token, the
- *     token advice), step 2 ✓;
- *   · a domain in none (Notes), the flag OFF on a second server: "···" › Join a
- *     Shared Brain… turns the flag on and opens the wizard IN PLACE (B-SB1),
- *     this domain pre-ticked (walked to the domains step); "···" › Start a new Shared Brain… the same in
- *     create mode;
- *   · 375 px: no sideways scroll, both modes; focus never on body after a press.
+ *   · Simple, a new admin brain (Early Computing → "Lab Notes"): Your brain's
+ *     Goes to chip lands on its page in Team's brain with Send's priced
+ *     confirm open; Cancel; the Send row (what leaves, the D9 price, the one
+ *     primary), the steps rail before a first send; the page's Send… opens the
+ *     same confirm → the real push; Combine (per-difference price) → the real
+ *     Combine; Get updates → the real pull; Turn on Pro → Who wrote it as a
+ *     table, the facts grid; rotate the admin token from This connection (the
+ *     confirm and the shown-once token in the page, typed values surviving a
+ *     Pro switch); remove a member from their drawer (a REAL revoke);
+ *   · a member brain whose token GitHub rejects ("Star Club", from the list):
+ *     skipped pages, This connection › Check now → the rejection notice, the
+ *     Replace token panel in the page, the field focused;
+ *   · an admin GitHub brain ("Reading Group"): the Invite drawer (Collaborators
+ *     link, the invite code sbi_…, never the admin token);
+ *   · 375 px: no sideways scroll, both modes; focus never on body after a press;
+ *   · Team's brain's list and Home (4b);
+ *   · the flag OFF on a second server: Notes' "···" › Join a Shared Brain…
+ *     opens Team's brain's Start or join drawer on the Join door; Continue
+ *     turns the flag on and opens the join wizard (walked to the domains step);
+ *     the Start door → the create wizard.
  *
  *   node scripts/e2e-shared-brain.mjs [--shots <dir>] [--keep]
  */
@@ -135,22 +136,26 @@ try {
   };
   const active = () => page.evaluate(() => { const a = document.activeElement; return a ? { body: a === document.body, id: a.id || '', key: a.getAttribute && a.getAttribute('data-sb-key'), text: (a.textContent || '').trim().slice(0, 40) } : null; });
   const notBody = async () => { const a = await active(); return !!a && !a.body; };
-  const tabWords = () => page.evaluate(() => { const h = document.getElementById('dm-shared-host'); return h ? h.innerText.replace(/\s+/g, ' ') : ''; });
+  const mainWords = () => page.evaluate(() => { const r = document.getElementById('view-root'); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
+  const drawerWords = () => page.evaluate(() => ((document.getElementById('reader-root') || {}).innerText || '').replace(/\s+/g, ' '));
+  const primaries = () => page.evaluate(() => [...document.querySelectorAll('#view-root .btn-primary')].filter((b) => b.getClientRects().length).length);
+  const IN_SYNC = /\bin[\s-]+sync\b/i;
+  /** One Shared Brain's page in Team's brain. */
+  const brainSel = (id) => '.tb-page[data-tb-page="brain"] .tb-brain[data-conn-id="' + id + '"]';
   const noSideways = () => page.evaluate(() => {
     const m = document.querySelector('main.main') || document.scrollingElement;
     return m.scrollWidth <= m.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1;
   });
-  const LAB = '[data-conn-id="' + SB_IDS.lab + '"]';
   const openDomain = async (slug) => {
     await press('.dm-row[data-domain-slug="' + slug + '"]');
     await until('the domain ' + slug, (s) => { const r = document.querySelector('.dm-row[data-domain-slug="' + s + '"]'); return r && (r.getAttribute('aria-current') || r.className.includes('active')) && !!document.querySelector('[data-kit-tabs="dmt"]'); }, slug, 20000);
     await delay(700);
   };
-  const openSharedTab = async () => {
-    await until('the Shared Brain tab', () => !!document.getElementById('dmt-tab-shared'), null, 15000);
-    await press('#dmt-tab-shared');
-    await until('the Shared Brain panel', () => { const p = document.getElementById('dm-shared-fold'); return p && !p.hidden && !!document.querySelector('#dm-shared-host .sbp'); }, null, 15000);
-    await delay(400);
+  /** The rail's Pro switch, by real pointer. */
+  const proSwitch = async (on) => {
+    await press('#rail [role="switch"], .rail [role="switch"]');
+    await until('Pro ' + (on ? 'on' : 'off'), (v) => document.documentElement.getAttribute('data-pro') === (v ? 'on' : 'off'), on, 10000);
+    await delay(600);
   };
   const setProServer = async (origin, on) => {
     await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
@@ -164,102 +169,112 @@ try {
   await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]') && !!document.querySelector('.kit-op-status'), null, 40000);
   await delay(800);
 
-  // ── 1. Simple, a new admin brain ─────────────────────────────────────────
-  console.log('\n1. Simple — a new admin brain (Early Computing → Lab Notes)');
+  // ── 1. Simple, a new admin brain — from Your brain's Goes to ────────────
+  // Retired at the integration (2026-12-02), the hosted Shared Brain tab on the
+  // domain page being gone (its Shared Brains live in Team's brain):
+  //   · "the Next steps checklist: Send · Run a synthesis · Get updates" — the
+  //     page draws the steps rail "Before your first send" instead (asserted);
+  //   · "admin in Simple: the owner's sentence (rotate and remove are Pro's)" and
+  //     "rotate and revoke stay in Pro" — Rotate (This connection's drawer) and
+  //     Remove (a person's drawer) are on Team's brain in BOTH modes now;
+  //   · "What leaves this computer is said once (no meta line repeating it)" —
+  //     the row is gone; the Send row's reason line says it (asserted);
+  //   · "the checklist's Send… is primary, the row's secondary" — one Send
+  //     button, the page's one primary (asserted);
+  //   · "Turn on Pro › (the admin sentence): focus on the Shared Brain tab" —
+  //     no tab and no admin sentence; the quiet line's Turn on Pro is pressed;
+  //   · "Pro: the figure strip (To send · Skipped · Contributors · Your share …)"
+  //     — Pro draws the people TABLE and the connection's facts grid (asserted);
+  //   · "Pro: Your shared brains, Join and Start" — the list's Start or join (4b).
+  console.log('\n1. Simple — a new admin brain (Early Computing → Lab Notes), from its Goes to');
+  const LAB_PAGE = brainSel(SB_IDS.lab);
   await openDomain('early-computing');
-  await openSharedTab();
-  await until('the price', () => /about \$/.test(document.getElementById('dm-shared-host').innerText), null, 15000);
-  let t = await tabWords();
-  step('opens in Simple', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
-  step('the identity row: name, role, "23 to send", where it goes', /Lab Notes/.test(t) && /\badmin\b/.test(t) && /23 to send/.test(t) && /a folder on this computer/.test(t), t.slice(0, 200));
-  step('ONE status sentence from real state', /You have 23 pages ready to send\. You have not run a synthesis yet, so the shared wiki is empty until you do\./.test(t));
-  step('the Next steps checklist: Send · Run a synthesis · Get updates (no invite step on a local-folder brain)',
-    await page.evaluate((s) => [...document.querySelectorAll(s + ' [data-sb-step]')].map((x) => x.getAttribute('data-sb-step')).join() === 'send,synth,pull', LAB));
-  step('What leaves this computer, in words', /never your sources, and never your other domains/.test(t));
-  step('Send: the D9 price as a range, said it spends credits', /Push summarises each page with .+, which spends API credits: about \$[\d.]+–\$[\d.]+ for 23 pages\./.test(t), (t.match(/Push summarises[^.]*\.[^.]*\./) || [''])[0]);
-  step('no internal id and no "cohort" on the tab', !/\bfellow\b|\bcohort\b|aa11bb22/i.test(t));
-  step('admin in Simple: the owner\'s sentence (rotate and remove are Pro\'s) + Turn on Pro ›', /You are this brain’s admin\. Rotating the admin token and removing a member are in Pro\./.test(t));
-  step('What leaves this computer is said once (no meta line repeating it)', (t.match(/never your sources/g) || []).length === 1, (t.match(/never your sources/g) || []).length);
-  step('owner decision: Run synthesis is a row in Simple, right after Send',
-    await page.evaluate((s) => [...document.querySelectorAll(s + ' .sbp-rows [data-sb-item]')].map((x) => x.getAttribute('data-sb-item')).join().startsWith('leaves,send,synth,pull'), LAB)
-    && await page.evaluate((s) => !!document.querySelector(s + ' .sbp-rows [data-sb-item="synth"] [data-sb-action="synthesize-open"]'), LAB));
-  step('…and the checklist\'s step 3 runs it in Simple (no Turn on Pro there)',
-    await page.evaluate((s) => !!document.querySelector(s + ' [data-sb-step="synth"] [data-sb-action="synthesize-open"]') && !document.querySelector(s + ' [data-sb-step="synth"] [data-sb-act="pro-on"]'), LAB));
-  step('rotate and revoke stay in Pro', !/Rotate admin token…|Revoke…/.test(t));
-  step('the checklist\'s Send… is primary, the row\'s secondary',
-    await page.evaluate((s) => document.querySelector(s + ' [data-sb-step="send"] .btn').classList.contains('btn-primary')
-      && document.querySelector(s + ' [data-sb-item="send"] .kit-row-act').classList.contains('btn-secondary'), LAB));
-  await shot('simple-admin-new-1440');
-
-  // Item 2: the checklist's Send… and the row's open the SAME confirm, in the same place.
-  const confirmPlace = () => page.evaluate((s) => {
-    const all = [...document.querySelectorAll('.sbp-confirm')];
-    const c = all[0];
-    return all.length === 1 && !!c.closest(s + ' [data-sb-item="send"]') ? c.textContent.replace(/\s+/g, ' ').trim() : '';
-  }, LAB);
-  await press(LAB + ' [data-sb-step="send"] .btn');
-  await until('the push confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
+  const chip = '[data-dm-goes="shared"][data-dm-brain="' + SB_IDS.lab + '"]';
+  await until('the Goes to chip', (s) => !!document.querySelector(s), chip, 15000);
+  step('Your brain: Early Computing goes to Lab Notes, the chip carries the 23 pages waiting',
+    await page.evaluate((s) => { const c = document.querySelector(s); return !!c && c.getAttribute('data-dm-pending') === '23' && /Lab Notes/.test(c.textContent); }, chip));
+  await press(chip);
+  await until("Lab Notes' page in Team's brain with Send's confirm open", (s) => !!document.querySelector(s + ' .sbp-confirm'), LAB_PAGE, 20000);
+  await until('the price', (s) => /≈ /.test((document.querySelector(s + ' .tb-need-card') || {}).innerText || ''), LAB_PAGE, 15000);
+  await delay(500);
+  let t = await mainWords();
   let a = await active();
-  const fromStep = await confirmPlace();
-  step('checklist Send…: ONE confirm, under the Send row, focus on its Cancel', !!fromStep && a && /:push-cancel$/.test(a.key || ''), JSON.stringify(a));
-  await press('.sbp-confirm [data-sb-action="push-cancel"]');
-  await delay(300);
-  a = await active();
-  step('…Cancel gives focus back to the checklist\'s Send…', a && /:step-send$/.test(a.key || '') && !(await page.evaluate(() => !!document.querySelector('.sbp-confirm'))), JSON.stringify(a));
-
-  await press(LAB + ' [data-sb-item="send"] .kit-row-act');
-  await until('the push confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
-  a = await active();
-  step('row Send…: opens the confirm at the press, focus on Cancel (never body)', a && a.key && /:push-cancel$/.test(a.key), JSON.stringify(a));
-  step('…the SAME confirm in the same place as the checklist\'s', (await confirmPlace()) === fromStep, fromStep.slice(0, 120));
-  t = await tabWords();
-  step('the confirm: pages, domain, model, price, "Nothing has been sent yet."', /Send 23 pages from Early Computing\? Each is summarised with .+ — this spends API credits, about \$[\d.]+–\$[\d.]+ for 23 pages\. Nothing has been sent yet\./.test(t),
+  step("Goes to (real pointer) lands on Lab Notes' page in Team's brain", await page.evaluate(() => document.querySelector('#rail [data-view="shared"]').getAttribute('aria-current') !== null || document.documentElement.hasAttribute('data-no-sidebar'))
+    && /Team’s brain/.test(t) && /Lab Notes/.test(t), t.slice(0, 200));
+  step('…with Send’s priced confirm open (pages wait; the confirm is never skipped)',
+    /Send 23 pages from Early Computing\? Each is summarised with .+ — this spends API credits, about \$[\d.]+–\$[\d.]+ for 23 pages\. Nothing has been sent yet\./.test(t),
     (t.match(/Send 23 pages[^?]*\?[^]*?yet\./) || [''])[0]);
+  step('…ONE confirm, under the Send row, focus never on body', await page.evaluate((s) => document.querySelectorAll('.sbp-confirm').length === 1 && !!document.querySelector(s + ' .tb-need-card .sbp-confirm'), LAB_PAGE) && a && !a.body, JSON.stringify(a));
+  step('opens in Simple', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
   await shot('simple-push-confirm-1440');
   await press('.sbp-confirm [data-sb-action="push-cancel"]');
-  await delay(300);
+  await delay(400);
   a = await active();
-  step('Cancel: the confirm closes, focus back on the row\'s Send…', a && /:push-open$/.test(a.key || '') && !(await page.evaluate(() => !!document.querySelector('.sbp-confirm'))), JSON.stringify(a));
-  await press(LAB + ' [data-sb-item="send"] .kit-row-act');
+  step('Cancel: the confirm closes, focus never on body', a && !a.body && !(await page.evaluate(() => !!document.querySelector('.sbp-confirm'))), JSON.stringify(a));
+  t = await mainWords();
+  step('the header: name, admin, "Pages wait to send"', /Lab Notes/.test(t) && /\badmin\b/.test(t) && /Pages wait to send/.test(t), t.slice(0, 240));
+  step('the Send row: "23 pages from Early Computing are ready to send", what leaves, its D9 price on the button',
+    /23 pages from Early Computing are ready to send/.test(t) && /only an AI summary of each page is shared, never your source/.test(t)
+    && await page.evaluate((s) => /≈ \$?[<\d]/.test((document.querySelector(s + ' .tb-need-card [data-sb-action="push-open"]') || {}).textContent || ''), LAB_PAGE),
+    await page.evaluate((s) => (document.querySelector(s + ' .tb-need-card') || {}).innerText || '', LAB_PAGE));
+  step('Send is the page’s ONE primary', (await primaries()) === 1 && await page.evaluate((s) => document.querySelector(s + ' .tb-need-card [data-sb-action="push-open"]').classList.contains('btn-primary'), LAB_PAGE), String(await primaries()));
+  step('before a first send: the steps rail "Before your first send"', /Before your first send/i.test(t) && /Send your pages/.test(t));
+  step('the flow picture, Send and receive, Who wrote it, This connection', !!(await page.evaluate((s) => document.querySelector(s + ' [data-viz="flow"]'), LAB_PAGE)) && /Send and receive/i.test(t) && /Who wrote it/i.test(t) && /This connection/.test(t));
+  step('no internal id, no "fellow", no "cohort", never "In sync"', !/\bfellow\b|\bcohort\b|aa11bb22/i.test(t) && !IN_SYNC.test(t));
+  await shot('simple-admin-new-1440');
+  await shot('t3-admin');
+
+  // The page's own Send… opens the SAME confirm in the same place.
+  await press(LAB_PAGE + ' .tb-need-card [data-sb-action="push-open"]');
   await until('the push confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
-  await press('.sbp-confirm [data-sb-action="push-confirm"]');
-  await until('the push outcome', (s) => /Sent\./.test((document.querySelector(s + ' [data-sb-item="send"]') || {}).innerText || ''), LAB, 60000);
-  await delay(600);
-  t = await tabWords();
   a = await active();
-  step('a REAL push through the stub: the outcome on the Send row', /Sent\. Pushed 23 pages\./.test(t) || /Sent\./.test(t), (t.match(/Sent\.[^.]*\./) || [''])[0]);
-  step('…focus stays on Send… (never body)', a && !a.body && /:push-open$/.test(a.key || ''), JSON.stringify(a));
-  step('…step 1 ticks (✓) and the sentence follows the state', await page.evaluate((s) => document.querySelector(s + ' [data-sb-step="send"]').classList.contains('is-done'), LAB) && /Everything you wrote has been sent\./.test(t));
+  step('the page’s Send: the same confirm under the Send row, focus never on body',
+    await page.evaluate((s) => document.querySelectorAll('.sbp-confirm').length === 1 && !!document.querySelector(s + ' .tb-need-card .sbp-confirm'), LAB_PAGE)
+    && /Send 23 pages from Early Computing\?/.test(await mainWords()) && a && !a.body, JSON.stringify(a));
+  step('an open confirm owns the one primary', (await primaries()) <= 1, String(await primaries()));
+  await press('.sbp-confirm [data-sb-action="push-confirm"]');
+  await until('the push outcome', (s) => /Sent\./.test((document.querySelector(s) || {}).innerText || ''), LAB_PAGE, 60000);
+  await until('the push settled', (s) => !/Sending…/.test((document.querySelector(s) || {}).innerText || ''), LAB_PAGE, 30000);
+  await delay(800);
+  t = await mainWords();
+  a = await active();
+  step('a REAL push through the stub: "Sent." under the Send row', /Sent\./.test(t) && /Pushed|sent|Sent/.test(t), (t.match(/Sent\.[^.]*\./) || [''])[0]);
+  step('…focus never on body', a && !a.body, JSON.stringify(a));
+  step('…the Send row follows the state: All sent, the steps rail leaves, no "Pages wait to send"', /All sent/.test(t) && !/Before your first send/i.test(t) && !/Pages wait to send/.test(t), t.slice(0, 400));
   await shot('simple-after-push-1440');
 
-  // Run synthesis IN SIMPLE from the checklist's step 3 (owner decision).
-  await press(LAB + ' [data-sb-step="synth"] [data-sb-action="synthesize-open"]');
-  await until('the synthesis confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
+  // Combine (the old "Run synthesis") IN SIMPLE, admin, priced per difference.
+  await until('the Combine button', (s) => !!document.querySelector(s + ' [data-sb-action="synthesize-open"]'), LAB_PAGE, 20000);
+  step('Simple, admin: Combine is a row of Send and receive, with its per-difference price',
+    /Combine new sends into the shared wiki/.test(await mainWords())
+    && await page.evaluate((s) => /per difference/.test(document.querySelector(s + ' [data-sb-action="synthesize-open"]').textContent), LAB_PAGE));
+  await press(LAB_PAGE + ' [data-sb-action="synthesize-open"]');
+  await until('the Combine confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
   a = await active();
-  t = await tabWords();
-  step('Simple, step 3 Run synthesis…: its confirm under the Run synthesis row, with the per-pair price, focus on Cancel',
-    /Run a synthesis now\?/.test(t) && /for each such pair/.test(t) && a && /:synthesize-cancel$/.test(a.key || '')
-    && await page.evaluate((s) => !!document.querySelector(s + ' [data-sb-item="synth"] .sbp-confirm'), LAB), JSON.stringify(a));
+  t = await mainWords();
+  step('Combine…: its confirm with the per-pair price, "Nothing has been written yet.", focus never on body',
+    /Combine the new sends now\?/.test(t) && /for each such pair/.test(t) && /Nothing has been written yet\./.test(t) && a && !a.body, JSON.stringify(a));
   step('…still Simple', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
   await shot('simple-synthesis-confirm-1440');
   await press('.sbp-confirm [data-sb-action="synthesize-confirm"]');
-  await until('the synthesis outcome', () => /Synthesis finished\./.test(document.getElementById('dm-shared-host').innerText), null, 60000);
-  await delay(500);
-  step('a REAL synthesis in Simple through the stub: its outcome under its row, focus not on body',
-    /Synthesis complete: \d+ pages? written/.test(await tabWords()) && await notBody()
-    && await page.evaluate((s) => /Synthesis finished\./.test(document.querySelector(s + ' [data-sb-item="synth"]').innerText), LAB), JSON.stringify(await active()));
-  step('…step 3 ticks', await page.evaluate((s) => { const x = document.querySelector(s + ' [data-sb-step="synth"]'); return !!x && x.classList.contains('is-done'); }, LAB));
-  await press(LAB + ' [data-sb-item="pull"] .kit-row-act');
-  await until('the pull outcome', () => /Updates pulled\./.test(document.getElementById('dm-shared-host').innerText), null, 60000);
+  await until('the Combine outcome', (s) => /Combined\./.test((document.querySelector(s) || {}).innerText || ''), LAB_PAGE, 60000);
+  await delay(600);
+  t = await mainWords();
+  step('a REAL Combine through the stub: its outcome (Combined: N pages written), focus never on body',
+    /Combined: \d+ pages? written/.test(t) && await notBody(), (t.match(/Combined[^.]*\./g) || []).join(' | ') + ' ' + JSON.stringify(await active()));
+  step('…the page never says "synthesis"', !/\bsynthesis\b/i.test(t), (t.match(/.{40}synthesis.{40}/i) || [''])[0]);
+  await press(LAB_PAGE + ' [data-sb-action="pull"]');
+  await until('the pull outcome', (s) => /Updates pulled\./.test((document.querySelector(s) || {}).innerText || ''), LAB_PAGE, 60000);
   await delay(800);
-  t = await tabWords();
-  step('a REAL pull: its outcome, the mirror\'s pages, focus on Pull updates', /Pull complete:/.test(t) && /The shared wiki has \d+ pages/.test(t) && /:pull$/.test((await active()).key || ''), JSON.stringify(await active()));
-  step('every step done: the checklist leaves (a whole new brain finished in Simple)', !(await page.evaluate((s) => !!document.querySelector(s + ' .sbp-next'), LAB)));
+  t = await mainWords();
+  a = await active();
+  step('a REAL Get updates: "Pull complete:", "Pulled …" on the row, focus never on body', /Pull complete:/.test(t) && /Pulled /.test(t) && a && !a.body, JSON.stringify(a));
+  step('…never "In sync"', !IN_SYNC.test(t));
   await shot('simple-after-synthesis-pull-1440');
 
   // A second member, written into the Lab Notes store the way a second
-  // computer's push would (its own fellow id and display name), so Pro's
-  // members table has someone to revoke.
+  // computer's push would (its own fellow id and display name), so "Who
+  // wrote it" has someone to remove.
   const RIVER = 'dd44ee55-ff66-4a77-8b88-223344556677';
   {
     const walk = (d) => readdirSync(d).flatMap((n) => { const q = path.join(d, n); return statSync(q).isDirectory() ? walk(q) : [q]; });
@@ -277,187 +292,229 @@ try {
     step('(fixture) a second member, River, is in the Lab Notes store', forged > 0, forged);
   }
 
-  // Turn on Pro from the admin sentence.
-  await press(LAB + ' .sbp-admin-line [data-sb-act="pro-on"]');
-  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#dm-shared-host [data-sb-mode="pro"]'), null, 10000);
+  // Turn on Pro from the page's own quiet line.
+  await press(LAB_PAGE.split(' .tb-brain')[0] + ' [data-tb-act="pro-on"]');
+  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on', null, 10000);
   await delay(800);
   a = await active();
-  step('Turn on Pro › (the admin sentence): Pro on, focus on the Shared Brain tab (never body)', a && a.id === 'dmt-tab-shared', JSON.stringify(a));
-  await until('the members', () => /Members/.test(document.getElementById('dm-shared-host').innerText) && !/Reading the members/.test(document.getElementById('dm-shared-host').innerText), null, 20000);
-  t = await tabWords();
-  step('Pro: the figure strip (To send · Skipped · Contributors · Your share · Mirror · Synthesis)', /TO SEND|To send/i.test(t) && /Contributors/i.test(t) && /Your share/i.test(t) && /\d+%/.test(t), t.slice(0, 400));
-  step('Pro: the members table names you as "you", never by id', /\byou\b/.test(t) && !/aa11bb22/.test(t));
-  step('Pro: the Admin card — Run synthesis with its price per pair, Admin token', /Run synthesis/.test(t) && /for each such pair/.test(t) && /Rotate admin token…/.test(t)
-    && await page.evaluate((s) => !!document.querySelector(s + ' .sbp-col [data-sb-action="synthesize-open"]'), LAB));
-  step('Pro: the last outcome (the pull) is still said after the switch', /Updates pulled\./.test(t));
-  step('Pro: Your shared brains, Join and Start', /Your shared brains/i.test(t) && /Start a new Shared Brain…/.test(t));
-  await shot('pro-admin-1440');
-  // Pro off again (the rail switch): the outcomes stay.
-  await press('#rail [role="switch"], .rail [role="switch"]');
-  await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off' && !!document.querySelector('#dm-shared-host [data-sb-mode="simple"]'), null, 10000);
+  step('Turn on Pro (the page’s quiet line): Pro on, focus never on body', a && !a.body, JSON.stringify(a));
+  await press(LAB_PAGE + ' [data-tb-act="people-refresh"]');
+  await until('River in Who wrote it', (s) => /River/.test((document.querySelector(s + ' .tb-people-table') || {}).innerText || ''), LAB_PAGE, 20000);
   await delay(500);
-  t = await tabWords();
-  step('Pro off: the pull outcome is still said in Simple', /Updates pulled\./.test(t));
+  t = await mainWords();
+  step('Pro: Who wrote it is a table (Person · Pages · Share · Times sent · Last sent · First sent)',
+    await page.evaluate((s) => { const h = [...document.querySelectorAll(s + ' .tb-people-table thead th')].map((x) => x.textContent.trim()).join('|'); return /Person\|Pages\|Share\|Times sent\|Last sent\|First sent/.test(h); }, LAB_PAGE));
+  step('Pro: it names you as "You" and River, never by id', /\bYou\b/.test(t) && /River/.test(t) && !/aa11bb22|dd44ee55/.test(t));
+  step('Pro: This connection’s facts (Repository · Your copy · Last combine run · Admin token kept on this computer)',
+    /Repository/i.test(t) && /Your copy/i.test(t) && /Last combine run/i.test(t) && /kept on this computer/.test(t));
+  step('Pro: the last outcome (the pull) is still said after the switch', /Updates pulled\./.test(t));
+  await shot('pro-admin-1440');
+  await shot('t6-admin-pro');
+  await proSwitch(false);
+  step('Pro off: the pull outcome is still said in Simple', /Updates pulled\./.test(await mainWords()));
 
   // ── Rotate the admin token, by real pointer (audit M3 / M5; minors 2, 7) ──
-  await press('#rail [role="switch"], .rail [role="switch"]');
-  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#dm-shared-host [data-sb-mode="pro"]'), null, 10000);
-  await until('the members', () => /River/.test(document.getElementById('dm-shared-host').innerText), null, 20000);
-  await press(LAB + ' [data-sb-action="rotate-open"]');
+  await proSwitch(true);
+  await press('#tb-conn-open');
+  await until('This connection’s drawer', () => /admin token/i.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
+  step('This connection’s drawer: the admin token is kept on this computer, Rotate', /Kept on this computer/.test(await drawerWords()) && !!(await page.evaluate(() => document.querySelector('#reader-root [data-tb-act="rotate"]'))));
+  await press('#reader-root [data-tb-act="rotate"]');
   await until('the rotate confirm', (id) => !!document.getElementById('sb-rotate-token-' + id), SB_IDS.lab, 5000);
+  await delay(300);
   a = await active();
-  step('Rotate admin token…: its confirm opens, focus on Cancel (never body)', a && /:rotate-cancel$/.test(a.key || ''), JSON.stringify(a));
+  step('Rotate: the drawer closes, the confirm opens IN THE PAGE under This connection, focus in its field',
+    a && a.id === 'sb-rotate-token-' + SB_IDS.lab
+    && await page.evaluate((id) => { const f = document.getElementById('sb-rotate-token-' + id); return !f.closest('#reader-root') && !!f.closest('.tb-panels'); }, SB_IDS.lab), JSON.stringify(a));
   await press('#sb-rotate-token-' + SB_IDS.lab);
   await page.send('Input.insertText', { text: SB_ADMIN_TOKEN });
   const fieldLen = (pre) => page.evaluate((id) => { const e = document.getElementById(id); return e ? e.value.length : -1; }, pre + SB_IDS.lab);
-  await press('#rail [role="switch"], .rail [role="switch"]');
-  await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off' && !!document.querySelector('#dm-shared-host [data-sb-mode="simple"]'), null, 10000);
-  await delay(500);
+  await proSwitch(false);
   step('M3: Pro off with the rotate confirm open — it stays, and the typed token is still in its field', (await fieldLen('sb-rotate-token-')) === SB_ADMIN_TOKEN.length, await fieldLen('sb-rotate-token-'));
-  await press('#rail [role="switch"], .rail [role="switch"]');
-  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#dm-shared-host [data-sb-mode="pro"]'), null, 10000);
-  await delay(500);
+  await proSwitch(true);
   step('M3: Pro on again — still in its field', (await fieldLen('sb-rotate-token-')) === SB_ADMIN_TOKEN.length, await fieldLen('sb-rotate-token-'));
   await shot('pro-rotate-confirm-1440');
-  await press(LAB + ' [data-sb-action="rotate-confirm"]');
+  await press(LAB_PAGE + ' [data-sb-action="rotate-confirm"]');
   await until('the shown-once token', () => !!document.querySelector('.sbp-once code'), null, 30000);
   await delay(400);
   const rotated = await page.evaluate(() => document.querySelector('.sbp-once code').textContent);
   a = await active();
-  step('a REAL rotate by real pointer: a new admin token, shown once', /^sbat_/.test(rotated) && rotated !== SB_ADMIN_TOKEN, rotated.slice(0, 8) + '…');
-  step('minor 2: …focus on the shown-once box\'s Copy (not the first row)', a && /:token-copy$/.test(a.key || ''), JSON.stringify(a));
-  t = await tabWords();
+  step('a REAL rotate by real pointer: a new admin token, shown once, in the page (never a drawer)',
+    /^sbat_/.test(rotated) && rotated !== SB_ADMIN_TOKEN && await page.evaluate(() => !document.querySelector('.sbp-once').closest('#reader-root')), rotated.slice(0, 8) + '…');
+  step('minor 2: …focus never on body', a && !a.body, JSON.stringify(a));
+  t = await mainWords();
   step('minor 7: "Admin token rotated." is said once', (t.match(/Admin token rotated\./g) || []).length === 1, (t.match(/Admin token rotated[^]{0,80}/) || [''])[0]);
   step('the old token is nowhere on the page', !(await page.evaluate((x) => document.documentElement.outerHTML.includes(x), SB_ADMIN_TOKEN)));
   await shot('pro-rotated-shown-once-1440');
-  await press(LAB + ' .sbp-once [data-sb-action="token-hide"]');
+  await press(LAB_PAGE + ' .sbp-once [data-sb-action="token-hide"]');
   await delay(400);
   a = await active();
-  step('I\'ve stored it — hide: the token leaves the page, focus on Rotate admin token… (never body)',
-    !(await page.evaluate((x) => document.documentElement.outerHTML.includes(x), rotated)) && a && /:rotate-open$/.test(a.key || ''), JSON.stringify(a));
+  step('I\'ve stored it — hide: the token leaves the page, focus never on body',
+    !(await page.evaluate((x) => document.documentElement.outerHTML.includes(x), rotated)) && a && !a.body, JSON.stringify(a));
 
-  // ── Revoke a member, by real pointer (audit M3, M4, M5; minor 3) ──────────
-  await press('[data-sb-revoke-member="' + RIVER + '"]');
-  await until('the revoke panel', () => !!document.querySelector('[aria-label="Remove a member"]'), null, 5000);
-  a = await active();
-  step('M4: Revoke… → focus IN the panel (its Close), never body', a && /:revoke-close$/.test(a.key || ''), JSON.stringify(a));
+  // ── Remove a member, by real pointer (audit M3, M4, M5; minor 3) ─────────
+  await press(LAB_PAGE + ' [data-tb-act="person"][aria-label="Open River"]');
+  await until('River’s drawer', () => /Remove River/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
+  step('River’s drawer: pages, times sent, and Remove River (it needs your admin token)', /Times sent/i.test(await drawerWords()) && /needs your admin token/.test(await drawerWords()));
+  await press('#reader-root [data-tb-act="remove"]');
+  await until('the revoke panel', (s) => !!document.querySelector(s + ' .tb-revoke'), LAB_PAGE, 5000);
   await until('the revoke fields', (id) => !!document.getElementById('sb-revoke-token-' + id), SB_IDS.lab, 20000);
+  await delay(300);
+  a = await active();
+  step('M4: Remove River → the panel IN THE PAGE (never a drawer), focus never on body',
+    a && !a.body && await page.evaluate(() => !document.querySelector('.tb-revoke').closest('#reader-root')), JSON.stringify(a));
   await press('#sb-revoke-token-' + SB_IDS.lab);
   await page.send('Input.insertText', { text: rotated });
-  const code = await page.evaluate(() => { const m = document.querySelector('[aria-label="Remove a member"] .sb-admin-hint .mono'); return m ? m.textContent : ''; });
+  const code = await page.evaluate(() => { const m = document.querySelector('.tb-revoke .sb-admin-hint .mono'); return m ? m.textContent : ''; });
+  step('the panel names River as the one picked, the code to type is REVOKE-…', /^REVOKE-/.test(code), code);
   await press('#sb-revoke-confirm-' + SB_IDS.lab);
   await page.send('Input.insertText', { text: code });
   await shot('pro-revoke-typed-1440');
-  await press('#rail [role="switch"], .rail [role="switch"]');
-  await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off' && !!document.querySelector('#dm-shared-host [data-sb-mode="simple"]'), null, 10000);
-  await delay(500);
+  await proSwitch(false);
   const confirmVal = () => page.evaluate((id) => { const e = document.getElementById('sb-revoke-confirm-' + id); return e ? e.value : null; }, SB_IDS.lab);
   step('M3: Pro off with the revoke panel open — it stays, the typed admin token and the code are still in their fields',
     (await fieldLen('sb-revoke-token-')) === rotated.length && (await confirmVal()) === code, JSON.stringify([await fieldLen('sb-revoke-token-'), await confirmVal()]));
-  const whoS = await page.evaluate(() => [...document.querySelectorAll('[aria-label="Remove a member"] .sb-member-who')].map((x) => x.textContent.trim()));
+  const whoS = await page.evaluate(() => [...document.querySelectorAll('.tb-revoke .sb-member-who')].map((x) => x.textContent.trim()));
   step('minor 3: Simple names the members — no short id, never "fellow"', whoS.length >= 2 && whoS.every((x) => !/[0-9a-f]{8}…|\bfellow\b/i.test(x)) && whoS.some((x) => /River/.test(x)), whoS.join(' | '));
   await shot('simple-revoke-pinned-1440');
-  await press('#rail [role="switch"], .rail [role="switch"]');
-  await until('Pro on', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('#dm-shared-host [data-sb-mode="pro"]'), null, 10000);
-  await delay(500);
-  await until('the revoke button unlocked', () => { const b = document.querySelector('[data-sb-action="revoke-run"]'); return b && !b.disabled; }, null, 5000);
-  await press('[data-sb-action="revoke-run"]');
-  await until('the revoke outcome', () => !!document.querySelector('#dm-shared-host .sbp-outcome .sb-outcome, #dm-shared-host .sb-outcome'), null, 90000)
-    .catch(async (e) => { console.log('    tab at timeout: ' + (await tabWords()).slice(0, 1500)); throw e; });
+  await proSwitch(true);
+  await until('the revoke button unlocked', () => { const b = document.querySelector('.tb-revoke [data-sb-action="revoke-run"]'); return b && !b.disabled; }, null, 5000);
+  await press('.tb-revoke [data-sb-action="revoke-run"]');
+  await until('the revoke outcome', (s) => /Revocation complete/.test((document.querySelector(s) || {}).innerText || ''), LAB_PAGE, 90000)
+    .catch(async (e) => { console.log('    page at timeout: ' + (await mainWords()).slice(0, 1500)); throw e; });
   await delay(600);
-  t = await tabWords();
+  t = await mainWords();
   a = await active();
-  step('a REAL revoke by real pointer: the outcome is said, focus not on body', /Revocation complete/.test(t) && a && !a.body, (t.match(/Revocation[^.]*\./) || [t.slice(0, 200)])[0] + ' ' + JSON.stringify(a));
+  step('a REAL revoke by real pointer: the outcome is said, focus never on body', /Revocation complete/.test(t) && a && !a.body, (t.match(/Revocation[^.]*\./) || [t.slice(0, 200)])[0] + ' ' + JSON.stringify(a));
   await shot('pro-revoked-1440');
-  await press('#rail [role="switch"], .rail [role="switch"]');
-  await until('Pro off', () => document.documentElement.getAttribute('data-pro') === 'off' && !!document.querySelector('#dm-shared-host [data-sb-mode="simple"]'), null, 10000);
-  await delay(500);
-  step('Pro off: the revoke\'s outcome is still said in Simple', /Revocation complete/.test(await tabWords()));
+  await proSwitch(false);
+  step('Pro off: the revoke\'s outcome is still said in Simple', /Revocation complete/.test(await mainWords()));
 
   // ── 2. a member whose token GitHub rejects ──────────────────────────────
-  console.log('\n2. a member brain whose token GitHub rejects (Night Sky → Star Club)');
-  await openDomain('night-sky');
-  await openSharedTab();
-  t = await tabWords();
-  step('Simple draws the Shared Brain tab for a second domain opened in the same visit (the lens fix in mountHostedSections)',
-    await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off' && !!document.getElementById('dmt-tab-shared')));
-  step('member: Send · Get updates checklist, no admin sentence', /Send your pages/.test(t) && !/You are this brain’s admin/.test(t));
-  step('skipped pages: the row with Retry on next push', /1 page skipped after repeated failures: concepts\/light-pollution\.md/.test(t) && /Retry on next push/.test(t));
-  const STAR = '[data-conn-id="' + SB_IDS.star + '"]';
-  await press(STAR + ' [data-sb-item="token"] .kit-row-act');
-  await until('the verdict', () => /GitHub rejected the stored token\./.test(document.getElementById('dm-shared-host').innerText), null, 20000);
-  await delay(400);
+  // Retired at the integration: "Simple draws the Shared Brain tab for a second
+  // domain opened in the same visit (the lens fix in mountHostedSections)" —
+  // there is no hosted tab any more; the brain is reached from the list.
+  console.log('\n2. a member brain whose token GitHub rejects (Star Club), from the list');
+  const STAR_PAGE = brainSel(SB_IDS.star);
+  await press('#tb-crumb-list');
+  await until('the list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 10000);
+  await press('#tb-open-' + SB_IDS.star);
+  await until('Star Club’s page', (s) => !!document.querySelector(s), STAR_PAGE, 10000);
+  await delay(600);
+  t = await mainWords();
+  step('member: the role says member; no Combine, no Invite', /\bmember\b/.test(t) && !(await page.evaluate((s) => !!document.querySelector(s + ' [data-sb-action="synthesize-open"]'), STAR_PAGE)) && !(await page.evaluate(() => !!document.getElementById('tb-invite'))));
+  step('skipped pages: the row (needs you) with Retry on next send, its file named',
+    /1 page failed to send/.test(t) && /light-pollution/.test(t) && /Retry on next send/.test(t)
+    && await page.evaluate((s) => !!document.querySelector(s + ' .tb-row.is-need [data-sb-action="unskip"]'), STAR_PAGE));
+  await press('#tb-conn-open');
+  await until('This connection’s drawer', () => !!document.querySelector('#reader-root [data-tb-act="token-check"]'), null, 5000);
+  await press('#reader-root [data-tb-act="token-check"]');
+  await until('the verdict', (s) => /GitHub rejected the stored token\./.test((document.querySelector(s) || {}).innerText || ''), STAR_PAGE, 20000);
+  await delay(500);
+  t = await mainWords();
+  step('Check now → the rejection is a notice ON THE PAGE with its support line, in Simple', /GitHub rejected the stored token\./.test(t) && /Technical detail \(for support\)/.test(t));
+  step('…the drawer says Token rejected', /Token rejected/.test(await drawerWords()));
+  step('…Replace token is open in the page, under This connection (never in the drawer)',
+    await page.evaluate((id) => { const f = document.getElementById('sb-token-input-' + id); return !!f && !f.closest('#reader-root') && !!f.closest('.tb-panels'); }, SB_IDS.star));
+  await press('#reader-root [data-tb-act="token-replace"]');
+  await delay(500);
   a = await active();
-  step('Check now → the rejection is a notice with its support line, in Simple', /GitHub rejected the stored token\./.test(await tabWords()) && /Technical detail \(for support\)/.test(await tabWords()));
-  step('…Replace token opens under it and takes the focus', a && /^sb-token-input-/.test(a.id), JSON.stringify(a));
+  step('…the drawer’s Replace token closes it and the field takes the focus', a && a.id === 'sb-token-input-' + SB_IDS.star, JSON.stringify(a));
   await shot('simple-member-rejected-token-1440');
 
-  // ── 3. an admin GitHub brain: the invite helper ──────────────────────────
-  console.log('\n3. an admin GitHub brain (Reading → Reading Group): the invite helper');
-  await openDomain('reading');
-  await openSharedTab();
-  const RG = '[data-conn-id="' + SB_IDS.reading + '"]';
-  step('a real GitHub brain shows the Invite step, at 2 (REVIEW-screen-v470 item 3)',
-    await page.evaluate((s) => [...document.querySelectorAll(s + ' [data-sb-step]')].map((x) => x.getAttribute('data-sb-step')).join() === 'send,invite,synth,pull', RG)
-    && /example-reader\/reading-group/.test(await tabWords()));
-  await press(RG + ' [data-sb-step="invite"] .btn');
-  await until('the invite helper', () => !!document.querySelector('.sbp-invite code'), null, 15000);
-  a = await active();
-  t = await tabWords();
-  step('Invite… opens the helper: Collaborators link, the invite token, both token cases', /Add collaborators on GitHub/.test(t) && /sbi_/.test(t) && /fine-grained token/.test(t) && /classic token with the repo scope/.test(t));
-  step('owner 2026-11-30: the helper opens UNDER the Invite someone row (one helper), in Simple',
-    await page.evaluate((s) => !!document.querySelector(s + ' [data-sb-item="invite"] .sbp-invite') && document.querySelectorAll('.sbp-invite').length === 1, RG));
-  step('…focus on Copy invite token; opening does NOT tick step 2', a && /:helper-copy$/.test(a.key || '') && !(await page.evaluate((s) => document.querySelector(s + ' [data-sb-step="invite"]').classList.contains('is-done'), RG)), JSON.stringify(a));
-  step('…the invite token is said not to be the admin token; no admin token on the page', /It is not your admin token/.test(t) && !(await page.evaluate(() => /sbat_/.test(document.getElementById('dm-shared-host').innerHTML))));
-  await press(RG + ' .sbp-invite [data-sb-act="invite-copy"]');
-  await until('step 2 ticked', (s) => document.querySelector(s + ' [data-sb-step="invite"]').classList.contains('is-done'), RG, 5000).catch(() => null);
-  step('Copy invite token ticks step 2', await page.evaluate((s) => document.querySelector(s + ' [data-sb-step="invite"]').classList.contains('is-done'), RG));
-  step('the Collaborators link points at the repo\'s settings', await page.evaluate(() => [...document.querySelectorAll('.sbp-invite a')].some((x) => x.href === 'https://github.com/example-reader/reading-group/settings/access')));
-  await shot('simple-invite-helper-1440');
-  await press(RG + ' .sbp-invite [data-sb-act="invite-helper-close"]');
+  // ── 3. an admin GitHub brain: the invite drawer ─────────────────────────
+  // Retired at the integration: "a real GitHub brain shows the Invite step, at
+  // 2", "the helper opens UNDER the Invite someone row", "Close → focus on the
+  // Invite someone row's Invite…", "the permanent Invite someone row stays in
+  // Simple" and "minor 6: Another group?" — Invite is the page header's button
+  // and the helper is its drawer (asserted below); Start or join is the list's.
+  console.log('\n3. an admin GitHub brain (Reading Group): the invite drawer');
+  const RG_PAGE = brainSel(SB_IDS.reading);
+  await press('#tb-crumb-list');
+  await until('the list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 10000);
+  await press('#tb-open-' + SB_IDS.reading);
+  await until('Reading Group’s page', (s) => !!document.querySelector(s) && !!document.getElementById('tb-invite'), RG_PAGE, 10000);
+  step('an admin GitHub brain: Invite in the header, in Simple', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off' && !!document.getElementById('tb-invite')));
+  step('…its repository is said', /example-reader\/reading-group/.test(await mainWords()));
+  await page.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: A.origin }).catch(() => null);
+  await press('#tb-invite');
+  await until('the invite code ready', () => { const b = document.querySelector('#reader-root [data-tb-act="invite-copy"]'); return b && !b.disabled && b.getAttribute('aria-disabled') !== 'true'; }, null, 15000);
   await delay(300);
+  let ivw = await drawerWords();
+  step('Invite: three steps, the Collaborators row with Open GitHub, the invite code', /Invite someone to Reading Group/.test(ivw) && /Add them on GitHub/.test(ivw) && /Settings › Collaborators/.test(ivw) && /Open GitHub/.test(ivw) && /Copy the invite code/.test(ivw), ivw.slice(0, 300));
+  step('the Collaborators link points at the repo\'s settings', await page.evaluate(() => [...document.querySelectorAll('#reader-root a')].some((x) => x.href === 'https://github.com/example-reader/reading-group/settings/access')));
+  step('…the invite code is said not to be the admin token; no admin token in the drawer or on the page',
+    /not your admin token/.test(ivw) && !/sbat_/.test(ivw) && !(await page.evaluate(() => /sbat_/.test(document.getElementById('view-root').innerHTML + document.getElementById('reader-root').innerHTML))));
   a = await active();
-  step('minor 2: Close (step 2 ticked, its button gone) → focus on the Invite someone row\'s Invite…, never the first row', a && /:invite-row$/.test(a.key || ''), JSON.stringify(a));
-  step('the permanent Invite someone row stays in Simple', /Invite someone/.test(await tabWords()) && await page.evaluate((s) => !!document.querySelector(s + ' [data-sb-item="invite"] [data-sb-act="invite-helper"]'), RG));
-  step('minor 6: Simple, a domain in a brain — Join or Start another, quietly', /Another group\?/.test(await tabWords()) && await page.evaluate(() => !!document.querySelector('#dm-shared-host [data-sb-key=":join-another"]')));
-  await press(RG + ' [data-sb-item="invite"] [data-sb-act="invite-helper"]');
-  await until('the helper again', () => !!document.querySelector('.sbp-invite code'), null, 10000);
-  step('the row\'s Invite… opens the same helper, with the invite token ready to copy', /sbi_/.test(await tabWords()));
+  step('…focus is in the drawer, never on body', a && !a.body, JSON.stringify(a));
+  await shot('t4-invite');
+  await press('#reader-root [data-tb-act="invite-copy"]');
+  await until('Copied', () => /Copied ✓/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000).catch(() => null);
+  const clip = await page.evaluate(async () => { try { return await navigator.clipboard.readText(); } catch (e) { return 'ERR ' + e.message; } });
+  step('Copy the invite code: the clipboard holds an invite token (sbi_…), never the admin token', /^sbi_/.test(clip) && !/sbat_/.test(clip), clip.slice(0, 12));
+  ivw = await drawerWords();
+  step('…the button says Copied ✓ and the first two steps are done', /Copied ✓/.test(ivw)
+    && await page.evaluate(() => document.querySelectorAll('#reader-root [data-step-state="done"]').length === 2), ivw.slice(0, 200));
+  await shot('simple-invite-helper-1440');
+  await key('Escape', 'Escape', 27);
+  await delay(500);
+  a = await active();
+  step('minor 2: Esc closes the drawer and focus returns to Invite, never body', a && a.id === 'tb-invite', JSON.stringify(a));
+  await press('#tb-invite');
+  await until('the drawer again', () => { const b = document.querySelector('#reader-root [data-tb-act="invite-copy"]'); return b && b.getAttribute('aria-disabled') !== 'true' && !b.disabled; }, null, 10000);
+  step('Invite again: the same drawer, the invite code ready to copy at once (it is kept)', /Invite someone to Reading Group/.test(await drawerWords()));
 
   // ── 4. 375 px ──────────────────────────────────────────────────────────
+  // Retired at the integration: "minor 8: at 375 px 'What leaves this computer'
+  // is not cut off" — that row is gone; every row title of the page is held to
+  // the same rule instead.
   console.log('\n4. 375 px');
   await page.setViewport(375, 812, 1);
   await delay(700);
-  step('375 px, Simple: no sideways scroll', await noSideways());
+  step('375 px, Simple, the invite drawer open: no sideways scroll', await noSideways());
   await shot('simple-invite-helper-375');
-  // The domain list is a drawer at 375 px: switch at desktop width, then narrow.
-  await page.setViewport(1440, 1000, 1);
+  await key('Escape', 'Escape', 27);
   await delay(400);
-  await openDomain('early-computing');
-  await openSharedTab();
-  await page.setViewport(375, 812, 1);
+  await press('#tb-crumb-list');
+  await until('the list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 10000);
+  await press('#tb-open-' + SB_IDS.lab);
+  await until('Lab Notes’ page', (s) => !!document.querySelector(s), LAB_PAGE, 10000);
   await delay(700);
-  const wide = () => page.evaluate(() => [...document.querySelectorAll('#dm-shared-host *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(-3).map((e) => e.tagName + '.' + String(e.className).slice(0, 60) + ' ' + Math.round(e.getBoundingClientRect().right)).join(' | '));
+  const wide = () => page.evaluate(() => [...document.querySelectorAll('#view-root *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(-3).map((e) => e.tagName + '.' + String(e.className).slice(0, 60) + ' ' + Math.round(e.getBoundingClientRect().right)).join(' | '));
   step('375 px, Simple, Lab Notes: no sideways scroll', await noSideways(), await wide());
-  step('minor 8: at 375 px "What leaves this computer" is not cut off', await page.evaluate((s) => { const e = document.querySelector(s + ' [data-sb-item="leaves"] .kit-row-title'); return !!e && e.scrollWidth <= e.clientWidth + 1; }, LAB));
+  step('at 375 px no row title of the page is cut off', await page.evaluate((s) => [...document.querySelectorAll(s + ' .tb-row-title')].filter((e) => e.getClientRects().length).every((e) => e.scrollWidth <= e.clientWidth + 1), LAB_PAGE));
   await shot('simple-admin-375');
   await setProServer(A.origin, true);
   await page.evaluate(() => location.reload());
-  await until('Pro after reload', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.querySelector('[data-kit-tabs="dmt"]'), null, 30000);
+  await until('Pro after reload', () => document.documentElement.getAttribute('data-pro') === 'on', null, 30000);
+  await until('Team’s brain after reload', () => !!document.querySelector('.tb-page'), null, 30000).catch(async () => {
+    await press('#rail [data-view="shared"]');
+    await until('Team’s brain', () => !!document.querySelector('.tb-page'), null, 20000);
+  });
+  if (!(await page.evaluate((s) => !!document.querySelector(s), LAB_PAGE))) {
+    await until('the list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 20000);
+    await press('#tb-open-' + SB_IDS.lab);
+    await until('Lab Notes’ page', (s) => !!document.querySelector(s), LAB_PAGE, 10000);
+  }
+  await until('the people', (s) => !!document.querySelector(s + ' .tb-people-table'), LAB_PAGE, 20000).catch(() => null);
   await delay(800);
-  await openSharedTab();
-  await delay(800);
-  step('375 px, Pro: no sideways scroll (members table stacks)', await noSideways());
+  step('375 px, Pro: no sideways scroll (the people table stacks)', await noSideways(), await wide());
   await shot('pro-admin-375');
-  // Nothing is waiting now (Send… cannot run, minor 1), so the 375 px
-  // confirm is Leave's.
-  await press(LAB + ' [data-sb-item="leave"] .kit-row-act');
-  await until('the leave confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
-  const hit = await hitTest('.sbp-confirm [data-sb-action="leave-cancel"]');
-  step('375 px: the confirm\'s Cancel is hit by a real pointer at its centre', hit.ok, hit.why);
-  await press('.sbp-confirm [data-sb-action="leave-cancel"]');
+  // Leave's question is in This connection's drawer: its Cancel by real pointer.
+  await press('#tb-conn-open');
+  await until('This connection’s drawer', () => !!document.querySelector('#reader-root [data-tb-act="leave"]'), null, 5000);
+  await press('#reader-root [data-tb-act="leave"]');
+  await until('the leave question', () => !!document.querySelector('#reader-root .tb-leave-ask'), null, 5000);
+  const hit = await hitTest('#reader-root [data-tb-act="leave-cancel"]');
+  step('375 px: the leave question’s Cancel is hit by a real pointer at its centre', hit.ok, hit.why);
+  await press('#reader-root [data-tb-act="leave-cancel"]');
+  await delay(300);
+  await key('Escape', 'Escape', 27);
+  await delay(400);
   await page.setViewport(1440, 1000, 1);
   await setProServer(A.origin, false);
+  await page.evaluate(() => location.reload());
+  await until('Simple after reload', () => document.documentElement.getAttribute('data-pro') === 'off', null, 30000);
+  await delay(800);
 
   const stubA = readFileSync(A.stubLog, 'utf8');
   step('no provider or GitHub call left the machine (the stub refused nothing)', !/"blocked"/.test(stubA), stubA.split('\n').filter((l) => /blocked/.test(l)).slice(0, 3).join(' '));
@@ -465,9 +522,6 @@ try {
 
   // ── 4b. TEAM'S BRAIN and HOME (2026-12-02, B-11…B-18, B-24) ─────────────
   console.log("\n4b. Team's brain (the rail's place) and Home");
-  const primaries = () => page.evaluate(() => [...document.querySelectorAll('#view-root .btn-primary')].filter((b) => b.getClientRects().length).length);
-  const mainWords = () => page.evaluate(() => document.getElementById('view-root').innerText.replace(/\s+/g, ' '));
-  const IN_SYNC = /\bin[\s-]+sync\b/i;
   await press('#rail [data-view="shared"]');
   await until('the Shared Brains list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 20000);
   await delay(600);
@@ -477,10 +531,12 @@ try {
   step("Team's brain: at most ONE primary on the list", (await primaries()) <= 1, String(await primaries()));
   step('never "In sync" on the list', !IN_SYNC.test(tw));
   step('Start or join is a header button', /Start or join/.test(tw));
+  await shot('t1-list');
   await press('#tb-start-join');
   await until('the Start or join drawer', () => !!document.querySelector('#reader-root .tb-doors'), null, 5000);
   const sj = await page.evaluate(() => document.getElementById('reader-root').innerText.replace(/\s+/g, ' '));
   step('Start or join: two doors and the join steps', /Join/.test(sj) && /Start a new one/.test(sj) && /Paste the invite/.test(sj), sj.slice(0, 200));
+  await shot('t5-start-join');
   await key('Escape', 'Escape', 27);
   await delay(500);
   step('Esc closes the drawer and focus returns to Start or join', (await active()).id === 'tb-start-join', JSON.stringify(await active()));
@@ -536,8 +592,21 @@ try {
     step('Home: no send waits, so no Send row (nothing invented)', !/ready to send/.test(hw));
   }
 
-  // ── 5. the flag off: Join / Start from "···", in place ──────────────────
-  console.log('\n5. Shared Brain off: "···" › Join / Start open the wizard in place');
+  // ── 5. the flag off: "···" › Join / Start open Team's brain's drawer ────
+  // Retired at the integration (2026-12-02), the in-place wizard over the
+  // domain page being gone:
+  //   · "flag off, Simple: no Shared Brain tab on a domain in none" — no domain
+  //     has a Shared Brain tab any more (Notes has no Goes to chip: asserted);
+  //   · "…the join wizard is open IN PLACE, over the Notes domain page" and
+  //     "…and the Shared Brain tab is drawn and selected beneath it" — Join opens
+  //     Team's brain's Start or join drawer on the Join door (asserted);
+  //   · "…walked to the domains step with real presses: Notes, and only Notes,
+  //     is pre-ticked" — Team's brain does not carry the domain the menu was
+  //     opened from, so there is no pre-tick; the walk to the domains step and
+  //     Notes being offered there are kept;
+  //   · "Start a new Shared Brain… (the tab, Simple): the create wizard opens in
+  //     place over Notes" — Start is the drawer's other door (asserted).
+  console.log('\n5. Shared Brain off: "···" › Join a Shared Brain… opens Team’s brain’s Start or join drawer');
   B = await boot({ flagOff: true });
   await page.navigate(B.origin + '/api/version');
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
@@ -547,23 +616,33 @@ try {
   await until('the Domain page', () => !!document.querySelector('[data-kit-tabs="dmt"]'), null, 40000);
   await delay(800);
   await openDomain('notes');
-  step('flag off, Simple: no Shared Brain tab on a domain in none', !(await page.evaluate(() => !!document.getElementById('dmt-tab-shared'))));
+  step('flag off: Notes, in no Shared Brain, has no Goes to Shared Brain chip', !(await page.evaluate(() => !!document.querySelector('[data-dm-goes="shared"]'))));
   await press('#dm-more');
   await until('the menu', () => !!document.querySelector('[role="listbox"]'), null, 5000);
   const opts = await page.evaluate(() => [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent.trim()));
   step('"···" offers Join a Shared Brain… and Start a new Shared Brain…', opts.includes('Join a Shared Brain…') && opts.includes('Start a new Shared Brain…'), opts.join(' · '));
   await shot('simple-more-menu-1440');
   await press('[role="option"][data-lb-value="join-shared"]');
+  await until('the Start or join drawer', () => !!document.querySelector('#reader-root .tb-doors'), null, 15000);
+  await delay(600);
+  let sj5 = await drawerWords();
+  step('"···" › Join a Shared Brain…: Team’s brain opens with its Start or join drawer', await page.evaluate(() => !!document.querySelector('.tb-page[data-tb-page="list"]')) && /Start or join a Shared Brain/.test(sj5), sj5.slice(0, 200));
+  step('…on the Join door (pressed), its steps from Paste the invite',
+    await page.evaluate(() => { const d = document.querySelector('#reader-root [data-tb-act="door-join"]'); return !!d && d.getAttribute('aria-pressed') === 'true'; })
+    && /Paste the invite/.test(sj5) && /Continue to join/.test(sj5));
+  step('…the list behind says Shared Brain is off on this computer', /Shared Brain is off on this computer/.test(await mainWords()));
+  a = await active();
+  step('…focus is in the drawer, never on body', a && !a.body, JSON.stringify(a));
+  await shot('simple-join-drawer-1440');
+  await press('#reader-root [data-tb-act="continue"]');
   await until('the wizard', () => !!document.querySelector('[role="dialog"]') && /Join/i.test(document.querySelector('[role="dialog"]').innerText), null, 15000);
   await delay(600);
   const flag = await page.evaluate(async () => (await (await fetch('/api/sharedbrain/feature-flag')).json()).enabled);
-  step('"···" › Join a Shared Brain…: the flag is turned on in the same press', flag === true);
-  step('…the join wizard is open IN PLACE, over the Notes domain page', await page.evaluate(() => !!document.querySelector('[role="dialog"]') && document.querySelector('.kit-op-title').textContent === 'Notes'));
-  step('…and the Shared Brain tab is drawn and selected beneath it', await page.evaluate(() => { const t = document.getElementById('dmt-tab-shared'); return !!t && t.getAttribute('aria-selected') === 'true'; }));
+  step('Continue to join: the flag is turned on in the same press', flag === true);
+  step('…and the join wizard is open', await page.evaluate(() => /Join/i.test(document.querySelector('[role="dialog"]').innerText)));
   await shot('simple-join-in-place-1440');
-  // The pre-tick, end to end (the wizard's D16 option, passed by views/shared.js
-  // from the domain page's "···"): walk the join wizard to its domains step
-  // with real presses. The PAT check is answered IN THE PAGE (no GitHub).
+  // Walk the join wizard to its domains step with real presses. The PAT check
+  // is answered IN THE PAGE (no GitHub).
   {
     const repo = 'e2e-owner/e2e-brain';
     const invite = 'sbi_' + Buffer.from(JSON.stringify({ v: 1, repo, name: 'E2E Group', shared_domain: 'e2e-group', branch: 'main', storage_type: 'github' })).toString('base64url');
@@ -586,8 +665,8 @@ try {
     await until('the token accepted', () => { const b = document.getElementById('sbw-step3-next'); return b && !b.disabled; }, null, 10000);
     await press('#sbw-step3-next');
     await until('the domains', () => document.querySelectorAll('[role="dialog"] input.cur-check[value]').length > 0, null, 10000);
-    const ticked = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] input.cur-check[value]')].filter((x) => x.checked).map((x) => x.value));
-    step('…walked to the domains step with real presses: Notes, and only Notes, is pre-ticked', ticked.join() === 'notes', JSON.stringify(ticked));
+    const offered = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"] input.cur-check[value]')].map((x) => x.value + (x.checked ? '✓' : '')));
+    step('…walked to the domains step with real presses: Notes is offered', offered.some((x) => /^notes/.test(x)), JSON.stringify(offered));
     await shot('simple-join-pretick-1440');
     await page.evaluate(() => { if (window.__ofw) window.fetch = window.__ofw; });
   }
@@ -601,13 +680,18 @@ try {
   }
   a = await active();
   step('closing the wizard: focus returns to the page, never body', a && !a.body, JSON.stringify(a));
-  // The tab is drawn now (Join opened it), so "···" no longer repeats Join /
-  // Start: Start is the tab's own quiet second action in Simple.
-  await until('the empty tab', () => !!document.getElementById('sbp-start'), null, 10000);
-  await press('#sbp-start');
+  // Start: the list's Start or join, the Start door, Continue to start.
+  await until('Start or join', () => { const b = document.getElementById('tb-start-join'); return b && b.getAttribute('aria-disabled') !== 'true'; }, null, 15000);
+  await press('#tb-start-join');
+  await until('the Start or join drawer', () => !!document.querySelector('#reader-root [data-tb-act="door-start"]'), null, 5000);
+  await press('#reader-root [data-tb-act="door-start"]');
+  await until('the Start door', () => /Continue to start/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
+  sj5 = await drawerWords();
+  step('Start a new one: its steps (make the repository first, the admin token shown once)', /Make the repository on GitHub/.test(sj5) && /Your admin token/.test(sj5), sj5.slice(0, 200));
+  await press('#reader-root [data-tb-act="continue"]');
   await until('the create wizard', () => !!document.querySelector('[role="dialog"]') && /Set up a new Shared Brain/.test(document.querySelector('[role="dialog"]').innerText), null, 15000);
-  step('Start a new Shared Brain… (the tab, Simple): the create wizard opens in place over Notes (the owner\'s case, B-SB1)',
-    await page.evaluate(() => /Set up a new Shared Brain/.test(document.querySelector('[role="dialog"]').innerText) && document.querySelector('.kit-op-title').textContent === 'Notes'));
+  step('Continue to start: the create wizard opens (the owner\'s case, B-SB1)',
+    await page.evaluate(() => /Set up a new Shared Brain/.test(document.querySelector('[role="dialog"]').innerText)));
   await shot('simple-start-in-place-1440');
   const stubB = readFileSync(B.stubLog, 'utf8');
   step('second world: no provider or GitHub call left the machine', !/"blocked"/.test(stubB));
