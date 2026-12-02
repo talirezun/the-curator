@@ -1669,7 +1669,7 @@ picture. The remembered-tab ids on disk did not change.)*
 │                                       ◆ Codex         Instructions old        │
 │                                       ○ Cursor        Not connected here      │
 │ Other work-streams                                                            │
-│ History: N saves in 30 days · N computers · N agent harnesses   ›             │
+│ History: N saves in 7 days · N computers · N agent harnesses    ›             │
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1730,7 +1730,12 @@ primary button.
 **Before the first save** the tab shows a three-step rail — **Connect an agent harness → Give it
 this project's instructions → Let it save once** — with the pending step's one button (**Copy the
 instructions** / **Show the file**, then **Copy the first message**), and *"No note yet"* where
-the note will be.
+the note will be. Anything that already needs you — a folder without its `.curator-project`, an
+instruction file that names another project, another copy of the project on this computer — is
+listed **under the rail** in **Before your next session**, and counted on the header (**◆ N need a
+step**), on the tab and on the project's sidebar row; the rail's pending step keeps the page's one
+primary button, so the rows' fixes are secondary. The sidebar, the header and the tab always show
+the same count.
 
 <a id="the-tabs"></a>
 
@@ -1780,7 +1785,7 @@ in place.
 
 | Drawer | Opens from | Holds |
 |---|---|---|
-| **An agent harness** | Its row's name or **›**, a needs-you row's **›** | Kicker *agent harness*, the title, a marker and one line. When it resumes: **four status checks** (separate marks, no connecting line). When a step is left: the **to-do steps rail** (P7-15). Then groups: **Connection · this computer only** (its settings file) · **Skills · this computer only** · **Instructions · the project's git** (the file and its word — *current*, *current + your edits* or *old instructions* — with a fold, **Your edits** or **What changed**, showing the word-level difference without colour: a gutter word *yours* or *current*; folded in Simple, open in Pro) · **The proof · this computer** (*Saved … under its own name*, or *Saved to the wrong place*). Footer: **Show the file** and **Remove from this computer's list**; a fold **What Setup read, in full** (open in Pro) |
+| **An agent harness** | Its row's name or **›**, a needs-you row's **›** | Kicker *agent harness*, the title, a marker and one line. When it resumes: **four status checks** (separate marks, no connecting line). When a step is left: the **to-do steps rail** (P7-15). Then groups: **Connection · this computer only** (its settings file) · **Skills · this computer only** · **Instructions · the project's git** (the file and its word — *current*, *current + your edits* or *old instructions* — with a fold, **Your edits** or **What changed**, showing the word-level difference without colour: a gutter word *yours* or *current* on a current block; on an **old** block the lines that are only in your file say *old Curator words* when they are The Curator's own earlier wording, which the update replaces, and *in your file* otherwise — never *yours*; folded in Simple, open in Pro. When your edits include "not" or "never", one quiet line says so **outside** the fold: *Your edits include "not" or "never" — check they still mean what you want.*) · **The proof · this computer** (*Saved … under its own name*, or *Saved to the wrong place*). Footer: **Show the file** and **Remove from this computer's list**; a fold **What Setup read, in full** (open in Pro) |
 | **This project's instructions** | The file chips and the **›** on Agent harnesses | One group per file (*"Read by Codex · the project's git"*) with its word and the difference fold; a **Project folder** group (**Change folder** / **Set the folder…**). When a file is old, an **"Update AGENTS.md · 3 steps"** rail: **Copy the instructions** → **Replace the old Curator part** (keep your own lines) → **Save the change to the project**. Buttons: **Copy the instructions** (primary) and **Copy a message for your agent harness** — a message asking the harness to replace only the old Curator part, keep your lines, keep the block at the top, then commit and push, with the current instructions appended. **The app never writes the file** |
 | **The latest note** | The latest-note card | Every part of the note. **Delete these notes…** on the left (it asks first), **Copy "continue" prompt** on the right. The full reader is [Reading a handoff](#reading-a-handoff) |
 | **History** | The History row | The relay (this work-stream's journal of saves); in Pro every note of every work-stream with search and a filter by agent harness |
@@ -1789,14 +1794,18 @@ in place.
 
 **Motion and loading** *(P7-12)*. The setup check **starts the moment a project is selected**, in
 parallel with reading the project. The last good setup reading is **kept on this computer** and
-drawn at once, with *"Checking…"*, after a relaunch — so the page never starts empty. A refresh
+drawn at once after a relaunch, the header saying how old it is (*"as of ‹age›"*) and every
+*Resumes* it would draw said as *Checking…* until the fresh check answers — so the page never starts
+empty and never shows a stale "Resumes". A re-check over a reading the page already has is quiet:
+*"Checking…"* appears only if it takes longer than 400 ms (its place is kept, so nothing moves). A refresh
 **patches the page in place**: no blink, focus and scroll are kept. Panes that are loading show
 **skeletons in their final shape**. Every **Copy** says **Copied ✓** at once (and rolls back with a
 toast if the clipboard refuses). Hovering or focusing a tab **prefetches** its data. One motion
 vocabulary — 120 ms for feedback, 180 ms for panels — and reduced motion is respected. The kept
 reading lives outside the knowledge folder (`<user data>/.setup-readings/`), is never synced, is
-private to your account, does not keep the text of your files (the word-level differences), and
-is not served once it is older than 30 days.
+private to your account, does not keep the text of your files (neither the word-level differences
+nor the lines that quote them), is **deleted with its project**, and is pruned — never served —
+once it is older than 30 days.
 
 <a id="status-markers"></a>
 
