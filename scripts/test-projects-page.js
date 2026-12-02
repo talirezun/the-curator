@@ -1556,7 +1556,10 @@ section('§P2 Agents: every row that needs you says WHY; the reader opens on the
   const noMcp = owner(); noMcp.tools[0].parts.mcp = { state: 'none', word: 'not found' }; noMcp.tools[0].saved.thisMachine = true; cases.push(noMcp);
   const noBlock = owner(); noBlock.tools[0].parts.block = { state: 'none', word: 'not found' }; noBlock.tools[0].saved.thisMachine = true; cases.push(noBlock);
   // e2e-projects found this one: the instructions WAIT for the project folder.
-  const noRepo = owner(); noRepo.repo = null; noRepo.tools[0].parts.block = { state: 'not-checked', word: 'not checked' }; noRepo.tools[0].saved.thisMachine = true; cases.push(noRepo);
+  // Re-pointed 2026-12-02 (owner: "Resumes, proven by its save"): a RECENT
+  // own-name save here proves the instructions it can't check; this case
+  // keeps the old world — its save 9 days old, outside the 7-day window.
+  const noRepo = owner(); noRepo.repo = null; noRepo.tools[0].parts.block = { state: 'not-checked', word: 'not checked' }; noRepo.tools[0].saved.thisMachine = true; noRepo.tools[0].saved.at = iso(9 * 86400e3); cases.push(noRepo);
   const bad = [];
   for (const c of cases) for (const row of M.harnessRows(c)) {
     if (row.kind === 'ready') continue;

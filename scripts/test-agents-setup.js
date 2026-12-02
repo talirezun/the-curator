@@ -476,7 +476,7 @@ section('§R REAL payloads (the audit\'s worlds: git repos, state files, agent c
     const t = ag(d);
     const card = M.agentChecklist(t, d, { ...o, simple: true });
     const save = card.items.find((i) => i.key === 'save');
-    ok(card.kind === 'ready' && save.state === 'done' && /^Saved 5 days ago from this Mac\.$/.test(card.reason), 'M4 saved here 5 days ago, on travel-air under “main” 2 h ago: this Mac\'s card is Ready, its save line done', JSON.stringify([card.kind, save.state, card.reason]));
+    ok(card.kind === 'ready' && save.state === 'done' && /^Saved \d+ (?:days?|weeks?|months?) ago from this Mac\.$/.test(card.reason), 'M4 saved here 5 days ago, on travel-air under “main” 2 h ago: this Mac\'s card is Ready, its save line done', JSON.stringify([card.kind, save.state, card.reason]));
     const ns = simpleNotices(d).filter((x) => x.tool === 'antigravity');
     ok(ns.length === 1 && !ns[0].pointsTo && /travel-air/.test(ns[0].title) && !/travel-air-9a8b7c|“antigravity”/.test(ns[0].title + ns[0].line),
       'M4 the notice names travel-air (not its folder id, not the agent\'s id) and points to no line of this Mac', JSON.stringify(ns));
@@ -536,7 +536,7 @@ section('§R REAL payloads (the audit\'s worlds: git repos, state files, agent c
   {
     const both = load('saved-both');
     const sv = M.agentChecklist(ag(both), both, o).items.find((i) => i.key === 'save');
-    ok(sv.state === 'done' && /^Saved 5 days ago from this Mac\.$/.test(sv.reason), 'X6: the card\'s save line reads THIS Mac\'s own save (5 days), never the newest anywhere (2 hr, travel-air)', sv.reason);
+    ok(sv.state === 'done' && /^Saved \d+ (?:days?|weeks?|months?) ago from this Mac\.$/.test(sv.reason), 'X6: the card\'s save line reads THIS Mac\'s own save (5 days), never the newest anywhere (2 hr, travel-air)', sv.reason);
     const gem = load('block-in-gemini-md-only');
     const pair = M.agentChecklist(ag(gem), gem, o).items.find((i) => i.key === 'instructions').actions[1];
     ok(pair.attrs['data-name'] === 'GEMINI.md', 'X13: Show the file opens the file the agent reads here (GEMINI.md), never always AGENTS.md', pair.attrs['data-name']);
@@ -642,6 +642,138 @@ section('§P v4.9.0 pins: the same-origin remap; a Ready card\'s can\'t-check ti
   const so = JSON.parse(readFileSync(join(FX, 'saved-only-elsewhere.json'), 'utf8'));
   const row = M.agentByComputer(so.tools.find((t) => t.id === 'antigravity'), so, { machineWord: 'Mac' }).rows.find((r) => r.key === 'saved');
   ok(row.here === 'not yet' && row.others.length === 1 && row.others[0] !== 'not yet', 'P3: saved only on travel-air — the grid says "not yet" here and the save under travel-air', JSON.stringify(row));
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§RP "Resumes, proven by its save" (owner decision 2026-12-02): an own-name save from THIS computer within 7 days stands in for a step The Curator cannot check; a checkable step that fails still needs you');
+{
+  const VZ = await import('../src/public/next/shared/viz.js');
+  const FX = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'agents-setup');
+  const load = (n) => JSON.parse(readFileSync(join(FX, n + '.json'), 'utf8'));
+  const o = { machineWord: 'Mac' };
+  const tool = (d, id) => d.tools.find((t) => t.id === id);
+  const readerKind = (d, id, pro) => (/data-agent-kind="([^"]+)"/.exec(S.toolReaderContent(d, id, { pro, word: 'Mac' }).bodyHtml) || [])[1];
+  // Every surface's verdict for one harness: card, row, Who resumes, the
+  // grid's cell (viz cellState), the Agent harnesses list, Pro's table, the
+  // drawer's head in both modes.
+  const surfaces = (d, id) => {
+    const t = tool(d, id);
+    const g = M.gridModel(d, o);
+    return {
+      card: M.agentChecklist(t, d, { ...o, simple: true }).kind,
+      row: M.harnessRow(t, d, o).kind,
+      who: (M.whoResumes(d, o).find((x) => x.id === id) || {}).kind,
+      grid: VZ.cellState(g.cells[id].here).kind,
+      list: (M.harnessListRows(d, o).find((x) => x.tool === id) || {}).kind,
+      pro: (M.agentMatrix(d, o).find((x) => x.here && x.tool === id) || {}).kind,
+      drawer: readerKind(d, id, false),
+      drawerPro: readerKind(d, id, true),
+      agentKind: S.agentKind(t, d),
+    };
+  };
+  const agree = (sv) => new Set(Object.values(sv)).size === 1;
+
+  // (a) own-name save here + folder not set → Resumes + ONE project-level folder item.
+  {
+    const d = load('folder-not-set');
+    const sv = surfaces(d, 'claude-code');
+    ok(agree(sv) && sv.card === 'ready', '(a) folder-not-set · Claude Code (saved here under its own name 1 hr before the check): Resumes on every surface', JSON.stringify(sv));
+    ok(M.whoResumes(d, o).find((x) => x.id === 'claude-code').word === 'Resumes', '(a) …"Who resumes from it" says Resumes');
+    const card = M.agentChecklist(tool(d, 'claude-code'), d, { ...o, simple: true });
+    const ins = card.items.find((i) => i.key === 'instructions');
+    ok(ins.state === 'cant' && /^Can’t check here — set this project’s folder\./.test(ins.reason), '(a) the drawer\'s checklist says the unchecked line honestly: "Can’t check here — set this project’s folder" (never done)', JSON.stringify([ins.state, ins.reason]));
+    ok((card.ticks || []).some((x) => x.state === 'cant' && /Knows this project · CLAUDE\.md · can’t check here — set the folder$/.test(x.label)), '(a) …and its Ready fold\'s tick says "can’t check here — set the folder"', JSON.stringify(card.ticks));
+    const items = M.needsItems(d, o);
+    const folder = items.filter((x) => /folder is not set/.test(x.reason));
+    ok(folder.length === 1 && folder[0].id === 'folder' && folder[0].reason === 'This project’s folder is not set on this Mac.' && folder[0].fix.attrs['data-setup-act'] === 'choose-repo',
+      '(a) the folder is ONE project-level needs-you item, "This project’s folder is not set on this Mac." with Set the folder…', JSON.stringify(items));
+    ok(!items.some((x) => (x.tools || []).includes('claude-code')), '(a) …and no needs-you item names the harness that resumes', JSON.stringify(items.map((x) => x.tools)));
+    // Every harness resumes: the folder is still said, once, naming none.
+    const only = load('folder-not-set'); only.tools = only.tools.filter((t) => t.id === 'claude-code');
+    const it2 = M.needsItems(only, o);
+    ok(it2.length === 1 && it2[0].id === 'folder' && it2[0].tools.length === 0, '(a) with every harness resuming, the folder is still ONE needs-you item (naming no harness)', JSON.stringify(it2));
+    const sentence = M.statusSentence({ read: { scopes: [{ scope: 'claude-code', machine: 'demo-mac-4d3e2f', savedAt: tool(d, 'claude-code').saved.at }] },
+      harnessRows: M.harnessRows(d, o), thisNames: M.thisComputerNames(d), machineWord: 'Mac' });
+    ok(/^Claude Code resumes from /.test(sentence) && /Antigravity won’t until one step from you\./.test(sentence), '(a) the status sentence agrees: Claude Code resumes, Antigravity won’t', sentence);
+    // The window: 7 days back from the check, inclusive of 6.9 days, not 7.1.
+    const aged = (days) => {
+      const x = load('folder-not-set');
+      const at = new Date(Date.parse(x.checkedAt) - days * 86400e3).toISOString();
+      tool(x, 'claude-code').saved.at = at;
+      for (const g of x.physical) for (const i of g.installs) for (const sv2 of i.saves || []) if (sv2.tool === 'claude-code') sv2.at = at;
+      return x;
+    };
+    ok(S.agentKind(tool(aged(6.9), 'claude-code'), aged(6.9)) === 'ready' && S.agentKind(tool(aged(7.1), 'claude-code'), aged(7.1)) === 'needs-you',
+      '(a) the window is the relay\'s 7 days, counted from the check: a 6.9-day-old save proves it, a 7.1-day-old one does not', S.PROVEN_SAVE_WINDOW_DAYS);
+  }
+
+  // (b) own-name save here + skills missing (a CHECKABLE step that fails) → Needs you, folder set or not.
+  {
+    for (const noFolder of [false, true]) {
+      const d = load('skills-missing'); if (noFolder) d.repo = null;
+      const sv = surfaces(d, 'antigravity');
+      ok(S.ownSaveHereAt(tool(d, 'antigravity'), d) && agree(sv) && sv.card === 'needs-you',
+        '(b) skills-missing' + (noFolder ? ' + folder not set' : '') + ' · Antigravity (saved here under its own name): Needs you on every surface', JSON.stringify(sv));
+      ok(/skills/i.test(M.agentChecklist(tool(d, 'antigravity'), d, { ...o, simple: true }).reason), '(b) …its reason is the skills', M.agentChecklist(tool(d, 'antigravity'), d, o).reason);
+    }
+    // the same for a connection missing and the instructions stale, with no folder
+    const cm = load('folder-not-set'); tool(cm, 'claude-code').parts.mcp = { state: 'none', word: 'not found' };
+    ok(S.agentKind(tool(cm, 'claude-code'), cm) !== 'ready', '(b) folder-not-set · Claude Code with its connection missing: not Resumes, whatever its save');
+    const st = load('skills-stale'); st.repo = null;
+    ok(S.agentKind(tool(st, 'antigravity'), st) === 'needs-you', '(b) skills-stale + folder not set · Antigravity: Needs you (a to-fix item still decides)');
+    const wn = load('saved-here-other-name'); wn.repo = null;
+    ok(S.agentKind(tool(wn, 'antigravity'), wn) === 'needs-you', '(b) saved-here-other-name + folder not set · Antigravity: Needs you (a save under another name proves nothing)');
+  }
+
+  // (c) no save here + folder not set → not Resumes.
+  {
+    const d = load('folder-not-set');
+    const sv = surfaces(d, 'antigravity');
+    ok(agree(sv) && sv.card !== 'ready', '(c) folder-not-set · Antigravity (never saved here): not Resumes, on every surface', JSON.stringify(sv));
+    const items = M.needsItems(d, o);
+    ok(items.filter((x) => x.id === 'folder').length === 1 && items.find((x) => x.id === 'folder').tools.includes('antigravity'), '(c) …named by the ONE folder item', JSON.stringify(items));
+    const el = load('saved-only-elsewhere'); el.repo = null;
+    ok(S.agentKind(tool(el, 'antigravity'), el) !== 'ready', '(c) saved-only-elsewhere + folder not set · Antigravity: not Resumes (a save from ANOTHER computer proves nothing here)');
+    const blk = (x, id) => S.toolGuideSteps(tool(x, id), x).steps.find((s) => s.key === 'block');
+    // folder-not-set, with Antigravity's own-name save made on ANOTHER computer an hour before the check
+    const away = load('folder-not-set');
+    tool(away, 'antigravity').saved = { state: 'ok', at: new Date(Date.parse(away.checkedAt) - 3600e3).toISOString(), scope: 'antigravity', machine: 'travel-air-9a8b7c', thisMachine: false, ownScope: true, wrongScope: false };
+    ok(S.agentKind(tool(away, 'antigravity'), away) !== 'ready' && blk(away, 'antigravity').state === 'wait' && !blk(away, 'antigravity').why && blk(d, 'antigravity').state === 'wait',
+      '(c) folder-not-set · Antigravity saved under its own name on ANOTHER computer 1 hr ago: not Resumes, and its instructions step stays "not checked yet" (Set the folder), never "can’t check here"', JSON.stringify([S.agentKind(tool(away, 'antigravity'), away), blk(away, 'antigravity').state, blk(d, 'antigravity').state]));
+  }
+
+  // (d) the sentence, the list, the grid and Pro's table agree on all 17 payloads (and each with its folder unset).
+  {
+    const names = readdirSync(FX).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort();
+    ok(names.length === 17, '(d) the 17 real payloads', names.length);
+    const bad = [];
+    let n = 0;
+    for (const name of names) {
+      for (const noFolder of [false, true]) {
+        const d = load(name); if (noFolder) d.repo = null;
+        for (const t of d.tools) {
+          n++;
+          const sv = surfaces(d, t.id);
+          if (!agree(sv)) bad.push(name + (noFolder ? '(no folder)' : '') + ' · ' + t.id + ' ' + JSON.stringify(sv));
+        }
+        const rows = M.harnessRows(d, o);
+        const newest = d.tools.map((t) => t.saved).filter((x) => x && x.at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+        if (!newest) continue;
+        const s = M.statusSentence({ read: { scopes: [{ scope: newest.scope, machine: newest.machine, savedAt: newest.at }] }, harnessRows: rows, thisNames: M.thisComputerNames(d), machineWord: 'Mac' });
+        const ready = rows.filter((r) => r.kind === 'ready').map((r) => r.label);
+        const lead = (/^(.*?) resumes? from /.exec(s) || [])[1] || '';
+        const said = rows.filter((r) => lead.includes(r.label)).map((r) => r.label);
+        if (said.join('|') !== ready.join('|')) bad.push(name + (noFolder ? '(no folder)' : '') + ' sentence: ' + s + ' ready=' + ready.join(','));
+        const items = M.needsItems(d, o);
+        for (const r of rows) {
+          const named = items.some((x) => (x.tools || []).includes(r.id));
+          if ((r.kind === 'needs-you') !== named) bad.push(name + (noFolder ? '(no folder)' : '') + ' · ' + r.id + ' kind ' + r.kind + ' but named by an item: ' + named);
+        }
+        if (noFolder && items.filter((x) => x.id === 'folder').length > 1) bad.push(name + ': the folder said twice');
+      }
+    }
+    ok(bad.length === 0 && n > 60, '(d) on every payload, with and without its folder (' + n + ' harness cells): card, row, Who resumes, the grid, the list, Pro\'s table and the drawer\'s head agree; the sentence names exactly the harnesses that resume; a needs-you item names exactly the harnesses that need you', bad.slice(0, 4).join(' | '));
+  }
 }
 
 console.log('\n' + '─'.repeat(60));

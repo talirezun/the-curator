@@ -178,8 +178,16 @@ section('§2 each harness\'s status and its one action (the demo payload)');
     'the repository folder not set: one quiet line, with Use and Choose');
   ok(/id="mem-setup-repo-input"/.test(simple(d, { forceRepoOpen: true })) && /id="mem-setup-repo-input"[^>]*value="\/Users\/t\/Projects\/exhibit-site"/.test(simple(repoSet(), { editRepo: true })),
     '"Choose another folder" / "Change folder" open the folder field on the simple page (no fold to open)');
-  const m = S.harnessRowModel({ ...d.tools[1], parts: { ...d.tools[1].parts, skills: ok4('current') } }, { ...d, toFix: [] });
-  ok(m.status === 'steps' && m.word === '1 step left', 'the same harness with its skill fixed: 1 step left (the folder is not set, so step 3 waits)', JSON.stringify(m.word));
+  // Re-pointed 2026-12-02 (owner: "Resumes, proven by its save"): with the
+  // folder not set, step 3 can't be checked; a save from this computer under
+  // its own name within 7 days (2 hr here) proves it — Ready, the step said
+  // as "can't be checked here", never done. An older save does not prove it.
+  const fixedSkill = { ...d.tools[1], parts: { ...d.tools[1].parts, skills: ok4('current') } };
+  const m = S.harnessRowModel(fixedSkill, { ...d, toFix: [] });
+  ok(m.status === 'ready' && m.word === 'Ready' && /the agent instructions can’t be checked here/.test(m.lines.join(' ')),
+    'the same harness with its skill fixed, saved here under its own name 2 hr ago: Ready, "the agent instructions can’t be checked here" (the folder is not set)', JSON.stringify([m.word, m.lines]));
+  const old = S.harnessRowModel({ ...fixedSkill, saved: { ...fixedSkill.saved, at: iso(8 * 86400e3) } }, { ...d, toFix: [] });
+  ok(old.status === 'steps' && old.word === '1 step left', 'CONTROL: the same with its own save 8 days old (outside the 7-day window): 1 step left (the folder is not set, so step 3 waits)', JSON.stringify(old.word));
   const two = simple(repoSet());
   ok(textOf(rowOf(two, 'antigravity').all).includes('AGENTS.md in ~/Projects/exhibit-site has no Curator instructions') && /the other fixes are in its steps/.test(rowOf(two, 'antigravity').all),
     'two fixes on one harness: BOTH sentences on its row, the first one\'s fix as its action, the rest in its steps');

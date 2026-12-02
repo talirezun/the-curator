@@ -1120,6 +1120,10 @@ export function agentChecklist(t, data, o = {}) {
       reason = fixWords(f) + ' Paste the instructions at the very top of ' + file + ', then commit and push.';
     } else if (x.state === 'wait') {
       reason = 'Set this project’s folder so its instructions can be checked. ' + label + ' reads ' + file + ' from the folder you open.';
+    } else if (x.state === 'cant' && x.why === 'no-folder') {
+      // Resumes, proven by its save (owner, 2026-12-02): said honestly —
+      // can't check here, never done; the folder is the project's one item.
+      reason = 'Can’t check here — set this project’s folder. ' + label + ' reads ' + file + ' from the folder you open; its own save from this ' + word + ' shows it found this project.';
     } else if (x.state === 'optional') {
       reason = label + ' reads no instruction file The Curator knows. Paste the instructions into its own rules, or skip this.';
     } else if (fileRec && fileRec.present === false) {
@@ -1129,7 +1133,7 @@ export function agentChecklist(t, data, o = {}) {
     }
     items.push({ key: 'instructions', title: itemTitle('block', simple, word),
       where: file + (repoWord ? ' in ' + repoWord : ', in the project’s folder'),
-      route: route('project-git'), state: x.state, reason, pair: 'instructions', actions: instructionsPair(file) });
+      route: route('project-git'), state: x.state, ...(x.why === 'no-folder' ? { noFolder: true } : {}), reason, pair: 'instructions', actions: instructionsPair(file) });
   }
   // 4 · Has saved from this computer — the proof (decision 3)
   {
@@ -1175,7 +1179,7 @@ export function agentChecklist(t, data, o = {}) {
     ready,
     items,
     // decision 10: a Ready agent folds to one line of ticks + Copy the instructions.
-    ticks: ready ? items.map((it) => ({ state: it.state, label: tickWord(it) + (it.state === 'cant' ? ' · can’t check here' : '') })) : null,
+    ticks: ready ? items.map((it) => ({ state: it.state, label: tickWord(it) + (it.state === 'cant' ? ' · can’t check here' + (it.noFolder ? ' — set the folder' : '') : '') })) : null,
     foldAction: ready ? { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } } : null,
     open: { label: ready ? 'Open its checklist ›' : 'Details ›', attrs: { 'data-setup-act': 'tool-open', 'data-tool': t.id, 'aria-label': 'Open ' + label + '’s checklist' } },
     targetId: 'mem-setup-tool-' + t.id,
@@ -1639,7 +1643,12 @@ export function needsItems(data, o = {}) {
         : { label: 'Open its steps', attrs: { 'data-prj-act': 'harness-open', 'data-tool': t.id } };
       saves.push({ id: 'save:' + t.id, icon: 'harness', reason: h.label + ': ' + card.reason.replace(/\.$/, ''), detail: line ? line.reason : '', fix, tool: t.id, tools: [t.id] });
     }
-    if (folderless.length) {
+    // Resumes, proven by its save (owner, 2026-12-02): a harness that
+    // resumes although its instructions can't be checked (the folder is not
+    // set) names no item — but the folder is still the project's ONE
+    // needs-you item, so it is said even when no harness needs you for it.
+    const unchecked = data.repo ? [] : tools.filter((t) => toolGuideSteps(t, data).steps.some((x) => x.key === 'block' && x.why === 'no-folder'));
+    if (folderless.length || unchecked.length) {
       const cands = repoCandidatesOf(data);
       const files = [];
       for (const t of tools) { const f = effectiveFile(t); if (isStr(f) && !files.includes(f)) files.push(f); }

@@ -1087,7 +1087,11 @@ export function guideTally(steps) {
  *   fix       a to-fix line names it      → "Needs a fix" + that line's first fix
  *   not-here  saved from another computer, not connected here → "Not on this computer" + Set up here
  *   steps     steps left, nothing broken  → "N steps left" + Continue setup
- *   ready     nothing left                → "Ready"
+ *   ready     nothing left                → "Ready" — including a harness
+ *             whose instructions can't be checked because the project's
+ *             folder is not set, when its own-name save from this computer
+ *             proves it (provenSaveAt, owner 2026-12-02: the step is 'cant',
+ *             never 'done', and the folder is ONE project-level item)
  */
 export function harnessRowModel(t, data) {
   const items = itemsHere(t, data);
@@ -1543,6 +1547,30 @@ export function ownSaveHereAt(t, data) {
 }
 
 /**
+ * "RESUMES, PROVEN BY ITS SAVE" (owner decision, 2026-12-02). How recent an
+ * own-name save from THIS computer must be to stand in for a step The
+ * Curator cannot check: the relay's window (routes/memory.js
+ * RELAY_WINDOW_DAYS, 7 days), counted back from the setup check's own time
+ * (`data.checkedAt`, so the verdict is a pure function of the payload), else
+ * from now.
+ */
+export const PROVEN_SAVE_WINDOW_DAYS = 7;
+
+/**
+ * This computer's own-name save when it is recent enough to PROVE the agent
+ * found this project (the ISO time), else null. A save under another name
+ * never proves it (it is a to-fix item of its own). Pure.
+ */
+export function provenSaveAt(t, data) {
+  const at = ownSaveHereAt(t, data);
+  if (!at) return null;
+  const ref = Date.parse(data && data.checkedAt);
+  const now = Number.isFinite(ref) ? ref : Date.now();
+  const ms = Date.parse(at);
+  return Number.isFinite(ms) && ms >= now - PROVEN_SAVE_WINDOW_DAYS * 86400000 ? at : null;
+}
+
+/**
  * THE HOOKS WORD (Agents setup, owner decision 9): hooks are OPTIONAL and
  * never decide Ready, so the word says what was seen, never "not measured":
  *   "not wired" · "wired · seen ‹age›" (a start or stop hook fired) ·
@@ -1755,6 +1783,7 @@ export function toolGuideSteps(t, data) {
     let state;
     let html;
     let doors = '';
+    let noFolder = false;
     if (got.length) {
       state = 'fix';
       ({ html, doors } = fromItems(got));
@@ -1772,6 +1801,20 @@ export function toolGuideSteps(t, data) {
       state = 'optional';
       html = p(label + ' reads no instruction file The Curator knows — it keeps its own rules. Paste the agent instructions into them, or skip this step.');
       doors = btn2('copy-block', 'Copy agent instructions');
+    } else if (!(data && data.repo) && provenSaveAt(t, data)) {
+      // RESUMES, PROVEN BY ITS SAVE (owner, 2026-12-02): the folder is not
+      // set, so this step CAN'T be checked here — but the agent saved this
+      // project from this computer under its own name within the relay's
+      // window, which proves it found the project. The step is "can't check
+      // here", never "done"; the folder stays ONE project-level needs-you
+      // item (projects/model.js needsItems). Steps that CAN be checked and
+      // fail still decide Needs you.
+      state = 'cant';
+      noFolder = true;
+      html = p(label + ' reads ' + fileList(names) + ' from the project’s folder, which is not set on this computer, so The Curator can’t check ' + file + ' here.')
+        + '<p class="mem-setup-ev-p">' + escapeHtml('It saved this project from this computer under its own name ') + ageSpan(provenSaveAt(t, data), null)
+        + escapeHtml(', so it found the project. Set the folder to check ' + file + ' too.') + '</p>';
+      doors = btn2('choose-repo', 'Set the folder') + btnG('copy-block', 'Copy agent instructions');
     } else if (parts.block.state === 'not-checked' || !repo) {
       state = 'wait';
       html = p(label + ' reads ' + fileList(names) + '. Paste the agent instructions at the very top of ' + file
@@ -1786,7 +1829,7 @@ export function toolGuideSteps(t, data) {
       doors = (fx.length ? fixButtons({ fixes: fx, tool: t.id }, repo) : btn2('copy-block', 'Copy agent instructions'))
         + btnG('change-repo', 'Change folder');
     }
-    steps.push({ key: 'block', title: 'Point it at this project', when: 'once per project, carried by its git', state, html, doors });
+    steps.push({ key: 'block', title: 'Point it at this project', when: 'once per project, carried by its git', state, html, doors, ...(noFolder ? { why: 'no-folder' } : {}) });
   }
 
   // ── 4 · THE FIRST SAVE ───────────────────────────────────────────────────
