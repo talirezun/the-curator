@@ -1873,7 +1873,8 @@ console.log('\n=== 13. BEHAVIOURAL: every writability-class route refuses a read
     // that had tabs was deleted in v3.41.0, so this sentence had been sending
     // users to a place that does not exist. The assertion still checks that a
     // destination is named — it is just the right one now.
-    assert(/push contributions from the Shared Brain view/i.test(err),
+    // Fix round A (audit M5): the place is Team's brain, the verb Send.
+    assert(/press Send on that Shared Brain's page in Team's brain/i.test(err) && !/Shared Brain view|push contributions/i.test(err),
       `${r.label} on a mirror: refusal tells the user what to do instead`);
     assert(!res.body || res.body.ok === undefined,
       `${r.label} on a mirror: refusal does NOT carry ok:true`);

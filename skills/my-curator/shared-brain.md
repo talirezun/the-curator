@@ -64,15 +64,15 @@ What you do over MCP                Where it happens     What it does
                                                          uploads them to
                                                          shared storage.
 
-4. (Admin) periodically runs        Curator app          Merge rules 1-5,
-   "Run synthesis"                                       contradiction
+4. (Admin) periodically presses     Curator app          Merge rules 1-5,
+   Team's brain → Combine                                contradiction
                                                          resolution, Provenance
                                                          section, etc.
                                                          Rewrites the
                                                          collective wiki.
 
-5. (Everyone) clicks                Curator app          The shared-<slug>/
-   "Pull updates"                                        mirror domain on each
+5. (Everyone) presses               Curator app          The shared-<slug>/
+   Team's brain → Get updates                            mirror domain on each
                                                          machine refreshes with
                                                          the new synthesised
                                                          pages.
@@ -125,18 +125,18 @@ propagate and would be overwritten on the next Pull. Tell the user:
 > *"Here's the scan: 12 broken links, 3 orphans. Fixing these directly would not propagate
 > — the shared brain is rebuilt by synthesis from contributors' personal domains. To fix a
 > broken link in the shared brain: ask the contributor whose personal page references that
-> broken slug to update it, then push + synthesise. Or, if it's your own contribution that
+> broken slug to update it, then send + combine. Or, if it's your own contribution that
 > introduced the broken link, I can fix it in your `work-ai` domain right now — want me
 > to?"*
 
-### "Push my contributions" / "Run synthesis" / "Pull updates"
+### "Send / push my contributions" / "Combine" (run synthesis) / "Get updates" (pull)
 
 These are not MCP operations, in any release. Tell the user:
 
-> *"Push, Pull, and Run synthesis live in the Curator app's **Shared Brain** view — they're
-> not exposed via MCP. Open the app → Shared Brain → click the appropriate button. I can
-> prepare the contribution by compiling to your personal domain first — want me to do
-> that?"*
+> *"Send, Get updates and Combine live in the Curator app's **Team's brain** — on that
+> Shared Brain's own page; they're not exposed via MCP. Open the app → Team's brain → the
+> Shared Brain → press the button. I can prepare the contribution by compiling to your
+> personal domain first — want me to do that?"*
 
 ## The two rules that are easiest to break
 

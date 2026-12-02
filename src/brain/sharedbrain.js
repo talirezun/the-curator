@@ -548,7 +548,7 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
     return {
       ok: false,
       error: `pushDomain: domain "${domainSlug}" is not in this connection's contribution list. ` +
-             `Add it to the connection's contributing domains in the Shared Brain view before pushing.`,
+             `Add it to the connection's contributing domains before sending.`,
     };
   }
   // v3.0.2: the shared-* namespace is reserved for read-only mirror
@@ -1144,14 +1144,14 @@ export async function ensureSharedDomainExists(localDomain, connection, domainsD
     `# Shared Brain Mirror: ${labelText}`,
     '',
     'This domain is the local read-only mirror of a Shared Brain. It is updated by',
-    'the **Pull updates** button in the app\'s Shared Brain view — never by manual ingestion.',
+    '**Get updates** on this Shared Brain\'s page in the app\'s Team\'s brain — never by manual ingestion.',
     '',
     '## How to contribute',
     '',
     'To add knowledge to this Shared Brain, edit pages in your **personal opted-in',
     `domain** (configured under this connection: \`${(connection.local_domains || []).join(', ') || '(none yet)'}\`). Then click`,
-    '**Push contributions** in the Shared Brain view. After the next synthesis, your',
-    'contributions will appear here on the next Pull.',
+    '**Send** on this Shared Brain\'s page in Team\'s brain. After the next Combine, your',
+    'contributions will appear here on the next Get updates.',
     '',
     'Direct edits to pages in this domain will be **overwritten** on the next pull.',
     '',

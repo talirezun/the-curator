@@ -823,7 +823,7 @@ export async function revokeContributor(connection, opts = {}) {
 
   const doneMsg =
     `Revocation complete: ${tally}. ` +
-    `Next: tell every contributor to Pull updates (their mirrors drop the erased content), ` +
+    `Next: tell every contributor to press Get updates (their mirrors drop the erased content), ` +
     `and remove the person as a GitHub collaborator so they cannot push again.`;
   onProgress('done', doneMsg);
 

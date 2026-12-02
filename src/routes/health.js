@@ -160,7 +160,7 @@ async function assertWritableDomain(domain) {
     const err = new Error(
       `Domain "${domain}" is a read-only Shared Brain mirror — fixes here would be ` +
       `overwritten on the next Pull. Fix the issue in your personal contributing domain, ` +
-      `then push contributions from the Shared Brain view.`
+      `then press Send on that Shared Brain's page in Team's brain.`
     );
     err.status = 400;
     throw err;

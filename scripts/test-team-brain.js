@@ -359,6 +359,39 @@ section('§4b fix round A — a stale reading never says "Nothing new" (M1); one
 }
 
 // ═════════════════════════════════════════════════════════════════════════
+section('§4c fix round A (audit M5) — model-read and user-read text names Team’s brain and Send, never the retired places');
+{
+  const { readdirSync } = await import('node:fs');
+  // Comments are history notes; only what a model or a user READS is scanned.
+  const code = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/gm, '$1');
+  const STALE = /Shared Brain view|Push contributions|Run synthesis|Pull updates|Domains › its shared/;
+  const files = [
+    ...readdirSync(join(ROOT, 'skills/my-curator')).filter((f) => f.endsWith('.md')).map((f) => 'skills/my-curator/' + f),
+    ...readdirSync(join(ROOT, 'src/brain')).filter((f) => f.endsWith('.js')).map((f) => 'src/brain/' + f),
+    ...readdirSync(join(ROOT, 'src/routes')).filter((f) => f.endsWith('.js')).map((f) => 'src/routes/' + f),
+    ...readdirSync(join(ROOT, 'mcp/tools')).filter((f) => f.endsWith('.js')).map((f) => 'mcp/tools/' + f),
+    'mcp/util.js', 'src/public/next/shared/user-errors.js',
+  ];
+  const hits = [];
+  for (const f of files) {
+    const raw = readFileSync(join(ROOT, f), 'utf8');
+    const t = f.endsWith('.md') ? raw : code(raw);
+    t.split('\n').forEach((line, i) => { if (STALE.test(line)) hits.push(f + ':' + (i + 1) + ' ' + line.trim().slice(0, 90)); });
+  }
+  ok(files.length > 30 && hits.length === 0, 'no skill page, server message, MCP tool or error sentence sends anyone to a retired place (' + files.length + ' files)', hits.join('\n      '));
+  // CONTROL: the scan sees a planted stale phrase in a string, and ignores one in a comment.
+  ok(STALE.test(code("x = 'then run Push contributions';")) && !STALE.test(code('// Push contributions moved')), 'CONTROL — the scan catches a string and skips a comment');
+  // The mirror CLAUDE.md written into every new mirror domain names the new place.
+  const sbSrc = readFileSync(join(ROOT, 'src/brain/sharedbrain.js'), 'utf8');
+  ok(/Get updates\*\* on this Shared Brain\\'s page in the app\\'s Team\\'s brain/.test(sbSrc) && /\*\*Send\*\* on this Shared Brain\\'s page in Team\\'s brain/.test(sbSrc),
+    'the mirror’s CLAUDE.md template says Get updates and Send, in Team’s brain');
+  const mcpGuide = readFileSync(join(ROOT, 'docs/mcp-user-guide.md'), 'utf8');
+  const util = readFileSync(join(ROOT, 'mcp/util.js'), 'utf8');
+  ok(/then press "Send" on that Shared Brain's page, from the Team’s brain view\./.test(util) && mcpGuide.includes('then press "Send" on that Shared Brain\'s page, from the Team’s brain view.'),
+    'docs/mcp-user-guide.md quotes mcp/util.js’s refusal as it is');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
 section('§5 the drawers');
 {
   const inv = TP.inviteDrawer({ name: 'Lab Notes', collaboratorsUrl: 'https://github.com/lab/lab-notes/settings/access', repoPath: 'lab/lab-notes', code: 'cur_inv_abc', loading: false });

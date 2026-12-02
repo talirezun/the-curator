@@ -293,10 +293,10 @@ marker; **nothing** for MCP settings, skills and hooks, which are set up on each
 | **Domains** | One subject at a time: its overview, its sources, its pages, its projects, its Shared Brain connections and its wiki health. |
 | **Projects** | One project at a time — a notebook your agents share: what the next session will pick up (**Next session**), the agent harnesses that can open it (**Agent harnesses**), and what every agent harness reads first (**What they read**). |
 
-Sync and Settings sit in the rail's footer. Ingest and Shared Brain are no longer rail entries —
-they are tabs of the domain page they describe (**Add** and **Shared Brain**, beside **Pages**,
-**Health** and **Projects**; v4.4.0). The full-page Shared Brain view is one press from its tab;
-the full-page Ingest view has no button any more (the Add tab is the same panel).
+The rail now reads **Home · Your brain · Team's brain · Agents' brain**, with **Backup**, **Pro**
+and **Settings** at its foot. Adding a source is the **Add** tab of a domain's page (beside **Pages**
+and **Health**); your Shared Brains live in **Team's brain**, each on its own page with **Send**,
+**Get updates** and, for an admin, **Combine**.
 
 Everything is a plain markdown file on your computer. No subscriptions, no database, no cloud
 account — only an API key from Google Gemini, Anthropic or OpenRouter.

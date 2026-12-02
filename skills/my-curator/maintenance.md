@@ -122,8 +122,8 @@ an MCP conversation also disappear from the app's Wiki health panel; same store.
 `scan_wiki_health` works fine on `shared-*` mirrors — you can show the user the report. But
 `fix_wiki_issue` is **refused** on mirrors: fixes would not propagate to other contributors
 and would be overwritten on the next Pull. To resolve a Health issue in the shared brain,
-the contributor who introduced it must fix it in their personal opted-in domain, then Push
-+ run synthesis. Tell the user this explicitly when their scan request targets a `shared-*`
+the contributor who introduced it must fix it in their personal opted-in domain, then Send
+(and an admin Combine, in Team's brain). Tell the user this explicitly when their scan request targets a `shared-*`
 domain. See [shared-brain.md](shared-brain.md).
 
 A worked clean-up dialogue is Example 4 in [examples.md](examples.md).

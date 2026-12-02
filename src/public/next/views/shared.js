@@ -2879,7 +2879,7 @@ function classifyRevokeOutcome(acc) {
   } else {
     tone = 'success';
     headline = 'Revocation complete.';
-    erasureLine = 'The contributor’s data has been erased. Next: tell every contributor to Pull updates so their mirrors drop the erased content, and remove the person as a GitHub collaborator so they cannot push again.';
+    erasureLine = 'The contributor’s data has been erased. Next: tell every contributor to press Get updates so their mirrors drop the erased content, and remove the person as a GitHub collaborator so they cannot push again.';
   }
 
   const hasServerSummary = typeof result.summary === 'string' && !!result.summary;

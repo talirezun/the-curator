@@ -636,7 +636,7 @@ router.post('/:id/push', gate, async (req, res) => {
   // Proved end to end in scripts/test-sharedbrain-replace-token.js §4b.
   if (conn.read_only === true) {
     return res.status(400).json({
-      error: 'This Shared Brain connection is read-only: it can Pull updates but not push contributions, ' +
+      error: 'This Shared Brain connection is read-only: it can Get updates but not Send, ' +
              'so nothing was sent. ' + READ_ONLY_WAY_TO_CONTRIBUTE,
     });
   }

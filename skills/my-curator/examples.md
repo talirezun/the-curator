@@ -314,7 +314,7 @@ The response's `links` field shows `broken_count: 0` — all links grounded. ✓
 >
 > *1. Open the Curator app → **Team's brain** on the rail → your cohort's Shared Brain*
 > *2. Press **Send** (it shows its price and asks first)*
-> *3. The admin will run synthesis (usually weekly) — your contribution will then show up in everyone's `shared-cohort` mirror on their next Pull*
+> *3. The admin will press **Combine** (usually weekly) — your contribution will then show up in everyone's `shared-cohort` mirror when they next press **Get updates***
 >
 > *I can't trigger the Push myself — there are no push/pull/synthesize MCP tools, and that is intentional rather than a gap. Anything else you want me to add to your `work-ai` domain before you push?"*
 
