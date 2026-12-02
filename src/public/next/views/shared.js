@@ -4506,6 +4506,11 @@ function teamPrime() {
     for (const c of state.connections) ensureCard(c.id);
     state.enabled = true;
     state.loading = false;
+  } else if (teamCache.enabled === false && state.loading) {
+    // Shared Brain was off at the last read: a return draws that (its doors),
+    // never the skeleton; loadAll revalidates (integration fix, 2026-12-02).
+    state.enabled = false;
+    state.loading = false;
   }
   if (teamCache.names) tb.stats = teamCache.names;
 }
