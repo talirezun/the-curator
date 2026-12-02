@@ -11477,6 +11477,13 @@ function bindSetup(root, token) {
       if (act === 'copy-block') { copyAgentInstructions(token); return; }
       // v4.6.0 (owner P-2): the reader's "What to do next" for a harness that
       // has not saved from this computer — a first task that ends in a save.
+      // Fix round B (gate #2/#4): a composed fix message for the agent harness
+      // (setup-check.js FIX.message, projects/model.js fixSpec) — the harness
+      // makes the change; the app writes nothing (D6).
+      if (act === 'copy-message') {
+        await setupCopy(el.dataset.message || '', 'Message copied', 'Paste it into your agent harness in this project’s folder. It makes the change and saves it.');
+        return;
+      }
       if (act === 'copy-first-task') {
         await setupCopy(el.dataset.prompt || '', 'First message copied', 'Paste it into the agent in this project’s folder. It turns Ready after its first save.');
         return;

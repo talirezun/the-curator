@@ -201,6 +201,16 @@ export function stepDownPrimaries(html, keep = 0) {
     .replace(/(\bclass\s*=\s*')([^']*)'/g, swap("'"));
 }
 
+/** A press's identity: what it does, not its words ('' when it has none). */
+export function fixKey(a) {
+  const at = a && a.attrs;
+  if (!at) return '';
+  const act = at['data-setup-act'] || at['data-prj-act'] || '';
+  if (!act) return '';
+  // A copy of composed text is the same press only for the same text.
+  return act + '|' + (at['data-message'] || at['data-prompt'] || at['data-cmd'] || at['data-tool'] && act === 'harness-open' && at['data-tool'] || '');
+}
+
 /** A needs-you item's fix carries a STABLE id: a drawer it opens hands focus back to it. */
 export function needsFixId(item, i) {
   const k = String((item && item.id) || i).replace(/[^A-Za-z0-9_-]+/g, '-');
@@ -270,7 +280,15 @@ export function nowPanel(m) {
       + (acts || r.note ? '<div class="prj-rail-foot">' + acts + (r.note ? '<span class="prj-sub">' + esc(r.note) + '</span>' : '') + '</div>' : ''), 'Three steps'));
     // Audit M1 (never-hide): what needs you is said before the first save too,
     // under the rail; the rail's pending step keeps the view's one primary.
-    const early = Array.isArray(m.needs) ? m.needs : [];
+    // Fix round B (gate #2, page j): a press appears ONCE per view — a row
+    // whose fix is the rail's own press (Copy the instructions) keeps its
+    // reason (never-hide) but opens its harness's steps instead; one with no
+    // harness to open is the rail's step itself and is not drawn twice.
+    const railKeys = new Set((r.actions || []).map((a) => fixKey(a)).filter(Boolean));
+    const early = (Array.isArray(m.needs) ? m.needs : []).map((n) => {
+      if (!(n && n.fix && railKeys.has(fixKey(n.fix)))) return n;
+      return n.tool ? { ...n, fix: { label: 'Open its steps', attrs: { 'data-prj-act': 'harness-open', 'data-tool': n.tool } } } : null;
+    }).filter(Boolean);
     if (early.length) {
       try { out.push(needsHtml(early, { primary: false })); } catch (e) {
         out.push(notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: early.map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') }));

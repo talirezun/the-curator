@@ -877,6 +877,7 @@ section('§13 audit M3 — every fix kind the server sends gives an action');
     changeRepo: SC.FIX.changeRepo(),
     settings: SC.FIX.settings(),
     recheck: SC.FIX.recheck(),
+    message: SC.FIX.message('Please mark this folder as The Curator project d/p.'),
   };
   ok(Object.keys(SC.FIX).every((k) => k in made), 'CONTROL: this list covers every FIX.* constructor the server has', Object.keys(SC.FIX).filter((k) => !(k in made)));
   const mv = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');

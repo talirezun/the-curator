@@ -457,6 +457,60 @@ section('§11 the integration fixes (orchestrator screen comparison, 2026-12-02)
   ok(kick({ kicker: 'project' }) === 'project', 'no brain, no prefix');
 }
 
+section('§12 fix round B — gate #2: a needs-you row is said in user words, its fix is a message, a press once per view');
+{
+  const SC = await import('../src/brain/setup-check.js');
+  const base = payloads.find(([n]) => n === 'marker-missing')[1];
+  // A marker-missing item in the server's CURRENT shape (both words, the
+  // commands for Pro's steps, and the message the views lead with).
+  const repoDisplay = '/var/folders/r0/5wxrfabc/T/lecture-repo';
+  const item = {
+    kind: 'marker-missing',
+    text: repoDisplay + ' has no .curator-project, so agents and hooks can’t tell which project this folder is.',
+    simpleText: 'This folder isn’t marked as this project yet. Agents opened in lecture-repo can’t tell which project it is.',
+    detail: 'Create it, then commit and push.',
+    simpleDetail: 'Your agent harness can add the one-line project file, commit it and push it: copy the message and paste it there.',
+    fixes: [SC.FIX.command("printf '%s\\n' d/p > .curator-project && git push", 'Copy the command that creates, commits and pushes it', repoDisplay, ''),
+      SC.FIX.copyMarker(), SC.FIX.message(SC.markerFixMessage('marker-missing', { line: 'd/p', gitRepo: true }))],
+  };
+  for (const pro of [false, true]) {
+    const d = JSON.parse(JSON.stringify(base));
+    d.toFix = [item];
+    const n = M.toFixNotices(d, pro)[0];
+    ok(!M.hasPath(n.title) && /^This folder isn’t marked as this project yet\.$/.test(n.title), (pro ? 'Pro' : 'Simple') + ': the row\'s TITLE is user words, never a path', n.title);
+    ok(n.actions[0] && n.actions[0].label === 'Copy a message for your agent harness' && n.actions[0].attrs['data-setup-act'] === 'copy-message', (pro ? 'Pro' : 'Simple') + ': its one fix is Copy a message for your agent harness', JSON.stringify(n.actions[0]));
+    ok(!n.actions.some((a) => a.attrs && a.attrs['data-setup-act'] === 'copy-command'), (pro ? 'Pro' : 'Simple') + ': no shell or git command is offered on the row');
+    const it = M.needsItems(d, { pro, machineWord: 'Mac' }).find((x) => x.fix && x.fix.attrs['data-setup-act'] === 'copy-message');
+    ok(it && !M.hasPath(it.reason), (pro ? 'Pro' : 'Simple') + ': the needs-you item leads with the message and a plain reason', it && it.reason);
+    if (pro) ok(n.line.includes(repoDisplay), 'Pro: the technical sentence (with its folder) is still said, in the line — nothing hidden', n.line);
+  }
+  const msg = SC.markerFixMessage('marker-missing', { line: 'd/p', gitRepo: true });
+  ok(/create a file named \.curator-project/.test(msg) && /commit/.test(msg) && /push/.test(msg) && /Change nothing else/.test(msg), 'the message asks the harness to create the file, commit and push — and nothing else', msg);
+  ok(!/commit|push/.test(SC.markerFixMessage('marker-missing', { line: 'd/p', gitRepo: false }).replace(/Change nothing else\./, '')), 'outside a git repository the message only creates the file');
+  ok(M.hasPath('/var/folders/x/y has no file') && M.hasPath('~/code/x is gone') && M.hasPath('repo/.curator-project says') && !M.hasPath('This folder is marked as another project (projects/ott).'), 'CONTROL: hasPath reads a path, not a domain/project line');
+  // Page j: Copy the instructions once — the rail owns it; the row keeps its reason.
+  const railAct = { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } };
+  const needs = [
+    { id: 'fix:0', reason: 'Claude Code doesn’t know this project', detail: 'CLAUDE.md is not in the folder yet', fix: { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }, tool: 'claude-code', tools: ['claude-code'] },
+    { id: 'fix:1', reason: 'This folder isn’t marked as this project yet.', fix: { label: 'Copy a message for your agent harness', attrs: { 'data-setup-act': 'copy-message', 'data-message': msg } }, tool: null, tools: [] },
+  ];
+  const j = P.nowPanel({ hasSave: false, rail: { steps: [{ label: 'Knows this project', state: 'needs-you' }], actions: [railAct] }, needs });
+  ok((j.match(/data-setup-act="copy-block"/g) || []).length === 1, 'page j: Copy the instructions appears ONCE (the rail\'s), never again on a row', (j.match(/data-setup-act="copy-block"/g) || []).length);
+  ok(text(j).includes('Claude Code doesn’t know this project') && /data-prj-act="harness-open"/.test(j), '…and the row keeps its reason, opening its harness\'s steps instead (never-hide)');
+  ok(!/\/var\/folders/.test(text(j)), 'page j: no temp path anywhere on the panel');
+  const two = JSON.parse(JSON.stringify(base));
+  const its = M.needsItems(two, { machineWord: 'Mac' });
+  const keys = its.map((x) => P.fixKey(x.fix)).filter(Boolean);
+  ok(keys.length === new Set(keys).size, 'Next session: no two rows share one press', keys);
+  const dup = JSON.parse(JSON.stringify(base));
+  const tids = (dup.tools || []).map((t) => t.id).slice(0, 2);
+  dup.toFix = tids.map((id) => ({ kind: 'block-missing', tool: id, text: id + ' has no instructions.', fixes: [SC.FIX.copyBlock('AGENTS.md')] }));
+  const dItems = M.needsItems(dup, { machineWord: 'Mac' });
+  const copies = dItems.filter((x) => x.fix && x.fix.attrs['data-setup-act'] === 'copy-block');
+  ok(tids.length === 2 && copies.length === 1 && dItems.filter((x) => x.fix && x.fix.attrs['data-prj-act'] === 'harness-open').length >= 1,
+    'two harnesses that both need the instructions: ONE Copy the instructions, the other row opens its steps', dItems.map((x) => x.fix.label));
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);
