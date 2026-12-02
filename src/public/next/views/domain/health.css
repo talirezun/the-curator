@@ -108,6 +108,9 @@
 
 /* ── AI run line, the quiet rows, the undo note ────────────────────────── */
 .yh-run { margin: 0; }
+/* An empty run line keeps its line (see renderYourBrainHealth): a reserved
+   line, so a run that ends near the bottom never clamps the scroll. */
+.yh-run.yh-run-empty { min-height: calc(var(--text-sm) * 1.5 + var(--space-1)); }
 .yh-quiet { list-style: none; margin: 0; padding: 0; border: 1px dashed var(--border-strong); border-radius: var(--radius-xl); }
 .yh-quiet-row + .yh-quiet-row { border-top: 1px dashed var(--border-subtle); }
 .yh-quiet-btn {

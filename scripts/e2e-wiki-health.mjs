@@ -666,6 +666,16 @@ const compareReady = async (page) => {
 const exists = (s) => !!document.querySelector(s);
 // A real pointer press on a control that is not being measured (setup): scrolled into
 // view if it is off screen, hovered, then a mouse press at its centre. Never el.click().
+/** A rail place, pressed as a person would: below 600 px the rail is a top
+ *  bar (fix round A), so its menu button opens it first. */
+async function tapRail(page, view) {
+  const hidden = await page.evaluate((v) => { const b = document.querySelector('#rail .rail-btn[data-view="' + v + '"]'); return !b || !b.getClientRects().length; }, view);
+  if (hidden && await page.evaluate(() => { const m = document.getElementById('rail-menu-toggle'); return !!m && m.getClientRects().length > 0; })) {
+    await tap(page, '#rail-menu-toggle'); await delay(250);
+  }
+  return tap(page, '#rail .rail-btn[data-view="' + view + '"]');
+}
+
 async function tap(page, sel) {
   await page.evaluate((s, m) => { const e = document.querySelector(s); if (!e) return; const r = e.getBoundingClientRect(); if (r.top >= 0 && r.bottom <= innerHeight) return; const sc = e.closest('#reader-root .reader-body') || document.querySelector(m); sc.scrollTop += r.top - innerHeight / 2; }, sel, SEL.main);
   const c = await page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.left + Math.min(r.width / 2, 40)), y: Math.round(r.top + r.height / 2) }; }, sel);
@@ -862,9 +872,9 @@ async function scenarios(app, profile) {
     await tap(page, SEL.confirmYes);
     await delay(150);
     // Chat is hosted now, not on the rail: leaving is to Settings.
-    await tap(page, '#rail .rail-btn[data-view="settings"]');
+    await tapRail(page, 'settings');
     await delay(400);
-    await tap(page, '#rail .rail-btn[data-view="domains"]');
+    await tapRail(page, 'domains');
     await waitFor(page, (r) => !!document.querySelector(r), 'back', 400, SEL.rescan);
     await delay(2600);
     const after = await page.evaluate((s) => ({ row: !!document.querySelector(s), line: (document.querySelector('.dm-health .dm-outcome') || {}).innerText || null }), SEL.pageRow('crossFolderDupes'));
@@ -994,7 +1004,7 @@ async function scenarios(app, profile) {
     // Clean: one line and Check again, and AI help still says how far it has got.
     await openDomain(app, 'hclean'); await toHealth(); await delay(600);
     const clean = await page.evaluate(() => ({ line: (document.querySelector('.yh-lane-clear .yh-lane-head') || {}).innerText || '', titles: [...document.querySelectorAll('.yh-lane-title')].map((e) => e.textContent), again: (document.getElementById('dm-rescan-btn') || {}).innerText || '', reading: (document.querySelector('.dm-health-reading') || {}).innerText || '' }));
-    step(`[${profile.name}] clean (y3): "Nothing to look at · 8 checks · no AI", Check again, and no button invented`, /Nothing to look at\s+8 checks · no AI/.test(clean.line) && clean.again.trim() === 'Check again' && JSON.stringify(clean.titles) === JSON.stringify(['Nothing to look at']) && /nothing to look at$/.test(clean.reading), JSON.stringify(clean));
+    step(`[${profile.name}] clean (y3): "Nothing to look at · 8 checks · no AI" holds no row (the AI offer is its own Not checked yet card under it, gate #7), Check again, and no button invented`, /Nothing to look at\s+8 checks · no AI/.test(clean.line) && clean.again.trim() === 'Check again' && JSON.stringify(clean.titles) === JSON.stringify(['Nothing to look at', 'Not checked yet']) && !/Possible duplicates|Compare/.test(clean.line) && /nothing to look at$/.test(clean.reading), JSON.stringify(clean));
     await shot('clean'); await audit('clean');
     const n1 = await page.evaluate((s) => { document.querySelector(s).__mark = 1; return true; }, '.dm-health');
     await act(app, profile, 'clean-check-again', { press: SEL.rescan, outcome: [SEL.rescan], settle: 800, runs: true, stay: true });

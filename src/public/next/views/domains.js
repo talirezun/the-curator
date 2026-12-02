@@ -8061,7 +8061,12 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
     const runLine = runWarns ? renderRunsOn(runsOn, { id: 'dm-quick-runs-on', figuresNote: 'each AI action shows its cost' }) : '';
     const spent = state.aiSpent && domain && state.aiSpent.slug === domain.slug
       ? renderSpent(state.aiSpent.spent, { id: 'dm-quick-spent', lastRun: true }) : '';
-    if (runLine || spent) html.push('<div class="dm-lane-run yh-run">' + runLine + spent + '</div>');
+    // The slot is ALWAYS drawn, a line tall when empty (fix round A): when the
+    // model line folded into the AI card, the page lost the line under the
+    // lanes, and at phone width a run that ends near the bottom then clamped
+    // the scroll — every row above the press moved 229 px (e2e-wiki-health
+    // big-375, measured; 11 px with the line, as before).
+    html.push('<div class="dm-lane-run yh-run' + (runLine || spent ? '' : ' yh-run-empty') + '">' + runLine + spent + '</div>');
   }
 
   // ── The two quiet rows (B-7) ──
