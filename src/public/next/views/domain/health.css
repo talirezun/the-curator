@@ -134,8 +134,15 @@
 
 /* ── Phone width (p1), and any column as narrow ─────────────────────────── */
 @container yh (max-width: 600px) {
+  /* The legend takes the card's whole width under the ring, its lines never
+     wrapping at any wiki size seen so far (they may still wrap rather than be cut), and "checked · Check again" sits beside the ring: beside a 88 px
+     ring a legend line wrapped or unwrapped as its numbers changed, so a find
+     run's outcome ("2,221 pages in 5 choices") moved every lane under the card
+     by 9–11 px (merge leftover d, e2e-wiki-health big-375 big-find-run). */
   .yh-ring-card { grid-template-columns: auto minmax(0, 1fr); padding: var(--space-7); }
-  .yh-ring-side { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
+  .yh-ring-fig { grid-column: 1; grid-row: 1; }
+  .yh-ring-side { grid-column: 2; grid-row: 1; align-self: center; }
+  .yh-legend { grid-column: 1 / -1; grid-row: 2; }
   .yh-row, .yh-row.yh-row-pro { grid-template-columns: 28px minmax(0, 1fr) 28px; }
   .yh-row .yh-end { grid-column: 2; grid-row: 2; justify-content: flex-start; }
   .yh-row .yh-cell { grid-column: 2; }

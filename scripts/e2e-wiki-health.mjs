@@ -501,17 +501,22 @@ function analyse(raw, ctx) {
   const gone = fr.find((f) => f.p === null);
   const goneMs = gone ? Math.round(gone.t - t0) : null;
   let above = 0; let aboveWho = ''; let below = 0; let vanished = 0; let belowFrames = 0; let cardH = 0;
+  const movers = [];
   raw.lms.forEach((l, i) => {
-    let prev = l.top0;
+    let prev = l.top0; let mine = 0;
     for (const f of fr) {
       const v = f.lm[i];
       if (!v) { if (l.rel !== 'below') vanished++; continue; }
       const d = Math.abs(v[0] - l.top0);
       if (l.rel === 'below') { below = Math.max(below, d); if (Math.abs(v[0] - prev) > 0.5) belowFrames++; prev = v[0]; }
-      else { if (d > above) { above = d; aboveWho = l.name + ' (' + l.rel + ')' + (l.rel === 'row' ? '' : ''); } above = Math.max(above, d); }
+      else { if (d > above) { above = d; aboveWho = l.name + ' (' + l.rel + ')' + (l.rel === 'row' ? '' : ''); } above = Math.max(above, d); mine = Math.max(mine, d); }
       if (l.rel === 'row') cardH = Math.max(cardH, Math.abs(v[1] - l.h0));
     }
+    if (mine > 1) movers.push(l.name + ' ' + Math.round(mine));
   });
+  // Every landmark at or above the row that moved, not only the furthest: the
+  // first of them in page order is where the growth starts.
+  if (movers.length > 1) aboveWho += ' [all: ' + movers.join(', ') + ']';
   m.aboveMovePx = Math.round(above); m.belowMovePx = Math.round(below); m.belowFrames = belowFrames; m.vanishedFrames = vanished;
   // A jump: a landmark below that covered its whole distance in a single frame.
   let snap = 0;
