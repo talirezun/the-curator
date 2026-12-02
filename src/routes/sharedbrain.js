@@ -38,7 +38,11 @@
  *     only for internal push/pull/synthesize/revoke.
  *   - validate-pat takes the PAT in the request body, calls GitHub once,
  *     and never persists the PAT until /save fires with the full record.
- *   - parse-invite and generate-invite never touch credentials at all.
+ *   - parse-invite and generate-invite never read or write a stored
+ *     credential; generate-invite also returns a fresh, unstored admin-token
+ *     candidate for the Create wizard (B-22; the config file stays
+ *     byte-identical over any number of calls, pinned by
+ *     scripts/test-sharedbrain-safety-v412.js).
  *   - revoke requires the connection's admin_token AND a literal
  *     "REVOKE-<fellow_id>" confirmation string per Decision 6b.
  */
@@ -392,7 +396,11 @@ router.get('/list', gate, async (_req, res) => {
     // v3.0.4 (M14): cheap local pending-push count per connection —
     // mtime scan only, no LLM/network. Powers the navbar badge and the
     // connection card. Additive field; a failure is null (unknown), not 0.
-    for (const c of connections) {
+    //
+    // Team's brain (B-21, T-S2): the connections are counted IN PARALLEL
+    // (each count is an independent local mtime walk), so the list costs
+    // the slowest connection, not the sum of them.
+    await Promise.all(connections.map(async (c) => {
       // v3.72.1 (F10/F13): `null` when the count could not be taken — it
       // used to degrade to 0, which the UI rendered as "up to date". Plus
       // `pending_retry_pages`: how many OF those pages are automatic retries
@@ -410,7 +418,14 @@ router.get('/list', gate, async (_req, res) => {
       // credential is redacted. POST /:id/admin-token/rotate now refuses
       // 403 `no_admin_token` for exactly the connections where this is false.
       c.has_admin_token = typeof c.admin_token === 'string' && c.admin_token.length > 0;
-    }
+      // Team's brain (B-21, T-S4): the price of sending the pages waiting and
+      // of one Combine difference, the SAME local figure GET /estimate gives
+      // (no network, no LLM). null when it could not be made — the page then
+      // says there is no estimate, never a guess.
+      try {
+        c.estimate = estimateSharedBrain({ pages: Number.isInteger(c.pending_pages) ? c.pending_pages : 0 });
+      } catch { c.estimate = null; }
+    }));
     res.json({ connections });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -517,6 +532,7 @@ router.delete('/:id', gate, (req, res) => {
   try {
     const id = req.params.id;
     if (!isUuid(id)) return res.status(400).json({ error: 'id must be a UUID' });
+    forgetMembers(id);
     // v4.1.2 (audit B8): Leave answered 200 while this connection's own Pull
     // was still writing its mirror, so the Pull finished for a connection
     // that no longer existed. The card already blocks Leave mid-operation;
@@ -966,12 +982,14 @@ router.post('/:id/revoke', gate, async (req, res) => {
     console.error('[sharedbrain revoke]', err.message);
     emit(errorFrame(err, 'admin'));
   } finally {
+    // The people who sent changed (or may have): the page's cached list goes.
+    forgetMembers(conn.id);
     releaseRegistry();
     res.end();
   }
 });
 
-// ── Invite-token utilities (no credentials touched) ──────────────────────
+// ── Invite-token utilities (no stored credential read or written) ────────
 
 router.post('/parse-invite', gate, (req, res) => {
   try {
@@ -1055,9 +1073,39 @@ router.post('/generate-invite', gate, (req, res) => {
 // Read-only. Identity is storage-path-derived (same trust rule as
 // synthesis); display names are informational.
 
+// ── The members, cached per Shared Brain (Team's brain, B-21 / T-S3) ──────
+//
+// listMembers reads EVERY contribution file from GitHub (one call per
+// submission), so a page that re-read it on every visit and after every
+// action cost O(submissions) calls each time. The page now asks with
+// `?cached=1` and gets the last list THIS SERVER read for that connection,
+// with `cached_at` (when it was read) so the screen says "as of ‹age›" —
+// never a silent stale answer. The cache is memory only (nothing written),
+// one entry per connection, and an entry is used only while the
+// connection's own timestamps are the ones it was read under: a push, a
+// pull or a Combine moves one of them, so the next cached read re-reads
+// GitHub. A revoke forgets the entry outright. A request WITHOUT
+// `?cached=1` (the token check, the admin's revoke picker) always reads
+// GitHub, exactly as before, and refreshes the entry.
+const membersCache = new Map();
+function membersSignature(conn) {
+  return [conn.last_push_at, conn.last_pull_at, conn.last_synthesis_at, conn.last_contribution_at]
+    .map((v) => (typeof v === 'string' ? v : '')).join('|');
+}
+export function forgetMembers(id) { membersCache.delete(id); }
+export function __membersCacheSize() { return membersCache.size; }
+
 router.get('/:id/members', gate, async (req, res) => {
   const conn = loadConnectionOr404(req.params.id, res);
   if (!conn) return;
+  const wantCached = req.query && req.query.cached === '1' && !(req.query.surface === 'admin');
+  const sig = membersSignature(conn);
+  if (wantCached) {
+    const hit = membersCache.get(conn.id);
+    if (hit && hit.sig === sig) {
+      return res.json({ members: hit.members, self_fellow_id: conn.fellow_id, cached_at: hit.at });
+    }
+  }
   try {
     const result = await listMembers(conn);
     // Wave 3: the revoke picker (an ADMIN's screen) reads this route too, and
@@ -1067,7 +1115,9 @@ router.get('/:id/members', gate, async (req, res) => {
     // sentence that exists.
     const surface = req.query && req.query.surface === 'admin' ? 'admin' : null;
     if (!result.ok) return res.status(502).json(surfaced(result.error, surface));
-    res.json({ members: result.members, self_fellow_id: conn.fellow_id });
+    const at = new Date().toISOString();
+    membersCache.set(conn.id, { sig, at, members: result.members });
+    res.json({ members: result.members, self_fellow_id: conn.fellow_id, ...(wantCached ? { cached_at: at } : {}) });
   } catch (err) {
     res.status(500).json(surfaced(err.message, req.query && req.query.surface === 'admin' ? 'admin' : null));
   }
