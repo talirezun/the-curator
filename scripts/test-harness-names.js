@@ -88,6 +88,18 @@ section('§2  Distinct products stay distinct; unknown names pass through');
   eq(harnessId('claude-ai'), 'claude-desktop', 'the desktop app\'s own MCP client name → claude-desktop (mcp-clients.js)');
   ok(harnessId('claude-desktop') !== harnessId('claude-code'),
     'claude-desktop is NOT claude-code — a different surface, lifecycle and hook set');
+  // Audit M4 (2026-12-02): the Claude app hosts two products; its Code tab is
+  // Claude Code and must never be filed under the chat product.
+  eq(harnessId('Claude app (Code tab)'), 'claude-code', 'M4: "Claude app (Code tab)" (the surface label on screen) → claude-code, never the chat product');
+  eq(harnessId('claude app (code)'), 'claude-code', 'M4: "claude app (code)" → claude-code');
+  eq(harnessId('Claude app (chat)'), 'claude-desktop', 'M4: "Claude app (chat)" (its own label) → claude-desktop');
+  ok(!['claude-code', 'claude-desktop'].includes(harnessId('Claude app')), 'M4: bare "Claude app" names no product (ambiguous) — passed through, merged with neither', harnessId('Claude app'));
+  ok(!['claude-code', 'claude-desktop'].includes(harnessId('Claude app (desktop)')), 'M4: an unknown variant of "Claude app" passes through too', harnessId('Claude app (desktop)'));
+  // Every alias in the table is checked against the never-merge rule: no alias
+  // key names a DIFFERENT product's id or label.
+  for (const id of KNOWN_HARNESS_IDS) {
+    for (const other of KNOWN_HARNESS_IDS) if (other !== id) ok(harnessId(other) !== id, 'never-merge: ' + other + ' does not resolve to ' + id);
+  }
   ok(harnessId('Claude Desktop') !== harnessId('Claude Code (desktop)'),
     '…and "Claude Code (desktop)" (the Code tab of the desktop app) is still Claude Code, not Claude Desktop');
   // Unknown names: never matched by prefix / substring to a known tool.

@@ -131,9 +131,11 @@ section('§3 D7 — the renames; every old name still resolves to the same harne
     ok(HN.harnessId(label) === id && HN.normaliseHarness(id).label === label, '…and the saved-name table agrees both ways');
   }
   for (const [old, id] of [['OpenAI Codex CLI', 'codex'], ['Claude Desktop', 'claude-desktop'], ['Windsurf / Devin Desktop', 'windsurf'], ['GitHub Copilot CLI', 'copilot-cli'],
-    ['Codex app', 'codex'], ['ChatGPT Codex', 'codex'], ['Devin Desktop', 'windsurf'], ['github copilot', 'copilot-cli'], ['Claude app', 'claude-desktop']]) {
+    ['Codex app', 'codex'], ['ChatGPT Codex', 'codex'], ['Devin Desktop', 'windsurf'], ['github copilot', 'copilot-cli'], ['Claude app (chat)', 'claude-desktop'], ['Claude app (Code tab)', 'claude-code']]) {
     ok(HN.harnessId(old) === id, '"' + old + '" → ' + id + ' (a save under it is the same work-stream)');
   }
+  // Audit M4 (2026-12-02, orchestrator ruling): bare "Claude app" hosts two products, so it names neither.
+  ok(!['claude-code', 'claude-desktop'].includes(HN.harnessId('Claude app')), 'bare "Claude app" is ambiguous (chat or Code tab) and merges with neither product', HN.harnessId('Claude app'));
   ok(HN.harnessId('Claude Code (Claude app)') === 'claude-code', 'control: "Claude Code (Claude app)" stays Claude Code (a trailing variant, never a merge)');
   ok(HN.HARNESS_ALIAS_COLLISIONS.length === 0, 'no alias names two products');
   ok(A.appNameFor('claude-desktop') === 'the Claude app' && A.appNameFor('cursor') === 'Cursor', 'a quit sentence quits the APP ("the Claude app"), whatever the row is called');
