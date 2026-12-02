@@ -304,6 +304,22 @@ section('§7 — the copy confirmation says WHERE: the very top, and which file'
     (o) => t.show(o), AI.composeAgentInstructionsFull, AI.COPY_SUCCESS_TITLE, AI.COPY_SUCCESS_LINES);
   await copy(1);
   ok('SETUP: the block reached the clipboard', clip.length === 1 && /## Working state/.test(clip[0]));
+  ok('v4.10.1: a one-domain project\'s block names no domain', !/and domain "acme"/.test(clip[0]));
+  // v4.10.1: the setup payload (or the index row) says the name is in two
+  // domains — the REAL copy then names the domain at both calls.
+  state.setup = { domain: 'acme', project: 'lumina', data: { domainNeeded: true } };
+  await copy(1);
+  ok('v4.10.1: setup says domainNeeded → the copied block names the domain at both calls',
+    clip.length === 2 && clip[1].split('project "lumina" and domain "acme"').length - 1 === 2, clip[1]);
+  state.setup = null;
+  state.projects = [{ domain: 'acme', project: 'lumina', domainNeeded: true }];
+  await copy(1);
+  ok('v4.10.1: the index row alone is enough', clip.length === 3 && clip[2] === clip[1]);
+  state.projects = [{ domain: 'other', project: 'lumina', domainNeeded: true }];
+  await copy(1);
+  ok('v4.10.1: another domain\'s row does not decide this one', clip.length === 4 && clip[3] === clip[0]);
+  state.projects = undefined;
+  clip.length = 1;
   const el = t.element('copy-agent-instructions');
   ok('the press raises the toast', !!el);
   const text = el ? el.textContent : '';
