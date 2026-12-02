@@ -567,8 +567,16 @@ export function nowCardRead(o) {
   const same = (d) => !!(d && d.scope === newest.scope && (d.machine || null) === (newest.machine || null));
   const sig = newestSig(newest);
   const want = { scope: newest.scope, machine: newest.machine || null, sig };
-  if (same(x.open)) return { detail: x.open, keep: { key: x.key, d: x.open, sig }, fetch: null };
   const k = x.kept;
+  // The open pair IS the newest. Drawn and kept at first; once that pair
+  // saves AGAIN (its signature moved), the kept read is drawn while the newer
+  // one is fetched — the open read is never refreshed by a revalidation (a
+  // document is never swapped under a reader), so drawing it would leave the
+  // card on the old note for good (fix round p7, e2e R4).
+  if (same(x.open)) {
+    if (k && k.key === x.key && same(k.d)) return { detail: k.d, keep: null, fetch: k.sig === sig ? null : want };
+    return { detail: x.open, keep: { key: x.key, d: x.open, sig }, fetch: null };
+  }
   if (k && k.key === x.key && same(k.d)) return { detail: k.d, keep: null, fetch: k.sig === sig ? null : want };
   return { detail: null, keep: null, fetch: want };
 }

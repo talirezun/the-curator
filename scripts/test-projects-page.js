@@ -838,6 +838,15 @@ section('§12 audit B1 — the Now card reads the NEWEST pair, whatever is open'
   const fresh2 = { ...fresh, writtenAt: iso(10), headline: 'NEW SAVE TWO' };
   const r4 = M.nowCardRead({ newest: fresh2, open: openOlder, kept, key: K });
   ok(r4.detail === got && r4.fetch && r4.fetch.sig !== kept.sig, 'a later save to the newest pair: the old read stays drawn while the newer one is fetched');
+  // Fix round p7 (e2e R4): the OPEN pair saves again. The open read is never
+  // refreshed by a revalidation, so the card must fetch the newer save.
+  const again = { ...older, writtenAt: iso(5), headline: 'SAME PAIR, SAVED AGAIN' };
+  const r6 = M.nowCardRead({ newest: again, open: openOlder, kept: r0.keep, key: K });
+  ok(r6.detail === openOlder && r6.fetch && r6.fetch.scope === 'claude-code' && r6.fetch.sig !== r0.keep.sig,
+    'the open pair saves again: its old read stays drawn while the newer save is FETCHED (never stuck on the old note)', JSON.stringify(r6.fetch));
+  const gotAgain = { scope: 'claude-code', machine: 'mac-a', current: { present: true, text: 'NEWER' } };
+  const r7 = M.nowCardRead({ newest: again, open: openOlder, kept: { key: K, d: gotAgain, sig: r6.fetch.sig }, key: K });
+  ok(r7.detail === gotAgain && r7.fetch === null, '…and once fetched, the newer read is drawn over the open one');
   // A kept read of ANOTHER project is never drawn.
   const r5 = M.nowCardRead({ newest: fresh, open: null, kept: { ...kept, key: 'other\nproj' }, key: K });
   ok(r5.detail === null && r5.fetch, "another project's kept read is never drawn here");
