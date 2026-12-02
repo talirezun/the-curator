@@ -424,10 +424,10 @@ section('§9 — the views that re-render on a timer keep an open ⓘ, unstamped
   tdoc.dispatch('click', { target: b });
   let fresh = null;
   const render = new Function('hostCtx', 'renderSidebar', 'renderMain', 'wireListeners', 'notifyHostBusy',
-    'captureOpenInfoPanels', 'restoreOpenInfoPanels',
+    'captureOpenInfoPanels', 'restoreOpenInfoPanels', 'restoreAddFocus',
     functionSource(ingSrc, 'render') + '\nreturn render;')(
     null, () => {}, () => { fresh = reRender(tdoc, 'ing-info'); }, () => {}, () => {},
-    TEXT.captureOpenInfoPanels, TEXT.restoreOpenInfoPanels);
+    TEXT.captureOpenInfoPanels, TEXT.restoreOpenInfoPanels, () => {});
   render(1);
   ok('Ingest’s render really replaced the panel (not vacuous)', !!fresh);
   ok('...and an open ⓘ survives Ingest’s repaint too', fresh.p.hidden === false

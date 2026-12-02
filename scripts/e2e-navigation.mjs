@@ -617,18 +617,20 @@ try {
     await page.setViewport(1440, 900, 1);
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
     await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-    await loadAt('home');
-    const ta = await page.evaluate(() => { const t = document.getElementById('chat-input'); if (!t) return null; const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    // The three-brain rail: Home has no composer; Your brain's Pages filter is
+    // the field a press reaches on arrival (Chat is hosted as Ask, not on the rail).
+    await loadAt('domains');
+    const ta = await page.evaluate(() => { const t = document.getElementById('dm-browse-filter'); if (!t) return null; const r = t.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     // Leave for Settings, then come back and press the composer 40 ms after the rail press.
     let h = await railHit('settings'); await page.click(h.x, h.y, { settleMs: 1200 });
-    h = await railHit('home');
+    h = await railHit('domains');
     const errs0 = page.consoleErrors.length;
     await page.click(h.x, h.y, { settleMs: 40 });
     if (ta) await page.click(ta.x, ta.y, { settleMs: 30 });
     await page.send('Input.insertText', { text: 'z' });
     await delay(900);
-    const got = await page.evaluate(() => { const t = document.getElementById('chat-input'); return { focused: document.activeElement === t, value: t ? t.value : null, ae: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : null }; });
-    check('IN', 'a press 40 ms into the cross-fade reaches the new view (composer focused, text typed)', !!ta && got.focused && /z$/.test(got.value || ''), JSON.stringify(got));
+    const got = await page.evaluate(() => { const t = document.getElementById('dm-browse-filter'); return { focused: document.activeElement === t, value: t ? t.value : null, ae: document.activeElement ? (document.activeElement.id || document.activeElement.tagName) : null }; });
+    check('IN', 'a press 40 ms into the cross-fade reaches the new view (Your brain\'s Pages filter focused, text typed)', !!ta && got.focused && /z$/.test(got.value || ''), JSON.stringify(got));
     // Last requested view wins: Domains, then Sync 25 ms later.
     h = await railHit('domains'); const h2 = await railHit('sync');
     await page.click(h.x, h.y, { settleMs: 25 });
@@ -811,10 +813,13 @@ try {
     // SB (v4.6.0): Settings' object page (its tab strip) is what arrives, the
     // sidebar column is gone while it is mounted, and back for every other place.
     // v4.8.0: Sync is the second place with no sidebar (its object page).
+    // The three-brain rail (B-11/B-18, 2026-12-02): Home and Team's brain
+    // (view `shared`) are registered noSidebar too.
     const sbBad = rows.filter((r) => r.sb && (r.to === 'settings' ? !(r.sb.flag && !r.sb.shown && r.sb.page)
       : r.to === 'sync' ? !(r.sb.flag && !r.sb.shown && r.sb.syncPage)
-        : (r.sb.flag || (id !== '375' && !r.sb.shown))));
-    check('SB', `${id}: Settings and Sync arrive as their object pages with no sidebar; every other place has its sidebar (${rows.length} arrivals)`, sbBad.length === 0 && rows.length > 0,
+        : (r.to === 'home' || r.to === 'shared') ? !(r.sb.flag && !r.sb.shown)
+          : (r.sb.flag || (id !== '375' && !r.sb.shown))));
+    check('SB', `${id}: Settings, Backup, Home and Team's brain arrive with no sidebar; Your brain and Agents' brain have theirs (${rows.length} arrivals)`, sbBad.length === 0 && rows.length > 0,
       sbBad.map((r) => label(r) + ' ' + JSON.stringify(r.sb)).join('; '));
     const body = rows.filter((r) => r.dom.bodyFrames > 0);
     check('G7', `${id}: focus never on <body> during or after a navigation`, body.length === 0, body.map((r) => label(r) + ' ' + r.dom.bodyFrames + ' frames').join('; '));

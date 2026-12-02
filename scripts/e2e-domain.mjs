@@ -191,7 +191,7 @@ try {
       await page.evaluate(() => {
         const rows = document.querySelectorAll('[data-dm-panel="add"] [data-kit-row^="staged:"]');
         const btn = document.getElementById('ing-add-btn');
-        return rows.length === 1 && /\$/.test(rows[0].textContent) && /KB|B/.test(rows[0].textContent)
+        return rows.length === 1 && /\$/.test(rows[0].textContent) && /\d (bytes|KB|MB)/.test(rows[0].textContent)
           && document.querySelectorAll('[data-dm-panel="add"] [data-kit-btn="primary"]').length === 1 && /Add 1 to the wiki/.test(btn.textContent);
       }),
       await page.evaluate(() => (document.querySelector('[data-kit-row^="staged:"]') || {}).textContent));
@@ -237,7 +237,9 @@ try {
       await page.evaluate(() => document.querySelector('[data-dm-panel="add"] .ing-add-outcome').textContent));
     step('★ the run is FIRST in Added recently, with its note ON the row',
       await page.evaluate(() => { const r = document.querySelector('[data-dm-panel="add"] [data-kit-row="recent:0"]'); return !!r && /A tiny note/.test(r.textContent) && /1 note/.test(r.textContent); }));
-    step('★ the staged list is empty again and focus is not on body', await page.evaluate(() => !document.querySelector('[data-kit-row^="staged:"]') && document.activeElement !== document.body));
+    await delay(400);
+    step('★ the staged list is empty again and focus is not on body', await page.evaluate(() => !document.querySelector('[data-kit-row^="staged:"]') && document.activeElement !== document.body),
+      JSON.stringify({ staged: await page.evaluate(() => document.querySelectorAll('[data-kit-row^="staged:"]').length), active: await active() }));
     const o = await page.evaluate(() => { const el = document.getElementById('ing-recent-open-0'); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return { x: r.x + 20, y: r.y + r.height / 2 }; });
     await page.click(o.x, o.y);
     await until('the report drawer', () => !!document.querySelector('[data-kit-drawer]'), null, 8000);
@@ -300,19 +302,18 @@ try {
   step('closing the reader puts focus back on the row (never body)', afterReader && !afterReader.body && /Turing/.test(afterReader.text), JSON.stringify(afterReader));
   await page.evaluate(() => { const i = document.getElementById('dm-browse-filter'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); });
 
-  // ── 4. Health: a free repair ──────────────────────────────────────────────
+  // ── 4. Health: a free repair (Your brain › Health, B-4…B-8: the ring card,
+  //    one list, "Repair N pages · free" — nothing that deletes, no question) ──
   await tab('health');
-  await until('the health lanes', () => !!document.querySelector('.dm-health .cur-card'), null, 20000);
+  await until('the health ring', () => !!document.querySelector('.dm-health .yh-ring-card'), null, 20000);
   await shot('simple-health-dark');
-  const free = await page.evaluate(() => { const b = document.querySelector('[data-group-key="missingBacklinks"] .dm-group-fixall-btn') || document.querySelector('.dm-lane[data-row-key="lane:free"] .dm-group-fixall-btn'); return b ? b.textContent.trim() : null; });
-  if (step('Health: a free repair is offered (no model)', !!free, free)) {
-    await click('[data-group-key="missingBacklinks"] .dm-group-fixall-btn, .dm-lane[data-row-key="lane:free"] .dm-group-fixall-btn');
-    await until('the repair outcome', () => !!document.querySelector('.dm-health .dm-outcome, .dm-health .dm-row-done, .dm-health .dm-banner, .dm-confirm-card'), null, 20000);
-    const conf = await page.evaluate(() => !!document.querySelector('.dm-confirm-card'));
-    if (conf) await click('#dm-confirm-yes');
-    await until('the outcome line', () => !!document.querySelector('.dm-health .dm-outcome, .dm-health .dm-row-done'), null, 20000);
+  const free = await page.evaluate(() => { const b = document.getElementById('dm-repair-all-btn'); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
+  if (step('Health: a free repair is offered (no model), its button says what it repairs', !!free && /Repair \d+ pages?/.test(free) && /free/i.test(free), free)) {
+    await click('#dm-repair-all-btn');
+    await until('the repair outcome', () => /Repaired \d+/.test((document.querySelector('.dm-health') || {}).innerText || '') || !!document.querySelector('.dm-confirm-card'), null, 20000);
+    step('…it asks no question (a free repair deletes nothing)', await page.evaluate(() => !document.querySelector('.dm-confirm-card')));
     await delay(800);
-    step('the outcome is on the row, focus is not on body', await notBody(), JSON.stringify(await active()));
+    step('the outcome is on the list, focus is not on body', await notBody(), JSON.stringify(await active()));
     step('...and the Health tab is still the one shown', JSON.stringify(await shown()) === '["health"]');
   }
 
@@ -355,16 +356,19 @@ try {
   await key('Escape', 'Escape', 27);
   await delay(300);
 
-  // ── 6b. v4.11 (harness setup, owner D2, mockup m5): "···" › Connect a chat app… —
-  //    Your brain's door, a right-side drawer; Esc hands focus back to "···". ──
+  // ── 6b. B-10 (integration, 2026-12-02): Connect a chat app is the foot of
+  //    Your brain's sidebar — one entry point; "···" no longer carries it. ──
   await click('#dm-more');
   await until('the menu', () => !!document.querySelector('[role="listbox"]'), null, 5000);
-  step('"···" offers Connect a chat app… (Your brain\'s door)', await page.evaluate(() => !!document.querySelector('[role="option"][data-lb-value="connect-chat"]')));
-  await page.evaluate(() => document.querySelector('[role="option"][data-lb-value="connect-chat"]').click());
+  step('"···" no longer offers Connect a chat app (one entry point: the sidebar foot, B-10)', await page.evaluate(() => !document.querySelector('[role="option"][data-lb-value="connect-chat"]')));
+  await key('Escape', 'Escape', 27);
+  await delay(300);
+  await click('#dm-chat-app-door');
   await until('the chat app drawer', () => /Connect a chat app/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 8000);
-  step('…it opens at once as a drawer with the question, the search field and Which app? · Connect · Teach it · Try it', await page.evaluate(() => {
+  step('…the sidebar foot opens it at once as a drawer with the question, the search field and Which app? · Connect · Teach it · Try it', await page.evaluate(() => {
     const r = document.getElementById('reader-root'); return !!r.querySelector('input#cc-pick-q[type="search"]') && /Which do you use\?/.test(r.textContent)
-      && /Which app\?/.test(r.textContent) && /Try it/.test(r.textContent) && !!r.querySelector('.kit-brain-tile[data-brain="you"]'); }));
+      && /Which app\?/.test(r.textContent) && /Try it/.test(r.textContent) && !!r.querySelector('.kit-brain-tile[data-brain="you"]')
+      && /Your brain · chat app/.test((r.querySelector('.kit-drawer-kicker') || {}).textContent || ''); }));
   await until('its list', () => !!document.querySelector('#cc-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000);
   step('…the Claude app\'s chat is listed under Chat apps, with where it runs', await page.evaluate(() => {
     const r = document.querySelector('#cc-pick-q-list [data-kit-row="pick:claude-desktop"]'); return !!r && /Runs in Chat/.test(r.textContent); }));
@@ -372,7 +376,7 @@ try {
   await key('Escape', 'Escape', 27);
   await until('the drawer to close', () => !document.querySelector('#reader-root .reader-panel'), null, 6000).catch(() => null);
   await delay(300);
-  step('…Esc closes it and focus returns to "···"', await page.evaluate(() => (document.activeElement || {}).id === 'dm-more'), JSON.stringify(await active()));
+  step('…Esc closes it and focus returns to the sidebar foot\'s row', await page.evaluate(() => (document.activeElement || {}).id === 'dm-chat-app-door'), JSON.stringify(await active()));
 
   // ── 7. tab memory across a reload ─────────────────────────────────────────
   await tab('pages');

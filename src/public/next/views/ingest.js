@@ -1561,6 +1561,7 @@ function render(token) {
   renderMain(token);
   restoreOpenInfoPanels(openInfo);
   wireListeners(token);
+  restoreAddFocus();
   // Every render is a chance for the busy answer to have moved — a batch
   // reached a terminal status, an ingest settled, a stream closed. The DRAG
   // case is the one this cannot see, because a drag deliberately does not
@@ -3809,6 +3810,13 @@ async function runIngest(token, overwrite) {
       // asked again (it shows this run first meanwhile, from this result).
       if (typeof unstageAfterRun === 'function') unstageAfterRun(file);
       render(token);
+      // The staged list (where pressAdd put focus) is gone with its last file:
+      // focus goes to the outcome's words, else Choose files…, never <body>
+      // (integration fix, 2026-12-02; e2e-domain ★).
+      // Later paints (Added recently re-read, the page's figures) are covered
+      // for a few seconds by render()'s restoreAddFocus.
+      addFocusWantAt = Date.now();
+      restoreAddFocus();
       if (typeof refreshRecent === 'function') refreshRecent(token).catch(() => {});
       // The write that just landed is exactly what makes the sidebar's page
       // count wrong — measured at 59 on screen against 96 on disk. Refresh it
@@ -5625,6 +5633,24 @@ function pressAdd(token) {
   if (list && typeof list.focus === 'function') list.focus({ preventScroll: true });
 }
 
+/** After a run on the Add tab: focus that the run's repaints left on <body>
+ *  goes to the outcome's words, else Choose files… (integration fix,
+ *  2026-12-02). Active for ADD_FOCUS_MS after the run; never takes focus
+ *  from a control the person moved to. */
+let addFocusWantAt = 0;
+const ADD_FOCUS_MS = 5000;
+function restoreAddFocus() {
+  if (!addFocusWantAt || typeof document === 'undefined') return;
+  if (Date.now() - addFocusWantAt > ADD_FOCUS_MS) { addFocusWantAt = 0; return; }
+  const a = document.activeElement;
+  if (a && a !== document.body && a !== document.documentElement && a.isConnected) return;
+  const o = document.querySelector('[data-dm-panel="add"] .ing-add-outcome') || document.getElementById('ing-add-choose');
+  if (!o) return;
+  if (!o.hasAttribute('tabindex') && o.tagName !== 'BUTTON') o.setAttribute('tabindex', '-1');
+  try { o.focus({ preventScroll: true }); } catch { /* not focusable */ }
+  if (typeof setTimeout === 'function') setTimeout(restoreAddFocus, 400);
+}
+
 /** After a single-file run succeeds: its file leaves the staged list. */
 function unstageAfterRun(file) {
   if (!isAddTab()) return;
@@ -5952,12 +5978,15 @@ function addTypicalLineHtml() {
   if (r.needsKey === true) return '<div class="ing-add-typical">' + renderRunsOn(r, { id: 'ing-typical-runline' }) + '</div>';
   const label = r.modelLabel || r.model;
   if (!label) return '';
-  return '<p class="ing-add-typical ing-add-model" id="ing-typical-runline">' +
+  // A <div>, never a <p>: the ⓘ toggletip carries block content, and a <p>
+  // is closed by the parser at it — the price after it fell OUT of the line
+  // (integration fix, 2026-12-02: e2e-domain read "AI model: ‹name›" only).
+  return '<div class="ing-add-typical ing-add-model" id="ing-typical-runline">' +
     '<span>AI model: <span class="ing-add-model-name">' + escapeHtml(label) + '</span></span>' +
     infoTip({ id: 'ing-add-model-info', key: 'settings.build' }) +
     '<span class="ing-add-sep" aria-hidden="true">·</span><span>' + escapeHtml(typicalCostWords(r)) + '</span>' +
     (typeof isPro === 'function' && isPro() ? '<span class="ing-add-sep" aria-hidden="true">·</span><button type="button" class="ai-run-door" data-ai-run-door="model">Change</button>' : '') +
-  '</p>';
+  '</div>';
 }
 
 // ── The report drawer ─────────────────────────────────────────────────────
