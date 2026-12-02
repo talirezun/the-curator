@@ -135,6 +135,7 @@
 
 // v4.3.0 fix round (e2e M6): the MCP bridge's notice opens the ONE connect flow.
 import { requestProject } from './memory.js';
+import { requestConnectChat } from './connect-chat.js';
 import {
   registerView, setSidebar, setMain, eyebrow, escapeHtml, icon, isCurrentMount,
   reportAsyncMountFailure, reportAsyncActionFailure,
@@ -10094,7 +10095,10 @@ function renderSkillsCard() {
 // page's one primary (scripts/test-next-page-contract.js), so it is secondary.
 const MCP_PROJECTS_NOTICE = (primary) => kitNotice({ tone: 'info', title: 'Connect agents from a project.',
   line: 'Projects walks you through it, one agent at a time: The Curator sets it up for you where it can; otherwise it shows exactly what to paste.',
-  actions: [{ label: 'Connect an agent', primary: primary === true, attrs: { 'data-mcpi-act': 'to-projects' } }] });
+  actions: [{ label: 'Connect an agent', primary: primary === true, attrs: { 'data-mcpi-act': 'to-projects' } },
+    // B-10 (integration, 2026-12-02): the chat-app door lives at the foot of
+    // Your brain's sidebar; Settings › Agents keeps this link to it.
+    { label: 'Connect a chat app', attrs: { 'data-mcpi-act': 'to-chat-app' } }] });
 
 function renderMcp() {
   // THE PAGE (v3.90.0, the copy deck): OVERVIEW, then four numbered sections
@@ -11727,6 +11731,10 @@ function wireInstallListeners(token) {
   document.querySelectorAll('.kit-notice [data-mcpi-act="to-projects"]').forEach((el) => {
     // e2e M6: the ONE connect flow, on the project Projects opens.
     el.addEventListener('click', () => { requestProject(null, null, { connect: true }); navigate('memory'); });
+  });
+  // B-10: Your brain › Connect a chat app (the drawer opens on Domains).
+  document.querySelectorAll('.kit-notice [data-mcpi-act="to-chat-app"]').forEach((el) => {
+    el.addEventListener('click', () => { requestConnectChat(); navigate('domains'); });
   });
   const root = '#mcp-card-apps ';
   document.querySelectorAll(root + '[data-mcpi-tick]').forEach((el) => {

@@ -1650,7 +1650,7 @@ disk and in the MCP tools did not change.
 
 The rail item is **Projects** *(v4.3.0; it was **Context**, and the page was titled **Project
 context**, from v3.62.0 to v4.2.x — same screen, same files on disk, same MCP tools)*. The page is
-headed **Your agents' brain / Projects**. Pick a project in the sidebar and the page shows **one
+headed **Agents' brain / Projects**. Pick a project in the sidebar and the page shows **one
 project**: a header, then **three tabs — Next session · Agent harnesses · What they read** — the
 same three in Simple and in Pro. *(Projects round 3, owner decisions P7-1 to P7-15, 2 December
 2026. Until then the tabs were **Now · Agent harnesses · Starting kit**, under a page-wide
@@ -1662,7 +1662,7 @@ picture. The remembered-tab ids on disk did not change.)*
 *This picture predates round 3 and shows the old layout. The diagram below describes the page as it is now.*
 
 ```text
-┌─ Your agents' brain / Projects ──────────────────────────────────────────────┐
+┌─ Agents' brain / Projects ──────────────────────────────────────────────┐
 │ exhibit-site ⓘ                     [Connect an agent harness]   [···]        │
 │ Claude Code and Codex resume from Claude Code's note, 8 min ago.  ◆ 1 need a step │
 ├───────────────────────────────────────────────────────────────────────────────┤
@@ -1683,7 +1683,7 @@ picture. The remembered-tab ids on disk did not change.)*
 
 | Part | What it holds |
 |---|---|
-| **Brain kicker and title** | *Your agents' brain / Projects*, the project's name and **ⓘ** (what a project is, with a link to this section) |
+| **Brain kicker and title** | *Agents' brain / Projects*, the project's name and **ⓘ** (what a project is, with a link to this section) |
 | **One line of state** | What is really on disk and on this computer: who saved last and which agent harnesses resume from it, with a **◆ N need a step** count while any need you, and a **Checking…** mark while the setup check runs |
 | **Connect an agent harness** | **Always secondary** (outlined). It opens the [connect flow](#connect-an-agent--one-flow) in a drawer. The view's one primary button is elsewhere (below) |
 | **"···"** | **Copy the instructions** (the block for the file your agent harness reads, [§13b](#making-sure-your-agent-actually-does-it)) |
@@ -1890,9 +1890,9 @@ same install is **Install for me** there.
 
 *New in this release.* A **chat app** — today, the Claude app's **Chat** — can search your domains
 (or a Shared Brain) and save to them. It needs **two things and a question to try**, and never a
-project, an instruction file or a first save. Open it from any domain page's **"···"** menu →
-**Connect a chat app…** (it moves to Your brain's own header when the three-brain rail arrives), or
-from the last line of **Connect an agent harness**.
+project, an instruction file or a first save. Open it from **Connect a chat app** at the foot of
+Your brain's sidebar (owner decision B-10), from **Settings › Agents** (its **Connect a chat app**
+link), or from the last line of **Connect an agent harness**.
 
 | Step | What happens |
 |---|---|
@@ -4562,13 +4562,15 @@ Above the list are **New domain** and **Use existing folder** — the second poi
   A figure from a check made before the wiki last changed ends *"… at the last check"*;
 - **Goes to** — where this domain's knowledge goes: a link per **Shared Brain** it sends to (with
   *◆ N pages to send* when its own local count says pages wait — no state is shown when the app has
-  no count), then **read by N projects**. A Shared Brain link opens its panel on this page, with
-  **‹ Back to ‹tab›** at the top; *read by N projects* opens **Projects**. A mirror's line reads
+  no count), then **read by N projects**. A Shared Brain link opens that Shared Brain's page in
+  **Team's brain** — with pages waiting, Send's priced confirm is already open there (it is never
+  skipped); *read by N projects* opens **Projects**. A mirror's line reads
   **Comes from** its Shared Brain. Nothing to say: no line;
 - **Ask ‹domain›** (a secondary button), which opens Chat already scoped here;
 - **···**, a menu with **Rename…**, **Projects…** (this domain's project list, to create, rename or
-  delete one), **New project…**, **Shared Brain…** (this domain's Shared Brain panel), **Join a
-  Shared Brain…**, **Start a new Shared Brain…** and **Delete…** (their confirmations are
+  delete one), **New project…**, **Shared Brain…** (Team's brain: this domain's Shared Brain page
+  when it is in exactly one, else the list), **Join a Shared Brain…** and **Start a new Shared
+  Brain…** (Team's brain's **Start or join** drawer, on that door) and **Delete…** (their confirmations are
   [below](#creating-renaming-deleting)). A mirror has no New project or Join / Start.
 
 Then the **tabs**, the same three in Simple and Pro:
@@ -4716,25 +4718,14 @@ of choices that wait (◆). Pro draws the same list as one table. Its outcomes a
 
 ### Shared Brain
 
-*(A panel on the domain's page since "Your brain", 2026-12-02 — open it from a **Goes to** link or
-**··· › Shared Brain…**; **‹ Back to ‹tab›** at its top returns to the tab. Until Team's brain has
-its own place, this is where it lives. Rebuilt on the shared kit in v4.7.0.)* The brains this domain contributes to: the brain's name,
-your role, *N to send*, the repository and one sentence about where things stand; on a new brain a
-**Next steps** checklist (Send · Invite · Run a synthesis · Get updates, ✓ as each is done); then one
-row per task — **What leaves this computer**, **Send your contributions** (with a typical price
-range; **Sent.** only when pages were sent), **Run synthesis** and **Invite someone** for an admin,
-**Get the group’s updates**, **Skipped pages**, **Access token**, **Leave this Shared Brain…** — each
-with one button, its confirm and its outcome under it, in both layouts. **Invite someone** is
-permanent: it opens the invite helper (the repository's Collaborators link, **Copy invite token**,
-which GitHub token each person needs) whenever the admin needs it, and **Copy invite token** is
-what ticks the checklist's invite step. Simple names what stays in Pro in one line — rotating the
-admin token and removing a member — and keeps whatever those say on screen; an admin token typed
-into either field stays there across the Pro switch. Pro adds six figures, the **Members** table
-(with **Revoke…**) and the **Admin** card (Run synthesis, Invite someone, Rotate admin token…). In a
-domain in none, **··· › Join a Shared Brain…** and **Start a new Shared Brain…** open the wizard over
-the page with this domain ticked, and turn Shared Brain on in the same press when it is off; on a
-domain already in a brain, Simple's quiet *Another group?* line offers the same two. See [§15b](#15b-shared-brain) and the
-[Shared Brain user guide](shared-brain-user-guide.md#the-domains-shared-brain-tab-v470).
+*(The domain page hosted a Shared Brain panel from v3.64.0 until the three brains were joined up on
+2026-12-02.)* A domain's Shared Brains now live in **Team's brain**: the domain's **Goes to** links
+open the Shared Brain's own page there (with Send's priced confirm open when pages wait), **··· ›
+Shared Brain…** opens it (or the list when the domain is in none or several), and **··· › Join a
+Shared Brain…** / **Start a new Shared Brain…** open Team's brain's **Start or join** drawer on that
+door, turning Shared Brain on in the same press when it is off. Everything the old panel did —
+Send, Get updates, Combine, Invite, the access token, Leave, and for an admin the members and the
+admin token — is on that page. See [§15b](#15b-shared-brain).
 
 ### Projects inside a domain
 

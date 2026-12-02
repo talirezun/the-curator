@@ -9,7 +9,7 @@
 // modes, and compares them.
 //
 // ── THE TABBED PAGE (P7-5, shared/bands.js tabbedPage) ─────────────────────
-//   header   brain kicker "Your agents' brain / Projects", the project's name
+//   header   brain kicker "Agents' brain / Projects", the project's name
 //            + ⓘ, ONE line of state (who resumes from which note) with the
 //            needs-you count as a ◆ marker, "Connect an agent harness" —
 //            ALWAYS secondary (P7-10) — and "···".

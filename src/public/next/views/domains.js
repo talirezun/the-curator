@@ -120,10 +120,10 @@ import { prefetchCatalogue } from './harness-catalogue.js';
 // hostedSectionsBusy() and setMain() below.
 import { mountIngestSection, unmountIngestSection, ingestSectionBusy } from './ingest.js';
 import {
-  mountSharedSection, unmountSharedSection, sharedSectionBusy,
-  // v4.7.0 (P5-D8): Join / Start open the wizard IN PLACE from the "···"
-  // menu, and Pro's members are read only while the tab is shown.
-  openSharedBrainFlow, sharedSectionShown,
+  unmountSharedSection, sharedSectionBusy,
+  // Your brain → Team's brain (integration, 2026-12-02): "Goes to", the
+  // "···" Shared Brain items and Join / Start open Team's brain's pages.
+  goToTeamBrain,
 } from './shared.js';
 
 // The ONE /next Markdown renderer (next/shared/markdown.js). This view and
@@ -296,7 +296,7 @@ import {
 } from './domain/page.js';
 // "Your brain" (B-10, 2026-12-02): the sidebar's foot — the "Connect a chat
 // app" door. Another build owns the drawer; this hook is its slot.
-import { yourBrainSidebarFootHtml, bindYourBrainSidebarFoot } from './domain/sidebar-foot.js';
+import { yourBrainSidebarFootHtml, bindYourBrainSidebarFoot, setYourBrainSidebarFoot, defaultSidebarFootHtml } from './domain/sidebar-foot.js';
 import { wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
@@ -1379,8 +1379,6 @@ function mountHostedSections(token) {
   const slug = state.activeSlug;
   const srcFold = document.getElementById(SOURCES_FOLD_ID);
   const srcHost = document.getElementById(SOURCES_HOST_ID);
-  const shFold = document.getElementById(SHARED_FOLD_ID);
-  const shHost = document.getElementById(SHARED_HOST_ID);
 
 
   // ── THE ONBOARDING DEEP LINK (package A's requestDomainFold) ───────────
@@ -1422,47 +1420,16 @@ function mountHostedSections(token) {
   }
 
   // ── SHARED BRAIN ──────────────────────────────────────────────────────
-  // Wanted whenever the section exists (v3.65.3): like ①, ④ has no closed
-  // state to honour. The cost is GET /feature-flag + GET /list once per
-  // mount — /list is an mtime scan, no LLM, no network (v3.0.4), and a
-  // domain switch on the same element re-points without reloading.
-  const shWanted = !!(shFold && shHost);
-  if (!shWanted) {
-    // A BUSY panel is not taken down by a paint that merely lacks ④ (the
-    // loading branch of a cold domain switch): it holds something a paint
-    // must not destroy — a shown-once admin token, a typed revoke, a running
-    // push — and the NEXT paint, which has ④ again, re-points it onto the
-    // new host with its state intact (mountSharedSection's same-mount arm).
-    // The view's own teardown still takes it down unconditionally.
-    if (mountedSharedEl && !sharedSectionBusy()) {
-      unmountSharedSection();
-      mountedSharedEl = null;
-      mountedSharedDomain = null;
-    }
-  } else if (shHost !== mountedSharedEl || mountedSharedDomain !== slug) {
-    // v4.7.0: recorded BEFORE the mount. A re-point on the same element paints
-    // the panel synchronously, and its lens report (onSharedLensChange) is
-    // filed under `mountedSharedDomain` — set after the call, it filed the NEW
-    // domain's lens under the OLD slug, so Simple never drew the Shared Brain
-    // tab for a second domain opened in the same visit (found in the v4.7.0
-    // build: Early Computing → Night Sky).
-    mountedSharedEl = shHost;
-    mountedSharedDomain = slug;
-    mountSharedSection(shHost, {
-      domain: slug, token,
-      onBusyChange: onHostedBusyChange,
-      onLensChange: onSharedLensChange,
-      describeDomain: describeDomainForShared,
-      // v3.72.1: after a Shared Brain PULL the section calls this, and the
-      // page re-reads every domain's figures (a pull writes the mirror, which
-      // is usually NOT the domain on screen, and can create it). An older
-      // section ignores the unknown option — nothing to guard beyond that.
-      onActionDone: onSharedActionDone,
-    });
+  // Retired from the domain page (integration of Your brain + Team's brain,
+  // 2026-12-02): a domain's Shared Brains are Team's brain's pages, reached
+  // from "Goes to" and "···" (goToTeamBrain). The page no longer draws the
+  // hosted fold, so nothing mounts here; a panel a previous paint left busy
+  // is taken down only once it is idle (the view's teardown does it always).
+  if (mountedSharedEl && !sharedSectionBusy()) {
+    unmountSharedSection();
+    mountedSharedEl = null;
+    mountedSharedDomain = null;
   }
-  // v4.7.0: Pro's members table is read (one GitHub call) only while the
-  // Shared Brain tab is the one on screen — never for a hidden panel.
-  if (shWanted && !shFold.hidden) sharedSectionShown();
 }
 
 /** What ④ needs to know about a domain it names (v3.65.3): the install's
@@ -3977,8 +3944,26 @@ function sidebarFootCtx() {
       requestSettingsSection('mcp');
       navigate('settings');
     },
+    // B-10 (integration, 2026-12-02): the foot's press opens the drawer.
+    openChatApp() { openChatDoor('dm-chat-app-door'); },
   };
 }
+
+// B-10 (integration, 2026-12-02): the foot of Your brain's sidebar is THE
+// door to Connect a chat app (views/connect-chat.js), the one entry point on
+// this page; Settings › Agents keeps a link to it. Same row, its press opens
+// the drawer (focus returns to the row).
+setYourBrainSidebarFoot({
+  render: () => defaultSidebarFootHtml(),
+  bind(el, ctx) {
+    const b = el && el.querySelector ? el.querySelector('[data-yb-foot-open]') : null;
+    if (!b) return;
+    b.addEventListener('click', () => {
+      if (ctx && typeof ctx.openChatApp === 'function') ctx.openChatApp();
+      else if (ctx && typeof ctx.openSettingsAgents === 'function') ctx.openSettingsAgents();
+    });
+  },
+});
 function bindSidebarFoot() {
   if (typeof document === 'undefined' || !document.getElementById) return;
   bindYourBrainSidebarFoot(document.getElementById('sidebar'), sidebarFootCtx());
@@ -4366,7 +4351,7 @@ function domainDetailNow() {
 
 function domainMenuCfg(domain, readonly, items) {
   void items; void domain;
-  const options = domainMenuOptions({ mirror: readonly, offerChat: true });
+  const options = domainMenuOptions({ mirror: readonly });
   return {
     id: 'dm-more',
     triggerText: '···',
@@ -4857,23 +4842,20 @@ function onDomainMenu(value, domain) {
   if (value === 'rename') { openLifecycle('rename', domain); focusId('dm-lc-name'); return; }
   if (value === 'delete') { openLifecycle('delete', domain); return; }
   if (value === 'projects') { openDomainDetail('projects'); return; }
-  if (value === 'shared') { openDomainDetail('shared'); return; }
+  if (value === 'shared') { goToTeamBrain(sharedBrainOfDomain(domain)); return; }
   if (value === 'project-new') {
     openDomainDetail('projects', { focus: false });
     openProjectLifecycle('create');
     if (!focusId('dm-proj-name')) focusOffBody(['[data-dm-backline="projects"] [data-dm-act="detail-back"]']);
     return;
   }
-  // P5-D8 (v4.7.0, B-SB1): "Join a Shared Brain…" opens the panel and the
-  // wizard over it, in place; with Shared Brain off on this install the same
-  // press turns it on first (openSharedBrainFlow). "Start a new Shared
-  // Brain…" is the owner's case: create from the domain.
+  // Join / Start (integration, 2026-12-02): Team's brain's Start or join
+  // drawer, opened on the door the item named. It turns Shared Brain on first
+  // when it is off (teamFlow), as the old in-place wizard did.
   if (value === 'join-shared' || value === 'start-shared') {
-    openDomainDetail('shared');
-    openSharedBrainFlow(value === 'start-shared' ? 'create' : 'join', { domain: domain && domain.slug });
+    goToTeamBrain(null, { drawer: 'start-join', chosen: value === 'start-shared' ? 'start' : 'join' });
     return;
   }
-  if (value === 'connect-chat') openChatDoor('dm-more');
 }
 
 /**
@@ -4884,17 +4866,34 @@ function onDomainMenu(value, domain) {
 function openChatDoor(returnFocusTo) {
   openConnectChat({
     token: myMountToken,
-    returnFocusTo: returnFocusTo || 'dm-more',
+    returnFocusTo: returnFocusTo || 'dm-chat-app-door',
     machineWord: thisMachine(),
     domainCount: Array.isArray(state.domains) ? state.domains.filter((d) => d && !state.readonlySet.has(d.slug)).length : null,
     onAgentDoor: () => { requestProject(null, null, { connect: true }); shell.navigate('memory'); },
   });
 }
 
-/** A "Goes to" link (B-3): a Shared Brain opens its panel; "read by N
+/** The one Shared Brain a domain goes to (or comes from), else null — the
+ *  "···" › Shared Brain… item opens it, or the list when there are 0 or 2+. */
+function sharedBrainOfDomain(domain) {
+  const slug = domain && domain.slug;
+  if (!slug) return null;
+  if (state.readonlySet.has(slug)) { const f = goesFromBrain(slug); return f && f.id ? f.id : null; }
+  const to = goesToBrains(slug);
+  return to.length === 1 && to[0].id ? to[0].id : null;
+}
+
+/** A "Goes to" link (B-3): a Shared Brain opens its page in Team's brain; "read by N
  *  projects" goes to the Agents' brain place (Projects). */
-function onGoesTo(kind) {
-  if (kind === 'shared') { openDomainDetail('shared'); return; }
+function onGoesTo(kind, el) {
+  if (kind === 'shared') {
+    // Team's brain (integration, 2026-12-02): the chip's Shared Brain page;
+    // with pages waiting, Send's priced confirm opens there (never skipped).
+    const id = el && el.getAttribute ? el.getAttribute('data-dm-brain') || '' : '';
+    const pending = el && el.getAttribute ? Number(el.getAttribute('data-dm-pending')) : NaN;
+    goToTeamBrain(id || null, pending > 0 && !state.readonlySet.has(state.activeSlug) ? { confirm: 'push' } : undefined);
+    return;
+  }
   if (kind === 'projects') {
     const p = activeProjects();
     const first = p && Array.isArray(p.rows) && p.rows.length ? p.rows[0] : null;
@@ -4927,7 +4926,7 @@ function wireDomainPage(domain, readonly, token) {
     // "Goes to" (B-3): delegated, so a repaint of the line keeps working.
     head.addEventListener('click', (e) => {
       const t = e.target && e.target.closest ? e.target.closest('[data-dm-goes]') : null;
-      if (t) onGoesTo(t.getAttribute('data-dm-goes'));
+      if (t) onGoesTo(t.getAttribute('data-dm-goes'), t);
     });
   }
   // A detail panel's back line (B-3). Each line is wired once; a line a paint
@@ -5180,13 +5179,6 @@ function renderMain(token) {
     // PROJECTS and SHARED BRAIN are DETAIL panels since "Your brain" (B-3):
     // always in the column, shown only when opened from "Goes to" or "···".
     projectsPanelHtml(readonly, detail === 'projects') +
-    detailBackRow('shared', tabLabelFor(tab), detail === 'shared') +
-    // SHARED BRAIN, hosted unchanged, mounted on every domain (it reports
-    // whether the domain is in one) and shown when its detail is opened.
-    '<section class="dm-fold dm-shared" id="dm-shared-fold"' + detailAttrs('shared', detail === 'shared') + '>' +
-      tabLede('shared') +
-      '<div class="dm-fold-body"><div class="dm-host" id="dm-shared-host"></div></div>' +
-    '</section>' +
     // Always a child (hidden in Pro), so the column keeps its shape.
     (pro ? '<p class="dmp-quiet" hidden></p>' : moreInProLine(false));
 
@@ -11215,7 +11207,7 @@ registerView('domains', {
     if (wantChatDoor) prefetchCatalogue();
     loadDomainsList(mountToken)
       .then(() => onWriteGateEdge(mountToken))
-      .then(() => { if (wantChatDoor && isCurrentMount(mountToken)) openChatDoor('dm-more'); })
+      .then(() => { if (wantChatDoor && isCurrentMount(mountToken)) openChatDoor('dm-chat-app-door'); })
       .catch((err) => reportAsyncMountFailure(mountToken, err));
     // F12 (v3.72.1): the relative ages on this page ("scanned 4 min ago",
     // "last save …") tick, through the ONE app clock (shared/age-ticker.js),

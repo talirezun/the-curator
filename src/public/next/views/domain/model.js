@@ -37,9 +37,10 @@ export const DOMAIN_TABS = Object.freeze([
 ]);
 export const DOMAIN_TAB_IDS = Object.freeze(DOMAIN_TABS.map((t) => t.id));
 
-/** The two DETAIL panels (B-3): in the column, never in the strip. */
+/** The DETAIL panel (B-3): in the column, never in the strip. The Shared
+ *  Brain detail retired at the integration (2026-12-02): a domain's Shared
+ *  Brains are Team's brain's pages (goToTeamBrain). */
 export const DETAIL_PANELS = Object.freeze([
-  { id: 'shared', label: 'Shared Brain' },
   { id: 'projects', label: 'Projects' },
 ]);
 export const DETAIL_IDS = Object.freeze(DETAIL_PANELS.map((d) => d.id));

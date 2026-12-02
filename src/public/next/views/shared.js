@@ -4470,9 +4470,14 @@ export function goToTeamBrain(connId, opts) {
   // Home's "Send N": the page opens with Send's priced CONFIRM open — the
   // confirm is the safety step and is never skipped.
   tbPendingConfirm = tbPendingOpen && opts && opts.confirm === 'push' ? tbPendingOpen : null;
+  // Your brain's "···" › Join / Start (integration, 2026-12-02): the list
+  // opens with its Start or join drawer on the door the item named.
+  tbPendingDrawer = !tbPendingOpen && opts && opts.drawer === 'start-join'
+    ? { kind: 'start-join', chosen: opts.chosen === 'start' ? 'start' : 'join' } : null;
   navigate('shared');
 }
 let tbPendingConfirm = null;
+let tbPendingDrawer = null;
 
 function teamOnEnter(token) {
   tb = freshTeam();
@@ -4488,6 +4493,7 @@ function teamOnEnter(token) {
   if (teamCache.names) tb.stats = teamCache.names;
   loadTeamStats(token);
   render(token);
+  if (tbPendingDrawer) { const d = tbPendingDrawer; tbPendingDrawer = null; openTeamDrawer(token, d); }
 }
 
 function teamOnExit() {

@@ -76,7 +76,7 @@ export function brainTile(id, o) {
     icon(b.glyph, { size: lg ? 24 : 15 }) + '</span>';
 }
 
-/** The page kicker: `[glyph] Your agents' brain / Projects`. `labels` may
+/** The page kicker: `[glyph] Agents' brain / Projects`. `labels` may
  *  override the brain's name ({ name }). */
 export function brainKicker(id, place, o) {
   const b = brainOf(id);

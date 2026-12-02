@@ -13658,7 +13658,7 @@ function connectPick(id, token) {
   connectChoose(id, token).catch((err) => reportAsyncMountFailure(token, err));
 }
 
-/** Your brain › Connect a chat app lives on the Domains page (until the three-brain rail). */
+/** Your brain › Connect a chat app: the foot of Your brain's sidebar (B-10). */
 function goChatDoor() {
   state.connect = null;
   closeReader();

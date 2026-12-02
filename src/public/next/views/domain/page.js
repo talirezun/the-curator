@@ -150,7 +150,8 @@ export function goesToLine(g) {
         + '<span>' + esc(it.word) + '</span><span class="dmp-goes-chev" aria-hidden="true">›</span></button>';
     }
     const st = brainChipState(it);
-    return '<button type="button" class="dmp-goes-link" data-dm-goes="shared"' + (it.id ? ' data-dm-brain="' + esc(it.id) + '"' : '') + '>'
+    return '<button type="button" class="dmp-goes-link" data-dm-goes="shared"' + (it.id ? ' data-dm-brain="' + esc(it.id) + '"' : '')
+      + (Number.isInteger(it.pending) && it.pending > 0 ? ' data-dm-pending="' + it.pending + '"' : '') + '>'
       + icon('team', { size: 14 }) + '<span>' + esc(it.name) + '</span>'
       + (st ? '<span class="dmp-goes-state" data-state="needs-you">' + markerShape('needs-you', 10) + '<span>' + esc(st.word) + '</span></span>' : '')
       + '<span class="dmp-goes-chev" aria-hidden="true">›</span></button>';
@@ -198,16 +199,13 @@ export function domainMenuOptions(o) {
   out.push({ value: 'rename', label: 'Rename…', action: true });
   out.push({ value: 'projects', label: 'Projects…', action: true });
   if (!opts.mirror) out.push({ value: 'project-new', label: 'New project…', action: true });
-  // Always offered (the menu is mounted once per page): the panel itself says
-  // whether this domain is in a Shared Brain, with its own doors.
+  // Always offered (the menu is mounted once per page): Team's brain, the
+  // domain's one Shared Brain page or the list (integration, 2026-12-02).
   out.push({ value: 'shared', label: 'Shared Brain…', action: true });
   if (!opts.mirror) {
     out.push({ value: 'join-shared', label: 'Join a Shared Brain…', action: true });
     out.push({ value: 'start-shared', label: 'Start a new Shared Brain…', action: true });
   }
-  // v4.11 (harness setup, owner D2): Your brain's door for a chat app. It
-  // lives here until the three-brain rail gives Your brain its own header.
-  if (opts.offerChat) out.push({ value: 'connect-chat', label: 'Connect a chat app…', action: true });
   out.push({ value: 'delete', label: 'Delete…', action: true });
   return out;
 }

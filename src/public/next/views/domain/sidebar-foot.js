@@ -64,6 +64,11 @@ const DEFAULT_FOOT = Object.freeze({
 
 let current = DEFAULT_FOOT;
 
+/** The default row's markup (a foot that only changes the press reuses it). */
+export function defaultSidebarFootHtml() {
+  return DEFAULT_FOOT.render();
+}
+
 /** Install the foot (see the contract above); null restores the default.
  *  Returns the foot that was installed before. */
 export function setYourBrainSidebarFoot(foot) {
