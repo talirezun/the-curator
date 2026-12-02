@@ -341,7 +341,7 @@ try {
   await delay(300);
   // The outcome is KEPT until this computer connects (audit 6): a visit
   // elsewhere and back still shows where the folder went and how to undo it.
-  await goTo('chat');
+  await goTo('domains'); // the three-brain rail: Chat is hosted (Ask), not on the rail
   await goTo('sync');
   await until('the connect card after a visit', () => !!document.getElementById('setup-repo-url') && !document.getElementById('setup-repo-url').closest('[inert]'), null, 20000);
   step('the set-aside outcome survives a visit elsewhere (kept until connected)', await page.evaluate(() => /To undo, rename/.test((document.querySelector('[data-sync-aside-outcome]') || {}).textContent || '')));
@@ -491,7 +491,7 @@ try {
   step('Simple: the deletion question, on the page (never Pro-only)', await page.evaluate(() => /would delete 6 pages from your GitHub backup \(articles 6\)/.test(document.querySelector('.syn-alerts').textContent)));
   step('...focus on its heading', (await active()).id === 'sync-deletion-title', JSON.stringify(await active()));
   await fullShot('09-simple-deletion-question-1440-dark');
-  await goTo('chat');
+  await goTo('domains'); // the three-brain rail: Chat is hosted (Ask), not on the rail
   await goTo('sync');
   await until('the question after a visit', () => !!document.getElementById('btn-deletions-confirm'), null, 15000);
   step('the unanswered deletion question is still asked after a visit elsewhere (audit 8)', await page.evaluate(() =>
@@ -640,7 +640,7 @@ try {
   // must take a click and typing as soon as the status has landed.
   onPaused = async (p) => { await delay(3000); page.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {}); };
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/backup-report', requestStage: 'Request' }, { urlPattern: '*/api/sharedbrain/*', requestStage: 'Request' }] });
-  await goTo('chat');
+  await goTo('domains'); // the three-brain rail: Chat is hosted (Ask), not on the rail
   await press('#rail [data-view="sync"]:not(.rail-home)');
   const t0 = Date.now();
   await until('the live card', () => { const i = document.getElementById('setup-repo-url'); return i && !i.closest('[inert]'); }, null, 2500);
