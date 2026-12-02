@@ -968,13 +968,18 @@ Each warning is a row in the project page's needs-you band (one that asks for no
 | The MCP entry reads a different knowledge folder, or launches a missing file | **Copy MCP entry**, paste it over the old one, restart the tool |
 | The MCP entry is in one of Antigravity's three config files but not the others | Add the entry to the file named, restart Antigravity |
 | An instruction file has no Curator instructions | **Copy instructions**, paste at the very top (create the file if needed), commit and push |
-| An instruction file names another project, or is outdated | Replace it with this project's current instructions, commit and push |
+| An instruction file names another project, or is outdated (words of the current instructions are missing; the notice says which) | Replace it with this project's current instructions, commit and push |
+| An instruction file doesn't name the domain (the project's name is in more than one domain, so calls without the domain are refused) | **Copy instructions** (since 4.10.1 they name the domain), replace the block, commit and push |
 | The instructions run past what the tool reads | Move them to the top, commit and push |
 | A tool saved under another tool's name | If its instructions are current, nothing: it clears on its next save. Otherwise fix the instructions |
 | A skill is older than the app's copy, or one of the two is missing | Download the `.zip`, replace or add the folder, start a new session |
 | The project folder isn't on this computer | Clone it, then choose the folder |
 | `.curator-project` is missing, names another project, isn't committed, or isn't pushed | Use the git command the line offers (it creates or rewrites, commits and pushes); if another computer already saved this project, `git pull` first |
 | Another computer's newer handoff is waiting on GitHub | **Sync now** before you start the agent |
+
+## I edited the Curator instructions in my CLAUDE.md. Will the app call them outdated?
+
+No, since 4.10.1. If every word of the current instructions is still there, in order, your additions (a domain on a call, a note, a sentence of your own) are fine: the file reads **current, with your edits**, counts as Ready, and the file's reader lists what you added. Line breaks and spacing never count. Only a block missing words of the current one is outdated, and the app says which words. When a project's name is in more than one domain, **Copy agent instructions** names the domain at both calls, because a call without it is refused as ambiguous.
 
 ## How do I add an agent harness to Setup, and what does its checklist ask?
 
@@ -1001,7 +1006,7 @@ Press **Remove from this computer's list** in the footer of its drawer. There is
 
 ## Can I read my AGENTS.md or CLAUDE.md inside the app?
 
-Yes, since version 3.79.0. Press an instruction file or `.curator-project` (from a harness's evidence or a notice) and it opens read-only in the side panel, with the Curator instructions framed and marked current, outdated, naming another project, or past what a tool reads; a line shows where a tool stops reading when it has a limit, and **Copy current instructions** sits on the frame. Only `.curator-project` and the instruction files of tools this project lists can be opened this way — never a tool's MCP config.
+Yes, since version 3.79.0. Press an instruction file or `.curator-project` (from a harness's evidence or a notice) and it opens read-only in the side panel, with the Curator instructions framed and marked current, current with your edits, outdated, naming another project, or past what a tool reads (with what you added or what is missing listed above the text); a line shows where a tool stops reading when it has a limit, and **Copy current instructions** sits on the frame. Only `.curator-project` and the instruction files of tools this project lists can be opened this way — never a tool's MCP config.
 
 ## How do I set up DeepSeek Harness (dsh)?
 

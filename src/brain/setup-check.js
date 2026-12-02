@@ -732,7 +732,7 @@ export function analyseInstructionText(text, { domain, project, template, cap = 
   // order, the block is current with additions (Ready, and the additions are
   // listed). A word of the current paragraph that is NOT there is what makes
   // it older — every released earlier paragraph misses some
-  // (scripts/fixtures/agent-instructions-history/).
+  // (scripts/fixtures/agent-instructions/history.json).
   if (!rec.current && !rec.wrongProject && plainBody !== null && lead !== -1) {
     const region = locateBlock(norm, lead, null);
     const cmp = compareBlock(plainBody, norm.slice(lead, region.end), {
