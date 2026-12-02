@@ -58,8 +58,8 @@ section('§1 the tabs');
   const strip = (await import('../src/public/next/shared/tabs.js')).tabs({ id: M.DOMAIN_TABS_ID, label: 'Domain', items: plain, active: 'pages', pro: false });
   ok(/aria-controls="dm-sources-fold"/.test(strip) && /aria-controls="dmt-panel-pages"/.test(strip), 'the strip points each tab at its panel (hosted ids kept)');
   ok((strip.match(/role="tab"/g) || []).length === 3, 'the strip draws exactly three tabs', strip);
-  ok(M.DETAIL_IDS.join() === 'shared,projects' && !M.DOMAIN_TAB_IDS.includes('shared') && !M.DOMAIN_TAB_IDS.includes('projects') && !M.DOMAIN_TAB_IDS.includes('files'),
-    'Shared Brain and Projects are detail panels, never tabs; Files is gone (B-2, B-3)');
+  ok(M.DETAIL_IDS.join() === 'projects' && !M.DOMAIN_TAB_IDS.includes('shared') && !M.DOMAIN_TAB_IDS.includes('projects') && !M.DOMAIN_TAB_IDS.includes('files'),
+    'Projects is a detail panel, never a tab; Shared Brain is neither (Team\'s brain since the integration, 2026-12-02); Files is gone (B-2, B-3)');
 }
 
 section('§2 the one state line and the health marker');
@@ -236,7 +236,7 @@ function panelsFor(pro) {
   // The column keeps its shape in both modes: every panel is always a child.
   const rm = fnBody('renderMain');
   ok(rm && /\+\n\s*pagesPanelHtml\(on\('pages'\)\) \+/.test(rm) && /projectsPanelHtml\(readonly, detail === 'projects'\)/.test(rm)
-    && /id="dm-shared-fold"/.test(rm) && /<p class="dmp-quiet" hidden><\/p>/.test(rm) && !/filesPanelHtml/.test(rm),
+    && !/id="dm-shared-fold"/.test(rm) && /<p class="dmp-quiet" hidden><\/p>/.test(rm) && !/filesPanelHtml/.test(rm),
     'renderMain draws every panel in both modes (hidden when not shown), so a tab switch, a detail panel or a Pro toggle never remounts a hosted panel');
 }
 
@@ -283,8 +283,8 @@ section('§8 the panel markers');
   const host = P.panelAttrs('add', true);
   ok(!/\bid=/.test(host) && /aria-labelledby="dmt-tab-add"/.test(host) && !/hidden/.test(host), 'a hosted panel keeps its own id (never renamed); the selected one is shown');
   ok(P.asPanel('', 'health', true) === '', 'nothing in, nothing out');
-  const sh = P.detailAttrs('shared', false);
-  ok(/data-dm-detail="shared"/.test(sh) && /role="region" aria-label="Shared Brain"/.test(sh) && !/\bid=/.test(sh) && / hidden$/.test(sh), 'a detail panel is a named region (no tab controls it); the hosted Shared Brain keeps its id; hidden until opened');
+  const sh = P.detailAttrs('projects', false);
+  ok(/data-dm-detail="projects"/.test(sh) && /role="region" aria-label="Projects"/.test(sh) && / hidden$/.test(sh), 'a detail panel is a named region (no tab controls it), hidden until opened');
   ok(/id="dm-detail-projects"/.test(P.detailAttrs('projects', true)) && !/hidden/.test(P.detailAttrs('projects', true)), 'the Projects detail panel has its own id and shows when opened');
   ok(/data-dm-backline="projects"[\s\S]*data-dm-act="detail-back">‹ Back to Health</.test(P.projectsPanel({ ...projectsModel, backTo: 'Health' })), 'a detail panel opens with "‹ Back to ‹tab›"');
   const row = P.detailBackRow('shared', 'Add', false);

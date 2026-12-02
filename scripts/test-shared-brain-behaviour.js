@@ -416,17 +416,21 @@ section('§E Join / Start in place (P5-D8)');
 
   // The domain page's "···" › Join / Start (views/domains.js onDomainMenu, REAL).
   const calls = [];
-  // "Your brain" (B-3, 2026-12-02): the Shared Brain is a DETAIL panel now —
-  // the menu opens it (openDomainDetail, which focuses its back line), then
-  // the wizard. Retired by name: "…opens the tab, focuses it, opens the wizard".
-  const menu = new Function('openDomainDetail', 'focusId', 'focusOffBody', 'openSharedBrainFlow', 'openLifecycle', 'openProjectLifecycle', 'DOMAIN_TABS_ID',
+  // Integration (2026-12-02): the domain page no longer hosts the Shared
+  // Brain; "···" › Join / Start open Team's brain's Start or join drawer on
+  // that door (goToTeamBrain). Retired by name: "…opens the Shared Brain
+  // panel, then the wizard IN PLACE" and "…the same, in create mode".
+  const menu = new Function('openDomainDetail', 'focusId', 'focusOffBody', 'goToTeamBrain', 'openLifecycle', 'openProjectLifecycle', 'DOMAIN_TABS_ID', 'sharedBrainOfDomain',
     extract(DOM, 'onDomainMenu') + '\nreturn onDomainMenu;')(
-    (id) => calls.push('detail:' + id), (id) => { calls.push('focus:' + id); return true; }, () => {}, (k, o) => calls.push('flow:' + k + (o && o.domain ? ':' + o.domain : '')), () => {}, () => {}, 'dmt');
+    (id) => calls.push('detail:' + id), (id) => { calls.push('focus:' + id); return true; }, () => {}, (id, o) => calls.push('team:' + (id || '') + (o ? ':' + o.drawer + ':' + o.chosen : '')), () => {}, () => {}, 'dmt', () => 'c9');
   menu('join-shared', { slug: 'notes' });
-  ok(calls.join() === 'detail:shared,flow:join:notes', '"···" › Join a Shared Brain…: opens the Shared Brain panel, then the wizard IN PLACE (B-SB1), naming the domain on screen', calls.join());
+  ok(calls.join() === 'team::start-join:join', '"···" › Join a Shared Brain…: Team\'s brain, its Start or join drawer on the Join door', calls.join());
   calls.length = 0;
   menu('start-shared', { slug: 'notes' });
-  ok(calls.join() === 'detail:shared,flow:create:notes', '"···" › Start a new Shared Brain…: the same, in create mode', calls.join());
+  ok(calls.join() === 'team::start-join:start', '"···" › Start a new Shared Brain…: the same drawer on the Start door', calls.join());
+  calls.length = 0;
+  menu('shared', { slug: 'notes' });
+  ok(calls.join() === 'team:c9', '"···" › Shared Brain…: the domain\'s Shared Brain page in Team\'s brain', calls.join());
 
   // The named domain is what the wizard pre-ticks, even when the hosted
   // section still points at another domain or is not a section at all.
@@ -889,9 +893,13 @@ function paintSandbox(opt = {}) {
   ok(older.card.pushedCount === 3 && /Sent\. Pushed 3 pages\./.test(older.w), 'CONTROL: a stream that ends on a single per-domain frame still reports it');
 }
 
-// ── a32: the domain page records the mounted slug BEFORE it mounts ────────
+// ── a32 RETIRED by name at the integration (2026-12-02): "the panel's
+// synchronous lens report is filed under the NEW domain" — the domain page
+// no longer mounts the Shared Brain section (Team's brain owns it). Pinned
+// instead: mountHostedSections never mounts it, even with a host present.
 {
   const seenSlug = [];
+  let mounts = 0;
   const els = { 'dm-shared-fold': { hidden: true }, 'dm-shared-host': { id: 'h' } };
   const fn = new Function('document', 'state', 'shell', 'mountSharedSection', 'unmountSharedSection', 'sharedSectionBusy', 'sharedSectionShown',
     'mountIngestSection', 'unmountIngestSection', 'ingestSectionBusy', 'switchDomainTab', 'onHostedBusyChange', 'onSharedLensChange',
@@ -901,10 +909,10 @@ function paintSandbox(opt = {}) {
     extract(DOM, 'mountHostedSections') + '\nreturn { mountHostedSections, get slug() { return mountedSharedDomain; } };');
   let box;
   box = fn({ getElementById: (id) => els[id] || null }, { activeSlug: 'night-sky' }, {},
-    (el, o) => { o.onLensChange({}); }, () => {}, () => false, () => {}, () => {}, () => {}, () => false, () => {}, () => {},
+    (el, o) => { mounts++; o.onLensChange({}); }, () => {}, () => false, () => {}, () => {}, () => {}, () => false, () => {}, () => {},
     () => { seenSlug.push(box.slug); }, () => ({}), () => {});
   box.mountHostedSections(1);
-  ok(seenSlug.join() === 'night-sky', 'a32: the panel\'s synchronous lens report is filed under the NEW domain (recorded before the mount)', seenSlug.join());
+  ok(mounts === 0 && seenSlug.length === 0, 'the domain page never mounts the Shared Brain section (retired from the domain page; Team\'s brain hosts it)', String(mounts));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

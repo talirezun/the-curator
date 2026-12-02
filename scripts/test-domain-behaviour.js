@@ -170,7 +170,7 @@ const LIFT = [
   'domainIsEmpty', 'domainDetailNow', 'goesToBrains', 'goesFromBrain', 'loadSharedList', 'openDomainDetail', 'closeDomainDetail',
   'onGoesTo', 'tabLabelFor', 'projectCount',
   'browseWindow', 'renderBanner', 'renderCopyOutcome', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
-  'onDomainProChange', 'onColumnsPick', 'reopenColumns', 'focusOffBody', 'refreshDomainFigures', 'retryFiles',
+  'onDomainProChange', 'onColumnsPick', 'reopenColumns', 'focusOffBody', 'refreshDomainFigures', 'retryFiles', 'sharedBrainOfDomain',
 ];
 const sandboxSrc = `
   let state = {};
@@ -221,6 +221,7 @@ const sandboxSrc = `
   function bindHealthListeners() {}
   function closeAllListboxes() {}
   function openSharedBrainFlow(kind, o) { calls.sbFlow.push(kind + ':' + (o && o.domain)); }
+  function goToTeamBrain(id, o) { calls.nav.push('team:' + (id || '') + (o ? ':' + JSON.stringify(o) : '')); }
   function openLifecycle(mode) { calls.lifecycle.push(mode); }
   function openProjectLifecycle(mode) { calls.projectLc.push(mode); }
   function reportAsyncActionFailure(e) { throw e; }
@@ -312,8 +313,9 @@ function renderTabs(w, pro) {
     const html = sb.calls.setMain[sb.calls.setMain.length - 1] || '';
     out[t.id] = shownHtml(html);
   }
-  // The two DETAIL panels ("Your brain", B-3): shown when opened.
-  for (const id of ['projects', 'shared']) {
+  // The DETAIL panel ("Your brain", B-3): shown when opened. (The Shared
+  // Brain detail retired at the integration, 2026-12-02: Team's brain.)
+  for (const id of ['projects']) {
     sb.setState(world(w));
     sb.getState().tab = 'pages';
     sb.getState().detail = { slug: sb.getState().activeSlug, id };
@@ -377,8 +379,8 @@ for (const [name, fx] of Object.entries(FIXTURES)) {
   ok(pageParityFaults({ simpleTabs: s, proTabs: planted, proOnly: [] }).some((f) => /Only in Pro/.test(f)), 'CONTROL: an outcome drawn only in Pro is caught');
   const hiddenOnly = shownHtml('<div>a</div><section hidden><p class="tx-status">gone</p></section>');
   ok(!/gone/.test(hiddenOnly), 'CONTROL: a hidden panel is not counted as on screen');
-  ok(Object.keys(s).join() === 'add,pages,health,detail:projects,detail:shared' && Object.keys(p).join() === Object.keys(s).join(),
-    'CONTROL: both modes draw the same three tabs and two detail panels (B-1, B-3)', Object.keys(s) + ' / ' + Object.keys(p));
+  ok(Object.keys(s).join() === 'add,pages,health,detail:projects' && Object.keys(p).join() === Object.keys(s).join(),
+    'CONTROL: both modes draw the same three tabs and the Projects detail panel (B-1, B-3; the Shared Brain detail retired at the integration)', Object.keys(s) + ' / ' + Object.keys(p));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -470,10 +472,12 @@ section('§D the "···" menu opens the detail panels (B-3; audit M3)');
   ok(/data-dm-detail="projects"/.test(shown) && !/data-dm-panel="pages"/.test(shown), '…which is shown in place of the tab panels');
   sb.setState(world()); sb.reset();
   sb.onDomainMenu('join-shared', sb.getState().domains[0]);
-  ok(sb.getState().detail && sb.getState().detail.id === 'shared' && sb.calls.sbFlow.join() === 'join:early-computing', 'Join a Shared Brain… opens the Shared Brain panel and the join flow over it');
+  ok(!sb.getState().detail && !sb.calls.sbFlow.length && sb.calls.nav.join() === 'team::{"drawer":"start-join","chosen":"join"}',
+    'Join a Shared Brain… opens Team\'s brain\'s Start or join drawer on the Join door (integration, 2026-12-02)', sb.calls.nav.join());
+  sb.onDomainMenu('projects', sb.getState().domains[0]);
   sb.closeDomainDetail();
   ok(sb.getState().detail === null, 'the back line closes the detail panel');
-  sb.onDomainMenu('shared', sb.getState().domains[0]);
+  sb.onDomainMenu('projects', sb.getState().domains[0]);
   sb.switchDomainTab('health');
   ok(sb.getState().detail === null && sb.getState().tab === 'health', 'a tab press closes a detail panel too');
 }

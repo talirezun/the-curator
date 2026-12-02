@@ -1604,16 +1604,20 @@ function stage(sourcesOpen, sharedOpen, ids) {
   mountBox.mountHostedSections(1);
   eq('① mounts its panel with no `open` anywhere — there is no fold to open',
     mountBox.__calls().mountIngest.length, 1);
-  eq('...and ④ mounts its panel the same way (v3.65.3) — no fold, no closed state',
-    mountBox.__calls().mountShared.length, 1);
-  eq('...handed the host\'s domain reader, so its dots and page count are the page\'s own',
-    typeof mountBox.__calls().mountShared[0].describeDomain, 'function');
+  // Integration (2026-12-02): the domain page no longer mounts ④ — a
+  // domain's Shared Brains are Team's brain's pages. Retired by name:
+  // "...and ④ mounts its panel the same way", "...handed the host's domain
+  // reader", "a new ④ element is a real remount too", "a domain switch
+  // re-points the Shared Brain panel on the same element", "CONTROL -- a
+  // paint with NO ④ section takes its panel down".
+  eq('...and ④ is never mounted by the domain page, even with its host present',
+    mountBox.__calls().mountShared.length, 0);
   const st = stage(true, true);
   mountBox.__reset();
   mountBox.mountHostedSections(1);
   eq('a new ① element is a real remount', mountBox.__calls().mountIngest.length, 1);
   eq('...pointed at the domain on screen', mountBox.__calls().mountIngest[0].domain, 'alpha');
-  eq('a new ④ element is a real remount too', mountBox.__calls().mountShared.length, 1);
+  eq('a new ④ element mounts nothing (retired from the domain page)', mountBox.__calls().mountShared.length, 0);
   // IDEMPOTENT: setMain runs this after EVERY paint, and this page repaints on
   // a keystroke in the filter box.
   mountBox.__reset();
@@ -1624,8 +1628,8 @@ function stage(sourcesOpen, sharedOpen, ids) {
   mountBox.__state().activeSlug = 'beta';
   mountBox.__reset();
   mountBox.mountHostedSections(1);
-  eq('a domain switch re-points the Shared Brain panel on the same element',
-    mountBox.__calls().mountShared.length, 1);
+  eq('a domain switch mounts no Shared Brain panel',
+    mountBox.__calls().mountShared.length, 0);
   eq('...without a teardown, so a push in flight and a shown-once token survive',
     mountBox.__calls().unmountShared, 0);
   eq('...and remounts Ingest, whose DESTINATION is what changed',
@@ -1655,7 +1659,7 @@ function stage(sourcesOpen, sharedOpen, ids) {
   mountBox.__setDocument(gone.doc);
   mountBox.__reset();
   mountBox.mountHostedSections(1);
-  eq('CONTROL -- a paint with NO ④ section takes its panel down', mountBox.__calls().unmountShared, 1);
+  eq('a paint with NO ④ section has nothing of ④ to take down (never mounted)', mountBox.__calls().unmountShared, 0);
   // …UNLESS THE PANEL IS BUSY (v3.65.3, found in the browser): a cold domain
   // switch paints a loading branch with no ④ while a shown-once admin token
   // is on screen, and taking the panel down there wiped the token. The next

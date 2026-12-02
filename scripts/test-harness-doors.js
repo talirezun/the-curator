@@ -333,13 +333,35 @@ section('§9 the Agent harnesses tab — "Runs in …" over the real payloads, S
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§10 the chat door on the Domain page\'s "···" menu');
+section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integration 2026-12-02)');
 {
-  const opts = DP.domainMenuOptions({ offerChat: true }).map((o) => o.value);
-  ok(opts.includes('connect-chat') && opts.indexOf('connect-chat') < opts.indexOf('delete'), '"Connect a chat app…" sits before Delete');
-  ok(!DP.domainMenuOptions({}).some((o) => o.value === 'connect-chat'), 'control: only where the view offers it');
+  // ONE entry point on the page: the "···" menu no longer carries it.
+  ok(!DP.domainMenuOptions({}).some((o) => o.value === 'connect-chat') && !DP.domainMenuOptions({ offerChat: true }).some((o) => o.value === 'connect-chat'),
+    'the domain page\'s "···" menu never offers Connect a chat app (retired by name: "…sits before Delete")');
+  // The foot the Domains view installs, run for real: its row, and its press opens the drawer.
   const dm = readFileSync(path.join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
-  ok(/offerChat: true/.test(dm) && /value === 'connect-chat'\) openChatDoor/.test(dm) && /takeConnectChatRequest\(\)/.test(dm), 'the Domains view offers it, opens it, and honours the agent door\'s cross-link');
+  const at = dm.indexOf('setYourBrainSidebarFoot({');
+  let i = dm.indexOf('{', at), d = 0;
+  for (; i < dm.length; i++) { if (dm[i] === '{') d++; else if (dm[i] === '}') { d--; if (d === 0) { i++; break; } } }
+  const SF = await import('../src/public/next/views/domain/sidebar-foot.js');
+  const foot = new Function('defaultSidebarFootHtml', 'return (' + dm.slice(dm.indexOf('{', at), i) + ');')(SF.defaultSidebarFootHtml);
+  const before = SF.setYourBrainSidebarFoot(foot);
+  const html = SF.yourBrainSidebarFootHtml({});
+  ok(/id="dm-chat-app-door"/.test(html) && /Connect a chat app/.test(html), 'the foot draws the Connect a chat app row (focus returns to dm-chat-app-door)');
+  let handler = null; const opened = [];
+  const btn = { addEventListener: (t, f) => { if (t === 'click') handler = f; } };
+  const el = { querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : null) };
+  foot.bind(el, { openChatApp: () => opened.push('chat'), openSettingsAgents: () => opened.push('settings') });
+  handler && handler();
+  ok(opened.join() === 'chat', 'pressing it opens the chat-app drawer, not Settings', opened.join());
+  opened.length = 0; handler = null;
+  foot.bind(el, { openSettingsAgents: () => opened.push('settings') });
+  handler && handler();
+  ok(opened.join() === 'settings', 'control: without the drawer it falls back to Settings › Agents');
+  SF.setYourBrainSidebarFoot(before === undefined ? null : before);
+  // Settings › Agents keeps a link to it (B-10).
+  const st = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
+  ok(/'data-mcpi-act': 'to-chat-app'/.test(st) && /requestConnectChat\(\); navigate\('domains'\)/.test(st), 'Settings › Agents keeps a Connect a chat app link to Your brain');
 }
 
 console.log('\n' + (failed ? '✗' : '✓') + ' test-harness-doors: ' + passed + ' passed, ' + failed + ' failed');

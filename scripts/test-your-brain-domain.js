@@ -15,8 +15,8 @@
  *   §3 every figure carries its unit in the header and the Pages picture (F1)
  *   §4 no entity/concept/summary hue in Simple (B-20), over the real render
  *   §5 Simple/Pro parity over the REAL renderMain, every panel
- *   §6 the detail panels are reachable and the column keeps its shape: the
- *      Shared Brain host is in every paint, never renamed, shown only when
+ *   §6 the detail panel is reachable and the column keeps its shape (the
+ *      Shared Brain host retired at the integration: Team's brain), shown only when
  *      opened; tab/detail/Pro paints have the same children in the same order
  *   §7 the sidebar foot hook (B-10)
  *   §8 the read-only payload: `sourcesIn` and `source` on the stats, and the
@@ -81,7 +81,7 @@ const LIFT = [
   'domainFilesModel', 'projectManageHtml', 'projectsPanelHtml', 'tabLabelFor', 'projectCount', 'focusId', 'switchDomainTab',
   'openDomainDetail', 'closeDomainDetail', 'openDomainTab', 'onDomainMenu', 'onGoesTo', 'currentItemsForFocus', 'activeBrowse',
   'activeProjects', 'browseWindow', 'renderBanner', 'renderCopyOutcome', 'renderLifecycleCard', 'deleteConfirmMatches', 'pluralize',
-  'focusOffBody',
+  'focusOffBody', 'sharedBrainOfDomain',
 ];
 const sandboxSrc = `
   let state = {};
@@ -122,6 +122,7 @@ const sandboxSrc = `
   function bindHealthListeners() {}
   function closeAllListboxes() {}
   function openSharedBrainFlow(kind, o) { calls.sbFlow.push(kind + ':' + (o && o.domain)); }
+  function goToTeamBrain(id, o) { calls.nav.push('team:' + (id || '') + (o ? ':' + JSON.stringify(o) : '')); }
   function openLifecycle() {}
   function openProjectLifecycle(mode) { calls.projectLc.push(mode); }
   function reportAsyncActionFailure(e) { throw e; }
@@ -263,9 +264,21 @@ const CONNS = [
   ok(/Comes from a Shared Brain/.test(words(orphan)), 'a mirror no connection makes says "a Shared Brain", never a made-up name');
   // The chips go somewhere.
   sb.setState(world({ sbList: CONNS, projects: [{ project: 'site' }] }));
-  sb.onGoesTo('shared');
-  ok(sb.getState().detail && sb.getState().detail.id === 'shared', 'a Shared Brain chip opens the Shared Brain panel');
+  // Integration (2026-12-02): a chip opens THAT Shared Brain's page in Team's
+  // brain; with pages waiting, Send's priced confirm opens there.
+  const chips = [...line(paint({ sbList: CONNS })).matchAll(/<button[^>]*data-dm-goes="shared"[^>]*>/g)].map((m) => m[0]);
+  const attr = (tag, a) => { const m = new RegExp(a + '="([^"]*)"').exec(tag); return m ? m[1] : null; };
+  const el = (tag) => ({ getAttribute: (a) => attr(tag, a) });
+  ok(chips.length === 2 && attr(chips[0], 'data-dm-brain') === 'c1' && attr(chips[0], 'data-dm-pending') === '23' && attr(chips[1], 'data-dm-pending') === null,
+    'each chip names its connection, and its pending count only when pages wait', chips.join(' | '));
   sb.calls.nav.length = 0;
+  sb.onGoesTo('shared', el(chips[0]));
+  ok(sb.calls.nav.join() === 'team:c1:{"confirm":"push"}' && !sb.getState().detail, 'a chip with pages to send opens its Shared Brain in Team\'s brain with Send\'s confirm open (no detail panel)', sb.calls.nav.join());
+  sb.calls.nav.length = 0;
+  sb.onGoesTo('shared', el(chips[1]));
+  ok(sb.calls.nav.join() === 'team:c2', 'a chip with nothing waiting opens the page, no confirm', sb.calls.nav.join());
+  sb.calls.nav.length = 0;
+  sb.setState(world({ sbList: CONNS, projects: [{ project: 'site' }] }));
   sb.onGoesTo('projects');
   ok(sb.calls.nav.join() === 'request:early-computing/site,memory', '"read by N projects" goes to the Agents\' brain place (Projects)', sb.calls.nav.join());
   // The model alone.
@@ -365,39 +378,42 @@ function panelsFor(over, pro) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§6 the detail panels are reachable; the column keeps its shape (B-3)');
+section('§6 the detail panel is reachable; the column keeps its shape (B-3); Shared Brains are Team\'s brain\'s');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   const shapes = [];
   const sh = (h) => JSON.stringify(children(h).map((c) => [c.tag, c.id, c.panel]));
   for (const pro of [false, true]) {
     for (const tab of ['add', 'pages', 'health']) shapes.push(sh(paint({ tab, sbList: CONNS }, pro)));
-    for (const id of ['projects', 'shared']) shapes.push(sh(paint({ detail: { slug: 'early-computing', id }, sbList: CONNS }, pro)));
+    shapes.push(sh(paint({ detail: { slug: 'early-computing', id: 'projects' }, sbList: CONNS }, pro)));
   }
-  ok(new Set(shapes).size === 1, 'every tab, every detail panel and both modes paint the SAME children in the same order (the column patch never falls back, so a hosted panel never remounts)', [...new Set(shapes)].join('\n'));
-  const h = paint({ sbList: CONNS });
-  const kids = children(h);
-  const fold = kids.find((c) => c.id === 'dm-shared-fold');
-  ok(fold && fold.hidden && kids.find((c) => c.id === 'dm-sources-fold'), 'the hosted Shared Brain panel is in every paint (hidden), under its own id; so is Add\'s');
-  const opened = paint({ detail: { slug: 'early-computing', id: 'shared' }, sbList: CONNS });
-  const ok1 = children(opened);
-  ok(!ok1.find((c) => c.id === 'dm-shared-fold').hidden && ok1.filter((c) => !c.hidden && /^(add|pages|health)$/.test(c.panel)).length === 0,
-    'opened, the Shared Brain panel shows in place of the three tab panels');
-  ok(/data-dm-backrow="shared">[\s\S]*‹ Back to Pages/.test(shown(opened)), '…with "‹ Back to Pages" above it');
+  ok(new Set(shapes).size === 1, 'every tab, the Projects detail and both modes paint the SAME children in the same order (the column patch never falls back, so a hosted panel never remounts)', [...new Set(shapes)].join('\n'));
+  const kids = children(paint({ sbList: CONNS }));
+  ok(!kids.find((c) => c.id === 'dm-shared-fold') && kids.find((c) => c.id === 'dm-sources-fold'),
+    'integration (2026-12-02): the hosted Shared Brain panel is retired from the domain page; Add\'s hosted panel stays');
   const proj = paint({ detail: { slug: 'early-computing', id: 'projects' }, tab: 'health' });
   ok(/data-dm-detail="projects"/.test(shown(proj)) && /‹ Back to Health/.test(shown(proj)), 'the Projects panel opens with "‹ Back to Health" when Health was the tab');
   ok(!/data-dm-detail="projects"/.test(shown(paint({ detail: { slug: 'another-domain', id: 'projects' } }))), 'a detail opened on another domain is not shown here');
+  ok(!/data-dm-detail="shared"/.test(shown(paint({ detail: { slug: 'early-computing', id: 'shared' }, sbList: CONNS }))), 'an old "shared" detail is not a panel any more (it draws the tab)');
   // How each is reached (driven):
-  sb.setState(world({}));
+  sb.setState(world({ sbList: CONNS }));
   sb.onDomainMenu('projects', sb.getState().domains[0]);
   ok(sb.getState().detail.id === 'projects', '"···" › Projects… opens the Projects panel');
-  sb.onDomainMenu('shared', sb.getState().domains[0]);
-  ok(sb.getState().detail.id === 'shared', '"···" › Shared Brain… opens the Shared Brain panel');
-  sb.onDomainMenu('start-shared', sb.getState().domains[0]);
-  ok(sb.getState().detail.id === 'shared' && sb.calls.sbFlow.includes('create:early-computing'), '"···" › Start a new Shared Brain… opens the panel and the create flow over it');
   sb.closeDomainDetail();
-  ok(sb.getState().detail === null && shownPanel(sb.last()) === 'pages', 'the back line returns to the tab');
+  sb.calls.nav.length = 0;
+  sb.onDomainMenu('shared', sb.getState().domains[0]);
+  ok(sb.calls.nav.join() === 'team:' && !sb.getState().detail, '"···" › Shared Brain… on a domain in two Shared Brains opens Team\'s brain\'s list', sb.calls.nav.join());
+  sb.setState(world({ sbList: CONNS.slice(0, 1) }));
+  sb.calls.nav.length = 0;
+  sb.onDomainMenu('shared', sb.getState().domains[0]);
+  ok(sb.calls.nav.join() === 'team:c1', '…in exactly one, it opens that Shared Brain\'s page', sb.calls.nav.join());
+  sb.calls.nav.length = 0;
+  sb.onDomainMenu('start-shared', sb.getState().domains[0]);
+  sb.onDomainMenu('join-shared', sb.getState().domains[0]);
+  ok(sb.calls.nav.join() === 'team::{"drawer":"start-join","chosen":"start"},team::{"drawer":"start-join","chosen":"join"}' && !sb.calls.sbFlow.length,
+    '"···" › Start / Join open Team\'s brain\'s Start or join drawer on that door (no wizard over the domain page)', sb.calls.nav.join());
 }
+
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§7 the sidebar foot hook (B-10)');

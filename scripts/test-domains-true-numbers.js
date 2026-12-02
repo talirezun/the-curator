@@ -245,7 +245,11 @@ section('2b. A Shared Brain pull reloads the page\'s figures (onActionDone)');
   onSharedActionDone({ action: 'pull', connId: 'c2' });
   await tick(); await tick();
   ok(reloaded === 1, '2b.2 a pull that CREATED a mirror reloads the whole list');
-  ok(/onActionDone: onSharedActionDone/.test(lift('mountHostedSections')), '2b.3 the hook is passed to the hosted Shared Brain section');
+  // 2b.3 RETIRED at the integration (2026-12-02): "the hook is passed to the
+  // hosted Shared Brain section" — the domain page no longer hosts it (Team's
+  // brain does; a revisit of Domains re-reads the list on mount). The
+  // behaviour pin is test-shared-brain-behaviour's "never mounts".
+  console.log('  ⊘ RETIRED 2b.3 — the domain page no longer hosts the Shared Brain section (integration, 2026-12-02)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
