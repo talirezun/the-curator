@@ -17,13 +17,15 @@
  *     repository (D6);
  *   · the instruction blocks' word-level difference (`diff`, the owner's own
  *     file text) is NOT kept: only what the page draws before the check
- *     answers. The drawers open on the fresh reading;
+ *     answers (no diff, no evidence). The drawers open on the fresh
+ *     reading;
+ *   · forgotten when its project is deleted, and pruned at 30 days;
  *   · written 0600, atomically. Lost or unreadable, the page waits for the
  *     check, as it did before. A reading older than 30 days is not served.
  */
 
 import { createHash } from 'crypto';
-import { readFile, mkdir } from 'fs/promises';
+import { readFile, mkdir, rm, readdir } from 'fs/promises';
 import path from 'path';
 import { getSetupReadingsDir } from './paths.js';
 import { writeFileAtomic } from './atomic-write.js';
@@ -36,9 +38,37 @@ function fileFor(domain, project) {
   return path.join(getSetupReadingsDir(), name + '.json');
 }
 
-/** The reading without the owner's file text (every `diff`, at any depth). */
+/**
+ * The reading without the owner's file text (audit m4): every `diff`, every
+ * `evidence` (its lines quote the file: "added “…”", "changed “a” to “b”"),
+ * and a to-fix item's `missing` words, at any depth. What is kept is the
+ * states, the names and the paths the page draws before the check answers.
+ */
+export const DROPPED_KEYS = Object.freeze(['diff', 'evidence']);
 export function contentFree(payload) {
-  return JSON.parse(JSON.stringify(payload, (k, v) => (k === 'diff' || k === 'missing' && Array.isArray(v) && v.every((x) => typeof x === 'string') ? undefined : v)));
+  return JSON.parse(JSON.stringify(payload, (k, v) => (DROPPED_KEYS.includes(k) || (k === 'missing' && Array.isArray(v) && v.every((x) => typeof x === 'string')) ? undefined : v)));
+}
+
+/** Forget a project's kept reading (its project was deleted). Never throws. */
+export async function forgetSetupReading(domain, project) {
+  try { await rm(fileFor(domain, project), { force: true }); return true; } catch { return false; }
+}
+
+/** Remove kept readings older than the limit (called when one is kept). Never throws. */
+export async function pruneSetupReadings(now = Date.now()) {
+  let names = [];
+  try { names = await readdir(getSetupReadingsDir()); } catch { return 0; }
+  let n = 0;
+  for (const name of names) {
+    if (!/^[0-9a-f]{32}\.json$/.test(name)) continue;
+    const f = path.join(getSetupReadingsDir(), name);
+    try {
+      const body = JSON.parse(await readFile(f, 'utf8'));
+      const at = Date.parse(body && body.keptAt);
+      if (!Number.isFinite(at) || now - at > SETUP_READING_MAX_AGE_MS) { await rm(f, { force: true }); n++; }
+    } catch { try { await rm(f, { force: true }); n++; } catch { /* leave it */ } }
+  }
+  return n;
 }
 
 /** Keep a reading (best effort: a failure here never fails the check). */
@@ -48,6 +78,7 @@ export async function keepSetupReading(domain, project, payload) {
     await mkdir(getSetupReadingsDir(), { recursive: true, mode: 0o700 });
     const body = { format: FORMAT, domain, project, keptAt: new Date().toISOString(), reading: contentFree(payload) };
     await writeFileAtomic(fileFor(domain, project), JSON.stringify(body) + '\n', { encoding: 'utf8', mode: 0o600 });
+    pruneSetupReadings().catch(() => {});
     return true;
   } catch { return false; }
 }

@@ -45,7 +45,7 @@ const E = {
     lead: 'A notebook your agent harnesses share: they read it when they start, and write in it when they stop.',
     visual: { type: 'frame', here: 'agent-memory' },
     points: [
-      { icon: 'layers', text: '**Now**, **Agent harnesses** and **Starting kit** each answer one question.' },
+      { icon: 'layers', text: '**Next session**, **Agent harnesses** and **What they read** each answer one question.' },
       { icon: 'pencil', text: 'You write **the brief** and choose the **Documents**.' },
       { icon: 'agent', text: 'Agent harnesses save **Notes** as they work, as plain markdown.' },
     ],
@@ -61,7 +61,7 @@ const E = {
     title: 'An agent harness',
     lead: 'The app an AI agent runs in — Claude Code, Codex, Cursor, Antigravity. It needs three things, then one save.',
     points: [
-      { icon: 'harness', text: 'Connected and knowing The Curator are set up on each computer.' },
+      { icon: 'harness', text: 'Connected and knowing The Curator are set up once on each computer; the instructions and your notes travel by themselves.' },
       { icon: 'folder', text: 'Knowing this project is the instruction file, in the project’s git.' },
       { icon: 'check', text: 'The first save from a computer is the proof.' },
     ],
@@ -151,8 +151,8 @@ const E = {
   },
 
   'context.session-start': {
-    label: 'About the Starting kit',
-    title: 'Starting kit',
+    label: 'About what they read',
+    title: 'What they read',
     lead: 'What an agent harness is handed the moment it starts: **the brief**, the latest note, and **Always read** documents.',
     visual: { type: 'meter' },
     points: [
@@ -926,6 +926,8 @@ export const SCREEN_WORDS = [
   'Connect an agent', 'Notes',
   // Release 6.1 (phase 6, P6-D0): the Projects page's words.
   'Agent harnesses', 'Connect an agent harness', 'Another agent…',
+  // Projects round 3 (P7-2): the tabs follow the questions.
+  'Next session', 'What they read',
   'Window', 'Reading budget', 'Documents at start', 'Copy agent instructions',
   'domain', 'Projects', 'New domain', 'Ingest', 'PROJECT', 'Length', 'Model',
   'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge base', 'MCP bridge',

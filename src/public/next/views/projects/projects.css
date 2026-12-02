@@ -293,6 +293,8 @@
 /* The header's state line: the needs count as a ◆ marker, "checking…". */
 .prj-needs-line { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-4); font: var(--weight-semibold) var(--text-sm)/1.2 var(--font-sans); color: var(--st-need); }
 .prj-checking { display: inline-flex; margin-left: var(--space-4); }
+.prj-checking:not([data-on]) { visibility: hidden; }
+.prj-asof { margin-left: var(--space-4); font: var(--weight-regular) var(--text-sm)/1.2 var(--font-sans); color: var(--text-3); }
 /* The first visit's steps rail and its one button. */
 .prj-rail { padding: var(--space-10) var(--space-10) var(--space-8); }
 .prj-rail-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); padding: var(--space-6) var(--space-10); border-top: 1px solid var(--border-subtle); }

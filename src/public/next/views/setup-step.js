@@ -2286,7 +2286,7 @@ export function openInAgentContent(data, toolId, opts = {}) {
       + '<pre class="mem-setup-snippet"><code>' + escapeHtml(CHECK_PROMPT) + '</code></pre>'
       + '<p class="mem-setup-ev-p">' + escapeHtml('It should answer:') + '</p>' + answer
       + '<span class="mem-k-doors mem-setup-gdoors">' + btn2('copy-check-prompt', 'Copy', ' data-prompt="' + escapeHtml(CHECK_PROMPT) + '"') + '</span>')
-    + step(3, 'Let it save', '<p class="mem-setup-ev-p">' + escapeHtml('Give it a task; ask it to save where you are. The Agents tab turns Ready after its first save from this ' + word + '.') + '</p>')
+    + step(3, 'Let it save', '<p class="mem-setup-ev-p">' + escapeHtml('Give it a task; ask it to save where you are. It reads Resumes after its first save from this ' + word + '.') + '</p>')
     + '</ol></div>';
   return {
     slug: 'Agents › ' + label + ' › Open this project',

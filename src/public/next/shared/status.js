@@ -127,7 +127,9 @@ export function statusChip(kind, o) {
  * The full sentence is on the row or in the drawer.
  */
 export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', 'Skills old', 'No instructions',
-  'Instructions old', 'Saves to the wrong place', 'No save yet', 'Folder not set', 'Not connected here']);
+  'Instructions old', 'Saves to the wrong place', 'No save yet', 'Folder not set', 'Not connected here',
+  // Audit m5: two kinds whose truth no word above said.
+  'Wrong project', 'Instructions cut off']);
 
 /** "Can't be seen from here" (P7-15, gate #8): another computer's set-up,
  *  which this computer cannot read. NOT unknown-as-loading: it has its own

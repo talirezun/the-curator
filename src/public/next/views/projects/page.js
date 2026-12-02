@@ -148,7 +148,11 @@ export function renderProjectsPage(m) {
   // The header's state line: the one sentence, a "checking…" marker while
   // the check is out (P7-12: cached first, then revalidated quietly), and
   // the needs count as a ◆ marker (P7-3: state everywhere, the fixes once).
-  const mark = (m.checking ? '<span class="prj-checking">' + marker('working', { word: 'Checking…' }) + '</span>' : '') + needsLine(needs);
+  // P7-12 / audit M2: the "Checking…" place is RESERVED whenever there is a
+  // sentence, and shown only while the view says so — so it never shifts the
+  // line; a reading kept from an earlier run says how old it is.
+  const mark = (m.sentence ? '<span class="prj-checking"' + (m.checking ? ' data-on="1"' : ' aria-hidden="true"') + '>' + marker('working', { word: 'Checking…' }) + '</span>' : '')
+    + (m.asOf ? '<span class="prj-asof">' + esc(m.asOf) + '</span>' : '') + needsLine(needs);
   return '<div class="prj-page" data-prj-mode="' + (pro ? 'pro' : 'simple') + '">' + tabbedPage({
     brain: 'agents',
     place: 'Projects',
@@ -190,15 +194,16 @@ export function needsFixId(item, i) {
 
 /** "Before your next session" (P7-3): one row per problem, its reason, ONE
  *  fix (the FIRST is the view's primary) and a › to its drawer. */
-export function needsHtml(items) {
+export function needsHtml(items, o = {}) {
   const list = Array.isArray(items) ? items : [];
   return needsHome({ label: NEEDS_HOME_LABEL, items: list.map((it, i) => ({
     key: it.id,
     reason: it.reason,
     detail: it.detail,
     icon: it.icon || 'choice',
-    fix: button({ kind: i === 0 ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs, id: needsFixId(it, i), icon: /^Copy\b/.test(it.fix.label) ? 'copy' : undefined }),
-    opens: it.opens || undefined,
+    fix: button({ kind: i === 0 && o.primary !== false ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, attrs: it.fix.attrs, id: needsFixId(it, i), icon: /^Copy\b/.test(it.fix.label) ? 'copy' : undefined }),
+    // Audit m2: the › carries a stable id, so a drawer it opens hands focus back to it.
+    opens: it.opens ? { ...it.opens, elId: needsFixId(it, i) + '-open' } : undefined,
   })) });
 }
 
@@ -248,6 +253,14 @@ export function nowPanel(m) {
     const acts = (r.actions || []).map((a, i) => btn(a.label, a.attrs, i === 0 ? 'primary' : 'secondary', a.id)).join('');
     out.push(card('<div class="prj-rail">' + stepsRail({ label: 'Three steps, then your agent harness remembers', steps: r.steps.length ? r.steps : [{ label: 'Connect an agent harness', state: 'todo' }] }) + '</div>'
       + (acts || r.note ? '<div class="prj-rail-foot">' + acts + (r.note ? '<span class="prj-sub">' + esc(r.note) + '</span>' : '') + '</div>' : ''), 'Three steps'));
+    // Audit M1 (never-hide): what needs you is said before the first save too,
+    // under the rail; the rail's pending step keeps the view's one primary.
+    const early = Array.isArray(m.needs) ? m.needs : [];
+    if (early.length) {
+      try { out.push(needsHtml(early, { primary: false })); } catch (e) {
+        out.push(notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: early.map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') }));
+      }
+    }
     out.push(eyebrow('The latest note'));
     out.push('<div class="prj-card prj-card-dashed">' + row({ id: 'note:none', icon: 'handoff', title: 'No note yet', meta: 'It appears here after the first save', status: marker('off', { word: 'Not yet' }) }) + '</div>');
     return '<div class="prj-stack" data-prj-section="now">' + out.join('') + '</div>';
@@ -380,12 +393,13 @@ export function agentsPanel(m) {
       status: marker(s.kind, s.word ? { word: s.word } : undefined), opens: true })).join('') + '</div>', 'Skills on this ' + word));
   }
   out.push(notices(m.notices));
+  // Addendum 2 (orchestrator, against mockup d): no paragraph under the
+  // table. Files waiting for Sync are ONE quiet line with its press; what
+  // does not travel is said behind the section's ⓘ (projects.harness).
   if (m.unsynced) {
-    out.push(notice({ tone: 'info', title: fmtCount(m.unsynced) + ' file' + (m.unsynced === 1 ? ' is' : 's are') + ' only on this computer.',
-      line: 'Counted across all domains. Your other computers see the newest note after you sync.',
-      actions: [{ label: SYNC_NOW, attrs: { 'data-setup-act': 'sync' } }] }));
+    out.push('<p class="prj-sub prj-quiet-line">' + esc(fmtCount(m.unsynced) + ' file' + (m.unsynced === 1 ? ' is' : 's are') + ' only on this computer (all domains)') + ' '
+      + button({ kind: 'quiet', size: 'sm', label: SYNC_NOW, attrs: { 'data-setup-act': 'sync' } }) + '</p>');
   }
-  if (m.travel) out.push(notice({ ...m.travel, tone: 'info' }));
   out.push(flow(m.repoHtml, 'repoHtml'));
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';
 }
@@ -407,7 +421,7 @@ export function harnessDrawerBody(m) {
   else if (Array.isArray(m.rail) && m.rail.length) out.push(stepsRail({ label: 'What is left', steps: m.rail }));
   for (const g of m.groups || []) {
     out.push(drawerGroup({ ...g, rows: (g.rows || []).map((r) => (r.diff
-      ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey) } : r)) }));
+      ? { ...r, extraHtml: (r.extraHtml || '') + diffFold(r.diffLabel || 'What changed', r.diff, !!m.pro, r.diffKey, r.diffOld === true) } : r)) }));
   }
   if (m.openIn) out.push('<div class="prj-drawer-links">' + linkButton({ label: 'Open this project in ' + m.openIn.label, attrs: { 'data-setup-act': 'open-in-agent', 'data-tool': m.openIn.tool } }) + '</div>');
   out.push(drawerSection({ label: 'On your other computers', body: (m.others && m.others.length
@@ -420,11 +434,18 @@ export function harnessDrawerBody(m) {
 
 /** A fold under a drawer line: "Your edits" / "What changed" with the
  *  colourless difference (P7-8; closed in Simple, open in Pro). */
-export function diffFold(label, diff, open, key) {
-  const body = wordDiff({ diff, label });
+export function diffFold(label, diff, open, key, old) {
+  const body = wordDiff({ diff, label, old: old === true });
   if (!body) return '';
-  return renderFoldRows(renderFoldRow({ key: key || 'prj-diff', label, open: !!open, bodyHtml: body }));
+  // Audit m1 (never-hide): a WARNING never sits inside a closed fold — an
+  // edit of the owner's that says not / never is said OUTSIDE it, quiet, in
+  // both modes.
+  const neg = old !== true && diff && Array.isArray(diff.added) && diff.added.some((x) => x && x.negation === true);
+  return (neg ? drawerNote(NEGATION_LINE) : '') + renderFoldRows(renderFoldRow({ key: key || 'prj-diff', label, open: !!open, bodyHtml: body }));
 }
+
+/** The quiet line a negation in the owner's edits gets, outside the fold (audit m1). */
+export const NEGATION_LINE = 'Your edits include “not” or “never” — check they still mean what you want.';
 
 /**
  * THE INSTRUCTIONS DRAWER'S BODY (P7-8 / P7-14, mockup e2): one group per
@@ -439,10 +460,10 @@ export function diffFold(label, diff, open, key) {
 export function instructionsDrawerBody(m) {
   const out = [];
   for (const f of m.files || []) {
-    const fold = f.diff ? diffFold(f.kind === 'ready' ? 'Your edits' : 'What changed', f.kind === 'ready' ? { ...f.diff, missing: [] } : f.diff, !!m.pro, 'prj-diff-' + f.name) : '';
+    const fold = f.diff ? diffFold(f.kind === 'ready' ? 'Your edits' : 'What changed', f.kind === 'ready' ? { ...f.diff, missing: [] } : f.diff, !!m.pro, 'prj-diff-' + f.name, f.kind !== 'ready') : '';
     out.push(drawerGroup({ label: 'Read by ' + (f.readers || []).join(', '), route: 'the project’s git', rows: [{
       kind: f.kind, title: f.name + ' · ' + (f.kind === 'ready' ? f.word : f.word === 'old' ? 'old instructions' : f.word),
-      sub: [f.kind === 'ready' && f.edited ? 'The Curator’s part is current; your own lines are kept' : f.kind === 'needs-you' && f.word === 'old' ? 'The Curator’s part is older · your own lines stay' : '', f.git].filter(Boolean).join(' · '),
+      sub: [f.kind === 'ready' && f.edited ? 'The Curator’s part is current; your own lines are kept' : f.kind === 'needs-you' && f.word === 'old' ? 'The Curator’s part is older — replacing it keeps your lines outside it' : '', f.git].filter(Boolean).join(' · '),
       extraHtml: fold,
     }] }));
   }

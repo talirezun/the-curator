@@ -217,6 +217,7 @@ import { captureWindowFacts, computePulse } from '../brain/tray-summary.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import path from 'path';
 import { getTrashDir } from '../brain/paths.js';
+import { forgetSetupReading } from '../brain/setup-readings.js';
 import {
   readUsageLinesUnion, summariseSessions, MAX_LINE_BYTES, MAX_LINE_BYTES_LABEL,
 } from '../brain/mcp-usage.js';
@@ -2084,6 +2085,8 @@ router.delete('/:domain/projects/:project', async (req, res) => {
 
     const out = await store.deleteProject(domain, project, { confirm });
     if (out && out.ok === false) return res.status(statusForStoreRefusal(out)).json(withErrorProse(out));
+    // Projects round 3 (audit m4): its last-known setup reading goes with it.
+    forgetSetupReading(domain, project).catch(() => {});
     // v3.73.0: the project was MOVED to the trash; say where, so the view can.
     res.json({ ok: true, domain, project, deleted: true, trashPath: out && out.trashPath ? out.trashPath : null });
   } catch (err) {

@@ -55,16 +55,16 @@ function checkKind(where, kind) {
 export function stepsCell(c, label) {
   const cell = c && typeof c === 'object' ? c : null;
   const dl = str(label) ? ' data-label="' + escapeHtml(label) + '"' : '';
-  if (!cell) return '<td class="kit-st-cell is-empty"' + dl + '><span class="kit-st-none">—</span></td>';
+  if (!cell) return '<td role="cell" class="kit-st-cell is-empty"' + dl + '><span class="kit-st-none">—</span></td>';
   checkKind('stepsTable', cell.kind);
   const unseen = cell.unseen === true && cell.kind === 'unknown';
   const text = str(cell.text);
   // A check that holds says "Done" (never "Ready": "Resumes" is the outcome's word).
   const word = cell.kind === 'ready' ? 'Done' : MARKER_WORDS[cell.kind][0];
   const mark = markerShape(cell.kind, 14, unseen ? 'unseen' : undefined);
-  return '<td class="kit-st-cell is-' + cell.kind + (cell.kind === 'needs-you' ? ' kit-viz-need-cell' : '') + '" data-state="' + cell.kind + '"' + dl + '>'
+  return '<td role="cell" class="kit-st-cell is-' + cell.kind + (cell.kind === 'needs-you' ? ' kit-viz-need-cell' : '') + '" data-state="' + cell.kind + '"' + dl + '>'
     + '<span class="kit-st-in"><span class="kit-st-mark">' + mark
-    + (text ? '<span class="kit-st-word">' + escapeHtml(text) + '</span>' : '<span class="visually-hidden">' + escapeHtml(unseen ? UNSEEN_WORD : word) + '</span>') + '</span>'
+    + (text ? '<span class="kit-st-word">' + escapeHtml(text) + '</span><span class="visually-hidden"> (' + escapeHtml(unseen ? UNSEEN_WORD : word) + ')</span>' : '<span class="visually-hidden">' + escapeHtml(unseen ? UNSEEN_WORD : word) + '</span>') + '</span>'
     + (str(cell.line) ? '<span class="kit-st-line">' + escapeHtml(cell.line) + '</span>' : '')
     + '</span></td>';
 }
@@ -79,9 +79,9 @@ export function stepsTable(o) {
   const rows = Array.isArray(opts.rows) ? opts.rows : [];
   const lead = (opts.lead && str(opts.lead.label)) || 'Agent harness';
   const end = (opts.end && str(opts.end.label)) || 'Next session';
-  const head = '<thead><tr><th scope="col" class="kit-st-h kit-st-lead">' + escapeHtml(lead) + '</th>'
-    + cols.map((c) => '<th scope="col" class="kit-st-h">' + escapeHtml(c.label) + (str(c.sub) ? '<small>' + escapeHtml(c.sub) + '</small>' : '') + '</th>').join('')
-    + '<th scope="col" class="kit-st-h kit-st-end">' + escapeHtml(end) + '</th><th class="kit-st-h kit-st-chev-h"><span class="visually-hidden">Open</span></th></tr></thead>';
+  const head = '<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="kit-st-h kit-st-lead">' + escapeHtml(lead) + '</th>'
+    + cols.map((c) => '<th scope="col" role="columnheader" class="kit-st-h">' + escapeHtml(c.label) + (str(c.sub) ? '<small>' + escapeHtml(c.sub) + '</small>' : '') + '</th>').join('')
+    + '<th scope="col" role="columnheader" class="kit-st-h kit-st-end">' + escapeHtml(end) + '</th><th role="columnheader" class="kit-st-h kit-st-chev-h"><span class="visually-hidden">Open</span></th></tr></thead>';
   const body = rows.map((r) => {
     if (!r || !str(r.name)) throw new Error('stepsTable: every row needs a name');
     if (!r.end || typeof r.end !== 'object') throw new Error('stepsTable: every row says its outcome');
@@ -92,14 +92,14 @@ export function stepsTable(o) {
       ? '<button type="button" class="kit-st-open" data-kit-row-open="' + escapeHtml(oid) + '"' + tid + '>' + escapeHtml(r.name) + '</button>'
       : '<span class="kit-st-name">' + escapeHtml(r.name) + '</span>';
     const cells = r.cells && typeof r.cells === 'object' ? r.cells : {};
-    return '<tr class="kit-st-row' + (r.end.kind === 'needs-you' ? ' is-need' : '') + '"' + (str(r.id) ? ' data-kit-row="' + escapeHtml(r.id) + '"' : '') + '>'
-      + '<th scope="row" class="kit-st-lead">' + nameHtml + (str(r.sub) ? '<span class="kit-st-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</th>'
+    return '<tr role="row" class="kit-st-row' + (r.end.kind === 'needs-you' ? ' is-need' : '') + '"' + (str(r.id) ? ' data-kit-row="' + escapeHtml(r.id) + '"' : '') + '>'
+      + '<th scope="row" role="rowheader" class="kit-st-lead">' + nameHtml + (str(r.sub) ? '<span class="kit-st-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</th>'
       + cols.map((c) => stepsCell(cells[c.id], c.label)).join('')
-      + '<td class="kit-st-end" data-label="' + escapeHtml(end) + '">' + marker(r.end.kind, r.end.word !== undefined ? { word: r.end.word } : undefined) + '</td>'
-      + '<td class="kit-st-chev-c">' + (oid ? CHEV : '') + '</td></tr>';
+      + '<td role="cell" class="kit-st-end" data-label="' + escapeHtml(end) + '">' + marker(r.end.kind, r.end.word !== undefined ? { word: r.end.word } : undefined) + '</td>'
+      + '<td role="cell" class="kit-st-chev-c">' + (oid ? CHEV : '') + '</td></tr>';
   }).join('');
-  return '<div class="kit-st-wrap"><table class="kit-st" id="' + id + '" data-part="steps-table"' + (str(opts.caption) ? ' aria-label="' + escapeHtml(opts.caption) + '"' : '') + '>'
-    + head + '<tbody>' + body + '</tbody></table></div>';
+  return '<div class="kit-st-wrap"><table role="table" class="kit-st" id="' + id + '" data-part="steps-table"' + (str(opts.caption) ? ' aria-label="' + escapeHtml(opts.caption) + '"' : '') + '>'
+    + head + '<tbody role="rowgroup">' + body + '</tbody></table></div>';
 }
 
 /**

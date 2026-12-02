@@ -36,7 +36,15 @@ function escapeHtml(s) {
 const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
 const whole = (n) => (Number.isInteger(n) && n >= 0 ? n : null);
 
-export const DIFF_WORDS = Object.freeze({ yours: 'yours', changed: 'changed', current: 'current' });
+export const DIFF_WORDS = Object.freeze({ yours: 'yours', changed: 'changed', current: 'current', file: 'in your file', oldCurator: 'old Curator words' });
+
+/**
+ * Audit M3: on a block that is NOT current, the file-side words are not
+ * necessarily the owner's — an old block carries The Curator's own retired
+ * words (get_working_state, scope "main"…). Those are labelled "old Curator\n * words" (they go with the update); the rest "in your file". "yours" is said
+ * only of a CURRENT block's additions.
+ */
+export const OLD_CURATOR_RE = /\b(get_working_state|get_project_context|save_working_state|list_projects|get_index|search_wiki|compile_to_wiki|scope\s*[:=]?\s*["'\u201c]|working state|handoff|The Curator)\b/i;
 export const DIFF_MAX_LINES = 8;
 /** The words a negation line carries (it may turn an instruction around). */
 export const NEGATION_NOTE = 'says not / never — check it still means what you want';
@@ -45,8 +53,9 @@ export const NEGATION_NOTE = 'says not / never — check it still means what you
 export function diffLines(diff, show) {
   const d = diff && typeof diff === 'object' ? diff : {};
   const want = show === 'yours' || show === 'current' ? show : 'both';
+  const old = !!(d && d.__old);
   const yours = want === 'current' ? [] : (Array.isArray(d.added) ? d.added : []).filter((x) => x && str(x.text))
-    .map((x) => ({ who: 'yours', text: x.text, after: str(x.after), negation: x.negation === true }))
+    .map((x) => ({ who: old ? (OLD_CURATOR_RE.test(x.text) ? 'oldCurator' : 'file') : 'yours', text: x.text, after: str(x.after), negation: x.negation === true }))
     .sort((a, b) => (b.negation ? 1 : 0) - (a.negation ? 1 : 0));
   const changed = want === 'yours' ? [] : (Array.isArray(d.changed) ? d.changed : []).filter((x) => x && (str(x.from) || str(x.to)))
     .map((x) => ({ who: 'changed', from: str(x.from), to: str(x.to) }));
@@ -68,7 +77,7 @@ export function diffTotals(diff, show) {
 
 export function wordDiff(o) {
   const opts = o || {};
-  const l = diffLines(opts.diff, opts.show);
+  const l = diffLines(opts.old ? { ...(opts.diff || {}), __old: true } : opts.diff, opts.show);
   const max = Number.isInteger(opts.max) && opts.max > 0 ? opts.max : DIFF_MAX_LINES;
   // Every kind keeps a place: negations always first; then each kind gets its
   // share of what is left, in the order yours · changed · current.

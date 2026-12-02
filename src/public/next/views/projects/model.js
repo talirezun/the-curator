@@ -421,8 +421,8 @@ export function statusSentence(o) {
   const word = opts.machineWord || 'computer';
   const parts = [];
   if (!newest) {
-    parts.push('No agent harness has saved here yet.');
-    parts.push(rows && rows.some((r) => r.connected) ? 'Ask one to save where you are.' : 'Connect one to start.');
+    // Round 3 (mockup j): the state, short; the rail says the steps.
+    parts.push('No save yet.');
     return parts.join(' ');
   }
   const secs = (opts.secondsOf || saveSeconds)(newest);
@@ -433,23 +433,19 @@ export function statusSentence(o) {
     machineWord: word,
     where: here === true ? '' : isStr(newest.machine) ? (typeof opts.machineName === 'function' ? opts.machineName(newest.machine) : newest.machine) : '',
   });
-  const tail = (n.age ? ', ' + n.age : '') + (n.where ? ', ' + n.where : '') + '.';
+  // Round 3: the note's own computer is said only when it is ANOTHER one.
+  const tail = (n.age ? ', ' + n.age : '') + (n.where && here !== true ? ', ' + n.where : '') + '.';
   if (!rows) {
     parts.push('The newest note is ' + n.who + '’s' + tail);
   } else {
     const ready = rows.filter((r) => r && r.kind === 'ready');
-    const need = rows.filter((r) => r && r.kind === 'needs-you');
     if (ready.length) {
       parts.push(namesList(ready.map((r) => r.label)) + ' resume' + (ready.length === 1 ? 's' : '') + ' from ' + n.who + '’s note' + tail);
-      if (need.length === 1) parts.push(need[0].label + ' won’t until one step from you.');
-      else if (need.length === 2) parts.push(namesList(need.map((r) => r.label)) + ' won’t until a step from you.');
-      else if (need.length > 2) parts.push(fmtCount(need.length) + ' agent harnesses won’t until a step from you.');
+      // Round 3 (mockups a, b): ONE line; who needs a step is said by the ◆ count,
+      // the picks and the rows, never a second sentence here.
     } else {
       parts.push('The newest note is ' + n.who + '’s' + tail);
-      const yet = 'No agent harness on this ' + word + ' is ready to resume from it yet';
-      if (need.length === 1) parts.push(yet + ': ' + need[0].label + ' needs one step from you.');
-      else if (need.length > 1) parts.push(yet + ': ' + fmtCount(need.length) + ' need a step from you.');
-      else parts.push(yet + '.');
+      parts.push('No agent harness on this ' + word + ' resumes from it yet.');
     }
   }
   if (opts.readonly) parts.push('This is a read-only Shared Brain mirror.');
@@ -670,7 +666,7 @@ export function documentsMeta(facts) {
   // A manifest that cannot be read is NOT "no documents" (the files are on
   // disk; nothing is read from them): said in the words the old tile used.
   if (f.manifestError && f.manifestNewer) return 'Written by a newer version of The Curator — update The Curator to read them.';
-  if (f.manifestError) return 'The documents manifest could not be read — the Starting kit says why.';
+  if (f.manifestError) return 'The documents manifest could not be read — What they read says why.';
   const n = Number.isInteger(f.count) ? f.count : 0;
   if (!n) return 'No documents yet — add the ones every agent harness should know.';
   const rf = Number.isInteger(f.readFirstCount) ? f.readFirstCount : 0;
@@ -943,7 +939,7 @@ export function projectTiles(f) {
       ? { label: 'Documents', value: docs.manifestNewer ? 'newer version' : 'manifest unreadable', sub: docs.manifestNewer ? 'update The Curator' : undefined }
       : { label: 'Documents', value: fmtCount(docs.count || 0), sub: fmtCount(docs.readFirst || 0) + ' always read' },
     { label: 'Knowledge', value: Number.isInteger(kn.pages) ? fmtPages(kn.pages) : '…', sub: nd === 1 ? '1 domain' : fmtCount(nd) + ' domains' },
-    { label: 'Starting kit', value: x.kit && Number.isFinite(x.kit.tokens) ? fmtTokens(x.kit.tokens) + ' tokens' : '…',
+    { label: 'What they read', value: x.kit && Number.isFinite(x.kit.tokens) ? fmtTokens(x.kit.tokens) + ' tokens' : '…',
       sub: x.kit && isStr(x.kit.share) ? x.kit.share : undefined },
   ];
 }
@@ -1755,8 +1751,8 @@ export const REASON_OF_KIND = Object.freeze({
   'bridge-file': 'Not connected',
   skills: 'Skills old', // by reason: missing → No skills (reasonWordOfItem)
   'block-missing': 'No instructions',
-  'block-wrong': 'No instructions',
-  'block-cap': 'No instructions',
+  'block-wrong': 'Wrong project',
+  'block-cap': 'Instructions cut off',
   'block-outdated': 'Instructions old',
   'wrong-scope': 'Saves to the wrong place',
   'repo-missing': 'Folder not set',
@@ -2019,7 +2015,7 @@ export function harnessDrawerModel(t, data, o = {}) {
     const a = (it.state === 'wait' || it.noFolder) ? { label: 'Set the folder…', attrs: { 'data-setup-act': 'choose-repo' } }
       : it.action || (Array.isArray(it.actions) && it.actions[0]) || null;
     const kind = lineKind(it);
-    return { kind, unseen: it.state === 'cant' && !it.noFolder, title, sub,
+    return { kind, unseen: it.state === 'cant' && !it.noFolder, title, sub: pro ? sub : plainSteps(sub),
       action: kind === 'ready' || !a ? undefined : { label: a.attrs && a.attrs['data-setup-act'] === 'copy-block' ? 'Copy the instructions' : a.label, attrs: a.attrs }, ...extra };
   };
   const target = t.mcpTarget && isStr(t.mcpTarget.display) ? t.mcpTarget.display : by.connect.where;
@@ -2029,7 +2025,7 @@ export function harnessDrawerModel(t, data, o = {}) {
     { label: 'Skills', route: 'this computer only', rows: [lineFor(by.skills, 'Its skills folder', [by.skills.where, by.skills.state === 'done' ? 'up to date' : by.skills.reason].filter(Boolean).join(' · '))] },
     { label: 'Instructions', route: 'the project’s git', rows: [lineFor(by.instructions, file + ' · ' + fileState,
       by.instructions.state === 'done' && rec && rec.edited ? 'The Curator’s part is current; your edits are kept' : by.instructions.reason,
-      rec && rec.diff ? { diff: rec.current ? { ...rec.diff, missing: [] } : rec.diff, diffLabel: rec.current ? 'Your edits' : 'What changed', diffKey: 'prj-diff-' + t.id } : {})] },
+      rec && rec.diff ? { diff: rec.current ? { ...rec.diff, missing: [] } : rec.diff, diffLabel: rec.current ? 'Your edits' : 'What changed', diffKey: 'prj-diff-' + t.id, diffOld: !rec.current } : {})] },
     { label: 'The proof', route: 'this computer', rows: [lineFor(by.save,
       by.save.state === 'done' ? by.save.reason.replace(/\.$/, '') : by.save.state === 'fix' ? 'Saved to the wrong place' : 'No save from this ' + word + ' yet',
       by.save.state === 'done' ? 'under its own name, “' + t.id + '”' : by.save.reason)] },
@@ -2099,7 +2095,9 @@ export function readBarModel(g, o = {}) {
       const p = READ_PARTS[l.key] || { label: l.label || 'Other', sub: '', tone: 'neutral' };
       return { label: p.label, sub: p.sub, value: pro ? l.tokens : wordsOfTokens(l.tokens), tone: p.tone };
     }),
-    totalWords: pro ? fmtTokens(total) + ' tokens' : '≈' + fmtCount(wordsOfTokens(total)) + ' words',
+    // Audit m9: the headline is the SUM of the parts as drawn, so it equals the
+    // bar's own "In all" (each part is rounded on its own).
+    totalWords: pro ? fmtTokens(total) + ' tokens' : '≈' + fmtCount(layers.reduce((a, l) => a + wordsOfTokens(l.tokens), 0)) + ' words',
     subWords: readT > 0 && pct !== null ? 'documents use ' + (pct === 0 ? '<1' : pct) + '% of their reading budget' : 'no document read first',
   };
 }
@@ -2117,8 +2115,8 @@ export const BLOCK_LEAD_WORDS = 'This repository\'s working state lives in The C
 export function updateInstructionsMessage(file, instructions) {
   const f = isStr(file) ? file : 'the instruction file';
   return 'Please update The Curator instructions in ' + f + ' in this project.\n\n'
-    + '1. In ' + f + ', find the old Curator part: the paragraphs that begin “' + BLOCK_LEAD_WORDS + '” and mention get_project_context and save_working_state. Replace only that part with the instructions below.\n'
-    + '2. Keep every other line of ' + f + ' exactly as it is — those lines are mine.\n'
+    + '1. In ' + f + ', find the old Curator part: the paragraphs that begin “' + BLOCK_LEAD_WORDS + '” and mention get_project_context and save_working_state. Replace ALL of that part with the instructions below, including any old tool names or an old scope such as scope "main" inside it.\n'
+    + '2. Keep every line OUTSIDE that part exactly as it is — those lines are mine.\n'
     + '3. Keep The Curator instructions at the very top of ' + f + '.\n'
     + '4. Save the change to the project: commit ' + f + ' with the message “Update The Curator instructions” and push it.\n\n'
     + 'The current instructions:\n\n' + String(instructions || '').trim() + '\n';
@@ -2153,6 +2151,37 @@ export function needTitle(kind, label, f) {
     case 'block-cap': return n + ' can’t read its instructions in full';
     case 'wrong-scope': return n + ' saves to the wrong place, so it starts blank';
     default: return null;
+  }
+}
+
+/** Simple's words for a developer step (gate #4): "commit and push" → "save the change to the project". */
+export function plainSteps(text) {
+  return String(text == null ? '' : text)
+    .replace(/,? then commit and push( it)?/gi, ', then save the change to the project')
+    .replace(/\bcommit and push( it)?\b/gi, 'save the change to the project')
+    .replace(/\bgit pull\b/g, 'get the latest from the project');
+}
+
+/**
+ * THE NEEDS-YOU ROW'S ONE SHORT LINE (audit M5, mockups b and h): where, and
+ * the one thing to do — never the server's paragraph, "commit and push" or
+ * "Missing from it" (those are in the drawer the row's › opens). An item the
+ * page does not know a short line for keeps its first sentence, in plain
+ * steps. `f` = the server's to-fix item (null for the page's own items).
+ */
+export function needShortLine(f, fallback) {
+  const k = String((f && f.kind) || '');
+  const file = f && isStr(f.file) ? f.file : 'the instruction file';
+  const age = f && isStr(f.at) ? String(fmtAge(f.at) || '') : '';
+  switch (k) {
+    case 'block-outdated': return 'in ' + file + ' · replace the old Curator part, keep your own lines';
+    case 'block-missing': return (f && f.absent ? file + ' is not in the folder yet' : 'in ' + file) + ' · add the instructions at the top';
+    case 'block-wrong': return 'in ' + file + ' · it names another project; use this one’s instructions';
+    case 'block-cap': return 'in ' + file + ' · move the instructions to the top';
+    case 'wrong-scope': return 'its save' + (age ? ' ' + age : '') + ' went under “' + String((f && f.scope) || '?') + '” · one message fixes it';
+    case 'skills': return (f && isStr(f.folderDisplay) ? 'in ' + f.folderDisplay + ' · ' : '') + (f && f.reason === 'missing' ? 'get the skills' : 'get the new skills');
+    case 'bridge': case 'bridge-file': return 'its settings on this computer · set it up';
+    default: return plainSteps(firstSentence(String(fallback || ''))[0] || '');
   }
 }
 

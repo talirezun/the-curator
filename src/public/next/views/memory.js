@@ -406,7 +406,7 @@ import {
   connectChecklist, documentsMeta, briefMeta, kitBudgetFigure, historyRows, filterHistory, connectionsSummary, connectionNotice,
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
   relayModel, harnessListRows, needsItems, noteSections,
-  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel,
+  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, plainSteps,
 } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -3889,14 +3889,18 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
  */
 function prjSidebarMark(p) {
   if (!p) return '';
-  if (!(p.scopeCount > 0)) return kitMarker('off', { word: 'Not yet', solo: true });
   const key = keyOf(p.domain, p.project);
   const open = state.setup && state.setup.domain === p.domain && state.setup.project === p.project ? state.setup : null;
   const data = (open && open.data) || setupKept.get(key) || null;
-  if (!data) return open && open.loading ? kitMarker('working', { word: 'Checking…', solo: true }) : '';
+  // ONE count source (audit m3): the open project's mark is the header's own
+  // count (prjNeeds — the very items Next session draws, before a first save
+  // too); another project's is its kept reading's needs-you items.
+  const isOpen = p.domain === state.activeDomain && p.project === state.activeProject && !!state.projectRead;
   let n = 0;
-  try { n = needsItems(data, { pro: false, machineWord: thisMachine() }).length; } catch { n = 0; }
+  try { n = isOpen ? prjNeeds(state.projectRead).length : (data ? needsItems(data, { pro: false, machineWord: thisMachine() }).length : 0); } catch { n = 0; }
   if (n > 0) return kitCount(n, { need: true });
+  if (!(p.scopeCount > 0)) return kitMarker('off', { word: 'Not yet', solo: true });
+  if (!data) return open && open.loading ? kitMarker('working', { word: 'Checking…', solo: true }) : '';
   const rows = harnessRows(data, { machineWord: thisMachine() });
   return rows.some((r) => r.kind === 'ready') ? kitMarker('ready', { word: 'Resumes', solo: true }) : '';
 }
@@ -4227,6 +4231,15 @@ function prjSavesPerDay(cap) {
   return out;
 }
 
+/** The note card's monogram (audit m8): the SAME as its pick — by the tool's id
+ *  when the setup check knows the harness, else from the label. */
+function prjMonoOf(newest, who, data) {
+  if (!who) return '';
+  const tools = (data && data.tools) || [];
+  const t = tools.find((x) => x && (x.id === (newest && newest.harness) || x.label === who));
+  return t ? monogram(t.id, t.label || who) : monogram(newest && newest.harness, who);
+}
+
 /** NEXT SESSION — the model for views/projects/page.js nowPanel (P7-1, P7-3, P7-6, P7-10). */
 function prjNowModel(read) {
   const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
@@ -4253,7 +4266,9 @@ function prjNowModel(read) {
     error: state.detailError && !nd ? state.detailError : null,
     deleteHtml,
   };
-  if (!m.hasSave) { m.rail = prjFirstRail(data); return m; }
+  // Audit M1 (never-hide): before the first save the needs-you items are
+  // drawn too — under the rail, whose pending step keeps the primary.
+  if (!m.hasSave) { m.rail = prjFirstRail(data); m.needs = prjNeeds(read); return m; }
   m.needs = prjNeeds(read);
   m.primary = primaryByState({ hasSave: true, needs: m.needs.length });
   const openIsNewest = !d || (newest && d.scope === newest.scope && (d.machine || null) === (newest.machine || null));
@@ -4266,7 +4281,7 @@ function prjNowModel(read) {
     const c = noteCardModel(split.body);
     m.note = {
       by: [who, computer, formatAge(eff.seconds)].filter(Boolean).join(' · '),
-      mono: who ? monogram(newest && newest.harness, who) : '',
+      mono: prjMonoOf(newest, who, data),
       title: (split && split.headline) || (newest && newest.headline) || (newest && newest.scope) || 'Handoff',
       line: c.line,
       counts: c.counts,
@@ -4283,7 +4298,7 @@ function prjNowModel(read) {
     // its one line and counts fill in when the note lands.
     m.note = {
       by: [who, computer, formatAge(eff.seconds)].filter(Boolean).join(' · '),
-      mono: who ? monogram(newest.harness, who) : '',
+      mono: prjMonoOf(newest, who, data),
       title: newest.headline || newest.scope,
       line: '',
       counts: [],
@@ -4294,7 +4309,9 @@ function prjNowModel(read) {
     m.noteWait = 'Reading the note…';
   }
   m.picksLabel = 'Picks it up on this ' + word;
-  m.picks = data ? harnessPicks(data, { machineWord: word, pro })
+  // Audit m6: a reading kept on DISK (a relaunch) never draws a fresh-looking
+  // "Resumes" before the check answers: its ready picks say Checking….
+  m.picks = data ? harnessPicks(data, { machineWord: word, pro }).map((pk) => (s && s.keptAt && s.loading && pk.kind === 'ready' ? { ...pk, kind: 'working', word: 'Checking…' } : pk))
     : (s && s.error ? [] : [{ id: 'checking', mono: '', name: 'This ' + word, kind: 'working', word: 'Checking…' }]);
   if (s && s.error && !data) m.notices.push({ tone: 'info', title: 'Could not check this ' + word + '.', line: String(s.error) });
   const cap = prjCapture();
@@ -4316,7 +4333,9 @@ function prjNowModel(read) {
   m.history = {
     line: saves7 === null
       ? (state.capture && state.capture.error && onThis(state.capture) ? 'The saves could not be read' : 'Reading the saves…')
-      : [lb + fmtCount(saves7) + ' save' + (saves7 === 1 ? '' : 's') + ' in ' + CAPTURE_WINDOW_DAYS + ' days',
+      // Audit M4: the count's OWN window (savesByTool is the 7-day pulse),
+      // said the same in the History row, Pro's relay and the drawer.
+      : [lb + fmtCount(saves7) + ' save' + (saves7 === 1 ? '' : 's') + ' in ' + (sbt && Number.isFinite(sbt.windowSeconds) ? Math.round(sbt.windowSeconds / 86400) : 7) + ' days',
         comps === null ? '' : fmtCount(comps) + ' computer' + (comps === 1 ? '' : 's'),
         usedBy === null ? '' : fmtCount(usedBy) + ' agent harness' + (usedBy === 1 ? '' : 'es')].filter(Boolean).join(' · '),
     bars: pro ? historyBars(prjSavesPerDay(cap)) : '',
@@ -4624,8 +4643,16 @@ function prjNeeds(read) {
     const fix = it.fix && it.fix.attrs && it.fix.attrs['data-setup-act'] === 'copy-block' ? { ...it.fix, label: COPY_INSTRUCTIONS } : it.fix;
     const opens = isBlock || it.id === 'folder' ? { id: 'instructions', label: 'Open this project’s instructions' }
       : t ? { id: 'harness:' + t.id, label: 'Open ' + (t.label || t.id) + '’s steps' } : null;
-    return { ...it, reason: title || it.reason, detail: title ? [it.reason, it.detail].filter(Boolean).join(' ') : it.detail, fix, opens };
-  });
+    // Audit M5 (mockups b, h): the row is ONE short line — where, and the
+    // one thing to do. The server's sentence, its steps and the missing
+    // words are in the drawer the row's › opens; a row with no drawer keeps
+    // its own first sentence, in plain steps.
+    const detail = opens ? needShortLine(f, it.detail || it.reason) : plainSteps(it.detail);
+    // Audit m10: an id keyed on WHAT the item is (kind + harness), never its
+    // index — a kept button can never silently become another fix.
+    const id = f ? 'fix:' + f.kind + ':' + (f.tool || 'project') : it.id;
+    return { ...it, id, reason: title || it.reason, detail, fix, opens };
+  }).map((it, i, all) => (all.findIndex((x) => x.id === it.id) === i ? it : { ...it, id: it.id + ':' + i }));
 }
 
 /** What they read's needs-you items (both are attention in v4.x, with a press). */
@@ -4676,6 +4703,17 @@ function prjPanelHtmlOf(tab, read) {
 }
 
 /** The whole project page (round 3: the tabbed page, P7-5). */
+/** How long a check over a reading we already have runs before "Checking…" shows (P7-12). */
+const PRJ_QUIET_CHECK_MS = 400;
+/** Is the header's "Checking…" shown? Only with nothing to draw yet, or when
+ *  a re-check has taken longer than PRJ_QUIET_CHECK_MS (audit M2 / G4). */
+function prjCheckingShown(s, now = Date.now()) {
+  if (!s) return true;
+  if (!s.loading) return false;
+  if (!s.data) return true;
+  return now - (Number.isFinite(s.since) ? s.since : now) > PRJ_QUIET_CHECK_MS;
+}
+
 function renderProjectsPage() {
   const read = state.projectRead;
   const tab = currentTab();
@@ -4698,9 +4736,10 @@ function renderProjectsPage() {
     tab,
     title: project,
     sentence: read ? prjSentence(read) : '',
-    checking: !!(s && s.loading) || !s,
+    checking: prjCheckingShown(s),
+    asOf: s && s.keptAt && s.data ? 'as of ' + (fmtAge(s.keptAt) || 'earlier') : '',
     machineWord: thisMachine(),
-    needs: read && Array.isArray(read.scopes) && read.scopes.length ? needs.length : 0,
+    needs: needs.length,
     menuHtml: renderListboxHtml(prjMoreCfg()),
     counts: { harnesses: rows ? rows.length : undefined },
     panelHtml: panel,
@@ -4885,7 +4924,9 @@ function showPrjDrawer(which, token) {
   }));
   // The note's Delete: the confirm card is the page's (under the latest
   // note); the drawer closes and the card opens there, focus on it.
-  root.querySelectorAll('[data-ws-delete]').forEach((b) => b.addEventListener('click', () => {
+  // Audit m11: the History drawer's rows are bound by bindWorkStreamRows
+  // below; only the NOTE drawer's footer press is bound here (one press, one ask).
+  if (which.kind === 'note') root.querySelectorAll('[data-ws-delete]').forEach((b) => b.addEventListener('click', () => {
     const scope = b.getAttribute('data-ws-delete');
     if (!scope) return;
     closeReader();
@@ -5020,6 +5061,7 @@ const prjLedger = (() => {
   let pass = 0;
   let on = false;
   let orig = null;
+  let origRemove = null;
   const install = () => {
     if (orig || typeof EventTarget === 'undefined' || !EventTarget.prototype) return;
     orig = EventTarget.prototype.addEventListener;
@@ -5035,9 +5077,24 @@ const prjLedger = (() => {
       if (r.pass !== pass) { r.pass = pass; r.used = 0; }
       const i = r.used++;
       if (i < r.slots.length) { r.slots[i].fn = fn; return undefined; }
-      const slot = { fn };
+      const slot = { fn, type, opts, tramp: null };
+      slot.tramp = function ledgerSlot(e) { return slot.fn.call(this, e); };
       r.slots.push(slot);
-      return orig.call(this, type, function ledgerSlot(e) { return slot.fn.call(this, e); }, opts);
+      return orig.call(this, type, slot.tramp, opts);
+    };
+    // Audit m12(b): an un-subscriber (wireRows / wireTabs / wireTable return
+    // one) calls removeEventListener with the ORIGINAL function; the ledger
+    // removes the trampoline that stands for it.
+    origRemove = EventTarget.prototype.removeEventListener;
+    EventTarget.prototype.removeEventListener = function ledgeredRemove(type, fn, opts) {
+      const m = this && this.nodeType === 1 ? recs.get(this) : null;
+      if (m) {
+        for (const rec of m.values()) {
+          const i = rec.slots.findIndex((sl) => sl.fn === fn && sl.type === type);
+          if (i !== -1) { const sl = rec.slots[i]; rec.slots.splice(i, 1); rec.used = Math.min(rec.used, rec.slots.length); return origRemove.call(this, type, sl.tramp, sl.opts); }
+        }
+      }
+      return origRemove.call(this, type, fn, opts);
     };
   };
   return {
@@ -10451,9 +10508,9 @@ function sessionMeterHtml(data, error) {
         + '</p>'
       : src.kind === 'planner'
         ? '<p class="mem-ss-preview-of">' + escapeHtml('Previewing ' + src.changes + ' change'
-          + (src.changes === 1 ? '' : 's') + ' from Starting kit — Apply or Discard them there.') + '</p>'
+          + (src.changes === 1 ? '' : 's') + ' from What they read — Apply or Discard them there.') + '</p>'
       : src.kind === 'plan'
-        ? '<p class="mem-ss-preview-of">Previewing the suggested reading plan — apply it on Starting kit.</p>' : '';
+        ? '<p class="mem-ss-preview-of">Previewing the suggested reading plan — apply it on What they read.</p>' : '';
     // The one-line hint the harness picker carries, said where the gap is
     // drawn, and only while the estimate is Not set.
     // v3.79.0 (contract §D): one note, always — what the figure is for.
@@ -10515,7 +10572,7 @@ function sessionNoticesHtml(data, facts, readonly) {
     const why = sum.reason === 'nothing-read-first'
       ? 'Nothing is set to Always read, so every budget sends the same — a budget only caps the documents '
         + 'set to Always read. Set the two or three an agent should never start without to Always read, in '
-        + 'Starting kit › Documents.'
+        + 'What they read › Documents.'
       : 'Every document set to Always read already fits the smallest budget, so a larger one sends '
         + 'nothing more.';
     out += '<div class="tx-note mem-ss-note mem-ss-same" id="mem-ss-same">' + icon('alertCircle', 13)
@@ -10597,7 +10654,7 @@ function sessionReceivesMonitor(data, facts, compact = false) {
       sub: ssSize(brief.bytes) + ' · of the ' + tok(brief.capBytes / 4) + ' brief budget',
       depth: { amount: brief.bytes, budget: brief.capBytes,
         label: ssSize(brief.bytes) + ' of the ' + ssSize(brief.capBytes) + ' brief budget' } }
-    : { key: 'standing brief', value: 'none yet', sub: 'write it on the Starting kit tab' });
+    : { key: 'standing brief', value: 'none yet', sub: 'write it on the What they read tab' });
   const handoff = tier(t.handoff);
   lines.push(handoff.present === true
     ? { key: 'latest handoff', value: tok(handoff.bytes / 4),
@@ -10901,7 +10958,14 @@ async function loadSetup(domain, project, token, pressed = false) {
   const seq = ++setupSeq;
   setupInFlight = key;
   const prev = setupFor();
-  state.setup = { domain, project, data: prev ? prev.data : null, error: null, loading: true };
+  // Audit M2 / G4 (principle 10, cached first): a check over a reading we
+  // already have shows NO "Checking…" unless it takes longer than ~400 ms;
+  // the marker's place is reserved, so it never shifts the line.
+  state.setup = { domain, project, data: prev ? prev.data : null, error: null, loading: true, since: Date.now(), keptAt: prev && prev.keptAt ? prev.keptAt : undefined };
+  setTimeout(() => {
+    const s0 = state.setup;
+    if (seq === setupSeq && s0 && s0.loading && s0.domain === domain && s0.project === project && isCurrentMount(token)) patchSetup(token, false);
+  }, PRJ_QUIET_CHECK_MS + 20);
   if (prev) patchSetup(token, pressed);
   // P7-12 / S3: no reading in this session yet — draw the LAST-KNOWN one
   // kept on this computer at once (marked "checking…"), while the check runs.
@@ -13206,7 +13270,7 @@ function openBriefReader(token) {
     typeLabel: 'brief',
     bodyHtml: b ? (b.truncated ? renderDescription('This brief is longer than an agent is handed at the start; the end shown here is where agents stop reading.') : '')
       + '<div class="mem-reader-doc">' + renderMarkdown(body) + '</div>'
-      : renderDescription('No brief yet. Press Edit on the Starting kit tab to write the standing instructions every agent harness reads first.'),
+      : renderDescription('No brief yet. Press Edit on the What they read tab to write the standing instructions every agent harness reads first.'),
     backlinks: [],
     hideBacklinks: true,
     returnFocusTo: 'prj-kit-brief',
@@ -13290,18 +13354,20 @@ function wireProjects(token) {
   };
   page.addEventListener('pointerover', prefetch);
   page.addEventListener('focusin', prefetch);
-  wireRows(page, (id) => {
+  wireRows(page, (id, el) => {
     const s = String(id || '');
+    // Audit m2: focus goes back to the PRESSED control (its own id), else the
+    // control that has focus.
+    const pressed = (el && el.id) || (document.activeElement && document.activeElement.id) || null;
     if (s.startsWith('harness:') || s.startsWith('tool:')) {
       const tool = s.startsWith('harness:') ? s.slice(8) : s.slice(5);
-      const back = document.activeElement && document.activeElement.id ? document.activeElement.id : null;
-      showPrjDrawer({ kind: 'harness', key: tool, back }, token);
+      showPrjDrawer({ kind: 'harness', key: tool, back: pressed }, token);
       return;
     }
-    if (s === 'instructions') { showPrjDrawer({ kind: 'instructions', back: document.activeElement && document.activeElement.id || null }, token); return; }
-    if (s === 'kit:budget') { showPrjDrawer({ kind: 'budget' }, token); return; }
-    if (s === 'history') { showPrjDrawer({ kind: 'history' }, token); return; }
-    if (s === 'note:latest') { showPrjDrawer({ kind: 'note', back: document.activeElement && document.activeElement.id || null }, token); return; }
+    if (s === 'instructions') { showPrjDrawer({ kind: 'instructions', back: pressed }, token); return; }
+    if (s === 'kit:budget') { showPrjDrawer({ kind: 'budget', back: pressed }, token); return; }
+    if (s === 'history') { showPrjDrawer({ kind: 'history', back: pressed }, token); return; }
+    if (s === 'note:latest') { showPrjDrawer({ kind: 'note', back: pressed }, token); return; }
     if (s.startsWith('note:')) {
       const p = prjPairOf(s);
       openWorkStream(p.scope, p.machine, token).catch((err) => reportAsyncMountFailure(token, err));

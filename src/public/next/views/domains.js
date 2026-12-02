@@ -5826,7 +5826,7 @@ async function openMemoryPageFromBrowse(row) {
         // route does not send (the other half of the same v3.61.0 defect).
         readonlyNote: (data.source && data.source.kind === 'repo')
           ? 'Mirrored from the folder — edit it there, then refresh.'
-          : 'Edit this in Projects, under Starting kit › Documents.',
+          : 'Edit this in Projects, under What they read › Documents.',
         bodyHtml: (notes.length ? notes.map((n) => renderDescription(n)).join('') : '')
           + renderMarkdown(body),
         backlinks: [],
@@ -6233,7 +6233,7 @@ async function runProjectAction() {
     if (fndErr) {
       detailParts.push('The project was created, but its Documents were not set up: ' +
         (fndErr.message || fndErr.reason || 'the server refused it') +
-        '. Choose again from Projects › Starting kit › Documents.');
+        '. Choose again from Projects › What they read › Documents.');
     }
     if (failed.length) {
       detailParts.push(failed.length + ' file' + (failed.length === 1 ? '' : 's') +

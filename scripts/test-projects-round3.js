@@ -240,7 +240,7 @@ section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; 
     ok(!/<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b|<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-/.test(sH) && /<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-|<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b/.test(pH), '…folded in Simple, open in Pro');
   }
   const msg = M.updateInstructionsMessage('AGENTS.md', 'INSTRUCTIONS-TEXT');
-  ok(/AGENTS\.md/.test(msg) && /Replace only that part/.test(msg) && /Keep every other line/.test(msg) && /commit/.test(msg) && /push/.test(msg) && /INSTRUCTIONS-TEXT\n$/.test(msg), 'the message asks to replace the old Curator part, keep the owner’s lines, then commit and push; it carries the instructions');
+  ok(/AGENTS\.md/.test(msg) && /Replace ALL of that part/.test(msg) && /scope "main"/.test(msg) && /Keep every line OUTSIDE that part/.test(msg) && /commit/.test(msg) && /push/.test(msg) && /INSTRUCTIONS-TEXT\n$/.test(msg), 'the message asks to replace the old Curator part, keep the owner’s lines, then commit and push; it carries the instructions');
   const lead = readFileSync(path.join(ROOT, 'src/brain/setup-check.js'), 'utf8').match(/const BLOCK_LEAD = "([^"]+)"/);
   ok(lead && lead[1] === M.BLOCK_LEAD_WORDS, 'the message names the block by the SAME lead sentence the check finds it by');
 }
