@@ -141,7 +141,7 @@ const FOLDS = ['orphans', 'missingBacklinks', 'brokenLinksOpen', 'folderPrefixLi
 // REQUIRED: PLAN §3 "Required" column. All metrics are "lower is better".
 const REQUIRED = {
   changeMs: 100, aboveMovePx: 1, scrollDeltaPx: 1, outcomeOffscreen: 0, outcomeDistancePx: 200,
-  focusBody: 0, identityLost: 0, pointerSwap: 0, cardHeightDeltaPx: 1, liveMissing: 0, overflowPx: 1,
+  focusBody: 0, identityLost: 0, pointerSwap: 0, dangerUnderPointer: 0, cardHeightDeltaPx: 1, liveMissing: 0, overflowPx: 1,
   pressWidthDeltaPx: 1, busyMissing: 0, belowSnapPx: 0,
 };
 const UNIT = { changeMs: 'ms', aboveMovePx: 'px', scrollDeltaPx: 'px', outcomeDistancePx: 'px', cardHeightDeltaPx: 'px', overflowPx: 'px', pressWidthDeltaPx: 'px', belowSnapPx: 'px' };
@@ -459,7 +459,13 @@ const SAMPLER = String.raw`(() => {
         f.live = [...document.querySelectorAll(cfg.live)].map((e) => e.textContent.trim()).join('|');
         if (s.tDown !== null && t - s.tDown < 400 && cfg.pointer) {
           const u = document.elementFromPoint(cfg.pointer.x, cfg.pointer.y); const b = u && u.closest('button');
-          f.ptr = b ? { label: label(b), disabled: !!b.disabled, sig: sigOf(b), same: p === b } : null;
+          // Fix round A (audit §8): what the frame SHOWS decides the drawer
+          // exemption — is the reader still open, and is the control under the
+          // pointer a deleting one (danger / destructive) or inside a question?
+          f.ptr = b ? { label: label(b), disabled: !!b.disabled || b.getAttribute('aria-disabled') === 'true', sig: sigOf(b), same: p === b,
+            danger: /\bbtn-danger\b/.test(b.className) || b.getAttribute('data-kit-btn') === 'destructive' || b.getAttribute('data-kit-btn') === 'danger',
+            confirm: !!b.closest('.dm-confirm-card, [data-confirm], .kit-confirm, .sbp-confirm') } : null;
+          f.rd = !!document.querySelector('#reader-root .reader-panel');
         }
         s.frames.push(f);
         requestAnimationFrame(tick);
@@ -539,10 +545,18 @@ function analyse(raw, ctx) {
   m.focusBody = raw.focusEnd === 'BODY' ? 1 : 0;
   m.identityLost = raw.lost.length + (raw.rootLost ? 1 : 0);
   m.paints = raw.muts;
-  const swap = fr.some((f) => f.ptr && !f.ptr.same && !f.ptr.disabled && f.ptr.sig !== raw.pressSig && f.ptr.label !== raw.pressLabel);
+  const swaps = fr.filter((f) => f.ptr && !f.ptr.same && !f.ptr.disabled && f.ptr.sig !== raw.pressSig && f.ptr.label !== raw.pressLabel);
   // A drawer press: the drawer closes on the press (B-8, the owner's design), so what is
   // under the pointer next is the page; that is not a control taking the press's place.
-  m.pointerSwap = swap && !ctx.lands ? 1 : 0;
+  // Fix round A (audit §8): the exemption is keyed on what the FRAME shows — the reader
+  // is gone — never on the test's flag alone, and it never covers a control that
+  // DELETES (a danger / destructive button) or one inside a question card: that is
+  // the hazard this metric exists for, measured here, not assumed away.
+  const exempt = (f) => ctx.lands && f.rd === false && !f.ptr.danger && !f.ptr.confirm;
+  m.pointerSwap = swaps.some((f) => !exempt(f)) ? 1 : 0;
+  ctx.swapWhat = swaps.filter((f) => !exempt(f)).map((f) => f.ptr.label + (f.ptr.danger ? ' [danger]' : '') + (f.ptr.confirm ? ' [in a question]' : '') + (f.rd ? ' [drawer open]' : '')).slice(0, 3).join(' | ');
+  // Measured, reported even when exempt: a deleting control under the pointer after a drawer closed.
+  m.dangerUnderPointer = swaps.some((f) => f.ptr.danger || f.ptr.confirm) ? 1 : 0;
   const liveNow = fr.map((f) => f.live).filter((x) => x && x !== '');
   const live0 = raw.live0.join('|');
   m.liveMissing = liveNow.some((x) => x !== live0) ? 0 : 1;
