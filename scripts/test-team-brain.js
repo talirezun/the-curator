@@ -486,7 +486,7 @@ section('§5b v4.11.1 t3 — the first send: no stepper; "N to send" twice; Comb
     ok(/data-state="off"/.test(combineRow) && !/data-state="ready"/.test(combineRow) && !/synthesize-open/.test(combineRow), mode + ': …as ○ (never ✓) with no Combine button', combineRow.slice(0, 300));
     const pullRow = (h.match(/data-tb-rowkey="pull"[\s\S]*?<\/div>/) || [''])[0];
     ok(/Nothing to get yet/.test(words(pullRow)) && /data-state="off"/.test(pullRow) && !/data-sb-action="pull"/.test(pullRow), mode + ': an empty shared wiki reads "○ Nothing to get yet", no button', words(pullRow));
-    ok(/Field Notes · shared wiki/.test(h) && /empty so far/.test(h) && /get updates/.test(h), mode + ': the flow: "‹name› · shared wiki", "empty so far", the edge "get updates"');
+    ok(/>Field Notes</.test(h) && /shared wiki · empty so far/.test(h) && />get updates</.test(h), mode + ': the flow: the name, "shared wiki · empty so far", the edge "get updates"');
   }
   eq(primaryCount(T3.simple), 1, 't3: ONE primary (Send 6)');
   ok(typeof TM.firstSteps === 'undefined', 'firstSteps is retired (nothing draws a first-send stepper)');
@@ -605,6 +605,61 @@ section('§5d reaudit minor 5 — a reading repaints at 10 min (shared/age-ticke
     ok(ticks >= 1, 'age-ticker: the running clock calls onTick each pass (' + ticks + ' in ' + (AT.AGE_TICK_MS + 250) + ' ms)');
   }
   ok(/subscribeAgeTicker\(\{ onTick: \(now\) => teamAgeTick\(now\) \}\)/.test(SRC), 'CROSS-CHECK: Team\u2019s brain subscribes teamAgeTick to the one clock');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5e owner bug (live v4.11.0) — a long Shared Brain name stays INSIDE its flow node; edge labels never overlap a node; "get updates"');
+{
+  const { flowDiagram } = await import('../src/public/next/shared/viz.js');
+  const NAME_PX = 7.4, CAP_PX = 6.4;
+  const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([a-z-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+  function geometry(html) {
+    const svg = html.slice(html.indexOf('<svg'), html.indexOf('</svg>'));
+    const nodes = [...svg.matchAll(/<g class="kit-flow-node[^"]*"[^>]*>([\s\S]*?)<\/g><\/g>|<g class="kit-flow-node[^"]*"[^>]*>([\s\S]*?<\/text>)(?=<g class="kit-flow-node|<g class="kit-flow-pill|$)/g)];
+    const boxes = [...svg.matchAll(/<rect class="kit-flow-box"([^>]*)\/>/g)].map((m) => { const a = attrs(m[1]); return { x: +a.x, y: +a.y, w: +a.width, h: +a.height }; });
+    const texts = [...svg.matchAll(/<text class="(kit-viz-t-name|kit-viz-t-cap)"([^>]*)>([^<]*)<\/text>/g)].map((m) => { const a = attrs(m[2]); return { cls: m[1], x: +a.x, y: +a.y, s: m[3].replace(/&amp;/g, '&').replace(/&#39;/g, "'") }; });
+    const pills = [...svg.matchAll(/<g class="kit-flow-pill[^"]*"[^>]*><rect([^>]*)\/>/g)].map((m) => { const a = attrs(m[1]); return { x: +a.x, y: +a.y, w: +a.width, h: +a.height }; });
+    return { nodes, boxes, texts, pills };
+  }
+  function faults(html) {
+    const g = geometry(html);
+    const out = [];
+    for (const t of g.texts) {
+      const pill = g.pills.find((p) => t.x >= p.x && t.x <= p.x + p.w && t.y >= p.y && t.y <= p.y + p.h + 2);
+      if (pill) { if (t.x + t.s.length * CAP_PX > pill.x + pill.w + 1) out.push('pill text "' + t.s + '" runs past its pill'); continue; }
+      const box = g.boxes.find((b) => t.x >= b.x && t.x <= b.x + b.w && t.y >= b.y && t.y <= b.y + b.h);
+      if (!box) { out.push('text "' + t.s + '" sits in no node and no pill'); continue; }
+      const right = t.x + t.s.length * (t.cls === 'kit-viz-t-name' ? NAME_PX : CAP_PX);
+      if (right > box.x + box.w - 6) out.push('"' + t.s + '" runs past its node (' + Math.round(right) + ' > ' + (box.x + box.w - 6) + ')');
+      if (t.y > box.y + box.h - 6) out.push('"' + t.s + '" runs below its node');
+    }
+    for (const p of g.pills) for (const b of g.boxes) {
+      const xs = p.x < b.x + b.w && p.x + p.w > b.x;
+      const ys = p.y < b.y + b.h && p.y + p.h > b.y;
+      if (xs && ys) out.push('a pill (x ' + Math.round(p.x) + '…' + Math.round(p.x + p.w) + ') overlaps a node (x ' + b.x + '…' + (b.x + b.w) + ')');
+    }
+    return out;
+  }
+  const LONG = { ...LAB, label: 'Emerald Shield Shared Brain' };
+  for (const [label, conn, extra] of [
+    ['the owner’s long name', LONG, {}],
+    ['a longer name still', { ...LAB, label: 'The Northern Hemisphere Amateur Astronomy Collective Shared Brain' }, {}],
+    ['one unbroken word', { ...LAB, label: 'Supercalifragilisticexpialidociouswiki' }, {}],
+    ['a long count on a loud edge', LONG, { loud: true }],
+  ]) {
+    const fm = TM.flowModel(conn, { otherNames: ['River', 'Sam'], pages: 1234 });
+    if (extra.loud) fm.edges = fm.edges.map((e) => (e.from === 'you' ? { ...e, quiet: false, waiting: 123456 } : e));
+    const html = flowDiagram({ ...fm, showText: false });
+    const f = faults(html);
+    ok(f.length === 0, label + ': every line inside its node, every label clear of every node', f.join('; '));
+    ok(html.includes('<title>' + conn.label.replace(/&/g, '&amp;') + ' — shared wiki'), label + ': the FULL name is the node’s <title> (hover)');
+    ok(words(html).includes(conn.label + ' (Team’s brain)') || words(html).includes(conn.label + ' ('), label + ': …and in the text alternative', words(html).slice(0, 200));
+  }
+  // CONTROL: the check sees a line that overflows (the pre-fix geometry).
+  const bad = '<svg><rect class="kit-flow-box" x="8" y="8" width="176" height="60" rx="12"/><text class="kit-viz-t-name" x="50" y="34">Emerald Shield Shared Brain</text></svg>';
+  ok(faults(bad).length === 1, 'CONTROL: the geometry check catches the owner’s overflow', faults(bad).join('; '));
+  const W = both('long-name page', { connections: [LONG], open: 'c-lab', people: PEOPLE_LAB });
+  ok(faults(W.simple).length === 0 && />get updates</.test(W.simple) && !/>pull</.test(W.simple), 'the REAL page: the long name fits; the pull edge says "get updates", never "pull"', faults(W.simple).join('; '));
 }
 
 // ═════════════════════════════════════════════════════════════════════════

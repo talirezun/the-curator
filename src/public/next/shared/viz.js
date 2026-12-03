@@ -748,27 +748,47 @@ export function flowDiagram(o) {
   const nodes = Array.isArray(opts.nodes) ? opts.nodes : [];
   const edges = Array.isArray(opts.edges) ? opts.edges : [];
   if (!nodes.length) throw new Error('flowDiagram: at least one node');
-  const NW = 176, GX = 96, PAD = 8;
-  // A node's second line wraps to a third rather than running out of its box
-  // and under an edge's label (fix round A, picture t3: "shared wiki · not on
-  // this computer yet"). The caption face is ~6.4 px a character; the line
-  // starts 12 px in and keeps 12 px clear of the right edge.
+  const NW = 176, PAD = 8;
+  // TEXT INSIDE ITS NODE (owner bug, live v4.11.0: "Emerald Shield Shared
+  // Brain" ran past its node's border and under the edge's label). Every line
+  // is measured against the node: the caption face is ~6.4 px a character and
+  // starts 12 px in; the name face (semibold, a size up) ~7.4 px and starts
+  // 42 px in (after the icon). Both keep 12 px clear of the right edge. A
+  // name wraps to a second line (at " · " or a space) and the second line is
+  // cut with "…"; the FULL name is the node's <title> (hover) and is in the
+  // text alternative, so nothing is lost.
   const SUB_CHARS = Math.floor((NW - 24) / 6.4);
-  const subLines = (t) => {
+  const TITLE_CHARS = Math.floor((NW - 54) / 7.4);
+  const wrap = (t, max) => {
     const text = str(t);
-    if (!text || text.length <= SUB_CHARS) return text ? [text] : [];
+    if (!text || text.length <= max) return text ? [text] : [];
     const cut = (s) => {
       // At the " · " between two facts when the rest then fits, else at a space.
-      const dot = s.lastIndexOf(' · ', SUB_CHARS);
-      if (dot > 0 && s.length - dot - 3 <= SUB_CHARS) return [s.slice(0, dot), s.slice(dot + 3)];
-      const at = s.lastIndexOf(' ', SUB_CHARS);
-      return at > 0 ? [s.slice(0, at), s.slice(at + 1)] : [s.slice(0, SUB_CHARS), s.slice(SUB_CHARS)];
+      const dot = s.lastIndexOf(' · ', max);
+      if (dot > 0 && s.length - dot - 3 <= max) return [s.slice(0, dot), s.slice(dot + 3)];
+      const at = s.lastIndexOf(' ', max);
+      return at > 0 ? [s.slice(0, at), s.slice(at + 1)] : [s.slice(0, max), s.slice(max)];
     };
-    const [a, b] = cut(text);
-    return [a, b.length > SUB_CHARS ? b.slice(0, SUB_CHARS - 1) + '…' : b];
+    const [x, y] = cut(text);
+    return [x.length > max ? x.slice(0, max - 1) + '…' : x, y.length > max ? y.slice(0, max - 1) + '…' : y];
   };
-  const twoLine = nodes.some((n) => n && subLines(n.sub).length > 1);
-  const NH = twoLine ? 74 : 60, RH = twoLine ? 98 : 84;
+  const subLines = (t) => wrap(t, SUB_CHARS);
+  const titleLines = (t) => wrap(t, TITLE_CHARS);
+  // ONE height for every node: the tallest node's lines.
+  const extra = Math.max(0, ...nodes.map((n) => (n ? Math.max(0, titleLines(n.title).length - 1) * 16 + Math.max(0, subLines(n.sub).length - 1) * 15 : 0)));
+  const NH = 60 + extra, RH = NH + 24;
+  // EDGE LABELS NEVER OVERLAP A NODE: the gap between columns is at least the
+  // widest label plus 12 px on each side (a long count, "get updates").
+  const pillWords = (e) => {
+    if (!e) return '';
+    const what = str(e.what) || 'waiting';
+    if (e.waiting > 0) return e.quiet === true ? what : fmtCount(e.waiting) + ' ' + what;
+    if (e.waiting === null) return 'not known';
+    if (e.waiting === 0) return 'nothing ' + what;
+    return str(e.label);
+  };
+  const pillWidth = (e) => { const w = pillWords(e); return w ? w.length * 6.6 + (e.waiting > 0 ? 30 : 18) : 0; };
+  const GX = Math.max(96, Math.ceil(Math.max(0, ...edges.map(pillWidth)) + 24));
   const N = new Map();
   for (const n of nodes) {
     if (!n || !str(n.id) || !str(n.title)) throw new Error('flowDiagram: every node needs an id and a title');
@@ -796,12 +816,9 @@ export function flowDiagram(o) {
     const dash = unknown ? ' stroke-dasharray="4 4"' : '';
     paths += '<path class="' + cls + '" d="M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + (x2 - 4) + ' ' + y2 + '" fill="none" stroke-width="' + (need ? 2 : 1.6) + '"' + dash + '/>' +
       '<path class="' + cls + '" d="M' + (x2 - 9) + ' ' + (y2 - 4.5) + ' l5 4.5 -5 4.5" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
-    const words = need ? (e.quiet === true ? what : fmtCount(e.waiting) + ' ' + what)
-      : unknown ? 'not known'
-      : none ? 'nothing ' + what
-      : str(e.label);
+    const words = pillWords(e);
     if (words) {
-      const pw = words.length * 6.6 + (need ? 30 : 18), px = mx - pw / 2, py = (y1 + y2) / 2 - 11;
+      const pw = pillWidth(e), px = mx - pw / 2, py = (y1 + y2) / 2 - 11;
       pills += '<g class="kit-flow-pill' + (need ? ' kit-viz-need' : unknown ? ' is-unknown' : '') + '"' + (unknown ? ' data-waiting="unknown"' : none ? ' data-waiting="0"' : '') + '>' +
         '<rect x="' + num(px) + '" y="' + num(py) + '" width="' + num(pw) + '" height="22" rx="11"' + (unknown ? ' stroke-dasharray="3 3"' : '') + '/>' +
         (need ? '<rect class="kit-viz-need-fill" x="' + num(px + 11) + '" y="' + num(py + 8) + '" width="6" height="6" transform="rotate(45 ' + num(px + 14) + ' ' + num(py + 11) + ')"/>' : '') +
@@ -817,14 +834,20 @@ export function flowDiagram(o) {
   let boxes = '';
   for (const n of N.values()) {
     const b = n.brain !== undefined ? brainOf(n.brain) : null;
+    const tl = titleLines(n.title);
+    const sl = subLines(n.sub);
+    const subTop = n.y + 48 + (tl.length - 1) * 16;
     boxes += '<g class="kit-flow-node' + (b ? ' is-brain' : '') + '"' + (b ? ' data-brain="' + b.id + '"' : '') + '>' +
+      // The full name on hover (the picture is aria-hidden; the text
+      // alternative below says it for a screen reader).
+      '<title>' + escapeHtml(n.title + (str(n.sub) ? ' — ' + n.sub : '')) + '</title>' +
       (b ? '<rect class="kit-flow-halo" x="' + (n.x - 4) + '" y="' + (n.y - 4) + '" width="' + (NW + 8) + '" height="' + (NH + 8) + '" rx="15"/>' : '') +
       '<rect class="kit-flow-box" x="' + n.x + '" y="' + n.y + '" width="' + NW + '" height="' + NH + '" rx="12"/>' +
       (b ? '<rect class="kit-flow-tile" x="' + (n.x + 12) + '" y="' + (n.y + 10) + '" width="22" height="22" rx="6"/>' : '') +
       '<g class="' + (b ? 'kit-flow-glyph' : 'kit-flow-ic') + '" transform="translate(' + (n.x + (b ? 15.5 : 13)) + ' ' + (n.y + (b ? 13.5 : 12)) + ') scale(' + (b ? 0.625 : 0.75) + ')" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
         iconBody(b ? b.glyph : (n.icon || 'domain')) + '</g>' +
-      '<text class="kit-viz-t-name" x="' + (n.x + 42) + '" y="' + (n.y + 26) + '">' + escapeHtml(n.title) + '</text>' +
-      subLines(n.sub).map((line, i) => '<text class="kit-viz-t-cap" x="' + (n.x + 12) + '" y="' + (n.y + 48 + i * 15) + '">' + escapeHtml(line) + '</text>').join('') +
+      tl.map((line, i) => '<text class="kit-viz-t-name" x="' + (n.x + 42) + '" y="' + (n.y + 26 + i * 16) + '">' + escapeHtml(line) + '</text>').join('') +
+      sl.map((line, i) => '<text class="kit-viz-t-cap" x="' + (n.x + 12) + '" y="' + (subTop + i * 15) + '">' + escapeHtml(line) + '</text>').join('') +
     '</g>';
     nodeFacts.push(n.title + (b ? ' (' + b.name + ')' : '') + (str(n.sub) ? ': ' + n.sub : '') + '.');
   }

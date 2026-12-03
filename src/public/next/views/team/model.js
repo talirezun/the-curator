@@ -361,10 +361,11 @@ export function flowModel(conn, o = {}) {
     { id: 'you', col: 0, row: 0, title: 'You', sub: role === 'read-only' ? 'you read it' : (SBM.listWords(SBM.localsOf(conn).map(nameOf)) || 'your domains'), icon: 'person' },
     { id: 'others', col: 0, row: 1, title: others === null ? 'Others' : (others.length ? fmtCount(others.length) + (others.length === 1 ? ' other' : ' others') : 'No one else yet'),
       sub: others === null ? 'not read yet' : (others.length ? others.slice(0, 4).join(', ') : (role === 'admin' ? 'Invite them' : '')), icon: 'person' },
-    // The wiki node: "‹name› · shared wiki" (picture t3/t6); a long name wraps
-    // inside the node (shared/viz.js flowDiagram), never past its border.
-    { id: 'wiki', col: 1, row: 0.5, title: name + ' · shared wiki',
-      sub: o.empty === true ? 'empty so far' : (num(o.pages) !== null ? fmtPages(o.pages) : 'not on this computer yet'), brain: 'team' },
+    // The wiki node: its NAME, then "shared wiki · ‹pages›". A long name wraps
+    // inside the node (shared/viz.js flowDiagram), never past its border, and
+    // keeps the name's own two lines for itself (owner bug, v4.11.0).
+    { id: 'wiki', col: 1, row: 0.5, title: name,
+      sub: 'shared wiki · ' + (o.empty === true ? 'empty so far' : (num(o.pages) !== null ? fmtPages(o.pages) : 'not on this computer yet')), brain: 'team' },
     { id: 'copy', col: 2, row: 0.5, title: 'Your copy', sub: 'read-only · on this computer', icon: 'pull' },
   ];
   const edges = [];
