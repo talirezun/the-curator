@@ -2,7 +2,7 @@
    footer a drawer payload draws inside the shell's one reader panel
    (app.js). Classes `kit-drawer-*` only; the panel, scrim and ✕ are the
    reader's own (shell.css). */
-.kit-drawer { display: flex; flex-direction: column; min-height: 100%; gap: var(--space-10); }
+.kit-drawer { display: flex; flex-direction: column; min-height: 100%; }
 .kit-drawer-head { display: grid; gap: var(--space-3); }
 .kit-drawer-kicker { display: inline-flex; align-items: center; gap: var(--space-4); margin: 0; font: var(--weight-regular) var(--text-sm)/1.2 var(--font-sans); color: var(--text-3); }
 .kit-drawer-title-row { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
@@ -16,11 +16,16 @@
 .kit-drawer-facts { display: grid; grid-template-columns: minmax(120px, auto) minmax(0, 1fr); gap: var(--space-4) var(--space-8); margin: 0; font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); }
 .kit-drawer-facts dt { color: var(--text-3); }
 .kit-drawer-facts dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
-/* THE PINNED FOOTER (v4.11.1, gate #15): the reader body scrolls and the
-   footer stays on screen at its bottom edge (sticky inside the scrolling
-   .reader-body), on its own surface so the body slides under it. Every
-   drawer gets it. */
-.kit-drawer-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); padding-top: var(--space-8); padding-bottom: var(--space-8); border-top: 1px solid var(--border-subtle); position: sticky; bottom: 0; z-index: 2; background: var(--surface-overlay); }
+/* THE PINNED FOOTER (v4.11.1, gate #15): the footer stays on screen at the
+   drawer's bottom edge, on its own surface. Every drawer gets it. */
+/* v4.11.2 (audit A4): the sticky footer inside the padded scrolling body let
+   the body render BELOW it (the body's bottom padding). Now the drawer is a
+   flex column — the scroll area (head + body) and the footer — filling the
+   panel under its bar; the footer is outside the scroll, flush at the
+   bottom, opaque, and a Tab-focused control scrolls clear of nothing. */
+.kit-drawer[data-kit-drawer] { flex: 1 1 auto; min-height: 0; }
+.kit-drawer-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-10); padding: var(--space-12) 28px var(--space-12); scroll-padding-bottom: var(--space-12); }
+.kit-drawer-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-8) 28px; border-top: 1px solid var(--border-subtle); position: relative; z-index: 2; background: var(--surface-overlay); }
 .kit-drawer-foot-start, .kit-drawer-foot-end { display: inline-flex; flex-wrap: wrap; gap: var(--space-4); }
 .kit-drawer-foot-end { margin-left: auto; }
 /* Gate final #10: a long destructive label (it names what it deletes) wraps

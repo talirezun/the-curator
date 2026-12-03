@@ -576,7 +576,7 @@ const inject = (page) => page.send('Runtime.evaluate', { expression: SAMPLER });
 async function place(page, sel, y) {
   await page.evaluate((s, y, mainSel) => {
     // The press's own scroller: the page, or the Health drawer's body (B-8).
-    const e = document.querySelector(s); if (!e) return; const m = e.closest('#reader-root .reader-body') || document.querySelector(mainSel);
+    const e = document.querySelector(s); if (!e) return; const m = (e.closest('#reader-root .kit-drawer-scroll') || e.closest('#reader-root .reader-body')) || document.querySelector(mainSel);
     const want = Math.min(y, innerHeight * 0.55);
     m.scrollTop += e.getBoundingClientRect().top - want;
     const left = e.getBoundingClientRect().top - want; if (Math.abs(left) > 2) window.scrollBy(0, left);
@@ -588,7 +588,7 @@ async function act(app, profile, name, o) {
   const store = (RESULTS[profile.name] ||= {});
   await inject(page);
   // At the viewport's bottom edge, in whatever scrolls the press: the page, or the drawer.
-  if (o.edge) await page.evaluate((s, mainSel, h) => { const e = document.querySelector(s); const m = e.closest('#reader-root .reader-body') || document.querySelector(mainSel); m.scrollTop += e.getBoundingClientRect().top - (h - 60); }, o.press, SEL.main, profile.h);
+  if (o.edge) await page.evaluate((s, mainSel, h) => { const e = document.querySelector(s); const m = (e.closest('#reader-root .kit-drawer-scroll') || e.closest('#reader-root .reader-body')) || document.querySelector(mainSel); m.scrollTop += e.getBoundingClientRect().top - (h - 60); }, o.press, SEL.main, profile.h);
   // A drawer press: the drawer does not scroll with the page; its row on the page is placed.
   else if (o.place && o.lands) await place(page, o.lands, o.place);
   else if (o.place) {
@@ -682,7 +682,7 @@ async function tapRail(page, view) {
 }
 
 async function tap(page, sel) {
-  await page.evaluate((s, m) => { const e = document.querySelector(s); if (!e) return; const r = e.getBoundingClientRect(); if (r.top >= 0 && r.bottom <= innerHeight) return; const sc = e.closest('#reader-root .reader-body') || document.querySelector(m); sc.scrollTop += r.top - innerHeight / 2; }, sel, SEL.main);
+  await page.evaluate((s, m) => { const e = document.querySelector(s); if (!e) return; const r = e.getBoundingClientRect(); if (r.top >= 0 && r.bottom <= innerHeight) return; const sc = (e.closest('#reader-root .kit-drawer-scroll') || e.closest('#reader-root .reader-body')) || document.querySelector(m); sc.scrollTop += r.top - innerHeight / 2; }, sel, SEL.main);
   const c = await page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.left + Math.min(r.width / 2, 40)), y: Math.round(r.top + r.height / 2) }; }, sel);
   if (!c) return false;
   await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c.x, y: c.y }); await delay(40);
@@ -795,7 +795,7 @@ async function scenarios(app, profile) {
   if (run('S7') && sub('S7')) {
     await openDomain(app, 'h7'); await openFoldsOn(page, ['orphans']); await delay(200);
     // The end of the page, and the end of the drawer's list (where the rows now are, B-8).
-    const toEnd = () => page.evaluate((m) => { const e = document.querySelector(m); e.scrollTop = e.scrollHeight; window.scrollTo(0, document.documentElement.scrollHeight); const d = document.querySelector('#reader-root .reader-body'); if (d) d.scrollTop = d.scrollHeight; }, SEL.main);
+    const toEnd = () => page.evaluate((m) => { const e = document.querySelector(m); e.scrollTop = e.scrollHeight; window.scrollTo(0, document.documentElement.scrollHeight); const d = document.querySelector('#reader-root .kit-drawer-scroll') || document.querySelector('#reader-root .reader-body'); if (d) d.scrollTop = d.scrollHeight; }, SEL.main);
     await toEnd(); await delay(150);
     await act(app, profile, 'end-dismiss', { press: '#reader-root .kit-drawer .dm-issue-row:last-child .dm-dismiss-btn', outcome: [SEL.leftUndo], settle: HELD, runs: true, stay: true });
     await toEnd(); await delay(150);

@@ -530,6 +530,20 @@ section('§9  CHECKLIST — one action per item; the instructions pair is the on
   ok(/@media \(max-width: 700px\)/.test(css), 'below 700 px the reason and the actions wrap under the title');
 }
 
+// v4.11.2 (O11 D1): ONE price format on every AI-paid button — ≤ 2 significant
+// figures (1 under a cent), ranges by the same rule — and the price inside the
+// button, in its cost segment, the same words as data-kit-cost.
+{
+  const BTN = await import('../src/public/next/shared/button.js');
+  const cases = [[{ usd: 0.0034 }, '≈ $0.003'], [{ low: 0.021, high: 0.12 }, '≈ $0.021–$0.12'], [{ usd: 12.4 }, '≈ $12.40']];
+  for (const [paid, want] of cases) {
+    const html = BTN.button({ kind: 'primary', label: 'Find targets', paid });
+    const seg = /<span class="kit-btn-cost">([^<]*)<\/span>/.exec(html);
+    ok(BTN.costText(paid) === want && seg && seg[1] === want && html.includes('data-kit-cost="' + want + '"'),
+      'D1: ' + JSON.stringify(paid) + ' reads "' + want + '" on the button and in data-kit-cost', html);
+  }
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

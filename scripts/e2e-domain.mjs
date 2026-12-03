@@ -43,6 +43,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
+import { measurePaidButtons } from './test-helpers/paid-measure.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -187,6 +188,17 @@ try {
     const { nodeId } = await page.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#ing-file-input' });
     await page.send('DOM.setFileInputFiles', { nodeId, files: [tiny] });
     await until('the staged file\'s own price', () => { const b = document.getElementById('ing-add-btn'); return !!b && !b.disabled && !!b.getAttribute('data-kit-cost'); }, null, 15000);
+    // v4.11.2 (audit A5 · O11 D1): the kit's AI-paid construction (the one Health's
+    // paid primary now uses too) — label and price ≥ 4.5:1 in dark AND light, every
+    // text box inside the border, left padding = right padding, never clipped, at
+    // 1360 and at 375.
+    for (const [w, h, theme] of [[1360, 1000, 'dark'], [1360, 1000, 'light'], [375, 812, 'dark'], [375, 812, 'light']]) {
+      await page.setViewport(w, h, 1); await setTheme(theme); await delay(250);
+      const paid = await page.evaluate(measurePaidButtons);
+      step(`A5/D1 (${w} ${theme}): every AI-paid button reads ≥ 4.5:1, its text inside its border, padding even (±1 px), nothing clipped`,
+        paid.length > 0 && paid.every((b) => b.contrast >= 4.5 && b.inside && !b.clipped && Math.abs(b.padL - b.padR) <= 1), JSON.stringify(paid));
+    }
+    await page.setViewport(1360, 1000, 1); await setTheme('dark'); await delay(150);
     step('a staged file: its row with its size and its own price, and ONE priced button (not pressed yet)',
       await page.evaluate(() => {
         const rows = document.querySelectorAll('[data-dm-panel="add"] [data-kit-row^="staged:"]');

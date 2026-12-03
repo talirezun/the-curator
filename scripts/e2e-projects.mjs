@@ -54,6 +54,33 @@ function step(name, ok, detail) {
   else { failed++; console.log('  \x1b[31m✗\x1b[0m ' + name + (detail ? ' — ' + String(detail).slice(0, 700) : '')); }
   return !!ok;
 }
+// v4.11.2 (audit A4): EVERY drawer's footer sits flush at the drawer's
+// bottom, opaque, nothing renders below or under it, and the body's last
+// element is reachable by scrolling. Measured on the live drawer.
+let PAGE_REF = null;
+async function footCheck(label) {
+  const r = await PAGE_REF.evaluate(() => {
+    const panel = document.querySelector('#reader-root .reader-panel');
+    const foot = document.querySelector('#reader-root .kit-drawer-foot');
+    const sc = document.querySelector('#reader-root .kit-drawer-scroll');
+    if (!panel || !foot || !sc) return { missing: [!!panel, !!foot, !!sc] };
+    const pb = panel.getBoundingClientRect(); const fb = foot.getBoundingClientRect();
+    const x = fb.left + Math.min(40, fb.width / 2);
+    const at = (y) => { const e = document.elementFromPoint(x, y); return e ? (foot.contains(e) ? 'foot' : (sc.contains(e) ? 'body' : (e.closest('.reader-panel') ? 'panel' : 'outside'))) : 'none'; };
+    const justInside = [at(fb.top + 2), at(fb.bottom - 2)];
+    sc.scrollTop = sc.scrollHeight;
+    const kids = [...sc.querySelectorAll('.kit-drawer-body > *')].filter((e) => e.getBoundingClientRect().height > 0);
+    const last = kids[kids.length - 1];
+    const lb = last ? last.getBoundingClientRect() : null;
+    const bg = getComputedStyle(foot).backgroundColor;
+    const opaque = !/rgba\([^)]*,\s*0(\.\d+)?\)$/.test(bg) && bg !== 'transparent';
+    sc.scrollTop = 0;
+    return { gap: Math.abs(fb.bottom - pb.bottom), justInside, lastBottom: lb ? Math.round(lb.bottom) : null, footTop: Math.round(fb.top), opaque, bg };
+  });
+  return step('A4 (' + label + '): the footer is flush at the drawer’s bottom (≤ 1 px), opaque, the points just inside its top and bottom edges are the footer (no body under or below it), and the last body element scrolls clear of it',
+    !r.missing && r.gap <= 1 && r.justInside[0] === 'foot' && r.justInside[1] === 'foot' && r.opaque && (r.lastBottom === null || r.lastBottom <= r.footTop + 1), JSON.stringify(r));
+}
+
 if (!findBrowser()) {
   console.log('⊘ e2e-projects: no Chrome / Chromium / Edge found — skipped (it needs a real browser).');
   process.exit(0);
@@ -108,6 +135,7 @@ try {
   browser = await launchBrowser();
   conn = await CdpConnection.connect(browser.wsUrl);
   const page = await CdpPage.create(conn);
+  PAGE_REF = page;
   const setTheme = async (theme) => {
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
     await page.evaluate((t) => { localStorage.setItem('curator-next-theme', t); document.documentElement.setAttribute('data-theme', t); }, theme);
@@ -313,6 +341,7 @@ try {
     const f = document.querySelector('#reader-root .kit-drawer-foot'); if (!f) return false;
     return !!f.querySelector('.kit-drawer-foot-start [data-ws-delete]') && !!f.querySelector('.kit-drawer-foot-end .btn-primary[data-prj-act="copy-continue"]')
       && document.querySelectorAll('#reader-root .kit-drawer-grp').length >= 1; }));
+  await footCheck('the note drawer');
   await shot('drawer-r3-note');
   // Fix round B (audit Tests): main's thresholds restored — 25 Tabs and 10 Shift+Tabs.
   step('Tab, pressed 25 times, never leaves the drawer', await tabStaysInside(25, false));
@@ -394,6 +423,7 @@ try {
   await until('the harness drawer', () => /agent harness/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
   step('a harness row opens its drawer: kicker, title, marker + one line (P7-13)', await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer-head .kit-mk')
     && !!document.querySelector('#reader-root .kit-drawer-state .kit-drawer-line')));
+  await footCheck('the harness drawer');
   step('…the four checks as status (no line) or the to-do rail, then groups with route labels', await page.evaluate(() =>
     (!!document.querySelector('#reader-root .kit-drawer-checks') || !!document.querySelector('#reader-root [data-viz="steps"]'))
       && /this computer only/i.test((document.querySelector('#reader-root .kit-drawer-grp-h') || {}).textContent || '')));
@@ -408,15 +438,13 @@ try {
     /Read by/i.test((document.querySelector('#reader-root .kit-drawer-grp-h') || {}).textContent || '')));
   // v4.11.1 K (gate #15): a rail, when there is one, sits above the first file card; the footer is
   // PINNED — scrolled to the top of a long body, its bottom edge is still inside the panel.
-  step('K: the update rail (if any) comes before the per-file cards; the drawer footer is on screen while the body scrolls', await page.evaluate(() => {
-    const body = document.querySelector('#reader-root .reader-body'); const foot = document.querySelector('#reader-root .kit-drawer-foot');
+  // v4.11.2 (A4): RETIRED BY NAME the "…getComputedStyle(foot).position === 'sticky'" half of
+  // this step; the footer is now outside the scroll area, measured by footCheck.
+  step('K: the update rail (if any) comes before the per-file cards', await page.evaluate(() => {
     const rail = document.querySelector('#reader-root [data-rail-kind]'); const grp = document.querySelector('#reader-root .kit-drawer-grp');
-    if (!body || !foot) return false;
-    body.scrollTop = 0;
-    const pb = body.getBoundingClientRect(); const fb = foot.getBoundingClientRect();
-    const order = !rail || !grp || (rail.compareDocumentPosition(grp) & Node.DOCUMENT_POSITION_FOLLOWING);
-    return !!order && fb.bottom <= pb.bottom + 1 && fb.top >= pb.top && getComputedStyle(foot).position === 'sticky';
+    return !rail || !grp || !!(rail.compareDocumentPosition(grp) & Node.DOCUMENT_POSITION_FOLLOWING);
   }));
+  await footCheck('the instructions drawer');
   await shot('drawer-r3-instructions');
   await esc(); await closedReader();
 
@@ -432,6 +460,7 @@ try {
     const t0 = Date.now();
     await until('the Connect drawer', () => /Connect an agent harness/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 8000);
     const openMs = Date.now() - t0;
+    await footCheck('Connect an agent harness');
     step('Connect an agent harness opens at once as a drawer (' + openMs + ' ms), with its search field and the four steps', await page.evaluate(() =>
       !!document.querySelector('#reader-root input#prj-pick-q[type="search"]') && /Which do you use\?/.test(document.querySelector('#reader-root').textContent)
         && /First save/.test(document.querySelector('#reader-root [data-viz="steps"]').textContent)), String(openMs));
@@ -486,6 +515,7 @@ try {
   step('the History drawer: the relay on straight lanes and this work-stream’s journal (P7-6)', await page.evaluate(() =>
     (!!document.querySelector('#reader-root [data-viz="relay"]') || /Reading the saves|could not be read/.test(document.querySelector('#reader-root').textContent))
       && !document.querySelector('#reader-root path.kit-relay-line')));
+  await footCheck('the History drawer');
   await esc(); await closedReader();
 
   // ── R7b. focus return: History, budget, instructions, a needs-you › (audit m2) ──
@@ -903,6 +933,7 @@ try {
     await until('Your brain › Connect a chat app', () => /Connect a chat app/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 30000);
     step('"Connect a chat app ›" goes to Your brain and opens its drawer there', await page.evaluate(() =>
       !!document.querySelector('[data-kit-tabs="dmt"]') && !!document.querySelector('#reader-root .kit-brain-tile[data-brain="you"]')));
+    await footCheck('Connect a chat app');
     // v4.11.1 B. Retired step: "…it says plainly: no project, no instruction file, no first save".
     step('…no "Two things" sentence and no negation line; the rail is a preview until a pick', await page.evaluate(() => !/Two things|No project, no instruction file/.test(document.querySelector('#reader-root').textContent)
       && !!document.querySelector('#reader-root [data-rail-kind="preview"]')));

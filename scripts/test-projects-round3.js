@@ -32,6 +32,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from './test-helpers/kit-dom.js';
+import { drawerMarkup as dmA4, drawerContent as dcA4 } from '../src/public/next/shared/drawer.js';
 import { pageParityFaults } from './test-helpers/pro-guard.js';
 import * as M from '../src/public/next/views/projects/model.js';
 import * as P from '../src/public/next/views/projects/page.js';
@@ -414,7 +415,17 @@ section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, 
     ok(/saved in the project/.test(text(dr)) && !/committed/.test(text(dr)), 'K: "saved in the project", never "committed"', text(dr));
     ok(M.savedPhrase({ committed: false }) === 'not saved in the project yet' && M.savedPhrase({ committed: true, pushed: false }) === 'saved in the project, not sent to GitHub yet' && M.savedPhrase(null) === '', 'K: the drawer’s git words, in the project’s words');
     const dcss = readFileSync(path.join(ROOT, 'src/public/next/shared/drawer.css'), 'utf8');
-    ok(/\.kit-drawer-foot \{[^}]*position: sticky;[^}]*bottom: 0;[^}]*background: var\(--surface-overlay\)/.test(dcss), 'K: every drawer’s footer is pinned (sticky at the bottom of the scrolling body, on its own surface)');
+    // RETIRED BY NAME (v4.11.2, audit A4): "K: every drawer’s footer is pinned
+    // (sticky at the bottom of the scrolling body, on its own surface)" — the
+    // sticky footer let the body render below it. Now the footer is OUTSIDE
+    // the one scroll area (the layout itself is measured in e2e-projects).
+    const mk = dmA4(dcA4({ kicker: 'K', title: 'T', body: '<p>x</p>' }));
+    const doc = parse(mk);
+    const scroll = doc.querySelector('.kit-drawer-scroll');
+    const foot = doc.querySelector('.kit-drawer-foot');
+    ok(scroll && foot && foot.parent && foot.parent.classList.contains('kit-drawer') && !scroll.querySelector('.kit-drawer-foot') && scroll.querySelector('.kit-drawer-body')
+      && /\.kit-drawer-foot \{[^}]*flex: none;[^}]*background: var\(--surface-overlay\)/.test(dcss) && !/\.kit-drawer-foot \{[^}]*position: sticky/.test(dcss),
+    'K (A4): every drawer’s footer sits OUTSIDE its scroll area (head + body scroll; the footer is a fixed, opaque row under them)', mk.slice(0, 300));
     const shell = readFileSync(path.join(ROOT, 'src/public/next/shell.css'), 'utf8');
     ok(/\.reader-body \{[^}]*overflow-y: auto/.test(shell), 'control: the reader body is the scrolling box the footer sticks in');
   }

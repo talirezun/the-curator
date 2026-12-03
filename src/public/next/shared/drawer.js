@@ -208,8 +208,11 @@ export function drawerFacts(list) {
 export function drawerMarkup(p) {
   const d = p && p.drawer;
   if (!d || typeof d.headHtml !== 'string') return '';
-  return '<div class="kit-drawer" data-kit-drawer>' + d.headHtml +
-    '<div class="kit-drawer-body">' + (typeof p.bodyHtml === 'string' ? p.bodyHtml : '') + '</div>' +
+  // v4.11.2 (audit A4): ONE scroll area (head + body) and the footer OUTSIDE
+  // it, so the footer sits flush at the drawer's bottom and nothing scrolls
+  // under or below it.
+  return '<div class="kit-drawer" data-kit-drawer><div class="kit-drawer-scroll">' + d.headHtml +
+    '<div class="kit-drawer-body">' + (typeof p.bodyHtml === 'string' ? p.bodyHtml : '') + '</div></div>' +
     (typeof d.footHtml === 'string' ? d.footHtml : '') + '</div>';
 }
 

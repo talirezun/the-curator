@@ -3120,6 +3120,10 @@ body.guide-docked .main {
 .reader-panel-drawer > .reader-header > .reader-path { display: none; }
 :root:not([data-pro="on"]) .reader-panel-drawer > .reader-header > .reader-keycap { display: none; }
 .reader-panel-drawer > .reader-header > .reader-close { margin-left: auto; }
+/* v4.11.2 (audit A4): a drawer's reader body does not scroll or pad — the
+   drawer inside it is a flex column (shared/drawer.css: its scroll area and
+   its footer), so the footer sits flush at the panel's bottom. */
+.reader-panel-drawer > .reader-body { display: flex; flex-direction: column; overflow: hidden; padding: 0; min-height: 0; }
 
 /* The kit tab strip's "more" hint (shared/tabs.css, gate final #18): shown
    while the strip has more to its right, gone at its end. */

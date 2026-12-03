@@ -56,7 +56,7 @@ import { HEALTH_CHECKS, healthTally, ringLegend, freeRows, choiceRows, freeRepai
 import { ringCard, healthRow, lane, nothingCard, quietRows, proTable, NONE_HERE } from './domain/health-page.js';
 import { marker, markerShape } from '../shared/status.js';
 import { drawerContent, drawerSection, drawerChecks, drawerNote, drawerMarkup } from '../shared/drawer.js';
-import { infoTip } from '../shared/button.js';
+import { infoTip, button as kitButton } from '../shared/button.js';
 import { holdLeavingRows, startRowMotion, releaseHeldRows, createScrollFloor } from '../shared/row-motion.js';
 
 // Second import of the SAME module, as a namespace. It was added for one
@@ -182,7 +182,7 @@ import { renderSectionHead, renderSectionTitle, renderCard, renderControlRow,
 import { renderSidebarHead, renderSidebarGroup, renderSidebarRow,
   identitySlotClass } from '../shared/sidebar.js';
 import { renderMarkdown } from '../shared/markdown.js';
-import { formatUsdHonest } from '../shared/format-usd.js';
+import { formatUsdHonest, formatUsdTypical } from '../shared/format-usd.js';
 import { fmtSize, fmtCount } from '../shared/format.js';
 
 // The design system's two-layer progress ring. Health's long AI operations
@@ -1573,7 +1573,10 @@ function costReadout(est, { compact = false } = {}) {
   // A zero is a free model's exact cost, and "< $0.0001" is already a bound,
   // so neither gains the mark.
   if (typeof est.estimatedUsd === 'number') {
-    const usd = formatUsd(est.estimatedUsd);
+    // v4.11.2 (O11 D1): a price ON a button or a confirm (compact) is the kit's
+    // ONE format (formatUsdTypical, as button({paid}) writes it: 1 significant
+    // figure under a cent, 2 from a cent); the full sentence keeps its figure.
+    const usd = compact && est.estimatedUsd > 0 ? (formatUsdTypical(est.estimatedUsd) || formatUsd(est.estimatedUsd)) : formatUsd(est.estimatedUsd);
     return compact && est.estimatedUsd > 0 && usd.charAt(0) !== '<' ? '\u2248 ' + usd : usd;
   }
   // A FREE model's cost is KNOWN and it is zero — `priceKnown: true` with a null
@@ -7903,6 +7906,21 @@ function healthPaidButton(row, primary, crossMountBusy, runsOn, hold) {
   if (state.estimates[row.action] === 'loading') html = html.replace('<span class="cur-action-cost dm-quick-cost">…</span>', '<span class="cur-action-cost dm-quick-cost yh-cost-sk" aria-label="working out the cost"><span class="yh-sk-bar" aria-hidden="true"></span></span>');
   // The primary face is the kit's paid primary (`kit-btn-paid`), never a restyled
   // btn-ai; focus logic treats both as paid (healthIsPaid).
+  // v4.11.2 (audit A5): ONE AI-paid construction — with a known price the
+  // primary is the kit's own `button({paid})` (its label and cost segments,
+  // the kit's price format), carrying the row's action and its states; only
+  // the running ring and the "…" skeleton keep the chip's own markup.
+  const est = state.estimates[row.action];
+  const running = state.busyKey === row.action + 'Plan' || state.busyKey === row.action + 'Scan' || state.busyKey === row.action + 'Estimate';
+  if (primary && !running && est && est !== 'loading' && !est.error && typeof est.estimatedUsd === 'number' && est.estimatedUsd >= 0) {
+    const off = !!(state.busyKey || hold || crossMountBusy);
+    const noKey = aiActionDisabledAttrs(runsOn, 'dm-quick-runs-on');
+    const kit = kitButton({ kind: 'primary', size: 'sm', label: row.aiLabel, paid: { usd: est.estimatedUsd }, disabled: off, attrs: { 'data-action': row.action } });
+    // The row's behaviour class (the click handler and focus slots read it) and
+    // the no-key description, added to the kit's markup, never a new face.
+    return kit.replace('class="btn btn-primary btn-xs kit-btn kit-btn-paid"', 'class="btn btn-primary btn-xs kit-btn kit-btn-paid dm-quick-btn"')
+      .replace('<button type="button"', '<button type="button"' + (off ? '' : noKey));
+  }
   return primary ? html.replace('class="btn btn-ai ', 'class="btn btn-primary kit-btn-paid ') : html;
 }
 
@@ -8389,10 +8407,12 @@ function refreshHealthDrawer() {
   tmp.innerHTML = drawerMarkup(next);
   const fresh = tmp.firstElementChild;
   if (!fresh || !patchInPlace(live, fresh, { keyOf: healthMorphKey })) {
-    const body = root.querySelector('.reader-body');
+    // v4.11.2 (A4): a drawer scrolls in its own `.kit-drawer-scroll`.
+    const scroller = () => root.querySelector('.kit-drawer-scroll') || root.querySelector('.reader-body');
+    const body = scroller();
     const top = body ? body.scrollTop : 0;
     healthDrawer.epoch = openReader(next, myMountToken);
-    const body2 = root.querySelector('.reader-body');
+    const body2 = scroller();
     if (body2) body2.scrollTop = top;
   }
   healthDrawer.lastBody = next.bodyHtml;
