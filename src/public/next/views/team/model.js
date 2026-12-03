@@ -12,7 +12,7 @@
 //     ago", with Get updates secondary. ✓ "Pulled …" only for a recent pull.
 //     NEVER "In sync": the app cannot know what the group holds without a
 //     network read (P11). `pullState` is the one place this is decided.
-//   · Combine says what waits (B-27): "○ N people sent since" — each person's
+//   · Combine says what waits (B-27, V-1 a): "● N people sent since" (the WAITING mark) — each person's
 //     LAST send against the last combine, from the members data the page
 //     already has (a per-send count is not in that data), or "Nothing new to
 //     combine" with no button. Its price is per difference, never a total
