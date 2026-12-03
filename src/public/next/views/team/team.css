@@ -120,6 +120,9 @@
 .tb-fact dt { color: var(--text-3); }
 .tb-fact dd { margin: 0; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 .tb-mono { font-family: var(--font-mono); }
+/* Pro: the connection's facts sit UNDER its row, inside the same card (one block, V-3 a). */
+.tb-facts-inrow { border-top: 1px solid var(--border); }
+.tb-quiet-inline { color: var(--text-3); }
 .tb-panels { display: flex; flex-direction: column; gap: var(--space-6); }
 
 /* ── The doors (t1 empty, t5) ───────────────────────────────────────── */

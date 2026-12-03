@@ -290,7 +290,7 @@ section('§4 the REAL page: every state, both modes; one primary by state');
   ok(/Ask Lab Notes/.test(A.sw), 'Ask ‹name› in the header (its copy is on this computer)');
   ok(/How Lab Notes moves/.test(A.simple), 'the flow picture (B-17) is drawn, named');
   ok(/kit-viz-flow/.test(A.simple), '…as the kit flow component');
-  ok(/Times sent/.test(A.pw) && /First sent/.test(A.pw) && /104/.test(A.pw), 'Pro: the people TABLE (times sent, first sent)');
+  ok(/Sends/.test(A.pw) && /data-explainer="team\.sends"/.test(A.pro) && /First sent/.test(A.pw) && /104/.test(A.pw) && !/Times sent/.test(A.pw), 'Pro: the people TABLE: "Sends" with its ⓘ (was Times sent), first sent');
   ok(/Repository/.test(A.pw) && /Pages that failed to send/.test(A.pw), 'Pro: the connection facts');
 
   const M = both('member page, all sent (t2)', { connections: [STAR], open: 'c-star', people: { 'c-star': { members: [], self: 'f-you2', at: ago(1) } } });
@@ -499,6 +499,71 @@ section('§5b v4.11.1 t3 — the first send: no stepper; "N to send" twice; Comb
   eq(TM.getState(FIELD, { members: [], at: ago(0.01) }).text, 'Nothing to get yet', 'getState: nobody sent, never combined → Nothing to get yet');
   eq(TM.getState(FIELD, null).empty, false, 'getState: the people not read → the pull state (never "nothing")');
   eq(TM.getState({ ...FIELD, last_synthesis_at: ago(3) }, { members: [], at: ago(0.01) }).empty, false, 'getState: a Combine ran → the pull state');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5c v4.11.1 t6 (V-3 a) — ONE connection block; the token checked in the same read; shares add to 100; "You"');
+{
+  const T = (token, extra) => both('t6 ' + (token ? token.verdict : 'no reading'), { connections: [LAB], open: 'c-lab',
+    people: { 'c-lab': { members: MEMBERS, self: 'f-you', at: ago(0.03), token }, ...(extra || {}) } });
+  const W = T({ verdict: 'works', checked_at: ago(0.01) });
+  for (const [mode, h, w] of [['Simple', W.simple, W.sw], ['Pro', W.pro, W.pw]]) {
+    eq((w.match(/This connection/g) || []).length, 1, mode + ': "This connection" is said ONCE (one block, never a heading and a row)');
+    ok(/Token works · checked just now/.test(w), mode + ': the token was checked in the members read: "✓ Token works · checked just now"', w.slice(w.indexOf('This connection') - 10, w.indexOf('This connection') + 160));
+    ok(/data-age-at="[^"]+" data-age-text>just now</.test(h), mode + ': …its age ticks (shared/age-ticker.js)');
+    ok(!/not checked/i.test(w), mode + ': never "not checked"');
+  }
+  ok(/Repository lab\/lab-notes · main/.test(W.pw) && /href="https:\/\/github\.com\/lab\/lab-notes"/.test(W.pro), 'Pro: Repository by owner/name with its branch (a link to the repository)', W.pw.slice(W.pw.indexOf('Repository'), W.pw.indexOf('Repository') + 80));
+  ok(/Your copy Lab Notes · read-only, on this computer/.test(W.pw) && !/shared-lab-notes/.test(W.pw), 'Pro: Your copy by NAME, never the slug');
+  ok(/Pages that failed to send 0/.test(W.pw) && /Admin token kept on this computer/.test(W.pw), 'Pro: failed pages and the admin token, in the same block');
+  ok(/tb-conn-card[^"]*"[^>]*>[\s\S]*This connection[\s\S]*tb-facts-inrow/.test(W.pro) && !/<h2 class="tb-sec-head">This connection/.test(W.pro), 'Pro: the facts sit inside the SAME card, under the row');
+  const off = T({ verdict: 'unreachable', checked_at: ago(0.01) });
+  ok(/Can’t check now/.test(off.sw) && /Can’t check now/.test(off.pw) && !/Token works/.test(off.sw), 'offline: "○ Can’t check now" (both modes)');
+  const rej = T({ verdict: 'rejected', checked_at: ago(0.01) });
+  ok(/Token rejected/.test(rej.sw) && /Token rejected/.test(rej.pw), 'a rejected token: "✕ Token rejected" (both modes)');
+  const inc = T({ verdict: 'inconclusive', checked_at: ago(0.01) });
+  ok(/Can’t tell yet/.test(inc.sw) && !/Token works/.test(inc.sw), 'no record to read: "Can’t tell yet", never ✓ (honest)');
+  const reading = both('t6 reading', { connections: [LAB], open: 'c-lab' });
+  ok(/Checking…/.test(reading.sw), 'while the read runs: "Checking…"');
+  const local = both('t6 local folder', { connections: [{ ...LAB, storage_type: 'local', local_storage_path: '/x' }], open: 'c-lab', people: PEOPLE_LAB });
+  ok(!/Token works|Can’t check now|Checking…/.test(local.sw), 'a local-folder Shared Brain has no token, so no token mark');
+  // Who wrote it: shares by LARGEST REMAINDER, summing to exactly 100.
+  const three = [{ fellow_id: 'a', pages: 1 }, { fellow_id: 'b', pages: 1 }, { fellow_id: 'c', pages: 1 }];
+  const sh = TM.peopleRows(three, 'a').map((r) => r.share);
+  ok(sh.reduce((x, y) => x + y, 0) === 100 && JSON.stringify(sh) === '[34,33,33]', 'three equal senders: 34 + 33 + 33 = 100 (plain rounding says 99)', JSON.stringify(sh));
+  const odd = [{ fellow_id: 'a', pages: 57 }, { fellow_id: 'b', pages: 48 }, { fellow_id: 'c', pages: 15 }, { fellow_id: 'd', pages: 5 }];
+  const s2 = TM.peopleRows(odd, 'a').map((r) => r.share);
+  ok(s2.reduce((x, y) => x + y, 0) === 100, 'four senders (57/48/15/5): the shares add to 100', JSON.stringify(s2));
+  let bad = 0;
+  for (let n = 2; n <= 7; n++) for (let seed = 1; seed < 60; seed++) {
+    const vals = Array.from({ length: n }, (_, i) => ((seed * (i + 3) * 7919) % 97) + 1);
+    const out = TM.largestRemainder(vals);
+    if (out.reduce((x, y) => x + y, 0) !== 100 || out.some((x, i) => Math.abs(x - (vals[i] / vals.reduce((a, b) => a + b, 0)) * 100) >= 1)) bad++;
+  }
+  eq(bad, 0, 'largestRemainder over 354 page mixes: always 100, each share within 1 point of the exact share');
+  ok(/>(48|47)%</.test(W.pro) && (W.pro.match(/class="tb-share-pct">(\d+)%/g) || []).map((x) => Number(/(\d+)%/.exec(x)[1])).reduce((a, b) => a + b, 0) === 100, 'Pro: the table’s shares add up to 100%');
+  // The REAL read (loadTeamPeople, lifted): the members reply's `token` is what the page draws.
+  {
+    const fns = ['loadTeamPeople', 'teamTokenFromReply'].map((n) => extract(SRC, n)).join('\n');
+    const mk = (reply, okStatus) => new Function('findConnection', 'ensureCard', 'classifyTokenCheck', 'tokenCheckApplies', 'errorFromResponse', 'plainError', 'fetch',
+      'let tb = { people: {} }; const teamCache = { people: {} }; let viewMounted = true; const isCurrentMount = () => true; const render = () => {};\n' + fns +
+      '\nreturn { run: (id) => loadTeamPeople(7, id, false), get tb() { return tb; } };')(
+      () => LAB, () => ({}), () => ({ kind: 'rejected' }), () => true, (r, b, m) => new Error(m), (e) => String(e && e.message),
+      () => Promise.resolve({ ok: okStatus, status: okStatus ? 200 : 502, json: () => Promise.resolve(reply) }));
+    const box = mk({ members: MEMBERS, self_fellow_id: 'f-you', cached_at: ago(0.01), token: { verdict: 'works', checked_at: ago(0.01) } }, true);
+    box.run('c-lab');
+    await new Promise((r) => setTimeout(r, 20));
+    const got = box.tb.people['c-lab'];
+    ok(got && got.token && got.token.verdict === 'works', 'the page’s read keeps the members reply’s token verdict (V-3: one read answers both)', JSON.stringify(got && got.token));
+    const page = both('t6 from the real read', { connections: [LAB], open: 'c-lab', people: { 'c-lab': got } });
+    ok(/Token works · checked just now/.test(page.sw), '…and This connection draws it: "Token works · checked just now"');
+    const box2 = mk({ error: 'GitHub could not be reached.', token: { verdict: 'unreachable', checked_at: ago(0) } }, false);
+    box2.run('c-lab');
+    await new Promise((r) => setTimeout(r, 20));
+    const page2 = both('t6 offline read', { connections: [LAB], open: 'c-lab', people: { 'c-lab': box2.tb.people['c-lab'] } });
+    ok(/Can’t check now/.test(page2.sw) && /Who wrote it could not be read/.test(page2.sw), 'a read that failed: "Can’t check now" beside the people error');
+  }
+  ok(/<span class="tb-avatar is-you" aria-hidden="true">You<\/span>/.test(W.pro) && /<span class="tb-avatar is-you" aria-hidden="true">You<\/span>/.test(W.simple), 'the You avatar reads "You" (both modes), never "YO"');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

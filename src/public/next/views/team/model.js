@@ -295,17 +295,38 @@ export function rowMeta(r) {
 // ONE SHARED BRAIN (t2, t3, t6)
 // ═══════════════════════════════════════════════════════════════════════════
 
+/**
+ * Whole-number shares that ADD UP TO 100 (gate-3 #5, picture t6): the
+ * largest-remainder method. Each share is floored, then the points left are
+ * given one each to the largest remainders (ties: the earlier row). Plain
+ * rounding can say 101% or 99% for three people. null when nobody has pages.
+ */
+export function largestRemainder(values) {
+  const v = (Array.isArray(values) ? values : []).map((x) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0));
+  const total = v.reduce((a, b) => a + b, 0);
+  if (!(total > 0)) return v.map(() => null);
+  const exact = v.map((x) => (x / total) * 100);
+  const out = exact.map((x) => Math.floor(x));
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => (b[0] - a[0]) || (a[1] - b[1]));
+  for (let k = 0; left > 0 && k < order.length; k++, left--) out[order[k][1]] += 1;
+  return out;
+}
+
 /** "Who wrote it" (B-14): people who have SENT, each with their share. */
 export function peopleRows(members, selfId, now = Date.now()) {
   const rows = SBM.memberRows(members, selfId, now);
   const list = Array.isArray(members) ? members : [];
+  const shares = largestRemainder(rows.map((r) => r.pages));
   return rows.map((r, i) => {
     const m = list[i] || {};
     const first = ms(m.first_contributed_at);
     return {
       ...r,
+      share: shares[i],
       display: r.self ? 'You' : r.name,
-      initials: (r.self ? 'You' : r.name).replace(/[^A-Za-z0-9 ]/g, '').trim().slice(0, 2).toUpperCase() || '··',
+      // The You avatar reads "You" (picture t6), not "YO".
+      initials: r.self ? 'You' : (r.name.replace(/[^A-Za-z0-9 ]/g, '').trim().slice(0, 2).toUpperCase() || '··'),
       sends: num(m.submissions),
       since: first === null ? '' : 'since ' + new Date(first).toLocaleString('en', { month: 'short', timeZone: 'UTC' }),
       firstText: first === null ? '—' : new Date(first).toLocaleString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
@@ -376,16 +397,47 @@ export function sendRowWords(conn, o = {}) {
   return { title: 'Send your pages', line: (from ? 'from ' + from + ' · ' : '') + SEND_REASON };
 }
 
+/**
+ * The GitHub token's state on a Shared Brain's page (V-3 a, owner
+ * 2026-12-03): checked when the page opens, in the SAME read as the people
+ * list (GET /:id/members' `token`), kept with it for 10 minutes.
+ *   works         ✓ "Token works" · checked ‹age›
+ *   inconclusive  ○ "Can't tell yet" — the read found no record, so it cannot
+ *                 tell a working token from one that lost access (never ✓)
+ *   rejected      ✕ "Token rejected"
+ *   unreachable   ○ "Can't check now" (offline, rate limit, server error)
+ *   (no reading)  working "Checking…" while the read runs; '' when it does
+ *                 not apply (a local-folder Shared Brain has no token)
+ */
+export function tokenMark(t, o = {}) {
+  if (o.checking) return { kind: 'working', text: 'Checking…' };
+  const v = t && typeof t === 'object' ? t.verdict : null;
+  const at = t && typeof t.checked_at === 'string' && ms(t.checked_at) !== null ? t.checked_at : null;
+  const now = num(o.now) !== null ? o.now : Date.now();
+  if (v === 'works') return { kind: 'ready', text: 'Token works', checkedAt: at, checked: at ? fmtAge(at, now) : null };
+  if (v === 'rejected') return { kind: 'error', text: 'Token rejected', checkedAt: at, checked: at ? fmtAge(at, now) : null };
+  if (v === 'inconclusive') return { kind: 'unknown', text: 'Can’t tell yet', checkedAt: at, checked: at ? fmtAge(at, now) : null };
+  if (v === 'unreachable') return { kind: 'off', text: 'Can’t check now' };
+  if (o.reading) return { kind: 'working', text: 'Checking…' };
+  return null;
+}
+
 /** This connection's facts (Simple: one row; Pro: the facts grid; the drawer: all). */
 export function connectionFacts(conn, o = {}) {
   const now = num(o.now) !== null ? o.now : Date.now();
   const repo = SBM.repoOf(conn);
   const role = SBM.roleOf(conn);
   const skips = Array.isArray(conn && conn.permanent_skip) ? conn.permanent_skip.filter((p) => typeof p === 'string') : [];
+  // By NAME (gate-3 #10, picture t6): the repository as owner/name with its
+  // branch beside it, and your copy as its domain's name — never a slug.
+  const branch = conn && conn.storage_type === 'github' ? (str(conn.github_branch) || 'main') : '';
+  const copyName = str(o.copyName) || str(conn && conn.label);
   return {
-    repo: repo.label + (conn && conn.storage_type === 'github' ? ' · ' + (str(conn.github_branch) || 'main') : ''),
+    repo: repo.label + (branch ? ' · ' + branch : ''),
+    repoName: repo.label,
+    branch,
     repoUrl: repo.url,
-    copy: conn && conn.shared_brain_slug ? 'shared-' + conn.shared_brain_slug : '—',
+    copy: conn && conn.shared_brain_slug ? (copyName || 'your copy') + ' · read-only, on this computer' : '—',
     lastCombine: ms(conn && conn.last_synthesis_at) !== null ? fmtAge(conn.last_synthesis_at, now) : (role === 'admin' ? 'never run' : 'run by the admin'),
     failed: skips.length,
     adminToken: role === 'admin' ? 'kept on this computer' : '',

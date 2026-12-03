@@ -3487,6 +3487,19 @@ async function onCheckStoredToken(token, connId) {
   try {
     const res = await fetch('/api/sharedbrain/' + connId + '/members');
     const data = await res.json().catch(() => ({}));
+    // V-3 (a): the token check IS the members read, so its answer also
+    // refreshes Team's brain's people reading and token verdict (one read).
+    if (tb && tb.people) {
+      const t = data && data.token && typeof data.token === 'object' && typeof data.token.verdict === 'string'
+        ? { verdict: data.token.verdict, checked_at: typeof data.token.checked_at === 'string' ? data.token.checked_at : new Date().toISOString() } : null;
+      if (res.ok && Array.isArray(data.members)) {
+        const v = { members: data.members, self: data.self_fellow_id || null, at: new Date().toISOString(), token: t };
+        tb.people[connId] = v;
+        teamCache.people[connId] = v;
+      } else if (t && tb.people[connId] && typeof tb.people[connId] === 'object') {
+        tb.people[connId] = { ...tb.people[connId], token: t };
+      }
+    }
     outcome = res.ok
       ? classifyTokenCheck({ ok: true, memberCount: Array.isArray(data.members) ? data.members.length : 0, repoLabel })
       : classifyTokenCheck({ ok: false, error: data && data.error, detail: data && data.detail, code: data && data.code, repoLabel });
@@ -4564,21 +4577,52 @@ function loadTeamPeople(token, connId, fresh, background) {
     tb.people[connId] = 'loading';
     if (isCurrentMount(token) && viewMounted && cur === undefined) { /* the skeleton is already drawn */ } else if (isCurrentMount(token) && viewMounted) render(token);
   }
+  // V-3 (a): the SAME read answers for the GitHub token (`body.token`, the
+  // server's verdict under the same cache and TTL); a read that could not
+  // reach the server at all says "Can't check now" for a GitHub brain.
+  let verdict = null;
   fetch('/api/sharedbrain/' + encodeURIComponent(connId) + '/members' + (fresh ? '' : '?cached=1'))
     .then((res) => res.json().catch(() => ({})).then((body) => ({ res, body })))
     .then(({ res, body }) => {
       if (mine !== tb) return;
+      verdict = teamTokenFromReply(connId, body);
       if (!res.ok) throw errorFromResponse(res, body, 'Could not read who wrote it.');
-      const v = { members: Array.isArray(body.members) ? body.members : [], self: body.self_fellow_id || null, at: typeof body.cached_at === 'string' ? body.cached_at : new Date().toISOString() };
+      const v = { members: Array.isArray(body.members) ? body.members : [], self: body.self_fellow_id || null, at: typeof body.cached_at === 'string' ? body.cached_at : new Date().toISOString(), token: verdict };
       mine.people[connId] = v;
       teamCache.people[connId] = v;
     })
-    // A background re-read that fails keeps the kept reading (it stays dated).
-    .catch((err) => { if (mine === tb && !(background && cur && Array.isArray(cur.members))) mine.people[connId] = { error: plainError(err) }; })
+    // A background re-read that fails keeps the kept reading (it stays dated)
+    // but takes the new token verdict.
+    .catch((err) => {
+      if (mine !== tb) return;
+      if (!verdict && tokenCheckApplies(findConnection(connId))) verdict = { verdict: 'unreachable', checked_at: new Date().toISOString() };
+      if (background && cur && Array.isArray(cur.members)) { mine.people[connId] = { ...cur, token: verdict || cur.token || null }; return; }
+      mine.people[connId] = { error: plainError(err), token: verdict };
+    })
     .finally(() => {
       if (mine.peopleReading) mine.peopleReading.delete(connId);
       if (mine === tb && isCurrentMount(token) && viewMounted) render(token);
     });
+}
+
+/** The token verdict a members reply carries (V-3 a), or null. A REJECTED
+ *  verdict also opens the page's "GitHub rejected the stored token" notice
+ *  (never-hide: the person learns it on open, not only after Check now). */
+function teamTokenFromReply(connId, body) {
+  const t = body && body.token && typeof body.token === 'object' ? body.token : null;
+  if (!t || ['works', 'inconclusive', 'rejected', 'unreachable'].indexOf(t.verdict) === -1) return null;
+  const v = { verdict: t.verdict, checked_at: typeof t.checked_at === 'string' ? t.checked_at : new Date().toISOString() };
+  const conn = findConnection(connId);
+  const card = conn ? ensureCard(connId) : null;
+  if (card && !card.tokenChecking) {
+    if (v.verdict === 'rejected') {
+      card.tokenCheck = classifyTokenCheck({ ok: false, error: body.error, detail: body.detail, code: body.code || 'github-token-rejected',
+        repoLabel: conn.github_repo_owner + '/' + conn.github_repo_name });
+    } else if (v.verdict === 'works' && card.tokenCheck && card.tokenCheck.kind === 'rejected') {
+      card.tokenCheck = null;
+    }
+  }
+  return v;
 }
 
 /** Prefetch (B-21): the people for every connection on screen. A reading
@@ -4830,12 +4874,10 @@ function teamBrainModel(conn) {
       : { state: 'ready', rows: TM.peopleRows(p.members, p.self), asOf: 'As of ' + (fmtAge(p.at) || 'just now') };
 
   // ── This connection: one row (Pro: its facts) → the drawer ─────────
-  const facts = TM.connectionFacts(conn);
-  const tokenState = card.tokenChecking ? TP.stateMark('working', 'Checking…')
-    : verdict && verdict.kind === 'ok' ? TP.stateMark('ready', 'Token works')
-      : verdict && verdict.kind === 'rejected' ? TP.stateMark('error', 'Token rejected')
-        : verdict && verdict.kind === 'unknown' ? TP.stateMark('unknown', 'Not conclusive')
-          : '';
+  const facts = TM.connectionFacts(conn, { copyName: mirror ? teamName(mirror) : '' });
+  // V-3 (a): the token is checked when the page opens, in the SAME read as
+  // the people list (GET /:id/members' `token`), kept with it for 10 min.
+  const tokenState = teamTokenState(conn, card);
   // The safety flows, placed under This connection (never in a drawer).
   const panels = [];
   const repl = renderReplaceToken(conn, card, false);
@@ -4881,6 +4923,19 @@ function teamBrainModel(conn) {
   };
 }
 
+/** The token's mark on This connection (V-3 a): "✓ Token works · checked
+ *  ‹age›", "○ Can't check now", "✕ Token rejected", "○ Can't tell yet", or
+ *  "Checking…" while the read runs. '' for a brain with no GitHub token. */
+function teamTokenState(conn, card) {
+  if (!tokenCheckApplies(conn)) return '';
+  const p = tb.people[conn.id];
+  const reading = p === undefined || p === 'loading';
+  const t = p && typeof p === 'object' ? p.token : null;
+  const mk = TM.tokenMark(t, { checking: !!card.tokenChecking, reading });
+  if (!mk) return TP.stateMark('off', 'Can’t check now');
+  return TP.stateMark(mk.kind, mk.text, mk.checkedAt ? { asOfAt: mk.checkedAt, asOf: mk.checked, agePrefix: 'checked' } : undefined);
+}
+
 /** The whole main column in view mode. */
 function teamMainHtml() {
   const open = tb.openId ? findConnection(tb.openId) : null;
@@ -4920,12 +4975,12 @@ function teamDrawerContent(d) {
       name: conn.label || 'this Shared Brain', github, checking: !!card.tokenChecking,
       tokenLine: TOKEN_EXPIRY_NOTE + (verdict && verdict.message ? ' ' + groupWords(verdict.message) : ''),
       tokenKind: card.tokenChecking ? 'working' : verdict ? (verdict.kind === 'ok' ? 'ready' : verdict.kind === 'rejected' ? 'error' : 'unknown') : undefined,
-      tokenStateHtml: card.tokenChecking ? TP.stateMark('working', 'Checking…') : verdict && verdict.kind === 'ok' ? TP.stateMark('ready', 'Token works')
-        : verdict && verdict.kind === 'rejected' ? TP.stateMark('error', 'Token rejected') : '',
+      // The same mark the page draws (one reading, V-3 a).
+      tokenStateHtml: teamTokenState(conn, card),
       tokenNoticeHtml: verdict && verdict.kind === 'rejected' ? renderErrorDetail(verdict.detail, verdict.code) : '',
       leavesLine: SBM.whatLeaves(conn, teamName).line,
       admin: role === 'admin' && adminAffordances(conn, card).showRotate,
-      facts: TM.connectionFacts(conn),
+      facts: TM.connectionFacts(conn, { copyName: mirrorDomainFor(conn) ? teamName(mirrorDomainFor(conn)) : '' }),
       skipsHtml: sk ? '<p class="tb-quiet">' + escapeHtml(sk.meta) + '</p>' : '',
       leaveAsk: !!d.leaveAsk, leaving: card.acting === 'leave',
       leaveWords: SBM.leaveConfirmWords(mirrorDomainFor(conn)),

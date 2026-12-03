@@ -858,6 +858,12 @@ const E = {
     lead: 'Combine merges what people sent into the shared wiki. The AI is asked only where two people disagree.',
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
+  'team.sends': {
+    label: 'About Sends',
+    title: 'Sends',
+    lead: 'How many times this person has sent pages to the group. One send can carry many pages.',
+    guide: { key: 'shared.page', heading: 'Shared Brain' },
+  },
   // Fix round A (gate #8): the model line under Health's AI offer, folded
   // behind the lane's ⓘ in Simple (Pro keeps the line).
   'domains.health-ai': {

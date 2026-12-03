@@ -77,7 +77,8 @@ export function onePrimaryBroken(msg) {
 export function stateMark(kind, text, o) {
   const k = kind === 'none' ? 'off' : kind;
   const at = o && typeof o.asOfAt === 'string' && o.asOfAt ? o.asOfAt : '';
-  const asOf = at ? ' · as of <span data-age-at="' + esc(at) + '" data-age-text>' + esc((o && o.asOf) || 'just now') + '</span>' : '';
+  const lead = o && o.agePrefix === 'checked' ? 'checked' : 'as of';
+  const asOf = at ? ' · ' + lead + ' <span data-age-at="' + esc(at) + '" data-age-text>' + esc((o && o.asOf) || 'just now') + '</span>' : '';
   return '<span class="kit-mk kit-mk-' + k + ' tb-mk" data-state="' + k + '">' + markerShape(k) +
     '<span class="kit-mk-word">' + esc(text) + asOf + '</span></span>';
 }
@@ -272,11 +273,14 @@ export function brainPageHtml(m) {
   const people = peopleHtml(m.people || { state: 'loading' }, pro);
   const conn = connectionHtml(m.connection || {}, pro);
 
+  // "This connection" is ONE block in both modes (V-3 a, picture t6): its
+  // row (the token's state, › to the drawer); Pro adds the facts under the
+  // row INSIDE the same card — never a second heading or a second row.
   const body = (m.noticesHtml || '') + glance + sendBlock + sync +
     section('Who wrote it', people, { count: m.people && Array.isArray(m.people.rows) && m.people.state === 'ready' ? m.people.rows.length : undefined,
       info: infoTip({ id: 'tb-who-info', key: 'team.who-wrote' }) }) +
     (m.revokeHtml || '') +
-    (pro ? section('This connection', conn) : '<div class="tb-card tb-conn-card">' + conn + '</div>') +
+    '<div class="tb-card tb-conn-card">' + conn + '</div>' +
     (m.panelsHtml || '');
   return page({
     kind: 'brain',
@@ -303,20 +307,20 @@ function peopleHtml(p, pro) {
   if (!rows.length) return '<div class="tb-card"><p class="tb-quiet">Nobody has sent pages yet. People appear here after their first send.</p></div>' + asOf;
   if (pro) {
     const head = '<thead><tr><th scope="col" class="tb-th">Person</th><th scope="col" class="tb-th tb-num">Pages</th><th scope="col" class="tb-th">Share</th>' +
-      '<th scope="col" class="tb-th tb-num">Times sent</th><th scope="col" class="tb-th">Last sent</th><th scope="col" class="tb-th">First sent</th>' +
+      '<th scope="col" class="tb-th tb-num">Sends ' + infoTip({ id: 'tb-sends-info', key: 'team.sends' }) + '</th><th scope="col" class="tb-th">Last sent</th><th scope="col" class="tb-th">First sent</th>' +
       '<th scope="col" class="tb-th tb-th-chev"><span class="visually-hidden">Open</span></th></tr></thead>';
     const body = rows.map((r) => '<tr class="tb-tr">' +
-      '<th scope="row" class="tb-td tb-td-name"><span class="tb-avatar" aria-hidden="true">' + esc(r.initials) + '</span><span>' + esc(r.display) + '</span></th>' +
+      '<th scope="row" class="tb-td tb-td-name"><span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span><span>' + esc(r.display) + '</span></th>' +
       '<td class="tb-td tb-num" data-label="Pages">' + fmtCount(r.pages) + '</td>' +
       '<td class="tb-td" data-label="Share">' + shareBar(r.share) + '</td>' +
-      '<td class="tb-td tb-num" data-label="Times sent">' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</td>' +
+      '<td class="tb-td tb-num" data-label="Sends">' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</td>' +
       '<td class="tb-td" data-label="Last sent">' + esc(r.lastText) + '</td>' +
       '<td class="tb-td" data-label="First sent">' + esc(r.firstText) + '</td>' +
       '<td class="tb-td tb-td-chev"><button type="button" class="tb-chev-btn" data-tb-act="person" data-tb-id="' + esc(r.id) + '" id="tb-person-' + esc(r.id) + '" aria-label="Open ' + esc(r.display) + '">' + CHEV + '</button></td></tr>').join('');
     return '<div class="tb-card tb-table-wrap"><table class="tb-table tb-people-table" aria-label="Who wrote it">' + head + '<tbody>' + body + '</tbody></table></div>' + asOf;
   }
   return '<div class="tb-card">' + rows.map((r) => '<div class="tb-row tb-person">' +
-    '<span class="tb-avatar" aria-hidden="true">' + esc(r.initials) + '</span>' +
+    '<span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span>' +
     '<span class="tb-row-text"><span class="tb-row-title">' + esc(r.display) + '</span>' + (r.since ? '<span class="tb-row-line">' + esc(r.since) + '</span>' : '') + '</span>' +
     '<span class="tb-person-share"><span class="tb-share-words">' + fmtCount(r.pages) + (r.pages === 1 ? ' page' : ' pages') + (r.share === null ? '' : ' · ' + r.share + '%') + '</span>' + shareBar(r.share, true) + '</span>' +
     '<span class="tb-row-line tb-person-sent">' + esc(r.sentText) + '</span>' +
@@ -330,22 +334,22 @@ function shareBar(pct, bare) {
 }
 
 function connectionHtml(c, pro) {
-  if (pro && c.facts) {
-    const f = c.facts;
-    const cell = (label, value) => '<div class="tb-fact"><dt>' + esc(label) + '</dt><dd>' + value + '</dd></div>';
-    return '<div class="tb-card tb-facts-card"><dl class="tb-facts">' +
-      cell('Repository', f.repoUrl ? '<a class="tb-mono" href="' + esc(f.repoUrl) + '" target="_blank" rel="noopener">' + esc(f.repo) + '</a>' : '<span class="tb-mono">' + esc(f.repo) + '</span>') +
-      cell('Your copy', '<span class="tb-mono">' + esc(f.copy) + '</span>') +
-      cell('Last combine run', esc(f.lastCombine)) +
-      cell('Pages that failed to send', esc(String(f.failed))) +
-      cell('Your GitHub token', c.stateHtml || esc('not checked')) +
-      (f.adminToken ? cell('Admin token', esc(f.adminToken)) : '') +
-      '</dl>' + brainRow({ title: 'This connection', line: f.parts.join(' · '), icon: 'key', open: { act: 'connection', label: 'Open this connection', target: 'tb-conn-open' } }) + '</div>';
-  }
-  return brainRow({
+  const row = brainRow({
     title: 'This connection', line: (c.facts ? c.facts.parts : ['your GitHub token', 'what is shared']).join(' · '), icon: 'key',
     stateHtml: c.stateHtml || '', open: { act: 'connection', label: 'Open this connection', target: 'tb-conn-open' },
   });
+  if (!(pro && c.facts)) return row;
+  const f = c.facts;
+  const cell = (label, value) => '<div class="tb-fact"><dt>' + esc(label) + '</dt><dd>' + value + '</dd></div>';
+  const repo = (f.repoUrl ? '<a class="tb-mono" href="' + esc(f.repoUrl) + '" target="_blank" rel="noopener">' + esc(f.repoName || f.repo) + '</a>' : '<span class="tb-mono">' + esc(f.repoName || f.repo) + '</span>') +
+    (f.branch ? ' <span class="tb-quiet-inline">· ' + esc(f.branch) + '</span>' : '');
+  return row + '<dl class="tb-facts tb-facts-inrow">' +
+    cell('Repository', repo) +
+    cell('Your copy', esc(f.copy)) +
+    cell('Last combine', esc(f.lastCombine)) +
+    cell('Pages that failed to send', esc(String(f.failed))) +
+    (f.adminToken ? cell('Admin token', esc(f.adminToken)) : '') +
+    '</dl>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
