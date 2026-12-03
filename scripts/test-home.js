@@ -233,5 +233,22 @@ section('§7 gate final #1 — Home and the Projects sidebar count a kept readin
   eq(HM.KEPT_READING_FRESH_MS, PM.KEPT_READING_FRESH_MS, 'one day rule, declared once');
 }
 
+// ═════════════════════════════════════════════════════════════════════════
+section('§8 gate final #4 — the folder in the user\'s terms, never a temp path');
+{
+  const { displayFolderPath: d } = await import('../src/brain/display-path.js');
+  const mac = { home: '/Users/ann', tmp: '/var/folders/r0/abc/T' };
+  eq(d('/Users/ann/Curator', mac), '~/Curator', 'the home folder reads ~');
+  eq(d('/Users/annabel/Curator', mac), '/Users/annabel/Curator', 'another user\'s folder that merely starts the same is not shortened');
+  eq(d('/var/folders/r0/x/T/curator-demo/domains', mac), null, 'a macOS temp folder is never shown');
+  eq(d('/private/tmp/e2e/domains', mac), null, '/private/tmp is never shown');
+  eq(d('/Volumes/Ext/brain', mac), '/Volumes/Ext/brain', 'a folder outside home is shown as it is');
+  const win = { home: 'C:\\Users\\ann', tmp: 'C:\\Users\\ann\\AppData\\Local\\Temp' };
+  eq(d('C:\\Users\\ann\\Curator', win), '~/Curator', 'Windows: the home folder reads ~');
+  eq(d('C:\\Users\\ann\\AppData\\Local\\Temp\\x', win), null, 'Windows: a temp folder is never shown');
+  const page = homePageHtml({ pro: false, needs: [], cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
+  ok(/your knowledge folder · plain markdown, yours/.test(words(page)) && !/\/var\/folders/.test(page), 'with no showable folder the quiet line says "your knowledge folder"');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

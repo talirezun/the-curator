@@ -1,3 +1,4 @@
+import { displayFolderPath } from '../brain/display-path.js';
 import { Router } from 'express';
 import { existsSync, readFileSync, realpathSync } from 'fs';
 import { exec } from 'child_process';
@@ -443,8 +444,12 @@ function guardConcurrent(action) {
  * server would refuse.
  */
 router.get('/', (_req, res) => {
+  const cfg = getConfig();
   res.json({
-    ...getConfig(),
+    ...cfg,
+    // Gate final #4: the knowledge folder in the user's terms ("~/…"), null
+    // for a temporary folder — the quiet lines show this, never a temp path.
+    domainsPathShort: displayFolderPath(getDomainsDir()),
     defaultDomain: getDefaultDomain(),
     releaseChannel: getReleaseChannel(),
     backgroundMode: getBackgroundMode(),

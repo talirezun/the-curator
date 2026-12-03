@@ -4793,7 +4793,12 @@ function renderProjectsPage() {
     menuHtml: renderListboxHtml(prjMoreCfg()),
     counts: { harnesses: rows ? rows.length : undefined },
     panelHtml: panel,
-    quietPath: domain && project ? domain + '/state/' + (project === domain ? '' : project + '/') + ' · plain markdown in your knowledge folder' : '',
+    // Gate final #4: the footer says WHAT the folder is — this project's
+    // notes, kept with its domain — never a bare `state/` path in Simple (it
+    // read as "my project is filed inside that domain?"); Pro adds the path.
+    quietPath: domain && project ? (pro
+      ? domain + '/state/' + (project === domain ? '' : project + '/') + ' · this project’s notes, plain markdown in your knowledge folder'
+      : 'This project’s notes · kept with the ' + domain + ' domain, plain markdown in your knowledge folder') : '',
   });
 }
 

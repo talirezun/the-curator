@@ -353,6 +353,16 @@ section('§9 gate final #1 — a project that is not open: the sidebar counts it
   ok(bad.length === 0, 'over every real payload, fresh and 3 days old: the sidebar ◆ = Home\'s count, and an old reading marks nothing (' + PAYLOADS.length + ' payloads)', bad.join('; '));
 }
 
+section('§10 gate final #4 — the footer says what the folder is; Simple never shows a state/ path');
+{
+  const d = payload(PAYLOADS[0].name);
+  const gs = glue(d, READ); gs.api.renderProjectsPage();
+  const gp = glue(d, READ, { pro: true }); gp.api.renderProjectsPage();
+  const sq = String(gs.calls.page.quietPath || ''); const pq = String(gp.calls.page.quietPath || '');
+  ok(!/state\//.test(sq) && /This project’s notes · kept with the early-computing domain/.test(sq), 'Simple: "This project’s notes · kept with the ‹domain› domain", no state/ path', sq);
+  ok(/^early-computing\/state\/exhibit-site\/ · this project’s notes/.test(pq), 'Pro: the path, said for what it is', pq);
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

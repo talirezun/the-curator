@@ -42,6 +42,7 @@ const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.rejec
 
 function folderWord(p) {
   if (typeof p !== 'string' || !p) return '';
+  if (/^\/(private\/)?(var\/folders|tmp)(\/|$)|\\AppData\\Local\\Temp(\\|$)/i.test(p)) return '';
   return p.replace(/^\/Users\/[^/]+/, '~').replace(/^\/home\/[^/]+/, '~').replace(/^[A-Za-z]:\\Users\\[^\\]+/, '~');
 }
 
@@ -81,7 +82,9 @@ export async function readHome() {
   }));
   return {
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
-    team, projects, sync, folder: folderWord(config && config.domainsPath), missing,
+    // Gate final #4: the server's own short form ("~/Curator"); a temporary
+    // folder is null and the line says "your knowledge folder", never a temp path.
+    team, projects, sync, folder: config && typeof config.domainsPathShort === 'string' ? config.domainsPathShort : (config && 'domainsPathShort' in config ? '' : folderWord(config && config.domainsPath)), missing,
   };
 }
 
