@@ -16,6 +16,7 @@ import configRouter, { maybeAutoSyncOpenRouter } from './routes/config.js';
 import healthRouter from './routes/health.js';
 import { startHealthBackground, noteMutatingRequestStart, noteMutatingRequestEnd } from './brain/health-background.js';
 import rawNamesRouter from './routes/raw-names.js';
+import computersRouter, { presenceRouter } from './routes/computers.js';
 import mcpRouter    from './routes/mcp.js';
 import mcpInstallRouter from './routes/mcp-install.js';
 import compileRouter from './routes/compile.js';
@@ -232,6 +233,8 @@ app.use('/api/sync', syncRouter);
 app.use('/api/config',  configRouter);
 app.use('/api/health',  healthRouter);
 app.use('/api/raw-names', rawNamesRouter);
+app.use('/api/computers', computersRouter);
+app.use('/api/presence', presenceRouter);
 // v3.85.0 — "My Curator in your tools": writes OTHER tools' MCP configs, so its
 // POSTs carry their own stricter gate (Origin REQUIRED) — see the router.
 app.use('/api/mcp/install', mcpInstallRouter);

@@ -450,6 +450,7 @@ const OFFLINE = [
   'test-health-background.js', // C-7: the background Health scan — every busy signal alone closes the idle gate (incl. the real write registry and the real mutating-request counter), one domain per tick oldest first, mirrors never, the domains folder byte-identical, a log mark that moves mid-scan is not recorded, back-off on a throw.
   'test-in-use.js', // C-3/C-13: in use as ONE pure function — each clause alone, the 14 d/30 d windows at ±1 ms (literal), an other-labelled session named by a save within ±2 s and not 3 s, claude-desktop never counts, CLIENT_TO_HARNESS covers every mcp-clients id with a real adapter id (read from the modules), and the setup payload carries tools[].use and toFix[].inUse.
   'test-sessions-route.js', // C-5: GET /api/memory/:d/:p/sessions over 70 scopes / 71 pairs (past the 60-pair index cap): buckets add up at the 7/30/90-day edges, recent uncapped, past paged without overlap, rows named by the newest pair, saves across machines; listWorkingScopes still caps at 60.
+  'test-computers-route.js', // C-1/C-2/C-4/C-13: the computer resolver (sibling edges from either side, names user→default→tidied host, \' · 2\'), GET /api/computers (OS name only here, hostile names refused on read, no absolute path), PUT /this (400, published:false with Sync off), GET /api/presence (in use now, a chat app never a harness, others saves only).
   // ── end v4.12.0 package A ─────────────────────────────────────────────────
 ];
 
