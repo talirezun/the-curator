@@ -3,7 +3,7 @@
    (app.js). Classes `kit-drawer-*` only; the panel, scrim and ✕ are the
    reader's own (shell.css). */
 .kit-drawer { display: flex; flex-direction: column; min-height: 100%; }
-.kit-drawer-head { display: grid; gap: var(--space-3); padding-right: var(--space-12); /* v4.11.2 (E1): clear of the ✕ on the kicker's row */ }
+.kit-drawer-head { display: grid; gap: var(--space-3); padding-right: var(--kit-drawer-head-room, var(--space-12)); /* v4.11.2 (E1): clear of the ✕ on the kicker's row */ }
 .kit-drawer-kicker { display: inline-flex; align-items: center; gap: var(--space-4); margin: 0; font: var(--weight-regular) var(--text-sm)/1.2 var(--font-sans); color: var(--text-3); }
 .kit-drawer-title-row { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 .kit-drawer-title { margin: 0; font: var(--weight-semibold) var(--text-xl)/1.2 var(--font-sans); letter-spacing: -0.01em; color: var(--text); overflow-wrap: anywhere; }
@@ -27,7 +27,7 @@
    panel under its bar; the footer is outside the scroll, flush at the
    bottom, opaque, and a Tab-focused control scrolls clear of nothing. */
 .kit-drawer[data-kit-drawer] { flex: 1 1 auto; min-height: 0; }
-.kit-drawer-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-10); padding: var(--space-12) 28px var(--space-12); scroll-padding-bottom: var(--space-12); }
+.kit-drawer-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-10); padding: var(--space-12) var(--kit-drawer-close-room, 28px) var(--space-12) 28px; scroll-padding-bottom: var(--space-12); }
 .kit-drawer-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-8) 28px; border-top: 1px solid var(--border-subtle); position: relative; z-index: 2; background: var(--surface-overlay); }
 .kit-drawer-foot-start, .kit-drawer-foot-end { display: inline-flex; flex-wrap: wrap; gap: var(--space-4); }
 .kit-drawer-foot-end { margin-left: auto; }
