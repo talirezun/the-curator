@@ -933,12 +933,27 @@ try {
       const okOrder = els.every((e, i) => i === 0 || (els[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
       return { ok: okOrder, cross: root.querySelectorAll('[data-part="cross-door"]').length, ring: !!root.querySelector('.kit-steps-item.is-now') };
     }, PARTS);
+    // At 375 px the rail is the top bar's menu: a person opens the menu first, then presses the place.
+    const railTo = async (view) => {
+      if (await page.evaluate(() => { const b = document.getElementById('rail-menu-toggle'); return !!b && b.offsetParent !== null && b.getAttribute('aria-expanded') !== 'true'; })) {
+        await pressAt('#rail-menu-toggle');
+        await until('the phone menu', () => (document.getElementById('rail-menu-toggle') || {}).getAttribute('aria-expanded') === 'true', null, 8000);
+        await delay(250);
+      }
+      await pressAt('#rail [data-view="' + view + '"]');
+    };
     for (const [w, h, dpr] of [[1440, 1000, 1], [375, 812, 2]]) {
       for (const pro of [false, true]) {
         const tag = w + (pro ? ' Pro' : ' Simple');
         await page.setViewport(w, h, dpr);
+        // setPro reloads the page it is on and waits for Projects' tabs, so go to Projects first
+        // (the step before R15 leaves the app on Your brain).
+        if (!(await exists('.prj-page [role="tablist"]'))) {
+          await railTo('memory');
+          await until('Projects before the mode change', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+        }
         await setPro(pro);
-        await pressAt('#rail [data-view="memory"]');
+        await railTo('memory');
         await until('Projects', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
         await tab('now');
         const nextFirst = await page.evaluate(() => {
@@ -961,12 +976,16 @@ try {
           JSON.stringify({ start, nextFirst }));
         step(tag + ': no sideways scroll inside the agent door', await page.evaluate(() => { const p = document.querySelector('#reader-root .reader-panel'); return !!p && p.scrollWidth <= p.clientWidth + 1; }));
         // A pick: the ring moves to step 2, step 1 is done with the name and Change.
-        await pressAt('#prj-pick-q-list [data-kit-row^="pick:"] [data-kit-row-open]');
-        await until('the picked harness', () => !!document.querySelector('#reader-root .kit-steps-item.is-now'), null, 15000);
-        step(tag + ': after a pick the ring is on step 2, step 1 is ✓, and Change goes back', await page.evaluate(() => {
-          const it = [...document.querySelectorAll('#reader-root .kit-steps-item')];
-          return it[0] && it[0].getAttribute('data-step-state') === 'done' && it[1] && it[1].getAttribute('data-step-state') === 'now'
-            && !!document.querySelector('#reader-root .kit-pick-change [data-prj-connect="back"]') && !document.querySelector('#reader-root [data-rail-kind="preview"]'); }));
+        // Pick the row that needs you first ("Start here") when there is one; a
+        // harness that already resumes has every step done and no ring.
+        await pressAt(start.firstNeed ? '#prj-pick-q-list [data-kit-row="pick:' + start.firstNeed + '"] [data-kit-row-open]' : '#prj-pick-q-list [data-kit-row^="pick:"] [data-kit-row-open]');
+        await until('the picked harness', () => !document.querySelector('#reader-root [data-rail-kind="preview"]') && document.querySelectorAll('#reader-root .kit-steps-item').length >= 2, null, 15000);
+        const picked = await page.evaluate(() => {
+          const it = [...document.querySelectorAll('#reader-root .kit-steps-item')].map((i) => i.getAttribute('data-step-state'));
+          return { it, change: !!document.querySelector('#reader-root .kit-pick-change [data-prj-connect="back"]'), rings: it.filter((x) => x === 'now').length };
+        });
+        step(tag + ': after a pick step 1 is ✓, Change goes back, and ONE ring on the first step left for a harness that needs you (none when every step is done)',
+          picked.it[0] === 'done' && picked.change && (start.firstNeed ? picked.rings === 1 && picked.it.indexOf('now') >= 1 : (picked.rings === 1 || picked.it.every((x) => x === 'done'))), JSON.stringify({ picked, firstNeed: start.firstNeed }));
         if (w === 1440 && !pro) await shot('c2-connect-agent-harness');
         // The other door, through its one quiet line.
         await pressAt('#reader-root [data-prj-connect="back"]');
@@ -987,6 +1006,10 @@ try {
       }
     }
     await page.setViewport(1440, 1000, 1);
+    if (!(await exists('.prj-page [role="tablist"]'))) {
+      await railTo('memory');
+      await until('Projects before the mode change', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+    }
     await setPro(false);
   }
 
