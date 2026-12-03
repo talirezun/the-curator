@@ -459,6 +459,21 @@ section('§5 the drawers');
     'before a first send, the steps rail says Combine and none of the forbidden words', labels);
 }
 
+// ═════════════════════════════════════════════════════════════════════════
+section('§6 v4.11.1 — the AI-paid button is ONE shape: the price inside after a dot, no divider (gate-3 #7)');
+{
+  const css = readFileSync(join(ROOT, 'src/public/next/shared/button.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const all = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)];
+  const rules = (sel) => all.filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
+  const paidRules = all.filter((m) => /kit-btn-(paid|cost|label)/.test(m[1])).map((m) => m[2]).join(';');
+  ok(rules('.kit-btn-cost') && !/border/.test(paidRules), 'no rule of the paid button draws a border (the divider is gone)', paidRules.slice(0, 300));
+  ok(/content:\s*"(\\00B7|·)"/.test(rules('.kit-btn-cost::before')), 'the price follows a dot, drawn by .kit-btn-cost::before', rules('.kit-btn-cost::before'));
+  ok(!/padding-right:\s*0/.test(rules('.kit-btn-paid')), 'the paid button keeps its own padding (one face, not a split face)', rules('.kit-btn-paid'));
+  const b = button({ kind: 'primary', size: 'sm', label: 'Send 6', paid: { low: 0.004, high: 0.022 } });
+  ok((b.match(/<span class="kit-btn-cost">/g) || []).length === 1 && !/kit-btn-sep|kit-btn-div/.test(b) && /Send 6/.test(words(b)) && /≈ \$0\.004/.test(words(b)),
+    'the same API: one label and one cost inside ONE <button>, no divider element', b);
+}
+
 // V-4 (owner, 2026-12-03): the backup verb is "Back up now" everywhere. A stale-word scan.
 {
   const { readdirSync, statSync } = await import('node:fs');

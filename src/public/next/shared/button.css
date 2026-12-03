@@ -7,23 +7,24 @@
 .kit-btn .kit-ic { flex: none; }
 .kit-btn[aria-disabled="true"] { opacity: var(--opacity-disabled); cursor: not-allowed; }
 
-/* AI-paid: [✦ label | ≈ $0.003] — the price ON the button that spends it. */
-.kit-btn-paid { gap: 0; padding-right: 0; }
-.kit-btn-label { display: inline-flex; align-items: center; gap: var(--space-3); padding-right: var(--space-5); }
+/* AI-paid: [✦ label · ≈ $0.003] — the price ON the button that spends it,
+   ONE shape (v4.11.1, gate-3 #7): the price sits inside after a dot, with no
+   divider, so a paid button reads as one button, not a button and a tag. The
+   dot is drawn here (::before), so the accessible name stays "Send 23 ≈ $…". */
+.kit-btn-paid { gap: var(--space-3); }
+.kit-btn-label { display: inline-flex; align-items: center; gap: var(--space-3); }
 .kit-btn-paid .kit-btn-label .kit-ic { color: var(--accent-text); }
 .kit-btn-cost {
-  align-self: stretch;
   display: inline-flex;
   align-items: center;
-  padding: 0 var(--space-5);
-  border-left: 1px solid var(--border-strong);
+  gap: var(--space-3);
   font: var(--weight-medium) var(--text-xs)/1 var(--font-mono);
   color: var(--text-2);
 }
+.kit-btn-cost::before { content: "\00B7"; font-family: var(--font-sans); opacity: 0.7; }
 .kit-btn-paid[data-kit-btn="primary"] .kit-btn-cost,
 .kit-btn-paid[data-kit-btn="primary"] .kit-btn-label .kit-ic {
   color: inherit;
-  border-left-color: color-mix(in srgb, currentColor 35%, transparent);
 }
 
 /* The icon button: square, quiet. Its label is its accessible name. */
