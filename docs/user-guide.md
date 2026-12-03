@@ -3069,8 +3069,8 @@ optional, because the context layer and the MCP bridge do not need one.
  Plain markdown, yours · backed up 2 h ago.
 
  NEEDS YOU ◆4
- ┃ △ 23 pages are ready to send to Lab Notes        [ Send 23 │ ≈ $0.02–0.11 ]
- ┃   Team's brain · from Early Computing · only an AI summary of each page is shared, never your source
+ ┃ △ 23 pages are ready to send to Lab Notes        [ ✦ Send 23 · ≈ $0.02–0.11 ]
+ ┃   Team's brain · from Early Computing · The group gets an AI summary of each page, never your original files
  ┃ ✳ 3 choices wait in Early Computing                             [Review…]
  ┃ ◎ tidepool: 2 need a step before the next session                  [Open]
 
@@ -3104,51 +3104,79 @@ optional, because the context layer and the MCP bridge do not need one.
 ```
  Team's brain / Shared Brains                    [Ask a Shared Brain] [+ Start or join]
  Shared Brains
- You're in 3 Shared Brains · ◆ Pages wait to send
+ You're in 3 Shared Brains ◆ Pages wait to send
 
- SHARED BRAIN          FROM YOUR DOMAIN   YOUR PAGES → GROUP   GROUP → YOUR COPY
- Lab Notes   admin     Early Computing    ◆ 23 to send         ✓ Pulled 1 day ago   [Send 23 │ ≈ $…]
+ SHARED BRAIN          FROM YOUR DOMAIN   YOU SEND             YOU GET
+ Lab Notes   admin     Early Computing    ◆ 23 to send         ✓ Pulled 1 day ago   [✦ Send 23 · ≈ $…]
  Star Club   member    Night Sky          ✓ All sent           ○ Pulled 6 days ago  [Get updates]
  Book Circle reads only —                 —                    ✓ Pulled 1 day ago
 ```
 
-The table's **columns are the legend**: what you send, and what you get. One button per row; the
-violet one is the first Shared Brain that needs you. **There is no "In sync"**: The Curator cannot
+The table's **columns are the legend**: **You send** and **You get** (until v4.11.1 the heads were
+arrows, *Your pages → group* and *Group → your copy*). **One button per row**: a row that waits to
+send offers only **Send**, and its *○ Not pulled yet* is a state — **Get updates** is one press
+away on the brain's page. The violet button is the first Shared Brain that needs you. An AI-paid
+button is one shape: its price sits inside it after a dot. **There is no "In sync"**: The Curator cannot
 know what the group has written since your last pull without asking GitHub, so it says when you
 last pulled — ✓ for a recent pull, ○ (neutral, never a need) for an older one, with **Get updates**
-beside it. **Start or join** (top right) opens a drawer with two doors — **Join** (paste an invite)
-and **Start a new one** (you'll be its admin; make the empty repository on GitHub first) — and
-**Continue** opens the setup wizard at that door. If Shared Brain is off on this computer, the
-same press turns it on.
+beside it. **Start or join** (top right) opens a drawer with two doors — **Join** and **Start a
+new one** (you'll be its admin; make the empty repository on GitHub first). The chosen door is
+tinted and carries ✓, under it a rail *Step 1 of 4*. **Join's first step is in the drawer**: paste
+the invite code someone sent you in **The invite code** — it is not a password — and it is read at
+once, on this computer, with no request (*✓ Read: Lab Notes · lab/lab-notes*, or why it cannot be
+read). **Continue to join** lights up then, and opens the setup wizard **at its token step** with
+the invite already in it; steps 2–4 continue on the page, so your GitHub token is never typed into
+a drawer that Esc or a click outside could close. (The wizard asks this computer's server to read
+the code again; if it refuses, the wizard goes back to its first step and says why.) **Continue to
+start** opens the wizard at its first step. If Shared Brain is off on this computer, the same press
+turns it on.
 
 ### One Shared Brain's page
 
 Press a Shared Brain's name. Member and admin share **one page**; the breadcrumb **Shared
 Brains** goes back.
 
+The header says how many pages wait — *◆ 23 to send* — and that number is said **twice only**: in
+the header and on the Send row.
+
 1. **The picture**: you (and your domains) and the others → the shared wiki → your read-only copy.
-   Your arrow turns amber with *◆ N to send* when pages wait.
+   Your arrow turns amber with *◆ to send* when pages wait (the count is in the header); the arrow
+   to your copy says **get updates**. A long Shared Brain name wraps inside its box (the full name
+   shows when you point at it).
 2. **The Send row**, amber, only when pages wait: *“23 pages from Early Computing are ready to
-   send”*, its reason — **only an AI summary of each page is shared, never your source** — and
-   **Send 23** with its price. Send asks first, with the price; nothing leaves until you confirm.
-   Before your first send, a short steps rail shows what comes next.
-3. **Send and receive**: **Get the group's updates** (*Pulled N days ago*, **Get updates**) and, for
-   an admin, **Combine new sends into the shared wiki** (it was *Run synthesis*). Combine says what
-   waits — *“1 person sent since”* — or *“Nothing new to combine”* with no button. That last
-   is said only from a current reading: who wrote it is asked again each time you open Team's
-   brain, and a reading older than ten minutes (or from before your own last send) reads
-   *“None seen · as of ‹age›”* and keeps **Combine**. Its price is
-   **per difference** (≈ $0.0005 per difference): how many differences a run meets is only known
-   while it runs, so there is never a made-up total; the outcome says what it did.
-4. **Who wrote it**: the people who have **sent** pages, each with their share. Someone you invited
-   appears after their first send. It is read from GitHub once and kept (*“As of 5 min ago ·
-   Read again”*); a send, a pull or a Combine reads it again. Pro shows it as a table (pages,
-   share, times sent, last and first sent). An admin removes someone from **their** drawer.
-5. **This connection**: one row that opens a drawer — your GitHub token (**Check now**,
-   **Replace token…**), what is shared, the admin token (**Rotate…**, admin only), the facts, and
-   **Leave ‹name›…**, which asks first and says what it removes (this connection only; your files
-   and your copy stay). Typed tokens and the shown-once new admin token always appear **on the
-   page**, never inside the drawer, so nothing secret can be lost by closing it.
+   send”*, then *your first send* (or *new or changed since ‹age›*) and the one sentence **The group
+   gets an AI summary of each page, never your original files**, and **Send 23 · ≈ $…** — one
+   button with its price inside. Send asks first, with the price; nothing leaves until you confirm.
+   There is no separate “Before your first send” checklist (retired in v4.11.1): the Send row is the
+   next step.
+3. **Send and receive**: **Get the group's updates** (*Pulled N days ago*, **Get updates**; on a new
+   brain where nobody has sent and nothing was combined, *○ Nothing to get yet* and no button) and,
+   for an admin, **Combine what people sent** ⓘ (it was *Run synthesis*). Combine says what waits —
+   *● 1 person sent since*, a grey dot (work is there, nothing is wrong) — or *Nothing new to
+   combine · as of ‹age›* with no button; one that never ran with nobody who sent reads *○ Not run
+   yet · nobody has sent*. “Nothing new” is said only from a current reading: who wrote it is asked
+   again each time you open Team's brain, and when a reading turns ten minutes old while the page
+   is open (or was taken before your own last send) the page redraws it as *None seen · as of
+   ‹age›* and keeps **Combine**. Its price is **per difference** (≈ $0.0005 per difference): how
+   many differences a run meets is only known while it runs, so there is never a made-up total;
+   the outcome says what it did.
+4. **Who wrote it**: the people who have **sent** pages, each with their share; the shares always
+   add up to 100%. Someone you invited appears after their first send. It is read from GitHub once
+   and kept (*“As of 5 min ago · Check again”*); a send, a pull or a Combine reads it again. Pro
+   shows it as a table (pages, share, **Sends** ⓘ — how many times they sent — last and first
+   sent); your own row's badge reads *You*. An admin removes someone from **their** drawer.
+5. **This connection**: one block, the same in Simple and Pro. Its row says your GitHub token's
+   state, **checked when the page opens** in the same read as Who wrote it and kept with it for ten
+   minutes: *✓ Token works · checked just now*, *○ Can't check now* (offline), *✕ Token rejected*
+   (the page also says what to do), or *○ Can't tell yet* when nobody has sent anything the read
+   could prove the token with. Pro adds the facts under the row, in the same block: **Repository**
+   (*owner/name · branch*), **Your copy** by name (*Lab Notes · read-only, on this computer*), **Last
+   combine**, **Pages that failed to send** and **Admin token** (*kept on this computer*). The row's
+   › opens a drawer — your GitHub token (**Check now**, **Replace token…**), what is shared, the
+   admin token (**Rotate…**, admin only), the facts, and **Leave ‹name›…**, which asks first and
+   says what it removes (this connection only; your files and your copy stay). Typed tokens and
+   the shown-once new admin token always appear **on the page**, never inside the drawer, so
+   nothing secret can be lost by closing it.
 
 **Invite** (admins of a GitHub Shared Brain) is a header button: a three-step drawer — add them as
 a collaborator on GitHub (**Open GitHub**), **Copy the invite code**, they join with it. The code

@@ -75,11 +75,19 @@ You CANNOT proceed without accepting the GitHub collaborator invitation. The Cur
 
 ### Step-by-step wizard
 
-On the page of the domain you will contribute, press **··· › Join a Shared Brain…** (or, on the
-**Team's brain** on the rail, **Join a Shared Brain…**; on the full Shared Brain page, **Join →** on
-the **I have an invite token** card). Opened from a domain, that domain is already ticked at step 4. A
-wizard sheet comes down from the top of the window with a 5-step progress bar
-(Token → Access → Your token → Domains → Save) and a **Step N of 5** counter under the title.
+On the page of the domain you will contribute, press **··· › Join a Shared Brain…** (or, in
+**Team's brain** on the rail, **Start or join**). Both open the **Start or join** drawer on the
+**Join** door (tinted, with ✓) and a rail *Step 1 of 4*. **Step 1 is in the drawer** *(v4.11.1)*:
+paste your invite code (`sbi_...`) into **The invite code** — it is not a password. It is read at
+once, on this computer, with no request: *✓ Read: ‹brain› · ‹owner/repo›*, or a plain reason it
+cannot be read. **Continue to join** lights up then. Steps 2–4 continue on the page: the wizard sheet
+comes down from the top of the window **already at its token step** (*Your token*), with the invite
+in it and the cursor in the token field, so your GitHub token is never typed into the drawer. The
+wizard has a 5-step progress bar (Token → Access → Your token → Domains → Save) and a **Step N of
+5** counter under the title; **← Back** reaches *Access* (accept GitHub's email invitation) and the
+token step. The wizard asks this computer's server to read the code again as it opens; if the server
+refuses it, or this computer is already connected to that brain, the wizard goes back to its first
+step and says why. Opened from a domain, that domain is already ticked at step 4.
 
 Two things about the wizard as a whole, because they are not obvious:
 
@@ -111,9 +119,9 @@ Two things about the wizard as a whole, because they are not obvious:
 
 #### Step 1 — Token
 
-Paste your invite token (`sbi_...`) into the field. After ~300ms a green preview appears showing
-the brain name, the repository, the branch and the folder inside the repository. Click
-**Continue →**.
+Filled from the drawer when you came that way. Otherwise (or after **← Back**), paste your invite
+token (`sbi_...`) into the field. After ~300ms a green preview appears showing the brain name, the
+repository, the branch and the folder inside the repository. Click **Continue →**.
 
 If you come back and **change** this token later, the wizard clears the access token you pasted on
 step 3 and says why: that token was checked against the *previous* repository, and that answer says
@@ -302,9 +310,14 @@ Send each contributor:
 
 You're done with setup. Daily ongoing operations are in [`docs/shared-brain-admin.md`](shared-brain-admin.md).
 
-### Step E — The Next steps checklist (v4.7.0)
+### Step E — The Next steps checklist (v4.7.0; retired in v4.11.1)
 
-A new brain's page in **Team's brain** opens with **Before your first send** steps, in Simple and Pro alike: a done step
+*Retired in v4.11.1 (gate round 3, picture t3):* a new brain's page no longer draws these steps. The
+amber Send row is the next step; **Get the group's updates** reads *○ Nothing to get yet* while
+nobody has sent and nothing was combined, and Combine reads *○ Not run yet · nobody has sent*. The
+text below is kept as the record of v4.7.0–v4.11.0.
+
+Until then, a new brain's page in **Team's brain** opened with **Before your first send** steps, in Simple and Pro alike: a done step
 shows ✓, the rest are numbered, each ticks from what has really happened, and the list leaves once
 every step is done. Until then, the group's shared wiki stays empty.
 
@@ -353,17 +366,17 @@ which GitHub token they need. Nothing about inviting needs Pro.
 <a id="the-domains-shared-brain-tab-v470"></a>
 ### One Shared Brain's page in Team's brain
 
-*Until December 2026 this was a tab on the domain's page, with a separate full page behind it; both are retired.* Everything you do with a brain happens on **its page in Team's brain** on the rail: press **Team's brain**, then the brain's name (the breadcrumb **Shared Brains** goes back to the list). Member and admin share one page. It opens with the brain's name, your role (*admin*, *member* or *read-only member*), how many pages are waiting (*N to send*), the repository, and **one sentence** about where things stand — for a just-created brain: *"You have 33 pages ready to send. You have not combined yet, so the shared wiki is empty until you do."* Then the [Before your first send](#step-e--the-next-steps-checklist-v470) steps while a step is open, then one row per task. Each row has one button; its confirm opens under the row, and its outcome stays under the row afterwards. (The current screen is also described in the [user guide](user-guide.md#one-shared-brains-page).)
+*Until December 2026 this was a tab on the domain's page, with a separate full page behind it; both are retired.* Everything you do with a brain happens on **its page in Team's brain** on the rail: press **Team's brain**, then the brain's name (the breadcrumb **Shared Brains** goes back to the list). Member and admin share one page. It opens with the brain's name, your role (*admin*, *member* or *read-only member*), how many pages are waiting (*◆ N to send* — said there and on the Send row only), who has sent, and a picture of how the brain moves (its arrow to your copy says *get updates*; a long name wraps inside its box). Then one row per task (there is no first-send checklist since v4.11.1). Each row has one button; its confirm opens under the row, and its outcome stays under the row afterwards. (The current screen is also described in the [user guide](user-guide.md#one-shared-brains-page).)
 
 | Row | What it says and does |
 |---|---|
 | **What leaves this computer** | One sentence: an AI summary of each new or changed page in the domains you chose — never your sources, and never your other domains — and where it goes. |
 | **Send your contributions** | How many pages are ready, and the price (below). **Send…** asks first: *"Send 23 pages from Early Computing? Each is summarised with ‹model› before it is sent — this spends API credits, about $x–$y for 23 pages. Nothing has been sent yet."* With nothing waiting, **Send…** does nothing. The outcome under the row says **Sent.** only when pages were sent; a send whose every page failed says **Nothing was sent.** (they retry on the next send), and one that found nothing changed says **Nothing new to send.** When a whole domain's push failed, the outcome is an attention notice that says so: **Nothing was sent: 1 domain failed.**, or **Sent, but 1 domain failed.** when another domain's pages went. |
-| **Combine new sends into the shared wiki** *(admin, both modes; it was *Run synthesis*)* | What waits (*"1 person sent since"*) or *"Nothing new to combine"*, and its price **per difference**. **Combine…** asks first, then merges every pending contribution into the shared wiki. |
+| **Combine what people sent** ⓘ *(admin, both modes; it was *Run synthesis*)* | What waits (*● 1 person sent since*, a grey dot: work is there, nothing is wrong), *Nothing new to combine · as of ‹age›*, or *○ Not run yet · nobody has sent*, and its price **per difference**. **Combine…** asks first, then merges every pending contribution into the shared wiki. A reading that turns ten minutes old while the page is open is redrawn as *None seen · as of ‹age›* and keeps Combine. |
 | **Invite someone** *(admin of a GitHub brain, both modes)* | **Invite…** opens the invite helper under the row: the Collaborators link, the invite token with **Copy invite token**, and what each person needs from GitHub (see [Inviting someone later](#inviting-someone-later-admin-v470)). |
 | **Get the group’s updates** | When you last got updates and the read-only `shared-…` domain it fills. **Get updates** runs at once (it spends nothing). |
 | **Skipped pages** *(only when there are some)* | Pages skipped after repeated failures, with **Retry on next push**. |
-| **This connection** *(GitHub brains)* | Opens a drawer: your GitHub token's state in words (*Not checked*, *Checked just now: it works*, *Checked: GitHub rejected it*), that GitHub tokens expire without notice, **Check now** and **Replace token…**. A rejected token is a notice on the page as well. |
+| **This connection** *(GitHub brains)* | ONE block in both modes. Its row says your GitHub token's state, **checked when the page opens** in the same read as *Who wrote it* and kept for ten minutes: *✓ Token works · checked just now*, *○ Can't check now* (offline), *✕ Token rejected*, or *○ Can't tell yet* (nothing sent yet that the read could prove it with). Pro adds the facts in the same block: Repository *owner/name · branch*, Your copy by name, Last combine, Pages that failed to send, Admin token *kept on this computer*. The › opens a drawer: that GitHub tokens expire without notice, **Check now** (the same read again) and **Replace token…**. A rejected token is a notice on the page as well. |
 | **Leave this Shared Brain…** | **Leave ‹name›…** (in **This connection**) shows today's consequences before anything happens (see [Leaving a Shared Brain](#leaving-a-shared-brain)). |
 
 **The price of a Send** is a typical range for the pages waiting, on the model that will summarise
@@ -598,7 +611,7 @@ brain's push, pull, synthesis, revoke or token replace is still running. Wait fo
 | Enable Shared Brain (beta) | A domain's **··· › Join a Shared Brain…** / **Start a new Shared Brain…** turns it on in the same press (v4.7.0); or **Team's brain** → the Enable button |
 | Join a group (contributor) | The domain's **··· › Join a Shared Brain…**, or **Team's brain** → **Join a Shared Brain…** → paste the invite token |
 | Start a new group (admin) | The domain's **··· › Start a new Shared Brain…**, or **Team's brain** → **Start a new Shared Brain…** |
-| What to do next on a new brain | The page's **Before your first send** steps (both modes) |
+| What to do next on a new brain | The page's amber **Send** row (the first-send checklist was retired in v4.11.1) |
 | Send your contributions | **Team's brain** → the Shared Brain's page → **Send your contributions** → **Send…** |
 | Get the group's updates | The page → **Get the group’s updates** → **Get updates** |
 | Combine (admin; it was Run synthesis) | The page → **Combine new sends into the shared wiki** → **Combine…** (both modes) |

@@ -271,7 +271,9 @@ Synthesis aggregates contributions into the collective wiki. It runs locally on 
 
 ### Manual trigger (every time the admin wants to merge)
 
-**Team's brain** → the Shared Brain's name → **Combine new sends into the shared wiki** (button **Combine…**; it was *Run synthesis*) — an admin row on the page, beside Send and Get updates, not inside a disclosure. A confirm step gives the price per difference before anything runs.
+**Team's brain** → the Shared Brain's name → **Combine what people sent** ⓘ (button **Combine…**; it was *Run synthesis*; the row was called *Combine new sends into the shared wiki* until v4.11.1) — an admin row on the page, beside Send and Get updates, not inside a disclosure. Its state says what waits: *● N people sent since* (a grey dot — work is there, nothing is wrong), *Nothing new to combine · as of ‹age›* (no button), or *○ Not run yet · nobody has sent* on a new brain. A confirm step gives the price per difference before anything runs.
+
+**Who wrote it** (Pro: a table — Person, Pages, Share, **Sends** ⓘ, Last sent, First sent) shows shares that always add up to 100% (largest remainder), and **This connection** is one block in both modes: the GitHub token's state, checked when the page opens in the same read as Who wrote it (*✓ Token works · checked just now*, or *○ Can't check now* offline), then in Pro the repository as *owner/name · branch*, your copy by name, the last combine, pages that failed to send and *Admin token · kept on this computer* (v4.11.1).
 
 ### Frequency recommendations
 
@@ -308,7 +310,7 @@ That's it. No new tokens, no admin action in the Curator.
 
 ### Re-displaying the invite token
 
-Lost the token? It is on the Shared Brain's page in both modes: **Team's brain** → the Shared Brain's name → **Invite someone** → **Copy invite token** (the invite helper also links the repository's Collaborators settings and says which GitHub token each person needs). It is there for as long as you are the admin, not only while the new brain's *Before your first send* steps are up, and needs no Pro. (Through v4.9 the older door was the connection card → **Admin controls — admin token & contributor revocation** → **Show invite token**, v3.0.5+.) The invite token is never your admin token: the admin token is secret and shown once, the invite token is pure metadata. The token is deterministic (pure metadata), so re-generating from the connection's stored settings reproduces the original — safe to show any time, safe to share with anyone.
+Lost the token? It is on the Shared Brain's page in both modes: **Team's brain** → the Shared Brain's name → **Invite someone** → **Copy invite token** (the invite helper also links the repository's Collaborators settings and says which GitHub token each person needs). It is there for as long as you are the admin, and needs no Pro (the new brain's *Before your first send* steps were retired in v4.11.1). (Through v4.9 the older door was the connection card → **Admin controls — admin token & contributor revocation** → **Show invite token**, v3.0.5+.) The invite token is never your admin token: the admin token is secret and shown once, the invite token is pure metadata. The token is deterministic (pure metadata), so re-generating from the connection's stored settings reproduces the original — safe to show any time, safe to share with anyone.
 
 > Note for connections created before v3.0.5: the data-handling-terms choice wasn't stored back then, so the re-displayed token defaults to *contributor retains*. If your brain uses the *organisational* IP mode, share your originally generated token instead (the card shows a caution in this case).
 
@@ -549,7 +551,7 @@ The `admin_token` is the one privileged credential in your Shared Brain. It gate
 |---|---|
 | Initial setup | Domains → a domain → **··· › Start a new Shared Brain…** (turns Shared Brain on in the same press), or **Team's brain** → **Start a new Shared Brain…** |
 | Add a contributor mid-cohort | GitHub repo → Settings → Collaborators → Add people |
-| Combine (it was Run synthesis) | **Team's brain** → the Shared Brain's page → **Combine new sends into the shared wiki** → **Combine…** (both modes; its confirm gives the price per difference) |
+| Combine (it was Run synthesis) | **Team's brain** → the Shared Brain's page → **Combine what people sent** → **Combine…** (both modes; its confirm gives the price per difference) |
 | See who has contributed | Card → **Admin controls — admin token & contributor revocation** → Revoke panel, or `GET /api/sharedbrain/:id/members` (v3.0.5+). For counts only, without opening the revoke panel: Card → **"Cohort & sharing details"** |
 | Revoke a contributor | The page's **Who wrote it** → the person's drawer → **Revoke…**; or `POST /api/sharedbrain/:id/revoke` |
 | Rotate the admin token | The page's **This connection** → **Rotate…** (admin only; since v3.43.0 the control appears only on a connection that already HOLDS one, and asks for the current token). There is no GENERATE path here any more — see §9. |
