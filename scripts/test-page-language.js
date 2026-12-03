@@ -499,6 +499,45 @@ const GRID = {
   ok(/Not checked yet\.$/.test(altText(healthRing({ unknown: true }))) && !/healthy/.test(altText(healthRing({ unknown: true }))) && !/0 of/.test(altText(healthRing({ unknown: true }))), 'ring: not checked is SAID, never a ring of zeros');
   throws(() => healthRing({ healthy: -1, free: 0, choice: 0 }), 'ring: a negative count THROWS');
   throws(() => healthRing({ healthy: 1, free: 0 }), 'ring: a missing count THROWS');
+  // 1b · THE CENTRE ALWAYS FITS (owner bug, v4.11.1: "3,521/3,537" on a 3,537-page
+  // domain crossed the ring's stroke). The centre is the FLOORED share of pages
+  // that are fine — never 100% unless all are, "<1%" (never 0%) when some are —
+  // over "healthy"; at most 4 characters at ANY count; the exact numbers live
+  // in the legend and the text alternative, never in the centre.
+  {
+    const centreOf = (h) => [...String(h).matchAll(/<text class="kit-viz-t-fig kit-ring-c-fig"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1].replace(/&lt;/g, '<'));
+    const capOf = (h) => (/<text class="kit-viz-t-cap kit-ring-c-cap"[^>]*>([^<]*)<\/text>/.exec(String(h)) || [])[1];
+    const bad = [];
+    for (const total of [5, 999, 3537, 120000]) {
+      const splits = [[total, 0, 0], [total - 1, 1, 0], [total - 1, 0, 1], [Math.floor(total / 2), total - Math.floor(total / 2), 0], [1, 0, total - 1], [0, total, 0], [0, 0, total], [Math.floor(total * 0.999), 0, total - Math.floor(total * 0.999)]];
+      if (total === 3537) splits.push([3521, 10, 6]);
+      for (const [healthy, free, choice] of splits) {
+        const h = healthRing({ healthy, free, choice });
+        const c = centreOf(h);
+        const want = healthy === total ? '100%' : healthy === 0 ? '0%' : (Math.floor(healthy * 100 / total) === 0 ? '<1%' : Math.floor(healthy * 100 / total) + '%');
+        const okk = c.length === 1 && c[0] === want && c[0].length <= 4 && /^(100|[1-9]?\d|<1)%$/.test(c[0]) && !(c[0] === '100%' && healthy !== total)
+          && !/\//.test(c[0]) && capOf(h) === 'healthy'
+          && new RegExp(healthy.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') + ' pages? healthy').test(altText(h));
+        if (!okk) bad.push(total + ':' + [healthy, free, choice].join('/') + ' → ' + JSON.stringify(c) + ' want ' + want);
+      }
+    }
+    ok(!bad.length, 'ring centre: the floored share of fine pages, ≤ 4 characters, never 100% unless all fine, "<1%" not "0%" when some are — at 5, 999, 3,537 and 120,000 pages (exact figures in the text alternative)', bad.slice(0, 4).join(' | '));
+    ok(centreOf(healthRing({ healthy: 3521, free: 10, choice: 6 }))[0] === '99%' && centreOf(healthRing({ healthy: 1, free: 0, choice: 119999 }))[0] === '<1%' && centreOf(healthRing({ healthy: 119999, free: 1, choice: 0 }))[0] === '99%',
+      'ring centre: the owner\'s domain reads "99%", one fine page in 120,000 reads "<1%", 119,999 of 120,000 reads "99%" (never a rounded-up 100%)');
+    // Geometry: the widest centre ("100%") at the ring's own 16-unit size stays inside the inner circle.
+    const css = readFileSync(path.join(ROOT, 'src/public/next/shared/viz.css'), 'utf8');
+    const figPx = Number((/\.kit-viz-ring \.kit-ring-c-fig \{ font-size: (\d+(?:\.\d+)?)px; \}/.exec(css) || [])[1]);
+    const capPx = Number((/\.kit-viz-ring \.kit-ring-c-cap \{ font-size: (\d+(?:\.\d+)?)px; \}/.exec(css) || [])[1]);
+    // r = 88/2 − 9 = 35, stroke 11 → inner radius 29.5. A generous sans advance: digits 0.62 em, "%" 0.9 em, letters 0.6 em.
+    const inner = 29.5;
+    const figW = figPx * (3 * 0.62 + 0.9);
+    const figTop = 0.51 * 88 - figPx * 0.75;
+    const capW = capPx * 7 * 0.6;
+    const capBot = 0.66 * 88 + capPx * 0.25;
+    const halfChord = (y) => Math.sqrt(Math.max(0, inner * inner - (y - 44) * (y - 44)));
+    ok(figPx > 0 && capPx > 0 && figW / 2 < halfChord(figTop) && capW / 2 < halfChord(capBot),
+      'ring centre: "100%" (' + figW.toFixed(1) + ' units) and "healthy" (' + capW.toFixed(1) + ') fit the inner circle at their own heights (chords ' + (2 * halfChord(figTop)).toFixed(1) + ' / ' + (2 * halfChord(capBot)).toFixed(1) + ') — sized in the ring\'s own units, not the app\'s font scale');
+  }
   // 2 · bars
   const b = altText(all.bars);
   ok(/Mon: 2 saves/.test(b) && /Tue: not known/.test(b) && /today \(newest\): 5 saves/.test(b) && /7 saves/.test(b), 'bars: every bucket, an unknown one as "not known", and the total', b);

@@ -90,8 +90,14 @@ const svgOpen = (w, h, cls) => '<svg class="kit-viz-svg' + (cls ? ' ' + cls : ''
  *   choice   pages that need your choice  → amber (the only amber)
  *   unknown  true when Health has not been checked: a dashed ring and the
  *            words "Not checked yet" — never a ring of zeros.
- *   size     'lg' (88 px, with the "17/23 healthy" centre) | 'sm' (18 px, the
+ *   size     'lg' (88 px, with the "74% healthy" centre) | 'sm' (18 px, the
  *            sidebar mark)
+ * THE CENTRE (owner bug, v4.11.1: "3,521/3,537" on a 3,537-page domain was
+ * wider than the ring and crossed its stroke): a SHORT figure that always fits
+ * — the share of pages that are fine, FLOORED, so it never says 100% unless
+ * every page is fine, and "<1%" (never "0%") when some are — over "healthy".
+ * At most 4 characters at any count. The exact numbers are said once, by the
+ * legend beside the ring and by the text alternative.
  */
 export function healthRing(o) {
   const opts = o || {};
@@ -119,11 +125,15 @@ export function healthRing(o) {
     arcs += ring(cls, ' stroke-dasharray="' + num(dash) + ' ' + num(c - dash) + '" stroke-dashoffset="' + num(-off) + '" transform="rotate(-90 ' + s / 2 + ' ' + s / 2 + ')" data-seg="' + k + '"');
     off += len;
   }
+  // Honest percent: floored; 100% only when all are fine; "<1%" when some are.
+  const share = total === 0 ? '' : opts.healthy === total ? '100%'
+    : opts.healthy === 0 ? '0%'
+    : Math.floor((opts.healthy / total) * 100) === 0 ? '<1%' : Math.floor((opts.healthy / total) * 100) + '%';
   const centre = !lg ? ''
     : total === 0
       ? '<text class="kit-viz-t-cap" x="50%" y="55%" text-anchor="middle">no pages</text>'
-      : '<text class="kit-viz-t-fig" x="50%" y="47%" text-anchor="middle">' + fmtCount(opts.healthy) + '/' + fmtCount(total) + '</text>' +
-        '<text class="kit-viz-t-cap" x="50%" y="64%" text-anchor="middle">healthy</text>';
+      : '<text class="kit-viz-t-fig kit-ring-c-fig" x="50%" y="51%" text-anchor="middle">' + escapeHtml(share) + '</text>' +
+        '<text class="kit-viz-t-cap kit-ring-c-cap" x="50%" y="66%" text-anchor="middle">healthy</text>';
   const facts = total === 0 ? ['No pages yet.'] : [
     fmtCount(opts.healthy) + ' of ' + plural(total, 'page', 'pages') + ' healthy.',
     opts.free ? plural(opts.free, 'page', 'pages') + ' can be repaired for free.' : 'Nothing to repair for free.',
