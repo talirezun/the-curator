@@ -477,7 +477,8 @@ section('§11 B — one connect drawer: the order of parts, the rail, Next sessi
       name + ' door: no "Two things", no negation line, no Claude-app paragraph, no promise paragraph in the body');
   }
   ok(/Needs you/.test(text(agent)) && /2 need a step/.test(text(agent)), 'the agent door\'s state line counts what needs you', text(agent).slice(0, 200));
-  ok(/Not yet/.test(text(chat)) && /No chat app connected on this Mac/.test(text(chat)), 'the chat door\'s state line: no chat app connected yet');
+  // v4.11.2 (gate F5): ONE empty-state word in the header and the rows — "Not set up" (was "Not yet" in the header).
+  ok(!/Not yet/.test(text(chat)) && /Not set up/.test(text(chat).split('No chat app connected')[0]) && /No chat app connected on this Mac/.test(text(chat)), 'F5: the chat door\'s state line says "Not set up" (the rows\' word), never "Not yet"', text(chat).slice(0, 160));
   // v4.11.2 (E11): the sidebar foot's line is the same reading, said shortly — and nothing before the reading.
   ok(CC.chatFootLine(null, { machineWord: 'Mac' }) === null, 'E11: before the reading the foot draws no state (P11)');
   ok(CC.chatFootLine(world([], []), { machineWord: 'Mac' }) === 'None yet on this Mac', 'E11: no chat app connected → "None yet on this Mac"');

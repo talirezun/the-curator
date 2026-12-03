@@ -350,6 +350,14 @@ try {
   t = await mainWords();
   step('Pro: Who wrote it is a table (Person · Pages · Share · Sends ⓘ · Last sent · First sent)',
     await page.evaluate((s) => { const h = [...document.querySelectorAll(s + ' .tb-people-table thead th')].map((x) => (x.firstChild && x.firstChild.nodeType === 3 ? x.firstChild.textContent : x.textContent).trim()).join('|'); return /Person\|Pages\|Share\|Sends\|Last sent\|First sent/.test(h) && !!document.querySelector(s + ' .tb-people-table thead [data-explainer="team.sends"], ' + s + ' #tb-sends-info'); }, LAB_PAGE));
+  // v4.11.2 (gate F5): a head with an ⓘ (Pages sent, Sends) sits on the same text line as the others.
+  step('F5: every Who wrote it column head’s words share one baseline (± 1 px), ⓘ or not', await page.evaluate((s) => {
+    const bottoms = [...document.querySelectorAll(s + ' .tb-people-table thead th')].map((th) => {
+      const t = [...th.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim()); if (!t) return null;
+      const r = document.createRange(); r.selectNodeContents(t); return Math.round(r.getBoundingClientRect().bottom);
+    }).filter((b) => b !== null);
+    return (bottoms.length >= 5 && Math.max(...bottoms) - Math.min(...bottoms) <= 1) || JSON.stringify(bottoms);
+  }, LAB_PAGE) === true);
   step('Pro: it names you as "You" and River, never by id; the You avatar reads "You"', /\bYou\b/.test(t) && /River/.test(t) && !/aa11bb22|dd44ee55/.test(t)
     && await page.evaluate((s) => { const a = document.querySelector(s + ' .tb-people-table .tb-avatar.is-you'); return !!a && a.textContent === 'You'; }, LAB_PAGE));
   step('Pro: the shares add up to 100% (largest remainder)', await page.evaluate((s) => [...document.querySelectorAll(s + ' .tb-people-table .tb-share-pct')].map((x) => parseInt(x.textContent, 10)).reduce((a, b) => a + b, 0) === 100, LAB_PAGE));

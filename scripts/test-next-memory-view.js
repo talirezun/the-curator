@@ -793,6 +793,14 @@ eq('unscoped read returns scope: null', unscoped.body.scope, null);
 eq('the unscoped read returns one index row per PAIR (the store’s own shape)',
   (unscoped.body.scopes || []).length, 3);
 eq('unscoped read echoes readonly:false for a normal domain', unscoped.body.readonly, false);
+{
+  // v4.11.2 (gate F5): the read names the domain by its display name (the Agent harnesses footer says it).
+  const cm = join(DOMAINS, 'alpha', 'CLAUDE.md'); const before = readFileSync(cm, 'utf8');
+  writeFileSync(cm, '# Domain: Alpha Readings\n');
+  const named = await call('/:project', { params: { project: 'alpha' } });
+  writeFileSync(cm, before);
+  eq('F5: the read carries the domain\'s display name (CLAUDE.md "# Domain: …"), not its slug', named.body.domainName, 'Alpha Readings');
+}
 
 const scoped = await call('/:project', { params: { project: 'alpha' }, query: { scope: 'feature-x' } });
 eq('scoped read responds 200', scoped.status, 200);

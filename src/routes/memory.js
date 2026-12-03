@@ -208,7 +208,7 @@
 
 import { Router } from 'express';
 import { toUserError, userErrorText } from '../brain/user-errors.js';
-import { listDomains, isDomainReadonly } from '../brain/files.js';
+import { listDomains, isDomainReadonly, readSchema, extractDomainDisplayName } from '../brain/files.js';
 import * as workingState from '../brain/working-state.js';
 import { sessionStartReport } from '../brain/session-start.js';
 import { normaliseHarness } from '../brain/harness-names.js';
@@ -4297,6 +4297,12 @@ async function handleDetail(req, res, domain, project, deprecated) {
 
     const readonly = await isDomainReadonly(domain);
 
+    // v4.11.2 (gate F5): the domain's display name, so a page names the
+    // domain the way the rest of the app does, never by its folder slug.
+    let domainName = domain;
+    try { domainName = extractDomainDisplayName(await readSchema(domain), domain) || domain; } catch { /* the slug */ }
+
+
     // ONE NAME, TWO QUANTITIES — resolved by adding an unambiguous one
     // rather than by redefining either existing field.
     //
@@ -4374,7 +4380,7 @@ async function handleDetail(req, res, domain, project, deprecated) {
         if (sub && sub.ok) {
           open = {
             ...withHarnessLabels((typeof sub.scopeCount === 'number') ? { ...sub, savedCopies: sub.scopeCount } : sub),
-            domain, project, readonly, foundations, stateBudgetBytes,
+            domain, domainName, project, readonly, foundations, stateBudgetBytes,
           };
         }
       }
@@ -4383,6 +4389,7 @@ async function handleDetail(req, res, domain, project, deprecated) {
     res.json({
       ...withCounts,
       domain,
+      domainName,
       project,
       readonly,
       ...(wantOpen ? { open } : {}),

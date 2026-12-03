@@ -4802,7 +4802,7 @@ function renderProjectsPage() {
     // read as "my project is filed inside that domain?"); Pro adds the path.
     quietPath: domain && project ? (pro
       ? domain + '/state/' + (project === domain ? '' : project + '/') + ' · this project’s notes, plain markdown in your knowledge folder'
-      : 'This project’s notes · kept with the ' + domain + ' domain, plain markdown in your knowledge folder') : '',
+      : 'This project’s notes · kept with the ' + ((read && typeof read.domainName === 'string' && read.domainName.trim() && read.domain === domain) ? read.domainName : domain) + ' domain, plain markdown in your knowledge folder') : '',
   });
 }
 

@@ -367,6 +367,11 @@ section('§10 gate final #4 — the footer says what the folder is; Simple never
   const sq = String(gs.calls.page.quietPath || ''); const pq = String(gp.calls.page.quietPath || '');
   ok(!/state\//.test(sq) && /This project’s notes · kept with the early-computing domain/.test(sq), 'Simple: "This project’s notes · kept with the ‹domain› domain", no state/ path', sq);
   ok(/^early-computing\/state\/exhibit-site\/ · this project’s notes/.test(pq), 'Pro: the path, said for what it is', pq);
+  // v4.11.2 (gate F5): Simple names the domain by its display name when the read carries it for THIS domain.
+  const gn = glue(d, { ...READ, domain: 'early-computing', domainName: 'Early Computing' }); gn.api.renderProjectsPage();
+  ok(/kept with the Early Computing domain/.test(String(gn.calls.page.quietPath || '')), 'F5: Simple says the domain\'s display name, not its slug', gn.calls.page.quietPath);
+  const go = glue(d, { ...READ, domain: 'another-domain', domainName: 'Another' }); go.api.renderProjectsPage();
+  ok(/kept with the early-computing domain/.test(String(go.calls.page.quietPath || '')), 'F5: a read for another domain never lends its name (the slug stays)', go.calls.page.quietPath);
 }
 
 console.log('\n' + '─'.repeat(60));

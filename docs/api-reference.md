@@ -5172,7 +5172,9 @@ is `MAX_KNOWLEDGE_DOMAINS` (12), named rather than left for a client to hard-cod
 One project's working state. The response is the store's `readWorkingState` result verbatim, plus
 `domain`, `project` and `readonly` — deliberately 1:1 with the store rather than reshaped here,
 because a second shape maintained in the route would drift from the one the MCP tools return, and
-then the app and the agent would describe the same file differently.
+then the app and the agent would describe the same file differently. Since v4.11.2 it also carries
+`domainName` — the domain's display name from its `CLAUDE.md` (`# Domain: …`), or the slug when there is
+none — so the Projects page names the domain the way the rest of the app does (also inside `open`).
 
 **Path / query parameters**
 

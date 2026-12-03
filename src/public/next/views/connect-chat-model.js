@@ -64,7 +64,7 @@ export function chatStateLine(catalogue, o = {}) {
   const word = isStr(o.machineWord) ? o.machineWord : 'computer';
   const on = connectedChatApps(catalogue);
   if (!on) return null;
-  if (!on.length) return { marker: { kind: 'off', word: 'Not yet' }, line: 'No chat app connected on this ' + word };
+  if (!on.length) return { marker: { kind: 'off', word: 'Not set up' }, line: 'No chat app connected on this ' + word };
   return { marker: { kind: 'ready', word: 'Ready' }, line: on.join(', ') + ' on this ' + word };
 }
 
