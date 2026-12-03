@@ -219,7 +219,8 @@ section('§2 the header\'s one status sentence');
   // named' — the header is ONE line: "‹Harness› resumes from ‹harness›'s
   // note, ‹age›." (its own computer unsaid), then the ◆ count; who needs a
   // step is said by the count, the picks and the rows.
-  ok(s === 'Claude Code resumes from Claude Code’s note, 27 min ago.', 'some ready here: ONE line — the ready harnesses resume from the newest note, its age (this computer unsaid)', s);
+  // Gate final #20: a harness resuming from its OWN note says "its own", never its name twice.
+  ok(s === 'Claude Code resumes from its own note, 27 min ago.', 'some ready here: ONE line — the ready harness resumes from its own newest note, its age (this computer unsaid)', s);
   ok(!/won’t until/.test(s), '…and no second sentence about who needs a step', s);
   const none = rows.map((r) => (r.kind === 'ready' ? { ...r, kind: 'needs-you' } : r));
   const sn = M.statusSentence({ read: read(), harnessRows: none, thisNames: new Set(['mac-a']), machineWord: 'Mac' });

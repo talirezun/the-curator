@@ -3081,6 +3081,13 @@ optional, because the context layer and the MCP bridge do not need one.
   Health scan, each Shared Brain's pages waiting, and each project's last setup reading kept on
   this computer. A domain never scanned, or a project never checked here, is **not checked** —
   never a need and never ✓. A Shared Brain copy that is behind is a state, never a need.
+- **When nothing needs you**, Home says *✓ Nothing needs you right now* only if every source was
+  read. If any domain, project or send count is not checked, it says *○ Nothing found · N not
+  checked* instead, because a source nobody has checked is not a clear one. A project's
+  reading counts the same way here and on the Projects sidebar. A reading older than a day reads
+  *Open to check* and raises no ◆.
+- The quiet line at the foot names your knowledge folder as you know it (*~/Curator*). A
+  temporary folder is never printed.
 - The rail's **Home** icon carries the same **◆ N**.
 - **Pro** adds one picture under the cards: *how your knowledge moves* (Your brain sends to Team's
   brain and is read by Agents' brain). Everything else is the same in both modes.

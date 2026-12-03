@@ -272,7 +272,7 @@ Since 2026-12 the rail is **Home** and the **three brains** — each brain has o
 
 | Rail item | What it is for |
 |---|---|
-| Home | **Needs you**: one list of everything that needs you across the three brains, each row tagged with its brain and holding one button (the first is violet, priced when it costs money), then one card per brain. Where a first launch opens. Pro adds a picture of how your knowledge moves. |
+| Home | **Needs you**: one list of everything that needs you across the three brains, each row tagged with its brain and holding one button (the first is violet, priced when it costs money), then one card per brain. With nothing to do it says "Nothing needs you right now" only when every source was read; if any domain, project or send count is not checked it says "Nothing found · N not checked". Where a first launch opens. Pro adds a picture of how your knowledge moves. |
 | Your brain | Your domains (was **Domains**): pages, health, adding sources. |
 | Team's brain | Your **Shared Brains** (was the domain page's Shared Brain tab and a separate view): one table — Shared Brain · From your domain · Your pages → group · Group → your copy — and one page per Shared Brain. No sidebar. |
 | Agents' brain | Your projects (was **Projects**): a notebook your agent harnesses share. |

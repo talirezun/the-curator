@@ -532,6 +532,25 @@ try {
   step('never "In sync" on the list', !IN_SYNC.test(tw));
   step('Start or join is a header button', /Start or join/.test(tw));
   await shot('t1-list');
+  // Gate final #3c (t1 "All sent" vs t3 "23 to send"): the list and the
+  // brain's page read ONE send state at the same moment. (t3 was taken
+  // before the first send and t1 after it: two moments, not two answers.)
+  {
+    const listWord = await page.evaluate((id) => { const r = document.querySelector('#tb-open-' + id); const row = r && r.closest('tr, .tb-row, li'); return row ? row.innerText.replace(/\s+/g, ' ') : ''; }, SB_IDS.lab);
+    await press('#tb-open-' + SB_IDS.lab);
+    await until("Lab Notes' page", (s) => !!document.querySelector(s), LAB_PAGE, 20000);
+    await delay(600);
+    const pageWords = await mainWords();
+    const sentL = /All sent/.test(listWord);
+    const waitL = /(\d+) to send/.exec(listWord);
+    const waitP = /(\d+) (?:pages? )?(?:to send|are ready to send|is ready to send)/.exec(pageWords);
+    step('one send state: the list row and the brain\'s page agree (gate final #3c)',
+      (sentL && !waitP) || (!!waitL && !!waitP && waitL[1] === waitP[1]) || (!sentL && !waitL && !waitP), listWord.slice(0, 160) + ' | ' + pageWords.slice(0, 200));
+    await shot('t3-after-send');
+    await press('#rail [data-view="shared"]');
+    await until('the Shared Brains list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 20000);
+    await delay(400);
+  }
   await press('#tb-start-join');
   await until('the Start or join drawer', () => !!document.querySelector('#reader-root .tb-doors'), null, 5000);
   const sj = await page.evaluate(() => document.getElementById('reader-root').innerText.replace(/\s+/g, ' '));
