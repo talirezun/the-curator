@@ -197,15 +197,6 @@ try {
   await until("Lab Notes' page in Team's brain with Send's confirm open", (s) => !!document.querySelector(s + ' .sbp-confirm'), LAB_PAGE, 20000);
   await until('the price', (s) => /≈ /.test((document.querySelector(s + ' .tb-need-card') || {}).innerText || ''), LAB_PAGE, 15000);
   await delay(500);
-  {
-    // R4 (v4.11.2 fix round): the Who wrote it legend starts where the rows' content does.
-    await until('the Who wrote it legend', (s) => !!document.querySelector(s + ' .tb-people-key') && !!document.querySelector(s + ' .tb-person'), LAB_PAGE, 15000).catch(() => null);
-    const r4 = await page.evaluate((s) => { const k = document.querySelector(s + ' .tb-people-key'); const r = document.querySelector(s + ' .tb-person');
-      if (!k || !r) return { missing: [!!k, !!r] };
-      const at = (e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft);
-      return { key: Math.round(at(k)), row: Math.round(at(r)) }; }, LAB_PAGE);
-    step('R4: the Who wrote it legend ("Pages sent · Share of pages sent") starts on the rows\' inner padding', !r4.missing && Math.abs(r4.key - r4.row) <= 1, JSON.stringify(r4));
-  }
   let t = await mainWords();
   let a = await active();
   step("Goes to (real pointer) lands on Lab Notes' page in Team's brain", await page.evaluate(() => document.querySelector('#rail [data-view="shared"]').getAttribute('aria-current') !== null || document.documentElement.hasAttribute('data-no-sidebar'))
@@ -346,6 +337,15 @@ try {
     }
     step('(fixture) a second member, River, is in the Lab Notes store', forged > 0, forged);
   }
+  {
+    // R4 (v4.11.2 fix round): the Who wrote it legend starts where the rows' content does.
+    await until('the Who wrote it legend', (s) => !!document.querySelector(s + ' .tb-people-key') && !!document.querySelector(s + ' .tb-person'), LAB_PAGE, 20000).catch(() => null);
+    const r4 = await page.evaluate((s) => { const k = document.querySelector(s + ' .tb-people-key'); const r = document.querySelector(s + ' .tb-person');
+      if (!k || !r) return { missing: [!!k, !!r] };
+      const at = (e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft);
+      return { key: Math.round(at(k)), row: Math.round(at(r)) }; }, LAB_PAGE);
+    step('R4: the Who wrote it legend ("Pages sent · Share of pages sent") starts on the rows\' inner padding', !r4.missing && Math.abs(r4.key - r4.row) <= 1, JSON.stringify(r4));
+  }
 
   // Turn on Pro from the page's own quiet line.
   await press(LAB_PAGE.split(' .tb-brain')[0] + ' [data-tb-act="pro-on"]');
@@ -475,8 +475,16 @@ try {
     // R3 (v4.11.2 fix round; the F4 rule): opened with the pointer, focus is
     // on the breadcrumb (for a screen reader) and it draws NO ring.
     const r3 = await page.evaluate(() => { const c = document.getElementById('tb-crumb-list'); const cs = c ? getComputedStyle(c) : null;
-      return { focused: !!c && document.activeElement === c, outline: cs ? cs.outlineStyle : null, width: cs ? cs.outlineWidth : null, input: document.documentElement.getAttribute('data-input') }; });
-    step('R3: after opening a brain with the pointer the breadcrumb has focus and draws no ring', r3.focused && (r3.outline === 'none' || r3.width === '0px'), JSON.stringify(r3));
+      // The ring is base.css's :focus-visible box-shadow (or an outline).
+      const ring = (st) => (st.boxShadow && st.boxShadow !== 'none') || (st.outlineStyle !== 'none' && st.outlineWidth !== '0px');
+      const out = { focused: !!c && document.activeElement === c, ring: cs ? ring(cs) : null, input: document.documentElement.getAttribute('data-input') };
+      // The case the screen capture met: the browser judged the script's
+      // focus "visible" although the last input was the pointer. Forced
+      // here (focusVisible), the crumb must still draw no ring.
+      if (c) { c.blur(); c.focus({ focusVisible: true }); const f = getComputedStyle(c); out.forcedVisible = c.matches(':focus-visible'); out.forcedRing = ring(f); out.shadow = f.boxShadow; }
+      return out; });
+    step('R3: after opening a brain with the pointer the breadcrumb has focus and draws no ring (also when the browser calls that focus visible)',
+      r3.focused && r3.ring === false && r3.forcedVisible === true && r3.forcedRing === false, JSON.stringify(r3));
   }
   t = await mainWords();
   await until('the token verdict', (s) => /Token rejected|Token works|Can’t check now|Can’t tell yet/.test((document.querySelector(s) || {}).innerText || ''), STAR_PAGE, 20000).catch(() => null);

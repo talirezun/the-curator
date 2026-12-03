@@ -23,8 +23,8 @@
 /* R3 (v4.11.2 fix round; the F4 rule): opening a brain with the mouse hands
    focus to this crumb by script, so a screen reader starts there — no ring
    then; a key press (:root[data-input="key"]) brings the ring back. */
-.tb-crumb:focus:not(:focus-visible) { outline: none; }
-:root[data-input="pointer"] .tb-crumb:focus-visible { outline: none; }
+.tb-crumb:focus:not(:focus-visible),
+:root[data-input="pointer"] .tb-crumb:focus-visible { outline: none; box-shadow: none; /* the ring is base.css's box-shadow */ }
 .tb-role { margin-inline: var(--space-3); vertical-align: middle; }
 
 /* A card holds rows or a table. */

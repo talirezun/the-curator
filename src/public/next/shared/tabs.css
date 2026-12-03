@@ -130,5 +130,7 @@
 /* v4.11.2 (gate F4): a tab pressed with the mouse shows no ring — the
    ring is for keyboard focus only (:focus-visible, and not after a pointer
    press that re-rendered the strip and handed focus back by script). */
-.kit-tab:focus:not(:focus-visible) { outline: none; }
-:root[data-input="pointer"] .kit-tab:focus-visible { outline: none; }
+/* v4.11.2 fix round (R3): the ring itself is base.css's :focus-visible
+   box-shadow, so the rule clears that too (outline alone left it drawn). */
+.kit-tab:focus:not(:focus-visible),
+:root[data-input="pointer"] .kit-tab:focus-visible { outline: none; box-shadow: none; }
