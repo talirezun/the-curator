@@ -295,7 +295,8 @@ section('§4 the REAL page: every state, both modes; one primary by state');
       mode + ': "2 people sent since" is the neutral WAITING mark (● filled dot), never the hollow ○ ring (V-1 a)', synth.slice(0, 400));
   }
   ok(/Pulled 1 day ago/.test(A.sw), '"Pulled 1 day ago", never "In sync"');
-  ok(/Who wrote it/.test(A.sw) && /River/.test(A.sw) && /48 pages · 40%/.test(A.sw), '"Who wrote it": people who sent, each with their share');
+  // v4.11.2 (gate F3, owner): "Pages sent" and "Share of pages sent", the same words in both modes.
+  ok(/Who wrote it/.test(A.sw) && /River/.test(A.sw) && /48 pages sent · 40%/.test(A.sw) && /Pages sent · Share of pages sent/.test(A.sw), '"Who wrote it": people who sent, each with their pages sent and share of pages sent (Simple)');
   ok(/As of/.test(A.sw), 'the cached people are dated ("As of …")');
   ok(/As of [^.]*Check again/.test(A.sw) && !/Read again|Refresh/.test(A.sw + A.pw), 'V-8 (a): the re-read beside "As of" is "Check again" (shared/verbs.js), never "Read again" or "Refresh", both modes');
   ok(/This connection/.test(A.sw) && !/Leave/.test(A.sw), 'This connection is a row; Leave is not on the page (it is in the drawer)');
@@ -304,6 +305,9 @@ section('§4 the REAL page: every state, both modes; one primary by state');
   ok(/kit-viz-flow/.test(A.simple), '…as the kit flow component');
   ok(/Sends/.test(A.pw) && /data-explainer="team\.sends"/.test(A.pro) && /First sent/.test(A.pw) && /104/.test(A.pw) && !/Times sent/.test(A.pw), 'Pro: the people TABLE: "Sends" with its ⓘ (was Times sent), first sent');
   ok(/Repository/.test(A.pw) && /Pages that failed to send/.test(A.pw), 'Pro: the connection facts');
+  // v4.11.2 (gate F3, owner): the same words and the same ⓘ in Pro's table as in Simple.
+  ok(/Pages sent/.test(A.pw) && /Share of pages sent/.test(A.pw) && /data-explainer="team\.pages-sent"/.test(A.pro) && /data-explainer="team\.pages-sent"/.test(A.simple)
+    && !/>Pages<\/th>|>Share<\/th>/.test(A.pro), 'F3: "Pages sent" and "Share of pages sent" with their ⓘ, in Pro AND Simple (never bare Pages / Share)');
 
   const M = both('member page, all sent (t2)', { connections: [STAR], open: 'c-star', people: { 'c-star': { members: [], self: 'f-you2', at: ago(1) } } });
   eq(primaryCount(M.simple), 0, 'a member with nothing to send: NO primary (Get updates is secondary)');

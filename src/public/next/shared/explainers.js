@@ -870,6 +870,15 @@ const E = {
     lead: 'Combine merges what people sent into the shared wiki. The AI is asked only where two people disagree.',
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
+  // v4.11.2 (gate F3, owner 2026-12-03): what Pages sent and Share count.
+  'team.pages-sent': {
+    label: 'About Pages sent',
+    title: 'Pages sent',
+    // The owner's sentence, split at the explainer caps (lead ≤ 20, point ≤ 12 words).
+    lead: 'Pages this person has sent. Two people can send the same page.',
+    points: [{ icon: 'layers', text: 'So these add up to more than the wiki.' }],
+    guide: { key: 'shared.page', heading: 'Shared Brain' },
+  },
   'team.sends': {
     label: 'About Sends',
     title: 'Sends',

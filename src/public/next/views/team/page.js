@@ -310,23 +310,24 @@ function peopleHtml(p, pro) {
   if (!rows.length) return '<div class="tb-card"><div class="tb-row tb-people-empty"><span class="tb-row-ic" aria-hidden="true">' + markerShape('off', 14) + '</span><span class="tb-row-text">'
     + '<span class="tb-row-title">Nobody has sent yet</span><span class="tb-row-line">you appear here after your first send</span></span></div></div>' + asOf;
   if (pro) {
-    const head = '<thead><tr><th scope="col" class="tb-th">Person</th><th scope="col" class="tb-th tb-num">Pages</th><th scope="col" class="tb-th">Share</th>' +
+    const head = '<thead><tr><th scope="col" class="tb-th">Person</th><th scope="col" class="tb-th tb-num">Pages sent ' + infoTip({ id: 'tb-pages-info', key: 'team.pages-sent' }) + '</th><th scope="col" class="tb-th">Share of pages sent</th>' +
       '<th scope="col" class="tb-th tb-num">Sends ' + infoTip({ id: 'tb-sends-info', key: 'team.sends' }) + '</th><th scope="col" class="tb-th">Last sent</th><th scope="col" class="tb-th">First sent</th>' +
       '<th scope="col" class="tb-th tb-th-chev"><span class="visually-hidden">Open</span></th></tr></thead>';
     const body = rows.map((r) => '<tr class="tb-tr">' +
       '<th scope="row" class="tb-td tb-td-name"><span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span><span>' + esc(r.display) + '</span></th>' +
-      '<td class="tb-td tb-num" data-label="Pages">' + fmtCount(r.pages) + '</td>' +
-      '<td class="tb-td" data-label="Share">' + shareBar(r.share) + '</td>' +
+      '<td class="tb-td tb-num" data-label="Pages sent">' + fmtCount(r.pages) + '</td>' +
+      '<td class="tb-td" data-label="Share of pages sent">' + shareBar(r.share) + '</td>' +
       '<td class="tb-td tb-num" data-label="Sends">' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</td>' +
       '<td class="tb-td" data-label="Last sent">' + esc(r.lastText) + '</td>' +
       '<td class="tb-td" data-label="First sent">' + esc(r.firstText) + '</td>' +
       '<td class="tb-td tb-td-chev"><button type="button" class="tb-chev-btn" data-tb-act="person" data-tb-id="' + esc(r.id) + '" id="tb-person-' + esc(r.id) + '" aria-label="Open ' + esc(r.display) + '">' + CHEV + '</button></td></tr>').join('');
     return '<div class="tb-card tb-table-wrap"><table class="tb-table tb-people-table" aria-label="Who wrote it">' + head + '<tbody>' + body + '</tbody></table></div>' + asOf;
   }
-  return '<div class="tb-card">' + rows.map((r) => '<div class="tb-row tb-person">' +
+  // v4.11.2 (gate F3): Simple says the same words as Pro's columns, with the same ⓘ.
+  return '<div class="tb-card"><p class="tb-people-key">Pages sent · Share of pages sent ' + infoTip({ id: 'tb-pages-info', key: 'team.pages-sent' }) + '</p>' + rows.map((r) => '<div class="tb-row tb-person">' +
     '<span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span>' +
     '<span class="tb-row-text"><span class="tb-row-title">' + esc(r.display) + '</span>' + (r.since ? '<span class="tb-row-line">' + esc(r.since) + '</span>' : '') + '</span>' +
-    '<span class="tb-person-share"><span class="tb-share-words">' + fmtCount(r.pages) + (r.pages === 1 ? ' page' : ' pages') + (r.share === null ? '' : ' · ' + r.share + '%') + '</span>' + shareBar(r.share, true) + '</span>' +
+    '<span class="tb-person-share"><span class="tb-share-words">' + fmtCount(r.pages) + (r.pages === 1 ? ' page sent' : ' pages sent') + (r.share === null ? '' : ' · ' + r.share + '%') + '</span>' + shareBar(r.share, true) + '</span>' +
     '<span class="tb-row-line tb-person-sent">' + esc(r.sentText) + '</span>' +
     '<button type="button" class="tb-chev-btn" data-tb-act="person" data-tb-id="' + esc(r.id) + '" id="tb-person-' + esc(r.id) + '" aria-label="Open ' + esc(r.display) + '">' + CHEV + '</button></div>').join('') + '</div>' + asOf;
 }
