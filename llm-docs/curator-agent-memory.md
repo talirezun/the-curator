@@ -759,7 +759,7 @@ Notices above the note on **Next session**, never folded (a healthy save shows n
 | Two agents are writing the same handoff. | Give each agent its own work-stream |
 | There is newer state in this project. | Another work-stream holds something more recent |
 | ‹computer› saved after this computer. | Sync now before you continue |
-| An agent saved here since you opened this page. | Press Reload |
+| An agent saved here since you opened this page. (Shown only while the note on screen is older than that save; the Next session card follows new saves by itself.) | Press Reload |
 
 The page says "saved", never "you are saved": it knows when the last save happened, not whether anything changed since.
 

@@ -2811,7 +2811,7 @@ notice at all.
 | **Two agents are writing the same handoff.** *(error)* | Two agent harnesses saved into the same handoff file and are overwriting each other | Give each agent its own work-stream ([the pattern](#several-agent-tools-on-one-computer)). The journal keeps both trails |
 | **There is newer state in this project.** | Another work-stream in this project holds something more recent than the note on screen | Check it in **Other work-streams** or the **History** drawer *(Pro)* |
 | **‹computer› saved after this computer.** | Another computer saved more recently than this one — the same reading the menu bar gives | **Sync now** before you continue, or that work waits there |
-| **An agent saved here since you opened this page.** | A save landed while you were looking | Press **Reload** |
+| **An agent saved here since you opened this page.** | A save landed while you were looking, and the note on screen does not show it yet (when the Now card has already read the newer note — or is reading it — the row is not drawn) | Press **Reload** |
 | **Some state here is on disk but is not being read.** | Part of this project's state exists on disk but could not be read by name | The page says so rather than silently showing fewer notes than there are |
 | **This handoff is longer than the state budget.** | The note is over the size a read returns | The tail is not shown; the file is complete up to that budget |
 | **Protocol-shaped text in this handoff was neutralised on read.** | Text that looked like instructions to an agent was defused | The words are unchanged; only their markup is |
