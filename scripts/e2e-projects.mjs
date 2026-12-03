@@ -77,6 +77,31 @@ async function footCheck(label) {
     sc.scrollTop = 0;
     return { gap: Math.abs(fb.bottom - pb.bottom), justInside, lastBottom: lb ? Math.round(lb.bottom) : null, footTop: Math.round(fb.top), opaque, bg };
   });
+  // L4 (v4.11.2 fix round): the floating ✕ overlays the scroll area; at every
+  // scroll position nothing interactive in the body is under it, and the
+  // body's content box ends left of it.
+  const x = await PAGE_REF.evaluate(() => {
+    const sc = document.querySelector('#reader-root .kit-drawer-scroll');
+    const close = document.querySelector('#reader-root .reader-close');
+    if (!sc || !close) return { missing: [!!sc, !!close] };
+    const cb = close.getBoundingClientRect();
+    const contentRight = sc.getBoundingClientRect().left + sc.clientWidth - parseFloat(getComputedStyle(sc).paddingRight);
+    const under = [];
+    const max = Math.max(0, sc.scrollHeight - sc.clientHeight);
+    for (let y = 0; y <= max + 1; y += Math.max(12, Math.floor(max / 30) || 12)) {
+      sc.scrollTop = Math.min(y, max);
+      for (const e of sc.querySelectorAll('a, button, input, select, textarea, summary, [tabindex], [role="button"]')) {
+        const b = e.getBoundingClientRect();
+        if (!b.width || !b.height) continue;
+        if (b.right > cb.left && b.left < cb.right && b.bottom > cb.top && b.top < cb.bottom) under.push((e.className || e.tagName) + '@' + sc.scrollTop);
+      }
+      if (y >= max) break;
+    }
+    sc.scrollTop = 0;
+    return { closeLeft: Math.round(cb.left), contentRight: Math.round(contentRight), scrolls: max > 0, under: under.slice(0, 4) };
+  });
+  step('L4 (' + label + '): scrolled anywhere, nothing interactive is under the ✕ and the body ends left of it',
+    !x.missing && x.under.length === 0 && x.contentRight <= x.closeLeft, JSON.stringify(x));
   return step('A4 (' + label + '): the footer is flush at the drawer’s bottom (≤ 1 px), opaque, the points just inside its top and bottom edges are the footer (no body under or below it), and the last body element scrolls clear of it',
     !r.missing && r.gap <= 1 && r.justInside[0] === 'foot' && r.justInside[1] === 'foot' && r.opaque && (r.lastBottom === null || r.lastBottom <= r.footTop + 1), JSON.stringify(r));
 }

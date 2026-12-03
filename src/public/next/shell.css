@@ -3132,6 +3132,11 @@ body.guide-docked .main {
    drawer inside it is a flex column (shared/drawer.css: its scroll area and
    its footer), so the footer sits flush at the panel's bottom. */
 .reader-panel-drawer > .reader-body { display: flex; flex-direction: column; overflow: hidden; padding: 0; min-height: 0; }
+/* v4.11.2 fix round (audit L4): the floating ✕ (26 px, 16 px from the edge)
+   overlays the drawer's scroll area, so scrolled content would pass under
+   it. The scroll area keeps the ✕'s width plus a gap clear on its right. */
+.reader-panel-drawer .kit-drawer-scroll { padding-right: calc(16px + 26px + var(--space-4)); }
+.reader-panel-drawer .kit-drawer-head { padding-right: 0; /* the scroll area already keeps the ✕ clear */ }
 
 /* The kit tab strip's "more" hint (shared/tabs.css, gate final #18): shown
    while the strip has more to its right, gone at its end. */
