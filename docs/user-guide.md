@@ -1610,7 +1610,7 @@ card, a row or a table is the small one.
 something — a button, a row, a menu item, a link — turns the mouse pointer into a
 **hand** when you point at it; a control you cannot use right now shows the
 **not-allowed** pointer instead, and plain text and empty space keep the arrow. In every
-drop-down menu (the model picker, **+ Add a domain**, **+ Add an agent harness**, the
+drop-down menu (the model picker, **+ Add a domain**, **Connect an agent harness**, the
 reading budget, the filters) the row under the pointer, or the one the arrow keys are on,
 is **highlighted** in both the dark and the light theme. Before v4.2.0 the pointer never
 changed and the highlight was invisible in the dark theme, so a menu that worked read as
@@ -6396,7 +6396,7 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 | **Each tool's MCP entry** | That tool's own config file (for example `~/.claude.json`, `~/.gemini/config/mcp_config.json`) | ③ Nothing | **Projects → Connect an agent harness** (**Set it up for me** where it can: the Claude app, Cursor, Antigravity on a Mac; the Claude app on Windows), or **Copy MCP entry** in that agent's setup steps (Agent harnesses → its drawer), paste, restart the tool | The agent harness's row is not **Resumes**, and in its drawer the *Connected to The Curator* line reads *To do.* A to-fix line when the file is empty, not valid JSON or can't be opened, or the entry points at another knowledge folder or a missing file |
 | **The two skills** (`my-curator`, `curator-continuity`) | The tool's skills folder — or, for the Claude app, your Claude account | ③ Nothing (skills uploaded to your Claude account follow the account) | Download the two `.zip` files from step ② of the tool's setup guide and unzip them into the tool's skills folder (for the Claude app, upload them to your account) | *"‹tool›'s … skill is older than the copy this app carries"* · *"‹tool› has the … skill but not …"* · *can't check here* for skills held by your Claude account |
 | **Hooks** (optional) | The tool's hook settings | ③ Nothing | `my-curator install-hooks <tool>` on each computer (source install) | The row's hooks mark reads *not wired (optional)* — never a to-fix line |
-| **Agent harnesses you added** to Setup, and ones you named yourself | This computer's app settings | ③ Nothing | **+ Add an agent harness** (or **Connect an agent harness**) again on the other computer | The harness is simply not listed there |
+| **Agent harnesses you added** to Setup, and ones you named yourself | This computer's app settings | ③ Nothing | **Connect an agent harness** (or **Connect an agent harness**) again on the other computer | The harness is simply not listed there |
 | **API keys, the Personal Sync connection, app settings** (Window, Your harness's share, the Pro switch, the menu bar icon) | This computer's app settings (`.curator-config.json`, `.sync-config.json`) | ③ Nothing | Enter the key and connect Sync once per computer ([§15](#setting-up-a-second-or-third-computer)) | — (not a Setup check) |
 
 #### A day with two computers
@@ -6867,7 +6867,7 @@ for anything found — is under **Every step, in full** in its drawer. A harness
 > compares paths without caring about upper/lower case or `\` versus `/`. The **skill `.zip` downloads on
 > every platform** (it answered an error off the Mac before v4.1.2).
 
-**"+ Add an agent harness."** *(Called "+ Add a tool", then "+ Add an agent app", before v4.2.0.)*
+**"Connect an agent harness."** *(Called "+ Add a tool", then "+ Add an agent app", before v4.2.0, and "Connect an agent harness" until v4.11.0.)*
 On the Agent harnesses tab's toolbar with Pro on (in Simple the header's **Connect an agent
 harness** does the same); a pick opens
 the [connect flow](#connect-an-agent--one-flow) at that harness, whose first step is the same
@@ -7020,7 +7020,7 @@ at most 20 file names — says so when the real number may be larger than the li
 
 ### A harness that isn't listed
 
-Picking **Another harness…** (called *Custom tool…* before v4.2.0) from **+ Add an agent harness**
+Picking **Another harness…** (called *Custom tool…* before v4.2.0) from **Connect an agent harness**
 asks for a name (1–40 characters: letters, digits,
 spaces, dots, dashes, underscores) and adds a row for it. A name that turns out to match a tool The
 Curator already knows (typing "claude code", say) joins that known row instead — nothing is ever

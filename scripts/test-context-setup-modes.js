@@ -299,8 +299,8 @@ for (const [name, mk] of ARMS) {
 }
 {
   const cfg = S.setupToolPickerCfg(demo());
-  ok(cfg.triggerText === '+ Add an agent harness' && cfg.options.some((o) => o.group === 'Known harnesses')
-    && cfg.options[cfg.options.length - 1].label === 'Another harness…', 'the picker: "+ Add an agent harness", Known harnesses, Another harness…');
+  ok(cfg.triggerText === 'Connect an agent harness' && cfg.options.some((o) => o.group === 'Known harnesses')
+    && cfg.options[cfg.options.length - 1].label === 'Another harness…', 'the picker: "Connect an agent harness", Known harnesses, Another harness…');
   ok(/Adds it to this list so Setup can guide you through it on this computer\. Claude Code, Antigravity, Codex and OpenCode are already on the list\./.test(cfg.footHtml),
     '...its foot says what adding does, and who is already listed (not "you connect it yourself")');
   ok(/An agent harness is the app your agent runs in — Claude Code, Codex, Cursor, Antigravity…/.test(simple(demo())) && /An agent harness is the app your agent runs in/.test(pro(demo())),

@@ -396,7 +396,7 @@ section('§8  computers are PHYSICAL — two installs on one Mac are one row');
 section('§9  "+ Add a tool" — the shared listbox cfg, and custom tools');
 {
   const cfg = S.setupToolPickerCfg(maint());
-  ok(cfg.id === 'mem-setup-add' && cfg.triggerText === '+ Add an agent harness' && cfg.triggerClass === 'btn btn-secondary btn-xs', 'the trigger is an action: "+ Add an agent harness", step ③\'s button face');
+  ok(cfg.id === 'mem-setup-add' && cfg.triggerText === 'Connect an agent harness' && cfg.triggerClass === 'btn btn-secondary btn-xs', 'the trigger is an action: "+ Add an agent harness", step ③\'s button face');
   ok(JSON.stringify(cfg.options.map((o) => o.group)) === JSON.stringify(['Known harnesses', 'Known harnesses', 'Other', 'Other']), 'groups: Known harnesses, then Other', JSON.stringify(cfg.options));
   const last = cfg.options[cfg.options.length - 1];
   ok(last.value === S.CUSTOM_TOOL_VALUE && last.label === 'Another harness…' && last.action === true && cfg.actionValues.includes(S.CUSTOM_TOOL_VALUE),

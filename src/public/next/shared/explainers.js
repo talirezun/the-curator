@@ -1013,7 +1013,7 @@ export const SCREEN_WORDS = [
   // v3.78.0 — step 5 rebuilt: its head control, its marks, its folds and its
   // picker, each as printed.
   'Re-check', 'ready', 'to fix', 'can’t check here', 'not checked', 'repository',
-  'Computers', 'Another harness…', '+ Add an agent harness',
+  'Computers', 'Another harness…', 'Connect an agent harness',
   // v3.79.0 — step 5's other two fold titles (the travels-by table's row
   // names) and step 4's renamed picker.
   'Agent harnesses', 'Repository on this computer', 'Your harness’s share',

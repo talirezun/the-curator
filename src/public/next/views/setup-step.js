@@ -522,8 +522,8 @@ export function setupToolPickerCfg(data, busy = false) {
   return {
     id: 'mem-setup-add',
     value: null,
-    placeholder: '+ Add an agent harness',
-    triggerText: busy ? 'Adding…' : '+ Add an agent harness',
+    placeholder: 'Connect an agent harness',
+    triggerText: busy ? 'Adding…' : 'Connect an agent harness',
     ariaLabel: 'Add an agent harness to check on this computer',
     disabled: busy === true || options.length === 0,
     triggerClass: 'btn btn-secondary btn-xs',
