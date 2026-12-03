@@ -879,6 +879,13 @@ const E = {
     points: [{ icon: 'layers', text: 'So these add up to more than the wiki.' }],
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
+  // R5 (v4.11.2 fix round, picture t5): the Start or join drawer's title.
+  'team.start-join': {
+    label: 'About Start or join',
+    title: 'Start or join',
+    lead: 'Start sets up a new Shared Brain for your group; Join uses the invite code someone sent you.',
+    guide: { key: 'shared.page', heading: 'Shared Brain' },
+  },
   'team.sends': {
     label: 'About Sends',
     title: 'Sends',

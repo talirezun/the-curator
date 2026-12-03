@@ -480,6 +480,12 @@ section('§5 the drawers');
   const sw = words(sj.bodyHtml + sj.drawer.footHtml);
   ok(/Join/.test(sw) && /Start a new one/.test(sw) && /The invite code/.test(sw) && /Continue to join/.test(sw), 'Start or join: two doors, the join steps, the invite code, Continue');
   ok(/the app does not create it/.test(words(TP.startJoinDrawer({ chosen: 'start' }).bodyHtml)), 'Start: the repository is made on GitHub first');
+  // R5 (v4.11.2 fix round, picture t5): the title carries its ⓘ, one plain sentence.
+  {
+    const mk = DR.drawerMarkup(TP.startJoinDrawer({ chosen: 'join' }));
+    const row = (/<div class="kit-drawer-title-row">([\s\S]*?)<\/div>/.exec(mk) || [])[1] || '';
+    ok(/Start or join a Shared Brain/.test(row) && /data-explainer="team\.start-join"/.test(row), 'R5: "Start or join a Shared Brain" has its ⓘ beside the title (team.start-join)', row.slice(0, 300));
+  }
   // v4.11.2 (E7): the drawer carries Team's brain, so the wizard rail's ring is drawn in its colour.
   ok(/<div class="kit-drawer" data-kit-drawer data-brain="team">[\s\S]*data-rail-kind="wizard"/.test(DR.drawerMarkup(sj)), 'E7: the Start or join drawer carries data-brain="team" around its wizard rail');
 }

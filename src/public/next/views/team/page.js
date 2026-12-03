@@ -440,6 +440,8 @@ export function startJoinDrawer(m) {
     section + (m.errorHtml || '');
   return drawerContent({
     title: 'Start or join a Shared Brain', kicker: 'Team’s brain · start or join', brain: 'team', body, returnFocusTo: 'tb-start-join',
+    // R5 (v4.11.2 fix round): the title carries its ⓘ.
+    infoHtml: infoTip({ id: 'tb-sj-info', key: 'team.start-join' }),
     footer: { end: [{ kind: 'primary', label: chosen === 'join' ? 'Continue to join' : 'Continue to start', id: 'tb-continue', attrs: { 'data-tb-act': 'continue', 'data-door': chosen, ...(ready ? {} : { 'aria-disabled': 'true' }) } }] },
   });
 }
