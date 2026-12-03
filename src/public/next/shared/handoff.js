@@ -33,7 +33,7 @@
  * DOM-free: returns a string. Bad data THROWS.
  */
 
-import { marker, STATUS_KINDS } from './status.js';
+import { marker, inUseNowMark, STATUS_KINDS } from './status.js';
 import { button } from './button.js';
 import { tag } from './labels.js';
 
@@ -113,7 +113,8 @@ export function handoff(o) {
             : '<span class="kit-ho-pick-name">' + escapeHtml(p.name) + '</span>')
           + (str(p.sub) ? '<span class="kit-ho-pick-sub">' + escapeHtml(p.sub) + '</span>' : '<span></span>')
           + '<span class="kit-ho-pick-act">' + a + '</span>'
-          + marker(p.kind, p.word !== undefined ? { word: p.word } : undefined)
+          + '<span class="kit-ho-pick-state">' + marker(p.kind, p.word !== undefined ? { word: p.word } : undefined)
+          + (p.live === true ? inUseNowMark() : '') + '</span>'
           + (oid ? CHEV : '<span></span>')
           + '</li>';
       }).join('') + '</ul></div>'

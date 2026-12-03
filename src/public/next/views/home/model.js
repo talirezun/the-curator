@@ -33,7 +33,7 @@ const str = (v) => (typeof v === 'string' ? v : '');
 
 /** The brain order everywhere (B-26). */
 export const HOME_BRAINS = Object.freeze(['you', 'team', 'agents']);
-export const BRAIN_NAMES = Object.freeze({ you: 'Your brain', team: 'Team’s brain', agents: 'Agents’ brain' });
+export const BRAIN_NAMES = Object.freeze({ you: 'Your brain', team: 'Team’s brain', agents: 'Agents’ brain', backup: 'Backup' });
 
 /** Your brain's domains: not the read-only mirrors, newest addition first. */
 export function yourDomains(domains) {
@@ -118,22 +118,71 @@ export function homeNeeds(o = {}) {
       fix: { kind: 'review', label: 'Review…', target: d.slug },
     });
   }
+  // C-3 (owner, 2026-12-03): ONE ROW PER NEED, exactly needsItems' items of
+  // harnesses IN USE on this computer (h1 "Codex · Instructions old") — the
+  // same count as the project's needs home, its sidebar ◆ and the rail.
   for (const p of Array.isArray(o.projects) ? o.projects : []) {
-    const needs = Array.isArray(p && p.needs) ? p.needs.filter((x) => typeof x === 'string' && x) : [];
-    if (!needs.length) continue;
+    const rows = Array.isArray(p && p.needRows) ? p.needRows.filter((r) => r && str(r.title))
+      : (Array.isArray(p && p.needs) ? p.needs.filter((x) => typeof x === 'string' && x).map((x) => ({ title: x, use: '' })) : []);
+    if (!rows.length) continue;
     // A reading older than a day is not a need any more: the card says
     // "Open to check" (audit M6), never a ◆ from an old check.
     const r = projectReading(p, now);
     if (r.state !== 'fresh') continue;
-    out.push({
-      key: 'agents:' + p.domain + '/' + p.project, brain: 'agents',
-      title: str(p.project) + ': ' + fmtCount(needs.length) + (needs.length === 1 ? ' needs a step before the next session' : ' need a step before the next session'),
-      detail: needs.slice(0, 2).join(' · ') + (needs.length > 2 ? ' · and ' + fmtCount(needs.length - 2) + ' more' : '') + (r.age ? ' · checked ' + r.age : ''),
-      fix: { kind: 'open', label: 'Open', target: { domain: p.domain, project: p.project } },
+    rows.forEach((row, i) => {
+      out.push({
+        key: 'agents:' + p.domain + '/' + p.project + ':' + i, brain: 'agents',
+        title: row.title,
+        detail: [str(p.project), row.use || '', r.age ? 'checked ' + r.age : ''].filter(Boolean).join(' · '),
+        live: row.live === true,
+        fix: { kind: 'fix-next', label: FIX_IN_NEXT, target: { domain: p.domain, project: p.project } },
+      });
     });
   }
+  // OQ-6 (recommended): a Backup need joins Home's list — ONE row per need
+  // from GET /api/sync/status `needs` (C-10: needs only; incoming changes,
+  // another computer's old backup and the originals are states, never here).
+  const bneeds = o.sync && Array.isArray(o.sync.needs) ? o.sync.needs.filter((x) => x && str(x.id)) : [];
+  bneeds.forEach((n) => {
+    out.push({
+      key: 'backup:' + n.id, brain: 'backup',
+      title: backupNeedTitle(n),
+      detail: BACKUP_NEED_DETAIL[n.id] || '',
+      fix: { kind: 'backup', label: 'Open Backup' },
+    });
+  });
   return out.map((it, i) => ({ ...it, primary: i === 0 }));
 }
+
+/** The press that takes a project's need to its ONE fix (C-14, P7-3). */
+export const FIX_IN_NEXT = 'Fix it in Next session ›';
+
+/** C-10's needs, in a person's words (the row's title). */
+export function backupNeedTitle(n) {
+  const id = n && n.id;
+  if (id === 'stale-changes') {
+    const c = num(n.count); const d = num(n.days);
+    return (c === null ? 'Changes' : fmtCount(c) + (c === 1 ? ' change' : ' changes')) + ' not backed up' + (d === null ? '' : ' for ' + fmtCount(d) + (d === 1 ? ' day' : ' days'));
+  }
+  return BACKUP_NEED_TITLES[id] || 'Your backup needs you';
+}
+export const BACKUP_NEED_TITLES = Object.freeze({
+  'never-backed-up': 'This computer has never backed up',
+  'last-run-failed': 'The last backup failed',
+  'token-refused': 'GitHub refused the backup’s token',
+  'merge-stopped': 'A backup stopped part-way',
+  'secret-in-repo': 'A secret is in your backup',
+  'nested-repo': 'A folder with its own git history isn’t backed up',
+});
+const BACKUP_NEED_DETAIL = Object.freeze({
+  'never-backed-up': 'connected, nothing sent yet',
+  'last-run-failed': 'nothing is moving until it is fixed',
+  'token-refused': 'nothing is moving until it is replaced',
+  'merge-stopped': 'nothing is moving until it finishes',
+  'stale-changes': 'a lost disk would lose them',
+  'secret-in-repo': 'see what was held back',
+  'nested-repo': 'see which folder',
+});
 
 /** The three cards (≤ 3 rows each, the rest counted). */
 export function homeCards(o = {}) {
@@ -214,7 +263,10 @@ export function homeClearLine(cards) {
 export function homeSentence(o = {}) {
   const now = num(o.now) !== null ? o.now : Date.now();
   const bits = [];
-  bits.push('Plain markdown, yours');
+  // h1 (v4.12.0): "2 things need you · backed up 12 min ago" — the count
+  // leads when there is one; with none, the knowledge is yours.
+  const n = num(o.needsCount);
+  bits.push(n !== null && n > 0 ? fmtCount(n) + (n === 1 ? ' thing needs you' : ' things need you') : 'Plain markdown, yours');
   const s = o.sync;
   if (s && s.configured === true && s.lastSync) bits.push('backed up ' + (fmtAge(s.lastSync, now) || 'earlier'));
   else if (s && s.configured === true) bits.push('backup set up, not run yet');

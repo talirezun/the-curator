@@ -156,7 +156,10 @@ export const MARKER_WORDS = Object.freeze({
   'error': Object.freeze(['Failed', 'Refused']),
   // v4.11.1 (V-1 a): the neutral WAITING mark — work is there, nothing is
   // wrong. The caller's count form says it with countFirst: "1 person sent since".
-  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since']),
+  // v4.12.0 (one meaning per word): 'in use now' — the ONLY live-use
+  // phrase, a tool call from this computer within 10 minutes. Drawn by
+  // inUseNowMark() below: the neutral ●, never a brain accent, never amber.
+  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now']),
 });
 
 /** The marker's kinds: the chip's six (STATUS_KINDS) plus the marker-only
@@ -217,4 +220,15 @@ export function marker(kind, o) {
   const solo = opts.solo === true;
   return '<span class="kit-mk kit-mk-' + kind + (solo ? ' kit-mk-solo' : '') + '" data-state="' + kind + '">' + shape +
     '<span class="' + (solo ? 'visually-hidden' : 'kit-mk-word') + '">' + said + '</span></span>';
+}
+
+/** THE LIVE WORD (v4.12.0, design-principles §6 "one meaning per word"):
+ *  "in use now" — the kit's NEUTRAL ● (the waiting dot's grey, a soft
+ *  pulse; static under prefers-reduced-motion). Never a brain colour, never
+ *  amber: it is a state of activity, not a need. A caller draws it ONLY from
+ *  the server's `inUseNow` (a tool call from this computer within 10 min). */
+export const IN_USE_NOW = 'in use now';
+export function inUseNowMark() {
+  return '<span class="kit-mk kit-mk-waiting kit-mk-live" data-state="waiting" data-live="1">' + markerShape('waiting', 12)
+    + '<span class="kit-mk-word">' + IN_USE_NOW + '</span></span>';
 }

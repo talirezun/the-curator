@@ -130,3 +130,6 @@
   .kit-ho-pick > :nth-child(5) { grid-column: 2; grid-row: 2; justify-self: start; min-width: 0; white-space: normal; }
   .kit-ho-pick > :nth-child(6) { grid-column: 3; grid-row: 1; }
 }
+
+/* v4.12.0: a pick's state, then "in use now" beside it when it is. */
+.kit-ho-pick-state { display: inline-flex; align-items: center; gap: var(--space-4); justify-self: end; }

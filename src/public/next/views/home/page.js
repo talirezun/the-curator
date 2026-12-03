@@ -38,7 +38,7 @@ function fixButton(it) {
   const f = it.fix;
   const attrs = { 'data-hm-act': f.kind, 'data-hm-key': it.key };
   if (f.kind === 'send' || f.kind === 'review') attrs['data-hm-target'] = String(f.target);
-  if (f.kind === 'open') { attrs['data-hm-domain'] = f.target.domain; attrs['data-hm-project'] = f.target.project; }
+  if (f.kind === 'open' || f.kind === 'fix-next') { attrs['data-hm-domain'] = f.target.domain; attrs['data-hm-project'] = f.target.project; }
   return button({ kind: it.primary ? 'primary' : 'secondary', size: 'sm', label: f.label, paid: f.kind === 'send' && f.paid ? f.paid : undefined,
     id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'), attrs });
 }
@@ -46,9 +46,9 @@ function fixButton(it) {
 function needsList(items) {
   if (!items.length) return '';
   const rows = items.map((it) => '<li class="hm-need" data-state="needs-you" data-brain="' + esc(it.brain) + '" data-need="' + esc(it.key) + '">' +
-    brainTile(it.brain) +
+    (it.brain === 'backup' ? '<span class="kit-brain-tile hm-backup-tile" aria-hidden="true">' + icon('sync', { size: 15 }) + '</span>' : brainTile(it.brain)) +
     '<span class="hm-need-text"><span class="hm-need-title">' + esc(it.title) + '</span>' +
-      '<span class="hm-need-detail"><span class="hm-need-brain">' + esc(BRAIN_NAMES[it.brain]) + '</span> · ' + esc(it.detail) + '</span></span>' +
+      '<span class="hm-need-detail"><span class="hm-need-brain">' + esc(BRAIN_NAMES[it.brain]) + '</span>' + (it.detail ? ' · ' + esc(it.detail) : '') + '</span></span>' +
     '<span class="hm-need-fix">' + fixButton(it) + '</span></li>').join('');
   return '<section class="hm-needs" data-state="needs-you" aria-label="Needs you">' +
     '<h2 class="hm-sec-head">Needs you ' + count(items.length, { need: true }) + '</h2>' +

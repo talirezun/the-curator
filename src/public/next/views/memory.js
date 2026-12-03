@@ -2645,7 +2645,13 @@ export function requestProject(domain, project, opts) {
   const connect = !!(opts && opts.connect === true);
   if (!d || !p) { pendingProject = connect ? { domain: null, project: null, connect: true } : null; return; }
   pendingProject = connect ? { domain: d, project: p, connect: true } : { domain: d, project: p };
+  // v4.12.0 (C-14): Home's "Fix it in Next session ›" lands on that
+  // project's Next session with its needs home in view and focused.
+  pendingNeedsFocus = opts && opts.needs === true ? { domain: d, project: p } : null;
 }
+
+/** C-14: a project to open on Next session's needs home, once. */
+let pendingNeedsFocus = null;
 
 /**
  * THE REQUEST, IF THERE IS ONE, AND ONLY ONCE.
@@ -13422,6 +13428,22 @@ function wireProjects(token) {
   // audit B1: the newest pair's read, when the paint asked for one.
   maybeLoadNewest(token);
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  // v4.12.0 (C-14): an arrival from Home's "Fix it in Next session ›" opens
+  // Next session and puts its needs home in view, focused — once the needs
+  // are drawn (after the paint that drew them, so focus is not restored away).
+  if (pendingNeedsFocus && pendingNeedsFocus.domain === state.activeDomain && pendingNeedsFocus.project === state.activeProject) {
+    const want = pendingNeedsFocus;
+    setTimeout(() => {
+      if (pendingNeedsFocus !== want || !isCurrentMount(token)) return;
+      if (state.tab !== 'now') { state.tab = 'now'; rememberTab('now'); render(token); }
+      const home = document.querySelector('.prj-page .kit-home-needs');
+      if (!home) { const s0 = setupFor(); if (s0 && s0.data && !s0.loading) pendingNeedsFocus = null; return; }
+      pendingNeedsFocus = null;
+      if (typeof home.scrollIntoView === 'function') home.scrollIntoView({ block: 'nearest' });
+      const first = home.querySelector('button, [href]');
+      if (first) { try { first.focus({ preventScroll: true }); } catch { first.focus(); } }
+    }, 0);
+  }
   // P7-12: a "Copied ✓" face survives the repaint it may have caused.
   prjFlashApply();
   const pf = typeof document.getElementById === 'function' ? document.getElementById('prj-filter') : null;

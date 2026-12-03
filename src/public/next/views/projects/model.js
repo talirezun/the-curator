@@ -1713,12 +1713,35 @@ export const KEPT_READING_FRESH_MS = 24 * 60 * 60 * 1000;
  * them. Never throws.
  */
 export function keptReadingNeeds(reading, keptAt, now = Date.now()) {
-  if (!reading || typeof reading !== 'object') return { state: 'none', count: null, reasons: [] };
+  if (!reading || typeof reading !== 'object') return { state: 'none', count: null, reasons: [], rows: [] };
   let items;
-  try { items = needsItems(reading, { pro: false, machineWord: 'computer' }); } catch { return { state: 'none', count: null, reasons: [] }; }
+  try { items = needsItems(reading, { pro: false, machineWord: 'computer' }); } catch { return { state: 'none', count: null, reasons: [], rows: [] }; }
   const at = typeof keptAt === 'string' ? Date.parse(keptAt) : (typeof keptAt === 'number' ? keptAt : NaN);
   const fresh = Number.isFinite(at) && now - at <= KEPT_READING_FRESH_MS;
-  return { state: fresh ? 'fresh' : 'old', count: items.length, reasons: items.map((it) => it.reason) };
+  return { state: fresh ? 'fresh' : 'old', count: items.length, reasons: items.map((it) => it.reason), rows: items.map((it) => needHeadline(it, reading, now)) };
+}
+
+/**
+ * h1 — ONE need as Home says it: "Codex · Instructions old" (the harness and
+ * its P7-4 reason word) with "in use on this computer now" / "used ‹age›" —
+ * or the item's own sentence when it names no harness (the folder, another
+ * copy). Same item, same count: Home's rows ARE needsItems' items.
+ */
+export function needHeadline(it, data, now = Date.now()) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  const t = it && it.tool ? tools.find((x) => x.id === it.tool) : null;
+  const m = /^fix:(\d+)$/.exec(String((it && it.id) || ''));
+  const toFix = Array.isArray(data && data.toFix) ? data.toFix.filter(Boolean) : [];
+  const f = m ? toFix[Number(m[1])] : null;
+  const word = f ? reasonWordOfItem(f) : null;
+  const use = t && t.use && typeof t.use === 'object' ? t.use : null;
+  const live = !!(use && use.inUseNow === true);
+  return {
+    title: t && word ? labelOf(t) + ' · ' + word : (it && it.reason) || '',
+    tool: t ? t.id : null,
+    live,
+    use: live ? 'in use on this computer now' : useWords(use, now) ? useWords(use, now) + ' on this computer' : '',
+  };
 }
 
 /**
@@ -1739,7 +1762,7 @@ export function keptReadingNeeds(reading, keptAt, now = Date.now()) {
  * Each item names the harnesses it is about (`tools`), so every harness that
  * needs you is named by an item, and no item names one that does not.
  */
-export function needsItems(data, o = {}) {
+function allNeedsItems(data, o = {}) {
   const out = [];
   const word = o.machineWord || 'computer';
   const pro = !!o.pro;
@@ -1803,16 +1826,66 @@ export function needsItems(data, o = {}) {
     saves.forEach(push);
   }
   for (const x of Array.isArray(o.extra) ? o.extra : []) if (x && isStr(x.reason) && x.fix) push(x);
-  // Fix round B (gate #2): a press appears ONCE per view. A later row whose
-  // fix is the same press as an earlier row's (two harnesses that both need
-  // Copy the instructions) opens its own harness's steps instead.
+  return out;
+}
+
+// Fix round B (gate #2): a press appears ONCE per view. A later row whose
+// fix is the same press as an earlier row's (two harnesses that both need
+// Copy the instructions) opens its own harness's steps instead. Run on each
+// list AFTER the in-use split, so a not-in-use row never takes a press from
+// a row that is shown as a need.
+function onePressEach(list) {
   const seen = new Set();
-  for (const it of out) {
+  return list.map((it0) => {
+    const it = { ...it0 };
     const k = fixKey(it.fix);
     if (k && seen.has(k) && it.tool) it.fix = { label: 'Open its steps', attrs: { 'data-prj-act': 'harness-open', 'data-tool': it.tool } };
     else if (k) seen.add(k);
-  }
-  return out;
+    return it;
+  });
+}
+
+/**
+ * C-3 (owner, 2026-12-03) — IS THIS HARNESS IN USE ON THIS COMPUTER? The
+ * server decides (`tools[i].use.inUse`, src/brain/in-use.js: used within
+ * 14 days, saved this project here within 30, or added here through the
+ * app); this only reads it. `null` when the payload carries no verdict (an
+ * older server or a kept reading from before v4.12.0): the item is then
+ * treated as in use, as it was before — never a need silently demoted on
+ * data the app does not have.
+ */
+export function toolInUse(t) {
+  const u = t && t.use;
+  return u && typeof u === 'object' && typeof u.inUse === 'boolean' ? u.inUse : null;
+}
+
+/** An item is in use when it names no harness (a project-level need: the
+ *  folder, another copy, the page's own) or when ANY harness it names is. */
+export function itemInUse(it, data) {
+  const ids = Array.isArray(it && it.tools) ? it.tools.filter(isStr) : [];
+  if (!ids.length) return true;
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  return ids.some((id) => toolInUse(tools.find((t) => t.id === id)) !== false);
+}
+
+/**
+ * THE ONE COUNT (C-3). The needs-you items of harnesses IN USE on this
+ * computer — Home's list, the rail's Home ◆, the project sidebar's ◆, the
+ * header's "N need a step" and Next session's needs home all count THIS and
+ * nothing else. Its exact complement is setUpLaterItems (same `o`): no item
+ * is in both, none in neither (scripts/test-in-use-count.js).
+ */
+export function needsItems(data, o = {}) {
+  return onePressEach(allNeedsItems(data, o).filter((it) => itemInUse(it, data)));
+}
+
+/**
+ * SET UP LATER (C-3): the same problems of harnesses NOT in use here —
+ * never hidden (never-hide), never a ◆, never on Home or a badge. Each
+ * carries "I use it" (`PUT /api/setup/tools`), which brings its ◆ back.
+ */
+export function setUpLaterItems(data, o = {}) {
+  return onePressEach(allNeedsItems(data, o).filter((it) => !itemInUse(it, data)));
 }
 
 
@@ -2000,9 +2073,12 @@ const shortAge = (at) => String(fmtAge(at) || '').replace(/ ago$/, '');
  * from here. A harness not connected here carries a quiet "Connect…".
  */
 export function harnessPicks(data, o = {}) {
-  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
+  // C-3: "Picks it up on this computer" lists the harnesses IN USE here; a
+  // harness not in use is said once, on Agent harnesses' Set up later.
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id) && toolInUse(t) !== false);
   return tools.map((t) => {
     const st = harnessState(t, data, o);
+    const use = t.use && typeof t.use === 'object' ? t.use : null;
     const parts = toolParts(t);
     const hereAt = ownSaveHereAt(t, data);
     const connectable = st.kind === 'off' && parts.mcp.state !== 'ok' && parts.mcp.state !== 'cant-check';
@@ -2013,6 +2089,9 @@ export function harnessPicks(data, o = {}) {
       sub: o.pro && hereAt ? '· ' + shortAge(hereAt) : '',
       kind: st.kind,
       word: st.word,
+      // ONE live word (one meaning per word): "in use now" only from the
+      // server's inUseNow — a tool call within 10 minutes on this computer.
+      live: !!(use && use.inUseNow === true),
       action: connectable ? { label: 'Connect…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
       openId: 'harness:' + t.id,
       targetId: 'prj-pick-' + t.id.replace(/[^A-Za-z0-9_-]/g, '-'),
@@ -2454,4 +2533,250 @@ export function noteCardModel(markdown) {
   if (rest) counts.push(fmtCount(rest) + ' more part' + (rest === 1 ? '' : 's'));
   // Gate #6: a raw field label ("BODY", "Summary:") never leads the line.
   return { line: plain(stand).replace(/^\s*(?:BODY\s+|(?:[Bb]ody|[Ss]ummary|[Hh]eadline|[Nn]ote|[Tt]ext)\s*[:—–-]\s+)/, '').slice(0, 240), counts, lead: parts.lead, parts: all.filter((p) => p.heading || String(p.body || '').trim()) };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// v4.12.0 "computers" (C-1 … C-14, owner-approved 2026-12-03; pictures a1,
+// a2, n1, n2, n3). Words, one meaning each (design-principles §6):
+//   "in use now" — a tool call from THIS computer within 10 min (inUseNow)
+//   "used …"     — a call (the usage log)        · never said for a save
+//   "saved …"    — a save (the journal)          · never said for a call
+// Another computer says only what its saves prove ("setup not known here").
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** The live and honesty words (CONTRACT §9; shared/verbs.js holds A's
+ *  copies — the same strings, so every page reads one meaning). */
+export const WORDS = Object.freeze({
+  inUseNow: 'in use now',
+  setupNotKnown: 'setup not known here',
+  othersHonesty: 'For other computers we only know what they saved — not their setup.',
+  asOfBackup: (age) => 'as of its last backup, ' + age,
+  backupNotKnown: 'its last backup isn’t known here yet',
+  setUpLater: 'Set up later',
+  iUseIt: 'I use it',
+  fixInNext: 'Fix it in Next session ›',
+  noSaveThere: 'No save there',
+});
+
+const INSTALL_TAIL = /-([0-9a-f]{4,16})$/;
+
+/**
+ * C-1 · C-2 — THE COMPUTERS' NAMES, from GET /api/computers (§1.6). Returns
+ * `{ here, byMachine: Map(machineId → c), byInstall: Map(installId → c),
+ *    others }` (c = {key, name, here, lastBackupAt, lastBackupKnown}), or
+ * null when the route has not answered (the page then names computers as it
+ * did before: the host part). A name is UNTRUSTED text from another
+ * computer: the page only ever escapes it.
+ */
+export function computerNameMap(resp) {
+  if (!resp || resp.ok !== true || !resp.thisComputer) return null;
+  const byMachine = new Map();
+  const byInstall = new Map();
+  const put = (c, here) => {
+    if (!c || !isStr(c.name)) return null;
+    const v = { key: isStr(c.key) ? c.key : '', name: c.name, here, lastBackupAt: isStr(c.lastBackupAt) ? c.lastBackupAt : null,
+      lastBackupKnown: here ? true : c.lastBackupKnown === true };
+    for (const m of Array.isArray(c.machineIds) ? c.machineIds : []) if (isStr(m)) byMachine.set(m, v);
+    for (const i of Array.isArray(c.installIds) ? c.installIds : []) if (isStr(i)) byInstall.set(i, v);
+    return v;
+  };
+  const here = put(resp.thisComputer, true);
+  const others = (Array.isArray(resp.others) ? resp.others : []).map((c) => put(c, false)).filter(Boolean);
+  return here ? { here, byMachine, byInstall, others } : null;
+}
+
+/** One machine folder's computer (`talis-mac-mini-f8d40a` → {name: 'Mac mini', …}), or null. */
+export function computerOfMachine(machineId, names) {
+  if (!names || !isStr(machineId)) return null;
+  const m = names.byMachine.get(machineId);
+  if (m) return m;
+  const t = INSTALL_TAIL.exec(machineId);
+  return t ? names.byInstall.get(t[1]) || null : null;
+}
+
+/** THE SAME COMPUTER under its friendly name (relay lanes, rows, columns):
+ *  "Mac mini · this computer" when `hereSuffix`; `fallback` when unknown. */
+export function computerLabel(machineId, names, fallback, o = {}) {
+  const c = computerOfMachine(machineId, names);
+  if (!c) return fallback;
+  return c.here && o.hereSuffix ? c.name + ' · this computer' : c.name;
+}
+
+/** A setup group (setup-step.js physicalOf) → its computer, by any install. */
+export function computerOfGroup(g, names) {
+  if (!g || !names) return null;
+  if (g.thisComputer) return names.here;
+  for (const i of g.installs || []) {
+    const c = computerOfMachine(i.primary, names);
+    if (c) return c;
+  }
+  return computerOfMachine(g.id, names);
+}
+
+/** "used 3 days ago" / "saved 2 h ago" / '' — the quiet word under a cell.
+ *  A call says "used", a save says "saved"; never the other (one meaning). */
+export function useWords(use, now = Date.now()) {
+  if (!use || typeof use !== 'object') return '';
+  if (isStr(use.lastUsedAt)) return 'used ' + (fmtAge(use.lastUsedAt, now) || 'earlier');
+  if (isStr(use.lastSavedAt)) return 'saved ' + (fmtAge(use.lastSavedAt, now) || 'earlier');
+  return '';
+}
+
+/**
+ * a1 / a2 — THE GRID: agent harness × computer (C-14). This computer first,
+ * then each other computer "as of its last backup, ‹age›". A cell is ONE
+ * marker + one word + a quiet "used …" / "in use now":
+ *   this computer, in use       Resumes · ‹reason word› (◆, with the link
+ *                                "Fix it in Next session ›") · Not connected
+ *   this computer, NOT in use   "Set up later" (· its reason word) — no ◆
+ *   another computer            "Saved ‹age›" + "setup not known here" when
+ *                                its save proves it · "No save there" else
+ * A chat app never enters (C-13). Returns null before the check answers.
+ */
+export function harnessGrid(data, o = {}) {
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id) && t.kind !== 'chat-app' && t.id !== 'claude-desktop');
+  if (!tools.length) return null;
+  const now = Number.isFinite(o.now) ? o.now : Date.now();
+  const names = o.names || null;
+  const word = o.machineWord || 'computer';
+  const others = physicalOf(data).filter((g) => !g.thisComputer);
+  const computers = [{ id: 'here', name: names && names.here ? names.here.name : 'This ' + word, here: true, sub: 'this computer' }];
+  others.forEach((g, i) => {
+    const c = computerOfGroup(g, names);
+    const sub = c && c.lastBackupKnown && c.lastBackupAt ? WORDS.asOfBackup(fmtAge(c.lastBackupAt, now) || 'earlier') : c ? WORDS.backupNotKnown : '';
+    computers.push({ id: 'c' + i, name: c ? c.name : g.name, here: false, sub });
+  });
+  const rows = tools.map((t) => {
+    const inUse = toolInUse(t);
+    const st = harnessState(t, data, o);
+    const use = t.use && typeof t.use === 'object' ? t.use : null;
+    const live = !!(use && use.inUseNow === true);
+    const quiet = live ? '' : useWords(use, now);
+    let here;
+    if (inUse === false) {
+      here = { kind: 'off', text: WORDS.setUpLater + (st.kind === 'needs-you' && st.word ? ' · ' + st.word : ''), later: true, quiet, live: false };
+    } else if (st.kind === 'needs-you') {
+      here = { kind: 'needs-you', text: st.word || 'Needs you', fix: true, quiet, live };
+    } else {
+      here = { kind: st.kind, text: st.word || kindWord(st.kind, true), quiet, live };
+    }
+    const cells = { here };
+    const oc = otherComputersOf(t, data);
+    others.forEach((g, i) => {
+      const c = oc.find((x) => x.name === g.name);
+      cells['c' + i] = !c ? { kind: 'off', text: WORDS.noSaveThere, quiet: '' }
+        : c.own ? { kind: 'ready', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier'), quiet: WORDS.setupNotKnown, at: c.at }
+          : { kind: 'off', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier') + ' under “' + (c.scope || '') + '”', quiet: WORDS.setupNotKnown, at: c.at };
+    });
+    return { id: t.id, name: labelOf(t), mono: monogram(t.id, labelOf(t)), later: inUse === false, cells,
+      lastUsed: use && isStr(use.lastUsedAt) ? 'used ' + (fmtAge(use.lastUsedAt, now) || 'earlier') : '' };
+  });
+  // In use first, then Set up later (a2 draws a divider there).
+  rows.sort((a, b) => (a.later === b.later ? 0 : a.later ? 1 : -1));
+  return { computers, rows, honesty: WORDS.othersHonesty };
+}
+
+// ── C-5 · C-6 — sessions ─────────────────────────────────────────────────
+
+export const RECENT_DAYS = 7;
+export const RECENT_SHOWN = 8;
+const DAY_MS = 86400000;
+export const AGE_GROUPS = Object.freeze([
+  { id: 'd8to30', label: '8–30 days' },
+  { id: 'd31to90', label: '31–90 days' },
+  { id: 'older', label: 'Older than 90 days' },
+]);
+function ageGroupOf(ms, now) {
+  const d = (now - ms) / DAY_MS;
+  return d <= RECENT_DAYS ? 'recent7' : d <= 30 ? 'd8to30' : d <= 90 ? 'd31to90' : 'older';
+}
+
+/**
+ * THE SESSIONS, in the route's shape (CONTRACT §5), from the project read's
+ * scope index — what the page draws before (or without) GET …/sessions. The
+ * index is capped at 60 pairs by the server, so `capped` says the counts are
+ * "at least". One row per SCOPE (its newest machine pair names it). No cap
+ * on the recent rows (C-5).
+ */
+export function sessionsFromScopes(scopes, o = {}) {
+  const now = Number.isFinite(o.now) ? o.now : Date.now();
+  const secs = o.secondsOf || saveSeconds;
+  const list = Array.isArray(scopes) ? scopes.filter((s) => s && isStr(s.scope)) : [];
+  const by = new Map();
+  for (const s of list) {
+    const sec = secs(s, now);
+    const at = sec === null ? null : now - sec * 1000;
+    const cur = by.get(s.scope);
+    if (!cur || (at !== null && (cur.at === null || at > cur.at))) by.set(s.scope, { s, at });
+  }
+  const rows = [...by.values()].map(({ s, at }) => ({
+    scope: s.scope, machine: s.machine || null, headline: (isStr(s.headline) && s.headline) || '',
+    harnessId: isStr(s.harness) ? s.harness : null, harnessLabel: (isStr(s.harnessLabel) && s.harnessLabel) || (isStr(s.harness) && s.harness) || '',
+    savedAt: at === null ? null : new Date(at).toISOString(), saves: null, ageGroup: at === null ? 'older' : ageGroupOf(at, now),
+  })).sort((a, b) => (Date.parse(b.savedAt) || 0) - (Date.parse(a.savedAt) || 0));
+  const buckets = { recent7: 0, d8to30: 0, d31to90: 0, older: 0 };
+  for (const r of rows) buckets[r.ageGroup] += 1;
+  const machines = new Set(list.map((s) => s.machine).filter(isStr));
+  return { ok: true, totals: { sessions: rows.length, saves: null, computers: machines.size || null }, buckets,
+    recent: rows.filter((r) => r.ageGroup === 'recent7'), past: rows.filter((r) => r.ageGroup !== 'recent7'),
+    capped: list.length >= 60, source: 'index' };
+}
+
+/** The route's two answers (`group=recent`, `group=past`) as ONE model of
+ *  sessionsFromScopes' shape; null when neither answered. */
+export function sessionsFromRoute(recent, past) {
+  const ok = (r) => !!(r && r.ok === true && Array.isArray(r.rows));
+  if (!ok(recent) && !ok(past)) return null;
+  const base = ok(recent) ? recent : past;
+  return { ok: true, totals: base.totals || {}, buckets: base.buckets || {},
+    recent: ok(recent) ? recent.rows : null, past: ok(past) ? past.rows : null,
+    pastTotal: ok(past) && Number.isInteger(past.total) ? past.total : null, capped: false, source: 'route' };
+}
+
+/** A session row as the page says it: the HEADLINE is the title; harness ·
+ *  computer · age the line; the scope only in the drawer and Pro's sub-line. */
+export function sessionRow(r, o = {}) {
+  const now = Number.isFinite(o.now) ? o.now : Date.now();
+  const comp = r && r.machine ? computerOfMachine(r.machine, o.names || null) : null;
+  const compName = comp ? comp.name : (typeof o.machineName === 'function' && isStr(r.machine) ? o.machineName(r.machine) : (r.machine || ''));
+  const here = comp ? comp.here : (typeof o.isHere === 'function' && isStr(r.machine) ? !!o.isHere(r.machine) : false);
+  return {
+    id: 'note:' + encodeURIComponent(r.scope || '') + ':' + encodeURIComponent(r.machine || ''),
+    scope: r.scope, machine: r.machine || null, ageGroup: r.ageGroup,
+    title: r.headline || r.scope,
+    meta: [r.harnessLabel || r.harnessId || '', compName ? compName + (here ? ' (this computer)' : '') : '',
+      isStr(r.savedAt) ? 'saved ' + (fmtAge(r.savedAt, now) || 'earlier') : ''].filter(Boolean).join(' · '),
+    harness: r.harnessLabel || r.harnessId || '', harnessId: r.harnessId || null, computer: compName || '', here,
+    savedAt: r.savedAt || null, saves: Number.isInteger(r.saves) ? r.saves : null,
+  };
+}
+
+/** "older than 7 days · 9 from 8–30 days ago · 32 older" (n1's folded row). */
+export function pastLine(buckets) {
+  const b = buckets || {};
+  const n830 = Number.isInteger(b.d8to30) ? b.d8to30 : 0;
+  const older = (Number.isInteger(b.d31to90) ? b.d31to90 : 0) + (Number.isInteger(b.older) ? b.older : 0);
+  return ['older than 7 days', n830 ? fmtCount(n830) + ' from 8–30 days ago' : '', older ? fmtCount(older) + ' older' : ''].filter(Boolean).join(' · ');
+}
+
+/** "312 saves across 45 sessions · 2 computers" (Every save's row). */
+export function everySaveLine(totals, o = {}) {
+  const t = totals || {};
+  const lb = o.atLeast ? 'at least ' : '';
+  const bits = [];
+  if (Number.isInteger(t.saves)) bits.push(lb + plural(t.saves, 'save') + (Number.isInteger(t.sessions) ? ' across ' + plural(t.sessions, 'session') : ''));
+  else if (Number.isInteger(t.sessions)) bits.push(lb + plural(t.sessions, 'session'));
+  if (Number.isInteger(t.computers)) bits.push(plural(t.computers, 'computer'));
+  return bits.join(' · ');
+}
+
+/** The Past sessions drawer's groups (n3): by age, filtered by a word from
+ *  the headline, the harness, the computer or the session's name. */
+export function pastGroups(rows, q) {
+  const needle = String(q || '').trim().toLowerCase();
+  const hit = (r) => !needle || [r.title, r.harness, r.computer, r.scope].some((x) => isStr(x) && x.toLowerCase().includes(needle));
+  return AGE_GROUPS.map((g) => {
+    const all = (Array.isArray(rows) ? rows : []).filter((r) => r.ageGroup === g.id);
+    return { ...g, total: all.length, rows: all.filter(hit) };
+  });
 }

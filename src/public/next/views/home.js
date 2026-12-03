@@ -70,15 +70,18 @@ export async function readHome() {
       keptAt = reading && typeof last.keptAt === 'string' ? last.keptAt : null;
     } catch { reading = null; }
     let needs = null;
+    let needRows = null;
     let resumes = false;
     if (reading) {
       // Gate final #1: the SAME kept reading, counted by the SAME function the
-      // Projects sidebar uses for a project that is not open.
+      // Projects sidebar uses for a project that is not open — and since
+      // v4.12.0 (C-3) only the needs of harnesses in use on this computer.
       const k = keptReadingNeeds(reading, keptAt);
       needs = k.state === 'none' ? null : k.reasons;
+      needRows = k.state === 'none' ? null : k.rows;
       try { resumes = whoResumes(reading).some((h) => h.kind === 'ready'); } catch { resumes = false; }
     }
-    return { domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, resumes, keptAt };
+    return { domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt };
   }));
   return {
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
@@ -92,7 +95,7 @@ function modelOf(data) {
   const needs = HM.homeNeeds(data);
   return {
     pro: isPro(), loading: false, needs,
-    cards: HM.homeCards(data), sentence: HM.homeSentence(data), flow: HM.homeFlow(data),
+    cards: HM.homeCards(data), sentence: HM.homeSentence({ ...data, needsCount: needs.length }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
 }
@@ -130,6 +133,9 @@ function onAct(token, el) {
     case 'send': goToTeamBrain(el.getAttribute('data-hm-target') || '', { confirm: 'push' }); return;
     case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
     case 'open': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || ''); navigate('memory'); return;
+    // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
+    case 'fix-next': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true }); navigate('memory'); return;
+    case 'backup': navigate('sync'); return;
     case 'place': {
       const b = el.getAttribute('data-hm-brain');
       navigate(b === 'you' ? 'domains' : b === 'team' ? 'shared' : 'memory');

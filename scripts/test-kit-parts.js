@@ -427,7 +427,8 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   const owned = (cls, prefixes) => prefixes.some((p) => cls === p || cls.startsWith(p + '-'));
   const strayRules = (f, css) => {
     const bad = [];
-    for (const r of cssRules(stripCss(css))) {
+    // A @keyframes block's stops (0%, 50%) are not selectors (v4.12.0's live pulse).
+    for (const r of cssRules(stripCss(css).replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ''))) {
       for (const one of r.sel.split(',').map((x) => x.trim())) {
         if (f === 'bands.css' && BRAIN_SWITCH.has(one) && /^\s*(--brain[a-z-]*\s*:[^;]+;\s*)+$/.test(r.body)) continue;
         // Strip :not(…) and other pseudo arguments, then read the compounds' classes.

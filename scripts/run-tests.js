@@ -443,6 +443,9 @@ const OFFLINE = [
   'test-team-brain.js', // Team's brain (2026-12-02, B-11…B-17, B-24, B-27): the model and the REAL composition lifted from views/shared.js — never "In sync" (a behind copy is a state), Combine's "N people sent since" / "Nothing new to combine" priced per difference, one primary by state, never-hide parity both modes, the drawers (Invite, This connection with Leave, a person, Start or join).
   'test-home.js', // Home (2026-12-02, B-18): the aggregation's truth (only real needs, each tagged with its brain; nothing invented for an unread part), one primary by state (the first row, priced when a Send), never-hide parity, the flow Pro-only, the three cards.
   'test-brain-rail.js', // the three-brain rail and one label per brain (B-19/B-25/B-26): app.js's rail constants evaluated, the kit's names, the Projects kicker "Agents' brain", drawer and Home labels, Backup on screen with the view id sync.
+  // ── v4.12.0 package C (Projects + Home) — appended by builder C ──
+  'test-in-use-count.js', // C-3: ONE count — needsItems / setUpLaterItems are exact complements over the 17 real payloads; used · saved · added · an `other` session named by its save all count; Home, the rail, the sidebar and the needs home agree; a not-in-use problem is still said; no verdict counts as before.
+  // ── end package C ──
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is
