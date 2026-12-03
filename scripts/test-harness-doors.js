@@ -255,6 +255,18 @@ section('§7 D2 — the two doors');
   ok((html.match(/data-kit-row-open="pick:/g) || []).length === m.found.length + m.others.length && /<details/.test(html), 'every harness is a row that opens; the rest fold after three', (html.match(/data-kit-row-open="pick:/g) || []).length);
   const folded = parse(html).querySelectorAll('details');
   ok(folded.length === 1 && !folded[0].hasAttribute('open'), '…the fold is shut until opened');
+  // v4.11.2 (E3): the fold is ONE labelled row — "N more · first names…" — never a run-on of every name.
+  {
+    const mm = HP.pickModel(world(['claude-code']), { door: 'project' });
+    const sm = /<details class="[^"]*kit-pick-more[^"]*"[^>]*><summary[^>]*>([\s\S]*?)<\/summary>/.exec(HP.pickListHtml(mm, {}));
+    const sum = sm ? { innerHTML: sm[1] } : null;
+    const rest = mm.others.slice(HP.PICK_FOLD_AFTER);
+    ok(rest.length > 5, 'E3: the catalogue folds more than five harnesses (the cut is exercised)', rest.length);
+    const st = sum ? text(sum.innerHTML) : '';
+    ok(!!sum && st.startsWith(rest.length + ' more') && st.includes(rest.slice(0, 5).map((e) => e.label).join(', ') + '…')
+      && !st.includes(rest[rest.length - 1].label) && !st.includes(' · ' + rest[1].label),
+      'E3: the fold\'s summary is one row "' + rest.length + ' more · first five names…", never every name', st);
+  }
   const searched = HP.pickListHtml(HP.pickModel(w, { door: 'project', query: 'terminal' }), {});
   ok(!/<details/.test(searched), 'a search shows every match, unfolded');
   ok(primaryCount(html) === 0 && primaryCount(P.connectFlowHtml({ step: 'pick', pickHtml: HP.pickStepHtml({ listHtml: html }) })) === 0, 'the pick step has no primary (nothing is done yet)');

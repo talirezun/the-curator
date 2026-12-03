@@ -259,6 +259,20 @@ function pickRow(e, m, o) {
   });
 }
 
+/**
+ * The fold row's ONE line (v4.11.2, screen compare E3): "10 more · OpenCode,
+ * Gemini CLI, Cline…" — a count, then the first names on one line that cuts
+ * with an ellipsis; opened, the fold lists normal rows. Never a bare run-on
+ * list of every name.
+ */
+export const PICK_MORE_NAMES = 5;
+export function moreLabelHtml(rest) {
+  const names = rest.slice(0, PICK_MORE_NAMES).map((e) => str(e.label)).filter(Boolean);
+  const cut = rest.length > PICK_MORE_NAMES;
+  return '<span class="kit-pick-more-n">' + esc(rest.length + ' more') + '</span>'
+    + (names.length ? '<span class="kit-pick-more-names">' + esc(names.join(', ') + (cut ? '…' : '')) + '</span>' : '');
+}
+
 /** A labelled group of rows; its count only when it is more than 1 (v4.11.1, B). */
 function group(label, rowsHtml, n, id) {
   return '<section class="kit-drawer-sec kit-pick-grp" aria-label="' + esc(label) + '"' + (id ? ' id="' + esc(id) + '"' : '') + '>'
@@ -285,7 +299,7 @@ export function pickListHtml(m, o = {}) {
       const rest = m.others.slice(PICK_FOLD_AFTER);
       // A search shows every match open; with no query the rest fold after three.
       const folded = !m.query && rest.length
-        ? renderFoldRow({ key: 'pick-others', label: rest.map((e) => e.label).join(' · '), open: o.othersOpen === true,
+        ? renderFoldRow({ key: 'pick-others', labelHtml: moreLabelHtml(rest), open: o.othersOpen === true,
           bodyHtml: rest.map(rowOf).join(''), hostClass: 'kit-pick-more' })
         : rest.map(rowOf).join('');
       out.push(group(m.found.length ? 'Others The Curator knows' : 'Agent harnesses The Curator knows', head.map(rowOf).join('') + folded, m.others.length, 'kit-pick-others'));
