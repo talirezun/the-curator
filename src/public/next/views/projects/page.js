@@ -123,10 +123,16 @@ const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-bar"><h2 class="prj-
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** The header's needs marker: "◆ 2 need a step" (a count, said in words). */
-export function needsLine(n) {
+export function needsLine(n, tab) {
   if (!Number.isInteger(n) || n <= 0) return '';
-  return '<span class="prj-needs-line" data-state="needs-you">' + markerShape('needs-you', 12)
-    + '<span>' + esc(fmtCount(n) + (n === 1 ? ' needs a step' : ' need a step')) + '</span></span>';
+  const words = '<span>' + esc(fmtCount(n) + (n === 1 ? ' needs a step' : ' need a step')) + '</span>';
+  // v4.11.2 (gate F2): off Next session it is a link to Next session's
+  // needs-you home, where the fixes are (P7-3) — never a second list.
+  if (tab && tab !== 'now') {
+    return '<button type="button" class="prj-needs-line prj-needs-link" data-state="needs-you" data-prj-act="needs-home" title="Open Next session’s list of what needs you">'
+      + markerShape('needs-you', 12) + words + '</button>';
+  }
+  return '<span class="prj-needs-line" data-state="needs-you">' + markerShape('needs-you', 12) + words + '</span>';
 }
 
 /**
@@ -161,7 +167,7 @@ export function renderProjectsPage(m) {
   // need a step" marker sits RIGHT AFTER the sentence; the reserved Checking…
   // place (invisible while off, so it kept a gap before the marker) and the
   // reading's age come after it.
-  const mark = needsLine(needs) + (m.sentence ? '<span class="prj-checking"' + (m.checking ? ' data-on="1">' + checking
+  const mark = needsLine(needs, m.tab) + (m.sentence ? '<span class="prj-checking"' + (m.checking ? ' data-on="1">' + checking
     : ' aria-hidden="true">' + checking.replace('<span class="kit-mk-word">Checking…</span>', '<span class="kit-mk-word prj-checking-ph" data-word="Checking…"></span>')
       // Audit M3 (2026-12-02): the hidden place keeps the SVG for its width
       // but never its spin class — an infinite animation under

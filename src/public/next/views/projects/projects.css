@@ -292,6 +292,11 @@
 /* ── Round 3 (P7, owner 2026-12-02) — LAYOUT ONLY ────────────────────────── */
 /* The header's state line: the needs count as a ◆ marker, "checking…". */
 .prj-needs-line { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-4); font: var(--weight-semibold) var(--text-sm)/1.2 var(--font-sans); color: var(--st-need); }
+/* v4.11.2 (gate F2): off Next session the marker is a link to its needs-you home. */
+.prj-needs-link { border: 0; padding: 0; background: none; cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+.prj-needs-link:hover { text-decoration-color: currentColor; }
+.prj-needs-link:focus { outline: none; }
+.prj-needs-link:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-control); }
 .prj-checking { display: inline-flex; margin-left: var(--space-4); }
 .prj-checking:not([data-on]) { visibility: hidden; }
 /* Audit M3: nothing animates while the place is hidden (page.js also drops the spin class). */

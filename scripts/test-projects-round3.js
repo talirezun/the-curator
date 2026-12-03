@@ -654,6 +654,16 @@ section('§15 fix round B — gate #3: What changed is a LINE summary in Simple;
   ok(/line: repo \? instructionsCountLine\(files\)/.test(mv) && !/' of ' \+ fmtCount\(files\.length\) \+ ' current'/.test(mv), 'the instructions drawer’s line is instructionsCountLine');
 }
 
+// v4.11.2 (gate F2): off Next session, "◆ N need a step" is a link to its needs-you home.
+{
+  const off = parse(P.needsLine(2, 'agents'));
+  const on = parse(P.needsLine(2, 'now'));
+  const b = off.querySelector('button[data-prj-act="needs-home"]');
+  ok(!!b && /2 need a step/.test(b.textContent) && !on.querySelector('button') && /2 need a step/.test(on.textContent || P.needsLine(2, 'now')),
+    'F2: on Agent harnesses the needs marker is a button to Next session’s needs home; on Next session it is plain text');
+  ok(P.needsLine(0, 'agents') === '', '…and nothing at all when nothing needs you');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

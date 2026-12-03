@@ -13538,6 +13538,13 @@ function wireProjects(token) {
     // keeps its tab, so Esc hands focus back to the pressed fix.
     if (act === 'budget-open') { const back = b.id || null; if (!b.closest('.kit-home-needs')) { state.tab = 'kit'; rememberTab('kit'); render(token); } showPrjDrawer({ kind: 'budget', back }, token); return; }
     if (act === 'tab-kit') { state.tab = 'kit'; rememberTab('kit'); render(token); prjFocus('prj-tab-kit'); return; }
+    // v4.11.2 (gate F2): "◆ N need a step" off Next session opens its needs-you home.
+    if (act === 'needs-home') {
+      state.tab = 'now'; rememberTab('now'); render(token);
+      const home = document.querySelector('.prj-page .kit-home-needs');
+      if (home) { if (typeof home.scrollIntoView === 'function') home.scrollIntoView({ block: 'nearest' }); const first = home.querySelector('button, [href]'); if (first) { try { first.focus({ preventScroll: true }); } catch { first.focus(); } } }
+      return;
+    }
     if (act === 'connect-tool') { openConnectFlow(token, b.getAttribute('data-tool') || ''); return; }
     if (act === 'pro-on') { setPro(true); return; }
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
