@@ -3539,6 +3539,7 @@ table's `harnessCatalogue()`:
   "ownSetup": "…", "sameAs": "gemini-cli",      // extra picks only
   "found": true,                                // the row's own detection (app, command or config file)
   "connected": false,                           // v4.11.1: from the entry's OWN file only (status connected/needs-update, or namedOwn)
+  "needsFix": null,                             // v4.11.2: { word } when this entry's OWN file names my-curator but cannot work (not valid JSON to a non-JSONC app, a missing launch file, another knowledge folder); `connected` is then false and the doors say "Needs you"
   "appOnly": false                              // v4.11.1: named only in ANOTHER product's file (Claude Code in the Claude app's): "Connected in the Claude app only"
 }]
 ```

@@ -209,7 +209,24 @@ section('§2  the measured false negatives');
   w(path.join(HOME3, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'),
     JSON.stringify({ mcpServers: { 'my-curator': { command: path.join(ROOT, 'no-such-launcher'), args: [] } } }));
   const cc3 = row(S.collectMachineSetup({ home: HOME3, repo: REPO, skillsDir, domainsDir: DOMAINS }), 'claude-code');
-  ok(cc3.bridge.state === 'fix' && /missing file/.test(cc3.bridge.word), 'a Claude Desktop entry pointing at a missing launcher is to fix for Claude Code too', cc3.bridge);
+  // RETIRED BY NAME (v4.11.2, audit A8): "a Claude Desktop entry pointing at
+  // a missing launcher is to fix for Claude Code too". Claude Code is credited
+  // AND blamed only from its own file: the broken entry is the Claude app's.
+  ok(cc3.bridge.state === 'none' && cc3.bridge.alsoBroken === true && !/missing file/.test(cc3.bridge.word),
+    'a Claude Desktop entry pointing at a missing launcher is NOT Claude Code\'s to fix: Claude Code is simply not set up (A8)', cc3.bridge);
+  const cd3 = row(S.collectMachineSetup({ home: HOME3, repo: REPO, skillsDir, domainsDir: DOMAINS }), 'claude-desktop');
+  ok(cd3.bridge.state === 'fix' && /missing file/.test(cd3.bridge.word), '…control: it IS the Claude app\'s to fix', cd3.bridge);
+  // A1: an own file that parses only after a trailing comma is stripped is
+  // not valid JSON to the Claude app — not configured, the bad file named.
+  const HOME4 = path.join(ROOT, 'home4');
+  w(path.join(HOME4, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'),
+    '{"mcpServers":{"my-curator":{"command":"x","args":[]},},}');
+  const cd4 = row(S.collectMachineSetup({ home: HOME4, repo: REPO, skillsDir, domainsDir: DOMAINS }), 'claude-desktop');
+  ok(cd4.bridge.state === 'fix' && /not valid JSON/.test(cd4.bridge.word) && S.machineRowVerdicts(cd4, HOME4).namedOwn === false
+    && /not valid JSON/.test((S.machineRowVerdicts(cd4, HOME4).ownFix || {}).word || ''),
+  'A1: a trailing-comma file naming my-curator is NOT configured for the Claude app (strict JSON); ownFix names the file', [cd4.bridge, S.machineRowVerdicts(cd4, HOME4)]);
+  const cc4 = row(S.collectMachineSetup({ home: HOME4, repo: REPO, skillsDir, domainsDir: DOMAINS }), 'claude-code');
+  ok(cc4.bridge.state !== 'fix', 'A8: …and that broken Claude app file is never Claude Code\'s to fix', cc4.bridge);
   const noRepo = S.collectMachineSetup({ home: HOME, repo: '', skillsDir, domainsDir: DOMAINS });
   ok(row(noRepo, 'claude-code').bridge.state !== 'ok', 'control: without the repo path the projects[] entry is not found (nothing else configures it)', row(noRepo, 'claude-code').bridge);
   const oc = row(machine, 'opencode');

@@ -132,7 +132,8 @@ export function rowVerdict(row) {
   // v4.11.1 (owner, 2026-12-03): another app's entry (`connectedVia`, the
   // Claude app's file read by Claude Code) is said, never counted.
   const verdict = toFix > 0 ? 'to-fix'
-    : row.status === 'connected' || row.namedOwn === true ? 'connected' : 'not-connected';
+    : row.ownFix ? 'to-fix'
+      : row.status === 'connected' || row.namedOwn === true ? 'connected' : 'not-connected';
   return { verdict, toFix };
 }
 
@@ -464,9 +465,14 @@ export async function buildStatus() {
     // it — also when the installer will not rewrite that file (a number that
     // would change, a duplicate key: status 'cant-read'). A read, not a run.
     row.namedOwn = v.namedOwn === true;
+    // v4.11.2 (audit A1, A2): the row's OWN entry is there but does not work
+    // (a missing launch file, another knowledge folder, a file the app cannot
+    // parse). Never "connected", never Ready on a door; the needs-you word.
+    row.ownFix = v.ownFix || null;
     // A Setup-check bridge FIX the installer's own status does not already
     // carry (a copy-only app whose launch line points at a missing file).
-    row.setupFix = m && m.bridge && m.bridge.state === STATES.FIX && !FIX_STATUSES.has(row.status)
+    // v4.11.2 (audit A8): never from ANOTHER product's file (a readAlso).
+    row.setupFix = m && m.bridge && m.bridge.state === STATES.FIX && m.bridge.via !== 'readAlso' && !FIX_STATUSES.has(row.status)
       ? { word: m.bridge.word } : null;
     // The Setup check's hooks FIX (the page shows it as a warning on the row,
     // so it is counted here too — the overview and the rows read one rule).
@@ -487,7 +493,8 @@ export async function buildStatus() {
   // an outdated skill is "3 connected · 1 to fix". TO FIX counts the to-fix
   // verdicts; NOT CONNECTED the rows that are neither. The page renders these
   // numbers as sent; `verdict` on each row stays the single bucket.
-  const isConnected = (r) => r.status === 'connected' || r.namedOwn === true;
+  // v4.11.2 (audit A2): a broken own entry (`ownFix`) is not a working one.
+  const isConnected = (r) => (r.status === 'connected' || r.namedOwn === true) && !r.ownFix;
   const counts = {
     connected: tools.filter(isConnected).length,
     toFix: tools.filter((r) => r.verdict === 'to-fix').length,
@@ -537,7 +544,11 @@ export function statusCatalogue(tools, surfaces) {
       // only. The Claude app is Ready when its file names my-curator (also a
       // file the installer will not rewrite); Claude Code is never credited
       // by the Claude app's file — that reads `appOnly`.
-      connected: !!(row && (row.status === 'connected' || row.status === 'needs-update' || row.namedOwn === true)),
+      // v4.11.2 (audit A1, A2): and only when that own entry WORKS — a file
+      // the app cannot parse, a missing launch file or another knowledge
+      // folder is `needsFix` (the doors' needs-you word, Setup's reason).
+      connected: !!(row && (row.status === 'connected' || row.status === 'needs-update' || row.namedOwn === true) && !row.ownFix),
+      needsFix: row && row.ownFix ? { word: row.ownFix.word } : null,
       appOnly: !!(row && row.connectedVia && row.status !== 'connected' && row.status !== 'needs-update' && row.namedOwn !== true),
     };
   });

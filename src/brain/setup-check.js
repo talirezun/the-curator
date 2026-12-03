@@ -1249,12 +1249,20 @@ export function collectMachineSetup(o = {}) {
     const a = adapterFor(t.id);
     const files = [];
     for (const m of [...t.mcp, ...t.mcpAlso]) {
-      const r = inspectMcpFile(m, { projectsKey: m.via === 'own' ? t.projectsKey : null, repo });
+      const r0 = inspectMcpFile(m, { projectsKey: m.via === 'own' ? t.projectsKey : null, repo });
+      // v4.11.2 (audit A1): a file that parsed ONLY after comments and
+      // trailing commas were stripped is not valid JSON to a harness whose
+      // adapter does not declare JSONC — the app itself cannot load it, so
+      // the entry in it is not a connection. It reads `invalid` (a bad file,
+      // said on the row), and `lenientNamed` keeps the fact that it named us.
+      const lenient = r0.jsonc === true && !(a && a.mcpConfig && a.mcpConfig.jsonc === true);
+      const r = lenient ? { present: true, status: 'invalid', lenientNamed: r0.named === true } : r0;
       const status = r.status || (r.present ? 'ok' : 'missing');
       const rec = { file: m.file, display: setupDisplay(home, m.file, platform), via: m.via, present: !!r.present, named: r.named === true, status };
       if (m.expanded) rec.expanded = true;
       if (r.jsonc) rec.jsonc = true;
       if (status === 'invalid' || status === 'empty') rec.parseError = true;
+      if (r.lenientNamed) rec.lenientNamed = true;
       if (status === 'unopenable') rec.unopenable = true;
       if (r.opaque) rec.opaque = true;
       if (r.scan) rec.lineScan = true;
@@ -1280,8 +1288,10 @@ export function collectMachineSetup(o = {}) {
     const anyNamed = files.some((f) => f.named);
     let bridge;
     if (t.noMcpClient) bridge = { state: STATES.NONE, word: 'no MCP client' };
-    else if (bad.length && !anyNamed) {
-      const b = bad[0];
+    // v4.11.2 (audit A8): only THIS row's own bad file flags it; another
+    // product's broken file (a readAlso) is a note, never this row's fix.
+    else if (bad.some((f) => f.via !== 'readAlso') && !anyNamed) {
+      const b = bad.find((f) => f.via !== 'readAlso');
       bridge = {
         state: STATES.FIX,
         word: `${b.display} ${BAD_FILE_WORDS[b.status]}`,
@@ -1302,7 +1312,10 @@ export function collectMachineSetup(o = {}) {
         ? { state: STATES.FIX, word: `not in ${notIn.length} of ${userOwn.length} files` }
         : { state: STATES.OK, word: 'configured', count: `${namedOwn.length} of ${presentOwn.length || namedOwn.length} file${(presentOwn.length || namedOwn.length) === 1 ? '' : 's'}` };
     } else if (namedAlso.some((f) => f.otherFolder || f.commandMissing)) {
-      bridge = { state: STATES.FIX, via: 'readAlso', word: namedAlso.some((f) => f.commandMissing) ? 'launch line points at a missing file' : 'reads a different knowledge folder' };
+      // v4.11.2 (audit A8): credited AND blamed only from its own file. A
+      // broken entry in ANOTHER product's file (the Claude app's) is that
+      // product's to fix; this row is simply not set up.
+      bridge = { state: STATES.NONE, via: 'readAlso', alsoBroken: true, word: own.some((f) => f.present) ? 'no entry found' : 'no config file found' };
     } else if (namedAlso.length) {
       // The short form on the cell; the dated observation itself rides on
       // the file row (`readAlsoNote`), where Settings prints it in full.
@@ -2258,8 +2271,19 @@ export function machineRowVerdicts(m, home = '') {
       text: `Connected in ${owner.label} only.`, note: b.note || null, observation: b.observation || null };
   }
   // `namedOwn`: a file of THIS row's own names my-curator (never a readAlso).
+  // v4.11.2 (audit A1, A2): `ownFix` — the row's OWN entry is there but does
+  // not work: its launch line points at a missing file, it reads another
+  // knowledge folder, or the file is not valid JSON (it named us only after
+  // comments or trailing commas were stripped, and the app cannot load it).
+  // The doors read it as "needs you", never Ready. Setup's own words.
+  const ownFiles = (m.files || []).filter((f) => f.via !== 'readAlso');
+  const brokenEntry = ownFiles.find((f) => f.named && (f.commandMissing || f.otherFolder));
+  const lenientFile = ownFiles.find((f) => f.lenientNamed === true);
+  const ownFix = brokenEntry
+    ? { word: brokenEntry.commandMissing ? 'launch line points at a missing file' : 'reads a different knowledge folder' }
+    : lenientFile ? { word: `${lenientFile.display || 'its settings file'} ${BAD_FILE_WORDS.invalid}` } : null;
   return { skill, connectedVia, named: (m.files || []).some((f) => f.named),
-    namedOwn: (m.files || []).some((f) => f.named && f.via !== 'readAlso') };
+    namedOwn: ownFiles.some((f) => f.named), ownFix };
 }
 
 /**

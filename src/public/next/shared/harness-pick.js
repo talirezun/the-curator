@@ -155,11 +155,14 @@ export function pickState(e, door, onProject, states) {
     if (own && own.kind) return { kind: own.kind, word: own.word };
     if (onProject && onProject.has(e.id)) return { kind: 'ready', word: 'On this project' };
     if (e.adapter === false) return null;
+    // v4.11.2 (audit A1, A2): its own entry is there but does not work.
+    if (e.needsFix) return { kind: 'needs-you', word: 'Needs you' };
     if (e.connected) return { kind: 'off', word: 'Not on this project' };
     if (e.appOnly === true) return { kind: 'off', word: APP_ONLY_WORD };
     return { kind: 'off', word: 'Not set up' };
   }
   if (e.adapter === false) return null;
+  if (e.needsFix) return { kind: 'needs-you', word: 'Needs you' };
   if (e.connected) return { kind: 'ready', word: 'Ready' };
   return { kind: 'off', word: e.appOnly === true ? APP_ONLY_WORD : 'Not set up' };
 }
@@ -227,10 +230,14 @@ function pickRow(e, m, o) {
   const crossing = m.cross.includes(e);
   const st = crossing ? null : pickState(e, door, o.onProject, m.states);
   const runs = runsInWords(e.surfaces, { pro });
+  // v4.11.2 (audit A1, A2): a broken own entry says WHY on its row (Setup's words).
+  const fixWhy = !crossing && st && st.kind === 'needs-you' && e.needsFix && str(e.needsFix.word)
+    ? str(e.needsFix.word).charAt(0).toUpperCase() + str(e.needsFix.word).slice(1) : '';
   const meta = crossing
     ? (door === 'project' ? 'A chat app: set up in Your brain, no project steps' : 'An agent harness: set up in Agents’ brain')
-    : e.adapter === false && str(e.ownSetup) ? [runs, 'its own setup'].filter(Boolean).join(' · ')
-      : runs;
+    : fixWhy ? fixWhy
+      : e.adapter === false && str(e.ownSetup) ? [runs, 'its own setup'].filter(Boolean).join(' · ')
+        : runs;
   // A connected harness in the chat door's second group is a fact, not a step.
   const opens = !(door === 'knowledge' && m.others.includes(e));
   // "Start here" (v4.11.1, B): the first row that needs you, and only it.

@@ -548,5 +548,78 @@ section('§12 P — the Claude app and the Claude Code CLI are TWO products (rea
   ok(row.end.word === 'Connected in the Claude app only' && row.cells.connected.kind !== 'ready', '…and its row\'s Connected cell is not ✓', row.cells.connected);
 }
 
+section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work is never Ready; another product\'s file never blames this one');
+{
+  const before = process.env.CURATOR_TEST_INSTALL_HOME;
+  const platformBefore = process.env.CURATOR_TEST_INSTALL_PLATFORM;
+  process.env.CURATOR_TEST_INSTALL_PLATFORM = 'darwin';
+  const entry = (cmd) => '{"mcpServers":{"my-curator":{"command":' + JSON.stringify(cmd) + '}}';
+  // [world, desktop file text (L = a real launcher), ~/.claude.json, want]
+  const worlds = [
+    ['desktop trailing comma', (L) => '{"mcpServers":{"my-curator":{"command":' + JSON.stringify(L) + '},},}', null,
+      { cd: 'needs-you', cdWhy: /not valid JSON/, cc: 'off', ccWord: 'Not set up', cdConnected: false }],
+    ['desktop // comment', (L) => '// mine\n' + entry(L) + '}', null,
+      { cd: 'needs-you', cdWhy: /not valid JSON/, cc: 'off', ccWord: 'Not set up', cdConnected: false }],
+    ['desktop launcher missing (clean file)', () => entry('/nope/gone/my-curator-mcp') + '}', null,
+      { cd: 'needs-you', cdWhy: /missing file/, cc: 'off', ccWord: 'Not set up', cdConnected: false }],
+    ['desktop launcher missing + a 17-digit number', () => entry('/nope/gone/my-curator-mcp') + ',"z":0.30000000000000004}', null,
+      { cd: 'needs-you', cdWhy: /missing file/, cc: 'off', ccWord: 'Not set up', cdConnected: false }],
+    ['CLI launcher missing', null, { mcpServers: { 'my-curator': { command: '/nope/gone/my-curator-mcp' } } },
+      { cd: 'off', cc: 'needs-you', ccWhy: /missing file/ }],
+    ['CLI reads another folder', null, (W) => ({ mcpServers: { 'my-curator': { command: 'node', args: [W, '--domains-path', '/some/other/folder'] } } }),
+      { cd: 'off', cc: 'needs-you', ccWhy: /different knowledge folder/ }],
+    ['control: desktop clean and working', (L) => entry(L) + '}', null,
+      { cd: 'ready', cc: 'off', ccWord: 'Connected in the Claude app only', cdConnected: true }],
+  ];
+  const serverJs = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'mcp', 'server.js');
+  for (const [name, d, c, want] of worlds) {
+    const home = mkdtempSync(path.join(os.tmpdir(), 'hd-a1-'));
+    const L = path.join(home, 'Library/Application Support/The Curator/bin/my-curator-mcp');
+    mkdirSync(path.dirname(L), { recursive: true });
+    writeFileSync(L, '#!/bin/sh\n', { mode: 0o755 });
+    mkdirSync(path.join(home, 'Library/Application Support/Claude'), { recursive: true });
+    if (d) writeFileSync(path.join(home, 'Library/Application Support/Claude/claude_desktop_config.json'), d(L));
+    const cj = typeof c === 'function' ? c(serverJs) : c;
+    writeFileSync(path.join(home, '.claude.json'), JSON.stringify(cj ? { ...cj, projects: {} } : { projects: {} }));
+    process.env.CURATOR_TEST_INSTALL_HOME = home;
+    const st = await R.buildStatus();
+    const cd = st.catalogue.find((e) => e.id === 'claude-desktop');
+    const cc = st.catalogue.find((e) => e.id === 'claude-code');
+    const sCd = HP.pickState(cd, 'knowledge');
+    const sCc = HP.pickState(cc, 'knowledge');
+    ok(sCd.kind === want.cd, name + ': the chat door reads the Claude app ' + want.cd, [cd.connected, cd.needsFix, sCd]);
+    ok(sCc.kind === want.cc && (!want.ccWord || sCc.word === want.ccWord), name + ': Claude Code reads ' + want.cc + (want.ccWord ? ' (' + want.ccWord + ')' : ''), [cc.connected, cc.needsFix, cc.appOnly, sCc]);
+    ok(HP.pickState(cd, 'project', new Set()).kind === (want.cd === 'needs-you' ? 'needs-you' : HP.pickState(cd, 'project', new Set()).kind)
+      && HP.pickState(cc, 'project', new Set()).kind === (want.cc === 'needs-you' ? 'needs-you' : HP.pickState(cc, 'project', new Set()).kind),
+    name + ': the agent door says the same needs-you', [HP.pickState(cd, 'project', new Set()), HP.pickState(cc, 'project', new Set())]);
+    for (const [e, why] of [[cd, want.cdWhy], [cc, want.ccWhy]]) {
+      if (!why) continue;
+      const m = HP.pickModel(st.catalogue, { door: e.id === 'claude-desktop' ? 'knowledge' : 'project', query: e.id === 'claude-desktop' ? 'claude' : 'claude code' });
+      const html = HP.pickListHtml(m, { machineWord: 'Mac' });
+      const doc = parse(html);
+      const rowEl = doc.querySelector('[data-row-id="pick:' + e.id + '"]') || doc.querySelector('[id="pick:' + e.id + '"]');
+      const text = rowEl ? rowEl.textContent : html;
+      ok(why.test(text) && /Needs you/.test(text), name + ': ' + e.id + '\'s row says WHY it needs you (' + why + ')', text.slice(0, 300));
+    }
+    const rCd = st.tools.find((t) => t.id === 'claude-desktop');
+    const rCc = st.tools.find((t) => t.id === 'claude-code');
+    if (want.cdConnected !== undefined) {
+      // (The control's entry has no args, so the installer reads it as an
+      // older version — needs-update, to fix — while it still WORKS.)
+      ok(!!rCd && (want.cdConnected ? !rCd.ownFix && cd.connected === true : !!rCd.ownFix && rCd.verdict === 'to-fix' && cd.connected === false),
+        name + ': Settings › Agents ' + (want.cdConnected ? 'has no broken own entry' : 'reads the Claude app to fix, not connected') + ' (one rule with the doors)', rCd && [rCd.status, rCd.verdict, rCd.ownFix]);
+    }
+    if (want.cc === 'off') {
+      ok(!rCc || rCc.verdict !== 'to-fix', name + ': Claude Code is never "to fix" because of the Claude app\'s file (A8)', rCc && [rCc.verdict, rCc.setupFix]);
+    }
+    const nConnected = st.tools.filter((t) => t.verdict === 'connected' || ((t.status === 'connected' || t.namedOwn) && !t.ownFix)).length;
+    ok(st.counts.connected === st.tools.filter((t) => (t.status === 'connected' || t.namedOwn === true) && !t.ownFix).length && nConnected >= 0,
+      name + ': the overview\'s connected count never counts a broken own entry', st.counts);
+  }
+  process.env.CURATOR_TEST_INSTALL_HOME = before;
+  if (platformBefore === undefined) delete process.env.CURATOR_TEST_INSTALL_PLATFORM;
+  else process.env.CURATOR_TEST_INSTALL_PLATFORM = platformBefore;
+}
+
 console.log('\n' + (failed ? '✗' : '✓') + ' test-harness-doors: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

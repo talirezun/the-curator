@@ -643,7 +643,8 @@ export function appRowModel(rawTool, ctx = {}) {
   const fixN = Number.isInteger(tool.toFix) && tool.toFix > 0 ? tool.toFix : warnings.filter((w) => w.severity === 'fix').length;
   // v4.11.1 (owner, 2026-12-03): another product's entry (`via`: Claude Code
   // named only in the Claude app's file) is said, never counted as connected.
-  const connected = status === 'connected' || tool.namedOwn === true;
+  // v4.11.2 (audit A2): a broken own entry (`ownFix`) is not connected.
+  const connected = (status === 'connected' || tool.namedOwn === true) && !tool.ownFix;
   // The backend's row `verdict` decides "to fix" when it is sent (one rule for
   // the rows and the overview); an older payload falls back to the warnings.
   const fix = isStr(tool.verdict) ? tool.verdict === 'to-fix'
