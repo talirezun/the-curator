@@ -9,6 +9,7 @@
 
 import { Router } from 'express';
 import multer from 'multer';
+import { MULTER_SHARED_OPTIONS } from '../brain/upload-options.js';
 import path from 'path';
 import { tmpdir } from 'os';
 import { unlink } from 'fs/promises';
@@ -97,6 +98,8 @@ const MAX_FILES_PER_BATCH = 100;
 const MAX_TOTAL_BATCH_BYTES = 2 * 1024 * 1024 * 1024;
 
 const upload = multer({
+  // v4.11.2 (G): UTF-8 file names, shared with every upload route.
+  ...MULTER_SHARED_OPTIONS,
   dest: tmpdir(),
   limits: {
     fileSize: MAX_FILE_BYTES,
@@ -412,3 +415,6 @@ router.use((err, req, res, next) => {
 });
 
 export default router;
+
+/** Test seam (v4.11.2, G): this route's own multer instance. */
+export { upload as __upload };

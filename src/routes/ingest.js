@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import multer from 'multer';
+import { MULTER_SHARED_OPTIONS } from '../brain/upload-options.js';
 import path from 'path';
 import { existsSync } from 'fs';
 import { unlink } from 'fs/promises';
@@ -121,6 +122,8 @@ function labelForPlan(modelId) {
 }
 
 const upload = multer({
+  // v4.11.2 (G): UTF-8 file names, shared with every upload route.
+  ...MULTER_SHARED_OPTIONS,
   dest: tmpdir(),
   // fieldNestingDepth is NOT redundant tidiness — do not delete it. multer
   // 2.2.0 patched GHSA-72gw-mp4g-v24j (DoS via deeply nested field names: a
@@ -536,3 +539,6 @@ router.use((err, req, res, next) => {
 });
 
 export default router;
+
+/** Test seam (v4.11.2, G): this route's own multer instance. */
+export { upload as __upload };
