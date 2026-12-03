@@ -239,3 +239,18 @@ A second press after the folder has gone answers that it was already set aside, 
 ## Where the sentences come from
 
 The sentences in the "What you see" column are not copied by hand. `scripts/build-error-catalogue.mjs` produces them by calling the same code the app uses to write them, and `npm test` fails if this page and the app ever disagree (`scripts/test-error-catalogue.js`). To change a message, change it in the code (`src/public/next/shared/user-errors.js`, or `src/brain/sync.js` for Sync), then run `node scripts/build-error-catalogue.mjs`.
+
+## v4.12.0 codes (computers, Backup, garbled names)
+
+| Code | Where | Meaning |
+|---|---|---|
+| `invalid-name` | `PUT /api/computers/this` | The name is not 1–40 characters without slashes or colons; nothing stored. |
+| `computers-failed` / `presence-failed` | `GET /api/computers`, `/api/presence` | The computers or the presence could not be read. |
+| `sync-not-configured` | `GET /api/sync/overview` | Backup is not connected (409). |
+| `no-originals` | `POST /api/sync/originals/reveal` | That domain has no original files here (404). |
+| `reveal-unsupported` | same | Showing a folder exists on macOS and Windows only (501). |
+| `invalid-basis` | `POST /api/raw-names/fix` | No preview basis was sent (400). |
+| `rename-basis-stale` | same | Something changed since the preview; check again (409). Nothing renamed. |
+| `sync-busy` | same | A backup is running (409). |
+| `domain-busy` | same | A wiki write is running (409, the existing conflict body). |
+| `undo-copy-failed` | same | The undo record could not be written; nothing renamed (507). |

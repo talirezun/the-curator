@@ -2948,3 +2948,13 @@ false claim: it double-grants, including across processes.
 - [spec/working-state-v1.md](spec/working-state-v1.md) — the PUBLIC on-disk format, for anyone
   writing a reader or a writer that is not The Curator
 - [architecture.md](architecture.md) — where the store sits in the system
+
+## The computer file is not working state (v4.12.0)
+
+`<domains>/.curator/computers/<install-id>.json` names a computer for the
+others (C-1). It is not under `state/`, never goes through `writePage` or the
+working-state store, has one writer (the install whose id is the filename),
+and travels with Back up now like any file. Sessions (C-5) are read by the
+paged, read-only `GET /api/memory/:domain/:project/sessions`
+(`listSessions`, over the same stat walk as the scope index); nothing new
+writes working state.

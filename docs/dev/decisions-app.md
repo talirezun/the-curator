@@ -249,3 +249,18 @@ implementing either mode; nothing in it describes shipped behaviour.
 ## Known benign GitHub behaviours
 
 - **"Sorry, we had to truncate this directory to 1000 files"** on GitHub's web UI when browsing `domains/articles/wiki/concepts/` (or similarly busy folders) is a **GitHub rendering limit, not a sync issue**. Git itself handles millions of files per directory; the truncation only affects the file-listing view on `github.com`. Clone the repo locally, or use `git log` / `git ls-files`, and you see everything. Sync push/pull transfers all files correctly regardless of this UI limit.
+
+## v4.12.0 "computers" — bends recorded (C-7, C-9)
+
+- **C-7: work the user did not press.** The background Health scan runs on its
+  own, but only free, local, read-only work: the scan the route runs, one
+  domain per 60 s tick, only when idle (no mutating request for 60 s, no
+  write / sync / ingest / update / compare-all job), writing only the kept
+  summary (user data, never synced). "Nothing auto-starts" still holds for
+  spend. Measured: event-loop p99 ≤ 12.7 ms on a 3,500-page synthetic domain,
+  so it stays on the main thread (`scripts/measure-health-background.mjs`).
+  `CURATOR_BG_HEALTH=1` turns it on in tests; `CURATOR_NO_BG_HEALTH=1` off.
+- **C-9: Show in Finder / Explorer and the Time Machine line** are read-only:
+  the reveal opens one domain's `raw/` (named by domain only, realpath
+  contained); `tmutil destinationinfo` / `isexcluded` only (never
+  `latestbackup`), 3 s, cached 10 min, `null` ⇒ say nothing.

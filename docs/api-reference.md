@@ -8320,6 +8320,54 @@ app is still running.
 ---
 
 
+## v4.12.0 "computers" routes
+
+### GET /api/computers
+This computer (`name`, `nameSource`, `osName` — local only, `defaultName`,
+`installIds`, `machineIds`, `publishable`, `published.state` current | waiting
+| off | unavailable, `lastBackupAt`) and `others[]` (`key`, `name`,
+`nameSource`, `platform`, `installIds`, `machineIds`, `named`, `lastBackupAt`,
+`lastBackupKnown`), `backupsCheckedAt`, `syncConfigured`. Local, no network.
+
+### PUT /api/computers/this
+Body `{ name }` or `{ name: null }`. 200 `{ ok, thisComputer, published }`
+(published at once only when Sync is configured and idle); 400 `invalid-name`;
+409 `config_unreadable`.
+
+### GET /api/presence
+Cached 60 s. `here[]` (harnesses in use and a chat app as `kind: "chat-app"`),
+`hereIdle[]`, `others[]` (saves only, `asOf` from the backup trailer else the
+newest save), `activity` (24 hourly buckets), `logCovers.full14d`.
+
+### GET /api/memory/:domain/:project/sessions?group=recent|past&offset&limit
+Read-only. `totals {sessions, saves, computers}`, `buckets {recent7, d8to30,
+d31to90, older}`, `rows[]` (`scope`, `machine`, `computerKey`, `headline`,
+`harnessId`, `harnessLabel`, `savedAt`, `saves`, `ageGroup`). Recent is
+uncapped; past pages with `limit` ≤ 200.
+
+### GET /api/health/background
+`{ ok, running, waiting, lastAt, paused: "busy" | "recent-activity" | null }`.
+`GET /api/health/:domain` gains `garbledSourceNames` (int | null).
+
+### GET /api/raw-names/preview?domain= · POST /api/raw-names/fix
+Preview: `items[]` (`domain`, `from`, `to`, `bytes`, `summaries`,
+`mentionedInText`, `skip`), `count`, `fixable`, `basis`. Fix: body
+`{ basis[, domain] }`; 200 `{ fixed, skipped, undo[] }`; 400 `invalid-basis`;
+409 `rename-basis-stale` | `sync-busy` | `domain-busy`; 507 `undo-copy-failed`.
+
+### GET /api/sync/overview · GET /api/sync/originals · POST /api/sync/originals/reveal
+Overview: `headline`, `thisComputer` (pending, by domain, `oldestPendingAt`),
+`remote`, `token`, `lastRun`, `report`, `needs`, `primary`, `others`; 409
+`sync-not-configured`. Originals: `count`, `bytes`, `domains[]`
+(`revealable`), `list` (≤ 2,000 relative paths), `listTruncated`, `garbled`,
+`timeMachine` (no-disk | included | excluded | null), `platform`. Reveal:
+body `{ domain }` only; 404 `no-originals`; 501 `reveal-unsupported`.
+`GET /api/sync/status` gains `needs[]` and `needsCount` (additive).
+
+### GET /api/setup/projects/:domain/:project (additive)
+`tools[i].use = { inUse, why, inUseNow, lastUsedAt, lastSavedAt }`;
+`toFix[i].inUse`. The kept reading (`/last`) carries them.
+
 ## Static files
 
 The server serves the web UI from `src/public/` via `express.static(..., { index: false })`, plus

@@ -3266,3 +3266,69 @@ Obsidian's Graph View Groups filter operates on tags, not on arbitrary frontmatt
 
 **Why "Atomic Decomposition" rather than "chunking"?**
 Standard RAG pipelines chunk documents by token count or paragraph boundary — a mechanical split with no semantic awareness. The Curator's ingest pipeline performs Atomic Decomposition: the LLM reads the entire source and extracts discrete, named artifacts — Entities (nouns: specific people, tools, companies) and Concepts (verbs/ideas: techniques, frameworks, principles) — and writes a persistent page for each. These are semantically coherent units with cross-references baked in, not arbitrary text fragments. The distinction matters: chunks are retrieval units; atomic pages are knowledge units. They compound.
+
+## v4.12.0 "computers" — names, presence, sessions, Backup (backend)
+
+**The computer file (C-1, C-2).** Each install publishes ONE small file about
+itself, `<domains>/.curator/computers/<install-id>.json` = `{v, name,
+nameSource, platform, siblings, updatedAt}` (exact bytes: 2-space JSON, fixed
+key order, trailing newline). One writer per file — `computers.js
+publishComputerFile`, run only by the install whose id is the filename, only
+while Sync is configured, and only when the bytes would change (`updatedAt`
+moves only on a fact change). It runs inside `push()` before staging (so it
+rides that commit), in connect (push and merge modes), and on a rename when
+Sync is idle. It never deletes, never writes another id's file, never writes
+through a link (file or folder). The name passes `cleanComputerName` on write
+AND read (1–40 code points, no separators, `~`, leading dot, control or bidi
+character, credential shape); the raw OS computer name is never published
+(the default is the part after a possessive, else "Mac" / "Windows PC" /
+"Linux computer"). Every file read back is untrusted (re-validated; anything
+else skipped). `.curator` is a dot top: never a domain, not a record file
+(`recordKind` null), skipped by the backup report's loose-file list. Known
+edge (RISKS R-1): a copied user-data folder (two installs, one id) makes two
+writers of one file — the last backup wins.
+
+**Grouping (C-2).** `shared/machine-name.js` (DOM-free) `groupComputers2`
+joins install ids over sibling edges declared by EITHER side, keeps this
+computer's installs as one group, and names a group user name → default file
+name → tidied host part → host part, " · 2" for a repeat.
+
+**The backup trailer (C-8).** Every commit Sync makes ends with one line
+`Curator-Computer: <install-id>`, built only by `sync.js commitMessage`
+(nine sites, including the connect FETCH_HEAD merge and the commit after a
+hygiene conflict, which no longer uses `--no-edit`). `readBackupTrailers`
+reads `git log origin/main` (argv, no fetch, ≤ 500 commits, the LAST body line
+only) and is cached by origin/main's sha. Committer dates are the other
+computer's clock: shown "as of", never compared for a need.
+
+**In use (C-3).** `in-use.js inUseOf` (pure) decides it: used here within 14
+days (usage log), saved this project from here within 30 days, or added
+through the app. `claude-desktop` is a chat app and never counts. Served on
+`tools[].use` / `toFix[].inUse` of the setup payload and in
+`GET /api/presence`. Display only: nothing in `mcp/` reads `client`.
+
+**The background Health scan (C-7).** `health-background.js` runs
+`health-summary.js scanAndRecord` — the same path as the scan route — for one
+non-mirror domain whose kept summary is missing or stale, only while the app
+is idle (up ≥ 120 s, no mutating request for 60 s, no write, sync, ingest,
+update or compare-all job), one domain per 60 s tick, writing only the kept
+summary. The log mark is taken BEFORE the scan and a record whose mark moved
+is refused (both paths). Measured on a synthetic 3,500-page domain: event-loop
+p99 ≤ 12.7 ms (max 26 ms) across three cold scans, so no worker thread.
+
+**Garbled original names (C-12).** `raw-names.js` finds names an older upload
+read as latin1; a previewed, user-pressed fix renames through
+`raw-store.js renameRawSource` (the only rename path into `raw/`: sanitised,
+contained, no-clobber link + unlink, inside a Health undo record), appends one
+manifest record per file (`renamedFrom`), and changes each summary's one
+`source:` line with every other byte proven identical. `health-undo.js`
+records the rename as its own entry kind (`rec.renames`, raw/ direct
+children only, sha256 + size, no bytes copied) and undoes it all-or-nothing.
+`raw/` is git-ignored, so the rename never travels; the manifest and
+summaries travel as modifications.
+
+**Backup reads (C-9 – C-11).** `backup-needs.js` holds the needs as data;
+`/api/sync/status` adds `needs`/`needsCount` without walking the folder (the
+report rules read the last report built in the process); `/api/sync/overview`
+is the Backup page's one read; `/api/sync/originals` walks `raw/` with lstat
+only; `time-machine.js` reads `tmutil destinationinfo` / `isexcluded`.
