@@ -3082,6 +3082,33 @@ body.guide-docked .main {
   body.rail-open .rail .rail-theme-toggle { align-self: flex-start; margin-left: var(--space-5); }
 }
 
+/* ── THE BACKUP BADGE'S TOOLTIP (gate final #9) ─────────────────────────────
+   The rail's Backup count is explained where it is: a visible tooltip on
+   hover and keyboard focus ("17 files not backed up yet"), from data-tip
+   (app.js paints it, and drops the native title while it is set). Not on
+   the phone menu, where the panel itself is the explanation. */
+.rail-btn[data-view="sync"][data-tip]:hover::after,
+.rail-btn[data-view="sync"][data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 50;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: var(--text-xs);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .rail-btn[data-view="sync"][data-tip]::after { display: none; }
+}
+
 /* ── A DRAWER'S BAR (fix round A, gate #18) ─────────────────────────────────
    A kit drawer names itself in its own head (kicker, title), so the reader's
    bar above it carries only the ✕: no book icon, no path (it printed an

@@ -2725,6 +2725,12 @@ function applySyncBadge() {
     + (_syncBadgeChecking ? ' \u2014 checking\u2026' : '');
   // The button's accessible name carries what the badge counts (fix round A).
   btn.setAttribute('aria-label', btn.title);
+  // Gate final #9: while the badge shows a count, its meaning is a VISIBLE
+  // tooltip on hover and keyboard focus ("17 files not backed up yet"), drawn
+  // by shell.css from data-tip; the native title is dropped then, so the two
+  // never show at once.
+  if (!run && _syncPendingCount > 0) { btn.setAttribute('data-tip', btn.title); btn.removeAttribute('title'); }
+  else btn.removeAttribute('data-tip');
   const label = syncBadgeLabel(_syncPendingCount, _syncBehindCount);
   if (label) {
     if (existing) {
