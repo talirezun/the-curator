@@ -130,6 +130,9 @@
 .yh-drawer-list > .dm-issue-row { flex-wrap: wrap; }
 .yh-drawer-list .dm-issue-main { flex: 1 1 14rem; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .yh-drawer-list .dm-issue-meta { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+/* v4.11.1 (gate #14): a change in the Recent changes drawer is a sentence in the
+   normal face (the fold item's main is .mono by default). */
+.yh-drawer-list .cur-fold-item-main.mono { font-family: var(--font-sans); }
 .yh-drawer-wait { margin: 0; color: var(--text-3); }
 
 /* ── Phone width (p1), and any column as narrow ─────────────────────────── */

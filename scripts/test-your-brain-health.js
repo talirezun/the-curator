@@ -91,7 +91,7 @@ function extractConstBlock(source, name) {
 const FNS = ['renderYourBrainHealth', 'healthRescanButton', 'renderCompareRowV2', 'compareCoverageDone', 'healthChoiceInputs', 'healthPaidButton', 'healthReviewButton',
   'lastTimeHtml', 'stateAttrs', 'quickAiButton', 'renderLaneTrace', 'n0', 'healthScanLabel', 'recentChangeCount', 'costReadout',
   'formatUsd', 'relTime', 'healthDrawerContent', 'drawerIssueRows', 'renderIssueRow', 'renderShowMore', 'healthPageThatGoes',
-  'deletedPageCount', 'describeDismissed', 'changeMeta', 'undoWords', 'listPages', 'renderOutcomeLine', 'renderAnchorStack',
+  'deletedPageCount', 'describeDismissed', 'changeMeta', 'changeTitleSaysCount', 'undoWords', 'listPages', 'renderOutcomeLine', 'renderAnchorStack',
   'renderAnchorHere', 'renderConfirmCard', 'renderPendingPlan', 'liveBatchPairs', 'activeSemanticScan', 'activeSemanticQuote',
   'semanticCoverageFrom', 'semanticPairKey', 'repairAllFree', 'freeRepairCount', 'confirmFixAllOfType', 'mergeQuestion',
   'renderAnsweredCard', 'healthStackHome', 'undismissIssue', 'dropIssuesLocally', 'changeRecordsWanted'];
@@ -130,7 +130,9 @@ function world(opts) {
     return { ${FNS.join(', ')}, setPro(v) { pro = v; } };`;
   const st = Object.assign({
     activeSlug: 'early-computing', healthSlug: 'early-computing', health: null, healthLoading: false,
-    domains: [{ slug: 'early-computing', name: 'Early Computing' }], readonlySet: new Set(),
+    // The REAL row shape (GET /api/domains: slug + displayName). Until v4.11.1
+    // this fixture carried a `name` the app never has, which hid gate #14's slug.
+    domains: [{ slug: 'early-computing', displayName: 'Early Computing' }], readonlySet: new Set(),
     busyKey: null, estimates: {}, semanticScan: null, semanticQuote: null, semanticQuoteLoading: false,
     rowLines: {}, rowBusy: new Set(), rowArming: {}, leftRows: {}, groupVisible: {}, confirm: null, pendingPlan: null,
     healthTrace: null, aiAvailable: true, aiRunsOn: { model: 'flash-lite', modelLabel: 'Flash Lite 3.5' }, aiSpent: null,
@@ -684,6 +686,26 @@ section('§A Fix round A: the unchecked offer is its own card; no closing prose;
   const demo = RENDER({ report: demoReport() }).html;
   const freeHead = (/aria-label="Free repairs"[^>]*>(<h3[^]*?<\/h3>)/.exec(demo) || [])[1] || '';
   ok(/Ready/.test(words(freeHead)) && !/Done/.test(words(freeHead)), 'Free repairs with repairs waiting: its mark says "Ready", never "Done"', words(freeHead));
+}
+
+section('§J v4.11.1 (gate #14): the Recent changes drawer — the domain\'s name, "7 pages" once, the normal face');
+{
+  const w = world();
+  w.state.health = demoReport();
+  w.state.changeRecords = [
+    { id: 'c1', at: '2026-12-01T10:00:00Z', title: 'Fixed broken links in 7 pages', status: 'ready', pages: 7, pageList: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] },
+    { id: 'c2', at: '2026-12-01T09:00:00Z', title: 'Merged babbage-engine into analytical-engine', status: 'ready', pages: 2, pageList: ['a', 'b'] },
+  ];
+  const d = w.healthDrawerContent('changes');
+  const head = words(d.drawer.headHtml);
+  ok(/2 changes · Early Computing/.test(head) && !/early-computing/.test(head), 'J: the drawer\'s line names the domain ("2 changes · Early Computing"), never its slug', head);
+  const row1 = (/data-row-key="change:c1"[\s\S]*?(?=data-row-key="change:c2"|$)/.exec(d.bodyHtml) || [d.bodyHtml])[0];
+  ok((words(row1).match(/7 pages/g) || []).length === 1, 'J: "7 pages" is said ONCE on the row (the title says it; the meta does not repeat it)', words(row1));
+  const row2 = (/data-row-key="change:c2"[\s\S]*$/.exec(d.bodyHtml) || [''])[0];
+  ok(/2 pages/.test(words(row2)), 'J CONTROL: a title that does not say its count keeps "2 pages" in the meta', words(row2).slice(0, 200));
+  const css = readFileSync(join(ROOT, 'src/public/next/views/domain/health.css'), 'utf8');
+  ok(/\.yh-drawer-list \.cur-fold-item-main\.mono \{ font-family: var\(--font-sans\); \}/.test(css) && /class="mono cur-fold-item-main/.test(d.bodyHtml) && /yh-drawer-list/.test(d.bodyHtml),
+    'J: the drawer\'s change text is in the normal face (its .mono main is set to the sans face inside .yh-drawer-list, which beats shell.css .mono)');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

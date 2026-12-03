@@ -130,6 +130,7 @@ The owner approved round 2 of the visual system ("Approve round 2", 2026-12-01; 
 - **What they read: one figure per thing (v4.11.1, gate #11).** The bar is labelled on screen "What makes up the ≈N words" (`readBarModel().caption`); the headline is the sum of the legend's figures and the Brief row says the legend's own brief figure (`briefFigure`), never a second count; "Document list" is "Names of your documents" (`test-projects-page` §G).
 - **Pages words (v4.11.1, gate #12).** A row's time reads "changed ‹age›" (the page file); the Goes to chip says "N projects ›" (never "read by N projects"); under a type chip no row draws its type tag and Pro drops its Type column (`test-domain-page` §4).
 - **Add words (v4.11.1, gate #13).** Added recently names the source file in BOTH modes and says "nothing new written" for a run that changed no page (never "0 pages written"); the visible cost note is the short "An estimate; the actual spend can be a little higher." (`data-never-pro`, never behind a chevron), the estimate's account behind its ⓘ "How this estimate was worked out" (`test-your-brain-add` §9).
+- **Recent changes drawer (v4.11.1, gate #14).** Health drawers name the domain by its `displayName` (the old `domain.name` was never set, so they said the slug); a change whose title already says its page count is not followed by it again (`changeTitleSaysCount`); the change text is in the sans face (`test-your-brain-health` §J, its fixture now the real `{slug, displayName}` row).
 
 ## App lifecycle, install and update
 
