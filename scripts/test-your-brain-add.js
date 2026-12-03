@@ -535,6 +535,43 @@ section('§8 never-hide: notes on the row, the outcome announced, Simple ≡ Pro
   eq(parityFaults(html(p), html(s)).length, 0, '§8 …and Simple ≡ Pro with the outcome on screen');
 }
 
+section('§9 v4.11.1 (gate #13): Added recently names the source and what it wrote; the short cost note stays visible');
+{
+  for (const pro of [false, true]) {
+    const mode = pro ? 'Pro' : 'Simple';
+    const v = loadView({ pro });
+    v.setState({ recent: [
+      { id: 'r0', title: 'On Computable Numbers', source: 'turing-1936.pdf', date: '2026-11-28', pagesWritten: 3, pages: [], created: 2, updated: 1, unchanged: 0, changes: null, notes: [], notesTotal: 0, spent: null, tokenUsage: null, ranIn: 'batch', batch: null, fullReport: false },
+      { id: 'r1', title: 'Babbage notes', source: null, date: '2026-11-20', pagesWritten: 0, pages: [], created: null, updated: null, unchanged: null, changes: null, notes: [], notesTotal: 0, spent: null, tokenUsage: null, ranIn: null, batch: null, fullReport: false },
+      { id: 'r2', title: 'Colossus', source: 'colossus.md', date: '2026-11-19', pagesWritten: 4, pages: [], created: 0, updated: 0, unchanged: 4, changes: null, notes: [], notesTotal: 0, spent: null, tokenUsage: null, ranIn: 'batch', batch: null, fullReport: false },
+    ] });
+    const t = tree(html(v));
+    const rowOf = (i) => textOf(findAll(t, (n) => n.attrs && n.attrs['data-kit-row'] === 'recent:' + i)[0] || { children: [] });
+    ok(/turing-1936\.pdf/.test(rowOf(0)) && /2 new pages · 1 updated/.test(rowOf(0)), '§9 ' + mode + ': a row names the source file and the pages it wrote', rowOf(0));
+    ok(/nothing new written/.test(rowOf(1)) && !/0 pages? written/.test(rowOf(1)), '§9 ' + mode + ': a run that wrote nothing says "nothing new written", never "0 pages written"', rowOf(1));
+    ok(/nothing new written/.test(rowOf(2)) && !/no pages changed/.test(rowOf(2)), '§9 ' + mode + ': a batch run with nothing new or updated says "nothing new written"', rowOf(2));
+  }
+  // The cost note: staged files with an estimate → the short note under the price, in BOTH modes.
+  const build = async (pro) => {
+    const v = loadView({ pro });
+    v.setFetch(() => jsonRes(estimateFor([T, B], [[0.02, 0.05], [0.01, 0.03]])));
+    v.stageFiles(1, [T, B]);
+    await settle(); await settle(); await settle();
+    return v;
+  };
+  for (const pro of [false, true]) {
+    const h = html(await build(pro));
+    const t = tree(h);
+    const lede = findAll(t, (n) => n.attrs && /\bing-add-lede\b/.test(n.attrs.class || ''))[0];
+    ok(lede && textOf(lede).startsWith('An estimate; the actual spend can be a little higher.') && 'data-never-pro' in lede.attrs,
+      '§9 ' + (pro ? 'Pro' : 'Simple') + ': the short cost note is ON SCREEN, marked never-Pro', lede && textOf(lede));
+    ok(lede && !/range/.test(textOf(lede).split('How this')[0]), '§9 …and never speaks of "the range" beside one figure');
+    ok(!/<details[^>]*>(?:(?!<\/details>)[\s\S])*An estimate; the actual spend/.test(h) && !/cur-fold[^"]*"[^>]*>(?:(?!<\/section>)[\s\S])*An estimate; the actual/.test(h), '§9 …never behind a chevron (not inside a fold)');
+    ok(/How this estimate was worked out/.test(h) && /A long account of how the range was worked out/.test(h), '§9 …the estimate\'s own account sits behind its ⓘ');
+    eq(proGuardFaults(h).length, 0, '§9 ' + (pro ? 'Pro' : 'Simple') + ': nothing protected in a Pro-only element');
+  }
+}
+
 await rm(tmpRoot, { recursive: true, force: true });
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);

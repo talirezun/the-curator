@@ -319,7 +319,7 @@ Since the "Your brain" redesign (December 2026) a domain's page answers "what is
 
 | Tab | Simple | Pro |
 |---|---|---|
-| **Add** | The drop card, each staged file's price, one **Add N to the wiki** button with the total, Added recently (a row opens its report). Before a file: "AI model: ‹model› · about $0.04–$0.07 for a typical article". Not on a mirror. | + tokens and AI calls per file, **Change** beside the model, each run's source file |
+| **Add** | The drop card, each staged file's price, one **Add N to the wiki** button with the total and the short note "An estimate; the actual spend can be a little higher.", Added recently with each run's source file (a row opens its report). Before a file: "AI model: ‹model› · about $0.04–$0.07 for a typical article". Not on a mirror. | + tokens and AI calls per file, **Change** beside the model |
 | **Pages** | A picture: What it holds (People & things, Ideas, Sources, with counts) and Sources added per week over 12 weeks ("33 sources in 12 weeks · newest 2 days ago"). Then a search box, chips All · People & things · Ideas · Sources with counts, and rows newest first: a kind tag, a Source's original file name, one figure ("from 4 sources", "23 links in", "links to 9 pages") and an age | (Pro) + the pages' size, a sortable table: Page · Type · Path · Links in · Links out · Size · Changed, a **Columns** menu, a **Wiki · Project files · All** lens, and a **Domain files** chip: read-only `CLAUDE.md`, `wiki/index.md`, `wiki/log.md`, the originals in `raw/` and other notes (originals are not synced) |
 | **Health** | Wiki health, unchanged; the badge is the count from the last check | Same |
 
@@ -388,7 +388,7 @@ On a domain's **Add** tab (the redesign of 2026-12-02):
 5. Progress runs in the file's own row: the step, and how long this step has taken. Two or more files run as a batch (below); its spending cap and "re-read files already added" are under **Options**, whose summary says what they are set to.
 6. When it finishes, one line says what happened — for example "Added "On Computable Numbers": 9 new pages · 4 updated · 1 note." — and the run is first in **Added recently**.
 
-**Added recently** lists what reached this domain, newest first: when, how many pages were new and how many updated, and a tag with how many notes the run left (a page dropped, redirected or renamed, a shortened source). Press a row to open its report on the right: the new pages, the updated ones, every note in full, and what it cost. The list is read from the domain's log, so it includes runs from your other computers; the new/updated split and the cost are kept only for recent runs on this computer, and an older run says "N pages written".
+**Added recently** lists what reached this domain, newest first: the source's file name when known, when, how many pages were new and how many updated ("nothing new written" when none), and a tag with how many notes the run left (a page dropped, redirected or renamed, a shortened source). Press a row to open its report on the right: the new pages, the updated ones, every note in full, and what it cost. The list is read from the domain's log, so it includes runs from your other computers; the new/updated split and the cost are kept only for recent runs on this computer, and an older run says "N pages written".
 
 The full-page Ingest view (no button any more; it opens only if it is where you last left off) still has the earlier form: a domain picker, a drop zone, **Ingest**, a progress bar and the result under it.
 

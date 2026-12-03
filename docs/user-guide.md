@@ -3218,7 +3218,7 @@ page](#10-manage-your-domains) (v4.4.0), [Chat](#9-chat-with-your-brain) (v4.5.0
 | **Header** | Dot, name, the state line with its health mark, Goes to, Ask ‹domain›, ··· | — (the same; the six-tile strip is gone) |
 | **Sidebar** | Each domain's dot, name, pages and age, and its health mark (◆ N or ✓); **Connect a chat app** at the foot | + its last write |
 | **Tabs** | Add · Pages · Health | — (the same three; Shared Brain and Projects open from Goes to and ···) |
-| **Add** | Each staged file's price, the total on the one **Add N to the wiki** button, Added recently (a row opens its report) | + tokens and AI calls per file, **Change** beside the model, the source file on each row |
+| **Add** | Each staged file's price, the total on the one **Add N to the wiki** button, the short cost note, Added recently with each source's name (a row opens its report) | + tokens and AI calls per file, **Change** beside the model |
 | **Pages** | What it holds and Sources added (the picture); search; All · People & things · Ideas · Sources; rows newest first with a kind tag (hidden under a type chip), a Source's original file, one figure and *"changed ‹age›"* | + the pages' size in the picture; a sortable table with links and size, Columns, the Wiki · Project files · All lens; the **Domain files** chip |
 | **Domain files** *(was the Files tab)* | — (a Source row shows its original; the reader opens it) | CLAUDE.md, index.md, log.md, the originals and other notes, read-only |
 
@@ -3428,7 +3428,7 @@ not easier. Controls take their container; sentences do not. That is the app's
 The batch confirm gate's **Estimated cost** card carries one short line of provenance under the
 figure — at most twenty words, e.g. *"Sized against this wiki's real page list — about 3.1x an
 empty domain. Actual spend can land above the range."* — and the full account, 140–226 words of
-it, sits behind the **ⓘ** beside *"How this range was worked out"*.
+it, sits behind the **ⓘ** beside *"How this estimate was worked out"*.
 
 **The caveat is in the visible line, never behind the mark.** Costs, spend figures and
 irreversible actions are one of the classes this app
@@ -4646,7 +4646,9 @@ ADDED RECENTLY
 - **One button carries the total**: *Add 2 to the wiki ≈ $0.030–$0.080* — the sum of the rows. It
   is the tab's only primary button, and it appears only when something is staged. It waits while a
   price is still being worked out, so nothing is ever spent unpriced; pressing it starts the upload
-  straight away. **Clear** empties the list.
+  straight away. **Clear** empties the list. Under it, always on screen in both layouts, one short
+  note: *"An estimate; the actual spend can be a little higher."* — how the estimate was worked out
+  is behind its **ⓘ**.
 - **Progress runs in the file's own row** (the ring, the step, and how long this step has taken);
   the rest of the page stays still. Two or more files run as a batch, with its pause, cancel, spend
   and spending cap exactly as before; the batch's **Options** (a spending cap, and whether to re-read
@@ -4654,8 +4656,9 @@ ADDED RECENTLY
 - **When it finishes**, one line says what happened — *Added "On Computable Numbers": 9 new pages ·
   4 updated · 1 note.* — and the run is first in **Added recently**.
 
-**Added recently** lists what reached this domain, newest first. Each row says when, how many
-pages were new and how many updated, and, as a tag on the row, how many **notes** the run left (a
+**Added recently** lists what reached this domain, newest first. Each row names the source (its
+file, such as *turing-1936.pdf*, when this computer knows it), says when, how many pages were new
+and how many updated — or *"nothing new written"* when the run changed no page — and, as a tag on the row, how many **notes** the run left (a
 page dropped, redirected or renamed, a shortened source — the same notes the old report listed).
 Press a row to open its **report** in the panel on the right: the new pages, the updated ones,
 every note in full, and what it cost.
@@ -4666,7 +4669,7 @@ or another computer's run says *N pages written* and its report says so.
 
 | | Simple | Pro |
 |---|---|---|
-| **Add** | Each file's price, the total on the button, *AI model: ‹name›* ⓘ | + tokens and AI calls per file, *· Change* beside the model, the source file's name on each Added recently row |
+| **Add** | Each file's price, the total on the button, the short cost note, *AI model: ‹name›* ⓘ, the source file's name on each Added recently row | + tokens and AI calls per file, *· Change* beside the model |
 
 Before a file is staged, the line under the card says what a typical article runs on and costs —
 *AI model: Flash Lite 3.5 · about $0.04–$0.07 for a typical article* — the same free estimate, for

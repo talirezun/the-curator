@@ -4679,7 +4679,7 @@ function renderQueueEstimate(est, opts) {
   // asks for. A counter would make this renderer's output differ between two
   // calls with identical input, which is worse for no gain.
   const basisMark = (basisLede && basisFull)
-    ? renderInfoMark('ing-estimate-basis', 'How this range was worked out', basisFull)
+    ? renderInfoMark('ing-estimate-basis', 'How this estimate was worked out', basisFull)
     : { btn: '', panel: '' };
 
   return (
@@ -5803,10 +5803,15 @@ function addStagedHtml(m) {
   const basis = typeof e2.basis === 'string' ? e2.basis.trim() : '';
   // The SAME panel as the batch gate's (one id, one title): the estimate's own
   // basis, the one prose ⓘ this view has (test-explainer-adoption §1).
-  const mark = lede && basis
-    ? renderInfoMark('ing-estimate-basis', 'How this range was worked out', basis)
+  // v4.11.1 (gate #13): the server's lede spoke of "the range" beside a
+  // single figure. The VISIBLE note is now short and true of any estimate —
+  // never Pro-only, never behind a chevron (data-never-pro) — and the
+  // estimate's own account (its lede and basis) is behind the ⓘ.
+  const account = [lede, basis].filter(Boolean).join('\n\n');
+  const mark = account
+    ? renderInfoMark('ing-estimate-basis', 'How this estimate was worked out', account)
     : { btn: '', panel: '' };
-  const ledeHtml = lede ? '<p class="ing-add-lede">' + escapeHtml(lede) + mark.btn + '</p>' + mark.panel : '';
+  const ledeHtml = (lede || basis) ? '<p class="ing-add-lede" data-never-pro>' + escapeHtml(ADD_COST_NOTE) + mark.btn + '</p>' + mark.panel : '';
 
   // THE BATCH'S OPTIONS: a spending cap and "re-read files already added". Shown
   // whenever more than one file is staged (the batch path reads them) or either
@@ -5846,7 +5851,11 @@ function addStagedHtml(m) {
   );
 }
 
-/** One word-count phrase: "9 new pages · 4 updated", or "13 pages written". */
+/** The Add tab's short cost note, under the price (v4.11.1, gate #13): VISIBLE. */
+const ADD_COST_NOTE = 'An estimate; the actual spend can be a little higher.';
+
+/** One word-count phrase: "9 new pages · 4 updated", "13 pages written", or
+ *  "nothing new written" (v4.11.1, gate #13: never "0 pages written"). */
 function recentCountsText(r) {
   const n = (v) => (Number.isFinite(v) ? v : null);
   const created = n(r.created), updated = n(r.updated);
@@ -5854,10 +5863,19 @@ function recentCountsText(r) {
     const parts = [];
     if (created) parts.push(created + ' new ' + (created === 1 ? 'page' : 'pages'));
     if (updated) parts.push(updated + ' updated');
-    return parts.length ? parts.join(' · ') : 'no pages changed';
+    return parts.length ? parts.join(' · ') : 'nothing new written';
   }
   const w = n(r.pagesWritten) || 0;
+  if (!w) return 'nothing new written';
   return w + (w === 1 ? ' page written' : ' pages written');
+}
+
+/** The source's own file name, when it is known and says more than the title. */
+function recentSourceName(r) {
+  const f = typeof r.source === 'string' ? r.source.trim() : '';
+  if (!f) return '';
+  const t = String(r.title || '').trim().toLowerCase();
+  return f.toLowerCase() === t ? '' : f;
 }
 
 function recentAgeText(r) {
@@ -5950,13 +5968,14 @@ function addRecentHtml() {
   } else if (!rows.length) {
     body = '<p class="ing-add-empty">Nothing added yet. What you add appears here, newest first.</p>';
   } else {
-    const pro = typeof isPro === 'function' && isPro();
     body = '<div class="ing-add-recent-list">' + rows.map((r, i) => {
       const notes = notesCount(r);
-      const meta = [recentAgeText(r), recentCountsText(r)];
+      // v4.11.1 (gate #13): the SOURCE'S NAME (its file, when this computer
+      // knows it) and the pages it wrote, in both modes.
+      const file = recentSourceName(r);
+      const meta = [file || null, recentAgeText(r), recentCountsText(r)].filter(Boolean);
       const spent = recentSpentText(r);
       if (spent) meta.push(spent);
-      if (pro && r.source) meta.push(r.source);
       return row({
         id: 'recent:' + i,
         icon: 'source',
