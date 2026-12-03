@@ -238,9 +238,13 @@ function pickRow(e, m, o) {
   // v4.11.2 (audit A1, A2): a broken own entry says WHY on its row (Setup's words).
   const fixWhy = !crossing && st && st.kind === 'needs-you' && e.needsFix && str(e.needsFix.word)
     ? str(e.needsFix.word).charAt(0).toUpperCase() + str(e.needsFix.word).slice(1) : '';
+  // v4.11.2 fix round (audit M5): a working entry in a file with comments or
+  // trailing commas, for an app whose tolerance is unverified — one neutral line.
+  const note = !crossing && !fixWhy && e.note && str(e.note.text) ? str(e.note.text) : '';
   const meta = crossing
     ? (door === 'project' ? 'A chat app: set up in Your brain, no project steps' : 'An agent harness: set up in Agents’ brain')
     : fixWhy ? fixWhy
+    : note ? note
       : e.adapter === false && str(e.ownSetup) ? [runs, 'its own setup'].filter(Boolean).join(' · ')
         : runs;
   // A connected harness in the chat door's second group is a fact, not a step.

@@ -469,6 +469,8 @@ export async function buildStatus() {
     // (a missing launch file, another knowledge folder, a file the app cannot
     // parse). Never "connected", never Ready on a door; the needs-you word.
     row.ownFix = v.ownFix || null;
+    // v4.11.2 fix round (audit M5): a neutral line, never a fix.
+    row.lenientNote = v.lenientNote || null;
     // v4.11.2 fix round (audit M4 b): the installer's own reading found the
     // entry's launch files gone (needs-update, `launch_file_missing`) — the
     // same broken entry, whichever reader saw it first.
@@ -555,6 +557,7 @@ export function statusCatalogue(tools, surfaces) {
       // folder is `needsFix` (the doors' needs-you word, Setup's reason).
       connected: !!(row && (row.status === 'connected' || row.status === 'needs-update' || row.namedOwn === true) && !row.ownFix),
       needsFix: row && row.ownFix ? { word: row.ownFix.word } : null,
+      note: row && row.lenientNote && !row.ownFix ? { text: row.lenientNote.text } : null,
       appOnly: !!(row && row.connectedVia && row.status !== 'connected' && row.status !== 'needs-update' && row.namedOwn !== true),
     };
   });

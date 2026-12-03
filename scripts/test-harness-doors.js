@@ -680,6 +680,49 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
     const wantN = want.n !== undefined ? want.n : (want.cdConnected === true ? 1 : 0);
     ok(st.counts.connected === wantN, name + ': the overview\'s connected count is ' + wantN + ' — never a broken own entry', st.counts);
   }
+  // M5 (v4.11.2 fix round): the strict rule only where the app is KNOWN to
+  // parse strict JSON. Cursor's tolerance is unverified: a working entry in a
+  // file with a comment or a trailing comma reads its normal state plus one
+  // neutral line — no ◆, and never a bare Ready-with-no-note.
+  for (const [name, text] of [
+    ['cursor // comment + working entry', (L) => '// mine\n' + entry(L) + '}'],
+    ['cursor trailing comma + working entry', (L) => '{"mcpServers":{"my-curator":{"command":' + JSON.stringify(L) + '},},}'],
+  ]) {
+    const home = mkdtempSync(path.join(os.tmpdir(), 'hd-m5-'));
+    const L = path.join(home, 'Library/Application Support/The Curator/bin/my-curator-mcp');
+    mkdirSync(path.dirname(L), { recursive: true });
+    writeFileSync(L, '#!/bin/sh\n', { mode: 0o755 });
+    mkdirSync(path.join(home, '.cursor'), { recursive: true });
+    writeFileSync(path.join(home, '.cursor/mcp.json'), text(L));
+    writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ projects: {} }));
+    process.env.CURATOR_TEST_INSTALL_HOME = home;
+    const st = await R.buildStatus();
+    const cu = st.catalogue.find((e) => e.id === 'cursor');
+    const s0 = HP.pickState(cu, 'project', new Set());
+    ok(cu.connected === true && !cu.needsFix && s0.kind === 'off' && s0.word === 'Not on this project',
+      name + ': Cursor reads its normal state (set up here, not on this project) — never ◆ Needs you', [cu.connected, cu.needsFix, s0]);
+    ok(cu.note && /^~\/\.cursor\/mcp\.json has comments or trailing commas — check Cursor loads it$/.test(cu.note.text), name + ': …with ONE neutral line naming the file and the app', cu.note);
+    const html = HP.pickListHtml(HP.pickModel(st.catalogue, { door: 'project', query: 'cursor' }), { machineWord: 'Mac' });
+    const rowEl = parse(html).querySelector('[data-row-id="pick:cursor"]') || parse(html).querySelector('[id="pick:cursor"]');
+    const t = rowEl ? rowEl.textContent : html;
+    ok(/has comments or trailing commas — check Cursor loads it/.test(t) && !/Needs you/.test(t), name + ': the door\'s row draws the line, no Needs you', t.slice(0, 240));
+    ok(st.counts.connected === 1, name + ': it counts as connected (1)', st.counts);
+  }
+  {
+    // The strict branch, same file text in the Claude app's file: ◆ "not valid JSON", no note.
+    const home = mkdtempSync(path.join(os.tmpdir(), 'hd-m5s-'));
+    const L = path.join(home, 'Library/Application Support/The Curator/bin/my-curator-mcp');
+    mkdirSync(path.dirname(L), { recursive: true });
+    writeFileSync(L, '#!/bin/sh\n', { mode: 0o755 });
+    mkdirSync(path.join(home, 'Library/Application Support/Claude'), { recursive: true });
+    writeFileSync(path.join(home, 'Library/Application Support/Claude/claude_desktop_config.json'), '// mine\n' + entry(L) + '}');
+    writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ projects: {} }));
+    process.env.CURATOR_TEST_INSTALL_HOME = home;
+    const st = await R.buildStatus();
+    const cd = st.catalogue.find((e) => e.id === 'claude-desktop');
+    ok(cd.needsFix && /not valid JSON/.test(cd.needsFix.word) && !cd.note && HP.pickState(cd, 'knowledge').kind === 'needs-you',
+      'M5 strict branch: the Claude app (known strict) with the same comment reads ◆ "not valid JSON", no neutral note', [cd.needsFix, cd.note]);
+  }
   process.env.CURATOR_TEST_INSTALL_HOME = before;
   if (platformBefore === undefined) delete process.env.CURATOR_TEST_INSTALL_PLATFORM;
   else process.env.CURATOR_TEST_INSTALL_PLATFORM = platformBefore;

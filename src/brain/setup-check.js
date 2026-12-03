@@ -241,6 +241,15 @@ export function stripJsonComments(text) {
  *   invalid     text that does not parse (JSON, or JSONC after comments go)
  *   ok          parsed
  */
+/**
+ * v4.11.2 fix round (audit M5): the apps KNOWN to read their MCP file as
+ * strict JSON — a comment or a trailing comma stops them loading it. The
+ * Claude app (claude_desktop_config.json) and Claude Code (~/.claude.json)
+ * both read theirs with JSON.parse. Every other adapter without `jsonc: true`
+ * is unverified: a file that parses only leniently is a note, never ◆.
+ */
+export const STRICT_JSON_IDS = new Set(['claude-desktop', 'claude-code']);
+
 /** v4.11.2 fix round (audit M4 c): Setup's word for an entry with no launch command. */
 export const NO_COMMAND_WORD = 'entry has no launch command';
 
@@ -1269,7 +1278,11 @@ export function collectMachineSetup(o = {}) {
       // adapter does not declare JSONC — the app itself cannot load it, so
       // the entry in it is not a connection. It reads `invalid` (a bad file,
       // said on the row), and `lenientNamed` keeps the fact that it named us.
-      const lenient = r0.jsonc === true && !(a && a.mcpConfig && a.mcpConfig.jsonc === true);
+      // v4.11.2 fix round (audit M5): ONLY for an app known to parse its file
+      // as strict JSON (STRICT_JSON_IDS). Where that is unverified, the entry
+      // reads its normal state with one neutral line on the row (`lenientNote`).
+      const loose = r0.jsonc === true && !(a && a.mcpConfig && a.mcpConfig.jsonc === true);
+      const lenient = loose && STRICT_JSON_IDS.has(t.id);
       const r = lenient ? { present: true, status: 'invalid', lenientNamed: r0.named === true } : r0;
       const status = r.status || (r.present ? 'ok' : 'missing');
       const rec = { file: m.file, display: setupDisplay(home, m.file, platform), via: m.via, present: !!r.present, named: r.named === true, status };
@@ -1277,6 +1290,7 @@ export function collectMachineSetup(o = {}) {
       if (r.jsonc) rec.jsonc = true;
       if (status === 'invalid' || status === 'empty') rec.parseError = true;
       if (r.lenientNamed) rec.lenientNamed = true;
+      if (loose && !lenient) rec.lenientUnverified = true;
       if (status === 'unopenable') rec.unopenable = true;
       if (r.opaque) rec.opaque = true;
       if (r.scan) rec.lineScan = true;
@@ -2317,8 +2331,13 @@ export function machineRowVerdicts(m, home = '') {
   const ownFix = brokenEntry
     ? { word: brokenEntry.commandMissing ? 'launch line points at a missing file' : brokenEntry.noCommand ? NO_COMMAND_WORD : 'reads a different knowledge folder' }
     : lenientFile ? { word: `${lenientFile.display || 'its settings file'} ${BAD_FILE_WORDS.invalid}` } : null;
+  // v4.11.2 fix round (audit M5): a working entry in a file with comments or
+  // trailing commas, for an app whose tolerance is unverified — one neutral line.
+  const loose = ownFix ? null : ownFiles.find((f) => f.lenientUnverified === true && f.named && !f.commandMissing && !f.otherFolder && !f.noCommand);
+  const lenientNote = loose
+    ? { text: `${loose.display || 'Its settings file'} has comments or trailing commas — check ${m.label || 'the app'} loads it` } : null;
   return { skill, connectedVia, named: (m.files || []).some((f) => f.named),
-    namedOwn: ownFiles.some((f) => f.named), ownFix };
+    namedOwn: ownFiles.some((f) => f.named), ownFix, lenientNote };
 }
 
 /**
