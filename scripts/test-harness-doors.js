@@ -285,7 +285,22 @@ section('§7 D2 — the two doors');
 
   // The chat door (Your brain, m5).
   const kd = HP.pickModel(w, { door: 'knowledge' });
-  ok(kd.found.map((e) => e.id).join() === 'claude-desktop' && kd.others.map((e) => e.id).join() === 'claude-code', 'chat door: chat apps first, then agent harnesses already connected here (they read your brain too)');
+  // Retired pin (v4.11.2, E4, picture c1): "chat door: chat apps first, then agent harnesses already connected here".
+  ok(kd.found.map((e) => e.id).join() === 'claude-desktop' && kd.others.length === 0 && kd.cross.length === 0,
+    'E4: the chat door lists chat apps only — no agent-harness group, even for one connected here', [kd.found.map((e) => e.id), kd.others.map((e) => e.id)]);
+  {
+    const kh = HP.pickListHtml(kd, { machineWord: 'Mac' });
+    ok(!/Agent harness/.test(text(kh)) && /Others/.test(text(kh)) && kh.includes('data-kit-row-open="pick:' + HP.CHAT_OTHER_ID + '"')
+      && /Another app that can use add-ons \(MCP\)/.test(text(kh)) && /You paste the setup text into it/.test(text(kh)),
+      'E4: …and an "Others" row: "Another app that can use add-ons (MCP) · You paste the setup text into it", which opens', text(kh));
+    const om = CC.chatDoorModel({ step: 'app', id: HP.CHAT_OTHER_ID }, w, { platform: 'darwin', tools: [], manualSnippets: { 'claude-desktop': '{"mcpServers":{"my-curator":{"command":"x"}}}' } }, { domainCount: 2, machineWord: 'Mac' });
+    const oh = CC.chatDoorHtml(om);
+    ok(/Copy the setup text/.test(text(oh)) && oh.includes('data-part="other-setup"') && /mcpServers/.test(text(oh)) && /Another app/.test(text(oh))
+      && (oh.match(/data-part="cross-door"/g) || []).length === 1,
+      'E4: opened, it shows the setup text to paste with Copy, the skill and the question, and ONE line to the other door', text(oh));
+    const pk = CC.chatDoorHtml(CC.chatDoorModel({ step: 'pick', query: '' }, w, { platform: 'darwin', tools: [], manualSnippets: {} }, { machineWord: 'Mac' }));
+    ok((pk.match(/data-part="cross-door"/g) || []).length === 1, 'E4: the pick step has ONE quiet line to the other door');
+  }
   ok(HP.pickModel(w, { door: 'knowledge', query: 'codex' }).cross.map((e) => e.id).join() === 'codex', '…a harness not connected here appears only when searched, as an Agents\'-brain row');
   const status = { platform: 'darwin', tools: [{ id: 'claude-desktop', status: 'not-installed', installer: 'file', detected: { by: 'app' } }], manualSnippets: { 'claude-desktop': '{}' } };
   const pick = CC.chatDoorHtml(CC.chatDoorModel({ step: 'pick', query: '' }, w, status, { domainCount: 3, machineWord: 'Mac' }));

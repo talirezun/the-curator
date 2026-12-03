@@ -32,7 +32,7 @@ import { infoTip } from '../shared/button.js';
 import { wireRows } from '../shared/row.js';
 import { showToast } from '../shared/toast.js';
 import { isPro } from '../shared/pro.js';
-import { CHAT_DOOR, pickListHtml, pickCountWords } from '../shared/harness-pick.js';
+import { CHAT_DOOR, CHAT_OTHER_ID, pickListHtml, pickCountWords } from '../shared/harness-pick.js';
 import { cachedCatalogue, cachedStatus, loadCatalogue } from './harness-catalogue.js';
 import { requestPlan, requestApply, failureWords, copyPlanFor } from './mcp-install.js';
 import { openReader, isCurrentReader, closeReader } from '../app.js';
@@ -118,6 +118,12 @@ function wire(p) {
     const sid = String(id || '');
     if (!door || !isCurrentReader(door.epoch) || !sid.startsWith('pick:')) return;
     const pid = sid.slice(5);
+    if (pid === CHAT_OTHER_ID) {
+      door.s = { ...door.s, step: 'app', id: pid, error: null, plan: null, results: null };
+      paint();
+      focusEl('kit-drawer-title');
+      return;
+    }
     const e = (cachedCatalogue() || []).find((x) => x && x.id === pid);
     if (!e) return;
     const knowledgeOnly = Array.isArray(e.useCases) && e.useCases.length === 1 && e.useCases[0] === 'knowledge';
@@ -161,6 +167,13 @@ async function act(a) {
     return;
   }
   if (a === 'copy-try') { await copyText(TRY_QUESTION, 'Question copied'); return; }
+  if (a === 'copy-other') {
+    const snippets = (cachedStatus() || {}).manualSnippets || {};
+    const text = typeof snippets['claude-desktop'] === 'string' ? snippets['claude-desktop'] : '';
+    if (!text) { showToast({ key: 'cc-copy', tone: 'danger', title: 'No setup text to copy', lines: ['Close this and open it again.'] }); return; }
+    await copyText(text, 'Setup text copied');
+    return;
+  }
   if (a === 'copy-entry') {
     const plan = copyPlanFor(s.id, cachedStatus(), null);
     if (!plan) { showToast({ key: 'cc-copy', tone: 'danger', title: 'No setup text to copy', lines: ['Close this and open it again.'] }); return; }

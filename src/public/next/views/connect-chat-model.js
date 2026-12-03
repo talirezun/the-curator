@@ -10,7 +10,7 @@ import { linkButton } from '../shared/button.js';
 import { notice } from '../shared/notice.js';
 import {
   CHAT_DOOR, crossLineHtml, changeLineHtml, pickModel, pickListHtml, pickStepHtml, pickSkeletonHtml, pickCountWords,
-  chosenHeadHtml, chosenNoteHtml,
+  chosenHeadHtml, chosenNoteHtml, CHAT_OTHER_ID,
 } from '../shared/harness-pick.js';
 import { renderPlanCard, renderResults, isInstallable, skillDownloadLink } from './mcp-install.js';
 
@@ -68,7 +68,29 @@ export function chatDoorModel(s, catalogue, status, o = {}) {
     m.pick = m.loading ? null : pickModel(catalogue, { door: 'knowledge', query: st.query, pro: m.pro });
     return m;
   }
-  const e = (catalogue || []).find((x) => x && x.id === st.id) || null;
+  // v4.11.2 (E4): "Another app that can use add-ons (MCP)" — nothing to
+  // install here; the setup text to paste (the standard mcpServers entry, the
+  // one the Claude app's file takes), then the skill and the question.
+  if (st.id === CHAT_OTHER_ID) {
+    m.other = true;
+    const snippets = status && status.manualSnippets && typeof status.manualSnippets === 'object' ? status.manualSnippets : {};
+    m.otherText = isStr(snippets['claude-desktop']) ? snippets['claude-desktop'] : '';
+    m.rail = steps.map((label, i) => ({ label, state: i < 1 ? 'done' : i === 1 ? 'now' : 'todo', sub: i === 0 ? 'Another app' : undefined }));
+    m.error = isStr(st.error) ? st.error : null;
+    m.connect = {
+      kind: 'off', title: 'Connected to The Curator',
+      sub: 'paste this into the app’s add-on (MCP) settings · this ' + word + ' only · then restart the app',
+      action: m.otherText ? { kind: 'primary', label: 'Copy the setup text', attrs: { 'data-cc-act': 'copy-other' } } : null,
+      extraHtml: m.otherText ? '<div class="kit-pick-copy"><pre data-part="other-setup">' + esc(m.otherText) + '</pre></div>' : '',
+    };
+    if (!m.otherText) m.connect.sub = 'the setup text is not here yet · close this and open it again';
+    m.plan = null; m.results = null; m.busy = null; m.noteHtml = '';
+    m.skill = { kind: 'unknown', unseen: true, title: 'Knows how to use The Curator',
+      sub: 'the my-curator skill · if the app takes skills, add it there · it can’t be checked here' };
+    m.tryIt = { title: 'Try it', sub: 'Ask this in a new chat; ' + tryAnswerWords(o.domainCount) + '.', question: TRY_QUESTION };
+    return m;
+  }
+  const e = m.other ? null : (catalogue || []).find((x) => x && x.id === st.id) || null;
   m.entry = e;
   const row = status && Array.isArray(status.tools) ? status.tools.find((t) => t && t.id === st.id) : null;
   const connected = !!(e && e.connected);
@@ -125,7 +147,7 @@ export function chatDoorHtml(m, o = {}) {
     label: 'Connect and add the skill', route: 'this ' + m.machineWord,
     rows: [
       { kind: m.connect.kind, title: m.connect.title, sub: [m.connect.sub, m.connect.after].filter(Boolean).join(' · '),
-        action: m.plan || m.results ? null : m.connect.action, extraHtml: planHtml },
+        action: m.plan || m.results ? null : m.connect.action, extraHtml: planHtml || m.connect.extraHtml || '' },
       { kind: m.skill.kind, unseen: m.skill.unseen, title: m.skill.title, sub: m.skill.sub,
         extraHtml: skillDownloadLink('my-curator', 'Download the skill') },
     ],

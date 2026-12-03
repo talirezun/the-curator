@@ -213,9 +213,12 @@ export function pickModel(catalogue, o = {}) {
     cross = q ? hits.filter((e) => !useCasesOf(e).includes('project')) : [];
   } else {
     found = hits.filter((e) => useCasesOf(e).length === 1 && useCasesOf(e)[0] === 'knowledge');
+    // v4.11.2 (screen compare E4, picture c1): the chat door lists chat apps
+    // only — no agent-harness group. A harness appears only when a search
+    // names it, and opening it goes to the agent door.
     const coders = hits.filter((e) => !found.includes(e) && useCasesOf(e).includes('knowledge') && e.adapter !== false);
-    others = coders.filter((e) => e.connected === true);
-    cross = q ? coders.filter((e) => e.connected !== true) : [];
+    others = [];
+    cross = q ? coders : [];
   }
   const shownIds = new Set([...found, ...others, ...cross].map((e) => e.id));
   const pair = q ? TWO_SETUPS.find((p) => p.ids.every((id) => shownIds.has(id))) : null;
@@ -273,6 +276,11 @@ export function moreLabelHtml(rest) {
     + (names.length ? '<span class="kit-pick-more-names">' + esc(names.join(', ') + (cut ? '…' : '')) + '</span>' : '');
 }
 
+/** The chat door's "Others" row (v4.11.2, E4): an app The Curator does not list. */
+export const CHAT_OTHER_ID = 'other-app';
+export const CHAT_OTHER_TITLE = 'Another app that can use add-ons (MCP)';
+export const CHAT_OTHER_META = 'You paste the setup text into it';
+
 /** A labelled group of rows; its count only when it is more than 1 (v4.11.1, B). */
 function group(label, rowsHtml, n, id) {
   return '<section class="kit-drawer-sec kit-pick-grp" aria-label="' + esc(label) + '"' + (id ? ' id="' + esc(id) + '"' : '') + '>'
@@ -307,8 +315,9 @@ export function pickListHtml(m, o = {}) {
     if (m.cross.length) out.push(group('Chat apps', m.cross.map(rowOf).join(''), m.cross.length, 'kit-pick-cross'));
   } else {
     if (m.found.length) out.push(group('Chat apps', m.found.map(rowOf).join(''), m.found.length, 'kit-pick-found'));
-    if (m.others.length) out.push(group('Agent harnesses connected on this ' + word, m.others.map(rowOf).join(''), m.others.length, 'kit-pick-others'));
     if (m.cross.length) out.push(group('Agent harnesses', m.cross.map(rowOf).join(''), m.cross.length, 'kit-pick-cross'));
+    // v4.11.2 (E4, picture c1): any other app that takes an MCP add-on.
+    out.push(group('Others', row({ id: 'pick:' + CHAT_OTHER_ID, icon: 'chat', title: CHAT_OTHER_TITLE, meta: CHAT_OTHER_META, wrap: true, opens: true }), 1, 'kit-pick-other-app'));
   }
   if (m.twoSetups) out.push('<p class="kit-drawer-note kit-pick-two" data-part="two-setups">' + esc(m.twoSetups) + '</p>');
   if (typeof o.otherRowHtml === 'string' && o.otherRowHtml) out.push('<div class="kit-pick-list kit-pick-other">' + o.otherRowHtml + '</div>');
