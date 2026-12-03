@@ -469,6 +469,12 @@ export async function buildStatus() {
     // (a missing launch file, another knowledge folder, a file the app cannot
     // parse). Never "connected", never Ready on a door; the needs-you word.
     row.ownFix = v.ownFix || null;
+    // v4.11.2 fix round (audit M4 b): the installer's own reading found the
+    // entry's launch files gone (needs-update, `launch_file_missing`) — the
+    // same broken entry, whichever reader saw it first.
+    if (!row.ownFix && row.status === 'needs-update' && row.reason && row.reason.code === 'launch_file_missing') {
+      row.ownFix = { word: 'launch line points at a missing file' };
+    }
     // A Setup-check bridge FIX the installer's own status does not already
     // carry (a copy-only app whose launch line points at a missing file).
     // v4.11.2 (audit A8): never from ANOTHER product's file (a readAlso).

@@ -623,7 +623,16 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
     ['CLI reads another folder', null, (W) => ({ mcpServers: { 'my-curator': { command: 'node', args: [W, '--domains-path', '/some/other/folder'] } } }),
       { cd: 'off', cc: 'needs-you', ccWhy: /different knowledge folder/ }],
     ['control: desktop clean and working', (L) => entry(L) + '}', null,
-      { cd: 'ready', cc: 'off', ccWord: 'Connected in the Claude app only', cdConnected: true }],
+      { cd: 'ready', cc: 'off', ccWord: 'Connected in the Claude app only', cdConnected: true, n: 1 }],
+    // v4.11.2 fix round (audit M4): three more broken own entries.
+    ['desktop BOM + launcher missing', () => '\uFEFF' + entry('/nope/gone/my-curator-mcp') + '}', null,
+      { cd: 'needs-you', cdWhy: /missing file/, cc: 'off', ccWord: 'Not set up', cdConnected: false, n: 0 }],
+    ['CLI {} entry', null, { mcpServers: { 'my-curator': {} } },
+      { cd: 'off', cc: 'needs-you', ccWhy: /no launch command/, n: 0 }],
+    ['CLI empty command', null, { mcpServers: { 'my-curator': { command: '' } } },
+      { cd: 'off', cc: 'needs-you', ccWhy: /no launch command/, n: 0 }],
+    ['control: desktop BOM + working entry', (L) => '\uFEFF' + entry(L) + '}', null,
+      { cd: 'ready', cc: 'off', ccWord: 'Connected in the Claude app only', cdConnected: true, n: 1 }],
   ];
   const serverJs = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'mcp', 'server.js');
   for (const [name, d, c, want] of worlds) {
@@ -643,9 +652,10 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
     const sCc = HP.pickState(cc, 'knowledge');
     ok(sCd.kind === want.cd, name + ': the chat door reads the Claude app ' + want.cd, [cd.connected, cd.needsFix, sCd]);
     ok(sCc.kind === want.cc && (!want.ccWord || sCc.word === want.ccWord), name + ': Claude Code reads ' + want.cc + (want.ccWord ? ' (' + want.ccWord + ')' : ''), [cc.connected, cc.needsFix, cc.appOnly, sCc]);
-    ok(HP.pickState(cd, 'project', new Set()).kind === (want.cd === 'needs-you' ? 'needs-you' : HP.pickState(cd, 'project', new Set()).kind)
-      && HP.pickState(cc, 'project', new Set()).kind === (want.cc === 'needs-you' ? 'needs-you' : HP.pickState(cc, 'project', new Set()).kind),
-    name + ': the agent door says the same needs-you', [HP.pickState(cd, 'project', new Set()), HP.pickState(cc, 'project', new Set())]);
+    // L2 (v4.11.2 fix round): against the world's OWN expectation, never the function's answer.
+    ok((HP.pickState(cd, 'project', new Set()).kind === 'needs-you') === (want.cd === 'needs-you')
+      && (HP.pickState(cc, 'project', new Set()).kind === 'needs-you') === (want.cc === 'needs-you'),
+    name + ': the agent door says needs-you exactly where the chat door does', [HP.pickState(cd, 'project', new Set()), HP.pickState(cc, 'project', new Set())]);
     for (const [e, why] of [[cd, want.cdWhy], [cc, want.ccWhy]]) {
       if (!why) continue;
       const m = HP.pickModel(st.catalogue, { door: e.id === 'claude-desktop' ? 'knowledge' : 'project', query: e.id === 'claude-desktop' ? 'claude' : 'claude code' });
@@ -666,9 +676,9 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
     if (want.cc === 'off') {
       ok(!rCc || rCc.verdict !== 'to-fix', name + ': Claude Code is never "to fix" because of the Claude app\'s file (A8)', rCc && [rCc.verdict, rCc.setupFix]);
     }
-    const nConnected = st.tools.filter((t) => t.verdict === 'connected' || ((t.status === 'connected' || t.namedOwn) && !t.ownFix)).length;
-    ok(st.counts.connected === st.tools.filter((t) => (t.status === 'connected' || t.namedOwn === true) && !t.ownFix).length && nConnected >= 0,
-      name + ': the overview\'s connected count never counts a broken own entry', st.counts);
+    // L2: the expected count is the world's, written down (a working Claude app entry is 1).
+    const wantN = want.n !== undefined ? want.n : (want.cdConnected === true ? 1 : 0);
+    ok(st.counts.connected === wantN, name + ': the overview\'s connected count is ' + wantN + ' — never a broken own entry', st.counts);
   }
   process.env.CURATOR_TEST_INSTALL_HOME = before;
   if (platformBefore === undefined) delete process.env.CURATOR_TEST_INSTALL_PLATFORM;

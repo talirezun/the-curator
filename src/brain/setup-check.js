@@ -241,6 +241,9 @@ export function stripJsonComments(text) {
  *   invalid     text that does not parse (JSON, or JSONC after comments go)
  *   ok          parsed
  */
+/** v4.11.2 fix round (audit M4 c): Setup's word for an entry with no launch command. */
+export const NO_COMMAND_WORD = 'entry has no launch command';
+
 export const FILE_STATES = Object.freeze(['missing', 'unopenable', 'empty', 'invalid', 'ok']);
 
 /** Read a file's text for a check: `{status, text?, bytes?, readError?}`. Never throws. */
@@ -253,6 +256,11 @@ function readForCheck(file) {
     return { status: 'unopenable', readError: String(err?.code || err?.message || 'unreadable').slice(0, 80) };
   }
   const bytes = Buffer.byteLength(text);
+  // v4.11.2 fix round (audit M4 a): a UTF-8 byte-order mark is not part of
+  // the JSON. The installer's reader already skips it, so without this the
+  // Setup check called a file the installer reads "not valid JSON" and never
+  // saw the entry in it (a missing launch file then read Ready on the doors).
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
   if (!text.trim()) return { status: 'empty', bytes };
   return { status: 'ok', text, bytes };
 }
@@ -378,7 +386,13 @@ function entryFacts(entry) {
   // Either separator (v4.1.2, audit W10): a Windows entry names
   // `…\resources\app\mcp\server.js`.
   const serverScript = args.find((x) => /(^|[\\/])mcp[\\/]server\.js$/i.test(x)) || null;
-  return { command, domainsPath: i !== -1 && typeof args[i + 1] === 'string' ? args[i + 1] : null, serverScript, launchArgs: args };
+  // v4.11.2 fix round (audit M4 c): NO launch command at all — `{}`, an empty
+  // string or an empty array, and no `cmd` (goose) or `url` either. Any other
+  // shape this reader does not know (an object `command`) is never called absent.
+  const c0 = entry.command;
+  const commandAbsent = (c0 === undefined || c0 === null || (typeof c0 === 'string' && !c0.trim()) || (Array.isArray(c0) && !c0.length))
+    && entry.cmd === undefined && entry.url === undefined && entry.serverUrl === undefined && entry.httpUrl === undefined;
+  return { command, domainsPath: i !== -1 && typeof args[i + 1] === 'string' ? args[i + 1] : null, serverScript, launchArgs: args, ...(commandAbsent ? { commandAbsent: true } : {}) };
 }
 
 let _launchExists = null;
@@ -1271,6 +1285,9 @@ export function collectMachineSetup(o = {}) {
         if (r.domainsPath && o.domainsDir && !samePath(r.domainsPath, o.domainsDir, platform)) rec.otherFolder = true;
         const missing = missingLaunchFiles(r.command, r.launchArgs);
         if (missing.length) { rec.commandMissing = true; rec.missingFiles = missing; }
+        // v4.11.2 fix round (audit M4 c): an entry with no launch command
+        // (`{}`, `"command": ""`) cannot start anything — never Ready.
+        else if (r.commandAbsent === true) rec.noCommand = true;
         rec.command = r.command || null;
         if (r.serverScript) rec.serverScript = r.serverScript;
       }
@@ -1297,8 +1314,9 @@ export function collectMachineSetup(o = {}) {
         word: `${b.display} ${BAD_FILE_WORDS[b.status]}`,
         badFile: { file: b.file, display: b.display, status: b.status },
       };
-    } else if (namedOwn.some((f) => f.otherFolder || f.commandMissing)) {
-      bridge = { state: STATES.FIX, word: namedOwn.some((f) => f.commandMissing) ? 'launch line points at a missing file' : 'reads a different knowledge folder' };
+    } else if (namedOwn.some((f) => f.otherFolder || f.commandMissing || f.noCommand)) {
+      bridge = { state: STATES.FIX, word: namedOwn.some((f) => f.commandMissing) ? 'launch line points at a missing file'
+        : namedOwn.some((f) => f.noCommand) ? NO_COMMAND_WORD : 'reads a different knowledge folder' };
     } else if (namedOwn.length) {
       // Only files that were READ count: an empty or unopenable file is a
       // note below, never "not in 1 of 2 files".
@@ -2294,10 +2312,10 @@ export function machineRowVerdicts(m, home = '') {
   // comments or trailing commas were stripped, and the app cannot load it).
   // The doors read it as "needs you", never Ready. Setup's own words.
   const ownFiles = (m.files || []).filter((f) => f.via !== 'readAlso');
-  const brokenEntry = ownFiles.find((f) => f.named && (f.commandMissing || f.otherFolder));
+  const brokenEntry = ownFiles.find((f) => f.named && (f.commandMissing || f.otherFolder || f.noCommand));
   const lenientFile = ownFiles.find((f) => f.lenientNamed === true);
   const ownFix = brokenEntry
-    ? { word: brokenEntry.commandMissing ? 'launch line points at a missing file' : 'reads a different knowledge folder' }
+    ? { word: brokenEntry.commandMissing ? 'launch line points at a missing file' : brokenEntry.noCommand ? NO_COMMAND_WORD : 'reads a different knowledge folder' }
     : lenientFile ? { word: `${lenientFile.display || 'its settings file'} ${BAD_FILE_WORDS.invalid}` } : null;
   return { skill, connectedVia, named: (m.files || []).some((f) => f.named),
     namedOwn: ownFiles.some((f) => f.named), ownFix };

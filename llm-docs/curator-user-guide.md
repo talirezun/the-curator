@@ -992,7 +992,7 @@ Each warning is a row in the project page's needs-you band (one that asks for no
 | Warning | What to do |
 |---|---|
 | A tool's config file is empty, not valid JSON, or can't be opened | Open the tool once (it may fill the file), fix the syntax, or check macOS Privacy and Security; then Check again. It only counts when no other file of that tool names The Curator |
-| The MCP entry reads a different knowledge folder, or launches a missing file | **Copy MCP entry**, paste it over the old one, restart the tool |
+| The MCP entry reads a different knowledge folder, launches a missing file, or has no launch command | **Copy MCP entry**, paste it over the old one, restart the tool |
 | The MCP entry is in one of Antigravity's three config files but not the others | Add the entry to the file named, restart Antigravity |
 | An instruction file has no Curator instructions | **Copy instructions**, paste at the very top (create the file if needed), commit and push |
 | An instruction file names another project, or is outdated (words of the current instructions are missing; the notice says which) | Replace it with this project's current instructions, commit and push |
