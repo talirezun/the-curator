@@ -150,6 +150,8 @@ writeComputerFile('MacBook Pro');
   };
   second('claude-code', 'Claude Code', 2 * 86400e3, 'Timeline colours checked on the studio display');
   second('main', 'Antigravity', 86400e3, 'Map of the gallery drafted');
+  // v4.12.0 (C-5): one session older than 7 days, so Past sessions and its drawer are drawn.
+  second('session-2026-11-10-hours', 'Claude Code', 20 * 86400e3, 'Opening-hours widget: timezones fixed');
 }
 // An Antigravity config with our entry, so the list has a second harness.
 mkdirSync(path.join(ws.home, '.gemini/config'), { recursive: true });
@@ -453,6 +455,10 @@ try {
   }
 
   // ── R5. Agent harnesses: the steps table, the instructions line, the harness drawer ──
+  // v4.12.0 (a1/a2, C-14): Simple's tab is ONE grid and its link; the steps
+  // table and the instructions line are Pro's — so R5 runs with Pro on (the
+  // grid itself is checked in the v4.12.0 section below).
+  await setPro(true);
   await tab('agents');
   step('Agent harnesses: the steps table — the columns are the legend (P7-7)', await page.evaluate(() =>
     !!document.querySelector('table[data-part="steps-table"]') && /Connected/.test(document.querySelector('table[data-part="steps-table"] thead').textContent)
@@ -493,11 +499,14 @@ try {
   await footCheck('the instructions drawer');
   await shot('drawer-r3-instructions');
   await esc(); await closedReader();
+  await setPro(false);
 
   // ── R5b. v4.11 harness setup (owner D1 · D2 · D10, mockups m1/m4/m5): the
   //    "Runs in …" line, Connect an agent harness's "Which do you use?" with
   //    search, and the cross-link to Your brain › Connect a chat app. ──
   {
+    // v4.12.0: "Runs in …" is a line of the steps table, which is Pro's (a2).
+    await setPro(true);
     await tab('agents');
     step('v4.11: each harness row on the steps table says where it runs, in a plain line ("Runs in …", never pills)', await page.evaluate(() => {
       const t = document.querySelector('table[data-part="steps-table"]'); return !!t && /Runs in /.test(t.textContent) && !t.querySelector('.kit-tag'); }));
@@ -537,6 +546,7 @@ try {
     step('the pick step has no primary (nothing is done yet)', await page.evaluate(() => !document.querySelector('#reader-root .btn-primary, #reader-root .kit-btn-primary')));
     await esc(); await closedReader();
     step('Esc returns focus to Connect an agent harness', (await active()).id === 'prj-connect', JSON.stringify(await active()));
+    await setPro(false);
   }
 
   // ── R6. What they read: one bar + four rows; Reading budget drawer ──
@@ -565,6 +575,8 @@ try {
   await esc(); await closedReader();
 
   // ── R7b. focus return: History, budget, instructions, a needs-you › (audit m2) ──
+  // v4.12.0: the instructions line is Pro's (a1), so this loop runs with Pro on.
+  await setPro(true);
   for (const [sel, label] of [['[data-kit-row-open="history"]', 'History'], ['#prj-kit-budget', 'Reading budget'], ['#prj-agents-instructions', 'instructions']]) {
     if (sel === '#prj-kit-budget') await tab('kit'); else if (sel === '#prj-agents-instructions') await tab('agents'); else await tab('now');
     const id = await page.evaluate((x) => { const el = document.querySelector(x); return el ? el.id : null; }, sel);
@@ -598,6 +610,7 @@ try {
   await until('the instructions drawer', () => !!document.querySelector('#reader-root .kit-drawer'), null, 8000);
   // (Copy a message for your agent harness is pressed in R11, where the drawer has an old block to update.)
   await esc(); await closedReader();
+  await setPro(false);
 
   // ── R7d. the relay in the browser: dots inside the figure, the newest last, no curve ──
   await tab('now');
@@ -748,10 +761,13 @@ try {
   await tab('now');
 
   await tab('agents');
-  step('Simple: the other computer is a ROW under "Other computers" saying “Can’t be seen from here” (never this Mac’s checks)', await page.evaluate(() => {
-    const card = [...document.querySelectorAll('[data-prj-panel="agents"] [aria-label="Other computers"], [data-prj-panel="agents"] section, [data-prj-panel="agents"] .kit-card')]
-      .find((c) => /Can’t be seen from here/.test(c.textContent) && /studio/i.test(c.textContent));
-    return !!card && !document.querySelector('[data-prj-panel="agents"] table[data-part="steps-table"] thead').textContent.match(/studio/i); }));
+  // RETIRED BY NAME (v4.12.0, a1): 'Simple: the other computer is a ROW under
+  // "Other computers" saying “Can’t be seen from here”'. It is a COLUMN of the
+  // grid in both modes, saying only what its saves prove.
+  step('Simple: the other computer is a column of the grid, saying only what its saves prove (never this computer’s checks)', await page.evaluate(() => {
+    const g = document.querySelector('[data-prj-panel="agents"] .prj-grid'); if (!g) return false;
+    const cells = [...g.querySelectorAll('.prj-grid-slot[data-col="c0"]')];
+    return cells.length > 0 && cells.every((c) => /^(Saved |No save there)/.test(c.textContent.trim())) && !document.querySelector('[data-prj-panel="agents"] table[data-part="steps-table"]'); }));
   await shot('d-running');
   await tab('now');
   // Merge leftover a (2026-12-03): at 375 px a harness's state word was cut
@@ -790,10 +806,13 @@ try {
   await shot('r3-next-session-375');
   await tab('agents');
   step('375: no sideways scroll on Agent harnesses', await noSideways());
-  { const c = await clippedWords(); step('375: every state word on Agent harnesses is whole', c.seen.length >= 2 && c.out.length === 0, c.out.join('; ') + ' | seen ' + c.seen.join(', ')); }
-  step('375: the table stacks as cards — each cell names its column', await page.evaluate(() => {
-    const td = document.querySelector('table[data-part="steps-table"] td.kit-st-cell'); if (!td) return false;
-    return getComputedStyle(td, '::before').content.replace(/"/g, '') === td.getAttribute('data-label'); }));
+  // v4.12.0 (a1): Simple's tab is the grid; at 375 px it stacks one cell a line.
+  // RETIRED BY NAME: '375: every state word on Agent harnesses is whole' (the
+  // kit markers lived in the steps table) and '375: the table stacks as cards —
+  // each cell names its column' (the table is Pro's now).
+  step('375: the grid stacks, and every cell word lies inside the viewport', await page.evaluate(() => {
+    const cells = [...document.querySelectorAll('[data-prj-panel="agents"] .prj-grid-slot')];
+    return cells.length >= 2 && cells.every((c) => { const w = c.querySelector('.prj-grid-word'); const r = w.getBoundingClientRect(); return r.right <= window.innerWidth + 1 && r.left >= 0; }); }));
   await tab('kit');
   step('375: What they read fits (no sideways scroll)', await noSideways());
   await pressAt('[data-kit-row-open="history"]').catch(() => null);
@@ -1131,7 +1150,7 @@ try {
   {
     if (await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) await setPro(false);
     await page.setViewport(1440, 1000, 1);
-    await page.evaluate(() => location.reload());
+    await page.evaluate(() => { localStorage.setItem('curator-next-view', 'memory'); location.reload(); });
     await until('the project page', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
     await delay(1200);
     // a1 — Simple's Agent harnesses tab is ONE grid + its link.

@@ -4242,7 +4242,8 @@ function prjSessions(read) {
 }
 
 function prjSessionOpts() {
-  return { names: prjComputerNames(), machineName: prjMachineName, isHere: prjIsHere };
+  // This computer by its friendly name ("Mac mini (this computer)") once known.
+  return { names: prjComputerNames(), machineName: (raw) => (prjIsHere(raw) && prjHereName() ? prjHereName() : prjMachineName(raw)), isHere: prjIsHere };
 }
 
 function prjIsHere(raw) {

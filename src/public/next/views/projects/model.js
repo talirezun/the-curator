@@ -2746,7 +2746,7 @@ export function sessionRow(r, o = {}) {
     id: 'note:' + encodeURIComponent(r.scope || '') + ':' + encodeURIComponent(r.machine || ''),
     scope: r.scope, machine: r.machine || null, ageGroup: r.ageGroup,
     title: r.headline || r.scope,
-    meta: [r.harnessLabel || r.harnessId || '', compName ? compName + (here ? ' (this computer)' : '') : '',
+    meta: [r.harnessLabel || r.harnessId || '', compName ? compName + (here && !/^this /i.test(compName) ? ' (this computer)' : '') : '',
       isStr(r.savedAt) ? 'saved ' + (fmtAge(r.savedAt, now) || 'earlier') : ''].filter(Boolean).join(' · '),
     harness: r.harnessLabel || r.harnessId || '', harnessId: r.harnessId || null, computer: compName || '', here,
     savedAt: r.savedAt || null, saves: Number.isInteger(r.saves) ? r.saves : null,

@@ -592,6 +592,12 @@ export function agentsPanel(m) {
   // view's primary when a file needs you), › the instructions drawer.
   // a1: Simple is the grid and its link — the files are Pro's (their fix
   // is Next session's, once).
+  // a1: in Simple, ONE quiet line under the grid — the files, and › to their
+  // drawer (no button: the fix is Next session's, once). Pro keeps the full
+  // line with Copy the instructions.
+  if (!m.pro && gridHtml && Array.isArray(m.files) && m.files.length) {
+    out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files: m.files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions', action: '' }));
+  }
   if ((m.pro || !gridHtml) && Array.isArray(m.files) && m.files.length) {
     out.push(eyebrow('This project’s instructions', { info: infoTip({ id: 'prj-instr-info', key: 'context.setup' }), aside: '<span class="prj-sub">carried by the project’s git</span>' }));
     out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files: m.files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
