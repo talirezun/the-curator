@@ -902,6 +902,36 @@ try {
     await esc(); await closedReader();
     step('Esc: focus is on the page, never on body', !(await active()).body, JSON.stringify(await active()));
   }
+
+  // ── R14. Gate final #1: Home and the Projects sidebar, ONE world, ONE moment ──
+  // Every project's kept reading counted once: Home's Agents' brain row, its
+  // needs list and the Projects sidebar's ◆ say the same number.
+  {
+    await page.setViewport(1440, 1000, 1);
+    await pressAt('#rail [data-view="memory"]');
+    await until('Projects', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+    await delay(2500);
+    const side = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#sidebar .mem-row[data-mem-project]')].map((r) => {
+      const c = r.querySelector('.kit-count-need'); return [r.getAttribute('data-mem-project'), c ? Number((c.textContent.match(/\d+/) || ['0'])[0]) : 0]; })));
+    await pressAt('#rail [data-view="home"]');
+    await until('Home', () => !!document.querySelector('.hm-page .hm-cards') && !document.querySelector('.hm-card[aria-busy]'), null, 20000);
+    await delay(800);
+    const home = await page.evaluate(() => {
+      const card = document.querySelector('.hm-card[data-brain="agents"]');
+      const rows = card ? [...card.querySelectorAll('.hm-row')].map((r) => [(r.querySelector('.hm-row-title') || {}).textContent, ((r.querySelector('.kit-mk-word') || {}).textContent || '')]) : [];
+      const needs = [...document.querySelectorAll('.hm-need')].map((n) => n.textContent.replace(/\s+/g, ' '));
+      return { rows, needs, clear: (document.querySelector('.hm-clear') || {}).textContent || '' };
+    });
+    const bad = [];
+    for (const [title, word] of home.rows) {
+      const n = Number((/^(\d+) needs? a step/.exec(word) || [0, 0])[1]);
+      if (title in side && side[title] !== n && !/Open to check|Not checked here/.test(word)) bad.push(title + ': sidebar ' + side[title] + ' vs Home ' + word);
+      if (n > 0 && !home.needs.some((t) => t.includes(title + ': ' + n))) bad.push(title + ': Home card says ' + n + ' but its needs list does not');
+    }
+    if (home.needs.length === 0 && Object.values(side).some((v) => v > 0) && /Nothing needs you/.test(home.clear)) bad.push('Home says nothing needs you while the sidebar shows ◆');
+    step('gate final #1: Home (card and needs list) and the Projects sidebar give each project the same ◆ count, in one world', bad.length === 0, JSON.stringify({ side, home, bad }).slice(0, 700));
+    await shot('h1-projects-world');
+  }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
   console.log(serverLog.slice(-2000));
