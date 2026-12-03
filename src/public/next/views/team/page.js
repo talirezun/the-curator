@@ -8,8 +8,8 @@
 // ── WHAT IS DRAWN ───────────────────────────────────────────────────────────
 //   THE LIST (t1)   header (Team's brain / Shared Brains · You're in N ·
 //                   Ask · Start or join) → ONE two-way table whose columns ARE
-//                   the legend (Shared Brain · From your domain · Your pages →
-//                   group · Group → your copy) → the quiet line. No sidebar
+//                   the legend (Shared Brain · From your domain · You send ·
+//                   You get, V-6 a) → the quiet line. No sidebar
 //                   (B-11). One action per row; the ONE primary is the first
 //                   row that needs you (a priced Send).
 //   ONE BRAIN (t2/t3/t6)  header (breadcrumb back to the list, the name, the
@@ -186,8 +186,9 @@ function listTable(rows, m) {
   const head = '<thead><tr>' +
     '<th scope="col" class="tb-th">Shared Brain</th>' +
     '<th scope="col" class="tb-th">From your domain</th>' +
-    '<th scope="col" class="tb-th">Your pages → group<small>what you send</small></th>' +
-    '<th scope="col" class="tb-th">Group → your copy<small>what you get</small></th>' +
+    // V-6 (a): plain heads (the gate read the arrows as maths).
+    '<th scope="col" class="tb-th">You send</th>' +
+    '<th scope="col" class="tb-th">You get</th>' +
     '<th scope="col" class="tb-th tb-th-act"><span class="visually-hidden">Action</span></th>' +
     '<th scope="col" class="tb-th tb-th-chev"><span class="visually-hidden">Open</span></th></tr></thead>';
   const body = rows.map((r) => {
@@ -209,8 +210,8 @@ function listTable(rows, m) {
         '<span class="tb-name-text"><button type="button" class="tb-open" data-tb-act="open" data-tb-id="' + esc(r.id) + '" id="tb-open-' + esc(r.id) + '">' + esc(r.name) + '</button>' +
         '<span class="tb-name-meta"><span class="kit-tag">' + esc(r.roleWord) + '</span>' + (meta ? ' ' + esc(meta) : '') + '</span></span></th>' +
       '<td class="tb-td" data-label="From your domain">' + (r.from.length ? esc(r.from.join(', ')) : '<span class="tb-none">—</span>') + '</td>' +
-      '<td class="tb-td tb-td-send' + (r.send.kind === 'needs-you' ? ' is-need' : '') + '" data-label="Your pages → group">' + sendCell + '</td>' +
-      '<td class="tb-td" data-label="Group → your copy">' + stateMark(r.pull.kind, r.pull.text) + '</td>' +
+      '<td class="tb-td tb-td-send' + (r.send.kind === 'needs-you' ? ' is-need' : '') + '" data-label="You send">' + sendCell + '</td>' +
+      '<td class="tb-td" data-label="You get">' + stateMark(r.pull.kind, r.pull.text) + '</td>' +
       '<td class="tb-td tb-td-act">' + action + '</td>' +
       '<td class="tb-td tb-td-chev"><button type="button" class="tb-chev-btn" data-tb-act="open" data-tb-id="' + esc(r.id) + '" aria-label="Open ' + esc(r.name) + '">' + CHEV + '</button></td></tr>' +
       // A confirm or an outcome sits on its own line UNDER its row (never in

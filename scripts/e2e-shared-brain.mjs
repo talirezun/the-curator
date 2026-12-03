@@ -526,7 +526,7 @@ try {
   await until('the Shared Brains list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 20000);
   await delay(600);
   let tw = await mainWords();
-  step("Team's brain: the list's columns are the legend", /From your domain/i.test(tw) && /Your pages → group/i.test(tw) && /Group → your copy/i.test(tw), tw.slice(0, 300));
+  step("Team's brain: the list's columns are the legend: You send · You get (V-6 a)", /From your domain/i.test(tw) && /You send/.test(tw) && /You get/.test(tw) && !/→/.test(tw), tw.slice(0, 300));
   step("Team's brain: no sidebar (data-no-sidebar)", await page.evaluate(() => document.documentElement.hasAttribute('data-no-sidebar')));
   step("Team's brain: at most ONE primary on the list", (await primaries()) <= 1, String(await primaries()));
   step('never "In sync" on the list', !IN_SYNC.test(tw));

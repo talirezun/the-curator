@@ -239,7 +239,17 @@ section('§4 the REAL page: every state, both modes; one primary by state');
   eq(primaryCount(L.simple), 1, 'the list with pages waiting: exactly ONE primary');
   ok(/Send 23/.test(L.sw) && /Send 23 ≈ \$0\.020?–\$0\.11/.test(L.sw), 'the primary is "Send 23" with its price ON it (Simple)', L.sw.slice(0, 600));
   ok(/AI summaries only/.test(L.sw), 'the reason in its short form on the narrow cell (Simple)');
-  ok(/Your pages → group/.test(L.sw) && /Group → your copy/.test(L.sw) && /From your domain/.test(L.sw), 'the columns are the legend');
+  ok(/You send/.test(L.sw) && /You get/.test(L.sw) && /From your domain/.test(L.sw) && !/→/.test(L.sw), 'the columns are the legend: "You send · You get" (V-6 a), no arrow heads');
+  // V-6 (a) / B-12: ONE action per row, in both modes — a row that waits to
+  // send offers only Send; "Not pulled yet" is a state, never a second button.
+  for (const [mode, h] of [['Simple', L.simple], ['Pro', L.pro]]) {
+    const rowsHtml = h.split('<tr class="tb-tr').slice(1);
+    const counts = rowsHtml.map((r) => (r.split('</tr>')[0].match(/<button\b[^>]*data-sb-action=/g) || []).length);
+    ok(rowsHtml.length >= 3 && counts.every((c) => c <= 1), mode + ': every list row has at most ONE action button', JSON.stringify(counts));
+  }
+  const notPulled = both('the list, a row that waits to send and was never pulled', { connections: [{ ...LAB, last_pull_at: null }] });
+  ok(/Not pulled yet/.test(notPulled.sw) && (notPulled.simple.match(/data-sb-action=/g) || []).length === 1 && /data-sb-action="push-open"/.test(notPulled.simple),
+    'a row that waits to send offers only Send; its "○ Not pulled yet" is a state');
   ok(/Pulled 6 days ago/.test(L.sw) && /Get updates/.test(L.sw), 'Star Club: ○ Pulled 6 days ago with Get updates');
   ok(/Start or join/.test(L.sw), 'Start or join is a header button');
   ok(/3 people/.test(L.sw), 'the people who sent, counted from the cached members');
