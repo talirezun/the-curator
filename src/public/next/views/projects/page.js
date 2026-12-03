@@ -208,7 +208,10 @@ export function fixKey(a) {
   const act = at['data-setup-act'] || at['data-prj-act'] || '';
   if (!act) return '';
   // A copy of composed text is the same press only for the same text.
-  return act + '|' + (at['data-message'] || at['data-prompt'] || at['data-cmd'] || at['data-tool'] && act === 'harness-open' && at['data-tool'] || '');
+  // Reaudit minor 6: a press that COMPOSES its text per harness (Copy the fix
+  // message) or opens one harness is a different press for each harness.
+  const perTool = act === 'harness-open' || act === 'copy-fix-message';
+  return act + '|' + (at['data-message'] || at['data-prompt'] || at['data-cmd'] || (perTool && at['data-tool']) || '');
 }
 
 /**

@@ -488,6 +488,12 @@ section('§12 fix round B — gate #2: a needs-you row is said in user words, it
   const msg = SC.markerFixMessage('marker-missing', { line: 'd/p', gitRepo: true });
   ok(/create a file named \.curator-project/.test(msg) && /commit/.test(msg) && /push/.test(msg) && /Change nothing else/.test(msg), 'the message asks the harness to create the file, commit and push — and nothing else', msg);
   ok(!/commit|push/.test(SC.markerFixMessage('marker-missing', { line: 'd/p', gitRepo: false }).replace(/Change nothing else\./, '')), 'outside a git repository the message only creates the file');
+  // Reaudit minor 6: two wrong-name harnesses each keep their own Copy the fix message.
+  { const fa = { label: 'Copy the fix message', attrs: { 'data-setup-act': 'copy-fix-message', 'data-tool': 'codex' } };
+    const fb = { label: 'Copy the fix message', attrs: { 'data-setup-act': 'copy-fix-message', 'data-tool': 'antigravity' } };
+    const cb = (t) => ({ label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block', 'data-tool': t } });
+    ok(P.fixKey(fa) !== P.fixKey(fb) && P.fixKey(fa) === P.fixKey({ attrs: { ...fa.attrs } }), 'minor 6: Copy the fix message is keyed per harness (two harnesses, two presses)');
+    ok(P.fixKey(cb('codex')) === P.fixKey(cb('antigravity')), 'minor 6: Copy the instructions (one text for all) stays ONE press across harnesses'); }
   // Reaudit m13: the uncommitted-marker message commits that file ONLY.
   const unc = SC.markerFixMessage('marker-uncommitted', { line: 'd/p', gitRepo: true });
   ok(/Commit only that file\./.test(unc) && /commit the file \.curator-project/i.test(unc) && !/git add -A|commit -a|all files/i.test(unc), 'm13: the uncommitted-marker message says "Commit only that file." and never commits more', unc);
