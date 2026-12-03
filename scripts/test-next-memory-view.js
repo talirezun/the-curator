@@ -5416,9 +5416,12 @@ try { blockStart();
   // glyph itself, between the mark and the age, so a host cannot forget it.
   const aged = g([{ domain: 'alpha', project: 'one', scopeCount: 2, hasBrief: true,
     writtenAgeSeconds: 7200, headline: 'A thing' }], null, null, ['alpha']);
-  ok('the row carries a clock glyph beside its age',
-    /<svg[^>]*>[\s\S]{0,200}<\/svg><span class="cur-sb-age mem-row-age">2 hr ago<\/span>/.test(aged)
-    || /<\/svg><span class="cur-sb-age">2 hr ago<\/span>/.test(aged), aged);
+  // RETIRED BY NAME (gate final #17, 2026-12-03): 'the row carries a clock
+  // glyph beside its age' — the ◷ clock and the freshness ring were glyph
+  // noise a reader could not read (fixed on Your brain's sidebar in fix
+  // round A); the Projects row now matches it: the age in words, no glyph.
+  ok('the row says its age in words, with no clock glyph before it (gate final #17)',
+    /<span class="cur-sb-age[^"]*">2 hr ago<\/span>/.test(aged) && !/<\/svg><span class="cur-sb-age[^"]*">2 hr ago/.test(aged), aged);
   ok('...and the figure and the age are two SLOTS with the mark between them, '
     + 'which is what a formatted sentence could not express',
     /class="cur-sb-figure">alpha · 2 scopes<\/span><span class="cur-sb-sep"[^>]*>·<\/span><span class="fresh-dot/
@@ -7584,10 +7587,12 @@ try { blockStart();
   // age' and '...and a project with none gets no empty line' — rows are TWO
   // lines; the headline is in the note card and its drawer.
   ok('the rail row is TWO lines: no headline line (P7-11)', !/cur-sb-event/.test(rail) && !/Rewriting the memory view/.test(rail), rail.slice(0, 600));
-  ok('the rail row wears the freshness dot, on the shared scale',
-    /class="cur-sb-meta mem-row-meta">[\s\S]{0,120}class="fresh-dot fresh-recent"/.test(rail), rail.slice(0, 900));
-  ok('...and a row with no age at all takes the `unknown` tier, not `dormant`',
-    /class="fresh-dot fresh-unknown"/.test(rail));
+  // RETIRED BY NAME (gate final #17): 'the rail row wears the freshness dot,
+  // on the shared scale' and '...and a row with no age at all takes the
+  // `unknown` tier, not `dormant`' — the row's one state is its mark at the
+  // right end, as on Your brain's sidebar.
+  ok('the rail row wears no freshness dot (gate final #17: one state per row, at its right end)',
+    !/class="fresh-dot/.test(rail), rail.slice(0, 900));
 
   // ── "ANOTHER COMPUTER SAVED AFTER THIS ONE" ───────────────────────────
   // The tray's `newerElsewhereNotice` rule, reproduced rather than imported —

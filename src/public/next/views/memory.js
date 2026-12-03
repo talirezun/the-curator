@@ -3854,7 +3854,11 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
         // class already says it, in the name's own ink.
         dotClass: has ? identitySlotClass(slot) : '',
         figure,
-        markHtml: freshDotHtml(eff),
+        // Gate final #17: the same line as Your brain's sidebar — no freshness
+        // ring and no ◷ clock before the age (a reader could not tell what
+        // they meant); the age in words, the row's ONE state at its right end.
+        markHtml: '',
+        clock: false,
         age: formatAge(eff.seconds),
         // A PROJECT WITH NO SAVE HAS NO AGE, and says so rather than
         // borrowing "nothing written yet" from a domain that has no pages.
