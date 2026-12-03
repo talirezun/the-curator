@@ -212,6 +212,8 @@ try {
       ['0.30000000000000004', true], ['0.1', true], ['1.5', true], ['-3', true], ['1e3', true], ['100000000000000000000', true],
       ['0.8571428571428571', true], ['1.7976931348623157e+308', true], ['5e-324', true], ['0.10000000000000001', false],
       ['0.30000000000000001', false], ['9007199254740993', false], ['12345678901234567890', false], ['1e400', false], ['-1e400', false],
+      // L1 (v4.11.2 fix round): the same VALUE in a spelling a rewrite would change — refused.
+      ['0.300000000000000041', false], ['0.85714285714285710', false], ['1.7976931348623157E+308', false], ['1.7976931348623157e308', false],
     ];
     for (const [tok, want] of table) eq(`numberRoundTrips(${tok}) → ${want}`, M.numberRoundTrips(tok), want);
     // Property: random doubles — the token JSON.stringify writes is accepted, and a
@@ -234,6 +236,42 @@ try {
       }
     }
     ok('400 random doubles: JSON.stringify(d) is accepted and a plan keeps it verbatim', bad.length === 0, bad.slice(0, 3).join(' · '));
+    // L1 (v4.11.2 fix round): the property over MUTATED spellings, not only
+    // JSON.stringify(d): an accepted token with more than 15 significant
+    // digits must come back VERBATIM in the planned text (a rewrite reproduces
+    // the user's bytes), and any accepted token keeps its value.
+    const sigOf = (t) => t.replace(/^-/, '').replace(/[eE].*$/, '').replace('.', '').replace(/^0+/, '').replace(/0+$/, '').length;
+    const mutate = (t) => {
+      const out = [];
+      if (/e/.test(t)) out.push(t.replace('e', 'E'));
+      if (/e\+/.test(t)) out.push(t.replace('e+', 'e'));
+      if (/\./.test(t) && !/e/i.test(t)) out.push(t + '0');
+      const m = /(\d)((?:e[+-]?\d+)?)$/i.exec(t);
+      if (m && /\./.test(t)) {
+        const base = t.slice(0, m.index); const last = Number(m[1]);
+        out.push(base + ((last + 1) % 10) + m[2], base + ((last + 9) % 10) + m[2]);
+      }
+      return out;
+    };
+    bad = []; let tried = 0; let acceptedLong = 0;
+    for (let i = 0; i < 240; i++) {
+      const buf = new DataView(new ArrayBuffer(8));
+      buf.setUint32(0, Math.floor(rnd() * 4294967296)); buf.setUint32(4, Math.floor(rnd() * 4294967296));
+      let d = buf.getFloat64(0);
+      if (!Number.isFinite(d)) d = rnd() * 1e6;
+      if (i % 3 === 0) d = rnd();
+      for (const tok of mutate(JSON.stringify(d))) {
+        tried++;
+        if (!M.numberRoundTrips(tok)) continue;
+        const text = '{"preferences": {"flex": ' + tok + '}, "mcpServers": {}}';
+        const [it] = M.planTool('cursor', 'install', ctx(memfs({ [CU]: text })));
+        const next = it && String(it._nextText || '');
+        let val = null; try { val = JSON.parse(next).preferences.flex; } catch { val = null; }
+        if (val !== Number(tok)) bad.push('value changed ' + tok);
+        else if (sigOf(tok) > 15) { acceptedLong++; if (!next.includes(tok)) bad.push('accepted but rewritten ' + tok); }
+      }
+    }
+    ok('L1: ' + tried + ' MUTATED spellings — an accepted token keeps its value, and one over 15 significant digits comes back verbatim (' + acceptedLong + ' such)', bad.length === 0 && tried > 300, bad.slice(0, 3).join(' · '));
   }
 
   section('§6 — the planner (install)');

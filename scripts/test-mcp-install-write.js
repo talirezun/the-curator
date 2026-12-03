@@ -283,12 +283,15 @@ try {
     ok('the other server is kept and ours now names this install', JSON.stringify(JSON.parse(after).mcpServers.other) === JSON.stringify(OTHER) && JSON.parse(after).mcpServers['my-curator'].command !== '/old/launcher/my-curator-mcp');
     const bk = backupsOf(CD);
     ok('a backup of the original was written beside it, byte-identical', bk.length === 1 && readFileSync(path.join(path.dirname(CD), bk[0]), 'utf8') === original, bk.join(','));
-    // Control: a number a double cannot hold is still refused, the file untouched.
-    const lossy = original.replace('0.30000000000000004', '0.30000000000000001');
-    put(CD, lossy);
-    const [it2] = plan('claude-desktop', 'install');
-    const r2 = it2 && it2.action !== 'none' ? run(it2) : { outcome: 'refused' };
-    ok('control: 0.30000000000000001 (a value a double cannot hold) is still refused, the file byte-identical', r2.outcome !== 'written' && bytes(CD).toString() === lossy, JSON.stringify({ action: it2 && it2.action, reason: it2 && it2.reason, r2 }));
+    // Control: a number a double cannot hold, or a spelling a rewrite would
+    // change (L1, v4.11.2 fix round), is still refused, the file untouched.
+    for (const tok of ['0.30000000000000001', '0.300000000000000041', '1.7976931348623157E+308', '1.7976931348623157e308', '0.85714285714285710', '9007199254740993']) {
+      const lossy = original.replace('0.30000000000000004', tok);
+      put(CD, lossy);
+      const [it2] = plan('claude-desktop', 'install');
+      const r2 = it2 && it2.action !== 'none' ? run(it2) : { outcome: 'refused' };
+      ok('control: ' + tok + ' is refused, the file byte-identical', r2.outcome !== 'written' && bytes(CD).toString() === lossy, JSON.stringify({ action: it2 && it2.action, reason: it2 && it2.reason, r2 }));
+    }
   }
 } finally {
   M.__setHomeOverride(null);
