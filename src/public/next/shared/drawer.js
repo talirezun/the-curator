@@ -95,7 +95,9 @@ export function drawerContent(o) {
   const kicker = brainName && own && own.toLowerCase().indexOf(brainName.toLowerCase()) !== 0 ? brainName + ' · ' + own : own;
   const info = typeof opts.infoHtml === 'string' ? opts.infoHtml : '';
   const mk = opts.marker && typeof opts.marker === 'object'
-    ? markerHtml(opts.marker.kind, opts.marker.word !== undefined ? { word: opts.marker.word } : undefined) : '';
+    // v4.11.2 (gate F5): `solo` keeps the word for a screen reader only, when
+    // the line beside it already says it ("✓ 2 resume", never "Resumes 2 resume").
+    ? markerHtml(opts.marker.kind, opts.marker.word !== undefined ? { word: opts.marker.word, solo: opts.marker.solo === true } : (opts.marker.solo === true ? { solo: true } : undefined)) : '';
   const line = str(opts.line);
   const head = '<header class="kit-drawer-head">' +
       (kicker || tile ? '<p class="kit-drawer-kicker">' + tile + (kicker ? '<span>' + escapeHtml(kicker) + '</span>' : '') + '</p>' : '') +

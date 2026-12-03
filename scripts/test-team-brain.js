@@ -801,8 +801,10 @@ section('§5f t5 Join (V-2 a) — the invite pasted in the drawer, read with no 
     'V-2: the drawer holds ONE field, the invite code; never the GitHub token (no password field)', fields.join(' | '));
   ok(/data-tb-act="continue"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*data-tb-act="continue"/.test(empty.drawer.footHtml), 'Continue to join waits (aria-disabled) until the code reads');
   const read = TP.startJoinDrawer({ chosen: 'join', invite: { text: good, ...TM.decodeInvite(good) } });
-  ok(/Read: Lab Notes · lab\/lab-notes/.test(words(read.bodyHtml)) && /data-state="ready"/.test(read.bodyHtml) && !/aria-disabled/.test(read.drawer.footHtml.split('data-tb-act="continue"')[0].split('<button').pop() + read.drawer.footHtml.split('data-tb-act="continue"')[1].split('>')[0]),
-    'a read code: "✓ Read: Lab Notes · lab/lab-notes", and Continue lights up');
+  ok(/Invite for: Lab Notes · lab\/lab-notes/.test(words(read.bodyHtml)) && /data-state="ready"/.test(read.bodyHtml) && !/aria-disabled/.test(read.drawer.footHtml.split('data-tb-act="continue"')[0].split('<button').pop() + read.drawer.footHtml.split('data-tb-act="continue"')[1].split('>')[0]),
+    'a read code: "✓ Invite for: Lab Notes · lab/lab-notes", and Continue lights up');
+  // v4.11.2 (gate F5): no hollow ring before "Paste it here" (it read as a radio button).
+  ok(!/tb-now-ring/.test(TP.startJoinDrawer({ chosen: 'join' }).bodyHtml.split('tb-invite-row')[1] || 'tb-now-ring'), 'F5: the paste row has no ring that reads as a radio button');
   const start = TP.startJoinDrawer({ chosen: 'start' });
   ok(!/tb-invite-code/.test(start.bodyHtml) && /Continue to start/.test(words(start.drawer.footHtml)), 'Start: no paste field; Continue to start');
 
@@ -816,7 +818,7 @@ section('§5f t5 Join (V-2 a) — the invite pasted in the drawer, read with no 
   box.teamInviteInput('sbi_nonsense!', fakeRoot);
   ok(go.attrs['aria-disabled'] === 'true' && /never has/.test(words(status.innerHTML)), 'a bad paste: the reason under the field; Continue stays off', status.innerHTML);
   box.teamInviteInput(good, fakeRoot);
-  ok(!go.attrs['aria-disabled'] && /Read: Lab Notes/.test(words(status.innerHTML)), 'a real paste: ✓ read, Continue on — in place, no repaint');
+  ok(!go.attrs['aria-disabled'] && /Invite for: Lab Notes/.test(words(status.innerHTML)), 'a real paste: ✓ read, Continue on — in place, no repaint');
   const cont = { getAttribute: (k) => (k === 'data-door' ? 'join' : null) };
   box.teamDrawerAct(7, 'continue', cont);
   ok(env.wizard && env.wizard.mode === 'join' && env.wizard.opts.invite && env.wizard.opts.invite.token === good && env.wizard.opts.invite.metadata.repo === 'lab/lab-notes',

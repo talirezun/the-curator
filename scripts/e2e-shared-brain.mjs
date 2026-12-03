@@ -559,8 +559,8 @@ try {
     const code = 'sbi_' + Buffer.from(JSON.stringify({ v: 1, repo: 'e2e-owner/e2e-brain', name: 'E2E Group', shared_domain: 'e2e-group', branch: 'main', storage_type: 'github' })).toString('base64url');
     await press('#tb-invite-code');
     await page.send('Input.insertText', { text: code });
-    await until('the invite read', () => /Read: E2E Group/.test((document.getElementById('tb-invite-status') || {}).textContent || ''), null, 5000).catch(() => null);
-    step('375 px, ' + mode + ': a pasted invite reads ✓ and lights Continue to join', await page.evaluate(() => /Read: E2E Group/.test(document.getElementById('tb-invite-status').textContent) && document.getElementById('tb-continue').getAttribute('aria-disabled') !== 'true'));
+    await until('the invite read', () => /Invite for: E2E Group/.test((document.getElementById('tb-invite-status') || {}).textContent || ''), null, 5000).catch(() => null);
+    step('375 px, ' + mode + ': a pasted invite reads ✓ and lights Continue to join', await page.evaluate(() => /Invite for: E2E Group/.test(document.getElementById('tb-invite-status').textContent) && document.getElementById('tb-continue').getAttribute('aria-disabled') !== 'true'));
     await shot((mode === 'Pro' ? 'pro' : 'simple') + '-join-paste-375');
     await key('Escape', 'Escape', 27);
     await delay(400);
@@ -779,9 +779,9 @@ try {
   await page.evaluate(() => { window.__sbReqs = []; const of = window.fetch; window.__ofr = of; window.fetch = (u, o) => { window.__sbReqs.push(String(u)); return of(u, o); }; });
   await press('#tb-invite-code');
   await page.send('Input.insertText', { text: joinInvite });
-  await until('the invite read', () => /Read: E2E Group/.test((document.getElementById('tb-invite-status') || {}).textContent || ''), null, 5000);
+  await until('the invite read', () => /Invite for: E2E Group/.test((document.getElementById('tb-invite-status') || {}).textContent || ''), null, 5000);
   const reqs = await page.evaluate(() => { const r = window.__sbReqs || []; if (window.__ofr) window.fetch = window.__ofr; return r; });
-  step('the pasted invite reads in place: "✓ Read: E2E Group · e2e-owner/e2e-brain", with NO request', await page.evaluate(() => /Read: E2E Group · e2e-owner\/e2e-brain/.test(document.getElementById('tb-invite-status').textContent) && !!document.querySelector('#tb-invite-status [data-state="ready"]')) && reqs.length === 0, JSON.stringify(reqs));
+  step('the pasted invite reads in place: "✓ Invite for: E2E Group · e2e-owner/e2e-brain", with NO request', await page.evaluate(() => /Invite for: E2E Group · e2e-owner\/e2e-brain/.test(document.getElementById('tb-invite-status').textContent) && !!document.querySelector('#tb-invite-status [data-state="ready"]')) && reqs.length === 0, JSON.stringify(reqs));
   step('…Continue to join lights up; focus stays in the field', await page.evaluate(() => document.getElementById('tb-continue').getAttribute('aria-disabled') !== 'true' && document.activeElement && document.activeElement.id === 'tb-invite-code'));
   await shot('t5-join-paste-1440');
   await press('#reader-root [data-tb-act="continue"]');

@@ -323,7 +323,9 @@ export function toFixNotices(data, pro, o = {}) {
     return {
       tone: 'attention',
       title: title || 'Something needs a fix',
-      line: [rest, detail, on ? 'Its fix is on ' + labelOf(t) + '’s checklist, on the “' + on.title + '” line.' : ''].filter(Boolean).join(' '),
+      // v4.11.2 (gate F5): the fix message's row says where it goes, as its one line.
+      line: wp && !on ? 'Paste it into ' + labelOf(t) + ' — it asks it to save under its own name.'
+        : [rest, detail, on ? 'Its fix is on ' + labelOf(t) + '’s checklist, on the “' + on.title + '” line.' : ''].filter(Boolean).join(' '),
       actions: on ? [] : actions.slice(0, 2),
       tool: t ? t.id : null,
       kind: isStr(f.kind) ? f.kind : null,
@@ -1844,7 +1846,8 @@ export function connectStateLine(data, o = {}) {
   if (!st.length) return { marker: { kind: 'off', word: 'Not yet' }, line: 'No agent harness on this project yet' };
   const res = ready ? ready + (ready === 1 ? ' resumes' : ' resume') : '';
   if (need) return { marker: { kind: 'needs-you', word: 'Needs you' }, line: [need + (need === 1 ? ' needs a step' : ' need a step'), res].filter(Boolean).join(' · ') };
-  if (ready) return { marker: { kind: 'ready', word: 'Resumes' }, line: res };
+  // v4.11.2 (gate F5): the line says it ("2 resume"); the word is for a screen reader.
+  if (ready) return { marker: { kind: 'ready', word: 'Resumes', solo: true }, line: res };
   return { marker: { kind: 'off', word: 'Not yet' }, line: 'None set up on this ' + (o.machineWord || 'computer') + ' yet' };
 }
 

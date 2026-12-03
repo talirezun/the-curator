@@ -392,7 +392,8 @@ export function inviteDrawer(m) {
  *  while the field is empty. views/shared.js rewrites it in place on input. */
 export function inviteStatusHtml(inv) {
   if (inv && inv.ok && inv.metadata) {
-    return stateMark('ready', 'Read: ' + inv.metadata.name + ' · ' + inv.metadata.repo);
+    // v4.11.2 (gate F5): "Invite for:" (was "Read:").
+    return stateMark('ready', 'Invite for: ' + inv.metadata.name + ' · ' + inv.metadata.repo);
   }
   if (inv && str(inv.error)) return '<span class="tb-invite-err">' + esc(inv.error) + '</span>';
   return '';
@@ -417,7 +418,8 @@ export function startJoinDrawer(m) {
   let section;
   if (chosen === 'join') {
     section = drawerSection({ label: 'The invite code', body:
-      '<div class="tb-row tb-invite-row"><span class="tb-row-ic tb-now-ring" aria-hidden="true"></span><span class="tb-row-text">' +
+      // v4.11.2 (gate F5): no ring before "Paste it here" — it read as a radio button.
+      '<div class="tb-row tb-invite-row"><span class="tb-row-text">' +
         '<label class="tb-row-title" for="tb-invite-code">Paste it here</label>' +
         '<span class="tb-row-line" id="tb-invite-hint">someone in the group sent it · not a password</span>' +
         '<textarea id="tb-invite-code" class="tb-invite-field" rows="3" spellcheck="false" autocomplete="off" placeholder="the code they sent…" aria-describedby="tb-invite-hint tb-invite-status">' + esc(inv && inv.text ? inv.text : '') + '</textarea>' +

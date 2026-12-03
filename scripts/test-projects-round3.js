@@ -664,6 +664,21 @@ section('§15 fix round B — gate #3: What changed is a LINE summary in Simple;
   ok(P.needsLine(0, 'agents') === '', '…and nothing at all when nothing needs you');
 }
 
+// v4.11.2 (gate F5): "Resumes 2 resume" → "2 resume" (the word for a screen reader only);
+// the fix message's row says where it goes.
+{
+  const { drawerContent } = await import('../src/public/next/shared/drawer.js');
+  const sl = M.connectStateLine({ tools: [] }, {});
+  const ready = { kind: 'ready', word: 'Resumes', solo: true };
+  const head = drawerContent({ kicker: 'agent harness', title: 'Connect', marker: ready, line: '2 resume', body: '<p>x</p>' }).drawer.headHtml;
+  const shown = parse(head).querySelector('.kit-mk-word');
+  ok(!shown && /visually-hidden">Resumes</.test(head) && /2 resume/.test(head) && sl && sl.marker,
+    'F5: a drawer state line with only ready harnesses reads "✓ 2 resume" — "Resumes" is for a screen reader only', head.slice(0, 400));
+  const t = { id: 'antigravity', label: 'Antigravity' };
+  const act = M.wrongPlaceAction({ kind: 'wrong-scope', file: 'AGENTS.md', scope: 'main' }, t);
+  ok(act && act.label === M.COPY_FIX_MESSAGE, 'F5: the wrong-place fix is still “Copy the fix message”');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

@@ -3132,7 +3132,7 @@ beside it. **Start or join** (top right) opens a drawer with two doors — **Joi
 new one** (you'll be its admin; make the empty repository on GitHub first). The chosen door is
 tinted and carries ✓, under it a rail *Step 1 of 4*. **Join's first step is in the drawer**: paste
 the invite code someone sent you in **The invite code** — it is not a password — and it is read at
-once, on this computer, with no request (*✓ Read: Lab Notes · lab/lab-notes*, or why it cannot be
+once, on this computer, with no request (*✓ Invite for: Lab Notes · lab/lab-notes*, or why it cannot be
 read). **Continue to join** lights up then, and opens the setup wizard **at its token step** with
 the invite already in it; steps 2–4 continue on the page — *Step 2 of 4 · Your GitHub token*, then
 *What you share*, then *Join*, one count with the drawer's — so your GitHub token is never typed into
