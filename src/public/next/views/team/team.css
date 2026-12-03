@@ -44,7 +44,7 @@
 }
 /* v4.11.2 (gate F5): an ⓘ in a column head does not grow the line, so its
    words sit on the same baseline as every other head's. */
-.tb-th .kit-tip { margin-block: -6px; vertical-align: -3px; }
+.tb-th > span { margin-block: -6px; vertical-align: -3px; }
 .tb-th small { display: block; text-transform: none; letter-spacing: 0; font-family: inherit; color: var(--text-3); margin-top: 2px; }
 .tb-th-chev, .tb-td-chev { width: 32px; padding-inline: var(--space-2) var(--space-6); }
 .tb-td { padding: var(--space-6) var(--space-8); vertical-align: middle; color: var(--text-2); border-top: 1px solid var(--border-subtle); }
