@@ -239,6 +239,13 @@ try {
     }
   }
   await page.setViewport(1440, 1000, 1);
+  // At 375 the rail is the top bar's menu, so the press back to Settings above
+  // may not land; at 1440 the rail is there, so go back to Settings now.
+  if (!(await page.evaluate(() => !!document.getElementById('stt-tab-general')))) {
+    await press('[data-view="settings"]');
+    await until('Settings again', () => !!document.getElementById('stt-tab-general'), null, 30000);
+    await delay(400);
+  }
 
   // ── 3. Pro toggled on every tab ─────────────────────────────────────────
   for (const t of TABS) {
