@@ -348,7 +348,9 @@ function connectionHtml(c, pro) {
   const repo = (f.repoUrl ? '<a class="tb-mono" href="' + esc(f.repoUrl) + '" target="_blank" rel="noopener">' + esc(f.repoName || f.repo) + '</a>' : '<span class="tb-mono">' + esc(f.repoName || f.repo) + '</span>') +
     (f.branch ? ' <span class="tb-quiet-inline">· ' + esc(f.branch) + '</span>' : '');
   return row + '<dl class="tb-facts tb-facts-inrow">' +
-    cell('Repository', repo) +
+    // v4.11.2 (screen #9): a local-folder brain has no repository — the row
+    // says where it is and what it holds, never "Repository".
+    (f.branch || f.repoUrl ? cell('Repository', repo) : cell('Where it lives', '<span>a folder on this computer · plain markdown the group shares</span>')) +
     cell('Your copy', esc(f.copy)) +
     cell('Last combine', esc(f.lastCombine)) +
     cell('Pages that failed to send', esc(String(f.failed))) +
