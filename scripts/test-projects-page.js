@@ -116,8 +116,8 @@ const demo = () => ({
       detail: 'Download the current .zip, replace the folder with it, then start a new Antigravity session.',
       fixes: [{ kind: 'download-skill', skill: 'my-curator', href: '/api/setup/skills/my-curator.zip', label: 'Download my-curator.zip' }] },
     { kind: 'sync-incoming', machine: 'studio-mac', waiting: 1,
-      text: 'studio-mac saved a newer handoff; it’s waiting in your Personal Sync on GitHub.', detail: 'Sync now before you start the agent.',
-      fixes: [{ kind: 'sync', label: 'Sync now' }] },
+      text: 'studio-mac saved a newer handoff; it’s waiting in your Personal Sync on GitHub.', detail: 'Back up now before you start the agent.',
+      fixes: [{ kind: 'sync', label: 'Back up now' }] },
   ],
   addable: [{ id: 'cursor', label: 'Cursor', group: 'known', reads: ['AGENTS.md'], configPaths: ['~/.cursor/mcp.json'] }],
 });
@@ -280,7 +280,7 @@ section('§3 the Now tab\'s warnings — every one a kit notice');
   ok(all.find((x) => x.title.startsWith('Part of')).line.includes('body: 52,000 bytes over'), 'the store\'s own note is kept in the line');
   ok(all.every((n) => n.title.split(/\s+/).length <= 12), 'every title is at most 12 words', titles.join(' | '));
   ok(all.find((x) => x.title === 'An agent saved here since you opened this page.').actions[0].attrs['data-prj-act'] === 'reload', 'the stale notice offers Reload');
-  ok(all.find((x) => x.title.endsWith('saved after this computer.')).actions[0].attrs['data-setup-act'] === 'sync', 'the newer-elsewhere notice offers Sync now');
+  ok(all.find((x) => x.title.endsWith('saved after this computer.')).actions[0].attrs['data-setup-act'] === 'sync', 'the newer-elsewhere notice offers Back up now');
   ok(M.nowNotices({}).length === 0, 'nothing to say → no notice');
   // Rendered, every one is a kit notice (role status/alert)…
   const html = P.nowPanel({ notices: all, hasSave: true, note: { title: 'T', by: 'Claude Code · this Mac · 27 min ago', mainHtml: '<p>b</p>' }, others: [] });
@@ -663,7 +663,7 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
     'Pro: one row per agent harness, studio-mac a column (never this Mac\'s checks beside another computer\'s save)');
   ok(M.computerRows(demo()).length === 2 && /this computer/.test(M.computerRows(demo())[0].name), 'Computers: one row per physical computer, this one marked');
   ok(/get_project_context/.test(M.continuePrompt('work', 'my-app')) && /"my-app"/.test(M.continuePrompt('work', 'my-app')), 'the "continue" prompt names the project and the tool to load it');
-  ok(M.buttonSpecs('<button type="button" class="btn" data-setup-act="sync" data-x="a&amp;b">Sync now</button><a href="/z">no</a>')[0].attrs['data-x'] === 'a&b', 'button specs keep a fix\'s own data attributes, decoded once');
+  ok(M.buttonSpecs('<button type="button" class="btn" data-setup-act="sync" data-x="a&amp;b">Back up now</button><a href="/z">no</a>')[0].attrs['data-x'] === 'a&b', 'button specs keep a fix\'s own data attributes, decoded once');
 }
 
 section('§9 every to-fix line is a needs-you item in BOTH modes, with ONE fix');
@@ -674,7 +674,7 @@ section('§9 every to-fix line is a needs-you item in BOTH modes, with ONE fix')
   ok(n[0].title.startsWith('Antigravity’s my-curator skill is older') && n[0].tool === 'antigravity', 'a harness\'s line is titled in its own words');
   ok(M.toFixNotices(data, true)[0].actions.some((a) => a.attrs['data-setup-act'] === 'tool-open' && a.attrs['data-tool'] === 'antigravity'), 'Pro: a harness\'s line opens that harness\'s steps');
   ok(n[0].actions.length === 0 && /checklist, on the “[^”]+” line\.$/.test(n[0].line), 'Simple: it points to the agent\'s checklist line instead (its card has Details ›) — no second press', JSON.stringify(n[0]));
-  ok(n[1].actions[0].label === 'Sync now' && n[1].actions[0].attrs['data-setup-act'] === 'sync', 'the newer-on-GitHub line offers Sync now');
+  ok(n[1].actions[0].label === 'Back up now' && n[1].actions[0].attrs['data-setup-act'] === 'sync', 'the newer-on-GitHub line offers Back up now');
   ok(n.every((x) => x.actions.length <= 2), 'at most two actions each (the notice cap)');
   // RETIRED BY NAME (round 3, P7-3): '<mode> <tab>: every to-fix line is in
   // the needs-you band, in full', '…each needs-you item carries exactly ONE
@@ -697,13 +697,13 @@ section('§9 every to-fix line is a needs-you item in BOTH modes, with ONE fix')
     ok(twice.length === 0, mode + ' Next session: every needs-you fix appears exactly ONCE in this view', twice.map((n) => n.fix.label).join(' | '));
     for (const tab of ['agents', 'kit']) {
       const h = whole(pro, tab);
-      // Sync now is shared by two DIFFERENT problems (newer saves on GitHub; files only here): not a repeat.
+      // Back up now is shared by two DIFFERENT problems (newer saves on GitHub; files only here): not a repeat.
       const again = needsOf(pro).filter((n) => n.fix.attrs['data-setup-act'] !== 'copy-block' && n.fix.attrs['data-setup-act'] !== 'sync' && countIn(h, n) > 0);
       ok(!/kit-home-needs/.test(h) && again.length === 0, mode + ' ' + tab + ': no needs-you row and no needs-you fix repeated (state only)', again.map((n) => n.fix.label).join(' | '));
     }
     const html = P.agentsPanel(agentsModel(pro));
     // Orchestrator addendum 2: ONE quiet line, no notice card.
-    ok(/2 files are only on this computer \(all domains\)/.test(words(html)) && /data-setup-act="sync"/.test(html) && !/What does not travel/.test(words(html)), mode + ': "2 files are only on this computer" is one quiet line with Sync now; no travel paragraph on the page');
+    ok(/2 files are only on this computer \(all domains\)/.test(words(html)) && /data-setup-act="sync"/.test(html) && !/What does not travel/.test(words(html)), mode + ': "2 files are only on this computer" is one quiet line with Back up now; no travel paragraph on the page');
     ok((html.slice(html.indexOf('<tbody>'), html.indexOf('</tbody>')).match(/<button\b[^>]*>/g) || []).every((b) => /kit-st-open/.test(b)), mode + ': the steps table carries no fix button (a row opens its drawer)');
   }
 }
@@ -1060,7 +1060,7 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   }
   // ── re-audit 2 item 1: a paint a PRESS asked for is NEVER deferred ──
   // patchSetup is reached from presses (Use, a refusal under the field, Add,
-  // Check again, Sync now) AND from the background check. Driven for real:
+  // Check again, Back up now) AND from the background check. Driven for real:
   // patchSetup → render with the caret in a field on the page.
   {
     const drive = (pressed) => {
@@ -1119,7 +1119,7 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   const ca = focusRig({ 'data-setup-act': 'check', __sel: '[data-setup-act="check"]' });
   ok(ca.focused.length === 1, 'Check again (data-setup-act, no listed id): focus goes back to it after the repaint', JSON.stringify(ca.state));
   const ss = focusRig({ 'data-setup-act': 'sync', __sel: '[data-setup-act="sync"]' });
-  ok(ss.focused.length === 1, 'Sync now: the same');
+  ok(ss.focused.length === 1, 'Back up now: the same');
   const lb = focusRig({ id: 'mem-budget-lb', __sel: '#mem-budget-lb' });
   ok(lb.focused.length === 1, 'a picker (by its id): the same');
   const ad = focusRig({ 'data-prj-act': 'knowledge-add', __sel: '[data-prj-act="knowledge-add"]' });
@@ -1385,7 +1385,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
     now -= 11_000 - 500;
     api.restoreFocus();
     ok(d.activeElement === copy3, '...CONTROL: the same press within 10 s IS restored (to the control the paint drew)');
-    // The pressed control went with its outcome (Sync now's notice, Use's field).
+    // The pressed control went with its outcome (Back up now's notice, Use's field).
     d.activeElement = copy3; api.captureFocus();
     copy3.isConnected = false; d.activeElement = d.body;
     api.restoreFocus();
@@ -1409,7 +1409,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
     ok(d.activeElement === docsRow && pending === null, '...and the paint after it lands on the fallback, the Documents row', d.activeElement.id);
   }
   {
-    // Sync now keeps focus on itself while it runs (aria-disabled, not disabled).
+    // Back up now keeps focus on itself while it runs (aria-disabled, not disabled).
     const btn = mkEl({ attrs: { 'data-setup-act': 'sync' }, dataset: { setupAct: 'sync' } });
     const d = mkDocument([btn]);
     d.activeElement = btn;
@@ -1422,7 +1422,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
     api.bindSetup(root, 1);
     const p = btn.listeners.click[0]();
     ok(btn.disabled === false && btn.attrs['aria-disabled'] === 'true' && d.activeElement === btn,
-      'item 2: while Sync now runs it is aria-disabled, NOT disabled — focus stays on it (it fell to <body> for the whole sync)', JSON.stringify(btn.attrs));
+      'item 2: while Back up now runs it is aria-disabled, NOT disabled — focus stays on it (it fell to <body> for the whole sync)', JSON.stringify(btn.attrs));
     release(); await p;
     ok(!('aria-disabled' in btn.attrs) && d.activeElement === btn, '...and afterwards it is pressable again, focus still on it');
   }
@@ -2186,7 +2186,7 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const env = { setupFor: () => ({ data: demo() }), prjKitNeeds: () => [], prjNowSplit: () => ({ needs: nowNeeds }), needsItems: M.needsItems, needTitle: M.needTitle, COPY_INSTRUCTIONS: P.COPY_INSTRUCTIONS, isPro: () => false, thisMachine: () => 'Mac' };
     const got = liftMem(['prjNeeds'], env).prjNeeds({ scopes: read().scopes });
     ok(nowNeeds.every((n) => got.some((g) => g.reason === n.reason && g.fix.label === n.fix.label)),
-      'V4: Now\'s warnings that ask for a press (Sync now, Reload) are needs-you items in the band (the REAL prjNeeds)', JSON.stringify(got.map((g) => g.reason)));
+      'V4: Now\'s warnings that ask for a press (Back up now, Reload) are needs-you items in the band (the REAL prjNeeds)', JSON.stringify(got.map((g) => g.reason)));
   }
   // m3 — a row never says the same save twice.
   {

@@ -373,7 +373,7 @@ have removed them on its next pull. Now:
 | You do | What happens |
 |---|---|
 | Settings › Knowledge folder › **Choose folder**, a pasted path, or Domains › **Use existing folder** | Refused before anything changes: *"Disconnect Sync before you change the folder"* |
-| The folder changes another way (an edited settings file, **Start fresh** on a damaged settings file, `--domains-path`, an older version) | **Sync now**, **Push only** and **Pull only** stop before sending or receiving anything: *"Your knowledge folder is not the one Sync backs up on this computer…"*, naming the folder Sync backs up |
+| The folder changes another way (an edited settings file, **Start fresh** on a damaged settings file, `--domains-path`, an older version) | **Back up now**, **Push only** and **Pull only** stop before sending or receiving anything: *"Your knowledge folder is not the one Sync backs up on this computer…"*, naming the folder Sync backs up |
 | Then you choose that folder again in Settings (or paste its path) | Accepted while Sync is connected: it is the way back. Any other folder is still refused |
 
 To move to another folder: open **Sync › ··· › Disconnect…**, change the folder, then connect Sync again.
@@ -390,7 +390,7 @@ recorded folder to go back to.
 
 Once sync is set up, the habit is simple — one button, both directions:
 
-**Click **Sync now** at the start and end of every work session.**
+**Click **Back up now** at the start and end of every work session.**
 
 That's it. It pulls remote changes from GitHub first, then pushes your local changes — so both machines reconcile in one click.
 
@@ -400,7 +400,7 @@ The Sync page is one page with no sidebar. At the top: the word *Sync*, the titl
 
 > Backed up to github.com/you/knowledge-backup. Last synced 2 hr ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet.
 
-Beside it are **Sync now** and a **···** menu with **Replace token…** and **Disconnect…**.
+Beside it are **Back up now** and a **···** menu with **Replace token…** and **Disconnect…**.
 
 | With Pro off (Simple) | With Pro on, it adds |
 |---|---|
@@ -411,32 +411,32 @@ Beside it are **Sync now** and a **···** menu with **Replace token…** and *
 
 **Nothing that asks you something or tells you what happened is ever Pro-only.** The deletion question, every error with its technical detail, the Replace token panel after a token error, *Two sync histories over one folder*, *Waiting on another write*, the result of a run and the backup report appear in both modes, above the tabs, whichever tab is selected.
 
-The Down count is the app's last check of GitHub (the same one the Sync icon in the rail shows), so it says when it was taken; at zero its chip says **Nothing new**. The Up count, the By domain table and the Files table are read from this computer only; nothing on the page sends anything until you press a button. Reading them never writes anything, not even git's own index, so a read can never make **Sync now** wait for a lock.
+The Down count is the app's last check of GitHub (the same one the Sync icon in the rail shows), so it says when it was taken; at zero its chip says **Nothing new**. The Up count, the By domain table and the Files table are read from this computer only; nothing on the page sends anything until you press a button. Reading them never writes anything, not even git's own index, so a read can never make **Back up now** wait for a lock.
 
 **One counting rule.** The sentence, the Up row, Pro's figures, *By domain* and *Files* count the same files. A file Sync never sends — a credential-shaped name, or an Obsidian plugin's settings file that holds a key — is in none of them, and the Up row says how many there are (*N files look like keys or passwords, so Sync never sends them*). Coming down, a file on GitHub with a credential-shaped name does arrive with the next pull, so it is counted like any other; only its name is not listed.
 
 **Checking.** Coming back to Sync shows what the page read last time at once and reads again. If that takes longer than a moment, each figure painted from the old read says *checking…* (the sentence, the Up and Down chips, Pro's figures) and the badge on the rail's Sync icon is dimmed, until the new reading lands. If the status cannot be read at all, the page says *The sync status could not be read.* with **Try again** — never *Not connected* and never the connect form.
 
-### Sync now (pull + push, the everyday button)
+### Back up now (pull + push, the everyday button)
 
-The **Sync now** button is what you use 95% of the time. It pulls anything new from GitHub, then pushes anything new from this machine. You don't have to remember which computer is "ahead" — the button handles both directions.
+The **Back up now** button is what you use 95% of the time. It pulls anything new from GitHub, then pushes anything new from this machine. You don't have to remember which computer is "ahead" — the button handles both directions.
 
 A sync keeps running until it finishes when you leave the Sync page (since v3.89.2): the Sync icon in the rail spins while it runs, and the Sync page shows the result when you come back. Only one sync runs at a time — a second click while one runs starts nothing.
 
 ### Advanced — one-way operations (Pro)
 
-**Push only** and **Pull only** are on the **Changes** tab with Pro on. **Sync now** does both, and the deletion question still asks before either deletes anything. Use them only when you're certain about direction:
+**Push only** and **Pull only** are on the **Changes** tab with Pro on. **Back up now** does both, and the deletion question still asks before either deletes anything. Use them only when you're certain about direction:
 
-- **Push only** — uploads your local changes to GitHub without pulling first. Use when you're sure no other machine has new changes. If GitHub has changes this computer does not have, GitHub refuses the push and the page says so in full; press **Pull only** or **Sync now** first.
+- **Push only** — uploads your local changes to GitHub without pulling first. Use when you're sure no other machine has new changes. If GitHub has changes this computer does not have, GitHub refuses the push and the page says so in full; press **Pull only** or **Back up now** first.
 - **Pull only** — downloads remote changes to this computer without pushing yours. Use when you're sure this computer has nothing new to share.
 
-For everyday use, prefer **Sync now**.
+For everyday use, prefer **Back up now**.
 
-> **Where these buttons sit has changed three times.** In v2.5.x the Sync tab had three coequal buttons labelled *Sync Up*, *Sync Down* and *Sync*. v2.6.0 renamed them to **Sync now** / **Push only** / **Pull only** and tucked the two one-way buttons into a collapsible **Advanced** section. From the v3.9.0 cutover all three were inline, with **Sync now** as the primary. Since the Sync page was rebuilt on the shared kit, **Sync now** is the page's one button in both modes and the two one-way buttons are on Pro's **Changes** tab. The underlying behaviour has never changed.
+> **Where these buttons sit has changed three times.** In v2.5.x the Sync tab had three coequal buttons labelled *Sync Up*, *Sync Down* and *Sync*. v2.6.0 renamed them to **Back up now** / **Push only** / **Pull only** and tucked the two one-way buttons into a collapsible **Advanced** section. From the v3.9.0 cutover all three were inline, with **Back up now** as the primary. Since the Sync page was rebuilt on the shared kit, **Back up now** is the page's one button in both modes and the two one-way buttons are on Pro's **Changes** tab. The underlying behaviour has never changed.
 
 > **There is no revert or discard control.** Every sync is a real git commit, so your history exists on disk — but listing or reverting individual commits from the app is not built, and the Sync page says so under every tab. To undo local changes before pushing, use git directly; [ai-health.md § How to actually undo a Health fix](ai-health.md#how-to-actually-undo-a-health-fix) has the exact commands, and they apply to any local change, not just Health fixes.
 
-![The Sync view on the demo workspace. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The sidebar lists DOMAINS BACKED UP: early-computing and night-sky. The main column reads WHERE IT ALL LIVES over the title Sync. A recessed monitor reads CONNECTED, REPO github.com/example/my-brain and LAST SYNCED today at a time. Under it the buttons Sync now (filled), Push only and Pull only, an amber chip '15 local changes not pushed' — the same 15 as the rail badge — and the line 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a sync.' Below, a row reads 'Shared Brain pushes are managed in Shared Brain. This tab only reports them.' with 'Not connected to any Shared Brain' and Open, and at the foot a 'Disconnect this repository' link.](images/curator-sync.png)
+![The Sync view on the demo workspace. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The sidebar lists DOMAINS BACKED UP: early-computing and night-sky. The main column reads WHERE IT ALL LIVES over the title Sync. A recessed monitor reads CONNECTED, REPO github.com/example/my-brain and LAST SYNCED today at a time. Under it the buttons Back up now (filled), Push only and Pull only, an amber chip '15 local changes not pushed' — the same 15 as the rail badge — and the line 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a sync.' Below, a row reads 'Shared Brain pushes are managed in Shared Brain. This tab only reports them.' with 'Not connected to any Shared Brain' and Open, and at the foot a 'Disconnect this repository' link.](images/curator-sync.png)
 
 *This picture predates the rebuilt Sync page: it still shows the old sidebar of domain names and the status card. A new screenshot comes with the next set taken from the synthetic demo workspace.*
 
@@ -459,11 +459,11 @@ It checks both directions: **push** (what your GitHub backup would lose) and **p
 
 The question reads, for example: "This sync would delete 41 pages from your GitHub backup (articles 38 · research 3)." with three buttons:
 
-- **Cancel** changes nothing. Your pages and your GitHub backup stay exactly as they are. When the question was about pages on **this computer** (another computer removed them from GitHub, and you want them kept), every later sync asks again until GitHub has them back. To put them back: choose **Disconnect…** in the **···** menu, then connect to the same repository again and choose **Merge — keep both**, then press **Sync now**, which sends them up without asking. The Sync page says so after Cancel.
+- **Cancel** changes nothing. Your pages and your GitHub backup stay exactly as they are. When the question was about pages on **this computer** (another computer removed them from GitHub, and you want them kept), every later sync asks again until GitHub has them back. To put them back: choose **Disconnect…** in the **···** menu, then connect to the same repository again and choose **Merge — keep both**, then press **Back up now**, which sends them up without asking. The Sync page says so after Cancel.
 - **Show the pages** lists the files that would be deleted, so you can tell a clean-up you meant from a loss.
 - **Delete them** carries out the sync, deleting exactly that list. If the list has changed since you looked (another page went, or a page's content changed), Sync asks again instead of acting on the old answer.
 
-**Examples.** You delete 40 old pages on purpose and press Sync now: it asks once, you look at the list and press Delete them. You move the knowledge folder to a drive that is not plugged in and press Sync now: the folder is empty, so it would delete everything from GitHub; you press Cancel, plug the drive in and nothing was lost. Another computer reorganised a domain and removed 12 pages: your pull asks before deleting them here.
+**Examples.** You delete 40 old pages on purpose and press Back up now: it asks once, you look at the list and press Delete them. You move the knowledge folder to a drive that is not plugged in and press Back up now: the folder is empty, so it would delete everything from GitHub; you press Cancel, plug the drive in and nothing was lost. Another computer reorganised a domain and removed 12 pages: your pull asks before deleting them here.
 
 **What passes without a question.** The count is per sync. Five deletions at a time, sync after sync, never ask, and a small domain emptied while another file stays in its folder is counted as files, not as a whole domain. Moving pages counts as deleting them: moving 4 pages from `concepts/` to `entities/` in a small wiki, or renaming a domain, asks once ("would delete 13 files"), and the same pages arrive under their new names when you press Delete them. A change of letter case only (`Page.md` to `page.md`) is not seen by git on a Mac at all, so GitHub keeps the old spelling.
 
@@ -497,7 +497,7 @@ Since v3.99.2 you can give Sync a new GitHub token **without disconnecting**. Yo
 
 - **It checks the new token with GitHub first.** For a repository on github.com, The Curator asks GitHub what the new token may do on the repository Sync already uses, and goes on only if the token can **read and write** it. (Asking git alone would not be enough: GitHub lets anyone read a public repository, so even a mistyped token would pass.) If the repository was renamed or moved to another owner, GitHub points the check to the repository's new address on its own API, and The Curator follows that; it never sends the token to any other address. For a repository on another host, it asks git to list the repository with the new token, which proves the token can read it; a token that cannot write is then caught by the next push. If the check fails for any reason, nothing is changed and Sync keeps the token it had.
 - **It saves the token in both places Sync keeps it**, together: the sync history's own settings (what Push and Pull use) and `.sync-config.json`. If the second write fails, the first is put back, and the message says nothing was changed. In the rare case that putting it back fails too, the message says so instead (*"…could save it in only one of the two places…"*): use Replace token again with the same new token.
-- **It keeps your sync history.** Nothing is deleted, nothing is pulled or pushed. The next **Sync now** simply uses the new token.
+- **It keeps your sync history.** Nothing is deleted, nothing is pulled or pushed. The next **Back up now** simply uses the new token.
 - It answers *"Token replaced. Sync uses the new token from now on."* The new token is never shown again, never logged, and never sent back to the page.
 - It does not run while a sync or another change to your wiki is running. Wait for that to finish, then press it again.
 
@@ -530,9 +530,9 @@ Every refusal says what to do, and all but one (*"…could save it in only one o
 
 ## What if you forget to sync?
 
-If you forget to **Sync now** on one machine and then do new work on another machine, you'll have changes in two places. The app handles this gracefully:
+If you forget to **Back up now** on one machine and then do new work on another machine, you'll have changes in two places. The app handles this gracefully:
 
-- When you click **Sync now**, the app automatically commits any uncommitted local changes first (as an *"Auto-save before sync"* commit), then **merges** the GitHub version in, then pushes
+- When you click **Back up now**, the app automatically commits any uncommitted local changes first (as an *"Auto-save before sync"* commit), then **merges** the GitHub version in, then pushes
 - In most cases this works cleanly — edits from both machines land in the same file, because they touched different parts of it
 
 ⚠️ **What happens when both machines edited the same part of the same page.** The merge runs as `git pull --no-rebase -X theirs` ([`src/brain/sync.js`](../src/brain/sync.js), `pull()`). The `-X theirs` flag means git does **not** stop and ask you — for any section that genuinely conflicts, it silently keeps the **GitHub (remote)** version and drops the local one from the file on disk. Sync reports success; nothing in the UI tells you a local edit was overridden.
@@ -553,7 +553,7 @@ Read precisely, because the scope matters:
 
   In repo-mode installs (running from a git checkout rather than an installed `.app`) `.knowledge-git` sits in the project folder instead.
 
-This behaviour is deliberate — an unattended local app cannot leave a half-merged wiki with conflict markers sitting in your Obsidian vault — but it means **the safe habit is to Sync now at the start *and* end of every session**, so the same page is never edited in two places between syncs.
+This behaviour is deliberate — an unattended local app cannot leave a half-merged wiki with conflict markers sitting in your Obsidian vault — but it means **the safe habit is to Back up now at the start *and* end of every session**, so the same page is never edited in two places between syncs.
 
 ---
 
@@ -677,9 +677,9 @@ and a stale lock file read like a temporary error. The lock-file message is in [
 
 Someone pushed new changes to GitHub (from another computer) that you haven't pulled yet. The fix is just one click:
 
-- Click **Sync now** — it pulls remote changes first, then pushes yours.
+- Click **Back up now** — it pulls remote changes first, then pushes yours.
 
-(If you previously used *Push only* and got this error, that's why. **Sync now** handles both directions and avoids the problem entirely.)
+(If you previously used *Push only* and got this error, that's why. **Back up now** handles both directions and avoids the problem entirely.)
 
 ### "That repository already has a wiki in it" — while connecting
 
@@ -734,11 +734,11 @@ This is uncommon but can happen. To fix it:
 4. Edit the file to keep the version you want, removing the conflict markers
 5. Run the command shown to complete the merge
 
-If this feels complicated, the easiest recovery is to decide which machine has the "correct" version, and overwrite the other machine by using **Pull only** — inline beside **Sync now** — after discarding local changes.
+If this feels complicated, the easiest recovery is to decide which machine has the "correct" version, and overwrite the other machine by using **Pull only** — inline beside **Back up now** — after discarding local changes.
 
 ### Stale `.write-lock` or `.DS_Store` files showing up in your changes
 
-`.write-lock` and `.DS_Store` are machine-local bookkeeping files, not knowledge, and are excluded from sync (see the table above). If either was already committed before those exclusion rules existed, it would otherwise keep re-appearing in every sync forever. Since v3.0.16, both **Push only/Sync now** and **Pull only** automatically clean these up before doing anything else: any already-committed `.write-lock` or `.DS_Store` is untracked from git (removed from what's synced, left alone on your own disk), and any `.write-lock` file on your own machine that's genuinely dead (older than 30 minutes, or left behind by a process that's no longer running) is deleted outright. This is automatic — you don't need to do anything. If you notice one of these files disappear from your "pending changes" count after an update, that's this cleanup running, not something going wrong.
+`.write-lock` and `.DS_Store` are machine-local bookkeeping files, not knowledge, and are excluded from sync (see the table above). If either was already committed before those exclusion rules existed, it would otherwise keep re-appearing in every sync forever. Since v3.0.16, both **Push only/Back up now** and **Pull only** automatically clean these up before doing anything else: any already-committed `.write-lock` or `.DS_Store` is untracked from git (removed from what's synced, left alone on your own disk), and any `.write-lock` file on your own machine that's genuinely dead (older than 30 minutes, or left behind by a process that's no longer running) is deleted outright. This is automatic — you don't need to do anything. If you notice one of these files disappear from your "pending changes" count after an update, that's this cleanup running, not something going wrong.
 
 ---
 

@@ -1,9 +1,9 @@
 /**
- * test-next-sync-spin.js — OFFLINE suite for the Sync view's "Sync now"
+ * test-next-sync-spin.js — OFFLINE suite for the Sync view's "Back up now"
  * refresh icon.
  *
- * Reported directly: clicking "Sync now" changes the button LABEL to
- * "Syncing…" but the refresh icon beside it stayed perfectly still — no
+ * Reported directly: clicking "Back up now" changes the button LABEL to
+ * "Backing up…" but the refresh icon beside it stayed perfectly still — no
  * signal that anything was in flight beyond the text. Fixed in
  * views/sync.js (renderConfigured) + views/sync.css by wrapping the icon
  * in a `.sync-now-icon` span and toggling an `.is-spinning` class on it
@@ -30,11 +30,11 @@
  * markup the button would carry in the running app, byte for byte.
  *
  * ── COVERED, behaviourally ────────────────────────────────────────────
- *   §1 idle: no `.sync-now-icon` class, no `is-spinning`, label "Sync now".
+ *   §1 idle: no `.sync-now-icon` class, no `is-spinning`, label "Back up now".
  *   §2 mid-sync (`state.acting = 'sync'`): `is-spinning` present, label
- *      "Syncing…", and the icon is INSIDE the #btn-sync-now button (never
+ *      "Backing up…", and the icon is INSIDE the #btn-sync-now button (never
  *      a sibling element that merely looks adjacent).
- *   §3 mid-push / mid-pull (`state.acting = 'push'|'pull'`): the "Sync now"
+ *   §3 mid-push / mid-pull (`state.acting = 'push'|'pull'`): the "Back up now"
  *      icon does NOT spin — this button's icon reflects THIS button's own
  *      in-flight request, never another button's.
  *   §4 after settling (`state.acting = null`, mirroring onAction()'s
@@ -171,7 +171,7 @@ const sandboxSrc =
   extractObjectOrSimpleConst(appSrc, 'MISSING_ICON_BODY', 'app.js') + '\n' +
   APP_FNS.map((n) => extractFunction(appSrc, n, 'app.js')).join('\n\n') + '\n' +
   extractObjectOrSimpleConst(syncSrc, 'SPLIT_TITLE', 'views/sync.js') + '\n' +
-  extractObjectOrSimpleConst(syncSrc, 'SM_SYNC_NOW', 'views/sync.js') + '\n' +
+  extractObjectOrSimpleConst(syncSrc, 'SM_BACK_UP_NOW', 'views/sync.js') + '\n' +
   SYNC_FNS.map((n) => extractFunction(syncSrc, n, 'views/sync.js')).join('\n\n') + '\n' +
   `let state = freshState();\n` +
   `return { state, renderConfigured, freshState };\n`;
@@ -241,7 +241,7 @@ section('1. Idle — nothing in flight');
   const html = renderConfigured(statusFixture);
   const btn = extractButton(html, 'btn-sync-now');
   ok(btn.includes('sync-now-icon') && !btn.includes('is-spinning'), 'the icon wrapper is present without is-spinning');
-  ok(btn.includes('Sync now') && !btn.includes('Syncing…'), 'label reads "Sync now"');
+  ok(btn.includes('Back up now') && !btn.includes('Backing up…'), 'label reads "Back up now"');
 }
 
 section('2. Mid-sync — state.acting = "sync"');
@@ -251,9 +251,9 @@ section('2. Mid-sync — state.acting = "sync"');
   const html = renderConfigured(statusFixture);
   const btn = extractButton(html, 'btn-sync-now');
   ok(btn.includes('sync-now-icon is-spinning'), 'is-spinning is present on the icon wrapper');
-  ok(btn.includes('Syncing…'), 'label reads "Syncing…"');
+  ok(btn.includes('Backing up…'), 'label reads "Backing up…"');
   ok(/<span class="sync-now-icon is-spinning">[\s\S]*?<svg[\s\S]*?<\/svg>[\s\S]*?<\/span>/.test(btn), 'the spinning wrapper CONTAINS the icon <svg> — not a sibling element');
-  ok(btn.indexOf('sync-now-icon') < btn.indexOf('Syncing…'), 'the icon precedes the label, inside the same button');
+  ok(btn.indexOf('sync-now-icon') < btn.indexOf('Backing up…'), 'the icon precedes the label, inside the same button');
 }
 
 section('3. Mid-push / mid-pull — this button never spins for another button’s action');
@@ -263,7 +263,7 @@ for (const kind of ['push', 'pull']) {
   const html = renderConfigured(statusFixture);
   const btn = extractButton(html, 'btn-sync-now');
   ok(!btn.includes('is-spinning'), `acting="${kind}": the Sync-now icon is NOT spinning`);
-  ok(btn.includes('Sync now'), `acting="${kind}": the Sync-now label is unchanged ("Sync now")`);
+  ok(btn.includes('Back up now'), `acting="${kind}": the Sync-now label is unchanged ("Back up now")`);
 }
 
 section('4. Settling — a real onAction()-shaped transition (sync -> null) stops the spin');
@@ -274,7 +274,7 @@ section('4. Settling — a real onAction()-shaped transition (sync -> null) stop
   state.acting = null; // mirrors onAction()'s finally-block reset, both on success AND on a caught error
   const settled = extractButton(renderConfigured(statusFixture), 'btn-sync-now');
   ok(!settled.includes('is-spinning'), 'is-spinning is gone once acting is cleared — same render() call path, no leftover flag');
-  ok(settled.includes('Sync now'), 'label reverts to "Sync now"');
+  ok(settled.includes('Back up now'), 'label reverts to "Back up now"');
 }
 
 section('5. The icon itself is never swallowed by the wrapper');
@@ -334,7 +334,7 @@ section('8. The connection reading (phase 5: the object page\'s ONE sentence; th
 console.log('\n' + '─'.repeat(62));
 console.log(`Passed: ${passed}   Failed: ${failed}`);
 if (failed > 0) {
-  console.log('❌ Sync "Sync now" spin-icon assertions failed');
+  console.log('❌ Sync "Back up now" spin-icon assertions failed');
   process.exit(1);
 } else {
   console.log('✅ All Sync spin-icon assertions green');

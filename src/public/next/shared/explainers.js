@@ -188,7 +188,7 @@ const E = {
 
   // v3.77.0 — step 5, Setup. Rewritten v3.78.0 for the rebuilt step: what
   // Re-check reads, what the repository folder is, what Computers counts, how
-  // far Sync now reaches, and custom tools. v3.79.0 (contract §B): the marks
+  // far Back up now reaches, and custom tools. v3.79.0 (contract §B): the marks
   // table became HOW EACH PART REACHES ANOTHER COMPUTER — the two sync
   // channels and the one that is not a channel; what each mark means moved
   // to the user guide (the step's marks are words on screen already).
@@ -201,7 +201,7 @@ const E = {
       caption: 'How each part reaches another computer (the Agent harnesses tab’s Record)',
       head: ['', 'What', 'Travels by'],
       rows: [
-        ['Computers', 'handoffs, the brief', 'Sync now'],
+        ['Computers', 'handoffs, the brief', 'Back up now'],
         ['Repository on this computer', 'instruction files, the marker', 'your project’s own git'],
         ['Agent harnesses', 'MCP, skills, hooks', 'set up per computer'],
       ],
@@ -209,7 +209,7 @@ const E = {
     points: [
       { icon: 'folder', text: 'The **repository**: a code checkout, not your knowledge folder; set per computer.' },
       { icon: 'computer', text: '**Computers** saved this project; two installs on one Mac count once.' },
-      { icon: 'refresh', text: '**Sync now** syncs your whole knowledge folder, every domain.' },
+      { icon: 'refresh', text: '**Back up now** backs up, brings in others’ changes.' },
     ],
     try: 'Press **Connect an agent harness**. Unlisted? Pick **Another agent…**',
     guide: { key: 'context.setup', heading: 'The Setup check in the app' },
@@ -942,7 +942,7 @@ const E = {
     lead: '**Sync** keeps your knowledge folder in a private GitHub repository, so every computer has the same brain.',
     points: [
       { icon: 'file', text: 'Pages, chats and project memory travel; source files and keys stay here.' },
-      { icon: 'refresh', text: '**Sync now** sends your changes and brings in the other computers’.' },
+      { icon: 'refresh', text: '**Back up now** sends your changes and brings in the other computers’.' },
       { icon: 'clock', text: 'Each sync is a git commit that a git client can undo.' },
     ],
     guide: { key: 'sync.page', heading: 'Sync across computers' },
@@ -1005,7 +1005,7 @@ export const SCREEN_WORDS = [
   'Software update', 'Appearance', 'Text size', 'Menu bar', 'System check',
   'Connect your agent harnesses', 'Default domain for MCP writes', 'Tool map', 'Across projects',
   'Maximum candidate pairs per scan', 'Vault folder', 'GitHub read-only token', 'Choose folder', 'Test',
-  'Access token', 'Check now', 'Sync', 'Sync now',
+  'Access token', 'Check now', 'Sync', 'Back up now',
   // v3.76.0 — Settings › Trash.
   'Restore',
   // v3.77.0 — Context step 5 and MCP bridge block 5.

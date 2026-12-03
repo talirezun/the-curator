@@ -12,7 +12,7 @@
  * time. The UI lost it:
  *   (1) views/sync.js held the run in per-mount `state` and dropped its
  *       result on a stale mount token, so returning to Sync painted an IDLE
- *       page ("Sync now", enabled, no outcome, a stale pending count) while
+ *       page ("Back up now", enabled, no outcome, a stale pending count) while
  *       the sync was still running;
  *   (2) a click on that idle page started a SECOND sync beside the first,
  *       and the loser answered "Another sync check was running at the same
@@ -308,7 +308,7 @@ section('§3  The Sync view — a returning mount shows the run, never an idle p
     extractFunction(viewSrc, 'seedFromSyncRun', 'views/sync.js') + '\n' +
     'return { freshState, seedFromSyncRun };')();
   const st = box.seedFromSyncRun(box.freshState(), { kind: 'sync', here: true }, null);
-  ok(st.acting === 'sync', '3a: a fresh mount while a sync runs paints acting="sync" ("Syncing…", buttons disabled)', st.acting);
+  ok(st.acting === 'sync', '3a: a fresh mount while a sync runs paints acting="sync" ("Backing up…", buttons disabled)', st.acting);
   const done = box.seedFromSyncRun(box.freshState(), null, { kind: 'sync', ok: true, message: 'Sync complete — pushed 1 file to GitHub.', seen: false });
   ok(done.acting === null && done.actionMessage === 'Sync complete — pushed 1 file to GitHub.',
     '3b: a sync that finished while the user was away is shown on return', done);

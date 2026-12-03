@@ -386,7 +386,7 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   ok((html.match(/<h1/g) || []).length === 1 && html.includes('my-&lt;app&gt;'), 'one <h1>, the title escaped');
   ok(!/<section|cur-section-num|settings-block-num/.test(html), 'no numbered sections');
   throws(() => objectPage({}), 'a page with no title THROWS');
-  ok(VERBS.CHECK_AGAIN === 'Check again' && VERBS.SYNC_NOW === 'Sync now' && VERBS.CONNECT === 'Connect' && VERBS.ADD === 'Add' && VERBS.OPEN === 'Open'
+  ok(VERBS.CHECK_AGAIN === 'Check again' && VERBS.BACK_UP_NOW === 'Back up now' && VERBS.CONNECT === 'Connect' && VERBS.ADD === 'Add' && VERBS.OPEN === 'Open'
      && Object.isFrozen(VERBS.VERBS), 'the verb list');
 
   // Prefix ownership: the kit sheets define kit- classes only (the ⓘ word form
@@ -494,7 +494,7 @@ section('§9  CHECKLIST — one action per item; the instructions pair is the on
     { key: 'connect', title: 'Connected to The Curator', where: 'its settings', route: { key: 'this-computer', word: 'this Mac only' }, state: 'done', reason: 'It can reach your notes.', action: { label: 'Show the entry', attrs: { 'data-setup-act': 'reveal' } } },
     { key: 'skills', title: 'Knows how to use The Curator', state: 'cant', reason: 'In your account.' },
     { key: 'instructions', title: 'Knows this project', route: { key: 'project-git', word: 'project’s git' }, state: 'done', reason: '<b>x</b>', pair: 'instructions', actions: PAIR },
-    { key: 'save', title: 'Has saved from this Mac', proof: true, next: true, route: { key: 'personal-sync', word: 'Sync now' }, state: 'todo', reason: 'Open the folder.', action: { label: 'Copy the first message', primary: true, attrs: { 'data-setup-act': 'copy-first-task' } } },
+    { key: 'save', title: 'Has saved from this Mac', proof: true, next: true, route: { key: 'personal-sync', word: 'Back up now' }, state: 'todo', reason: 'Open the folder.', action: { label: 'Copy the first message', primary: true, attrs: { 'data-setup-act': 'copy-first-task' } } },
   ];
   const html = checklist({ id: 'cl1', title: 'Antigravity', status: statusChip('needs-you'), reason: 'Has not saved from this Mac yet.', items });
   const d = parse(html);

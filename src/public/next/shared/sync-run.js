@@ -7,7 +7,7 @@
 // view kept the run in its per-mount `state`, which every mount replaces
 // wholesale, and dropped the result on a stale mount token by design. So
 // leaving the page threw the run away, and coming back painted an IDLE page
-// ("Sync now", enabled, no outcome) while the sync was still running. A
+// ("Back up now", enabled, no outcome) while the sync was still running. A
 // second click there started a second sync beside the first, and that one
 // failed with "Another sync check was running at the same time, so this one
 // stopped early" — which is what "cancelled" looked like.

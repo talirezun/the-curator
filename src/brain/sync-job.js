@@ -11,9 +11,9 @@
  *
  *   1. views/sync.js kept the run in its per-mount `state`, so leaving the
  *      page dropped the result and coming back painted a fresh, IDLE page —
- *      "Sync now", enabled, no outcome, and a pending count read mid-sync
+ *      "Back up now", enabled, no outcome, and a pending count read mid-sync
  *      ("1 local change not pushed") that was never re-read.
- *   2. Clicking "Sync now" again on that idle-looking page started a SECOND
+ *   2. Clicking "Back up now" again on that idle-looking page started a SECOND
  *      sync beside the first. The two raced each other's refs and the second
  *      one answered "Another sync check was running at the same time, so this
  *      one stopped early" — which reads exactly like "it got cancelled".

@@ -427,7 +427,7 @@ strands of the same build.
 ### 4.7 Personal Sync
 
 **What it is.** A one-time setup (a few minutes) that connects your knowledge folder to **your
-own private GitHub repository**. After that, daily use is one **Sync now** button; the
+own private GitHub repository**. After that, daily use is one **Back up now** button; the
 Sync page says in one sentence what waits in each direction, and with Pro on its
 **Changes** tab adds **Push only**, **Pull only** and the files by domain.
 
@@ -1227,8 +1227,8 @@ of the project and one that starts from the project.
 
 *Work started on the laptop; the developer moves to the desktop.*
 
-On the laptop, **Sync now** pushes the wiki, the conversations and the working state to their
-own private GitHub repository. On the desktop, **Sync now** pulls. The agent there reads the
+On the laptop, **Back up now** pushes the wiki, the conversations and the working state to their
+own private GitHub repository. On the desktop, **Back up now** pulls. The agent there reads the
 same scope; a read that names a scope but no machine returns the **most recently written**
 machine's state, so the handoff written on the laptop is what comes back.
 

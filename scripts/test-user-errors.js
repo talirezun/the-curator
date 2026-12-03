@@ -212,7 +212,7 @@ try {
     const gitErr = await caught(() => promisify(exec)(`git --git-dir="${path.join(tmp, 'no-such-repo')}" --work-tree="${tmp}" status`));
     ok('a real git child_process failure starts "Command failed: git"', gitErr && /^Command failed: git /.test(gitErr.message), gitErr && gitErr.message);
     const ug = expectKlass('git Command failed', gitErr, 'git-other', { area: 'sync' });
-    ok('...in the Sync area names Sync now', ug && ug.error.includes('Try Sync now again'), ug && ug.error);
+    ok('...in the Sync area names Back up now', ug && ug.error.includes('Try Back up now again'), ug && ug.error);
     ok('...detail carries no temp path', ug && !ug.detail.includes(tmp), ug && ug.detail);
     const ug2 = toUserError(gitErr, { area: 'update' });
     ok('...outside Sync does not mention Sync', ug2 && !/Sync/.test(ug2.error), ug2 && ug2.error);
@@ -593,7 +593,7 @@ try {
       [/Settings › Knowledge folder/, "'Knowledge folder'"],
       [/Run system check/, "'Run system check'"],
       [/Settings › General/, "'General'"],
-      [/Try Sync now again/, 'Sync now'],
+      [/Try Back up now again/, 'Back up now'],
       [/Add key/, "'Add key'"],
       [/New chat/, ' New chat</button>'],
       [/Save to wiki/, "'Save to wiki'"],

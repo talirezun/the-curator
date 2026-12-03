@@ -21,7 +21,7 @@
  *               again with a new token).
  *   §4  PULL    another computer's mass deletion is refused on this one
  *               until confirmed; a local mass deletion is refused before the
- *               auto-save commit; Sync now's two halves share one answer.
+ *               auto-save commit; Back up now's two halves share one answer.
  *   §5  ROUTES  POST /api/sync/{push,pull,sync} answer 409 with the details,
  *               record them on the job; a request with no token (every
  *               non-interactive caller) never passes; the token passes.
@@ -370,9 +370,9 @@ section('§4 PULL — deletions arriving, and local ones before the auto-save');
   eq(snapshot(b, remote), snap, 'B: NOTHING CHANGED: no auto-save commit, nothing staged, the nine pages still on disk, the local edit kept');
   ok(existsSync(path.join(dirB, 'articles/wiki/concepts/p0.md')), 'B: p0.md is still on disk');
   const rs = await attempt(() => sync.sync());
-  eq(codeOf(rs), 'sync-pull-deletions-need-confirm', 'B: Sync now asks the same question');
+  eq(codeOf(rs), 'sync-pull-deletions-need-confirm', 'B: Back up now asks the same question');
   const rok = await attempt(() => sync.sync({ confirmDeletions: [refusalOf(rs).details.confirmToken] }));
-  ok(!rok.err, 'B: confirmed once, Sync now completes (the push half does not ask again)', rok.err && rok.err.message);
+  ok(!rok.err, 'B: confirmed once, Back up now completes (the push half does not ask again)', rok.err && rok.err.message);
   ok(!existsSync(path.join(dirB, 'articles/wiki/concepts/p0.md')) && remoteFiles(remote).includes('research/wiki/concepts/local-edit.md'),
     'B: the nine are gone here, and B’s own new page reached the remote');
 

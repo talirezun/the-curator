@@ -1543,7 +1543,7 @@ try {
 
   // ── 17. Bidirectional sync REPORTS BOTH DIRECTIONS (v3.9.1 defect 1) ─────
   //
-  // Until v3.9.1 the /next Sync view answered the primary "Sync now" action
+  // Until v3.9.1 the /next Sync view answered the primary "Back up now" action
   // with the bare string 'Sync complete.' — no counts, no directions — while
   // push-only and pull-only each reported theirs. The maintainer hit it on a
   // real two-machine setup: "it is not clear what we pushed, how many files,

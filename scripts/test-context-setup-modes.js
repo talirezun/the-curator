@@ -89,8 +89,8 @@ const demo = () => ({
       fixes: [{ kind: 'download-skill', skill: 'my-curator', href: '/api/setup/skills/my-curator.zip', label: 'Download my-curator.zip' },
         { kind: 'reveal', path: '/Users/t/.gemini/config/plugins/the-curator/skills/my-curator', label: 'Reveal the folder' }] },
     { kind: 'sync-incoming', machine: 'studio-mac', waiting: 1,
-      text: 'studio-mac saved a newer handoff; it’s waiting in your Personal Sync on GitHub.', detail: 'Sync now before you start the agent.',
-      fixes: [{ kind: 'sync', label: 'Sync now' }] },
+      text: 'studio-mac saved a newer handoff; it’s waiting in your Personal Sync on GitHub.', detail: 'Back up now before you start the agent.',
+      fixes: [{ kind: 'sync', label: 'Back up now' }] },
   ],
   addable: [{ id: 'cursor', label: 'Cursor', group: 'known', reads: ['AGENTS.md'], configPaths: ['~/.cursor/mcp.json'] },
     { id: '__custom', label: 'Custom agent app…', group: 'other' }],
@@ -171,9 +171,9 @@ section('§2 each harness\'s status and its one action (the demo payload)');
   ok(/Next: connect it to The Curator/.test(rowOf(h, 'codex').all), '...its second line names the next step');
   ok(status('opencode') === 'Not on this computer' && /data-step="mcp">Set up here</.test(act('opencode')) && /on studio-mac/.test(rowOf(h, 'opencode').all),
     'OpenCode (saved on the other computer only): Not on this computer · Set up here · saved … on studio-mac');
-  ok(/studio-mac saved a newer handoff/.test(h) && /data-setup-act="sync"[^>]*>Sync now</.test(h), 'the project-wide line (a newer handoff waiting) stays a loud note, with Sync now');
+  ok(/studio-mac saved a newer handoff/.test(h) && /data-setup-act="sync"[^>]*>Back up now</.test(h), 'the project-wide line (a newer handoff waiting) stays a loud note, with Back up now');
   ok(!/data-setup-fix="0"/.test(h), '...and a harness\'s own fix is NOT said again as a loud line (it is its row)');
-  ok(/2 files here are not on GitHub yet, across all domains\./.test(h), 'files not on GitHub: on screen with Pro off (an outcome), with Sync now');
+  ok(/2 files here are not on GitHub yet, across all domains\./.test(h), 'files not on GitHub: on screen with Pro off (an outcome), with Back up now');
   ok(/Where is exhibit-site’s code on this Mac\?/.test(h) && /data-setup-act="use-repo" data-path="\/Users\/t\/Projects\/exhibit-site">Use ~\/Projects\/exhibit-site</.test(h),
     'the repository folder not set: one quiet line, with Use and Choose');
   ok(/id="mem-setup-repo-input"/.test(simple(d, { forceRepoOpen: true })) && /id="mem-setup-repo-input"[^>]*value="\/Users\/t\/Projects\/exhibit-site"/.test(simple(repoSet(), { editRepo: true })),
@@ -372,8 +372,8 @@ section('§9 Pro on — the Pro-only folds are MARKED, and no outcome is behind 
   const folds = [...h.matchAll(/<details class="mem-fold" data-mem-fold="([^"]+)"([^>]*)>/g)];
   ok(folds.length === 3 && folds.every((m) => /data-pro-drawn/.test(m[2])), 'all three Setup folds carry the Pro marking (data-pro-drawn)', folds.map((m) => m[0]).join(' | '));
   const at = h.indexOf('2 files here are not on GitHub yet');
-  ok(at > 0 && at < h.indexOf('<details'), '"2 files here are not on GitHub yet · Sync now" is ABOVE the first fold with Pro on (never inside the closed Computers fold)', at);
-  ok(/data-setup-act="sync"[^>]*>Sync now</.test(h.slice(at, h.indexOf('<details'))), '...with its Sync now');
+  ok(at > 0 && at < h.indexOf('<details'), '"2 files here are not on GitHub yet · Back up now" is ABOVE the first fold with Pro on (never inside the closed Computers fold)', at);
+  ok(/data-setup-act="sync"[^>]*>Back up now</.test(h.slice(at, h.indexOf('<details'))), '...with its Back up now');
   const err = pro(repoSet(), { proDrawnAttr: PRO.proDrawnAttr, editRepo: true, repoError: 'That folder is not a git repository.' });
   ok(err.indexOf('That folder is not a git repository.') < err.indexOf('<details'), 'a refusal of the folder field is said above the folds with Pro on');
   ok(!/data-pro-drawn/.test(simple(d, { proDrawnAttr: PRO.proDrawnAttr })), 'Pro off: nothing drawn carries the Pro marking (nothing Pro-drawn is on the simple page)');

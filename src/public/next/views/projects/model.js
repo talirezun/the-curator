@@ -381,7 +381,7 @@ export function fixSpec(fx, t, repo, simple) {
       const id = isStr(fx.tool) ? fx.tool : (t ? t.id : null);
       return id ? { label: label(simple === true ? 'Copy the setup text' : 'Copy MCP entry'), attrs: { 'data-setup-act': 'copy-snippet', 'data-tool': id } } : null;
     }
-    case 'sync': return { label: 'Sync now', attrs: { 'data-setup-act': 'sync' } };
+    case 'sync': return { label: 'Back up now', attrs: { 'data-setup-act': 'sync' } };
     case 'settings': return { label: label('Open Settings › Agents'), attrs: { 'data-setup-act': 'settings' } };
     // The server's kind is change-repo (a folder is recorded, or wrong);
     // v3.78.0 said choose-folder; the candidate's own word was choose-repo.
@@ -560,8 +560,8 @@ export function nowNotices(f) {
   }
   if (o.elsewhere) {
     out.push({ tone: 'attention', title: o.elsewhere.machine + ' saved after this computer.',
-      line: o.elsewhere.scope + ', ' + (o.elsewhere.age || 'unknown age') + '. Sync now before you continue, or that work waits there.',
-      actions: [{ label: 'Sync now', attrs: { 'data-setup-act': 'sync' } }] });
+      line: o.elsewhere.scope + ', ' + (o.elsewhere.age || 'unknown age') + '. Back up now before you continue, or that work waits there.',
+      actions: [{ label: 'Back up now', attrs: { 'data-setup-act': 'sync' } }] });
   }
   if (o.newer) {
     out.push({ tone: 'info', title: 'There is newer state in this project.',
@@ -955,7 +955,7 @@ export function computerRows(data) {
 
 /** The three travel routes, said once (Computers tab). */
 export const TRAVEL_ROUTES = Object.freeze([
-  { what: 'Notes, the brief, documents and the wiki', how: 'Sync now' },
+  { what: 'Notes, the brief, documents and the wiki', how: 'Back up now' },
   { what: 'The instruction file and .curator-project', how: 'your project’s git' },
   { what: 'The agent connection, skills and hooks', how: 'set up on each computer' },
 ]);
@@ -1334,7 +1334,7 @@ export function instructionsCard(data, o = {}) {
 export const NOT_TRAVEL_NOTICE = Object.freeze({
   tone: 'info',
   title: 'What does not travel between your computers.',
-  line: 'The connection, the skills, the hooks, where the project’s folder is, your keys and app settings. Set them up once on each computer — the instructions and your notes follow by themselves (git pull, Sync now).',
+  line: 'The connection, the skills, the hooks, where the project’s folder is, your keys and app settings. Set them up once on each computer — the instructions and your notes follow by themselves (git pull, Back up now).',
 });
 
 /**
@@ -1372,7 +1372,7 @@ export function agentByComputer(t, data, o = {}) {
       { key: 'connection', what: 'Connection', here: here.connection, others: cols.map((c) => c.connection), travels: 'no — set up on each' },
       { key: 'skills', what: 'Skills', here: here.skills, others: cols.map((c) => c.skills), travels: 'no — set up on each' },
       { key: 'instructions', what: 'Instructions', here: here.instructions, others: cols.map((c) => c.instructions), travels: 'yes — git pull' },
-      { key: 'saved', what: 'Saved from here (the proof)', here: here.saved, others: cols.map((c) => c.saved), travels: 'the note — Sync now' },
+      { key: 'saved', what: 'Saved from here (the proof)', here: here.saved, others: cols.map((c) => c.saved), travels: 'the note — Back up now' },
       { key: 'folder', what: 'Project folder', here: here.folder, others: cols.map((c) => c.folder), travels: 'no — set on each' },
     ],
     computers: cols.map((c) => c.name),

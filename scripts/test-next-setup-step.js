@@ -180,7 +180,7 @@ section('§1  to-fix lines are loud notes, never folded — and nothing shows wh
   ok(!/cur-mon|renderMonitor|mem-setup-monitor/.test(html), 'no summary card and no monitor (the approved design)');
   const clean = { ...old(), toFix: [] };
   const h2 = S.renderSetupBody({ data: clean }, {});
-  // v4.2.0 fix (e2e DEF-4): the "files not on GitHub yet · Sync now" line is
+  // v4.2.0 fix (e2e DEF-4): the "files not on GitHub yet · Back up now" line is
   // an outcome and sits above the folds with Pro on too; it is not a to-fix.
   ok(notes(h2).filter((n) => !/not on GitHub yet/.test(textOf(n))).length === 0, 'NOTHING WRONG → no to-fix note at all', notes(h2).map(textOf));
   ok(/class="tx-note mem-ss-note mem-setup-note mem-setup-unsynced"/.test(h2) && h2.indexOf('mem-setup-unsynced') < h2.indexOf('<details'),
@@ -314,7 +314,7 @@ section('§6  the fix buttons');
   ok(/data-setup-act="copy-block"[^>]*>Copy agent instructions</.test(html), 'block missing (v3.78.0 `fix`) → "Copy agent instructions" (v4.2: one name for one thing)');
   ok(/data-setup-act="reveal" data-path="\/Users\/t\/code\/ott\/AGENTS\.md">Reveal AGENTS\.md/.test(html), '…and Reveal, at <repo>/AGENTS.md');
   ok(html.includes('data-cmd="git add .curator-project &amp;&amp; git commit -m &quot;Add The Curator project marker&quot;"'), 'the git command rides verbatim (escaped) on Copy command');
-  ok(/data-setup-act="sync"[^>]*>Sync now</.test(html), 'a waiting handoff → Sync now');
+  ok(/data-setup-act="sync"[^>]*>Back up now</.test(html), 'a waiting handoff → Back up now');
   // v3.78.0 (contract §1): a bridge file that cannot be read names the file,
   // says what to do, and reveals it at its own ABSOLUTE path.
   const bridge = { tool: 'antigravity', kind: 'bridge', text: 'Antigravity: ~/.gemini/antigravity/mcp_config.json is empty.',
@@ -372,16 +372,16 @@ section('§8  computers are PHYSICAL — two installs on one Mac are one row');
   ok(/Computer<\/th><th scope="col">Harnesses that saved<\/th><th scope="col">Newest save<\/th><th scope="col">Curator<\/th><th scope="col">Sync/.test(body), 'columns COMPUTER · HARNESSES THAT SAVED · NEWEST SAVE · CURATOR · SYNC');
   ok(/Antigravity, Claude Code/.test(body) && /3\.78\.0/.test(body), 'tools from every install; the newest install\'s Curator version');
   const t = textOf(body);
-  ok(t.includes('Sync now pulls and pushes your whole knowledge folder — every domain.') && t.includes('5 files not on GitHub, across all domains.'),
+  ok(t.includes('Back up now pulls and pushes your whole knowledge folder — every domain.') && t.includes('5 files not on GitHub, across all domains.'),
     'the sync scope, said honestly', t.slice(-400));
   ok(/data-age-prefix="GitHub checked"/.test(body) && /nothing waiting there/.test(t), 'when GitHub was last checked, and what was waiting');
   const capped = { ...maint(), sync: { ...maint().sync, incoming: new Array(20).fill('x'), incomingCapped: true } };
   ok(/20 files waiting there \(first 20 files\)/.test(textOf(S.renderSetupBody({ data: capped }, {}))), 'a capped list says "(first 20 files)"');
-  ok(/<div class="mem-k-doors mem-setup-doors"><button type="button" class="btn btn-secondary btn-xs" data-setup-act="sync">Sync now<\/button><button type="button" class="btn btn-ghost btn-xs" data-setup-act="open-sync">Open Sync<\/button><\/div>/.test(body),
-    'buttons: Sync now (secondary) · Open Sync (ghost)');
+  ok(/<div class="mem-k-doors mem-setup-doors"><button type="button" class="btn btn-secondary btn-xs" data-setup-act="sync">Back up now<\/button><button type="button" class="btn btn-ghost btn-xs" data-setup-act="open-sync">Open Sync<\/button><\/div>/.test(body),
+    'buttons: Back up now (secondary) · Open Sync (ghost)');
   ok(/synced/.test(body) && /5 changes to send/.test(t), 'this computer\'s sync cell: when it synced and what it has to send');
   const nosync = S.renderSetupBody({ data: { ...maint(), sync: { configured: false } } }, { openFolds: ALL_OPEN });
-  ok(/Personal Sync is not set up on this computer/.test(nosync) && !/data-setup-act="sync"/.test(foldNamed(nosync, 'setup-computers').body), 'no Personal Sync: said, and no Sync now');
+  ok(/Personal Sync is not set up on this computer/.test(nosync) && !/data-setup-act="sync"/.test(foldNamed(nosync, 'setup-computers').body), 'no Personal Sync: said, and no Back up now');
   // v3.77.0 shape: every name of THIS computer is one group.
   const o = old();
   o.computers.unshift({ machine: 'mac-a2', thisMachine: true, tools: ['Antigravity'], newestAt: iso(9 * 864e5), curator: null, waiting: 0 });
@@ -490,17 +490,17 @@ section('§13 the explainer');
   // no longer explains the button (its words are on the button, CHECK_AGAIN).
   ok(/code checkout, not your knowledge folder; set per computer/.test(all), 'the repository: a code checkout, separate from the knowledge folder, per computer');
   ok(/two installs on one Mac count once/.test(all), 'Computers: installs on one Mac are grouped');
-  ok(/whole knowledge folder, every domain/.test(all), 'Sync now syncs the whole knowledge folder');
+  ok(/Back up now\*\* backs up, brings in others’ changes/.test(all), 'Back up now backs up and brings in the other computers’ changes');
   // Re-pointed (release 6.1): the connect flow's own word for a custom harness.
   ok(/\*\*Another agent…\*\*/.test(all) && /'Another agent…'/.test(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8')), 'custom agent harnesses: the ⓘ names the connect flow\'s own "Another agent…"');
   // v3.79.0 (contract §B): the marks table became HOW EACH PART TRAVELS; what
   // each mark means moved to the user guide.
   ok(JSON.stringify(e.visual.rows.map((r) => r[0])) === JSON.stringify(['Computers', 'Repository on this computer', 'Agent harnesses']),
     'the table: Computers · Repository on this computer · Tools — the three folds', JSON.stringify(e.visual.rows));
-  ok(e.visual.rows[0][2] === 'Sync now' && /handoffs, the brief/.test(e.visual.rows[0][1])
+  ok(e.visual.rows[0][2] === 'Back up now' && /handoffs, the brief/.test(e.visual.rows[0][1])
     && e.visual.rows[1][2] === 'your project’s own git' && /instruction files, the marker/.test(e.visual.rows[1][1])
     && e.visual.rows[2][2] === 'set up per computer' && /MCP, skills, hooks/.test(e.visual.rows[2][1]),
-  '…handoffs and the brief by Sync now; instruction files and the marker by the project’s git; MCP, skills and hooks set up per computer');
+  '…handoffs and the brief by Back up now; instruction files and the marker by the project’s git; MCP, skills and hooks set up per computer');
   ok(!/ready|can’t check here/.test(JSON.stringify(e.visual)), '…and the marks table is gone from the ⓘ');
   const ov = EXPLAINERS['context.overview'];
   // RETIRED BY NAME (release 6.1): 'the overview explainer is History\'s now
@@ -624,11 +624,11 @@ section('§16 how each part travels — a greyscale pill per fold, one line per 
     'each is the .mem-ws-mine pill with a glyph — no colour, no identity dot');
   const count = (key) => textOf(foldNamed(html, key).body);
   ok(count('setup-tools').includes('MCP settings, skills and hooks are set up on each computer; nothing syncs them.'), 'Tools: nothing syncs them');
-  ok(count('setup-computers').includes('Handoffs, the brief and Documents travel by Sync now — not by the project’s git.'), 'Computers: they travel by Sync now');
+  ok(count('setup-computers').includes('Handoffs, the brief and Documents travel by Back up now — not by the project’s git.'), 'Computers: they travel by Back up now');
   const set = S.renderSetupBody({ data: { ...old(), toFix: [] } }, { openFolds: ALL_OPEN });
-  ok(textOf(foldNamed(set, 'setup-repo').body).includes('These files reach your other computers only through this project’s git: commit and push here, pull there. Sync now does not carry them.'),
-    'Repository (set): only through the project’s git; Sync now does not carry them');
-  ok(count('setup-repo').includes('Sync now does not carry them.'), '…and said with the folder not set too');
+  ok(textOf(foldNamed(set, 'setup-repo').body).includes('These files reach your other computers only through this project’s git: commit and push here, pull there. Back up now does not carry them.'),
+    'Repository (set): only through the project’s git; Back up now does not carry them');
+  ok(count('setup-repo').includes('Back up now does not carry them.'), '…and said with the folder not set too');
   ok(S.travelsPill('bogus') === '' && S.TRAVELS_WORDS['this-computer'] === 'this computer only', 'an unknown channel draws nothing; the three words are the contract\'s');
 }
 
@@ -735,11 +735,11 @@ section('§18 a computer, in the reader (contract §C)');
   ok(!!saves && (saves[1].match(/<li>/g) || []).length === 1 && /Claude Code<\/span> · /.test(saves[1]) && /saved under “claude-code”/.test(saves[1]) && /Curator 3\.79\.0/.test(saves[1]) && !/3\.78\.0/.test(saves[1]),
     'each tool\'s NEWEST save only — with its date, the name it saved under and its Curator version', saves && saves[1]);
   ok(/Last synced/.test(here.bodyHtml) && /1 file here not on GitHub yet, across all domains\./.test(here.bodyHtml) && /1 file waiting on GitHub for this Mac\./.test(here.bodyHtml)
-    && /Sync now pulls and pushes your whole knowledge folder — every domain\./.test(here.bodyHtml), 'this computer: last sync, what it has to send, what waits, and how far Sync now reaches');
+    && /Back up now pulls and pushes your whole knowledge folder — every domain\./.test(here.bodyHtml), 'this computer: last sync, what it has to send, what waits, and how far Back up now reaches');
   const there = S.computerReaderContent(d, 1);
   ok(/saved under “main”/.test(there.bodyHtml) && /cur-setup-st-fix">not its own name “antigravity”/.test(there.bodyHtml), 'another computer\'s tool that saved under another name: flagged, "not its own name"', there.bodyHtml);
-  ok(/A newer handoff from it is waiting in your Personal Sync on GitHub\. Sync now before you start the agent\./.test(there.bodyHtml) && /data-setup-act="sync">Sync now</.test(there.bodyHtml),
-    'a handoff from it waiting: said, with Sync now');
+  ok(/A newer handoff from it is waiting in your Personal Sync on GitHub\. Back up now before you start the agent\./.test(there.bodyHtml) && /data-setup-act="sync">Back up now</.test(there.bodyHtml),
+    'a handoff from it waiting: said, with Back up now');
   ok(!/mem-setup-here/.test(there.bodyHtml), '…and it is not "this computer"');
   // A v3.78.0 server: no saves[].
   const o = S.computerReaderContent(maint(), 0);

@@ -12,7 +12,7 @@
  *                Sync then works (v4.2.0 behaviour; the candidate merged the
  *                old commit and failed every Sync after).
  *            A remote with no `main` at all: Push only sends everything, no
- *            question. The push half of Sync now assesses the commit the pull
+ *            question. The push half of Back up now assesses the commit the pull
  *            merged (one fetch per Sync, audit m5), also when the first
  *            fetch loses a ref race.
  *   §2  M2   the legacy N3 refusal changes nothing: no `curator.workTree` /
@@ -150,7 +150,7 @@ for (const variant of ['no fetch refspec', 'a refspec for another branch only'])
   eq(originMain(b), staleRef, `${variant}: CONTROL — origin/main really is stale on this computer`);
   use(b); write(dirB, { 'articles/wiki/concepts/from-b.md': 'b\n' });
   const s = await attempt(() => sync.sync());
-  eq(codeOf(s), 'ok', `${variant}: then Sync now works (it failed every time before)`);
+  eq(codeOf(s), 'ok', `${variant}: then Back up now works (it failed every time before)`);
   ok(remoteFiles(remote).includes('articles/wiki/concepts/from-b.md'), `${variant}: …and this computer's page reached the remote`);
 }
 {

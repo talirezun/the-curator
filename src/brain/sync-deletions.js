@@ -31,7 +31,7 @@
  * (the remote's copy for an outgoing deletion, this computer's for an
  * incoming one). A different set, or the same paths with other content,
  * gives another token, so a stale confirmation is refused and asked again.
- * HEAD is deliberately NOT part of it: Sync now's pull half makes its own
+ * HEAD is deliberately NOT part of it: Back up now's pull half makes its own
  * auto-save commit between the pull-side and push-side checks, and a token
  * bound to HEAD would ask the same question twice.
  */

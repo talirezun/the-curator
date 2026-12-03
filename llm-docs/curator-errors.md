@@ -14,7 +14,7 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 | sync-token-no-access | GitHub knows the token, but it is not allowed to write to this repository. | Give the token Contents: Read and write on the repository (fine-grained) or the repo scope (classic), then use Replace token, which opens under this message. |
 | sync-repo-not-found | GitHub has no repository at that address, or the token cannot see it. | Open the address in your browser to check it exists, and that the token has access to it. |
 | sync-offline | The Curator could not reach GitHub. | Check the internet connection. Some networks block git; try another one. |
-| sync-remote-ahead | GitHub has changes this computer does not have yet, so a push was refused. | Press Pull only (or Sync now, which pulls first), then push again. |
+| sync-remote-ahead | GitHub has changes this computer does not have yet, so a push was refused. | Press Pull only (or Back up now, which pulls first), then push again. |
 | sync-merge-conflict | What GitHub sent would overwrite files on this computer, or the same lines changed in both places. Sync stopped rather than choose for you. | Copy your domains folder somewhere safe before syncing again, then follow the merge-conflict steps in the Sync guide, or ask for help. |
 | sync-busy-retry | Another sync check (for example the MCP server or a second copy of the app) ran at the same moment. Nothing was changed. | Wait a moment, then try again. |
 | sync-held-back-collision | A file Sync does not send (one that looks like a secret) was changed here and on GitHub. Nothing was replaced. | See What Sync does not back up on the Sync page, move that file out of your knowledge folder, then sync again. |

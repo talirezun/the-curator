@@ -2852,7 +2852,7 @@ run their git reads with `--no-optional-locks`, and the one work-tree diff they 
 (`git diff … HEAD`) runs against a temporary **copy** of the index (`GIT_INDEX_FILE`):
 measured on git 2.48.1, porcelain `git diff` rewrites the index under `index.lock` when a
 file is stat-dirty and `--no-optional-locks` does not stop it, so a page's read used to
-make a Sync now pressed at that moment fail `sync-index-locked`. `/remote-status`'s fetch
+make a Back up now pressed at that moment fail `sync-index-locked`. `/remote-status`'s fetch
 still writes the remote-tracking ref (`origin/main`); nothing else is written.
 
 | Route | Guarded | Writes the work tree? |

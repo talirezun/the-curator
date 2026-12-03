@@ -51,7 +51,7 @@ import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
 import { fmtCount, fmtSize } from '../../shared/format.js';
-import { CHECK_AGAIN, SYNC_NOW } from '../../shared/verbs.js';
+import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
 import { wsDeleteLabel } from '../ws-delete.js';
 import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/bands.js';
 import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
@@ -448,7 +448,7 @@ export function agentsPanel(m) {
   // does not travel is said behind the section's ⓘ (projects.harness).
   if (m.unsynced) {
     out.push('<p class="prj-sub prj-quiet-line">' + esc(fmtCount(m.unsynced) + ' file' + (m.unsynced === 1 ? ' is' : 's are') + ' only on this computer (all domains)') + ' '
-      + button({ kind: 'quiet', size: 'sm', label: SYNC_NOW, attrs: { 'data-setup-act': 'sync' } }) + '</p>');
+      + button({ kind: 'quiet', size: 'sm', label: BACK_UP_NOW, attrs: { 'data-setup-act': 'sync' } }) + '</p>');
   }
   out.push(flow(m.repoHtml, 'repoHtml'));
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';

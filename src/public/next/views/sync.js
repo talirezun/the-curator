@@ -85,7 +85,7 @@
 // setSidebar/setMain in app.js now also REQUIRE a token (fail closed on
 // omission) — this view could no longer opt out even if it tried to.
 //
-// Cross-view write gate (this session's task): Push / Pull / Sync now /
+// Cross-view write gate (this session's task): Push / Pull / Back up now /
 // Disconnect all run `git` against the SAME work-tree that ingests and
 // Shared Brain pulls are writing wiki pages into — `git pull --no-rebase
 // -X theirs` can race a write in progress, and `git add -A` would snapshot
@@ -602,7 +602,7 @@ function onSyncRunChanged(mountToken) {
     let lost = false;
     try { lost = !document.activeElement || document.activeElement === document.body; } catch { lost = false; }
     // Push only / Pull only are Pro's (Changes); with Pro off the run's
-    // button is Sync now (phase 5: never body).
+    // button is Back up now (phase 5: never body).
     const btn = btnId && lost ? (document.getElementById(btnId) || document.getElementById('btn-sync-now')) : null;
     if (btn && typeof btn.focus === 'function') { try { btn.focus(); } catch { /* not focusable */ } }
   }
@@ -1299,7 +1299,7 @@ function splitDetail() {
     'nothing in your folder is changed.';
 }
 
-/** Sync now: the header's one primary action, its icon spinning while a sync runs. */
+/** Back up now: the header's one primary action, its icon spinning while a sync runs. */
 function syncNowButtonHtml(acting, disabled) {
   // The icon SPINS only while `acting === 'sync'` (this button's own run —
   // never `push`/`pull`, which are their own buttons with their own labels).
@@ -1307,12 +1307,12 @@ function syncNowButtonHtml(acting, disabled) {
   // button, at curator-spin's ONE 1.15s cadence (views/sync.css).
   return '<button type="button" class="btn btn-primary" id="btn-sync-now"' + (disabled ? ' disabled' : '') + '>' +
     '<span class="sync-now-icon' + (acting === 'sync' ? ' is-spinning' : '') + '">' + icon('refresh', 14) + '</span>' +
-    ' ' + (acting === 'sync' ? 'Syncing…' : SM_SYNC_NOW) +
+    ' ' + (acting === 'sync' ? 'Backing up…' : SM_BACK_UP_NOW) +
   '</button>';
 }
-const SM_SYNC_NOW = 'Sync now';
+const SM_BACK_UP_NOW = 'Back up now';
 
-/** Push only / Pull only — Pro's (Changes; proposal (c)1: Sync now does both, and the deletion guard still asks). */
+/** Push only / Pull only — Pro's (Changes; proposal (c)1: Back up now does both, and the deletion guard still asks). */
 function runButtonsHtml(acting, disabled) {
   return '<button type="button" class="btn btn-secondary" id="btn-sync-push"' + (disabled ? ' disabled' : '') + '>' + (acting === 'push' ? 'Pushing…' : 'Push only') + '</button>' +
     '<button type="button" class="btn btn-secondary" id="btn-sync-pull"' + (disabled ? ' disabled' : '') + '>' + (acting === 'pull' ? 'Pulling…' : 'Pull only') + '</button>';
@@ -1671,7 +1671,7 @@ function wireListeners() {
     // the way that puts them back (measured: Disconnect, then Merge).
     state.actionMessage = 'Cancelled. Nothing was changed: no file was deleted here or on GitHub.' +
       (ask.details && ask.details.direction === 'in'
-        ? ' To put these pages back on GitHub, choose Disconnect in \u201c\u00b7\u00b7\u00b7\u201d, then connect to the same repository again and choose Merge \u2014 keep both, then press Sync now.'
+        ? ' To put these pages back on GitHub, choose Disconnect in \u201c\u00b7\u00b7\u00b7\u201d, then connect to the same repository again and choose Merge \u2014 keep both, then press Back up now.'
         : '');
     render(myMountToken);
     const now = document.getElementById('btn-sync-now');
@@ -2192,7 +2192,7 @@ async function runSetup(mode, confirmOverwrite, token) {
     }
   }
   // THE PRESS'S CONTROL WENT WITH THE FORM (audit M3): after a successful
-  // connect (normal or adopt) the focus fell to <body>. It goes to Sync now,
+  // connect (normal or adopt) the focus fell to <body>. It goes to Back up now,
   // the connected page's one primary action.
   if (connected && isCurrentMount(token)) {
     const a = safeActive();
@@ -2233,7 +2233,7 @@ async function onAction(kind, token, opts) {
 // ── Result copy ─────────────────────────────────────────────────────────
 //
 // PARITY, and this is the reason it is written out rather than shortened.
-// "Sync now" is the primary action on this screen, and until v3.9.1 the
+// "Back up now" is the primary action on this screen, and until v3.9.1 the
 // bidirectional branch returned the bare string 'Sync complete.' — no
 // counts, no direction, nothing. Push-only and pull-only each reported
 // their number, so the ONE action the design makes prominent was the one

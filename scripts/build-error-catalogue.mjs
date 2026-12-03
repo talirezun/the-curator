@@ -210,7 +210,7 @@ export const ENTRIES = {
     todo: 'Check the internet connection. Some networks block git; try another one.' },
   'sync-remote-ahead': { section: 'sync',
     means: 'GitHub has changes this computer does not have yet, so a push was refused.',
-    todo: 'Press Pull only (or Sync now, which pulls first), then push again.' },
+    todo: 'Press Pull only (or Back up now, which pulls first), then push again.' },
   'sync-merge-conflict': { section: 'sync',
     means: 'What GitHub sent would overwrite files on this computer, or the same lines changed in both places. Sync stopped rather than choose for you.',
     todo: 'Copy your domains folder somewhere safe before syncing again, then follow the merge-conflict steps in the Sync guide, or ask for help.' },

@@ -470,7 +470,7 @@ try {
       activate(cA);
       await push();
 
-      // B syncs. One ordinary click of "Sync now".
+      // B syncs. One ordinary click of "Back up now".
       activate(cB);
       let pulled = null, threw = null;
       try { pulled = await pull(); } catch (e) { threw = e; }

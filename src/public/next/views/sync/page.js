@@ -17,7 +17,7 @@
 // table or fold is refused by scripts/test-sync-page.js (the kit guard).
 //
 // ── THE COLUMN ──────────────────────────────────────────────────────────────
-//   header      kicker Sync, the title, ONE sentence, Sync now, "···", ⓘ;
+//   header      kicker Sync, the title, ONE sentence, Back up now, "···", ⓘ;
 //               Pro adds the figure strip and the tab strip.
 //   alerts      EVERY warning, question, error, form and outcome — the
 //               deletion question, an error in full with its support line,

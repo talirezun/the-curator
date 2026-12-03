@@ -250,7 +250,7 @@ async function git(args, opts = {}) {
   if (!Array.isArray(args)) throw new TypeError('git() takes an argument array, never a command string');
   // opts.noOptionalLocks — a READ (sync fix round, audit 4): `git diff HEAD`
   // refreshes the index's stat cache and writes it back under index.lock when
-  // it can, so a page's read raced the user's own Sync now into
+  // it can, so a page's read raced the user's own Back up now into
   // `sync-index-locked` (24 of 25 runs under load). `--no-optional-locks`
   // tells git to skip that opportunistic write: a read never takes index.lock.
   const argv = [
@@ -2622,7 +2622,7 @@ function tildeShown(p) {
 // rev-parse, rev-list, merge-base), argv-only through gitRead(), which passes
 // `--no-optional-locks` so not even git's opportunistic index refresh is
 // written (sync fix round, audit 4: `git diff HEAD` used to take index.lock
-// and a Sync now pressed at that moment was refused sync-index-locked). The
+// and a Back up now pressed at that moment was refused sync-index-locked). The
 // one file read is a plugin settings file, to decide whether Sync holds it back.
 //
 // THE HYGIENE FILTER, THE STAGING GUARD'S (dropUnsafeFromIndex), ONE RULE

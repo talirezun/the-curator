@@ -40,8 +40,8 @@ problem is asymmetric, and so should the solution be.
 Working state lives at `state/<scope>/<machine>/current.md` and is written by an
 agent over MCP, usually while the person is doing something else. It reaches
 another machine only through Personal Sync — the user's own private GitHub
-repository. Today that requires two deliberate clicks by a human: **Sync now** on
-the machine that wrote the handoff, and **Sync now** on the machine that wants to
+repository. Today that requires two deliberate clicks by a human: **Back up now** on
+the machine that wrote the handoff, and **Back up now** on the machine that wants to
 read it.
 
 Two failure modes follow, and they are not the same failure mode:
@@ -556,7 +556,7 @@ MODIFIED:
   src/routes/config.js            — persist autoSync settings + health fields
   src/public/next/views/sync.js   — the toggle, the interval, the health line
   desktop/                        — menubar: pending-count, "pushed N h ago",
-                                    Sync now / Pull now, failure glyph
+                                    Back up now / Pull now, failure glyph
   docs/sync.md                    — a user-facing section; the ghost-prune warning
   docs/user-guide.md              — one paragraph
   docs/api-reference.md           — the new endpoints

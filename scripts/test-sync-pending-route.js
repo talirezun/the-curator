@@ -298,7 +298,7 @@ try {
     // STAT-DIRTY (sync fix round, audit 4): a tracked file whose content is
     // unchanged but whose mtime moved (an editor touching it, a copy, an
     // ingest that rewrote the same text). Plain `git diff HEAD` refreshes the
-    // index and WRITES it under index.lock — a Sync now pressed at that
+    // index and WRITES it under index.lock — a Back up now pressed at that
     // moment was refused sync-index-locked. The reads pass --no-optional-locks.
     const { utimes } = await import('node:fs/promises');
     const later = new Date(Date.now() + 60000);

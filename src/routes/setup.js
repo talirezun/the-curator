@@ -495,7 +495,7 @@ async function projectPayload(domain, project) {
     try {
       const { getStatus } = await import('../brain/sync.js');
       const st = await getStatus();
-      // `pending` counts EVERY domain's changes, and Sync now pushes and
+      // `pending` counts EVERY domain's changes, and Back up now pushes and
       // pulls the whole knowledge folder — `scope` says so (v3.78.0), so a
       // view never words it as this project's count.
       sync = { configured: st.configured === true, scope: 'all-domains', lastSync: st.lastSync || null, pending: Number.isInteger(st.changesCount) ? st.changesCount : null };

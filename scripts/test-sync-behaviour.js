@@ -30,7 +30,7 @@
  *      paintIdle's retry, refreshExtras painting only what changed.
  *   §E focus: the key a repaint restores (an id with its caret, a page
  *      action); a settled confirmed run whose button is Pro's falls back to
- *      Sync now, never body.
+ *      Back up now, never body.
  */
 import './test-helpers/format-globals.js';
 import { readFileSync } from 'node:fs';
@@ -86,7 +86,7 @@ const LIFT = ['freshState', 'renderConfigured', 'renderTokenPanel', 'renderDisco
   // set-aside outcome, the two foreign-card presses and focus.
   'checkingFigureHtml', 'statusReadFailedHtml', 'loadStatus', 'forgetAsideIfConnected', 'keptAsideOutcome', 'keepAsideOutcome',
   'onForeignUse', 'onForeignAsideGo', 'focusFirst', 'safeActive', 'foreignDecision', 'todayStamp'];
-const CONSTS = ['SPLIT_TITLE', 'SM_SYNC_NOW', 'MODE_HINTS', 'CHECKING_HOLD_MS', 'IDLE_RETRY_MS'];
+const CONSTS = ['SPLIT_TITLE', 'SM_BACK_UP_NOW', 'MODE_HINTS', 'CHECKING_HOLD_MS', 'IDLE_RETRY_MS'];
 
 function build(env) {
   const body = `
@@ -175,7 +175,7 @@ const DELETE_OUT = { count: 7, pages: 7, direction: 'out', byDomain: [{ domain: 
 const FIXTURES = [
   ['the deletion question (out)', (st) => { st.deletionAsk = { kind: 'sync', details: DELETE_OUT, confirmed: [], outcome: {} }; }, /would delete 7 pages from your GitHub backup \(articles 5 · work 2\)/],
   ['the deletion question (in)', (st) => { st.deletionAsk = { kind: 'pull', details: { ...DELETE_OUT, direction: 'in' }, confirmed: [], outcome: {} }; }, /would delete 7 pages on this computer/],
-  ['a run error with its technical detail and catalogue code', (st) => { st.actionError = 'GitHub has changes this computer does not have. Press Sync now to bring them in first.'; st.actionErrorDetail = 'rejected: fetch first'; st.actionErrorCode = 'sync-remote-ahead'; }, /GitHub has changes this computer does not have\..*Technical detail \(for support\): rejected: fetch first \(code: sync-remote-ahead\)/],
+  ['a run error with its technical detail and catalogue code', (st) => { st.actionError = 'GitHub has changes this computer does not have. Press Back up now to bring them in first.'; st.actionErrorDetail = 'rejected: fetch first'; st.actionErrorCode = 'sync-remote-ahead'; }, /GitHub has changes this computer does not have\..*Technical detail \(for support\): rejected: fetch first \(code: sync-remote-ahead\)/],
   ['a status read error with its detail', (st) => { st.statusError = 'Sync could not read the repository. Check the folder.'; st.statusErrorDetail = 'fatal: not a git repository'; }, /Sync could not read the repository\..*fatal: not a git repository/],
   ['a token error opens the token panel beside it', (st) => { st.actionError = 'GitHub refused the token. Paste a new one.'; st.actionErrorCode = 'sync-token-rejected'; }, /GitHub refused the token\..*Replace the GitHub token.*Check and save/],
   ['a Replace token form with its own error', (st) => { st.tokenForm = { ...st.tokenForm, open: true, error: 'GitHub did not accept that token. Nothing was changed.', detail: 'HTTP 401', code: null }; }, /GitHub did not accept that token\..*Technical detail \(for support\): HTTP 401/],
@@ -284,7 +284,7 @@ section('§B the two layouts');
   const simple = columnFor(null, false);
   ok(JSON.stringify(panelsOf(simple)) === '["now"]', 'Simple: one panel, Now', panelsOf(simple));
   ok(!/role="tablist"/.test(simple) && !/id="btn-sync-push"/.test(simple) && !/id="btn-sync-pull"/.test(simple), 'Simple: no tab strip, no Push only / Pull only (proposal (c)1)');
-  ok(/id="btn-sync-now"/.test(simple) && /id="sync-more"/.test(simple), 'Simple: Sync now and "···"');
+  ok(/id="btn-sync-now"/.test(simple) && /id="sync-more"/.test(simple), 'Simple: Back up now and "···"');
   ok(/data-stub-options="token,disconnect"/.test(simple), '"···" holds Replace token… and Disconnect…');
   ok(/More in Pro: Push only and Pull only, changes by domain, the list of files\./.test(words(simple)), 'Simple: the More in Pro line');
   ok(!/DOMAINS BACKED UP/i.test(simple), 'the sidebar list is gone');
@@ -297,9 +297,9 @@ section('§B the two layouts');
   const fallback = columnFor(null, false, 'connection');
   ok(JSON.stringify(panelsOf(fallback)) === '["now"]' && !/data-syn-panel="now"[^>]* hidden>/.test(fallback), 'a remembered Pro tab with Pro off: Now, shown');
   const busy = columnFor((st, v) => { v.setBusy(true); }, false);
-  ok(/id="btn-sync-now" disabled/.test(busy) && /data-stub-options="token:off,disconnect:off"/.test(busy), 'a write elsewhere: Sync now and both menu actions disabled, and the notice says why');
+  ok(/id="btn-sync-now" disabled/.test(busy) && /data-stub-options="token:off,disconnect:off"/.test(busy), 'a write elsewhere: Back up now and both menu actions disabled, and the notice says why');
   const running = columnFor((st) => { st.acting = 'sync'; }, true, 'changes');
-  ok(/sync-now-icon is-spinning/.test(running) && /Syncing…/.test(running) && /id="btn-sync-push" disabled/.test(running), 'a running sync: the icon turns, every run button waits');
+  ok(/sync-now-icon is-spinning/.test(running) && /Backing up…/.test(running) && /id="btn-sync-push" disabled/.test(running), 'a running sync: the icon turns, every run button waits');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -412,7 +412,7 @@ section('§E focus');
   ok(V.focusKeyOf({ id: 'sync-token-input', getAttribute: () => null }) === null, 'the token field: its own focusPending owns it');
   // onSyncRunChanged's fallback: Push only / Pull only are Pro's; with Pro off the confirmed run's button is gone.
   const fn = extract('onSyncRunChanged');
-  ok(/document\.getElementById\(btnId\) \|\| document\.getElementById\('btn-sync-now'\)/.test(fn), 'a settled confirmed run whose button is gone falls back to Sync now (never body)');
+  ok(/document\.getElementById\(btnId\) \|\| document\.getElementById\('btn-sync-now'\)/.test(fn), 'a settled confirmed run whose button is gone falls back to Back up now (never body)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

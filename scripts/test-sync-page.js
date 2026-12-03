@@ -114,7 +114,7 @@ section('§3 Pro\'s models');
 // ═══════════════════════════════════════════════════════════════════════════
 section('§4 the header, both modes');
 {
-  const base = { sentence: M.statusSentence({ status, remote }, NOW), statusMark: '<span class="sync-checking"> — checking…</span>', primaryHtml: '<button id="btn-sync-now">Sync now</button>', menuHtml: '<button id="sync-more">···</button>', tiles: M.syncTiles({ status, remote, domains: ['a'] }, NOW), tab: 'changes', connected: true };
+  const base = { sentence: M.statusSentence({ status, remote }, NOW), statusMark: '<span class="sync-checking"> — checking…</span>', primaryHtml: '<button id="btn-sync-now">Back up now</button>', menuHtml: '<button id="sync-more">···</button>', tiles: M.syncTiles({ status, remote, domains: ['a'] }, NOW), tab: 'changes', connected: true };
   const simple = P.syncHeader({ ...base, pro: false });
   const pro = P.syncHeader({ ...base, pro: true });
   // 2026-12-02 (B-25): the place reads Backup on screen; the view id stays sync.
@@ -124,7 +124,7 @@ section('§4 the header, both modes');
   ok(/data-kit-tabs="synt"/.test(pro) && /cur-ov/.test(pro), 'Pro: the tab strip and the figure strip');
   ok(/aria-selected="true"[^>]*data-kit-tab="changes"/.test(pro), 'Pro: the remembered tab is the selected one');
   ok([...pro.matchAll(/data-kit-tab="([a-z]+)"/g)].map((m) => m[1]).join() === 'now,changes,connection', 'Now · Changes · Connection');
-  ok(/id="btn-sync-now"/.test(simple) && /id="sync-more"/.test(simple) && /sync-page-info/.test(simple), 'Sync now, "···" and the page ⓘ in both');
+  ok(/id="btn-sync-now"/.test(simple) && /id="sync-more"/.test(simple) && /sync-page-info/.test(simple), 'Back up now, "···" and the page ⓘ in both');
   const notConnected = P.syncHeader({ pro: true, sentence: M.NOT_CONNECTED_SENTENCE, connected: false });
   ok(!/role="tablist"/.test(notConnected) && !/cur-ov/.test(notConnected), 'not connected: no tabs and no strip in either mode');
 }

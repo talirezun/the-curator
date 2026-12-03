@@ -12,7 +12,7 @@
 // A project worked on by several agent tools, on several computers, works
 // only while a list of preconditions holds (the user guide's §13d checklist).
 // This step shows which of them is false RIGHT NOW, on this computer, and the
-// one safe action for each: copy, reveal, use a folder, or Sync now.
+// one safe action for each: copy, reveal, use a folder, or Back up now.
 //
 // ── THE v3.78.0 SHAPE (the maintainer's approved design, 2026-09-28) ───────
 // · NO SUMMARY CARD. Nothing shows when nothing is wrong. Every to-fix item is
@@ -625,7 +625,7 @@ function fixButton(fx, f, repo, primary) {
         + escapeHtml(word) + '</a>';
     }
     case 'sync':
-      return b('sync', label('Sync now'));
+      return b('sync', label('Back up now'));
     case 'change-repo':
       return b('change-repo', label('Change folder'));
     case 'choose-folder':
@@ -766,8 +766,8 @@ export const FOLD_TRAVELS = Object.freeze({
 
 /** The one count line each fold carries about how its contents travel. */
 export const TRAVELS_LINES = Object.freeze({
-  'setup-repo': 'These files reach your other computers only through this project’s git: commit and push here, pull there. Sync now does not carry them.',
-  'setup-computers': 'Handoffs, the brief and Documents travel by Sync now — not by the project’s git.',
+  'setup-repo': 'These files reach your other computers only through this project’s git: commit and push here, pull there. Back up now does not carry them.',
+  'setup-computers': 'Handoffs, the brief and Documents travel by Back up now — not by the project’s git.',
   'setup-tools': 'MCP settings, skills and hooks are set up on each computer; nothing syncs them.',
 });
 
@@ -1021,7 +1021,7 @@ function computersBody(data) {
   let count;
   let doors;
   if (sync.configured) {
-    const bits = ['Sync now pulls and pushes your whole knowledge folder — every domain.'];
+    const bits = ['Back up now pulls and pushes your whole knowledge folder — every domain.'];
     if (Number.isInteger(sync.pending) && sync.pending > 0) bits.push(plural(sync.pending, 'file') + ' not on GitHub, across all domains.');
     const waiting = Array.isArray(sync.incoming) ? sync.incoming.length : null;
     let checked = '';
@@ -1030,7 +1030,7 @@ function computersBody(data) {
         + escapeHtml(waiting === null ? '.' : (waiting ? ': ' + plural(waiting, 'file') + ' waiting there' + (sync.incomingCapped ? ' (first 20 files)' : '') + '.' : ': nothing waiting there.'));
     } else if (waiting === null) checked = ' ' + escapeHtml('GitHub was not checked recently.');
     count = '<div class="mem-ws-count">' + escapeHtml(TRAVELS_LINES['setup-computers']) + ' ' + escapeHtml(bits.join(' ')) + checked + '</div>';
-    doors = btn2('sync', 'Sync now') + (waiting === null ? btnG('check-github', 'Check GitHub') : '') + btnG('open-sync', 'Open Sync');
+    doors = btn2('sync', 'Back up now') + (waiting === null ? btnG('check-github', 'Check GitHub') : '') + btnG('open-sync', 'Open Sync');
   } else {
     count = '<div class="mem-ws-count">' + escapeHtml(TRAVELS_LINES['setup-computers'])
       + ' Personal Sync is not set up on this computer, so other computers’ saves do not reach it.</div>';
@@ -1235,13 +1235,13 @@ export function harnessList(data) {
   return '<ul class="mem-hr-list" aria-label="Agent harnesses for this project">' + tools.map((t) => harnessRow(t, data)).join('') + '</ul>';
 }
 
-/** "N files here are not on GitHub yet" + Sync now — an outcome, so on screen in both modes (§3.5, D9). Pure. */
+/** "N files here are not on GitHub yet" + Back up now — an outcome, so on screen in both modes (§3.5, D9). Pure. */
 export function unsyncedLine(data) {
   const sync = (data && data.sync) || {};
   if (!sync.configured || !Number.isInteger(sync.pending) || sync.pending <= 0) return '';
   return noteHtml(ICON_CIRC, escapeHtml(plural(sync.pending, 'file') + ' here ' + (sync.pending === 1 ? 'is' : 'are') + ' not on GitHub yet, across all domains.'),
-    escapeHtml('Your other computers see this project’s newest handoff only after you Sync now here.'),
-    btn2('sync', 'Sync now'), 'mem-setup-unsynced');
+    escapeHtml('Your other computers see this project’s newest handoff only after you Back up now here.'),
+    btn2('sync', 'Back up now'), 'mem-setup-unsynced');
 }
 
 /** The three travel routes, said ONCE, at the foot of the step (§3.5). Pure. */
@@ -1249,7 +1249,7 @@ export function routeLineHtml(data) {
   const sync = (data && data.sync) || {};
   const g = (key) => '<span class="mem-setup-route-glyph" data-travels="' + key + '">' + SVG(GLYPH[key], 12) + '</span>';
   const knowledge = sync.configured
-    ? 'Handoffs, the brief and Documents travel by Sync now'
+    ? 'Handoffs, the brief and Documents travel by Back up now'
     : 'Handoffs, the brief and Documents travel by Personal Sync, which is not set up on this computer';
   const item = (key, words) => '<span class="mem-setup-route-item">' + g(key) + escapeHtml(words) + '</span>';
   return '<p class="mem-setup-route">'
@@ -1348,7 +1348,7 @@ export function renderSetupBody(s, ui = {}) {
   const pa = typeof ui.proDrawnAttr === 'function' ? ui.proDrawnAttr() : '';
   return '<div class="mem-ss-stack mem-setup-stack">'
     + recheckErr + toFixNotes(data) + repoNote + repoErr
-    // v4.2.0 fix (e2e DEF-4): "N files here are not on GitHub yet · Sync now"
+    // v4.2.0 fix (e2e DEF-4): "N files here are not on GitHub yet · Back up now"
     // is an outcome, so with Pro on too it is on screen, never inside the
     // closed Computers fold.
     + unsyncedLine(data)
@@ -1923,7 +1923,7 @@ export const ITEM_ROUTE = Object.freeze({ mcp: 'this-computer', skills: 'this-co
 export function routeWords(key, simple, word = 'computer') {
   if (key === 'this-computer') return simple ? 'this ' + word + ' only' : 'this computer only';
   if (key === 'project-git') return 'project’s git';
-  if (key === 'personal-sync') return simple ? 'Sync now' : 'the note: Sync now';
+  if (key === 'personal-sync') return simple ? 'Back up now' : 'the note: Back up now';
   return '';
 }
 
@@ -2625,14 +2625,14 @@ export function computerReaderContent(data, idx) {
           ? plural(sync.pending, 'file') + ' here not on GitHub yet, across all domains.' : 'Nothing here waiting to be sent.')];
       const waiting = Array.isArray(sync.incoming) ? sync.incoming.length : null;
       if (waiting !== null) syncLines.push(escapeHtml(waiting ? plural(waiting, 'file') + ' waiting on GitHub for this ' + thisMachine() + '.' : 'Nothing waiting on GitHub.'));
-      syncLines.push(escapeHtml('Sync now pulls and pushes your whole knowledge folder — every domain.'));
+      syncLines.push(escapeHtml('Back up now pulls and pushes your whole knowledge folder — every domain.'));
     }
   } else {
     syncLines = [escapeHtml(g.waiting
-      ? 'A newer handoff from it is waiting in your Personal Sync on GitHub. Sync now before you start the agent.'
-      : 'Its saves reach this ' + thisMachine() + ' after it syncs and you Sync now here. Its own sync time is not recorded here.')];
+      ? 'A newer handoff from it is waiting in your Personal Sync on GitHub. Back up now before you start the agent.'
+      : 'Its saves reach this ' + thisMachine() + ' after it syncs and you Back up now here. Its own sync time is not recorded here.')];
   }
-  const syncDoors = sync.configured && (g.thisComputer || g.waiting) ? '<span class="mem-k-doors">' + btn2('sync', 'Sync now') + '</span>' : '';
+  const syncDoors = sync.configured && (g.thisComputer || g.waiting) ? '<span class="mem-k-doors">' + btn2('sync', 'Back up now') + '</span>' : '';
   const bodyHtml = '<div class="mem-setup-reader">' + head + installs + savesHtml
     + sec('Personal Sync', ul(syncLines) + syncDoors)
     + '<p class="mem-setup-ev-foot">' + escapeHtml(TRAVELS_LINES['setup-computers']) + '</p>'

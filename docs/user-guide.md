@@ -1411,7 +1411,7 @@ Then, at the **bottom of the rail**, separated by a gap:
 | Rail footer | Caption | What it's for |
 |---|---|---|
 | **☀/☾ theme toggle** | — | Switch between the dark and light themes. Also in **Settings → General → Appearance**, alongside a **text size** control — four steps from compact to largest, applied across the whole app and remembered in this browser. It scales the type, button and text-box labels included; control heights and icons deliberately stay put, so buttons don't grow into each other. |
-| **Backup** | Backup | Back your wiki up to a private GitHub repository and carry it to your other computers (it was captioned **Sync** until 2026-12; the page is titled **Backup and your computers**, and its button is still **Sync now**). |
+| **Backup** | Backup | Back your wiki up to a private GitHub repository and carry it to your other computers (it was captioned **Sync** until 2026-12; the page is titled **Backup and your computers**, and its button is still **Back up now**). |
 | **Pro switch** *(v4.2.0)* | Pro | The simple layout, or every detail and control in tables. Directly above Settings, so it is on every screen; free, and never hides a warning, a cost or a task — see [§7c](#7c-simple-and-pro). |
 | **Settings** | Settings | Five tabs: General (version, updates, appearance, Pro), AI model & keys (keys, your model, spending limits), Knowledge folder, Agents, Trash. |
 
@@ -1766,7 +1766,7 @@ the same count.
 | Tab | Simple shows | Pro adds |
 |---|---|---|
 | **Next session** | **Before your next session** (above). **The latest note** as a compact card — the harness's monogram, computer and age, the headline, one line and counts such as *"3 next steps · 1 open question · 2 more parts"* — which opens the **note drawer**. Lines from the card flow into **Picks it up on this Mac**: one pick per agent harness with a state word — **✓ Resumes**, **◆** a reason word, or **○ Not connected here** (with a quiet **Connect…**). Then **Other work-streams**, then a **History** row (*"N saves in 30 days · N computers · N agent harnesses"*) that opens the **History drawer** | **Saves · last 7 days** (dots on lanes per computer), each pick's last save age, and saves-per-day bars on the History row |
-| **Agent harnesses** | **On this Mac** with *"checked … ago"* and **Check again**. **The steps table**: one row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, for example *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, for example *"1 day"*) → **Next session** (Resumes, or a reason word). A row's name opens its drawer. **Other computers** is one **row**: last save …, by …, and *"Can't be seen from here"* with a static **?** glyph. **This project's instructions**: file chips (*"✓ CLAUDE.md · current + your edits"*, *"◆ AGENTS.md · old"*), **Copy the instructions** (the primary when a file is old) and a **›** to the instructions drawer. Notices: files only on this computer (**Sync now**) and what does not travel. Full chapter: [§13e](#13e-the-setup-check-in-the-app) | Another computer is a **column** (each harness's last save there, or *"never saved there"*); **Skills on this Mac** (one row per skills folder, which harnesses read it, **Up to date** / **Skills old**) |
+| **Agent harnesses** | **On this Mac** with *"checked … ago"* and **Check again**. **The steps table**: one row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, for example *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, for example *"1 day"*) → **Next session** (Resumes, or a reason word). A row's name opens its drawer. **Other computers** is one **row**: last save …, by …, and *"Can't be seen from here"* with a static **?** glyph. **This project's instructions**: file chips (*"✓ CLAUDE.md · current + your edits"*, *"◆ AGENTS.md · old"*), **Copy the instructions** (the primary when a file is old) and a **›** to the instructions drawer. Notices: files only on this computer (**Back up now**) and what does not travel. Full chapter: [§13e](#13e-the-setup-check-in-the-app) | Another computer is a **column** (each harness's last save there, or *"never saved there"*); **Skills on this Mac** (one row per skills folder, which harnesses read it, **Up to date** / **Skills old**) |
 | **What they read** | One **bar** — *"≈3,800 words"* in Simple, tokens in Pro — in named parts, then four rows with one action each: **Brief** (Edit) · **Documents** (Add…; *"none yet"* when empty, no empty notice) · **Knowledge** (Add a domain; *"searched when needed, not read first"*) · **Reading budget** (›, its drawer) | **Against the window**: chips to compare 200K, 400K, 1M and this computer's setting |
 
 **The bar on What they read.** The parts, in the order a session meets them: **The Curator's guide**
@@ -2111,7 +2111,7 @@ project:
 > (get_project_context), read the latest handoff, and continue where the last agent left off.*
 
 Paste it into any connected agent harness — a new conversation, another harness, another computer
-after **Sync now** — and it picks the work up from the note above.
+after **Back up now** — and it picks the work up from the note above.
 
 **Other work-streams** lists the next few handoffs, one row each (headline, then *agent harness ·
 computer · age*); a row opens that note in the reader. Pro lists more of them. **This work-stream's
@@ -2352,9 +2352,9 @@ list of the others. A copy from
 elsewhere is marked — the note's footer and History's **Computer** column name it, the reader shows a
 **synced from another machine** chip, and the agent's read carries `machineIsThisMachine: false`,
 which tells it to say so and to check the next steps against *this* checkout before acting. Two habits make it work: press
-**Sync now** (in **Sync**, [§15](#15-sync-across-computers)) **before you start** and **after your
+**Back up now** (in **Sync**, [§15](#15-sync-across-computers)) **before you start** and **after your
 last save**. The brief is the one file with no machine in its path, so edit it on one computer and
-sync before editing it on the other. **Sync now carries none of the project's own files** — a
+sync before editing it on the other. **Back up now carries none of the project's own files** — a
 `CLAUDE.md`, `AGENTS.md` or `.curator-project` reaches the other computer only by `git push` and
 `git pull` ([what travels how](#what-travels-between-your-computers-and-how)).
 **A conversation that is already open won't know about saves
@@ -2515,8 +2515,8 @@ Yes to both — **two different things travel by two different routes**:
 | What | Travels by | Before you start | When you stop |
 |---|---|---|---|
 | **Your code** | The project's own git remote — clone it on both computers | `git pull` | Commit and `git push` |
-| **Working state** — the brief, handoffs, Journal, Documents | The Curator's **Personal Sync** — your private knowledge repository ([§15](#15-sync-across-computers)) | **Sync now** | **Sync now**, *after* the last save |
-| **`CLAUDE.md` / `AGENTS.md` / `GEMINI.md`, `.curator-project`** | The project's own git, like the code — **Sync now never carries them** | `git pull` | Commit and `git push` |
+| **Working state** — the brief, handoffs, Journal, Documents | The Curator's **Personal Sync** — your private knowledge repository ([§15](#15-sync-across-computers)) | **Back up now** | **Back up now**, *after* the last save |
+| **`CLAUDE.md` / `AGENTS.md` / `GEMINI.md`, `.curator-project`** | The project's own git, like the code — **Back up now never carries them** | `git pull` | Commit and `git push` |
 | **MCP settings, skills, hooks** | *(v3.79.0)* **This computer only** — nothing syncs them; set up each on every computer | — | — |
 
 The whole picture, with a diagram, a walkthrough of a day on two computers and the common
@@ -2524,7 +2524,7 @@ mistakes: [What travels between your computers, and how](#what-travels-between-y
 
 The per-computer handoff copy is what makes this safe: the laptop and the desktop each save into
 their own folder, so neither overwrites the other even when you forget to sync. Start the second
-computer's session with scope **`latest`** — after **Sync now**, the handoff that just arrived from
+computer's session with scope **`latest`** — after **Back up now**, the handoff that just arrived from
 the other computer is ordered ahead of your own by **the agent's own recorded save time**, not by
 when the file landed on this disk (that file-arrival time is used only as a fallback, when no agent
 time was recorded at all), so `latest` opens whichever copy was genuinely written last, and the
@@ -2555,8 +2555,8 @@ across the whole project — so name the one you want rather than assuming `late
 **3 — Laptop by day, desktop in the evening.**
 
 1. Nothing to set up for state beyond Personal Sync on both, and the code repository cloned on both.
-2. Laptop, end of day: the agent saves → **Sync now** → `git push`.
-3. Desktop: `git pull` → **Sync now** → *"resume"*. The agent opens `latest` — the laptop's
+2. Laptop, end of day: the agent saves → **Back up now** → `git push`.
+3. Desktop: `git pull` → **Back up now** → *"resume"*. The agent opens `latest` — the laptop's
    handoff — and says it came from another machine.
 4. The desktop's save lands in the desktop's own folder under the same scope. the **History** drawer *(Pro)* now shows
    the work-stream twice, once per computer, and the next read on either computer opens the newer one.
@@ -2810,7 +2810,7 @@ notice at all.
 | **The last save replaced a larger handoff.** | The agent overrode the guard that normally refuses a small save over a much larger one | Nothing the agent sent was lost, but the longer document it overwrote cannot be recovered |
 | **Two agents are writing the same handoff.** *(error)* | Two agent harnesses saved into the same handoff file and are overwriting each other | Give each agent its own work-stream ([the pattern](#several-agent-tools-on-one-computer)). The journal keeps both trails |
 | **There is newer state in this project.** | Another work-stream in this project holds something more recent than the note on screen | Check it in **Other work-streams** or the **History** drawer *(Pro)* |
-| **‹computer› saved after this computer.** | Another computer saved more recently than this one — the same reading the menu bar gives | **Sync now** before you continue, or that work waits there |
+| **‹computer› saved after this computer.** | Another computer saved more recently than this one — the same reading the menu bar gives | **Back up now** before you continue, or that work waits there |
 | **An agent saved here since you opened this page.** | A save landed while you were looking, and the note on screen does not show it yet (when the Now card has already read the newer note — or is reading it — the row is not drawn) | Press **Reload** |
 | **Some state here is on disk but is not being read.** | Part of this project's state exists on disk but could not be read by name | The page says so rather than silently showing fewer notes than there are |
 | **This handoff is longer than the state budget.** | The note is over the size a read returns | The tail is not shown; the file is complete up to that budget |
@@ -2963,7 +2963,7 @@ Chat and Settings follow in later releases, so for a while the two generations s
 | **Fold** | The one chevron row | Explanations and optional steps only — never a warning, a cost or an outcome |
 
 Plus **one page shape** (a header, one status sentence, a tab strip, then rows or a table) and
-**one verb list** — *Check again*, *Sync now*, *Connect*, *Add*, *Open* — so one action has one name
+**one verb list** — *Check again*, *Back up now*, *Connect*, *Add*, *Open* — so one action has one name
 on every screen.
 
 ### Reading the screen
@@ -4824,7 +4824,7 @@ If GitHub Sync is on, a delete still reaches GitHub on your next Sync, and from 
 
 If one of these is refused because something else is writing to that domain right now (an ingest, a sync, an MCP write), you get a clearly-marked **"Not done — the server refused this."** message in the same card — not a silent failure. Wait for the other operation to finish and try again.
 
-Changes are reflected everywhere in the app and in Obsidian instantly — no restart needed. If sync is configured, run **Sync now** soon after a rename or delete so your other computers stay consistent.
+Changes are reflected everywhere in the app and in Obsidian instantly — no restart needed. If sync is configured, run **Back up now** soon after a rename or delete so your other computers stay consistent.
 
 > 📖 **Going deeper?** The full reference — schema anatomy, manual setup, custom templates for History / Health / Legal / etc., and (importantly) **how domains relate to each other** (siloed by default, accidental Obsidian edges, the four-level model) — lives in **[docs/domains.md](domains.md)**.
 
@@ -6361,7 +6361,7 @@ agent harness in one flow. `my-curator doctor` is the terminal version of the sa
 **Read this first if you work on one project from two computers.** Everything a project needs
 reaches your other computer by **one of three routes**, and the routes never mix. Most setup
 mistakes come from expecting one route to carry something that travels by another — for example,
-expecting **Sync now** to bring a `CLAUDE.md`.
+expecting **Back up now** to bring a `CLAUDE.md`.
 
 Two words used below: a **handoff** is the note an agent saves about where the work stands; a
 **scope** is the name a handoff is saved under (for example `claude-code`).
@@ -6378,12 +6378,12 @@ flowchart LR
         C["② the PROJECT's own repository<br/><i>git</i>"]
     end
     subgraph MB["MAC B"]
-        B1["The Curator's knowledge folder<br/>the same files, after Sync now"]
+        B1["The Curator's knowledge folder<br/>the same files, after Back up now"]
         B2["the project folder (git clone)<br/>the same files, after git pull"]
         B3["③ set up again on this computer<br/>nothing syncs it"]
     end
-    A1 <-->|"Sync now"| K
-    K <-->|"Sync now"| B1
+    A1 <-->|"Back up now"| K
+    K <-->|"Back up now"| B1
     A2 <-->|"git push / git pull"| C
     C <-->|"git pull / git push"| B2
     A3 -.-|"nothing travels"| B3
@@ -6395,8 +6395,8 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 
 | What | Where it lives | How it reaches your other computer | What you do | What the app shows if it's missing |
 |---|---|---|---|---|
-| A project's **brief, handoffs, journal and Documents** | Your knowledge folder (`domains/<domain>/state/<project>/`) | ① Personal Sync | **Sync now** (the **Backup** icon in the rail — captioned *Sync* until 2026-12) — before you start, and after the last save | On the other computer: *"‹computer› saved a newer handoff; it's waiting in your Personal Sync on GitHub."* with a **Sync now** button, once the app's last check of GitHub has seen it. On this computer, the **Agent harnesses** tab says *"N files are only on this computer"* with **Sync now** |
-| **Wiki pages, chat conversations, domain schemas, Health dismissals** | Your knowledge folder (`domains/`) | ① Personal Sync — the same **Sync now** | The same | Not a Setup check — the **Sync** badge counts what is not on GitHub yet |
+| A project's **brief, handoffs, journal and Documents** | Your knowledge folder (`domains/<domain>/state/<project>/`) | ① Personal Sync | **Back up now** (the **Backup** icon in the rail — captioned *Sync* until 2026-12) — before you start, and after the last save | On the other computer: *"‹computer› saved a newer handoff; it's waiting in your Personal Sync on GitHub."* with a **Back up now** button, once the app's last check of GitHub has seen it. On this computer, the **Agent harnesses** tab says *"N files are only on this computer"* with **Back up now** |
+| **Wiki pages, chat conversations, domain schemas, Health dismissals** | Your knowledge folder (`domains/`) | ① Personal Sync — the same **Back up now** | The same | Not a Setup check — the **Sync** badge counts what is not on GitHub yet |
 | Your **source files** (`raw/`: the PDFs and text files you ingested) | Your knowledge folder | **Never synced** — they stay on the computer you ingested on | Copy them yourself if you need them elsewhere | — |
 | **The code**, **`CLAUDE.md` / `AGENTS.md` / `GEMINI.md`**, and **`.curator-project`** | The project folder (a git clone) | ② The project's own git | Commit and `git push` here; `git pull` there (the first time, `git clone`) | *"AGENTS.md in ‹folder› has no Curator instructions…"* · *"‹folder› has no .curator-project…"* · *".curator-project isn't committed…"* · *"…is committed but not pushed"* |
 | **Where the project folder is** on this computer | This computer's app settings | ③ Nothing — the path differs per computer | **Agent harnesses** → **Use** a folder it found, or **Choose another folder** (or **Set the folder** / **Change folder** in the instructions drawer) | The Agent harnesses tab asks *"Where is ‹project›'s code on this Mac?"*; a moved or deleted folder reads *"‹folder› isn't on this Mac."* |
@@ -6408,12 +6408,12 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 
 #### A day with two computers
 
-1. **Mac A, before you start.** In the project folder, `git pull`. In The Curator, **Sync now**.
+1. **Mac A, before you start.** In the project folder, `git pull`. In The Curator, **Back up now**.
 2. **Work.** Start a new conversation in your agent harness. It reads the project's context first, then
    works, and saves a handoff under its own scope as it goes.
-3. **Mac A, when you stop.** Make sure the agent saved (ask it to, if it didn't). Then **Sync now**
+3. **Mac A, when you stop.** Make sure the agent saved (ask it to, if it didn't). Then **Back up now**
    — *after* the last save. Commit and `git push` the code.
-4. **Mac B, before you start.** **Sync now**, then `git pull` in the project folder.
+4. **Mac B, before you start.** **Back up now**, then `git pull` in the project folder.
 5. **Work on Mac B.** Start a new conversation (or say *"continue"* in an open one). It opens the
    newest handoff — the one Mac A just saved — and should say it came from another machine.
 6. **Mac B, when you stop.** Step 3 again. Next time on Mac A, start from step 1.
@@ -6422,18 +6422,18 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 
 | Mistake | What happens | What the app shows |
 |---|---|---|
-| No **Sync now** on Mac A after the last save | Mac B's agent opens an older handoff | Nothing on Mac B — the handoff never reached GitHub. Mac A's **Agent harnesses** tab says *"N files are only on this computer"* |
-| No **Sync now** on Mac B before starting | Same: an older handoff | On Mac B: *"‹Mac A› saved a newer handoff; it's waiting in your Personal Sync on GitHub."* with **Sync now** |
+| No **Back up now** on Mac A after the last save | Mac B's agent opens an older handoff | Nothing on Mac B — the handoff never reached GitHub. Mac A's **Agent harnesses** tab says *"N files are only on this computer"* |
+| No **Back up now** on Mac B before starting | Same: an older handoff | On Mac B: *"‹Mac A› saved a newer handoff; it's waiting in your Personal Sync on GitHub."* with **Back up now** |
 | Instructions pasted into `AGENTS.md` on Mac A, but not committed and pushed | Mac B's copy has no instructions; its tool doesn't know the project and may save under another tool's scope | On Mac B: *"AGENTS.md in ‹folder› has no Curator instructions…"*. On Mac A, the file's reader says *"Not committed to the project's git yet."* |
 | `.curator-project` created but not committed (or not pushed) | Agents and hooks on Mac B can't tell which project the folder is | On Mac A: *"…isn't committed…"* or *"…is committed but not pushed"*. On Mac B: *"‹folder› has no .curator-project…"* |
 | No `git pull` on Mac B | Mac B keeps the old instruction files and marker | The same lines as the two rows above, until you pull |
-| Expecting **Sync now** to bring `CLAUDE.md` or `AGENTS.md` | It never will — those travel by the project's git | The same *"no Curator instructions"* line |
+| Expecting **Back up now** to bring `CLAUDE.md` or `AGENTS.md` | It never will — those travel by the project's git | The same *"no Curator instructions"* line |
 | Expecting to paste the instructions into the agent app itself | Nothing to paste there: the agent reads `AGENTS.md` / `CLAUDE.md` / `GEMINI.md` from the folder you open it in | **Agent harnesses**: the instructions row and drawer and each agent's *Knows this project* line — *"Nothing to paste into ‹agent› itself — it reads ‹file› from the folder you open."* with **Copy the instructions** and **Show the file** |
 | Opening the agent in a folder above the project, or in another copy of it | It reads that folder's instructions (or none) | **Agent harnesses**: *"Another copy of ‹project› is on this Mac."* (with how far behind it is, as of its last fetch); the agent's **Which folder, and how to check?** sheet |
 | The tool, its skills or its MCP entry never set up on Mac B | The agent on Mac B has no Curator tools, or older skills | On Mac B: the agent harness's row is not **Resumes**; its setup steps show which step is left |
 
 **The three routes, in the app.** The Agent harnesses tab's **Record** band carries them as a table — **What ·
-Travels by** — Notes, the brief, documents and the wiki: **Sync now**; the instruction file and
+Travels by** — Notes, the brief, documents and the wiki: **Back up now**; the instruction file and
 `.curator-project`: **your project's git**; the agent connection, skills and hooks: **set up on each
 computer** ([§13e](#13e-the-setup-check-in-the-app)).
 
@@ -6489,7 +6489,7 @@ asserted.
 | 3 | **Both skills, current, in every agent harness** | Once per tool, per computer — and again after every release that changes a skill | Download the two `.zip` files from step ② of the tool's guide, or copy the whole `skills/my-curator/` and `skills/curator-continuity/` folders, to where that tool reads skills (below) | Ask *"what skills are available?"* | The agent harness's drawer on **Agent harnesses** — its *Knows how to use The Curator* line (Pro: the **Skills** column). A notice when a skill is older than the app's copy, or one of the two is missing; *can't check here* for skills held by your Claude account |
 | 4 | **The Copy agent instructions block at the TOP of both `CLAUDE.md` and `AGENTS.md`** | Once per project repository — and again after a release that changes the block | **Copy the instructions** for **this** project (the Agent harnesses tab's **This project's instructions** row, any agent's *Knows this project* line, or the Projects page's **"···"** menu), paste at the very top of each file, then commit and push | The agent's first reply names the rules from your brief | **Agent harnesses**: the instructions row and drawer, each agent's *Knows this project* line (Pro: the **Instructions** column), and a notice per file in trouble — *no Curator block*, *names ‹other project›*, *block outdated*, *block doesn't name the domain*, *block past what it reads*. A block with your own additions reads *current, with your edits* (Ready). A file opens in the reader, block framed, with what differs listed |
 | 5 | **Commit `.curator-project`** | Once per project repository | **Copy marker line**, into a file named `.curator-project` at the repository root; commit and push it. Setup's to-fix line hands you one command that does all three | `git ls-files .curator-project` prints the name | **Agent harnesses**: a notice when it is missing, names another project, is not committed or not pushed; the evidence under **Every step, in full** in an agent harness's drawer lists the repository files checked |
-| 6 | **Sync now before you start, and after your last save** | Every session, on every computer | **Backup** in the rail → **Sync now** | The Backup page says *Everything here is on GitHub* after your last save | **Agent harnesses**: *"N files are only on this computer"* with **Sync now**; a notice when another computer's newer handoff is waiting on GitHub. The Record band: *Not sent* |
+| 6 | **Back up now before you start, and after your last save** | Every session, on every computer | **Backup** in the rail → **Back up now** | The Backup page says *Everything here is on GitHub* after your last save | **Agent harnesses**: *"N files are only on this computer"* with **Back up now**; a notice when another computer's newer handoff is waiting on GitHub. The Record band: *Not sent* |
 | 7 | **Pull and push the project's code** | Every session | `git pull` before you start, commit and `git push` when you stop | `git status` is clean and not behind | Only for `.curator-project` (row 5). The rest of the code is yours to check |
 | 8 | **Start a new conversation, or say "continue"** | Every time you switch tool or computer | A new conversation always reads first. Since v3.76.1 the block also tells an open one to read again on *"continue"* or *"resume"* | The agent's reply says which handoff it opened, from which tool and machine | Not checked. An agent harness reads **Resumes** only after it has saved this project from this computer — its fourth check, *the proof*; its drawer's **Open this project in ‹harness› ›** gives a prompt that prints the folder it was opened in |
 | 9 | *Optional:* **hooks** | Once per tool, per computer | `my-curator install-hooks claude-code` · `my-curator install-hooks antigravity` | `my-curator hook-log` lists every hook run. Antigravity's session-start hook was seen running once, on the maintainer's Mac, on 2026-09-26; its end-of-session save ask has **not** been observed | Pro's **Table** view on Agent harnesses: the **Hooks** column — *not wired*, *wired · seen ‹age›* or *not seen running*; never a to-fix notice, never part of **Ready** |
@@ -6553,11 +6553,11 @@ your default domain — possibly the wrong project — and the skill asks you in
 a marker that exists only in one checkout is missing on every other clone. That was a real miss in
 the maintainer's own two-computer test on 2026-09-26.
 
-**6 — Personal Sync, both ends of a session.** Press **Sync now** before you start (so this
+**6 — Personal Sync, both ends of a session.** Press **Back up now** before you start (so this
 computer has the other's latest handoff) and again **after the last save** (so the other computer
 can get this one). Each computer saves into its own folder, so a forgotten sync never overwrites
 anything — it only means the next session reads an older handoff
-([§15](#15-sync-across-computers)). Sync now carries your whole knowledge folder — never the
+([§15](#15-sync-across-computers)). Back up now carries your whole knowledge folder — never the
 project's `CLAUDE.md`, `AGENTS.md` or `.curator-project`
 ([what travels how](#what-travels-between-your-computers-and-how)).
 
@@ -6648,7 +6648,7 @@ first save from that computer proves it:
 | **Connected to The Curator** | The harness's own settings file (its MCP entry) | ③ Nothing — set it up on each computer |
 | **Knows how to use The Curator** | The harness's skills folder (the two skills) | ③ Nothing — set it up on each computer |
 | **Knows this project** | A file in the **project's folder** — `AGENTS.md`, `CLAUDE.md` or `GEMINI.md` | ② The project's git — commit and push here, pull there |
-| **Has saved from this ‹computer›** — *the proof* | Its note, in your knowledge folder | ① Sync now |
+| **Has saved from this ‹computer›** — *the proof* | Its note, in your knowledge folder | ① Back up now |
 
 The fourth check is the **proof**, not a fourth thing to install: it is what happens when the three
 setup checks hold and you give the agent a task.
@@ -6661,7 +6661,7 @@ setup checks hold and you give the agent a task.
 | **The steps table** *(the picture)* | One row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, e.g. *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, e.g. *"1 day"*) → **Next session** (**Resumes**, or a reason word). A row's name opens its drawer; a harness not connected here has a quiet **Connect…** (or **Set it up for me…**). Another computer is **one row** in Simple (*Other computers: last save …, by …, "Can't be seen from here"*, with a static **?** glyph) and **a column** in Pro (each harness's last save there, or *"never saved there"*). Under each name, a plain line says where it runs — *"Runs in Terminal · Claude app (Code tab) · VS Code · JetBrains"*: the confirmed places in Simple; in Pro also the unconfirmed ones *(not confirmed)* and the ones found on this computer *(found here)* ([one setup, several places](#where-each-agent-harness-runs--one-setup-several-places)) |
 | **This project's instructions** | File chips (*"✓ CLAUDE.md · current + your edits"*, *"◆ AGENTS.md · old"*), **Copy the instructions** (the primary when a file is old) and a **›** to the instructions drawer (each file with its state and what changed; **Change folder** or **Set the folder…**; the *Update AGENTS.md · 3 steps* rail and **Copy a message for your agent harness**) |
 | **Skills on this Mac** *(Pro)* | One row per skills folder, which harnesses read it, and **Up to date** / **Skills old** |
-| **Notices** | A to-fix line that asks for nothing; *"N files are only on this computer."* with **Sync now**; **what does not travel** (the connection, the skills, the hooks, where the project's folder is, your keys and app settings); the **project folder**, when it is not set here (**Use this folder** / **Choose another folder** / **Set the folder**) |
+| **Notices** | A to-fix line that asks for nothing; *"N files are only on this computer."* with **Back up now**; **what does not travel** (the connection, the skills, the hooks, where the project's folder is, your keys and app settings); the **project folder**, when it is not set here (**Use this folder** / **Choose another folder** / **Set the folder**) |
 
 Needs-you items are **not drawn here**: they are all in **Before your next session** on the Next
 session tab, each with its one fix.
@@ -6704,7 +6704,7 @@ A row's name or **›** (or the **›** on its needs-you row) opens the harness 
 **ⓘ**, its marker and reason:
 
 1. **Three things and one save · this ‹computer›** — the checklist card: the four checks above,
-   each with where it lives, its route (*this Mac only*, *project's git*, *Sync now*), its state in
+   each with where it lives, its route (*this Mac only*, *project's git*, *Back up now*), its state in
    words first (*Done.*, *To do.*, *To fix.*, *Can't check here.*, *Not checked yet.*), a plain
    reason and **one action** (*Set it up for me*, *Get the skills*, *Show the entry*, *Copy the
    first message*…). The instructions line is the one exception: it **always** offers **Copy the
@@ -6752,7 +6752,7 @@ switch until 6.1, and the **Per harness** view until v4.6.0, are retired.)*
 | **Status** · **Reason** | The same marker and the same reason as the row |
 | **Connection** · **Skills** *(this computer only)* | One word each: *configured*, *needs a fix*, *can't check here*, *no*…; where this computer is not connected, **Set it up for me…** |
 | **Instructions** *(project's git)* | The file's state |
-| **Saved from it** *(the note: Sync now)* · **Saves 7 d** | When it last saved this project from that computer (*not yet*), and how many times in 7 days |
+| **Saved from it** *(the note: Back up now)* · **Saves 7 d** | When it last saved this project from that computer (*not yet*), and how many times in 7 days |
 | **Hooks** *(optional)* | *not wired* · *wired · seen ‹age›* · *not seen running* — hooks remind an agent to read at the start and to save before it stops; they never decide **Ready** |
 
 **Another computer's row.** The Curator cannot read another computer's files. A cell there says only
@@ -6771,7 +6771,7 @@ in the app, for one project on one computer, so you do not have to check it by h
 the check — then step 5 of the Context page — and answered a
 list of questions the first version left open: what an empty or broken config file means, how many
 *computers* you actually have when one Mac runs both the DMG and a source checkout, why a repository
-folder is needed at all, and what **Sync now** on this row actually syncs. **v3.79.0 did not change
+folder is needed at all, and what **Back up now** on this row actually syncs. **v3.79.0 did not change
 what is checked — it changed whether you can tell what a to-fix line is asking of you**: every note
 now says what is wrong *and* why it matters and what to do, in two lines instead of one; the git
 commands it hands you now include the push (and a `git pull` first, when the marker might already
@@ -6796,7 +6796,7 @@ sentence. **Every button's label says what pressing it does** — never a bare "
 see things like **Copy instructions**, **Copy marker line**, **Copy the git command that commits and
 pushes it**, **Copy the git command that commits and pushes it, then run `git pull` there**,
 **Reveal AGENTS.md** (opens the exact file in Finder; on a Mac only, since v4.1.2 Windows and Linux
-show no Reveal), **Sync now**, **Choose the folder**, **Open
+show no Reveal), **Back up now**, **Choose the folder**, **Open
 Settings › Agents**, or — on a bridge line for Claude Desktop, Cursor or Antigravity (Claude Desktop only, on Windows) — **Install for me**
 (v3.85.0), which opens Settings › Agents → Agent harnesses (Pro), the one place that writes. A line can carry more than one button — for example a missing block offers
 **Copy instructions**, **Reveal AGENTS.md** *and* the git command, in that order, because there is
@@ -6833,7 +6833,7 @@ instead — a `git pull` there cannot bring a file this Mac never pushed.
 | **`.curator-project` is missing** | Agents and hooks here can't tell which project this folder is | If another computer has saved this project, `git pull` first; otherwise create the one-line file, commit and push | The repository |
 | **`.curator-project` names another project** | Every agent here would open the wrong project | Rewrite it, commit and push | Same |
 | **`.curator-project` isn't committed**, or **is committed but not pushed** | Your other computers can't get it until it reaches the remote | Commit and push (or just push) | Same |
-| **A newer handoff is waiting on GitHub** | Another computer saved since your last sync | **Sync now**, before you start the agent | Personal Sync |
+| **A newer handoff is waiting on GitHub** | Another computer saved since your last sync | **Back up now**, before you start the agent | Personal Sync |
 
 The states each row and cell carry are the same four (plus two you'll see less often) that used to
 sit behind this step's ⓘ, moved here in v3.79.0 because they're words already on the screen:
@@ -6927,12 +6927,12 @@ diagram, what lives where, a day with two computers, and the common mistakes —
 
 | What | Travels by | So on a second computer… |
 |---|---|---|
-| Handoffs, the brief, Documents | **Personal Sync** — your private knowledge repository | **Sync now** brings it there |
+| Handoffs, the brief, Documents | **Personal Sync** — your private knowledge repository | **Back up now** brings it there |
 | `CLAUDE.md` / `AGENTS.md` / `GEMINI.md`, `.curator-project` | The project's **own git** | Commit and push here, pull there |
 | MCP settings, skills, hooks | **This computer only** | Set up again, on each computer — nothing syncs them |
 
 *The Agent harnesses tab's **Record** band carries the same three rows as a table — **What · Travels by**: "Notes,
-the brief, documents and the wiki" → **Sync now**; "The instruction file and .curator-project" →
+the brief, documents and the wiki" → **Back up now**; "The instruction file and .curator-project" →
 **your project's git**; "The agent connection, skills and hooks" → **set up on each computer**.*
 
 ### The two readers — a repository file, and a computer
@@ -6992,7 +6992,7 @@ for you to puzzle out.
 Each row shows which tools saved from it, its newest save that has reached *this* computer, the
 Curator version it saved with (recorded from v3.77.0 on; an older save reads *not recorded*), and —
 for this computer only — its last sync. When the app's last check of GitHub found a newer handoff
-from another computer waiting, the row says so and **Sync now** sits right beside it. Another
+from another computer waiting, the row says so and **Back up now** sits right beside it. Another
 computer's own sync time is never recorded anywhere and is therefore never shown.
 
 ### Why a repository folder?
@@ -7014,9 +7014,9 @@ kept in this computer's own settings file and never synced — the same project 
 path on each computer. A folder inside Documents or Desktop makes macOS ask once whether The Curator
 may read it.
 
-### What Sync now syncs
+### What Back up now syncs
 
-**Sync now**, wherever it appears on this page, pulls and pushes your **whole** knowledge folder —
+**Back up now**, wherever it appears on this page, pulls and pushes your **whole** knowledge folder —
 every domain, not only this project's. The *"N files are only on this computer"* count (Agents) and
 Pro's *Files not on GitHub yet* (Computers) add
 up every domain's pending changes for the same reason, so it is not this project's own count; the
@@ -7155,7 +7155,7 @@ Here is the recommended way to use The Curator day-to-day:
 
 The Sync page has a section called **What Sync does not back up**, which names these files. Before your first push you see the folders that are not domains, and you can leave them out. If a secret is already in your repository, or a folder has its own git history, the page says what to do; [docs/sync.md](sync.md) has the steps.
 
-**Sync now** always syncs your **whole** knowledge folder, every domain, apart from the files above. For what travels by which
+**Back up now** always syncs your **whole** knowledge folder, every domain, apart from the files above. For what travels by which
 route when you work on one project from two computers, see
 [What travels between your computers, and how](#what-travels-between-your-computers-and-how).
 
@@ -7205,17 +7205,17 @@ The Curator connects to GitHub, creates the initial snapshot, and confirms when 
 
 ### Daily workflow
 
-**Golden rule (v2.6.0+):** click **Sync now** at the start and end of each work session. It pulls anything new from GitHub, then pushes anything new from this machine — both directions, one button. You don't have to remember which computer is "ahead".
+**Golden rule (v2.6.0+):** click **Back up now** at the start and end of each work session. It pulls anything new from GitHub, then pushes anything new from this machine — both directions, one button. You don't have to remember which computer is "ahead".
 
 ```
 Computer A (just worked here)
-   ↓ click Sync now  (pulls remote first, then pushes local)
+   ↓ click Back up now  (pulls remote first, then pushes local)
 GitHub
-   ↑ click Sync now  (pulls remote first, then pushes local)
+   ↑ click Back up now  (pulls remote first, then pushes local)
 Computer B (about to start here)
 ```
 
-After **Sync now**, domain stats and page lists update automatically. Open **Chat** to see newly arrived conversations.
+After **Back up now**, domain stats and page lists update automatically. Open **Chat** to see newly arrived conversations.
 
 ### The Sync page — what it shows
 
@@ -7223,7 +7223,7 @@ After **Sync now**, domain stats and page lists update automatically. Open **Cha
 
 > *Backed up to github.com/you/knowledge-backup. Last synced 2 hours ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet.*
 
-Under the sentence: **Sync now** (the one primary button) and **"···"** with **Replace token…** and **Disconnect…**. The page has no sidebar. With **Pro** off (Simple) you see:
+Under the sentence: **Back up now** (the one primary button) and **"···"** with **Replace token…** and **Disconnect…**. The page has no sidebar. With **Pro** off (Simple) you see:
 
 | Part | What it says |
 |---|---|
@@ -7240,10 +7240,10 @@ With **Pro** on, the same page adds a strip of five figures and three tabs:
 |---|---|
 | Figures | **Not on GitHub** · **In commits** (committed here, not pushed) · **Not here yet** · **Last synced** · **Domains** |
 | **Now** | The same Up, Down and Shared Brain rows |
-| **Changes** | **Sync now**, **Push only** and **Pull only**; **By domain** (Up and Down per domain); **Files**, with a filter and an **Up · Down** switch: path, change (new, changed, deleted, renamed) and domain, *Showing N of M*. The list stops at 200 files; the counts are always complete. A file on GitHub whose name looks like a key is counted but not named |
+| **Changes** | **Back up now**, **Push only** and **Pull only**; **By domain** (Up and Down per domain); **Files**, with a filter and an **Up · Down** switch: path, change (new, changed, deleted, renamed) and domain, *Showing N of M*. The list stops at 200 files; the counts are always complete. A file on GitHub whose name looks like a key is counted but not named |
 | **Connection** | The repository and **Replace token…**; the folder this backup is bound to (it cannot change while Sync is connected); the token fact *Saved on this computer. GitHub does not tell The Curator when it expires.*; **Disconnect…** |
 
-Every question, error and outcome sits above the tabs, so no tab ever hides one. *Push only* uploads without pulling first; *Pull only* downloads without pushing. For everyday use, prefer **Sync now**.
+Every question, error and outcome sits above the tabs, so no tab ever hides one. *Push only* uploads without pulling first; *Pull only* downloads without pushing. For everyday use, prefer **Back up now**.
 
 **Every count is counted one way.** The sentence, the Up row, Pro's figures, *By domain* and *Files* agree: a file Sync would never send (a credential-shaped name, an Obsidian plugin's settings holding a key) is left out of all of them and said once, as *N files look like keys or passwords, so Sync never sends them*.
 
@@ -7255,9 +7255,9 @@ Every question, error and outcome sits above the tabs, so no tab ever hides one.
 
 > The **Sync** rail icon also carries a small badge with the pending count, refreshed in the background, so you can see there is something to push without opening the view.
 
-**If Sync now is greyed out**, something else is writing to your wiki right now — an ingest, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a sync mid-write would commit a half-written wiki.
+**If Back up now is greyed out**, something else is writing to your wiki right now — an ingest, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a sync mid-write would commit a half-written wiki.
 
-![An earlier Sync view on the demo workspace: a sidebar listing the domains backed up, a monitor reading CONNECTED with the repository and the last sync, and the buttons Sync now, Push only and Pull only.](images/curator-sync.png)
+![An earlier Sync view on the demo workspace: a sidebar listing the domains backed up, a monitor reading CONNECTED with the repository and the last sync, and the buttons Back up now, Push only and Pull only.](images/curator-sync.png)
 
 *This picture predates the Sync page described above (one sentence, the Up, Down and Shared Brain rows, Pro's tabs, no sidebar). It is regenerated from the synthetic demo workspace with `node scripts/screenshots.mjs`.*
 
@@ -7271,7 +7271,7 @@ Every question, error and outcome sits above the tabs, so no tab ever hides one.
 | **Show the pages** | Every page the sync would delete, in the reader |
 | **Delete them** | The same sync runs, with your answer, for exactly that set of pages; if the set changed, it asks again |
 
-The question is on the page in both modes, above everything else. It stays until you answer it: leave the Sync page and come back, and it is still there. A sync started from another page (the Projects page's Sync button) shows the same question here. To keep pages that another computer removed from GitHub, press **Cancel**, then **Disconnect…** in "···", connect again to the same repository with **Merge — keep both**, and press **Sync now**. Details and examples: [sync.md](sync.md#when-sync-asks-before-deleting).
+The question is on the page in both modes, above everything else. It stays until you answer it: leave the Sync page and come back, and it is still there. A sync started from another page (the Projects page's Sync button) shows the same question here. To keep pages that another computer removed from GitHub, press **Cancel**, then **Disconnect…** in "···", connect again to the same repository with **Merge — keep both**, and press **Back up now**. Details and examples: [sync.md](sync.md#when-sync-asks-before-deleting).
 
 ### Another install already syncs this folder
 
@@ -7305,9 +7305,9 @@ The Curator downloads all your wiki pages and conversations from GitHub. Done �
 
 If you worked on Computer A without syncing, then worked on Computer B without syncing first, the app handles it gracefully:
 
-- **Sync now** on either machine commits your local changes, merges the remote version in, then pushes — so the two machines reconcile in one click
+- **Back up now** on either machine commits your local changes, merges the remote version in, then pushes — so the two machines reconcile in one click
 - In most cases this resolves itself cleanly, because the two machines touched different parts of the wiki
-- ⚠️ **If the same part of the same page was edited on both machines**, the merge does **not** stop to ask you: it silently keeps the **GitHub (remote)** version for the conflicting section and drops the local one from the file, while still reporting success. Your pre-merge local version is committed to local git history first, so it is recoverable — see [sync.md → What if you forget to sync?](sync.md#what-if-you-forget-to-sync) for the exact recovery commands and the full explanation. The reliable habit is to **Sync now at the start *and* end of every session.**
+- ⚠️ **If the same part of the same page was edited on both machines**, the merge does **not** stop to ask you: it silently keeps the **GitHub (remote)** version for the conflicting section and drops the local one from the file, while still reporting success. Your pre-merge local version is committed to local git history first, so it is recoverable — see [sync.md → What if you forget to sync?](sync.md#what-if-you-forget-to-sync) for the exact recovery commands and the full explanation. The reliable habit is to **Back up now at the start *and* end of every session.**
 
 ### When Connect does not finish *(v4.1.2)*
 
@@ -7325,7 +7325,7 @@ The lock-file message has a code in the [error catalogue](errors.md#sync), with 
 
 ### Replacing the token *(v3.99.2)*
 
-GitHub tokens expire, and a fine-grained one always does. When Sync's token stops working, Sync says so in plain words, *"GitHub rejected the token saved for Sync. It has most likely expired or been deleted. Nothing was lost…"*, and opens a **Replace the GitHub token** panel right under the message. To renew a token before that happens, choose **Replace token…** in **"···"** beside **Sync now** (with Pro on, also on the **Connection** tab).
+GitHub tokens expire, and a fine-grained one always does. When Sync's token stops working, Sync says so in plain words, *"GitHub rejected the token saved for Sync. It has most likely expired or been deleted. Nothing was lost…"*, and opens a **Replace the GitHub token** panel right under the message. To renew a token before that happens, choose **Replace token…** in **"···"** beside **Back up now** (with Pro on, also on the **Connection** tab).
 
 | Step | What you do | What The Curator does |
 |---|---|---|
@@ -7340,7 +7340,7 @@ You do **not** need to disconnect to change a token. One thing the check cannot 
 If you want to remove the sync connection from one computer (without affecting GitHub or other computers):
 
 1. Open **Sync** in the rail footer
-2. Choose **Disconnect…** in **"···"** beside **Sync now** (with Pro on, also on the **Connection** tab)
+2. Choose **Disconnect…** in **"···"** beside **Back up now** (with Pro on, also on the **Connection** tab)
 3. Confirm with **Disconnect** — the panel spells it out: *"Your local wiki files stay exactly as they are — only the sync connection is removed. You can reconnect any time."*
 
 Your GitHub repository is not changed. You can reconnect at any time. Disconnecting is not how to change the token: use [Replace token](#replacing-the-token-v3992).
@@ -9655,7 +9655,7 @@ The cost figures throughout this section are for **Gemini and Claude**, the two 
 |---|---|
 | **Ingest** — by far the biggest consumer | **Reading wiki pages** (the reader overlay, the PAGES list) |
 | **Chat** — every message + reply | **Domain management** (create / rename / delete) |
-| **Wiki health — ✨ Ask AI on broken links** (Phase 1) | **GitHub Sync** (Sync now / Push only / Pull only) |
+| **Wiki health — ✨ Ask AI on broken links** (Phase 1) | **GitHub Sync** (Back up now / Push only / Pull only) |
 | **Wiki health — ✨ Ask AI on orphan pages** (Phase 2) | **Wiki health structural scan** + deterministic fixes (folder-prefix, hyphen variants, cross-folder dedup, missing backlinks) |
 | **Wiki health — Semantic duplicate scan** (Phase 3, opt-in & cost-gated) | **Settings**, **API key management**, **updates** |
 | **Save to wiki** (Compile to Wiki until v4.5.0) — turning a conversation into wiki pages (opt-in & cost-gated since v3.27.0) | **All three cost estimates** — batch ingest, semantic-dupe scan and Save to wiki. Each is computed locally with no AI call and no network request |

@@ -279,7 +279,7 @@ Since 2026-12 the rail is **Home** and the **three brains** — each brain has o
 
 **Chat is now Ask**, a button in each brain's header (Ask ‹Shared Brain›, Ask a Shared Brain, Ask on Home). It opens the same chat, which still answers one domain's wiki at a time.
 
-At the bottom of the rail: the theme toggle, **Backup** (was captioned **Sync**; the page is "Backup and your computers", its button still **Sync now**), the **Pro** switch and **Settings**.
+At the bottom of the rail: the theme toggle, **Backup** (was captioned **Sync**; the page is "Backup and your computers", its button still **Back up now**), the **Pro** switch and **Settings**.
 
 **A Shared Brain's page** (Team's brain): a picture (you and the others → the shared wiki → your read-only copy); the amber **Send N** row with its price and the reason "only an AI summary of each page is shared, never your source" (Send asks first); **Send and receive** — **Get updates** ("Pulled N days ago"; The Curator never says "in sync", because it cannot know what the group wrote without asking GitHub) and, for an admin, **Combine** (was Run synthesis: "N people sent since" or "Nothing new to combine", priced per difference, never a total); **Who wrote it** (people who have sent, with their share); **This connection**, a row that opens a drawer with the GitHub token, what is shared, the admin token and **Leave**. **Invite** and **Start or join** are header buttons that open drawers with steps. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7d-home-and-teams-brain
 
@@ -337,7 +337,7 @@ Click **Your brain** (was Domains) in the rail. The panel beside the rail lists 
 | **Rename** | Changes the display name immediately. Wiki pages, conversations and Obsidian links are preserved. A read-only Shared Brain mirror cannot be renamed — its name comes from the Shared Brain it mirrors, and there is no rename control on the Shared Brain page either. |
 | **Delete** | The confirmation names the folder and counts what goes with it: pages, the Memory of its projects, saved conversations and raw sources. You type the domain's folder name to confirm; the **Delete domain** button stays disabled until it matches exactly. Since v3.73.0 the domain is moved to The Curator's trash (`.curator-trash/domains/` in the Curator data folder), not erased: to restore it, open **Settings → Trash** and press **Restore** (v3.76.0) — it never overwrites; if the name is taken it offers `<name>-restored` — or move the folder back by hand. **Delete forever** there erases one item for good after you type its name. The trash never syncs; a restored folder does, on the next Sync. Nothing empties the trash automatically. With sync configured, the deletion still reaches GitHub and your other computers on the next Sync. |
 
-If one of these is refused because something else is writing to that domain — an ingest, a sync, an MCP write — you get a clearly marked "Not done — the server refused this." message rather than a silent failure. Wait and try again. Changes appear in the app and in Obsidian instantly, with no restart. If sync is configured, run **Sync now** soon after a rename or delete.
+If one of these is refused because something else is writing to that domain — an ingest, a sync, an MCP write — you get a clearly marked "Not done — the server refused this." message rather than a silent failure. Wait and try again. Changes appear in the app and in Obsidian instantly, with no restart. If sync is configured, run **Back up now** soon after a rename or delete.
 
 ## How do I point The Curator at wiki files I already have?
 
@@ -682,15 +682,15 @@ A middle option exists for things you do not want to act on: **Leave as is** on 
 
 **Step 3 — connect in the app.** Click **Sync** in the rail footer. The **Connect a GitHub repository** card has three fields on one screen: **Repository URL**, **Personal access token**, and **Starting direction** — **Push my wiki**, for the machine that has the knowledge; **Merge — keep both**, when both this folder and the repository already have content (nothing here is deleted); or **Pull an existing wiki**, if you have already synced elsewhere and this computer is empty. Click **Connect**. It takes about 30 seconds. The address and token are checked first, and a message names which one is wrong. A connect that does not finish (wrong token, no network, a refused push) leaves nothing behind: no half-made sync folder, no saved token, no `.gitignore` in your folder (version 4.1.2). A stale git lock file has its own message: quit every Curator window, delete `index.lock` inside `.knowledge-git`, and sync again.
 
-Daily, the golden rule is to click **Sync now** at the start and end of each work session. It pulls anything new from GitHub, then pushes anything new from this machine, so you never have to remember which computer is ahead. **Push only** and **Pull only** are on the Sync page's **Changes** tab with Pro on, for when you know exactly what you need.
+Daily, the golden rule is to click **Back up now** at the start and end of each work session. It pulls anything new from GitHub, then pushes anything new from this machine, so you never have to remember which computer is ahead. **Push only** and **Pull only** are on the Sync page's **Changes** tab with Pro on, for when you know exactly what you need.
 
-Since version 4.2.1 Sync asks before it deletes a lot: if a push or pull would delete more than 5 files, a whole domain, or at least 3 files that are over 10% of what Sync tracks, it stops and nothing changes. The Sync page asks "This sync would delete 41 pages from your GitHub backup" with **Cancel** (changes nothing), **Show the pages** and **Delete them**. One or two deleted pages never ask. If the person did not delete those pages on purpose, tell them to press Cancel and check that the knowledge folder is the right one and fully present (a drive plugged in, a cloud folder finished downloading). If the question is about pages on this computer that another computer removed from GitHub, and they want them kept: Cancel, then **Disconnect…** in the "···" menu beside Sync now, connect to the same repository again with **Merge — keep both**, then press **Sync now**, which puts them back on GitHub. The question stays until it is answered, even if the person leaves the Sync page and comes back.
+Since version 4.2.1 Sync asks before it deletes a lot: if a push or pull would delete more than 5 files, a whole domain, or at least 3 files that are over 10% of what Sync tracks, it stops and nothing changes. The Sync page asks "This sync would delete 41 pages from your GitHub backup" with **Cancel** (changes nothing), **Show the pages** and **Delete them**. One or two deleted pages never ask. If the person did not delete those pages on purpose, tell them to press Cancel and check that the knowledge folder is the right one and fully present (a drive plugged in, a cloud folder finished downloading). If the question is about pages on this computer that another computer removed from GitHub, and they want them kept: Cancel, then **Disconnect…** in the "···" menu beside Back up now, connect to the same repository again with **Merge — keep both**, then press **Back up now**, which puts them back on GitHub. The question stays until it is answered, even if the person leaves the Sync page and comes back.
 
-If Sync now is greyed out, something else is writing to your wiki — an ingest, a health fix, a Shared Brain push — and the page says *Waiting on another write* and names it. This is deliberate: a sync mid-write would commit a half-written wiki.
+If Back up now is greyed out, something else is writing to your wiki — an ingest, a health fix, a Shared Brain push — and the page says *Waiting on another write* and names it. This is deliberate: a sync mid-write would commit a half-written wiki.
 
 ## What does the Sync page show?
 
-Sync keeps one private GitHub repository as the copy of your knowledge folder that all your computers share. The page says in one sentence where it is, when this computer last reached it and what waits in each direction, for example "Backed up to github.com/you/knowledge-backup. Last synced 2 hours ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet." Beside it: **Sync now** and a "···" menu with **Replace token…** and **Disconnect…**. There is no sidebar.
+Sync keeps one private GitHub repository as the copy of your knowledge folder that all your computers share. The page says in one sentence where it is, when this computer last reached it and what waits in each direction, for example "Backed up to github.com/you/knowledge-backup. Last synced 2 hours ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet." Beside it: **Back up now** and a "···" menu with **Replace token…** and **Disconnect…**. There is no sidebar.
 
 | Simple (Pro off) | Pro adds |
 |---|---|
@@ -726,7 +726,7 @@ Chat conversations are synced deliberately, so sending one chat message legitima
 
 Install the app, add your API key, then click **Sync** in the rail footer and enter the **same repository URL** and the **same token** as before, with **Starting direction** set to **Pull an existing wiki**. Click **Connect**. Everything downloads. You do not need to create a domain first — they arrive with the pull. If you left it on **Push my wiki**, the push is refused because GitHub already has a wiki; then choose **Merge — keep both** or **Pull an existing wiki**, and both work (version 4.1.2; before, only Overwrite did). That brings your knowledge folder only: a project's code and its `CLAUDE.md`, `AGENTS.md` and `.curator-project` come by that project's own git, and each agent harness's MCP entry and skills are set up again on the new computer.
 
-If you worked on two machines without syncing, **Sync now** on either one commits your local changes, merges the remote in, then pushes, and in most cases resolves cleanly because the two machines touched different parts of the wiki. The one case worth knowing: if the same part of the same page was edited on both machines, the merge does not stop to ask — it silently keeps the GitHub version for the conflicting section and drops the local one, while still reporting success. Your pre-merge local version is committed to local git history first, so it is recoverable with a git client. The reliable habit is to sync at the start and the end of every session.
+If you worked on two machines without syncing, **Back up now** on either one commits your local changes, merges the remote in, then pushes, and in most cases resolves cleanly because the two machines touched different parts of the wiki. The one case worth knowing: if the same part of the same page was edited on both machines, the merge does not stop to ask — it silently keeps the GitHub version for the conflicting section and drops the local one, while still reporting success. Your pre-merge local version is committed to local git history first, so it is recoverable with a git client. The reliable habit is to sync at the start and the end of every session.
 
 ## Which things sync through The Curator, and which through my project's git?
 
@@ -734,22 +734,22 @@ When you work on one project from two computers, everything travels by one of th
 
 | What | Where it lives | How it reaches your other computer | What you do |
 |---|---|---|---|
-| A project's standing brief, handoffs, journal and Documents; wiki pages; chat conversations; domain schemas; Health dismissals | Your knowledge folder | Personal Sync, through your private knowledge repository on GitHub | **Sync now**, before you start and after the agent's last save |
+| A project's standing brief, handoffs, journal and Documents; wiki pages; chat conversations; domain schemas; Health dismissals | Your knowledge folder | Personal Sync, through your private knowledge repository on GitHub | **Back up now**, before you start and after the agent's last save |
 | The project's code, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and `.curator-project` | The project folder, a git clone | The project's own git repository | Commit and `git push` on one computer, `git pull` on the other (the first time, `git clone`) |
 | Each agent harness's MCP entry, the two skills, hooks, the project folder you chose on the Agent harnesses tab, harnesses you added there, the Pro switch, API keys, the Personal Sync connection and app settings | That computer | Nothing — they stay on the computer | Set them up once on each computer |
 
-A handoff is the note an agent saves about where the work stands; a scope is the name it is saved under. Your ingested source files in `raw/` are never synced. **Sync now** syncs your whole knowledge folder, every domain, not only one project.
+A handoff is the note an agent saves about where the work stands; a scope is the name it is saved under. Your ingested source files in `raw/` are never synced. **Back up now** syncs your whole knowledge folder, every domain, not only one project.
 
-In the app, a project's **Agent harnesses** tab lists the three routes (in its notices): notes, the brief, documents and the wiki by **Sync now**; the instruction file and `.curator-project` by **your project's git**; the agent connection, skills and hooks **set up on each computer**.
+In the app, a project's **Agent harnesses** tab lists the three routes (in its notices): notes, the brief, documents and the wiki by **Back up now**; the instruction file and `.curator-project` by **your project's git**; the agent connection, skills and hooks **set up on each computer**.
 
 Full answer, with a diagram: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-travels-between-your-computers-and-how
 
 ## What do I do when I switch computers?
 
-1. On the first computer, before you start: `git pull` in the project folder, then **Sync now** in The Curator.
+1. On the first computer, before you start: `git pull` in the project folder, then **Back up now** in The Curator.
 2. Work. A new conversation reads the project's context first, and the agent saves handoffs under its own scope as it goes.
-3. When you stop: make sure the agent saved, then **Sync now** — after the last save — and commit and `git push` the code.
-4. On the second computer: **Sync now**, then `git pull`.
+3. When you stop: make sure the agent saved, then **Back up now** — after the last save — and commit and `git push` the code.
+4. On the second computer: **Back up now**, then `git pull`.
 5. Start a new conversation there, or say "continue" in an open one. It opens the newest handoff — the one the first computer saved — and should say it came from another machine.
 6. When you stop there, repeat step 3.
 
@@ -757,8 +757,8 @@ Common mistakes, and what the Agent harnesses tab shows:
 
 | Mistake | What happens | What the app shows |
 |---|---|---|
-| No Sync now after the last save | The other computer opens an older handoff | Nothing on the other computer, because the handoff never reached GitHub. On this one, the Agent harnesses tab says "N files are only on this computer" with Sync now |
-| No Sync now before starting | Same: an older handoff | "[computer] saved a newer handoff; it's waiting in your Personal Sync on GitHub", with a Sync now button |
+| No Back up now after the last save | The other computer opens an older handoff | Nothing on the other computer, because the handoff never reached GitHub. On this one, the Agent harnesses tab says "N files are only on this computer" with Back up now |
+| No Back up now before starting | Same: an older handoff | "[computer] saved a newer handoff; it's waiting in your Personal Sync on GitHub", with a Back up now button |
 | Instructions pasted into `AGENTS.md` but not committed and pushed | The other computer's copy has none; its tool doesn't know the project and may save under another tool's scope | On the other computer: "AGENTS.md in [folder] has no Curator instructions". On this one, the file's reader says "Not committed to the project's git yet" |
 | `.curator-project` not committed, or not pushed | Agents and hooks on the other computer can't tell which project the folder is | Here: "isn't committed" or "is committed but not pushed". There: "[folder] has no .curator-project" |
 | No `git pull` on the second computer | It keeps the old files | The same lines, until you pull |
@@ -768,17 +768,17 @@ Common mistakes, and what the Agent harnesses tab shows:
 
 Because those files live in your project folder, and they travel by the project's own git, not by The Curator. Commit and `git push` them on the computer where you changed them, then `git pull` on the other. The same goes for `.curator-project`. Until you do, the Setup step on the other computer says the file "has no Curator instructions" (or has older ones), and on the first computer the file's reader says whether it is committed and pushed.
 
-## Why doesn't Sync now bring my CLAUDE.md?
+## Why doesn't Back up now bring my CLAUDE.md?
 
-**Sync now** moves only your knowledge folder — handoffs, the standing brief, Documents, wiki pages, conversations — to and from your private knowledge repository. `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and `.curator-project` sit in the project's code folder, which Sync never touches, so they travel only by that project's `git push` and `git pull`. MCP settings, skills and hooks travel by neither: set them up on each computer.
+**Back up now** moves only your knowledge folder — handoffs, the standing brief, Documents, wiki pages, conversations — to and from your private knowledge repository. `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and `.curator-project` sit in the project's code folder, which Sync never touches, so they travel only by that project's `git push` and `git pull`. MCP settings, skills and hooks travel by neither: set them up on each computer.
 
 ## How do I disconnect sync?
 
-Open **Sync** in the rail footer, choose **Disconnect…** in the "···" menu beside **Sync now** (with Pro on, also on the Connection tab), then confirm with **Disconnect**. Your local wiki files stay exactly as they are; only the connection is removed, and your GitHub repository is not changed. You can reconnect any time. Disconnecting is not how to change the token: use Replace token.
+Open **Sync** in the rail footer, choose **Disconnect…** in the "···" menu beside **Back up now** (with Pro on, also on the Connection tab), then confirm with **Disconnect**. Your local wiki files stay exactly as they are; only the connection is removed, and your GitHub repository is not changed. You can reconnect any time. Disconnecting is not how to change the token: use Replace token.
 
 ## How do I replace the GitHub token Sync uses, or fix "GitHub rejected the token saved for Sync"?
 
-Since version 3.99.2, without disconnecting. When the token has expired or been deleted, Sync says "GitHub rejected the token saved for Sync… Nothing was lost" and opens a **Replace the GitHub token** panel under the message; to renew early, choose **Replace token…** in the "···" menu beside **Sync now** (with Pro on, also on the Connection tab). Create a new token on GitHub (Contents: Read and write on the repository, or a classic token with `repo`), paste it into **New personal access token** and press **Check and save**. The Curator checks it with GitHub against the repository Sync already uses and changes nothing unless GitHub accepts it; then it saves it and answers "Token replaced. Sync uses the new token from now on." Sync history, repository and files stay as they are. For a repository on github.com the check also asks GitHub whether the token can write, so a Read-only token is refused there and nothing changes; on another git host the check proves reading only, and the next push asks for a token with Read and write. Each refusal and its code is in the error catalogue (curator-errors).
+Since version 3.99.2, without disconnecting. When the token has expired or been deleted, Sync says "GitHub rejected the token saved for Sync… Nothing was lost" and opens a **Replace the GitHub token** panel under the message; to renew early, choose **Replace token…** in the "···" menu beside **Back up now** (with Pro on, also on the Connection tab). Create a new token on GitHub (Contents: Read and write on the repository, or a classic token with `repo`), paste it into **New personal access token** and press **Check and save**. The Curator checks it with GitHub against the repository Sync already uses and changes nothing unless GitHub accepts it; then it saves it and answers "Token replaced. Sync uses the new token from now on." Sync history, repository and files stay as they are. For a repository on github.com the check also asks GitHub whether the token can write, so a Read-only token is refused there and nothing changes; on another git host the check proves reading only, and the next push asks for a token with Read and write. Each refusal and its code is in the error catalogue (curator-errors).
 
 ## What is Shared Brain, and how do I join one?
 
@@ -906,13 +906,13 @@ Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.
 
 ## What does the Agent harnesses tab of a project check? (the Setup check)
 
-**Projects → a project → Agent harnesses** (the Agents tab from 4.3.0 until 6.1; step 5 "Setup" of the Context page from 3.77.0) checks whether each agent harness — the app your agent runs in: Claude Code, Claude Desktop, Codex, Cursor, Antigravity, opencode — can reach that project from this computer. The check is read-only: it reads files and runs read-only `git`, and never writes to a skills folder or your repository. Every fix is a button that copies, downloads, reveals a file in Finder (on a Mac only), or runs Sync now, and you paste. The exception is **Set it up for me** in Connect an agent harness (**Install for me** in Settings → MCP bridge) for Claude Desktop, Cursor or Antigravity (Claude Desktop only on Windows), which writes only the `my-curator` entry, after a preview, keeping the original. On Windows it reads Claude Desktop's settings under `%APPDATA%` and `%LOCALAPPDATA%`.
+**Projects → a project → Agent harnesses** (the Agents tab from 4.3.0 until 6.1; step 5 "Setup" of the Context page from 3.77.0) checks whether each agent harness — the app your agent runs in: Claude Code, Claude Desktop, Codex, Cursor, Antigravity, opencode — can reach that project from this computer. The check is read-only: it reads files and runs read-only `git`, and never writes to a skills folder or your repository. Every fix is a button that copies, downloads, reveals a file in Finder (on a Mac only), or runs Back up now, and you paste. The exception is **Set it up for me** in Connect an agent harness (**Install for me** in Settings → MCP bridge) for Claude Desktop, Cursor or Antigravity (Claude Desktop only on Windows), which writes only the `my-curator` entry, after a preview, keeping the original. On Windows it reads Claude Desktop's settings under `%APPDATA%` and `%LOCALAPPDATA%`.
 
 It checks, for this project on this computer: each harness's MCP entry; both skills (`my-curator` and `curator-continuity`); the Curator instructions in `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` (present, naming this project, current, not past what the harness reads); `.curator-project` (present, naming this project, committed and pushed); whether each harness has saved this project from this computer under its own name; and whether another computer's newer handoff is waiting on GitHub.
 
-**The tab**: every agent harness needs three things on a computer and one save from it. The steps table sits on top, one row per harness; then the row "This project's instructions" (the files in the project's folder, AGENTS.md, CLAUDE.md, GEMINI.md, carried by the project's git; **Copy the instructions**; its drawer lists each file's state with Change folder). A harness that needs you is a row in Before your next session, with its one fix there and not again on its row. Notices: "N files are only on this computer" with Sync now, one "What does not travel" notice, the optional folder notice, and "Another copy of ‹project› is on this Mac" (behind by N commits as of its last fetch; a linked git worktree of the same repository is not another copy).
+**The tab**: every agent harness needs three things on a computer and one save from it. The steps table sits on top, one row per harness; then the row "This project's instructions" (the files in the project's folder, AGENTS.md, CLAUDE.md, GEMINI.md, carried by the project's git; **Copy the instructions**; its drawer lists each file's state with Change folder). A harness that needs you is a row in Before your next session, with its one fix there and not again on its row. Notices: "N files are only on this computer" with Back up now, one "What does not travel" notice, the optional folder notice, and "Another copy of ‹project› is on this Mac" (behind by N commits as of its last fetch; a linked git worktree of the same repository is not another copy).
 
-**A harness's drawer** (its row's ›) holds the checklist, four lines — Connected to The Curator (this computer only), Knows how to use The Curator (skills, this computer only), Knows this project (the instruction file, project's git), Has saved from this computer (the proof, Sync now) — each with a reason and one action; the instructions line always offers Copy the instructions and Show the file (there is nothing to paste into the agent app itself). Then **Open this project in ‹harness› ›** (the folder, three steps, and a check prompt whose expected answer is the folder and the line its .curator-project really holds, or that it has none), **On your other computers** (what a save there proves), Pro's facts, and **Every step, in full** folded (the one step left first, then what is done, then the evidence). Footer: **Remove from this computer's list** for a harness you added.
+**A harness's drawer** (its row's ›) holds the checklist, four lines — Connected to The Curator (this computer only), Knows how to use The Curator (skills, this computer only), Knows this project (the instruction file, project's git), Has saved from this computer (the proof, Back up now) — each with a reason and one action; the instructions line always offers Copy the instructions and Show the file (there is nothing to paste into the agent app itself). Then **Open this project in ‹harness› ›** (the folder, three steps, and a check prompt whose expected answer is the folder and the line its .curator-project really holds, or that it has none), **On your other computers** (what a save there proves), Pro's facts, and **Every step, in full** folded (the one step left first, then what is done, then the evidence). Footer: **Remove from this computer's list** for a harness you added.
 
 | Marker | Means | Example reason |
 |---|---|---|
@@ -981,7 +981,7 @@ The instruction files and `.curator-project` live in your project's code folder 
 
 It doesn't any more. Since version 3.78.0 computers are grouped by physical machine: a Mac running both the downloaded app and a source checkout has two installs, each with its own name, and the Other computers row (Pro: a column per computer) on the Agent harnesses tab shows them as one computer, its installs named in the App column (Pro). Each computer's row shows which tools saved from it, its newest save, and the Curator version it saved with. Press a row to read it in the side panel.
 
-## What does Sync now on the Agent harnesses tab sync?
+## What does Back up now on the Agent harnesses tab sync?
 
 Your whole knowledge folder, every domain — not only this project. The "files not on GitHub" count likewise adds up every domain.
 
@@ -1002,7 +1002,7 @@ Each warning is a row in the project page's needs-you band (one that asks for no
 | A skill is older than the app's copy, or one of the two is missing | Download the `.zip`, replace or add the folder, start a new session |
 | The project folder isn't on this computer | Clone it, then choose the folder |
 | `.curator-project` is missing, names another project, isn't committed, or isn't pushed | Use the git command the line offers (it creates or rewrites, commits and pushes); if another computer already saved this project, `git pull` first |
-| Another computer's newer handoff is waiting on GitHub | **Sync now** before you start the agent |
+| Another computer's newer handoff is waiting on GitHub | **Back up now** before you start the agent |
 
 ## I edited the Curator instructions in my CLAUDE.md. Will the app call them outdated?
 
@@ -1019,7 +1019,7 @@ Its drawer on the Agent harnesses tab has three things and a proof, the same in 
 | Connected to The Curator | The connection in the harness's own settings: **Set it up for me** (a preview, then Apply), or **Copy the setup text** | This computer only |
 | Knows how to use The Curator | The two skills. A skill is a short instruction pack a harness loads when a task calls for it: my-curator teaches it to read and write your wiki, curator-continuity when to save a handoff. A skill never updates itself, so an old copy can miss a rule added since. Skipped when the harness has no skills support | This computer only |
 | Knows this project | The agent instructions at the very top of the file it reads in the project's folder, committed and pushed; always **Copy the instructions** and **Show the file**; "not checked yet" until the project's folder is set | The project's git |
-| Has saved from this computer (the proof) | Open the project's folder in it and give it a task; Ready once it saves under its own name from this computer | Your notes, Sync now |
+| Has saved from this computer (the proof) | Open the project's folder in it and give it a task; Ready once it saves under its own name from this computer | Your notes, Back up now |
 
 A warning about the harness appears once, in the needs-you band. Closing the drawer returns focus to the row.
 

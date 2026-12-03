@@ -11092,7 +11092,7 @@ function patchSetup(token, pressed = false) {
   //
   // A PAINT A PRESS ASKED FOR IS NEVER DEFERRED (re-audit 2 item 1, v4.3.0
   // final fix round). `pressed` is true on every path a press started — Use,
-  // Choose…, a refusal under the field, Add, Check again, Sync now, and the
+  // Choose…, a refusal under the field, Add, Check again, Back up now, and the
   // re-check each of them asks for — so its outcome shows AT ONCE, even with
   // the caret still in the field (a Safari or Firefox click on Use keeps it
   // there). Only a reading nobody pressed for (the first check, the wake

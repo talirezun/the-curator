@@ -84,7 +84,7 @@ The domain appears immediately in the Domains list, in the Ingest view's destina
 
 Open the domain, click **Rename** next to its title, type the new display name, and click **Rename** again in the card that opens. All wiki pages, conversations, and chat history are preserved. Obsidian reflects the change instantly.
 
-> **If sync is configured:** renaming appears to GitHub as a delete + add. Click **Sync now** soon after renaming so your other computers stay consistent.
+> **If sync is configured:** renaming appears to GitHub as a delete + add. Click **Back up now** soon after renaming so your other computers stay consistent.
 
 ### Deleting a domain
 
@@ -96,7 +96,7 @@ Since v3.73.0 a deleted domain is **moved to The Curator's trash, not erased**. 
 
 Nothing empties the trash automatically. When you are sure you no longer need a deleted domain, delete its folder from `.curator-trash/domains/` in Finder.
 
-> ⚠️ **If sync is configured**, the deletion still reaches GitHub on the next **Sync now**, and from there your other computers — the trash copy exists only on the computer where you deleted it. Raw sources are never sent to GitHub, so for them the trash is the only copy.
+> ⚠️ **If sync is configured**, the deletion still reaches GitHub on the next **Back up now**, and from there your other computers — the trash copy exists only on the computer where you deleted it. Raw sources are never sent to GitHub, so for them the trash is the only copy.
 
 ### Manual setup (advanced)
 

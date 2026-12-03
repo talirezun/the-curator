@@ -36,7 +36,7 @@
  *   8  Disconnect: the page returns to the connect card, focus in its field.
  *   Sync fix round: a cold load parks focus on #main; the foreign card's
  *   clean address on its own line; Use that repository keeps and puts back
- *   what was typed; the set-aside outcome survives a visit; focus on Sync now
+ *   what was typed; the set-aside outcome survives a visit; focus on Back up now
  *   after Connect; the deletion question survives a visit; a FAILED status
  *   read (forced 500) says so with Try again and no form; 375 px labels and
  *   tiles break only at a space; the held connect card is released on
@@ -353,7 +353,7 @@ try {
   await press('#btn-sync-connect');
   await until('connected', () => { const p = document.querySelector('.syn-page .kit-op-status'); return p && /^Backed up to/.test(p.textContent); }, null, 60000);
   await delay(300);
-  step('a successful Connect puts focus on Sync now, never body (audit M3)', (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
+  step('a successful Connect puts focus on Back up now, never body (audit M3)', (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
   await until('the Down row read', () => /checked|Could not be checked/.test((document.querySelector('[data-kit-row="down"]') || {}).textContent || ''), null, 40000);
   step('right after connecting, the Down row is read (not left at "Not checked yet")', await page.evaluate(() => /Nothing new on GitHub · checked/.test(document.querySelector('[data-kit-row="down"]').textContent)),
     await page.evaluate(() => document.querySelector('[data-kit-row="down"]').textContent));
@@ -499,7 +499,7 @@ try {
   await press('#btn-deletions-cancel');
   await delay(400);
   step('Cancel: nothing deleted on GitHub (the remote still has the pages)', /circuit-breaker\.md/.test(execFileSync('git', ['--git-dir', ws.remote, 'ls-tree', '-r', '--name-only', 'main'], { env: GENV }).toString()));
-  step('...the outcome says so, focus on Sync now', await page.evaluate(() => /Cancelled\.\s*Nothing was changed/.test(document.getElementById('sync-outcome').textContent)) && (await active()).id === 'btn-sync-now');
+  step('...the outcome says so, focus on Back up now', await page.evaluate(() => /Cancelled\.\s*Nothing was changed/.test(document.getElementById('sync-outcome').textContent)) && (await active()).id === 'btn-sync-now');
   await setPro(true);
   await press('#synt-tab-now');
   await press('#btn-sync-now');
@@ -567,7 +567,7 @@ try {
   await press('[data-syn-act="status-retry"]');
   await until('the page after Try again', () => !!document.getElementById('btn-sync-now'), null, 30000);
   await delay(300);
-  step('Try again: the connected page, focus on Sync now (never body)', (await active()).id === 'btn-sync-now' && /^Backed up to/.test(await sentence()), JSON.stringify(await active()));
+  step('Try again: the connected page, focus on Back up now (never body)', (await active()).id === 'btn-sync-now' && /^Backed up to/.test(await sentence()), JSON.stringify(await active()));
 
   // ═══ 6c. A status re-read that FAILS on a RETURN (final round, N1) ════════
   // The return paints the kept read; the failed re-read must paint its notice
@@ -622,7 +622,7 @@ try {
   await fullShot('13-simple-375-dark');
   await press('#btn-sync-now');
   await settled('a sync at 375');
-  step('Simple 375 px: Sync now presses, the outcome shows, focus kept', await page.evaluate(() => !!document.getElementById('sync-outcome')) && (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
+  step('Simple 375 px: Back up now presses, the outcome shows, focus kept', await page.evaluate(() => !!document.getElementById('sync-outcome')) && (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
   await page.setViewport(1440, 1000, 1);
   await delay(400);
 
@@ -679,13 +679,13 @@ try {
   await press('#btn-decide-go');
   await until('connected to that repository', () => { const p = document.querySelector('.syn-page .kit-op-status'); return p && /^Backed up to .*friend/.test(p.textContent); }, null, 60000);
   await delay(300);
-  step('Use that repository instead → Connect: connected to the other repository (adopted), focus on Sync now', (await active()).id === 'btn-sync-now', JSON.stringify(await active()) + ' ' + await sentence());
+  step('Use that repository instead → Connect: connected to the other repository (adopted), focus on Back up now', (await active()).id === 'btn-sync-now', JSON.stringify(await active()) + ' ' + await sentence());
   step('...the other connection was adopted, not moved', existsSync(path.join(ws.home, '.knowledge-git', 'HEAD')));
   writeFileSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'after-adopt.md'), page1('After adopt'));
   await press('#btn-sync-now');
   await settled('the sync after adopting');
   const adoptOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('...Sync now finishes: the new page reached that repository', !!adoptOut && /Sync complete|pushed/.test(adoptOut)
+  step('...Back up now finishes: the new page reached that repository', !!adoptOut && /Sync complete|pushed/.test(adoptOut)
     && /after-adopt\.md/.test(execFileSync('git', ['--git-dir', FRIEND, 'ls-tree', '-r', '--name-only', 'main'], { env: GENV }).toString()), adoptOut);
   await shot('14-use-that-repository-synced-1440-dark');
 

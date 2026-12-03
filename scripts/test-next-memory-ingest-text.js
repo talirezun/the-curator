@@ -685,7 +685,7 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
   // v3.75.0: SIXTEEN. "Delete handoff" — `DELETE …/scopes/:scope {confirm}`,
   // the owner's removal of one work-stream to the trash;
   // test-next-memory-view.js §8 names it by URL and body.
-  // v3.77.0: + step 5's four (POST reveal, POST Sync now, PUT tools, PUT
+  // v3.77.0: + step 5's four (POST reveal, POST Back up now, PUT tools, PUT
   // repository folder) — named with their bodies in test-next-memory-view.js.
   // v3.78.0: + step 5's custom-tool PUT (`{custom:{name}}` / `{removeCustom}`,
   // the same per-computer settings file) — named in test-next-memory-view.js.

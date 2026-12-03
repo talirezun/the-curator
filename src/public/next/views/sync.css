@@ -130,7 +130,7 @@
    `.sync-sb-*`. The page is the kit's object page now (views/sync/page.js):
    the counts are the ONE status sentence and the Up/Down rows, the outcome a
    kit notice, the no-undo line a quiet line. */
-/* "Syncing…" changes the button LABEL but the refresh icon beside it sat
+/* "Backing up…" changes the button LABEL but the refresh icon beside it sat
    perfectly still — reported directly. `.sync-now-icon svg { display:
    block }` gives the rotated element a well-defined box (the ing-warn-icon
    precedent in views/ingest.css) so it turns in place rather than wobbling
@@ -139,7 +139,7 @@
    app has one spin speed rather than a second one that is almost the same.
    DISABLE, not substitute, under reduced motion: unlike the progress ring
    (where the spin is the ONLY liveness signal for a multi-minute wait),
-   this icon is reinforcement of a label that already says "Syncing…" and
+   this icon is reinforcement of a label that already says "Backing up…" and
    of the button's own `disabled` state — nothing here is lost by stopping
    it. See scripts/test-next-reduced-motion.js for the enforced contract:
    a hardcoded-duration animation is invalid unless a same-file reduce rule

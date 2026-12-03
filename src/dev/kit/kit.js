@@ -20,7 +20,7 @@ import { table, wireTable, nextSort } from '/next/shared/table.js';
 import { objectPage } from '/next/shared/object-page.js';
 import { renderFoldRows, renderFoldRow, renderFoldItem } from '/next/shared/section.js';
 import { identitySlotClass } from '/next/shared/sidebar.js';
-import { CHECK_AGAIN, SYNC_NOW, CONNECT, ADD, OPEN } from '/next/shared/verbs.js';
+import { CHECK_AGAIN, BACK_UP_NOW, CONNECT, ADD, OPEN } from '/next/shared/verbs.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,7 +64,7 @@ function chips() {
 function notices(theme) {
   return H('3 · Notice — shared/notice.js', 'Three tones; title ≤ 12 words, one line, ≤ 2 actions, “Why?” opens the explainer.') +
     '<div class="kit-demo-stack">' +
-    notice({ tone: 'info', title: '14 files are only on this computer', line: 'Your other computer sees the newest note after you sync.', actions: [{ label: SYNC_NOW, primary: true, attrs: { 'data-kit-demo': 'sync' } }] }) +
+    notice({ tone: 'info', title: '14 files are only on this computer', line: 'Your other computer sees the newest note after you sync.', actions: [{ label: BACK_UP_NOW, primary: true, attrs: { 'data-kit-demo': 'sync' } }] }) +
     notice({ tone: 'attention', title: 'Antigravity may skip saving', line: 'Its instructions are out of date.', actions: [{ label: 'Update', primary: true }, { label: OPEN }], why: 'context.setup', id: 'kit-why-setup-' + theme }) +
     notice({ tone: 'error', title: 'The last sync failed', line: 'GitHub refused the token. Nothing was changed on either side.', actions: [{ label: CHECK_AGAIN }] }) +
     '</div>';
@@ -140,7 +140,7 @@ function page(theme) {
   const id = 'kit-op-' + theme;
   const body = '<div' + tabPanelAttrs(id, 'agents') + '>' +
     '<div class="kit-demo-card">' + agents + '</div>' +
-    notice({ tone: 'info', title: '14 files are only on this computer', line: 'Your other computer sees the newest note after you sync.', actions: [{ label: SYNC_NOW, primary: true }] }) +
+    notice({ tone: 'info', title: '14 files are only on this computer', line: 'Your other computer sees the newest note after you sync.', actions: [{ label: BACK_UP_NOW, primary: true }] }) +
     '</div>';
   return H('8 · Page anatomy — shared/object-page.js', 'Header, one status sentence, tab strip, body. Synthetic “my-app” data.') +
     card(objectPage({
@@ -150,7 +150,7 @@ function page(theme) {
       moreMenu: '<button type="button" class="btn btn-secondary" aria-label="More">···</button>',
       tabs: tabs({ id, label: 'my-app', items: TAB_ITEMS, active: 'agents', pro: false }),
       body,
-    }) + '<p class="kit-demo-cap">Verbs: ' + [CHECK_AGAIN, SYNC_NOW, CONNECT, ADD, OPEN].map(esc).join(' · ') + '</p>');
+    }) + '<p class="kit-demo-cap">Verbs: ' + [CHECK_AGAIN, BACK_UP_NOW, CONNECT, ADD, OPEN].map(esc).join(' · ') + '</p>');
 }
 
 function column(theme) {

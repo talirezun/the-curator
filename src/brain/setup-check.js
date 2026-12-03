@@ -600,10 +600,10 @@ export function inspectInstructionFile(file, opts = {}) {
 /**
  * Where a thing reaches another computer (v3.79.0). The owner has TWO sync
  * channels and a third kind of thing that syncs nowhere:
- *   personal-sync  handoffs, the brief, Documents — Sync now (the private
+ *   personal-sync  handoffs, the brief, Documents — Back up now (the private
  *                  knowledge repository)
  *   project-git    CLAUDE.md, AGENTS.md, .curator-project — the project's own
- *                  git: commit and push here, pull there. Sync now never
+ *                  git: commit and push here, pull there. Back up now never
  *                  carries them.
  *   this-computer  MCP settings, skills, hooks — set up on each computer.
  */
@@ -1928,7 +1928,7 @@ export function collectProjectSetup(o) {
       // computers share one; `machine` keeps the raw id.
       text: `${shortMachineNames(computers.rows.map((r) => r.primary)).get(c.primary) || c.primary} saved a newer handoff; it’s waiting in your Personal Sync on GitHub.`,
       simpleText: `${shortMachineNames(computers.rows.map((r) => r.primary)).get(c.primary) || c.primary} saved newer notes; they’re waiting in your Personal Sync on GitHub.`,
-      detail: 'Sync now before you start the agent.',
+      detail: 'Back up now before you start the agent.',
     }, [FIX.sync()]));
   }
 
@@ -2003,7 +2003,7 @@ export const FIX = Object.freeze({
   copyMarker: () => ({ kind: 'copy-marker', label: 'Copy marker line', simpleLabel: 'Copy the project line' }),
   copySnippet: (tool) => ({ kind: 'copy-snippet', tool, label: 'Copy MCP entry', simpleLabel: 'Copy the setup text' }),
   downloadSkill: (skill) => ({ kind: 'download-skill', skill, href: `/api/setup/skills/${skill}.zip`, label: `Download ${skill}.zip`, simpleLabel: `Get the new ${skill} skill` }),
-  sync: () => ({ kind: 'sync', label: 'Sync now' }),
+  sync: () => ({ kind: 'sync', label: 'Back up now' }),
   changeRepo: (label = 'Choose the folder') => ({ kind: 'change-repo', label }),
   // v4.6.0 (P5-D3): Settings › MCP bridge is Settings › Agents.
   settings: () => ({ kind: 'settings', label: 'Open Settings › Agents' }),

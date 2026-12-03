@@ -3090,7 +3090,7 @@ const withInit = fetchArgLists.filter((a) => topLevelArgs(a).length > 1);
 //   rule rather than by loosening it. Its preview is a single-argument GET.
 // ── TWENTY SINCE v3.77.0 — step 5 "Setup", four named writes, NONE to the
 // memory store: `POST /api/setup/reveal {path}` (Finder, a path the check
-// listed), `POST /api/sync/sync` (the Sync view's own "Sync now", no body),
+// listed), `POST /api/sync/sync` (the Sync view's own "Back up now", no body),
 // `PUT /api/setup/tools {ids}` and `PUT /api/setup/projects/…/repo {path}`
 // (this computer's own settings file — never synced, never the store).
 // ── TWENTY-ONE SINCE v3.78.0 — step 5's custom tool: `PUT /api/setup/tools`
@@ -3158,14 +3158,14 @@ try { blockStart();
     patches.filter((x) => x.url.includes("'/foundations/'")).length, 1);
   // v3.67.0: two READS carry a body. Named, with their bodies, so neither can
   // grow a write-shaped field.
-  eq('exactly NINE fetches use a LITERAL POST (v3.77.0: + reveal, + Sync now)', posts.length, 9);
+  eq('exactly NINE fetches use a LITERAL POST (v3.77.0: + reveal, + Back up now)', posts.length, 9);
   // v3.77.0 — step 5's writes, named, with their bodies.
   const setupReveal = posts.find((x) => x.url === "'/api/setup/reveal'");
   ok('v3.77.0: one POST reveals a listed path in Finder, sending `path` and nothing else',
     !!setupReveal && /body:\s*JSON\.stringify\(\{\s*path:\s*el\.dataset\.path \|\| ''\s*\}\)/.test(setupReveal.init),
     setupReveal ? setupReveal.init.slice(0, 160) : 'none');
   const syncNow = posts.find((x) => x.url === "'/api/sync/sync'");
-  ok('v3.77.0: one POST is Sync now, with NO body', !!syncNow && !/body/.test(syncNow.init), syncNow ? syncNow.init : 'none');
+  ok('v3.77.0: one POST is Back up now, with NO body', !!syncNow && !/body/.test(syncNow.init), syncNow ? syncNow.init : 'none');
   const setupToolsAll = inits.filter((x) => x.url === "'/api/setup/tools'");
   const setupTools = setupToolsAll.find((x) => /body:\s*JSON\.stringify\(\{\s*ids:/.test(x.init));
   ok('v3.77.0: the tools PUT sends `ids` and nothing else',
@@ -3422,7 +3422,7 @@ ok('the view fetches only /api/memory endpoints, the ONE domain-stats read and t
     || []).length === 2;
   // v3.77.0 — step 5 "Setup": its own prefix (`/api/setup/…`, a read of this
   // computer's tool files and the project's folder, plus the two app-setting
-  // PUTs and the reveal named in the census above) and Sync now / the remote
+  // PUTs and the reveal named in the census above) and Back up now / the remote
   // check — each named, never a prefix wave-through for another surface.
   const SETUP_FACTS = ['/api/setup/projects/', '/api/setup/reveal', '/api/setup/tools',
     '/api/sync/sync', '/api/sync/remote-status'];
@@ -13656,7 +13656,7 @@ const NOT_EXECUTED = {
   loadSetup: 'async fetch + stamp-by-pair, the loadSessionStart shape; the payload it paints is executed through renderSetupStep here',
   patchSetup: 'in-place DOM patch of step 5 and its tile — the patchSessionStart shape; its markup is renderSetupStep\u2019s, executed here',
   setupCopy: 'clipboard + toast glue; the copied texts (marker line, command) are the payload\u2019s, asserted in test-setup-check.js',
-  bindSetup: 'listener binding for step 5\u2019s buttons; every request it makes is named in this file\u2019s fetch census (reveal, Sync now, tools, repository)',
+  bindSetup: 'listener binding for step 5\u2019s buttons; every request it makes is named in this file\u2019s fetch census (reveal, Back up now, tools, repository)',
   // v3.78.0 — step 5 rebuilt. The decisions are DOM-free and executed in
   // scripts/test-next-setup-step.js (setupCheckIsStale, toolReaderContent,
   // setupToolPickerCfg, customToolNameError); these only fetch, open the

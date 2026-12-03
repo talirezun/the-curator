@@ -458,5 +458,27 @@ section('§5 the drawers');
     'before a first send, the steps rail says Combine and none of the forbidden words', labels);
 }
 
+// V-4 (owner, 2026-12-03): the backup verb is "Back up now" everywhere. A stale-word scan.
+{
+  const { readdirSync, statSync } = await import('node:fs');
+  const files = [];
+  const walk = (p) => {
+    let st; try { st = statSync(p); } catch { return; }
+    if (st.isDirectory()) { for (const n of readdirSync(p)) walk(join(p, n)); }
+    else if (/\.(js|mjs|md|css|html)$/.test(p)) files.push(p);
+  };
+  for (const d of ['src/public/next/views', 'src/public/next/shared', 'docs', 'llm-docs']) walk(join(ROOT, d));
+  files.push(join(ROOT, 'src/brain/setup-check.js'));
+  const stale = [];
+  for (const f of files) {
+    readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+      if (!/Sync now/.test(line)) return;
+      if (/was \u201cSync now\u201d|was "Sync now"|renamed|formerly/i.test(line)) return;
+      stale.push(f.slice(ROOT.length + 1) + ':' + (i + 1));
+    });
+  }
+  ok(stale.length === 0, 'V-4: "Sync now" appears nowhere in views, shared, setup-check, docs or llm-docs (the verb is "Back up now")', stale.slice(0, 5).join(', '));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
