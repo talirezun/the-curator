@@ -102,6 +102,15 @@ function refuseInfoWording(part, label) {
   if (isInfoWording(label)) throw new Error(part + ': "' + label + '" is an information affordance — information is the ⓘ (infoTip) only');
 }
 const isPrice = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0;
+// v4.11.2 fix round (audit L6): costReadout's rule on the kit's paid face —
+// a free model's exact zero reads "free" (never "≈ $0.00"), and a bound
+// ("< $0.0001") is already honest, so it never gains the ≈.
+function priceWords(n) {
+  if (n === 0) return { text: 'free', bound: true };
+  const v = formatUsdTypical(n);
+  if (v === '$0.00' || v.charAt(0) === '<') return { text: v === '$0.00' ? '< $0.0001' : v, bound: true };
+  return { text: v, bound: false };
+}
 
 /** The words on a paid button's cost segment, or THROWS. */
 export function costText(paid) {
@@ -113,12 +122,14 @@ export function costText(paid) {
     // a single `usd` takes a unit; a range is always a total.
     const per = typeof paid.per === 'string' && /^[a-z][a-z ]{0,23}$/.test(paid.per) ? ' per ' + paid.per : '';
     if (paid.per !== undefined && !per) throw new Error('button: `per` is a short lower-case unit ("difference")');
-    return '≈ ' + formatUsdTypical(paid.usd) + per;
+    const w = priceWords(paid.usd);
+    if (w.text === 'free') return 'free';
+    return (w.bound ? '' : '≈ ') + w.text + per;
   }
   if (!isPrice(paid.low) || !isPrice(paid.high) || paid.high < paid.low) {
     throw new Error('button: an AI-paid range needs low ≤ high, both numbers ≥ 0');
   }
-  if (paid.low === paid.high) return '≈ ' + formatUsdTypical(paid.low);
+  if (paid.low === paid.high || paid.high === 0) return costText({ usd: paid.high });
   return '≈ ' + formatUsdTypical(paid.low) + '–' + formatUsdTypical(paid.high);
 }
 

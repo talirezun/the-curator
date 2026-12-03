@@ -535,11 +535,14 @@ section('§9  CHECKLIST — one action per item; the instructions pair is the on
 // button, in its cost segment, the same words as data-kit-cost.
 {
   const BTN = await import('../src/public/next/shared/button.js');
-  const cases = [[{ usd: 0.0034 }, '≈ $0.003'], [{ low: 0.021, high: 0.12 }, '≈ $0.021–$0.12'], [{ usd: 12.4 }, '≈ $12.40']];
+  const cases = [[{ usd: 0.0034 }, '≈ $0.003'], [{ low: 0.021, high: 0.12 }, '≈ $0.021–$0.12'], [{ usd: 12.4 }, '≈ $12.40'],
+    // L6 (v4.11.2 fix round): costReadout's rule — free is "free", a bound never gains ≈.
+    [{ usd: 0 }, 'free'], [{ low: 0, high: 0 }, 'free'], [{ usd: 0.00004 }, '< $0.0001'], [{ usd: 0.0000001 }, '< $0.0001'], [{ usd: 0, per: 'difference' }, 'free']];
   for (const [paid, want] of cases) {
     const html = BTN.button({ kind: 'primary', label: 'Find targets', paid });
     const seg = /<span class="kit-btn-cost">([^<]*)<\/span>/.exec(html);
-    ok(BTN.costText(paid) === want && seg && seg[1] === want && html.includes('data-kit-cost="' + want + '"'),
+    const wantHtml = want.replace(/</g, '&lt;');
+    ok(BTN.costText(paid) === want && seg && seg[1] === wantHtml && html.includes('data-kit-cost="' + wantHtml + '"'),
       'D1: ' + JSON.stringify(paid) + ' reads "' + want + '" on the button and in data-kit-cost', html);
   }
 }
