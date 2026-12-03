@@ -2016,6 +2016,19 @@ export const FIX = Object.freeze({
 });
 
 /**
+ * Reaudit minor 2: what the wrong marker says, as the fix MESSAGE may quote
+ * it. The marker is file content (any text, up to 200 characters) pasted
+ * into an agent with the owner's authority, so only a project name's shape
+ * (`project` or `domain/project`, slug characters) is quoted; anything else
+ * reads "names another project" and is never printed. Pure.
+ */
+export const MARKER_SAID_RE = /^[a-z0-9][a-z0-9._-]{0,79}(\/[a-z0-9][a-z0-9._-]{0,79})?$/i;
+export function markerSaidWords(said) {
+  const s = typeof said === 'string' ? said.trim() : '';
+  return s && MARKER_SAID_RE.test(s) ? 'says “' + s + '”' : 'names another project';
+}
+
+/**
  * The message for a project-marker problem (fix round B, gate #2): plain
  * steps an agent harness can follow in the project's folder. `o` =
  * {line, said?, gitRepo, pull?}. Pure.
@@ -2029,7 +2042,7 @@ export function markerFixMessage(kind, o = {}) {
     steps.push('At the root of this project’s folder, create a file named .curator-project that holds exactly one line: ' + line);
     steps.push(save('Add The Curator project marker'));
   } else if (kind === 'marker-wrong') {
-    steps.push('At the root of this project’s folder, the file .curator-project says ' + (o.said || 'something else') + '. Replace its one line with: ' + line);
+    steps.push('At the root of this project’s folder, the file .curator-project ' + markerSaidWords(o.said) + '. Replace its one line with: ' + line);
     steps.push(save('Point .curator-project at this project'));
   } else if (kind === 'marker-uncommitted') {
     steps.push('Commit the file .curator-project at the root of this project’s folder, with the message “Add The Curator project marker”, and push it. Commit only that file.');
