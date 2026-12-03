@@ -32,7 +32,7 @@
  * connect flow's MCP entry would show — that step is never photographed.
  */
 import { spawn, execFileSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -40,6 +40,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
+import { shimSource } from './fixtures/presence-v412/shim.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -125,7 +126,15 @@ execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), w
   env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
 });
 writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
-  geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
+  geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential', computerName: 'Mac mini' }, null, 2), { mode: 0o600 });
+// v4.12.0 (C-1): the second computer published its friendly name (the
+// CONTRACT's exact bytes, §1.4) — read by GET /api/computers once package A
+// is on the branch; until then the shim answers with the same name.
+function writeComputerFile(name) {
+  mkdirSync(path.join(ws.domains, '.curator', 'computers'), { recursive: true });
+  writeFileSync(path.join(ws.domains, '.curator', 'computers', '7a1b2c.json'), JSON.stringify({ v: 1, name, nameSource: 'user', platform: 'darwin', siblings: [], updatedAt: '2026-12-04T09:12:03.000Z' }, null, 2) + '\n');
+}
+writeComputerFile('MacBook Pro');
 // AUDIT P7 (fix round): a SECOND computer saved this project — "studio-mini"
 // (a synthetic machine id), Claude Code under its own name 2 days ago and
 // Antigravity under "main" 1 day ago — so Pro's other-computer column and
@@ -186,6 +195,14 @@ try {
     const o = EventTarget.prototype.addEventListener;
     EventTarget.prototype.addEventListener = function (t, f, x) { if (this && this.nodeType === 1) reg.set(this, (reg.get(this) || 0) + 1); return o.call(this, t, f, x); };
   })();` });
+  // v4.12.0: the CONTRACT's shapes for the routes package A adds (only on a 404).
+  {
+    const computers = JSON.parse(readFileSync(path.join(REPO, 'scripts/fixtures/presence-v412/computers.json'), 'utf8'));
+    computers.others = [{ key: 'install:7a1b2c', name: 'MacBook Pro', nameSource: 'user', platform: 'darwin', installIds: ['7a1b2c'], machineIds: ['demo-studio-7a1b2c'],
+      named: true, lastBackupAt: new Date(Date.now() - 20 * 60000).toISOString(), lastBackupKnown: true }];
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: shimSource({ computers,
+      setupUse: { antigravity: { inUse: false, why: null, inUseNow: false, lastUsedAt: new Date(Date.now() - 66 * 86400e3).toISOString(), lastSavedAt: null } } }) });
+  }
   await page.navigate(origin);
   for (let i = 0; i < 100 && !(await page.evaluate(() => !!window.__curatorBooted)); i++) await delay(100);
 
@@ -1098,11 +1115,113 @@ try {
     for (const [title, word] of home.rows) {
       const n = Number((/^(\d+) needs? a step/.exec(word) || [0, 0])[1]);
       if (title in side && side[title] !== n && !/Open to check|Not checked here/.test(word)) bad.push(title + ': sidebar ' + side[title] + ' vs Home ' + word);
-      if (n > 0 && !home.needs.some((t) => t.includes(title + ': ' + n))) bad.push(title + ': Home card says ' + n + ' but its needs list does not');
+      // v4.12.0 (C-3, h1): one Home row PER NEED, its detail led by the project.
+      if (n > 0 && home.needs.filter((t) => t.includes('Agents’ brain · ' + title)).length !== n) bad.push(title + ': Home card says ' + n + ' but its needs list has ' + home.needs.filter((t) => t.includes('Agents’ brain · ' + title)).length);
     }
     if (home.needs.length === 0 && Object.values(side).some((v) => v > 0) && /Nothing needs you/.test(home.clear)) bad.push('Home says nothing needs you while the sidebar shows ◆');
     step('gate final #1: Home (card and needs list) and the Projects sidebar give each project the same ◆ count, in one world', bad.length === 0, JSON.stringify({ side, home, bad }).slice(0, 700));
     await shot('h1-projects-world');
+  }
+  // ═════════════════════════════════════════════════════════════════════
+  // v4.12.0 "computers" (package C): the grid (a1/a2), Fix it in Next
+  // session › (C-14), sessions (n1/n3), the relay's lane names (n2), 375 (p2).
+  // The v4.12.0 routes answer through scripts/fixtures/presence-v412/shim.mjs
+  // until package A's are on the branch (then the server answers itself).
+  // ═════════════════════════════════════════════════════════════════════
+  {
+    if (await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) await setPro(false);
+    await page.setViewport(1440, 1000, 1);
+    await page.evaluate(() => location.reload());
+    await until('the project page', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+    await delay(1200);
+    // a1 — Simple's Agent harnesses tab is ONE grid + its link.
+    await tab('agents');
+    await until('the grid', () => !!document.querySelector('.prj-grid [data-harness]'), null, 20000);
+    const a1 = await page.evaluate(() => ({
+      cols: [...document.querySelectorAll('.prj-grid-col-name')].map((x) => x.textContent),
+      steps: !!document.querySelector('[data-prj-panel="agents"] [data-part="steps-table"]'),
+      honesty: /For other computers we only know what they saved — not their setup\./.test(document.querySelector('.prj-grid').textContent),
+      other: [...document.querySelectorAll('.prj-grid-slot[data-col="c0"]')].map((c) => c.textContent.replace(/\s+/g, ' ').trim()),
+      line: ((document.querySelector('.kit-op-subline') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
+      fix: !!document.querySelector('.prj-grid-slot[data-state="needs-you"] [data-prj-act="needs-home"]'),
+    }));
+    step('a1: Simple is ONE grid (no steps table), this computer first, the other computer a column named by its friendly name', !a1.steps && a1.cols[0] === 'Mac mini' && a1.cols.includes('MacBook Pro'), JSON.stringify(a1));
+    step('a1: another computer says only what its saves prove; the honesty line is under the grid', a1.honesty && a1.other.every((t) => /^(Saved .*setup not known here|No save there)/.test(t)), JSON.stringify(a1.other));
+    step('C-1: the header says "This computer: Mac mini"', /This computer: Mac mini/.test(a1.line), a1.line);
+    step('C-3: an agent harness not in use here reads "Set up later" in its cell, never ◆', await page.evaluate(() => {
+      const r = document.querySelector('.prj-grid-tr.is-later'); if (!r) return false;
+      const c = r.querySelector('.prj-grid-slot[data-col="here"]'); return /^Set up later/.test(c.textContent.trim()) && c.getAttribute('data-state') !== 'needs-you'; }));
+    await shot('a1-harnesses-simple');
+    if (a1.fix) {
+      await pressAt('.prj-grid-slot[data-state="needs-you"] [data-prj-act="needs-home"]');
+      await until('Next session', () => !!document.querySelector('[data-prj-panel="now"]'), null, 8000);
+      await delay(300);
+      const f = await page.evaluate(() => { const a = document.activeElement; const home = document.querySelector('.prj-page .kit-home-needs');
+        return { inHome: !!(home && a && home.contains(a)), body: a === document.body }; });
+      step('C-14: "Fix it in Next session ›" lands on Next session with focus in its needs home', f.inHome && !f.body, JSON.stringify(f));
+    } else {
+      step('C-14: no harness in use needs you in this world, so no "Fix it in Next session ›" is drawn', !(await exists('[data-prj-panel="agents"] .prj-grid-fix, .prj-grid [data-prj-act="needs-home"]')));
+      await tab('now');
+    }
+    // n1 — Recent sessions, Past sessions, Every save.
+    await until('Recent sessions', () => /Recent sessions · last 7 days/.test(document.querySelector('[data-prj-panel="now"]').textContent), null, 15000);
+    const n1 = await page.evaluate(() => ({
+      recent: document.querySelectorAll('[data-prj-panel="now"] [data-kit-row-open^="note:"]').length,
+      past: !!document.querySelector('[data-kit-row-open="past"]'),
+      every: /Every save/.test(document.querySelector('[data-prj-panel="now"]').textContent),
+      oldWords: /Other work-streams/.test(document.querySelector('[data-prj-panel="now"]').textContent),
+    }));
+    step('n1: Recent sessions · last 7 days lists the sessions; Every save is its own row; "Other work-streams" is gone', n1.recent >= 1 && n1.every && !n1.oldWords, JSON.stringify(n1));
+    await shot('n1-next-simple');
+    if (n1.past) {
+      await pressAt('[data-kit-row-open="past"]');
+      const d = await until('the Past sessions drawer', () => { const p = document.querySelector('#reader-root .reader-panel'); return p && /Past sessions/.test(p.textContent) ? p.getAttribute('role') : null; }, null, 8000);
+      step('n3: Past sessions opens its drawer (a dialog) with the age groups and a search', d === 'dialog' && await exists('#prj-past-q'), d);
+      step('n3: the drawer lists no Move to trash — it is in a session\'s own drawer', !(await exists('#reader-root [data-ws-delete]')));
+      await shot('n3-past-sessions-drawer');
+      await esc();
+      await closedReader();
+      step('n3: Esc returns focus to the Past sessions row', await page.evaluate(() => { const a = document.activeElement; return !!a && a.getAttribute('data-kit-row-open') === 'past'; }));
+    } else {
+      step('n3: every session here is within 7 days, so no Past sessions row (the demo world)', true);
+    }
+    // n2 / a2 — Pro: the steps table under the grid; the relay's lanes by name.
+    await setPro(true);
+    await tab('agents');
+    step('a2: Pro adds the steps table under the grid', await exists('[data-prj-panel="agents"] .prj-grid') && await exists('[data-prj-panel="agents"] [data-part="steps-table"]'));
+    await shot('a2-harnesses-pro');
+    await tab('now');
+    const lanes = await page.evaluate(() => [...document.querySelectorAll('.kit-relay text.kit-viz-t-name')].map((t) => t.getAttribute('data-full')));
+    step('n2: the relay names its lanes by computer ("Mac mini" over "this computer", "MacBook Pro")', lanes.includes('Mac mini') && lanes.includes('MacBook Pro'), JSON.stringify(lanes));
+    await shot('n2-next-pro');
+    // A 40-character name: the lane label never overflows into the plot.
+    const LONG = 'The studio Mac in the gallery back office';
+    writeComputerFile(LONG);
+    const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__v412fx && (window.__v412fx.computers.others[0].name = ' + JSON.stringify(LONG) + ');' });
+    await page.evaluate(() => location.reload());
+    await until('the relay', () => !!document.querySelector('.kit-relay text.kit-viz-t-name'), null, 30000);
+    await delay(1500);
+    const lab = await page.evaluate((full) => {
+      const t = [...document.querySelectorAll('.kit-relay text.kit-viz-t-name')].find((x) => x.getAttribute('data-full') === full);
+      const line = document.querySelector('.kit-relay .kit-relay-lane');
+      if (!t || !line) return null;
+      return { right: t.getBBox().x + t.getBBox().width, start: Number(line.getAttribute('x1')), title: !!t.querySelector('title'), shown: t.textContent };
+    }, LONG);
+    step('n2: a 40-character lane name is cut with "…" before the plot, its full name in <title>', !!lab && lab.title && lab.right <= lab.start && /…/.test(lab.shown), JSON.stringify(lab));
+    await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+    writeComputerFile('MacBook Pro');
+    await setPro(false);
+    // p2 — 375 px: no sideways scroll on Next session or Agent harnesses.
+    await page.setViewport(375, 812, 2);
+    await page.evaluate(() => location.reload());
+    await until('the project page at 375', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+    await delay(1200);
+    await tab('now');
+    const ns = await noSideways();
+    await shot('p2-next-375');
+    await tab('agents');
+    step('p2: 375 px — no sideways scroll on Next session or Agent harnesses', ns && await noSideways());
+    await page.setViewport(1440, 1000, 1);
   }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));

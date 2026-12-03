@@ -1768,8 +1768,8 @@ the same count.
 
 | Tab | Simple shows | Pro adds |
 |---|---|---|
-| **Next session** | **Before your next session** (above). **The latest note** as a compact card — the harness's monogram, computer and age, the headline, one line and counts such as *"3 next steps · 1 open question · 2 more parts"* — which opens the **note drawer**. Lines from the card flow into **Picks it up on this Mac**: one pick per agent harness with a state word — **✓ Resumes**, **◆** a reason word, or **○ Not connected here** (with a quiet **Connect…**). Then **Other work-streams**, then a **History** row (*"N saves in 30 days · N computers · N agent harnesses"*) that opens the **History drawer** | **Saves · last 7 days** (dots on lanes per computer), each pick's last save age, and saves-per-day bars on the History row |
-| **Agent harnesses** | **On this Mac** with *"checked … ago"* and **Check again**. **The steps table**: one row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, for example *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, for example *"1 day"*) → **Next session** (Resumes, or a reason word). A row's name opens its drawer. **Other computers** is one **row**: last save …, by …, and *"Can't be seen from here"* with a static **?** glyph. **This project's instructions**: file chips (*"✓ CLAUDE.md · current + your edits"*, *"◆ AGENTS.md · old"*), **Copy the instructions** (the primary when a file is old) and a **›** to the instructions drawer. Notices: files only on this computer (**Back up now**) and what does not travel. Full chapter: [§13e](#13e-the-setup-check-in-the-app) | Another computer is a **column** (each harness's last save there, or *"never saved there"*); **Skills on this Mac** (one row per skills folder, which harnesses read it, **Up to date** / **Skills old**) |
+| **Next session** | **Before your next session** (above). **The latest note** as a compact card — the harness's monogram, computer and age, the headline, one line and counts such as *"3 next steps · 1 open question · 2 more parts"* — which opens the **note drawer**. Lines from the card flow into **Picks it up on this Mac**: one pick per agent harness with a state word — **✓ Resumes**, **◆** a reason word, or **○ Not connected here** (with a quiet **Connect…**). Then **Other work-streams**, then a **History** row (*"N saves in 30 days · N computers · N agent harnesses"*) that opens the **History drawer** **Recent sessions · last 7 days** (v4.12.0): every session saved in the last week — its headline, then agent harness · computer · age; the newest says **Latest note**. More than 8 shows 8 and *"N more this week"* in the same card. **Past sessions (N)** is one folded row (*"older than 7 days · 9 from 8–30 days ago · 32 older"*) that opens a drawer grouped 8–30 days · 31–90 · older, with a search; a session opens its own drawer, the only place with **Move to trash** (you type its name; it can be put back). **Every save** (*"312 saves across 45 sessions · 2 computers"*) opens the relay and the journal. A **session** is one agent harness's run of work under one name; a save replaces that session's latest note and adds a line to Every save. Agents that follow the instructions save under their harness's name, so each harness keeps one session. | **Saves · last 7 days** (dots on lanes per computer), each pick's last save age, and saves-per-day bars on the History row |
+| **Agent harnesses** | **One grid (v4.12.0): agent harness × computer** — this computer first, then each of your other computers *"as of its last backup, ‹age›"*. A cell is one mark and one word: **✓ Resumes**, a ◆ reason (*Instructions old*) with **Fix it in Next session ›** (the fix lives once, in Next session), or **Set up later · ‹reason›** for a harness not in use on this computer (no ◆; **I use it** in its drawer brings the ◆ back); under it *used ‹age›* or **● in use now**. Another computer's cell says only what its saves prove — *"Saved 25 min ago · setup not known here"* or *"No save there"* — and the line under the grid says so: *"For other computers we only know what they saved — not their setup."* A harness's name opens its drawer (its four checks, what other computers' saves prove). Pro adds, under the grid, the steps table with *"checked … ago"* and **Check again**. **The steps table**: one row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, for example *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, for example *"1 day"*) → **Next session** (Resumes, or a reason word). A row's name opens its drawer. **Other computers** is one **row**: last save …, by …, and *"Can't be seen from here"* with a static **?** glyph. **This project's instructions**: file chips (*"✓ CLAUDE.md · current + your edits"*, *"◆ AGENTS.md · old"*), **Copy the instructions** (the primary when a file is old) and a **›** to the instructions drawer. Notices: files only on this computer (**Back up now**) and what does not travel. Full chapter: [§13e](#13e-the-setup-check-in-the-app) | Another computer is a **column** (each harness's last save there, or *"never saved there"*); **Skills on this Mac** (one row per skills folder, which harnesses read it, **Up to date** / **Skills old**) |
 | **What they read** | One **bar** — *"≈3,800 words"* in Simple, tokens in Pro — in named parts, then four rows with one action each: **Brief** (Edit) · **Documents** (Add…; *"none yet"* when empty, no empty notice) · **Knowledge** (Add a domain; *"searched when needed, not read first"*) · **Reading budget** (›, its drawer) | **Against the window**: chips to compare 200K, 400K, 1M and this computer's setting |
 
 **The bar on What they read.** The parts, in the order a session meets them: **The Curator's guide**
@@ -3075,38 +3075,90 @@ optional, because the context layer and the MCP bridge do not need one.
 ```
  The Curator / Home                                   [Ask] [Add a source]
  Home
- Plain markdown, yours · backed up 2 h ago.
+ 2 things need you · backed up 12 min ago.
+ This computer: Mac mini · Rename
 
- NEEDS YOU ◆4
- ┃ △ 23 pages are ready to send to Lab Notes        [ ✦ Send 23 · ≈ $0.02–0.11 ]
- ┃   Team's brain · from Early Computing · The group gets an AI summary of each page, never your original files
+ WHO IS WORKING WHERE ⓘ          live on this computer · other computers as of their last backup
+ ┌ Mac mini  this computer   live ┐   ┌ Your backup ┐   ┌ MacBook Pro  as of its last backup, 20 min ago ┐
+ │ CX Codex · exhibit-site ● in use now │   GitHub    │   │ CC Claude Code · saved exhibit-site 25 min ago │
+ │ CA Claude app · asked your notes 40 min ago · a chat app │ We only know what it saved — not its setup │
+ │ CC Claude Code · exhibit-site · used 3 days ago │      └────────────────────────────────────────────────┘
+ │ +1 not used lately · Antigravity, 66 days │
+ └────────────────────────────────┘
+
+ NEEDS YOU ◆2
+ ┃ ◎ Codex · Instructions old                          [Fix it in Next session ›]
+ ┃   Agents' brain · exhibit-site · in use on this computer now
  ┃ ✳ 3 choices wait in Early Computing                             [Review…]
- ┃ ◎ tidepool: 2 need a step before the next session                  [Open]
 
  ┌ Your brain ── Open › ┐ ┌ Team's brain ── Open › ┐ ┌ Agents' brain ── Open › ┐
- │ Early Computing ◆3   │ │ Lab Notes  ◆ 23 to send│ │ tidepool ◆ 2 need a step│
- │ Night Sky  ✓ Healthy │ │ Star Club ○ Pulled 6 d │ │ harbor-api ✓ Resumes    │
+ │ Early Computing ◆3   │ │ Lab Notes  ◆ 23 to send│ │ exhibit-site ◆ 1 needs a step │
+ │ Night Sky ◌ checking…│ │ Star Club ○ Pulled 6 d │ │ harbor-api ✓ Resumes    │
  └──────────────────────┘ └────────────────────────┘ └─────────────────────────┘
 ```
 
-- **Needs you** is one list across the three brains. Each row says which brain it is in and has
-  **one button**; the first row's is the violet one, with its price on it when it costs money.
-  **Send 23** opens that Shared Brain's page with Send's priced confirm open — nothing is sent
-  until you confirm there. **Review…** opens the domain; **Open** opens the project.
+- **Who is working where** comes first (v4.12.0). **This computer** is live, from its own log of
+  The Curator's use: each agent harness used here in the last 14 days, with **● in use now** when
+  it called The Curator in the last 10 minutes (a grey dot — never a colour of its own), else
+  *used ‹age›*. A chat app such as the Claude app has its own words — *asked your notes ‹age›* —
+  and is never an agent harness here. Harnesses not used lately fold into *+N not used lately*.
+  **Your other computers** are shown *as of their last backup*: only what their saves prove
+  (*Claude Code · saved exhibit-site 25 min ago*), never their setup — The Curator cannot see
+  another computer's setup, so it never guesses it. There is no live signal from another computer:
+  it is as fresh as its last **Back up now**.
+- **Needs you** is one list across the three brains (and Backup, when your backup needs you).
+  Each row says where it is and has **one button**; the first row's is the violet one, with its
+  price on it when it costs money. A project's row is **one need** of an agent harness **in use on
+  this computer** (*Codex · Instructions old*); **Fix it in Next session ›** opens that project's
+  Next session with its fix in view. **Send 23** opens that Shared Brain's page with Send's priced
+  confirm open — nothing is sent until you confirm there. **Review…** opens the domain. A Backup
+  row (*The last backup failed*, *14 changes not backed up for 4 days*…) opens **Backup**.
+- **In use, and Set up later.** An agent harness counts as *in use on this computer* when it
+  called The Curator from here in the last 14 days, or saved this project from here in the last
+  30, or you added it here through **Connect an agent harness**. Only those raise ◆ — on Home, on
+  the rail, in the Projects sidebar and in Next session, all from the same count. Anything else
+  found on this computer (an old Antigravity install you no longer open) moves to **Set up later**
+  on the project's Agent harnesses tab: its problem is still said there, with no ◆. **I use it**
+  (in that harness's drawer) brings its ◆ back.
 - **Nothing is invented.** Home reads only what this computer already has: each domain's last
   Health scan, each Shared Brain's pages waiting, and each project's last setup reading kept on
-  this computer. A domain never scanned, or a project never checked here, is **not checked** —
-  never a need and never ✓. A Shared Brain copy that is behind is a state, never a need.
+  this computer. A project never checked here is **not checked** — never a need and never ✓. A
+  Shared Brain copy that is behind is a state, never a need.
+- **"Not checked" goes away on its own.** While the app is idle, The Curator runs the free,
+  local Health scan in the background for a domain that has none (or an old one), one domain at a
+  time, never during an ingest or a backup and never with an AI call. The domain being read says
+  *checking…*; when it lands, its card shows the result. It writes only the kept summary on this
+  computer — never your wiki.
 - **When nothing needs you**, Home says *✓ Nothing needs you right now* only if every source was
-  read. If any domain, project or send count is not checked, it says *○ Nothing found · N not
-  checked* instead, because a source nobody has checked is not a clear one. A project's
-  reading counts the same way here and on the Projects sidebar. A reading older than a day reads
+  read; otherwise *○ Nothing found · N not checked*. A project's reading older than a day reads
   *Open to check* and raises no ◆.
 - The quiet line at the foot names your knowledge folder as you know it (*~/Curator*). A
   temporary folder is never printed.
 - The rail's **Home** icon carries the same **◆ N**.
-- **Pro** adds one picture under the cards: *how your knowledge moves* (Your brain sends to Team's
-  brain and is read by Agents' brain). Everything else is the same in both modes.
+- **Pro** adds a 24-hour activity strip under the picture (this computer's calls per hour per
+  harness, from its own log; another computer's saves, as of its last backup) and the picture
+  *how your knowledge moves* under the cards. Everything else is the same in both modes.
+
+### Your computers — their names
+
+Each computer has a **friendly name** — *Mac mini*, *MacBook Pro* — shown wherever The Curator
+names a computer: Home, a project's header (*This computer: Mac mini · Rename · 2 computers*), the
+Agent harnesses grid, the sessions and the saves, and Backup.
+
+- **The default** is your computer's own name without the owner part (*Tali’s Mac mini* → *Mac
+  mini*). When the computer's name has no such part (*DESKTOP-J4K2*), the default is a plain word —
+  *Mac*, *Windows PC*, *Linux computer* — so your personal name never travels by default. **Rename**
+  opens one field; the computer's own name is shown there as a hint, on this computer only.
+- **It travels with Back up now.** The name is kept on this computer and published in one small
+  file in your knowledge folder (`.curator/computers/‹this install›.json`: the name, the platform,
+  and which other copies of The Curator run on the same computer). Only this computer writes its
+  own file. Your other computers see a new name **after this computer's next backup**. Without
+  Backup connected, nothing is written — the name stays on this computer.
+- **Two copies on one computer are one computer.** If you run the Mac app and a copy from source
+  on the same Mac, each tells the others they share a computer, so they show as one computer
+  everywhere — no hardware identifier is used.
+- **Renaming never moves your notes**: the folder each save is filed under does not change.
+- A computer you retired stays listed by its last backup; removing it is not offered yet.
 
 ### Team's brain — the Shared Brains list
 
@@ -6464,7 +6516,9 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 | What | Where it lives | How it reaches your other computer | What you do | What the app shows if it's missing |
 |---|---|---|---|---|
 | A project's **brief, handoffs, journal and Documents** | Your knowledge folder (`domains/<domain>/state/<project>/`) | ① Personal Sync | **Back up now** (the **Backup** icon in the rail — captioned *Sync* until 2026-12) — before you start, and after the last save | On the other computer: *"‹computer› saved a newer handoff; it's waiting in your Personal Sync on GitHub."* with a **Back up now** button, once the app's last check of GitHub has seen it. On this computer, the **Agent harnesses** tab says *"N files are only on this computer"* with **Back up now** |
-| **Wiki pages, chat conversations, domain schemas, Health dismissals** | Your knowledge folder (`domains/`) | ① Personal Sync — the same **Back up now** | The same | Not a Setup check — the **Sync** badge counts what is not on GitHub yet |
+| **Wiki pages, chat conversations, domain schemas, Health dismissals** | Your knowledge folder (`domains/`) | ① Personal Sync — the same **Back up now** | The same | Not a Setup check — **Backup** shows ◆ only when the backup needs you (changes waiting 3 days or more, a failed backup); the count of changes waiting is in its tooltip and on the Backup page |
+| **Your computer's name** (v4.12.0) | This computer's setting, published in **the computer file** `.curator/computers/‹install›.json` in your knowledge folder | ① Personal Sync — the same **Back up now** (only while Backup is connected) | **Rename** once, on that computer | Another computer shows its tidied host name until the first backup after you named it |
+| **Which computer backed up, and when** (v4.12.0) | **The backup's own record** — each backup notes which copy of The Curator made it | ① Read from GitHub's history after a check — nothing to send | Nothing | *"as of its last backup, ‹age›"*; a backup made before v4.12.0 says *"its last backup isn't known here yet"* |
 | Your **source files** (`raw/`: the PDFs and text files you ingested) | Your knowledge folder | **Never synced** — they stay on the computer you ingested on | Copy them yourself if you need them elsewhere | — |
 | **The code**, **`CLAUDE.md` / `AGENTS.md` / `GEMINI.md`**, and **`.curator-project`** | The project folder (a git clone) | ② The project's own git | Commit and `git push` here; `git pull` there (the first time, `git clone`) | *"AGENTS.md in ‹folder› has no Curator instructions…"* · *"‹folder› has no .curator-project…"* · *".curator-project isn't committed…"* · *"…is committed but not pushed"* |
 | **Where the project folder is** on this computer | This computer's app settings | ③ Nothing — the path differs per computer | **Agent harnesses** → **Use** a folder it found, or **Choose another folder** (or **Set the folder** / **Change folder** in the instructions drawer) | The Agent harnesses tab asks *"Where is ‹project›'s code on this Mac?"*; a moved or deleted folder reads *"‹folder› isn't on this Mac."* |
@@ -6472,6 +6526,7 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 | **The two skills** (`my-curator`, `curator-continuity`) | The tool's skills folder — or, for the Claude app, your Claude account | ③ Nothing (skills uploaded to your Claude account follow the account) | Download the two `.zip` files from step ② of the tool's setup guide and unzip them into the tool's skills folder (for the Claude app, upload them to your account) | *"‹tool›'s … skill is older than the copy this app carries"* · *"‹tool› has the … skill but not …"* · *can't check here* for skills held by your Claude account |
 | **Hooks** (optional) | The tool's hook settings | ③ Nothing | `my-curator install-hooks <tool>` on each computer (source install) | The row's hooks mark reads *not wired (optional)* — never a to-fix line |
 | **Agent harnesses you added** to Setup, and ones you named yourself | This computer's app settings | ③ Nothing | **Connect an agent harness** (or **Connect an agent harness**) again on the other computer | The harness is simply not listed there |
+| **Tokens** (the GitHub token Backup uses, a Shared Brain token) | This computer's settings files, never in the knowledge folder | ③ **Never** — no route carries a token | Enter it once per computer | Backup's Connection row: *Token refused* |
 | **API keys, the Personal Sync connection, app settings** (Window, Your harness's share, the Pro switch, the menu bar icon) | This computer's app settings (`.curator-config.json`, `.sync-config.json`) | ③ Nothing | Enter the key and connect Sync once per computer ([§15](#setting-up-a-second-or-third-computer)) | — (not a Setup check) |
 
 #### A day with two computers
@@ -7207,6 +7262,53 @@ Here is the recommended way to use The Curator day-to-day:
 > 📖 **For the full sync deep-dive** (every wizard step, token permissions, conflict recovery, troubleshooting, token expiry strategy), see **[docs/sync.md](sync.md)**. The summary below is enough for most users.
 >
 > 🤖 **Prefer to let an AI agent do it?** If you use Claude Code, Cursor, opencode, Aider, or another coding agent, paste one prompt and it sets up sync end-to-end — see **[docs/sync-via-coding-agent.md](sync-via-coding-agent.md)**.
+
+### The Backup page (v4.12.0)
+
+**Backup and your computers** answers one question: *is everything safe, on every computer?*
+
+```
+ Backup and your computers ⓘ                                   [Back up now]
+ Your wiki is backed up. 97 original files (412 MB) are only on this computer.
+ This computer: Mac mini · Rename · 2 computers
+
+   Mac mini ── ↑ 0 to send ──▶  GitHub  ◀── ↓ 3 to bring in ── MacBook Pro
+   backed up 12 min ago         you/my-brain                  backed up 20 min ago
+
+ ┌ 14 changes here · in 3 domains                                      › ┐   (only when there are changes)
+ │ 97 original files are only on this computer · 412 MB  ○ Not in the backup · See which files › │
+ │ Connected to you/my-brain · main · ✓ Token works                     › │
+ └─────────────────────────────────────────────────────────────────────────┘
+```
+
+- **The headline never says "Everything is backed up" while original files are only here.** Your
+  original files (the PDFs and text files in each domain's `raw/`) are never sent to GitHub — so the
+  page says *"Your wiki is backed up. 97 original files (412 MB) are only on this computer."*
+- **The picture**: this computer ⇄ GitHub ⇄ each other computer, with what waits to send (↑) and to
+  bring in (↓, as of the last check), and when each computer last backed up. Another computer's time
+  comes from **the backup's own record** — each backup notes which copy of The Curator made it — so
+  a backup made before v4.12.0 says *"its last backup isn't known here yet"*.
+- **◆ only when the backup needs you**: changes here not on GitHub for **3 days or more**; the last
+  backup **failed** (token refused, push refused, a merge stopped); a **secret** is in the
+  repository; a folder with **its own git history** is not backed up; or connected but **never
+  backed up**. Changes waiting to come in, another computer's old backup and your original files are
+  states, never ◆. The rail's **Backup** icon carries the same ◆ (no badge when nothing needs you;
+  the number of changes waiting is in its tooltip), and Home lists the need too.
+- **Back up now** is the violet button only when there is something to send or a need; otherwise it
+  is the quiet one. It also brings in your other computers' changes. The Curator can't undo a
+  backup (ⓘ).
+- **See which files ›** opens the original files by domain with their sizes, **Show in Finder** (or
+  **Show in Explorer**) per domain, **Copy the list**, and on a Mac one honest Time Machine line —
+  *"Time Machine includes this folder"* or *"no backup disk is set up on this Mac"* (nothing is said
+  when it can't tell). When some original file names were garbled by an older upload (*Block Labsâ€
+  OCC.pdf*), the drawer offers **Fix N garbled file names**: a preview first, then the files are
+  renamed and each summary's *source* line follows; it is undone from **Wiki health › Recent
+  changes** for 30 days. It fixes the names on this computer; your other computers fix their own.
+- **The Connection row** opens its drawer: the repository, the branch, the folder it is bound to,
+  **Replace token…** and **Disconnect…** (it asks first).
+- **Pro** adds the tabs **Now · Changes (↑N ↓M) · Connection**, each only when it holds something.
+- Your computer's friendly name travels with **Back up now** — see [Your computers — their
+  names](#your-computers--their-names). Tokens never travel.
 
 ### What gets synced
 

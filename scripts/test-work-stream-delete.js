@@ -511,10 +511,11 @@ try {
     const bindSrc = viewSrc.slice(viewSrc.indexOf('function showPrjDrawer('), viewSrc.indexOf('function prjDomainNeeded('));
     ok('the drawer’s press closes the drawer and opens the confirm on the page (the same openWorkStreamDelete)',
       /querySelectorAll\('\[data-ws-delete\]'\)[\s\S]*?closeReader\(\);\s*openWorkStreamDelete\(scope, token\)/.test(bindSrc));
-    const w0 = P.nowPanel({ hasSave: true, notices: [], others: [{ scope: 'x', machine: 'm', title: 'Earlier notes row', meta: 'm' }],
+    // v4.12.0 (C-5): "Other work-streams" became Recent sessions · last 7 days.
+    const w0 = P.nowPanel({ hasSave: true, notices: [], sessions: { recent: [{ id: 'note:x:m', scope: 'x', machine: 'm', title: 'Earlier notes row', meta: 'm' }], total: 1 },
       note: { title: 'T', by: 'Claude Code · this Mac' }, picks: [], deleteHtml: '<div class="mem-wsdel-card">CARD</div>' });
-    ok('the confirm card renders under the latest note, before the other work-streams',
-      w0.indexOf('CARD') > w0.indexOf('data-part="handoff"') && w0.indexOf('CARD') < w0.indexOf('Other work-streams') && w0.indexOf('Other work-streams') > 0);
+    ok('the confirm card renders under the latest note, before the recent sessions',
+      w0.indexOf('CARD') > w0.indexOf('data-part="handoff"') && w0.indexOf('CARD') < w0.indexOf('Recent sessions') && w0.indexOf('Recent sessions') > 0);
     const rows = [{ id: 'note:a', scope: 'a"b', machine: 'm1', harness: 'Claude Code', model: '', headline: 'h', bytes: 10, seconds: 60, when: '1 min ago', computer: 'this Mac' }];
     const hist = P.historyPanel({ rows, harnesses: [], canDelete: true });
     ok('History: one delete press per row, the same data-ws-delete and label',

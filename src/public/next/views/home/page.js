@@ -10,7 +10,6 @@
 
 import { button, infoTip } from '../../shared/button.js';
 import { markerShape, inUseNowMark } from '../../shared/status.js';
-import { EXPLAINERS } from '../../shared/explainers.js';
 import { icon } from '../../shared/icons.js';
 import { brainTile } from '../../shared/brains.js';
 import { flowDiagram, activityBars } from '../../shared/viz.js';
@@ -72,8 +71,10 @@ function card(brain, c, loading) {
 
 
 /** An ⓘ whose key may land with package A (v4.12.0): the key, else a fallback. */
-function tipOr(id, key, fallback) {
-  return infoTip({ id, key: Object.prototype.hasOwnProperty.call(EXPLAINERS, key) ? key : fallback });
+// INTEGRATION NOTE (after package A merges): A adds `home.presence`
+// (CONTRACT §9); replace the literal key below with it.
+function tipOr(id) {
+  return infoTip({ id, key: 'home.page' });
 }
 
 const MONO = (label) => String(label || '?').split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
@@ -112,7 +113,7 @@ export function presenceHtml(m, o = {}) {
     ? '<div class="hm-pc-link" aria-hidden="false"><span class="hm-pc-link-node">' + icon('sync', { size: 14 }) + '<span><strong>Your backup</strong><span class="hm-pc-line">' + esc(o.backup) + '</span></span></span></div>'
     : '';
   return '<section class="hm-presence" aria-labelledby="hm-presence-h">'
-    + '<div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-presence-h">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info', 'home.presence', 'home.page')
+    + '<div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-presence-h">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
     + '<span class="hm-sec-aside">' + esc(o.pro ? 'last 24 hours' : PRESENCE_WORDS.aside) + '</span></div>'
     + '<div class="hm-pc-map' + (m.others.length ? '' : ' is-alone') + '">' + here + link + others + '</div></section>';
 }

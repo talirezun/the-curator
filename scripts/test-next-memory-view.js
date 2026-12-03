@@ -3433,7 +3433,9 @@ ok('the view fetches only /api/memory endpoints, the ONE domain-stats read and t
   // PUTs and the reveal named in the census above) and Back up now / the remote
   // check — each named, never a prefix wave-through for another surface.
   const SETUP_FACTS = ['/api/setup/projects/', '/api/setup/reveal', '/api/setup/tools',
-    '/api/sync/sync', '/api/sync/remote-status'];
+    '/api/sync/sync', '/api/sync/remote-status',
+    // v4.12.0 (C-1): the computers' friendly names, a local read named here.
+    '/api/computers'];
   return urls.every((u) => u.startsWith('/api/memory') || u === '/api/domains/' || u === '/api/domains'
     || u === '/api/reading-plan/' || TOKEN_FACTS.includes(u) || SETUP_FACTS.includes(u))
     && built && stats && list && plan;
@@ -13798,6 +13800,13 @@ for (const n of ['connectPickModel', 'catalogueFromSetup', 'connectPickListHtml'
 // v4.6.0 final round: the Documents token door, lifted and EXECUTED (with the shell recorded and its landing resolved by settings/model.js) in scripts/test-settings-doors.js §2.
 NOT_EXECUTED.openInAgentReader = 'Agents setup: openReader over openInAgentContent (EXECUTED in test-agents-setup.js); driven in a real browser by e2e-projects.mjs';
 NOT_EXECUTED.openGithubTokenSettings = 'v4.6.0 door: EXECUTED in test-settings-doors.js §2';
+// v4.12.0 package C: the computers' names, the sessions and "I use it" — glue
+// over the CONTRACT's reads; their models are EXECUTED in test-presence-view.js,
+// test-sessions-view.js and test-in-use-count.js, and the glue is driven in a
+// real browser by e2e-projects.mjs (the grid, Past sessions, Fix it in Next
+// session ›) and e2e-home.mjs (the this-computer line).
+for (const n of ['prjComputerNames', 'prjComputersRaw', 'loadComputers', 'maybeLoadComputers', 'loadComputerNameModule', 'thisComputerLineHtml',
+  'wireThisComputerLineIn', 'prjHereName', 'maybeLoadSessions', 'prjSessions', 'prjSessionOpts', 'pastDrawer', 'useSetupTool']) NOT_EXECUTED[n] = 'v4.12.0 package C glue: models EXECUTED in test-presence-view / test-sessions-view / test-in-use-count; driven by e2e-projects.mjs and e2e-home.mjs';
 for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
 
 ok('the census enumerated this view\'s top-level functions FROM DISK',

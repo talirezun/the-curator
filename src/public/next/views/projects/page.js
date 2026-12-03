@@ -56,7 +56,6 @@ import { wsDeleteLabel } from '../ws-delete.js';
 import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/bands.js';
 import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
 import { marker, markerShape, UNSEEN_WORD, inUseNowMark } from '../../shared/status.js';
-import { EXPLAINERS } from '../../shared/explainers.js';
 import { WORDS as CW, RECENT_SHOWN } from './model.js';
 import { count, filterChip } from '../../shared/labels.js';
 import { button, linkButton, infoTip } from '../../shared/button.js';
@@ -113,9 +112,13 @@ export const NEEDS_HOME_LABEL = 'Before your next session';
 
 /** An ⓘ whose words may land with package A (v4.12.0's new explainer keys):
  *  the key when shared/explainers.js has it, else the nearest existing one. */
-export function tip(id, key, fallback) {
-  const k = Object.prototype.hasOwnProperty.call(EXPLAINERS, key) ? key : fallback;
-  return infoTip({ id, key: k });
+// INTEGRATION NOTE (package C → after package A merges): package A adds the
+// explainer keys `projects.setUpLater` and `projects.sessions` (CONTRACT §9).
+// Until then these ⓘ use the nearest existing key; at integration, replace
+// the two literal keys below (test-explainer-adoption pins every key literal).
+export function tip(id, key) {
+  if (key === 'projects.sessions') return infoTip({ id, key: 'context.memory' });
+  return infoTip({ id, key: 'projects.harness' });
 }
 
 const flow = (html, key) => (isStr(html) ? '<div class="prj-flow" data-prj-flow="' + esc(key) + '">' + html + '</div>' : '');

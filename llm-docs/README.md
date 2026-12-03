@@ -10,11 +10,17 @@ byte is paid for on every answer, see below), and answers the questions a
 visitor actually types rather than describing the code. Today the one
 consumer is **Lumina**, the support chat assistant on The Curator's website
 (mycurator.dev): after a release changes these files, the maintainer
-re-uploads the changed `curator-*.md` files to Lumina **by hand** — there is
+re-uploads EVERY `curator-*.md` file to Lumina **by hand** (every file, not only the changed ones: a partial upload leaves Lumina answering from a mix of releases) — there is
 no pipeline, webhook or auto-sync (see "Uploading to Lumina" below). The
 folder was renamed from `public-knowledge/` to `llm-docs/` in v3.65.2 to name
 what it is rather than one particular use of it; the on-disk shape, the
 budgets and the upload procedure are unchanged.
+
+Budget note (v4.12.0): `curator-user-guide.md` stands at about 99% of its
+45,000-token budget and `curator-agent-memory.md` at about 97% of its 30,000.
+The next addition to either must first compress an older passage (the
+v4.12.0 pass replaced the retired Sync page answer with the shorter Backup
+page one rather than growing the file).
 
 ## The constraints that shape every file here
 

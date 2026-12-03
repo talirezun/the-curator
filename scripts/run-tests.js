@@ -616,6 +616,10 @@ const LIVE_LOCAL = [
   // (process.exit, a throw, SIGTERM, SIGKILL) is driven in a child and the browser pid must be gone.
   // The SIGKILL case is shown to need the watchdog by a mutation. Self-skips at exit 0 with no browser.
   'test-browser-never-orphaned.js',
+  // ── v4.12.0 package C (Projects + Home) — appended by builder C ──
+  // e2e-home.mjs: Home in a real browser on the isolated demo world (fake HOME, CURATOR_NO_OPEN, CURATOR_TEST_USER_DATA_DIR) — Who is working where first, 'in use now' only from inUseNow, the chat app's own words, another computer only its saves, 'checking…' while the background scan reads, a needs press landing on Next session's needs home with focus, no layout shift, 375 px. `--shots <dir>` writes h1, h2, p1. Self-skips at exit 0 without a browser.
+  'e2e-home.mjs',
+  // ── end package C ──
 ];
 
 // All live suites, for labelling.
