@@ -177,7 +177,7 @@ export function teamListHtml(m) {
     kind: 'list',
     kickerHtml: kicker('Shared Brains', false),
     title: 'Shared Brains', info, sentence,
-    statusMark: m.state === 'ready' && m.needsYou ? ' · ' + stateMark('needs-you', 'Pages wait to send') : '',
+    statusMark: m.state === 'ready' && m.needsYou ? ' ' + stateMark('needs-you', 'Pages wait to send') : '',
     actions: actions.join(''),
     body: (m.outcomeHtml || '') + body,
     after: quietLine({ path: 'each Shared Brain is plain markdown in a GitHub repository the group owns', kind: 'git', proHint: proHint(pro) }),

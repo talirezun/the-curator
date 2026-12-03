@@ -229,6 +229,17 @@ function both(label, o) {
   ok(faults.length === 0, label + ': never-hide parity over the REAL render, both modes', faults.join('\n      '));
   ok(!IN_SYNC.test(words(s.html)) && !IN_SYNC.test(words(p.html)), label + ': never "In sync"');
   ok(!/class="sidebar|sb-conn-list/.test(s.html), label + ': no sidebar markup (B-11)');
+  // v4.11.1 words: "on this computer", never "on this Mac"; no "·" before a
+  // marker; no line that ends in "·".
+  for (const [mode, h] of [['Simple', s.html], ['Pro', p.html]]) {
+    const bad = [];
+    if (/\bthis Mac\b/.test(words(h))) bad.push('"this Mac"');
+    const before = h.match(/·\s*(?:<(?!\/)[^>]*>\s*)*<span class="kit-mk\b/g);
+    if (before) bad.push('a "·" before a marker: ' + before[0].slice(0, 80));
+    const end = h.match(/·\s*<\/(?:p|span|div|dd|td|li|h2|button)>/g);
+    if (end) bad.push('a line ending in "·": ' + end[0]);
+    if (bad.length) ok(false, label + ' (' + mode + '): the words rules', bad.join('; '));
+  }
   return { simple: s.html, pro: p.html, sw: words(s.html), pw: words(p.html), box: s.box };
 }
 const PEOPLE_LAB = { 'c-lab': { members: MEMBERS, self: 'f-you', at: ago(0.1) } };
