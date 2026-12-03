@@ -61,8 +61,8 @@
  * Never writes to stdout: reachable from the MCP (fix_wiki_issue).
  */
 
-import { open, readFile, readdir, rename, rm, mkdir, lstat, stat, readlink, symlink } from 'fs/promises';
-import { existsSync } from 'fs';
+import { open, readFile, readdir, rename, rm, mkdir, lstat, stat, readlink, symlink, link, unlink, realpath } from 'fs/promises';
+import { existsSync, createReadStream } from 'fs';
 import path from 'path';
 import { createHash, randomBytes } from 'crypto';
 import { getHealthUndoDir } from './paths.js';
@@ -246,6 +246,93 @@ function summarise(files) {
   return { deleted, created, changed };
 }
 
+// ── Renamed originals (v4.12.0, C-12) ───────────────────────────────────────
+//
+// The one entry kind that is NOT a copied file: a rename of an original inside
+// the SAME domain's raw/ folder (direct children only). The content does not
+// change, so no bytes are copied; the entry keeps the file's sha256 and size,
+// and an undo renames it back only when `toRel` still holds exactly those bytes
+// and `fromRel` is absent. Kept in `rec.renames`, beside `rec.files`, so every
+// existing reader of `rec.files` (copies, settle, conflicts, restore) is
+// unchanged for the kinds it already knew.
+
+const RAW_REL_RE = /^raw\/([^/\\\0]+)$/;
+
+function rawDirOf(domainDir) { return path.join(path.resolve(domainDir), 'raw'); }
+
+/** A raw/ direct child's rel, or null. Lexical half of the containment. */
+function rawRelOf(domainDir, abs) {
+  if (typeof abs !== 'string') return null;
+  const resolved = path.resolve(abs);
+  if (path.dirname(resolved) !== rawDirOf(domainDir)) return null;
+  const name = path.basename(resolved);
+  if (!name || /^\.+$/.test(name)) return null;
+  return 'raw/' + name;
+}
+
+/** The physical half: raw/ is a real folder (never a link) inside the domain's real folder. */
+async function assertRawContained(domainDir) {
+  const rawDir = rawDirOf(domainDir);
+  const st = await lstat(rawDir);
+  if (st.isSymbolicLink() || !st.isDirectory()) throw new Error('The originals folder is not a plain folder.');
+  const [realDomain, realRaw] = await Promise.all([realpath(path.resolve(domainDir)), realpath(rawDir)]);
+  if (realRaw !== path.join(realDomain, 'raw')) throw new Error('The originals folder is outside its domain.');
+}
+
+function absOfRaw(domainDir, rel) {
+  const m = typeof rel === 'string' ? rel.match(RAW_REL_RE) : null;
+  if (!m || /^\.+$/.test(m[1])) throw new Error('A recorded original is outside raw/.');
+  const abs = path.join(rawDirOf(domainDir), m[1]);
+  if (rawRelOf(domainDir, abs) !== rel) throw new Error('A recorded original is outside raw/.');
+  return abs;
+}
+
+function hashFile(abs) {
+  return new Promise((resolve, reject) => {
+    const h = createHash('sha256');
+    const s = createReadStream(abs);
+    s.on('error', reject);
+    s.on('data', (c) => h.update(c));
+    s.on('end', () => resolve(h.digest('hex')));
+  });
+}
+
+/** 'absent' | {sha,size} for a plain file | 'other' (a link, a folder, unreadable). */
+async function rawState(abs) {
+  let st;
+  try { st = await lstat(abs); }
+  catch (err) { if (err.code === 'ENOENT') return 'absent'; return 'other'; }
+  if (!st.isFile()) return 'other';
+  try { return { sha: await hashFile(abs), size: st.size }; } catch { return 'other'; }
+}
+
+/** 'after' (renamed: from absent, to holds the bytes) | 'before' (back) | 'other'. */
+async function renameState(domainDir, r) {
+  const from = await rawState(absOfRaw(domainDir, r.fromRel));
+  const to = await rawState(absOfRaw(domainDir, r.toRel));
+  const holds = (x) => x && typeof x === 'object' && x.sha === r.sha256 && x.size === r.size;
+  if (from === 'absent' && holds(to)) return 'after';
+  if (to === 'absent' && holds(from)) return 'before';
+  return 'other';
+}
+
+/** No-clobber move inside raw/: link then unlink; EEXIST leaves both names as they were. */
+async function moveNoClobber(fromAbs, toAbs) {
+  await link(fromAbs, toAbs);
+  try { await unlink(fromAbs); }
+  catch (err) { await unlink(toAbs).catch(() => {}); throw err; }
+  await syncDir(path.dirname(toAbs));
+}
+
+/** Keep only the renames that really happened. */
+async function settleRenames(domainDir, renames) {
+  const kept = [];
+  for (const r of renames || []) {
+    try { if (await renameState(domainDir, r) === 'after') kept.push(r); } catch { /* dropped */ }
+  }
+  return kept;
+}
+
 // ── Recording ─────────────────────────────────────────────────────────────
 
 class Recorder {
@@ -261,6 +348,41 @@ class Recorder {
   }
 
   covers(abs) { return !this.closed && relInside(this.wikiDir, abs) !== null; }
+
+  /**
+   * Record a rename of an original BEFORE it happens (C-12). Allowed only for
+   * two direct children of THIS domain's raw/ folder, with raw/ physically
+   * inside the domain. Throws (undo-copy-failed) otherwise, so the caller
+   * renames nothing it could not undo.
+   */
+  async recordRename(fromAbs, toAbs, { sha256: sha, size } = {}) {
+    if (this.closed) throw refusal(UNDO_COPY_FAILED, 'The undo record is closed; nothing was renamed.', 507);
+    if (this.failed) throw this.failed;
+    const domainDir = domainPath(this.domain);
+    const fromRel = rawRelOf(domainDir, fromAbs);
+    const toRel = rawRelOf(domainDir, toAbs);
+    if (!fromRel || !toRel || fromRel === toRel || typeof sha !== 'string' || !/^[0-9a-f]{64}$/.test(sha)
+        || !Number.isInteger(size) || size < 0) {
+      throw refusal(UNDO_COPY_FAILED, 'Only an original inside this domain can be renamed with Undo; nothing was renamed.', 507);
+    }
+    const run = this.chain.then(async () => {
+      try {
+        if (_fault && _fault.copy) await _fault.copy(fromRel);
+        await assertRawContained(domainDir);
+        if (!Array.isArray(this.rec.renames)) this.rec.renames = [];
+        this.rec.renames.push({ kind: 'rename', fromRel, toRel, sha256: sha, size });
+        await writeRecord(this.dir, this.rec);
+      } catch (err) {
+        const e = new Error(`The Curator could not record ${fromRel} for Undo, so it did not rename it. ${err.message}`);
+        e.code = UNDO_COPY_FAILED;
+        e.status = 507;
+        this.failed = e;
+        throw e;
+      }
+    });
+    this.chain = run.catch(() => {});
+    return run;
+  }
 
   async beforeWrite(abs) {
     if (this.closed) return;
@@ -359,11 +481,13 @@ function describe(meta, summary, result) {
 async function finishRecording(recorder, meta, result, { interrupted = false } = {}) {
   const { rec, dir } = recorder;
   const files = await settleFiles(recorder.wikiDir, dir, rec.files);
-  if (!files.length) {
+  const renames = await settleRenames(domainPath(recorder.domain), rec.renames);
+  if (!files.length && !renames.length) {
     await rm(dir, { recursive: true, force: true });
     return null;
   }
   rec.files = files;
+  if (renames.length || Array.isArray(rec.renames)) rec.renames = renames;
   rec.title = describe(meta, summarise(files), result);
   rec.status = 'ready';
   if (interrupted) rec.interrupted = true;
@@ -434,6 +558,9 @@ function publicChange(rec) {
     status: rec.status === 'undone' ? 'undone' : (rec.status === 'stuck' ? 'stuck' : 'ready'),
     pages: pages.length,
     pageList: pages.map((f) => pageName(f.rel)),
+    ...(Array.isArray(rec.renames) && rec.renames.length
+      ? { renamed: rec.renames.map((r) => ({ from: r.fromRel.slice(4), to: r.toRel.slice(4) })) }
+      : {}),
     deleted: s.deleted.filter((r) => !isIndexFile(r)).map(pageName),
     index: files.some((f) => f.rel === 'index.md'),
     ...(rec.interrupted ? { interrupted: true } : {}),
@@ -489,6 +616,14 @@ async function findConflicts(domain, rec) {
       : !f.after.exists && now.exists ? 'recreated' : 'edited';
     conflicts.push({ page: pageName(f.rel), why });
   }
+  // A renamed original: undo needs its new name to hold exactly the renamed
+  // bytes and its old name to be free. Anything else is a conflict.
+  const domainDir = domainPath(domain);
+  for (const r of Array.isArray(rec.renames) ? rec.renames : []) {
+    let st;
+    try { st = await renameState(domainDir, r); } catch { st = 'other'; }
+    if (st !== 'after') conflicts.push({ page: r.toRel, why: 'renamed-file-changed' });
+  }
   if (!conflicts.length) return conflicts;
   // A later Health change that touched the same page says which one to undo first.
   const dir = domainUndoDir(domain);
@@ -497,7 +632,8 @@ async function findConflicts(domain, rec) {
     const later = await readRecord(path.join(dir, id));
     if (!later || later.status !== 'ready') continue;
     for (const c of conflicts) {
-      if (!c.laterChange && later.files.some((f) => pageName(f.rel) === c.page)) {
+      if (!c.laterChange && (later.files.some((f) => pageName(f.rel) === c.page)
+        || (Array.isArray(later.renames) && later.renames.some((r) => r.toRel === c.page || r.fromRel === c.page)))) {
         c.laterChange = { id: later.id, title: later.title, at: later.createdAt };
       }
     }
@@ -507,7 +643,8 @@ async function findConflicts(domain, rec) {
 
 function conflictMessage(conflicts) {
   const c = conflicts[0];
-  const what = c.why === 'deleted' ? 'was deleted' : c.why === 'recreated' ? 'was created again'
+  const what = c.why === 'renamed-file-changed' ? 'was changed, moved or replaced'
+    : c.why === 'deleted' ? 'was deleted' : c.why === 'recreated' ? 'was created again'
     : c.why === 'unreadable' ? 'could not be read' : 'was changed';
   const others = conflicts.length > 1 ? ` (and ${conflicts.length - 1} more)` : '';
   const why = c.laterChange
@@ -560,6 +697,22 @@ async function restoreFiles(domain, rdir, rec) {
       await rm(abs, { force: true });
       await syncDir(path.dirname(abs));
     }
+    i++;
+  }
+  // Renamed originals back to their old names, newest first. Resumable: one
+  // already back is skipped; one in neither state is a conflict, left alone.
+  const domainDir = domainPath(domain);
+  const renames = Array.isArray(rec.renames) ? rec.renames : [];
+  for (let k = renames.length - 1; k >= 0; k--) {
+    const r = renames[k];
+    const st = await renameState(domainDir, r);
+    if (st === 'before') { i++; continue; }
+    if (st !== 'after') {
+      throw refusal(UNDO_CONFLICT, `${r.toRel} changed while the undo was unfinished.`, 409, { page: r.toRel });
+    }
+    if (_fault && _fault.restore) await _fault.restore(i, r.toRel);
+    await assertRawContained(domainDir);
+    await moveNoClobber(absOfRaw(domainDir, r.toRel), absOfRaw(domainDir, r.fromRel));
     i++;
   }
 }
@@ -642,8 +795,10 @@ export async function recoverHealthUndo(domain) {
         await writeRecord(rdir, rec);
       } else {
         const files = await settleFiles(wikiPath(domain), rdir, rec.files || []);
-        if (!files.length) { await rm(rdir, { recursive: true, force: true }); continue; }
+        const renames = await settleRenames(domainPath(domain), rec.renames);
+        if (!files.length && !renames.length) { await rm(rdir, { recursive: true, force: true }); continue; }
         rec.files = files;
+        if (renames.length || Array.isArray(rec.renames)) rec.renames = renames;
         rec.status = 'ready';
         rec.interrupted = true;
         rec.title = rec.title || 'An interrupted Wiki health change';

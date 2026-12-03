@@ -443,6 +443,9 @@ const OFFLINE = [
   'test-team-brain.js', // Team's brain (2026-12-02, B-11…B-17, B-24, B-27): the model and the REAL composition lifted from views/shared.js — never "In sync" (a behind copy is a state), Combine's "N people sent since" / "Nothing new to combine" priced per difference, one primary by state, never-hide parity both modes, the drawers (Invite, This connection with Leave, a person, Start or join).
   'test-home.js', // Home (2026-12-02, B-18): the aggregation's truth (only real needs, each tagged with its brain; nothing invented for an unread part), one primary by state (the first row, priced when a Send), never-hide parity, the flow Pro-only, the three cards.
   'test-brain-rail.js', // the three-brain rail and one label per brain (B-19/B-25/B-26): app.js's rail constants evaluated, the kit's names, the Projects kicker "Agents' brain", drawer and Home labels, Backup on screen with the view id sync.
+  // ── v4.12.0 "computers" — package A (backend) ─────────────────────────────
+  'test-raw-names.js', // C-12: garbled original-file names — detection corpus (the owner's c3a2c280c299), preview + basis, the fix over a real Express dispatch (rename through raw-store, ONE manifest record appended, one summary line), undo all-or-nothing and crash recovery.
+  // ── end v4.12.0 package A ─────────────────────────────────────────────────
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is

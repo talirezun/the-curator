@@ -51,6 +51,7 @@ import { getAiHealthSettings, setAiHealthSettings, DEFAULT_AI_HEALTH } from '../
 import { addDismissal, removeDismissal, listDismissed } from '../brain/health-dismissed.js';
 import { domainPath } from '../brain/files.js';
 import { recordHealthSummary } from '../brain/health-summary.js';
+import { countGarbledNames } from '../brain/raw-names.js';
 import { listHealthChanges, checkHealthUndo, undoHealthChange, UNDO_KEEP_DAYS } from '../brain/health-undo.js';
 import {
   registerWrite,
@@ -195,7 +196,11 @@ router.get('/:domain', async (req, res) => {
     // Additive: how many entries "Recent changes" lists (this computer, 30 days).
     let recentChanges = null;
     try { recentChanges = (await listHealthChanges(domain)).length; } catch { recentChanges = null; }
-    const extra = { checkedAt, ...(recentChanges === null ? {} : { recentChanges }) };
+    // v4.12.0 (C-12), additive: garbled original-file names in raw/ (a readdir
+    // only). Never a page: not in the ring, `choices` or `free`.
+    let garbledSourceNames = null;
+    try { garbledSourceNames = await countGarbledNames(domain); } catch { garbledSourceNames = null; }
+    const extra = { checkedAt, garbledSourceNames, ...(recentChanges === null ? {} : { recentChanges }) };
     res.json(dismissedRecords === null ? { ...report, ...extra } : { ...report, dismissedRecords, ...extra });
   } catch (err) {
     console.error('[health scan]', err);
