@@ -663,6 +663,7 @@ const EXPECTED_ROUTES = [
   // a three-segment suffix route cannot shadow, or be shadowed by, either of
   // them, so this position is simply where the file puts it.
   ['get', '/:domain/:project/capture'],
+  ['get', '/:domain/:project/sessions'],   // v4.12.0 (C-5, package A): read-only, paged
   ['get', '/:domain/:project'],
   ['get', '/:project'],
 ];

@@ -1041,7 +1041,7 @@ const E = {
       { icon: 'agent', text: '**in use now** means a call in the last ten minutes.' },
       { icon: 'computer', text: 'Other computers show only what they saved, as of their last backup.' },
     ],
-    guide: { key: 'home.presence', heading: "Home and Team's brain" },
+    guide: { key: 'home.presence', heading: 'Working with several agent tools and several computers — the setup checklist' },
   },
   'projects.sessions': {
     label: 'About sessions',

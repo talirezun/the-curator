@@ -372,10 +372,14 @@ ok(direct.btn === viaKit.btn && direct.panel === viaKit.panel, 'explainerMark is
 section('§4  THE DUMB CROSS-CHECK — NO ORPHAN COPY, NO UNKNOWN KEY');
 const unknown = [...APP_KEYS].filter((k) => !EXPLAINERS[k]);
 ok(unknown.length === 0, 'every key the app names is an entry' + (unknown.length ? ' — unknown: ' + unknown.join(', ') : ''));
-const orphans = Object.keys(EXPLAINERS).filter((k) => !APP_KEYS.has(k));
+// v4.12.0: package A adds these entries; packages B (Backup) and C (Projects,
+// Home) render them. Each package deletes its keys from this set when it does,
+// so the cross-check is whole again at merge. Nothing else may be listed here.
+const PENDING_V412 = new Set(['backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.presence', 'projects.sessions', 'projects.set-up-later']);
+const orphans = Object.keys(EXPLAINERS).filter((k) => !APP_KEYS.has(k) && !PENDING_V412.has(k));
 ok(orphans.length === 0, 'every entry is rendered somewhere in the app' + (orphans.length ? ' — orphans: ' + orphans.join(', ') : ''));
-ok(APP_KEYS.size === Object.keys(EXPLAINERS).length,
-  'the app names exactly as many keys (' + APP_KEYS.size + ') as explainers.js holds (' + Object.keys(EXPLAINERS).length + ')');
+ok(APP_KEYS.size + PENDING_V412.size === Object.keys(EXPLAINERS).length,
+  'the app names exactly as many keys (' + APP_KEYS.size + ') as explainers.js holds (' + Object.keys(EXPLAINERS).length + ', ' + PENDING_V412.size + ' pending v4.12.0)');
 // A raw count, independent of the parser: each literal key string appears in app code.
 const allCode = FILES.filter((f) => f.rel !== 'shared/explainers.js').map((f) => code(f.src)).join('\n');
 ok(Object.keys(EXPLAINERS).every((k) => allCode.includes("'" + k + "'")),

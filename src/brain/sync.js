@@ -3417,7 +3417,11 @@ export async function publishThisComputer({ syncConfigured, reason = null } = {}
 
 async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, adoptedDir, preexisting, wasConfigured }) {
   // v4.12.0 (C-1): before the first commit of a push or merge connect.
-  if (mode === 'push' || mode === 'merge') await publishThisComputer({ syncConfigured: true, reason: 'connect' });
+  // v4.12.0 (C-1): NOT published at connect (CONTRACT amendment A13). A file
+  // written here becomes part of what connect assesses: it turned "nothing
+  // but a nested repository" into something to back up, changed the overwrite
+  // count a merge/pull connect shows, and would block a merge that meets this
+  // install's own file. The first Back up now publishes it.
 
   if (mode === 'push') {
     await prepareRemote(gitDir, remoteUrl, 120000);
@@ -3888,7 +3892,12 @@ export async function push(opts = {}) {
   // v4.12.0 (C-1): this computer's file rides the same commit (one writer: this
   // install; written only when its bytes change). Best-effort: a failure here
   // never fails a backup.
-  await publishThisComputer({ syncConfigured: true, reason: 'push' });
+  // Only beside a real domain: a folder with nothing to back up stays so
+  // (the "nothing but a nested repository" refusal must still fire).
+  try {
+    const { listDomains } = await import('./files.js');
+    if ((await listDomains()).length > 0) await publishThisComputer({ syncConfigured: true, reason: 'push' });
+  } catch { /* never fails a backup */ }
 
   // Stage and commit any uncommitted changes
   const { stdout } = await git(['status', '--porcelain']);

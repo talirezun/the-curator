@@ -156,7 +156,7 @@ export function __setRevealPlatformForTest(fn) { revealPlatform = typeof fn === 
 // Show in Finder / Explorer for ONE domain's raw/ folder. The body names a
 // domain only (checked against listDomains); the folder is realpath-contained
 // in that domain. Never a path from the body.
-router.post('/originals/reveal', async (req, res) => {
+router.post('/originals/reveal', guardConcurrent('show the original files'), async (req, res) => {
   const domain = req.body && typeof req.body.domain === 'string' ? req.body.domain : '';
   if (revealPlatform() !== 'darwin' && revealPlatform() !== 'win32') {
     return res.status(501).json({ ok: false, code: 'reveal-unsupported', error: 'Showing a folder is not available on this system.' });

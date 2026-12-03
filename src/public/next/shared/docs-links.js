@@ -214,7 +214,7 @@ export const DOCS_LINKS = {
   'backup.originals': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
   'backup.time-machine': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
   'computers.name': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
-  'home.presence': { file: 'user-guide.md', anchor: '7d-home-and-teams-brain' },
+  'home.presence': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
   'projects.sessions': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
   'projects.set-up-later': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
 };

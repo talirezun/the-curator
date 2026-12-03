@@ -1214,7 +1214,10 @@ console.log('\n=== 6b. INVARIANT: every mutating route in these four files is gu
     // carries guardConcurrent like its siblings: a page write in flight might
     // be the other copy's, and brain/sync.js also refuses on a running sync
     // job, git's lock files and a live write lock.
-    expectedMutatingCount: 8,
+    // 9th (POST /originals/reveal, v4.12.0 C-9): opens one domain's raw/ in
+    // Finder/Explorer. It writes nothing; it carries guardConcurrent anyway so
+    // the tripwire's single rule holds without a new exemption.
+    expectedMutatingCount: 9,
     guardClasses: [{
       name: 'concurrency',
       guardTokens: ['guardConcurrent'],

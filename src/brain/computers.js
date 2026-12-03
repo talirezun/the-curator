@@ -29,36 +29,13 @@ import { writeFileAtomic } from './atomic-write.js';
 import { INSTALL_ID_RE } from './working-state.js';
 
 export const COMPUTER_FILE_VERSION = 1;
-export const COMPUTER_NAME_MAX = 40;
 export const COMPUTER_FILE_MAX_BYTES = 4096;
 export const SIBLINGS_MAX = 8;
 export const PLATFORMS = Object.freeze(['darwin', 'win32', 'linux']);
 const PLATFORM_WORD = Object.freeze({ darwin: 'Mac', win32: 'Windows PC', linux: 'Linux computer' });
 
-// C0, DEL, C1, bidi embeddings/overrides/isolates, plus LRM/RLM/ALM.
-const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f‎‏؜‪-‮⁦-⁩]/u;
-const FORBIDDEN_RE = /[/\\:~<>"`]/;
-// Credential shapes: the token prefixes the app's scrubbers know, and a long
-// unbroken token-like run (a real computer name has spaces or is short).
-const CREDENTIAL_RE = /(?:^|[^A-Za-z0-9])(?:ghp_|github_pat_|gho_|ghu_|ghs_|ghr_|sk-|xox[abposr]?-?|AIza|AKIA)|^(?:ghp_|github_pat_|sk-|xox)/i;
-const TOKEN_RUN_RE = /[A-Za-z0-9_+=-]{24,}/;
-
-/**
- * The one validation, used on write AND on read. Returns the clean name or null.
- * NFC; trimmed; inner whitespace collapsed; 1–40 code points.
- */
-export function cleanComputerName(s) {
-  if (typeof s !== 'string') return null;
-  let v = s.normalize('NFC');
-  if (CONTROL_RE.test(v)) return null;
-  v = v.trim().replace(/\s+/gu, ' ');
-  if (!v) return null;
-  if ([...v].length > COMPUTER_NAME_MAX) return null;
-  if (v.startsWith('.')) return null;
-  if (FORBIDDEN_RE.test(v)) return null;
-  if (CREDENTIAL_RE.test(v) || TOKEN_RUN_RE.test(v)) return null;
-  return v;
-}
+import { cleanComputerName, COMPUTER_NAME_MAX } from './computer-name-rule.js';
+export { cleanComputerName, COMPUTER_NAME_MAX };
 
 /** The default name (derived, never stored). Pure. */
 export function defaultComputerName({ platform = process.platform, osName = '' } = {}) {

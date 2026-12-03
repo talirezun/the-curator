@@ -10,7 +10,7 @@
  *
  * (Two TEST-ONLY seams sit above all of these — see getDomainsDir.)
  */
-import { cleanComputerName } from './computers.js';  // a function binding only: safe in the import cycle
+import { cleanComputerName } from './computer-name-rule.js';  // a leaf: no imports
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from 'fs';
 import path from 'path';
 import { createHash } from 'crypto';
