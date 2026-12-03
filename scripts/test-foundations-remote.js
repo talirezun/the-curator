@@ -73,6 +73,27 @@ globalThis.fetch = (...a) => {
   throw new Error('NET BLOCKED BY SPY: a real fetch was attempted');
 };
 
+// The suite's own loopback servers. They bind 127.0.0.1 EXPLICITLY, the
+// address every request below dials. A bare `listen(0)` binds the IPv6
+// wildcard `::`, and on macOS another process may then bind 127.0.0.1 on the
+// SAME port — the more specific socket wins, so our request reached a
+// stranger's server and `res.json()` threw on its plain "not found" (seen
+// once under a busy machine; reproduced by binding a shadow first). Bound to
+// 127.0.0.1, the shadow's bind is EADDRINUSE instead.
+const listenLoopback = async (app) => {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); });
+  return { server, port: server.address().port };
+};
+// A body that is not JSON is reported with its status and text, never as a
+// bare SyntaxError that hides which server answered.
+const readJson = async (res) => {
+  const text = await res.text();
+  try { return JSON.parse(text); } catch {
+    throw new Error(`expected JSON from ${res.url}, got ${res.status} ${JSON.stringify(text.slice(0, 200))}`);
+  }
+};
+
 const { __setUserDataDirOverride } = await import('../src/brain/paths.js');
 const { __setDomainsDirOverride } = await import('../src/brain/config.js');
 __setUserDataDirOverride(USER_DATA);
@@ -768,14 +789,12 @@ section('11. The ROUTE, over a real Express dispatch, against the real store');
   const app = express();
   app.use(express.json());
   app.use('/api/memory', router);
-  const server = app.listen(0);
-  await new Promise((r) => server.once('listening', r));
-  const port = server.address().port;
+  const { server, port } = await listenLoopback(app);
   const post = async (url, body) => {
     const res = await REAL_FETCH(`http://127.0.0.1:${port}${url}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}),
     });
-    return { status: res.status, body: await res.json() };
+    return { status: res.status, body: await readJson(res) };
   };
 
   try {
@@ -1155,18 +1174,16 @@ section('15. THE ROUTES for both (v3.65.0): a strict init body, and the scan');
   const app = express();
   app.use(express.json());
   app.use('/api/memory', routerMod.default);
-  const server = app.listen(0);
-  await new Promise((r) => server.once('listening', r));
-  const port = server.address().port;
+  const { server, port } = await listenLoopback(app);
   const post = async (url, body) => {
     const res = await REAL_FETCH(`http://127.0.0.1:${port}${url}`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}),
     });
-    return { status: res.status, body: await res.json() };
+    return { status: res.status, body: await readJson(res) };
   };
   const get = async (url) => {
     const res = await REAL_FETCH(`http://127.0.0.1:${port}${url}`);
-    return { status: res.status, body: await res.json() };
+    return { status: res.status, body: await readJson(res) };
   };
 
   try {
@@ -1472,14 +1489,12 @@ section('16. "MIRROR FROM GITHUB INSTEAD" — the source switch (v3.65.1)');
     const app = express();
     app.use(express.json());
     app.use('/api/memory', routerMod.default);
-    const server = app.listen(0);
-    await new Promise((r) => server.once('listening', r));
-    const port = server.address().port;
+    const { server, port } = await listenLoopback(app);
     const post = async (url, body) => {
       const res = await REAL_FETCH(`http://127.0.0.1:${port}${url}`, {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}),
       });
-      return { status: res.status, body: await res.json() };
+      return { status: res.status, body: await readJson(res) };
     };
     try {
       const PJ = 'switchroute';
