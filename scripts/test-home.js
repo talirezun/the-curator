@@ -63,7 +63,7 @@ section('§1 aggregation truth');
   eq(n.length, 4, 'four things need you: Lab Notes send, Early Computing (3), Reading (1), tidepool (2)');
   eq(n.map((x) => x.brain).join(','), 'team,you,you,agents', 'the order: Team’s sends, Your brain, Agents’ brain');
   ok(/23 pages are ready to send to Lab Notes/.test(n[0].title), 'the send row says how many and where', n[0].title);
-  ok(n[0].detail.includes('only an AI summary of each page is shared, never your source'), 'it carries the reason line');
+  ok(n[0].detail.includes('The group gets an AI summary of each page, never your original files'), 'it carries the reason line');
   ok(!n.some((x) => x.key === 'team:c2'), 'Star Club (pulled 6 days ago, nothing to send) is NOT a need (B-24)');
   ok(!n.some((x) => x.key === 'team:c3'), 'a pending count that could not be taken is not a need (and not "fine")');
   ok(!n.some((x) => x.key === 'team:c4'), 'a read-only membership sends nothing, so needs nothing');
@@ -108,7 +108,7 @@ section('§3 never-hide and Pro parity over the real render');
   const loading = homePageHtml({ pro: false, loading: true, needs: [], cards: null });
   ok(/aria-busy="true"/.test(loading) && /Reading what needs you/.test(words(loading)), 'loading: skeletons with words for a screen reader');
   const missing = homePageHtml({ pro: false, needs: [], cards: HM.homeCards({}), missing: ['team'] });
-  ok(/Team’s brain could not be read just now/.test(words(missing)) && /Read again/.test(words(missing)), 'a part that could not be read is said, never silently dropped');
+  ok(/Team’s brain could not be read just now/.test(words(missing)) && /Check again/.test(words(missing)) && !/Read again/.test(words(missing)), 'a part that could not be read is said, never silently dropped; its re-read is "Check again" (V-8)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -270,7 +270,7 @@ section('§9 REAUDIT minor 4 (v4.11.1) — Home counts the remembered open dupli
   eq(HM.homeCards({ domains: [dom], now: NOW }).you.rows[0].word, String(header), 'the Your brain card counts the same number');
   // CONTROL: without the remembered pairs the summary would have said none (the bug).
   ok(HS.countChoicesAndFree(report).choices === 0 && HM.homeNeeds({ domains: [{ ...dom, health: { ...dom.health, choices: 0 } }], now: NOW }).length === 0, 'CONTROL: the report alone holds no choice, so the old count made Home say nothing');
-  // test-home's own "Read again" (§3) was checked, not renamed: V-8 renames it.
+  // V-8 (a), owner 2026-12-03: §3's re-read word is "Check again" (shared/verbs.js CHECK_AGAIN).
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

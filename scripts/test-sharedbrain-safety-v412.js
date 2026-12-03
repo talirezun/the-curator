@@ -475,6 +475,22 @@ try {
     const g2 = await req('GET', `/${mid}/members?cached=1`);
     ok(g2.body.members[0].submissions === g0.body.members[0].submissions + 1 && g2.body.cached_at !== g0.body.cached_at,
       'past its life, a cached read re-reads the storage and is dated anew (another member’s send is seen)', JSON.stringify(g2.body));
+    // V-3 (a), v4.11.1: the GitHub token's verdict rides the SAME read, under
+    // the same cache and TTL. A local folder has no token: no `token` field.
+    ok(g2.body.token === undefined, 'a local-folder Shared Brain’s members reply carries no token verdict');
+    // The cached reading, answered for a GitHub-backed connection (its
+    // storage_type patched; the signature is unchanged, so no GitHub call).
+    patchSharedBrain(mid, { storage_type: 'github' });
+    const gh = await req('GET', `/${mid}/members?cached=1`);
+    ok(gh.status === 200 && gh.body.token && gh.body.token.verdict === 'works' && gh.body.token.checked_at === gh.body.cached_at,
+      'a GitHub brain’s members reply carries the token verdict ("works"), dated with the read it came from', JSON.stringify(gh.body.token));
+    patchSharedBrain(mid, { storage_type: 'local' });
+    const { membersTokenVerdict } = await import('../src/routes/sharedbrain.js');
+    const G = { storage_type: 'github' };
+    ok(membersTokenVerdict(G, { ok: true, members: [] }, 't').verdict === 'inconclusive', 'no record read: "inconclusive", never "works"');
+    ok(membersTokenVerdict(G, { ok: false, error: 'GitHub API 401: Bad credentials' }, 't').verdict === 'rejected', 'a 401 is "rejected"');
+    ok(membersTokenVerdict(G, { ok: false, error: 'fetch failed: getaddrinfo ENOTFOUND api.github.com' }, 't').verdict === 'unreachable', 'offline is "unreachable" (Can’t check now)');
+    ok(membersTokenVerdict({ storage_type: 'local' }, { ok: true, members: [1] }, 't') === undefined, 'a local folder: no verdict');
     await req('DELETE', `/${mid}`);
   }
   // Audit survivor m03: a revoke forgets the cached members (the people changed).

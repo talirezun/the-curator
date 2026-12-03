@@ -1106,6 +1106,37 @@ export function __ageMembers(id, ms) {
   if (hit) hit.at = new Date(Date.parse(hit.at) - ms).toISOString();
 }
 
+// ── The GitHub token's verdict rides the SAME read (V-3 a, owner 2026-12-03)
+//
+// A Shared Brain's page reads this route when it opens (the people list).
+// Reading the contribution records IS a use of the stored GitHub token, so
+// the answer also says what that read proved about the token, under the same
+// cache and the same 10-minute TTL — one GitHub read answers both, and nothing
+// is written. `token` is present only for a GitHub-backed connection:
+//   { verdict: 'works', checked_at }         the read succeeded and found at
+//                                            least one record
+//   { verdict: 'inconclusive', checked_at }  the read succeeded but found no
+//                                            record, so it cannot tell a
+//                                            working token from one that lost
+//                                            access (never claimed as works)
+//   { verdict: 'rejected', checked_at }      GitHub refused the token (401/403)
+//   { verdict: 'unreachable', checked_at }   the check could not run (offline,
+//                                            rate limit, server error)
+// `checked_at` is when GitHub was asked (a cached answer keeps the time of
+// the read it came from). Nothing about the token itself is ever in it.
+const TOKEN_REJECTED_TEXT = /SHARED_BRAIN_AUTH|SHARED_BRAIN_FORBIDDEN|bad credentials|\b401\b|\b403\b/i;
+export function membersTokenVerdict(conn, outcome, at) {
+  if (!conn || conn.storage_type !== 'github') return undefined;
+  if (outcome && outcome.ok === true) {
+    return { verdict: Array.isArray(outcome.members) && outcome.members.length ? 'works' : 'inconclusive', checked_at: at };
+  }
+  const text = outcome && typeof outcome.error === 'string' ? outcome.error : '';
+  let code = '';
+  try { const u = toUserError(text, { area: 'sharedbrain' }); code = u && typeof u.code === 'string' ? u.code : ''; } catch { code = ''; }
+  const rejected = code ? code === 'github-token-rejected' : TOKEN_REJECTED_TEXT.test(text);
+  return { verdict: rejected ? 'rejected' : 'unreachable', checked_at: at };
+}
+
 router.get('/:id/members', gate, async (req, res) => {
   const conn = loadConnectionOr404(req.params.id, res);
   if (!conn) return;
@@ -1115,7 +1146,8 @@ router.get('/:id/members', gate, async (req, res) => {
     const hit = membersCache.get(conn.id);
     const young = hit && Number.isFinite(Date.parse(hit.at)) && Date.now() - Date.parse(hit.at) < MEMBERS_CACHE_TTL_MS;
     if (hit && hit.sig === sig && young) {
-      return res.json({ members: hit.members, self_fellow_id: conn.fellow_id, cached_at: hit.at });
+      const token = membersTokenVerdict(conn, { ok: true, members: hit.members }, hit.at);
+      return res.json({ members: hit.members, self_fellow_id: conn.fellow_id, cached_at: hit.at, ...(token ? { token } : {}) });
     }
   }
   try {
@@ -1126,12 +1158,14 @@ router.get('/:id/members', gate, async (req, res) => {
     // member wording). Allow-listed, so a query value can only ever select a
     // sentence that exists.
     const surface = req.query && req.query.surface === 'admin' ? 'admin' : null;
-    if (!result.ok) return res.status(502).json(surfaced(result.error, surface));
     const at = new Date().toISOString();
+    const token = membersTokenVerdict(conn, result, at);
+    if (!result.ok) return res.status(502).json({ ...surfaced(result.error, surface), ...(token ? { token } : {}) });
     membersCache.set(conn.id, { sig, at, members: result.members });
-    res.json({ members: result.members, self_fellow_id: conn.fellow_id, ...(wantCached ? { cached_at: at } : {}) });
+    res.json({ members: result.members, self_fellow_id: conn.fellow_id, ...(wantCached ? { cached_at: at } : {}), ...(token ? { token } : {}) });
   } catch (err) {
-    res.status(500).json(surfaced(err.message, req.query && req.query.surface === 'admin' ? 'admin' : null));
+    const token = membersTokenVerdict(conn, { ok: false, error: err && err.message }, new Date().toISOString());
+    res.status(500).json({ ...surfaced(err.message, req.query && req.query.surface === 'admin' ? 'admin' : null), ...(token ? { token } : {}) });
   }
 });
 

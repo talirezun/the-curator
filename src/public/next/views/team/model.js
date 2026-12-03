@@ -12,7 +12,7 @@
 //     ago", with Get updates secondary. ✓ "Pulled …" only for a recent pull.
 //     NEVER "In sync": the app cannot know what the group holds without a
 //     network read (P11). `pullState` is the one place this is decided.
-//   · Combine says what waits (B-27): "○ N people sent since" — each person's
+//   · Combine says what waits (B-27, V-1 a): "● N people sent since" (the WAITING mark) — each person's
 //     LAST send against the last combine, from the members data the page
 //     already has (a per-send count is not in that data), or "Nothing new to
 //     combine" with no button. Its price is per difference, never a total
@@ -35,8 +35,10 @@ const DAY = 86400000;
 /** A pull within this many days reads ✓ (B-24); older reads ○, never ◆. */
 export const PULL_RECENT_DAYS = 3;
 
-/** The reason line every Send carries (F3): what leaves, and only that. */
-export const SEND_REASON = 'only an AI summary of each page is shared, never your source';
+/** The reason line every Send carries (F3): what leaves, and only that.
+ *  v4.11.1 (gate-3 #6, picture t3): one sentence, said the same on the Send
+ *  row and on Home's Send need. */
+export const SEND_REASON = 'The group gets an AI summary of each page, never your original files';
 /** Its short form, for the list's narrow cell. */
 export const SEND_REASON_SHORT = 'AI summaries only';
 
@@ -181,29 +183,52 @@ export function combineState(conn, members, selfId, o) {
     const t = ms(m && m.last_contributed_at);
     return t !== null && (since === null || t > since);
   });
+  // "as of ‹age›" rides every reading-based word (reaudit minor 5): the
+  // page ticks the age (shared/age-ticker.js, `asOfAt`) and repaints when
+  // the reading turns stale.
+  const asOfAt = typeof opts.at === 'string' && ms(opts.at) !== null ? opts.at : null;
+  const age = asOfAt ? fmtAge(asOfAt, now) : null;
   if (!after.length && stale) {
-    const age = fmtAge(opts.at, now);
-    return { kind: 'unknown', text: 'None seen' + (age ? ' · as of ' + age : ''), count: null, names: [], canRun: true, stale: true };
+    return { kind: 'unknown', text: 'None seen', asOf: age, asOfAt, count: null, names: [], canRun: true, stale: true };
   }
-  if (!after.length) return { kind: 'ready', text: 'Nothing new to combine', count: 0, names: [], canRun: false };
+  // v4.11.1 (gate-3 #8, picture t3): a Combine that never ran with nobody
+  // who sent is NOT done — "○ Not run yet · nobody has sent", no button.
+  if (!after.length && since === null && !members.length) {
+    return { kind: 'off', text: 'Not run yet · nobody has sent', count: 0, names: [], canRun: false, never: true };
+  }
+  if (!after.length) return { kind: 'ready', text: 'Nothing new to combine', asOf: age, asOfAt, count: 0, names: [], canRun: false };
   const names = after.map((m) => SBM.memberName(m, selfId)).map((n) => (n === 'you' ? 'You' : n));
+  // V-1 (a): work that waits with nothing wrong is the neutral WAITING mark
+  // (● filled grey dot), never the hollow "off" ring.
   return {
-    kind: 'off',
+    kind: 'waiting',
     text: fmtCount(after.length) + (after.length === 1 ? ' person sent since' : ' people sent since'),
     count: after.length,
+    word: after.length === 1 ? 'person sent since' : 'people sent since',
     names,
     canRun: true,
   };
+}
+
+/**
+ * What "Get updates" can bring (picture t3). The shared wiki is EMPTY only
+ * when the group's reading says nobody has sent and no Combine has run: then
+ * "○ Nothing to get yet" and no button. Anything else is the pull's state.
+ */
+export function getState(conn, people, now = Date.now()) {
+  const n = peopleCount(conn, people);
+  if (n === 0 && ms(conn && conn.last_synthesis_at) === null) return { kind: 'off', text: 'Nothing to get yet', empty: true, recent: false };
+  return { ...pullState(conn, now), empty: false };
 }
 
 /** The Combine row's second line: who sent since, when the last run was, and what the AI is asked. */
 export function combineLine(conn, cs, now = Date.now()) {
   const last = ms(conn && conn.last_synthesis_at) !== null ? fmtAge(conn.last_synthesis_at, now) : null;
   const who = cs && cs.count > 0 ? SBM.listWords(cs.names.slice(0, 3)) + (cs.names.length > 3 ? ' and ' + fmtCount(cs.names.length - 3) + ' more' : '') : '';
-  const lead = who
-    ? (last ? who + ' sent since the last combine, ' + last : 'Never combined from this computer · ' + who + ' sent')
-    : (last ? 'Last combined ' + last : 'Never combined from this computer');
-  return lead + ' · the AI is asked only where two people say different things';
+  // Who sent is the line when someone did (picture t6); otherwise what
+  // Combine does (picture t3). Its ⓘ says the rest.
+  if (who) return last ? who + ' sent since the last combine, ' + last : who + ' sent · never combined from this computer';
+  return (last ? 'into the shared wiki · last combined ' + last : 'into the shared wiki') + ' · the AI is asked only where two people say different things';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -270,17 +295,38 @@ export function rowMeta(r) {
 // ONE SHARED BRAIN (t2, t3, t6)
 // ═══════════════════════════════════════════════════════════════════════════
 
+/**
+ * Whole-number shares that ADD UP TO 100 (gate-3 #5, picture t6): the
+ * largest-remainder method. Each share is floored, then the points left are
+ * given one each to the largest remainders (ties: the earlier row). Plain
+ * rounding can say 101% or 99% for three people. null when nobody has pages.
+ */
+export function largestRemainder(values) {
+  const v = (Array.isArray(values) ? values : []).map((x) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0));
+  const total = v.reduce((a, b) => a + b, 0);
+  if (!(total > 0)) return v.map(() => null);
+  const exact = v.map((x) => (x / total) * 100);
+  const out = exact.map((x) => Math.floor(x));
+  let left = 100 - out.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => (b[0] - a[0]) || (a[1] - b[1]));
+  for (let k = 0; left > 0 && k < order.length; k++, left--) out[order[k][1]] += 1;
+  return out;
+}
+
 /** "Who wrote it" (B-14): people who have SENT, each with their share. */
 export function peopleRows(members, selfId, now = Date.now()) {
   const rows = SBM.memberRows(members, selfId, now);
   const list = Array.isArray(members) ? members : [];
+  const shares = largestRemainder(rows.map((r) => r.pages));
   return rows.map((r, i) => {
     const m = list[i] || {};
     const first = ms(m.first_contributed_at);
     return {
       ...r,
+      share: shares[i],
       display: r.self ? 'You' : r.name,
-      initials: (r.self ? 'You' : r.name).replace(/[^A-Za-z0-9 ]/g, '').trim().slice(0, 2).toUpperCase() || '··',
+      // The You avatar reads "You" (picture t6), not "YO".
+      initials: r.self ? 'You' : (r.name.replace(/[^A-Za-z0-9 ]/g, '').trim().slice(0, 2).toUpperCase() || '··'),
       sends: num(m.submissions),
       since: first === null ? '' : 'since ' + new Date(first).toLocaleString('en', { month: 'short', timeZone: 'UTC' }),
       firstText: first === null ? '—' : new Date(first).toLocaleString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
@@ -314,16 +360,23 @@ export function flowModel(conn, o = {}) {
   const nodes = [
     { id: 'you', col: 0, row: 0, title: 'You', sub: role === 'read-only' ? 'you read it' : (SBM.listWords(SBM.localsOf(conn).map(nameOf)) || 'your domains'), icon: 'person' },
     { id: 'others', col: 0, row: 1, title: others === null ? 'Others' : (others.length ? fmtCount(others.length) + (others.length === 1 ? ' other' : ' others') : 'No one else yet'),
-      sub: others === null ? 'not read yet' : others.slice(0, 4).join(', '), icon: 'person' },
-    { id: 'wiki', col: 1, row: 0.5, title: name, sub: 'shared wiki · ' + (num(o.pages) !== null ? fmtPages(o.pages) : 'not on this computer yet'), brain: 'team' },
+      sub: others === null ? 'not read yet' : (others.length ? others.slice(0, 4).join(', ') : (role === 'admin' ? 'Invite them' : '')), icon: 'person' },
+    // The wiki node: its NAME, then "shared wiki · ‹pages›". A long name wraps
+    // inside the node (shared/viz.js flowDiagram), never past its border, and
+    // keeps the name's own two lines for itself (owner bug, v4.11.0).
+    { id: 'wiki', col: 1, row: 0.5, title: name,
+      sub: 'shared wiki · ' + (o.empty === true ? 'empty so far' : (num(o.pages) !== null ? fmtPages(o.pages) : 'not on this computer yet')), brain: 'team' },
     { id: 'copy', col: 2, row: 0.5, title: 'Your copy', sub: 'read-only · on this computer', icon: 'pull' },
   ];
   const edges = [];
   if (role !== 'read-only') {
-    edges.push({ from: 'you', to: 'wiki', verb: 'sends to', what: 'to send', waiting: send.kind === 'unknown' ? null : (send.count || 0) });
+    // "N to send" is said twice on the page: the header and the Send row
+    // (gate-3 #6). The edge says "to send" with no number (quiet: true).
+    edges.push({ from: 'you', to: 'wiki', verb: 'sends to', what: 'to send', quiet: true, waiting: send.kind === 'unknown' ? null : (send.count || 0) });
   }
   edges.push({ from: 'others', to: 'wiki', verb: 'sends to' });
-  edges.push({ from: 'wiki', to: 'copy', verb: 'flows into', label: 'pull' });
+  // One verb for the pull everywhere: the button, the row and this edge (t6).
+  edges.push({ from: 'wiki', to: 'copy', verb: 'flows into', label: 'get updates' });
   return { nodes, edges, label: 'How ' + name + ' moves' };
 }
 
@@ -334,7 +387,8 @@ export function sendRowWords(conn, o = {}) {
   const send = sendState(conn, now);
   const from = SBM.listWords(SBM.localsOf(conn).map(nameOf));
   if (send.kind === 'needs-you') {
-    const since = ms(conn && conn.last_push_at) !== null ? 'new or changed since ' + fmtAge(conn.last_push_at, now) : 'new or changed pages';
+    const since = ms(conn && conn.last_push_at) !== null ? 'new or changed since ' + fmtAge(conn.last_push_at, now)
+      : (SBM.hasPushed(conn) ? 'new or changed pages' : 'your first send');
     return {
       title: fmtPages(send.count) + (from ? ' from ' + from : '') + (send.count === 1 ? ' is ready to send' : ' are ready to send'),
       line: since + ' · ' + SEND_REASON,
@@ -344,14 +398,80 @@ export function sendRowWords(conn, o = {}) {
   return { title: 'Send your pages', line: (from ? 'from ' + from + ' · ' : '') + SEND_REASON };
 }
 
-/** The steps rail before a first send (B-15: Next steps only before it). */
-export function firstSteps(conn) {
-  const steps = SBM.nextSteps({ conn, invited: true });
-  if (!steps || SBM.hasPushed(conn)) return null;
-  // Team's brain says "Combine", never "synthesis" (TEAM_FORBIDDEN): the
-  // card's step title is the old tab's words (integration fix, 2026-12-02).
-  const words = { synth: 'Combine, so the shared wiki fills' };
-  return steps.map((s) => ({ key: s.key, label: words[s.key] || s.title, state: s.done ? 'done' : 'todo' }));
+// ═══════════════════════════════════════════════════════════════════════════
+// JOIN, STEP 1 IN THE DRAWER (V-2 a, owner 2026-12-03; picture t5)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * Decode an invite code ON PASTE, in the page, with no request of any kind:
+ * an invite is pure metadata (where the group lives and its terms), not a
+ * password, so reading it needs nothing but the code. The rules are the
+ * server's decodeInviteToken (src/routes/sharedbrain.js) — the same prefix,
+ * cap, alphabet, version, repo, single-line name, folder name, branch,
+ * storage type and data terms — so the drawer never says ✓ for a code the
+ * server would refuse (test-team-brain runs both over the same codes). The
+ * wizard asks the server again when it opens; a refusal sends it back to
+ * its first step with the server's sentence.
+ *   → { ok: true, metadata } | { ok: false, error }
+ */
+export const INVITE_RULES = Object.freeze({ prefix: 'sbi_', maxChars: 8192, version: 1, nameMax: 200, terms: ['contributor_retains', 'organisational'] });
+const INVITE_REPO_RE = /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/;
+const INVITE_SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,127}$/i;
+function b64urlText(body) {
+  const pad = body.length % 4 === 0 ? '' : '='.repeat(4 - (body.length % 4));
+  const bin = atob(body.replace(/-/g, '+').replace(/_/g, '/') + pad);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(bytes);
+}
+export function decodeInvite(raw) {
+  const fail = (error) => ({ ok: false, error });
+  const token = typeof raw === 'string' ? raw.trim() : '';
+  if (!token) return fail('');
+  if (!token.startsWith(INVITE_RULES.prefix)) return fail('An invite code starts with “sbi_”. Paste the whole code you were sent.');
+  if (token.length > INVITE_RULES.maxChars) return fail('That code is too long to be an invite code.');
+  const body = token.slice(INVITE_RULES.prefix.length);
+  if (!/^[A-Za-z0-9_-]+$/.test(body)) return fail('That code has characters an invite code never has. Paste it again, all of it.');
+  let p;
+  try { p = JSON.parse(b64urlText(body)); } catch { return fail('That code could not be read. Paste it again, all of it.'); }
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return fail('That code could not be read. Paste it again, all of it.');
+  if (typeof p.v !== 'number' || p.v < 1) return fail('That code could not be read. Ask for a new invite.');
+  if (p.v > INVITE_RULES.version) return fail('That invite is from a newer version of The Curator. Update The Curator, then paste it again.');
+  const m = typeof p.repo === 'string' ? INVITE_REPO_RE.exec(p.repo) : null;
+  if (!m || m[2] === '.' || m[2] === '..') return fail('That invite names no repository. Ask for a new invite.');
+  if (typeof p.name !== 'string' || !p.name.trim()) return fail('That invite has no Shared Brain name. Ask for a new invite.');
+  if (p.name.length > INVITE_RULES.nameMax || /[\r\n\u2028\u2029]/.test(p.name)) return fail('That invite’s name is not one short line. Ask for a new invite.');
+  if (typeof p.shared_domain !== 'string' || !INVITE_SLUG_RE.test(p.shared_domain)) return fail('That invite’s folder name is not valid. Ask for a new invite.');
+  if (p.branch && !(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(p.branch) && !p.branch.includes('..'))) return fail('That invite’s branch is not valid. Ask for a new invite.');
+  if (p.storage_type && p.storage_type !== 'github') return fail('That invite is not for a GitHub Shared Brain, so it cannot be joined with an invite code. Ask your admin for a GitHub one.');
+  const terms = p.data_handling_terms === undefined ? 'contributor_retains' : p.data_handling_terms;
+  if (INVITE_RULES.terms.indexOf(terms) === -1) return fail('That invite’s terms are not ones this Curator knows. Update The Curator, or ask for a new invite.');
+  return { ok: true, metadata: { ...p, data_handling_terms: terms } };
+}
+
+/**
+ * The GitHub token's state on a Shared Brain's page (V-3 a, owner
+ * 2026-12-03): checked when the page opens, in the SAME read as the people
+ * list (GET /:id/members' `token`), kept with it for 10 minutes.
+ *   works         ✓ "Token works" · checked ‹age›
+ *   inconclusive  ○ "Can't tell yet" — the read found no record, so it cannot
+ *                 tell a working token from one that lost access (never ✓)
+ *   rejected      ✕ "Token rejected"
+ *   unreachable   ○ "Can't check now" (offline, rate limit, server error)
+ *   (no reading)  working "Checking…" while the read runs; '' when it does
+ *                 not apply (a local-folder Shared Brain has no token)
+ */
+export function tokenMark(t, o = {}) {
+  if (o.checking) return { kind: 'working', text: 'Checking…' };
+  const v = t && typeof t === 'object' ? t.verdict : null;
+  const at = t && typeof t.checked_at === 'string' && ms(t.checked_at) !== null ? t.checked_at : null;
+  const now = num(o.now) !== null ? o.now : Date.now();
+  if (v === 'works') return { kind: 'ready', text: 'Token works', checkedAt: at, checked: at ? fmtAge(at, now) : null };
+  if (v === 'rejected') return { kind: 'error', text: 'Token rejected', checkedAt: at, checked: at ? fmtAge(at, now) : null };
+  if (v === 'inconclusive') return { kind: 'unknown', text: 'Can’t tell yet', checkedAt: at, checked: at ? fmtAge(at, now) : null };
+  if (v === 'unreachable') return { kind: 'off', text: 'Can’t check now' };
+  if (o.reading) return { kind: 'working', text: 'Checking…' };
+  return null;
 }
 
 /** This connection's facts (Simple: one row; Pro: the facts grid; the drawer: all). */
@@ -360,10 +480,16 @@ export function connectionFacts(conn, o = {}) {
   const repo = SBM.repoOf(conn);
   const role = SBM.roleOf(conn);
   const skips = Array.isArray(conn && conn.permanent_skip) ? conn.permanent_skip.filter((p) => typeof p === 'string') : [];
+  // By NAME (gate-3 #10, picture t6): the repository as owner/name with its
+  // branch beside it, and your copy as its domain's name — never a slug.
+  const branch = conn && conn.storage_type === 'github' ? (str(conn.github_branch) || 'main') : '';
+  const copyName = str(o.copyName) || str(conn && conn.label);
   return {
-    repo: repo.label + (conn && conn.storage_type === 'github' ? ' · ' + (str(conn.github_branch) || 'main') : ''),
+    repo: repo.label + (branch ? ' · ' + branch : ''),
+    repoName: repo.label,
+    branch,
     repoUrl: repo.url,
-    copy: conn && conn.shared_brain_slug ? 'shared-' + conn.shared_brain_slug : '—',
+    copy: conn && conn.shared_brain_slug ? (copyName || 'your copy') + ' · read-only, on this computer' : '—',
     lastCombine: ms(conn && conn.last_synthesis_at) !== null ? fmtAge(conn.last_synthesis_at, now) : (role === 'admin' ? 'never run' : 'run by the admin'),
     failed: skips.length,
     adminToken: role === 'admin' ? 'kept on this computer' : '',

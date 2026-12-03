@@ -40,6 +40,14 @@
 // under Today / Yesterday. That is the caller's own light repaint, and it
 // happens at most once a day.
 //
+// The SECOND exception (v4.11.1, reaudit minor 5): listeners registered with
+// `onTick` are called once a pass with the clock, so a view whose WORDS (not
+// only its ages) depend on age — Team's brain says "Nothing new to combine"
+// only while its reading is under 10 minutes old — can ask itself whether a
+// threshold was crossed and repaint itself THEN, once. The ticker still
+// renders nothing; a listener that repaints every second would be the
+// settings.js defect again, and the view's own check is what prevents it.
+//
 // ── NO DOM AT IMPORT ──────────────────────────────────────────────────────
 // Nothing here touches `document` or `window` at import, so an offline suite
 // imports it in plain Node and drives `tickAges(root, now)` with a fake root.
@@ -106,12 +114,24 @@ let timer = null;
 let lastDay = null;
 let visHandler = null;
 const dayListeners = new Set();
+const tickListeners = new Set();
 let subscribers = 0;
+
+/** Call every `onTick` listener with `now` (one pass). Exported so a suite
+ *  can drive it without a document. */
+export function runTickListeners(now) {
+  let called = 0;
+  for (const fn of [...tickListeners]) {
+    try { fn(now); called++; } catch { /* a listener's failure must not stop the clock */ }
+  }
+  return called;
+}
 
 function pass() {
   if (typeof document === 'undefined') return;
   const now = Date.now();
   tickAges(document, now);
+  runTickListeners(now);
   const day = localDayKey(now);
   if (lastDay !== null && day !== lastDay) {
     lastDay = day;
@@ -126,11 +146,13 @@ function pass() {
 /**
  * Subscribe. Returns the unsubscribe function — call it exactly once, from
  * the view's teardown.
- * @param {{onDayChange?: (now: number) => void}} [opts]
+ * @param {{onDayChange?: (now: number) => void, onTick?: (now: number) => void}} [opts]
  */
 export function subscribeAgeTicker(opts) {
   const onDay = opts && typeof opts.onDayChange === 'function' ? opts.onDayChange : null;
   if (onDay) dayListeners.add(onDay);
+  const onTick = opts && typeof opts.onTick === 'function' ? opts.onTick : null;
+  if (onTick) tickListeners.add(onTick);
   subscribers++;
   if (!timer && typeof setInterval === 'function') {
     lastDay = localDayKey(Date.now());
@@ -147,6 +169,7 @@ export function subscribeAgeTicker(opts) {
     if (done) return;
     done = true;
     if (onDay) dayListeners.delete(onDay);
+    if (onTick) tickListeners.delete(onTick);
     subscribers = Math.max(0, subscribers - 1);
     if (subscribers === 0 && timer) {
       clearInterval(timer);

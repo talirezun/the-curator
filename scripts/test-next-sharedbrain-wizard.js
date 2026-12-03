@@ -245,6 +245,7 @@ const DOM_FNS = [
   'isSaveBlocking', 'requestDismiss', 'dirtySignals', 'showDiscardConfirm', 'hideDiscardConfirm',
   'goToStep', 'refreshStep2Links', 'refreshPatCreateLink', 'refreshPatStepCopy',
   'hasPatToClear', 'onInviteTokenEdited', 'bindStep1', 'bindStep3',
+  'fillInvitePreview', // v4.11.1: step 1's preview, shared with the drawer's read invite (V-2 a)
   'appendSupportLine', // wave 3: setValidation / setErrorText put the support line under the sentence
   // v3.65.3: the early clash check and the create-mode invite mint are
   // REAL here, so a driven step 1 exercises them rather than a stub.
@@ -1293,7 +1294,7 @@ section('§13  v3.65.3 — the mirror name, the early refusal, the order, the no
   ok(/const brainSlug = mirrorSlugForName\(meta\.name\)/.test(stripComments(bodyOf(wizard, 'bindStep5'))),
     'the SAVE derives shared_brain_slug through mirrorSlugForName');
   ok(/mirrorSlugForName\(/.test(stripComments(bodyOf(wizard, 'bindAdminStep1'))), 'admin step 1\u2019s live line calls it');
-  ok(/mirrorSlugForName\(/.test(stripComments(bodyOf(wizard, 'bindStep1'))), 'the join preview calls it');
+  ok(/fillInvitePreview\(/.test(stripComments(bodyOf(wizard, 'bindStep1'))) && /mirrorSlugForName\(/.test(stripComments(bodyOf(wizard, 'fillInvitePreview'))), 'the join preview calls it (through fillInvitePreview, v4.11.1)');
   ok(/mirrorSlugForName\(/.test(stripComments(bodyOf(wizard, 'populateReview'))), 'the review calls it');
   ok(/shared_brain_slug: mirrorSlugForName\(meta\.name\)/.test(stripComments(bodyOf(wizard, 'clashCheckRequest'))),
     'and the early clash check asks about THAT name, not a second derivation');

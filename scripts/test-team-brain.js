@@ -110,7 +110,7 @@ section('§2 B-27 — Combine says what waits, honestly');
   const cs = TM.combineState(LAB, MEMBERS, 'f-you');
   eq(cs.count, 2, 'two people sent after the last combine (4 days ago): You 1 day ago, River 2 days ago');
   eq(cs.text, '2 people sent since', '"2 people sent since"');
-  ok(cs.canRun === true && cs.kind === 'off', '…a neutral state with Combine offered');
+  ok(cs.canRun === true && cs.kind === 'waiting', '…the neutral WAITING mark (V-1 a: ● filled dot, never the hollow ring) with Combine offered', cs.kind);
   const one = TM.combineState({ ...LAB, last_synthesis_at: ago(1.5 * DAY) }, MEMBERS, 'f-you');
   eq(one.text, '1 person sent since', 'one person: "1 person sent since"');
   ok(/You sent since the last combine/.test(TM.combineLine({ ...LAB, last_synthesis_at: ago(1.5 * DAY) }, one, NOW)), 'the line names who', TM.combineLine({ ...LAB, last_synthesis_at: ago(1.5 * DAY) }, one, NOW));
@@ -178,7 +178,7 @@ function lift(roots) {
   roots.forEach(visit);
   return order;
 }
-const LIFTED = lift(['teamMainHtml', 'teamDrawerContent', 'freshState', 'freshTeam', 'ensureCard', 'teamOneConfirm']);
+const LIFTED = lift(['teamMainHtml', 'teamDrawerContent', 'freshState', 'freshTeam', 'ensureCard', 'teamOneConfirm', 'teamAgeTick', 'teamDrawerAct', 'teamInviteInput']);
 const appEscape = extract(APP, 'escapeHtml');
 
 function sandbox() {
@@ -190,8 +190,9 @@ function sandbox() {
     reportAsyncActionFailure: () => {}, reportAsyncMountFailure: () => {},
     isDomainWriteBusy: (d) => env.busy.has(d), getDomainWriteLabel: () => 'pull',
     gatedLoader: () => '<p class="STUB-loader">Loading…</p>', navigate: () => {},
-    openSharedBrainWizard: () => {}, closeSharedBrainWizardIfOpen: () => {}, isSharedBrainWizardOpen: () => false,
-    render: () => {}, loadCohortDetails: () => Promise.resolve(), onShowInvite: () => Promise.resolve(), loadRevokeMembers: () => Promise.resolve(),
+    openSharedBrainWizard: (mode, o) => { env.wizard = { mode, opts: o }; }, closeReader: () => { env.closed = (env.closed || 0) + 1; },
+    openReader: () => 1, isCurrentReader: () => true, closeSharedBrainWizardIfOpen: () => {}, isSharedBrainWizardOpen: () => false,
+    render: () => { env.renders = (env.renders || 0) + 1; }, loadCohortDetails: () => Promise.resolve(), onShowInvite: () => Promise.resolve(), loadRevokeMembers: () => Promise.resolve(),
     refreshConnections: () => Promise.resolve(), loadConnections: () => Promise.resolve(), loadAll: () => Promise.resolve(),
     loadTeamPeople: () => {}, loadTeamStats: () => {},
     fetch: () => new Promise(() => {}),
@@ -205,7 +206,7 @@ function sandbox() {
     'let tb;\n' +
     LIFTED.map(([, b]) => b).join('\n\n') + '\n' +
     'state = freshState(); state.loading = false; state.enabled = true; tb = freshTeam();\n' +
-    'return { teamMainHtml, teamDrawerContent, ensureCard, teamOneConfirm, get state() { return state; }, set state(v) { state = v; }, get tb() { return tb; }, set tb(v) { tb = v; }, fresh: () => freshState(), freshTeam: () => freshTeam(), setPending: (v) => { tbPendingConfirm = v; } };';
+    'return { teamMainHtml, teamDrawerContent, ensureCard, teamOneConfirm, teamAgeTick, teamDrawerAct, teamInviteInput, get state() { return state; }, set state(v) { state = v; }, get tb() { return tb; }, set tb(v) { tb = v; }, fresh: () => freshState(), freshTeam: () => freshTeam(), setPending: (v) => { tbPendingConfirm = v; } };';
   const box = new Function('__env', ...names, body)(env, ...names.map((n) => deps[n]));
   return { box, env };
 }
@@ -228,6 +229,17 @@ function both(label, o) {
   ok(faults.length === 0, label + ': never-hide parity over the REAL render, both modes', faults.join('\n      '));
   ok(!IN_SYNC.test(words(s.html)) && !IN_SYNC.test(words(p.html)), label + ': never "In sync"');
   ok(!/class="sidebar|sb-conn-list/.test(s.html), label + ': no sidebar markup (B-11)');
+  // v4.11.1 words: "on this computer", never "on this Mac"; no "·" before a
+  // marker; no line that ends in "·".
+  for (const [mode, h] of [['Simple', s.html], ['Pro', p.html]]) {
+    const bad = [];
+    if (/\bthis Mac\b/.test(words(h))) bad.push('"this Mac"');
+    const before = h.match(/·\s*(?:<(?!\/)[^>]*>\s*)*<span class="kit-mk\b/g);
+    if (before) bad.push('a "·" before a marker: ' + before[0].slice(0, 80));
+    const end = h.match(/·\s*<\/(?:p|span|div|dd|td|li|h2|button)>/g);
+    if (end) bad.push('a line ending in "·": ' + end[0]);
+    if (bad.length) ok(false, label + ' (' + mode + '): the words rules', bad.join('; '));
+  }
   return { simple: s.html, pro: p.html, sw: words(s.html), pw: words(p.html), box: s.box };
 }
 const PEOPLE_LAB = { 'c-lab': { members: MEMBERS, self: 'f-you', at: ago(0.1) } };
@@ -239,7 +251,17 @@ section('§4 the REAL page: every state, both modes; one primary by state');
   eq(primaryCount(L.simple), 1, 'the list with pages waiting: exactly ONE primary');
   ok(/Send 23/.test(L.sw) && /Send 23 ≈ \$0\.020?–\$0\.11/.test(L.sw), 'the primary is "Send 23" with its price ON it (Simple)', L.sw.slice(0, 600));
   ok(/AI summaries only/.test(L.sw), 'the reason in its short form on the narrow cell (Simple)');
-  ok(/Your pages → group/.test(L.sw) && /Group → your copy/.test(L.sw) && /From your domain/.test(L.sw), 'the columns are the legend');
+  ok(/You send/.test(L.sw) && /You get/.test(L.sw) && /From your domain/.test(L.sw) && !/→/.test(L.sw), 'the columns are the legend: "You send · You get" (V-6 a), no arrow heads');
+  // V-6 (a) / B-12: ONE action per row, in both modes — a row that waits to
+  // send offers only Send; "Not pulled yet" is a state, never a second button.
+  for (const [mode, h] of [['Simple', L.simple], ['Pro', L.pro]]) {
+    const rowsHtml = h.split('<tr class="tb-tr').slice(1);
+    const counts = rowsHtml.map((r) => (r.split('</tr>')[0].match(/<button\b[^>]*data-sb-action=/g) || []).length);
+    ok(rowsHtml.length >= 3 && counts.every((c) => c <= 1), mode + ': every list row has at most ONE action button', JSON.stringify(counts));
+  }
+  const notPulled = both('the list, a row that waits to send and was never pulled', { connections: [{ ...LAB, last_pull_at: null }] });
+  ok(/Not pulled yet/.test(notPulled.sw) && (notPulled.simple.match(/data-sb-action=/g) || []).length === 1 && /data-sb-action="push-open"/.test(notPulled.simple),
+    'a row that waits to send offers only Send; its "○ Not pulled yet" is a state');
   ok(/Pulled 6 days ago/.test(L.sw) && /Get updates/.test(L.sw), 'Star Club: ○ Pulled 6 days ago with Get updates');
   ok(/Start or join/.test(L.sw), 'Start or join is a header button');
   ok(/3 people/.test(L.sw), 'the people who sent, counted from the cached members');
@@ -263,18 +285,24 @@ section('§4 the REAL page: every state, both modes; one primary by state');
   const A = both('admin page (t3)', { connections: [LAB, STAR], open: 'c-lab', people: PEOPLE_LAB });
   eq(primaryCount(A.simple), 1, 'admin page with pages waiting: exactly ONE primary (Send)');
   ok(/23 pages from Early Computing are ready to send/.test(A.sw), 'the Send row says what waits, from where');
-  ok(/only an AI summary of each page is shared, never your source/.test(A.sw), 'the reason line rides the Send row (Simple)');
+  ok(/The group gets an AI summary of each page, never your original files/.test(A.sw), 'the reason line rides the Send row (Simple, gate-3 #6 words)');
   ok(/Send 23 ≈ \$0\.020?–\$0\.11/.test(A.sw), 'the price is ON Send (Simple)');
   ok(/Send and receive/.test(A.sw) && /Get updates/.test(A.sw) && /Combine/.test(A.sw), '"Send and receive": Get updates and Combine');
   ok(/2 people sent since/.test(A.sw) && /per difference/.test(A.sw), 'Combine: what waits, priced per difference');
+  for (const [mode, h] of [['Simple', A.simple], ['Pro', A.pro]]) {
+    const synth = (h.match(/data-tb-rowkey="synth"[\s\S]*?<span class="tb-row-act">/) || [''])[0];
+    ok(/data-state="waiting"/.test(synth) && /kit-mk-waiting/.test(synth) && !/data-state="off"/.test(synth),
+      mode + ': "2 people sent since" is the neutral WAITING mark (● filled dot), never the hollow ○ ring (V-1 a)', synth.slice(0, 400));
+  }
   ok(/Pulled 1 day ago/.test(A.sw), '"Pulled 1 day ago", never "In sync"');
   ok(/Who wrote it/.test(A.sw) && /River/.test(A.sw) && /48 pages · 40%/.test(A.sw), '"Who wrote it": people who sent, each with their share');
   ok(/As of/.test(A.sw), 'the cached people are dated ("As of …")');
+  ok(/As of [^.]*Check again/.test(A.sw) && !/Read again|Refresh/.test(A.sw + A.pw), 'V-8 (a): the re-read beside "As of" is "Check again" (shared/verbs.js), never "Read again" or "Refresh", both modes');
   ok(/This connection/.test(A.sw) && !/Leave/.test(A.sw), 'This connection is a row; Leave is not on the page (it is in the drawer)');
   ok(/Ask Lab Notes/.test(A.sw), 'Ask ‹name› in the header (its copy is on this computer)');
   ok(/How Lab Notes moves/.test(A.simple), 'the flow picture (B-17) is drawn, named');
   ok(/kit-viz-flow/.test(A.simple), '…as the kit flow component');
-  ok(/Times sent/.test(A.pw) && /First sent/.test(A.pw) && /104/.test(A.pw), 'Pro: the people TABLE (times sent, first sent)');
+  ok(/Sends/.test(A.pw) && /data-explainer="team\.sends"/.test(A.pro) && /First sent/.test(A.pw) && /104/.test(A.pw) && !/Times sent/.test(A.pw), 'Pro: the people TABLE: "Sends" with its ⓘ (was Times sent), first sent');
   ok(/Repository/.test(A.pw) && /Pages that failed to send/.test(A.pw), 'Pro: the connection facts');
 
   const M = both('member page, all sent (t2)', { connections: [STAR], open: 'c-star', people: { 'c-star': { members: [], self: 'f-you2', at: ago(1) } } });
@@ -330,7 +358,7 @@ section('§4b fix round A — a stale reading never says "Nothing new" (M1); one
   const fresh = TM.combineState({ ...LAB, last_synthesis_at: ago(2) }, MEMBERS, 'f-you', { at: ago(0.05), now: NOW });
   ok(fresh.text === 'Nothing new to combine' && fresh.canRun === false, 'a CURRENT reading with nobody since: "Nothing new to combine", no button');
   const old = TM.combineState({ ...LAB, last_synthesis_at: ago(2) }, MEMBERS, 'f-you', { at: ago(1), now: NOW });
-  ok(old.kind === 'unknown' && old.canRun === true && /^None seen · as of /.test(old.text) && !/Nothing new/.test(old.text),
+  ok(old.kind === 'unknown' && old.canRun === true && old.text === 'None seen' && old.asOf === '1 hr ago' && old.asOfAt && !/Nothing new/.test(old.text),
     'a reading older than ' + TM.PEOPLE_FRESH_MS / 60000 + ' min: neutral "None seen · as of ‹age›", and Combine KEEPS its button', JSON.stringify(old));
   const beforeMine = TM.combineState({ ...LAB, last_synthesis_at: ago(30), last_contribution_at: ago(0.02) }, MEMBERS.map((m) => ({ ...m, last_contributed_at: ago(40) })), 'f-you', { at: ago(0.05), now: NOW });
   ok(beforeMine.canRun === true && beforeMine.kind === 'unknown', 'a reading taken before this computer’s own last send is not current either', JSON.stringify(beforeMine));
@@ -445,17 +473,300 @@ section('§5 the drawers');
 
   const sj = TP.startJoinDrawer({ chosen: 'join' });
   const sw = words(sj.bodyHtml + sj.drawer.footHtml);
-  ok(/Join/.test(sw) && /Start a new one/.test(sw) && /Paste the invite/.test(sw) && /Continue to join/.test(sw), 'Start or join: two doors, the join steps, Continue');
+  ok(/Join/.test(sw) && /Start a new one/.test(sw) && /The invite code/.test(sw) && /Continue to join/.test(sw), 'Start or join: two doors, the join steps, the invite code, Continue');
   ok(/the app does not create it/.test(words(TP.startJoinDrawer({ chosen: 'start' }).bodyHtml)), 'Start: the repository is made on GitHub first');
 }
 
-// Integration fix (2026-12-02): the first-steps rail never says "synthesis".
+// ═════════════════════════════════════════════════════════════════════════
+section('§5b v4.11.1 t3 — the first send: no stepper; "N to send" twice; Combine ⓘ; "Not run yet"; "Nothing to get yet"');
 {
-  const fresh = { ...LAB, last_contribution_at: null, last_push_at: null, last_synthesis_at: null, last_pull_at: null, pushed_count: 0 };
-  const steps = TM.firstSteps(fresh) || [];
-  const labels = steps.map((s) => s.label).join(' · ');
-  ok(steps.length > 0 && steps.some((s) => s.key === 'synth') && TM.TEAM_FORBIDDEN.every((re) => !re.test(labels)) && /Combine/.test(labels),
-    'before a first send, the steps rail says Combine and none of the forbidden words', labels);
+  const FIELD = { ...LAB, id: 'c-field', label: 'Field Notes', github_repo_owner: 'field', github_repo_name: 'field-notes', shared_brain_slug: 'field-notes',
+    local_domains: ['night-sky'], pending_pages: 6, last_push_at: null, last_pull_at: null, last_synthesis_at: null, last_contribution_at: null, pushed_count: 0,
+    estimate: { ...EST, push: { pages: 6, usdLow: 0.004, usdHigh: 0.022 } } };
+  const T3 = both('t3 first send', { connections: [FIELD], open: 'c-field', people: { 'c-field': { members: [], self: 'f-you', at: ago(0.01) } } });
+  for (const [mode, h, w] of [['Simple', T3.simple, T3.sw], ['Pro', T3.pro, T3.pw]]) {
+    ok(!/Before your first send/.test(w) && !/kit-viz-steps|kit-steps/.test(h), mode + ': no "Before your first send" stepper (the Send row is the next step)');
+    const counted = (w.match(/\b6 to send\b/g) || []).length;
+    ok(counted === 1 && /6 pages from Night Sky are ready to send/.test(w), mode + ': "6 to send" once (the header) + the Send row; never a third time', counted + ' × "6 to send"');
+    const pill = (h.match(/<g class="kit-flow-pill[^"]*kit-viz-need[^>]*>[\s\S]*?<\/g>/) || [''])[0];
+    ok(/>to send</.test(pill) && !/\d/.test(words(pill)), mode + ': the flow edge says "to send" with no number', words(pill));
+    ok(/your first send · The group gets an AI summary of each page, never your original files/.test(w), mode + ': the band line: your first send · the one sentence');
+    ok(/Send 6 ≈ \$0\.004/.test(w), mode + ': Send 6 carries its price');
+    ok(/Combine what people sent/.test(w) && /data-explainer="team\.combine"/.test(h), mode + ': Combine is "Combine what people sent" with an ⓘ');
+    ok(/Not run yet · nobody has sent/.test(w) && !/Nothing new to combine/.test(w), mode + ': a never-run Combine reads "Not run yet · nobody has sent"');
+    const combineRow = (h.match(/data-tb-rowkey="synth"[\s\S]*?tb-row-line[\s\S]*?<\/div>/) || [''])[0];
+    ok(/data-state="off"/.test(combineRow) && !/data-state="ready"/.test(combineRow) && !/synthesize-open/.test(combineRow), mode + ': …as ○ (never ✓) with no Combine button', combineRow.slice(0, 300));
+    const pullRow = (h.match(/data-tb-rowkey="pull"[\s\S]*?<\/div>/) || [''])[0];
+    ok(/Nothing to get yet/.test(words(pullRow)) && /data-state="off"/.test(pullRow) && !/data-sb-action="pull"/.test(pullRow), mode + ': an empty shared wiki reads "○ Nothing to get yet", no button', words(pullRow));
+    ok(/>Field Notes</.test(h) && /shared wiki · empty so far/.test(h) && />get updates</.test(h), mode + ': the flow: the name, "shared wiki · empty so far", the edge "get updates"');
+  }
+  eq(primaryCount(T3.simple), 1, 't3: ONE primary (Send 6)');
+  ok(typeof TM.firstSteps === 'undefined', 'firstSteps is retired (nothing draws a first-send stepper)');
+  // Mutation #7 guard, at the model: a never-run Combine with nobody is never ✓.
+  const never = TM.combineState({ ...FIELD }, [], 'f-you', { at: ago(0.01) });
+  ok(never.kind === 'off' && never.canRun === false && never.text === 'Not run yet · nobody has sent', 'model: never run + nobody → ○ "Not run yet · nobody has sent"', JSON.stringify(never));
+  const ready = TM.combineState({ ...LAB, last_synthesis_at: ago(2) }, MEMBERS, 'f-you', { at: ago(0.05) });
+  ok(ready.kind === 'ready' && ready.asOf && ready.asOfAt, '"Nothing new to combine" always carries its "as of ‹age›"', JSON.stringify(ready));
+  // TM.getState: empty only when nobody has sent and nothing was combined.
+  eq(TM.getState(FIELD, { members: [], at: ago(0.01) }).text, 'Nothing to get yet', 'getState: nobody sent, never combined → Nothing to get yet');
+  eq(TM.getState(FIELD, null).empty, false, 'getState: the people not read → the pull state (never "nothing")');
+  eq(TM.getState({ ...FIELD, last_synthesis_at: ago(3) }, { members: [], at: ago(0.01) }).empty, false, 'getState: a Combine ran → the pull state');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5c v4.11.1 t6 (V-3 a) — ONE connection block; the token checked in the same read; shares add to 100; "You"');
+{
+  const T = (token, extra) => both('t6 ' + (token ? token.verdict : 'no reading'), { connections: [LAB], open: 'c-lab',
+    people: { 'c-lab': { members: MEMBERS, self: 'f-you', at: ago(0.03), token }, ...(extra || {}) } });
+  const W = T({ verdict: 'works', checked_at: ago(0.01) });
+  for (const [mode, h, w] of [['Simple', W.simple, W.sw], ['Pro', W.pro, W.pw]]) {
+    eq((w.match(/This connection/g) || []).length, 1, mode + ': "This connection" is said ONCE (one block, never a heading and a row)');
+    ok(/Token works · checked just now/.test(w), mode + ': the token was checked in the members read: "✓ Token works · checked just now"', w.slice(w.indexOf('This connection') - 10, w.indexOf('This connection') + 160));
+    ok(/data-age-at="[^"]+" data-age-text>just now</.test(h), mode + ': …its age ticks (shared/age-ticker.js)');
+    ok(!/not checked/i.test(w), mode + ': never "not checked"');
+  }
+  ok(/Repository lab\/lab-notes · main/.test(W.pw) && /href="https:\/\/github\.com\/lab\/lab-notes"/.test(W.pro), 'Pro: Repository by owner/name with its branch (a link to the repository)', W.pw.slice(W.pw.indexOf('Repository'), W.pw.indexOf('Repository') + 80));
+  ok(/Your copy Lab Notes · read-only, on this computer/.test(W.pw) && !/shared-lab-notes/.test(W.pw), 'Pro: Your copy by NAME, never the slug');
+  ok(/Pages that failed to send 0/.test(W.pw) && /Admin token kept on this computer/.test(W.pw), 'Pro: failed pages and the admin token, in the same block');
+  ok(/tb-conn-card[^"]*"[^>]*>[\s\S]*This connection[\s\S]*tb-facts-inrow/.test(W.pro) && !/<h2 class="tb-sec-head">This connection/.test(W.pro), 'Pro: the facts sit inside the SAME card, under the row');
+  const off = T({ verdict: 'unreachable', checked_at: ago(0.01) });
+  ok(/Can’t check now/.test(off.sw) && /Can’t check now/.test(off.pw) && !/Token works/.test(off.sw), 'offline: "○ Can’t check now" (both modes)');
+  const rej = T({ verdict: 'rejected', checked_at: ago(0.01) });
+  ok(/Token rejected/.test(rej.sw) && /Token rejected/.test(rej.pw), 'a rejected token: "✕ Token rejected" (both modes)');
+  const inc = T({ verdict: 'inconclusive', checked_at: ago(0.01) });
+  ok(/Can’t tell yet/.test(inc.sw) && !/Token works/.test(inc.sw), 'no record to read: "Can’t tell yet", never ✓ (honest)');
+  const reading = both('t6 reading', { connections: [LAB], open: 'c-lab' });
+  ok(/Checking…/.test(reading.sw), 'while the read runs: "Checking…"');
+  const local = both('t6 local folder', { connections: [{ ...LAB, storage_type: 'local', local_storage_path: '/x' }], open: 'c-lab', people: PEOPLE_LAB });
+  ok(!/Token works|Can’t check now|Checking…/.test(local.sw), 'a local-folder Shared Brain has no token, so no token mark');
+  // Who wrote it: shares by LARGEST REMAINDER, summing to exactly 100.
+  const three = [{ fellow_id: 'a', pages: 1 }, { fellow_id: 'b', pages: 1 }, { fellow_id: 'c', pages: 1 }];
+  const sh = TM.peopleRows(three, 'a').map((r) => r.share);
+  ok(sh.reduce((x, y) => x + y, 0) === 100 && JSON.stringify(sh) === '[34,33,33]', 'three equal senders: 34 + 33 + 33 = 100 (plain rounding says 99)', JSON.stringify(sh));
+  const odd = [{ fellow_id: 'a', pages: 57 }, { fellow_id: 'b', pages: 48 }, { fellow_id: 'c', pages: 15 }, { fellow_id: 'd', pages: 5 }];
+  const s2 = TM.peopleRows(odd, 'a').map((r) => r.share);
+  ok(s2.reduce((x, y) => x + y, 0) === 100, 'four senders (57/48/15/5): the shares add to 100', JSON.stringify(s2));
+  let bad = 0;
+  for (let n = 2; n <= 7; n++) for (let seed = 1; seed < 60; seed++) {
+    const vals = Array.from({ length: n }, (_, i) => ((seed * (i + 3) * 7919) % 97) + 1);
+    const out = TM.largestRemainder(vals);
+    if (out.reduce((x, y) => x + y, 0) !== 100 || out.some((x, i) => Math.abs(x - (vals[i] / vals.reduce((a, b) => a + b, 0)) * 100) >= 1)) bad++;
+  }
+  eq(bad, 0, 'largestRemainder over 354 page mixes: always 100, each share within 1 point of the exact share');
+  ok(/>(48|47)%</.test(W.pro) && (W.pro.match(/class="tb-share-pct">(\d+)%/g) || []).map((x) => Number(/(\d+)%/.exec(x)[1])).reduce((a, b) => a + b, 0) === 100, 'Pro: the table’s shares add up to 100%');
+  // The REAL read (loadTeamPeople, lifted): the members reply's `token` is what the page draws.
+  {
+    const fns = ['loadTeamPeople', 'teamTokenFromReply'].map((n) => extract(SRC, n)).join('\n');
+    const mk = (reply, okStatus) => new Function('findConnection', 'ensureCard', 'classifyTokenCheck', 'tokenCheckApplies', 'errorFromResponse', 'plainError', 'fetch',
+      'let tb = { people: {} }; const teamCache = { people: {} }; let viewMounted = true; const isCurrentMount = () => true; const render = () => {};\n' + fns +
+      '\nreturn { run: (id) => loadTeamPeople(7, id, false), get tb() { return tb; } };')(
+      () => LAB, () => ({}), () => ({ kind: 'rejected' }), () => true, (r, b, m) => new Error(m), (e) => String(e && e.message),
+      () => Promise.resolve({ ok: okStatus, status: okStatus ? 200 : 502, json: () => Promise.resolve(reply) }));
+    const box = mk({ members: MEMBERS, self_fellow_id: 'f-you', cached_at: ago(0.01), token: { verdict: 'works', checked_at: ago(0.01) } }, true);
+    box.run('c-lab');
+    await new Promise((r) => setTimeout(r, 20));
+    const got = box.tb.people['c-lab'];
+    ok(got && got.token && got.token.verdict === 'works', 'the page’s read keeps the members reply’s token verdict (V-3: one read answers both)', JSON.stringify(got && got.token));
+    const page = both('t6 from the real read', { connections: [LAB], open: 'c-lab', people: { 'c-lab': got } });
+    ok(/Token works · checked just now/.test(page.sw), '…and This connection draws it: "Token works · checked just now"');
+    const box2 = mk({ error: 'GitHub could not be reached.', token: { verdict: 'unreachable', checked_at: ago(0) } }, false);
+    box2.run('c-lab');
+    await new Promise((r) => setTimeout(r, 20));
+    const page2 = both('t6 offline read', { connections: [LAB], open: 'c-lab', people: { 'c-lab': box2.tb.people['c-lab'] } });
+    ok(/Can’t check now/.test(page2.sw) && /Who wrote it could not be read/.test(page2.sw), 'a read that failed: "Can’t check now" beside the people error');
+  }
+  ok(/<span class="tb-avatar is-you" aria-hidden="true">You<\/span>/.test(W.pro) && /<span class="tb-avatar is-you" aria-hidden="true">You<\/span>/.test(W.simple), 'the You avatar reads "You" (both modes), never "YO"');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5d reaudit minor 5 — a reading repaints at 10 min (shared/age-ticker.js onTick) and keeps Combine');
+{
+  const MIN = 60000;
+  // A reading 6 minutes old, nobody new since the last combine: "Nothing new to combine · as of 6 min ago".
+  const reading = { 'c-lab': { members: MEMBERS.map((m) => ({ ...m, last_contributed_at: ago(5 * DAY) })), self: 'f-you', at: new Date(NOW - 6 * MIN).toISOString() } };
+  const v = view({ connections: [{ ...LAB, last_synthesis_at: ago(2) }], open: 'c-lab', people: reading });
+  ok(/Nothing new to combine · as of 6 min ago/.test(words(v.html)), 'a current reading: "Nothing new to combine · as of ‹age›"', words(v.html).match(/Combine what people sent.{0,160}/));
+  v.env.renders = 0;
+  ok(v.box.teamAgeTick(NOW + 1 * MIN) === false && v.env.renders === 0, 'at 7 min: no repaint (the words still hold)');
+  ok(v.box.teamAgeTick(NOW + 5 * MIN) === true && v.env.renders === 1, 'at 11 min: ONE repaint (the reading turned stale)');
+  const after = view({ connections: [{ ...LAB, last_synthesis_at: ago(2) }], open: 'c-lab', people: { 'c-lab': { ...reading['c-lab'], at: new Date(NOW - 11 * MIN).toISOString() } } });
+  ok(/None seen · as of 11 min ago/.test(words(after.html)) && /data-sb-action="synthesize-open"/.test(after.html) && !/Nothing new/.test(words(after.html)),
+    '…which says "None seen · as of 11 min ago" and keeps Combine');
+  ok(after.box.teamAgeTick(NOW + 60 * MIN) === false, 'a stale reading drawn stale: no further repaints (never once a second)');
+  const flow = view({ connections: [{ ...LAB, last_synthesis_at: ago(2) }], open: 'c-lab', people: reading, cards: { 'c-lab': { rotateConfirmOpen: true } } });
+  flow.env.renders = 0;
+  ok(flow.box.teamAgeTick(NOW + 5 * MIN) === false && flow.env.renders === 0, 'never while a typed confirm is open (rotate): it waits for the next paint');
+  // The clock: shared/age-ticker.js calls onTick listeners each pass.
+  const AT = await import('../src/public/next/shared/age-ticker.js');
+  let seen = 0;
+  const off = AT.subscribeAgeTicker({ onTick: () => { seen++; } });
+  const called = AT.runTickListeners(NOW);
+  off();
+  const after2 = AT.runTickListeners(NOW);
+  ok(called >= 1 && seen === 1 && after2 === 0, 'age-ticker: an onTick listener is called on a pass and let go on unsubscribe', called + '/' + seen + '/' + after2);
+  // …and the RUNNING clock calls it (a fake document, one real interval).
+  {
+    const hadDoc = 'document' in globalThis;
+    const prev = globalThis.document;
+    globalThis.document = { querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}, visibilityState: 'visible' };
+    let ticks = 0;
+    const stop = AT.subscribeAgeTicker({ onTick: () => { ticks++; } });
+    await new Promise((r) => setTimeout(r, AT.AGE_TICK_MS + 250));
+    stop();
+    if (hadDoc) globalThis.document = prev; else delete globalThis.document;
+    ok(ticks >= 1, 'age-ticker: the running clock calls onTick each pass (' + ticks + ' in ' + (AT.AGE_TICK_MS + 250) + ' ms)');
+  }
+  ok(/subscribeAgeTicker\(\{ onTick: \(now\) => teamAgeTick\(now\) \}\)/.test(SRC), 'CROSS-CHECK: Team\u2019s brain subscribes teamAgeTick to the one clock');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5e owner bug (live v4.11.0) — a long Shared Brain name stays INSIDE its flow node; edge labels never overlap a node; "get updates"');
+{
+  const { flowDiagram } = await import('../src/public/next/shared/viz.js');
+  const NAME_PX = 7.4, CAP_PX = 6.4;
+  const attrs = (tag) => Object.fromEntries([...tag.matchAll(/([a-z-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+  function geometry(html) {
+    const svg = html.slice(html.indexOf('<svg'), html.indexOf('</svg>'));
+    const nodes = [...svg.matchAll(/<g class="kit-flow-node[^"]*"[^>]*>([\s\S]*?)<\/g><\/g>|<g class="kit-flow-node[^"]*"[^>]*>([\s\S]*?<\/text>)(?=<g class="kit-flow-node|<g class="kit-flow-pill|$)/g)];
+    const boxes = [...svg.matchAll(/<rect class="kit-flow-box"([^>]*)\/>/g)].map((m) => { const a = attrs(m[1]); return { x: +a.x, y: +a.y, w: +a.width, h: +a.height }; });
+    const texts = [...svg.matchAll(/<text class="(kit-viz-t-name|kit-viz-t-cap)"([^>]*)>([^<]*)<\/text>/g)].map((m) => { const a = attrs(m[2]); return { cls: m[1], x: +a.x, y: +a.y, s: m[3].replace(/&amp;/g, '&').replace(/&#39;/g, "'") }; });
+    const pills = [...svg.matchAll(/<g class="kit-flow-pill[^"]*"[^>]*><rect([^>]*)\/>/g)].map((m) => { const a = attrs(m[1]); return { x: +a.x, y: +a.y, w: +a.width, h: +a.height }; });
+    return { nodes, boxes, texts, pills };
+  }
+  function faults(html) {
+    const g = geometry(html);
+    const out = [];
+    for (const t of g.texts) {
+      const pill = g.pills.find((p) => t.x >= p.x && t.x <= p.x + p.w && t.y >= p.y && t.y <= p.y + p.h + 2);
+      if (pill) { if (t.x + t.s.length * CAP_PX > pill.x + pill.w + 1) out.push('pill text "' + t.s + '" runs past its pill'); continue; }
+      const box = g.boxes.find((b) => t.x >= b.x && t.x <= b.x + b.w && t.y >= b.y && t.y <= b.y + b.h);
+      if (!box) { out.push('text "' + t.s + '" sits in no node and no pill'); continue; }
+      const right = t.x + t.s.length * (t.cls === 'kit-viz-t-name' ? NAME_PX : CAP_PX);
+      if (right > box.x + box.w - 6) out.push('"' + t.s + '" runs past its node (' + Math.round(right) + ' > ' + (box.x + box.w - 6) + ')');
+      if (t.y > box.y + box.h - 6) out.push('"' + t.s + '" runs below its node');
+    }
+    for (const p of g.pills) for (const b of g.boxes) {
+      const xs = p.x < b.x + b.w && p.x + p.w > b.x;
+      const ys = p.y < b.y + b.h && p.y + p.h > b.y;
+      if (xs && ys) out.push('a pill (x ' + Math.round(p.x) + '…' + Math.round(p.x + p.w) + ') overlaps a node (x ' + b.x + '…' + (b.x + b.w) + ')');
+    }
+    return out;
+  }
+  const LONG = { ...LAB, label: 'Emerald Shield Shared Brain' };
+  for (const [label, conn, extra] of [
+    ['the owner’s long name', LONG, {}],
+    ['a longer name still', { ...LAB, label: 'The Northern Hemisphere Amateur Astronomy Collective Shared Brain' }, {}],
+    ['one unbroken word', { ...LAB, label: 'Supercalifragilisticexpialidociouswiki' }, {}],
+    ['a long count on a loud edge', LONG, { loud: true }],
+  ]) {
+    const fm = TM.flowModel(conn, { otherNames: ['River', 'Sam'], pages: 1234 });
+    if (extra.loud) fm.edges = fm.edges.map((e) => (e.from === 'you' ? { ...e, quiet: false, waiting: 123456 } : e));
+    const html = flowDiagram({ ...fm, showText: false });
+    const f = faults(html);
+    ok(f.length === 0, label + ': every line inside its node, every label clear of every node', f.join('; '));
+    ok(html.includes('<title>' + conn.label.replace(/&/g, '&amp;') + ' — shared wiki'), label + ': the FULL name is the node’s <title> (hover)');
+    ok(words(html).includes(conn.label + ' (Team’s brain)') || words(html).includes(conn.label + ' ('), label + ': …and in the text alternative', words(html).slice(0, 200));
+  }
+  // CONTROL: the check sees a line that overflows (the pre-fix geometry).
+  const bad = '<svg><rect class="kit-flow-box" x="8" y="8" width="176" height="60" rx="12"/><text class="kit-viz-t-name" x="50" y="34">Emerald Shield Shared Brain</text></svg>';
+  ok(faults(bad).length === 1, 'CONTROL: the geometry check catches the owner’s overflow', faults(bad).join('; '));
+  const W = both('long-name page', { connections: [LONG], open: 'c-lab', people: PEOPLE_LAB });
+  ok(faults(W.simple).length === 0 && />get updates</.test(W.simple) && !/>pull</.test(W.simple), 'the REAL page: the long name fits; the pull edge says "get updates", never "pull"', faults(W.simple).join('; '));
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5f t5 Join (V-2 a) — the invite pasted in the drawer, read with no request; Continue opens the wizard at the token step; the token field never in the drawer');
+{
+  const { decodeInviteToken, encodeInviteToken } = await import('../src/routes/sharedbrain.js');
+  const META = { repo: 'lab/lab-notes', name: 'Lab Notes', shared_domain: 'lab-notes', branch: 'main', storage_type: 'github', data_handling_terms: 'contributor_retains' };
+  const good = encodeInviteToken(META);
+  const raw = (o) => 'sbi_' + Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const cases = [
+    ['a real invite', good],
+    ['with spaces around it', '  ' + good + '\n'],
+    ['an old invite (no storage type, no terms)', raw({ v: 1, repo: 'a/b', name: 'Old', shared_domain: 'old' })],
+    ['a name with é and ü', raw({ v: 1, repo: 'a/b', name: 'Café Über', shared_domain: 'cafe' })],
+    ['no prefix', good.slice(4)], ['bad characters', 'sbi_abc$def'], ['not JSON', 'sbi_' + Buffer.from('nope').toString('base64url')],
+    ['a newer version', raw({ ...META, v: 9 })], ['no version', raw({ ...META })], ['a bad repo', raw({ ...META, v: 1, repo: 'not a repo' })],
+    ['a repo "."', raw({ ...META, v: 1, repo: 'a/.' })], ['a two-line name', raw({ ...META, v: 1, name: 'A\nB' })], ['a long name', raw({ ...META, v: 1, name: 'x'.repeat(201) })],
+    ['a bad folder name', raw({ ...META, v: 1, shared_domain: '-x' })], ['a bad branch', raw({ ...META, v: 1, branch: 'a..b' })],
+    ['a local-folder invite', raw({ ...META, v: 1, storage_type: 'local' })], ['unknown terms', raw({ ...META, v: 1, data_handling_terms: 'sell-it' })],
+    ['an array payload', 'sbi_' + Buffer.from('[1]').toString('base64url')],
+  ];
+  let agree = 0;
+  for (const [label, code] of cases) {
+    let server; try { server = { ok: true, metadata: decodeInviteToken(code.trim()) }; } catch (e) { server = { ok: false, error: e.message }; }
+    const client = TM.decodeInvite(code);
+    const same = client.ok === server.ok && (!client.ok || JSON.stringify(client.metadata) === JSON.stringify(server.metadata));
+    if (same) agree++; else ok(false, 'decodeInvite agrees with the server: ' + label, JSON.stringify({ client, server }));
+  }
+  eq(agree, cases.length, 'decodeInvite (in the page, no request) agrees with the server’s decodeInviteToken on all ' + cases.length + ' codes');
+  ok(!/fetch|XMLHttpRequest|sendBeacon/.test(String(TM.decodeInvite)), 'decodeInvite makes no request');
+
+  const html = (dr) => dr.drawer.headHtml + dr.bodyHtml + dr.drawer.footHtml;
+  const empty = TP.startJoinDrawer({ chosen: 'join' });
+  const ew = words(html(empty));
+  ok(/Step 1 of 4/.test(ew) && /The invite/.test(ew) && /Your GitHub token/.test(ew), 'a WIZARD rail: "Step 1 of 4", The invite → Your GitHub token → …');
+  ok(/The invite code/.test(ew) && /Paste it here/.test(ew) && /not a password/.test(ew) && /Steps 2–4 continue on the page/.test(ew), 'the section "The invite code": paste it here, not a password; steps 2–4 continue on the page');
+  ok(/class="tb-door is-on"[^>]*data-tb-act="door-join"[\s\S]*?tb-door-chosen/.test(empty.bodyHtml), 'the chosen door is tinted (is-on) and carries ✓');
+  const fields = (html(empty).match(/<(input|textarea|select)\b[^>]*>/g) || []);
+  ok(fields.length === 1 && /id="tb-invite-code"/.test(fields[0]) && !/type="password"/.test(html(empty)) && !/sbw-pat|github_pat|ghp_/.test(html(empty)),
+    'V-2: the drawer holds ONE field, the invite code; never the GitHub token (no password field)', fields.join(' | '));
+  ok(/data-tb-act="continue"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*data-tb-act="continue"/.test(empty.drawer.footHtml), 'Continue to join waits (aria-disabled) until the code reads');
+  const read = TP.startJoinDrawer({ chosen: 'join', invite: { text: good, ...TM.decodeInvite(good) } });
+  ok(/Read: Lab Notes · lab\/lab-notes/.test(words(read.bodyHtml)) && /data-state="ready"/.test(read.bodyHtml) && !/aria-disabled/.test(read.drawer.footHtml.split('data-tb-act="continue"')[0].split('<button').pop() + read.drawer.footHtml.split('data-tb-act="continue"')[1].split('>')[0]),
+    'a read code: "✓ Read: Lab Notes · lab/lab-notes", and Continue lights up');
+  const start = TP.startJoinDrawer({ chosen: 'start' });
+  ok(!/tb-invite-code/.test(start.bodyHtml) && /Continue to start/.test(words(start.drawer.footHtml)), 'Start: no paste field; Continue to start');
+
+  // The REAL press: paste → Continue → the wizard opens WITH the read invite.
+  const { box, env } = sandbox();
+  box.state = Object.assign(box.fresh(), { loading: false, enabled: true });
+  box.tb = Object.assign(box.freshTeam(), { drawer: { kind: 'start-join', chosen: 'join' } });
+  const fakeRoot = { els: {}, querySelector(sel) { return this.els[sel] || null; } };
+  const status = { innerHTML: '' }; const go = { attrs: { 'aria-disabled': 'true' }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+  fakeRoot.els['#tb-invite-status'] = status; fakeRoot.els['#tb-continue'] = go;
+  box.teamInviteInput('sbi_nonsense!', fakeRoot);
+  ok(go.attrs['aria-disabled'] === 'true' && /never has/.test(words(status.innerHTML)), 'a bad paste: the reason under the field; Continue stays off', status.innerHTML);
+  box.teamInviteInput(good, fakeRoot);
+  ok(!go.attrs['aria-disabled'] && /Read: Lab Notes/.test(words(status.innerHTML)), 'a real paste: ✓ read, Continue on — in place, no repaint');
+  const cont = { getAttribute: (k) => (k === 'data-door' ? 'join' : null) };
+  box.teamDrawerAct(7, 'continue', cont);
+  ok(env.wizard && env.wizard.mode === 'join' && env.wizard.opts.invite && env.wizard.opts.invite.token === good && env.wizard.opts.invite.metadata.repo === 'lab/lab-notes',
+    'Continue opens the page’s wizard in join mode WITH the read invite (token + metadata)', JSON.stringify(env.wizard && { mode: env.wizard.mode, invite: env.wizard.opts.invite && env.wizard.opts.invite.metadata }));
+  const box2 = sandbox();
+  box2.box.state = Object.assign(box2.box.fresh(), { loading: false, enabled: true });
+  box2.box.tb = Object.assign(box2.box.freshTeam(), { drawer: { kind: 'start-join', chosen: 'join' } });
+  box2.box.teamDrawerAct(7, 'continue', cont);
+  ok(!box2.env.wizard, 'Continue with no read invite does nothing (the wizard never opens at step 1 behind a lit button)');
+
+  // The wizard: where it opens (its own function, lifted).
+  const WSRC = readFileSync(join(ROOT, 'src/public/next/views/shared-brain-wizard.js'), 'utf8');
+  const wizardStartStep = new Function(extract(WSRC, 'wizardStartStep') + '\nreturn wizardStartStep;')();
+  const inv = { token: good, metadata: TM.decodeInvite(good).metadata };
+  eq(wizardStartStep('join', inv), 3, 'the wizard opens at the TOKEN step ("Your token") with a read invite');
+  eq(wizardStartStep('join', null), 1, '…at step 1 without one');
+  eq(wizardStartStep('create', inv), 1, '…and Start always begins at its own step 1');
+  const open = extract(WSRC, 'openSharedBrainWizard');
+  ok(/wizardStartStep\(state\.mode, invite\) === 3\) startFromReadInvite\(invite, myGen\)/.test(open), 'CROSS-CHECK: openSharedBrainWizard uses it');
+  const sfr = extract(WSRC, 'startFromReadInvite');
+  ok(/goToStep\(3, myGen\)/.test(sfr) && /byId\('sbw-pat-input'\)[\s\S]*focus/.test(sfr) && /parse-invite/.test(sfr) && /checkClash/.test(sfr),
+    'CROSS-CHECK: it opens at step 3, focuses the token field, and has the server read the code again (parse-invite + the clash check)');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§6 v4.11.1 — the AI-paid button is ONE shape: the price inside after a dot, no divider (gate-3 #7)');
+{
+  const css = readFileSync(join(ROOT, 'src/public/next/shared/button.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const all = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)];
+  const rules = (sel) => all.filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';');
+  const paidRules = all.filter((m) => /kit-btn-(paid|cost|label)/.test(m[1])).map((m) => m[2]).join(';');
+  ok(rules('.kit-btn-cost') && !/border/.test(paidRules), 'no rule of the paid button draws a border (the divider is gone)', paidRules.slice(0, 300));
+  ok(/content:\s*"(\\00B7|·)"/.test(rules('.kit-btn-cost::before')), 'the price follows a dot, drawn by .kit-btn-cost::before', rules('.kit-btn-cost::before'));
+  ok(!/padding-right:\s*0/.test(rules('.kit-btn-paid')), 'the paid button keeps its own padding (one face, not a split face)', rules('.kit-btn-paid'));
+  const b = button({ kind: 'primary', size: 'sm', label: 'Send 6', paid: { low: 0.004, high: 0.022 } });
+  ok((b.match(/<span class="kit-btn-cost">/g) || []).length === 1 && !/kit-btn-sep|kit-btn-div/.test(b) && /Send 6/.test(words(b)) && /≈ \$0\.004/.test(words(b)),
+    'the same API: one label and one cost inside ONE <button>, no divider element', b);
 }
 
 // V-4 (owner, 2026-12-03): the backup verb is "Back up now" everywhere. A stale-word scan.

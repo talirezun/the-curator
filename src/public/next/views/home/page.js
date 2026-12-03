@@ -18,6 +18,7 @@ import { primaryCount, quietLine } from '../../shared/bands.js';
 import { count } from '../../shared/labels.js';
 import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
+import { CHECK_AGAIN } from '../../shared/verbs.js';
 import { BRAIN_NAMES, HOME_BRAINS, homeClearLine } from './model.js';
 
 function esc(s) {
@@ -88,7 +89,7 @@ export function homePageHtml(m) {
       return '<p class="hm-clear" data-hm-clear="' + cl.kind + '">' + mark(cl.kind, cl.word) + '</p>';
     })());
   const missing = Array.isArray(m.missing) && m.missing.length
-    ? '<p class="hm-quiet">' + esc(m.missing.map((b) => BRAIN_NAMES[b]).join(' and ')) + ' could not be read just now, so ' + (m.missing.length === 1 ? 'it adds' : 'they add') + ' nothing to this list. <button type="button" class="kit-link" data-hm-act="retry">Read again</button></p>'
+    ? '<p class="hm-quiet">' + esc(m.missing.map((b) => BRAIN_NAMES[b]).join(' and ')) + ' could not be read just now, so ' + (m.missing.length === 1 ? 'it adds' : 'they add') + ' nothing to this list. <button type="button" class="kit-link" data-hm-act="retry">' + esc(CHECK_AGAIN) + '</button></p>'
     : '';
   const cards = '<div class="hm-cards">' + HOME_BRAINS.map((b) => card(b, (m.cards && m.cards[b]) || { rows: [], more: 0, empty: '' }, !!m.loading)).join('') + '</div>';
   const flow = pro && m.flow && !m.loading

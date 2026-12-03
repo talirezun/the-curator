@@ -862,6 +862,20 @@ const E = {
     lead: 'Your AI model summarises each new or changed page. Only that summary goes to the group — never your sources.',
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
+  // v4.11.1 (gate-3 #6/#5, pictures t3 and t6): Combine's row and the Pro
+  // people table's "Sends" column.
+  'team.combine': {
+    label: 'About Combine',
+    title: 'Combine',
+    lead: 'Combine merges what people sent into the shared wiki. The AI is asked only where two people disagree.',
+    guide: { key: 'shared.page', heading: 'Shared Brain' },
+  },
+  'team.sends': {
+    label: 'About Sends',
+    title: 'Sends',
+    lead: 'How many times this person has sent pages to the group. One send can carry many pages.',
+    guide: { key: 'shared.page', heading: 'Shared Brain' },
+  },
   // Fix round A (gate #8): the model line under Health's AI offer, folded
   // behind the lane's ⓘ in Simple (Pro keeps the line).
   'domains.health-ai': {

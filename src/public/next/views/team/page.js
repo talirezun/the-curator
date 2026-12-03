@@ -8,8 +8,8 @@
 // ── WHAT IS DRAWN ───────────────────────────────────────────────────────────
 //   THE LIST (t1)   header (Team's brain / Shared Brains · You're in N ·
 //                   Ask · Start or join) → ONE two-way table whose columns ARE
-//                   the legend (Shared Brain · From your domain · Your pages →
-//                   group · Group → your copy) → the quiet line. No sidebar
+//                   the legend (Shared Brain · From your domain · You send ·
+//                   You get, V-6 a) → the quiet line. No sidebar
 //                   (B-11). One action per row; the ONE primary is the first
 //                   row that needs you (a priced Send).
 //   ONE BRAIN (t2/t3/t6)  header (breadcrumb back to the list, the name, the
@@ -39,7 +39,7 @@
 // and last sent) and the connection's facts grid; it removes nothing.
 
 import { button, infoTip, linkButton, iconButton } from '../../shared/button.js';
-import { markerShape } from '../../shared/status.js';
+import { markerShape, marker } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { brainTile } from '../../shared/brains.js';
 import { flowDiagram, stepsRail } from '../../shared/viz.js';
@@ -48,6 +48,7 @@ import { primaryCount, quietLine } from '../../shared/bands.js';
 import { drawerContent, drawerSection } from '../../shared/drawer.js';
 import { skeletonRows, skeletonBar } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
+import { CHECK_AGAIN } from '../../shared/verbs.js';
 import { SEND_REASON, SEND_REASON_SHORT, rowMeta } from './model.js';
 
 function esc(s) {
@@ -69,11 +70,25 @@ export function onePrimaryBroken(msg) {
 }
 
 /** A state mark with free words ("Pulled 6 days ago"): the kit marker's
- *  shape and colour (shared/status.js), the words the model decided. */
-export function stateMark(kind, text) {
+ *  shape and colour (shared/status.js), the words the model decided.
+ *  `o.asOfAt` (an ISO time) adds " · as of ‹age›", the age TICKING in place
+ *  (shared/age-ticker.js: `data-age-at` + `data-age-text`), so a reading's
+ *  age is never a frozen word (reaudit minor 5). */
+export function stateMark(kind, text, o) {
   const k = kind === 'none' ? 'off' : kind;
+  const at = o && typeof o.asOfAt === 'string' && o.asOfAt ? o.asOfAt : '';
+  const lead = o && o.agePrefix === 'checked' ? 'checked' : 'as of';
+  const asOf = at ? ' · ' + lead + ' <span data-age-at="' + esc(at) + '" data-age-text>' + esc((o && o.asOf) || 'just now') + '</span>' : '';
   return '<span class="kit-mk kit-mk-' + k + ' tb-mk" data-state="' + k + '">' + markerShape(k) +
-    '<span class="kit-mk-word">' + esc(text) + '</span></span>';
+    '<span class="kit-mk-word">' + esc(text) + asOf + '</span></span>';
+}
+
+/** Combine's state (B-27, V-1 a): "● N people sent since" is the neutral
+ *  WAITING mark (work is there, nothing is wrong), never the hollow ring;
+ *  every other state is a stateMark with its "as of ‹age›". */
+export function combineMark(cs) {
+  if (cs && cs.kind === 'waiting') return '<span class="tb-mk-wrap">' + marker('waiting', { word: cs.word, count: cs.count, countFirst: true }) + '</span>';
+  return stateMark(cs.kind, cs.text, cs.asOfAt ? { asOfAt: cs.asOfAt, asOf: cs.asOf } : undefined);
 }
 
 /** The page kicker: [team tile] Team's brain / ‹place›. `back` makes "Shared
@@ -117,13 +132,15 @@ function act(a) {
 // THE LIST (t1)
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** The two doors (B-13): the empty place and the Start or join drawer share them. */
+/** The two doors (B-13): the empty place and the Start or join drawer share them.
+ *  The chosen door is tinted and carries ✓ (picture t5). */
 export function doorsHtml(o = {}) {
   const busy = !!o.busy;
   const door = (kind, title, line, ic) =>
     '<button type="button" class="tb-door' + (o.chosen === kind ? ' is-on' : '') + '" data-tb-act="door-' + kind + '"' + (busy ? ' aria-disabled="true"' : '') +
       (o.chosen ? ' aria-pressed="' + (o.chosen === kind ? 'true' : 'false') + '"' : '') + '>' +
-      '<span class="tb-door-title">' + icon(ic, { size: 16 }) + '<span>' + esc(title) + '</span></span>' +
+      '<span class="tb-door-title">' + icon(ic, { size: 16 }) + '<span>' + esc(title) + '</span>' +
+        (o.chosen === kind ? '<span class="tb-door-chosen">' + markerShape('ready') + '<span class="visually-hidden">chosen</span></span>' : '') + '</span>' +
       '<span class="tb-door-line">' + esc(line) + '</span></button>';
   return '<div class="tb-doors" role="group" aria-label="Start or join">' +
     door('join', 'Join', 'Someone sent you an invite', 'invite') +
@@ -160,7 +177,7 @@ export function teamListHtml(m) {
     kind: 'list',
     kickerHtml: kicker('Shared Brains', false),
     title: 'Shared Brains', info, sentence,
-    statusMark: m.state === 'ready' && m.needsYou ? ' · ' + stateMark('needs-you', 'Pages wait to send') : '',
+    statusMark: m.state === 'ready' && m.needsYou ? ' ' + stateMark('needs-you', 'Pages wait to send') : '',
     actions: actions.join(''),
     body: (m.outcomeHtml || '') + body,
     after: quietLine({ path: 'each Shared Brain is plain markdown in a GitHub repository the group owns', kind: 'git', proHint: proHint(pro) }),
@@ -172,8 +189,9 @@ function listTable(rows, m) {
   const head = '<thead><tr>' +
     '<th scope="col" class="tb-th">Shared Brain</th>' +
     '<th scope="col" class="tb-th">From your domain</th>' +
-    '<th scope="col" class="tb-th">Your pages → group<small>what you send</small></th>' +
-    '<th scope="col" class="tb-th">Group → your copy<small>what you get</small></th>' +
+    // V-6 (a): plain heads (the gate read the arrows as maths).
+    '<th scope="col" class="tb-th">You send</th>' +
+    '<th scope="col" class="tb-th">You get</th>' +
     '<th scope="col" class="tb-th tb-th-act"><span class="visually-hidden">Action</span></th>' +
     '<th scope="col" class="tb-th tb-th-chev"><span class="visually-hidden">Open</span></th></tr></thead>';
   const body = rows.map((r) => {
@@ -195,8 +213,8 @@ function listTable(rows, m) {
         '<span class="tb-name-text"><button type="button" class="tb-open" data-tb-act="open" data-tb-id="' + esc(r.id) + '" id="tb-open-' + esc(r.id) + '">' + esc(r.name) + '</button>' +
         '<span class="tb-name-meta"><span class="kit-tag">' + esc(r.roleWord) + '</span>' + (meta ? ' ' + esc(meta) : '') + '</span></span></th>' +
       '<td class="tb-td" data-label="From your domain">' + (r.from.length ? esc(r.from.join(', ')) : '<span class="tb-none">—</span>') + '</td>' +
-      '<td class="tb-td tb-td-send' + (r.send.kind === 'needs-you' ? ' is-need' : '') + '" data-label="Your pages → group">' + sendCell + '</td>' +
-      '<td class="tb-td" data-label="Group → your copy">' + stateMark(r.pull.kind, r.pull.text) + '</td>' +
+      '<td class="tb-td tb-td-send' + (r.send.kind === 'needs-you' ? ' is-need' : '') + '" data-label="You send">' + sendCell + '</td>' +
+      '<td class="tb-td" data-label="You get">' + stateMark(r.pull.kind, r.pull.text) + '</td>' +
       '<td class="tb-td tb-td-act">' + action + '</td>' +
       '<td class="tb-td tb-td-chev"><button type="button" class="tb-chev-btn" data-tb-act="open" data-tb-id="' + esc(r.id) + '" aria-label="Open ' + esc(r.name) + '">' + CHEV + '</button></td></tr>' +
       // A confirm or an outcome sits on its own line UNDER its row (never in
@@ -215,7 +233,7 @@ function listTable(rows, m) {
 function brainRow(r) {
   return '<div class="tb-row' + (r.need ? ' is-need' : '') + '"' + (r.key ? ' data-tb-rowkey="' + esc(r.key) + '"' : '') + (r.need ? ' data-state="needs-you"' : '') + '>' +
     '<span class="tb-row-ic" aria-hidden="true">' + icon(r.icon || 'info', { size: 16 }) + '</span>' +
-    '<span class="tb-row-text"><span class="tb-row-title">' + esc(r.title) + '</span>' +
+    '<span class="tb-row-text"><span class="tb-row-title">' + esc(r.title) + (r.titleInfo || '') + '</span>' +
       (r.lineHtml ? '<span class="tb-row-line">' + r.lineHtml + '</span>' : (str(r.line) ? '<span class="tb-row-line">' + esc(r.line) + '</span>' : '')) + '</span>' +
     (r.stateHtml ? '<span class="tb-row-state">' + r.stateHtml + '</span>' : '') +
     (r.actionHtml ? '<span class="tb-row-act">' + r.actionHtml + '</span>' : '') +
@@ -246,12 +264,9 @@ export function brainPageHtml(m) {
 
   const glance = '<section class="tb-glance" aria-label="How it moves">' + flowDiagram({ ...m.flow, showText: false }) + '</section>';
 
+  // No stepper before a first send (v4.11.1, gate-3 #6, picture t3): the
+  // amber Send row IS the next step; Combine and Get updates say their state.
   let sendBlock = '';
-  if (m.steps && m.steps.length) {
-    sendBlock = '<section class="tb-sec tb-first" aria-label="Before your first send">' +
-      '<h2 class="tb-sec-head">Before your first send</h2>' +
-      stepsRail({ label: 'Before your first send', steps: m.steps }) + '</section>';
-  }
   if (m.sendRow) sendBlock += '<div class="tb-card tb-need-card' + (m.sendRow.need ? ' is-need' : '') + '">' + brainRow({ ...m.sendRow, key: 'send', icon: 'send' }) + '</div>';
 
   const rowsHtml = (m.rows || []).map(brainRow).join('');
@@ -260,11 +275,14 @@ export function brainPageHtml(m) {
   const people = peopleHtml(m.people || { state: 'loading' }, pro);
   const conn = connectionHtml(m.connection || {}, pro);
 
+  // "This connection" is ONE block in both modes (V-3 a, picture t6): its
+  // row (the token's state, › to the drawer); Pro adds the facts under the
+  // row INSIDE the same card — never a second heading or a second row.
   const body = (m.noticesHtml || '') + glance + sendBlock + sync +
     section('Who wrote it', people, { count: m.people && Array.isArray(m.people.rows) && m.people.state === 'ready' ? m.people.rows.length : undefined,
       info: infoTip({ id: 'tb-who-info', key: 'team.who-wrote' }) }) +
     (m.revokeHtml || '') +
-    (pro ? section('This connection', conn) : '<div class="tb-card tb-conn-card">' + conn + '</div>') +
+    '<div class="tb-card tb-conn-card">' + conn + '</div>' +
     (m.panelsHtml || '');
   return page({
     kind: 'brain',
@@ -287,24 +305,24 @@ function peopleHtml(p, pro) {
     return '<div class="tb-card">' + (p.errorHtml || '') + '</div>';
   }
   const rows = Array.isArray(p.rows) ? p.rows : [];
-  const asOf = str(p.asOf) ? '<p class="tb-asof">' + esc(p.asOf) + ' <button type="button" class="kit-link" data-tb-act="people-refresh">Read again</button></p>' : '';
+  const asOf = str(p.asOf) ? '<p class="tb-asof">' + esc(p.asOf) + ' <button type="button" class="kit-link" data-tb-act="people-refresh">' + esc(CHECK_AGAIN) + '</button></p>' : '';
   if (!rows.length) return '<div class="tb-card"><p class="tb-quiet">Nobody has sent pages yet. People appear here after their first send.</p></div>' + asOf;
   if (pro) {
     const head = '<thead><tr><th scope="col" class="tb-th">Person</th><th scope="col" class="tb-th tb-num">Pages</th><th scope="col" class="tb-th">Share</th>' +
-      '<th scope="col" class="tb-th tb-num">Times sent</th><th scope="col" class="tb-th">Last sent</th><th scope="col" class="tb-th">First sent</th>' +
+      '<th scope="col" class="tb-th tb-num">Sends ' + infoTip({ id: 'tb-sends-info', key: 'team.sends' }) + '</th><th scope="col" class="tb-th">Last sent</th><th scope="col" class="tb-th">First sent</th>' +
       '<th scope="col" class="tb-th tb-th-chev"><span class="visually-hidden">Open</span></th></tr></thead>';
     const body = rows.map((r) => '<tr class="tb-tr">' +
-      '<th scope="row" class="tb-td tb-td-name"><span class="tb-avatar" aria-hidden="true">' + esc(r.initials) + '</span><span>' + esc(r.display) + '</span></th>' +
+      '<th scope="row" class="tb-td tb-td-name"><span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span><span>' + esc(r.display) + '</span></th>' +
       '<td class="tb-td tb-num" data-label="Pages">' + fmtCount(r.pages) + '</td>' +
       '<td class="tb-td" data-label="Share">' + shareBar(r.share) + '</td>' +
-      '<td class="tb-td tb-num" data-label="Times sent">' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</td>' +
+      '<td class="tb-td tb-num" data-label="Sends">' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</td>' +
       '<td class="tb-td" data-label="Last sent">' + esc(r.lastText) + '</td>' +
       '<td class="tb-td" data-label="First sent">' + esc(r.firstText) + '</td>' +
       '<td class="tb-td tb-td-chev"><button type="button" class="tb-chev-btn" data-tb-act="person" data-tb-id="' + esc(r.id) + '" id="tb-person-' + esc(r.id) + '" aria-label="Open ' + esc(r.display) + '">' + CHEV + '</button></td></tr>').join('');
     return '<div class="tb-card tb-table-wrap"><table class="tb-table tb-people-table" aria-label="Who wrote it">' + head + '<tbody>' + body + '</tbody></table></div>' + asOf;
   }
   return '<div class="tb-card">' + rows.map((r) => '<div class="tb-row tb-person">' +
-    '<span class="tb-avatar" aria-hidden="true">' + esc(r.initials) + '</span>' +
+    '<span class="tb-avatar' + (r.self ? ' is-you' : '') + '" aria-hidden="true">' + esc(r.initials) + '</span>' +
     '<span class="tb-row-text"><span class="tb-row-title">' + esc(r.display) + '</span>' + (r.since ? '<span class="tb-row-line">' + esc(r.since) + '</span>' : '') + '</span>' +
     '<span class="tb-person-share"><span class="tb-share-words">' + fmtCount(r.pages) + (r.pages === 1 ? ' page' : ' pages') + (r.share === null ? '' : ' · ' + r.share + '%') + '</span>' + shareBar(r.share, true) + '</span>' +
     '<span class="tb-row-line tb-person-sent">' + esc(r.sentText) + '</span>' +
@@ -318,22 +336,22 @@ function shareBar(pct, bare) {
 }
 
 function connectionHtml(c, pro) {
-  if (pro && c.facts) {
-    const f = c.facts;
-    const cell = (label, value) => '<div class="tb-fact"><dt>' + esc(label) + '</dt><dd>' + value + '</dd></div>';
-    return '<div class="tb-card tb-facts-card"><dl class="tb-facts">' +
-      cell('Repository', f.repoUrl ? '<a class="tb-mono" href="' + esc(f.repoUrl) + '" target="_blank" rel="noopener">' + esc(f.repo) + '</a>' : '<span class="tb-mono">' + esc(f.repo) + '</span>') +
-      cell('Your copy', '<span class="tb-mono">' + esc(f.copy) + '</span>') +
-      cell('Last combine run', esc(f.lastCombine)) +
-      cell('Pages that failed to send', esc(String(f.failed))) +
-      cell('Your GitHub token', c.stateHtml || esc('not checked')) +
-      (f.adminToken ? cell('Admin token', esc(f.adminToken)) : '') +
-      '</dl>' + brainRow({ title: 'This connection', line: f.parts.join(' · '), icon: 'key', open: { act: 'connection', label: 'Open this connection', target: 'tb-conn-open' } }) + '</div>';
-  }
-  return brainRow({
+  const row = brainRow({
     title: 'This connection', line: (c.facts ? c.facts.parts : ['your GitHub token', 'what is shared']).join(' · '), icon: 'key',
     stateHtml: c.stateHtml || '', open: { act: 'connection', label: 'Open this connection', target: 'tb-conn-open' },
   });
+  if (!(pro && c.facts)) return row;
+  const f = c.facts;
+  const cell = (label, value) => '<div class="tb-fact"><dt>' + esc(label) + '</dt><dd>' + value + '</dd></div>';
+  const repo = (f.repoUrl ? '<a class="tb-mono" href="' + esc(f.repoUrl) + '" target="_blank" rel="noopener">' + esc(f.repoName || f.repo) + '</a>' : '<span class="tb-mono">' + esc(f.repoName || f.repo) + '</span>') +
+    (f.branch ? ' <span class="tb-quiet-inline">· ' + esc(f.branch) + '</span>' : '');
+  return row + '<dl class="tb-facts tb-facts-inrow">' +
+    cell('Repository', repo) +
+    cell('Your copy', esc(f.copy)) +
+    cell('Last combine', esc(f.lastCombine)) +
+    cell('Pages that failed to send', esc(String(f.failed))) +
+    (f.adminToken ? cell('Admin token', esc(f.adminToken)) : '') +
+    '</dl>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -369,21 +387,53 @@ export function inviteDrawer(m) {
   });
 }
 
-/** Start or join (t5, B-13): two doors; the steps of the chosen one; Continue opens the wizard. */
+/** The invite code's status line under the paste field (t5): "✓ ‹name› ·
+ *  ‹owner/repo›" once it reads, the plain reason when it does not, nothing
+ *  while the field is empty. views/shared.js rewrites it in place on input. */
+export function inviteStatusHtml(inv) {
+  if (inv && inv.ok && inv.metadata) {
+    return stateMark('ready', 'Read: ' + inv.metadata.name + ' · ' + inv.metadata.repo);
+  }
+  if (inv && str(inv.error)) return '<span class="tb-invite-err">' + esc(inv.error) + '</span>';
+  return '';
+}
+
+/**
+ * Start or join (t5, B-13, V-2 a): two doors (the chosen one tinted, ✓); a
+ * WIZARD rail "Step 1 of 4"; for Join, step 1 HERE: "The invite code", a
+ * paste field read on paste with no request (TM.decodeInvite) — an invite is
+ * not a password. Continue opens the page's wizard AT the token step with the
+ * read invite; "Steps 2–4 continue on the page". THE GITHUB TOKEN FIELD IS
+ * NEVER IN THIS DRAWER: a credential stays out of an overlay that Esc or a
+ * scrim press would close (V-2, the standing rule). `m.invite` =
+ * { text, ok, metadata, error } (kept by views/shared.js across a repaint).
+ */
 export function startJoinDrawer(m) {
   const chosen = m.chosen === 'start' ? 'start' : 'join';
+  const inv = m.invite || null;
   const steps = chosen === 'join'
-    ? [{ label: 'Paste the invite', state: 'now' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Join', state: 'todo' }]
+    ? [{ label: 'The invite', state: 'now' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Join', state: 'todo' }]
     : [{ label: 'Make the repository on GitHub', state: 'now', sub: 'the app does not create it' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Your admin token', state: 'todo', sub: 'shown once' }];
-  const why = chosen === 'join'
-    ? 'Paste the invite code someone sent you. Then your own GitHub token — a key from GitHub that lets this computer read and write the group’s repository — and which of your domains send pages.'
-    : 'Make an empty repository on GitHub first; the app does not create it. Then your GitHub token, which of your domains send pages, and the admin token, shown once.';
+  let section;
+  if (chosen === 'join') {
+    section = drawerSection({ label: 'The invite code', body:
+      '<div class="tb-row tb-invite-row"><span class="tb-row-ic tb-now-ring" aria-hidden="true"></span><span class="tb-row-text">' +
+        '<label class="tb-row-title" for="tb-invite-code">Paste it here</label>' +
+        '<span class="tb-row-line" id="tb-invite-hint">someone in the group sent it · not a password</span>' +
+        '<textarea id="tb-invite-code" class="tb-invite-field" rows="3" spellcheck="false" autocomplete="off" placeholder="the code they sent…" aria-describedby="tb-invite-hint tb-invite-status">' + esc(inv && inv.text ? inv.text : '') + '</textarea>' +
+        '<span class="tb-invite-status" id="tb-invite-status" aria-live="polite">' + inviteStatusHtml(inv) + '</span>' +
+      '</span></div>' }) +
+      '<p class="tb-quiet">Steps 2–4 continue on the page.</p>';
+  } else {
+    section = '<p class="tb-quiet">' + esc('Make an empty repository on GitHub first; the app does not create it. Then your GitHub token, which of your domains send pages, and the admin token, shown once.') + '</p>';
+  }
+  const ready = chosen === 'start' || !!(inv && inv.ok);
   const body = doorsHtml({ chosen }) +
     stepsRail({ label: chosen === 'join' ? 'Join a Shared Brain' : 'Start a Shared Brain', kind: 'wizard', steps }) +
-    '<p class="tb-quiet">' + esc(why) + '</p>' + (m.errorHtml || '');
+    section + (m.errorHtml || '');
   return drawerContent({
     title: 'Start or join a Shared Brain', kicker: 'Team’s brain · start or join', brain: 'team', body, returnFocusTo: 'tb-start-join',
-    footer: { end: [{ kind: 'primary', label: chosen === 'join' ? 'Continue to join' : 'Continue to start', attrs: { 'data-tb-act': 'continue', 'data-door': chosen } }] },
+    footer: { end: [{ kind: 'primary', label: chosen === 'join' ? 'Continue to join' : 'Continue to start', id: 'tb-continue', attrs: { 'data-tb-act': 'continue', 'data-door': chosen, ...(ready ? {} : { 'aria-disabled': 'true' }) } }] },
   });
 }
 
@@ -430,7 +480,7 @@ export function personDrawer(m) {
   const r = m.person;
   const facts = '<dl class="tb-facts tb-facts-1">' +
     '<div class="tb-fact"><dt>Pages</dt><dd>' + fmtCount(r.pages) + (r.share === null ? '' : ' · ' + r.share + '% of the shared pages they sent') + '</dd></div>' +
-    '<div class="tb-fact"><dt>Times sent</dt><dd>' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</dd></div>' +
+    '<div class="tb-fact"><dt>Sends</dt><dd>' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</dd></div>' +
     '<div class="tb-fact"><dt>Last sent</dt><dd>' + esc(r.lastText) + '</dd></div>' +
     '<div class="tb-fact"><dt>First sent</dt><dd>' + esc(r.firstText) + '</dd></div></dl>';
   const remove = m.canRemove && !r.self

@@ -694,7 +694,10 @@ function startShared(token, beforeFirstPaint) {
   unsubscribeWriteGate = onWriteGateChange(() => {
     if (isCurrentMount(token)) render(token);
   });
-  if (!unsubscribeAgeTicker) unsubscribeAgeTicker = subscribeAgeTicker();
+  // Reaudit minor 5: a "who sent" reading that turns 10 minutes old while the
+  // page is open repaints it once (teamAgeTick), so "Nothing new to combine"
+  // never outlives the reading it was said from.
+  if (!unsubscribeAgeTicker) unsubscribeAgeTicker = subscribeAgeTicker({ onTick: (now) => teamAgeTick(now) });
 }
 
 function stopShared() {
@@ -3487,6 +3490,19 @@ async function onCheckStoredToken(token, connId) {
   try {
     const res = await fetch('/api/sharedbrain/' + connId + '/members');
     const data = await res.json().catch(() => ({}));
+    // V-3 (a): the token check IS the members read, so its answer also
+    // refreshes Team's brain's people reading and token verdict (one read).
+    if (tb && tb.people) {
+      const t = data && data.token && typeof data.token === 'object' && typeof data.token.verdict === 'string'
+        ? { verdict: data.token.verdict, checked_at: typeof data.token.checked_at === 'string' ? data.token.checked_at : new Date().toISOString() } : null;
+      if (res.ok && Array.isArray(data.members)) {
+        const v = { members: data.members, self: data.self_fellow_id || null, at: new Date().toISOString(), token: t };
+        tb.people[connId] = v;
+        teamCache.people[connId] = v;
+      } else if (t && tb.people[connId] && typeof tb.people[connId] === 'object') {
+        tb.people[connId] = { ...tb.people[connId], token: t };
+      }
+    }
     outcome = res.ok
       ? classifyTokenCheck({ ok: true, memberCount: Array.isArray(data.members) ? data.members.length : 0, repoLabel })
       : classifyTokenCheck({ ok: false, error: data && data.error, detail: data && data.detail, code: data && data.code, repoLabel });
@@ -4564,21 +4580,52 @@ function loadTeamPeople(token, connId, fresh, background) {
     tb.people[connId] = 'loading';
     if (isCurrentMount(token) && viewMounted && cur === undefined) { /* the skeleton is already drawn */ } else if (isCurrentMount(token) && viewMounted) render(token);
   }
+  // V-3 (a): the SAME read answers for the GitHub token (`body.token`, the
+  // server's verdict under the same cache and TTL); a read that could not
+  // reach the server at all says "Can't check now" for a GitHub brain.
+  let verdict = null;
   fetch('/api/sharedbrain/' + encodeURIComponent(connId) + '/members' + (fresh ? '' : '?cached=1'))
     .then((res) => res.json().catch(() => ({})).then((body) => ({ res, body })))
     .then(({ res, body }) => {
       if (mine !== tb) return;
+      verdict = teamTokenFromReply(connId, body);
       if (!res.ok) throw errorFromResponse(res, body, 'Could not read who wrote it.');
-      const v = { members: Array.isArray(body.members) ? body.members : [], self: body.self_fellow_id || null, at: typeof body.cached_at === 'string' ? body.cached_at : new Date().toISOString() };
+      const v = { members: Array.isArray(body.members) ? body.members : [], self: body.self_fellow_id || null, at: typeof body.cached_at === 'string' ? body.cached_at : new Date().toISOString(), token: verdict };
       mine.people[connId] = v;
       teamCache.people[connId] = v;
     })
-    // A background re-read that fails keeps the kept reading (it stays dated).
-    .catch((err) => { if (mine === tb && !(background && cur && Array.isArray(cur.members))) mine.people[connId] = { error: plainError(err) }; })
+    // A background re-read that fails keeps the kept reading (it stays dated)
+    // but takes the new token verdict.
+    .catch((err) => {
+      if (mine !== tb) return;
+      if (!verdict && tokenCheckApplies(findConnection(connId))) verdict = { verdict: 'unreachable', checked_at: new Date().toISOString() };
+      if (background && cur && Array.isArray(cur.members)) { mine.people[connId] = { ...cur, token: verdict || cur.token || null }; return; }
+      mine.people[connId] = { error: plainError(err), token: verdict };
+    })
     .finally(() => {
       if (mine.peopleReading) mine.peopleReading.delete(connId);
       if (mine === tb && isCurrentMount(token) && viewMounted) render(token);
     });
+}
+
+/** The token verdict a members reply carries (V-3 a), or null. A REJECTED
+ *  verdict also opens the page's "GitHub rejected the stored token" notice
+ *  (never-hide: the person learns it on open, not only after Check now). */
+function teamTokenFromReply(connId, body) {
+  const t = body && body.token && typeof body.token === 'object' ? body.token : null;
+  if (!t || ['works', 'inconclusive', 'rejected', 'unreachable'].indexOf(t.verdict) === -1) return null;
+  const v = { verdict: t.verdict, checked_at: typeof t.checked_at === 'string' ? t.checked_at : new Date().toISOString() };
+  const conn = findConnection(connId);
+  const card = conn ? ensureCard(connId) : null;
+  if (card && !card.tokenChecking) {
+    if (v.verdict === 'rejected') {
+      card.tokenCheck = classifyTokenCheck({ ok: false, error: body.error, detail: body.detail, code: body.code || 'github-token-rejected',
+        repoLabel: conn.github_repo_owner + '/' + conn.github_repo_name });
+    } else if (v.verdict === 'works' && card.tokenCheck && card.tokenCheck.kind === 'rejected') {
+      card.tokenCheck = null;
+    }
+  }
+  return v;
 }
 
 /** Prefetch (B-21): the people for every connection on screen. A reading
@@ -4724,6 +4771,8 @@ function teamBrainModel(conn) {
   const pushBusyDomain = !busy && !readOnly ? domainsForAction(conn, 'push').find((d) => isDomainWriteBusy(d)) : null;
   const mirrorBusy = !busy && !!mirror && isDomainWriteBusy(mirror);
   const people = teamPeopleOf(id);
+  // What this paint says about the reading's age (teamAgeTick compares).
+  (tb.drawnStale || (tb.drawnStale = {}))[id] = people ? TM.peopleStale(conn, people.at, Date.now()) : null;
   const send = TM.sendState(conn);
   const pull = TM.pullState(conn);
   const skips = Array.isArray(conn.permanent_skip) ? conn.permanent_skip.filter((p) => typeof p === 'string') : [];
@@ -4777,11 +4826,14 @@ function teamBrainModel(conn) {
   const rows = [];
   if (sendRow && !sendRow.need) { rows.push({ ...sendRow, key: 'send', icon: 'send' }); }
   // ── Get the group's updates: a state, never a need (B-24) ─────────────
+  // An empty shared wiki (nobody has sent, nothing combined) has nothing to
+  // get: "○ Nothing to get yet" and no button (picture t3).
+  const got = TM.getState(conn, people);
   rows.push({
     key: 'pull', icon: 'pull', title: 'Get the group’s updates',
     line: 'into your read-only copy on this computer' + (Number.isFinite(pages) ? ' · ' + fmtPages(pages) : ''),
-    stateHtml: TP.stateMark(pull.kind, pull.text),
-    actionHtml: button({ kind: 'secondary', size: 'sm', label: card.acting === 'pull' ? 'Getting updates…' : 'Get updates', icon: 'pull', id: actId('pull'),
+    stateHtml: TP.stateMark(got.kind, got.text),
+    actionHtml: got.empty && card.acting !== 'pull' ? '' : button({ kind: 'secondary', size: 'sm', label: card.acting === 'pull' ? 'Getting updates…' : 'Get updates', icon: 'pull', id: actId('pull'),
       attrs: { 'data-sb-action': 'pull', 'data-sb-key': sbKey(id, 'pull'), ...((busy || mirrorBusy) ? { 'aria-disabled': 'true' } : {}) } }),
     open: { act: 'row', id: 'pull', label: 'What Get updates does', target: 'tb-row-pull' },
     underHtml: under('pull'),
@@ -4792,9 +4844,10 @@ function teamBrainModel(conn) {
     const cs = TM.combineState(conn, people ? people.members : null, people ? people.self : null, { at: people ? people.at : null });
     const paid = TM.combinePaid(conn);
     rows.push({
-      key: 'synth', icon: 'merge', title: 'Combine new sends into the shared wiki',
+      key: 'synth', icon: 'merge', title: 'Combine what people sent',
+      titleInfo: ' ' + infoTip({ id: 'tb-combine-info-' + String(id).replace(/[^A-Za-z0-9_-]/g, ''), key: 'team.combine' }),
       line: TM.combineLine(conn, cs),
-      stateHtml: TP.stateMark(cs.kind, cs.text),
+      stateHtml: TP.combineMark(cs),
       actionHtml: cs.canRun ? button({ kind: 'secondary', size: 'sm', label: card.acting === 'synthesize' ? 'Combining…' : 'Combine', paid: paid || undefined, icon: paid ? undefined : 'merge', id: actId('combine'),
         attrs: { 'data-sb-action': 'synthesize-open', 'data-sb-key': sbKey(id, 'synthesize-open'), ...((busy || mirrorBusy) ? { 'aria-disabled': 'true' } : {}) } }) : '',
       open: { act: 'row', id: 'synth', label: 'What Combine does', target: 'tb-row-synth' },
@@ -4826,12 +4879,10 @@ function teamBrainModel(conn) {
       : { state: 'ready', rows: TM.peopleRows(p.members, p.self), asOf: 'As of ' + (fmtAge(p.at) || 'just now') };
 
   // ── This connection: one row (Pro: its facts) → the drawer ─────────
-  const facts = TM.connectionFacts(conn);
-  const tokenState = card.tokenChecking ? TP.stateMark('working', 'Checking…')
-    : verdict && verdict.kind === 'ok' ? TP.stateMark('ready', 'Token works')
-      : verdict && verdict.kind === 'rejected' ? TP.stateMark('error', 'Token rejected')
-        : verdict && verdict.kind === 'unknown' ? TP.stateMark('unknown', 'Not conclusive')
-          : '';
+  const facts = TM.connectionFacts(conn, { copyName: mirror ? teamName(mirror) : '' });
+  // V-3 (a): the token is checked when the page opens, in the SAME read as
+  // the people list (GET /:id/members' `token`), kept with it for 10 min.
+  const tokenState = teamTokenState(conn, card);
   // The safety flows, placed under This connection (never in a drawer).
   const panels = [];
   const repl = renderReplaceToken(conn, card, false);
@@ -4859,10 +4910,11 @@ function teamBrainModel(conn) {
     pro, id, name: conn.label || '(unnamed)',
     roleWord: role === 'read-only' ? 'reads only' : role,
     facts: TM.brainFacts({ people: TM.peopleCount(conn, people), pages }) || ' ',
-    needWord: send.kind === 'needs-you' ? 'Pages wait to send' : '',
-    flow: TM.flowModel(conn, { nameOf: teamName, otherNames: others, pages }),
+    // "N to send" is said in the header and on the Send row, and nowhere
+    // else on the page (gate-3 #6): the flow's edge says "to send".
+    needWord: send.kind === 'needs-you' ? send.text : '',
+    flow: TM.flowModel(conn, { nameOf: teamName, otherNames: others, pages, empty: got.empty }),
     sendRow: sendRow && sendRow.need ? sendRow : null,
-    steps: !readOnly ? TM.firstSteps(conn) : null,
     rows,
     people: peopleM,
     revokeHtml,
@@ -4874,6 +4926,40 @@ function teamBrainModel(conn) {
     canInvite: isAdmin && !readOnly && inviteAffordance(conn, card).show,
     repoLine: (repo.url ? repo.url.replace(/^https:\/\//, '') : repo.label) + ' · plain markdown in a repository the group owns',
   };
+}
+
+/** The token's mark on This connection (V-3 a): "✓ Token works · checked
+ *  ‹age›", "○ Can't check now", "✕ Token rejected", "○ Can't tell yet", or
+ *  "Checking…" while the read runs. '' for a brain with no GitHub token. */
+function teamTokenState(conn, card) {
+  if (!tokenCheckApplies(conn)) return '';
+  const p = tb.people[conn.id];
+  const reading = p === undefined || p === 'loading';
+  const t = p && typeof p === 'object' ? p.token : null;
+  const mk = TM.tokenMark(t, { checking: !!card.tokenChecking, reading });
+  if (!mk) return TP.stateMark('off', 'Can’t check now');
+  return TP.stateMark(mk.kind, mk.text, mk.checkedAt ? { asOfAt: mk.checkedAt, asOf: mk.checked, agePrefix: 'checked' } : undefined);
+}
+
+/** Has the open brain's people reading crossed PEOPLE_FRESH_MS (or back)
+ *  since it was drawn? `tb.drawnStale` is what the last paint said. */
+function teamReadingTurned(now) {
+  if (!tb || !tb.openId || !tb.drawnStale || !Object.prototype.hasOwnProperty.call(tb.drawnStale, tb.openId)) return false;
+  const conn = findConnection(tb.openId);
+  const p = teamPeopleOf(tb.openId);
+  if (!conn || !p) return false;
+  return TM.peopleStale(conn, p.at, now) !== tb.drawnStale[tb.openId];
+}
+/** The clock's pass (shared/age-ticker.js onTick): ONE repaint when the
+ *  reading turns stale — "Nothing new" becomes "None seen · as of ‹age›" and
+ *  Combine keeps its button. Never while a confirm, a token panel or a
+ *  shown-once token is open (it repaints with the next action instead). */
+function teamAgeTick(now) {
+  if (inSection() || !viewMounted || !isCurrentMount(myMountToken) || !teamReadingTurned(now)) return false;
+  const conn = findConnection(tb.openId);
+  if (teamFlowOpen(ensureCard(conn.id), conn)) return false;
+  render(myMountToken);
+  return true;
 }
 
 /** The whole main column in view mode. */
@@ -4893,7 +4979,7 @@ function teamMainHtml() {
 
 function teamDrawerContent(d) {
   const conn = d.connId ? findConnection(d.connId) : null;
-  if (d.kind === 'start-join') return TP.startJoinDrawer({ chosen: d.chosen, errorHtml: '' });
+  if (d.kind === 'start-join') return TP.startJoinDrawer({ chosen: d.chosen, errorHtml: '', invite: d.invite || null });
   if (!conn) return null;
   const card = ensureCard(conn.id);
   if (d.kind === 'invite') {
@@ -4915,12 +5001,12 @@ function teamDrawerContent(d) {
       name: conn.label || 'this Shared Brain', github, checking: !!card.tokenChecking,
       tokenLine: TOKEN_EXPIRY_NOTE + (verdict && verdict.message ? ' ' + groupWords(verdict.message) : ''),
       tokenKind: card.tokenChecking ? 'working' : verdict ? (verdict.kind === 'ok' ? 'ready' : verdict.kind === 'rejected' ? 'error' : 'unknown') : undefined,
-      tokenStateHtml: card.tokenChecking ? TP.stateMark('working', 'Checking…') : verdict && verdict.kind === 'ok' ? TP.stateMark('ready', 'Token works')
-        : verdict && verdict.kind === 'rejected' ? TP.stateMark('error', 'Token rejected') : '',
+      // The same mark the page draws (one reading, V-3 a).
+      tokenStateHtml: teamTokenState(conn, card),
       tokenNoticeHtml: verdict && verdict.kind === 'rejected' ? renderErrorDetail(verdict.detail, verdict.code) : '',
       leavesLine: SBM.whatLeaves(conn, teamName).line,
       admin: role === 'admin' && adminAffordances(conn, card).showRotate,
-      facts: TM.connectionFacts(conn),
+      facts: TM.connectionFacts(conn, { copyName: mirrorDomainFor(conn) ? teamName(mirrorDomainFor(conn)) : '' }),
       skipsHtml: sk ? '<p class="tb-quiet">' + escapeHtml(sk.meta) + '</p>' : '',
       leaveAsk: !!d.leaveAsk, leaving: card.acting === 'leave',
       leaveWords: SBM.leaveConfirmWords(mirrorDomainFor(conn)),
@@ -4986,6 +5072,27 @@ function bindTeamDrawer(token) {
       teamDrawerAct(token, el.getAttribute('data-tb-act'), el);
     });
   });
+  // Join, step 1 (V-2 a): the invite code is read ON PASTE (and on every
+  // edit), in the page, with no request — the field is never repainted, so
+  // the caret stays where it is; only the status line and Continue change.
+  const field = root.querySelector('#tb-invite-code');
+  if (field) field.addEventListener('input', () => teamInviteInput(field.value, root));
+}
+
+/** The invite code was pasted or edited: read it (TM.decodeInvite, no
+ *  network) and say so under the field; Continue lights up once it reads. */
+function teamInviteInput(text, root) {
+  const d = tb && tb.drawer;
+  if (!d || d.kind !== 'start-join') return null;
+  const r = TM.decodeInvite(text);
+  d.invite = { text: String(text || ''), ok: !!r.ok, metadata: r.ok ? r.metadata : null, error: r.ok ? '' : r.error };
+  if (root && typeof root.querySelector === 'function') {
+    const status = root.querySelector('#tb-invite-status');
+    if (status) status.innerHTML = TP.inviteStatusHtml(d.invite);
+    const go = root.querySelector('#tb-continue');
+    if (go) { if (d.invite.ok) go.removeAttribute('aria-disabled'); else go.setAttribute('aria-disabled', 'true'); }
+  }
+  return d.invite;
 }
 
 function focusSoon(id) {
@@ -5005,8 +5112,13 @@ function teamDrawerAct(token, act, el) {
     case 'continue': {
       const kind = el.getAttribute('data-door') === 'start' ? 'create' : 'join';
       const fromDomain = d && d.domain ? d.domain : null;
+      // Join: the invite read in the drawer goes WITH the press, so the page's
+      // wizard opens at the token step with it (V-2 a). Without a read invite
+      // Continue is aria-disabled and nothing happens.
+      const invite = kind === 'join' && d && d.invite && d.invite.ok ? { token: d.invite.text.trim(), metadata: d.invite.metadata } : null;
+      if (kind === 'join' && !invite) return;
       closeReader(); tb.drawer = null;
-      teamFlow(token, kind, fromDomain);
+      teamFlow(token, kind, fromDomain, invite);
       return;
     }
     case 'invite-copy': {
@@ -5064,9 +5176,10 @@ function teamDrawerAct(token, act, el) {
 /** Join or Start from Team's brain: with Shared Brain off, the same press
  *  turns it on first (the press that asks to join is the consent), then
  *  opens the wizard; a refusal is said on the page. */
-function teamFlow(token, kind, domain) {
+function teamFlow(token, kind, domain, invite) {
   const mode = kind === 'create' ? 'create' : 'join';
-  const open = () => openSharedBrainWizard(mode, { ...(domain ? { domain } : {}), onSaved: () => { if (isCurrentMount(token)) refreshConnections(token).catch(reportAsyncActionFailure); } });
+  const open = () => openSharedBrainWizard(mode, { ...(domain ? { domain } : {}), ...(mode === 'join' && invite ? { invite } : {}),
+    onSaved: () => { if (isCurrentMount(token)) refreshConnections(token).catch(reportAsyncActionFailure); } });
   state.leftOutcome = null;
   if (state.enabled && !state.flagError) { open(); return; }
   if (tb.flowBusy) return;

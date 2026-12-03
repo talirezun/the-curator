@@ -729,6 +729,14 @@ function qsa(sel) { return root ? Array.from(root.querySelectorAll(sel)) : []; }
 // opts.onSaved(): called once, after a real successful save (i.e. never on
 // Cancel/Escape/close-without-saving). Callers pass their own refresh —
 // see views/shared.js.
+//
+// opts.invite (v4.11.1, V-2 a): { token, metadata } — an invite code already
+// READ in Team's brain's Start or join drawer (step 1 there: the code is not
+// a password, so it may sit in a drawer; the GitHub token never does). The
+// wizard then opens AT the token step ("Your token", the drawer's step 2)
+// with the code in step 1's field and its preview filled, focus in the token
+// field. The server reads the code again (parse-invite, then the clash check,
+// both on this computer); a refusal goes back to step 1 and says why.
 export function openSharedBrainWizard(mode, opts) {
   if (root) return; // one instance at a time — defensive, the CTA buttons that call this are never both visible+enabled at once anyway
   wizardGen += 1;
@@ -765,7 +773,52 @@ export function openSharedBrainWizard(mode, opts) {
   bindStep4();
   bindStep5();
 
-  goToStep(1, myGen);
+  const invite = opts && opts.invite;
+  if (wizardStartStep(state.mode, invite) === 3) startFromReadInvite(invite, myGen);
+  else goToStep(1, myGen);
+}
+
+/** Where the wizard opens: the token step (3) for a join that brings an
+ *  invite already read in the drawer, else step 1. Pure (pinned offline). */
+function wizardStartStep(mode, invite) {
+  return mode === 'join' && invite && typeof invite.token === 'string' && invite.token.startsWith('sbi_') &&
+    invite.metadata && typeof invite.metadata === 'object' && typeof invite.metadata.repo === 'string' && typeof invite.metadata.name === 'string'
+    ? 3 : 1;
+}
+
+/** Fill step 1 from the drawer's read invite and open at the token step;
+ *  then let the server confirm it (the same two local checks step 1 runs). */
+function startFromReadInvite(invite, myGen) {
+  const input = byId('sbw-invite-token');
+  if (input) input.value = invite.token;
+  setInviteMetadata(invite.metadata);
+  fillInvitePreview(invite.metadata);
+  const next = byId('sbw-step1-next');
+  if (next) next.disabled = false;
+  goToStep(3, myGen);
+  const pat = byId('sbw-pat-input');
+  if (pat && typeof pat.focus === 'function') { try { pat.focus({ preventScroll: false }); } catch { /* not focusable */ } }
+  const back = (message) => {
+    if (!isFresh(myGen)) return;
+    setInviteMetadata(null);
+    if (next) next.disabled = true;
+    goToStep(1, myGen);
+    const status = byId('sbw-step1-status');
+    if (status && message) { status.textContent = message; status.className = 'sbw-status sbw-status-error'; }
+  };
+  (async () => {
+    try {
+      const r = await fetch('/api/sharedbrain/parse-invite', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: invite.token }),
+      });
+      const j = await r.json();
+      if (!isFresh(myGen)) return;
+      if (!j || !j.valid) { back(plainInviteError(j && j.error)); return; }
+      const refusal = await checkClash(j.metadata);
+      if (!isFresh(myGen)) return;
+      if (refusal) back(refusal);
+    } catch { /* a check that could not RUN does not block: /save still refuses, as step 1 does */ }
+  })();
 }
 
 // Safe to call whether or not the wizard is open — used by views/shared.js
@@ -1640,13 +1693,7 @@ function bindStep1() {
           return;
         }
         setInviteMetadata(j.metadata); // H1 fix — see setInviteMetadata's comment
-        preview.querySelector('[data-field="name"]').textContent = j.metadata.name;
-        preview.querySelector('[data-field="repo"]').textContent = j.metadata.repo;
-        preview.querySelector('[data-field="branch"]').textContent = j.metadata.branch || 'main';
-        preview.querySelector('[data-field="shared_domain"]').textContent = j.metadata.shared_domain;
-        const mirrorDd = preview.querySelector('[data-field="mirror"]');
-        if (mirrorDd) mirrorDd.textContent = 'shared-' + mirrorSlugForName(j.metadata.name);
-        preview.classList.remove('sbw-hidden');
+        fillInvitePreview(j.metadata);
 
         // ── REFUSED HERE, NOT ON STEP 5 (v3.65.3, D2/D3) ─────────────────
         // The first moment the wizard knows which brain this is, it asks
@@ -1675,6 +1722,19 @@ function bindStep1() {
   });
 
   nextBtn.addEventListener('click', () => goToStep(2, wizardGen));
+}
+
+/** Step 1's preview of a read invite (also filled when the drawer brings one). */
+function fillInvitePreview(meta) {
+  const preview = byId('sbw-invite-preview');
+  if (!preview || !meta) return;
+  const set = (f, v) => { const el = preview.querySelector('[data-field="' + f + '"]'); if (el) el.textContent = v; };
+  set('name', meta.name);
+  set('repo', meta.repo);
+  set('branch', meta.branch || 'main');
+  set('shared_domain', meta.shared_domain);
+  set('mirror', 'shared-' + mirrorSlugForName(meta.name));
+  preview.classList.remove('sbw-hidden');
 }
 
 /** Is there a checked token, or a token in the field, that a change of
