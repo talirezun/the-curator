@@ -176,7 +176,13 @@ router.get('/:domain', async (req, res) => {
     // serves it, so a restart does not turn every unopened domain back into
     // "Health not checked yet". Awaited (one small file write) so a stats read
     // that follows this response already sees it; never throws.
-    await recordHealthSummary(domain, report);
+    // REAUDIT minor 4 (v4.11.1): the remembered OPEN duplicate pairs (read-only,
+    // no provider call) count in the kept `choices`, as the open page counts them.
+    let remembered = [];
+    try { remembered = (await semanticRememberedPairs(domain)).pairs || []; } catch { remembered = []; }
+    let readonly = false;
+    try { readonly = await isDomainReadonly(domain); } catch { readonly = false; }
+    await recordHealthSummary(domain, report, { remembered, readonly });
     // v3.72.1, additive: how many dismissal RECORDS are on disk — what the
     // Dismissed list shows. `counts.dismissed` is a different figure (current
     // scan issues a dismissal hid; semantic Skips and records whose issue is

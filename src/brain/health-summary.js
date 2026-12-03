@@ -22,8 +22,9 @@
  *                   choices" this report alone gives (the view's own
  *                   choiceRows, health-model.js — ONE source): the figure
  *                   every ◆ for a domain counts (Home, the rail, the sidebar,
- *                   the domain header). A pair the AI found is added by the
- *                   open domain's page, which holds the comparison.
+ *                   the domain header). Since v4.11.1 (REAUDIT minor 4) it
+ *                   includes the remembered OPEN duplicate pairs (the AI's
+ *                   and the spelling variants), as the open page counts them.
  *   · `free`      — the rows of Health's "Free repairs" (freeRows): never a
  *                   need; said in neutral words.
  *   An entry kept before `choices` was recorded is served without it, and
@@ -52,10 +53,21 @@ import { wikiPath } from './files.js';
 // health-model.js); setup-check.js reads shared/ the same way.
 import { choiceRows, freeRows } from '../public/next/views/domain/health-model.js';
 
-/** The report's own choices and free repairs, by the Health page's rules. */
-export function countChoicesAndFree(report) {
+/**
+ * The choices and free repairs, by the Health page's rules. REAUDIT minor 4
+ * (v4.11.1): `remembered` — the domain's remembered OPEN duplicate pairs
+ * (health-ai.js semanticRememberedPairs over duplicate-checks.js: answers that
+ * still apply, pages still there, not dismissed) — enter `choices` exactly as
+ * the open domain's page adds them (domains.js healthChoiceInputs): every pair
+ * to "Two pages may be the same", and a high-confidence spelling variant also
+ * to "Spelling variants" (never on a read-only mirror). So Home, the rail, the
+ * sidebar and the domain header give ONE number.
+ */
+export function countChoicesAndFree(report, o = {}) {
   try {
-    return { choices: choiceRows(report || {}, {}).length, free: freeRows(report || {}).length };
+    const pairs = Array.isArray(o.remembered) ? o.remembered.filter((p) => p && typeof p === 'object') : [];
+    const batch = o.readonly ? [] : pairs.filter((p) => p.confidence === 'high' && p.spellingVariant === true);
+    return { choices: choiceRows(report || {}, { pairs, batch }).length, free: freeRows(report || {}).length };
   } catch {
     return { choices: null, free: null };
   }
@@ -113,8 +125,11 @@ function mutate(fn) {
 
 const SAFE_SLUG = /^[a-z0-9][a-z0-9._-]{0,127}$/i;
 
-/** Record a finished scan. Never throws — a cache must not fail a scan. */
-export async function recordHealthSummary(domain, report) {
+/**
+ * Record a finished scan. Never throws — a cache must not fail a scan.
+ * `o.remembered` / `o.readonly`: see countChoicesAndFree (REAUDIT minor 4).
+ */
+export async function recordHealthSummary(domain, report, o = {}) {
   if (typeof domain !== 'string' || !SAFE_SLUG.test(domain) || !report) return;
   const scannedAt = typeof report.scannedAt === 'string' && Number.isFinite(Date.parse(report.scannedAt))
     ? report.scannedAt : new Date().toISOString();
@@ -125,7 +140,7 @@ export async function recordHealthSummary(domain, report) {
       // An older report (a scan cache hit carries its original scannedAt) never
       // overwrites a newer one.
       if (prev && Date.parse(prev.scannedAt) > Date.parse(scannedAt)) return false;
-      const { choices, free } = countChoicesAndFree(report);
+      const { choices, free } = countChoicesAndFree(report, o);
       all[domain] = { count: countOpenIssues(report), choices, free, scannedAt, logMark };
       return true;
     });
