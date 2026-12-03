@@ -116,8 +116,8 @@
   .kit-ho-down { display: block; font-size: var(--text-xl); line-height: 1; color: var(--brain, var(--accent)); }
   .kit-ho-foot { padding: var(--space-6) var(--space-7); }
 }
-/* A phone: the state word goes UNDER the name, so a long one ("Saves to the
-   wrong place") is never cut at the card's edge (merge leftover a, 2026-12-03:
+/* A phone: the state word goes UNDER the name, so a long one ("Saves under
+   another name") is never cut at the card's edge (merge leftover a, 2026-12-03:
    at 375 px "Resumes" read "Res"). Every child is placed by its position, so
    the empty placeholder spans (no sub, no chevron) never take a cell. */
 @media (max-width: 480px) {

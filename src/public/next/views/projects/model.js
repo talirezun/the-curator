@@ -1082,6 +1082,16 @@ export function gitPhrase(g) {
   return g.pushed === false ? 'committed, not pushed yet' : g.pushed === true ? 'committed and pushed' : 'committed';
 }
 
+/** The same facts in the instructions drawer's words (gate #15): "saved in
+ *  the project", never git's "committed". */
+export function savedPhrase(g) {
+  if (!g || typeof g !== 'object') return '';
+  if (g.repo === false || g.gitRepo === false) return 'not in a git repository';
+  if (g.committed === false) return 'not saved in the project yet';
+  if (g.committed !== true) return '';
+  return g.pushed === false ? 'saved in the project, not sent to GitHub yet' : 'saved in the project';
+}
+
 /** THE ROW'S REASON (one function for the card, the row and Pro's table). */
 export function agentReason(t, data, o = {}) {
   const word = o.machineWord || 'computer';
@@ -1874,8 +1884,8 @@ export function noteSections(markdown) {
 
 /**
  * P7-4 — THE REASON WORD of a to-fix item, by its kind (the server's closed
- * set, src/brain/setup-check.js). The EFFECT, never the cause ("Saves to the
- * wrong place"; "under “main”" is the detail line). Every HARNESS-level kind
+ * set, src/brain/setup-check.js). The EFFECT, never the cause ("Saves under
+ * another name"; "under “main”" is the detail line). Every HARNESS-level kind
  * has a word from shared/status.js NEEDS_REASONS. The PROJECT-level kinds
  * that name no harness (the project line's git state, a newer note waiting
  * in Sync) draw no marker on a pick or a cell: their row in "Before your next
@@ -1889,7 +1899,7 @@ export const REASON_OF_KIND = Object.freeze({
   'block-wrong': 'Wrong project',
   'block-cap': 'Instructions cut off',
   'block-outdated': 'Instructions old',
-  'wrong-scope': 'Saves to the wrong place',
+  'wrong-scope': 'Saves under another name',
   'repo-missing': 'Folder not set',
   'marker-missing': 'No instructions',
   'marker-wrong': 'No instructions',
@@ -1982,7 +1992,7 @@ export function fileWord(rec) {
  * the guide's own step (setup-step.js toolGuideSteps — the steps the drawer
  * and the checklist read), the outcome from harnessState.
  *   cell { kind, text?, line?, unseen? } — a needs-you cell says the reason
- *   in a word ("old", "wrong place"); a check that can't be read here is the
+ *   in a word ("old", "another name"); a check that can't be read here is the
  *   static can't-be-seen glyph, never the loading arc.
  */
 export function stepsRow(t, data, o = {}) {
@@ -2011,7 +2021,7 @@ export function stepsRow(t, data, o = {}) {
       ? { kind: 'needs-you', text: fw.kind === 'needs-you' ? fw.word : 'needs a fix', line: file }
       : cellOf(by.block, itemOf('block'), { line: file + (fw.kind === 'ready' ? ' · ' + fw.word : '') }, { line: file }),
     saved: by.save && by.save.state === 'fix' && sf
-      ? { kind: 'needs-you', text: 'wrong place', line: [isStr(sf.at) ? shortAge(sf.at) + ' ago' : '', isStr(sf.scope) ? 'under “' + sf.scope + '”' : ''].filter(Boolean).join(', ') }
+      ? { kind: 'needs-you', text: 'another name', line: [isStr(sf.at) ? shortAge(sf.at) + ' ago' : '', isStr(sf.scope) ? 'under “' + sf.scope + '”' : ''].filter(Boolean).join(', ') }
       : by.save && by.save.state === 'done' && hereAt ? { kind: 'ready', text: shortAge(hereAt) }
         : cellOf(by.save, sf, {}),
   };
@@ -2103,7 +2113,7 @@ export function instructionFiles(data) {
   return [...files.values()].map((f) => {
     const w = repo ? fileWord(f.rec) : { kind: 'off', word: 'folder not set' };
     return { name: f.name, kind: w.kind, word: w.word, readers: f.readers, diff: f.rec && f.rec.diff ? f.rec.diff : null,
-      edited: !!(f.rec && f.rec.edited === true), present: !!(f.rec && f.rec.present), git: f.rec ? gitPhrase(f.rec.git) : '' };
+      edited: !!(f.rec && f.rec.edited === true), present: !!(f.rec && f.rec.present), git: f.rec ? savedPhrase(f.rec.git) : '' };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -2177,7 +2187,7 @@ export function harnessDrawerModel(t, data, o = {}) {
       by.instructions.state === 'done' && rec && rec.edited ? 'The Curator’s part is current; your edits are kept' : by.instructions.reason,
       rec && rec.diff ? { diff: rec.current ? { ...rec.diff, missing: [] } : rec.diff, diffLabel: rec.current ? 'Your edits' : 'What changed', diffKey: 'prj-diff-' + t.id, diffOld: !rec.current } : {})] },
     { label: 'The proof', route: 'this computer', rows: [lineFor(by.save,
-      by.save.state === 'done' ? by.save.reason.replace(/\.$/, '') : by.save.state === 'fix' ? 'Saved to the wrong place' : 'No save from this ' + word + ' yet',
+      by.save.state === 'done' ? by.save.reason.replace(/\.$/, '') : by.save.state === 'fix' ? 'Saved under another name' : 'No save from this ' + word + ' yet',
       by.save.state === 'done' ? 'under its own name, “' + t.id + '”' : by.save.reason)] },
   ];
   const checks = [
@@ -2186,7 +2196,10 @@ export function harnessDrawerModel(t, data, o = {}) {
     { kind: sr.cells.project.kind, label: 'Knows this project', unseen: sr.cells.project.unseen },
     { kind: sr.cells.saved.kind, label: 'Saved from here', unseen: sr.cells.saved.unseen },
   ];
-  const rail = card.items.map((it) => ({ label: it.title, state: it.state === 'done' ? 'done' : (it.state === 'fix' || it.next) ? 'needs-you' : 'todo' }));
+  // V-1 (a): the step you are on is `now` (a ring), never ◆; ONE at most —
+  // the first step to fix, else the next one.
+  const nowIx = (() => { const f = card.items.findIndex((it) => it.state === 'fix'); return f !== -1 ? f : card.items.findIndex((it) => it.next); })();
+  const rail = card.items.map((it, i) => ({ label: it.title, state: it.state === 'done' ? 'done' : i === nowIx ? 'now' : 'todo' }));
   const others = otherComputersOf(t, data).map((c) => ({ name: c.name,
     line: (c.own ? 'saved ' : 'its last save went under “' + c.scope + '”, ') + fmtAge(c.at) + (c.own ? ' — that proves it was connected and knew this project there.' : ' — connected there; it does not know this project’s name yet.') }));
   return {
@@ -2299,7 +2312,7 @@ export function needTitle(kind, label, f) {
     case 'block-wrong': return n + ' opens another project';
     case 'block-outdated': return f && f.reason === 'domain-missing' ? n + ' can’t tell which domain this project is in' : n + ' reads old instructions';
     case 'block-cap': return n + ' can’t read its instructions in full';
-    case 'wrong-scope': return n + ' saves to the wrong place, so it starts blank';
+    case 'wrong-scope': return n + ' saves under another name, so it starts blank';
     default: return null;
   }
 }

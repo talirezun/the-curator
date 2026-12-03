@@ -269,7 +269,7 @@ section('§7 D2 — the two doors');
   ok(/name your 3 domains/.test(at) && /What domains are in my Curator\?/.test(at), 'Try it: the question, and what the answer should name');
   const connected = CC.chatDoorModel({ step: 'app', id: 'claude-desktop' }, world(['claude-desktop'], ['claude-desktop']), { ...status, tools: [{ ...status.tools[0], status: 'connected' }] }, { domainCount: 3 });
   ok(connected.connect.kind === 'ready' && connected.connect.action === null && primaryCount(CC.chatDoorHtml(connected)) === 0, 'connected: ✓, no button — and no invented primary');
-  ok(connected.rail[1].state === 'done' && connected.rail[2].state === 'todo' && connected.rail[3].state === 'todo', '…the rail: Connect done; Teach it and Try it never marked done (nothing here can prove them)');
+  ok(connected.rail[1].state === 'done' && connected.rail[2].state === 'now' && connected.rail[3].state === 'todo', '…the rail: Connect done; the step now (a ring, V-1) is the next; Teach it and Try it never marked done (nothing here can prove them)');
   const copyOnly = CC.chatDoorModel({ step: 'app', id: 'claude-desktop' }, appW, { platform: 'linux', tools: [{ ...status.tools[0], status: 'manual' }], manualSnippets: status.manualSnippets }, {});
   ok(copyOnly.connect.action && copyOnly.connect.action.label === 'Copy the entry' && copyOnly.connect.action.kind === 'primary', 'where The Curator cannot write (a copy-only row): Copy the entry, the one thing to do');
   ok(/Agents’ brain › Connect an agent harness/.test(at) && /Connect a chat app/.test(P.CONNECT_LABEL === 'Connect an agent harness' ? HP.CHAT_DOOR : ''), 'each door links to the other in one quiet line');

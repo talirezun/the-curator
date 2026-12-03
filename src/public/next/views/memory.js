@@ -4223,7 +4223,7 @@ function prjFirstRail(data) {
   const word = thisMachine();
   const steps = connectChecklist({ harnessRows: prjHarnessRows(), setup: data }).filter((s) => !s.pre);
   const pending = steps.find((s) => !s.done) || null;
-  const rail = steps.map((s) => ({ label: s.title, state: s.done ? 'done' : s === pending ? 'needs-you' : 'todo', sub: s.line || '' }));
+  const rail = steps.map((s) => ({ label: s.title, state: s.done ? 'done' : s === pending ? 'now' : 'todo', sub: s.line || '' }));
   const tools = (data && data.tools) || [];
   const first = tools[0] || null;
   const repo = data && data.repo && (data.repo.display || data.repo.path) ? (data.repo.display || data.repo.path) : '';
@@ -4978,7 +4978,12 @@ function showPrjDrawer(which, token) {
     else if (act === 'receives-full') openSessionFullReader(token);
     else if (act === 'copy-continue') prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness');
     else if (act === 'history-open') showPrjDrawer({ kind: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
-    else if (act === 'copy-update-message') prjCopy(b, updateInstructionsMessage(b.getAttribute('data-file') || '', composeAgentInstructionsFull({ domain: state.activeDomain, project: state.activeProject, domainNeeded: prjDomainNeeded() })), 'Copied — paste it into your agent harness');
+    else if (act === 'show-edits') {
+      // V-5 (a): the not / never line's one action opens the edits fold below it.
+      const k = b.getAttribute('data-fold') || '';
+      const d = [...root.querySelectorAll('details[data-fold-key]')].find((x) => x.getAttribute('data-fold-key') === k);
+      if (d) { d.open = true; const s = d.querySelector('summary'); if (s) { s.focus(); if (typeof s.scrollIntoView === 'function') s.scrollIntoView({ block: 'nearest' }); } }
+    } else if (act === 'copy-update-message') prjCopy(b, updateInstructionsMessage(b.getAttribute('data-file') || '', composeAgentInstructionsFull({ domain: state.activeDomain, project: state.activeProject, domainNeeded: prjDomainNeeded() })), 'Copied — paste it into your agent harness');
   }));
   // The note's Delete: the confirm card is the page's (under the latest
   // note); the drawer closes and the card opens there, focus on it.

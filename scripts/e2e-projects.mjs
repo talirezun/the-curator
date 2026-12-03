@@ -406,6 +406,17 @@ try {
   await until('the instructions drawer', () => /instructions/i.test((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || ''), null, 8000);
   step('the instructions drawer: one group per file, read by which agent harness, from the project’s git', await page.evaluate(() =>
     /Read by/i.test((document.querySelector('#reader-root .kit-drawer-grp-h') || {}).textContent || '')));
+  // v4.11.1 K (gate #15): a rail, when there is one, sits above the first file card; the footer is
+  // PINNED — scrolled to the top of a long body, its bottom edge is still inside the panel.
+  step('K: the update rail (if any) comes before the per-file cards; the drawer footer is on screen while the body scrolls', await page.evaluate(() => {
+    const body = document.querySelector('#reader-root .reader-body'); const foot = document.querySelector('#reader-root .kit-drawer-foot');
+    const rail = document.querySelector('#reader-root [data-rail-kind]'); const grp = document.querySelector('#reader-root .kit-drawer-grp');
+    if (!body || !foot) return false;
+    body.scrollTop = 0;
+    const pb = body.getBoundingClientRect(); const fb = foot.getBoundingClientRect();
+    const order = !rail || !grp || (rail.compareDocumentPosition(grp) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return !!order && fb.bottom <= pb.bottom + 1 && fb.top >= pb.top && getComputedStyle(foot).position === 'sticky';
+  }));
   await shot('drawer-r3-instructions');
   await esc(); await closedReader();
 

@@ -43,6 +43,7 @@ function states() {
     line(marker('working') + ' ' + marker('working', { word: 'Saving…' }), 'neutral, moving') +
     line(marker('error') + ' ' + marker('error', { word: 'Refused' }), 'red ✕ + the reason') +
     line(marker('off', { word: 'Not set up' }) + ' ' + marker('unknown'), 'grey ring; dashed = unknown') +
+    line(marker('waiting') + ' ' + marker('waiting', { word: 'people sent since', count: 2, countFirst: true }), 'grey ● waiting — work is there, nothing is wrong (never amber)') +
     line('<span class="k2-quiet">' + icon('info') + ' info: no colour</span> <span class="k2-quiet">≈ <code>$0.003</code> cost: no colour</span>', 'never a state'));
 }
 
@@ -134,8 +135,13 @@ function visuals(theme) {
     '</div>' +
     '<div class="k2-vizgrid k2-vizgrid-2">' +
       cell('4 · Relay', 'handoffs across harnesses × computers', '<div data-brain="agents">' + relay(RELAY) + '</div>') +
-      cell('5 · Steps rail', 'where am I', stepsRail({ label: 'Shared Brain setup', steps: [{ label: 'Send', state: 'done' }, { label: 'Invite', state: 'needs-you', sub: 'your turn' }, { label: 'Synthesis', state: 'todo' }, { label: 'Pull', state: 'todo' }] }) +
-        '<div class="k2-gap">' + stepsRail({ label: 'Save to wiki', vertical: true, steps: [{ label: 'Read the conversation', state: 'done' }, { label: 'Write pages', state: 'working', sub: '3 of 5' }, { label: 'Link and index', state: 'todo' }] }) + '</div>') +
+      cell('5 · Steps rail', 'one part, three kinds — the step now is a ring; ◆ never on a rail',
+        '<p class="k2-note">To-do — every step at full contrast</p>' +
+        '<div data-brain="team">' + stepsRail({ label: 'Invite someone', steps: [{ label: 'Add them on GitHub', state: 'done' }, { label: 'Send them the code', state: 'now' }, { label: 'They join', state: 'todo' }] }) + '</div>' +
+        '<p class="k2-note k2-gap">Wizard — “Step N of M”, the later steps dimmed</p>' +
+        '<div class="k2-gap" data-brain="team">' + stepsRail({ label: 'Join a Shared Brain', kind: 'wizard', steps: [{ label: 'The invite', state: 'done' }, { label: 'Your GitHub token', state: 'now' }, { label: 'What you share', state: 'todo' }, { label: 'Join', state: 'todo' }] }) + '</div>' +
+        '<p class="k2-note k2-gap">Preview — before a pick: numbers only, nothing marked</p>' +
+        '<div class="k2-gap">' + stepsRail({ label: 'Connect a chat app', kind: 'preview', steps: [{ label: 'Which app?', state: 'todo' }, { label: 'Connect', state: 'todo' }, { label: 'Add the skill', state: 'todo' }, { label: 'Try it', state: 'todo' }] }) + '</div>') +
     '</div>' +
     cell('6 · Readiness grid', 'harness × computer — another computer shows only what a save proves', readinessGrid(GRID)) +
     '<details class="k2-alt"><summary>The text every visual carries (shown with showText)</summary>' +

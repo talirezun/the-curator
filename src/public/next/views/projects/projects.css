@@ -299,8 +299,8 @@
 .prj-checking-ph::before { content: attr(data-word); }
 .prj-asof { margin-left: var(--space-4); font: var(--weight-regular) var(--text-sm)/1.2 var(--font-sans); color: var(--text-3); }
 /* The first visit's steps rail and its one button. */
-.prj-rail { padding: var(--space-10) var(--space-10) var(--space-8); }
-.prj-rail-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); padding: var(--space-6) var(--space-10); border-top: 1px solid var(--border-subtle); }
+.prj-rail { display: flex; flex-direction: column; gap: var(--space-6); }
+.prj-rail-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
 .prj-card-dashed { border-style: dashed; }
 /* Pro's relay on straight lanes, and its one-line legend. */
 .prj-relay { padding: var(--space-8) var(--space-10); overflow-x: auto; }

@@ -58,13 +58,13 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from './test-helpers/kit-dom.js';
-import { marker, markerShape, MARKER_WORDS, MARKER_SHAPES, STATUS_KINDS } from '../src/public/next/shared/status.js';
+import { marker, markerShape, MARKER_WORDS, MARKER_SHAPES, STATUS_KINDS, MARKER_KINDS } from '../src/public/next/shared/status.js';
 import { tag, count, filterChip, TAG_TYPES } from '../src/public/next/shared/labels.js';
 import { button, iconButton, linkButton, infoTip, costText, tipText, BUTTON_KINDS } from '../src/public/next/shared/button.js';
 import { EXPLAINERS } from '../src/public/next/shared/explainers.js';
 import { icon, iconBody, ICON_NAMES, ICON_MEANS, isIcon } from '../src/public/next/shared/icons.js';
 import { BRAINS, BRAIN_IDS, brainTile, brainKicker, brainRail } from '../src/public/next/shared/brains.js';
-import { healthRing, activityBars, stackBar, relay, stepsRail, readinessGrid, flowDiagram, cellState, singular, VIZ_KINDS, STACK_TONES, STEPS_MAX } from '../src/public/next/shared/viz.js';
+import { healthRing, activityBars, stackBar, relay, stepsRail, readinessGrid, flowDiagram, cellState, singular, VIZ_KINDS, STACK_TONES, STEPS_MAX, STEP_STATES, RAIL_KINDS } from '../src/public/next/shared/viz.js';
 import { pageBands, glanceBand, needsBand, recordBand, quietLine, primaryCount, GLANCE_MAX_FIGURES } from '../src/public/next/shared/bands.js';
 import { row } from '../src/public/next/shared/row.js';
 import { placeKitTip, KIT_TIP_MARGIN } from '../src/public/next/shared/text.js';
@@ -115,7 +115,7 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) +
 {
   ok(Math.abs(ratio([0, 0, 0], [255, 255, 255]) - 21) < 0.01, 'control: black on white is 21:1');
   const BRAIN_TOKENS = BRAIN_IDS.flatMap((b) => ['--brain-' + b, '--brain-' + b + '-tint', '--brain-' + b + '-line']);
-  const STATE_TOKENS = ['--st-done', '--st-need', '--st-work', '--st-fail', '--st-off'];
+  const STATE_TOKENS = ['--st-done', '--st-need', '--st-work', '--st-fail', '--st-off', '--st-wait'];
   for (const name of [...BRAIN_TOKENS, ...STATE_TOKENS]) {
     ok(darkOwn[name] !== undefined && lightOwn[name] !== undefined, name + ' is defined in BOTH theme blocks');
   }
@@ -134,6 +134,12 @@ const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) +
     ok(resolve(t, '--st-done') === resolve(t, '--status-ok') && resolve(t, '--st-fail') === resolve(t, '--status-err'), theme + ': done is teal, failed is red (the measured status inks)');
   }
   ok(resolve(light, '--brain-you') !== resolve(dark, '--brain-you'), 'control: the light theme really has its own brain inks');
+  // V-1 (a): the WAITING mark is a neutral grey shape at ≥ 3:1 on --surface in BOTH themes (a non-text graphic).
+  for (const [theme, t] of [['dark', dark], ['light', light]]) {
+    const r = ratio(rgb(resolve(t, '--st-wait')), rgb(resolve(t, '--surface')));
+    ok(r >= 3, theme + ': --st-wait (the waiting dot) measures ' + r.toFixed(2) + ':1 on --surface (≥ 3:1 for a shape)');
+    ok(resolve(t, '--st-wait') !== resolve(t, '--st-need') && resolve(t, '--st-wait') !== resolve(t, '--st-done'), theme + ': waiting is neither amber nor teal (neutral)');
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -167,8 +173,10 @@ function amberLeaks(css) {
   const NOW = Date.parse('2026-12-01T12:00:00Z');
   const rl = (outside) => relay({ now: NOW, lanes: [{ id: 'm', name: 'Mac' }], saves: [{ lane: 'm', at: NOW - 3600e3, harness: 'CC', harnessName: 'Claude Code' }, { lane: 'm', at: NOW - 60e3, harness: 'AG', harnessName: 'Antigravity', outside }] });
   ok(!NEED_RE.test(rl(false)) && NEED_RE.test(rl(true)), 'relay: amber only for a save outside the chain');
-  ok(!NEED_RE.test(stepsRail({ steps: [{ label: 'a', state: 'done' }, { label: 'b', state: 'todo' }] })) && NEED_RE.test(stepsRail({ steps: [{ label: 'a', state: 'needs-you' }] })), 'steps rail: amber only for a step that needs you');
-  for (const k of STATUS_KINDS) ok(NEED_RE.test(marker(k)) === (k === 'needs-you'), 'marker "' + k + '": ' + (k === 'needs-you' ? 'amber' : 'not amber'));
+  // V-1 (a): ◆ means needs you and nothing else — it is NEVER on a rail, in any kind, in any state.
+  for (const st of STEP_STATES) ok(!NEED_RE.test(stepsRail({ kind: st === 'todo' ? 'preview' : 'todo', steps: [{ label: 'a', state: st }] })), 'steps rail: a "' + st + '" step is never amber');
+  ok(!NEED_RE.test(stepsRail({ kind: 'wizard', steps: [{ label: 'a', state: 'done' }, { label: 'b', state: 'now' }, { label: 'c', state: 'todo' }] })), 'steps rail: a wizard is never amber');
+  for (const k of MARKER_KINDS) ok(NEED_RE.test(marker(k)) === (k === 'needs-you'), 'marker "' + k + '": ' + (k === 'needs-you' ? 'amber' : 'not amber'));
 }
 
 // ── The state ↔ colour binding, read through the cascade, BOTH WAYS ────────
@@ -233,8 +241,8 @@ const tokenOf = (v) => { const m = /^var\((--[a-z0-9-]+)/.exec(String(v || ''));
   const plainPill = cascade(['shared/viz.css'], [{ tag: 'g', cls: ['kit-flow-pill'] }, { tag: 'rect', cls: [] }], 'fill');
   ok(plainPill && tokenOf(plainPill.value) !== '--st-need', 'flow: a plain pill is not amber');
   // m1, state → colour: each marker kind wears ITS state token.
-  const WANT = { ready: '--st-done', 'needs-you': '--st-need', working: '--st-work', off: '--st-off', unknown: '--st-off', error: '--st-fail' };
-  for (const k of STATUS_KINDS) {
+  const WANT = { ready: '--st-done', 'needs-you': '--st-need', working: '--st-work', off: '--st-off', unknown: '--st-off', error: '--st-fail', waiting: '--st-wait' };
+  for (const k of MARKER_KINDS) {
     const c = cascade(['shared/marker.css'], [{ tag: 'span', cls: ['kit-mk', 'kit-mk-' + k] }], 'color');
     ok(c && tokenOf(c.value) === WANT[k], 'marker "' + k + '" is painted ' + WANT[k], c ? c.sel + ' → ' + c.value : 'no rule');
   }
@@ -247,7 +255,7 @@ const tokenOf = (v) => { const m = /^var\((--[a-z0-9-]+)/.exec(String(v || ''));
   ok(amberTokens.includes('--st-need') && amberTokens.includes('--status-attn'), 'control: the amber tokens are found by VALUE (' + amberTokens.join(', ') + ')');
   const amberByValue = (css) => rules(stripCss(css)).filter((r) => [...r.body.matchAll(/var\((--[a-z0-9-]+)/g)].some((m) => amberTokens.includes(m[1])) && !/need/i.test(r.sel)).map((r) => r.sel);
   for (const f of V2_CSS) ok(amberByValue(read(f)).length === 0, f + ': no rule outside a need selector paints with a token that IS amber', amberByValue(read(f)).join(' | '));
-  for (const k of STATUS_KINDS.filter((x) => x !== 'needs-you')) {
+  for (const k of MARKER_KINDS.filter((x) => x !== 'needs-you')) {
     const c = cascade(['shared/marker.css'], [{ tag: 'span', cls: ['kit-mk', 'kit-mk-' + k] }], 'color');
     const tok = c && tokenOf(c.value);
     ok(tok && !amberHex.has(String(resolve(dark, tok)).toLowerCase()) && !amberHex.has(String(resolve(light, tok)).toLowerCase()), 'marker "' + k + '" is never amber in either theme');
@@ -296,10 +304,22 @@ const tokenOf = (v) => { const m = /^var\((--[a-z0-9-]+)/.exec(String(v || ''));
 // ═══════════════════════════════════════════════════════════════════════════
 section('§3  THE STATE MARKER — shape + colour + word, closed');
 {
-  ok(JSON.stringify(Object.keys(MARKER_WORDS)) === JSON.stringify(STATUS_KINDS), 'the marker kinds are the status kinds (one list of kinds app-wide)');
-  ok(Object.isFrozen(MARKER_WORDS) && STATUS_KINDS.every((k) => Object.isFrozen(MARKER_WORDS[k])), 'the words are frozen');
-  ok(new Set(STATUS_KINDS.map((k) => MARKER_SHAPES[k])).size === STATUS_KINDS.length, 'every state has its own SHAPE (never colour alone)');
-  for (const k of STATUS_KINDS) {
+  // v4.11.1 (V-1 a): the marker kinds are the chip's six PLUS the marker-only `waiting` (the v1 chip is not widened).
+  ok(JSON.stringify(MARKER_KINDS) === JSON.stringify(STATUS_KINDS.concat(['waiting'])) && JSON.stringify(Object.keys(MARKER_WORDS)) === JSON.stringify(MARKER_KINDS),
+    'the marker kinds are the status kinds plus the marker-only "waiting"', MARKER_KINDS.join());
+  ok(Object.isFrozen(MARKER_WORDS) && MARKER_KINDS.every((k) => Object.isFrozen(MARKER_WORDS[k])), 'the words are frozen');
+  ok(new Set(MARKER_KINDS.map((k) => MARKER_SHAPES[k])).size === MARKER_KINDS.length, 'every state has its own SHAPE (never colour alone)');
+  {
+    // The waiting mark: a FILLED dot with no tick and no ring — told from ready (✓ cut) and off (hollow ring) by shape.
+    const w = MARKER_SHAPES.waiting;
+    ok(/<circle[^>]*fill="currentColor"/.test(w) && !/kit-mk-cut|stroke=/.test(w) && !/<path/.test(w), 'waiting: a filled dot — no tick cut, no ring stroke', w);
+    ok(/fill="none"/.test(MARKER_SHAPES.off) && /kit-mk-cut/.test(MARKER_SHAPES.ready), 'control: off is a hollow ring and ready carries the tick cut');
+    ok(text(marker('waiting', { word: 'people sent since', count: 2, countFirst: true })) === '2 people sent since' && text(marker('waiting', { word: 'person sent since', count: 1, countFirst: true })) === '1 person sent since', 'waiting: the caller’s count form reads "2 people sent since"');
+    ok(text(marker('needs-you', { count: 3 })) === 'Needs you 3', 'control: a count still follows the word by default');
+    throws(() => marker('waiting', { word: 'Nothing wrong' }), 'waiting: an off-list word THROWS');
+    throws(() => marker('waiting', { word: 'Needs you' }), 'waiting: another kind’s word THROWS');
+  }
+  for (const k of MARKER_KINDS) {
     for (const w of MARKER_WORDS[k]) ok(text(marker(k, { word: w })) === w, k + ' says "' + w + '"');
     const solo = parse(marker(k, { solo: true }));
     ok(solo.querySelector('.visually-hidden') && solo.textContent.trim() === MARKER_WORDS[k][0], k + ': the shape-only form still carries its word for a screen reader');
@@ -481,7 +501,7 @@ const GRID = {
     bars: activityBars({ unit: 'saves', buckets: [{ label: 'Mon', n: 2 }, { label: 'Tue', n: null }, { label: 'today', n: 5 }] }),
     stack: stackBar({ unit: 'pages', parts: [{ label: 'Entities', value: 12, tone: 'entity' }, { label: 'Concepts', value: 7, tone: 'concept' }] }),
     relay: relay({ now: NOW, lanes: [{ id: 'mac', name: 'This Mac' }], saves: [{ lane: 'mac', at: NOW - 8 * 60e3, harness: 'CC', harnessName: 'Claude Code' }] }),
-    steps: stepsRail({ steps: [{ label: 'Send', state: 'done' }, { label: 'Invite', state: 'needs-you' }] }),
+    steps: stepsRail({ steps: [{ label: 'Send', state: 'done' }, { label: 'Invite', state: 'now' }] }),
     grid: readinessGrid(GRID),
     flow: flowDiagram({ nodes: [{ id: 'a', col: 0, row: 0, title: 'Early Computing', brain: 'you' }], edges: [] }),
   };
@@ -680,10 +700,55 @@ const GRID = {
     ok(ticks.some((c) => c.t === 'now') && ticks.every((a, i) => ticks.every((b, j) => i === j || !(a.x0 < b.x1 && b.x0 < a.x1))), 'relay: time marks that would touch are left out, "now" kept', ticks.map((c) => c.t).join());
   }
   // 5 · steps
-  const st = text(stepsRail({ steps: [{ label: 'Send', state: 'done' }, { label: 'Invite', state: 'needs-you' }, { label: 'Synthesis', state: 'todo' }, { label: 'Pull', state: 'working' }] }));
-  ok(/Step 1 of 4, Send: done/.test(st) && /Step 2 of 4, Invite: needs you/.test(st) && /Step 3 of 4, Synthesis: to do/.test(st) && /Pull: working/.test(st), 'steps: each step says its place, label and state in words', st);
+  const st = text(stepsRail({ steps: [{ label: 'Send', state: 'done' }, { label: 'Invite', state: 'now' }, { label: 'Synthesis', state: 'todo' }, { label: 'Pull', state: 'working' }] }));
+  ok(/Step 1 of 4, Send: done/.test(st) && /Step 2 of 4, Invite: you are here/.test(st) && /Step 3 of 4, Synthesis: to do/.test(st) && /Pull: working/.test(st), 'steps: each step says its place, label and state in words', st);
   throws(() => stepsRail({ steps: Array.from({ length: STEPS_MAX + 1 }, (_, i) => ({ label: 's' + i, state: 'todo' })) }), 'steps: more than ' + STEPS_MAX + ' THROWS');
   throws(() => stepsRail({ steps: [{ label: 'a', state: 'green' }] }), 'steps: an unknown state THROWS');
+  // ── V-1 (a), v4.11.1: ONE rail part, three kinds, its own box (picture s1) ──
+  ok(JSON.stringify(RAIL_KINDS) === JSON.stringify(['todo', 'wizard', 'preview']) && JSON.stringify(STEP_STATES) === JSON.stringify(['done', 'now', 'working', 'error', 'todo']), 'steps: the kinds and the step states are the closed lists');
+  const S4 = [{ label: 'The invite', state: 'done' }, { label: 'Your GitHub token', state: 'now' }, { label: 'What you share', state: 'todo' }, { label: 'Join', state: 'todo' }];
+  for (const kind of RAIL_KINDS) {
+    const h = stepsRail({ kind, steps: kind === 'preview' ? S4.map((x) => ({ ...x, state: 'todo' })) : S4 });
+    const d = parse(h);
+    const box = d.querySelector('.kit-steps-box');
+    ok(box && box.getAttribute('data-rail-kind') === kind && box.querySelector('ol[data-viz="steps"]'), kind + ': the rail draws its OWN box around the list');
+  }
+  const boxB = cascade(['shared/viz.css'], [{ tag: 'div', cls: ['kit-steps-box'] }], 'border');
+  const boxR = cascade(['shared/viz.css'], [{ tag: 'div', cls: ['kit-steps-box'] }], 'border-radius');
+  const boxP = cascade(['shared/viz.css'], [{ tag: 'div', cls: ['kit-steps-box'] }], 'padding');
+  ok(boxB && /solid var\(--border/.test(boxB.value) && boxR && /var\(--radius/.test(boxR.value) && boxP, 'steps: the box has a border, a radius and padding (shared/viz.css)', [boxB && boxB.value, boxR && boxR.value, boxP && boxP.value].join(' / '));
+  // RETIRED and refused shapes.
+  throws(() => stepsRail({ vertical: true, steps: [{ label: 'a', state: 'todo' }] }), 'steps: `vertical` THROWS (retired: one shape)');
+  throws(() => stepsRail({ vertical: false, steps: [{ label: 'a', state: 'todo' }] }), 'steps: `vertical` THROWS even when false');
+  throws(() => stepsRail({ steps: [{ label: 'a', state: 'now' }, { label: 'b', state: 'now' }] }), 'steps: two `now` steps THROW');
+  throws(() => stepsRail({ steps: [{ label: 'a', state: 'done' }, { label: 'b', state: 'needs-you' }] }), 'steps: a ◆ (needs-you) step THROWS');
+  throws(() => stepsRail({ steps: [{ label: 'a', state: 'needs-you' }, { label: 'b', state: 'needs-you' }] }), 'steps: two ◆ steps THROW');
+  throws(() => stepsRail({ kind: 'checks', steps: [{ label: 'a', state: 'todo' }] }), 'steps: an unknown kind THROWS');
+  for (const bad of ['done', 'now', 'working', 'error']) throws(() => stepsRail({ kind: 'preview', steps: [{ label: 'a', state: bad }, { label: 'b', state: 'todo' }] }), 'steps: a preview with a "' + bad + '" step THROWS');
+  throws(() => stepsRail({ kind: 'wizard', steps: [{ label: 'a', state: 'done' }, { label: 'b', state: 'todo' }] }), 'steps: a wizard with no `now` THROWS');
+  // The step now: a RING in the brain colour, never ◆.
+  const todoH = stepsRail({ steps: S4 });
+  const nowLi = parse(todoH).querySelector('li[data-step-state="now"]');
+  ok(nowLi && nowLi.querySelector('svg.kit-steps-now') && nowLi.getAttribute('aria-current') === 'step' && !/kit-mk-needs-you|kit-viz-need/.test(todoH), 'todo: the step now is a ring (aria-current="step"), never ◆');
+  const ringC = cascade(['shared/viz.css'], [{ tag: 'svg', cls: ['kit-steps-now'] }], 'color');
+  ok(ringC && /^var\(--brain, var\(--accent\)\)$/.test(ringC.value), 'the ring wears the brain colour', ringC && ringC.value);
+  ok(/stroke="currentColor"/.test(todoH) && /r="3.2" fill="currentColor"/.test(todoH), 'the ring has a filled centre (picture s1)');
+  ok(!/is-later/.test(todoH) && !/kit-steps-count/.test(todoH) && !/Step \d of \d/.test(text(todoH).replace(/Step \d of \d, /g, '')), 'todo: every step at full contrast (nothing dimmed) and no visible "Step N of M"');
+  ok(parse(todoH).querySelector('li.is-done svg.kit-mk-ready'), 'todo: a done step is ✓');
+  // Preview: numbers only, nothing marked, no ring.
+  const prevH = stepsRail({ kind: 'preview', steps: S4.map((x) => ({ ...x, state: 'todo' })) });
+  ok(!/kit-steps-now|aria-current|is-later|kit-mk-/.test(prevH) && (prevH.match(/kit-steps-num/g) || []).length === 4, 'preview: four numbers, no ring, nothing marked');
+  // Wizard: "Step N of M" on the rail, and the steps AFTER now dimmed.
+  const wizH = stepsRail({ kind: 'wizard', steps: S4 });
+  const wd = parse(wizH);
+  const cnt = wd.querySelector('.kit-steps-count');
+  ok(cnt && cnt.textContent.trim() === 'Step 2 of 4' && cnt.parent.classList.contains('kit-steps-box'), 'wizard: a visible "Step 2 of 4" on the rail, inside its box');
+  const lis = [...wd.querySelectorAll('li.kit-steps-item')];
+  ok(lis.map((li) => li.classList.contains('is-later')).join() === 'false,false,true,true', 'wizard: only the steps after the step now are dimmed', lis.map((li) => li.className).join(' | '));
+  const dimC = cascade(['shared/viz.css'], [{ tag: 'li', cls: ['kit-steps-item', 'is-later'] }, { tag: 'span', cls: ['kit-steps-label'] }], 'color');
+  const fullC = cascade(['shared/viz.css'], [{ tag: 'li', cls: ['kit-steps-item', 'is-todo'] }, { tag: 'span', cls: ['kit-steps-label'] }], 'color');
+  ok(dimC && fullC && dimC.value !== fullC.value && /--text-3/.test(dimC.value) && /^var\(--text\)$/.test(fullC.value), 'the dimmed label is --text-3; a to-do step stays --text (full contrast)', (dimC && dimC.value) + ' vs ' + (fullC && fullC.value));
+  ok(/Step 3 of 4, What you share: to do/.test(text(wizH)), 'wizard: the screen-reader words stay');
   // 6 · grid
   const g = text(all.grid);
   ok(/Claude Code/.test(g) && /This Mac/.test(g) && /Studio Mini/.test(g), 'grid: every harness and computer named');

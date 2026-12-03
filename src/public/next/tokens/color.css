@@ -301,6 +301,11 @@
   --st-work:  var(--text-2);
   --st-fail:  var(--status-err);
   --st-off:   var(--text-3);
+  /* WAITING (v4.11.1, V-1): a NEUTRAL filled dot — work is there and nothing
+     is wrong (Combine's "N people sent since"). Grey, never amber; its shape
+     (a filled dot) tells it from off's ring. ≥ 3:1 on --surface in BOTH
+     themes (test-page-language §1). */
+  --st-wait:  var(--text-3);
 
   color-scheme: dark;
 }
@@ -413,6 +418,7 @@
   --st-work:  var(--text-2);
   --st-fail:  var(--status-err);
   --st-off:   var(--text-3);
+  --st-wait:  var(--text-3);
 
   color-scheme: light;
 }

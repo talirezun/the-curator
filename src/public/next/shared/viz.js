@@ -520,36 +520,68 @@ export function relay(o) {
 }
 
 // ═══ 5 · STEPS RAIL ════════════════════════════════════════════════════════
-/** A step's states: the marker kinds a step can be in, plus 'todo'. */
-export const STEP_STATES = Object.freeze(['done', 'needs-you', 'working', 'error', 'todo']);
-const STEP_WORD = { done: 'done', 'needs-you': 'needs you', working: 'working', error: 'failed', todo: 'to do' };
-const STEP_KIND = { done: 'ready', 'needs-you': 'needs-you', working: 'working', error: 'error' };
-export const STEPS_MAX = 5;
 /**
- * stepsRail({ label, steps: [{ label, state, sub? }], vertical? })
- *   ≤ 5 steps (more THROWS); a state outside STEP_STATES THROWS. The rail is
- *   an ordered list whose words ARE the text: each step says its number, its
- *   label and its state ("Step 2 of 4, Invite: needs you").
+ * A step's states (v4.11.1, V-1 a). `now` is the step you are on — a RING in
+ * the brain's colour, never ◆: ◆ means "needs you" and nothing else, so a
+ * `needs-you` step THROWS (say what needs you on the row, not on the rail).
+ */
+export const STEP_STATES = Object.freeze(['done', 'now', 'working', 'error', 'todo']);
+/** The three ways a rail is used (one part, one box). */
+export const RAIL_KINDS = Object.freeze(['todo', 'wizard', 'preview']);
+const STEP_WORD = { done: 'done', now: 'you are here', working: 'working', error: 'failed', todo: 'to do' };
+const STEP_KIND = { done: 'ready', working: 'working', error: 'error' };
+export const STEPS_MAX = 5;
+/** The step you are on: a ring with a filled centre, in currentColor (the brain's). */
+const NOW_RING = '<svg class="kit-steps-now" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false">' +
+  '<circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="8" r="3.2" fill="currentColor"/></svg>';
+/**
+ * stepsRail({ label, kind?, steps: [{ label, state, sub? }] })
+ *   ONE rail part, and it draws its OWN box (callers never wrap it in a card).
+ *   kind 'todo' (default) — what you do, often outside the app: every step at
+ *     full contrast, a connecting line, done steps ✓, the step now a ring.
+ *   kind 'wizard' — what you fill in, in order: the same box plus a visible
+ *     "Step N of M" (N = the `now` step; exactly one, else THROWS) and every
+ *     step AFTER it dimmed.
+ *   kind 'preview' — before a pick: numbers only, nothing marked; any state
+ *     but `todo` THROWS.
+ *   THROWS on: no step or more than 5; a state outside STEP_STATES (a
+ *   `needs-you` step included); more than one `now`; `vertical` (retired:
+ *   one shape); an unknown kind. The words ARE the text: each step says its
+ *   number, its label and its state ("Step 2 of 4, Invite: you are here").
  */
 export function stepsRail(o) {
   const opts = o || {};
+  if (opts.vertical !== undefined) throw new Error('stepsRail: `vertical` is retired (v4.11.1, V-1) — one horizontal rail');
+  const kind = opts.kind === undefined ? 'todo' : opts.kind;
+  if (RAIL_KINDS.indexOf(kind) === -1) throw new Error('stepsRail: unknown kind "' + kind + '" (' + RAIL_KINDS.join(', ') + ')');
   const steps = Array.isArray(opts.steps) ? opts.steps : [];
   if (steps.length < 1 || steps.length > STEPS_MAX) throw new Error('stepsRail: 1–' + STEPS_MAX + ' steps (got ' + steps.length + ')');
   const n = steps.length;
-  const items = steps.map((st, i) => {
+  for (const st of steps) {
     if (!st || !str(st.label)) throw new Error('stepsRail: every step needs a label');
+    if (st.state === 'needs-you') throw new Error('stepsRail: ◆ (needs-you) is never drawn on a rail — the step you are on is `now`');
     if (STEP_STATES.indexOf(st.state) === -1) throw new Error('stepsRail: unknown step state "' + (st && st.state) + '" (' + STEP_STATES.join(', ') + ')');
+    if (kind === 'preview' && st.state !== 'todo') throw new Error('stepsRail: a preview marks nothing (every step `todo`, got "' + st.state + '")');
+  }
+  const nowAt = steps.reduce((acc, st, i) => (st.state === 'now' ? acc.concat(i) : acc), []);
+  if (nowAt.length > 1) throw new Error('stepsRail: at most one step is `now` (got ' + nowAt.length + ')');
+  if (kind === 'wizard' && nowAt.length !== 1) throw new Error('stepsRail: a wizard needs exactly one `now` step');
+  const cur = nowAt.length ? nowAt[0] : -1;
+  const items = steps.map((st, i) => {
     const mark = st.state === 'todo'
       ? '<span class="kit-steps-num" aria-hidden="true">' + (i + 1) + '</span>'
-      : markerShape(STEP_KIND[st.state], 16);
-    return '<li class="kit-steps-item is-' + st.state + (st.state === 'needs-you' ? ' kit-viz-need-step' : '') + '" data-step-state="' + st.state + '">' +
+      : st.state === 'now' ? NOW_RING : markerShape(STEP_KIND[st.state], 16);
+    const later = kind === 'wizard' && i > cur;
+    return '<li class="kit-steps-item is-' + st.state + (later ? ' is-later' : '') + '" data-step-state="' + st.state + '"' + (st.state === 'now' ? ' aria-current="step"' : '') + '>' +
       '<span class="kit-steps-mark">' + mark + '</span>' +
       '<span class="kit-steps-label"><span class="visually-hidden">Step ' + (i + 1) + ' of ' + n + ', </span>' + escapeHtml(st.label) +
         '<span class="visually-hidden">: ' + STEP_WORD[st.state] + '</span></span>' +
       (str(st.sub) ? '<span class="kit-steps-sub">' + escapeHtml(st.sub) + '</span>' : '') +
     '</li>';
   }).join('');
-  return '<ol class="kit-viz kit-viz-steps' + (opts.vertical === true ? ' is-vertical' : '') + '" data-viz="steps" aria-label="' + escapeHtml(str(opts.label) || 'Steps') + '">' + items + '</ol>';
+  const count = kind === 'wizard' ? '<p class="kit-steps-count" aria-hidden="true">Step ' + (cur + 1) + ' of ' + n + '</p>' : '';
+  return '<div class="kit-steps-box is-' + kind + '" data-rail-kind="' + kind + '">' + count +
+    '<ol class="kit-viz kit-viz-steps" data-viz="steps" aria-label="' + escapeHtml(str(opts.label) || 'Steps') + '">' + items + '</ol></div>';
 }
 
 // ═══ 6 · READINESS GRID ════════════════════════════════════════════════════

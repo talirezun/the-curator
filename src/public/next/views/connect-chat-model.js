@@ -56,7 +56,9 @@ export function chatDoorModel(s, catalogue, status, o = {}) {
   const row = status && Array.isArray(status.tools) ? status.tools.find((t) => t && t.id === st.id) : null;
   const connected = !!(e && e.connected);
   const platform = status && status.platform;
-  m.rail = steps.map((label, i) => ({ label, state: i === 0 || (i === 1 && connected) ? 'done' : 'todo',
+  // V-1 (a): after the pick, the step you are on is `now` (a ring), never ◆.
+  const at = connected ? 2 : 1;
+  m.rail = steps.map((label, i) => ({ label, state: i < at ? 'done' : i === at ? 'now' : 'todo',
     sub: i === 0 && e ? e.label : undefined }));
   m.error = isStr(st.error) ? st.error : null;
   // 1 · CONNECTED — today's installer where it can write, else the entry to copy.
@@ -88,7 +90,8 @@ export function chatDoorModel(s, catalogue, status, o = {}) {
 
 /** THE MARKUP (pure). `infoHtml` TRUSTED. */
 export function chatDoorHtml(m, o = {}) {
-  const rail = stepsRail({ label: CHAT_DOOR, steps: m.rail });
+  // Before a pick the rail is a PREVIEW: numbers only, nothing marked (V-1 a).
+  const rail = stepsRail({ label: CHAT_DOOR, kind: m.step === 'pick' ? 'preview' : 'todo', steps: m.rail });
   const cross = '<p class="kit-pick-cross-link">' + esc('Want an agent harness to work on a project too?') + ' '
     + linkButton({ label: 'Agents’ brain › ' + AGENT_DOOR, attrs: { 'data-cc-act': 'agent-door' } }) + '</p>';
   if (m.step === 'pick') {

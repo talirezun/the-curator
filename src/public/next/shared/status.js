@@ -106,28 +106,33 @@ export function statusChip(kind, o) {
 //   off         ring                          --st-off       Off · Not set up · Not yet · Not connected
 //   unknown     dashed ring                   --st-off       Unknown
 //   error       ✕ rounded square              --st-fail      Failed · Refused
+//   waiting     ● filled dot (no tick)        --st-wait      Waiting · ‹n› person / people sent since
+//               (MARKER ONLY, v4.11.1 V-1: work is there and nothing is wrong;
+//               neutral grey, never amber; not a v1 chip kind)
 //
 // "Working" is NEUTRAL here (the v1 chip's violet stays on the chip until its
 // pages migrate): violet keeps two jobs only — the primary action and Your
 // brain's chrome.
 //
-//   marker(kind, { word?, count?, solo? }) → HTML
+//   marker(kind, { word?, count?, countFirst?, solo? }) → HTML
 //
 //   word   one of the kind's words (default: the first).
 //   count  a whole number ≥ 0 said after the word ("Needs you 3").
+//   countFirst  the count is said BEFORE the word ("2 people sent since").
 //   solo   the SHAPE-ONLY form — ONLY inside a grid that draws a legend
 //          (shared/viz.js readinessGrid). The word is still in the markup,
 //          visually hidden, so a screen reader always hears the state.
 
 /**
  * THE NEEDS-YOU REASON WORDS (P7-4, owner 2026-12-02): a needs marker says
- * WHY in a word or two — the EFFECT, never the cause ("Saves to the wrong
- * place", never "under main"; the cause is the row's detail line). The shape
+ * WHY in a word or two — the EFFECT, never the cause ("Saves under another
+ * name", never "under main" — V-7, 2026-12-03, was "Saves to the wrong
+ * place", which read as data going astray; the cause is the row's detail line). The shape
  * and the amber still mean "needs you"; the word is from this closed list.
  * The full sentence is on the row or in the drawer.
  */
 export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', 'Skills old', 'No instructions',
-  'Instructions old', 'Saves to the wrong place', 'No save yet', 'Folder not set', 'Not connected here',
+  'Instructions old', 'Saves under another name', 'No save yet', 'Folder not set', 'Not connected here',
   // Audit m5: two kinds whose truth no word above said.
   'Wrong project', 'Instructions cut off']);
 
@@ -147,7 +152,14 @@ export const MARKER_WORDS = Object.freeze({
   'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not checked']),
   'unknown': Object.freeze(['Unknown', UNSEEN_WORD]),
   'error': Object.freeze(['Failed', 'Refused']),
+  // v4.11.1 (V-1 a): the neutral WAITING mark — work is there, nothing is
+  // wrong. The caller's count form says it with countFirst: "1 person sent since".
+  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since']),
 });
+
+/** The marker's kinds: the chip's six (STATUS_KINDS) plus the marker-only
+ *  `waiting` (v4.11.1, V-1 a). The v1 chip's STATUS_WORDS is NOT widened. */
+export const MARKER_KINDS = Object.freeze(Object.keys(MARKER_WORDS));
 
 /** The shapes, on a 16-unit box. The tick and cross are cut out in the
  *  canvas colour (a class, so each theme gets its own). */
@@ -158,6 +170,8 @@ export const MARKER_SHAPES = Object.freeze({
   'off': '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/>',
   'unknown': '<circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2.7 2.3"/>',
   'error': '<rect x="1.5" y="1.5" width="13" height="13" rx="3.6" fill="currentColor"/><path class="kit-mk-cut" d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke-width="1.9" stroke-linecap="round"/>',
+  // A filled dot, smaller than the ✓ disc and with no cut: "there, nothing wrong".
+  'waiting': '<circle cx="8" cy="8" r="4.5" fill="currentColor"/>',
 });
 
 /** The "can't be seen from here" glyph: a STATIC ring with a question mark
@@ -169,7 +183,7 @@ export const UNSEEN_SHAPE = '<circle cx="8" cy="8" r="6.2" fill="none" stroke="c
  *  `variant: 'unseen'` draws the static can't-be-seen glyph (kind unknown). */
 export function markerShape(kind, size, variant) {
   if (!Object.prototype.hasOwnProperty.call(MARKER_WORDS, kind)) {
-    throw new Error('marker: unknown state "' + kind + '" (the vocabulary is closed: ' + STATUS_KINDS.join(', ') + ')');
+    throw new Error('marker: unknown state "' + kind + '" (the vocabulary is closed: ' + MARKER_KINDS.join(', ') + ')');
   }
   const s = Number.isFinite(size) && size > 0 ? Math.round(size) : 14;
   const unseen = variant === 'unseen' && kind === 'unknown';
@@ -178,8 +192,8 @@ export function markerShape(kind, size, variant) {
 }
 
 /**
- * @param {string} kind  one of STATUS_KINDS
- * @param {{word?: string, count?: number, solo?: boolean}} [o]
+ * @param {string} kind  one of MARKER_KINDS
+ * @param {{word?: string, count?: number, countFirst?: boolean, solo?: boolean}} [o]
  * @returns {string} HTML
  */
 export function marker(kind, o) {
@@ -195,9 +209,10 @@ export function marker(kind, o) {
   let count = '';
   if (opts.count !== undefined && opts.count !== null) {
     if (!Number.isInteger(opts.count) || opts.count < 0) throw new Error('marker: a count must be a whole number ≥ 0');
-    count = ' <span class="kit-mk-count">' + fmtCount(opts.count) + '</span>';
+    count = '<span class="kit-mk-count">' + fmtCount(opts.count) + '</span>';
   }
+  const said = !count ? escapeHtml(word) : opts.countFirst === true ? count + ' ' + escapeHtml(word) : escapeHtml(word) + ' ' + count;
   const solo = opts.solo === true;
   return '<span class="kit-mk kit-mk-' + kind + (solo ? ' kit-mk-solo' : '') + '" data-state="' + kind + '">' + shape +
-    '<span class="' + (solo ? 'visually-hidden' : 'kit-mk-word') + '">' + escapeHtml(word) + count + '</span></span>';
+    '<span class="' + (solo ? 'visually-hidden' : 'kit-mk-word') + '">' + said + '</span></span>';
 }

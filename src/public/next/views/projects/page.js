@@ -293,8 +293,9 @@ export function nowPanel(m) {
     const r = m.rail || { steps: [], actions: [] };
     out.push(eyebrow('Three steps, then your agent harness remembers', { id: 'prj-check-h', info: infoTip({ id: 'prj-steps-info', key: 'context.setup' }) }));
     const acts = (r.actions || []).map((a, i) => btn(a.label, a.attrs, i === 0 ? 'primary' : 'secondary', a.id)).join('');
-    out.push(card('<div class="prj-rail">' + stepsRail({ label: 'Three steps, then your agent harness remembers', steps: r.steps.length ? r.steps : [{ label: 'Connect an agent harness', state: 'todo' }] }) + '</div>'
-      + (acts || r.note ? '<div class="prj-rail-foot">' + acts + (r.note ? '<span class="prj-sub">' + esc(r.note) + '</span>' : '') + '</div>' : ''), 'Three steps'));
+    // V-1 (a): the rail draws its own box, so it is not wrapped in a card.
+    out.push('<section class="prj-rail" aria-label="Three steps">' + stepsRail({ label: 'Three steps, then your agent harness remembers', steps: r.steps.length ? r.steps : [{ label: 'Connect an agent harness', state: 'todo' }] })
+      + (acts || r.note ? '<div class="prj-rail-foot">' + acts + (r.note ? '<span class="prj-sub">' + esc(r.note) + '</span>' : '') + '</div>' : '') + '</section>');
     // Audit M1 (never-hide): what needs you is said before the first save too,
     // under the rail; the rail's pending step keeps the view's one primary.
     // Fix round B (gate #2, page j): a press appears ONCE per view — a row
@@ -527,13 +528,22 @@ export function diffFold(label, diff, open, key, old, domain) {
   const body = (sum ? '<p class="prj-sub prj-diff-sum">' + esc(sum) + '</p>' : '') + (open ? words : '');
   // Audit m1 (never-hide): a WARNING never sits inside a closed fold — an
   // edit of the owner's that says not / never is said OUTSIDE it, quiet, in
-  // both modes.
+  // both modes. V-5 (a, owner 2026-12-03): ONE line with its ONE action,
+  // "Show your edits", which opens the fold below (never Pro-only).
   const neg = old !== true && diff && Array.isArray(diff.added) && diff.added.some((x) => x && x.negation === true);
-  return (neg ? drawerNote(NEGATION_LINE) : '') + renderFoldRows(renderFoldRow({ key: key || 'prj-diff', label, open: !!open, bodyHtml: body }));
+  const k = key || 'prj-diff';
+  return (neg ? negationLine(k) : '') + renderFoldRows(renderFoldRow({ key: k, label, open: !!open, bodyHtml: body }));
 }
 
-/** The quiet line a negation in the owner's edits gets, outside the fold (audit m1). */
-export const NEGATION_LINE = 'Your edits include “not” or “never” — check they still mean what you want.';
+/** The line a negation in the owner's edits gets, outside the fold (audit m1 → V-5 a). */
+export const NEGATION_LINE = 'Your edits say “not” or “never”';
+/** Its one action: it opens the edits fold (memory.js `show-edits`). */
+export const SHOW_EDITS = 'Show your edits';
+/** V-5 (a): the not / never line, said in BOTH modes, with its one action. */
+export function negationLine(foldKey) {
+  return '<div class="prj-neg-line" data-never-pro>' + drawerNote(NEGATION_LINE + ' ·',
+    button({ kind: 'secondary', size: 'sm', label: SHOW_EDITS, attrs: { 'data-prj-act': 'show-edits', 'data-fold': foldKey } })) + '</div>';
+}
 
 /**
  * THE INSTRUCTIONS DRAWER'S BODY (P7-8 / P7-14, mockup e2): one group per
@@ -547,6 +557,19 @@ export const NEGATION_LINE = 'Your edits include “not” or “never” — ch
  */
 export function instructionsDrawerBody(m) {
   const out = [];
+  // Gate #15: the update's rail and its ONE primary come FIRST, above the
+  // per-file evidence (the drawer's footer is pinned — shared/drawer.css).
+  if (m.old) {
+    out.push(drawerSection({ label: 'Update ' + m.old.name + ' · 3 steps', id: 'prj-update-steps', body:
+      stepsRail({ label: 'Update ' + m.old.name, steps: [
+        { label: COPY_INSTRUCTIONS, state: 'now' },
+        { label: 'Replace the old Curator part', state: 'todo', sub: 'keep your own lines' },
+        { label: 'Save the change to the project', state: 'todo' },
+      ] })
+      + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', id: 'prj-dr-copy-instructions', attrs: { 'data-setup-act': 'copy-block' } }) + '</div>'
+      + drawerNote('or let your agent harness do steps 2 and 3:')
+      + '<div class="prj-actions">' + button({ kind: 'secondary', size: 'sm', label: COPY_MESSAGE, icon: 'copy', id: 'prj-dr-copy-message', attrs: { 'data-prj-act': 'copy-update-message', 'data-file': m.old.name } }) + '</div>' }));
+  }
   for (const f of m.files || []) {
     const fold = f.diff ? diffFold(f.kind === 'ready' ? 'Your edits' : 'What changed', f.kind === 'ready' ? { ...f.diff, missing: [] } : f.diff, !!m.pro, 'prj-diff-' + f.name, f.kind !== 'ready', m.domain) : '';
     out.push(drawerGroup({ label: 'Read by ' + (f.readers || []).join(', '), route: 'the project’s git', rows: [{
@@ -564,17 +587,7 @@ export function instructionsDrawerBody(m) {
     out.push(drawerGroup({ label: 'Project folder', route: 'this computer only', rows: [{ kind: 'needs-you', title: 'Not set on this computer', sub: 'Set it, so The Curator can check the instruction files',
       action: { label: 'Set the folder…', attrs: { 'data-setup-act': 'choose-repo' } } }] }));
   }
-  if (m.old) {
-    out.push(drawerSection({ label: 'Update ' + m.old.name + ' · 3 steps', id: 'prj-update-steps', body:
-      stepsRail({ label: 'Update ' + m.old.name, steps: [
-        { label: COPY_INSTRUCTIONS, state: 'needs-you' },
-        { label: 'Replace the old Curator part', state: 'todo', sub: 'keep your own lines' },
-        { label: 'Save the change to the project', state: 'todo' },
-      ] })
-      + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', id: 'prj-dr-copy-instructions', attrs: { 'data-setup-act': 'copy-block' } }) + '</div>'
-      + drawerNote('or let your agent harness do steps 2 and 3:')
-      + '<div class="prj-actions">' + button({ kind: 'secondary', size: 'sm', label: COPY_MESSAGE, icon: 'copy', id: 'prj-dr-copy-message', attrs: { 'data-prj-act': 'copy-update-message', 'data-file': m.old.name } }) + '</div>' }));
-  } else {
+  if (!m.old) {
     out.push('<div class="prj-actions">' + button({ kind: 'secondary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', attrs: { 'data-setup-act': 'copy-block' } }) + '</div>');
   }
   return out.join('');
@@ -765,9 +778,13 @@ export function connectFlowHtml(m) {
     { key: 'save', title: 'First save' },
   ];
   const at = m.step === 'pick' ? 0 : m.complete ? steps.length : m.computerDone ? (m.blockDone ? 3 : 2) : 1;
-  const head = stepsRail({ label: 'Connect an agent harness', vertical: true,
-    steps: steps.map((s, i) => ({ label: s.title, state: i < at ? 'done' : 'todo',
-      sub: i === 0 && at > 0 && m.chosen && isStr(m.chosen.label) ? m.chosen.label : undefined })) });
+  // V-1 (a): one horizontal rail. Before a pick it is a PREVIEW (numbers
+  // only, nothing marked); after it, a to-do rail with the step now ringed.
+  const head = m.step === 'pick'
+    ? stepsRail({ label: 'Connect an agent harness', kind: 'preview', steps: steps.map((s) => ({ label: s.title, state: 'todo' })) })
+    : stepsRail({ label: 'Connect an agent harness',
+      steps: steps.map((s, i) => ({ label: s.title, state: i < at ? 'done' : i === at ? 'now' : 'todo',
+        sub: i === 0 && at > 0 && m.chosen && isStr(m.chosen.label) ? m.chosen.label : undefined })) });
   let body = '';
   if (m.step === 'pick') {
     body = isStr(m.pickHtml)

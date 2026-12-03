@@ -96,7 +96,24 @@
 .kit-relay-save.is-latest { stroke: var(--brain, var(--accent)); }
 .kit-relay-save.kit-viz-need { stroke: var(--st-need); }
 
-/* 5 · steps rail — an ordered list; the words are the text */
+/* 5 · steps rail — ONE part (v4.11.1, V-1 a). It draws its OWN box, so a
+   caller never wraps it in a card. The step now is a ring in the brain's
+   colour; ◆ never appears on a rail. Kinds: todo (every step at full
+   contrast) · wizard (+ "Step N of M", the later steps dimmed) · preview
+   (numbers only, nothing marked). The words are the text. */
+.kit-steps-box {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: var(--space-8) var(--space-10);
+}
+.kit-steps-count {
+  margin: 0 0 var(--space-5);
+  text-align: right;
+  font: var(--weight-semibold) var(--text-xs)/1.2 var(--font-mono);
+  color: var(--brain, var(--accent));
+}
 .kit-viz-steps {
   list-style: none;
   margin: 0;
@@ -126,25 +143,22 @@
   background: var(--border-strong);
 }
 .kit-steps-item.is-done:not(:last-child)::after { background: var(--st-done); opacity: 0.6; }
+.kit-steps-now { display: block; color: var(--brain, var(--accent)); }
 .kit-steps-num {
   display: inline-grid;
   place-items: center;
   width: 16px;
   height: 16px;
-  border: 1.5px solid var(--text-faint);
+  border: 1.5px solid var(--text-3);
   border-radius: 50%;
   font: var(--weight-semibold) var(--text-2xs)/1 var(--font-mono);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .kit-steps-label { display: block; margin-top: var(--space-4); font: var(--weight-semibold) var(--text-md)/1.3 var(--font-sans); color: var(--text); }
-.kit-steps-item.is-todo .kit-steps-label { color: var(--text-2); }
 .kit-steps-sub { display: block; margin-top: var(--space-1); font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
-.kit-steps-item.is-needs-you .kit-steps-sub { color: var(--st-need); }
-.kit-viz-steps.is-vertical { grid-auto-flow: row; gap: var(--space-6); }
-.kit-viz-steps.is-vertical .kit-steps-item { display: grid; grid-template-columns: 20px 1fr; column-gap: var(--space-5); padding-right: 0; }
-.kit-viz-steps.is-vertical .kit-steps-label { margin-top: 0; }
-.kit-viz-steps.is-vertical .kit-steps-sub { grid-column: 2; }
-.kit-viz-steps.is-vertical .kit-steps-item:not(:last-child)::after { top: 24px; bottom: calc(var(--space-6) * -1 + 2px); left: 9px; right: auto; width: 2px; height: auto; }
+/* wizard: the steps after the one you are on are dimmed */
+.kit-steps-item.is-later .kit-steps-label { color: var(--text-3); font-weight: var(--weight-medium); }
+.kit-steps-item.is-later .kit-steps-num { border-color: var(--text-faint); color: var(--text-3); }
 
 /* 6 · readiness grid — a real table; pips are aria-hidden, the words are in each cell */
 .kit-grid { width: 100%; border-collapse: separate; border-spacing: var(--space-8) var(--space-5); margin: 0 calc(var(--space-8) * -1); }
@@ -194,7 +208,11 @@
 .kit-flow-ic { color: var(--text-3); }
 
 @media (max-width: 700px) {
-  .kit-viz-steps:not(.is-vertical) { grid-auto-flow: row; gap: var(--space-4); }
-  .kit-viz-steps:not(.is-vertical) .kit-steps-item::after { display: none; }
+  .kit-steps-box { padding: var(--space-6) var(--space-7); }
+  .kit-viz-steps { grid-auto-flow: row; gap: var(--space-4); }
+  .kit-viz-steps .kit-steps-item { display: grid; grid-template-columns: 20px 1fr; column-gap: var(--space-5); padding-right: 0; }
+  .kit-viz-steps .kit-steps-label { margin-top: 0; }
+  .kit-viz-steps .kit-steps-sub { grid-column: 2; }
+  .kit-viz-steps .kit-steps-item::after { display: none; }
   .kit-viz-grid { overflow-x: auto; }
 }

@@ -33,6 +33,20 @@
  *            { kind, label, attrs?, asks?, id? }; a primary in a drawer footer
  *            is allowed (the drawer is its own view), at most ONE.
  *
+ * THE ONE DRAWER PATTERN (P7-13): kicker (brain · kind) → title + ⓘ →
+ * marker + one line → the steps RAIL where there are steps → grouped sections
+ * with route labels, one action per line → a short note → footer (destructive
+ * left, quiet right). The rail is shared/viz.js stepsRail and draws its own
+ * box (v4.11.1, V-1 a): before a pick it is a `preview` (numbers only,
+ * nothing marked); after a pick it is a `todo` rail whose step now is a ring
+ * in the brain's colour; a form filled in order (start or join) is a
+ * `wizard` ("Step N of M", the later steps dimmed). ◆ is never on a rail; a
+ * status (what is true) is drawerChecks below, never a rail.
+ *
+ * THE FOOTER IS PINNED (v4.11.1, gate #15): the drawer's body scrolls and its
+ * footer stays on screen (shared/drawer.css), so the footer's actions are
+ * never cut off at the bottom of a long drawer.
+ *
  * Pure and DOM-free: scripts/test-page-language.js renders it in Node.
  */
 

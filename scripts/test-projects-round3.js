@@ -73,7 +73,16 @@ section('§1 P7-4 — every to-fix kind has its reason word (the effect, from th
   for (const [k, w] of Object.entries(M.REASON_OF_KIND)) {
     if (w !== null) ok(NEEDS_REASONS.includes(w), '"' + k + '" → "' + w + '" is a word of the closed list');
   }
-  ok(M.reasonWordOfItem({ kind: 'skills', reason: 'missing' }) === 'No skills' && M.reasonWordOfItem({ kind: 'skills', reason: 'outdated' }) === 'Skills old', 'skills: missing → No skills, outdated → Skills old');
+  // V-7 (owner 2026-12-03): a save under another scope name reads "Saves under another name".
+  // RETIRED BY NAME: "Saves to the wrong place" (it read as data going astray).
+  ok(M.REASON_OF_KIND['wrong-scope'] === 'Saves under another name' && NEEDS_REASONS.includes('Saves under another name') && !NEEDS_REASONS.includes('Saves to the wrong place'),
+    'V-7: wrong-scope → "Saves under another name"; "Saves to the wrong place" is off the closed list');
+  {
+    const src = ['src/public/next/views/projects/model.js', 'src/public/next/views/projects/page.js', 'src/public/next/shared/status.js', 'src/public/next/shared/explainers.js', 'docs/user-guide.md', 'llm-docs/curator-user-guide.md', 'llm-docs/curator-agent-memory.md']
+      .filter((f) => /wrong place/i.test(readFileSync(path.join(ROOT, f), 'utf8').replace(/was "Saves to the wrong\s*\n?\s*\*?\s*place"/g, '')));
+    ok(src.length === 0, 'V-7: "wrong place" is said nowhere on screen or in the docs (rename notes aside)', src.join(', '));
+  }
+  ok(M.reasonWordOfItem({ kind: 'skills', reason: 'missing' }) === 'No skills' &&M.reasonWordOfItem({ kind: 'skills', reason: 'outdated' }) === 'Skills old', 'skills: missing → No skills, outdated → Skills old');
   // Every HARNESS-level item in the real payloads has a word.
   let n = 0;
   for (const [name, d] of payloads) for (const f of d.toFix || []) {
@@ -179,7 +188,7 @@ section('§4 P7-5 / P7-3 / P7-10 — the tabbed page, the needs home, one primar
   // The tab names follow the questions; the ids are unchanged.
   ok(JSON.stringify(P.TAB_ITEMS.map((t) => t.id)) === '["now","agents","kit"]' && P.TAB_ITEMS.map((t) => t.label).join(' · ') === 'Next session · Agent harnesses · What they read', 'tabs: Next session · Agent harnesses · What they read (ids now · agents · kit)');
   // Before a first save: the rail, the pending step's button is the primary.
-  const first = P.nowPanel({ hasSave: false, rail: { steps: [{ label: 'Connect an agent harness', state: 'done' }, { label: 'Give it this project’s instructions', state: 'needs-you' }, { label: 'Let it save once', state: 'todo' }], actions: [{ label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }, { label: 'Show the file', attrs: {} }] } });
+  const first = P.nowPanel({ hasSave: false, rail: { steps: [{ label: 'Connect an agent harness', state: 'done' }, { label: 'Give it this project’s instructions', state: 'now' }, { label: 'Let it save once', state: 'todo' }], actions: [{ label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }, { label: 'Show the file', attrs: {} }] } });
   ok(primaryCount(first) === 1 && /data-viz="steps"/.test(first) && /No note yet/.test(text(first)), 'before a first save: the steps rail, ONE primary (the pending step), the note’s slot');
 }
 
@@ -340,8 +349,8 @@ section('§9 P7-1 — the latest note as a compact card');
   const h = handoff({ note: { by: 'Codex · this Mac', mono: 'CX', title: '<script>x</script>', line: c.line, counts: c.counts, openId: 'note:latest' }, picks: [{ id: 'a', mono: 'CC', name: 'Claude Code', kind: 'ready', word: 'Resumes', openId: 'harness:a' }] });
   ok(!/<script>x/.test(h) && /data-kit-row-open="note:latest"/.test(h), 'the card opens the note drawer; its text is escaped');
   ok(/kit-ho-line is-done/.test(h) && !/kit-viz-need/.test(h), 'a harness that resumes: a solid teal line, no amber');
-  const n = handoff({ note: { by: 'x', title: 't' }, picks: [{ id: 'a', mono: 'AG', name: 'Antigravity', kind: 'needs-you', word: 'Saves to the wrong place' }] });
-  ok(/kit-ho-line is-need kit-viz-need/.test(n) && /Saves to the wrong place/.test(text(n)), 'a harness that needs you: a dashed amber line and its reason word');
+  const n = handoff({ note: { by: 'x', title: 't' }, picks: [{ id: 'a', mono: 'AG', name: 'Antigravity', kind: 'needs-you', word: 'Saves under another name' }] });
+  ok(/kit-ho-line is-need kit-viz-need/.test(n) && /Saves under another name/.test(text(n)), 'a harness that needs you: a dashed amber line and its reason word');
   throws(() => handoff({ note: { title: 't' }, picks: [{ name: 'x', kind: 'good' }] }), 'an unknown pick state THROWS');
 }
 
@@ -369,12 +378,45 @@ section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, 
   ok(/>yours</.test(wordDiff({ diff: { added: [{ text: 'my own line' }] } })), 'M3 control: a current block’s additions are "yours"');
   const e2 = P.instructionsDrawerBody({ files: [{ name: 'AGENTS.md', kind: 'needs-you', word: 'old', readers: ['Codex'], diff: oldDiff }], old: { name: 'AGENTS.md' }, folder: { display: '~/x' }, pro: true });
   ok(!/>yours</.test(e2) && /old Curator words/.test(e2), 'M3: the instructions drawer draws an old file’s difference with the honest labels');
-  // m1: a negation in the owner's edits is said OUTSIDE the closed fold, both modes.
+  // m1 → V-5 (a), v4.11.1: a negation in the owner's edits is ONE line OUTSIDE the closed
+  // fold, in BOTH modes, with its one action "Show your edits" that opens that fold.
+  // RETIRED BY NAME: "Your edits include “not” or “never” — check they still mean what you want."
   const negDiff = { added: [{ text: 'Never push to main', after: '', negation: true }], addedRuns: 1 };
   for (const pr of [false, true]) {
     const f = P.diffFold('Your edits', negDiff, pr, 'k');
     const outside = f.slice(0, f.indexOf('<details'));
-    ok(/Your edits include “not” or “never”/.test(outside) && !/kit-viz-need|status-attn/.test(outside), 'm1 (' + (pr ? 'Pro' : 'Simple') + '): the negation is said outside the fold, quiet (not amber)');
+    ok(text(outside) === 'Your edits say “not” or “never” · Show your edits' && !/kit-viz-need|status-attn/.test(outside), 'V-5 (' + (pr ? 'Pro' : 'Simple') + '): ONE line outside the fold — “Your edits say “not” or “never” · Show your edits” — quiet (not amber)', text(outside));
+    ok(/data-prj-act="show-edits" data-fold="k"/.test(outside) && /<details[^>]*data-fold-key="k"/.test(f) && /data-never-pro/.test(outside), 'V-5 (' + (pr ? 'Pro' : 'Simple') + '): its one action opens THIS fold (data-fold = the fold’s key); never Pro-only');
+    ok(!/Include “not”|check they still mean/i.test(f), 'V-5: the old puzzling sentence is gone');
+  }
+  ok(!/Your edits say/.test(P.diffFold('Your edits', { added: [{ text: 'x', after: '' }], addedRuns: 1 }, false, 'k')), 'V-5 control: no negation, no line');
+  {
+    // The REAL instructions drawer, both modes: the V-5 line is drawn and sits in no <details>.
+    const fs = [{ name: 'CLAUDE.md', kind: 'ready', word: 'current + your edits', readers: ['Claude Code'], diff: { added: [{ text: 'Never push to main', after: '', negation: true }], missing: [] }, edited: true }];
+    for (const pr of [false, true]) {
+      const dr = P.instructionsDrawerBody({ pro: pr, files: fs, old: null, folder: { display: '~/x' } });
+      const at = dr.indexOf('Your edits say');
+      const before = dr.slice(0, at);
+      const openDetails = (before.match(/<details/g) || []).length - (before.match(/<\/details>/g) || []).length;
+      ok(at !== -1 && openDetails === 0 && /data-prj-act="show-edits"/.test(dr), 'V-5 (' + (pr ? 'Pro' : 'Simple') + '): the instructions drawer says the not / never line outside every fold, with Show your edits (never-hide)');
+    }
+  }
+  {
+    // K (gate #15): the update's rail and its ONE primary sit ABOVE the per-file cards;
+    // "saved in the project", never git's "committed"; the footer is pinned.
+    const fs = [{ name: 'AGENTS.md', kind: 'needs-you', word: 'old', readers: ['Codex'], diff: { added: [], missing: [{ text: 'x', after: '' }] }, git: M.savedPhrase({ committed: true, pushed: true }) }];
+    const dr = P.instructionsDrawerBody({ pro: false, files: fs, old: { name: 'AGENTS.md' }, folder: { display: '~/x' } });
+    const railAt = dr.indexOf('data-viz="steps"');
+    const primAt = dr.indexOf('btn-primary');
+    const fileAt = dr.indexOf('Read by Codex');
+    ok(railAt !== -1 && primAt !== -1 && fileAt !== -1 && railAt < fileAt && primAt < fileAt, 'K: the rail and the one primary come before the per-file cards', [railAt, primAt, fileAt].join());
+    ok(primaryCount(dr) === 1 && /data-step-state="now"/.test(dr) && !/needs-you/.test(dr.slice(railAt, primAt)), 'K: one primary; the rail’s first step is the step now (a ring), never ◆');
+    ok(/saved in the project/.test(text(dr)) && !/committed/.test(text(dr)), 'K: "saved in the project", never "committed"', text(dr));
+    ok(M.savedPhrase({ committed: false }) === 'not saved in the project yet' && M.savedPhrase({ committed: true, pushed: false }) === 'saved in the project, not sent to GitHub yet' && M.savedPhrase(null) === '', 'K: the drawer’s git words, in the project’s words');
+    const dcss = readFileSync(path.join(ROOT, 'src/public/next/shared/drawer.css'), 'utf8');
+    ok(/\.kit-drawer-foot \{[^}]*position: sticky;[^}]*bottom: 0;[^}]*background: var\(--surface-overlay\)/.test(dcss), 'K: every drawer’s footer is pinned (sticky at the bottom of the scrolling body, on its own surface)');
+    const shell = readFileSync(path.join(ROOT, 'src/public/next/shell.css'), 'utf8');
+    ok(/\.reader-body \{[^}]*overflow-y: auto/.test(shell), 'control: the reader body is the scrolling box the footer sticks in');
   }
   // m2: the needs-you › carries a stable id.
   const nh = P.needsHtml([{ id: 'fix:block-outdated:codex', reason: 'r', detail: 'd', fix: { label: 'F', attrs: { 'data-prj-act': 'x' } }, opens: { id: 'instructions' } }]);
@@ -517,7 +559,7 @@ section('§12 fix round B — gate #2: a needs-you row is said in user words, it
     { id: 'fix:0', reason: 'Claude Code doesn’t know this project', detail: 'CLAUDE.md is not in the folder yet', fix: { label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }, tool: 'claude-code', tools: ['claude-code'] },
     { id: 'fix:1', reason: 'This folder isn’t marked as this project yet.', fix: { label: 'Copy a message for your agent harness', attrs: { 'data-setup-act': 'copy-message', 'data-message': msg } }, tool: null, tools: [] },
   ];
-  const j = P.nowPanel({ hasSave: false, rail: { steps: [{ label: 'Knows this project', state: 'needs-you' }], actions: [railAct] }, needs });
+  const j = P.nowPanel({ hasSave: false, rail: { steps: [{ label: 'Knows this project', state: 'now' }], actions: [railAct] }, needs });
   ok((j.match(/data-setup-act="copy-block"/g) || []).length === 1, 'page j: Copy the instructions appears ONCE (the rail\'s), never again on a row', (j.match(/data-setup-act="copy-block"/g) || []).length);
   ok(text(j).includes('Claude Code doesn’t know this project') && /data-prj-act="harness-open"/.test(j), '…and the row keeps its reason, opening its harness\'s steps instead (never-hide)');
   ok(!/\/var\/folders/.test(text(j)), 'page j: no temp path anywhere on the panel');

@@ -20,7 +20,7 @@
  *                         kind  a shared/status.js state; a needs-you cell is
  *                               tinted (the only amber).
  *                         text  a short word or figure beside the mark ("1 day",
- *                               "old", "wrong place"); absent = the mark alone
+ *                               "old", "another name"); absent = the mark alone
  *                               with its word for a screen reader.
  *                         line  a second, mono line ("AGENTS.md", "2 h ago,
  *                               under “main”").

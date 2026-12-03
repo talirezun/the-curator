@@ -612,11 +612,11 @@ section('§7 the connect checklist — until the first save');
   // will be' and 'the glance draws the same steps as the steps rail' — the
   // first visit is ONE connected steps rail (a to-do, P7-15) with the pending
   // step's ONE button, and the note's slot says "No note yet".
-  const rail = { steps: none.filter((x) => !x.pre).map((x, i) => ({ label: x.title, state: x.done ? 'done' : i === 0 ? 'needs-you' : 'todo' })),
+  const rail = { steps: none.filter((x) => !x.pre).map((x, i) => ({ label: x.title, state: x.done ? 'done' : i === 0 ? 'now' : 'todo' })),
     actions: [{ label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }] };
   const html = P.nowPanel({ hasSave: false, notices: [], rail });
   ok(/data-viz="steps"/.test(html) && (html.match(/kit-steps-item/g) || []).length === 3, 'the first visit: one steps rail, three steps', (html.match(/kit-steps-item/g) || []).length);
-  ok(/: needs you/.test(words(html)) && /: to do/.test(words(html)), 'each step says its state in words (never colour alone)');
+  ok(/: you are here/.test(words(html)) && /: to do/.test(words(html)), 'each step says its state in words (never colour alone)');
   ok(/No note yet/.test(words(html)) && /Not yet/.test(words(html)) && !/data-part="handoff"/.test(html), 'the latest note’s place says "No note yet" until the first save');
   ok((html.match(/class="btn btn-primary/g) || []).length === 1 && /Copy the instructions/.test(words(html)), 'ONE primary: the pending step’s own button (P7-10)');
 }
@@ -1143,8 +1143,11 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   // save. RETIRED BY NAME: the three-step 'done,todo,todo' header and "Pick
   // the agent harness" (the steps of the 6.1 flow).
   const atBlock = P.connectFlowHtml({ step: 'computer', chosen: { id: 'c', label: 'Cursor' }, computerHtml: '<p>c</p>', projectHtml: '<p>p</p>', computerDone: true, blockDone: true });
-  ok(states(atComputer) === 'done,todo,todo,todo' && states(atProject) === 'done,done,todo,todo' && states(atBlock) === 'done,done,done,todo' && states(done) === 'done,done,done,done',
-    'the step header ADVANCES with the readings (picked → set up here → knows this project → first save)', [states(atComputer), states(atProject), states(atBlock), states(done)]);
+  ok(states(atComputer) === 'done,now,todo,todo' && states(atProject) === 'done,done,now,todo' && states(atBlock) === 'done,done,done,now' && states(done) === 'done,done,done,done',
+    'the step header ADVANCES with the readings (picked → set up here → knows this project → first save; the step now is a ring, v4.11.1 V-1)', [states(atComputer), states(atProject), states(atBlock), states(done)]);
+  // v4.11.1 (V-1 a): before a pick the head is a PREVIEW — numbers only, nothing marked; never vertical.
+  ok(/data-rail-kind="preview"/.test(pick) && states(pick) === 'todo,todo,todo,todo' && !/kit-steps-now|is-vertical/.test(pick) && /data-rail-kind="todo"/.test(atComputer),
+    'the connect head: a preview before a pick, a to-do rail after it (horizontal, one shape)');
   ok(/aria-label="Connect an agent harness"/.test(done) && /Which do you use\?/.test(words(done)) && /Set it up here/.test(words(done)) && /First save/.test(words(done)),
     'the rail says "agent harness" (P6-D0) and names the four things');
   ok(/kit-steps-sub">Cursor</.test(atComputer), '…and the picked harness rides under the first step');

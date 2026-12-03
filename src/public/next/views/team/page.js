@@ -250,7 +250,7 @@ export function brainPageHtml(m) {
   if (m.steps && m.steps.length) {
     sendBlock = '<section class="tb-sec tb-first" aria-label="Before your first send">' +
       '<h2 class="tb-sec-head">Before your first send</h2>' +
-      '<div class="tb-card tb-steps">' + stepsRail({ label: 'Before your first send', steps: m.steps }) + '</div></section>';
+      stepsRail({ label: 'Before your first send', steps: m.steps }) + '</section>';
   }
   if (m.sendRow) sendBlock += '<div class="tb-card tb-need-card' + (m.sendRow.need ? ' is-need' : '') + '">' + brainRow({ ...m.sendRow, key: 'send', icon: 'send' }) + '</div>';
 
@@ -344,7 +344,7 @@ function connectionHtml(c, pro) {
 export function inviteDrawer(m) {
   const copied = !!m.copied;
   const steps = stepsRail({ label: 'Invite someone', steps: [
-    { label: 'Add them on GitHub', state: copied ? 'done' : 'needs-you', sub: 'they accept by email' },
+    { label: 'Add them on GitHub', state: copied ? 'done' : 'now', sub: 'they accept by email' },
     { label: 'Send them the code', state: copied ? 'done' : 'todo' },
     { label: 'They join', state: 'todo', sub: 'with the code' },
   ] });
@@ -354,7 +354,7 @@ export function inviteDrawer(m) {
   const codeBtn = m.loading
     ? '<span class="tb-quiet">' + skeletonBar(120, 12) + '<span class="visually-hidden">Making the invite code…</span></span>'
     : button({ kind: copied ? 'secondary' : 'primary', size: 'sm', label: copied ? 'Copied ✓' : 'Copy the invite code', icon: 'copy', attrs: { 'data-tb-act': 'invite-copy' }, disabled: !m.code });
-  const body = '<div class="tb-card">' + steps + '</div>' +
+  const body = steps +
     drawerSection({ label: 'On GitHub · the group’s repository', body:
       '<div class="tb-row"><span class="tb-row-ic" aria-hidden="true">' + icon('git', { size: 16 }) + '</span><span class="tb-row-text"><span class="tb-row-title">Add them as a collaborator</span>' +
       '<span class="tb-row-line">' + esc(m.repoPath || 'the repository') + ' › Settings › Collaborators</span></span><span class="tb-row-act">' + gh + '</span></div>' }) +
@@ -373,13 +373,13 @@ export function inviteDrawer(m) {
 export function startJoinDrawer(m) {
   const chosen = m.chosen === 'start' ? 'start' : 'join';
   const steps = chosen === 'join'
-    ? [{ label: 'Paste the invite', state: 'needs-you' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Join', state: 'todo' }]
-    : [{ label: 'Make the repository on GitHub', state: 'needs-you', sub: 'the app does not create it' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Your admin token', state: 'todo', sub: 'shown once' }];
+    ? [{ label: 'Paste the invite', state: 'now' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Join', state: 'todo' }]
+    : [{ label: 'Make the repository on GitHub', state: 'now', sub: 'the app does not create it' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Your admin token', state: 'todo', sub: 'shown once' }];
   const why = chosen === 'join'
     ? 'Paste the invite code someone sent you. Then your own GitHub token — a key from GitHub that lets this computer read and write the group’s repository — and which of your domains send pages.'
     : 'Make an empty repository on GitHub first; the app does not create it. Then your GitHub token, which of your domains send pages, and the admin token, shown once.';
   const body = doorsHtml({ chosen }) +
-    '<div class="tb-card">' + stepsRail({ label: chosen === 'join' ? 'Join a Shared Brain' : 'Start a Shared Brain', steps }) + '</div>' +
+    stepsRail({ label: chosen === 'join' ? 'Join a Shared Brain' : 'Start a Shared Brain', kind: 'wizard', steps }) +
     '<p class="tb-quiet">' + esc(why) + '</p>' + (m.errorHtml || '');
   return drawerContent({
     title: 'Start or join a Shared Brain', kicker: 'Team’s brain · start or join', brain: 'team', body, returnFocusTo: 'tb-start-join',

@@ -25,6 +25,7 @@
 .kit-mk-working { color: var(--st-work); }
 .kit-mk-off, .kit-mk-unknown { color: var(--st-off); }
 .kit-mk-error { color: var(--st-fail); }
+.kit-mk-waiting { color: var(--st-wait); }
 .kit-mk-spin {
   transform-box: fill-box;
   transform-origin: center;
