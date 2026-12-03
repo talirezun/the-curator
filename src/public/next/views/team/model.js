@@ -387,8 +387,19 @@ export function sendRowWords(conn, o = {}) {
   const send = sendState(conn, now);
   const from = SBM.listWords(SBM.localsOf(conn).map(nameOf));
   if (send.kind === 'needs-you') {
-    const since = ms(conn && conn.last_push_at) !== null ? 'new or changed since ' + fmtAge(conn.last_push_at, now)
-      : (SBM.hasPushed(conn) ? 'new or changed pages' : 'your first send');
+    // R2 (v4.11.2 fix round): "your first send" only when the members reading
+    // has NO entry for you (any computer). When you have sent before — this
+    // computer's last push or your entry in the reading, whichever is later —
+    // it is "new or changed since ‹last send›". With no reading and no send
+    // from here, never a claim it cannot back: "new or changed pages".
+    const people = o.people && typeof o.people === 'object' && Array.isArray(o.people.members) ? o.people : null;
+    const self = people ? (people.self || (conn && conn.fellow_id) || null) : null;
+    const mine = people && self ? people.members.find((m) => m && m.fellow_id === self) : null;
+    const local = ms(conn && conn.last_push_at);
+    const theirs = mine ? ms(mine.last_contributed_at) : null;
+    const lastAt = local !== null && (theirs === null || local >= theirs) ? conn.last_push_at : (theirs !== null ? mine.last_contributed_at : null);
+    const since = lastAt ? 'new or changed since ' + fmtAge(lastAt, now)
+      : (mine || SBM.hasPushed(conn) || !people) ? 'new or changed pages' : 'your first send';
     return {
       title: fmtPages(send.count) + (from ? ' from ' + from : '') + (send.count === 1 ? ' is ready to send' : ' are ready to send'),
       line: since + ' · ' + SEND_REASON,

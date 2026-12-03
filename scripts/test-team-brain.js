@@ -485,6 +485,25 @@ section('§5 the drawers');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
+section('§5b0 R2 (v4.11.2 fix round) — "your first send" only when the members reading has no entry for you');
+{
+  const NOWr = Date.parse('2026-12-03T12:00:00.000Z');
+  const base = { ...LAB, id: 'c-r2', fellow_id: 'f-you', pending_pages: 7, last_push_at: null, last_contribution_at: null };
+  const reading = (mine) => ({ members: [{ fellow_id: 'f-ana', last_contributed_at: '2026-11-20T00:00:00.000Z' }, ...(mine ? [{ fellow_id: 'f-you', pages: 7, last_contributed_at: mine }] : [])], self: 'f-you' });
+  const line = (conn, people) => TM.sendRowWords(conn, { now: NOWr, people }).line.split(' · ')[0];
+  ok(line(base, reading(null)) === 'your first send', 'R2: no entry for you in the reading → "your first send"', line(base, reading(null)));
+  ok(/^new or changed since /.test(line(base, reading('2026-12-01T12:00:00.000Z'))) && line(base, reading('2026-12-01T12:00:00.000Z')) !== 'your first send',
+    'R2: you sent before from ANOTHER computer (your entry, no push here) → "new or changed since ‹that send›", never "your first send"', line(base, reading('2026-12-01T12:00:00.000Z')));
+  const here = { ...base, last_push_at: '2026-12-02T12:00:00.000Z' };
+  ok(line(here, reading('2026-11-01T00:00:00.000Z')) === line(here, null) && /^new or changed since /.test(line(here, null)),
+    'R2: the later of this computer\'s push and your entry dates it', [line(here, reading('2026-11-01T00:00:00.000Z')), line(here, null)]);
+  ok(line(base, null) === 'new or changed pages', 'R2: no reading yet and no send from here → "new or changed pages" (no claim it cannot back)', line(base, null));
+  // The page: "Who wrote it" says You · 7 pages sent, so the Send row may not say "your first send".
+  const R2P = both('r2 sent before', { connections: [{ ...base, estimate: { ...EST, push: { pages: 7, usdLow: 0.004, usdHigh: 0.022 } } }], open: 'c-r2',
+    people: { 'c-r2': { ...reading(new Date(NOWr - 2 * 86400000).toISOString()), at: ago(0.01) } } });
+  ok(!/your first send/.test(R2P.sw) && /new or changed since/.test(R2P.sw), 'R2: the page with your entry in Who wrote it never says "your first send" (Simple)', (R2P.sw.match(/.{0,40}(first send|changed since).{0,40}/) || [''])[0]);
+}
+
 section('§5b v4.11.1 t3 — the first send: no stepper; "N to send" twice; Combine ⓘ; "Not run yet"; "Nothing to get yet"');
 {
   const FIELD = { ...LAB, id: 'c-field', label: 'Field Notes', github_repo_owner: 'field', github_repo_name: 'field-notes', shared_brain_slug: 'field-notes',
@@ -497,7 +516,7 @@ section('§5b v4.11.1 t3 — the first send: no stepper; "N to send" twice; Comb
     ok(counted === 1 && /6 pages from Night Sky are ready to send/.test(w), mode + ': "6 to send" once (the header) + the Send row; never a third time', counted + ' × "6 to send"');
     const pill = (h.match(/<g class="kit-flow-pill[^"]*kit-viz-need[^>]*>[\s\S]*?<\/g>/) || [''])[0];
     ok(/>to send</.test(pill) && !/\d/.test(words(pill)), mode + ': the flow edge says "to send" with no number', words(pill));
-    ok(/your first send · The group gets an AI summary of each page, never your original files/.test(w), mode + ': the band line: your first send · the one sentence');
+    ok(/your first send · The group gets an AI summary of each page, never your original files/.test(w), mode + ': the band line: your first send · the one sentence (the reading has no entry for you)');
     ok(/Send 6 ≈ \$0\.004/.test(w), mode + ': Send 6 carries its price');
     ok(/Combine what people sent/.test(w) && /data-explainer="team\.combine"/.test(h), mode + ': Combine is "Combine what people sent" with an ⓘ');
     ok(/Not run yet · nobody has sent/.test(w) && !/Nothing new to combine/.test(w), mode + ': a never-run Combine reads "Not run yet · nobody has sent"');

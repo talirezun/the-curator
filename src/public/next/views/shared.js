@@ -4836,7 +4836,7 @@ function teamBrainModel(conn) {
   // token panel or a shown-once token is open, which owns it then.
   const sendPrimary = send.kind === 'needs-you' && !teamFlowOpen(card, conn);
   if (!readOnly) {
-    const w = TM.sendRowWords(conn, { nameOf: teamName });
+    const w = TM.sendRowWords(conn, { nameOf: teamName, people });
     const paid = TM.sendPaid(conn);
     const note = TM.sendPriceNote(conn);
     const canSend = send.kind === 'needs-you' || send.kind === 'unknown';

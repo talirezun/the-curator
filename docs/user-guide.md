@@ -3154,7 +3154,7 @@ the header and on the Send row.
    to your copy says **get updates**. A long Shared Brain name wraps inside its box (the full name
    shows when you point at it).
 2. **The Send row**, amber, only when pages wait: *“23 pages from Early Computing are ready to
-   send”*, then *your first send* (or *new or changed since ‹age›*) and the one sentence **The group
+   send”*, then *your first send* — only when Who wrote it has no entry for you, from any computer — or *new or changed since ‹age›* (your last send, here or elsewhere; v4.11.2) and the one sentence **The group
    gets an AI summary of each page, never your original files**, and **Send 23 · ≈ $…** — one
    button with its price inside. Send asks first, with the price; nothing leaves until you confirm.
    There is no separate “Before your first send” checklist (retired in v4.11.1): the Send row is the
