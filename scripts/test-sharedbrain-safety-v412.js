@@ -501,6 +501,7 @@ try {
           if (fake.repo === 'secondary403') return json(403, { message: 'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.' });
           if (fake.repo === '429') return json(429, { message: 'Too Many Requests' });
           if (fake.repo === 'forbidden') return json(403, { message: 'Resource not accessible by personal access token' });
+          if (fake.repo === '503') return json(503, { message: 'Service Unavailable' });
         }
         if (/^\/repos\/lab\/lab-notes(\?|$)/.test(rq.url)) return json(200, { full_name: 'lab/lab-notes', permissions: { pull: true, push: fake.push, admin: false } });
         if (/\/git\/trees\//.test(rq.url)) return json(200, { tree: [{ type: 'blob', path: `contributions/${FELLOW}/${SUB}.json`, sha: 's1' }], truncated: false });
@@ -558,6 +559,21 @@ try {
         const rlBack = await req('GET', `/${gid}/members?cached=1`);
         ok(rlBack.body.token && rlBack.body.token.verdict === 'works' && typeof rlBack.body.cached_at === 'string',
           'M1: once GitHub answers again, the cached members read "works" (the push asked again and kept)', JSON.stringify(rlBack.body.token));
+        // v4.12.0 re-audit A-3: a 5xx on GET /repos keeps the members cache
+        // (GitHub failing to answer is not a refusal); A-4: the re-asked push
+        // verdict is dated when it was asked, not with the older members read.
+        fake.repo = '503';
+        const r5a = await req('GET', `/${gid}/members`);
+        const before5 = repoReads();
+        const treeReads5 = fake.seen.filter((u) => /\/git\/trees\//.test(u)).length;
+        await new Promise((r) => setTimeout(r, 15));
+        const r5b = await req('GET', `/${gid}/members?cached=1`);
+        ok(r5a.status === 200 && r5b.body && typeof r5b.body.cached_at === 'string' && r5b.body.members.length === 1
+          && fake.seen.filter((u) => /\/git\/trees\//.test(u)).length === treeReads5 && repoReads() === before5 + 1,
+          'A-3: a 5xx push read keeps the members cached (a cached read answers from memory; only the push is asked again)', JSON.stringify({ a: r5a.status, b: r5b.body, n: repoReads() - before5 }));
+        ok(r5b.body.token && Date.parse(r5b.body.token.checked_at) > Date.parse(r5b.body.cached_at),
+          'A-4: the re-asked push verdict is dated at the re-ask, later than the members read', JSON.stringify(r5b.body.token));
+        fake.repo = 'ok';
         fake.repo = 'forbidden';
         const rlF = await req('GET', `/${gid}/members`);
         ok(rlF.body.token && rlF.body.token.verdict === 'rejected', 'control: a 403 that is NOT a rate limit still reads "rejected"', JSON.stringify(rlF.body.token));

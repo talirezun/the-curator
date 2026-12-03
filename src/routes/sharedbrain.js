@@ -1201,12 +1201,17 @@ router.get('/:id/members', gate, async (req, res) => {
       // v4.11.2 fix round (audit M1): an entry whose PUSH reading failed
       // (rate limit, offline) keeps its members; the push alone is asked
       // again on the next read and kept once GitHub answers.
+      // v4.12.0 (re-audit A-4): a re-ask is a new check — its verdict says
+      // "checked" at the time it was asked, never the older members read.
+      let checkedAt = hit.pushAt || hit.at;
       if (conn.storage_type === 'github' && hit.push && hit.push.push === null) {
         const again = await repoPushReading(conn);
         if (again) hit.push = again;
+        checkedAt = new Date().toISOString();
+        hit.pushAt = checkedAt;
       }
       const token = conn.storage_type === 'github' && hit.push !== undefined
-        ? tokenVerdictWithPush(conn, { ok: true, members: hit.members }, hit.push, hit.at)
+        ? tokenVerdictWithPush(conn, { ok: true, members: hit.members }, hit.push, checkedAt)
         : membersTokenVerdict(conn, { ok: true, members: hit.members }, hit.at);
       return res.json({ members: hit.members, self_fellow_id: conn.fellow_id, cached_at: hit.at, ...(token ? { token } : {}) });
     }
@@ -1230,7 +1235,9 @@ router.get('/:id/members', gate, async (req, res) => {
     // A REFUSED push reading (401/403/404: no access) forgets the entry. One
     // that only could not be read (rate limit, offline, odd shape) keeps the
     // members (audit M1); a cached read asks the push again (above).
-    if (push && push.push === null && typeof push.status === 'number') membersCache.delete(conn.id);
+    // v4.12.0 (re-audit A-3): only a REFUSAL (401/403/404) forgets; a 5xx is
+    // GitHub failing to answer, kept like a rate limit or an offline read.
+    if (push && push.push === null && (push.status === 401 || push.status === 403 || push.status === 404)) membersCache.delete(conn.id);
     else membersCache.set(conn.id, { sig, at, members: result.members, ...(push ? { push } : {}) });
     res.json({ members: result.members, self_fellow_id: conn.fellow_id, ...(wantCached ? { cached_at: at } : {}), ...(token ? { token } : {}) });
   } catch (err) {
