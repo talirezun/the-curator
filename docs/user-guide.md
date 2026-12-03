@@ -1685,7 +1685,7 @@ picture. The remembered-tab ids on disk did not change.)*
 | Part | What it holds |
 |---|---|
 | **Brain kicker and title** | *Agents' brain / Projects*, the project's name and **ⓘ** (what a project is, with a link to this section) |
-| **One line of state** | What is really on disk and on this computer: who saved last and which agent harnesses resume from it, with a **◆ N need a step** count while any need you, and a **Checking…** mark while the setup check runs |
+| **One line of state** | What is really on disk and on this computer: who saved last and which agent harnesses resume from it, with a **◆ N need a step** count while any need you (off Next session the count is a link that opens Next session's needs-you list, v4.11.2), and a **Checking…** mark while the setup check runs |
 | **Connect an agent harness** | **Always secondary** (outlined). It opens the [connect flow](#connect-an-agent--one-flow) in a drawer. The view's one primary button is elsewhere (below) |
 | **"···"** | **Copy the instructions** (the block for the file your agent harness reads, [§13b](#making-sure-your-agent-actually-does-it)) |
 
@@ -3173,8 +3173,10 @@ the header and on the Send row.
 4. **Who wrote it**: the people who have **sent** pages, each with their share; the shares always
    add up to 100%. Someone you invited appears after their first send. It is read from GitHub once
    and kept (*“As of 5 min ago · Check again”*); a send, a pull or a Combine reads it again. Pro
-   shows it as a table (pages, share, **Sends** ⓘ — how many times they sent — last and first
-   sent); your own row's badge reads *You*. An admin removes someone from **their** drawer.
+   shows it as a table (**Pages sent**, **Share of pages sent** ⓘ — distinct pages each person has
+   sent, so two people who sent the same page both count it — **Sends** ⓘ, how many times they
+   sent, last and first sent); your own row's badge reads *You*. Before anyone has sent, it reads
+   *Nobody has sent yet · you appear here after your first send* (v4.11.2). An admin removes someone from **their** drawer.
 5. **This connection**: one block, the same in Simple and Pro. Its row says your GitHub token's
    state, **checked when the page opens** in the same read as Who wrote it and kept with it for ten
    minutes: *✓ Token works · checked just now* (the token read the repository, and GitHub's
@@ -3189,7 +3191,8 @@ the header and on the Send row.
    Since the repository's permissions answer even before anyone has sent, *○ Can’t tell yet* is no
    longer drawn on the row for a GitHub brain (v4.11.2). A failed read is never followed by an older *✓ Token works*: the
    newest verdict stays until a newer read replaces it (v4.11.2). Pro adds the facts under the row, in the same block: **Repository**
-   (*owner/name · branch*), **Your copy** by name (*Lab Notes · read-only, on this computer*), **Last
+   (*owner/name · branch*; a Shared Brain in a local folder says **Where it lives** · *a folder on
+   this computer · plain markdown the group shares*), **Your copy** by name (*Lab Notes · read-only, on this computer*), **Last
    combine**, **Pages that failed to send** and **Admin token** (*kept on this computer*). The row's
    › opens a drawer — your GitHub token (**Check now**, **Replace token…**), what is shared, the
    admin token (**Rotate…**, admin only), the facts, and **Leave ‹name›…**, which asks first and
@@ -4715,6 +4718,10 @@ and how many updated — or *"nothing new written"* when the run changed no page
 page dropped, redirected or renamed, a shortened source — the same notes the old report listed).
 Press a row to open its **report** in the panel on the right: the new pages, the updated ones,
 every note in full, and what it cost.
+
+A file name with accents, curly quotes or another script (*Block Labs’ OCC.pdf*, *日本.md*) is
+kept exactly as written, in `raw/` and on the row (v4.11.2; a file added before keeps the name it
+was saved under).
 
 The list is read from the domain's log, so it also shows runs from your other computers. The split
 into new and updated pages, and the cost, are kept only for recent runs on this computer; an older
@@ -6887,7 +6894,7 @@ instead — a `git pull` there cannot bring a file this Mac never pushed.
 | Instruction file **doesn't name the domain** | This project's name is in more than one domain, and the block doesn't say which, so the agent harness's calls are refused as ambiguous | **Copy instructions** (they name the domain), replace the block, commit and push — or add `domain "‹domain›"` to its calls yourself | Same |
 | Instruction file's block **runs past what the tool reads** | The tool caps how much of the file it loads, and the block starts or ends after that cap | Move the block to the top, commit and push | Same |
 | A tool's newest save **went under another name** (a "wrong-name save") | See "The wrong-name save," above | Nothing, if the block here is current; otherwise fix the block | This one, or wherever it saved |
-| A **skill is outdated**, or **one of the two is missing** | The installed copy differs from what this app carries, or only one skill is there | Download the current `.zip`, replace (or add) the folder, start a new session | This one |
+| A **skill is outdated**, or **one of the two is missing** | The installed copy differs from what this app carries, or only one skill is there. The line names which changed and which is current (*"my-curator changed in this update · curator-continuity is current"*, v4.11.2) | Download the current `.zip`, replace (or add) the folder, start a new session | This one |
 | **This project's folder isn't on this Mac** | The repository path saved earlier no longer exists here | Clone it, then choose the folder | This one |
 | **`.curator-project` is missing** | Agents and hooks here can't tell which project this folder is | If another computer has saved this project, `git pull` first; otherwise create the one-line file, commit and push | The repository |
 | **`.curator-project` names another project** | Every agent here would open the wrong project | Rewrite it, commit and push | Same |
