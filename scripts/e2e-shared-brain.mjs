@@ -197,6 +197,15 @@ try {
   await until("Lab Notes' page in Team's brain with Send's confirm open", (s) => !!document.querySelector(s + ' .sbp-confirm'), LAB_PAGE, 20000);
   await until('the price', (s) => /≈ /.test((document.querySelector(s + ' .tb-need-card') || {}).innerText || ''), LAB_PAGE, 15000);
   await delay(500);
+  {
+    // R4 (v4.11.2 fix round): the Who wrote it legend starts where the rows' content does.
+    await until('the Who wrote it legend', (s) => !!document.querySelector(s + ' .tb-people-key') && !!document.querySelector(s + ' .tb-person'), LAB_PAGE, 15000).catch(() => null);
+    const r4 = await page.evaluate((s) => { const k = document.querySelector(s + ' .tb-people-key'); const r = document.querySelector(s + ' .tb-person');
+      if (!k || !r) return { missing: [!!k, !!r] };
+      const at = (e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e).paddingLeft);
+      return { key: Math.round(at(k)), row: Math.round(at(r)) }; }, LAB_PAGE);
+    step('R4: the Who wrote it legend ("Pages sent · Share of pages sent") starts on the rows\' inner padding', !r4.missing && Math.abs(r4.key - r4.row) <= 1, JSON.stringify(r4));
+  }
   let t = await mainWords();
   let a = await active();
   step("Goes to (real pointer) lands on Lab Notes' page in Team's brain", await page.evaluate(() => document.querySelector('#rail [data-view="shared"]').getAttribute('aria-current') !== null || document.documentElement.hasAttribute('data-no-sidebar'))
