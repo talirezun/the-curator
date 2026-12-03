@@ -10,8 +10,8 @@
 // THE ONE ROW SHAPE (B-5): icon · title + reason line (its own units) · marker ·
 // ONE button · ›. Free repairs first, then Your choices (the approved needs
 // surface, amber), then Not checked yet, then the two quiet rows. In Pro the
-// same rows carry two more cells, Affects and Last time (y7), and a check with
-// nothing open reads "✓ Clear". Never-hide: every warning, cost, confirm and
+// same rows carry two more cells, Affects and Last repair here (y7), and a
+// check with nothing open affects "nothing open" with a ✓ Clear marker. Never-hide: every warning, cost, confirm and
 // outcome the rows carry is the same in both modes — Pro only ADDS cells.
 //
 // Row nodes keep the attributes the Health press rule and morph key on:
@@ -33,6 +33,8 @@ const n = (v) => Number(v || 0).toLocaleString('en-US');
 
 /** A check with nothing open, in Pro's Affects cell (y7): the ready shape + "Clear". */
 const CLEAR = '<span class="kit-mk kit-mk-ready" data-state="ready">' + markerShape('ready') + '<span class="kit-mk-word">Clear</span></span>';
+/** Pro's Last repair here with no record on this computer (gate final #2). */
+export const NONE_HERE = '<span class="yh-none">none here</span>';
 const CHEV = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
 /** The › that opens a row's drawer: a button carrying data-health-open. */
@@ -75,10 +77,15 @@ export function healthRow(o) {
   const ic = need ? 'kit-home-need-ic yh-ic' : 'yh-ic';
   const reason = (o.reason ? escapeHtml(o.reason) : '') +
     (o.deletes ? '<span class="yh-delete-note">' + (o.reason ? ' · ' : '') + escapeHtml(o.deletes) + '</span>' : '');
+  // Gate final #2 (y7): Affects says what a check affects — a check with
+  // nothing open affects "nothing open", and its ✓ Clear is the row's MARKER
+  // (the state's own place), never a status in the Affects column. Last
+  // repair here with no record says "none here", never a bare dash.
   const pro = o.pro
-    ? '<span class="yh-cell yh-affects">' + (o.clear ? CLEAR : escapeHtml(o.pro.affects || '')) + '</span>' +
-      '<span class="yh-cell yh-last">' + (o.pro.lastHtml || '—') + '</span>'
+    ? '<span class="yh-cell yh-affects">' + (o.clear ? 'nothing open' : escapeHtml(o.pro.affects || '')) + '</span>' +
+      '<span class="yh-cell yh-last">' + (o.pro.lastHtml || NONE_HERE) + '</span>'
     : '';
+  if (o.clear && !o.markerHtml) o = { ...o, markerHtml: CLEAR };
   return '<li class="' + cls + (o.pro ? ' yh-row-pro' : '') + '" data-group-key="' + o.key + '" data-row-key="group:' + o.key + '"' + (need ? ' data-state="needs-you"' : '') + '>' +
     '<span class="' + ic + '">' + icon(o.icon || 'page', { size: 16 }) + '</span>' +
     '<span class="yh-text"><span class="yh-title">' + escapeHtml(o.title) + '</span>' +
@@ -96,7 +103,7 @@ export function healthRow(o) {
 
 /** Pro's column heads (y7), drawn once above the lanes. */
 export function proHead() {
-  return '<div class="yh-pro-head" aria-hidden="true"><span>Check</span><span>Affects</span><span>Last time</span></div>';
+  return '<div class="yh-pro-head" aria-hidden="true"><span>Check</span><span>Affects</span><span>Last repair here</span></div>';
 }
 
 /** Pro's ONE table (y7): the column heads, then every lane as sub-head + rows. */

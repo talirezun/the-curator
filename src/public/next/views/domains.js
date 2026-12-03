@@ -53,7 +53,7 @@ import { restoreWalks } from './health-family.js';
 import { createCompareAll } from './health-compare.js';
 // Your brain › Health (B-4 … B-8): what it says (DOM-free) and how it is drawn.
 import { HEALTH_CHECKS, healthTally, ringLegend, freeRows, choiceRows, freeRepairScope, healthPrimary, affectsText, lastTimeOf, pagesOf } from './domain/health-model.js';
-import { ringCard, healthRow, lane, nothingCard, quietRows, proTable } from './domain/health-page.js';
+import { ringCard, healthRow, lane, nothingCard, quietRows, proTable, NONE_HERE } from './domain/health-page.js';
 import { marker, markerShape } from '../shared/status.js';
 import { drawerContent, drawerSection, drawerChecks, drawerNote, drawerMarkup } from '../shared/drawer.js';
 import { infoTip } from '../shared/button.js';
@@ -7926,7 +7926,7 @@ function changeRecordsWanted() {
 // Pro's Last time cell: the newest Recent change of that check on THIS computer.
 function lastTimeHtml(key) {
   const last = lastTimeOf(key, state.changeRecords);
-  if (!last) return '—';
+  if (!last) return NONE_HERE;
   return escapeHtml(last.verb) + ' <span data-age-at="' + escapeHtml(last.at) + '" data-age-text>' + escapeHtml(relTime(last.at)) + '</span>';
 }
 
@@ -8028,7 +8028,10 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
         afterHtml: renderAnchorHere('group:' + r.key, crossMountBusy),
       });
     });
-    if (pro) for (const [k, t] of PRO_CLEAR_CHOICE) if (!choices.some((r) => r.key === k)) rows.push(clearRow(k, t));
+    // Gate final #2 (y7 vs y2): "Two pages may be the same" is Clear only once
+    // the AI has compared every pair; until then Pro, like Simple, says so in
+    // Not checked yet (the compare row, its price on its button) — never Clear.
+    if (pro) for (const [k, t] of PRO_CLEAR_CHOICE) if (!choices.some((r) => r.key === k) && (k !== 'duplicates' || compareCoverageDone())) rows.push(clearRow(k, t));
     const end = renderAnchorHere('lane-end:decision', crossMountBusy);
     const trace = renderLaneTrace('decision');
     const aside = '<span class="yh-trace">' + trace + '</span>';
@@ -8089,6 +8092,16 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
 // THE NOT-CHECKED ROW: Possible duplicates, an AI-paid offer (B-5c, F1). The same
 // reading, quote, job and gate as the Compare row before it; drawn in the one row
 // shape. "○ Not checked" until a comparison ran; "✓ Checked" once every pair was.
+/** Every candidate pair compared (or none to compare) — the compare row's own
+ *  "Checked" rule, for Pro's duplicates row (gate final #2). */
+function compareCoverageDone() {
+  const s = activeSemanticScan();
+  const q = activeSemanticQuote();
+  const est = q && q.est && !q.est.error ? q.est : null;
+  const c = (s && s.coverage) || (est ? semanticCoverageFrom(est) : null);
+  return !!(c && (c.total === 0 || c.left === 0));
+}
+
 function renderCompareRowV2(runsOn, busy, crossMountBusy, hold, readonly) {
   const s = activeSemanticScan();
   const q = activeSemanticQuote();

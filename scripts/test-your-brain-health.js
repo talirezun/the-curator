@@ -88,7 +88,7 @@ function extractConstBlock(source, name) {
 // ═══════════════════════════════════════════════════════════════════════════
 // THE SANDBOX: the view's Health renderers, as shipped.
 // ═══════════════════════════════════════════════════════════════════════════
-const FNS = ['renderYourBrainHealth', 'healthRescanButton', 'renderCompareRowV2', 'healthChoiceInputs', 'healthPaidButton', 'healthReviewButton',
+const FNS = ['renderYourBrainHealth', 'healthRescanButton', 'renderCompareRowV2', 'compareCoverageDone', 'healthChoiceInputs', 'healthPaidButton', 'healthReviewButton',
   'lastTimeHtml', 'stateAttrs', 'quickAiButton', 'renderLaneTrace', 'n0', 'healthScanLabel', 'recentChangeCount', 'costReadout',
   'formatUsd', 'relTime', 'healthDrawerContent', 'drawerIssueRows', 'renderIssueRow', 'renderShowMore', 'healthPageThatGoes',
   'deletedPageCount', 'describeDismissed', 'changeMeta', 'undoWords', 'listPages', 'renderOutcomeLine', 'renderAnchorStack',
@@ -363,14 +363,23 @@ section('§5 Never-hide and Simple/Pro parity over the REAL Health render');
   // Pro adds cells and Clear rows, never different words for the same thing.
   const pro = RENDER({ report: demoReport(), pairs: [PAIR], pro: true }).html;
   const pt = words(pro);
-  ok(/Check Affects Last time/.test(words(pro.replace(/aria-hidden="true"/g, ''))), 'Pro: the table\'s heads Check · Affects · Last time');
+  ok(/Check Affects Last repair here/.test(words(pro.replace(/aria-hidden="true"/g, ''))), 'Pro: the table\'s heads Check · Affects · Last repair here (gate final #2)');
   ok(/Links written with a folder name 1 page · 1 link/.test(pt) && /Two pages may be the same [^]*2 pages · 1 pair/.test(pt), 'Pro: Affects carries its units ("1 page · 1 link", "2 pages · 1 pair")');
   const cleanPro = words(RENDER({ report: cleanReport(), pro: true }).html);
-  ok((cleanPro.match(/Clear/g) || []).length === 10, 'Pro: every check with nothing open reads "✓ Clear" (5 free + 5 choice checks)', (cleanPro.match(/Clear/g) || []).length);
+  ok((cleanPro.match(/Clear/g) || []).length === 9, 'Pro: every check with nothing open reads "✓ Clear" (5 free + 4 choice checks; duplicates waits in Not checked yet until compared)', (cleanPro.match(/Clear/g) || []).length);
+  // Gate final #2 (y7 vs y2): one data model — duplicates is never Clear while its pairs are not compared.
+  { const cleanProHtml = RENDER({ report: cleanReport(), pro: true }).html;
+    const cleanSimple = words(RENDER({ report: cleanReport(), pro: false }).html);
+    ok(!/Two pages may be the same[^]{0,80}Clear/.test(words(cleanProHtml)) && /not compared yet/.test(words(cleanProHtml)) && /not compared yet/.test(cleanSimple),
+      'Pro: an uncompared wiki never reads "Two pages may be the same · Clear"; both modes say "not compared yet"', words(cleanProHtml).slice(0, 400));
+    ok(!/yh-affects">[^<]*<span class="kit-mk/.test(cleanProHtml) && /yh-affects">nothing open</.test(cleanProHtml),
+      'Pro: the Affects column never holds a status; a clear check affects "nothing open" and its ✓ Clear is the row\'s marker');
+    ok(/<span class="yh-cell yh-last"><span class="yh-none">none here<\/span><\/span>/.test(cleanProHtml) && !/yh-last">—</.test(cleanProHtml),
+      'Pro: no record → "none here", never a bare dash'); }
   ok(/8 checks/.test(cleanPro) && !/0\.\d s/.test(cleanPro), 'Pro: "· 8 checks" (known), no scan time (not in the report, so not claimed)');
   const lastPro = RENDER({ report: demoReport(), pro: true, mutate: (w) => { w.state.changeRecords = [{ id: '1', kind: 'missingBacklinks', at: '2026-11-20T10:00:00Z', title: 'x', pages: 1 }]; } }).html;
   ok(/repaired <span data-age-at="2026-11-20T10:00:00Z"/.test(lastPro), 'Pro: Last time from this computer\'s Recent changes ("repaired ‹age›")');
-  ok(MODEL.lastTimeOf('orphans', []) === null && /<span class="yh-cell yh-last">—<\/span>/.test(lastPro), 'no record, no claim: "—"');
+  ok(MODEL.lastTimeOf('orphans', []) === null && /<span class="yh-cell yh-last"><span class="yh-none">none here<\/span><\/span>/.test(lastPro), 'no record, no claim: "none here"');
   // Merge leftover c (2026-12-03): the column was "—" on every row in the running app, because the
   // records were read only when Recent changes was opened. Pro reads them; Simple still waits for the list.
   { const wp = world({ pro: true }); const ws = world({ pro: false }); const wo = world({ pro: false }); wo.state.expandedGroups.add('changes');

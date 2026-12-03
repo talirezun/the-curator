@@ -8971,7 +8971,7 @@ Every row has the same shape: an icon, a title, one line that says what it affec
 
 **The drawer.** A row's **›** opens the right-side drawer: *Your brain · Health*, the title, a line that says what it means (*◆ Merging deletes 1 page · Early Computing*), the list itself — each item with its own action, such as **Leave as is** — and the buttons at the foot. A merge's foot names what it deletes (**Merge · deletes concepts/google…**); pressing it closes the drawer and asks you **on the row** first, with the undo warning, and nothing is deleted until you say yes. *What the merge does* is listed as checks: the lines move into the page that stays under *Merged from ‹page›*, links are pointed at it, and no line is lost — checked before anything is deleted.
 
-**Pro** draws the same list as one table — **Check · Affects · Last time** — with every check listed (*✓ Clear* when nothing is open) and *Last time* from Recent changes on this computer (*repaired 2 weeks ago*, or *—*). The buttons and the primary are the same.
+**Pro** draws the same list as one table — **Check · Affects · Last repair here** — with every check listed (a check with nothing open affects *nothing open* and carries a *✓ Clear* marker) and *Last repair here* from Recent changes on this computer (*repaired 2 weeks ago*, or *none here*). **Two pages may be the same** reads *Clear* only once the AI has compared every pair; until then it waits under **Not checked yet** with its priced **Compare** button, exactly as in Simple. The buttons and the primary are the same.
 
 A long list in a drawer shows 20 items and **Show N more**.
 
