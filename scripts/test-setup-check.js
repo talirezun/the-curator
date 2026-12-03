@@ -998,5 +998,21 @@ section('§D12 every to-fix line has a Simple twin, in the Simple words (v4.6.0,
 }
 
 rmSync(ROOT, { recursive: true, force: true });
+section('§O4 (v4.11.2) — where new skills are offered, which skill changed and which is current');
+{
+  const mk = (a, b) => [{ skill: 'my-curator', dir: '/x/my-curator', match: a }, { skill: 'curator-continuity', dir: '/x/curator-continuity', match: b }];
+  ok(S.skillsChangeLine(mk(false, true)) === 'my-curator changed in this update · curator-continuity is current', 'one differs, one identical: "my-curator changed in this update · curator-continuity is current"', S.skillsChangeLine(mk(false, true)));
+  ok(S.skillsChangeLine(mk(true, false)) === 'curator-continuity changed in this update · my-curator is current', '…the other way round, by the comparison', S.skillsChangeLine(mk(true, false)));
+  ok(S.skillsChangeLine(mk(false, false)) === 'my-curator and curator-continuity changed in this update', 'both differ: both named as changed, none as current', S.skillsChangeLine(mk(false, false)));
+  ok(S.skillsChangeLine(mk(true, true)) === '', 'both identical: nothing to say (nothing is offered)');
+  // Through the real check: a harness's two installed skills, one edited.
+  const H5 = path.join(ROOT, 'home-o4');
+  const ag = row(S.collectMachineSetup({ home: H5, repo: REPO, skillsDir, domainsDir: DOMAINS }), 'antigravity');
+  const fixture = { ...ag, skills: { state: S.STATES.FIX, roots: ['/x'], installed: mk(false, true) } };
+  const v = S.machineRowVerdicts(fixture, H5);
+  ok(v.skill && /^my-curator changed in this update · curator-continuity is current\. /.test(v.skill.detail) && /^my-curator changed in this update · curator-continuity is current\. /.test(v.skill.simpleDetail),
+    'the to-fix item beside the .zip says it, in Pro and in Simple (any harness: the line is the comparison’s)', v.skill && v.skill.simpleDetail);
+}
+
 console.log(`\n${failed ? '✗' : '✓'} test-setup-check: ${passed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;

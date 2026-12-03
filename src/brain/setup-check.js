@@ -2169,6 +2169,21 @@ function bridgeItem(id, label, m) {
 }
 
 /** The skills to-fix: which skill, where, and only the stale one's download. */
+/**
+ * v4.11.2 (O4): where the app offers new skills, WHICH changed and which is
+ * current, from the file-by-file comparison (`installed[].match`), any
+ * harness: "my-curator changed in this update · curator-continuity is
+ * current". '' when nothing differs. Pure.
+ */
+export function skillsChangeLine(installed) {
+  const list = Array.isArray(installed) ? installed.filter((s) => s && typeof s.skill === 'string') : [];
+  const changed = [...new Set(list.filter((s) => s.match === false).map((s) => s.skill))];
+  if (!changed.length) return '';
+  const current = [...new Set(list.filter((s) => s.match === true).map((s) => s.skill))].filter((n) => !changed.includes(n));
+  const and = (xs) => xs.join(' and ');
+  return `${and(changed)} changed in this update` + (current.length ? ` · ${and(current)} ${current.length === 1 ? 'is' : 'are'} current` : '');
+}
+
 function skillsItem(id, label, skills, home) {
   const installed = skills.installed || [];
   const stale = installed.filter((s) => s.match === false);
@@ -2176,10 +2191,12 @@ function skillsItem(id, label, skills, home) {
     const folders = [...new Set(stale.map((s) => path.dirname(s.dir)))];
     const names = stale.map((s) => s.skill);
     return item({ tool: id, kind: 'skills', reason: 'outdated', skills: names, folder: folders[0], folderDisplay: tildeUnder(home, folders[0]),
+      changeLine: skillsChangeLine(installed),
       text: `${label}’s ${names.join(' and ')} skill${names.length === 1 ? ' is' : 's are'} older than the copy this app carries (in ${folders.map((f) => tildeUnder(home, f)).join(' and ')}).`,
-      detail: `Download the current .zip, replace the folder with it, then start a new ${label} session.`,
+      // O4 (v4.11.2): the detail beside the .zip says which changed and which is current.
+      detail: `${skillsChangeLine(installed)}. Download the current .zip, replace the folder with it, then start a new ${label} session.`,
       simpleText: `${label}’s ${names.join(' and ')} skill${names.length === 1 ? ' is' : 's are'} older than the copy this app carries.`,
-      simpleDetail: `Get the current skill, put it in place of the old folder, then start a new ${label} session.`,
+      simpleDetail: `${skillsChangeLine(installed)}. Get the current skill, put it in place of the old folder, then start a new ${label} session.`,
     }, [...[...new Set(names)].map((n) => FIX.downloadSkill(n)), FIX.reveal(stale[0].dir, 'Reveal the folder')]);
   }
   const have = [...new Set(installed.map((s) => s.skill))];

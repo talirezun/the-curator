@@ -118,7 +118,8 @@ const CC_MACHINE = {
   ok('an outdated skill gives a skill verdict', !!v.skill);
   eq('…whose text is Setup’s own sentence, word for word',
     v.skill.text, 'Antigravity’s my-curator skill is older than the copy this app carries (in ~/.gemini/config/plugins/the-curator/skills).');
-  eq('…with Setup’s own instruction', v.skill.detail, 'Download the current .zip, replace the folder with it, then start a new Antigravity session.');
+  // v4.11.2 (O4): the instruction now leads with WHICH skill changed (only my-curator is installed here).
+  eq('…with Setup’s own instruction, led by which skill changed', v.skill.detail, 'my-curator changed in this update. Download the current .zip, replace the folder with it, then start a new Antigravity session.');
   eq('…the Download and Reveal actions, in that order', v.skill.fixes.map((f) => f.kind).join(','), 'download-skill,reveal');
   eq('…the download is the app’s own skill .zip', v.skill.fixes[0].href, '/api/setup/skills/my-curator.zip');
   eq('…the reveal opens the skill folder', v.skill.fixes[1].path, SKILL_DIR);
