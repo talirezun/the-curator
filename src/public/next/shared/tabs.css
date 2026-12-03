@@ -126,3 +126,9 @@
   }
 }
 /* (its keyframes, kit-tabs-more, live in shell.css: a kit sheet holds class rules only) */
+
+/* v4.11.2 (gate F4): a tab pressed with the mouse shows no ring — the
+   ring is for keyboard focus only (:focus-visible, and not after a pointer
+   press that re-rendered the strip and handed focus back by script). */
+.kit-tab:focus:not(:focus-visible) { outline: none; }
+:root[data-input="pointer"] .kit-tab:focus-visible { outline: none; }

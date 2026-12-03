@@ -8,7 +8,10 @@
 .kit-drawer-title-row { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
 .kit-drawer-title { margin: 0; font: var(--weight-semibold) var(--text-xl)/1.2 var(--font-sans); letter-spacing: -0.01em; color: var(--text); overflow-wrap: anywhere; }
 .kit-drawer-title:focus { outline: none; }
-.kit-drawer-title:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-control); }
+/* v4.11.2 (gate F4): the title takes focus only so a screen reader starts
+   there (tabindex -1, never a control); it never draws a ring that makes it
+   look like a field. */
+.kit-drawer-title:focus-visible { outline: none; }
 .kit-drawer-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); margin: 0; font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); color: var(--text-2); }
 .kit-drawer-body { display: grid; gap: var(--space-10); align-content: start; flex: 1; min-width: 0; }
 .kit-drawer-sec { display: grid; gap: var(--space-5); }

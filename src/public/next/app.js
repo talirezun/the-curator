@@ -3932,6 +3932,12 @@ import { maybeShowOnboarding } from './views/onboarding.js';
 // composer's model/length picker is view-owned; its own Escape handling
 // lives in views/chat.js, wired up only while Chat is the mounted view.
 
+// v4.11.2 (gate F4): the last input's kind, so a ring drawn after a MOUSE
+// press (a tab re-rendered and re-focused by script) is not shown; a key
+// press brings the rings back. CSS reads :root[data-input].
+document.addEventListener('pointerdown', () => { document.documentElement.setAttribute('data-input', 'pointer'); }, true);
+document.addEventListener('keydown', (e) => { if (!e.metaKey && !e.ctrlKey) document.documentElement.setAttribute('data-input', 'key'); }, true);
+
 // Release 6.1: Tab stays inside an open DRAWER (shared/drawer.js trapTab).
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab' || !state.reader || !state.reader.drawer) return;
