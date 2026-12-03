@@ -27,7 +27,8 @@
  *   · `free`      — the rows of Health's "Free repairs" (freeRows): never a
  *                   need; said in neutral words.
  *   An entry kept before `choices` was recorded is served without it, and
- *   the views read that as "not checked", never as a guess.
+ *   the views read that as "not checked", never as a guess — unless its
+ *   issue count is 0, which is certainly 0 choices and 0 free repairs.
  *
  * STALE, HONESTLY. Every write path that changes a wiki's content through the
  * app — ingest, compile (app and MCP), a sync pull — also touches log.md, so
@@ -136,7 +137,8 @@ export async function recordHealthSummary(domain, report) {
 /**
  * The served summary for each of `domains`: `{count, choices, free, scannedAt,
  * stale}`, or absent (never scanned on this machine). `choices` and `free` are
- * null for an entry recorded before they were kept.
+ * null for an entry recorded before they were kept — except a legacy entry
+ * with `count === 0`, served as 0 and 0 (reaudit N1).
  */
 export async function readHealthSummaries(domains) {
   const all = await readAll();
@@ -146,7 +148,12 @@ export async function readHealthSummaries(domains) {
     if (!e || !Number.isInteger(e.count) || e.count < 0 || typeof e.scannedAt !== 'string') return;
     const mark = await wikiLogMark(d);
     const whole = (v) => (Number.isInteger(v) && v >= 0 ? v : null);
-    out[d] = { count: e.count, choices: whole(e.choices), free: whole(e.free), scannedAt: e.scannedAt, stale: mark !== (e.logMark ?? null) };
+    // Reaudit N1: an entry kept before `choices` was recorded whose issue
+    // count is 0 is CERTAINLY 0 choices and 0 free repairs (both are subsets
+    // of its issues); one with issues stays null ("checked before this
+    // update"), never guessed.
+    const legacyZero = e.count === 0 && e.choices === undefined && e.free === undefined;
+    out[d] = { count: e.count, choices: legacyZero ? 0 : whole(e.choices), free: legacyZero ? 0 : whole(e.free), scannedAt: e.scannedAt, stale: mark !== (e.logMark ?? null) };
   }));
   return out;
 }

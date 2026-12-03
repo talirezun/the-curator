@@ -148,7 +148,18 @@ section('1. The store');
   writeFileSync(f, JSON.stringify(all));
   const lg = (await hs.readHealthSummaries(['legacy'])).legacy;
   ok(lg && lg.count === 6 && lg.choices === null && lg.free === null, '1.14 a legacy entry is served with choices and free null (never guessed from its issue total)', JSON.stringify(lg));
-  await hs.forgetHealthSummary('legacy');
+  // Reaudit N1: a legacy entry with NO issues is certainly 0 choices, 0 free.
+  const all2 = JSON.parse(readFileSync(f, 'utf8'));
+  all2.legacy0 = { count: 0, scannedAt: '2026-09-01T00:00:00.000Z', logMark: null };
+  // Reaudit m21: a kept choices/free that is negative or not whole is never served as it is.
+  all2.badneg = { count: 3, choices: -2, free: 1.5, scannedAt: '2026-09-01T00:00:00.000Z', logMark: null };
+  all2.badstr = { count: 3, choices: '2', free: 2.0000001, scannedAt: '2026-09-01T00:00:00.000Z', logMark: null };
+  writeFileSync(f, JSON.stringify(all2));
+  const r2 = await hs.readHealthSummaries(['legacy0', 'badneg', 'badstr']);
+  ok(r2.legacy0 && r2.legacy0.choices === 0 && r2.legacy0.free === 0, '1.15 a legacy entry with 0 issues is served as 0 choices and 0 free repairs (reaudit N1)', JSON.stringify(r2.legacy0));
+  ok(r2.badneg && r2.badneg.choices === null && r2.badneg.free === null, '1.16 a negative or fractional kept choices/free is served as null, never as it is (m21)', JSON.stringify(r2.badneg));
+  ok(r2.badstr && r2.badstr.choices === null && r2.badstr.free === null, '1.17 a string or near-integer kept choices/free is served as null (m21)', JSON.stringify(r2.badstr));
+  for (const k of ['legacy', 'legacy0', 'badneg', 'badstr']) await hs.forgetHealthSummary(k);
   await hs.forgetHealthSummary('pin-a');
 }
 

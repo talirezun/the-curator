@@ -183,11 +183,28 @@ export function homeCards(o = {}) {
     };
   });
   const cap = (rows) => ({ rows: rows.slice(0, 3), more: Math.max(0, rows.length - 3) });
+  // Reaudit N1: how many of each card's sources (ALL of them, not only the
+  // three drawn) the app could not say anything about — a domain never
+  // scanned or scanned before a change, a project with no fresh reading, a
+  // send count that could not be taken. Home's clear line counts them.
+  const teamUnknown = conns.filter((c) => TM.sendState(c, now).kind === 'unknown').length;
   return {
-    you: { ...cap(you), empty: 'No domain yet' },
-    team: { ...cap(team), empty: teamOn ? 'You’re in no Shared Brain yet' : 'Shared Brain is off on this computer' },
-    agents: { ...cap(agents), empty: 'No project yet' },
+    you: { ...cap(you), unchecked: you.filter((r) => r.kind === 'unknown').length, empty: 'No domain yet' },
+    team: { ...cap(team), unchecked: teamUnknown, empty: teamOn ? 'You’re in no Shared Brain yet' : 'Shared Brain is off on this computer' },
+    agents: { ...cap(agents), unchecked: agents.filter((r) => r.kind === 'unknown').length, empty: 'No project yet' },
   };
+}
+
+/**
+ * Reaudit N1 — HOME'S CLEAR LINE. Empty needs list: "✓ Nothing needs you
+ * right now" ONLY when every source was read; when any is unknown, a neutral
+ * "○ Nothing found · N not checked" — not checked is neither a need nor a
+ * clearance. `cards` is homeCards' result.
+ */
+export function homeClearLine(cards) {
+  const n = HOME_BRAINS.reduce((t, b) => t + (cards && cards[b] && Number.isInteger(cards[b].unchecked) ? cards[b].unchecked : 0), 0);
+  return n > 0 ? { kind: 'unknown', word: 'Nothing found · ' + fmtCount(n) + ' not checked', unchecked: n }
+    : { kind: 'ready', word: 'Nothing needs you right now', unchecked: 0 };
 }
 
 /** The header's one sentence: the knowledge is yours, and the backup. The

@@ -18,7 +18,7 @@ import { primaryCount, quietLine } from '../../shared/bands.js';
 import { count } from '../../shared/labels.js';
 import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
-import { BRAIN_NAMES, HOME_BRAINS } from './model.js';
+import { BRAIN_NAMES, HOME_BRAINS, homeClearLine } from './model.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -82,7 +82,11 @@ export function homePageHtml(m) {
   const statusMark = '';
   const loadingNeeds = m.loading
     ? '<section class="hm-needs" aria-busy="true"><h2 class="hm-sec-head">Needs you</h2><div class="hm-sk">' + skeletonRows(2) + '<span class="visually-hidden">Reading what needs you…</span></div></section>'
-    : (needs.length ? needsList(needs) : '<p class="hm-clear">' + mark('ready', 'Nothing needs you right now') + '</p>');
+    : (needs.length ? needsList(needs) : (() => {
+      // Reaudit N1: never a ✓ over sources the app has not read.
+      const cl = homeClearLine(m.cards);
+      return '<p class="hm-clear" data-hm-clear="' + cl.kind + '">' + mark(cl.kind, cl.word) + '</p>';
+    })());
   const missing = Array.isArray(m.missing) && m.missing.length
     ? '<p class="hm-quiet">' + esc(m.missing.map((b) => BRAIN_NAMES[b]).join(' and ')) + ' could not be read just now, so ' + (m.missing.length === 1 ? 'it adds' : 'they add') + ' nothing to this list. <button type="button" class="kit-link" data-hm-act="retry">Read again</button></p>'
     : '';

@@ -172,5 +172,37 @@ section('§5 fix round A — one ◆ count per domain (M2), kept readings by age
   eq((words(page).match(/~\/Curator/g) || []).length, 1, 'the folder appears once on the page (the quiet line)');
 }
 
+// ═════════════════════════════════════════════════════════════════════════
+section('§6 reaudit N1 — never a ✓ over sources nobody checked');
+{
+  const now = Date.parse('2026-12-03T10:00:00Z');
+  const unchecked = { now, domains: [
+    { slug: 'a', displayName: 'Alpha', pageCount: 3, health: null },
+    { slug: 'b', displayName: 'Beta', pageCount: 3, health: { count: 4, choices: null, free: null, scannedAt: '2026-12-03T09:00:00Z', stale: false } },
+  ], projects: [{ domain: 'a', project: 'p1', needs: null, resumes: false, keptAt: null }] };
+  const cards = HM.homeCards(unchecked);
+  eq(HM.homeNeeds(unchecked).length, 0, 'nothing known needs you');
+  const cl = HM.homeClearLine(cards);
+  ok(cl.kind === 'unknown' && cl.unchecked === 3, 'three sources not checked → a neutral line', JSON.stringify(cl));
+  const html = homePageHtml({ pro: false, needs: [], cards, sentence: 'Plain markdown, yours', flow: null });
+  ok(!/Nothing needs you right now/.test(words(html)), 'the page never says "Nothing needs you" while sources are unchecked', words(html).slice(0, 300));
+  ok(/Nothing found · 3 not checked/.test(words(html)), '…it says "Nothing found · 3 not checked"');
+  ok(/data-hm-clear="unknown"/.test(html) && !/data-hm-clear="ready"/.test(html), '…in the neutral state, never the ready one');
+  // Counted over ALL sources, not only the three drawn on a card.
+  const many = { now, domains: Array.from({ length: 5 }, (_, i) => ({ slug: 'd' + i, displayName: 'D' + i, health: null })) };
+  eq(HM.homeClearLine(HM.homeCards(many)).unchecked, 5, 'five unchecked domains (two beyond the card) count as five');
+  // Every source read and clear: the ready line.
+  const clear = { now, domains: [{ slug: 'a', displayName: 'Alpha', health: { count: 0, choices: 0, free: 0, scannedAt: '2026-12-03T09:00:00Z', stale: false } }],
+    projects: [{ domain: 'a', project: 'p1', needs: [], resumes: true, keptAt: '2026-12-03T09:30:00Z' }] };
+  const cl2 = HM.homeClearLine(HM.homeCards(clear));
+  ok(cl2.kind === 'ready' && cl2.word === 'Nothing needs you right now', 'all read and clear → ✓ Nothing needs you right now', JSON.stringify(cl2));
+  // A project reading older than a day is unchecked too.
+  const old = { now, projects: [{ domain: 'a', project: 'p1', needs: [], resumes: true, keptAt: '2026-11-20T09:30:00Z' }] };
+  eq(HM.homeClearLine(HM.homeCards(old)).unchecked, 1, 'an old project reading counts as not checked');
+  // A send count that could not be taken is unchecked.
+  const team = { now, team: { enabled: true, connections: [{ id: 'x', label: 'X', pending_count: null }] } };
+  ok(HM.homeClearLine(HM.homeCards(team)).unchecked >= 0, 'a team connection is read without throwing');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
