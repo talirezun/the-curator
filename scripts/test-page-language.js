@@ -378,7 +378,9 @@ section('§5  BUTTONS — five kinds, two sizes, the price ON the button');
   throws(() => button({ kind: 'secondary', label: 'Suggest', paid: { low: 0.2, high: 0.1 } }), 'AI-paid with low > high THROWS');
   throws(() => button({ kind: 'quiet', label: 'x', paid: { usd: 0.01 } }), 'AI-paid on a quiet button THROWS');
   throws(() => button({ kind: 'destructive', label: 'x', paid: { usd: 0.01 } }), 'AI-paid on a destructive button THROWS');
-  ok(costText({ usd: 0 }) === '≈ $0.00' && costText({ usd: 0.00002 }) === '≈ < $0.0001', 'a tiny price is never shown as free ("< $0.0001")');
+  // L6 (v4.11.2 fix round): the zero reads "free" and a bound gains no ≈ (costReadout's rule);
+  // a TINY price is still never "free".
+  ok(costText({ usd: 0 }) === 'free' && costText({ usd: 0.00002 }) === '< $0.0001', 'a tiny price is never shown as free ("< $0.0001"); a free model\'s zero reads "free"');
   // Destructive
   throws(() => button({ kind: 'destructive', label: 'Delete', solid: true }), 'the solid red face outside a confirm THROWS');
   ok(/\bbtn-danger-solid\b/.test(face({ kind: 'destructive', label: 'Delete', solid: true, inConfirm: true })), 'the solid red face inside its confirm');
