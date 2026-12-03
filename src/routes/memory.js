@@ -4169,6 +4169,54 @@ router.get('/:domain/:project/capture', async (req, res) => {
  * itself, and clamping it a second time here is the two-copies-of-a-bound
  * shape.
  */
+// ═════════════════════════════════════════════════════════════════════════
+// GET /api/memory/:domain/:project/sessions?group=recent|past&offset&limit
+// v4.12.0 (C-5): Recent sessions (all within 7 days, uncapped) and Past
+// sessions (paged), with the age buckets. READ-ONLY; journals are read only
+// for the rows returned. Move to trash stays the one-scope DELETE above.
+// Registered before /:domain/:project.
+// ═════════════════════════════════════════════════════════════════════════
+router.get('/:domain/:project/sessions', async (req, res) => {
+  try {
+    const { domain, project } = req.params;
+    if (!await requireDomain(res, domain)) return;
+    const store = ws();
+    if (!validProjectName(store, project)) {
+      return res.status(400).json({ ok: false, reason: 'invalid_project', error: `"${project}" is not a usable project name.` });
+    }
+    const group = req.query.group === 'past' ? 'past' : 'recent';
+    const toInt = (v, d) => { const n = Number.parseInt(String(v ?? ''), 10); return Number.isFinite(n) && n >= 0 ? n : d; };
+    const offset = toInt(req.query.offset, 0);
+    const limit = Math.max(1, Math.min(200, toInt(req.query.limit, 50)));
+    if (typeof store.listSessions !== 'function') return res.status(500).json({ ok: false, error: 'Sessions are not available.' });
+    const r = await store.listSessions(domain, { project, group, offset, limit });
+    if (!r || !r.ok) return res.status(400).json({ ok: false, reason: r && r.reason, error: (r && r.message) || 'Could not list sessions.' });
+    const { installIdOf } = await import('../brain/tray-summary.js');
+    const { normaliseHarness } = await import('../brain/harness-names.js');
+    const keyOf = (m) => { const id = installIdOf(m); return id ? `install:${id}` : `host:${m}`; };
+    const computers = new Set((r.totals.machineIds || []).map(keyOf));
+    res.json({
+      ok: true, domain, project,
+      totals: { sessions: r.totals.sessions, saves: r.totals.saves, computers: computers.size },
+      buckets: r.buckets,
+      group: r.group, offset: r.offset, limit: r.limit, total: r.total,
+      rows: r.rows.map((x) => {
+        let h = null;
+        try { h = x.harness ? normaliseHarness(x.harness) : null; } catch { h = null; }
+        return {
+          scope: x.scope, machine: x.machine, computerKey: keyOf(x.machine),
+          headline: x.headline,
+          harnessId: h && h.id ? h.id : null, harnessLabel: h && h.label ? h.label : (x.harness || null),
+          savedAt: x.savedAt, saves: x.saves, ageGroup: x.ageGroup,
+        };
+      }),
+    });
+  } catch (err) {
+    console.error('[memory sessions]', err && err.message);
+    res.status(500).json({ ok: false, error: 'Could not list sessions.' });
+  }
+});
+
 router.get('/:domain/:project', async (req, res) => {
   await handleDetail(req, res, req.params.domain, req.params.project, false);
 });

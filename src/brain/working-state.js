@@ -4684,6 +4684,52 @@ export async function listScopeMachines(project, scope, opts = {}) {
 }
 
 /**
+ * The stat walk under a project's state root: every (scope, machine) pair that
+ * has a current.md, with its mtime — no journal read. Shared by
+ * listWorkingScopes (capped at MAX_INDEX_ENTRIES) and listSessions (v4.12.0,
+ * paged, uncapped). `rootMissing` = the state root could not be listed.
+ */
+async function statWalkPairs(project, prefix, root) {
+  let scopeDirs = [];
+  // D7: entries this module cannot address are COUNTED, not silently dropped.
+  let unlisted = 0;
+  try {
+    const all = (await readdir(root, { withFileTypes: true }))
+      .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+      .map(e => e.name);
+    const split = splitAddressable(all);
+    scopeDirs = split.safe;
+    unlisted += split.unlisted;
+  } catch {
+    return { rootMissing: true, pairs: [], unlisted: 0 };
+  }
+  const pairs = [];
+  for (const scope of scopeDirs) {
+    let machines = [];
+    try {
+      const all = (await readdir(path.join(root, scope), { withFileTypes: true }))
+        .filter(e => e.isDirectory() && !e.name.startsWith('.'))
+        .map(e => e.name);
+      const split = splitAddressable(all);
+      machines = split.safe;
+      unlisted += split.unlisted;
+    } catch { continue; }
+    for (const machine of machines) {
+      // Containment re-checked per pair — a symlinked scope/machine dir can
+      // arrive over sync, and readdir happily lists it.
+      const curAbs = resolveInsideState(project, `${prefix}${scope}/${machine}/${CURRENT_FILENAME}`);
+      if (!curAbs) continue;
+      try {
+        const st = await stat(curAbs);
+        if (!st.isFile()) continue;
+        pairs.push({ scope, machine, mtimeMs: st.mtimeMs, lastWriteAt: st.mtime.toISOString(), bytes: st.size });
+      } catch { /* no current.md under this pair */ }
+    }
+  }
+  return { rootMissing: false, pairs, unlisted };
+}
+
+/**
  * Index every (scope, machine) pair that has state, newest first.
  *
  * This is a HARD requirement, not a convenience: an agent starting cold with
@@ -4721,46 +4767,15 @@ export async function listWorkingScopes(project, opts = {}) {
       message: 'That project resolves outside the state folder.', scopes: [],
     };
   }
-  let scopeDirs = [];
-  // D7: entries this module cannot address are COUNTED, not silently dropped.
-  let unlisted = 0;
-  try {
-    const all = (await readdir(root, { withFileTypes: true }))
-      .filter(e => e.isDirectory() && !e.name.startsWith('.'))
-      .map(e => e.name);
-    const split = splitAddressable(all);
-    scopeDirs = split.safe;
-    unlisted += split.unlisted;
-  } catch {
+  const walk = await statWalkPairs(project, prefix, root);
+  if (walk.rootMissing) {
     return {
       ok: true, project: inner, domain: project, scopes: [], total: 0,
       distinctScopeCount: 0, truncated: false, unlistedEntries: 0,
     };
   }
-
-  const pairs = [];
-  for (const scope of scopeDirs) {
-    let machines = [];
-    try {
-      const all = (await readdir(path.join(root, scope), { withFileTypes: true }))
-        .filter(e => e.isDirectory() && !e.name.startsWith('.'))
-        .map(e => e.name);
-      const split = splitAddressable(all);
-      machines = split.safe;
-      unlisted += split.unlisted;
-    } catch { continue; }
-    for (const machine of machines) {
-      // Containment re-checked per pair — a symlinked scope/machine dir can
-      // arrive over sync, and readdir happily lists it.
-      const curAbs = resolveInsideState(project, `${prefix}${scope}/${machine}/${CURRENT_FILENAME}`);
-      if (!curAbs) continue;
-      try {
-        const st = await stat(curAbs);
-        if (!st.isFile()) continue;
-        pairs.push({ scope, machine, mtimeMs: st.mtimeMs, lastWriteAt: st.mtime.toISOString(), bytes: st.size });
-      } catch { /* no current.md under this pair */ }
-    }
-  }
+  const pairs = walk.pairs;
+  let unlisted = walk.unlisted;
 
   pairs.sort((a, b) => b.mtimeMs - a.mtimeMs);
   const total = pairs.length;
@@ -10074,5 +10089,111 @@ export async function getProjectContext(domain, project, opts = {}) {
       hiddenCount,
     },
     seen,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.12.0 (C-5): sessions — Recent / Past, paged and uncapped. ADDITIVE.
+// ─────────────────────────────────────────────────────────────────────────
+
+export const SESSION_GROUPS = Object.freeze(['recent7', 'd8to30', 'd31to90', 'older']);
+export const SESSIONS_PAGE_MAX = 200;
+const SESSION_JOURNAL_COUNT_MAX_BYTES = 2 * 1024 * 1024;
+const DAY_MS_WS = 24 * 60 * 60 * 1000;
+
+export function sessionAgeGroup(ms, now) {
+  const age = now - ms;
+  if (age <= 7 * DAY_MS_WS) return 'recent7';
+  if (age <= 30 * DAY_MS_WS) return 'd8to30';
+  if (age <= 90 * DAY_MS_WS) return 'd31to90';
+  return 'older';
+}
+
+/** Journal line count for one pair, bounded (a journal over 2 MB counts null). */
+async function journalLineCount(project, prefix, scope, machine) {
+  const abs = resolveInsideState(project, `${prefix}${scope}/${machine}/${JOURNAL_FILENAME}`);
+  if (!abs) return null;
+  try {
+    const st = await stat(abs);
+    if (!st.isFile()) return 0;
+    if (st.size > SESSION_JOURNAL_COUNT_MAX_BYTES) return null;
+    const text = await readFile(abs, 'utf8');
+    let n = 0;
+    for (const line of text.split('\n')) if (line.trim()) n++;
+    return n;
+  } catch { return 0; }
+}
+
+/**
+ * A project's sessions (one scope = one session; its newest machine pair names
+ * the row), grouped by age of the newest current.md (the stat walk's clock):
+ * recent ≤ 7 d · 8–30 · 31–90 · older. `group: 'recent'` returns every recent
+ * session (no cap); `group: 'past'` pages the rest (`offset`, `limit` ≤ 200).
+ * Journals are read only for the rows returned (headline, harness, agent-clock
+ * savedAt) and for the save counts (bounded, ≤ 2 MB each, else null).
+ * Read-only.
+ */
+export async function listSessions(project, opts = {}) {
+  if (!isSafeSegment(project)) return { ok: false, reason: 'invalid-project', message: `"${project}" is not a valid project name.` };
+  const inner = opts && opts.project !== undefined && opts.project !== null && opts.project !== '' ? String(opts.project) : project;
+  const prefix = projectPrefix(project, inner);
+  if (prefix === null) return { ok: false, reason: 'invalid-state-project', message: `"${opts.project}" is not a usable project name.` };
+  const root = prefix ? resolveInsideState(project, inner) : stateRoot(project);
+  if (!root) return { ok: false, reason: 'unsafe-path', message: 'That project resolves outside the state folder.' };
+  const group = opts.group === 'past' ? 'past' : 'recent';
+  const now = Number.isFinite(opts.now) ? opts.now : Date.now();
+  const offset = Number.isInteger(opts.offset) && opts.offset > 0 ? opts.offset : 0;
+  const limit = Number.isInteger(opts.limit) && opts.limit > 0 ? Math.min(opts.limit, SESSIONS_PAGE_MAX) : 50;
+  const walk = await statWalkPairs(project, prefix, root);
+  const byScope = new Map();
+  for (const p of walk.pairs) {
+    const e = byScope.get(p.scope) || { scope: p.scope, pairs: [], newest: null };
+    e.pairs.push(p);
+    if (!e.newest || p.mtimeMs > e.newest.mtimeMs) e.newest = p;
+    byScope.set(p.scope, e);
+  }
+  const sessions = [...byScope.values()].map((e) => ({ ...e, ageGroup: sessionAgeGroup(e.newest.mtimeMs, now) }))
+    .sort((a, b) => b.newest.mtimeMs - a.newest.mtimeMs || a.scope.localeCompare(b.scope));
+  const buckets = { recent7: 0, d8to30: 0, d31to90: 0, older: 0 };
+  for (const x of sessions) buckets[x.ageGroup]++;
+  const machines = new Set(walk.pairs.map((p) => p.machine));
+  let saves = 0;
+  let savesKnown = true;
+  for (const p of walk.pairs) {
+    const c = await journalLineCount(project, prefix, p.scope, p.machine);
+    if (c === null) savesKnown = false; else saves += c;
+  }
+  const inGroup = sessions.filter((x) => (group === 'recent' ? x.ageGroup === 'recent7' : x.ageGroup !== 'recent7'));
+  const page = group === 'recent' ? inGroup : inGroup.slice(offset, offset + limit);
+  const rows = [];
+  for (const x of page) {
+    const p = x.newest;
+    const f = await readPairJournalFacts(project, prefix, p.scope, p.machine, now, {});
+    let n = 0;
+    let known = true;
+    for (const q of x.pairs) {
+      const c = await journalLineCount(project, prefix, q.scope, q.machine);
+      if (c === null) known = false; else n += c;
+    }
+    const agentMs = f && f.writtenAt ? Date.parse(f.writtenAt) : NaN;
+    rows.push({
+      scope: x.scope,
+      machine: p.machine,
+      headline: f && typeof f.headline === 'string' ? f.headline : null,
+      harness: f && typeof f.harness === 'string' ? f.harness : null,
+      savedAt: Number.isFinite(agentMs) ? new Date(agentMs).toISOString() : p.lastWriteAt,
+      saves: known ? n : null,
+      ageGroup: x.ageGroup,
+    });
+  }
+  return {
+    ok: true,
+    project: inner, domain: project,
+    totals: { sessions: sessions.length, saves: savesKnown ? saves : null, machines: machines.size, machineIds: [...machines].sort() },
+    buckets,
+    group, offset: group === 'recent' ? 0 : offset, limit: group === 'recent' ? inGroup.length : limit,
+    total: inGroup.length,
+    rows,
+    unlistedEntries: walk.unlisted,
   };
 }
