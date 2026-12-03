@@ -481,12 +481,12 @@ try {
     const card = (scope, readonly = false) => {
       const newest = scope === null ? null : { scope, machine: 'm', headline: 'T', harnessLabel: 'Claude Code', writtenAt: new Date().toISOString() };
       const f = new Function('state', 'newestScope', 'prjSeconds', 'prjNewestDetail', 'splitHandoffPreamble', 'noteCardModel', 'renderMarkdown',
-        'effectiveSave', 'harnessOf', 'thisMachine', 'prjMachineName', 'formatAge', 'fmtCount', 'wsDeleteCardHtml', 'drawerContent', 'noteDrawerBody', 'wsDeleteLabel',
+        'effectiveSave', 'harnessOf', 'thisMachine', 'prjMachineName', 'formatAge', 'fmtCount', 'wsDeleteCardHtml', 'drawerContent', 'noteDrawerBody', 'wsDeleteLabel', 'wsDeleteDrawerLabel',
         noteDrawerSrc + '\nreturn noteDrawer;');
       const fn = f({ projectRead: { scopes: newest ? [newest] : [], readonly }, detail: null, wsDelete: null },
         (s) => s[0] || null, () => 60, () => ({ current: { present: true, text: '## Where things stand\nb' }, journal: { entries: [] } }),
         (t) => ({ headline: 'T', body: t }), PM.noteCardModel, (md) => '<p>' + md + '</p>',
-        () => ({ seconds: 60 }), () => '', () => 'Mac', (x) => x, () => '1 min ago', String, () => '', D.drawerContent, P.noteDrawerBody, WSD.wsDeleteLabel);
+        () => ({ seconds: 60 }), () => '', () => 'Mac', (x) => x, () => '1 min ago', String, () => '', D.drawerContent, P.noteDrawerBody, WSD.wsDeleteLabel, WSD.wsDeleteDrawerLabel);
       const c = fn();
       return c ? D.drawerMarkup(c) : '';
     };
@@ -494,15 +494,20 @@ try {
     ok('the note drawer carries ONE delete press for the handoff on it, with the name escaped',
       (w.match(/data-ws-delete=/g) || []).length === 1 && w.includes('data-ws-delete="a&quot;b"'), w);
     // (kit v2 buttons wrap their label in a <span>)
-    ok('...saying whose notes it deletes', w.includes('<span>Delete the notes saved as “a&quot;b”…</span></button>'), w);
+    // Gate final #10: the drawer's press says WHAT it deletes — the latest note and the journal.
+    ok('...saying what it deletes: the latest note and journal saved under that name', w.includes('<span>Delete the latest note and journal saved as “a&quot;b”…</span></button>'), w);
     const w2 = card('main');
     ok('...by the NOTES\' name even when an agent is known (re-audit 2 item 3: "main" may hold several agents\' saves)',
-      w2.includes('<span>Delete the notes saved as “main”…</span></button>') && !/Claude Code’s notes/.test(w2), w2);
+      w2.includes('<span>Delete the latest note and journal saved as “main”…</span></button>') && !/Claude Code’s notes/.test(w2), w2);
     ok('...in the drawer footer’s DESTRUCTIVE place (left), apart from Copy “continue” prompt (right)',
       w.indexOf('data-ws-delete') > w.indexOf('kit-drawer-foot-start') && w.indexOf('data-ws-delete') < w.indexOf('kit-drawer-foot-end'));
     ok('...the kit\'s destructive OUTLINE that asks first, never the solid red face (the confirm\'s only)',
       /class="btn btn-danger kit-btn" data-kit-btn="destructive"[^>]*data-ws-delete=/.test(w) && !/btn-danger-solid/.test(w) && /…<\/span><\/button>/.test(w), w);
     ok('no handoff to delete (a read-only mirror) → NO press at all', !/data-ws-delete/.test(card('main', true)));
+    // Gate final #10: the long label wraps in the footer, never cut off.
+    { const dcss = readFileSync(join(ROOT, 'src/public/next/shared/drawer.css'), 'utf8');
+      ok('...and a long destructive label wraps inside the drawer footer (white-space: normal), never cut off',
+        /\.kit-drawer-foot \.kit-drawer-foot-start > \.kit-btn \{[^}]*white-space: normal[^}]*\}/.test(dcss) && /\.kit-drawer-foot-start \{[^}]*min-width: 0/.test(dcss)); }
     const bindSrc = viewSrc.slice(viewSrc.indexOf('function showPrjDrawer('), viewSrc.indexOf('function prjDomainNeeded('));
     ok('the drawer’s press closes the drawer and opens the confirm on the page (the same openWorkStreamDelete)',
       /querySelectorAll\('\[data-ws-delete\]'\)[\s\S]*?closeReader\(\);\s*openWorkStreamDelete\(scope, token\)/.test(bindSrc));

@@ -75,6 +75,12 @@ export function wsDeleteQuestion(del) {
   return 'Delete the notes saved as “' + String((del && del.scope) || '') + '”?';
 }
 
+/** The latest note's drawer (gate final #10): the press says WHAT it deletes —
+ *  the latest note and the journal saved under that name — and asks first. */
+export function wsDeleteDrawerLabel(scope) {
+  return 'Delete the latest note and journal saved as “' + String(scope || '') + '”';
+}
+
 /** The press's own words, on the Now card and on a History row. */
 export function wsDeleteLabel(scope) {
   return 'Delete the notes saved as “' + String(scope || '') + '”…';

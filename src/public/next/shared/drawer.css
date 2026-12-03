@@ -19,6 +19,10 @@
 .kit-drawer-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); padding-top: var(--space-8); border-top: 1px solid var(--border-subtle); }
 .kit-drawer-foot-start, .kit-drawer-foot-end { display: inline-flex; flex-wrap: wrap; gap: var(--space-4); }
 .kit-drawer-foot-end { margin-left: auto; }
+/* Gate final #10: a long destructive label (it names what it deletes) wraps
+   inside the footer, never cut off; it stays on the left, the primary right. */
+.kit-drawer-foot-start { min-width: 0; max-width: 100%; }
+.kit-drawer-foot .kit-drawer-foot-start > .kit-btn { max-width: 100%; height: auto; min-height: 32px; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 /* A checklist card inside a drawer has the drawer's width, not the page's:
    it stacks like the narrow layout (the reason and the presses under the
    title), so no column is squeezed to a word. */

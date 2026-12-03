@@ -369,7 +369,7 @@ import {
 // (scripts/test-work-stream-delete.js); this file owns the state, the two
 // requests and the listeners.
 import {
-  wsDeleteCardHtml, wsDeleteConfirmMatches, wsDeleteCanSubmit, wsDeleteBody, wsDeleteLabel,
+  wsDeleteCardHtml, wsDeleteConfirmMatches, wsDeleteCanSubmit, wsDeleteBody, wsDeleteLabel, wsDeleteDrawerLabel,
   wsDeleteOutcomeText,
 } from './ws-delete.js';
 // v3.77.0 — step 5 "Setup": the words live in a DOM-free module (its suite
@@ -4912,7 +4912,7 @@ function noteDrawer() {
       deleteHtml: !readonly && onThis(state.wsDelete) ? wsDeleteCardHtml(state.wsDelete) : '',
     }),
     footer: {
-      start: readonly ? [] : [{ kind: 'destructive', label: wsDeleteLabel(newest.scope).replace(/…$/, ''), asks: true, attrs: { 'data-ws-delete': newest.scope } }],
+      start: readonly ? [] : [{ kind: 'destructive', label: wsDeleteDrawerLabel(newest.scope), asks: true, attrs: { 'data-ws-delete': newest.scope } }],
       end: [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }],
     },
     returnFocusTo: 'mem-ws-active',
