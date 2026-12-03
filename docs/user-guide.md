@@ -4625,7 +4625,9 @@ the foot of the list holds **Connect a chat app** — the door to using this bra
 app. It opens the **Connect a chat app** drawer. Since v4.11.2 its line says the state once The
 Curator has read this computer's setup (once per session, the same reading the drawer uses):
 *"None yet on this Mac"* or *"Claude app connected"*. Until that reading arrives it says what it is
-for (*"Use this brain from the Claude app"*) — never a guessed state.
+for (*"Use this brain from the Claude app"*) — never a guessed state. A connect or a disconnect in
+the drawer updates the line at once, and a first reading that failed (offline) is tried once more
+the next time the list is drawn.
 
 Above the list are **New domain** and **Use existing folder** — the second points the app at a
 `domains/` folder you already have rather than creating an empty one

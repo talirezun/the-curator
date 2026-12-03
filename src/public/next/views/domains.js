@@ -105,7 +105,7 @@ import { showToast } from '../shared/toast.js';
 import { requestProject } from './memory.js';
 // v4.11: Your brain › Connect a chat app (owner D2).
 import { openConnectChat, takeConnectChatRequest } from './connect-chat.js';
-import { prefetchCatalogue, cachedCatalogue, loadCatalogue } from './harness-catalogue.js';
+import { prefetchCatalogue, cachedCatalogue, loadCatalogue, onCatalogue } from './harness-catalogue.js';
 import { chatFootLine } from './connect-chat-model.js';
 
 // ── THE TWO PANELS THIS PAGE HOSTS (v3.64.0) ─────────────────────────────
@@ -3987,19 +3987,29 @@ function sidebarFootCtx() {
 // status has been read (the same reading and rule as the drawer's state
 // line); before it, the default line. ONE read per session (the catalogue is
 // cached), and the line is patched in place when it lands.
-let footReadTried = false;
+// v4.11.2 fix round (audit L7): the line follows every new reading (a
+// connect or a disconnect in the chat drawer re-reads), patched on the foot
+// painted last; a FAILED first read is tried once more on the next paint.
+const footState = { el: null, reads: 0, pending: false, failed: false, subscribed: false };
 setYourBrainSidebarFoot({
   render: () => sidebarFootRowHtml(chatFootLine(cachedCatalogue(), { machineWord: thisMachine() })),
   bind(el, ctx) {
     const b = el && el.querySelector ? el.querySelector('[data-yb-foot-open]') : null;
     if (!b) return;
-    if (!cachedCatalogue() && !footReadTried) {
-      footReadTried = true;
+    footState.el = el;
+    const patch = (catalogue) => {
+      const e = footState.el;
+      const line = catalogue ? chatFootLine(catalogue, { machineWord: thisMachine() }) : null;
+      const l = line && e && e.isConnected && e.querySelector ? e.querySelector('[data-yb-foot-line]') : null;
+      if (l) l.textContent = line;
+    };
+    if (!footState.subscribed) { footState.subscribed = true; onCatalogue(patch); }
+    if (!cachedCatalogue() && !footState.pending && (footState.reads === 0 || (footState.failed && footState.reads < 2))) {
+      footState.reads++; footState.pending = true; footState.failed = false;
       loadCatalogue().then((r) => {
-        const line = r && r.ok ? chatFootLine(r.catalogue, { machineWord: thisMachine() }) : null;
-        const l = line && el.isConnected && el.querySelector ? el.querySelector('[data-yb-foot-line]') : null;
-        if (l) l.textContent = line;
-      }).catch(() => {});
+        footState.pending = false;
+        if (r && r.ok) patch(r.catalogue); else footState.failed = true;
+      }).catch(() => { footState.pending = false; footState.failed = true; });
     }
     b.addEventListener('click', () => {
       if (ctx && typeof ctx.openChatApp === 'function') ctx.openChatApp();

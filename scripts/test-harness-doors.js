@@ -409,8 +409,10 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
   // v4.11.2 (E11): the foot reads the cached catalogue and, when there is none, loads it ONCE.
   let cat = null; let loads = 0; let landed = null;
   const env = { cat: () => cat, load: () => { loads++; return { then: (f) => { landed = f; return { catch() {} }; } }; } };
-  const make = () => new Function('sidebarFootRowHtml', 'chatFootLine', 'cachedCatalogue', 'loadCatalogue', 'thisMachine', 'footReadTried',
-    'return (' + dm.slice(dm.indexOf('{', at), i) + ');')(SF.sidebarFootRowHtml, CC.chatFootLine, env.cat, env.load, () => 'Mac', false);
+  let heard = null;
+  const make = () => new Function('sidebarFootRowHtml', 'chatFootLine', 'cachedCatalogue', 'loadCatalogue', 'thisMachine', 'footState', 'onCatalogue',
+    'return (' + dm.slice(dm.indexOf('{', at), i) + ');')(SF.sidebarFootRowHtml, CC.chatFootLine, env.cat, env.load, () => 'Mac',
+    { el: null, reads: 0, pending: false, failed: false, subscribed: false }, (f) => { heard = f; });
   const foot = make();
   const before = SF.setYourBrainSidebarFoot(foot);
   const html = SF.yourBrainSidebarFootHtml({});
@@ -429,13 +431,40 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
     foot.bind(el2, {});
     ok(loads === 1, 'E11: a second paint does not read again', loads);
     landed && landed({ ok: true, catalogue: world(['claude-desktop'], ['claude-desktop']) });
-    ok(line === null, 'E11: (the first bind\'s element was not connected, so nothing was patched)');
+    ok(line === 'Claude app connected', 'E11 / L7: the reading patches the foot painted LAST (the second bind\'s, connected)', line);
     const f2 = make(); let line2 = null;
     f2.bind({ isConnected: true, querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : q === '[data-yb-foot-line]' ? { set textContent(v) { line2 = v; } } : null) }, {});
     landed({ ok: true, catalogue: world([], []) });
     ok(line2 === 'None yet on this Mac', 'E11: when the reading lands the line is patched in place to the state', line2);
     cat = world(['claude-desktop'], ['claude-desktop']);
     ok(/Claude app connected/.test(f2.render()) && /data-yb-foot-line/.test(f2.render()), 'E11: with the reading cached, the row draws "Claude app connected"');
+    // L7 (v4.11.2 fix round): a connect or a disconnect in the chat drawer re-reads; the foot hears it.
+    ok(typeof heard === 'function', 'L7: the foot listens for every new reading (onCatalogue)');
+    heard && heard(world([], []));
+    ok(line2 === 'None yet on this Mac', 'L7: a disconnect in the drawer (a new reading) repaints the line without a navigation', line2);
+    heard && heard(world(['claude-desktop'], ['claude-desktop']));
+    ok(line2 === 'Claude app connected', 'L7: …and a connect repaints it back', line2);
+    // L7: a FAILED first read is tried once more on the next paint, and only once.
+    cat = null;
+    const f3 = make(); const n0 = loads;
+    const el3 = { isConnected: true, querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : null) };
+    f3.bind(el3, {}); landed({ ok: false, message: 'offline' });
+    f3.bind(el3, {});
+    ok(loads === n0 + 2, 'L7: a failed first read is tried again on the next paint', loads - n0);
+    landed({ ok: false, message: 'offline' });
+    f3.bind(el3, {}); f3.bind(el3, {});
+    ok(loads === n0 + 2, 'L7: …once — a second failure does not read on every paint', loads - n0);
+    // L7: the real catalogue module tells its listeners on every fresh answer (the drawer's apply re-reads fresh).
+    const HC = await import('../src/public/next/views/harness-catalogue.js');
+    HC.__resetCatalogue();
+    const fetchBefore = globalThis.fetch; let gen = 0; const got = [];
+    globalThis.fetch = async () => { gen++; const body = JSON.stringify({ tools: [], catalogue: [{ id: 'g' + gen }] });
+      return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => JSON.parse(body), text: async () => body }; };
+    try {
+      HC.onCatalogue((c) => got.push(c && c[0] && c[0].id));
+      await HC.loadCatalogue(); await HC.loadCatalogue(); await HC.loadCatalogue({ fresh: true });
+      ok(got.join() === 'g1,g2', 'L7: harness-catalogue tells its listeners each NEW answer (a cached answer is not news)', got.join());
+    } finally { globalThis.fetch = fetchBefore; HC.__resetCatalogue(); }
   }
   opened.length = 0; handler = null;
   foot.bind(el, { openSettingsAgents: () => opened.push('settings') });

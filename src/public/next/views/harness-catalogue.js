@@ -18,6 +18,12 @@ import { fetchInstallStatus } from './mcp-install.js';
 
 let cache = null;      // { at, status, catalogue }
 let inflight = null;   // Promise<{ok, catalogue?, status?, message?}>
+// v4.11.2 fix round (audit L7): every new answer is told to who asked to
+// hear it (the sidebar foot's line), so a connect or a disconnect in the chat
+// drawer — which re-reads with `fresh` — repaints it without a navigation.
+const listeners = new Set();
+/** Hear every new catalogue. Returns the unsubscribe. */
+export function onCatalogue(fn) { if (typeof fn === 'function') listeners.add(fn); return () => listeners.delete(fn); }
 
 /** The last answer's catalogue, or null. */
 export function cachedCatalogue() { return cache ? cache.catalogue : null; }
@@ -32,6 +38,7 @@ export function loadCatalogue(o = {}) {
     if (!r || !r.ok) return { ok: false, message: (r && r.message) || 'The agent harnesses on this computer could not be read.' };
     const catalogue = Array.isArray(r.data.catalogue) ? r.data.catalogue : [];
     cache = { at: Date.now(), status: r.data, catalogue };
+    for (const f of [...listeners]) { try { f(catalogue); } catch { /* a listener never breaks the read */ } }
     return { ok: true, catalogue, status: r.data };
   }).catch((e) => ({ ok: false, message: (e && e.message) || 'The request failed.' }))
     .finally(() => { inflight = null; });
@@ -44,4 +51,4 @@ export function prefetchCatalogue() {
 }
 
 /** TEST-ONLY: forget the cache. */
-export function __resetCatalogue() { cache = null; inflight = null; }
+export function __resetCatalogue() { cache = null; inflight = null; listeners.clear(); }
