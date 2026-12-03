@@ -3134,7 +3134,8 @@ tinted and carries ✓, under it a rail *Step 1 of 4*. **Join's first step is in
 the invite code someone sent you in **The invite code** — it is not a password — and it is read at
 once, on this computer, with no request (*✓ Read: Lab Notes · lab/lab-notes*, or why it cannot be
 read). **Continue to join** lights up then, and opens the setup wizard **at its token step** with
-the invite already in it; steps 2–4 continue on the page, so your GitHub token is never typed into
+the invite already in it; steps 2–4 continue on the page — *Step 2 of 4 · Your GitHub token*, then
+*What you share*, then *Join*, one count with the drawer's — so your GitHub token is never typed into
 a drawer that Esc or a click outside could close. (The wizard asks this computer's server to read
 the code again; if it refuses, the wizard goes back to its first step and says why.) **Continue to
 start** opens the wizard at its first step. If Shared Brain is off on this computer, the same press
@@ -3177,8 +3178,10 @@ the header and on the Send row.
 5. **This connection**: one block, the same in Simple and Pro. Its row says your GitHub token's
    state, **checked when the page opens** in the same read as Who wrote it and kept with it for ten
    minutes: *✓ Token works · checked just now*, *○ Can't check now* (offline), *✕ Token rejected*
-   (the page also says what to do), or *○ Can't tell yet* when nobody has sent anything the read
-   could prove the token with. Pro adds the facts under the row, in the same block: **Repository**
+   (the page also says what to do — also when GitHub answers "not found", which is what a token that
+   lost access to a private repository sees), or *○ Can't tell yet* when nobody has sent anything the
+   read could prove the token with. A failed read is never followed by an older *✓ Token works*: the
+   newest verdict stays until a newer read replaces it (v4.11.2). Pro adds the facts under the row, in the same block: **Repository**
    (*owner/name · branch*), **Your copy** by name (*Lab Notes · read-only, on this computer*), **Last
    combine**, **Pages that failed to send** and **Admin token** (*kept on this computer*). The row's
    › opens a drawer — your GitHub token (**Check now**, **Replace token…**), what is shared, the

@@ -343,6 +343,25 @@ function stepCountLabel(n, total) {
   return 'Step ' + step + ' of ' + t;
 }
 
+/**
+ * v4.11.2 (audit A9): a join that began in Team's brain's drawer ("Step 1 of
+ * 4 · The invite") continues on the page as the SAME four steps — The
+ * invite → Your GitHub token → What you share → Join — never "Step 3 of 5"
+ * with a skipped number. Panel n (1–5) → `{step, total, labels, hidden}`:
+ * the Access panel (2) belongs to the invite step, so its pip is hidden.
+ * Any other wizard keeps its five steps. Pure (pinned offline).
+ */
+const DRAWER_JOIN_LABELS = ['The invite', 'Your GitHub token', 'What you share', 'Join'];
+const DRAWER_JOIN_INDEX = [1, 1, 2, 3, 4];
+function stepSequence(mode, fromDrawer, n) {
+  const k = Number(n);
+  if (mode === 'join' && fromDrawer === true) {
+    return { step: Number.isInteger(k) && k >= 1 && k <= 5 ? DRAWER_JOIN_INDEX[k - 1] : 0, total: DRAWER_JOIN_LABELS.length,
+      labels: DRAWER_JOIN_LABELS, pipOf: (pip) => (pip === 2 ? 0 : DRAWER_JOIN_INDEX[pip - 1]) };
+  }
+  return { step: Number.isInteger(k) ? k : 0, total: STEP_TOTAL, labels: STEP_LABELS[mode] || STEP_LABELS.join, pipOf: (pip) => pip };
+}
+
 /** The `owner` half of an `owner/name` repo, or '' when there isn't one.
  *  Reads the invite metadata rather than any field the user typed, because
  *  the repo the token must reach is the one the INVITE names. */
@@ -789,6 +808,7 @@ function wizardStartStep(mode, invite) {
 /** Fill step 1 from the drawer's read invite and open at the token step;
  *  then let the server confirm it (the same two local checks step 1 runs). */
 function startFromReadInvite(invite, myGen) {
+  state.fromDrawer = true;
   const input = byId('sbw-invite-token');
   if (input) input.value = invite.token;
   setInviteMetadata(invite.metadata);
@@ -814,6 +834,9 @@ function startFromReadInvite(invite, myGen) {
       const j = await r.json();
       if (!isFresh(myGen)) return;
       if (!j || !j.valid) { back(plainInviteError(j && j.error)); return; }
+      // v4.11.2 (audit A9): from here on the SERVER's reading of the invite
+      // is the one the wizard uses (never only the page's own decode).
+      if (j.metadata && typeof j.metadata === 'object') { setInviteMetadata(j.metadata); fillInvitePreview(j.metadata); }
       const refusal = await checkClash(j.metadata);
       if (!isFresh(myGen)) return;
       if (refusal) back(refusal);
@@ -1180,21 +1203,32 @@ function goToStep(n, myGen) {
   if (activeId === 'step-2') refreshStep2Links();
   if (activeId === 'step-3') { refreshPatCreateLink(); refreshPatStepCopy(); }
 
+  const seq = stepSequence(state.mode, state.fromDrawer === true, n);
   const counter = byId('sbw-stepcount');
-  if (counter) counter.textContent = stepCountLabel(n, STEP_TOTAL);
+  if (counter) counter.textContent = stepCountLabel(seq.step, seq.total);
 
   // Any real step change answers the discard question by itself — the user
   // is carrying on. Hiding it HERE rather than in each navigation handler
   // is the same chokepoint argument as rule 1's link population.
   hideDiscardConfirm();
 
-  const labels = STEP_LABELS[state.mode];
+  const labels = seq.labels;
   qsa('.sbw-pip').forEach((el) => {
-    const num = Number(el.dataset.step);
-    el.classList.toggle('active', num === n);
-    el.classList.toggle('done', num < n);
-    if (num === n) el.setAttribute('aria-current', 'step');
+    const pip = Number(el.dataset.step);
+    const num = seq.pipOf(pip);
+    // A pip outside the sequence (the drawer join's Access panel) is hidden
+    // with the line before it, so the row reads 1 · 2 · 3 · 4.
+    const hide = num === 0;
+    el.hidden = hide;
+    const line = el.previousElementSibling;
+    if (line && line.classList && line.classList.contains('sbw-pip-line')) line.hidden = hide;
+    if (hide) return;
+    el.classList.toggle('active', num === seq.step);
+    el.classList.toggle('done', num < seq.step);
+    if (num === seq.step) el.setAttribute('aria-current', 'step');
     else el.removeAttribute('aria-current');
+    const numEl = el.querySelector('.sbw-pip-num');
+    if (numEl) numEl.textContent = String(num);
     const labelEl = el.querySelector('[data-label]');
     if (labelEl && labels[num - 1]) labelEl.textContent = labels[num - 1];
   });
@@ -1607,7 +1641,9 @@ function bindChrome() {
         requestDismiss('cancel');
       } else if (action === 'back') {
         const n = state.step;
-        if (n > 1) goToStep(n - 1, myGen); // link population runs inside goToStep — rule 1
+        // v4.11.2 (A9): a drawer join's token step goes back to The invite.
+        const to = state.mode === 'join' && state.fromDrawer === true && n === 3 ? 1 : n - 1;
+        if (n > 1) goToStep(to, myGen); // link population runs inside goToStep — rule 1
       }
     });
   });

@@ -586,6 +586,62 @@ section('§5c v4.11.1 t6 (V-3 a) — ONE connection block; the token checked in 
 }
 
 // ═════════════════════════════════════════════════════════════════════════
+section('§5c2 v4.11.2 A3 — an OLDER token verdict never overrides a newer one (the real loadTeamPeople and teamTokenFromReply)');
+{
+  const NET = await import('../src/public/next/shared/net.js');
+  const STUB2 = new Set([...STUBBED].filter((n) => n !== 'loadTeamPeople'));
+  const order = []; const seen2 = new Set();
+  const visit = (n) => {
+    if (seen2.has(n) || STUB2.has(n) || !TOP.has(n)) return;
+    seen2.add(n);
+    const b = extract(SRC, n);
+    for (const m of b.matchAll(/\b([A-Za-z_$][\w$]*)\b/g)) if (m[1] !== n) visit(m[1]);
+    order.push(b);
+  };
+  ['loadTeamPeople', 'teamTokenFromReply', 'freshState', 'freshTeam', 'ensureCard'].forEach(visit);
+  const conn = { id: 'c1', storage_type: 'github', github_repo_owner: 'lab', github_repo_name: 'lab-notes', github_pat: 'x', enabled: true };
+  const mk = () => {
+    const io = { replies: [] };
+    const deps = {
+      TM, SBM, userMessageFrom: NET.userMessageFrom, errorFromResponse: NET.errorFromResponse, plainError: NET.plainError,
+      isCurrentMount: () => true, render: () => {}, notice, statusChip, button, infoTip, explainerMark, icon: () => '',
+      fetch: () => { const r = io.replies.shift(); return Promise.resolve({ ok: r.status === 200, status: r.status, json: async () => r.body }); },
+    };
+    const names = Object.keys(deps);
+    const body = appEscape + '\nlet state; let myMountToken = 7; let viewMounted = true;\n' +
+      'const teamCache = { connections: null, enabled: null, names: null, people: {} }; let tb;\n' + order.join('\n\n') + '\n' +
+      'state = freshState(); state.loading = false; state.enabled = true; state.connections = [__conn]; tb = freshTeam();\n' +
+      'return { load: (fresh, bg) => new Promise((r) => { loadTeamPeople(7, __conn.id, fresh, bg); setTimeout(r, 5); }), get tb() { return tb; }, card: () => ensureCard(__conn.id) };';
+    const box = new Function('__conn', ...names, body)(conn, ...names.map((n) => deps[n]));
+    return { box, io };
+  };
+  const T1 = '2026-12-03T10:00:00.000Z'; const T2 = '2026-12-03T10:05:00.000Z';
+  {
+    // works (T1) → a failed read says rejected (T2) → a background reply dated T1 (an older cached reading) says works.
+    const { box, io } = mk();
+    io.replies.push({ status: 200, body: { members: [{ fellow_id: 'f' }], token: { verdict: 'works', checked_at: T1 } } });
+    await box.load(true, false);
+    io.replies.push({ status: 502, body: { error: 'The token was refused.', code: 'github-token-rejected', token: { verdict: 'rejected', checked_at: T2 } } });
+    await box.load(true, true);
+    const afterFail = box.tb.people.c1.token;
+    io.replies.push({ status: 200, body: { members: [{ fellow_id: 'f' }], cached_at: T1, token: { verdict: 'works', checked_at: T1 } } });
+    await box.load(false, true);
+    ok(afterFail.verdict === 'rejected' && box.tb.people.c1.token.verdict === 'rejected' && box.tb.people.c1.token.checked_at === T2,
+      'A3: ok → fail → an OLDER "works" reply keeps the newer "rejected" (never "✓ Token works" from a stale reading)', box.tb.people.c1.token);
+    ok(box.card().tokenCheck && box.card().tokenCheck.kind === 'rejected',
+      'S6: …and the "rejected the stored token" notice stays (an OLDER works never clears it)', box.card().tokenCheck);
+    const T3 = '2026-12-03T10:09:00.000Z';
+    io.replies.push({ status: 200, body: { members: [{ fellow_id: 'f' }], token: { verdict: 'works', checked_at: T3 } } });
+    await box.load(true, true);
+    ok(box.tb.people.c1.token.verdict === 'works' && box.card().tokenCheck === null,
+      'control: a NEWER works read takes over and clears the notice', [box.tb.people.c1.token, box.card().tokenCheck]);
+  }
+  ok(TM.newerToken({ verdict: 'rejected', checked_at: T2 }, { verdict: 'works', checked_at: T1 }).verdict === 'rejected'
+    && TM.newerToken({ verdict: 'works', checked_at: T1 }, { verdict: 'rejected', checked_at: T2 }).verdict === 'rejected'
+    && TM.newerToken(null, { verdict: 'works', checked_at: T1 }).verdict === 'works' && TM.newerToken({ verdict: 'works', checked_at: T1 }, null).verdict === 'works',
+  'newerToken keeps the later of two verdicts, whichever order they arrive in');
+}
+
 section('§5d reaudit minor 5 — a reading repaints at 10 min (shared/age-ticker.js onTick) and keeps Combine');
 {
   const MIN = 60000;
@@ -708,7 +764,31 @@ section('§5f t5 Join (V-2 a) — the invite pasted in the drawer, read with no 
     if (same) agree++; else ok(false, 'decodeInvite agrees with the server: ' + label, JSON.stringify({ client, server }));
   }
   eq(agree, cases.length, 'decodeInvite (in the page, no request) agrees with the server’s decodeInviteToken on all ' + cases.length + ' codes');
-  ok(!/fetch|XMLHttpRequest|sendBeacon/.test(String(TM.decodeInvite)), 'decodeInvite makes no request');
+  // A11 (v4.11.2): RETIRED BY NAME the source-text pin "decodeInvite makes no
+  // request" (a regex over String(TM.decodeInvite)). Now behaviour: every
+  // request API is armed to record, and every code above is decoded.
+  {
+    const calls = [];
+    const saved = { fetch: globalThis.fetch, XHR: globalThis.XMLHttpRequest, beacon: globalThis.navigator && globalThis.navigator.sendBeacon };
+    globalThis.fetch = () => { calls.push('fetch'); return new Promise(() => {}); };
+    globalThis.XMLHttpRequest = function () { calls.push('xhr'); };
+    try { if (globalThis.navigator) globalThis.navigator.sendBeacon = () => { calls.push('beacon'); return true; }; } catch { /* read-only navigator */ }
+    try { for (const [, code] of cases) TM.decodeInvite(code); TM.decodeInvite(good); }
+    finally {
+      globalThis.fetch = saved.fetch; globalThis.XMLHttpRequest = saved.XHR;
+      try { if (globalThis.navigator) globalThis.navigator.sendBeacon = saved.beacon; } catch { /* read-only */ }
+    }
+    eq(calls.length, 0, 'decodeInvite makes no request (fetch, XMLHttpRequest and sendBeacon armed; ' + (cases.length + 1) + ' codes decoded)');
+  }
+  // A10 (v4.11.2): a non-string branch is a refusal on both sides, never a throw.
+  for (const [label, br] of [['a numeric branch', 5], ['an object branch', {}], ['an array branch', ['main']], ['a true branch', true]]) {
+    const code = raw({ ...META, v: 1, branch: br });
+    let client; let threw = '';
+    try { client = TM.decodeInvite(code); } catch (e) { threw = e.message; }
+    let server; try { decodeInviteToken(code); server = { ok: true }; } catch (e) { server = { ok: false, error: e.message }; }
+    ok(!threw && client && client.ok === false && /branch/.test(client.error || '') && server.ok === false && !/is not a function|Cannot read/.test(server.error),
+      'A10: ' + label + ' — the page refuses with a message (no throw), and the server refuses it as invalid (no TypeError)', JSON.stringify({ threw, client, server }));
+  }
 
   const html = (dr) => dr.drawer.headHtml + dr.bodyHtml + dr.drawer.footHtml;
   const empty = TP.startJoinDrawer({ chosen: 'join' });
@@ -754,11 +834,59 @@ section('§5f t5 Join (V-2 a) — the invite pasted in the drawer, read with no 
   eq(wizardStartStep('join', inv), 3, 'the wizard opens at the TOKEN step ("Your token") with a read invite');
   eq(wizardStartStep('join', null), 1, '…at step 1 without one');
   eq(wizardStartStep('create', inv), 1, '…and Start always begins at its own step 1');
-  const open = extract(WSRC, 'openSharedBrainWizard');
-  ok(/wizardStartStep\(state\.mode, invite\) === 3\) startFromReadInvite\(invite, myGen\)/.test(open), 'CROSS-CHECK: openSharedBrainWizard uses it');
-  const sfr = extract(WSRC, 'startFromReadInvite');
-  ok(/goToStep\(3, myGen\)/.test(sfr) && /byId\('sbw-pat-input'\)[\s\S]*focus/.test(sfr) && /parse-invite/.test(sfr) && /checkClash/.test(sfr),
-    'CROSS-CHECK: it opens at step 3, focuses the token field, and has the server read the code again (parse-invite + the clash check)');
+  // A11 (v4.11.2): RETIRED BY NAME the source-text pins "CROSS-CHECK:
+  // openSharedBrainWizard uses it" and "CROSS-CHECK: it opens at step 3,
+  // focuses the token field, and has the server read the code again". Now the
+  // REAL openSharedBrainWizard and startFromReadInvite run in a harness: the
+  // DOM, the binders and the network are stubs that record what happened.
+  const wizardRun = async (o) => {
+    const log = []; const els = {}; const reqs = [];
+    const el = (id) => els[id] || (els[id] = { id, value: '', disabled: true, textContent: '', className: '', focus() { log.push('focus:' + id); } });
+    const lifted = ['DRAWER_JOIN_LABELS', 'DRAWER_JOIN_INDEX', 'STEP_LABELS', 'STEP_TOTAL', 'freshState', 'isFresh', 'setInviteMetadata',
+      'stepCountLabel', 'stepSequence', 'wizardStartStep', 'startFromReadInvite', 'openSharedBrainWizard'].map((n) => extract(WSRC, n)).join('\n');
+    const body = 'let root = null; let wizardGen = 0; let state;\n' +
+      'const byId = (id) => __el(id); const document = { createElement: () => ({}), body: { appendChild() {} }, addEventListener() {}, activeElement: null };\n' +
+      'const window = { addEventListener() {} }; const wizardShellHtml = () => ""; const onWizardKeydown = () => {}; const onWizardBeforeUnload = () => {};\n' +
+      'const bindChrome = () => {}, bindStep1 = () => {}, bindStep2 = () => {}, bindAdminStep1 = () => {}, bindAdminStep2 = () => {}, bindStep3 = () => {}, bindStep4 = () => {}, bindStep5 = () => {};\n' +
+      'const resetPatVerdict = () => { __log.push("reset-pat"); }; const fillInvitePreview = (m) => { __log.push("preview:" + (m && m.name)); };\n' +
+      'const plainInviteError = (e) => "REFUSED: " + e; const checkClash = async () => __o.clash || null;\n' +
+      'const goToStep = (n) => { state.step = n; const q = stepSequence(state.mode, state.fromDrawer === true, n); __log.push("step " + n + " · " + stepCountLabel(q.step, q.total)); };\n' +
+      'const fetch = async (url, init) => { __reqs.push(url); return { json: async () => __o.reply }; };\n' +
+      lifted + '\nreturn { open: openSharedBrainWizard, get state() { return state; } };';
+    const w = new Function('__el', '__log', '__reqs', '__o', body)(el, log, reqs, o);
+    w.open('join', { invite: o.invite });
+    await new Promise((r) => setTimeout(r, 0)); await new Promise((r) => setTimeout(r, 0));
+    return { log, els, reqs, state: w.state };
+  };
+  {
+    const serverMeta = { ...inv.metadata, name: 'Lab Notes (server)' };
+    const okRun = await wizardRun({ invite: inv, reply: { valid: true, metadata: serverMeta } });
+    ok(okRun.log.find((x) => x.startsWith('step ')) === 'step 3 · Step 2 of 4' && okRun.log.includes('focus:sbw-pat-input') && okRun.reqs.includes('/api/sharedbrain/parse-invite'),
+      'openSharedBrainWizard with a read invite opens the TOKEN step, focuses the token field and has the server read the code again', okRun.log);
+    ok(okRun.state.step === 3 && okRun.state.inviteMetadata && okRun.state.inviteMetadata.name === 'Lab Notes (server)',
+      'A9: after the server confirms, the wizard uses the SERVER\'s metadata (j.metadata), not only the page\'s decode', okRun.state.inviteMetadata);
+    const noInv = await wizardRun({ invite: null, reply: null });
+    ok(noInv.log.find((x) => x.startsWith('step ')) === 'step 1 · Step 1 of 5' && noInv.reqs.length === 0, '…without a read invite it opens at step 1 of its own five, with no request', noInv.log);
+    // S3 (audit survivor): the server refuses the invite the drawer read → back to step 1, the reason said.
+    const refused = await wizardRun({ invite: inv, reply: { valid: false, error: 'bad version' } });
+    ok(refused.state.step === 1 && /REFUSED: bad version/.test(refused.els['sbw-step1-status'] && refused.els['sbw-step1-status'].textContent) && refused.state.inviteMetadata === null,
+      'S3: when the SERVER refuses the invite the drawer read, the wizard goes back to step 1 and says why (the read metadata dropped)', refused.log);
+    const clash = await wizardRun({ invite: inv, reply: { valid: true, metadata: serverMeta }, clash: 'You are already connected.' });
+    ok(clash.state.step === 1 && /already connected/.test(clash.els['sbw-step1-status'].textContent), '…and the same for a clash with a connection this computer has', clash.log);
+  }
+  // A9 (v4.11.2): the drawer's "Step 1 of 4" and the page's count are ONE sequence.
+  {
+    const stepSequence = new Function(['DRAWER_JOIN_LABELS', 'DRAWER_JOIN_INDEX', 'STEP_LABELS', 'STEP_TOTAL', 'stepSequence'].map((n) => extract(WSRC, n)).join('\n') + '\nreturn stepSequence;')();
+    const seen = [1, 2, 3, 4, 5].map((n) => stepSequence('join', true, n).step);
+    const pips = [1, 2, 3, 4, 5].map((n) => stepSequence('join', true, 1).pipOf(n)).filter((x) => x > 0);
+    const drawer = words(html(TP.startJoinDrawer({ chosen: 'join' })));
+    const drawerLabels = ['The invite', 'Your GitHub token', 'What you share', 'Join'];
+    ok(JSON.stringify(seen) === '[1,1,2,3,4]' && stepSequence('join', true, 3).total === 4 && JSON.stringify(pips) === '[1,2,3,4]'
+      && JSON.stringify(stepSequence('join', true, 1).labels) === JSON.stringify(drawerLabels) && drawerLabels.every((l) => drawer.includes(l)) && /Step 1 of 4/.test(drawer),
+    'A9: a drawer join reads Step 1 of 4 in the drawer, then Step 2 → 3 → 4 of 4 on the page, with the drawer\'s own labels — no "of 5", no skipped number', { seen, pips });
+    ok(stepSequence('join', false, 3).step === 3 && stepSequence('join', false, 3).total === 5 && stepSequence('create', true, 2).total === 5,
+      '…a wizard not begun in the drawer keeps its own five steps');
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════

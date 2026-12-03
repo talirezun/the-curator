@@ -2007,9 +2007,11 @@ function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel })
   }
   // The adapter's own codes first, then the raw statuses they are built from,
   // so a message that carries only one of the two still classifies.
+  // v4.11.2 (audit A7): a 404 is the token's access gone (GitHub hides a
+  // private repository it cannot see), so it reads rejected, not "can't check".
   const rejected = c
-    ? c === 'github-token-rejected'
-    : /SHARED_BRAIN_AUTH|SHARED_BRAIN_FORBIDDEN|bad credentials|\b401\b|\b403\b/i.test(text + '\n' + raw);
+    ? (c === 'github-token-rejected' || c === 'github-not-found')
+    : /SHARED_BRAIN_AUTH|SHARED_BRAIN_FORBIDDEN|SHARED_BRAIN_NOT_FOUND|bad credentials|\b401\b|\b403\b|\b404\b/i.test(text + '\n' + raw);
   // The plain sentence and the support detail, whichever server answered.
   const u = userMessageFrom({ error: text, detail: raw, code: c });
   if (rejected) {
@@ -3511,6 +3513,7 @@ async function onCheckStoredToken(token, connId) {
   }
   card.tokenChecking = false;
   card.tokenCheck = outcome;
+  card.tokenCheckAt = new Date().toISOString();
   if (isCurrentMount(token)) render(token);
 }
 
@@ -4590,7 +4593,9 @@ function loadTeamPeople(token, connId, fresh, background) {
       if (mine !== tb) return;
       verdict = teamTokenFromReply(connId, body);
       if (!res.ok) throw errorFromResponse(res, body, 'Could not read who wrote it.');
-      const v = { members: Array.isArray(body.members) ? body.members : [], self: body.self_fellow_id || null, at: typeof body.cached_at === 'string' ? body.cached_at : new Date().toISOString(), token: verdict };
+      // v4.11.2 (audit A3): an older verdict never replaces a newer one.
+      const kept = cur && typeof cur === 'object' ? cur.token : null;
+      const v = { members: Array.isArray(body.members) ? body.members : [], self: body.self_fellow_id || null, at: typeof body.cached_at === 'string' ? body.cached_at : new Date().toISOString(), token: TM.newerToken(kept, verdict) };
       mine.people[connId] = v;
       teamCache.people[connId] = v;
     })
@@ -4599,7 +4604,7 @@ function loadTeamPeople(token, connId, fresh, background) {
     .catch((err) => {
       if (mine !== tb) return;
       if (!verdict && tokenCheckApplies(findConnection(connId))) verdict = { verdict: 'unreachable', checked_at: new Date().toISOString() };
-      if (background && cur && Array.isArray(cur.members)) { mine.people[connId] = { ...cur, token: verdict || cur.token || null }; return; }
+      if (background && cur && Array.isArray(cur.members)) { mine.people[connId] = { ...cur, token: TM.newerToken(cur.token, verdict) || null }; return; }
       mine.people[connId] = { error: plainError(err), token: verdict };
     })
     .finally(() => {
@@ -4621,8 +4626,12 @@ function teamTokenFromReply(connId, body) {
     if (v.verdict === 'rejected') {
       card.tokenCheck = classifyTokenCheck({ ok: false, error: body.error, detail: body.detail, code: body.code || 'github-token-rejected',
         repoLabel: conn.github_repo_owner + '/' + conn.github_repo_name });
-    } else if (v.verdict === 'works' && card.tokenCheck && card.tokenCheck.kind === 'rejected') {
+      card.tokenCheckAt = v.checked_at;
+    } else if (v.verdict === 'works' && card.tokenCheck && card.tokenCheck.kind === 'rejected'
+      // v4.11.2 (audit A3, S6): only a works read AFTER the rejection clears it.
+      && TM.newerToken({ verdict: 'rejected', checked_at: card.tokenCheckAt }, v) === v) {
       card.tokenCheck = null;
+      card.tokenCheckAt = null;
     }
   }
   return v;

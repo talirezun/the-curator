@@ -166,9 +166,11 @@ const WIZ_CONSTS = [
   'DISMISS_GESTURES', 'DISMISS_REASON',
   // v4.5.1 (Amendment 2): the "Your token" step's two cases.
   'PAT_KIND_LEAD', 'PAT_CASE_FINE_TITLE', 'PAT_CASE_CLASSIC_TITLE', 'PAT_CLASSIC_BREADTH', 'PAT_KIND_SOURCE',
+  // v4.11.2 (A9): a drawer join's one four-step sequence.
+  'DRAWER_JOIN_LABELS', 'DRAWER_JOIN_INDEX',
 ];
 const PURE_FNS = [
-  'stepCountLabel', 'repoOwnerOf', 'resourceOwnerSentence', 'patCheckRequest',
+  'stepCountLabel', 'stepSequence', 'repoOwnerOf', 'resourceOwnerSentence', 'patCheckRequest',
   'patVerdict', 'patVerdictAccepts', 'inviteEditResetNotice', 'plainInviteError',
   'isDirty', 'dismissDecision', 'discardConfirmText', 'primaryButtonId', 'enterTargetId',
   // v3.65.3

@@ -442,7 +442,8 @@ export function decodeInvite(raw) {
   if (typeof p.name !== 'string' || !p.name.trim()) return fail('That invite has no Shared Brain name. Ask for a new invite.');
   if (p.name.length > INVITE_RULES.nameMax || /[\r\n\u2028\u2029]/.test(p.name)) return fail('That invite’s name is not one short line. Ask for a new invite.');
   if (typeof p.shared_domain !== 'string' || !INVITE_SLUG_RE.test(p.shared_domain)) return fail('That invite’s folder name is not valid. Ask for a new invite.');
-  if (p.branch && !(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(p.branch) && !p.branch.includes('..'))) return fail('That invite’s branch is not valid. Ask for a new invite.');
+  // v4.11.2 (audit A10): a non-string branch is a refusal, never a throw.
+  if (p.branch && !(typeof p.branch === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(p.branch) && !p.branch.includes('..'))) return fail('That invite’s branch is not valid. Ask for a new invite.');
   if (p.storage_type && p.storage_type !== 'github') return fail('That invite is not for a GitHub Shared Brain, so it cannot be joined with an invite code. Ask your admin for a GitHub one.');
   const terms = p.data_handling_terms === undefined ? 'contributor_retains' : p.data_handling_terms;
   if (INVITE_RULES.terms.indexOf(terms) === -1) return fail('That invite’s terms are not ones this Curator knows. Update The Curator, or ask for a new invite.');
@@ -461,6 +462,21 @@ export function decodeInvite(raw) {
  *   (no reading)  working "Checking…" while the read runs; '' when it does
  *                 not apply (a local-folder Shared Brain has no token)
  */
+/**
+ * v4.11.2 (audit A3): which of two token verdicts to keep. A verdict read
+ * EARLIER than the one on screen (a cached reply dated before a failure the
+ * page already saw) never replaces it; an undated one is taken as new. Pure.
+ */
+export function newerToken(cur, next) {
+  const c = cur && typeof cur === 'object' && typeof cur.verdict === 'string' ? cur : null;
+  const n = next && typeof next === 'object' && typeof next.verdict === 'string' ? next : null;
+  if (!n) return c;
+  if (!c) return n;
+  const tc = ms(c.checked_at);
+  const tn = ms(n.checked_at);
+  return tc !== null && tn !== null && tn < tc ? c : n;
+}
+
 export function tokenMark(t, o = {}) {
   if (o.checking) return { kind: 'working', text: 'Checking…' };
   const v = t && typeof t === 'object' ? t.verdict : null;

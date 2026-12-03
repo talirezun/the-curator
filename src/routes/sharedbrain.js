@@ -335,7 +335,8 @@ export function decodeInviteToken(token) {
     // Valid git ref name: alphanumeric start, no consecutive dots, no leading
     // dot per path component. Belt-and-braces — the GitHub adapter would also
     // reject malformed refs, but tighter validation upstream protects callers.
-    const okBranch = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(parsed.branch) && !parsed.branch.includes('..');
+    // v4.11.2 (audit A10): a non-string branch is refused, never a TypeError.
+    const okBranch = typeof parsed.branch === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(parsed.branch) && !parsed.branch.includes('..');
     if (!okBranch) throw new Error('Invite token: branch is invalid (must be a valid git ref, no .. segments)');
   }
   // See INVITE_STORAGE_TYPE above. An ABSENT storage_type is still tolerated
@@ -1124,7 +1125,7 @@ export function __ageMembers(id, ms) {
 //                                            rate limit, server error)
 // `checked_at` is when GitHub was asked (a cached answer keeps the time of
 // the read it came from). Nothing about the token itself is ever in it.
-const TOKEN_REJECTED_TEXT = /SHARED_BRAIN_AUTH|SHARED_BRAIN_FORBIDDEN|bad credentials|\b401\b|\b403\b/i;
+const TOKEN_REJECTED_TEXT = /SHARED_BRAIN_AUTH|SHARED_BRAIN_FORBIDDEN|SHARED_BRAIN_NOT_FOUND|bad credentials|\b401\b|\b403\b|\b404\b/i;
 export function membersTokenVerdict(conn, outcome, at) {
   if (!conn || conn.storage_type !== 'github') return undefined;
   if (outcome && outcome.ok === true) {
@@ -1133,7 +1134,10 @@ export function membersTokenVerdict(conn, outcome, at) {
   const text = outcome && typeof outcome.error === 'string' ? outcome.error : '';
   let code = '';
   try { const u = toUserError(text, { area: 'sharedbrain' }); code = u && typeof u.code === 'string' ? u.code : ''; } catch { code = ''; }
-  const rejected = code ? code === 'github-token-rejected' : TOKEN_REJECTED_TEXT.test(text);
+  // v4.11.2 (audit A7): GitHub answers 404 for a repository the token can no
+  // longer see (it hides private repositories), so `github-not-found` is the
+  // token's access gone — "Token rejected", never "Can't check now".
+  const rejected = code ? (code === 'github-token-rejected' || code === 'github-not-found') : TOKEN_REJECTED_TEXT.test(text);
   return { verdict: rejected ? 'rejected' : 'unreachable', checked_at: at };
 }
 
@@ -1160,10 +1164,16 @@ router.get('/:id/members', gate, async (req, res) => {
     const surface = req.query && req.query.surface === 'admin' ? 'admin' : null;
     const at = new Date().toISOString();
     const token = membersTokenVerdict(conn, result, at);
-    if (!result.ok) return res.status(502).json({ ...surfaced(result.error, surface), ...(token ? { token } : {}) });
+    // v4.11.2 (audit A3): a FAILED read forgets the kept reading, so a later
+    // `?cached=1` can never answer "works" from a read older than this failure.
+    if (!result.ok) {
+      membersCache.delete(conn.id);
+      return res.status(502).json({ ...surfaced(result.error, surface), ...(token ? { token } : {}) });
+    }
     membersCache.set(conn.id, { sig, at, members: result.members });
     res.json({ members: result.members, self_fellow_id: conn.fellow_id, ...(wantCached ? { cached_at: at } : {}), ...(token ? { token } : {}) });
   } catch (err) {
+    membersCache.delete(conn.id);
     const token = membersTokenVerdict(conn, { ok: false, error: err && err.message }, new Date().toISOString());
     res.status(500).json({ ...surfaced(err.message, req.query && req.query.surface === 'admin' ? 'admin' : null), ...(token ? { token } : {}) });
   }

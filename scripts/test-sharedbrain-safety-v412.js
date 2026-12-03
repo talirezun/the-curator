@@ -478,13 +478,74 @@ try {
     // V-3 (a), v4.11.1: the GitHub token's verdict rides the SAME read, under
     // the same cache and TTL. A local folder has no token: no `token` field.
     ok(g2.body.token === undefined, 'a local-folder Shared Brain’s members reply carries no token verdict');
-    // The cached reading, answered for a GitHub-backed connection (its
-    // storage_type patched; the signature is unchanged, so no GitHub call).
-    patchSharedBrain(mid, { storage_type: 'github' });
-    const gh = await req('GET', `/${mid}/members?cached=1`);
-    ok(gh.status === 200 && gh.body.token && gh.body.token.verdict === 'works' && gh.body.token.checked_at === gh.body.cached_at,
-      'a GitHub brain’s members reply carries the token verdict ("works"), dated with the read it came from', JSON.stringify(gh.body.token));
-    patchSharedBrain(mid, { storage_type: 'local' });
+    // A11 (v4.11.2): RETIRED BY NAME "a GitHub brain’s members reply carries
+    // the token verdict ("works"), dated with the read it came from" — it
+    // patched a LOCAL folder's storage_type and was answered from the cache.
+    // Now a GITHUB-shaped connection (owner, repository, branch, token) is
+    // read through the GitHub adapter against a fake GitHub on 127.0.0.1
+    // (the CURATOR_TEST_GITHUB_API seam), whose answer the test switches.
+    {
+      const fake = { mode: 'ok', seen: [] };
+      const FELLOW = '22222222-2222-4222-8222-222222222222';
+      const SUB = '00000000-0000-4000-8000-0000000000f1';
+      const ghServer = http.createServer((rq, rs) => {
+        fake.seen.push(rq.url);
+        const json = (st, b) => { rs.writeHead(st, { 'Content-Type': 'application/json' }); rs.end(JSON.stringify(b)); };
+        if (fake.mode === '401') return json(401, { message: 'Bad credentials' });
+        if (fake.mode === '404') return json(404, { message: 'Not Found' });
+        if (fake.mode === 'down') { rq.socket.destroy(); return; }
+        if (/\/git\/trees\//.test(rq.url)) return json(200, { tree: [{ type: 'blob', path: `contributions/${FELLOW}/${SUB}.json`, sha: 's1' }], truncated: false });
+        if (/\/contents\//.test(rq.url)) {
+          const payload = { contributed_at: '2026-11-01T00:00:00.000Z', fellow_display_name: 'Ben', deltas: [{ path: 'concepts/a.md' }] };
+          return json(200, { content: Buffer.from(JSON.stringify(payload)).toString('base64'), encoding: 'base64', sha: 's1' });
+        }
+        return json(404, { message: 'Not Found' });
+      });
+      await new Promise((r) => ghServer.listen(0, '127.0.0.1', r));
+      const seamBefore = process.env.CURATOR_TEST_GITHUB_API;
+      process.env.CURATOR_TEST_GITHUB_API = `http://127.0.0.1:${ghServer.address().port}`;
+      const { saveSharedBrain } = await import('../src/brain/sharedbrain-config.js');
+      const gconn = saveSharedBrain({
+        id: randomUUID(), fellow_id: randomUUID(), label: 'Cohort gh', storage_type: 'github', github_repo_owner: 'lab', github_repo_name: 'lab-notes', github_branch: 'main',
+        github_pat: 'github_pat_' + 'T'.repeat(40), fellow_display_name: 'Ana', shared_domain: 'gh-notes', shared_brain_slug: 'gh-notes',
+        local_domains: [], attribute_by_name: false, read_only: false, enabled: true,
+      });
+      const gid = (gconn && gconn.id) || (gconn && gconn.connection && gconn.connection.id);
+      try {
+        const g1 = await req('GET', `/${gid}/members?cached=1`);
+        ok(g1.status === 200 && g1.body.token && g1.body.token.verdict === 'works' && g1.body.token.checked_at === g1.body.cached_at
+          && fake.seen.some((u) => /\/repos\/lab\/lab-notes\/git\/trees\/main/.test(u)) && g1.body.members.length === 1,
+        'a GITHUB-shaped connection, read through the GitHub adapter (the fake was asked for the tree): "works", dated with that read', JSON.stringify({ token: g1.body.token, seen: fake.seen.slice(0, 2) }));
+        // A3: ok → a FAILED read → `?cached=1` must not say works.
+        fake.mode = '401';
+        const g2 = await req('GET', `/${gid}/members`);
+        ok(g2.status === 502 && g2.body.token && g2.body.token.verdict === 'rejected',
+          'S1: a FAILED members read (401) still carries the token verdict, "rejected" — the page can say so on open', JSON.stringify(g2.body));
+        const g3 = await req('GET', `/${gid}/members?cached=1`);
+        ok(!(g3.body.token && g3.body.token.verdict === 'works'),
+          'A3: ok → fail → a cached read is NEVER "works" from the reading older than the failure (the failure forgot it)', JSON.stringify(g3.body));
+        // A7: a 404 is the token's access gone, never "Can't check now".
+        fake.mode = '404';
+        const { membersTokenVerdict } = await import('../src/routes/sharedbrain.js');
+        const g4 = await req('GET', `/${gid}/members`);
+        const v404 = g4.body && g4.body.token ? g4.body.token.verdict : membersTokenVerdict({ storage_type: 'github' }, { ok: false, error: 'GitHub GET tree:main → 404: Not Found (SHARED_BRAIN_NOT_FOUND)' }, 't').verdict;
+        ok(v404 !== 'unreachable' && membersTokenVerdict({ storage_type: 'github' }, { ok: false, error: 'listMembers: could not list contributions: GitHub GET tree:main → 404: Not Found' }, 't').verdict === 'rejected',
+          'A7: a 404 (github-not-found) reads "rejected" — no access — never "unreachable" (Can’t check now)', JSON.stringify({ g4: g4.body, v404 }));
+        // The catch path: the connection could not be reached at all.
+        fake.mode = 'ok';
+        const g5 = await req('GET', `/${gid}/members`);
+        ok(g5.body.token && g5.body.token.verdict === 'works', 'control: GitHub answering again reads "works"', JSON.stringify(g5.body.token));
+        fake.mode = 'down';
+        const g6 = await req('GET', `/${gid}/members`);
+        ok(g6.status >= 500 && g6.body.token && g6.body.token.verdict === 'unreachable', 'offline (the socket dropped) reads "unreachable"', JSON.stringify(g6.body));
+        const g7 = await req('GET', `/${gid}/members?cached=1`);
+        ok(!(g7.body.token && g7.body.token.verdict === 'works'), 'A3: …and after an unreachable read a cached read is not "works" either', JSON.stringify(g7.body));
+      } finally {
+        if (seamBefore === undefined) delete process.env.CURATOR_TEST_GITHUB_API; else process.env.CURATOR_TEST_GITHUB_API = seamBefore;
+        ghServer.close();
+        if (gid) await req('DELETE', `/${gid}`);
+      }
+    }
     const { membersTokenVerdict } = await import('../src/routes/sharedbrain.js');
     const G = { storage_type: 'github' };
     ok(membersTokenVerdict(G, { ok: true, members: [] }, 't').verdict === 'inconclusive', 'no record read: "inconclusive", never "works"');
