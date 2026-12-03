@@ -54,6 +54,7 @@ import * as M from '../src/public/next/views/projects/model.js';
 import * as P from '../src/public/next/views/projects/page.js';
 import * as CC from '../src/public/next/views/connect-chat-model.js';
 import * as DP from '../src/public/next/views/domain/page.js';
+import * as MI from '../src/public/next/views/mcp-install.js';
 import { primaryCount } from '../src/public/next/shared/bands.js';
 import { drawerContent } from '../src/public/next/shared/drawer.js';
 
@@ -736,6 +737,38 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
     const t = rowEl ? rowEl.textContent : html;
     ok(/has comments or trailing commas — check Cursor loads it/.test(t) && !/Needs you/.test(t), name + ': the door\'s row draws the line, no Needs you', t.slice(0, 240));
     ok(st.counts.connected === 1, name + ': it counts as connected (1)', st.counts);
+    // v4.12.0 re-audit A-6: Settings › Agents reads the SAME verdict as the
+    // doors — connected, not to fix, the same neutral line as the row's
+    // reason — while the installer's own file reading is unchanged (the file
+    // stays cant-read/jsonc with no action, so nothing can rewrite it).
+    const row = st.tools.find((t) => t.id === 'cursor');
+    ok(!!row && row.status === 'connected' && row.verdict === 'to-fix' === false && row.verdict === 'connected' && st.counts.toFix === 0,
+      name + ': A-6 Settings › Agents reads Cursor connected, not to fix (one verdict with the doors)', row && [row.status, row.verdict, st.counts]);
+    ok(!!row && row.reason && row.reason.message === cu.note.text + '.',
+      name + ': A-6 …with the doors\' neutral line as the row\'s reason', row && row.reason);
+    const cf = row && (row.files || []).find((f) => /\.cursor\/mcp\.json$/.test(f.file));
+    ok(!!cf && cf.state === 'cant-read' && cf.reason === 'jsonc' && cf.action === 'none',
+      name + ': A-6 the installer still reads the file cant-read/jsonc, action none (never rewritten)', cf);
+    const am = MI.appRowModel(row, { platform: 'darwin', writable: true });
+    ok(am.connected === true && am.fix === false && am.warnings.length === 0
+      && am.quiet.some((q) => q.text === cu.note.text + '.') && MI.appStateKey(am) === 'connected',
+      name + ': A-6 the Settings row model: connected, no fix, the note as a quiet line', [am.connected, am.fix, am.warnings, am.quiet]);
+  }
+  {
+    // A-6 control: Cursor's commented file whose entry launches a MISSING
+    // file is a broken own entry — to fix on both, never the neutral line.
+    const home = mkdtempSync(path.join(os.tmpdir(), 'hd-a6-'));
+    const L = path.join(home, 'Library/Application Support/The Curator/bin/gone-mcp');
+    mkdirSync(path.join(home, '.cursor'), { recursive: true });
+    writeFileSync(path.join(home, '.cursor/mcp.json'), '// mine\n' + entry(L) + '}');
+    writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ projects: {} }));
+    process.env.CURATOR_TEST_INSTALL_HOME = home;
+    let st = null; let err = null;
+    try { st = await R.buildStatus(); } catch (e) { err = e; }
+    const row = st && st.tools.find((t) => t.id === 'cursor');
+    const cu = st && st.catalogue.find((e) => e.id === 'cursor');
+    ok(!err && !!row && row.status === 'cant-read' && row.verdict === 'to-fix' && !!row.ownFix && cu && cu.needsFix && !cu.note,
+      'A-6 control: Cursor\'s commented file with a missing launch file stays to fix on both (no neutral line)', err ? String(err) : row && [row.status, row.verdict, row.ownFix, cu && cu.note]);
   }
   {
     // The strict branch, same file text in the Claude app's file: ◆ "not valid JSON", no note.
@@ -751,6 +784,9 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
     const cd = st.catalogue.find((e) => e.id === 'claude-desktop');
     ok(cd.needsFix && /not valid JSON/.test(cd.needsFix.word) && !cd.note && HP.pickState(cd, 'knowledge').kind === 'needs-you',
       'M5 strict branch: the Claude app (known strict) with the same comment reads ◆ "not valid JSON", no neutral note', [cd.needsFix, cd.note]);
+    const rd = st.tools.find((t) => t.id === 'claude-desktop');
+    ok(!!rd && rd.status === 'cant-read' && rd.verdict === 'to-fix' && !(rd.reason && rd.reason.code === 'jsonc_unverified'),
+      'A-6 control: the strict Claude app\'s commented file stays cant-read and to fix in Settings › Agents', rd && [rd.status, rd.verdict, rd.reason]);
   }
   process.env.CURATOR_TEST_INSTALL_HOME = before;
   if (platformBefore === undefined) delete process.env.CURATOR_TEST_INSTALL_PLATFORM;
