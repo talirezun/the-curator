@@ -571,11 +571,11 @@ section('§5c v4.11.1 t6 (V-3 a) — ONE connection block; the token checked in 
   // The REAL read (loadTeamPeople, lifted): the members reply's `token` is what the page draws.
   {
     const fns = ['loadTeamPeople', 'teamTokenFromReply'].map((n) => extract(SRC, n)).join('\n');
-    const mk = (reply, okStatus) => new Function('findConnection', 'ensureCard', 'classifyTokenCheck', 'tokenCheckApplies', 'errorFromResponse', 'plainError', 'fetch',
+    const mk = (reply, okStatus) => new Function('findConnection', 'ensureCard', 'classifyTokenCheck', 'tokenCheckApplies', 'errorFromResponse', 'plainError', 'fetch', 'TM',
       'let tb = { people: {} }; const teamCache = { people: {} }; let viewMounted = true; const isCurrentMount = () => true; const render = () => {};\n' + fns +
       '\nreturn { run: (id) => loadTeamPeople(7, id, false), get tb() { return tb; } };')(
       () => LAB, () => ({}), () => ({ kind: 'rejected' }), () => true, (r, b, m) => new Error(m), (e) => String(e && e.message),
-      () => Promise.resolve({ ok: okStatus, status: okStatus ? 200 : 502, json: () => Promise.resolve(reply) }));
+      () => Promise.resolve({ ok: okStatus, status: okStatus ? 200 : 502, json: () => Promise.resolve(reply) }), TM);
     const box = mk({ members: MEMBERS, self_fellow_id: 'f-you', cached_at: ago(0.01), token: { verdict: 'works', checked_at: ago(0.01) } }, true);
     box.run('c-lab');
     await new Promise((r) => setTimeout(r, 20));
@@ -607,7 +607,7 @@ section('§5c2 v4.11.2 A3 — an OLDER token verdict never overrides a newer one
   };
   ['loadTeamPeople', 'teamTokenFromReply', 'freshState', 'freshTeam', 'ensureCard'].forEach(visit);
   const conn = { id: 'c1', storage_type: 'github', github_repo_owner: 'lab', github_repo_name: 'lab-notes', github_pat: 'x', enabled: true };
-  const mk = () => {
+  const mk = (c = conn) => {
     const io = { replies: [] };
     const deps = {
       TM, SBM, userMessageFrom: NET.userMessageFrom, errorFromResponse: NET.errorFromResponse, plainError: NET.plainError,
@@ -619,7 +619,7 @@ section('§5c2 v4.11.2 A3 — an OLDER token verdict never overrides a newer one
       'const teamCache = { connections: null, enabled: null, names: null, people: {} }; let tb;\n' + order.join('\n\n') + '\n' +
       'state = freshState(); state.loading = false; state.enabled = true; state.connections = [__conn]; tb = freshTeam();\n' +
       'return { load: (fresh, bg) => new Promise((r) => { loadTeamPeople(7, __conn.id, fresh, bg); setTimeout(r, 5); }), get tb() { return tb; }, card: () => ensureCard(__conn.id) };';
-    const box = new Function('__conn', ...names, body)(conn, ...names.map((n) => deps[n]));
+    const box = new Function('__conn', ...names, body)(c, ...names.map((n) => deps[n]));
     return { box, io };
   };
   const T1 = '2026-12-03T10:00:00.000Z'; const T2 = '2026-12-03T10:05:00.000Z';
@@ -651,6 +651,16 @@ section('§5c2 v4.11.2 A3 — an OLDER token verdict never overrides a newer one
     const mk2 = TM.tokenMark(box.tb.people.c1.token, { now: Date.parse(T1) });
     ok(box.tb.people.c1.token.verdict === 'read-only' && mk2 && mk2.kind === 'error' && mk2.text === 'Can’t send · read only' && box.card().tokenCheck && box.card().tokenCheck.kind === 'read-only',
       'A6: a read-only token reads "✕ Can’t send · read only" and opens its notice (said in Simple and Pro alike: one mark, one notice)', JSON.stringify([mk2, box.card().tokenCheck]));
+  }
+  {
+    // M2 (v4.11.2 fix round): a READ-ONLY member never sends, so a token that
+    // reads but cannot send does everything this connection does.
+    const { box, io } = mk({ ...conn, read_only: true });
+    io.replies.push({ status: 200, body: { members: [{ fellow_id: 'f' }], token: { verdict: 'read-only', checked_at: T1 } } });
+    await box.load(true, false);
+    const mk3 = TM.tokenMark(box.tb.people.c1.token, { now: Date.parse(T1) });
+    ok(box.tb.people.c1.token.verdict === 'works' && mk3 && mk3.text === 'Token works' && !box.card().tokenCheck,
+      'M2: a read-only member’s token that cannot send reads "Token works" and draws NO notice', JSON.stringify([mk3, box.card().tokenCheck]));
   }
   ok(TM.newerToken({ verdict: 'rejected', checked_at: T2 }, { verdict: 'works', checked_at: T1 }).verdict === 'rejected'
     && TM.newerToken({ verdict: 'works', checked_at: T1 }, { verdict: 'rejected', checked_at: T2 }).verdict === 'rejected'

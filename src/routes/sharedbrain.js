@@ -1142,7 +1142,17 @@ export async function repoPushReading(conn) {
   try {
     r = await sharedBrainGithubFetch()(url, { method: 'GET', headers: githubReadHeaders({ token: conn.github_pat }), signal: AbortSignal.timeout(PUSH_CHECK_TIMEOUT_MS) });
   } catch { return { error: 'network', push: null }; }
-  if (!r.ok) { try { await r.text(); } catch { /* drained */ } return { status: r.status, push: null }; }
+  if (!r.ok) {
+    // v4.11.2 fix round (audit M1): a rate limit is GitHub declining to
+    // answer NOW, not a verdict on the token — 429, an exhausted primary limit
+    // (x-ratelimit-remaining: 0) and a 403 whose message names a rate limit
+    // (incl. the secondary limit) read "Can't check now", exactly as the
+    // token check (validate-pat) and sharedbrain-token.js already read them.
+    let said = '';
+    try { const t = await r.text(); try { const b = JSON.parse(t); said = b && typeof b.message === 'string' ? b.message : ''; } catch { said = t || ''; } } catch { /* drained */ }
+    const limited = r.status === 429 || rateLimitReading(r).exhausted || (r.status === 403 && /rate limit/i.test(said));
+    return limited ? { error: 'rate-limited', push: null } : { status: r.status, push: null };
+  }
   let body = null;
   try { body = await r.json(); } catch { return { error: 'network', push: null }; }
   const push = body && body.permissions && typeof body.permissions.push === 'boolean' ? body.permissions.push : null;
@@ -1157,7 +1167,10 @@ export function tokenVerdictWithPush(conn, outcome, push, at) {
   if (push.status === 401 || push.status === 403 || push.status === 404) return { verdict: 'rejected', checked_at: at };
   if (base.verdict === 'rejected' || base.verdict === 'unreachable') return base;
   if (push.push === true) return { verdict: 'works', checked_at: at };
-  if (push.push === false) return { verdict: 'read-only', checked_at: at };
+  // v4.11.2 fix round (audit M2): a READ-ONLY member's connection never
+  // sends, so a token that can read but not send does everything this
+  // connection does — "works", no notice.
+  if (push.push === false) return { verdict: conn.read_only === true ? 'works' : 'read-only', checked_at: at };
   return { verdict: 'unreachable', checked_at: at };
 }
 
@@ -1185,6 +1198,13 @@ router.get('/:id/members', gate, async (req, res) => {
     const hit = membersCache.get(conn.id);
     const young = hit && Number.isFinite(Date.parse(hit.at)) && Date.now() - Date.parse(hit.at) < MEMBERS_CACHE_TTL_MS;
     if (hit && hit.sig === sig && young) {
+      // v4.11.2 fix round (audit M1): an entry whose PUSH reading failed
+      // (rate limit, offline) keeps its members; the push alone is asked
+      // again on the next read and kept once GitHub answers.
+      if (conn.storage_type === 'github' && hit.push && hit.push.push === null) {
+        const again = await repoPushReading(conn);
+        if (again) hit.push = again;
+      }
       const token = conn.storage_type === 'github' && hit.push !== undefined
         ? tokenVerdictWithPush(conn, { ok: true, members: hit.members }, hit.push, hit.at)
         : membersTokenVerdict(conn, { ok: true, members: hit.members }, hit.at);
@@ -1207,8 +1227,10 @@ router.get('/:id/members', gate, async (req, res) => {
       membersCache.delete(conn.id);
       return res.status(502).json({ ...surfaced(result.error, surface), ...(token ? { token } : {}) });
     }
-    // A failed push reading (no access, offline) is never kept: the next read asks again.
-    if (push && push.push === null) membersCache.delete(conn.id);
+    // A REFUSED push reading (401/403/404: no access) forgets the entry. One
+    // that only could not be read (rate limit, offline, odd shape) keeps the
+    // members (audit M1); a cached read asks the push again (above).
+    if (push && push.push === null && typeof push.status === 'number') membersCache.delete(conn.id);
     else membersCache.set(conn.id, { sig, at, members: result.members, ...(push ? { push } : {}) });
     res.json({ members: result.members, self_fellow_id: conn.fellow_id, ...(wantCached ? { cached_at: at } : {}), ...(token ? { token } : {}) });
   } catch (err) {

@@ -477,6 +477,14 @@ export function newerToken(cur, next) {
   return tc !== null && tn !== null && tn < tc ? c : n;
 }
 
+/** v4.11.2 fix round (audit M2): a READ-ONLY member's connection never
+ *  sends, so a token GitHub lets read but not send does everything this
+ *  connection does — it reads "works", and no notice is drawn. Pure. */
+export function tokenForConnection(conn, t) {
+  if (!t || typeof t !== 'object') return t;
+  return conn && conn.read_only === true && t.verdict === 'read-only' ? { ...t, verdict: 'works' } : t;
+}
+
 export function tokenMark(t, o = {}) {
   if (o.checking) return { kind: 'working', text: 'Checking…' };
   const v = t && typeof t === 'object' ? t.verdict : null;

@@ -3507,7 +3507,7 @@ async function onCheckStoredToken(token, connId) {
     // refreshes Team's brain's people reading and token verdict (one read).
     if (tb && tb.people) {
       const t = data && data.token && typeof data.token === 'object' && typeof data.token.verdict === 'string'
-        ? { verdict: data.token.verdict, checked_at: typeof data.token.checked_at === 'string' ? data.token.checked_at : new Date().toISOString() } : null;
+        ? TM.tokenForConnection(conn, { verdict: data.token.verdict, checked_at: typeof data.token.checked_at === 'string' ? data.token.checked_at : new Date().toISOString() }) : null;
       if (res.ok && Array.isArray(data.members)) {
         const v = { members: data.members, self: data.self_fellow_id || null, at: new Date().toISOString(), token: t };
         tb.people[connId] = v;
@@ -3516,7 +3516,7 @@ async function onCheckStoredToken(token, connId) {
         tb.people[connId] = { ...tb.people[connId], token: t };
       }
     }
-    outcome = res.ok && data && data.token && data.token.verdict === 'read-only'
+    outcome = res.ok && data && data.token && data.token.verdict === 'read-only' && conn.read_only !== true
       ? readOnlyCheck(repoLabel)
       : res.ok
       ? classifyTokenCheck({ ok: true, memberCount: Array.isArray(data.members) ? data.members.length : 0, repoLabel })
@@ -4632,8 +4632,8 @@ function loadTeamPeople(token, connId, fresh, background) {
 function teamTokenFromReply(connId, body) {
   const t = body && body.token && typeof body.token === 'object' ? body.token : null;
   if (!t || ['works', 'inconclusive', 'rejected', 'unreachable', 'read-only'].indexOf(t.verdict) === -1) return null;
-  const v = { verdict: t.verdict, checked_at: typeof t.checked_at === 'string' ? t.checked_at : new Date().toISOString() };
   const conn = findConnection(connId);
+  const v = TM.tokenForConnection(conn, { verdict: t.verdict, checked_at: typeof t.checked_at === 'string' ? t.checked_at : new Date().toISOString() });
   const card = conn ? ensureCard(connId) : null;
   if (card && !card.tokenChecking) {
     if (v.verdict === 'read-only') {

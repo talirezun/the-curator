@@ -485,7 +485,7 @@ try {
     // read through the GitHub adapter against a fake GitHub on 127.0.0.1
     // (the CURATOR_TEST_GITHUB_API seam), whose answer the test switches.
     {
-      const fake = { mode: 'ok', seen: [], push: true };
+      const fake = { mode: 'ok', seen: [], push: true, repo: 'ok' };
       const FELLOW = '22222222-2222-4222-8222-222222222222';
       const SUB = '00000000-0000-4000-8000-0000000000f1';
       const ghServer = http.createServer((rq, rs) => {
@@ -495,6 +495,13 @@ try {
         if (fake.mode === '404') return json(404, { message: 'Not Found' });
         if (fake.mode === 'down') { rq.socket.destroy(); return; }
         // A6 (v4.11.2): the repository's own read — its `permissions.push`.
+        if (/^\/repos\/lab\/lab-notes(\?|$)/.test(rq.url)) {
+          // M1 (v4.11.2 fix round): GitHub declines the repository read for a rate limit.
+          if (fake.repo === 'rl403') { rs.writeHead(403, { 'Content-Type': 'application/json', 'x-ratelimit-remaining': '0' }); return rs.end(JSON.stringify({ message: 'API rate limit exceeded for user ID 1.' })); }
+          if (fake.repo === 'secondary403') return json(403, { message: 'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.' });
+          if (fake.repo === '429') return json(429, { message: 'Too Many Requests' });
+          if (fake.repo === 'forbidden') return json(403, { message: 'Resource not accessible by personal access token' });
+        }
         if (/^\/repos\/lab\/lab-notes(\?|$)/.test(rq.url)) return json(200, { full_name: 'lab/lab-notes', permissions: { pull: true, push: fake.push, admin: false } });
         if (/\/git\/trees\//.test(rq.url)) return json(200, { tree: [{ type: 'blob', path: `contributions/${FELLOW}/${SUB}.json`, sha: 's1' }], truncated: false });
         if (/\/contents\//.test(rq.url)) {
@@ -532,6 +539,44 @@ try {
         fake.push = true;
         const gBack = await req('GET', `/${gid}/members`);
         ok(gBack.body.token && gBack.body.token.verdict === 'works', 'control: push true again → "works"', JSON.stringify(gBack.body.token));
+        // M1 (v4.11.2 fix round): a RATE-LIMITED push check is "Can't check
+        // now" (unreachable), never "Token rejected"; the members stay cached
+        // and the push alone is asked again on the next read.
+        for (const mode of ['rl403', 'secondary403', '429']) {
+          fake.repo = mode;
+          const before = repoReads();
+          const treeReads = () => fake.seen.filter((u) => /\/git\/trees\//.test(u)).length;
+          const r1 = await req('GET', `/${gid}/members`);
+          const treesBefore = treeReads();
+          const r2 = await req('GET', `/${gid}/members?cached=1`);
+          ok(r1.status === 200 && r1.body.token && r1.body.token.verdict === 'unreachable' && r1.body.members.length === 1,
+            `M1: a rate-limited push check (${mode}) reads "unreachable" (Can’t check now), never "rejected"`, JSON.stringify(r1.body.token));
+          ok(r2.body.token && r2.body.token.verdict === 'unreachable' && typeof r2.body.cached_at === 'string' && r2.body.members.length === 1 && repoReads() === before + 2 && treeReads() === treesBefore,
+            `M1: …the members stay cached (${mode}: a cached read answers with cached_at) and the push alone is asked again`, JSON.stringify({ t: r2.body.token, c: r2.body.cached_at, n: repoReads() - before, trees: treeReads() - treesBefore }));
+        }
+        fake.repo = 'ok';
+        const rlBack = await req('GET', `/${gid}/members?cached=1`);
+        ok(rlBack.body.token && rlBack.body.token.verdict === 'works' && typeof rlBack.body.cached_at === 'string',
+          'M1: once GitHub answers again, the cached members read "works" (the push asked again and kept)', JSON.stringify(rlBack.body.token));
+        fake.repo = 'forbidden';
+        const rlF = await req('GET', `/${gid}/members`);
+        ok(rlF.body.token && rlF.body.token.verdict === 'rejected', 'control: a 403 that is NOT a rate limit still reads "rejected"', JSON.stringify(rlF.body.token));
+        fake.repo = 'ok';
+        // M2 (v4.11.2 fix round): a READ-ONLY member's connection never sends,
+        // so push false is a token that does everything it needs: "works".
+        {
+          const { tokenVerdictWithPush } = await import('../src/routes/sharedbrain.js');
+          const out = { ok: true, members: [{ fellow_id: 'f' }] };
+          ok(tokenVerdictWithPush({ storage_type: 'github', read_only: true }, out, { push: false }, 't').verdict === 'works'
+            && tokenVerdictWithPush({ storage_type: 'github', read_only: false }, out, { push: false }, 't').verdict === 'read-only',
+          'M2: push false → "works" for a read-only member, "read-only" for a member who sends');
+          patchSharedBrain(gid, { read_only: true });
+          fake.push = false;
+          const ro = await req('GET', `/${gid}/members`);
+          ok(ro.status === 200 && ro.body.token && ro.body.token.verdict === 'works', 'M2: the route — a read-only member with a read-only token reads "works"', JSON.stringify(ro.body.token));
+          fake.push = true;
+          patchSharedBrain(gid, { read_only: false });
+        }
         // A3: ok → a FAILED read → `?cached=1` must not say works.
         fake.mode = '401';
         const g2 = await req('GET', `/${gid}/members`);
