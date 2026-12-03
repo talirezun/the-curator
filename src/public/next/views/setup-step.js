@@ -1775,7 +1775,7 @@ export function toolGuideSteps(t, data) {
       html = p(SKILL_GLOSS) + p('Whether ' + label + ' reads skills is not known. If it does, install both the way it documents; if not, skip this step.');
       doors = zipLinksFor(t);
     }
-    steps.push({ key: 'skills', title: 'Teach it how to use The Curator', when, state, html, doors });
+    steps.push({ key: 'skills', title: 'Add the skill', when, state, html, doors });
   }
 
   // ── 3 · THE INSTRUCTIONS ─────────────────────────────────────────────────

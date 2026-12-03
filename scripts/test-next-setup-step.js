@@ -933,6 +933,11 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
   const agh = S.toolReaderContent(agd, 'antigravity').bodyHtml;
   const ags = S.toolGuideSteps(ag, agd).steps;
   ok(JSON.stringify(ags.map((x) => x.state)) === '["done","todo","fix","todo"]', 'Antigravity: MCP done · skills to do · instructions to fix · save to do', JSON.stringify(ags.map((x) => x.state)));
+  // v4.11.2 (audit A12): ONE name per thing — the agent door's skills step is
+  // "Add the skill", as the chat door's (connect-chat-model CHAT_STEPS).
+  const skillStep = ags.find((x) => x.key === 'skills');
+  ok(skillStep && skillStep.title === 'Add the skill' && !/Teach it/.test(agh) && !ags.some((x) => /Teach it/.test(x.title)),
+    'A12: the skills step is titled "Add the skill" (never "Teach it how to use The Curator"), in the steps and the reader', skillStep && skillStep.title);
   ok((agh.match(/has no Curator instructions/g) || []).length === 1 && /data-guide-step="block"[\s\S]*has no Curator instructions/.test(agh),
     'the to-fix line is shown ONCE, inside step 3 — never again above the guide');
   ok(/data-guide-step="block"[\s\S]*data-setup-act="copy-command"[^>]*data-cmd="git add -- AGENTS\.md/.test(agh), '…with its own buttons: the git command that commits and pushes it');
