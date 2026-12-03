@@ -1031,5 +1031,31 @@ section('v4.12.0 re-audit A-5 — a number command, a double BOM');
   ok(two.status === 'invalid' && !two.named, 'a second byte-order mark: invalid, never "off"', JSON.stringify(two));
 }
 
+section('v4.12.0 re-audit A-7 — a remote (url) or goose (cmd) entry is never "no launch command"');
+{
+  // The exemption in entryFacts: an entry that launches by `cmd` (goose) or
+  // is reached by a URL (`url`, `serverUrl`, `httpUrl`) has no `command` and
+  // still works. Each key alone, so dropping any ONE clause reds one check;
+  // and through the whole check (collectMachineSetup + machineRowVerdicts),
+  // so the row never reads "needs you" for it.
+  const H7 = path.join(ROOT, 'home-a7');
+  const f = path.join(H7, '.cursor', 'mcp.json');
+  const ins = (entry) => { w(f, JSON.stringify({ mcpServers: { 'my-curator': entry } })); return S.inspectMcpFile({ file: f, kind: 'json', key: 'mcpServers' }, {}); };
+  for (const [k, v] of [['url', 'https://example.test/mcp'], ['serverUrl', 'https://example.test/mcp'], ['httpUrl', 'https://example.test/mcp'], ['cmd', 'goose']]) {
+    const r = ins({ [k]: v });
+    ok(r.named === true && !r.commandAbsent, 'A-7: an entry with only `' + k + '` is a launch (never commandAbsent)', JSON.stringify(r));
+    const cu = row(S.collectMachineSetup({ home: H7, repo: REPO, skillsDir, domainsDir: DOMAINS }), 'cursor');
+    const file = cu && (cu.files || []).find((x) => x.file === f);
+    const vv = cu && S.machineRowVerdicts(cu, H7);
+    ok(!!file && file.named === true && !file.noCommand && vv && !vv.ownFix && vv.namedOwn === true,
+      'A-7: …and through the whole check, `' + k + '` alone is a working own entry (no noCommand, no ownFix)', JSON.stringify({ file, ownFix: vv && vv.ownFix }));
+  }
+  const none = ins({ args: ['x'] });
+  ok(none.named === true && none.commandAbsent === true, 'A-7 control: no command, no cmd, no url — commandAbsent', JSON.stringify(none));
+  const cuN = row(S.collectMachineSetup({ home: H7, repo: REPO, skillsDir, domainsDir: DOMAINS }), 'cursor');
+  const vN = S.machineRowVerdicts(cuN, H7);
+  ok(vN.ownFix && /no launch command/i.test(vN.ownFix.word), 'A-7 control: …which the whole check reads as a broken own entry', vN.ownFix);
+}
+
 console.log(`\n${failed ? '✗' : '✓'} test-setup-check: ${passed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;
