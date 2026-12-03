@@ -178,7 +178,7 @@ function lift(roots) {
   roots.forEach(visit);
   return order;
 }
-const LIFTED = lift(['teamMainHtml', 'teamDrawerContent', 'freshState', 'freshTeam', 'ensureCard', 'teamOneConfirm']);
+const LIFTED = lift(['teamMainHtml', 'teamDrawerContent', 'freshState', 'freshTeam', 'ensureCard', 'teamOneConfirm', 'teamAgeTick']);
 const appEscape = extract(APP, 'escapeHtml');
 
 function sandbox() {
@@ -191,7 +191,7 @@ function sandbox() {
     isDomainWriteBusy: (d) => env.busy.has(d), getDomainWriteLabel: () => 'pull',
     gatedLoader: () => '<p class="STUB-loader">Loading…</p>', navigate: () => {},
     openSharedBrainWizard: () => {}, closeSharedBrainWizardIfOpen: () => {}, isSharedBrainWizardOpen: () => false,
-    render: () => {}, loadCohortDetails: () => Promise.resolve(), onShowInvite: () => Promise.resolve(), loadRevokeMembers: () => Promise.resolve(),
+    render: () => { env.renders = (env.renders || 0) + 1; }, loadCohortDetails: () => Promise.resolve(), onShowInvite: () => Promise.resolve(), loadRevokeMembers: () => Promise.resolve(),
     refreshConnections: () => Promise.resolve(), loadConnections: () => Promise.resolve(), loadAll: () => Promise.resolve(),
     loadTeamPeople: () => {}, loadTeamStats: () => {},
     fetch: () => new Promise(() => {}),
@@ -205,7 +205,7 @@ function sandbox() {
     'let tb;\n' +
     LIFTED.map(([, b]) => b).join('\n\n') + '\n' +
     'state = freshState(); state.loading = false; state.enabled = true; tb = freshTeam();\n' +
-    'return { teamMainHtml, teamDrawerContent, ensureCard, teamOneConfirm, get state() { return state; }, set state(v) { state = v; }, get tb() { return tb; }, set tb(v) { tb = v; }, fresh: () => freshState(), freshTeam: () => freshTeam(), setPending: (v) => { tbPendingConfirm = v; } };';
+    'return { teamMainHtml, teamDrawerContent, ensureCard, teamOneConfirm, teamAgeTick, get state() { return state; }, set state(v) { state = v; }, get tb() { return tb; }, set tb(v) { tb = v; }, fresh: () => freshState(), freshTeam: () => freshTeam(), setPending: (v) => { tbPendingConfirm = v; } };';
   const box = new Function('__env', ...names, body)(env, ...names.map((n) => deps[n]));
   return { box, env };
 }
@@ -564,6 +564,47 @@ section('§5c v4.11.1 t6 (V-3 a) — ONE connection block; the token checked in 
     ok(/Can’t check now/.test(page2.sw) && /Who wrote it could not be read/.test(page2.sw), 'a read that failed: "Can’t check now" beside the people error');
   }
   ok(/<span class="tb-avatar is-you" aria-hidden="true">You<\/span>/.test(W.pro) && /<span class="tb-avatar is-you" aria-hidden="true">You<\/span>/.test(W.simple), 'the You avatar reads "You" (both modes), never "YO"');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5d reaudit minor 5 — a reading repaints at 10 min (shared/age-ticker.js onTick) and keeps Combine');
+{
+  const MIN = 60000;
+  // A reading 6 minutes old, nobody new since the last combine: "Nothing new to combine · as of 6 min ago".
+  const reading = { 'c-lab': { members: MEMBERS.map((m) => ({ ...m, last_contributed_at: ago(5 * DAY) })), self: 'f-you', at: new Date(NOW - 6 * MIN).toISOString() } };
+  const v = view({ connections: [{ ...LAB, last_synthesis_at: ago(2) }], open: 'c-lab', people: reading });
+  ok(/Nothing new to combine · as of 6 min ago/.test(words(v.html)), 'a current reading: "Nothing new to combine · as of ‹age›"', words(v.html).match(/Combine what people sent.{0,160}/));
+  v.env.renders = 0;
+  ok(v.box.teamAgeTick(NOW + 1 * MIN) === false && v.env.renders === 0, 'at 7 min: no repaint (the words still hold)');
+  ok(v.box.teamAgeTick(NOW + 5 * MIN) === true && v.env.renders === 1, 'at 11 min: ONE repaint (the reading turned stale)');
+  const after = view({ connections: [{ ...LAB, last_synthesis_at: ago(2) }], open: 'c-lab', people: { 'c-lab': { ...reading['c-lab'], at: new Date(NOW - 11 * MIN).toISOString() } } });
+  ok(/None seen · as of 11 min ago/.test(words(after.html)) && /data-sb-action="synthesize-open"/.test(after.html) && !/Nothing new/.test(words(after.html)),
+    '…which says "None seen · as of 11 min ago" and keeps Combine');
+  ok(after.box.teamAgeTick(NOW + 60 * MIN) === false, 'a stale reading drawn stale: no further repaints (never once a second)');
+  const flow = view({ connections: [{ ...LAB, last_synthesis_at: ago(2) }], open: 'c-lab', people: reading, cards: { 'c-lab': { rotateConfirmOpen: true } } });
+  flow.env.renders = 0;
+  ok(flow.box.teamAgeTick(NOW + 5 * MIN) === false && flow.env.renders === 0, 'never while a typed confirm is open (rotate): it waits for the next paint');
+  // The clock: shared/age-ticker.js calls onTick listeners each pass.
+  const AT = await import('../src/public/next/shared/age-ticker.js');
+  let seen = 0;
+  const off = AT.subscribeAgeTicker({ onTick: () => { seen++; } });
+  const called = AT.runTickListeners(NOW);
+  off();
+  const after2 = AT.runTickListeners(NOW);
+  ok(called >= 1 && seen === 1 && after2 === 0, 'age-ticker: an onTick listener is called on a pass and let go on unsubscribe', called + '/' + seen + '/' + after2);
+  // …and the RUNNING clock calls it (a fake document, one real interval).
+  {
+    const hadDoc = 'document' in globalThis;
+    const prev = globalThis.document;
+    globalThis.document = { querySelectorAll: () => [], addEventListener() {}, removeEventListener() {}, visibilityState: 'visible' };
+    let ticks = 0;
+    const stop = AT.subscribeAgeTicker({ onTick: () => { ticks++; } });
+    await new Promise((r) => setTimeout(r, AT.AGE_TICK_MS + 250));
+    stop();
+    if (hadDoc) globalThis.document = prev; else delete globalThis.document;
+    ok(ticks >= 1, 'age-ticker: the running clock calls onTick each pass (' + ticks + ' in ' + (AT.AGE_TICK_MS + 250) + ' ms)');
+  }
+  ok(/subscribeAgeTicker\(\{ onTick: \(now\) => teamAgeTick\(now\) \}\)/.test(SRC), 'CROSS-CHECK: Team\u2019s brain subscribes teamAgeTick to the one clock');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

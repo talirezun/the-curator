@@ -694,7 +694,10 @@ function startShared(token, beforeFirstPaint) {
   unsubscribeWriteGate = onWriteGateChange(() => {
     if (isCurrentMount(token)) render(token);
   });
-  if (!unsubscribeAgeTicker) unsubscribeAgeTicker = subscribeAgeTicker();
+  // Reaudit minor 5: a "who sent" reading that turns 10 minutes old while the
+  // page is open repaints it once (teamAgeTick), so "Nothing new to combine"
+  // never outlives the reading it was said from.
+  if (!unsubscribeAgeTicker) unsubscribeAgeTicker = subscribeAgeTicker({ onTick: (now) => teamAgeTick(now) });
 }
 
 function stopShared() {
@@ -4768,6 +4771,8 @@ function teamBrainModel(conn) {
   const pushBusyDomain = !busy && !readOnly ? domainsForAction(conn, 'push').find((d) => isDomainWriteBusy(d)) : null;
   const mirrorBusy = !busy && !!mirror && isDomainWriteBusy(mirror);
   const people = teamPeopleOf(id);
+  // What this paint says about the reading's age (teamAgeTick compares).
+  (tb.drawnStale || (tb.drawnStale = {}))[id] = people ? TM.peopleStale(conn, people.at, Date.now()) : null;
   const send = TM.sendState(conn);
   const pull = TM.pullState(conn);
   const skips = Array.isArray(conn.permanent_skip) ? conn.permanent_skip.filter((p) => typeof p === 'string') : [];
@@ -4934,6 +4939,27 @@ function teamTokenState(conn, card) {
   const mk = TM.tokenMark(t, { checking: !!card.tokenChecking, reading });
   if (!mk) return TP.stateMark('off', 'Can’t check now');
   return TP.stateMark(mk.kind, mk.text, mk.checkedAt ? { asOfAt: mk.checkedAt, asOf: mk.checked, agePrefix: 'checked' } : undefined);
+}
+
+/** Has the open brain's people reading crossed PEOPLE_FRESH_MS (or back)
+ *  since it was drawn? `tb.drawnStale` is what the last paint said. */
+function teamReadingTurned(now) {
+  if (!tb || !tb.openId || !tb.drawnStale || !Object.prototype.hasOwnProperty.call(tb.drawnStale, tb.openId)) return false;
+  const conn = findConnection(tb.openId);
+  const p = teamPeopleOf(tb.openId);
+  if (!conn || !p) return false;
+  return TM.peopleStale(conn, p.at, now) !== tb.drawnStale[tb.openId];
+}
+/** The clock's pass (shared/age-ticker.js onTick): ONE repaint when the
+ *  reading turns stale — "Nothing new" becomes "None seen · as of ‹age›" and
+ *  Combine keeps its button. Never while a confirm, a token panel or a
+ *  shown-once token is open (it repaints with the next action instead). */
+function teamAgeTick(now) {
+  if (inSection() || !viewMounted || !isCurrentMount(myMountToken) || !teamReadingTurned(now)) return false;
+  const conn = findConnection(tb.openId);
+  if (teamFlowOpen(ensureCard(conn.id), conn)) return false;
+  render(myMountToken);
+  return true;
 }
 
 /** The whole main column in view mode. */
