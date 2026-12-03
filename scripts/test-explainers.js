@@ -230,6 +230,8 @@ const REQUIRED = [
   'connect.one-setup', 'connect.chat-app', 'connect.claude-app',
   // v4.11.1 (Team's brain, pictures t3 and t6): Combine's ⓘ and the Pro table's Sends ⓘ.
   'team.combine', 'team.sends', 'team.pages-sent', 'team.start-join',
+  // v4.12.0 "computers" (CONTRACT §9)
+  'backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.presence', 'projects.sessions', 'projects.set-up-later',
 ];
 for (const k of REQUIRED) ok(keys.includes(k), `COPY.md §2–§3 entry "${k}" is present`);
 ok(keys.every((k) => REQUIRED.includes(k)), `…and nothing else (${keys.length} entries) — a new entry is added here as well, on purpose`);

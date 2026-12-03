@@ -990,6 +990,81 @@ const E = {
     guide: { key: 'sync.page', heading: 'Sync across computers' },
   },
 
+  // ── v4.12.0 "computers" (CONTRACT §9; consumed by packages B and C) ─────────
+  'backup.page': {
+    label: 'About Backup',
+    title: 'Backup and your computers',
+    lead: '**Back up now** sends this computer’s changes to your private GitHub copy and brings in your other computers’.',
+    points: [
+      { icon: 'file', text: 'Pages, chats and project notes travel; original files stay here.' },
+      { icon: 'computer', text: 'Each backup records which computer made it.' },
+      { icon: 'clock', text: 'A backup cannot be undone here; a git client can.' },
+    ],
+    guide: { key: 'backup.page', heading: 'Sync across computers' },
+  },
+  'backup.originals': {
+    label: 'About the original files',
+    title: 'Original files',
+    lead: 'The files you added are kept only on this computer. Your wiki pages are what travel.',
+    points: [
+      { icon: 'folder', text: 'Each domain keeps them in its own originals folder.' },
+      { icon: 'file', text: '**Copy the list** to keep a record of them elsewhere.' },
+      { icon: 'lock', text: 'Large files and private documents never go to GitHub.' },
+    ],
+    guide: { key: 'backup.originals', heading: 'Sync across computers' },
+  },
+  'backup.time-machine': {
+    label: 'About Time Machine',
+    title: 'Time Machine',
+    lead: 'Time Machine can keep a copy of the original files on a disk you choose.',
+    points: [
+      { icon: 'check', text: 'We only read what Time Machine says about this folder.' },
+      { icon: 'computer', text: 'Set it up in System Settings, under General.' },
+    ],
+    guide: { key: 'backup.time-machine', heading: 'Sync across computers' },
+  },
+  'computers.name': {
+    label: 'About this computer’s name',
+    title: 'This computer’s name',
+    lead: 'A short name your other computers show for this one, like “Mac mini”.',
+    points: [
+      { icon: 'computer', text: 'It is kept on this computer and travels with **Back up now**.' },
+      { icon: 'lock', text: 'No account name or folder path ever goes with it.' },
+    ],
+    guide: { key: 'computers.name', heading: 'Sync across computers' },
+  },
+  'home.presence': {
+    label: 'About who is working where',
+    title: 'Who is working where',
+    lead: 'Which agent harnesses use your notes on this computer, and what your other computers saved.',
+    points: [
+      { icon: 'agent', text: '**in use now** means a call in the last ten minutes.' },
+      { icon: 'computer', text: 'Other computers show only what they saved, as of their last backup.' },
+    ],
+    guide: { key: 'home.presence', heading: "Home and Team's brain" },
+  },
+  'projects.sessions': {
+    label: 'About sessions',
+    title: 'Sessions and saves',
+    lead: 'A session is one agent harness’s run of work. Each save adds a note to it.',
+    points: [
+      { icon: 'clock', text: 'Recent sessions are the last seven days; older ones are folded.' },
+      { icon: 'pencil', text: 'Every save is kept, newest first.' },
+      { icon: 'folder', text: 'Moving a session to the trash can be put back.' },
+    ],
+    guide: { key: 'projects.sessions', heading: 'Working with several agent tools and several computers — the setup checklist' },
+  },
+  'projects.set-up-later': {
+    label: 'About Set up later',
+    title: 'Set up later',
+    lead: 'Agent harnesses you have not used here lately. Their setup can wait.',
+    points: [
+      { icon: 'harness', text: 'Not used for two weeks, not saved here for a month.' },
+      { icon: 'check', text: 'Press **I use it** to bring one back to Next session.' },
+    ],
+    guide: { key: 'projects.set-up-later', heading: 'Working with several agent tools and several computers — the setup checklist' },
+  },
+
   // ── Chat (views/chat.js) ─────────────────────────────────────────────────
   // `chat.project` (the PROJECT pin's ⓘ) is RETIRED in v3.72.0: the pin moved
   // onto the composer and its points folded into `chat.page`.
@@ -1017,6 +1092,8 @@ export const FRAMING = {
  * find on the page — a word the screen does not show is not bold.
  */
 export const SCREEN_WORDS = [
+  // v4.12.0 "computers": the new places' own words.
+  'Copy the list', 'in use now', 'I use it',
   // Phase 3 (the Domain page): the Pro Pages lens's middle word.
   'Project files',
   'the brief', 'The brief', 'Documents', 'Memory', 'Knowledge', 'Handoffs', 'Journal',

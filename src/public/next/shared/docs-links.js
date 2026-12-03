@@ -208,6 +208,15 @@ export const DOCS_LINKS = {
   'shared.security': { file: 'user-guide.md', anchor: 'the-two-primitives-security-model-read-this-before-you-start' },
   'shared.attribution': { file: 'shared-brain-user-guide.md', anchor: 'step-4--domains--display-name--attribution' },
   'sync.page': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
+  // v4.12.0 "computers" (package A owns these keys; the anchors may move when
+  // package C rewrites §7d/§13d/§15 — test-docs-links keeps them honest).
+  'backup.page': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
+  'backup.originals': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
+  'backup.time-machine': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
+  'computers.name': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
+  'home.presence': { file: 'user-guide.md', anchor: '7d-home-and-teams-brain' },
+  'projects.sessions': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
+  'projects.set-up-later': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
 };
 for (const v of Object.values(DOCS_LINKS)) Object.freeze(v);
 Object.freeze(DOCS_LINKS);

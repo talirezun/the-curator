@@ -21,4 +21,35 @@ export const ADD = 'Add';
 /** Show a thing in the reader or its own page. */
 export const OPEN = 'Open';
 
-export const VERBS = Object.freeze({ CHECK_AGAIN, BACK_UP_NOW, CONNECT, ADD, OPEN });
+// ── v4.12.0 "computers" (CONTRACT §9; package A owns the words, B and C use them) ──
+/** Give this computer a name others see. */
+export const RENAME = 'Rename';
+/** The name drawer's one action. */
+export const SAVE_THE_NAME = 'Save the name';
+/** Agent harnesses → Next session's needs home. */
+export const FIX_IT_IN_NEXT_SESSION = 'Fix it in Next session ›';
+/** A Set up later row: this harness is used here after all. */
+export const I_USE_IT = 'I use it';
+/** The originals row → its drawer. */
+export const SEE_WHICH_FILES = 'See which files ›';
+/** Reveal a domain's original files (macOS / Windows). */
+export const SHOW_IN_FINDER = 'Show in Finder';
+export const SHOW_IN_EXPLORER = 'Show in Explorer';
+/** Copy the originals list. */
+export const COPY_THE_LIST = 'Copy the list';
+/** The previewed garbled-names fix. */
+export const FIX_GARBLED_NAMES = (n) => 'Fix ' + n + ' garbled file name' + (n === 1 ? '' : 's');
+
+// Live words: ONE meaning each (design-principles §6). "used" is a call to The
+// Curator; "saved" is a save of working state; never swapped.
+export const IN_USE_NOW = 'in use now';
+export const USED = 'used';
+export const SAVED = 'saved';
+export const SETUP_NOT_KNOWN = 'setup not known here';
+export const OTHERS_HONESTY = 'For other computers we only know what they saved — not their setup.';
+export const AS_OF_BACKUP = (age) => 'as of its last backup, ' + age;
+
+export const VERBS = Object.freeze({
+  CHECK_AGAIN, BACK_UP_NOW, CONNECT, ADD, OPEN,
+  RENAME, SAVE_THE_NAME, FIX_IT_IN_NEXT_SESSION, I_USE_IT, SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST,
+});
