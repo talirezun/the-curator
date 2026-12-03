@@ -1,0 +1,16 @@
+{
+  "configured": true,
+  "changesCount": 14,
+  "uncommittedCount": 14,
+  "unpushedCommits": 0,
+  "lastSync": "2026-11-30T10:00:00.000Z",
+  "needs": [
+    {
+      "id": "stale-changes",
+      "fix": "back-up-now",
+      "days": 4,
+      "count": 14
+    }
+  ],
+  "needsCount": 1
+}

@@ -1,0 +1,19 @@
+{
+  "ok": true,
+  "items": [
+    {
+      "domain": "early-computing",
+      "from": "Block Labsâ OCC.pdf",
+      "to": "Block Labs’ OCC.pdf",
+      "bytes": 482113,
+      "summaries": [
+        "summaries/block-labs-occ.md"
+      ],
+      "mentionedInText": 0,
+      "skip": null
+    }
+  ],
+  "count": 9,
+  "fixable": 9,
+  "basis": "rn-3f2a5c1d9e8b7a6f5e4d3c2b1a0f9e8d7c6b5a49"
+}

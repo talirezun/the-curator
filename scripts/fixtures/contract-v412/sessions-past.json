@@ -1,0 +1,33 @@
+{
+  "ok": true,
+  "domain": "projects",
+  "project": "curator",
+  "totals": {
+    "sessions": 49,
+    "saves": 802,
+    "computers": 2
+  },
+  "buckets": {
+    "recent7": 6,
+    "d8to30": 11,
+    "d31to90": 23,
+    "older": 9
+  },
+  "group": "past",
+  "offset": 0,
+  "limit": 50,
+  "total": 43,
+  "rows": [
+    {
+      "scope": "session-2026-11-20-audit",
+      "machine": "talis-macbook-pro-acb035",
+      "computerKey": "install:acb035",
+      "headline": "Audit fix round B",
+      "harnessId": "claude-code",
+      "harnessLabel": "Claude Code",
+      "savedAt": "2026-11-20T18:01:00.000Z",
+      "saves": 14,
+      "ageGroup": "d8to30"
+    }
+  ]
+}
