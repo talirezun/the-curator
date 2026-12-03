@@ -57,6 +57,7 @@ import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { buildCuratorEntry } from './mcp.js';
 import { keepSetupReading, lastSetupReading } from '../brain/setup-readings.js';
 import { localInstalls, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
+import { inUseOf, sessionsFromUsage, savesFromPairs } from '../brain/in-use.js';
 
 const router = express.Router();
 
@@ -349,6 +350,31 @@ async function nameDomainsOf(project) {
   } catch { return []; }
 }
 
+/**
+ * v4.12.0 (C-3): tools[i].use = {inUse, why, inUseNow, lastUsedAt, lastSavedAt};
+ * toFix[i].inUse = its tool's (an item with no tool — a project-wide need —
+ * stays true: it is never demoted to Set up later). Never throws.
+ */
+export async function attachInUse({ project, pairs, machineIds, result }) {
+  let sessions = [];
+  try {
+    const { readUsageLinesUnion } = await import('../brain/mcp-usage.js');
+    sessions = sessionsFromUsage(await readUsageLinesUnion());
+  } catch { sessions = []; }
+  const norm = (h) => { try { const n = normaliseHarness(h); return n && n.id ? n.id : null; } catch { return null; } };
+  const savesHere = savesFromPairs(pairs, machineIds, norm);
+  const addedTools = getSetupTools();
+  const now = Date.now();
+  const byTool = new Map();
+  for (const t of result.tools || []) {
+    t.use = inUseOf({ harnessId: t.id, project, now, sessions, savesHere, savesHereAnyProject: savesHere, addedTools });
+    byTool.set(t.id, t.use.inUse);
+  }
+  for (const f of result.toFix || []) {
+    f.inUse = typeof f.tool === 'string' && byTool.has(f.tool) ? byTool.get(f.tool) : true;
+  }
+}
+
 async function projectPayload(domain, project) {
   {
     const repoPath = getProjectRepo(domain, project);
@@ -417,6 +443,9 @@ async function projectPayload(domain, project) {
       sync, thisVersion: appVersion(), instructionGit, domainNeeded, nameInDomains,
     });
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));
+    // v4.12.0 (C-3): "in use" on THIS computer, from ONE pure function
+    // (in-use.js), served on each tool and each fix. Display only; additive.
+    await attachInUse({ project, pairs, machineIds: mf.ids, result });
     // Copyable entries and skill links on each row (v3.78.0).
     const launch = launchLine();
     const zips = skillsDir() ? SKILL_NAMES.map((n) => ({ name: n, href: `/api/setup/skills/${n}.zip` })) : [];
