@@ -46,7 +46,10 @@
   font: var(--weight-semibold) var(--text-base)/1.3 var(--font-sans); color: var(--text);
 }
 .yh-lane-free > .yh-lane-head, .yh-lane-unchecked > .yh-lane-head, .yh-lane-clear > .yh-lane-head, .yh-lane-cleared > .yh-lane-head { border-bottom: 1px solid var(--border-subtle); }
-.yh-lane-choices > .yh-lane-head { padding: 0; }
+/* v4.11.2 (O11 D2): ONE head-to-band gap everywhere — var(--space-5), the
+   same as the kit's section head (bands.css .kit-home-needs-head) and the
+   lanes' own head padding. `margin: 0` above no longer cancels it here. */
+.yh-lane-choices > .yh-lane-head { padding: 0; margin: 0 var(--space-1) var(--space-5); }
 .yh-lane-end, .yh-lane-aside { margin-left: auto; display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
 .yh-lane-note { font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
 .yh-clear-title { color: var(--st-done); }

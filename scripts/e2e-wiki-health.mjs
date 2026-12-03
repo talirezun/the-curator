@@ -755,6 +755,24 @@ async function scenarios(app, profile) {
   // S5 — Dismiss, Restore
   if (run('S5') && sub('S5')) {
     await openDomain(app, 'h5'); await openFoldsOn(page, ['brokenLinksOpen']);
+    // v4.11.2 (O11 D2): every Health section head ("Free repairs", "Your choices",
+    // "Not checked yet") sits ONE token (--space-5) from the band under it.
+    {
+      const g = await page.evaluate(() => {
+        const probe = document.createElement('div'); probe.style.height = 'var(--space-5)'; document.body.appendChild(probe);
+        const token = probe.getBoundingClientRect().height; probe.remove();
+        const gaps = [...document.querySelectorAll('.dm-health .yh-lane-head')].filter((h) => h.getClientRects().length).map((h) => {
+          const next = h.nextElementSibling; const hb = h.getBoundingClientRect();
+          // a card lane: the head's own bottom padding + border; an open lane: the margin to the band.
+          const inner = parseFloat(getComputedStyle(h).paddingBottom) + parseFloat(getComputedStyle(h).borderBottomWidth || '0');
+          const below = next ? next.getBoundingClientRect().top - hb.bottom : 0;
+          const text = h.textContent.replace(/\s+/g, ' ').trim().slice(0, 30);
+          return { text, gap: Math.round((inner + below) * 10) / 10 };
+        });
+        return { token, gaps };
+      });
+      step('D2 (' + profile.name + '): every Health section head is one token (--space-5) from its band', g.gaps.length > 0 && g.gaps.every((x) => Math.abs(x.gap - g.token) <= 1.5), JSON.stringify(g));
+    }
     // One link written twice on one page: one row in its drawer, saying so.
     const twice = await page.evaluate(() => { const r = [...document.querySelectorAll('#reader-root .kit-drawer .dm-issue-row')].filter((e) => /mac-os/.test(e.innerText)); return { n: r.length, text: r[0] ? r[0].innerText : '' }; });
     step(`[${profile.name}] a link written twice on one page is one row, and says so`, twice.n === 1 && /2 times on this page/.test(twice.text), JSON.stringify(twice));
