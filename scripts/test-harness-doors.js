@@ -490,6 +490,12 @@ section('§12 P — the Claude app and the Claude Code CLI are TWO products (rea
     neither: { cd: ['off', 'Not set up'], cc: ['off', 'Not set up'], ccProject: 'Not set up' },
   };
   const before = process.env.CURATOR_TEST_INSTALL_HOME;
+  // These are macOS homes (~/Library/Application Support/Claude): pin the
+  // installer's platform to darwin, or a Linux CI host reads the Claude app's
+  // row as copy-only ('manual', the installer never writes on Linux) and the
+  // cant-read control below is not asked the question it exists to ask.
+  const platformBefore = process.env.CURATOR_TEST_INSTALL_PLATFORM;
+  process.env.CURATOR_TEST_INSTALL_PLATFORM = 'darwin';
   for (const [name, wv] of Object.entries(worlds)) {
     const home = mkdtempSync(path.join(os.tmpdir(), 'hd-p-'));
     const launcher = path.join(home, 'Library/Application Support/The Curator/bin/my-curator-mcp');
@@ -514,10 +520,22 @@ section('§12 P — the Claude app and the Claude Code CLI are TWO products (rea
     ok(!row || (row.verdict === 'connected') === !!wv.cli, name + ': Settings › Agents counts Claude Code connected only from its own file', row && [row.status, row.verdict]);
     if (name === 'desktop only') {
       ok(cd.surfaces.some((x) => x.id === 'code-tab') && !cc.surfaces.some((x) => x.id === 'code-tab'), '…the Code tab is the Claude app\'s place, never Claude Code\'s');
-      ok(st.tools.find((t) => t.id === 'claude-desktop').status === 'cant-read', '…control: the installer still will not REWRITE that file (cant-read) — reading it as connected is a read, not a write');
+      ok(st.tools.find((t) => t.id === 'claude-desktop').status === 'cant-read', '…control: the installer still will not REWRITE that file (cant-read) — reading it as connected is a read, not a write', st.tools.find((t) => t.id === 'claude-desktop'));
+      // The same home on Linux: the installer writes nothing there at all
+      // (copy-only), so the row is 'manual' — still never a rewrite.
+      const cfg = path.join(home, 'Library/Application Support/Claude/claude_desktop_config.json');
+      const bytes = readFileSync(cfg, 'utf8');
+      process.env.CURATOR_TEST_INSTALL_PLATFORM = 'linux';
+      try {
+        const lst = await R.buildStatus();
+        const lrow = lst.tools.find((t) => t.id === 'claude-desktop');
+        ok(lrow && lrow.status === 'manual' && readFileSync(cfg, 'utf8') === bytes, '…control on Linux: the same file is copy-only (manual), never rewritten', lrow && lrow.status);
+      } finally { process.env.CURATOR_TEST_INSTALL_PLATFORM = 'darwin'; }
     }
   }
   process.env.CURATOR_TEST_INSTALL_HOME = before;
+  if (platformBefore === undefined) delete process.env.CURATOR_TEST_INSTALL_PLATFORM;
+  else process.env.CURATOR_TEST_INSTALL_PLATFORM = platformBefore;
   // The Agent harnesses table: a Claude Code on a project, named only in the
   // Claude app's file, says so (setup-check `appOnly`), never Resumes.
   const d = JSON.parse(JSON.stringify(payloads.find(([n]) => n === 'folder-not-set')[1]));
