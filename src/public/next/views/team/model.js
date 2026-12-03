@@ -484,6 +484,8 @@ export function tokenMark(t, o = {}) {
   const now = num(o.now) !== null ? o.now : Date.now();
   if (v === 'works') return { kind: 'ready', text: 'Token works', checkedAt: at, checked: at ? fmtAge(at, now) : null };
   if (v === 'rejected') return { kind: 'error', text: 'Token rejected', checkedAt: at, checked: at ? fmtAge(at, now) : null };
+  // v4.11.2 (A6, owner option b): GitHub lets the token read but not send.
+  if (v === 'read-only') return { kind: 'error', text: 'Can’t send · read only', checkedAt: at, checked: at ? fmtAge(at, now) : null };
   if (v === 'inconclusive') return { kind: 'unknown', text: 'Can’t tell yet', checkedAt: at, checked: at ? fmtAge(at, now) : null };
   if (v === 'unreachable') return { kind: 'off', text: 'Can’t check now' };
   if (o.reading) return { kind: 'working', text: 'Checking…' };

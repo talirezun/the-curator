@@ -3177,7 +3177,7 @@ the header and on the Send row.
    sent); your own row's badge reads *You*. An admin removes someone from **their** drawer.
 5. **This connection**: one block, the same in Simple and Pro. Its row says your GitHub token's
    state, **checked when the page opens** in the same read as Who wrote it and kept with it for ten
-   minutes: *✓ Token works · checked just now*, *○ Can't check now* (offline), *✕ Token rejected*
+   minutes: *✓ Token works · checked just now* (it can read the repository AND send to it — v4.11.2: the same page open also asks GitHub what the token may do, once, kept with the reading), *✕ Can't send · read only* (GitHub lets it read but not send, so Send would fail; the page says how to fix it), *○ Can't check now* (offline), *✕ Token rejected*
    (the page also says what to do — also when GitHub answers "not found", which is what a token that
    lost access to a private repository sees), or *○ Can't tell yet* when nobody has sent anything the
    read could prove the token with. A failed read is never followed by an older *✓ Token works*: the

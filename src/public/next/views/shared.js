@@ -1496,6 +1496,10 @@ function sbBlock(conn, kind, pro) {
       line: 'It is writing ' + SBM.listWords(blocked) + '. Send and Pull come back on their own when it finishes.' }));
   }
   const verdict = card.tokenCheck;
+  // v4.11.2 (A6): a token that can read but not send says so, in both modes.
+  if (verdict && verdict.kind === 'read-only') {
+    notices.push(notice({ tone: 'error', title: 'The stored token can read but not send.', line: groupWords(verdict.message) }));
+  }
   if (verdict && (verdict.kind === 'rejected' || verdict.kind === 'unreachable')) {
     notices.push(notice({ tone: verdict.kind === 'rejected' ? 'error' : 'attention',
       title: verdict.kind === 'rejected' ? 'GitHub rejected the stored token.' : 'The token check could not run.',
@@ -1984,6 +1988,13 @@ if (typeof onProChange === 'function') {
 // code (an older server) falls back to the raw patterns, over error AND detail.
 // Without this a dead token fell through to "a failure of the CHECK", a
 // confidently wrong verdict.
+/** v4.11.2 (A6): the token reads the repository but GitHub will not let it send. */
+function readOnlyCheck(repoLabel) {
+  const where = repoLabel ? String(repoLabel) : 'the repository';
+  return { kind: 'read-only', message: 'GitHub lets the stored token read ' + where + ' but not send to it, so Send will fail. ' +
+    'Give the token write access to its contents on GitHub, or paste a new one into Replace token below.' };
+}
+
 function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel }) {
   const where = repoLabel ? String(repoLabel) : 'the repository';
   const text = typeof error === 'string' ? error : '';
@@ -3505,7 +3516,9 @@ async function onCheckStoredToken(token, connId) {
         tb.people[connId] = { ...tb.people[connId], token: t };
       }
     }
-    outcome = res.ok
+    outcome = res.ok && data && data.token && data.token.verdict === 'read-only'
+      ? readOnlyCheck(repoLabel)
+      : res.ok
       ? classifyTokenCheck({ ok: true, memberCount: Array.isArray(data.members) ? data.members.length : 0, repoLabel })
       : classifyTokenCheck({ ok: false, error: data && data.error, detail: data && data.detail, code: data && data.code, repoLabel });
   } catch (err) {
@@ -4618,16 +4631,19 @@ function loadTeamPeople(token, connId, fresh, background) {
  *  (never-hide: the person learns it on open, not only after Check now). */
 function teamTokenFromReply(connId, body) {
   const t = body && body.token && typeof body.token === 'object' ? body.token : null;
-  if (!t || ['works', 'inconclusive', 'rejected', 'unreachable'].indexOf(t.verdict) === -1) return null;
+  if (!t || ['works', 'inconclusive', 'rejected', 'unreachable', 'read-only'].indexOf(t.verdict) === -1) return null;
   const v = { verdict: t.verdict, checked_at: typeof t.checked_at === 'string' ? t.checked_at : new Date().toISOString() };
   const conn = findConnection(connId);
   const card = conn ? ensureCard(connId) : null;
   if (card && !card.tokenChecking) {
-    if (v.verdict === 'rejected') {
+    if (v.verdict === 'read-only') {
+      card.tokenCheck = readOnlyCheck(conn.github_repo_owner + '/' + conn.github_repo_name);
+      card.tokenCheckAt = v.checked_at;
+    } else if (v.verdict === 'rejected') {
       card.tokenCheck = classifyTokenCheck({ ok: false, error: body.error, detail: body.detail, code: body.code || 'github-token-rejected',
         repoLabel: conn.github_repo_owner + '/' + conn.github_repo_name });
       card.tokenCheckAt = v.checked_at;
-    } else if (v.verdict === 'works' && card.tokenCheck && card.tokenCheck.kind === 'rejected'
+    } else if (v.verdict === 'works' && card.tokenCheck && (card.tokenCheck.kind === 'rejected' || card.tokenCheck.kind === 'read-only')
       // v4.11.2 (audit A3, S6): only a works read AFTER the rejection clears it.
       && TM.newerToken({ verdict: 'rejected', checked_at: card.tokenCheckAt }, v) === v) {
       card.tokenCheck = null;

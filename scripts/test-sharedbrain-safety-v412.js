@@ -485,7 +485,7 @@ try {
     // read through the GitHub adapter against a fake GitHub on 127.0.0.1
     // (the CURATOR_TEST_GITHUB_API seam), whose answer the test switches.
     {
-      const fake = { mode: 'ok', seen: [] };
+      const fake = { mode: 'ok', seen: [], push: true };
       const FELLOW = '22222222-2222-4222-8222-222222222222';
       const SUB = '00000000-0000-4000-8000-0000000000f1';
       const ghServer = http.createServer((rq, rs) => {
@@ -494,6 +494,8 @@ try {
         if (fake.mode === '401') return json(401, { message: 'Bad credentials' });
         if (fake.mode === '404') return json(404, { message: 'Not Found' });
         if (fake.mode === 'down') { rq.socket.destroy(); return; }
+        // A6 (v4.11.2): the repository's own read — its `permissions.push`.
+        if (/^\/repos\/lab\/lab-notes(\?|$)/.test(rq.url)) return json(200, { full_name: 'lab/lab-notes', permissions: { pull: true, push: fake.push, admin: false } });
         if (/\/git\/trees\//.test(rq.url)) return json(200, { tree: [{ type: 'blob', path: `contributions/${FELLOW}/${SUB}.json`, sha: 's1' }], truncated: false });
         if (/\/contents\//.test(rq.url)) {
           const payload = { contributed_at: '2026-11-01T00:00:00.000Z', fellow_display_name: 'Ben', deltas: [{ path: 'concepts/a.md' }] };
@@ -516,6 +518,20 @@ try {
         ok(g1.status === 200 && g1.body.token && g1.body.token.verdict === 'works' && g1.body.token.checked_at === g1.body.cached_at
           && fake.seen.some((u) => /\/repos\/lab\/lab-notes\/git\/trees\/main/.test(u)) && g1.body.members.length === 1,
         'a GITHUB-shaped connection, read through the GitHub adapter (the fake was asked for the tree): "works", dated with that read', JSON.stringify({ token: g1.body.token, seen: fake.seen.slice(0, 2) }));
+        // A6 (owner option b): "works" = can read AND send. One repo read per fresh members read; none on a cache hit.
+        const repoReads = () => fake.seen.filter((u) => /^\/repos\/lab\/lab-notes(\?|$)/.test(u)).length;
+        ok(repoReads() === 1, 'A6: the page open asked GET /repos/lab/lab-notes ONCE, with the members read', JSON.stringify(fake.seen));
+        const gHit = await req('GET', `/${gid}/members?cached=1`);
+        ok(gHit.body.token && gHit.body.token.verdict === 'works' && repoReads() === 1, 'A6: a cache hit answers "works" with NO new request', JSON.stringify({ t: gHit.body.token, n: repoReads() }));
+        fake.push = false;
+        const gRo = await req('GET', `/${gid}/members`);
+        ok(gRo.status === 200 && gRo.body.token && gRo.body.token.verdict === 'read-only',
+          'A6: push false → "read-only" (Can’t send · read only), never "works"', JSON.stringify(gRo.body.token));
+        const gRoC = await req('GET', `/${gid}/members?cached=1`);
+        ok(gRoC.body.token && gRoC.body.token.verdict === 'read-only', '…and the cached answer keeps it read-only', JSON.stringify(gRoC.body.token));
+        fake.push = true;
+        const gBack = await req('GET', `/${gid}/members`);
+        ok(gBack.body.token && gBack.body.token.verdict === 'works', 'control: push true again → "works"', JSON.stringify(gBack.body.token));
         // A3: ok → a FAILED read → `?cached=1` must not say works.
         fake.mode = '401';
         const g2 = await req('GET', `/${gid}/members`);

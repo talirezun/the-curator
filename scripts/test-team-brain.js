@@ -636,6 +636,15 @@ section('§5c2 v4.11.2 A3 — an OLDER token verdict never overrides a newer one
     ok(box.tb.people.c1.token.verdict === 'works' && box.card().tokenCheck === null,
       'control: a NEWER works read takes over and clears the notice', [box.tb.people.c1.token, box.card().tokenCheck]);
   }
+  {
+    // A6 (owner option b): a token GitHub lets read but not send.
+    const { box, io } = mk();
+    io.replies.push({ status: 200, body: { members: [{ fellow_id: 'f' }], token: { verdict: 'read-only', checked_at: T1 } } });
+    await box.load(true, false);
+    const mk2 = TM.tokenMark(box.tb.people.c1.token, { now: Date.parse(T1) });
+    ok(box.tb.people.c1.token.verdict === 'read-only' && mk2 && mk2.kind === 'error' && mk2.text === 'Can’t send · read only' && box.card().tokenCheck && box.card().tokenCheck.kind === 'read-only',
+      'A6: a read-only token reads "✕ Can’t send · read only" and opens its notice (said in Simple and Pro alike: one mark, one notice)', JSON.stringify([mk2, box.card().tokenCheck]));
+  }
   ok(TM.newerToken({ verdict: 'rejected', checked_at: T2 }, { verdict: 'works', checked_at: T1 }).verdict === 'rejected'
     && TM.newerToken({ verdict: 'works', checked_at: T1 }, { verdict: 'rejected', checked_at: T2 }).verdict === 'rejected'
     && TM.newerToken(null, { verdict: 'works', checked_at: T1 }).verdict === 'works' && TM.newerToken({ verdict: 'works', checked_at: T1 }, null).verdict === 'works',

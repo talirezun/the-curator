@@ -74,7 +74,7 @@ import { toUserError } from '../brain/user-errors.js';
 import { scrubPaths } from '../brain/scrub-paths.js';
 import { recordDomainIdentities } from '../brain/domain-identity.js';
 import { replaceSharedBrainToken, SHAREDBRAIN_TOKEN_MESSAGES } from '../brain/sharedbrain-token.js';
-import { GITHUB_API, rateLimitReading, sanitizeDetail } from '../brain/github-read-client.js';
+import { GITHUB_API, rateLimitReading, sanitizeDetail, githubReadHeaders } from '../brain/github-read-client.js';
 import { sharedBrainGithubFetch } from '../brain/sharedbrain-storage-factory.js';
 import {
   registerWrite,
@@ -1126,6 +1126,41 @@ export function __ageMembers(id, ms) {
 // `checked_at` is when GitHub was asked (a cached answer keeps the time of
 // the read it came from). Nothing about the token itself is ever in it.
 const TOKEN_REJECTED_TEXT = /SHARED_BRAIN_AUTH|SHARED_BRAIN_FORBIDDEN|SHARED_BRAIN_NOT_FOUND|bad credentials|\b401\b|\b403\b|\b404\b/i;
+// v4.11.2 (audit A6, owner 2026-12-03 option b): "Token works" means the
+// token can READ and SEND. The members read proves reading only, so the same
+// page open also asks GET /repos/:owner/:repo ONCE — in the same burst, kept
+// with the members entry for the same 10 minutes, never asked on a cache hit
+// — and reads `permissions.push`. Local folders: no request.
+//   { push: true|false }                        GitHub answered
+//   { status: 401|403|404, push: null }         refused / no access
+//   { error: 'network', push: null }            the request could not run
+export const PUSH_CHECK_TIMEOUT_MS = 8000;
+export async function repoPushReading(conn) {
+  if (!conn || conn.storage_type !== 'github' || !conn.github_repo_owner || !conn.github_repo_name || !conn.github_pat) return null;
+  const url = `${GITHUB_API}/repos/${encodeURIComponent(conn.github_repo_owner)}/${encodeURIComponent(conn.github_repo_name)}`;
+  let r;
+  try {
+    r = await sharedBrainGithubFetch()(url, { method: 'GET', headers: githubReadHeaders({ token: conn.github_pat }), signal: AbortSignal.timeout(PUSH_CHECK_TIMEOUT_MS) });
+  } catch { return { error: 'network', push: null }; }
+  if (!r.ok) { try { await r.text(); } catch { /* drained */ } return { status: r.status, push: null }; }
+  let body = null;
+  try { body = await r.json(); } catch { return { error: 'network', push: null }; }
+  const push = body && body.permissions && typeof body.permissions.push === 'boolean' ? body.permissions.push : null;
+  return push === null ? { error: 'shape', push: null } : { push };
+}
+
+/** The token verdict from the members read AND the push reading. Pure.
+ *  `read-only`: GitHub let the token read but not send. */
+export function tokenVerdictWithPush(conn, outcome, push, at) {
+  const base = membersTokenVerdict(conn, outcome, at);
+  if (!base || !push) return base;
+  if (push.status === 401 || push.status === 403 || push.status === 404) return { verdict: 'rejected', checked_at: at };
+  if (base.verdict === 'rejected' || base.verdict === 'unreachable') return base;
+  if (push.push === true) return { verdict: 'works', checked_at: at };
+  if (push.push === false) return { verdict: 'read-only', checked_at: at };
+  return { verdict: 'unreachable', checked_at: at };
+}
+
 export function membersTokenVerdict(conn, outcome, at) {
   if (!conn || conn.storage_type !== 'github') return undefined;
   if (outcome && outcome.ok === true) {
@@ -1150,12 +1185,14 @@ router.get('/:id/members', gate, async (req, res) => {
     const hit = membersCache.get(conn.id);
     const young = hit && Number.isFinite(Date.parse(hit.at)) && Date.now() - Date.parse(hit.at) < MEMBERS_CACHE_TTL_MS;
     if (hit && hit.sig === sig && young) {
-      const token = membersTokenVerdict(conn, { ok: true, members: hit.members }, hit.at);
+      const token = conn.storage_type === 'github' && hit.push !== undefined
+        ? tokenVerdictWithPush(conn, { ok: true, members: hit.members }, hit.push, hit.at)
+        : membersTokenVerdict(conn, { ok: true, members: hit.members }, hit.at);
       return res.json({ members: hit.members, self_fellow_id: conn.fellow_id, cached_at: hit.at, ...(token ? { token } : {}) });
     }
   }
   try {
-    const result = await listMembers(conn);
+    const [result, push] = await Promise.all([listMembers(conn), repoPushReading(conn)]);
     // Wave 3: the revoke picker (an ADMIN's screen) reads this route too, and
     // a dead token there needs the admin's next step. `?surface=admin` picks
     // that wording; anything else is the default (the res.json wrapper's
@@ -1163,14 +1200,16 @@ router.get('/:id/members', gate, async (req, res) => {
     // sentence that exists.
     const surface = req.query && req.query.surface === 'admin' ? 'admin' : null;
     const at = new Date().toISOString();
-    const token = membersTokenVerdict(conn, result, at);
+    const token = push ? tokenVerdictWithPush(conn, result, push, at) : membersTokenVerdict(conn, result, at);
     // v4.11.2 (audit A3): a FAILED read forgets the kept reading, so a later
     // `?cached=1` can never answer "works" from a read older than this failure.
     if (!result.ok) {
       membersCache.delete(conn.id);
       return res.status(502).json({ ...surfaced(result.error, surface), ...(token ? { token } : {}) });
     }
-    membersCache.set(conn.id, { sig, at, members: result.members });
+    // A failed push reading (no access, offline) is never kept: the next read asks again.
+    if (push && push.push === null) membersCache.delete(conn.id);
+    else membersCache.set(conn.id, { sig, at, members: result.members, ...(push ? { push } : {}) });
     res.json({ members: result.members, self_fellow_id: conn.fellow_id, ...(wantCached ? { cached_at: at } : {}), ...(token ? { token } : {}) });
   } catch (err) {
     membersCache.delete(conn.id);
