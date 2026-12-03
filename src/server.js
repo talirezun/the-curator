@@ -14,6 +14,7 @@ import chatRouter from './routes/chat.js';
 import syncRouter from './routes/sync.js';
 import configRouter, { maybeAutoSyncOpenRouter } from './routes/config.js';
 import healthRouter from './routes/health.js';
+import { startHealthBackground, noteMutatingRequestStart, noteMutatingRequestEnd } from './brain/health-background.js';
 import rawNamesRouter from './routes/raw-names.js';
 import mcpRouter    from './routes/mcp.js';
 import mcpInstallRouter from './routes/mcp-install.js';
@@ -211,6 +212,17 @@ app.use((req, res, next) => {
 // body whose `error` is raw machine text; every deliberate message passes
 // through byte-identical. After the Host/Origin guards, before every router.
 app.use('/api', userErrorBodies);
+// v4.12.0 (C-7): the background Health scan waits for a lull — a tiny counter
+// of mutating /api requests (in flight, and when the last one ended).
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  noteMutatingRequestStart();
+  let done = false;
+  const end = () => { if (!done) { done = true; noteMutatingRequestEnd(); } };
+  res.on('finish', end);
+  res.on('close', end);
+  next();
+});
 app.use('/api/domains', domainsRouter);
 app.use('/api/ingest', ingestRouter);
 app.use('/api/query', queryRouter);
@@ -476,6 +488,10 @@ function startListen(retriesLeft = MAX_BIND_RETRIES) {
     // copies older than 30 days expire. A list or undo also finishes a crashed undo,
     // and every Health action expires old copies again (src/brain/health-undo.js). Never throws.
     startHealthUndo();
+    // v4.12.0 (C-7): the free, local background Health scan for Home's "Not
+    // checked" domains (idle-gated; never in tests unless CURATOR_BG_HEALTH=1,
+    // never with CURATOR_NO_BG_HEALTH=1). Its timer is unref'd.
+    try { startHealthBackground(); } catch { /* never surfaces */ }
     // Retired-model migration (2026-10-08): move a stored build pick that names
     // a model the catalogue retired FORWARD to its successor, once, and record
     // the one-time note — before the first provider resolution below logs it.

@@ -50,7 +50,7 @@ import { getProviderInfo } from '../brain/llm.js';
 import { getAiHealthSettings, setAiHealthSettings, DEFAULT_AI_HEALTH } from '../brain/config.js';
 import { addDismissal, removeDismissal, listDismissed } from '../brain/health-dismissed.js';
 import { domainPath } from '../brain/files.js';
-import { recordHealthSummary } from '../brain/health-summary.js';
+import { scanAndRecord } from '../brain/health-summary.js';
 import { countGarbledNames } from '../brain/raw-names.js';
 import { listHealthChanges, checkHealthUndo, undoHealthChange, UNDO_KEEP_DAYS } from '../brain/health-undo.js';
 import {
@@ -168,22 +168,29 @@ async function assertWritableDomain(domain) {
   }
 }
 
+// v4.12.0 (C-7): what the background scan is doing (Home draws "checking…"
+// for that domain from this, never a spinner without it). Registered before
+// /:domain so "background" is never read as a domain name.
+router.get('/background', async (req, res) => {
+  try {
+    const { backgroundStatus } = await import('../brain/health-background.js');
+    const s = backgroundStatus();
+    res.json({ ok: true, running: s.running, waiting: s.waiting, lastAt: s.lastAt, paused: s.paused });
+  } catch (err) {
+    res.status(500).json({ ok: false, code: 'background-unknown', error: 'The background check could not be read.' });
+  }
+});
+
 router.get('/:domain', async (req, res) => {
   try {
     const { domain } = req.params;
     await assertDomain(domain);
-    const report = collapseRepeatedLinks(await scanWiki(domain));
-    // v3.77: the scan's summary outlives this session — GET /api/domains/stats
-    // serves it, so a restart does not turn every unopened domain back into
-    // "Health not checked yet". Awaited (one small file write) so a stats read
-    // that follows this response already sees it; never throws.
-    // REAUDIT minor 4 (v4.11.1): the remembered OPEN duplicate pairs (read-only,
-    // no provider call) count in the kept `choices`, as the open page counts them.
-    let remembered = [];
-    try { remembered = (await semanticRememberedPairs(domain)).pairs || []; } catch { remembered = []; }
-    let readonly = false;
-    try { readonly = await isDomainReadonly(domain); } catch { readonly = false; }
-    await recordHealthSummary(domain, report, { remembered, readonly });
+    // v4.12.0 (C-7): ONE path with the background scan — the log mark taken
+    // BEFORE the scan, the record refused if it moved (health-summary.js).
+    // The kept summary outlives this session (v3.77; GET /api/domains/stats),
+    // with the remembered OPEN duplicate pairs counted in `choices` (REAUDIT
+    // minor 4, v4.11.1), read-only and with no provider call.
+    const { report } = await scanAndRecord(domain, { source: 'route' });
     // v3.72.1, additive: how many dismissal RECORDS are on disk — what the
     // Dismissed list shows. `counts.dismissed` is a different figure (current
     // scan issues a dismissal hid; semantic Skips and records whose issue is

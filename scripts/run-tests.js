@@ -447,6 +447,7 @@ const OFFLINE = [
   'test-raw-names.js', // C-12: garbled original-file names — detection corpus (the owner's c3a2c280c299), preview + basis, the fix over a real Express dispatch (rename through raw-store, ONE manifest record appended, one summary line), undo all-or-nothing and crash recovery.
   'test-computers-file.js', // C-1/C-2: the computer file — exact bytes, idempotent publish, refused names on write AND read, never written with Sync off or no install id or through a symlink; Sync treatment; a two-computer round trip over a bare file:// remote (both files both sides, no conflict, no deletion confirm, .curator never in the backup report).
   'test-backup-trailer.js', // C-8: every commit site driven for real (connect push/merge, Back up now, auto-save, pull merge, record reconcile, the hygiene recovery commit and cleanup) carries exactly one valid Curator-Computer trailer; readBackupTrailers reads the LAST line only.
+  'test-health-background.js', // C-7: the background Health scan — every busy signal alone closes the idle gate (incl. the real write registry and the real mutating-request counter), one domain per tick oldest first, mirrors never, the domains folder byte-identical, a log mark that moves mid-scan is not recorded, back-off on a throw.
   // ── end v4.12.0 package A ─────────────────────────────────────────────────
 ];
 
