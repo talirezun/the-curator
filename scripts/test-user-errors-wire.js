@@ -242,6 +242,15 @@ try {
     const gone = Object.assign(new Error('Anthropic no longer offers `zz-model` — pick another model in Settings.'), { curatorModelGone: true });
     const plan = { 'a.md': authErr, 'b.md': new Error(deliberate), 'c.md': gone };
     const fake = async (dom, filePath, name) => { const o = plan[name]; if (o instanceof Error) throw o; return { title: name, pagesWritten: [], changes: [], warnings: [] }; };
+    // The job's on-disk status can settle a moment BEFORE the in-process worker
+    // releases its claim (seen on Linux CI); wait for it before starting another.
+    const waitWorkerIdle = async () => {
+      for (let i = 0; i < 400; i++) {
+        if (iq.__testing.getRunningJobId() == null) return;
+        await new Promise((r) => setTimeout(r, 15));
+      }
+      ok(false, 'the worker released its claim within 6 s', iq.__testing.getRunningJobId());
+    };
     const job = await iq.createJob({ domain: 'alpha', uploadedFiles: [up('a.md'), up('b.md'), up('c.md')] });
     await iq.startOrResumeJob(job.jobId, { ingestFile: fake });
     let final = null;
@@ -276,16 +285,19 @@ try {
     let throwOnce = true;
     const fake2 = async (dom, filePath, name) => { if (throwOnce) { throwOnce = false; throw rl; } return { title: name, pagesWritten: [], changes: [], warnings: [] }; };
     const job2 = await iq.createJob({ domain: 'alpha', uploadedFiles: [up('d.md')] });
+    await waitWorkerIdle();
     await iq.startOrResumeJob(job2.jobId, { ingestFile: fake2 });
     let p2 = null;
     for (let i = 0; i < 400 && !p2; i++) { const j = await iq.getJob(job2.jobId); if (j && j.status !== 'running' && j.status !== 'queued' && j.status !== 'pending') p2 = j; else await new Promise((r) => setTimeout(r, 15)); }
     ok(p2 && p2.status === 'paused' && p2.pausedReason === 'rate_limit', 'a 429 still pauses the batch as rate_limit', p2 && [p2.status, p2.pausedReason]);
     ok(p2 && p2.pausedMessage.includes('HTTP 429'), 'DISK: pausedMessage keeps the raw tail', p2 && p2.pausedMessage);
     ok(iq.classifyTransientError(new Error(p2.pausedMessage)) === 'rate_limit', 'classifyTransientError still classifies the persisted text');
+    await waitWorkerIdle();
     await iq.startOrResumeJob(job2.jobId, { ingestFile: fake2 });
     let d2 = null;
     for (let i = 0; i < 400 && !d2; i++) { const j = await iq.getJob(job2.jobId); if (j && j.status === 'done') d2 = j; else await new Promise((r) => setTimeout(r, 15)); }
     ok(d2 && d2.items[0].status === 'done', 'resume runs the paused item to done');
+    await waitWorkerIdle();
 
     // failReason / pausedMessage: a raw shape on the job is translated on the wire only.
     const synthetic = { ...final, status: 'failed', failReason: authErr.message, pausedMessage: null };
