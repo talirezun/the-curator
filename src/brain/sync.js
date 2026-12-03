@@ -3399,6 +3399,9 @@ async function collisionsAreIdentical(gitDir) {
  * what publishComputerFile said (or {written:false, reason:'error'}).
  */
 export async function publishThisComputer({ syncConfigured, reason = null } = {}) {
+  // TEST-ONLY switch for suites that count exact files per push (they predate
+  // the computer file); never set in production.
+  if (process.env.CURATOR_TEST_NO_COMPUTER_FILE === '1') return { written: false, reason: 'test-off' };
   try {
     const { localInstalls } = await import('./installs.js');
     const own = syncInstallId();

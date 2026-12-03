@@ -30,6 +30,9 @@
  * Run: node scripts/test-sync-sb-truth.js
  */
 
+// v4.12.0: this suite counts exact files per push; the computer file (C-1) is
+// proven in test-computers-file.js, so it is switched off here.
+process.env.CURATOR_TEST_NO_COMPUTER_FILE = '1';
 import fs from 'fs';
 import './test-helpers/net-globals.js'; // v3.99.2: the real net.js helpers, visible to lifted view functions
 import os from 'os';
