@@ -6400,6 +6400,7 @@ side effects.
 {
   "domainsPath": "/Users/you/the-curator/domains",
   "domainsPathSource": "ui",
+  "domainsPathShort": "~/the-curator/domains",
   "defaultDomain": "articles",
   "releaseChannel": "stable",
   "backgroundMode": "window",
@@ -6411,6 +6412,7 @@ side effects.
 |---|---|
 | `domainsPath` | The **resolved** absolute path, never the raw config value |
 | `domainsPathSource` | Which rung of the resolution ladder won: `cli` · `ui` · `env` · `default` |
+| `domainsPathShort` | The knowledge folder as a quiet line on screen shows it (v4.11.0): the home folder as `~`, and `null` for a folder under the system's temporary folder (a test or demo world), so a temp path is never shown |
 | `defaultDomain` | The domain MCP write tools use when the user says "my wiki" without naming one. `null` if unset |
 | `releaseChannel` | The **resolved** channel name (v3.29.0). Always `stable` in this build |
 | `backgroundMode` | The **resolved** menu bar mode: `window` (no menu bar icon — the default) · `tray` · `tray-only`. Absent or unrecognised in the config file reads as `window` |
