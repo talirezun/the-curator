@@ -110,7 +110,7 @@ section('§2 B-27 — Combine says what waits, honestly');
   const cs = TM.combineState(LAB, MEMBERS, 'f-you');
   eq(cs.count, 2, 'two people sent after the last combine (4 days ago): You 1 day ago, River 2 days ago');
   eq(cs.text, '2 people sent since', '"2 people sent since"');
-  ok(cs.canRun === true && cs.kind === 'off', '…a neutral state with Combine offered');
+  ok(cs.canRun === true && cs.kind === 'waiting', '…the neutral WAITING mark (V-1 a: ● filled dot, never the hollow ring) with Combine offered', cs.kind);
   const one = TM.combineState({ ...LAB, last_synthesis_at: ago(1.5 * DAY) }, MEMBERS, 'f-you');
   eq(one.text, '1 person sent since', 'one person: "1 person sent since"');
   ok(/You sent since the last combine/.test(TM.combineLine({ ...LAB, last_synthesis_at: ago(1.5 * DAY) }, one, NOW)), 'the line names who', TM.combineLine({ ...LAB, last_synthesis_at: ago(1.5 * DAY) }, one, NOW));
@@ -263,10 +263,15 @@ section('§4 the REAL page: every state, both modes; one primary by state');
   const A = both('admin page (t3)', { connections: [LAB, STAR], open: 'c-lab', people: PEOPLE_LAB });
   eq(primaryCount(A.simple), 1, 'admin page with pages waiting: exactly ONE primary (Send)');
   ok(/23 pages from Early Computing are ready to send/.test(A.sw), 'the Send row says what waits, from where');
-  ok(/only an AI summary of each page is shared, never your source/.test(A.sw), 'the reason line rides the Send row (Simple)');
+  ok(/The group gets an AI summary of each page, never your original files/.test(A.sw), 'the reason line rides the Send row (Simple, gate-3 #6 words)');
   ok(/Send 23 ≈ \$0\.020?–\$0\.11/.test(A.sw), 'the price is ON Send (Simple)');
   ok(/Send and receive/.test(A.sw) && /Get updates/.test(A.sw) && /Combine/.test(A.sw), '"Send and receive": Get updates and Combine');
   ok(/2 people sent since/.test(A.sw) && /per difference/.test(A.sw), 'Combine: what waits, priced per difference');
+  for (const [mode, h] of [['Simple', A.simple], ['Pro', A.pro]]) {
+    const synth = (h.match(/data-tb-rowkey="synth"[\s\S]*?<span class="tb-row-act">/) || [''])[0];
+    ok(/data-state="waiting"/.test(synth) && /kit-mk-waiting/.test(synth) && !/data-state="off"/.test(synth),
+      mode + ': "2 people sent since" is the neutral WAITING mark (● filled dot), never the hollow ○ ring (V-1 a)', synth.slice(0, 400));
+  }
   ok(/Pulled 1 day ago/.test(A.sw), '"Pulled 1 day ago", never "In sync"');
   ok(/Who wrote it/.test(A.sw) && /River/.test(A.sw) && /48 pages · 40%/.test(A.sw), '"Who wrote it": people who sent, each with their share');
   ok(/As of/.test(A.sw), 'the cached people are dated ("As of …")');
@@ -331,7 +336,7 @@ section('§4b fix round A — a stale reading never says "Nothing new" (M1); one
   const fresh = TM.combineState({ ...LAB, last_synthesis_at: ago(2) }, MEMBERS, 'f-you', { at: ago(0.05), now: NOW });
   ok(fresh.text === 'Nothing new to combine' && fresh.canRun === false, 'a CURRENT reading with nobody since: "Nothing new to combine", no button');
   const old = TM.combineState({ ...LAB, last_synthesis_at: ago(2) }, MEMBERS, 'f-you', { at: ago(1), now: NOW });
-  ok(old.kind === 'unknown' && old.canRun === true && /^None seen · as of /.test(old.text) && !/Nothing new/.test(old.text),
+  ok(old.kind === 'unknown' && old.canRun === true && old.text === 'None seen' && old.asOf === '1 hr ago' && old.asOfAt && !/Nothing new/.test(old.text),
     'a reading older than ' + TM.PEOPLE_FRESH_MS / 60000 + ' min: neutral "None seen · as of ‹age›", and Combine KEEPS its button', JSON.stringify(old));
   const beforeMine = TM.combineState({ ...LAB, last_synthesis_at: ago(30), last_contribution_at: ago(0.02) }, MEMBERS.map((m) => ({ ...m, last_contributed_at: ago(40) })), 'f-you', { at: ago(0.05), now: NOW });
   ok(beforeMine.canRun === true && beforeMine.kind === 'unknown', 'a reading taken before this computer’s own last send is not current either', JSON.stringify(beforeMine));
@@ -450,13 +455,40 @@ section('§5 the drawers');
   ok(/the app does not create it/.test(words(TP.startJoinDrawer({ chosen: 'start' }).bodyHtml)), 'Start: the repository is made on GitHub first');
 }
 
-// Integration fix (2026-12-02): the first-steps rail never says "synthesis".
+// ═════════════════════════════════════════════════════════════════════════
+section('§5b v4.11.1 t3 — the first send: no stepper; "N to send" twice; Combine ⓘ; "Not run yet"; "Nothing to get yet"');
 {
-  const fresh = { ...LAB, last_contribution_at: null, last_push_at: null, last_synthesis_at: null, last_pull_at: null, pushed_count: 0 };
-  const steps = TM.firstSteps(fresh) || [];
-  const labels = steps.map((s) => s.label).join(' · ');
-  ok(steps.length > 0 && steps.some((s) => s.key === 'synth') && TM.TEAM_FORBIDDEN.every((re) => !re.test(labels)) && /Combine/.test(labels),
-    'before a first send, the steps rail says Combine and none of the forbidden words', labels);
+  const FIELD = { ...LAB, id: 'c-field', label: 'Field Notes', github_repo_owner: 'field', github_repo_name: 'field-notes', shared_brain_slug: 'field-notes',
+    local_domains: ['night-sky'], pending_pages: 6, last_push_at: null, last_pull_at: null, last_synthesis_at: null, last_contribution_at: null, pushed_count: 0,
+    estimate: { ...EST, push: { pages: 6, usdLow: 0.004, usdHigh: 0.022 } } };
+  const T3 = both('t3 first send', { connections: [FIELD], open: 'c-field', people: { 'c-field': { members: [], self: 'f-you', at: ago(0.01) } } });
+  for (const [mode, h, w] of [['Simple', T3.simple, T3.sw], ['Pro', T3.pro, T3.pw]]) {
+    ok(!/Before your first send/.test(w) && !/kit-viz-steps|kit-steps/.test(h), mode + ': no "Before your first send" stepper (the Send row is the next step)');
+    const counted = (w.match(/\b6 to send\b/g) || []).length;
+    ok(counted === 1 && /6 pages from Night Sky are ready to send/.test(w), mode + ': "6 to send" once (the header) + the Send row; never a third time', counted + ' × "6 to send"');
+    const pill = (h.match(/<g class="kit-flow-pill[^"]*kit-viz-need[^>]*>[\s\S]*?<\/g>/) || [''])[0];
+    ok(/>to send</.test(pill) && !/\d/.test(words(pill)), mode + ': the flow edge says "to send" with no number', words(pill));
+    ok(/your first send · The group gets an AI summary of each page, never your original files/.test(w), mode + ': the band line: your first send · the one sentence');
+    ok(/Send 6 ≈ \$0\.004/.test(w), mode + ': Send 6 carries its price');
+    ok(/Combine what people sent/.test(w) && /data-explainer="team\.combine"/.test(h), mode + ': Combine is "Combine what people sent" with an ⓘ');
+    ok(/Not run yet · nobody has sent/.test(w) && !/Nothing new to combine/.test(w), mode + ': a never-run Combine reads "Not run yet · nobody has sent"');
+    const combineRow = (h.match(/data-tb-rowkey="synth"[\s\S]*?tb-row-line[\s\S]*?<\/div>/) || [''])[0];
+    ok(/data-state="off"/.test(combineRow) && !/data-state="ready"/.test(combineRow) && !/synthesize-open/.test(combineRow), mode + ': …as ○ (never ✓) with no Combine button', combineRow.slice(0, 300));
+    const pullRow = (h.match(/data-tb-rowkey="pull"[\s\S]*?<\/div>/) || [''])[0];
+    ok(/Nothing to get yet/.test(words(pullRow)) && /data-state="off"/.test(pullRow) && !/data-sb-action="pull"/.test(pullRow), mode + ': an empty shared wiki reads "○ Nothing to get yet", no button', words(pullRow));
+    ok(/Field Notes · shared wiki/.test(h) && /empty so far/.test(h) && /get updates/.test(h), mode + ': the flow: "‹name› · shared wiki", "empty so far", the edge "get updates"');
+  }
+  eq(primaryCount(T3.simple), 1, 't3: ONE primary (Send 6)');
+  ok(typeof TM.firstSteps === 'undefined', 'firstSteps is retired (nothing draws a first-send stepper)');
+  // Mutation #7 guard, at the model: a never-run Combine with nobody is never ✓.
+  const never = TM.combineState({ ...FIELD }, [], 'f-you', { at: ago(0.01) });
+  ok(never.kind === 'off' && never.canRun === false && never.text === 'Not run yet · nobody has sent', 'model: never run + nobody → ○ "Not run yet · nobody has sent"', JSON.stringify(never));
+  const ready = TM.combineState({ ...LAB, last_synthesis_at: ago(2) }, MEMBERS, 'f-you', { at: ago(0.05) });
+  ok(ready.kind === 'ready' && ready.asOf && ready.asOfAt, '"Nothing new to combine" always carries its "as of ‹age›"', JSON.stringify(ready));
+  // TM.getState: empty only when nobody has sent and nothing was combined.
+  eq(TM.getState(FIELD, { members: [], at: ago(0.01) }).text, 'Nothing to get yet', 'getState: nobody sent, never combined → Nothing to get yet');
+  eq(TM.getState(FIELD, null).empty, false, 'getState: the people not read → the pull state (never "nothing")');
+  eq(TM.getState({ ...FIELD, last_synthesis_at: ago(3) }, { members: [], at: ago(0.01) }).empty, false, 'getState: a Combine ran → the pull state');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

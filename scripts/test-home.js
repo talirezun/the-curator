@@ -63,7 +63,7 @@ section('§1 aggregation truth');
   eq(n.length, 4, 'four things need you: Lab Notes send, Early Computing (3), Reading (1), tidepool (2)');
   eq(n.map((x) => x.brain).join(','), 'team,you,you,agents', 'the order: Team’s sends, Your brain, Agents’ brain');
   ok(/23 pages are ready to send to Lab Notes/.test(n[0].title), 'the send row says how many and where', n[0].title);
-  ok(n[0].detail.includes('only an AI summary of each page is shared, never your source'), 'it carries the reason line');
+  ok(n[0].detail.includes('The group gets an AI summary of each page, never your original files'), 'it carries the reason line');
   ok(!n.some((x) => x.key === 'team:c2'), 'Star Club (pulled 6 days ago, nothing to send) is NOT a need (B-24)');
   ok(!n.some((x) => x.key === 'team:c3'), 'a pending count that could not be taken is not a need (and not "fine")');
   ok(!n.some((x) => x.key === 'team:c4'), 'a read-only membership sends nothing, so needs nothing');

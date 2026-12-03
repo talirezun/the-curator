@@ -4777,11 +4777,14 @@ function teamBrainModel(conn) {
   const rows = [];
   if (sendRow && !sendRow.need) { rows.push({ ...sendRow, key: 'send', icon: 'send' }); }
   // ── Get the group's updates: a state, never a need (B-24) ─────────────
+  // An empty shared wiki (nobody has sent, nothing combined) has nothing to
+  // get: "○ Nothing to get yet" and no button (picture t3).
+  const got = TM.getState(conn, people);
   rows.push({
     key: 'pull', icon: 'pull', title: 'Get the group’s updates',
     line: 'into your read-only copy on this computer' + (Number.isFinite(pages) ? ' · ' + fmtPages(pages) : ''),
-    stateHtml: TP.stateMark(pull.kind, pull.text),
-    actionHtml: button({ kind: 'secondary', size: 'sm', label: card.acting === 'pull' ? 'Getting updates…' : 'Get updates', icon: 'pull', id: actId('pull'),
+    stateHtml: TP.stateMark(got.kind, got.text),
+    actionHtml: got.empty && card.acting !== 'pull' ? '' : button({ kind: 'secondary', size: 'sm', label: card.acting === 'pull' ? 'Getting updates…' : 'Get updates', icon: 'pull', id: actId('pull'),
       attrs: { 'data-sb-action': 'pull', 'data-sb-key': sbKey(id, 'pull'), ...((busy || mirrorBusy) ? { 'aria-disabled': 'true' } : {}) } }),
     open: { act: 'row', id: 'pull', label: 'What Get updates does', target: 'tb-row-pull' },
     underHtml: under('pull'),
@@ -4792,9 +4795,10 @@ function teamBrainModel(conn) {
     const cs = TM.combineState(conn, people ? people.members : null, people ? people.self : null, { at: people ? people.at : null });
     const paid = TM.combinePaid(conn);
     rows.push({
-      key: 'synth', icon: 'merge', title: 'Combine new sends into the shared wiki',
+      key: 'synth', icon: 'merge', title: 'Combine what people sent',
+      titleInfo: ' ' + infoTip({ id: 'tb-combine-info-' + String(id).replace(/[^A-Za-z0-9_-]/g, ''), key: 'team.combine' }),
       line: TM.combineLine(conn, cs),
-      stateHtml: TP.stateMark(cs.kind, cs.text),
+      stateHtml: TP.combineMark(cs),
       actionHtml: cs.canRun ? button({ kind: 'secondary', size: 'sm', label: card.acting === 'synthesize' ? 'Combining…' : 'Combine', paid: paid || undefined, icon: paid ? undefined : 'merge', id: actId('combine'),
         attrs: { 'data-sb-action': 'synthesize-open', 'data-sb-key': sbKey(id, 'synthesize-open'), ...((busy || mirrorBusy) ? { 'aria-disabled': 'true' } : {}) } }) : '',
       open: { act: 'row', id: 'synth', label: 'What Combine does', target: 'tb-row-synth' },
@@ -4859,10 +4863,11 @@ function teamBrainModel(conn) {
     pro, id, name: conn.label || '(unnamed)',
     roleWord: role === 'read-only' ? 'reads only' : role,
     facts: TM.brainFacts({ people: TM.peopleCount(conn, people), pages }) || ' ',
-    needWord: send.kind === 'needs-you' ? 'Pages wait to send' : '',
-    flow: TM.flowModel(conn, { nameOf: teamName, otherNames: others, pages }),
+    // "N to send" is said in the header and on the Send row, and nowhere
+    // else on the page (gate-3 #6): the flow's edge says "to send".
+    needWord: send.kind === 'needs-you' ? send.text : '',
+    flow: TM.flowModel(conn, { nameOf: teamName, otherNames: others, pages, empty: got.empty }),
     sendRow: sendRow && sendRow.need ? sendRow : null,
-    steps: !readOnly ? TM.firstSteps(conn) : null,
     rows,
     people: peopleM,
     revokeHtml,

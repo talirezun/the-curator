@@ -739,6 +739,9 @@ export const FLOW_VERBS = Object.freeze(['feeds', 'reads', 'is read by', 'sends 
  *                         many are to send is not known." — never 0, never fine.
  *                 absent  the edge carries no count (e.g. "is read by").
  *               `what` names the things ("to send"; default "waiting").
+ *   edge.quiet  true: a waiting edge (> 0) says only `what` ("◆ to send"),
+ *               no number, where the page says the count elsewhere (Team's
+ *               brain: the header and the Send row, gate-3 #6). Still amber.
  */
 export function flowDiagram(o) {
   const opts = o || {};
@@ -793,7 +796,7 @@ export function flowDiagram(o) {
     const dash = unknown ? ' stroke-dasharray="4 4"' : '';
     paths += '<path class="' + cls + '" d="M' + x1 + ' ' + y1 + ' C' + mx + ' ' + y1 + ' ' + mx + ' ' + y2 + ' ' + (x2 - 4) + ' ' + y2 + '" fill="none" stroke-width="' + (need ? 2 : 1.6) + '"' + dash + '/>' +
       '<path class="' + cls + '" d="M' + (x2 - 9) + ' ' + (y2 - 4.5) + ' l5 4.5 -5 4.5" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
-    const words = need ? fmtCount(e.waiting) + ' ' + what
+    const words = need ? (e.quiet === true ? what : fmtCount(e.waiting) + ' ' + what)
       : unknown ? 'not known'
       : none ? 'nothing ' + what
       : str(e.label);
@@ -806,7 +809,7 @@ export function flowDiagram(o) {
     }
     const why = str(e.label) ? ' ' + str(e.label) + '.' : '';
     facts.push(a.title + ' ' + e.verb + ' ' + b.title + '.' +
-      (need ? ' Needs you: ' + fmtCount(e.waiting) + ' ' + what + '.'
+      (need ? ' Needs you: ' + (e.quiet === true ? 'some are ' + what : fmtCount(e.waiting) + ' ' + what) + '.'
         : unknown ? ' How many are ' + what + ' is not known.' + why
         : none ? ' Nothing ' + what + '.' + why
         : why));

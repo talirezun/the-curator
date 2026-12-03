@@ -39,7 +39,7 @@
 // and last sent) and the connection's facts grid; it removes nothing.
 
 import { button, infoTip, linkButton, iconButton } from '../../shared/button.js';
-import { markerShape } from '../../shared/status.js';
+import { markerShape, marker } from '../../shared/status.js';
 import { icon } from '../../shared/icons.js';
 import { brainTile } from '../../shared/brains.js';
 import { flowDiagram, stepsRail } from '../../shared/viz.js';
@@ -70,11 +70,24 @@ export function onePrimaryBroken(msg) {
 }
 
 /** A state mark with free words ("Pulled 6 days ago"): the kit marker's
- *  shape and colour (shared/status.js), the words the model decided. */
-export function stateMark(kind, text) {
+ *  shape and colour (shared/status.js), the words the model decided.
+ *  `o.asOfAt` (an ISO time) adds " · as of ‹age›", the age TICKING in place
+ *  (shared/age-ticker.js: `data-age-at` + `data-age-text`), so a reading's
+ *  age is never a frozen word (reaudit minor 5). */
+export function stateMark(kind, text, o) {
   const k = kind === 'none' ? 'off' : kind;
+  const at = o && typeof o.asOfAt === 'string' && o.asOfAt ? o.asOfAt : '';
+  const asOf = at ? ' · as of <span data-age-at="' + esc(at) + '" data-age-text>' + esc((o && o.asOf) || 'just now') + '</span>' : '';
   return '<span class="kit-mk kit-mk-' + k + ' tb-mk" data-state="' + k + '">' + markerShape(k) +
-    '<span class="kit-mk-word">' + esc(text) + '</span></span>';
+    '<span class="kit-mk-word">' + esc(text) + asOf + '</span></span>';
+}
+
+/** Combine's state (B-27, V-1 a): "● N people sent since" is the neutral
+ *  WAITING mark (work is there, nothing is wrong), never the hollow ring;
+ *  every other state is a stateMark with its "as of ‹age›". */
+export function combineMark(cs) {
+  if (cs && cs.kind === 'waiting') return '<span class="tb-mk-wrap">' + marker('waiting', { word: cs.word, count: cs.count, countFirst: true }) + '</span>';
+  return stateMark(cs.kind, cs.text, cs.asOfAt ? { asOfAt: cs.asOfAt, asOf: cs.asOf } : undefined);
 }
 
 /** The page kicker: [team tile] Team's brain / ‹place›. `back` makes "Shared
@@ -216,7 +229,7 @@ function listTable(rows, m) {
 function brainRow(r) {
   return '<div class="tb-row' + (r.need ? ' is-need' : '') + '"' + (r.key ? ' data-tb-rowkey="' + esc(r.key) + '"' : '') + (r.need ? ' data-state="needs-you"' : '') + '>' +
     '<span class="tb-row-ic" aria-hidden="true">' + icon(r.icon || 'info', { size: 16 }) + '</span>' +
-    '<span class="tb-row-text"><span class="tb-row-title">' + esc(r.title) + '</span>' +
+    '<span class="tb-row-text"><span class="tb-row-title">' + esc(r.title) + (r.titleInfo || '') + '</span>' +
       (r.lineHtml ? '<span class="tb-row-line">' + r.lineHtml + '</span>' : (str(r.line) ? '<span class="tb-row-line">' + esc(r.line) + '</span>' : '')) + '</span>' +
     (r.stateHtml ? '<span class="tb-row-state">' + r.stateHtml + '</span>' : '') +
     (r.actionHtml ? '<span class="tb-row-act">' + r.actionHtml + '</span>' : '') +
@@ -247,12 +260,9 @@ export function brainPageHtml(m) {
 
   const glance = '<section class="tb-glance" aria-label="How it moves">' + flowDiagram({ ...m.flow, showText: false }) + '</section>';
 
+  // No stepper before a first send (v4.11.1, gate-3 #6, picture t3): the
+  // amber Send row IS the next step; Combine and Get updates say their state.
   let sendBlock = '';
-  if (m.steps && m.steps.length) {
-    sendBlock = '<section class="tb-sec tb-first" aria-label="Before your first send">' +
-      '<h2 class="tb-sec-head">Before your first send</h2>' +
-      stepsRail({ label: 'Before your first send', steps: m.steps }) + '</section>';
-  }
   if (m.sendRow) sendBlock += '<div class="tb-card tb-need-card' + (m.sendRow.need ? ' is-need' : '') + '">' + brainRow({ ...m.sendRow, key: 'send', icon: 'send' }) + '</div>';
 
   const rowsHtml = (m.rows || []).map(brainRow).join('');

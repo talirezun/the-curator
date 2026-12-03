@@ -35,8 +35,10 @@ const DAY = 86400000;
 /** A pull within this many days reads ✓ (B-24); older reads ○, never ◆. */
 export const PULL_RECENT_DAYS = 3;
 
-/** The reason line every Send carries (F3): what leaves, and only that. */
-export const SEND_REASON = 'only an AI summary of each page is shared, never your source';
+/** The reason line every Send carries (F3): what leaves, and only that.
+ *  v4.11.1 (gate-3 #6, picture t3): one sentence, said the same on the Send
+ *  row and on Home's Send need. */
+export const SEND_REASON = 'The group gets an AI summary of each page, never your original files';
 /** Its short form, for the list's narrow cell. */
 export const SEND_REASON_SHORT = 'AI summaries only';
 
@@ -181,29 +183,52 @@ export function combineState(conn, members, selfId, o) {
     const t = ms(m && m.last_contributed_at);
     return t !== null && (since === null || t > since);
   });
+  // "as of ‹age›" rides every reading-based word (reaudit minor 5): the
+  // page ticks the age (shared/age-ticker.js, `asOfAt`) and repaints when
+  // the reading turns stale.
+  const asOfAt = typeof opts.at === 'string' && ms(opts.at) !== null ? opts.at : null;
+  const age = asOfAt ? fmtAge(asOfAt, now) : null;
   if (!after.length && stale) {
-    const age = fmtAge(opts.at, now);
-    return { kind: 'unknown', text: 'None seen' + (age ? ' · as of ' + age : ''), count: null, names: [], canRun: true, stale: true };
+    return { kind: 'unknown', text: 'None seen', asOf: age, asOfAt, count: null, names: [], canRun: true, stale: true };
   }
-  if (!after.length) return { kind: 'ready', text: 'Nothing new to combine', count: 0, names: [], canRun: false };
+  // v4.11.1 (gate-3 #8, picture t3): a Combine that never ran with nobody
+  // who sent is NOT done — "○ Not run yet · nobody has sent", no button.
+  if (!after.length && since === null && !members.length) {
+    return { kind: 'off', text: 'Not run yet · nobody has sent', count: 0, names: [], canRun: false, never: true };
+  }
+  if (!after.length) return { kind: 'ready', text: 'Nothing new to combine', asOf: age, asOfAt, count: 0, names: [], canRun: false };
   const names = after.map((m) => SBM.memberName(m, selfId)).map((n) => (n === 'you' ? 'You' : n));
+  // V-1 (a): work that waits with nothing wrong is the neutral WAITING mark
+  // (● filled grey dot), never the hollow "off" ring.
   return {
-    kind: 'off',
+    kind: 'waiting',
     text: fmtCount(after.length) + (after.length === 1 ? ' person sent since' : ' people sent since'),
     count: after.length,
+    word: after.length === 1 ? 'person sent since' : 'people sent since',
     names,
     canRun: true,
   };
+}
+
+/**
+ * What "Get updates" can bring (picture t3). The shared wiki is EMPTY only
+ * when the group's reading says nobody has sent and no Combine has run: then
+ * "○ Nothing to get yet" and no button. Anything else is the pull's state.
+ */
+export function getState(conn, people, now = Date.now()) {
+  const n = peopleCount(conn, people);
+  if (n === 0 && ms(conn && conn.last_synthesis_at) === null) return { kind: 'off', text: 'Nothing to get yet', empty: true, recent: false };
+  return { ...pullState(conn, now), empty: false };
 }
 
 /** The Combine row's second line: who sent since, when the last run was, and what the AI is asked. */
 export function combineLine(conn, cs, now = Date.now()) {
   const last = ms(conn && conn.last_synthesis_at) !== null ? fmtAge(conn.last_synthesis_at, now) : null;
   const who = cs && cs.count > 0 ? SBM.listWords(cs.names.slice(0, 3)) + (cs.names.length > 3 ? ' and ' + fmtCount(cs.names.length - 3) + ' more' : '') : '';
-  const lead = who
-    ? (last ? who + ' sent since the last combine, ' + last : 'Never combined from this computer · ' + who + ' sent')
-    : (last ? 'Last combined ' + last : 'Never combined from this computer');
-  return lead + ' · the AI is asked only where two people say different things';
+  // Who sent is the line when someone did (picture t6); otherwise what
+  // Combine does (picture t3). Its ⓘ says the rest.
+  if (who) return last ? who + ' sent since the last combine, ' + last : who + ' sent · never combined from this computer';
+  return (last ? 'into the shared wiki · last combined ' + last : 'into the shared wiki') + ' · the AI is asked only where two people say different things';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -314,16 +339,22 @@ export function flowModel(conn, o = {}) {
   const nodes = [
     { id: 'you', col: 0, row: 0, title: 'You', sub: role === 'read-only' ? 'you read it' : (SBM.listWords(SBM.localsOf(conn).map(nameOf)) || 'your domains'), icon: 'person' },
     { id: 'others', col: 0, row: 1, title: others === null ? 'Others' : (others.length ? fmtCount(others.length) + (others.length === 1 ? ' other' : ' others') : 'No one else yet'),
-      sub: others === null ? 'not read yet' : others.slice(0, 4).join(', '), icon: 'person' },
-    { id: 'wiki', col: 1, row: 0.5, title: name, sub: 'shared wiki · ' + (num(o.pages) !== null ? fmtPages(o.pages) : 'not on this computer yet'), brain: 'team' },
+      sub: others === null ? 'not read yet' : (others.length ? others.slice(0, 4).join(', ') : (role === 'admin' ? 'Invite them' : '')), icon: 'person' },
+    // The wiki node: "‹name› · shared wiki" (picture t3/t6); a long name wraps
+    // inside the node (shared/viz.js flowDiagram), never past its border.
+    { id: 'wiki', col: 1, row: 0.5, title: name + ' · shared wiki',
+      sub: o.empty === true ? 'empty so far' : (num(o.pages) !== null ? fmtPages(o.pages) : 'not on this computer yet'), brain: 'team' },
     { id: 'copy', col: 2, row: 0.5, title: 'Your copy', sub: 'read-only · on this computer', icon: 'pull' },
   ];
   const edges = [];
   if (role !== 'read-only') {
-    edges.push({ from: 'you', to: 'wiki', verb: 'sends to', what: 'to send', waiting: send.kind === 'unknown' ? null : (send.count || 0) });
+    // "N to send" is said twice on the page: the header and the Send row
+    // (gate-3 #6). The edge says "to send" with no number (quiet: true).
+    edges.push({ from: 'you', to: 'wiki', verb: 'sends to', what: 'to send', quiet: true, waiting: send.kind === 'unknown' ? null : (send.count || 0) });
   }
   edges.push({ from: 'others', to: 'wiki', verb: 'sends to' });
-  edges.push({ from: 'wiki', to: 'copy', verb: 'flows into', label: 'pull' });
+  // One verb for the pull everywhere: the button, the row and this edge (t6).
+  edges.push({ from: 'wiki', to: 'copy', verb: 'flows into', label: 'get updates' });
   return { nodes, edges, label: 'How ' + name + ' moves' };
 }
 
@@ -334,7 +365,8 @@ export function sendRowWords(conn, o = {}) {
   const send = sendState(conn, now);
   const from = SBM.listWords(SBM.localsOf(conn).map(nameOf));
   if (send.kind === 'needs-you') {
-    const since = ms(conn && conn.last_push_at) !== null ? 'new or changed since ' + fmtAge(conn.last_push_at, now) : 'new or changed pages';
+    const since = ms(conn && conn.last_push_at) !== null ? 'new or changed since ' + fmtAge(conn.last_push_at, now)
+      : (SBM.hasPushed(conn) ? 'new or changed pages' : 'your first send');
     return {
       title: fmtPages(send.count) + (from ? ' from ' + from : '') + (send.count === 1 ? ' is ready to send' : ' are ready to send'),
       line: since + ' · ' + SEND_REASON,
@@ -342,16 +374,6 @@ export function sendRowWords(conn, o = {}) {
   }
   if (send.kind === 'unknown') return { title: 'Send your pages', line: 'The pages waiting could not be counted · ' + SEND_REASON };
   return { title: 'Send your pages', line: (from ? 'from ' + from + ' · ' : '') + SEND_REASON };
-}
-
-/** The steps rail before a first send (B-15: Next steps only before it). */
-export function firstSteps(conn) {
-  const steps = SBM.nextSteps({ conn, invited: true });
-  if (!steps || SBM.hasPushed(conn)) return null;
-  // Team's brain says "Combine", never "synthesis" (TEAM_FORBIDDEN): the
-  // card's step title is the old tab's words (integration fix, 2026-12-02).
-  const words = { synth: 'Combine, so the shared wiki fills' };
-  return steps.map((s) => ({ key: s.key, label: words[s.key] || s.title, state: s.done ? 'done' : 'todo' }));
 }
 
 /** This connection's facts (Simple: one row; Pro: the facts grid; the drawer: all). */

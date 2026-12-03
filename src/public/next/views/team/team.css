@@ -97,7 +97,6 @@
   font: var(--weight-medium) var(--text-2xs)/1.35 var(--font-mono);
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3);
 }
-.tb-steps { padding: var(--space-8) var(--space-10); }
 
 /* ── Who wrote it ───────────────────────────────────────────────────── */
 .tb-avatar {
