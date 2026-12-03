@@ -103,3 +103,8 @@
   .hm-sec-aside { margin-left: 0; }
   .hm-act-row { flex-direction: column; align-items: flex-start; }
 }
+
+/* The held places while Home reads (fluency: nothing moves when they fill). */
+.hm-pc-wait { grid-template-columns: minmax(0, 1fr); min-height: 292px; align-content: start; }
+.hm-sub-wait { visibility: hidden; }
+.hm-presence { margin-top: var(--space-4); }

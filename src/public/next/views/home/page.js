@@ -83,7 +83,7 @@ const MONO = (label) => String(label || '?').split(/[\s-]+/).filter(Boolean).sli
  *  and "● in use now" (neutral, from inUseNow only). */
 function chipHtml(c) {
   return '<li class="hm-pc-chip' + (c.live ? ' is-live' : '') + '" data-presence="' + esc(c.id) + '"' + (c.chat ? ' data-chat-app="1"' : '') + '>'
-    + '<span class="hm-pc-mono" aria-hidden="true">' + esc(MONO(c.label)) + '</span>'
+    + '<span class="hm-pc-mono" aria-hidden="true">' + esc(c.mono || MONO(c.label)) + '</span>'
     + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(c.label) + '</span>' + (c.line ? '<span class="hm-pc-line">' + esc(c.line) + '</span>' : '') + '</span>'
     + (c.live ? inUseNowMark() : '') + '</li>';
 }
@@ -105,7 +105,7 @@ export function presenceHtml(m, o = {}) {
     + '</article>';
   const others = m.others.map((c) => '<article class="hm-pc-node" data-computer="' + esc(c.key || '') + '" aria-label="' + esc(c.name) + '">'
     + '<header class="hm-pc-head">' + icon('computer', { size: 15 }) + '<strong class="hm-pc-title">' + esc(c.name) + '</strong><span class="hm-pc-asof">' + esc(c.asOf) + '</span></header>'
-    + (c.saves.length ? '<ul class="hm-pc-chips">' + c.saves.map((s) => '<li class="hm-pc-chip" data-saved="1"><span class="hm-pc-mono" aria-hidden="true">' + esc(MONO(s.label)) + '</span>'
+    + (c.saves.length ? '<ul class="hm-pc-chips">' + c.saves.map((s) => '<li class="hm-pc-chip" data-saved="1"><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
       + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(s.label) + '</span><span class="hm-pc-line">' + esc(s.line) + '</span></span></li>').join('') + '</ul>'
       : '<p class="hm-pc-empty">No save from there yet.</p>')
     + '<p class="hm-pc-honest">' + esc(PRESENCE_WORDS.honesty) + '</p></article>').join('');
@@ -116,6 +116,13 @@ export function presenceHtml(m, o = {}) {
     + '<div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-presence-h">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
     + '<span class="hm-sec-aside">' + esc(o.pro ? 'last 24 hours' : PRESENCE_WORDS.aside) + '</span></div>'
     + '<div class="hm-pc-map' + (m.others.length ? '' : ' is-alone') + '">' + here + link + others + '</div></section>';
+}
+
+/** The presence picture's place while Home reads (no layout shift on arrival). */
+function presenceWait() {
+  return '<section class="hm-presence" aria-busy="true"><div class="hm-sec-bar"><h2 class="hm-sec-head">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
+    + '<span class="hm-sec-aside">' + esc(PRESENCE_WORDS.aside) + '</span></div>'
+    + '<div class="hm-pc-map hm-pc-wait">' + skeletonRows(3) + '<span class="visually-hidden">Reading who is working where…</span></div></section>';
 }
 
 /** h2 (Pro) — the 24-hour strip: this computer's calls per hour per harness
@@ -146,7 +153,7 @@ export function homePageHtml(m) {
   const sentence = (m.sentence || 'Plain markdown, yours') + '.';
   const statusMark = '';
   const loadingNeeds = m.loading
-    ? '<section class="hm-needs" aria-busy="true"><h2 class="hm-sec-head">Needs you</h2><div class="hm-sk">' + skeletonRows(2) + '<span class="visually-hidden">Reading what needs you…</span></div></section>'
+    ? '<section class="hm-needs" aria-busy="true"><h2 class="hm-sec-head">Needs you</h2><div class="hm-sk">' + skeletonRows(1) + '<span class="visually-hidden">Reading what needs you…</span></div></section>'
     : (needs.length ? needsList(needs) : (() => {
       // Reaudit N1: never a ✓ over sources the app has not read.
       const cl = homeClearLine(m.cards);
@@ -164,9 +171,12 @@ export function homePageHtml(m) {
     title: 'Home', titleInfo: infoTip({ id: 'hm-info', key: 'home.page' }),
     statusSentence: sentence, statusMark,
     primaryAction: actions,
-    subline: typeof m.subline === 'string' ? m.subline : '',
+    // Fluency (P7-12): the this-computer line's place is held while it is read,
+    // so its arrival never moves the page.
+    subline: typeof m.subline === 'string' && m.subline ? m.subline : (m.loading ? '<span class="hm-sub-wait" aria-hidden="true">This computer:</span>' : ''),
     // h1: the picture first (Who is working where), then Needs you, the cards.
-    body: '<div class="hm-body">' + (m.loading ? '' : presenceHtml(m.presence, { pro, backup: m.backupLine }) + (pro ? activityHtml(m.activity) : ''))
+    // While loading, its place is held by a skeleton of the same size.
+    body: '<div class="hm-body">' + (m.loading ? presenceWait() : presenceHtml(m.presence, { pro, backup: m.backupLine }) + (pro ? activityHtml(m.activity) : ''))
       + loadingNeeds + missing + cards + flow + '</div>',
     after: quietLine({ path: (m.folder || 'your knowledge folder') + ' · plain markdown, yours', kind: 'markdown',
       proHint: pro ? '' : 'More in Pro <button type="button" class="kit-link" data-hm-act="pro-on">Turn on Pro</button>' }),

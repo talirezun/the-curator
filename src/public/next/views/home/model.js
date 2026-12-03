@@ -68,7 +68,7 @@ export function domainHealth(d) {
 /** How old a kept Agents' brain reading may be and still be drawn as a state
  *  (fix round A, audit M6): older, the row reads "Open to check". */
 export { KEPT_READING_FRESH_MS } from '../projects/model.js';
-import { KEPT_READING_FRESH_MS } from '../projects/model.js';
+import { KEPT_READING_FRESH_MS, monogram } from '../projects/model.js';
 
 /** A project's kept reading as Home may say it: fresh, or too old to say. */
 export function projectReading(p, now = Date.now()) {
@@ -334,7 +334,7 @@ export function presenceModel(p, o = {}) {
     const age = str(h.lastUsedAt) ? fmtAge(h.lastUsedAt, now) : null;
     const proj = h.project && str(h.project.project) ? h.project.project : '';
     return {
-      id: h.id, label: h.label, chat, live,
+      id: h.id, label: h.label, chat, live, mono: monogram(h.id, h.label),
       // A chat app is never "in use now" as a harness is; it says what it did.
       line: chat ? [age ? 'asked your notes ' + age : '', PRESENCE_WORDS.chatApp].filter(Boolean).join(' · ')
         : live ? proj : [proj, age ? 'used ' + age : ''].filter(Boolean).join(' · '),
@@ -348,7 +348,7 @@ export function presenceModel(p, o = {}) {
     key: c.key, name: c.name,
     asOf: str(c.asOf) ? (c.asOfKind === 'backup' ? 'as of its last backup, ' : 'as of its newest save, ') + (fmtAge(c.asOf, now) || 'earlier') : 'its last backup isn’t known here yet',
     saves: (Array.isArray(c.saves) ? c.saves : []).filter((s) => s && str(s.label) && str(s.at)).map((s) => ({
-      label: s.label, line: 'saved ' + (str(s.project) ? s.project + ' ' : '') + (fmtAge(s.at, now) || 'earlier'), at: s.at,
+      label: s.label, mono: monogram(s.harnessId, s.label), line: 'saved ' + (str(s.project) ? s.project + ' ' : '') + (fmtAge(s.at, now) || 'earlier'), at: s.at,
     })),
   }));
   const tc = p.thisComputer && str(p.thisComputer.name) ? p.thisComputer.name : 'This computer';
