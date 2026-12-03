@@ -66,7 +66,7 @@ Each row links straight to that section.
 | 13d. What travels between your computers | Personal Sync versus the project's git versus per-computer setup, a day on two computers, common mistakes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-travels-between-your-computers-and-how |
 | 13e. The Setup check in the app | A project's Agent harnesses tab: every warning, its meaning and its fix | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-the-setup-check-in-the-app |
 | 13e. The Agent harnesses tab | Three things and one save per agent harness: connected, skills, instructions, a save from this computer as proof | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#the-agents-tab--one-row-per-agent |
-| 13e. Adding a harness | The + Add an agent harness menu, removing a harness | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#adding-a-harness |
+| 13e. Adding a harness | The Connect an agent harness menu, removing a harness | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#adding-a-harness |
 | 13e. A harness that isn't listed | Another harness… | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#a-harness-that-isnt-listed |
 | 13e. Why a repository folder? | Why the Agent harnesses tab asks for the project's folder, and how it finds it | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#why-a-repository-folder |
 | 13e. How many computers? | Why two installs on one Mac count as one computer | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#how-many-computers |

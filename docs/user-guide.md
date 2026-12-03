@@ -6867,7 +6867,7 @@ for anything found — is under **Every step, in full** in its drawer. A harness
 > compares paths without caring about upper/lower case or `\` versus `/`. The **skill `.zip` downloads on
 > every platform** (it answered an error off the Mac before v4.1.2).
 
-**"Connect an agent harness."** *(Called "+ Add a tool", then "+ Add an agent app", before v4.2.0, and "Connect an agent harness" until v4.11.0.)*
+**"Connect an agent harness."** *(Called "+ Add a tool", then "+ Add an agent app", before v4.2.0, and "+ Add an agent harness" until v4.11.0.)*
 On the Agent harnesses tab's toolbar with Pro on (in Simple the header's **Connect an agent
 harness** does the same); a pick opens
 the [connect flow](#connect-an-agent--one-flow) at that harness, whose first step is the same

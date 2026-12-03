@@ -1010,7 +1010,7 @@ No, since 4.10.1. The check compares the first paragraph of the instructions (th
 
 ## How do I add an agent harness to Setup, and what does its checklist ask?
 
-With Pro on, press **+ Add an agent harness** on the Agent harnesses tab (called "+ Add a tool" before 4.2.0; with Pro off use **Connect an agent harness**, whose first step is the same choice); a pick opens the connect flow at that harness. The menu has two groups, **Known harnesses** and **Other**; each row gives the harness's name, then what it reads and where its MCP settings live, with "not measured" where that location hasn't been verified. Its foot line: "Adds it to this list so Setup can guide you through it on this computer." Nothing is written.
+With Pro on, press **Connect an agent harness** on the Agent harnesses tab (called "+ Add an agent harness" until 4.11.0 and "+ Add a tool" before 4.2.0; with Pro off the header's **Connect an agent harness** opens the same choice); a pick opens the connect flow at that harness. The menu has two groups, **Known harnesses** and **Other**; each row gives the harness's name, then what it reads and where its MCP settings live, with "not measured" where that location hasn't been verified. Its foot line: "Adds it to this list so Setup can guide you through it on this computer." Nothing is written.
 
 Its drawer on the Agent harnesses tab has three things and a proof, the same in both views (Pro's table shows them as columns); **Every step, in full** in the drawer opens on the one step left, then what is done:
 
