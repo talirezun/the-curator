@@ -757,6 +757,18 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
   else process.env.CURATOR_TEST_INSTALL_PLATFORM = platformBefore;
 }
 
+section('§14b R1 (v4.11.2 fix round) — c1: one section gap above the question and above the line to the other door');
+{
+  const css = readFileSync(path.join(ROOT, 'src/public/next/shared/harness-pick.css'), 'utf8');
+  const pcss = readFileSync(path.join(ROOT, 'src/public/next/views/projects/projects.css'), 'utf8');
+  const gapOf = (text, sel) => { const m = new RegExp(sel.replace(/[.]/g, '\\.') + '\\s*\\{[^}]*\\bgap:\\s*([^;]+);').exec(text); return m ? m[1].trim() : null; };
+  const html = CC.chatDoorHtml(CC.chatDoorModel({ step: 'pick', query: '' }, [], { platform: 'darwin', tools: [], manualSnippets: {} }, { machineWord: 'Mac' }));
+  const door = parse(html).querySelector('[data-door="knowledge"]');
+  const kids = door ? [...door.children].map((n) => n.getAttribute('class') || n.tagName) : [];
+  ok(door && door.classList.contains('kit-pick-door') && kids.length === 3, 'R1: the chat door\'s pick step is ONE column of three parts (rail, question, line) in kit-pick-door', kids);
+  ok(gapOf(css, '.kit-pick-door') && gapOf(css, '.kit-pick-door') === gapOf(pcss, '.prj-connect'), 'R1: its gap is the agent door\'s section gap (' + gapOf(pcss, '.prj-connect') + ')', [gapOf(css, '.kit-pick-door'), gapOf(pcss, '.prj-connect')]);
+}
+
 section('§14 v4.11.2 screen c1 — the chat door\'s search hint names apps, not editors or commands');
 {
   const chat = HP.pickStepHtml({ door: 'knowledge', inputId: 'q1' });

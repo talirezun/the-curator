@@ -154,7 +154,9 @@ export function chatDoorHtml(m, o = {}) {
   if (m.step === 'pick') {
     const list = m.loading ? pickSkeletonHtml() : pickListHtml(m.pick, { pro: m.pro, machineWord: m.machineWord });
     // ONE layout with the agent door: rail → question, search, list → cross.
-    return '<div class="cc-door" data-door="knowledge">' + rail
+    // R1 (v4.11.2 fix round, c1): one section gap between the rail, the
+    // question and the line to the other door — the agent door's rhythm.
+    return '<div class="cc-door kit-pick-door" data-door="knowledge">' + rail
       + pickStepHtml({ door: 'knowledge', inputId: INPUT_ID, query: o.query || '', listHtml: list, countWords: m.loading ? '' : pickCountWords(m.pick) })
       + cross + '</div>';
   }
