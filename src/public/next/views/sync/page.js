@@ -34,7 +34,11 @@
 import { objectPage } from '../../shared/object-page.js';
 import { tabs, segmented } from '../../shared/tabs.js';
 import { row } from '../../shared/row.js';
-import { statusChip } from '../../shared/status.js';
+import { statusChip, markerShape } from '../../shared/status.js';
+import { needsBand, primaryCount } from '../../shared/bands.js';
+import { button } from '../../shared/button.js';
+import { icon } from '../../shared/icons.js';
+import { drawerSection, drawerGroup, drawerFacts, drawerNote } from '../../shared/drawer.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
 import { renderOverview } from '../../shared/overview.js';
@@ -270,3 +274,156 @@ export function syncMenuOptions({ busy } = {}) {
     { value: 'disconnect', label: 'Disconnect…', action: true, disabled: !!busy },
   ];
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+//  v4.12.0 — THE BACKUP PAGE (pictures b1 b2 b3 b4 b5 p3)
+// ═══════════════════════════════════════════════════════════════════════════
+// Drawn from the kit: object page, needs band (shared/bands.js), rows,
+// markers' shapes (shared/status.js), buttons, drawer parts. The GLANCE (this
+// computer ⇄ GitHub ⇄ other computers) has no kit part yet (shared/viz.js's
+// flowDiagram names brains and takes only its own verbs), so it is drawn here
+// as LAYOUT (`syn-gl-*`) around kit markers — reported to the orchestrator.
+
+/**
+ * A state mark with this page's words. The shape is the kit's
+ * (markerShape); the WORDS ("Not in the backup", "Token works", "Backed up
+ * 12 min ago", "14 changes waiting") are not in shared/status.js's closed
+ * list yet. TODO(status.js MARKER_WORDS — package C owns it): add them and
+ * draw marker(kind, {word}) here instead; the markup is the same.
+ */
+export function stateMark(kind, word) {
+  return '<span class="kit-mk kit-mk-' + esc(kind) + '" data-state="' + esc(kind) + '">' + markerShape(kind) +
+    '<span class="kit-mk-word">' + esc(word) + '</span></span>';
+}
+
+/** Back up now, in its place (model.backUpNowPlace); '' when a need's row holds it. */
+export function backUpNowButton(place, acting, disabled) {
+  if (place === 'none') return '';
+  const label = acting === 'sync' ? 'Backing up…' : 'Back up now';
+  return '<button type="button" class="btn ' + (place === 'primary' ? 'btn-primary' : 'btn-secondary') + '" id="btn-sync-now" data-syn-place="' + esc(place) + '"' + (disabled ? ' disabled' : '') + '>'
+    + '<span class="sync-now-icon' + (acting === 'sync' ? ' is-spinning' : '') + '">' + icon('sync', { size: 14 }) + '</span> ' + esc(label) + '</button>';
+}
+
+/** The glance picture (b1/b2): this computer ⇄ GitHub ⇄ each other computer. */
+export function glanceHtml(g, figMark) {
+  // `figMark`: the held "checking…" mark (views/sync.js checkingFigureHtml)
+  // after each count of this computer's edge, while a kept read refreshes.
+  const fm = typeof figMark === 'string' ? figMark : '';
+  const node = (nd, kind) => '<div class="syn-gl-node" data-gl-node="' + esc(nd.id) + '"' + (kind === 'this' ? ' data-gl-this' : '') + '>'
+    + '<p class="syn-gl-name">' + icon(kind === 'github' ? 'git' : 'computer', { size: 15 }) + '<span class="syn-gl-title">' + esc(nd.name) + '</span>'
+    + (nd.tag ? '<span class="syn-gl-tag">' + esc(nd.tag) + '</span>' : '') + '</p>'
+    + (kind === 'github' ? '<p class="syn-gl-repo"><code>' + esc(nd.repo) + '</code></p>' : '<p class="syn-gl-mark">' + stateMark(nd.mark.kind, nd.mark.word) + '</p>')
+    + (nd.sub ? '<p class="syn-gl-sub">' + esc(nd.sub) + '</p>' : '') + '</div>';
+  const edge = (top, bottom, tone, id, mk) => '<div class="syn-gl-edge" data-gl-edge="' + esc(id) + '" data-tone="' + esc(tone) + '">'
+    + '<span class="syn-gl-label">' + esc(top) + (mk || '') + '</span><span class="syn-gl-line" aria-hidden="true"></span>'
+    + '<span class="syn-gl-label">' + esc(bottom) + (mk || '') + '</span></div>';
+  let out = node(g.thisNode, 'this') + edge(g.edge.up, g.edge.down, g.edge.tone, 'this-github', fm) + node(g.github, 'github');
+  for (const o of g.others) out += edge(o.edge.top, o.edge.bottom, o.edge.tone, 'github-' + o.id) + node(o, 'other');
+  return '<section class="syn-gl" data-syn-glance data-others="' + g.others.length + '" aria-label="This computer, GitHub and your other computers">' + out + '</section>';
+}
+
+/** The needs band (only from `needs`): the first fix is the view's one primary. */
+export function backupNeedsHtml(items, disabled, stepDown) {
+  if (!items || !items.length) return '';
+  const firstBackUp = items.findIndex((it) => it.fix.act === 'back-up-now');
+  return '<div class="syn-needs">' + needsBand({
+    items: items.map((it, i) => ({
+      icon: it.icon, reason: it.reason, detail: it.detail,
+      fix: button({ kind: i === 0 && !stepDown ? 'primary' : 'secondary', size: 'sm', label: it.fix.label, disabled: !!disabled,
+        id: i === firstBackUp ? 'btn-sync-now' : undefined,
+        attrs: { 'data-syn-act': 'need-' + it.fix.act, 'data-need': it.id } }),
+    })),
+  }) + '</div>';
+}
+
+/** The page's rows (Simple; Pro's Now). */
+export function backupRowsHtml(rows) {
+  return '<div class="syn-card" data-syn-list>' + rows.map((r) => row({
+    id: r.id, icon: r.icon, title: r.title, meta: r.meta, opens: !!r.opens, wrap: true, targetId: 'syn-open-' + r.id,
+    status: r.mark ? stateMark(r.mark.kind, r.mark.word) : '',
+    action: r.link ? { label: r.link, attrs: { 'data-syn-act': 'open-' + r.id } } : null,
+  })).join('') + '</div>';
+}
+
+/** The quiet line under the page: the backup is plain markdown in your own GitHub repository. */
+export function backupQuietLine(pro) {
+  return '<p class="syn-quiet syn-quiet-line">' + icon('git', { size: 14 }) + ' <span>Plain markdown in your own GitHub repository</span>'
+    + (pro ? '' : '<span class="syn-quiet-pro">More in Pro <button type="button" class="syn-link" data-syn-act="pro-on">Turn on Pro</button></span>') + '</p>';
+}
+
+/**
+ * The whole connected page (b1/b2 Simple; b3 Pro).
+ *   m = { pro, headline:{lead,rest}, statusMark, thisLineHtml, backUpHtml, menuHtml,
+ *         alertsHtml, glanceHtml, needsHtml, rowsHtml, tabsHtml, panelsHtml }
+ * Simple: header → glance → needs → rows → quiet line; no tabs.
+ * Pro: header → tabs → the panels (Now holds glance → needs → rows).
+ * ONE primary per view: a need's fix wins it (shared/bands.js's rule) — THROWS.
+ */
+export function backupPage(m) {
+  const info = explainerMark('sync-page-info', 'sync.page');
+  const rest = m.headline.rest ? '<span class="syn-head-rest"> ' + esc(m.headline.rest) + '</span>' : '';
+  const html = '<div class="syn-head syn-head-v412" data-syn-mode="' + (m.pro ? 'pro' : 'simple') + '">' + objectPage({
+    kicker: 'Backup',
+    title: 'Backup and your computers',
+    titleInfo: info.btn,
+    statusSentence: m.headline.lead,
+    statusMark: rest + (m.statusMark || ''),
+    primaryAction: m.backUpHtml || '',
+    moreMenu: m.menuHtml || '',
+    strip: (m.thisLineHtml || '') + (m.pro ? '' : (m.glanceHtml || '')),
+    needs: m.pro ? '' : (m.needsHtml || ''),
+    tabs: m.pro ? m.tabsHtml : '',
+  }) + info.panel + '</div>'
+    + (m.alertsHtml || '')
+    + (m.pro ? (m.panelsHtml || '') : (m.rowsHtml || ''))
+    + backupQuietLine(m.pro);
+  const p = primaryCount(html);
+  if (p > 1) throw new Error('backupPage: one primary per view (got ' + p + ')');
+  if (m.needsHtml && primaryCount(m.backUpHtml || '') > 0) throw new Error('backupPage: the needs-you fix wins the primary');
+  return html;
+}
+
+/** Pro's Now panel: the glance → the needs → the rows. */
+export function backupNowPanel(m) {
+  return '<section class="syn-panel"' + panelAttrs('now', m.active) + '>' + (m.glanceHtml || '') + (m.needsHtml || '') + (m.rowsHtml || '') + '</section>';
+}
+
+/** The original-files drawer's body (b4). `d` = model.originalsDrawerModel; `garbledHtml` from views/sync/garbled.js. */
+export function originalsDrawerBody(d, garbledHtml) {
+  const why = '<p class="kit-drawer-lede">' + esc(d.whyWords) + '</p>';
+  const doms = drawerGroup({
+    label: 'By domain · ' + fmtCount(d.domains.length),
+    rows: d.domains.map((x) => ({
+      kind: 'off', title: x.domain, sub: x.meta,
+      action: x.revealable ? { kind: 'quiet', label: d.revealWord, attrs: { 'data-syn-act': 'reveal', 'data-domain': x.domain } } : null,
+    })),
+  });
+  const keep = drawerSection({
+    label: 'Ways to keep a copy',
+    body: (d.timeMachine ? '<p class="syn-dr-line">' + stateMark(d.timeMachine.kind, d.timeMachine.word) + '</p>' : '')
+      + '<p class="kit-drawer-lede">' + esc(d.keepCopyWords) + '</p>',
+  });
+  return why + doms + keep + (garbledHtml || '');
+}
+
+/** The connection drawer's body (b5): the facts, the token, the no-undo note. */
+export function connectionDrawerBody(facts, busy) {
+  return drawerFacts(facts)
+    + drawerGroup({
+      label: 'Token',
+      rows: [{ kind: 'ready', title: 'Replace the token', sub: 'when GitHub says it expired, or to use a new one',
+        action: { kind: 'secondary', label: 'Replace token…', attrs: { 'data-syn-act': 'token-open', ...(busy ? { 'aria-disabled': 'true' } : {}) } } }],
+    })
+    + drawerNote('The Curator can’t undo a backup. Every backup is a git commit, so a git client pointed at your knowledge folder can undo one.');
+}
+
+/** The changes drawer's body (Simple): what Back up now sends, by domain. */
+export function changesDrawerBody(f) {
+  const rows = f.pendingDomains.map((d) => ({ kind: 'needs-you', title: d.domain, sub: fmtCount(d.count) + (d.count === 1 ? ' change' : ' changes') + ' to send' }));
+  return (rows.length ? drawerGroup({ label: 'To send · by domain', rows }) : '')
+    + (f.incoming > 0 ? drawerNote(fmtCount(f.incoming) + (f.incoming === 1 ? ' change waits' : ' changes wait') + ' on GitHub to come here; Back up now also brings them in.') : '')
+    + drawerNote('More in Pro: the list of files, Push only and Pull only.');
+}
+
+/** Re-exported so views/sync.js counts primaries through its SP namespace. */
+export { primaryCount };

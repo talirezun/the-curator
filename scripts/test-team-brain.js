@@ -498,8 +498,17 @@ section('§5b0 R2 (v4.11.2 fix round) — "your first send" only when the member
   const reading = (mine) => ({ members: [{ fellow_id: 'f-ana', last_contributed_at: '2026-11-20T00:00:00.000Z' }, ...(mine ? [{ fellow_id: 'f-you', pages: 7, last_contributed_at: mine }] : [])], self: 'f-you' });
   const line = (conn, people) => TM.sendRowWords(conn, { now: NOWr, people }).line.split(' · ')[0];
   ok(line(base, reading(null)) === 'your first send', 'R2: no entry for you in the reading → "your first send"', line(base, reading(null)));
-  ok(/^new or changed since /.test(line(base, reading('2026-12-01T12:00:00.000Z'))) && line(base, reading('2026-12-01T12:00:00.000Z')) !== 'your first send',
-    'R2: you sent before from ANOTHER computer (your entry, no push here) → "new or changed since ‹that send›", never "your first send"', line(base, reading('2026-12-01T12:00:00.000Z')));
+  // B-2 (v4.12.0): RETIRED BY NAME — "R2: you sent before from ANOTHER
+  // computer … → new or changed since ‹that send›": the count is taken from
+  // THIS computer's watermark, so a date from another computer's send named a
+  // moment the count was not measured from. Now: no date, and never "your first send".
+  ok(line(base, reading('2026-12-01T12:00:00.000Z')) === 'new or changed pages',
+    'B-2: you sent before from ANOTHER computer (your entry, no push here) → "new or changed pages" (no date the count was not taken from), never "your first send"', line(base, reading('2026-12-01T12:00:00.000Z')));
+  {
+    const hereOld = { ...base, last_push_at: '2026-11-01T00:00:00.000Z' };
+    ok(line(hereOld, reading('2026-12-01T12:00:00.000Z')) === line(hereOld, null) && /since 4 weeks ago|since 1 month ago|since /.test(line(hereOld, null)),
+      'B-2: with a push here, the date is THIS computer’s watermark even when your entry from another computer is later', [line(hereOld, reading('2026-12-01T12:00:00.000Z')), line(hereOld, null)]);
+  }
   const here = { ...base, last_push_at: '2026-12-02T12:00:00.000Z' };
   ok(line(here, reading('2026-11-01T00:00:00.000Z')) === line(here, null) && /^new or changed since /.test(line(here, null)),
     'R2: the later of this computer\'s push and your entry dates it', [line(here, reading('2026-11-01T00:00:00.000Z')), line(here, null)]);
@@ -507,7 +516,7 @@ section('§5b0 R2 (v4.11.2 fix round) — "your first send" only when the member
   // The page: "Who wrote it" says You · 7 pages sent, so the Send row may not say "your first send".
   const R2P = both('r2 sent before', { connections: [{ ...base, estimate: { ...EST, push: { pages: 7, usdLow: 0.004, usdHigh: 0.022 } } }], open: 'c-r2',
     people: { 'c-r2': { ...reading(new Date(NOWr - 2 * 86400000).toISOString()), at: ago(0.01) } } });
-  ok(!/your first send/.test(R2P.sw) && /new or changed since/.test(R2P.sw), 'R2: the page with your entry in Who wrote it never says "your first send" (Simple)', (R2P.sw.match(/.{0,40}(first send|changed since).{0,40}/) || [''])[0]);
+  ok(!/your first send/.test(R2P.sw) && /new or changed pages/.test(R2P.sw), 'R2/B-2: the page with your entry in Who wrote it never says "your first send" (Simple), and names no date from another computer', (R2P.sw.match(/.{0,40}(first send|changed since).{0,40}/) || [''])[0]);
 }
 
 section('§5b v4.11.1 t3 — the first send: no stepper; "N to send" twice; Combine ⓘ; "Not run yet"; "Nothing to get yet"');

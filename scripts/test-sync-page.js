@@ -194,7 +194,7 @@ section('§7 the kit guard');
   const bad = [...classes].filter((c) => /(row|chip|pill|badge|note|notice|table|fold|status|tab)(s)?(-|$)/.test(c.replace(/^syn-/, '')));
   ok(classes.size > 5 && bad.length === 0, 'no `syn-` class names a row, chip, note, table, tab or fold', [...classes].join(' ') + ' | bad: ' + bad.join(' '));
   const imports = [...pageSrc.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
-  ok(imports.every((p) => /^\.\.\/\.\.\/shared\/(object-page|tabs|row|status|notice|table|overview|explainer|format)\.js$/.test(p) || p === './model.js'), 'page.js imports only kit parts and its model', imports.join(' '));
+  ok(imports.every((p) => /^\.\.\/\.\.\/shared\/(object-page|tabs|row|status|notice|table|overview|explainer|format|bands|button|icons|drawer)\.js$/.test(p) || p === './model.js'), 'page.js imports only kit parts and its model', imports.join(' '));
   ok(!/document\.|window\./.test(pageSrc.replace(/\/\/.*$/gm, '')) && !/document\.|window\./.test(readFileSync(join(ROOT, 'src/public/next/views/sync/model.js'), 'utf8').replace(/\/\/.*$/gm, '')), 'model.js and page.js are DOM-free');
 }
 

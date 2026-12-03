@@ -394,28 +394,57 @@ Once sync is set up, the habit is simple — one button, both directions:
 
 That's it. It pulls remote changes from GitHub first, then pushes your local changes — so both machines reconcile in one click.
 
-### The Sync page
+### The Backup page
 
-The Sync page is one page with no sidebar. At the top: the word *Sync*, the title, and **one sentence** that says where your backup stands, for example:
+The rail calls it **Backup**; the page is **Backup and your computers**. It answers one question: *is everything safe, on every computer?*
 
-> Backed up to github.com/you/knowledge-backup. Last synced 2 hr ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet.
+**The headline** says it in one sentence. When nothing is waiting here: *Your wiki is backed up. 97 original files (412 MB) are only on this computer.* It never says *Everything is backed up* while original files are only on this computer — it says that only when there are none. When changes are waiting: *14 changes on this computer are not backed up.* Under it: **This computer: Mac mini · Rename** (see *Your computers' names* below) and how many computers back up to the repository.
 
-Beside it are **Back up now** and a **···** menu with **Replace token…** and **Disconnect…**.
+**The picture** shows **This computer ⇄ GitHub ⇄ each of your other computers**. Between this computer and GitHub: *↑ N to send* and *↓ N to bring in* (the incoming count is as of the app's last check of GitHub; if GitHub could not be checked it says *not checked*, never 0). Each computer says when it last backed up (*Backed up 12 min ago*). Another computer's changes that are not backed up yet can't be seen from here, so its node says *its own changes: not known here*.
 
-| With Pro off (Simple) | With Pro on, it adds |
-|---|---|
-| **Up · this computer → GitHub**: how many files changed here since the last sync (and how many of those are already in commits that were never pushed) | A strip of five figures: Not on GitHub · In commits · Not here yet · Last synced · Domains |
-| **Down · GitHub → this computer**: how many files another computer sent to GitHub that are not here yet, and when GitHub was last checked. If GitHub could not be checked, the row says *could not be checked*, never 0 | Three tabs: **Now** (the rows on the left), **Changes** and **Connection** |
-| **Shared Brain**: a separate thing from this backup; the row reports its last push and opens it | **Changes**: **Push only** and **Pull only**; a **By domain** table (files going up and coming down, per domain); a **Files** table (path, the kind of change, the domain), with a filter and an **Up / Down** switch. The list shows the first 50 (**Show all** for the rest) and stops at 200 files; the counts are always complete |
-| Every question, error and outcome (see below), the list of what is **not** backed up, and the line that says the app cannot undo a sync | **Connection**: the repository, the folder this backup is bound to (it cannot change while Sync is connected), the token (*saved on this computer; GitHub does not tell The Curator when it expires*), **Replace token…** and **Disconnect…** |
+**Which computer backed up.** Every backup is a git commit, and since v4.12.0 each one carries a short last line naming the install that made it. After a check of GitHub, your other computers read that line, so each node can say when that computer last backed up. A computer whose backups were made before v4.12.0 says *Last backup not known here* until it backs up again — never *never*.
 
-**Nothing that asks you something or tells you what happened is ever Pro-only.** The deletion question, every error with its technical detail, the Replace token panel after a token error, *Two sync histories over one folder*, *Waiting on another write*, the result of a run and the backup report appear in both modes, above the tabs, whichever tab is selected.
+**Needs you** (◆, amber) appears only when something is really unsafe, each with ONE fix:
 
-The Down count is the app's last check of GitHub (the same one the Sync icon in the rail shows), so it says when it was taken; at zero its chip says **Nothing new**. The Up count, the By domain table and the Files table are read from this computer only; nothing on the page sends anything until you press a button. Reading them never writes anything, not even git's own index, so a read can never make **Back up now** wait for a lock.
+| When | It says | Fix |
+|---|---|---|
+| Changes here have not reached GitHub for 3 days or more | *14 changes not backed up for 4 days* | **Back up now** |
+| The last backup failed (token refused, push refused, a merge that stopped) | *The last backup failed* / *GitHub refused the token* / *A backup stopped halfway* | **Back up now** or **Replace token…** |
+| A key or password is in the repository | *A key or password is in the backup* | **See which file** |
+| A folder has its own git history, so it is not backed up | *A folder is not backed up* | **See which folder** |
+| Connected but never backed up | *Not backed up yet* | **Back up now** |
 
-**One counting rule.** The sentence, the Up row, Pro's figures, *By domain* and *Files* count the same files. A file Sync never sends — a credential-shaped name, or an Obsidian plugin's settings file that holds a key — is in none of them, and the Up row says how many there are (*N files look like keys or passwords, so Sync never sends them*). Coming down, a file on GitHub with a credential-shaped name does arrive with the next pull, so it is counted like any other; only its name is not listed.
+These are **not** needs, only states: changes waiting to come in from another computer, another computer that has not backed up for a while (its own node shows it, ○), and original files (by design). The **◆ on the rail's Backup icon** shows only these needs and their count; with nothing unsafe there is no badge, however many changes are waiting. Hover or focus the icon to read the waiting count (*14 files not backed up yet*).
 
-**Checking.** Coming back to Sync shows what the page read last time at once and reads again. If that takes longer than a moment, each figure painted from the old read says *checking…* (the sentence, the Up and Down chips, Pro's figures) and the badge on the rail's Sync icon is dimmed, until the new reading lands. If the status cannot be read at all, the page says *The sync status could not be read.* with **Try again** — never *Not connected* and never the connect form.
+**Back up now** is the page's one button. It is the primary (filled) button only when there is something to send or a need; otherwise it is drawn quietly. While it runs it says **Backing up…**. When a need's row holds Back up now, the header holds none.
+
+**The rows** (Simple has no tabs):
+
+- **Changes** — only when there are changes here: *14 changes here · 3 from MacBook Pro to bring in*, by domain. It opens a drawer with the changes by domain.
+- **Original files** — *97 original files are only on this computer*, marked ○ **Not in the backup**, with **See which files ›** (see below).
+- **Connection** — *Connected to you/my-brain*, the branch and the folder, and the token's state (*Token works*). It opens the connection drawer: the repository, the branch, the folder (it can't change while connected), the token (*saved on this computer only; GitHub does not say when it expires*), your computers, **Replace token…**, and **Disconnect…** at the bottom left (it asks first). The drawer also says *The Curator can't undo a backup*: every backup is a git commit, so a git client pointed at your knowledge folder can undo one.
+
+**With Pro on** the same page adds tabs, each only when it holds something: **Now** (the picture, the needs and the rows), **Changes ↑14 ↓3** (only when something moves: **Push only**, **Pull only**, a **By domain** table and a **Files** table with a filter; the list shows the first 50, **Show all** for the rest, and stops at 200 files; the counts are always complete) and **Connection** (the drawer's facts on the page).
+
+**Nothing that asks you something or tells you what happened is ever Pro-only.** The deletion question, every error with its technical detail, the Replace token panel after a token error, *Two sync histories over one folder*, *Waiting on another write* and the result of a run appear in both modes, above the content, whichever tab is selected.
+
+**One counting rule.** A file Sync never sends — a credential-shaped name, or an Obsidian plugin's settings file that holds a key — is in no count; the picture says how many there are (*N files look like keys or passwords, so Sync never sends them*).
+
+**Checking.** Coming back to Backup shows what the page read last time at once and reads again; if that takes more than a moment the sentence and the picture's counts say *checking…* and the rail badge is dimmed until the new reading lands. If the status cannot be read at all, the page says *The sync status could not be read.* with **Try again** — never *Not connected* and never the connect form.
+
+### Original files (what stays on this computer)
+
+The files you add (PDFs, notes, text) are kept in each domain's `raw/` folder. **They are not in the backup**: they can be large, and GitHub refuses a file over 100 MB. The wiki pages made from them **are** backed up. **See which files ›** opens a drawer:
+
+- **By domain** — the number of files and their size per domain, each with **Show in Finder** (macOS) or **Show in Explorer** (Windows), which opens that domain's `raw/` folder. It only opens the folder; it moves or copies nothing.
+- **Copy the list** — puts every original file's path on the clipboard, one per line (the first 2,000).
+- **Ways to keep a copy** — copy the files to a cloud folder or an external disk. On a Mac the drawer adds one honest line about Time Machine: *Time Machine: no backup disk is set up on this Mac*, *Time Machine includes this folder*, or *Time Machine leaves this folder out*. When the app can't tell (Windows, Linux, or macOS not answering in time), it says nothing about Time Machine.
+
+**Garbled file names.** Before v4.11.2, an upload could store a name with accents or curly quotes wrongly (*Block Labsâ€™ OCC.pdf* instead of *Block Labs’ OCC.pdf*). When the app finds such names, the drawer (and a quiet row under the domain's Health list) offers **Fix N garbled file names…**. It shows a preview first: each new name and what it was, and any file it will leave as it is (for example, when a file with the right name is already there). Only **Fix N garbled file names** in that preview renames them; it also updates each summary's source line and the list of originals. It is free, it never runs by itself, and you can undo it for 30 days in the domain's **Wiki health › Recent changes**. It fixes the names on this computer; your other computers fix their own.
+
+### Your computers' names
+
+**This computer: Mac mini · Rename** opens a drawer with one field. The suggested name comes from this computer's own name without the owner's name (*Tali's Mac mini* becomes *Mac mini*); if that name has no owner in it, the app suggests just *Mac*, *Windows PC* or *Linux computer* until you choose one. The computer's own name is shown only on this computer. **Save the name** keeps it on this computer; your other computers see it after this computer's next backup (it travels in a small file in the backup, `.curator/computers/`). Renaming never moves your notes. Below the field, **Your other computers** lists their names, as each one named itself.
 
 ### Back up now (pull + push, the everyday button)
 

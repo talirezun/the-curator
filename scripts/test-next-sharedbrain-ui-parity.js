@@ -316,15 +316,14 @@ section('1. Phase 1 — the four properties the first deleted block guarded');
   // not operate" is RETIRED BY NAME with the sentence "This tab only reports
   // them"; the row now says it is "Separate from this backup".
   const syncModelSrc = R('src/public/next/views/sync/model.js');
-  const sbLine = (bodyOf(syncCode, 'renderConfigured').match(/[^\n]*SM\.sharedBrainRow\([^\n]*/) || [''])[0];
-  const sbRow = sbLine + bodyOf(syncModelSrc, 'sharedBrainRow');
-  ok(!/data-sb-action|btn-sb-enable|enable-flag/.test(sbRow) && /label: 'Open', attrs: \{ 'data-syn-act': 'open-shared' \}/.test(sbLine),
-    'sync: the Shared Brain row carries no enable, push, pull or synthesize control (its one action is Open)');
-  ok(/Separate from this backup/.test(sbRow), '…and says it is separate from this backup');
-  // Control: the row is real and was read.
-  ok(sbLine.length > 40 && /sharedBrainRowLines\(/.test(sbLine)
-    && /last_contribution_at/.test(bodyOf(syncCode, 'sharedBrainRowLines')),
-    '(control) the Shared Brain row really was extracted and does report the last push (v3.72.1: the contribution time, per connection)');
+  // v4.12.0 (C-11, pictures b1–b3): the Backup page has NO Shared Brain row —
+  // Team's brain owns Shared Brains (B-23). RETIRED BY NAME: "its one action
+  // is Open", "…says it is separate from this backup", and its control. What
+  // must still hold: the Backup page draws no Shared Brain control at all.
+  const rc = bodyOf(syncCode, 'renderConfigured');
+  ok(rc.length > 400 && !/data-sb-action|btn-sb-enable|enable-flag|sharedBrainRow/.test(rc),
+    'sync: the Backup page draws no Shared Brain control (no enable, push, pull or synthesize; Team’s brain owns them)');
+  void syncModelSrc;
 
   // ── P4: the enable control EXISTS somewhere reachable ─────────────────
   // Old assertion: `indexHtml.includes('settings-sharedbrain-enabled')`.

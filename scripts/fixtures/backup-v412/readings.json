@@ -1,0 +1,92 @@
+{
+  "_note": "Contract-shaped readings (handoffs CONTRACT §1.6, §7.1-7.3, §8) for the v4.12.0 Backup page. 'now' is the clock every suite uses. Byte shapes follow the CONTRACT examples; values chosen to match pictures b1-b5.",
+  "now": "2026-12-04T09:12:00.000Z",
+  "statusSafe": { "configured": true, "changesCount": 0, "uncommittedCount": 0, "unpushedCommits": 0, "lastSync": "2026-12-04T09:00:00.000Z", "repoUrl": "https://github.com/you/my-brain.git", "workTree": "/Users/someone/Curator/domains", "workTreeShown": "~/Curator/domains", "needs": [], "needsCount": 0 },
+  "statusNeeds": { "configured": true, "changesCount": 14, "uncommittedCount": 14, "unpushedCommits": 0, "lastSync": "2026-11-30T09:00:00.000Z", "repoUrl": "https://github.com/you/my-brain.git", "workTree": "/Users/someone/Curator/domains", "workTreeShown": "~/Curator/domains", "needs": [ { "id": "stale-changes", "days": 4, "count": 14, "fix": "back-up-now" } ], "needsCount": 1 },
+  "computers": {
+    "ok": true,
+    "thisComputer": {
+      "key": "install:f8d40a",
+      "name": "Mac mini", "nameSource": "default",
+      "osName": "Tali’s Mac mini",
+      "defaultName": "Mac mini",
+      "platform": "darwin",
+      "installIds": ["f8d40a"],
+      "machineIds": ["talis-mac-mini-f8d40a"],
+      "publishable": true, "reason": null,
+      "published": { "state": "current", "updatedAt": "2026-12-04T09:12:03.000Z" },
+      "lastBackupAt": "2026-12-04T09:00:00.000Z"
+    },
+    "others": [
+      {
+        "key": "install:acb035",
+        "name": "MacBook Pro", "nameSource": "user",
+        "platform": "darwin",
+        "installIds": ["acb035", "17d23c"],
+        "machineIds": ["talis-macbook-pro-acb035", "talis-macbook-pro-17d23c", "mac-17d23c"],
+        "named": true,
+        "lastBackupAt": "2026-12-04T08:52:00.000Z",
+        "lastBackupKnown": true
+      }
+    ],
+    "backupsCheckedAt": "2026-12-04T09:10:00.000Z",
+    "syncConfigured": true
+  },
+  "overviewNeeds": {
+    "ok": true, "configured": true,
+    "headline": { "wikiBackedUp": true, "originals": { "count": 97, "bytes": 432013312 } },
+    "thisComputer": { "key": "install:f8d40a", "name": "Mac mini", "lastBackupAt": "2026-11-30T09:00:00.000Z",
+      "pending": 14, "pendingDomains": [ { "domain": "early-computing", "count": 9 }, { "domain": "night-sky", "count": 3 }, { "domain": "reading", "count": 2 } ],
+      "oldestPendingAt": "2026-11-30T10:00:00.000Z" },
+    "remote": { "repo": "you/my-brain", "branch": "main", "domains": 8, "files": 6214, "private": true,
+      "incoming": 3, "incomingCheckedAt": "2026-12-04T09:10:00.000Z", "incomingFrom": ["install:acb035"] },
+    "others": [ { "key": "install:acb035", "name": "MacBook Pro", "lastBackupAt": "2026-12-04T08:52:00.000Z", "lastBackupKnown": true } ],
+    "token": { "state": "works", "checkedAt": "2026-12-04T09:10:00.000Z" },
+    "lastRun": null,
+    "report": { "secretsInRepo": 0, "nestedRepos": [], "housekeeping": 12, "nonDomain": [], "reportAt": "2026-12-04T09:10:00.000Z" },
+    "needs": [ { "id": "stale-changes", "days": 4, "count": 14, "fix": "back-up-now" } ],
+    "primary": "back-up-now"
+  },
+  "overviewSafe": {
+    "ok": true, "configured": true,
+    "headline": { "wikiBackedUp": true, "originals": { "count": 97, "bytes": 432013312 } },
+    "thisComputer": { "key": "install:f8d40a", "name": "Mac mini", "lastBackupAt": "2026-12-04T09:00:00.000Z",
+      "pending": 0, "pendingDomains": [], "oldestPendingAt": null },
+    "remote": { "repo": "you/my-brain", "branch": "main", "domains": 8, "files": 6214, "private": true,
+      "incoming": 0, "incomingCheckedAt": "2026-12-04T09:10:00.000Z", "incomingFrom": [] },
+    "others": [ { "key": "install:acb035", "name": "MacBook Pro", "lastBackupAt": "2026-12-04T08:52:00.000Z", "lastBackupKnown": true } ],
+    "token": { "state": "works", "checkedAt": "2026-12-04T09:10:00.000Z" },
+    "lastRun": null,
+    "report": { "secretsInRepo": 0, "nestedRepos": [], "housekeeping": 12, "nonDomain": [], "reportAt": "2026-12-04T09:10:00.000Z" },
+    "needs": [],
+    "primary": null
+  },
+  "originals": {
+    "ok": true, "count": 97, "bytes": 432013312,
+    "domains": [
+      { "domain": "early-computing", "count": 34, "bytes": 188743680, "revealable": true },
+      { "domain": "reading", "count": 27, "bytes": 100663296, "revealable": true },
+      { "domain": "night-sky", "count": 15, "bytes": 63963136, "revealable": true },
+      { "domain": "field-trips", "count": 11, "bytes": 44040192, "revealable": true },
+      { "domain": "lectures", "count": 7, "bytes": 29360128, "revealable": true },
+      { "domain": "letters", "count": 3, "bytes": 5242880, "revealable": true }
+    ],
+    "list": "early-computing/raw/Block Labs’ OCC.pdf\nreading/raw/notes.md",
+    "listTruncated": false,
+    "garbled": { "count": 9, "domains": ["early-computing", "reading"] },
+    "timeMachine": "no-disk",
+    "platform": "darwin"
+  },
+  "rawNamesPreview": {
+    "ok": true,
+    "items": [
+      { "domain": "early-computing", "from": "Block Labsâ\u0080\u0099 OCC.pdf", "to": "Block Labs’ OCC.pdf",
+        "bytes": 482113, "summaries": ["summaries/block-labs-occ.md"], "mentionedInText": 0, "skip": null },
+      { "domain": "reading", "from": "cafÃ©.md", "to": "café.md",
+        "bytes": 2113, "summaries": [], "mentionedInText": 1, "skip": "target-exists" }
+    ],
+    "count": 2, "fixable": 1,
+    "basis": "rn-3f2a000000000000000000000000000000000000"
+  },
+  "rawNamesFixed": { "ok": true, "fixed": 1, "skipped": [ { "domain": "reading", "from": "cafÃ©.md", "reason": "target-exists" } ], "undo": [ { "domain": "early-computing", "id": "u-1" } ] }
+}
