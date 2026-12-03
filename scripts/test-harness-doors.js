@@ -406,7 +406,12 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
   let i = dm.indexOf('{', at), d = 0;
   for (; i < dm.length; i++) { if (dm[i] === '{') d++; else if (dm[i] === '}') { d--; if (d === 0) { i++; break; } } }
   const SF = await import('../src/public/next/views/domain/sidebar-foot.js');
-  const foot = new Function('defaultSidebarFootHtml', 'return (' + dm.slice(dm.indexOf('{', at), i) + ');')(SF.defaultSidebarFootHtml);
+  // v4.11.2 (E11): the foot reads the cached catalogue and, when there is none, loads it ONCE.
+  let cat = null; let loads = 0; let landed = null;
+  const env = { cat: () => cat, load: () => { loads++; return { then: (f) => { landed = f; return { catch() {} }; } }; } };
+  const make = () => new Function('sidebarFootRowHtml', 'chatFootLine', 'cachedCatalogue', 'loadCatalogue', 'thisMachine', 'footReadTried',
+    'return (' + dm.slice(dm.indexOf('{', at), i) + ');')(SF.sidebarFootRowHtml, CC.chatFootLine, env.cat, env.load, () => 'Mac', false);
+  const foot = make();
   const before = SF.setYourBrainSidebarFoot(foot);
   const html = SF.yourBrainSidebarFootHtml({});
   ok(/id="dm-chat-app-door"/.test(html) && /Connect a chat app/.test(html), 'the foot draws the Connect a chat app row (focus returns to dm-chat-app-door)');
@@ -416,6 +421,22 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
   foot.bind(el, { openChatApp: () => opened.push('chat'), openSettingsAgents: () => opened.push('settings') });
   handler && handler();
   ok(opened.join() === 'chat', 'pressing it opens the chat-app drawer, not Settings', opened.join());
+  {
+    ok(/Use this brain from the Claude app/.test(foot.render()), 'E11: before any reading the foot says what it is for, no state (P11)');
+    ok(loads === 1, 'E11: …and its bind starts ONE read of the install status', loads);
+    let line = null;
+    const el2 = { isConnected: true, querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : q === '[data-yb-foot-line]' ? { set textContent(v) { line = v; } } : null) };
+    foot.bind(el2, {});
+    ok(loads === 1, 'E11: a second paint does not read again', loads);
+    landed && landed({ ok: true, catalogue: world(['claude-desktop'], ['claude-desktop']) });
+    ok(line === null, 'E11: (the first bind\'s element was not connected, so nothing was patched)');
+    const f2 = make(); let line2 = null;
+    f2.bind({ isConnected: true, querySelector: (q) => (q === '[data-yb-foot-open]' ? btn : q === '[data-yb-foot-line]' ? { set textContent(v) { line2 = v; } } : null) }, {});
+    landed({ ok: true, catalogue: world([], []) });
+    ok(line2 === 'None yet on this Mac', 'E11: when the reading lands the line is patched in place to the state', line2);
+    cat = world(['claude-desktop'], ['claude-desktop']);
+    ok(/Claude app connected/.test(f2.render()) && /data-yb-foot-line/.test(f2.render()), 'E11: with the reading cached, the row draws "Claude app connected"');
+  }
   opened.length = 0; handler = null;
   foot.bind(el, { openSettingsAgents: () => opened.push('settings') });
   handler && handler();
@@ -457,6 +478,11 @@ section('§11 B — one connect drawer: the order of parts, the rail, Next sessi
   }
   ok(/Needs you/.test(text(agent)) && /2 need a step/.test(text(agent)), 'the agent door\'s state line counts what needs you', text(agent).slice(0, 200));
   ok(/Not yet/.test(text(chat)) && /No chat app connected on this Mac/.test(text(chat)), 'the chat door\'s state line: no chat app connected yet');
+  // v4.11.2 (E11): the sidebar foot's line is the same reading, said shortly — and nothing before the reading.
+  ok(CC.chatFootLine(null, { machineWord: 'Mac' }) === null, 'E11: before the reading the foot draws no state (P11)');
+  ok(CC.chatFootLine(world([], []), { machineWord: 'Mac' }) === 'None yet on this Mac', 'E11: no chat app connected → "None yet on this Mac"');
+  ok(CC.chatFootLine(world(['claude-desktop'], ['claude-desktop']), { machineWord: 'Mac' }) === 'Claude app connected', 'E11: the Claude app connected → "Claude app connected"', CC.chatFootLine(world(['claude-desktop'], ['claude-desktop']), { machineWord: 'Mac' }));
+  ok(CC.chatFootLine(world(['claude-code'], ['claude-code']), { machineWord: 'Mac' }) === 'None yet on this Mac', 'E11: an agent harness connected is not a chat app');
   // After a pick: step 1 ✓ with the name and Change; the ring on step 2.
   const ap = P.connectFlowHtml({ step: 'computer', chosen: { id: 'codex', label: 'Codex' } });
   const items = parse(ap).querySelectorAll('.kit-steps-item');

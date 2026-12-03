@@ -4612,8 +4612,10 @@ checked yet"*, *"3 choices wait at the last check"*).
 
 *"Your brain" (2026-12-02):* the health mark is on every row in both layouts (it was Pro's), and
 the foot of the list holds **Connect a chat app** — the door to using this brain from the Claude
-app. Today it opens **Settings › Agents**, where the Claude app is set up; it shows no status,
-because whether the app is connected is only known once its settings file is read there.
+app. It opens the **Connect a chat app** drawer. Since v4.11.2 its line says the state once The
+Curator has read this computer's setup (once per session, the same reading the drawer uses):
+*"None yet on this Mac"* or *"Claude app connected"*. Until that reading arrives it says what it is
+for (*"Use this brain from the Claude app"*) — never a guessed state.
 
 Above the list are **New domain** and **Use existing folder** — the second points the app at a
 `domains/` folder you already have rather than creating an empty one

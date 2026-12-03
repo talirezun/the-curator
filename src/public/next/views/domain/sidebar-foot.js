@@ -28,11 +28,11 @@
 // allowed to take the sidebar down: the default is drawn instead.
 //
 // ── THE DEFAULT ─────────────────────────────────────────────────────────────
-// One row: "Connect a chat app" and a plain line saying what it is for. It
-// says NO status ("none yet on this Mac" in the picture): whether the Claude
-// app is connected is only known after a read of its settings file, which this
-// sidebar does not make — a status it cannot know is never drawn (P11). The
-// press opens Settings › Agents.
+// One row: "Connect a chat app" and a plain line saying what it is for. The
+// default says NO status: a status it cannot know is never drawn (P11). Since
+// v4.11.2 (E11) the installed foot (views/domains.js) draws the state from
+// the install-status reading once it exists (sidebarFootRowHtml(line)). The
+// default press opens Settings › Agents.
 //
 // DOM-free at import: scripts/test-your-brain-domain.js renders it in Node.
 
@@ -47,14 +47,23 @@ export const DEFAULT_FOOT_LINE = 'Use this brain from the Claude app';
 
 const CHAT_GLYPH = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 5.5h16v10.5H9.5L4 20z"/></svg>';
 
+/**
+ * The row with a line (v4.11.2, screen compare E11): the line is the state
+ * when it is KNOWN ("None yet on this Mac" / "Claude app connected"), from
+ * the same catalogue reading the chat door's state line draws; before that
+ * reading exists, the default line — never a guessed state (P11).
+ */
+export function sidebarFootRowHtml(line) {
+  const l = typeof line === 'string' && line.trim() ? line : DEFAULT_FOOT_LINE;
+  return '<button type="button" class="dmp-sb-foot-btn" id="dm-chat-app-door" data-yb-foot-open>'
+    + '<span class="dmp-sb-foot-ic">' + CHAT_GLYPH + '</span>'
+    + '<span class="dmp-sb-foot-text"><span class="dmp-sb-foot-title">' + esc(DEFAULT_FOOT_LABEL) + '</span>'
+    + '<span class="dmp-sb-foot-line" data-yb-foot-line>' + esc(l) + '</span></span>'
+    + '<span class="dmp-sb-foot-chev" aria-hidden="true">›</span></button>';
+}
+
 const DEFAULT_FOOT = Object.freeze({
-  render() {
-    return '<button type="button" class="dmp-sb-foot-btn" id="dm-chat-app-door" data-yb-foot-open>'
-      + '<span class="dmp-sb-foot-ic">' + CHAT_GLYPH + '</span>'
-      + '<span class="dmp-sb-foot-text"><span class="dmp-sb-foot-title">' + esc(DEFAULT_FOOT_LABEL) + '</span>'
-      + '<span class="dmp-sb-foot-line">' + esc(DEFAULT_FOOT_LINE) + '</span></span>'
-      + '<span class="dmp-sb-foot-chev" aria-hidden="true">›</span></button>';
-  },
+  render() { return sidebarFootRowHtml(null); },
   bind(el, ctx) {
     const b = el && el.querySelector ? el.querySelector('[data-yb-foot-open]') : null;
     if (!b) return;

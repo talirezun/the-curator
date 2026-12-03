@@ -41,11 +41,29 @@ export const CHAT_STEPS = Object.freeze(['Which app?', 'Connect', 'Add the skill
  * The drawer's STATE LINE (v4.11.1, B; picture c1): which chat apps are
  * connected on this computer, from the same catalogue the list draws.
  */
-export function chatStateLine(catalogue, o = {}) {
-  const word = isStr(o.machineWord) ? o.machineWord : 'computer';
+/** The chat apps connected on this computer (labels), or null before the reading. One rule for the drawer and the sidebar foot. */
+export function connectedChatApps(catalogue) {
   if (!Array.isArray(catalogue)) return null;
   const apps = catalogue.filter((e) => e && Array.isArray(e.useCases) && e.useCases.length === 1 && e.useCases[0] === 'knowledge' && e.adapter !== false);
-  const on = apps.filter((e) => e.connected === true).map((e) => e.label);
+  return apps.filter((e) => e.connected === true).map((e) => e.label);
+}
+
+/**
+ * The sidebar foot's line (v4.11.2, E11): "None yet on this Mac" or "Claude
+ * app connected"; null before the reading (the foot then says what it is for).
+ */
+export function chatFootLine(catalogue, o = {}) {
+  const word = isStr(o.machineWord) ? o.machineWord : 'computer';
+  const on = connectedChatApps(catalogue);
+  if (!on) return null;
+  if (!on.length) return 'None yet on this ' + word;
+  return on.map((l) => String(l).replace(/\s*\(chat\)$/i, '')).join(', ') + ' connected';
+}
+
+export function chatStateLine(catalogue, o = {}) {
+  const word = isStr(o.machineWord) ? o.machineWord : 'computer';
+  const on = connectedChatApps(catalogue);
+  if (!on) return null;
   if (!on.length) return { marker: { kind: 'off', word: 'Not yet' }, line: 'No chat app connected on this ' + word };
   return { marker: { kind: 'ready', word: 'Ready' }, line: on.join(', ') + ' on this ' + word };
 }

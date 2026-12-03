@@ -105,7 +105,8 @@ import { showToast } from '../shared/toast.js';
 import { requestProject } from './memory.js';
 // v4.11: Your brain › Connect a chat app (owner D2).
 import { openConnectChat, takeConnectChatRequest } from './connect-chat.js';
-import { prefetchCatalogue } from './harness-catalogue.js';
+import { prefetchCatalogue, cachedCatalogue, loadCatalogue } from './harness-catalogue.js';
+import { chatFootLine } from './connect-chat-model.js';
 
 // ── THE TWO PANELS THIS PAGE HOSTS (v3.64.0) ─────────────────────────────
 //
@@ -297,7 +298,7 @@ import {
 } from './domain/page.js';
 // "Your brain" (B-10, 2026-12-02): the sidebar's foot — the "Connect a chat
 // app" door. Another build owns the drawer; this hook is its slot.
-import { yourBrainSidebarFootHtml, bindYourBrainSidebarFoot, setYourBrainSidebarFoot, defaultSidebarFootHtml } from './domain/sidebar-foot.js';
+import { yourBrainSidebarFootHtml, bindYourBrainSidebarFoot, setYourBrainSidebarFoot, sidebarFootRowHtml } from './domain/sidebar-foot.js';
 import { wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows } from '../shared/row.js';
 import { wireTable, nextSort, sortRows } from '../shared/table.js';
@@ -3982,11 +3983,24 @@ function sidebarFootCtx() {
 // door to Connect a chat app (views/connect-chat.js), the one entry point on
 // this page; Settings › Agents keeps a link to it. Same row, its press opens
 // the drawer (focus returns to the row).
+// v4.11.2 (screen compare E11): the row's line is the state once the install
+// status has been read (the same reading and rule as the drawer's state
+// line); before it, the default line. ONE read per session (the catalogue is
+// cached), and the line is patched in place when it lands.
+let footReadTried = false;
 setYourBrainSidebarFoot({
-  render: () => defaultSidebarFootHtml(),
+  render: () => sidebarFootRowHtml(chatFootLine(cachedCatalogue(), { machineWord: thisMachine() })),
   bind(el, ctx) {
     const b = el && el.querySelector ? el.querySelector('[data-yb-foot-open]') : null;
     if (!b) return;
+    if (!cachedCatalogue() && !footReadTried) {
+      footReadTried = true;
+      loadCatalogue().then((r) => {
+        const line = r && r.ok ? chatFootLine(r.catalogue, { machineWord: thisMachine() }) : null;
+        const l = line && el.isConnected && el.querySelector ? el.querySelector('[data-yb-foot-line]') : null;
+        if (l) l.textContent = line;
+      }).catch(() => {});
+    }
     b.addEventListener('click', () => {
       if (ctx && typeof ctx.openChatApp === 'function') ctx.openChatApp();
       else if (ctx && typeof ctx.openSettingsAgents === 'function') ctx.openSettingsAgents();
