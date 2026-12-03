@@ -537,7 +537,9 @@ section('§9  CHECKLIST — one action per item; the instructions pair is the on
   const BTN = await import('../src/public/next/shared/button.js');
   const cases = [[{ usd: 0.0034 }, '≈ $0.003'], [{ low: 0.021, high: 0.12 }, '≈ $0.021–$0.12'], [{ usd: 12.4 }, '≈ $12.40'],
     // L6 (v4.11.2 fix round): costReadout's rule — free is "free", a bound never gains ≈.
-    [{ usd: 0 }, 'free'], [{ low: 0, high: 0 }, 'free'], [{ usd: 0.00004 }, '< $0.0001'], [{ usd: 0.0000001 }, '< $0.0001'], [{ usd: 0, per: 'difference' }, 'free']];
+    [{ usd: 0 }, 'free'], [{ low: 0, high: 0 }, 'free'], [{ usd: 0.00004 }, '< $0.0001'], [{ usd: 0.0000001 }, '< $0.0001'], [{ usd: 0, per: 'difference' }, 'free'],
+    // v4.12.0 (re-audit low C-1): L6 at EACH end of a range — the two examples the re-audit named.
+    [{ low: 0, high: 0.5 }, 'up to ≈ $0.50'], [{ low: 0.00004, high: 0.004 }, 'up to ≈ $0.004'], [{ low: 0.00001, high: 0.00009 }, '< $0.0001']];
   for (const [paid, want] of cases) {
     const html = BTN.button({ kind: 'primary', label: 'Find targets', paid });
     const seg = /<span class="kit-btn-cost">([^<]*)<\/span>/.exec(html);

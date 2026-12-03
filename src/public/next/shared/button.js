@@ -130,7 +130,15 @@ export function costText(paid) {
     throw new Error('button: an AI-paid range needs low ≤ high, both numbers ≥ 0');
   }
   if (paid.low === paid.high || paid.high === 0) return costText({ usd: paid.high });
-  return '≈ ' + formatUsdTypical(paid.low) + '–' + formatUsdTypical(paid.high);
+  // v4.12.0 (re-audit low C-1): L6 holds at EACH END of a range. A low end
+  // that is free or rounds below a hundredth of a cent is no end at all —
+  // "≈ $0.00–$0.50" and "≈ < $0.0001–$0.004" become "up to ≈ $0.50" and
+  // "up to ≈ $0.004"; a high end that is itself a bound is said as the bound.
+  const lo = priceWords(paid.low);
+  const hi = priceWords(paid.high);
+  if (hi.bound) return hi.text;
+  if (lo.bound) return 'up to ≈ ' + hi.text;
+  return '≈ ' + lo.text + '–' + hi.text;
 }
 
 export function button(o) {
