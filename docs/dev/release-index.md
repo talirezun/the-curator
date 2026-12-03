@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.10.0` | Phase 6 begins: kit v2 (the three brains, five states, one button system, icons, seven visual components, five page bands, the right-side drawer, the page-language contract) and Projects rebuilt as Your agents' brain — the relay of saves, who resumes from it, the honest readiness grid, one needs-you band, tabs Now · Agent harnesses · Starting kit. |
 | `v4.9.1` | Chat › Save to wiki shows its progress and no longer blinks; Domain › Add's ingest report lines up with the drop field. |
 | `v4.9.0` | Agents setup on Projects: every agent needs three things and one save from this computer — the Agents tab opens on the project's instructions card (Copy the instructions · Show the files), then one checklist card per agent (Connected · Knows how to use The Curator · Knows this project · Has saved from this computer, the proof), each line with where it lives, a plain reason and one action; Pro's "Per harness" view is retired for All computers / This Mac; a fix appears once. |
 | `v4.8.0` | Sync rebuilt on the shared kit: one object page with no sidebar — one sentence says where the backup is, when it last ran and how many changes wait in each direction; Simple is Back up now, an Up row, a Down row and the Shared Brain row; Pro adds the figures, Push only and Pull only, changes by domain and the list of files — and "Another install already syncs this folder" is no longer a dead end. |
