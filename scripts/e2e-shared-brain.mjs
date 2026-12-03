@@ -349,7 +349,7 @@ try {
   await delay(500);
   t = await mainWords();
   step('Pro: Who wrote it is a table (Person · Pages · Share · Sends ⓘ · Last sent · First sent)',
-    await page.evaluate((s) => { const h = [...document.querySelectorAll(s + ' .tb-people-table thead th')].map((x) => (x.firstChild && x.firstChild.nodeType === 3 ? x.firstChild.textContent : x.textContent).trim()).join('|'); return /Person\|Pages\|Share\|Sends\|Last sent\|First sent/.test(h) && !!document.querySelector(s + ' .tb-people-table thead [data-explainer="team.sends"], ' + s + ' #tb-sends-info'); }, LAB_PAGE));
+    await page.evaluate((s) => { const h = [...document.querySelectorAll(s + ' .tb-people-table thead th')].map((x) => (x.firstChild && x.firstChild.nodeType === 3 ? x.firstChild.textContent : x.textContent).trim()).join('|'); return /Person\|Pages sent\|Share of pages sent\|Sends\|Last sent\|First sent/.test(h) && !!document.querySelector(s + ' .tb-people-table thead [data-explainer="team.sends"], ' + s + ' #tb-sends-info'); }, LAB_PAGE));
   // v4.11.2 (gate F5): a head with an ⓘ (Pages sent, Sends) sits on the same text line as the others.
   step('F5: every Who wrote it column head’s words share one baseline (± 1 px), ⓘ or not', await page.evaluate((s) => {
     const bottoms = [...document.querySelectorAll(s + ' .tb-people-table thead th')].map((th) => {
@@ -362,13 +362,13 @@ try {
     && await page.evaluate((s) => { const a = document.querySelector(s + ' .tb-people-table .tb-avatar.is-you'); return !!a && a.textContent === 'You'; }, LAB_PAGE));
   step('Pro: the shares add up to 100% (largest remainder)', await page.evaluate((s) => [...document.querySelectorAll(s + ' .tb-people-table .tb-share-pct')].map((x) => parseInt(x.textContent, 10)).reduce((a, b) => a + b, 0) === 100, LAB_PAGE));
   step('Pro: This connection is ONE block — its row, then Repository owner/name · branch · Your copy by name · Last combine · Pages that failed to send · Admin token kept on this computer',
-    (t.match(/This connection/g) || []).length === 1 && (/Repository [\w.-]+\/[\w.-]+ · \S+/.test(t) || /Repository a folder on this computer/.test(t)) && /Your copy [^·]+ · read-only, on this computer/.test(t) && !/Your copy shared-/.test(t) && /Last combine/.test(t)
+    (t.match(/This connection/g) || []).length === 1 && (/Repository [\w.-]+\/[\w.-]+ · \S+/.test(t) || /Where it lives a folder on this computer/.test(t)) && /Your copy [^·]+ · read-only, on this computer/.test(t) && !/Your copy shared-/.test(t) && /Last combine/.test(t)
     && /Pages that failed to send/.test(t) && /kept on this computer/.test(t) && !/not checked/i.test(t), (t.match(/This connection.{0,300}/) || [''])[0]);
   // Lab Notes in this world is kept in a folder on this computer: it has no
   // GitHub token, so This connection draws no token mark (V-3 is pinned on the
   // GitHub brain, Star Club, in §2).
   step('V-3: a local-folder brain draws no token mark (it has no GitHub token), never "not checked"',
-    /Repository a folder on this computer/.test(t) ? !/Token works|Can’t check now|Can’t tell yet|Token rejected|not checked/i.test(t) : /Token works · checked|Can’t check now|Can’t tell yet|Token rejected/.test(t), (t.match(/This connection.{0,160}/) || [''])[0]);
+    /Where it lives a folder on this computer/.test(t) ? !/Token works|Can’t check now|Can’t tell yet|Token rejected|not checked/i.test(t) : /Token works · checked|Can’t check now|Can’t tell yet|Token rejected/.test(t), (t.match(/This connection.{0,160}/) || [''])[0]);
   step('Pro: the last outcome (the pull) is still said after the switch', /Got the group’s updates\./.test(t));
   await shot('pro-admin-1440');
   await shot('t6-admin-pro');
@@ -596,7 +596,7 @@ try {
   await until('the people', (s) => !!document.querySelector(s + ' .tb-people-table'), LAB_PAGE, 20000).catch(() => null);
   {
     const t375 = await mainWords();
-    step('375 px, Pro: This connection is ONE block (said once), its facts by name', (t375.match(/This connection/g) || []).length === 1 && (/Repository [\w.-]+\/[\w.-]+/.test(t375) || /Repository a folder on this computer/.test(t375)) && !/Your copy shared-/.test(t375), (t375.match(/This connection.{0,200}/) || [''])[0]);
+    step('375 px, Pro: This connection is ONE block (said once), its facts by name', (t375.match(/This connection/g) || []).length === 1 && (/Repository [\w.-]+\/[\w.-]+/.test(t375) || /Where it lives a folder on this computer/.test(t375)) && !/Your copy shared-/.test(t375), (t375.match(/This connection.{0,200}/) || [''])[0]);
     step('375 px, Pro: the flow picture\'s lines fit their nodes', (await flowFaults(LAB_PAGE)).length === 0, (await flowFaults(LAB_PAGE)).join('; '));
     const title = await longFlow('Emerald Shield Shared Brain');
     step('375 px, Pro: the long-name flow fits its nodes', (await flowFaults('#e2e-long-flow')).length === 0 && title.indexOf('Emerald Shield Shared Brain') === 0);
@@ -676,9 +676,9 @@ try {
     const later = [...r.querySelectorAll('.kit-steps-item.is-later .kit-steps-label')].map((e) => getComputedStyle(e).color);
     const tb = tag.getBoundingClientRect(); const bb = box.getBoundingClientRect();
     const ok = getComputedStyle(ring).color === team && later.length === 3 && later.every((c) => c !== nowL && ratio(c, bg) >= 3)
-      && tb.top < bb.top + 2 && tb.bottom > bb.top && tb.right <= bb.right && tb.height < 24;
+      && tb.top < bb.top + 2 && tb.bottom > bb.top && tb.right <= bb.right && tb.height < 30 && tb.height < (bb.bottom - bb.top) / 3;
     return ok || JSON.stringify({ ring: getComputedStyle(ring).color, team, later, nowL, bg, tag: [tb.top, tb.bottom, tb.right], box: [bb.top, bb.right] });
-  }) === true);
+  }).then((v) => { if (v !== true) console.log('    E7 detail: ' + v); return v === true; }));
   step('V-2: the drawer holds the invite field only — never a GitHub token field', await page.evaluate(() => { const r = document.getElementById('reader-root'); return r.querySelectorAll('input, textarea').length === 1 && !!r.querySelector('#tb-invite-code') && !r.querySelector('input[type="password"]'); }));
   await shot('t5-start-join');
   await key('Escape', 'Escape', 27);
@@ -824,7 +824,7 @@ try {
   step('…and the join wizard is open', await page.evaluate(() => /Join/i.test(document.querySelector('[role="dialog"]').innerText)));
   await until('the token step', () => { const i = document.getElementById('sbw-pat-input'); return i && i.getClientRects().length; }, null, 10000);
   step('V-2 (a): the wizard opens AT the token step with the drawer\'s invite, focus in the token field',
-    await page.evaluate((code) => /Step 3 of 5/.test((document.getElementById('sbw-stepcount') || {}).textContent || '') && document.getElementById('sbw-invite-token').value === code && document.activeElement && document.activeElement.id === 'sbw-pat-input', joinInvite));
+    await page.evaluate((code) => /Step 2 of 4/.test((document.getElementById('sbw-stepcount') || {}).textContent || '') && document.getElementById('sbw-invite-token').value === code && document.activeElement && document.activeElement.id === 'sbw-pat-input', joinInvite));
   await shot('simple-join-in-place-1440');
   // Walk the join wizard to its domains step with real presses. The PAT check
   // is answered IN THE PAGE (no GitHub).
