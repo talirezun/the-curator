@@ -462,6 +462,13 @@ try {
   await press('#tb-open-' + SB_IDS.star);
   await until('Star Club’s page', (s) => !!document.querySelector(s), STAR_PAGE, 10000);
   await delay(600);
+  {
+    // R3 (v4.11.2 fix round; the F4 rule): opened with the pointer, focus is
+    // on the breadcrumb (for a screen reader) and it draws NO ring.
+    const r3 = await page.evaluate(() => { const c = document.getElementById('tb-crumb-list'); const cs = c ? getComputedStyle(c) : null;
+      return { focused: !!c && document.activeElement === c, outline: cs ? cs.outlineStyle : null, width: cs ? cs.outlineWidth : null, input: document.documentElement.getAttribute('data-input') }; });
+    step('R3: after opening a brain with the pointer the breadcrumb has focus and draws no ring', r3.focused && (r3.outline === 'none' || r3.width === '0px'), JSON.stringify(r3));
+  }
   t = await mainWords();
   await until('the token verdict', (s) => /Token rejected|Token works|Can’t check now|Can’t tell yet/.test((document.querySelector(s) || {}).innerText || ''), STAR_PAGE, 20000).catch(() => null);
   t = await mainWords();
