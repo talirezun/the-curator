@@ -84,6 +84,9 @@ async function footCheck(label) {
     const sc = document.querySelector('#reader-root .kit-drawer-scroll');
     const close = document.querySelector('#reader-root .reader-close');
     if (!sc || !close) return { missing: [!!sc, !!close] };
+    // Make it scroll whatever the world's content: a short scroll area (put back below).
+    const was = sc.getAttribute('style');
+    sc.style.flex = '0 0 180px'; sc.style.height = '180px';
     const cb = close.getBoundingClientRect();
     const contentRight = sc.getBoundingClientRect().left + sc.clientWidth - parseFloat(getComputedStyle(sc).paddingRight);
     const under = [];
@@ -98,10 +101,11 @@ async function footCheck(label) {
       if (y >= max) break;
     }
     sc.scrollTop = 0;
+    if (was === null) sc.removeAttribute('style'); else sc.setAttribute('style', was);
     return { closeLeft: Math.round(cb.left), contentRight: Math.round(contentRight), scrolls: max > 0, under: under.slice(0, 4) };
   });
   step('L4 (' + label + '): scrolled anywhere, nothing interactive is under the ✕ and the body ends left of it',
-    !x.missing && x.under.length === 0 && x.contentRight <= x.closeLeft, JSON.stringify(x));
+    !x.missing && x.scrolls && x.under.length === 0 && x.contentRight <= x.closeLeft, JSON.stringify(x));
   return step('A4 (' + label + '): the footer is flush at the drawer’s bottom (≤ 1 px), opaque, the points just inside its top and bottom edges are the footer (no body under or below it), and the last body element scrolls clear of it',
     !r.missing && r.gap <= 1 && r.justInside[0] === 'foot' && r.justInside[1] === 'foot' && r.opaque && (r.lastBottom === null || r.lastBottom <= r.footTop + 1), JSON.stringify(r));
 }
