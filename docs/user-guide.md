@@ -3017,7 +3017,7 @@ domain. Its page answers *what is in it, and is it healthy?* at a glance:
 Your brain / Domains                                   [ Ask Early Computing ] [ ··· ]
 ● Early Computing ⓘ
 312 pages from 53 sources · last added 2 days ago   ◆ 3 choices wait
-GOES TO  [ Lab Notes ◆ 23 pages to send › ]  [ read by 2 projects › ]
+GOES TO  [ Lab Notes ◆ 23 pages to send › ]  [ 2 projects › ]
  Add    Pages 312    Health ◆3
 ```
 
@@ -3027,8 +3027,8 @@ GOES TO  [ Lab Notes ◆ 23 pages to send › ]  [ read by 2 projects › ]
   **○ Health not checked yet**. It is the same figure the Health tab, the sidebar and Home carry:
   ◆ always counts **choices**, never every open issue.
 - **Goes to** says where this domain's knowledge goes: one link per **Shared Brain** it sends to
-  (with **◆ N pages to send** when there are pages waiting), then **read by N projects**. A
-  Shared Brain link opens that Shared Brain's panel on this page; *read by N projects* goes to
+  (with **◆ N pages to send** when there are pages waiting), then **N projects ›** (the projects
+  that read it). A Shared Brain link opens that Shared Brain's panel on this page; *N projects* goes to
   **Projects**. A read-only mirror says **Comes from** its Shared Brain instead. No Shared Brain
   and no project: no line.
 - **Three tabs: Add · Pages · Health**, the same in Simple and Pro. **Pages opens first**; an
@@ -3219,7 +3219,7 @@ page](#10-manage-your-domains) (v4.4.0), [Chat](#9-chat-with-your-brain) (v4.5.0
 | **Sidebar** | Each domain's dot, name, pages and age, and its health mark (◆ N or ✓); **Connect a chat app** at the foot | + its last write |
 | **Tabs** | Add · Pages · Health | — (the same three; Shared Brain and Projects open from Goes to and ···) |
 | **Add** | Each staged file's price, the total on the one **Add N to the wiki** button, Added recently (a row opens its report) | + tokens and AI calls per file, **Change** beside the model, the source file on each row |
-| **Pages** | What it holds and Sources added (the picture); search; All · People & things · Ideas · Sources; rows newest first with a kind tag, a Source's original file, one figure and an age | + the pages' size in the picture; a sortable table with links and size, Columns, the Wiki · Project files · All lens; the **Domain files** chip |
+| **Pages** | What it holds and Sources added (the picture); search; All · People & things · Ideas · Sources; rows newest first with a kind tag (hidden under a type chip), a Source's original file, one figure and *"changed ‹age›"* | + the pages' size in the picture; a sortable table with links and size, Columns, the Wiki · Project files · All lens; the **Domain files** chip |
 | **Domain files** *(was the Files tab)* | — (a Source row shows its original; the reader opens it) | CLAUDE.md, index.md, log.md, the originals and other notes, read-only |
 
 | In Chat | Simple | Pro |
@@ -4594,9 +4594,9 @@ Above the list are **New domain** and **Use existing folder** — the second poi
   A figure from a check made before the wiki last changed ends *"… at the last check"*;
 - **Goes to** — where this domain's knowledge goes: a link per **Shared Brain** it sends to (with
   *◆ N pages to send* when its own local count says pages wait — no state is shown when the app has
-  no count), then **read by N projects**. A Shared Brain link opens that Shared Brain's page in
+  no count), then **N projects ›** (the projects that read it). A Shared Brain link opens that Shared Brain's page in
   **Team's brain** — with pages waiting, Send's priced confirm is already open there (it is never
-  skipped); *read by N projects* opens **Projects**. A mirror's line reads
+  skipped); *N projects* opens **Projects**. A mirror's line reads
   **Comes from** its Shared Brain. Nothing to say: no line;
 - **Ask ‹domain›** (a secondary button), which opens Chat already scoped here;
 - **···**, a menu with **Rename…**, **Projects…** (this domain's project list, to create, rename or
@@ -4693,7 +4693,7 @@ Sources 53 pages                                     │ newest 2 days ago
 | | Simple | Pro |
 |---|---|---|
 | **Find** | A search box, and **All · People & things · Ideas · Sources**, each with its count | The same, plus **Domain files** and the lens below |
-| **The list** | One row per page, **newest first**: its title, a plain **kind** tag (*Person or thing*, *Idea*, *Source*), one figure (*from 4 sources*, *23 links in*, or for a Source *links to 9 pages*), and how long ago it changed. A **Source** row also shows its **original file** (*turing-1936.pdf*) | A table: **Page · Type · Path · Links in · Links out · Size · Changed**. Press a column's head to sort; **Columns** hides or shows any column but Page, and stays open while you pick |
+| **The list** | One row per page, **newest first**: its title, a plain **kind** tag (*Person or thing*, *Idea*, *Source*), one figure (*from 4 sources*, *23 links in*, or for a Source *links to 9 pages*), and when its file changed (*"changed 2 days ago"*). A **Source** row also shows its **original file** (*turing-1936.pdf*). Under a type chip (*Ideas*, say) every row is that type, so the kind tag is not drawn | A table: **Page · Type · Path · Links in · Links out · Size · Changed** (no Type column under a type chip). Press a column's head to sort; **Columns** hides or shows any column but Page, and stays open while you pick |
 | **The picture** | What it holds, Sources added | + the pages' size (*2.4 MB of pages*) |
 
 **Every row opens the page in the reader on the right**, in both layouts. A Source's reader shows
@@ -4767,7 +4767,7 @@ without sharing one set of agent handoffs. The full model, and when to reach for
 in [§13b](#one-domain-one-project-or-one-more-work-stream).
 
 The **Projects** panel on a domain's page (*since "Your brain": open it from **··· › Projects…** or
-**··· › New project…**, with **‹ Back to ‹tab›** at its top; **read by N projects** in the header
+**··· › New project…**, with **‹ Back to ‹tab›** at its top; **N projects ›** in the header
 goes to **Projects** in the rail instead*) lists each project as one row: its name, whether its
 standing brief is written, and when it was last saved to. Press a row to open that project in
 **Projects** in the rail. Each row has one button, **Manage**, which opens that project's controls

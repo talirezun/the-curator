@@ -166,6 +166,23 @@ const pagesModel = (pro, extra) => ({
     && JSON.stringify(M.sortPagesForList([{ title: 'b' }, { title: 'a' }]).map((e) => e.title)) === '["a","b"]', 'without every clock, by title');
   const bare = M.pageRowModel({ path: 'concepts/x.md', folder: 'concepts', title: 'X' }, NOW);
   ok(bare.fact === null && bare.age === null && bare.source === null, 'a page with no figures says none (never a made-up 0)');
+  // v4.11.1 (gate #12) — the row time says what it is; the chip word; the tag under a type chip.
+  ok(/<span class="dmp-age">changed 2 days ago<\/span>/.test(srcRow) && /<span class="dmp-age">changed 1 hour ago<\/span>|<span class="dmp-age">changed 1 hr ago<\/span>|<span class="dmp-age">changed [^<]+<\/span>/.test(s)
+    && [...s.matchAll(/<span class="dmp-age">([^<]+)<\/span>/g)].every((m) => /^changed /.test(m[1])), 'H: every row\'s time reads "changed ‹age›" (the page file changed), never a bare age', srcRow.slice(0, 400));
+  {
+    const gt = P.goesToLine(M.goesToModel({ brains: [], projects: 2 }));
+    ok(/<span>2 projects<\/span><span class="dmp-goes-chev" aria-hidden="true">›<\/span>/.test(gt) && !/read by/.test(gt), 'H: the "Goes to" chip word reads "2 projects ›" (never "read by 2 projects")', gt);
+    ok(/<span>1 project<\/span>/.test(P.goesToLine(M.goesToModel({ projects: 1 }))), 'H: …"1 project" for one');
+  }
+  for (const [id, word] of [['entities', 'Person or thing'], ['concepts', 'Idea'], ['summaries', 'Source']]) {
+    const only = entries.filter((e) => e.folder === id);
+    const h = P.pagesPanel(pagesModel(false, { kind: id, rows: only.map((e) => M.pageRowModel(e, NOW)) }));
+    const hp = P.pagesPanel(pagesModel(true, { kind: id, rows: only.map((e) => M.proPageRow(e, NOW)) }));
+    ok(!new RegExp('kit-tag">' + word + '<').test(h) && /kit-row/.test(h), 'H: under the "' + id + '" chip the rows draw no "' + word + '" type tag (Simple)');
+    ok(!/data-col="type"|>Type</.test(hp.replace(/data-kit-filter[^>]*>/g, '')), 'H: …and Pro draws no Type column under it');
+  }
+  ok(/kit-tag">Person or thing</.test(s) && /kit-tag">Idea</.test(s) && /kit-tag">Source</.test(s), 'H CONTROL: under All, every row keeps its type tag');
+  ok(/>Type</.test(P.pagesPanel(pagesModel(true))), 'H CONTROL: under All, Pro keeps its Type column');
   // M2 (audit, mutation 05): the "other files" line is never-hide in both modes.
   const otherLine = M.otherFilesLine(3);
   for (const pro of [false, true]) {

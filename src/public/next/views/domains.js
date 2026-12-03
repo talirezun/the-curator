@@ -4913,7 +4913,7 @@ function sharedBrainOfDomain(domain) {
   return to.length === 1 && to[0].id ? to[0].id : null;
 }
 
-/** A "Goes to" link (B-3): a Shared Brain opens its page in Team's brain; "read by N
+/** A "Goes to" link (B-3): a Shared Brain opens its page in Team's brain; "N
  *  projects" goes to the Agents' brain place (Projects). */
 function onGoesTo(kind, el) {
   if (kind === 'shared') {
