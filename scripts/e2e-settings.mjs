@@ -216,6 +216,30 @@ try {
   await delay(300);
   step('← → move along the tabs, and focus follows (never <body>)', await page.evaluate(() => document.activeElement && document.activeElement.id === 'stt-tab-providers'), await activeId());
 
+  // ── 2b. v4.11.1 B (unrun by its builder): Settings › Agents keeps its link
+  //    to Your brain › Connect a chat app, and the drawer it opens is the ONE
+  //    connect layout (a preview rail before a pick, one quiet line back). ──
+  for (const [w, h, dpr] of [[1440, 1000, 1], [375, 812, 2]]) {
+    await page.setViewport(w, h, dpr);
+    await pressTab('mcp');
+    const has = await page.evaluate(() => !!document.querySelector('[data-mcpi-act="to-chat-app"]'));
+    step(w + ': Settings › Agents carries the Connect a chat app link', has);
+    if (has) {
+      await press('[data-mcpi-act="to-chat-app"]');
+      await until('the chat door', () => /Connect a chat app/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 30000);
+      step(w + ': …it opens Your brain › Connect a chat app: state line, preview rail, search, one quiet line to the other door', await page.evaluate(() => {
+        const r = document.getElementById('reader-root');
+        return !!r.querySelector('.kit-drawer-state') && !!r.querySelector('[data-rail-kind="preview"]') && !r.querySelector('.kit-steps-item.is-now')
+          && !!r.querySelector('input#cc-pick-q[type="search"]') && r.querySelectorAll('[data-part="cross-door"]').length === 1; }));
+      await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await delay(400);
+      await press('[data-view="settings"]').catch(() => null);
+      await delay(600);
+    }
+  }
+  await page.setViewport(1440, 1000, 1);
+
   // ── 3. Pro toggled on every tab ─────────────────────────────────────────
   for (const t of TABS) {
     await pressTab(t);

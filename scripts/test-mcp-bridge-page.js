@@ -128,7 +128,10 @@ const CC_MACHINE = {
   const c = S.machineRowVerdicts(CC_MACHINE, HOME);
   eq('Claude Code configured only through Claude Desktop’s file → connectedVia Claude Desktop', c.connectedVia && c.connectedVia.id, 'claude-desktop');
   // v4.11 (owner D7): the app is "the Claude app" on screen (its row: "Claude app (chat)").
-  eq('…with the quiet line', c.connectedVia.text, 'Uses the Claude app’s entry.');
+  // v4.11.1 (owner, 2026-12-03): another product's entry is said, never counted.
+  // Retired pin: "…with the quiet line" = "Uses the Claude app’s entry.".
+  eq('…with the quiet line, which never counts it as this row’s', c.connectedVia.text, 'Connected in the Claude app only.');
+  ok('…marked only (the Claude app’s, not Claude Code’s)', c.connectedVia.only === true && c.namedOwn === false);
   eq('…naming the file', c.connectedVia.display, '~/Library/Application Support/Claude/claude_desktop_config.json');
   ok('…and `named` is true (a file this check reads names my-curator)', c.named === true);
   ok('a bridge configured in its OWN file has no connectedVia',
@@ -161,7 +164,9 @@ const CC_MACHINE = {
   eq('rowVerdict: needs-update + a skill + a changed-tools bridge → three to fix', V({ status: 'needs-update', skill: {}, bridges: { notice: 'warn' } }).toFix, 3);
   eq('rowVerdict: a SAME-tools older bridge is not a fix', V({ status: 'connected', bridges: { notice: 'quiet' } }).verdict, 'connected');
   eq('rowVerdict: an UNKNOWN bridge (soft) is not a fix either — it warns once, softly', V({ status: 'connected', bridges: { notice: 'soft' } }).verdict, 'connected');
-  eq('rowVerdict: copy-only through another app’s file → connected', V({ status: 'manual', connectedVia: {} }).verdict, 'connected');
+  // Retired pin: "rowVerdict: copy-only through another app’s file → connected" (owner, 2026-12-03).
+  eq('rowVerdict: copy-only through ANOTHER product’s file → not connected (never credited)', V({ status: 'manual', connectedVia: {} }).verdict, 'not-connected');
+  eq('rowVerdict: copy-only, but its OWN file names my-curator → connected', V({ status: 'manual', namedOwn: true }).verdict, 'connected');
   eq('rowVerdict: copy-only, nothing else → not-connected', V({ status: 'manual' }).verdict, 'not-connected');
 }
 
@@ -212,7 +217,8 @@ R.__setBridgeDeps({
 
   const cc = row('claude-code');
   eq('Claude Code keeps its installer status (copy only)', cc.status, 'manual');
-  eq('…but reads connected through Claude Desktop', cc.verdict, 'connected');
+  // Retired pin: "…but reads connected through Claude Desktop" (owner, 2026-12-03).
+  eq('…and is NOT connected by the Claude app’s file', cc.verdict, 'not-connected');
   eq('…with the relation', cc.connectedVia && cc.connectedVia.label, 'the Claude app');
 
   const oc = row('opencode');
@@ -223,7 +229,7 @@ R.__setBridgeDeps({
 
   eq('counts: connected', st.counts.connected, 1);
   eq('counts: to fix', st.counts.toFix, 2);
-  eq('counts: not connected', st.counts.notConnected, 1);
+  eq('counts: not connected (Claude Code and OpenCode)', st.counts.notConnected, 2);
   ok('Install for me has rows to write here', st.install.available >= 2 && st.install.disabledReason === null, st.install);
   eq('bridgeCheck says the reading was taken', st.bridgeCheck.checked, true);
   eq('…and what the code on disk serves', st.bridgeCheck.current.toolsHash, cur.toolsHash);
@@ -242,10 +248,11 @@ R.__setBridgeDeps({
   // The overview's cards (integration, per the acceptance picture): a CONNECTED
   // app that also has something to fix counts in BOTH cards; NOT CONNECTED is
   // the rows that are neither. Claude Desktop (bridge warn) and Antigravity
-  // (outdated skill) are connected AND to fix; Claude Code connected via; OpenCode neither.
-  eq('counts after connecting: connected includes the connected rows that are also to fix', st2.counts.connected, 3);
+  // (outdated skill) are connected AND to fix; Claude Code (only in the
+  // Claude app's file, v4.11.1) and OpenCode are neither.
+  eq('counts after connecting: connected includes the connected rows that are also to fix', st2.counts.connected, 2);
   eq('…to fix', st2.counts.toFix, 2);
-  eq('…not connected is neither', st2.counts.notConnected, 1);
+  eq('…not connected is neither', st2.counts.notConnected, 2);
   eq('a Setup hooks fix makes a connected row to-fix', R.rowVerdict({ status: 'connected', hooksFix: { word: 'x' } }).verdict, 'to-fix');
   eq('CONTROL: without it the connected row is connected', R.rowVerdict({ status: 'connected' }).verdict, 'connected');
 

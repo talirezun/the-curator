@@ -405,7 +405,7 @@ import {
   statusSentence, newestScope, harnessRows, thisComputerNames, nowNotices, earlierNotes,
   connectChecklist, documentsMeta, briefMeta, kitBudgetFigure, historyRows, filterHistory, connectionsSummary, connectionNotice,
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
-  relayModel, harnessListRows, needsItems, noteSections, keptReadingNeeds,
+  relayModel, harnessListRows, needsItems, noteSections, keptReadingNeeds, needOrderIds, harnessStates, connectStateLine,
   harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, needOpens, plainSteps,
 } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
@@ -423,7 +423,7 @@ import {
 // v4.11 (harness setup, owner D1 · D2 · D10): "Which do you use?" with search,
 // the shared cached catalogue, and the cross-link to Your brain's chat door.
 import {
-  pickModel, pickListHtml, pickStepHtml, pickSkeletonHtml, pickCountWords, chosenHeadHtml, chosenNoteHtml,
+  pickModel, pickListHtml, pickStepHtml, pickSkeletonHtml, pickCountWords, chosenHeadHtml, chosenNoteHtml, crossLineHtml,
 } from '../shared/harness-pick.js';
 import { cachedCatalogue, loadCatalogue, prefetchCatalogue } from './harness-catalogue.js';
 import { requestConnectChat } from './connect-chat.js';
@@ -13602,8 +13602,8 @@ function connectModel() {
     // v4.11 (owner D1 · D2, mockups m1/m4): "Which do you use?" with search.
     m.pickHtml = pickStepHtml({ inputId: CONNECT_PICK_ID, query: c.query || '', listHtml: connectPickListHtml(),
       countWords: connectPickModel() ? pickCountWords(connectPickModel()) : '' });
-    m.otherHtml = '<p class="kit-pick-cross-link">' + escapeHtml('Using the Claude app’s chat to read your notes, not to work on this project? That is a chat app, set up in Your brain.')
-      + ' <button type="button" class="kit-link" data-kit-link data-prj-connect="chat-door">Connect a chat app<span aria-hidden="true">›</span></button></p>';
+    // v4.11.1 (B, picture c2): ONE quiet line to the other door.
+    m.otherHtml = crossLineHtml('project');
     return m;
   }
   if (c.step === 'extra') {
@@ -13695,7 +13695,12 @@ function connectPickModel() {
   const cat = cachedCatalogue() || (c && c.catalogueFailed && data ? catalogueFromSetup(data) : null);
   if (!c || !cat) return null;
   const onProject = new Set(((data && data.tools) || []).filter((t) => t && t.id).map((t) => t.id));
-  return pickModel(cat, { door: 'project', query: c.query || '', onProject, pro: isPro() });
+  // v4.11.1 (B): each harness on this project says its Projects state, and
+  // the ones that need you come first in Next session's order (prjNeeds'
+  // own needsItems call, same arguments).
+  const o = { pro: isPro(), machineWord: thisMachine() };
+  return pickModel(cat, { door: 'project', query: c.query || '', onProject, pro: isPro(),
+    states: data ? harnessStates(data, o) : null, needOrder: data ? needOrderIds(data, o) : [] });
 }
 
 /** The pick list from the setup payload alone (tools + addable carry `surfaces`). */
@@ -13766,9 +13771,12 @@ function paintConnect(token) {
   if (!c || !isCurrentMount(token)) return;
   if (c.epoch !== null && !isCurrentReader(c.epoch)) { state.connect = null; return; }
   prjDrawerOpen = null;
+  const sData = setupFor() && setupFor().data;
+  const sl = sData ? connectStateLine(sData, { pro: isPro(), machineWord: thisMachine() }) : null;
   c.epoch = openReader(drawerContent({
     kicker: 'agent harness', brain: 'agents', title: CONNECT_LABEL,
     infoHtml: kitInfoTip({ id: 'prj-dr-connect-info', key: 'projects.harness' }),
+    marker: sl ? sl.marker : undefined, line: sl ? sl.line : undefined,
     body: connectFlowHtml(connectModel()),
     returnFocusTo: 'prj-connect',
   }), token);

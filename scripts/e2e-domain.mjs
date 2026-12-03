@@ -397,13 +397,13 @@ try {
   await delay(300);
   await click('#dm-chat-app-door');
   await until('the chat app drawer', () => /Connect a chat app/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 8000);
-  step('…the sidebar foot opens it at once as a drawer with the question, the search field and Which app? · Connect · Teach it · Try it', await page.evaluate(() => {
+  step('…the sidebar foot opens it at once as a drawer with the question, the search field and Which app? · Connect · Add the skill · Try it (v4.11.1 B)', await page.evaluate(() => {
     const r = document.getElementById('reader-root'); return !!r.querySelector('input#cc-pick-q[type="search"]') && /Which do you use\?/.test(r.textContent)
-      && /Which app\?/.test(r.textContent) && /Try it/.test(r.textContent) && !!r.querySelector('.kit-brain-tile[data-brain="you"]')
+      && /Which app\?/.test(r.textContent) && /Add the skill/.test(r.textContent) && !/Teach it/.test(r.textContent) && /Try it/.test(r.textContent) && !!r.querySelector('.kit-brain-tile[data-brain="you"]')
       && /Your brain · chat app/.test((r.querySelector('.kit-drawer-kicker') || {}).textContent || ''); }));
   await until('its list', () => !!document.querySelector('#cc-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000);
   step('…the Claude app\'s chat is listed under Chat apps, with where it runs', await page.evaluate(() => {
-    const r = document.querySelector('#cc-pick-q-list [data-kit-row="pick:claude-desktop"]'); return !!r && /Runs in Chat/.test(r.textContent); }));
+    const r = document.querySelector('#cc-pick-q-list [data-kit-row="pick:claude-desktop"]'); return !!r && /Runs in the Claude app’s chat/.test(r.textContent); }));
   // Fix round A (gate #18): a drawer's bar shows no slug and no book icon —
   // the drawer's own head names it; the ✕ stays.
   step('…the bar above the drawer shows no internal slug, only its ✕', await page.evaluate(() => {

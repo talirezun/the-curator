@@ -149,7 +149,9 @@ export const MARKER_WORDS = Object.freeze({
   'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'On this project', 'Checked']),
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
-  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not checked']),
+  // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
+  // Claude Code named only in the Claude app's file: not set up (off).
+  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not checked', 'Connected in the Claude app only']),
   'unknown': Object.freeze(['Unknown', UNSEEN_WORD]),
   'error': Object.freeze(['Failed', 'Refused']),
   // v4.11.1 (V-1 a): the neutral WAITING mark — work is there, nothing is

@@ -304,7 +304,7 @@ export function adaptInstallTool(t, machine) {
   else if (isStr(cv)) via = { id: cv, label: labelOf(cv) };
   else if (machine && machine.byId[tool.id]) {
     const h = machine.byId[tool.id];
-    if (h.bridge && h.bridge.state === 'ok' && h.bridge.via === 'readAlso') {
+    if (h.bridge && (h.bridge.state === 'ok' || h.bridge.appOnly === true) && h.bridge.via === 'readAlso') {
       const f = (h.files || []).find((x) => x && x.via === 'readAlso' && x.named);
       const owner = f && machine.harnesses.find((o) => o.id !== h.id
         && (o.files || []).some((x) => x && x.via !== 'readAlso' && x.file === f.file));
@@ -641,7 +641,9 @@ export function appRowModel(rawTool, ctx = {}) {
     ? tool.restartHint : '';
 
   const fixN = Number.isInteger(tool.toFix) && tool.toFix > 0 ? tool.toFix : warnings.filter((w) => w.severity === 'fix').length;
-  const connected = status === 'connected' || !!via;
+  // v4.11.1 (owner, 2026-12-03): another product's entry (`via`: Claude Code
+  // named only in the Claude app's file) is said, never counted as connected.
+  const connected = status === 'connected' || tool.namedOwn === true;
   // The backend's row `verdict` decides "to fix" when it is sent (one rule for
   // the rows and the overview); an older payload falls back to the warnings.
   const fix = isStr(tool.verdict) ? tool.verdict === 'to-fix'
@@ -874,7 +876,9 @@ export function appDefaultView(m, ctx = {}) {
   } else if (!m.connected) {
     const plan = m.copy || m.plan;
     const key = plan && !plan.whole && /inside "([^"]+)"/.test(plan.line) ? plan.line.match(/inside "([^"]+)"/)[1] : '';
-    html = escapeHtml(m.label + ' can’t be set up automatically yet. Copy the setup text and paste it into '
+    // v4.11.1 (owner, 2026-12-03): named only in the Claude app's file — said first, never "connected".
+    html = escapeHtml((m.via ? 'Connected in ' + (m.via.id === 'claude-desktop' ? 'the Claude app' : (m.via.label || 'another app')) + ' only, not in its own settings. ' : '')
+      + m.label + ' can’t be set up automatically yet. Copy the setup text and paste it into '
       + (plan && plan.file ? plan.file : 'its settings file') + (key ? ', inside "' + key + '"' : '') + '.');
     acts = copyBtn;
   } else {

@@ -32,10 +32,10 @@
 
 import { row } from './row.js';
 import { marker } from './status.js';
-import { count } from './labels.js';
+import { count, tag } from './labels.js';
 import { renderFoldRow } from './section.js';
 import { skeletonRows } from './skeleton.js';
-import { infoTip } from './button.js';
+import { infoTip, linkButton } from './button.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -51,21 +51,43 @@ export const PICK_FOLD_AFTER = 3;
 /** The two doors' names (one name per thing). */
 export const AGENT_DOOR = 'Connect an agent harness';
 export const CHAT_DOOR = 'Connect a chat app';
+/** Each door's ONE quiet line to the other (v4.11.1, B; pictures c1, c2). */
+export const CROSS_TO_AGENT = 'Working on a project with an agent harness?';
+export const CROSS_TO_CHAT = 'Only want to ask your notes from the Claude app?';
 
 /**
  * THE REAL TWO-SETUP CASES a search can bring up side by side (D1). When the
  * query matches both entries of a pair, ONE sentence says why there are two.
+ * v4.11.1 (B, gate-3 #2): the Claude app / Claude Code pair is no longer a
+ * paragraph in the body — it is those two rows' ⓘ (`connect.claude-app`,
+ * shared/explainers.js), so the list stays a list.
  */
 export const TWO_SETUPS = Object.freeze([
-  Object.freeze({
-    ids: Object.freeze(['claude-code', 'claude-desktop']),
-    text: 'The Claude app holds two different things. Its Chat is a chat app: it uses the app’s own settings and skills on your Claude account, and reads your brain. Its Code tab is Claude Code, which shares its setup with the Terminal and VS Code and works on projects. A server added for the Chat also appears in the Code tab, never the other way.',
-  }),
   Object.freeze({
     ids: Object.freeze(['gemini-cli', 'gemini-jetbrains']),
     text: 'Two setups: Gemini CLI and Gemini Code Assist in VS Code share ~/.gemini/settings.json, while Gemini Code Assist in JetBrains keeps its own mcp.json in the IDE’s configuration folder.',
   }),
 ]);
+
+/**
+ * Each door's ONE quiet line to the other door (v4.11.1, B): the question,
+ * then a link that goes. `door` is the door the line is IN.
+ */
+export function crossLineHtml(door) {
+  const chat = door === 'knowledge';
+  return '<p class="kit-pick-cross-link" data-part="cross-door">' + esc(chat ? CROSS_TO_AGENT : CROSS_TO_CHAT) + ' '
+    + linkButton({ label: chat ? AGENT_DOOR : CHAT_DOOR, attrs: chat ? { 'data-cc-act': 'agent-door' } : { 'data-prj-connect': 'chat-door' } }) + '</p>';
+}
+
+/**
+ * After a pick (v4.11.1, B): step 1 is ✓ with the name, and this ONE quiet
+ * "Change" goes back to the list. `door` is the door the line is IN.
+ */
+export function changeLineHtml(door) {
+  const chat = door === 'knowledge';
+  return '<p class="kit-pick-change">' + linkButton({ label: 'Change',
+    attrs: chat ? { 'data-cc-act': 'change', 'aria-label': 'Change the chat app' } : { 'data-prj-connect': 'back', 'aria-label': 'Change the agent harness' } }) + '</p>';
+}
 
 /** Fold a string for matching: lower case, letters and digits, single spaces. */
 export function normPick(s) {
@@ -111,23 +133,47 @@ export function runsInWords(surfaces, o = {}) {
   }).join(' · ');
 }
 
-/** An entry's state in a door's list: a marker kind and word, or null (no state to show). */
-export function pickState(e, door, onProject) {
+/** The rows whose ⓘ tells the Claude app and Claude Code apart (v4.11.1, B). */
+export const CLAUDE_PAIR = Object.freeze(['claude-code', 'claude-desktop']);
+/** The word for an entry connected only through ANOTHER product's file (owner, 2026-12-03). */
+export const APP_ONLY_WORD = 'Connected in the Claude app only';
+/** The tag on the first row that needs you (v4.11.1, B): exactly one per list. */
+export const START_HERE = 'Start here';
+
+/**
+ * An entry's state in a door's list: a marker kind and word, or null (no state to show).
+ *   states  Map<id, {kind, word}> — a harness ON this project says its
+ *           Projects state (harnessState: "Instructions old", "Resumes", …),
+ *           the same words as Next session (v4.11.1, B).
+ * NEVER one product's file for another (owner bug, 2026-12-03): `connected`
+ * is the entry's OWN file; `appOnly` (Claude Code named only in the Claude
+ * app's file) reads "Connected in the Claude app only", a state that is off.
+ */
+export function pickState(e, door, onProject, states) {
   if (door === 'project') {
+    const own = states instanceof Map ? states.get(e.id) : null;
+    if (own && own.kind) return { kind: own.kind, word: own.word };
     if (onProject && onProject.has(e.id)) return { kind: 'ready', word: 'On this project' };
     if (e.adapter === false) return null;
     if (e.connected) return { kind: 'off', word: 'Not on this project' };
+    if (e.appOnly === true) return { kind: 'off', word: APP_ONLY_WORD };
     return { kind: 'off', word: 'Not set up' };
   }
   if (e.adapter === false) return null;
-  return e.connected ? { kind: 'ready', word: 'Ready' } : { kind: 'off', word: 'Not set up' };
+  if (e.connected) return { kind: 'ready', word: 'Ready' };
+  return { kind: 'off', word: e.appOnly === true ? APP_ONLY_WORD : 'Not set up' };
 }
 
 const useCasesOf = (e) => (Array.isArray(e && e.useCases) ? e.useCases : []);
 
 /**
  * The pick list as a model.
- *   o = { door: 'project'|'knowledge', query, onProject: Set<id>, pro, machineWord }
+ *   o = { door: 'project'|'knowledge', query, onProject: Set<id>, pro, machineWord,
+ *         states: Map<id,{kind,word}>, needOrder: [id] }
+ *   v4.11.1 (B): in the project door the rows that NEED YOU come first, in
+ *   Next session's order (`needOrder`: projects/model.js needOrderIds, the
+ *   order its needs-you band names them — never a second order), then the
+ *   ready ones, then the rest; `startHere` is the first needs-you row's id.
  * → { door, query, found: [entry], others: [entry], cross: [entry],
  *     twoSetups: string|null, total, empty }
  *   project door:   found = on this project, or found on this computer;
@@ -146,10 +192,18 @@ export function pickModel(catalogue, o = {}) {
   const all = (Array.isArray(catalogue) ? catalogue : []).filter((e) => e && str(e.id) && str(e.label) && useCasesOf(e).length);
   const hits = all.filter((e) => matchesPick(e, q));
   let found = []; let others = []; let cross = [];
+  const states = o.states instanceof Map ? o.states : null;
+  const order = Array.isArray(o.needOrder) ? o.needOrder : [];
+  const kindOf = (e) => { const st = pickState(e, door, onProject, states); return st ? st.kind : null; };
   if (door === 'project') {
     const own = hits.filter((e) => useCasesOf(e).includes('project'));
+    // needs you (Next session's order) → on this project → found here.
+    const rank = (e) => {
+      if (kindOf(e) === 'needs-you') { const i = order.indexOf(e.id); return i === -1 ? order.length : i; }
+      return order.length + 1 + (onProject.has(e.id) ? 0 : 1);
+    };
     found = own.filter((e) => onProject.has(e.id) || e.found === true)
-      .sort((a, b) => Number(onProject.has(b.id)) - Number(onProject.has(a.id)));
+      .map((e, i) => [e, i]).sort((a, b) => (rank(a[0]) - rank(b[0])) || (a[1] - b[1])).map((x) => x[0]);
     others = own.filter((e) => !found.includes(e));
     cross = q ? hits.filter((e) => !useCasesOf(e).includes('project')) : [];
   } else {
@@ -161,7 +215,9 @@ export function pickModel(catalogue, o = {}) {
   const shownIds = new Set([...found, ...others, ...cross].map((e) => e.id));
   const pair = q ? TWO_SETUPS.find((p) => p.ids.every((id) => shownIds.has(id))) : null;
   const total = found.length + others.length + cross.length;
-  return { door, query: q, found, others, cross, twoSetups: pair ? pair.text : null, total, empty: total === 0 };
+  const first = found.concat(others).find((e) => kindOf(e) === 'needs-you');
+  return { door, query: q, found, others, cross, twoSetups: pair ? pair.text : null, total, empty: total === 0,
+    states, startHere: first ? first.id : null };
 }
 
 /** One entry as a kit row (it opens the entry's next step). */
@@ -169,7 +225,7 @@ function pickRow(e, m, o) {
   const door = m.door;
   const pro = o.pro === true;
   const crossing = m.cross.includes(e);
-  const st = crossing ? null : pickState(e, door, o.onProject);
+  const st = crossing ? null : pickState(e, door, o.onProject, m.states);
   const runs = runsInWords(e.surfaces, { pro });
   const meta = crossing
     ? (door === 'project' ? 'A chat app: set up in Your brain, no project steps' : 'An agent harness: set up in Agents’ brain')
@@ -177,21 +233,27 @@ function pickRow(e, m, o) {
       : runs;
   // A connected harness in the chat door's second group is a fact, not a step.
   const opens = !(door === 'knowledge' && m.others.includes(e));
+  // "Start here" (v4.11.1, B): the first row that needs you, and only it.
+  const start = !crossing && m.startHere === e.id;
+  // The Claude app / Claude Code ⓘ (the paragraph that was in the body).
+  const tip = CLAUDE_PAIR.includes(e.id)
+    ? infoTip({ id: 'kit-pick-tip-' + e.id.replace(/[^A-Za-z0-9_-]/g, '-'), key: 'connect.claude-app' }) : '';
   return row({
     id: 'pick:' + e.id,
     icon: useCasesOf(e).length === 1 && useCasesOf(e)[0] === 'knowledge' ? 'chat' : 'harness',
     title: e.label,
     meta,
+    metaHtml: start ? tag({ label: START_HERE }) + (meta ? '<span class="kit-pick-meta">' + esc(meta) + '</span>' : '') : undefined,
     wrap: true,
-    status: st ? marker(st.kind, { word: st.word }) : '',
+    status: tip + (st ? marker(st.kind, { word: st.word }) : ''),
     opens,
   });
 }
 
-/** A labelled group of rows, with its count. */
+/** A labelled group of rows; its count only when it is more than 1 (v4.11.1, B). */
 function group(label, rowsHtml, n, id) {
   return '<section class="kit-drawer-sec kit-pick-grp" aria-label="' + esc(label) + '"' + (id ? ' id="' + esc(id) + '"' : '') + '>'
-    + '<h3 class="kit-drawer-eyebrow">' + esc(label) + ' ' + count(n) + '</h3>'
+    + '<h3 class="kit-drawer-eyebrow">' + esc(label) + (n > 1 ? ' ' + count(n) : '') + '</h3>'
     + '<div class="kit-pick-list">' + rowsHtml + '</div></section>';
 }
 

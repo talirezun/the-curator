@@ -1308,8 +1308,11 @@ export function collectMachineSetup(o = {}) {
       // the file row (`readAlsoNote`), where Settings prints it in full.
       // v4.11: DOCUMENTED (code.claude.com/docs/en/desktop): the Claude app's
       // Code tab loads the chat's servers; the Terminal and VS Code do not.
-      // So "connected" here is true for the Code tab only, and the row says so.
-      bridge = { state: STATES.OK, word: 'configured', via: 'readAlso', surfacesOnly: ['code-tab'], note: 'found only in the Claude app’s chat settings — the Code tab uses them; the Terminal and VS Code do not', observation: a?.mcpConfig?.readAlsoNote || null };
+      // v4.11.1 (owner, 2026-12-03): the Claude app and the Claude Code CLI
+      // are TWO products. The Code tab is the Claude app's (its own entry),
+      // so the Claude app's file never makes THIS row connected: it reads
+      // "connected in the Claude app only", a state that is not set up.
+      bridge = { state: STATES.NONE, word: 'connected in the Claude app only', via: 'readAlso', appOnly: true, note: 'found only in the Claude app’s settings — the Claude app’s Chat and Code tab use them; the Terminal, VS Code and JetBrains do not', observation: a?.mcpConfig?.readAlsoNote || null };
     } else if (own.some((f) => f.opaque && f.present)) {
       bridge = { state: STATES.CANT, word: 'config present, format not read' };
     } else {
@@ -2244,14 +2247,19 @@ export function machineRowVerdicts(m, home = '') {
   }
   let connectedVia = null;
   const b = m.bridge || {};
-  if (b.state === STATES.OK && b.via === 'readAlso') {
+  // v4.11.1 (owner, 2026-12-03): a readAlso entry is ANOTHER product's
+  // connection (the Claude app's), said as a fact and never counted as this
+  // row's: `connectedVia.only` marks it "connected in ‹that app› only".
+  if (b.via === 'readAlso' && (b.appOnly === true || b.state === STATES.OK)) {
     const f = (m.files || []).find((x) => x.via === 'readAlso' && x.named);
     // Today the only `readAlso` is Claude Desktop's file (harness-adapters.js).
     const owner = f && /[\\/]Claude[\\/]claude_desktop_config\.json$/.test(f.file) ? { id: 'claude-desktop', label: 'the Claude app' } : { id: null, label: 'another app' };
-    connectedVia = { ...owner, display: f ? f.display : null,
-      text: `Uses ${owner.label}’s entry.`, note: b.note || null, observation: b.observation || null };
+    connectedVia = { ...owner, display: f ? f.display : null, only: true,
+      text: `Connected in ${owner.label} only.`, note: b.note || null, observation: b.observation || null };
   }
-  return { skill, connectedVia, named: (m.files || []).some((f) => f.named) };
+  // `namedOwn`: a file of THIS row's own names my-curator (never a readAlso).
+  return { skill, connectedVia, named: (m.files || []).some((f) => f.named),
+    namedOwn: (m.files || []).some((f) => f.named && f.via !== 'readAlso') };
 }
 
 /**

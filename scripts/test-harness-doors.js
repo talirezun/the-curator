@@ -30,6 +30,14 @@
  *   §9       the Agent harnesses tab over the real payloads: the line in
  *            both modes, and Simple/Pro parity (pageParityFaults);
  *   §10      the door on the Domain page's "···" menu.
+ *   §11  B    ONE connect drawer (v4.11.1, pictures c1, c2): both doors in
+ *            the same order of parts; a preview rail before a pick and the
+ *            ring after; the rows that need you first, in Next session's
+ *            order, ONE "Start here"; no "Two things", no negation line, no
+ *            Claude-app paragraph in the body; no count chip of 1;
+ *   §12  P    the owner's bug (2026-12-03): the Claude app and the Claude
+ *            Code CLI are TWO products — the REAL install status over four
+ *            fake homes (desktop only, CLI only, both, neither).
  */
 
 import { readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -47,8 +55,11 @@ import * as P from '../src/public/next/views/projects/page.js';
 import * as CC from '../src/public/next/views/connect-chat-model.js';
 import * as DP from '../src/public/next/views/domain/page.js';
 import { primaryCount } from '../src/public/next/shared/bands.js';
+import { drawerContent } from '../src/public/next/shared/drawer.js';
 
 process.env.CURATOR_TEST_INSTALL_HOME = process.env.CURATOR_TEST_INSTALL_HOME || mkdtempSync(path.join(os.tmpdir(), 'hd-home-'));
+// §12 reads the REAL install status over fake homes: never the real user data.
+process.env.CURATOR_TEST_USER_DATA_DIR = process.env.CURATOR_TEST_USER_DATA_DIR || mkdtempSync(path.join(os.tmpdir(), 'hd-ud-'));
 const R = await import('../src/routes/mcp-install.js');
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -103,8 +114,14 @@ section('§1 D1 — one entry per harness; every surface is a fact with its sour
 section('§2 D1 — the real two-setup cases, and the two that are not');
 {
   const cc = byId('claude-code'); const cd = byId('claude-desktop');
-  ok(cc.surfaces.some((s) => s.id === 'code-tab' && s.verified) && cc.useCases.includes('project'), 'Claude Code runs in the Claude app\'s Code tab (documented), and works on projects');
-  ok(JSON.stringify(cd.useCases) === '["knowledge"]' && cd.surfaces.map((s) => s.id).join() === 'chat', 'the Claude app\'s chat is a chat app: Your brain only, one surface');
+  // v4.11.1 (owner, 2026-12-03): TWO products. The Code tab is the Claude
+  // app's (it loads claude_desktop_config.json); Claude Code is the CLI.
+  // Retired pins: "Claude Code runs in the Claude app's Code tab (documented),
+  // and works on projects"; "the Claude app's chat is a chat app: Your brain
+  // only, one surface".
+  ok(cc.surfaces.map((s) => s.id).join() === 'terminal,vscode,jetbrains' && cc.useCases.includes('project'), 'Claude Code (the CLI) runs in the Terminal, VS Code and JetBrains — never the Code tab — and works on projects', cc.surfaces.map((s) => s.id));
+  ok(JSON.stringify(cd.useCases) === '["knowledge"]' && cd.surfaces.map((s) => s.id).join() === 'chat,code-tab', 'the Claude app holds its Chat AND its Code tab (one file); its door is Your brain', cd.surfaces.map((s) => s.id));
+  ok(HP.runsInWords(cd.surfaces) === 'Runs in the Claude app’s chat · its Code tab', 'B: "Runs in the Claude app’s chat · its Code tab" (was "Runs in Chat")', HP.runsInWords(cd.surfaces));
   ok(/covers its Chat and its Code tab/.test(cd.oneSetup) && /Terminal and VS Code read Claude Code/.test(cd.oneSetup),
     'the Claude app row says one install covers Chat and the Code tab, and that the Terminal and VS Code are Claude Code\'s own line (owner, 2026-12-02)');
   const gj = byId('gemini-jetbrains');
@@ -115,8 +132,12 @@ section('§2 D1 — the real two-setup cases, and the two that are not');
   ok(byId('windsurf').surfaces.some((s) => s.id === 'plugin' && s.verified) && !CAT.some((e) => /plugin/i.test(e.label)), 'the Windsurf plugin\'s Cascade reads the Devin file: a surface, not a row');
   // The search brings a pair up side by side, with one sentence.
   const two = HP.pickModel(world(), { door: 'project', query: 'Claude app' });
-  ok(two.found.concat(two.others).some((e) => e.id === 'claude-code') && two.cross.some((e) => e.id === 'claude-desktop') && /two different things/.test(two.twoSetups || ''),
-    '"Claude app" finds Claude Code AND the chat (as a Your-brain row), and says why there are two', two);
+  // v4.11.1 (B): the why is each row's ⓘ, never a paragraph in the body.
+  // Retired pin: '"Claude app" finds Claude Code AND the chat (as a Your-brain row), and says why there are two'.
+  const twoHtml = HP.pickListHtml(two, {});
+  ok(two.found.concat(two.others).some((e) => e.id === 'claude-code') && two.cross.some((e) => e.id === 'claude-desktop') && two.twoSetups === null
+    && /data-explainer="connect\.claude-app"/.test(twoHtml) && !/data-part="two-setups"/.test(twoHtml),
+    '"Claude app" finds Claude Code AND the Claude app; the difference is the rows\' ⓘ, no paragraph in the body', two.twoSetups);
   const g = HP.pickModel(world(), { door: 'project', query: 'gemini' });
   ok(g.others.some((e) => e.id === 'gemini-cli') && g.others.some((e) => e.id === 'gemini-jetbrains') && /own mcp\.json/.test(g.twoSetups || ''), '"gemini" finds both Gemini setups, and says why');
   ok(HP.pickModel(world(), { door: 'project', query: 'codex' }).twoSetups === null, 'control: one harness found, no two-setups sentence');
@@ -180,8 +201,8 @@ section('§5 D10 — "Runs in …": Simple confirmed places only; Pro marks the 
   ok(HP.runsInWords(k) === 'Runs in Terminal', 'Simple: Kilo runs in the Terminal (its VS Code and JetBrains sharing is not confirmed)');
   ok(HP.runsInWords(k, { pro: true }) === 'Runs in Terminal · VS Code (not confirmed) · JetBrains (not confirmed)', 'Pro: the unconfirmed places, marked');
   const det = byId('claude-code').surfaces.map((s) => ({ ...s, detected: s.id === 'terminal' ? true : s.id === 'vscode' ? false : null }));
-  ok(HP.runsInWords(det) === 'Runs in Terminal · Claude app (Code tab) · VS Code · JetBrains', 'Simple never says what was found (D10)');
-  ok(HP.runsInWords(det, { pro: true }) === 'Runs in Terminal (found here) · Claude app (Code tab) · VS Code · JetBrains', 'Pro: "found here" only for true — false and can\'t-tell say nothing');
+  ok(HP.runsInWords(det) === 'Runs in Terminal · VS Code · JetBrains', 'Simple never says what was found (D10)', HP.runsInWords(det));
+  ok(HP.runsInWords(det, { pro: true }) === 'Runs in Terminal (found here) · VS Code · JetBrains', 'Pro: "found here" only for true — false and can\'t-tell say nothing');
   ok(HP.runsInWords([]) === '' && HP.runsInWords([{ label: 'X', verified: false }]) === '', 'nothing confirmed: no line at all (never "Runs in" alone)');
   // Fix round B (audit minor 7): `observed` is verified for the table, but Simple names only documented places.
   ok(HP.runsInWords([{ label: 'Doc', verified: true, source: 'docs' }, { label: 'Seen', verified: true, source: 'observed' }]) === 'Runs in Doc', 'Simple: an `observed` place is never named, only a documented one');
@@ -256,23 +277,26 @@ section('§7 D2 — the two doors');
   ok(HP.pickModel(w, { door: 'knowledge', query: 'codex' }).cross.map((e) => e.id).join() === 'codex', '…a harness not connected here appears only when searched, as an Agents\'-brain row');
   const status = { platform: 'darwin', tools: [{ id: 'claude-desktop', status: 'not-installed', installer: 'file', detected: { by: 'app' } }], manualSnippets: { 'claude-desktop': '{}' } };
   const pick = CC.chatDoorHtml(CC.chatDoorModel({ step: 'pick', query: '' }, w, status, { domainCount: 3, machineWord: 'Mac' }));
-  ok(/No project, no instruction file, no first save\./.test(text(pick)) && /Which app\?/.test(text(pick)), 'the chat door says it plainly: no project, no instruction file, no first save (m5)');
+  // v4.11.1 (B, picture c1). Retired pin: "the chat door says it plainly: no project, no instruction file, no first save (m5)".
+  ok(/Which app\?/.test(text(pick)) && /Add the skill/.test(text(pick)) && !/Teach it|Two things|No project, no instruction file/.test(text(pick)),
+    'the chat door: Which app? · Connect · Add the skill · Try it — no "Two things" sentence, no negation line (B)', text(pick));
   ok(CC.chatDoorHtml(CC.chatDoorModel({ step: 'pick' }, null, null, {})).includes('aria-busy="true"'), 'before the catalogue lands: a skeleton, never a blank wait');
   const appW = world(['claude-desktop'], []);
   const am = CC.chatDoorModel({ step: 'app', id: 'claude-desktop' }, appW, status, { domainCount: 3, machineWord: 'Mac' });
   const ah = CC.chatDoorHtml(am);
   const at = text(ah);
   ok(/Connected to The Curator/.test(at) && /Knows how to use The Curator/.test(at) && /Try it/.test(at), 'two things and a question (m5)');
-  ok(!/instruction file|AGENTS\.md|CLAUDE\.md|first save|this project/i.test(at.replace('No project, no instruction file, no first save.', '')), 'the chat app\'s steps never ask about a project, a file or a save', at);
+  ok(!/instruction file|AGENTS\.md|CLAUDE\.md|first save|this project/i.test(at), 'the chat app\'s steps never ask about a project, a file or a save', at);
   ok(am.skill.kind === 'unknown' && am.skill.unseen === true && /can’t be checked here/.test(at), 'the skill on the Claude account: can\'t be checked here, never green');
   ok(am.connect.action && am.connect.action.label === 'Connect' && am.connect.action.kind === 'primary' && primaryCount(ah) === 1, 'Connect is the ONE primary — the existing installer (preview, backup), no new write path');
   ok(/name your 3 domains/.test(at) && /What domains are in my Curator\?/.test(at), 'Try it: the question, and what the answer should name');
   const connected = CC.chatDoorModel({ step: 'app', id: 'claude-desktop' }, world(['claude-desktop'], ['claude-desktop']), { ...status, tools: [{ ...status.tools[0], status: 'connected' }] }, { domainCount: 3 });
   ok(connected.connect.kind === 'ready' && connected.connect.action === null && primaryCount(CC.chatDoorHtml(connected)) === 0, 'connected: ✓, no button — and no invented primary');
-  ok(connected.rail[1].state === 'done' && connected.rail[2].state === 'now' && connected.rail[3].state === 'todo', '…the rail: Connect done; the step now (a ring, V-1) is the next; Teach it and Try it never marked done (nothing here can prove them)');
+  ok(connected.rail[1].state === 'done' && connected.rail[2].state === 'now' && connected.rail[3].state === 'todo', '…the rail: Connect done; the step now (a ring, V-1) is the next; Add the skill and Try it never marked done (nothing here can prove them)');
   const copyOnly = CC.chatDoorModel({ step: 'app', id: 'claude-desktop' }, appW, { platform: 'linux', tools: [{ ...status.tools[0], status: 'manual' }], manualSnippets: status.manualSnippets }, {});
   ok(copyOnly.connect.action && copyOnly.connect.action.label === 'Copy the entry' && copyOnly.connect.action.kind === 'primary', 'where The Curator cannot write (a copy-only row): Copy the entry, the one thing to do');
-  ok(/Agents’ brain › Connect an agent harness/.test(at) && /Connect a chat app/.test(P.CONNECT_LABEL === 'Connect an agent harness' ? HP.CHAT_DOOR : ''), 'each door links to the other in one quiet line');
+  // Retired pin (B): "Agents’ brain › Connect an agent harness" as the link's words.
+  ok(at.includes(HP.CROSS_TO_AGENT + ' Connect an agent harness') && /Connect a chat app/.test(P.CONNECT_LABEL === 'Connect an agent harness' ? HP.CHAT_DOOR : ''), 'each door links to the other in one quiet line', at);
   ok(CC.tryAnswerWords(0) === 'the answer should say there are no domains yet' && CC.tryAnswerWords(1) === 'the answer should name your one domain', 'the expected answer counts honestly');
 }
 
@@ -287,8 +311,8 @@ section('§8 D10 — per-surface detection: read-only, names only, null is "can\
     readdir: (d) => { reads.push(d); return ['anthropic.claude-code-2.1.322-darwin-arm64', 'saoudrizwan.claude-dev-4.1.26', 'extensions.json']; },
   };
   const r = D.detectSurfaces({ home: '/home/x', clis: { checked: true, byBin: { claude: '/usr/local/bin/claude' } }, deps });
-  ok(r.byHarness['claude-code'].terminal === true && r.byHarness['claude-code']['code-tab'] === true && r.byHarness['claude-code'].vscode === true, 'Claude Code: the command, the app bundle and the extension folder are each found');
-  ok(r.byHarness['claude-desktop'].chat === true && r.byHarness.cline.vscode === true, 'the chat (Claude.app) and Cline\'s extension');
+  ok(r.byHarness['claude-code'].terminal === true && !('code-tab' in r.byHarness['claude-code']) && r.byHarness['claude-code'].vscode === true, 'Claude Code: the command and the extension folder are each found (the app bundle is the Claude app\'s)');
+  ok(r.byHarness['claude-desktop'].chat === true && r.byHarness['claude-desktop']['code-tab'] === true && r.byHarness.cline.vscode === true, 'the Claude app (Claude.app: its chat and its Code tab) and Cline\'s extension');
   ok(r.byHarness.codex.terminal === false && r.byHarness.cursor.editor === false, 'absent here: false');
   ok(!('chatgpt-app' in r.byHarness.codex) && !('jetbrains' in (r.byHarness['claude-code'])), 'a surface with no verified signal is not probed at all (it stays null downstream)');
   ok(reads.length === 1 && reads[0] === path.join('/home/x', '.vscode', 'extensions'), 'one directory listing, ~/.vscode/extensions — names only, no file is opened', reads);
@@ -373,6 +397,137 @@ section('§10 the chat door: the foot of Your brain\'s sidebar (B-10, integratio
   // Settings › Agents keeps a link to it (B-10).
   const st = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
   ok(/'data-mcpi-act': 'to-chat-app'/.test(st) && /requestConnectChat\(\); navigate\('domains'\)/.test(st), 'Settings › Agents keeps a Connect a chat app link to Your brain');
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§11 B — one connect drawer: the order of parts, the rail, Next session\'s order, one "Start here"');
+{
+  const whole = (p) => p.drawer.headHtml + p.bodyHtml + p.drawer.footHtml;
+  const PARTS = [['kicker', 'kit-drawer-kicker'], ['title', 'kit-drawer-title'], ['state line', 'kit-drawer-state'], ['preview rail', 'data-rail-kind="preview"'],
+    ['question', 'kit-pick-q'], ['search', 'type="search"'], ['list', 'kit-pick-results'], ['one line to the other door', 'data-part="cross-door"'], ['Close', 'data-drawer-close']];
+  const order = (html) => PARTS.map(([n, k]) => [n, html.indexOf(k)]);
+  const inOrder = (html) => { const o = order(html); return o.every(([, i], j) => i !== -1 && (j === 0 || i > o[j - 1][1])); };
+  const d0 = payloads.find(([n]) => n === 'block-in-gemini-md-only')[1];
+  const ids = (d0.tools || []).map((t) => t.id);
+  const w = world(ids, ids);
+  const o = { pro: false, machineWord: 'Mac' };
+  const sl = M.connectStateLine(d0, o);
+  const am = HP.pickModel(w, { door: 'project', onProject: new Set(ids), states: M.harnessStates(d0, o), needOrder: M.needOrderIds(d0, o) });
+  const agent = whole(drawerContent({ kicker: 'agent harness', brain: 'agents', title: P.CONNECT_LABEL, marker: sl.marker, line: sl.line,
+    body: P.connectFlowHtml({ step: 'pick', pickHtml: HP.pickStepHtml({ inputId: 'prj-pick-q', listHtml: HP.pickListHtml(am, { onProject: new Set(ids), machineWord: 'Mac' }) }), otherHtml: HP.crossLineHtml('project') }) }));
+  const cw = world(['claude-desktop'], []);
+  const csl = CC.chatStateLine(cw, { machineWord: 'Mac' });
+  const chat = whole(drawerContent({ kicker: 'chat app', brain: 'you', title: HP.CHAT_DOOR, marker: csl.marker, line: csl.line,
+    body: CC.chatDoorHtml(CC.chatDoorModel({ step: 'pick' }, cw, null, { machineWord: 'Mac' })) }));
+  ok(inOrder(agent), 'Connect an agent harness: kicker → title → state line → preview rail → question → search → list → one line to the other door → Close', order(agent));
+  ok(inOrder(chat), 'Connect a chat app: the SAME order of parts', order(chat));
+  for (const [name, h] of [['agent', agent], ['chat', chat]]) {
+    ok((h.match(/data-part="cross-door"/g) || []).length === 1, name + ' door: exactly ONE quiet line to the other door');
+    ok(!/kit-steps-item is-now|aria-current="step"/.test(h), name + ' door: before a pick the rail is a preview — nothing marked, no ring');
+    ok(!/Two things|No project, no instruction file|holds two different things|data-part="two-setups"/.test(h) && !h.includes(P.CONNECT_PROMISE),
+      name + ' door: no "Two things", no negation line, no Claude-app paragraph, no promise paragraph in the body');
+  }
+  ok(/Needs you/.test(text(agent)) && /2 need a step/.test(text(agent)), 'the agent door\'s state line counts what needs you', text(agent).slice(0, 200));
+  ok(/Not yet/.test(text(chat)) && /No chat app connected on this Mac/.test(text(chat)), 'the chat door\'s state line: no chat app connected yet');
+  // After a pick: step 1 ✓ with the name and Change; the ring on step 2.
+  const ap = P.connectFlowHtml({ step: 'computer', chosen: { id: 'codex', label: 'Codex' } });
+  const items = parse(ap).querySelectorAll('.kit-steps-item');
+  ok(items[0].getAttribute('data-step-state') === 'done' && /Codex/.test(items[0].textContent) && items[1].getAttribute('data-step-state') === 'now'
+    && /data-prj-connect="back"/.test(ap) && /Change/.test(text(ap)) && !/Pick another agent harness/.test(ap),
+  'agent door after a pick: step 1 ✓ "Codex", Change, and the ring moves to step 2 (retired: "Pick another agent harness")');
+  const cp = CC.chatDoorHtml(CC.chatDoorModel({ step: 'app', id: 'claude-desktop' }, cw, null, { machineWord: 'Mac' }));
+  const ci = parse(cp).querySelectorAll('.kit-steps-item');
+  ok(ci[0].getAttribute('data-step-state') === 'done' && /Claude app/.test(ci[0].textContent) && ci[1].getAttribute('data-step-state') === 'now' && /data-cc-act="change"/.test(cp),
+    'chat door after a pick: step 1 ✓ with its name, Change, the ring on Connect');
+  // Next session's order and ONE "Start here", over the real payloads.
+  let lists = 0;
+  for (const [name, d] of payloads) {
+    const tids = (d.tools || []).map((t) => t.id);
+    const need = M.needOrderIds(d, o);
+    const states = M.harnessStates(d, o);
+    const m = HP.pickModel(world(tids, tids), { door: 'project', onProject: new Set(tids), states, needOrder: need });
+    const html = HP.pickListHtml(m, { onProject: new Set(tids), machineWord: 'Mac' });
+    const doc = parse(html);
+    const needRows = m.found.filter((e) => states.get(e.id) && states.get(e.id).kind === 'needs-you').map((e) => e.id);
+    const firstNeedItem = M.needsItems(d, o).find((it) => (it.tools || []).length);
+    ok(JSON.stringify(m.found.slice(0, needRows.length).map((e) => e.id)) === JSON.stringify(needRows) && JSON.stringify(needRows) === JSON.stringify(need.filter((id) => needRows.includes(id))),
+      name + ': the rows that need you come first, in Next session\'s order', [m.found.map((e) => e.id), need]);
+    const starts = (html.match(/>Start here</g) || []).length;
+    ok(need.length ? starts === 1 && m.startHere === need[0] && (!firstNeedItem || firstNeedItem.tools[0] === need[0]) : starts === 0,
+      name + ': exactly ONE "Start here", on Next session\'s first harness that needs you', [starts, m.startHere, need]);
+    ok(need.length === 0 || doc.querySelector('[data-kit-row="pick:' + need[0] + '"]').textContent.includes('Start here'), name + ': …on that row');
+    for (const e of m.found) {
+      const st = states.get(e.id);
+      const cell = doc.querySelector('[data-kit-row="pick:' + e.id + '"] .kit-row-status');
+      ok(st && cell && cell.textContent.includes(st.word || ''), name + ' › ' + e.id + ': the row says its Projects state ("' + (st && st.word) + '")');
+    }
+    lists++;
+  }
+  ok(lists === payloads.length && lists >= 17, 'control: every real payload drawn (' + lists + ')');
+  // A group's count only when it is more than 1.
+  const grp = parse(HP.pickListHtml(HP.pickModel(world(['codex'], []), { door: 'project' }), {})).querySelector('[id="kit-pick-found"] h3');
+  ok(grp && !grp.querySelector('.kit-count') && /Found on this computer/.test(grp.textContent), 'a group of ONE shows no count chip', grp && grp.outerHTML);
+  const many = parse(HP.pickListHtml(HP.pickModel(world(['codex', 'cursor'], []), { door: 'project' }), {})).querySelector('[id="kit-pick-found"] h3 .kit-count');
+  ok(many && /2/.test(many.textContent), 'control: a group of two shows its count');
+  // The Claude-app paragraph is the rows' ⓘ.
+  const cl = HP.pickListHtml(HP.pickModel(world(['claude-code', 'claude-desktop'], ['claude-code']), { door: 'knowledge', query: 'claude' }), {});
+  ok((cl.match(/data-explainer="connect\.claude-app"/g) || []).length >= 1 && !/data-part="two-setups"/.test(cl), 'the Claude app / Claude Code difference is an ⓘ on their rows, never a body paragraph');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§12 P — the Claude app and the Claude Code CLI are TWO products (real install status, four fake homes)');
+{
+  // The owner's shape (2026-12-03): the Claude app's file holds my-curator as
+  // the app's own launcher, NO args — and, as such a file can, a value the
+  // installer will not rewrite (a 17-digit number), so the installer reads it
+  // as cant-read. ~/.claude.json has no my-curator in the "desktop only" world.
+  const worlds = { 'desktop only': { desktop: true }, 'CLI only': { cli: true }, both: { desktop: true, cli: true }, neither: {} };
+  const want = {
+    'desktop only': { cd: ['ready', 'Ready'], cc: ['off', 'Connected in the Claude app only'], ccProject: 'Connected in the Claude app only' },
+    'CLI only': { cd: ['off', 'Not set up'], cc: ['ready', 'Ready'], ccProject: 'Not on this project' },
+    both: { cd: ['ready', 'Ready'], cc: ['ready', 'Ready'], ccProject: 'Not on this project' },
+    neither: { cd: ['off', 'Not set up'], cc: ['off', 'Not set up'], ccProject: 'Not set up' },
+  };
+  const before = process.env.CURATOR_TEST_INSTALL_HOME;
+  for (const [name, wv] of Object.entries(worlds)) {
+    const home = mkdtempSync(path.join(os.tmpdir(), 'hd-p-'));
+    const launcher = path.join(home, 'Library/Application Support/The Curator/bin/my-curator-mcp');
+    mkdirSync(path.dirname(launcher), { recursive: true });
+    writeFileSync(launcher, '#!/bin/sh\n', { mode: 0o755 });
+    mkdirSync(path.join(home, 'Library/Application Support/Claude'), { recursive: true });
+    if (wv.desktop) {
+      writeFileSync(path.join(home, 'Library/Application Support/Claude/claude_desktop_config.json'),
+        '{"mcpServers":{"my-curator":{"command":' + JSON.stringify(launcher) + '}},"preferences":{"zoom":0.30000000000000004}}');
+    }
+    writeFileSync(path.join(home, '.claude.json'), JSON.stringify(wv.cli ? { mcpServers: { 'my-curator': { command: launcher } }, projects: {} } : { projects: {} }));
+    process.env.CURATOR_TEST_INSTALL_HOME = home;
+    const st = await R.buildStatus();
+    const cd = st.catalogue.find((e) => e.id === 'claude-desktop');
+    const cc = st.catalogue.find((e) => e.id === 'claude-code');
+    const sCd = HP.pickState(cd, 'knowledge');
+    const sCc = HP.pickState(cc, 'knowledge');
+    ok(sCd.kind === want[name].cd[0] && sCd.word === want[name].cd[1], name + ': Claude app (chat) reads ' + want[name].cd[1] + ' — from its own file only', [cd.connected, cd.appOnly, sCd]);
+    ok(sCc.kind === want[name].cc[0] && sCc.word === want[name].cc[1], name + ': Claude Code reads ' + want[name].cc[1] + ' — from ~/.claude.json only', [cc.connected, cc.appOnly, sCc]);
+    ok(HP.pickState(cc, 'project', new Set()).word === want[name].ccProject, name + ': the agent door says the same of Claude Code (' + want[name].ccProject + ')', HP.pickState(cc, 'project', new Set()));
+    const row = st.tools.find((t) => t.id === 'claude-code');
+    ok(!row || (row.verdict === 'connected') === !!wv.cli, name + ': Settings › Agents counts Claude Code connected only from its own file', row && [row.status, row.verdict]);
+    if (name === 'desktop only') {
+      ok(cd.surfaces.some((x) => x.id === 'code-tab') && !cc.surfaces.some((x) => x.id === 'code-tab'), '…the Code tab is the Claude app\'s place, never Claude Code\'s');
+      ok(st.tools.find((t) => t.id === 'claude-desktop').status === 'cant-read', '…control: the installer still will not REWRITE that file (cant-read) — reading it as connected is a read, not a write');
+    }
+  }
+  process.env.CURATOR_TEST_INSTALL_HOME = before;
+  // The Agent harnesses table: a Claude Code on a project, named only in the
+  // Claude app's file, says so (setup-check `appOnly`), never Resumes.
+  const d = JSON.parse(JSON.stringify(payloads.find(([n]) => n === 'folder-not-set')[1]));
+  const t = d.tools.find((x) => x.id === 'claude-code');
+  t.parts = { ...(t.parts || {}), mcp: { state: 'none', word: 'connected in the Claude app only', travels: 'this-computer' } };
+  t.bridge = { ...(t.bridge || {}), state: 'none', word: 'connected in the Claude app only', appOnly: true };
+  const hs = M.harnessState(t, d, { machineWord: 'Mac' });
+  ok(M.isAppOnly(t) && hs.kind === 'off' && hs.word === 'Connected in the Claude app only', 'the Agent harnesses table: Claude Code named only in the Claude app\'s file is never Resumes — it says "Connected in the Claude app only"', hs);
+  const row = M.stepsRow(t, d, { machineWord: 'Mac' });
+  ok(row.end.word === 'Connected in the Claude app only' && row.cells.connected.kind !== 'ready', '…and its row\'s Connected cell is not ✓', row.cells.connected);
 }
 
 console.log('\n' + (failed ? '✗' : '✓') + ' test-harness-doors: ' + passed + ' passed, ' + failed + ' failed');

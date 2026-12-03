@@ -453,9 +453,11 @@ try {
       ans.ids.join() === 'pick:antigravity' && ans.ms !== null && ans.ms < 100 && ans.focus === 'prj-pick-q' && /1 match/.test(ans.live || ''), JSON.stringify(ans));
     await page.evaluate(() => { const i = document.getElementById('prj-pick-q'); i.select(); });
     await page.send('Input.insertText', { text: 'Claude app' });
-    await until('two setups', () => !!document.querySelector('#prj-pick-q-list [data-part="two-setups"]'), null, 4000);
-    step('"Claude app" finds Claude Code and the Claude app\'s chat, and one sentence says why there are two (m4)', await page.evaluate(() =>
-      !!document.querySelector('#prj-pick-q-list [data-kit-row="pick:claude-code"]') && !!document.querySelector('#prj-pick-q-list [data-kit-row="pick:claude-desktop"]')));
+    await until('the Claude rows', () => !!document.querySelector('#prj-pick-q-list [data-kit-row="pick:claude-desktop"]'), null, 4000);
+    // v4.11.1 B: the why is the rows' ⓘ, never a paragraph in the body.
+    step('"Claude app" finds Claude Code and the Claude app; the difference is an ⓘ on their rows, no paragraph (B)', await page.evaluate(() =>
+      !!document.querySelector('#prj-pick-q-list [data-kit-row="pick:claude-code"]') && !!document.querySelector('#prj-pick-q-list [data-kit-row="pick:claude-desktop"]')
+        && !document.querySelector('#prj-pick-q-list [data-part="two-setups"]') && !!document.querySelector('#prj-pick-q-list [data-explainer="connect.claude-app"]')));
     await shot('drawer-v411-connect-pick');
     step('the pick step has no primary (nothing is done yet)', await page.evaluate(() => !document.querySelector('#reader-root .btn-primary, #reader-root .kit-btn-primary')));
     await esc(); await closedReader();
@@ -901,7 +903,9 @@ try {
     await until('Your brain › Connect a chat app', () => /Connect a chat app/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 30000);
     step('"Connect a chat app ›" goes to Your brain and opens its drawer there', await page.evaluate(() =>
       !!document.querySelector('[data-kit-tabs="dmt"]') && !!document.querySelector('#reader-root .kit-brain-tile[data-brain="you"]')));
-    step('…it says plainly: no project, no instruction file, no first save', await page.evaluate(() => /No project, no instruction file, no first save\./.test(document.querySelector('#reader-root').textContent)));
+    // v4.11.1 B. Retired step: "…it says plainly: no project, no instruction file, no first save".
+    step('…no "Two things" sentence and no negation line; the rail is a preview until a pick', await page.evaluate(() => !/Two things|No project, no instruction file/.test(document.querySelector('#reader-root').textContent)
+      && !!document.querySelector('#reader-root [data-rail-kind="preview"]')));
     await until('its pick list', () => !!document.querySelector('#cc-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000);
     await pressAt('#cc-pick-q-list [data-kit-row="pick:claude-desktop"] [data-kit-row-open]');
     await until('the chat app\'s two things', () => /Knows how to use The Curator/.test((document.getElementById('reader-root') || {}).textContent || ''), null, 8000);
@@ -912,6 +916,78 @@ try {
     await shot('drawer-v411-chat-app');
     await esc(); await closedReader();
     step('Esc: focus is on the page, never on body', !(await active()).body, JSON.stringify(await active()));
+  }
+
+
+  // ── R15. v4.11.1 B: ONE connect drawer — both doors, 1440 and 375, Simple and Pro ──
+  // (unrun by the builder of B; the orchestrator runs the browser suites.)
+  // The same order of parts; a preview rail (no ring) before a pick and the
+  // ring after; ONE quiet line to the other door; c2's "Start here" is the
+  // first row that needs you and Next session's first harness that needs you.
+  {
+    const PARTS = ['.kit-drawer-kicker', '.kit-drawer-title', '.kit-drawer-state', '[data-rail-kind="preview"]', '.kit-pick-q', 'input[type="search"]', '.kit-pick-results', '[data-part="cross-door"]', '[data-drawer-close]'];
+    const partsInOrder = () => page.evaluate((parts) => {
+      const root = document.getElementById('reader-root');
+      const els = parts.map((q) => root.querySelector(q));
+      if (els.some((e) => !e)) return { ok: false, missing: parts.filter((q, i) => !els[i]) };
+      const okOrder = els.every((e, i) => i === 0 || (els[i - 1].compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING));
+      return { ok: okOrder, cross: root.querySelectorAll('[data-part="cross-door"]').length, ring: !!root.querySelector('.kit-steps-item.is-now') };
+    }, PARTS);
+    for (const [w, h, dpr] of [[1440, 1000, 1], [375, 812, 2]]) {
+      for (const pro of [false, true]) {
+        const tag = w + (pro ? ' Pro' : ' Simple');
+        await page.setViewport(w, h, dpr);
+        await setPro(pro);
+        await pressAt('#rail [data-view="memory"]');
+        await until('Projects', () => !!document.querySelector('.prj-page [role="tablist"]'), null, 30000);
+        await tab('now');
+        const nextFirst = await page.evaluate(() => {
+          const keys = [...document.querySelectorAll('.kit-home-need[data-need]')].map((n) => n.getAttribute('data-need'));
+          for (const k of keys) { const m = /^(?:fix:[^:]+:|save:)(.+)$/.exec(k); if (m && m[1] !== 'project') return m[1]; }
+          return null;
+        });
+        await pressAt('#prj-connect');
+        await until('the agent door', () => !!document.querySelector('#prj-pick-q-list [data-kit-row-open^="pick:"]'), null, 15000);
+        const a = await partsInOrder();
+        step(tag + ': Connect an agent harness — kicker, title, state line, preview rail, question, search, list, one line to the other door, Close', a.ok && a.cross === 1 && !a.ring, JSON.stringify(a));
+        const start = await page.evaluate(() => {
+          const rows = [...document.querySelectorAll('#prj-pick-q-list [data-kit-row^="pick:"]')];
+          const tagged = rows.filter((r) => /Start here/.test(r.textContent)).map((r) => r.getAttribute('data-kit-row').slice(5));
+          const firstNeed = rows.find((r) => r.querySelector('.kit-mk-needs-you'));
+          return { tagged, firstNeed: firstNeed ? firstNeed.getAttribute('data-kit-row').slice(5) : null };
+        });
+        step(tag + ': c2 — ONE "Start here", on the first row that needs you, which is Next session’s first harness that needs you',
+          start.firstNeed === null ? start.tagged.length === 0 : (start.tagged.length === 1 && start.tagged[0] === start.firstNeed && (nextFirst === null || nextFirst === start.firstNeed)),
+          JSON.stringify({ start, nextFirst }));
+        step(tag + ': no sideways scroll inside the agent door', await page.evaluate(() => { const p = document.querySelector('#reader-root .reader-panel'); return !!p && p.scrollWidth <= p.clientWidth + 1; }));
+        // A pick: the ring moves to step 2, step 1 is done with the name and Change.
+        await pressAt('#prj-pick-q-list [data-kit-row^="pick:"] [data-kit-row-open]');
+        await until('the picked harness', () => !!document.querySelector('#reader-root .kit-steps-item.is-now'), null, 15000);
+        step(tag + ': after a pick the ring is on step 2, step 1 is ✓, and Change goes back', await page.evaluate(() => {
+          const it = [...document.querySelectorAll('#reader-root .kit-steps-item')];
+          return it[0] && it[0].getAttribute('data-step-state') === 'done' && it[1] && it[1].getAttribute('data-step-state') === 'now'
+            && !!document.querySelector('#reader-root .kit-pick-change [data-prj-connect="back"]') && !document.querySelector('#reader-root [data-rail-kind="preview"]'); }));
+        if (w === 1440 && !pro) await shot('c2-connect-agent-harness');
+        // The other door, through its one quiet line.
+        await pressAt('#reader-root [data-prj-connect="back"]');
+        await until('the list again', () => !!document.querySelector('#reader-root [data-prj-connect="chat-door"]'), null, 8000);
+        await pressAt('#reader-root [data-prj-connect="chat-door"]');
+        await until('the chat door', () => !!document.querySelector('#cc-pick-q-list [data-kit-row-open^="pick:"]'), null, 30000);
+        const c = await partsInOrder();
+        step(tag + ': Connect a chat app — the SAME order of parts, one quiet line, no ring before a pick', c.ok && c.cross === 1 && !c.ring, JSON.stringify(c));
+        step(tag + ': no "Two things", no negation line, no Claude-app paragraph in the body', await page.evaluate(() => {
+          const t = document.getElementById('reader-root').textContent; return !/Two things|No project, no instruction file|holds two different things/.test(t) && !document.querySelector('#reader-root [data-part="two-setups"]'); }));
+        if (w === 1440 && !pro) await shot('c1-connect-chat-app');
+        await pressAt('#cc-pick-q-list [data-kit-row="pick:claude-desktop"] [data-kit-row-open]');
+        await until('the chat app picked', () => !!document.querySelector('#reader-root .kit-steps-item.is-now'), null, 8000);
+        step(tag + ': chat door after a pick: the ring on Connect, Change goes back', await page.evaluate(() => {
+          const it = [...document.querySelectorAll('#reader-root .kit-steps-item')];
+          return it[0] && it[0].getAttribute('data-step-state') === 'done' && !!document.querySelector('#reader-root [data-cc-act="change"]'); }));
+        await esc(); await closedReader();
+      }
+    }
+    await page.setViewport(1440, 1000, 1);
+    await setPro(false);
   }
 
   // ── R14. Gate final #1: Home and the Projects sidebar, ONE world, ONE moment ──

@@ -129,8 +129,10 @@ export function rowVerdict(row) {
   if (row.setupFix) toFix++;
   if (row.hooksFix) toFix++;
   if (row.bridges && row.bridges.notice === 'warn') toFix++;
+  // v4.11.1 (owner, 2026-12-03): another app's entry (`connectedVia`, the
+  // Claude app's file read by Claude Code) is said, never counted.
   const verdict = toFix > 0 ? 'to-fix'
-    : row.status === 'connected' || row.connectedVia ? 'connected' : 'not-connected';
+    : row.status === 'connected' || row.namedOwn === true ? 'connected' : 'not-connected';
   return { verdict, toFix };
 }
 
@@ -458,6 +460,10 @@ export async function buildStatus() {
     const v = machineRowVerdicts(m, home);
     row.skill = v.skill;
     row.connectedVia = row.status !== 'connected' && row.status !== 'needs-update' ? v.connectedVia : null;
+    // A file of this row's own that names my-curator, as the Setup check read
+    // it — also when the installer will not rewrite that file (a number that
+    // would change, a duplicate key: status 'cant-read'). A read, not a run.
+    row.namedOwn = v.namedOwn === true;
     // A Setup-check bridge FIX the installer's own status does not already
     // carry (a copy-only app whose launch line points at a missing file).
     row.setupFix = m && m.bridge && m.bridge.state === STATES.FIX && !FIX_STATUSES.has(row.status)
@@ -481,7 +487,7 @@ export async function buildStatus() {
   // an outdated skill is "3 connected · 1 to fix". TO FIX counts the to-fix
   // verdicts; NOT CONNECTED the rows that are neither. The page renders these
   // numbers as sent; `verdict` on each row stays the single bucket.
-  const isConnected = (r) => r.status === 'connected' || !!r.connectedVia;
+  const isConnected = (r) => r.status === 'connected' || r.namedOwn === true;
   const counts = {
     connected: tools.filter(isConnected).length,
     toFix: tools.filter((r) => r.verdict === 'to-fix').length,
@@ -527,7 +533,12 @@ export function statusCatalogue(tools, surfaces) {
       ...e,
       surfaces: e.surfaces.map((s) => ({ ...s, detected: det && s.id in det ? det[s.id] : null })),
       found: !!(row && row.detected && row.detected.by),
-      connected: !!(row && (row.status === 'connected' || row.status === 'needs-update' || row.connectedVia)),
+      // v4.11.1 (owner bug, 2026-12-03): connected from THIS entry's own file
+      // only. The Claude app is Ready when its file names my-curator (also a
+      // file the installer will not rewrite); Claude Code is never credited
+      // by the Claude app's file — that reads `appOnly`.
+      connected: !!(row && (row.status === 'connected' || row.status === 'needs-update' || row.namedOwn === true)),
+      appOnly: !!(row && row.connectedVia && row.status !== 'connected' && row.status !== 'needs-update' && row.namedOwn !== true),
     };
   });
 }

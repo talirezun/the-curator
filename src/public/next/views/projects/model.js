@@ -1814,6 +1814,40 @@ export function needsItems(data, o = {}) {
 }
 
 
+/**
+ * NEXT SESSION'S ORDER of the harnesses that need you (v4.11.1, B): the ids
+ * in the order needsItems names them — the order of Projects › Next
+ * session's needs-you band, so the Connect drawer lists them the same way
+ * (one order, never a second). Pass the same `o` the band passes.
+ */
+export function needOrderIds(data, o = {}) {
+  const ids = [];
+  for (const it of needsItems(data, o)) for (const id of it.tools || []) if (isStr(id) && !ids.includes(id)) ids.push(id);
+  return ids;
+}
+
+/** Each harness on this project → its state on this computer (harnessState): the Connect drawer's markers. */
+export function harnessStates(data, o = {}) {
+  const out = new Map();
+  for (const t of ((data && data.tools) || [])) if (t && isStr(t.id)) out.set(t.id, harnessState(t, data, o));
+  return out;
+}
+
+/**
+ * The Connect an agent harness drawer's STATE LINE (v4.11.1, B; picture c2):
+ * a marker and one line from the same states the list draws.
+ */
+export function connectStateLine(data, o = {}) {
+  const st = [...harnessStates(data, o).values()];
+  const need = st.filter((x) => x.kind === 'needs-you').length;
+  const ready = st.filter((x) => x.kind === 'ready').length;
+  if (!st.length) return { marker: { kind: 'off', word: 'Not yet' }, line: 'No agent harness on this project yet' };
+  const res = ready ? ready + (ready === 1 ? ' resumes' : ' resume') : '';
+  if (need) return { marker: { kind: 'needs-you', word: 'Needs you' }, line: [need + (need === 1 ? ' needs a step' : ' need a step'), res].filter(Boolean).join(' · ') };
+  if (ready) return { marker: { kind: 'ready', word: 'Resumes' }, line: res };
+  return { marker: { kind: 'off', word: 'Not yet' }, line: 'None set up on this ' + (o.machineWord || 'computer') + ' yet' };
+}
+
 /** A needs-you item's detail without the sentences that only repeat its reason. */
 export function detailBeyond(reason, detail) {
   const norm = (x) => String(x || '').toLowerCase().replace(/[“”"’'‘]/g, '').replace(/[.!?\s]+$/, '').replace(/\s+/g, ' ').trim();
@@ -1930,7 +1964,12 @@ const STEP_REASON = Object.freeze({ mcp: 'Not connected', skills: 'No skills', b
 export function harnessState(t, data, o = {}) {
   const h = harnessRow(t, data, o);
   if (h.kind === 'ready') return { kind: 'ready', word: 'Resumes' };
-  if (h.kind === 'off') return { kind: 'off', word: h.connected ? 'Not set up' : 'Not connected here' };
+  if (h.kind === 'off') {
+    // v4.11.1 (owner bug, 2026-12-03): named only in the Claude app's file —
+    // the Claude app's connection, never this harness's (setup-check appOnly).
+    if (!h.connected && isAppOnly(t)) return { kind: 'off', word: 'Connected in the Claude app only' };
+    return { kind: 'off', word: h.connected ? 'Not set up' : 'Not connected here' };
+  }
   if (h.kind !== 'needs-you') return { kind: h.kind, word: undefined };
   const { steps } = toolGuideSteps(t, data);
   const nx = nextGuideStep(steps);
@@ -1940,6 +1979,12 @@ export function harnessState(t, data, o = {}) {
   if (w) return { kind: 'needs-you', word: w };
   if (nx && nx.key === 'block' && (nx.state === 'wait' || nx.why === 'no-folder')) return { kind: 'needs-you', word: 'Folder not set' };
   return { kind: 'needs-you', word: (nx && STEP_REASON[nx.key]) || 'Needs you' };
+}
+
+/** Is this harness connected only through the Claude app's file (setup-check `appOnly`)? */
+export function isAppOnly(t) {
+  const b = t && ((t.parts && t.parts.mcp) || t.bridge);
+  return !!(b && typeof b === 'object' && (b.appOnly === true || b.word === 'connected in the Claude app only'));
 }
 
 /** "12 min ago" → "12 min" (a cell's figure; the column says what it is). */

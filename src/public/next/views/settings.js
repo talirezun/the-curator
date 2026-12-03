@@ -2876,7 +2876,9 @@ function simpleAgentRow(m) {
       : w.kind === 'skill' ? 'Its skills are out of date.'
         : w.kind === 'bridge-file' ? 'Its settings file needs a fix.'
           : 'Its connection to The Curator needs a fix.';
-  } else if (m.connected) { state0 = 'ready'; meta = m.via ? 'Reaches The Curator through ' + (m.via.label || 'another app') + '.' : 'Reaches The Curator.'; }
+  } else if (m.connected) { state0 = 'ready'; meta = 'Reaches The Curator.'; }
+  // v4.11.1 (owner, 2026-12-03): named only in another product's file.
+  else if (m.via) meta = 'Connected in ' + (m.via.id === 'claude-desktop' ? 'the Claude app' : (m.via.label || 'another app')) + ' only.';
   return { id: m.id, label: m.label, state: state0, meta };
 }
 

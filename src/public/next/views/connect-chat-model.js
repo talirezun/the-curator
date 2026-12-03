@@ -9,7 +9,7 @@ import { stepsRail } from '../shared/viz.js';
 import { linkButton } from '../shared/button.js';
 import { notice } from '../shared/notice.js';
 import {
-  CHAT_DOOR, AGENT_DOOR, pickModel, pickListHtml, pickStepHtml, pickSkeletonHtml, pickCountWords,
+  CHAT_DOOR, crossLineHtml, changeLineHtml, pickModel, pickListHtml, pickStepHtml, pickSkeletonHtml, pickCountWords,
   chosenHeadHtml, chosenNoteHtml,
 } from '../shared/harness-pick.js';
 import { renderPlanCard, renderResults, isInstallable, skillDownloadLink } from './mcp-install.js';
@@ -34,6 +34,22 @@ export function tryAnswerWords(domainCount) {
   return 'the answer should name your ' + (domainCount === 1 ? 'one domain' : domainCount + ' domains');
 }
 
+/** The chat door's four steps (picture c1). */
+export const CHAT_STEPS = Object.freeze(['Which app?', 'Connect', 'Add the skill', 'Try it']);
+
+/**
+ * The drawer's STATE LINE (v4.11.1, B; picture c1): which chat apps are
+ * connected on this computer, from the same catalogue the list draws.
+ */
+export function chatStateLine(catalogue, o = {}) {
+  const word = isStr(o.machineWord) ? o.machineWord : 'computer';
+  if (!Array.isArray(catalogue)) return null;
+  const apps = catalogue.filter((e) => e && Array.isArray(e.useCases) && e.useCases.length === 1 && e.useCases[0] === 'knowledge' && e.adapter !== false);
+  const on = apps.filter((e) => e.connected === true).map((e) => e.label);
+  if (!on.length) return { marker: { kind: 'off', word: 'Not yet' }, line: 'No chat app connected on this ' + word };
+  return { marker: { kind: 'ready', word: 'Ready' }, line: on.join(', ') + ' on this ' + word };
+}
+
 /**
  * THE MODEL (pure).
  *   s = { step: 'pick'|'app', id, query, busy, error, plan, results }
@@ -45,7 +61,8 @@ export function chatDoorModel(s, catalogue, status, o = {}) {
   const word = isStr(o.machineWord) ? o.machineWord : 'computer';
   const st = s || { step: 'pick' };
   const m = { step: st.step === 'app' ? 'app' : 'pick', pro: o.pro === true, machineWord: word, loading: !Array.isArray(catalogue) };
-  const steps = ['Which app?', 'Connect', 'Teach it', 'Try it'];
+  // v4.11.1 (B, picture c1): "Teach it" → "Add the skill".
+  const steps = CHAT_STEPS;
   if (m.step === 'pick') {
     m.rail = steps.map((label) => ({ label, state: 'todo' }));
     m.pick = m.loading ? null : pickModel(catalogue, { door: 'knowledge', query: st.query, pro: m.pro });
@@ -92,12 +109,12 @@ export function chatDoorModel(s, catalogue, status, o = {}) {
 export function chatDoorHtml(m, o = {}) {
   // Before a pick the rail is a PREVIEW: numbers only, nothing marked (V-1 a).
   const rail = stepsRail({ label: CHAT_DOOR, kind: m.step === 'pick' ? 'preview' : 'todo', steps: m.rail });
-  const cross = '<p class="kit-pick-cross-link">' + esc('Want an agent harness to work on a project too?') + ' '
-    + linkButton({ label: 'Agents’ brain › ' + AGENT_DOOR, attrs: { 'data-cc-act': 'agent-door' } }) + '</p>';
+  // ONE quiet line to the other door (B; picture c1).
+  const cross = crossLineHtml('knowledge');
   if (m.step === 'pick') {
     const list = m.loading ? pickSkeletonHtml() : pickListHtml(m.pick, { pro: m.pro, machineWord: m.machineWord });
+    // ONE layout with the agent door: rail → question, search, list → cross.
     return '<div class="cc-door" data-door="knowledge">' + rail
-      + '<p class="kit-pick-runs">' + esc('Two things, then a question to try. The chat can then search your domains and save to them.') + ' <strong>' + esc('No project, no instruction file, no first save.') + '</strong></p>'
       + pickStepHtml({ inputId: INPUT_ID, query: o.query || '', listHtml: list, countWords: m.loading ? '' : pickCountWords(m.pick) })
       + cross + '</div>';
   }
@@ -105,7 +122,7 @@ export function chatDoorHtml(m, o = {}) {
   const planHtml = m.results ? renderResults(m.results, [], null)
     : m.plan ? renderPlanCard(m.plan, [], m.busy) : '';
   const groups = drawerGroup({
-    label: 'Two things', route: 'this ' + m.machineWord,
+    label: 'Connect and add the skill', route: 'this ' + m.machineWord,
     rows: [
       { kind: m.connect.kind, title: m.connect.title, sub: [m.connect.sub, m.connect.after].filter(Boolean).join(' · '),
         action: m.plan || m.results ? null : m.connect.action, extraHtml: planHtml },
@@ -117,7 +134,9 @@ export function chatDoorHtml(m, o = {}) {
     rows: [{ kind: 'off', title: m.tryIt.title, sub: m.tryIt.sub, action: { kind: 'secondary', label: 'Copy', attrs: { 'data-cc-act': 'copy-try' } },
       extraHtml: '<div class="kit-pick-copy"><pre data-part="try-question">' + esc(m.tryIt.question) + '</pre></div>' }],
   });
-  return '<div class="cc-door" data-door="knowledge">' + rail
+  // After a pick: step 1 ✓ with the app's name, and Change goes back (B).
+  const change = changeLineHtml('knowledge');
+  return '<div class="cc-door" data-door="knowledge">' + rail + change
     + (e ? chosenHeadHtml(e, { pro: m.pro }) : '')
     + (m.error ? notice({ tone: 'error', title: 'That did not finish.', line: m.error }) : '')
     + groups + m.noteHtml + cross + '</div>';

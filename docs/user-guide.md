@@ -1875,9 +1875,15 @@ Settings › MCP bridge (now **Agents**) for this computer, the Context page's s
 It is one flow, started from a project, in a drawer on the right. **The Curator sets it up for you
 where it can; otherwise it shows exactly what to paste.**
 
+*v4.11.1:* both Connect drawers (this one and **Connect a chat app** below) share ONE layout, in
+this order: the kicker, the title and its ⓘ, a state line (here *"2 need a step · 1 resumes"*), the
+four steps as a **preview** (numbers only, nothing marked, until you pick), the question and the
+search field, the list, ONE quiet line to the other door, and **Close**. After a pick, step 1 is ✓
+with the name and **Change** under it; the ring moves to step 2.
+
 | Step | What happens |
 |---|---|
-| **1 · Which do you use?** | One question and one search field. Type an app, an editor or a command — *VS Code*, *ChatGPT app*, *claude*, *agy* — and the list narrows as you type. **Found on this Mac** comes first (this project's own harnesses at the top), then **Others The Curator knows** (folded after three until you search). Each row is ONE agent harness, with a plain line saying where it runs — *"Runs in Terminal · ChatGPT app · IDE extension"* — and its state: **On this project**, **Not on this project** (set up on this computer, not yet for this project) or **Not set up**. **Another agent…** names one The Curator doesn't know. Picking one adds nothing yet: **Pick another agent harness** leaves the project's list as it was |
+| **1 · Which do you use?** | One question and one search field. Type an app, an editor or a command — *VS Code*, *ChatGPT app*, *claude*, *agy* — and the list narrows as you type. **Found on this Mac** comes first (this project's own harnesses at the top), then **Others The Curator knows** (folded after three until you search). Each row is ONE agent harness, with a plain line saying where it runs — *"Runs in Terminal · ChatGPT app · IDE extension"* — and its state. A harness on this project says the same word as Next session (**Resumes**, or why it needs you, such as *Instructions old* or *Saves under another name*). **The ones that need you come first, in the order Next session lists them, and the first carries a "Start here" tag**; the ready ones follow. Others say **Not on this project** (set up on this computer, not yet for this project), **Not set up**, or **Connected in the Claude app only**. A group shows its count only when it holds more than one. **Another agent…** names one The Curator doesn't know. Picking one adds nothing yet: **Change** goes back to the list and leaves the project's list as it was |
 | **2 · Set it up here** | The picked harness's name, where it runs, and — where the maker confirms it — *"One setup covers all three."* with the file they share (ⓘ explains). Under **On this computer**: The Curator's MCP entry in that file. **Set it up for me** (**Update it for me** when an older entry is there) where The Curator can write it — with the preview of exactly what changes and a backup of the original ([§13](#connecting-your-tools-install-for-me-v3850)) — or, where it can't, *"Paste this into them:"* with the setup text and **Copy the setup text**. Its skills belong here too. Once per computer, for every project |
 | **3 · Knows this project** | Under **For this project**: the agent instructions pasted into the file it reads |
 | **4 · First save** | The proof: its first save of this project from this computer |
@@ -1887,19 +1893,22 @@ agent, Cursor's Cloud Agents — is said once, quietly, under the steps (*"Not c
 setup: …"*): it cannot reach The Curator on your computer. Which places share one setup, harness
 by harness, is in [§13d](#where-each-agent-harness-runs--one-setup-several-places).
 
-**The two-setup cases.** Searching *Claude app* finds two rows, because the Claude app holds two
-different things: its **Code** tab is Claude Code (this door), and its **Chat** is a chat app (Your
-brain's door, below) — one sentence says so. Searching *gemini* finds Gemini CLI and **Gemini Code
+**The two-setup cases.** Searching *Claude app* finds two rows, because there are two products
+with two setups (owner, 2026-12-03): the **Claude app**, whose Chat AND Code tab read the Claude
+app's own settings file, and **Claude Code**, the command-line agent harness the Terminal, VS Code
+and JetBrains run, which reads `~/.claude.json`. The ⓘ on each row says so. One is never counted as
+set up because of the other: Claude Code named only in the Claude app's file reads **Connected in
+the Claude app only**, and that is not set up. Searching *gemini* finds Gemini CLI and **Gemini Code
 Assist in JetBrains**, which keeps its own `mcp.json` in the IDE's configuration folder; The
 Curator lists it and says so, and cannot check it. Pressing a chat app here takes you to **Connect a
-chat app**. The drawer's last line does the same: *"Using the Claude app's chat to read your notes,
-not to work on this project? … Connect a chat app ›"*.
+chat app**. The drawer's last line does the same: *"Only want to ask your notes from the Claude
+app? Connect a chat app ›"*.
 
 The rail of steps at the top moves on as the readings do. The harness joins this project's list
 only when you go ahead — **Set it up for me**, **Copy the setup text**, or *"Add ‹harness› to this
 project"*. Each part shows its outcome where you pressed; when every part is done, a notice says
 *"‹harness› is set up for this project."* — *"Open it and say “save where we are” — the note
-appears on the Next session tab."* **Done** closes the flow; **Pick another agent harness** goes back to
+appears on the Next session tab."* **Done** closes the flow; **Change** (under the steps) goes back to
 step 1.
 
 **Every "connect your agent" door leads here**: the header's **Connect an agent harness**, a row's
@@ -1919,9 +1928,9 @@ link), or from the last line of **Connect an agent harness**.
 
 | Step | What happens |
 |---|---|
-| **Which app?** | The same search. **Chat apps** first; then **Agent harnesses connected on this Mac** — any agent harness you already connected reads your brain too, so it is listed with ✓ and needs nothing more. A coding harness that is not connected yet appears only when you search for it, and pressing it takes you to **Connect an agent harness** |
-| **Connect** | *Connected to The Curator* — the Claude app's own settings file, this computer only. **Connect** is the same installer as everywhere else: you see exactly what changes first, a copy of the file is kept, and nothing is written before **Apply**. Then quit and reopen the Claude app. **One install covers its Chat and its Code tab**; the Terminal and VS Code read Claude Code's own settings |
-| **Teach it** | *Knows how to use The Curator* — the `my-curator` skill, kept on your Claude account: **Download the skill**, then in Claude: **Customize → Skills** → upload it. The Curator can't read your account, so this line says *can't be checked here* and is never marked done |
+| **Which app?** | The same search, in the same layout as Connect an agent harness: a state line (*"No chat app connected on this Mac"* until one is), the four steps as a preview, the list, and one quiet line, *"Working on a project with an agent harness? Connect an agent harness ›"*. **Chat apps** first — the Claude app *"Runs in the Claude app's chat · its Code tab"*, **Ready** when its own settings file names The Curator; then **Agent harnesses connected on this Mac** — any agent harness you already connected reads your brain too, so it is listed with ✓ and needs nothing more. A coding harness that is not connected yet appears only when you search for it, and pressing it takes you to **Connect an agent harness** |
+| **Connect** | *Connected to The Curator* — the Claude app's own settings file, this computer only. **Connect** is the same installer as everywhere else: you see exactly what changes first, a copy of the file is kept, and nothing is written before **Apply**. Then quit and reopen the Claude app. **One install covers its Chat and its Code tab**; the Terminal, VS Code and JetBrains read Claude Code's own settings |
+| **Add the skill** | *Knows how to use The Curator* — the `my-curator` skill, kept on your Claude account: **Download the skill**, then in Claude: **Customize → Skills** → upload it. The Curator can't read your account, so this line says *can't be checked here* and is never marked done |
 | **Try it** | A question with **Copy**: *"What domains are in my Curator?"* — the answer should name your domains. It is a check you make, never a state the app decides |
 
 Claude on the web and on your phone cannot reach The Curator: it runs on your computer.
@@ -6466,8 +6475,8 @@ in one plain line: *"Runs in Terminal · ChatGPT app · IDE extension"*.
 
 | Agent harness | Runs in (one setup) | MCP entry | Skills folder | Instruction file | Checked against |
 |---|---|---|---|---|---|
-| **Claude Code** | Terminal · the Claude app's **Code** tab · VS Code · JetBrains | `~/.claude.json` (or `.mcp.json` in a project). The Code tab **also** loads the Claude app's chat servers; the Terminal and VS Code do not | `~/.claude/skills` | `CLAUDE.md` | code.claude.com (settings, desktop, plugins), 2026-12-02 |
-| **Claude app (chat)** — Your brain | the Claude app's **Chat** | `claude_desktop_config.json` (Mac: `~/Library/Application Support/Claude/`). **One install covers the Chat and the Code tab** | on your Claude account (Customize → Skills) — can't be checked here | none (no project) | modelcontextprotocol.io; code.claude.com/docs/en/desktop, 2026-12-02 |
+| **Claude Code** | Terminal · VS Code · JetBrains | `~/.claude.json` (or `.mcp.json` in a project). Only this file makes it **Ready**; named only in the Claude app's file it reads **Connected in the Claude app only** (v4.11.1, owner 2026-12-03) | `~/.claude/skills` | `CLAUDE.md` | code.claude.com (settings, desktop, plugins), 2026-12-02 |
+| **Claude app (chat)** — Your brain | the Claude app's **Chat** · its **Code** tab | `claude_desktop_config.json` (Mac: `~/Library/Application Support/Claude/`). **One install covers the Chat and the Code tab**, and it is **Ready** when this file names The Curator — also when The Curator will not rewrite the file itself | on your Claude account (Customize → Skills) — can't be checked here | none (no project) | modelcontextprotocol.io; code.claude.com/docs/en/desktop, 2026-12-02 |
 | **Codex** | Terminal (`codex`) · ChatGPT app · IDE extension | `~/.codex/config.toml` — *"The ChatGPT desktop app, Codex CLI, and IDE extension share this configuration."* | `~/.agents/skills` | `AGENTS.md` | learn.chatgpt.com (MCP, skills, AGENTS.md), 2026-12-02 |
 | **Antigravity** | IDE · Terminal (`agy`) — *App: not confirmed (Google names the settings file for the IDE and the CLI only)* | `~/.gemini/config/mcp_config.json` (and two more files the app reads, observed) | `~/.gemini/config/skills` (or a plugin under it) | `AGENTS.md`, `GEMINI.md` | antigravity.google/docs |
 | **Gemini CLI** | Terminal (`gemini`) · VS Code (Gemini Code Assist) | `~/.gemini/settings.json` | `~/.gemini/skills` or `~/.agents/skills` | `GEMINI.md` | geminicli.com; docs.cloud.google.com (agent mode), 2026-12-02 |
@@ -6668,7 +6677,7 @@ setup checks hold and you give the agent a task.
 | Part | What it holds |
 |---|---|
 | **On this Mac** | *"checked … ago"* and **Check again** (it moved here from the sidebar; it also re-checks by itself when you come back to the window) |
-| **The steps table** *(the picture)* | One row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, e.g. *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, e.g. *"1 day"*) → **Next session** (**Resumes**, or a reason word). A row's name opens its drawer; a harness not connected here has a quiet **Connect…** (or **Set it up for me…**). Another computer is **one row** in Simple (*Other computers: last save …, by …, "Can't be seen from here"*, with a static **?** glyph) and **a column** in Pro (each harness's last save there, or *"never saved there"*). Under each name, a plain line says where it runs — *"Runs in Terminal · Claude app (Code tab) · VS Code · JetBrains"*: the confirmed places in Simple; in Pro also the unconfirmed ones *(not confirmed)* and the ones found on this computer *(found here)* ([one setup, several places](#where-each-agent-harness-runs--one-setup-several-places)) |
+| **The steps table** *(the picture)* | One row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, e.g. *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, e.g. *"1 day"*) → **Next session** (**Resumes**, or a reason word). A row's name opens its drawer; a harness not connected here has a quiet **Connect…** (or **Set it up for me…**). Another computer is **one row** in Simple (*Other computers: last save …, by …, "Can't be seen from here"*, with a static **?** glyph) and **a column** in Pro (each harness's last save there, or *"never saved there"*). Under each name, a plain line says where it runs — *"Runs in Terminal · VS Code · JetBrains"*: the confirmed places in Simple; in Pro also the unconfirmed ones *(not confirmed)* and the ones found on this computer *(found here)* ([one setup, several places](#where-each-agent-harness-runs--one-setup-several-places)) |
 | **This project's instructions** | File chips (*"✓ CLAUDE.md · current + your edits"*, *"◆ AGENTS.md · old"*), **Copy the instructions** (the primary when a file is old) and a **›** to the instructions drawer (each file with its state and what changed; **Change folder** or **Set the folder…**; the *Update AGENTS.md · 3 steps* rail and **Copy a message for your agent harness**) |
 | **Skills on this Mac** *(Pro)* | One row per skills folder, which harnesses read it, and **Up to date** / **Skills old** |
 | **Notices** | A to-fix line that asks for nothing; *"N files are only on this computer."* with **Back up now**; **what does not travel** (the connection, the skills, the hooks, where the project's folder is, your keys and app settings); the **project folder**, when it is not set here (**Use this folder** / **Choose another folder** / **Set the folder**) |

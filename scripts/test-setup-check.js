@@ -190,16 +190,20 @@ section('§2  the measured false negatives');
   ok(f && f.named && f.at === 'project', '…and the file record says it was found at project scope', f);
   const m2 = S.collectMachineSetup({ home: HOME2, repo: REPO, skillsDir, domainsDir: DOMAINS });
   const cc2 = row(m2, 'claude-code');
-  ok(cc2.bridge.state === 'ok' && cc2.bridge.via === 'readAlso', 'Claude Code configured ONLY in Claude Desktop\'s config reads as configured, via that file', cc2.bridge);
+  // v4.11.1 (owner, 2026-12-03): the Claude app and the Claude Code CLI are
+  // TWO products. Retired pin: "Claude Code configured ONLY in Claude
+  // Desktop's config reads as configured, via that file".
+  ok(cc2.bridge.state === 'none' && cc2.bridge.via === 'readAlso' && cc2.bridge.appOnly === true && cc2.bridge.word === 'connected in the Claude app only',
+    'Claude Code named ONLY in the Claude app\'s file is NOT configured: "connected in the Claude app only"', cc2.bridge);
   // v4.11: the behaviour is DOCUMENTED now (code.claude.com/docs/en/desktop):
   // the Code tab loads the chat's servers, the Terminal and VS Code do not.
   // RETIRED BY NAME: "with the dated observation carried verbatim (and a
   // short, dated note for the cell)" — the cell's note now says WHICH surface
   // is connected, and the observation keeps its first date.
   ok(/Documented/.test(cc2.bridge.observation || '') && /first observed on 2026-09-26/i.test(cc2.bridge.observation || '')
-    && /Code tab/.test(cc2.bridge.note || '') && /Terminal and VS Code do not/.test(cc2.bridge.note || '')
-    && JSON.stringify(cc2.bridge.surfacesOnly) === '["code-tab"]',
-  '…documented now: the note says the Code tab uses it and the Terminal and VS Code do not, and the observation keeps its first date', cc2.bridge);
+    && /Code tab/.test(cc2.bridge.note || '') && /Terminal, VS Code and JetBrains do not/.test(cc2.bridge.note || ''),
+  // Retired pin: "…documented now: the note says the Code tab uses it and the Terminal and VS Code do not, and the observation keeps its first date" (surfacesOnly is gone).
+  '…the note says the Claude app’s Chat and Code tab use that file and the Terminal, VS Code and JetBrains do not; the observation keeps its first date', cc2.bridge);
   // A readAlso entry whose launch file is gone is "to fix", not "configured".
   const HOME3 = path.join(ROOT, 'home3');
   w(path.join(HOME3, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'),

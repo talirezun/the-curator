@@ -23,3 +23,6 @@
 .kit-pick-copy { display: grid; gap: var(--space-3); }
 .kit-pick-copy pre { margin: 0; padding: var(--space-5) var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); font: var(--weight-regular) var(--text-sm)/1.4 var(--font-mono); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .kit-pick-cross-link { margin: 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); color: var(--text-2); }
+/* v4.11.1 (B): "Change" under the rail after a pick, and the "Start here" row's line. */
+.kit-pick-change { margin: calc(var(--space-3) * -1) 0 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); }
+.kit-pick-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

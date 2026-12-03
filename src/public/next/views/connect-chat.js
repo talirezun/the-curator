@@ -19,7 +19,7 @@
 // It never asks about a project, an instruction file, a folder or a save.
 //
 // THE ONE DRAWER PATTERN (P7-13): kicker (Your brain · chat app) → title + ⓘ
-// → the steps rail (Which app? · Connect · Teach it · Try it) → grouped lines
+// → the state line → the steps rail (Which app? · Connect · Add the skill · Try it; a preview until a pick) → grouped lines
 // with their route labels, one action per line → a short note → footer.
 // It opens at once on a skeleton; the pick list comes from the shared,
 // cached install status (views/harness-catalogue.js).
@@ -36,7 +36,7 @@ import { CHAT_DOOR, pickListHtml, pickCountWords } from '../shared/harness-pick.
 import { cachedCatalogue, cachedStatus, loadCatalogue } from './harness-catalogue.js';
 import { requestPlan, requestApply, failureWords, copyPlanFor } from './mcp-install.js';
 import { openReader, isCurrentReader, closeReader } from '../app.js';
-import { chatDoorModel, chatDoorHtml, TRY_QUESTION, CC_INPUT_ID } from './connect-chat-model.js';
+import { chatDoorModel, chatDoorHtml, chatStateLine, TRY_QUESTION, CC_INPUT_ID } from './connect-chat-model.js';
 
 export { chatDoorModel, chatDoorHtml, TRY_QUESTION } from './connect-chat-model.js';
 
@@ -77,9 +77,12 @@ function paint(p = {}) {
   if (!door) return;
   if (door.epoch !== null && !isCurrentReader(door.epoch)) { door = null; return; }
   const m = modelNow();
+  // The state line (v4.11.1, B): which chat apps are connected here.
+  const sl = chatStateLine(cachedCatalogue(), { machineWord: door.opts.machineWord });
   door.epoch = openReader(drawerContent({
     kicker: 'chat app', brain: 'you', title: CHAT_DOOR,
     infoHtml: infoTip({ id: 'cc-dr-info', key: 'connect.chat-app' }),
+    marker: sl ? sl.marker : undefined, line: sl ? sl.line : undefined,
     body: chatDoorHtml(m, { query: door.s.query }),
     returnFocusTo: door.opts.returnFocusTo || null,
   }), door.token);
@@ -152,6 +155,11 @@ async function act(a) {
   if (!door) return;
   const s = door.s;
   if (a === 'agent-door') { goAgentDoor(); return; }
+  if (a === 'change') {
+    door.s = { ...s, step: 'pick', id: null, busy: null, error: null, plan: null, results: null };
+    paint();
+    return;
+  }
   if (a === 'copy-try') { await copyText(TRY_QUESTION, 'Question copied'); return; }
   if (a === 'copy-entry') {
     const plan = copyPlanFor(s.id, cachedStatus(), null);

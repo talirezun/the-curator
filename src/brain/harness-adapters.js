@@ -247,7 +247,7 @@ const ENTRIES = [
     id: 'claude-desktop',
     // v4.11 (owner D7, 2026-12-02): "Claude app (chat)". The id stays
     // `claude-desktop` (saved names and the installer key on it). The chat is
-    // a KNOWLEDGE door (Your brain); the same app's Code tab is Claude Code.
+    // a KNOWLEDGE door (Your brain); the same app's Code tab loads this file too (v4.11.1, owner 2026-12-03).
     label: 'Claude app (chat)',
     // The APP's name, for a sentence that quits or reopens it ("Quit the
     // Claude app"): the label names the chat, the app is one.
@@ -1387,9 +1387,12 @@ const ENTRIES = [
 // `useCases`: 'project' — listed by Agents' brain › Connect an agent harness;
 // 'knowledge' — listed by Your brain › Connect a chat app. A harness with both
 // appears in both (connecting it for a project also covers knowledge: its
-// skill set includes my-curator). The Claude app's CHAT is knowledge only; the
-// same app's Code tab is Claude Code (owner observation 2026-12-02: one
-// install into the Claude app's settings covers Chat AND the Code tab).
+// skill set includes my-curator). The Claude app (claude-desktop) holds its
+// Chat AND its Code tab, both read claude_desktop_config.json (owner
+// observation 2026-12-02, corrected 2026-12-03: one install into the Claude
+// app's settings covers both); the Claude Code CLI (Terminal, VS Code,
+// JetBrains) reads ~/.claude.json — two products, never one credited by the
+// other's file.
 //
 // `outOfReach`: surfaces that run on the vendor's servers and so can never
 // start The Curator on this computer — said once, quietly, never a setup.
@@ -1434,22 +1437,30 @@ const SURFACES = Object.freeze({
     useCases: ['project', 'knowledge'],
     surfaces: [
       surface('terminal', 'Terminal', 'terminal', 'docs', { detect: { cli: 'claude' }, ref: 'code.claude.com/docs/en/settings' }),
-      surface('code-tab', 'Claude app (Code tab)', 'desktop', 'docs', { detect: { app: 'Claude.app' }, ref: 'code.claude.com/docs/en/desktop' }),
+      // v4.11.1 (owner, 2026-12-03): the Claude app's Code tab is NOT here.
+      // It loads the Claude app's own file (claude_desktop_config.json), so it
+      // is a place of the Claude app's entry below; this row is the Claude
+      // Code CLI's own setup (~/.claude.json) and nothing else credits it.
       // The extension id was seen on disk on the maintainer's Mac, 2026-12-02.
       surface('vscode', 'VS Code', 'extension', 'docs', { detect: { vscodeExt: 'anthropic.claude-code' }, ref: 'code.claude.com/docs/en/settings' }),
       surface('jetbrains', 'JetBrains', 'extension', 'docs', { ref: 'code.claude.com/docs/en/jetbrains (it runs the installed claude command)' }),
     ],
     outOfReach: ['Claude Code on the web runs on Anthropic’s servers and cannot reach The Curator on this computer.'],
-    pickAliases: ['claude', 'claude code', 'claude app', 'code tab', 'vs code', 'vscode', 'jetbrains', 'terminal'],
-    oneSetup: 'The Terminal, the Claude app’s Code tab, VS Code and JetBrains read the same settings (~/.claude.json and ~/.claude/skills).',
+    pickAliases: ['claude', 'claude code', 'claude app', 'vs code', 'vscode', 'jetbrains', 'terminal'],
+    oneSetup: 'The Terminal, VS Code and JetBrains read the same settings (~/.claude.json and ~/.claude/skills). The Claude app’s Code tab reads the Claude app’s own settings instead.',
   }),
   'claude-desktop': fz({
     useCases: ['knowledge'],
     surfaces: [
-      surface('chat', 'Chat', 'chat', 'docs', { detect: { app: 'Claude.app' }, ref: 'modelcontextprotocol.io/docs/develop/connect-local-servers' }),
+      // v4.11.1 (B, gate-3 #11): the place said in plain words, "Runs in
+      // the Claude app’s chat · its Code tab".
+      surface('chat', 'the Claude app’s chat', 'chat', 'docs', { detect: { app: 'Claude.app' }, ref: 'modelcontextprotocol.io/docs/develop/connect-local-servers' }),
+      // v4.11.1 (owner, 2026-12-03): the Code tab loads THIS file's servers
+      // (code.claude.com/docs/en/desktop), so its readiness is this entry's.
+      surface('code-tab', 'its Code tab', 'desktop', 'docs', { detect: { app: 'Claude.app' }, ref: 'code.claude.com/docs/en/desktop' }),
     ],
     outOfReach: ['Claude on the web and on your phone cannot reach The Curator: it runs on this computer.'],
-    pickAliases: ['claude', 'claude app', 'claude desktop', 'claude chat', 'chat'],
+    pickAliases: ['claude', 'claude app', 'claude desktop', 'claude chat', 'chat', 'code tab'],
     // The owner's observation (2026-12-02), documented by Anthropic.
     oneSetup: 'One install into the Claude app’s settings covers its Chat and its Code tab. The Terminal and VS Code read Claude Code’s own settings.',
   }),

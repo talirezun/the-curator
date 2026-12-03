@@ -933,7 +933,7 @@ The Curator lists **one entry per agent harness**: its terminal command, desktop
 
 | Agent harness | Runs in (one setup) | Skills folder | Instruction file |
 |---|---|---|---|
-| Claude Code | Terminal, the Claude app's Code tab, VS Code, JetBrains | `~/.claude/skills` | `CLAUDE.md` |
+| Claude Code | Terminal, VS Code, JetBrains | `~/.claude/skills` | `CLAUDE.md` |
 | Claude app (chat) | the Claude app's Chat (Your brain only) | your Claude account | none |
 | Codex | Terminal, ChatGPT app, IDE extension | `~/.agents/skills` | `AGENTS.md` |
 | Antigravity | App, IDE, Terminal (`agy`) | `~/.gemini/config/skills` | `AGENTS.md`, `GEMINI.md` |
@@ -944,9 +944,9 @@ The Curator lists **one entry per agent harness**: its terminal command, desktop
 | Devin Desktop (Windsurf) | Devin Desktop, Devin CLI, the Windsurf plugin | `~/.config/devin/skills` or `~/.agents/skills` | `AGENTS.md` |
 | Kilo, goose, OpenCode, DeepSeek Harness, Zed | Terminal or editor (others not confirmed) | `~/.agents/skills` (OpenCode: `.agents/skills` in the project) | `AGENTS.md` |
 
-Two cases need two setups. The **Claude app** holds two things: its **Chat** is a chat app with its own settings file and skills on your Claude account; its **Code** tab is Claude Code. One install into the Claude app's settings covers the Chat and the Code tab; the Terminal and VS Code read Claude Code's own settings. **Gemini Code Assist in JetBrains** keeps its own `mcp.json` in the IDE's configuration folder; The Curator lists it and cannot check it. Since 18 June 2026 Google serves free, Google AI Pro and Ultra individual accounts through the Antigravity CLI instead of Gemini CLI.
+Two cases need two setups. The **Claude app** and **Claude Code** are two products: the Claude app's **Chat** and its **Code** tab read the Claude app's settings file (one install covers both), while Claude Code in the Terminal, VS Code and JetBrains reads `~/.claude.json`. One is never counted as set up because of the other: Claude Code named only in the Claude app's file reads "Connected in the Claude app only". **Gemini Code Assist in JetBrains** keeps its own `mcp.json` in the IDE's configuration folder; The Curator lists it and cannot check it. Since 18 June 2026 Google serves free, Google AI Pro and Ultra individual accounts through the Antigravity CLI instead of Gemini CLI.
 
-**Connect a chat app** (the foot of Your brain's sidebar, or the link in **Settings › Agents**) is Your brain's door: **Which app?**, **Connect** (the same one-press install with a preview and a kept copy; then quit and reopen the Claude app), **Teach it** (download the `my-curator` skill and upload it in Claude under **Customize → Skills**; this can't be checked here) and **Try it** ("What domains are in my Curator?"; the answer should name your domains). No project, no instruction file, no first save. Any agent harness you already connected reads your brain too.
+**Connect a chat app** (the foot of Your brain's sidebar, or the link in **Settings › Agents**) is Your brain's door: **Which app?**, **Connect** (the same one-press install with a preview and a kept copy; then quit and reopen the Claude app), **Add the skill** (download the `my-curator` skill and upload it in Claude under **Customize → Skills**; this can't be checked here) and **Try it** ("What domains are in my Curator?"; the answer should name your domains). No project, no instruction file, no first save. Any agent harness you already connected reads your brain too.
 
 Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#where-each-agent-harness-runs--one-setup-several-places
 

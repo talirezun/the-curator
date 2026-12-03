@@ -79,6 +79,18 @@ const E = {
     ],
     guide: { key: 'connect.one-setup', heading: 'Where each agent harness runs — one setup, several places' },
   },
+  // v4.11.1 (B; owner bug, 2026-12-03): the Claude app and Claude Code are
+  // two products — the paragraph the drawer used to print, now this ⓘ.
+  'connect.claude-app': {
+    label: 'About the Claude app and Claude Code',
+    title: 'Two Claude products',
+    lead: 'Two products, two setups. The Claude app’s Chat and its Code tab read the Claude app’s settings.',
+    points: [
+      { icon: 'harness', text: 'Claude Code in the Terminal, VS Code and JetBrains reads its own.' },
+      { icon: 'check', text: 'One is never counted as set up because of the other.' },
+    ],
+    guide: { key: 'connect.one-setup', heading: 'Where each agent harness runs — one setup, several places' },
+  },
   'connect.chat-app': {
     label: 'About connecting a chat app',
     title: 'A chat app',

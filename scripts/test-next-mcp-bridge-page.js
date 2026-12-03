@@ -99,9 +99,13 @@ section('§4 one app, one reading');
   const via = withData((d) => { d.tools.push({ id: 'claude-code', label: 'Claude Code', status: 'manual', installer: 'cli', files: [],
     connectedVia: { id: 'claude-desktop', label: 'Claude Desktop' }, usedAt: iso(17 * 60e3), verdict: 'connected', toFix: 0 }); d.manualSnippets['claude-code'] = '{"mcpServers":{"my-curator":{}}}'; });
   const h = renderMcpPage(via).html;
-  ok(/<span class="cur-fold-meta">connected<\/span>/.test(row(h, 'claude-code'))
-    && /Connected through the Claude app’s settings\. Claude Code last used My Curator <span data-age-at=[^>]*>17 min ago<\/span>\./.test(row(h, 'claude-code')),
-  'Claude Code: "connected", and "Connected through the Claude app’s settings. Claude Code last used My Curator 17 min ago." (v4.11, owner D7)');
+  // v4.11.1 (owner, 2026-12-03): the Claude app and the Claude Code CLI are
+  // two products. Retired pin: 'Claude Code: "connected", and "Connected
+  // through the Claude app’s settings. Claude Code last used My Curator 17
+  // min ago." (v4.11, owner D7)'.
+  ok(!/<span class="cur-fold-meta">connected<\/span>/.test(row(h, 'claude-code'))
+    && /Connected in the Claude app only, not in its own settings\./.test(row(h, 'claude-code')) && !/Connected through/.test(row(h, 'claude-code')),
+  'Claude Code named only in the Claude app’s file: never "connected" — "Connected in the Claude app only, not in its own settings."', row(h, 'claude-code').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400));
 }
 
 section('§5 no machine name');

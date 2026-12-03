@@ -63,6 +63,7 @@ import { renderFoldRows, renderFoldRow } from '../../shared/section.js';
 import { handoff } from '../../shared/handoff.js';
 import { icon } from '../../shared/icons.js';
 import { stepsTable, filesLine } from '../../shared/steps-table.js';
+import { changeLineHtml } from '../../shared/harness-pick.js';
 import { wordDiff, diffLines, diffTotals } from '../../shared/diff.js';
 import { skeletonHandoff, skeletonRows, skeletonTable, skeletonBlock } from '../../shared/skeleton.js';
 
@@ -788,10 +789,15 @@ export function connectFlowHtml(m) {
     : stepsRail({ label: 'Connect an agent harness',
       steps: steps.map((s, i) => ({ label: s.title, state: i < at ? 'done' : i === at ? 'now' : 'todo',
         sub: i === 0 && at > 0 && m.chosen && isStr(m.chosen.label) ? m.chosen.label : undefined })) });
+  // v4.11.1 (B, picture c2): after a pick, step 1 is ✓ with the name, and
+  // "Change" goes back to the list — the one way back (was a footer button).
+  const change = m.step === 'pick' ? '' : changeLineHtml('project');
   let body = '';
   if (m.step === 'pick') {
+    // ONE layout with the chat door (B): rail → the question, search and
+    // list → one quiet line to the other door. No promise paragraph.
     body = isStr(m.pickHtml)
-      ? '<p class="prj-sub">' + esc(CONNECT_PROMISE) + '</p>' + m.pickHtml
+      ? m.pickHtml
       : '<h3 class="prj-h" id="prj-connect-h" tabindex="-1">Which agent harness do you use?</h3>'
       + '<p class="prj-sub">' + esc(CONNECT_PROMISE) + '</p>'
       + '<div class="prj-list prj-card">' + (m.harnesses || []).map((h) => row({
@@ -807,10 +813,9 @@ export function connectFlowHtml(m) {
       + (m.computerHtml ? drawerSection({ label: 'On this computer', body: m.computerHtml }) : '')
       + (m.projectHtml ? drawerSection({ label: 'For this project', body: m.projectHtml }) : '')
       + (isStr(m.noteHtml) ? m.noteHtml : '')
-      + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: 'Done', attrs: { 'data-prj-connect': 'done' } })
-      + btn('Pick another agent harness', { 'data-prj-connect': 'back' }) + '</div>';
+      + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: 'Done', attrs: { 'data-prj-connect': 'done' } }) + '</div>';
   }
-  return '<div class="prj-connect">' + head + body + '</div>';
+  return '<div class="prj-connect">' + head + change + body + '</div>';
 }
 
 /** Is the view's one primary somewhere in this markup? (P7-10's guard, for the view.) */
