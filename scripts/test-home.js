@@ -108,7 +108,7 @@ section('§3 never-hide and Pro parity over the real render');
   const loading = homePageHtml({ pro: false, loading: true, needs: [], cards: null });
   ok(/aria-busy="true"/.test(loading) && /Reading what needs you/.test(words(loading)), 'loading: skeletons with words for a screen reader');
   const missing = homePageHtml({ pro: false, needs: [], cards: HM.homeCards({}), missing: ['team'] });
-  ok(/Team’s brain could not be read just now/.test(words(missing)) && /Read again/.test(words(missing)), 'a part that could not be read is said, never silently dropped');
+  ok(/Team’s brain could not be read just now/.test(words(missing)) && /Check again/.test(words(missing)) && !/Read again/.test(words(missing)), 'a part that could not be read is said, never silently dropped; its re-read is "Check again" (V-8)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -270,7 +270,7 @@ section('§9 REAUDIT minor 4 (v4.11.1) — Home counts the remembered open dupli
   eq(HM.homeCards({ domains: [dom], now: NOW }).you.rows[0].word, String(header), 'the Your brain card counts the same number');
   // CONTROL: without the remembered pairs the summary would have said none (the bug).
   ok(HS.countChoicesAndFree(report).choices === 0 && HM.homeNeeds({ domains: [{ ...dom, health: { ...dom.health, choices: 0 } }], now: NOW }).length === 0, 'CONTROL: the report alone holds no choice, so the old count made Home say nothing');
-  // test-home's own "Read again" (§3) was checked, not renamed: V-8 renames it.
+  // V-8 (a), owner 2026-12-03: §3's re-read word is "Check again" (shared/verbs.js CHECK_AGAIN).
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

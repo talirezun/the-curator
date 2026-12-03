@@ -48,6 +48,7 @@ import { primaryCount, quietLine } from '../../shared/bands.js';
 import { drawerContent, drawerSection } from '../../shared/drawer.js';
 import { skeletonRows, skeletonBar } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
+import { CHECK_AGAIN } from '../../shared/verbs.js';
 import { SEND_REASON, SEND_REASON_SHORT, rowMeta } from './model.js';
 
 function esc(s) {
@@ -287,7 +288,7 @@ function peopleHtml(p, pro) {
     return '<div class="tb-card">' + (p.errorHtml || '') + '</div>';
   }
   const rows = Array.isArray(p.rows) ? p.rows : [];
-  const asOf = str(p.asOf) ? '<p class="tb-asof">' + esc(p.asOf) + ' <button type="button" class="kit-link" data-tb-act="people-refresh">Read again</button></p>' : '';
+  const asOf = str(p.asOf) ? '<p class="tb-asof">' + esc(p.asOf) + ' <button type="button" class="kit-link" data-tb-act="people-refresh">' + esc(CHECK_AGAIN) + '</button></p>' : '';
   if (!rows.length) return '<div class="tb-card"><p class="tb-quiet">Nobody has sent pages yet. People appear here after their first send.</p></div>' + asOf;
   if (pro) {
     const head = '<thead><tr><th scope="col" class="tb-th">Person</th><th scope="col" class="tb-th tb-num">Pages</th><th scope="col" class="tb-th">Share</th>' +

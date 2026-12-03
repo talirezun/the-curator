@@ -270,6 +270,7 @@ section('§4 the REAL page: every state, both modes; one primary by state');
   ok(/Pulled 1 day ago/.test(A.sw), '"Pulled 1 day ago", never "In sync"');
   ok(/Who wrote it/.test(A.sw) && /River/.test(A.sw) && /48 pages · 40%/.test(A.sw), '"Who wrote it": people who sent, each with their share');
   ok(/As of/.test(A.sw), 'the cached people are dated ("As of …")');
+  ok(/As of [^.]*Check again/.test(A.sw) && !/Read again|Refresh/.test(A.sw + A.pw), 'V-8 (a): the re-read beside "As of" is "Check again" (shared/verbs.js), never "Read again" or "Refresh", both modes');
   ok(/This connection/.test(A.sw) && !/Leave/.test(A.sw), 'This connection is a row; Leave is not on the page (it is in the drawer)');
   ok(/Ask Lab Notes/.test(A.sw), 'Ask ‹name› in the header (its copy is on this computer)');
   ok(/How Lab Notes moves/.test(A.simple), 'the flow picture (B-17) is drawn, named');
