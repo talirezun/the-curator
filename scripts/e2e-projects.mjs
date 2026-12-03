@@ -974,6 +974,8 @@ try {
         step(tag + ': c2 — ONE "Start here", on the first row that needs you, which is Next session’s first harness that needs you',
           start.firstNeed === null ? start.tagged.length === 0 : (start.tagged.length === 1 && start.tagged[0] === start.firstNeed && (nextFirst === null || nextFirst === start.firstNeed)),
           JSON.stringify({ start, nextFirst }));
+        // c2 is the list state, before a pick (the acceptance picture).
+        if (w === 1440 && !pro) await shot('c2-connect-agent-harness');
         step(tag + ': no sideways scroll inside the agent door', await page.evaluate(() => { const p = document.querySelector('#reader-root .reader-panel'); return !!p && p.scrollWidth <= p.clientWidth + 1; }));
         // A pick: the ring moves to step 2, step 1 is done with the name and Change.
         // Pick the row that needs you first ("Start here") when there is one; a
@@ -986,7 +988,7 @@ try {
         });
         step(tag + ': after a pick step 1 is ✓, Change goes back, and ONE ring on the first step left for a harness that needs you (none when every step is done)',
           picked.it[0] === 'done' && picked.change && (start.firstNeed ? picked.rings === 1 && picked.it.indexOf('now') >= 1 : (picked.rings === 1 || picked.it.every((x) => x === 'done'))), JSON.stringify({ picked, firstNeed: start.firstNeed }));
-        if (w === 1440 && !pro) await shot('c2-connect-agent-harness');
+        if (w === 1440 && !pro) await shot('c2-picked-agent-harness');
         // The other door, through its one quiet line.
         await pressAt('#reader-root [data-prj-connect="back"]');
         await until('the list again', () => !!document.querySelector('#reader-root [data-prj-connect="chat-door"]'), null, 8000);
