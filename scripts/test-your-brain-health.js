@@ -704,7 +704,7 @@ section('§J v4.11.1 (gate #14): the Recent changes drawer — the domain\'s nam
   const row2 = (/data-row-key="change:c2"[\s\S]*$/.exec(d.bodyHtml) || [''])[0];
   ok(/2 pages/.test(words(row2)), 'J CONTROL: a title that does not say its count keeps "2 pages" in the meta', words(row2).slice(0, 200));
   const css = readFileSync(join(ROOT, 'src/public/next/views/domain/health.css'), 'utf8');
-  ok(/\.yh-drawer-list \.cur-fold-item-main\.mono \{ font-family: var\(--font-sans\); \}/.test(css) && /class="mono cur-fold-item-main/.test(d.bodyHtml) && /yh-drawer-list/.test(d.bodyHtml),
+  ok(/\.yh-drawer-list \.dm-issue-main\.mono \{ font-family: var\(--font-sans\); \}/.test(css) && /class="mono cur-fold-item-main[^"]*\bdm-issue-main\b/.test(d.bodyHtml) && /yh-drawer-list/.test(d.bodyHtml),
     'J: the drawer\'s change text is in the normal face (its .mono main is set to the sans face inside .yh-drawer-list, which beats shell.css .mono)');
 }
 

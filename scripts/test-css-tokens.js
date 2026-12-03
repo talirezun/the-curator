@@ -1840,6 +1840,14 @@ const FROZEN_PX_CEILING = new Map([
     max: 1,
     note: '.rail-badge\'s `/15px` is a LINE-HEIGHT matched to the badge\'s 15px box, ' +
           'not a frozen font size — see the block above this map.' }],
+  // v4.11.1 (owner bug: the health ring's centre crossed its stroke): the ring is a
+  // FIXED 88-unit picture whose inner circle is 59 units wide, so its centre text is
+  // sized in the ring's own units (16 and 10) — a --text-* step would grow with the
+  // text-size control and cross the stroke again. The exact figures are in the
+  // legend beside it, which does follow the text size. Pinned in test-page-language §1b.
+  ['src/public/next/shared/viz.css', {
+    max: 2,
+    note: '.kit-ring-c-fig / .kit-ring-c-cap: the health ring centre, sized in the ring\'s own units so it always fits inside the ring.' }],
 ]);
 
 const frozenByFile = new Map();
