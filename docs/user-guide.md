@@ -3177,10 +3177,17 @@ the header and on the Send row.
    sent); your own row's badge reads *You*. An admin removes someone from **their** drawer.
 5. **This connection**: one block, the same in Simple and Pro. Its row says your GitHub token's
    state, **checked when the page opens** in the same read as Who wrote it and kept with it for ten
-   minutes: *✓ Token works · checked just now* (it can read the repository AND send to it — v4.11.2: the same page open also asks GitHub what the token may do, once, kept with the reading), *✕ Can't send · read only* (GitHub lets it read but not send, so Send would fail; the page says how to fix it), *○ Can't check now* (offline), *✕ Token rejected*
-   (the page also says what to do — also when GitHub answers "not found", which is what a token that
-   lost access to a private repository sees), or *○ Can't tell yet* when nobody has sent anything the
-   read could prove the token with. A failed read is never followed by an older *✓ Token works*: the
+   minutes: *✓ Token works · checked just now* (the token read the repository, and GitHub's
+   repository permissions say it may send — v4.11.2: the same page open asks GitHub once, kept with
+   the reading). Those permissions are GitHub's answer for the repository; a fine-grained token
+   limited to reading its contents can still show ✓, and then a **Send** that GitHub refuses says so.
+   *✕ Can't send · read only* (GitHub's permissions say it may read but not send, so Send would
+   fail; the page says how to fix it — a **read-only member** never sends, so for them this reads
+   ✓ with no notice), *○ Can't check now* (offline, or GitHub is limiting requests — a rate limit is
+   never read as a rejected token), *✕ Token rejected* (the page also says what to do — also when
+   GitHub answers "not found", which is what a token that lost access to a private repository sees).
+   Since the repository's permissions answer even before anyone has sent, *○ Can’t tell yet* is no
+   longer drawn on the row for a GitHub brain (v4.11.2). A failed read is never followed by an older *✓ Token works*: the
    newest verdict stays until a newer read replaces it (v4.11.2). Pro adds the facts under the row, in the same block: **Repository**
    (*owner/name · branch*), **Your copy** by name (*Lab Notes · read-only, on this computer*), **Last
    combine**, **Pages that failed to send** and **Admin token** (*kept on this computer*). The row's
