@@ -47,6 +47,8 @@ const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
 /** The question, the field's hint, and how many "others" show before a fold. */
 export const PICK_QUESTION = 'Which do you use?';
 export const PICK_HINT = 'An app, an editor or a command: “VS Code”, “ChatGPT”, “claude”…';
+/** v4.11.2 (screen c1): the chat door's hint — it lists apps, not editors or commands. */
+export const CHAT_PICK_HINT = 'An app or a name: “Claude”, “ChatGPT”…';
 export const PICK_FOLD_AFTER = 3;
 /** The two doors' names (one name per thing). */
 export const AGENT_DOOR = 'Connect an agent harness';
@@ -311,13 +313,14 @@ export function pickCountWords(m) {
  */
 export function pickStepHtml(o = {}) {
   const id = str(o.inputId) || 'kit-pick-q';
+  const hint = o.door === 'knowledge' ? CHAT_PICK_HINT : PICK_HINT;
   return '<div class="kit-pick" data-part="harness-pick">'
     + '<h3 class="kit-pick-q" id="' + esc(id) + '-label">' + esc(PICK_QUESTION) + '</h3>'
     + '<div class="kit-pick-search">'
     + '<svg class="kit-pick-glass" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>'
     + '<input type="search" class="kit-pick-input" id="' + esc(id) + '" aria-labelledby="' + esc(id) + '-label" aria-describedby="' + esc(id) + '-hint" aria-controls="' + esc(id) + '-list"'
-    + ' placeholder="' + esc(PICK_HINT) + '" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(str(o.query)) + '">'
-    + '<span class="visually-hidden" id="' + esc(id) + '-hint">' + esc(PICK_HINT) + '</span>'
+    + ' placeholder="' + esc(hint) + '" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(str(o.query)) + '">'
+    + '<span class="visually-hidden" id="' + esc(id) + '-hint">' + esc(hint) + '</span>'
     + '</div>'
     + '<p class="visually-hidden" id="' + esc(id) + '-count" role="status" aria-live="polite">' + esc(o.countWords || '') + '</p>'
     + '<div class="kit-pick-results" id="' + esc(id) + '-list">' + (typeof o.listHtml === 'string' ? o.listHtml : skeletonRows(4)) + '</div>'

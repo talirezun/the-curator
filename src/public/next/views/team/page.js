@@ -306,7 +306,9 @@ function peopleHtml(p, pro) {
   }
   const rows = Array.isArray(p.rows) ? p.rows : [];
   const asOf = str(p.asOf) ? '<p class="tb-asof">' + esc(p.asOf) + ' <button type="button" class="kit-link" data-tb-act="people-refresh">' + esc(CHECK_AGAIN) + '</button></p>' : '';
-  if (!rows.length) return '<div class="tb-card"><p class="tb-quiet">Nobody has sent pages yet. People appear here after their first send.</p></div>' + asOf;
+  // v4.11.2 (screen t6 #10): the empty state is a normal row — icon · words · line.
+  if (!rows.length) return '<div class="tb-card"><div class="tb-row tb-people-empty"><span class="tb-row-ic" aria-hidden="true">' + markerShape('off', 14) + '</span><span class="tb-row-text">'
+    + '<span class="tb-row-title">Nobody has sent yet</span><span class="tb-row-line">you appear here after your first send</span></span></div></div>' + asOf;
   if (pro) {
     const head = '<thead><tr><th scope="col" class="tb-th">Person</th><th scope="col" class="tb-th tb-num">Pages</th><th scope="col" class="tb-th">Share</th>' +
       '<th scope="col" class="tb-th tb-num">Sends ' + infoTip({ id: 'tb-sends-info', key: 'team.sends' }) + '</th><th scope="col" class="tb-th">Last sent</th><th scope="col" class="tb-th">First sent</th>' +

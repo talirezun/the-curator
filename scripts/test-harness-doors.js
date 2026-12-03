@@ -621,5 +621,16 @@ section('§13 A1 · A2 · A8 (v4.11.2 audit) — an own entry that does not work
   else process.env.CURATOR_TEST_INSTALL_PLATFORM = platformBefore;
 }
 
+section('§14 v4.11.2 screen c1 — the chat door\'s search hint names apps, not editors or commands');
+{
+  const chat = HP.pickStepHtml({ door: 'knowledge', inputId: 'q1' });
+  const agent = HP.pickStepHtml({ door: 'project', inputId: 'q2' });
+  ok(/placeholder="An app or a name: “Claude”, “ChatGPT”…"/.test(chat) && !/VS Code|command/.test(chat.split('placeholder=')[1].split('"')[1]),
+    'c1: the chat door says "An app or a name: “Claude”, “ChatGPT”…"', chat.slice(0, 300));
+  ok(agent.includes('placeholder="' + HP.PICK_HINT + '"'), '…the agent door keeps its own hint (editors and commands)');
+  const cc = CC.connectChatHtml ? CC.connectChatHtml({}) : '';
+  ok(!cc || /An app or a name/.test(cc), '…and the real chat door markup uses it', cc.slice(0, 200));
+}
+
 console.log('\n' + (failed ? '✗' : '✓') + ' test-harness-doors: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

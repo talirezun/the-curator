@@ -115,7 +115,7 @@ export function chatDoorHtml(m, o = {}) {
     const list = m.loading ? pickSkeletonHtml() : pickListHtml(m.pick, { pro: m.pro, machineWord: m.machineWord });
     // ONE layout with the agent door: rail → question, search, list → cross.
     return '<div class="cc-door" data-door="knowledge">' + rail
-      + pickStepHtml({ inputId: INPUT_ID, query: o.query || '', listHtml: list, countWords: m.loading ? '' : pickCountWords(m.pick) })
+      + pickStepHtml({ door: 'knowledge', inputId: INPUT_ID, query: o.query || '', listHtml: list, countWords: m.loading ? '' : pickCountWords(m.pick) })
       + cross + '</div>';
   }
   const e = m.entry;
