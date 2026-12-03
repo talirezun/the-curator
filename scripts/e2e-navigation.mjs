@@ -726,11 +726,40 @@ try {
     x4: { id: 'x4', w: 1440, h: 900, cpu: 4, reduced: false, cold: false, pixels: true },
     reduced: { id: 'reduced', w: 1440, h: 900, cpu: 1, reduced: true, cold: false, pixels: true },
   };
+  // Reaudit m22 / minor 1 (2026-12-03): the phone menu's keys, with real key
+  // events at 375 px — Escape closes it and focus lands on the menu button;
+  // Tab never leaves the open menu for the page under the scrim.
+  const phoneMenuKeys = async () => {
+    console.log('\n── the phone menu\'s keys (375)');
+    await page.setViewport(375, 812, 1);
+    await loadAt('home');
+    const openMenu = async () => {
+      const m = await page.evaluate(() => { const b = document.getElementById('rail-menu-toggle'); if (!b || !b.getClientRects().length) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, open: b.getAttribute('aria-expanded') === 'true' }; });
+      if (!m) return false;
+      if (!m.open) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: m.x, y: m.y }); await page.click(m.x, m.y, { settleMs: 40 }); await delay(300); }
+      return page.evaluate(() => document.body.classList.contains('rail-open'));
+    };
+    const state = () => page.evaluate(() => ({ open: document.body.classList.contains('rail-open'),
+      onToggle: document.activeElement && document.activeElement.id === 'rail-menu-toggle',
+      inRail: !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#rail')),
+      onBody: document.activeElement === document.body, what: document.activeElement ? (document.activeElement.id || document.activeElement.className || document.activeElement.tagName) : '' }));
+    check('PM', '375: the menu opens from its button', await openMenu());
+    await page.pressKey('Escape');
+    const e = await state();
+    check('PM', '375: Escape closes the open menu and focus lands on the menu button (m22)', !e.open && e.onToggle, JSON.stringify(e));
+    check('PM', '375: the menu opens again', await openMenu());
+    let left = null;
+    for (let i = 0; i < 24; i++) { await page.pressKey('Tab', { settleMs: 30 }); const t = await state(); if (!t.open || !t.inRail) { left = { i, ...t }; break; } }
+    check('PM', '375: 24 Tabs never leave the open menu (minor 1)', left === null, JSON.stringify(left));
+    await page.pressKey('Escape');
+  };
+
   const results = {};
   for (const id of SY_ONLY ? [] : PROFILES) {
     if (!PROF[id]) throw new Error('unknown profile ' + id);
     worst = null;
     results[id] = await runProfile(PROF[id]);
+    if (id === '375') await phoneMenuKeys();
     if (worst) {
       const dir = path.join(OUT, 'frames', worst.label); mkdirSync(dir, { recursive: true });
       const press = allRows.length ? null : null; void press;
