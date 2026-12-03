@@ -184,7 +184,7 @@ section('§4 audit M2 / G4 and m6 — cached first, quiet re-check; a kept-from-
     'audit M3: the hidden Checking… place keeps its SVG (same width) but has NO spinning element; on, it spins');
   // Reaudit m11: the CSS backstop — whatever the markup, nothing animates in the hidden place.
   { const css = readFileSync(join(ROOT, 'src/public/next/views/projects/projects.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    const rule = /(^|\})\s*([^{}]*\.prj-checking:not\(\[data-on\]\)[^{}]*)\{([^}]*)\}/m.exec(css);
+    const rule = [...css.matchAll(/(^|\})\s*([^{}]*\.prj-checking:not\(\[data-on\]\)[^{}]*)\{([^}]*)\}/gm)].find((m) => /animation/.test(m[3])) || null;
     const sels = rule ? rule[2].split(',').map((x) => x.trim()) : [];
     ok(!!rule && /animation:\s*none/.test(rule[3]) && sels.includes('.prj-checking:not([data-on]) svg') && sels.includes('.prj-checking:not([data-on]) svg *'),
       'm11: projects.css stops every animation under the hidden Checking… place (its svg and all inside)'); }
