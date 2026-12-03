@@ -184,6 +184,8 @@ const ISSUE_PAGE = 20;
 const DESTRUCTIVE_FIX_TYPES = new Set(['crossFolderDupes', 'hyphenVariants']);
 function buttonRingHtml() { return ''; }
 function formatUsdHonest(v) { return '$' + v; }
+function formatUsdTypical(v) { return '$' + v; }
+function kitButton(o) { return '<button class="btn btn-primary" data-action="' + ((o.attrs || {})['data-action'] || '') + '"' + (o.disabled ? ' disabled' : '') + '>' + o.label + '</button><span class="cur-action-cost"></span>'; }
 function aiActionDisabledAttrs() { return ''; }
 function renderConfirmCard() { return ''; }
 function renderPendingPlan() { return ''; }

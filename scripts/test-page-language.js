@@ -1198,7 +1198,7 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
     // a steps cell and a handoff line (each a needs-you STATE), nothing is amber.
     if (!isCalm) {
       const rest = html.replace(/<section class="kit-home-needs"[\s\S]*?<\/section>/, '')
-        .replace(/kit-mk-needs-you|kit-count-need|kit-viz-need-cell|kit-home-need[\w-]*|class="kit-ho-line is-need kit-viz-need"|kit-ho-pick is-need|kit-file is-needs-you|kit-st-cell is-needs-you|kit-st-row is-need|is-needs-you|prj-needs-line/g, '');
+        .replace(/kit-mk-needs-you|kit-count-need|kit-viz-need-cell|kit-home-need[\w-]*|class="kit-ho-line is-need kit-viz-need"|kit-ho-pick is-need|kit-file is-needs-you|kit-st-cell is-needs-you|kit-st-row is-need|is-needs-you|prj-needs-line|prj-needs-link/g, ''); // prj-needs-link: v4.11.2 F2, the count that links to the home
       ok(!NEED_RE.test(rest), m + ': no other need mark outside the home, the markers, the counts, the cells and the lines', (rest.match(/class="[^"]*need[^"]*"/) || [''])[0]);
     }
     ok(!/How this works|Learn more/.test(text(html)), m + ': no "How this works" / "Learn more" word marks');

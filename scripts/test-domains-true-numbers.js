@@ -62,7 +62,7 @@ const { formatDayAge, formatAge } = await import(pathToFileURL(path.join(REPO, '
 const { ageWordsFor } = await import(pathToFileURL(path.join(REPO, 'src/public/next/shared/age-ticker.js')).href);
 // v3.89.0: the Dismissed group is the section kit's fold row (real functions).
 const { SECTION_KIT } = await import('./test-helpers/section-kit.js');
-const { formatUsdHonest } = await import(pathToFileURL(path.join(REPO, 'src/public/next/shared/format-usd.js')).href);
+const { formatUsdHonest, formatUsdTypical } = await import(pathToFileURL(path.join(REPO, 'src/public/next/shared/format-usd.js')).href);
 
 const SRC = readFileSync(path.join(REPO, 'src/public/next/views/domains.js'), 'utf8');
 
@@ -492,8 +492,9 @@ section('11. F9 — staleHealthSlugs');
 // ═══════════════════════════════════════════════════════════════════════════
 section('12. F10 — the compact cost badge is an estimate');
 {
-  const { costReadout } = sandbox(['formatUsd', 'costReadout'], { formatUsdHonest });
-  ok(costReadout({ estimatedUsd: 0.03 }, { compact: true }) === '≈ $0.03', '12.1 the badge reads "≈ $0.03"', costReadout({ estimatedUsd: 0.03 }, { compact: true }));
+  const { costReadout } = sandbox(['formatUsd', 'costReadout'], { formatUsdHonest, formatUsdTypical });
+  // v4.11.2 (D1): the compact figure is the kit's one price format (formatUsdTypical), "≈ $0.030".
+  ok(costReadout({ estimatedUsd: 0.03 }, { compact: true }) === '≈ ' + formatUsdTypical(0.03), '12.1 the badge reads "≈ ' + formatUsdTypical(0.03) + '" (the kit\'s one format)', costReadout({ estimatedUsd: 0.03 }, { compact: true }));
   ok(costReadout({ estimatedUsd: 0.03 }) === '$0.03', '12.2 CONTROL — the full form (after "Estimated cost") is unprefixed');
 }
 

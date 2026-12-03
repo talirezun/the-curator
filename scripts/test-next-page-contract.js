@@ -43,7 +43,8 @@ import { renderOverview } from '../src/public/next/shared/overview.js';
 import { renderStatus, renderDescription, renderViewHeader } from '../src/public/next/shared/text.js';
 import { freshnessTier, formatAge } from '../src/public/next/shared/age.js';
 import { explainerMark } from '../src/public/next/shared/explainer.js';
-import { formatUsdHonest } from '../src/public/next/shared/format-usd.js';
+import { formatUsdHonest, formatUsdTypical } from '../src/public/next/shared/format-usd.js';
+import { button as kitButton } from '../src/public/next/shared/button.js';
 import { renderRunsOn, renderSpent, aiActionDisabledAttrs } from '../src/public/next/shared/ai-run.js';
 import { renderMcpPage, baseState, SETTINGS_SRC } from './test-helpers/mcp-page-sandbox.js';
 import { deskFixture, pair as deskPair } from './test-helpers/review-desk-fixture.js';
@@ -248,7 +249,7 @@ function renderDomainHealth(stateOver) {
     renderMirrorNote: () => renderStatus({ title: 'This domain is a read-only Shared Brain mirror', detail: 'Fixes here would be overwritten on the next Pull — fix issues in your personal contributing domain, then push from Sync.' }),
     activeSemanticScan: () => (stateOver && stateOver.semanticScan) || null,
     compareAll: { reading: () => null, actions: (slug, next) => next, line: () => '', running: () => false, onClick: () => false, afterPaint() {}, sync() {}, noteQuote() {}, acknowledge() {}, forgetQuote() {} },
-    renderMonitor, freshnessTier, formatAge, renderStatus, renderDescription, explainerMark, formatUsdHonest,
+    renderMonitor, freshnessTier, formatAge, renderStatus, renderDescription, explainerMark, formatUsdHonest, formatUsdTypical, kitButton,
     renderRunsOn, renderSpent, aiActionDisabledAttrs,
     progressRingHtml: () => '<span class="cur-ring"></span>', ringValueFromCounts: () => null,
     // Your brain › Health (B-4 … B-8): the real model, page and kit parts.
@@ -493,7 +494,8 @@ function healthContractViolations(html) {
       hasClass(p, 'yh-lane-choices-pro') || hasClass(p, 'yh-lane-unchecked-pro') || hasClass(p, 'dm-confirm-card'));
     if (hasClass(n, 'btn-ai') || hasClass(n, 'kit-btn-paid')) {
       if (!inAi) bad.push('btn-ai outside a choice or Not checked yet');
-      const costed = (n.children || []).some((c) => hasClass(c, 'cur-action-cost'));
+      // v4.11.2 (A5): the kit's paid button carries its price in .kit-btn-cost.
+      const costed = (n.children || []).some((c) => hasClass(c, 'cur-action-cost') || hasClass(c, 'kit-btn-cost'));
       const quiet = 'disabled' in n.attrs || n.attrs['aria-busy'] === 'true';
       if (!costed && !quiet) bad.push('an AI button with no cost');
     }
@@ -549,7 +551,7 @@ for (const p of PAGES) {
   const full = renderDomainHealth(lane({}));
   ok(pressRuleViolations(full + '<div class="dm-lane-title">Free repairs</div>').some((v) => /appears 2 times/.test(v)), 'CONTROL — a lane title twice goes red');
   ok(pressRuleViolations(full + '<button class="btn btn-ai">Go<span class="cur-action-cost">$1</span></button>').some((v) => /outside a choice/.test(v)), 'CONTROL — an AI button outside a choice goes red');
-  ok(pressRuleViolations(full.replace(/<span class="cur-action-cost[^"]*">[^<]*<\/span>/g, '')).some((v) => /with no cost/.test(v)), 'CONTROL — an AI button with no cost goes red');
+  ok(pressRuleViolations(full.replace(/<span class="(cur-action-cost|kit-btn-cost)[^"]*">[^<]*<\/span>/g, '')).some((v) => /with no cost/.test(v)), 'CONTROL — an AI button with no cost goes red');
   ok(pressRuleViolations(full + '<button class="btn btn-primary">Go</button>').some((v) => /btn-primary/.test(v)), 'CONTROL — a primary button outside the first choice and Repair goes red');
   ok(pressRuleViolations(full + '<div class="dm-confirm-card"><button class="btn btn-danger">Delete</button></div>').some((v) => /does not name/.test(v)), 'CONTROL — a danger button that names nothing goes red');
   ok(pressRuleViolations(full + '<div>Fix the orphan pages</div>').some((v) => /banned word/.test(v)), 'CONTROL — a banned word goes red');

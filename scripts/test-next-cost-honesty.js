@@ -78,7 +78,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-import { formatUsdHonest } from '../src/public/next/shared/format-usd.js';
+import { formatUsdHonest, formatUsdTypical } from '../src/public/next/shared/format-usd.js';
 import { __testing as queueTesting } from '../src/brain/ingest-queue.js';
 import { makeUsageAccumulator } from '../src/brain/ingest.js';
 
@@ -213,12 +213,12 @@ const DOMAINS_FNS = [
 let domainsSandbox;
 try {
   domainsSandbox = new Function(
-    'formatUsdHonest',
+    'formatUsdHonest', 'formatUsdTypical',
     'let state = {};\n' +
     DOMAINS_FNS.map((n) => extractFunction(domainsSrc, n, 'domains.js')).join('\n\n') + '\n' +
     `return { ${DOMAINS_FNS.join(', ')},
        __state: () => state, __setState: (s) => { state = s; } };`
-  )(formatUsdHonest);
+  )(formatUsdHonest, formatUsdTypical);
 } catch (err) {
   console.log('FATAL: could not build the domains.js sandbox — ' + err.message);
   process.exit(1);
@@ -590,7 +590,7 @@ section('5. DEFECT 1 — wiring (SOURCE GUARDS, stated as such)');
 // ═══════════════════════════════════════════════════════════════════════
 section('6. DEFECT 2 — one formatter, and the gap that could not be closed');
 // ═══════════════════════════════════════════════════════════════════════
-ok(/^import \{ formatUsdHonest \} from '\.\.\/shared\/format-usd\.js';$/m.test(domainsCode),
+ok(/^import \{ formatUsdHonest(, formatUsdTypical)? \} from '\.\.\/shared\/format-usd\.js';$/m.test(domainsCode),
    'views/domains.js imports the shared formatter');
 ok(/^import \{ formatUsdHonest \} from '\.\.\/shared\/format-usd\.js';$/m.test(ingestViewCode),
    'views/ingest.js imports the shared formatter');

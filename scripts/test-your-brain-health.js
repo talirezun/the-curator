@@ -46,8 +46,8 @@ const { renderRunsOn, renderSpent, aiActionDisabledAttrs } = await import('../sr
 const { renderStatus } = await import('../src/public/next/shared/text.js');
 const { marker } = await import('../src/public/next/shared/status.js');
 const DRAWER = await import('../src/public/next/shared/drawer.js');
-const { infoTip } = await import('../src/public/next/shared/button.js');
-const { formatUsdHonest } = await import('../src/public/next/shared/format-usd.js');
+const { infoTip, button: kitButton } = await import('../src/public/next/shared/button.js');
+const { formatUsdHonest, formatUsdTypical } = await import('../src/public/next/shared/format-usd.js');
 
 let pass = 0;
 let fail = 0;
@@ -101,7 +101,7 @@ function world(opts) {
   const o = opts || {};
   const inject = {
     ...SECTION_KIT,
-    ...MODEL, ...PAGE, marker, infoTip, renderRunsOn, renderSpent, aiActionDisabledAttrs, renderStatus, formatUsdHonest,
+    ...MODEL, ...PAGE, marker, infoTip, renderRunsOn, renderSpent, aiActionDisabledAttrs, renderStatus, formatUsdHonest, formatUsdTypical, kitButton,
     drawerContent: DRAWER.drawerContent, drawerSection: DRAWER.drawerSection, drawerChecks: DRAWER.drawerChecks, drawerNote: DRAWER.drawerNote,
     escapeHtml: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     icon: () => '', buttonRingHtml: () => '<span class="ring"></span>', formatAge: () => '2 min ago',
@@ -290,7 +290,7 @@ const primaries = (html) => [...html.matchAll(/<button[^>]*class="btn btn-primar
   const oh = RENDER({ report: only, mutate: (w) => { w.state.estimates.orphans = { estimatedUsd: 0.003, priceKnown: true }; } }).html;
   p = primaries(oh);
   ok(p.length === 1 && /Suggest links/.test(p[0]) && /\$0\.003/.test(p[0]), 'a paid first choice is the primary, its price on it', JSON.stringify(p));
-  ok(/btn btn-primary kit-btn-paid/.test(oh) && !/btn-primary btn-ai/.test(oh), '…in the kit\'s paid-primary face (never a restyled btn-ai)');
+  ok(/class="btn btn-primary[^"]*\bkit-btn-paid\b/.test(oh) && !/btn-primary btn-ai/.test(oh), '…in the kit\'s paid-primary face (never a restyled btn-ai)');
   {
     const paid = new Function(extract(SRC, 'healthIsPaid') + '\nreturn healthIsPaid;')();
     const el = (c) => ({ classList: { contains: (x) => c.split(' ').includes(x) } });

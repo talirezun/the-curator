@@ -43,7 +43,7 @@ import path from 'node:path';
 // (a non-zero cost must never render as '$0.0000'), so the sandbox has to
 // be given the REAL implementation. Injecting the real module — not a
 // stub — is what keeps this suite's costReadout assertions meaningful.
-import { formatUsdHonest } from '../src/public/next/shared/format-usd.js';
+import { formatUsdHonest, formatUsdTypical } from '../src/public/next/shared/format-usd.js';
 // v3.67.0 — the run line and the text roles, REAL (the kit and the renderers
 // domains.js imports), so the Quick maintenance assertions below measure the
 // markup that ships.
@@ -105,7 +105,7 @@ function buildSandbox(src, names, inject) {
 section('5. costReadout extracts and runs from the real domains.js source');
 let costReadout;
 {
-  const sandbox = buildSandbox(domainsSrc, ['formatUsd', 'costReadout'], { formatUsdHonest });
+  const sandbox = buildSandbox(domainsSrc, ['formatUsd', 'costReadout'], { formatUsdHonest, formatUsdTypical });
   costReadout = sandbox.costReadout;
   ok(typeof costReadout === 'function', 'costReadout extracted as a callable function');
 }
@@ -115,7 +115,8 @@ section('6. costReadout — known-price rendering is UNCHANGED (control)');
 {
   const priced = { estimatedUsd: 0.0042, priceKnown: true, costNote: null };
   eq(costReadout(priced), '$0.0042', 'known sub-cent price → formatUsd(0.0042) unchanged');
-  eq(costReadout(priced, { compact: true }), '\u2248 $0.0042', 'known price in compact mode is the same figure, marked "≈" (v3.72.1: the badge is an estimate)');
+  // v4.11.2 (D1): compact uses the kit's ONE price format (formatUsdTypical), still marked "≈".
+  eq(costReadout(priced, { compact: true }), '\u2248 ' + formatUsdTypical(0.0042), 'known price in compact mode is the kit\'s one format, marked "≈" (v3.72.1: the badge is an estimate)');
   const bigPrice = { estimatedUsd: 1.5, priceKnown: true };
   eq(costReadout(bigPrice), '$1.50', 'known price >= 1c uses the 2-decimal formatUsd branch, unchanged');
 
@@ -201,7 +202,7 @@ section('15. Mutation proof — costReadout (behavioural RED, then restore)');
   ok(brokenSrc !== goodSrc,
     'the mutation actually changed the source text (precondition: a no-op mutation would prove nothing)');
 
-  const brokenFn = new Function('formatUsdHonest', `${brokenSrc}\nreturn costReadout;`)(formatUsdHonest);
+  const brokenFn = new Function('formatUsdHonest', 'formatUsdTypical', `${brokenSrc}\nreturn costReadout;`)(formatUsdHonest, formatUsdTypical);
   const unpriced = {
     estimatedUsd: null, priceKnown: false,
     costNote: 'Cost estimate unavailable — no published price for model "x".',
@@ -219,7 +220,7 @@ section('15. Mutation proof — costReadout (behavioural RED, then restore)');
 
   // Restore: re-extract from the UNMODIFIED source (never write back to disk)
   // and confirm the real function is unaffected and still passes.
-  const restoredFn = new Function('formatUsdHonest', `${goodSrc}\nreturn costReadout;`)(formatUsdHonest);
+  const restoredFn = new Function('formatUsdHonest', 'formatUsdTypical', `${goodSrc}\nreturn costReadout;`)(formatUsdHonest, formatUsdTypical);
   ok(restoredFn(unpriced) === unpriced.costNote,
     'RESTORED: the real (unmutated) function is unaffected and passes again');
   eq(goodSrc, extractFn(domainsSrc, 'costReadout'),
@@ -244,7 +245,7 @@ const PRICED = { job: 'wiki-health', jobLabel: 'Wiki health', needsKey: false, p
 const NOKEY = { job: 'wiki-health', jobLabel: 'Wiki health', needsKey: true };
 function quickSandbox(state) {
   const kit = {
-    state, formatUsdHonest, renderRunsOn, renderSpent, aiActionDisabledAttrs, renderStatus, renderDescription,
+    state, formatUsdHonest, formatUsdTypical, renderRunsOn, renderSpent, aiActionDisabledAttrs, renderStatus, renderDescription,
     GIT_UNDO_NOTE, escapeHtml: (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'),
     icon: (n) => '<svg data-icon="' + n + '"></svg>', buttonRingHtml: () => '<RING/>',
     ...SECTION_KIT,
@@ -311,8 +312,9 @@ section('17. A key → one run line under the bar; the per-button cost badges st
     'ONE line under the bar, the kit\'s group form (region B)');
   ok(/title="Gemini · gemini-2\.5-flash-lite"/.test(line), '…the model by its label, Provider · id in the title');
   eq((html.match(/class="ai-run"/g) || []).length, 1, 'exactly one run line for the three actions, never one per button');
-  ok(/<span class="cur-action-cost dm-quick-cost">≈ \$0\.0040<\/span>/.test(html) && /<span class="cur-action-cost dm-quick-cost">≈ \$0\.0020<\/span>/.test(html),
-    'each button keeps its compact cost badge (costReadout)');
+  // v4.11.2 (D1): the badge is the kit's one format (formatUsdTypical).
+  ok(html.includes('<span class="cur-action-cost dm-quick-cost">≈ ' + formatUsdTypical(0.004) + '</span>') && html.includes('<span class="cur-action-cost dm-quick-cost">≈ ' + formatUsdTypical(0.002) + '</span>'),
+    'each button keeps its compact cost badge (costReadout), in the kit\'s one format');
   ok(html.indexOf('class="ai-run"') > html.lastIndexOf('</details>'), 'the line is not behind a chevron (v3.16.1)');
   // The route may not have sent runsOn (an older backend): the probe then
   // rebuilds one from provider/model, and the line still names the model.
