@@ -98,7 +98,31 @@
    names kept (one name per thing), and fades at its edge so a third tab
    reads as "more", never as cut off. */
 @media (max-width: 520px) {
-  .kit-tabs { overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, black 82%, transparent); mask-image: linear-gradient(90deg, black 82%, transparent); }
+  .kit-tabs { overflow-x: auto; scrollbar-width: none; }
   .kit-tabs::-webkit-scrollbar { display: none; }
   .kit-tab { flex: none; }
+  /* Gate final #18: the "more" hint is a › with its own fade, held at the
+     strip's right edge (sticky). It is drawn by a scroll-driven animation on
+     the strip: shown while there is more to the right, gone at the end, and
+     never drawn when the tabs fit (no scroll range: the animation does not
+     apply and it stays at opacity 0). */
+  .kit-tabs::after {
+    content: "›";
+    position: sticky;
+    right: 0;
+    flex: none;
+    margin-left: auto;
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding: 0 var(--space-2) 0 var(--space-8);
+    color: var(--text-2);
+    font-size: var(--text-md);
+    background: linear-gradient(90deg, transparent, var(--canvas) 55%);
+    pointer-events: none;
+    opacity: 0;
+    animation: kit-tabs-more linear both;
+    animation-timeline: scroll(nearest inline);
+  }
 }
+/* (its keyframes, kit-tabs-more, live in shell.css: a kit sheet holds class rules only) */

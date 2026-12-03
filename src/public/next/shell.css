@@ -3117,3 +3117,11 @@ body.guide-docked .main {
 .reader-panel-drawer > .reader-header > .reader-path { display: none; }
 :root:not([data-pro="on"]) .reader-panel-drawer > .reader-header > .reader-keycap { display: none; }
 .reader-panel-drawer > .reader-header > .reader-close { margin-left: auto; }
+
+/* The kit tab strip's "more" hint (shared/tabs.css, gate final #18): shown
+   while the strip has more to its right, gone at its end. */
+@keyframes kit-tabs-more {
+  from { opacity: 1; }
+  88% { opacity: 1; }
+  to { opacity: 0; }
+}
