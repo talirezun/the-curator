@@ -16,18 +16,11 @@
 .kit-pick-list { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); overflow: hidden; }
 .kit-pick-list > .kit-row + .kit-row,
 .kit-pick-list > .kit-pick-more { border-top: 1px solid var(--border-subtle); }
-/* v4.11.2 (E3): the fold is ONE row like the others — "10 more · names…" on
-   one line cut with an ellipsis, the chevron at its end; opened, its body is
-   the same rows, edge to edge. */
-.kit-pick-more > .cur-fold-summary { flex-wrap: nowrap; padding: var(--space-5) var(--space-6); gap: var(--space-4); }
-.kit-pick-more > .cur-fold-summary > svg { order: 2; margin-left: auto; transform: rotate(90deg); }
-.kit-pick-more[open] > .cur-fold-summary > svg { transform: rotate(-90deg); }
-.kit-pick-more > .cur-fold-summary > .cur-fold-label { order: 1; display: flex; gap: var(--space-4); min-width: 0; flex: 1 1 auto; align-items: baseline; }
+/* v4.11.2 (E3): the fold's one line — "10 more" then the first names, cut
+   with an ellipsis (the row shape itself is section.css's cur-fold-row). */
 .kit-pick-more-n { flex: none; color: var(--text); font-weight: var(--weight-medium); }
 .kit-pick-more-names { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
 .kit-pick-more-names::before { content: "· "; color: var(--text-3); }
-.kit-pick-more > .cur-fold-body { padding: 0; }
-.kit-pick-more > .cur-fold-body > .kit-row { border-top: 1px solid var(--border-subtle); }
 .kit-pick-empty { margin: 0; font: var(--weight-regular) var(--text-sm)/1.4 var(--font-sans); color: var(--text-2); }
 .kit-pick-two { margin: 0; }
 /* The chosen harness's head: "Runs in …" and the one-setup sentence. */

@@ -47,6 +47,7 @@ const { button, infoTip } = await import('../src/public/next/shared/button.js');
 const { explainerMark } = await import('../src/public/next/shared/explainer.js');
 const { identitySlotClass } = await import('../src/public/next/shared/sidebar.js');
 const { primaryCount } = await import('../src/public/next/shared/bands.js');
+const DR = await import('../src/public/next/shared/drawer.js');
 
 let pass = 0;
 let fail = 0;
@@ -479,6 +480,8 @@ section('§5 the drawers');
   const sw = words(sj.bodyHtml + sj.drawer.footHtml);
   ok(/Join/.test(sw) && /Start a new one/.test(sw) && /The invite code/.test(sw) && /Continue to join/.test(sw), 'Start or join: two doors, the join steps, the invite code, Continue');
   ok(/the app does not create it/.test(words(TP.startJoinDrawer({ chosen: 'start' }).bodyHtml)), 'Start: the repository is made on GitHub first');
+  // v4.11.2 (E7): the drawer carries Team's brain, so the wizard rail's ring is drawn in its colour.
+  ok(/<div class="kit-drawer" data-kit-drawer data-brain="team">[\s\S]*data-rail-kind="wizard"/.test(DR.drawerMarkup(sj)), 'E7: the Start or join drawer carries data-brain="team" around its wizard rail');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

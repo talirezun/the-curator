@@ -3115,10 +3115,9 @@ body.guide-docked .main {
 /* ── A DRAWER'S BAR (fix round A, gate #18) ─────────────────────────────────
    A kit drawer names itself in its own head (kicker, title), so the reader's
    bar above it carries only the ✕: no book icon, no path (it printed an
-   internal slug, "health/changes"), and the esc keycap in Pro only. */
+   internal slug, "health/changes"); since v4.11.2 (E1) no esc keycap either. */
 .reader-panel-drawer > .reader-header > svg:first-child,
 .reader-panel-drawer > .reader-header > .reader-path { display: none; }
-:root:not([data-pro="on"]) .reader-panel-drawer > .reader-header > .reader-keycap { display: none; }
 .reader-panel-drawer > .reader-header > .reader-close { margin-left: auto; }
 /* v4.11.2 (screen compare E1): no band holding only the ✕. A drawer's bar
    floats over the drawer's first row: the kicker is the first line, the ✕
@@ -3128,8 +3127,7 @@ body.guide-docked .main {
   padding: 0; border-bottom: 0; background: transparent; gap: var(--space-4);
 }
 .reader-panel-drawer > .reader-header > .reader-close { background: var(--surface-overlay); }
-.reader-panel-drawer .kit-drawer-head { padding-right: 40px; }
-:root[data-pro="on"] .reader-panel-drawer .kit-drawer-head { padding-right: 84px; }
+.reader-panel-drawer > .reader-header > .reader-keycap { display: none; }
 /* v4.11.2 (audit A4): a drawer's reader body does not scroll or pad — the
    drawer inside it is a flex column (shared/drawer.css: its scroll area and
    its footer), so the footer sits flush at the panel's bottom. */

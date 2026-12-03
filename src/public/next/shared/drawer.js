@@ -111,7 +111,9 @@ export function drawerContent(o) {
     bodyHtml: opts.body,
     hideBacklinks: true,
     returnFocusTo: back,
-    drawer: { headHtml: head, footHtml: footerHtml(opts.footer) },
+    // v4.11.2 (screen compare E7): the drawer carries its brain, so what it
+    // draws in the brain's colour (the wizard rail's ring) is that brain's.
+    drawer: { headHtml: head, footHtml: footerHtml(opts.footer), brain: hasBrain ? brainOf(opts.brain).id : '' },
   };
 }
 
@@ -213,7 +215,8 @@ export function drawerMarkup(p) {
   // v4.11.2 (audit A4): ONE scroll area (head + body) and the footer OUTSIDE
   // it, so the footer sits flush at the drawer's bottom and nothing scrolls
   // under or below it.
-  return '<div class="kit-drawer" data-kit-drawer><div class="kit-drawer-scroll">' + d.headHtml +
+  const brain = typeof d.brain === 'string' && /^[a-z]+$/.test(d.brain) ? ' data-brain="' + d.brain + '"' : '';
+  return '<div class="kit-drawer" data-kit-drawer' + brain + '><div class="kit-drawer-scroll">' + d.headHtml +
     '<div class="kit-drawer-body">' + (typeof p.bodyHtml === 'string' ? p.bodyHtml : '') + '</div></div>' +
     (typeof d.footHtml === 'string' ? d.footHtml : '') + '</div>';
 }

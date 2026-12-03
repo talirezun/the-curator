@@ -651,6 +651,26 @@ try {
   await until('the Start or join drawer', () => !!document.querySelector('#reader-root .tb-doors'), null, 5000);
   const sj = await page.evaluate(() => document.getElementById('reader-root').innerText.replace(/\s+/g, ' '));
   step('Start or join: two doors, a wizard rail "Step 1 of 4", the invite code\'s paste field (not a password)', /Join/.test(sj) && /Start a new one/.test(sj) && /Step 1 of 4/.test(sj) && /The invite code/i.test(sj) && /not a password/.test(sj), sj.slice(0, 260));
+  // v4.11.2 (screen compare E7): the wizard rail's ring is in Team's brain's
+  // colour, the later steps are dimmed but readable (≥ 3:1), and "Step 1 of 4"
+  // is a small tag on the box's edge (not a line of its own).
+  step('E7: the ring is Team’s brain’s colour, later labels are dimmer than the current one and ≥ 3:1, "Step 1 of 4" sits on the box’s top edge', await page.evaluate(() => {
+    const r = document.getElementById('reader-root');
+    const ring = r.querySelector('.kit-steps-item.is-now .kit-steps-now'); const box = r.querySelector('.kit-steps-box'); const tag = r.querySelector('.kit-steps-count');
+    if (!ring || !box || !tag) return 'missing';
+    const probe = document.createElement('span'); probe.style.color = 'var(--brain-team)'; document.body.appendChild(probe);
+    const team = getComputedStyle(probe).color; probe.remove();
+    const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+    const lum = (c) => { const v = rgb(c).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const ratio = (a, b) => { const A = lum(a); const B = lum(b); return (Math.max(A, B) + 0.05) / (Math.min(A, B) + 0.05); };
+    let bg = null; for (let e = box; e && !bg; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c && !/rgba\([^)]*,\s*0\)$/.test(c) && c !== 'transparent') bg = c; }
+    const nowL = getComputedStyle(r.querySelector('.kit-steps-item.is-now .kit-steps-label')).color;
+    const later = [...r.querySelectorAll('.kit-steps-item.is-later .kit-steps-label')].map((e) => getComputedStyle(e).color);
+    const tb = tag.getBoundingClientRect(); const bb = box.getBoundingClientRect();
+    const ok = getComputedStyle(ring).color === team && later.length === 3 && later.every((c) => c !== nowL && ratio(c, bg) >= 3)
+      && tb.top < bb.top + 2 && tb.bottom > bb.top && tb.right <= bb.right && tb.height < 24;
+    return ok || JSON.stringify({ ring: getComputedStyle(ring).color, team, later, nowL, bg, tag: [tb.top, tb.bottom, tb.right], box: [bb.top, bb.right] });
+  }) === true);
   step('V-2: the drawer holds the invite field only — never a GitHub token field', await page.evaluate(() => { const r = document.getElementById('reader-root'); return r.querySelectorAll('input, textarea').length === 1 && !!r.querySelector('#tb-invite-code') && !r.querySelector('input[type="password"]'); }));
   await shot('t5-start-join');
   await key('Escape', 'Escape', 27);

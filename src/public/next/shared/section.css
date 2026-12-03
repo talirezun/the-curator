@@ -131,6 +131,15 @@
   transition: transform var(--t-state);
 }
 .cur-fold[open] > .cur-fold-summary svg { transform: rotate(90deg); }
+/* v4.11.2 (E3): a fold that is ONE row of a list — its summary on one line
+   at the list's row padding, the chevron at the end (⌄ shut, ⌃ open), the
+   body's rows edge to edge, each with the list's divider. */
+.cur-fold-row > .cur-fold-summary { flex-wrap: nowrap; padding: var(--space-5) var(--space-6); gap: var(--space-4); }
+.cur-fold-row > .cur-fold-summary > svg { order: 2; margin-left: auto; transform: rotate(90deg); }
+.cur-fold-row[open] > .cur-fold-summary > svg { transform: rotate(-90deg); }
+.cur-fold-row > .cur-fold-summary > .cur-fold-label { order: 1; display: flex; gap: var(--space-4); align-items: baseline; min-width: 0; flex: 1 1 auto; }
+.cur-fold-row > .cur-fold-body { padding: 0; }
+.cur-fold-row > .cur-fold-body > * { border-top: 1px solid var(--border-subtle); }
 .cur-fold-label {
   font-size: var(--text-sm);
   color: var(--text);

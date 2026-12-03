@@ -308,7 +308,7 @@ export function pickListHtml(m, o = {}) {
       // A search shows every match open; with no query the rest fold after three.
       const folded = !m.query && rest.length
         ? renderFoldRow({ key: 'pick-others', labelHtml: moreLabelHtml(rest), open: o.othersOpen === true,
-          bodyHtml: rest.map(rowOf).join(''), hostClass: 'kit-pick-more' })
+          bodyHtml: rest.map(rowOf).join(''), hostClass: 'kit-pick-more cur-fold-row' })
         : rest.map(rowOf).join('');
       out.push(group(m.found.length ? 'Others The Curator knows' : 'Agent harnesses The Curator knows', head.map(rowOf).join('') + folded, m.others.length, 'kit-pick-others'));
     }
