@@ -178,7 +178,7 @@ function lift(roots) {
   roots.forEach(visit);
   return order;
 }
-const LIFTED = lift(['teamMainHtml', 'teamDrawerContent', 'freshState', 'freshTeam', 'ensureCard', 'teamOneConfirm', 'teamAgeTick']);
+const LIFTED = lift(['teamMainHtml', 'teamDrawerContent', 'freshState', 'freshTeam', 'ensureCard', 'teamOneConfirm', 'teamAgeTick', 'teamDrawerAct', 'teamInviteInput']);
 const appEscape = extract(APP, 'escapeHtml');
 
 function sandbox() {
@@ -190,7 +190,8 @@ function sandbox() {
     reportAsyncActionFailure: () => {}, reportAsyncMountFailure: () => {},
     isDomainWriteBusy: (d) => env.busy.has(d), getDomainWriteLabel: () => 'pull',
     gatedLoader: () => '<p class="STUB-loader">Loading…</p>', navigate: () => {},
-    openSharedBrainWizard: () => {}, closeSharedBrainWizardIfOpen: () => {}, isSharedBrainWizardOpen: () => false,
+    openSharedBrainWizard: (mode, o) => { env.wizard = { mode, opts: o }; }, closeReader: () => { env.closed = (env.closed || 0) + 1; },
+    openReader: () => 1, isCurrentReader: () => true, closeSharedBrainWizardIfOpen: () => {}, isSharedBrainWizardOpen: () => false,
     render: () => { env.renders = (env.renders || 0) + 1; }, loadCohortDetails: () => Promise.resolve(), onShowInvite: () => Promise.resolve(), loadRevokeMembers: () => Promise.resolve(),
     refreshConnections: () => Promise.resolve(), loadConnections: () => Promise.resolve(), loadAll: () => Promise.resolve(),
     loadTeamPeople: () => {}, loadTeamStats: () => {},
@@ -205,7 +206,7 @@ function sandbox() {
     'let tb;\n' +
     LIFTED.map(([, b]) => b).join('\n\n') + '\n' +
     'state = freshState(); state.loading = false; state.enabled = true; tb = freshTeam();\n' +
-    'return { teamMainHtml, teamDrawerContent, ensureCard, teamOneConfirm, teamAgeTick, get state() { return state; }, set state(v) { state = v; }, get tb() { return tb; }, set tb(v) { tb = v; }, fresh: () => freshState(), freshTeam: () => freshTeam(), setPending: (v) => { tbPendingConfirm = v; } };';
+    'return { teamMainHtml, teamDrawerContent, ensureCard, teamOneConfirm, teamAgeTick, teamDrawerAct, teamInviteInput, get state() { return state; }, set state(v) { state = v; }, get tb() { return tb; }, set tb(v) { tb = v; }, fresh: () => freshState(), freshTeam: () => freshTeam(), setPending: (v) => { tbPendingConfirm = v; } };';
   const box = new Function('__env', ...names, body)(env, ...names.map((n) => deps[n]));
   return { box, env };
 }
@@ -461,7 +462,7 @@ section('§5 the drawers');
 
   const sj = TP.startJoinDrawer({ chosen: 'join' });
   const sw = words(sj.bodyHtml + sj.drawer.footHtml);
-  ok(/Join/.test(sw) && /Start a new one/.test(sw) && /Paste the invite/.test(sw) && /Continue to join/.test(sw), 'Start or join: two doors, the join steps, Continue');
+  ok(/Join/.test(sw) && /Start a new one/.test(sw) && /The invite code/.test(sw) && /Continue to join/.test(sw), 'Start or join: two doors, the join steps, the invite code, Continue');
   ok(/the app does not create it/.test(words(TP.startJoinDrawer({ chosen: 'start' }).bodyHtml)), 'Start: the repository is made on GitHub first');
 }
 
@@ -660,6 +661,86 @@ section('§5e owner bug (live v4.11.0) — a long Shared Brain name stays INSIDE
   ok(faults(bad).length === 1, 'CONTROL: the geometry check catches the owner’s overflow', faults(bad).join('; '));
   const W = both('long-name page', { connections: [LONG], open: 'c-lab', people: PEOPLE_LAB });
   ok(faults(W.simple).length === 0 && />get updates</.test(W.simple) && !/>pull</.test(W.simple), 'the REAL page: the long name fits; the pull edge says "get updates", never "pull"', faults(W.simple).join('; '));
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5f t5 Join (V-2 a) — the invite pasted in the drawer, read with no request; Continue opens the wizard at the token step; the token field never in the drawer');
+{
+  const { decodeInviteToken, encodeInviteToken } = await import('../src/routes/sharedbrain.js');
+  const META = { repo: 'lab/lab-notes', name: 'Lab Notes', shared_domain: 'lab-notes', branch: 'main', storage_type: 'github', data_handling_terms: 'contributor_retains' };
+  const good = encodeInviteToken(META);
+  const raw = (o) => 'sbi_' + Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const cases = [
+    ['a real invite', good],
+    ['with spaces around it', '  ' + good + '\n'],
+    ['an old invite (no storage type, no terms)', raw({ v: 1, repo: 'a/b', name: 'Old', shared_domain: 'old' })],
+    ['a name with é and ü', raw({ v: 1, repo: 'a/b', name: 'Café Über', shared_domain: 'cafe' })],
+    ['no prefix', good.slice(4)], ['bad characters', 'sbi_abc$def'], ['not JSON', 'sbi_' + Buffer.from('nope').toString('base64url')],
+    ['a newer version', raw({ ...META, v: 9 })], ['no version', raw({ ...META })], ['a bad repo', raw({ ...META, v: 1, repo: 'not a repo' })],
+    ['a repo "."', raw({ ...META, v: 1, repo: 'a/.' })], ['a two-line name', raw({ ...META, v: 1, name: 'A\nB' })], ['a long name', raw({ ...META, v: 1, name: 'x'.repeat(201) })],
+    ['a bad folder name', raw({ ...META, v: 1, shared_domain: '-x' })], ['a bad branch', raw({ ...META, v: 1, branch: 'a..b' })],
+    ['a local-folder invite', raw({ ...META, v: 1, storage_type: 'local' })], ['unknown terms', raw({ ...META, v: 1, data_handling_terms: 'sell-it' })],
+    ['an array payload', 'sbi_' + Buffer.from('[1]').toString('base64url')],
+  ];
+  let agree = 0;
+  for (const [label, code] of cases) {
+    let server; try { server = { ok: true, metadata: decodeInviteToken(code.trim()) }; } catch (e) { server = { ok: false, error: e.message }; }
+    const client = TM.decodeInvite(code);
+    const same = client.ok === server.ok && (!client.ok || JSON.stringify(client.metadata) === JSON.stringify(server.metadata));
+    if (same) agree++; else ok(false, 'decodeInvite agrees with the server: ' + label, JSON.stringify({ client, server }));
+  }
+  eq(agree, cases.length, 'decodeInvite (in the page, no request) agrees with the server’s decodeInviteToken on all ' + cases.length + ' codes');
+  ok(!/fetch|XMLHttpRequest|sendBeacon/.test(String(TM.decodeInvite)), 'decodeInvite makes no request');
+
+  const html = (dr) => dr.drawer.headHtml + dr.bodyHtml + dr.drawer.footHtml;
+  const empty = TP.startJoinDrawer({ chosen: 'join' });
+  const ew = words(html(empty));
+  ok(/Step 1 of 4/.test(ew) && /The invite/.test(ew) && /Your GitHub token/.test(ew), 'a WIZARD rail: "Step 1 of 4", The invite → Your GitHub token → …');
+  ok(/The invite code/.test(ew) && /Paste it here/.test(ew) && /not a password/.test(ew) && /Steps 2–4 continue on the page/.test(ew), 'the section "The invite code": paste it here, not a password; steps 2–4 continue on the page');
+  ok(/class="tb-door is-on"[^>]*data-tb-act="door-join"[\s\S]*?tb-door-chosen/.test(empty.bodyHtml), 'the chosen door is tinted (is-on) and carries ✓');
+  const fields = (html(empty).match(/<(input|textarea|select)\b[^>]*>/g) || []);
+  ok(fields.length === 1 && /id="tb-invite-code"/.test(fields[0]) && !/type="password"/.test(html(empty)) && !/sbw-pat|github_pat|ghp_/.test(html(empty)),
+    'V-2: the drawer holds ONE field, the invite code; never the GitHub token (no password field)', fields.join(' | '));
+  ok(/data-tb-act="continue"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*data-tb-act="continue"/.test(empty.drawer.footHtml), 'Continue to join waits (aria-disabled) until the code reads');
+  const read = TP.startJoinDrawer({ chosen: 'join', invite: { text: good, ...TM.decodeInvite(good) } });
+  ok(/Read: Lab Notes · lab\/lab-notes/.test(words(read.bodyHtml)) && /data-state="ready"/.test(read.bodyHtml) && !/aria-disabled/.test(read.drawer.footHtml.split('data-tb-act="continue"')[0].split('<button').pop() + read.drawer.footHtml.split('data-tb-act="continue"')[1].split('>')[0]),
+    'a read code: "✓ Read: Lab Notes · lab/lab-notes", and Continue lights up');
+  const start = TP.startJoinDrawer({ chosen: 'start' });
+  ok(!/tb-invite-code/.test(start.bodyHtml) && /Continue to start/.test(words(start.drawer.footHtml)), 'Start: no paste field; Continue to start');
+
+  // The REAL press: paste → Continue → the wizard opens WITH the read invite.
+  const { box, env } = sandbox();
+  box.state = Object.assign(box.fresh(), { loading: false, enabled: true });
+  box.tb = Object.assign(box.freshTeam(), { drawer: { kind: 'start-join', chosen: 'join' } });
+  const fakeRoot = { els: {}, querySelector(sel) { return this.els[sel] || null; } };
+  const status = { innerHTML: '' }; const go = { attrs: { 'aria-disabled': 'true' }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+  fakeRoot.els['#tb-invite-status'] = status; fakeRoot.els['#tb-continue'] = go;
+  box.teamInviteInput('sbi_nonsense!', fakeRoot);
+  ok(go.attrs['aria-disabled'] === 'true' && /never has/.test(words(status.innerHTML)), 'a bad paste: the reason under the field; Continue stays off', status.innerHTML);
+  box.teamInviteInput(good, fakeRoot);
+  ok(!go.attrs['aria-disabled'] && /Read: Lab Notes/.test(words(status.innerHTML)), 'a real paste: ✓ read, Continue on — in place, no repaint');
+  const cont = { getAttribute: (k) => (k === 'data-door' ? 'join' : null) };
+  box.teamDrawerAct(7, 'continue', cont);
+  ok(env.wizard && env.wizard.mode === 'join' && env.wizard.opts.invite && env.wizard.opts.invite.token === good && env.wizard.opts.invite.metadata.repo === 'lab/lab-notes',
+    'Continue opens the page’s wizard in join mode WITH the read invite (token + metadata)', JSON.stringify(env.wizard && { mode: env.wizard.mode, invite: env.wizard.opts.invite && env.wizard.opts.invite.metadata }));
+  const box2 = sandbox();
+  box2.box.state = Object.assign(box2.box.fresh(), { loading: false, enabled: true });
+  box2.box.tb = Object.assign(box2.box.freshTeam(), { drawer: { kind: 'start-join', chosen: 'join' } });
+  box2.box.teamDrawerAct(7, 'continue', cont);
+  ok(!box2.env.wizard, 'Continue with no read invite does nothing (the wizard never opens at step 1 behind a lit button)');
+
+  // The wizard: where it opens (its own function, lifted).
+  const WSRC = readFileSync(join(ROOT, 'src/public/next/views/shared-brain-wizard.js'), 'utf8');
+  const wizardStartStep = new Function(extract(WSRC, 'wizardStartStep') + '\nreturn wizardStartStep;')();
+  const inv = { token: good, metadata: TM.decodeInvite(good).metadata };
+  eq(wizardStartStep('join', inv), 3, 'the wizard opens at the TOKEN step ("Your token") with a read invite');
+  eq(wizardStartStep('join', null), 1, '…at step 1 without one');
+  eq(wizardStartStep('create', inv), 1, '…and Start always begins at its own step 1');
+  const open = extract(WSRC, 'openSharedBrainWizard');
+  ok(/wizardStartStep\(state\.mode, invite\) === 3\) startFromReadInvite\(invite, myGen\)/.test(open), 'CROSS-CHECK: openSharedBrainWizard uses it');
+  const sfr = extract(WSRC, 'startFromReadInvite');
+  ok(/goToStep\(3, myGen\)/.test(sfr) && /byId\('sbw-pat-input'\)[\s\S]*focus/.test(sfr) && /parse-invite/.test(sfr) && /checkClash/.test(sfr),
+    'CROSS-CHECK: it opens at step 3, focuses the token field, and has the server read the code again (parse-invite + the clash check)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

@@ -132,13 +132,15 @@ function act(a) {
 // THE LIST (t1)
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** The two doors (B-13): the empty place and the Start or join drawer share them. */
+/** The two doors (B-13): the empty place and the Start or join drawer share them.
+ *  The chosen door is tinted and carries ✓ (picture t5). */
 export function doorsHtml(o = {}) {
   const busy = !!o.busy;
   const door = (kind, title, line, ic) =>
     '<button type="button" class="tb-door' + (o.chosen === kind ? ' is-on' : '') + '" data-tb-act="door-' + kind + '"' + (busy ? ' aria-disabled="true"' : '') +
       (o.chosen ? ' aria-pressed="' + (o.chosen === kind ? 'true' : 'false') + '"' : '') + '>' +
-      '<span class="tb-door-title">' + icon(ic, { size: 16 }) + '<span>' + esc(title) + '</span></span>' +
+      '<span class="tb-door-title">' + icon(ic, { size: 16 }) + '<span>' + esc(title) + '</span>' +
+        (o.chosen === kind ? '<span class="tb-door-chosen">' + markerShape('ready') + '<span class="visually-hidden">chosen</span></span>' : '') + '</span>' +
       '<span class="tb-door-line">' + esc(line) + '</span></button>';
   return '<div class="tb-doors" role="group" aria-label="Start or join">' +
     door('join', 'Join', 'Someone sent you an invite', 'invite') +
@@ -385,21 +387,53 @@ export function inviteDrawer(m) {
   });
 }
 
-/** Start or join (t5, B-13): two doors; the steps of the chosen one; Continue opens the wizard. */
+/** The invite code's status line under the paste field (t5): "✓ ‹name› ·
+ *  ‹owner/repo›" once it reads, the plain reason when it does not, nothing
+ *  while the field is empty. views/shared.js rewrites it in place on input. */
+export function inviteStatusHtml(inv) {
+  if (inv && inv.ok && inv.metadata) {
+    return stateMark('ready', 'Read: ' + inv.metadata.name + ' · ' + inv.metadata.repo);
+  }
+  if (inv && str(inv.error)) return '<span class="tb-invite-err">' + esc(inv.error) + '</span>';
+  return '';
+}
+
+/**
+ * Start or join (t5, B-13, V-2 a): two doors (the chosen one tinted, ✓); a
+ * WIZARD rail "Step 1 of 4"; for Join, step 1 HERE: "The invite code", a
+ * paste field read on paste with no request (TM.decodeInvite) — an invite is
+ * not a password. Continue opens the page's wizard AT the token step with the
+ * read invite; "Steps 2–4 continue on the page". THE GITHUB TOKEN FIELD IS
+ * NEVER IN THIS DRAWER: a credential stays out of an overlay that Esc or a
+ * scrim press would close (V-2, the standing rule). `m.invite` =
+ * { text, ok, metadata, error } (kept by views/shared.js across a repaint).
+ */
 export function startJoinDrawer(m) {
   const chosen = m.chosen === 'start' ? 'start' : 'join';
+  const inv = m.invite || null;
   const steps = chosen === 'join'
-    ? [{ label: 'Paste the invite', state: 'now' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Join', state: 'todo' }]
+    ? [{ label: 'The invite', state: 'now' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Join', state: 'todo' }]
     : [{ label: 'Make the repository on GitHub', state: 'now', sub: 'the app does not create it' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Your admin token', state: 'todo', sub: 'shown once' }];
-  const why = chosen === 'join'
-    ? 'Paste the invite code someone sent you. Then your own GitHub token — a key from GitHub that lets this computer read and write the group’s repository — and which of your domains send pages.'
-    : 'Make an empty repository on GitHub first; the app does not create it. Then your GitHub token, which of your domains send pages, and the admin token, shown once.';
+  let section;
+  if (chosen === 'join') {
+    section = drawerSection({ label: 'The invite code', body:
+      '<div class="tb-row tb-invite-row"><span class="tb-row-ic tb-now-ring" aria-hidden="true"></span><span class="tb-row-text">' +
+        '<label class="tb-row-title" for="tb-invite-code">Paste it here</label>' +
+        '<span class="tb-row-line" id="tb-invite-hint">someone in the group sent it · not a password</span>' +
+        '<textarea id="tb-invite-code" class="tb-invite-field" rows="3" spellcheck="false" autocomplete="off" placeholder="the code they sent…" aria-describedby="tb-invite-hint tb-invite-status">' + esc(inv && inv.text ? inv.text : '') + '</textarea>' +
+        '<span class="tb-invite-status" id="tb-invite-status" aria-live="polite">' + inviteStatusHtml(inv) + '</span>' +
+      '</span></div>' }) +
+      '<p class="tb-quiet">Steps 2–4 continue on the page.</p>';
+  } else {
+    section = '<p class="tb-quiet">' + esc('Make an empty repository on GitHub first; the app does not create it. Then your GitHub token, which of your domains send pages, and the admin token, shown once.') + '</p>';
+  }
+  const ready = chosen === 'start' || !!(inv && inv.ok);
   const body = doorsHtml({ chosen }) +
     stepsRail({ label: chosen === 'join' ? 'Join a Shared Brain' : 'Start a Shared Brain', kind: 'wizard', steps }) +
-    '<p class="tb-quiet">' + esc(why) + '</p>' + (m.errorHtml || '');
+    section + (m.errorHtml || '');
   return drawerContent({
     title: 'Start or join a Shared Brain', kicker: 'Team’s brain · start or join', brain: 'team', body, returnFocusTo: 'tb-start-join',
-    footer: { end: [{ kind: 'primary', label: chosen === 'join' ? 'Continue to join' : 'Continue to start', attrs: { 'data-tb-act': 'continue', 'data-door': chosen } }] },
+    footer: { end: [{ kind: 'primary', label: chosen === 'join' ? 'Continue to join' : 'Continue to start', id: 'tb-continue', attrs: { 'data-tb-act': 'continue', 'data-door': chosen, ...(ready ? {} : { 'aria-disabled': 'true' }) } }] },
   });
 }
 
@@ -446,7 +480,7 @@ export function personDrawer(m) {
   const r = m.person;
   const facts = '<dl class="tb-facts tb-facts-1">' +
     '<div class="tb-fact"><dt>Pages</dt><dd>' + fmtCount(r.pages) + (r.share === null ? '' : ' · ' + r.share + '% of the shared pages they sent') + '</dd></div>' +
-    '<div class="tb-fact"><dt>Times sent</dt><dd>' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</dd></div>' +
+    '<div class="tb-fact"><dt>Sends</dt><dd>' + (r.sends === null ? '—' : fmtCount(r.sends)) + '</dd></div>' +
     '<div class="tb-fact"><dt>Last sent</dt><dd>' + esc(r.lastText) + '</dd></div>' +
     '<div class="tb-fact"><dt>First sent</dt><dd>' + esc(r.firstText) + '</dd></div></dl>';
   const remove = m.canRemove && !r.self

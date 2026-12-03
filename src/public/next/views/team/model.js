@@ -398,6 +398,57 @@ export function sendRowWords(conn, o = {}) {
   return { title: 'Send your pages', line: (from ? 'from ' + from + ' · ' : '') + SEND_REASON };
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// JOIN, STEP 1 IN THE DRAWER (V-2 a, owner 2026-12-03; picture t5)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * Decode an invite code ON PASTE, in the page, with no request of any kind:
+ * an invite is pure metadata (where the group lives and its terms), not a
+ * password, so reading it needs nothing but the code. The rules are the
+ * server's decodeInviteToken (src/routes/sharedbrain.js) — the same prefix,
+ * cap, alphabet, version, repo, single-line name, folder name, branch,
+ * storage type and data terms — so the drawer never says ✓ for a code the
+ * server would refuse (test-team-brain runs both over the same codes). The
+ * wizard asks the server again when it opens; a refusal sends it back to
+ * its first step with the server's sentence.
+ *   → { ok: true, metadata } | { ok: false, error }
+ */
+export const INVITE_RULES = Object.freeze({ prefix: 'sbi_', maxChars: 8192, version: 1, nameMax: 200, terms: ['contributor_retains', 'organisational'] });
+const INVITE_REPO_RE = /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/;
+const INVITE_SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,127}$/i;
+function b64urlText(body) {
+  const pad = body.length % 4 === 0 ? '' : '='.repeat(4 - (body.length % 4));
+  const bin = atob(body.replace(/-/g, '+').replace(/_/g, '/') + pad);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8').decode(bytes);
+}
+export function decodeInvite(raw) {
+  const fail = (error) => ({ ok: false, error });
+  const token = typeof raw === 'string' ? raw.trim() : '';
+  if (!token) return fail('');
+  if (!token.startsWith(INVITE_RULES.prefix)) return fail('An invite code starts with “sbi_”. Paste the whole code you were sent.');
+  if (token.length > INVITE_RULES.maxChars) return fail('That code is too long to be an invite code.');
+  const body = token.slice(INVITE_RULES.prefix.length);
+  if (!/^[A-Za-z0-9_-]+$/.test(body)) return fail('That code has characters an invite code never has. Paste it again, all of it.');
+  let p;
+  try { p = JSON.parse(b64urlText(body)); } catch { return fail('That code could not be read. Paste it again, all of it.'); }
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return fail('That code could not be read. Paste it again, all of it.');
+  if (typeof p.v !== 'number' || p.v < 1) return fail('That code could not be read. Ask for a new invite.');
+  if (p.v > INVITE_RULES.version) return fail('That invite is from a newer version of The Curator. Update The Curator, then paste it again.');
+  const m = typeof p.repo === 'string' ? INVITE_REPO_RE.exec(p.repo) : null;
+  if (!m || m[2] === '.' || m[2] === '..') return fail('That invite names no repository. Ask for a new invite.');
+  if (typeof p.name !== 'string' || !p.name.trim()) return fail('That invite has no Shared Brain name. Ask for a new invite.');
+  if (p.name.length > INVITE_RULES.nameMax || /[\r\n\u2028\u2029]/.test(p.name)) return fail('That invite’s name is not one short line. Ask for a new invite.');
+  if (typeof p.shared_domain !== 'string' || !INVITE_SLUG_RE.test(p.shared_domain)) return fail('That invite’s folder name is not valid. Ask for a new invite.');
+  if (p.branch && !(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(p.branch) && !p.branch.includes('..'))) return fail('That invite’s branch is not valid. Ask for a new invite.');
+  if (p.storage_type && p.storage_type !== 'github') return fail('That invite is not for a GitHub Shared Brain, so it cannot be joined with an invite code. Ask your admin for a GitHub one.');
+  const terms = p.data_handling_terms === undefined ? 'contributor_retains' : p.data_handling_terms;
+  if (INVITE_RULES.terms.indexOf(terms) === -1) return fail('That invite’s terms are not ones this Curator knows. Update The Curator, or ask for a new invite.');
+  return { ok: true, metadata: { ...p, data_handling_terms: terms } };
+}
+
 /**
  * The GitHub token's state on a Shared Brain's page (V-3 a, owner
  * 2026-12-03): checked when the page opens, in the SAME read as the people

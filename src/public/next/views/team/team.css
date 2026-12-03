@@ -135,9 +135,24 @@
   border: 1px solid var(--border); background: var(--surface-raised); color: var(--text); cursor: pointer;
 }
 .tb-door:hover { border-color: var(--border-strong); }
-.tb-door.is-on { border-color: var(--brain-team-line); box-shadow: 0 0 0 1px var(--brain-team-line); }
-.tb-door-title { display: inline-flex; align-items: center; gap: var(--space-4); font-weight: 600; }
+.tb-door.is-on { border-color: var(--brain-team-line); box-shadow: 0 0 0 1px var(--brain-team-line); background: var(--brain-team-tint); }
+.tb-door-title { display: inline-flex; align-items: center; gap: var(--space-4); font-weight: 600; width: 100%; }
 .tb-door-title svg { color: var(--brain-team); }
+/* The chosen door's ✓ (picture t5), at the far end of its title line. */
+.tb-door-chosen { margin-left: auto; display: inline-flex; }
+
+/* Join, step 1 in the drawer (V-2 a): the invite code's paste field. Not a
+   password, so it is a plain field; the GitHub token is never in a drawer. */
+.tb-invite-row { align-items: flex-start; }
+.tb-now-ring { width: 14px; height: 14px; margin-top: 3px; border-radius: 50%; border: 2px solid var(--brain-team); box-shadow: 0 0 0 3px var(--brain-team-tint); }
+.tb-invite-field {
+  display: block; width: 100%; box-sizing: border-box; margin-top: var(--space-5); min-height: 72px; resize: vertical;
+  padding: var(--space-4) var(--space-5); border: 1px solid var(--border-strong); border-radius: var(--radius-md, 8px);
+  background: var(--surface); color: var(--text); font: var(--text-sm)/1.45 var(--font-mono); overflow-wrap: anywhere;
+}
+.tb-invite-field:focus-visible { outline: 2px solid var(--brain-team); outline-offset: 1px; }
+.tb-invite-status { display: block; margin-top: var(--space-4); min-height: 1.4em; font: var(--type-body-sm); }
+.tb-invite-err { color: var(--st-fail); }
 .tb-door-line { color: var(--text-3); font: var(--type-body-sm); }
 
 .tb-quiet { margin: var(--space-4) 0; color: var(--text-3); font: var(--type-body-sm); }

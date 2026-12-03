@@ -212,13 +212,58 @@ try {
   a = await active();
   step('Cancel: the confirm closes, focus never on body', a && !a.body && !(await page.evaluate(() => !!document.querySelector('.sbp-confirm'))), JSON.stringify(a));
   t = await mainWords();
-  step('the header: name, admin, "Pages wait to send"', /Lab Notes/.test(t) && /\badmin\b/.test(t) && /Pages wait to send/.test(t), t.slice(0, 240));
+  step('the header: name, admin, "◆ 23 to send" (v4.11.1, gate-3 #6)', /Lab Notes/.test(t) && /\badmin\b/.test(t) && /23 to send/.test(t), t.slice(0, 240));
+  step('"N to send" twice only: the header and the Send row; the flow edge says "to send" (no number)',
+    (t.match(/\b23 to send\b/g) || []).length === 1
+    && await page.evaluate((s) => { const p = document.querySelector(s + ' .kit-flow-pill.kit-viz-need text'); return !!p && p.textContent === 'to send'; }, LAB_PAGE), t.slice(0, 300));
   step('the Send row: "23 pages from Early Computing are ready to send", what leaves, its D9 price on the button',
-    /23 pages from Early Computing are ready to send/.test(t) && /only an AI summary of each page is shared, never your source/.test(t)
+    /23 pages from Early Computing are ready to send/.test(t) && /The group gets an AI summary of each page, never your original files/.test(t)
     && await page.evaluate((s) => /≈ \$?[<\d]/.test((document.querySelector(s + ' .tb-need-card [data-sb-action="push-open"]') || {}).textContent || ''), LAB_PAGE),
     await page.evaluate((s) => (document.querySelector(s + ' .tb-need-card') || {}).innerText || '', LAB_PAGE));
   step('Send is the page’s ONE primary', (await primaries()) === 1 && await page.evaluate((s) => document.querySelector(s + ' .tb-need-card [data-sb-action="push-open"]').classList.contains('btn-primary'), LAB_PAGE), String(await primaries()));
-  step('before a first send: the steps rail "Before your first send"', /Before your first send/i.test(t) && /Send your pages/.test(t));
+  // v4.11.1 (t3): no first-send stepper; the Send row is the next step.
+  step('no "Before your first send" stepper (gate-3 #6)', !/Before your first send/i.test(t) && !(await page.evaluate((s) => !!document.querySelector(s + ' .kit-viz-steps'), LAB_PAGE)));
+  step('Combine has an ⓘ; the pull edge says "get updates"', await page.evaluate((s) => !!document.querySelector(s + ' [data-explainer="team.combine"]') || !!document.querySelector(s + ' [id^="tb-combine-info-"]'), LAB_PAGE)
+    && await page.evaluate((s) => [...document.querySelectorAll(s + ' .kit-flow-pill text')].some((x) => x.textContent === 'get updates'), LAB_PAGE));
+  step('the AI-paid Send is ONE shape: no divider inside it', await page.evaluate((s) => { const c = document.querySelector(s + ' .tb-need-card .kit-btn-cost'); return !!c && getComputedStyle(c).borderLeftStyle === 'none' && getComputedStyle(c, '::before').content.includes('·'); }, LAB_PAGE));
+  // v4.11.1 (owner bug, live v4.11.0): every flow line fits its node and no
+  // edge label covers a node — measured in the REAL renderer (getComputedTextLength).
+  const flowFaults = (sel) => page.evaluate((s) => {
+    const out = [];
+    for (const svg of document.querySelectorAll(s + ' svg.kit-flow')) {
+      const boxes = [...svg.querySelectorAll('rect.kit-flow-box')].map((r) => r.getBBox());
+      for (const node of svg.querySelectorAll('g.kit-flow-node')) {
+        const b = node.querySelector('rect.kit-flow-box').getBBox();
+        for (const t of node.querySelectorAll('text')) {
+          const right = t.getBBox().x + t.getComputedTextLength();
+          if (right > b.x + b.width - 4) out.push('"' + t.textContent + '" runs past its node by ' + Math.round(right - b.x - b.width) + ' px');
+        }
+      }
+      for (const p of svg.querySelectorAll('g.kit-flow-pill rect:first-child')) {
+        const q = p.getBBox();
+        const tx = p.parentNode.querySelector('text');
+        if (tx && tx.getBBox().x + tx.getComputedTextLength() > q.x + q.width + 1) out.push('pill "' + tx.textContent + '" runs past its pill');
+        for (const b of boxes) if (q.x < b.x + b.width && q.x + q.width > b.x && q.y < b.y + b.height && q.y + q.height > b.y) out.push('pill "' + (tx ? tx.textContent : '') + '" overlaps a node');
+      }
+    }
+    return out;
+  }, sel);
+  const longFlow = (name) => page.evaluate(async (n) => {
+    const viz = await import('/next/shared/viz.js');
+    const tm = await import('/next/views/team/model.js');
+    let host = document.getElementById('e2e-long-flow');
+    if (!host) { host = document.createElement('div'); host.id = 'e2e-long-flow'; document.querySelector('#view-root').appendChild(host); }
+    const conn = { label: n, local_domains: ['early-computing'], pending_pages: 23, fellow_id: 'f', estimate: null, last_pull_at: new Date().toISOString() };
+    host.innerHTML = viz.flowDiagram({ ...tm.flowModel(conn, { otherNames: ['River', 'Sam'], pages: 1234 }), showText: false });
+    return host.querySelector('svg.kit-flow title') ? host.querySelector('svg.kit-flow title').textContent : '';
+  }, name);
+  step('the flow picture: every line inside its node, no edge label over a node (1440, Simple)', (await flowFaults(LAB_PAGE)).length === 0, (await flowFaults(LAB_PAGE)).join('; '));
+  for (const nm of ['Emerald Shield Shared Brain', 'The Northern Hemisphere Amateur Astronomy Collective Shared Brain']) {
+    const title = await longFlow(nm);
+    const f = await flowFaults('#e2e-long-flow');
+    step('a LONG name ("' + nm + '"): it wraps inside its node, the full name on hover (<title>), labels clear of nodes (1440)', f.length === 0 && title.indexOf(nm) === 0, f.join('; ') + ' | ' + title);
+  }
+  await page.evaluate(() => { const h = document.getElementById('e2e-long-flow'); if (h) h.remove(); });
   step('the flow picture, Send and receive, Who wrote it, This connection', !!(await page.evaluate((s) => document.querySelector(s + ' [data-viz="flow"]'), LAB_PAGE)) && /Send and receive/i.test(t) && /Who wrote it/i.test(t) && /This connection/.test(t));
   step('no internal id, no "fellow", no "cohort", never "In sync"', !/\bfellow\b|\bcohort\b|aa11bb22/i.test(t) && !IN_SYNC.test(t));
   await shot('simple-admin-new-1440');
@@ -240,13 +285,13 @@ try {
   a = await active();
   step('a REAL push through the stub: "Sent." under the Send row', /Sent\./.test(t) && /Pushed|sent|Sent/.test(t), (t.match(/Sent\.[^.]*\./) || [''])[0]);
   step('…focus never on body', a && !a.body, JSON.stringify(a));
-  step('…the Send row follows the state: All sent, the steps rail leaves, no "Pages wait to send"', /All sent/.test(t) && !/Before your first send/i.test(t) && !/Pages wait to send/.test(t), t.slice(0, 400));
+  step('…the Send row follows the state: All sent, no "N to send" left', /All sent/.test(t) && !/Before your first send/i.test(t) && !/\b\d+ to send\b/.test(t), t.slice(0, 400));
   await shot('simple-after-push-1440');
 
   // Combine (the old "Run synthesis") IN SIMPLE, admin, priced per difference.
   await until('the Combine button', (s) => !!document.querySelector(s + ' [data-sb-action="synthesize-open"]'), LAB_PAGE, 20000);
   step('Simple, admin: Combine is a row of Send and receive, with its per-difference price',
-    /Combine new sends into the shared wiki/.test(await mainWords())
+    /Combine what people sent/.test(await mainWords())
     && await page.evaluate((s) => /per difference/.test(document.querySelector(s + ' [data-sb-action="synthesize-open"]').textContent), LAB_PAGE));
   await press(LAB_PAGE + ' [data-sb-action="synthesize-open"]');
   await until('the Combine confirm', () => !!document.querySelector('.sbp-confirm'), null, 5000);
@@ -302,11 +347,15 @@ try {
   await until('River in Who wrote it', (s) => /River/.test((document.querySelector(s + ' .tb-people-table') || {}).innerText || ''), LAB_PAGE, 20000);
   await delay(500);
   t = await mainWords();
-  step('Pro: Who wrote it is a table (Person · Pages · Share · Times sent · Last sent · First sent)',
-    await page.evaluate((s) => { const h = [...document.querySelectorAll(s + ' .tb-people-table thead th')].map((x) => x.textContent.trim()).join('|'); return /Person\|Pages\|Share\|Times sent\|Last sent\|First sent/.test(h); }, LAB_PAGE));
-  step('Pro: it names you as "You" and River, never by id', /\bYou\b/.test(t) && /River/.test(t) && !/aa11bb22|dd44ee55/.test(t));
-  step('Pro: This connection’s facts (Repository · Your copy · Last combine run · Admin token kept on this computer)',
-    /Repository/i.test(t) && /Your copy/i.test(t) && /Last combine run/i.test(t) && /kept on this computer/.test(t));
+  step('Pro: Who wrote it is a table (Person · Pages · Share · Sends ⓘ · Last sent · First sent)',
+    await page.evaluate((s) => { const h = [...document.querySelectorAll(s + ' .tb-people-table thead th')].map((x) => (x.firstChild && x.firstChild.nodeType === 3 ? x.firstChild.textContent : x.textContent).trim()).join('|'); return /Person\|Pages\|Share\|Sends\|Last sent\|First sent/.test(h) && !!document.querySelector(s + ' .tb-people-table thead [data-explainer="team.sends"], ' + s + ' #tb-sends-info'); }, LAB_PAGE));
+  step('Pro: it names you as "You" and River, never by id; the You avatar reads "You"', /\bYou\b/.test(t) && /River/.test(t) && !/aa11bb22|dd44ee55/.test(t)
+    && await page.evaluate((s) => { const a = document.querySelector(s + ' .tb-people-table .tb-avatar.is-you'); return !!a && a.textContent === 'You'; }, LAB_PAGE));
+  step('Pro: the shares add up to 100% (largest remainder)', await page.evaluate((s) => [...document.querySelectorAll(s + ' .tb-people-table .tb-share-pct')].map((x) => parseInt(x.textContent, 10)).reduce((a, b) => a + b, 0) === 100, LAB_PAGE));
+  step('Pro: This connection is ONE block — its row, then Repository owner/name · branch · Your copy by name · Last combine · Pages that failed to send · Admin token kept on this computer',
+    (t.match(/This connection/g) || []).length === 1 && /Repository [\w.-]+\/[\w.-]+ · \S+/.test(t) && /Your copy [^·]+ · read-only, on this computer/.test(t) && !/Your copy shared-/.test(t) && /Last combine/.test(t)
+    && /Pages that failed to send/.test(t) && /kept on this computer/.test(t) && !/not checked/i.test(t), (t.match(/This connection.{0,300}/) || [''])[0]);
+  step('V-3: the GitHub token was checked in the people read (a verdict, never "not checked")', /Token works · checked|Can’t check now|Can’t tell yet|Token rejected/.test(t), (t.match(/This connection.{0,120}/) || [''])[0]);
   step('Pro: the last outcome (the pull) is still said after the switch', /Got the group’s updates\./.test(t));
   await shot('pro-admin-1440');
   await shot('t6-admin-pro');
@@ -354,7 +403,7 @@ try {
   // ── Remove a member, by real pointer (audit M3, M4, M5; minor 3) ─────────
   await press(LAB_PAGE + ' [data-tb-act="person"][aria-label="Open River"]');
   await until('River’s drawer', () => /Remove River/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
-  step('River’s drawer: pages, times sent, and Remove River (it needs your admin token)', /Times sent/i.test(await drawerWords()) && /needs your admin token/.test(await drawerWords()));
+  step('River’s drawer: pages, sends, and Remove River (it needs your admin token)', /Sends/.test(await drawerWords()) && /needs your admin token/.test(await drawerWords()));
   await press('#reader-root [data-tb-act="remove"]');
   await until('the revoke panel', (s) => !!document.querySelector(s + ' .tb-revoke'), LAB_PAGE, 5000);
   await until('the revoke fields', (id) => !!document.getElementById('sb-revoke-token-' + id), SB_IDS.lab, 20000);
@@ -481,8 +530,36 @@ try {
   await delay(700);
   const wide = () => page.evaluate(() => [...document.querySelectorAll('#view-root *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(-3).map((e) => e.tagName + '.' + String(e.className).slice(0, 60) + ' ' + Math.round(e.getBoundingClientRect().right)).join(' | '));
   step('375 px, Simple, Lab Notes: no sideways scroll', await noSideways(), await wide());
+  step('375 px, Simple: the flow picture\'s lines fit their nodes', (await flowFaults(LAB_PAGE)).length === 0, (await flowFaults(LAB_PAGE)).join('; '));
+  {
+    const title = await longFlow('Emerald Shield Shared Brain');
+    const f = await flowFaults('#e2e-long-flow');
+    step('375 px, Simple: the long-name flow fits its nodes (the picture scrolls in its own box, never the page)', f.length === 0 && title.indexOf('Emerald Shield Shared Brain') === 0, f.join('; '));
+    await page.evaluate(() => { const h = document.getElementById('e2e-long-flow'); if (h) h.remove(); });
+  }
   step('at 375 px no row title of the page is cut off', await page.evaluate((s) => [...document.querySelectorAll(s + ' .tb-row-title')].filter((e) => e.getClientRects().length).every((e) => e.scrollWidth <= e.clientWidth + 1), LAB_PAGE));
   await shot('simple-admin-375');
+  // v4.11.1 (V-2 a) at 375 px, in the mode named: Start or join's paste field fits and reads a real invite.
+  const joinAt375 = async (mode) => {
+    await press('#tb-crumb-list');
+    await until('the list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 10000);
+    await press('#tb-start-join');
+    await until('the Start or join drawer', () => !!document.querySelector('#reader-root #tb-invite-code'), null, 8000);
+    const fits = await page.evaluate(() => { const f = document.getElementById('tb-invite-code').getBoundingClientRect(); return f.left >= 0 && f.right <= innerWidth + 1 && f.width > 200; });
+    step('375 px, ' + mode + ': the invite code\'s paste field fits the drawer', fits && await noSideways());
+    const code = 'sbi_' + Buffer.from(JSON.stringify({ v: 1, repo: 'e2e-owner/e2e-brain', name: 'E2E Group', shared_domain: 'e2e-group', branch: 'main', storage_type: 'github' })).toString('base64url');
+    await press('#tb-invite-code');
+    await page.send('Input.insertText', { text: code });
+    await until('the invite read', () => /Read: E2E Group/.test((document.getElementById('tb-invite-status') || {}).textContent || ''), null, 5000).catch(() => null);
+    step('375 px, ' + mode + ': a pasted invite reads ✓ and lights Continue to join', await page.evaluate(() => /Read: E2E Group/.test(document.getElementById('tb-invite-status').textContent) && document.getElementById('tb-continue').getAttribute('aria-disabled') !== 'true'));
+    await shot((mode === 'Pro' ? 'pro' : 'simple') + '-join-paste-375');
+    await key('Escape', 'Escape', 27);
+    await delay(400);
+    await press('#tb-open-' + SB_IDS.lab);
+    await until('Lab Notes’ page', (s) => !!document.querySelector(s), LAB_PAGE, 10000);
+    await delay(500);
+  };
+  await joinAt375('Simple');
   await setProServer(A.origin, true);
   await page.evaluate(() => location.reload());
   await until('Pro after reload', () => document.documentElement.getAttribute('data-pro') === 'on', null, 30000);
@@ -498,6 +575,16 @@ try {
   await until('the people', (s) => !!document.querySelector(s + ' .tb-people-table'), LAB_PAGE, 20000).catch(() => null);
   await delay(800);
   step('375 px, Pro: no sideways scroll (the people table stacks)', await noSideways(), await wide());
+  await joinAt375('Pro');
+  await until('the people', (s) => !!document.querySelector(s + ' .tb-people-table'), LAB_PAGE, 20000).catch(() => null);
+  {
+    const t375 = await mainWords();
+    step('375 px, Pro: This connection is ONE block (said once), its facts by name', (t375.match(/This connection/g) || []).length === 1 && /Repository [\w.-]+\/[\w.-]+/.test(t375) && !/Your copy shared-/.test(t375), (t375.match(/This connection.{0,200}/) || [''])[0]);
+    step('375 px, Pro: the flow picture\'s lines fit their nodes', (await flowFaults(LAB_PAGE)).length === 0, (await flowFaults(LAB_PAGE)).join('; '));
+    const title = await longFlow('Emerald Shield Shared Brain');
+    step('375 px, Pro: the long-name flow fits its nodes', (await flowFaults('#e2e-long-flow')).length === 0 && title.indexOf('Emerald Shield Shared Brain') === 0);
+    await page.evaluate(() => { const h = document.getElementById('e2e-long-flow'); if (h) h.remove(); });
+  }
   await shot('pro-admin-375');
   // Leave's question is in This connection's drawer: its Cancel by real pointer.
   await press('#tb-conn-open');
@@ -554,7 +641,8 @@ try {
   await press('#tb-start-join');
   await until('the Start or join drawer', () => !!document.querySelector('#reader-root .tb-doors'), null, 5000);
   const sj = await page.evaluate(() => document.getElementById('reader-root').innerText.replace(/\s+/g, ' '));
-  step('Start or join: two doors and the join steps', /Join/.test(sj) && /Start a new one/.test(sj) && /Paste the invite/.test(sj), sj.slice(0, 200));
+  step('Start or join: two doors, a wizard rail "Step 1 of 4", the invite code\'s paste field (not a password)', /Join/.test(sj) && /Start a new one/.test(sj) && /Step 1 of 4/.test(sj) && /The invite code/.test(sj) && /not a password/.test(sj), sj.slice(0, 260));
+  step('V-2: the drawer holds the invite field only — never a GitHub token field', await page.evaluate(() => { const r = document.getElementById('reader-root'); return r.querySelectorAll('input, textarea').length === 1 && !!r.querySelector('#tb-invite-code') && !r.querySelector('input[type="password"]'); }));
   await shot('t5-start-join');
   await key('Escape', 'Escape', 27);
   await delay(500);
@@ -667,38 +755,47 @@ try {
   await delay(600);
   let sj5 = await drawerWords();
   step('"···" › Join a Shared Brain…: Team’s brain opens with its Start or join drawer', await page.evaluate(() => !!document.querySelector('.tb-page[data-tb-page="list"]')) && /Start or join a Shared Brain/.test(sj5), sj5.slice(0, 200));
-  step('…on the Join door (pressed), its steps from Paste the invite',
-    await page.evaluate(() => { const d = document.querySelector('#reader-root [data-tb-act="door-join"]'); return !!d && d.getAttribute('aria-pressed') === 'true'; })
-    && /Paste the invite/.test(sj5) && /Continue to join/.test(sj5));
+  step('…on the Join door (pressed, tinted, ✓), its step 1 the invite code',
+    await page.evaluate(() => { const d = document.querySelector('#reader-root [data-tb-act="door-join"]'); return !!d && d.getAttribute('aria-pressed') === 'true' && d.classList.contains('is-on') && !!d.querySelector('.tb-door-chosen'); })
+    && /The invite code/.test(sj5) && /Continue to join/.test(sj5));
   step('…the list behind says Shared Brain is off on this computer', /Shared Brain is off on this computer/.test(await mainWords()));
   a = await active();
   step('…focus is in the drawer, never on body', a && !a.body, JSON.stringify(a));
   await shot('simple-join-drawer-1440');
+  // V-2 (a): paste a REAL invite in the drawer (real keyboard input); it is read
+  // with no request, says ✓, and Continue lights up.
+  const joinRepo = 'e2e-owner/e2e-brain';
+  const joinInvite = 'sbi_' + Buffer.from(JSON.stringify({ v: 1, repo: joinRepo, name: 'E2E Group', shared_domain: 'e2e-group', branch: 'main', storage_type: 'github' })).toString('base64url');
+  step('…Continue to join waits for the code (aria-disabled)', await page.evaluate(() => (document.getElementById('tb-continue') || {}).getAttribute && document.getElementById('tb-continue').getAttribute('aria-disabled') === 'true'));
+  await page.evaluate(() => { window.__sbReqs = []; const of = window.fetch; window.__ofr = of; window.fetch = (u, o) => { window.__sbReqs.push(String(u)); return of(u, o); }; });
+  await press('#tb-invite-code');
+  await page.send('Input.insertText', { text: joinInvite });
+  await until('the invite read', () => /Read: E2E Group/.test((document.getElementById('tb-invite-status') || {}).textContent || ''), null, 5000);
+  const reqs = await page.evaluate(() => { const r = window.__sbReqs || []; if (window.__ofr) window.fetch = window.__ofr; return r; });
+  step('the pasted invite reads in place: "✓ Read: E2E Group · e2e-owner/e2e-brain", with NO request', await page.evaluate(() => /Read: E2E Group · e2e-owner\/e2e-brain/.test(document.getElementById('tb-invite-status').textContent) && !!document.querySelector('#tb-invite-status [data-state="ready"]')) && reqs.length === 0, JSON.stringify(reqs));
+  step('…Continue to join lights up; focus stays in the field', await page.evaluate(() => document.getElementById('tb-continue').getAttribute('aria-disabled') !== 'true' && document.activeElement && document.activeElement.id === 'tb-invite-code'));
+  await shot('t5-join-paste-1440');
   await press('#reader-root [data-tb-act="continue"]');
   await until('the wizard', () => !!document.querySelector('[role="dialog"]') && /Join/i.test(document.querySelector('[role="dialog"]').innerText), null, 15000);
   await delay(600);
   const flag = await page.evaluate(async () => (await (await fetch('/api/sharedbrain/feature-flag')).json()).enabled);
   step('Continue to join: the flag is turned on in the same press', flag === true);
   step('…and the join wizard is open', await page.evaluate(() => /Join/i.test(document.querySelector('[role="dialog"]').innerText)));
+  await until('the token step', () => { const i = document.getElementById('sbw-pat-input'); return i && i.getClientRects().length; }, null, 10000);
+  step('V-2 (a): the wizard opens AT the token step with the drawer\'s invite, focus in the token field',
+    await page.evaluate((code) => /Step 3 of 5/.test((document.getElementById('sbw-stepcount') || {}).textContent || '') && document.getElementById('sbw-invite-token').value === code && document.activeElement && document.activeElement.id === 'sbw-pat-input', joinInvite));
   await shot('simple-join-in-place-1440');
   // Walk the join wizard to its domains step with real presses. The PAT check
   // is answered IN THE PAGE (no GitHub).
   {
-    const repo = 'e2e-owner/e2e-brain';
-    const invite = 'sbi_' + Buffer.from(JSON.stringify({ v: 1, repo, name: 'E2E Group', shared_domain: 'e2e-group', branch: 'main', storage_type: 'github' })).toString('base64url');
+    const repo = joinRepo;
     await page.evaluate((r) => {
       const of = window.fetch; window.__ofw = of;
       window.fetch = async (u, o) => (String(u) === '/api/sharedbrain/validate-pat'
         ? new Response(JSON.stringify({ valid: true, hasWriteAccess: true, repoFullName: r }), { status: 200, headers: { 'Content-Type': 'application/json' } })
         : of(u, o));
     }, repo);
-    await press('#sbw-invite-token');
-    await page.send('Input.insertText', { text: invite });
-    await until('the invite parsed', () => { const b = document.getElementById('sbw-step1-next'); return b && !b.disabled; }, null, 10000);
-    await press('#sbw-step1-next');
-    await until('join step 2', () => { const b = document.getElementById('sbw-step2-next'); return b && b.getClientRects().length; }, null, 10000);
-    await press('#sbw-step2-next');
-    await until('join step 3', () => { const i = document.getElementById('sbw-pat-input'); return i && i.getClientRects().length; }, null, 10000);
+    // The invite came from the drawer; the wizard is already at the token step.
     await press('#sbw-pat-input');
     await page.send('Input.insertText', { text: 'github_pat_E2E' + 'x'.repeat(40) });
     await press('#sbw-pat-check');

@@ -4979,7 +4979,7 @@ function teamMainHtml() {
 
 function teamDrawerContent(d) {
   const conn = d.connId ? findConnection(d.connId) : null;
-  if (d.kind === 'start-join') return TP.startJoinDrawer({ chosen: d.chosen, errorHtml: '' });
+  if (d.kind === 'start-join') return TP.startJoinDrawer({ chosen: d.chosen, errorHtml: '', invite: d.invite || null });
   if (!conn) return null;
   const card = ensureCard(conn.id);
   if (d.kind === 'invite') {
@@ -5072,6 +5072,27 @@ function bindTeamDrawer(token) {
       teamDrawerAct(token, el.getAttribute('data-tb-act'), el);
     });
   });
+  // Join, step 1 (V-2 a): the invite code is read ON PASTE (and on every
+  // edit), in the page, with no request — the field is never repainted, so
+  // the caret stays where it is; only the status line and Continue change.
+  const field = root.querySelector('#tb-invite-code');
+  if (field) field.addEventListener('input', () => teamInviteInput(field.value, root));
+}
+
+/** The invite code was pasted or edited: read it (TM.decodeInvite, no
+ *  network) and say so under the field; Continue lights up once it reads. */
+function teamInviteInput(text, root) {
+  const d = tb && tb.drawer;
+  if (!d || d.kind !== 'start-join') return null;
+  const r = TM.decodeInvite(text);
+  d.invite = { text: String(text || ''), ok: !!r.ok, metadata: r.ok ? r.metadata : null, error: r.ok ? '' : r.error };
+  if (root && typeof root.querySelector === 'function') {
+    const status = root.querySelector('#tb-invite-status');
+    if (status) status.innerHTML = TP.inviteStatusHtml(d.invite);
+    const go = root.querySelector('#tb-continue');
+    if (go) { if (d.invite.ok) go.removeAttribute('aria-disabled'); else go.setAttribute('aria-disabled', 'true'); }
+  }
+  return d.invite;
 }
 
 function focusSoon(id) {
@@ -5091,8 +5112,13 @@ function teamDrawerAct(token, act, el) {
     case 'continue': {
       const kind = el.getAttribute('data-door') === 'start' ? 'create' : 'join';
       const fromDomain = d && d.domain ? d.domain : null;
+      // Join: the invite read in the drawer goes WITH the press, so the page's
+      // wizard opens at the token step with it (V-2 a). Without a read invite
+      // Continue is aria-disabled and nothing happens.
+      const invite = kind === 'join' && d && d.invite && d.invite.ok ? { token: d.invite.text.trim(), metadata: d.invite.metadata } : null;
+      if (kind === 'join' && !invite) return;
       closeReader(); tb.drawer = null;
-      teamFlow(token, kind, fromDomain);
+      teamFlow(token, kind, fromDomain, invite);
       return;
     }
     case 'invite-copy': {
@@ -5150,9 +5176,10 @@ function teamDrawerAct(token, act, el) {
 /** Join or Start from Team's brain: with Shared Brain off, the same press
  *  turns it on first (the press that asks to join is the consent), then
  *  opens the wizard; a refusal is said on the page. */
-function teamFlow(token, kind, domain) {
+function teamFlow(token, kind, domain, invite) {
   const mode = kind === 'create' ? 'create' : 'join';
-  const open = () => openSharedBrainWizard(mode, { ...(domain ? { domain } : {}), onSaved: () => { if (isCurrentMount(token)) refreshConnections(token).catch(reportAsyncActionFailure); } });
+  const open = () => openSharedBrainWizard(mode, { ...(domain ? { domain } : {}), ...(mode === 'join' && invite ? { invite } : {}),
+    onSaved: () => { if (isCurrentMount(token)) refreshConnections(token).catch(reportAsyncActionFailure); } });
   state.leftOutcome = null;
   if (state.enabled && !state.flagError) { open(); return; }
   if (tb.flowBusy) return;

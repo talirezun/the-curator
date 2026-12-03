@@ -244,6 +244,13 @@ try {
       await press('#reader-root [data-tb-act="door-' + door + '"], #reader-root .tb-doors [data-door="' + door + '"]');
       await delay(300);
     }
+    // V-2 (a), v4.11.1: Join's step 1 is IN the drawer — the invite code is
+    // pasted there and read with no request; Continue lights up only then and
+    // opens the wizard AT the token step with the invite carried.
+    if (door === 'join') {
+      await typeInto('#tb-invite-code', INVITE);
+      await until('the invite read in the drawer', () => { const b = document.getElementById('tb-continue'); return b && b.getAttribute('aria-disabled') !== 'true'; }, null, 5000);
+    }
     await press('#reader-root [data-tb-act="continue"][data-door="' + door + '"]');
     await until('the wizard', () => !!document.querySelector('.sbw-card'), null, 20000);
     await delay(400);
@@ -340,23 +347,22 @@ try {
   step('only the bar\'s Discard closes a typed wizard', !s.open, JSON.stringify(s));
 
   // ── JOIN MODE ───────────────────────────────────────────────────────────
+  // V-2 (a), v4.11.1: the invite is read in the drawer; the wizard opens at
+  // the TOKEN step ("Your token") with it, focus in the token field.
   await openWizard('join');
-  await strayGestures('join · step 1, EMPTY', {});
-  step('join · step 1, EMPTY: still open after every backdrop gesture', (await st()).open);
-  await typeInto('#sbw-invite-token', INVITE);
-  await until('the invite parsed', () => { const b = document.getElementById('sbw-step1-next'); return b && !b.disabled; }, null, 10000).catch(() => null);
-  await strayGestures('join · step 1, TYPED', { invite: INVITE });
-  await escapeTwice('join · step 1, TYPED', { invite: INVITE });
+  s = await st();
+  step('join: the wizard opens at the token step with the drawer\'s invite (V-2 a), focus in the token field',
+    /Step 3 of 5/.test(s.step) && s.invite === INVITE && s.active === 'sbw-pat-input', JSON.stringify({ step: s.step, invite: s.invite === INVITE, active: s.active }));
+  await strayGestures('join · token step, invite carried', { invite: INVITE });
+  await escapeTwice('join · token step, invite carried', { invite: INVITE });
   const canGo = await page.evaluate(() => { const b = document.getElementById('sbw-step1-next'); return !!b && !b.disabled; });
-  step('join: the synthetic invite is accepted (Continue enabled)', canGo);
-  if (canGo) {
-    await press('#sbw-step1-next');
-    await until('join step 2', () => /Step 2 of 5/.test((document.getElementById('sbw-stepcount') || {}).textContent || ''), null, 10000).catch(() => null);
-    s = await st();
-    step('join: on step 2', /Step 2 of 5/.test(s.step), s.step);
-    await strayGestures('join · step 2', { invite: INVITE });
-    await escapeTwice('join · step 2', { invite: INVITE });
-  }
+  step('join: the server read the synthetic invite again and kept it (step 1\'s Continue enabled)', canGo);
+  await press('#sbw-panel-step-3 [data-sbw-action="back"]');
+  await until('join step 2', () => /Step 2 of 5/.test((document.getElementById('sbw-stepcount') || {}).textContent || ''), null, 10000).catch(() => null);
+  s = await st();
+  step('join: Back reaches step 2 (GitHub access)', /Step 2 of 5/.test(s.step), s.step);
+  await strayGestures('join · step 2', { invite: INVITE });
+  await escapeTwice('join · step 2', { invite: INVITE });
   await press('#sbw-close');
   await press('#sbw-discard-yes');
   step('join: Discard closes it', !(await st()).open);
