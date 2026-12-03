@@ -3087,8 +3087,8 @@ body.guide-docked .main {
    hover and keyboard focus ("17 files not backed up yet"), from data-tip
    (app.js paints it, and drops the native title while it is set). Not on
    the phone menu, where the panel itself is the explanation. */
-.rail-btn[data-view="sync"][data-tip]:hover::after,
-.rail-btn[data-view="sync"][data-tip]:focus-visible::after {
+.rail-btn[data-view="sync"][data-tip]::after {
+  display: none;
   content: attr(data-tip);
   position: absolute;
   left: calc(100% + 8px);
@@ -3105,8 +3105,11 @@ body.guide-docked .main {
   box-shadow: var(--shadow-md);
   pointer-events: none;
 }
+.rail-btn[data-view="sync"][data-tip]:hover::after,
+.rail-btn[data-view="sync"][data-tip]:focus-visible::after { display: block; }
 @media (max-width: 600px) {
-  .rail-btn[data-view="sync"][data-tip]::after { display: none; }
+  .rail-btn[data-view="sync"][data-tip]:hover::after,
+  .rail-btn[data-view="sync"][data-tip]:focus-visible::after { display: none; }
 }
 
 /* ── A DRAWER'S BAR (fix round A, gate #18) ─────────────────────────────────
