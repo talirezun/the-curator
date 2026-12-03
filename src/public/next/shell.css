@@ -3039,7 +3039,10 @@ body.guide-docked .main {
     z-index: 46;
     background: var(--modal-scrim);
   }
-  body.rail-open .rail {
+  /* `html` lifts it over Pro's `html[data-pro="on"] .rail { position: relative }`
+     (shared/pro.css, same specificity, loaded later): in Pro the open menu stayed a
+     48 px bar that clipped its own places under the scrim (merge, e2e-navigation 375). */
+  html body.rail-open .rail {
     position: fixed;
     top: 0;
     left: 0;

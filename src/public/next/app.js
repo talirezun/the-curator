@@ -2370,7 +2370,10 @@ function renderRail() {
   // that clicking the logo highlights Domains in the rail, which is
   // correct: it IS Domains, not a separate place.
   rail.querySelectorAll('[data-view]').forEach((btn) => {
-    btn.addEventListener('click', () => { setRailMenuOpen(false); navigate(btn.dataset.view); });
+    // A place chosen from the phone menu: the button that holds focus is hidden
+    // with the menu, so focus moves to the bar's menu button in the same task —
+    // never a frame on <body> (merge, e2e-navigation G7 375).
+    btn.addEventListener('click', () => { setRailMenuOpen(false, railMenuOpen() ? { focus: true } : undefined); navigate(btn.dataset.view); });
   });
   const menuBtn = document.getElementById('rail-menu-toggle');
   if (menuBtn) {

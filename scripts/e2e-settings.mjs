@@ -166,9 +166,16 @@ try {
     await until('tab ' + id, (t) => { const s = document.querySelector('.stg-head [role="tab"][aria-selected="true"]'); return s && s.getAttribute('data-kit-tab') === t && !!document.querySelector('[data-stg-panel="' + t + '"]'); }, id);
     await delay(300);
   };
+  // Below 600 px the rail is a top bar (fix round A): the Pro switch is in its
+  // menu, so a person opens the menu first and closes it after (real presses).
+  const menuOpen = () => page.evaluate(() => document.body.classList.contains('rail-open'));
+  const phoneMenu = () => page.evaluate(() => { const m = document.getElementById('rail-menu-toggle'); return !!m && m.getClientRects().length > 0; });
   const pressPro = async () => {
     const was = await isPro();
+    const phone = await phoneMenu();
+    if (phone && !(await menuOpen())) { await press('#rail-menu-toggle'); await until('the menu', () => document.body.classList.contains('rail-open'), null, 4000); }
     await press('#rail-pro-switch');
+    if (phone && await menuOpen()) { await press('#rail-menu-toggle'); await until('the menu shut', () => !document.body.classList.contains('rail-open'), null, 4000); }
     await until('Pro ' + (was ? 'off' : 'on'), (w) => (document.documentElement.getAttribute('data-pro') === 'on') !== w, was);
     await delay(500);
   };
