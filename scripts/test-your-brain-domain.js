@@ -251,13 +251,13 @@ const CONNS = [
   ok(/Goes to/.test(words(g)) && /Lab Notes/.test(g) && /Star Club/.test(g) && !/Book Circle|Cohort/.test(g), 'the line names both, and no other', words(g));
   ok(/data-state="needs-you"[\s\S]*23 pages to send/.test(g), 'Lab Notes: ◆ 23 pages to send (its local count, from data the app already has)');
   ok((g.match(/to send/g) || []).length === 1, 'Star Club (0 to send) carries no state: never a made-up "All sent"');
-  ok(/read by 2 projects/.test(words(g)), '"read by 2 projects": the domain\'s project count');
+  ok(/2 projects ›/.test(words(g)) && !/read by/.test(words(g)), '"2 projects ›": the domain\'s project count (v4.11.1: "read by 2 projects" retired)');
   const unknown = line(paint({ sbList: [{ id: 'x', label: 'Lab Notes', shared_brain_slug: 'l', local_domains: ['early-computing'], pending_pages: null }] }));
   ok(/Lab Notes/.test(unknown) && !/to send|needs-you/.test(unknown), 'a count the app could not take (null) draws just the name');
   ok(!/dmp-goes/.test(paint({ sbList: [] })), 'no Shared Brain and no project: no line at all');
   ok(!/dmp-goes/.test(paint({ sbList: null })), 'the list not read yet (or Shared Brain off): no line, never a guess');
   const onlyP = line(paint({ sbList: [], projects: [{ project: 'site' }] }));
-  ok(/read by 1 project/.test(words(onlyP)) && !/data-dm-goes="shared"/.test(onlyP), 'projects alone: "read by 1 project"');
+  ok(/1 project ›/.test(words(onlyP)) && !/data-dm-goes="shared"/.test(onlyP), 'projects alone: "1 project ›"');
   const mir = line(paint({ readonly: true, slug: 'shared-lab-notes', sbList: CONNS }));
   ok(/Comes from/.test(words(mir)) && /Lab Notes/.test(mir) && !/Goes to/.test(words(mir)), 'a mirror says where it comes FROM (its Shared Brain)', words(mir));
   const orphan = line(paint({ readonly: true, slug: 'shared-gone', sbList: [] }));
@@ -280,7 +280,7 @@ const CONNS = [
   sb.calls.nav.length = 0;
   sb.setState(world({ sbList: CONNS, projects: [{ project: 'site' }] }));
   sb.onGoesTo('projects');
-  ok(sb.calls.nav.join() === 'request:early-computing/site,memory', '"read by N projects" goes to the Agents\' brain place (Projects)', sb.calls.nav.join());
+  ok(sb.calls.nav.join() === 'request:early-computing/site,memory', '"N projects" goes to the Agents\' brain place (Projects)', sb.calls.nav.join());
   // The model alone.
   ok(M.goesToModel({ brains: [], projects: 0 }) === null && M.goesToModel({}) === null, 'goesToModel: nothing → null');
   ok(M.brainChipState({ pending: 0 }) === null && M.brainChipState({ pending: null }) === null && M.brainChipState({ pending: 1 }).word === '1 page to send',

@@ -20,7 +20,8 @@
  * Isolated via CURATOR_TEST_USER_DATA_DIR + CURATOR_TEST_DOMAINS_DIR, set
  * before any app module is imported.
  */
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, appendFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, appendFileSync, readdirSync, rmSync } from 'node:fs';
+const rmSyncSafe = (f) => rmSync(f, { force: true });
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
@@ -236,6 +237,74 @@ section('4. The routes, over real HTTP');
     ok(one.body.health && one.body.health.stale === true, '4.4 the one-domain stats route serves it too, stale after a write');
   } finally {
     await new Promise((r) => server.close(r));
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('4b. REAUDIT minor 4 (v4.11.1): the kept choices add the remembered OPEN duplicate pairs — one number everywhere');
+{
+  const DC = await import(pathToFileURL(path.join(REPO, 'src/brain/duplicate-checks.js')).href);
+  const HAI = await import(pathToFileURL(path.join(REPO, 'src/brain/health-ai.js')).href);
+  const { getProviderInfo } = await import(pathToFileURL(path.join(REPO, 'src/brain/llm.js')).href);
+  const HMOD = await import(pathToFileURL(path.join(REPO, 'src/public/next/views/domain/health-model.js')).href);
+  const { default: express } = await import('express');
+  const { default: healthRouter } = await import(pathToFileURL(path.join(REPO, 'src/routes/health.js')).href);
+  const { default: domainsRouter } = await import(pathToFileURL(path.join(REPO, 'src/routes/domains.js')).href);
+  const link = '\n\nSee [[analytical-engine]].\n';
+  makeDomain('delta', {
+    'entities/analytical-engine.md': '# Analytical Engine\n\nBabbage’s general machine. [[neural-network]] [[neural-networks]] [[difference-engine]] [[babbage-engine]]\n',
+    'concepts/neural-network.md': '# Neural network\n\nA network of units.' + link,
+    'concepts/neural-networks.md': '# Neural networks\n\nNetworks of units.' + link,
+    'entities/difference-engine.md': '# Difference Engine\n\nBabbage’s first machine.' + link,
+    'entities/babbage-engine.md': '# Babbage engine\n\nThe first machine Babbage built.' + link,
+  });
+  // A provider is needed only to say which model an answer is bound to; no call is made.
+  const hadKey = Object.prototype.hasOwnProperty.call(process.env, 'GEMINI_API_KEY');
+  const oldKey = process.env.GEMINI_API_KEY;
+  if (!hadKey) process.env.GEMINI_API_KEY = 'offline-test-placeholder';
+  const info = getProviderInfo();
+  const wiki = path.join(DOMAINS_DIR, 'delta', 'wiki');
+  const opening = (f, sl) => DC.pageOpening(readFileSync(path.join(wiki, f, sl + '.md'), 'utf8'));
+  const rec = (fa, sa, fb, sb, confidence) => [DC.pairKey(fa, sa, fb, sb), { verdict: 'yes', keep: fa + '/' + sa, remove: fb + '/' + sb, confidence,
+    rationale: 'same thing', openings: DC.openingsHash(fa, sa, opening(fa, sa), fb, sb, opening(fb, sb)), provider: info.provider, model: info.model, prompt: HAI.SEMANTIC_PROMPT_ID }];
+  await DC.saveDuplicateChecks('delta', new Map([
+    rec('concepts', 'neural-network', 'concepts', 'neural-networks', 'high'), // a spelling variant, high: the batch row too
+    rec('entities', 'difference-engine', 'entities', 'babbage-engine', 'medium'), // an AI pair
+  ]));
+  const remembered = (await HAI.semanticRememberedPairs('delta')).pairs;
+  ok(remembered.length === 2, '4b.0 the fixture: two remembered open pairs apply (one spelling variant)', JSON.stringify(remembered.map((p) => p.keepSlug + '~' + p.removeSlug)));
+  const app = express();
+  app.use(express.json());
+  app.use('/api/health', healthRouter);
+  app.use('/api/domains', domainsRouter);
+  const server = await new Promise((r) => { const sv = app.listen(0, '127.0.0.1', () => r(sv)); });
+  const port = server.address().port;
+  const get = (p) => new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, path: p }, (res) => {
+      let b = ''; res.on('data', (d) => { b += d; }); res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(b) }));
+    }).on('error', reject);
+  });
+  try {
+    const scan = await get('/api/health/delta');
+    const st = await get('/api/domains/stats');
+    const h = (st.body.domains.find((d) => d.slug === 'delta') || {}).health || {};
+    // What the OPEN domain's page counts (domains.js healthChoiceInputs): every open pair, and the high spelling ones as the batch.
+    const page = HMOD.choiceRows(scan.body, { pairs: remembered, batch: remembered.filter((p) => p.confidence === 'high' && p.spellingVariant === true) }).length;
+    const reportOnly = HMOD.choiceRows(scan.body, {}).length;
+    ok(page > reportOnly, '4b.1 CONTROL: the remembered pairs add rows on the open page (' + reportOnly + ' → ' + page + ')');
+    ok(h.choices === page, '4b.2 the kept `choices` (Home, the rail, the sidebar) equals the open page’s count — remembered pairs included', JSON.stringify({ kept: h.choices, page, reportOnly }));
+    // A mirror never offers the spelling batch: the same rule as the page.
+    const ro = hs.countChoicesAndFree(scan.body, { remembered, readonly: true }).choices;
+    ok(ro === HMOD.choiceRows(scan.body, { pairs: remembered, batch: [] }).length && ro < page, '4b.3 on a read-only mirror the spelling batch is not counted (as the page draws none)');
+    // A dismissed or merged pair is gone from the remembered list: the count follows it.
+    rmSyncSafe(path.join(wiki, 'entities', 'babbage-engine.md'));
+    const after = (await HAI.semanticRememberedPairs('delta')).pairs;
+    await get('/api/health/delta');
+    const h2 = ((await get('/api/domains/stats')).body.domains.find((d) => d.slug === 'delta') || {}).health || {};
+    ok(after.length === 1 && h2.choices === hs.countChoicesAndFree((await get('/api/health/delta')).body, { remembered: after }).choices, '4b.4 a pair whose page is gone no longer counts');
+  } finally {
+    await new Promise((r) => server.close(r));
+    if (hadKey) process.env.GEMINI_API_KEY = oldKey; else delete process.env.GEMINI_API_KEY;
   }
 }
 

@@ -250,5 +250,28 @@ section('§8 gate final #4 — the folder in the user\'s terms, never a temp pat
   ok(/your knowledge folder · plain markdown, yours/.test(words(page)) && !/\/var\/folders/.test(page), 'with no showable folder the quiet line says "your knowledge folder"');
 }
 
+section('§9 REAUDIT minor 4 (v4.11.1) — Home counts the remembered open duplicate pairs, as the domain header does');
+{
+  const HS = await import('../src/brain/health-summary.js');
+  const HMOD = await import('../src/public/next/views/domain/health-model.js');
+  // A clean report: every choice is a remembered pair the AI found (one of them a high spelling variant).
+  const report = { scannedAt: ago(0.1), brokenLinks: [], orphans: [], crossFolderDupes: [], hyphenVariants: [], folderPrefixLinks: [], missingBacklinks: [], indexDrift: [], summaryLinkSections: [] };
+  const remembered = [
+    { keepSlug: 'neural-network', keepFolder: 'concepts', removeSlug: 'neural-networks', removeFolder: 'concepts', confidence: 'high', spellingVariant: true },
+    { keepSlug: 'difference-engine', keepFolder: 'entities', removeSlug: 'babbage-engine', removeFolder: 'entities', confidence: 'medium', spellingVariant: false },
+  ];
+  // The header's count: the open page's own rows (domains.js healthChoiceInputs → choiceRows).
+  const header = HMOD.choiceRows(report, { pairs: remembered, batch: remembered.filter((p) => p.confidence === 'high' && p.spellingVariant) }).length;
+  const kept = HS.countChoicesAndFree(report, { remembered });
+  const dom = { slug: 'x', displayName: 'X', pageCount: 5, health: { count: 0, choices: kept.choices, free: kept.free, stale: false, scannedAt: ago(0.1) } };
+  const n = HM.homeNeeds({ domains: [dom], now: NOW });
+  ok(header === 2 && kept.choices === header, 'the kept choices equal the header\'s (' + kept.choices + ' / ' + header + ')');
+  ok(n.length === 1 && n[0].title === header + ' choices wait in X', 'Home says "' + header + ' choices wait" — never "Healthy" while the header says choices wait', JSON.stringify(n.map((x) => x.title)));
+  eq(HM.homeCards({ domains: [dom], now: NOW }).you.rows[0].word, String(header), 'the Your brain card counts the same number');
+  // CONTROL: without the remembered pairs the summary would have said none (the bug).
+  ok(HS.countChoicesAndFree(report).choices === 0 && HM.homeNeeds({ domains: [{ ...dom, health: { ...dom.health, choices: 0 } }], now: NOW }).length === 0, 'CONTROL: the report alone holds no choice, so the old count made Home say nothing');
+  // test-home's own "Read again" (§3) was checked, not renamed: V-8 renames it.
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -4913,7 +4913,7 @@ function sharedBrainOfDomain(domain) {
   return to.length === 1 && to[0].id ? to[0].id : null;
 }
 
-/** A "Goes to" link (B-3): a Shared Brain opens its page in Team's brain; "read by N
+/** A "Goes to" link (B-3): a Shared Brain opens its page in Team's brain; "N
  *  projects" goes to the Agents' brain place (Projects). */
 function onGoesTo(kind, el) {
   if (kind === 'shared') {
@@ -8220,7 +8220,9 @@ function healthDrawerContent(key) {
   const title = HEALTH_DRAWER_TITLES[key];
   if (!title) return null;
   const base = { kicker: 'Health', brain: 'you', title, infoHtml: HEALTH_DRAWER_INFO, slug: 'health/' + key, returnFocusTo: 'yh-open-' + key };
-  const name = domain.name || domain.slug;
+  // v4.11.1 (gate #14): the domain's DISPLAY name ("Early Computing"), never
+  // its slug — `domain.name` was never set, so every drawer line said the slug.
+  const name = domain.displayName || domain.slug;
   const act = (kind, label, attrs, o) => Object.assign({ kind, label, attrs: Object.assign({ 'data-health-act': '1' }, attrs || {}) }, o || {});
   const lock = blocked ? { 'aria-disabled': 'true' } : {};
 
@@ -9322,7 +9324,17 @@ function changeMeta(c) {
   const words = undoWords(c).meta;
   const when = '<span data-age-at="' + escapeHtml(c.at) + '" data-age-text>' + escapeHtml(relTime(c.at)) + '</span>';
   if (c.status === 'stuck') return 'Could not finish undoing · ' + escapeHtml(words);
-  return escapeHtml(words) + ' · ' + when;
+  // v4.11.1 (gate #14): "7 pages" is said ONCE. A title that already says
+  // the count ("Fixed broken links in 7 pages") is not followed by it again.
+  return (changeTitleSaysCount(c) ? '' : escapeHtml(words) + ' · ') + when;
+}
+
+/** True when the change's title already carries its page count ("… in 7 pages"). */
+function changeTitleSaysCount(c) {
+  const n = Number(c && c.pages) || 0;
+  if (!n || (c && c.index)) return false;
+  const phrase = n === 1 ? '1 page' : n0(n) + ' pages';
+  return new RegExp('(^|\\D)' + phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(String(c.title || ''));
 }
 
 // Undo pressed on a row: its question and outcome draw under that row, and an

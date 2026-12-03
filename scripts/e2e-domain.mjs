@@ -10,7 +10,7 @@
  * person does it:
  *
  *   · "Your brain" (2026-12-02): Add · Pages · Health in BOTH modes, Pages
- *     first; the state line with its health mark, Goes to (read by 2
+ *     first; the state line with its health mark, Goes to (2
  *     projects), Ask ‹domain› secondary; the Pages picture and kind chips;
  *     Domain files (Pro's chip, was the Files tab); the Projects detail panel
  *     from "···" with its back line; no figure strip; the quiet line;
@@ -160,7 +160,7 @@ try {
   step('an install with no remembered tab lands on Pages (the domain has pages)', JSON.stringify(await shown()) === '["pages"]', await shown());
   const status = await page.evaluate(() => document.querySelector('.kit-op-status').textContent);
   step('ONE state line from real state, with its health mark', /^23 pages from 4 sources · last added .+(choices? waits?|free repairs?|Healthy|Health not checked yet)/.test(status), status);
-  step('Goes to: read by 2 projects (the demo domain has two)', await page.evaluate(() => /read by 2 projects/.test((document.querySelector('.dmp-goes') || {}).textContent || '')));
+  step('Goes to: 2 projects › (the demo domain has two; v4.11.1)', await page.evaluate(() => /2 projects\s*›/.test((document.querySelector('.dmp-goes') || {}).textContent || '')));
   step('Ask ‹domain› is a secondary header button; the header holds no primary', await page.evaluate(() => {
     const a = document.getElementById('dm-ask-btn');
     return !!a && a.getAttribute('data-kit-btn') === 'secondary' && /^Ask /.test(a.textContent.trim()) && !document.querySelector('.dmp-head .btn-primary');
@@ -307,6 +307,38 @@ try {
   await tab('health');
   await until('the health ring', () => !!document.querySelector('.dm-health .yh-ring-card'), null, 20000);
   await shot('simple-health-dark');
+  // ★ v4.11.1 (owner bug: "3,521/3,537" crossed the ring's stroke): the ring's
+  // centre — a short percent over "healthy" — sits INSIDE the inner circle, in
+  // the ring's own units (getBBox), at 1440 and 375, in Simple and in Pro.
+  const ringCentreFits = () => page.evaluate(() => {
+    const svg = document.querySelector('.dm-health .yh-ring-card [data-viz="ring"] svg');
+    if (!svg) return { ok: false, why: 'no ring' };
+    const track = svg.querySelector('circle.kit-ring-track');
+    const r = Number(track.getAttribute('r')); const sw = Number(track.getAttribute('stroke-width'));
+    const cx = Number(track.getAttribute('cx')); const cy = Number(track.getAttribute('cy'));
+    const inner = r - sw / 2;
+    const out = [];
+    for (const t of svg.querySelectorAll('text')) {
+      const b = t.getBBox();
+      const corners = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]];
+      const far = Math.max(...corners.map(([x, y]) => Math.hypot(x - cx, y - cy)));
+      out.push({ text: t.textContent, w: Math.round(b.width * 10) / 10, far: Math.round(far * 10) / 10, inner });
+    }
+    const fig = (svg.querySelector('.kit-ring-c-fig') || {}).textContent || '';
+    return { ok: out.length > 0 && out.every((x) => x.far <= x.inner + 0.5) && /^(100|[1-9]?\d|<1)%$/.test(fig), fig, out };
+  });
+  for (const pro of [false, true]) {
+    if (pro) { await setPro(true); await tab('health'); await until('the health ring (Pro)', () => !!document.querySelector('.dm-health .yh-ring-card'), null, 20000); }
+    for (const [w, hgt] of [[1440, 1000], [375, 812]]) {
+      await page.setViewport(w, hgt, w === 375 ? 2 : 1);
+      await delay(500);
+      const g = await ringCentreFits();
+      step('★ ' + (pro ? 'Pro' : 'Simple') + ' ' + w + ' px: the ring\'s centre (' + (g.fig || '?') + ' healthy) sits inside the inner circle — never across the stroke', g.ok, JSON.stringify(g));
+    }
+    await page.setViewport(1360, 1000, 1);
+    await delay(400);
+    if (pro) { await setPro(false); await tab('health'); await until('the health ring', () => !!document.querySelector('.dm-health .yh-ring-card'), null, 20000); }
+  }
   const free = await page.evaluate(() => { const b = document.getElementById('dm-repair-all-btn'); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
   if (step('Health: a free repair is offered (no model), its button says what it repairs', !!free && /Repair \d+ pages?/.test(free) && /free/i.test(free), free)) {
     await click('#dm-repair-all-btn');

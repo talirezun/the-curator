@@ -291,8 +291,10 @@ const ingestCalls = calls(code(byRel['views/ingest.js'].src), 'renderInfoMark');
 // title) under its staged files, so ingest.js has two call sites of the one
 // panel. The rule is unchanged — the only prose panel is the estimate basis —
 // and is now asserted over EVERY call (retired: "exactly one call site").
+// v4.11.1 (gate #13): its title is "How this estimate was worked out" (one
+// figure is not a range; the Add tab's visible note is the short one).
 ok(ingestCalls.length >= 1 && ingestCalls.every((c) => splitTop(c.args)[0] === "'ing-estimate-basis'"
-    && splitTop(c.args)[1] === "'How this range was worked out'"),
+    && splitTop(c.args)[1] === "'How this estimate was worked out'"),
   'the ONE named prose panel left is ingest’s estimate basis (server-authored money account; lede visible) — every call site draws that one panel');
 ok(/VERBATIM_INFO_GLYPH\s*\+\s*\n?\s*'<span>/.test(byRel['views/ingest.js'].src) &&
    !/<button[^>]*>'\s*\+\s*VERBATIM_INFO_GLYPH/.test(byRel['views/ingest.js'].src),

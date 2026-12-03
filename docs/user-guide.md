@@ -1734,7 +1734,10 @@ folder isn't marked as this project yet (no `.curator-project`), it names anothe
 that file isn't committed or pushed — the fix is **Copy a message for your agent harness**: a
 message asking your agent harness to make that one change and to commit and push it. You paste
 it into the agent harness; The Curator never writes to the folder and never asks you to run a
-command.
+command. When the folder's `.curator-project` names another project, the row's line says
+*"names another project, or this is the wrong folder"* — The Curator cannot tell which is wrong —
+and its **›** opens this project's instructions drawer, where **Change folder** is, if the folder
+setting is the mistake.
 
 When an agent harness **on this computer** saved under another name (**Saves to the wrong
 place**, *"under “main”"*), the fix is **Copy the fix message**: a message to that harness telling
@@ -1771,10 +1774,13 @@ the same count.
 
 **The bar on What they read.** The parts, in the order a session meets them: **The Curator's guide**
 (how to use The Curator) · **Brief** (your standing instructions) · **Latest note** (where the last
-session stopped) · **Recent saves** (one line per save) · **Document list** · **Documents** (read
-first, within the reading budget). **The reading budget caps only the text of the documents set to
-Always read.** The guide, the brief, the latest note and the recent saves are read whatever it is,
-so the bar is drawn on **the start's own scale**, and its line says *"documents use N% of their
+session stopped) · **Recent saves** (one line per save) · **Names of your documents** (listed, so an
+agent can ask for one) · **Documents** (read first, within the reading budget). **The reading budget
+caps only the text of the documents set to Always read.** The guide, the brief, the latest note and
+the recent saves are read whatever it is, so the bar is drawn on **the start's own scale** and is
+labelled so: *"What makes up the ≈2,330 words"*. Each thing has **one figure on the tab**: the
+headline is the sum of the legend's figures, and the **Brief** row says the legend's own figure for
+the brief (*"≈110 words"*), never a second count. Its line says *"documents use N% of their
 reading budget"* (or *"no document read first"*). The *Against the window* chips in Pro are for
 comparing only; the per-computer setting lives in the Reading budget drawer, and the app does not
 know each agent harness's own window.
@@ -3015,7 +3021,7 @@ domain. Its page answers *what is in it, and is it healthy?* at a glance:
 Your brain / Domains                                   [ Ask Early Computing ] [ ··· ]
 ● Early Computing ⓘ
 312 pages from 53 sources · last added 2 days ago   ◆ 3 choices wait
-GOES TO  [ Lab Notes ◆ 23 pages to send › ]  [ read by 2 projects › ]
+GOES TO  [ Lab Notes ◆ 23 pages to send › ]  [ 2 projects › ]
  Add    Pages 312    Health ◆3
 ```
 
@@ -3025,8 +3031,8 @@ GOES TO  [ Lab Notes ◆ 23 pages to send › ]  [ read by 2 projects › ]
   **○ Health not checked yet**. It is the same figure the Health tab, the sidebar and Home carry:
   ◆ always counts **choices**, never every open issue.
 - **Goes to** says where this domain's knowledge goes: one link per **Shared Brain** it sends to
-  (with **◆ N pages to send** when there are pages waiting), then **read by N projects**. A
-  Shared Brain link opens that Shared Brain's panel on this page; *read by N projects* goes to
+  (with **◆ N pages to send** when there are pages waiting), then **N projects ›** (the projects
+  that read it). A Shared Brain link opens that Shared Brain's panel on this page; *N projects* goes to
   **Projects**. A read-only mirror says **Comes from** its Shared Brain instead. No Shared Brain
   and no project: no line.
 - **Three tabs: Add · Pages · Health**, the same in Simple and Pro. **Pages opens first**; an
@@ -3216,8 +3222,8 @@ page](#10-manage-your-domains) (v4.4.0), [Chat](#9-chat-with-your-brain) (v4.5.0
 | **Header** | Dot, name, the state line with its health mark, Goes to, Ask ‹domain›, ··· | — (the same; the six-tile strip is gone) |
 | **Sidebar** | Each domain's dot, name, pages and age, and its health mark (◆ N or ✓); **Connect a chat app** at the foot | + its last write |
 | **Tabs** | Add · Pages · Health | — (the same three; Shared Brain and Projects open from Goes to and ···) |
-| **Add** | Each staged file's price, the total on the one **Add N to the wiki** button, Added recently (a row opens its report) | + tokens and AI calls per file, **Change** beside the model, the source file on each row |
-| **Pages** | What it holds and Sources added (the picture); search; All · People & things · Ideas · Sources; rows newest first with a kind tag, a Source's original file, one figure and an age | + the pages' size in the picture; a sortable table with links and size, Columns, the Wiki · Project files · All lens; the **Domain files** chip |
+| **Add** | Each staged file's price, the total on the one **Add N to the wiki** button, the short cost note, Added recently with each source's name (a row opens its report) | + tokens and AI calls per file, **Change** beside the model |
+| **Pages** | What it holds and Sources added (the picture); search; All · People & things · Ideas · Sources; rows newest first with a kind tag (hidden under a type chip), a Source's original file, one figure and *"changed ‹age›"* | + the pages' size in the picture; a sortable table with links and size, Columns, the Wiki · Project files · All lens; the **Domain files** chip |
 | **Domain files** *(was the Files tab)* | — (a Source row shows its original; the reader opens it) | CLAUDE.md, index.md, log.md, the originals and other notes, read-only |
 
 | In Chat | Simple | Pro |
@@ -3426,7 +3432,7 @@ not easier. Controls take their container; sentences do not. That is the app's
 The batch confirm gate's **Estimated cost** card carries one short line of provenance under the
 figure — at most twenty words, e.g. *"Sized against this wiki's real page list — about 3.1x an
 empty domain. Actual spend can land above the range."* — and the full account, 140–226 words of
-it, sits behind the **ⓘ** beside *"How this range was worked out"*.
+it, sits behind the **ⓘ** beside *"How this estimate was worked out"*.
 
 **The caveat is in the visible line, never behind the mark.** Costs, spend figures and
 irreversible actions are one of the classes this app
@@ -4592,9 +4598,9 @@ Above the list are **New domain** and **Use existing folder** — the second poi
   A figure from a check made before the wiki last changed ends *"… at the last check"*;
 - **Goes to** — where this domain's knowledge goes: a link per **Shared Brain** it sends to (with
   *◆ N pages to send* when its own local count says pages wait — no state is shown when the app has
-  no count), then **read by N projects**. A Shared Brain link opens that Shared Brain's page in
+  no count), then **N projects ›** (the projects that read it). A Shared Brain link opens that Shared Brain's page in
   **Team's brain** — with pages waiting, Send's priced confirm is already open there (it is never
-  skipped); *read by N projects* opens **Projects**. A mirror's line reads
+  skipped); *N projects* opens **Projects**. A mirror's line reads
   **Comes from** its Shared Brain. Nothing to say: no line;
 - **Ask ‹domain›** (a secondary button), which opens Chat already scoped here;
 - **···**, a menu with **Rename…**, **Projects…** (this domain's project list, to create, rename or
@@ -4644,7 +4650,9 @@ ADDED RECENTLY
 - **One button carries the total**: *Add 2 to the wiki ≈ $0.030–$0.080* — the sum of the rows. It
   is the tab's only primary button, and it appears only when something is staged. It waits while a
   price is still being worked out, so nothing is ever spent unpriced; pressing it starts the upload
-  straight away. **Clear** empties the list.
+  straight away. **Clear** empties the list. Under it, always on screen in both layouts, one short
+  note: *"An estimate; the actual spend can be a little higher."* — how the estimate was worked out
+  is behind its **ⓘ**.
 - **Progress runs in the file's own row** (the ring, the step, and how long this step has taken);
   the rest of the page stays still. Two or more files run as a batch, with its pause, cancel, spend
   and spending cap exactly as before; the batch's **Options** (a spending cap, and whether to re-read
@@ -4652,8 +4660,9 @@ ADDED RECENTLY
 - **When it finishes**, one line says what happened — *Added "On Computable Numbers": 9 new pages ·
   4 updated · 1 note.* — and the run is first in **Added recently**.
 
-**Added recently** lists what reached this domain, newest first. Each row says when, how many
-pages were new and how many updated, and, as a tag on the row, how many **notes** the run left (a
+**Added recently** lists what reached this domain, newest first. Each row names the source (its
+file, such as *turing-1936.pdf*, when this computer knows it), says when, how many pages were new
+and how many updated — or *"nothing new written"* when the run changed no page — and, as a tag on the row, how many **notes** the run left (a
 page dropped, redirected or renamed, a shortened source — the same notes the old report listed).
 Press a row to open its **report** in the panel on the right: the new pages, the updated ones,
 every note in full, and what it cost.
@@ -4664,7 +4673,7 @@ or another computer's run says *N pages written* and its report says so.
 
 | | Simple | Pro |
 |---|---|---|
-| **Add** | Each file's price, the total on the button, *AI model: ‹name›* ⓘ | + tokens and AI calls per file, *· Change* beside the model, the source file's name on each Added recently row |
+| **Add** | Each file's price, the total on the button, the short cost note, *AI model: ‹name›* ⓘ, the source file's name on each Added recently row | + tokens and AI calls per file, *· Change* beside the model |
 
 Before a file is staged, the line under the card says what a typical article runs on and costs —
 *AI model: Flash Lite 3.5 · about $0.04–$0.07 for a typical article* — the same free estimate, for
@@ -4691,7 +4700,7 @@ Sources 53 pages                                     │ newest 2 days ago
 | | Simple | Pro |
 |---|---|---|
 | **Find** | A search box, and **All · People & things · Ideas · Sources**, each with its count | The same, plus **Domain files** and the lens below |
-| **The list** | One row per page, **newest first**: its title, a plain **kind** tag (*Person or thing*, *Idea*, *Source*), one figure (*from 4 sources*, *23 links in*, or for a Source *links to 9 pages*), and how long ago it changed. A **Source** row also shows its **original file** (*turing-1936.pdf*) | A table: **Page · Type · Path · Links in · Links out · Size · Changed**. Press a column's head to sort; **Columns** hides or shows any column but Page, and stays open while you pick |
+| **The list** | One row per page, **newest first**: its title, a plain **kind** tag (*Person or thing*, *Idea*, *Source*), one figure (*from 4 sources*, *23 links in*, or for a Source *links to 9 pages*), and when its file changed (*"changed 2 days ago"*). A **Source** row also shows its **original file** (*turing-1936.pdf*). Under a type chip (*Ideas*, say) every row is that type, so the kind tag is not drawn | A table: **Page · Type · Path · Links in · Links out · Size · Changed** (no Type column under a type chip). Press a column's head to sort; **Columns** hides or shows any column but Page, and stays open while you pick |
 | **The picture** | What it holds, Sources added | + the pages' size (*2.4 MB of pages*) |
 
 **Every row opens the page in the reader on the right**, in both layouts. A Source's reader shows
@@ -4765,7 +4774,7 @@ without sharing one set of agent handoffs. The full model, and when to reach for
 in [§13b](#one-domain-one-project-or-one-more-work-stream).
 
 The **Projects** panel on a domain's page (*since "Your brain": open it from **··· › Projects…** or
-**··· › New project…**, with **‹ Back to ‹tab›** at its top; **read by N projects** in the header
+**··· › New project…**, with **‹ Back to ‹tab›** at its top; **N projects ›** in the header
 goes to **Projects** in the rail instead*) lists each project as one row: its name, whether its
 standing brief is written, and when it was last saved to. Press a row to open that project in
 **Projects** in the rail. Each row has one button, **Manage**, which opens that project's controls
@@ -8930,7 +8939,7 @@ These are measurements, not endorsements. Your documents are not the documents t
 
 **Wiki health lives inside a domain, not in a tab of its own.** Open **Domains** in the rail, click a domain, and the **Wiki health** panel is that domain page's **Health** tab (v4.4.0; through v4.3.0 it was the last of the page's six sections). That's where it belongs: a health problem is always a problem with one specific wiki, and it is the section you go looking for on the days something is wrong rather than the one you read first.
 
-**It checks by itself.** You don't have to press anything: selecting a domain runs the free, local check and the panel fills in. At the top, **the ring counts your pages**: how many are fine, how many are in a free repair, and how many wait for your choice — *284 of 312 pages fine · 16 pages in 3 free repairs · 12 pages in 3 choices* — with *checked 2 min ago* and **Check again** beside it. Under the ring is **one list** (next section). A clean wiki is a full ring and one line, *Nothing to look at · 8 checks · no AI*, with no button invented for you. Coming back to a domain you checked before shows its last result at once, says *checking…*, and holds every button until the fresh result is in.
+**It checks by itself.** You don't have to press anything: selecting a domain runs the free, local check and the panel fills in. At the top, **the ring counts your pages**: how many are fine, how many are in a free repair, and how many wait for your choice — *284 of 312 pages fine · 16 pages in 3 free repairs · 12 pages in 3 choices* — with *checked 2 min ago* and **Check again** beside it. The ring's centre says the share of pages that are fine, *91% healthy*, short enough to fit any wiki; it is rounded **down**, so it says *100%* only when every page is fine and *<1%* (never *0%*) when some are. The exact numbers are in the lines beside the ring. Under the ring is **one list** (next section). A clean wiki is a full ring and one line, *Nothing to look at · 8 checks · no AI*, with no button invented for you. Coming back to a domain you checked before shows its last result at once, says *checking…*, and holds every button until the fresh result is in.
 
 > **How the ring counts.** Every issue is counted on the page it is about (a broken link on the page it is written on, a missing link back on the page that lacks it, both pages of a possible duplicate). A page with any choice waiting counts there; otherwise a page with a free repair counts there; the rest are fine. The page-list check names only its first few missing pages, so the rest are counted as *not fine* without a name: the ring never calls a page fine that might not be.
 
@@ -8973,7 +8982,7 @@ Every row has the same shape: an icon, a title, one line that says what it affec
 | **Free repairs** | No AI, no cost, no page deleted | Pages missing a link back · Links written with a folder name · Summaries with untidy link lists · Broken links with a known target. **Repair N pages · free** runs these and only these (it never runs a merge). **The page list is out of date** has its own **Preview the rebuild**: it is rebuilt only after you see the preview. |
 | **Your choices ◆** | Only you can tell | Two pages may be the same (**Review…** opens the review desk) · Spelling variants · Same name in two folders · Nearly the same name (**Review…** opens the drawer) · Pages nothing links to (**Suggest links**, price on the button) · Links to pages that don't exist (**Find targets**, price on the button). A row whose fix deletes a page says so: *merging deletes 1 page*. |
 | **Not checked yet** | An offer, not a problem | Possible duplicates: the AI compares pages whose names differ. *○ Not checked* until you run it, *✓ Checked* once every pair was compared. |
-| **Recent changes** · **Left as is** | One press away | Each opens the drawer: every change with **Undo** (all or nothing, 30 days, this computer), every item you left with **Bring back**. |
+| **Recent changes** · **Left as is** | One press away | Each opens the drawer: every change with **Undo** (all or nothing, 30 days, this computer), every item you left with **Bring back**. The drawer's line names the domain (*"1 change · Early Computing"*), and each change is one sentence in the normal face that says its page count once (*"Fixed broken links in 7 pages · 2 days ago"*). |
 
 **The one blue button.** While a choice waits, the first choice's button is the page's one primary button and **Repair N pages · free** is secondary beside it. With no choice waiting, **Repair N pages · free** is the primary. With nothing to do, there is none.
 

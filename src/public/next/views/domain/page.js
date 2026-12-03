@@ -141,7 +141,7 @@ export function healthMarkHtml(h) {
 
 /**
  * THE "GOES TO" LINE (B-3), on every tab. Each item is a LINK (it goes
- * somewhere): a Shared Brain opens its panel; "read by N projects" goes to
+ * somewhere): a Shared Brain opens its panel; "N projects" goes to
  * the Agents' brain place (Projects). A state appears only where the data
  * carries one (brainChipState). A mirror's line says where it comes FROM.
  */
@@ -297,10 +297,13 @@ export function pagesPanel(m) {
         list = '<p class="dmp-empty">' + esc(m.emptyWords || 'No pages match that search.') + '</p>';
       } else if (pro) {
         const hidden = new Set(m.hiddenColumns || []);
-        const cols = PAGE_COLUMNS.filter((col) => col.fixed || !hidden.has(col.id));
+        // A type chip filters to ONE type: its Type column would say the same word on every row.
+        const cols = PAGE_COLUMNS.filter((col) => col.fixed || (!hidden.has(col.id) && !(col.id === 'type' && kind !== 'all')));
         list = table({ id: 'dm-pages', caption: 'Pages', columns: cols, rows, sortBy: m.sortBy || null, opens: true });
       } else {
-        list = '<div class="dmp-card dmp-list" id="dm-pages-list">' + rows.map(pageRowHtml).join('') + '</div>';
+        // v4.11.1 (gate #12): under a type chip every row is that type — the
+        // tag would repeat the chip's word on every row, so it is not drawn.
+        list = '<div class="dmp-card dmp-list" id="dm-pages-list">' + rows.map((r) => pageRowHtml(kind === 'all' ? r : { ...r, kind: null })).join('') + '</div>';
       }
       const more = m.shownLine
         ? '<p class="dmp-more">' + esc(m.shownLine)

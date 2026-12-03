@@ -733,6 +733,9 @@ export function documentsMeta(facts) {
 export function briefMeta(o) {
   const x = o || {};
   if (!x.present) return 'Not written yet — your standing instructions for every agent harness.';
+  // v4.11.1 (gate #11): when the bar is drawn, the row says the bar's own
+  // figure for the brief (one count, one rounding on the tab).
+  if (isStr(x.figure)) return 'Your standing instructions for every agent harness · ' + x.figure;
   const words = Number.isInteger(x.words) ? x.words : 0;
   return 'Your standing instructions for every agent harness · ' + plural(words, 'word');
 }
@@ -2222,7 +2225,8 @@ export const READ_PARTS = Object.freeze({
   brief: Object.freeze({ label: 'Brief', sub: 'your standing instructions', tone: 'brain' }),
   handoff: Object.freeze({ label: 'Latest note', sub: 'where the last session stopped', tone: 'brain-soft' }),
   journal: Object.freeze({ label: 'Recent saves', sub: 'one line per save', tone: 'brain-dim' }),
-  index: Object.freeze({ label: 'Document list', sub: 'the names of your documents', tone: 'off' }),
+  // v4.11.1 (gate #11): "Document list" read too close to "Documents".
+  index: Object.freeze({ label: 'Names of your documents', sub: 'listed, so an agent can ask for one', tone: 'off' }),
   read: Object.freeze({ label: 'Documents', sub: 'read first, within the reading budget', tone: 'off' }),
 });
 /** ≈ words from ≈ tokens (Simple says words: no token arithmetic, P7). */
@@ -2249,6 +2253,15 @@ export function readBarModel(g, o = {}) {
   const readT = layers.filter((l) => l.key === 'read').reduce((a, l) => a + l.tokens, 0);
   const budget = Number.isFinite(o.budgetTokens) && o.budgetTokens > 0 ? o.budgetTokens : (Number.isFinite(g.budget) && g.budget > 0 ? g.budget : 0);
   const pct = budget > 0 ? Math.round((readT / budget) * 100) : null;
+  // v4.11.1 (gate #11): ONE count and ONE rounding per thing on the tab. Each
+  // part's figure is said by ONE function (the legend's own words), and the
+  // headline is the SUM of those figures, so the brief's row, the legend and
+  // the headline can never disagree (≈110 here, 104 there was the bug).
+  const fig = (l) => (pro ? l.tokens : wordsOfTokens(l.tokens));
+  const say = (v) => (pro ? fmtTokens(v) + ' tokens' : '≈' + fmtCount(v) + ' words');
+  const totalFig = layers.reduce((a, l) => a + fig(l), 0);
+  const totalWords = say(totalFig);
+  const briefL = layers.find((l) => l.key === 'brief');
   return {
     unit: pro ? 'tokens' : 'words',
     total,
@@ -2256,11 +2269,15 @@ export function readBarModel(g, o = {}) {
     budgetTokens: budget,
     parts: layers.map((l) => {
       const p = READ_PARTS[l.key] || { label: l.label || 'Other', sub: '', tone: 'neutral' };
-      return { label: p.label, sub: p.sub, value: pro ? l.tokens : wordsOfTokens(l.tokens), tone: p.tone };
+      return { label: p.label, sub: p.sub, value: fig(l), tone: p.tone };
     }),
     // Audit m9: the headline is the SUM of the parts as drawn, so it equals the
     // bar's own "In all" (each part is rounded on its own).
-    totalWords: pro ? fmtTokens(total) + ' tokens' : '≈' + fmtCount(layers.reduce((a, l) => a + wordsOfTokens(l.tokens), 0)) + ' words',
+    totalWords,
+    // The bar is a picture of the START, not of the budget: it says so.
+    caption: 'What makes up the ' + totalWords,
+    // The Brief row's figure: the SAME number the legend draws (null: no brief layer).
+    briefFigure: briefL ? say(fig(briefL)) : null,
     subWords: readT > 0 && pct !== null ? 'documents use ' + (pct === 0 ? '<1' : pct) + '% of their reading budget' : 'no document read first',
   };
 }
@@ -2326,6 +2343,21 @@ export function plainSteps(text) {
 }
 
 /**
+ * WHERE A NEEDS-YOU ROW'S › GOES. The instructions drawer (which holds
+ * Change folder) for the instruction file, the folder, and — REAUDIT minor 3,
+ * v4.11.1 — a folder whose .curator-project names another project; else the
+ * harness's own drawer; else nothing (the row has no ›).
+ *   f = the server's to-fix item (null for the page's own items)
+ *   t = its harness, or null; id = the item's id ('folder', 'fix:N', …)
+ */
+export function needOpens(f, t, id) {
+  const k = String((f && f.kind) || '');
+  if (/^block-/.test(k) || k === 'marker-wrong' || id === 'folder') return { id: 'instructions', label: 'Open this project’s instructions' };
+  if (t) return { id: 'harness:' + t.id, label: 'Open ' + (t.label || t.id) + '’s steps' };
+  return null;
+}
+
+/**
  * THE NEEDS-YOU ROW'S ONE SHORT LINE (audit M5, mockups b and h): where, and
  * the one thing to do — never the server's paragraph, "commit and push" or
  * "Missing from it" (those are in the drawer the row's › opens). An item the
@@ -2341,6 +2373,10 @@ export function needShortLine(f, fallback) {
     case 'block-missing': return (f && f.absent ? file + ' is not in the folder yet' : 'in ' + file) + ' · add the instructions at the top';
     case 'block-wrong': return 'in ' + file + ' · it names another project; use this one’s instructions';
     case 'block-cap': return 'in ' + file + ' · move the instructions to the top';
+    // REAUDIT minor 3 (v4.11.1): the app cannot tell whether the marker or the
+    // folder setting is wrong, so the line says both — and never prints the
+    // marker's own text (any 200 characters from a file).
+    case 'marker-wrong': return 'names another project, or this is the wrong folder';
     case 'wrong-scope': return 'its save' + (age ? ' ' + age : '') + ' went under “' + String((f && f.scope) || '?') + '” · one message fixes it';
     case 'skills': return (f && isStr(f.folderDisplay) ? 'in ' + f.folderDisplay + ' · ' : '') + (f && f.reason === 'missing' ? 'get the skills' : 'get the new skills');
     case 'bridge': case 'bridge-file': return 'its settings on this computer · set it up';

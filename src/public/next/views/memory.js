@@ -406,7 +406,7 @@ import {
   connectChecklist, documentsMeta, briefMeta, kitBudgetFigure, historyRows, filterHistory, connectionsSummary, connectionNotice,
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
   relayModel, harnessListRows, needsItems, noteSections, keptReadingNeeds,
-  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, plainSteps,
+  harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, needOpens, plainSteps,
 } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -4553,15 +4553,16 @@ function prjKitModel(read) {
     };
   });
   const briefWords = b ? briefStats(b.text || '').words : 0;
+  const bar = prjReadBar();
   return {
     pro,
     readonly,
     open,
     notices,
-    bar: prjReadBar(),
+    bar,
     figureError: ss && ss.error && !data ? ss.error : null,
     sessionNoticesHtml: foundationsNotices(read) + (data ? sessionNoticesHtml(data, facts, readonly) : ''),
-    brief: { meta: briefMeta({ present: !!b, words: briefWords }) + (b ? ' · read first' : '') },
+    brief: { meta: briefMeta({ present: !!b, words: briefWords, figure: bar && bar.briefFigure }) + (b ? ' · read first' : '') },
     documents: { meta: facts.docs.length ? documentsMeta(facts) : 'none yet' },
     knowledge: {
       meta: domains.join(', ') + (known ? ' · ' + fmtPages(pages) : '') + ' · searched when needed, not read first',
@@ -4692,11 +4693,10 @@ function prjNeeds(read) {
     const f = m ? toFix[Number(m[1])] : null;
     const t = it.tool ? tools.find((x) => x && x.id === it.tool) : null;
     const title = f && t ? needTitle(f.kind, t.label || t.id, f) : null;
-    const isBlock = !!(f && /^block-/.test(String(f.kind || '')));
     // One name everywhere (P7-14): the instruction block's copy is "Copy the instructions".
     const fix = it.fix && it.fix.attrs && it.fix.attrs['data-setup-act'] === 'copy-block' ? { ...it.fix, label: COPY_INSTRUCTIONS } : it.fix;
-    const opens = isBlock || it.id === 'folder' ? { id: 'instructions', label: 'Open this project’s instructions' }
-      : t ? { id: 'harness:' + t.id, label: 'Open ' + (t.label || t.id) + '’s steps' } : null;
+    // Where the row's › goes: model.js needOpens (a wrong marker → the instructions drawer, with Change folder).
+    const opens = needOpens(f, t, it.id);
     // Audit M5 (mockups b, h): the row is ONE short line — where, and the
     // one thing to do. The server's sentence, its steps and the missing
     // words are in the drawer the row's › opens; a row with no drawer keeps

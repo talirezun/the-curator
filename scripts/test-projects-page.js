@@ -2350,5 +2350,34 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
   }
 }
 
+section('§G v4.11.1 (gate #11) — What they read: one count and one rounding per thing');
+{
+  // The brief's real text is 104 words; its tokens round to ≈100 in the bar (the bug: both on screen).
+  const g = { layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 139 }, { key: 'handoff', tokens: 300 }, { key: 'journal', tokens: 120 }, { key: 'index', tokens: 230 }, { key: 'read', tokens: 80 }] };
+  for (const pro of [false, true]) {
+    const m = M.readBarModel(g, { pro, budgetTokens: 30720 });
+    const html = P.readBar(m);
+    const t = words(html);
+    // The headline is the sum of the legend's figures, and the caption says it.
+    const legend = [...html.matchAll(/kit-stack-lg-v">([^<]+)</g)].map((x) => x[1]);
+    const num = (x) => Number(String(x).replace(/[^\d.]/g, ''));
+    const sum = legend.reduce((a, x) => a + num(x), 0);
+    if (!pro) ok(num(m.totalWords) === sum, (pro ? 'Pro' : 'Simple') + ': the headline equals the sum of the legend’s figures', m.totalWords + ' vs ' + legend.join(' + '));
+    ok(m.caption === 'What makes up the ' + m.totalWords && t.includes(m.caption) && /class="prj-bar-cap"/.test(html),
+      (pro ? 'Pro' : 'Simple') + ': the bar is labelled ON SCREEN “What makes up the ' + m.totalWords + '”', m.caption);
+    ok((t.match(new RegExp(m.totalWords.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length >= 2 && !/at the start/.test(t.replace(/What they read at the start/g, '')),
+      (pro ? 'Pro' : 'Simple') + ': the old scale "0 … at the start" is gone', t.slice(0, 200));
+    // The Brief row says the legend's own figure for the brief.
+    const briefLeg = (html.match(/Brief <span class="kit-stack-lg-v">([^<]+)</) || [])[1];
+    const meta = M.briefMeta({ present: true, words: 104, figure: m.briefFigure });
+    ok(briefLeg && m.briefFigure === briefLeg && meta.endsWith(' · ' + briefLeg) && !/104/.test(meta),
+      (pro ? 'Pro' : 'Simple') + ': the Brief row and the legend say ONE figure for the brief (' + briefLeg + ')', meta);
+    ok(/Names of your documents/.test(t) && !/Document list/.test(t), (pro ? 'Pro' : 'Simple') + ': the row word is “Names of your documents”, never “Document list”');
+  }
+  ok(M.readBarModel(g, { pro: false }).totalWords === '≈2,150 words', 'CONTROL: the figure is the rounded words of each part, summed (1500+100+230+90+170+60 = ≈2,150)', M.readBarModel(g, { pro: false }).totalWords);
+  ok(M.briefMeta({ present: true, words: 104 }).endsWith('104 words'), 'with no bar measured yet, the row keeps the brief’s real word count (only one figure is on screen)');
+  ok(/briefMeta\(\{ present: !!b, words: briefWords, figure: bar && bar\.briefFigure \}\)/.test(MV), 'memory.js hands the bar’s brief figure to the Brief row (the call site the pins above stand for)');
+}
+
 console.log('\n' + (fail ? '✗' : '✓') + ' test-projects-page: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

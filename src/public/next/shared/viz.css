@@ -44,6 +44,11 @@
 .kit-ring-done { stroke: var(--st-done); }
 .kit-ring-pale { stroke: var(--st-done); stroke-opacity: 0.38; }
 .kit-ring-need { stroke: var(--st-need); }
+/* The ring's centre (v4.11.1): sized in the ring's OWN units, not the app's font
+   scale — the ring is a fixed 88-unit picture, and its centre (at most "100%"
+   over "healthy") must stay inside the inner circle (r 29.5) at any width. */
+.kit-viz-ring .kit-ring-c-fig { font-size: 16px; }
+.kit-viz-ring .kit-ring-c-cap { font-size: 10px; }
 
 /* 2 · activity bars — the newest wears the brain */
 .kit-bar { fill: var(--text-faint); }

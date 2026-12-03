@@ -168,7 +168,9 @@ export function goesToModel(o) {
     items.push({ kind: 'brain', id: String(b.id || ''), name: b.name.trim(), pending: whole(b.pending) });
   }
   const p = whole(g.projects);
-  if (p !== null && p > 0) items.push({ kind: 'projects', n: p, word: 'read by ' + plural(p, 'project', 'projects') });
+  // v4.11.1 (gate #12): "read by 2 projects" read backwards beside "Goes to";
+  // the chip says the count and its › ("Goes to · 2 projects ›").
+  if (p !== null && p > 0) items.push({ kind: 'projects', n: p, word: plural(p, 'project', 'projects') });
   return items.length ? { dir: 'to', label: 'Goes to', items } : null;
 }
 
@@ -306,7 +308,7 @@ export function sortPagesForList(entries) {
  *   fact    ONE figure the data carries, with its unit, or null (never made up):
  *           a Source → "links to N pages"; a page → "from N sources" when
  *           sources link to it, else "N links in"
- *   age     how long since the page file changed, or null
+ *   age     "changed ‹age›" — since the page file changed — or null
  */
 export function pageRowModel(e, now = Date.now()) {
   const folder = e.folder;
@@ -328,7 +330,9 @@ export function pageRowModel(e, now = Date.now()) {
     icon: folder === 'summaries' ? 'source' : 'page',
     source: folder === 'summaries' && typeof e.source === 'string' && e.source.trim() ? e.source.trim() : null,
     fact,
-    age: at === null ? null : fmtAge(at, now),
+    // v4.11.1 (gate #12): the row's time is when the page FILE changed —
+    // said so ("changed 2 weeks ago"), never a bare age beside "last added".
+    age: at === null ? null : 'changed ' + fmtAge(at, now),
   };
 }
 
