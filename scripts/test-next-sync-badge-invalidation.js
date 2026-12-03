@@ -508,13 +508,14 @@ ok(/beginDomainWrite\([^)]*'delete-domain'\)/.test(domainsView),
 {
   const holdDecl = /\nconst SYNC_BADGE_CHECKING_HOLD_MS = [^;]+;/.exec(workingApp)[0];
   const body = `
-    let _syncBadgeReads = 0; let _syncBadgeChecking = false; let _syncPendingCount = 0;
+    let _syncBadgeReads = 0; let _syncBadgeChecking = false; let _syncPendingCount = 0; let _syncNeedsCount = 0;
     ${holdDecl}
     const drawn = [];
-    function applySyncBadge() { drawn.push({ checking: _syncBadgeChecking, count: _syncPendingCount }); }
+    function applySyncBadge() { drawn.push({ checking: _syncBadgeChecking, count: _syncPendingCount, needs: _syncNeedsCount }); }
     function syncPendingFromStatus(s) { return s.changesCount; }
+    function syncNeedsFromStatus(s) { return s.needsCount; }
     let land = null;
-    async function fetch() { await new Promise((r) => { land = r; }); return { ok: true, json: async () => ({ changesCount: 4 }) }; }
+    async function fetch() { await new Promise((r) => { land = r; }); return { ok: true, json: async () => ({ changesCount: 4, needsCount: 1 }) }; }
     ${extractFunction(workingApp, 'setSyncBadgeChecking', 'next/app.js')}
     ${extractFunction(workingApp, 'refreshSyncBadge', 'next/app.js').replace(/^export /, '')}
     return { refreshSyncBadge, drawn, land: () => land && land(), checking: () => _syncBadgeChecking };
@@ -528,8 +529,8 @@ ok(/beginDomainWrite\([^)]*'delete-domain'\)/.test(domainsView),
   box.land();
   await p;
   const last = box.drawn[box.drawn.length - 1];
-  ok(box.checking() === false && last && last.checking === false && last.count === 4,
-    '§4b O4: the read landing clears the checking mark and draws the new count');
+  ok(box.checking() === false && last && last.checking === false && last.count === 4 && last.needs === 1,
+    "§4b O4: the read landing clears the checking mark and draws the new count (pending for the tooltip, needs for the badge, v4.12.0)");
 }
 
 // ── Verdict ─────────────────────────────────────────────────────────────

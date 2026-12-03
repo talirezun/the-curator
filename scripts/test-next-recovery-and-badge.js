@@ -220,13 +220,13 @@ function urlTokens(s) {
 }
 
 // ── Build the sandbox from the REAL app.js source ───────────────────────
-const PURE_FNS = ['syncPendingFromStatus', 'syncBadgeMarkup', 'syncBadgeTitle'];
+const PURE_FNS = ['syncPendingFromStatus', 'syncNeedsFromStatus', 'syncBadgeMarkup', 'syncBadgeTitle'];
 const sandbox = new Function(
   extractObjectConst(appJs, 'VIEW_META', 'next/app.js') + '\n' +
   PURE_FNS.map((n) => extractFunction(appJs, n, 'next/app.js')).join('\n\n') + '\n' +
   `return { ${PURE_FNS.join(', ')} };`
 )();
-const { syncPendingFromStatus, syncBadgeMarkup, syncBadgeTitle } = sandbox;
+const { syncPendingFromStatus, syncNeedsFromStatus, syncBadgeMarkup, syncBadgeTitle } = sandbox;
 
 console.log('test-next-recovery-and-badge.js — /next boot-recovery copy + rail sync badge\n');
 
@@ -335,15 +335,32 @@ eq(syncPendingFromStatus({ configured: true, changesCount: 3.7 }), 3, 'fractiona
 section('§3  Rail sync badge — markup and title, executed');
 // ════════════════════════════════════════════════════════════════════════
 
-eq(syncBadgeMarkup(0), '', 'zero renders NO badge element at all');
-eq(syncBadgeMarkup(4), '<span class="rail-badge">4</span>', 'four renders the badge span');
-ok(!/["'<>]/.test(String(syncBadgeMarkup(9)).replace(/<span class="rail-badge">|<\/span>/g, '')),
+// v4.12.0 (OQ-3, C-11): the badge is ◆ N NEEDS ONLY. RETIRED PIN (named):
+// "four renders the badge span" (`<span class="rail-badge">4</span>` from
+// the PENDING count) — the pending count moved to the tooltip.
+eq(syncBadgeMarkup(0), '', 'zero needs renders NO badge element at all');
+eq(syncBadgeMarkup(1), '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>1</span>',
+  'one need renders the ◆ badge (the same markup as Home’s needs count)');
+eq(syncBadgeMarkup('3'), '', 'a non-integer needs value renders nothing (fail quiet)');
+ok(!/["'<>]/.test(String(syncBadgeMarkup(9)).replace(/<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"><\/span>|<\/span>/g, '')),
   'the interpolated value carries no quote or angle bracket into the rail HTML');
+// The needs count from a status read.
+eq(syncNeedsFromStatus({ configured: true, changesCount: 52, needsCount: 0, needs: [] }), 0,
+  '52 pending changes and no need: NO badge (pending is a state, not a need)');
+eq(syncNeedsFromStatus({ configured: true, changesCount: 14, needsCount: 1, needs: [{ id: 'stale-changes' }] }), 1, 'one need → 1');
+eq(syncNeedsFromStatus({ configured: true, needs: [{ id: 'a' }, { id: 'b' }] }), 2, 'no needsCount (older reading): the needs list length');
+eq(syncNeedsFromStatus({ configured: false, needsCount: 3 }), 0, 'not configured → 0');
+eq(syncNeedsFromStatus({ configured: true, needsCount: -1 }), 0, 'a negative count → 0');
+eq(syncNeedsFromStatus({ configured: true, changesCount: 7 }), 0, 'a status with no needs field at all (before v4.12) → 0, never the pending count');
+eq(syncNeedsFromStatus(null), 0, 'a failed read → 0');
 
 // 2026-12-02 (B-25): the rail word is Backup; the tooltip leads with it.
 eq(syncBadgeTitle(0), 'Backup', 'zero keeps the plain "Backup" tooltip');
 eq(syncBadgeTitle(1), 'Backup — 1 file not backed up yet', 'one change is singular');
 eq(syncBadgeTitle(2), 'Backup — 2 files not backed up yet', 'two changes are plural');
+eq(syncBadgeTitle(14, undefined, undefined, 1), 'Backup — 1 thing needs you; 14 files not backed up yet',
+  'with a need: the tooltip says the need first, then the pending count (OQ-3)');
+eq(syncBadgeTitle(0, undefined, undefined, 2), 'Backup — 2 things need you', 'two needs are plural');
 ok(!/["]/.test(syncBadgeTitle(2)),
   'the title never emits a double quote (it is interpolated into a title="…" attribute)');
 
@@ -357,8 +374,8 @@ ok(!/const pendingCount\s*=\s*\d/.test(appCode),
   'renderRail() no longer assigns pendingCount a hardcoded numeric literal');
 ok(!/\bpendingCount\b/.test(appCode),
   'the pendingCount identifier is gone from app.js code entirely');
-ok(appCode.includes('syncBadgeMarkup(_syncPendingCount)'),
-  'renderRail() renders the badge from the live cached count');
+ok(appCode.includes('syncBadgeMarkup(_syncNeedsCount)') && !appCode.includes('syncBadgeMarkup(_syncPendingCount)'),
+  'renderRail() renders the badge from the live cached NEEDS count, never the pending count (v4.12.0)');
 
 // Refresh triggers — one per moment, no chatty poll.
 // v3.57.0: navigate() gained an exit phase and hands the mount to
