@@ -139,7 +139,7 @@
 /* v4.11.2 (gate F5, y5): a change row reads at body size, flush with its
    section's label (the fold item's 2xs and its 21 px indent are a fold's). */
 .yh-drawer-list.cur-fold-body { padding-left: 0; }
-.yh-drawer-list .dm-issue-main { font-size: var(--text-sm); color: var(--text); }
+.yh-drawer-list .dm-issue-main { font-size: var(--text-base); color: var(--text); }
 .yh-drawer-list .dm-issue-meta { font-size: var(--text-xs); }
 .yh-drawer-wait { margin: 0; color: var(--text-3); }
 

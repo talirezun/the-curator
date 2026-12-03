@@ -1197,8 +1197,8 @@ async function undoScene(app, profile) {
     const lab = document.querySelector('#reader-root .kit-drawer-eyebrow, #reader-root .kit-drawer-sec > h3');
     if (!m || !l || !lab) return 'missing ' + [!!m, !!l, !!lab];
     const fs = (e) => getComputedStyle(e).fontSize;
-    return (fs(m) === fs(l) && Math.abs(m.getBoundingClientRect().left - lab.getBoundingClientRect().left) <= 2) || JSON.stringify([fs(m), fs(l), m.getBoundingClientRect().left, lab.getBoundingClientRect().left]);
-  }) === true);
+    return (fs(m) === fs(l) && Math.abs(m.getBoundingClientRect().left - lab.getBoundingClientRect().left) <= 2) || JSON.stringify([fs(m), fs(l), m.getBoundingClientRect().left, lab.getBoundingClientRect().left, m.parentElement.className, m.parentElement.parentElement.className]);
+  }).then((v) => { if (v !== true) console.log('    y5 detail: ' + v); return v === true; }));
   step(`[${profile.name}] Undo is a real button`, await page.evaluate((s) => { const b = document.querySelector(s); return !!b && b.tagName === 'BUTTON' && b.innerText.trim() === 'Undo'; }, SEL.changeUndo));
   await shot('recent-changes'); await audit('recent changes');
   await act(app, profile, 'undo-press', { press: SEL.changeUndo, place: 400, outcome: OUT_CONFIRM, until: exists, args: [SEL.confirmYes], settle: 400, runs: true });
