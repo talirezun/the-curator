@@ -18,6 +18,7 @@
  *   §4 the cards — three, one per brain, in order, ≤ 3 rows, the rest counted;
  *      "Not checked" for what was never read, never ✓.
  */
+import { readFileSync } from 'node:fs';
 import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 const HM = await import('../src/public/next/views/home/model.js');
@@ -97,12 +98,17 @@ section('§2 one primary by state');
 // ═════════════════════════════════════════════════════════════════════════
 section('§3 never-hide and Pro parity over the real render');
 {
-  const model = (pro) => ({ pro, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator' });
+  // v4.12.0: with Who is working where (h1) and Pro's 24-hour strip (h2).
+  const PRES = JSON.parse(readFileSync(new URL('./fixtures/presence-v412/presence.json', import.meta.url), 'utf8'));
+  const model = (pro) => ({ pro, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator',
+    presence: HM.presenceModel(PRES, { now: Date.parse(PRES.now) }), activity: HM.activityModel(PRES, { now: Date.parse(PRES.now) }), backupLine: 'this computer backed up 12 min ago' });
   const s = homePageHtml(model(false));
   const p = homePageHtml(model(true));
   const faults = pageParityFaults({ simpleTabs: { home: s }, proTabs: { home: p } });
   ok(faults.length === 0, 'never-hide parity, Simple vs Pro', faults.join('\n      '));
   ok(/How your knowledge moves/.test(words(p)) && !/How your knowledge moves/.test(words(s)), 'the flow is Pro only (B-18)');
+  ok(/Who is working where/.test(words(s)) && /Who is working where/.test(words(p)) && words(s).indexOf('Who is working where') < words(s).indexOf('Needs you'), 'h1: Who is working where comes first, in both modes');
+  ok(/Activity · last 24 hours/.test(words(p)) && !/Activity · last 24 hours/.test(words(s)), 'h2: the 24-hour strip is Pro density only');
   ok(!/\bin[\s-]+sync\b/i.test(words(s) + words(p)), 'Home never says "In sync"');
   ok(/Pulled 6 days ago/.test(words(s)), 'Star Club reads "Pulled 6 days ago" on its card (a state)');
   // h1 (v4.12.0): the header leads with the count — "5 things need you · backed up 2 hr ago".

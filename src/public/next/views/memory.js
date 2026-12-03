@@ -2666,14 +2666,51 @@ let computersRead = null;
 let computersAsked = false;
 export function prjComputerNames() { return computerNameMap(computersRead); }
 export function prjComputersRaw() { return computersRead; }
+let computersInFlight = null;
+/** GET /api/computers, shared by Projects and Home (one read, kept). */
+export function loadComputers(force) {
+  if (computersRead && !force) return Promise.resolve(computersRead);
+  if (computersInFlight && !force) return computersInFlight;
+  computersInFlight = fetch('/api/computers').then((r) => (r.ok ? r.json() : null)).then((d) => {
+    computersInFlight = null;
+    if (d && d.ok === true) computersRead = d;
+    return computersRead;
+  }).catch(() => { computersInFlight = null; return computersRead; });
+  return computersInFlight;
+}
 function maybeLoadComputers(token, force) {
   if (computersAsked && !force) return;
   computersAsked = true;
-  fetch('/api/computers').then((r) => (r.ok ? r.json() : null)).then((d) => {
-    if (!d || d.ok !== true) return;
-    computersRead = d;
-    if (isCurrentMount(token)) render(token, 'idle');
-  }).catch(() => {});
+  loadComputerNameModule(() => { if (isCurrentMount(token)) render(token, 'idle'); });
+  loadComputers(force).then((d) => { if (d && isCurrentMount(token)) render(token, 'idle'); });
+}
+
+/**
+ * "This computer: ‹name› · Rename · N computers" (C-1) — package B's
+ * shared/computer-name.js draws it and owns its drawer (e1). Loaded lazily
+ * so this view works on a build without it; until it loads, the same words
+ * without Rename (the name editor is B's).
+ */
+let computerNameMod = null;
+let computerNameAsked = false;
+export function loadComputerNameModule(onReady) {
+  if (computerNameMod) { if (onReady) onReady(); return; }
+  if (computerNameAsked) return;
+  computerNameAsked = true;
+  import('../shared/computer-name.js').then((m) => { computerNameMod = m; if (onReady) onReady(); }).catch(() => {});
+}
+export function thisComputerLineHtml(computers, idPrefix, showCount) {
+  if (!computers || computers.ok !== true || !computers.thisComputer) return '';
+  if (computerNameMod && typeof computerNameMod.thisComputerLine === 'function') {
+    try { return computerNameMod.thisComputerLine({ computers, idPrefix, showCount }); } catch { /* the plain line below */ }
+  }
+  const n = 1 + (Array.isArray(computers.others) ? computers.others.length : 0);
+  return '<span class="prj-this-computer" data-this-computer="1">This computer: <strong>' + escapeHtml(computers.thisComputer.name || '') + '</strong>'
+    + (showCount && n > 1 ? ' · ' + fmtCount(n) + ' computers' : '') + '</span>';
+}
+export function wireThisComputerLineIn(root, onSaved) {
+  if (!root || !computerNameMod || typeof computerNameMod.wireThisComputerLine !== 'function') return;
+  try { computerNameMod.wireThisComputerLine(root, { onSaved }); } catch { /* nothing to wire */ }
 }
 
 /**
@@ -4893,6 +4930,8 @@ function renderProjectsPage() {
     asOf: s && s.keptAt && s.data ? 'as of ' + (fmtAge(s.keptAt) || 'earlier') : '',
     machineWord: thisMachine(),
     needs: needs.length,
+    // C-1 (a1/n1): "This computer: ‹name› · Rename · N computers".
+    subline: thisComputerLineHtml(computersRead, 'prj', true),
     menuHtml: renderListboxHtml(prjMoreCfg()),
     counts: { harnesses: rows ? rows.length : undefined },
     panelHtml: panel,
@@ -13564,6 +13603,8 @@ function wireProjects(token) {
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
   maybeLoadComputers(token);
   maybeLoadSessions(token);
+  // C-1: "This computer: ‹name› · Rename" — after a rename, every name re-reads.
+  wireThisComputerLineIn(document.querySelector('.prj-page'), () => { computersRead = null; maybeLoadComputers(token, true); });
   // v4.12.0 (C-14): an arrival from Home's "Fix it in Next session ›" opens
   // Next session and puts its needs home in view, focused — once the needs
   // are drawn (after the paint that drew them, so focus is not restored away).

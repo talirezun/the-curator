@@ -550,6 +550,22 @@ section('§9  CHECKLIST — one action per item; the instructions pair is the on
   }
 }
 
+// v4.12.0 (n2): THE RELAY'S LANE GUTTER is measured to the longest name,
+// capped at 160 px with "…" and the full name in the label's <title>.
+{
+  const V = await import('../src/public/next/shared/viz.js');
+  const short = V.relayGutter([{ name: 'Mac mini', sub: 'this computer' }, { name: 'MacBook Pro' }], 900);
+  const long40 = 'A forty-character computer name for test';
+  const long = V.relayGutter([{ name: long40 }], 900);
+  ok(short.width >= 132 && short.width <= 160 && short.nameChars >= 'MacBook Pro'.length && short.subChars >= 'this computer'.length, 'relay gutter: the n2 names and sub-lines fit uncut (' + short.width + ' px)', short);
+  ok(long.width === 160 && long.nameChars < long40.length, 'relay gutter: a 40-char name widens it to the 160 px cap', long);
+  ok(V.relayGutter([{ name: long40 }], 400).width === 104, 'relay gutter: 104 px on a phone');
+  const now = Date.parse('2026-12-04T09:00:00Z');
+  const svg = V.relay({ label: 'Saves', lanes: [{ id: 'here', name: long40 }], saves: [{ lane: 'here', at: now - 3600000, harness: 'CC', harnessName: 'Claude Code', latest: true }], from: now - 7 * 86400000, now, width: 900 });
+  ok(svg.includes('<title>' + long40 + '</title>') && svg.includes('…'), 'relay: the cut name carries "…" and its full name in <title>');
+  ok(/x1="160"/.test(svg), 'relay: the lane line starts at the measured gutter (160), not a fixed 132');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

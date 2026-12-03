@@ -188,9 +188,17 @@ const BACKUP_NEED_DETAIL = Object.freeze({
 export function homeCards(o = {}) {
   const now = num(o.now) !== null ? o.now : Date.now();
   const domains = yourDomains(o.domains);
+  // C-7: the free background Health scan is reading this domain now — said
+  // "checking…" (GET /api/health/background `running`), never a spinner
+  // without it; the kept result replaces it when the scan lands.
+  const reading = o.background && str(o.background.running) ? o.background.running : null;
   const you = domains.map((d) => {
     const h = domainHealth(d);
     const pages = num(d.pageCount);
+    if (reading === d.slug && h.kind !== 'needs-you' && h.kind !== 'ready') {
+      return { key: d.slug, title: str(d.displayName) || d.slug,
+        sub: pages === null ? '' : fmtCount(pages) + (pages === 1 ? ' page' : ' pages'), kind: 'working', word: 'checking…' };
+    }
     return {
       key: d.slug, title: str(d.displayName) || d.slug,
       sub: (pages === null ? '' : fmtCount(pages) + (pages === 1 ? ' page' : ' pages')) + (d.lastIngestDate ? ' · ' + (fmtAge(d.lastIngestDate, now) || '') : ''),
@@ -239,7 +247,7 @@ export function homeCards(o = {}) {
   // send count that could not be taken. Home's clear line counts them.
   const teamUnknown = conns.filter((c) => TM.sendState(c, now).kind === 'unknown').length;
   return {
-    you: { ...cap(you), unchecked: you.filter((r) => r.kind === 'unknown').length, empty: 'No domain yet' },
+    you: { ...cap(you), unchecked: you.filter((r) => r.kind === 'unknown' || r.kind === 'working').length, empty: 'No domain yet' },
     team: { ...cap(team), unchecked: teamUnknown, empty: teamOn ? 'You’re in no Shared Brain yet' : 'Shared Brain is off on this computer' },
     agents: { ...cap(agents), unchecked: agents.filter((r) => r.kind === 'unknown').length, empty: 'No project yet' },
   };
@@ -293,4 +301,81 @@ export function homeFlow(o = {}) {
       { from: 'you', to: 'agents', verb: 'is read by' },
     ],
   };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// v4.12.0 — "WHO IS WORKING WHERE" (h1/h2, C-4 · C-13)
+// ═══════════════════════════════════════════════════════════════════════════
+// From GET /api/presence (local, read-only). Words, one meaning each:
+//   "in use now"            only from `inUseNow` (a call within 10 min here)
+//   "used ‹age›"            an agent harness's last call from this computer
+//   "asked your notes ‹age›" a chat app's last call (C-13: its own word)
+//   "saved ‹project› ‹age›" another computer — what its saves prove, nothing else
+// Another computer is "as of its last backup, ‹age›" (C-4: no heartbeat).
+
+export const PRESENCE_WORDS = Object.freeze({
+  head: 'Who is working where',
+  aside: 'live on this computer · other computers as of their last backup',
+  honesty: 'We only know what it saved — not its setup',
+  thisComputer: 'this computer',
+  live: 'live',
+  chatApp: 'a chat app',
+});
+
+/** One computer on this side: its in-use harnesses and chat apps, newest
+ *  activity first; the idle ones folded into "+N not used lately". */
+export function presenceModel(p, o = {}) {
+  if (!p || p.ok !== true) return null;
+  const now = num(o.now) !== null ? o.now : (Date.parse(p.now) || Date.now());
+  const here = (Array.isArray(p.here) ? p.here : []).filter((h) => h && str(h.id) && str(h.label));
+  const chips = here.map((h) => {
+    const chat = h.kind === 'chat-app';
+    const live = !chat && h.inUseNow === true;
+    const age = str(h.lastUsedAt) ? fmtAge(h.lastUsedAt, now) : null;
+    const proj = h.project && str(h.project.project) ? h.project.project : '';
+    return {
+      id: h.id, label: h.label, chat, live,
+      // A chat app is never "in use now" as a harness is; it says what it did.
+      line: chat ? [age ? 'asked your notes ' + age : '', PRESENCE_WORDS.chatApp].filter(Boolean).join(' · ')
+        : live ? proj : [proj, age ? 'used ' + age : ''].filter(Boolean).join(' · '),
+      at: Date.parse(h.lastUsedAt) || 0,
+    };
+  }).sort((a, b) => (b.live - a.live) || (b.at - a.at));
+  const idle = (Array.isArray(p.hereIdle) ? p.hereIdle : []).filter((h) => h && str(h.label));
+  const idleLine = idle.length ? '+' + fmtCount(idle.length) + ' not used lately · '
+    + idle.map((h) => h.label + (str(h.lastUsedAt) ? ', ' + (fmtAge(h.lastUsedAt, now) || '').replace(/ ago$/, '') : '')).join(' · ') : '';
+  const others = (Array.isArray(p.others) ? p.others : []).filter((c) => c && str(c.name)).map((c) => ({
+    key: c.key, name: c.name,
+    asOf: str(c.asOf) ? (c.asOfKind === 'backup' ? 'as of its last backup, ' : 'as of its newest save, ') + (fmtAge(c.asOf, now) || 'earlier') : 'its last backup isn’t known here yet',
+    saves: (Array.isArray(c.saves) ? c.saves : []).filter((s) => s && str(s.label) && str(s.at)).map((s) => ({
+      label: s.label, line: 'saved ' + (str(s.project) ? s.project + ' ' : '') + (fmtAge(s.at, now) || 'earlier'), at: s.at,
+    })),
+  }));
+  const tc = p.thisComputer && str(p.thisComputer.name) ? p.thisComputer.name : 'This computer';
+  return { thisComputer: tc, chips, idleLine, idleCount: idle.length, others,
+    logNote: p.logCovers && p.logCovers.full14d === false ? 'The log here covers less than 14 days; “used” says only what it holds.' : '',
+    activity: p.activity || null, now };
+}
+
+/** Pro's 24-hour strip (h2): this computer from its own log (calls per hour
+ *  per harness), other computers from their saves only. */
+export function activityModel(p, o = {}) {
+  const a = p && p.activity;
+  if (!a || !Array.isArray(a.here)) return null;
+  const labelOf = (id) => {
+    const h = (Array.isArray(p.here) ? p.here : []).concat(Array.isArray(p.hereIdle) ? p.hereIdle : []).find((x) => x && x.id === id);
+    return h && str(h.label) ? h.label : id;
+  };
+  const now = num(o.now) !== null ? o.now : (Date.parse(p.now) || Date.now());
+  const here = a.here.filter((r) => r && Array.isArray(r.buckets) && r.buckets.some((n) => n > 0)).map((r) => ({
+    id: r.id, label: labelOf(r.id), buckets: r.buckets.map((n) => (Number.isInteger(n) && n >= 0 ? n : null)),
+  }));
+  const others = (Array.isArray(a.others) ? a.others : []).map((r) => {
+    const c = (Array.isArray(p.others) ? p.others : []).find((x) => x && x.key === r.key);
+    const saves = (Array.isArray(r.saves) ? r.saves : []).filter(str);
+    const newest = saves.slice().sort().pop();
+    return { key: r.key, computer: c ? c.name : '', harnessId: r.harnessId, label: labelOf(r.harnessId),
+      count: saves.length, line: newest ? 'saved ' + (fmtAge(newest, now) || 'earlier') : '' };
+  }).filter((r) => r.count > 0);
+  return { here, others };
 }

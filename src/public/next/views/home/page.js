@@ -9,17 +9,18 @@
 // outcome is Pro-only (Pro adds the flow, which says nothing the cards don't).
 
 import { button, infoTip } from '../../shared/button.js';
-import { markerShape } from '../../shared/status.js';
+import { markerShape, inUseNowMark } from '../../shared/status.js';
+import { EXPLAINERS } from '../../shared/explainers.js';
 import { icon } from '../../shared/icons.js';
 import { brainTile } from '../../shared/brains.js';
-import { flowDiagram } from '../../shared/viz.js';
+import { flowDiagram, activityBars } from '../../shared/viz.js';
 import { objectPage } from '../../shared/object-page.js';
 import { primaryCount, quietLine } from '../../shared/bands.js';
 import { count } from '../../shared/labels.js';
 import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN } from '../../shared/verbs.js';
-import { BRAIN_NAMES, HOME_BRAINS, homeClearLine } from './model.js';
+import { BRAIN_NAMES, HOME_BRAINS, homeClearLine, PRESENCE_WORDS } from './model.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -69,6 +70,68 @@ function card(brain, c, loading) {
   return '<article class="hm-card" data-brain="' + brain + '">' + head + rows + '</article>';
 }
 
+
+/** An ⓘ whose key may land with package A (v4.12.0): the key, else a fallback. */
+function tipOr(id, key, fallback) {
+  return infoTip({ id, key: Object.prototype.hasOwnProperty.call(EXPLAINERS, key) ? key : fallback });
+}
+
+const MONO = (label) => String(label || '?').split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
+
+/** One harness / chat app on this computer: a mono tile, its name, one line,
+ *  and "● in use now" (neutral, from inUseNow only). */
+function chipHtml(c) {
+  return '<li class="hm-pc-chip' + (c.live ? ' is-live' : '') + '" data-presence="' + esc(c.id) + '"' + (c.chat ? ' data-chat-app="1"' : '') + '>'
+    + '<span class="hm-pc-mono" aria-hidden="true">' + esc(MONO(c.label)) + '</span>'
+    + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(c.label) + '</span>' + (c.line ? '<span class="hm-pc-line">' + esc(c.line) + '</span>' : '') + '</span>'
+    + (c.live ? inUseNowMark() : '') + '</li>';
+}
+
+/**
+ * h1 — WHO IS WORKING WHERE (C-4, C-13). This computer first (live, from its
+ * own log), the backup between, each other computer "as of its last
+ * backup" showing ONLY what its saves prove. m = presenceModel().
+ */
+export function presenceHtml(m, o = {}) {
+  if (!m) return '';
+  const here = '<article class="hm-pc-node is-here" aria-label="' + esc(m.thisComputer) + ', this computer">'
+    + '<header class="hm-pc-head">' + icon('computer', { size: 15 }) + '<strong class="hm-pc-title">' + esc(m.thisComputer) + '</strong>'
+    + '<span class="hm-pc-tag">' + esc(PRESENCE_WORDS.thisComputer) + '</span><span class="hm-pc-asof">' + esc(PRESENCE_WORDS.live) + '</span></header>'
+    + (m.chips.length ? '<ul class="hm-pc-chips">' + m.chips.map(chipHtml).join('') + '</ul>'
+      : '<p class="hm-pc-empty">No agent harness has used The Curator here in the last 14 days.</p>')
+    + (m.idleLine ? '<p class="hm-pc-idle">' + esc(m.idleLine) + '</p>' : '')
+    + (m.logNote ? '<p class="hm-pc-idle">' + esc(m.logNote) + '</p>' : '')
+    + '</article>';
+  const others = m.others.map((c) => '<article class="hm-pc-node" data-computer="' + esc(c.key || '') + '" aria-label="' + esc(c.name) + '">'
+    + '<header class="hm-pc-head">' + icon('computer', { size: 15 }) + '<strong class="hm-pc-title">' + esc(c.name) + '</strong><span class="hm-pc-asof">' + esc(c.asOf) + '</span></header>'
+    + (c.saves.length ? '<ul class="hm-pc-chips">' + c.saves.map((s) => '<li class="hm-pc-chip" data-saved="1"><span class="hm-pc-mono" aria-hidden="true">' + esc(MONO(s.label)) + '</span>'
+      + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(s.label) + '</span><span class="hm-pc-line">' + esc(s.line) + '</span></span></li>').join('') + '</ul>'
+      : '<p class="hm-pc-empty">No save from there yet.</p>')
+    + '<p class="hm-pc-honest">' + esc(PRESENCE_WORDS.honesty) + '</p></article>').join('');
+  const link = m.others.length && o.backup
+    ? '<div class="hm-pc-link" aria-hidden="false"><span class="hm-pc-link-node">' + icon('sync', { size: 14 }) + '<span><strong>Your backup</strong><span class="hm-pc-line">' + esc(o.backup) + '</span></span></span></div>'
+    : '';
+  return '<section class="hm-presence" aria-labelledby="hm-presence-h">'
+    + '<div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-presence-h">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info', 'home.presence', 'home.page')
+    + '<span class="hm-sec-aside">' + esc(o.pro ? 'last 24 hours' : PRESENCE_WORDS.aside) + '</span></div>'
+    + '<div class="hm-pc-map' + (m.others.length ? '' : ' is-alone') + '">' + here + link + others + '</div></section>';
+}
+
+/** h2 (Pro) — the 24-hour strip: this computer's calls per hour per harness
+ *  (its own log), other computers' saves (known from their backup). */
+export function activityHtml(a) {
+  if (!a || (!a.here.length && !a.others.length)) return '';
+  const hours = (b) => b.map((n, i) => ({ label: (24 - i) + ' h ago', n }));
+  const here = a.here.map((r) => '<div class="hm-act-row"><span class="hm-act-name">' + esc(r.label) + '</span>'
+    + activityBars({ label: r.label + ', calls per hour, last 24 hours', unit: 'calls', buckets: hours(r.buckets), width: 360, height: 20 }) + '</div>').join('');
+  const others = a.others.map((r) => '<div class="hm-act-row"><span class="hm-act-name">' + esc(r.label) + '<span class="hm-pc-line">' + esc(r.computer) + '</span></span>'
+    + '<span class="hm-act-saves">' + esc(fmtCount(r.count) + (r.count === 1 ? ' save' : ' saves') + ' · ' + r.line) + '</span></div>').join('');
+  return '<section class="hm-activity" aria-labelledby="hm-act-h"><div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-act-h">Activity · last 24 hours</h2>'
+    + '<span class="hm-sec-aside">used here (its own log) · a save, known from its backup</span></div>'
+    + '<div class="hm-act">' + (here ? '<p class="hm-act-cap">This computer · from its own log of The Curator’s use</p>' + here : '')
+    + (others ? '<p class="hm-act-cap">Other computers · from their saves, as of their last backup</p>' + others : '') + '</div></section>';
+}
+
 /**
  * m: { pro, loading, needs, cards, sentence, flow, folder, partsMissing: [brain] }
  */
@@ -100,7 +163,10 @@ export function homePageHtml(m) {
     title: 'Home', titleInfo: infoTip({ id: 'hm-info', key: 'home.page' }),
     statusSentence: sentence, statusMark,
     primaryAction: actions,
-    body: '<div class="hm-body">' + loadingNeeds + missing + cards + flow + '</div>',
+    subline: typeof m.subline === 'string' ? m.subline : '',
+    // h1: the picture first (Who is working where), then Needs you, the cards.
+    body: '<div class="hm-body">' + (m.loading ? '' : presenceHtml(m.presence, { pro, backup: m.backupLine }) + (pro ? activityHtml(m.activity) : ''))
+      + loadingNeeds + missing + cards + flow + '</div>',
     after: quietLine({ path: (m.folder || 'your knowledge folder') + ' · plain markdown, yours', kind: 'markdown',
       proHint: pro ? '' : 'More in Pro <button type="button" class="kit-link" data-hm-act="pro-on">Turn on Pro</button>' }),
   });

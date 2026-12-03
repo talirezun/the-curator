@@ -45,3 +45,6 @@
 @media (max-width: 600px) {
   .kit-op-head { flex-wrap: wrap; }
 }
+
+/* v4.12.0: the quiet line under the sentence ("This computer: Mac mini · Rename"). */
+.kit-op-subline { margin: var(--space-3) 0 0; color: var(--text-2); font-size: var(--text-sm); }

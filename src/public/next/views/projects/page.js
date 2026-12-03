@@ -193,6 +193,7 @@ export function renderProjectsPage(m) {
     statusMark: mark,
     actions: button({ kind: 'secondary', label: CONNECT_LABEL, icon: 'plus', id: 'prj-connect', attrs: { 'data-prj-act': 'connect' } }),
     more: m.menuHtml || '',
+    subline: typeof m.subline === 'string' ? m.subline : '',
     tabs: strip,
     content: '<div class="prj-panel"' + tabPanelAttrs(TABS_ID, m.tab) + ' data-prj-panel="' + esc(m.tab) + '">' + String(m.panelHtml || '') + '</div>',
     quiet: m.quietPath ? quietLine({ path: m.quietPath, kind: 'markdown', proHint }) : '',
