@@ -1040,7 +1040,7 @@ strings, verbatim:
 | No such conversation | `Conversation not found` |
 | Fewer than `MIN_USER_MESSAGES` (**1**) user turns | `Conversation too short to compile (need at least 1 user messages, got N)` |
 | Already compiled at the deterministic summary slug | `Already compiled to <path>. Send another message in this conversation to extend it, or delete that file in your wiki to start over.` |
-| Destination is a read-only Shared Brain mirror | `Domain "<d>" is a read-only Shared Brain mirror. Compile into your personal opted-in domain instead, then push contributions from the Shared Brain view.` |
+| Destination is a read-only Shared Brain mirror | `Domain "<d>" is a read-only Shared Brain mirror. Compile into your personal opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.` |
 
 The mirror case is reported as a `refusal` rather than an HTTP error because
 this endpoint is a question rather than an attempt; the POST answers `400` for

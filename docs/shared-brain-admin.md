@@ -25,7 +25,7 @@ A Shared Brain needs two things for each contributor to be able to push: (1) the
 Steps:
 
 1. **Add them as a GitHub collaborator.** On the private repo: *Settings → Collaborators → Add people*, and have them accept the email invitation. Without this, their PAT — however valid — will get a `403`/`repository not found` on the first push.
-2. **Send them the invite token.** Paste it to them over any channel; it's safe to share because it contains no token. They open the **SHARED BRAIN** section of any domain's page, press through to the full **Shared Brain** view, and take *I have an invite token* → **Join**. (Shared Brain was a rail entry of its own through v3.63.0, and before that — through v3.40.0, in the pre-redesign shell at `/old` — the block was in the Sync tab. That shell was deleted in v3.41.0.)
+2. **Send them the invite token.** Paste it to them over any channel; it's safe to share because it contains no token. They press **Team's brain** on the rail and choose **Join a Shared Brain…**, then paste the invite. (Shared Brain was a rail entry of its own through v3.63.0, then a section and later a tab of each domain's page until December 2026, and before that — through v3.40.0, in the pre-redesign shell at `/old` — the block was in the Sync tab. That shell was deleted in v3.41.0.)
 3. **They create their own PAT** during the wizard (fine-grained, *Contents: Read and write* on the repo — or a classic token with `repo` scope). The wizard validates it live.
 
 The full step-by-step from the contributor's side is in [User Guide §2 — Contributor setup](shared-brain-user-guide.md#2--contributor-setup-join-an-existing-shared-brain). For your own initial brain creation, see [User Guide §3 — Admin setup](shared-brain-user-guide.md#3--admin-setup-start-a-new-shared-brain).
@@ -42,7 +42,7 @@ A contributor leaves the cohort, or asks to have their data removed under GDPR A
 2. The panel loads the **member directory** from the shared repo (everyone who ever contributed — name where available, short fellow-ID, submission count, last activity). Pick the person. Your own entry is marked **YOU** (self-revocation is legitimate, e.g. when leaving a brain you administer).
 3. Paste your **admin token** — the `sbat_…` credential shown once at brain setup (see §9). **If you do not have it, you cannot revoke, and there is no button that will issue you a new one.** Since v3.43.0 the rotate endpoint requires the CURRENT token; a connection holding no admin token is refused with `403 no_admin_token`. Since v4.1.2 nothing can add one later: an admin token is made only when a Shared Brain is created, re-running the brain-setup wizard for a brain this computer is connected to is refused, and saving a connection never adds one. Without it, remove the person on GitHub (the repository's **Settings › Collaborators**), which is what decides who can change the repository in any case.
 4. Type the confirmation exactly as prompted (`REVOKE-<short-id>`) — the deliberate typing is the accident-prevention gate.
-5. Click **Permanently revoke this contributor** — the red button, which stays disabled until all three of the steps above are satisfied and tells you which one is missing. Progress streams into the card; on success you get the follow-up checklist (tell contributors to Pull; remove the person as a GitHub collaborator).
+5. Click **Permanently revoke this contributor** — the red button, which stays disabled until all three of the steps above are satisfied and tells you which one is missing. Progress streams into the card; on success you get the follow-up checklist (tell contributors to press Get updates; remove the person as a GitHub collaborator).
 
 The panel is laid out as the three numbered steps it enforces — **1 · Who**, **2 · Admin token**, **3 · Confirm** — and the confirmation phrase is deliberately never filled in for you.
 
@@ -260,7 +260,7 @@ The operation is irreversible. If the revoked contributor's local wiki is also g
 ### What revoke does NOT do (and what to do if you need it to)
 
 - **Git history retention** — revoke doesn't rewrite git history. Old commits still contain the revoked content. For absolute erasure (e.g. strict GDPR), follow the manual `git filter-repo` procedure in [`docs/shared-brain-compliance.md` §2d](shared-brain-compliance.md#2d--absolute-erasure-procedure-for-high-compliance-scenarios).
-- **Other contributors' local mirrors** — revoke doesn't reach their machines. The revoked content stays in their `shared-<slug>/` domain until they next Pull. Since v3.0.3, Pull is a true mirror operation — pages deleted from the collective are **removed** from the local mirror, and facts removed from surviving pages actually disappear (older versions union-merged, which resurrected deleted content indefinitely). Contributors on pre-v3.0.3 versions must update for erasure to propagate.
+- **Other contributors' local mirrors** — revoke doesn't reach their machines. The revoked content stays in their `shared-<slug>/` domain until they next Get updates. Since v3.0.3, Get updates is a true mirror operation — pages deleted from the collective are **removed** from the local mirror, and facts removed from surviving pages actually disappear (older versions union-merged, which resurrected deleted content indefinitely). Contributors on pre-v3.0.3 versions must update for erasure to propagate.
 - **External backups** — revoke doesn't touch backups of the shared repo. Purge those manually if absolute erasure is needed.
 
 ---
@@ -271,7 +271,7 @@ Synthesis aggregates contributions into the collective wiki. It runs locally on 
 
 ### Manual trigger (every time the admin wants to merge)
 
-**Shared Brain** view → connection card → **Run synthesis (admin)** — it sits in the card's main action row beside Push and Pull, not inside a disclosure. A confirm step explains the cost before anything runs.
+**Team's brain** → the Shared Brain's name → **Combine new sends into the shared wiki** (button **Combine…**; it was *Run synthesis*) — an admin row on the page, beside Send and Get updates, not inside a disclosure. A confirm step gives the price per difference before anything runs.
 
 ### Frequency recommendations
 
@@ -302,13 +302,13 @@ A new person joins after the brain is already running.
 
 1. **Add as GitHub collaborator** — Settings → Collaborators → Add people.
 2. **Share the original invite token** — the token doesn't expire. Send them the same `sbi_…` the rest of the cohort got.
-3. **Optionally re-run synthesis** so they pull the latest collective state on their first Pull.
+3. **Optionally re-run synthesis** so they get the latest collective state on their first Get updates.
 
 That's it. No new tokens, no admin action in the Curator.
 
 ### Re-displaying the invite token
 
-Lost the token? Since v4.7.0 it is on the domain page in both modes: Domains → a domain the brain draws on → its **Shared Brain** tab → the permanent **Invite someone** row → **Invite…** → **Copy invite token** (the invite helper also links the repository's Collaborators settings and says which GitHub token each person needs). It is there for as long as you are the admin, not only while the new brain's Next steps checklist is up, and needs no Pro. The full Shared Brain page (Pro: **Open the Shared Brain page**) keeps its older door: connection card → **Admin controls — admin token & contributor revocation** → **Show invite token** (v3.0.5+). The invite token is never your admin token: the admin token is secret and shown once, the invite token is pure metadata. The token is deterministic (pure metadata), so re-generating from the connection's stored settings reproduces the original — safe to show any time, safe to share with anyone.
+Lost the token? It is on the Shared Brain's page in both modes: **Team's brain** → the Shared Brain's name → **Invite someone** → **Copy invite token** (the invite helper also links the repository's Collaborators settings and says which GitHub token each person needs). It is there for as long as you are the admin, not only while the new brain's *Before your first send* steps are up, and needs no Pro. (Through v4.9 the older door was the connection card → **Admin controls — admin token & contributor revocation** → **Show invite token**, v3.0.5+.) The invite token is never your admin token: the admin token is secret and shown once, the invite token is pure metadata. The token is deterministic (pure metadata), so re-generating from the connection's stored settings reproduces the original — safe to show any time, safe to share with anyone.
 
 > Note for connections created before v3.0.5: the data-handling-terms choice wasn't stored back then, so the re-displayed token defaults to *contributor retains*. If your brain uses the *organisational* IP mode, share your originally generated token instead (the card shows a caution in this case).
 
@@ -345,7 +345,7 @@ This is the standard departure flow. Use the revoke endpoint (§3) only when GDP
 
 After synthesis, the collective wiki may grow `CONFLICTING SOURCES` markers where contributors disagreed and the LLM couldn't unify them. Check periodically:
 
-1. **Shared Brain** view → connection card → **Pull updates** (so your local mirror is fresh).
+1. **Team's brain** → the Shared Brain's name → **Get updates** (so your local mirror is fresh).
 2. **Read the synthesis result — this is the reliable route.** Since v3.0.4 the synthesis summary on
    your connection card names the affected pages directly (*"2 unresolved contradictions flagged in
    concepts/x.md, entities/y.md"*), and the API result carries a `conflict_pages` array. This is
@@ -375,7 +375,7 @@ After synthesis, the collective wiki may grow `CONFLICTING SOURCES` markers wher
    `src/brain/health.js`; a Health scan on a mirror full of unresolved contradictions reports
    nothing about them. It was designed to and never shipped. Use step 2 or step 3 — not the domain page's
    **Wiki health** section — to find conflicts.
-5. Decide which is correct (sometimes neither — sometimes both). Discuss with the cohort. Resolve manually by editing the **personal** opted-in domain of the contributor whose fact is correct, then **Push contributions** and **Run synthesis** again.
+5. Decide which is correct (sometimes neither — sometimes both). Discuss with the cohort. Resolve manually by editing the **personal** opted-in domain of the contributor whose fact is correct, then **Send** and **Combine** again.
 
 The collective wiki is read-only for direct edits — that's by design. You resolve conflicts upstream (in someone's personal domain), not downstream.
 
@@ -390,7 +390,7 @@ One or more contributions couldn't be processed for those pages (a malformed con
 Since v3.0.2, push/pull/synthesize/revoke register with the app's write-coordination layer: app updates, restarts, and Personal Sync return 409 while a Shared Brain operation runs (and vice versa — a Pull can't start mid-ingest on the same mirror). Wait for the running operation to finish and retry.
 
 ### Synthesis reported "0 pages written" but I see contributions in storage
-Since v3.0.3 synthesis tracks **processed submission IDs** (plus a watermark derived from the contributions' own timestamps), so the classic causes of this — a contributor's clock running behind yours, or a push landing while synthesis was running — no longer silently skip contributions. If it still happens, the likely causes are: (a) the contributions were already processed (check `processed_ids` in `meta/state/last-synthesis.json`), or (b) they target a **different shared domain** than this connection (the SSE stream warns about these). To force-reprocess everything from scratch: edit `meta/state/last-synthesis.json` and set `at` AND `watermark` to `"1970-01-01T00:00:00Z"` **and `processed_ids` to `[]`** (on pre-v3.0.3 state files only `at` exists), then trigger Run synthesis again. Re-processing is idempotent — facts dedup on merge.
+Since v3.0.3 synthesis tracks **processed submission IDs** (plus a watermark derived from the contributions' own timestamps), so the classic causes of this — a contributor's clock running behind yours, or a push landing while synthesis was running — no longer silently skip contributions. If it still happens, the likely causes are: (a) the contributions were already processed (check `processed_ids` in `meta/state/last-synthesis.json`), or (b) they target a **different shared domain** than this connection (the SSE stream warns about these). To force-reprocess everything from scratch: edit `meta/state/last-synthesis.json` and set `at` AND `watermark` to `"1970-01-01T00:00:00Z"` **and `processed_ids` to `[]`** (on pre-v3.0.3 state files only `at` exists), then press Combine again. Re-processing is idempotent — facts dedup on merge.
 
 ### Synthesis or revoke fails with "GitHub returned a TRUNCATED tree listing"
 The repo has grown past GitHub's recursive-listing limit (~100k files). Operations that rely on a full listing (synthesis, pull, and especially revoke) **refuse instead of silently missing files** (v3.0.3) — an incomplete Article 17 erasure reported as success would be far worse. Archive or delete old `contributions/<fellow>/*.json` files (e.g. move them to a separate archive repo) to shrink the tree, then retry.
@@ -464,21 +464,21 @@ Check `marker_cleared` to know whether the cohort is affected while you fix it:
 Verify:
 1. Their push completed without errors (check their SSE stream events at the time)
 2. You've run synthesis after their push (synthesis is when contributions become pages)
-3. Pull updates on your end so your local mirror reflects the new pages
+3. Get updates on your end so your local mirror reflects the new pages
 
 ### Rate-limited by GitHub
 Fine-grained PATs get 5000 REST API requests/hour. Synthesis on a 500-page brain with 50 contributions uses around 600 requests (tree listing + per-file reads + writes). You can run it 8x/hour at that scale before hitting the limit. The adapter warns at <50 remaining — since v3.0.4 the warning appears in the operation's own progress stream/UI (once per operation), not just stderr — and throws a typed error at 0.
 
-### A member's card says "read-only member" and they can't Push
-Expected (v3.0.4): their PAT was created with **Contents: Read** only, and they saved the connection as a read-only member — they can Pull but the backend refuses Push/synthesis for that connection. The read-only setting is fixed when they join: **Replace token** changes only the token and keeps it, and re-running the Join wizard is **refused** while their computer is connected to this brain (one brain, one membership per computer).
+### A member's card says "read-only member" and they can't Send
+Expected (v3.0.4): their PAT was created with **Contents: Read** only, and they saved the connection as a read-only member — they can Get updates but the backend refuses Send and Combine for that connection. The read-only setting is fixed when they join: **Replace token** changes only the token and keeps it, and re-running the Join wizard is **refused** while their computer is connected to this brain (one brain, one membership per computer).
 
 To upgrade them to contributor today (v3.99.2):
 
 1. Make sure they can write to the repository on GitHub. On a personal-account repository every collaborator can; on an organisation repository give them (or their team) the **Write** role.
 2. They create a new PAT with **Contents: Read and write** on the repository.
-3. They open the brain's **Shared Brain** tab (Domains → the brain's `shared-…` mirror — the tab a read-only member has) and use its **Leave this Shared Brain…** row, then join again with the **same invite token** (it carries no credential and does not expire) and the new PAT, ticking the domains they want to contribute.
+3. They open the brain's page in **Team's brain** and use **Leave this Shared Brain…** (in **This connection**), then join again with the **same invite token** (it carries no credential and does not expire) and the new PAT, ticking the domains they want to contribute.
 
-What it costs: they come back as a **new member** — a new contributor identity (`fellow_id`), so your member directory and revoke panel will know them by a new short id. Nothing is lost: a read-only connection can neither Push nor run synthesis, so nothing was ever stored under the old identity and there is nothing to revoke for it. Their local wiki and the read-only mirror domain stay on their computer, and the next Pull reuses the mirror. The push refusal they see says exactly this. There is no in-place upgrade.
+What it costs: they come back as a **new member** — a new contributor identity (`fellow_id`), so your member directory and revoke panel will know them by a new short id. Nothing is lost: a read-only connection can neither Send nor Combine, so nothing was ever stored under the old identity and there is nothing to revoke for it. Their local wiki and the read-only mirror domain stay on their computer, and the next Get updates reuses the mirror. The send refusal they see says exactly this. There is no in-place upgrade.
 
 ### A contributor reports "N pages skipped after repeated failures" on their card
 That's the `permanent_skip` list (3 genuine LLM pre-processing failures on the same page). They can expand the block and click **Retry these pages on next push** (v3.0.4, `POST /api/sharedbrain/:id/unskip`) — no page editing needed. If the same pages keep striking out, inspect them for unusual content (enormous size, binary-ish text) and consider splitting them.
@@ -488,10 +488,10 @@ Your GitHub token (the PAT this computer uses for the brain, not the `sbat_…` 
 
 | Who | What they see (code `github-token-rejected`) | What to do |
 |---|---|---|
-| A **member** | *"GitHub didn't accept the access token for this Shared Brain. Create a new token on GitHub, then use Replace token on this Shared Brain's card (Domains › its shared-… mirror, or a domain you contribute from › Shared Brain)."* | A new PAT (Contents: Read and write; a read-only member's needs only Read), then **Replace token** on the card |
-| **You, the admin**, in the revoke panel | *"GitHub didn't accept the access token this computer uses for this Shared Brain, so this didn't finish. Create a new token on GitHub with Contents: Read and write on the repository, then use Replace token on this Shared Brain's card (Domains › its shared-… mirror, or a domain you contribute from › Shared Brain). Your admin token stays as it is."* | A new PAT with Contents: Read and write, then **Replace token** on the card |
+| A **member** | *"GitHub didn't accept the access token for this Shared Brain. Create a new token on GitHub, then use Replace token on this Shared Brain's page in Team's brain (This connection)."* | A new PAT (Contents: Read and write; a read-only member's needs only Read), then **Replace token** on the page |
+| **You, the admin**, in the revoke panel | *"GitHub didn't accept the access token this computer uses for this Shared Brain, so this didn't finish. Create a new token on GitHub with Contents: Read and write on the repository, then use Replace token on this Shared Brain's page in Team's brain (This connection). Your admin token stays as it is."* | A new PAT with Contents: Read and write, then **Replace token** on the page |
 
-When the card shows the rejection, the **Replace the GitHub token** panel is already open under it (it never hides behind a fold); otherwise the small **Replace token** button opens it: under the **Access token** row (beside **Check now**) of the **Shared Brain** tab, on a contributing domain and on the `shared-…` mirror alike, and under **Check now** on the card of the full Shared Brain page (Pro: **Open the Shared Brain page**). A new refusal opens the panel again even after **Cancel**. Paste the token and press **Check and save**. The Curator asks GitHub about the brain's own repository with the new token (`POST /api/sharedbrain/:id/token`, the same check the setup wizard makes) and writes nothing unless GitHub accepts it **and** it can do what the connection does: a contributor's and an admin's token must be able to write (synthesis and revoke write to the repository), a read-only member's need only read. Only the stored PAT changes: the connection's id, contributor identity (`fellow_id`), contributing domains, read-only flag and your **admin token** are untouched, so rotating the admin token (§9) is a separate, unrelated step. Each refusal says nothing was changed and has its own code in the [error catalogue](errors.md#shared-brain-replacing-the-token).
+When the page shows the rejection, the **Replace the GitHub token** panel is already open on it (it never hides behind a fold); otherwise **Team's brain** → the Shared Brain's name → **This connection** → **Replace token…** opens it, for a contributor and a read-only member alike. A new refusal opens the panel again even after **Cancel**. Paste the token and press **Check and save**. The Curator asks GitHub about the brain's own repository with the new token (`POST /api/sharedbrain/:id/token`, the same check the setup wizard makes) and writes nothing unless GitHub accepts it **and** it can do what the connection does: a contributor's and an admin's token must be able to write (synthesis and revoke write to the repository), a read-only member's need only read. Only the stored PAT changes: the connection's id, contributor identity (`fellow_id`), contributing domains, read-only flag and your **admin token** are untouched, so rotating the admin token (§9) is a separate, unrelated step. Each refusal says nothing was changed and has its own code in the [error catalogue](errors.md#shared-brain-replacing-the-token).
 
 Under either message the **Technical detail (for support)** line keeps GitHub's own answer. Every code is in the [error catalogue](errors.md#shared-brain).
 
@@ -547,13 +547,13 @@ The `admin_token` is the one privileged credential in your Shared Brain. It gate
 
 | Action | Where |
 |---|---|
-| Initial setup | Domains → a domain → **··· › Start a new Shared Brain…** (v4.7.0; turns Shared Brain on in the same press), or its empty **Shared Brain** tab → **Start a new Shared Brain…** |
+| Initial setup | Domains → a domain → **··· › Start a new Shared Brain…** (turns Shared Brain on in the same press), or **Team's brain** → **Start a new Shared Brain…** |
 | Add a contributor mid-cohort | GitHub repo → Settings → Collaborators → Add people |
-| Run synthesis | The domain's **Shared Brain** tab → **Run synthesis** row → **Run synthesis…** (both modes; its confirm gives the price per pair). The full page's card keeps **"Run synthesis (admin)"** |
+| Combine (it was Run synthesis) | **Team's brain** → the Shared Brain's page → **Combine new sends into the shared wiki** → **Combine…** (both modes; its confirm gives the price per difference) |
 | See who has contributed | Card → **Admin controls — admin token & contributor revocation** → Revoke panel, or `GET /api/sharedbrain/:id/members` (v3.0.5+). For counts only, without opening the revoke panel: Card → **"Cohort & sharing details"** |
-| Revoke a contributor | Pro: the tab's **Members** table → **Revoke…** (v4.7.0); the full page's card → **Admin controls — admin token & contributor revocation** → **Revoke a contributor…** (v3.0.5+); or `POST /api/sharedbrain/:id/revoke` |
-| Rotate the admin token | Pro: the tab's **Admin** card → **Rotate admin token…** (v4.7.0), or the full page's card → **Admin controls — admin token & contributor revocation** → **Rotate admin token** (v3.0.5+; since v3.43.0 the control appears only on a connection that already HOLDS one, and asks for the current token). There is no GENERATE path here any more — see §9. |
-| Re-display the invite token | The tab's **Invite someone** row → **Invite…** → **Copy invite token** (v4.7.0, both modes, any time); the full page's card → **Admin controls — admin token & contributor revocation** → **Show invite token** (v3.0.5+); or `POST /api/sharedbrain/generate-invite` |
+| Revoke a contributor | The page's **Who wrote it** → the person's drawer → **Revoke…**; or `POST /api/sharedbrain/:id/revoke` |
+| Rotate the admin token | The page's **This connection** → **Rotate…** (admin only; since v3.43.0 the control appears only on a connection that already HOLDS one, and asks for the current token). There is no GENERATE path here any more — see §9. |
+| Re-display the invite token | The page's **Invite someone** → **Copy invite token** (both modes, any time); or `POST /api/sharedbrain/generate-invite` |
 | Check synthesis stats | `meta/state/last-synthesis.json` in the repo |
 | Read the audit log | `state/revocations.jsonl` in the repo |
 | Compliance / GDPR ref | [`docs/shared-brain-compliance.md`](shared-brain-compliance.md) |

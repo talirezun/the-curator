@@ -71,7 +71,7 @@ order, and each one optional past the first:
 | | What it is | Where |
 |---|---|---|
 | ① **Second brain** | Your reading, turned into a wiki that compounds with every source | Domains, Chat |
-| ② **Shared Brain** *(optional)* | The same wiki, written together with a team | a domain's Shared Brain tab |
+| ② **Shared Brain** *(optional)* | The same wiki, written together with a team | Team's brain on the rail |
 | ③ **Agent memory** *(optional)* | What your agents read at the start of a session, and save as they work | Projects |
 
 A local app that turns what you read into a compounding wiki, shares it with a cohort, and holds

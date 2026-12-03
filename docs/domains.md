@@ -384,7 +384,7 @@ When you join a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), th
 
 **Do not hand-edit a mirror.** Since v3.0.3 a Pull *replaces* each page rather than merging into it, and prunes local pages the collective no longer has — which is what makes deletions and GDPR erasure propagate. Any local edit to a `shared-<slug>` page is therefore overwritten on the next Pull.
 
-To contribute to a Shared Brain, write to your **personal opted-in domain** (e.g. `work-ai/`), then click **Push contributions** in the Shared Brain view. The synthesised collective wiki comes back to `shared-<slug>/` on the next Pull.
+To contribute to a Shared Brain, write to your **personal opted-in domain** (e.g. `work-ai/`), then press **Send** on that Shared Brain's page in Team's brain. The combined collective wiki comes back to `shared-<slug>/` on the next **Get updates**.
 
 ---
 

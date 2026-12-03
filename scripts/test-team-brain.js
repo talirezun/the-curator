@@ -366,6 +366,7 @@ section('§4c fix round A (audit M5) — model-read and user-read text names Tea
   // Comments are history notes; only what a model or a user READS is scanned.
   const code = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/[^\n]*/gm, '$1');
   const STALE = /Shared Brain view|Push contributions|Run synthesis|Pull updates|Domains › its shared/;
+  const STALE_DOC = /Shared Brain view|Shared Brain tab|Push contributions|push contributions|Run synthesis|Pull updates|pull updates|Domains › its shared/;
   const files = [
     ...readdirSync(join(ROOT, 'skills/my-curator')).filter((f) => f.endsWith('.md')).map((f) => 'skills/my-curator/' + f),
     ...readdirSync(join(ROOT, 'src/brain')).filter((f) => f.endsWith('.js')).map((f) => 'src/brain/' + f),
@@ -386,6 +387,27 @@ section('§4c fix round A (audit M5) — model-read and user-read text names Tea
   ok(files.length > 30 && hits.length === 0, 'no skill page, server message, MCP tool or error sentence sends anyone to a retired place (' + files.length + ' files)', hits.join('\n      '));
   // CONTROL: the scan sees a planted stale phrase in a string, and ignores one in a comment.
   ok(STALE.test(code("x = 'then run Push contributions';")) && !STALE.test(code('// Push contributions moved')), 'CONTROL — the scan catches a string and skips a comment');
+  // Reaudit N2: the scan reaches the user docs, llm-docs and the README. A
+  // HISTORY note (a line saying what a thing was called, when it changed, or
+  // that it is retired) and an image's alt text are allowed; the historical
+  // records themselves (docs/dev/, CHANGELOG-ARCHIVE, the roadmaps, the design
+  // archive) are not scanned.
+  const DOC_SKIP = /^(docs\/dev\/|docs\/architecture\.md|docs\/roadmap|docs\/design-system-source\.md|docs\/spec\/|docs\/images\/)/;
+  // A rename note only — "(was Push)", "it was *Run synthesis*", "what was Pull is",
+  // "retired", "until December 2026" — never any line that merely contains "was".
+  const HISTORY = /\((it )?was\b|\bit was \*?[A-Z]|\bwhat was\b|\bwas (Push|Pull|Run synthesis|Members)\b|\bretired\b|\brenamed\b|\buntil (December|v\d)|^\s*!\[/;
+  const walkMd = (dir) => readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkMd(dir + '/' + e.name) : e.name.endsWith('.md') ? [dir + '/' + e.name] : []));
+  const docFiles = ['README.md', ...walkMd('docs'), ...walkMd('llm-docs')].filter((f) => !DOC_SKIP.test(f));
+  const docHits = [];
+  for (const f of docFiles) {
+    readFileSync(join(ROOT, f), 'utf8').split('\n').forEach((line, i) => {
+      if (STALE_DOC.test(line) && !HISTORY.test(line)) docHits.push(f + ':' + (i + 1) + ' ' + line.trim().slice(0, 90));
+    });
+  }
+  ok(docFiles.length > 20 && docHits.length === 0, 'no user doc, llm-doc or README line sends anyone to a retired place, history notes aside (' + docFiles.length + ' files)', docHits.join('\n      '));
+  ok(STALE_DOC.test('then click Push contributions in the Shared Brain view') && !HISTORY.test('then click Push contributions in the Shared Brain view')
+    && HISTORY.test('**Send** (was Push contributions)')
+    && !HISTORY.test('the token expired or was deleted; use Replace token on the Shared Brain tab'), 'CONTROL — the docs scan catches a current instruction and lets a history note through');
   // The mirror CLAUDE.md written into every new mirror domain names the new place.
   const sbSrc = readFileSync(join(ROOT, 'src/brain/sharedbrain.js'), 'utf8');
   ok(/Get updates\*\* on this Shared Brain\\'s page in the app\\'s Team\\'s brain/.test(sbSrc) && /\*\*Send\*\* on this Shared Brain\\'s page in Team\\'s brain/.test(sbSrc),

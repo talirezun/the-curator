@@ -396,7 +396,7 @@ sequenceDiagram
   participant LLM as Local LLM<br/>(Gemini/Claude)
   participant S as Shared storage
 
-  U->>L: Click "Push contributions"
+  U->>L: Press "Send"
   L->>L: Find changed pages since last_push_at<br/>(union with pending_retry)
   L->>L: loadPriorContent() — page as of last_push_at<br/>(from Personal Sync git, best-effort)
   L->>LLM: For each page, generate DeltaSummary<br/>(PRIOR vs CURRENT when a prior exists)

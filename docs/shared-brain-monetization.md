@@ -114,7 +114,7 @@ How it works:
 2. On payment, you receive an email/webhook with the buyer's email + a GitHub username they provided at checkout.
 3. You add them as a collaborator on your private repo and send them the invite token.
 4. They join the brain in their own Curator app.
-5. Each week you ingest new reading into your personal opted-in domain, then Push + Run synthesis. Buyers Pull at their leisure.
+5. Each week you ingest new reading into your personal opted-in domain, then Send and Combine. Buyers press Get updates at their leisure.
 6. Cancellation: payment platform notifies you → you remove them as collaborator. Their already-pulled local content stays on their machine (like canceling Spotify doesn't reclaim songs you downloaded for offline).
 
 ### Pattern B — One-time knowledge product (a "book that updates")
@@ -259,7 +259,7 @@ Welcome! Three things to get you started:
      [READ-ONLY tier:]      Read-only
      [CONTRIBUTOR tier:]    Read AND write
 
-When you're connected, run "Pull updates" to download the current state
+When you're connected, press "Get updates" to download the current state
 of the brain. Future updates land each week — pull anytime.
 
 Questions: <your contact>
@@ -274,8 +274,8 @@ Total time per buyer: ~3 minutes. If you sell 50 buyers/month, that's 2.5 hours/
 
 Weekly cadence (typically 2-4 hours total):
 - Ingest new sources into your personal `ai-safety-reading` domain
-- Push contributions to the shared brain
-- Run synthesis on the admin's machine
+- Send contributions to the shared brain
+- Combine on the admin's machine
 - Announce new content to your buyers (email/Twitter/Discord — optional but builds engagement)
 
 Monthly cadence:

@@ -502,6 +502,6 @@ No existing endpoint was modified. The `orphanLink` and `semanticDupe` fix types
 
 If you've joined a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), the collective wiki appears on your machine as a `shared-<slug>` domain. Health **scanning** works normally on these mirrors — you can run a scan, see broken links / orphans / duplicates, and review them.
 
-**Health fixing does NOT work on mirror domains.** Direct fixes via `POST /api/health/:domain/fix` would not propagate to other contributors and would be overwritten on the next pull. To resolve a health issue in the collective wiki, fix it upstream in your **personal opted-in domain**, then **Push contributions** in the Shared Brain view. The fix gets pushed as a Delta and incorporated into the next synthesis.
+**Health fixing does NOT work on mirror domains.** Direct fixes via `POST /api/health/:domain/fix` would not propagate to other contributors and would be overwritten on the next pull. To resolve a health issue in the collective wiki, fix it upstream in your **personal opted-in domain**, then press **Send** on that Shared Brain's page in Team's brain. The fix gets pushed as a Delta and incorporated into the next synthesis.
 
 This is the same read/write contract that the MCP write tools enforce — see [`docs/mcp-user-guide.md`](mcp-user-guide.md).
