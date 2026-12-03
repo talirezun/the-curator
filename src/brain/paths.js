@@ -947,3 +947,22 @@ function keptDamagedCopies(abs) {
   return names.filter((n) => n.startsWith(prefix) && n.length > prefix.length).sort()
     .map((n) => ({ rel: n, abs: P.join(dir, n) }));
 }
+
+// ── v4.12.0 (C-1): the computer files ───────────────────────────────────────
+// `<domains>/.curator/computers/<install-id>.json` — one small app-owned file
+// per install, synced with Back up now. A dot folder: never a domain
+// (listDomains, createDomain, sync-deletions.isDomainTop all skip it).
+const COMPUTER_ID_RE = /^[0-9a-f]{4,16}$/;   // = working-state INSTALL_ID_RE
+
+/** `<domains>/.curator/computers`, or null without a domains folder. */
+export function computersDir(domainsDir) {
+  if (typeof domainsDir !== 'string' || !domainsDir) return null;
+  return path.join(domainsDir, '.curator', 'computers');
+}
+
+/** The file for one install id, or null when the id is not an install id. */
+export function computerFilePath(domainsDir, installId) {
+  const dir = computersDir(domainsDir);
+  if (!dir || typeof installId !== 'string' || !COMPUTER_ID_RE.test(installId)) return null;
+  return path.join(dir, installId + '.json');
+}

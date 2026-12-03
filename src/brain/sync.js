@@ -14,6 +14,9 @@ import { planGit } from './subprocess-env.js';
 import { scrubSecrets } from './logger.js';
 import { scrubPaths } from './scrub-paths.js';
 import { toUserError } from './user-errors.js';
+import { installId as thisInstallId, INSTALL_ID_RE } from './working-state.js';
+import { publishComputerFile } from './computers.js';
+import { getComputerName } from './config.js';
 import {
   summarizeDeletions, confirmedTokens, deletionGuardMessage, DELETION_CODES, isDeletionCode,
 } from './sync-deletions.js';
@@ -1980,9 +1983,89 @@ function isCleanIndexError(err) {
   return /nothing to commit|nothing added to commit|no changes added to commit/.test(err.message);
 }
 
-async function guardedCommit(message, opts = {}) {
+// ── v4.12.0 (C-8): which computer made a backup commit ──────────────────────
+// ONE builder for every commit message this file writes: the subject, a blank
+// line, then exactly one trailer line `Curator-Computer: <install-id>`. No id
+// (degraded identity) ⇒ no trailer. No commit site passes a literal to git.
+export const COMPUTER_TRAILER_KEY = 'Curator-Computer';
+const TRAILER_LINE_RE = /^Curator-Computer: ([0-9a-f]{4,16})$/;
+
+let _installIdFn = null;
+/** TEST-ONLY: this install's id as Sync sees it (trailer + computer file), or null to restore. */
+export function __setSyncInstallIdForTest(fn) { _installIdFn = typeof fn === 'function' ? fn : null; }
+function syncInstallId() {
+  try { return _installIdFn ? _installIdFn() : thisInstallId(); } catch { return null; }
+}
+
+export function commitMessage(subject) {
+  const id = syncInstallId();
+  if (typeof id !== 'string' || !INSTALL_ID_RE.test(id)) return subject;
+  return `${subject}\n\n${COMPUTER_TRAILER_KEY}: ${id}`;
+}
+
+/**
+ * The computer a commit body names: its LAST line, when that whole line is a
+ * valid trailer. A trailer-shaped line elsewhere in the body names nothing.
+ */
+export function trailerComputerOf(body) {
+  if (typeof body !== 'string') return null;
+  const lines = body.replace(/\s+$/, '').split('\n');
+  const m = lines[lines.length - 1].match(TRAILER_LINE_RE);
+  return m && INSTALL_ID_RE.test(m[1]) ? m[1] : null;
+}
+
+const MERGE_SUBJECT = "Merge branch 'main' of GitHub (The Curator sync)";
+
+const TRAILER_LOG_LIMIT = 500;
+let _trailerCache = { key: null, value: null };
+
+/**
+ * Which computer made each recent backup commit, from `git log` of origin/main
+ * (argv-only, read-only, no fetch). Cached by origin/main's sha; the remote
+ * check (which fetches) moves it. `lastBackupAt[id]` is the newest committer
+ * date (the OTHER computer's clock: shown "as of", never compared for a need).
+ * Pre-v4.12 commits carry no trailer: an id never named reads unknown, not never.
+ *
+ * @returns {Promise<{ sha: string|null, lastBackupAt: Object<string,string>, commits: number }>}
+ */
+export async function readBackupTrailers({ range = 'origin/main', gitDir } = {}) {
+  let sha = null;
   try {
-    await git(['commit', '-m', message], opts);
+    const { stdout } = await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { gitDir, okCodes: [1] });
+    sha = stdout.trim() || null;
+  } catch { sha = null; }
+  if (!sha) return { sha: null, lastBackupAt: {}, commits: 0 };
+  let head = '';
+  if (range !== 'origin/main') {
+    try { head = (await gitArgv(['rev-parse', '--verify', '--quiet', 'HEAD'], { gitDir, okCodes: [1] })).stdout.trim(); } catch { head = ''; }
+  }
+  const key = `${gitDir || ''}|${range}|${sha}|${head}`;
+  if (_trailerCache.key === key) return _trailerCache.value;
+  const lastBackupAt = {};
+  let commits = 0;
+  try {
+    const { stdout } = await gitArgv(['log', range, '-n', String(TRAILER_LOG_LIMIT), '--format=%H%x1f%cI%x1f%B%x1e'], { gitDir });
+    for (const rec of stdout.split('\x1e')) {
+      const t = rec.replace(/^\n+/, '');
+      if (!t) continue;
+      const [h, at, body] = t.split('\x1f');
+      if (!h || !at) continue;
+      commits++;
+      const id = trailerComputerOf(body || '');
+      if (!id) continue;
+      const ms = Date.parse(at);
+      if (!Number.isFinite(ms)) continue;
+      if (!lastBackupAt[id] || Date.parse(lastBackupAt[id]) < ms) lastBackupAt[id] = new Date(ms).toISOString();
+    }
+  } catch { /* no history readable: nothing known */ }
+  const value = { sha, lastBackupAt, commits };
+  _trailerCache = { key, value };
+  return value;
+}
+
+async function guardedCommit(subject, opts = {}) {
+  try {
+    await git(['commit', '-m', commitMessage(subject)], opts);
     return true;
   } catch (err) {
     if (!isCleanIndexError(err)) throw err;
@@ -2029,7 +2112,7 @@ async function buildBackupReport(scan, opts = {}) {
     report.backedUpFiles++;
     const parts = p.split('/');
     const top = parts.length === 1 ? null : parts[0];
-    if (top && (top === '.obsidian' || existsSync(path.join(base, top, 'CLAUDE.md')))) return;
+    if (top && (top === '.obsidian' || top === '.curator' || existsSync(path.join(base, top, 'CLAUDE.md')))) return;
     if (!top && p === '.gitkeep') return;
     tops.set(top, (tops.get(top) || 0) + 1);
   };
@@ -3287,7 +3370,30 @@ async function collisionsAreIdentical(gitDir) {
   } catch { return false; }
 }
 
+/**
+ * v4.12.0 (C-1): publish this install's computer file. Never throws; returns
+ * what publishComputerFile said (or {written:false, reason:'error'}).
+ */
+export async function publishThisComputer({ syncConfigured, reason = null } = {}) {
+  try {
+    const { localInstalls } = await import('./installs.js');
+    const own = syncInstallId();
+    let siblings = [];
+    try { siblings = (await localInstalls()).map((x) => x.installId).filter((x) => x && x !== own); } catch { siblings = []; }
+    let setting = null;
+    try { setting = getComputerName(); } catch { setting = null; }
+    return await publishComputerFile({
+      domainsDir: getDomainsDir(), installId: own, syncConfigured, setting, siblings, reason,
+    });
+  } catch (err) {
+    console.error('[sync] computer file not published:', scrubPaths(String(err && err.message)));
+    return { written: false, reason: 'error' };
+  }
+}
+
 async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, adoptedDir, preexisting, wasConfigured }) {
+  // v4.12.0 (C-1): before the first commit of a push or merge connect.
+  if (mode === 'push' || mode === 'merge') await publishThisComputer({ syncConfigured: true, reason: 'connect' });
 
   if (mode === 'push') {
     await prepareRemote(gitDir, remoteUrl, 120000);
@@ -3295,7 +3401,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     await refuseIfOnlyNestedRepos(safety, gitDir, preexisting, adoptedDir);
     await stageAll(safety);
     try {
-      await git(['commit', '-m', 'Initial The Curator sync'], { gitDir });
+      await git(['commit', '-m', commitMessage('Initial The Curator sync')], { gitDir });
     } catch (err) {
       // `isCleanIndexError` is the wider form of `includes('nothing to commit')`.
       if (!isCleanIndexError(err)) throw err;
@@ -3354,7 +3460,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     await stageAll(safety);
     let haveLocalCommit = true;
     try {
-      await git(['commit', '-m', 'Local wiki, before connecting sync'], { gitDir });
+      await git(['commit', '-m', commitMessage('Local wiki, before connecting sync')], { gitDir });
     } catch (err) {
       if (!isCleanIndexError(err)) throw err;
       // Nothing new to commit. With a HEAD already there (a git dir an
@@ -3400,7 +3506,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // the thing this whole section exists to prevent — and docs/sync.md says
     // so where the user can read it.
     const { stdout: localHead } = await git(['rev-parse', 'HEAD'], { gitDir });
-    await git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', 'FETCH_HEAD'],
+    await git(['merge', '--allow-unrelated-histories', '--no-edit', '-X', 'ours', '-m', commitMessage(MERGE_SUBJECT), 'FETCH_HEAD'],
               { gitDir, timeout: 120000 });
     // `-X ours` drops the remote side's records the same way; keep both.
     await reconcileRecordFiles(localHead.trim(), { gitDir });
@@ -3755,6 +3861,11 @@ export async function push(opts = {}) {
   // already considers dead (untrack above only removes it from git's index).
   await cleanupStaleLocalLocks();
 
+  // v4.12.0 (C-1): this computer's file rides the same commit (one writer: this
+  // install; written only when its bytes change). Best-effort: a failure here
+  // never fails a backup.
+  await publishThisComputer({ syncConfigured: true, reason: 'push' });
+
   // Stage and commit any uncommitted changes
   const { stdout } = await git(['status', '--porcelain']);
   const uncommittedCount = stdout.split('\n').filter(Boolean).length;
@@ -4053,7 +4164,7 @@ export async function pull(opts = {}) {
   // untracked-file collision.
   // The commit that was assessed, and no other (v4.2.1). `-X theirs` as
   // `git pull --no-rebase -X theirs origin main` used, which this replaces.
-  const mergeArgs = ['merge', '--no-edit', '-X', 'theirs', '-m', "Merge branch 'main' of GitHub (The Curator sync)", target];
+  const mergeArgs = ['merge', '--no-edit', '-X', 'theirs', '-m', commitMessage(MERGE_SUBJECT), target];
   let pullOut;
   try {
     ({ stdout: pullOut } = await git(mergeArgs, { timeout: 120000 }));
@@ -4160,7 +4271,7 @@ export async function pull(opts = {}) {
  * unchanged: auto-resolving a genuine merge conflict risks silently
  * discarding the user's work, which must never happen.
  */
-async function recoverHygieneMergeConflict(err, mergeArgs = ['pull', '--no-rebase', '-X', 'theirs', 'origin', 'main']) {
+async function recoverHygieneMergeConflict(err, mergeArgs) {
   const untrackedPaths = extractUntrackedOverwritePaths(err.message);
   if (untrackedPaths.length > 0) {
     if (!untrackedPaths.every(isHygieneJunkPath)) throw err;
@@ -4194,8 +4305,10 @@ async function recoverHygieneMergeConflict(err, mergeArgs = ['pull', '--no-rebas
     // untrackStaleWriteLocks/DSStore above).
     await git(['--literal-pathspecs', 'add', '-A', '--', p]);
   }
+  // v4.12.0 (C-8): not --no-edit (MERGE_MSG's text): the one builder, so this
+  // merge carries the trailer too.
   try {
-    await git(['commit', '--no-edit']);
+    await git(['commit', '-m', commitMessage(MERGE_SUBJECT)]);
   } catch (commitErr) {
     if (!commitErr.message.includes('nothing to commit')) throw commitErr;
   }
