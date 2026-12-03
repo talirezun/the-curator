@@ -501,7 +501,10 @@ try {
   step('the Backup badge is named for what it counts ("N files not backed up yet"), for a pointer and a screen reader', await page.evaluate(() => {
     const b = document.querySelector('#rail .rail-btn[data-view="sync"]');
     const badge = b && b.querySelector('.rail-badge');
-    return !!badge && /\d+ files? not backed up yet/.test(b.getAttribute('aria-label') || '') && /\d+ files? not backed up yet/.test(b.title || '');
+    // Gate final #9: for a pointer it is a VISIBLE tooltip (data-tip, drawn on
+    // hover and focus), the native title dropped so the two never show at once.
+    return !!badge && /\d+ files? not backed up yet/.test(b.getAttribute('aria-label') || '') && /\d+ files? not backed up yet/.test(b.getAttribute('data-tip') || '')
+      && !b.hasAttribute('title') && getComputedStyle(b, '::after').display === 'none';
   }), await page.evaluate(() => { const b = document.querySelector('#rail .rail-btn[data-view="sync"]'); return b && b.getAttribute('aria-label'); }));
   step('the theme button says what it does', await page.evaluate(() => /^Switch to (light|dark) theme$/.test((document.getElementById('rail-theme-toggle') || {}).getAttribute?.('aria-label') || '')));
 
