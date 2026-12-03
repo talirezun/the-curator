@@ -445,6 +445,7 @@ const OFFLINE = [
   'test-brain-rail.js', // the three-brain rail and one label per brain (B-19/B-25/B-26): app.js's rail constants evaluated, the kit's names, the Projects kicker "Agents' brain", drawer and Home labels, Backup on screen with the view id sync.
   // ── v4.12.0 package C (Projects + Home) — appended by builder C ──
   'test-in-use-count.js', // C-3: ONE count — needsItems / setUpLaterItems are exact complements over the 17 real payloads; used · saved · added · an `other` session named by its save all count; Home, the rail, the sidebar and the needs home agree; a not-in-use problem is still said; no verdict counts as before.
+  'test-sessions-view.js', // C-5/C-6: Recent sessions uncapped (8 + 'N more this week'), buckets from the route or the index ('at least' when capped), the headline is the title (scope only in Pro / the drawer), Move to trash only in a session's own drawer, Past sessions grouped by age and searchable.
   // ── end package C ──
 ];
 

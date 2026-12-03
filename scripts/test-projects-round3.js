@@ -128,8 +128,14 @@ section('§3 P7-7 — the steps table: another computer is a row in Simple and a
   ok(pro.columns.length === 5 && pro.columns[4].label === simple.computers[0].name, 'Pro: the other computer is a fifth column, named', pro.columns.map((c) => c.label).join(' · '));
   const sHtml = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: simple, files: [], notices: [] });
   const pHtml = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: pro, files: [], notices: [] });
-  ok(/Other computers/.test(text(sHtml)) && text(sHtml).includes(simple.computers[0].name), 'Simple names the other computer in its own row');
-  ok(text(sHtml).includes(UNSEEN_WORD) && /kit-mk-unseen/.test(sHtml), 'Simple: its set-up "can’t be seen from here", with the static glyph');
+  // RETIRED BY NAME (v4.12.0, a1 — another computer is a COLUMN of the grid in
+  // both modes, and says only what its saves prove, "setup not known here"):
+  // 'Simple names the other computer in its own row', 'Simple: its set-up
+  // "can’t be seen from here", with the static glyph'.
+  const g = M.harnessGrid(d, { ...MW, pro: false });
+  const sGrid = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: simple, grid: g, files: [], notices: [] });
+  ok(g.computers.length === 2 && text(sGrid).includes(g.computers[1].name) && /setup not known here/.test(text(sGrid)) && !/Other computers/.test(text(sGrid)),
+    'Simple (a1): the other computer is a column of the grid, its saved cell says "setup not known here"');
   ok(!/Other computers/.test(text(pHtml)) && text(pHtml).includes(simple.computers[0].name), 'Pro names it as a column, not a second row');
   const unseen = marker('unknown', { word: UNSEEN_WORD });
   ok(/kit-mk-unseen/.test(unseen) && !/stroke-dasharray/.test(unseen) && !/kit-mk-spin/.test(unseen), 'the can’t-be-seen glyph is static: no dashed ring, no turning arc');
@@ -158,7 +164,7 @@ section('§4 P7-5 / P7-3 / P7-10 — the tabbed page, the needs home, one primar
     const model = { pro, hasSave: true, needs: withNeeds ? needs : [], primary: M.primaryByState({ hasSave: true, needs: withNeeds ? needs.length : 0 }),
       note, picks, picksLabel: 'Picks it up on this Mac', others: [], history: { line: '9 saves in 7 days' }, notices: [] };
     const panel = tab === 'now' ? P.nowPanel(model)
-      : tab === 'agents' ? P.agentsPanel({ pro, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(busy, { ...MW, pro }), files: M.instructionFiles(busy), filesNeed: M.instructionFiles(busy).some((f) => f.kind === 'needs-you'), notices: [] })
+      : tab === 'agents' ? P.agentsPanel({ pro, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(busy, { ...MW, pro }), grid: M.harnessGrid(busy, { ...MW, pro }), files: M.instructionFiles(busy), filesNeed: M.instructionFiles(busy).some((f) => f.kind === 'needs-you'), notices: [] })
         : P.kitPanel({ pro, notices: [], brief: { meta: 'b' }, documents: { meta: 'none yet' }, knowledge: { meta: 'k' }, budget: { meta: 'r' }, bar: M.readBarModel({ layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 1800 }] }, { pro }) });
     return P.renderProjectsPage({ pro, tab, title: 'tidepool', sentence: 'Claude Code resumes from Codex’s note, 12 min ago.', needs: withNeeds ? needs.length : 0,
       counts: { harnesses: busy.tools.length }, panelHtml: P.stepDownPrimaries(panel, 1), quietPath: 'work/state/tidepool/' });
@@ -180,7 +186,10 @@ section('§4 P7-5 / P7-3 / P7-10 — the tabbed page, the needs home, one primar
       ok(/data-state="needs-you"/.test(h.slice(0, h.indexOf('data-kit-tabs="prj"') + 3000)), mode + ' ' + tab + ': the needs count stays visible as STATE in the header line and on the tab');
     }
     const ag = page(pro, 'agents', true);
-    ok(primaryCount(ag) === 1 && /btn-primary[^"]*"\s+id="prj-copy-instructions"/.test(ag), mode + ' Agent harnesses: an old instruction file makes Copy the instructions the one primary');
+    // v4.12.0 (a1, C-14): Simple's tab is the grid and its link — the fix
+    // lives once, in Next session; Pro keeps the files line and its primary.
+    if (pro) ok(primaryCount(ag) === 1 && /btn-primary[^"]*"\s+id="prj-copy-instructions"/.test(ag), mode + ' Agent harnesses: an old instruction file makes Copy the instructions the one primary');
+    else ok(primaryCount(ag) === 0 && /data-prj-act="needs-home"/.test(ag) && !/id="prj-copy-instructions"/.test(ag), mode + ' Agent harnesses: no primary; the ◆ sends you to Next session (Fix it in Next session ›)');
   }
   // Never-hide: Pro draws nothing that Simple hides (warnings, refusals, outcomes).
   const tabsOf = (pro) => ({ now: page(pro, 'now', true), agents: page(pro, 'agents', true), kit: page(pro, 'kit', true) });

@@ -50,12 +50,14 @@ import { tabs, tabPanelAttrs } from '../../shared/tabs.js';
 import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
-import { fmtCount, fmtSize } from '../../shared/format.js';
+import { fmtCount, fmtSize, fmtAge } from '../../shared/format.js';
 import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
 import { wsDeleteLabel } from '../ws-delete.js';
 import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/bands.js';
 import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
-import { marker, markerShape, UNSEEN_WORD } from '../../shared/status.js';
+import { marker, markerShape, UNSEEN_WORD, inUseNowMark } from '../../shared/status.js';
+import { EXPLAINERS } from '../../shared/explainers.js';
+import { WORDS as CW, RECENT_SHOWN } from './model.js';
 import { count, filterChip } from '../../shared/labels.js';
 import { button, linkButton, infoTip } from '../../shared/button.js';
 import { drawerSection, drawerFacts, drawerChecks, drawerGroup, drawerPart, drawerNote } from '../../shared/drawer.js';
@@ -108,6 +110,13 @@ export const COPY_CONTINUE = 'Copy “continue” prompt';
 export const COPY_INSTRUCTIONS = 'Copy the instructions';
 export const COPY_MESSAGE = 'Copy a message for your agent harness';
 export const NEEDS_HOME_LABEL = 'Before your next session';
+
+/** An ⓘ whose words may land with package A (v4.12.0's new explainer keys):
+ *  the key when shared/explainers.js has it, else the nearest existing one. */
+export function tip(id, key, fallback) {
+  const k = Object.prototype.hasOwnProperty.call(EXPLAINERS, key) ? key : fallback;
+  return infoTip({ id, key: k });
+}
 
 const flow = (html, key) => (isStr(html) ? '<div class="prj-flow" data-prj-flow="' + esc(key) + '">' + html + '</div>' : '');
 const notices = (list) => (Array.isArray(list) ? list : []).map((n) => notice(n)).join('');
@@ -348,17 +357,13 @@ export function nowPanel(m) {
     out.push(eyebrow(m.relay.label.replace(/^The relay · /, 'Saves · '), { info: infoTip({ id: 'prj-relay-info', key: 'context.overview' }), aside: esc(m.relayAside || '') }));
     out.push(card('<div class="prj-relay">' + relayFigure(m.relay, m.relayWidth) + '</div>', 'The week’s saves'));
   }
-  const others = Array.isArray(m.others) ? m.others : [];
-  if (others.length) {
-    out.push(eyebrow('Other work-streams', { count: others.length }));
-    out.push(card('<div class="prj-list">' + others.map((e) => row({
-      id: 'note:' + encodeURIComponent(e.scope || '') + ':' + encodeURIComponent(e.machine || ''),
-      icon: 'handoff', title: e.title, meta: e.meta, opens: true, targetId: e.targetId,
-    })).join('') + '</div>', 'Other work-streams'));
-  }
-  if (m.history) {
-    out.push(card('<div class="prj-list prj-history">' + row({ id: 'history', icon: 'clock', title: 'History', meta: m.history.line, opens: true, targetId: 'prj-history-open',
-      status: m.pro && m.history.bars ? m.history.bars : '' }) + '</div>', 'History'));
+  // v4.12.0 (n1, C-5): Recent sessions · last 7 days (all of them), Past
+  // sessions folded into ONE row → its drawer, Every save → the relay and
+  // the journal. The 12 / 4 caps of "Other work-streams" are retired.
+  if (m.sessions) out.push(sessionsHtml({ ...m.sessions, pro: m.pro }));
+  else if (m.history) {
+    out.push(card('<div class="prj-list prj-history">' + row({ id: 'history', icon: 'clock', title: EVERY_SAVE_LABEL, meta: m.history.line, opens: true, targetId: 'prj-history-open',
+      status: m.pro && m.history.bars ? m.history.bars : '' }) + '</div>', EVERY_SAVE_LABEL));
   }
   return '<div class="prj-stack" data-prj-section="now">' + out.join('') + '</div>';
 }
@@ -402,6 +407,144 @@ export function recordBody(m) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// v4.12.0 — SESSIONS (n1/n2/n3, C-5 · C-6)
+// ═══════════════════════════════════════════════════════════════════════════
+
+export const RECENT_LABEL = 'Recent sessions · last 7 days';
+export const PAST_LABEL = 'Past sessions';
+export const EVERY_SAVE_LABEL = 'Every save';
+
+/** One session row (Simple): the headline, then harness · computer · age;
+ *  the newest carries "Latest note". The scope is never the title. */
+function sessionListRow(r) {
+  return row({ id: r.id, icon: 'handoff', title: r.title, meta: r.meta, opens: true, targetId: r.targetId,
+    status: r.latest ? marker('ready', { word: 'Latest note' }) : '' });
+}
+
+/**
+ * Recent sessions · last 7 days (ALL of them — C-5: no cap; more than 8
+ * shows 8 and folds the rest under "N more this week" in the same card),
+ * then ONE folded "Past sessions (N)" row and the "Every save" row.
+ *   m = { pro, recent: [sessionRow + latest], total, pastCount, pastLine,
+ *         everyLine, everyBars, capped }
+ */
+export function sessionsHtml(m) {
+  const out = [];
+  const recent = Array.isArray(m.recent) ? m.recent : [];
+  const info = tip('prj-sessions-info', 'projects.sessions', 'context.memory');
+  if (recent.length) {
+    out.push(eyebrow(RECENT_LABEL, { count: Number.isInteger(m.total) ? m.total : recent.length, info, id: 'prj-recent-h' }));
+    if (m.pro) {
+      out.push(table({ id: 'prj-sessions', caption: RECENT_LABEL, pro: true, opens: true, columns: [
+        { id: 'session', label: 'Session' }, { id: 'harness', label: 'Agent harness' }, { id: 'computer', label: 'Computer' },
+        { id: 'saved', label: 'Last saved' }, { id: 'saves', label: 'Saves (all time)', num: true }],
+      rows: recent.map((r) => ({ id: r.id, cells: {
+        session: { html: '<span class="prj-sess-title">' + esc(r.title) + '</span><span class="prj-sess-scope">' + esc(r.scope || '') + '</span>' },
+        harness: r.harness || '—', computer: (r.computer || '—') + (r.here ? ' · this' : ''),
+        saved: { text: r.savedAt ? fmtAgeShort(r.savedAt) : '—', sort: Date.parse(r.savedAt) || null },
+        saves: { text: Number.isInteger(r.saves) ? fmtCount(r.saves) : '—', sort: Number.isInteger(r.saves) ? r.saves : null },
+      } })) }));
+    } else {
+      const shown = recent.slice(0, RECENT_SHOWN);
+      const rest = recent.slice(RECENT_SHOWN);
+      out.push(card('<div class="prj-list">' + shown.map(sessionListRow).join('')
+        + (rest.length ? renderFoldRows(renderFoldRow({ key: 'prj-recent-more', label: fmtCount(rest.length) + ' more this week', bodyHtml: '<div class="prj-list">' + rest.map(sessionListRow).join('') + '</div>' })) : '')
+        + '</div>', RECENT_LABEL));
+    }
+  }
+  const tail = [];
+  if (Number.isInteger(m.pastCount) && m.pastCount > 0) {
+    tail.push(row({ id: 'past', icon: 'clock', title: PAST_LABEL + ' (' + fmtCount(m.pastCount) + ')', meta: m.pastLine || '', opens: true, targetId: 'prj-past-open' }));
+  }
+  if (m.everyLine) {
+    tail.push(row({ id: 'history', icon: 'markdown', title: EVERY_SAVE_LABEL, meta: m.everyLine, opens: true, targetId: 'prj-history-open',
+      status: m.pro && m.everyBars ? m.everyBars : '' }));
+  }
+  if (tail.length) out.push(card('<div class="prj-list prj-history">' + tail.join('') + '</div>', 'Past sessions and every save'));
+  return out.join('');
+}
+
+/** "25 min ago" for a table cell. */
+function fmtAgeShort(iso) {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return '—';
+  return fmtAge(t) || '—';
+}
+
+/** The session/save picture (n1's ⓘ, n3's head): a save REPLACES its
+ *  session's latest note and ADDS a line to Every save. */
+export const SAVE_PICTURE_LINES = Object.freeze([
+  'A session is one agent harness’s run of work, under one name. A save is what the harness writes when it stops; it is the only proof a session happened.',
+  'A save replaces that session’s latest note (one per session; the newest across sessions is what “continue” resumes) and adds a line to Every save (never removed by a later save).',
+]);
+
+/**
+ * THE PAST SESSIONS DRAWER (n3): the save picture's words, a search, the
+ * sessions grouped by age (8–30 days · 31–90 · older), each row harness ·
+ * computer · age. A row opens that session's note, whose drawer holds Move
+ * to trash (the v3.75.0 act, typed confirm, restorable) — the ONLY place.
+ *   m = { groups: pastGroups(), q, total, all, words, capped }
+ */
+export function pastDrawerBody(m) {
+  const out = [];
+  out.push(drawerSection({ label: 'How notes work', body: '<p class="prj-sub">' + esc(SAVE_PICTURE_LINES[1]) + '</p>' }));
+  out.push('<div class="prj-past-search"><label class="visually-hidden" for="prj-past-q">Find a past session</label>'
+    + '<input type="search" id="prj-past-q" class="prj-past-q" placeholder="A word from a note, an agent harness, a computer…" value="' + esc(m.q || '') + '" autocomplete="off"></div>');
+  if (m.words) out.push('<p class="prj-sub">' + esc(m.words) + '</p>');
+  for (const g of Array.isArray(m.groups) ? m.groups : []) {
+    if (!g.total) continue;
+    const body = g.rows.length ? '<div class="prj-list">' + g.rows.map((r) => row({ id: r.id, icon: 'handoff', title: r.title, meta: r.meta, opens: true })).join('') + '</div>'
+      : '<p class="prj-sub">No session here matches.</p>';
+    out.push(renderFoldRows(renderFoldRow({ key: 'prj-past-' + g.id, label: g.label, pill: g.rows.length === g.total ? g.total : g.rows.length + ' of ' + g.total, open: g.id !== 'older' || !!m.q, bodyHtml: body })));
+  }
+  out.push(drawerNote('Open a session to read its note, or to move it to the trash (you type its name; it can be put back).'));
+  return out.join('');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// v4.12.0 — THE GRID (a1/a2, C-14): agent harness × computer
+// ═══════════════════════════════════════════════════════════════════════════
+
+/** One cell: a marker shape + ONE word, then a quiet "used …" or the neutral
+ *  "in use now"; the ◆ cell carries "Fix it in Next session ›" (the fix
+ *  lives once, in Next session's needs home — P7-3). */
+function gridCell(c, rowId, colId) {
+  const k = ['needs-you', 'ready', 'working', 'error', 'unknown'].includes(c.kind) ? c.kind : 'off';
+  return '<div class="prj-grid-slot" role="cell" data-state="' + k + '" data-col="' + esc(colId) + '"' + (c.later ? ' data-later="1"' : '') + (c.live ? ' data-live="1"' : '') + '>'
+    + '<span class="prj-grid-main">' + markerShape(k, 14) + '<span class="prj-grid-word">' + esc(c.text) + '</span>'
+    + (c.later ? tip('prj-later-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-'), 'projects.setUpLater', 'projects.harness') : '')
+    + (c.fix ? linkButton({ label: CW.fixInNext.replace(/\s*›$/, ''), attrs: { 'data-prj-act': 'needs-home', 'data-tool': rowId } }) : '')
+    + '</span>'
+    + '<span class="prj-grid-quiet">' + (c.live ? inUseNowMark() : esc(c.quiet || '')) + '</span></div>';
+}
+
+/** g = model.js harnessGrid(). Columns: this computer first, then each
+ *  other computer with "as of its last backup, ‹age›". Set up later rows
+ *  come last, dimmed, never with a ◆ (C-3). */
+export function harnessGridHtml(g) {
+  if (!g || !Array.isArray(g.rows) || !g.rows.length) return '';
+  const cols = g.computers || [];
+  const head = '<div class="prj-grid-tr prj-grid-head" role="row"><span role="columnheader" class="prj-grid-rh"><span class="visually-hidden">Agent harness</span></span>'
+    + cols.map((c) => '<span role="columnheader" class="prj-grid-col" data-col="' + esc(c.id) + '">' + icon('computer', { size: 14 })
+      + '<strong class="prj-grid-col-name" title="' + esc(c.name) + '">' + esc(c.name) + '</strong>'
+      + (c.sub ? '<span class="prj-grid-col-sub">· ' + esc(c.sub) + '</span>' : '') + '</span>').join('') + '</div>';
+  const rows = g.rows.map((r) => '<div class="prj-grid-tr' + (r.later ? ' is-later' : '') + '" role="row" data-harness="' + esc(r.id) + '">'
+    + '<span role="rowheader" class="prj-grid-rh"><span class="prj-grid-mono" aria-hidden="true">' + esc(r.mono) + '</span>'
+    + '<button type="button" class="prj-grid-name" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button></span>'
+    + cols.map((c) => gridCell((r.cells && r.cells[c.id]) || { kind: 'off', text: '—' }, r.id, c.id)).join('') + '</div>').join('');
+  // The legend names the states the grid draws — never an amber key on a
+  // grid where nothing needs you (amber is needs-you only).
+  const kinds = new Set(g.rows.flatMap((r) => cols.map((c) => (r.cells && r.cells[c.id] && r.cells[c.id].kind) || 'off')));
+  const legend = '<div class="prj-grid-legend">'
+    + (kinds.has('ready') ? '<span class="prj-grid-key" data-state="ready">' + markerShape('ready', 12) + 'ready</span>' : '')
+    + (kinds.has('needs-you') ? '<span class="prj-grid-key" data-state="needs-you">' + markerShape('needs-you', 12) + 'needs you — only for a harness in use</span>' : '')
+    + '<span class="prj-grid-key" data-state="off">' + markerShape('off', 12) + 'not in use, or no save</span>'
+    + (cols.length > 1 ? '<span class="prj-grid-honesty">' + esc(g.honesty || CW.othersHonesty) + '</span>' : '')
+    + '</div>';
+  return '<section class="prj-card prj-grid" role="table" aria-label="Agent harness × computer" style="--prj-grid-cols:' + cols.length + '">' + head + rows + legend + '</section>';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // AGENT HARNESSES
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -416,31 +559,44 @@ export function agentsPanel(m) {
   const word = m.machineWord || 'computer';
   const tools = (m.checkedWords ? '<span class="prj-sub">' + esc(m.checkedWords) + '</span>' : '')
     + btn(m.checking ? 'Checking…' : CHECK_AGAIN, { 'data-setup-act': 'check' }, 'secondary', 'prj-check-again');
-  out.push(eyebrow('On this ' + word, { info: infoTip({ id: 'prj-harness-info', key: 'projects.harness' }), aside: tools }));
+  // v4.12.0 (a1, C-14): the tab's ONE picture is the grid agent harness ×
+  // computer; Simple is that grid and its link. Pro adds the steps table.
+  const gridHtml = harnessGridHtml(m.grid);
+  out.push(eyebrow('Which agent harness can pick this project up', { info: infoTip({ id: 'prj-harness-info', key: 'projects.harness' }), aside: gridHtml ? tools : '' }));
   out.push(flow(m.customHtml, 'customHtml'));
   if (m.recheckError) out.push(notice({ tone: 'info', title: 'The last check did not finish.', line: m.recheckError + ' What is shown is the reading before it.' }));
   const rows = m.table && Array.isArray(m.table.rows) ? m.table.rows : [];
-  if (m.state === 'loading' && !rows.length) {
+  if (m.state === 'loading' && !rows.length && !gridHtml) {
     out.push(skeletonBlock(skeletonTable(5, 3), 'Checking this ' + word + '…'));
-  } else if (m.state === 'error' && !rows.length) {
+  } else if (m.state === 'error' && !rows.length && !gridHtml) {
     out.push(notice({ tone: 'error', title: 'Could not check this ' + word + '.', line: m.error || '' }));
-  } else if (!rows.length) {
+  } else if (!rows.length && !gridHtml) {
     out.push(card('<div class="prj-empty"><p>No agent harness on this project yet. An agent harness is the app an AI agent runs in — Claude Code, Codex, Cursor, Antigravity.</p></div>', 'Agent harnesses'));
   } else {
-    out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ', and the four things it needs',
-      lead: { label: 'Agent harness' }, end: { label: 'Next session' }, columns: m.table.columns, rows }));
+    out.push(gridHtml);
+    if (rows.length && (m.pro || !gridHtml)) {
+      out.push(eyebrow('Agent harnesses × computers', { info: infoTip({ id: 'prj-steps-info2', key: 'context.setup' }), aside: tools.replace('id="prj-check-again"', 'id="prj-check-again-2"') }));
+      out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ', and the four things it needs',
+        lead: { label: 'Agent harness' }, end: { label: 'Next session' }, columns: m.table.columns, rows }));
+    }
   }
+  // C-3: a harness not in use here reads "Set up later · ‹reason›" in its
+  // cell (a1: each fact once); "I use it" is in its drawer (the name opens it).
+
   if (m.pro) out.push(flow(m.pickerHtml, 'pickerHtml'));
   // This project's instructions: the file chips, Copy the instructions (the
   // view's primary when a file needs you), › the instructions drawer.
-  if (Array.isArray(m.files) && m.files.length) {
+  // a1: Simple is the grid and its link — the files are Pro's (their fix
+  // is Next session's, once).
+  if ((m.pro || !gridHtml) && Array.isArray(m.files) && m.files.length) {
     out.push(eyebrow('This project’s instructions', { info: infoTip({ id: 'prj-instr-info', key: 'context.setup' }), aside: '<span class="prj-sub">carried by the project’s git</span>' }));
     out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files: m.files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
       action: button({ kind: m.filesNeed ? 'primary' : 'secondary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', id: 'prj-copy-instructions', attrs: { 'data-setup-act': 'copy-block' } }) }));
   }
-  // Another computer: a ROW in Simple (P7-7); in Pro it is a column of the table.
+  // Another computer is a COLUMN of the grid (a1), in both modes. Without
+  // the grid (a model from before v4.12.0) it is a row in Simple, as it was.
   const comps = m.table && Array.isArray(m.table.computers) ? m.table.computers : [];
-  if (comps.length && !m.pro) {
+  if (comps.length && !m.pro && !gridHtml) {
     out.push(eyebrow('Other computers', { info: infoTip({ id: 'prj-computers-info', key: 'context.setup' }) }));
     out.push(card('<div class="prj-list">' + comps.map((c, i) => row({ id: 'comp:' + (c.index === undefined ? i : c.index), icon: 'computer', title: c.name, meta: c.line,
       status: marker('unknown', { word: UNSEEN_WORD }), opens: true })).join('') + '</div>', 'Other computers'));

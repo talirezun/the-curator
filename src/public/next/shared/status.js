@@ -146,7 +146,8 @@ export const UNSEEN_WORD = 'Can’t be seen from here';
 export const MARKER_WORDS = Object.freeze({
   // v4.11: 'On this project' / 'Not on this project' — a harness's place in
   // the Connect drawer's pick list (harness-surfaces D2, mockup m1).
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'On this project', 'Checked']),
+  // v4.12.0 (n1): 'Latest note' — the session whose note "continue" resumes.
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest note']),
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —

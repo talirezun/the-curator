@@ -1477,7 +1477,9 @@ export function relayModel(relay, o = {}) {
   const lanes = [];
   const seen = new Set();
   const hereLane = list.some((s) => here(s.machine));
-  if (hereLane) { lanes.push({ id: 'here', name: 'This ' + word }); seen.add('here'); }
+  // v4.12.0 (n2): lanes named by the computer's friendly name — "Mac mini ·
+  // this computer" — when GET /api/computers answered (`o.hereName`).
+  if (hereLane) { lanes.push({ id: 'here', name: isStr(o.hereName) ? o.hereName + ' · this computer' : 'This ' + word }); seen.add('here'); }
   for (const s of list) {
     const id = laneId(s);
     if (seen.has(id)) continue;
