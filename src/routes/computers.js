@@ -151,6 +151,8 @@ async function computersPayload({ machinesSeen = [] } = {}) {
 }
 
 const publicComputers = (p) => { const { _groups, _names, _here, _sf, ...rest } = p; return rest; };
+/** The GET /api/computers payload, for other routes (the Backup overview). */
+export async function readComputers() { return publicComputers(await computersPayload()); }
 
 router.get('/', async (req, res) => {
   try {

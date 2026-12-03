@@ -8,7 +8,7 @@ import { getDomainsDir } from './config.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { recordKind, mergeRecordFile } from './sync-records.js';
 import { clearStaleLock, isFileLocked } from './write-registry.js';
-import { runSyncJob, SyncBusyError } from './sync-job.js';
+import { runSyncJob, SyncBusyError, getSyncJob } from './sync-job.js';
 import { APP_ROOT, getSyncGitDir, getSyncConfigFile, isBundleInstall } from './paths.js';
 import { planGit } from './subprocess-env.js';
 import { scrubSecrets } from './logger.js';
@@ -2160,6 +2160,7 @@ function notBackedUpWarning(report) {
 async function finishWithBackup(result, safety) {
   let backup = null;
   try { backup = await buildBackupReport(safety, safety.opts); } catch { /* unknown, so say nothing */ }
+  if (backup) keepReport(backup);
   return {
     ...result,
     backup,
@@ -2174,8 +2175,28 @@ async function finishWithBackup(result, safety) {
 export async function getBackupReport() {
   if (!isConfigured()) return { configured: false };
   const scan = await scanForSafety();
-  return { configured: true, ...(await buildBackupReport(scan)) };
+  const report = await buildBackupReport(scan);
+  keepReport(report);
+  return { configured: true, ...report };
 }
+
+// v4.12.0 (C-10): the last backup report built in this process, so the cheap
+// /status poll can say "a secret is in the repository" without walking the
+// folder. null until a report is built (then nothing is claimed).
+let _lastReport = null;
+function keepReport(report) {
+  if (!report || typeof report !== 'object') return;
+  _lastReport = {
+    secretsInRepo: report.credentialsInRepo && Number.isInteger(report.credentialsInRepo.count) ? report.credentialsInRepo.count : 0,
+    nestedRepos: Array.isArray(report.nestedRepos) ? report.nestedRepos.slice() : [],
+    housekeeping: Number.isInteger(report.housekeepingCount) ? report.housekeepingCount : null,
+    nonDomain: Array.isArray(report.nonDomain) ? report.nonDomain.slice(0, 50) : [],
+    reportAt: new Date().toISOString(),
+  };
+}
+export function lastBackupReportSummary() { return _lastReport ? { ..._lastReport } : null; }
+/** TEST-ONLY */
+export function __setLastReportForTest(r) { _lastReport = r ? { ...r } : null; }
 
 /**
  * The user's answer at connect: "leave these folders out". Only a top-level
@@ -2676,6 +2697,9 @@ export async function getStatus() {
       // holding a key). NOT in changesCount — the one rule the sentence, the
       // Up row, Pro's Up and By domain all keep — but said, never hidden.
       heldBack: pending.heldBack,
+      // v4.12.0 (C-10), additive: the needs (◆), computed WITHOUT walking the
+      // folder (the report rules read the last report built in this process).
+      ...(await statusNeeds({ pending: pending.files, lastSync })),
     };
   } catch (err) {
     // The same shape as every route: a sentence, the detail for support, a code.
@@ -4994,3 +5018,184 @@ export const __testing = {
   REMOTE_CHECK_FAILURE_TTL_MS,
   remoteCacheTtl,
 };
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.12.0 (C-9 · C-10 · C-11): the Backup page's reads. All local: no fetch.
+// ─────────────────────────────────────────────────────────────────────────
+
+/** A merge stopped part-way: MERGE_HEAD in the sync git dir (a stat, no git). */
+export function mergeInProgress() {
+  try { return existsSync(path.join(currentGitDir(), 'MERGE_HEAD')); } catch { return false; }
+}
+
+/**
+ * When the oldest change not on GitHub was made: the oldest committer date on
+ * origin/main..HEAD and the oldest mtime of an uncommitted path that exists
+ * (≤ 200). Deletions alone ⇒ the last backup. Unknown ⇒ null (no stale need).
+ */
+export async function oldestPendingAt({ lastSync = null } = {}) {
+  let oldest = Infinity;
+  let deletionsOnly = false;
+  try {
+    const { stdout } = await gitArgv(['log', '--format=%cI', 'origin/main..HEAD'], { okCodes: [128] });
+    for (const line of stdout.split('\n')) { const t = Date.parse(line.trim()); if (Number.isFinite(t) && t < oldest) oldest = t; }
+  } catch { /* none */ }
+  try {
+    const pend = await getPendingChanges({ cap: 200 });
+    const files = (pend && pend.up && Array.isArray(pend.up.files)) ? pend.up.files : [];
+    const base = getDomainsDir();
+    let existing = 0;
+    for (const f of files) {
+      if (!f || typeof f.path !== 'string' || f.committed === true) continue;
+      const st = localPathState(base, f.path);
+      if (st.state !== 'present') continue;
+      existing++;
+      const m = st.st && st.st.mtimeMs;
+      if (Number.isFinite(m) && m < oldest) oldest = m;
+    }
+    deletionsOnly = files.length > 0 && existing === 0;
+  } catch { /* unknown */ }
+  if (Number.isFinite(oldest)) return new Date(oldest).toISOString();
+  if (deletionsOnly && typeof lastSync === 'string' && Number.isFinite(Date.parse(lastSync))) return lastSync;
+  return null;
+}
+
+function lastRunOf() {
+  try {
+    const { last } = getSyncJob();
+    if (!last) return null;
+    return { kind: last.kind || null, ok: last.state !== 'failed', code: typeof last.code === 'string' ? last.code : null, at: last.finishedAt || null };
+  } catch { return null; }
+}
+
+const TOKEN_REFUSED_CODES = new Set(['sync-token-rejected', 'sync-token-no-access']);
+function tokenStateOf(lastRun, inc) {
+  if (lastRun && lastRun.ok === false && TOKEN_REFUSED_CODES.has(lastRun.code)) return { state: 'refused', checkedAt: lastRun.at };
+  if (inc && inc.ok) return { state: 'works', checkedAt: inc.checkedAt || null };
+  return { state: 'unknown', checkedAt: null };
+}
+/** The remote check's last observation (tray-summary keeps it; no fetch). */
+async function readRemoteIncomingCached() {
+  try { const { readRemoteIncoming } = await import('./tray-summary.js'); return readRemoteIncoming(); } catch { return null; }
+}
+
+async function needsState({ pending, lastSync }) {
+  const lastRun = lastRunOf();
+  const token = tokenStateOf(lastRun, await readRemoteIncomingCached());
+  const oldest = pending > 0 ? await oldestPendingAt({ lastSync }) : null;
+  return {
+    configured: true, lastBackupAt: lastSync || null, lastRun, token: token.state, tokenCheckedAt: token.checkedAt,
+    mergeInProgress: mergeInProgress(), pending, oldestPendingAt: oldest, now: Date.now(), report: lastBackupReportSummary(),
+  };
+}
+
+async function statusNeeds({ pending, lastSync }) {
+  try {
+    const { backupNeeds } = await import('./backup-needs.js');
+    const st = await needsState({ pending, lastSync });
+    const needs = backupNeeds(st);
+    return { needs, needsCount: needs.length };
+  } catch { return { needs: [], needsCount: 0 }; }
+}
+
+/** The Backup page's ONE read (C-11). Local; the remote check's cached result only. */
+export async function getSyncOverview() {
+  if (!isConfigured()) return { configured: false };
+  const { backupNeeds, backupPrimary } = await import('./backup-needs.js');
+  const st = await getStatus();
+  const pendingCount = Number.isInteger(st.changesCount) ? st.changesCount : 0;
+  const ns = await needsState({ pending: pendingCount, lastSync: st.lastSync || null });
+  const needs = backupNeeds(ns);
+  let pendingDomains = [];
+  try {
+    const pend = await getPendingChanges({ cap: 0 });
+    pendingDomains = ((pend && pend.up && pend.up.byDomain) || []).map((d) => ({ domain: d.domain, count: d.count }));
+  } catch { pendingDomains = []; }
+  const originals = await getOriginals({ listCap: 0 }).catch(() => null);
+  // GitHub's side, from origin/main (no fetch): files and domains, cached by sha.
+  let remote = { repo: null, branch: 'main', domains: null, files: null, private: null, incoming: null, incomingCheckedAt: null, incomingFrom: [] };
+  try {
+    const cfg = await loadConfig();
+    remote.repo = cfg ? displayUrl(cfg.repoUrl) : null;
+    const tree = await remoteTreeCounts();
+    if (tree) { remote.domains = tree.domains; remote.files = tree.files; }
+    const inc = await readRemoteIncomingCached();
+    if (inc && inc.ok) { remote.incoming = Number.isInteger(inc.behindFiles) ? inc.behindFiles : (inc.files || []).length; remote.incomingCheckedAt = inc.checkedAt || null; }
+    const tr = await readBackupTrailers({ range: 'HEAD..origin/main' });
+    remote.incomingFrom = Object.keys(tr.lastBackupAt).map((id) => 'install:' + id);
+  } catch { /* partial */ }
+  return {
+    configured: true,
+    headline: { wikiBackedUp: pendingCount === 0 && needs.length === 0, originals: originals ? { count: originals.count, bytes: originals.bytes } : null },
+    thisComputer: { lastBackupAt: st.lastSync || null, pending: pendingCount, pendingDomains, oldestPendingAt: ns.oldestPendingAt },
+    remote,
+    token: { state: ns.token, checkedAt: ns.tokenCheckedAt },
+    lastRun: ns.lastRun,
+    report: ns.report,
+    needs,
+    primary: backupPrimary({ pending: pendingCount, needs }),
+  };
+}
+
+let _treeCache = { sha: null, value: null };
+async function remoteTreeCounts() {
+  let sha = null;
+  try { sha = (await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { okCodes: [1] })).stdout.trim() || null; } catch { sha = null; }
+  if (!sha) return null;
+  if (_treeCache.sha === sha) return _treeCache.value;
+  const { stdout } = await gitArgv(['ls-tree', '-r', '-z', '--name-only', 'origin/main']);
+  const paths = stdout.split('\0').filter(Boolean);
+  const tops = new Set();
+  for (const p of paths) { const i = p.indexOf('/'); if (i > 0 && !p.startsWith('.') && p.slice(i + 1) === 'CLAUDE.md') tops.add(p.slice(0, i)); }
+  const value = { files: paths.length, domains: tops.size };
+  _treeCache = { sha, value };
+  return value;
+}
+
+export const ORIGINALS_LIST_CAP = 2000;
+
+/**
+ * The original files that stay on this computer (each domain's raw/, git-ignored
+ * by design): count, bytes, per domain, a list for Copy the list. lstat only —
+ * no content is read; a link is never followed or counted. Works connected or not.
+ */
+export async function getOriginals({ listCap = ORIGINALS_LIST_CAP } = {}) {
+  const { listDomains, isDomainReadonly } = await import('./files.js');
+  const { lstat: lst, readdir: rd, realpath: rp } = await import('fs/promises');
+  const base = getDomainsDir();
+  let count = 0;
+  let bytes = 0;
+  const domains = [];
+  const lines = [];
+  let truncated = false;
+  for (const d of await listDomains()) {
+    const rawDir = path.join(base, d, 'raw');
+    let st;
+    try { st = await lst(rawDir); } catch { continue; }
+    if (!st.isDirectory() || st.isSymbolicLink()) continue;
+    let names = [];
+    try { names = await rd(rawDir); } catch { continue; }
+    let c = 0;
+    let b = 0;
+    for (const n of names.sort()) {
+      if (n.startsWith('.')) continue;
+      try {
+        const f = await lst(path.join(rawDir, n));
+        if (!f.isFile()) continue;
+        c++; b += f.size;
+        if (lines.length < listCap) lines.push(`${d}/raw/${n}`); else if (listCap > 0) truncated = true;
+      } catch { /* gone */ }
+    }
+    if (!c) continue;
+    let revealable = false;
+    try {
+      const [rr, rdm] = await Promise.all([rp(rawDir), rp(path.join(base, d))]);
+      revealable = (process.platform === 'darwin' || process.platform === 'win32') && rr === path.join(rdm, 'raw');
+    } catch { revealable = false; }
+    let readonly = false;
+    try { readonly = await isDomainReadonly(d); } catch { readonly = false; }
+    domains.push({ domain: d, count: c, bytes: b, revealable, ...(readonly ? { readonly: true } : {}) });
+    count += c; bytes += b;
+  }
+  return { count, bytes, domains, list: lines.join('\n'), listTruncated: truncated };
+}
