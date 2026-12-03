@@ -2330,6 +2330,21 @@ export function plainSteps(text) {
 }
 
 /**
+ * WHERE A NEEDS-YOU ROW'S › GOES. The instructions drawer (which holds
+ * Change folder) for the instruction file, the folder, and — REAUDIT minor 3,
+ * v4.11.1 — a folder whose .curator-project names another project; else the
+ * harness's own drawer; else nothing (the row has no ›).
+ *   f = the server's to-fix item (null for the page's own items)
+ *   t = its harness, or null; id = the item's id ('folder', 'fix:N', …)
+ */
+export function needOpens(f, t, id) {
+  const k = String((f && f.kind) || '');
+  if (/^block-/.test(k) || k === 'marker-wrong' || id === 'folder') return { id: 'instructions', label: 'Open this project’s instructions' };
+  if (t) return { id: 'harness:' + t.id, label: 'Open ' + (t.label || t.id) + '’s steps' };
+  return null;
+}
+
+/**
  * THE NEEDS-YOU ROW'S ONE SHORT LINE (audit M5, mockups b and h): where, and
  * the one thing to do — never the server's paragraph, "commit and push" or
  * "Missing from it" (those are in the drawer the row's › opens). An item the
@@ -2345,6 +2360,10 @@ export function needShortLine(f, fallback) {
     case 'block-missing': return (f && f.absent ? file + ' is not in the folder yet' : 'in ' + file) + ' · add the instructions at the top';
     case 'block-wrong': return 'in ' + file + ' · it names another project; use this one’s instructions';
     case 'block-cap': return 'in ' + file + ' · move the instructions to the top';
+    // REAUDIT minor 3 (v4.11.1): the app cannot tell whether the marker or the
+    // folder setting is wrong, so the line says both — and never prints the
+    // marker's own text (any 200 characters from a file).
+    case 'marker-wrong': return 'names another project, or this is the wrong folder';
     case 'wrong-scope': return 'its save' + (age ? ' ' + age : '') + ' went under “' + String((f && f.scope) || '?') + '” · one message fixes it';
     case 'skills': return (f && isStr(f.folderDisplay) ? 'in ' + f.folderDisplay + ' · ' : '') + (f && f.reason === 'missing' ? 'get the skills' : 'get the new skills');
     case 'bridge': case 'bridge-file': return 'its settings on this computer · set it up';

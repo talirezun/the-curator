@@ -1734,7 +1734,10 @@ folder isn't marked as this project yet (no `.curator-project`), it names anothe
 that file isn't committed or pushed — the fix is **Copy a message for your agent harness**: a
 message asking your agent harness to make that one change and to commit and push it. You paste
 it into the agent harness; The Curator never writes to the folder and never asks you to run a
-command.
+command. When the folder's `.curator-project` names another project, the row's line says
+*"names another project, or this is the wrong folder"* — The Curator cannot tell which is wrong —
+and its **›** opens this project's instructions drawer, where **Change folder** is, if the folder
+setting is the mistake.
 
 When an agent harness **on this computer** saved under another name (**Saves to the wrong
 place**, *"under “main”"*), the fix is **Copy the fix message**: a message to that harness telling
