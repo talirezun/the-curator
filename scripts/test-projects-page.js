@@ -1321,7 +1321,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
       'item 1: a SAVED folder\'s re-check is pressed (the field and the old error went only on blur)', JSON.stringify(reloads));
     // …and loadSetup carries `pressed` to its two paints.
     const paints = [];
-    const l = liftRun(['loadSetup'], { state: { activeDomain: 'a', activeProject: 'p' }, setupFor: () => ({ data: {} }), setupKept: new Map(), keyOf: (a, b) => a + '/' + b,
+    const l = liftRun(['loadSetup'], { state: { activeDomain: 'a', activeProject: 'p' }, setupFor: () => ({ data: {} }), setupKept: new Map(), setupKeptAt: new Map(), keyOf: (a, b) => a + '/' + b,
       setupSeq: 0, setupInFlight: null, isCurrentMount: () => true, patchSetup: (t, pressed) => paints.push(pressed),
       fetch: async () => ({ ok: true, json: async () => ({ ok: true }) }), failText: () => '', plainError: () => '' });
     await l.loadSetup('a', 'p', 1, true);

@@ -405,7 +405,7 @@ import {
   statusSentence, newestScope, harnessRows, thisComputerNames, nowNotices, earlierNotes,
   connectChecklist, documentsMeta, briefMeta, kitBudgetFigure, historyRows, filterHistory, connectionsSummary, connectionNotice,
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
-  relayModel, harnessListRows, needsItems, noteSections,
+  relayModel, harnessListRows, needsItems, noteSections, keptReadingNeeds,
   harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, plainSteps,
 } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
@@ -3903,8 +3903,13 @@ function prjSidebarMark(p) {
   // count (prjNeeds — the very items Next session draws, before a first save
   // too); another project's is its kept reading's needs-you items.
   const isOpen = p.domain === state.activeDomain && p.project === state.activeProject && !!state.projectRead;
+  // Gate final #1: a project that is not open is counted from its KEPT
+  // reading by keptReadingNeeds — the very function Home counts it with, the
+  // same day rule included (older than a day: no ◆, no Resumes).
+  const kept = !isOpen && !(open && open.data) ? keptReadingNeeds(data, setupKeptAt.get(key) || null) : null;
+  if (kept && kept.state === 'old') return '';
   let n = 0;
-  try { n = isOpen ? prjNeeds(state.projectRead).length : (data ? needsItems(data, { pro: false, machineWord: thisMachine() }).length : 0); } catch { n = 0; }
+  try { n = isOpen ? prjNeeds(state.projectRead).length : (kept ? (kept.count || 0) : (data ? needsItems(data, { pro: false, machineWord: thisMachine() }).length : 0)); } catch { n = 0; }
   if (n > 0) return kitCount(n, { need: true });
   if (!(p.scopeCount > 0)) return kitMarker('off', { word: 'Not yet', solo: true });
   if (!data) return open && open.loading ? kitMarker('working', { word: 'Checking…', solo: true }) : '';
@@ -4002,6 +4007,7 @@ function renderSidebar(token) {
     ? document.querySelector('#sidebar .mem-row[data-mem-project]') : null;
   if (liveList && typeof patchSidebar === 'function' && typeof prjLedger !== 'undefined' && prjLedger && typeof prjLedger.begin === 'function') patchSidebar(head + rows, token);
   else setSidebar(head + rows, token);
+  seedKeptReadings(token);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -10967,6 +10973,33 @@ function setupFor() {
 }
 /** The last good setup reading per project, kept across visits (module scope). */
 const setupKept = new Map();
+/** When each kept reading was taken (ISO), for the day rule (gate final #1). */
+const setupKeptAt = new Map();
+/** Projects whose kept reading on this computer was asked for (once per session). */
+const setupKeptAsked = new Set();
+
+/**
+ * Gate final #1 (Home vs Projects): the sidebar reads each listed project's
+ * KEPT reading on this computer (GET …/last — a read, never the check),
+ * exactly as Home does, so a project checked in an earlier session carries
+ * the same ◆ on both. Asked once per project per session; one repaint after.
+ */
+function seedKeptReadings(token) {
+  if (typeof fetch !== 'function') return;
+  const want = (state.projects || []).filter((p) => p && p.domain && p.project && !setupKept.has(keyOf(p.domain, p.project)) && !setupKeptAsked.has(keyOf(p.domain, p.project)));
+  if (!want.length) return;
+  want.forEach((p) => setupKeptAsked.add(keyOf(p.domain, p.project)));
+  Promise.all(want.map((p) => fetch('/api/setup/projects/' + encodeURIComponent(p.domain) + '/' + encodeURIComponent(p.project) + '/last')
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((last) => {
+      const key = keyOf(p.domain, p.project);
+      if (!last || !last.ok || !last.reading || setupKept.has(key)) return false;
+      setupKept.set(key, last.reading);
+      setupKeptAt.set(key, typeof last.keptAt === 'string' ? last.keptAt : null);
+      return true;
+    }))).then((got) => {
+    if (got.some(Boolean) && isCurrentMount(token)) renderSidebar(token);
+  }).catch(() => {});
+}
 
 
 /** Ask once per project open (and on "Re-check", with `force`). */
@@ -11037,7 +11070,7 @@ async function loadSetup(domain, project, token, pressed = false) {
   if (state.activeDomain !== domain || state.activeProject !== project) return;
   // A failed RE-check keeps the last good reading, with the error beside it.
   state.setup = { domain, project, data: next.data || (prev && prev.data) || null, error: next.error, loading: false };
-  if (next.data) setupKept.set(key, next.data);
+  if (next.data) { setupKept.set(key, next.data); setupKeptAt.set(key, new Date().toISOString()); }
   patchSetup(token, pressed);
 }
 

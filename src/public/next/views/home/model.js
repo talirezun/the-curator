@@ -67,7 +67,8 @@ export function domainHealth(d) {
 
 /** How old a kept Agents' brain reading may be and still be drawn as a state
  *  (fix round A, audit M6): older, the row reads "Open to check". */
-export const KEPT_READING_FRESH_MS = 24 * 60 * 60 * 1000;
+export { KEPT_READING_FRESH_MS } from '../projects/model.js';
+import { KEPT_READING_FRESH_MS } from '../projects/model.js';
 
 /** A project's kept reading as Home may say it: fresh, or too old to say. */
 export function projectReading(p, now = Date.now()) {

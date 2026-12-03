@@ -1680,6 +1680,29 @@ export function instructionsRow(data, o = {}) {
   };
 }
 
+
+/** How old a KEPT setup reading may be and still be drawn as a state (fix
+ *  round A, audit M6): older, it says "Open to check" and raises no ◆. */
+export const KEPT_READING_FRESH_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Gate final #1 (Home vs Projects) — ONE reading of a project's KEPT setup
+ * check, for every surface that draws a project it has not just checked:
+ * Home's Agents' brain row and needs list, and the Projects sidebar's row
+ * for a project that is not open. `{ state: 'none' | 'old' | 'fresh', count,
+ * reasons }`: no reading → none (no count, never a guess); a reading older
+ * than a day → old (no ◆); else its needs-you items, counted as Simple counts
+ * them. Never throws.
+ */
+export function keptReadingNeeds(reading, keptAt, now = Date.now()) {
+  if (!reading || typeof reading !== 'object') return { state: 'none', count: null, reasons: [] };
+  let items;
+  try { items = needsItems(reading, { pro: false, machineWord: 'computer' }); } catch { return { state: 'none', count: null, reasons: [] }; }
+  const at = typeof keptAt === 'string' ? Date.parse(keptAt) : (typeof keptAt === 'number' ? keptAt : NaN);
+  const fresh = Number.isFinite(at) && now - at <= KEPT_READING_FRESH_MS;
+  return { state: fresh ? 'fresh' : 'old', count: items.length, reasons: items.map((it) => it.reason) };
+}
+
 /**
  * THE NEEDS-YOU ITEMS (band 3): ONE PER PROBLEM, reason first, exactly ONE
  * fix. Built from the SAME to-fix lines the v4.9.0 notices said (every

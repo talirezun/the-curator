@@ -89,7 +89,7 @@ function glue(data, read, o = {}) {
   const setup = o.setup !== undefined ? o.setup : { domain: 'early-computing', project: 'exhibit-site', data, loading: false };
   const env = {
     ...M, ...P, state, isPro: () => !!o.pro, thisMachine: () => 'Mac',
-    setupFor: () => setup, setupKept: new Map(), keyOf: (a, b) => a + '/' + b, activeKey: () => 'early-computing/exhibit-site',
+    setupFor: () => setup, setupKept: o.kept || new Map(), setupKeptAt: o.keptAt || new Map(), keyOf: (a, b) => a + '/' + b, activeKey: () => 'early-computing/exhibit-site',
     prjSeconds: (row) => { const t = Date.parse(row && (row.writtenAt || row.at)); return Number.isFinite(t) ? Math.round((Date.now() - t) / 1000) : null; },
     prjNewestDetail: () => o.detail || null, prjMachineName: (x) => x, prjCapture: () => o.capture || null, prjIsHere: () => true,
     prjHarnessRows: () => (data ? M.harnessRows(data, { machineWord: 'Mac' }) : null),
@@ -326,6 +326,31 @@ section('§8 merge leftover e — a Now card read after the last write never say
   const src = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
   ok(/staleWrite: !!state\.staleWrite && !prjNewestReadSinceWrite\(\)/.test(src) && /nowDetail = \{ key: w\.key, d: read\.data, sig: w\.sig, at: startedAt \}/.test(src),
     'the Now tab\'s notices ask it, and the newest read records when it started');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§9 gate final #1 — a project that is not open: the sidebar counts its KEPT reading as Home does (one function, one day rule)');
+{
+  const HM = await import('../src/public/next/views/home/model.js');
+  const PM = M;
+  let bad = [];
+  for (const { name } of PAYLOADS) {
+    const d = payload(name);
+    for (const [age, label] of [[60 * 60 * 1000, 'fresh'], [3 * 24 * 60 * 60 * 1000, 'old']]) {
+      const at = iso(age);
+      const kept = new Map([['early-computing/other', d]]);
+      const keptAt = new Map([['early-computing/other', at]]);
+      const g = glue(d, READ, { kept, keptAt });
+      const mark = g.api.prjSidebarMark({ domain: 'early-computing', project: 'other', scopeCount: 1 });
+      const got = Number((/<span class="kit-count kit-count-need"[^>]*>(?:<span[^>]*><\/span>)?(\d+)/.exec(mark) || [])[1] || 0);
+      const k = PM.keptReadingNeeds(d, at);
+      const home = HM.homeCards({ projects: [{ domain: 'early-computing', project: 'other', needs: k.state === 'none' ? null : k.reasons, resumes: false, keptAt: at }] }).agents.rows[0];
+      const homeN = home.kind === 'needs-you' ? Number(/^(\d+)/.exec(home.word)[1]) : 0;
+      if (label === 'old' && (got !== 0 || /Resumes/.test(mark))) bad.push(name + ' old: the sidebar still marks ' + mark.slice(0, 80));
+      if (label === 'fresh' && got !== homeN) bad.push(name + ' fresh: sidebar ' + got + ' vs Home ' + homeN);
+    }
+  }
+  ok(bad.length === 0, 'over every real payload, fresh and 3 days old: the sidebar ◆ = Home\'s count, and an old reading marks nothing (' + PAYLOADS.length + ' payloads)', bad.join('; '));
 }
 
 console.log('\n' + '─'.repeat(60));

@@ -204,5 +204,34 @@ section('§6 reaudit N1 — never a ✓ over sources nobody checked');
   ok(HM.homeClearLine(HM.homeCards(team)).unchecked >= 0, 'a team connection is read without throwing');
 }
 
+// ═════════════════════════════════════════════════════════════════════════
+section('§7 gate final #1 — Home and the Projects sidebar count a kept reading with ONE function');
+{
+  const PM = await import('../src/public/next/views/projects/model.js');
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const dir = new URL('./fixtures/agents-setup/', import.meta.url);
+  const now = Date.parse('2026-12-03T10:00:00Z');
+  const fresh = new Date(now - 60 * 60 * 1000).toISOString();
+  const stale = new Date(now - 3 * 24 * 60 * 60 * 1000).toISOString();
+  let checked = 0; let bad = [];
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+    const reading = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
+    const k = PM.keptReadingNeeds(reading, fresh, now);
+    const simple = PM.needsItems(reading, { pro: false, machineWord: 'computer' }).length;
+    if (k.state !== 'fresh' || k.count !== simple || k.reasons.length !== simple) bad.push(f + ' ' + JSON.stringify(k) + ' vs ' + simple);
+    // Home's row and needs list from the same reading say the same count.
+    const proj = { domain: 'd', project: 'p', needs: k.reasons, resumes: false, keptAt: fresh };
+    const row = HM.homeCards({ now, projects: [proj] }).agents.rows[0];
+    const listed = HM.homeNeeds({ now, projects: [proj] });
+    if (simple > 0 && !(row.kind === 'needs-you' && listed.length === 1 && listed[0].title.includes(String(simple)))) bad.push(f + ' home row/list disagree');
+    if (simple === 0 && (row.kind === 'needs-you' || listed.length)) bad.push(f + ' home raised a need from a clear reading');
+    if (PM.keptReadingNeeds(reading, stale, now).state !== 'old') bad.push(f + ' a 3-day-old reading is not old');
+    checked++;
+  }
+  ok(checked >= 15 && bad.length === 0, 'over every real setup payload: one count, the same on Home\'s row, its needs list and the sidebar\'s function (' + checked + ' payloads)', bad.join('; '));
+  ok(PM.keptReadingNeeds(null, fresh, now).state === 'none' && PM.keptReadingNeeds({}, null, now).state === 'old', 'no reading → none; a reading with no time → old (never fresh by default)');
+  eq(HM.KEPT_READING_FRESH_MS, PM.KEPT_READING_FRESH_MS, 'one day rule, declared once');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

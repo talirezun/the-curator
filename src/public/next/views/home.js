@@ -28,7 +28,7 @@ import * as HM from './home/model.js';
 import { homePageHtml } from './home/page.js';
 import { goToTeamBrain } from './shared.js';
 import { requestProject } from './memory.js';
-import { needsItems, whoResumes } from './projects/model.js';
+import { keptReadingNeeds, whoResumes } from './projects/model.js';
 
 /** The last reading, kept across mounts (memory only). */
 let homeCache = null;
@@ -71,10 +71,11 @@ export async function readHome() {
     let needs = null;
     let resumes = false;
     if (reading) {
-      try {
-        needs = needsItems(reading, { machineWord: 'computer' }).map((it) => it.reason);
-        resumes = whoResumes(reading).some((h) => h.kind === 'ready');
-      } catch { needs = null; }
+      // Gate final #1: the SAME kept reading, counted by the SAME function the
+      // Projects sidebar uses for a project that is not open.
+      const k = keptReadingNeeds(reading, keptAt);
+      needs = k.state === 'none' ? null : k.reasons;
+      try { resumes = whoResumes(reading).some((h) => h.kind === 'ready'); } catch { resumes = false; }
     }
     return { domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, resumes, keptAt };
   }));
