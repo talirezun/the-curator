@@ -256,6 +256,40 @@ try {
     const r = run(forged);
     ok('refused outside_home, victim untouched', r.outcome === 'refused' && r.reason === 'outside_home' && readFileSync(victim, 'utf8') === '{}');
   }
+  section('§O1 (v4.11.2, owner bug P) — the Claude app\'s own file SHAPE, with a 17-significant-digit float, is rewritten: every byte outside mcpServers unchanged, a backup kept');
+  {
+    // Synthetic values in the owner's file SHAPE (never the owner's file):
+    // preferences with a float the Claude app writes in its shortest
+    // round-trip form, our entry with an old launch line, another server.
+    const doc = {
+      preferences: { 'projects.overviewColumnFlex': 0.30000000000000004, 'sidebar.width': 0.8571428571428571, quickEntry: true },
+      mcpServers: { other: OTHER, 'my-curator': { command: '/old/launcher/my-curator-mcp' } },
+      windowBounds: { x: 12, y: 40, width: 1440.5, height: 900 },
+    };
+    const original = JSON.stringify(doc, null, 2) + '\n';
+    for (const f of backupsOf(CD)) rmSync(path.join(path.dirname(CD), f));
+    put(CD, original);
+    const [it] = plan('claude-desktop', 'install');
+    ok('the plan is a WRITE (no longer refused as lossy_number)', it && it.action !== 'none' && !it.refused && it.reason !== 'lossy_number', JSON.stringify(it && { action: it.action, reason: it.reason, refused: it.refused }));
+    const r = run(it);
+    eq('the install writes', r.outcome, 'written');
+    const after = bytes(CD).toString();
+    // The span of the "mcpServers" value, by brace matching, in a text.
+    const span = (t) => { const k = t.indexOf('"mcpServers"'); let i = t.indexOf('{', k); const a = k; let d = 0;
+      for (; i < t.length; i++) { if (t[i] === '{') d++; else if (t[i] === '}') { d--; if (d === 0) { i++; break; } } } return [a, i]; };
+    const [a0, b0] = span(original); const [a1, b1] = span(after);
+    ok('every byte BEFORE mcpServers is unchanged', original.slice(0, a0) === after.slice(0, a1));
+    ok('every byte AFTER mcpServers is unchanged (the 17-digit floats verbatim)', original.slice(b0) === after.slice(b1) && after.includes('0.30000000000000004') && after.includes('0.8571428571428571'));
+    ok('the other server is kept and ours now names this install', JSON.stringify(JSON.parse(after).mcpServers.other) === JSON.stringify(OTHER) && JSON.parse(after).mcpServers['my-curator'].command !== '/old/launcher/my-curator-mcp');
+    const bk = backupsOf(CD);
+    ok('a backup of the original was written beside it, byte-identical', bk.length === 1 && readFileSync(path.join(path.dirname(CD), bk[0]), 'utf8') === original, bk.join(','));
+    // Control: a number a double cannot hold is still refused, the file untouched.
+    const lossy = original.replace('0.30000000000000004', '0.30000000000000001');
+    put(CD, lossy);
+    const [it2] = plan('claude-desktop', 'install');
+    const r2 = it2 && it2.action !== 'none' ? run(it2) : { outcome: 'refused' };
+    ok('control: 0.30000000000000001 (a value a double cannot hold) is still refused, the file byte-identical', r2.outcome !== 'written' && bytes(CD).toString() === lossy, JSON.stringify({ action: it2 && it2.action, reason: it2 && it2.reason, r2 }));
+  }
 } finally {
   M.__setHomeOverride(null);
   const moved = changedSince(REAL_BEFORE);

@@ -3625,7 +3625,7 @@ Errors are **per item** — one bad file never turns the whole call into a 500.
 | `symlink` · `not_regular` · `unopenable` · `too_large` (over 4 MB) | The file cannot be safely read as a plain file |
 | `corrupt` · `jsonc` | Not valid JSON, or it has comments (JSONC) that a rewrite would lose |
 | `not_object` · `servers_not_object` | The document, or its server list, is not a JSON object |
-| `duplicate_key` · `lossy_number` | A repeated key, or an integer beyond 2^53, would be silently changed by a rewrite |
+| `duplicate_key` · `lossy_number` | A repeated key, or a number whose value a double cannot hold (an integer beyond 2^53, `0.30000000000000001`, `1e400`), would be silently changed by a rewrite. v4.11.2: a number written exactly as `JSON.stringify` writes it (the Claude app's 17-significant-digit floats, such as `0.30000000000000004`) is rewritten byte for byte and is NOT refused |
 | `launcher_missing` | A packaged app's launcher script is not there |
 | `not_detected` · `not_installable` | The tool is not on this Mac, or has no install-capable file |
 | `no_home` · `outside_home` | No safe home folder, or a target resolved outside it (on Windows the comparison is case-insensitive) |

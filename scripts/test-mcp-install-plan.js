@@ -206,6 +206,36 @@ try {
     eq('a bundle entry while running from a checkout → needs-update', M.statusFor(M.inspectTool('claude-desktop', { home: HOME, launch: REPO, io: bundleOnRepo }).files), 'needs-update');
   }
 
+  section('§2b — O1 (v4.11.2): a number JSON.stringify writes back byte for byte is accepted; a lossy one is still refused');
+  {
+    const table = [
+      ['0.30000000000000004', true], ['0.1', true], ['1.5', true], ['-3', true], ['1e3', true], ['100000000000000000000', true],
+      ['0.8571428571428571', true], ['1.7976931348623157e+308', true], ['5e-324', true], ['0.10000000000000001', false],
+      ['0.30000000000000001', false], ['9007199254740993', false], ['12345678901234567890', false], ['1e400', false], ['-1e400', false],
+    ];
+    for (const [tok, want] of table) eq(`numberRoundTrips(${tok}) → ${want}`, M.numberRoundTrips(tok), want);
+    // Property: random doubles — the token JSON.stringify writes is accepted, and a
+    // plan over a file holding it carries it VERBATIM in the text it would write.
+    let seed = 20261203;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    let bad = [];
+    for (let i = 0; i < 400; i++) {
+      const buf = new DataView(new ArrayBuffer(8));
+      buf.setUint32(0, Math.floor(rnd() * 4294967296)); buf.setUint32(4, Math.floor(rnd() * 4294967296));
+      let d = buf.getFloat64(0);
+      if (!Number.isFinite(d)) d = rnd() * 1e6;
+      if (i % 4 === 0) d = rnd();
+      const tok = JSON.stringify(d);
+      if (!M.numberRoundTrips(tok)) { bad.push('refused ' + tok); continue; }
+      if (i % 20 === 0) {
+        const text = '{"preferences": {"flex": ' + tok + '}, "mcpServers": {}}';
+        const [it] = M.planTool('cursor', 'install', ctx(memfs({ [CU]: text })));
+        if (!it || it.action !== 'add' || !String(it._nextText).includes(tok)) bad.push('plan lost ' + tok + ' (' + (it && it.action) + ')');
+      }
+    }
+    ok('400 random doubles: JSON.stringify(d) is accepted and a plan keeps it verbatim', bad.length === 0, bad.slice(0, 3).join(' · '));
+  }
+
   section('§6 — the planner (install)');
   {
     const before = JSON.stringify({ globalShortcut: 'x', mcpServers: { other: OTHER, zeta: { command: 'z' } } }, null, 4) + '\n';

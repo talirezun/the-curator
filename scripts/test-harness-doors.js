@@ -504,7 +504,7 @@ section('§12 P — the Claude app and the Claude Code CLI are TWO products (rea
     mkdirSync(path.join(home, 'Library/Application Support/Claude'), { recursive: true });
     if (wv.desktop) {
       writeFileSync(path.join(home, 'Library/Application Support/Claude/claude_desktop_config.json'),
-        '{"mcpServers":{"my-curator":{"command":' + JSON.stringify(launcher) + '}},"preferences":{"zoom":0.30000000000000004}}');
+        '{"mcpServers":{"my-curator":{"command":' + JSON.stringify(launcher) + '}},"preferences":{"zoom":0.30000000000000001}}');
     }
     writeFileSync(path.join(home, '.claude.json'), JSON.stringify(wv.cli ? { mcpServers: { 'my-curator': { command: launcher } }, projects: {} } : { projects: {} }));
     process.env.CURATOR_TEST_INSTALL_HOME = home;

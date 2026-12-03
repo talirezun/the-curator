@@ -523,10 +523,16 @@ export function scanJsonHazards(text) {
   }
 }
 
-/** True when a JSON number token survives JSON.parse → JSON.stringify with its value intact. */
+/** True when a JSON number token survives JSON.parse → JSON.stringify with its value intact.
+ *  v4.11.2 (O1, owner bug P): ALSO true when the token is exactly what
+ *  JSON.stringify writes for its value — the shortest round-trip form a
+ *  JavaScript app writes (the Claude app's 17-significant-digit floats),
+ *  which a rewrite reproduces byte for byte. Still refused: a token whose
+ *  value a double cannot hold (0.30000000000000001, 9007199254740993, 1e400). */
 export function numberRoundTrips(tok) {
   const v = Number(tok);
   if (!Number.isFinite(v)) return false;
+  if (JSON.stringify(v) === tok) return true;
   const mant = tok.replace(/^-/, '').replace(/[eE].*$/, '').replace('.', '');
   const sig = mant.replace(/^0+/, '').replace(/0+$/, '');
   if (v === 0) return sig.length === 0;
