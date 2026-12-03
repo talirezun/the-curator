@@ -1014,5 +1014,22 @@ section('§O4 (v4.11.2) — where new skills are offered, which skill changed an
     'the to-fix item beside the .zip says it, in Pro and in Simple (any harness: the line is the comparison’s)', v.skill && v.skill.simpleDetail);
 }
 
+section('v4.12.0 re-audit A-5 — a number command, a double BOM');
+{
+  const H6 = path.join(ROOT, 'home-a5');
+  const f = path.join(H6, '.cursor', 'mcp.json');
+  const ins = (text) => { w(f, text); return S.inspectMcpFile({ file: f, kind: 'json', key: 'mcpServers' }, {}); };
+  const num = ins(JSON.stringify({ mcpServers: { 'my-curator': { command: 42, args: ['/x/mcp/server.js'] } } }));
+  ok(num.named === true && num.commandAbsent === true, 'a numeric command is no launch command (never Ready)', JSON.stringify(num));
+  const bool = ins(JSON.stringify({ mcpServers: { 'my-curator': { command: true } } }));
+  ok(bool.commandAbsent === true, 'a boolean command is no launch command');
+  const str = ins(JSON.stringify({ mcpServers: { 'my-curator': { command: '/usr/local/bin/node', args: ['/x/mcp/server.js'] } } }));
+  ok(str.named === true && !str.commandAbsent, 'control: a string command is a command');
+  const one = ins('\uFEFF' + JSON.stringify({ mcpServers: { 'my-curator': { command: 'node' } } }));
+  ok(one.status === 'ok' && one.named === true, 'one byte-order mark is set aside (ok)', JSON.stringify(one));
+  const two = ins('\uFEFF\uFEFF' + JSON.stringify({ mcpServers: { 'my-curator': { command: 'node' } } }));
+  ok(two.status === 'invalid' && !two.named, 'a second byte-order mark: invalid, never "off"', JSON.stringify(two));
+}
+
 console.log(`\n${failed ? '✗' : '✓'} test-setup-check: ${passed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;

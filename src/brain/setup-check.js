@@ -271,6 +271,9 @@ function readForCheck(file) {
   // saw the entry in it (a missing launch file then read Ready on the doors).
   if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
   if (!text.trim()) return { status: 'empty', bytes };
+  // v4.12.0 (re-audit A-5): ONE byte-order mark is set aside; a second is not
+  // something any harness parses — the file is invalid, never "off".
+  if (text.charCodeAt(0) === 0xFEFF) return { status: 'ok', text, bytes, doubleBom: true };
   return { status: 'ok', text, bytes };
 }
 
@@ -287,6 +290,7 @@ export function readJsonFile(file) {
   if (r.status === 'unopenable') return { present: true, status: 'unopenable', readError: r.readError };
   if (r.status === 'empty') return { present: true, status: 'empty', parseError: 'the file is empty', bytes: r.bytes };
   const { text, bytes } = r;
+  if (r.doubleBom) return { present: true, status: 'invalid', parseError: 'the file starts with two byte-order marks', bytes };
   try { return { present: true, status: 'ok', json: JSON.parse(text), bytes }; } catch (err) {
     try { return { present: true, status: 'ok', json: JSON.parse(stripJsonComments(text)), bytes, jsonc: true }; }
     catch { return { present: true, status: 'invalid', parseError: err.message.slice(0, 160), bytes }; }
@@ -399,7 +403,10 @@ function entryFacts(entry) {
   // string or an empty array, and no `cmd` (goose) or `url` either. Any other
   // shape this reader does not know (an object `command`) is never called absent.
   const c0 = entry.command;
-  const commandAbsent = (c0 === undefined || c0 === null || (typeof c0 === 'string' && !c0.trim()) || (Array.isArray(c0) && !c0.length))
+  // v4.12.0 (re-audit A-5): a number or a boolean is no launch command either
+  // (it read Ready). An object stays "a shape this reader does not know" (M4 c).
+  const commandAbsent = (c0 === undefined || c0 === null || typeof c0 === 'number' || typeof c0 === 'boolean'
+    || (typeof c0 === 'string' && !c0.trim()) || (Array.isArray(c0) && !c0.length))
     && entry.cmd === undefined && entry.url === undefined && entry.serverUrl === undefined && entry.httpUrl === undefined;
   return { command, domainsPath: i !== -1 && typeof args[i + 1] === 'string' ? args[i + 1] : null, serverScript, launchArgs: args, ...(commandAbsent ? { commandAbsent: true } : {}) };
 }
