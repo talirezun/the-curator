@@ -424,6 +424,16 @@ try {
     const vis = (el) => !!el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0;
     return !!h && (!path || (path.textContent === '' && !vis(path))) && vis(h.querySelector('.reader-close')) && !vis(h.querySelector(':scope > svg'));
   }));
+  // v4.11.2 (screen compare E1): no band that holds only the ✕ — the kicker
+  // is the drawer's first line and the ✕ sits on its row, clear of its text.
+  step('…E1: the kicker is the first line (≤ 32 px below the panel top), the ✕ is centred on its row (≤ 6 px) and clear of its text', await page.evaluate(() => {
+    const p = document.querySelector('#reader-root .reader-panel'); const k = document.querySelector('#reader-root .kit-drawer-kicker');
+    const x = document.querySelector('#reader-root .reader-close');
+    if (!p || !k || !x) return false;
+    const pb = p.getBoundingClientRect(); const kb = k.getBoundingClientRect(); const xb = x.getBoundingClientRect();
+    const span = k.lastElementChild ? k.lastElementChild.getBoundingClientRect() : kb;
+    return kb.top - pb.top <= 32 && Math.abs((kb.top + kb.bottom) / 2 - (xb.top + xb.bottom) / 2) <= 6 && span.right <= xb.left;
+  }));
   await shot('simple-connect-chat-1440');
   await key('Escape', 'Escape', 27);
   await until('the drawer to close', () => !document.querySelector('#reader-root .reader-panel'), null, 6000).catch(() => null);
