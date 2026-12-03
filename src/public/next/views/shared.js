@@ -4645,6 +4645,14 @@ function teamEnsurePeople(token) {
   }
 }
 
+/** Your copy by NAME (gate-3 #10): the mirror domain's display name once the
+ *  domains are read, else the Shared Brain's own name — never the slug
+ *  (e2e on 9f569ee2: a first paint said "Your copy shared-lab-notes"). */
+function teamCopyName(conn) {
+  const slug = mirrorDomainFor(conn);
+  const s = slug && tb.stats && tb.stats[slug];
+  return s && s.name && s.name !== slug ? s.name : (conn && conn.label) || '';
+}
 function teamName(slug) {
   const s = tb.stats && tb.stats[slug];
   return s && s.name ? s.name : slug;
@@ -4879,7 +4887,7 @@ function teamBrainModel(conn) {
       : { state: 'ready', rows: TM.peopleRows(p.members, p.self), asOf: 'As of ' + (fmtAge(p.at) || 'just now') };
 
   // ── This connection: one row (Pro: its facts) → the drawer ─────────
-  const facts = TM.connectionFacts(conn, { copyName: mirror ? teamName(mirror) : '' });
+  const facts = TM.connectionFacts(conn, { copyName: teamCopyName(conn) });
   // V-3 (a): the token is checked when the page opens, in the SAME read as
   // the people list (GET /:id/members' `token`), kept with it for 10 min.
   const tokenState = teamTokenState(conn, card);
@@ -5006,7 +5014,7 @@ function teamDrawerContent(d) {
       tokenNoticeHtml: verdict && verdict.kind === 'rejected' ? renderErrorDetail(verdict.detail, verdict.code) : '',
       leavesLine: SBM.whatLeaves(conn, teamName).line,
       admin: role === 'admin' && adminAffordances(conn, card).showRotate,
-      facts: TM.connectionFacts(conn, { copyName: mirrorDomainFor(conn) ? teamName(mirrorDomainFor(conn)) : '' }),
+      facts: TM.connectionFacts(conn, { copyName: teamCopyName(conn) }),
       skipsHtml: sk ? '<p class="tb-quiet">' + escapeHtml(sk.meta) + '</p>' : '',
       leaveAsk: !!d.leaveAsk, leaving: card.acting === 'leave',
       leaveWords: SBM.leaveConfirmWords(mirrorDomainFor(conn)),
