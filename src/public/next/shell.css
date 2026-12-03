@@ -2946,7 +2946,7 @@ body.guide-docked .main {
 .rail .rail-menu-toggle,
 .rail .rail-place { display: none; }
 
-@media (max-width: 599px) {
+@media (max-width: 600px) {
   :root {
     --app-rail-w: 0px;
     --app-topbar-h: 48px;
@@ -3059,6 +3059,10 @@ body.guide-docked .main {
     box-shadow: none;
     border-right: 1px solid var(--border);
   }
+  /* Reaudit minor 7: Pro's rail hairline is the 72 px rail's right edge; on
+     the 48 px top bar it was a stray 1 x 48 px mark — drawn only on the open
+     menu panel here. */
+  html[data-pro="on"] body:not(.rail-open) .rail::after { display: none; }
   body.rail-open .rail > * { display: flex; }
   body.rail-open .rail > .rail-home,
   body.rail-open .rail > .rail-place,

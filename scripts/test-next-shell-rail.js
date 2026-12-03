@@ -265,6 +265,7 @@ function buildSandbox({ dividerAfter } = {}) {
     // Fix round A: the phone menu's state (the click handler closes it first).
     const setRailMenuOpen = __env.setRailMenuOpen || (() => {});
     const railMenuOpen = __env.railMenuOpen || (() => false);
+    const railPlaceChosen = __env.railPlaceChosen || (() => {});
     const paintMenuNeeds = __env.paintMenuNeeds || (() => {});
     let _syncPendingCount = __env.syncPending;
     ${extractConst(appJs, 'NAV_VIEWS')}
@@ -1058,6 +1059,103 @@ ok(!/grid-template-columns:\s*60px/.test(shellCss),
   ok(!!menu && menu.attrs['aria-controls'] === 'rail' && menu.attrs['aria-expanded'] === 'false' && /menu/.test(menu.attrs['aria-label'] || ''),
     'renderRail draws the menu button, closed, named, controlling the rail');
   ok(render().tags.some((t) => t.attrs.id === 'rail-place'), 'renderRail draws the place slot');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§PM the phone menu, offline (reaudit m16, m20, m22, minor 1, minors 7–8)');
+{
+  // ── m16: the open menu's panel beats Pro's `position: relative` on .rail ──
+  const shellCss = readFileSync(path.join(ROOT, 'src/public/next/shell.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const proCss = readFileSync(path.join(ROOT, 'src/public/next/shared/pro.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const spec = (sel) => {
+    let t = sel.replace(/::[a-z-]+/g, () => ' ¤el ');
+    let a = 0, b = 0, c = 0;
+    t = t.replace(/:not\(([^)]*)\)/g, (_m, inner) => { const r = spec(inner); a += r[0]; b += r[1]; c += r[2]; return ' '; });
+    a += (t.match(/#[\w-]+/g) || []).length;
+    b += (t.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g) || []).length;
+    c += (t.replace(/\[[^\]]+\]/g, '').match(/(^|[\s>+~])[a-z][\w-]*/gi) || []).length + (t.match(/¤el/g) || []).length;
+    return [a, b, c];
+  };
+  const cmp = (x, y) => (x[0] - y[0]) || (x[1] - y[1]) || (x[2] - y[2]);
+  // Every rule (selector list → body), with the @media it sits in.
+  const rules = (css) => {
+    const out = []; let media = ''; let depth = 0; let i = 0; let buf = '';
+    while (i < css.length) {
+      const ch = css[i];
+      if (ch === '{') {
+        const head = buf.trim(); buf = '';
+        if (head.startsWith('@media')) { media = head; depth++; i++; continue; }
+        const end = css.indexOf('}', i);
+        out.push({ media: depth ? media : '', sels: head.split(',').map((x) => x.trim()), body: css.slice(i + 1, end) });
+        i = end + 1; continue;
+      }
+      if (ch === '}') { depth = Math.max(0, depth - 1); if (!depth) media = ''; buf = ''; i++; continue; }
+      buf += ch; i++;
+    }
+    return out;
+  };
+  const shellRules = rules(shellCss);
+  const proRail = rules(proCss).find((r) => r.sels.includes('html[data-pro="on"] .rail') && /position:\s*relative/.test(r.body));
+  const openRail = shellRules.filter((r) => /max-width: 600px/.test(r.media) && /position:\s*fixed/.test(r.body))
+    .flatMap((r) => r.sels).filter((x) => /rail-open/.test(x) && /\.rail$/.test(x));
+  ok(!!proRail && openRail.length > 0, 'm16: found Pro\'s `.rail { position: relative }` and the open menu\'s `position: fixed` panel rule');
+  ok(openRail.length > 0 && openRail.every((x) => cmp(spec(x), spec('html[data-pro="on"] .rail')) > 0),
+    'm16: the open menu\'s panel selector out-ranks Pro\'s on specificity (' + openRail.map((x) => x + ' ' + spec(x).join(',')).join(' · ') + ' > ' + spec('html[data-pro="on"] .rail').join(',') + ')');
+  ok(cmp(spec('body.rail-open .rail'), spec('html[data-pro="on"] .rail')) <= 0, 'CONTROL — the check does not let the old `body.rail-open .rail` pass: it only ties Pro\'s, and pro.css loads later (the m16 defect)');
+  // ── minor 7: no stray hairline on the closed top bar ──
+  const hairOff = shellRules.find((r) => /max-width: 600px/.test(r.media) && r.sels.some((x) => /data-pro="on"\] body:not\(\.rail-open\) \.rail::after/.test(x)) && /display:\s*none/.test(r.body));
+  ok(!!hairOff && cmp(spec(hairOff.sels[0]), spec('html[data-pro="on"] .rail::after')) > 0, 'minor 7: Pro\'s rail hairline is hidden on the closed top bar, and the rule out-ranks pro.css\'s');
+  // ── minor 8: one phone breakpoint ──
+  const bar = /export const PHONE_MEDIA = '\(max-width: (\d+)px\)'/.exec(appJs);
+  ok(bar && bar[1] === '600' && shellRules.some((r) => /max-width: 600px/.test(r.media) && r.sels.includes('.rail .rail-menu-toggle')) && !/max-width: 599px/.test(shellCss),
+    'minor 8: the top bar, app.js PHONE_MEDIA and the kit\'s phone rules all start at 600 px');
+
+  // ── m20, m22, minor 1: the close and Tab handlers over a DOM stub ──
+  const FN = ['railMenuOpen', 'setRailMenuOpen', 'railPlaceChosen', 'railMenuFocusables', 'railMenuKeydown'];
+  const mkEl = (id, cls = []) => {
+    const el = { id, classes: new Set(cls), attrs: {}, disabled: false, focusCount: 0,
+      getAttribute: (k) => (k in el.attrs ? el.attrs[k] : null), setAttribute: (k, v) => { el.attrs[k] = String(v); },
+      getClientRects: () => [1], focus: () => { doc.activeElement = el; el.focusCount++; } };
+    el.classList = { contains: (c) => el.classes.has(c), toggle: (c, on) => { if (on) el.classes.add(c); else el.classes.delete(c); } };
+    return el;
+  };
+  const toggle = mkEl('rail-menu-toggle');
+  const home = mkEl('home'); const yours = mkEl('yours'); const settings = mkEl('settings');
+  const pageLink = mkEl('page-open');
+  const railEls = [toggle, home, yours, settings];
+  const body = mkEl('body');
+  const doc = { body, activeElement: body,
+    getElementById: (id) => (id === 'rail-menu-toggle' ? toggle : id === 'rail' ? { querySelectorAll: () => railEls } : null),
+    querySelector: (q) => (/rail-btn\[data-view\]/.test(q) ? home : null) };
+  const win = { matchMedia: () => ({ matches: true }) };
+  const build = new Function('document', 'window', 'paintMenuNeeds', 'PHONE_MEDIA', FN.map((n) => extractFunction(appJs, n)).join('\n') + '\nreturn { ' + FN.join(', ') + ' };');
+  const M = build(doc, win, () => {}, '(max-width: 600px)');
+  const key = (k, shift = false) => { const e = { key: k, shiftKey: shift, prevented: false, stopped: false, preventDefault() { e.prevented = true; }, stopPropagation() { e.stopped = true; } }; return e; };
+  M.setRailMenuOpen(true, { focus: true });
+  ok(body.classes.has('rail-open') && doc.activeElement === home && toggle.attrs['aria-expanded'] === 'true', 'opening the menu puts focus on its first place');
+  // minor 1: Tab wraps at the end, Shift+Tab at the start, and focus under the scrim is pulled back.
+  settings.focus(); const t1 = key('Tab'); M.railMenuKeydown(t1);
+  ok(t1.prevented && doc.activeElement === toggle, 'minor 1: Tab on the last control wraps to the first (focus never leaves the menu)');
+  toggle.focus(); const t2 = key('Tab', true); M.railMenuKeydown(t2);
+  ok(t2.prevented && doc.activeElement === settings, 'minor 1: Shift+Tab on the first wraps to the last');
+  home.focus(); const t3 = key('Tab'); M.railMenuKeydown(t3);
+  ok(!t3.prevented && doc.activeElement === home, 'minor 1: Tab between two menu controls is left to the browser');
+  pageLink.focus(); const t4 = key('Tab'); M.railMenuKeydown(t4);
+  ok(t4.prevented && doc.activeElement === toggle, 'minor 1: focus found on the page under the scrim is brought back into the menu');
+  // m22: Escape closes it and focus goes to the menu button.
+  yours.focus(); const esc = key('Escape'); M.railMenuKeydown(esc);
+  ok(!body.classes.has('rail-open') && doc.activeElement === toggle && toggle.attrs['aria-expanded'] === 'false' && esc.stopped, 'm22: Escape closes the open menu and hands focus to the menu button');
+  const esc2 = key('Escape'); ok(M.railMenuKeydown(esc2) === false && !esc2.stopped, 'm22: Escape with the menu shut is left to the page');
+  const t5 = key('Tab'); ok(M.railMenuKeydown(t5) === false && !t5.prevented, 'minor 1: with the menu shut, Tab is never held');
+  // m20: choosing a place closes it, focus to the menu button, never body.
+  M.setRailMenuOpen(true, { focus: true }); const before = toggle.focusCount;
+  M.railPlaceChosen();
+  ok(!body.classes.has('rail-open') && doc.activeElement === toggle && toggle.focusCount === before + 1, 'm20: a place chosen from the open menu closes it and focuses the menu button');
+  doc.activeElement = yours; M.railPlaceChosen();
+  ok(doc.activeElement === yours, 'm20: with the menu shut, choosing a place moves no focus');
+  ok(/btn\.addEventListener\('click', \(\) => \{ railPlaceChosen\(\); navigate\(btn\.dataset\.view\); \}\)/.test(appJs)
+    && /document\.addEventListener\('keydown', \(e\) => \{ railMenuKeydown\(e\); \}, true\)/.test(appJs),
+    'the rail\'s place buttons and the document\'s keydown are wired to these very handlers');
 }
 
 console.log(`\n────────────────────────────────────────────────────────────`);

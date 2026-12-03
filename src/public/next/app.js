@@ -2373,7 +2373,7 @@ function renderRail() {
     // A place chosen from the phone menu: the button that holds focus is hidden
     // with the menu, so focus moves to the bar's menu button in the same task —
     // never a frame on <body> (merge, e2e-navigation G7 375).
-    btn.addEventListener('click', () => { setRailMenuOpen(false, railMenuOpen() ? { focus: true } : undefined); navigate(btn.dataset.view); });
+    btn.addEventListener('click', () => { railPlaceChosen(); navigate(btn.dataset.view); });
   });
   const menuBtn = document.getElementById('rail-menu-toggle');
   if (menuBtn) {
@@ -2449,7 +2449,9 @@ function renderRailActive() {
 // Below PHONE_MEDIA the rail is a 48 px top bar (shell.css). Its menu button
 // opens the rest of the rail as a panel over the page; a choice, Escape, a
 // press outside it or widening the window closes it.
-export const PHONE_MEDIA = '(max-width: 599px)';
+// Reaudit minor 8: 600 px, the kit's own phone rules' breakpoint — at
+// exactly 600 px the page and the top bar agree it is a phone.
+export const PHONE_MEDIA = '(max-width: 600px)';
 export function railPlaceHtml(view) {
   const meta = VIEW_META[view];
   if (!meta) return '';
@@ -2478,10 +2480,44 @@ function setRailMenuOpen(open, opts) {
     } else btn.focus();
   }
 }
+/** A place chosen from the open phone menu closes it and hands focus to the
+ *  menu button, never body (reaudit m20). Closed, it does nothing. */
+function railPlaceChosen() {
+  if (railMenuOpen()) setRailMenuOpen(false, { focus: true });
+}
+/** The menu's own controls that can take focus right now (shown ones only). */
+function railMenuFocusables() {
+  const rail = document.getElementById('rail');
+  if (!rail) return [];
+  return Array.from(rail.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+    .filter((el) => !el.disabled && el.getAttribute('aria-hidden') !== 'true'
+      && (typeof el.getClientRects !== 'function' || el.getClientRects().length > 0));
+}
+/**
+ * The open phone menu's keys: Escape closes it and returns focus to the menu
+ * button (reaudit m22); Tab and Shift+Tab stay inside it, wrapping at either
+ * end, so focus never reaches the page under the scrim (reaudit minor 1).
+ * Returns true when it handled the key.
+ */
+function railMenuKeydown(e) {
+  if (!railMenuOpen() || !e) return false;
+  if (e.key === 'Escape') { e.stopPropagation(); setRailMenuOpen(false, { focus: true }); return true; }
+  if (e.key !== 'Tab') return false;
+  const els = railMenuFocusables();
+  if (!els.length) return false;
+  const first = els[0];
+  const last = els[els.length - 1];
+  const active = document.activeElement;
+  const inside = els.includes(active);
+  if (!inside || (e.shiftKey && active === first) || (!e.shiftKey && active === last)) {
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+    return true;
+  }
+  return false;
+}
 if (typeof document !== 'undefined' && typeof window !== 'undefined' && typeof document.addEventListener === 'function') {
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && railMenuOpen()) { e.stopPropagation(); setRailMenuOpen(false, { focus: true }); }
-  }, true);
+  document.addEventListener('keydown', (e) => { railMenuKeydown(e); }, true);
   document.addEventListener('pointerdown', (e) => {
     if (!railMenuOpen()) return;
     const rail = document.getElementById('rail');
