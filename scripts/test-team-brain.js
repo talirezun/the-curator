@@ -527,6 +527,13 @@ section('§5c v4.11.1 t6 (V-3 a) — ONE connection block; the token checked in 
   }
   ok(/Repository lab\/lab-notes · main/.test(W.pw) && /href="https:\/\/github\.com\/lab\/lab-notes"/.test(W.pro), 'Pro: Repository by owner/name with its branch (a link to the repository)', W.pw.slice(W.pw.indexOf('Repository'), W.pw.indexOf('Repository') + 80));
   ok(/Your copy Lab Notes · read-only, on this computer/.test(W.pw) && !/shared-lab-notes/.test(W.pw), 'Pro: Your copy by NAME, never the slug');
+  {
+    // The domains not read yet (a first paint): Your copy is the brain's name, never the slug.
+    const v = view({ connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, pro: true });
+    v.box.tb.stats = null;
+    const h = words(v.box.teamMainHtml());
+    ok(/Your copy Lab Notes · read-only, on this computer/.test(h) && !/shared-lab-notes/.test(h), 'Pro, domains not read yet: Your copy by the brain’s name, never the slug', (h.match(/Your copy.{0,60}/) || [''])[0]);
+  }
   ok(/Pages that failed to send 0/.test(W.pw) && /Admin token kept on this computer/.test(W.pw), 'Pro: failed pages and the admin token, in the same block');
   ok(/tb-conn-card[^"]*"[^>]*>[\s\S]*This connection[\s\S]*tb-facts-inrow/.test(W.pro) && !/<h2 class="tb-sec-head">This connection/.test(W.pro), 'Pro: the facts sit inside the SAME card, under the row');
   const off = T({ verdict: 'unreachable', checked_at: ago(0.01) });

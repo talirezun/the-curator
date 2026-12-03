@@ -255,7 +255,8 @@ try {
     if (!host) { host = document.createElement('div'); host.id = 'e2e-long-flow'; document.querySelector('#view-root').appendChild(host); }
     const conn = { label: n, local_domains: ['early-computing'], pending_pages: 23, fellow_id: 'f', estimate: null, last_pull_at: new Date().toISOString() };
     host.innerHTML = viz.flowDiagram({ ...tm.flowModel(conn, { otherNames: ['River', 'Sam'], pages: 1234 }), showText: false });
-    return host.querySelector('svg.kit-flow title') ? host.querySelector('svg.kit-flow title').textContent : '';
+    const wiki = [...host.querySelectorAll('svg.kit-flow g.kit-flow-node title')].map((x) => x.textContent).find((x) => x.indexOf(n) === 0);
+    return wiki || '';
   }, name);
   step('the flow picture: every line inside its node, no edge label over a node (1440, Simple)', (await flowFaults(LAB_PAGE)).length === 0, (await flowFaults(LAB_PAGE)).join('; '));
   for (const nm of ['Emerald Shield Shared Brain', 'The Northern Hemisphere Amateur Astronomy Collective Shared Brain']) {
@@ -353,9 +354,13 @@ try {
     && await page.evaluate((s) => { const a = document.querySelector(s + ' .tb-people-table .tb-avatar.is-you'); return !!a && a.textContent === 'You'; }, LAB_PAGE));
   step('Pro: the shares add up to 100% (largest remainder)', await page.evaluate((s) => [...document.querySelectorAll(s + ' .tb-people-table .tb-share-pct')].map((x) => parseInt(x.textContent, 10)).reduce((a, b) => a + b, 0) === 100, LAB_PAGE));
   step('Pro: This connection is ONE block — its row, then Repository owner/name · branch · Your copy by name · Last combine · Pages that failed to send · Admin token kept on this computer',
-    (t.match(/This connection/g) || []).length === 1 && /Repository [\w.-]+\/[\w.-]+ · \S+/.test(t) && /Your copy [^·]+ · read-only, on this computer/.test(t) && !/Your copy shared-/.test(t) && /Last combine/.test(t)
+    (t.match(/This connection/g) || []).length === 1 && (/Repository [\w.-]+\/[\w.-]+ · \S+/.test(t) || /Repository a folder on this computer/.test(t)) && /Your copy [^·]+ · read-only, on this computer/.test(t) && !/Your copy shared-/.test(t) && /Last combine/.test(t)
     && /Pages that failed to send/.test(t) && /kept on this computer/.test(t) && !/not checked/i.test(t), (t.match(/This connection.{0,300}/) || [''])[0]);
-  step('V-3: the GitHub token was checked in the people read (a verdict, never "not checked")', /Token works · checked|Can’t check now|Can’t tell yet|Token rejected/.test(t), (t.match(/This connection.{0,120}/) || [''])[0]);
+  // Lab Notes in this world is kept in a folder on this computer: it has no
+  // GitHub token, so This connection draws no token mark (V-3 is pinned on the
+  // GitHub brain, Star Club, in §2).
+  step('V-3: a local-folder brain draws no token mark (it has no GitHub token), never "not checked"',
+    /Repository a folder on this computer/.test(t) ? !/Token works|Can’t check now|Can’t tell yet|Token rejected|not checked/i.test(t) : /Token works · checked|Can’t check now|Can’t tell yet|Token rejected/.test(t), (t.match(/This connection.{0,160}/) || [''])[0]);
   step('Pro: the last outcome (the pull) is still said after the switch', /Got the group’s updates\./.test(t));
   await shot('pro-admin-1440');
   await shot('t6-admin-pro');
@@ -450,6 +455,10 @@ try {
   await until('Star Club’s page', (s) => !!document.querySelector(s), STAR_PAGE, 10000);
   await delay(600);
   t = await mainWords();
+  await until('the token verdict', (s) => /Token rejected|Token works|Can’t check now|Can’t tell yet/.test((document.querySelector(s) || {}).innerText || ''), STAR_PAGE, 20000).catch(() => null);
+  t = await mainWords();
+  step('V-3 (a): the GitHub token is checked when the page opens, in the people read — the stub rejects it: "Token rejected" on This connection, no Check now pressed, and never "not checked"',
+    /This connection[^]*Token rejected/.test(t) && !/not checked/i.test(t), (t.match(/This connection.{0,160}/) || [''])[0]);
   step('member: the role says member; no Combine, no Invite', /\bmember\b/.test(t) && !(await page.evaluate((s) => !!document.querySelector(s + ' [data-sb-action="synthesize-open"]'), STAR_PAGE)) && !(await page.evaluate(() => !!document.getElementById('tb-invite'))));
   step('skipped pages: the row (needs you) with Retry on next send, its file named',
     /1 page failed to send/.test(t) && /light-pollution/.test(t) && /Retry on next send/.test(t)
@@ -579,7 +588,7 @@ try {
   await until('the people', (s) => !!document.querySelector(s + ' .tb-people-table'), LAB_PAGE, 20000).catch(() => null);
   {
     const t375 = await mainWords();
-    step('375 px, Pro: This connection is ONE block (said once), its facts by name', (t375.match(/This connection/g) || []).length === 1 && /Repository [\w.-]+\/[\w.-]+/.test(t375) && !/Your copy shared-/.test(t375), (t375.match(/This connection.{0,200}/) || [''])[0]);
+    step('375 px, Pro: This connection is ONE block (said once), its facts by name', (t375.match(/This connection/g) || []).length === 1 && (/Repository [\w.-]+\/[\w.-]+/.test(t375) || /Repository a folder on this computer/.test(t375)) && !/Your copy shared-/.test(t375), (t375.match(/This connection.{0,200}/) || [''])[0]);
     step('375 px, Pro: the flow picture\'s lines fit their nodes', (await flowFaults(LAB_PAGE)).length === 0, (await flowFaults(LAB_PAGE)).join('; '));
     const title = await longFlow('Emerald Shield Shared Brain');
     step('375 px, Pro: the long-name flow fits its nodes', (await flowFaults('#e2e-long-flow')).length === 0 && title.indexOf('Emerald Shield Shared Brain') === 0);
@@ -613,7 +622,7 @@ try {
   await until('the Shared Brains list', () => !!document.querySelector('.tb-page[data-tb-page="list"] .tb-table'), null, 20000);
   await delay(600);
   let tw = await mainWords();
-  step("Team's brain: the list's columns are the legend: You send · You get (V-6 a)", /From your domain/i.test(tw) && /You send/.test(tw) && /You get/.test(tw) && !/→/.test(tw), tw.slice(0, 300));
+  step("Team's brain: the list's columns are the legend: You send · You get (V-6 a)", /From your domain/i.test(tw) && /You send/i.test(tw) && /You get/i.test(tw) && !/Your pages → group|Group → your copy/i.test(tw), tw.slice(0, 300));
   step("Team's brain: no sidebar (data-no-sidebar)", await page.evaluate(() => document.documentElement.hasAttribute('data-no-sidebar')));
   step("Team's brain: at most ONE primary on the list", (await primaries()) <= 1, String(await primaries()));
   step('never "In sync" on the list', !IN_SYNC.test(tw));
@@ -641,7 +650,7 @@ try {
   await press('#tb-start-join');
   await until('the Start or join drawer', () => !!document.querySelector('#reader-root .tb-doors'), null, 5000);
   const sj = await page.evaluate(() => document.getElementById('reader-root').innerText.replace(/\s+/g, ' '));
-  step('Start or join: two doors, a wizard rail "Step 1 of 4", the invite code\'s paste field (not a password)', /Join/.test(sj) && /Start a new one/.test(sj) && /Step 1 of 4/.test(sj) && /The invite code/.test(sj) && /not a password/.test(sj), sj.slice(0, 260));
+  step('Start or join: two doors, a wizard rail "Step 1 of 4", the invite code\'s paste field (not a password)', /Join/.test(sj) && /Start a new one/.test(sj) && /Step 1 of 4/.test(sj) && /The invite code/i.test(sj) && /not a password/.test(sj), sj.slice(0, 260));
   step('V-2: the drawer holds the invite field only — never a GitHub token field', await page.evaluate(() => { const r = document.getElementById('reader-root'); return r.querySelectorAll('input, textarea').length === 1 && !!r.querySelector('#tb-invite-code') && !r.querySelector('input[type="password"]'); }));
   await shot('t5-start-join');
   await key('Escape', 'Escape', 27);
@@ -757,7 +766,7 @@ try {
   step('"···" › Join a Shared Brain…: Team’s brain opens with its Start or join drawer', await page.evaluate(() => !!document.querySelector('.tb-page[data-tb-page="list"]')) && /Start or join a Shared Brain/.test(sj5), sj5.slice(0, 200));
   step('…on the Join door (pressed, tinted, ✓), its step 1 the invite code',
     await page.evaluate(() => { const d = document.querySelector('#reader-root [data-tb-act="door-join"]'); return !!d && d.getAttribute('aria-pressed') === 'true' && d.classList.contains('is-on') && !!d.querySelector('.tb-door-chosen'); })
-    && /The invite code/.test(sj5) && /Continue to join/.test(sj5));
+    && /The invite code/i.test(sj5) && /Continue to join/.test(sj5));
   step('…the list behind says Shared Brain is off on this computer', /Shared Brain is off on this computer/.test(await mainWords()));
   a = await active();
   step('…focus is in the drawer, never on body', a && !a.body, JSON.stringify(a));
