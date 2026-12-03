@@ -598,9 +598,12 @@ export function instructionsDrawerBody(m) {
 export function readBar(m) {
   const big = '<p class="prj-bar-head"><span class="prj-bar-big">' + esc(m.totalWords) + '</span>'
     + (m.subWords ? '<span class="prj-sub"> · ' + esc(m.subWords) + '</span>' : '') + '</p>';
+  // v4.11.1 (gate #11): the bar is labelled, on screen, as what makes up the
+  // headline's figure — a whole of its own, never a share of the budget.
+  const cap = m.caption || ('What makes up the ' + m.totalWords);
   const bar = m.parts && m.parts.length
-    ? stackBar({ label: 'What they read at the start', parts: m.parts, unit: m.unit || 'words', width: 1000, height: 14, fluid: true, legend: true,
-      scale: { start: '0', end: m.unit === 'tokens' ? 'at the start ' + m.totalWords : 'at the start' } })
+    ? '<p class="prj-bar-cap">' + esc(cap) + '</p>'
+      + stackBar({ label: cap, parts: m.parts, unit: m.unit || 'words', width: 1000, height: 14, fluid: true, legend: true })
     : '';
   let win = '';
   if (m.window) {

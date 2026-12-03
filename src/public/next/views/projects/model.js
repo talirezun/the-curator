@@ -733,6 +733,9 @@ export function documentsMeta(facts) {
 export function briefMeta(o) {
   const x = o || {};
   if (!x.present) return 'Not written yet — your standing instructions for every agent harness.';
+  // v4.11.1 (gate #11): when the bar is drawn, the row says the bar's own
+  // figure for the brief (one count, one rounding on the tab).
+  if (isStr(x.figure)) return 'Your standing instructions for every agent harness · ' + x.figure;
   const words = Number.isInteger(x.words) ? x.words : 0;
   return 'Your standing instructions for every agent harness · ' + plural(words, 'word');
 }
@@ -2209,7 +2212,8 @@ export const READ_PARTS = Object.freeze({
   brief: Object.freeze({ label: 'Brief', sub: 'your standing instructions', tone: 'brain' }),
   handoff: Object.freeze({ label: 'Latest note', sub: 'where the last session stopped', tone: 'brain-soft' }),
   journal: Object.freeze({ label: 'Recent saves', sub: 'one line per save', tone: 'brain-dim' }),
-  index: Object.freeze({ label: 'Document list', sub: 'the names of your documents', tone: 'off' }),
+  // v4.11.1 (gate #11): "Document list" read too close to "Documents".
+  index: Object.freeze({ label: 'Names of your documents', sub: 'listed, so an agent can ask for one', tone: 'off' }),
   read: Object.freeze({ label: 'Documents', sub: 'read first, within the reading budget', tone: 'off' }),
 });
 /** ≈ words from ≈ tokens (Simple says words: no token arithmetic, P7). */
@@ -2236,6 +2240,15 @@ export function readBarModel(g, o = {}) {
   const readT = layers.filter((l) => l.key === 'read').reduce((a, l) => a + l.tokens, 0);
   const budget = Number.isFinite(o.budgetTokens) && o.budgetTokens > 0 ? o.budgetTokens : (Number.isFinite(g.budget) && g.budget > 0 ? g.budget : 0);
   const pct = budget > 0 ? Math.round((readT / budget) * 100) : null;
+  // v4.11.1 (gate #11): ONE count and ONE rounding per thing on the tab. Each
+  // part's figure is said by ONE function (the legend's own words), and the
+  // headline is the SUM of those figures, so the brief's row, the legend and
+  // the headline can never disagree (≈110 here, 104 there was the bug).
+  const fig = (l) => (pro ? l.tokens : wordsOfTokens(l.tokens));
+  const say = (v) => (pro ? fmtTokens(v) + ' tokens' : '≈' + fmtCount(v) + ' words');
+  const totalFig = layers.reduce((a, l) => a + fig(l), 0);
+  const totalWords = say(totalFig);
+  const briefL = layers.find((l) => l.key === 'brief');
   return {
     unit: pro ? 'tokens' : 'words',
     total,
@@ -2243,11 +2256,15 @@ export function readBarModel(g, o = {}) {
     budgetTokens: budget,
     parts: layers.map((l) => {
       const p = READ_PARTS[l.key] || { label: l.label || 'Other', sub: '', tone: 'neutral' };
-      return { label: p.label, sub: p.sub, value: pro ? l.tokens : wordsOfTokens(l.tokens), tone: p.tone };
+      return { label: p.label, sub: p.sub, value: fig(l), tone: p.tone };
     }),
     // Audit m9: the headline is the SUM of the parts as drawn, so it equals the
     // bar's own "In all" (each part is rounded on its own).
-    totalWords: pro ? fmtTokens(total) + ' tokens' : '≈' + fmtCount(layers.reduce((a, l) => a + wordsOfTokens(l.tokens), 0)) + ' words',
+    totalWords,
+    // The bar is a picture of the START, not of the budget: it says so.
+    caption: 'What makes up the ' + totalWords,
+    // The Brief row's figure: the SAME number the legend draws (null: no brief layer).
+    briefFigure: briefL ? say(fig(briefL)) : null,
     subWords: readT > 0 && pct !== null ? 'documents use ' + (pct === 0 ? '<1' : pct) + '% of their reading budget' : 'no document read first',
   };
 }

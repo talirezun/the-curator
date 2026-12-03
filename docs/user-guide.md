@@ -1771,10 +1771,13 @@ the same count.
 
 **The bar on What they read.** The parts, in the order a session meets them: **The Curator's guide**
 (how to use The Curator) · **Brief** (your standing instructions) · **Latest note** (where the last
-session stopped) · **Recent saves** (one line per save) · **Document list** · **Documents** (read
-first, within the reading budget). **The reading budget caps only the text of the documents set to
-Always read.** The guide, the brief, the latest note and the recent saves are read whatever it is,
-so the bar is drawn on **the start's own scale**, and its line says *"documents use N% of their
+session stopped) · **Recent saves** (one line per save) · **Names of your documents** (listed, so an
+agent can ask for one) · **Documents** (read first, within the reading budget). **The reading budget
+caps only the text of the documents set to Always read.** The guide, the brief, the latest note and
+the recent saves are read whatever it is, so the bar is drawn on **the start's own scale** and is
+labelled so: *"What makes up the ≈2,330 words"*. Each thing has **one figure on the tab**: the
+headline is the sum of the legend's figures, and the **Brief** row says the legend's own figure for
+the brief (*"≈110 words"*), never a second count. Its line says *"documents use N% of their
 reading budget"* (or *"no document read first"*). The *Against the window* chips in Pro are for
 comparing only; the per-computer setting lives in the Reading budget drawer, and the app does not
 know each agent harness's own window.

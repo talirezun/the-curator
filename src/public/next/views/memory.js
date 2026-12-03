@@ -4553,15 +4553,16 @@ function prjKitModel(read) {
     };
   });
   const briefWords = b ? briefStats(b.text || '').words : 0;
+  const bar = prjReadBar();
   return {
     pro,
     readonly,
     open,
     notices,
-    bar: prjReadBar(),
+    bar,
     figureError: ss && ss.error && !data ? ss.error : null,
     sessionNoticesHtml: foundationsNotices(read) + (data ? sessionNoticesHtml(data, facts, readonly) : ''),
-    brief: { meta: briefMeta({ present: !!b, words: briefWords }) + (b ? ' · read first' : '') },
+    brief: { meta: briefMeta({ present: !!b, words: briefWords, figure: bar && bar.briefFigure }) + (b ? ' · read first' : '') },
     documents: { meta: facts.docs.length ? documentsMeta(facts) : 'none yet' },
     knowledge: {
       meta: domains.join(', ') + (known ? ' · ' + fmtPages(pages) : '') + ' · searched when needed, not read first',

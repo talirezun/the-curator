@@ -309,6 +309,7 @@
 /* What they read: the one bar. */
 .prj-bar-card { padding: var(--space-10) var(--space-12) var(--space-8); }
 .prj-bar-head { margin: 0 0 var(--space-6); }
+.prj-bar-cap { margin: 0 0 var(--space-2); font: var(--weight-medium) var(--text-sm)/1.4 var(--font-sans); color: var(--text-2); }
 .prj-bar-big { font: var(--weight-semibold) var(--text-2xl)/1.1 var(--font-sans); letter-spacing: -0.02em; color: var(--text); }
 .prj-bar-window { margin: var(--space-10) calc(-1 * var(--space-12)) 0; padding: var(--space-8) var(--space-12) 0; border-top: 1px solid var(--border-subtle); }
 .prj-window-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-8); margin-bottom: var(--space-6); }
