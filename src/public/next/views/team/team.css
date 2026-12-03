@@ -9,6 +9,10 @@
 .tb-page { min-width: 0; }
 .tb-body { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
 .tb-brain { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
+/* v4.11.2 (screen compare E8): the page body is not a box around boxes. The
+   `sb-card` class stays on it for the Shared Brain handlers (data-conn-id);
+   its card look does not. */
+.tb-page .sb-card.tb-brain { padding: 0; border: 0; border-radius: 0; box-shadow: none; background: none; }
 
 /* The breadcrumb: "Shared Brains" is a button back to the list. */
 .tb-crumb {

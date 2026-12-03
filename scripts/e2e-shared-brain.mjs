@@ -678,6 +678,10 @@ try {
   step('Esc closes the drawer and focus returns to Start or join', (await active()).id === 'tb-start-join', JSON.stringify(await active()));
   await press('#tb-open-' + SB_IDS.lab);
   await until('the Lab Notes page', () => !!document.querySelector('.tb-page[data-tb-page="brain"] .tb-brain'), null, 10000);
+  step('E8: the Shared Brain page body is not a box around boxes (no border, shadow, background or padding on .tb-brain)', await page.evaluate(() => {
+    const b = getComputedStyle(document.querySelector('.tb-page[data-tb-page="brain"] .tb-brain'));
+    return b.borderTopWidth === '0px' && b.borderLeftWidth === '0px' && b.boxShadow === 'none' && b.paddingTop === '0px' && /rgba\(0, 0, 0, 0\)|transparent/.test(b.backgroundColor);
+  }));
   await delay(800);
   tw = await mainWords();
   step('one Shared Brain page: the flow, Send and receive, Who wrote it, This connection', !!(await page.evaluate(() => document.querySelector('.tb-glance [data-viz="flow"]'))) && /Send and receive/i.test(tw) && /Who wrote it/i.test(tw) && /This connection/.test(tw), tw.slice(0, 400));
