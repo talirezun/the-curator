@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.11.0` | Phase 6 redesign, round 3: Projects rebuilt so a newcomer can use it (Next session · Agent harnesses · What they read), the agent harness setup simplified, and the three brains joined — Home, Your brain, Team's brain, Agents' brain on one rail, with Sync shown as Backup and Chat as Ask. |
 | `v4.10.1` | An instruction block with your own additions reads "current, with your edits" instead of "older", and the block names the domain when the project's name is in more than one domain. |
 | `v4.10.0` | Phase 6 begins: kit v2 (the three brains, five states, one button system, icons, seven visual components, five page bands, the right-side drawer, the page-language contract) and Projects rebuilt as Your agents' brain — the relay of saves, who resumes from it, the honest readiness grid, one needs-you band, tabs Now · Agent harnesses · Starting kit. |
 | `v4.9.1` | Chat › Save to wiki shows its progress and no longer blinks; Domain › Add's ingest report lines up with the drop field. |
