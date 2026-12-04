@@ -10,6 +10,10 @@
  *   §2 /originals/reveal: an unknown domain 404, a symlinked raw/ 404, a body
  *      path is ignored (only `domain`), non-darwin/win32 501, a real one opens
  *      exactly that domain's raw/.
+ *   §2b /folder/reveal (fix round 3): a body `path` is never used — only the
+ *      configured knowledge folder; a symlinked folder is shown; a missing one
+ *      404; non-darwin/win32 501; on a Mac the command is `open -R` (reveal,
+ *      never launch a folder named like an app).
  *   §3 /overview: 409 sync-not-configured before connecting; after: headline
  *      (originals said, not "everything"), pending, primary by state, needs from
  *      the rules, others named; /status gains needs + needsCount (additive).
@@ -91,6 +95,30 @@ routes.__setRevealPlatformForTest(() => 'linux');
 r = await call('POST', '/originals/reveal', { domain: 'early' });
 ok(r.status === 501 && r.body.code === 'reveal-unsupported' && opened.length === 1, 'non-darwin/win32: 501, nothing opened');
 routes.__setRevealPlatformForTest(null);
+
+// ── §2b ──────────────────────────────────────────────────────────────────
+section('§2b /folder/reveal');
+opened.length = 0;
+routes.__setRevealPlatformForTest(() => 'darwin');
+r = await call('POST', '/folder/reveal', { path: OUT });
+ok(r.status === 200 && opened.length === 1 && opened[0] === DOM, 'a body `path` is never used: only the configured knowledge folder is shown', JSON.stringify({ s: r.status, opened }));
+r = await call('POST', '/folder/reveal', { path: OUT, dir: OUT, folder: OUT, domainsDir: OUT });
+ok(r.status === 200 && opened.length === 2 && opened[1] === DOM && !opened.includes(OUT), '… nor any other body field', JSON.stringify(opened));
+const LINKED_FOLDER = path.join(TMP, 'linked-folder');
+symlinkSync(DOM, LINKED_FOLDER);
+__setDomainsDirOverride(LINKED_FOLDER);
+r = await call('POST', '/folder/reveal', {});
+ok(r.status === 200 && opened.length === 3 && opened[2] === LINKED_FOLDER, 'a knowledge folder that is a symlink to a folder is shown (stat, not lstat)', JSON.stringify({ s: r.status, b: r.body, opened }));
+__setDomainsDirOverride(path.join(TMP, 'not-there'));
+r = await call('POST', '/folder/reveal', { path: OUT });
+ok(r.status === 404 && r.body.code === 'no-folder' && opened.length === 3, 'a missing folder: 404 no-folder, nothing shown (and the body path is not a fallback)', JSON.stringify(r.body));
+__setDomainsDirOverride(DOM);
+routes.__setRevealPlatformForTest(() => 'linux');
+r = await call('POST', '/folder/reveal', {});
+ok(r.status === 501 && r.body.code === 'reveal-unsupported' && opened.length === 3, 'non-darwin/win32: 501, nothing shown');
+routes.__setRevealPlatformForTest(null);
+ok(JSON.stringify(routes.revealCommand('darwin', '/x/Notes.app')) === JSON.stringify(['open', ['-R', '/x/Notes.app']]), 'on a Mac the folder is REVEALED (`open -R`), never opened — a folder named like an app is never launched');
+ok(JSON.stringify(routes.revealCommand('win32', 'C:\\k')) === JSON.stringify(['explorer.exe', ['C:\\k']]) && routes.revealCommand('linux', '/x') === null, 'Windows: explorer.exe with the folder; elsewhere: no command');
 
 // ── §3 ───────────────────────────────────────────────────────────────────
 section('§3 /overview and /status needs');

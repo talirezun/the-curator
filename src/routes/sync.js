@@ -143,10 +143,21 @@ router.get('/originals', async (req, res) => {
   }
 });
 
+/**
+ * The command that SHOWS a folder (argv only). On a Mac it is `open -R`:
+ * Finder reveals the folder in its parent and never launches it, even when
+ * its name ends in .app (fix round 3). null where showing is not supported.
+ */
+export function revealCommand(platform, dir) {
+  if (platform === 'darwin') return ['open', ['-R', dir]];
+  if (platform === 'win32') return ['explorer.exe', [dir]];
+  return null;
+}
 let revealOriginals = (dir, cb) => {
-  if (process.platform === 'darwin') return execFile('open', [dir], (err) => cb(err || null));
-  if (process.platform === 'win32') return execFile('explorer.exe', [dir], () => cb(null));
-  return cb(Object.assign(new Error('unsupported'), { code: 'reveal-unsupported' }));
+  const c = revealCommand(process.platform, dir);
+  if (!c) return cb(Object.assign(new Error('unsupported'), { code: 'reveal-unsupported' }));
+  if (process.platform === 'win32') return execFile(c[0], c[1], () => cb(null));
+  return execFile(c[0], c[1], (err) => cb(err || null));
 };
 /** TEST-ONLY: replace the folder opener. */
 export function __setOriginalsRevealerForTest(fn) { if (typeof fn === 'function') revealOriginals = fn; }
@@ -192,16 +203,18 @@ router.post('/originals/reveal', guardConcurrent('show the original files'), asy
 // v4.12.0 fix round 2 (H4): Show in Finder / Explorer for the knowledge
 // folder itself — the page names no path in Simple. No body is read: the
 // folder is this install's own (getDomainsDir), never a path from a request.
+// Fix round 3: `stat`, not `lstat` — a knowledge folder that is a symlink
+// to a folder is supported, so it is shown too.
 router.post('/folder/reveal', guardConcurrent('show the knowledge folder'), async (req, res) => {
   if (revealPlatform() !== 'darwin' && revealPlatform() !== 'win32') {
     return res.status(501).json({ ok: false, code: 'reveal-unsupported', error: 'Showing a folder is not available on this system.' });
   }
   try {
     const { getDomainsDir } = await import('../brain/config.js');
-    const { lstat } = await import('fs/promises');
+    const { stat } = await import('fs/promises');
     const dir = getDomainsDir();
     let ok = false;
-    try { ok = (await lstat(dir)).isDirectory(); } catch { ok = false; }
+    try { ok = (await stat(dir)).isDirectory(); } catch { ok = false; }
     if (!ok) return res.status(404).json({ ok: false, code: 'no-folder', error: 'The knowledge folder is not there.' });
     revealOriginals(dir, (err) => {
       if (err) return res.status(500).json({ ok: false, code: 'reveal-failed', error: 'The folder could not be opened.' });
