@@ -190,6 +190,14 @@ console.log('\n§7 H1 a newer save waiting on GitHub · H5 friendly names only')
   ok(lane && lane.sub === '1 newer save waiting' && lane.waiting === 1, 'H1: n2 — MacBook Pro’s lane says "1 newer save waiting" (its lane added when it has no save in the window)', r.lanes);
 }
 
+// ── §8 fix round 2 (H7): "How notes work" is two short sentences ─────────
+console.log('\n§8 H7 How notes work');
+{
+  const line = P.SAVE_PICTURE_LINES[1];
+  const sentences = line.split(/(?<=[.!?])\s+/).filter(Boolean);
+  ok(sentences.length === 2 && line.length <= 130 && !/handoff/i.test(line), 'H7: "How notes work" says it in two short sentences (≤ 130 characters), the word "note", never "handoff"', line);
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + pass + '   Failed: ' + fail);
 process.exit(fail ? 1 : 0);

@@ -482,7 +482,8 @@ function fmtAgeShort(iso) {
  *  session's latest note and ADDS a line to Every save. */
 export const SAVE_PICTURE_LINES = Object.freeze([
   'A session is one agent harness’s run of work, under one name. A save is what the harness writes when it stops; it is the only proof a session happened.',
-  'A save replaces that session’s latest note (one per session; the newest across sessions is what “continue” resumes) and adds a line to Every save (never removed by a later save).',
+  // H7 (fix round 2): "How notes work" in two short sentences.
+  'Each save replaces its session’s note; “continue” resumes the newest one. Every save also adds a line to Every save.',
 ]);
 
 /**
