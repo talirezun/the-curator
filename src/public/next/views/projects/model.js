@@ -22,7 +22,7 @@
 // A check that has not answered yet is `working`; one that failed with no
 // earlier reading is `unknown`.
 
-import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens } from '../../shared/format.js';
+import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote } from '../../shared/format.js';
 import { SAVES_WAITING } from '../../shared/verbs.js';
 import { overWindowSentence } from '../../shared/bucket.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
@@ -2362,7 +2362,9 @@ export function harnessDrawerModel(t, data, o = {}) {
   const nowIx = (() => { const f = card.items.findIndex((it) => it.state === 'fix'); return f !== -1 ? f : card.items.findIndex((it) => it.next); })();
   const rail = card.items.map((it, i) => ({ label: it.title, state: it.state === 'done' ? 'done' : i === nowIx ? 'now' : 'todo' }));
   const others = otherComputersOf(t, data).map((c) => ({ name: c.name,
-    line: (c.own ? 'saved ' : 'its last save went under “' + c.scope + '”, ') + fmtAge(c.at) + (c.own ? ' — that proves it was connected and knew this project there.' : ' — connected there; it does not know this project’s name yet.') }));
+    line: (c.own ? 'saved ' : 'its last save went under “' + c.scope + '”, ') + fmtAge(c.at) + (c.own ? ' — that proves it was connected and knew this project there.' : ' — connected there; it does not know this project’s name yet.')
+      // R1 (fix round 2): a drawer says WHY a time reads "just now" or "time not known".
+      + (clockAheadNote(c.at) ? ' (' + clockAheadNote(c.at) + ')' : '') }));
   return {
     id: t.id, label: card.label, file, pro,
     kind: st.kind, word: st.word,

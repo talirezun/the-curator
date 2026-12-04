@@ -198,8 +198,13 @@ export function fmtAgeSkew(isoOrMs, now = Date.now()) {
   const t = toMs(isoOrMs);
   const n = toMs(now);
   if (t === null || n === null) return null;
+  // R1 (fix round 2): more than a day ahead is no clock skew a page can
+  // shrug off as "just now" — the time is not known (the drawer says why).
+  if (t - n > SKEW_UNKNOWN_MS) return 'time not known';
   return t > n ? 'just now' : fmtAge(t, n);
 }
+/** Beyond this far ahead, another computer's time reads "time not known" (R1). */
+export const SKEW_UNKNOWN_MS = 24 * 3600 * 1000;
 
 /**
  * The drawer's words for a time more than FUTURE_SKEW_S ahead of now:

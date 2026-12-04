@@ -251,6 +251,18 @@ console.log('\n§11 E4 "on Mac mini", not "on this Mac"');
   }
 }
 
+// ── §12 fix round 2 (R1): a drawer says why a time reads "just now" ──────
+console.log('\n§12 R1 the clock-ahead note in the Projects drawer');
+{
+  const data = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/agents-setup/saved-both.json'), 'utf8'));
+  const ahead = new Date(Date.now() + 2 * 3600e3).toISOString();
+  for (const g of data.physical || []) if (!g.thisComputer) for (const i of g.installs || []) for (const sv of i.saves || []) sv.at = ahead;
+  const t = data.tools.find((x) => (data.physical || []).some((g) => !g.thisComputer && (g.installs || []).some((i) => (i.saves || []).some((sv) => sv.tool === x.id))));
+  const dm = t ? M.harnessDrawerModel(t, data, { machineWord: 'computer' }) : null;
+  const lines = dm && Array.isArray(dm.others) ? dm.others.map((o) => o.line).join(' | ') : JSON.stringify(dm && Object.keys(dm));
+  ok(/just now/.test(lines) && /its clock is ahead by 2 hr/.test(lines), 'R1: a save dated 2 hr ahead reads "just now" with "(its clock is ahead by 2 hr)" in the harness drawer', lines);
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + pass + '   Failed: ' + fail);
 process.exit(fail ? 1 : 0);

@@ -239,7 +239,7 @@ import { renderDepthCell } from '../shared/depth-bar.js';
 // Step ④ draws the route's `meter` through it, and every token figure on the
 // step goes through its one formatter.
 import { renderBucket, formatTokens, bucketModel } from '../shared/bucket.js';
-import { fmtSize, fmtTokens, fmtCount, fmtPages, fmtAge } from '../shared/format.js';
+import { fmtSize, fmtTokens, fmtCount, fmtPages, fmtAge, clockAheadNote } from '../shared/format.js';
 // ── THE ONE PICKER ON THIS SCREEN (v3.65.0, P10) ───────────────────────────
 // Step ③'s "+ Add a wiki". The shared listbox, ADD ONE AT A TIME: the
 // component implements no multi-select and says so in its own header, and
@@ -5049,7 +5049,8 @@ function noteDrawer() {
   return drawerContent({
     kicker: 'the latest note', brain: 'agents',
     title: (split && split.headline) || newest.headline || newest.scope || 'The latest note',
-    line: [who, computer, formatAge(eff.seconds)].filter(Boolean).join(' · '),
+    // R1 (fix round 2): a note dated ahead says why in the drawer ("its clock is ahead by 2 hr").
+    line: [who, computer, formatAge(eff.seconds), Number.isFinite(eff.seconds) && eff.seconds < 0 ? clockAheadNote(Date.now() - eff.seconds * 1000) : ''].filter(Boolean).join(' · '),
     body: noteDrawerBody({
       parts,
       waitHtml: cur ? '' : '<p class="prj-wait" aria-busy="true">Reading the note…</p>',

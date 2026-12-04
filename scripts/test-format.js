@@ -157,6 +157,10 @@ eq(fmtAgeSkew(NOW + 30e3, NOW), 'just now', 'skew: 30 s ahead → "just now"');
 eq(fmtAgeSkew(NOW + 4 * 60e3, NOW), 'just now', 'skew: 4 min ahead → "just now"');
 eq(fmtAgeSkew(NOW + 2 * 3600e3, NOW), 'just now', 'skew: 2 hr ahead → "just now" on the page');
 eq(fmtAgeSkew(NOW - 27 * 60e3, NOW), '27 min ago', 'skew: behind now is fmtAge exactly');
+// R1 (fix round 2): more than a day ahead is no skew to shrug off.
+eq(fmtAgeSkew(NOW + 23 * 3600e3, NOW), 'just now', 'R1: 23 hr ahead → still "just now" on the page');
+eq(fmtAgeSkew(NOW + 25 * 3600e3, NOW), 'time not known', 'R1: more than 24 hr ahead → "time not known", never "just now"');
+eq(clockAheadNote(NOW + 25 * 3600e3, NOW), 'its clock is ahead by 1 day', 'R1: the drawer says why');
 eq(clockAheadNote(NOW + 30e3, NOW), '', 'note: 30 s ahead says nothing');
 eq(clockAheadNote(NOW + 4 * 60e3, NOW), '', 'note: 4 min ahead says nothing');
 eq(clockAheadNote(NOW + 2 * 3600e3, NOW), 'its clock is ahead by 2 hr', 'note: 2 hr ahead → "its clock is ahead by 2 hr" (drawer only)');
