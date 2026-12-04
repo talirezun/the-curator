@@ -638,6 +638,8 @@ const LIVE_LOCAL = [
   // e2e-home.mjs: Home in a real browser on the isolated demo world (fake HOME, CURATOR_NO_OPEN, CURATOR_TEST_USER_DATA_DIR) — Who is working where first, 'in use now' only from inUseNow, the chat app's own words, another computer only its saves, 'checking…' while the background scan reads, a needs press landing on Next session's needs home with focus, no layout shift, 375 px. `--shots <dir>` writes h1, h2, p1. Self-skips at exit 0 without a browser.
   'e2e-home.mjs',
   // ── end package C ──
+  // e2e-world-v412.mjs (v4.12.0 fix round 1): the 16 screens from ONE consistent world (scripts/fixtures/world-v412/: Mac mini here, MacBook Pro elsewhere, a local bare GitHub, 12 changes 4 days old, Antigravity's note just now, Codex in use now, 97 originals, two garbled names) through the REAL routes — no shim, no fixture reading. Checks the same fact across screens (Home's header vs Backup, another computer's last backup on Home / Agents' brain / Backup, C-3 for a harness that saved here, friendly names, no git words or slugs in Simple, Back up now's V-4 outcome, Fix across two domains). `--shots <dir>` writes all 16 pictures. Self-skips at exit 0 without a browser.
+  'e2e-world-v412.mjs',
 ];
 
 // All live suites, for labelling.

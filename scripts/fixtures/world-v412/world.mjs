@@ -1,0 +1,171 @@
+// scripts/fixtures/world-v412/world.mjs — ONE consistent world for the
+// v4.12.0 screens (fix round 1, GATE-real-screens.md): every screen is drawn
+// by the REAL routes from this one folder, so no two screens can disagree
+// because they were fed different fixtures.
+//
+// The data table (synthetic; no real name, path or account):
+//   · this computer  "Mac mini"     install 4d3e2f (the demo workspace's)
+//   · other computer "MacBook Pro"  install acb035, machine talis-macbook-pro-acb035
+//   · GitHub = a LOCAL bare repository (the demo's stand-in; no network)
+//   · MacBook Pro backed up 6 days ago (its computer file + a Claude Code
+//     save), which this computer brought in with ITS last backup, 4 days ago
+//   · 12 changes made here 4 days ago, committed, never sent (◆ stale)
+//   · Antigravity saved the latest note just now on the Mac mini
+//   · Codex in use now on the Mac mini (a call 1 min ago); the Claude app
+//     asked the notes 40 min ago
+//   · MacBook Pro: Claude Code saved 25 min ago and backed up 20 min ago —
+//     on GitHub, not here yet (it arrives with Back up now)
+//   · 97 original files; two domains hold a garbled file name
+//
+// buildWorld(base, { now }) → { ws: {domains, userData, home, remote, gitDir}, env, T }.
+// The server's env must also preload server-stub.mjs (Time Machine and the
+// reveal answered locally; no outbound network).
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, mkdirSync, readdirSync, writeFileSync, utimesSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(DIR, '..', '..', '..');
+const MIN = 60_000, HR = 60 * MIN, DAY = 24 * HR;
+export const THIS_ID = '4d3e2f';
+export const OTHER_ID = 'acb035';
+export const OTHER_MACHINE = 'talis-macbook-pro-' + OTHER_ID;
+export const PROJECT = 'exhibit-site';
+export const DOMAIN = 'early-computing';
+
+const iso = (ms) => new Date(ms).toISOString();
+const latin1 = (s) => Buffer.from(s, 'utf8').toString('latin1');
+
+function git(args, { env = {}, cwd } = {}) {
+  return execFileSync('git', args, { cwd, env: { ...process.env, GIT_AUTHOR_NAME: 'The Curator', GIT_AUTHOR_EMAIL: 'thecurator@local',
+    GIT_COMMITTER_NAME: 'The Curator', GIT_COMMITTER_EMAIL: 'thecurator@local', ...env }, stdio: ['pipe', 'pipe', 'pipe'] }).toString();
+}
+const dated = (ms) => ({ GIT_AUTHOR_DATE: iso(ms), GIT_COMMITTER_DATE: iso(ms) });
+const msg = (subject, id) => subject + '\n\nCurator-Computer: ' + id + '\n';
+
+function saveAs(o, { domains, userData, home }) {
+  execFileSync(process.execPath, [path.join(DIR, 'save-as.mjs'), JSON.stringify(o)], {
+    cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
+    env: { ...process.env, HOME: home, CURATOR_TEST_DOMAINS_DIR: domains, CURATOR_TEST_USER_DATA_DIR: userData, CURATOR_NO_OPEN: '1' },
+  });
+}
+
+function computerFile(dir, id, name, updatedAt) {
+  mkdirSync(path.join(dir, '.curator', 'computers'), { recursive: true });
+  writeFileSync(path.join(dir, '.curator', 'computers', id + '.json'),
+    JSON.stringify({ v: 1, name, nameSource: 'user', platform: 'darwin', siblings: [], updatedAt }, null, 2) + '\n');
+}
+
+export function buildWorld(base, { now = Date.now() } = {}) {
+  const T = now;
+  const ws = { domains: path.join(base, 'domains'), userData: path.join(base, 'userdata'), home: path.join(base, 'home') };
+  mkdirSync(ws.home, { recursive: true });
+  // 1. The demo workspace (two domains, projects, saves, a usage log, Sync
+  //    connected to a local bare repository), written by the app's store.
+  execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), ws.domains, '--now', iso(T), '--workspace', ws.userData], {
+    cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
+    env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
+  });
+  ws.remote = path.join(ws.userData, '.demo-sync-remote.git');
+  ws.gitDir = path.join(ws.userData, '.knowledge-git');
+  const here = (args, env) => git(['--git-dir', ws.gitDir, '--work-tree', ws.domains, ...args], { env });
+  writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
+    geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential', computerName: 'Mac mini' }, null, 2), { mode: 0o600 });
+
+  // 2. The 97 original files (raw/, never sent), two garbled names.
+  const raw = (d, names) => { mkdirSync(path.join(ws.domains, d, 'raw'), { recursive: true }); for (const [n, c] of names) writeFileSync(path.join(ws.domains, d, 'raw', n), c); };
+  raw(DOMAIN, [...Array.from({ length: 59 }, (_, i) => ['source-' + String(i + 1).padStart(2, '0') + '.md', '# Source ' + (i + 1) + '\n' + 'x'.repeat(2000) + '\n']),
+    [latin1('Block Labs’ notes.md'), '# Block Labs notes\n']]);
+  raw('night-sky', [...Array.from({ length: 36 }, (_, i) => ['sky-' + String(i + 1).padStart(2, '0') + '.md', '# Sky ' + (i + 1) + '\n' + 'y'.repeat(1500) + '\n']),
+    [latin1('Star’s chart.md'), '# A star chart\n']]);
+
+  // 2a. An older session (Past sessions, n3): research notes, 12 days ago, here.
+  saveAs({ at: iso(T - 12 * DAY), domain: DOMAIN, project: PROJECT, scope: 'research', harness: 'Claude Code', model: 'claude-opus-5-5',
+    headline: 'Sources for the Colossus page gathered', nowState: 'Three sources for the Colossus page are in the wiki.', nextSteps: [] }, ws);
+  // The sessions route groups by the file's time (CONTRACT A3): the save's own.
+  {
+    const dir = path.join(ws.domains, DOMAIN, 'state', PROJECT, 'research');
+    const stamp = (d) => { for (const n of readdirSync(d, { withFileTypes: true })) { const f = path.join(d, n.name); if (n.isDirectory()) stamp(f); else utimesSync(f, new Date(T - 12 * DAY), new Date(T - 12 * DAY)); } };
+    stamp(dir);
+  }
+
+  // 2b. This computer's first backup, 7 days ago: the demo's projects and saves.
+  here(['add', '-A']);
+  here(['commit', '-q', '-m', msg('The Curator sync — Mac mini', THIS_ID)], dated(T - 7 * DAY));
+  here(['push', '-q', 'origin', 'main']);
+
+  // 3. MacBook Pro, 6 days ago: its computer file and a Claude Code save,
+  //    backed up (a clone of GitHub, its own store, a trailer naming it).
+  const mbp = { domains: path.join(base, 'macbook-pro'), userData: path.join(base, 'macbook-pro-userdata'), home: ws.home };
+  mkdirSync(mbp.userData, { recursive: true });
+  writeFileSync(path.join(mbp.userData, '.curator-install-id'), OTHER_ID + '\n', { mode: 0o600 });
+  writeFileSync(path.join(mbp.userData, '.curator-machine-id'), OTHER_MACHINE + '\n', { mode: 0o600 });
+  git(['clone', '-q', ws.remote, mbp.domains]);
+  computerFile(mbp.domains, OTHER_ID, 'MacBook Pro', iso(T - 6 * DAY));
+  saveAs({ at: iso(T - 6 * DAY), domain: DOMAIN, project: PROJECT, scope: 'claude-code', harness: 'Claude Code', model: 'claude-opus-5-5',
+    headline: 'Timeline labels proof-read on the laptop', nowState: 'All timeline labels match the wiki.', nextSteps: ['Hand the labels to the printer.'] }, mbp);
+  git(['add', '-A'], { cwd: mbp.domains });
+  git(['commit', '-q', '-m', msg('The Curator sync — MacBook Pro', OTHER_ID)], { cwd: mbp.domains, env: dated(T - 6 * DAY) });
+  git(['push', '-q', 'origin', 'main'], { cwd: mbp.domains });
+
+  // 4. This computer's last backup, 4 days ago: it brought MacBook Pro's in
+  //    and sent everything it had (the demo's saves included).
+  here(['fetch', '-q', 'origin', 'main']);
+  here(['merge', '-q', '--no-edit', '-m', msg("Merge branch 'main' of GitHub (The Curator sync)", THIS_ID), 'origin/main'], dated(T - 4 * DAY - 2 * HR));
+  computerFile(ws.domains, THIS_ID, 'Mac mini', iso(T - 4 * DAY - 2 * HR));
+  here(['add', '-A']);
+  here(['commit', '-q', '-m', msg('The Curator sync — Mac mini', THIS_ID)], dated(T - 4 * DAY - 2 * HR));
+  here(['push', '-q', 'origin', 'main']);
+  here(['fetch', '-q', 'origin', 'main']);
+  git(['--git-dir', ws.gitDir, 'config', 'curator.lastSyncAt', iso(T - 4 * DAY - 2 * HR)]);
+
+  // 5. 12 changes here, 4 days ago, committed by an auto-save and never sent.
+  const edit = (d, folder, n) => {
+    const dir = path.join(ws.domains, d, 'wiki', folder);
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.md')).sort().slice(0, n)) {
+      appendFileSync(path.join(dir, f), '\nA line added on the Mac mini.\n');
+      utimesSync(path.join(dir, f), new Date(T - 4 * DAY), new Date(T - 4 * DAY));
+    }
+  };
+  edit(DOMAIN, 'entities', 9);
+  edit('night-sky', 'concepts', 3);
+  here(['add', '-A']);
+  here(['commit', '-q', '-m', msg('Auto-save before sync — Mac mini', THIS_ID)], dated(T - 4 * DAY));
+
+  // 6. Just now, on the Mac mini: Antigravity's save (the latest note) and
+  //    the calls that make Codex "in use now" and the Claude app "asked 40 min ago".
+  saveAs({ at: iso(T - 1 * MIN), domain: DOMAIN, project: PROJECT, scope: 'antigravity', harness: 'Antigravity', model: 'gemini-3-pro',
+    headline: 'Gallery map checked against the floor plan', nowState: 'The gallery map matches the floor plan. The next step is in the list below.',
+    nextSteps: ['Print the machine labels.', 'Walk the route with the kiosk.'] }, ws);
+  const log = path.join(ws.userData, '.mcp-usage.jsonl');
+  const line = (o) => appendFileSync(log, JSON.stringify(o) + '\n');
+  line({ ts: iso(T - 41 * MIN), ev: 'session', sid: '5e5520000001', client: 'claude-desktop' });
+  line({ ts: iso(T - 40 * MIN), tool: 'search_wiki', domain: DOMAIN, ok: true, refused: false, ms: 9, sid: '5e5520000001' });
+  line({ ts: iso(T - 2 * MIN), ev: 'session', sid: '5e5520000002', client: 'antigravity' });
+  line({ ts: iso(T - 1 * MIN), tool: 'save_working_state', domain: DOMAIN, ok: true, refused: false, ms: 9, sid: '5e5520000002', project: PROJECT });
+  line({ ts: iso(T - 3 * MIN), ev: 'session', sid: '5e5520000003', client: 'codex' });
+  line({ ts: iso(T - 1 * MIN), tool: 'get_project_context', domain: DOMAIN, ok: true, refused: false, ms: 9, sid: '5e5520000003', project: PROJECT });
+
+  // 7. MacBook Pro, 25 / 20 minutes ago: Claude Code saved, then it backed up.
+  git(['pull', '-q', '--no-rebase', 'origin', 'main'], { cwd: mbp.domains, env: dated(T - 26 * MIN) });
+  saveAs({ at: iso(T - 25 * MIN), domain: DOMAIN, project: PROJECT, scope: 'claude-code', harness: 'Claude Code', model: 'claude-opus-5-5',
+    headline: 'Labels sent to the printer', nowState: 'The machine labels went to the printer.', nextSteps: ['Collect the labels on Friday.'] }, mbp);
+  git(['add', '-A'], { cwd: mbp.domains });
+  git(['commit', '-q', '-m', msg('The Curator sync — MacBook Pro', OTHER_ID)], { cwd: mbp.domains, env: dated(T - 20 * MIN) });
+  git(['push', '-q', 'origin', 'main'], { cwd: mbp.domains });
+
+  const env = { HOME: ws.home, CURATOR_TEST_USER_DATA_DIR: ws.userData, CURATOR_TEST_DOMAINS_DIR: ws.domains,
+    CURATOR_TEST_INSTALL_HOME: ws.home, CURATOR_NO_OPEN: '1', CURATOR_NO_BG_HEALTH: '1' };
+  return { ws, mbp, env, T };
+}
+
+/** The server's argv prefix: preload the stub (Time Machine, reveal, no network). */
+export const SERVER_PRELOAD = ['--import', path.join(DIR, 'server-stub.mjs')];
+
+/** For a quick look: `node world.mjs <empty dir>` builds it and prints the dirs. */
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const b = path.resolve(process.argv[2] || '.');
+  const w = buildWorld(b);
+  console.log(JSON.stringify(w.ws, null, 2));
+}

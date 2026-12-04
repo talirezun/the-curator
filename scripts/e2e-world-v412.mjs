@@ -1,0 +1,325 @@
+#!/usr/bin/env node
+/**
+ * e2e-world-v412.mjs — the v4.12.0 screens from ONE consistent world, through
+ * the REAL routes (LIVE_LOCAL; fix round 1, GATE-real-screens.md).
+ *
+ * scripts/fixtures/world-v412/world.mjs builds the world (Mac mini here,
+ * MacBook Pro elsewhere, GitHub a local bare repository, 12 changes 4 days
+ * old, Antigravity's note just now, Codex in use now, 97 originals, two
+ * garbled names); the server is the real one (Time Machine, Show in Finder
+ * and the network answered by world-v412/server-stub.mjs). No shim, no
+ * fixture reading: every screen below is drawn by what the routes answer,
+ * and the checks compare the SAME fact across screens:
+ *   · Home's header and Backup tell the same backup state (G2, D5);
+ *   · another computer's last backup reads the same on Home, Agents' brain
+ *     and Backup (G6), never "dated ahead" (D1/G1), always by its friendly
+ *     name (G3, G8);
+ *   · an agent harness that saved here just now is in use, never "Set up
+ *     later" (G7, C-3); no harness id under a title in Pro (G13);
+ *   · Simple says no git words, no slugs (G4, G5/D4); the note card points
+ *     at nothing below (G9); Needs you leads on a narrow screen (G12);
+ *   · Back up now ends "Backed up — sent N files to GitHub, brought in M"
+ *     (D2/V-4); the garbled names of TWO domains are fixed from Backup.
+ *
+ *   node scripts/e2e-world-v412.mjs [--shots <dir>] [--keep]
+ *   --shots writes the 16 pictures: h1 h2 p1 a1 a2 n1 n2 n3 p2 b1 b2 b3 b4 b5 e1 p3.
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { launchBrowser, findBrowser } from './visual/browser.js';
+import { CdpConnection, CdpPage } from './visual/cdp.js';
+import { buildWorld, SERVER_PRELOAD, DOMAIN } from './fixtures/world-v412/world.mjs';
+
+const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
+const KEEP = args.includes('--keep');
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+let passed = 0;
+let failed = 0;
+function step(name, ok, detail) {
+  if (ok) { passed++; console.log('  \x1b[32m✓\x1b[0m ' + name); }
+  else { failed++; console.log('  \x1b[31m✗\x1b[0m ' + name + (detail ? ' — ' + String(detail).slice(0, 700) : '')); }
+  return !!ok;
+}
+
+if (!findBrowser()) {
+  console.log('⊘ e2e-world-v412: no Chrome / Chromium / Edge found — skipped (it needs a real browser).');
+  process.exit(0);
+}
+
+const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-world-'));
+const W = buildWorld(base);
+const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const env = { ...process.env };
+for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
+Object.assign(env, W.env, { PORT: String(port) });
+const child = spawn(process.execPath, [...SERVER_PRELOAD, path.join(REPO, 'src', 'server.js')], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+let serverLog = '';
+child.stdout.on('data', (d) => { serverLog += d; });
+child.stderr.on('data', (d) => { serverLog += d; });
+const origin = `http://localhost:${port}`;
+for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
+// The remote check (what the rail's badge makes): GitHub's 2 incoming files are known.
+await fetch(origin + '/api/sync/remote-status').catch(() => null);
+// Each project's setup check, as Projects makes it (the reading Home keeps and
+// counts): Home and Agents' brain then count the same needs (gate final #1).
+for (const p of ['exhibit-site', 'lecture-series']) await fetch(origin + '/api/setup/projects/' + DOMAIN + '/' + p).catch(() => null);
+
+let browser = null;
+let conn = null;
+try {
+  browser = await launchBrowser();
+  conn = await CdpConnection.connect(browser.wsUrl);
+  const page = await CdpPage.create(conn);
+  await page.setViewport(1440, 1000, 1);
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+  await page.navigate(origin + '/api/version');
+  await page.evaluate((d) => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
+    localStorage.setItem('curator-next-view', 'home'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
+    localStorage.setItem('curator-memory-last-project-v1', JSON.stringify({ [d]: 'exhibit-site' }));
+    sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); }, DOMAIN);
+
+  const until = async (label, fn, arg, ms = 25000) => {
+    const t0 = Date.now();
+    for (;;) {
+      let v = null;
+      try { v = await page.evaluate(fn, arg); } catch { v = null; }
+      if (v) return v;
+      if (Date.now() - t0 > ms) throw new Error('timed out waiting for ' + label);
+      await delay(120);
+    }
+  };
+  const shot = async (name, { keepScroll = false } = {}) => {
+    if (!SHOTS) return;
+    await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast, [data-toast]').forEach((t) => { t.style.display = 'none'; }));
+    if (!keepScroll) await page.evaluate(() => { const m = document.getElementById('main'); if (m && !document.querySelector('#reader-root .reader-panel')) m.scrollTop = 0; });
+    // A drawer shot starts at the drawer's top (its kicker and title shown).
+    await page.evaluate(() => { const b = document.querySelector('#reader-root .kit-drawer-body, #reader-root .reader-body'); if (b) b.scrollTop = 0; });
+    await delay(250);
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
+  };
+  const pressAt = async (sel) => {
+    const h = await page.evaluate((x) => {
+      const el = document.querySelector(x); if (!el) return null;
+      el.scrollIntoView({ block: 'center' });
+      const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+      const hit = document.elementFromPoint(cx, cy);
+      return { x: cx, y: cy, ok: !!hit && (hit === el || el.contains(hit)) };
+    }, sel);
+    if (!h || !h.ok) throw new Error('press refused (covered or missing): ' + sel);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+    await page.click(h.x, h.y);
+  };
+  const key = async (k, code, keyCode) => {
+    await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode });
+    await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode });
+  };
+  const esc = async () => { await key('Escape', 'Escape', 27); await until('the drawer to close', () => !document.querySelector('#reader-root .reader-panel'), null, 8000).catch(() => null); await delay(300); };
+  const words = (sel) => page.evaluate((s) => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }, sel);
+  const setPro = async (on) => { await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on); };
+  const go = async (view, ready) => {
+    await page.evaluate((v) => { localStorage.setItem('curator-next-view', v); location.reload(); }, view);
+    await until(view, ready, null, 40000);
+    await delay(1500);
+  };
+  const homeReady = () => !!document.querySelector('.hm-page .hm-cards') && !document.querySelector('.hm-card[aria-busy]') && !!document.querySelector('.hm-presence') && !document.querySelector('.hm-needs[aria-busy]');
+  const prjReady = () => !!document.querySelector('.prj-page [role="tablist"]');
+  const backupReady = () => !!document.querySelector('.syn-v412 [data-syn-glance]') && !!document.querySelector('.syn-v412 .kit-op-status');
+  const tab = async (id) => { await pressAt('#prj-tab-' + id); await until('tab ' + id, (t) => !!document.querySelector('[data-prj-panel="' + t + '"]'), id); await delay(800); };
+  const NOT_SIMPLE = /\bdated ahead\b|\bbranch\b|Sync complete|\bpushed\b|\bdemo-mac\b|\btalis-macbook\b|\bearly-computing\b|\bnight-sky\b/;
+
+  // ═══ Home (h1, h2, p1) ════════════════════════════════════════════════════
+  await page.navigate(origin);
+  await until('Home', homeReady, null, 40000);
+  await delay(1500);
+  const h = await page.evaluate(() => ({
+    status: ((document.querySelector('.hm-page .kit-op-status') || {}).textContent || '').replace(/\s+/g, ' '),
+    needs: [...document.querySelectorAll('.hm-need')].map((n) => n.textContent.replace(/\s+/g, ' ').trim()),
+    other: ((document.querySelector('.hm-presence .hm-pc-node:not(.is-here)') || {}).textContent || '').replace(/\s+/g, ' '),
+    here: ((document.querySelector('.hm-presence .hm-pc-node.is-here') || {}).textContent || '').replace(/\s+/g, ' '),
+    body: document.querySelector('.hm-page').textContent.replace(/\s+/g, ' '),
+  }));
+  step('h1 G2: the header tells the backup state — "last backup 4 days ago · 15 changes waiting", never "backed up"', /last backup 4 days ago · 15 changes waiting/.test(h.status) && !/\bbacked up\b/.test(h.status), h.status);
+  step('h1 D5: the Backup need says what it counts — "15 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /15 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
+  step('h1 G6: MacBook Pro "as of its last backup, 20 min ago"', /MacBook Pro/.test(h.other) && /as of its last backup, 20 min ago/.test(h.other), h.other);
+  step('h1: Codex is in use now on the Mac mini', /Mac mini/.test(h.here) && /Codex[^·]*·?[^]*in use now/.test(h.here), h.here);
+  step('h1 G1/G4/G5: no "dated ahead", no git words, no slug on Home (Simple)', !NOT_SIMPLE.test(h.body), (h.body.match(NOT_SIMPLE) || [])[0]);
+  await shot('h1-home-simple');
+  await setPro(true);
+  await go('home', homeReady);
+  step('h2 G11: Pro\'s strip says its time (24 h ago · 12 h ago · now)', /24 h ago\s*12 h ago\s*now/.test(await words('.hm-activity')), await words('.hm-activity'));
+  await shot('h2-home-presence-pro');
+  await setPro(false);
+  await page.setViewport(375, 812, 2);
+  await go('home', homeReady);
+  const order = await page.evaluate(() => { const n = document.querySelector('.hm-needs'); const p = document.querySelector('.hm-presence'); return n && p ? n.getBoundingClientRect().top < p.getBoundingClientRect().top : null; });
+  step('p1 G12: at 375 px Needs you comes above Who is working where', order === true, String(order));
+  step('p1: no sideways scroll', await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth + 1));
+  await shot('p1-home-375');
+  await page.setViewport(1440, 1000, 1);
+
+  // ═══ Agents' brain (a1, n1, n3, a2, n2, p2) ══════════════════════════════
+  await go('memory', prjReady);
+  await tab('agents');
+  await until('the grid', () => !!document.querySelector('.prj-grid [data-harness]'), null, 25000);
+  const a1 = await page.evaluate(() => ({
+    cols: [...document.querySelectorAll('.prj-grid-col-name')].map((x) => x.textContent.trim()),
+    later: [...document.querySelectorAll('.prj-grid-tr.is-later')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
+    rows: [...document.querySelectorAll('.prj-grid-tr')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
+    body: document.querySelector('[data-prj-panel="agents"]').textContent.replace(/\s+/g, ' '),
+  }));
+  step('a1 G3/G8: the columns are friendly names — "Mac mini", "MacBook Pro"', a1.cols[0] === 'Mac mini' && a1.cols.includes('MacBook Pro') && !a1.cols.some((c) => /-|^[a-f0-9]{6}$/i.test(c)), JSON.stringify(a1.cols));
+  step('a1 G7: Antigravity saved here just now — in use, never "Set up later"', !a1.later.some((r) => /Antigravity/.test(r)) && a1.rows.some((r) => /Antigravity/.test(r)), JSON.stringify(a1.later));
+  step('a1 G6: MacBook Pro\'s last backup is the same as Home and Backup (20 min ago), never "isn\'t known here yet"', /20 min ago/.test(a1.body) && !/isn’t known here yet/i.test(a1.body), a1.body.slice(0, 400));
+  step('a1: no git words or slugs in Simple', !NOT_SIMPLE.test(a1.body), (a1.body.match(NOT_SIMPLE) || [])[0]);
+  await shot('a1-harnesses-simple');
+  await tab('now');
+  await until('the note', () => !!document.querySelector('.kit-ho-note'), null, 20000);
+  await delay(800);
+  const n1 = await page.evaluate(() => ({
+    by: ((document.querySelector('.kit-ho-by') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
+    line: ((document.querySelector('.kit-ho-line1') || {}).textContent || '').trim(),
+    picks: ((document.querySelector('.kit-ho-picks-h') || {}).textContent || '').trim(),
+    def: ((document.querySelector('.prj-sess-def') || {}).textContent || '').trim(),
+    past: !!document.querySelector('[data-kit-row-open="past"]'),
+    body: document.querySelector('[data-prj-panel="now"]').textContent.replace(/\s+/g, ' '),
+  }));
+  step('n1 G8: "Picks it up on Mac mini"; the note is "Antigravity · Mac mini · just now"', /^Picks it up on Mac mini$/i.test(n1.picks) && /Antigravity · Mac mini · (just now|1 min ago|2 min ago)/.test(n1.by), JSON.stringify({ p: n1.picks, b: n1.by }));
+  step('n1 G9: the card points at nothing below and says the next step', !/below/.test(n1.line) && /Next: Print the machine labels\./.test(n1.line), n1.line);
+  step('n1: one visible definition under Recent sessions', /A session is one agent harness’s work on this project/.test(n1.def), n1.def);
+  step('n1: no git words or slugs in Simple', !NOT_SIMPLE.test(n1.body), (n1.body.match(NOT_SIMPLE) || [])[0]);
+  await shot('n1-next-simple');
+  step('n3: a session older than 7 days is under Past sessions', n1.past);
+  if (n1.past) {
+    await pressAt('[data-kit-row-open="past"]');
+    await until('the Past sessions drawer', () => /Past sessions/.test((document.querySelector('#reader-root .reader-panel') || {}).textContent || ''), null, 10000);
+    await delay(600);
+    step('n3: the drawer lists "Sources for the Colossus page gathered"', /Sources for the Colossus page gathered/.test(await words('#reader-root')));
+    await shot('n3-past-sessions-drawer', { keepScroll: true });
+    await esc();
+  }
+  await setPro(true);
+  await go('memory', prjReady);
+  await tab('agents');
+  await until('the steps table', () => !!document.querySelector('[data-prj-panel="agents"] [data-part="steps-table"]'), null, 20000);
+  const a2cols = await page.evaluate(() => [...document.querySelectorAll('.prj-grid-col-name')].map((x) => x.textContent.trim()));
+  step('a2 G3: Pro\'s column heads are friendly names too', a2cols.includes('MacBook Pro') && !a2cols.some((c) => /^demo|-[a-f0-9]{6}$/i.test(c)), JSON.stringify(a2cols));
+  await shot('a2-harnesses-pro');
+  await tab('now');
+  await until('the sessions table', () => !!document.querySelector('[data-kit-table="prj-sessions"]'), null, 20000);
+  const n2 = await page.evaluate(() => [...document.querySelectorAll('.prj-sess-scope')].map((x) => x.textContent.trim()));
+  step('n2 G13: no harness id under a session title in Pro', !n2.some((t) => /^(antigravity|claude-code|codex)$/.test(t)), JSON.stringify(n2));
+  await shot('n2-next-pro');
+  await setPro(false);
+  await page.setViewport(375, 812, 2);
+  await go('memory', prjReady);
+  await tab('now');
+  const chev = await page.evaluate(() => {
+    const bad = [];
+    for (const r of document.querySelectorAll('[data-prj-panel="now"] .kit-row')) {
+      const c = r.querySelector(':scope > .kit-row-chev'); if (!c) continue;
+      const rr = r.getBoundingClientRect(); const cr = c.getBoundingClientRect();
+      if (rr.right - cr.right > 40) bad.push(Math.round(rr.right - cr.right));
+    }
+    return bad;
+  });
+  step('p2 G12: every row\'s chevron sits at the right edge at 375 px', chev.length === 0, JSON.stringify(chev));
+  await shot('p2-next-375');
+  await page.setViewport(1440, 1000, 1);
+
+  // ═══ Backup (b2, b3, b4, b5, e1, then Back up now → b1, p3) ═══════════════
+  await go('sync', backupReady);
+  const b2 = await page.evaluate(() => ({
+    status: document.querySelector('.syn-v412 .kit-op-status').textContent.replace(/\s+/g, ' ').trim(),
+    needs: ((document.querySelector('.syn-v412 .kit-band-needs') || {}).textContent || '').replace(/\s+/g, ' '),
+    glance: document.querySelector('.syn-v412 [data-syn-glance]').textContent.replace(/\s+/g, ' '),
+    rows: [...document.querySelectorAll('.syn-v412 [data-kit-row]')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
+    body: document.querySelector('.syn-v412').textContent.replace(/\s+/g, ' '),
+  }));
+  step('b2: "15 changes on this computer are not backed up." — the same 15 as Home', /^15 changes on this computer are not backed up\./.test(b2.status), b2.status);
+  step('b2 D5: the need counts the oldest change, the node says the last backup', /15 changes not backed up · the oldest is 4 days old/.test(b2.needs) && /last backup 4 days ago/.test(b2.glance), JSON.stringify({ n: b2.needs.slice(0, 200), g: b2.glance.slice(0, 300) }));
+  step('b2 G6: MacBook Pro "Backed up 20 min ago" — the same as Home and Agents\' brain', /MacBook Pro[^]*Backed up 20 min ago/.test(b2.glance), b2.glance.slice(0, 400));
+  step('b2 D3: its edge says "↓ 2 not here yet" (never cut)', /↓ 2 not here yet/.test(b2.glance), b2.glance.slice(0, 400));
+  step('b2 D4/G5: the Changes row names domains — "Early Computing 12 · Night Sky 3"', b2.rows.some((r) => /in 2 domains · Early Computing 12 · Night Sky 3/.test(r)), JSON.stringify(b2.rows));
+  step('b2 G1/G4: no "dated ahead", no git words, no slugs (Simple)', !NOT_SIMPLE.test(b2.body), (b2.body.match(NOT_SIMPLE) || [])[0]);
+  await shot('b2-backup-needs-you');
+  await setPro(true);
+  await go('sync', backupReady);
+  await shot('b3-backup-pro');
+  await setPro(false);
+  await go('sync', backupReady);
+  await pressAt('#syn-open-originals');
+  await until('the originals drawer', () => /Original files on this computer only/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 10000);
+  await delay(600);
+  const b4 = await page.evaluate(() => ({
+    kicker: ((document.querySelector('#reader-root .kit-drawer-kicker') || {}).textContent || '').trim(),
+    t: document.querySelector('#reader-root').textContent.replace(/\s+/g, ' '),
+    offRows: document.querySelectorAll('#reader-root .kit-drawer-row[data-state="off"]').length,
+  }));
+  step('b4: 97 files in 2 domains, by NAME; Time Machine "no backup disk"; 2 garbled names', /97 files/.test(b4.t) && /in 2 domains/.test(b4.t) && /Early Computing/.test(b4.t) && /Night Sky/.test(b4.t) && /no backup disk/.test(b4.t) && /2 original file names are garbled/.test(b4.t), b4.t.slice(0, 400));
+  step('b4 G10: the drawer has its kicker; no domain line is a hollow ○', /Backup/.test(b4.kicker) && b4.offRows <= 1, JSON.stringify({ k: b4.kicker, off: b4.offRows }));
+  await shot('b4-keep-a-copy-drawer', { keepScroll: true });
+  await esc();
+  await pressAt('#syn-open-connection');
+  await until('the connection drawer', () => /Connected to/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 10000);
+  await delay(600);
+  const b5 = await words('#reader-root');
+  step('b5 G4: Token works; "can’t undo a backup"; no branch, no git client prose in Simple', /Token works/.test(b5) && /can’t undo a backup/.test(b5) && !/\bbranch\b|git client/i.test(b5), b5.slice(0, 400));
+  await shot('b5-connection-drawer', { keepScroll: true });
+  await esc();
+  await pressAt('#syn-cn-rename');
+  await until('the name drawer', () => !!document.getElementById('cn-name-input'), null, 10000);
+  await delay(600);
+  const e1 = await words('#reader-root');
+  step('e1: "Mac mini" in the field, the OS-name hint, MacBook Pro listed — no "dated ahead"', await page.evaluate(() => document.getElementById('cn-name-input').value === 'Mac mini') && /Tali’s Mac mini/.test(e1) && /MacBook Pro/.test(e1) && !/dated ahead/.test(e1), e1.slice(0, 400));
+  await shot('e1-name-this-computer', { keepScroll: true });
+  await esc();
+
+  // Back up now: sends this computer's 15, brings MacBook Pro's 2 in.
+  await pressAt('#btn-sync-now');
+  await until('the run to settle', () => { const b = document.getElementById('btn-sync-now'); return b && !b.disabled && !/Backing up/.test(b.textContent); }, null, 90000);
+  await until('the page to re-read', () => /Your wiki is backed up/.test((document.querySelector('.syn-v412 .kit-op-status') || {}).textContent || ''), null, 30000).catch(() => null);
+  await delay(1200);
+  const b1 = await page.evaluate(() => ({
+    status: document.querySelector('.syn-v412 .kit-op-status').textContent.replace(/\s+/g, ' ').trim(),
+    body: document.querySelector('.syn-v412').textContent.replace(/\s+/g, ' '),
+    rail: !!document.querySelector('#rail .rail-btn[data-view="sync"] .rail-need'),
+  }));
+  step('b1 D2/V-4: the outcome is "Backed up — sent N files to GitHub, brought in 2 files from GitHub."', /Backed up — sent \d+ files to GitHub, brought in 2 files from GitHub\./.test(b1.body) && !/Sync complete|pushed/.test(b1.body), (b1.body.match(/Backed up[^.]*\./) || [b1.body.slice(0, 200)])[0]);
+  step('b1: "Your wiki is backed up. 97 original files (… KB) are only on this computer."; the rail ◆ is gone', /^Your wiki is backed up\. 97 original files \([^)]+\) are only on this computer\./.test(b1.status) && !b1.rail, b1.status);
+  await shot('b1-backup-safe');
+  // Fix the garbled names of BOTH domains from Backup (real route, F1/F5).
+  await pressAt('#syn-open-originals');
+  await until('the originals drawer', () => !!document.getElementById('syn-gb-open'), null, 10000);
+  await pressAt('#syn-gb-open');
+  await until('the preview', () => !!document.getElementById('syn-gb-fix'), null, 10000);
+  await pressAt('#syn-gb-fix');
+  await until('the outcome', () => /Fixed \d+ file names?\.|could not|Something changed/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 15000).catch(() => null);
+  const fixed = await words('#reader-root');
+  const raws = [readdirSync(path.join(W.ws.domains, DOMAIN, 'raw')), readdirSync(path.join(W.ws.domains, 'night-sky', 'raw'))];
+  step('F1/F5 (real route): Fix from Backup renames the garbled names of BOTH domains', /Fixed 2 file names\./.test(fixed) && raws[0].includes('Block Labs’ notes.md') && raws[1].includes('Star’s chart.md'), fixed.slice(0, 300));
+  await esc();
+  await page.setViewport(375, 812, 2);
+  await go('sync', backupReady);
+  step('p3: 375 px — no sideways scroll', await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth + 1));
+  await shot('p3-backup-375');
+} catch (err) {
+  step('the run finished', false, err && err.stack ? err.stack : String(err));
+  console.log(serverLog.slice(-2000));
+} finally {
+  try { if (conn) conn.close(); } catch { /* */ }
+  try { if (browser) await browser.close(); } catch { /* */ }
+  child.kill();
+  if (!KEEP) rmSync(base, { recursive: true, force: true });
+  else console.log('kept: ' + base);
+}
+console.log('\n' + (failed ? '✗' : '✓') + ' e2e-world-v412: ' + passed + ' passed, ' + failed + ' failed');
+process.exit(failed ? 1 : 0);

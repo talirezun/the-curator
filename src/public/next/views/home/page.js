@@ -181,7 +181,11 @@ export function homePageHtml(m) {
     primaryAction: actions,
     // Fluency (P7-12): the this-computer line's place is held while it is read,
     // so its arrival never moves the page.
-    subline: typeof m.subline === 'string' && m.subline ? m.subline : (m.loading ? '<span class="hm-sub-wait" aria-hidden="true">This computer:</span>' : ''),
+    // The held place has the line's OWN shape (.cn-line, with a Rename-sized
+    // word), so the real line lands without moving the page (a 5 px shift
+    // measured on the real routes, fix round 1).
+    subline: typeof m.subline === 'string' && m.subline ? m.subline
+      : (m.loading || m.sublineWait ? '<p class="cn-line hm-sub-wait" aria-hidden="true">' + icon('computer', { size: 14 }) + '<span class="cn-line-k">This computer:</span> <strong class="cn-line-name">Mac</strong> <span class="cn-line-rename">Rename</span></p>' : ''),
     // h1: the picture first (Who is working where), then Needs you, the cards.
     // While loading, its place is held by a skeleton of the same size.
     body: '<div class="hm-body">' + (m.loading ? presenceWait() : presenceHtml(m.presence, { pro, backup: m.backupLine }) + (pro ? activityHtml(m.activity) : ''))

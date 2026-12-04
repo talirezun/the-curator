@@ -17,13 +17,13 @@
  *     Next session with focus in its needs home (C-14);
  *   · no layout shift once painted (CLS by PerformanceObserver), and no
  *     sideways scroll at 375 px (p1).
- * The v4.12.0 routes answer through scripts/fixtures/presence-v412/shim.mjs
- * (the CONTRACT's shapes) only while the server says 404.
+ * Fix round 1: every reading is the REAL route's, over the one consistent
+ * world of scripts/fixtures/world-v412/ (no shim, no `force`).
  *
  *   node scripts/e2e-home.mjs [--shots <dir>] [--keep]
  */
-import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
-import { shimSource } from './fixtures/presence-v412/shim.mjs';
+import { buildWorld, SERVER_PRELOAD, DOMAIN } from './fixtures/world-v412/world.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -52,33 +52,26 @@ if (!findBrowser()) {
   process.exit(0);
 }
 
-// ── the isolated world ─────────────────────────────────────────────────────
+// ── the isolated world (the one consistent world, fix round 1) ─────────────
 const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-home-'));
-const ws = { domains: path.join(base, 'domains'), userData: path.join(base, 'userdata'), home: path.join(base, 'home') };
-mkdirSync(ws.home, { recursive: true });
-execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), ws.domains, '--now', new Date().toISOString(), '--workspace', ws.userData], {
-  cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
-  env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
-});
-writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
-  geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential', computerName: 'Mac mini' }, null, 2), { mode: 0o600 });
+const W = buildWorld(base);
 
 const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const env = { ...process.env };
 for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
-Object.assign(env, { PORT: String(port), CURATOR_NO_OPEN: '1', HOME: ws.home, CURATOR_TEST_USER_DATA_DIR: ws.userData,
-  CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_INSTALL_HOME: ws.home, CURATOR_NO_BG_HEALTH: '1' });
-const child = spawn(process.execPath, [path.join(REPO, 'src', 'server.js')], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+Object.assign(env, W.env, { PORT: String(port) });
+const child = spawn(process.execPath, [...SERVER_PRELOAD, path.join(REPO, 'src', 'server.js')], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let serverLog = '';
 child.stdout.on('data', (d) => { serverLog += d; });
 child.stderr.on('data', (d) => { serverLog += d; });
 const origin = `http://localhost:${port}`;
 for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
 
-const PRESENCE = JSON.parse(readFileSync(path.join(REPO, 'scripts/fixtures/presence-v412/presence.json'), 'utf8'));
-// The fixture's times, moved to now (its 25-min-ago save stays 25 min ago).
-const shift = Date.now() - Date.parse(PRESENCE.now);
-const moved = JSON.parse(JSON.stringify(PRESENCE), (k, v) => (typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v) ? new Date(Date.parse(v) + shift).toISOString() : v));
+await fetch(origin + '/api/sync/remote-status').catch(() => null);
+for (const p of ['exhibit-site', 'lecture-series']) await fetch(origin + '/api/setup/projects/' + DOMAIN + '/' + p).catch(() => null);
+// What the REAL route says is in use now — the page must say exactly that.
+const PRES = await (await fetch(origin + '/api/presence')).json();
+const LIVE_IDS = PRES.here.filter((x) => x.inUseNow === true).map((x) => x.id).sort().join();
 
 let browser = null;
 let conn = null;
@@ -92,7 +85,6 @@ try {
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
     localStorage.setItem('curator-next-view', 'home'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
     sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: shimSource({ presence: moved, force: ['presence', 'computers'] }) });
   // Layout shift, counted from the first paint (P7-12 fluency).
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__cls = 0; window.__clsSrc = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput && e.startTime >= (window.__homeAt || 0) && (e.sources || []).some((x) => x.node && x.node.closest && x.node.closest(".hm-page"))) { window.__cls += e.value; for (const x of e.sources || []) window.__clsSrc.push([Math.round(e.value * 1000) / 1000, x.node && x.node.className ? String(x.node.className).slice(0, 40) : (x.node && x.node.nodeName), Math.round(x.previousRect.y), Math.round(x.currentRect.y), Math.round(x.previousRect.height), Math.round(x.currentRect.height)]); } }).observe({ type: "layout-shift", buffered: true }); } catch (e) {}' });
 
@@ -130,6 +122,8 @@ try {
     return document.scrollingElement.scrollWidth <= window.innerWidth + 1 && (!m || m.scrollWidth <= m.clientWidth + 1);
   });
   const home = async () => {
+    // The shell reopens the last view: a press that went to Projects (C-14) must not decide where this lands.
+    await page.evaluate(() => { try { localStorage.setItem('curator-next-view', 'home'); } catch { /* */ } }).catch(() => null);
     await page.navigate(origin);
     await until('Home', () => !!document.querySelector('.hm-page .hm-cards') && !document.querySelector('.hm-card[aria-busy]') && !!document.querySelector('.hm-presence'), null, 30000);
     await delay(800);
@@ -154,11 +148,11 @@ try {
     };
   });
   step('h1: "Who is working where" is drawn first, above Needs you', h1.first, JSON.stringify(h1));
-  step('h1: "in use now" only where /api/presence says inUseNow (Codex)', h1.live.join() === 'codex', JSON.stringify(h1.live));
+  step('h1: "in use now" only where the real /api/presence says inUseNow', h1.live.slice().sort().join() === LIVE_IDS && LIVE_IDS.includes('codex'), JSON.stringify({ page: h1.live, route: LIVE_IDS }));
   step('h1: the chat app says "asked your notes … · a chat app", never "in use now"', /Claude app\s*asked your notes .* · a chat app/.test(h1.here), h1.here);
-  step('h1: "+1 not used lately · Antigravity"', /\+1 not used lately · Antigravity/.test(h1.here), h1.here);
+  step('h1: an agent harness that saved here just now is never "not used lately" (Antigravity, C-3)', !/not used lately[^]*Antigravity/.test(h1.here) && /Antigravity/.test(h1.here), h1.here);
   step('h1: the other computer is "as of its last backup", shows only its save and the honesty ⓘ',
-    /MacBook Pro/.test(h1.other) && /as of its last backup, 20 min ago/.test(h1.other) && /saved exhibit-site 25 min ago/.test(h1.other) && /we only know what they saved — not their setup/.test(h1.other)
+    /MacBook Pro/.test(h1.other) && /as of its last backup, 20 min ago/.test(h1.other) && /saved exhibit-site 6 days ago/.test(h1.other) && /we only know what they saved — not their setup/.test(h1.other)
     && !/\b(used|in use|Resumes|connected)\b/.test(h1.other), h1.other);
   step('C-1: the header says "This computer: Mac mini"', /This computer: Mac mini/.test(h1.subline), h1.subline);
   // C-7: checking… while the background scan reads a domain.
