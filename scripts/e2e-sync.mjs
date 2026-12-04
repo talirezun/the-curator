@@ -245,6 +245,15 @@ try {
     await press('#rail [data-view="' + view + '"]:not(.rail-home)');
     await delay(500);
   };
+  // v4.12.0 (b5): Replace token… and Disconnect… live in the Connection
+  // drawer (no "···" menu on the Backup page). RETIRED BY NAME: the "···"
+  // menu's token/disconnect entries and 'focus on "···"' after Cancel.
+  const connAct = async (value) => {
+    await press('#syn-open-connection');
+    await until('the connection drawer', () => !!document.querySelector('#reader-root [data-syn-act="token-open"]'), null, 8000);
+    await press(value === 'token' ? '#reader-root [data-syn-act="token-open"]' : '#syn-dr-disconnect');
+    await delay(300);
+  };
   const menu = async (value) => {
     await press('#sync-more');
     await until('the "···" menu', () => !!document.querySelector('[role="listbox"] [data-lb-value]'), null, 5000);
@@ -351,43 +360,42 @@ try {
   await press('#setup-token');
   await typeText(FAKE_TOKEN);
   await press('#btn-sync-connect');
-  await until('connected', () => { const p = document.querySelector('.syn-page .kit-op-status'); return p && /^Backed up to/.test(p.textContent); }, null, 60000);
+  // v4.12.0 (B, b1/b2): the connected page is the Backup page.
+  await until('connected', () => !!document.querySelector('.syn-page.syn-v412') && !!document.getElementById('btn-sync-now'), null, 60000);
   await delay(300);
   step('a successful Connect puts focus on Back up now, never body (audit M3)', (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
-  await until('the Down row read', () => /checked|Could not be checked/.test((document.querySelector('[data-kit-row="down"]') || {}).textContent || ''), null, 40000);
-  step('right after connecting, the Down row is read (not left at "Not checked yet")', await page.evaluate(() => /Nothing new on GitHub · checked/.test(document.querySelector('[data-kit-row="down"]').textContent)),
-    await page.evaluate(() => document.querySelector('[data-kit-row="down"]').textContent));
+  // RETIRED BY NAME (v4.12.0, the Backup page replaces the Sync page): 'right
+  // after connecting, the Down row is read' — the glance's GitHub edge says it.
   await delay(600);
 
   // ═══ 2. Simple, connected ═══════════════════════════════════════════════
   step('opens in Simple (Pro off)', await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'off'));
   const s1 = await sentence();
-  step('ONE sentence: repository, last synced, both directions', /^Backed up to .+remote(\.git)?\. Last synced (just now|\d+ (sec|min) ago)\. Everything here is on GitHub; nothing new on GitHub\.$/.test(s1), s1);
-  step('the Up, Down and Shared Brain rows, each with one chip', await page.evaluate(() => {
-    const ids = [...document.querySelectorAll('[data-syn-panel="now"] .kit-row')].map((r) => r.getAttribute('data-kit-row'));
-    return ids.join() === 'up,down,shared' && !!document.querySelector('[data-kit-row="up"] .kit-chip') && !!document.querySelector('[data-kit-row="down"] .kit-chip');
-  }));
+  // RETIRED BY NAME (v4.12.0 Backup page): 'ONE sentence: repository, last
+  // synced, both directions', 'the Up, Down and Shared Brain rows', 'Simple:
+  // the quiet lines (no undo; …)' — the headline rule (C-11), the glance and
+  // the three rows replace them; the no-undo note is in the Connection drawer.
+  step('the headline: backed up, never "Everything is backed up" unless no original is only here (C-11)', /^(Everything is backed up\.|Your wiki is backed up\.)/.test(s1.trim()), s1);
+  step('the Connection row, the glance (this computer ⇄ GitHub)', await page.evaluate(() => !!document.querySelector('[data-kit-row="connection"]') && !!document.querySelector('.syn-gl [data-gl-this]')));
   step('Simple: no tab strip, no figure strip, no Push only / Pull only', await page.evaluate(() =>
     !document.querySelector('.syn-page [role="tablist"], .syn-page .cur-ov, #btn-sync-push, #btn-sync-pull')));
-  step('Simple: the quiet lines (no undo; where Replace token and Disconnect are; More in Pro)', await page.evaluate(() => {
-    const t = [...document.querySelectorAll('.syn-quiet')].map((q) => q.textContent).join(' | ');
-    return /no revert control/.test(t) && /Replace token and Disconnect are in/.test(t) && /More in Pro: Push only and Pull only, changes by domain, the list of files\. Turn on Pro ›/.test(t);
-  }));
+  step('Simple: the quiet line (plain markdown in your own repository; More in Pro)', await page.evaluate(() =>
+    /Plain markdown in your own GitHub repository/.test((document.querySelector('.syn-quiet-line') || {}).textContent || '') && /More in Pro/.test(document.querySelector('.syn-quiet-line').textContent)));
   step('the old sidebar list "Domains backed up" is gone', await page.evaluate(() => !/DOMAINS BACKED UP/i.test(document.body.textContent)));
   await fullShot('02-simple-connected-1440-dark');
 
-  await menu('token');
-  step('"···" › Replace token…: the form opens with focus in its field', await page.evaluate(() => document.activeElement && document.activeElement.id === 'sync-token-input'), JSON.stringify(await active()));
+  await connAct('token');
+  step('Connection › Replace token…: the form opens with focus in its field', await page.evaluate(() => document.activeElement && document.activeElement.id === 'sync-token-input'), JSON.stringify(await active()));
   await shot('03-simple-replace-token-1440-dark');
   await press('#btn-token-cancel');
   await delay(300);
-  step('Cancel: the form goes, focus on "···" (never body)', (await active()).id === 'sync-more', JSON.stringify(await active()));
-  await menu('disconnect');
-  step('"···" › Disconnect…: today\'s confirm, focus on its Cancel', await page.evaluate(() => !!document.getElementById('btn-disconnect-confirm') && document.activeElement && document.activeElement.id === 'btn-disconnect-cancel'), JSON.stringify(await active()));
+  step('Cancel: the form goes, focus on Back up now (never body)', (await active()).id === 'btn-sync-now', JSON.stringify(await active()));
+  await connAct('disconnect');
+  step('Connection › Disconnect: today\'s confirm, focus on its Cancel', await page.evaluate(() => !!document.getElementById('btn-disconnect-confirm') && document.activeElement && document.activeElement.id === 'btn-disconnect-cancel'), JSON.stringify(await active()));
   step('...its words unchanged', await page.evaluate(() => /Disconnect this repository\? Your local wiki files stay exactly as they are/.test(document.getElementById('sync-disconnect-confirm').textContent)));
   await press('#btn-disconnect-cancel');
   await delay(300);
-  step('Cancel: still connected, focus on "···"', (await active()).id === 'sync-more' && /^Backed up to/.test(await sentence()), JSON.stringify(await active()));
+  step('Cancel: still connected, focus on Back up now', (await active()).id === 'btn-sync-now' && await page.evaluate(() => !!document.querySelector('.syn-page.syn-v412') && !!document.getElementById('btn-sync-now')), JSON.stringify(await active()));
 
   // ═══ 3. Another computer pushes; local changes. A restarted server's remote check is fresh. ═══
   git(base, 'clone', '-q', REMOTE_URL, ws.other);
@@ -402,15 +410,14 @@ try {
   await stopServer();
   await startServer();
   await page.evaluate(() => location.reload());
-  await until('the Down count', () => /3 files changed on another computer/.test((document.querySelector('[data-kit-row="down"]') || {}).textContent || ''), null, 40000);
+  await until('the Changes row', () => /3 changes here/.test((document.querySelector('[data-kit-row="changes"]') || {}).textContent || ''), null, 40000);
   await delay(500);
   const s2 = await sentence();
-  step('the sentence counts both directions', /3 changes here are not on GitHub yet; 3 on GitHub are not here yet\.$/.test(s2), s2);
-  step('the Up row: 3 files, chip "3 to send"', await page.evaluate(() => /3 files changed here since the last sync/.test(document.querySelector('[data-kit-row="up"]').textContent)
-    && /3 to send/.test(document.querySelector('[data-kit-row="up"] .kit-chip').textContent)));
-  step('the Down row: "3 files changed on another computer · checked …", chip "3 to bring in"', await page.evaluate(() =>
-    /3 files changed on another computer · checked /.test(document.querySelector('[data-kit-row="down"]').textContent)
-    && /3 to bring in/.test(document.querySelector('[data-kit-row="down"] .kit-chip').textContent)));
+  // v4.12.0 (b2): the headline counts what is here; the Changes row says both directions.
+  step('the headline: "3 changes on this computer are not backed up."', /^3 changes on this computer are not backed up\./.test(s2.trim()), s2);
+  await until('the incoming count', () => /3 from .+ to bring in/.test((document.querySelector('[data-kit-row="changes"]') || {}).textContent || ''), null, 40000).catch(() => null);
+  step('the Changes row: "3 changes here · 3 from … to bring in"', await page.evaluate(() => /3 changes here · 3 from .+ to bring in/.test(document.querySelector('[data-kit-row="changes"]').textContent)),
+    await page.evaluate(() => document.querySelector('[data-kit-row="changes"]').textContent.replace(/\s+/g, ' ')));
   await fullShot('04-simple-both-directions-1440-dark');
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
   await page.evaluate(() => { localStorage.setItem('curator-next-theme', 'light'); document.documentElement.setAttribute('data-theme', 'light'); });
@@ -422,10 +429,8 @@ try {
   // ═══ 4. Pro ══════════════════════════════════════════════════════════════
   await setPro(true);
   await until('the pending lists', () => !!document.querySelector('[data-kit-table="syn-domains"]'), null, 20000);
-  step('Pro: the figure strip, five tiles in order', await page.evaluate(() => {
-    const t = (document.querySelector('.syn-page .cur-ov') || {}).textContent || '';
-    return /Not on GitHub\s*3\s*files changed here\s*In commits\s*0\s*committed, not pushed\s*Not here yet\s*3\s*on GitHub · checked .+Last synced.+from this computer\s*Domains\s*3\s*in this backup/.test(t);
-  }), await page.evaluate(() => document.querySelector('.syn-page .cur-ov') ? document.querySelector('.syn-page .cur-ov').textContent.replace(/\s+/g, ' ') : 'none'));
+  // RETIRED BY NAME (v4.12.0, b3): 'Pro: the figure strip, five tiles in order' — no overview tiles.
+  step('Pro: no figure strip (b3)', await page.evaluate(() => !document.querySelector('.syn-page .cur-ov')));
   step('Pro: tabs Now · Changes · Connection', await page.evaluate(() => [...document.querySelectorAll('[data-kit-tabs="synt"] [data-kit-tab]')].map((b) => b.getAttribute('data-kit-tab')).join() === 'now,changes,connection'));
   step('Pro: no "More in Pro" line', await page.evaluate(() => !/More in Pro/.test(document.querySelector('.syn-page').textContent)));
   await press('#synt-tab-changes');
@@ -479,7 +484,7 @@ try {
   await settled('Push only again');
   const pushOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
   step('Push only: pushed, outcome on the page', !!pushOut && /Pushed \d+ files? to GitHub/.test(pushOut), pushOut);
-  await until('the counts back to zero', () => /Everything here is on GitHub; nothing new on GitHub\./.test(document.querySelector('.syn-page .kit-op-status').textContent), null, 30000);
+  await until('the counts back to zero', () => /^(Everything is backed up\.|Your wiki is backed up\.)/.test(document.querySelector('.syn-page .kit-op-status').textContent.trim()), null, 30000);
   step('the sentence after both: everything agreed', true);
 
   // ═══ 5. The deletion question, both modes ════════════════════════════════
@@ -567,7 +572,7 @@ try {
   await press('[data-syn-act="status-retry"]');
   await until('the page after Try again', () => !!document.getElementById('btn-sync-now'), null, 30000);
   await delay(300);
-  step('Try again: the connected page, focus on Back up now (never body)', (await active()).id === 'btn-sync-now' && /^Backed up to/.test(await sentence()), JSON.stringify(await active()));
+  step('Try again: the connected page, focus on Back up now (never body)', (await active()).id === 'btn-sync-now' && await page.evaluate(() => !!document.querySelector('.syn-page.syn-v412') && !!document.getElementById('btn-sync-now')), JSON.stringify(await active()));
 
   // ═══ 6c. A status re-read that FAILS on a RETURN (final round, N1) ════════
   // The return paints the kept read; the failed re-read must paint its notice
@@ -595,7 +600,7 @@ try {
   await press('[data-syn-act="status-retry"]');
   await until('the page after Try again (return)', () => !!document.getElementById('btn-sync-now') && !document.querySelector('[data-syn-act="status-retry"]'), null, 30000);
   await delay(300);
-  step('...Try again: the connected page again', /^Backed up to/.test(await sentence()), await sentence());
+  step('...Try again: the connected page again', await page.evaluate(() => !!document.querySelector('.syn-page.syn-v412') && !!document.getElementById('btn-sync-now') && !document.querySelector('[data-syn-act="status-retry"]')), await sentence());
 
   // ═══ 7. 375 px, both modes ═══════════════════════════════════════════════
   writeFileSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'a-very-long-file-name-that-should-wrap-rather-than-push-the-column-sideways-at-375.md'), page1('Long'));
@@ -627,7 +632,7 @@ try {
   await delay(400);
 
   // ═══ 8. Disconnect ═══════════════════════════════════════════════════════
-  await menu('disconnect');
+  await connAct('disconnect');
   await press('#btn-disconnect-confirm');
   await until('the connect card again', () => !!document.getElementById('setup-repo-url'), null, 30000);
   await delay(600);
@@ -677,7 +682,8 @@ try {
   await press('#btn-foreign-use');
   await until('the adopt card (9)', () => !!document.getElementById('btn-decide-go'), null, 30000);
   await press('#btn-decide-go');
-  await until('connected to that repository', () => { const p = document.querySelector('.syn-page .kit-op-status'); return p && /^Backed up to .*friend/.test(p.textContent); }, null, 60000);
+  // v4.12.0: the repository is named by the Connection row ("Connected to …").
+  await until('connected to that repository', () => { const r = document.querySelector('.syn-page [data-kit-row="connection"]'); return !!document.getElementById('btn-sync-now') && !!r && /Connected to .*friend/.test(r.textContent); }, null, 60000);
   await delay(300);
   step('Use that repository instead → Connect: connected to the other repository (adopted), focus on Back up now', (await active()).id === 'btn-sync-now', JSON.stringify(await active()) + ' ' + await sentence());
   step('...the other connection was adopted, not moved', existsSync(path.join(ws.home, '.knowledge-git', 'HEAD')));
