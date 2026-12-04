@@ -483,7 +483,7 @@ try {
   await press('#btn-sync-push');
   await settled('Push only again');
   const pushOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Push only: pushed, outcome on the page', !!pushOut && /Pushed \d+ files? to GitHub/.test(pushOut), pushOut);
+  step('Push only: sent, outcome on the page (V-4: "Backed up — sent N files to GitHub.")', !!pushOut && /Backed up — sent \d+ files? to GitHub/.test(pushOut) && !/Pushed/.test(pushOut), pushOut);
   await until('the counts back to zero', () => /^(Everything is backed up\.|Your wiki is backed up\.)/.test(document.querySelector('.syn-page .kit-op-status').textContent.trim()), null, 30000);
   step('the sentence after both: everything agreed', true);
 
