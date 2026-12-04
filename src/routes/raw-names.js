@@ -110,8 +110,11 @@ async function fixUnderLocks(domain, domains, basis, releases) {
   const extra = { ...(summaryNotes.length ? { summariesLeft: summaryNotes } : {}), ...(failed.length ? { failed } : {}) };
   if (failed.length && !undo.length && !fixed) {
     const copy = failed.some((f) => f.code === 'undo-copy-failed');
+    // R2 (fix round 2): "Nothing was renamed" only when every failed domain
+    // was put back; one that was not may hold half-renamed names.
+    const allBack = failed.every((f) => f.putBack !== false);
     return [copy ? 507 : 500, { ok: false, code: copy ? 'undo-copy-failed' : 'raw-names-failed',
-      error: 'Nothing was renamed: ' + failed[0].error, fixed: 0, skipped, undo, ...extra }];
+      error: (allBack ? 'Nothing was renamed: ' : 'Some names may be half-renamed — check again before you fix them: ') + failed[0].error, fixed: 0, skipped, undo, ...extra }];
   }
   return [200, { ok: true, fixed, skipped, undo, ...extra }];
 }

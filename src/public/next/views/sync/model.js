@@ -676,10 +676,14 @@ export function garbledOutcomeWords(res) {
   // were put back, nothing there was renamed.
   const failed = Array.isArray(res.failed) ? res.failed.filter((f) => f && typeof f.domain === 'string') : [];
   const failedNames = failed.map((f) => (typeof f.name === 'string' && f.name) || f.domain);
+  // R2 (fix round 2): "nothing there was renamed" only when every failed
+  // domain's names were put back (`putBack` true); otherwise some names there
+  // may be half-renamed, and the outcome says to check again.
+  const allBack = failed.every((f) => f.putBack !== false);
   const failedLine = failed.length
     ? 'The names in ' + (failedNames.length <= 2 ? failedNames.join(' and ') : failedNames.slice(0, 2).join(', ') + ' and ' + (failedNames.length - 2) + ' more')
       + ' could not be fixed' + (failed.length === 1 && failed[0].error ? ' (' + String(failed[0].error).replace(/\.$/, '') + ')' : '')
-      + '; nothing there was renamed. '
+      + (allBack ? '; nothing there was renamed. ' : '; some names there may be half-renamed — check again before you fix them. ')
     : '';
   return {
     title: 'Fixed ' + plural(fixed, 'file name', 'file names') + '.',

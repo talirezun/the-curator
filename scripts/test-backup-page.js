@@ -322,6 +322,14 @@ section('§9 the garbled-names flow (C-12)');
 }
 
 // ════════════════════════════════════════════════════════════════════════════
+section('§9b R2: a failed domain that was not put back is never "nothing renamed"');
+{
+  const back = SM.garbledOutcomeWords({ ok: true, fixed: 1, skipped: [], failed: [{ domain: 'night-sky', name: 'Night Sky', putBack: true, error: 'x' }] });
+  ok(/nothing there was renamed/.test(back.line), 'R2: put back → "nothing there was renamed"', back.line);
+  const half = SM.garbledOutcomeWords({ ok: true, fixed: 1, skipped: [], failed: [{ domain: 'night-sky', name: 'Night Sky', putBack: false, error: 'x' }] });
+  ok(!/nothing there was renamed/.test(half.line) && /may be half-renamed — check again/.test(half.line), 'R2: NOT put back → "some names there may be half-renamed — check again", never "nothing renamed"', half.line);
+}
+
 section('§10 another computer’s name is escaped');
 {
   const evil = SAFE();

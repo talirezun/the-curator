@@ -321,6 +321,13 @@ section('§9 one domain fails, another is fixed (audit F5): both said, the faile
   const only = await req('GET', '/api/raw-names/preview?domain=delta');
   const fx2 = await req('POST', '/api/raw-names/fix', { domain: 'delta', basis: only.body.basis });
   ok(fx2.status === 500 && fx2.body.ok === false && fx2.body.failed && fx2.body.failed[0].domain === 'delta' && /^Nothing was renamed/.test(fx2.body.error), 'all failed: 500, nothing renamed, named', JSON.stringify(fx2.body));
+  // R2 (fix round 2): when the put-back ITSELF fails, never "Nothing was renamed".
+  undo.__setUndoFaultForTest({ restore: async () => { throw new Error('simulated crash'); } });
+  const only3 = await req('GET', '/api/raw-names/preview?domain=delta');
+  const fx3 = await req('POST', '/api/raw-names/fix', { domain: 'delta', basis: only3.body.basis });
+  undo.__setUndoFaultForTest(null);
+  ok(fx3.status === 500 && fx3.body.failed && fx3.body.failed[0].putBack === false && !/Nothing was renamed/.test(fx3.body.error) && /may be half-renamed — check again/.test(fx3.body.error),
+    'R2: a domain that could not be put back is "some names may be half-renamed — check again", never "Nothing was renamed"', JSON.stringify(fx3.body));
   __setDomainsDirOverride(DOMAINS);
 }
 
