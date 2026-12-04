@@ -34,10 +34,10 @@ import { icon } from './icons.js';
 import { fmtAge } from './format.js';
 import { machineWord } from './platform.js';
 
-// TODO(CONTRACT §9, shared/verbs.js — package A): RENAME and SAVE_THE_NAME
-// move to verbs.js imports after A merges; the words are the same.
-export const RENAME = 'Rename';
-export const SAVE_THE_NAME = 'Save the name';
+// The words come from shared/verbs.js (CONTRACT §9); re-exported for the suites.
+import { RENAME, SAVE_THE_NAME } from './verbs.js';
+import { infoTip } from './button.js';
+export { RENAME, SAVE_THE_NAME };
 export const NAME_MAX = 40;
 export const NAME_INPUT_ID = 'cn-name-input';
 
@@ -125,6 +125,7 @@ export function computerNameDrawerContent(s) {
   return drawerContent({
     kicker: 'This computer',
     title: 'Name this computer',
+    infoHtml: infoTip({ id: 'cn-name-info', key: 'computers.name' }),
     line: 'Shown wherever The Curator names your computers, here and on your other computers',
     body: field + list,
     footer: { end: [

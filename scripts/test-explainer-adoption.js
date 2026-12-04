@@ -364,22 +364,20 @@ ok(renderBlock({ id: 'none', title: 'T', ledeHtml: 'L' }).indexOf('data-tx-info'
 ok(renderBlock({ id: 'p', title: 'T', ledeHtml: 'L', infoText: 'prose', infoHtml: true }).indexOf('prose') === -1,
   'shared/block.js no longer accepts prose for its ⓘ (infoText is ignored)');
 // Cross-check the kit against the mechanism, independently of explainer.js.
-const direct = renderInfoMark('x', EXPLAINERS['sync.page'].label, explainerHtml('sync.page'), { html: true });
-const viaKit = explainerMark('x', 'sync.page');
+const direct = renderInfoMark('x', EXPLAINERS['backup.page'].label, explainerHtml('backup.page'), { html: true });
+const viaKit = explainerMark('x', 'backup.page');
 ok(direct.btn === viaKit.btn && direct.panel === viaKit.panel, 'explainerMark is byte-identical to renderInfoMark(label, explainerHtml, html)');
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§4  THE DUMB CROSS-CHECK — NO ORPHAN COPY, NO UNKNOWN KEY');
 const unknown = [...APP_KEYS].filter((k) => !EXPLAINERS[k]);
 ok(unknown.length === 0, 'every key the app names is an entry' + (unknown.length ? ' — unknown: ' + unknown.join(', ') : ''));
-// v4.12.0: package A adds these entries; packages B (Backup) and C (Projects,
-// Home) render them. Each package deletes its keys from this set when it does,
-// so the cross-check is whole again at merge. Nothing else may be listed here.
-const PENDING_V412 = new Set(['backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.presence', 'projects.sessions', 'projects.set-up-later']);
-const orphans = Object.keys(EXPLAINERS).filter((k) => !APP_KEYS.has(k) && !PENDING_V412.has(k));
+// v4.12.0 integration: the seven new entries are all rendered (the
+// PENDING_V412 set of the package builds is retired, CONTRACT A16).
+const orphans = Object.keys(EXPLAINERS).filter((k) => !APP_KEYS.has(k));
 ok(orphans.length === 0, 'every entry is rendered somewhere in the app' + (orphans.length ? ' — orphans: ' + orphans.join(', ') : ''));
-ok(APP_KEYS.size + PENDING_V412.size === Object.keys(EXPLAINERS).length,
-  'the app names exactly as many keys (' + APP_KEYS.size + ') as explainers.js holds (' + Object.keys(EXPLAINERS).length + ', ' + PENDING_V412.size + ' pending v4.12.0)');
+ok(APP_KEYS.size === Object.keys(EXPLAINERS).length,
+  'the app names exactly as many keys (' + APP_KEYS.size + ') as explainers.js holds (' + Object.keys(EXPLAINERS).length + ')');
 // A raw count, independent of the parser: each literal key string appears in app code.
 const allCode = FILES.filter((f) => f.rel !== 'shared/explainers.js').map((f) => code(f.src)).join('\n');
 ok(Object.keys(EXPLAINERS).every((k) => allCode.includes("'" + k + "'")),
@@ -465,30 +463,30 @@ const bad = [
 for (const [what, rel, src, fn] of bad) ok(fn(rel, src).length > 0, 'flags ' + what);
 const badPanels = [
   ['prose in a header', "renderViewHeader({ title: 'X', info: 'Some prose.', infoHtml: true });"],
-  ['an ⓘ on a sidebar title', "renderViewHeader({ variant: 'sidebar', title: 'X', info: explainerHtml('sync.page'), infoHtml: true });"],
-  ['header info without infoHtml', "renderViewHeader({ title: 'X', info: explainerHtml('sync.page') });"],
+  ['an ⓘ on a sidebar title', "renderViewHeader({ variant: 'sidebar', title: 'X', info: explainerHtml('backup.page'), infoHtml: true });"],
+  ['header info without infoHtml', "renderViewHeader({ title: 'X', info: explainerHtml('backup.page') });"],
   ['prose overview infoText', "renderOverview({ id: 'o', infoText: '<p>hi</p>', infoHtml: true });"],
   ['prose settingsBlock ⓘ', "settingsBlock(1, 'a', 'A', lede, body, 'Some prose here.');"],
   ['a computed mark key', "explainerMark('x', someVar);"],
   ['an unbound identifier', "renderViewHeader({ title: 'X', info: HINT, infoHtml: true });"],
   ['a free-prose infoTip (audit X1)', "const t = infoTip({ id: 'p', text: 'free prose, even a cost: $4' });"],
-  ['an infoTip with a key AND text', "const t = infoTip({ id: 'p', key: 'sync.page', text: 'more prose' });"],
+  ['an infoTip with a key AND text', "const t = infoTip({ id: 'p', key: 'backup.page', text: 'more prose' });"],
   ['an infoTip with a computed key', "const t = infoTip({ id: 'p', key: someKey });"],
 ];
 for (const [what, src] of badPanels) ok(scanPanels('views/x.js', src).problems.length > 0, 'flags ' + what);
-ok(scanPanels('views/x.js', "const A = explainerHtml('sync.page');\nrenderViewHeader({ title: 'X', info: A, infoHtml: true });").problems.length === 0,
+ok(scanPanels('views/x.js', "const A = explainerHtml('backup.page');\nrenderViewHeader({ title: 'X', info: A, infoHtml: true });").problems.length === 0,
   'accepts a module const bound to an explainer (negative control)');
-ok(scanMarkup('views/x.js', "import { explainerMark } from '../shared/explainer.js';\nconst m = explainerMark('p', 'sync.page');").length === 0,
+ok(scanMarkup('views/x.js', "import { explainerMark } from '../shared/explainer.js';\nconst m = explainerMark('p', 'backup.page');").length === 0,
   'accepts an explainerMark call (negative control)');
 for (const [what, src] of [
   ['raw "How this works" link text (audit X2)', "const l = '<button type=\"button\" class=\"kit-link\">How this works</button>';"],
   ['raw "Learn more" link text', "const l = '<a href=\"/docs\">Learn more<span aria-hidden=\"true\">›</span></a>';"],
   ['a raw "What is this?" word', "const l = `<span class=\"x\">What is this?</span>`;"],
 ]) ok(scanMarkup('views/x.js', src).length > 0, 'flags ' + what);
-ok(scanMarkup('views/x.js', "const W = 'How this works';\nconst m = explainerWordMark('w', 'sync.page', W);").length === 0,
+ok(scanMarkup('views/x.js', "const W = 'How this works';\nconst m = explainerWordMark('w', 'backup.page', W);").length === 0,
   'accepts kit v1’s explainerWordMark word (negative control: the sanctioned word form)');
-ok(scanPanels('views/x.js', "const t = infoTip({ id: 'p', key: 'sync.page' });").problems.length === 0 &&
-   scanPanels('views/x.js', "const t = infoTip({ id: 'p', key: 'sync.page' });").keys.includes('sync.page'),
+ok(scanPanels('views/x.js', "const t = infoTip({ id: 'p', key: 'backup.page' });").problems.length === 0 &&
+   scanPanels('views/x.js', "const t = infoTip({ id: 'p', key: 'backup.page' });").keys.includes('backup.page'),
   'accepts an infoTip with a literal key and collects it (negative control)');
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');

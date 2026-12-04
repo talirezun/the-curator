@@ -72,6 +72,7 @@ import { holdLeavingRows, startRowMotion, releaseHeldRows, createScrollFloor } f
 // `requestProject` that has already been recorded. The module is evaluated
 // once regardless of how many times it is imported.
 import * as shell from '../app.js';
+import { openGarbledDrawer } from './sync/garbled.js';
 
 // The paste-into-your-entry-file block, and the banner that confirms it was
 // copied. ONE text, shared with the Agent-memory view, the docs suite and any
@@ -8125,6 +8126,8 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
   const left = Number.isInteger(report.dismissedRecords) ? report.dismissedRecords : (report.counts.dismissed || 0);
   html.push(quietRows({
     changes: readonly ? null : recentChangeCount(), left,
+    // C-12 (v4.12.0): the quiet garbled-names row (never on a mirror).
+    garbled: readonly ? null : report.garbledSourceNames,
     after: { changes: renderAnchorHere('quiet:changes', crossMountBusy), left: renderAnchorHere('quiet:left', crossMountBusy) },
   }));
   // Fix round A (gate #8): no closing prose — undo is the Recent changes row.
@@ -9590,6 +9593,19 @@ function onHealthClick(e) {
   // A row's ›, Review… on a merge choice, Recent changes, Left as is: the drawer.
   if (btn.hasAttribute('data-health-open')) {
     openHealthDrawer(btn.getAttribute('data-health-open'));
+    return;
+  }
+  // C-12 (v4.12.0): the garbled original-file names row opens the SAME
+  // previewed fix as Backup's original-files drawer (views/sync/garbled.js);
+  // a finished fix re-reads Health so the row and Recent changes follow.
+  if (btn.hasAttribute('data-yh-garbled')) {
+    const token = myMountToken;
+    const slug = domain.slug;
+    openGarbledDrawer({
+      token, domain: slug, count: Number(btn.getAttribute('data-yh-garbled')) || 0,
+      returnFocusTo: 'yh-open-garbled', openReader, isCurrentReader,
+      onDone: () => { if (isCurrentMount(token)) loadHealth(slug, token, { silent: true, keepSemanticScan: true }).catch(reportAsyncActionFailure); },
+    });
     return;
   }
   if (btn.classList.contains('dm-review-btn')) {

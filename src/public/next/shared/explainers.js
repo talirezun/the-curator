@@ -975,21 +975,6 @@ const E = {
     guide: { key: 'shared.attribution', heading: 'Step 4 — Domains + display name + attribution' },
   },
 
-  // ── Sync (views/sync.js) ─────────────────────────────────────────────────
-  // The main header — `tx-vh-info-sync`. ALSO replaces the sidebar-title ⓘ
-  // (`tx-vh-info-sync-sidebar`), which broke the no-ⓘ-on-a-sidebar-title rule.
-  'sync.page': {
-    label: 'About Sync',
-    title: 'Sync',
-    lead: '**Sync** keeps your knowledge folder in a private GitHub repository, so every computer has the same brain.',
-    points: [
-      { icon: 'file', text: 'Pages, chats and project memory travel; source files and keys stay here.' },
-      { icon: 'refresh', text: '**Back up now** sends your changes and brings in the other computers’.' },
-      { icon: 'clock', text: 'Each sync is a git commit that a git client can undo.' },
-    ],
-    guide: { key: 'sync.page', heading: 'Sync across computers' },
-  },
-
   // ── v4.12.0 "computers" (CONTRACT §9; consumed by packages B and C) ─────────
   'backup.page': {
     label: 'About Backup',

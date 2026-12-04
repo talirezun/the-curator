@@ -221,7 +221,7 @@ const REQUIRED = [
   'settings.github-token',
   'team.who-wrote', 'team.send', 'home.page', 'domains.health-ai', 'domains.more-pro',   // Team's brain and Home (2026-12-02)
   'shared.enable', 'shared.token-check', 'shared.wizard-repo', 'shared.wizard-token',
-  'shared.wizard-attribution', 'sync.page',
+  'shared.wizard-attribution',
   // v3.77.0 — Context step 5 and MCP bridge block 5.
   'context.setup',
   // Release 6.1 — the Projects page on kit v2: an agent harness, the reading budget.

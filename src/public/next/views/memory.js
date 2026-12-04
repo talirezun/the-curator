@@ -398,7 +398,7 @@ import { isPro, onProChange, setPro } from '../shared/pro.js';
 import {
   TAB_ITEMS, RETIRED_TABS, renderProjectsPage as renderProjectsPageHtml, loadingPanel, nowPanel, agentsPanel, kitPanel,
   historyPanel, budgetPanel, documentsTable, connectFlowHtml, CONNECT_LABEL,
-  harnessDrawerBody, instructionsDrawerBody, noteDrawerBody, historyDrawerBody, pastDrawerBody, tip as prjTip, historyBars, diffFold, relayWidthFor, needsFixId,
+  harnessDrawerBody, instructionsDrawerBody, noteDrawerBody, historyDrawerBody, pastDrawerBody, historyBars, diffFold, relayWidthFor, needsFixId,
   COPY_INSTRUCTIONS, stepDownPrimaries,
 } from './projects/page.js';
 import {
@@ -415,6 +415,7 @@ import {
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
 import { infoTip as kitInfoTip } from '../shared/button.js';
+import { thisComputerLine, wireThisComputerLine } from '../shared/computer-name.js';
 import { activeTab, wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows, row as kitRowHtml } from '../shared/row.js';
 import { wireTable, nextSort } from '../shared/table.js';
@@ -2681,36 +2682,21 @@ export function loadComputers(force) {
 function maybeLoadComputers(token, force) {
   if (computersAsked && !force) return;
   computersAsked = true;
-  loadComputerNameModule(() => { if (isCurrentMount(token)) render(token, 'idle'); });
   loadComputers(force).then((d) => { if (d && isCurrentMount(token)) render(token, 'idle'); });
 }
 
 /**
- * "This computer: ‹name› · Rename · N computers" (C-1) — package B's
- * shared/computer-name.js draws it and owns its drawer (e1). Loaded lazily
- * so this view works on a build without it; until it loads, the same words
- * without Rename (the name editor is B's).
+ * "This computer: ‹name› · Rename · N computers" (C-1) — shared/computer-name.js
+ * draws it and owns its drawer (e1); imported statically since the v4.12.0
+ * integration (the lazy load of the package build is retired).
  */
-let computerNameMod = null;
-let computerNameAsked = false;
-export function loadComputerNameModule(onReady) {
-  if (computerNameMod) { if (onReady) onReady(); return; }
-  if (computerNameAsked) return;
-  computerNameAsked = true;
-  import('../shared/computer-name.js').then((m) => { computerNameMod = m; if (onReady) onReady(); }).catch(() => {});
-}
 export function thisComputerLineHtml(computers, idPrefix, showCount) {
   if (!computers || computers.ok !== true || !computers.thisComputer) return '';
-  if (computerNameMod && typeof computerNameMod.thisComputerLine === 'function') {
-    try { return computerNameMod.thisComputerLine({ computers, idPrefix, showCount }); } catch { /* the plain line below */ }
-  }
-  const n = 1 + (Array.isArray(computers.others) ? computers.others.length : 0);
-  return '<span class="prj-this-computer" data-this-computer="1">This computer: <strong>' + escapeHtml(computers.thisComputer.name || '') + '</strong>'
-    + (showCount && n > 1 ? ' · ' + fmtCount(n) + ' computers' : '') + '</span>';
+  return thisComputerLine({ computers, idPrefix, showCount });
 }
 export function wireThisComputerLineIn(root, onSaved) {
-  if (!root || !computerNameMod || typeof computerNameMod.wireThisComputerLine !== 'function') return;
-  try { computerNameMod.wireThisComputerLine(root, { onSaved }); } catch { /* nothing to wire */ }
+  if (!root) return;
+  wireThisComputerLine(root, { onSaved });
 }
 
 /**
@@ -5110,7 +5096,7 @@ function pastDrawer() {
   const all = Number.isInteger(sess.totals && sess.totals.sessions) ? sess.totals.sessions : null;
   return drawerContent({
     kicker: 'Agents’ brain · ' + (state.activeProject || ''), brain: 'agents', title: 'Past sessions',
-    infoHtml: prjTip('prj-dr-past-info', 'projects.sessions', 'context.memory'),
+    infoHtml: kitInfoTip({ id: 'prj-dr-past-info', key: 'projects.sessions' }),
     line: fmtCount(total) + ' session' + (total === 1 ? '' : 's') + ' older than 7 days' + (all !== null ? ' · ' + fmtCount(all) + ' in all' : '') + (sess.capped ? ' · at least' : ''),
     body: pastDrawerBody({ groups: pastGroups(rows, state.pastQ || ''), q: state.pastQ || '',
       words: rows.length < total ? 'Showing the newest ' + fmtCount(rows.length) + '.' : '' }),

@@ -150,6 +150,7 @@ import { machineWord as thisMachine } from '../shared/platform.js';
 import { thisComputerLine, wireThisComputerLine } from '../shared/computer-name.js';
 import { createGarbledFlow, garbledSectionHtml, wireGarbled, focusGarbled } from './sync/garbled.js';
 import { drawerContent } from '../shared/drawer.js';
+import { infoTip } from '../shared/button.js';
 import { showToast } from '../shared/toast.js';
 import { wireRows } from '../shared/row.js';
 // v3.99.2: only a code a person can look up in the published catalogue is
@@ -1517,6 +1518,7 @@ function openBackupDrawer(kind, token, returnFocusTo) {
     content = drawerContent({
       kicker: 'Backup · not in the backup',
       title: 'Original files on this computer only',
+      infoHtml: infoTip({ id: 'syn-dr-originals-info', key: 'backup.originals' }),
       line: d ? d.line : 'The original files could not be counted.',
       body: d ? SP.originalsDrawerBody(d, garbledSectionHtml(state.garbled.state))
         : '<p class="kit-drawer-lede">The Curator could not read the folder of original files. Nothing was changed.</p>',

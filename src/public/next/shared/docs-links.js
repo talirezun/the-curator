@@ -207,7 +207,6 @@ export const DOCS_LINKS = {
   'shared.getting-started': { file: 'user-guide.md', anchor: 'getting-started' },
   'shared.security': { file: 'user-guide.md', anchor: 'the-two-primitives-security-model-read-this-before-you-start' },
   'shared.attribution': { file: 'shared-brain-user-guide.md', anchor: 'step-4--domains--display-name--attribution' },
-  'sync.page': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
   // v4.12.0 "computers" (package A owns these keys; the anchors may move when
   // package C rewrites §7d/§13d/§15 — test-docs-links keeps them honest).
   'backup.page': { file: 'user-guide.md', anchor: '15-sync-across-computers' },

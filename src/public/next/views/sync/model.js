@@ -17,6 +17,7 @@
 //     minutes ago"): it is a cached reading, not a live one.
 
 import { fmtCount, fmtAge, fmtSize } from '../../shared/format.js';
+import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES } from '../../shared/verbs.js';
 
 /** The tab strip's id prefix (`synt-tab-now`, `synt-panel-now`). */
 export const SYNC_TABS_ID = 'synt';
@@ -286,18 +287,17 @@ export const STATUS_UNREAD_SENTENCE = 'The sync status could not be read.';
 // files (412 MB) are only on this computer." Only a MEASURED zero of
 // originals may say everything.
 
-// New words. TODO(CONTRACT §9, shared/verbs.js — package A): SEE_WHICH_FILES,
-// SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES; they
-// move to verbs.js imports after A merges, words unchanged.
+// The page's words (CONTRACT §9): the new verbs come from shared/verbs.js,
+// ONE place for each word; REPLACE_TOKEN and DISCONNECT are this page's own.
 export const BACKUP_VERBS = Object.freeze({
-  SEE_WHICH_FILES: 'See which files ›',
-  SHOW_IN_FINDER: 'Show in Finder',
-  SHOW_IN_EXPLORER: 'Show in Explorer',
-  COPY_THE_LIST: 'Copy the list',
+  SEE_WHICH_FILES,
+  SHOW_IN_FINDER,
+  SHOW_IN_EXPLORER,
+  COPY_THE_LIST,
   REPLACE_TOKEN: 'Replace token…',
   DISCONNECT: 'Disconnect…',
 });
-export const FIX_GARBLED_NAMES = (k) => 'Fix ' + k + ' garbled file name' + (k === 1 ? '' : 's');
+export { FIX_GARBLED_NAMES };
 
 /** A change here not on GitHub for this long is a need (C-10; mirrors backup-needs.js STALE_MS). */
 export const STALE_DAYS = 3;

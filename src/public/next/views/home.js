@@ -27,7 +27,7 @@ import { isPro, onProChange, setPro } from '../shared/pro.js';
 import * as HM from './home/model.js';
 import { homePageHtml } from './home/page.js';
 import { goToTeamBrain } from './shared.js';
-import { requestProject, loadComputers, loadComputerNameModule, thisComputerLineHtml, wireThisComputerLineIn } from './memory.js';
+import { requestProject, loadComputers, thisComputerLineHtml, wireThisComputerLineIn } from './memory.js';
 import { fmtAge } from '../shared/format.js';
 import { keptReadingNeeds, whoResumes } from './projects/model.js';
 
@@ -180,7 +180,6 @@ registerView('home', {
     myToken = token;
     painted = false;
     setSidebar('', token);
-    loadComputerNameModule(() => { if (isCurrentMount(token) && painted) paint(token); });
     paint(token);
     refresh(token).catch((err) => reportAsyncMountFailure(token, err));
     return () => { painted = false; if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; } };

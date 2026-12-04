@@ -147,14 +147,19 @@ export const MARKER_WORDS = Object.freeze({
   // v4.11: 'On this project' / 'Not on this project' — a harness's place in
   // the Connect drawer's pick list (harness-surfaces D2, mockup m1).
   // v4.12.0 (n1): 'Latest note' — the session whose note "continue" resumes.
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest note']),
+  // v4.12.0 (Backup, b1-b5): 'Token works' / 'Token refused' / 'Token not
+  // checked yet', 'Not in the backup' (an original file), 'Not backed up yet',
+  // 'Last backup not known here', 'Changes not counted'. The age and count
+  // forms ("Backed up 2 h ago", "14 changes waiting") are composed by
+  // views/sync/page.js stateMark in the same markup.
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest note', 'Token works']),
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
-  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not checked', 'Connected in the Claude app only']),
-  'unknown': Object.freeze(['Unknown', UNSEEN_WORD]),
-  'error': Object.freeze(['Failed', 'Refused']),
+  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not checked', 'Connected in the Claude app only', 'Not in the backup', 'Not backed up yet']),
+  'unknown': Object.freeze(['Unknown', UNSEEN_WORD, 'Token not checked yet', 'Last backup not known here', 'Changes not counted']),
+  'error': Object.freeze(['Failed', 'Refused', 'Token refused']),
   // v4.11.1 (V-1 a): the neutral WAITING mark — work is there, nothing is
   // wrong. The caller's count form says it with countFirst: "1 person sent since".
   // v4.12.0 (one meaning per word): 'in use now' — the ONLY live-use

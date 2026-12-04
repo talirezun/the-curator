@@ -70,11 +70,9 @@ function card(brain, c, loading) {
 }
 
 
-/** An ⓘ whose key may land with package A (v4.12.0): the key, else a fallback. */
-// INTEGRATION NOTE (after package A merges): A adds `home.presence`
-// (CONTRACT §9); replace the literal key below with it.
+/** The ⓘ of "Who is working where" (CONTRACT §9, `home.presence`). */
 function tipOr(id) {
-  return infoTip({ id, key: 'home.page' });
+  return infoTip({ id, key: 'home.presence' });
 }
 
 const MONO = (label) => String(label || '?').split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';

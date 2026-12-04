@@ -34,9 +34,9 @@
 import { objectPage } from '../../shared/object-page.js';
 import { tabs, segmented } from '../../shared/tabs.js';
 import { row } from '../../shared/row.js';
-import { statusChip, markerShape } from '../../shared/status.js';
+import { statusChip, markerShape, marker, MARKER_WORDS } from '../../shared/status.js';
 import { needsBand, primaryCount } from '../../shared/bands.js';
-import { button } from '../../shared/button.js';
+import { button, infoTip } from '../../shared/button.js';
 import { icon } from '../../shared/icons.js';
 import { drawerSection, drawerGroup, drawerFacts, drawerNote } from '../../shared/drawer.js';
 import { notice } from '../../shared/notice.js';
@@ -74,7 +74,7 @@ export function panelAttrs(tab, active) {
  */
 export function syncHeader(m) {
   const pro = !!m.pro && !!m.connected;
-  const info = explainerMark('sync-page-info', 'sync.page');
+  const info = explainerMark('sync-page-info', 'backup.page');
   // Wrapped so its figures break only at a space at 375 px (the page's
   // `overflow-wrap: anywhere` broke "unkno/wn", audit 10).
   const strip = pro && Array.isArray(m.tiles) && m.tiles.length
@@ -285,13 +285,15 @@ export function syncMenuOptions({ busy } = {}) {
 // as LAYOUT (`syn-gl-*`) around kit markers — reported to the orchestrator.
 
 /**
- * A state mark with this page's words. The shape is the kit's
- * (markerShape); the WORDS ("Not in the backup", "Token works", "Backed up
- * 12 min ago", "14 changes waiting") are not in shared/status.js's closed
- * list yet. TODO(status.js MARKER_WORDS — package C owns it): add them and
- * draw marker(kind, {word}) here instead; the markup is the same.
+ * A state mark with this page's words. A fixed word is drawn by the kit's
+ * marker() from shared/status.js's closed vocabulary (v4.12.0 integration:
+ * 'Not in the backup', 'Token works', 'Token refused', …). The age and count
+ * forms ("Backed up 12 min ago", "14 changes waiting", the Time Machine
+ * sentences) are composed here in the SAME markup — markerShape, the kit's
+ * classes — since a closed list cannot hold an age.
  */
 export function stateMark(kind, word) {
+  if (Object.prototype.hasOwnProperty.call(MARKER_WORDS, kind) && MARKER_WORDS[kind].indexOf(word) !== -1) return marker(kind, { word });
   return '<span class="kit-mk kit-mk-' + esc(kind) + '" data-state="' + esc(kind) + '">' + markerShape(kind) +
     '<span class="kit-mk-word">' + esc(word) + '</span></span>';
 }
@@ -360,7 +362,7 @@ export function backupQuietLine(pro) {
  * ONE primary per view: a need's fix wins it (shared/bands.js's rule) — THROWS.
  */
 export function backupPage(m) {
-  const info = explainerMark('sync-page-info', 'sync.page');
+  const info = explainerMark('sync-page-info', 'backup.page');
   const rest = m.headline.rest ? '<span class="syn-head-rest"> ' + esc(m.headline.rest) + '</span>' : '';
   const html = '<div class="syn-head syn-head-v412" data-syn-mode="' + (m.pro ? 'pro' : 'simple') + '">' + objectPage({
     kicker: 'Backup',
@@ -400,7 +402,7 @@ export function originalsDrawerBody(d, garbledHtml) {
   });
   const keep = drawerSection({
     label: 'Ways to keep a copy',
-    body: (d.timeMachine ? '<p class="syn-dr-line">' + stateMark(d.timeMachine.kind, d.timeMachine.word) + '</p>' : '')
+    body: (d.timeMachine ? '<p class="syn-dr-line">' + stateMark(d.timeMachine.kind, d.timeMachine.word) + ' ' + infoTip({ id: 'syn-tm-info', key: 'backup.time-machine' }) + '</p>' : '')
       + '<p class="kit-drawer-lede">' + esc(d.keepCopyWords) + '</p>',
   });
   return why + doms + keep + (garbledHtml || '');

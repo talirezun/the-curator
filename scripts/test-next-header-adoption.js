@@ -412,9 +412,11 @@ section('§4  THE TWO NEW ADOPTIONS, AT NAMED SITES');
   // included), and no second page header is drawn over it.
   {
     const pg = readFileSync(join(HERE, '..', 'src', 'public', 'next', 'views', 'sync', 'page.js'), 'utf8');
-    ok('sync.js centre: the object page, with the sync.page explainer behind its one mark (recovery route included)',
-      /objectPage\(\{/.test(pg) && /explainerMark\('sync-page-info', 'sync\.page'\)/.test(pg)
-        && /git client can undo/.test(readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
+    // v4.12.0: the Backup page's mark is `backup.page` (it replaces
+    // `sync.page`, retired); the git route back is still said in its words.
+    ok('sync.js centre: the object page, with the backup.page explainer behind its one mark (recovery route included)',
+      /objectPage\(\{/.test(pg) && /explainerMark\('sync-page-info', 'backup\.page'\)/.test(pg)
+        && /a git client can\./.test(readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
     ok('sync.js centre: ...and no second page header is drawn over it', !/renderViewHeader\(\{/.test(s));
   }
   ok('neither view still imports eyebrow() — an unused import is an unadopted component',
@@ -459,8 +461,9 @@ section('§5  WHAT WAS CUT HAS NOT RETURNED, IN EITHER SHAPE');
   // explainer — and it did not come back as a .sidebar-hint either.
   ok('sync.js: no sidebar header (none at all, phase 5), and no .sidebar-hint div',
     !/variant: 'sidebar'/.test(s) && !/class="sidebar-hint"/.test(s));
-  ok('sync.js: ...and what travels is said in the sync.page explainer instead',
-    /Pages, chats and project memory travel; source files and keys stay here/.test(
+  // v4.12.0: `sync.page` is retired; `backup.page` says what travels.
+  ok('sync.js: ...and what travels is said in the backup.page explainer instead',
+    /Pages, chats and project notes travel; original files stay here/.test(
       readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
 
   // A WARNING IS NEVER BEHIND THE MARK. sync.js's cross-write refusal explains

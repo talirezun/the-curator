@@ -110,16 +110,6 @@ export const COPY_INSTRUCTIONS = 'Copy the instructions';
 export const COPY_MESSAGE = 'Copy a message for your agent harness';
 export const NEEDS_HOME_LABEL = 'Before your next session';
 
-/** An ⓘ whose words may land with package A (v4.12.0's new explainer keys):
- *  the key when shared/explainers.js has it, else the nearest existing one. */
-// INTEGRATION NOTE (package C → after package A merges): package A adds the
-// explainer keys `projects.setUpLater` and `projects.sessions` (CONTRACT §9).
-// Until then these ⓘ use the nearest existing key; at integration, replace
-// the two literal keys below (test-explainer-adoption pins every key literal).
-export function tip(id, key) {
-  if (key === 'projects.sessions') return infoTip({ id, key: 'context.memory' });
-  return infoTip({ id, key: 'projects.harness' });
-}
 
 const flow = (html, key) => (isStr(html) ? '<div class="prj-flow" data-prj-flow="' + esc(key) + '">' + html + '</div>' : '');
 const notices = (list) => (Array.isArray(list) ? list : []).map((n) => notice(n)).join('');
@@ -435,7 +425,7 @@ function sessionListRow(r) {
 export function sessionsHtml(m) {
   const out = [];
   const recent = Array.isArray(m.recent) ? m.recent : [];
-  const info = tip('prj-sessions-info', 'projects.sessions', 'context.memory');
+  const info = infoTip({ id: 'prj-sessions-info', key: 'projects.sessions' });
   if (recent.length) {
     out.push(eyebrow(RECENT_LABEL, { count: Number.isInteger(m.total) ? m.total : recent.length, info, id: 'prj-recent-h' }));
     if (m.pro) {
@@ -516,7 +506,7 @@ function gridCell(c, rowId, colId) {
   const k = ['needs-you', 'ready', 'working', 'error', 'unknown'].includes(c.kind) ? c.kind : 'off';
   return '<div class="prj-grid-slot" role="cell" data-state="' + k + '" data-col="' + esc(colId) + '"' + (c.later ? ' data-later="1"' : '') + (c.live ? ' data-live="1"' : '') + '>'
     + '<span class="prj-grid-main">' + markerShape(k, 14) + '<span class="prj-grid-word">' + esc(c.text) + '</span>'
-    + (c.later ? tip('prj-later-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-'), 'projects.setUpLater', 'projects.harness') : '')
+    + (c.later ? infoTip({ id: 'prj-later-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.set-up-later' }) : '')
     + (c.fix ? linkButton({ label: CW.fixInNext.replace(/\s*›$/, ''), attrs: { 'data-prj-act': 'needs-home', 'data-tool': rowId } }) : '')
     + '</span>'
     + '<span class="prj-grid-quiet">' + (c.live ? inUseNowMark() : esc(c.quiet || '')) + '</span></div>';

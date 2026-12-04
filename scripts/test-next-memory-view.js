@@ -13806,7 +13806,7 @@ NOT_EXECUTED.openGithubTokenSettings = 'v4.6.0 door: EXECUTED in test-settings-d
 // test-sessions-view.js and test-in-use-count.js, and the glue is driven in a
 // real browser by e2e-projects.mjs (the grid, Past sessions, Fix it in Next
 // session ›) and e2e-home.mjs (the this-computer line).
-for (const n of ['prjComputerNames', 'prjComputersRaw', 'loadComputers', 'maybeLoadComputers', 'loadComputerNameModule', 'thisComputerLineHtml',
+for (const n of ['prjComputerNames', 'prjComputersRaw', 'loadComputers', 'maybeLoadComputers', 'thisComputerLineHtml',
   'wireThisComputerLineIn', 'prjHereName', 'maybeLoadSessions', 'prjSessions', 'prjSessionOpts', 'pastDrawer', 'useSetupTool']) NOT_EXECUTED[n] = 'v4.12.0 package C glue: models EXECUTED in test-presence-view / test-sessions-view / test-in-use-count; driven by e2e-projects.mjs and e2e-home.mjs';
 for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
 

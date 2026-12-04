@@ -372,22 +372,3 @@
   .syn-gl-edge { flex: none; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; padding: var(--space-4) 0 var(--space-4) var(--space-8); border-left: 2px solid var(--border); margin-left: var(--space-12); }
   .syn-gl-line { display: none; }
 }
-
-/* ── v4.12.0: "This computer: ‹name› · Rename" and the e1 name drawer
-   (shared/computer-name.js). Here, not in shared/computer-name.css, because
-   index.html (not the Backup package's file) does not link a new sheet yet;
-   this sheet is linked on every page. Move it when index.html links one. */
-.cn-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 0; font-size: var(--text-md); color: var(--text-2); }
-.cn-line svg { color: var(--text-2); flex: none; }
-.cn-line-name { color: var(--text); font-weight: 600; }
-.cn-line-rename { background: none; border: 0; padding: 2px 2px; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; border-radius: 4px; }
-.cn-line-rename:hover { text-decoration: underline; }
-.cn-line-rename:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.cn-line-tail { color: var(--text-2); }
-.cn-field { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 16px; }
-.cn-label { font-size: var(--text-md); font-weight: 600; color: var(--text); }
-.cn-input { font: inherit; font-size: var(--text-base); padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-sunken); color: var(--text); }
-.cn-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.cn-input[aria-invalid="true"] { border-color: var(--st-fail); }
-.cn-hint { margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--text-2); }
-.cn-error { margin: 0; font-size: var(--text-sm); color: var(--st-fail); }
