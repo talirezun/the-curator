@@ -92,7 +92,7 @@ try {
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
     localStorage.setItem('curator-next-view', 'home'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
     sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: shimSource({ presence: moved }) });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: shimSource({ presence: moved, force: ['presence', 'computers'] }) });
   // Layout shift, counted from the first paint (P7-12 fluency).
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__cls = 0; window.__clsSrc = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput && e.startTime >= (window.__homeAt || 0) && (e.sources || []).some((x) => x.node && x.node.closest && x.node.closest(".hm-page"))) { window.__cls += e.value; for (const x of e.sources || []) window.__clsSrc.push([Math.round(e.value * 1000) / 1000, x.node && x.node.className ? String(x.node.className).slice(0, 40) : (x.node && x.node.nodeName), Math.round(x.previousRect.y), Math.round(x.currentRect.y), Math.round(x.previousRect.height), Math.round(x.currentRect.height)]); } }).observe({ type: "layout-shift", buffered: true }); } catch (e) {}' });
 

@@ -377,8 +377,12 @@ try {
   // Audit M3 (fix round B): a settled page runs NO animation — the hidden
   // "Checking…" place once spun forever and cost every rail press a frame.
   await delay(1500);
-  const anims = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').map((a) => (a.effect && a.effect.target && (a.effect.target.getAttribute('class') || a.effect.target.tagName)) || '?'));
-  step('a settled page runs no animation (the hidden Checking… place never spins)', anims.length === 0, JSON.stringify(anims));
+  // v4.12.0 integration: the ONE allowed motion is the "in use now" ● (C-4's
+  // live mark, kit-mk-live; static under reduced motion) — a reason on screen.
+  const anims = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running'
+    && !(a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.kit-mk-live')))
+    .map((a) => (a.effect && a.effect.target && (a.effect.target.getAttribute('class') || a.effect.target.tagName)) || '?'));
+  step('a settled page runs no animation but the "in use now" mark (the hidden Checking… place never spins)', anims.length === 0, JSON.stringify(anims));
 
   // ── R2. the note drawer ──
   await pressAt('.kit-ho-note');
@@ -1214,7 +1218,9 @@ try {
     step('n2: the relay names its lanes by computer ("Mac mini" over "this computer", "MacBook Pro")', lanes.includes('Mac mini') && lanes.includes('MacBook Pro'), JSON.stringify(lanes));
     await shot('n2-next-pro');
     // A 40-character name: the lane label never overflows into the plot.
-    const LONG = 'The studio Mac in the gallery back office';
+    // 40 characters: the name rule's maximum (a 41-character name is refused
+    // on read by the real /api/computers since the integration).
+    const LONG = 'The studio Mac in the gallery backoffice';
     writeComputerFile(LONG);
     const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__v412fx && (window.__v412fx.computers.others[0].name = ' + JSON.stringify(LONG) + ');' });
     await page.evaluate(() => location.reload());
