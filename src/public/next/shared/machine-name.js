@@ -170,11 +170,16 @@ function baseComputerName(group) {
   if (user) return { name: user.name, named: true };
   const any = newest(files.filter((f) => typeof f.name === 'string' && f.name));
   if (any) return { name: any.name, named: true };
+  // A host part becomes a name ONLY when it tidies to a model ("MacBook
+  // Air"); a raw hostname ("demo-studio") is never shown where a friendly
+  // name belongs (G3) — that computer reads "Another computer" until its
+  // own computer file names it.
   for (const m of (group && group.machineIds) || []) {
     const host = hostPart(m);
-    if (host) return { name: tidyHostPart(host), named: false };
+    const tidy = host ? tidyHostPart(host) : null;
+    if (tidy && tidy !== host) return { name: tidy, named: false };
   }
-  return { name: 'A computer', named: false };
+  return { name: 'Another computer', named: false };
 }
 
 /** A group's display name (before " · 2"). */
@@ -186,7 +191,9 @@ export function computerNames(groups, { hereName = null } = {}) {
   const out = new Map();
   for (const g of groups || []) {
     // This computer's own name is its setting (or default), not its files'.
-    const { name, named } = g.here && typeof hereName === 'string' && hereName ? { name: hereName, named: true } : baseComputerName(g);
+    let { name, named } = g.here && typeof hereName === 'string' && hereName ? { name: hereName, named: true } : baseComputerName(g);
+    // This computer is never "Another computer" (G3's fallback is for others).
+    if (g.here && !named && name === 'Another computer') name = 'This computer';
     const n = (count.get(name) || 0) + 1;
     count.set(name, n);
     out.set(g.key, { name: n > 1 ? `${name} · ${n}` : name, named });

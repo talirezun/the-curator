@@ -714,7 +714,9 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     ok(!/scope/i.test(`${ws.text} ${ws.detail}`), '…and the words say "name", never "scope"');
     // Agents setup fix round (audit minor 4): Simple names the computer as the
     // app does (mac-b, not its folder id mac-b-222222) and never the agent's id.
-    ok(ws && ws.simpleText === 'Antigravity’s last save (25 Sep, on mac-b) went under “main”, not under its own name.' && !/mac-b-222222|“antigravity”/.test(`${ws.simpleText} ${ws.simpleDetail}`),
+    // Fix round 1 (G3): a raw hostname ("mac-b") is never a name either: a
+    // computer with no computer file reads "Another computer".
+    ok(ws && ws.simpleText === 'Antigravity’s last save (25 Sep, on Another computer) went under “main”, not under its own name.' && !/mac-b|“antigravity”/.test(`${ws.simpleText} ${ws.simpleDetail}`),
       '…its Simple twin says the computer\'s name, not its folder id, and not the agent\'s internal id', ws && ws.simpleText);
     const unpushed = run({ pairs: agSave('mac-b-222222', '2026-09-25T12:00:00Z'), machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' }, instructionGit: { 'AGENTS.md': { committed: false, pushed: null } } });
     const wu = unpushed.toFix.find((f) => f.kind === 'wrong-scope');
@@ -834,8 +836,8 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     const r = run({ pairs, machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' }, marker: { present: true, namesThis: true, line: 'projects/ott', git: { repo: false } },
       sync: { configured: true, incoming: ['projects/state/ott/main/mac-b-222222/current.md'] } });
     const si = r.toFix.find((f) => f.kind === 'sync-incoming');
-    ok(si && si.text === 'mac-b saved a newer handoff; it’s waiting in your Personal Sync on GitHub.' && si.detail === 'Back up now before you start the agent.' && si.machine === 'mac-b-222222' && si.fix.kind === 'sync' && si.fix.label === 'Back up now',
-      'sync-incoming names the computer by its NAME (mac-b, not the folder id mac-b-222222; v4.2.0 fix), one line per computer', si);
+    ok(si && si.text === 'Another computer saved a newer handoff; it’s waiting in your Personal Sync on GitHub.' && si.detail === 'Back up now before you start the agent.' && si.machine === 'mac-b-222222' && si.fix.kind === 'sync' && si.fix.label === 'Back up now',
+      'sync-incoming names the computer by its NAME, never its folder id or a raw hostname (G3: "Another computer" until its file names it), one line per computer', si);
     const t = r.tools.find((x) => x.id === 'claude-code');
     ok(t.parts.mcp.travels === 'this-computer' && t.parts.skills.travels === 'this-computer' && t.parts.hooks.travels === 'this-computer' && t.parts.block.travels === 'project-git', 'tool parts: mcp/skills/hooks travel nowhere (this computer), the block by the project\'s git', t.parts);
     ok(t.block.files.length && t.block.files.every((f) => f.travels === 'project-git'), 'repository file rows (block.files) carry travels: project-git');
