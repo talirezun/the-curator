@@ -3077,6 +3077,7 @@ optional, because the context layer and the MCP bridge do not need one.
  Home
  2 things need you · backed up 12 min ago.
  This computer: Mac mini · Rename
+ (with changes waiting it reads "last backup 3 hr ago · 15 changes waiting" — never "backed up")
 
  WHO IS WORKING WHERE ⓘ          live on this computer · other computers as of their last backup
  ┌ Mac mini  this computer   live ┐   ┌ Your backup ┐   ┌ MacBook Pro  as of its last backup, 20 min ago ┐
