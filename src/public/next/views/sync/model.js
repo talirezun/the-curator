@@ -350,6 +350,9 @@ export function backupFacts(r) {
     token: tok === 'works' || tok === 'refused' ? tok : 'unknown',
     tokenCheckedAt: ov && ov.token && typeof ov.token.checkedAt === 'string' ? ov.token.checkedAt : null,
     needs: needs.filter((d) => d && typeof d.id === 'string'),
+    // Fix round 3 (R6): the needs could not be read (the server failed
+    // closed) — "can't check now", never a green "Backed up" (Home's rule).
+    needsUnknown: ov ? ov.needsUnknown === true : st.needsUnknown === true,
     // C-11 / P7-10: Back up now is the primary only when there is something
     // to send or a need. The server decides (`primary`); before it answers,
     // the same rule over what is known.
@@ -387,6 +390,8 @@ export function backupHeadline(f) {
     const first = needItems(f)[0];
     return { lead: 'Backup needs you.', rest: first ? first.reason.replace(/\.?$/, '.') : '' };
   }
+  // Fix round 3 (R6): the needs could not be read — never "backed up".
+  if (f.needsUnknown) return { lead: 'Can’t check the backup now.', rest: '' };
   if (f.heldBack) {
     return { lead: plural(f.heldBack, 'file is', 'files are') + ' not backed up.',
       rest: (f.heldBack === 1 ? 'It looks like a key or password, so it is never sent.' : 'They look like keys or passwords, so they are never sent.') };
@@ -434,6 +439,9 @@ export function glanceModel(f, now, { pro = false } = {}) {
   // R6 (fix round 2): beside a need (or a held-back file) the node says
   // "Last backup ‹age›" — Home's one wording — never a green "Backed up".
   else if (f.needs.length || f.heldBack) { thisMark = { kind: 'waiting', word: 'Last backup ' + last }; thisSub = 'nothing changed since'; }
+  // Fix round 3 (R6): the needs could not be read — Home's words, a neutral
+  // unknown mark, never a green "Backed up".
+  else if (f.needsUnknown) { thisMark = { kind: 'unknown', word: 'Last backup ' + last }; thisSub = 'can’t check now'; }
   else { thisMark = { kind: 'ready', word: 'Backed up ' + last }; thisSub = 'nothing changed since'; }
   if (f.heldBack) thisSub += ' · ' + heldBackWords(f.heldBack);
   const ghBits = [];

@@ -345,6 +345,19 @@ section('§9c R6: beside a need the node says "Last backup …" (Home’s wordin
   const g = SM.glanceModel(render(t).f, NOW);
   ok(g.thisNode.mark.kind === 'waiting' && /^Last backup /.test(g.thisNode.mark.word), 'R6: with a need and nothing to send, this computer’s node says "Last backup ‹age›", never a green "Backed up"', JSON.stringify(g.thisNode.mark));
   ok(SM.glanceModel(render(SAFE()).f, NOW).thisNode.mark.kind === 'ready', 'R6 control: with no need it is "Backed up ‹age›" ✓');
+  // Fix round 3 (R6): the needs could not be read (the server failed closed,
+  // needsUnknown) — like Home: "can’t check now", never a green "Backed up".
+  const u = SAFE(); u.overview.needs = []; u.overview.needsUnknown = true;
+  const ru = render(u);
+  const gu = SM.glanceModel(ru.f, NOW);
+  ok(gu.thisNode.mark.kind !== 'ready' && /^Last backup /.test(gu.thisNode.mark.word) && gu.thisNode.sub === 'can’t check now',
+    'R6 (fix round 3): needsUnknown → this computer’s node says "Last backup ‹age›" · "can’t check now", never a green "Backed up"', JSON.stringify(gu.thisNode));
+  const hu = SM.backupHeadline(ru.f);
+  ok(hu.lead === 'Can’t check the backup now.' && !/ backed up\./.test(hu.lead + ' ' + hu.rest), 'R6 (fix round 3): needsUnknown → the headline says "Can’t check the backup now.", never "backed up"', JSON.stringify(hu));
+  ok(!/data-state="ready"[^>]*>[^<]*Backed up/.test(ru.html) && /can’t check now/.test(text(ru.html)), 'R6 (fix round 3): the rendered page draws no green "Backed up" and says "can’t check now"');
+  const us = SAFE(); us.status.needs = []; us.status.needsCount = null; us.status.needsUnknown = true;
+  const rs = render({ ...us, overview: null });
+  ok(rs.f.needsUnknown === true && SM.backupHeadline(rs.f).lead === 'Can’t check the backup now.', 'R6 (fix round 3): before /overview answers, the status read’s needsUnknown is honoured', JSON.stringify(SM.backupHeadline(rs.f)));
 }
 
 section('§10 another computer’s name is escaped');

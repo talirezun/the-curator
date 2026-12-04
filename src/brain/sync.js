@@ -5243,8 +5243,19 @@ export async function getSyncOverview() {
   const { backupNeeds, backupPrimary } = await import('./backup-needs.js');
   const st = await getStatus();
   const pendingCount = Number.isInteger(st.changesCount) ? st.changesCount : 0;
-  const ns = await needsState({ pending: pendingCount, lastSync: st.lastSync || null });
-  const needs = backupNeeds(ns);
+  // Fix round 3 (R6): FAIL CLOSED, like statusNeeds — a needs read error is
+  // "can't check now" (needsUnknown), never "no needs" and never "backed up".
+  let ns;
+  let needs;
+  let needsUnknown = false;
+  try {
+    ns = await needsState({ pending: pendingCount, lastSync: st.lastSync || null });
+    needs = backupNeeds(ns);
+  } catch {
+    needsUnknown = true;
+    needs = [];
+    ns = ns || { lastRun: null, token: 'unknown', tokenCheckedAt: null, oldestPendingAt: null, report: null };
+  }
   let pendingDomains = [];
   try {
     const pend = await getPendingChanges({ cap: 0 });
@@ -5267,13 +5278,14 @@ export async function getSyncOverview() {
     configured: true,
     // "Backed up" only when nothing waits, nothing needs you and nothing is
     // held back (a credential-shaped file Sync never sends) — audit F2.
-    headline: { wikiBackedUp: pendingCount === 0 && needs.length === 0 && !(Number.isInteger(st.heldBack) && st.heldBack > 0), originals: originals ? { count: originals.count, bytes: originals.bytes } : null },
+    headline: { wikiBackedUp: pendingCount === 0 && needs.length === 0 && !needsUnknown && !(Number.isInteger(st.heldBack) && st.heldBack > 0), originals: originals ? { count: originals.count, bytes: originals.bytes } : null },
     thisComputer: { lastBackupAt: st.lastSync || null, pending: pendingCount, pendingDomains, oldestPendingAt: ns.oldestPendingAt },
     remote,
     token: { state: ns.token, checkedAt: ns.tokenCheckedAt },
     lastRun: ns.lastRun,
     report: ns.report,
     needs,
+    ...(needsUnknown ? { needsUnknown: true } : {}),
     primary: backupPrimary({ pending: pendingCount, needs }),
   };
 }

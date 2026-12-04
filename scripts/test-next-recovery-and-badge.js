@@ -361,6 +361,10 @@ eq(syncBadgeTitle(2), 'Backup — 2 files not backed up yet', 'two changes are p
 eq(syncBadgeTitle(14, undefined, undefined, 1), 'Backup — 1 thing needs you; 14 files not backed up yet',
   'with a need: the tooltip says the need first, then the pending count (OQ-3)');
 eq(syncBadgeTitle(0, undefined, undefined, 2), 'Backup — 2 things need you', 'two needs are plural');
+// Fix round 3 (R6): the server could not read the needs (needsUnknown) — the
+// rail says so, like Home; never the quiet "Backup" that reads as fine.
+eq(syncBadgeTitle(0, undefined, undefined, 0, true), 'Backup — can\u2019t check now', 'R6 (fix round 3): needsUnknown → "Backup — can’t check now", never the quiet "Backup"');
+eq(syncBadgeTitle(0, undefined, undefined, 0, false), 'Backup', 'R6 control: needs known and none → the quiet "Backup"');
 ok(!/["]/.test(syncBadgeTitle(2)),
   'the title never emits a double quote (it is interpolated into a title="…" attribute)');
 

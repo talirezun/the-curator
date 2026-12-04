@@ -2342,7 +2342,7 @@ function renderRail() {
     navBtns +
     '<div class="rail-spacer"></div>' +
     '<button type="button" class="rail-theme-toggle" id="rail-theme-toggle" title="Switch theme" aria-label="Switch theme"></button>' +
-    '<button class="rail-btn rail-btn-sm" data-view="sync" title="' + syncBadgeTitle(_syncPendingCount, undefined, undefined, _syncNeedsCount) + '" aria-label="' + syncMeta.title + '">' +
+    '<button class="rail-btn rail-btn-sm" data-view="sync" title="' + syncBadgeTitle(_syncPendingCount, undefined, undefined, _syncNeedsCount, _syncNeedsUnknown) + '" aria-label="' + syncMeta.title + '">' +
       icon(syncMeta.icon, 18) +
       '<span class="rail-cap" aria-hidden="true">' + escapeHtml(syncMeta.caption) + '</span>' +
       syncBadgeMarkup(_syncNeedsCount) +
@@ -2583,6 +2583,9 @@ let _syncPendingCount = 0;
 // tooltip ("14 files not backed up yet"), because ◆ means needs you and
 // nothing else (V-1), and a pending change is a state, not a need.
 let _syncNeedsCount = 0;
+// Fix round 3 (R6): the server could not read the needs (needsUnknown) —
+// the tooltip says "can't check now", like Home; never a quiet "Backup".
+let _syncNeedsUnknown = false;
 // PURE. The needs count from a status read: `needsCount` when it is a whole
 // number, else the length of `needs`, else 0 (fail quiet — never a guess).
 function syncNeedsFromStatus(status) {
@@ -2673,8 +2676,10 @@ function syncBadgeMarkup(needs) {
 // failed check was GitHub refusing the saved token, the tooltip says so and
 // where to fix it (the rail button itself opens Sync), instead of the vague
 // "could not check". Absent, the function is byte-identical to before.
-function syncBadgeTitle(count, behind, remoteCode, needs) {
+function syncBadgeTitle(count, behind, remoteCode, needs, needsUnknown) {
   const parts = [];
+  // Fix round 3 (R6): a needs read error is said, never a quiet "Backup".
+  if (needsUnknown === true) parts.push('can\u2019t check now');
   // v4.12.0: the badge is ◆ needs; the tooltip says it first, then the
   // pending count that used to be the badge (OQ-3).
   if (Number.isInteger(needs) && needs > 0) parts.push(needs + (needs === 1 ? ' thing needs' : ' things need') + ' you');
@@ -2735,7 +2740,7 @@ function applySyncBadge() {
   // title, on every view — leaving the Sync page never hides that it runs.
   const run = currentSyncRun();
   btn.classList.toggle('is-syncing', !!run);
-  btn.title = run ? syncRunTitle(run.kind) : syncBadgeTitle(_syncPendingCount, _syncBehindCount, _syncRemoteErrorCode, _syncNeedsCount)
+  btn.title = run ? syncRunTitle(run.kind) : syncBadgeTitle(_syncPendingCount, _syncBehindCount, _syncRemoteErrorCode, _syncNeedsCount, _syncNeedsUnknown)
     + (_syncBadgeChecking ? ' \u2014 checking\u2026' : '');
   // The button's accessible name carries what the badge counts (fix round A).
   btn.setAttribute('aria-label', btn.title);
@@ -2743,7 +2748,7 @@ function applySyncBadge() {
   // tooltip on hover and keyboard focus ("17 files not backed up yet"), drawn
   // by shell.css from data-tip; the native title is dropped then, so the two
   // never show at once.
-  if (!run && (_syncNeedsCount > 0 || _syncPendingCount > 0)) { btn.setAttribute('data-tip', btn.title); btn.removeAttribute('title'); }
+  if (!run && (_syncNeedsCount > 0 || _syncPendingCount > 0 || _syncNeedsUnknown)) { btn.setAttribute('data-tip', btn.title); btn.removeAttribute('title'); }
   else btn.removeAttribute('data-tip');
   // v4.12.0 (OQ-3): ◆ N needs only; nothing at 0, whatever is pending.
   const needs = _syncNeedsCount;
@@ -2833,12 +2838,14 @@ export async function refreshSyncBadge() {
   const hold = setTimeout(() => { if (mine === _syncBadgeReads) setSyncBadgeChecking(true); }, SYNC_BADGE_CHECKING_HOLD_MS);
   let next = 0;
   let needs = 0;
+  let unknown = false;
   try {
     const res = await fetch('/api/sync/status');
     if (res.ok) {
       const st = await res.json();
       next = syncPendingFromStatus(st);
       needs = syncNeedsFromStatus(st);
+      unknown = !!st && st.configured === true && st.needsUnknown === true;
     }
   } catch {
     next = 0; // rule 3: fail quiet, never a stale or guessed number
@@ -2848,6 +2855,7 @@ export async function refreshSyncBadge() {
   if (mine === _syncBadgeReads) _syncBadgeChecking = false;
   _syncPendingCount = next;
   _syncNeedsCount = needs;
+  _syncNeedsUnknown = unknown;
   try { applySyncBadge(); } catch { /* rail missing/detached — nothing to show */ }
 }
 
