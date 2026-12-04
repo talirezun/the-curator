@@ -38,7 +38,8 @@ const iso = (ms) => new Date(ms).toISOString();
 const latin1 = (s) => Buffer.from(s, 'utf8').toString('latin1');
 
 function git(args, { env = {}, cwd } = {}) {
-  return execFileSync('git', args, { cwd, env: { ...process.env, GIT_AUTHOR_NAME: 'The Curator', GIT_AUTHOR_EMAIL: 'thecurator@local',
+  // R6 (fix round 2): never the person's own git config (a hook, a signing key, a template).
+  return execFileSync('git', args, { cwd, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 'The Curator', GIT_AUTHOR_EMAIL: 'thecurator@local',
     GIT_COMMITTER_NAME: 'The Curator', GIT_COMMITTER_EMAIL: 'thecurator@local', ...env }, stdio: ['pipe', 'pipe', 'pipe'] }).toString();
 }
 const dated = (ms) => ({ GIT_AUTHOR_DATE: iso(ms), GIT_COMMITTER_DATE: iso(ms) });

@@ -2881,7 +2881,9 @@ export function parseNameStatusZ(out) {
  * account for `total` whenever it is false.
  */
 function pendingGroup(entries, { base, cap, held = () => false, unnamed = () => false }) {
-  const byDomain = {};
+  // R6 (fix round 2): no prototype — a folder named "__proto__" or
+  // "constructor" is counted like any other.
+  const byDomain = Object.create(null);
   const files = [];
   let total = 0;
   let heldBack = 0;
@@ -4139,7 +4141,9 @@ async function countIncoming(rev = 'origin/main') {
   // pull — so the domains add up to `files` (sync fix round, audit 5: the
   // breakdown left it out while `files` counted it). Only the Sync page's
   // LIST withholds such a name (GET /api/sync/pending's `down.unnamed`).
-  const byDomain = {};
+  // R6 (fix round 2): no prototype — a folder named "__proto__" or
+  // "constructor" is counted like any other.
+  const byDomain = Object.create(null);
   try {
     const { stdout: raw } = await gitRead(['diff', '--name-only', '-z', `${base}..${rev}`]);
     for (const p of zList(raw)) {
@@ -5202,7 +5206,9 @@ async function statusNeeds({ pending, lastSync }) {
     const st = await needsState({ pending, lastSync });
     const needs = backupNeeds(st);
     return { needs, needsCount: needs.length };
-  } catch { return { needs: [], needsCount: 0 }; }
+  // R6 (fix round 2): FAIL CLOSED — a read error is "can't check now"
+  // (needsCount null, needsUnknown), never "no needs".
+  } catch { return { needs: [], needsCount: null, needsUnknown: true }; }
 }
 
 /**
@@ -5214,12 +5220,17 @@ async function statusNeeds({ pending, lastSync }) {
  * words. Largest first, then by name.
  */
 export async function pendingDomainRows(byDomain) {
-  const { domainDisplayName } = await import('./files.js');
+  const { domainDisplayName, listDomains } = await import('./files.js');
+  // R6 (fix round 2): a folder without CLAUDE.md is not a domain — it is a
+  // row ("a folder"), never counted in "in N domains".
+  let domains = null;
+  try { domains = new Set(await listDomains()); } catch { domains = null; }
   const rows = [];
   for (const [domain, count] of Object.entries(byDomain || {})) {
     if (domain === '.curator' || !Number.isInteger(count) || count <= 0) continue;
-    const name = domain === '' ? 'files at the top of the folder' : await domainDisplayName(domain);
-    rows.push({ domain, name, count });
+    const isDomain = domain !== '' && (!domains || domains.has(domain));
+    const name = domain === '' ? 'files at the top of the folder' : isDomain ? await domainDisplayName(domain) : domain;
+    rows.push({ domain, name, count, ...(domain !== '' && !isDomain ? { isDomain: false } : {}) });
   }
   return rows.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }

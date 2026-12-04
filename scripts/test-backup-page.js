@@ -330,6 +330,14 @@ section('§9b R2: a failed domain that was not put back is never "nothing rename
   ok(!/nothing there was renamed/.test(half.line) && /may be half-renamed — check again/.test(half.line), 'R2: NOT put back → "some names there may be half-renamed — check again", never "nothing renamed"', half.line);
 }
 
+section('§9c R6: beside a need the node says "Last backup …" (Home’s wording)');
+{
+  const t = SAFE(); t.overview.needs = [{ id: 'token-refused' }];
+  const g = SM.glanceModel(render(t).f, NOW);
+  ok(g.thisNode.mark.kind === 'waiting' && /^Last backup /.test(g.thisNode.mark.word), 'R6: with a need and nothing to send, this computer’s node says "Last backup ‹age›", never a green "Backed up"', JSON.stringify(g.thisNode.mark));
+  ok(SM.glanceModel(render(SAFE()).f, NOW).thisNode.mark.kind === 'ready', 'R6 control: with no need it is "Backed up ‹age›" ✓');
+}
+
 section('§10 another computer’s name is escaped');
 {
   const evil = SAFE();

@@ -304,6 +304,26 @@ ok(await sync.changesWaitingFor('not-a-sha') === null, 'H2: an unreadable commit
 await sync.sync();
 ok((await sync.incomingStatePaths()).length === 0, 'H1: after B’s Back up now nothing waits for it to bring in');
 
+// ── §8 ───────────────────────────────────────────────────────────────────
+// R6 (fix round 2): the pending changes by domain have no prototype (a
+// folder named "constructor" counts as 1), and a folder without CLAUDE.md is
+// not a domain in "in N domains".
+section('§8 R6 pending changes by folder');
+B.use();
+mkdirSync(path.join(B.domains, 'constructor', 'wiki'), { recursive: true });
+writeFileSync(path.join(B.domains, 'constructor', 'CLAUDE.md'), 'schema\n');
+mkdirSync(path.join(B.domains, 'attachments'), { recursive: true });
+writeFileSync(path.join(B.domains, 'attachments', 'a.png'), 'png');
+const pend8 = await sync.getPendingChanges({ cap: 0 });
+const bd8 = (pend8 && pend8.up && pend8.up.byDomain) || {};
+ok(bd8.constructor === 1, 'R6: a folder named "constructor" counts 1 (no prototype)', JSON.stringify(bd8) + ' ' + typeof bd8.constructor);
+const rows8 = await sync.pendingDomainRows(bd8);
+const att = rows8.find((r) => r.domain === 'attachments');
+const con = rows8.find((r) => r.domain === 'constructor');
+ok(att && att.isDomain === false && con && con.isDomain !== false, 'R6: a folder without CLAUDE.md is a row marked not-a-domain; a domain is not', JSON.stringify(rows8));
+const SM8 = await import('../src/public/next/views/sync/model.js');
+ok(/^in 1 domain and 1 other folder · /.test(SM8.domainCountsWords(rows8)), 'R6: "in 1 domain and 1 other folder" — the folder is not counted as a domain', SM8.domainCountsWords(rows8));
+
 __setSyncInstallIdForTest(null);
 rmSync(ROOT_TMP, { recursive: true, force: true });
 console.log(`\ntest-computers-file: ${passed} passed, ${failed} failed`);

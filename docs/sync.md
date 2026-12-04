@@ -408,11 +408,13 @@ The rail calls it **Backup**; the page is **Backup and your computers**. It answ
 
 | When | It says | Fix |
 |---|---|---|
-| Changes here have not reached GitHub for 3 days or more | *14 changes not backed up for 4 days* | **Back up now** |
+| Changes here have not reached GitHub for 3 days or more | *14 changes not backed up · the oldest is 4 days old* | **Back up now** |
 | The last backup failed (token refused, push refused, a merge that stopped) | *The last backup failed* / *GitHub refused the token* / *A backup stopped halfway* | **Back up now** or **Replace token…** |
 | A key or password is in the repository | *A key or password is in the backup* | **See which file** |
 | A folder has its own git history, so it is not backed up | *A folder is not backed up* | **See which folder** |
 | Connected but never backed up | *Not backed up yet* | **Back up now** |
+
+**How old a change is.** The oldest change counts from the later of each file's *modified* and *changed* times (the file's ctime). That way a file copied in with an old date (a 2019 PDF, a restored folder) is not mistaken for a change made days ago. The trade-off: anything that touches only a file's metadata — its permissions, a move, a restore — makes it read as freshly changed, so a need can come a little later than the content's real age. If the page cannot read the needs at all, it says *can't check now*, never that nothing needs you.
 
 These are **not** needs, only states: changes waiting to come in from another computer, another computer that has not backed up for a while (its own node shows it, ○), and original files (by design). The **◆ on the rail's Backup icon** shows only these needs and their count; with nothing unsafe there is no badge, however many changes are waiting. Hover or focus the icon to read the waiting count (*14 files not backed up yet*).
 

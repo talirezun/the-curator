@@ -318,6 +318,8 @@ export function backupWords(s, now = Date.now()) {
   const pending = num(s.changesCount);
   const needs = num(s.needsCount) !== null ? s.needsCount : (Array.isArray(s.needs) ? s.needs.length : 0);
   const held = num(s.heldBack) || 0;
+  // R6 (fix round 2): the needs could not be read — "can't check now", never "backed up".
+  if (s.needsUnknown === true) return 'last backup ' + age + ' · can’t check now';
   if (pending !== null && pending > 0) return 'last backup ' + age + ' · ' + fmtCount(pending) + (pending === 1 ? ' change waiting' : ' changes waiting');
   if (needs > 0 || held > 0 || pending === null) return 'last backup ' + age;
   return 'backed up ' + age;

@@ -342,5 +342,11 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
   ok(PM.monogram('claude-desktop', 'Claude app') === 'CA', 'E3: the Claude app chip reads "CA"');
 }
 
+section('§11 R6 — the backup needs could not be read: "can’t check now", never "backed up"');
+{
+  const w = HM.backupWords({ configured: true, lastSync: ago(3), changesCount: 0, needs: [], needsCount: null, needsUnknown: true }, NOW);
+  ok(/can’t check now/.test(w) && !/backed up/.test(w), 'R6: needsUnknown → "last backup 3 hours ago · can’t check now"', w);
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

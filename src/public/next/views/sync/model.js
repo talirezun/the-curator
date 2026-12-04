@@ -431,6 +431,9 @@ export function glanceModel(f, now, { pro = false } = {}) {
     thisMark = { kind: stale ? 'needs-you' : 'waiting', word: plural(f.pending, 'change', 'changes') + ' waiting' };
     thisSub = (last ? 'last backup ' + last : 'no backup yet') + (nDom ? ' · in ' + plural(nDom, 'domain', 'domains') : '');
   } else if (!f.lastBackupAt) { thisMark = { kind: 'off', word: 'Not backed up yet' }; thisSub = 'nothing from here is on GitHub yet'; }
+  // R6 (fix round 2): beside a need (or a held-back file) the node says
+  // "Last backup ‹age›" — Home's one wording — never a green "Backed up".
+  else if (f.needs.length || f.heldBack) { thisMark = { kind: 'waiting', word: 'Last backup ' + last }; thisSub = 'nothing changed since'; }
   else { thisMark = { kind: 'ready', word: 'Backed up ' + last }; thisSub = 'nothing changed since'; }
   if (f.heldBack) thisSub += ' · ' + heldBackWords(f.heldBack);
   const ghBits = [];
@@ -592,11 +595,15 @@ export function domainShown(d) {
  */
 export function domainCountsWords(doms) {
   const list = (doms || []).filter((d) => d && d.domain !== '.curator');
-  const named = list.filter((d) => d.domain !== '');
+  // R6 (fix round 2): only real domains count in "in N domains"; another
+  // folder (no CLAUDE.md) is said as a folder.
+  const named = list.filter((d) => d.domain !== '' && d.isDomain !== false);
+  const folders = list.filter((d) => d.domain !== '' && d.isDomain === false);
   const loose = list.find((d) => d.domain === '');
   const shown = list.slice(0, 3).map((d) => domainShown(d) + ' ' + fmtCount(d.count));
   const more = list.length - shown.length;
   return (named.length ? 'in ' + plural(named.length, 'domain', 'domains') : 'outside any domain')
+    + (folders.length && named.length ? ' and ' + plural(folders.length, 'other folder', 'other folders') : '')
     + (loose && named.length ? ' and the top of the folder' : '')
     + ' · ' + shown.join(' · ') + (more > 0 ? ' · and ' + fmtCount(more) + ' more' : '');
 }
