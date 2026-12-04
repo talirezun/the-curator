@@ -615,12 +615,15 @@ try {
 
   // ── 10a. The rail's footer is named for what it shows (fix round A, gate:
   //    "52" on Backup read as errors; the theme icon had no label). ─────────
-  step('the Backup badge is named for what it counts ("N files not backed up yet"), for a pointer and a screen reader', await page.evaluate(() => {
+  // v4.12.0 OQ-3: the badge is ◆ N for NEEDS only — this world has changes
+  // waiting and no need, so there is NO badge; the count is the button's
+  // name and its visible tooltip.
+  step('the Backup rail item: no badge without a need (OQ-3); "N files not backed up yet" is its name and tooltip, for a pointer and a screen reader', await page.evaluate(() => {
     const b = document.querySelector('#rail .rail-btn[data-view="sync"]');
-    const badge = b && b.querySelector('.rail-badge');
+    const noBadge = !!b && !b.querySelector('.rail-badge');
     // Gate final #9: for a pointer it is a VISIBLE tooltip (data-tip, drawn on
     // hover and focus), the native title dropped so the two never show at once.
-    return !!badge && /\d+ files? not backed up yet/.test(b.getAttribute('aria-label') || '') && /\d+ files? not backed up yet/.test(b.getAttribute('data-tip') || '')
+    return noBadge && /\d+ files? not backed up yet/.test(b.getAttribute('aria-label') || '') && /\d+ files? not backed up yet/.test(b.getAttribute('data-tip') || '')
       && !b.hasAttribute('title') && getComputedStyle(b, '::after').display === 'none';
   }), await page.evaluate(() => { const b = document.querySelector('#rail .rail-btn[data-view="sync"]'); return b && b.getAttribute('aria-label'); }));
   step('the theme button says what it does', await page.evaluate(() => /^Switch to (light|dark) theme$/.test((document.getElementById('rail-theme-toggle') || {}).getAttribute?.('aria-label') || '')));
