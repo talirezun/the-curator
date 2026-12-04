@@ -116,7 +116,9 @@ export function presenceHtml(m, o = {}) {
     : '';
   return '<section class="hm-presence" aria-labelledby="hm-presence-h">'
     + '<div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-presence-h">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
-    + '<span class="hm-sec-aside">' + esc(o.pro ? 'last 24 hours' : PRESENCE_WORDS.aside) + '</span></div>'
+    // H11: one time window per card — the presence card keeps its own words
+    // in both modes; "last 24 hours" is the Activity card's alone.
+    + '<span class="hm-sec-aside">' + esc(PRESENCE_WORDS.aside) + '</span></div>'
     + '<div class="hm-pc-map' + (m.others.length ? '' : ' is-alone') + '">' + here + link + others + '</div></section>';
 }
 
@@ -132,8 +134,12 @@ function presenceWait() {
 export function activityHtml(a) {
   if (!a || (!a.here.length && !a.others.length)) return '';
   const hours = (b) => b.map((n, i) => ({ label: (24 - i) + ' h ago', n }));
-  const here = a.here.map((r) => '<div class="hm-act-row"><span class="hm-act-name">' + esc(r.label) + '</span>'
-    + activityBars({ label: r.label + ', calls per hour, last 24 hours', unit: 'calls', buckets: hours(r.buckets), width: 360, height: 20 }) + '</div>').join('');
+  // H11 (fix round 2): each row says its unit — "N calls" — and the row's
+  // tooltip says what a bar is (calls to The Curator in one hour).
+  const total = (b) => b.reduce((t, n) => t + (Number.isInteger(n) ? n : 0), 0);
+  const here = a.here.map((r) => '<div class="hm-act-row" title="' + esc(r.label + ': calls to The Curator per hour') + '"><span class="hm-act-name">' + esc(r.label) + '</span>'
+    + activityBars({ label: r.label + ', calls per hour, last 24 hours', unit: 'calls', buckets: hours(r.buckets), width: 360, height: 20 })
+    + '<span class="hm-act-saves hm-act-unit">' + esc(fmtCount(total(r.buckets)) + (total(r.buckets) === 1 ? ' call' : ' calls')) + '</span></div>').join('');
   const others = a.others.map((r) => '<div class="hm-act-row"><span class="hm-act-name">' + esc(r.label) + '<span class="hm-pc-line">' + esc(r.computer) + '</span></span>'
     + '<span class="hm-act-saves">' + esc(fmtCount(r.count) + (r.count === 1 ? ' save' : ' saves') + ' · ' + r.line) + '</span></div>').join('');
   // G11: the time is said under the bars (24 h ago · 12 h ago · now); the

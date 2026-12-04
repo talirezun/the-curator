@@ -3894,8 +3894,10 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
       // headline is line three; "N scopes" is gone (Pro adds the work-stream
       // count, in the store's own uncapped figure).
       const figure = [toolsText || null,
-        pro && Number.isInteger(p.distinctScopeCount ?? p.scopeCount)
-          ? fmtCount(p.distinctScopeCount ?? p.scopeCount) + ' work-stream' + ((p.distinctScopeCount ?? p.scopeCount) === 1 ? '' : 's') : null]
+        // H11 (fix round 2): Pro's count says "sessions" (C-5's word), and
+        // nothing at 0 — never "0 work-streams" beside "no save yet".
+        pro && Number.isInteger(p.distinctScopeCount ?? p.scopeCount) && (p.distinctScopeCount ?? p.scopeCount) > 0
+          ? fmtCount(p.distinctScopeCount ?? p.scopeCount) + ' session' + ((p.distinctScopeCount ?? p.scopeCount) === 1 ? '' : 's') : null]
         .filter(Boolean).join(' · ');
       return renderSidebarRow({
         alias: 'mem',
@@ -4438,7 +4440,8 @@ function prjNowModel(read) {
       title: (split && split.headline) || (newest && newest.headline) || (newest && newest.scope) || 'Handoff',
       line: c.line,
       counts: c.counts,
-      size: newest && Number.isInteger(newest.bytes) ? fmtSize(newest.bytes) : '',
+      // H11 (fix round 2): no byte count on the note card (the drawer has it).
+      size: '',
       targetId: openIsNewest ? 'mem-ws-active' : 'prj-note-open',
     };
   } else if (nd && nd.current && !nd.current.present) {
@@ -4455,7 +4458,7 @@ function prjNowModel(read) {
       title: newest.headline || newest.scope,
       line: '',
       counts: [],
-      size: Number.isInteger(newest.bytes) ? fmtSize(newest.bytes) : '',
+      size: '',
       targetId: openIsNewest ? 'mem-ws-active' : 'prj-note-open',
     };
   } else {

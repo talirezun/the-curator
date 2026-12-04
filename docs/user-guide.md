@@ -3142,7 +3142,8 @@ optional, because the context layer and the MCP bridge do not need one.
   temporary folder is never printed.
 - The rail's **Home** icon carries the same **◆ N**.
 - **Pro** adds a 24-hour activity strip under the picture (this computer's calls per hour per
-  harness, from its own log; another computer's saves, as of its last backup) and the picture
+  harness, from its own log, each row saying its total, *N calls*, with a tooltip for what one bar
+  is; another computer's saves, as of its last backup) and the picture
   *how your knowledge moves* under the cards. Everything else is the same in both modes.
 
 ### Your computers — their names

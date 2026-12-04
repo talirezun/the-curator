@@ -221,6 +221,16 @@ console.log('\n§9 H10 Pro explains a check it cannot make');
   ok(resumes > 0 && said === resumes, 'H10: where the harness Resumes anyway, the cell says "it still resumes: it saved from here" (' + said + '/' + resumes + ')');
 }
 
+// ── §10 fix round 2 (H11): h2's bars say their unit; one window per card ──
+console.log('\n§10 H11 units and windows');
+{
+  const a = HM.activityModel(PRES, { now: NOW });
+  const ah = HP.activityHtml(a);
+  ok(a && a.here.length > 0 && /class="hm-act-saves hm-act-unit">\d+ calls?</.test(ah) && /title="[^"]*calls to The Curator per hour"/.test(ah), 'H11: each activity row says "N calls" and its tooltip says what a bar is', ah.slice(0, 300));
+  const pro = homeHtml(PRES, true);
+  ok(!/hm-sec-aside">last 24 hours/.test(pro), 'H11: the presence card keeps its own window in Pro ("last 24 hours" is the Activity card’s alone)');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + pass + '   Failed: ' + fail);
 process.exit(fail ? 1 : 0);

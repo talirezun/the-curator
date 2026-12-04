@@ -217,6 +217,10 @@ try {
   await until('the sessions table', () => !!document.querySelector('[data-kit-table="prj-sessions"]'), null, 20000);
   const n2 = await page.evaluate(() => [...document.querySelectorAll('.prj-sess-scope')].map((x) => x.textContent.trim()));
   step('n2 G13: no harness id under a session title in Pro', !n2.some((t) => /^(antigravity|claude-code|codex)$/.test(t)), JSON.stringify(n2));
+  const n2t = await page.evaluate(() => document.querySelector('.prj-page').textContent.replace(/\s+/g, ' '));
+  step('n2 H11: no byte count on the note card, no "0 work-streams" in the sidebar', !/\d+ bytes\b/.test(n2t) && !/\b0 work-streams?\b/.test(n2t) && !/work-stream/.test(await page.evaluate(() => (document.querySelector('#sidebar, .sidebar, [data-sidebar]') || document.body).textContent)), (n2t.match(/\d+ bytes|0 work-streams?/) || [''])[0]);
+  step('n2 H1: MacBook Pro\'s lane says "1 newer save waiting"', /1 newer save waiting/.test(await page.evaluate(() => (document.querySelector('[data-prj-panel="now"]') || document.body).innerHTML)));
+  step('n2 H7: "note", never "handoff" or "Personal Sync" on screen', !/handoff|Personal Sync/i.test(n2t), (n2t.match(/.{40}(handoff|Personal Sync).{20}/i) || [''])[0]);
   await shot('n2-next-pro');
   await setPro(false);
   await page.setViewport(375, 812, 2);
@@ -232,6 +236,8 @@ try {
     return bad;
   });
   step('p2 G12: every row\'s chevron sits at the right edge at 375 px', chev.length === 0, JSON.stringify(chev));
+  const p2o = await page.evaluate(() => { const st = document.querySelector('.prj-page .kit-op-status'); const ac = document.querySelector('.prj-page .kit-op-acts'); return st && ac ? ac.getBoundingClientRect().top >= st.getBoundingClientRect().bottom - 1 : null; });
+  step('p2 H11: at 375 px "Connect an agent harness" sits below the state sentence', p2o === true, String(p2o));
   await shot('p2-next-375');
   await page.setViewport(1440, 1000, 1);
 

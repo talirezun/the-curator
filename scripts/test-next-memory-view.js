@@ -1231,8 +1231,8 @@ eq('meta: no state and no brief',
 // v3.72.1 (truth audit F10): "session" is the product's word for an MCP agent
 // session since v3.70.0, and a project whose agents READ but never saved has
 // sessions — the AGENT SESSIONS tile counts them. What is absent is a HANDOFF.
-eq('meta: a brief but no handoff is its OWN state, not "nothing" — and says HANDOFF, not "sessions"',
-  projectMetaLine({ scopeCount: 0, hasBrief: true, ageSeconds: null }), 'brief only — no handoff saved yet');
+eq('meta: a brief but no handoff is its OWN state, not "nothing" — and says NOTE (H7, fix round 2: never "handoff" on screen), not "sessions"',
+  projectMetaLine({ scopeCount: 0, hasBrief: true, ageSeconds: null }), 'brief only — no note saved yet');
 eq('meta: one scope singularises',
   projectMetaLine({ scopeCount: 1, hasBrief: true, ageSeconds: 60 }), '1 scope · 1 min ago');
 eq('meta: several scopes pluralise',
@@ -13807,7 +13807,7 @@ NOT_EXECUTED.openGithubTokenSettings = 'v4.6.0 door: EXECUTED in test-settings-d
 // real browser by e2e-projects.mjs (the grid, Past sessions, Fix it in Next
 // session ›) and e2e-home.mjs (the this-computer line).
 for (const n of ['prjComputerNames', 'prjComputersRaw', 'loadComputers', 'maybeLoadComputers', 'thisComputerLineHtml',
-  'wireThisComputerLineIn', 'prjHereName', 'maybeLoadSessions', 'prjSessions', 'prjSessionOpts', 'pastDrawer', 'useSetupTool']) NOT_EXECUTED[n] = 'v4.12.0 package C glue: models EXECUTED in test-presence-view / test-sessions-view / test-in-use-count; driven by e2e-projects.mjs and e2e-home.mjs';
+  'wireThisComputerLineIn', 'prjHereName', 'maybeLoadSessions', 'prjSessions', 'prjSessionOpts', 'pastDrawer', 'useSetupTool', 'prjSavesWaiting']) NOT_EXECUTED[n] = 'v4.12.0 package C glue: models EXECUTED in test-presence-view / test-sessions-view / test-in-use-count; driven by e2e-projects.mjs and e2e-home.mjs';
 for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
 
 ok('the census enumerated this view\'s top-level functions FROM DISK',
