@@ -164,6 +164,10 @@ const sandboxSrc =
   `function isAnyWriteBusy() { return false; }\n` +
   `function getDomainWriteLabel() { return null; }\n` +
   `function backupReportHtml() { return ''; }\n` +
+  // v4.12.0: the this-computer line (its own suite, test-computer-name-drawer)
+  // and the report's warnings (test-sync-behaviour) are out of scope here.
+  `function backupWarningsHtml() { return ''; }\n` +
+  `function thisComputerLine() { return ''; }\n` +
   `function isPro() { return false; }\n` +
   `function thisMachine() { return 'Mac'; }\n` +
   `function renderListboxHtml(cfg) { return '<button id="' + cfg.id + '">···</button>'; }\n` +
@@ -206,7 +210,9 @@ section('0. v4.5.1 — a page painted from a kept read says it is checking');
   // Phase 5: the counts are the ONE status sentence now; the mark follows it
   // inside the same paragraph (shared/object-page.js `statusMark`).
   const note = (kept.match(/<p class="kit-op-status">([\s\S]*?)<\/p>/) || [, ''])[1];
-  ok(/3 changes here are not on GitHub yet; [^<]*\.<\/span><span class="sync-checking"> \u2014 checking\u2026<\/span>$/.test(note),
+  // v4.12.0 (C-11): the sentence is the Backup headline ("3 changes" + " on
+  // this computer are not backed up."); the mark still follows it.
+  ok(/3 changes<\/span><span class="syn-head-rest"> on this computer are not backed up\.<\/span><span class="sync-checking"> \u2014 checking\u2026<\/span>$/.test(note),
     'a page painted from the KEPT read says "— checking…" right after the counts in its status sentence, from its first paint (the old count is never shown as current)');
   // Final round (re-audit open 1/3, x6): the mark is drawn HELD until the
   // view's 150 ms timer sets checkingShown; the stylesheet keeps a held mark
@@ -322,9 +328,15 @@ section('8. The connection reading (phase 5: the object page\'s ONE sentence; th
   // the rendered string here.
   const html = renderConfigured(statusFixture);
   const status = ((html.match(/<p class="kit-op-status">([\s\S]*?)<\/p>/) || [, ''])[1]).replace(/<[^>]+>/g, '');
-  ok(status.startsWith('Backed up to github.com/example/knowledge-base.'), 'the repository it is connected TO is in the one sentence');
-  ok(/No sync recorded yet on this computer\./.test(status) && !/never/i.test(status),
-    'with no sync recorded the sentence says "No sync recorded yet on this computer", never "never"');
+  // v4.12.0 (C-11): RETIRED BY NAME — "the repository it is connected TO is
+  // in the one sentence" and "…says 'No sync recorded yet on this computer'":
+  // the headline answers "is it backed up"; the repository is on the
+  // Connection row and the glance, and a computer with no backup says
+  // "no backup yet" there. The same facts must reach the screen:
+  const words = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  ok(/Connected to github\.com\/example\/knowledge-base/.test(words), 'the repository it is connected TO is on the Connection row');
+  ok(/last backup|no backup yet|Not backed up yet/.test(words) && !/never/i.test(status),
+    'with no backup recorded the page says "no backup yet", never "never"');
   ok(!html.includes('cur-mon') && !html.includes('status-pill') && !html.includes('sync-status-top')
      && !html.includes('sync-repo') && !html.includes('sync-last') && !html.includes('sync-status-card'),
     'no monitor and none of the retired card class names is written');

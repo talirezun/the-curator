@@ -2342,10 +2342,10 @@ function renderRail() {
     navBtns +
     '<div class="rail-spacer"></div>' +
     '<button type="button" class="rail-theme-toggle" id="rail-theme-toggle" title="Switch theme" aria-label="Switch theme"></button>' +
-    '<button class="rail-btn rail-btn-sm" data-view="sync" title="' + syncBadgeTitle(_syncPendingCount) + '" aria-label="' + syncMeta.title + '">' +
+    '<button class="rail-btn rail-btn-sm" data-view="sync" title="' + syncBadgeTitle(_syncPendingCount, undefined, undefined, _syncNeedsCount) + '" aria-label="' + syncMeta.title + '">' +
       icon(syncMeta.icon, 18) +
       '<span class="rail-cap" aria-hidden="true">' + escapeHtml(syncMeta.caption) + '</span>' +
-      syncBadgeMarkup(_syncPendingCount) +
+      syncBadgeMarkup(_syncNeedsCount) +
     '</button>' +
     // v4.2 — THE PRO SWITCH, directly above Settings (owner, 2026-11-26), so
     // it is on every screen. The item is the switch plus a caption, laid out
@@ -2577,6 +2577,21 @@ if (typeof document !== 'undefined' && typeof window !== 'undefined' && typeof d
 // add it INSIDE syncPendingFromStatus's caller, not as a second badge.
 const SYNC_BADGE_REFRESH_MS = 60_000;
 let _syncPendingCount = 0;
+// v4.12.0 (C-10 · C-11, OQ-3): the rail's Backup badge is ◆ N NEEDS ONLY —
+// GET /api/sync/status `needsCount` (the server's BACKUP_NEED_RULES). No
+// badge at 0. The pending count is no longer a badge: it moved to the
+// tooltip ("14 files not backed up yet"), because ◆ means needs you and
+// nothing else (V-1), and a pending change is a state, not a need.
+let _syncNeedsCount = 0;
+// PURE. The needs count from a status read: `needsCount` when it is a whole
+// number, else the length of `needs`, else 0 (fail quiet — never a guess).
+function syncNeedsFromStatus(status) {
+  if (!status || status.configured !== true) return 0;
+  const n = status.needsCount;
+  if (Number.isInteger(n) && n > 0) return n;
+  if (n === undefined && Array.isArray(status.needs)) return status.needs.length;
+  return 0;
+}
 
 // ── The other half of the badge: what is waiting on GITHUB ──────────────
 //
@@ -2628,8 +2643,10 @@ function syncPendingFromStatus(status) {
 // only variable part is a number that has already been through
 // syncPendingFromStatus (finite, > 0, floored), and every other character
 // is a literal in this file.
-function syncBadgeMarkup(count) {
-  return count > 0 ? '<span class="rail-badge">' + count + '</span>' : '';
+function syncBadgeMarkup(needs) {
+  // The same ◆ count Home's rail item draws (homeNeedsMarkup): needs only.
+  return Number.isInteger(needs) && needs > 0
+    ? '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>' + needs + '</span>' : '';
 }
 // `behind` is TRI-STATE and every caller must respect all three, because
 // collapsing them is the exact defect this feature exists not to have:
@@ -2656,8 +2673,11 @@ function syncBadgeMarkup(count) {
 // failed check was GitHub refusing the saved token, the tooltip says so and
 // where to fix it (the rail button itself opens Sync), instead of the vague
 // "could not check". Absent, the function is byte-identical to before.
-function syncBadgeTitle(count, behind, remoteCode) {
+function syncBadgeTitle(count, behind, remoteCode, needs) {
   const parts = [];
+  // v4.12.0: the badge is ◆ needs; the tooltip says it first, then the
+  // pending count that used to be the badge (OQ-3).
+  if (Number.isInteger(needs) && needs > 0) parts.push(needs + (needs === 1 ? ' thing needs' : ' things need') + ' you');
   if (count > 0) {
     // Fix round A (gate: "52" on Backup read as errors): the badge counts
     // files not backed up yet, and its name says so.
@@ -2686,16 +2706,10 @@ function syncBehindFromRemote(payload) {
   return Math.floor(n);
 }
 
-// PURE. The badge's visible text.
-//
-// THE TWO NUMBERS ARE NEVER ADDED. "3 local changes not pushed" and
-// "5 files waiting to pull" are different facts about different machines;
-// a single "8" would be meaningless and would tell the user to do the wrong
-// thing. The down-arrow marks the pull direction and keeps each number
-// separately readable in a 15px pill.
-//
-// A null (failed) or 0 behind adds nothing here — the tooltip carries the
-// "could not check" wording, because a badge is too small to be honest in.
+// RETIRED FROM THE RAIL in v4.12.0 (OQ-3: the badge is ◆ needs only). Kept
+// byte-for-byte because scripts/test-sync-hygiene.js (not the Backup
+// package's file) still pins it; nothing in the shell calls it. Delete it
+// with that pin. PURE.
 function syncBadgeLabel(local, behind) {
   const incoming = (typeof behind === 'number' && behind > 0) ? behind : 0;
   if (local > 0 && incoming > 0) return local + '↓' + incoming;
@@ -2721,7 +2735,7 @@ function applySyncBadge() {
   // title, on every view — leaving the Sync page never hides that it runs.
   const run = currentSyncRun();
   btn.classList.toggle('is-syncing', !!run);
-  btn.title = run ? syncRunTitle(run.kind) : syncBadgeTitle(_syncPendingCount, _syncBehindCount, _syncRemoteErrorCode)
+  btn.title = run ? syncRunTitle(run.kind) : syncBadgeTitle(_syncPendingCount, _syncBehindCount, _syncRemoteErrorCode, _syncNeedsCount)
     + (_syncBadgeChecking ? ' \u2014 checking\u2026' : '');
   // The button's accessible name carries what the badge counts (fix round A).
   btn.setAttribute('aria-label', btn.title);
@@ -2729,17 +2743,25 @@ function applySyncBadge() {
   // tooltip on hover and keyboard focus ("17 files not backed up yet"), drawn
   // by shell.css from data-tip; the native title is dropped then, so the two
   // never show at once.
-  if (!run && _syncPendingCount > 0) { btn.setAttribute('data-tip', btn.title); btn.removeAttribute('title'); }
+  if (!run && (_syncNeedsCount > 0 || _syncPendingCount > 0)) { btn.setAttribute('data-tip', btn.title); btn.removeAttribute('title'); }
   else btn.removeAttribute('data-tip');
-  const label = syncBadgeLabel(_syncPendingCount, _syncBehindCount);
-  if (label) {
+  // v4.12.0 (OQ-3): ◆ N needs only; nothing at 0, whatever is pending.
+  const needs = _syncNeedsCount;
+  if (needs > 0) {
     if (existing) {
-      existing.textContent = label;
+      const num = existing.lastChild;
+      if (num && num.nodeType === 3) num.textContent = String(needs);
+      else existing.appendChild(document.createTextNode(String(needs)));
       existing.classList.toggle('is-checking', _syncBadgeChecking);
     } else {
       const span = document.createElement('span');
-      span.className = 'rail-badge' + (_syncBadgeChecking ? ' is-checking' : '');
-      span.textContent = label;
+      span.className = 'rail-badge rail-need' + (_syncBadgeChecking ? ' is-checking' : '');
+      span.setAttribute('data-state', 'needs-you');
+      const mark = document.createElement('span');
+      mark.className = 'rail-need-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      span.appendChild(mark);
+      span.appendChild(document.createTextNode(String(needs)));
       btn.appendChild(span);
     }
   } else if (existing) {
@@ -2810,15 +2832,22 @@ export async function refreshSyncBadge() {
   const mine = ++_syncBadgeReads;
   const hold = setTimeout(() => { if (mine === _syncBadgeReads) setSyncBadgeChecking(true); }, SYNC_BADGE_CHECKING_HOLD_MS);
   let next = 0;
+  let needs = 0;
   try {
     const res = await fetch('/api/sync/status');
-    if (res.ok) next = syncPendingFromStatus(await res.json());
+    if (res.ok) {
+      const st = await res.json();
+      next = syncPendingFromStatus(st);
+      needs = syncNeedsFromStatus(st);
+    }
   } catch {
     next = 0; // rule 3: fail quiet, never a stale or guessed number
+    needs = 0;
   }
   clearTimeout(hold);
   if (mine === _syncBadgeReads) _syncBadgeChecking = false;
   _syncPendingCount = next;
+  _syncNeedsCount = needs;
   try { applySyncBadge(); } catch { /* rail missing/detached — nothing to show */ }
 }
 

@@ -1,0 +1,271 @@
+#!/usr/bin/env node
+/**
+ * test-backup-page.js — the v4.12.0 Backup page (C-9 · C-10 · C-11 · C-12),
+ * DOM-free: views/sync/model.js + views/sync/page.js + views/sync/garbled.js
+ * rendered in plain Node over CONTRACT-shaped readings
+ * (scripts/fixtures/backup-v412/readings.json).
+ *
+ *   §1 the headline rule — never "Everything is backed up" while originals
+ *      are only here (and a DUMB cross-check: grep the rendered Simple AND Pro
+ *      page for the sentence, with a control that shows the grep can see it)
+ *   §2 ONE primary, by state (safe · pending · a Back up now need · a token need)
+ *   §3 the needs band only from `needs`; NOT_NEEDS states draw no ◆
+ *   §4 the rows: Changes only when there are changes; the originals row ○
+ *   §5 Pro's tabs only when they hold something
+ *   §6 never-hide: pageParityFaults Simple vs Pro
+ *   §7 every figure says what it counts
+ *   §8 the drawers: Time Machine only when known, Show in Finder only when
+ *      revealable, Copy the list, the connection drawer's facts
+ *   §9 the garbled-names flow: preview words, outcome, undo pointer, escaping
+ *   §10 another computer's name is escaped everywhere it is drawn
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { pageParityFaults } from './test-helpers/pro-guard.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const FX = JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/backup-v412/readings.json'), 'utf8'));
+const SM = await import('../src/public/next/views/sync/model.js');
+const SP = await import('../src/public/next/views/sync/page.js');
+const GB = await import('../src/public/next/views/sync/garbled.js');
+const { primaryCount } = await import('../src/public/next/shared/bands.js');
+const { tabs } = await import('../src/public/next/shared/tabs.js');
+
+let passed = 0;
+const failures = [];
+function ok(c, label, extra) {
+  if (c) { passed++; console.log('  ✓ ' + label); } else { failures.push(label); console.log('  ✗ ' + label + (extra ? '\n      ' + String(extra).slice(0, 400) : '')); }
+}
+const section = (t) => console.log('\n' + t);
+const NOW = Date.parse(FX.now);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const text = (html) => String(html).replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+
+/** Render the connected page as views/sync.js renderConfigured composes it. */
+function render({ status, overview, originals, computers, remote = null, pro = false, tab = 'now' }) {
+  const f = SM.backupFacts({ status, remote, overview, originals, computers });
+  const needs = SM.needItems(f);
+  const place = SM.backUpNowPlace(f, needs);
+  const items = SM.backupTabItems(f);
+  const glance = SP.glanceHtml(SM.glanceModel(f, NOW));
+  const needsHtml = SP.backupNeedsHtml(needs, false);
+  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, NOW));
+  const panels = pro
+    ? SP.backupNowPanel({ active: tab === 'now', glanceHtml: glance, needsHtml, rowsHtml })
+      + SP.connectionPanel({ active: tab === 'connection', repo: f.repo, folder: f.folder, busy: false })
+    : '';
+  const html = SP.backupPage({
+    pro, headline: SM.backupHeadline(f), statusMark: '', thisLineHtml: '',
+    backUpHtml: SP.backUpNowButton(place, null, false), alertsHtml: '',
+    glanceHtml: glance, needsHtml, rowsHtml,
+    tabsHtml: pro ? tabs({ id: SM.SYNC_TABS_ID, label: 'Backup', items, active: tab, pro: true }) : '',
+    panelsHtml: panels,
+  });
+  return { html, f, needs, place, items, needsHtml, rowsHtml, glance };
+}
+const SAFE = () => ({ status: clone(FX.statusSafe), overview: clone(FX.overviewSafe), originals: clone(FX.originals), computers: clone(FX.computers) });
+const NEEDY = () => ({ status: clone(FX.statusNeeds), overview: clone(FX.overviewNeeds), originals: clone(FX.originals), computers: clone(FX.computers) });
+
+// ════════════════════════════════════════════════════════════════════════════
+section('§1 the headline rule (C-11)');
+{
+  const s = render(SAFE());
+  const h = SM.backupHeadline(s.f);
+  ok(h.lead === 'Your wiki is backed up.' && h.rest === '97 original files (412 MB) are only on this computer.',
+    'b1: "Your wiki is backed up. 97 original files (412 MB) are only on this computer."', JSON.stringify(h));
+  const zero = SAFE(); zero.overview.headline.originals = { count: 0, bytes: 0 };
+  ok(SM.backupHeadline(render(zero).f).lead === 'Everything is backed up.', 'a MEASURED zero of originals may say everything');
+  const unknown = SAFE(); delete unknown.overview.headline.originals; unknown.originals = null;
+  const hu = SM.backupHeadline(render(unknown).f);
+  ok(hu.lead === 'Your wiki is backed up.' && hu.rest === '', 'originals not counted: the wiki only, never "everything"', JSON.stringify(hu));
+  const one = SAFE(); one.overview.headline.originals = { count: 1, bytes: 2048 };
+  ok(SM.backupHeadline(render(one).f).rest === '1 original file (2 KB) is only on this computer.', 'one original: singular words');
+  const n = render(NEEDY());
+  ok(SM.backupHeadline(n.f).lead === '14 changes' && /not backed up\.$/.test(SM.backupHeadline(n.f).rest), 'b2: "14 changes on this computer are not backed up."');
+  const unread = SAFE(); unread.overview = null; unread.status = { ...unread.status, changesCount: null };
+  ok(SM.backupHeadline(render(unread).f).lead === 'The changes here could not be counted.', 'a count not taken is said, never 0');
+  // DUMB CROSS-CHECK: the sentence itself, grepped from the rendered pages.
+  for (const pro of [false, true]) {
+    const page = render({ ...SAFE(), pro }).html;
+    ok(!/Everything is backed up/.test(text(page)), (pro ? 'Pro' : 'Simple') + ': the rendered page never says "Everything is backed up" with 97 originals here');
+  }
+  ok(/Everything is backed up/.test(text(render(zero).html)), 'control: the grep sees the sentence when originals are a measured zero');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+section('§2 ONE primary, chosen by state (C-11 · P7-10)');
+{
+  const s = render(SAFE());
+  ok(s.place === 'secondary' && primaryCount(s.html) === 0 && /id="btn-sync-now"/.test(s.html), 'safe: Back up now is drawn SECONDARY, no primary on the page');
+  const pend = SAFE(); pend.overview.thisComputer.pending = 2; pend.overview.thisComputer.pendingDomains = [{ domain: 'reading', count: 2 }]; pend.overview.primary = 'back-up-now';
+  const p = render(pend);
+  ok(p.place === 'primary' && primaryCount(p.html) === 1 && /class="btn btn-primary" id="btn-sync-now"/.test(p.html), 'something to send, no need: Back up now is the ONE primary, in the header');
+  const n = render(NEEDY());
+  ok(n.place === 'none' && primaryCount(n.html) === 1 && primaryCount(n.needsHtml) === 1 && (n.html.match(/id="btn-sync-now"/g) || []).length === 1,
+    'a Back up now need: the need row holds the ONE primary (#btn-sync-now), the header none');
+  const tok = NEEDY(); tok.overview.needs = [{ id: 'token-refused', fix: 'replace-token' }, { id: 'stale-changes', days: 4, count: 14, fix: 'back-up-now' }];
+  const t = render(tok);
+  ok(primaryCount(t.html) === 1 && /btn-primary[^>]*data-syn-act="need-replace-token"/.test(t.needsHtml) && (t.html.match(/id="btn-sync-now"/g) || []).length === 1,
+    'a token need first: Replace token… is the primary; the later Back up now need keeps #btn-sync-now, secondary');
+  let threw = false;
+  try { SP.backupPage({ pro: false, headline: { lead: 'x', rest: '' }, backUpHtml: SP.backUpNowButton('primary'), needsHtml: n.needsHtml, rowsHtml: '' }); } catch { threw = true; }
+  ok(threw, 'a header primary beside a need THROWS (the needs-you fix wins the primary)');
+  ok(/Backing up…/.test(SP.backUpNowButton('secondary', 'sync', true)) && /is-spinning/.test(SP.backUpNowButton('secondary', 'sync', true)), 'while it runs: "Backing up…", the icon spins (V-4)');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+section('§3 needs only from `needs`; NOT_NEEDS states draw no ◆ (C-10)');
+{
+  // Every NOT_NEEDS state at once: changes waiting to come in, another
+  // computer's old backup, originals only here — and pending but not stale.
+  const calm = SAFE();
+  calm.overview.remote.incoming = 3; calm.overview.remote.incomingFrom = ['install:acb035'];
+  calm.overview.others[0].lastBackupAt = '2026-11-18T09:00:00.000Z';
+  calm.overview.thisComputer.pending = 2; calm.overview.thisComputer.oldestPendingAt = '2026-11-20T09:00:00.000Z';
+  calm.overview.primary = 'back-up-now';
+  const c = render(calm);
+  ok(c.needsHtml === '' && !/kit-band-needs/.test(c.html), 'no `needs` → no needs band, however old the pending change looks here (never a guessed need)');
+  ok(!/data-state="needs-you"/.test(c.html), 'NOT_NEEDS states (incoming, an old backup elsewhere, originals, fresh pending) draw no ◆ anywhere', (c.html.match(/data-state="needs-you"[^>]*>[^<]{0,60}/g) || []).join(' | '));
+  const g = SM.glanceModel(c.f, NOW);
+  ok(g.others[0].mark.kind === 'off' && /^Backed up 2 weeks ago$/.test(g.others[0].mark.word), 'another computer’s old backup: ○ on its node ("Backed up 2 weeks ago"), not ◆');
+  ok(g.edge.tone !== 'need' && g.others[0].edge.tone === 'wait' && /↓ 3 waiting for Mac mini/.test(g.others[0].edge.bottom), 'incoming changes: a neutral waiting edge "↓ 3 waiting for Mac mini", not ◆');
+  ok(g.thisNode.mark.kind === 'waiting', 'pending, not stale: the neutral ● waiting mark on this computer');
+  const n = render(NEEDY());
+  ok(/14 changes not backed up for 4 days/.test(text(n.needsHtml)) && /a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro/.test(text(n.needsHtml)),
+    'b2: "14 changes not backed up for 4 days" · "a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro"', text(n.needsHtml));
+  ok(SM.glanceModel(n.f, NOW).thisNode.mark.kind === 'needs-you' && SM.glanceModel(n.f, NOW).edge.tone === 'need', 'with the stale need: this computer’s mark and its edge are ◆ amber');
+  const odd = NEEDY(); odd.overview.needs = [{ id: 'something-new' }];
+  ok(/Backup needs you/.test(text(render(odd).needsHtml)), 'a need this page does not know is still SHOWN (never-hide)');
+  for (const id of ['never-backed-up', 'last-run-failed', 'token-refused', 'merge-stopped', 'secret-in-repo', 'nested-repo']) {
+    const x = NEEDY(); x.overview.needs = [{ id, code: 'sync-push-rejected' }];
+    const it = SM.needItems(render(x).f)[0];
+    ok(it && it.reason && it.fix && it.fix.label, 'rule "' + id + '" has its own reason and ONE fix: "' + (it && it.reason) + '" → ' + (it && it.fix.label));
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+section('§4 the rows (b1 · b2)');
+{
+  const s = render(SAFE());
+  const ids = (h) => [...h.matchAll(/data-kit-row="([a-z]+)"/g)].map((m) => m[1]);
+  ok(JSON.stringify(ids(s.rowsHtml)) === '["originals","connection"]', 'safe: no Changes row at 0; originals, then Connection', ids(s.rowsHtml).join(','));
+  ok(JSON.stringify(ids(render(NEEDY()).rowsHtml)) === '["changes","originals","connection"]', 'with changes: Changes first');
+  const n = text(render(NEEDY()).rowsHtml);
+  ok(/14 changes here · 3 from MacBook Pro to bring in/.test(n) && /in 3 domains · early-computing 9 · night-sky 3 · reading 2/.test(n), 'the Changes row says both directions and by domain', n);
+  ok(/97 original files are only on this computer/.test(text(s.rowsHtml)) && /Not in the backup/.test(text(s.rowsHtml)) && /data-state="off"/.test(s.rowsHtml), 'the originals row: ○ Not in the backup (never ◆)');
+  ok(/See which files ›/.test(s.rowsHtml), 'the originals row links "See which files ›"');
+  ok(/Connected to you\/my-brain/.test(text(s.rowsHtml)) && /Token works/.test(text(s.rowsHtml)) && /branch main · this folder: ~\/Curator\/domains/.test(text(s.rowsHtml)), 'the Connection row: repo, branch, folder, Token works');
+  ok(!/Everything here is on GitHub|Up · this computer|Down · GitHub/.test(s.html), 'the retired Up/Down rows are gone (no prose blocks)');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+section('§5 Pro tabs only when they hold something');
+{
+  const s = render({ ...SAFE(), pro: true });
+  ok(JSON.stringify(s.items.map((i) => i.id)) === '["now","connection"]', 'safe: Now · Connection (no Changes tab with nothing to move)');
+  const n = render({ ...NEEDY(), pro: true });
+  ok(n.items.some((i) => i.id === 'changes' && i.label === 'Changes ↑14 ↓3'), 'with changes: "Changes ↑14 ↓3"');
+  ok(!/role="tablist"/.test(render(SAFE()).html), 'Simple has NO tabs');
+  ok(/role="tablist"/.test(n.html), 'Pro draws the tab strip');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+section('§6 never-hide: Simple vs Pro (pageParityFaults)');
+{
+  for (const [name, mk] of [['safe', SAFE], ['needs', NEEDY]]) {
+    const faults = pageParityFaults({ simpleTabs: { page: render({ ...mk(), pro: false }).html }, proTabs: { now: render({ ...mk(), pro: true }).html } });
+    ok(faults.length === 0, name + ': every warning, outcome and cost in Pro is in Simple', faults.join(' | '));
+  }
+  const n = render({ ...NEEDY(), pro: true, tab: 'connection' });
+  ok(/kit-band-needs/.test(n.html), 'Pro: the needs are drawn (in Now) even while another tab is shown — hidden by the tab, never removed');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+section('§7 every figure says what it counts');
+{
+  for (const [name, mk] of [['safe', SAFE], ['needs', NEEDY]]) {
+    const r = render(mk());
+    const g = text(r.glance);
+    const bare = g.match(/(^|\s)[↑↓]?\s?\d[\d,]*(?=\s*(?:$|·|\|))/g);
+    ok(!bare, name + ': no bare number in the glance', (bare || []).join(','));
+    ok(/to send/.test(g) && /to bring in/.test(g), name + ': the edge says "to send" / "to bring in"');
+  }
+  const g = text(render(SAFE()).glance);
+  ok(/8 domains · 6,214 files · private/.test(g), 'GitHub: "8 domains · 6,214 files · private"');
+  ok(/Backed up 12 min ago/.test(g) && /Backed up 20 min ago/.test(g) && /its own changes: not known here/.test(g), 'b1: both computers "Backed up …", the other "its own changes: not known here"');
+  const unk = SAFE(); unk.overview.others[0].lastBackupKnown = false;
+  ok(/Last backup not known here/.test(text(render(unk).glance)), 'a computer with no trailer yet: "Last backup not known here", never "never"');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+section('§8 the drawers (b4 · b5)');
+{
+  const d = SM.originalsDrawerModel(FX.originals);
+  const body = SP.originalsDrawerBody(d, '');
+  ok(d.line === '97 files · 412 MB · in 6 domains', 'b4 line: "97 files · 412 MB · in 6 domains"', d.line);
+  ok((body.match(/<span>Show in Finder<\/span>/g) || []).length === 6, 'Show in Finder on every revealable domain');
+  ok(/Time Machine: no backup disk is set up on this Mac/.test(text(body)), 'the Time Machine line when the reading has one');
+  const nul = clone(FX.originals); nul.timeMachine = null;
+  ok(!/Time Machine:|Time Machine includes|Time Machine leaves/.test(text(SP.originalsDrawerBody(SM.originalsDrawerModel(nul), ''))), 'timeMachine null → no Time Machine line at all (C-9: say nothing)');
+  const hid = clone(FX.originals); hid.domains = hid.domains.map((x) => ({ ...x, revealable: false }));
+  ok(!/Show in Finder/.test(SP.originalsDrawerBody(SM.originalsDrawerModel(hid), '')), 'revealable:false → no Show in Finder');
+  const win = clone(FX.originals); win.platform = 'win32'; win.timeMachine = null;
+  ok(/Show in Explorer/.test(SP.originalsDrawerBody(SM.originalsDrawerModel(win), '')), 'Windows: "Show in Explorer"');
+  ok(/GitHub refuses a file over 100 MB/.test(text(body)), 'why they are left out is said');
+  const f = render(SAFE()).f;
+  const facts = SM.connectionFacts(f);
+  ok(facts.map((x) => x.k).join(',') === 'Repository,Branch,This folder,Token,Your computers' && /Mac mini · MacBook Pro/.test(facts[4].v), 'b5 facts: Repository · Branch · This folder · Token · Your computers');
+  const cb = SP.connectionDrawerBody(facts, false);
+  ok(/Replace token…/.test(cb) && /can’t undo a backup/.test(text(cb)), 'b5: Replace token… and the no-undo note');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+section('§9 the garbled-names flow (C-12)');
+{
+  const idle = GB.garbledSectionHtml({ phase: 'idle', count: 9 });
+  ok(/Fix 9 garbled file names…/.test(idle) && /9 original file names are garbled/.test(text(idle)), 'idle: "9 original file names are garbled" with "Fix 9 garbled file names…" (asks first)');
+  ok(GB.garbledSectionHtml({ phase: 'idle', count: 0 }) === '', 'no garbled names → no section');
+  const pm = SM.garbledPreviewModel(FX.rawNamesPreview);
+  const pv = GB.garbledSectionHtml({ phase: 'preview', count: 9, preview: pm });
+  ok(/Block Labs’ OCC\.pdf/.test(pv) && /was “Block Labs/.test(text(pv)) && /left as it is: a file with the right name is already there/.test(text(pv)), 'the preview names each new name, what it was, and a skip with its reason');
+  ok(/Fix 1 garbled file name</.test(pv) && /btn-primary/.test(pv), 'the preview’s primary fixes the FIXABLE count ("Fix 1 garbled file name")');
+  const out = SM.garbledOutcomeWords(FX.rawNamesFixed);
+  ok(out.title === 'Fixed 1 file name.' && /Wiki health › Recent changes/.test(out.line) && /1 file was left as they were/.test(out.line), 'the outcome says what was fixed, what was left, and where to undo it', JSON.stringify(out));
+  const done = GB.garbledSectionHtml({ phase: 'done', outcome: out });
+  ok(/data-never-pro/.test(done) && /role="status"/.test(done), 'the outcome is a notice, never Pro-only');
+  const stale = GB.garbledSectionHtml({ phase: 'error', stale: true });
+  ok(/Something changed since the preview/.test(text(stale)) && /Check again/.test(stale), 'a stale basis is said, with Check again');
+  const evil = clone(FX.rawNamesPreview); evil.items[0].to = '<img src=x onerror=alert(1)>.pdf';
+  ok(!/<img src=x/.test(GB.garbledSectionHtml({ phase: 'preview', preview: SM.garbledPreviewModel(evil) })), 'a file name is escaped in the preview');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+section('§10 another computer’s name is escaped');
+{
+  const evil = SAFE();
+  const bad = '<img src=x onerror=alert(1)>';
+  evil.overview.others[0].name = bad;
+  evil.overview.remote.incomingFrom = ['install:acb035']; evil.overview.remote.incoming = 2;
+  evil.overview.thisComputer.pending = 1; evil.overview.thisComputer.pendingDomains = [{ domain: 'reading', count: 1 }];
+  const r = render(evil);
+  ok(!/<img src=x/.test(r.html) && /&lt;img src=x onerror=alert\(1\)&gt;/.test(r.html), 'the glance, the rows and the needs escape it');
+  const f = SM.backupFacts({ status: FX.statusSafe, overview: evil.overview });
+  ok(!/<img src=x/.test(SP.connectionDrawerBody(SM.connectionFacts(f), false)), 'the connection drawer escapes it');
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+section('§11 the Health row (OQ-5): one quiet row, never a page');
+{
+  const HP = await import('../src/public/next/views/domain/health-page.js');
+  const r = HP.garbledRow(9);
+  ok(/9 original file names are garbled/.test(text(r)) && /Fix… · free/.test(text(r)) && /data-yh-garbled="9"/.test(r) && /id="yh-open-garbled"/.test(r), 'garbledRow(9): "9 original file names are garbled · Fix… · free", its press hook and id');
+  ok(HP.garbledRow(0) === '' && HP.garbledRow(null) === '' && HP.garbledRow(undefined) === '', '0, null or absent: no row');
+  const base = HP.quietRows({ changes: 2, left: 0, after: {} });
+  ok(!/garbled/.test(base) && /garbled/.test(HP.quietRows({ changes: 2, left: 0, after: {}, garbled: 3 })), 'quietRows draws it only when given a count (a caller without it is unchanged)');
+  ok(!/yh-ring|data-viz/.test(r) && !/data-state="needs-you"/.test(r), 'not in the ring, not a need (no ◆)');
+}
+
+console.log('\n' + '─'.repeat(60));
+if (failures.length) { console.log('FAIL — ' + passed + ' passed, ' + failures.length + ' failed'); for (const x of failures) console.log('  ✗ ' + x); process.exit(1); }
+console.log('PASS — ' + passed + ' assertions');

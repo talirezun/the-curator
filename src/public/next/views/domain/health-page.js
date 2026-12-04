@@ -171,5 +171,27 @@ export function quietRows(o) {
     '</li>';
   return '<ul class="yh-quiet" aria-label="Record">' +
     (o.changes === null ? '' : row('changes', 'undo', 'Recent changes', o.changes, 'undo for 30 days')) +
-    row('left', 'clock', 'Left as is', o.left, '') + '</ul>';
+    row('left', 'clock', 'Left as is', o.left, '') + garbledRow(o.garbled) + '</ul>';
+}
+
+/**
+ * C-12 / OQ-5 (v4.12.0): ONE quiet row under the list when original-file
+ * names are garbled — "9 original file names are garbled · Fix… · free". Not
+ * a page: never in the ring, the choices or the free count. It opens the same
+ * previewed fix as Backup's original-files drawer (views/sync/garbled.js
+ * openGarbledDrawer). `n` is GET /api/health/:domain `garbledSourceNames`;
+ * null, 0 or absent draws nothing.
+ * WIRING (views/domains.js, not this package's file): pass
+ * `garbled: report.garbledSourceNames` to quietRows, and route a press on
+ * `[data-yh-garbled]` to openGarbledDrawer({ token, domain, count, returnFocusTo:
+ * 'yh-open-garbled', openReader, isCurrentReader, onDone: re-read Health }).
+ */
+export function garbledRow(n) {
+  if (!Number.isInteger(n) || n <= 0) return '';
+  return '<li class="yh-quiet-row" data-row-key="quiet:garbled">' +
+    '<button type="button" class="yh-quiet-btn" id="yh-open-garbled" data-yh-garbled="' + n + '">' + icon('source', { size: 15 }) +
+      '<span class="yh-quiet-label">' + escapeHtml(n + (n === 1 ? ' original file name is garbled' : ' original file names are garbled')) + '</span>' +
+      '<span class="yh-quiet-note">Fix… · free</span>' + CHEV + '</button>' +
+    '<div class="yh-after"></div>' +
+  '</li>';
 }

@@ -116,7 +116,7 @@ import {
   registerView, setSidebar, setMain, escapeHtml, icon, navigate, isCurrentMount,
   reportAsyncMountFailure, reportAsyncActionFailure,
   isAnyWriteBusy, getDomainWriteLabel, onWriteGateChange,
-  refreshSyncBadge, refreshSyncRemoteBadge, openReader, preserveMainScroll, onKeptDataDrop,
+  refreshSyncBadge, refreshSyncRemoteBadge, openReader, closeReader, preserveMainScroll, onKeptDataDrop,
 } from '../app.js';
 import { createLoadingGate, gatedLoader, settleGate } from '../shared/loading-gate.js';
 // Phase 5: the page on the kit. The model and the markup are DOM-free modules
@@ -125,7 +125,7 @@ import { createLoadingGate, gatedLoader, settleGate } from '../shared/loading-ga
 import * as SM from './sync/model.js';
 import * as SP from './sync/page.js';
 import { isPro, onProChange, setPro } from '../shared/pro.js';
-import { wireTabs, wireSegmented, activeTab } from '../shared/tabs.js';
+import { wireTabs, wireSegmented, activeTab, tabs } from '../shared/tabs.js';
 import { wireTable, nextSort } from '../shared/table.js';
 import { renderListboxHtml, mountListbox, isListboxOpen } from '../shared/listbox.js';
 import { domainIdentityClass } from '../shared/sidebar.js';
@@ -142,8 +142,16 @@ import { deletionCardHtml, deletionListHtml } from '../shared/sync-deletion-card
 // The monitor (v3.65.0, M11) that drew the connection strip is gone with the
 // rebuild (phase 5): the object page's ONE sentence says the repository and
 // the last sync, Pro's Connection tab the rest.
-import { backupReportHtml, connectNeedsReview, connectReviewHtml, reviewFolders } from './sync-backup.js';
+import { backupReportHtml, backupWarningsHtml, connectNeedsReview, connectReviewHtml, reviewFolders } from './sync-backup.js';
 import { machineWord as thisMachine } from '../shared/platform.js';
+// v4.12.0: the Backup page's parts — the this-computer line and name drawer
+// (shared/computer-name.js), the garbled-names flow (views/sync/garbled.js),
+// the drawer kit and the toast.
+import { thisComputerLine, wireThisComputerLine } from '../shared/computer-name.js';
+import { createGarbledFlow, garbledSectionHtml, wireGarbled, focusGarbled } from './sync/garbled.js';
+import { drawerContent } from '../shared/drawer.js';
+import { showToast } from '../shared/toast.js';
+import { wireRows } from '../shared/row.js';
 // v3.99.2: only a code a person can look up in the published catalogue is
 // shown on the support line (the same test net.js's support line uses).
 import { isCatalogueCode } from '../shared/user-errors.js';
@@ -166,6 +174,17 @@ function freshState() {
     remoteLoading: false,
     pending: null,
     pendingState: 'idle',   // 'idle' | 'loading' | 'error'
+    // v4.12.0 (the Backup page): GET /api/sync/overview, /api/sync/originals,
+    // /api/computers. null until read, or when the route answers no (before
+    // v4.12.0's server, or not connected): the page then falls back to
+    // /status and /remote-status (model.backupFacts).
+    overview: null,
+    originals: null,
+    computers: null,
+    // The open drawer: 'originals' | 'connection' | 'changes' | 'report' | null.
+    drawer: null,
+    // The garbled-names flow inside the originals drawer (views/sync/garbled.js).
+    garbled: null,
     pendingError: null,
     // Phase 5 page state (never a reading): the Pro tab, the Files table's
     // direction, filter, window and the two tables' sort.
@@ -290,6 +309,8 @@ export function snapshotSyncReadings(st, now) {
     // Phase 5: the identity map, the Down count's reading and the pending
     // lists are readings too (each says when it was taken, or is re-read).
     identity: st.identity || {}, remote: st.remote || null, pending: st.pending || null,
+    // v4.12.0: the Backup page's own readings (overview, originals, computers).
+    overview: st.overview || null, originals: st.originals || null, computers: st.computers || null,
     readAt: now,
   };
 }
@@ -308,6 +329,9 @@ export function seedFromLastRead(st, read) {
   st.identity = read.identity || {};
   st.remote = read.remote || null;
   st.pending = read.pending || null;
+  st.overview = read.overview || null;
+  st.originals = read.originals || null;
+  st.computers = read.computers || null;
   st.loading = false;
   st.revalidating = true;
   st.checkingShown = false;
@@ -420,7 +444,7 @@ function readingsKey(r) {
     // statusReadFailed is a reading too (final round, N1): a re-read that FAILS
     // over a kept page must repaint, so its notice and Try again appear —
     // otherwise only the checking marks go and stale counts read as current.
-    return JSON.stringify([r.status, r.statusError, r.statusErrorDetail, r.statusErrorCode, r.statusReadFailed, r.domains, r.sb, r.backup, r.identity, r.remote, r.pending]);
+    return JSON.stringify([r.status, r.statusError, r.statusErrorDetail, r.statusErrorCode, r.statusReadFailed, r.domains, r.sb, r.backup, r.identity, r.remote, r.pending, r.overview, r.originals, r.computers]);
   } catch { return String(Math.random()); }
 }
 
@@ -633,7 +657,7 @@ function onGateChange(mountToken) {
   // paint (phase 5), which waits while a menu is open or a field has focus.
   paintIdle(mountToken);
   if (!crossWriteBusy()) {
-    loadStatus(mountToken)
+    Promise.all([loadStatus(mountToken), loadBackup(mountToken)])
       .then(() => { if (isCurrentMount(mountToken)) { paintIdle(mountToken); refreshExtras(mountToken); } })
       .catch(reportAsyncActionFailure);
   }
@@ -844,6 +868,9 @@ async function loadJob(token) {
 // What is not backed up. Local, no fetch. A failure here leaves the panel away
 // rather than saying "nothing is left out", which would be a claim it cannot make.
 async function loadBackup(token) {
+  // v4.12.0: the Backup page's own readings travel with the report — one
+  // call site everywhere the page re-reads what is backed up.
+  const extras = Promise.all([loadOverview(token), loadOriginals(token), loadComputers(token)]);
   try {
     const res = await fetch('/api/sync/backup-report');
     const data = res.ok ? await res.json() : null;
@@ -851,6 +878,31 @@ async function loadBackup(token) {
   } catch {
     if (isCurrentMount(token)) state.backup = null;
   }
+  await extras;
+}
+
+// ── v4.12.0: the Backup page's three local reads ────────────────────────────
+// Each is a JSON read; any failure (a 404 before v4.12.0's server, 409 when not
+// connected, an unreadable body) leaves it null and the page falls back to
+// /status and /remote-status — never a guessed figure.
+async function readJsonOrNull(url) {
+  try {
+    const res = await fetch(url);
+    const data = await res.json();
+    return res.ok && data && data.ok !== false ? data : null;
+  } catch { return null; }
+}
+async function loadOverview(token) {
+  const d = await readJsonOrNull('/api/sync/overview');
+  if (isCurrentMount(token)) state.overview = d;
+}
+async function loadOriginals(token) {
+  const d = await readJsonOrNull('/api/sync/originals');
+  if (isCurrentMount(token)) state.originals = d;
+}
+async function loadComputers(token) {
+  const d = await readJsonOrNull('/api/computers');
+  if (isCurrentMount(token)) state.computers = d;
 }
 
 async function loadDomains(token) {
@@ -1332,9 +1384,9 @@ function syncMenuCfg(busy) {
 }
 
 /**
- * The connected page: the header, the alerts (every never-hide item, above
- * the tabs, in both modes), the Now panel and — with Pro on — Changes and
- * Connection. Returns the whole column.
+ * The connected page (v4.12.0, the Backup page): the header, the alerts
+ * (every never-hide item, in both modes), and Simple's glance → needs → rows,
+ * or Pro's tabs Now · Changes · Connection. Returns the whole column.
  */
 function renderConfigured(s) {
   const acting = state.acting;
@@ -1346,23 +1398,14 @@ function renderConfigured(s) {
   // applies only when something ELSE is busy and this view is idle.
   const crossBusy = !acting && crossWriteBusy();
   const disabled = !!(acting || crossBusy);
-  const tab = activeTab(SM.SYNC_TAB_ITEMS, state.tab, pro);
 
-  const head = SP.syncHeader({
-    pro,
-    connected: true,
-    sentence: SM.statusSentence({ status: s, remote: state.remote, remoteLoading: state.remoteLoading }, now),
-    // A page painted from a kept read says it is checking (see `lastRead`),
-    // right after the counts it qualifies.
-    statusMark: checkingNoteHtml(state),
-    primaryHtml: syncNowButtonHtml(acting, disabled),
-    menuHtml: renderListboxHtml(syncMenuCfg(disabled)),
-    tiles: SM.syncTiles({ status: s, remote: state.remote, domains: state.domains }, now)
-      // figureBox: the figure is its own box beside the held mark, as the
-      // sentence is (kit-op-status-text) — e2e-navigation G4 at 375 px in Pro.
-      .map((t) => (state.revalidating === true ? { ...t, markHtml: checkingFigureHtml(state), figureBox: true } : t)),
-    tab,
-  });
+  // v4.12.0 — THE BACKUP PAGE (C-9 · C-10 · C-11; pictures b1 b2 b3 p3). One
+  // facts object from every reading that has landed (views/sync/model.js).
+  const f = SM.backupFacts({ status: s, remote: state.remote, overview: state.overview, originals: state.originals, computers: state.computers });
+  const needs = SM.needItems(f);
+  const place = SM.backUpNowPlace(f, needs);
+  const items = SM.backupTabItems(f);
+  const tab = activeTab(items, state.tab, pro);
 
   // ── THE ALERTS: never Pro-only, never behind a tab ───────────────────────
   // NOT a `title=` on a disabled button (the v3.18.0 class): a refusal reason
@@ -1388,33 +1431,45 @@ function renderConfigured(s) {
   alerts.push(renderDisconnect());
   // AN OUTCOME STAYS ON THE PAGE (v3.71.1).
   if (state.actionMessage) alerts.push(SP.outcomeNotice(state.actionMessage));
+  // Before the server says `needs` (GET /api/sync/overview absent), the
+  // report's WARNINGS (a secret in the repository, a folder with its own
+  // history) stay on the page as they were — never-hide; with the overview
+  // they are needs, and the report is behind their fix.
+  if (!state.overview && state.backup) {
+    const w = backupWarningsHtml(state.backup);
+    if (w) alerts.push('<div class="syn-alert" data-never-pro>' + w + '</div>');
+  }
 
-  const nowP = SP.nowPanel({
-    active: tab === 'now',
-    rows: [
-      { ...SM.upRow(s), mark: checkingFigureHtml(state) },
-      { ...SM.downRow(state.remote, state.remoteLoading, now), mark: checkingFigureHtml(state) },
-      { ...SM.sharedBrainRow(sharedBrainRowLines(state.sb)), action: { label: 'Open', attrs: { 'data-syn-act': 'open-shared' } } },
-    ],
-  });
+  // A question or a form in the alerts (the deletion card, Replace token, Try
+  // again) carries its own primary: Back up now and the needs' fixes step
+  // down to secondary, so the view still has ONE primary (P7-10).
+  const alertsHtml = SP.alertsChild(alerts);
+  const asks = SP.primaryCount(alertsHtml) > 0;
+  const glance = SP.glanceHtml(SM.glanceModel(f, now), checkingFigureHtml(state));
+  const needsHtml = SP.backupNeedsHtml(needs, disabled, asks);
+  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now));
 
-  let proPanels = '';
+  let panels = '';
   if (pro) {
-    const fr = SM.fileRows({ pending: state.pending, dir: state.filesDir, filter: state.filesFilter, all: state.filesAll });
-    proPanels = SP.changesPanel({
-      active: tab === 'changes',
-      runButtonsHtml: runButtonsHtml(acting, disabled),
-      domainRows: SM.byDomainRows({ domains: state.domains, pending: state.pending, remote: state.remote }),
-      dotOf: (d) => domainIdentityClass(state.identity, d),
-      domainsSort: state.domainsSort,
-      filesState: state.pendingState,
-      filesError: state.pendingError,
-      filter: state.filesFilter,
-      dir: state.filesDir,
-      upTotal: state.pending && state.pending.up ? state.pending.up.total : null,
-      downTotal: state.pending && state.pending.down ? state.pending.down.total : null,
-      filesHtml: filesRegionHtml(fr),
-    }) + SP.connectionPanel({
+    panels = SP.backupNowPanel({ active: tab === 'now', glanceHtml: glance, needsHtml, rowsHtml });
+    if (items.some((it) => it.id === 'changes')) {
+      const fr = SM.fileRows({ pending: state.pending, dir: state.filesDir, filter: state.filesFilter, all: state.filesAll });
+      panels += SP.changesPanel({
+        active: tab === 'changes',
+        runButtonsHtml: runButtonsHtml(acting, disabled),
+        domainRows: SM.byDomainRows({ domains: state.domains, pending: state.pending, remote: state.remote }),
+        dotOf: (d) => domainIdentityClass(state.identity, d),
+        domainsSort: state.domainsSort,
+        filesState: state.pendingState,
+        filesError: state.pendingError,
+        filter: state.filesFilter,
+        dir: state.filesDir,
+        upTotal: state.pending && state.pending.up ? state.pending.up.total : null,
+        downTotal: state.pending && state.pending.down ? state.pending.down.total : null,
+        filesHtml: filesRegionHtml(fr),
+      });
+    }
+    panels += SP.connectionPanel({
       active: tab === 'connection',
       repo: SM.repoShown(s.repoUrl),
       folder: s.workTreeShown || s.workTree || null,
@@ -1422,8 +1477,125 @@ function renderConfigured(s) {
     });
   }
 
-  return '<div class="syn-page" data-syn-mode="' + (pro ? 'pro' : 'simple') + '">' + head + SP.alertsChild(alerts) + nowP + proPanels
-    + SP.footChild({ pro, backupHtml: backupReportHtml(state.backup) }) + '</div>';
+  return '<div class="syn-page syn-v412" data-syn-mode="' + (pro ? 'pro' : 'simple') + '">' + SP.backupPage({
+    pro,
+    headline: SM.backupHeadline(f),
+    // A page painted from a kept read says it is checking (see `lastRead`),
+    // right after the sentence it qualifies.
+    statusMark: checkingNoteHtml(state),
+    thisLineHtml: thisComputerLine({ computers: state.computers, idPrefix: 'syn', showCount: 'back up to ' + f.repo }),
+    backUpHtml: SP.backUpNowButton(asks && place === 'primary' ? 'secondary' : place, acting, disabled),
+    alertsHtml,
+    glanceHtml: glance,
+    needsHtml,
+    rowsHtml,
+    tabsHtml: pro ? tabs({ id: SM.SYNC_TABS_ID, label: 'Backup', items, active: tab, pro: true }) : '',
+    panelsHtml: panels,
+  }) + '</div>';
+}
+
+// ── v4.12.0: the Backup page's drawers (b4 originals, b5 connection, the
+// changes and the report). One right-side drawer at a time (app.js
+// openReader); Esc and Close hand the focus back to the row that opened it.
+function openBackupDrawer(kind, token, returnFocusTo) {
+  const s = state.status;
+  if (!s || s.configured !== true) return;
+  state.drawer = kind;
+  const f = SM.backupFacts({ status: s, remote: state.remote, overview: state.overview, originals: state.originals, computers: state.computers });
+  const back = returnFocusTo || ('syn-open-' + kind);
+  let content = null;
+  if (kind === 'originals') {
+    const d = SM.originalsDrawerModel(state.originals);
+    if (!state.garbled || state.garbled.state.phase === 'done') {
+      state.garbled = createGarbledFlow({ domain: null, count: d ? d.garbled : 0, onChange: () => {
+        if (!isCurrentMount(token) || state.drawer !== 'originals') return;
+        openBackupDrawer('originals', token, back);
+        focusGarbled(state.garbled.state);
+        if (state.garbled.state.phase === 'done') loadBackup(token).then(() => { if (isCurrentMount(token)) paintIdle(token); });
+      } });
+    }
+    content = drawerContent({
+      kicker: 'Backup · not in the backup',
+      title: 'Original files on this computer only',
+      line: d ? d.line : 'The original files could not be counted.',
+      body: d ? SP.originalsDrawerBody(d, garbledSectionHtml(state.garbled.state))
+        : '<p class="kit-drawer-lede">The Curator could not read the folder of original files. Nothing was changed.</p>',
+      footer: d && d.list ? { end: [{ kind: 'secondary', label: SM.BACKUP_VERBS.COPY_THE_LIST, id: 'syn-copy-list', attrs: { 'data-syn-dr': 'copy-list' } }] } : undefined,
+      returnFocusTo: back,
+    });
+  } else if (kind === 'connection') {
+    const t = SM.tokenMark(f, Date.now());
+    content = drawerContent({
+      kicker: 'Backup · connection',
+      title: 'Connected to ' + f.repo,
+      marker: { kind: t.kind === 'unknown' ? 'unknown' : t.kind, word: t.kind === 'ready' ? 'Works' : t.kind === 'error' ? 'Refused' : 'Unknown' },
+      line: t.word + (t.when ? ' · ' + t.when : ''),
+      body: SP.connectionDrawerBody(SM.connectionFacts(f), !!(state.acting || crossWriteBusy())),
+      footer: { start: [{ kind: 'destructive', label: 'Disconnect', asks: true, id: 'syn-dr-disconnect', attrs: { 'data-syn-dr': 'disconnect' } }] },
+      returnFocusTo: back,
+    });
+  } else if (kind === 'changes') {
+    content = drawerContent({
+      kicker: 'Backup · changes',
+      title: f.pending === 1 ? '1 change here' : (f.pending || 0) + ' changes here',
+      line: 'Back up now sends them to GitHub and brings in what waits there.',
+      body: SP.changesDrawerBody(f),
+      returnFocusTo: back,
+    });
+  } else if (kind === 'report') {
+    content = drawerContent({
+      kicker: 'Backup · not backed up',
+      title: 'What is not backed up',
+      body: backupReportHtml(state.backup) || '<p class="kit-drawer-lede">Nothing to report.</p>',
+      returnFocusTo: back,
+    });
+  }
+  if (!content) return;
+  const epoch = openReader(content, token);
+  if (epoch === -1) return;
+  wireBackupDrawer(kind, token, back);
+}
+
+function wireBackupDrawer(kind, token, back) {
+  const root = document.getElementById('reader-root');
+  if (!root) return;
+  if (kind === 'originals' && state.garbled) wireGarbled(root, state.garbled);
+  root.querySelectorAll('[data-syn-act="reveal"]').forEach((b) => b.addEventListener('click', () => revealDomain(b.getAttribute('data-domain'), b)));
+  root.querySelectorAll('[data-syn-dr="copy-list"]').forEach((b) => b.addEventListener('click', () => copyOriginalsList()));
+  root.querySelectorAll('[data-syn-act="token-open"]').forEach((b) => b.addEventListener('click', () => {
+    if (b.getAttribute('aria-disabled') === 'true') return;
+    state.drawer = null; closeReader(); openTokenPanel(token);
+  }));
+  root.querySelectorAll('[data-syn-dr="disconnect"]').forEach((b) => b.addEventListener('click', () => {
+    state.drawer = null; closeReader(); openDisconnect(token);
+  }));
+  void back;
+}
+
+async function revealDomain(domain, btn) {
+  if (!domain) return;
+  let data = null;
+  let ok = false;
+  try {
+    const res = await fetch('/api/sync/originals/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain }) });
+    try { data = await res.json(); } catch { data = null; }
+    ok = res.ok && data && data.ok === true;
+  } catch { ok = false; }
+  if (!ok) {
+    showToast({ key: 'syn-reveal', tone: 'attention', title: 'The folder could not be opened', lines: [(data && data.error) || 'Nothing was changed.'] });
+  }
+  if (btn && typeof btn.focus === 'function') btn.focus();
+}
+
+async function copyOriginalsList() {
+  const d = SM.originalsDrawerModel(state.originals);
+  const text = d ? d.list : '';
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast({ key: 'syn-copy', tone: 'success', title: 'The list is copied', lines: [d && d.listTruncated ? 'The first 2,000 files; the rest are in the domains’ folders.' : 'Every original file, one per line.'] });
+  } catch {
+    showToast({ key: 'syn-copy', tone: 'attention', title: 'Could not copy', lines: ['Show in Finder opens each domain’s folder instead.'] });
+  }
 }
 
 /** The Files region's markup for the current state. */
@@ -1787,6 +1959,12 @@ function wirePage(token) {
     const act = t.getAttribute('data-syn-act');
     if (t.getAttribute('aria-disabled') === 'true') return;
     if (act === 'open-shared') navigate('shared');
+    // v4.12.0: a need's fix (the Back up now one carries #btn-sync-now and is
+    // wired by id in wireListeners), a row's link, the report.
+    else if (act === 'need-replace-token') openTokenPanel(token);
+    else if (act === 'need-open-report') openBackupDrawer('report', token, t.id || null);
+    else if (act === 'need-back-up-now') { if (t.id !== 'btn-sync-now') onAction('sync', token); }
+    else if (act === 'open-originals' || act === 'open-changes' || act === 'open-connection') openBackupDrawer(act.slice(5), token, 'syn-open-' + act.slice(5));
     else if (act === 'token-open') openTokenPanel(token);
     else if (act === 'disconnect-open') openDisconnect(token);
     else if (act === 'pending-retry') { state.pendingState = 'loading'; render(token); refreshExtras(token, true); }
@@ -1803,12 +1981,26 @@ function wirePage(token) {
       }).catch(() => {});
     }
   });
-  const cfg = syncMenuCfg(!!(state.acting || crossWriteBusy()));
-  cfg.onChange = (v) => {
-    if (v === 'token') openTokenPanel(token);
-    else if (v === 'disconnect') openDisconnect(token);
-  };
-  mountListbox(cfg);
+  // v4.12.0: the "···" menu is gone from the connected page (Replace token…
+  // and Disconnect… live in the Connection drawer, b5, and Pro's Connection
+  // tab). It is mounted only where it is still drawn.
+  if (document.getElementById('sync-more')) {
+    const cfg = syncMenuCfg(!!(state.acting || crossWriteBusy()));
+    cfg.onChange = (v) => {
+      if (v === 'token') openTokenPanel(token);
+      else if (v === 'disconnect') openDisconnect(token);
+    };
+    mountListbox(cfg);
+  }
+  // v4.12.0: each row opens its drawer; "This computer: … · Rename" opens the
+  // name drawer (shared/computer-name.js), and a saved name is re-read here.
+  const rows = root.querySelector('[data-syn-list]');
+  if (rows) wireRows(rows, (id) => openBackupDrawer(id, token, 'syn-open-' + id));
+  wireThisComputerLine(root, {
+    token,
+    computers: state.computers,
+    onSaved: () => { Promise.all([loadBackup(token), loadStatus(token)]).then(() => { if (isCurrentMount(token)) render(token); }); },
+  });
   const head = root.querySelector('.syn-head');
   if (head) wireTabs(head, (id) => switchTab(id));
   const changes = root.querySelector('[data-syn-panel="changes"]');
@@ -1888,7 +2080,7 @@ async function onReplaceToken(token) {
     state.actionErrorDetail = null;
     state.actionErrorCode = null;
     state.actionMessage = 'Token replaced. Sync uses the new token from now on.';
-    await loadStatus(token);
+    await Promise.all([loadStatus(token), loadBackup(token)]);
     if (!isCurrentMount(token)) return;
     render(token);
     // The form and its button went with the success: focus to "···" (never body).

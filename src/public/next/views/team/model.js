@@ -388,16 +388,18 @@ export function sendRowWords(conn, o = {}) {
   const from = SBM.listWords(SBM.localsOf(conn).map(nameOf));
   if (send.kind === 'needs-you') {
     // R2 (v4.11.2 fix round): "your first send" only when the members reading
-    // has NO entry for you (any computer). When you have sent before — this
-    // computer's last push or your entry in the reading, whichever is later —
-    // it is "new or changed since ‹last send›". With no reading and no send
-    // from here, never a claim it cannot back: "new or changed pages".
+    // has NO entry for you (any computer). With no reading and no send from
+    // here, never a claim it cannot back: "new or changed pages".
+    // B-2 (v4.11.2 re-audit low, fixed v4.12.0): the COUNT is pages changed
+    // since THIS computer's watermark (`last_push_at`), so the "since ‹date›"
+    // is that same watermark — never your entry in the members reading (a send
+    // from another computer), which named a date the count was not taken
+    // from. No send from here → no date ("new or changed pages").
     const people = o.people && typeof o.people === 'object' && Array.isArray(o.people.members) ? o.people : null;
     const self = people ? (people.self || (conn && conn.fellow_id) || null) : null;
     const mine = people && self ? people.members.find((m) => m && m.fellow_id === self) : null;
     const local = ms(conn && conn.last_push_at);
-    const theirs = mine ? ms(mine.last_contributed_at) : null;
-    const lastAt = local !== null && (theirs === null || local >= theirs) ? conn.last_push_at : (theirs !== null ? mine.last_contributed_at : null);
+    const lastAt = local !== null ? conn.last_push_at : null;
     const since = lastAt ? 'new or changed since ' + fmtAge(lastAt, now)
       : (mine || SBM.hasPushed(conn) || !people) ? 'new or changed pages' : 'your first send';
     return {

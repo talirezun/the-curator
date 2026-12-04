@@ -43,10 +43,11 @@ const SRC = readFileSync(join(ROOT, 'src/public/next/views/sync.js'), 'utf8');
 
 const SM = await import('../src/public/next/views/sync/model.js');
 const SP = await import('../src/public/next/views/sync/page.js');
-const { activeTab } = await import('../src/public/next/shared/tabs.js');
+const { activeTab, tabs } = await import('../src/public/next/shared/tabs.js');
+const { thisComputerLine } = await import('../src/public/next/shared/computer-name.js');
 const { domainIdentityClass } = await import('../src/public/next/shared/sidebar.js');
 const { deletionCardHtml } = await import('../src/public/next/shared/sync-deletion-card.js');
-const { backupReportHtml, connectReviewHtml } = await import('../src/public/next/views/sync-backup.js');
+const { backupReportHtml, backupWarningsHtml, connectReviewHtml } = await import('../src/public/next/views/sync-backup.js');
 const { isCatalogueCode } = await import('../src/public/next/shared/user-errors.js');
 
 let pass = 0;
@@ -143,8 +144,11 @@ function build(env) {
       connects, focused, get asideKept() { return asideKept; },
     };
   `;
-  return new Function('SM', 'SP', 'activeTab', 'domainIdentityClass', 'deletionCardHtml', 'backupReportHtml', 'connectReviewHtml', 'isCatalogueCode', body)(
-    SM, SP, activeTab, domainIdentityClass, deletionCardHtml, backupReportHtml, connectReviewHtml, isCatalogueCode);
+  // v4.12.0: the Backup page's parts renderConfigured now draws with.
+  return new Function('SM', 'SP', 'activeTab', 'domainIdentityClass', 'deletionCardHtml', 'backupReportHtml', 'connectReviewHtml', 'isCatalogueCode',
+    'backupWarningsHtml', 'thisComputerLine', 'tabs', body)(
+    SM, SP, activeTab, domainIdentityClass, deletionCardHtml, backupReportHtml, connectReviewHtml, isCatalogueCode,
+    backupWarningsHtml, thisComputerLine, tabs);
 }
 
 const V = build();
@@ -182,8 +186,10 @@ const FIXTURES = [
   ['two sync histories over one folder', (st) => { st.status.splitSyncRepo = true; }, /Two sync histories over one folder.*Disconnect in “···”/],
   ['waiting on another write', (st, v) => { v.setBusy(true); }, /Waiting on another write.*A write \(ingest\) is running for domain "articles"/],
   ['the run outcome, pruned and kept', (st) => { st.actionMessage = 'Pulled 3 files from GitHub, removed 1 folder deleted on another machine (old), kept 1 folder that still holds local files (notes).'; }, /Pulled 3 files from GitHub, removed 1 folder deleted on another machine \(old\), kept 1 folder/],
-  ['the backup report', (st) => { st.backup = { configured: true, nestedRepos: ['vault'], rawSources: { count: 2, files: ['a/raw/lecture-4.pdf', 'a/raw/lecture-5.pdf'] }, credentialsLeftOut: { count: 1, files: ['a/.env'] }, obsidianFiles: { count: 0, files: [] }, ownRules: { count: 0, files: [] }, nonDomain: [], housekeepingCount: 0, brokenLinks: [], credentialsInRepo: { count: 0, files: [] } }; }, /One folder is not backed up.*Look like secrets \(1\).*Source files in raw\/ \(2\).*lecture-5\.pdf/],
-  ['the no-revert note (always)', () => {}, /The Curator has no revert control\. A git client pointed at your knowledge folder can undo a sync\./],
+  ['the backup report', (st) => { st.backup = { configured: true, nestedRepos: ['vault'], rawSources: { count: 2, files: ['a/raw/lecture-4.pdf', 'a/raw/lecture-5.pdf'] }, credentialsLeftOut: { count: 1, files: ['a/.env'] }, obsidianFiles: { count: 0, files: [] }, ownRules: { count: 0, files: [] }, nonDomain: [], housekeepingCount: 0, brokenLinks: [], credentialsInRepo: { count: 0, files: [] } }; }, /One folder is not backed up/],
+  // v4.12.0: the report's WARNING stays on the page (never-hide); its lists
+  // (secrets left out, raw sources) moved into the drawers (C-11).
+  // RETIRED (v4.12.0, C-11): 'the no-revert note (always)' — it is in the Connection drawer (b5).
   ['the Disconnect confirm', (st) => { st.disconnectConfirmOpen = true; }, /Disconnect this repository\? Your local wiki files stay exactly as they are/],
 ];
 for (const [name, setup, re] of FIXTURES) {
@@ -282,11 +288,19 @@ section('§B the two layouts');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   const simple = columnFor(null, false);
-  ok(JSON.stringify(panelsOf(simple)) === '["now"]', 'Simple: one panel, Now', panelsOf(simple));
+  // v4.12.0 (C-11): Simple has NO tabs and no panels — the glance, the needs
+  // and the rows sit in the column. RETIRED (v4.12.0, C-11 — the Backup page): "Simple: one panel, Now",
+  // "Simple: Back up now and \"···\"", "\"···\" holds Replace token… and
+  // Disconnect…" (they live in the Connection drawer, b5), "Simple: the More in
+  // Pro line" (its words), "a remembered Pro tab with Pro off: Now, shown",
+  // "the Down chip at a checked zero", "Pro: every marked tile…" and "Pro: the
+  // figure strip sits in .syn-strip" (the tiles are gone; the glance's numbers
+  // are the tiles), the backup report's and the no-revert note's words on the
+  // page (moved into the drawers and needs, C-11).
+  ok(JSON.stringify(panelsOf(simple)) === '[]' && /data-syn-glance/.test(simple) && /data-syn-list/.test(simple), 'Simple: no panels — the glance and the rows in the column', panelsOf(simple));
   ok(!/role="tablist"/.test(simple) && !/id="btn-sync-push"/.test(simple) && !/id="btn-sync-pull"/.test(simple), 'Simple: no tab strip, no Push only / Pull only (proposal (c)1)');
-  ok(/id="btn-sync-now"/.test(simple) && /id="sync-more"/.test(simple), 'Simple: Back up now and "···"');
-  ok(/data-stub-options="token,disconnect"/.test(simple), '"···" holds Replace token… and Disconnect…');
-  ok(/More in Pro: Push only and Pull only, changes by domain, the list of files\./.test(words(simple)), 'Simple: the More in Pro line');
+  ok(/id="btn-sync-now"/.test(simple) && !/id="sync-more"/.test(simple), 'Simple: Back up now, and no "···" (Replace token… and Disconnect… are in the Connection drawer)');
+  ok(/More in Pro/.test(words(simple)) && /data-syn-act="pro-on"/.test(simple), 'Simple: the quiet More in Pro line with Turn on Pro');
   ok(!/DOMAINS BACKED UP/i.test(simple), 'the sidebar list is gone');
   const pro = columnFor(null, true, 'changes');
   ok(JSON.stringify(panelsOf(pro)) === '["now","changes","connection"]', 'Pro: Now · Changes · Connection', panelsOf(pro));
@@ -295,9 +309,9 @@ section('§B the two layouts');
   ok(/data-kit-table="syn-domains"/.test(pro) && /data-kit-table="syn-files"/.test(pro), 'Pro: By domain and Files');
   ok(/~\/Knowledge · the folder cannot change while connected/.test(words(pro)), 'Pro: the bound folder from /status');
   const fallback = columnFor(null, false, 'connection');
-  ok(JSON.stringify(panelsOf(fallback)) === '["now"]' && !/data-syn-panel="now"[^>]* hidden>/.test(fallback), 'a remembered Pro tab with Pro off: Now, shown');
+  ok(JSON.stringify(panelsOf(fallback)) === '[]' && /data-syn-glance/.test(fallback), 'a remembered Pro tab with Pro off: the Simple column, no panel');
   const busy = columnFor((st, v) => { v.setBusy(true); }, false);
-  ok(/id="btn-sync-now" disabled/.test(busy) && /data-stub-options="token:off,disconnect:off"/.test(busy), 'a write elsewhere: Back up now and both menu actions disabled, and the notice says why');
+  ok(/id="btn-sync-now"[^>]* disabled/.test(busy) && /Waiting on another write/.test(words(busy)), 'a write elsewhere: Back up now disabled, and the notice says why');
   const running = columnFor((st) => { st.acting = 'sync'; }, true, 'changes');
   ok(/sync-now-icon is-spinning/.test(running) && /Backing up…/.test(running) && /id="btn-sync-push" disabled/.test(running), 'a running sync: the icon turns, every run button waits');
 }
@@ -316,7 +330,7 @@ section('§C v4.5.1\'s kept read, intact');
   ok(st2.remote === REMOTE && st2.pending === PENDING && st2.identity.a === 2, 'phase 5\'s readings come back with it');
   V.setPro(false);
   const html = V.renderConfigured(st2.status);
-  ok(/<p class="kit-op-status"><span class="kit-op-status-text">Backed up to [^<]*\.<\/span><span class="sync-checking"> — checking…<\/span><\/p>/.test(html), 'the seeded page says " — checking…" from its first paint, right after the sentence');
+  ok(/<p class="kit-op-status"><span class="kit-op-status-text">22 changes<\/span><span class="syn-head-rest"> on this computer are not backed up\.<\/span><span class="sync-checking"> — checking…<\/span><\/p>/.test(html), 'the seeded page says " — checking…" from its first paint, right after the sentence', html.slice(html.indexOf('kit-op-status'), html.indexOf('kit-op-status') + 300));
   st2.checkingShown = true;
   ok(/<span class="sync-checking is-shown"> — checking…<\/span>/.test(V.renderConfigured(st2.status)), 'after the hold the mark is drawn shown (a repaint keeps it)');
   st2.revalidating = false;
@@ -326,7 +340,7 @@ section('§C v4.5.1\'s kept read, intact');
   live.tokenForm.token = 'ghp_typed';
   live.setupForm.token = 'ghp_typed2';
   const snap = V.snapshotSyncReadings(live, 5);
-  ok(JSON.stringify(Object.keys(snap).sort()) === JSON.stringify(['backup', 'domains', 'identity', 'pending', 'readAt', 'remote', 'sb', 'status', 'statusError', 'statusErrorCode', 'statusErrorDetail']),
+  ok(JSON.stringify(Object.keys(snap).sort()) === JSON.stringify(['backup', 'computers', 'domains', 'identity', 'originals', 'overview', 'pending', 'readAt', 'remote', 'sb', 'status', 'statusError', 'statusErrorCode', 'statusErrorDetail']),
     'the kept read is READINGS only: never a form, a token, a question, a decision or an outcome', Object.keys(snap).join());
   ok(!JSON.stringify(snap).includes('ghp_typed'), '...no typed token in it');
   const fresh = V.fresh();
@@ -397,7 +411,7 @@ section('§D background paints wait; pressed paints never do');
   ok(V.state.pendingState === 'error' && V.state.pendingError === 'git said no', 'a failed list: the error kept for its notice (Try again)');
   V.setFetch(async (u) => (u === '/api/sync/pending' ? { ok: true, status: 200, json: async () => PENDING } : { ok: true, status: 200, json: async () => ({ configured: true, remoteChecked: false, behindFiles: null, remoteError: 'Could not reach GitHub.' }) }));
   await V.refreshExtras(9, true);
-  ok(V.state.remote.behindFiles === null && /Could not be checked: Could not reach GitHub\./.test(words(V.renderConfigured(STATUS))), 'a failed check: "could not be checked", never 0');
+  ok(V.state.remote.behindFiles === null && /↓ not checked/.test(words(V.renderConfigured(STATUS))) && !/↓ 0 to bring in/.test(words(V.renderConfigured(STATUS))), 'a failed check: "↓ not checked", never 0');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -432,7 +446,7 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
     ok(!/id="setup-repo-url"/.test(V.renderMain(1)), 'M1 ' + (pro ? 'Pro' : 'Simple') + ': ...even over an earlier not-connected read');
     st.status = { ...STATUS };
     const kept = V.renderMain(1);
-    ok(/id="btn-sync-now"/.test(kept) && /The sync status could not be read\./.test(words(kept)) && /Backed up to github\.com\/you\/knowledge-backup/.test(words(kept)),
+    ok(/id="btn-sync-now"/.test(kept) && /The sync status could not be read\./.test(words(kept)) && /Connected to github\.com\/you\/knowledge-backup/.test(words(kept)),
       'M1 ' + (pro ? 'Pro' : 'Simple') + ': over a kept CONNECTED read, the page stays and the failure is said above it');
   }
   // loadStatus: a 500, an unreadable body, a body with no `configured` — a failed read; the kept status untouched.
@@ -470,7 +484,7 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
   for (const pro of [false, true]) {
     const html = columnFor((st) => { st.revalidating = true; st.checkingShown = false; }, pro);
     const marks = (html.match(/class="sync-checking sync-checking-figure"/g) || []).length;
-    ok(marks === (pro ? 2 + 5 : 2), (pro ? 'Pro' : 'Simple') + ': Up and Down carry the held figure mark' + (pro ? ', and every tile' : ''), marks);
+    ok(marks === 2, (pro ? 'Pro' : 'Simple') + ': the glance’s "to send" and "to bring in" carry the held figure mark', marks);
     const shown = columnFor((st) => { st.revalidating = true; st.checkingShown = true; }, pro);
     ok(/sync-checking sync-checking-figure is-shown">checking…/.test(shown), (pro ? 'Pro' : 'Simple') + ': after the hold the figure marks are drawn shown');
     ok(!/sync-checking/.test(columnFor(null, pro)), (pro ? 'Pro' : 'Simple') + ': a current read carries no mark at all');
@@ -479,17 +493,15 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
       // figure is its own box (overview figureBox), never a bare text node
       // beside the mark — else the value is no leaf and the first frame
       // reads as unpainted (7/10).
-      const tiles = (html.match(/<div class="cur-ov-value[^"]*">[\s\S]*?<\/div>/g) || []);
-      ok(tiles.length === 5 && tiles.every((t) => /checking…<\/span><span>[^<]+<\/span><\/div>$/.test(t)),
-        'Pro: every marked tile draws its figure as its own <span> beside the mark', tiles.join(' | '));
+      ok(!/cur-ov-value/.test(html), 'Pro: no figure tiles (C-11: the glance’s numbers are the tiles)');
     }
   }
 
   // Audit 5 — heldBack is said; the Down chip reads "Nothing new" at a checked zero.
   const held = columnFor((st) => { st.status.heldBack = 2; }, false);
-  ok(/2 files look like keys or passwords, so Sync never sends them/.test(words(held)), 'Simple: the Up row says what Sync holds back (heldBack)');
+  ok(/2 files look like keys or passwords, so Sync never sends them/.test(words(held)), 'Simple: the glance says what Sync holds back (heldBack)');
   const zero = columnFor((st) => { st.remote = { ...REMOTE, behindFiles: 0 }; }, false);
-  ok(/data-status="ready"[^>]*>.*?Nothing new/.test(zero.replace(/\n/g, '')) && !/>Ready</.test(zero.split('Down · GitHub')[1] || ''), 'the Down chip at a checked zero: "Nothing new" (screen review 1)');
+  ok(/↓ 0 to bring in/.test(words(zero)), 'a checked zero: "↓ 0 to bring in" (a measured zero, said with what it counts)');
 
   // Audit 8 / survivor x12 — a deletion question is re-seeded on a return.
   const back = V.fresh();
@@ -526,7 +538,7 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
   ok(/>Push only</.test(pro) && />Pull only</.test(pro), 'Pro Changes: "Push only" and "Pull only", by those words');
 
   // 375 px / the strip — the figures sit in a wrapper that breaks only at a space.
-  ok(/<div class="syn-strip">/.test(pro), 'Pro: the figure strip sits in .syn-strip (overflow-wrap normal, audit 10)');
+  ok(!/<div class="syn-strip">/.test(pro) && /data-syn-glance/.test(pro), 'Pro: no figure strip; the glance in Now');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

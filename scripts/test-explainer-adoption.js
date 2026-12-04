@@ -425,9 +425,14 @@ const syncCode = code(byRel['views/sync.js'].src);
 {
   const syncModel = readFileSync(join(NEXT, 'views/sync/model.js'), 'utf8');
   const syncPage = readFileSync(join(NEXT, 'views/sync/page.js'), 'utf8');
-  ok(/export const SYNC_UNDO_NOTE = 'The Curator has no revert control\. A git client pointed at your knowledge folder can undo a sync\.'/.test(syncModel) &&
-     /esc\(SYNC_UNDO_NOTE\)/.test(fnBody(syncPage, 'footChild')) && /SP\.footChild\(/.test(fnBody(syncCode, 'renderConfigured')),
-    'Sync: "no revert control; a git client can undo a sync" is printed beside the sync actions');
+  // v4.12.0 (C-11, picture b5): the no-undo note moved from the page's foot
+  // into the Connection drawer, beside Replace token… and Disconnect…; the
+  // git route back stays in the same sentence. (Retired pin: footChild drawn
+  // by renderConfigured.)
+  void syncModel;
+  ok(/The Curator can’t undo a backup\. Every backup is a git commit, so a git client pointed at your knowledge folder can undo one\./.test(fnBody(syncPage, 'connectionDrawerBody')) &&
+     /SP\.connectionDrawerBody\(/.test(fnBody(syncCode, 'openBackupDrawer')),
+    'Backup: "can’t undo a backup; a git client can undo one" is printed in the Connection drawer, beside its actions');
 }
 // Chat: the state line.
 const chatCode = code(byRel['views/chat.js'].src);
