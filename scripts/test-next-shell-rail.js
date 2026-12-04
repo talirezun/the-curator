@@ -269,6 +269,7 @@ function buildSandbox({ dividerAfter } = {}) {
     const paintMenuNeeds = __env.paintMenuNeeds || (() => {});
     let _syncPendingCount = __env.syncPending;
     let _syncNeedsCount = __env.syncNeeds || 0; // v4.12.0: the rail's Backup badge is ◆ needs only
+    let _syncNeedsUnknown = __env.syncNeedsUnknown === true; // fix round 3 (R6)
     ${extractConst(appJs, 'NAV_VIEWS')}
     ${extractConst(appJs, 'HOSTED_VIEWS')}
     ${extractConst(appJs, 'FOOTER_VIEWS')}

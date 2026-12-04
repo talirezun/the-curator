@@ -478,6 +478,7 @@ section('§4 the wiring a browser runs');
     let _homeNeeds = null;
     let _syncPendingCount = 0;
     let _syncNeedsCount = 0; // v4.12.0: the rail's Backup badge is ◆ needs only
+    let _syncNeedsUnknown = false; // fix round 3 (R6): the rail tooltip says "can’t check now"
     ${['NAV_VIEWS', 'HOSTED_VIEWS', 'FOOTER_VIEWS', 'ALL_VIEWS', 'RAIL_DIVIDER_AFTER', 'HOME_VIEW', 'VIEW_META'].map(constSrc).join('\n')}
     ${fnSrc('escapeHtml')}
     ${fnSrc('renderRail')}
