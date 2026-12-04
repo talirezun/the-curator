@@ -671,6 +671,21 @@ try {
           return new Response(JSON.stringify({ configured: true, changesCount: c.n, uncommittedCount: c.n, lastSync: new Date(Date.now() - 3600e3).toISOString(),
             remoteUrl: 'https://github.com/example/brain.git', repoUrl: 'https://github.com/example/brain', branch: 'main', hasCommits: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
         }
+        // v4.12.0: the Backup page's refresh also reads /overview (the count;
+        // CONTRACT §7.2's shape, no needs — with the case's delay), /originals
+        // and /computers (answered at once, empty): the mark's mechanics are
+        // under test here, not the speed of a walk of raw/.
+        if (String(u) === '/api/sync/originals') return new Response(JSON.stringify({ ok: true, count: 0, bytes: 0, domains: [], garbled: { count: 0 }, timeMachine: null }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        if (String(u) === '/api/computers') return new Response(JSON.stringify({ ok: true, thisComputer: { key: 'install:aaaaaa', id: 'aaaaaa', name: 'This Mac', nameSource: 'default', defaultName: 'This Mac' }, others: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        if (String(u) === '/api/sync/overview') {
+          const c = window.__sync; if (c.delay) await new Promise((r) => setTimeout(r, c.delay));
+          const now = new Date().toISOString(); const last = new Date(Date.now() - 3600e3).toISOString();
+          return new Response(JSON.stringify({ ok: true, configured: true, headline: { wikiBackedUp: false, originals: { count: 0, bytes: 0 } },
+            thisComputer: { key: 'install:aaaaaa', name: 'This Mac', lastBackupAt: last, pending: c.n, pendingDomains: [], oldestPendingAt: now },
+            remote: { repo: 'example/brain', branch: 'main', domains: 1, files: 10, private: null, incoming: 0, incomingCheckedAt: now, incomingFrom: [] },
+            token: { state: 'works', checkedAt: now }, lastRun: { kind: 'sync', ok: true, code: null, at: last }, report: null, needs: [], others: [] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
         return of(u, o);
       };
     });
@@ -678,11 +693,12 @@ try {
       await page.evaluate((a) => { window.__sync.n = a[0]; window.__sync.delay = a[1]; }, [n, ms]);
       const h = await railHit('sync');
       await page.evaluate(() => {
+        // v4.12.0: the count is read from the Backup page's headline (was "N changes here are not on GitHub yet").
         window.__mk = []; window.__mkOn = true; const ids = new WeakMap(); let next = 1; const t0 = performance.now();
         const tick = () => {
           if (!window.__mkOn) return;
           const vr = document.getElementById('view-root'); const t = vr ? vr.textContent : '';
-          const m = t.match(/(\d+) changes? here (?:are|is) not on GitHub yet/); const mk = document.querySelector('#view-root .sync-checking');
+          const m = t.match(/(\d+) changes? on this computer (?:are|is) not backed up/); const mk = document.querySelector('#view-root .sync-checking');
           if (mk && !ids.has(mk)) ids.set(mk, next++);
           window.__mk.push({ t: Math.round(performance.now() - t0), n: m ? +m[1] : null, id: mk ? ids.get(mk) : 0, op: mk ? +getComputedStyle(mk).opacity : null });
           requestAnimationFrame(tick);
