@@ -2540,7 +2540,13 @@ export function noteCardModel(markdown) {
   const rest = all.filter((p) => p !== steps && p !== qs && !parts.main.includes(p) && p.heading).length;
   if (rest) counts.push(fmtCount(rest) + ' more part' + (rest === 1 ? '' : 's'));
   // Gate #6: a raw field label ("BODY", "Summary:") never leads the line.
-  return { line: plain(stand).replace(/^\s*(?:BODY\s+|(?:[Bb]ody|[Ss]ummary|[Hh]eadline|[Nn]ote|[Tt]ext)\s*[:—–-]\s+)/, '').slice(0, 240), counts, lead: parts.lead, parts: all.filter((p) => p.heading || String(p.body || '').trim()) };
+  let line = plain(stand).replace(/^\s*(?:BODY\s+|(?:[Bb]ody|[Ss]ummary|[Hh]eadline|[Nn]ote|[Tt]ext)\s*[:—–-]\s+)/, '');
+  // G9: a sentence that points "below" or "above" points at nothing on a
+  // card — it is dropped, and the card says the first next step itself.
+  line = line.split(/(?<=[.!?])\s+/).filter((x) => !/\b(below|above)\b/i.test(x)).join(' ').trim();
+  const firstStep = steps ? String(steps.body || '').split('\n').map((l) => l.match(/^\s*(?:[-*+]|\d+[.)])\s+(.+)$/)).filter(Boolean).map((m) => plain(m[1]))[0] : '';
+  if (firstStep) line = (line ? line + ' · ' : '') + 'Next: ' + firstStep;
+  return { line: line.slice(0, 240), counts, lead: parts.lead, parts: all.filter((p) => p.heading || String(p.body || '').trim()) };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

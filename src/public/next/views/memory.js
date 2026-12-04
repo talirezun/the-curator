@@ -4417,7 +4417,7 @@ function prjNowModel(read) {
   const openIsNewest = !d || (newest && d.scope === newest.scope && (d.machine || null) === (newest.machine || null));
   const eff = effectiveSave(cur || newest);
   const who = (newest && (newest.harnessLabel || newest.harness)) || harnessOf(nd) || '';
-  const computer = nd && nd.machineIsThisMachine === true ? 'this ' + thisMachine()
+  const computer = nd && nd.machineIsThisMachine === true ? (prjHereName() || 'this ' + thisMachine())
     : newest && newest.machine ? prjMachineName(newest.machine) : '';
   if (cur) {
     const split = splitHandoffPreamble(cur.text || '');
@@ -4451,7 +4451,9 @@ function prjNowModel(read) {
   } else {
     m.noteWait = 'Reading the note…';
   }
-  m.picksLabel = 'Picks it up on this ' + word;
+  // G8: one name per thing — the friendly name ("Picks it up on Mac mini")
+  // once GET /api/computers has answered; "this Mac" only before it.
+  m.picksLabel = 'Picks it up on ' + (prjHereName() || 'this ' + word);
   // Audit m6: a reading kept on DISK (a relaunch) never draws a fresh-looking
   // "Resumes" before the check answers: its ready picks say Checking….
   m.picks = data ? harnessPicks(data, { machineWord: word, pro }).map((pk) => (s && s.keptAt && s.loading && pk.kind === 'ready' ? { ...pk, kind: 'working', word: 'Checking…' } : pk))
@@ -5023,7 +5025,7 @@ function noteDrawer() {
   const readonly = !!(state.detail && state.detail.readonly) || !!(read && read.readonly);
   const who = newest.harnessLabel || newest.harness || harnessOf(nd) || '';
   const eff = effectiveSave(cur || newest);
-  const computer = nd && nd.machineIsThisMachine === true ? 'this ' + thisMachine() : newest.machine ? prjMachineName(newest.machine) : '';
+  const computer = nd && nd.machineIsThisMachine === true ? (prjHereName() || 'this ' + thisMachine()) : newest.machine ? prjMachineName(newest.machine) : '';
   const split = cur ? splitHandoffPreamble(cur.text || '') : null;
   const c = cur ? noteCardModel(split.body) : null;
   const items = (body) => String(body || '').split('\n').filter((l) => /^\s*(?:[-*+]|\d+[.)])\s+\S/.test(l)).length;
