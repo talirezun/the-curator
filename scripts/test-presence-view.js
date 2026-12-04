@@ -131,6 +131,17 @@ console.log('\n§5 another computer\'s name is escaped everywhere');
   ok(!/<img/.test(sh), 'session rows escape a headline and a computer name (Simple and Pro)');
 }
 
+// ── §5b G13: Pro never shows a harness id under a session's title ──────────
+console.log('\n§5b G13 — no harness id under a title');
+{
+  const rows = [{ id: 'a', title: 'Gallery map', scope: 'claude-code', harnessId: 'claude-code', harness: 'Claude Code', computer: 'Mac mini', savedAt: new Date().toISOString(), saves: 3 },
+    { id: 'b', title: 'Labels', scope: 'main', harnessId: 'antigravity', harness: 'Antigravity', computer: 'Mac mini', savedAt: new Date().toISOString(), saves: 1 }];
+  const pro = P.sessionsHtml({ recent: rows, total: 2, pro: true });
+  const sc = [...pro.matchAll(/class="prj-sess-scope">([^<]*)</g)].map((m) => m[1]);
+  ok(!/claude-code|antigravity/.test(pro.replace(/data-[a-z-]+="[^"]*"/g, '').replace(/id="[^"]*"/g, '')) && sc.length === 1 && /saved under the name “main”/.test(sc[0].replace(/&ldquo;|&#8220;/g, '“').replace(/&rdquo;|&#8221;/g, '”')),
+    'a session named for its harness shows no id; another name is glossed', JSON.stringify(sc));
+}
+
 // ── §6 names (C-1): the contract's /api/computers ─────────────────────────
 console.log('\n§6 friendly names from GET /api/computers');
 {

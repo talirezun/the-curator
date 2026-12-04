@@ -184,7 +184,7 @@ console.log('\n§7 the grid names no scope in Simple; Pro does');
     const s = cellTexts(M.harnessGrid(f.data, { ...MW, pro: false, now: NOW }));
     simpleQuoted = simpleQuoted.concat(s.filter((t) => /[“”]/.test(t)).map((t) => f.name + ': ' + t));
     anotherName += s.filter((t) => / under another name$/.test(t)).length;
-    proQuoted += cellTexts(M.harnessGrid(f.data, { ...MW, pro: true, now: NOW })).filter((t) => / under “[^”]+”$/.test(t)).length;
+    proQuoted += cellTexts(M.harnessGrid(f.data, { ...MW, pro: true, now: NOW })).filter((t) => / under the name “[^”]+”$/.test(t)).length;
   }
   ok(simpleQuoted.length === 0, 'Simple: no grid cell quotes a scope name', simpleQuoted);
   ok(anotherName > 0, 'Simple: a save under another scope reads "under another name" (' + anotherName + ' cells)');

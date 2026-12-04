@@ -2682,7 +2682,7 @@ export function harnessGrid(data, o = {}) {
         : c.own ? { kind: 'ready', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier'), quiet: WORDS.setupNotKnown, at: c.at }
           // Screen note C2 (v4.12.0): no scope name in Simple — "under
           // another name"; Pro (and the session drawer) name the scope.
-          : { kind: 'off', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier') + (o.pro === true && isStr(c.scope) ? ' under “' + c.scope + '”' : ' under another name'), quiet: WORDS.setupNotKnown, at: c.at };
+          : { kind: 'off', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier') + (o.pro === true && isStr(c.scope) ? ' under the name “' + c.scope + '”' : ' under another name'), quiet: WORDS.setupNotKnown, at: c.at };
     });
     return { id: t.id, name: labelOf(t), mono: monogram(t.id, labelOf(t)), later: inUse === false, cells,
       lastUsed: use && isStr(use.lastUsedAt) ? 'used ' + (fmtAge(use.lastUsedAt, now) || 'earlier') : '' };

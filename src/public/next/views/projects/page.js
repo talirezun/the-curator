@@ -422,6 +422,13 @@ function sessionListRow(r) {
  *   m = { pro, recent: [sessionRow + latest], total, pastCount, pastLine,
  *         everyLine, everyBars, capped }
  */
+/** Pro's line under a session's title: '' when the session is named for its agent harness; else the name, glossed (G13). PURE. */
+export function sessionNameGloss(r) {
+  const sc = r && typeof r.scope === 'string' ? r.scope : '';
+  if (!sc || (r.harnessId && sc === r.harnessId)) return '';
+  return 'saved under the name “' + sc + '”';
+}
+
 export function sessionsHtml(m) {
   const out = [];
   const recent = Array.isArray(m.recent) ? m.recent : [];
@@ -433,7 +440,10 @@ export function sessionsHtml(m) {
         { id: 'session', label: 'Session' }, { id: 'harness', label: 'Agent harness' }, { id: 'computer', label: 'Computer' },
         { id: 'saved', label: 'Last saved' }, { id: 'saves', label: 'Saves (all time)', num: true }],
       rows: recent.map((r) => ({ id: r.id, cells: {
-        session: { html: '<span class="prj-sess-title">' + esc(r.title) + '</span><span class="prj-sess-scope">' + esc(r.scope || '') + '</span>' },
+        // G13: never a harness id under a title. A session named for its
+        // agent harness (C-6, the usual case) says nothing more; another name
+        // is glossed ("saved under the name “main”").
+        session: { html: '<span class="prj-sess-title">' + esc(r.title) + '</span>' + (sessionNameGloss(r) ? '<span class="prj-sess-scope">' + esc(sessionNameGloss(r)) + '</span>' : '') },
         harness: r.harness || '—', computer: (r.computer || '—') + (r.here ? ' · this' : ''),
         saved: { text: r.savedAt ? fmtAgeShort(r.savedAt) : '—', sort: Date.parse(r.savedAt) || null },
         saves: { text: Number.isInteger(r.saves) ? fmtCount(r.saves) : '—', sort: Number.isInteger(r.saves) ? r.saves : null },
