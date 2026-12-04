@@ -32,7 +32,7 @@
  * connect flow's MCP entry would show — that step is never photographed.
  */
 import { spawn, execFileSync } from 'node:child_process';
-import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, cpSync, utimesSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -147,6 +147,9 @@ writeComputerFile('MacBook Pro');
     writeFileSync(path.join(dir, 'current.md'), '# Working state — ' + scope + '\n\n> ' + headline + '\n\n_Machine: demo-studio-7a1b2c · Scope: ' + scope
       + ' · Saved: ' + at + ' · Harness: ' + harness + ' · Model: demo · Curator: 4.10.0_\n\n## Where things stand\n\n' + headline + '\n');
     appendFileSync(path.join(dir, 'journal.jsonl'), JSON.stringify({ at, scope, machine: 'demo-studio-7a1b2c', harness, model: 'demo', curator: '4.10.0', headline, bytes: 200, rejections: [] }) + '\n');
+    // The sessions route groups by the files' own clock (CONTRACT A3: the
+    // newest current.md mtime), so the file carries the save's time.
+    utimesSync(path.join(dir, 'current.md'), new Date(at), new Date(at));
   };
   second('claude-code', 'Claude Code', 2 * 86400e3, 'Timeline colours checked on the studio display');
   second('main', 'Antigravity', 86400e3, 'Map of the gallery drafted');
