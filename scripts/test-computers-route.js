@@ -53,8 +53,19 @@ const g = mn.groupComputers2({ files, installIdsHere: ['f8d40a', '9a9a9a'], mach
 const byKey = new Map(g.map((x) => [x.key, x]));
 ok(g[0].here && g[0].installIds.includes('f8d40a') && g[0].installIds.includes('9a9a9a'), 'this computer first, its installs one group', JSON.stringify(g[0]));
 const mbp = g.find((x) => x.installIds.includes('acb035'));
-ok(mbp && mbp.installIds.includes('17d23c'), 'a sibling declared by ONE side joins both', JSON.stringify(mbp));
-ok(mbp && mbp.machineIds.includes('mac-17d23c') && mbp.machineIds.includes('talis-macbook-pro-acb035'), 'machine folders map to their ids');
+// Audit L2: when BOTH installs have a file, the edge needs both to declare it.
+ok(mbp && !mbp.installIds.includes('17d23c'), 'BOTH have a file, ONE side declares: no edge (a file cannot pull another computer in)', JSON.stringify(mbp));
+{
+  const both = mn.groupComputers2({ files: [files[0], files[1]].map((f) => (f.id === 'acb035' ? { ...f, siblings: ['17d23c'] } : f)), installIdsHere: [] });
+  ok(both.some((x) => x.installIds.includes('acb035') && x.installIds.includes('17d23c')), 'both declare it: one computer', JSON.stringify(both));
+  const noFile = mn.groupComputers2({ files: [files[1]], installIdsHere: [], installIdsSeen: ['acb035'] });
+  ok(noFile.some((x) => x.installIds.includes('acb035') && x.installIds.includes('17d23c')), 'the other install has NO file: one side’s word counts', JSON.stringify(noFile));
+  const hijack = mn.groupComputers2({ files: [{ id: 'f8d40a', name: 'Mac mini', nameSource: 'user', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' },
+    { id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['f8d40a'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['f8d40a'] });
+  ok(hijack[0].here && !hijack[0].installIds.includes('bad001') && mn.computerName(hijack[0]) === 'Mac mini', 'another file naming THIS computer as its sibling cannot rename it', JSON.stringify(hijack));
+}
+const mbp17 = g.find((x) => x.installIds.includes('17d23c'));
+ok(mbp && mbp.machineIds.includes('talis-macbook-pro-acb035') && mbp17 && mbp17.machineIds.includes('mac-17d23c'), 'machine folders map to their ids');
 ok(byKey.has('host:old-box'), 'a bare hostname is its own computer');
 const names = mn.computerNames(g);
 ok(names.get(mbp.key).name === 'MacBook Pro', 'a user name beats a newer default');
@@ -107,6 +118,28 @@ ok(r.status === 400, 'a body without name: 400');
 ok(!require_exists(path.join(DOM, '.curator', 'computers', own + '.json')), 'Sync off: this computer’s file never written');
 function require_exists(p) { try { return (awaitStat(p)); } catch { return false; } }
 function awaitStat(p) { return import('node:fs').then((fs) => fs.existsSync(p)) && false; }
+
+// Audit L4: with Sync connected, a rename publishes ONLY into a folder that
+// holds at least one domain (CONTRACT A13 holds for this route too).
+{
+  const sync = await import('../src/brain/sync.js');
+  const cfg = path.join(TMP, 'sync-config.json');
+  writeFileSync(cfg, JSON.stringify({ repoUrl: 'https://github.com/you/brain.git', token: 't' }));
+  mkdirSync(path.join(TMP, 'gitdir-l4'), { recursive: true });   // isConfigured = gitDir + config file exist
+  sync.__setSyncTestOverrides({ gitDir: path.join(TMP, 'gitdir-l4'), configFile: cfg });
+  const ownFile = path.join(DOM, '.curator', 'computers', own + '.json');
+  r = await call('PUT', '/api/computers/this', { name: 'Studio' });
+  ok(r.status === 200 && r.body.published === false && !existsSync(ownFile), 'connected, NO domain: the rename is kept, no computer file written', JSON.stringify({ b: r.body.published, f: existsSync(ownFile) }));
+  mkdirSync(path.join(DOM, 'early', 'wiki'), { recursive: true });
+  writeFileSync(path.join(DOM, 'early', 'CLAUDE.md'), '# Domain: Early\n');
+  r = await call('PUT', '/api/computers/this', { name: 'Studio' });
+  ok(r.status === 200 && existsSync(ownFile), 'connected, one domain: published', JSON.stringify(r.body).slice(0, 200));
+  rmSync(path.join(DOM, 'early'), { recursive: true, force: true });
+  rmSync(ownFile, { force: true });
+  r = await call('PUT', '/api/computers/this', { name: null });
+  rmSync(cfg, { force: true });
+  sync.__setSyncTestOverrides({ gitDir: path.join(TMP, 'no-gitdir'), configFile: path.join(TMP, 'none.json') });
+}
 
 // ── §4 ───────────────────────────────────────────────────────────────────
 section('§4 GET /api/presence');

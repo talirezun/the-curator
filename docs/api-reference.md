@@ -8331,7 +8331,7 @@ This computer (`name`, `nameSource`, `osName` — local only, `defaultName`,
 
 ### PUT /api/computers/this
 Body `{ name }` or `{ name: null }`. 200 `{ ok, thisComputer, published }`
-(published at once only when Sync is configured and idle); 400 `invalid-name`;
+(published at once only when Sync is configured and idle and the folder holds at least one domain); 400 `invalid-name`;
 409 `config_unreadable`.
 
 ### GET /api/presence
@@ -8383,7 +8383,9 @@ body `{ domain }` only; 404 `no-originals`; 501 `reveal-unsupported`.
 Computers (C-1 · C-2): `physical[]` groups gain `key` (`install:<id>`),
 `name` and `named` (false = a tidied host part, no computer file), and each
 `computers[]` row its group's `computerName`. Sibling installs that a
-computer file declares (either side) are ONE physical group, so
+computer file declares are ONE physical group (when both installs have a
+computer file, both must declare each other; one file cannot pull another
+computer in), so
 `counts.computers` counts computers. A `sync-incoming` item is one per
 computer (`waiting` added over its installs) and carries `computer` and
 `computerName`; its words and a `wrong-scope` item's `simpleText` name the

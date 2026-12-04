@@ -2044,12 +2044,21 @@ export async function readBackupTrailers({ range = 'origin/main', gitDir } = {})
   const lastBackupAt = {};
   let commits = 0;
   try {
-    const { stdout } = await gitArgv(['log', range, '-n', String(TRAILER_LOG_LIMIT), '--format=%H%x1f%cI%x1f%B%x1e'], { gitDir });
-    for (const rec of stdout.split('\x1e')) {
+    // `-z`: records end in NUL, which a commit message can never hold. The
+    // hash and the date never hold \x1f, so the body is everything after the
+    // SECOND \x1f — a message carrying \x1e or \x1f cannot forge a record
+    // or its date (audit L1).
+    const { stdout } = await gitArgv(['log', '-z', range, '-n', String(TRAILER_LOG_LIMIT), '--format=%H%x1f%cI%x1f%B'], { gitDir });
+    for (const rec of stdout.split('\0')) {
       const t = rec.replace(/^\n+/, '');
       if (!t) continue;
-      const [h, at, body] = t.split('\x1f');
-      if (!h || !at) continue;
+      const i1 = t.indexOf('\x1f');
+      const i2 = i1 === -1 ? -1 : t.indexOf('\x1f', i1 + 1);
+      if (i2 === -1) continue;
+      const h = t.slice(0, i1);
+      const at = t.slice(i1 + 1, i2);
+      const body = t.slice(i2 + 1);
+      if (!/^[0-9a-f]{40,64}$/.test(h) || !at) continue;
       commits++;
       const id = trailerComputerOf(body || '');
       if (!id) continue;
@@ -3403,6 +3412,11 @@ export async function publishThisComputer({ syncConfigured, reason = null } = {}
   // the computer file); never set in production.
   if (process.env.CURATOR_TEST_NO_COMPUTER_FILE === '1') return { written: false, reason: 'test-off' };
   try {
+    // CONTRACT A13, for EVERY caller (push and PUT /api/computers/this, audit
+    // L4): never into a folder that holds no domain — a brain built elsewhere
+    // or an empty folder gets no `.curator` from a rename.
+    const { listDomains } = await import('./files.js');
+    if ((await listDomains()).length === 0) return { written: false, reason: 'no-domains' };
     const { localInstalls } = await import('./installs.js');
     const own = syncInstallId();
     let siblings = [];

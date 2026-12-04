@@ -19,7 +19,7 @@
  * Isolated: temp CURATOR_TEST_USER_DATA_DIR / CURATOR_TEST_DOMAINS_DIR / HOME,
  * CURATOR_NO_OPEN=1, file:// remotes only.
  */
-import { execSync } from 'child_process';
+import { execSync, execFileSync } from 'child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, appendFileSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
@@ -201,6 +201,22 @@ const trH = await sync.readBackupTrailers({ range: 'HEAD' });
 ok(trH.lastBackupAt.cccc03 && Object.keys(trH.lastBackupAt).length === 1, 'commits from other git clients name nothing', JSON.stringify(trH));
 const subj = sh(`git --git-dir="${remote}" log main -n 1 --format=%s`).trim();
 ok(!/Curator-Computer/.test(subj), '%s (the subject) carries no trailer', subj);
+
+// ── §4 (fix round 1, audit L1) ──────────────────────────────────────────
+section('§4 a message carrying \\x1e / \\x1f cannot forge a record or its date');
+{
+  const forged = 'Backup\n\nbody\x1e' + 'f'.repeat(40) + '\x1f2099-01-01T00:00:00+00:00\x1fforged\n\nCurator-Computer: 9999ff\x1e\nCurator-Computer: dddd44';
+  write(RAW, 'g.txt', 'forged');
+  raw('add -A');
+  execFileSync('git', ['-c', 'user.email=a@a', '-c', 'user.name=a', 'commit', '-q', '-F', '-'], { cwd: RAW, input: forged, env: { ...process.env, GIT_COMMITTER_DATE: '2030-01-01T00:00:00Z' } });
+  raw('push -q origin main');
+  H.use();
+  await pull();
+  const trF = await sync.readBackupTrailers({ range: 'origin/main' });
+  ok(!('9999ff' in trF.lastBackupAt), 'the forged mid-message record names nothing', JSON.stringify(trF.lastBackupAt));
+  ok(Object.values(trF.lastBackupAt).every((v) => !/^2099/.test(v)), 'no date from inside a message', JSON.stringify(trF.lastBackupAt));
+  ok(!trF.lastBackupAt.dddd44 || /^2030-01-01/.test(trF.lastBackupAt.dddd44), 'a real commit’s own trailer reads its OWN committer date', JSON.stringify(trF.lastBackupAt));
+}
 
 __setSyncInstallIdForTest(null);
 rmSync(ROOT_TMP, { recursive: true, force: true });

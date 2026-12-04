@@ -159,6 +159,14 @@ mkdirSync(outDir);
 symlinkSync(outDir, path.join(D4, '.curator', 'computers'));
 try { r = await comp.publishComputerFile({ ...base, domainsDir: D4 }); } catch { r = { written: false }; }
 ok(r.written === false && readdirSync(outDir).length === 0, 'a symlinked computers folder is never written into');
+// Audit L3: a LINKED `.curator` — nothing is made inside its target.
+const D5 = path.join(ROOT_TMP, 'pub-linkcurator');
+mkdirSync(D5, { recursive: true });
+const outCur = path.join(ROOT_TMP, 'outcurator');
+mkdirSync(outCur);
+symlinkSync(outCur, path.join(D5, '.curator'));
+try { r = await comp.publishComputerFile({ ...base, domainsDir: D5 }); } catch { r = { written: false }; }
+ok(r.written === false && r.reason === 'not-a-folder' && readdirSync(outCur).length === 0, 'a linked .curator: refused, and no computers folder made in its target', JSON.stringify({ r, made: readdirSync(outCur) }));
 // Only its own file: other files untouched.
 writeFileSync(computerFilePath(D, 'acb035'), '{"other":true}');
 await comp.publishComputerFile({ ...base, setting: 'Renamed' });

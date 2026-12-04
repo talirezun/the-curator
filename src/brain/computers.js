@@ -176,12 +176,20 @@ export async function publishComputerFile({
   draft.updatedAt = sameFacts ? prev.updatedAt : now().toISOString();
   const bytes = serializeComputer(draft);
   if (existing && existing.text === bytes) return { written: false, reason: 'current', file: draft };
-  await mkdir(path.dirname(file), { recursive: true });
   // Never through a linked folder: `.curator` and `computers` must be real
-  // folders inside the knowledge folder (writeFileAtomic refuses a linked leaf).
+  // folders inside the knowledge folder (writeFileAtomic refuses a linked
+  // leaf). Each level is lstat'ed BEFORE it is made, one level at a time, so
+  // a linked `.curator` never gets a `computers` folder made inside its
+  // target (audit L3).
   for (const d of [path.dirname(path.dirname(file)), path.dirname(file)]) {
-    const st = await lstat(d);
-    if (st.isSymbolicLink() || !st.isDirectory()) return { written: false, reason: 'not-a-folder' };
+    let st = null;
+    try { st = await lstat(d); } catch (err) { if (err && err.code !== 'ENOENT') return { written: false, reason: 'not-a-folder' }; }
+    if (st && (st.isSymbolicLink() || !st.isDirectory())) return { written: false, reason: 'not-a-folder' };
+    if (!st) {
+      try { await mkdir(d); } catch (err) { if (!err || err.code !== 'EEXIST') throw err; }
+      const st2 = await lstat(d);
+      if (st2.isSymbolicLink() || !st2.isDirectory()) return { written: false, reason: 'not-a-folder' };
+    }
   }
   await writeFileAtomic(file, bytes, 'utf8');
   return { written: true, reason, file: draft };

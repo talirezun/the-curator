@@ -118,10 +118,18 @@ export function groupComputers2({ files = [], installIdsHere = [], machinesSeen 
   for (const id of here) { add('i:' + id); note('i:' + id); }
   for (let i = 1; i < here.length; i++) union('i:' + here[0], 'i:' + here[i]);
   const validFiles = (files || []).filter((f) => f && typeof f.id === 'string' && ID_RE.test(f.id));
+  const fileById = new Map(validFiles.map((f) => [f.id, f]));
+  const declares = (f, id) => Array.isArray(f.siblings) && f.siblings.includes(id);
   for (const f of validFiles) {
     add('i:' + f.id); note('i:' + f.id);
     for (const s of Array.isArray(f.siblings) ? f.siblings : []) {
-      if (typeof s === 'string' && ID_RE.test(s)) { union('i:' + f.id, 'i:' + s); note('i:' + s); }
+      if (typeof s !== 'string' || !ID_RE.test(s)) continue;
+      // When BOTH installs have a computer file, the edge counts only if both
+      // declare it (audit L2): one file cannot pull another computer — this
+      // one included — into its group by naming it.
+      const other = fileById.get(s);
+      if (other && !declares(other, f.id)) { note('i:' + s); add('i:' + s); continue; }
+      union('i:' + f.id, 'i:' + s); note('i:' + s);
     }
   }
   for (const id of installIdsSeen || []) if (typeof id === 'string' && ID_RE.test(id)) { add('i:' + id); note('i:' + id); }
