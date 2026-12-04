@@ -99,7 +99,7 @@ export function presenceHtml(m, o = {}) {
     + (m.chips.length ? '<ul class="hm-pc-chips">' + m.chips.map(chipHtml).join('') + '</ul>'
       : '<p class="hm-pc-empty">No agent harness has used The Curator here in the last 14 days.</p>')
     + (m.idleLine ? '<p class="hm-pc-idle">' + esc(m.idleLine) + '</p>' : '')
-    + (m.logNote ? '<p class="hm-pc-idle">' + esc(m.logNote) + '</p>' : '')
+    // E2 (fix round 2): the log's reach is the presence ⓘ's, never a footnote here.
     + '</article>';
   // Screen note C6 (v4.12.0): "we only know what it saved" is the node's ⓘ
   // (home.other-computer), not a line of prose under it.

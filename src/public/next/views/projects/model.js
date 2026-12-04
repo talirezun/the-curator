@@ -1438,7 +1438,8 @@ export function copyNotices(data, o = {}) {
 
 /** Two-letter monograms for the harnesses the app knows; others derive one. */
 export const HARNESS_MONOGRAMS = Object.freeze({
-  'claude-code': 'CC', 'claude-desktop': 'CD', codex: 'CX', antigravity: 'AG', cursor: 'CU', opencode: 'OC',
+  // E3 (fix round 2): the Claude app is "CA" — the app's name, everywhere.
+  'claude-code': 'CC', 'claude-desktop': 'CA', codex: 'CX', antigravity: 'AG', cursor: 'CU', opencode: 'OC',
   'gemini-cli': 'GE', windsurf: 'WS', 'deepseek-harness': 'DS', copilot: 'CP', cline: 'CL', zed: 'ZD',
 });
 /** A harness's monogram (1–3 letters, what the relay prints in a node). */
@@ -1757,6 +1758,9 @@ export function needHeadline(it, data, now = Date.now()) {
   return {
     title: t && word ? labelOf(t) + ' · ' + word : (it && it.reason) || '',
     tool: t ? t.id : null,
+    // Fix round 2 (H8/E1): Home folds a backup-driven need into its Backup row.
+    kind: f && isStr(f.kind) ? f.kind : null,
+    computerName: f && isStr(f.computerName) ? f.computerName : null,
     live,
     use: live ? 'in use on this computer now' : useWords(use, now) ? useWords(use, now) + ' on this computer' : '',
   };

@@ -305,5 +305,42 @@ section('§9 REAUDIT minor 4 (v4.11.1) — Home counts the remembered open dupli
   // V-8 (a), owner 2026-12-03: §3's re-read word is "Check again" (shared/verbs.js CHECK_AGAIN).
 }
 
+section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE row with Back up now');
+{
+  const proj = (rows) => ({ domain: 'd', project: 'exhibit-site', lastWriteAt: ago(0.1), keptAt: ago(0.01), needs: rows.map((r) => r.title), needRows: rows });
+  const incoming = { title: 'MacBook Pro saved newer notes; they’re waiting in your backup on GitHub.', kind: 'sync-incoming', computerName: 'MacBook Pro', use: '' };
+  const folder = { title: 'This project’s folder is not set on this computer.', kind: 'repo-unset', use: '' };
+  const stale = { configured: true, lastSync: ago(96), changesCount: 15, needs: [{ id: 'stale-changes', count: 15, days: 4 }], needsCount: 1 };
+  const n = HM.homeNeeds({ projects: [proj([incoming, folder])], sync: stale, now: NOW });
+  ok(n.length === 2 && !n.some((x) => /saved newer notes/.test(x.title)), 'H8: "MacBook Pro saved newer notes" is not a row of its own beside the Backup need', JSON.stringify(n.map((x) => x.title)));
+  const b = n.find((x) => x.brain === 'backup');
+  ok(b && b.fix.kind === 'back-up-now' && b.fix.label === 'Back up now' && /Back up now also brings in MacBook Pro’s newer notes/.test(b.detail), 'H8/E1/OQ-6: ONE Backup row, its press Back up now, saying it also brings in MacBook Pro’s newer notes', b);
+  const f = n.find((x) => x.brain === 'agents');
+  ok(f && f.fix.kind === 'fix-next', 'H8: "Fix it in Next session" stays only on a project fix');
+  const alone = HM.homeNeeds({ projects: [proj([incoming])], sync: { configured: true, lastSync: ago(1), changesCount: 0, needs: [], needsCount: 0 }, now: NOW });
+  ok(alone.length === 1 && alone[0].brain === 'backup' && alone[0].fix.kind === 'back-up-now' && alone[0].primary === true && /^MacBook Pro saved newer notes$/.test(alone[0].title), 'E1: with no Backup need, the newer notes are ONE Backup row whose primary is Back up now', alone);
+  const tok = HM.homeNeeds({ sync: { configured: true, lastSync: ago(1), needs: [{ id: 'token-refused' }], needsCount: 1 }, now: NOW });
+  ok(tok[0].fix.kind === 'backup' && tok[0].fix.label === 'Open Backup', 'a need Back up now cannot answer (a refused token) opens Backup');
+  const html = homePageHtml({ pro: false, needs: n, cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
+  ok(/data-hm-act="back-up-now"[^>]*>[^<]*Back up now/.test(html.replace(/<span[^>]*>|<\/span>/g, '')) || /data-hm-act="back-up-now"/.test(html), 'the row draws the Back up now press (data-hm-act="back-up-now")');
+  // E2: the log's reach is the ⓘ's, never a footnote on the page.
+  const PRES2 = JSON.parse(readFileSync(new URL('./fixtures/presence-v412/presence.json', import.meta.url), 'utf8'));
+  PRES2.logCovers = { from: ago(30), full14d: false };
+  const { presenceHtml } = await import('../src/public/next/views/home/page.js');
+  const ph = presenceHtml(HM.presenceModel(PRES2, { now: Date.parse(PRES2.now) }), { pro: false, backup: 'x' });
+  ok(!/covers less than 14 days/.test(words(ph)), 'E2: no "log covers less than 14 days" prose on Home (it is the presence ⓘ)');
+  const EX = await import('../src/public/next/shared/explainers.js');
+  const tip = JSON.stringify((EX.EXPLAINERS || EX.default || {})['home.presence'] || EX);
+  ok(/in use now[^"]*called The Curator here within ten minutes/.test(tip) && /less than 14 days/.test(tip), 'H8/E2: the presence ⓘ defines "in use now" and says the log’s reach');
+  // H8: in use with no project says "not on a project".
+  const P3 = JSON.parse(JSON.stringify(PRES2));
+  const codex = P3.here.find((h) => h.id === 'codex') || P3.here[0];
+  codex.inUseNow = true; codex.project = null;
+  ok(HM.presenceModel(P3, { now: Date.parse(P3.now) }).chips.find((c) => c.id === codex.id).line === 'not on a project', 'H8: a harness in use with no project says "not on a project"');
+  // E3: the Claude app's code is "CA" everywhere.
+  const PM = await import('../src/public/next/views/projects/model.js');
+  ok(PM.monogram('claude-desktop', 'Claude app') === 'CA', 'E3: the Claude app chip reads "CA"');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

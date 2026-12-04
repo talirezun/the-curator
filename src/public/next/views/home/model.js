@@ -122,6 +122,11 @@ export function homeNeeds(o = {}) {
   // C-3 (owner, 2026-12-03): ONE ROW PER NEED, exactly needsItems' items of
   // harnesses IN USE on this computer (h1 "Codex · Instructions old") — the
   // same count as the project's needs home, its sidebar ◆ and the rail.
+  // H8 / E1 (fix round 2): a need that Back up now answers — another
+  // computer's newer notes waiting on GitHub — is NOT a project row on Home:
+  // it joins the ONE Backup row below, whose press is Back up now (OQ-6).
+  // Next session still lists it (with its own Back up now).
+  const incomingFrom = [];
   for (const p of Array.isArray(o.projects) ? o.projects : []) {
     const rows = Array.isArray(p && p.needRows) ? p.needRows.filter((r) => r && str(r.title))
       : (Array.isArray(p && p.needs) ? p.needs.filter((x) => typeof x === 'string' && x).map((x) => ({ title: x, use: '' })) : []);
@@ -131,6 +136,11 @@ export function homeNeeds(o = {}) {
     const r = projectReading(p, now);
     if (r.state !== 'fresh') continue;
     rows.forEach((row, i) => {
+      if (row.kind === 'sync-incoming') {
+        const who = str(row.computerName) ? row.computerName : 'Another computer';
+        if (!incomingFrom.includes(who)) incomingFrom.push(who);
+        return;
+      }
       out.push({
         key: 'agents:' + p.domain + '/' + p.project + ':' + i, brain: 'agents',
         title: row.title,
@@ -144,19 +154,41 @@ export function homeNeeds(o = {}) {
   // from GET /api/sync/status `needs` (C-10: needs only; incoming changes,
   // another computer's old backup and the originals are states, never here).
   const bneeds = o.sync && Array.isArray(o.sync.needs) ? o.sync.needs.filter((x) => x && str(x.id)) : [];
+  const fromWords = incomingFrom.length ? (incomingFrom.length <= 2 ? incomingFrom.join(' and ') : incomingFrom.slice(0, 2).join(', ') + ' and ' + (incomingFrom.length - 2) + ' more') : '';
+  const theirNotes = fromWords ? fromWords + (incomingFrom.length === 1 ? '’s' : '’') + ' newer notes' : '';
+  let folded = false;
   bneeds.forEach((n) => {
+    // Only a need Back up now itself answers carries Back up now; the rest
+    // (a refused token, a secret in the repository) open Backup.
+    const backs = BACKS_UP.has(n.id) && !(n.id === 'last-run-failed' && /token/.test(str(n.code)));
+    const fold = backs && theirNotes && !folded;
+    if (fold) folded = true;
     out.push({
       key: 'backup:' + n.id, brain: 'backup',
       title: backupNeedTitle(n),
-      detail: BACKUP_NEED_DETAIL[n.id] || '',
-      fix: { kind: 'backup', label: 'Open Backup' },
+      detail: [BACKUP_NEED_DETAIL[n.id] || '', fold ? 'Back up now also brings in ' + theirNotes : ''].filter(Boolean).join(' · '),
+      fix: backs ? { kind: 'back-up-now', label: BACK_UP_NOW } : { kind: 'backup', label: 'Open Backup' },
     });
   });
+  // No Backup need, but notes wait on GitHub: ONE row of its own, tagged Backup.
+  if (theirNotes && !folded) {
+    out.push({
+      key: 'backup:incoming', brain: 'backup',
+      title: fromWords + (incomingFrom.length === 1 ? ' saved newer notes' : ' saved newer notes'),
+      detail: 'they’re waiting in your backup on GitHub',
+      fix: { kind: 'back-up-now', label: BACK_UP_NOW },
+    });
+  }
+  // E1: the first row's press is the view's one primary — a Backup row
+  // that holds Back up now leads when it is the only kind of need.
   return out.map((it, i) => ({ ...it, primary: i === 0 }));
 }
 
 /** The press that takes a project's need to its ONE fix (C-14, P7-3). */
 export const FIX_IN_NEXT = 'Fix it in Next session ›';
+
+/** The Backup needs Back up now itself answers (C-10; views/sync/model.js needItems). */
+const BACKS_UP = new Set(['stale-changes', 'never-backed-up', 'merge-stopped', 'last-run-failed']);
 
 /** C-10's needs, in a person's words (the row's title). */
 export function backupNeedTitle(n) {
@@ -363,7 +395,8 @@ export function presenceModel(p, o = {}) {
       id: h.id, label: h.label, chat, live, mono: monogram(h.id, h.label),
       // A chat app is never "in use now" as a harness is; it says what it did.
       line: chat ? [age ? 'asked your notes ' + age : '', PRESENCE_WORDS.chatApp].filter(Boolean).join(' · ')
-        : live ? proj : [proj, age ? 'used ' + age : ''].filter(Boolean).join(' · '),
+        // H8 (fix round 2): in use with no project says so, never a blank line.
+        : live ? (proj || 'not on a project') : [proj, age ? 'used ' + age : ''].filter(Boolean).join(' · '),
       at: Date.parse(h.lastUsedAt) || 0,
     };
   }).sort((a, b) => (b.live - a.live) || (b.at - a.at));

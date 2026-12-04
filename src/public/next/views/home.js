@@ -27,6 +27,7 @@ import { isPro, onProChange, setPro } from '../shared/pro.js';
 import * as HM from './home/model.js';
 import { homePageHtml } from './home/page.js';
 import { goToTeamBrain } from './shared.js';
+import { startSyncRun, currentSyncRun } from '../shared/sync-run.js';
 import { requestProject, loadComputers, thisComputerLineHtml, wireThisComputerLineIn } from './memory.js';
 import { fmtAgeSkew as fmtAge } from '../shared/format.js';
 import { keptReadingNeeds, whoResumes } from './projects/model.js';
@@ -161,6 +162,13 @@ function onAct(token, el) {
     // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
     case 'fix-next': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true }); navigate('memory'); return;
     case 'backup': navigate('sync'); return;
+    // OQ-6 / E1 (fix round 2): Back up now starts the run in the shell (the
+    // same runner the Backup page uses: its deletion question, its outcome)
+    // and shows it on Backup, where it is said as it runs.
+    case 'back-up-now':
+      if (!currentSyncRun()) startSyncRun('sync').catch(() => {});
+      navigate('sync');
+      return;
     case 'place': {
       const b = el.getAttribute('data-hm-brain');
       navigate(b === 'you' ? 'domains' : b === 'team' ? 'shared' : 'memory');

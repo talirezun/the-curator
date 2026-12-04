@@ -237,8 +237,13 @@ export async function presencePayload(now = Date.now()) {
     const mine = savesHere.filter((s) => s.harnessId === id).sort((a, b) => b.at - a.at);
     const u = inUseOf({ harnessId: id, now, sessions, savesHere: mine, savesHereAnyProject: savesHere, addedTools });
     const lastSession = sessions.filter((s) => harnessOfSession(s, savesHere) === id).sort((a, b) => b.lastAt - a.lastAt)[0];
+    // H8 (fix round 2): a harness in use on a project it has not SAVED from
+    // here (Codex reading exhibit-site) still names that project — its call
+    // says which (the usage log's `project`); the domain is the save's when known.
     const proj = lastSession && lastSession.projects.length
-      ? (mine.find((s) => lastSession.projects.includes(s.project)) || null) : (mine[0] || null);
+      ? (mine.find((s) => lastSession.projects.includes(s.project))
+        || (saves.find((s) => s.project === lastSession.projects[0]) ? { domain: saves.find((s) => s.project === lastSession.projects[0]).domain, project: lastSession.projects[0] } : { domain: null, project: lastSession.projects[0] }))
+      : (mine[0] || null);
     if (u.inUse) {
       hereRows.push({ id, label: labelOf(id), kind: 'harness', inUseNow: u.inUseNow, lastUsedAt: u.lastUsedAt,
         project: proj ? { domain: proj.domain, project: proj.project } : null, inUse: true, why: u.why });

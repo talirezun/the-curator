@@ -3106,8 +3106,13 @@ optional, because the context layer and the MCP bridge do not need one.
   **Your other computers** are shown *as of their last backup*: only what their saves prove
   (*Claude Code · saved exhibit-site 25 min ago*), never their setup — The Curator cannot see
   another computer's setup, so it never guesses it. There is no live signal from another computer:
-  it is as fresh as its last **Back up now**.
+  it is as fresh as its last **Back up now**. When it has saved a newer note that is on GitHub but
+  not here yet, its node says *1 newer save waiting on GitHub · Back up now brings it in*. A harness
+  in use on no project says *not on a project*. How far back the log reaches is in the section's ⓘ.
 - **Needs you** is one list across the three brains (and Backup, when your backup needs you).
+  What **Back up now** answers is ONE row tagged **Backup** with **Back up now** on it: changes
+  not backed up, and another computer's newer notes waiting on GitHub (*… · Back up now also brings
+  in MacBook Pro's newer notes*). **Fix it in Next session ›** is only for a project's own fix.
   Each row says where it is and has **one button**; the first row's is the violet one, with its
   price on it when it costs money. A project's row is **one need** of an agent harness **in use on
   this computer** (*Codex · Instructions old*); **Fix it in Next session ›** opens that project's
