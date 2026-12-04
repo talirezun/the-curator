@@ -104,5 +104,8 @@
   .kit-row { flex-wrap: wrap; row-gap: var(--space-3); }
   .kit-row-text { flex: 1 1 calc(100% - 24px); }
   .kit-row-status { margin-left: auto; }
+  /* G12 (p2): a row with no chip or action keeps its chevron at the right
+     edge when it wraps, never alone at the left under the text. */
+  .kit-row-text + .kit-row-chev { margin-left: auto; }
   .kit-row-meta { white-space: normal; }
 }

@@ -5,6 +5,13 @@
 
 .hm-page { min-width: 0; }
 .hm-body { display: flex; flex-direction: column; gap: var(--space-10); min-width: 0; }
+/* G12 (p1): on a narrow screen the ONE list of what needs you comes first,
+   above Who is working where (the picture keeps its first place on wide
+   screens, h1). Order only: the DOM and the reading order of a screen
+   reader with a wide window are unchanged. */
+@media (max-width: 600px) {
+  .hm-body > .hm-needs { order: -1; }
+}
 .hm-kicker { color: var(--text-3); }
 .hm-kicker svg { color: var(--text-3); }
 
@@ -96,6 +103,7 @@
 .hm-act-row { display: flex; align-items: center; gap: var(--space-6); min-width: 0; }
 .hm-act-name { display: flex; flex-direction: column; width: 140px; flex: none; color: var(--text); font-weight: 600; }
 .hm-act-saves { color: var(--text-2); font-size: var(--text-sm); }
+.hm-act-tick-row { display: flex; justify-content: space-between; width: 360px; max-width: 100%; color: var(--text-3); font: var(--text-2xs)/1.2 var(--font-mono); }
 
 @media (max-width: 700px) {
   .hm-pc-map { grid-template-columns: minmax(0, 1fr); padding: var(--space-4); }

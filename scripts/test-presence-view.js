@@ -140,6 +140,11 @@ console.log('\n§5b G13 — no harness id under a title');
   const sc = [...pro.matchAll(/class="prj-sess-scope">([^<]*)</g)].map((m) => m[1]);
   ok(!/claude-code|antigravity/.test(pro.replace(/data-[a-z-]+="[^"]*"/g, '').replace(/id="[^"]*"/g, '')) && sc.length === 1 && /saved under the name “main”/.test(sc[0].replace(/&ldquo;|&#8220;/g, '“').replace(/&rdquo;|&#8221;/g, '”')),
     'a session named for its harness shows no id; another name is glossed', JSON.stringify(sc));
+  // Gate: one visible definition of session / save / latest note, under the head, both modes.
+  for (const pr of [false, true]) {
+    const h = P.sessionsHtml({ recent: rows, total: 2, pro: pr });
+    ok(/class="prj-sub prj-sess-def">A session is one agent harness’s work on this project\. Each save updates its note; the newest note is the latest note above\.</.test(h), 'the definition line is visible under Recent sessions (' + (pr ? 'Pro' : 'Simple') + ')');
+  }
 }
 
 // ── §6 names (C-1): the contract's /api/computers ─────────────────────────

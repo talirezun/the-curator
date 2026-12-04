@@ -405,6 +405,8 @@ export function recordBody(m) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 export const RECENT_LABEL = 'Recent sessions · last 7 days';
+/** The one visible definition under Recent sessions (gate: session, save and latest note, said once). */
+export const SESSIONS_DEFINITION = 'A session is one agent harness’s work on this project. Each save updates its note; the newest note is the latest note above.';
 export const PAST_LABEL = 'Past sessions';
 export const EVERY_SAVE_LABEL = 'Every save';
 
@@ -435,6 +437,7 @@ export function sessionsHtml(m) {
   const info = infoTip({ id: 'prj-sessions-info', key: 'projects.sessions' });
   if (recent.length) {
     out.push(eyebrow(RECENT_LABEL, { count: Number.isInteger(m.total) ? m.total : recent.length, info, id: 'prj-recent-h' }));
+    out.push('<p class="prj-sub prj-sess-def">' + esc(SESSIONS_DEFINITION) + '</p>');
     if (m.pro) {
       out.push(table({ id: 'prj-sessions', caption: RECENT_LABEL, pro: true, opens: true, columns: [
         { id: 'session', label: 'Session' }, { id: 'harness', label: 'Agent harness' }, { id: 'computer', label: 'Computer' },

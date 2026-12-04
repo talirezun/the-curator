@@ -109,6 +109,7 @@ section('§3 never-hide and Pro parity over the real render');
   ok(/How your knowledge moves/.test(words(p)) && !/How your knowledge moves/.test(words(s)), 'the flow is Pro only (B-18)');
   ok(/Who is working where/.test(words(s)) && /Who is working where/.test(words(p)) && words(s).indexOf('Who is working where') < words(s).indexOf('Needs you'), 'h1: Who is working where comes first, in both modes');
   ok(/Activity · last 24 hours/.test(words(p)) && !/Activity · last 24 hours/.test(words(s)), 'h2: the 24-hour strip is Pro density only');
+  ok(/24 h ago 12 h ago now/.test(words(p)) && !/used here \(its own log\)/.test(words(p)), 'G11: the strip says its time (24 h ago · 12 h ago · now); the captions say the sources once, no second hint in the head');
   ok(!/\bin[\s-]+sync\b/i.test(words(s) + words(p)), 'Home never says "In sync"');
   ok(/Pulled 6 days ago/.test(words(s)), 'Star Club reads "Pulled 6 days ago" on its card (a state)');
   // h1 (v4.12.0): the header leads with the count — "5 things need you · backed up 2 hr ago".
@@ -191,6 +192,7 @@ section('§5b G2 — the backup state in the header, one source with Backup');
   eq(HM.backupWords({ ...base, changesCount: 0, needsCount: 0, heldBack: 2 }, NOW), 'last backup 3 hr ago', 'a held-back file: "last backup"');
   eq(HM.backupWords({ configured: false }, NOW), null, 'not connected: nothing');
   eq(HM.backupWords({ ...base }, NOW), 'last backup 3 hr ago', 'changes not counted: "last backup", never a claim');
+  eq(HM.backupNeedTitle({ id: 'stale-changes', count: 15, days: 6 }), '15 changes not backed up · the oldest is 6 days old', 'D5: Home’s need says it counts the OLDEST change, the same words as Backup');
   const sent = HM.homeSentence({ sync: { ...base, changesCount: 15, needsCount: 1 }, needsCount: 1, now: NOW });
   ok(!/backed up 3 hr ago/.test(sent) && /last backup 3 hr ago · 15 changes waiting/.test(sent), 'the header never says "backed up" above a need', sent);
 }

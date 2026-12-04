@@ -162,7 +162,8 @@ export function backupNeedTitle(n) {
   const id = n && n.id;
   if (id === 'stale-changes') {
     const c = num(n.count); const d = num(n.days);
-    return (c === null ? 'Changes' : fmtCount(c) + (c === 1 ? ' change' : ' changes')) + ' not backed up' + (d === null ? '' : ' for ' + fmtCount(d) + (d === 1 ? ' day' : ' days'));
+    // D5: the same words as Backup's need — it counts the OLDEST change.
+    return (c === null ? 'Changes' : fmtCount(c) + (c === 1 ? ' change' : ' changes')) + ' not backed up' + (d === null ? '' : ' · the oldest is ' + fmtCount(d) + (d === 1 ? ' day' : ' days') + ' old');
   }
   return BACKUP_NEED_TITLES[id] || 'Your backup needs you';
 }

@@ -135,9 +135,13 @@ export function activityHtml(a) {
     + activityBars({ label: r.label + ', calls per hour, last 24 hours', unit: 'calls', buckets: hours(r.buckets), width: 360, height: 20 }) + '</div>').join('');
   const others = a.others.map((r) => '<div class="hm-act-row"><span class="hm-act-name">' + esc(r.label) + '<span class="hm-pc-line">' + esc(r.computer) + '</span></span>'
     + '<span class="hm-act-saves">' + esc(fmtCount(r.count) + (r.count === 1 ? ' save' : ' saves') + ' · ' + r.line) + '</span></div>').join('');
-  return '<section class="hm-activity" aria-labelledby="hm-act-h"><div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-act-h">Activity · last 24 hours</h2>'
-    + '<span class="hm-sec-aside">used here (its own log) · a save, known from its backup</span></div>'
-    + '<div class="hm-act">' + (here ? '<p class="hm-act-cap">This computer · from its own log of The Curator’s use</p>' + here : '')
+  // G11: the time is said under the bars (24 h ago · 12 h ago · now); the
+  // two captions say where each half comes from ONCE — no second hint in
+  // the section head.
+  const ticks = here ? '<div class="hm-act-row hm-act-ticks" aria-hidden="true"><span class="hm-act-name"></span>'
+    + '<span class="hm-act-tick-row"><span>24 h ago</span><span>12 h ago</span><span>now</span></span></div>' : '';
+  return '<section class="hm-activity" aria-labelledby="hm-act-h"><div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-act-h">Activity · last 24 hours</h2></div>'
+    + '<div class="hm-act">' + (here ? '<p class="hm-act-cap">This computer · from its own log of The Curator’s use</p>' + here + ticks : '')
     + (others ? '<p class="hm-act-cap">Other computers · from their saves, as of their last backup</p>' + others : '') + '</div></section>';
 }
 
