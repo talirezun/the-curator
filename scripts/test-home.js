@@ -195,7 +195,9 @@ section('§6 reaudit N1 — never a ✓ over sources nobody checked');
   ok(cl.kind === 'unknown' && cl.unchecked === 3, 'three sources not checked → a neutral line', JSON.stringify(cl));
   const html = homePageHtml({ pro: false, needs: [], cards, sentence: 'Plain markdown, yours', flow: null });
   ok(!/Nothing needs you right now/.test(words(html)), 'the page never says "Nothing needs you" while sources are unchecked', words(html).slice(0, 300));
-  ok(/Nothing found · 3 not checked/.test(words(html)), '…it says "Nothing found · 3 not checked"');
+  // RETIRED BY NAME (v4.12.0 integration, screen note C4): '…it says "Nothing found · 3 not checked"'.
+  ok(/Nothing needs you · 2 domains and 1 project not checked yet/.test(words(html)), '…it says "Nothing needs you · 2 domains and 1 project not checked yet"', words(html).slice(0, 400));
+  ok(/<section class="hm-needs hm-needs-clear" aria-label="Needs you"><h2 class="hm-sec-head">Needs you<\/h2><p class="hm-clear"/.test(html), '…as the needs list\u2019s own line, in the needs place');
   ok(/data-hm-clear="unknown"/.test(html) && !/data-hm-clear="ready"/.test(html), '…in the neutral state, never the ready one');
   // Counted over ALL sources, not only the three drawn on a card.
   const many = { now, domains: Array.from({ length: 5 }, (_, i) => ({ slug: 'd' + i, displayName: 'D' + i, health: null })) };
@@ -211,6 +213,11 @@ section('§6 reaudit N1 — never a ✓ over sources nobody checked');
   // A send count that could not be taken is unchecked.
   const team = { now, team: { enabled: true, connections: [{ id: 'x', label: 'X', pending_count: null }] } };
   ok(HM.homeClearLine(HM.homeCards(team)).unchecked >= 0, 'a team connection is read without throwing');
+  // v4.12.0 integration (screen note C5): Team's brain card's empty words are
+  // the approved ones, whether Shared Brain is on or off on this computer.
+  for (const t of [{ enabled: false, connections: [] }, { enabled: true, connections: [] }, undefined]) {
+    eq(HM.homeCards({ now, team: t }).team.empty, 'You’re in no Shared Brain yet', 'Team card empty words (team ' + JSON.stringify(t) + ')');
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════

@@ -71,7 +71,9 @@ console.log('\n§2 another computer says only what its saves prove');
   const t = text(other);
   ok(/as of its last backup, 20 min ago/.test(t), '"as of its last backup, 20 min ago"', t);
   ok(/Claude Code saved exhibit-site 25 min ago/.test(t), 'its one save: "Claude Code · saved exhibit-site 25 min ago"', t);
-  ok(/We only know what it saved — not its setup/.test(t), 'the honesty line is on the node');
+  // RETIRED BY NAME (v4.12.0 integration, screen note C6): 'the honesty line is on the node' (prose).
+  ok(/data-explainer="home\.other-computer"/.test(other) && /we only know what they saved — not their setup/.test(t) && !/hm-pc-honest/.test(other),
+    'the honesty is the node\u2019s ⓘ (home.other-computer), not a prose line');
   ok(!/\b(used|in use|Resumes|connected|Connected|skills|Skills|Instructions|instructions|Ready|Set up later)\b/.test(t), 'no setup or use fact about another computer', t);
   const data = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/agents-setup/saved-both.json'), 'utf8'));
   const g = M.harnessGrid(data, { machineWord: 'computer', now: NOW });

@@ -51,7 +51,7 @@ import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
 import { fmtCount, fmtSize, fmtAge } from '../../shared/format.js';
-import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
+import { CHECK_AGAIN } from '../../shared/verbs.js';
 import { wsDeleteLabel } from '../ws-delete.js';
 import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/bands.js';
 import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
@@ -546,7 +546,7 @@ export function harnessGridHtml(g) {
  * m = { pro, state: 'loading'|'error'|'ok', error, recheckError, machineWord,
  *       table: {columns, rows, computers}, files: [chips], filesNeed,
  *       skills: [rows] (Pro), notices, travel, checkedWords, checking,
- *       unsynced, pickerHtml, customHtml, repoHtml }
+ *       pickerHtml, customHtml, repoHtml }
  */
 export function agentsPanel(m) {
   const out = [];
@@ -607,13 +607,8 @@ export function agentsPanel(m) {
       status: marker(s.kind, s.word ? { word: s.word } : undefined), opens: true })).join('') + '</div>', 'Skills on this ' + word));
   }
   out.push(notices(m.notices));
-  // Addendum 2 (orchestrator, against mockup d): no paragraph under the
-  // table. Files waiting for Sync are ONE quiet line with its press; what
-  // does not travel is said behind the section's ⓘ (projects.harness).
-  if (m.unsynced) {
-    out.push('<p class="prj-sub prj-quiet-line">' + esc(fmtCount(m.unsynced) + ' file' + (m.unsynced === 1 ? ' is' : 's are') + ' only on this computer (all domains)') + ' '
-      + button({ kind: 'quiet', size: 'sm', label: BACK_UP_NOW, attrs: { 'data-setup-act': 'sync' } }) + '</p>');
-  }
+  // v4.12.0 (screen note C3): no Backup fact on Projects — files waiting for
+  // a backup are said once, on Backup (and as Backup's need on Home, C-10).
   out.push(flow(m.repoHtml, 'repoHtml'));
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';
 }

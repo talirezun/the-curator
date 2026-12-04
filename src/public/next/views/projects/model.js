@@ -200,6 +200,9 @@ export function harnessRow(t, data, o = {}) {
     connected,
     removable: removableOf(t).ok,
     targetId: 'mem-setup-tool-' + t.id,
+    // C-3 (v4.12.0): the ONE in-use rule (toolInUse: false only when the
+    // server says so) — the header's resumes sentence reads it like the grid.
+    inUse: toolInUse(t) !== false,
   };
 }
 
@@ -481,7 +484,10 @@ export function statusSentence(o) {
   if (!rows) {
     parts.push('The newest note is ' + n.who + '’s' + tail);
   } else {
-    const ready = rows.filter((r) => r && r.kind === 'ready');
+    // v4.12.0 (screen note C1): the SAME in-use rule as the grid (C-3) — a
+    // harness the grid sets aside as "Set up later" is never named as
+    // resuming here.
+    const ready = rows.filter((r) => r && r.kind === 'ready' && r.inUse !== false);
     if (ready.length) {
       // Gate final #20: one harness resuming from its OWN note says so
       // ("Claude Code resumes from its own note"), never its name twice.
@@ -2668,7 +2674,9 @@ export function harnessGrid(data, o = {}) {
       const c = oc.find((x) => x.name === g.name);
       cells['c' + i] = !c ? { kind: 'off', text: WORDS.noSaveThere, quiet: '' }
         : c.own ? { kind: 'ready', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier'), quiet: WORDS.setupNotKnown, at: c.at }
-          : { kind: 'off', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier') + ' under “' + (c.scope || '') + '”', quiet: WORDS.setupNotKnown, at: c.at };
+          // Screen note C2 (v4.12.0): no scope name in Simple — "under
+          // another name"; Pro (and the session drawer) name the scope.
+          : { kind: 'off', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier') + (o.pro === true && isStr(c.scope) ? ' under “' + c.scope + '”' : ' under another name'), quiet: WORDS.setupNotKnown, at: c.at };
     });
     return { id: t.id, name: labelOf(t), mono: monogram(t.id, labelOf(t)), later: inUse === false, cells,
       lastUsed: use && isStr(use.lastUsedAt) ? 'used ' + (fmtAge(use.lastUsedAt, now) || 'earlier') : '' };

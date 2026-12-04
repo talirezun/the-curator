@@ -1028,6 +1028,18 @@ const E = {
     ],
     guide: { key: 'home.presence', heading: 'Working with several agent tools and several computers — the setup checklist' },
   },
+  // v4.12.0 integration (screen note C6): another computer's node on Home —
+  // the honesty line is this ⓘ, not prose on the node.
+  'home.other-computer': {
+    label: 'About another computer',
+    title: 'Another computer',
+    lead: 'For other computers we only know what they saved — not their setup.',
+    points: [
+      { icon: 'computer', text: 'What it saved arrives with its last backup.' },
+      { icon: 'agent', text: 'Its agent harnesses’ setup is read only on that computer.' },
+    ],
+    guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
+  },
   'projects.sessions': {
     label: 'About sessions',
     title: 'Sessions and saves',

@@ -4580,7 +4580,6 @@ function prjAgentsModel() {
     error: s && s.error,
     recheckError: data && s.error ? s.error : null,
     notices: rest.map((n) => ({ ...n, tone: 'info' })).concat(conn ? [{ ...conn, tone: 'info' }] : []),
-    unsynced: data && data.sync && data.sync.configured && Number.isInteger(data.sync.pending) && data.sync.pending > 0 ? data.sync.pending : 0,
     checkedWords: data && data.checkedAt ? ageWordsFor(data.checkedAt, Date.now(), 'checked') : '',
     pickerHtml: data ? renderListboxHtml(setupToolPickerCfg(data, state.setupAdding === true)) : '',
     customHtml: data ? customField({ customOpen: state.setupCustomOpen, customDraft: state.setupCustomDraft, customError: state.setupCustomError }) : '',

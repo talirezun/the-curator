@@ -459,6 +459,12 @@ section('§4 the layouts — Simple and Pro from one model (round 3, P7)');
   // RETIRED BY NAME (v4.12.0, a1/C-14): 'Agent harnesses: the steps table in both modes'.
   ok(/data-harness="/.test(ag(false)) && !/data-part="steps-table"/.test(ag(false)) && /data-part="steps-table"/.test(ag(true)) && /data-harness="/.test(ag(true)) && !/data-kit-seg/.test(ag(true)),
     'Agent harnesses: Simple is the grid (a1); Pro adds the steps table (a2); no Rows/Table switch');
+  // v4.12.0 integration (screen note C3): no Backup fact on Projects, in
+  // either mode — the model still hands `unsynced: 2` (an old caller) and the
+  // panel says nothing of it. (Retired: the quiet "N files are only on this
+  // computer (all domains) · Back up now" line, Addendum 2.)
+  ok([false, true].every((pro) => !/only on this computer|Back up now|data-setup-act="sync"/.test(ag(pro))),
+    'Agent harnesses: no "only on this computer · Back up now" line (Backup says it once)');
   ok(!/self-test/i.test(Object.values(pages(false)).join('')), 'Simple says nothing of "self-test calls excluded"');
   const sp = pages(false);
   ok(!/class="(?:[^"]*\s)?mono(?:\s[^"]*)?"/.test([sp.now, sp.agents, sp.kit, sp['drawer:budget']].join('')), 'Simple draws no monospace meter table');
@@ -704,8 +710,10 @@ section('§9 every to-fix line is a needs-you item in BOTH modes, with ONE fix')
       ok(!/kit-home-needs/.test(h) && again.length === 0, mode + ' ' + tab + ': no needs-you row and no needs-you fix repeated (state only)', again.map((n) => n.fix.label).join(' | '));
     }
     const html = P.agentsPanel(agentsModel(pro));
-    // Orchestrator addendum 2: ONE quiet line, no notice card.
-    ok(/2 files are only on this computer \(all domains\)/.test(words(html)) && /data-setup-act="sync"/.test(html) && !/What does not travel/.test(words(html)), mode + ': "2 files are only on this computer" is one quiet line with Back up now; no travel paragraph on the page');
+    // RETIRED BY NAME (v4.12.0 integration, screen note C3): 'Orchestrator
+    // addendum 2: "2 files are only on this computer" is one quiet line with
+    // Back up now' — Backup says it once; Projects says no Backup fact.
+    ok(!/only on this computer/.test(words(html)) && !/data-setup-act="sync"/.test(html) && !/What does not travel/.test(words(html)), mode + ': no Backup fact on the page (files only here are said on Backup); no travel paragraph');
     ok((html.slice(html.indexOf('<tbody>'), html.indexOf('</tbody>')).match(/<button\b[^>]*>/g) || []).every((b) => /kit-st-open/.test(b)), mode + ': the steps table carries no fix button (a row opens its drawer)');
   }
 }

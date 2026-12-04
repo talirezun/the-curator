@@ -157,8 +157,8 @@ try {
   step('h1: "in use now" only where /api/presence says inUseNow (Codex)', h1.live.join() === 'codex', JSON.stringify(h1.live));
   step('h1: the chat app says "asked your notes … · a chat app", never "in use now"', /Claude app\s*asked your notes .* · a chat app/.test(h1.here), h1.here);
   step('h1: "+1 not used lately · Antigravity"', /\+1 not used lately · Antigravity/.test(h1.here), h1.here);
-  step('h1: the other computer is "as of its last backup", shows only its save and the honesty line',
-    /MacBook Pro/.test(h1.other) && /as of its last backup, 20 min ago/.test(h1.other) && /saved exhibit-site 25 min ago/.test(h1.other) && /We only know what it saved — not its setup/.test(h1.other)
+  step('h1: the other computer is "as of its last backup", shows only its save and the honesty ⓘ',
+    /MacBook Pro/.test(h1.other) && /as of its last backup, 20 min ago/.test(h1.other) && /saved exhibit-site 25 min ago/.test(h1.other) && /we only know what they saved — not their setup/.test(h1.other)
     && !/\b(used|in use|Resumes|connected)\b/.test(h1.other), h1.other);
   step('C-1: the header says "This computer: Mac mini"', /This computer: Mac mini/.test(h1.subline), h1.subline);
   // C-7: checking… while the background scan reads a domain.

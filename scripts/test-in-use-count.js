@@ -151,6 +151,46 @@ for (const f of FIXTURES) {
 ok(M.toolInUse({ id: 'x' }) === null && M.toolInUse({ id: 'x', use: { inUse: 'yes' } }) === null && M.toolInUse({ id: 'x', use: { inUse: false } }) === false,
   'toolInUse reads only a boolean verdict');
 
+// ── §6 the header's resumes sentence reads the same in-use rule ──────────
+// (integration screen note C1, 2026-12-04: the a1 header said "Antigravity
+// and Claude Code resume from Antigravity's note" while the grid set
+// Antigravity aside as "Set up later".)
+console.log('\n§6 the header sentence never names a set-aside harness as resuming');
+{
+  const read = { scopes: [{ scope: 'main', machine: 'm', writtenAgeSeconds: 60, agent: 'someone' }] };
+  let tried = 0;
+  for (const f of FIXTURES) {
+    const rows = M.harnessRows(f.data, MW).filter((r) => r.kind === 'ready');
+    if (!rows.length) continue;
+    const target = rows[0];
+    const inUse = withUse(f.data, () => USE.used);
+    const idle = withUse(f.data, (id) => (id === target.id ? USE.idle : USE.used));
+    const sIn = M.statusSentence({ read, harnessRows: M.harnessRows(inUse, MW), machineWord: 'computer' });
+    const sIdle = M.statusSentence({ read, harnessRows: M.harnessRows(idle, MW), machineWord: 'computer' });
+    const said = (s) => new RegExp('(^|, | and )' + target.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( resume|,| and )').test(s);
+    ok(said(sIn), f.name + ': control — in use, ' + target.label + ' is named as resuming', sIn);
+    ok(!said(sIdle), f.name + ': set up later, ' + target.label + ' is NOT named as resuming', sIdle);
+    tried++;
+  }
+  ok(tried > 0, 'at least one real payload has a ready harness to test (' + tried + ')');
+}
+
+// ── §7 no scope name in Simple's grid (screen note C2) ───────────────────
+console.log('\n§7 the grid names no scope in Simple; Pro does');
+{
+  const cellTexts = (g) => (g ? g.rows.flatMap((r) => Object.values(r.cells).map((c) => (c && c.text) || '')) : []);
+  let simpleQuoted = []; let proQuoted = 0; let anotherName = 0;
+  for (const f of FIXTURES) {
+    const s = cellTexts(M.harnessGrid(f.data, { ...MW, pro: false, now: NOW }));
+    simpleQuoted = simpleQuoted.concat(s.filter((t) => /[“”]/.test(t)).map((t) => f.name + ': ' + t));
+    anotherName += s.filter((t) => / under another name$/.test(t)).length;
+    proQuoted += cellTexts(M.harnessGrid(f.data, { ...MW, pro: true, now: NOW })).filter((t) => / under “[^”]+”$/.test(t)).length;
+  }
+  ok(simpleQuoted.length === 0, 'Simple: no grid cell quotes a scope name', simpleQuoted);
+  ok(anotherName > 0, 'Simple: a save under another scope reads "under another name" (' + anotherName + ' cells)');
+  ok(proQuoted > 0 && proQuoted <= anotherName, 'Pro: those cells name the scope when the save has one (' + proQuoted + ' of ' + anotherName + ')');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + pass + '   Failed: ' + fail);
 process.exit(fail ? 1 : 0);

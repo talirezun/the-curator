@@ -101,12 +101,15 @@ export function presenceHtml(m, o = {}) {
     + (m.idleLine ? '<p class="hm-pc-idle">' + esc(m.idleLine) + '</p>' : '')
     + (m.logNote ? '<p class="hm-pc-idle">' + esc(m.logNote) + '</p>' : '')
     + '</article>';
-  const others = m.others.map((c) => '<article class="hm-pc-node" data-computer="' + esc(c.key || '') + '" aria-label="' + esc(c.name) + '">'
-    + '<header class="hm-pc-head">' + icon('computer', { size: 15 }) + '<strong class="hm-pc-title">' + esc(c.name) + '</strong><span class="hm-pc-asof">' + esc(c.asOf) + '</span></header>'
+  // Screen note C6 (v4.12.0): "we only know what it saved" is the node's ⓘ
+  // (home.other-computer), not a line of prose under it.
+  const others = m.others.map((c, i) => '<article class="hm-pc-node" data-computer="' + esc(c.key || '') + '" aria-label="' + esc(c.name) + '">'
+    + '<header class="hm-pc-head">' + icon('computer', { size: 15 }) + '<strong class="hm-pc-title">' + esc(c.name) + '</strong><span class="hm-pc-asof">' + esc(c.asOf) + '</span>'
+    + infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer' }) + '</header>'
     + (c.saves.length ? '<ul class="hm-pc-chips">' + c.saves.map((s) => '<li class="hm-pc-chip" data-saved="1"><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
       + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(s.label) + '</span><span class="hm-pc-line">' + esc(s.line) + '</span></span></li>').join('') + '</ul>'
       : '<p class="hm-pc-empty">No save from there yet.</p>')
-    + '<p class="hm-pc-honest">' + esc(PRESENCE_WORDS.honesty) + '</p></article>').join('');
+    + '</article>').join('');
   const link = m.others.length && o.backup
     ? '<div class="hm-pc-link" aria-hidden="false"><span class="hm-pc-link-node">' + icon('sync', { size: 14 }) + '<span><strong>Your backup</strong><span class="hm-pc-line">' + esc(o.backup) + '</span></span></span></div>'
     : '';
@@ -154,8 +157,11 @@ export function homePageHtml(m) {
     ? '<section class="hm-needs" aria-busy="true"><h2 class="hm-sec-head">Needs you</h2><div class="hm-sk">' + skeletonRows(1) + '<span class="visually-hidden">Reading what needs you…</span></div></section>'
     : (needs.length ? needsList(needs) : (() => {
       // Reaudit N1: never a ✓ over sources the app has not read.
+      // Screen note C4 (v4.12.0): the empty list's line sits in the needs
+      // place, under its own head — never a line floating between sections.
       const cl = homeClearLine(m.cards);
-      return '<p class="hm-clear" data-hm-clear="' + cl.kind + '">' + mark(cl.kind, cl.word) + '</p>';
+      return '<section class="hm-needs hm-needs-clear" aria-label="Needs you"><h2 class="hm-sec-head">Needs you</h2>'
+        + '<p class="hm-clear" data-hm-clear="' + cl.kind + '">' + mark(cl.kind, cl.word) + '</p></section>';
     })());
   const missing = Array.isArray(m.missing) && m.missing.length
     ? '<p class="hm-quiet">' + esc(m.missing.map((b) => BRAIN_NAMES[b]).join(' and ')) + ' could not be read just now, so ' + (m.missing.length === 1 ? 'it adds' : 'they add') + ' nothing to this list. <button type="button" class="kit-link" data-hm-act="retry">' + esc(CHECK_AGAIN) + '</button></p>'

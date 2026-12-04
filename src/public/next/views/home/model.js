@@ -248,21 +248,27 @@ export function homeCards(o = {}) {
   const teamUnknown = conns.filter((c) => TM.sendState(c, now).kind === 'unknown').length;
   return {
     you: { ...cap(you), unchecked: you.filter((r) => r.kind === 'unknown' || r.kind === 'working').length, empty: 'No domain yet' },
-    team: { ...cap(team), unchecked: teamUnknown, empty: teamOn ? 'You’re in no Shared Brain yet' : 'Shared Brain is off on this computer' },
+    team: { ...cap(team), unchecked: teamUnknown, empty: 'You’re in no Shared Brain yet' },  // screen note C5: the approved empty words, on or off
     agents: { ...cap(agents), unchecked: agents.filter((r) => r.kind === 'unknown').length, empty: 'No project yet' },
   };
 }
 
 /**
- * Reaudit N1 — HOME'S CLEAR LINE. Empty needs list: "✓ Nothing needs you
- * right now" ONLY when every source was read; when any is unknown, a neutral
- * "○ Nothing found · N not checked" — not checked is neither a need nor a
- * clearance. `cards` is homeCards' result.
+ * Reaudit N1 — HOME'S CLEAR LINE, the needs list's own line when it is empty
+ * (v4.12.0 screen note C4: said in the needs place, naming what was not
+ * checked). "✓ Nothing needs you right now" ONLY when every source was read;
+ * when any is unknown, a neutral "○ Nothing needs you · 4 domains not checked
+ * yet" — not checked is neither a need nor a clearance. `cards` is homeCards'
+ * result.
  */
+const UNCHECKED_NOUN = Object.freeze({ you: ['domain', 'domains'], team: ['Shared Brain', 'Shared Brains'], agents: ['project', 'projects'] });
 export function homeClearLine(cards) {
-  const n = HOME_BRAINS.reduce((t, b) => t + (cards && cards[b] && Number.isInteger(cards[b].unchecked) ? cards[b].unchecked : 0), 0);
-  return n > 0 ? { kind: 'unknown', word: 'Nothing found · ' + fmtCount(n) + ' not checked', unchecked: n }
-    : { kind: 'ready', word: 'Nothing needs you right now', unchecked: 0 };
+  const per = HOME_BRAINS.map((b) => [b, cards && cards[b] && Number.isInteger(cards[b].unchecked) ? cards[b].unchecked : 0]).filter(([, k]) => k > 0);
+  const n = per.reduce((t, [, k]) => t + k, 0);
+  if (!n) return { kind: 'ready', word: 'Nothing needs you right now', unchecked: 0 };
+  const parts = per.map(([b, k]) => fmtCount(k) + ' ' + (UNCHECKED_NOUN[b] || ['source', 'sources'])[k === 1 ? 0 : 1]);
+  const list = parts.length === 1 ? parts[0] : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+  return { kind: 'unknown', word: 'Nothing needs you · ' + list + ' not checked yet', unchecked: n };
 }
 
 /** The header's one sentence: the knowledge is yours, and the backup. The

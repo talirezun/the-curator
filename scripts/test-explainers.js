@@ -232,6 +232,8 @@ const REQUIRED = [
   'team.combine', 'team.sends', 'team.pages-sent', 'team.start-join',
   // v4.12.0 "computers" (CONTRACT §9)
   'backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.presence', 'projects.sessions', 'projects.set-up-later',
+  // v4.12.0 integration (screen note C6): another computer's ⓘ on Home.
+  'home.other-computer',
 ];
 for (const k of REQUIRED) ok(keys.includes(k), `COPY.md §2–§3 entry "${k}" is present`);
 ok(keys.every((k) => REQUIRED.includes(k)), `…and nothing else (${keys.length} entries) — a new entry is added here as well, on purpose`);
