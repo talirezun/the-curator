@@ -458,6 +458,11 @@ const OFFLINE = [
   'test-backup-page.js', // v4.12.0 (C-9…C-12): the Backup page's model + page + garbled-names flow over CONTRACT-shaped fixtures — the headline never "Everything is backed up" while originals are only here (grep cross-check both modes), one primary by state, needs only from `needs`, Pro tabs only when they hold something, never-hide parity, the drawers, escaping.
   'test-computer-name-drawer.js', // v4.12.0 (C-1, e1): shared/computer-name.js — the line, the hint from osName (this computer only), PUT /api/computers/this, "after this computer's next backup", another computer's name escaped.
   // ── end package B ──
+  // ── v4.12.0 package C (Projects + Home) — appended by builder C ──
+  'test-in-use-count.js', // C-3: ONE count — needsItems / setUpLaterItems are exact complements over the 17 real payloads; used · saved · added · an `other` session named by its save all count; Home, the rail, the sidebar and the needs home agree; a not-in-use problem is still said; no verdict counts as before.
+  'test-sessions-view.js', // C-5/C-6: Recent sessions uncapped (8 + 'N more this week'), buckets from the route or the index ('at least' when capped), the headline is the title (scope only in Pro / the drawer), Move to trash only in a session's own drawer, Past sessions grouped by age and searchable.
+  'test-presence-view.js', // C-4/C-13 over the CONTRACT's fixtures (scripts/fixtures/presence-v412): 'in use now' only from inUseNow (Home and the grid; the neutral mark), another computer only what its saves prove + the honesty line, the chat app on Home with its own word and never in the grid, used/saved never swapped, another computer's name escaped everywhere, friendly names from /api/computers.
+  // ── end package C ──
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is
@@ -629,6 +634,10 @@ const LIVE_LOCAL = [
   // (process.exit, a throw, SIGTERM, SIGKILL) is driven in a child and the browser pid must be gone.
   // The SIGKILL case is shown to need the watchdog by a mutation. Self-skips at exit 0 with no browser.
   'test-browser-never-orphaned.js',
+  // ── v4.12.0 package C (Projects + Home) — appended by builder C ──
+  // e2e-home.mjs: Home in a real browser on the isolated demo world (fake HOME, CURATOR_NO_OPEN, CURATOR_TEST_USER_DATA_DIR) — Who is working where first, 'in use now' only from inUseNow, the chat app's own words, another computer only its saves, 'checking…' while the background scan reads, a needs press landing on Next session's needs home with focus, no layout shift, 375 px. `--shots <dir>` writes h1, h2, p1. Self-skips at exit 0 without a browser.
+  'e2e-home.mjs',
+  // ── end package C ──
 ];
 
 // All live suites, for labelling.

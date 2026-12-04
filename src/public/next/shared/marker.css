@@ -31,8 +31,13 @@
   transform-origin: center;
   animation: curator-spin 1.15s linear infinite;   /* the app's one rotate cadence (test-next-press-motion.js) */
 }
+/* "in use now" (v4.12.0): the neutral waiting dot with a soft pulse —
+   grey, never a brain accent; still under reduced motion. */
+.kit-mk-live .kit-mk-shape { animation: kit-mk-live-pulse 2.4s ease-in-out infinite; }
+@keyframes kit-mk-live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) {
   .kit-mk-spin { animation: none; }
+  .kit-mk-live .kit-mk-shape { animation: none; }
 }
 
 /* ── The tag: a KIND, neutral; the only colour is the page-type data dot ── */

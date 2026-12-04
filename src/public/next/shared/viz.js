@@ -293,6 +293,32 @@ export function stackBar(o) {
  *   and how many saves it holds (a lane with none is named), the time marks,
  *   every save, and the "next" label.
  */
+/** THE RELAY'S LANE GUTTER (v4.12.0): measured to the longest lane name
+ *  (≈7.2 px a character at the name's 13 px, ≈6.2 at the sub-line's 11 px),
+ *  at least the old 132 px, at most 160 (104 below 560 px wide). Returns the width
+ *  and how many characters of each fit. */
+export const RELAY_GUTTER_MAX = 160;
+export const RELAY_NAME_PX = 7.2;
+export const RELAY_SUB_PX = 6.2;
+export function relayGutter(lanes, w) {
+  const narrow = Number.isFinite(w) && w < 560;
+  const cap = narrow ? 104 : RELAY_GUTTER_MAX;
+  // The floor is the gutter it always had (132; 104 on a phone): a short
+  // name keeps the plot where it was, a long one widens it up to the cap.
+  let want = narrow ? 104 : 132;
+  for (const l of Array.isArray(lanes) ? lanes : []) {
+    if (!l) continue;
+    want = Math.max(want, Math.ceil(String(l.name || '').length * RELAY_NAME_PX) + 14, Math.ceil(String(l.sub || '').length * RELAY_SUB_PX) + 14);
+  }
+  const width = Math.min(cap, want);
+  return { width, nameChars: Math.max(4, Math.floor((width - 14) / RELAY_NAME_PX)), subChars: Math.max(4, Math.floor((width - 14) / RELAY_SUB_PX)) };
+}
+/** A label cut to `n` characters with "…" (the full text goes in <title>). */
+export function fitLabel(text, n) {
+  const t = String(text == null ? '' : text);
+  return t.length <= n ? t : t.slice(0, Math.max(1, n - 1)).trimEnd() + '…';
+}
+
 export function relay(o) {
   const opts = o || {};
   const lanes = Array.isArray(opts.lanes) ? opts.lanes : [];
@@ -321,7 +347,11 @@ export function relay(o) {
   }
   const w = Number.isFinite(opts.width) ? opts.width : 720;
   // A narrow figure (a phone) gives the lane names less room.
-  const L = w < 560 ? 104 : 132, top = 30, pw = w - L - 110;
+  // v4.12.0 (n2): the gutter is MEASURED to the longest lane name (and its
+  // sub-line), capped at 160 px (104 on a phone); a name past it is cut
+  // with "…" and the full name rides in the label's <title>.
+  const gut = relayGutter(lanes, w);
+  const L = gut.width, top = 30, pw = w - L - 110;
   // A save OUTSIDE the chain is drawn OFF its lane's line (S1, audit
   // 2026-12-01): on its own row under the line, so it can never sit under —
   // or cover — a node of the chain, whatever its time. Lanes grow to hold it.
@@ -349,8 +379,9 @@ export function relay(o) {
   let g = '';
   lanes.forEach((ln, i) => {
     g += '<line class="kit-relay-lane" x1="' + L + '" x2="' + (w - 8) + '" y1="' + Y(i) + '" y2="' + Y(i) + '" stroke-dasharray="2 4"/>';
-    g += '<text class="kit-viz-t-name" x="0" y="' + (Y(i) - 2) + '">' + escapeHtml(ln.name) + '</text>';
-    if (str(ln.sub)) g += '<text class="kit-viz-t-cap" x="0" y="' + (Y(i) + 14) + '">' + escapeHtml(ln.sub) + '</text>';
+    const nm = fitLabel(ln.name, gut.nameChars);
+    g += '<text class="kit-viz-t-name" x="0" y="' + (Y(i) - 2) + '" data-full="' + escapeHtml(ln.name) + '">' + (nm !== ln.name ? '<title>' + escapeHtml(ln.name) + '</title>' : '') + escapeHtml(nm) + '</text>';
+    if (str(ln.sub)) { const sb = fitLabel(ln.sub, gut.subChars); g += '<text class="kit-viz-t-cap" x="0" y="' + (Y(i) + 14) + '">' + (sb !== ln.sub ? '<title>' + escapeHtml(ln.sub) + '</title>' : '') + escapeHtml(sb) + '</text>'; }
   });
   // The nodes: the chain on its lane's line, an outside save on its own row
   // (R1, re-audit 2026-12-02). Each row is walked NEWEST FIRST with a running

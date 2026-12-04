@@ -27,7 +27,8 @@ import { isPro, onProChange, setPro } from '../shared/pro.js';
 import * as HM from './home/model.js';
 import { homePageHtml } from './home/page.js';
 import { goToTeamBrain } from './shared.js';
-import { requestProject } from './memory.js';
+import { requestProject, loadComputers, loadComputerNameModule, thisComputerLineHtml, wireThisComputerLineIn } from './memory.js';
+import { fmtAge } from '../shared/format.js';
 import { keptReadingNeeds, whoResumes } from './projects/model.js';
 
 /** The last reading, kept across mounts (memory only). */
@@ -50,13 +51,19 @@ function folderWord(p) {
  *  not be read is named in `missing` and adds nothing. */
 export async function readHome() {
   const missing = [];
-  const [stats, team, memory, sync, config] = await Promise.all([
+  // v4.12.0: who is working where (GET /api/presence), the computers' names
+  // (GET /api/computers) and the background Health scan (C-7) — each local,
+  // each optional: a server without them draws Home as before.
+  const [stats, team, memory, sync, config, presence, background, computers] = await Promise.all([
     getJson('/api/domains/stats').catch(() => { missing.push('you'); return null; }),
     getJson('/api/sharedbrain/list').then((d) => ({ enabled: true, connections: Array.isArray(d.connections) ? d.connections : [] }))
       .catch((e) => (e && e.status === 404 ? { enabled: false, connections: [] } : (missing.push('team'), null))),
     getJson('/api/memory').catch(() => { missing.push('agents'); return null; }),
     getJson('/api/sync/status').catch(() => null),
     getJson('/api/config').catch(() => null),
+    getJson('/api/presence').catch(() => null),
+    getJson('/api/health/background').catch(() => null),
+    loadComputers().catch(() => null),
   ]);
   const list = memory && Array.isArray(memory.projects) ? memory.projects.slice() : [];
   list.sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || '')));
@@ -70,29 +77,40 @@ export async function readHome() {
       keptAt = reading && typeof last.keptAt === 'string' ? last.keptAt : null;
     } catch { reading = null; }
     let needs = null;
+    let needRows = null;
     let resumes = false;
     if (reading) {
       // Gate final #1: the SAME kept reading, counted by the SAME function the
-      // Projects sidebar uses for a project that is not open.
+      // Projects sidebar uses for a project that is not open — and since
+      // v4.12.0 (C-3) only the needs of harnesses in use on this computer.
       const k = keptReadingNeeds(reading, keptAt);
       needs = k.state === 'none' ? null : k.reasons;
+      needRows = k.state === 'none' ? null : k.rows;
       try { resumes = whoResumes(reading).some((h) => h.kind === 'ready'); } catch { resumes = false; }
     }
-    return { domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, resumes, keptAt };
+    return { domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt };
   }));
   return {
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
     // Gate final #4: the server's own short form ("~/Curator"); a temporary
     // folder is null and the line says "your knowledge folder", never a temp path.
+    presence: presence && presence.ok === true ? presence : null,
+    background: background && background.ok === true ? background : null,
+    computers: computers && computers.ok === true ? computers : null,
     team, projects, sync, folder: config && typeof config.domainsPathShort === 'string' ? config.domainsPathShort : (config && 'domainsPathShort' in config ? '' : folderWord(config && config.domainsPath)), missing,
   };
 }
 
 function modelOf(data) {
   const needs = HM.homeNeeds(data);
+  const s = data.sync;
   return {
     pro: isPro(), loading: false, needs,
-    cards: HM.homeCards(data), sentence: HM.homeSentence(data), flow: HM.homeFlow(data),
+    presence: HM.presenceModel(data.presence),
+    activity: HM.activityModel(data.presence),
+    backupLine: s && s.configured === true ? (s.lastSync ? 'this computer backed up ' + (fmtAge(s.lastSync) || 'earlier') : 'not backed up yet') : '',
+    subline: thisComputerLineHtml(data.computers, 'hm', false),
+    cards: HM.homeCards(data), sentence: HM.homeSentence({ ...data, needsCount: needs.length }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
 }
@@ -106,17 +124,26 @@ function paint(token) {
   if (homeCache) setHomeNeedsCount(m.needs.length);
 }
 
+let bgTimer = null;
 function refresh(token) {
   return readHome().then((data) => {
     homeCache = data;
     setHomeNeedsCount(HM.homeNeeds(data).length);
     paint(token);
+    // C-7: while the background scan is reading (or has domains waiting),
+    // Home looks again in 20 s, so "checking…" turns into the result.
+    if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; }
+    const bg = data.background;
+    if (bg && (bg.running || (Number.isInteger(bg.waiting) && bg.waiting > 0)) && isCurrentMount(token)) {
+      bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) refresh(token).catch(() => {}); }, 20000);
+    }
   });
 }
 
 function bind(token) {
   const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
   if (!root) return;
+  wireThisComputerLineIn(root, () => { loadComputers(true).then(() => refresh(token)).catch(() => {}); });
   root.querySelectorAll('[data-hm-act]').forEach((el) => {
     if (el.__hmBound) return;
     el.__hmBound = true;
@@ -130,6 +157,9 @@ function onAct(token, el) {
     case 'send': goToTeamBrain(el.getAttribute('data-hm-target') || '', { confirm: 'push' }); return;
     case 'review': requestDomain(el.getAttribute('data-hm-target') || ''); navigate('domains'); return;
     case 'open': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || ''); navigate('memory'); return;
+    // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
+    case 'fix-next': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true }); navigate('memory'); return;
+    case 'backup': navigate('sync'); return;
     case 'place': {
       const b = el.getAttribute('data-hm-brain');
       navigate(b === 'you' ? 'domains' : b === 'team' ? 'shared' : 'memory');
@@ -150,9 +180,10 @@ registerView('home', {
     myToken = token;
     painted = false;
     setSidebar('', token);
+    loadComputerNameModule(() => { if (isCurrentMount(token) && painted) paint(token); });
     paint(token);
     refresh(token).catch((err) => reportAsyncMountFailure(token, err));
-    return () => { painted = false; };
+    return () => { painted = false; if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; } };
   },
 });
 

@@ -146,7 +146,8 @@ export const UNSEEN_WORD = 'Can’t be seen from here';
 export const MARKER_WORDS = Object.freeze({
   // v4.11: 'On this project' / 'Not on this project' — a harness's place in
   // the Connect drawer's pick list (harness-surfaces D2, mockup m1).
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'On this project', 'Checked']),
+  // v4.12.0 (n1): 'Latest note' — the session whose note "continue" resumes.
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest note']),
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
@@ -156,7 +157,10 @@ export const MARKER_WORDS = Object.freeze({
   'error': Object.freeze(['Failed', 'Refused']),
   // v4.11.1 (V-1 a): the neutral WAITING mark — work is there, nothing is
   // wrong. The caller's count form says it with countFirst: "1 person sent since".
-  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since']),
+  // v4.12.0 (one meaning per word): 'in use now' — the ONLY live-use
+  // phrase, a tool call from this computer within 10 minutes. Drawn by
+  // inUseNowMark() below: the neutral ●, never a brain accent, never amber.
+  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now']),
 });
 
 /** The marker's kinds: the chip's six (STATUS_KINDS) plus the marker-only
@@ -217,4 +221,15 @@ export function marker(kind, o) {
   const solo = opts.solo === true;
   return '<span class="kit-mk kit-mk-' + kind + (solo ? ' kit-mk-solo' : '') + '" data-state="' + kind + '">' + shape +
     '<span class="' + (solo ? 'visually-hidden' : 'kit-mk-word') + '">' + said + '</span></span>';
+}
+
+/** THE LIVE WORD (v4.12.0, design-principles §6 "one meaning per word"):
+ *  "in use now" — the kit's NEUTRAL ● (the waiting dot's grey, a soft
+ *  pulse; static under prefers-reduced-motion). Never a brain colour, never
+ *  amber: it is a state of activity, not a need. A caller draws it ONLY from
+ *  the server's `inUseNow` (a tool call from this computer within 10 min). */
+export const IN_USE_NOW = 'in use now';
+export function inUseNowMark() {
+  return '<span class="kit-mk kit-mk-waiting kit-mk-live" data-state="waiting" data-live="1">' + markerShape('waiting', 12)
+    + '<span class="kit-mk-word">' + IN_USE_NOW + '</span></span>';
 }

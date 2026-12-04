@@ -235,6 +235,7 @@ export function tabbedPage(o) {
     titleInfo: typeof opts.info === 'string' ? opts.info : '',
     statusSentence: opts.sentence,
     statusMark: typeof opts.statusMark === 'string' ? opts.statusMark : '',
+    subline: typeof opts.subline === 'string' ? opts.subline : '',
     primaryAction: actions,
     moreMenu: typeof opts.more === 'string' ? opts.more : '',
     tabs: opts.tabs,

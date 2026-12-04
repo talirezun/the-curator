@@ -33,7 +33,7 @@ const str = (v) => (typeof v === 'string' ? v : '');
 
 /** The brain order everywhere (B-26). */
 export const HOME_BRAINS = Object.freeze(['you', 'team', 'agents']);
-export const BRAIN_NAMES = Object.freeze({ you: 'Your brain', team: 'Team’s brain', agents: 'Agents’ brain' });
+export const BRAIN_NAMES = Object.freeze({ you: 'Your brain', team: 'Team’s brain', agents: 'Agents’ brain', backup: 'Backup' });
 
 /** Your brain's domains: not the read-only mirrors, newest addition first. */
 export function yourDomains(domains) {
@@ -68,7 +68,7 @@ export function domainHealth(d) {
 /** How old a kept Agents' brain reading may be and still be drawn as a state
  *  (fix round A, audit M6): older, the row reads "Open to check". */
 export { KEPT_READING_FRESH_MS } from '../projects/model.js';
-import { KEPT_READING_FRESH_MS } from '../projects/model.js';
+import { KEPT_READING_FRESH_MS, monogram } from '../projects/model.js';
 
 /** A project's kept reading as Home may say it: fresh, or too old to say. */
 export function projectReading(p, now = Date.now()) {
@@ -118,30 +118,87 @@ export function homeNeeds(o = {}) {
       fix: { kind: 'review', label: 'Review…', target: d.slug },
     });
   }
+  // C-3 (owner, 2026-12-03): ONE ROW PER NEED, exactly needsItems' items of
+  // harnesses IN USE on this computer (h1 "Codex · Instructions old") — the
+  // same count as the project's needs home, its sidebar ◆ and the rail.
   for (const p of Array.isArray(o.projects) ? o.projects : []) {
-    const needs = Array.isArray(p && p.needs) ? p.needs.filter((x) => typeof x === 'string' && x) : [];
-    if (!needs.length) continue;
+    const rows = Array.isArray(p && p.needRows) ? p.needRows.filter((r) => r && str(r.title))
+      : (Array.isArray(p && p.needs) ? p.needs.filter((x) => typeof x === 'string' && x).map((x) => ({ title: x, use: '' })) : []);
+    if (!rows.length) continue;
     // A reading older than a day is not a need any more: the card says
     // "Open to check" (audit M6), never a ◆ from an old check.
     const r = projectReading(p, now);
     if (r.state !== 'fresh') continue;
-    out.push({
-      key: 'agents:' + p.domain + '/' + p.project, brain: 'agents',
-      title: str(p.project) + ': ' + fmtCount(needs.length) + (needs.length === 1 ? ' needs a step before the next session' : ' need a step before the next session'),
-      detail: needs.slice(0, 2).join(' · ') + (needs.length > 2 ? ' · and ' + fmtCount(needs.length - 2) + ' more' : '') + (r.age ? ' · checked ' + r.age : ''),
-      fix: { kind: 'open', label: 'Open', target: { domain: p.domain, project: p.project } },
+    rows.forEach((row, i) => {
+      out.push({
+        key: 'agents:' + p.domain + '/' + p.project + ':' + i, brain: 'agents',
+        title: row.title,
+        detail: [str(p.project), row.use || '', r.age ? 'checked ' + r.age : ''].filter(Boolean).join(' · '),
+        live: row.live === true,
+        fix: { kind: 'fix-next', label: FIX_IN_NEXT, target: { domain: p.domain, project: p.project } },
+      });
     });
   }
+  // OQ-6 (recommended): a Backup need joins Home's list — ONE row per need
+  // from GET /api/sync/status `needs` (C-10: needs only; incoming changes,
+  // another computer's old backup and the originals are states, never here).
+  const bneeds = o.sync && Array.isArray(o.sync.needs) ? o.sync.needs.filter((x) => x && str(x.id)) : [];
+  bneeds.forEach((n) => {
+    out.push({
+      key: 'backup:' + n.id, brain: 'backup',
+      title: backupNeedTitle(n),
+      detail: BACKUP_NEED_DETAIL[n.id] || '',
+      fix: { kind: 'backup', label: 'Open Backup' },
+    });
+  });
   return out.map((it, i) => ({ ...it, primary: i === 0 }));
 }
+
+/** The press that takes a project's need to its ONE fix (C-14, P7-3). */
+export const FIX_IN_NEXT = 'Fix it in Next session ›';
+
+/** C-10's needs, in a person's words (the row's title). */
+export function backupNeedTitle(n) {
+  const id = n && n.id;
+  if (id === 'stale-changes') {
+    const c = num(n.count); const d = num(n.days);
+    return (c === null ? 'Changes' : fmtCount(c) + (c === 1 ? ' change' : ' changes')) + ' not backed up' + (d === null ? '' : ' for ' + fmtCount(d) + (d === 1 ? ' day' : ' days'));
+  }
+  return BACKUP_NEED_TITLES[id] || 'Your backup needs you';
+}
+export const BACKUP_NEED_TITLES = Object.freeze({
+  'never-backed-up': 'This computer has never backed up',
+  'last-run-failed': 'The last backup failed',
+  'token-refused': 'GitHub refused the backup’s token',
+  'merge-stopped': 'A backup stopped part-way',
+  'secret-in-repo': 'A secret is in your backup',
+  'nested-repo': 'A folder with its own git history isn’t backed up',
+});
+const BACKUP_NEED_DETAIL = Object.freeze({
+  'never-backed-up': 'connected, nothing sent yet',
+  'last-run-failed': 'nothing is moving until it is fixed',
+  'token-refused': 'nothing is moving until it is replaced',
+  'merge-stopped': 'nothing is moving until it finishes',
+  'stale-changes': 'a lost disk would lose them',
+  'secret-in-repo': 'see what was held back',
+  'nested-repo': 'see which folder',
+});
 
 /** The three cards (≤ 3 rows each, the rest counted). */
 export function homeCards(o = {}) {
   const now = num(o.now) !== null ? o.now : Date.now();
   const domains = yourDomains(o.domains);
+  // C-7: the free background Health scan is reading this domain now — said
+  // "checking…" (GET /api/health/background `running`), never a spinner
+  // without it; the kept result replaces it when the scan lands.
+  const reading = o.background && str(o.background.running) ? o.background.running : null;
   const you = domains.map((d) => {
     const h = domainHealth(d);
     const pages = num(d.pageCount);
+    if (reading === d.slug && h.kind !== 'needs-you' && h.kind !== 'ready') {
+      return { key: d.slug, title: str(d.displayName) || d.slug,
+        sub: pages === null ? '' : fmtCount(pages) + (pages === 1 ? ' page' : ' pages'), kind: 'working', word: 'checking…' };
+    }
     return {
       key: d.slug, title: str(d.displayName) || d.slug,
       sub: (pages === null ? '' : fmtCount(pages) + (pages === 1 ? ' page' : ' pages')) + (d.lastIngestDate ? ' · ' + (fmtAge(d.lastIngestDate, now) || '') : ''),
@@ -190,7 +247,7 @@ export function homeCards(o = {}) {
   // send count that could not be taken. Home's clear line counts them.
   const teamUnknown = conns.filter((c) => TM.sendState(c, now).kind === 'unknown').length;
   return {
-    you: { ...cap(you), unchecked: you.filter((r) => r.kind === 'unknown').length, empty: 'No domain yet' },
+    you: { ...cap(you), unchecked: you.filter((r) => r.kind === 'unknown' || r.kind === 'working').length, empty: 'No domain yet' },
     team: { ...cap(team), unchecked: teamUnknown, empty: teamOn ? 'You’re in no Shared Brain yet' : 'Shared Brain is off on this computer' },
     agents: { ...cap(agents), unchecked: agents.filter((r) => r.kind === 'unknown').length, empty: 'No project yet' },
   };
@@ -214,7 +271,10 @@ export function homeClearLine(cards) {
 export function homeSentence(o = {}) {
   const now = num(o.now) !== null ? o.now : Date.now();
   const bits = [];
-  bits.push('Plain markdown, yours');
+  // h1 (v4.12.0): "2 things need you · backed up 12 min ago" — the count
+  // leads when there is one; with none, the knowledge is yours.
+  const n = num(o.needsCount);
+  bits.push(n !== null && n > 0 ? fmtCount(n) + (n === 1 ? ' thing needs you' : ' things need you') : 'Plain markdown, yours');
   const s = o.sync;
   if (s && s.configured === true && s.lastSync) bits.push('backed up ' + (fmtAge(s.lastSync, now) || 'earlier'));
   else if (s && s.configured === true) bits.push('backup set up, not run yet');
@@ -241,4 +301,81 @@ export function homeFlow(o = {}) {
       { from: 'you', to: 'agents', verb: 'is read by' },
     ],
   };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// v4.12.0 — "WHO IS WORKING WHERE" (h1/h2, C-4 · C-13)
+// ═══════════════════════════════════════════════════════════════════════════
+// From GET /api/presence (local, read-only). Words, one meaning each:
+//   "in use now"            only from `inUseNow` (a call within 10 min here)
+//   "used ‹age›"            an agent harness's last call from this computer
+//   "asked your notes ‹age›" a chat app's last call (C-13: its own word)
+//   "saved ‹project› ‹age›" another computer — what its saves prove, nothing else
+// Another computer is "as of its last backup, ‹age›" (C-4: no heartbeat).
+
+export const PRESENCE_WORDS = Object.freeze({
+  head: 'Who is working where',
+  aside: 'live on this computer · other computers as of their last backup',
+  honesty: 'We only know what it saved — not its setup',
+  thisComputer: 'this computer',
+  live: 'live',
+  chatApp: 'a chat app',
+});
+
+/** One computer on this side: its in-use harnesses and chat apps, newest
+ *  activity first; the idle ones folded into "+N not used lately". */
+export function presenceModel(p, o = {}) {
+  if (!p || p.ok !== true) return null;
+  const now = num(o.now) !== null ? o.now : (Date.parse(p.now) || Date.now());
+  const here = (Array.isArray(p.here) ? p.here : []).filter((h) => h && str(h.id) && str(h.label));
+  const chips = here.map((h) => {
+    const chat = h.kind === 'chat-app';
+    const live = !chat && h.inUseNow === true;
+    const age = str(h.lastUsedAt) ? fmtAge(h.lastUsedAt, now) : null;
+    const proj = h.project && str(h.project.project) ? h.project.project : '';
+    return {
+      id: h.id, label: h.label, chat, live, mono: monogram(h.id, h.label),
+      // A chat app is never "in use now" as a harness is; it says what it did.
+      line: chat ? [age ? 'asked your notes ' + age : '', PRESENCE_WORDS.chatApp].filter(Boolean).join(' · ')
+        : live ? proj : [proj, age ? 'used ' + age : ''].filter(Boolean).join(' · '),
+      at: Date.parse(h.lastUsedAt) || 0,
+    };
+  }).sort((a, b) => (b.live - a.live) || (b.at - a.at));
+  const idle = (Array.isArray(p.hereIdle) ? p.hereIdle : []).filter((h) => h && str(h.label));
+  const idleLine = idle.length ? '+' + fmtCount(idle.length) + ' not used lately · '
+    + idle.map((h) => h.label + (str(h.lastUsedAt) ? ', ' + (fmtAge(h.lastUsedAt, now) || '').replace(/ ago$/, '') : '')).join(' · ') : '';
+  const others = (Array.isArray(p.others) ? p.others : []).filter((c) => c && str(c.name)).map((c) => ({
+    key: c.key, name: c.name,
+    asOf: str(c.asOf) ? (c.asOfKind === 'backup' ? 'as of its last backup, ' : 'as of its newest save, ') + (fmtAge(c.asOf, now) || 'earlier') : 'its last backup isn’t known here yet',
+    saves: (Array.isArray(c.saves) ? c.saves : []).filter((s) => s && str(s.label) && str(s.at)).map((s) => ({
+      label: s.label, mono: monogram(s.harnessId, s.label), line: 'saved ' + (str(s.project) ? s.project + ' ' : '') + (fmtAge(s.at, now) || 'earlier'), at: s.at,
+    })),
+  }));
+  const tc = p.thisComputer && str(p.thisComputer.name) ? p.thisComputer.name : 'This computer';
+  return { thisComputer: tc, chips, idleLine, idleCount: idle.length, others,
+    logNote: p.logCovers && p.logCovers.full14d === false ? 'The log here covers less than 14 days; “used” says only what it holds.' : '',
+    activity: p.activity || null, now };
+}
+
+/** Pro's 24-hour strip (h2): this computer from its own log (calls per hour
+ *  per harness), other computers from their saves only. */
+export function activityModel(p, o = {}) {
+  const a = p && p.activity;
+  if (!a || !Array.isArray(a.here)) return null;
+  const labelOf = (id) => {
+    const h = (Array.isArray(p.here) ? p.here : []).concat(Array.isArray(p.hereIdle) ? p.hereIdle : []).find((x) => x && x.id === id);
+    return h && str(h.label) ? h.label : id;
+  };
+  const now = num(o.now) !== null ? o.now : (Date.parse(p.now) || Date.now());
+  const here = a.here.filter((r) => r && Array.isArray(r.buckets) && r.buckets.some((n) => n > 0)).map((r) => ({
+    id: r.id, label: labelOf(r.id), buckets: r.buckets.map((n) => (Number.isInteger(n) && n >= 0 ? n : null)),
+  }));
+  const others = (Array.isArray(a.others) ? a.others : []).map((r) => {
+    const c = (Array.isArray(p.others) ? p.others : []).find((x) => x && x.key === r.key);
+    const saves = (Array.isArray(r.saves) ? r.saves : []).filter(str);
+    const newest = saves.slice().sort().pop();
+    return { key: r.key, computer: c ? c.name : '', harnessId: r.harnessId, label: labelOf(r.harnessId),
+      count: saves.length, line: newest ? 'saved ' + (fmtAge(newest, now) || 'earlier') : '' };
+  }).filter((r) => r.count > 0);
+  return { here, others };
 }

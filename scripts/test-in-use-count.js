@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// scripts/test-in-use-count.js — C-3 (owner, 2026-12-03): ONE count.
+//
+// A harness's problem is a NEED (◆) only while the harness is IN USE on this
+// computer (the server's `tools[i].use.inUse`: used within 14 days, saved
+// this project here within 30, or added here through the app). Everything
+// else goes to "Set up later" — shown, never hidden, never a ◆.
+//
+// Pinned here, over the 17 real setup payloads in scripts/fixtures/agents-setup:
+//   §1  needsItems and setUpLaterItems are EXACT complements (no item in
+//       both, none in neither), for every in-use assignment.
+//   §2  the four sources of "in use" (used · saved · added · an `other`
+//       session named by its save) all count; not in use does not.
+//   §3  ONE count: the Projects header/needs home (needsItems), the sidebar
+//       and Home (keptReadingNeeds over the same reading), Home's list and
+//       the rail's Home ◆ (homeNeeds) agree.
+//   §4  never-hide: a not-in-use problem is still SAID — in the grid's cell
+//       and in Set up later — in Simple and in Pro.
+//   §5  a payload with no verdict (an older server, a kept reading from
+//       before v4.12.0) counts as before: nothing silently demoted.
+//
+// Offline, DOM-free.
+
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const M = await import('../src/public/next/views/projects/model.js');
+const HM = await import('../src/public/next/views/home/model.js');
+
+let pass = 0;
+let fail = 0;
+function ok(c, label, detail) {
+  if (c) { pass++; console.log('  ✓ ' + label); } else { fail++; console.log('  ✗ ' + label + (detail !== undefined ? ' — ' + JSON.stringify(detail).slice(0, 400) : '')); }
+}
+
+const FIX_DIR = join(ROOT, 'scripts/fixtures/agents-setup');
+const FIXTURES = readdirSync(FIX_DIR).filter((f) => f.endsWith('.json')).sort()
+  .map((f) => ({ name: f, data: JSON.parse(readFileSync(join(FIX_DIR, f), 'utf8')) }));
+const MW = { machineWord: 'computer' };
+const NOW = Date.parse('2026-12-04T09:12:00.000Z');
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const withUse = (data, useOf) => {
+  const d = clone(data);
+  for (const t of d.tools || []) {
+    const u = useOf(t.id);
+    if (u !== undefined) t.use = u;
+  }
+  return d;
+};
+const USE = {
+  used: { inUse: true, why: 'used', inUseNow: false, lastUsedAt: '2026-12-01T09:00:00.000Z', lastSavedAt: null },
+  saved: { inUse: true, why: 'saved', inUseNow: false, lastUsedAt: null, lastSavedAt: '2026-11-20T09:00:00.000Z' },
+  added: { inUse: true, why: 'added', inUseNow: false, lastUsedAt: null, lastSavedAt: null },
+  // (d) an `other`-labelled session named by its save: the server says "saved"
+  // with the save's own time — the page reads only the verdict.
+  otherSaved: { inUse: true, why: 'saved', inUseNow: false, lastUsedAt: null, lastSavedAt: '2026-12-04T08:00:00.000Z' },
+  idle: { inUse: false, why: null, inUseNow: false, lastUsedAt: '2026-09-29T10:00:00.000Z', lastSavedAt: null },
+};
+const ids = (list) => list.map((it) => it.reason + '|' + (it.tools || []).join(','));
+
+// ── §1 complements ─────────────────────────────────────────────────────────
+console.log('\n§1 needsItems and setUpLaterItems are exact complements');
+let withHarnessNeeds = 0;
+for (const f of FIXTURES) {
+  const tools = (f.data.tools || []).map((t) => t.id);
+  // every assignment of in use / not in use over the fixture's harnesses
+  const n = tools.length;
+  let allGood = true;
+  let fullCount = null;
+  for (let mask = 0; mask < (1 << n); mask++) {
+    const d = withUse(f.data, (id) => (mask & (1 << tools.indexOf(id)) ? USE.used : USE.idle));
+    const need = M.needsItems(d, MW);
+    const later = M.setUpLaterItems(d, MW);
+    const a = new Set(ids(need));
+    const both = ids(later).filter((x) => a.has(x));
+    const allIn = M.needsItems(withUse(f.data, () => USE.used), MW).length;
+    if (fullCount === null) fullCount = allIn;
+    if (both.length || need.length + later.length !== allIn) allGood = false;
+    // a not-in-use harness is never named by a need
+    for (const it of need) for (const id of it.tools || []) {
+      const t = d.tools.find((x) => x.id === id);
+      if ((it.tools || []).every((x) => d.tools.find((y) => y.id === x).use.inUse === false)) allGood = false;
+      void t;
+    }
+  }
+  if (fullCount > 0 && M.needsItems(withUse(f.data, () => USE.idle), MW).length < fullCount) withHarnessNeeds++;
+  ok(allGood, f.name + ': for all ' + (1 << n) + ' assignments, needs ∩ later = ∅ and needs + later = every item');
+}
+ok(withHarnessNeeds >= 8, 'the corpus exercises it: ' + withHarnessNeeds + ' fixtures have a harness need that turns into Set up later', withHarnessNeeds);
+
+// ── §2 the four sources of in use ─────────────────────────────────────────
+console.log('\n§2 used · saved · added · an `other` session named by its save — all count; not in use does not');
+const needy = FIXTURES.find((f) => f.name === 'skills-stale.json') || FIXTURES[0];
+const full = M.needsItems(withUse(needy.data, () => USE.used), MW).length;
+ok(full > 0, 'skills-stale has needs when every harness is in use', full);
+for (const k of ['used', 'saved', 'added', 'otherSaved']) {
+  ok(M.needsItems(withUse(needy.data, () => USE[k]), MW).length === full, '(' + k + ') counts as in use: ' + full + ' need(s)');
+}
+const idleN = M.needsItems(withUse(needy.data, () => USE.idle), MW);
+ok(idleN.every((it) => !(it.tools || []).length), '(not in use) no harness need is left — only project-level ones', ids(idleN));
+ok(M.setUpLaterItems(withUse(needy.data, () => USE.idle), MW).length === full - idleN.length, '…and every one of them is in Set up later');
+
+// ── §3 ONE count ──────────────────────────────────────────────────────────
+console.log('\n§3 ONE count: needs home, sidebar/Home (kept reading), Home list and the rail agree');
+for (const f of FIXTURES) {
+  const tools = (f.data.tools || []).map((t) => t.id);
+  for (const [label, useOf] of [['all in use', () => USE.used], ['none in use', () => USE.idle], ['first only', (id) => (id === tools[0] ? USE.used : USE.idle)]]) {
+    const reading = withUse(f.data, useOf);
+    const needsHome = M.needsItems(reading, { pro: false, machineWord: 'computer' }).length;
+    const kept = M.keptReadingNeeds(reading, new Date(NOW - 60000).toISOString(), NOW);
+    const homeRows = HM.homeNeeds({ now: NOW, projects: [{ domain: 'projects', project: 'p', needs: kept.reasons, needRows: kept.rows, keptAt: new Date(NOW - 60000).toISOString(), lastWriteAt: null }] });
+    const homeCount = HM.needsCount ? HM.needsCount(homeRows) : homeRows.length;
+    const sidebar = kept.count;
+    const same = needsHome === kept.count && sidebar === needsHome && homeCount === needsHome;
+    if (!same || label === 'all in use') ok(same, f.name + ' (' + label + '): needs home ' + needsHome + ' = kept ' + kept.count + ' = Home ' + homeCount);
+  }
+}
+// Dumb cross-check: count ◆ problems by hand on one fixture — every to-fix
+// line that names a harness in use, plus project-level lines.
+{
+  const reading = withUse(needy.data, (id) => (id === 'claude-code' ? USE.used : USE.idle));
+  const items = M.needsItems(reading, MW);
+  const named = new Set(items.flatMap((it) => it.tools || []));
+  ok(!named.has('antigravity'), 'cross-check: the idle harness (antigravity) is named by no need', [...named]);
+  const later = M.setUpLaterItems(reading, MW);
+  ok(later.every((it) => (it.tools || []).includes('antigravity')), 'cross-check: every Set up later item names the idle harness', ids(later));
+}
+
+// ── §4 never-hide ─────────────────────────────────────────────────────────
+console.log('\n§4 never-hide: a not-in-use problem is still said, in both modes');
+for (const pro of [false, true]) {
+  const reading = withUse(needy.data, () => USE.idle);
+  const g = M.harnessGrid(reading, { ...MW, pro, now: NOW });
+  const later = g.rows.filter((r) => r.later);
+  ok(later.length === reading.tools.length && later.every((r) => /^Set up later/.test(r.cells.here.text) && r.cells.here.kind !== 'needs-you'),
+    (pro ? 'Pro' : 'Simple') + ': every idle harness reads "Set up later…" in its cell, never ◆', later.map((r) => r.cells.here));
+  const sk = later.find((r) => r.id === 'antigravity') || later[0];
+  ok(/· (Skills old|No skills|Instructions old|No instructions|Not connected)/.test(sk.cells.here.text), (pro ? 'Pro' : 'Simple') + ': the reason word is kept in the cell (' + sk.cells.here.text + ')');
+  ok(M.setUpLaterItems(reading, { ...MW, pro }).length > 0, (pro ? 'Pro' : 'Simple') + ': Set up later carries the problems');
+}
+
+// ── §5 no verdict ⇒ as before ─────────────────────────────────────────────
+console.log('\n§5 a payload with no in-use verdict counts as before');
+for (const f of FIXTURES) {
+  const before = M.needsItems(f.data, MW).length;
+  ok(before === M.needsItems(withUse(f.data, () => USE.used), MW).length && M.setUpLaterItems(f.data, MW).length === 0,
+    f.name + ': no `use` → ' + before + ' need(s), nothing in Set up later');
+}
+ok(M.toolInUse({ id: 'x' }) === null && M.toolInUse({ id: 'x', use: { inUse: 'yes' } }) === null && M.toolInUse({ id: 'x', use: { inUse: false } }) === false,
+  'toolInUse reads only a boolean verdict');
+
+console.log('\n' + '─'.repeat(60));
+console.log('Passed: ' + pass + '   Failed: ' + fail);
+process.exit(fail ? 1 : 0);

@@ -18,6 +18,7 @@
  *   §4 the cards — three, one per brain, in order, ≤ 3 rows, the rest counted;
  *      "Not checked" for what was never read, never ✓.
  */
+import { readFileSync } from 'node:fs';
 import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 const HM = await import('../src/public/next/views/home/model.js');
@@ -60,8 +61,9 @@ const DATA = { domains: DOMAINS, team: TEAM, projects: PROJECTS, now: NOW, sync:
 section('§1 aggregation truth');
 {
   const n = HM.homeNeeds(DATA);
-  eq(n.length, 4, 'four things need you: Lab Notes send, Early Computing (3), Reading (1), tidepool (2)');
-  eq(n.map((x) => x.brain).join(','), 'team,you,you,agents', 'the order: Team’s sends, Your brain, Agents’ brain');
+  // v4.12.0 (C-3, h1): ONE ROW PER NEED — tidepool's two needs are two rows.
+  eq(n.length, 5, 'five things need you: Lab Notes send, Early Computing (3), Reading (1), tidepool’s two needs');
+  eq(n.map((x) => x.brain).join(','), 'team,you,you,agents,agents', 'the order: Team’s sends, Your brain, Agents’ brain');
   ok(/23 pages are ready to send to Lab Notes/.test(n[0].title), 'the send row says how many and where', n[0].title);
   ok(n[0].detail.includes('The group gets an AI summary of each page, never your original files'), 'it carries the reason line');
   ok(!n.some((x) => x.key === 'team:c2'), 'Star Club (pulled 6 days ago, nothing to send) is NOT a need (B-24)');
@@ -71,7 +73,8 @@ section('§1 aggregation truth');
   ok(!n.some((x) => /shared-/.test(x.key)), 'a read-only mirror is not one of Your brain’s domains');
   ok(n.some((x) => x.key === 'you:reading' && /before the wiki last changed/.test(x.detail)), 'a stale scan says it was checked before the last change');
   ok(!n.some((x) => /never-read|harbor/.test(x.key)), 'a project with no kept reading, or nothing to do, is not a need');
-  ok(/tidepool: 2 need a step/.test(n[3].title) && /Codex reads old instructions · Antigravity/.test(n[3].detail), 'the project row names its steps');
+  ok(n[3].title === 'Codex reads old instructions' && n[4].title === 'Antigravity saves to the wrong place' && /^tidepool/.test(n[3].detail) && n[3].fix.label === 'Fix it in Next session ›',
+    'each need is its own row, under its project, sent to Next session (C-14)', n.slice(3));
   eq(HM.homeNeeds({}).length, 0, 'nothing read: nothing listed (never a guess)');
   eq(HM.homeNeeds({ team: { enabled: false, connections: TEAM.connections } }).length, 0, 'Shared Brain off: its connections add nothing');
 }
@@ -95,15 +98,21 @@ section('§2 one primary by state');
 // ═════════════════════════════════════════════════════════════════════════
 section('§3 never-hide and Pro parity over the real render');
 {
-  const model = (pro) => ({ pro, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator' });
+  // v4.12.0: with Who is working where (h1) and Pro's 24-hour strip (h2).
+  const PRES = JSON.parse(readFileSync(new URL('./fixtures/presence-v412/presence.json', import.meta.url), 'utf8'));
+  const model = (pro) => ({ pro, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: HM.homeFlow(DATA), folder: '~/Curator',
+    presence: HM.presenceModel(PRES, { now: Date.parse(PRES.now) }), activity: HM.activityModel(PRES, { now: Date.parse(PRES.now) }), backupLine: 'this computer backed up 12 min ago' });
   const s = homePageHtml(model(false));
   const p = homePageHtml(model(true));
   const faults = pageParityFaults({ simpleTabs: { home: s }, proTabs: { home: p } });
   ok(faults.length === 0, 'never-hide parity, Simple vs Pro', faults.join('\n      '));
   ok(/How your knowledge moves/.test(words(p)) && !/How your knowledge moves/.test(words(s)), 'the flow is Pro only (B-18)');
+  ok(/Who is working where/.test(words(s)) && /Who is working where/.test(words(p)) && words(s).indexOf('Who is working where') < words(s).indexOf('Needs you'), 'h1: Who is working where comes first, in both modes');
+  ok(/Activity · last 24 hours/.test(words(p)) && !/Activity · last 24 hours/.test(words(s)), 'h2: the 24-hour strip is Pro density only');
   ok(!/\bin[\s-]+sync\b/i.test(words(s) + words(p)), 'Home never says "In sync"');
   ok(/Pulled 6 days ago/.test(words(s)), 'Star Club reads "Pulled 6 days ago" on its card (a state)');
-  ok(/backed up 2 hr ago/.test(words(s)) && !/need you/.test(words(s).split('Needs you')[0]) && /Needs you 4/.test(words(s)), 'the header: backed up ‹age›; the count once, in the band head (gate #9)', words(s).slice(0, 300));
+  // h1 (v4.12.0): the header leads with the count — "5 things need you · backed up 2 hr ago".
+  ok(/backed up 2 hr ago/.test(words(s)) && /Needs you 5/.test(words(s)), 'the header: backed up ‹age›; the band head counts the rows', words(s).slice(0, 300));
   ok(/Team’s brain · from Early Computing/.test(words(s)), 'each row is tagged with its brain');
   const loading = homePageHtml({ pro: false, loading: true, needs: [], cards: null });
   ok(/aria-busy="true"/.test(loading) && /Reading what needs you/.test(words(loading)), 'loading: skeletons with words for a screen reader');
@@ -220,10 +229,10 @@ section('§7 gate final #1 — Home and the Projects sidebar count a kept readin
     const simple = PM.needsItems(reading, { pro: false, machineWord: 'computer' }).length;
     if (k.state !== 'fresh' || k.count !== simple || k.reasons.length !== simple) bad.push(f + ' ' + JSON.stringify(k) + ' vs ' + simple);
     // Home's row and needs list from the same reading say the same count.
-    const proj = { domain: 'd', project: 'p', needs: k.reasons, resumes: false, keptAt: fresh };
+    const proj = { domain: 'd', project: 'p', needs: k.reasons, needRows: k.rows, resumes: false, keptAt: fresh };
     const row = HM.homeCards({ now, projects: [proj] }).agents.rows[0];
     const listed = HM.homeNeeds({ now, projects: [proj] });
-    if (simple > 0 && !(row.kind === 'needs-you' && listed.length === 1 && listed[0].title.includes(String(simple)))) bad.push(f + ' home row/list disagree');
+    if (simple > 0 && !(row.kind === 'needs-you' && listed.length === simple && row.word.startsWith(String(simple)))) bad.push(f + ' home row/list disagree');
     if (simple === 0 && (row.kind === 'needs-you' || listed.length)) bad.push(f + ' home raised a need from a clear reading');
     if (PM.keptReadingNeeds(reading, stale, now).state !== 'old') bad.push(f + ' a 3-day-old reading is not old');
     checked++;

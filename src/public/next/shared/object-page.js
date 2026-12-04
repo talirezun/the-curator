@@ -97,6 +97,9 @@ export function objectPage(o) {
       (status ? '<p class="kit-op-status">' + (typeof opts.statusMark === 'string' && opts.statusMark
         ? '<span class="kit-op-status-text">' + escapeHtml(status) + '</span>' + opts.statusMark
         : escapeHtml(status)) + '</p>' : '') +
+      // v4.12.0: ONE quiet line under the sentence — "This computer: ‹name› ·
+      // Rename" (shared/computer-name.js thisComputerLine, trusted kit markup).
+      (typeof opts.subline === 'string' && opts.subline ? '<div class="kit-op-subline">' + opts.subline + '</div>' : '') +
       (opts.strip ? '<div class="kit-op-strip">' + opts.strip + '</div>' : '') +
       (typeof opts.needs === 'string' && opts.needs ? opts.needs : '') +
       (opts.tabs ? '<div class="kit-op-tabs">' + opts.tabs + '</div>' : '') +

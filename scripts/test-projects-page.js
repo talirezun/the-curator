@@ -327,7 +327,7 @@ const agentsModel = (pro, view, data0) => {
   M.needsItems(data, { pro, machineWord: 'Mac', rest });
   const files = M.instructionFiles(data);
   return {
-    pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(data, { ...MW, pro }),
+    pro, machineWord: 'Mac', state: 'ok', table: M.stepsTableModel(data, { ...MW, pro }), grid: M.harnessGrid(data, { ...MW, pro }),
     files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })), filesNeed: files.some((f) => f.kind === 'needs-you'),
     skills: pro ? M.skillsFolders(data) : [],
     notices: rest.map((n) => ({ ...n, tone: 'info' })), unsynced: 2,
@@ -456,7 +456,9 @@ section('§4 the layouts — Simple and Pro from one model (round 3, P7)');
   // RETIRED BY NAME (round 3, P7-7): 'Agent harnesses: rows in both modes;
   // Pro's Table view is the check table' and 'the Rows/Table switch is Pro's'.
   const ag = (pro) => P.agentsPanel(agentsModel(pro));
-  ok(/data-part="steps-table"/.test(ag(false)) && /data-part="steps-table"/.test(ag(true)) && !/data-kit-seg/.test(ag(true)), 'Agent harnesses: the steps table in both modes; no Rows/Table switch');
+  // RETIRED BY NAME (v4.12.0, a1/C-14): 'Agent harnesses: the steps table in both modes'.
+  ok(/data-harness="/.test(ag(false)) && !/data-part="steps-table"/.test(ag(false)) && /data-part="steps-table"/.test(ag(true)) && /data-harness="/.test(ag(true)) && !/data-kit-seg/.test(ag(true)),
+    'Agent harnesses: Simple is the grid (a1); Pro adds the steps table (a2); no Rows/Table switch');
   ok(!/self-test/i.test(Object.values(pages(false)).join('')), 'Simple says nothing of "self-test calls excluded"');
   const sp = pages(false);
   ok(!/class="(?:[^"]*\s)?mono(?:\s[^"]*)?"/.test([sp.now, sp.agents, sp.kit, sp['drawer:budget']].join('')), 'Simple draws no monospace meter table');

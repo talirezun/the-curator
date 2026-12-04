@@ -62,3 +62,49 @@
   .hm-need-text { flex-basis: calc(100% - 40px); }
   .hm-need-fix { margin-left: calc(22px + var(--space-6)); }
 }
+
+/* ── v4.12.0: Who is working where (h1/h2, C-4 · C-13) ────────────────── */
+.hm-sec-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin: 0 0 var(--space-4); }
+.hm-sec-bar .hm-sec-head { margin: 0; }
+.hm-sec-aside { margin-left: auto; color: var(--text-3); font-size: var(--text-xs); }
+.hm-pc-map {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: var(--space-6);
+  padding: var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised);
+}
+.hm-pc-map.is-alone { grid-template-columns: minmax(0, 1fr); }
+.hm-pc-node { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-6); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface); }
+.hm-pc-node.is-here { border-color: var(--border-strong); }
+.hm-pc-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); min-width: 0; color: var(--text-2); }
+.hm-pc-title { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.hm-pc-tag { padding: 0 var(--space-3); border: 1px solid var(--border); border-radius: 6px; font-size: var(--text-xs); color: var(--text-2); }
+.hm-pc-asof { margin-left: auto; color: var(--text-3); font-size: var(--text-xs); }
+.hm-pc-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.hm-pc-chip { display: flex; align-items: center; gap: var(--space-4); min-width: 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--border-subtle); border-radius: 8px; background: var(--surface-sunken); }
+.hm-pc-chip.is-live { border-color: var(--border-strong); }
+.hm-pc-mono { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--surface-inset); color: var(--text-2); font: 600 var(--text-2xs)/1 var(--font-mono); }
+.hm-pc-text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.hm-pc-name { color: var(--text); font-weight: 600; }
+.hm-pc-line { color: var(--text-3); font-size: var(--text-xs); overflow-wrap: anywhere; }
+.hm-pc-idle, .hm-pc-honest, .hm-pc-empty { margin: 0; color: var(--text-3); font-size: var(--text-xs); }
+.hm-pc-link { display: flex; align-items: center; justify-content: center; }
+.hm-pc-link-node { display: inline-flex; align-items: center; gap: var(--space-3); padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text-2); }
+.hm-pc-link-node > span { display: flex; flex-direction: column; }
+
+/* Pro: the 24-hour strip */
+.hm-act { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-8); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); }
+.hm-act-cap { margin: 0; color: var(--text-3); font: var(--weight-medium) var(--text-2xs)/1.35 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.hm-act-row { display: flex; align-items: center; gap: var(--space-6); min-width: 0; }
+.hm-act-name { display: flex; flex-direction: column; width: 140px; flex: none; color: var(--text); font-weight: 600; }
+.hm-act-saves { color: var(--text-2); font-size: var(--text-sm); }
+
+@media (max-width: 700px) {
+  .hm-pc-map { grid-template-columns: minmax(0, 1fr); padding: var(--space-4); }
+  .hm-pc-link { display: none; }
+  .hm-sec-aside { margin-left: 0; }
+  .hm-act-row { flex-direction: column; align-items: flex-start; }
+}
+
+/* The held places while Home reads (fluency: nothing moves when they fill). */
+.hm-pc-wait { grid-template-columns: minmax(0, 1fr); min-height: 292px; align-content: start; }
+.hm-sub-wait { visibility: hidden; }
+.hm-presence { margin-top: var(--space-4); }

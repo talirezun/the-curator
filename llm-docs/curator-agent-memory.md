@@ -238,9 +238,11 @@ Two naming conventions are in circulation and both are legitimate:
 | Convention | Where it comes from | What it buys |
 |---|---|---|
 | One name per tool (`claude-code`, `antigravity`, …) or per piece of work | Since v3.76.0 the default — a save that names no scope goes to its tool's own scope (`main` only with no tool named) — and what the pasted agent-instructions block says | One rolling handoff per work-stream. Simple, and two tools on one computer never share one file |
-| `session-YYYY-MM-DD-topic`, one scope per session | The maintainer's own practice on this repository | A per-session trail. Each session's state stays readable afterwards instead of being overwritten by the next one, and `latest` still opens the newest |
+| `session-YYYY-MM-DD-topic`, one scope per session | An older habit (the maintainer's own until v4.12.0, which settled on one name per agent harness) | A per-session trail. Each session's state stays readable afterwards instead of being overwritten by the next one, and `latest` still opens the newest |
 
 The cost of the second is more work-streams to list; the cost of the first is that an earlier session's document is gone once the next save lands. The store does not prefer either.
+
+**How the app shows them (v4.12.0).** A project's Next session tab calls each work-stream a **session**: one agent harness's run of work under one name. **Recent sessions · last 7 days** lists every session saved in the last week (headline, then agent harness · computer · age; 8, then "N more this week"); **Past sessions (N)** is one folded row that opens a drawer grouped 8–30 days · 31–90 · older, with a search; **Every save** opens the relay and the journal. A save replaces its session's latest note and adds a line to Every save. Moving one session to the trash (typed confirm, restorable) is only in that session's own drawer; there is no bulk delete. With one name per agent harness, Recent sessions reads as each harness's latest note, and the list stops growing.
 
 A normalised name (`feature/auth` saved as `feature-auth`) is reported in the save's reply; a name that normalises to nothing usable is refused.
 

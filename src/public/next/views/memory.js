@@ -398,7 +398,7 @@ import { isPro, onProChange, setPro } from '../shared/pro.js';
 import {
   TAB_ITEMS, RETIRED_TABS, renderProjectsPage as renderProjectsPageHtml, loadingPanel, nowPanel, agentsPanel, kitPanel,
   historyPanel, budgetPanel, documentsTable, connectFlowHtml, CONNECT_LABEL,
-  harnessDrawerBody, instructionsDrawerBody, noteDrawerBody, historyDrawerBody, historyBars, diffFold, relayWidthFor, needsFixId,
+  harnessDrawerBody, instructionsDrawerBody, noteDrawerBody, historyDrawerBody, pastDrawerBody, tip as prjTip, historyBars, diffFold, relayWidthFor, needsFixId,
   COPY_INSTRUCTIONS, stepDownPrimaries,
 } from './projects/page.js';
 import {
@@ -407,6 +407,10 @@ import {
   agentChecklist, NOT_TRAVEL_NOTICE, computerRows, START_WORDS, continuePrompt, nowCardRead, routeNoteNotices, journalNotes, repoNotice,
   relayModel, harnessListRows, needsItems, noteSections, keptReadingNeeds, needOrderIds, harnessStates, connectStateLine,
   harnessPicks, harnessState, stepsTableModel, instructionFiles, updateInstructionsMessage, wrongPlaceMessage, instructionsCountLine, primaryByState, needTitle, noteCardModel, monogram, skillsFolders, readBarModel, harnessDrawerModel, needShortLine, needOpens, plainSteps,
+} from './projects/model.js';
+import {
+  harnessGrid, computerNameMap, computerLabel, toolInUse, sessionsFromScopes, sessionsFromRoute, sessionRow, pastLine,
+  everySaveLine, pastGroups, RECENT_SHOWN, WORDS as COMPUTER_WORDS,
 } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -2645,6 +2649,68 @@ export function requestProject(domain, project, opts) {
   const connect = !!(opts && opts.connect === true);
   if (!d || !p) { pendingProject = connect ? { domain: null, project: null, connect: true } : null; return; }
   pendingProject = connect ? { domain: d, project: p, connect: true } : { domain: d, project: p };
+  // v4.12.0 (C-14): Home's "Fix it in Next session ›" lands on that
+  // project's Next session with its needs home in view and focused.
+  pendingNeedsFocus = opts && opts.needs === true ? { domain: d, project: p } : null;
+}
+
+/** C-14: a project to open on Next session's needs home, once. */
+let pendingNeedsFocus = null;
+
+/**
+ * C-1 · C-2 — THE COMPUTERS' FRIENDLY NAMES (GET /api/computers, local, no
+ * network). Read once per mount and after a rename; until it answers (or on
+ * a server without the route) the page names computers as before.
+ */
+let computersRead = null;
+let computersAsked = false;
+export function prjComputerNames() { return computerNameMap(computersRead); }
+export function prjComputersRaw() { return computersRead; }
+let computersInFlight = null;
+/** GET /api/computers, shared by Projects and Home (one read, kept). */
+export function loadComputers(force) {
+  if (computersRead && !force) return Promise.resolve(computersRead);
+  if (computersInFlight && !force) return computersInFlight;
+  computersInFlight = fetch('/api/computers').then((r) => (r.ok ? r.json() : null)).then((d) => {
+    computersInFlight = null;
+    if (d && d.ok === true) computersRead = d;
+    return computersRead;
+  }).catch(() => { computersInFlight = null; return computersRead; });
+  return computersInFlight;
+}
+function maybeLoadComputers(token, force) {
+  if (computersAsked && !force) return;
+  computersAsked = true;
+  loadComputerNameModule(() => { if (isCurrentMount(token)) render(token, 'idle'); });
+  loadComputers(force).then((d) => { if (d && isCurrentMount(token)) render(token, 'idle'); });
+}
+
+/**
+ * "This computer: ‹name› · Rename · N computers" (C-1) — package B's
+ * shared/computer-name.js draws it and owns its drawer (e1). Loaded lazily
+ * so this view works on a build without it; until it loads, the same words
+ * without Rename (the name editor is B's).
+ */
+let computerNameMod = null;
+let computerNameAsked = false;
+export function loadComputerNameModule(onReady) {
+  if (computerNameMod) { if (onReady) onReady(); return; }
+  if (computerNameAsked) return;
+  computerNameAsked = true;
+  import('../shared/computer-name.js').then((m) => { computerNameMod = m; if (onReady) onReady(); }).catch(() => {});
+}
+export function thisComputerLineHtml(computers, idPrefix, showCount) {
+  if (!computers || computers.ok !== true || !computers.thisComputer) return '';
+  if (computerNameMod && typeof computerNameMod.thisComputerLine === 'function') {
+    try { return computerNameMod.thisComputerLine({ computers, idPrefix, showCount }); } catch { /* the plain line below */ }
+  }
+  const n = 1 + (Array.isArray(computers.others) ? computers.others.length : 0);
+  return '<span class="prj-this-computer" data-this-computer="1">This computer: <strong>' + escapeHtml(computers.thisComputer.name || '') + '</strong>'
+    + (showCount && n > 1 ? ' · ' + fmtCount(n) + ' computers' : '') + '</span>';
+}
+export function wireThisComputerLineIn(root, onSaved) {
+  if (!root || !computerNameMod || typeof computerNameMod.wireThisComputerLine !== 'function') return;
+  try { computerNameMod.wireThisComputerLine(root, { onSaved }); } catch { /* nothing to wire */ }
 }
 
 /**
@@ -4063,6 +4129,9 @@ function prjMachineName(raw) {
   // This computer is "this Mac" everywhere on the page (the sentence, the
   // rows and the tables say it the same way).
   if (s && s.data && thisComputerNames(s.data).has(raw)) return 'this ' + thisMachine();
+  // v4.12.0 (C-1): another computer by the name it published.
+  const friendly = computerLabel(raw, prjComputerNames(), null);
+  if (friendly) return friendly;
   const names = s && s.data ? machineNamesOf(s.data) : null;
   if (names && names.has(raw)) return names.get(raw);
   return machineDisplayName(raw, scopes.map((x) => x && x.machine));
@@ -4130,6 +4199,53 @@ function prjCapture() {
 }
 
 /** Is a raw machine id THIS computer? (from the setup check's install names) */
+/** This computer's friendly name, or null before GET /api/computers answers. */
+function prjHereName() {
+  const n = prjComputerNames();
+  return n && n.here ? n.here.name : null;
+}
+
+/**
+ * C-5 — THE SESSIONS of the open project: GET …/sessions (recent, and the
+ * first page of past) when the server has it; until then, and on a server
+ * without it, the project read's own scope index (capped at 60 pairs, said
+ * as "at least"). Read after the paint, once per project open.
+ */
+const sessionsByKey = new Map();
+function maybeLoadSessions(token) {
+  const d = state.activeDomain;
+  const p = state.activeProject;
+  if (!d || !p) return;
+  const key = d + '/' + p;
+  if (sessionsByKey.has(key)) return;
+  sessionsByKey.set(key, { loading: true, model: null });
+  const base = '/api/memory/' + encodeURIComponent(d) + '/' + encodeURIComponent(p) + '/sessions';
+  const get = (q) => fetch(base + q).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  Promise.all([get('?group=recent'), get('?group=past&offset=0&limit=200')]).then(([recent, past]) => {
+    sessionsByKey.set(key, { loading: false, model: sessionsFromRoute(recent, past) });
+    if (isCurrentMount(token) && state.activeDomain === d && state.activeProject === p) {
+      render(token, 'idle');
+      if (prjDrawerOpen && prjDrawerOpen.kind === 'past') refreshPrjDrawer(token);
+    }
+  });
+}
+
+/** The sessions model the page draws: the route's when it answered, else the index's. */
+function prjSessions(read) {
+  const key = state.activeDomain + '/' + state.activeProject;
+  const got = sessionsByKey.get(key);
+  const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
+  const local = sessionsFromScopes(scopes, { secondsOf: prjSeconds });
+  const route = got && got.model;
+  if (!route) return local;
+  return { ...route, recent: route.recent || local.recent, past: route.past || local.past };
+}
+
+function prjSessionOpts() {
+  // This computer by its friendly name ("Mac mini (this computer)") once known.
+  return { names: prjComputerNames(), machineName: (raw) => (prjIsHere(raw) && prjHereName() ? prjHereName() : prjMachineName(raw)), isHere: prjIsHere };
+}
+
 function prjIsHere(raw) {
   const s = setupFor();
   return !!(s && s.data && thisComputerNames(s.data).has(raw));
@@ -4362,15 +4478,33 @@ function prjNowModel(read) {
   const comps = data ? computerRows(data).length : null;
   const lb = sbt && sbt.lowerBound ? 'at least ' : '';
   if (pro && cap) {
-    const r = relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word });
+    const r = relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word, hereName: prjHereName() });
     if (r) {
       m.relay = r;
       m.relayWidth = relayWidthFor(typeof window !== 'undefined' ? window.innerWidth : NaN);
       m.relayAside = [saves7 === null ? '' : lb + fmtCount(saves7) + ' save' + (saves7 === 1 ? '' : 's'), comps === null ? '' : fmtCount(comps) + ' computer' + (comps === 1 ? '' : 's')].filter(Boolean).join(' · ');
     }
   }
-  m.others = earlierNotes(scopes, newest, { secondsOf: prjSeconds, machineName: prjMachineName, limit: pro ? 12 : 4 })
-    .map((e) => ({ ...e, targetId: d && !openIsNewest && d.scope === e.scope && (d.machine || null) === e.machine ? 'mem-ws-active' : undefined }));
+  // v4.12.0 (C-5): Recent sessions · last 7 days — all of them — then Past
+  // sessions (one folded row → its drawer) and Every save. The 12 / 4 caps
+  // of "Other work-streams" are retired.
+  const sess = prjSessions(read);
+  const so = prjSessionOpts();
+  const recent = (sess.recent || []).map((r) => {
+    const row = sessionRow(r, so);
+    const isOpen = d && !openIsNewest && d.scope === row.scope && (d.machine || null) === (row.machine || null);
+    return { ...row, latest: !!(newest && newest.scope === row.scope), targetId: isOpen ? 'mem-ws-active' : undefined };
+  });
+  const bk = sess.buckets || {};
+  const pastCount = Number.isInteger(sess.pastTotal) ? sess.pastTotal
+    : (['d8to30', 'd31to90', 'older'].reduce((n, k) => n + (Number.isInteger(bk[k]) ? bk[k] : 0), 0));
+  const atLeast = !!sess.capped;
+  m.sessions = {
+    recent, total: Number.isInteger(bk.recent7) ? bk.recent7 : recent.length,
+    pastCount, pastLine: (atLeast ? 'at least · ' : '') + pastLine(bk),
+    everyLine: everySaveLine(sess.totals || {}, { atLeast }) || null,
+    everyBars: pro ? historyBars(prjSavesPerDay(cap)) : '',
+  };
   m.history = {
     line: saves7 === null
       ? (state.capture && state.capture.error && onThis(state.capture) ? 'The saves could not be read' : 'Reading the saves…')
@@ -4381,6 +4515,7 @@ function prjNowModel(read) {
         usedBy === null ? '' : fmtCount(usedBy) + ' agent harness' + (usedBy === 1 ? '' : 'es')].filter(Boolean).join(' · '),
     bars: pro ? historyBars(prjSavesPerDay(cap)) : '',
   };
+  if (!m.sessions.everyLine) m.sessions.everyLine = m.history.line;
   return m;
 }
 
@@ -4394,7 +4529,7 @@ function prjHistoryDrawerModel(read) {
   const pro = isPro();
   const cap = prjCapture();
   const word = thisMachine();
-  const r = cap ? relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word }) : null;
+  const r = cap ? relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word, hereName: prjHereName() }) : null;
   return {
     pro,
     relay: r,
@@ -4448,6 +4583,8 @@ function prjAgentsModel() {
     pro,
     machineWord: word,
     table: tbl,
+    // v4.12.0 (a1/a2, C-14): the grid agent harness × computer.
+    grid: data ? harnessGrid(data, { machineWord: word, pro, names: prjComputerNames() }) : null,
     files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })),
     filesNeed: files.some((f) => f.kind === 'needs-you'),
     skills: pro && data ? skillsFolders(data) : [],
@@ -4794,6 +4931,8 @@ function renderProjectsPage() {
     asOf: s && s.keptAt && s.data ? 'as of ' + (fmtAge(s.keptAt) || 'earlier') : '',
     machineWord: thisMachine(),
     needs: needs.length,
+    // C-1 (a1/n1): "This computer: ‹name› · Rename · N computers".
+    subline: thisComputerLineHtml(computersRead, 'prj', true),
     menuHtml: renderListboxHtml(prjMoreCfg()),
     counts: { harnesses: rows ? rows.length : undefined },
     panelHtml: panel,
@@ -4845,7 +4984,9 @@ function harnessDrawer(toolId) {
     line: dm.line,
     body,
     footer: {
-      end: (repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': dm.file } }] : [])
+      // C-3: a harness not in use here — "I use it" brings its ◆ back.
+      end: (toolInUse(t) === false ? [{ kind: 'secondary', label: COMPUTER_WORDS.iUseIt, attrs: { 'data-prj-act': 'i-use-it', 'data-tool': toolId } }] : [])
+        .concat(repo ? [{ kind: 'secondary', label: 'Show the file', attrs: { 'data-setup-act': 'file-open', 'data-name': dm.file } }] : [])
         .concat(removable && removable.removable ? [{ kind: 'quiet', label: 'Remove from this computer’s list', attrs: { 'data-setup-act': 'remove-tool', 'data-tool': toolId } }] : []),
     },
     returnFocusTo: 'mem-setup-tool-' + toolId,
@@ -4952,7 +5093,30 @@ function prjDrawerContent(w) {
     : w.kind === 'instructions' ? instructionsDrawer()
       : w.kind === 'budget' ? budgetDrawer()
         : w.kind === 'note' ? noteDrawer()
-          : w.kind === 'history' ? historyDrawer() : null;
+          : w.kind === 'history' ? historyDrawer()
+            : w.kind === 'past' ? pastDrawer() : null;
+}
+
+/** C-5 (n3) — THE PAST SESSIONS DRAWER: grouped by age, a search, each row
+ *  opening its note, whose own drawer holds Move to trash (typed confirm). */
+function pastDrawer() {
+  const read = state.projectRead;
+  if (!read) return null;
+  const sess = prjSessions(read);
+  const so = prjSessionOpts();
+  const rows = (sess.past || []).map((r) => sessionRow(r, so));
+  const bk = sess.buckets || {};
+  const total = Number.isInteger(sess.pastTotal) ? sess.pastTotal : rows.length;
+  const all = Number.isInteger(sess.totals && sess.totals.sessions) ? sess.totals.sessions : null;
+  return drawerContent({
+    kicker: 'Agents’ brain · ' + (state.activeProject || ''), brain: 'agents', title: 'Past sessions',
+    infoHtml: prjTip('prj-dr-past-info', 'projects.sessions', 'context.memory'),
+    line: fmtCount(total) + ' session' + (total === 1 ? '' : 's') + ' older than 7 days' + (all !== null ? ' · ' + fmtCount(all) + ' in all' : '') + (sess.capped ? ' · at least' : ''),
+    body: pastDrawerBody({ groups: pastGroups(rows, state.pastQ || ''), q: state.pastQ || '',
+      words: rows.length < total ? 'Showing the newest ' + fmtCount(rows.length) + '.' : '' }),
+    returnFocusTo: 'prj-past-open',
+  });
+  void bk;
 }
 
 /** Open (or repaint) a page drawer and bind its controls. */
@@ -4976,6 +5140,7 @@ function showPrjDrawer(which, token) {
     const act = b.getAttribute('data-prj-act');
     if (act === 'connect-tool') openConnectFlow(token, b.getAttribute('data-tool') || '');
     else if (act === 'receives-full') openSessionFullReader(token);
+    else if (act === 'i-use-it') useSetupTool(b.getAttribute('data-tool') || '', token);
     else if (act === 'copy-continue') prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness');
     else if (act === 'history-open') showPrjDrawer({ kind: 'history', back: prjDrawerOpen && prjDrawerOpen.back }, token);
     else if (act === 'show-edits') {
@@ -5000,6 +5165,10 @@ function showPrjDrawer(which, token) {
   // The Reading budget drawer's pickers (window, budget, the harness share)
   // and the planner are today's controls, bound on the drawer's own root.
   if (which.kind === 'budget') bindSessionAndPlan(root, token);
+  if (which.kind === 'past') {
+    const q = root.querySelector('#prj-past-q');
+    if (q) q.addEventListener('input', () => { state.pastQ = q.value; refreshPrjDrawer(token); });
+  }
   if (which.kind === 'history') {
     if (root.querySelector('#prj-history-harness')) {
       const read = state.projectRead;
@@ -11364,6 +11533,17 @@ async function putSetupToolIds(ids, token) {
   return true;
 }
 
+/** C-3 "I use it": the harness joins this computer's added list (the same
+ *  PUT as "+ Add"), so it counts as in use and its ◆ comes back. */
+async function useSetupTool(id, token) {
+  const s = setupFor();
+  if (!id || !s || !s.data) return;
+  const cur = Array.isArray(s.data.addedTools) ? s.data.addedTools : [];
+  const done = await putSetupToolIds([...cur, id], token);
+  if (!done || !isCurrentMount(token)) return;
+  await reloadSetupThenOpen(null, token);
+}
+
 /** PUT one known tool onto this computer's list (the listbox's pick), then open its guide. */
 async function addSetupTool(id, token) {
   const s = setupFor();
@@ -13422,6 +13602,26 @@ function wireProjects(token) {
   // audit B1: the newest pair's read, when the paint asked for one.
   maybeLoadNewest(token);
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+  maybeLoadComputers(token);
+  maybeLoadSessions(token);
+  // C-1: "This computer: ‹name› · Rename" — after a rename, every name re-reads.
+  wireThisComputerLineIn(document.querySelector('.prj-page'), () => { computersRead = null; maybeLoadComputers(token, true); });
+  // v4.12.0 (C-14): an arrival from Home's "Fix it in Next session ›" opens
+  // Next session and puts its needs home in view, focused — once the needs
+  // are drawn (after the paint that drew them, so focus is not restored away).
+  if (pendingNeedsFocus && pendingNeedsFocus.domain === state.activeDomain && pendingNeedsFocus.project === state.activeProject) {
+    const want = pendingNeedsFocus;
+    setTimeout(() => {
+      if (pendingNeedsFocus !== want || !isCurrentMount(token)) return;
+      if (state.tab !== 'now') { state.tab = 'now'; rememberTab('now'); render(token); }
+      const home = document.querySelector('.prj-page .kit-home-needs');
+      if (!home) { const s0 = setupFor(); if (s0 && s0.data && !s0.loading) pendingNeedsFocus = null; return; }
+      pendingNeedsFocus = null;
+      if (typeof home.scrollIntoView === 'function') home.scrollIntoView({ block: 'nearest' });
+      const first = home.querySelector('button, [href]');
+      if (first) { try { first.focus({ preventScroll: true }); } catch { first.focus(); } }
+    }, 0);
+  }
   // P7-12: a "Copied ✓" face survives the repaint it may have caused.
   prjFlashApply();
   const pf = typeof document.getElementById === 'function' ? document.getElementById('prj-filter') : null;
@@ -13474,6 +13674,7 @@ function wireProjects(token) {
     if (s === 'instructions') { showPrjDrawer({ kind: 'instructions', back: pressed }, token); return; }
     if (s === 'kit:budget') { showPrjDrawer({ kind: 'budget', back: pressed }, token); return; }
     if (s === 'history') { showPrjDrawer({ kind: 'history', back: pressed }, token); return; }
+    if (s === 'past') { showPrjDrawer({ kind: 'past', back: pressed }, token); return; }
     if (s === 'note:latest') { showPrjDrawer({ kind: 'note', back: pressed }, token); return; }
     if (s.startsWith('note:')) {
       const p = prjPairOf(s);
@@ -13546,6 +13747,7 @@ function wireProjects(token) {
       return;
     }
     if (act === 'connect-tool') { openConnectFlow(token, b.getAttribute('data-tool') || ''); return; }
+    if (act === 'i-use-it') { useSetupTool(b.getAttribute('data-tool') || '', token); return; }
     if (act === 'pro-on') { setPro(true); return; }
     if (act === 'reload') { reloadActive(token).catch((err) => reportAsyncMountFailure(token, err)); return; }
     if (act === 'copy-continue') { prjCopy(b, continuePrompt(state.activeDomain, state.activeProject), 'Copied — paste it into your agent harness'); return; }

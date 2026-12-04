@@ -427,7 +427,8 @@ section('§8  PAGE ANATOMY, VERBS, PREFIX OWNERSHIP, THE KIT PAGE GATE');
   const owned = (cls, prefixes) => prefixes.some((p) => cls === p || cls.startsWith(p + '-'));
   const strayRules = (f, css) => {
     const bad = [];
-    for (const r of cssRules(stripCss(css))) {
+    // A @keyframes block's stops (0%, 50%) are not selectors (v4.12.0's live pulse).
+    for (const r of cssRules(stripCss(css).replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, ''))) {
       for (const one of r.sel.split(',').map((x) => x.trim())) {
         if (f === 'bands.css' && BRAIN_SWITCH.has(one) && /^\s*(--brain[a-z-]*\s*:[^;]+;\s*)+$/.test(r.body)) continue;
         // Strip :not(…) and other pseudo arguments, then read the compounds' classes.
@@ -537,7 +538,9 @@ section('§9  CHECKLIST — one action per item; the instructions pair is the on
   const BTN = await import('../src/public/next/shared/button.js');
   const cases = [[{ usd: 0.0034 }, '≈ $0.003'], [{ low: 0.021, high: 0.12 }, '≈ $0.021–$0.12'], [{ usd: 12.4 }, '≈ $12.40'],
     // L6 (v4.11.2 fix round): costReadout's rule — free is "free", a bound never gains ≈.
-    [{ usd: 0 }, 'free'], [{ low: 0, high: 0 }, 'free'], [{ usd: 0.00004 }, '< $0.0001'], [{ usd: 0.0000001 }, '< $0.0001'], [{ usd: 0, per: 'difference' }, 'free']];
+    [{ usd: 0 }, 'free'], [{ low: 0, high: 0 }, 'free'], [{ usd: 0.00004 }, '< $0.0001'], [{ usd: 0.0000001 }, '< $0.0001'], [{ usd: 0, per: 'difference' }, 'free'],
+    // v4.12.0 (re-audit low C-1): L6 at EACH end of a range — the two examples the re-audit named.
+    [{ low: 0, high: 0.5 }, 'up to ≈ $0.50'], [{ low: 0.00004, high: 0.004 }, 'up to ≈ $0.004'], [{ low: 0.00001, high: 0.00009 }, '< $0.0001']];
   for (const [paid, want] of cases) {
     const html = BTN.button({ kind: 'primary', label: 'Find targets', paid });
     const seg = /<span class="kit-btn-cost">([^<]*)<\/span>/.exec(html);
@@ -545,6 +548,22 @@ section('§9  CHECKLIST — one action per item; the instructions pair is the on
     ok(BTN.costText(paid) === want && seg && seg[1] === wantHtml && html.includes('data-kit-cost="' + wantHtml + '"'),
       'D1: ' + JSON.stringify(paid) + ' reads "' + want + '" on the button and in data-kit-cost', html);
   }
+}
+
+// v4.12.0 (n2): THE RELAY'S LANE GUTTER is measured to the longest name,
+// capped at 160 px with "…" and the full name in the label's <title>.
+{
+  const V = await import('../src/public/next/shared/viz.js');
+  const short = V.relayGutter([{ name: 'Mac mini', sub: 'this computer' }, { name: 'MacBook Pro' }], 900);
+  const long40 = 'A forty-character computer name for test';
+  const long = V.relayGutter([{ name: long40 }], 900);
+  ok(short.width >= 132 && short.width <= 160 && short.nameChars >= 'MacBook Pro'.length && short.subChars >= 'this computer'.length, 'relay gutter: the n2 names and sub-lines fit uncut (' + short.width + ' px)', short);
+  ok(long.width === 160 && long.nameChars < long40.length, 'relay gutter: a 40-char name widens it to the 160 px cap', long);
+  ok(V.relayGutter([{ name: long40 }], 400).width === 104, 'relay gutter: 104 px on a phone');
+  const now = Date.parse('2026-12-04T09:00:00Z');
+  const svg = V.relay({ label: 'Saves', lanes: [{ id: 'here', name: long40 }], saves: [{ lane: 'here', at: now - 3600000, harness: 'CC', harnessName: 'Claude Code', latest: true }], from: now - 7 * 86400000, now, width: 900 });
+  ok(svg.includes('<title>' + long40 + '</title>') && svg.includes('…'), 'relay: the cut name carries "…" and its full name in <title>');
+  ok(/x1="160"/.test(svg), 'relay: the lane line starts at the measured gutter (160), not a fixed 132');
 }
 
 console.log('\n' + '─'.repeat(60));
