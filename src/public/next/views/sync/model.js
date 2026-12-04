@@ -458,7 +458,9 @@ export function glanceModel(f, now, { pro = false } = {}) {
     if (!known || forIt === null) bottom = 'not known here';
     else if (forIt > 0) bottom = WAITING_FOR_NEXT_BACKUP(fmtCount(forIt), o.name);
     else bottom = 'nothing waiting';
-    const top = fromIt && age ? 'sent ' + age : known && forIt === 0 ? 'up to date' : known && age ? 'last backup ' + age : 'not known here';
+    // Say each fact once: its last backup is on its node ("Backed up 20 min
+    // ago"), so the link carries only what waits for it (or '' — no label).
+    const top = '';
     return {
       id: o.key || o.name,
       name: o.name,

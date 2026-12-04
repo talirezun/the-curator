@@ -2715,7 +2715,8 @@ export function harnessGrid(data, o = {}) {
       // not here yet — said on its cell (the scope is the harness's own, C-6).
       const waitingHere = Array.isArray(g.waitingScopes) && g.waitingScopes.includes(t.id);
       if (waitingHere) {
-        cells['c' + i] = { kind: 'waiting', text: c ? 'Saved ' + (fmtAge(c.at, now) || 'earlier') + ' · a newer save waits' : 'A newer save waits', quiet: SAVES_WAITING(1), waiting: true, at: c ? c.at : null };
+        // Each fact once: the word says the save it knows, the quiet line the newer one waiting.
+        cells['c' + i] = { kind: 'waiting', text: c ? 'Saved ' + (fmtAge(c.at, now) || 'earlier') : 'No save here yet', quiet: SAVES_WAITING(1), waiting: true, at: c ? c.at : null };
         return;
       }
       cells['c' + i] = !c ? { kind: 'off', text: WORDS.noSaveThere, quiet: '' }

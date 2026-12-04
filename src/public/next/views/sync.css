@@ -355,6 +355,7 @@
   /* D3: a count line is never cut — it wraps (and its words are short). */
   white-space: normal; overflow-wrap: anywhere;
 }
+.syn-gl-label-none { visibility: hidden; }
 .syn-gl-line { display: block; width: 100%; height: 0; border-top: 2px solid var(--st-done); }
 .syn-gl-edge[data-tone="need"] .syn-gl-line { border-top: 2px dashed var(--st-need); }
 .syn-gl-edge[data-tone="need"] .syn-gl-label:first-child { color: var(--st-need); border-color: var(--st-need); }
@@ -373,3 +374,7 @@
   .syn-gl-edge { flex: none; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; padding: var(--space-4) 0 var(--space-4) var(--space-8); border-left: 2px solid var(--border); margin-left: var(--space-12); }
   .syn-gl-line { display: none; }
 }
+
+/* H1 (v4.12.0 fix round 2): another computer's newer save waiting on GitHub. */
+.syn-gl-saves { display: flex; align-items: flex-start; gap: var(--space-3); }
+.syn-gl-saves > svg { flex: none; margin-top: 3px; }

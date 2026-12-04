@@ -116,3 +116,7 @@
 .hm-pc-wait { grid-template-columns: minmax(0, 1fr); min-height: 292px; align-content: start; }
 .hm-sub-wait { visibility: hidden; }
 .hm-presence { margin-top: var(--space-4); }
+
+/* H1 (v4.12.0 fix round 2): another computer's newer save waiting on GitHub — the neutral dot beside its words. */
+.hm-pc-waiting { display: flex; align-items: center; gap: var(--space-3); }
+.hm-pc-waiting > svg { flex: none; color: var(--text-2); }

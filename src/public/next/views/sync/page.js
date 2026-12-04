@@ -319,7 +319,7 @@ export function glanceHtml(g, figMark) {
     // H1: another computer's newer saves on GitHub, not here yet.
     + (nd.saves ? '<p class="syn-gl-sub syn-gl-saves" data-gl-saves>' + markerShape('waiting') + ' ' + esc(nd.saves) + '</p>' : '') + '</div>';
   const edge = (top, bottom, tone, id, mk) => '<div class="syn-gl-edge" data-gl-edge="' + esc(id) + '" data-tone="' + esc(tone) + '">'
-    + '<span class="syn-gl-label">' + esc(top) + (mk || '') + '</span><span class="syn-gl-line" aria-hidden="true"></span>'
+    + (top ? '<span class="syn-gl-label">' + esc(top) + (mk || '') + '</span>' : '<span class="syn-gl-label syn-gl-label-none" aria-hidden="true"></span>') + '<span class="syn-gl-line" aria-hidden="true"></span>'
     + '<span class="syn-gl-label">' + esc(bottom) + (mk || '') + '</span></div>';
   let out = node(g.thisNode, 'this') + edge(g.edge.up, g.edge.down, g.edge.tone, 'this-github', fm) + node(g.github, 'github');
   for (const o of g.others) out += edge(o.edge.top, o.edge.bottom, o.edge.tone, 'github-' + o.id) + node(o, 'other');
