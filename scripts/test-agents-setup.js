@@ -329,7 +329,10 @@ section('§7 Pro — "Per harness" retired; ONE table over all computers; a comp
   const html = P.agentsPanel(agentsModel(d, true));
   const simpleHtml = P.agentsPanel(agentsModel(d, false));
   ok(!/data-kit-seg=/.test(html) && /data-part="steps-table"/.test(html), 'Pro: no Rows / Table switch — the steps table');
-  ok(/<th scope="col"[^>]*>travel-air<small>its last save there<\/small>/.test(html) && !/Other computers/.test(words(html)), 'Pro: travel-air is a COLUMN of the table, naming what it shows');
+  // v4.12.0 fix round 2 (H5): the column is the computer's friendly name or
+  // "Another computer" (this fixture has no GET /api/computers answer), never
+  // the raw host part. RETIRED BY NAME: 'Pro: travel-air is a COLUMN of the table, naming what it shows'.
+  ok(/<th scope="col"[^>]*>Another computer<small>its last save there<\/small>/.test(html) && !/>travel-air</.test(html) && !/Other computers/.test(words(html)), 'Pro: another computer is a COLUMN of the table, by its friendly name or "Another computer" (H5), naming what it shows');
   ok(/Other computers/.test(words(simpleHtml)) && /travel-air/.test(words(simpleHtml)) && !/<th scope="col"[^>]*>travel-air/.test(simpleHtml), 'Simple: travel-air is a ROW under the table');
   ok(/Connected<small>its settings file<\/small>/.test(html) && /Knows this project<small>its instruction file<\/small>/.test(html), 'the columns say where each check lives (the legend)');
   const g = M.agentByComputer(d.tools[0], d, { machineWord: 'Mac' });

@@ -198,6 +198,29 @@ console.log('\n§8 H7 How notes work');
   ok(sentences.length === 2 && line.length <= 130 && !/handoff/i.test(line), 'H7: "How notes work" says it in two short sentences (≤ 130 characters), the word "note", never "handoff"', line);
 }
 
+// ── §9 fix round 2 (H10): "can't check here" says why, and why it still resumes ──
+console.log('\n§9 H10 Pro explains a check it cannot make');
+{
+  const { readdirSync } = await import('node:fs');
+  const dir = join(ROOT, 'scripts/fixtures/agents-setup');
+  let cant = 0; let why = 0; let resumes = 0; let said = 0;
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+    let data; try { data = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { continue; }
+    if (!data || !Array.isArray(data.tools)) continue;
+    for (const t of data.tools) {
+      if (!t || typeof t.id !== 'string') continue;
+      let r; try { r = M.stepsRow(t, data, { machineWord: 'computer', pro: true }); } catch { continue; }
+      const c = r && r.cells && r.cells.curator;
+      if (!c || c.text !== 'can’t check here') continue;
+      cant++;
+      if (typeof c.line === 'string' && c.line.length > 10) why++;
+      if (M.harnessState(t, data, { machineWord: 'computer' }).kind === 'ready') { resumes++; if (/it still resumes: it saved from here/.test(c.line || '')) said++; }
+    }
+  }
+  ok(cant > 0 && why === cant, 'H10: every "can’t check here" skills cell in Pro says why (' + why + '/' + cant + ')');
+  ok(resumes > 0 && said === resumes, 'H10: where the harness Resumes anyway, the cell says "it still resumes: it saved from here" (' + said + '/' + resumes + ')');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + pass + '   Failed: ' + fail);
 process.exit(fail ? 1 : 0);

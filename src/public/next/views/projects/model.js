@@ -2168,7 +2168,13 @@ export function stepsRow(t, data, o = {}) {
   const hereAt = ownSaveHereAt(t, data);
   const cells = {
     connected: cellOf(by.mcp, itemOf('mcp'), {}),
-    curator: cellOf(by.skills, itemOf('skills'), {}),
+    // H10 (fix round 2): "can't check here" says why — and, when the harness
+    // resumes anyway, why that still holds (resuming needs its save from
+    // here, its connection and current instructions, not a readable skills
+    // folder), so Pro's table never reads as contradicting Simple's ✓ Resumes.
+    curator: by.skills && by.skills.state === 'cant'
+      ? cellOf(by.skills, itemOf('skills'), {}, { line: [by.skills.why || 'not readable from here', st.kind === 'ready' ? 'it still resumes: it saved from here' : ''].filter(Boolean).join(' · ') })
+      : cellOf(by.skills, itemOf('skills'), {}),
     project: by.block && by.block.state === 'fix' && rec
       ? { kind: 'needs-you', text: fw.kind === 'needs-you' ? fw.word : 'needs a fix', line: file }
       : cellOf(by.block, itemOf('block'), { line: file + (fw.kind === 'ready' ? ' · ' + fw.word : '') }, { line: file }),

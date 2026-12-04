@@ -1722,6 +1722,7 @@ export function toolGuideSteps(t, data) {
     let state;
     let html;
     let doors = '';
+    let why = '';
     let when = 'once per computer, for every project';
     // v4.2.0 fix (e2e A, confusions 3 and 4): a skills folder is named IN
     // FULL. A path that does not start at ~ or / is inside the project's top
@@ -1741,6 +1742,8 @@ export function toolGuideSteps(t, data) {
       html = p('Both skills are installed and current (' + parts.skills.word + ').');
     } else if (tree && tree.accountHeld) {
       state = 'cant';
+      // H10 (fix round 2): the one-line reason Pro's table says beside "can't check here".
+      why = 'its skills can be in your Claude account, which The Curator can’t read';
       // Where to add them: the folder the harness reads on this computer
       // (when it reads one), or the Claude account — Claude: Customize → Skills.
       html = p(SKILL_GLOSS) + (homeDir
@@ -1754,6 +1757,7 @@ export function toolGuideSteps(t, data) {
       // so "not installed yet" would be a guess. The step says it can't be
       // checked here, and still says where they go.
       state = 'cant';
+      why = 'its skills folder was not read on this computer';
       const where = inProject
         ? tree.path + ' in your project’s top folder' + (repoWhere ? ' (' + repoWhere + ')' : '')
         : tree.path;
@@ -1778,7 +1782,7 @@ export function toolGuideSteps(t, data) {
       html = p(SKILL_GLOSS) + p('Whether ' + label + ' reads skills is not known. If it does, install both the way it documents; if not, skip this step.');
       doors = zipLinksFor(t);
     }
-    steps.push({ key: 'skills', title: 'Add the skill', when, state, html, doors });
+    steps.push({ key: 'skills', title: 'Add the skill', when, state, html, doors, ...(why ? { why } : {}) });
   }
 
   // ── 3 · THE INSTRUCTIONS ─────────────────────────────────────────────────
