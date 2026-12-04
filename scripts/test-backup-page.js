@@ -152,13 +152,22 @@ section('§3 needs only from `needs`; NOT_NEEDS states draw no ◆ (C-10)');
   // IT has not received; its own state is neutral (● waiting), never green.
   const sent = SAFE(); sent.overview.others[0].waitingForIt = 16;
   const gs = SM.glanceModel(render(sent).f, NOW);
-  ok(gs.others[0].edge.bottom === '16 waiting for MacBook Pro’s next backup' && gs.others[0].edge.tone === 'wait' && !/nothing waiting|up to date/.test(gs.others[0].edge.top + gs.others[0].edge.bottom),
-    'H2: after a send the GitHub → MacBook Pro link says "16 waiting for MacBook Pro’s next backup", never "up to date · nothing waiting"', JSON.stringify(gs.others[0].edge));
+  // RETIRED BY NAME (fix round 3): 'H2: after a send the GitHub → MacBook Pro
+  // link says "16 waiting for MacBook Pro’s next backup"' — a receive-only
+  // backup makes no commit, so "waiting for" could stay after it had them.
+  ok(gs.others[0].edge.bottom === '16 sent since MacBook Pro’s last backup' && gs.others[0].edge.tone === 'wait' && !/nothing waiting|up to date|waiting for/.test(gs.others[0].edge.top + gs.others[0].edge.bottom),
+    'H2 (fix round 3): after a send the GitHub → MacBook Pro link says what is known, "16 sent since MacBook Pro’s last backup", never "waiting for … next backup" nor "nothing waiting"', JSON.stringify(gs.others[0].edge));
   ok(gs.others[0].mark.kind === 'waiting' && gs.others[0].sub === 'its own changes: not known here', 'H2: another computer’s state is neutral ● (its own changes are not known here), never a green ✓', gs.others[0].mark.kind);
   const none = SAFE(); none.overview.others[0].waitingForIt = 0;
   ok(SM.glanceModel(render(none).f, NOW).others[0].edge.bottom === 'nothing waiting', 'H2: "nothing waiting" only when GitHub holds nothing newer than its backup (0, counted)');
   const unk = SAFE(); delete unk.overview.others[0].waitingForIt;
   ok(SM.glanceModel(render(unk).f, NOW).others[0].edge.bottom === 'not known here', 'H2: not counted → "not known here", never "nothing waiting"');
+  // Fix round 3: GitHub not checked (incoming null) → "not checked", even when
+  // a count from a stale local ref says 0 — never "nothing waiting".
+  const unf = SAFE(); unf.overview.others[0].waitingForIt = 0; unf.overview.remote.incoming = null;
+  const gu = SM.glanceModel(render(unf).f, NOW);
+  ok(gu.others[0].edge.bottom === 'not checked' && gu.others[0].edge.tone === 'unknown' && gu.edge.down === '↓ not checked',
+    'fix round 3: GitHub not checked → the other computer’s link says "not checked" (tone unknown), never "nothing waiting" from an unfetched ref', JSON.stringify([gu.edge.down, gu.others[0].edge]));
   // H1: its newer saves on GitHub, not here yet, said on its node.
   const sv = SAFE(); sv.overview.others[0].savesWaiting = 1;
   const svh = SP.glanceHtml(SM.glanceModel(render(sv).f, NOW));

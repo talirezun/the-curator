@@ -316,7 +316,7 @@ try {
     otherState: ((document.querySelector('.syn-v412 [data-syn-glance] [data-gl-node]:not([data-gl-this]):not([data-gl-node="github"]) .kit-mk') || {}).getAttribute || (() => null)).call(document.querySelector('.syn-v412 [data-syn-glance] [data-gl-node]:not([data-gl-this]):not([data-gl-node="github"]) .kit-mk'), 'data-state'),
   }));
   step('b1 D2/V-4/H6: the outcome is "Backed up — sent N changes to GitHub, brought in 2 changes from GitHub." (one unit with "15 changes")', /Backed up — sent \d+ changes to GitHub, brought in 2 changes from GitHub\./.test(b1.body) && !/Sync complete|pushed/.test(b1.body), (b1.body.match(/Backed up[^.]*\./) || [b1.body.slice(0, 200)])[0]);
-  step('b1 H2: after the send, the GitHub → MacBook Pro link says what it has not received; its mark is neutral', /\d+ waiting for MacBook Pro’s next backup/.test(b1.glance) && !/nothing waiting/.test(b1.glance) && b1.otherState !== 'ready', JSON.stringify({ g: b1.glance.slice(0, 500), st: b1.otherState }));
+  step('b1 H2 (fix round 3): after the send, the GitHub → MacBook Pro link says what was sent since its last backup; its mark is neutral', /\d+ sent since MacBook Pro’s last backup/.test(b1.glance) && !/nothing waiting|waiting for MacBook Pro/.test(b1.glance) && b1.otherState !== 'ready', JSON.stringify({ g: b1.glance.slice(0, 500), st: b1.otherState }));
   step('b1 H4: no raw path in Simple', !/\/var\/folders|\/Users\//.test(b1.body), (b1.body.match(/\/var\/folders\S*/) || [''])[0]);
   step('b1: "Your wiki is backed up. 97 original files (… KB) are only on this computer."; the rail ◆ is gone', /^Your wiki is backed up\. 97 original files \([^)]+\) are only on this computer\./.test(b1.status) && !b1.rail, b1.status);
   await shot('b1-backup-safe');

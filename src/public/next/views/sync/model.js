@@ -17,7 +17,7 @@
 //     minutes ago"): it is a cached reading, not a live one.
 
 import { fmtCount, fmtAgeSkew, fmtSize } from '../../shared/format.js';
-import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_WAITING, WAITING_FOR_NEXT_BACKUP } from '../../shared/verbs.js';
+import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_WAITING, SENT_SINCE_LAST_BACKUP } from '../../shared/verbs.js';
 
 /** The tab strip's id prefix (`synt-tab-now`, `synt-panel-now`). */
 export const SYNC_TABS_ID = 'synt';
@@ -448,15 +448,18 @@ export function glanceModel(f, now, { pro = false } = {}) {
     const age = known ? ageOf(o.lastBackupAt, now) : null;
     const old = known && Number.isFinite(Date.parse(o.lastBackupAt)) && now - Date.parse(o.lastBackupAt) >= STALE_MS;
     const fromIt = f.incomingFrom.indexOf(o.key) !== -1;
-    // Fix round 2 (H2): the link GitHub → that computer says what IT has not
-    // received yet ("16 waiting for MacBook Pro's next backup"), counted from
-    // its newest backup commit; never "nothing waiting" after a send. H3:
+    // Fix round 2 (H2), reworded in fix round 3: the link GitHub → that
+    // computer says what was SENT since its newest backup commit ("16 sent
+    // since MacBook Pro's last backup"). Never "waiting for it": a backup
+    // that only RECEIVES makes no commit, so it may already have them. H3:
     // what comes HERE from it is the Mac mini link's "↓ N to bring in" —
-    // never repeated on this side.
+    // never repeated on this side. An unchecked GitHub (incoming null) says
+    // "not checked": "nothing waiting" never comes from an unfetched ref.
     const forIt = Number.isInteger(o.waitingForIt) ? o.waitingForIt : null;
     let bottom;
-    if (!known || forIt === null) bottom = 'not known here';
-    else if (forIt > 0) bottom = WAITING_FOR_NEXT_BACKUP(fmtCount(forIt), o.name);
+    if (f.incoming === null) bottom = 'not checked';
+    else if (!known || forIt === null) bottom = 'not known here';
+    else if (forIt > 0) bottom = SENT_SINCE_LAST_BACKUP(fmtCount(forIt), o.name);
     else bottom = 'nothing waiting';
     // Say each fact once: its last backup is on its node ("Backed up 20 min
     // ago"), so the link carries only what waits for it (or '' — no label).
@@ -470,7 +473,7 @@ export function glanceModel(f, now, { pro = false } = {}) {
       mark: known ? { kind: old ? 'off' : 'waiting', word: 'Backed up ' + age } : { kind: 'unknown', word: 'Last backup not known here' },
       sub: 'its own changes: not known here',
       saves: Number.isInteger(o.savesWaiting) && o.savesWaiting > 0 ? SAVES_WAITING(o.savesWaiting) : '',
-      edge: { top, bottom, tone: forIt > 0 ? 'wait' : fromIt && f.incoming > 0 ? 'wait' : known && forIt === 0 ? 'done' : 'unknown' },
+      edge: { top, bottom, tone: f.incoming === null ? 'unknown' : forIt > 0 ? 'wait' : fromIt && f.incoming > 0 ? 'wait' : known && forIt === 0 ? 'done' : 'unknown' },
     };
   });
   return {

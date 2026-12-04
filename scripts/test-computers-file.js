@@ -17,7 +17,7 @@
  *   §5 Sync's treatment: not git-ignored, not a record file, not left out, not a
  *      non-domain loose file in the backup report.
  *   §7 (fix round 2, H1/H2) a newer save waiting on GitHub, by computer, and
- *      the changes waiting for another computer's next backup.
+ *      the changes sent since another computer's last backup.
  *   §6 Two computers, one bare remote: both publish, push and pull; both files on
  *      both sides, no conflict, the deletion guard silent, the backup report's
  *      non-domain list empty, each commit carries its own computer's trailer.

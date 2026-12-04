@@ -133,7 +133,7 @@ async function computersPayload({ machinesSeen = [] } = {}) {
     const last = lastOf(g);
     const platform = (g.files.find((f) => f.platform) || {}).platform || null;
     const isTheirs = (seg) => g.machineIds.includes(seg) || g.installIds.includes(installIdOfMachine(seg));
-    // H2: the changes on GitHub this computer has not received (null: not known).
+    // H2: the changes sent to GitHub since this computer's last backup commit (null: not known).
     let waitingForIt = null;
     if (sf.configured && last.sha) { try { waitingForIt = await sf.sync.changesWaitingFor(last.sha); } catch { waitingForIt = null; } }
     others.push({

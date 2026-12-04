@@ -2043,7 +2043,7 @@ export async function readBackupTrailers({ range = 'origin/main', gitDir } = {})
   if (_trailerCache.key === key) return _trailerCache.value;
   const lastBackupAt = {};
   // v4.12.0 fix round 2 (H2): the commit of each computer's newest backup, so
-  // "N waiting for ‹it›'s next backup" can be counted from GitHub's side.
+  // "N sent since ‹it›'s last backup" can be counted from GitHub's side.
   const lastBackupSha = {};
   let commits = 0;
   try {
@@ -2077,8 +2077,10 @@ export async function readBackupTrailers({ range = 'origin/main', gitDir } = {})
 
 let _waitingForCache = new Map();
 /**
- * v4.12.0 fix round 2 (H2) — how many changes on GitHub another computer has
- * not received: the files that differ between ITS newest backup commit and
+ * v4.12.0 fix round 2 (H2) — how many changes were sent to GitHub since
+ * another computer's newest backup commit (fix round 3: NOT "not received" —
+ * a backup that only receives makes no commit, so it may already have them):
+ * the files that differ between ITS newest backup commit and
  * origin/main (local refs only, no fetch, argv-only). 0 when GitHub holds
  * nothing newer than that computer's backup; null when it cannot be read.
  * Each changed file is one change — the unit Backup counts in (H6).
