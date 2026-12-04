@@ -446,7 +446,7 @@ The files you add (PDFs, notes, text) are kept in each domain's `raw/` folder. *
 
 ### Your computers' names
 
-**This computer: Mac mini · Rename** opens a drawer with one field. The suggested name comes from this computer's own name without the owner's name (*Tali's Mac mini* becomes *Mac mini*); if that name has no owner in it, the app suggests just *Mac*, *Windows PC* or *Linux computer* until you choose one. The computer's own name is shown only on this computer. **Save the name** keeps it on this computer; your other computers see it after this computer's next backup (it travels in a small file in the backup, `.curator/computers/`). Renaming never moves your notes. Below the field, **Your other computers** lists their names, as each one named itself.
+**This computer: Mac mini · Rename** opens a drawer with one field. The suggested name comes from this computer's own name without the owner's name (*Sam's Mac mini* becomes *Mac mini*); if that name has no owner in it, the app suggests just *Mac*, *Windows PC* or *Linux computer* until you choose one. The computer's own name is shown only on this computer. **Save the name** keeps it on this computer; your other computers see it after this computer's next backup (it travels in a small file in the backup, `.curator/computers/`). Renaming never moves your notes. Below the field, **Your other computers** lists their names, as each one named itself.
 
 ### Back up now (pull + push, the everyday button)
 

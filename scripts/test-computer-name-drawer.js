@@ -49,7 +49,7 @@ section('§2 the drawer (e1)');
   const h = drawerMarkup(p);
   ok(p.title === 'Name this computer' && /This computer/.test(h), 'kicker "This computer", title "Name this computer"');
   ok((h.match(/<input /g) || []).length === 1 && /value="Mac mini"/.test(h) && /maxlength="40"/.test(h), 'ONE field, prefilled "Mac mini", at most 40 characters');
-  ok(/From this Mac’s own name, “Tali’s Mac mini”, without the owner’s name\./.test(text(h)), 'the hint names this computer’s OS name (shown here only)');
+  ok(/From this Mac’s own name, “Sam’s Mac mini”, without the owner’s name\./.test(text(h)), 'the hint names this computer’s OS name (shown here only)');
   ok(/Your other computers see it after this computer’s next backup\. Renaming never moves your notes\./.test(text(h)), 'the hint says when others see it, and that notes never move');
   ok(/Your other computers · 1/.test(text(h)) && /MacBook Pro/.test(text(h)) && /named on that computer · backed up 20 min ago/.test(text(h)), '"Your other computers": read-only, named on that computer, backed up 20 min ago');
   ok(!/<input[^>]*MacBook/.test(h) && !/data-cn-act="rename"/.test(h), 'another computer is read-only (no field, no Rename)');

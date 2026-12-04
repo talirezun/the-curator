@@ -150,6 +150,10 @@ try {
   step('h1 G2: the header tells the backup state — "last backup 4 days ago · 15 changes waiting", never "backed up"', /last backup 4 days ago · 15 changes waiting/.test(h.status) && !/\bbacked up\b/.test(h.status), h.status);
   step('h1 D5: the Backup need says what it counts — "15 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /15 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
   step('h1 G6: MacBook Pro "as of its last backup, 20 min ago"', /MacBook Pro/.test(h.other) && /as of its last backup, 20 min ago/.test(h.other), h.other);
+  step('h1 H1: MacBook Pro’s node says "1 newer save waiting on GitHub · Back up now brings it in"', /1 newer save waiting on GitHub · Back up now brings it in/.test(h.other), h.other);
+  step('h1 H8/E1: the newer notes are folded into ONE Backup row with Back up now — no "saved newer notes" row of its own', !h.needs.some((n) => /saved newer notes/.test(n)) && h.needs.some((n) => /Back up now also brings in MacBook Pro’s newer notes/.test(n) && /Back up now$/.test(n)), JSON.stringify(h.needs));
+  step('h1 E3: the Claude app chip reads "CA"', /CA\s*Claude app/.test(h.here), h.here);
+  step('h1 E2: no "log covers less than 14 days" footnote', !/covers less than 14 days/.test(h.body));
   step('h1: Codex is in use now on the Mac mini', /Mac mini/.test(h.here) && /Codex[^·]*·?[^]*in use now/.test(h.here), h.here);
   step('h1 G1/G4/G5: no "dated ahead", no git words, no slug on Home (Simple)', !NOT_SIMPLE.test(h.body), (h.body.match(NOT_SIMPLE) || [])[0]);
   await shot('h1-home-simple');
@@ -180,6 +184,7 @@ try {
   step('a1 G7: Antigravity saved here just now — in use, never "Set up later"', !a1.later.some((r) => /Antigravity/.test(r)) && a1.rows.some((r) => /Antigravity/.test(r)), JSON.stringify(a1.later));
   step('a1 G6: MacBook Pro\'s last backup is the same as Home and Backup (20 min ago), never "isn\'t known here yet"', /20 min ago/.test(a1.body) && !/isn’t known here yet/i.test(a1.body), a1.body.slice(0, 400));
   step('a1: no git words or slugs in Simple', !NOT_SIMPLE.test(a1.body), (a1.body.match(NOT_SIMPLE) || [])[0]);
+  step('a1 H1: Claude Code’s MacBook Pro cell says its newer save waits on GitHub', a1.rows.some((r) => /^CC\s*Claude Code/.test(r) && /1 newer save waiting on GitHub · Back up now brings it in/.test(r)), JSON.stringify(a1.rows));
   await shot('a1-harnesses-simple');
   await tab('now');
   await until('the note', () => !!document.querySelector('.kit-ho-note'), null, 20000);
@@ -212,6 +217,10 @@ try {
   await until('the steps table', () => !!document.querySelector('[data-prj-panel="agents"] [data-part="steps-table"]'), null, 20000);
   const a2cols = await page.evaluate(() => [...document.querySelectorAll('.prj-grid-col-name')].map((x) => x.textContent.trim()));
   step('a2 G3: Pro\'s column heads are friendly names too', a2cols.includes('MacBook Pro') && !a2cols.some((c) => /^demo|-[a-f0-9]{6}$/i.test(c)), JSON.stringify(a2cols));
+  const a2heads = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] [data-part="steps-table"] th')].map((x) => x.textContent.trim()));
+  step('a2 H5: the steps table never heads a column with a raw host name', !a2heads.some((x) => /sams-|macbook-pro|-[a-f0-9]{6}/i.test(x)) && a2heads.some((x) => /^MacBook Pro/.test(x)), JSON.stringify(a2heads));
+  const a2cc = await page.evaluate(() => { const r = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-row')].find((x) => /Claude Code/.test(x.textContent)); return r ? r.textContent.replace(/\s+/g, ' ') : ''; });
+  step('a2 H10: Claude Code’s "can’t check here" says why it still resumes', !/can’t check here/.test(a2cc) || /it still resumes: it saved from here/.test(a2cc), a2cc.slice(0, 300));
   await shot('a2-harnesses-pro');
   await tab('now');
   await until('the sessions table', () => !!document.querySelector('[data-kit-table="prj-sessions"]'), null, 20000);
@@ -253,7 +262,10 @@ try {
   step('b2: "15 changes on this computer are not backed up." — the same 15 as Home', /^15 changes on this computer are not backed up\./.test(b2.status), b2.status);
   step('b2 D5: the need counts the oldest change, the node says the last backup', /15 changes not backed up · the oldest is 4 days old/.test(b2.needs) && /last backup 4 days ago/.test(b2.glance), JSON.stringify({ n: b2.needs.slice(0, 200), g: b2.glance.slice(0, 300) }));
   step('b2 G6: MacBook Pro "Backed up 20 min ago" — the same as Home and Agents\' brain', /MacBook Pro[^]*Backed up 20 min ago/.test(b2.glance), b2.glance.slice(0, 400));
-  step('b2 D3: its edge says "↓ 2 not here yet" (never cut)', /↓ 2 not here yet/.test(b2.glance), b2.glance.slice(0, 400));
+  // RETIRED BY NAME (fix round 2, H3): 'b2 D3: its edge says "↓ 2 not here yet" (never cut)'.
+  step('b2 H3: "↓ 2 to bring in" is said once, on the Mac mini link — never again on MacBook Pro’s side', /↓ 2 to bring in/.test(b2.glance) && !/not here yet/.test(b2.glance), b2.glance.slice(0, 400));
+  step('b2 H1: MacBook Pro’s node says its newer save waits on GitHub', /1 newer save waiting on GitHub · Back up now brings it in/.test(b2.glance), b2.glance.slice(0, 500));
+  step('b2 H6: GitHub’s node shows no file count in Simple', !/\d+ files/.test(b2.glance), b2.glance.slice(0, 400));
   step('b2 D4/G5: the Changes row names domains — "Early Computing 12 · Night Sky 3"', b2.rows.some((r) => /in 2 domains · Early Computing 12 · Night Sky 3/.test(r)), JSON.stringify(b2.rows));
   step('b2 G1/G4: no "dated ahead", no git words, no slugs (Simple)', !NOT_SIMPLE.test(b2.body), (b2.body.match(NOT_SIMPLE) || [])[0]);
   await shot('b2-backup-needs-you');
@@ -280,6 +292,7 @@ try {
   await delay(600);
   const b5 = await words('#reader-root');
   step('b5 G4: Token works; "can’t undo a backup"; no branch, no git client prose in Simple', /Token works/.test(b5) && /can’t undo a backup/.test(b5) && !/\bbranch\b|git client/i.test(b5), b5.slice(0, 400));
+  step('b5 H4: no path and no "not recorded yet" in Simple; Show in Finder opens the folder', !/\/var\/folders|\/Users\/|not recorded yet/.test(b5) && /your knowledge folder/.test(b5) && /Show in Finder/.test(b5), b5.slice(0, 400));
   await shot('b5-connection-drawer', { keepScroll: true });
   await esc();
   await pressAt('#syn-cn-rename');
@@ -299,8 +312,12 @@ try {
     status: document.querySelector('.syn-v412 .kit-op-status').textContent.replace(/\s+/g, ' ').trim(),
     body: document.querySelector('.syn-v412').textContent.replace(/\s+/g, ' '),
     rail: !!document.querySelector('#rail .rail-btn[data-view="sync"] .rail-need'),
+    glance: document.querySelector('.syn-v412 [data-syn-glance]').textContent.replace(/\s+/g, ' '),
+    otherState: ((document.querySelector('.syn-v412 [data-syn-glance] [data-gl-node]:not([data-gl-this]):not([data-gl-node="github"]) .kit-mk') || {}).getAttribute || (() => null)).call(document.querySelector('.syn-v412 [data-syn-glance] [data-gl-node]:not([data-gl-this]):not([data-gl-node="github"]) .kit-mk'), 'data-state'),
   }));
   step('b1 D2/V-4/H6: the outcome is "Backed up — sent N changes to GitHub, brought in 2 changes from GitHub." (one unit with "15 changes")', /Backed up — sent \d+ changes to GitHub, brought in 2 changes from GitHub\./.test(b1.body) && !/Sync complete|pushed/.test(b1.body), (b1.body.match(/Backed up[^.]*\./) || [b1.body.slice(0, 200)])[0]);
+  step('b1 H2: after the send, the GitHub → MacBook Pro link says what it has not received; its mark is neutral', /\d+ waiting for MacBook Pro’s next backup/.test(b1.glance) && !/nothing waiting/.test(b1.glance) && b1.otherState !== 'ready', JSON.stringify({ g: b1.glance.slice(0, 500), st: b1.otherState }));
+  step('b1 H4: no raw path in Simple', !/\/var\/folders|\/Users\//.test(b1.body), (b1.body.match(/\/var\/folders\S*/) || [''])[0]);
   step('b1: "Your wiki is backed up. 97 original files (… KB) are only on this computer."; the rail ◆ is gone', /^Your wiki is backed up\. 97 original files \([^)]+\) are only on this computer\./.test(b1.status) && !b1.rail, b1.status);
   await shot('b1-backup-safe');
   // H9 (fix round 2): the garbled names are fixed from Health (the domain's

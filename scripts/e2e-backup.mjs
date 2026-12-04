@@ -261,7 +261,7 @@ try {
   await until('the name drawer', () => !!document.getElementById('cn-name-input'), null, 10000);
   await delay(400);
   step('E: one field prefilled "Mac mini", the OS-name hint, your other computers', await page.evaluate(() => document.getElementById('cn-name-input').value === 'Mac mini')
-    && /Tali’s Mac mini/.test(await words('#reader-root')) && /MacBook Pro/.test(await words('#reader-root')));
+    && /Sam’s Mac mini/.test(await words('#reader-root')) && /MacBook Pro/.test(await words('#reader-root')));
   await shot('e1-name-this-computer');
   await page.evaluate(() => { const i = document.getElementById('cn-name-input'); i.focus(); i.select(); });
   await page.send('Input.insertText', { text: 'Studio' });

@@ -17,7 +17,7 @@
  * a page only through the views' escaping.
  *
  * The raw OS computer name is never published (OQ-2): the default name is the
- * part after a possessive ("Tali’s Mac mini" → "Mac mini"), else a platform
+ * part after a possessive ("Sam’s Mac mini" → "Mac mini"), else a platform
  * word. The OS name is served locally only, as the editor's hint.
  */
 import os from 'node:os';

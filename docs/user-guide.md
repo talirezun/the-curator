@@ -3152,7 +3152,7 @@ Each computer has a **friendly name** — *Mac mini*, *MacBook Pro* — shown wh
 names a computer: Home, a project's header (*This computer: Mac mini · Rename · 2 computers*), the
 Agent harnesses grid, the sessions and the saves, and Backup.
 
-- **The default** is your computer's own name without the owner part (*Tali’s Mac mini* → *Mac
+- **The default** is your computer's own name without the owner part (*Sam’s Mac mini* → *Mac
   mini*). When the computer's name has no such part (*DESKTOP-J4K2*), the default is a plain word —
   *Mac*, *Windows PC*, *Linux computer* — so your personal name never travels by default. **Rename**
   opens one field; the computer's own name is shown there as a hint, on this computer only.
