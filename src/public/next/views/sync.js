@@ -1506,7 +1506,7 @@ function openBackupDrawer(kind, token, returnFocusTo, keepFlow) {
   const back = returnFocusTo || ('syn-open-' + kind);
   let content = null;
   if (kind === 'originals') {
-    const d = SM.originalsDrawerModel(state.originals);
+    const d = SM.originalsDrawerModel(state.originals, { thisName: f.thisName });
     // A fresh open after a finished fix starts a new flow; the flow's OWN
     // repaint (keepFlow) keeps it, or its outcome would be lost the moment it
     // lands (integration, e2e-backup: "Fixed 1 file name." never drawn).
@@ -1522,8 +1522,10 @@ function openBackupDrawer(kind, token, returnFocusTo, keepFlow) {
       kicker: 'Backup · not in the backup',
       title: 'Original files on this computer only',
       infoHtml: infoTip({ id: 'syn-dr-originals-info', key: 'backup.originals' }),
-      line: d ? d.line : 'The original files could not be counted.',
-      body: d ? SP.originalsDrawerBody(d, garbledSectionHtml(state.garbled.state))
+      line: d ? d.verdict : 'The original files could not be counted.',
+      // H9 (fix round 2): "Fix garbled names" is Health's only (the domain's
+      // quiet row, OQ-5) — never in the backup drawer.
+      body: d ? SP.originalsDrawerBody(d, '')
         : '<p class="kit-drawer-lede">The Curator could not read the folder of original files. Nothing was changed.</p>',
       footer: d && d.list ? { end: [{ kind: 'secondary', label: SM.BACKUP_VERBS.COPY_THE_LIST, id: 'syn-copy-list', attrs: { 'data-syn-dr': 'copy-list' } }] } : undefined,
       returnFocusTo: back,

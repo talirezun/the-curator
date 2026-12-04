@@ -187,6 +187,11 @@ section('§4 the rows (b1 · b2)');
   ok(/14 changes here · 3 from MacBook Pro to bring in/.test(n) && /in 3 domains · Early Computing 9 · Night Sky 3 · Reading 2/.test(n) && !/early-computing/.test(n), 'the Changes row says both directions and by domain, by display NAME (D4)', n);
   ok(/97 original files are only on this computer/.test(text(s.rowsHtml)) && /Not in the backup/.test(text(s.rowsHtml)) && /data-state="off"/.test(s.rowsHtml), 'the originals row: ○ Not in the backup (never ◆)');
   ok(/See which files ›/.test(s.rowsHtml), 'the originals row links "See which files ›"');
+  // H9 (fix round 2): a plain verdict on the row, and ONE at the drawer's top.
+  ok(new RegExp('only on ' + (s.f.thisName || 'this computer') + ' · a lost disk loses them').test(text(s.rowsHtml)), 'H9: the originals row says where they are and what a lost disk means ("only on ‹this computer› · a lost disk loses them")', text(s.rowsHtml));
+  const od = SM.originalsDrawerModel(FX.originals, { thisName: 'Mac mini' });
+  ok(od && od.verdict === 'Only on Mac mini — a lost disk loses them.', 'H9: the drawer opens on one verdict', od && od.verdict);
+  ok(/syn-dr-counts/.test(SP.originalsDrawerBody(od, '')) && !/garbled/i.test(SP.originalsDrawerBody(od, '')), 'H9: the drawer body says the counts and offers no garbled-names fix (it is Health’s)');
   // H4 (fix round 2): Simple names no path — "your knowledge folder"; Pro says it.
   ok(/Connected to you\/my-brain/.test(text(s.rowsHtml)) && /Token works/.test(text(s.rowsHtml)) && /your knowledge folder/.test(text(s.rowsHtml)) && !/~\/Curator|\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row (Simple): repo, "your knowledge folder", Token works — no path (H4), no branch (G4)', text(s.rowsHtml));
   ok(/this folder: ~\/Curator\/domains/.test(text(SP.backupRowsHtml(SM.backupRows(s.f, NOW, { pro: true })))), 'the Connection row (Pro) says the folder’s path (H4)');

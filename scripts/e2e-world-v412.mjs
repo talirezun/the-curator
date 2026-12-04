@@ -19,7 +19,7 @@
  *   · Simple says no git words, no slugs (G4, G5/D4); the note card points
  *     at nothing below (G9); Needs you leads on a narrow screen (G12);
  *   · Back up now ends "Backed up — sent N changes to GitHub, brought in M"
- *     (D2/V-4); the garbled names of TWO domains are fixed from Backup.
+ *     (D2/V-4); a garbled name is fixed from Health (H9: never from Backup).
  *
  *   node scripts/e2e-world-v412.mjs [--shots <dir>] [--keep]
  *   --shots writes the 16 pictures: h1 h2 p1 a1 a2 n1 n2 n3 p2 b1 b2 b3 b4 b5 e1 p3.
@@ -264,7 +264,8 @@ try {
     t: document.querySelector('#reader-root').textContent.replace(/\s+/g, ' '),
     offRows: document.querySelectorAll('#reader-root .kit-drawer-row[data-state="off"]').length,
   }));
-  step('b4: 97 files in 2 domains, by NAME; Time Machine "no backup disk"; 2 garbled names', /97 files/.test(b4.t) && /in 2 domains/.test(b4.t) && /Early Computing/.test(b4.t) && /Night Sky/.test(b4.t) && /no backup disk/.test(b4.t) && /2 original file names are garbled/.test(b4.t), b4.t.slice(0, 400));
+  step('b4: 97 files in 2 domains, by NAME; Time Machine "no backup disk"', /97 files/.test(b4.t) && /in 2 domains/.test(b4.t) && /Early Computing/.test(b4.t) && /Night Sky/.test(b4.t) && /no backup disk/.test(b4.t), b4.t.slice(0, 400));
+  step('b4 H9: the drawer opens on ONE verdict — "Only on Mac mini — a lost disk loses them."; no garbled-names fix here (Health only)', /Only on Mac mini — a lost disk loses them\./.test(b4.t) && !/garbled/i.test(b4.t), b4.t.slice(0, 300));
   step('b4 G10: the drawer has its kicker; no domain line is a hollow ○', /Backup/.test(b4.kicker) && b4.offRows <= 1, JSON.stringify({ k: b4.kicker, off: b4.offRows }));
   await shot('b4-keep-a-copy-drawer', { keepScroll: true });
   await esc();
@@ -296,17 +297,25 @@ try {
   step('b1 D2/V-4/H6: the outcome is "Backed up — sent N changes to GitHub, brought in 2 changes from GitHub." (one unit with "15 changes")', /Backed up — sent \d+ changes to GitHub, brought in 2 changes from GitHub\./.test(b1.body) && !/Sync complete|pushed/.test(b1.body), (b1.body.match(/Backed up[^.]*\./) || [b1.body.slice(0, 200)])[0]);
   step('b1: "Your wiki is backed up. 97 original files (… KB) are only on this computer."; the rail ◆ is gone', /^Your wiki is backed up\. 97 original files \([^)]+\) are only on this computer\./.test(b1.status) && !b1.rail, b1.status);
   await shot('b1-backup-safe');
-  // Fix the garbled names of BOTH domains from Backup (real route, F1/F5).
-  await pressAt('#syn-open-originals');
-  await until('the originals drawer', () => !!document.getElementById('syn-gb-open'), null, 10000);
-  await pressAt('#syn-gb-open');
-  await until('the preview', () => !!document.getElementById('syn-gb-fix'), null, 10000);
-  await pressAt('#syn-gb-fix');
-  await until('the outcome', () => /Fixed \d+ file names?\.|could not|Something changed/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 15000).catch(() => null);
-  const fixed = await words('#reader-root');
-  const raws = [readdirSync(path.join(W.ws.domains, DOMAIN, 'raw')), readdirSync(path.join(W.ws.domains, 'night-sky', 'raw'))];
-  step('F1/F5 (real route): Fix from Backup renames the garbled names of BOTH domains', /Fixed 2 file names\./.test(fixed) && raws[0].includes('Block Labs’ notes.md') && raws[1].includes('Star’s chart.md'), fixed.slice(0, 300));
-  await esc();
+  // H9 (fix round 2): the garbled names are fixed from Health (the domain's
+  // quiet row, OQ-5), never from the backup drawer — real route, F1/F5.
+  await go('domains', () => !!document.querySelector('#dmt-tab-health'));
+  await pressAt('#dmt-tab-health');
+  await until('the garbled-names row', () => !!document.getElementById('yh-open-garbled'), null, 30000).catch(() => null);
+  const gbRow = await words('#yh-open-garbled');
+  step('H9: Health holds the quiet row "1 original file name is garbled · Fix… · free"', /1 original file name is garbled/.test(gbRow), gbRow);
+  if (gbRow) {
+    await pressAt('#yh-open-garbled');
+    await until('the preview door', () => !!document.getElementById('syn-gb-open'), null, 10000);
+    await pressAt('#syn-gb-open');
+    await until('the preview', () => !!document.getElementById('syn-gb-fix'), null, 10000);
+    await pressAt('#syn-gb-fix');
+    await until('the outcome', () => /Fixed \d+ file names?\.|could not|Something changed/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 15000).catch(() => null);
+    const fixed = await words('#reader-root');
+    const raws = [readdirSync(path.join(W.ws.domains, DOMAIN, 'raw')), readdirSync(path.join(W.ws.domains, 'night-sky', 'raw'))];
+    step('F1/F5 (real route, from Health): Fix renames that domain’s garbled name', /Fixed 1 file name\./.test(fixed) && (raws[0].includes('Block Labs’ notes.md') || raws[1].includes('Star’s chart.md')), fixed.slice(0, 300));
+    await esc();
+  }
   await page.setViewport(375, 812, 2);
   await go('sync', backupReady);
   step('p3: 375 px — no sideways scroll', await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth + 1));

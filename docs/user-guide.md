@@ -7303,17 +7303,18 @@ Here is the recommended way to use The Curator day-to-day:
 - **Back up now** is the violet button only when there is something to send or a need; otherwise it
   is the quiet one. It also brings in your other computers' changes. The Curator can't undo a
   backup (ⓘ).
-- **See which files ›** opens the original files by domain with their sizes, **Show in Finder** (or
+- The original files' row says its verdict plainly — *"only on Mac mini · a lost disk loses them"* —
+  and **See which files ›** opens them: one verdict at the top, then by domain with their sizes, **Show in Finder** (or
   **Show in Explorer**) per domain, **Copy the list**, and on a Mac one honest Time Machine line —
   *"Time Machine includes this folder"* or *"no backup disk is set up on this Mac"* (nothing is said
   when it can't tell). When some original file names were garbled by an older upload (*Block Labsâ€
-  OCC.pdf*), the drawer offers **Fix N garbled file names**: a preview first, then the files are
+  OCC.pdf*), the domain's **Health** tab (not this drawer) offers **Fix N garbled file names**: a preview first, then the files are
   renamed and each summary's *source* line follows; it is undone from **Wiki health › Recent
   changes** for 30 days, until a later change in that domain (a new upload counts). If one domain
   cannot be fixed, its names are put back and the outcome says so beside what was fixed. It fixes
   the names on this computer; your other computers fix their own.
-- **The Connection row** opens its drawer: the repository, the folder it is bound to (Pro adds the
-  branch), **Replace token…** and **Disconnect…** (it asks first). How to roll a backup back with a
+- **The Connection row** opens its drawer: the repository, *your knowledge folder* with **Show in
+  Finder** (Pro adds the branch and the folder's path), **Replace token…** and **Disconnect…** (it asks first). How to roll a backup back with a
   git client is in its ⓘ. A finished backup says *"Backed up — sent 1 change to GitHub."* — the same unit as the *changes waiting* before it (one per changed file; GitHub's file count is in Pro)
 - **Pro** adds the tabs **Now · Changes (↑N ↓M) · Connection**, each only when it holds something.
 - Your computer's friendly name travels with **Back up now** — see [Your computers — their

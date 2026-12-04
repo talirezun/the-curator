@@ -394,7 +394,8 @@ export function backupNowPanel(m) {
 
 /** The original-files drawer's body (b4). `d` = model.originalsDrawerModel; `garbledHtml` from views/sync/garbled.js. */
 export function originalsDrawerBody(d, garbledHtml) {
-  const why = '<p class="kit-drawer-lede">' + esc(d.whyWords) + '</p>';
+  // H9: the counts under the verdict (the drawer's line), then why.
+  const why = '<p class="kit-drawer-lede syn-dr-counts">' + esc(d.line) + '</p><p class="kit-drawer-lede">' + esc(d.whyWords) + '</p>';
   const doms = drawerGroup({
     label: 'By domain · ' + fmtCount(d.domains.length),
     rows: d.domains.map((x) => ({

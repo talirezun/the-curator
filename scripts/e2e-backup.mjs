@@ -21,7 +21,7 @@
  *      never "Everything is backed up" (97 originals), Back up now secondary (b1).
  *   C  the originals drawer (b4): focus on its title, Tab stays inside, Esc
  *      returns focus to the row; Show in Finder sends the domain; the
- *      garbled-names preview → Fix → the outcome with its undo pointer.
+ *      (H9: no garbled-names fix here — it is Health's, e2e-domain).
  *   D  the connection drawer (b5); E the name drawer (e1): PUT /api/computers/this.
  *   F  Pro (b3): Now · Changes ↑14 ↓3 · Connection.  G  375 px (p3).
  *
@@ -235,14 +235,12 @@ try {
   await delay(400);
   const rv = calls.filter((c) => c.at === '/api/sync/originals/reveal').pop();
   step('C: Show in Finder sends POST /api/sync/originals/reveal {domain}', rv && JSON.parse(rv.body).domain === 'early-computing', rv && rv.body);
-  await press('#syn-gb-open');
-  await until('the preview', () => !!document.getElementById('syn-gb-fix'), null, 10000);
-  step('C: the preview names the new name, what it was, and a skipped file', /Block Labs’ OCC\.pdf/.test(await words('#reader-root')) && /left as it is/.test(await words('#reader-root')));
-  await press('#syn-gb-fix');
-  await until('the outcome', () => /Fixed 1 file name\./.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 10000);
-  const fx = calls.filter((c) => c.at === '/api/raw-names/fix').pop();
-  step('C: Fix sends the preview’s basis; the outcome says where to undo it', fx && JSON.parse(fx.body).basis === FX.rawNamesPreview.basis && /Wiki health › Recent changes/.test(await words('#reader-root')));
-  step('C: focus never falls to body after the fix', (await activeId()) !== 'BODY', await activeId());
+  // H9 (fix round 2): the garbled-names fix is Health's only (e2e-domain
+  // drives it there); the drawer opens on ONE verdict. RETIRED BY NAME here:
+  // 'C: the preview names the new name, what it was, and a skipped file',
+  // 'C: Fix sends the preview’s basis; the outcome says where to undo it',
+  // 'C: focus never falls to body after the fix'.
+  step('C H9: the drawer opens on one verdict and holds no garbled-names fix', /Only on [^—]+ — a lost disk loses them\./.test(dr) && !/garbled/i.test(dr) && !(await page.evaluate(() => !!document.getElementById('syn-gb-open'))), dr.slice(0, 200));
   await key('Escape', 'Escape', 27);
   await delay(500);
   step('C: Esc closes the drawer and returns focus to the row', !(await drawerOpen()) && (await activeId()) === 'syn-open-originals', await activeId());

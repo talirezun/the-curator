@@ -557,7 +557,9 @@ export function backupRows(f, now, { pro = false } = {}) {
     rows.push({
       id: 'originals', icon: 'source',
       title: plural(o.count, 'original file', 'original files') + (o.count === 1 ? ' is' : ' are') + ' only on this computer',
-      meta: (o.bytes !== null ? fmtSize(o.bytes) + ' · ' : '') + 'the files you added; the wiki made from them is backed up',
+      // H9 (fix round 2): the row's plain verdict — where they are and what a
+      // lost disk means — beside ○ Not in the backup · See which files.
+      meta: (o.bytes !== null ? fmtSize(o.bytes) + ' · ' : '') + 'only on ' + (f.thisName || 'this computer') + ' · a lost disk loses them',
       mark: { kind: 'off', word: 'Not in the backup' },
       link: BACKUP_VERBS.SEE_WHICH_FILES,
       opens: true,
@@ -612,7 +614,7 @@ export function backupTabItems(f) {
 }
 
 /** The original-files drawer (b4). `originals` = GET /api/sync/originals. PURE. */
-export function originalsDrawerModel(og) {
+export function originalsDrawerModel(og, { thisName = null } = {}) {
   const o = og && og.ok !== false ? og : null;
   if (!o || n(o.count) === null) return null;
   const domains = (Array.isArray(o.domains) ? o.domains : []).filter((d) => d && typeof d.domain === 'string');
@@ -623,6 +625,8 @@ export function originalsDrawerModel(og) {
     'excluded': { kind: 'off', word: 'Time Machine leaves this folder out' },
   };
   return {
+    // H9 (fix round 2): the drawer opens on ONE plain verdict.
+    verdict: 'Only on ' + (thisName || 'this computer') + ' — a lost disk loses them.',
     line: plural(o.count, 'file', 'files') + (n(o.bytes) !== null ? ' · ' + fmtSize(o.bytes) : '') + ' · in ' + plural(domains.length, 'domain', 'domains'),
     domains: domains.map((d) => ({ domain: d.domain, name: domainShown(d), meta: plural(n(d.count) || 0, 'file', 'files') + (n(d.bytes) !== null ? ' · ' + fmtSize(d.bytes) : ''), revealable: d.revealable === true })),
     revealWord: win ? BACKUP_VERBS.SHOW_IN_EXPLORER : BACKUP_VERBS.SHOW_IN_FINDER,
