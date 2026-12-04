@@ -217,6 +217,10 @@ section('§8 the drawers (b4 · b5)');
 {
   const d = SM.originalsDrawerModel(FX.originals);
   const body = SP.originalsDrawerBody(d, '');
+  // G10: a domain's folder is a THING, not a state — an icon, never a hollow ○ that reads as a checkbox; names, not slugs.
+  const grp = body.slice(body.indexOf('By domain'), body.indexOf('Ways to keep a copy'));
+  ok(!/data-state="off"/.test(grp) && (grp.match(/data-icon="domain"/g) || []).length === 6 && /Early Computing/.test(grp) && !/>early-computing</.test(grp), 'G10: the By domain lines carry the domain icon, no ○, display names', grp.slice(0, 300));
+  ok(!/data-state="off"/.test(GB.garbledSectionHtml({ phase: 'idle', count: 9 })) && /data-icon="source"/.test(GB.garbledSectionHtml({ phase: 'idle', count: 9 })), 'G10: the garbled-names line is a row with its own button and an icon, no ○');
   ok(d.line === '97 files · 412 MB · in 6 domains', 'b4 line: "97 files · 412 MB · in 6 domains"', d.line);
   ok((body.match(/<span>Show in Finder<\/span>/g) || []).length === 6, 'Show in Finder on every revealable domain');
   ok(/Time Machine: no backup disk is set up on this Mac/.test(text(body)), 'the Time Machine line when the reading has one');

@@ -396,7 +396,7 @@ export function originalsDrawerBody(d, garbledHtml) {
   const doms = drawerGroup({
     label: 'By domain · ' + fmtCount(d.domains.length),
     rows: d.domains.map((x) => ({
-      kind: 'off', title: x.name || x.domain, sub: x.meta,
+      icon: 'domain', title: x.name || x.domain, sub: x.meta,
       action: x.revealable ? { kind: 'quiet', label: d.revealWord, attrs: { 'data-syn-act': 'reveal', 'data-domain': x.domain } } : null,
     })),
   });

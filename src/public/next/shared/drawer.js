@@ -53,6 +53,7 @@
 import { button } from './button.js';
 import { marker as markerHtml, markerShape, MARKER_WORDS, STATUS_KINDS, UNSEEN_WORD } from './status.js';
 import { brainTile, brainOf } from './brains.js';
+import { icon as iconSvg } from './icons.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -158,6 +159,9 @@ export function drawerChecks(list) {
  * its mark, a title, a quiet sub line and AT MOST ONE action. `extraHtml` is
  * TRUSTED kit markup under the line (a fold with the difference).
  *   drawerGroup({ label, route?, rows: [{ kind, title, sub?, action?, extraHtml?, unseen? }] })
+ * A line that is a THING, not a state (a domain's folder of originals, G10),
+ * carries `icon` (one of the closed icon set) instead of a status `kind`:
+ * no hollow circle that reads as a checkbox.
  */
 export function drawerGroup(o) {
   const opts = o || {};
@@ -168,9 +172,16 @@ export function drawerGroup(o) {
     '<h3 class="kit-drawer-grp-h">' + escapeHtml(label) + (str(opts.route) ? '<span class="kit-drawer-grp-route"> · ' + escapeHtml(opts.route) + '</span>' : '') + '</h3>' +
     rows.map((r) => {
       if (!r || !str(r.title)) throw new Error('drawer: a line needs a title');
-      if (STATUS_KINDS.indexOf(r.kind) === -1) throw new Error('drawer: unknown line state "' + r.kind + '"');
       const acts = r.action ? [r.action] : [];
       if (Array.isArray(r.actions) && r.actions.length) throw new Error('drawer: one action per line');
+      if (str(r.icon) && r.kind === undefined) {
+        return '<div class="kit-drawer-row is-thing" data-state="thing">' + iconSvg(r.icon, { size: 16 }) +
+          '<span class="kit-drawer-row-text"><span class="kit-drawer-row-title">' + escapeHtml(r.title) + '</span>' +
+            (str(r.sub) ? '<span class="kit-drawer-row-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</span>' +
+          (acts.length ? '<span class="kit-drawer-row-act">' + acts.map((a) => button({ kind: a.kind || 'secondary', size: 'sm', label: a.label, attrs: a.attrs, id: a.id })).join('') + '</span>' : '') +
+        '</div>';
+      }
+      if (STATUS_KINDS.indexOf(r.kind) === -1) throw new Error('drawer: unknown line state "' + r.kind + '"');
       const unseen = r.unseen === true && r.kind === 'unknown';
       return '<div class="kit-drawer-row is-' + r.kind + '" data-state="' + r.kind + '">' + markerShape(r.kind, 16, unseen ? 'unseen' : undefined) +
         '<span class="kit-drawer-row-text"><span class="kit-drawer-row-title">' + escapeHtml(r.title) +

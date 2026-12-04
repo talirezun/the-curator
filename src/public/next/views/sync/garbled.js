@@ -61,7 +61,7 @@ export function garbledSectionHtml(st) {
   } else if (count > 0) {
     body = drawerGroup({
       label: 'File names',
-      rows: [{ kind: 'off', title: plural(count, 'original file name is', 'original file names are') + ' garbled',
+      rows: [{ icon: 'source', title: plural(count, 'original file name is', 'original file names are') + ' garbled',
         sub: 'an upload read their accents wrongly; free, previewed first, undoable',
         action: { kind: 'secondary', label: FIX_GARBLED_NAMES(count) + '…', id: 'syn-gb-open', attrs: { 'data-gb-act': 'preview' } } }],
     });
