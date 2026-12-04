@@ -713,10 +713,11 @@ try {
     const end = src.indexOf('async function onDisconnect');
     const fn = new Function(`${src.slice(start, end)}; return describeResult;`)();
     const warning = 'A folder was not backed up: vault has its own git history, so nothing in it is on GitHub.';
-    ok(!/^Sync complete/.test(fn('sync', { pullResult: {}, pushResult: { pushed: true, filesChanged: 2, warning } })), 'a partial sync never opens "Sync complete"');
+    ok(!/^Backed up — /.test(fn('sync', { pullResult: {}, pushResult: { pushed: true, filesChanged: 2, warning } })), 'a partial backup never opens "Backed up — "');
     ok(fn('sync', { pullResult: {}, pushResult: { pushed: false, warning } }).includes('vault'), 'nor with nothing new');
     ok(fn('push', { pushed: true, filesChanged: 2, warning }).includes('vault'), 'push names it');
-    eq(fn('sync', { pullResult: {}, pushResult: { pushed: false } }), 'Sync complete — everything was already up to date.', 'no gap, the sentence is unchanged');
+    eq(fn('sync', { pullResult: {}, pushResult: { pushed: false } }), 'Backed up — everything was already up to date.', 'no gap: the V-4 sentence');
+    eq(fn('sync', { pullResult: {}, pushResult: { pushed: true, filesChanged: 1 } }), 'Backed up — sent 1 file to GitHub.', 'D2: "Backed up — sent 1 file to GitHub.", never "Sync complete — pushed"');
   }
   section('A second computer connects, on a git whose default branch is not main');
   {

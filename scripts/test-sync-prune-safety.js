@@ -813,7 +813,7 @@ console.log('\n8. THE WORDING — the sentence must be true of what actually hap
   const pullMsg = view.describeResult('pull', {
     pulled: true, filesChanged: 4, pruned: ['ghost'], prunedKept: ['Inbox'],
   });
-  assertTrue(pullMsg.includes('Pulled 4 files')
+  assertTrue(pullMsg.includes('Brought in 4 files')
     && pullMsg.includes('removed 1 folder deleted on another machine (ghost)')
     && pullMsg.includes('kept 1 folder that still holds local files (Inbox)'),
     `pull-only reports all three facts — got: ${pullMsg}`);

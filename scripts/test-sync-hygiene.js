@@ -1642,9 +1642,9 @@ try {
     const msg = view.describeResult('sync', result);
     assertTrue(msg !== 'Sync complete.',
       'the bidirectional message is no longer the countless constant "Sync complete."');
-    assertTrue(msg.includes('pulled ' + pulledN + ' file'),
+    assertTrue(msg.includes('brought in ' + pulledN + ' file'),
       `the message states the PULLED count (${pulledN}) — got: ${msg}`);
-    assertTrue(msg.includes('pushed ' + pushedN + ' file'),
+    assertTrue(msg.includes('sent ' + pushedN + ' file') && /^Backed up — sent /.test(msg),
       `the message states the PUSHED count (${pushedN}) — got: ${msg}`);
     // v3.33.0 reworded: the prune no longer proves the folder was a domain
     // (it only ever proved "no CLAUDE.md"), so the sentence says what is
@@ -1667,7 +1667,7 @@ try {
       pullResult: { pulled: true, filesChanged: 0, pruned: [] },
       pushResult: { pushed: false, filesChanged: 0 },
     });
-    assertEq(quiet, 'Sync complete — everything was already up to date.',
+    assertEq(quiet, 'Backed up — everything was already up to date.',
       'a sync with nothing to do says so plainly');
 
     // (e) A push that never ran is never reported as a push, even if a stale
@@ -1676,13 +1676,13 @@ try {
       pullResult: { pulled: true, filesChanged: 3, pruned: [] },
       pushResult: { pushed: false, filesChanged: 7 },
     });
-    assertTrue(notPushed.includes('pulled 3 files') && !notPushed.includes('pushed'),
+    assertTrue(notPushed.includes('brought in 3 files') && !notPushed.includes('sent'),
       'pushed:false suppresses the push clause even when filesChanged is non-zero');
 
     // (f) Pull-only ALSO surfaces pruned domains (the shipping app did; /next
     //     dropped it in the same function).
     const pullMsg = view.describeResult('pull', { pulled: true, filesChanged: 4, pruned: ['old-domain'] });
-    assertTrue(pullMsg.includes('Pulled 4 files') && pullMsg.includes('removed 1 folder deleted on another machine (old-domain)'),
+    assertTrue(pullMsg.includes('Brought in 4 files') && pullMsg.includes('removed 1 folder deleted on another machine (old-domain)'),
       'pull-only names pruned folders as well as the file count');
     assertEq(view.describeResult('pull', { pulled: true, filesChanged: 0, pruned: [] }),
       'Already up to date — nothing new on GitHub.',

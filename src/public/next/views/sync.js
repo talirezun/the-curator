@@ -1535,7 +1535,7 @@ function openBackupDrawer(kind, token, returnFocusTo, keepFlow) {
       title: 'Connected to ' + f.repo,
       marker: { kind: t.kind === 'unknown' ? 'unknown' : t.kind, word: t.kind === 'ready' ? 'Works' : t.kind === 'error' ? 'Refused' : 'Unknown' },
       line: t.word + (t.when ? ' · ' + t.when : ''),
-      body: SP.connectionDrawerBody(SM.connectionFacts(f), !!(state.acting || crossWriteBusy())),
+      body: SP.connectionDrawerBody(SM.connectionFacts(f, { pro: isPro() }), !!(state.acting || crossWriteBusy())),
       footer: { start: [{ kind: 'destructive', label: 'Disconnect', asks: true, id: 'syn-dr-disconnect', attrs: { 'data-syn-dr': 'disconnect' } }] },
       returnFocusTo: back,
     });
@@ -2509,7 +2509,8 @@ function describeResult(kind, data) {
   const said = (text) => (warning ? text + ' ' + warning : text);
   if (kind === 'push') {
     if (data.pushed === false) return said(data.message || 'Everything is already up to date.');
-    return said('Pushed ' + fileCount(data.filesChanged || 0) + ' to GitHub.');
+    // V-4 / D2: the backup's own words, never "Sync complete" or "pushed".
+    return said('Backed up — sent ' + fileCount(data.filesChanged || 0) + ' to GitHub.');
   }
 
   if (kind === 'pull') {
@@ -2518,7 +2519,7 @@ function describeResult(kind, data) {
     const kept = describePruneKept(data.prunedKept);
     if (n === 0 && !pruned && !kept) return said('Already up to date — nothing new on GitHub.');
     const parts = [];
-    if (n > 0) parts.push('Pulled ' + fileCount(n) + ' from GitHub');
+    if (n > 0) parts.push('Brought in ' + fileCount(n) + ' from GitHub');
     if (pruned) parts.push(pruned);
     if (kept) parts.push(kept);
     return said(parts.join(', ') + '.');
@@ -2532,23 +2533,25 @@ function describeResult(kind, data) {
   const pushed = pushResult.filesChanged || 0;
 
   const parts = [];
-  if (pulled > 0) parts.push('pulled ' + fileCount(pulled) + ' from GitHub');
+  // V-4 (D2): what was SENT first ("Backed up — sent 1 file to GitHub"),
+  // then what was brought in.
+  if (pushResult.pushed && pushed > 0) parts.push('sent ' + fileCount(pushed) + ' to GitHub');
+  if (pulled > 0) parts.push('brought in ' + fileCount(pulled) + ' from GitHub');
   // `pushed === true` is checked as well as the count: push() reports
   // filesChanged 0 with pushed:false when there was nothing to send, and
   // claiming a push that never ran is the same class of dishonesty as the
   // count that is missing entirely.
-  if (pushResult.pushed && pushed > 0) parts.push('pushed ' + fileCount(pushed) + ' to GitHub');
   const pruned = describePruned(pullResult.pruned);
   if (pruned) parts.push(pruned);
   const kept = describePruneKept(pullResult.prunedKept);
   if (kept) parts.push(kept);
 
   if (!parts.length) {
-    return warning ? 'Nothing new to sync. ' + warning : 'Sync complete — everything was already up to date.';
+    return warning ? 'Nothing new to back up. ' + warning : 'Backed up — everything was already up to date.';
   }
   return warning
-    ? 'Synced, with a gap: ' + parts.join(', ') + '. ' + warning
-    : 'Sync complete — ' + parts.join(', ') + '.';
+    ? 'Backed up, with a gap: ' + parts.join(', ') + '. ' + warning
+    : 'Backed up — ' + parts.join(', ') + '.';
 }
 
 async function onDisconnect(token) {

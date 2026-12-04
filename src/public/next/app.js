@@ -2810,8 +2810,8 @@ function onShellSyncRunChange() {
     if (o && !o.seen) {
       try {
         showToast(o.ok
-          ? { key: 'sync-run', tone: 'success', title: 'Sync finished', lines: [o.message || 'Sync complete.'] }
-          : { key: 'sync-run', tone: 'attention', title: 'Sync did not complete', lines: [syncToastErrorLine(o)] });
+          ? { key: 'sync-run', tone: 'success', title: 'Backup finished', lines: [o.message || 'Backed up.'] }
+          : { key: 'sync-run', tone: 'attention', title: 'The backup did not finish', lines: [syncToastErrorLine(o)] });
       } catch { /* no toast region — the Sync page still shows it */ }
     }
   }

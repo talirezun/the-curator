@@ -553,7 +553,8 @@ export function backupRows(f, now) {
   rows.push({
     id: 'connection', icon: 'key', mono: f.repo,
     title: 'Connected to ' + f.repo,
-    meta: 'branch ' + f.branch + (f.folder ? ' · this folder: ' + f.folder : ''),
+    // G4: no git words in Simple — the branch is a Pro fact (the drawer's).
+    meta: f.folder ? 'this folder: ' + f.folder : 'your private copy on GitHub',
     mark: { kind: t.kind, word: t.word },
     opens: true,
   });
@@ -670,12 +671,12 @@ export function garbledOutcomeWords(res) {
   };
 }
 
-/** The connection drawer's facts (b5). PURE. */
-export function connectionFacts(f) {
+/** The connection drawer's facts (b5). The branch is a Pro fact (G4: no git words in Simple). PURE. */
+export function connectionFacts(f, { pro = false } = {}) {
   const names = [f.thisName].concat(f.others.map((o) => o.name)).filter(Boolean);
   return [
     { k: 'Repository', v: 'github.com/' + f.repo.replace(/^github\.com\//, '') },
-    { k: 'Branch', v: f.branch },
+    ...(pro ? [{ k: 'Branch', v: f.branch }] : []),
     { k: 'This folder', v: (f.folder || 'not recorded yet — the next backup records it') + ' · can’t change while connected' },
     { k: 'Token', v: 'saved on this computer only · GitHub does not say when it expires' },
     ...(names.length ? [{ k: 'Your computers', v: names.join(' · ') }] : []),

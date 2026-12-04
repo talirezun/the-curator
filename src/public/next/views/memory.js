@@ -11814,9 +11814,9 @@ function bindSetup(root, token) {
             // (it reads the refusal from the sync job).
             const asks = j && (j.code === 'sync-deletions-need-confirm' || j.code === 'sync-pull-deletions-need-confirm');
             showToast({ key: 'setup-sync', tone: res.ok ? 'success' : (asks ? 'attention' : 'danger'),
-              title: res.ok ? 'Synced' : (asks ? 'Sync is asking before it deletes' : 'Sync did not complete'),
+              title: res.ok ? 'Backed up' : (asks ? 'The backup is asking before it deletes' : 'The backup did not finish'),
               lines: res.ok ? ['Your whole knowledge folder — every domain — now matches GitHub.']
-                : errorLines(failText(j, res.status, 'Sync did not finish. Try again, or open Sync for details.')) });
+                : errorLines(failText(j, res.status, 'The backup did not finish. Try again, or open Backup for details.')) });
             try { refreshSyncBadge(); } catch { /* the badge re-reads on its own timer */ }
           }
         } catch (err) { reportAsyncActionFailure(err); }

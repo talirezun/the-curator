@@ -86,7 +86,7 @@ export function createSyncRunner(env) {
 
   function describe(kind, data) {
     try { if (hooks.describe) return hooks.describe(kind, data); } catch { /* fall through */ }
-    return (data && data.message) || 'Sync complete.';
+    return (data && data.message) || 'Backed up.';
   }
 
   async function settle(next) {

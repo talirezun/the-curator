@@ -428,9 +428,13 @@ const syncCode = code(byRel['views/sync.js'].src);
   // git route back stays in the same sentence. (Retired pin: footChild drawn
   // by renderConfigured.)
   void syncModel;
-  ok(/The Curator can’t undo a backup\. Every backup is a git commit, so a git client pointed at your knowledge folder can undo one\./.test(fnBody(syncPage, 'connectionDrawerBody')) &&
+  // Fix round 1 (G4): the git route back moved into the ⓘ (backup.page says
+  // it); the drawer keeps the plain sentence. (Retired pin: the git sentence
+  // printed in connectionDrawerBody.)
+  ok(/The Curator can’t undo a backup\./.test(fnBody(syncPage, 'connectionDrawerBody')) && !/git client/.test(fnBody(syncPage, 'connectionDrawerBody'))
+     && /key: 'backup\.page'/.test(fnBody(syncPage, 'connectionDrawerBody')) &&
      /SP\.connectionDrawerBody\(/.test(fnBody(syncCode, 'openBackupDrawer')),
-    'Backup: "can’t undo a backup; a git client can undo one" is printed in the Connection drawer, beside its actions');
+    'Backup: "can’t undo a backup" is printed in the Connection drawer, the git route in its ⓘ');
 }
 // Chat: the state line.
 const chatCode = code(byRel['views/chat.js'].src);

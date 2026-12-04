@@ -416,7 +416,8 @@ export function connectionDrawerBody(facts, busy) {
       rows: [{ kind: 'ready', title: 'Replace the token', sub: 'when GitHub says it expired, or to use a new one',
         action: { kind: 'secondary', label: 'Replace token…', attrs: { 'data-syn-act': 'token-open', ...(busy ? { 'aria-disabled': 'true' } : {}) } } }],
     })
-    + drawerNote('The Curator can’t undo a backup. Every backup is a git commit, so a git client pointed at your knowledge folder can undo one.');
+    // G4: how to roll a backup back is the ⓘ's (backup.page), never prose here.
+    + drawerNote('The Curator can’t undo a backup.', infoTip({ id: 'syn-undo-info', key: 'backup.page' }));
 }
 
 /** The changes drawer's body (Simple): what Back up now sends, by domain. */

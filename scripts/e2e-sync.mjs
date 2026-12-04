@@ -478,7 +478,7 @@ try {
   await press('#btn-sync-pull');
   await settled('Pull only');
   const pullOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Pull only: the outcome names the files', !!pullOut && /Pulled 3 files from GitHub/.test(pullOut), pullOut);
+  step('Pull only: the outcome names the files', !!pullOut && /Brought in 3 files from GitHub/.test(pullOut), pullOut);
   step('...the other computer\'s files are here', existsSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'from-studio.md')));
   await press('#btn-sync-push');
   await settled('Push only again');
@@ -522,7 +522,7 @@ try {
   await press('#btn-deletions-confirm');
   await settled('the confirmed sync');
   const delOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Delete them: the sync ran, outcome on the page', !!delOut && /Sync complete|pushed/.test(delOut), delOut);
+  step('Delete them: the sync ran, outcome on the page', !!delOut && /Backed up/.test(delOut) && !/Sync complete|pushed/.test(delOut), delOut);
   step('...focus not on body', await notBody(), JSON.stringify(await active()));
   step('...the pages are gone from GitHub', !/circuit-breaker\.md/.test(execFileSync('git', ['--git-dir', ws.remote, 'ls-tree', '-r', '--name-only', 'main'], { env: GENV }).toString()));
 
@@ -691,7 +691,7 @@ try {
   await press('#btn-sync-now');
   await settled('the sync after adopting');
   const adoptOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('...Back up now finishes: the new page reached that repository', !!adoptOut && /Sync complete|pushed/.test(adoptOut)
+  step('...Back up now finishes: the new page reached that repository', !!adoptOut && /Backed up/.test(adoptOut) && !/Sync complete|pushed/.test(adoptOut)
     && /after-adopt\.md/.test(execFileSync('git', ['--git-dir', FRIEND, 'ls-tree', '-r', '--name-only', 'main'], { env: GENV }).toString()), adoptOut);
   await shot('14-use-that-repository-synced-1440-dark');
 

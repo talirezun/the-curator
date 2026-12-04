@@ -169,7 +169,7 @@ section('§4 the rows (b1 · b2)');
   ok(/14 changes here · 3 from MacBook Pro to bring in/.test(n) && /in 3 domains · Early Computing 9 · Night Sky 3 · Reading 2/.test(n) && !/early-computing/.test(n), 'the Changes row says both directions and by domain, by display NAME (D4)', n);
   ok(/97 original files are only on this computer/.test(text(s.rowsHtml)) && /Not in the backup/.test(text(s.rowsHtml)) && /data-state="off"/.test(s.rowsHtml), 'the originals row: ○ Not in the backup (never ◆)');
   ok(/See which files ›/.test(s.rowsHtml), 'the originals row links "See which files ›"');
-  ok(/Connected to you\/my-brain/.test(text(s.rowsHtml)) && /Token works/.test(text(s.rowsHtml)) && /branch main · this folder: ~\/Curator\/domains/.test(text(s.rowsHtml)), 'the Connection row: repo, branch, folder, Token works');
+  ok(/Connected to you\/my-brain/.test(text(s.rowsHtml)) && /Token works/.test(text(s.rowsHtml)) && /this folder: ~\/Curator\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row: repo, folder, Token works — no branch (G4)');
   ok(!/Everything here is on GitHub|Up · this computer|Down · GitHub/.test(s.html), 'the retired Up/Down rows are gone (no prose blocks)');
 }
 
@@ -229,9 +229,28 @@ section('§8 the drawers (b4 · b5)');
   ok(/GitHub refuses a file over 100 MB/.test(text(body)), 'why they are left out is said');
   const f = render(SAFE()).f;
   const facts = SM.connectionFacts(f);
-  ok(facts.map((x) => x.k).join(',') === 'Repository,Branch,This folder,Token,Your computers' && /Mac mini · MacBook Pro/.test(facts[4].v), 'b5 facts: Repository · Branch · This folder · Token · Your computers');
+  ok(facts.map((x) => x.k).join(',') === 'Repository,This folder,Token,Your computers' && /Mac mini · MacBook Pro/.test(facts[3].v), 'b5 facts (Simple): Repository · This folder · Token · Your computers — no branch (G4)');
+  ok(SM.connectionFacts(f, { pro: true }).map((x) => x.k).join(',') === 'Repository,Branch,This folder,Token,Your computers', 'b5 facts (Pro) add the Branch');
   const cb = SP.connectionDrawerBody(facts, false);
-  ok(/Replace token…/.test(cb) && /can’t undo a backup/.test(text(cb)), 'b5: Replace token… and the no-undo note');
+  ok(/Replace token…/.test(cb) && /can’t undo a backup/.test(text(cb)) && !/git (client|commit)/.test(text(cb)) && /data-explainer|kit-info|syn-undo-info/.test(cb), 'b5: Replace token… and the no-undo note; the git route is the ⓘ’s (G4)', text(cb));
+  // G4: no git words on the Simple page (rows, headline, needs) — the ⓘ
+  // panels (<div class="xp" data-explainer>, opened on demand) are left out.
+  const noXp = (html) => {
+    let out = String(html);
+    for (;;) {
+      const i = out.indexOf('<div class="xp" data-explainer');
+      if (i === -1) return out;
+      let depth = 0, j = i;
+      const re = /<div\b|<\/div>/g;
+      re.lastIndex = i;
+      for (let m; (m = re.exec(out));) { depth += m[0] === '</div>' ? -1 : 1; if (depth === 0) { j = re.lastIndex; break; } }
+      out = out.slice(0, i) + out.slice(j);
+    }
+  };
+  for (const w of [SAFE(), NEEDY()]) {
+    const r = render(w);
+    ok(!/\bbranch\b|\bgit\b|\bpush(ed)?\b|\bpull(ed)?\b|Sync complete/i.test(text(noXp(r.html))), 'Simple Backup page: no git words (branch, git, pushed, pulled)', text(noXp(r.html)).match(/.{0,40}(\bbranch\b|\bgit\b|\bpush(ed)?\b|\bpull(ed)?\b).{0,40}/i));
+  }
 }
 
 // D1/G1: a backup time ahead of now (another computer's clock) never reads "dated ahead".
