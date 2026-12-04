@@ -1,0 +1,70 @@
+{
+  "ok": true,
+  "configured": true,
+  "headline": {
+    "wikiBackedUp": false,
+    "originals": {
+      "count": 97,
+      "bytes": 432013312
+    }
+  },
+  "thisComputer": {
+    "key": "install:f8d40a",
+    "name": "Mac mini",
+    "lastBackupAt": "2026-12-04T09:00:00.000Z",
+    "pending": 14,
+    "pendingDomains": [
+      {
+        "domain": "early-computing",
+        "count": 9
+      }
+    ],
+    "oldestPendingAt": "2026-11-30T10:00:00.000Z"
+  },
+  "remote": {
+    "repo": "you/my-brain",
+    "branch": "main",
+    "domains": 8,
+    "files": 6214,
+    "private": null,
+    "incoming": 3,
+    "incomingCheckedAt": "2026-12-04T09:10:00.000Z",
+    "incomingFrom": [
+      "install:acb035"
+    ]
+  },
+  "token": {
+    "state": "works",
+    "checkedAt": "2026-12-04T09:10:00.000Z"
+  },
+  "lastRun": {
+    "kind": "sync",
+    "ok": true,
+    "code": null,
+    "at": "2026-12-04T09:00:00.000Z"
+  },
+  "report": {
+    "secretsInRepo": 0,
+    "nestedRepos": [],
+    "housekeeping": 12,
+    "nonDomain": [],
+    "reportAt": "2026-12-04T09:00:00.000Z"
+  },
+  "needs": [
+    {
+      "id": "stale-changes",
+      "fix": "back-up-now",
+      "days": 4,
+      "count": 14
+    }
+  ],
+  "primary": "back-up-now",
+  "others": [
+    {
+      "key": "install:acb035",
+      "name": "MacBook Pro",
+      "lastBackupAt": "2026-12-04T08:52:00.000Z",
+      "lastBackupKnown": true
+    }
+  ]
+}

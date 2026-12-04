@@ -93,7 +93,8 @@
 
 import { createHash } from 'crypto';
 import { createReadStream, existsSync } from 'fs';
-import { lstat, readFile, appendFile, mkdir } from 'fs/promises';
+import { lstat, readFile, appendFile, mkdir, link, unlink } from 'fs/promises';
+import { writeRecorder } from './atomic-write.js';
 import path from 'path';
 import { rawPath, wikiPath } from './files.js';
 import { resolveInsideWiki } from './wiki-read.js';
@@ -384,6 +385,48 @@ export function hashRawSource(absPath) {
   });
 }
 
+/**
+ * Rename one original inside a domain's raw/ folder (v4.12.0, C-12: a garbled
+ * file name put right). The ONLY path into raw/ that changes a name, behind the
+ * same chokepoint as every read: both names through sanitiseSourceName, `from`
+ * through resolveRawSource (contained, a plain file, never a link), `to` inside
+ * raw/ and absent. No clobber: link(from, to) then unlink(from); EEXIST leaves
+ * both names as they were. It runs only inside a Health undo record, which
+ * records the rename BEFORE it happens (so it can be undone); outside one it
+ * refuses and renames nothing.
+ *
+ * Never throws on a refusal: returns { ok:false, reason } with reason one of
+ * 'unsafe' | 'missing' | 'not-a-file' | 'target-exists' | 'same-name' | 'no-undo'.
+ * An undo record that cannot be written throws (undo-copy-failed), as every
+ * Health write does.
+ */
+export async function renameRawSource(domain, fromName, toName) {
+  if (!isSafeDomain(domain)) return { ok: false, reason: 'unsafe' };
+  const to = sanitiseSourceName(toName);
+  if (!to) return { ok: false, reason: 'unsafe' };
+  const from = await resolveRawSource(domain, fromName);
+  if (!from.ok) return { ok: false, reason: from.reason };
+  if (from.filename === to) return { ok: false, reason: 'same-name' };
+  const toAbs = resolveInsideWiki(rawPath(domain), to);
+  if (!toAbs || path.dirname(toAbs) !== path.dirname(from.absPath)) return { ok: false, reason: 'unsafe' };
+  try { await lstat(toAbs); return { ok: false, reason: 'target-exists' }; }
+  catch (err) { if (err.code !== 'ENOENT') return { ok: false, reason: 'unsafe' }; }
+  const recorder = writeRecorder.getStore();
+  if (!recorder || typeof recorder.recordRename !== 'function' || recorder.closed) return { ok: false, reason: 'no-undo' };
+  const sha256 = await hashRawSource(from.absPath);
+  if (!sha256) return { ok: false, reason: 'missing' };
+  await recorder.recordRename(from.absPath, toAbs, { sha256, size: from.bytes });
+  try {
+    await link(from.absPath, toAbs);
+  } catch (err) {
+    if (err.code === 'EEXIST') return { ok: false, reason: 'target-exists' };
+    throw err;
+  }
+  try { await unlink(from.absPath); }
+  catch (err) { await unlink(toAbs).catch(() => {}); throw err; }
+  return { ok: true, from: from.filename, to, absPath: toAbs, sha256, bytes: from.bytes };
+}
+
 // ─────────────────────────────────────────────────────────────────────────
 // Manifest — an append-only JSONL index of what was ingested.
 //
@@ -405,7 +448,7 @@ export function hashRawSource(absPath) {
 // than breaking the reader for every other record.
 // ─────────────────────────────────────────────────────────────────────────
 
-function manifestFilePath(domain) {
+export function manifestFilePath(domain) {
   return path.join(wikiPath(domain), MANIFEST_FILENAME);
 }
 
@@ -448,9 +491,17 @@ export async function appendManifestRecord(domain, record) {
       ...(Number.isInteger(record.keyFacts) && record.keyFacts > 0 ? { keyFacts: record.keyFacts } : {}),
       // A record the no-call path wrote to note the gate's answer; not a reading.
       ...(record.noCall === true ? { noCall: true } : {}),
+      // v4.12.0 (C-12): this record follows a rename of the original on this
+      // computer; the older lines for the old name stay as history (append-only).
+      ...(sanitiseSourceName(record.renamedFrom) ? { renamedFrom: sanitiseSourceName(record.renamedFrom) } : {}),
     });
 
     const target = manifestFilePath(domain);
+    // v4.12.0 (C-12): an append bypasses writeFileAtomic, so inside a Health
+    // undo record the manifest is copied here first, explicitly. A copy that
+    // fails stops the append (the record would otherwise miss it).
+    const recorder = writeRecorder.getStore();
+    if (recorder && typeof recorder.beforeWrite === 'function') await recorder.beforeWrite(target);
     await mkdir(path.dirname(target), { recursive: true });
     await appendFile(target, line + '\n', 'utf8');
     return true;

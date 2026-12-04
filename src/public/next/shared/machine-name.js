@@ -59,3 +59,129 @@ export function machineDisplayName(machine, others = []) {
   if (typeof machine !== 'string' || !machine) return machine;
   return shortMachineNames([machine, ...(Array.isArray(others) ? others : [])]).get(machine) || machine;
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.12.0 (C-1 · C-2): computers, as a person names them.
+//
+// A COMPUTER is the closure of install ids over sibling edges (an edge counts
+// when EITHER side declares it — the source checkout that never backs up must
+// still join), plus every install id found HERE as one group ("this
+// computer"). A machine folder `<host>-<id>` maps to its id; a bare hostname is
+// its own computer. Names: the newest user-given name in the group's files →
+// the newest file name (a default) → the host part tidied → the host part. Two
+// different computers with one name: the second gets " · 2". The raw ids stay
+// in every route, file and data attribute. Existing exports above unchanged.
+// ─────────────────────────────────────────────────────────────────────────
+
+const ID_RE = /^[0-9a-f]{4,16}$/;
+
+/** The install id at the end of a machine folder name, or null (tray-summary's rule). */
+export function installIdOfMachine(machine) {
+  if (typeof machine !== 'string') return null;
+  const i = machine.lastIndexOf('-');
+  if (i <= 0) return null;
+  const tail = machine.slice(i + 1);
+  return ID_RE.test(tail) ? tail : null;
+}
+
+const MODELS = [
+  ['macbook-pro', 'MacBook Pro'], ['macbook-air', 'MacBook Air'], ['mac-mini', 'Mac mini'],
+  ['mac-studio', 'Mac Studio'], ['mac-pro', 'Mac Pro'], ['imac', 'iMac'],
+];
+
+/** "talis-mac-mini" → "Mac mini"; an unknown host part stays as it is. */
+export function tidyHostPart(host) {
+  if (typeof host !== 'string' || !host) return host;
+  let h = host.toLowerCase();
+  const m = h.match(/^[a-z0-9]+s-(.+)$/);       // a leading "<word>s-" possessive
+  if (m && MODELS.some(([k]) => m[1] === k || m[1].startsWith(k + '-'))) h = m[1];
+  for (const [k, label] of MODELS) {
+    if (h === k) return label;
+    if (h.startsWith(k + '-') && /^[0-9]+$/.test(h.slice(k.length + 1))) return label + ' ' + h.slice(k.length + 1);
+  }
+  return host;
+}
+
+/**
+ * @param {{ files?: Array<{id,name,nameSource,siblings,updatedAt}>, installIdsHere?: string[], machinesSeen?: string[] }} p
+ * @returns {Array<{ key, installIds: string[], machineIds: string[], here: boolean, files: object[] }>}
+ *   this computer first, then in first-seen order.
+ */
+export function groupComputers2({ files = [], installIdsHere = [], machinesSeen = [], installIdsSeen = [] } = {}) {
+  const parent = new Map();
+  const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+  const add = (x) => { if (!parent.has(x)) parent.set(x, x); };
+  const union = (a, b) => { add(a); add(b); const ra = find(a); const rb = find(b); if (ra !== rb) parent.set(rb, ra); };
+  const order = [];
+  const note = (k) => { if (!order.includes(k)) order.push(k); };
+  const here = (installIdsHere || []).filter((x) => typeof x === 'string' && ID_RE.test(x));
+  for (const id of here) { add('i:' + id); note('i:' + id); }
+  for (let i = 1; i < here.length; i++) union('i:' + here[0], 'i:' + here[i]);
+  const validFiles = (files || []).filter((f) => f && typeof f.id === 'string' && ID_RE.test(f.id));
+  for (const f of validFiles) {
+    add('i:' + f.id); note('i:' + f.id);
+    for (const s of Array.isArray(f.siblings) ? f.siblings : []) {
+      if (typeof s === 'string' && ID_RE.test(s)) { union('i:' + f.id, 'i:' + s); note('i:' + s); }
+    }
+  }
+  for (const id of installIdsSeen || []) if (typeof id === 'string' && ID_RE.test(id)) { add('i:' + id); note('i:' + id); }
+  const seen = (machinesSeen || []).filter((m) => typeof m === 'string' && m);
+  for (const m of seen) {
+    const id = installIdOfMachine(m);
+    if (id) { add('i:' + id); note('i:' + id); } else { add('h:' + m); note('h:' + m); }
+  }
+  const groups = new Map();
+  for (const k of order) {
+    const r = find(k);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r).push(k);
+  }
+  const hereSet = new Set(here.map((x) => 'i:' + x));
+  const out = [];
+  for (const members of groups.values()) {
+    const installIds = members.filter((k) => k.startsWith('i:')).map((k) => k.slice(2));
+    const machineIds = [...new Set(seen.filter((m) => {
+      const id = installIdOfMachine(m);
+      return id ? installIds.includes(id) : members.includes('h:' + m);
+    }))];
+    out.push({
+      key: installIds[0] ? 'install:' + installIds[0] : 'host:' + members[0].slice(2),
+      installIds,
+      machineIds,
+      here: members.some((k) => hereSet.has(k)),
+      files: validFiles.filter((f) => installIds.includes(f.id)),
+    });
+  }
+  return out.filter((g) => g.here).concat(out.filter((g) => !g.here));
+}
+
+function baseComputerName(group) {
+  const files = (group && group.files) || [];
+  const newest = (list) => list.slice().sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0];
+  const user = newest(files.filter((f) => f.nameSource === 'user' && typeof f.name === 'string' && f.name));
+  if (user) return { name: user.name, named: true };
+  const any = newest(files.filter((f) => typeof f.name === 'string' && f.name));
+  if (any) return { name: any.name, named: true };
+  for (const m of (group && group.machineIds) || []) {
+    const host = hostPart(m);
+    if (host) return { name: tidyHostPart(host), named: false };
+  }
+  return { name: 'A computer', named: false };
+}
+
+/** A group's display name (before " · 2"). */
+export function computerName(group) { return baseComputerName(group).name; }
+
+/** key → {name, named} for every group; a second computer of one name gets " · 2". */
+export function computerNames(groups, { hereName = null } = {}) {
+  const count = new Map();
+  const out = new Map();
+  for (const g of groups || []) {
+    // This computer's own name is its setting (or default), not its files'.
+    const { name, named } = g.here && typeof hereName === 'string' && hereName ? { name: hereName, named: true } : baseComputerName(g);
+    const n = (count.get(name) || 0) + 1;
+    count.set(name, n);
+    out.set(g.key, { name: n > 1 ? `${name} · ${n}` : name, named });
+  }
+  return out;
+}

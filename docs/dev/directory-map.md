@@ -485,3 +485,19 @@ docs/               — user-facing documentation
                     constants BY EXECUTION in scripts/test-spec-working-state.js. Change the store's
                     grammar or a budget and that suite reds until the spec follows.
 ```
+
+## v4.12.0 additions
+
+```
+src/brain/computers.js         — C-1: the computer file (name rule, one writer, reader)
+src/brain/installs.js          — every Curator install on this computer (moved from routes/setup.js)
+src/brain/in-use.js            — C-3: inUseOf, CLIENT_TO_HARNESS (pure)
+src/brain/backup-needs.js      — C-10: Backup's needs as data (pure)
+src/brain/time-machine.js      — C-9: tmutil read-only line
+src/brain/raw-names.js         — C-12: garbled original names (detect, plan, apply)
+src/brain/health-background.js — C-7: the idle background Health scan
+src/routes/computers.js        — /api/computers, PUT /this, /api/presence
+src/routes/raw-names.js        — /api/raw-names/preview, /fix
+scripts/fixtures/contract-v412/ — one example per new response (for the views)
+scripts/measure-health-background.mjs — the C-7 load measurement (not a suite)
+```

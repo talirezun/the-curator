@@ -1,0 +1,46 @@
+{
+  "ok": true,
+  "thisComputer": {
+    "key": "install:f8d40a",
+    "name": "Mac mini",
+    "nameSource": "default",
+    "osName": "Tali’s Mac mini",
+    "defaultName": "Mac mini",
+    "platform": "darwin",
+    "installIds": [
+      "f8d40a"
+    ],
+    "machineIds": [
+      "talis-mac-mini-f8d40a"
+    ],
+    "publishable": true,
+    "reason": null,
+    "published": {
+      "state": "current",
+      "updatedAt": "2026-12-04T09:12:03.000Z"
+    },
+    "lastBackupAt": "2026-12-04T09:00:00.000Z"
+  },
+  "others": [
+    {
+      "key": "install:acb035",
+      "name": "MacBook Pro",
+      "nameSource": "user",
+      "platform": "darwin",
+      "installIds": [
+        "acb035",
+        "17d23c"
+      ],
+      "machineIds": [
+        "talis-macbook-pro-acb035",
+        "talis-macbook-pro-17d23c",
+        "mac-17d23c"
+      ],
+      "named": true,
+      "lastBackupAt": "2026-12-04T08:52:00.000Z",
+      "lastBackupKnown": true
+    }
+  ],
+  "backupsCheckedAt": "2026-12-04T09:10:00.000Z",
+  "syncConfigured": true
+}

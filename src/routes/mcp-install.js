@@ -471,6 +471,21 @@ export async function buildStatus() {
     row.ownFix = v.ownFix || null;
     // v4.11.2 fix round (audit M5): a neutral line, never a fix.
     row.lenientNote = v.lenientNote || null;
+    // v4.12.0 (re-audit A-6): ONE verdict with the doors. A working entry in
+    // a file with comments or trailing commas, for an app whose tolerance is
+    // unverified, reads Ready + the neutral line on the doors; here it read
+    // `cant-read` and counted TO FIX. It now reads `connected` with that same
+    // line as the row's reason. Only the WORDS change: every installer file
+    // keeps its own `cant-read`/`jsonc` state and action 'none', so Install
+    // for me still never rewrites the file (the planner re-reads and refuses
+    // `jsonc` on its own — mcp-install.js is untouched).
+    if (row.status === 'cant-read' && row.lenientNote && !row.ownFix && v.namedOwn === true
+      && Array.isArray(row.files) && row.files.some((f) => f.state === 'cant-read')
+      && row.files.every((f) => f.state !== 'cant-read' || f.reason === 'jsonc')
+      && row.files.every((f) => f.state !== 'differs')) {
+      row.status = 'connected';
+      row.reason = { code: 'jsonc_unverified', message: `${row.lenientNote.text}.` };
+    }
     // v4.11.2 fix round (audit M4 b): the installer's own reading found the
     // entry's launch files gone (needs-update, `launch_file_missing`) — the
     // same broken entry, whichever reader saw it first.

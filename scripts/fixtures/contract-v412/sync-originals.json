@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "count": 97,
+  "bytes": 432013312,
+  "domains": [
+    {
+      "domain": "early-computing",
+      "count": 34,
+      "bytes": 188743680,
+      "revealable": true
+    }
+  ],
+  "list": "early-computing/raw/Block Labs’ OCC.pdf",
+  "listTruncated": false,
+  "garbled": {
+    "count": 9,
+    "domains": [
+      "early-computing",
+      "reading"
+    ]
+  },
+  "timeMachine": "no-disk",
+  "platform": "darwin"
+}

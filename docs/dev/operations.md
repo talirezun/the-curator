@@ -136,3 +136,11 @@ offline suites for the Windows app run on any OS with injected platform and path
 `test-paths-win32.js`, `test-desktop-win-build.js`, `test-desktop-update-win32.js`,
 `test-desktop-shell-win32.js`, `test-win-folder-access.js`, `test-windows-words.js` (all in
 `scripts/run-tests.js`).
+
+## v4.12.0 environment
+
+- `CURATOR_BG_HEALTH=1` — run the background Health scan in a test or isolated
+  run (it is off whenever `CURATOR_TEST_USER_DATA_DIR` is set).
+- `CURATOR_NO_BG_HEALTH=1` — never run it (wins over the above).
+- `node scripts/measure-health-background.mjs [pages]` — the event-loop delay
+  of a cold background scan on a synthetic domain (default 3,500 pages).

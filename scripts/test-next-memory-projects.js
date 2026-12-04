@@ -581,6 +581,7 @@ const EXPECTED = [
   // three-segment suffix route, so it cannot shadow, or be shadowed by,
   // either two-segment read below; its position here is readability.
   ['get', '/:domain/:project/capture'],
+  ['get', '/:domain/:project/sessions'],   // v4.12.0 (C-5, package A): read-only, paged
   ['get', '/:domain/:project'],
   ['get', '/:project'],
 ];

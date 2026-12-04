@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { execFile } from 'child_process';
 import {
   isConfigured, getStatus, getBackupReport, getPendingChanges, getRemoteStatus, remoteErrorMessage, setup, preflightSetup, syncRefusalOf,
   SETUP_MODES, push, pull, sync, disconnect, setAsideForeignSyncRepo, describeSyncError, remoteErrorCode, replaceToken, REPLACE_TOKEN_MESSAGES,
@@ -84,6 +85,106 @@ router.get('/status', async (req, res) => {
     res.json(await getStatus());
   } catch (err) {
     res.status(500).json(describeSyncError(err));
+  }
+});
+
+// ── v4.12.0 (C-9 · C-10 · C-11): the Backup page ─────────────────────────────
+// The page's ONE read. Local: the remote check's cached result, never a fetch.
+router.get('/overview', async (req, res) => {
+  try {
+    const { isConfigured: configured, getSyncOverview } = await import('../brain/sync.js');
+    if (!configured()) {
+      return res.status(409).json({ ok: false, code: 'sync-not-configured', error: 'Backup is not connected on this computer.' });
+    }
+    const o = await getSyncOverview();
+    let others = [];
+    let thisComputer = o.thisComputer;
+    try {
+      const { readComputers } = await import('./computers.js');
+      const c = await readComputers();
+      others = c.others.map((x) => ({ key: x.key, name: x.name, lastBackupAt: x.lastBackupAt, lastBackupKnown: x.lastBackupKnown }));
+      thisComputer = { key: c.thisComputer.key, name: c.thisComputer.name, ...o.thisComputer };
+    } catch { /* names unknown: keys only */ }
+    res.json({ ok: true, ...o, thisComputer, others });
+  } catch (err) {
+    res.status(500).json(describeSyncError(err));
+  }
+});
+
+// The original files that stay on this computer (raw/, git-ignored by design).
+// Works connected or not; lstat only; the Time Machine line on macOS only.
+router.get('/originals', async (req, res) => {
+  try {
+    const { getOriginals } = await import('../brain/sync.js');
+    const { timeMachineState } = await import('../brain/time-machine.js');
+    const { countGarbledNames } = await import('../brain/raw-names.js');
+    const { getDomainsDir } = await import('../brain/config.js');
+    const o = await getOriginals();
+    let garbledCount = 0;
+    const garbledDomains = [];
+    for (const d of o.domains) {
+      if (d.readonly) continue;
+      const n = await countGarbledNames(d.domain);
+      if (Number.isInteger(n) && n > 0) { garbledCount += n; garbledDomains.push(d.domain); }
+    }
+    let timeMachine = null;
+    try { timeMachine = await timeMachineState(getDomainsDir()); } catch { timeMachine = null; }
+    res.json({
+      ok: true, count: o.count, bytes: o.bytes,
+      domains: o.domains.map(({ readonly, ...rest }) => rest),
+      list: o.list, listTruncated: o.listTruncated,
+      garbled: { count: garbledCount, domains: garbledDomains },
+      timeMachine,
+      platform: process.platform,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, code: 'originals-failed', error: 'The Curator could not read the original files.' });
+  }
+});
+
+let revealOriginals = (dir, cb) => {
+  if (process.platform === 'darwin') return execFile('open', [dir], (err) => cb(err || null));
+  if (process.platform === 'win32') return execFile('explorer.exe', [dir], () => cb(null));
+  return cb(Object.assign(new Error('unsupported'), { code: 'reveal-unsupported' }));
+};
+/** TEST-ONLY: replace the folder opener. */
+export function __setOriginalsRevealerForTest(fn) { if (typeof fn === 'function') revealOriginals = fn; }
+let revealPlatform = () => process.platform;
+/** TEST-ONLY */
+export function __setRevealPlatformForTest(fn) { revealPlatform = typeof fn === 'function' ? fn : () => process.platform; }
+
+// Show in Finder / Explorer for ONE domain's raw/ folder. The body names a
+// domain only (checked against listDomains); the folder is realpath-contained
+// in that domain. Never a path from the body.
+router.post('/originals/reveal', guardConcurrent('show the original files'), async (req, res) => {
+  const domain = req.body && typeof req.body.domain === 'string' ? req.body.domain : '';
+  if (revealPlatform() !== 'darwin' && revealPlatform() !== 'win32') {
+    return res.status(501).json({ ok: false, code: 'reveal-unsupported', error: 'Showing a folder is not available on this system.' });
+  }
+  try {
+    const { listDomains, domainPath } = await import('../brain/files.js');
+    if (!domain || !(await listDomains()).includes(domain)) {
+      return res.status(404).json({ ok: false, code: 'no-originals', error: 'That domain has no original files here.' });
+    }
+    const { lstat, realpath } = await import('fs/promises');
+    const pathMod = (await import('path')).default;
+    const dom = domainPath(domain);
+    const raw = pathMod.join(dom, 'raw');
+    let ok = false;
+    try {
+      const st = await lstat(raw);
+      if (st.isDirectory() && !st.isSymbolicLink()) {
+        const [rr, rd] = await Promise.all([realpath(raw), realpath(dom)]);
+        ok = rr === pathMod.join(rd, 'raw');
+      }
+    } catch { ok = false; }
+    if (!ok) return res.status(404).json({ ok: false, code: 'no-originals', error: 'That domain has no original files here.' });
+    revealOriginals(raw, (err) => {
+      if (err) return res.status(500).json({ ok: false, code: 'reveal-failed', error: 'The folder could not be opened.' });
+      res.json({ ok: true });
+    });
+  } catch {
+    res.status(500).json({ ok: false, code: 'reveal-failed', error: 'The folder could not be opened.' });
   }
 });
 

@@ -130,10 +130,18 @@ const SAFE_SLUG = /^[a-z0-9][a-z0-9._-]{0,127}$/i;
  * `o.remembered` / `o.readonly`: see countChoicesAndFree (REAUDIT minor 4).
  */
 export async function recordHealthSummary(domain, report, o = {}) {
-  if (typeof domain !== 'string' || !SAFE_SLUG.test(domain) || !report) return;
+  if (typeof domain !== 'string' || !SAFE_SLUG.test(domain) || !report) return { recorded: false, reason: 'invalid' };
   const scannedAt = typeof report.scannedAt === 'string' && Number.isFinite(Date.parse(report.scannedAt))
     ? report.scannedAt : new Date().toISOString();
-  const logMark = await wikiLogMark(domain);
+  // v4.12.0 (C-7, CONTRACT §0.8): the mark is taken BEFORE the scan by the
+  // caller (scanAndRecord) and passed in; a mark that moved while the scan ran
+  // (an ingest wrote log.md meanwhile) is a reading of an older wiki — it is
+  // NOT recorded (the next scan tries again). A caller with no mark (none
+  // left in the app) keeps the old order.
+  const hasMark = Object.prototype.hasOwnProperty.call(o, 'logMark');
+  const now = await wikiLogMark(domain);
+  if (hasMark && (o.logMark ?? null) !== (now ?? null)) return { recorded: false, reason: 'mark-moved' };
+  const logMark = hasMark ? (o.logMark ?? null) : now;
   try {
     await mutate((all) => {
       const prev = all[domain];
@@ -144,9 +152,56 @@ export async function recordHealthSummary(domain, report, o = {}) {
       all[domain] = { count: countOpenIssues(report), choices, free, scannedAt, logMark };
       return true;
     });
+    return { recorded: true, reason: null };
   } catch (err) {
     process.stderr.write(`[health-summary] could not record ${domain}: ${err && err.message}\n`);
+    return { recorded: false, reason: 'error' };
   }
+}
+
+let _scanFn = null;
+/** TEST-ONLY: replace the scan (domain, opts) → report, or null to restore. */
+export function __setScanForTest(fn) { _scanFn = typeof fn === 'function' ? fn : null; }
+
+/**
+ * v4.12.0 (C-7): the ONE scan-and-keep path, used by GET /api/health/:domain
+ * and the background scheduler. The log mark is taken BEFORE the scan; the
+ * record is refused when it moved. Read-only on the wiki; writes only the kept
+ * summary. No provider call (remembered duplicate pairs are read from disk).
+ *
+ * @returns {Promise<{ report, recorded: boolean, reason: string|null }>}
+ */
+const _routeScans = new Map();   // domain → count of scan-route requests in flight
+/** Is a Health scan route request reading this domain now? (the background gate) */
+export function isScanInFlight(domain) { return (_routeScans.get(domain) || 0) > 0; }
+
+export async function scanAndRecord(domain, { source = 'route', noCache = false } = {}) {
+  if (source !== 'route') return scanAndRecordNow(domain, { source, noCache });
+  _routeScans.set(domain, (_routeScans.get(domain) || 0) + 1);
+  try { return await scanAndRecordNow(domain, { source, noCache }); }
+  finally {
+    const n = (_routeScans.get(domain) || 1) - 1;
+    if (n > 0) _routeScans.set(domain, n); else _routeScans.delete(domain);
+  }
+}
+
+async function scanAndRecordNow(domain, { source, noCache }) {
+  const logMark = await wikiLogMark(domain);
+  const { scanWiki, collapseRepeatedLinks } = await import('./health.js');
+  const raw = _scanFn ? await _scanFn(domain, { noCache, source }) : await scanWiki(domain, noCache ? { noCache: true } : {});
+  const report = collapseRepeatedLinks(raw);
+  let remembered = [];
+  try {
+    const { semanticRememberedPairs } = await import('./health-ai.js');
+    remembered = (await semanticRememberedPairs(domain)).pairs || [];
+  } catch { remembered = []; }
+  let readonly = false;
+  try {
+    const { isDomainReadonly } = await import('./files.js');
+    readonly = await isDomainReadonly(domain);
+  } catch { readonly = false; }
+  const rec = await recordHealthSummary(domain, report, { remembered, readonly, logMark });
+  return { report, recorded: !!(rec && rec.recorded), reason: rec ? rec.reason : null };
 }
 
 /**

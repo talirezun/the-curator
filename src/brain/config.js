@@ -10,6 +10,7 @@
  *
  * (Two TEST-ONLY seams sit above all of these — see getDomainsDir.)
  */
+import { cleanComputerName } from './computer-name-rule.js';  // a leaf: no imports
 import { readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from 'fs';
 import path from 'path';
 import { createHash } from 'crypto';
@@ -1283,6 +1284,36 @@ export function setSetupTools(ids) {
 }
 
 /**
+ * This computer's friendly name (v4.12.0, C-1): a this-install setting, never
+ * synced. Validated by computers.js cleanComputerName on read AND write; a
+ * refused stored value reads as absent (the default name is then used).
+ * `null`/'' clears it (back to the default). Throws a 400-shaped error on an
+ * invalid name; the usual config_unreadable rule applies to the write.
+ */
+export function getComputerName() {
+  const cfg = readRaw();
+  return cleanComputerName(cfg.computerName);
+}
+
+export function setComputerName(name) {
+  const cfg = readRaw();
+  if (name === null || name === undefined || name === '') {
+    delete cfg.computerName;
+  } else {
+    const clean = cleanComputerName(name);
+    if (!clean) {
+      const e = new Error('A computer\u2019s name is 1\u201340 characters, with no slashes or colons.');
+      e.status = 400;
+      e.code = 'invalid-name';
+      throw e;
+    }
+    cfg.computerName = clean;
+  }
+  writeRaw(cfg);
+  return getComputerName();
+}
+
+/**
  * Tools the user NAMED in the Setup check that no adapter knows (v3.78.0) —
  * "Custom tool…". Stored as the display names the user typed (already
  * normalised by the route with `normaliseHarness`), per machine, never synced.
@@ -2189,3 +2220,4 @@ export function setContextWindowSettings(patch) {
   writeRaw(cfg);
   return { ok: true, settings: getContextWindowSettings() };
 }
+
