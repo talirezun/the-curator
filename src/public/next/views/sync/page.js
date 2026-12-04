@@ -46,7 +46,7 @@ import { explainerMark } from '../../shared/explainer.js';
 import { fmtCount } from '../../shared/format.js';
 import {
   SYNC_TABS_ID, SYNC_TAB_ITEMS, MORE_IN_PRO_LINE, SYNC_UNDO_NOTE, MENU_NOTE, TAB_LEDES, TOKEN_FACT,
-  splitFirstSentence, supportLine, domainWord,
+  splitFirstSentence, supportLine, domainWord, domainShown,
 } from './model.js';
 
 function esc(s) {
@@ -396,7 +396,7 @@ export function originalsDrawerBody(d, garbledHtml) {
   const doms = drawerGroup({
     label: 'By domain · ' + fmtCount(d.domains.length),
     rows: d.domains.map((x) => ({
-      kind: 'off', title: x.domain, sub: x.meta,
+      kind: 'off', title: x.name || x.domain, sub: x.meta,
       action: x.revealable ? { kind: 'quiet', label: d.revealWord, attrs: { 'data-syn-act': 'reveal', 'data-domain': x.domain } } : null,
     })),
   });
@@ -421,7 +421,7 @@ export function connectionDrawerBody(facts, busy) {
 
 /** The changes drawer's body (Simple): what Back up now sends, by domain. */
 export function changesDrawerBody(f) {
-  const rows = f.pendingDomains.map((d) => ({ kind: 'needs-you', title: d.domain, sub: fmtCount(d.count) + (d.count === 1 ? ' change' : ' changes') + ' to send' }));
+  const rows = f.pendingDomains.map((d) => ({ kind: 'needs-you', title: domainShown(d), sub: fmtCount(d.count) + (d.count === 1 ? ' change' : ' changes') + ' to send' }));
   return (rows.length ? drawerGroup({ label: 'To send · by domain', rows }) : '')
     + (f.incoming > 0 ? drawerNote(fmtCount(f.incoming) + (f.incoming === 1 ? ' change waits' : ' changes wait') + ' on GitHub to come here; Back up now also brings them in.') : '')
     + drawerNote('More in Pro: the list of files, Push only and Pull only.');

@@ -85,6 +85,20 @@ section('§1 the headline rule (C-11)');
   ok(SM.backupHeadline(n.f).lead === '14 changes' && /not backed up\.$/.test(SM.backupHeadline(n.f).rest), 'b2: "14 changes on this computer are not backed up."');
   const unread = SAFE(); unread.overview = null; unread.status = { ...unread.status, changesCount: null };
   ok(SM.backupHeadline(render(unread).f).lead === 'The changes here could not be counted.', 'a count not taken is said, never 0');
+  // Audit F2: with NOTHING pending, every need (and a held-back file) still
+  // keeps "backed up" out of the headline — per need id.
+  for (const id of ['stale-changes', 'never-backed-up', 'token-refused', 'last-run-failed', 'merge-stopped', 'secret-in-repo', 'nested-repo', 'some-future-need']) {
+    const w = SAFE(); w.overview.thisComputer.pending = 0; w.overview.needs = [{ id, count: 1, days: 4 }]; w.overview.headline.wikiBackedUp = false;
+    const h = SM.backupHeadline(render(w).f);
+    ok(!/backed up\./i.test(h.lead) && !/Everything/.test(h.lead) && h.lead === 'Backup needs you.' && h.rest.length > 0, 'pending 0 + need ' + id + ': never "backed up" (' + h.lead + ' ' + h.rest + ')', JSON.stringify(h));
+  }
+  {
+    const w = SAFE(); w.overview.thisComputer.pending = 0; w.overview.needs = []; w.status.heldBack = 3; w.overview.headline.wikiBackedUp = false;
+    const h = SM.backupHeadline(render(w).f);
+    ok(h.lead === '3 files are not backed up.' && /never sent/.test(h.rest), 'pending 0 + 3 held back: "3 files are not backed up."', JSON.stringify(h));
+    const w2 = SAFE(); w2.overview.thisComputer.pending = 0; w2.overview.needs = []; w2.overview.headline.wikiBackedUp = false;
+    ok(SM.backupHeadline(render(w2).f).lead === 'Not everything is backed up.', 'the server’s wikiBackedUp false wins over a pending of 0');
+  }
   // DUMB CROSS-CHECK: the sentence itself, grepped from the rendered pages.
   for (const pro of [false, true]) {
     const page = render({ ...SAFE(), pro }).html;
@@ -152,7 +166,7 @@ section('§4 the rows (b1 · b2)');
   ok(JSON.stringify(ids(s.rowsHtml)) === '["originals","connection"]', 'safe: no Changes row at 0; originals, then Connection', ids(s.rowsHtml).join(','));
   ok(JSON.stringify(ids(render(NEEDY()).rowsHtml)) === '["changes","originals","connection"]', 'with changes: Changes first');
   const n = text(render(NEEDY()).rowsHtml);
-  ok(/14 changes here · 3 from MacBook Pro to bring in/.test(n) && /in 3 domains · early-computing 9 · night-sky 3 · reading 2/.test(n), 'the Changes row says both directions and by domain', n);
+  ok(/14 changes here · 3 from MacBook Pro to bring in/.test(n) && /in 3 domains · Early Computing 9 · Night Sky 3 · Reading 2/.test(n) && !/early-computing/.test(n), 'the Changes row says both directions and by domain, by display NAME (D4)', n);
   ok(/97 original files are only on this computer/.test(text(s.rowsHtml)) && /Not in the backup/.test(text(s.rowsHtml)) && /data-state="off"/.test(s.rowsHtml), 'the originals row: ○ Not in the backup (never ◆)');
   ok(/See which files ›/.test(s.rowsHtml), 'the originals row links "See which files ›"');
   ok(/Connected to you\/my-brain/.test(text(s.rowsHtml)) && /Token works/.test(text(s.rowsHtml)) && /branch main · this folder: ~\/Curator\/domains/.test(text(s.rowsHtml)), 'the Connection row: repo, branch, folder, Token works');

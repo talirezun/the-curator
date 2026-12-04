@@ -116,6 +116,64 @@ const st2 = await call('GET', '/status');
 ok(st2.body.needs.some((n) => n.id === 'merge-stopped') && st2.body.needsCount >= 1, 'MERGE_HEAD present: merge-stopped need', JSON.stringify(st2.body.needs));
 rmSync(path.join(TMP, 'gitdir', 'MERGE_HEAD'));
 
+// ── §4 (fix round 1) ─────────────────────────────────────────────────────
+section('§4 by domain, display names, the oldest change, held-back files (audit F2 F3 F4) — and the REAL output through the page’s model (F6)');
+{
+  const SM = await import('../src/public/next/views/sync/model.js');
+  // F3: byDomain is an object; rows carry display NAMES; '.curator' is never a
+  // row; loose files at the top get plain words.
+  writeFileSync(path.join(DOM, 'early', 'CLAUDE.md'), '# Domain: Early Computing\n');
+  writeFileSync(path.join(DOM, 'reading', 'wiki', 'r.md'), '# r\n');
+  writeFileSync(path.join(DOM, 'loose.md'), '# loose\n');
+  mkdirSync(path.join(DOM, '.curator', 'computers'), { recursive: true });
+  writeFileSync(path.join(DOM, '.curator', 'computers', 'zz9999.json'), '{}\n');
+  r = await call('GET', '/overview');
+  const pd = r.body.thisComputer.pendingDomains;
+  ok(Array.isArray(pd) && pd.length === 3, 'pendingDomains: one row per domain plus the top of the folder (not [] — byDomain is an object)', JSON.stringify(pd));
+  ok(pd.some((d) => d.domain === 'early' && d.name === 'Early Computing' && d.count === 2), 'a domain’s row carries its display name', JSON.stringify(pd));
+  ok(pd.some((d) => d.domain === '' && d.name === 'files at the top of the folder'), 'loose files: "files at the top of the folder"');
+  ok(!pd.some((d) => d.domain === '.curator'), '.curator is never a row');
+  // F6: the real answer through the page's own model.
+  const og = await call('GET', '/originals');
+  const stn = await call('GET', '/status');
+  const f = SM.backupFacts({ status: stn.body, overview: r.body, originals: og.body, computers: null });
+  const rows = SM.backupRows(f, Date.now());
+  const ch = rows.find((x) => x.id === 'changes');
+  ok(ch && /Early Computing 2/.test(ch.meta) && !/\bearly 2\b/.test(ch.meta) && /top of the folder/.test(ch.meta), 'the Changes row (real route → backupFacts → backupRows) names domains, never slugs', ch && ch.meta);
+  ok(f.pending === r.body.thisComputer.pending && f.pending >= 4, 'backupFacts reads the real pending', JSON.stringify({ f: f.pending, r: r.body.thisComputer.pending }));
+  const odm = SM.originalsDrawerModel(og.body);
+  ok(odm && odm.domains.some((d) => d.name === 'Early Computing'), 'the original-files drawer (real /originals) says the display name', JSON.stringify(odm && odm.domains));
+  // F4: a file arriving today with a 2019 mtime is NOT a 4-year-old change.
+  await sync.push();
+  writeFileSync(path.join(DOM, 'reading', 'wiki', 'old.md'), '# from 2019\n');
+  const { utimesSync } = await import('node:fs');
+  utimesSync(path.join(DOM, 'reading', 'wiki', 'old.md'), new Date('2019-03-01T00:00:00Z'), new Date('2019-03-01T00:00:00Z'));
+  r = await call('GET', '/overview');
+  const oldest = Date.parse(r.body.thisComputer.oldestPendingAt);
+  ok(Number.isFinite(oldest) && Date.now() - oldest < 60 * 60 * 1000, 'oldestPendingAt uses the later of mtime and ctime (a 2019 mtime arriving now is fresh)', r.body.thisComputer.oldestPendingAt);
+  ok(!r.body.needs.some((n) => n.id === 'stale-changes'), '… so no stale-changes need', JSON.stringify(r.body.needs));
+  // F2: a held-back file with nothing pending: never "backed up".
+  await sync.push();
+  // An AI plugin's settings holding a key: Sync holds it back (never sent).
+  mkdirSync(path.join(DOM, '.obsidian', 'plugins', 'ai'), { recursive: true });
+  writeFileSync(path.join(DOM, '.obsidian', 'plugins', 'ai', 'data.json'), JSON.stringify({ apiKey: 'k'.repeat(24) }));
+  r = await call('GET', '/overview');
+  const stHeld = await call('GET', '/status');
+  ok(r.body.thisComputer.pending === 0 && stHeld.body.heldBack >= 1, 'a key in a plugin’s settings: nothing pending, held back', JSON.stringify({ p: r.body.thisComputer.pending, h: stHeld.body.heldBack }));
+  ok(r.body.headline.wikiBackedUp === false, 'the server’s headline: wikiBackedUp false while a file is held back');
+  const fh = SM.backupFacts({ status: stHeld.body, overview: r.body, originals: null, computers: null });
+  const hh = SM.backupHeadline(fh);
+  ok(!/backed up\./.test(hh.lead) || /not backed up/.test(hh.lead), 'the page’s headline (real route) never says "backed up" above it', JSON.stringify(hh));
+  // F6: the raw-names preview, real, through garbledPreviewModel.
+  const rnRouter = (await import('../src/routes/raw-names.js')).default;
+  const app2 = express(); app2.use(express.json()); app2.use('/api/raw-names', rnRouter);
+  const s2 = await new Promise((res) => { const x = app2.listen(0, '127.0.0.1', () => res(x)); });
+  const pv = await fetch(`http://127.0.0.1:${s2.address().port}/api/raw-names/preview`).then((x) => x.json());
+  const pm = SM.garbledPreviewModel(pv);
+  ok(pm && pm.items.length === 1 && pm.items[0].to === 'Block Labs’ OCC.pdf' && pm.fixable === 1 && /^rn-/.test(pm.basis), 'the real preview through garbledPreviewModel', JSON.stringify(pm));
+  s2.close();
+}
+
 server.close();
 rmSync(TMP, { recursive: true, force: true });
 console.log(`\ntest-originals-route: ${pass} passed, ${fail} failed`);

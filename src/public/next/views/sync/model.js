@@ -354,6 +354,9 @@ export function backupFacts(r) {
     primary: ov ? (ov.primary === 'back-up-now' ? 'back-up-now' : null)
       : ((pending !== null && pending > 0) || needs.length ? 'back-up-now' : null),
     originals,
+    // The server's one answer to "is the wiki backed up?" (pending 0, no
+    // need, nothing held back); null before /overview answers (audit F2).
+    wikiBackedUp: ov && ov.headline && typeof ov.headline.wikiBackedUp === 'boolean' ? ov.headline.wikiBackedUp : null,
     folder: (typeof st.workTreeShown === 'string' && st.workTreeShown) || (typeof st.workTree === 'string' && st.workTree) || null,
     report: ov && ov.report ? ov.report : null,
     // Files Sync never sends (a credential-shaped name): said, never counted.
@@ -374,6 +377,19 @@ export function backupHeadline(f) {
     return { lead: plural(f.pending, 'change', 'changes'), rest: (f.pending === 1 ? 'on this computer is' : 'on this computer are') + ' not backed up.' };
   }
   if (!f.lastBackupAt) return { lead: 'Not backed up yet.', rest: 'Back up now sends this computer’s wiki to GitHub.' };
+  // NEVER "backed up" above a need or a held-back file (audit F2): the
+  // headline says the first need in its own words; the server's
+  // wikiBackedUp === false wins over a pending of 0.
+  const needs = Array.isArray(f.needs) ? f.needs : [];
+  if (needs.length) {
+    const first = needItems(f)[0];
+    return { lead: 'Backup needs you.', rest: first ? first.reason.replace(/\.?$/, '.') : '' };
+  }
+  if (f.heldBack) {
+    return { lead: plural(f.heldBack, 'file is', 'files are') + ' not backed up.',
+      rest: (f.heldBack === 1 ? 'It looks like a key or password, so it is never sent.' : 'They look like keys or passwords, so they are never sent.') };
+  }
+  if (f.wikiBackedUp === false) return { lead: 'Not everything is backed up.', rest: '' };
   const o = f.originals;
   // Only a MEASURED zero of originals may say everything (C-11).
   if (o && o.count === 0) return { lead: 'Everything is backed up.', rest: '' };
@@ -516,7 +532,7 @@ export function backupRows(f, now) {
     rows.push({
       id: 'changes', icon: 'sync',
       title: plural(f.pending, 'change', 'changes') + ' here' + (f.incoming > 0 ? ' · ' + fmtCount(f.incoming) + (from ? ' from ' + from : ' from GitHub') + ' to bring in' : ''),
-      meta: doms.length ? 'in ' + plural(doms.length, 'domain', 'domains') + ' · ' + doms.map((d) => d.domain + ' ' + fmtCount(d.count)).join(' · ') : 'the files changed here since the last backup',
+      meta: doms.length ? domainCountsWords(doms) : 'the files changed here since the last backup',
       opens: true,
     });
   }
@@ -540,6 +556,28 @@ export function backupRows(f, now) {
     opens: true,
   });
   return rows;
+}
+
+/** A row's shown name: the display name the server sent, never a bare slug when one is known (D4). */
+export function domainShown(d) {
+  if (d && typeof d.name === 'string' && d.name) return d.name;
+  if (d && d.domain === '') return 'files at the top of the folder';
+  return d && typeof d.domain === 'string' ? d.domain : '';
+}
+
+/**
+ * "in 3 domains · Early Computing 9 · Night Sky 3 · Reading 2" — at most
+ * three named, the rest said as "and N more" (G5). PURE.
+ */
+export function domainCountsWords(doms) {
+  const list = (doms || []).filter((d) => d && d.domain !== '.curator');
+  const named = list.filter((d) => d.domain !== '');
+  const loose = list.find((d) => d.domain === '');
+  const shown = list.slice(0, 3).map((d) => domainShown(d) + ' ' + fmtCount(d.count));
+  const more = list.length - shown.length;
+  return (named.length ? 'in ' + plural(named.length, 'domain', 'domains') : 'outside any domain')
+    + (loose && named.length ? ' and the top of the folder' : '')
+    + ' · ' + shown.join(' · ') + (more > 0 ? ' · and ' + fmtCount(more) + ' more' : '');
 }
 
 /** Pro's tabs, each only when it holds something (C-11). Now is always first. */
@@ -567,7 +605,7 @@ export function originalsDrawerModel(og) {
   };
   return {
     line: plural(o.count, 'file', 'files') + (n(o.bytes) !== null ? ' · ' + fmtSize(o.bytes) : '') + ' · in ' + plural(domains.length, 'domain', 'domains'),
-    domains: domains.map((d) => ({ domain: d.domain, meta: plural(n(d.count) || 0, 'file', 'files') + (n(d.bytes) !== null ? ' · ' + fmtSize(d.bytes) : ''), revealable: d.revealable === true })),
+    domains: domains.map((d) => ({ domain: d.domain, name: domainShown(d), meta: plural(n(d.count) || 0, 'file', 'files') + (n(d.bytes) !== null ? ' · ' + fmtSize(d.bytes) : ''), revealable: d.revealable === true })),
     revealWord: win ? BACKUP_VERBS.SHOW_IN_EXPLORER : BACKUP_VERBS.SHOW_IN_FINDER,
     // `null` says nothing (Windows, Linux, tmutil missing or slow) — C-9.
     timeMachine: Object.prototype.hasOwnProperty.call(TM, o.timeMachine) ? TM[o.timeMachine] : null,

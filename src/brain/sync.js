@@ -5062,8 +5062,11 @@ export async function oldestPendingAt({ lastSync = null } = {}) {
       const st = localPathState(base, f.path);
       if (st.state !== 'present') continue;
       existing++;
-      const m = st.st && st.st.mtimeMs;
-      if (Number.isFinite(m) && m < oldest) oldest = m;
+      // The LATER of mtime and ctime (audit F4): a file copied or unpacked
+      // with its old mtime kept (a 2019 PDF) arrived when its ctime says, so
+      // it never makes a fresh change read as days old.
+      const m = st.st ? Math.max(Number(st.st.mtimeMs) || 0, Number(st.st.ctimeMs) || 0) : NaN;
+      if (Number.isFinite(m) && m > 0 && m < oldest) oldest = m;
     }
     deletionsOnly = files.length > 0 && existing === 0;
   } catch { /* unknown */ }
@@ -5110,6 +5113,25 @@ async function statusNeeds({ pending, lastSync }) {
   } catch { return { needs: [], needsCount: 0 }; }
 }
 
+/**
+ * `byDomain` ({top folder: count}) as the Backup page's rows (audit F3; it
+ * is an OBJECT, so the old `.map` threw and every row was lost). Each row
+ * carries the domain's display NAME (never the slug on screen, D4). The
+ * app's own `.curator` folder is never a row (its files are still counted
+ * in `pending`); '' — files at the top of the knowledge folder — gets plain
+ * words. Largest first, then by name.
+ */
+export async function pendingDomainRows(byDomain) {
+  const { domainDisplayName } = await import('./files.js');
+  const rows = [];
+  for (const [domain, count] of Object.entries(byDomain || {})) {
+    if (domain === '.curator' || !Number.isInteger(count) || count <= 0) continue;
+    const name = domain === '' ? 'files at the top of the folder' : await domainDisplayName(domain);
+    rows.push({ domain, name, count });
+  }
+  return rows.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
 /** The Backup page's ONE read (C-11). Local; the remote check's cached result only. */
 export async function getSyncOverview() {
   if (!isConfigured()) return { configured: false };
@@ -5121,7 +5143,7 @@ export async function getSyncOverview() {
   let pendingDomains = [];
   try {
     const pend = await getPendingChanges({ cap: 0 });
-    pendingDomains = ((pend && pend.up && pend.up.byDomain) || []).map((d) => ({ domain: d.domain, count: d.count }));
+    pendingDomains = await pendingDomainRows((pend && pend.up && pend.up.byDomain) || {});
   } catch { pendingDomains = []; }
   const originals = await getOriginals({ listCap: 0 }).catch(() => null);
   // GitHub's side, from origin/main (no fetch): files and domains, cached by sha.
@@ -5138,7 +5160,9 @@ export async function getSyncOverview() {
   } catch { /* partial */ }
   return {
     configured: true,
-    headline: { wikiBackedUp: pendingCount === 0 && needs.length === 0, originals: originals ? { count: originals.count, bytes: originals.bytes } : null },
+    // "Backed up" only when nothing waits, nothing needs you and nothing is
+    // held back (a credential-shaped file Sync never sends) — audit F2.
+    headline: { wikiBackedUp: pendingCount === 0 && needs.length === 0 && !(Number.isInteger(st.heldBack) && st.heldBack > 0), originals: originals ? { count: originals.count, bytes: originals.bytes } : null },
     thisComputer: { lastBackupAt: st.lastSync || null, pending: pendingCount, pendingDomains, oldestPendingAt: ns.oldestPendingAt },
     remote,
     token: { state: ns.token, checkedAt: ns.tokenCheckedAt },
@@ -5206,7 +5230,8 @@ export async function getOriginals({ listCap = ORIGINALS_LIST_CAP } = {}) {
     } catch { revealable = false; }
     let readonly = false;
     try { readonly = await isDomainReadonly(d); } catch { readonly = false; }
-    domains.push({ domain: d, count: c, bytes: b, revealable, ...(readonly ? { readonly: true } : {}) });
+    const { domainDisplayName } = await import('./files.js');
+    domains.push({ domain: d, name: await domainDisplayName(d), count: c, bytes: b, revealable, ...(readonly ? { readonly: true } : {}) });
     count += c; bytes += b;
   }
   return { count, bytes, domains, list: lines.join('\n'), listTruncated: truncated };

@@ -8364,10 +8364,15 @@ when every domain fails the answer is 500 `raw-names-failed` (507
 line with trailing spaces is updated too (the spaces kept).
 
 ### GET /api/sync/overview · GET /api/sync/originals · POST /api/sync/originals/reveal
-Overview: `headline`, `thisComputer` (pending, by domain, `oldestPendingAt`),
-`remote`, `token`, `lastRun`, `report`, `needs`, `primary`, `others`; 409
-`sync-not-configured`. Originals: `count`, `bytes`, `domains[]`
-(`revealable`), `list` (≤ 2,000 relative paths), `listTruncated`, `garbled`,
+Overview: `headline` (`wikiBackedUp` is true only with nothing pending, no
+need and nothing held back; the page never says "backed up" otherwise),
+`thisComputer` (pending; `pendingDomains[] {domain, name, count}` — `name` is
+the display name, `''` is "files at the top of the folder", the app's own
+`.curator` folder is never a row; `oldestPendingAt`, from the later of each
+file's mtime and ctime so a file copied with an old date is not an old
+change), `remote`, `token`, `lastRun`, `report`, `needs`, `primary`,
+`others`; 409 `sync-not-configured`. Originals: `count`, `bytes`, `domains[]`
+(`name`, `revealable`), `list` (≤ 2,000 relative paths), `listTruncated`, `garbled`,
 `timeMachine` (no-disk | included | excluded | null), `platform`. Reveal:
 body `{ domain }` only; 404 `no-originals`; 501 `reveal-unsupported`.
 `GET /api/sync/status` gains `needs[]` and `needsCount` (additive).

@@ -34,9 +34,9 @@
   },
   "overviewNeeds": {
     "ok": true, "configured": true,
-    "headline": { "wikiBackedUp": true, "originals": { "count": 97, "bytes": 432013312 } },
+    "headline": { "wikiBackedUp": false, "originals": { "count": 97, "bytes": 432013312 } },
     "thisComputer": { "key": "install:f8d40a", "name": "Mac mini", "lastBackupAt": "2026-11-30T09:00:00.000Z",
-      "pending": 14, "pendingDomains": [ { "domain": "early-computing", "count": 9 }, { "domain": "night-sky", "count": 3 }, { "domain": "reading", "count": 2 } ],
+      "pending": 14, "pendingDomains": [ { "domain": "early-computing", "name": "Early Computing", "count": 9 }, { "domain": "night-sky", "name": "Night Sky", "count": 3 }, { "domain": "reading", "name": "Reading", "count": 2 } ],
       "oldestPendingAt": "2026-11-30T10:00:00.000Z" },
     "remote": { "repo": "you/my-brain", "branch": "main", "domains": 8, "files": 6214, "private": true,
       "incoming": 3, "incomingCheckedAt": "2026-12-04T09:10:00.000Z", "incomingFrom": ["install:acb035"] },
@@ -64,12 +64,12 @@
   "originals": {
     "ok": true, "count": 97, "bytes": 432013312,
     "domains": [
-      { "domain": "early-computing", "count": 34, "bytes": 188743680, "revealable": true },
-      { "domain": "reading", "count": 27, "bytes": 100663296, "revealable": true },
-      { "domain": "night-sky", "count": 15, "bytes": 63963136, "revealable": true },
-      { "domain": "field-trips", "count": 11, "bytes": 44040192, "revealable": true },
-      { "domain": "lectures", "count": 7, "bytes": 29360128, "revealable": true },
-      { "domain": "letters", "count": 3, "bytes": 5242880, "revealable": true }
+      { "domain": "early-computing", "name": "Early Computing", "count": 34, "bytes": 188743680, "revealable": true },
+      { "domain": "reading", "name": "Reading", "count": 27, "bytes": 100663296, "revealable": true },
+      { "domain": "night-sky", "name": "Night Sky", "count": 15, "bytes": 63963136, "revealable": true },
+      { "domain": "field-trips", "name": "Field Trips", "count": 11, "bytes": 44040192, "revealable": true },
+      { "domain": "lectures", "name": "Lectures", "count": 7, "bytes": 29360128, "revealable": true },
+      { "domain": "letters", "name": "Letters", "count": 3, "bytes": 5242880, "revealable": true }
     ],
     "list": "early-computing/raw/Block Labs’ OCC.pdf\nreading/raw/notes.md",
     "listTruncated": false,
