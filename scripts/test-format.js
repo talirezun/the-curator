@@ -29,7 +29,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   fmtCount, fmtPages, fmtSize, fmtSizeDelta, fmtTokens, fmtTokenFigure, fmtAge, fmtUsd,
-  SIZE_DIVISOR, FUTURE_SKEW_S, formatAge as reAge,
+  SIZE_DIVISOR, FUTURE_SKEW_S, formatAge as reAge, fmtAgeSkew, clockAheadNote,
 } from '../src/public/next/shared/format.js';
 import { formatAge } from '../src/public/next/shared/age.js';
 import { formatUsdHonest } from '../src/public/next/shared/format-usd.js';
@@ -152,6 +152,15 @@ eq(fmtAge(new Date(NOW - 27 * 60e3), new Date(NOW)), '27 min ago', 'a Date, and 
 eq(fmtAge(NOW + 60e3, NOW), 'just now', '1 min AHEAD (another computer\'s clock) reads "just now"');
 eq(fmtAge(NOW + FUTURE_SKEW_S * 1000, NOW), 'just now', 'exactly the skew window ahead');
 eq(fmtAge(NOW + FUTURE_SKEW_S * 1000 + 1000, NOW), 'dated ahead', 'beyond it: "dated ahead", never rounded younger');
+// v4.12.0 fix round 1 (D1/G1): another computer's time never reads "dated ahead".
+eq(fmtAgeSkew(NOW + 30e3, NOW), 'just now', 'skew: 30 s ahead → "just now"');
+eq(fmtAgeSkew(NOW + 4 * 60e3, NOW), 'just now', 'skew: 4 min ahead → "just now"');
+eq(fmtAgeSkew(NOW + 2 * 3600e3, NOW), 'just now', 'skew: 2 hr ahead → "just now" on the page');
+eq(fmtAgeSkew(NOW - 27 * 60e3, NOW), '27 min ago', 'skew: behind now is fmtAge exactly');
+eq(clockAheadNote(NOW + 30e3, NOW), '', 'note: 30 s ahead says nothing');
+eq(clockAheadNote(NOW + 4 * 60e3, NOW), '', 'note: 4 min ahead says nothing');
+eq(clockAheadNote(NOW + 2 * 3600e3, NOW), 'its clock is ahead by 2 hr', 'note: 2 hr ahead → "its clock is ahead by 2 hr" (drawer only)');
+eq(fmtAgeSkew(null, NOW), null, 'skew: no time → null');
 eq(fmtAge('not a date', NOW), null, 'an unreadable string → null');
 eq(fmtAge(null, NOW), null, 'null → null');
 eq(fmtAge(NaN, NOW), null, 'NaN → null');

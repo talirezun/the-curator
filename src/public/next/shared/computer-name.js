@@ -31,7 +31,7 @@
 
 import { drawerContent, drawerGroup } from './drawer.js';
 import { icon } from './icons.js';
-import { fmtAge } from './format.js';
+import { fmtAgeSkew, clockAheadNote } from './format.js';
 import { machineWord } from './platform.js';
 
 // The words come from shared/verbs.js (CONTRACT §9); re-exported for the suites.
@@ -119,7 +119,7 @@ export function computerNameDrawerContent(s) {
     rows: others.map((x) => ({
       kind: 'ready', title: x.name,
       sub: (x.named === false ? 'named from its computer name' : 'named on that computer') +
-        (x.lastBackupKnown !== false && typeof x.lastBackupAt === 'string' ? ' · backed up ' + fmtAge(x.lastBackupAt, now) : ' · its last backup isn’t known here yet'),
+        (x.lastBackupKnown !== false && typeof x.lastBackupAt === 'string' ? ' · backed up ' + fmtAgeSkew(x.lastBackupAt, now) + (clockAheadNote(x.lastBackupAt, now) ? ' (' + clockAheadNote(x.lastBackupAt, now) + ')' : '') : ' · its last backup isn’t known here yet'),
     })),
   }) : '';
   return drawerContent({

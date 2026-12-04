@@ -25,7 +25,7 @@
 //     pull ever reaches Needs you, and Home never says "In sync".
 //   · Read-only Shared Brain mirrors (`shared-*`) are not Your brain domains.
 
-import { fmtCount, fmtAge } from '../../shared/format.js';
+import { fmtCount, fmtAgeSkew as fmtAge } from '../../shared/format.js';
 import * as TM from '../team/model.js';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);

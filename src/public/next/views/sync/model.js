@@ -16,7 +16,7 @@
 //   · The incoming count is as of its check, and says when ("checked 4
 //     minutes ago"): it is a cached reading, not a live one.
 
-import { fmtCount, fmtAge, fmtSize } from '../../shared/format.js';
+import { fmtCount, fmtAgeSkew, fmtSize } from '../../shared/format.js';
 import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES } from '../../shared/verbs.js';
 
 /** The tab strip's id prefix (`synt-tab-now`, `synt-panel-now`). */
@@ -80,7 +80,9 @@ export function ageOf(iso, now) {
   if (typeof iso !== 'string' || !iso) return null;
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return null;
-  return fmtAge(t, now);
+  // Never "dated ahead" (D1): a time ahead of now — another computer's
+  // clock — reads "just now".
+  return fmtAgeSkew(t, now);
 }
 
 /**

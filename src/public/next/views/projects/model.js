@@ -22,7 +22,7 @@
 // A check that has not answered yet is `working`; one that failed with no
 // earlier reading is `unknown`.
 
-import { fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens } from '../../shared/format.js';
+import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens } from '../../shared/format.js';
 import { overWindowSentence } from '../../shared/bucket.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';

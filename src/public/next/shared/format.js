@@ -187,6 +187,32 @@ export function fmtAge(isoOrMs, now = Date.now()) {
   return formatAge(Math.round(secs));
 }
 
+/**
+ * An age for a time ANOTHER computer's clock wrote (a backup, a save, a
+ * token check) — the computers screens (v4.12.0 fix round 1, D1/G1). A time
+ * ahead of now never reads "dated ahead": it is "just now" on the page, and
+ * a drawer that wants to say why adds clockAheadNote(). Behind now it is
+ * fmtAge exactly. null for no time.
+ */
+export function fmtAgeSkew(isoOrMs, now = Date.now()) {
+  const t = toMs(isoOrMs);
+  const n = toMs(now);
+  if (t === null || n === null) return null;
+  return t > n ? 'just now' : fmtAge(t, n);
+}
+
+/**
+ * The drawer's words for a time more than FUTURE_SKEW_S ahead of now:
+ * "its clock is ahead by 2 hr" — '' within the window or behind now. Said in
+ * a drawer only, never on a card.
+ */
+export function clockAheadNote(isoOrMs, now = Date.now()) {
+  const t = toMs(isoOrMs);
+  const n = toMs(now);
+  if (t === null || n === null || (t - n) / 1000 <= FUTURE_SKEW_S) return '';
+  return 'its clock is ahead by ' + formatAge(Math.round((t - n) / 1000)).replace(/ ago$/, '');
+}
+
 /** USD, honestly (shared/format-usd.js). */
 export function fmtUsd(x) {
   return formatUsdHonest(x);

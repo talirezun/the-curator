@@ -50,7 +50,7 @@ import { tabs, tabPanelAttrs } from '../../shared/tabs.js';
 import { row } from '../../shared/row.js';
 import { notice } from '../../shared/notice.js';
 import { table } from '../../shared/table.js';
-import { fmtCount, fmtSize, fmtAge } from '../../shared/format.js';
+import { fmtCount, fmtSize, fmtAgeSkew as fmtAge } from '../../shared/format.js';
 import { CHECK_AGAIN } from '../../shared/verbs.js';
 import { wsDeleteLabel } from '../ws-delete.js';
 import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/bands.js';

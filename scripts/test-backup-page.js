@@ -234,6 +234,18 @@ section('§8 the drawers (b4 · b5)');
   ok(/Replace token…/.test(cb) && /can’t undo a backup/.test(text(cb)), 'b5: Replace token… and the no-undo note');
 }
 
+// D1/G1: a backup time ahead of now (another computer's clock) never reads "dated ahead".
+{
+  for (const ahead of [30e3, 4 * 60e3, 2 * 3600e3]) {
+    const w = SAFE();
+    w.overview.others[0].lastBackupAt = new Date(NOW + ahead).toISOString();
+    w.overview.thisComputer.lastBackupAt = new Date(NOW + ahead).toISOString();
+    const r = render(w);
+    const all = text(r.html) + ' ' + JSON.stringify(SM.glanceModel(r.f, NOW));
+    ok(!/dated ahead/.test(all) && /Backed up just now/.test(all), 'a backup ' + (ahead / 1000) + ' s ahead reads "Backed up just now", never "dated ahead"', all.slice(0, 300));
+  }
+}
+
 // ════════════════════════════════════════════════════════════════════════════
 section('§9 the garbled-names flow (C-12)');
 {

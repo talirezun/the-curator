@@ -28,7 +28,7 @@ import * as HM from './home/model.js';
 import { homePageHtml } from './home/page.js';
 import { goToTeamBrain } from './shared.js';
 import { requestProject, loadComputers, thisComputerLineHtml, wireThisComputerLineIn } from './memory.js';
-import { fmtAge } from '../shared/format.js';
+import { fmtAgeSkew as fmtAge } from '../shared/format.js';
 import { keptReadingNeeds, whoResumes } from './projects/model.js';
 
 /** The last reading, kept across mounts (memory only). */
