@@ -18,7 +18,7 @@
  *     later" (G7, C-3); no harness id under a title in Pro (G13);
  *   · Simple says no git words, no slugs (G4, G5/D4); the note card points
  *     at nothing below (G9); Needs you leads on a narrow screen (G12);
- *   · Back up now ends "Backed up — sent N files to GitHub, brought in M"
+ *   · Back up now ends "Backed up — sent N changes to GitHub, brought in M"
  *     (D2/V-4); the garbled names of TWO domains are fixed from Backup.
  *
  *   node scripts/e2e-world-v412.mjs [--shots <dir>] [--keep]
@@ -293,7 +293,7 @@ try {
     body: document.querySelector('.syn-v412').textContent.replace(/\s+/g, ' '),
     rail: !!document.querySelector('#rail .rail-btn[data-view="sync"] .rail-need'),
   }));
-  step('b1 D2/V-4: the outcome is "Backed up — sent N files to GitHub, brought in 2 files from GitHub."', /Backed up — sent \d+ files to GitHub, brought in 2 files from GitHub\./.test(b1.body) && !/Sync complete|pushed/.test(b1.body), (b1.body.match(/Backed up[^.]*\./) || [b1.body.slice(0, 200)])[0]);
+  step('b1 D2/V-4/H6: the outcome is "Backed up — sent N changes to GitHub, brought in 2 changes from GitHub." (one unit with "15 changes")', /Backed up — sent \d+ changes to GitHub, brought in 2 changes from GitHub\./.test(b1.body) && !/Sync complete|pushed/.test(b1.body), (b1.body.match(/Backed up[^.]*\./) || [b1.body.slice(0, 200)])[0]);
   step('b1: "Your wiki is backed up. 97 original files (… KB) are only on this computer."; the rail ◆ is gone', /^Your wiki is backed up\. 97 original files \([^)]+\) are only on this computer\./.test(b1.status) && !b1.rail, b1.status);
   await shot('b1-backup-safe');
   // Fix the garbled names of BOTH domains from Backup (real route, F1/F5).

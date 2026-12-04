@@ -230,7 +230,10 @@ section('§7 every figure says what it counts');
     ok(/to send/.test(g) && /to bring in/.test(g), name + ': the edge says "to send" / "to bring in"');
   }
   const g = text(render(SAFE()).glance);
-  ok(/8 domains · 6,214 files · private/.test(g), 'GitHub: "8 domains · 6,214 files · private"');
+  // H6 (fix round 2): GitHub's FILE count is Pro's (it jumped by more than the
+  // changes sent). RETIRED BY NAME: 'GitHub: "8 domains · 6,214 files · private"'.
+  ok(/8 domains · private/.test(g) && !/6,214 files/.test(g), 'H6: GitHub (Simple) says "8 domains · private" — no file count beside the changes', g.slice(0, 300));
+  ok(/8 domains · 6,214 files · private/.test(text(SP.glanceHtml(SM.glanceModel(render(SAFE()).f, NOW, { pro: true })))), 'H6: Pro keeps GitHub\'s file count');
   ok(/Backed up 12 min ago/.test(g) && /Backed up 20 min ago/.test(g) && /its own changes: not known here/.test(g), 'b1: both computers "Backed up …", the other "its own changes: not known here"');
   const unk = SAFE(); unk.overview.others[0].lastBackupKnown = false;
   ok(/Last backup not known here/.test(text(render(unk).glance)), 'a computer with no trailer yet: "Last backup not known here", never "never"');

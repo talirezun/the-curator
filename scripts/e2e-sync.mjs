@@ -478,12 +478,12 @@ try {
   await press('#btn-sync-pull');
   await settled('Pull only');
   const pullOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Pull only: the outcome names the files', !!pullOut && /Brought in 3 files from GitHub/.test(pullOut), pullOut);
+  step('Pull only: the outcome counts the changes (H6)', !!pullOut && /Brought in 3 changes from GitHub/.test(pullOut), pullOut);
   step('...the other computer\'s files are here', existsSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'from-studio.md')));
   await press('#btn-sync-push');
   await settled('Push only again');
   const pushOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Push only: sent, outcome on the page (V-4: "Backed up — sent N files to GitHub.")', !!pushOut && /Backed up — sent \d+ files? to GitHub/.test(pushOut) && !/Pushed/.test(pushOut), pushOut);
+  step('Push only: sent, outcome on the page (V-4, H6: "Backed up — sent N changes to GitHub.")', !!pushOut && /Backed up — sent \d+ changes? to GitHub/.test(pushOut) && !/Pushed/.test(pushOut), pushOut);
   await until('the counts back to zero', () => /^(Everything is backed up\.|Your wiki is backed up\.)/.test(document.querySelector('.syn-page .kit-op-status').textContent.trim()), null, 30000);
   step('the sentence after both: everything agreed', true);
 

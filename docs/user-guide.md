@@ -7314,7 +7314,7 @@ Here is the recommended way to use The Curator day-to-day:
   the names on this computer; your other computers fix their own.
 - **The Connection row** opens its drawer: the repository, the folder it is bound to (Pro adds the
   branch), **Replace token…** and **Disconnect…** (it asks first). How to roll a backup back with a
-  git client is in its ⓘ. A finished backup says *"Backed up — sent 1 file to GitHub."*
+  git client is in its ⓘ. A finished backup says *"Backed up — sent 1 change to GitHub."* — the same unit as the *changes waiting* before it (one per changed file; GitHub's file count is in Pro)
 - **Pro** adds the tabs **Now · Changes (↑N ↓M) · Connection**, each only when it holds something.
 - Your computer's friendly name travels with **Back up now** — see [Your computers — their
   names](#your-computers--their-names). Tokens never travel.

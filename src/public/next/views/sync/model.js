@@ -420,7 +420,7 @@ export function incomingFromWords(f) {
  * Each node: { id, name, tag?, mark: {kind, word}, sub }; each edge:
  * { up?, down?, top?, bottom?, tone: 'need'|'wait'|'done'|'unknown' }.
  */
-export function glanceModel(f, now) {
+export function glanceModel(f, now, { pro = false } = {}) {
   const stale = !!staleNeed(f);
   const last = ageOf(f.lastBackupAt, now);
   const nDom = f.pendingDomains.length;
@@ -435,7 +435,9 @@ export function glanceModel(f, now) {
   if (f.heldBack) thisSub += ' · ' + heldBackWords(f.heldBack);
   const ghBits = [];
   if (f.remoteDomains !== null) ghBits.push(plural(f.remoteDomains, 'domain', 'domains'));
-  if (f.remoteFiles !== null) ghBits.push(plural(f.remoteFiles, 'file', 'files'));
+  // H6 (fix round 2): GitHub's FILE count is Pro's (it jumps by more than the
+  // changes sent, so beside "15 changes" it read as a second unit).
+  if (f.remoteFiles !== null && pro) ghBits.push(plural(f.remoteFiles, 'file', 'files'));
   if (f.remotePrivate === true) ghBits.push('private');
   const thisName = f.thisName || 'This computer';
   const others = f.others.map((o) => {

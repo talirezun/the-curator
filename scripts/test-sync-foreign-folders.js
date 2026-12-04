@@ -717,7 +717,7 @@ try {
     ok(fn('sync', { pullResult: {}, pushResult: { pushed: false, warning } }).includes('vault'), 'nor with nothing new');
     ok(fn('push', { pushed: true, filesChanged: 2, warning }).includes('vault'), 'push names it');
     eq(fn('sync', { pullResult: {}, pushResult: { pushed: false } }), 'Backed up — everything was already up to date.', 'no gap: the V-4 sentence');
-    eq(fn('sync', { pullResult: {}, pushResult: { pushed: true, filesChanged: 1 } }), 'Backed up — sent 1 file to GitHub.', 'D2: "Backed up — sent 1 file to GitHub.", never "Sync complete — pushed"');
+    eq(fn('sync', { pullResult: {}, pushResult: { pushed: true, filesChanged: 1 } }), 'Backed up — sent 1 change to GitHub.', 'D2/H6: "Backed up — sent 1 change to GitHub.", never "Sync complete — pushed"');
   }
   section('A second computer connects, on a git whose default branch is not main');
   {

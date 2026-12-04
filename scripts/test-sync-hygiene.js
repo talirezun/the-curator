@@ -1642,9 +1642,9 @@ try {
     const msg = view.describeResult('sync', result);
     assertTrue(msg !== 'Sync complete.',
       'the bidirectional message is no longer the countless constant "Sync complete."');
-    assertTrue(msg.includes('brought in ' + pulledN + ' file'),
+    assertTrue(msg.includes('brought in ' + pulledN + ' change'),
       `the message states the PULLED count (${pulledN}) — got: ${msg}`);
-    assertTrue(msg.includes('sent ' + pushedN + ' file') && /^Backed up — sent /.test(msg),
+    assertTrue(msg.includes('sent ' + pushedN + ' change') && /^Backed up — sent /.test(msg),
       `the message states the PUSHED count (${pushedN}) — got: ${msg}`);
     // v3.33.0 reworded: the prune no longer proves the folder was a domain
     // (it only ever proved "no CLAUDE.md"), so the sentence says what is
@@ -1676,21 +1676,21 @@ try {
       pullResult: { pulled: true, filesChanged: 3, pruned: [] },
       pushResult: { pushed: false, filesChanged: 7 },
     });
-    assertTrue(notPushed.includes('brought in 3 files') && !notPushed.includes('sent'),
+    assertTrue(notPushed.includes('brought in 3 changes') && !notPushed.includes('sent'),
       'pushed:false suppresses the push clause even when filesChanged is non-zero');
 
     // (f) Pull-only ALSO surfaces pruned domains (the shipping app did; /next
     //     dropped it in the same function).
     const pullMsg = view.describeResult('pull', { pulled: true, filesChanged: 4, pruned: ['old-domain'] });
-    assertTrue(pullMsg.includes('Brought in 4 files') && pullMsg.includes('removed 1 folder deleted on another machine (old-domain)'),
+    assertTrue(pullMsg.includes('Brought in 4 changes') && pullMsg.includes('removed 1 folder deleted on another machine (old-domain)'),
       'pull-only names pruned folders as well as the file count');
     assertEq(view.describeResult('pull', { pulled: true, filesChanged: 0, pruned: [] }),
       'Already up to date — nothing new on GitHub.',
       'a pull with nothing incoming says "already up to date", not "Pulled 0 files"');
 
     // (g) Singular/plural, and the pruned-name cap.
-    assertTrue(view.describeResult('pull', { filesChanged: 1, pruned: [] }).includes('1 file from'),
-      'one file is singular');
+    assertTrue(view.describeResult('pull', { filesChanged: 1, pruned: [] }).includes('1 change from'),
+      'one change is singular (H6: the Backup page counts changes)');
     const many = view.describePruned(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
     assertTrue(many.includes('removed 7 folders deleted on another machine') && many.includes('and 2 more'),
       'the pruned name list is capped and says how many more');
