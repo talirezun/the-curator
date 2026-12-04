@@ -89,7 +89,7 @@ const demo = () => ({
       fixes: [{ kind: 'download-skill', skill: 'my-curator', href: '/api/setup/skills/my-curator.zip', label: 'Download my-curator.zip' },
         { kind: 'reveal', path: '/Users/t/.gemini/config/plugins/the-curator/skills/my-curator', label: 'Reveal the folder' }] },
     { kind: 'sync-incoming', machine: 'studio-mac', waiting: 1,
-      text: 'studio-mac saved a newer handoff; it’s waiting in your Personal Sync on GitHub.', detail: 'Back up now before you start the agent.',
+      text: 'studio-mac saved a newer note; it’s waiting in your backup on GitHub.', detail: 'Back up now before you start the agent.',
       fixes: [{ kind: 'sync', label: 'Back up now' }] },
   ],
   addable: [{ id: 'cursor', label: 'Cursor', group: 'known', reads: ['AGENTS.md'], configPaths: ['~/.cursor/mcp.json'] },
@@ -171,7 +171,7 @@ section('§2 each harness\'s status and its one action (the demo payload)');
   ok(/Next: connect it to The Curator/.test(rowOf(h, 'codex').all), '...its second line names the next step');
   ok(status('opencode') === 'Not on this computer' && /data-step="mcp">Set up here</.test(act('opencode')) && /on studio-mac/.test(rowOf(h, 'opencode').all),
     'OpenCode (saved on the other computer only): Not on this computer · Set up here · saved … on studio-mac');
-  ok(/studio-mac saved a newer handoff/.test(h) && /data-setup-act="sync"[^>]*>Back up now</.test(h), 'the project-wide line (a newer handoff waiting) stays a loud note, with Back up now');
+  ok(/studio-mac saved a newer note/.test(h) && /data-setup-act="sync"[^>]*>Back up now</.test(h), 'the project-wide line (a newer note waiting) stays a loud note, with Back up now');
   ok(!/data-setup-fix="0"/.test(h), '...and a harness\'s own fix is NOT said again as a loud line (it is its row)');
   ok(/2 files here are not on GitHub yet, across all domains\./.test(h), 'files not on GitHub: on screen with Pro off (an outcome), with Back up now');
   ok(/Where is exhibit-site’s code on this Mac\?/.test(h) && /data-setup-act="use-repo" data-path="\/Users\/t\/Projects\/exhibit-site">Use ~\/Projects\/exhibit-site</.test(h),

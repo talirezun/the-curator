@@ -381,7 +381,7 @@ section('§8  computers are PHYSICAL — two installs on one Mac are one row');
     'buttons: Back up now (secondary) · Open Sync (ghost)');
   ok(/synced/.test(body) && /5 changes to send/.test(t), 'this computer\'s sync cell: when it synced and what it has to send');
   const nosync = S.renderSetupBody({ data: { ...maint(), sync: { configured: false } } }, { openFolds: ALL_OPEN });
-  ok(/Personal Sync is not set up on this computer/.test(nosync) && !/data-setup-act="sync"/.test(foldNamed(nosync, 'setup-computers').body), 'no Personal Sync: said, and no Back up now');
+  ok(/Backup is not set up on this computer/.test(nosync) && !/data-setup-act="sync"/.test(foldNamed(nosync, 'setup-computers').body), 'no Personal Sync: said, and no Back up now');
   // v3.77.0 shape: every name of THIS computer is one group.
   const o = old();
   o.computers.unshift({ machine: 'mac-a2', thisMachine: true, tools: ['Antigravity'], newestAt: iso(9 * 864e5), curator: null, waiting: 0 });
@@ -389,7 +389,7 @@ section('§8  computers are PHYSICAL — two installs on one Mac are one row');
   ok(g.length === 2 && g[0].thisComputer && g[0].installs.length === 2 && g[0].name === 'mac-a' && !g[1].thisComputer,
     'v3.77.0 shape: this computer\'s two names are one group; another computer stays its own', JSON.stringify(g.map((x) => [x.name, x.installs.length])));
   const oc = foldNamed(S.renderSetupBody({ data: o }, { openFolds: ALL_OPEN }), 'setup-computers').body;
-  ok(/cur-setup-st-fix">a newer handoff is waiting on GitHub</.test(oc), 'another computer with a handoff waiting: said, inked to fix');
+  ok(/cur-setup-st-fix">a newer note is waiting on GitHub</.test(oc), 'another computer with a handoff waiting: said, inked to fix');
   ok(S.computerCounts(maint()).computers === 1 && S.computerCounts(maint()).installs === 2, 'computerCounts: 1 computer, 2 installs');
 }
 
@@ -619,12 +619,12 @@ section('§16 how each part travels — a greyscale pill per fold, one line per 
   const pill = (key) => (new RegExp('id="mem-fold-' + key + '">[\\s\\S]*?<span class="mem-fold-meta">[^<]*(<span class="mem-ws-mine mem-setup-travels"[\\s\\S]*?</span></span>)').exec(html) || [])[1] || '';
   ok(/data-travels="this-computer"/.test(pill('setup-tools')) && /<span>set up on each computer<\/span>/.test(pill('setup-tools')), 'Tools: "set up on each computer"', pill('setup-tools'));
   ok(/data-travels="project-git"/.test(pill('setup-repo')) && /<span>project’s git<\/span>/.test(pill('setup-repo')), 'Repository: "project’s git"');
-  ok(/data-travels="personal-sync"/.test(pill('setup-computers')) && /<span>Personal Sync<\/span>/.test(pill('setup-computers')), 'Computers: "Personal Sync"');
+  ok(/data-travels="personal-sync"/.test(pill('setup-computers')) && /<span>your backup on GitHub<\/span>/.test(pill('setup-computers')), 'Computers: "Personal Sync"');
   ok([pill('setup-tools'), pill('setup-repo'), pill('setup-computers')].every((p) => /mem-ws-mine/.test(p) && /<svg /.test(p) && !/style=|cur-sb-dot|identity/.test(p)),
     'each is the .mem-ws-mine pill with a glyph — no colour, no identity dot');
   const count = (key) => textOf(foldNamed(html, key).body);
   ok(count('setup-tools').includes('MCP settings, skills and hooks are set up on each computer; nothing syncs them.'), 'Tools: nothing syncs them');
-  ok(count('setup-computers').includes('Handoffs, the brief and Documents travel by Back up now — not by the project’s git.'), 'Computers: they travel by Back up now');
+  ok(count('setup-computers').includes('Notes, the brief and Documents travel by Back up now — not by the project’s git.'), 'Computers: they travel by Back up now');
   const set = S.renderSetupBody({ data: { ...old(), toFix: [] } }, { openFolds: ALL_OPEN });
   ok(textOf(foldNamed(set, 'setup-repo').body).includes('These files reach your other computers only through this project’s git: commit and push here, pull there. Back up now does not carry them.'),
     'Repository (set): only through the project’s git; Back up now does not carry them');
@@ -729,7 +729,7 @@ section('§18 a computer, in the reader (contract §C)');
     && /id="mem-setup-comp-1" data-setup-act="computer-open" data-computer="1"/.test(body), 'each computer row is a button that opens the reader');
   const here = S.computerReaderContent(d, 0);
   ok(here.title === 'mac-a' && here.hideBacklinks === true && here.returnFocusTo === 'mem-setup-comp-0', 'titled by the computer, no backlinks, focus returns to its row');
-  ok(/mem-setup-here">this computer/.test(here.bodyHtml) && /data-travels="personal-sync"[\s\S]*?travels by Personal Sync/.test(here.bodyHtml), 'the head: this computer, travels by Personal Sync');
+  ok(/mem-setup-here">this computer/.test(here.bodyHtml) && /data-travels="personal-sync"[\s\S]*?travels by your backup on GitHub/.test(here.bodyHtml), 'the head: this computer, travels by Personal Sync');
   ok(/Mac app mac-a · <span class="cur-setup-mono">Curator 3\.79\.0<\/span>/.test(here.bodyHtml), 'installs, each with its Curator version', here.bodyHtml);
   const saves = /Each harness’s newest save<\/h3><ul class="mem-setup-ev-lines">([\s\S]*?)<\/ul>/.exec(here.bodyHtml);
   ok(!!saves && (saves[1].match(/<li>/g) || []).length === 1 && /Claude Code<\/span> · /.test(saves[1]) && /saved under “claude-code”/.test(saves[1]) && /Curator 3\.79\.0/.test(saves[1]) && !/3\.78\.0/.test(saves[1]),
@@ -738,7 +738,7 @@ section('§18 a computer, in the reader (contract §C)');
     && /Back up now pulls and pushes your whole knowledge folder — every domain\./.test(here.bodyHtml), 'this computer: last sync, what it has to send, what waits, and how far Back up now reaches');
   const there = S.computerReaderContent(d, 1);
   ok(/saved under “main”/.test(there.bodyHtml) && /cur-setup-st-fix">not its own name “antigravity”/.test(there.bodyHtml), 'another computer\'s tool that saved under another name: flagged, "not its own name"', there.bodyHtml);
-  ok(/A newer handoff from it is waiting in your Personal Sync on GitHub\. Back up now before you start the agent\./.test(there.bodyHtml) && /data-setup-act="sync">Back up now</.test(there.bodyHtml),
+  ok(/A newer note from it is waiting in your backup on GitHub\. Back up now before you start the agent\./.test(there.bodyHtml) && /data-setup-act="sync">Back up now</.test(there.bodyHtml),
     'a handoff from it waiting: said, with Back up now');
   ok(!/mem-setup-here/.test(there.bodyHtml), '…and it is not "this computer"');
   // A v3.78.0 server: no saves[].

@@ -16,6 +16,8 @@
  *      another version, a bad sibling — all skipped, never thrown.
  *   §5 Sync's treatment: not git-ignored, not a record file, not left out, not a
  *      non-domain loose file in the backup report.
+ *   §7 (fix round 2, H1/H2) a newer save waiting on GitHub, by computer, and
+ *      the changes waiting for another computer's next backup.
  *   §6 Two computers, one bare remote: both publish, push and pull; both files on
  *      both sides, no conflict, the deletion guard silent, the backup report's
  *      non-domain list empty, each commit carries its own computer's trailer.
@@ -66,7 +68,7 @@ ok(C('MacBook Pro · 2') === 'MacBook Pro · 2', 'a middle dot is fine');
 ok(C('ab '.repeat(13) + 'a') === 'ab '.repeat(13) + 'a', '40 code points accepted');
 ok(C('😀'.repeat(40)) !== null, '40 astral code points accepted (code points, not UTF-16 units)');
 const refused = {
-  'a path': '/Users/tali/Desktop',
+  'a path': '/Users/sam/Desktop',
   'a tilde': '~/notes',
   'a slash': 'Mac/mini',
   'a backslash': 'C:\\Users',
@@ -104,12 +106,12 @@ writeFileSync(cfgFile, JSON.stringify(cfgNow));
 
 // ── §2 ───────────────────────────────────────────────────────────────────
 section('§2 defaultComputerName');
-ok(comp.defaultComputerName({ platform: 'darwin', osName: 'Tali\u2019s Mac mini' }) === 'Mac mini', 'curly possessive stripped');
+ok(comp.defaultComputerName({ platform: 'darwin', osName: 'Sam\u2019s Mac mini' }) === 'Mac mini', 'curly possessive stripped');
 ok(comp.defaultComputerName({ platform: 'darwin', osName: "Ana's MacBook Pro" }) === 'MacBook Pro', 'straight possessive stripped');
-ok(comp.defaultComputerName({ platform: 'darwin', osName: 'Talis-MacBook' }) === 'Mac', 'no possessive: platform word (never the OS name)');
+ok(comp.defaultComputerName({ platform: 'darwin', osName: 'Sams-MacBook' }) === 'Mac', 'no possessive: platform word (never the OS name)');
 ok(comp.defaultComputerName({ platform: 'win32', osName: 'DESKTOP-J4K2' }) === 'Windows PC', 'Windows: platform word');
 ok(comp.defaultComputerName({ platform: 'linux', osName: 'box' }) === 'Linux computer', 'Linux: platform word');
-ok(comp.defaultComputerName({ platform: 'darwin', osName: "Tali's ghp_" + 'C'.repeat(30) }) === 'Mac', 'a possessive tail that fails validation: platform word');
+ok(comp.defaultComputerName({ platform: 'darwin', osName: "Sam's ghp_" + 'C'.repeat(30) }) === 'Mac', 'a possessive tail that fails validation: platform word');
 
 // ── §3 ───────────────────────────────────────────────────────────────────
 section('§3 publishComputerFile');
@@ -130,7 +132,7 @@ ok(readFileSync(file, 'utf8') === EXACT && statSync(file).mtimeMs === mtime1, '�
 r = await comp.publishComputerFile({ ...base, siblings: ['17d23c', 'aaaa'] });
 ok(r.written && JSON.parse(readFileSync(file, 'utf8')).updatedAt === new Date(clock).toISOString(), 'a sibling change moves updatedAt');
 ok(JSON.stringify(JSON.parse(readFileSync(file, 'utf8')).siblings) === '["17d23c","aaaa"]', 'siblings sorted');
-r = await comp.publishComputerFile({ ...base, setting: null, osName: 'Tali\u2019s Mac mini', siblings: ['17d23c', 'aaaa'] });
+r = await comp.publishComputerFile({ ...base, setting: null, osName: 'Sam\u2019s Mac mini', siblings: ['17d23c', 'aaaa'] });
 const j = JSON.parse(readFileSync(file, 'utf8'));
 ok(j.name === 'Mac mini' && j.nameSource === 'default', 'no setting: the default name, nameSource default');
 ok(Object.keys(j).join(',') === 'v,name,nameSource,platform,siblings,updatedAt', 'no other key ever');
@@ -272,6 +274,35 @@ ok(tr.lastBackupAt.aaaa01 && tr.lastBackupAt.bbbb02, 'readBackupTrailers names b
 A.use();
 const rep = sA && sA.pushResult && sA.pushResult.backup;
 ok(rep && typeof rep === 'object' && !JSON.stringify(rep).includes('.curator'), 'the backup report never lists .curator', JSON.stringify(rep).slice(0, 400));
+
+// ── §7 ───────────────────────────────────────────────────────────────────
+// v4.12.0 fix round 2 (H1, H2): what waits on GitHub, per computer, from
+// local refs only — A's newer save that B has not brought in, and the
+// changes A sent that B's last backup does not hold.
+section('§7 a newer save waiting, and changes waiting for the other computer');
+A.use();
+const trBefore = await sync.readBackupTrailers();
+ok(trBefore.lastBackupSha && /^[0-9a-f]{40}$/.test(trBefore.lastBackupSha.bbbb02 || ''), 'readBackupTrailers keeps each computer’s newest backup commit', JSON.stringify(trBefore.lastBackupSha));
+mkdirSync(path.join(A.domains, 'd', 'state', 'proj', 'claude-code', 'sams-studio-aaaa01'), { recursive: true });
+writeFileSync(path.join(A.domains, 'd', 'state', 'proj', 'claude-code', 'sams-studio-aaaa01', 'current.md'), '# A note\n');
+writeFileSync(path.join(A.domains, 'd', 'state', 'proj', 'claude-code', 'sams-studio-aaaa01', 'journal.jsonl'), '{}\n');
+const sA7 = await sync.sync();
+ok(sA7 && sA7.ok !== false, 'A backs up its save', JSON.stringify(sA7).slice(0, 200));
+B.use();
+sh(`git --git-dir="${B.gitDir}" fetch -q origin`);
+const inc = await sync.incomingStatePaths();
+const waitingFromA = sync.savesWaitingFrom(inc, (seg) => /-aaaa01$/.test(seg));
+ok(waitingFromA.length === 1 && waitingFromA[0].project === 'proj' && waitingFromA[0].scope === 'claude-code', 'H1: on B, A’s newer save (two files, one save) waits on GitHub: 1 save', JSON.stringify(waitingFromA));
+ok(sync.savesWaitingFrom(inc, (seg) => /-bbbb02$/.test(seg)).length === 0, 'H1: none from B itself');
+ok(sync.savesWaitingFrom([{ domain: 'd', segs: ['claude-code', 'sams-studio-aaaa01', 'current.md'] }], (seg) => /-aaaa01$/.test(seg))[0].project === 'd', 'H1: a domain’s own project (<scope>/<machine>/…) counts too');
+const trB = await sync.readBackupTrailers();
+const forB = await sync.changesWaitingFor(trB.lastBackupSha.bbbb02);
+const forBNames = sh(`git --git-dir="${B.gitDir}" diff --name-only ${trB.lastBackupSha.bbbb02} origin/main`).split('\n').filter(Boolean);
+ok(forB === forBNames.length && forB >= 2 && forBNames.includes('d/state/proj/claude-code/sams-studio-aaaa01/current.md'), 'H2: the changes GitHub holds that B’s last backup does not (A’s two files, and whatever else A sent), counted file by file', forB + ' ' + forBNames.join(','));
+ok(await sync.changesWaitingFor(trB.lastBackupSha.aaaa01) === 0, 'H2: nothing waits for A (its backup is GitHub’s newest)');
+ok(await sync.changesWaitingFor('not-a-sha') === null, 'H2: an unreadable commit is null (not known), never 0');
+await sync.sync();
+ok((await sync.incomingStatePaths()).length === 0, 'H1: after B’s Back up now nothing waits for it to bring in');
 
 __setSyncInstallIdForTest(null);
 rmSync(ROOT_TMP, { recursive: true, force: true });

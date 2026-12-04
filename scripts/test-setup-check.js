@@ -836,7 +836,7 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     const r = run({ pairs, machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' }, marker: { present: true, namesThis: true, line: 'projects/ott', git: { repo: false } },
       sync: { configured: true, incoming: ['projects/state/ott/main/mac-b-222222/current.md'] } });
     const si = r.toFix.find((f) => f.kind === 'sync-incoming');
-    ok(si && si.text === 'Another computer saved a newer handoff; it’s waiting in your Personal Sync on GitHub.' && si.detail === 'Back up now before you start the agent.' && si.machine === 'mac-b-222222' && si.fix.kind === 'sync' && si.fix.label === 'Back up now',
+    ok(si && si.text === 'Another computer saved a newer note; it’s waiting in your backup on GitHub.' && si.detail === 'Back up now before you start the agent.' && si.machine === 'mac-b-222222' && si.fix.kind === 'sync' && si.fix.label === 'Back up now',
       'sync-incoming names the computer by its NAME, never its folder id or a raw hostname (G3: "Another computer" until its file names it), one line per computer', si);
     const t = r.tools.find((x) => x.id === 'claude-code');
     ok(t.parts.mcp.travels === 'this-computer' && t.parts.skills.travels === 'this-computer' && t.parts.hooks.travels === 'this-computer' && t.parts.block.travels === 'project-git', 'tool parts: mcp/skills/hooks travel nowhere (this computer), the block by the project\'s git', t.parts);
@@ -1067,14 +1067,14 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   // This computer: acb035. Another computer: a Mac app (aa11bb) and its
   // source checkout (cc22dd) — two installs, one computer, both waiting.
   const pairs = [
-    { scope: 'claude-code', machine: 'talis-mac-mini-acb035', harness: 'Claude Code', writtenAt: iso(5) },
-    { scope: 'antigravity', machine: 'talis-macbook-pro-aa11bb', harness: 'Antigravity', writtenAt: iso(10) },
-    { scope: 'opencode', machine: 'talis-macbook-pro-cc22dd', harness: 'OpenCode', writtenAt: iso(20) },
+    { scope: 'claude-code', machine: 'sams-mac-mini-acb035', harness: 'Claude Code', writtenAt: iso(5) },
+    { scope: 'antigravity', machine: 'sams-macbook-pro-aa11bb', harness: 'Antigravity', writtenAt: iso(10) },
+    { scope: 'opencode', machine: 'sams-macbook-pro-cc22dd', harness: 'OpenCode', writtenAt: iso(20) },
   ];
-  const machine = { ids: ['talis-mac-mini-acb035'], installIds: ['acb035'], installs: [{ installId: 'acb035', kind: 'app' }] };
+  const machine = { ids: ['sams-mac-mini-acb035'], installIds: ['acb035'], installs: [{ installId: 'acb035', kind: 'app' }] };
   const sync = { configured: true, incoming: [
-    'projects/state/ott/antigravity/talis-macbook-pro-aa11bb/current.md',
-    'projects/state/ott/opencode/talis-macbook-pro-cc22dd/current.md',
+    'projects/state/ott/antigravity/sams-macbook-pro-aa11bb/current.md',
+    'projects/state/ott/opencode/sams-macbook-pro-cc22dd/current.md',
   ] };
   const run = (computerFiles, extra = {}) => S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs, machine, machineRows: [], repo: null, template: TEMPLATE, sync, computerFiles, ...extra });
 
@@ -1090,11 +1090,15 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   ok(here && here.name === 'Desk Mac' && here.installs[0].computerName === 'Desk Mac' && one.physical[0] === here,
     'C-1: this computer is first and named by its own setting (thisComputerName)', here);
   const inc = one.toFix.filter((f) => f.kind === 'sync-incoming');
-  ok(inc.length === 1 && inc[0].waiting === 2 && inc[0].text === 'Studio laptop saved a newer handoff; it’s waiting in your Personal Sync on GitHub.'
-    && inc[0].simpleText === 'Studio laptop saved newer notes; they’re waiting in your Personal Sync on GitHub.'
-    && inc[0].computerName === 'Studio laptop' && inc[0].machine === 'talis-macbook-pro-aa11bb',
+  ok(inc.length === 1 && inc[0].waiting === 2 && inc[0].text === 'Studio laptop saved a newer note; it’s waiting in your backup on GitHub.'
+    && inc[0].simpleText === 'Studio laptop saved newer notes; they’re waiting in your backup on GitHub.'
+    && inc[0].computerName === 'Studio laptop' && inc[0].machine === 'sams-macbook-pro-aa11bb',
     'C-1/C-2: ONE "newer handoff" line for the computer (both installs\' waiting added), by its name; machine keeps the raw id', inc);
   ok(!JSON.stringify(inc.map((f) => [f.text, f.simpleText])).includes('aa11bb'), '…no raw install id in its words');
+  // Fix round 2 (H1): each row says WHICH saves wait (one per scope), not only the files.
+  const wrow = one.physical.flatMap((g) => g.installs).find((i) => i.waiting > 0);
+  ok(wrow && Array.isArray(wrow.waitingScopes) && wrow.waitingScopes.length === 1 && wrow.waitingScopes.length < wrow.waiting + 1, 'H1: an install with incoming state files names the saves waiting (its scopes, one per save)', wrow && [wrow.waiting, wrow.waitingScopes]);
+  ok(!/Personal Sync|handoff/.test(inc[0].text + inc[0].simpleText), 'H7/E4: the line says "note" and "your backup on GitHub" — never "handoff" or "Personal Sync"');
 
   // (b) the OTHER side declares it — same one computer.
   const two = run([file('cc22dd', 'Studio laptop', ['aa11bb'])]);
@@ -1105,24 +1109,24 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   const noneOther = none.physical.filter((g) => !g.thisComputer);
   ok(noneOther.length === 2 && none.counts.computers === 3, 'control: with no computer file, two remote installs stay two computers (the host part is never proof)', none.counts);
   const noneInc = none.toFix.filter((f) => f.kind === 'sync-incoming');
-  ok(noneInc.length === 2 && noneInc.every((f) => /^MacBook Pro( · 2)? saved a newer handoff;/.test(f.text)) && noneInc.some((f) => /^MacBook Pro · 2 /.test(f.text)),
-    'C-1: with no file, the host part is tidied ("talis-macbook-pro" → "MacBook Pro") and the second computer of one name is " · 2"', noneInc.map((f) => f.text));
+  ok(noneInc.length === 2 && noneInc.every((f) => /^MacBook Pro( · 2)? saved a newer note;/.test(f.text)) && noneInc.some((f) => /^MacBook Pro · 2 /.test(f.text)),
+    'C-1: with no file, the host part is tidied ("sams-macbook-pro" → "MacBook Pro") and the second computer of one name is " · 2"', noneInc.map((f) => f.text));
 
   // (d) the wrong-name save sentence names the computer by its name (Simple).
-  const wsPairs = [{ scope: 'main', machine: 'talis-macbook-pro-aa11bb', harness: 'Antigravity', writtenAt: '2026-09-25T12:00:00Z' }];
+  const wsPairs = [{ scope: 'main', machine: 'sams-macbook-pro-aa11bb', harness: 'Antigravity', writtenAt: '2026-09-25T12:00:00Z' }];
   const ws = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: wsPairs, machine, machineRows: [], repo: null, template: TEMPLATE, computerFiles: [file('aa11bb', 'Studio laptop')] })
     .toFix.find((f) => f.kind === 'wrong-scope');
-  ok(ws && /on Studio laptop\) went under “main”/.test(ws.simpleText) && ws.machine === 'talis-macbook-pro-aa11bb', 'C-1: the wrong-name save\'s Simple line names "Studio laptop"; machine keeps the raw id', ws && ws.simpleText);
+  ok(ws && /on Studio laptop\) went under “main”/.test(ws.simpleText) && ws.machine === 'sams-macbook-pro-aa11bb', 'C-1: the wrong-name save\'s Simple line names "Studio laptop"; machine keeps the raw id', ws && ws.simpleText);
 
   // (e) a sibling of THIS computer (declared by this computer's file) is this computer, not "another computer".
   const sib = run([file('acb035', 'Desk Mac', ['aa11bb'])]);
   const sibHere = sib.physical.find((g) => g.thisComputer);
-  ok(sibHere && sibHere.installs.some((i) => i.key === 'install:aa11bb') && !sib.toFix.some((f) => f.kind === 'sync-incoming' && f.machine === 'talis-macbook-pro-aa11bb'),
+  ok(sibHere && sibHere.installs.some((i) => i.key === 'install:aa11bb') && !sib.toFix.some((f) => f.kind === 'sync-incoming' && f.machine === 'sams-macbook-pro-aa11bb'),
     'C-2: an install this computer\'s file names as its sibling joins this computer (no "another computer" line for it)', sib.physical.map((g) => [g.thisComputer, g.installs.map((i) => i.key)]));
 
   // (f) resolveComputers is the one rule: a bare hostname of this computer joins it.
-  const rc = S.resolveComputers({ machines: ['desk', 'talis-mac-mini-acb035', 'talis-macbook-pro-aa11bb'], hereInstalls: ['acb035'], isHere: (m) => m === 'desk' || m === 'talis-mac-mini-acb035', hereName: 'Desk Mac' });
-  ok(rc.groups.filter((g) => g.here).length === 1 && rc.nameOf('desk') === 'Desk Mac' && rc.nameOf('talis-macbook-pro-aa11bb') === 'MacBook Pro',
+  const rc = S.resolveComputers({ machines: ['desk', 'sams-mac-mini-acb035', 'sams-macbook-pro-aa11bb'], hereInstalls: ['acb035'], isHere: (m) => m === 'desk' || m === 'sams-mac-mini-acb035', hereName: 'Desk Mac' });
+  ok(rc.groups.filter((g) => g.here).length === 1 && rc.nameOf('desk') === 'Desk Mac' && rc.nameOf('sams-macbook-pro-aa11bb') === 'MacBook Pro',
     'resolveComputers: this computer is ONE group (a bare hostname of it included), named by its setting; another by its tidied host part', rc.groups);
 }
 

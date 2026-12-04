@@ -126,7 +126,7 @@ console.log('\n§5 another computer\'s name is escaped everywhere');
   const g = M.harnessGrid(data, { machineWord: 'computer', now: NOW, names });
   const gh = P.harnessGridHtml(g);
   ok(!/<img/.test(gh), 'the grid escapes a computer name');
-  const r = M.sessionRow({ scope: 's', machine: 'talis-macbook-pro-acb035', headline: evil, savedAt: PRES.now }, { now: NOW, names });
+  const r = M.sessionRow({ scope: 's', machine: 'sams-macbook-pro-acb035', headline: evil, savedAt: PRES.now }, { now: NOW, names });
   const sh = P.sessionsHtml({ recent: [r], total: 1, pro: false }) + P.sessionsHtml({ recent: [r], total: 1, pro: true });
   ok(!/<img/.test(sh), 'session rows escape a headline and a computer name (Simple and Pro)');
 }
@@ -151,10 +151,43 @@ console.log('\n§5b G13 — no harness id under a title');
 console.log('\n§6 friendly names from GET /api/computers');
 {
   const names = M.computerNameMap(COMPUTERS);
-  ok(names.here.name === 'Mac mini' && M.computerOfMachine('talis-macbook-pro-17d23c', names).name === 'MacBook Pro'
+  ok(names.here.name === 'Mac mini' && M.computerOfMachine('sams-macbook-pro-17d23c', names).name === 'MacBook Pro'
     && M.computerOfMachine('mac-17d23c', names).name === 'MacBook Pro', 'every machine id of a computer (both installs, the flapped host) → one name');
   ok(M.computerOfMachine('somehost-ffff00', names) === null && M.computerNameMap({ ok: false }) === null, 'unknown → null (the page keeps the host part)');
-  ok(M.computerLabel('talis-mac-mini-f8d40a', names, 'x', { hereSuffix: true }) === 'Mac mini · this computer', 'the relay lane: "Mac mini · this computer"');
+  ok(M.computerLabel('sams-mac-mini-f8d40a', names, 'x', { hereSuffix: true }) === 'Mac mini · this computer', 'the relay lane: "Mac mini · this computer"');
+}
+
+// ── §7 fix round 2 (H1, H5): a newer save waiting on GitHub; no raw host name ──
+console.log('\n§7 H1 a newer save waiting on GitHub · H5 friendly names only');
+{
+  const p = clone(PRES);
+  p.others[0].savesWaiting = 1;
+  const m = HM.presenceModel(p, { now: NOW });
+  ok(m.others[0].waiting === '1 newer save waiting on GitHub · Back up now brings it in', 'H1: Home’s other-computer node carries "1 newer save waiting on GitHub · Back up now brings it in"', m.others[0].waiting);
+  ok(/data-hm-waiting[^>]*>[^]*1 newer save waiting on GitHub/.test(homeHtml(p, false)), 'H1: and draws it on that node (Simple)');
+  ok(HM.presenceModel(PRES, { now: NOW }).others[0].waiting === '', 'H1: nothing waiting → no line');
+  const data = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/agents-setup/saved-both.json'), 'utf8'));
+  const names = M.computerNameMap(COMPUTERS);
+  const other = (data.physical || []).find((g) => g && !g.thisComputer);
+  const tool = (data.tools || []).find((t) => t && t.kind !== 'chat-app' && t.id !== 'claude-desktop');
+  if (other && tool) {
+    const d2 = clone(data);
+    const o2 = d2.physical.find((g) => g && !g.thisComputer);
+    o2.installs[0].waitingScopes = [tool.id];
+    const g = M.harnessGrid(d2, { machineWord: 'computer', now: NOW, names });
+    const cell = g.rows.find((r) => r.id === tool.id).cells.c0;
+    ok(cell && cell.waiting === true && cell.quiet === '1 newer save waiting on GitHub · Back up now brings it in' && cell.kind === 'waiting', 'H1: the grid’s other-computer cell for that harness says the save waits on GitHub', cell);
+    const gh = P.harnessGridHtml(g);
+    ok(/data-waiting="1"/.test(gh) && /a newer save waits on GitHub/.test(gh), 'H1: the cell is drawn waiting, and the legend says what ● means');
+    const tbl = M.stepsTableModel(d2, { machineWord: 'computer', pro: true, now: NOW, names });
+    ok(tbl.columns.some((c) => /^c\d/.test(c.id) && !/sams-|-[0-9a-f]{6}$|^[A-Z-]+$/.test(c.label)), 'H5: Pro’s column for another computer is its friendly name', tbl.columns.map((c) => c.label));
+    const tbl0 = M.stepsTableModel(d2, { machineWord: 'computer', pro: true, now: NOW });
+    ok(tbl0.columns.filter((c) => /^c\d/.test(c.id)).every((c) => c.label === 'Another computer'), 'H5: with no name known, "Another computer" — never the raw host name', tbl0.columns.map((c) => c.label));
+  } else ok(false, 'fixture saved-both.json has another computer and a harness');
+  const relay = { saves: [{ machine: 'sams-mac-mini-f8d40a', at: PRES.now, tool: 'codex', label: 'Codex' }], since: new Date(NOW - 7 * 864e5).toISOString(), windowDays: 7 };
+  const r = M.relayModel(relay, { machineName: (x) => x, isHere: () => true, hereName: 'Mac mini', now: NOW, waiting: [{ name: 'MacBook Pro', count: 1 }] });
+  const lane = r.lanes.find((l) => l.name === 'MacBook Pro');
+  ok(lane && lane.sub === '1 newer save waiting' && lane.waiting === 1, 'H1: n2 — MacBook Pro’s lane says "1 newer save waiting" (its lane added when it has no save in the window)', r.lanes);
 }
 
 console.log('\n' + '─'.repeat(60));

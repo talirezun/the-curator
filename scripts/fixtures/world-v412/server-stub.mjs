@@ -4,7 +4,7 @@
 // here; every route and every reading is otherwise the app's own:
 //   · Time Machine: "no backup disk" (never this Mac's real tmutil answer);
 //   · Show in Finder: recorded, never opens Finder;
-//   · the OS computer name: "Tali’s Mac mini" (the editor's hint);
+//   · the OS computer name: "Sam’s Mac mini" (the editor's hint);
 //   · no outbound network: any non-local fetch answers 503.
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -18,7 +18,7 @@ tm.__setTimeMachineDepsForTest({
   execFile: (f, a, o, cb) => cb(null, 'tmutil: No destinations configured.\n', ''),
 });
 const comp = await imp('src/brain/computers.js');
-if (typeof comp.__setOsNameForTest === 'function') comp.__setOsNameForTest(() => 'Tali’s Mac mini');
+if (typeof comp.__setOsNameForTest === 'function') comp.__setOsNameForTest(() => 'Sam’s Mac mini');
 const routes = await imp('src/routes/sync.js');
 globalThis.__worldReveals = [];
 routes.__setOriginalsRevealerForTest((dir, cb) => { globalThis.__worldReveals.push(dir); cb(null); });

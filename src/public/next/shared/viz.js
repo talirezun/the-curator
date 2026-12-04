@@ -557,7 +557,7 @@ export function relay(o) {
     facts.push('Lane ' + str(ln.name) + (str(ln.sub) ? ' (' + str(ln.sub) + ')' : '') + ': ' + (k ? plural(k, 'save', 'saves') : 'no save') + '.');
   });
   if (tickWords.length) facts.push('Time marks: ' + tickWords.join(', ') + '.');
-  return figure('relay', str(opts.label) || 'Handoffs across computers', svgOpen(w, h, 'kit-relay') + g + '</svg>', facts, opts);
+  return figure('relay', str(opts.label) || 'Notes across computers', svgOpen(w, h, 'kit-relay') + g + '</svg>', facts, opts);
 }
 
 // ═══ 5 · STEPS RAIL ════════════════════════════════════════════════════════

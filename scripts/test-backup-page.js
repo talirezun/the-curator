@@ -143,8 +143,26 @@ section('§3 needs only from `needs`; NOT_NEEDS states draw no ◆ (C-10)');
   ok(!/data-state="needs-you"/.test(c.html), 'NOT_NEEDS states (incoming, an old backup elsewhere, originals, fresh pending) draw no ◆ anywhere', (c.html.match(/data-state="needs-you"[^>]*>[^<]{0,60}/g) || []).join(' | '));
   const g = SM.glanceModel(c.f, NOW);
   ok(g.others[0].mark.kind === 'off' && /^Backed up 2 weeks ago$/.test(g.others[0].mark.word), 'another computer’s old backup: ○ on its node ("Backed up 2 weeks ago"), not ◆');
-  ok(g.edge.tone !== 'need' && g.others[0].edge.tone === 'wait' && /^↓ 3 not here yet$/.test(g.others[0].edge.bottom), 'incoming changes: a neutral waiting edge "↓ 3 not here yet" (D3: short, never cut), not ◆');
+  // RETIRED BY NAME (fix round 2, H3): 'incoming changes: a neutral waiting
+  // edge "↓ 3 not here yet" (D3: short, never cut), not ◆' — the count that
+  // comes HERE is the Mac mini link's "↓ 3 to bring in", said once.
+  ok(g.edge.tone !== 'need' && g.edge.down === '↓ 3 to bring in' && !/not here yet|↓/.test(g.others[0].edge.bottom), 'H3: incoming changes are said once, on this computer’s link ("↓ 3 to bring in"), never again on the other computer’s side', JSON.stringify([g.edge.down, g.others[0].edge]));
   ok(g.thisNode.mark.kind === 'waiting', 'pending, not stale: the neutral ● waiting mark on this computer');
+  // H2 (fix round 2): after a send, the link to the other computer says what
+  // IT has not received; its own state is neutral (● waiting), never green.
+  const sent = SAFE(); sent.overview.others[0].waitingForIt = 16;
+  const gs = SM.glanceModel(render(sent).f, NOW);
+  ok(gs.others[0].edge.bottom === '16 waiting for MacBook Pro’s next backup' && gs.others[0].edge.tone === 'wait' && !/nothing waiting|up to date/.test(gs.others[0].edge.top + gs.others[0].edge.bottom),
+    'H2: after a send the GitHub → MacBook Pro link says "16 waiting for MacBook Pro’s next backup", never "up to date · nothing waiting"', JSON.stringify(gs.others[0].edge));
+  ok(gs.others[0].mark.kind === 'waiting' && gs.others[0].sub === 'its own changes: not known here', 'H2: another computer’s state is neutral ● (its own changes are not known here), never a green ✓', gs.others[0].mark.kind);
+  const none = SAFE(); none.overview.others[0].waitingForIt = 0;
+  ok(SM.glanceModel(render(none).f, NOW).others[0].edge.bottom === 'nothing waiting', 'H2: "nothing waiting" only when GitHub holds nothing newer than its backup (0, counted)');
+  const unk = SAFE(); delete unk.overview.others[0].waitingForIt;
+  ok(SM.glanceModel(render(unk).f, NOW).others[0].edge.bottom === 'not known here', 'H2: not counted → "not known here", never "nothing waiting"');
+  // H1: its newer saves on GitHub, not here yet, said on its node.
+  const sv = SAFE(); sv.overview.others[0].savesWaiting = 1;
+  const svh = SP.glanceHtml(SM.glanceModel(render(sv).f, NOW));
+  ok(/data-gl-saves[^>]*>[^]*1 newer save waiting on GitHub · Back up now brings it in/.test(svh), 'H1: the other computer’s node says "1 newer save waiting on GitHub · Back up now brings it in"');
   const n = render(NEEDY());
   ok(/14 changes not backed up · the oldest is 4 days old/.test(text(n.needsHtml)) && /a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro/.test(text(n.needsHtml)),
     'b2 (D5): "14 changes not backed up · the oldest is 4 days old" · "a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro"', text(n.needsHtml));
@@ -169,7 +187,13 @@ section('§4 the rows (b1 · b2)');
   ok(/14 changes here · 3 from MacBook Pro to bring in/.test(n) && /in 3 domains · Early Computing 9 · Night Sky 3 · Reading 2/.test(n) && !/early-computing/.test(n), 'the Changes row says both directions and by domain, by display NAME (D4)', n);
   ok(/97 original files are only on this computer/.test(text(s.rowsHtml)) && /Not in the backup/.test(text(s.rowsHtml)) && /data-state="off"/.test(s.rowsHtml), 'the originals row: ○ Not in the backup (never ◆)');
   ok(/See which files ›/.test(s.rowsHtml), 'the originals row links "See which files ›"');
-  ok(/Connected to you\/my-brain/.test(text(s.rowsHtml)) && /Token works/.test(text(s.rowsHtml)) && /this folder: ~\/Curator\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row: repo, folder, Token works — no branch (G4)');
+  // H4 (fix round 2): Simple names no path — "your knowledge folder"; Pro says it.
+  ok(/Connected to you\/my-brain/.test(text(s.rowsHtml)) && /Token works/.test(text(s.rowsHtml)) && /your knowledge folder/.test(text(s.rowsHtml)) && !/~\/Curator|\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row (Simple): repo, "your knowledge folder", Token works — no path (H4), no branch (G4)', text(s.rowsHtml));
+  ok(/this folder: ~\/Curator\/domains/.test(text(SP.backupRowsHtml(SM.backupRows(s.f, NOW, { pro: true })))), 'the Connection row (Pro) says the folder’s path (H4)');
+  const cf = SM.connectionFacts(s.f, { pro: false }).find((x) => x.k === 'This folder');
+  ok(cf && /^your knowledge folder/.test(cf.v) && !/not recorded|~\//.test(cf.v), 'the connection drawer (Simple): "This folder: your knowledge folder", never a path or "not recorded yet" (H4)', cf && cf.v);
+  const cb = SP.connectionDrawerBody(SM.connectionFacts(s.f, { pro: false }), false, 'Show in Finder');
+  ok(/data-syn-act="reveal-folder"/.test(cb) && /Show in Finder/.test(cb), 'the connection drawer opens the folder with Show in Finder (H4)');
   ok(!/Everything here is on GitHub|Up · this computer|Down · GitHub/.test(s.html), 'the retired Up/Down rows are gone (no prose blocks)');
 }
 

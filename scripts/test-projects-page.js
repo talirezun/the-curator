@@ -116,7 +116,7 @@ const demo = () => ({
       detail: 'Download the current .zip, replace the folder with it, then start a new Antigravity session.',
       fixes: [{ kind: 'download-skill', skill: 'my-curator', href: '/api/setup/skills/my-curator.zip', label: 'Download my-curator.zip' }] },
     { kind: 'sync-incoming', machine: 'studio-mac', waiting: 1,
-      text: 'studio-mac saved a newer handoff; it’s waiting in your Personal Sync on GitHub.', detail: 'Back up now before you start the agent.',
+      text: 'studio-mac saved a newer note; it’s waiting in your backup on GitHub.', detail: 'Back up now before you start the agent.',
       fixes: [{ kind: 'sync', label: 'Back up now' }] },
   ],
   addable: [{ id: 'cursor', label: 'Cursor', group: 'known', reads: ['AGENTS.md'], configPaths: ['~/.cursor/mcp.json'] }],
@@ -267,12 +267,12 @@ section('§3 the Now tab\'s warnings — every one a kit notice');
   for (const [want, tone] of [
     ['This is a read-only Shared Brain mirror.', 'info'],
     ['An agent saved here since you opened this page.', 'attention'],
-    ['Part of the last handoff did not survive the save.', 'error'],
+    ['Part of the last note did not survive the save.', 'error'],
     ['Two agents are writing the same handoff.', 'error'],
     ['studio-mac saved after this computer.', 'attention'],
     ['Some state here is on disk but is not being read.', 'attention'],
-    ['This handoff is longer than the state budget.', 'attention'],
-    ['Protocol-shaped text in this handoff was neutralised on read.', 'info'],
+    ['This note is longer than the state budget.', 'attention'],
+    ['Protocol-shaped text in this note was neutralised on read.', 'info'],
   ]) {
     const n = all.find((x) => x.title === want);
     ok(n && n.tone === tone, '"' + want + '" is a ' + tone + ' notice', JSON.stringify(n));
@@ -667,8 +667,11 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
   // harness per computer, ALL computers in one table' — Pro\'s table is the
   // steps table, where another computer is a COLUMN (its last save there).
   const st = P.agentsPanel(agentsModel(true));
-  ok(/<th scope="col"[^>]*>studio-mac<small>its last save there<\/small>/.test(st) && (st.match(/<tr role="row" class="kit-st-row/g) || []).length === demo().tools.length,
-    'Pro: one row per agent harness, studio-mac a column (never this Mac\'s checks beside another computer\'s save)');
+  // v4.12.0 fix round 2 (H5): a column is headed by the computer's friendly
+  // name, never a raw host part — with no GET /api/computers answer (this
+  // fixture) it is "Another computer". RETIRED BY NAME: '…studio-mac a column…'.
+  ok(/<th scope="col"[^>]*>Another computer<small>its last save there<\/small>/.test(st) && !/>studio-mac</.test(st) && (st.match(/<tr role="row" class="kit-st-row/g) || []).length === demo().tools.length,
+    'Pro: one row per agent harness, another computer a column by its friendly name or "Another computer" (H5; never this Mac\'s checks beside another computer\'s save)');
   ok(M.computerRows(demo()).length === 2 && /this computer/.test(M.computerRows(demo())[0].name), 'Computers: one row per physical computer, this one marked');
   ok(/get_project_context/.test(M.continuePrompt('work', 'my-app')) && /"my-app"/.test(M.continuePrompt('work', 'my-app')), 'the "continue" prompt names the project and the tool to load it');
   ok(M.buttonSpecs('<button type="button" class="btn" data-setup-act="sync" data-x="a&amp;b">Back up now</button><a href="/z">no</a>')[0].attrs['data-x'] === 'a&b', 'button specs keep a fix\'s own data attributes, decoded once');
@@ -744,7 +747,7 @@ section('§10 behaviours carried over from the retired five-step pins');
   const cl = M.nowNotices({ lastSaveKind: 'clipped' })[0];
   ok(tr.tone === 'error' && /did not survive/.test(tr.title), 'a trimmed save is said as loss, in the error tone');
   ok(rp.tone === 'info' && /Nothing the agent sent was lost/.test(rp.line) && !/did not survive/.test(rp.title), 'a replacement is said as a replacement, not as loss');
-  ok(cl.tone === 'info' && /Nothing in the handoff was lost/.test(cl.line), 'a clipped label is said as clipped, nothing lost');
+  ok(cl.tone === 'info' && /Nothing in the note was lost/.test(cl.line), 'a clipped label is said as clipped, nothing lost');
   // The stale-write offer (old §14): an agent SAVED; what is shown MAY not be latest; Reload offers.
   const st = M.nowNotices({ staleWrite: true })[0];
   ok(/saved/.test(st.title) && /may not be the latest/.test(st.line) && !/is stale/.test(st.line) && st.actions[0].label === 'Reload', 'the stale offer: an agent saved, "may not be the latest", Reload');
@@ -1016,7 +1019,7 @@ section('§16 audit M4 — the retired five-step pins whose behaviour still exis
   const norm = M.journalNotes(['observations[0].at: filled with the save time']);
   ok(/stored in full/.test(norm) && !/dropped|omitted|truncated|rejected|discarded|lost/i.test(norm.replace(/observations\[0\]\.at: filled with the save time/, '')), 'a normalisation is labelled as one — no loss word in the label');
   ok(/^Some content was dropped or truncated: /.test(M.journalNotes(['nextSteps: 3 item(s) omitted over the state size budget'])), 'a real loss says so');
-  ok(/^This save replaced a larger handoff: /.test(M.journalNotes(['replace: deliberately overwrote a larger handoff'])), 'a deliberate replace says so, and is not called a loss');
+  ok(/^This save replaced a larger note: /.test(M.journalNotes(['replace: deliberately overwrote a larger handoff'])), 'a deliberate replace says so, and is not called a loss');
   ok(M.journalNotes([]) === '' && M.journalNotes(undefined) === '', 'a save with no notes says nothing');
   // Round 3 (P7-6): the journal moved from Now's Record band into the History drawer (prjHistoryDrawerModel).
   ok(/notes: journalNotes\(e\.rejections\)/.test(lift('prjHistoryDrawerModel')), 'the journal table (the History drawer) shows each save\'s notes (they were dropped in the candidate)');

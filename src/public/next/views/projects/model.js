@@ -23,6 +23,7 @@
 // earlier reading is `unknown`.
 
 import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens } from '../../shared/format.js';
+import { SAVES_WAITING } from '../../shared/verbs.js';
 import { overWindowSentence } from '../../shared/bucket.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
@@ -549,12 +550,12 @@ export function nowNotices(f) {
       line: 'What is shown may not be the latest.', actions: [{ label: 'Reload', attrs: { 'data-prj-act': 'reload' } }] });
   }
   if (o.lastSaveKind === 'trimmed') {
-    out.push({ tone: 'error', title: 'Part of the last handoff did not survive the save.',
+    out.push({ tone: 'error', title: 'Part of the last note did not survive the save.',
       line: 'Content was dropped or cut short before it was written. Ask the agent to save it again.'
         + (o.lastSaveNote ? ' ' + o.lastSaveNote : '') });
   } else if (o.lastSaveKind === 'clipped') {
-    out.push({ tone: 'info', title: 'The last handoff’s summary or a label was shortened.',
-      line: 'Nothing in the handoff was lost. It clears on the next save that fits.'
+    out.push({ tone: 'info', title: 'The last note’s summary or a label was shortened.',
+      line: 'Nothing in the note was lost. It clears on the next save that fits.'
         + (o.lastSaveNote ? ' ' + o.lastSaveNote : '') });
   } else if (o.lastSaveKind === 'replaced') {
     out.push({ tone: 'info', title: 'The last save replaced a larger handoff.',
@@ -564,7 +565,7 @@ export function nowNotices(f) {
   for (const s of (Array.isArray(o.sharedHandoffs) ? o.sharedHandoffs : []).slice(0, 3)) {
     out.push({ tone: 'error', title: 'Two agents are writing the same handoff.',
       line: (s.who ? s.who + ' have both' : 'They have both') + ' saved into ' + s.scope
-        + ', and a save overwrites. Give each agent its own handoff; the History keeps both trails.' });
+        + ', and a save overwrites. Give each agent its own note; the History keeps both trails.' });
   }
   if (o.elsewhere) {
     out.push({ tone: 'attention', title: o.elsewhere.machine + ' saved after this computer.',
@@ -580,11 +581,11 @@ export function nowNotices(f) {
       line: o.unlisted.reason || '' });
   }
   if (o.truncated) {
-    out.push({ tone: 'attention', title: 'This handoff is longer than the state budget.',
+    out.push({ tone: 'attention', title: 'This note is longer than the state budget.',
       line: 'The tail is not shown. The file is complete up to that budget; nothing below it was written.' });
   }
   if (o.sanitised) {
-    out.push({ tone: 'info', title: 'Protocol-shaped text in this handoff was neutralised on read.',
+    out.push({ tone: 'info', title: 'Protocol-shaped text in this note was neutralised on read.',
       line: 'The words are unchanged; only their markup is.' });
   }
   return out;
@@ -648,7 +649,7 @@ export function journalNotes(rejections) {
   const notes = (Array.isArray(rejections) ? rejections : []).map((n) => String(n == null ? '' : n).trim()).filter(Boolean);
   if (!notes.length) return '';
   const label = notes.some((n) => LOSS_NOTE_RE.test(n)) ? 'Some content was dropped or truncated: '
-    : notes.some((n) => REPLACED_NOTE_RE.test(n)) ? 'This save replaced a larger handoff: '
+    : notes.some((n) => REPLACED_NOTE_RE.test(n)) ? 'This save replaced a larger note: '
       : 'How this save was normalised (the content itself was stored in full): ';
   return label + notes.join(' · ');
 }
@@ -1492,6 +1493,15 @@ export function relayModel(relay, o = {}) {
     seen.add(id);
     lanes.push({ id, name: String(nameOf(s.machine) || s.machine) });
   }
+  // Fix round 2 (H1): another computer with a newer save on GitHub, not here
+  // yet, says so under its lane's name ("1 newer save waiting"); one with no
+  // save in the window gets its lane for it. `o.waiting` = [{name, count}].
+  for (const w of Array.isArray(o.waiting) ? o.waiting : []) {
+    if (!w || !isStr(w.name) || !(w.count > 0)) continue;
+    const sub = w.count === 1 ? '1 newer save waiting' : fmtCount(w.count) + ' newer saves waiting';
+    const ln = lanes.find((l) => l.id === 'm:' + w.name);
+    if (ln) { ln.sub = sub; ln.waiting = w.count; } else lanes.push({ id: 'm:' + w.name, name: w.name, sub, waiting: w.count });
+  }
   const newest = list[0];
   // Amber is needs-you ONLY (P6-V6): a save under another name is drawn off
   // the line only while it is still that harness's NEWEST save (the Saved
@@ -2212,7 +2222,9 @@ export function stepsTableModel(data, o = {}) {
   if (o.pro) {
     groups.forEach((g, i) => {
       const id = 'c' + i;
-      columns.push({ id, label: g.name, sub: 'its last save there' });
+      // H5: a column is headed by the computer's friendly name (C-1), never
+      // a raw host name; unknown, it is "Another computer".
+      columns.push({ id, label: friendlyGroupName(g, o.names), sub: 'its last save there' });
       for (const r of rows) {
         const c = r.others.find((x) => x.name === g.name);
         r.cells[id] = c
@@ -2226,7 +2238,7 @@ export function stepsTableModel(data, o = {}) {
     for (const i of g.installs || []) for (const s of i.saves || []) if (s && isStr(s.at) && (!best || Date.parse(s.at) > Date.parse(best.at))) best = s;
     const tool = best ? tools.find((t) => t.id === best.tool) : null;
     const who = best ? (tool ? labelOf(tool) : (isStr(best.tool) ? best.tool : 'an agent harness')) : '';
-    return { name: g.name, line: best ? 'last save ' + fmtAge(best.at) + ', by ' + who : 'no save from there yet' };
+    return { name: friendlyGroupName(g, o.names), line: best ? 'last save ' + fmtAge(best.at) + ', by ' + who : 'no save from there yet' };
   });
   return { columns, rows: rows.map(({ others, ...r }) => r), computers };
 }
@@ -2599,7 +2611,7 @@ export function computerNameMap(resp) {
   return here ? { here, byMachine, byInstall, others } : null;
 }
 
-/** One machine folder's computer (`talis-mac-mini-f8d40a` → {name: 'Mac mini', …}), or null. */
+/** One machine folder's computer (`sams-mac-mini-f8d40a` → {name: 'Mac mini', …}), or null. */
 export function computerOfMachine(machineId, names) {
   if (!names || !isStr(machineId)) return null;
   const m = names.byMachine.get(machineId);
@@ -2614,6 +2626,14 @@ export function computerLabel(machineId, names, fallback, o = {}) {
   const c = computerOfMachine(machineId, names);
   if (!c) return fallback;
   return c.here && o.hereSuffix ? c.name + ' · this computer' : c.name;
+}
+
+/** H5 (fix round 2): a group's name on screen — its friendly name (C-1), or
+ *  "Another computer"; NEVER the raw host part ("sams-macbook-pro"). */
+export function friendlyGroupName(g, names) {
+  const c = computerOfGroup(g, names);
+  if (c && isStr(c.name)) return c.name;
+  return g && g.thisComputer ? 'This computer' : 'Another computer';
 }
 
 /** A setup group (setup-step.js physicalOf) → its computer, by any install. */
@@ -2658,7 +2678,7 @@ export function harnessGrid(data, o = {}) {
   others.forEach((g, i) => {
     const c = computerOfGroup(g, names);
     const sub = c && c.lastBackupKnown && c.lastBackupAt ? WORDS.asOfBackup(fmtAge(c.lastBackupAt, now) || 'earlier') : c ? WORDS.backupNotKnown : '';
-    computers.push({ id: 'c' + i, name: c ? c.name : g.name, here: false, sub });
+    computers.push({ id: 'c' + i, name: c ? c.name : 'Another computer', here: false, sub });
   });
   const rows = tools.map((t) => {
     const inUse = toolInUse(t);
@@ -2678,6 +2698,13 @@ export function harnessGrid(data, o = {}) {
     const oc = otherComputersOf(t, data);
     others.forEach((g, i) => {
       const c = oc.find((x) => x.name === g.name);
+      // H1: a newer save of THIS harness from that computer is on GitHub,
+      // not here yet — said on its cell (the scope is the harness's own, C-6).
+      const waitingHere = Array.isArray(g.waitingScopes) && g.waitingScopes.includes(t.id);
+      if (waitingHere) {
+        cells['c' + i] = { kind: 'waiting', text: c ? 'Saved ' + (fmtAge(c.at, now) || 'earlier') + ' · a newer save waits' : 'A newer save waits', quiet: SAVES_WAITING(1), waiting: true, at: c ? c.at : null };
+        return;
+      }
       cells['c' + i] = !c ? { kind: 'off', text: WORDS.noSaveThere, quiet: '' }
         : c.own ? { kind: 'ready', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier'), quiet: WORDS.setupNotKnown, at: c.at }
           // Screen note C2 (v4.12.0): no scope name in Simple — "under

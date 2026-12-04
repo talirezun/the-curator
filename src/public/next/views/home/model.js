@@ -26,6 +26,7 @@
 //   · Read-only Shared Brain mirrors (`shared-*`) are not Your brain domains.
 
 import { fmtCount, fmtAgeSkew as fmtAge } from '../../shared/format.js';
+import { SAVES_WAITING, BACK_UP_NOW } from '../../shared/verbs.js';
 import * as TM from '../team/model.js';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -372,6 +373,8 @@ export function presenceModel(p, o = {}) {
   const others = (Array.isArray(p.others) ? p.others : []).filter((c) => c && str(c.name)).map((c) => ({
     key: c.key, name: c.name,
     asOf: str(c.asOf) ? (c.asOfKind === 'backup' ? 'as of its last backup, ' : 'as of its newest save, ') + (fmtAge(c.asOf, now) || 'earlier') : 'its last backup isn’t known here yet',
+    // H1: its newer saves on GitHub, not here yet — said on its own node.
+    waiting: num(c.savesWaiting) !== null && c.savesWaiting > 0 ? SAVES_WAITING(c.savesWaiting) : '',
     saves: (Array.isArray(c.saves) ? c.saves : []).filter((s) => s && str(s.label) && str(s.at)).map((s) => ({
       label: s.label, mono: monogram(s.harnessId, s.label), line: 'saved ' + (str(s.project) ? s.project + ' ' : '') + (fmtAge(s.at, now) || 'earlier'), at: s.at,
     })),

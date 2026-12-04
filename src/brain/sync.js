@@ -2034,7 +2034,7 @@ export async function readBackupTrailers({ range = 'origin/main', gitDir } = {})
     const { stdout } = await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { gitDir, okCodes: [1] });
     sha = stdout.trim() || null;
   } catch { sha = null; }
-  if (!sha) return { sha: null, lastBackupAt: {}, commits: 0 };
+  if (!sha) return { sha: null, lastBackupAt: {}, lastBackupSha: {}, commits: 0 };
   let head = '';
   if (range !== 'origin/main') {
     try { head = (await gitArgv(['rev-parse', '--verify', '--quiet', 'HEAD'], { gitDir, okCodes: [1] })).stdout.trim(); } catch { head = ''; }
@@ -2042,6 +2042,9 @@ export async function readBackupTrailers({ range = 'origin/main', gitDir } = {})
   const key = `${gitDir || ''}|${range}|${sha}|${head}`;
   if (_trailerCache.key === key) return _trailerCache.value;
   const lastBackupAt = {};
+  // v4.12.0 fix round 2 (H2): the commit of each computer's newest backup, so
+  // "N waiting for ‹it›'s next backup" can be counted from GitHub's side.
+  const lastBackupSha = {};
   let commits = 0;
   try {
     // `-z`: records end in NUL, which a commit message can never hold. The
@@ -2064,12 +2067,87 @@ export async function readBackupTrailers({ range = 'origin/main', gitDir } = {})
       if (!id) continue;
       const ms = Date.parse(at);
       if (!Number.isFinite(ms)) continue;
-      if (!lastBackupAt[id] || Date.parse(lastBackupAt[id]) < ms) lastBackupAt[id] = new Date(ms).toISOString();
+      if (!lastBackupAt[id] || Date.parse(lastBackupAt[id]) < ms) { lastBackupAt[id] = new Date(ms).toISOString(); lastBackupSha[id] = h; }
     }
   } catch { /* no history readable: nothing known */ }
-  const value = { sha, lastBackupAt, commits };
+  const value = { sha, lastBackupAt, lastBackupSha, commits };
   _trailerCache = { key, value };
   return value;
+}
+
+let _waitingForCache = new Map();
+/**
+ * v4.12.0 fix round 2 (H2) — how many changes on GitHub another computer has
+ * not received: the files that differ between ITS newest backup commit and
+ * origin/main (local refs only, no fetch, argv-only). 0 when GitHub holds
+ * nothing newer than that computer's backup; null when it cannot be read.
+ * Each changed file is one change — the unit Backup counts in (H6).
+ */
+export async function changesWaitingFor(sha, { gitDir } = {}) {
+  if (typeof sha !== 'string' || !/^[0-9a-f]{40,64}$/.test(sha)) return null;
+  let origin = null;
+  try { origin = (await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { gitDir, okCodes: [1] })).stdout.trim() || null; } catch { origin = null; }
+  if (!origin) return null;
+  if (origin === sha) return 0;
+  const key = `${gitDir || ''}|${sha}|${origin}`;
+  if (_waitingForCache.has(key)) return _waitingForCache.get(key);
+  let value = null;
+  try {
+    const { stdout } = await gitArgv(['diff', '--name-only', '-z', '--no-renames', sha, origin], { gitDir });
+    value = stdout.split('\0').filter(Boolean).length;
+  } catch { value = null; }
+  if (_waitingForCache.size > 64) _waitingForCache = new Map();
+  _waitingForCache.set(key, value);
+  return value;
+}
+
+let _incomingSavesCache = { key: null, value: null };
+/**
+ * v4.12.0 fix round 2 (H1) — the working-state files on GitHub that are not
+ * here yet (HEAD...origin/main: what Back up now would bring in), as the
+ * path segments a caller matches against a computer's machine ids. Local
+ * refs only; no fetch. [] when nothing waits or nothing can be read.
+ * Each entry: { domain, segs } where segs are the path segments after
+ * `<domain>/state/`.
+ */
+export async function incomingStatePaths({ gitDir } = {}) {
+  let origin = null;
+  let head = null;
+  try {
+    origin = (await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { gitDir, okCodes: [1] })).stdout.trim() || null;
+    head = (await gitArgv(['rev-parse', '--verify', '--quiet', 'HEAD'], { gitDir, okCodes: [1] })).stdout.trim() || null;
+  } catch { origin = null; }
+  if (!origin || !head || origin === head) return [];
+  const key = `${gitDir || ''}|${head}|${origin}`;
+  if (_incomingSavesCache.key === key) return _incomingSavesCache.value;
+  let value = [];
+  try {
+    const { stdout } = await gitArgv(['diff', '--name-only', '-z', '--no-renames', head + '...' + origin], { gitDir });
+    value = stdout.split('\0').filter(Boolean).map((p) => p.split('/')).filter((s) => s.length >= 5 && s[1] === 'state')
+      .map((s) => ({ domain: s[0], segs: s.slice(2) }));
+  } catch { value = []; }
+  _incomingSavesCache = { key, value };
+  return value;
+}
+
+/**
+ * The saves (one per project · scope) a computer has on GitHub that are not
+ * here yet. `isTheirs(machineSegment)` says whether a machine folder is that
+ * computer's. A state path is `<project>/<scope>/<machine>/…` for a named
+ * project, `<scope>/<machine>/…` for the domain's own. PURE.
+ */
+export function savesWaitingFrom(paths, isTheirs) {
+  const out = new Map();
+  for (const p of Array.isArray(paths) ? paths : []) {
+    if (!p || !Array.isArray(p.segs) || p.segs[0] === 'foundations') continue;
+    let hit = null;
+    if (p.segs.length >= 4 && isTheirs(p.segs[2])) hit = { project: p.segs[0], scope: p.segs[1], machine: p.segs[2] };
+    else if (p.segs.length >= 3 && isTheirs(p.segs[1])) hit = { project: p.domain, scope: p.segs[0], machine: p.segs[1] };
+    if (!hit || hit.scope === 'foundations') continue;
+    const k = p.domain + '/' + hit.project + '/' + hit.scope;
+    if (!out.has(k)) out.set(k, { domain: p.domain, ...hit });
+  }
+  return [...out.values()];
 }
 
 async function guardedCommit(subject, opts = {}) {

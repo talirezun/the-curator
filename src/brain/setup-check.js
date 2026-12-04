@@ -2000,8 +2000,8 @@ export function collectProjectSetup(o) {
       kind: 'sync-incoming', machine: c.primary, thisMachine: false, waiting,
       ...(newest ? { at: newest } : {}),
       computer: g.key, computerName: name,
-      text: `${name} saved a newer handoff; it’s waiting in your Personal Sync on GitHub.`,
-      simpleText: `${name} saved newer notes; they’re waiting in your Personal Sync on GitHub.`,
+      text: `${name} saved a newer note; it’s waiting in your backup on GitHub.`,
+      simpleText: `${name} saved newer notes; they’re waiting in your backup on GitHub.`,
       detail: 'Back up now before you start the agent.',
     }, [FIX.sync()]));
   }
@@ -2478,7 +2478,7 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
     if (!rows.has(key)) {
       const i = installIdOf(name);
       const inst = i ? installs.find((x) => x.installId === i) : null;
-      rows.set(key, { key, installId: i, names: new Map(), thisComputer: false, installKind: inst ? inst.kind || null : null, tools: new Set(), saves: new Map(), newestSaveAt: null, curatorVersion: null, waiting: 0 });
+      rows.set(key, { key, installId: i, names: new Map(), thisComputer: false, installKind: inst ? inst.kind || null : null, tools: new Set(), saves: new Map(), newestSaveAt: null, curatorVersion: null, waiting: 0, waitingScopes: new Set() });
     }
     const r = rows.get(key);
     if (!r.names.has(name)) r.names.set(name, null);
@@ -2514,7 +2514,14 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
   if (incoming) {
     for (const f of incoming) {
       const m = incomingMachine(f, domain, project);
-      if (m) rowFor(m).waiting++;
+      if (m) {
+        const r = rowFor(m);
+        r.waiting++;
+        // Fix round 2 (H1): the SAVES waiting (one per scope), not the files.
+        const segs = String(f).split('/').filter(Boolean);
+        const scope = domain !== project ? segs[3] : segs[2];
+        if (scope) r.waitingScopes.add(scope);
+      }
     }
   }
   const out = [...rows.values()].map((r) => {
@@ -2541,6 +2548,7 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
       newestSaveAt: r.newestSaveAt,
       curatorVersion: r.curatorVersion,
       waiting: r.waiting,
+      waitingScopes: [...r.waitingScopes].sort(),
       saves: [...r.saves.values()].sort((x, y) => (Date.parse(y.at) || 0) - (Date.parse(x.at) || 0) || x.label.localeCompare(y.label)),
       travels: TRAVELS.PERSONAL_SYNC,
       // v3.77.0 names, kept for one release so an older view still renders.

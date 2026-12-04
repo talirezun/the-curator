@@ -48,6 +48,12 @@ export const SAVED = 'saved';
 export const SETUP_NOT_KNOWN = 'setup not known here';
 export const OTHERS_HONESTY = 'For other computers we only know what they saved — not their setup.';
 export const AS_OF_BACKUP = (age) => 'as of its last backup, ' + age;
+/** v4.12.0 fix round 2 (H1): another computer's newer saves that are on
+ *  GitHub but not here yet — ONE wording on Home, Agents' brain and Backup. */
+export const SAVES_WAITING = (n) => (n === 1 ? '1 newer save waiting on GitHub · Back up now brings it in'
+  : n + ' newer saves waiting on GitHub · Back up now brings them in');
+/** H2: changes on GitHub another computer has not received yet. */
+export const WAITING_FOR_NEXT_BACKUP = (n, name) => n + ' waiting for ' + (name || 'its') + (name ? '’s' : '') + ' next backup';
 
 export const VERBS = Object.freeze({
   CHECK_AGAIN, BACK_UP_NOW, CONNECT, ADD, OPEN,

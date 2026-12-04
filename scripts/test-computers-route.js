@@ -31,7 +31,7 @@ const { __setDomainsDirOverride } = await import('../src/brain/config.js');
 __setDomainsDirOverride(DOM);
 const mn = await import('../src/public/next/shared/machine-name.js');
 const comp = await import('../src/brain/computers.js');
-comp.__setOsNameForTest(() => 'Tali’s Mac mini');
+comp.__setOsNameForTest(() => 'Sam’s Mac mini');
 const ws = await import('../src/brain/working-state.js');
 const own = ws.installId();
 const express = (await import('express')).default;
@@ -49,7 +49,7 @@ const files = [
   { id: 'eeee01', name: 'Studio', nameSource: 'user', siblings: [], updatedAt: '2026-12-01T00:00:00.000Z' },
   { id: 'eeee02', name: 'Studio', nameSource: 'user', siblings: [], updatedAt: '2026-12-02T00:00:00.000Z' },
 ];
-const g = mn.groupComputers2({ files, installIdsHere: ['f8d40a', '9a9a9a'], machinesSeen: ['talis-mac-mini-f8d40a', 'talis-macbook-pro-acb035', 'mac-17d23c', 'old-box', 'anas-macbook-air-bbbb01'] });
+const g = mn.groupComputers2({ files, installIdsHere: ['f8d40a', '9a9a9a'], machinesSeen: ['sams-mac-mini-f8d40a', 'sams-macbook-pro-acb035', 'mac-17d23c', 'old-box', 'anas-macbook-air-bbbb01'] });
 const byKey = new Map(g.map((x) => [x.key, x]));
 ok(g[0].here && g[0].installIds.includes('f8d40a') && g[0].installIds.includes('9a9a9a'), 'this computer first, its installs one group', JSON.stringify(g[0]));
 const mbp = g.find((x) => x.installIds.includes('acb035'));
@@ -65,7 +65,7 @@ ok(mbp && !mbp.installIds.includes('17d23c'), 'BOTH have a file, ONE side declar
   ok(hijack[0].here && !hijack[0].installIds.includes('bad001') && mn.computerName(hijack[0]) === 'Mac mini', 'another file naming THIS computer as its sibling cannot rename it', JSON.stringify(hijack));
 }
 const mbp17 = g.find((x) => x.installIds.includes('17d23c'));
-ok(mbp && mbp.machineIds.includes('talis-macbook-pro-acb035') && mbp17 && mbp17.machineIds.includes('mac-17d23c'), 'machine folders map to their ids');
+ok(mbp && mbp.machineIds.includes('sams-macbook-pro-acb035') && mbp17 && mbp17.machineIds.includes('mac-17d23c'), 'machine folders map to their ids');
 ok(byKey.has('host:old-box'), 'a bare hostname is its own computer');
 const names = mn.computerNames(g);
 ok(names.get(mbp.key).name === 'MacBook Pro', 'a user name beats a newer default');
@@ -74,7 +74,7 @@ const air = g.find((x) => x.installIds.includes('bbbb01'));
 ok(names.get(air.key).name === 'MacBook Air', 'a host part is tidied ("anas-macbook-air" → "MacBook Air")');
 const studios = g.filter((x) => x.installIds.includes('eeee01') || x.installIds.includes('eeee02')).map((x) => names.get(x.key).name).sort();
 ok(JSON.stringify(studios) === '["Studio","Studio · 2"]', 'a repeated name gets " · 2"', JSON.stringify(studios));
-ok(mn.tidyHostPart('talis-mac-mini') === 'Mac mini' && mn.tidyHostPart('mac-studio') === 'Mac Studio' && mn.tidyHostPart('build-box') === 'build-box', 'tidyHostPart');
+ok(mn.tidyHostPart('sams-mac-mini') === 'Mac mini' && mn.tidyHostPart('mac-studio') === 'Mac Studio' && mn.tidyHostPart('build-box') === 'build-box', 'tidyHostPart');
 ok(mn.hostPart('studio-mac-aa11bb') === 'studio-mac', 'existing hostPart unchanged');
 
 // ── §2 ───────────────────────────────────────────────────────────────────
@@ -93,7 +93,7 @@ const call = (method, p, body) => fetch(base + p, { method, headers: body ? { 'c
 let r = await call('GET', '/api/computers');
 ok(r.status === 200 && r.body.ok, 'GET 200', JSON.stringify(r.body).slice(0, 300));
 ok(r.body.thisComputer.name === 'Mac mini' && r.body.thisComputer.nameSource === 'default' && r.body.thisComputer.defaultName === 'Mac mini', 'this computer: the default name from the OS name');
-ok(r.body.thisComputer.osName === 'Tali’s Mac mini', 'the OS name is served here only (hint)');
+ok(r.body.thisComputer.osName === 'Sam’s Mac mini', 'the OS name is served here only (hint)');
 ok(r.body.thisComputer.published.state === 'off' && r.body.syncConfigured === false, 'Sync off: published state off');
 ok(r.body.thisComputer.installIds.includes(own), 'this install’s id');
 const names2 = r.body.others.map((o) => o.name);

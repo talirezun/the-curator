@@ -19,7 +19,7 @@ import { getDomainsDir, getComputerName, setComputerName, getSetupTools } from '
 import {
   readComputerFiles, readOwnComputerFile, resolveOwnName, defaultComputerName, osComputerName,
 } from '../brain/computers.js';
-import { groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
+import { groupComputers2, computerNames, installIdOfMachine } from '../public/next/shared/machine-name.js';
 import { inUseOf, sessionsFromUsage, harnessOfSession, isChatAppClient, USED_WINDOW_MS, IN_USE_NOW_MS } from '../brain/in-use.js';
 
 export const presenceRouter = Router();
@@ -117,19 +117,34 @@ async function computersPayload({ machinesSeen = [] } = {}) {
   }
   const lastOf = (g) => {
     let best = null;
-    for (const id of g.installIds) { const t = sf.trailers.lastBackupAt[id]; if (t && (!best || Date.parse(t) > Date.parse(best))) best = t; }
-    return best;
+    let sha = null;
+    for (const id of g.installIds) {
+      const t = sf.trailers.lastBackupAt[id];
+      if (t && (!best || Date.parse(t) > Date.parse(best))) { best = t; sha = (sf.trailers.lastBackupSha || {})[id] || null; }
+    }
+    return { at: best, sha };
   };
-  const others = groups.filter((g) => !g.here).map((g) => {
+  // Fix round 2 (H1): what GitHub holds that is not here yet, by computer.
+  let incoming = [];
+  if (sf.configured) { try { incoming = await sf.sync.incomingStatePaths(); } catch { incoming = []; } }
+  const others = [];
+  for (const g of groups.filter((x) => !x.here)) {
     const n = names.get(g.key) || { name: 'A computer', named: false };
     const last = lastOf(g);
     const platform = (g.files.find((f) => f.platform) || {}).platform || null;
-    return {
+    const isTheirs = (seg) => g.machineIds.includes(seg) || g.installIds.includes(installIdOfMachine(seg));
+    // H2: the changes on GitHub this computer has not received (null: not known).
+    let waitingForIt = null;
+    if (sf.configured && last.sha) { try { waitingForIt = await sf.sync.changesWaitingFor(last.sha); } catch { waitingForIt = null; } }
+    others.push({
       key: g.key, name: n.name, nameSource: (g.files.find((f) => f.nameSource === 'user') ? 'user' : (g.files.length ? 'default' : null)),
       platform, installIds: g.installIds, machineIds: g.machineIds, named: n.named,
-      lastBackupAt: last, lastBackupKnown: !!last,
-    };
-  }).sort((a, b) => (Date.parse(b.lastBackupAt || 0) || 0) - (Date.parse(a.lastBackupAt || 0) || 0));
+      lastBackupAt: last.at, lastBackupKnown: !!last.at,
+      waitingForIt,
+      savesWaiting: sf.sync && typeof sf.sync.savesWaitingFrom === 'function' ? sf.sync.savesWaitingFrom(incoming, isTheirs) : [],
+    });
+  }
+  others.sort((a, b) => (Date.parse(b.lastBackupAt || 0) || 0) - (Date.parse(a.lastBackupAt || 0) || 0));
   return {
     ok: true,
     thisComputer: {
@@ -249,6 +264,8 @@ export async function presencePayload(now = Date.now()) {
     const asOf = other && other.lastBackupAt ? other.lastBackupAt : (theirs[0] ? new Date(theirs[0].at).toISOString() : null);
     others.push({
       key: g.key, name: n.name, asOf, asOfKind: other && other.lastBackupAt ? 'backup' : 'saves',
+      // Fix round 2 (H1): its newer saves on GitHub, not here yet (Back up now brings them in).
+      savesWaiting: other && Array.isArray(other.savesWaiting) ? other.savesWaiting.length : 0,
       saves: newestPer.map((s) => ({ harnessId: s.harnessId, label: labelOf(s.harnessId), at: new Date(s.at).toISOString(), domain: s.domain, project: s.project })),
     });
   }

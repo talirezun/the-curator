@@ -152,6 +152,8 @@ function installOf(r) {
     at: isStr(r.newestSaveAt) ? r.newestSaveAt : (isStr(r.newestAt) ? r.newestAt : null),
     curator: isStr(r.curatorVersion) ? r.curatorVersion : (isStr(r.curator) ? r.curator : null),
     waiting: Number.isInteger(r.waiting) ? r.waiting : 0,
+    // Fix round 2 (H1): the saves (scopes) on GitHub from this install, not here yet.
+    waitingScopes: Array.isArray(r.waitingScopes) ? r.waitingScopes.filter(isStr) : [],
     // v3.79.0 (contract §C): each tool's saves from this install, for the
     // Computers reader. Absent on a v3.78.0 server — the reader falls back to
     // `tools` and the newest save.
@@ -171,6 +173,7 @@ function groupOf(installs, thisComputer) {
     at: newest && newest.at ? newest.at : null,
     curator: (sorted.find((i) => i.at === (newest && newest.at) && i.curator) || sorted.find((i) => i.curator) || {}).curator || null,
     waiting: sorted.reduce((n, i) => n + i.waiting, 0),
+    waitingScopes: [...new Set(sorted.flatMap((i) => i.waitingScopes || []))].sort(),
   };
 }
 
@@ -752,7 +755,7 @@ const GLYPH = {
 
 /** The words for each `travels` value, as the screen prints them. */
 export const TRAVELS_WORDS = Object.freeze({
-  'personal-sync': 'Personal Sync',
+  'personal-sync': 'your backup on GitHub',
   'project-git': 'project’s git',
   'this-computer': 'this computer only',
 });
@@ -761,13 +764,13 @@ export const TRAVELS_WORDS = Object.freeze({
 export const FOLD_TRAVELS = Object.freeze({
   'setup-tools': Object.freeze({ key: 'this-computer', word: 'set up on each computer' }),
   'setup-repo': Object.freeze({ key: 'project-git', word: 'project’s git' }),
-  'setup-computers': Object.freeze({ key: 'personal-sync', word: 'Personal Sync' }),
+  'setup-computers': Object.freeze({ key: 'personal-sync', word: 'your backup on GitHub' }),
 });
 
 /** The one count line each fold carries about how its contents travel. */
 export const TRAVELS_LINES = Object.freeze({
   'setup-repo': 'These files reach your other computers only through this project’s git: commit and push here, pull there. Back up now does not carry them.',
-  'setup-computers': 'Handoffs, the brief and Documents travel by Back up now — not by the project’s git.',
+  'setup-computers': 'Notes, the brief and Documents travel by Back up now — not by the project’s git.',
   'setup-tools': 'MCP settings, skills and hooks are set up on each computer; nothing syncs them.',
 });
 
@@ -985,11 +988,11 @@ export function installsLine(group) {
 
 function syncCell(group, sync) {
   if (group.thisComputer) {
-    if (!sync || !sync.configured) return st('none', 'Personal Sync not set up');
+    if (!sync || !sync.configured) return st('none', 'Backup not set up');
     return (isStr(sync.lastSync) ? ageSpan(sync.lastSync, 'synced') : 'never synced')
       + (Number.isInteger(sync.pending) && sync.pending > 0 ? ' · ' + plural(sync.pending, 'change') + ' to send' : '');
   }
-  if (group.waiting) return st('fix', 'a newer handoff is waiting on GitHub');
+  if (group.waiting) return st('fix', 'a newer note is waiting on GitHub');
   return '—<span class="visually-hidden"> its own sync time is not recorded here</span>';
 }
 
@@ -1033,7 +1036,7 @@ function computersBody(data) {
     doors = btn2('sync', 'Back up now') + (waiting === null ? btnG('check-github', 'Check GitHub') : '') + btnG('open-sync', 'Open Sync');
   } else {
     count = '<div class="mem-ws-count">' + escapeHtml(TRAVELS_LINES['setup-computers'])
-      + ' Personal Sync is not set up on this computer, so other computers’ saves do not reach it.</div>';
+      + ' Backup is not set up on this computer, so other computers’ saves do not reach it.</div>';
     doors = btnG('open-sync', 'Open Sync');
   }
   return table + count + '<div class="mem-k-doors mem-setup-doors">' + doors + '</div>';
@@ -1240,7 +1243,7 @@ export function unsyncedLine(data) {
   const sync = (data && data.sync) || {};
   if (!sync.configured || !Number.isInteger(sync.pending) || sync.pending <= 0) return '';
   return noteHtml(ICON_CIRC, escapeHtml(plural(sync.pending, 'file') + ' here ' + (sync.pending === 1 ? 'is' : 'are') + ' not on GitHub yet, across all domains.'),
-    escapeHtml('Your other computers see this project’s newest handoff only after you Back up now here.'),
+    escapeHtml('Your other computers see this project’s newest note only after you Back up now here.'),
     btn2('sync', 'Back up now'), 'mem-setup-unsynced');
 }
 
@@ -1249,8 +1252,8 @@ export function routeLineHtml(data) {
   const sync = (data && data.sync) || {};
   const g = (key) => '<span class="mem-setup-route-glyph" data-travels="' + key + '">' + SVG(GLYPH[key], 12) + '</span>';
   const knowledge = sync.configured
-    ? 'Handoffs, the brief and Documents travel by Back up now'
-    : 'Handoffs, the brief and Documents travel by Personal Sync, which is not set up on this computer';
+    ? 'Notes, the brief and Documents travel by Back up now'
+    : 'Notes, the brief and Documents travel by your backup on GitHub, which is not set up on this computer';
   const item = (key, words) => '<span class="mem-setup-route-item">' + g(key) + escapeHtml(words) + '</span>';
   return '<p class="mem-setup-route">'
     + item('personal-sync', knowledge)
@@ -2592,7 +2595,7 @@ export function computerReaderContent(data, idx) {
   const ul = (items) => '<ul class="mem-setup-ev-lines">' + items.map((l) => '<li>' + l + '</li>').join('') + '</ul>';
   const head = '<p class="mem-setup-ev-status mem-setup-file-status">'
     + (g.thisComputer ? '<span class="mem-ws-mine mem-setup-here">this computer</span>' : '')
-    + travelsPill('personal-sync', 'travels by Personal Sync') + '</p>';
+    + travelsPill('personal-sync', 'travels by your backup on GitHub') + '</p>';
   const installs = sec('Installs', ul(g.installs.map((i) => escapeHtml([KIND_WORD[i.kind] || 'install', i.display || i.primary].join(' '))
     + (i.aliases.length ? escapeHtml(' — also saved as ' + i.aliases.join(', ')) : '')
     + (i.curator ? ' · <span class="cur-setup-mono">' + escapeHtml('Curator ' + i.curator) + '</span>' : ''))));
@@ -2618,7 +2621,7 @@ export function computerReaderContent(data, idx) {
   }
   let syncLines;
   if (g.thisComputer) {
-    if (!sync.configured) syncLines = [escapeHtml('Personal Sync is not set up on this computer, so other computers’ saves do not reach it.')];
+    if (!sync.configured) syncLines = [escapeHtml('Backup is not set up on this computer, so other computers’ saves do not reach it.')];
     else {
       syncLines = [isStr(sync.lastSync) ? ageSpan(sync.lastSync, 'Last synced') : escapeHtml('Never synced.'),
         escapeHtml(Number.isInteger(sync.pending) && sync.pending > 0
@@ -2629,12 +2632,12 @@ export function computerReaderContent(data, idx) {
     }
   } else {
     syncLines = [escapeHtml(g.waiting
-      ? 'A newer handoff from it is waiting in your Personal Sync on GitHub. Back up now before you start the agent.'
+      ? 'A newer note from it is waiting in your backup on GitHub. Back up now before you start the agent.'
       : 'Its saves reach this ' + thisMachine() + ' after it syncs and you Back up now here. Its own sync time is not recorded here.')];
   }
   const syncDoors = sync.configured && (g.thisComputer || g.waiting) ? '<span class="mem-k-doors">' + btn2('sync', 'Back up now') + '</span>' : '';
   const bodyHtml = '<div class="mem-setup-reader">' + head + installs + savesHtml
-    + sec('Personal Sync', ul(syncLines) + syncDoors)
+    + sec('Your backup on GitHub', ul(syncLines) + syncDoors)
     + '<p class="mem-setup-ev-foot">' + escapeHtml(TRAVELS_LINES['setup-computers']) + '</p>'
     + '</div>';
   return {

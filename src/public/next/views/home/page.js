@@ -109,6 +109,7 @@ export function presenceHtml(m, o = {}) {
     + (c.saves.length ? '<ul class="hm-pc-chips">' + c.saves.map((s) => '<li class="hm-pc-chip" data-saved="1"><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
       + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(s.label) + '</span><span class="hm-pc-line">' + esc(s.line) + '</span></span></li>').join('') + '</ul>'
       : '<p class="hm-pc-empty">No save from there yet.</p>')
+    + (c.waiting ? '<p class="hm-pc-idle hm-pc-waiting" data-hm-waiting>' + markerShape('waiting') + ' ' + esc(c.waiting) + '</p>' : '')
     + '</article>').join('');
   const link = m.others.length && o.backup
     ? '<div class="hm-pc-link" aria-hidden="false"><span class="hm-pc-link-node">' + icon('sync', { size: 14 }) + '<span><strong>Your backup</strong><span class="hm-pc-line">' + esc(o.backup) + '</span></span></span></div>'

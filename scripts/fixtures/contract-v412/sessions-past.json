@@ -20,7 +20,7 @@
   "rows": [
     {
       "scope": "session-2026-11-20-audit",
-      "machine": "talis-macbook-pro-acb035",
+      "machine": "sams-macbook-pro-acb035",
       "computerKey": "install:acb035",
       "headline": "Audit fix round B",
       "harnessId": "claude-code",

@@ -315,7 +315,9 @@ export function glanceHtml(g, figMark) {
     + '<p class="syn-gl-name">' + icon(kind === 'github' ? 'git' : 'computer', { size: 15 }) + '<span class="syn-gl-title">' + esc(nd.name) + '</span>'
     + (nd.tag ? '<span class="syn-gl-tag">' + esc(nd.tag) + '</span>' : '') + '</p>'
     + (kind === 'github' ? '<p class="syn-gl-repo"><code>' + esc(nd.repo) + '</code></p>' : '<p class="syn-gl-mark">' + stateMark(nd.mark.kind, nd.mark.word) + '</p>')
-    + (nd.sub ? '<p class="syn-gl-sub">' + esc(nd.sub) + '</p>' : '') + '</div>';
+    + (nd.sub ? '<p class="syn-gl-sub">' + esc(nd.sub) + '</p>' : '')
+    // H1: another computer's newer saves on GitHub, not here yet.
+    + (nd.saves ? '<p class="syn-gl-sub syn-gl-saves" data-gl-saves>' + markerShape('waiting') + ' ' + esc(nd.saves) + '</p>' : '') + '</div>';
   const edge = (top, bottom, tone, id, mk) => '<div class="syn-gl-edge" data-gl-edge="' + esc(id) + '" data-tone="' + esc(tone) + '">'
     + '<span class="syn-gl-label">' + esc(top) + (mk || '') + '</span><span class="syn-gl-line" aria-hidden="true"></span>'
     + '<span class="syn-gl-label">' + esc(bottom) + (mk || '') + '</span></div>';
@@ -409,8 +411,14 @@ export function originalsDrawerBody(d, garbledHtml) {
 }
 
 /** The connection drawer's body (b5): the facts, the token, the no-undo note. */
-export function connectionDrawerBody(facts, busy) {
+export function connectionDrawerBody(facts, busy, revealWord) {
   return drawerFacts(facts)
+    // H4 (fix round 2): the folder is opened, never printed, in Simple.
+    + (revealWord ? drawerGroup({
+      label: 'Your knowledge folder',
+      rows: [{ kind: 'ready', title: 'The folder this backup copies', sub: 'plain markdown, yours',
+        action: { kind: 'secondary', label: revealWord, attrs: { 'data-syn-act': 'reveal-folder' } } }],
+    }) : '')
     + drawerGroup({
       label: 'Token',
       rows: [{ kind: 'ready', title: 'Replace the token', sub: 'when GitHub says it expired, or to use a new one',

@@ -516,8 +516,8 @@ export function pastDrawerBody(m) {
  *  "in use now"; the ◆ cell carries "Fix it in Next session ›" (the fix
  *  lives once, in Next session's needs home — P7-3). */
 function gridCell(c, rowId, colId) {
-  const k = ['needs-you', 'ready', 'working', 'error', 'unknown'].includes(c.kind) ? c.kind : 'off';
-  return '<div class="prj-grid-slot" role="cell" data-state="' + k + '" data-col="' + esc(colId) + '"' + (c.later ? ' data-later="1"' : '') + (c.live ? ' data-live="1"' : '') + '>'
+  const k = ['needs-you', 'ready', 'working', 'error', 'unknown', 'waiting'].includes(c.kind) ? c.kind : 'off';
+  return '<div class="prj-grid-slot" role="cell" data-state="' + k + '" data-col="' + esc(colId) + '"' + (c.later ? ' data-later="1"' : '') + (c.live ? ' data-live="1"' : '') + (c.waiting ? ' data-waiting="1"' : '') + '>'
     + '<span class="prj-grid-main">' + markerShape(k, 14) + '<span class="prj-grid-word">' + esc(c.text) + '</span>'
     + (c.later ? infoTip({ id: 'prj-later-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.set-up-later' }) : '')
     + (c.fix ? linkButton({ label: CW.fixInNext.replace(/\s*›$/, ''), attrs: { 'data-prj-act': 'needs-home', 'data-tool': rowId } }) : '')
@@ -545,6 +545,7 @@ export function harnessGridHtml(g) {
   const legend = '<div class="prj-grid-legend">'
     + (kinds.has('ready') ? '<span class="prj-grid-key" data-state="ready">' + markerShape('ready', 12) + 'ready</span>' : '')
     + (kinds.has('needs-you') ? '<span class="prj-grid-key" data-state="needs-you">' + markerShape('needs-you', 12) + 'needs you — only for a harness in use</span>' : '')
+    + (kinds.has('waiting') ? '<span class="prj-grid-key" data-state="waiting">' + markerShape('waiting', 12) + 'a newer save waits on GitHub</span>' : '')
     + '<span class="prj-grid-key" data-state="off">' + markerShape('off', 12) + 'not in use, or no save</span>'
     + (cols.length > 1 ? '<span class="prj-grid-honesty">' + esc(g.honesty || CW.othersHonesty) + '</span>' : '')
     + '</div>';

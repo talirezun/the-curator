@@ -8327,7 +8327,11 @@ This computer (`name`, `nameSource`, `osName` — local only, `defaultName`,
 `installIds`, `machineIds`, `publishable`, `published.state` current | waiting
 | off | unavailable, `lastBackupAt`) and `others[]` (`key`, `name`,
 `nameSource`, `platform`, `installIds`, `machineIds`, `named`, `lastBackupAt`,
-`lastBackupKnown`), `backupsCheckedAt`, `syncConfigured`. Local, no network.
+`lastBackupKnown`, `waitingForIt` — the changes on GitHub that computer's
+newest backup commit does not hold, one per file, `null` when not known —
+and `savesWaiting[] {domain, project, scope, machine}` — its saves on GitHub
+that are not here yet, one per project · scope), `backupsCheckedAt`,
+`syncConfigured`. Local refs only, no network.
 
 ### PUT /api/computers/this
 Body `{ name }` or `{ name: null }`. 200 `{ ok, thisComputer, published }`
@@ -8337,7 +8341,7 @@ Body `{ name }` or `{ name: null }`. 200 `{ ok, thisComputer, published }`
 ### GET /api/presence
 Cached 60 s. `here[]` (harnesses in use and a chat app as `kind: "chat-app"`),
 `hereIdle[]`, `others[]` (saves only, `asOf` from the backup trailer else the
-newest save), `activity` (24 hourly buckets), `logCovers.full14d`.
+newest save, `savesWaiting` — a count), `activity` (24 hourly buckets), `logCovers.full14d`.
 
 ### GET /api/memory/:domain/:project/sessions?group=recent|past&offset&limit
 Read-only. `totals {sessions, saves, computers}`, `buckets {recent7, d8to30,
@@ -8375,6 +8379,10 @@ change), `remote`, `token`, `lastRun`, `report`, `needs`, `primary`,
 (`name`, `revealable`), `list` (≤ 2,000 relative paths), `listTruncated`, `garbled`,
 `timeMachine` (no-disk | included | excluded | null), `platform`. Reveal:
 body `{ domain }` only; 404 `no-originals`; 501 `reveal-unsupported`.
+The overview's `others[]` carry `waitingForIt` (int | null) and
+`savesWaiting` (int). `POST /api/sync/folder/reveal` (no body read) opens the
+knowledge folder itself in Finder / Explorer; 404 `no-folder`; 501
+`reveal-unsupported`.
 `GET /api/sync/status` gains `needs[]` and `needsCount` (additive).
 
 ### GET /api/setup/projects/:domain/:project (additive)

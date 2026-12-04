@@ -383,7 +383,7 @@ import {
   // v3.79.0 (contract §C): a Repository file and a computer, in the reader.
   fileReaderContent, computerReaderContent,
   // phase 2 (Projects): the Agents tab draws these two fields and the matrix's facts.
-  customField, simpleRepo, machineNamesOf, repoCheckedFiles, repoCandidatesOf, toolGuideSteps,
+  customField, simpleRepo, machineNamesOf, physicalOf, repoCheckedFiles, repoCandidatesOf, toolGuideSteps,
   // release 6.1: the harness drawer says what other computers' saves prove.
   otherComputersOf as otherComputersOfTool, hooksWord as hooksWordOf, effectiveFile as effectiveFileOf,
 } from './setup-step.js';
@@ -410,7 +410,7 @@ import {
 } from './projects/model.js';
 import {
   harnessGrid, computerNameMap, computerLabel, toolInUse, sessionsFromScopes, sessionsFromRoute, sessionRow, pastLine,
-  everySaveLine, pastGroups, RECENT_SHOWN, WORDS as COMPUTER_WORDS,
+  everySaveLine, pastGroups, RECENT_SHOWN, WORDS as COMPUTER_WORDS, friendlyGroupName,
 } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -3459,7 +3459,7 @@ export function projectMetaLine(p) {
     const scopes = p.scopeCount + ' scope' + (p.scopeCount === 1 ? '' : 's');
     return age ? scopes + ' · ' + age : scopes;
   }
-  return p.hasBrief ? 'brief only — no handoff saved yet' : 'no state saved yet';
+  return p.hasBrief ? 'brief only — no note saved yet' : 'no state saved yet';
 }
 
 /**
@@ -4186,6 +4186,16 @@ function prjCapture() {
 
 /** Is a raw machine id THIS computer? (from the setup check's install names) */
 /** This computer's friendly name, or null before GET /api/computers answers. */
+/** H1: each other computer's saves on GitHub not here yet, by its friendly
+ *  name (the relay's lanes) — from this project's setup reading. */
+function prjSavesWaiting() {
+  const s = setupFor();
+  if (!s || !s.data) return [];
+  const names = prjComputerNames();
+  return physicalOf(s.data).filter((g) => !g.thisComputer && Array.isArray(g.waitingScopes) && g.waitingScopes.length)
+    .map((g) => ({ name: friendlyGroupName(g, names), count: g.waitingScopes.length }));
+}
+
 function prjHereName() {
   const n = prjComputerNames();
   return n && n.here ? n.here.name : null;
@@ -4432,7 +4442,7 @@ function prjNowModel(read) {
       targetId: openIsNewest ? 'mem-ws-active' : 'prj-note-open',
     };
   } else if (nd && nd.current && !nd.current.present) {
-    m.notices.push({ tone: 'info', title: nd.message || 'Nothing has been saved under this handoff on this machine yet.' });
+    m.notices.push({ tone: 'info', title: nd.message || 'Nothing has been saved under this note on this computer yet.' });
   } else if (state.nowFailed && state.nowFailed.key === activeKey()) {
     m.notices.push({ tone: 'error', title: 'The newest note could not be read.', line: state.nowFailed.error });
   } else if (newest && (newest.headline || newest.scope)) {
@@ -4466,7 +4476,7 @@ function prjNowModel(read) {
   const comps = data ? computerRows(data).length : null;
   const lb = sbt && sbt.lowerBound ? 'at least ' : '';
   if (pro && cap) {
-    const r = relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word, hereName: prjHereName() });
+    const r = relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word, hereName: prjHereName(), waiting: prjSavesWaiting() });
     if (r) {
       m.relay = r;
       m.relayWidth = relayWidthFor(typeof window !== 'undefined' ? window.innerWidth : NaN);
@@ -4517,7 +4527,7 @@ function prjHistoryDrawerModel(read) {
   const pro = isPro();
   const cap = prjCapture();
   const word = thisMachine();
-  const r = cap ? relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word, hereName: prjHereName() }) : null;
+  const r = cap ? relayModel(cap.relay, { machineName: prjMachineName, isHere: prjIsHere, machineWord: word, hereName: prjHereName(), waiting: prjSavesWaiting() }) : null;
   return {
     pro,
     relay: r,
@@ -4561,7 +4571,7 @@ function prjAgentsModel() {
       loadCatalogue().then((r) => { if (r && r.ok && isCurrentMount(tk) && isPro()) render(tk); });
     }
   }
-  const tbl = data ? stepsTableModel(data, { machineWord: word, pro, found }) : null;
+  const tbl = data ? stepsTableModel(data, { machineWord: word, pro, found, names: prjComputerNames() }) : null;
   if (tbl) {
     const crs = computerRows(data);
     tbl.computers = tbl.computers.map((c) => ({ ...c, index: (crs.find((r) => r.name === c.name) || {}).index }));
@@ -6692,7 +6702,7 @@ function handoffReaderContent() {
   const bodyHtml = present
     ? meta + noteHtml + prevHtml + '<div class="mem-reader-doc">' + renderMarkdown(split.body) + '</div>'
     : meta + noteHtml + renderDescription(d.message
-      || 'Nothing has been saved under this handoff on this machine yet.');
+      || 'Nothing has been saved under this note on this computer yet.');
 
   return {
     // re-audit 2 item 8: the file's path is Pro's (the reader's path chip);

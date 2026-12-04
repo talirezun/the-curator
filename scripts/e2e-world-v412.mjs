@@ -134,7 +134,7 @@ try {
   const prjReady = () => !!document.querySelector('.prj-page [role="tablist"]');
   const backupReady = () => !!document.querySelector('.syn-v412 [data-syn-glance]') && !!document.querySelector('.syn-v412 .kit-op-status');
   const tab = async (id) => { await pressAt('#prj-tab-' + id); await until('tab ' + id, (t) => !!document.querySelector('[data-prj-panel="' + t + '"]'), id); await delay(800); };
-  const NOT_SIMPLE = /\bdated ahead\b|\bbranch\b|Sync complete|\bpushed\b|\bdemo-mac\b|\btalis-macbook\b|\bearly-computing\b|\bnight-sky\b/;
+  const NOT_SIMPLE = /\bdated ahead\b|\bbranch\b|Sync complete|\bpushed\b|\bdemo-mac\b|\bsams-macbook\b|\bearly-computing\b|\bnight-sky\b/;
 
   // ═══ Home (h1, h2, p1) ════════════════════════════════════════════════════
   await page.navigate(origin);
@@ -279,7 +279,7 @@ try {
   await until('the name drawer', () => !!document.getElementById('cn-name-input'), null, 10000);
   await delay(600);
   const e1 = await words('#reader-root');
-  step('e1: "Mac mini" in the field, the OS-name hint, MacBook Pro listed — no "dated ahead"', await page.evaluate(() => document.getElementById('cn-name-input').value === 'Mac mini') && /Tali’s Mac mini/.test(e1) && /MacBook Pro/.test(e1) && !/dated ahead/.test(e1), e1.slice(0, 400));
+  step('e1: "Mac mini" in the field, the OS-name hint, MacBook Pro listed — no "dated ahead"', await page.evaluate(() => document.getElementById('cn-name-input').value === 'Mac mini') && /Sam’s Mac mini/.test(e1) && /MacBook Pro/.test(e1) && !/dated ahead/.test(e1), e1.slice(0, 400));
   await shot('e1-name-this-computer', { keepScroll: true });
   await esc();
 

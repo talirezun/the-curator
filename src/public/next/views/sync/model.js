@@ -17,7 +17,7 @@
 //     minutes ago"): it is a cached reading, not a live one.
 
 import { fmtCount, fmtAgeSkew, fmtSize } from '../../shared/format.js';
-import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES } from '../../shared/verbs.js';
+import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_WAITING, WAITING_FOR_NEXT_BACKUP } from '../../shared/verbs.js';
 
 /** The tab strip's id prefix (`synt-tab-now`, `synt-panel-now`). */
 export const SYNC_TABS_ID = 'synt';
@@ -443,19 +443,27 @@ export function glanceModel(f, now) {
     const age = known ? ageOf(o.lastBackupAt, now) : null;
     const old = known && Number.isFinite(Date.parse(o.lastBackupAt)) && now - Date.parse(o.lastBackupAt) >= STALE_MS;
     const fromIt = f.incomingFrom.indexOf(o.key) !== -1;
+    // Fix round 2 (H2): the link GitHub → that computer says what IT has not
+    // received yet ("16 waiting for MacBook Pro's next backup"), counted from
+    // its newest backup commit; never "nothing waiting" after a send. H3:
+    // what comes HERE from it is the Mac mini link's "↓ N to bring in" —
+    // never repeated on this side.
+    const forIt = Number.isInteger(o.waitingForIt) ? o.waitingForIt : null;
     let bottom;
-    if (f.incoming === null) bottom = 'not checked';
-    // D3: short words that never need cutting ("↓ 3 not here yet"); the
-    // name of this computer is the node beside it, not repeated on the edge.
-    else if (f.incoming > 0 && fromIt) bottom = '↓ ' + (f.incomingFrom.length === 1 ? fmtCount(f.incoming) + ' ' : '') + 'not here yet';
+    if (!known || forIt === null) bottom = 'not known here';
+    else if (forIt > 0) bottom = WAITING_FOR_NEXT_BACKUP(fmtCount(forIt), o.name);
     else bottom = 'nothing waiting';
+    const top = fromIt && age ? 'sent ' + age : known && forIt === 0 ? 'up to date' : known && age ? 'last backup ' + age : 'not known here';
     return {
       id: o.key || o.name,
       name: o.name,
-      // Another computer's old backup is a STATE (C-10): ○, never ◆.
-      mark: known ? { kind: old ? 'off' : 'ready', word: 'Backed up ' + age } : { kind: 'unknown', word: 'Last backup not known here' },
+      // H2: another computer's own changes are not known here, so its state
+      // is NEUTRAL (● waiting), never a green ✓. An old backup is a STATE
+      // (C-10): ○, never ◆.
+      mark: known ? { kind: old ? 'off' : 'waiting', word: 'Backed up ' + age } : { kind: 'unknown', word: 'Last backup not known here' },
       sub: 'its own changes: not known here',
-      edge: { top: fromIt && age ? 'sent ' + age : known ? 'up to date' : 'not known here', bottom, tone: fromIt && f.incoming > 0 ? 'wait' : known ? 'done' : 'unknown' },
+      saves: Number.isInteger(o.savesWaiting) && o.savesWaiting > 0 ? SAVES_WAITING(o.savesWaiting) : '',
+      edge: { top, bottom, tone: forIt > 0 ? 'wait' : fromIt && f.incoming > 0 ? 'wait' : known && forIt === 0 ? 'done' : 'unknown' },
     };
   });
   return {
@@ -530,7 +538,7 @@ export function tokenMark(f, now) {
  * THE ROWS (Simple; Pro's Now). Changes only when there are changes; the
  * original files when there are any; Connection always.
  */
-export function backupRows(f, now) {
+export function backupRows(f, now, { pro = false } = {}) {
   const rows = [];
   if (f.pending !== null && f.pending > 0) {
     const from = incomingFromWords(f);
@@ -558,7 +566,9 @@ export function backupRows(f, now) {
     id: 'connection', icon: 'key', mono: f.repo,
     title: 'Connected to ' + f.repo,
     // G4: no git words in Simple — the branch is a Pro fact (the drawer's).
-    meta: f.folder ? 'this folder: ' + f.folder : 'your private copy on GitHub',
+    // H4 (fix round 2): never a raw path in Simple — the folder is "your
+    // knowledge folder" (the drawer's Show in Finder opens it); Pro says the path.
+    meta: pro && f.folder ? 'this folder: ' + f.folder : 'your knowledge folder · your private copy on GitHub',
     mark: { kind: t.kind, word: t.word },
     opens: true,
   });
@@ -681,7 +691,9 @@ export function connectionFacts(f, { pro = false } = {}) {
   return [
     { k: 'Repository', v: 'github.com/' + f.repo.replace(/^github\.com\//, '') },
     ...(pro ? [{ k: 'Branch', v: f.branch }] : []),
-    { k: 'This folder', v: (f.folder || 'not recorded yet — the next backup records it') + ' · can’t change while connected' },
+    // H4: Simple names no path and no "not recorded yet" — your knowledge
+    // folder, which the drawer's Show in Finder opens; Pro says the path.
+    { k: 'This folder', v: pro ? (f.folder || 'not recorded yet — the next backup records it') + ' · can’t change while connected' : 'your knowledge folder · can’t change while connected' },
     { k: 'Token', v: 'saved on this computer only · GitHub does not say when it expires' },
     ...(names.length ? [{ k: 'Your computers', v: names.join(' · ') }] : []),
   ];

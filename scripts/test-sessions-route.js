@@ -53,8 +53,8 @@ function pair(scope, machine, ageMs, lines, harness) {
   const t = (NOW - ageMs) / 1000;
   utimesSync(cur, t, t);
 }
-for (let i = 0; i < 70; i++) pair(`session-${String(i).padStart(2, '0')}`, 'talis-mac-mini-f8d40a', AGE(i), 2, i % 2 ? 'codex' : 'Claude Code');
-pair('session-00', 'talis-macbook-pro-acb035', AGE(0) + 600000, 3, 'codex');
+for (let i = 0; i < 70; i++) pair(`session-${String(i).padStart(2, '0')}`, 'sams-mac-mini-f8d40a', AGE(i), 2, i % 2 ? 'codex' : 'Claude Code');
+pair('session-00', 'sams-macbook-pro-acb035', AGE(0) + 600000, 3, 'codex');
 
 const app = express();
 app.use(express.json());
@@ -87,7 +87,7 @@ ok(big.body.rows.length === 63, 'one big page returns every past session (no 60 
 // ── §2 ───────────────────────────────────────────────────────────────────
 section('§2 rows');
 const r0 = rec.body.rows.find((r) => r.scope === 'session-00');
-ok(r0 && r0.machine === 'talis-mac-mini-f8d40a', 'the newest machine pair names the session', JSON.stringify(r0));
+ok(r0 && r0.machine === 'sams-mac-mini-f8d40a', 'the newest machine pair names the session', JSON.stringify(r0));
 ok(r0 && r0.computerKey === 'install:f8d40a', 'computer key from the machine id');
 ok(r0 && r0.headline === 'headline of session-00', 'headline from its journal');
 ok(r0 && r0.harnessId === 'claude-code' && r0.harnessLabel === 'Claude Code', 'harness normalised', JSON.stringify(r0));

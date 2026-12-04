@@ -89,7 +89,7 @@ const MODELS = [
   ['mac-studio', 'Mac Studio'], ['mac-pro', 'Mac Pro'], ['imac', 'iMac'],
 ];
 
-/** "talis-mac-mini" → "Mac mini"; an unknown host part stays as it is. */
+/** "sams-mac-mini" → "Mac mini"; an unknown host part stays as it is. */
 export function tidyHostPart(host) {
   if (typeof host !== 'string' || !host) return host;
   let h = host.toLowerCase();
