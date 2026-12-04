@@ -8363,7 +8363,7 @@ undo[], failed? }`; 400 `invalid-basis`; 409 `rename-basis-stale` |
 domain that fails is put back (its empty undo record dropped) and named in
 `failed[] {domain, name, code, error, putBack}` while the others stay fixed;
 when every domain fails the answer is 500 `raw-names-failed` (507
-`undo-copy-failed`) with `failed`. Skip codes: `target-exists`, `read-only`,
+`undo-copy-failed`) with `failed`. Skip codes: `target-exists`, `read-only`, `raw-is-link`,
 `not-a-file`, `name-has-edge-space`, `domain-busy`. A summary's `source:`
 line with trailing spaces is updated too (the spaces kept).
 

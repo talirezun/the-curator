@@ -344,6 +344,24 @@ section('§10 a source line with trailing spaces is updated too (audit L5); an e
   ok(/space/.test(m.items[0].skip) && !/[a-z]+-[a-z]+-/.test(m.items[1].skip) && m.items[1].skip !== 'some-new-code', 'skip words are plain; an unknown code is never shown raw', JSON.stringify(m.items));
 }
 
+// ── §11 ──────────────────────────────────────────────────────────────────
+section('§11 R4: a domain whose raw/ is a link is skipped in the plan, in plain words');
+{
+  const d = mkDomain('linked');
+  rmSync(path.join(d, 'raw'), { recursive: true, force: true });
+  const outside = path.join(TMP, 'outside-raw');
+  mkdirSync(outside, { recursive: true });
+  writeFileSync(path.join(outside, BAD), 'o');
+  symlinkSync(outside, path.join(d, 'raw'));
+  const p = await rn.planRawNames({ domain: 'linked' });
+  ok(p.items.length === 1 && p.items[0].skip === 'raw-is-link' && p.fixable === 0, 'R4: a linked raw/ is previewed as skipped (raw-is-link), never as fixable', JSON.stringify(p.items));
+  const SM = await imp('src/public/next/views/sync/model.js');
+  const m = SM.garbledPreviewModel({ items: [{ domain: 'linked', from: 'a', to: 'b', skip: 'raw-is-link' }] });
+  ok(/is a link to another place/.test(m.items[0].skip), 'R4: the preview says it in plain words', m.items[0].skip);
+  ok(readdirSync(outside).includes(BAD), 'R4: nothing outside the domain was touched');
+  rmSync(d, { recursive: true, force: true });
+}
+
 server.close();
 rmSync(TMP, { recursive: true, force: true });
 console.log(`\ntest-raw-names: ${pass} passed, ${fail} failed`);

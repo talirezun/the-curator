@@ -650,6 +650,8 @@ export const GARBLED_SKIP_WORDS = Object.freeze({
   'domain-busy': 'that domain is being written to',
   'name-has-edge-space': 'its name starts or ends with a space, so rename it by hand',
   'missing': 'the file is no longer there',
+  // R4 (fix round 2): raw/ is a link to another folder — never renamed through.
+  'raw-is-link': 'this domain’s folder of original files is a link to another place, so its names are left as they are',
 });
 
 /** The fix preview (GET /api/raw-names/preview). PURE. */

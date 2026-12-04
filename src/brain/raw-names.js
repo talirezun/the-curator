@@ -142,6 +142,11 @@ export async function planRawNames({ domain = null, ignoreBusy = false } = {}) {
     if (!garbled.length) continue;
     const bySource = await summariesBySource(d);
     const busy = !ignoreBusy && isDomainActive(d);
+    // R4 (fix round 2): a raw/ that is a link (to another folder, another
+    // disk) is never renamed through: every name in it is skipped, in plain
+    // words, never previewed as fixable.
+    let rawIsLink = false;
+    try { rawIsLink = (await lstat(rawPath(d))).isSymbolicLink(); } catch { rawIsLink = true; }
     let manifestSize = null;
     try { manifestSize = (await lstat(manifestFilePath(d))).size; } catch { manifestSize = null; }
     for (const from of garbled) {
@@ -153,6 +158,7 @@ export async function planRawNames({ domain = null, ignoreBusy = false } = {}) {
       let fileKey = null;
       const res = await resolveRawSource(d, from);
       if (readonly) skip = 'read-only';
+      else if (rawIsLink) skip = 'raw-is-link';
       // A name with a leading or trailing space (a garbled "à" ends in a
       // non-breaking space) cannot be opened by its exact name: said in
       // plain words, never as "not a plain file" (audit L6).
