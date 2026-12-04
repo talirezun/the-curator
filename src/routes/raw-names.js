@@ -7,7 +7,7 @@
  */
 import { Router } from 'express';
 import { planRawNames, publicPlan, applyDomainRenames } from '../brain/raw-names.js';
-import { domainPath } from '../brain/files.js';
+import { domainPath, domainDisplayName } from '../brain/files.js';
 import { getSyncJob } from '../brain/sync-job.js';
 import {
   registerWrite, acquireFileLock, hasActiveWrites, isUpdateInProgress, conflictResponse,
@@ -87,14 +87,33 @@ async function fixUnderLocks(domain, domains, basis, releases) {
   const skipped = [];
   const undo = [];
   const summaryNotes = [];
+  // Each domain is all-or-nothing ON ITS OWN (audit F5): a domain that fails
+  // is put back and named in `failed`; the domains already fixed stay fixed
+  // and their undo records are answered, so the drawer can say both.
+  const failed = [];
   for (const d of domains) {
-    const r = await applyDomainRenames(d, now._fixable.filter((i) => i.domain === d));
-    fixed += r.fixed;
-    skipped.push(...r.skipped);
-    summaryNotes.push(...r.summaryNotes);
-    if (r.undo) undo.push(r.undo);
+    try {
+      const r = await applyDomainRenames(d, now._fixable.filter((i) => i.domain === d));
+      fixed += r.fixed;
+      skipped.push(...r.skipped);
+      summaryNotes.push(...r.summaryNotes);
+      if (r.undo) undo.push(r.undo);
+    } catch (err) {
+      console.error('[raw-names fix]', d, err.message);
+      failed.push({
+        domain: d, name: await domainDisplayName(d), code: err.code || 'raw-names-failed',
+        error: String(err.message || 'The names could not be fixed.').slice(0, 300),
+        putBack: err.undoFailed !== true,
+      });
+    }
   }
-  return [200, { ok: true, fixed, skipped, undo, ...(summaryNotes.length ? { summariesLeft: summaryNotes } : {}) }];
+  const extra = { ...(summaryNotes.length ? { summariesLeft: summaryNotes } : {}), ...(failed.length ? { failed } : {}) };
+  if (failed.length && !undo.length && !fixed) {
+    const copy = failed.some((f) => f.code === 'undo-copy-failed');
+    return [copy ? 507 : 500, { ok: false, code: copy ? 'undo-copy-failed' : 'raw-names-failed',
+      error: 'Nothing was renamed: ' + failed[0].error, fixed: 0, skipped, undo, ...extra }];
+  }
+  return [200, { ok: true, fixed, skipped, undo, ...extra }];
 }
 
 export default router;

@@ -30,7 +30,7 @@ export function garbledSectionHtml(st) {
   const count = Number.isInteger(s.count) ? s.count : 0;
   let body = '';
   if (s.phase === 'done' && s.outcome) {
-    body = '<div data-never-pro>' + notice({ tone: 'info', title: s.outcome.title, line: s.outcome.line }) + '</div>';
+    body = '<div data-never-pro>' + notice({ tone: s.outcome.tone || 'info', title: s.outcome.title, line: s.outcome.line }) + '</div>';
   } else if (s.phase === 'error') {
     body = '<div data-never-pro>' + notice({
       tone: 'error', title: s.stale ? 'Something changed since the preview.' : 'The names could not be fixed.',
@@ -49,7 +49,7 @@ export function garbledSectionHtml(st) {
     }));
     body = (rows.length ? drawerGroup({ label: 'New names · ' + p.items.length, rows }) : '')
       + '<p class="kit-drawer-lede">Renames the files on this computer, updates each summary’s source line and the list of originals. '
-      + 'Undo it for 30 days in Wiki health › Recent changes. Your other computers fix their own.</p>'
+      + 'Undo it for 30 days in Wiki health › Recent changes, until a later change in that domain (a new upload counts). Your other computers fix their own.</p>'
       + '<p class="syn-gb-acts">'
       + (p.fixable > 0
         ? button({ kind: 'primary', size: 'sm', label: s.phase === 'fixing' ? 'Fixing…' : FIX_GARBLED_NAMES(p.fixable), disabled: s.phase === 'fixing', id: 'syn-gb-fix', attrs: { 'data-gb-act': 'fix' } })
@@ -71,6 +71,16 @@ export function garbledSectionHtml(st) {
 
 async function readJson(res) {
   try { return await res.json(); } catch { return null; }
+}
+
+/**
+ * The Fix request's body: the preview's basis AND its scope. The basis is
+ * computed over the plan the preview showed, so a preview limited to one
+ * domain (the Health door) must send that domain, or the server recomputes
+ * over every domain and refuses the basis as stale (audit F1). PURE.
+ */
+export function fixBody(domain, basis) {
+  return domain ? { basis, domain } : { basis };
 }
 
 /**
@@ -97,7 +107,7 @@ export function createGarbledFlow({ domain, count, onChange }) {
     if (!st.preview || !st.preview.basis || st.phase === 'fixing') return;
     st.phase = 'fixing'; changed();
     try {
-      const res = await fetch('/api/raw-names/fix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ basis: st.preview.basis }) });
+      const res = await fetch('/api/raw-names/fix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(fixBody(domain, st.preview.basis)) });
       const data = await readJson(res);
       const words = res.ok ? garbledOutcomeWords(data) : null;
       if (!words) {

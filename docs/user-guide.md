@@ -7303,7 +7303,9 @@ Here is the recommended way to use The Curator day-to-day:
   when it can't tell). When some original file names were garbled by an older upload (*Block Labsâ€
   OCC.pdf*), the drawer offers **Fix N garbled file names**: a preview first, then the files are
   renamed and each summary's *source* line follows; it is undone from **Wiki health › Recent
-  changes** for 30 days. It fixes the names on this computer; your other computers fix their own.
+  changes** for 30 days, until a later change in that domain (a new upload counts). If one domain
+  cannot be fixed, its names are put back and the outcome says so beside what was fixed. It fixes
+  the names on this computer; your other computers fix their own.
 - **The Connection row** opens its drawer: the repository, the branch, the folder it is bound to,
   **Replace token…** and **Disconnect…** (it asks first).
 - **Pro** adds the tabs **Now · Changes (↑N ↓M) · Connection**, each only when it holds something.

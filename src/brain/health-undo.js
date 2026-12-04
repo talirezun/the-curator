@@ -760,6 +760,20 @@ export async function undoHealthChange(domain, id) {
   return publicChange(rec);
 }
 
+/**
+ * Drop a record whose net effect is NOTHING: an action that failed part-way
+ * and was put back in full by its own caller (raw-names' all-or-nothing). Only
+ * a record that reads `undone` is removed, so a change the user can still
+ * undo is never dropped. Returns true when it was removed.
+ */
+export async function discardUndoneChange(domain, id) {
+  const rdir = recordDir(domain, id);
+  const rec = rdir ? await readRecord(rdir) : null;
+  if (!rec || rec.status !== 'undone') return false;
+  await rm(rdir, { recursive: true, force: true });
+  return true;
+}
+
 // ── Recovery and expiry ───────────────────────────────────────────────────
 
 /**

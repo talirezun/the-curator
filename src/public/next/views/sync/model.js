@@ -587,6 +587,8 @@ export const GARBLED_SKIP_WORDS = Object.freeze({
   'read-only': 'a read-only copy of a Shared Brain',
   'not-a-file': 'not a plain file',
   'domain-busy': 'that domain is being written to',
+  'name-has-edge-space': 'its name starts or ends with a space, so rename it by hand',
+  'missing': 'the file is no longer there',
 });
 
 /** The fix preview (GET /api/raw-names/preview). PURE. */
@@ -597,7 +599,8 @@ export function garbledPreviewModel(p) {
     from: it.from, to: it.to,
     summaries: Array.isArray(it.summaries) ? it.summaries.length : 0,
     mentioned: Number.isInteger(it.mentionedInText) ? it.mentionedInText : 0,
-    skip: it.skip ? (GARBLED_SKIP_WORDS[it.skip] || 'skipped') : null,
+    // A skip code this page does not know is never shown raw (audit L6).
+    skip: it.skip ? (Object.prototype.hasOwnProperty.call(GARBLED_SKIP_WORDS, it.skip) ? GARBLED_SKIP_WORDS[it.skip] : 'it could not be checked') : null,
   }));
   const fixable = Number.isInteger(p.fixable) ? p.fixable : items.filter((i) => !i.skip).length;
   return { items, fixable, basis: typeof p.basis === 'string' ? p.basis : '' };
@@ -608,10 +611,22 @@ export function garbledOutcomeWords(res) {
   if (!res || res.ok !== true) return null;
   const fixed = Number.isInteger(res.fixed) ? res.fixed : 0;
   const skipped = Array.isArray(res.skipped) ? res.skipped.length : 0;
+  // A domain that failed is SAID beside what was fixed (audit F5): its names
+  // were put back, nothing there was renamed.
+  const failed = Array.isArray(res.failed) ? res.failed.filter((f) => f && typeof f.domain === 'string') : [];
+  const failedNames = failed.map((f) => (typeof f.name === 'string' && f.name) || f.domain);
+  const failedLine = failed.length
+    ? 'The names in ' + (failedNames.length <= 2 ? failedNames.join(' and ') : failedNames.slice(0, 2).join(', ') + ' and ' + (failedNames.length - 2) + ' more')
+      + ' could not be fixed' + (failed.length === 1 && failed[0].error ? ' (' + String(failed[0].error).replace(/\.$/, '') + ')' : '')
+      + '; nothing there was renamed. '
+    : '';
   return {
     title: 'Fixed ' + plural(fixed, 'file name', 'file names') + '.',
-    line: (skipped ? plural(skipped, 'file was', 'files were') + ' left as they were. ' : '')
-      + 'Undo it for 30 days in Wiki health › Recent changes. Fixes the names on this computer; your other computers fix their own.',
+    tone: failed.length ? 'attention' : 'info',
+    line: failedLine
+      + (skipped ? (skipped === 1 ? '1 file was left as it was. ' : plural(skipped, 'file', 'files') + ' were left as they were. ') : '')
+      + (fixed > 0 ? 'Undo it for 30 days in Wiki health › Recent changes, until a later change in that domain (a new upload counts). ' : '')
+      + 'Fixes the names on this computer; your other computers fix their own.',
   };
 }
 

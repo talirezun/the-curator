@@ -2822,6 +2822,15 @@ const MAX_DISPLAY_NAME_LENGTH = 120;
 // ("Domain:" from generateClaudemd, "Shared Brain Mirror:" from
 // ensureSharedDomainExists), and fall back to the slug whenever nothing
 // sensible is found — rather than trusting "the first line, whatever it is".
+/**
+ * A domain's DISPLAY name ("Early Computing"), read from its CLAUDE.md; the
+ * slug when that cannot be read. Never throws (v4.12.0 fix round: Backup and
+ * the garbled-names outcome say names, never slugs).
+ */
+export async function domainDisplayName(slug) {
+  try { return extractDomainDisplayName(await readSchema(slug), slug) || slug; } catch { return slug; }
+}
+
 export function extractDomainDisplayName(content, slug) {
   if (typeof content !== 'string' || content.trim() === '') return slug;
 

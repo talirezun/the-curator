@@ -231,7 +231,7 @@ section('§9 the garbled-names flow (C-12)');
   ok(/Block Labs’ OCC\.pdf/.test(pv) && /was “Block Labs/.test(text(pv)) && /left as it is: a file with the right name is already there/.test(text(pv)), 'the preview names each new name, what it was, and a skip with its reason');
   ok(/Fix 1 garbled file name</.test(pv) && /btn-primary/.test(pv), 'the preview’s primary fixes the FIXABLE count ("Fix 1 garbled file name")');
   const out = SM.garbledOutcomeWords(FX.rawNamesFixed);
-  ok(out.title === 'Fixed 1 file name.' && /Wiki health › Recent changes/.test(out.line) && /1 file was left as they were/.test(out.line), 'the outcome says what was fixed, what was left, and where to undo it', JSON.stringify(out));
+  ok(out.title === 'Fixed 1 file name.' && /Wiki health › Recent changes/.test(out.line) && /1 file was left as it was/.test(out.line), 'the outcome says what was fixed, what was left, and where to undo it', JSON.stringify(out));
   const done = GB.garbledSectionHtml({ phase: 'done', outcome: out });
   ok(/data-never-pro/.test(done) && /role="status"/.test(done), 'the outcome is a notice, never Pro-only');
   const stale = GB.garbledSectionHtml({ phase: 'error', stale: true });

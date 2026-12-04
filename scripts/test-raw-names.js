@@ -146,6 +146,18 @@ symlinkSync(path.join(DOMAINS, 'early', 'CLAUDE.md'), path.join(DOMAINS, 'early'
 ok((await undo.withHealthUndo('early', { kind: 't' }, () => store.renameRawSource('early', 'linkÃ©.pdf', 'linké.pdf'))).ok === false && existsSync(path.join(DOMAINS, 'early', 'raw', 'link\u00c3\u00a9.pdf')), 'a symlinked original refused');
 rmSync(path.join(DOMAINS, 'early', 'raw', 'linkÃ©.pdf'));
 ok((await undo.listHealthChanges('early')).length === 0, 'refusals leave no undo record');
+// Audit mutant 10: the recorder itself refuses a rename whose source is not a
+// direct child of this domain's raw/ (CLAUDE.md, beside raw/).
+{
+  const { writeRecorder } = await imp('src/brain/atomic-write.js');
+  let code = null;
+  try {
+    await undo.withHealthUndo('early', { kind: 't' }, () => writeRecorder.getStore().recordRename(
+      path.join(DOMAINS, 'early', 'CLAUDE.md'), path.join(DOMAINS, 'early', 'raw', 'x.pdf'), { sha256: 'a'.repeat(64), size: 1 }));
+  } catch (e) { code = e.code; }
+  ok(code === 'undo-copy-failed', 'recordRename refuses a source outside raw/', String(code));
+  ok((await undo.listHealthChanges('early')).length === 0, '… and leaves no undo record');
+}
 
 // ── §3 ───────────────────────────────────────────────────────────────────
 section('§3 apply over the route');
@@ -246,6 +258,84 @@ ok(rn.rewriteSourceLine(summary(BAD), BAD, GOOD) === summary(GOOD), 'rewriteSour
 ok(rn.rewriteSourceLine(summary('"' + BAD + '"'), BAD, GOOD) === summary('"' + GOOD + '"'), 'quoting kept');
 ok(rn.rewriteSourceLine(summary('other.pdf'), BAD, GOOD) === null, 'a different source is left alone');
 ok(rn.rewriteSourceLine('no frontmatter\nsource: ' + BAD + '\n', BAD, GOOD) === null, 'a body "source:" line is never rewritten');
+
+// ── §8 ───────────────────────────────────────────────────────────────────
+section('§8 the Health door fixes ITS domain (audit F1): the real flow over the real route');
+{
+  const GB = await imp('src/public/next/views/sync/garbled.js');
+  ok(JSON.stringify(GB.fixBody('alpha', 'rn-x')) === '{"basis":"rn-x","domain":"alpha"}' && JSON.stringify(GB.fixBody(null, 'rn-x')) === '{"basis":"rn-x"}',
+    'fixBody: the preview’s scope rides with its basis');
+  const A = Buffer.from('Café alpha.pdf', 'utf8').toString('latin1');
+  const B2 = Buffer.from('Café beta.pdf', 'utf8').toString('latin1');
+  mkDomain('alpha', { files: { [A]: 'a' } });
+  mkDomain('beta', { files: { [B2]: 'b' } });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (url, o) => realFetch('http://127.0.0.1:' + port + url, o);
+  try {
+    const states = [];
+    const flow = GB.createGarbledFlow({ domain: 'alpha', count: 1, onChange: (st) => states.push(st.phase) });
+    await flow.act('preview');
+    ok(flow.state.phase === 'preview' && flow.state.preview.items.length === 1 && flow.state.preview.items[0].domain === 'alpha', 'the Health door previews only its domain', JSON.stringify(flow.state.preview));
+    await flow.act('fix');
+    ok(flow.state.phase === 'done' && /Fixed 1 file name/.test(flow.state.outcome.title), 'Fix (pressed in the Health door) fixes it — not "Something changed since the preview"', JSON.stringify({ phase: flow.state.phase, stale: flow.state.stale, error: flow.state.error }));
+    ok(readdirSync(path.join(DOMAINS, 'alpha', 'raw')).includes('Café alpha.pdf'), '… alpha’s file renamed');
+    ok(readdirSync(path.join(DOMAINS, 'beta', 'raw')).includes(B2), '… beta (another domain) untouched');
+  } finally { globalThis.fetch = realFetch; }
+}
+
+// ── §9 ───────────────────────────────────────────────────────────────────
+section('§9 one domain fails, another is fixed (audit F5): both said, the failed one leaves no record');
+{
+  const D2 = path.join(TMP, 'domains2');
+  mkdirSync(D2, { recursive: true });
+  __setDomainsDirOverride(D2);
+  const mk2 = (name, files, sums) => {
+    const d = path.join(D2, name);
+    mkdirSync(path.join(d, 'raw'), { recursive: true }); mkdirSync(path.join(d, 'wiki', 'summaries'), { recursive: true });
+    writeFileSync(path.join(d, 'CLAUDE.md'), '# Domain: ' + name.toUpperCase() + ' Notes\n');
+    for (const [n, c] of Object.entries(files)) writeFileSync(path.join(d, 'raw', n), c);
+    for (const [n, c] of Object.entries(sums)) writeFileSync(path.join(d, 'wiki', 'summaries', n), c);
+  };
+  const g = (x) => Buffer.from(x, 'utf8').toString('latin1');
+  mk2('gamma', { [g('Café g.pdf')]: 'x' }, { 's.md': summary(g('Café g.pdf')) });
+  mk2('delta', { [g('Café d1.pdf')]: 'y', [g('Café d2.pdf')]: 'z' }, { 's.md': summary(g('Café d1.pdf')) });
+  // delta's originals list is a FOLDER, so its append fails after its first rename.
+  mkdirSync(path.join(D2, 'delta', 'wiki', '.raw-manifest.jsonl'));
+  const deltaBefore = tree(path.join(D2, 'delta'));
+  const pv = await req('GET', '/api/raw-names/preview');
+  ok(pv.body.fixable === 3, 'preview over both domains', JSON.stringify(pv.body));
+  const fx = await req('POST', '/api/raw-names/fix', { basis: pv.body.basis });
+  ok(fx.status === 200 && fx.body.ok === true && fx.body.fixed === 1, 'the answer is ok with what WAS fixed', JSON.stringify(fx.body));
+  ok(Array.isArray(fx.body.undo) && fx.body.undo.length === 1 && fx.body.undo[0].domain === 'gamma', '… and gamma’s undo record', JSON.stringify(fx.body.undo));
+  ok(Array.isArray(fx.body.failed) && fx.body.failed.length === 1 && fx.body.failed[0].domain === 'delta' && fx.body.failed[0].name === 'DELTA Notes' && typeof fx.body.failed[0].error === 'string',
+    '… and failed: [{domain: delta, name, error}]', JSON.stringify(fx.body.failed));
+  ok(readdirSync(path.join(D2, 'gamma', 'raw')).includes('Café g.pdf'), 'gamma fixed');
+  ok(same(tree(path.join(D2, 'delta')), deltaBefore), 'delta put back byte-for-byte');
+  ok((await undo.listHealthChanges('delta')).length === 0, 'delta’s record, whose net effect is nothing, is dropped (no "Fixed 0 … undone" row)', JSON.stringify(await undo.listHealthChanges('delta')));
+  ok((await undo.listHealthChanges('gamma')).length === 1, 'gamma’s record stays (Undo for 30 days)');
+  const SM = await imp('src/public/next/views/sync/model.js');
+  const w = SM.garbledOutcomeWords(fx.body);
+  ok(w && w.title === 'Fixed 1 file name.' && /The names in DELTA Notes could not be fixed/.test(w.line) && /nothing there was renamed/.test(w.line) && w.tone === 'attention',
+    'the drawer says both: what was fixed and which domain failed (by its name)', JSON.stringify(w));
+  // Every domain failed → not ok, still named.
+  const only = await req('GET', '/api/raw-names/preview?domain=delta');
+  const fx2 = await req('POST', '/api/raw-names/fix', { domain: 'delta', basis: only.body.basis });
+  ok(fx2.status === 500 && fx2.body.ok === false && fx2.body.failed && fx2.body.failed[0].domain === 'delta' && /^Nothing was renamed/.test(fx2.body.error), 'all failed: 500, nothing renamed, named', JSON.stringify(fx2.body));
+  __setDomainsDirOverride(DOMAINS);
+}
+
+// ── §10 ──────────────────────────────────────────────────────────────────
+section('§10 a source line with trailing spaces is updated too (audit L5); an edge-space name is said (L6)');
+{
+  const t = '---\ntype: summary\nsource: ' + BAD + '  \n---\n# x\n';
+  ok(rn.rewriteSourceLine(t, BAD, GOOD) === '---\ntype: summary\nsource: ' + GOOD + '  \n---\n# x\n', 'trailing spaces kept, the name changed');
+  mkDomain('nbsp', { files: { [Buffer.from('voilà', 'utf8').toString('latin1')]: 'n' } });
+  const p = await rn.planRawNames({ domain: 'nbsp' });
+  ok(p.items.length === 1 && p.items[0].skip === 'name-has-edge-space', 'a garbled "à" (ends in a no-break space) is skipped as name-has-edge-space', JSON.stringify(p.items));
+  const SM = await imp('src/public/next/views/sync/model.js');
+  const m = SM.garbledPreviewModel({ items: [{ domain: 'x', from: 'a', to: 'b', skip: 'name-has-edge-space' }, { domain: 'x', from: 'c', to: 'd', skip: 'some-new-code' }] });
+  ok(/space/.test(m.items[0].skip) && !/[a-z]+-[a-z]+-/.test(m.items[1].skip) && m.items[1].skip !== 'some-new-code', 'skip words are plain; an unknown code is never shown raw', JSON.stringify(m.items));
+}
 
 server.close();
 rmSync(TMP, { recursive: true, force: true });

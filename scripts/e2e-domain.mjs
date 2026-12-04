@@ -80,6 +80,11 @@ writeFileSync(path.join(ws.domains, 'early-computing', 'raw', 'on-early-machines
 // (the owner's byte pattern c3a2 c280 c299 = "’" read as Latin-1), so Wiki
 // health draws its quiet garbled-names row.
 writeFileSync(path.join(ws.domains, 'early-computing', 'raw', 'Block Labs\u00e2\u0080\u0099 notes.md'), '# Block Labs notes\n\nA synthetic note.\n');
+// Fix round 1 (audit F1): a SECOND domain with a garbled name, so the Health
+// door's preview (one domain) and an all-domains plan differ — the Fix press
+// below must send its domain or the server calls the basis stale.
+mkdirSync(path.join(ws.domains, 'night-sky', 'raw'), { recursive: true });
+writeFileSync(path.join(ws.domains, 'night-sky', 'raw', 'Star\u00e2\u0080\u0099s chart.md'), '# A star chart\n');
 const tiny = path.join(base, 'tiny-note.md');
 writeFileSync(tiny, '# A tiny note\n\nCharles Babbage designed the Analytical Engine.\n');
 const stubLog = path.join(base, 'stub.log');
@@ -397,6 +402,25 @@ try {
       await key('Escape', 'Escape', 27);
       await delay(500);
       step('…Esc closes it and returns focus to the row', (await page.evaluate(() => (document.activeElement || {}).id)) === 'yh-open-garbled', JSON.stringify(await active()));
+      // Fix round 1 (audit F1): PRESS Fix in the Health door. It renames this
+      // domain's file only; another domain's garbled name stays.
+      await pressReal('#yh-open-garbled');
+      await until('the garbled-names drawer again', () => !!document.getElementById('syn-gb-open'), null, 10000).catch(() => null);
+      await pressReal('#syn-gb-open');
+      await until('the preview again', () => !!document.getElementById('syn-gb-fix'), null, 10000).catch(() => null);
+      step('…Fix is hit by a real pointer at its centre', await pressReal('#syn-gb-fix'));
+      await until('the outcome', () => /Fixed 1 file name|could not|Something changed/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 15000).catch(() => null);
+      const outTxt = await page.evaluate(() => ((document.querySelector('#reader-root') || {}).textContent || '').replace(/\s+/g, ' '));
+      step('…the outcome says "Fixed 1 file name." with where to undo it (never "Something changed since the preview")',
+        /Fixed 1 file name\./.test(outTxt) && /Wiki health › Recent changes/.test(outTxt) && !/Something changed since the preview/.test(outTxt), outTxt.slice(0, 300));
+      const rawEarly = readdirSync(path.join(ws.domains, 'early-computing', 'raw'));
+      const rawNight = readdirSync(path.join(ws.domains, 'night-sky', 'raw'));
+      step('…on disk: this domain’s file renamed, the other domain’s left as it was',
+        rawEarly.includes('Block Labs\u2019 notes.md') && !rawEarly.includes('Block Labs\u00e2\u0080\u0099 notes.md') && rawNight.includes('Star\u00e2\u0080\u0099s chart.md'), JSON.stringify({ rawEarly, rawNight }));
+      await key('Escape', 'Escape', 27);
+      await delay(300);
+      await until('the quiet row goes', () => !document.getElementById('yh-open-garbled'), null, 15000).catch(() => null);
+      step('…after the fix the quiet row is gone (the Health list re-read)', !(await page.evaluate(() => !!document.getElementById('yh-open-garbled'))));
     }
   }
 

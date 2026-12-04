@@ -8352,8 +8352,16 @@ uncapped; past pages with `limit` ≤ 200.
 ### GET /api/raw-names/preview?domain= · POST /api/raw-names/fix
 Preview: `items[]` (`domain`, `from`, `to`, `bytes`, `summaries`,
 `mentionedInText`, `skip`), `count`, `fixable`, `basis`. Fix: body
-`{ basis[, domain] }`; 200 `{ fixed, skipped, undo[] }`; 400 `invalid-basis`;
-409 `rename-basis-stale` | `sync-busy` | `domain-busy`; 507 `undo-copy-failed`.
+`{ basis[, domain] }` — a preview limited to one `domain` must send that
+`domain` with its basis (the Health door does); 200 `{ fixed, skipped,
+undo[], failed? }`; 400 `invalid-basis`; 409 `rename-basis-stale` |
+`sync-busy` | `domain-busy`. Each domain is all-or-nothing on its own: a
+domain that fails is put back (its empty undo record dropped) and named in
+`failed[] {domain, name, code, error, putBack}` while the others stay fixed;
+when every domain fails the answer is 500 `raw-names-failed` (507
+`undo-copy-failed`) with `failed`. Skip codes: `target-exists`, `read-only`,
+`not-a-file`, `name-has-edge-space`, `domain-busy`. A summary's `source:`
+line with trailing spaces is updated too (the spaces kept).
 
 ### GET /api/sync/overview · GET /api/sync/originals · POST /api/sync/originals/reveal
 Overview: `headline`, `thisComputer` (pending, by domain, `oldestPendingAt`),

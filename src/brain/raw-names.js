@@ -28,7 +28,7 @@ import {
   appendManifestRecord, manifestFilePath,
 } from './raw-store.js';
 import { writeFileAtomic } from './atomic-write.js';
-import { withHealthUndo, undoHealthChange } from './health-undo.js';
+import { withHealthUndo, undoHealthChange, discardUndoneChange } from './health-undo.js';
 import { isDomainActive } from './write-registry.js';
 
 // C0, DEL, C1, the bidi controls, the replacement character.
@@ -65,12 +65,15 @@ function sourceLine(lines) {
   if (lines[0] !== '---') return null;
   for (let i = 1; i < lines.length; i++) {
     if (lines[i] === '---') return null;
-    const m = lines[i].match(/^source:(\s*)(.*)$/);
+    // Trailing spaces or tabs are kept as they were (`tail`), never part of
+    // the name: raw-store's reader trims them, so a `source:` line with a
+    // trailing space names the same file and is updated too (audit L5).
+    const m = lines[i].match(/^source:([ \t]*)(.*?)([ \t]*)$/);
     if (!m) continue;
     let v = m[2];
     let quote = '';
     if (v.length >= 2 && (v[0] === '"' || v[0] === "'") && v[v.length - 1] === v[0]) { quote = v[0]; v = v.slice(1, -1); }
-    return { index: i, value: v, quote, gap: m[1] };
+    return { index: i, value: v, quote, gap: m[1], tail: m[3] };
   }
   return null;
 }
@@ -150,6 +153,10 @@ export async function planRawNames({ domain = null, ignoreBusy = false } = {}) {
       let fileKey = null;
       const res = await resolveRawSource(d, from);
       if (readonly) skip = 'read-only';
+      // A name with a leading or trailing space (a garbled "à" ends in a
+      // non-breaking space) cannot be opened by its exact name: said in
+      // plain words, never as "not a plain file" (audit L6).
+      else if (sanitiseSourceName(from) !== from) skip = 'name-has-edge-space';
       else if (!res.ok) skip = 'not-a-file';
       if (res.ok) {
         bytes = res.bytes;
@@ -197,7 +204,7 @@ export function rewriteSourceLine(text, from, to) {
   const src = sourceLine(lines);
   if (!src || src.value !== from) return null;
   const next = lines.slice();
-  next[src.index] = 'source:' + src.gap + src.quote + to + src.quote;
+  next[src.index] = 'source:' + src.gap + src.quote + to + src.quote + src.tail;
   const out = next.join('\n');
   // Guard: the same number of lines, and only that one differs.
   const a = text.split('\n');
@@ -266,8 +273,13 @@ export async function applyDomainRenames(domain, items) {
   } catch (err) {
     // All-or-nothing: put back what this domain's record holds.
     if (err && err.undo && err.undo.id) {
-      try { await undoHealthChange(domain, err.undo.id); }
-      catch (e2) { console.error('[raw-names] could not put a failed rename back:', e2.message); err.undoFailed = true; }
+      try {
+        await undoHealthChange(domain, err.undo.id);
+        // Its net effect is nothing now: never a row in Recent changes that
+        // reads "Fixed 0 garbled file names · undone" (audit F5).
+        await discardUndoneChange(domain, err.undo.id).catch(() => false);
+        err.rolledBack = true;
+      } catch (e2) { console.error('[raw-names] could not put a failed rename back:', e2.message); err.undoFailed = true; }
     }
     throw err;
   }
