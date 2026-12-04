@@ -74,6 +74,8 @@ R.__setSetupHomeOverride(HOME);
 (await import('../src/brain/setup-check.js')).__setSetupPlatform('darwin');
 const revealed = [];
 R.__setRevealer((target, cb) => { revealed.push(target); cb(null); });
+// v4.12.0: this computer's OS name is a fixed fake (never the real one).
+(await import('../src/brain/computers.js')).__setOsNameForTest(() => 'Someone’s Mac mini');
 
 // Domain + project + saves.
 const D = 'projects';
@@ -260,6 +262,40 @@ try {
     ok(r.body.computers.find((c) => c.key === 'install:acb035')?.installKind === 'app', 'the Mac app install: kind app');
     ok(r.body.machine.installIds.includes('acb035') && r.body.machine.installIds.includes('17d23c'), 'the machine facts list both installation ids');
     ok(!JSON.stringify(r.body).includes(SECRET) && !JSON.stringify(r.body).includes('zzother'), 'no other server\'s name or secret');
+  }
+
+  section('§9b v4.12.0 C-1 · C-2 — the payload groups sibling installs by the computer files and carries their names');
+  {
+    // Another computer: a Mac app (aa11bb) and its source checkout (cc22dd);
+    // only the app backs up, so only it has a computer file naming its sibling.
+    for (const [machine, harness, scope] of [['studio-box-aa11bb', 'Antigravity', 'antigravity'], ['studio-box-cc22dd', 'OpenCode', 'opencode']]) {
+      const s = await store.saveWorkingState(D, { project: 'fleet', scope, machine, harness, headline: machine, nowState: 'x', nextSteps: ['y'] });
+      if (!s.ok) throw new Error(`fixture save ${machine}: ${s.reason}`);
+    }
+    const before = await call('GET', `/api/setup/projects/${D}/fleet`);
+    ok(before.status === 200 && before.body.counts.computers === 3, 'control: with no computer file, the two remote installs are two computers', before.body.counts);
+    w(path.join(DOMAINS, '.curator', 'computers', 'aa11bb.json'),
+      JSON.stringify({ v: 1, name: 'Studio & Co', nameSource: 'user', platform: 'darwin', siblings: ['cc22dd'], updatedAt: '2026-12-04T09:00:00.000Z' }, null, 2) + '\n');
+    const r = await call('GET', `/api/setup/projects/${D}/fleet`);
+    const other = (r.body.physical || []).filter((g) => !g.thisComputer);
+    ok(r.status === 200 && r.body.counts.computers === 2 && other.length === 1 && other[0].installs.length === 2,
+      'C-2: with the file, the two remote installs are ONE computer (2 computers in all)', [r.body.counts, other.map((g) => g.installs.map((i) => i.key))]);
+    ok(other[0] && other[0].name === 'Studio & Co' && other[0].named === true && other[0].key === 'install:aa11bb'
+      && other[0].installs.every((i) => i.computerName === 'Studio & Co'),
+      'C-1: the payload carries the computer\'s resolved name (as data; the views escape it) on the group and its rows', other[0]);
+    const here = (r.body.physical || []).find((g) => g.thisComputer);
+    ok(here && here.name === 'Mac mini' && here.named === true, 'C-1: this computer is named by its own resolved name (the default from a fake OS name)', here && [here.name, here.named]);
+    // The kept reading (/last) is the payload minus file text: it carries the names too.
+    let last = null;
+    for (let i = 0; i < 50; i++) {
+      last = await call('GET', `/api/setup/projects/${D}/fleet/last`);
+      const g = last.body && last.body.reading && (last.body.reading.physical || []).find((x) => !x.thisComputer);
+      if (g && g.name === 'Studio & Co') break;
+      await new Promise((res) => setTimeout(res, 20));
+    }
+    const lg = last && last.body && last.body.reading && (last.body.reading.physical || []).find((x) => !x.thisComputer);
+    ok(lg && lg.name === 'Studio & Co' && lg.installs.length === 2, 'C-1: the kept reading (/last) carries the resolved names and the grouping', last && last.body);
+    rmSync(path.join(DOMAINS, '.curator'), { recursive: true, force: true });
   }
 
   section('§10 repository candidates, ~/.claude.json keys filtered (v3.78.0)');

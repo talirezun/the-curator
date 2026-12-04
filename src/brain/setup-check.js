@@ -32,7 +32,7 @@ import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { shortMachineNames } from '../public/next/shared/machine-name.js';
+import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
 import { renderTemplate } from '../public/next/shared/agent-instructions.js';
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
@@ -1520,6 +1520,15 @@ export function collectProjectSetup(o) {
     const i = installIdOf(name);
     return i !== null && hereInstalls.has(i);
   };
+  // v4.12.0 (C-1 · C-2): computers by NAME. The computer files
+  // (`<domains>/.curator/computers/*.json`, read by the route) group sibling
+  // installs into one computer and carry the names people gave them; this
+  // computer's own name is its setting. Every sentence below that names
+  // another computer uses this resolver (shared/machine-name.js — one rule
+  // with /api/computers and the views); the raw machine id stays in `machine`.
+  const computerFiles = Array.isArray(o.computerFiles) ? o.computerFiles : [];
+  const hereName = typeof o.thisComputerName === 'string' && o.thisComputerName ? o.thisComputerName : null;
+  const resolved = resolveComputers({ machines: pairs.map((p) => p && p.machine), files: computerFiles, hereInstalls, isHere, hereName });
   const machineRows = Array.isArray(o.machineRows) ? o.machineRows : [];
   const byId = new Map(machineRows.map((r) => [r.id, r]));
   // A folder that is set but NOT on this computer is not read (v3.79.0): its
@@ -1769,7 +1778,7 @@ export function collectProjectSetup(o) {
     // The wrong-name save (v3.79.0), decided now that the block is known.
     if (s && row.saved.wrongScope) {
       const it = wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gitOf, commitFixes,
-        machineShort: shortMachineNames(pairs.map((p) => p.machine)).get(s.machine) || null });
+        machineShort: resolved.nameOf(s.machine) || shortMachineNames(pairs.map((p) => p.machine)).get(s.machine) || null });
       if (it) toFix.push(it);
     }
     {
@@ -1891,8 +1900,10 @@ export function collectProjectSetup(o) {
   // ── Computers, grouped by INSTALLATION (v3.78.0) ──────────────────────
   // Before the repository (v3.79.0): whether ANOTHER computer has saved this
   // project decides what the marker-missing line tells the owner to do.
-  const computers = groupComputers(pairs, { domain, project, isHere, sync: o.sync, installs: o.machine?.installs || [], currentIds: hereIds });
-  const otherComputerSaved = computers.rows.some((c) => !c.thisComputer && c.newestSaveAt);
+  const computers = groupComputers(pairs, { domain, project, isHere, sync: o.sync, installs: o.machine?.installs || [], currentIds: hereIds, resolved });
+  // A sibling install of THIS computer (a computer file says so) is not
+  // "another computer", even when this check did not find it on disk.
+  const otherComputerSaved = computers.physical.some((g) => !g.thisComputer && g.installs.some((c) => c.newestSaveAt));
 
   // ── Repository ─────────────────────────────────────────────────────────
   let repo = null;
@@ -1973,16 +1984,24 @@ export function collectProjectSetup(o) {
   }
 
   // ── A newer handoff waiting in Personal Sync — one line per computer ──
-  for (const c of computers.rows) {
-    if (c.thisComputer || !c.waiting) continue;
+  // v4.12.0 (C-2): per COMPUTER, not per install: two sibling installs of
+  // one computer are one line (their waiting counts added). The computer's
+  // NAME is the resolver's (C-1: the name people gave it, else the host part
+  // tidied, " · 2" for a second computer of one name); `machine` keeps the
+  // raw id of the install with the newest save.
+  for (const g of computers.physical) {
+    if (g.thisComputer) continue;
+    const waiting = g.installs.reduce((n, c) => n + (c.waiting || 0), 0);
+    if (!waiting) continue;
+    const c = g.installs.find((x) => x.waiting) || g.installs[0];
+    const newest = g.installs.map((x) => x.newestSaveAt).filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
+    const name = g.name || c.primary;
     toFix.push(item({
-      kind: 'sync-incoming', machine: c.primary, thisMachine: false, waiting: c.waiting,
-      ...(c.newestSaveAt ? { at: c.newestSaveAt } : {}),
-      // v4.2.0 fix (e2e A, confusion 7): the computer's NAME (the host
-      // part, shared/machine-name.js), with a short tag only when two
-      // computers share one; `machine` keeps the raw id.
-      text: `${shortMachineNames(computers.rows.map((r) => r.primary)).get(c.primary) || c.primary} saved a newer handoff; it’s waiting in your Personal Sync on GitHub.`,
-      simpleText: `${shortMachineNames(computers.rows.map((r) => r.primary)).get(c.primary) || c.primary} saved newer notes; they’re waiting in your Personal Sync on GitHub.`,
+      kind: 'sync-incoming', machine: c.primary, thisMachine: false, waiting,
+      ...(newest ? { at: newest } : {}),
+      computer: g.key, computerName: name,
+      text: `${name} saved a newer handoff; it’s waiting in your Personal Sync on GitHub.`,
+      simpleText: `${name} saved newer notes; they’re waiting in your Personal Sync on GitHub.`,
       detail: 'Back up now before you start the agent.',
     }, [FIX.sync()]));
   }
@@ -2437,10 +2456,19 @@ function wrongSaveItem({ id, label, s, row, best, blockItem, names, repoPath, gi
  *
  * Every row that is this computer's joins ONE physical group: a Mac app and a
  * source checkout on one laptop are two installs and one computer. Rows of
- * other computers stay one group each — nothing proves two remote installs
- * share hardware, and a hostname is not that proof (it flaps).
+ * other computers join one group when a COMPUTER FILE says they are siblings
+ * (v4.12.0, C-2): each install publishes `.curator/computers/<id>.json` with
+ * the other install ids it found on its own computer (`siblings`), so the
+ * proof is self-declared by the install that sees both — an edge counts when
+ * EITHER side declares it (the source checkout that never backs up must
+ * still join). A hostname is still never that proof (it flaps). With no
+ * computer file, every other install stays one group, as before.
+ *
+ * `resolved` (from `resolveComputers`) carries the sibling closure and the
+ * NAMES; each physical group gains `key`, `name`, `named`, and each row its
+ * group's name as `computerName`. Additive: every field above is unchanged.
  */
-export function groupComputers(pairs, { domain, project, isHere, sync, installs = [], currentIds = [] }) {
+export function groupComputers(pairs, { domain, project, isHere, sync, installs = [], currentIds = [], resolved = null }) {
   currentIds = new Set(Array.isArray(currentIds) || currentIds instanceof Set ? currentIds : []);
   const rows = new Map();
   const collision = toolScopeIds();
@@ -2524,12 +2552,66 @@ export function groupComputers(pairs, { domain, project, isHere, sync, installs 
     if (r.thisComputer && sync) row.sync = sync;
     return row;
   }).sort((x, y) => (y.thisComputer - x.thisComputer) || ((Date.parse(y.newestSaveAt) || 0) - (Date.parse(x.newestSaveAt) || 0)));
-  const here = out.filter((r) => r.thisComputer);
-  const physical = [
-    ...(here.length ? [{ thisComputer: true, installs: here }] : []),
-    ...out.filter((r) => !r.thisComputer).map((r) => ({ thisComputer: false, installs: [r] })),
-  ];
+  const res = resolved || resolveComputers({ machines: out.flatMap((r) => r.names), isHere: (n) => out.some((r) => r.thisComputer && r.names.includes(n)) });
+  const groups = new Map();
+  for (const r of out) {
+    // A row of this computer always joins this computer's group (as before);
+    // another row joins its computer's group by any of its names.
+    const g = r.thisComputer ? res.hereGroup() : (r.names.map((n) => res.groupOf(n)).find(Boolean) || null);
+    const key = g ? g.key : r.thisComputer ? 'this-computer' : r.key;
+    if (!groups.has(key)) {
+      const nm = g ? res.names.get(g.key) : null;
+      groups.set(key, { thisComputer: r.thisComputer || !!(g && g.here), key, name: nm ? nm.name : null, named: nm ? nm.named : false, installs: [] });
+    }
+    groups.get(key).installs.push(r);
+  }
+  for (const g of groups.values()) {
+    for (const r of g.installs) r.computerName = g.name;
+  }
+  // This computer first; then each computer in the order of its newest row.
+  const physical = [...groups.values()].sort((x, y) => (y.thisComputer - x.thisComputer));
   return { rows: out, physical };
+}
+
+/**
+ * v4.12.0 (C-1 · C-2): the computers behind a list of machine folder names,
+ * and their names — `groupComputers2` + `computerNames` from
+ * shared/machine-name.js (one rule with GET /api/computers and the views).
+ * Every install id found here (and every bare hostname `isHere` accepts) is
+ * ONE group, "this computer", named by `hereName` when given. Pure.
+ *
+ * @returns {{ groups, names: Map<key,{name,named}>, groupOf(machine), nameOf(machine), hereGroup() }}
+ */
+export function resolveComputers({ machines = [], files = [], hereInstalls = [], isHere = () => false, hereName = null } = {}) {
+  const seen = [...new Set((machines || []).filter((m) => typeof m === 'string' && m))];
+  const hereIds = [...new Set([...(hereInstalls || [])].filter((x) => typeof x === 'string'))];
+  for (const m of seen) { const i = installIdOf(m); if (i && isHere(m) && !hereIds.includes(i)) hereIds.push(i); }
+  let groups = groupComputers2({ files, installIdsHere: hereIds, machinesSeen: seen });
+  // A bare hostname of this computer (no install id) joins this computer.
+  groups = groups.map((g) => ({ ...g, here: g.here || g.machineIds.some((m) => isHere(m)) }));
+  const hereList = groups.filter((g) => g.here);
+  if (hereList.length > 1) {
+    const merged = {
+      key: hereList[0].key, here: true,
+      installIds: [...new Set(hereList.flatMap((g) => g.installIds))],
+      machineIds: [...new Set(hereList.flatMap((g) => g.machineIds))],
+      files: hereList.flatMap((g) => g.files),
+    };
+    groups = [merged, ...groups.filter((g) => !g.here)];
+  }
+  const names = computerNames(groups, { hereName });
+  const groupOf = (machine) => {
+    if (typeof machine !== 'string' || !machine) return null;
+    const i = installIdOf(machine);
+    return groups.find((g) => (i ? g.installIds.includes(i) : false) || g.machineIds.includes(machine)) || null;
+  };
+  return {
+    groups,
+    names,
+    groupOf,
+    nameOf: (machine) => { const g = groupOf(machine); const n = g ? names.get(g.key) : null; return n ? n.name : null; },
+    hereGroup: () => groups.find((g) => g.here) || null,
+  };
 }
 
 /** TEST-ONLY (v4.6.0 fix round, audit M4): every branch of the bridge to-fix,

@@ -375,6 +375,28 @@ export async function attachInUse({ project, pairs, machineIds, result }) {
   }
 }
 
+/**
+ * v4.12.0 (C-1 · C-2): the synced computer files (validated by
+ * computers.js readComputerFiles — untrusted input from other computers,
+ * re-checked field by field) and this computer's resolved name (its setting,
+ * else the default — never the raw OS name, which stays on /api/computers).
+ * Never throws: with nothing readable the check names computers by host part.
+ */
+async function computerNamingFacts() {
+  let computerFiles = [];
+  let thisComputerName = null;
+  try {
+    const C = await import('../brain/computers.js');
+    try { computerFiles = await C.readComputerFiles(getDomainsDir()); } catch { computerFiles = []; }
+    let setting = null;
+    try { const { getComputerName } = await import('../brain/config.js'); setting = getComputerName(); } catch { setting = null; }
+    let osName = '';
+    try { osName = (await C.osComputerName()) || ''; } catch { osName = ''; }
+    thisComputerName = C.resolveOwnName({ setting, platform: process.platform, osName }).name || null;
+  } catch { computerFiles = []; thisComputerName = null; }
+  return { computerFiles, thisComputerName };
+}
+
 async function projectPayload(domain, project) {
   {
     const repoPath = getProjectRepo(domain, project);
@@ -437,10 +459,15 @@ async function projectPayload(domain, project) {
     }
     const nameInDomains = await nameDomainsOf(project);
     const domainNeeded = nameInDomains.length > 1;
+    // v4.12.0 (C-1 · C-2): the computer files and this computer's own name,
+    // so the check groups sibling installs into one computer and its
+    // sentences name computers as people named them. Reads only.
+    const { computerFiles, thisComputerName } = await computerNamingFacts();
     const result = collectProjectSetup({
       domain, project, pairs, machine: mf, machineRows, home: home(),
       repo, marker, template: TEMPLATE, addedTools: getSetupTools(), customTools: customToolIds(),
       sync, thisVersion: appVersion(), instructionGit, domainNeeded, nameInDomains,
+      computerFiles, thisComputerName,
     });
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));
     // v4.12.0 (C-3): "in use" on THIS computer, from ONE pure function

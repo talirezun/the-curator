@@ -8367,6 +8367,15 @@ body `{ domain }` only; 404 `no-originals`; 501 `reveal-unsupported`.
 ### GET /api/setup/projects/:domain/:project (additive)
 `tools[i].use = { inUse, why, inUseNow, lastUsedAt, lastSavedAt }`;
 `toFix[i].inUse`. The kept reading (`/last`) carries them.
+Computers (C-1 · C-2): `physical[]` groups gain `key` (`install:<id>`),
+`name` and `named` (false = a tidied host part, no computer file), and each
+`computers[]` row its group's `computerName`. Sibling installs that a
+computer file declares (either side) are ONE physical group, so
+`counts.computers` counts computers. A `sync-incoming` item is one per
+computer (`waiting` added over its installs) and carries `computer` and
+`computerName`; its words and a `wrong-scope` item's `simpleText` name the
+computer by that name (`machine` keeps the raw id). The names are data:
+another computer's `name` reaches a page only through the views' escaping.
 
 ## Static files
 
