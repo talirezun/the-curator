@@ -1217,7 +1217,10 @@ console.log('\n=== 6b. INVARIANT: every mutating route in these four files is gu
     // 9th (POST /originals/reveal, v4.12.0 C-9): opens one domain's raw/ in
     // Finder/Explorer. It writes nothing; it carries guardConcurrent anyway so
     // the tripwire's single rule holds without a new exemption.
-    expectedMutatingCount: 9,
+    // 10th (POST /folder/reveal, v4.12.0 fix round 2, H4): opens the
+    // knowledge folder itself in Finder/Explorer (no body read, no path from
+    // the request). It writes nothing; guardConcurrent like the 9th.
+    expectedMutatingCount: 10,
     guardClasses: [{
       name: 'concurrency',
       guardTokens: ['guardConcurrent'],

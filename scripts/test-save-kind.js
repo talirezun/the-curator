@@ -333,7 +333,8 @@ section('§6 — the Projects page\'s words: what it must say, and what it must 
   const say = (kind, note) => MODEL.nowNotices({ lastSaveKind: kind, lastSaveNote: note || '' })
     .map((n) => n.title + ' ' + (n.line || '')).join(' | ');
   const clipped = say('clipped', 'headline: truncated to 200 chars (was 244)');
-  ok('a CLIPPED save says nothing in the handoff was lost', /Nothing in the handoff was lost/.test(clipped), clipped);
+  // H7 (fix round 2): "note", never "handoff", on screen.
+  ok('a CLIPPED save says nothing in the note was lost', /Nothing in the note was lost/.test(clipped), clipped);
   ok('...and NEVER claims loss ("did not survive", "incomplete", "missing", "dropped")',
     !/did not survive|incomplete|missing|dropped/i.test(clipped), clipped);
   ok('...and keeps the store\'s own note, so the owner can read what was shortened', clipped.includes('truncated to 200 chars'), clipped);
