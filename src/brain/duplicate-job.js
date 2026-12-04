@@ -194,6 +194,13 @@ export function beginManualScan(domain) {
   };
 }
 
+/**
+ * Is any AI comparison running in this process — a whole pass (compare all)
+ * in any domain, or a short semantic scan? The background Health scan's
+ * AI-job idle check (audit L10). READ-ONLY.
+ */
+export function anyAiComparisonRunning() { return _run !== null || _manualScans.size > 0; }
+
 /** For a route that must not run under a job, such as forgetting the answers. */
 export function refuseIfCompareAllRunning(domain) {
   if (_run && _run.domain === domain) {

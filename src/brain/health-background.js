@@ -13,7 +13,8 @@
  *   job; no running ingest-queue job; no app update; no compare-all run; no
  *   Health scan route in flight for that domain.
  * Cadence: a 60 s timer (unref'd); one domain per tick; ≥ 60 s after a scan;
- * never two at once; a scan that throws backs its domain off for 1 h.
+ * never two at once; a scan that throws, or is not recorded, backs its domain
+ * off for 1 h. No AI comparison may be running (duplicate-job.js).
  * Candidates: listDomains() minus mirrors, whose kept summary is missing,
  * stale, or lacks `choices`; oldest scannedAt first.
  *
@@ -70,6 +71,15 @@ const defaultSignals = {
       return !!(s && (s.live || s.runningElsewhere));
     } catch { return false; }
   },
+  // The AI-job idle check (CONTRACT §6, audit L10): no compare-all pass in
+  // ANY domain and no short semantic scan — even one whose request has
+  // closed while its work goes on.
+  aiJobRunning: async () => {
+    try {
+      const { anyAiComparisonRunning } = await import('./duplicate-job.js');
+      return anyAiComparisonRunning();
+    } catch { return false; }
+  },
   scanRouteInFlight: (domain) => isScanInFlight(domain),
   lull: (now) => mutationLull(now),
 };
@@ -100,6 +110,7 @@ export async function idleGate(domain) {
   if (signals.syncRunning()) return 'busy';
   if (await signals.ingestRunning()) return 'busy';
   if (domain && await signals.compareAllRunning(domain)) return 'busy';
+  if (await signals.aiJobRunning()) return 'busy';
   if (domain && signals.scanRouteInFlight(domain)) return 'busy';
   return null;
 }
@@ -147,8 +158,12 @@ export async function tick() {
   try {
     result = await scanAndRecord(domain, { source: 'background' });
     state.lastAt = new Date(signals.now()).toISOString();
-    if (result.recorded) state.waiting = Math.max(0, cands.length - 1);
-    return { scanned: domain, recorded: result.recorded, reason: result.reason };
+    if (result && result.recorded) state.waiting = Math.max(0, cands.length - 1);
+    // A scan that was not recorded (no result, or refused — the log moved, a
+    // record that failed) backs its domain off like a throw (audit L10), so a
+    // domain that cannot be recorded is never rescanned every tick.
+    else state.backoff.set(domain, signals.now() + BG_BACKOFF_MS);
+    return { scanned: domain, recorded: !!(result && result.recorded), reason: result ? result.reason : 'no-result' };
   } catch (err) {
     state.backoff.set(domain, signals.now() + BG_BACKOFF_MS);
     process.stderr.write(`[health-background] ${domain}: ${err && err.message}\n`);

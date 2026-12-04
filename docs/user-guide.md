@@ -3126,7 +3126,7 @@ optional, because the context layer and the MCP bridge do not need one.
   Shared Brain copy that is behind is a state, never a need.
 - **"Not checked" goes away on its own.** While the app is idle, The Curator runs the free,
   local Health scan in the background for a domain that has none (or an old one), one domain at a
-  time, never during an ingest or a backup and never with an AI call. The domain being read says
+  time, never during an ingest, a backup or an AI comparison of pages, and never with an AI call. The domain being read says
   *checking…*; when it lands, its card shows the result. It writes only the kept summary on this
   computer — never your wiki.
 - **When nothing needs you**, Home says *✓ Nothing needs you right now* only if every source was

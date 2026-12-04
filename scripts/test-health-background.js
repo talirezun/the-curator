@@ -59,7 +59,7 @@ let clock = 1_000_000_000;
 const quiet = {
   now: () => clock,
   hasActiveWrites: () => false, isUpdateInProgress: () => false, syncRunning: () => false,
-  ingestRunning: async () => false, compareAllRunning: async () => false, scanRouteInFlight: () => false,
+  ingestRunning: async () => false, compareAllRunning: async () => false, aiJobRunning: async () => false, scanRouteInFlight: () => false,
   lull: () => ({ inFlight: 0, sinceMs: Infinity }),
 };
 function fresh(over = {}) {
@@ -83,6 +83,7 @@ const blockers = {
   'a sync job': { syncRunning: () => true },
   'a running ingest': { ingestRunning: async () => true },
   'a compare-all run': { compareAllRunning: async () => true },
+  'an AI comparison anywhere (audit L10)': { aiJobRunning: async () => true },
   'the scan route on that domain': { scanRouteInFlight: (d) => d === 'alpha' },
   'a mutating request in flight': { lull: () => ({ inFlight: 1, sinceMs: 999999 }) },
   'a mutating request 59 s ago': { lull: () => ({ inFlight: 0, sinceMs: 59_000 }) },
@@ -104,6 +105,16 @@ const release = reg.registerWrite('alpha', 'ingest');
 ok(await bg.idleGate('alpha') === 'busy', 'the real write registry blocks');
 release();
 ok(await bg.idleGate('alpha') === null, '… and opens once released');
+// The real AI-job registry (audit L10): a short semantic scan in ANOTHER domain blocks.
+{
+  const dj = await import('../src/brain/duplicate-job.js');
+  bg.__resetBackgroundForTest(); bg.__markStartedForTest(clock - 200_000);
+  bg.__setBackgroundSignalsForTest({ ...quiet, aiJobRunning: async () => dj.anyAiComparisonRunning() });
+  const rel = dj.beginManualScan('beta');
+  ok(await bg.idleGate('alpha') === 'busy', 'the real AI-job registry: a semantic scan in beta blocks alpha');
+  rel();
+  ok(await bg.idleGate('alpha') === null, '… and opens once it ends');
+}
 // The real lull counter.
 bg.__resetBackgroundForTest(); bg.__setBackgroundSignalsForTest({ ...quiet, lull: (n) => bg.mutationLull(n) }); bg.__markStartedForTest(clock - 200_000);
 bg.noteMutatingRequestStart(clock);
@@ -169,6 +180,20 @@ clock += bg.BG_AFTER_SCAN_MS;
 ok(!(await bg.backgroundCandidates()).includes('alpha'), 'alpha is backed off for an hour');
 clock += bg.BG_BACKOFF_MS;
 ok((await bg.backgroundCandidates()).includes('alpha'), '… and returns after it');
+// Audit L10: a scan that is NOT recorded backs off too (never every tick).
+appendFileSync(path.join(DOMAINS, 'beta', 'wiki', 'log.md'), '\n## [2026-11-05] y\n');
+fresh();
+hs.__setScanForTest(async (domain) => {
+  appendFileSync(path.join(DOMAINS, domain, 'wiki', 'log.md'), '\n## [2026-11-06] during\n');
+  hs.__setScanForTest(null);
+  const { scanWiki } = await import('../src/brain/health.js');
+  return scanWiki(domain, { noCache: true });
+});
+const tn = await bg.tick();
+hs.__setScanForTest(null);
+ok(tn.recorded === false, 'a not-recorded scan is reported', JSON.stringify(tn));
+clock += bg.BG_AFTER_SCAN_MS;
+ok(!(await bg.backgroundCandidates()).includes(tn.scanned), '… and its domain is backed off', JSON.stringify({ tn, c: await bg.backgroundCandidates() }));
 const st = bg.backgroundStatus();
 ok('running' in st && 'waiting' in st && 'lastAt' in st && 'paused' in st, 'status shape');
 
