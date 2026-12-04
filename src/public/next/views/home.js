@@ -84,7 +84,7 @@ export async function readHome() {
       // Gate final #1: the SAME kept reading, counted by the SAME function the
       // Projects sidebar uses for a project that is not open — and since
       // v4.12.0 (C-3) only the needs of harnesses in use on this computer.
-      const k = keptReadingNeeds(reading, keptAt);
+      const k = keptReadingNeeds(reading, keptAt, Date.now(), { hereName: computers && computers.ok === true && computers.thisComputer ? computers.thisComputer.name : null });
       needs = k.state === 'none' ? null : k.reasons;
       needRows = k.state === 'none' ? null : k.rows;
       try { resumes = whoResumes(reading).some((h) => h.kind === 'ready'); } catch { resumes = false; }

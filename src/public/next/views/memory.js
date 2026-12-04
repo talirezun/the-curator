@@ -4558,7 +4558,7 @@ function prjAgentsModel() {
   const pro = isPro();
   const word = thisMachine();
   const rest = [];
-  const items = data ? needsItems(data, { pro, machineWord: word, rest }) : [];
+  const items = data ? needsItems(data, { pro, machineWord: word, rest, hereName: prjHereName() }) : [];
   const folderNeed = items.some((x) => x && x.id === 'folder');
   const conn = connectionNotice(prjCapture());
   // v4.11 (D10): Pro marks the places each harness runs that were FOUND on
@@ -4822,7 +4822,7 @@ function prjNeeds(read) {
   const data = s && s.data;
   const kit = prjKitNeeds(read);
   const now = read && Array.isArray(read.scopes) && read.scopes.length ? prjNowSplit(read).needs : [];
-  const items = needsItems(data || null, { pro: isPro(), machineWord: thisMachine(), extra: now.concat(kit) });
+  const items = needsItems(data || null, { pro: isPro(), machineWord: thisMachine(), extra: now.concat(kit), hereName: prjHereName() });
   const toFix = Array.isArray(data && data.toFix) ? data.toFix.filter(Boolean) : [];
   const tools = (data && data.tools) || [];
   return items.map((it) => {

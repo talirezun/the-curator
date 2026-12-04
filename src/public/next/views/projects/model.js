@@ -1731,10 +1731,10 @@ export const KEPT_READING_FRESH_MS = 24 * 60 * 60 * 1000;
  * than a day → old (no ◆); else its needs-you items, counted as Simple counts
  * them. Never throws.
  */
-export function keptReadingNeeds(reading, keptAt, now = Date.now()) {
+export function keptReadingNeeds(reading, keptAt, now = Date.now(), o = {}) {
   if (!reading || typeof reading !== 'object') return { state: 'none', count: null, reasons: [], rows: [] };
   let items;
-  try { items = needsItems(reading, { pro: false, machineWord: 'computer' }); } catch { return { state: 'none', count: null, reasons: [], rows: [] }; }
+  try { items = needsItems(reading, { pro: false, machineWord: 'computer', hereName: o.hereName }); } catch { return { state: 'none', count: null, reasons: [], rows: [] }; }
   const at = typeof keptAt === 'string' ? Date.parse(keptAt) : (typeof keptAt === 'number' ? keptAt : NaN);
   const fresh = Number.isFinite(at) && now - at <= KEPT_READING_FRESH_MS;
   return { state: fresh ? 'fresh' : 'old', count: items.length, reasons: items.map((it) => it.reason), rows: items.map((it) => needHeadline(it, reading, now)) };
@@ -1837,7 +1837,8 @@ function allNeedsItems(data, o = {}) {
       const cands = repoCandidatesOf(data);
       const files = [];
       for (const t of tools) { const f = effectiveFile(t); if (isStr(f) && !files.includes(f)) files.push(f); }
-      push({ id: 'folder', icon: 'project', reason: 'This project’s folder is not set on this ' + word + '.',
+      // E4 (fix round 2): the computer by its friendly name ("on Mac mini") when known.
+      push({ id: 'folder', icon: 'project', reason: 'This project’s folder is not set ' + (isStr(o.hereName) && o.hereName ? 'on ' + o.hereName : 'on this ' + word) + '.',
         detail: 'So The Curator can’t check ' + (files.length ? namesList(files) : 'its instruction files') + ' there.'
           + (cands.length === 1 ? ' Found: ' + cands[0].display + '.' : ''),
         fix: cands.length === 1

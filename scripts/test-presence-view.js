@@ -231,6 +231,26 @@ console.log('\n§10 H11 units and windows');
   ok(!/hm-sec-aside">last 24 hours/.test(pro), 'H11: the presence card keeps its own window in Pro ("last 24 hours" is the Activity card’s alone)');
 }
 
+// ── §11 fix round 2 (E4): a need names this computer by its friendly name ──
+console.log('\n§11 E4 "on Mac mini", not "on this Mac"');
+{
+  const { readdirSync } = await import('node:fs');
+  const dir = join(ROOT, 'scripts/fixtures/agents-setup');
+  let hit = null;
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+    let data; try { data = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { continue; }
+    let items; try { items = M.needsItems(data, { machineWord: 'Mac', hereName: 'Mac mini' }); } catch { continue; }
+    const it = items.find((x) => x.id === 'folder');
+    if (it) { hit = { f, it, data }; break; }
+  }
+  ok(hit && hit.it.reason === 'This project’s folder is not set on Mac mini.', 'E4: the folder need says "on Mac mini" when the name is known', hit && [hit.f, hit.it.reason]);
+  if (hit) {
+    const k = M.keptReadingNeeds(hit.data, new Date().toISOString(), Date.now(), { hereName: 'Mac mini' });
+    ok(k.reasons.includes('This project’s folder is not set on Mac mini.'), 'E4: Home’s kept reading says it the same way');
+    ok(M.needsItems(hit.data, { machineWord: 'Mac' }).find((x) => x.id === 'folder').reason === 'This project’s folder is not set on this Mac.', 'E4: before the name is known, "on this Mac"');
+  }
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + pass + '   Failed: ' + fail);
 process.exit(fail ? 1 : 0);
