@@ -747,12 +747,15 @@ try {
     !!document.querySelector('[data-prj-panel="now"] [data-viz="relay"]') && /Each dot is one save/.test(document.querySelector('[data-prj-panel="now"]').textContent)));
   await shot('r3-next-session-pro-1440');
   await tab('agents');
-  step('Pro: the other computer is a COLUMN of the steps table (studio-mini), and every column fits 1440', await page.evaluate(() => {
+  // Fix round 2 (H5): the column is headed by the computer's friendly name
+  // (GET /api/computers), never the raw host part "studio-mini".
+  step('Pro: the other computer is a COLUMN of the steps table, by its friendly name (H5), and every column fits 1440', await page.evaluate(() => {
     const t = document.querySelector('table[data-part="steps-table"]'); const w = t.closest('.kit-st-wrap');
-    return /studio/i.test(t.querySelector('thead').textContent) && w.scrollWidth <= w.clientWidth + 1; }), await page.evaluate(() => document.querySelector('table[data-part="steps-table"] thead').textContent.replace(/\s+/g, ' ')));
+    const th = [...t.querySelectorAll('thead th')].find((x) => /its last save there/.test(x.textContent));
+    return !!th && !/studio-mini|-[0-9a-f]{6}/i.test(th.textContent) && w.scrollWidth <= w.clientWidth + 1; }), await page.evaluate(() => document.querySelector('table[data-part="steps-table"] thead').textContent.replace(/\s+/g, ' ')));
   step('Pro: in the other computer’s column, Antigravity’s save under "main" there is a NEUTRAL cell (never ✓, never amber) and Claude Code’s own-name save there is ✓ (R-a, live)', await page.evaluate(() => {
     const t = document.querySelector('table[data-part="steps-table"]');
-    const col = [...t.querySelectorAll('thead th')].findIndex((th) => /studio/i.test(th.textContent));
+    const col = [...t.querySelectorAll('thead th')].findIndex((th) => /its last save there/.test(th.textContent));
     const row = (re) => [...t.querySelectorAll('tbody tr')].find((tr) => re.test((tr.children[0] || {}).textContent || ''));
     const ag = row(/Antigravity/); const cc = row(/Claude Code/);
     const agCell = ag && ag.children[col]; const ccCell = cc && cc.children[col];
