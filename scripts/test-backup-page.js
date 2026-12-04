@@ -143,11 +143,11 @@ section('§3 needs only from `needs`; NOT_NEEDS states draw no ◆ (C-10)');
   ok(!/data-state="needs-you"/.test(c.html), 'NOT_NEEDS states (incoming, an old backup elsewhere, originals, fresh pending) draw no ◆ anywhere', (c.html.match(/data-state="needs-you"[^>]*>[^<]{0,60}/g) || []).join(' | '));
   const g = SM.glanceModel(c.f, NOW);
   ok(g.others[0].mark.kind === 'off' && /^Backed up 2 weeks ago$/.test(g.others[0].mark.word), 'another computer’s old backup: ○ on its node ("Backed up 2 weeks ago"), not ◆');
-  ok(g.edge.tone !== 'need' && g.others[0].edge.tone === 'wait' && /↓ 3 waiting for Mac mini/.test(g.others[0].edge.bottom), 'incoming changes: a neutral waiting edge "↓ 3 waiting for Mac mini", not ◆');
+  ok(g.edge.tone !== 'need' && g.others[0].edge.tone === 'wait' && /^↓ 3 not here yet$/.test(g.others[0].edge.bottom), 'incoming changes: a neutral waiting edge "↓ 3 not here yet" (D3: short, never cut), not ◆');
   ok(g.thisNode.mark.kind === 'waiting', 'pending, not stale: the neutral ● waiting mark on this computer');
   const n = render(NEEDY());
-  ok(/14 changes not backed up for 4 days/.test(text(n.needsHtml)) && /a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro/.test(text(n.needsHtml)),
-    'b2: "14 changes not backed up for 4 days" · "a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro"', text(n.needsHtml));
+  ok(/14 changes not backed up · the oldest is 4 days old/.test(text(n.needsHtml)) && /a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro/.test(text(n.needsHtml)),
+    'b2 (D5): "14 changes not backed up · the oldest is 4 days old" · "a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro"', text(n.needsHtml));
   ok(SM.glanceModel(n.f, NOW).thisNode.mark.kind === 'needs-you' && SM.glanceModel(n.f, NOW).edge.tone === 'need', 'with the stale need: this computer’s mark and its edge are ◆ amber');
   const odd = NEEDY(); odd.overview.needs = [{ id: 'something-new' }];
   ok(/Backup needs you/.test(text(render(odd).needsHtml)), 'a need this page does not know is still SHOWN (never-hide)');

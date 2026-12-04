@@ -445,7 +445,9 @@ export function glanceModel(f, now) {
     const fromIt = f.incomingFrom.indexOf(o.key) !== -1;
     let bottom;
     if (f.incoming === null) bottom = 'not checked';
-    else if (f.incoming > 0 && fromIt) bottom = '↓ ' + (f.incomingFrom.length === 1 ? fmtCount(f.incoming) + ' ' : '') + 'waiting for ' + thisName;
+    // D3: short words that never need cutting ("↓ 3 not here yet"); the
+    // name of this computer is the node beside it, not repeated on the edge.
+    else if (f.incoming > 0 && fromIt) bottom = '↓ ' + (f.incomingFrom.length === 1 ? fmtCount(f.incoming) + ' ' : '') + 'not here yet';
     else bottom = 'nothing waiting';
     return {
       id: o.key || o.name,
@@ -480,7 +482,9 @@ export function needItems(f) {
     const count = Number.isInteger(d.count) ? d.count : f.pending;
     switch (d.id) {
       case 'stale-changes':
-        return { id: d.id, icon: 'sync', reason: plural(count || 0, 'change', 'changes') + ' not backed up for ' + (days !== null ? plural(days, 'day', 'days') : 'days'),
+        // D5: says what it counts — the OLDEST change waiting, not the last
+        // backup (the node beside it says that).
+        return { id: d.id, icon: 'sync', reason: plural(count || 0, 'change', 'changes') + ' not backed up' + (days !== null ? ' · the oldest is ' + plural(days, 'day', 'days') + ' old' : ''),
           detail: 'a lost or broken disk would lose them' + (f.incoming > 0 && from ? ' · Back up now also brings in ' + fmtCount(f.incoming) + ' from ' + from : ''),
           fix: { act: 'back-up-now', label: 'Back up now' } };
       case 'never-backed-up':

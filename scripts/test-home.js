@@ -55,7 +55,7 @@ const PROJECTS = [
   { domain: 'projects', project: 'harbor-api', lastWriteAt: ago(3), keptAt: ago(2), needs: [], resumes: true },
   { domain: 'projects', project: 'never-read', lastWriteAt: null, needs: null, resumes: false },
 ];
-const DATA = { domains: DOMAINS, team: TEAM, projects: PROJECTS, now: NOW, sync: { configured: true, lastSync: ago(2) }, folder: '~/Curator' };
+const DATA = { domains: DOMAINS, team: TEAM, projects: PROJECTS, now: NOW, sync: { configured: true, lastSync: ago(2), changesCount: 0, needsCount: 0 }, folder: '~/Curator' };
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§1 aggregation truth');
@@ -175,10 +175,24 @@ section('§5 fix round A — one ◆ count per domain (M2), kept readings by age
   const fresh = HM.homeNeeds({ projects: [{ domain: 'p', project: 'f', keptAt: ago(2), needs: ['No save yet'] }], now: NOW });
   ok(fresh.length === 1 && /checked 2 hr ago/.test(fresh[0].detail), 'a fresh reading is a need, with its age', JSON.stringify(fresh.map((x) => x.detail)));
   // Gate #9: no folder path in the sentence; the quiet line carries it once.
-  const sent = HM.homeSentence({ folder: '/var/folders/r0/x/domains', sync: { configured: true, lastSync: ago(2) }, now: NOW });
+  const sent = HM.homeSentence({ folder: '/var/folders/r0/x/domains', sync: { configured: true, lastSync: ago(2), changesCount: 0, needsCount: 0 }, now: NOW });
   ok(!/\/var|folders|~/.test(sent) && /^Plain markdown, yours · backed up/.test(sent), 'the sentence names no folder path', sent);
   const page = homePageHtml({ pro: false, needs: HM.homeNeeds(DATA), cards: HM.homeCards(DATA), sentence: HM.homeSentence(DATA), flow: null, folder: '~/Curator' });
   eq((words(page).match(/~\/Curator/g) || []).length, 1, 'the folder appears once on the page (the quiet line)');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5b G2 — the backup state in the header, one source with Backup');
+{
+  const base = { configured: true, lastSync: ago(3) };
+  eq(HM.backupWords({ ...base, changesCount: 0, needsCount: 0 }, NOW), 'backed up 3 hr ago', 'nothing waiting, no need: "backed up 3 hr ago"');
+  eq(HM.backupWords({ ...base, changesCount: 15, needsCount: 1 }, NOW), 'last backup 3 hr ago · 15 changes waiting', 'changes waiting: "last backup 3 hr ago · 15 changes waiting" (never "backed up")');
+  eq(HM.backupWords({ ...base, changesCount: 0, needsCount: 1 }, NOW), 'last backup 3 hr ago', 'a need with nothing pending: "last backup", never "backed up"');
+  eq(HM.backupWords({ ...base, changesCount: 0, needsCount: 0, heldBack: 2 }, NOW), 'last backup 3 hr ago', 'a held-back file: "last backup"');
+  eq(HM.backupWords({ configured: false }, NOW), null, 'not connected: nothing');
+  eq(HM.backupWords({ ...base }, NOW), 'last backup 3 hr ago', 'changes not counted: "last backup", never a claim');
+  const sent = HM.homeSentence({ sync: { ...base, changesCount: 15, needsCount: 1 }, needsCount: 1, now: NOW });
+  ok(!/backed up 3 hr ago/.test(sent) && /last backup 3 hr ago · 15 changes waiting/.test(sent), 'the header never says "backed up" above a need', sent);
 }
 
 // ═════════════════════════════════════════════════════════════════════════

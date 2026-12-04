@@ -108,7 +108,8 @@ function modelOf(data) {
     pro: isPro(), loading: false, needs,
     presence: HM.presenceModel(data.presence),
     activity: HM.activityModel(data.presence),
-    backupLine: s && s.configured === true ? (s.lastSync ? 'this computer backed up ' + (fmtAge(s.lastSync) || 'earlier') : 'not backed up yet') : '',
+    // G2: one source with the header and the Backup page (never "backed up" above a change waiting).
+    backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     cards: HM.homeCards(data), sentence: HM.homeSentence({ ...data, needsCount: needs.length }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,

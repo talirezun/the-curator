@@ -271,6 +271,24 @@ export function homeClearLine(cards) {
   return { kind: 'unknown', word: 'Nothing needs you · ' + list + ' not checked yet', unchecked: n };
 }
 
+/**
+ * The backup in a few words, from GET /api/sync/status — the SAME reading the
+ * Backup page draws (G2). "backed up 3 hr ago" ONLY when nothing waits and
+ * nothing needs you; otherwise "last backup 3 hr ago · 15 changes waiting".
+ * null when Sync is not connected. PURE.
+ */
+export function backupWords(s, now = Date.now()) {
+  if (!s || s.configured !== true) return null;
+  if (!s.lastSync) return 'not backed up yet';
+  const age = fmtAge(s.lastSync, now) || 'earlier';
+  const pending = num(s.changesCount);
+  const needs = num(s.needsCount) !== null ? s.needsCount : (Array.isArray(s.needs) ? s.needs.length : 0);
+  const held = num(s.heldBack) || 0;
+  if (pending !== null && pending > 0) return 'last backup ' + age + ' · ' + fmtCount(pending) + (pending === 1 ? ' change waiting' : ' changes waiting');
+  if (needs > 0 || held > 0 || pending === null) return 'last backup ' + age;
+  return 'backed up ' + age;
+}
+
 /** The header's one sentence: the knowledge is yours, and the backup. The
  *  folder's path is NOT here (gate #9): the quiet line at the foot carries
  *  it, once. The count is NOT here either: the band head and the rail say it. */
@@ -282,7 +300,7 @@ export function homeSentence(o = {}) {
   const n = num(o.needsCount);
   bits.push(n !== null && n > 0 ? fmtCount(n) + (n === 1 ? ' thing needs you' : ' things need you') : 'Plain markdown, yours');
   const s = o.sync;
-  if (s && s.configured === true && s.lastSync) bits.push('backed up ' + (fmtAge(s.lastSync, now) || 'earlier'));
+  if (s && s.configured === true && s.lastSync) bits.push(backupWords(s, now));
   else if (s && s.configured === true) bits.push('backup set up, not run yet');
   else if (s && s.configured === false) bits.push('no backup set up');
   return bits.join(' · ');

@@ -187,7 +187,7 @@ try {
   step('A: the headline says "14 changes on this computer are not backed up."', /^14 changes on this computer are not backed up\./.test(await words('.syn-v412 .kit-op-status')), await words('.syn-v412 .kit-op-status'));
   const prim = await page.evaluate(() => ({ n: document.querySelectorAll('.syn-v412 .btn-primary').length, inNeed: !!document.querySelector('.syn-v412 .kit-band-needs #btn-sync-now.btn-primary'), header: !!document.querySelector('.syn-v412 .kit-op-acts #btn-sync-now') }));
   step('A: ONE primary — Back up now in the need row, none in the header', prim.n === 1 && prim.inNeed && !prim.header, JSON.stringify(prim));
-  step('A: "14 changes not backed up for 4 days"', /14 changes not backed up for 4 days/.test(await words('.syn-v412 .kit-band-needs')));
+  step('A: "14 changes not backed up · the oldest is 4 days old" (D5)', /14 changes not backed up · the oldest is 4 days old/.test(await words('.syn-v412 .kit-band-needs')));
   await shot('b2-backup-needs-you');
 
   // ═══ B. Back up now: fast, no shift; the ◆ leaves (b1) ═══════════════════

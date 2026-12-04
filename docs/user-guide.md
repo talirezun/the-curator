@@ -3112,7 +3112,7 @@ optional, because the context layer and the MCP bridge do not need one.
   this computer** (*Codex · Instructions old*); **Fix it in Next session ›** opens that project's
   Next session with its fix in view. **Send 23** opens that Shared Brain's page with Send's priced
   confirm open — nothing is sent until you confirm there. **Review…** opens the domain. A Backup
-  row (*The last backup failed*, *14 changes not backed up for 4 days*…) opens **Backup**.
+  row (*The last backup failed*, *14 changes not backed up · the oldest is 4 days old*…) opens **Backup**.
 - **In use, and Set up later.** An agent harness counts as *in use on this computer* when it
   called The Curator from here in the last 14 days, or saved this project from here in the last
   30, or you added it here through **Connect an agent harness**. Only those raise ◆ — on Home, on
