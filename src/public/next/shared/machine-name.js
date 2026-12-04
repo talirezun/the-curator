@@ -118,6 +118,7 @@ export function groupComputers2({ files = [], installIdsHere = [], machinesSeen 
   for (const id of here) { add('i:' + id); note('i:' + id); }
   for (let i = 1; i < here.length; i++) union('i:' + here[0], 'i:' + here[i]);
   const validFiles = (files || []).filter((f) => f && typeof f.id === 'string' && ID_RE.test(f.id));
+  const hereIds = new Set(here);
   const fileById = new Map(validFiles.map((f) => [f.id, f]));
   const declares = (f, id) => Array.isArray(f.siblings) && f.siblings.includes(id);
   for (const f of validFiles) {
@@ -129,6 +130,12 @@ export function groupComputers2({ files = [], installIdsHere = [], machinesSeen 
       // one included — into its group by naming it.
       const other = fileById.get(s);
       if (other && !declares(other, f.id)) { note('i:' + s); add('i:' + s); continue; }
+      // R3 (fix round 2): ANOTHER computer's file never pulls itself into THIS
+      // computer's group by naming one of this computer's installs — only a
+      // claim both sides make counts, also before this computer has its own
+      // file (when `other` is missing). This computer's OWN file naming a
+      // sibling (the source checkout that never backs up, C-2) still counts.
+      if (!hereIds.has(f.id) && hereIds.has(s) && !(other && declares(other, f.id))) { note('i:' + s); add('i:' + s); continue; }
       union('i:' + f.id, 'i:' + s); note('i:' + s);
     }
   }

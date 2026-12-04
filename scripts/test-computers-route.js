@@ -64,6 +64,15 @@ ok(mbp && !mbp.installIds.includes('17d23c'), 'BOTH have a file, ONE side declar
     { id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['f8d40a'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['f8d40a'] });
   ok(hijack[0].here && !hijack[0].installIds.includes('bad001') && mn.computerName(hijack[0]) === 'Mac mini', 'another file naming THIS computer as its sibling cannot rename it', JSON.stringify(hijack));
 }
+// R3 (fix round 2): the same hijack BEFORE this computer has its own file —
+// one-sided, so it never joins this computer's group.
+{
+  const early = mn.groupComputers2({ files: [{ id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['f8d40a'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['f8d40a'] });
+  const h = early.find((x) => x.here);
+  ok(h && !h.installIds.includes('bad001') && early.some((x) => !x.here && x.installIds.includes('bad001')), 'R3: another computer’s one-sided claim never joins THIS computer, also before this computer has its own file', JSON.stringify(early));
+  const own = mn.groupComputers2({ files: [{ id: 'f8d40a', name: 'Mac mini', nameSource: 'user', siblings: ['cc22dd'], updatedAt: '2026-12-04T09:00:00.000Z' }], installIdsHere: ['f8d40a'], installIdsSeen: ['cc22dd'] });
+  ok(own.find((x) => x.here).installIds.includes('cc22dd'), 'R3 control (C-2): THIS computer’s own file naming a sibling with no file still joins it (the checkout that never backs up)', JSON.stringify(own));
+}
 const mbp17 = g.find((x) => x.installIds.includes('17d23c'));
 ok(mbp && mbp.machineIds.includes('sams-macbook-pro-acb035') && mbp17 && mbp17.machineIds.includes('mac-17d23c'), 'machine folders map to their ids');
 ok(byKey.has('host:old-box'), 'a bare hostname is its own computer');
