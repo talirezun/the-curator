@@ -416,7 +416,7 @@ section('§4  THE TWO NEW ADOPTIONS, AT NAMED SITES');
     // `sync.page`, retired); the git route back is still said in its words.
     ok('sync.js centre: the object page, with the backup.page explainer behind its one mark (recovery route included)',
       /objectPage\(\{/.test(pg) && /explainerMark\('sync-page-info', 'backup\.page'\)/.test(pg)
-        && /a git client can\./.test(readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
+        && /a git client can undo one/.test(readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
     ok('sync.js centre: ...and no second page header is drawn over it', !/renderViewHeader\(\{/.test(s));
   }
   ok('neither view still imports eyebrow() — an unused import is an unadopted component',

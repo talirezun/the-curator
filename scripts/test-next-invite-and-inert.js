@@ -482,12 +482,13 @@ ok(!code.sync.includes("'History'"), 'sync: the bare "History" eyebrow that intr
   // Phase 5: the header is the kit's object page (views/sync/page.js
   // syncHeader), and its ⓘ is the same `sync.page` explainer, as a mark.
   const pageSrc = readFileSync(path.join(ROOT, 'src/public/next/views/sync/page.js'), 'utf8');
-  ok(/explainerMark\('sync-page-info', 'sync\.page'\)/.test(pageSrc) && /SP\.syncHeader\(/.test(fnMain + extractFunction(code.sync, 'renderConfigured')),
-    'the Sync header carries the sync.page explainer as its ⓘ (views/sync/page.js syncHeader)');
-  const syncXp = explainerHtml('sync.page');
+  // v4.12.0: `sync.page` is retired; the page's ⓘ is `backup.page` (CONTRACT §9).
+  ok(/explainerMark\('sync-page-info', 'backup\.page'\)/.test(pageSrc) && /SP\.syncHeader\(/.test(fnMain + extractFunction(code.sync, 'renderConfigured')),
+    'the Sync header carries the backup.page explainer as its ⓘ (views/sync/page.js syncHeader)');
+  const syncXp = explainerHtml('backup.page');
   const syncXpText = syncXp.replace(/<[^>]*>/g, ' ');
-  ok(/git commit/.test(syncXpText), 'sync.page explainer: names the actual recovery mechanism (a git commit)');
-  ok(/git client/.test(syncXpText), 'sync.page explainer: names how to act on it (a git client)');
+  ok(/git commit/.test(syncXpText), 'backup.page explainer: names the actual recovery mechanism (a git commit)');
+  ok(/git client/.test(syncXpText), 'backup.page explainer: names how to act on it (a git client)');
   ok(!/coming soon/i.test(fnMain + syncXpText), 'renderMain: the relocated sentence does not resurrect "coming soon" wording');
 
   // ── THE FALSE-REVERT CLASS, GUARDED RATHER THAN RE-FIXED ──────────────
@@ -516,9 +517,9 @@ ok(!code.sync.includes("'History'"), 'sync: the bare "History" eyebrow that intr
   // detail moved to the docs. What is pinned now: the undo actor named is a
   // git client, never the app or a button in it.
   ok(/git client can undo/.test(syncXpText),
-    'sync.page explainer: the one thing that undoes a sync is named — a git client');
+    'backup.page explainer: the one thing that undoes a sync is named — a git client');
   ok(!/(revert|undo)\s+(button|control)|from (the|this) (app|Sync (tab|view))/i.test(syncXpText),
-    'sync.page explainer: it names no in-app revert control or place to find one');
+    'backup.page explainer: it names no in-app revert control or place to find one');
 }
 
 // ── §8 CLASS-LEVEL: no preview-era vocabulary in user-visible strings ───

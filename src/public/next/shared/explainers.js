@@ -983,7 +983,7 @@ const E = {
     points: [
       { icon: 'file', text: 'Pages, chats and project notes travel; original files stay here.' },
       { icon: 'computer', text: 'Each backup records which computer made it.' },
-      { icon: 'clock', text: 'A backup cannot be undone here; a git client can.' },
+      { icon: 'clock', text: 'Each backup is a git commit; a git client can undo one.' },
     ],
     guide: { key: 'backup.page', heading: 'Sync across computers' },
   },
