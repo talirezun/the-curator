@@ -44,22 +44,22 @@ const section = (s) => console.log(`\n${s}`);
 // ── §1 ───────────────────────────────────────────────────────────────────
 section('§1 grouping and names');
 const files = [
-  { id: 'acb035', name: 'MacBook Pro', nameSource: 'user', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' },
-  { id: '17d23c', name: 'Mac', nameSource: 'default', siblings: ['acb035'], updatedAt: '2026-12-04T10:00:00.000Z' },
+  { id: 'a1b2c3', name: 'MacBook Pro', nameSource: 'user', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' },
+  { id: 'd4e5f6', name: 'Mac', nameSource: 'default', siblings: ['a1b2c3'], updatedAt: '2026-12-04T10:00:00.000Z' },
   { id: 'eeee01', name: 'Studio', nameSource: 'user', siblings: [], updatedAt: '2026-12-01T00:00:00.000Z' },
   { id: 'eeee02', name: 'Studio', nameSource: 'user', siblings: [], updatedAt: '2026-12-02T00:00:00.000Z' },
 ];
-const g = mn.groupComputers2({ files, installIdsHere: ['f8d40a', '9a9a9a'], machinesSeen: ['sams-mac-mini-f8d40a', 'sams-macbook-pro-acb035', 'mac-17d23c', 'old-box', 'anas-macbook-air-bbbb01'] });
+const g = mn.groupComputers2({ files, installIdsHere: ['f8d40a', '9a9a9a'], machinesSeen: ['sams-mac-mini-f8d40a', 'sams-macbook-pro-a1b2c3', 'mac-d4e5f6', 'old-box', 'anas-macbook-air-bbbb01'] });
 const byKey = new Map(g.map((x) => [x.key, x]));
 ok(g[0].here && g[0].installIds.includes('f8d40a') && g[0].installIds.includes('9a9a9a'), 'this computer first, its installs one group', JSON.stringify(g[0]));
-const mbp = g.find((x) => x.installIds.includes('acb035'));
+const mbp = g.find((x) => x.installIds.includes('a1b2c3'));
 // Audit L2: when BOTH installs have a file, the edge needs both to declare it.
-ok(mbp && !mbp.installIds.includes('17d23c'), 'BOTH have a file, ONE side declares: no edge (a file cannot pull another computer in)', JSON.stringify(mbp));
+ok(mbp && !mbp.installIds.includes('d4e5f6'), 'BOTH have a file, ONE side declares: no edge (a file cannot pull another computer in)', JSON.stringify(mbp));
 {
-  const both = mn.groupComputers2({ files: [files[0], files[1]].map((f) => (f.id === 'acb035' ? { ...f, siblings: ['17d23c'] } : f)), installIdsHere: [] });
-  ok(both.some((x) => x.installIds.includes('acb035') && x.installIds.includes('17d23c')), 'both declare it: one computer', JSON.stringify(both));
-  const noFile = mn.groupComputers2({ files: [files[1]], installIdsHere: [], installIdsSeen: ['acb035'] });
-  ok(noFile.some((x) => x.installIds.includes('acb035') && x.installIds.includes('17d23c')), 'the other install has NO file: one side’s word counts', JSON.stringify(noFile));
+  const both = mn.groupComputers2({ files: [files[0], files[1]].map((f) => (f.id === 'a1b2c3' ? { ...f, siblings: ['d4e5f6'] } : f)), installIdsHere: [] });
+  ok(both.some((x) => x.installIds.includes('a1b2c3') && x.installIds.includes('d4e5f6')), 'both declare it: one computer', JSON.stringify(both));
+  const noFile = mn.groupComputers2({ files: [files[1]], installIdsHere: [], installIdsSeen: ['a1b2c3'] });
+  ok(noFile.some((x) => x.installIds.includes('a1b2c3') && x.installIds.includes('d4e5f6')), 'the other install has NO file: one side’s word counts', JSON.stringify(noFile));
   const hijack = mn.groupComputers2({ files: [{ id: 'f8d40a', name: 'Mac mini', nameSource: 'user', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' },
     { id: 'bad001', name: 'Hijacked', nameSource: 'user', siblings: ['f8d40a'], updatedAt: '2099-01-01T00:00:00.000Z' }], installIdsHere: ['f8d40a'] });
   ok(hijack[0].here && !hijack[0].installIds.includes('bad001') && mn.computerName(hijack[0]) === 'Mac mini', 'another file naming THIS computer as its sibling cannot rename it', JSON.stringify(hijack));
@@ -73,8 +73,8 @@ ok(mbp && !mbp.installIds.includes('17d23c'), 'BOTH have a file, ONE side declar
   const own = mn.groupComputers2({ files: [{ id: 'f8d40a', name: 'Mac mini', nameSource: 'user', siblings: ['cc22dd'], updatedAt: '2026-12-04T09:00:00.000Z' }], installIdsHere: ['f8d40a'], installIdsSeen: ['cc22dd'] });
   ok(own.find((x) => x.here).installIds.includes('cc22dd'), 'R3 control (C-2): THIS computer’s own file naming a sibling with no file still joins it (the checkout that never backs up)', JSON.stringify(own));
 }
-const mbp17 = g.find((x) => x.installIds.includes('17d23c'));
-ok(mbp && mbp.machineIds.includes('sams-macbook-pro-acb035') && mbp17 && mbp17.machineIds.includes('mac-17d23c'), 'machine folders map to their ids');
+const mbp17 = g.find((x) => x.installIds.includes('d4e5f6'));
+ok(mbp && mbp.machineIds.includes('sams-macbook-pro-a1b2c3') && mbp17 && mbp17.machineIds.includes('mac-d4e5f6'), 'machine folders map to their ids');
 ok(byKey.has('host:old-box'), 'a bare hostname is its own computer');
 const names = mn.computerNames(g);
 ok(names.get(mbp.key).name === 'MacBook Pro', 'a user name beats a newer default');
@@ -89,7 +89,7 @@ ok(mn.hostPart('studio-mac-aa11bb') === 'studio-mac', 'existing hostPart unchang
 // ── §2 ───────────────────────────────────────────────────────────────────
 section('§2 GET /api/computers');
 mkdirSync(path.join(DOM, '.curator', 'computers'), { recursive: true });
-writeFileSync(path.join(DOM, '.curator', 'computers', 'acb035.json'), JSON.stringify({ v: 1, name: 'MacBook Pro', nameSource: 'user', platform: 'darwin', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' }));
+writeFileSync(path.join(DOM, '.curator', 'computers', 'a1b2c3.json'), JSON.stringify({ v: 1, name: 'MacBook Pro', nameSource: 'user', platform: 'darwin', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' }));
 writeFileSync(path.join(DOM, '.curator', 'computers', 'dddd01.json'), JSON.stringify({ v: 1, name: '<img src=x onerror=alert(1)>', nameSource: 'user', platform: 'darwin', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' }));
 writeFileSync(path.join(DOM, '.curator', 'computers', 'dddd02.json'), JSON.stringify({ v: 1, name: 'Bob & "Co"', nameSource: 'user', platform: 'darwin', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z' }));
 const app = express();

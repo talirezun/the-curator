@@ -126,7 +126,7 @@ console.log('\n§5 another computer\'s name is escaped everywhere');
   const g = M.harnessGrid(data, { machineWord: 'computer', now: NOW, names });
   const gh = P.harnessGridHtml(g);
   ok(!/<img/.test(gh), 'the grid escapes a computer name');
-  const r = M.sessionRow({ scope: 's', machine: 'sams-macbook-pro-acb035', headline: evil, savedAt: PRES.now }, { now: NOW, names });
+  const r = M.sessionRow({ scope: 's', machine: 'sams-macbook-pro-a1b2c3', headline: evil, savedAt: PRES.now }, { now: NOW, names });
   const sh = P.sessionsHtml({ recent: [r], total: 1, pro: false }) + P.sessionsHtml({ recent: [r], total: 1, pro: true });
   ok(!/<img/.test(sh), 'session rows escape a headline and a computer name (Simple and Pro)');
 }
@@ -151,8 +151,8 @@ console.log('\n§5b G13 — no harness id under a title');
 console.log('\n§6 friendly names from GET /api/computers');
 {
   const names = M.computerNameMap(COMPUTERS);
-  ok(names.here.name === 'Mac mini' && M.computerOfMachine('sams-macbook-pro-17d23c', names).name === 'MacBook Pro'
-    && M.computerOfMachine('mac-17d23c', names).name === 'MacBook Pro', 'every machine id of a computer (both installs, the flapped host) → one name');
+  ok(names.here.name === 'Mac mini' && M.computerOfMachine('sams-macbook-pro-d4e5f6', names).name === 'MacBook Pro'
+    && M.computerOfMachine('mac-d4e5f6', names).name === 'MacBook Pro', 'every machine id of a computer (both installs, the flapped host) → one name');
   ok(M.computerOfMachine('somehost-ffff00', names) === null && M.computerNameMap({ ok: false }) === null, 'unknown → null (the page keeps the host part)');
   ok(M.computerLabel('sams-mac-mini-f8d40a', names, 'x', { hereSuffix: true }) === 'Mac mini · this computer', 'the relay lane: "Mac mini · this computer"');
 }

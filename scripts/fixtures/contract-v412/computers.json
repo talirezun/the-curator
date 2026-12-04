@@ -23,18 +23,18 @@
   },
   "others": [
     {
-      "key": "install:acb035",
+      "key": "install:a1b2c3",
       "name": "MacBook Pro",
       "nameSource": "user",
       "platform": "darwin",
       "installIds": [
-        "acb035",
-        "17d23c"
+        "a1b2c3",
+        "d4e5f6"
       ],
       "machineIds": [
-        "sams-macbook-pro-acb035",
-        "sams-macbook-pro-17d23c",
-        "mac-17d23c"
+        "sams-macbook-pro-a1b2c3",
+        "sams-macbook-pro-d4e5f6",
+        "mac-d4e5f6"
       ],
       "named": true,
       "lastBackupAt": "2026-12-04T08:52:00.000Z",

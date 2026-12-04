@@ -5,7 +5,7 @@
 //
 // The data table (synthetic; no real name, path or account):
 //   · this computer  "Mac mini"     install 4d3e2f (the demo workspace's)
-//   · other computer "MacBook Pro"  install acb035, machine sams-macbook-pro-acb035
+//   · other computer "MacBook Pro"  install a1b2c3, machine sams-macbook-pro-a1b2c3
 //   · GitHub = a LOCAL bare repository (the demo's stand-in; no network)
 //   · MacBook Pro backed up 6 days ago (its computer file + a Claude Code
 //     save), which this computer brought in with ITS last backup, 4 days ago
@@ -29,7 +29,7 @@ const DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(DIR, '..', '..', '..');
 const MIN = 60_000, HR = 60 * MIN, DAY = 24 * HR;
 export const THIS_ID = '4d3e2f';
-export const OTHER_ID = 'acb035';
+export const OTHER_ID = 'a1b2c3';
 export const OTHER_MACHINE = 'sams-macbook-pro-' + OTHER_ID;
 export const PROJECT = 'exhibit-site';
 export const DOMAIN = 'early-computing';

@@ -30,7 +30,7 @@
     "incoming": 3,
     "incomingCheckedAt": "2026-12-04T09:10:00.000Z",
     "incomingFrom": [
-      "install:acb035"
+      "install:a1b2c3"
     ]
   },
   "token": {
@@ -61,7 +61,7 @@
   "primary": "back-up-now",
   "others": [
     {
-      "key": "install:acb035",
+      "key": "install:a1b2c3",
       "name": "MacBook Pro",
       "lastBackupAt": "2026-12-04T08:52:00.000Z",
       "lastBackupKnown": true

@@ -106,7 +106,7 @@ const ss = iu.sessionsFromUsage(recs);
 ok(ss.length === 1 && ss[0].client === 'codex' && ss[0].saveAts.length === 1 && ss[0].projects[0] === 'curator', 'sessionsFromUsage: a session with no tool call is not a use', JSON.stringify(ss));
 const saves = iu.savesFromPairs([
   { machine: 'mac-f8d40a', saveTimes: [1, 2], saveHarnesses: ['Claude Code', 'codex'] },
-  { machine: 'other-acb035', saveTimes: [3], saveHarnesses: ['codex'] },
+  { machine: 'other-a1b2c3', saveTimes: [3], saveHarnesses: ['codex'] },
 ], ['mac-f8d40a'], (h) => (h === 'Claude Code' ? 'claude-code' : h));
 ok(JSON.stringify(saves) === '[{"at":1,"harnessId":"claude-code"},{"at":2,"harnessId":"codex"}]', 'savesFromPairs: this computer only, normalised', JSON.stringify(saves));
 // Through the real route module: a project with no saves; every tool carries `use`, every fix `inUse`.

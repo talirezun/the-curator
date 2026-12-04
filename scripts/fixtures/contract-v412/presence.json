@@ -40,7 +40,7 @@
   ],
   "others": [
     {
-      "key": "install:acb035",
+      "key": "install:a1b2c3",
       "name": "MacBook Pro",
       "asOf": "2026-12-04T08:52:00.000Z",
       "asOfKind": "backup",
@@ -91,7 +91,7 @@
     ],
     "others": [
       {
-        "key": "install:acb035",
+        "key": "install:a1b2c3",
         "harnessId": "claude-code",
         "saves": [
           "2026-12-04T08:47:00.000Z"

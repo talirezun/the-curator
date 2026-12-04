@@ -119,20 +119,20 @@ const D = path.join(ROOT_TMP, 'pubfolder');
 mkdirSync(D);
 let clock = Date.parse('2026-12-04T09:12:03.000Z');
 const now = () => new Date(clock);
-const base = { domainsDir: D, installId: 'f8d40a', syncConfigured: true, setting: 'Mac mini', siblings: ['17d23c', 'f8d40a', 'zz'], platform: 'darwin', osName: 'x', now };
+const base = { domainsDir: D, installId: 'f8d40a', syncConfigured: true, setting: 'Mac mini', siblings: ['d4e5f6', 'f8d40a', 'zz'], platform: 'darwin', osName: 'x', now };
 let r = await comp.publishComputerFile(base);
 const file = computerFilePath(D, 'f8d40a');
-const EXACT = '{\n  "v": 1,\n  "name": "Mac mini",\n  "nameSource": "user",\n  "platform": "darwin",\n  "siblings": [\n    "17d23c"\n  ],\n  "updatedAt": "2026-12-04T09:12:03.000Z"\n}\n';
+const EXACT = '{\n  "v": 1,\n  "name": "Mac mini",\n  "nameSource": "user",\n  "platform": "darwin",\n  "siblings": [\n    "d4e5f6"\n  ],\n  "updatedAt": "2026-12-04T09:12:03.000Z"\n}\n';
 ok(r.written === true && readFileSync(file, 'utf8') === EXACT, 'exact bytes (own id and a bad id left out of siblings)', readFileSync(file, 'utf8'));
 const mtime1 = statSync(file).mtimeMs;
 clock += 60000;
 r = await comp.publishComputerFile(base);
 ok(r.written === false && r.reason === 'current', 'second publish: no write');
 ok(readFileSync(file, 'utf8') === EXACT && statSync(file).mtimeMs === mtime1, '… bytes and mtime unchanged (updatedAt kept)');
-r = await comp.publishComputerFile({ ...base, siblings: ['17d23c', 'aaaa'] });
+r = await comp.publishComputerFile({ ...base, siblings: ['d4e5f6', 'aaaa'] });
 ok(r.written && JSON.parse(readFileSync(file, 'utf8')).updatedAt === new Date(clock).toISOString(), 'a sibling change moves updatedAt');
-ok(JSON.stringify(JSON.parse(readFileSync(file, 'utf8')).siblings) === '["17d23c","aaaa"]', 'siblings sorted');
-r = await comp.publishComputerFile({ ...base, setting: null, osName: 'Sam\u2019s Mac mini', siblings: ['17d23c', 'aaaa'] });
+ok(JSON.stringify(JSON.parse(readFileSync(file, 'utf8')).siblings) === '["aaaa","d4e5f6"]', 'siblings sorted');
+r = await comp.publishComputerFile({ ...base, setting: null, osName: 'Sam\u2019s Mac mini', siblings: ['d4e5f6', 'aaaa'] });
 const j = JSON.parse(readFileSync(file, 'utf8'));
 ok(j.name === 'Mac mini' && j.nameSource === 'default', 'no setting: the default name, nameSource default');
 ok(Object.keys(j).join(',') === 'v,name,nameSource,platform,siblings,updatedAt', 'no other key ever');
@@ -170,9 +170,9 @@ symlinkSync(outCur, path.join(D5, '.curator'));
 try { r = await comp.publishComputerFile({ ...base, domainsDir: D5 }); } catch { r = { written: false }; }
 ok(r.written === false && r.reason === 'not-a-folder' && readdirSync(outCur).length === 0, 'a linked .curator: refused, and no computers folder made in its target', JSON.stringify({ r, made: readdirSync(outCur) }));
 // Only its own file: other files untouched.
-writeFileSync(computerFilePath(D, 'acb035'), '{"other":true}');
+writeFileSync(computerFilePath(D, 'a1b2c3'), '{"other":true}');
 await comp.publishComputerFile({ ...base, setting: 'Renamed' });
-ok(readFileSync(computerFilePath(D, 'acb035'), 'utf8') === '{"other":true}', 'another id\u2019s file is never written');
+ok(readFileSync(computerFilePath(D, 'a1b2c3'), 'utf8') === '{"other":true}', 'another id\u2019s file is never written');
 
 // ── §4 ───────────────────────────────────────────────────────────────────
 section('§4 readComputerFiles');
@@ -180,7 +180,7 @@ const R = path.join(ROOT_TMP, 'readfolder');
 const RD = computersDir(R);
 mkdirSync(RD, { recursive: true });
 const good = (name, extra = {}) => JSON.stringify({ v: 1, name, nameSource: 'user', platform: 'darwin', siblings: [], updatedAt: '2026-12-04T09:00:00.000Z', ...extra });
-writeFileSync(path.join(RD, 'acb035.json'), good('MacBook Pro', { siblings: ['17d23c'] }));
+writeFileSync(path.join(RD, 'a1b2c3.json'), good('MacBook Pro', { siblings: ['d4e5f6'] }));
 writeFileSync(path.join(RD, 'ABCDEF.json'), good('Upper'));                 // not an id
 writeFileSync(path.join(RD, 'acb036.txt'), good('Txt'));
 writeFileSync(path.join(RD, 'acb037.json'), good('/etc/passwd'));
@@ -193,9 +193,9 @@ writeFileSync(path.join(RD, 'acb03d.json'), good('BadSib', { siblings: ['../x'] 
 writeFileSync(path.join(RD, 'acb03e.json'), good('Big', { pad: 'x'.repeat(5000) }));
 writeFileSync(path.join(RD, 'acb03f.json'), good('Plat', { platform: 'beos' }));
 writeFileSync(path.join(RD, 'acb040.json'), good('Mac\u0085mini'));
-symlinkSync(path.join(RD, 'acb035.json'), path.join(RD, 'acb041.json'));
+symlinkSync(path.join(RD, 'a1b2c3.json'), path.join(RD, 'acb041.json'));
 const files = await comp.readComputerFiles(R);
-ok(files.length === 1 && files[0].id === 'acb035' && files[0].name === 'MacBook Pro' && files[0].siblings[0] === '17d23c', 'only the valid file is read', JSON.stringify(files));
+ok(files.length === 1 && files[0].id === 'a1b2c3' && files[0].name === 'MacBook Pro' && files[0].siblings[0] === 'd4e5f6', 'only the valid file is read', JSON.stringify(files));
 ok(JSON.stringify(await comp.readComputerFiles(path.join(ROOT_TMP, 'nope'))) === '[]', 'absent folder: []');
 
 // ── §5 ───────────────────────────────────────────────────────────────────

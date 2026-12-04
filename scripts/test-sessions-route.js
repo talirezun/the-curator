@@ -54,7 +54,7 @@ function pair(scope, machine, ageMs, lines, harness) {
   utimesSync(cur, t, t);
 }
 for (let i = 0; i < 70; i++) pair(`session-${String(i).padStart(2, '0')}`, 'sams-mac-mini-f8d40a', AGE(i), 2, i % 2 ? 'codex' : 'Claude Code');
-pair('session-00', 'sams-macbook-pro-acb035', AGE(0) + 600000, 3, 'codex');
+pair('session-00', 'sams-macbook-pro-a1b2c3', AGE(0) + 600000, 3, 'codex');
 
 const app = express();
 app.use(express.json());

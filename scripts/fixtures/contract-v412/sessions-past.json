@@ -20,8 +20,8 @@
   "rows": [
     {
       "scope": "session-2026-11-20-audit",
-      "machine": "sams-macbook-pro-acb035",
-      "computerKey": "install:acb035",
+      "machine": "sams-macbook-pro-a1b2c3",
+      "computerKey": "install:a1b2c3",
       "headline": "Audit fix round B",
       "harnessId": "claude-code",
       "harnessLabel": "Claude Code",

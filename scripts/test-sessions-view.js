@@ -66,7 +66,7 @@ console.log('\n§2 the buckets: the route when it answered, else the index');
 {
   const route = {
     recent: { ok: true, totals: { sessions: 49, saves: 802, computers: 2 }, buckets: { recent7: 6, d8to30: 11, d31to90: 23, older: 9 }, group: 'recent', rows: [
-      { scope: 'claude-code', machine: 'sams-macbook-pro-acb035', headline: 'Gallery map: filters done', harnessId: 'claude-code', harnessLabel: 'Claude Code', savedAt: iso(25 * 60000), saves: 31, ageGroup: 'recent7' }] },
+      { scope: 'claude-code', machine: 'sams-macbook-pro-a1b2c3', headline: 'Gallery map: filters done', harnessId: 'claude-code', harnessLabel: 'Claude Code', savedAt: iso(25 * 60000), saves: 31, ageGroup: 'recent7' }] },
     past: { ok: true, totals: { sessions: 49, saves: 802, computers: 2 }, buckets: { recent7: 6, d8to30: 11, d31to90: 23, older: 9 }, group: 'past', offset: 0, limit: 50, total: 43, rows: [] },
   };
   const m = M.sessionsFromRoute(route.recent, route.past);
@@ -91,9 +91,9 @@ console.log('\n§3 the row title is the headline; the scope only in Pro / the dr
   ok(/Release 2\.3 checklist/.test(text(pro)) && /session-2026-11-28-release/.test(text(pro)), 'Pro: the headline with the scope as its mono sub-line');
   const r = M.sessionRow({ scope: 'codex', headline: '', harnessLabel: 'Codex', machine: null, savedAt: iso(DAY) }, { now: NOW });
   ok(r.title === 'codex', 'a session with no headline falls back to its name (nothing blank)');
-  const names = M.computerNameMap({ ok: true, thisComputer: { key: 'install:f8d40a', name: 'Mac mini', installIds: ['f8d40a'], machineIds: [] }, others: [{ key: 'install:acb035', name: 'MacBook Pro', installIds: ['acb035'], machineIds: [] }] });
+  const names = M.computerNameMap({ ok: true, thisComputer: { key: 'install:f8d40a', name: 'Mac mini', installIds: ['f8d40a'], machineIds: [] }, others: [{ key: 'install:a1b2c3', name: 'MacBook Pro', installIds: ['a1b2c3'], machineIds: [] }] });
   ok(/Mac mini \(this computer\)/.test(M.sessionRow({ scope: 'x', machine: 'sams-mac-mini-f8d40a', savedAt: iso(DAY) }, { now: NOW, names }).meta)
-    && /MacBook Pro/.test(M.sessionRow({ scope: 'x', machine: 'sams-macbook-pro-acb035', savedAt: iso(DAY) }, { now: NOW, names }).meta),
+    && /MacBook Pro/.test(M.sessionRow({ scope: 'x', machine: 'sams-macbook-pro-a1b2c3', savedAt: iso(DAY) }, { now: NOW, names }).meta),
   'the computer is said by its friendly name (C-1): "Mac mini (this computer)", "MacBook Pro"');
 }
 

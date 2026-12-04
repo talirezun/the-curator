@@ -14,7 +14,7 @@
   ],
   "hereIdle": [ { "id": "antigravity", "label": "Antigravity", "lastUsedAt": "2026-09-29T10:00:00.000Z" } ],
   "others": [
-    { "key": "install:acb035", "name": "MacBook Pro", "asOf": "2026-12-04T08:52:00.000Z", "asOfKind": "backup",
+    { "key": "install:a1b2c3", "name": "MacBook Pro", "asOf": "2026-12-04T08:52:00.000Z", "asOfKind": "backup",
       "saves": [ { "harnessId": "claude-code", "label": "Claude Code", "at": "2026-12-04T08:47:00.000Z",
                    "domain": "projects", "project": "exhibit-site" } ] }
   ],
@@ -22,7 +22,7 @@
     "from": "2026-12-03T09:00:00.000Z", "bucketMs": 3600000,
     "here":   [ { "id": "codex", "buckets": [0,0,0,0,0,0,0,0,0,0,0,0,3,4,2,1,0,0,0,0,6,9,12,8] },
                 { "id": "claude-desktop", "buckets": [0,0,0,0,0,0,0,0,2,3,3,0,0,0,0,0,0,0,0,0,0,0,1,0] } ],
-    "others": [ { "key": "install:acb035", "harnessId": "claude-code", "saves": ["2026-12-04T08:47:00.000Z"] } ]
+    "others": [ { "key": "install:a1b2c3", "harnessId": "claude-code", "saves": ["2026-12-04T08:47:00.000Z"] } ]
   },
   "logCovers": { "from": "2026-11-20T00:00:00.000Z", "full14d": true }
 }

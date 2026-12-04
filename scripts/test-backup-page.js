@@ -134,7 +134,7 @@ section('§3 needs only from `needs`; NOT_NEEDS states draw no ◆ (C-10)');
   // Every NOT_NEEDS state at once: changes waiting to come in, another
   // computer's old backup, originals only here — and pending but not stale.
   const calm = SAFE();
-  calm.overview.remote.incoming = 3; calm.overview.remote.incomingFrom = ['install:acb035'];
+  calm.overview.remote.incoming = 3; calm.overview.remote.incomingFrom = ['install:a1b2c3'];
   calm.overview.others[0].lastBackupAt = '2026-11-18T09:00:00.000Z';
   calm.overview.thisComputer.pending = 2; calm.overview.thisComputer.oldestPendingAt = '2026-11-20T09:00:00.000Z';
   calm.overview.primary = 'back-up-now';
@@ -352,7 +352,7 @@ section('§10 another computer’s name is escaped');
   const evil = SAFE();
   const bad = '<img src=x onerror=alert(1)>';
   evil.overview.others[0].name = bad;
-  evil.overview.remote.incomingFrom = ['install:acb035']; evil.overview.remote.incoming = 2;
+  evil.overview.remote.incomingFrom = ['install:a1b2c3']; evil.overview.remote.incoming = 2;
   evil.overview.thisComputer.pending = 1; evil.overview.thisComputer.pendingDomains = [{ domain: 'reading', count: 1 }];
   const r = render(evil);
   ok(!/<img src=x/.test(r.html) && /&lt;img src=x onerror=alert\(1\)&gt;/.test(r.html), 'the glance, the rows and the needs escape it');
