@@ -25,7 +25,7 @@
 //     pull ever reaches Needs you, and Home never says "In sync".
 //   · Read-only Shared Brain mirrors (`shared-*`) are not Your brain domains.
 
-import { fmtCount, fmtAgeSkew as fmtAge } from '../../shared/format.js';
+import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, BACK_UP_NOW } from '../../shared/verbs.js';
 import * as TM from '../team/model.js';
 
@@ -262,7 +262,7 @@ export function homeCards(o = {}) {
   const agents = (Array.isArray(o.projects) ? o.projects : []).map((p) => {
     const needs = Array.isArray(p.needs) ? p.needs.length : null;
     const r = projectReading(p, now);
-    const saved = p.lastWriteAt ? 'saved ' + (fmtAge(p.lastWriteAt, now) || '') : 'no save yet';
+    const saved = p.lastWriteAt ? withAge('saved', fmtAge(p.lastWriteAt, now) || '') : 'no save yet';
     // A kept reading says its age; past a day it is neutral "Open to check" —
     // never a ◆ and never "Resumes" from an old check (audit M6).
     const old = r.state === 'old';
@@ -319,10 +319,10 @@ export function backupWords(s, now = Date.now()) {
   const needs = num(s.needsCount) !== null ? s.needsCount : (Array.isArray(s.needs) ? s.needs.length : 0);
   const held = num(s.heldBack) || 0;
   // R6 (fix round 2): the needs could not be read — "can't check now", never "backed up".
-  if (s.needsUnknown === true) return 'last backup ' + age + ' · can’t check now';
-  if (pending !== null && pending > 0) return 'last backup ' + age + ' · ' + fmtCount(pending) + (pending === 1 ? ' change waiting' : ' changes waiting');
-  if (needs > 0 || held > 0 || pending === null) return 'last backup ' + age;
-  return 'backed up ' + age;
+  if (s.needsUnknown === true) return withAge('last backup', age) + ' · can’t check now';
+  if (pending !== null && pending > 0) return withAge('last backup', age) + ' · ' + fmtCount(pending) + (pending === 1 ? ' change waiting' : ' changes waiting');
+  if (needs > 0 || held > 0 || pending === null) return withAge('last backup', age);
+  return withAge('backed up', age);
 }
 
 /** The header's one sentence: the knowledge is yours, and the backup. The
@@ -411,7 +411,7 @@ export function presenceModel(p, o = {}) {
     // H1: its newer saves on GitHub, not here yet — said on its own node.
     waiting: num(c.savesWaiting) !== null && c.savesWaiting > 0 ? SAVES_WAITING(c.savesWaiting) : '',
     saves: (Array.isArray(c.saves) ? c.saves : []).filter((s) => s && str(s.label) && str(s.at)).map((s) => ({
-      label: s.label, mono: monogram(s.harnessId, s.label), line: 'saved ' + (str(s.project) ? s.project + ' ' : '') + (fmtAge(s.at, now) || 'earlier'), at: s.at,
+      label: s.label, mono: monogram(s.harnessId, s.label), line: withAge(str(s.project) ? 'saved ' + s.project : 'saved', fmtAge(s.at, now) || 'earlier'), at: s.at,
     })),
   }));
   const tc = p.thisComputer && str(p.thisComputer.name) ? p.thisComputer.name : 'This computer';
@@ -438,7 +438,7 @@ export function activityModel(p, o = {}) {
     const saves = (Array.isArray(r.saves) ? r.saves : []).filter(str);
     const newest = saves.slice().sort().pop();
     return { key: r.key, computer: c ? c.name : '', harnessId: r.harnessId, label: labelOf(r.harnessId),
-      count: saves.length, line: newest ? 'saved ' + (fmtAge(newest, now) || 'earlier') : '' };
+      count: saves.length, line: newest ? withAge('saved', fmtAge(newest, now) || 'earlier') : '' };
   }).filter((r) => r.count > 0);
   return { here, others };
 }

@@ -29,7 +29,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   fmtCount, fmtPages, fmtSize, fmtSizeDelta, fmtTokens, fmtTokenFigure, fmtAge, fmtUsd,
-  SIZE_DIVISOR, FUTURE_SKEW_S, formatAge as reAge, fmtAgeSkew, clockAheadNote,
+  SIZE_DIVISOR, FUTURE_SKEW_S, formatAge as reAge, fmtAgeSkew, clockAheadNote, withAge,
 } from '../src/public/next/shared/format.js';
 import { formatAge } from '../src/public/next/shared/age.js';
 import { formatUsdHonest } from '../src/public/next/shared/format-usd.js';
@@ -160,6 +160,10 @@ eq(fmtAgeSkew(NOW - 27 * 60e3, NOW), '27 min ago', 'skew: behind now is fmtAge e
 // R1 (fix round 2): more than a day ahead is no skew to shrug off.
 eq(fmtAgeSkew(NOW + 23 * 3600e3, NOW), 'just now', 'R1: 23 hr ahead → still "just now" on the page');
 eq(fmtAgeSkew(NOW + 25 * 3600e3, NOW), 'time not known', 'R1: more than 24 hr ahead → "time not known", never "just now"');
+// Fix round 3 (R1 composition): the not-known age is its own clause.
+eq(withAge('Backed up', fmtAgeSkew(NOW + 25 * 3600e3, NOW)), 'Backed up · time not known', 'R1 (fix round 3): "Backed up · time not known", never "Backed up time not known"');
+eq(withAge('Backed up', fmtAgeSkew(NOW - 2 * 3600e3, NOW)), 'Backed up ' + fmtAgeSkew(NOW - 2 * 3600e3, NOW), 'withAge control: a known age runs on ("Backed up 2 hr ago")');
+eq(withAge('saved', null), 'saved', 'withAge: no age → the lead alone');
 eq(clockAheadNote(NOW + 25 * 3600e3, NOW), 'its clock is ahead by 1 day', 'R1: the drawer says why');
 eq(clockAheadNote(NOW + 30e3, NOW), '', 'note: 30 s ahead says nothing');
 eq(clockAheadNote(NOW + 4 * 60e3, NOW), '', 'note: 4 min ahead says nothing');

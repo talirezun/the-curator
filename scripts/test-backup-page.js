@@ -308,6 +308,12 @@ section('§8 the drawers (b4 · b5)');
     const all = text(r.html) + ' ' + JSON.stringify(SM.glanceModel(r.f, NOW));
     ok(!/dated ahead/.test(all) && /Backed up just now/.test(all), 'a backup ' + (ahead / 1000) + ' s ahead reads "Backed up just now", never "dated ahead"', all.slice(0, 300));
   }
+  // Fix round 3 (R1 composition): more than a day ahead → "Backed up · time
+  // not known" on the other computer's node — never run on.
+  const far = SAFE();
+  far.overview.others[0].lastBackupAt = new Date(NOW + 30 * 3600e3).toISOString();
+  const gf = SM.glanceModel(render(far).f, NOW);
+  ok(gf.others[0].mark.word === 'Backed up · time not known', 'R1 (fix round 3): a backup a day+ ahead reads "Backed up · time not known", never "Backed up time not known"', gf.others[0].mark.word);
 }
 
 // ════════════════════════════════════════════════════════════════════════════

@@ -203,6 +203,15 @@ export function fmtAgeSkew(isoOrMs, now = Date.now()) {
   if (t - n > SKEW_UNKNOWN_MS) return 'time not known';
   return t > n ? 'just now' : fmtAge(t, n);
 }
+/**
+ * A word and an age, composed (fix round 3, R1): "Backed up 2 h ago", but
+ * "Backed up · time not known" — the not-known age is its own clause, never
+ * run on ("Backed up time not known"). No age → the lead alone.
+ */
+export function withAge(lead, age) {
+  if (typeof age !== 'string' || !age) return lead;
+  return lead + (age === 'time not known' ? ' · ' : ' ') + age;
+}
 /** Beyond this far ahead, another computer's time reads "time not known" (R1). */
 export const SKEW_UNKNOWN_MS = 24 * 3600 * 1000;
 

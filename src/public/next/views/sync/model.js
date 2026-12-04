@@ -16,7 +16,7 @@
 //   · The incoming count is as of its check, and says when ("checked 4
 //     minutes ago"): it is a cached reading, not a live one.
 
-import { fmtCount, fmtAgeSkew, fmtSize } from '../../shared/format.js';
+import { fmtCount, fmtAgeSkew, fmtSize, withAge } from '../../shared/format.js';
 import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_WAITING, SENT_SINCE_LAST_BACKUP } from '../../shared/verbs.js';
 
 /** The tab strip's id prefix (`synt-tab-now`, `synt-panel-now`). */
@@ -434,15 +434,15 @@ export function glanceModel(f, now, { pro = false } = {}) {
   if (f.pending === null) { thisMark = { kind: 'unknown', word: 'Changes not counted' }; thisSub = 'its changes could not be counted'; }
   else if (f.pending > 0) {
     thisMark = { kind: stale ? 'needs-you' : 'waiting', word: plural(f.pending, 'change', 'changes') + ' waiting' };
-    thisSub = (last ? 'last backup ' + last : 'no backup yet') + (nDom ? ' · in ' + plural(nDom, 'domain', 'domains') : '');
+    thisSub = (last ? withAge('last backup', last) : 'no backup yet') + (nDom ? ' · in ' + plural(nDom, 'domain', 'domains') : '');
   } else if (!f.lastBackupAt) { thisMark = { kind: 'off', word: 'Not backed up yet' }; thisSub = 'nothing from here is on GitHub yet'; }
   // R6 (fix round 2): beside a need (or a held-back file) the node says
   // "Last backup ‹age›" — Home's one wording — never a green "Backed up".
-  else if (f.needs.length || f.heldBack) { thisMark = { kind: 'waiting', word: 'Last backup ' + last }; thisSub = 'nothing changed since'; }
+  else if (f.needs.length || f.heldBack) { thisMark = { kind: 'waiting', word: withAge('Last backup', last) }; thisSub = 'nothing changed since'; }
   // Fix round 3 (R6): the needs could not be read — Home's words, a neutral
   // unknown mark, never a green "Backed up".
-  else if (f.needsUnknown) { thisMark = { kind: 'unknown', word: 'Last backup ' + last }; thisSub = 'can’t check now'; }
-  else { thisMark = { kind: 'ready', word: 'Backed up ' + last }; thisSub = 'nothing changed since'; }
+  else if (f.needsUnknown) { thisMark = { kind: 'unknown', word: withAge('Last backup', last) }; thisSub = 'can’t check now'; }
+  else { thisMark = { kind: 'ready', word: withAge('Backed up', last) }; thisSub = 'nothing changed since'; }
   if (f.heldBack) thisSub += ' · ' + heldBackWords(f.heldBack);
   const ghBits = [];
   if (f.remoteDomains !== null) ghBits.push(plural(f.remoteDomains, 'domain', 'domains'));
@@ -478,7 +478,7 @@ export function glanceModel(f, now, { pro = false } = {}) {
       // H2: another computer's own changes are not known here, so its state
       // is NEUTRAL (● waiting), never a green ✓. An old backup is a STATE
       // (C-10): ○, never ◆.
-      mark: known ? { kind: old ? 'off' : 'waiting', word: 'Backed up ' + age } : { kind: 'unknown', word: 'Last backup not known here' },
+      mark: known ? { kind: old ? 'off' : 'waiting', word: withAge('Backed up', age) } : { kind: 'unknown', word: 'Last backup not known here' },
       sub: 'its own changes: not known here',
       saves: Number.isInteger(o.savesWaiting) && o.savesWaiting > 0 ? SAVES_WAITING(o.savesWaiting) : '',
       edge: { top, bottom, tone: f.incoming === null ? 'unknown' : forIt > 0 ? 'wait' : fromIt && f.incoming > 0 ? 'wait' : known && forIt === 0 ? 'done' : 'unknown' },

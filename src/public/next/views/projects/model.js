@@ -22,7 +22,7 @@
 // A check that has not answered yet is `working`; one that failed with no
 // earlier reading is `unknown`.
 
-import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote } from '../../shared/format.js';
+import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
 import { SAVES_WAITING } from '../../shared/verbs.js';
 import { overWindowSentence } from '../../shared/bucket.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
@@ -921,7 +921,7 @@ export function agentMatrix(data, o = {}) {
     const groups = physicalOf(data);
     for (const c of otherComputersOf(t, data)) {
       const gi = groups.findIndex((g) => !g.thisComputer && g.name === c.name);
-      const worked = 'worked ' + fmtAge(c.at) + ' (its last save)';
+      const worked = withAge('worked', fmtAge(c.at)) + ' (its last save)';
       rows.push({
         id: 'tool:' + t.id + ':c' + gi,
         tool: t.id,
@@ -1380,9 +1380,9 @@ export function agentByComputer(t, data, o = {}) {
   };
   const cols = others.map((c) => ({
     name: c.name,
-    connection: 'worked ' + fmtAge(c.at) + ' (its last save)',
+    connection: withAge('worked', fmtAge(c.at)) + ' (its last save)',
     skills: 'unknown',
-    instructions: c.own ? 'worked ' + fmtAge(c.at) + ' (its last save)' : 'unknown',
+    instructions: c.own ? withAge('worked', fmtAge(c.at)) + ' (its last save)' : 'unknown',
     saved: fmtAge(c.at) + (c.own ? '' : ' under “' + (c.scope || 'another name') + '”'),
     folder: 'unknown',
   }));
@@ -1672,7 +1672,7 @@ export function harnessListRows(data, o = {}) {
     const h = harnessRow(t, data, o);
     const hereAt = ownSaveHereAt(t, data);
     const where = [];
-    if (hereAt) where.push('this ' + word + ' · saved ' + fmtAge(hereAt));
+    if (hereAt) where.push('this ' + word + ' · ' + withAge('saved', fmtAge(hereAt)));
     const reason = h.kind === 'ready' ? '' : agentReason(t, data, o);
     // m3 (audit 2026-12-01): a reason that already says where and when it
     // last saved ("— it last saved 2 months ago on travel-air") is not
@@ -1680,7 +1680,7 @@ export function harnessListRows(data, o = {}) {
     const said = / — it last saved /.test(reason);
     for (const c of otherComputersOf(t, data)) {
       if (said && reason.includes(' on ' + c.name)) continue;
-      where.push(c.name + ' · saved ' + fmtAge(c.at) + (c.own ? '' : ' under “' + c.scope + '”'));
+      where.push(c.name + ' · ' + withAge('saved', fmtAge(c.at)) + (c.own ? '' : ' under “' + c.scope + '”'));
     }
     const parts = toolParts(t);
     const connectable = h.kind === 'off' && parts.mcp.state !== 'ok' && parts.mcp.state !== 'cant-check';
@@ -2249,7 +2249,7 @@ export function stepsTableModel(data, o = {}) {
     for (const i of g.installs || []) for (const s of i.saves || []) if (s && isStr(s.at) && (!best || Date.parse(s.at) > Date.parse(best.at))) best = s;
     const tool = best ? tools.find((t) => t.id === best.tool) : null;
     const who = best ? (tool ? labelOf(tool) : (isStr(best.tool) ? best.tool : 'an agent harness')) : '';
-    return { name: friendlyGroupName(g, o.names), line: best ? 'last save ' + fmtAge(best.at) + ', by ' + who : 'no save from there yet' };
+    return { name: friendlyGroupName(g, o.names), line: best ? withAge('last save', fmtAge(best.at)) + ', by ' + who : 'no save from there yet' };
   });
   return { columns, rows: rows.map(({ others, ...r }) => r), computers };
 }
