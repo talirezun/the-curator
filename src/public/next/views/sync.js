@@ -1498,7 +1498,7 @@ function renderConfigured(s) {
 // ── v4.12.0: the Backup page's drawers (b4 originals, b5 connection, the
 // changes and the report). One right-side drawer at a time (app.js
 // openReader); Esc and Close hand the focus back to the row that opened it.
-function openBackupDrawer(kind, token, returnFocusTo) {
+function openBackupDrawer(kind, token, returnFocusTo, keepFlow) {
   const s = state.status;
   if (!s || s.configured !== true) return;
   state.drawer = kind;
@@ -1507,10 +1507,13 @@ function openBackupDrawer(kind, token, returnFocusTo) {
   let content = null;
   if (kind === 'originals') {
     const d = SM.originalsDrawerModel(state.originals);
-    if (!state.garbled || state.garbled.state.phase === 'done') {
+    // A fresh open after a finished fix starts a new flow; the flow's OWN
+    // repaint (keepFlow) keeps it, or its outcome would be lost the moment it
+    // lands (integration, e2e-backup: "Fixed 1 file name." never drawn).
+    if (!state.garbled || (!keepFlow && state.garbled.state.phase === 'done')) {
       state.garbled = createGarbledFlow({ domain: null, count: d ? d.garbled : 0, onChange: () => {
         if (!isCurrentMount(token) || state.drawer !== 'originals') return;
-        openBackupDrawer('originals', token, back);
+        openBackupDrawer('originals', token, back, true);
         focusGarbled(state.garbled.state);
         if (state.garbled.state.phase === 'done') loadBackup(token).then(() => { if (isCurrentMount(token)) paintIdle(token); });
       } });

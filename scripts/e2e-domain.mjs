@@ -76,6 +76,10 @@ writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ a
 // One original source, so the Files tab has a raw file to list.
 mkdirSync(path.join(ws.domains, 'early-computing', 'raw'), { recursive: true });
 writeFileSync(path.join(ws.domains, 'early-computing', 'raw', 'on-early-machines.md'), '# On early machines\n\nA short synthetic note.\n');
+// v4.12.0 integration (C-12): one original whose name an upload garbled
+// (the owner's byte pattern c3a2 c280 c299 = "’" read as Latin-1), so Wiki
+// health draws its quiet garbled-names row.
+writeFileSync(path.join(ws.domains, 'early-computing', 'raw', 'Block Labs\u00e2\u0080\u0099 notes.md'), '# Block Labs notes\n\nA synthetic note.\n');
 const tiny = path.join(base, 'tiny-note.md');
 writeFileSync(tiny, '# A tiny note\n\nCharles Babbage designed the Analytical Engine.\n');
 const stubLog = path.join(base, 'stub.log');
@@ -359,6 +363,41 @@ try {
     await delay(800);
     step('the outcome is on the list, focus is not on body', await notBody(), JSON.stringify(await active()));
     step('...and the Health tab is still the one shown', JSON.stringify(await shown()) === '["health"]');
+  }
+
+  // ── 4b. v4.12.0 (C-12): the quiet garbled-names row opens the SAME previewed
+  //    fix as Backup's drawer; the preview names the new name; Esc returns
+  //    focus to the row. Nothing is renamed here (no Fix press). ──
+  {
+    // A real pointer press at the control's centre after a hit test (v4.5.0 rule).
+    const pressReal = async (sel) => {
+      const h = await page.evaluate((s2) => {
+        const el = document.querySelector(s2); if (!el) return { ok: false };
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect(); const x = r.x + r.width / 2; const y = r.y + r.height / 2;
+        const top = document.elementFromPoint(x, y);
+        return { ok: !!top && (top === el || el.contains(top)), x, y };
+      }, sel);
+      if (!h.ok) return false;
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+      await page.click(h.x, h.y);
+      return true;
+    };
+    await until('the garbled-names row', () => !!document.getElementById('yh-open-garbled'), null, 20000).catch(() => null);
+    const rowText = await page.evaluate(() => { const b = document.getElementById('yh-open-garbled'); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
+    if (step('Health: ONE quiet row "1 original file name is garbled · Fix… · free"', !!rowText && /1 original file name is garbled/.test(rowText) && /Fix… · free/.test(rowText), rowText)) {
+      step('…the row is hit by a real pointer at its centre', await pressReal('#yh-open-garbled'));
+      await until('the garbled-names drawer', () => /Garbled file names/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 10000).catch(() => null);
+      const dr = await page.evaluate(() => ((document.querySelector('#reader-root') || {}).textContent || '').replace(/\s+/g, ' '));
+      step('…it opens the garbled-names drawer (views/sync/garbled.js)', /Garbled file names/.test(dr) && !!(await page.evaluate(() => document.getElementById('syn-gb-open'))), dr.slice(0, 200));
+      await pressReal('#syn-gb-open');
+      await until('the preview', () => !!document.getElementById('syn-gb-fix'), null, 10000).catch(() => null);
+      const pv = await page.evaluate(() => ((document.querySelector('#reader-root') || {}).textContent || '').replace(/\s+/g, ' '));
+      step('…the preview (this domain) names the new name "Block Labs’ notes.md" and offers Fix 1 garbled file name', /Block Labs’ notes\.md/.test(pv) && /Fix 1 garbled file name/.test(pv), pv.slice(0, 300));
+      await key('Escape', 'Escape', 27);
+      await delay(500);
+      step('…Esc closes it and returns focus to the row', (await page.evaluate(() => (document.activeElement || {}).id)) === 'yh-open-garbled', JSON.stringify(await active()));
+    }
   }
 
   // ── 5. "···" › Rename… / Delete… — today's confirms, Cancel changes nothing ─
