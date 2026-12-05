@@ -15,7 +15,7 @@ import { scrubSecrets } from './logger.js';
 import { scrubPaths } from './scrub-paths.js';
 import { toUserError } from './user-errors.js';
 import { installId as thisInstallId, INSTALL_ID_RE } from './working-state.js';
-import { publishComputerFile } from './computers.js';
+import { publishComputerFile, computerFactsEqual } from './computers.js';
 import { getComputerName } from './config.js';
 import {
   summarizeDeletions, confirmedTokens, deletionGuardMessage, DELETION_CODES, isDeletionCode,
@@ -2954,7 +2954,10 @@ export async function getPendingChanges({ cap = PENDING_LIST_CAP } = {}) {
       const mb = baseOut.trim();
       if (mb) {
         const { stdout: names } = await gitRead(['diff', '--name-status', '-z', `${mb}..origin/main`]);
-        for (const [p, change] of parseNameStatusZ(names)) down.push({ path: p, change });
+        const rows = parseNameStatusZ(names);
+        // v4.13.0 (§6-7): the same rule as countIncoming — one total.
+        const hbOnly = await heartbeatOnlyPaths(mb, 'origin/main', rows.map(([p]) => p));
+        for (const [p, change] of rows) if (!hbOnly.has(p)) down.push({ path: p, change });
       }
     }
   }
@@ -3504,7 +3507,7 @@ export function porcelainPath(line) {
  * WHEN this push happened (`seenAt`) and which agent harnesses were open here
  * at that moment (`open`, from openBridges — read-only, argv-only `ps`). push()
  * asks for it only when the push sends something else: the heartbeat rides a
- * backup commit and never makes one of its own (FINDINGS R3: a commit per beat
+ * backup push and never makes a push of its own (FINDINGS R3: a commit per beat
  * was the rejected option). `autoBackup` is this install's setting, always.
  */
 export async function publishThisComputer({ syncConfigured, reason = null, heartbeat = false } = {}) {
@@ -4027,37 +4030,41 @@ export async function push(opts = {}) {
   // Only beside a real domain: a folder with nothing to back up stays so
   // (the "nothing but a nested repository" refusal must still fire).
   //
-  // v4.13.0 (CONTRACT §1.6, §6-7): the file's `seenAt`/`open` heartbeat is
-  // refreshed only when this push COMMITS something else (a change in the
-  // folder) — so it never makes a commit of its own — and a
-  // rewrite of the heartbeat alone is app bookkeeping, left out of the
-  // "sent N changes" count and the commit message's count.
+  // v4.13.0 (CONTRACT §1.6, §6-7): first the file's FACTS, exactly as
+  // v4.12 (name, siblings, the automatic-backup setting); its `seenAt`/`open`
+  // heartbeat is written further down, only AFTER the deletion guard has let
+  // this push through (a refused push changes nothing — test-sync-deletion-
+  // guard) and only when this push sends something else, so it never makes a
+  // push of its own. A heartbeat-only rewrite is app bookkeeping, left out of
+  // the "sent N changes" count and the commit message's count.
   let ownComputerRel = null;
-  let hideOwnComputer = false;
+  let ownDirty = false;
+  let sendsOther = false;
   try {
     const { listDomains } = await import('./files.js');
     if ((await listDomains()).length > 0) {
+      await publishThisComputer({ syncConfigured: true, reason: 'push' });
       const own = syncInstallId();
       ownComputerRel = own ? `.curator/computers/${own}.json` : null;
       const { stdout: before } = await git(['status', '--porcelain']);
+      const isOwnLine = (l) => { const p = porcelainPath(l); return !!ownComputerRel && (p === ownComputerRel || p === '.curator/' || p === '.curator/computers/'); };
       const beforeLines = before.split('\n').filter(Boolean);
-      const isOwnLine = (l) => { const p = porcelainPath(l); return !!ownComputerRel && (p === ownComputerRel || p === ".curator/" || p === ".curator/computers/"); };
-      const ownDirtyBefore = beforeLines.some(isOwnLine);
-      // Only a change that will be COMMITTED now: a push that only sends
-      // commits made earlier (Pull only's auto-save) commits nothing, so a
-      // heartbeat then would be a commit of its own.
-      const sendsOther = beforeLines.some((l) => !isOwnLine(l));
-      const pub = await publishThisComputer({ syncConfigured: true, reason: 'push', heartbeat: sendsOther });
-      hideOwnComputer = !!(pub && pub.written && pub.factsChanged === false && !ownDirtyBefore);
+      ownDirty = beforeLines.some(isOwnLine);
+      sendsOther = beforeLines.some((l) => !isOwnLine(l));
+      // …or commits GitHub lacks: Back up now's pull half auto-saves the
+      // changes into a commit first, so its push sees nothing uncommitted.
+      if (!sendsOther) {
+        if (remoteHasNoMain) sendsOther = true;
+        else if (remote) {
+          try { const { stdout: a } = await git(['rev-list', '--count', `${remote}..HEAD`]); sendsOther = (parseInt(a.trim(), 10) || 0) > 0; } catch { sendsOther = false; }
+        }
+      }
     }
   } catch { /* never fails a backup */ }
 
   // Stage and commit any uncommitted changes
   const { stdout } = await git(['status', '--porcelain']);
   const uncommittedCount = stdout.split('\n').filter(Boolean).length;
-  // §6-7: the count a person reads leaves out a heartbeat-only rewrite.
-  const isHiddenPath = (p) => hideOwnComputer && p === ownComputerRel;
-  const changesWord = uncommittedCount - (stdout.split('\n').filter(Boolean).some((l) => isHiddenPath(porcelainPath(l))) ? 1 : 0);
 
   if (uncommittedCount > 0) await stageAll(safety);
   // THE DELETION GUARD, after staging and before the commit (see above): what
@@ -4066,6 +4073,28 @@ export async function push(opts = {}) {
   // one the pull half of this Sync merged); a push over a remote that moved
   // since is refused by GitHub anyway.
   await guardDeletions(remote, confirmed, ['out'], gitignoreBefore);
+
+  // v4.13.0: the heartbeat, now that the push will go ahead. Staged by its
+  // own path; counted only when the file also carries a fact change.
+  let hideOwnComputer = false;
+  if (sendsOther && ownComputerRel) {
+    try {
+      const pub = await publishThisComputer({ syncConfigured: true, reason: 'push', heartbeat: true });
+      if (pub && pub.written) {
+        await git(['add', '--', ownComputerRel], safety.opts);
+        hideOwnComputer = !ownDirty;
+        // Only earlier commits to send (the pull half's auto-save): the
+        // heartbeat gets its own small commit, riding the same push.
+        if (uncommittedCount === 0) {
+          const d = new Date();
+          await guardedCommit(`The Curator sync — ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} — this computer’s status`);
+        }
+      }
+    } catch { /* never fails a backup */ }
+  }
+  const isHiddenPath = (p) => hideOwnComputer && p === ownComputerRel;
+  // uncommittedCount was taken before the heartbeat, so it never counts it.
+  const changesWord = uncommittedCount;
 
   if (uncommittedCount > 0) {
     const now  = new Date();
@@ -4181,6 +4210,28 @@ export async function push(opts = {}) {
  * Throws if there is no origin/main yet (first sync) — both callers treat
  * that as "nothing known to be incoming", never as an error to surface.
  */
+/**
+ * v4.13.0 (CONTRACT §6-7): the computer files (`.curator/computers/<id>.json`)
+ * whose change between two commits is ONLY the heartbeat (`seenAt`, `open`)
+ * — every fact (name, platform, siblings, automatic-backup setting) the same.
+ * Such a rewrite rides another computer's backup commit; it is left out of
+ * the user-facing counts ("brought in N", "N waiting"), like this computer's
+ * own in push(). A new file, a fact change or anything unreadable counts.
+ * Reads only. Never throws.
+ */
+async function heartbeatOnlyPaths(base, rev, paths) {
+  const out = new Set();
+  for (const p of paths || []) {
+    if (!/^\.curator\/computers\/[0-9a-f]{4,16}\.json$/.test(p)) continue;
+    try {
+      const { stdout: a } = await gitRead(['show', `${base}:${p}`]);
+      const { stdout: b } = await gitRead(['show', `${rev}:${p}`]);
+      if (computerFactsEqual(JSON.parse(a), JSON.parse(b))) out.add(p);
+    } catch { /* counted */ }
+  }
+  return out;
+}
+
 async function countIncoming(rev = 'origin/main') {
   // Reads only (gitRead: never index.lock, audit 4).
   const { stdout: cnt } = await gitRead(['rev-list', '--count', `HEAD..${rev}`]);
@@ -4192,7 +4243,10 @@ async function countIncoming(rev = 'origin/main') {
   if (!base) return { commits, files: 0, preview: [], byDomain: {} };
 
   const { stdout: names } = await gitRead(['diff', '--name-only', `${base}..${rev}`]);
-  const list = names.split('\n').filter(Boolean);
+  // v4.13.0 (§6-7): another computer's heartbeat-only rewrite of its file is
+  // app bookkeeping, never "a change coming in" (it still arrives).
+  const hbOnly = await heartbeatOnlyPaths(base, rev, names.split('\n').filter(Boolean));
+  const list = names.split('\n').filter(Boolean).filter((p) => !hbOnly.has(p));
   // byDomain (phase 5, additive): per top folder, from the FULL list (the
   // preview is the first 20). Read with -z so a name git would quote (a
   // non-ASCII folder) is counted under its own folder. EVERY incoming file
@@ -4206,6 +4260,7 @@ async function countIncoming(rev = 'origin/main') {
   try {
     const { stdout: raw } = await gitRead(['diff', '--name-only', '-z', `${base}..${rev}`]);
     for (const p of zList(raw)) {
+      if (hbOnly.has(p)) continue;
       const d = pendingDomainOf(p);
       byDomain[d] = (byDomain[d] || 0) + 1;
     }

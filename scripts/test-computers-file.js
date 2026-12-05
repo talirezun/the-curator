@@ -436,9 +436,37 @@ section('§9 v4.13.0 optional keys (seenAt, open, autoBackup), v stays 1');
   config.setAutoBackup(false);
   delete process.env.CURATOR_TEST_BRIDGE_PS;
   bs.__clearOpenBridgesCache();
+
   // Read back through readComputerFiles (what other computers run).
   const onC = (await comp.readComputerFiles(C.domains)).find((f) => f.id === 'cccc03');
   ok(onC && onC.autoBackup === true && Array.isArray(onC.open), 'readComputerFiles serves the new keys', JSON.stringify(onC));
+  // §6-7, the other direction: another computer's heartbeat-only rewrite is
+  // never counted as a change coming in (it still arrives).
+  {
+    const D = computer(remote9, 'd', 'dddd04');
+    setComputerName('Laptop D');
+    await setup(D.url, 't', 'pull');
+    D.use();
+    writeFileSync(path.join(D.domains, 'd', 'wiki', 'from-d.md'), '# From D\n');
+    await sync.sync();
+    C.use();
+    await sync.sync();
+    ok(existsSync(computerFilePath(C.domains, 'dddd04')), 'C has D’s file');
+    D.use();
+    writeFileSync(path.join(D.domains, 'd', 'wiki', 'from-d2.md'), '# From D 2\n');
+    await sync.sync();
+    const dFile = JSON.parse(readFileSync(computerFilePath(D.domains, 'dddd04'), 'utf8'));
+    ok(typeof dFile.seenAt === 'string', '★ Back up now (its pull auto-saves first, then the push) still writes the heartbeat');
+    C.use();
+    const rs = await sync.getRemoteStatus({ maxAgeMs: 0 });
+    ok(rs && rs.behindFiles === 1, '★ C: 1 change waiting on GitHub (D’s page), not 2 — D’s heartbeat is not a change', JSON.stringify(rs).slice(0, 300));
+    const pend = await sync.getPendingChanges();
+    ok(pend && pend.down && pend.down.total === 1, '★ …and the Pro list says the same total', JSON.stringify(pend && pend.down).slice(0, 300));
+    const pl = await sync.pull();
+    ok(pl && pl.filesChanged === 1, '★ …and the pull reports brought in 1', JSON.stringify(pl).slice(0, 200));
+    ok(JSON.parse(readFileSync(computerFilePath(C.domains, 'dddd04'), 'utf8')).seenAt === dFile.seenAt, 'the heartbeat still ARRIVED (only the count leaves it out)');
+    ok(comp.computerFactsEqual({ v: 1, name: 'a', seenAt: 'x', open: [] }, { v: 1, name: 'a', seenAt: 'y' }) && !comp.computerFactsEqual({ v: 1, name: 'a' }, { v: 1, name: 'b' }), 'computerFactsEqual ignores only seenAt and open');
+  }
 }
 
 

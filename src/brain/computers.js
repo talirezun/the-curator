@@ -246,3 +246,17 @@ export async function publishComputerFile({
   await writeFileAtomic(file, bytes, 'utf8');
   return { written: true, reason, file: draft, factsChanged };
 }
+
+/**
+ * v4.13.0 (§6-7): do two computer files say the same FACTS? Every key but the
+ * heartbeat (`seenAt`, `open`) compared — a rewrite that moved only those is
+ * app bookkeeping. Pure; non-objects are never equal.
+ */
+export function computerFactsEqual(a, b) {
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) || Array.isArray(b)) return false;
+  const strip = (o) => {
+    const { seenAt, open, ...rest } = o;
+    return JSON.stringify(Object.keys(rest).sort().map((k) => [k, rest[k]]));
+  };
+  return strip(a) === strip(b);
+}
