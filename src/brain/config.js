@@ -1729,6 +1729,98 @@ export function setUiDetail(value) {
   return { ok: true, uiDetail: getUiDetail(), reason: null };
 }
 
+// ── The map beside Ask (Constellation, 2026-12-05) ─────────────────────────
+//
+// `constellation` is ONE top-level object, this computer only (the file is
+// never synced), stored the way `uiDetail` is: LENIENT READ, STRICT WRITE.
+//   mode     'auto' | 'full' | 'light' | 'off'   (default 'auto'; CN-1)
+//   mapOpen  boolean                              (default false; CN-3)
+//   tier     'full' | 'light' | 'still' | null    (default null: not probed yet;
+//                                                  written by the browser after
+//                                                  its frame-time probe)
+// Absent, damaged, a prototype key or a value a newer build wrote read as the
+// default for THAT field only. A write of anything else is refused, never
+// coerced; it goes through writeRaw(), so a damaged file refuses it with
+// config_unreadable. Nothing on a write path of the wiki reads it; `mode: 'off'`
+// is read by constellation-jobs.js (no worker, no cache write).
+const CONSTELLATION_MODES = Object.freeze(Object.assign(Object.create(null), {
+  auto: true, full: true, light: true, off: true,
+}));
+const CONSTELLATION_TIERS = Object.freeze(Object.assign(Object.create(null), {
+  full: true, light: true, still: true,
+}));
+export const CONSTELLATION_DEFAULTS = Object.freeze({ mode: 'auto', mapOpen: false, tier: null });
+
+/** Fail-safe resolver: each field falls back to its own default. */
+export function resolveConstellationSettings(raw) {
+  const r = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+  const own = (k) => Object.prototype.hasOwnProperty.call(r, k) ? r[k] : undefined;
+  const mode = own('mode');
+  const tier = own('tier');
+  return {
+    mode: (typeof mode === 'string' && Object.hasOwn(CONSTELLATION_MODES, mode)) ? mode : CONSTELLATION_DEFAULTS.mode,
+    mapOpen: own('mapOpen') === true,
+    tier: (typeof tier === 'string' && Object.hasOwn(CONSTELLATION_TIERS, tier)) ? tier : null,
+  };
+}
+
+/** The resolved settings for this computer. Never throws. */
+export function getConstellationSettings() {
+  try {
+    return resolveConstellationSettings(readRaw().constellation);
+  } catch {
+    return { ...CONSTELLATION_DEFAULTS };
+  }
+}
+
+/**
+ * Is `body` a valid partial update? A plain object with at least one key, every
+ * key one of mode / mapOpen / tier, every value one this build understands.
+ * Returns the patch (own keys only) or null.
+ */
+export function validateConstellationPatch(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  if (Object.getPrototypeOf(body) !== Object.prototype && Object.getPrototypeOf(body) !== null) return null;
+  const keys = Object.keys(body);
+  if (keys.length === 0 || keys.length > 3) return null;
+  const patch = {};
+  for (const k of keys) {
+    const v = body[k];
+    if (k === 'mode') {
+      if (typeof v !== 'string' || !Object.hasOwn(CONSTELLATION_MODES, v)) return null;
+    } else if (k === 'mapOpen') {
+      if (typeof v !== 'boolean') return null;
+    } else if (k === 'tier') {
+      if (v !== null && (typeof v !== 'string' || !Object.hasOwn(CONSTELLATION_TIERS, v))) return null;
+    } else {
+      return null;
+    }
+    patch[k] = v;
+  }
+  return patch;
+}
+
+/**
+ * Records a partial update. Returns `{ ok, settings, reason }`; a refused body
+ * changes nothing (reason 'invalid_value'). A damaged settings file THROWS
+ * ConfigFileUnreadableError from writeRaw — the caller maps it to 409.
+ */
+export function setConstellationSettings(body) {
+  const patch = validateConstellationPatch(body);
+  if (!patch) return { ok: false, settings: getConstellationSettings(), reason: 'invalid_value' };
+  const cfg = readRaw();
+  const current = resolveConstellationSettings(cfg.constellation);
+  const next = { ...current, ...patch };
+  const stored = cfg.constellation;
+  const same = stored && typeof stored === 'object' && !Array.isArray(stored)
+    && stored.mode === next.mode && stored.mapOpen === next.mapOpen && stored.tier === next.tier
+    && Object.keys(stored).length === 3;
+  if (same) return { ok: true, settings: next, reason: null };
+  cfg.constellation = next;
+  writeRaw(cfg);
+  return { ok: true, settings: getConstellationSettings(), reason: null };
+}
+
 // ── Release channel ─────────────────────────────────────────────────────────
 //
 // ── WHAT THIS IS, AND WHAT IT DELIBERATELY IS NOT ──────────────────────────

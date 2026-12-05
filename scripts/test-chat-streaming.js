@@ -344,7 +344,9 @@ async function main() {
     ok(frames.indexOf(frames.find((f) => f.type === 'done')) === frames.length - 1 &&
        content.every((f) => frames.indexOf(f) < frames.length - 1),
        'every content frame arrived BEFORE `done`');
-    ok(frames.every((f) => f.type === 'content' || f.type === 'reasoning' || f.type === 'done' || f.type === 'error'),
+    // Constellation (CN-7, 2026-12-05): `read` joins the contract BY NAME — one
+    // additive frame before the model call (scripts/test-constellation-read-frame.js).
+    ok(frames.every((f) => f.type === 'content' || f.type === 'reasoning' || f.type === 'read' || f.type === 'done' || f.type === 'error'),
        'no frame carries a type outside the documented contract');
     ok(content.every((f) => typeof f.text === 'string' && f.text.length > 0),
        'no empty delta reached the wire — llm.js drops those, and that drop is what keeps the retry ladder armed');

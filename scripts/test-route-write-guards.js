@@ -1343,7 +1343,9 @@ console.log('\n=== 6b. INVARIANT: every mutating route in these four files is gu
     // it removes the file every config read resolves.
     // 23 -> 24: POST /ui-detail (v4.2) — the app-wide Pro switch. Exempted
     // below on /ui-state's and /background-mode's axis: no write path reads it.
-    expectedMutatingCount: 24,
+    // 24 -> 25: POST /constellation (2026-12-05) — the map beside Ask's
+    // setting. Exempted below on /ui-detail's axis.
+    expectedMutatingCount: 25,
     guardClasses: [{
       name: 'concurrency',
       // /update guards itself with a direct hasActiveWrites() check (it also
@@ -1356,6 +1358,8 @@ console.log('\n=== 6b. INVARIANT: every mutating route in these four files is gu
           'selects which domain MCP write tools assume when the caller does not name one; an in-flight write already carries an explicit domain captured at request time, so changing this default cannot affect it (see CLAUDE.md section 5 of this same file\'s own docblock).' },
         { method: 'POST', path: '/model-retirement/dismiss', reason:
           'clears the one-time notes recorded when a stored build pick that named a RETIRED model was moved forward to its successor (src/brain/config.js dismissModelMigrationNotes). It deletes one display-only list from .curator-config.json and touches nothing else: NOTHING on any write path reads the notes — the migration itself happens once at server start, before any route can run, and getProviderInfo() never consults them — so an in-flight ingest, sync or update cannot observe the change. Guarding it would be harmful for /ui-state\'s reason: a 409 during a long ingest would refuse to let the user dismiss a banner the ingest has no bearing on. It takes no body, so no request-chosen content can reach the credential file. The cross-origin guard in server.js still applies.' },
+        { method: 'POST', path: '/constellation', reason:
+          'records the map beside Ask\'s setting (Constellation, 2026-12-05): `constellation` = {mode, mapOpen, tier}, each a literal from a closed set. NO write path of the wiki reads it — the browser reads it to draw the map, and constellation-jobs.js reads mode only to start NO layout worker when it is "off" (and the route then stops a running worker, which writes only its own cache outside domains/). Guarding it would refuse a 409 to "turn the map off" exactly while a long ingest runs. The body is validated by validateConstellationPatch (a non-empty subset of the three keys, every value from its closed set; anything else 400 invalid-constellation-setting) and setConstellationSettings refuses a damaged settings file (409 config_unreadable), so no request-chosen content reaches .curator-config.json. The cross-origin and Host guards in server.js still apply.' },
         { method: 'POST', path: '/ui-detail', reason:
           'records the app-wide Pro switch (v4.2): `uiDetail`, two literal strings, how much each VIEW shows. NOTHING on any write path reads it — only src/public/next/shared/pro.js does, to decide what is on screen — so an in-flight ingest, sync or update cannot observe the change. Guarding it would be harmful for /ui-state\'s reason: a 409 would fire while a long ingest runs and refuse to let the user change what the screen shows. The route takes a body of EXACTLY {"uiDetail":"simple"|"pro"} and refuses every other shape (400 invalid-ui-detail), and setUiDetail() refuses rather than coerces and refuses a damaged settings file (409 config_unreadable), so no request-chosen content can reach .curator-config.json. The cross-origin and Host guards in server.js still apply (scripts/test-pro-mode.js §2 proves a foreign Origin is 403).' },
         { method: 'POST', path: '/ui-state', reason:

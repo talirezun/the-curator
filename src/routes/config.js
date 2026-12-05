@@ -6,7 +6,8 @@ import { promisify } from 'util';
 import path from 'path';
 import { getConfigFileStatus, setAsideDamagedConfig } from '../brain/config.js';
 import { getSharedBrainConfigFileStatus, setAsideDamagedSharedBrainConfig } from '../brain/sharedbrain-config.js';
-import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getGithubReadTokenStatus, setGithubReadToken, clearGithubReadToken, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail } from '../brain/config.js';
+import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getGithubReadTokenStatus, setGithubReadToken, clearGithubReadToken, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getConstellationSettings, setConstellationSettings, validateConstellationPatch } from '../brain/config.js';
+import { stopRunningJob as stopConstellationWorker } from '../brain/constellation-jobs.js';
 // v3.65.2 — the GitHub read-only token's TEST route. The read client is the
 // one implementation of GET-only GitHub plumbing (v3.63.0); this route reuses
 // its token reader and its getRef rather than composing a second request.
@@ -700,6 +701,44 @@ router.post('/ui-detail', (req, res) => {
     const r = setUiDetail(v);
     if (!r.ok) return res.status(400).json({ code: 'invalid-ui-detail', error: 'Unknown value.' });
     return res.status(200).json({ uiDetail: r.uiDetail });
+  } catch (err) {
+    if (err && err.code === 'config_unreadable') {
+      return res.status(409).json({ ok: false, code: 'config_unreadable', error: scrubPaths(err.message || '') });
+    }
+    return res.status(500).json({ error: scrubPaths((err && err.message) || 'The setting could not be saved.') });
+  }
+});
+
+// ── The map beside Ask (Constellation, 2026-12-05) ─────────────────────────
+//
+//   GET  /api/config/constellation → 200 {"mode","mapOpen","tier"}. NEVER fails:
+//        a damaged or missing settings file reads as the defaults
+//        {"mode":"auto","mapOpen":false,"tier":null}.
+//   POST /api/config/constellation, body a NON-EMPTY subset of
+//        {"mode":"auto"|"full"|"light"|"off", "mapOpen":bool, "tier":"full"|"light"|"still"|null}
+//        → 200 {settings} | 400 {"code":"invalid-constellation-setting"}
+//        | 409 {"code":"config_unreadable"} when the settings file is damaged.
+//
+// This computer only (.curator-config.json), the ui-detail pattern: not behind
+// guardConcurrent (no write path of the wiki reads it). `mode: "off"` also stops
+// a running layout worker at once (constellation-jobs.js); the scheduler then
+// starts none, and writes no cache, until the mode changes.
+router.get('/constellation', (_req, res) => {
+  let s;
+  try { s = getConstellationSettings(); } catch { s = { mode: 'auto', mapOpen: false, tier: null }; }
+  res.status(200).json({ mode: s.mode, mapOpen: s.mapOpen, tier: s.tier });
+});
+
+router.post('/constellation', (req, res) => {
+  if (!validateConstellationPatch(req.body)) {
+    return res.status(400).json({ code: 'invalid-constellation-setting',
+      error: 'Send one or more of mode (auto, full, light, off), mapOpen (true or false) and tier (full, light, still or null).' });
+  }
+  try {
+    const r = setConstellationSettings(req.body);
+    if (!r.ok) return res.status(400).json({ code: 'invalid-constellation-setting', error: 'Unknown value.' });
+    if (r.settings.mode === 'off') stopConstellationWorker('off');
+    return res.status(200).json({ mode: r.settings.mode, mapOpen: r.settings.mapOpen, tier: r.settings.tier });
   } catch (err) {
     if (err && err.code === 'config_unreadable') {
       return res.status(409).json({ ok: false, code: 'config_unreadable', error: scrubPaths(err.message || '') });
