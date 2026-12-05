@@ -56,7 +56,7 @@ import { normaliseHarness } from '../brain/harness-names.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { buildCuratorEntry } from './mcp.js';
 import { keepSetupReading, lastSetupReading } from '../brain/setup-readings.js';
-import { localInstalls, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
+import { localInstallsHere, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
 import { inUseOf, sessionsFromUsage, savesFromPairs } from '../brain/in-use.js';
 
 const router = express.Router();
@@ -271,7 +271,7 @@ router.get('/machine', async (_req, res) => {
       const bp = await detectBridgeProcesses();
       bridgeProcesses = { checked: bp.checked !== false, running: bp.running || 0, stale: (bp.stale || []).map((p) => ({ pid: p.pid, startedAt: p.startedAt })), codeChangedAt: bp.codeChangedAt || null, remedy: STALE_REMEDY };
     } catch { bridgeProcesses = { checked: false }; }
-    const installs = await localInstalls({ machineRows: rows });
+    const installs = await localInstallsHere({ machineRows: rows });
     const mf = machineFacts(installs);
     // Only harnesses with SOMETHING on this machine — a config file, a
     // skill folder, a hook file — or that the user added. Never all fifteen.
@@ -442,7 +442,7 @@ async function projectPayload(domain, project) {
     const candidates = repoPath ? [] : await repoCandidates(domain, project);
     let copies = [];
     if (repo?.exists) { try { copies = await otherCopies(domain, project, repoPath); } catch { copies = []; } }
-    const installs = await localInstalls({
+    const installs = await localInstallsHere({
       repoPath: repo?.exists ? repoPath : null, machineRows, candidatePaths: candidates.map((c) => c.path),
     });
     const mf = machineFacts(installs);

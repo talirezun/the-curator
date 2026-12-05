@@ -3499,10 +3499,12 @@ export async function publishThisComputer({ syncConfigured, reason = null } = {}
     // or an empty folder gets no `.curator` from a rename.
     const { listDomains } = await import('./files.js');
     if ((await listDomains()).length === 0) return { written: false, reason: 'no-domains' };
-    const { localInstalls } = await import('./installs.js');
+    // v4.12.1 (N-2): the ONE discovery, so a source checkout whose `domains/`
+    // is the knowledge folder is published as this computer's sibling.
+    const { localInstallsHere } = await import('./installs.js');
     const own = syncInstallId();
     let siblings = [];
-    try { siblings = (await localInstalls()).map((x) => x.installId).filter((x) => x && x !== own); } catch { siblings = []; }
+    try { siblings = (await localInstallsHere()).map((x) => x.installId).filter((x) => x && x !== own); } catch { siblings = []; }
     let setting = null;
     try { setting = getComputerName(); } catch { setting = null; }
     return await publishComputerFile({

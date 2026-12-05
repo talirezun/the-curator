@@ -26,7 +26,7 @@ export const presenceRouter = Router();
 const router = Router();
 
 let _presenceCache = { at: 0, value: null };
-export function invalidatePresence() { _presenceCache = { at: 0, value: null }; }
+export function invalidatePresence() { _presenceCache = { at: 0, value: null }; _machinesCache = { at: 0, value: null }; }
 const PRESENCE_TTL_MS = 60 * 1000;
 
 async function syncFacts() {
@@ -57,7 +57,9 @@ async function hereFacts() {
   const ws = await import('../brain/working-state.js');
   const own = ws.installId();
   let installs = [];
-  try { const { localInstalls } = await import('../brain/installs.js'); installs = await localInstalls(); } catch { installs = []; }
+  // v4.12.1 (N-2): the ONE discovery (installs.js localInstallsHere) — the
+  // same installs the Projects check and Back up now's siblings find.
+  try { const { localInstallsHere } = await import('../brain/installs.js'); installs = await localInstallsHere(); } catch { installs = []; }
   const installIds = [...new Set([own, ...installs.map((x) => x.installId)].filter(Boolean))];
   let machineNow = null;
   try { machineNow = ws.machineId(); } catch { machineNow = null; }
@@ -166,12 +168,27 @@ async function computersPayload({ machinesSeen = [] } = {}) {
 }
 
 const publicComputers = (p) => { const { _groups, _names, _here, _sf, ...rest } = p; return rest; };
+
+// v4.12.1 (Q2): the machines the saves name, for GET /api/computers too — as
+// /api/presence passes them — so a computer known ONLY from its saves (no
+// computer file, no backup trailer yet) is listed and named, never dropped
+// (Projects' Pro column read "Another computer" while Home said "Mac mini").
+// Cached 60 s like presence; invalidatePresence() forgets it.
+let _machinesCache = { at: 0, value: null };
+async function machinesSeenFromSaves() {
+  if (_machinesCache.value && Date.now() - _machinesCache.at < PRESENCE_TTL_MS) return _machinesCache.value;
+  let value = [];
+  try { value = [...new Set((await allSaves()).map((s) => s.machine).filter((m) => typeof m === 'string' && m))]; } catch { value = []; }
+  _machinesCache = { at: Date.now(), value };
+  return value;
+}
+
 /** The GET /api/computers payload, for other routes (the Backup overview). */
-export async function readComputers() { return publicComputers(await computersPayload()); }
+export async function readComputers() { return publicComputers(await computersPayload({ machinesSeen: await machinesSeenFromSaves() })); }
 
 router.get('/', async (req, res) => {
   try {
-    res.json(publicComputers(await computersPayload()));
+    res.json(await readComputers());
   } catch (err) {
     console.error('[computers]', err && err.message);
     res.status(500).json({ ok: false, code: 'computers-failed', error: 'The Curator could not read the computers.' });
@@ -200,7 +217,7 @@ router.put('/this', async (req, res) => {
   } catch { published = false; }
   invalidatePresence();
   try {
-    const p = publicComputers(await computersPayload());
+    const p = await readComputers();
     res.json({ ok: true, thisComputer: p.thisComputer, published });
   } catch {
     res.json({ ok: true, thisComputer: null, published });

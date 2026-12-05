@@ -15,7 +15,7 @@ import { setupPlatform, setupWinRoots } from './setup-check.js';
 
 let homeOverride = null;
 /** TEST-ONLY (set through routes/setup.js __setSetupHomeOverride). */
-export function __setInstallsHomeOverride(p) { homeOverride = p || null; }
+export function __setInstallsHomeOverride(p) { homeOverride = p || null; _hereCache = { at: 0, value: null }; }
 
 function home() {
   if (homeOverride) return homeOverride;
@@ -147,5 +147,84 @@ export function machineFacts(installs) {
     installIds: [...new Set(installs.map((x) => x.installId).filter(Boolean))],
     installs: installs.map((x) => ({ installId: x.installId, machineId: x.machineId, kind: x.kind })),
   };
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.12.1 (N-2, owner F2 "MacBook Pro · 2"): ONE discovery of the installs on
+// THIS computer, for every caller — Home and GET /api/computers (hereFacts),
+// Back up now's sibling list (sync.js publishThisComputer) and the Projects
+// setup check (routes/setup.js). Before it, Home and Back up now called
+// `localInstalls()` with no arguments and never found the source checkout
+// whose `domains/` IS the knowledge folder, while Projects (which passes the
+// project's repository) did — two screens disagreed about one Mac.
+//
+// PROOF ONLY: each added source is an install-id file found on THIS disk,
+// never a claim read from someone's file (a foreign computer file still never
+// pulls an install into this computer — machine-name.js R3). The places read
+// are bounded and named; the disk is never searched:
+//   (1) the knowledge folder's parent, when it is a Curator checkout;
+//   (2) each configured project repository (`projectRepos`) that is one;
+//   (3) the installs named by THIS computer's own harness config entries
+//       (`machineRows`; computed here when the caller has none).
+// Cached 60 s (a few small files; the harness configs are the bulk).
+// ─────────────────────────────────────────────────────────────────────────
+
+export const INSTALLS_HERE_TTL_MS = 60 * 1000;
+let _hereCache = { at: 0, value: null };
+/** TEST-ONLY: forget the cached discovery. */
+export function __resetInstallsHereCache() { _hereCache = { at: 0, value: null }; }
+
+/** Proof places (1) and (2): configured folders that are Curator checkouts. Read-only. */
+export async function checkoutsNamedHere() {
+  const out = [];
+  try {
+    const { getDomainsDir, getProjectRepos } = await import('./config.js');
+    try {
+      const d = getDomainsDir();
+      if (typeof d === 'string' && d) {
+        const parent = path.dirname(path.resolve(d));
+        if (isCuratorCheckout(parent)) out.push(parent);
+      }
+    } catch { /* no knowledge folder */ }
+    try {
+      for (const p of Object.values(getProjectRepos())) {
+        if (typeof p === 'string' && path.isAbsolute(p) && isCuratorCheckout(p)) out.push(p);
+      }
+    } catch { /* no project repositories */ }
+  } catch { /* config unreadable: no extra proof */ }
+  return [...new Set(out)];
+}
+
+/** This computer's own harness config rows (place 3) — only when a home may be read. */
+async function ownMachineRows() {
+  // appSupportDir's rule: an isolated suite that named no fake home is never
+  // handed the maintainer's real harness files.
+  if (process.env.CURATOR_TEST_USER_DATA_DIR && !homeOverride && !process.env.CURATOR_TEST_SETUP_HOME) return [];
+  const h = home();
+  if (!h) return [];
+  try {
+    const { collectMachineSetup } = await import('./setup-check.js');
+    const { getDomainsDir } = await import('./config.js');
+    let domainsDir = '';
+    try { domainsDir = getDomainsDir(); } catch { domainsDir = ''; }
+    return collectMachineSetup({ home: h, repo: '', skillsDir: null, repoSkills: null, domainsDir, hookSummary: {} });
+  } catch { return []; }
+}
+
+/**
+ * Every install on THIS computer, from proof on its own disk. `repoPath`,
+ * `machineRows` and `candidatePaths` are the Projects check's extras (the
+ * project's repository, its own harness rows, the repository candidates it
+ * already found); the call with none of them is cached for 60 s.
+ */
+export async function localInstallsHere({ repoPath = null, machineRows = null, candidatePaths = [] } = {}) {
+  const extras = Array.isArray(candidatePaths) ? candidatePaths : [];
+  const plain = !repoPath && !machineRows && !extras.length;
+  if (plain && _hereCache.value && Date.now() - _hereCache.at < INSTALLS_HERE_TTL_MS) return _hereCache.value;
+  const rows = Array.isArray(machineRows) ? machineRows : await ownMachineRows();
+  const checkouts = await checkoutsNamedHere();
+  const value = await localInstalls({ repoPath, machineRows: rows, candidatePaths: [...checkouts, ...extras] });
+  if (plain) _hereCache = { at: Date.now(), value };
+  return value;
 }
 
