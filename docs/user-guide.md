@@ -3117,8 +3117,16 @@ optional, because the context layer and the MCP bridge do not need one.
 - **The backup chip** (v4.12.1), beside the header line, whenever changes here are not on GitHub
   yet: *● 15 changes not backed up · Back up now*. A grey dot while nothing is wrong; a ◆ only
   when the backup needs you — the need itself is then a row in **Needs you**. The header sentence
-  keeps *last backup ‹age›*; **Your backup** in *Who is working where* says the same number. The
-  rail's **Backup** icon, Home and the Backup page read one status, so they show one number.
+  keeps *last backup ‹age›*; **Your backup** in *Who is working where* says the same count. The
+  rail's **Backup** icon, Home and the Backup page draw from **one reading** of the backup's status,
+  so their figures always agree; each figure says its unit — with a need the rail's ◆ counts the
+  **needs** (*◆ 1*), while the chip counts the **changes** (*◆ 15 changes not backed up*), and the
+  rail's tooltip says both (*1 thing needs you; 15 changes not backed up yet*).
+- **Another computer's newer notes** (since v4.12.1's fix round): when a project's last check saw
+  notes another computer saved that are waiting on GitHub, Home lists it as that **project's** row
+  (*Agents' brain · exhibit-site · waiting in your backup on GitHub*) with **Back up now** — never
+  as a Backup need, since changes waiting to come in are a state, not a need. After a backup that
+  ran later than that check, the row is gone (the backup brought them in).
 - **Needs you** is one list across the three brains (and Backup, when your backup needs you).
   What **Back up now** answers is ONE row tagged **Backup** with **Back up now** on it: changes
   not backed up, and another computer's newer notes waiting on GitHub (*… · Back up now also brings
@@ -7313,7 +7321,8 @@ Here is the recommended way to use The Curator day-to-day:
   and nothing is wrong it shows a grey count** (the number of changes not backed up yet — v4.12.1,
   replacing v4.12.0's "no badge, the count in the tooltip"); with nothing waiting, nothing. Home
   shows the same count in a chip beside its header line, and lists the need too. The rail, Home and
-  this page read one status, so the number is the same in all three.
+  this page draw from one reading of the status, so their figures agree (with a need the rail's
+  ◆ counts needs and its tooltip the changes).
 - **Back up now** is the violet button only when there is something to send or a need; otherwise it
   is the quiet one. It also brings in your other computers' changes. The Curator can't undo a
   backup (ⓘ).

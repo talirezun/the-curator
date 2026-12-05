@@ -4356,6 +4356,12 @@ export async function pull(opts = {}) {
   // We just merged everything origin had — anything cached about "waiting to
   // pull" describes a state that no longer exists.
   invalidateRemoteCache();
+  // v4.12.1 fix round 1 (audit F2): the last remote OBSERVATION too (the
+  // incoming file list the setup check reads, tray-summary.js) — after this
+  // merge it described files that are here now, and Home kept asking for
+  // Back up now after a backup that had succeeded. "Nobody checked since"
+  // is the honest state until the next remote check.
+  try { (await import('./tray-summary.js')).noteRemoteStatus(null); } catch { /* nothing kept */ }
   await recordSyncSuccess();
 
   const pulledResult = await finishWithBackup({

@@ -49,6 +49,9 @@
 /* The ⓘ toggletip: shared/text.js renderInfoMark's button + panel inside a
    positioned anchor, so the panel FLOATS (it never pushes the page down). */
 .kit-tip { position: relative; display: inline-flex; align-items: center; vertical-align: middle; }
+/* v4.12.1 fix round 1 (audit F5): a tip's row fact (`detail`) is its own line
+   under the explainer's lead — never run together ("◆.Its skills"). */
+.kit-tip-detail { display: block; margin-top: var(--space-3); }
 .kit-tip > [role="group"] {
   position: absolute;
   top: calc(100% + 6px);

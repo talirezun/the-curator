@@ -171,7 +171,10 @@ export function homePageHtml(m) {
   // row is in Needs you). In both modes: a state is never Pro-only.
   const chip = m.chip && Number.isInteger(m.chip.count) && m.chip.count > 0
     ? '<span class="hm-backup-chip" data-hm-backup-count="' + m.chip.count + '" data-state="' + (m.chip.kind === 'needs-you' ? 'needs-you' : 'waiting') + '" data-never-pro>'
-      + '<span class="hm-backup-chip-word">' + markerShape(m.chip.kind === 'needs-you' ? 'needs-you' : 'waiting', 12) + esc(m.chip.words) + '</span>'
+      // Fix round 1 (audit low F9): the state is said to a screen reader too,
+      // and a change of it is announced politely (the words are a live region).
+      + '<span class="hm-backup-chip-word" role="status" aria-live="polite">' + markerShape(m.chip.kind === 'needs-you' ? 'needs-you' : 'waiting', 12)
+      + (m.chip.kind === 'needs-you' ? '<span class="visually-hidden">Backup needs you: </span>' : '') + esc(m.chip.words) + '</span>'
       + button({ kind: 'secondary', size: 'sm', label: BACK_UP_NOW, id: 'hm-back-up-now', attrs: { 'data-hm-act': 'back-up-now' } }) + '</span>'
     : '';
   const statusMark = chip;

@@ -151,5 +151,52 @@ section('§4 one fetch site');
   ok((read('src/public/next/shared/sync-status.js').match(/fetch\('\/api\/sync\/status'\)/g) || []).length === 1, 'the store holds the ONE fetch site');
 }
 
+// ═════════════════════════════════════════════════════════════════════════
+section('§5 the subscribers and the re-read after a run (fix round 1, audit F3 · F4) — the REAL functions, sandboxed');
+{
+  const homeJs = read('src/public/next/views/home.js');
+  const syncJs = read('src/public/next/views/sync.js');
+  // Home's subscriber: a reading someone else asked for repaints Home.
+  const H = new Function('HM', `
+    let homeCache = { sync: { configured: true, changesCount: 20 } }; let painted = true; let myToken = 1; const paints = []; let homeNeeds = null;
+    const isCurrentMount = (t) => t === 1; const setHomeNeedsCount = (n) => { homeNeeds = n; }; const paint = () => { paints.push(homeCache.sync.changesCount); };
+    ${extractFunction(homeJs, 'onHomeSyncStatus')}
+    return { onHomeSyncStatus, paints, cache: () => homeCache, setPainted: (v) => { painted = v; } };`)({ homeNeeds: () => [] });
+  H.onHomeSyncStatus({ origin: 'rail', ok: true, data: { configured: true, changesCount: 44 } });
+  ok(H.cache().sync.changesCount === 44 && H.paints.join() === '44', 'F4: Home repaints from a reading the RAIL asked for (44)', JSON.stringify(H.paints));
+  H.onHomeSyncStatus({ origin: 'rail', ok: false, data: null });
+  ok(H.cache().sync.changesCount === 44 && H.paints.length === 1, 'a failed reading never repaints Home with nothing');
+  // F3: newest wins on Home — its early reading never overwrites a newer store reading.
+  const N = new Function(`
+    let latest = null; const lastSyncStatus = () => latest;
+    ${extractFunction(homeJs, 'withNewestSync')}
+    return { withNewestSync, set: (r) => { latest = r; } };`)();
+  N.set({ ok: true, data: { configured: true, changesCount: 44 }, seq: 9 });
+  ok(N.withNewestSync({ sync: { configured: true, changesCount: 20 }, x: 1 }).sync.changesCount === 44, 'F3: Home takes the store’s newer 44 over its own early 20');
+  N.set(null);
+  ok(N.withNewestSync({ sync: { configured: true, changesCount: 20 } }).sync.changesCount === 20, 'F3 control: with no store reading, Home keeps its own');
+  // Backup's subscriber: the page takes a reading the rail or Home asked for.
+  const B = new Function(`
+    let state = { loading: false }; const applied = []; const paints = [];
+    const isCurrentMount = (t) => t === 3; const applyStatusReading = (t, r) => { applied.push(r.data.changesCount); }; const paintIdle = () => { paints.push(1); };
+    ${extractFunction(syncJs, 'onBackupSyncStatus')}
+    return { onBackupSyncStatus, applied, paints };`)();
+  B.onBackupSyncStatus(3, { origin: 'home', ok: true, data: { configured: true, changesCount: 44 } });
+  ok(B.applied.join() === '44' && B.paints.length === 1, 'F4: the Backup page applies and paints a reading HOME asked for', JSON.stringify(B.applied));
+  B.onBackupSyncStatus(3, { origin: 'backup', ok: true, data: { configured: true, changesCount: 5 } });
+  ok(B.applied.length === 1, 'its own reading is applied by loadStatus, not twice');
+  // The shell re-reads the ONE status when a run settles, wherever the user is.
+  const R = new Function(`
+    let _syncRunActive = false; let run = null; const state = { view: 'home' }; let reads = 0;
+    const currentSyncRun = () => run; const applySyncBadge = () => {}; const lastSyncOutcome = () => ({ ok: true, seen: true });
+    const showToast = () => {}; const syncToastErrorLine = () => ''; const refreshSyncBadge = () => { reads++; };
+    ${extractFunction(appJs, 'onShellSyncRunChange')}
+    return { onShellSyncRunChange, start: () => { run = { kind: 'sync' }; }, end: () => { run = null; }, reads: () => reads };`)();
+  R.start(); R.onShellSyncRunChange();
+  ok(R.reads() === 0, 'a run starting does not re-read');
+  R.end(); R.onShellSyncRunChange();
+  ok(R.reads() === 1, 'F4: a run settling re-reads the ONE status (the rail, Home and Backup repaint)');
+}
+
 console.log('\n' + (failed ? '✗' : '✓') + ' test-sync-status-store: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

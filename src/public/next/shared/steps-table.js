@@ -65,9 +65,8 @@ export function stepsCell(c, label) {
   const mark = markerShape(cell.kind, 14, unseen ? 'unseen' : undefined);
   return '<td role="cell" class="kit-st-cell is-' + cell.kind + (cell.kind === 'needs-you' ? ' kit-viz-need-cell' : '') + '" data-state="' + cell.kind + '"' + dl + '>'
     + '<span class="kit-st-in"><span class="kit-st-mark">' + mark
-    + (text ? '<span class="kit-st-word">' + escapeHtml(text) + '</span><span class="visually-hidden"> (' + escapeHtml(unseen ? UNSEEN_WORD : word) + ')</span>' : '<span class="visually-hidden">' + escapeHtml(unseen ? UNSEEN_WORD : word) + '</span>') + '</span>'
+    + (text ? '<span class="kit-st-word">' + escapeHtml(text) + '</span><span class="visually-hidden"> (' + escapeHtml(unseen ? UNSEEN_WORD : word) + ')</span>' : '<span class="visually-hidden">' + escapeHtml(unseen ? UNSEEN_WORD : word) + '</span>') + tipHtml(cell.tip) + '</span>'
     + (str(cell.line) ? '<span class="kit-st-line">' + escapeHtml(cell.line) + '</span>' : '')
-    + tipHtml(cell.tip)
     + '</span></td>';
 }
 

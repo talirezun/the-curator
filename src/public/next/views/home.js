@@ -31,7 +31,7 @@ import * as HM from './home/model.js';
 import { homePageHtml } from './home/page.js';
 import { goToTeamBrain } from './shared.js';
 import { startSyncRun, currentSyncRun } from '../shared/sync-run.js';
-import { readSyncStatus, onSyncStatus } from '../shared/sync-status.js';
+import { readSyncStatus, onSyncStatus, lastSyncStatus } from '../shared/sync-status.js';
 import { requestProject, loadComputers, thisComputerLineHtml, wireThisComputerLineIn } from './memory.js';
 import { fmtAgeSkew as fmtAge } from '../shared/format.js';
 import { keptReadingNeeds, whoResumes } from './projects/model.js';
@@ -133,8 +133,18 @@ function paint(token) {
 }
 
 let bgTimer = null;
+/** Fix round 1 (audit F3): NEWEST WINS on Home too — readHome took its status
+ *  reading early and then waited on seven other reads; a reading that landed
+ *  meanwhile (the rail's poll, a write or a run settling) is newer, and the
+ *  store holds it. Home's copy is the store's whenever the store has one. */
+function withNewestSync(data) {
+  const ls = lastSyncStatus();
+  return ls && ls.ok && ls.data && typeof ls.data.configured === 'boolean' ? { ...data, sync: ls.data } : data;
+}
+
 function refresh(token) {
-  return readHome().then((data) => {
+  return readHome().then((data0) => {
+    const data = withNewestSync(data0);
     homeCache = data;
     setHomeNeedsCount(HM.homeNeeds(data).length);
     paint(token);
@@ -204,13 +214,14 @@ registerView('home', {
 // v4.12.1 (F1): a status reading someone else asked for (the rail's poll, a
 // write settling, Back up now, the Backup page) repaints Home's chip and its
 // "Your backup" line from the SAME reading the rail just drew.
-onSyncStatus((r) => {
+function onHomeSyncStatus(r) {
   if (!r || r.origin === 'home' || !homeCache || !painted || !isCurrentMount(myToken)) return;
   if (!(r.ok && r.data)) return;
   homeCache = { ...homeCache, sync: r.data };
   setHomeNeedsCount(HM.homeNeeds(homeCache).length);
   paint(myToken);
-});
+}
+onSyncStatus(onHomeSyncStatus);
 
 if (typeof onProChange === 'function') {
   onProChange(() => { if (isCurrentMount(myToken) && painted) paint(myToken); });

@@ -700,7 +700,7 @@ Connect found a hidden `.knowledge-git` folder next to the knowledge folder: ano
 
 ## What does the mark on the Backup icon mean?
 
-Since v4.12.1 the rail's Backup icon shows a **grey number** while changes wait to go to GitHub and nothing is wrong, an amber **◆ N** only when the backup needs you (the needs above), and nothing when nothing waits. Home shows the same number in a chip beside its header line ("● 14 changes not backed up · Back up now"), and the Backup page says it too: all three read one status, so the number is the same. Chat conversations are synced deliberately, so one message adds one change.
+Since v4.12.1 the rail's Backup icon shows a **grey number** while changes wait to go to GitHub and nothing is wrong, an amber **◆ N** only when the backup needs you (the needs above), and nothing when nothing waits. Home shows the same number in a chip beside its header line ("● 14 changes not backed up · Back up now"), and the Backup page says it too: all three read one status reading, so the figures agree. With a need the rail's ◆ counts the needs and its tooltip the changes. Chat conversations are synced deliberately, so one message adds one change.
 
 ## What is synced and what stays on my computer?
 

@@ -332,7 +332,18 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
   const f = n.find((x) => x.brain === 'agents');
   ok(f && f.fix.kind === 'fix-next', 'H8: "Fix it in Next session" stays only on a project fix');
   const alone = HM.homeNeeds({ projects: [proj([incoming])], sync: { configured: true, lastSync: ago(1), changesCount: 0, needs: [], needsCount: 0 }, now: NOW });
-  ok(alone.length === 1 && alone[0].brain === 'backup' && alone[0].fix.kind === 'back-up-now' && alone[0].primary === true && /^MacBook Pro saved newer notes$/.test(alone[0].title), 'E1: with no Backup need, the newer notes are ONE Backup row whose primary is Back up now', alone);
+  // v4.12.1 fix round 1 (audit F2): RETIRED BY NAME 'E1: with no Backup need,
+  // the newer notes are ONE Backup row whose primary is Back up now' — incoming
+  // changes are never a Backup need (C-10). The row is the PROJECT's, tagged
+  // Agents' brain with its name, and keeps Back up now as its press.
+  ok(alone.length === 1 && alone[0].brain === 'agents' && alone[0].fix.kind === 'back-up-now' && alone[0].primary === true && /^MacBook Pro saved newer notes$/.test(alone[0].title) && /^exhibit-site · waiting in your backup on GitHub/.test(alone[0].detail),
+    'F2: with no Backup need, the newer notes are an Agents’ brain row naming the project, its press Back up now', alone);
+  ok(!alone.some((x) => x.brain === 'backup') && !alone.some((x) => /^backup:/.test(x.key)), 'F2: no row tagged Backup when the backup has no need', alone);
+  // A backup that ran AFTER the reading was kept brought the notes in: no row.
+  const after = HM.homeNeeds({ projects: [{ ...proj([incoming]), keptAt: ago(2) }], sync: { configured: true, lastSync: ago(0.5), changesCount: 0, needs: [], needsCount: 0 }, now: NOW });
+  ok(after.length === 0, 'F2: a backup later than the kept reading → no "saved newer notes" row (it would be false)', after);
+  const before = HM.homeNeeds({ projects: [{ ...proj([incoming]), keptAt: ago(0.5) }], sync: { configured: true, lastSync: ago(2), changesCount: 0, needs: [], needsCount: 0 }, now: NOW });
+  ok(before.length === 1, 'F2 control: a backup EARLIER than the reading keeps the row', before);
   const tok = HM.homeNeeds({ sync: { configured: true, lastSync: ago(1), needs: [{ id: 'token-refused' }], needsCount: 1 }, now: NOW });
   ok(tok[0].fix.kind === 'backup' && tok[0].fix.label === 'Open Backup', 'a need Back up now cannot answer (a refused token) opens Backup');
   const html = homePageHtml({ pro: false, needs: n, cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });

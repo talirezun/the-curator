@@ -243,7 +243,9 @@ export function infoTip(o) {
   if (opts.detail !== undefined) {
     const d = str(opts.detail);
     if (d && sentenceCount(d) > 2) throw new Error('infoTip: a detail is one or two sentences');
-    if (d) detail = '<span class="kit-tip-detail">' + escapeHtml(d) + '</span>';
+    // A space before the block too, so the text (a screen reader, a copy)
+    // reads as two sentences even without the stylesheet (audit F5).
+    if (d) detail = ' <span class="kit-tip-detail">' + escapeHtml(d) + '</span>';
   }
   const mark = renderInfoMark(id, e.label, '<span class="kit-tip-lead" data-explainer="' + escapeHtml(opts.key) + '">' + body + '</span>' + detail + more, { html: true });
   return '<span class="kit-tip">' + mark.btn + mark.panel + '</span>';

@@ -2581,7 +2581,7 @@ let _syncPendingCount = 0;
 // v4.12.0 (C-10 · C-11, OQ-3): the rail's Backup badge is ◆ N NEEDS ONLY —
 // GET /api/sync/status `needsCount` (the server's BACKUP_NEED_RULES). No
 // badge at 0. The pending count is no longer a badge: it moved to the
-// tooltip ("14 files not backed up yet"), because ◆ means needs you and
+// tooltip ("14 changes not backed up yet"), because ◆ means needs you and
 // nothing else (V-1), and a pending change is a state, not a need.
 let _syncNeedsCount = 0;
 // Fix round 3 (R6): the server could not read the needs (needsUnknown) —
@@ -2696,8 +2696,11 @@ function syncBadgeTitle(count, behind, remoteCode, needs, needsUnknown) {
   if (Number.isInteger(needs) && needs > 0) parts.push(needs + (needs === 1 ? ' thing needs' : ' things need') + ' you');
   if (count > 0) {
     // Fix round A (gate: "52" on Backup read as errors): the badge counts
-    // files not backed up yet, and its name says so.
-    parts.push(count + ' file' + (count === 1 ? '' : 's') + ' not backed up yet');
+    // changes not backed up yet, and its name says so.
+    // v4.12.1 fix round 1 (audit F6): the same unit as Home's chip and the
+    // Backup page — CHANGES — so "◆ 1" (one need) and "15" read as two
+    // figures with two units, never one number with two meanings.
+    parts.push(count + ' change' + (count === 1 ? '' : 's') + ' not backed up yet');
   }
   if (typeof behind === 'number' && behind > 0) {
     parts.push(behind + ' file' + (behind === 1 ? '' : 's') + ' waiting to pull from GitHub');
@@ -2756,7 +2759,7 @@ function applySyncBadge() {
   // The button's accessible name carries what the badge counts (fix round A).
   btn.setAttribute('aria-label', btn.title);
   // Gate final #9: while the badge shows a count, its meaning is a VISIBLE
-  // tooltip on hover and keyboard focus ("17 files not backed up yet"), drawn
+  // tooltip on hover and keyboard focus ("17 changes not backed up yet"), drawn
   // by shell.css from data-tip; the native title is dropped then, so the two
   // never show at once.
   if (!run && (_syncNeedsCount > 0 || _syncPendingCount > 0 || _syncNeedsUnknown)) { btn.setAttribute('data-tip', btn.title); btn.removeAttribute('title'); }

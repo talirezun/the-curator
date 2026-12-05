@@ -365,9 +365,11 @@ eq(syncNeedsFromStatus(null), 0, 'a failed read → 0');
 
 // 2026-12-02 (B-25): the rail word is Backup; the tooltip leads with it.
 eq(syncBadgeTitle(0), 'Backup', 'zero keeps the plain "Backup" tooltip');
-eq(syncBadgeTitle(1), 'Backup — 1 file not backed up yet', 'one change is singular');
-eq(syncBadgeTitle(2), 'Backup — 2 files not backed up yet', 'two changes are plural');
-eq(syncBadgeTitle(14, undefined, undefined, 1), 'Backup — 1 thing needs you; 14 files not backed up yet',
+// v4.12.1 fix round 1 (audit F6): the tooltip's unit is CHANGES (Home's chip's and
+// Backup's) — RETIRED BY NAME the "N files not backed up yet" forms.
+eq(syncBadgeTitle(1), 'Backup — 1 change not backed up yet', 'one change is singular');
+eq(syncBadgeTitle(2), 'Backup — 2 changes not backed up yet', 'two changes are plural');
+eq(syncBadgeTitle(14, undefined, undefined, 1), 'Backup — 1 thing needs you; 14 changes not backed up yet',
   'with a need: the tooltip says the need first, then the pending count (OQ-3)');
 eq(syncBadgeTitle(0, undefined, undefined, 2), 'Backup — 2 things need you', 'two needs are plural');
 // Fix round 3 (R6): the server could not read the needs (needsUnknown) — the

@@ -127,6 +127,12 @@ export function homeNeeds(o = {}) {
   // it joins the ONE Backup row below, whose press is Back up now (OQ-6).
   // Next session still lists it (with its own Back up now).
   const incomingFrom = [];
+  // v4.12.1 fix round 1 (audit F2): another computer's newer notes waiting on
+  // GitHub are a PROJECT's fact (the setup check's to-fix item), never a
+  // Backup need (C-10) — the row is tagged Agents' brain with the project's
+  // name and keeps its Back up now press (H8's point was the press).
+  const incomingRows = [];
+  const lastBackupAt = o.sync && o.sync.configured === true && typeof o.sync.lastSync === 'string' ? Date.parse(o.sync.lastSync) : NaN;
   for (const p of Array.isArray(o.projects) ? o.projects : []) {
     const rows = Array.isArray(p && p.needRows) ? p.needRows.filter((r) => r && str(r.title))
       : (Array.isArray(p && p.needs) ? p.needs.filter((x) => typeof x === 'string' && x).map((x) => ({ title: x, use: '' })) : []);
@@ -137,8 +143,13 @@ export function homeNeeds(o = {}) {
     if (r.state !== 'fresh') continue;
     rows.forEach((row, i) => {
       if (row.kind === 'sync-incoming') {
+        // A backup that ran AFTER this reading brought in everything the
+        // reading knew about: the row would be false (audit F2 b).
+        const kept = Date.parse(p.keptAt);
+        if (Number.isFinite(lastBackupAt) && Number.isFinite(kept) && lastBackupAt > kept) return;
         const who = str(row.computerName) ? row.computerName : 'Another computer';
         if (!incomingFrom.includes(who)) incomingFrom.push(who);
+        incomingRows.push({ who, p, r, i });
         return;
       }
       out.push({
@@ -170,14 +181,18 @@ export function homeNeeds(o = {}) {
       fix: backs ? { kind: 'back-up-now', label: BACK_UP_NOW } : { kind: 'backup', label: 'Open Backup' },
     });
   });
-  // No Backup need, but notes wait on GitHub: ONE row of its own, tagged Backup.
+  // No Backup need, but notes wait on GitHub: one row per project, tagged
+  // Agents' brain with the project's name (fix round 1, audit F2 — RETIRED:
+  // v4.12.0 H8's ONE "backup:incoming" row tagged Backup).
   if (theirNotes && !folded) {
-    out.push({
-      key: 'backup:incoming', brain: 'backup',
-      title: fromWords + (incomingFrom.length === 1 ? ' saved newer notes' : ' saved newer notes'),
-      detail: 'they’re waiting in your backup on GitHub',
-      fix: { kind: 'back-up-now', label: BACK_UP_NOW },
-    });
+    for (const x of incomingRows) {
+      out.push({
+        key: 'agents:' + x.p.domain + '/' + x.p.project + ':incoming:' + x.i, brain: 'agents',
+        title: x.who + ' saved newer notes',
+        detail: [str(x.p.project), 'waiting in your backup on GitHub', x.r.age ? 'checked ' + x.r.age : ''].filter(Boolean).join(' · '),
+        fix: { kind: 'back-up-now', label: BACK_UP_NOW },
+      });
+    }
   }
   // E1: the first row's press is the view's one primary — a Backup row
   // that holds Back up now leads when it is the only kind of need.

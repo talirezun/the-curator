@@ -198,7 +198,7 @@ try {
   });
   const rb = await railBadge();
   step('h1 Q0: Home’s chip says "◆ 15 changes not backed up · Back up now" (a need: stale changes), Back up now secondary', one.chip === 15 && one.chipState === 'needs-you' && /15 changes not backed up\s*Back up now/.test(one.chipWords) && one.secondary, JSON.stringify(one));
-  step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 15', rb.state === 'needs-you' && /15 files not backed up yet/.test(rb.tip), JSON.stringify(rb));
+  step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 15', rb.state === 'needs-you' && /15 changes not backed up yet/.test(rb.tip), JSON.stringify(rb));
   step('h1 Q0: "Your backup" says the same 15', /15 changes waiting/.test(one.line), one.line);
   // Q4: the ⓘ of the other computer travels with its "as of" words.
   const tipGeo = await page.evaluate(() => {
@@ -302,9 +302,38 @@ try {
   // "can’t check here" says why it still resumes' (the why was prose in the
   // cell) — the cell is now a marker + ⓘ, the sentence inside the ⓘ.
   step('a2 Q5: no "its last save there" column and no "Next session" column (the grid above says both)', !a2heads.some((x) => /its last save there|^Next session$/.test(x)), JSON.stringify(a2heads));
-  const a2cant = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-cell[data-label="Knows The Curator"]')].filter((c) => /can’t check here/.test(c.textContent))
-    .map((c) => ({ tip: !!c.querySelector('[data-tx-info]'), prose: !!c.querySelector('.kit-st-line'), why: ((c.querySelector('.tx-vh-panel') || {}).textContent || '').trim() })));
-  step('a2 Q5: every "can’t check here" skills cell is a marker + ⓘ (no prose line), the ⓘ holds the sentence', a2cant.length > 0 && a2cant.every((c) => c.tip && !c.prose && c.why.length > 10), JSON.stringify(a2cant));
+  // Fix round 1 (audit F8): EVERY "can't check here" cell, every column — a
+  // marker + ⓘ; no prose line (a mono file name such as AGENTS.md may stay).
+  const a2cant = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-cell')].filter((c) => /can’t check here/.test(c.textContent))
+    .map((c) => ({ col: c.getAttribute('data-label'), tip: !!c.querySelector('[data-tx-info]'), prose: [...c.querySelectorAll('.kit-st-line')].some((l) => /\s\w+\s\w+/.test(l.textContent)), why: ((c.querySelector('.tx-vh-panel') || {}).textContent || '').trim() })));
+  step('a2 Q5/F8: every "can’t check here" cell (every column) is a marker + ⓘ, no prose line, the ⓘ holds the sentence', a2cant.length >= 2 && a2cant.every((c) => c.tip && !c.prose && c.why.length > 10), JSON.stringify(a2cant));
+  // Fix round 1 (audit F1): the ⓘ's panel is READABLE — pressed with real
+  // pointer events at its coordinates, the panel is inside the viewport and
+  // not clipped by the table box: elementFromPoint at its centre and just
+  // above its bottom edge lands in the panel. (The hidden text above is not
+  // proof — it was green while 7 px of 124 showed.)
+  const tipSel = '[data-prj-panel="agents"] .kit-st-cell[data-label="Knows The Curator"] [data-tx-info]';
+  const tipBtns = await page.evaluate((sel) => document.querySelectorAll(sel).length, tipSel);
+  if (tipBtns) {
+    const lastSel = '[data-prj-panel="agents"] .kit-st-row:last-of-type .kit-st-cell[data-label="Knows The Curator"] [data-tx-info]';
+    const pick = (await page.evaluate((s) => !!document.querySelector(s), lastSel)) ? lastSel : tipSel;
+    await pressAt(pick);
+    await until('the tip open', (s) => { const b = document.querySelector(s); return !!b && b.getAttribute('aria-expanded') === 'true'; }, pick, 5000);
+    await delay(400);
+    const geo = await page.evaluate((s) => {
+      const b = document.querySelector(s); const panel = document.getElementById(b.getAttribute('data-tx-info'));
+      const r = panel.getBoundingClientRect();
+      const inside = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === panel || panel.contains(h)); };
+      const cx = r.left + r.width / 2;
+      return { top: r.top, bottom: r.bottom, h: r.height, vh: innerHeight, centre: inside(cx, r.top + r.height / 2), nearBottom: inside(cx, r.bottom - 4), nearTop: inside(cx, r.top + 4),
+        text: panel.textContent.replace(/\s+/g, ' ').trim().slice(0, 200) };
+    }, pick);
+    step('a2 F1: the pressed ⓘ’s panel is visible whole — elementFromPoint at its top, centre and bottom lands in it', geo.h > 40 && geo.bottom <= geo.vh && geo.top >= 0 && geo.centre && geo.nearBottom && geo.nearTop, JSON.stringify(geo));
+    step('a2 F5: the explainer’s lead and the row’s why are two sentences, never run together', !/◆\.[A-Z]/.test(geo.text) && /◆\. [A-Z]/.test(geo.text), geo.text);
+    await shot('tip-open', { keepScroll: true });
+    await key('Escape', 'Escape', 27);
+    await delay(200);
+  } else step('a2 F1: a skills ⓘ to press', false, 'no ⓘ in the Knows The Curator column');
   const a2meta = await page.evaluate(() => document.querySelector('[data-prj-panel="agents"]').textContent);
   step('a2 Q3: no raw host part where a computer is named (never "sams-mac-mini", "sams-macbook-pro")', !/sams-mac-mini|sams-macbook-pro|demo-mac\b/.test(a2meta), (a2meta.match(/.{30}(sams-mac|demo-mac).{20}/) || [''])[0]);
   await shot('a2-harnesses-pro');
@@ -436,10 +465,14 @@ try {
   const a = await page.evaluate(() => {
     const chip = document.querySelector('.hm-page [data-hm-backup-count]');
     return { chip: chip ? Number(chip.getAttribute('data-hm-backup-count')) : null, state: chip ? chip.getAttribute('data-state') : null,
-      needs: [...document.querySelectorAll('.hm-need[data-brain="backup"]')].map((n) => n.getAttribute('data-need')).filter((k) => k !== 'backup:incoming').length, line: ((document.querySelector('.hm-pc-link') || {}).textContent || '').replace(/\s+/g, ' ') };
+      // Fix round 1 (audit F2): the 'backup:incoming' filter is REMOVED — no row
+      // tagged Backup at all when the backup has no need.
+      needs: document.querySelectorAll('.hm-need[data-brain="backup"]').length,
+      stale: [...document.querySelectorAll('.hm-need')].filter((n) => /saved newer notes/.test(n.textContent)).length, line: ((document.querySelector('.hm-pc-link') || {}).textContent || '').replace(/\s+/g, ' ') };
   });
   const ar = await railBadge();
-  step('Q0 (a): a fresh change, no need → Home’s chip is the GREY waiting chip, and no Backup need row in Needs you', a.state === 'waiting' && a.chip > 0 && a.needs === 0, JSON.stringify(a));
+  step('F2: after Back up now brought MacBook Pro’s notes in, no "saved newer notes" row is left on Home', a.stale === 0, JSON.stringify(a));
+  step('Q0 (a): a fresh change, no need → Home’s chip is the GREY waiting chip, and no row tagged Backup in Needs you', a.state === 'waiting' && a.chip > 0 && a.needs === 0, JSON.stringify(a));
   step('Q0 (a): the rail draws a GREY count — the same number as the chip — never ◆, never amber', ar.state === 'waiting' && Number(ar.text) === a.chip && !/needs-you/.test(ar.state || ''), JSON.stringify({ ar, chip: a.chip }));
   step('Q0 (a): "Your backup" says the same number', new RegExp('\\b' + a.chip + ' changes? waiting').test(a.line), a.line);
   await shot('h3-home-pending');

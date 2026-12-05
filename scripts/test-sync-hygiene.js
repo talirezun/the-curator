@@ -2262,9 +2262,9 @@ try {
     // Single-argument behaviour must stay byte-identical — test-next-recovery-
     // and-badge.js pins these exact strings.
     assertEq(badge.syncBadgeTitle(0), 'Sync', 'one-arg zero is still the plain title');
-    assertEq(badge.syncBadgeTitle(1), 'Sync — 1 file not backed up yet',
+    assertEq(badge.syncBadgeTitle(1), 'Sync — 1 change not backed up yet',
       'one-arg singular sentence is unchanged');
-    assertEq(badge.syncBadgeTitle(2), 'Sync — 2 files not backed up yet',
+    assertEq(badge.syncBadgeTitle(2), 'Sync — 2 changes not backed up yet',
       'one-arg plural sentence is unchanged');
     assertEq(badge.syncBadgeTitle(0, undefined), 'Sync', 'explicit undefined behaves like the one-arg call');
 
@@ -2273,13 +2273,13 @@ try {
     assertEq(badge.syncBadgeTitle(0, 1), 'Sync — 1 file waiting to pull from GitHub',
       'one incoming file is singular');
     assertEq(badge.syncBadgeTitle(2, 5),
-      'Sync — 2 files not backed up yet; 5 files waiting to pull from GitHub',
+      'Sync — 2 changes not backed up yet; 5 files waiting to pull from GitHub',
       'both directions are named separately in the tooltip');
     assertEq(badge.syncBadgeTitle(0, 0), 'Sync', 'a measured zero incoming adds no clause');
     assertEq(badge.syncBadgeTitle(0, null), 'Sync — could not check GitHub for incoming changes',
       'a FAILED check says so — it never renders as "you are up to date"');
     assertEq(badge.syncBadgeTitle(2, null),
-      'Sync — 2 files not backed up yet; could not check GitHub for incoming changes',
+      'Sync — 2 changes not backed up yet; could not check GitHub for incoming changes',
       'a failed check is reported alongside the local count, not instead of it');
 
     for (const [l, b] of [[0, 5], [2, 5], [0, null], [2, null], [1, 1]]) {

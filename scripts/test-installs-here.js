@@ -64,6 +64,14 @@ asCheckout(REPO2, REPO2_ID, 'demo-laptop');
 // A look-alike: an id file and a package.json, but not a checkout (no bin/curator.js).
 writeFileSync(path.join(LOOKALIKE, 'package.json'), JSON.stringify({ name: 'the-curator' }));
 writeFileSync(path.join(LOOKALIKE, '.curator-install-id'), LOOK_ID + '\n');
+// Place (3): a checkout named ONLY by this computer's own harness entry (the
+// fake home's ~/.claude.json, the my-curator server pointing into it).
+const VIA_HARNESS = path.join(TMP, 'via-harness');
+mkdirSync(VIA_HARNESS, { recursive: true });
+asCheckout(VIA_HARNESS, 'feed03', 'demo-laptop');
+mkdirSync(path.join(VIA_HARNESS, 'mcp'), { recursive: true });
+writeFileSync(path.join(VIA_HARNESS, 'mcp', 'server.js'), '// stand-in\n');
+writeFileSync(path.join(HOME, '.claude.json'), JSON.stringify({ mcpServers: { 'my-curator': { command: process.execPath, args: [path.join(VIA_HARNESS, 'mcp', 'server.js')] } } }, null, 2));
 writeFileSync(path.join(UD, '.curator-config.json'), JSON.stringify({
   domainsPath: DOM, projectRepos: { 'lab/site': REPO2, 'lab/other': LOOKALIKE },
 }, null, 2), { mode: 0o600 });
@@ -110,6 +118,7 @@ try {
   ok(ids.includes(THIS_ID), 'this install (its user data)', JSON.stringify(ids));
   ok(ids.includes(CHECKOUT_ID), '(1) the knowledge folder’s parent checkout is found', JSON.stringify(ids));
   ok(ids.includes(REPO2_ID), '(2) a configured project repository that is a checkout is found', JSON.stringify(ids));
+  ok(ids.includes('feed03'), '(3) a checkout named only by this computer’s own harness entry is found (fix round 1, audit F4)', JSON.stringify(ids));
   ok(!ids.includes(LOOK_ID), 'a configured folder that is NOT a checkout adds nothing', JSON.stringify(ids));
   ok(!ids.includes('bad001') && !ids.includes('f00d01'), 'a computer file or a save never makes an install “here”', JSON.stringify(ids));
   const kinds = new Map(here.map((x) => [x.installId, x.kind]));

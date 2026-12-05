@@ -702,6 +702,28 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
       const cellHtml = STEPS.stepsCell(c, 'Knows The Curator');
       ok(/data-tx-info="prj-st-why-/.test(cellHtml) && /class="tx-vh-panel"/.test(cellHtml) && !/kit-st-line/.test(cellHtml) && cellHtml.includes(escHtml(c.tip.text)), 'N-7: the cell draws the ⓘ and its sentence (reachable by keyboard and screen reader), no prose line', cellHtml.slice(0, 300));
     } else ok(false, 'fixture: the first tool reads "can’t check here" for its skills', JSON.stringify(c));
+    // Fix round 1 (audit F5): the lead and the row's why are two sentences, never "◆.Its".
+    {
+      const STEPS2 = await import('../src/public/next/shared/steps-table.js');
+      const cellText = (STEPS2.stepsCell(c, 'Knows The Curator').match(/class="tx-vh-panel"[^>]*>([\s\S]*?)<\/div>/) || ['', ''])[1].replace(/<[^>]+>/g, '');
+      ok(/◆\. \S/.test(cellText) && !/◆\.\S/.test(cellText), 'F5: "…neither ✓ nor ◆. ‹the why›" — a space between the explainer and the row’s fact', cellText);
+    }
+    // Fix round 1 (audit F8): EVERY "can't check here" cell carries the ⓘ, in every column.
+    {
+      let seen = 0; let tipped = 0; const cols = new Set();
+      for (const f of readdirSync(FXD).filter((x) => x.endsWith('.json'))) {
+        const dd = JSON.parse(readFileSync(join(FXD, f), 'utf8'));
+        for (const t of (dd.tools || [])) {
+          const cells = M.stepsRow(t, dd, { machineWord: 'computer', pro: true }).cells;
+          for (const [k, cc] of Object.entries(cells)) {
+            if (!cc || cc.text !== 'can’t check here') continue;
+            seen++; cols.add(k);
+            if (cc.tip && /^prj-st-why-/.test(cc.tip.id) && cc.tip.text.length > 10) tipped++;
+          }
+        }
+      }
+      ok(seen > 0 && tipped === seen && cols.size >= 2, 'F8: every "can’t check here" cell, in every column (' + [...cols].join(', ') + '), carries its ⓘ (' + tipped + '/' + seen + ')');
+    }
     // Never-hide: the sentence is reachable in BOTH modes (Simple draws the same table when there is no grid).
     const simpleNoGrid = P.agentsPanel({ ...agentsModel(false), table: M.stepsTableModel(d, { machineWord: 'computer', pro: false }), grid: null });
     const proNoGrid = P.agentsPanel({ ...agentsModel(true), table: M.stepsTableModel(d, { machineWord: 'computer', pro: true }), grid: null });

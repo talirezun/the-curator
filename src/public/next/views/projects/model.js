@@ -43,6 +43,8 @@ export { effectiveFile };
 
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 /** A why, as a sentence: capital first, a full stop last (an ⓘ reads as prose). */
+/** A step's why CODE, in a person's words (never the code on screen). */
+const WHY_CANT = Object.freeze({ 'no-folder': 'This project’s folder is not set on this computer, so its instruction file cannot be read here' });
 const sentenceCase = (w) => { const t = String(w || '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.') : ''; };
 const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : (many || one + 's'));
 
@@ -2156,7 +2158,12 @@ export function stepsRow(t, data, o = {}) {
   const mine = itemsHere(t, data);
   const itemOf = (key) => mine.find((f) => stepKeyOfItem(f) === key) || null;
   const st = harnessState(t, data, o);
-  const cellOf = (x, f, ok, extra = {}) => {
+  // v4.12.1 fix round 1 (audit F8): EVERY "can't check here" cell is a marker
+  // + ⓘ with its why — not only the skills column (N-7).
+  const whyTip = (x, col, more) => ({ id: 'prj-st-why-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-') + (col === 'curator' ? '' : '-' + col),
+    text: [sentenceCase(WHY_CANT[x.why] || (x.why && !/^[a-z]+(-[a-z]+)+$/.test(x.why) ? x.why : 'not readable from here')), more || ''].filter(Boolean).join(' ') });
+  const cellOf = (x, f, ok, extra = {}, col = '') => {
+    if (x && x.state === 'cant' && col && !extra.tip) extra = { ...extra, tip: whyTip(x, col) };
     if (!x) return { kind: 'unknown', text: 'unknown' };
     if (x.state === 'done') return { kind: 'ready', ...ok };
     if (x.state === 'fix') return { kind: 'needs-you', text: f ? String(reasonWordOfItem(f) || 'needs a fix').toLowerCase() : 'needs a fix', ...extra };
@@ -2170,7 +2177,7 @@ export function stepsRow(t, data, o = {}) {
   const sf = itemOf('save');
   const hereAt = ownSaveHereAt(t, data);
   const cells = {
-    connected: cellOf(by.mcp, itemOf('mcp'), {}),
+    connected: cellOf(by.mcp, itemOf('mcp'), {}, {}, 'connected'),
     // H10 (fix round 2): "can't check here" says why — and, when the harness
     // resumes anyway, why that still holds (resuming needs its save from
     // here, its connection and current instructions, not a readable skills
@@ -2180,14 +2187,14 @@ export function stepsRow(t, data, o = {}) {
     curator: by.skills && by.skills.state === 'cant'
       ? cellOf(by.skills, itemOf('skills'), {}, { tip: { id: 'prj-st-why-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'),
         text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It still resumes: it saved from here.' : ''].filter(Boolean).join(' ') } })
-      : cellOf(by.skills, itemOf('skills'), {}),
+      : cellOf(by.skills, itemOf('skills'), {}, {}, 'curator'),
     project: by.block && by.block.state === 'fix' && rec
       ? { kind: 'needs-you', text: fw.kind === 'needs-you' ? fw.word : 'needs a fix', line: file }
-      : cellOf(by.block, itemOf('block'), { line: file + (fw.kind === 'ready' ? ' · ' + fw.word : '') }, { line: file }),
+      : cellOf(by.block, itemOf('block'), { line: file + (fw.kind === 'ready' ? ' · ' + fw.word : '') }, { line: file }, 'project'),
     saved: by.save && by.save.state === 'fix' && sf
       ? { kind: 'needs-you', text: 'another name', line: [isStr(sf.at) ? shortAge(sf.at) + ' ago' : '', isStr(sf.scope) ? 'under “' + sf.scope + '”' : ''].filter(Boolean).join(', ') }
       : by.save && by.save.state === 'done' && hereAt ? { kind: 'ready', text: shortAge(hereAt) }
-        : cellOf(by.save, sf, {}),
+        : cellOf(by.save, sf, {}, {}, 'saved'),
   };
   // The step it is on carries the amber (as hereCell did for the grid): a
   // harness that needs you never shows its outcome amber over grey cells.

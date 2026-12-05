@@ -615,15 +615,19 @@ try {
 
   // ── 10a. The rail's footer is named for what it shows (fix round A, gate:
   //    "52" on Backup read as errors; the theme icon had no label). ─────────
-  // v4.12.0 OQ-3: the badge is ◆ N for NEEDS only — this world has changes
-  // waiting and no need, so there is NO badge; the count is the button's
-  // name and its visible tooltip.
-  step('the Backup rail item: no badge without a need (OQ-3); "N files not backed up yet" is its name and tooltip, for a pointer and a screen reader', await page.evaluate(() => {
+  // v4.12.1 (owner F1) SUPERSEDES OQ-3 — RETIRED BY NAME 'the Backup rail
+  // item: no badge without a need (OQ-3); "N files not backed up yet" is its
+  // name and tooltip, for a pointer and a screen reader'. This world has
+  // changes waiting and no need: a GREY count (never ◆), the same N in its
+  // name and visible tooltip, in CHANGES (fix round 1, F6).
+  step('the Backup rail item: a GREY count while changes wait and nothing is wrong (F1); "N changes not backed up yet" is its name and tooltip, for a pointer and a screen reader', await page.evaluate(() => {
     const b = document.querySelector('#rail .rail-btn[data-view="sync"]');
-    const noBadge = !!b && !b.querySelector('.rail-badge');
+    const g = b && b.querySelector('.rail-badge');
+    const n = (b && (b.getAttribute('aria-label') || '').match(/(\d+) changes? not backed up yet/)) || null;
+    const noBadge = !!g && g.getAttribute('data-state') === 'waiting' && !!n && g.textContent.trim() === n[1];
     // Gate final #9: for a pointer it is a VISIBLE tooltip (data-tip, drawn on
     // hover and focus), the native title dropped so the two never show at once.
-    return noBadge && /\d+ files? not backed up yet/.test(b.getAttribute('aria-label') || '') && /\d+ files? not backed up yet/.test(b.getAttribute('data-tip') || '')
+    return noBadge && /\d+ changes? not backed up yet/.test(b.getAttribute('aria-label') || '') && /\d+ changes? not backed up yet/.test(b.getAttribute('data-tip') || '')
       && !b.hasAttribute('title') && getComputedStyle(b, '::after').display === 'none';
   }), await page.evaluate(() => { const b = document.querySelector('#rail .rail-btn[data-view="sync"]'); return b && b.getAttribute('aria-label'); }));
   step('the theme button says what it does', await page.evaluate(() => /^Switch to (light|dark) theme$/.test((document.getElementById('rail-theme-toggle') || {}).getAttribute?.('aria-label') || '')));

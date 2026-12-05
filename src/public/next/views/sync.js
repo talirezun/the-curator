@@ -578,12 +578,7 @@ registerView('sync', {
     unsubscribePro = onProChange(() => { if (isCurrentMount(mountToken)) render(mountToken); });
     // v4.12.1 (owner F1): a status reading the rail's poll or Home asked for
     // lands here too — the page's count is the rail's count, never a second.
-    unsubscribeStatus = onSyncStatus((r) => {
-      if (!r || r.origin === 'backup' || !isCurrentMount(mountToken) || state.loading) return;
-      if (!(r.ok && r.data && typeof r.data.configured === 'boolean')) return;
-      applyStatusReading(mountToken, r);
-      paintIdle(mountToken);
-    });
+    unsubscribeStatus = onSyncStatus((r) => onBackupSyncStatus(mountToken, r));
 
     return () => {
       if (unsubscribePro) { unsubscribePro(); unsubscribePro = null; }
@@ -789,6 +784,15 @@ async function loadStatus(token) {
   // rail and Home repaint from the same answer, so the three never disagree.
   const r = await readSyncStatus({ origin: 'backup' });
   applyStatusReading(token, r);
+}
+
+/** v4.12.1 (owner F1): a status reading the rail's poll or Home asked for
+ *  lands on this page too — the page's count is the rail's count. */
+function onBackupSyncStatus(mountToken, r) {
+  if (!r || r.origin === 'backup' || !isCurrentMount(mountToken) || state.loading) return;
+  if (!(r.ok && r.data && typeof r.data.configured === 'boolean')) return;
+  applyStatusReading(mountToken, r);
+  paintIdle(mountToken);
 }
 
 /** One status reading → this page's state (loadStatus's, and every reading

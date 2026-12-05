@@ -128,7 +128,14 @@ A.use(); append(A.domains, 'd/wiki/.health-dismissed.jsonl', '{"type":"orphans",
 B.use(); await pull(); append(B.domains, 'd/wiki/.health-dismissed.jsonl', '{"type":"orphans","slug":"b2","dismissedAt":"2026-11-02"}\n');
 A.use(); append(A.domains, 'd/wiki/.health-dismissed.jsonl', '{"type":"orphans","slug":"a3","dismissedAt":"2026-11-03"}\n'); await sync.sync();
 B.use(); await sync.sync();
+// v4.12.1 fix round 1 (audit F2 b): a successful pull forgets the last remote
+// OBSERVATION (the incoming file list the setup check reads): after the merge
+// those files are here, and Home must stop asking for Back up now.
+const TS = await import('../src/brain/tray-summary.js');
+TS.noteRemoteStatus({ configured: true, remoteChecked: true, behindFiles: 1, files: ['d/state/p/claude-code/bbbb02/current.md'], checkedAt: new Date().toISOString() });
+ok(TS.readRemoteIncoming() && TS.readRemoteIncoming().files.length === 1, 'F2 control: a remote observation is kept before the pull');
 A.use(); await pull();
+ok(TS.readRemoteIncoming() === null, 'F2: a successful pull forgets the remote observation (no stale "saved newer notes")', JSON.stringify(TS.readRemoteIncoming()));
 const subjectsA = commits(A).map((k) => k.s);
 const subjectsB = commits(B).map((k) => k.s);
 const all = [...new Set([...subjectsA, ...subjectsB])];

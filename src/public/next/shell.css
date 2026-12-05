@@ -3093,7 +3093,7 @@ body.guide-docked .main {
 
 /* ── THE BACKUP BADGE'S TOOLTIP (gate final #9) ─────────────────────────────
    The rail's Backup count is explained where it is: a visible tooltip on
-   hover and keyboard focus ("17 files not backed up yet"), from data-tip
+   hover and keyboard focus ("17 changes not backed up yet"), from data-tip
    (app.js paints it, and drops the native title while it is set). Not on
    the phone menu, where the panel itself is the explanation. */
 .rail-btn[data-view="sync"][data-tip]::after {
