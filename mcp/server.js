@@ -23,7 +23,8 @@ import { readFileSync } from 'node:fs';
 import { registerTools, tools } from './tools/index.js';
 import { toolSignature } from './tool-signature.js';
 import { setCliDomainsDir } from '../src/brain/config.js';
-import { appendSessionLine, setSessionIdentity } from '../src/brain/mcp-usage.js';
+import { appendSessionLine, setSessionIdentity, setSessionApp } from '../src/brain/mcp-usage.js';
+import { detectOwnApp } from '../src/brain/mcp-bridge-status.js';
 import { readClientName } from '../src/brain/mcp-clients.js';
 
 const args = process.argv.slice(2);
@@ -163,8 +164,18 @@ try {
 //
 // What remains unreachable, stated: a bridge that neither initialises nor
 // calls a tool writes nothing — but that is a process no client has used.
+// v4.13.0 (CONTRACT §1.1): WHICH APP STARTED THIS BRIDGE — one argv-only,
+// read-only `ps` read at start (≤ 3 s, never throws, stdout-free), its answer
+// allow-listed to an adapter id or `other` and recorded as the session line's
+// `app`. Started here, NOT awaited: the client is served at once. Only the
+// fire-and-forget session-line WRITE below waits for it (bounded), so the line
+// can carry it; nothing in mcp/ ever reads or branches on the value.
+const ownAppReady = detectOwnApp().then((a) => { if (a) setSessionApp(a); }).catch(() => {});
+
 server.oninitialized = () => {
-  try { appendSessionLine({ client: readClientName(null, server) }); } catch { /* never fatal */ }
+  ownAppReady.finally(() => {
+    try { appendSessionLine({ client: readClientName(null, server) }); } catch { /* never fatal */ }
+  });
 };
 
 const transport = new StdioServerTransport();

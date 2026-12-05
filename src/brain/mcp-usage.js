@@ -152,6 +152,7 @@ import {
   APP_ROOT, getBundleUserDataDir, getMcpUsageLogPath, getUserDataDir, isBundleInstall,
 } from './paths.js';
 import { labelForClient, normaliseStoredClient } from './mcp-clients.js';
+import { listHarnesses } from './harness-adapters.js';
 
 /** Rotate at this size; one previous generation is kept as `<path>.1`. */
 export const MAX_LOG_BYTES = 1024 * 1024;
@@ -175,7 +176,35 @@ export const LINE_KEYS_ALWAYS = LINE_KEYS.slice(0, 7);
 export const LINE_KEYS_OPTIONAL = LINE_KEYS.slice(7);
 
 /** The SESSION line's keys, in emission order. `via` is optional here too. */
-export const SESSION_LINE_KEYS = ['ts', 'ev', 'sid', 'client', 'via', 'pid', 'v', 'tsig'];
+export const SESSION_LINE_KEYS = ['ts', 'ev', 'sid', 'client', 'via', 'pid', 'v', 'tsig', 'app'];
+
+/**
+ * v4.13.0 (N-4, CONTRACT §1.1) — A NAMED WIDENING of the session line: `app`,
+ * the adapter id of the first app or vendor CLI found walking THIS bridge's
+ * parent processes (`detectOwnApp` in mcp-bridge-status.js, one argv-only `ps`
+ * read at bridge start). It is what lets a session that never saved still be
+ * attributed (the Claude app's Code tab reports a client name nobody has
+ * observed, so it is logged `other`).
+ *
+ * ALLOW-LISTED, like `client`: the value is an adapter id from
+ * `listHarnesses()` or the literal `other`; anything else is DROPPED (never
+ * written, never coerced). No process name, path or argv ever reaches the
+ * line. ≤ BRIDGE_APP_MAX characters, so MAX_LINE_BYTES stays a proof:
+ * 182 + `,"app":"…"` (9 + 24) = 215 bytes, and the coupled first write is
+ * 215 + 291 + 2 = 508, still under the 512-byte PIPE_BUF floor.
+ * Nothing in mcp/ branches on it (test-mcp-usage.js §11 sweeps for it).
+ */
+export const BRIDGE_APP_MAX = 24;
+export const BRIDGE_APP_OTHER = 'other';
+
+/** The allow-list result for an app id, or null (drop the key). */
+export function normaliseBridgeApp(v) {
+  if (typeof v !== 'string' || !v || v.length > BRIDGE_APP_MAX) return null;
+  if (v === BRIDGE_APP_OTHER) return BRIDGE_APP_OTHER;
+  let ids = [];
+  try { ids = listHarnesses(); } catch { ids = []; }
+  return ids.includes(v) ? v : null;
+}
 
 /**
  * THE BRIDGE'S IDENTITY ON ITS SESSION LINE (v3.88.0): `pid`, `v` (the
@@ -197,6 +226,8 @@ export function normaliseBridgeIdentity(o) {
   if (Number.isInteger(o.pid) && o.pid > 0 && o.pid <= BRIDGE_PID_MAX) out.pid = o.pid;
   if (typeof o.v === 'string' && BRIDGE_VERSION_RE.test(o.v)) out.v = o.v;
   if (typeof o.tsig === 'string' && BRIDGE_TSIG_RE.test(o.tsig)) out.tsig = o.tsig;
+  const app = normaliseBridgeApp(o.app);
+  if (app) out.app = app;
   return out;
 }
 
@@ -208,6 +239,17 @@ let _identity = {};
  */
 export function setSessionIdentity(o) {
   _identity = normaliseBridgeIdentity(o);
+}
+
+/**
+ * v4.13.0: the bridge's parent app, known a few milliseconds after start (a
+ * `ps` read). Joins the identity; the session line written after it carries
+ * it. A line written before it (a tool call faster than `ps`) goes without —
+ * `app` is then ABSENT, which reads as "not determined", never as `other`.
+ */
+export function setSessionApp(app) {
+  const a = normaliseBridgeApp(app);
+  if (a) _identity = { ..._identity, app: a };
 }
 
 /** TEST-ONLY: forget the identity, as a process that never set one. */
@@ -340,6 +382,12 @@ export function __newSessionIdForTest() {
  *   + tool line + 2 newlines) is 182 + 291 + 2 = 475 bytes, under the 512-byte
  *   PIPE_BUF floor, so the O_APPEND atomicity argument still holds.
  *
+ * v4.13.0 adds `app` (BRIDGE_APP_MAX = 24, allow-listed):
+ *
+ *   ,"app":"…"    33   (8 + 24 + 1 quote)
+ *   182 + 33 = 215; the coupled first write is 215 + 291 + 2 = 508 bytes,
+ *   still under the 512-byte PIPE_BUF floor.
+ *
  * **THIS NUMBER MOVED IN v3.63.0: 200 → 300**, and it had to. `sid` is 21
  * bytes and `project` is 77, so the v3.61.0 worst case of 193 becomes 291
  * whatever else is traded away — there is no arrangement of these fields that
@@ -471,10 +519,12 @@ export function buildSessionLine(entry, nowIso) {
     pid: e.pid !== undefined ? e.pid : _identity.pid,
     v: e.v !== undefined ? e.v : _identity.v,
     tsig: e.tsig !== undefined ? e.tsig : _identity.tsig,
+    app: e.app !== undefined ? e.app : _identity.app,
   });
   if (id.pid !== undefined) rec.pid = id.pid;
   if (id.v !== undefined) rec.v = id.v;
   if (id.tsig !== undefined) rec.tsig = id.tsig;
+  if (id.app !== undefined) rec.app = id.app;
   return JSON.stringify(rec);
 }
 
@@ -760,7 +810,8 @@ function parseLines(text) {
         // what makes a bridge's tool list "unknown" rather than "same".
         ...(() => {
           const id = normaliseBridgeIdentity(rec);
-          return { pid: id.pid ?? null, v: id.v ?? null, tsig: id.tsig ?? null };
+          // v4.13.0: `app` re-checked against the allow-list on read too.
+          return { pid: id.pid ?? null, v: id.v ?? null, tsig: id.tsig ?? null, app: id.app ?? null };
         })(),
       });
       continue;

@@ -95,7 +95,7 @@ import path from 'node:path';
 import { appPath } from './paths.js';
 import { APP_BUNDLES, cliBinFor, isClaudeDesktopExe, powershellPath, probesDisabled } from './harness-detect.js';
 import { adapterFor, listHarnesses } from './harness-adapters.js';
-import { readUsageLinesUnion } from './mcp-usage.js';
+import { readUsageLinesUnion, VIA_ENV_VAR, VIA_SELF_TEST, normaliseBridgeApp, BRIDGE_APP_OTHER } from './mcp-usage.js';
 
 /** `ps` is given this long before it is abandoned. It answers in ~15 ms. */
 export const PS_TIMEOUT_MS = 3000;
@@ -601,4 +601,74 @@ export async function detectBridgeProcesses(deps = {}) {
   const stale = bridges.filter((b) => b.tools === 'different')
     .map((b) => ({ pid: b.pid, startedAt: b.startedAt, ageMs: b.ageMs }));
   return { ...base, checked: true, reason: null, running: bridges.length, stale, bridges };
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.13.0 (CONTRACT §1.1) — THIS bridge's own parent app, for its session line
+// ─────────────────────────────────────────────────────────────────────────
+
+/** The bridge waits at most this long for its own `ps` read; then `app` is absent. */
+export const OWN_APP_TIMEOUT_MS = 3000;
+
+/**
+ * TEST-ONLY SEAM. Under a test world (`CURATOR_TEST_USER_DATA_DIR` set) the
+ * bridge NEVER reads the real process list: with `CURATOR_TEST_BRIDGE_PS`
+ * naming a file, that file's text stands in for `ps`'s output (`{{PID}}` is
+ * replaced by the bridge's own pid, so a suite can place it under a stub
+ * parent); without it, detection is off and `app` is absent.
+ */
+export const TEST_BRIDGE_PS_ENV = 'CURATOR_TEST_BRIDGE_PS';
+
+/**
+ * The adapter id of the first app or vendor CLI above THIS process, for the
+ * session line's `app` (mcp-usage.js `setSessionApp`):
+ *
+ *   an id from listHarnesses()  — a known app / CLI started this bridge
+ *   'other'                     — the chain was walked and ended in no known app
+ *   undefined                   — NOT DETERMINED (no listing, a broken chain,
+ *                                 a timeout, the self-test): the key stays absent
+ *
+ * Read-only, argv-only (`readTable` — `execFile` with fixed arguments, never a
+ * shell), bounded by OWN_APP_TIMEOUT_MS, never throws, never writes stdout.
+ * The caller does not await it before serving: `mcp/server.js` only delays the
+ * fire-and-forget session-line WRITE by it, never `initialize` or a reply.
+ */
+export async function detectOwnApp(deps = {}) {
+  try {
+    const env = deps.env || process.env;
+    // The app's own self-test (`via: self-test`) is never attributed to an app.
+    if (env[VIA_ENV_VAR] === VIA_SELF_TEST) return undefined;
+    const platform = deps.platform || process.platform;
+    if (platform !== 'darwin' && platform !== 'win32' && platform !== 'linux') return undefined;
+    const pid = Number.isInteger(deps.pid) ? deps.pid : process.pid;
+    let exec = deps.execFile || null;
+    if (!exec && env.CURATOR_TEST_USER_DATA_DIR) {
+      const stub = env[TEST_BRIDGE_PS_ENV];
+      if (!stub) return undefined;
+      exec = (file, args, opts, cb) => {
+        try { cb(null, readFileSync(stub, 'utf8').split('{{PID}}').join(String(pid))); } catch (err) { cb(err, ''); }
+      };
+    }
+    const timeoutMs = Number.isFinite(deps.timeoutMs) ? deps.timeoutMs : OWN_APP_TIMEOUT_MS;
+    let timer = null;
+    const res = await Promise.race([
+      // `__realExecFile`: TEST-ONLY spy standing in for the real runner, so a
+      // suite can prove the test-world guard above never reaches it.
+      readTable(platform, exec ? { execFile: exec } : (deps.__realExecFile ? { execFile: deps.__realExecFile } : {})),
+      new Promise((resolve) => { timer = setTimeout(() => resolve({ error: 'timeout' }), timeoutMs); }),
+    ]);
+    if (timer) clearTimeout(timer);
+    if (!res || res.error || !Array.isArray(res.rows)) return undefined;
+    const table = new Map(res.rows.map((r) => [r.pid, r]));
+    const row = table.get(pid);
+    if (!row) return undefined;
+    // selfPid -1: inside the bridge there is no web-server pid to compare with;
+    // The Curator's own bundle in the chain still reads as the self-test.
+    const app = parentAppFor(row, table, platform, -1);
+    if (!app || app.selfTest || app.checked !== true) return undefined;
+    if (app.id) return normaliseBridgeApp(app.id) || BRIDGE_APP_OTHER;
+    return BRIDGE_APP_OTHER;
+  } catch {
+    return undefined;
+  }
 }
