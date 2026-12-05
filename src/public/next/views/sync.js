@@ -789,7 +789,10 @@ async function loadStatus(token) {
 /** v4.12.1 (owner F1): a status reading the rail's poll or Home asked for
  *  lands on this page too — the page's count is the rail's count. */
 function onBackupSyncStatus(mountToken, r) {
-  if (!r || r.origin === 'backup' || !isCurrentMount(mountToken) || state.loading) return;
+  // Not while the page's own reads are out (loading, or revalidating a kept
+  // read): they land the same or a newer reading and paint once (the one
+  // checking mark of e2e-navigation SY).
+  if (!r || r.origin === 'backup' || !isCurrentMount(mountToken) || state.loading || state.revalidating) return;
   if (!(r.ok && r.data && typeof r.data.configured === 'boolean')) return;
   applyStatusReading(mountToken, r);
   paintIdle(mountToken);
