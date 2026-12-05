@@ -4402,9 +4402,25 @@ beside the map with the same numbers.
 wrote — no extra AI call. Map on or off is remembered **on this computer**: with it on, every new
 answer opens with the map.
 
+**Connect two notes.** The map's head offers **Connect two notes** on every answer. It switches the
+map to *The answer's pages · Connect two notes* with two page pickers (the path starts at the
+answer's first page; pick the second). The map then numbers each step of the path and a list beside
+it says *"5 steps · 6 pages · 2 domains"*, one row per page with its domain and type. The path may
+step into another domain only where both domains have a page with the same name, and the list says
+*"same name in two domains"* where it does. Finding the path is **free** — *"Free · worked out from
+your links on this computer"*: no AI, nothing sent. Press a step to read it. One button costs
+something, and says how much on its face: **Ask about this link · ≈ $x–$y** sends an ordinary
+question about the path to Ask (the same estimate as the line under the composer); nothing is spent
+until you press it. *The answer's pages* switches back.
+
 **Simple and Pro.** Pro adds data, never a warning: each source's type and file, *"linked from N
-pages"*, and an **Also read** line naming the pages read but not quoted (for answers asked in this
-session).
+pages"* (how many other pages link **to** it — the same number the Domain page shows), and an
+**Also read** line naming the pages read but not quoted (for answers asked in this session). Pro's
+map has three switches under its head line — **Read pages** (on: the pages read glint), **Earlier in
+this chat (N)** (the pages earlier answers in this chat quoted, faintly) and **All links** (every
+link, faintly) — and a card on a number you point at (type, *"linked from N pages"*, file,
+**Open**). A switch you changed is said in the head line in both modes (*"· all links shown"*), and
+it is kept on this computer.
 
 #### How much the map draws on this computer
 

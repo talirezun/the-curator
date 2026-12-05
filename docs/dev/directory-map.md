@@ -507,5 +507,8 @@ src/brain/constellation-jobs.js   — the idle-only background job (one domain a
 src/brain/constellation-worker.js — the worker_threads entry (pure CPU)
 src/brain/constellation-path.js   — Connect: binary-heap Dijkstra, hub penalty, bridges
 src/routes/constellation.js       — /api/constellation/{:domain/layout,landmarks,path,status} (read-only)
-scripts/fixtures/constellation/   — synthetic brains for the Constellation suites
+scripts/fixtures/constellation/   — synthetic brains for the Constellation suites (world.mjs in memory;
+                                    write-world.mjs on disk as wiki pages; answers.json for the stub)
+src/public/next/shared/constellation/ — the map's stage (stage.js), ladder (tiers.js), labels, words (model.js)
+src/public/next/views/chat/map.js — the Map beside Ask's controller (split, full screen, Connect, chips)
 ```

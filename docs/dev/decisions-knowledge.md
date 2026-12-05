@@ -138,10 +138,10 @@ The wiki write pipeline and Health, ingest, chat and compile, and sync / Shared 
   `test-constellation-graph.js` proves the directed link set byte-identical to
   `getBacklinks()` over every page of the demo workspace.
 - **Where it lives.** `paths.js getConstellationDir()` = `<user data>/.constellation/<domain>.json`,
-  never under `domains/`, never synced, in the app `.gitignore`. NOT in
-  `sync.js DOMAINS_GITIGNORE_RULES` (sync.js was owned by another package when
-  this landed): an install whose knowledge folder IS the user-data folder would
-  sync it — add `'.constellation/'` beside `.duplicate-checks/` there.
+  never under `domains/`, never synced, in the app `.gitignore`, and (integration)
+  in `sync.js DOMAINS_GITIGNORE_RULES` beside `.duplicate-checks/`, for an install
+  whose knowledge folder IS the user-data folder (`test-sync-hygiene.js` 15e2:
+  `git add -A` stages the domain and never `.constellation/`).
 - **Who writes.** Only the background job (`constellation-jobs.js`) writes the
   cache; every `/api/constellation` route is read-only and answers from the
   cache at once (202 while none exists, the last map marked `stale` while the
@@ -161,6 +161,19 @@ The wiki write pipeline and Health, ingest, chat and compile, and sync / Shared 
 - **Connect** (`constellation-path.js`): binary-heap Dijkstra (10k pages well
   under 50 ms), +8 for entering a hub (not at the end), +3 for a same-name
   bridge; bridges are the only cross-domain step (`bridgesFromGraphs`).
+- **"linked from N pages" is `linksIn`** (integration): the pages linking TO a
+  page, = `wikiPageStats().linksIn` (the Domain page's number). `degree` counts
+  neighbours both ways and is never said as "linked from"; the faint ring
+  ("linked from many pages") needs `hub` AND `linksIn >= 30`.
+- **Client rules** (integration, 2026-12-05). ONE numbering (a badge's number is
+  the Sources number; the final Sources govern); ONE head band in Ask (the
+  stage's own head is off, `head: false`); ONE words file
+  (`shared/constellation/model.js`); no quoted number hidden or covered
+  (`labels.js edgePlace`; the still drawing fits its core and puts a far page
+  on the edge, `viz.js cstFit`); Connect is free and local and its one paid
+  follow-up is an ordinary Ask priced with the composer's own estimate — no new
+  money path; Pro's chips change only what the map draws and a non-default one
+  is said in Simple.
 - **The `read` frame (CN-7).** `sendMessage(…, { onRead })` hands the caller the
   paths `buildPrompt` just selected, before `generateText`; only the SSE route
   passes it and emits `{type:'read', domain, pages}` once. No second retrieval,
