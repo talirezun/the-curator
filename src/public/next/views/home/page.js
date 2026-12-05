@@ -19,7 +19,7 @@ import { count } from '../../shared/labels.js';
 import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
-import { BRAIN_NAMES, HOME_BRAINS, homeClearLine, PRESENCE_WORDS } from './model.js';
+import { BRAIN_NAMES, HOME_BRAINS, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW } from './model.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -43,16 +43,48 @@ function fixButton(it) {
     id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'), attrs });
 }
 
-function needsList(items) {
-  if (!items.length) return '';
-  const rows = items.map((it) => '<li class="hm-need" data-state="needs-you" data-brain="' + esc(it.brain) + '" data-need="' + esc(it.key) + '">' +
+/** v4.13.0 (N-8): "Not now · back in 3 days" — a quiet press on a SNOOZABLE
+ *  row only (the model decides; a Backup need, a send, a failure never). */
+function notNowButton(it) {
+  if (!it.snoozable) return '';
+  return button({ kind: 'quiet', size: 'sm', label: NOT_NOW, icon: 'clock',
+    id: 'hm-snooze-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'), attrs: { 'data-hm-act': 'snooze', 'data-hm-key': it.key } });
+}
+
+/** The snoozed line under the list: "2 snoozed · back Tue 8 Dec  ‹what›  Show".
+ *  Snoozed needs leave the ◆ counts but stay visible (N-8), in both modes. */
+export function snoozedLineHtml(line) {
+  if (!line) return '';
+  return '<p class="hm-snoozed" data-hm-snoozed="' + line.count + '" data-never-pro>' + icon('clock', { size: 14 })
+    + '<span class="hm-snoozed-count">' + esc(line.words) + '</span>'
+    + (line.what ? '<span class="hm-snoozed-what">' + esc(line.what) + '</span>' : '')
+    + '<button type="button" class="kit-link hm-snoozed-show" id="hm-snoozed-show" data-hm-act="snoozed-show">Show</button></p>';
+}
+
+function needRowHtml(it, fixHtml, detailHtml) {
+  return '<li class="hm-need" data-state="needs-you" data-brain="' + esc(it.brain) + '" data-need="' + esc(it.key) + '"' + (it.snoozable ? ' data-snoozable="1"' : '') + '>' +
     (it.brain === 'backup' ? '<span class="kit-brain-tile hm-backup-tile" aria-hidden="true">' + icon('sync', { size: 15 }) + '</span>' : brainTile(it.brain)) +
     '<span class="hm-need-text"><span class="hm-need-title">' + esc(it.title) + '</span>' +
-      '<span class="hm-need-detail"><span class="hm-need-brain">' + esc(BRAIN_NAMES[it.brain]) + '</span>' + (it.detail ? ' · ' + esc(it.detail) : '') + '</span></span>' +
-    '<span class="hm-need-fix">' + fixButton(it) + '</span></li>').join('');
+      '<span class="hm-need-detail"><span class="hm-need-brain">' + esc(BRAIN_NAMES[it.brain]) + '</span>' + detailHtml + '</span></span>' +
+    '<span class="hm-need-fix">' + fixHtml + '</span></li>';
+}
+
+function needsList(items, snoozed) {
+  if (!items.length) return '';
+  const rows = items.map((it) => needRowHtml(it, fixButton(it) + notNowButton(it), it.detail ? ' · ' + esc(it.detail) : '')).join('');
   return '<section class="hm-needs" data-state="needs-you" aria-label="Needs you">' +
     '<h2 class="hm-sec-head">Needs you ' + count(items.length, { need: true }) + '</h2>' +
-    '<ul class="hm-needs-list">' + rows + '</ul></section>';
+    '<ul class="hm-needs-list">' + rows + '</ul>' + snoozedLineHtml(snoozed) + '</section>';
+}
+
+/** The snoozed drawer's body (Show): each snoozed need, its day, Show again. */
+export function snoozedDrawerBody(list, fmtDay) {
+  const rows = (Array.isArray(list) ? list : []).map((it) => needRowHtml({ ...it, snoozable: false },
+    button({ kind: 'secondary', size: 'sm', label: 'Show again', id: 'hm-unsnooze-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'),
+      attrs: { 'data-hm-unsnooze': it.snoozeKey } }),
+    ' · back ' + esc(fmtDay(it.until) || 'later'))).join('');
+  return '<p class="kit-drawer-lede">Out of the ◆ count on this computer until the day shown — sooner if they change.</p>'
+    + '<ul class="hm-needs-list hm-snoozed-list">' + rows + '</ul>';
 }
 
 function card(brain, c, loading) {
@@ -77,13 +109,35 @@ function tipOr(id) {
 
 const MONO = (label) => String(label || '?').split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
 
-/** One harness / chat app on this computer: a mono tile, its name, one line,
- *  and "● in use now" (neutral, from inUseNow only). */
+/** "○ open now" — the off ring in the neutral grey, the live word beside it
+ *  (v4.13.0, N-4: its connection runs here, it is not asking yet). */
+function openNowMark() {
+  return '<span class="kit-mk kit-mk-off hm-mk-open" data-state="off" data-open="1">' + markerShape('off', 12)
+    + '<span class="kit-mk-word">' + esc(PRESENCE_LEGEND[1].word) + '</span></span>';
+}
+/** A row's state on the right: ● in use now · ○ open now · used ‹age›. */
+function stateHtml(c) {
+  if (c.live) return '<span class="hm-pc-state">' + inUseNowMark() + '</span>';
+  if (c.open) return '<span class="hm-pc-state">' + openNowMark() + '</span>';
+  return c.used ? '<span class="hm-pc-state hm-pc-used" data-used="1">' + esc(c.used) + '</span>' : '';
+}
+
+/** One harness / chat app on this computer: a mono tile, its name, its line
+ *  (place · project · what its saves prove), the Claude app's chat as a quiet
+ *  sub-line, and its state (v4.13.0 m1). */
 function chipHtml(c) {
-  return '<li class="hm-pc-chip' + (c.live ? ' is-live' : '') + '" data-presence="' + esc(c.id) + '"' + (c.chat ? ' data-chat-app="1"' : '') + '>'
+  return '<li class="hm-pc-chip' + (c.live ? ' is-live' : '') + '" data-presence="' + esc(c.id) + '" data-pc-state="' + esc(c.state || '') + '"' + (c.chat ? ' data-chat-app="1"' : '') + '>'
     + '<span class="hm-pc-mono" aria-hidden="true">' + esc(c.mono || MONO(c.label)) + '</span>'
-    + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(c.label) + '</span>' + (c.line ? '<span class="hm-pc-line">' + esc(c.line) + '</span>' : '') + '</span>'
-    + (c.live ? inUseNowMark() : '') + '</li>';
+    + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(c.label) + '</span>' + (c.line ? '<span class="hm-pc-line">' + esc(c.line) + '</span>' : '')
+    + (c.sub ? '<span class="hm-pc-line hm-pc-sub" data-chat-line="1">' + esc(c.sub) + '</span>' : '') + '</span>'
+    + stateHtml(c) + '</li>';
+}
+
+/** The legend under the picture (m1): each live word once, with its meaning. */
+function legendHtml() {
+  const mk = (st) => (st === 'in-use-now' ? markerShape('waiting', 10) : st === 'open-now' ? markerShape('off', 10) : '');
+  return '<p class="hm-pc-legend" data-pc-legend="1">' + PRESENCE_LEGEND.map((x) => '<span class="hm-pc-legend-item">' + mk(x.state)
+    + '<strong>' + esc(x.word) + '</strong> <span>' + esc(x.means) + '</span></span>').join('') + '</p>';
 }
 
 /**
@@ -109,20 +163,27 @@ export function presenceHtml(m, o = {}) {
     + '<header class="hm-pc-head">' + icon('computer', { size: 15 }) + '<strong class="hm-pc-title">' + esc(c.name) + '</strong>'
     + '<span class="hm-pc-asof-wrap"><span class="hm-pc-asof">' + esc(c.asOf) + '</span>'
     + infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer' }) + '</span></header>'
-    + (c.saves.length ? '<ul class="hm-pc-chips">' + c.saves.map((s) => '<li class="hm-pc-chip" data-saved="1"><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
+    + (c.saves.length ? '<ul class="hm-pc-chips">' + c.saves.map((s) => '<li class="hm-pc-chip" data-saved="1"' + (s.open ? ' data-open-at-backup="1"' : '') + '><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
       + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(s.label) + '</span><span class="hm-pc-line">' + esc(s.line) + '</span></span></li>').join('') + '</ul>'
       : '<p class="hm-pc-empty">No save from there yet.</p>')
     + (c.waiting ? '<p class="hm-pc-idle hm-pc-waiting" data-hm-waiting>' + markerShape('waiting') + ' ' + esc(c.waiting) + '</p>' : '')
+    // N-5: that computer's own setting, as of its backup — never "live".
+    + (c.auto ? '<p class="hm-pc-idle hm-pc-auto" data-hm-auto-there="1">' + esc(c.auto) + '</p>' : '')
     + '</article>').join('');
-  const link = m.others.length && o.backup
-    ? '<div class="hm-pc-link" aria-hidden="false"><span class="hm-pc-link-node">' + icon('sync', { size: 14 }) + '<span><strong>Your backup</strong><span class="hm-pc-line">' + esc(o.backup) + '</span></span></span></div>'
+  // The backup node between the computers: where it is and what waits from here.
+  const b = o.link;
+  const link = m.others.length && (b || o.backup)
+    ? '<div class="hm-pc-link" aria-hidden="false"><span class="hm-pc-link-node">' + icon('sync', { size: 14 }) + '<span><strong>Your backup</strong>'
+      + (b ? '<span class="hm-pc-line">' + esc(b.where) + '</span>' + (b.waiting ? '<span class="hm-pc-line hm-pc-link-wait" data-hm-link-waiting="1">' + markerShape('waiting', 10) + ' ' + esc(b.waiting) + '</span>' : '<span class="hm-pc-line">' + esc(b.words) + '</span>')
+        : '<span class="hm-pc-line">' + esc(o.backup) + '</span>')
+      + '</span></span></div>'
     : '';
   return '<section class="hm-presence" aria-labelledby="hm-presence-h">'
     + '<div class="hm-sec-bar"><h2 class="hm-sec-head" id="hm-presence-h">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
     // H11: one time window per card — the presence card keeps its own words
     // in both modes; "last 24 hours" is the Activity card's alone.
     + '<span class="hm-sec-aside">' + esc(PRESENCE_WORDS.aside) + '</span></div>'
-    + '<div class="hm-pc-map' + (m.others.length ? '' : ' is-alone') + '">' + here + link + others + '</div></section>';
+    + '<div class="hm-pc-map' + (m.others.length ? '' : ' is-alone') + '">' + here + link + others + '</div>' + legendHtml() + '</section>';
 }
 
 /** The presence picture's place while Home reads (no layout shift on arrival). */
@@ -174,19 +235,19 @@ export function homePageHtml(m) {
       // Fix round 1 (audit low F9): the state is said to a screen reader too,
       // and a change of it is announced politely (the words are a live region).
       + '<span class="hm-backup-chip-word" role="status" aria-live="polite">' + markerShape(m.chip.kind === 'needs-you' ? 'needs-you' : 'waiting', 12)
-      + (m.chip.kind === 'needs-you' ? '<span class="visually-hidden">Backup needs you: </span>' : '') + esc(m.chip.words) + '</span>'
+      + (m.chip.kind === 'needs-you' ? '<span class="visually-hidden">Backup needs you: </span>' : '') + esc(m.chip.words) + '</span>' + (m.chip.auto ? '<button type="button" class="kit-link hm-backup-auto" id="hm-auto-backup" data-hm-act="auto-backup">' + esc(m.chip.auto) + '</button>' : '')
       + button({ kind: 'secondary', size: 'sm', label: BACK_UP_NOW, id: 'hm-back-up-now', attrs: { 'data-hm-act': 'back-up-now' } }) + '</span>'
     : '';
   const statusMark = chip;
   const loadingNeeds = m.loading
     ? '<section class="hm-needs" aria-busy="true"><h2 class="hm-sec-head">Needs you</h2><div class="hm-sk">' + skeletonRows(1) + '<span class="visually-hidden">Reading what needs you…</span></div></section>'
-    : (needs.length ? needsList(needs) : (() => {
+    : (needs.length ? needsList(needs, m.snoozed) : (() => {
       // Reaudit N1: never a ✓ over sources the app has not read.
       // Screen note C4 (v4.12.0): the empty list's line sits in the needs
       // place, under its own head — never a line floating between sections.
       const cl = homeClearLine(m.cards);
       return '<section class="hm-needs hm-needs-clear" aria-label="Needs you"><h2 class="hm-sec-head">Needs you</h2>'
-        + '<p class="hm-clear" data-hm-clear="' + cl.kind + '">' + mark(cl.kind, cl.word) + '</p></section>';
+        + '<p class="hm-clear" data-hm-clear="' + cl.kind + '">' + mark(cl.kind, cl.word) + '</p>' + snoozedLineHtml(m.snoozed) + '</section>';
     })());
   const missing = Array.isArray(m.missing) && m.missing.length
     ? '<p class="hm-quiet">' + esc(m.missing.map((b) => BRAIN_NAMES[b]).join(' and ')) + ' could not be read just now, so ' + (m.missing.length === 1 ? 'it adds' : 'they add') + ' nothing to this list. <button type="button" class="kit-link" data-hm-act="retry">' + esc(CHECK_AGAIN) + '</button></p>'
@@ -209,7 +270,7 @@ export function homePageHtml(m) {
       : (m.loading || m.sublineWait ? '<p class="cn-line hm-sub-wait" aria-hidden="true">' + icon('computer', { size: 14 }) + '<span class="cn-line-k">This computer:</span> <strong class="cn-line-name">Mac</strong> <span class="cn-line-rename">Rename</span></p>' : ''),
     // h1: the picture first (Who is working where), then Needs you, the cards.
     // While loading, its place is held by a skeleton of the same size.
-    body: '<div class="hm-body">' + (m.loading ? presenceWait() : presenceHtml(m.presence, { pro, backup: m.backupLine }) + (pro ? activityHtml(m.activity) : ''))
+    body: '<div class="hm-body">' + (m.loading ? presenceWait() : presenceHtml(m.presence, { pro, backup: m.backupLine, link: m.backupLink }) + (pro ? activityHtml(m.activity) : ''))
       + loadingNeeds + missing + cards + flow + '</div>',
     after: quietLine({ path: (m.folder || 'your knowledge folder') + ' · plain markdown, yours', kind: 'markdown',
       proHint: pro ? '' : 'More in Pro <button type="button" class="kit-link" data-hm-act="pro-on">Turn on Pro</button>' }),

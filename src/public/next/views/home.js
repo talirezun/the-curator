@@ -34,7 +34,109 @@ import { startSyncRun, currentSyncRun } from '../shared/sync-run.js';
 import { readSyncStatus, onSyncStatus, lastSyncStatus } from '../shared/sync-status.js';
 import { requestProject, loadComputers, thisComputerLineHtml, wireThisComputerLineIn } from './memory.js';
 import { fmtAgeSkew as fmtAge } from '../shared/format.js';
-import { keptReadingNeeds, whoResumes } from './projects/model.js';
+import { keptReadingNeeds, whoResumes, harnessState } from './projects/model.js';
+import { drawerContent } from '../shared/drawer.js';
+import { snoozedDrawerBody } from './home/page.js';
+import { openReader, closeReader } from '../app.js';
+import { showToast } from '../shared/toast.js';
+import { requestBackupDrawer } from './sync.js';
+
+// ── v4.13.0 SNOOZE (N-8; CONTRACT §1.8) — this computer only ─────────────
+// The rule (shared/needs-snooze-rule.js, P1's, pure) is loaded on demand: a
+// build without it draws Home as before — nothing snoozable, nothing snoozed
+// (the fail-safe direction: nothing ever leaves the list). The reading is
+// GET /api/needs/snooze; a press is PUT / DELETE and then a fresh reading.
+let snoozeRule = null;
+let snoozeItems = null;
+let snoozeReadAt = 0;
+const SNOOZE_URL = '/api/needs/snooze';
+function loadSnoozeRule() {
+  if (snoozeRule) return Promise.resolve(snoozeRule);
+  return import('../shared/needs-snooze-rule.js')
+    .then((m) => (m && typeof m.isSnoozable === 'function' && typeof m.isSnoozed === 'function' ? (snoozeRule = m) : null))
+    .catch(() => null);
+}
+/** GET /api/needs/snooze → items, or null when it cannot be read (then
+ *  nothing is snoozed and "Not now" is not offered). */
+export async function readNeedsSnooze() {
+  try {
+    const r = await fetch(SNOOZE_URL);
+    const d = r.ok ? await r.json() : null;
+    snoozeItems = d && d.ok === true && Array.isArray(d.items) ? d.items : null;
+  } catch { snoozeItems = null; }
+  snoozeReadAt = Date.now();
+  return snoozeItems;
+}
+/** The last snooze reading (null = not read / not available). */
+export function needsSnoozeItems() { return snoozeItems; }
+
+/** Home's needs as counted: the snoozed ones out of the ◆ counts, still shown. */
+function splitNeeds(data) {
+  return HM.applySnooze(HM.homeNeeds(data), { rule: snoozeRule, items: snoozeItems, now: Date.now() });
+}
+
+/** A need row that names a harness but not its reason word in the title (a
+ *  first save not made yet) gets the harness's P7-4 word — the snooze key's
+ *  reasonId — from the Projects page's own harnessState (ONE source). */
+function withReason(r, reading) {
+  if (!r || !r.tool || / · /.test(String(r.title || ''))) return r;
+  try {
+    const t = (reading && Array.isArray(reading.tools) ? reading.tools : []).find((x) => x && x.id === r.tool);
+    const w = t ? harnessState(t, reading).word : null;
+    return w ? { ...r, reason: w } : r;
+  } catch { return r; }
+}
+
+/** PUT / DELETE one snooze, then a fresh reading and a repaint. A refusal is
+ *  said (a toast) and nothing changes on the page. */
+async function writeSnooze(method, body, token) {
+  let ok = false;
+  let d = null;
+  try {
+    const r = await fetch(SNOOZE_URL, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    try { d = await r.json(); } catch { d = null; }
+    ok = r.ok && d && d.ok === true;
+  } catch { ok = false; }
+  if (!ok) showToast({ key: 'hm-snooze', tone: 'attention', title: method === 'PUT' ? 'Could not snooze this' : 'Could not bring it back', lines: [(d && d.error) || 'Nothing was changed.'] });
+  await readNeedsSnooze();
+  if (homeCache) setHomeNeedsCount(splitNeeds(homeCache).active.length);
+  if (isCurrentMount(token)) paint(token);
+  return ok;
+}
+
+/** Not now: snooze one row for 3 days. Focus lands on the next row's fix (or
+ *  the snoozed line), never on the page body. */
+async function snoozeRow(token, key) {
+  if (!homeCache || !snoozeRule) return;
+  const it = splitNeeds(homeCache).active.find((x) => x.key === key);
+  if (!it || !it.snoozable) return;
+  const fp = typeof snoozeRule.fingerprintOf === 'function' ? snoozeRule.fingerprintOf(HM.snoozeItemOf(it)) : '';
+  await writeSnooze('PUT', { key: it.snoozeKey, fingerprint: fp }, token);
+  const next = document.querySelector('.hm-need [data-hm-act]:not([data-hm-act="snooze"])') || document.getElementById('hm-snoozed-show');
+  if (next && typeof next.focus === 'function') next.focus();
+}
+
+/** Show: the snoozed needs in the right-side drawer, each with Show again. */
+function openSnoozedDrawer(token) {
+  if (!homeCache) return;
+  const split = splitNeeds(homeCache);
+  if (!split.snoozed.length) { closeReader(); return; }
+  const line = HM.snoozedLine(split);
+  const epoch = openReader(drawerContent({
+    kicker: 'Home · snoozed',
+    title: line.words,
+    line: 'Snoozed on this computer only',
+    body: snoozedDrawerBody(split.snoozed, HM.fmtBackDay),
+    returnFocusTo: 'hm-snoozed-show',
+  }), token);
+  if (epoch === -1) return;
+  const root = document.getElementById('reader-root');
+  if (!root) return;
+  root.querySelectorAll('[data-hm-unsnooze]').forEach((b) => b.addEventListener('click', async () => {
+    await writeSnooze('DELETE', { key: b.getAttribute('data-hm-unsnooze') }, token);
+    openSnoozedDrawer(token);
+  }));
+}
 
 /** The last reading, kept across mounts (memory only). */
 let homeCache = null;
@@ -70,6 +172,8 @@ export async function readHome() {
     getJson('/api/presence').catch(() => null),
     getJson('/api/health/background').catch(() => null),
     loadComputers().catch(() => null),
+    // v4.13.0 (N-8): the snooze reading and its rule — both optional.
+    readNeedsSnooze(), loadSnoozeRule(),
   ]);
   const list = memory && Array.isArray(memory.projects) ? memory.projects.slice() : [];
   list.sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || '')));
@@ -91,7 +195,7 @@ export async function readHome() {
       // v4.12.0 (C-3) only the needs of harnesses in use on this computer.
       const k = keptReadingNeeds(reading, keptAt, Date.now(), { hereName: computers && computers.ok === true && computers.thisComputer ? computers.thisComputer.name : null });
       needs = k.state === 'none' ? null : k.reasons;
-      needRows = k.state === 'none' ? null : k.rows;
+      needRows = k.state === 'none' ? null : k.rows.map((r) => withReason(r, reading));
       try { resumes = whoResumes(reading).some((h) => h.kind === 'ready'); } catch { resumes = false; }
     }
     return { domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt };
@@ -108,13 +212,15 @@ export async function readHome() {
 }
 
 function modelOf(data) {
-  const needs = HM.homeNeeds(data);
+  const split = splitNeeds(data);
+  const needs = split.active;
   const s = data.sync;
   return {
-    pro: isPro(), loading: false, needs,
+    pro: isPro(), loading: false, needs, snoozed: HM.snoozedLine(split),
     presence: HM.presenceModel(data.presence),
     activity: HM.activityModel(data.presence),
     // G2: one source with the header and the Backup page (never "backed up" above a change waiting).
+    backupLink: HM.backupLinkModel(s),
     backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     chip: HM.backupChip(s),
@@ -146,7 +252,7 @@ function refresh(token) {
   return readHome().then((data0) => {
     const data = withNewestSync(data0);
     homeCache = data;
-    setHomeNeedsCount(HM.homeNeeds(data).length);
+    setHomeNeedsCount(splitNeeds(data).active.length);
     paint(token);
     // C-7: while the background scan is reading (or has domains waiting),
     // Home looks again in 20 s, so "checking…" turns into the result.
@@ -178,6 +284,11 @@ function onAct(token, el) {
     // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
     case 'fix-next': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true }); navigate('memory'); return;
     case 'backup': navigate('sync'); return;
+    // v4.13.0 (N-8): Not now · back in 3 days, and the snoozed drawer.
+    case 'snooze': snoozeRow(token, el.getAttribute('data-hm-key') || '').catch(() => {}); return;
+    case 'snoozed-show': openSnoozedDrawer(token); return;
+    // §6-4: the ONE automatic-backup switch is in Backup › Connection.
+    case 'auto-backup': requestBackupDrawer('connection'); navigate('sync'); return;
     // OQ-6 / E1 (fix round 2): Back up now starts the run in the shell (the
     // same runner the Backup page uses: its deletion question, its outcome)
     // and shows it on Backup, where it is said as it runs.
@@ -218,7 +329,7 @@ function onHomeSyncStatus(r) {
   if (!r || r.origin === 'home' || !homeCache || !painted || !isCurrentMount(myToken)) return;
   if (!(r.ok && r.data)) return;
   homeCache = { ...homeCache, sync: r.data };
-  setHomeNeedsCount(HM.homeNeeds(homeCache).length);
+  setHomeNeedsCount(splitNeeds(homeCache).active.length);
   paint(myToken);
 }
 onSyncStatus(onHomeSyncStatus);

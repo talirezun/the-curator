@@ -142,7 +142,21 @@ export function healthMark(o) {
   if (n === null) return { kind: 'off', word: 'Health not checked yet' };
   if (n === 0 && free > 0) return { kind: 'off', word: (free === 1 ? '1 free repair' : fmtCount(free) + ' free repairs') + tail };
   if (n === 0) return { kind: 'ready', word: 'Healthy' + tail };
-  return { kind: 'needs-you', word: (n === 1 ? '1 choice waits' : fmtCount(n) + ' choices wait') + tail };
+  const said = (n === 1 ? '1 choice waits' : fmtCount(n) + ' choices wait') + tail;
+  // v4.13.0 (N-8): snoozed on Home ("Not now · back in 3 days", this computer
+  // only) — the same words in GREY with the day it comes back: out of the ◆
+  // counts, never out of sight. `snoozedUntil` is the snooze's ISO `until`.
+  const until = typeof h.snoozedUntil === 'string' ? Date.parse(h.snoozedUntil) : NaN;
+  if (Number.isFinite(until) && until > (Number.isFinite(h.now) ? h.now : Date.now())) {
+    return { kind: 'off', snoozed: true, word: said + ' · snoozed until ' + backDay(until) };
+  }
+  return { kind: 'needs-you', word: said };
+}
+/** "Tue 8 Dec" — the same day form as Home's snoozed line. */
+function backDay(t) {
+  const d = new Date(t);
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' '
+    + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
 }
 
 /**

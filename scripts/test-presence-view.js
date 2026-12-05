@@ -44,10 +44,15 @@ console.log('\n§1 "in use now" — only from inUseNow');
   const m = HM.presenceModel(PRES, { now: NOW });
   ok(m.chips.filter((c) => c.live).map((c) => c.id).join() === 'codex', 'Codex (inUseNow) is the one live chip, and it is first', m.chips.map((c) => c.id + ':' + c.live));
   const h = homeHtml(PRES, false);
-  ok((text(h).match(/in use now/g) || []).length === 1, 'the page says "in use now" once', text(h));
+  // v4.13.0 (m1): the legend says each live word once, so the count is over
+  // the ROWS (the legend's "in use now" is its meaning, not a state).
+  const rowsText = (x) => text(x.replace(/<p class="hm-pc-legend"[^]*?<\/p>/, ''));
+  ok((rowsText(h).match(/in use now/g) || []).length === 1, 'the rows say "in use now" once', rowsText(h));
+  ok(/in use now asked The Curator in the last 10 min/.test(text(h)) && /open now connected, not asking yet/.test(text(h)) && /used ‹age› last asked/.test(text(h)),
+    'the legend says what each live word means (m1)', text(h));
   const p2 = clone(PRES);
   p2.here.forEach((x) => { x.inUseNow = false; x.inUse = true; });
-  ok(!/in use now/.test(text(homeHtml(p2, false))), 'in use (14 days) but no call within 10 min → never "in use now"');
+  ok(!/in use now/.test(rowsText(homeHtml(p2, false))), 'in use (14 days) but no call within 10 min → never "in use now"');
   const p3 = clone(PRES);
   p3.here.find((x) => x.id === 'claude-desktop').inUseNow = true;
   ok(!HM.presenceModel(p3, { now: NOW }).chips.find((c) => c.id === 'claude-desktop').live, 'a chat app is never drawn "in use now" (C-13: its own word)');
@@ -69,8 +74,9 @@ console.log('\n§2 another computer says only what its saves prove');
   const other = nodes(h).find((n) => /MacBook Pro/.test(n));
   ok(!!other, 'the MacBook Pro has its node');
   const t = text(other);
-  ok(/as of its last backup, 20 min ago/.test(t), '"as of its last backup, 20 min ago"', t);
-  ok(/Claude Code saved exhibit-site 25 min ago/.test(t), 'its one save: "Claude Code · saved exhibit-site 25 min ago"', t);
+  // RETIRED BY NAME (v4.13.0, N-5 / words.js AS_OF_BACKUP): "as of its last backup, ‹age›" and "saved ‹project› ‹age›".
+  ok(/as of its backup 20 min ago/.test(t), '"as of its backup 20 min ago"', t);
+  ok(/Claude Code last save exhibit-site 25 min ago/.test(t), 'its one save: "Claude Code · last save exhibit-site 25 min ago"', t);
   // RETIRED BY NAME (v4.12.0 integration, screen note C6): 'the honesty line is on the node' (prose).
   ok(/data-explainer="home\.other-computer"/.test(other) && /we only know what they saved — not their setup/.test(t) && !/hm-pc-honest/.test(other),
     'the honesty is the node\u2019s ⓘ (home.other-computer), not a prose line');
@@ -87,7 +93,8 @@ console.log('\n§2 another computer says only what its saves prove');
 console.log('\n§3 a chat app: on Home with its own word, never in the grid');
 {
   const t = text(homeHtml(PRES, false));
-  ok(/Claude app asked your notes 40 min ago · a chat app/.test(t), 'Home: "Claude app · asked your notes 40 min ago · a chat app"', t);
+  // RETIRED BY NAME (v4.13.0, m1 / N-6): "asked your notes ‹age› · a chat app".
+  ok(/Claude app its chat: last searched your brain 40 min ago/.test(t), 'Home: "Claude app · its chat: last searched your brain 40 min ago"', t);
   const data = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/agents-setup/ready.json'), 'utf8'));
   data.tools.push({ id: 'claude-desktop', label: 'Claude app', kind: 'chat-app', use: { inUse: true, why: 'used', inUseNow: true } });
   const g = M.harnessGrid(data, { machineWord: 'computer', now: NOW });
@@ -100,12 +107,12 @@ console.log('\n§4 "used" means a call, "saved" a save — never swapped');
   const m = HM.presenceModel(PRES, { now: NOW });
   for (const c of m.chips) {
     const src = PRES.here.find((x) => x.id === c.id);
-    if (/\bused\b/.test(c.line)) ok(src && src.kind === 'harness' && !!src.lastUsedAt, c.label + ': "used" stands on a call here (' + c.line + ')');
-    ok(!/\bsaved\b/.test(c.line), c.label + ': a chip on this computer never says "saved" for a call');
+    for (const w of [c.line, c.used]) if (/\bused\b/.test(w)) ok(src && src.kind === 'harness' && !!src.lastUsedAt, c.label + ': "used" stands on a call here (' + w + ')');
+    ok(!/\bsaved\b/.test(c.line + ' ' + c.used), c.label + ': a chip on this computer never says "saved" for a call');
   }
   for (const o of m.others) for (const s of o.saves) {
     const src = PRES.others.find((x) => x.name === o.name).saves.find((x) => x.label === s.label);
-    ok(!!src && /^saved /.test(s.line) && !/\bused\b/.test(s.line), o.name + ' · ' + s.label + ': "saved" stands on a save');
+    ok(!!src && /(^| · )last save /.test(s.line) && !/\bused\b/.test(s.line), o.name + ' · ' + s.label + ': "last save" stands on a save');
   }
   ok(M.useWords({ lastUsedAt: null, lastSavedAt: '2026-12-04T08:00:00.000Z' }, NOW).startsWith('saved') && M.useWords({ lastUsedAt: '2026-12-04T08:00:00.000Z' }, NOW).startsWith('used'),
     'the grid\'s quiet word: a call says "used", only a save says "saved"');
