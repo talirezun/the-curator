@@ -3489,7 +3489,25 @@ async function collisionsAreIdentical(gitDir) {
  * v4.12.0 (C-1): publish this install's computer file. Never throws; returns
  * what publishComputerFile said (or {written:false, reason:'error'}).
  */
-export async function publishThisComputer({ syncConfigured, reason = null } = {}) {
+/**
+ * v4.13.0: the path of one porcelain status line, whether or not the caller's
+ * runner trimmed the line's leading space (" M a" and "M a" both give a).
+ * A quoted path (the escaping of unusual names) is returned as written.
+ */
+export function porcelainPath(line) {
+  return String(line || '').replace(/^\s*[ MADRCU?!]{1,2}\s+/, '');
+}
+
+
+/**
+ * v4.13.0 (CONTRACT §1.6): `heartbeat: true` also records, in the same file,
+ * WHEN this push happened (`seenAt`) and which agent harnesses were open here
+ * at that moment (`open`, from openBridges — read-only, argv-only `ps`). push()
+ * asks for it only when the push sends something else: the heartbeat rides a
+ * backup commit and never makes one of its own (FINDINGS R3: a commit per beat
+ * was the rejected option). `autoBackup` is this install's setting, always.
+ */
+export async function publishThisComputer({ syncConfigured, reason = null, heartbeat = false } = {}) {
   // TEST-ONLY switch for suites that count exact files per push (they predate
   // the computer file); never set in production.
   if (process.env.CURATOR_TEST_NO_COMPUTER_FILE === '1') return { written: false, reason: 'test-off' };
@@ -3507,8 +3525,21 @@ export async function publishThisComputer({ syncConfigured, reason = null } = {}
     try { siblings = (await localInstallsHere()).map((x) => x.installId).filter((x) => x && x !== own); } catch { siblings = []; }
     let setting = null;
     try { setting = getComputerName(); } catch { setting = null; }
+    let autoBackup;
+    try { const { getAutoBackup } = await import('./config.js'); autoBackup = getAutoBackup(); } catch { autoBackup = undefined; }
+    let hb = null;
+    if (heartbeat) {
+      let open = [];
+      try {
+        const { openBridges } = await import('./mcp-bridge-status.js');
+        const r = await openBridges();
+        if (r && r.checked) open = [...new Set(r.bridges.map((b) => b.harnessId).filter(Boolean))].sort().slice(0, 16);
+      } catch { open = []; }
+      hb = { open };
+    }
     return await publishComputerFile({
       domainsDir: getDomainsDir(), installId: own, syncConfigured, setting, siblings, reason,
+      heartbeat: hb, autoBackup,
     });
   } catch (err) {
     console.error('[sync] computer file not published:', scrubPaths(String(err && err.message)));
@@ -3995,14 +4026,38 @@ export async function push(opts = {}) {
   // never fails a backup.
   // Only beside a real domain: a folder with nothing to back up stays so
   // (the "nothing but a nested repository" refusal must still fire).
+  //
+  // v4.13.0 (CONTRACT §1.6, §6-7): the file's `seenAt`/`open` heartbeat is
+  // refreshed only when this push COMMITS something else (a change in the
+  // folder) — so it never makes a commit of its own — and a
+  // rewrite of the heartbeat alone is app bookkeeping, left out of the
+  // "sent N changes" count and the commit message's count.
+  let ownComputerRel = null;
+  let hideOwnComputer = false;
   try {
     const { listDomains } = await import('./files.js');
-    if ((await listDomains()).length > 0) await publishThisComputer({ syncConfigured: true, reason: 'push' });
+    if ((await listDomains()).length > 0) {
+      const own = syncInstallId();
+      ownComputerRel = own ? `.curator/computers/${own}.json` : null;
+      const { stdout: before } = await git(['status', '--porcelain']);
+      const beforeLines = before.split('\n').filter(Boolean);
+      const isOwnLine = (l) => { const p = porcelainPath(l); return !!ownComputerRel && (p === ownComputerRel || p === ".curator/" || p === ".curator/computers/"); };
+      const ownDirtyBefore = beforeLines.some(isOwnLine);
+      // Only a change that will be COMMITTED now: a push that only sends
+      // commits made earlier (Pull only's auto-save) commits nothing, so a
+      // heartbeat then would be a commit of its own.
+      const sendsOther = beforeLines.some((l) => !isOwnLine(l));
+      const pub = await publishThisComputer({ syncConfigured: true, reason: 'push', heartbeat: sendsOther });
+      hideOwnComputer = !!(pub && pub.written && pub.factsChanged === false && !ownDirtyBefore);
+    }
   } catch { /* never fails a backup */ }
 
   // Stage and commit any uncommitted changes
   const { stdout } = await git(['status', '--porcelain']);
   const uncommittedCount = stdout.split('\n').filter(Boolean).length;
+  // §6-7: the count a person reads leaves out a heartbeat-only rewrite.
+  const isHiddenPath = (p) => hideOwnComputer && p === ownComputerRel;
+  const changesWord = uncommittedCount - (stdout.split('\n').filter(Boolean).some((l) => isHiddenPath(porcelainPath(l))) ? 1 : 0);
 
   if (uncommittedCount > 0) await stageAll(safety);
   // THE DELETION GUARD, after staging and before the commit (see above): what
@@ -4025,7 +4080,7 @@ export async function push(opts = {}) {
     // delete back to a clean index, and an unguarded commit then throws
     // "nothing to commit" and takes push() down with it. setup() and pull()
     // already guard their own commits this way; push() must match.
-    await guardedCommit(`The Curator sync — ${date} ${time} — ${uncommittedCount} change${uncommittedCount !== 1 ? 's' : ''}`);
+    await guardedCommit(`The Curator sync — ${date} ${time} — ${changesWord} change${changesWord !== 1 ? "s" : ""}`);
   }
 
   // Determine what will be pushed BEFORE pushing. We want the union of files
@@ -4056,7 +4111,7 @@ export async function push(opts = {}) {
       const base = baseOut.trim();
       const diffRange = base ? `${base}..HEAD` : `${countBase}..HEAD`;
       const { stdout: names } = await git(['diff', '--name-only', diffRange]);
-      const list = names.split('\n').filter(Boolean);
+      const list = names.split("\n").filter(Boolean).filter((p) => !isHiddenPath(p));
       filesToPush = list.length;
       filePreview = list.slice(0, 20);
     }
@@ -4064,7 +4119,7 @@ export async function push(opts = {}) {
     // First push ever: origin/main doesn't exist yet. Count tracked files.
     try {
       const { stdout: names } = await git(['ls-files']);
-      const list = names.split('\n').filter(Boolean);
+      const list = names.split("\n").filter(Boolean).filter((p) => !isHiddenPath(p));
       filesToPush = list.length;
       filePreview = list.slice(0, 20);
       aheadCount = 1;
