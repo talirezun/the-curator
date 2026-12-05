@@ -10,6 +10,7 @@
   --cst-ink-3: var(--ink-300);
   --cst-veil: color-mix(in srgb, var(--space-bg) 82%, transparent);
   --cst-line: var(--ink-100);
+  --cst-c: var(--ink-200);   /* a page's domain colour, set per element from the identity palette */
   position: relative;
   height: 100%;
   min-height: 320px;
@@ -37,7 +38,7 @@
   position: absolute; left: 0; top: 0;
   width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-full);
   background: var(--cst-c, var(--ink-200)); color: var(--ink-1000);
-  font: var(--weight-bold) 11px/20px var(--font-sans); text-align: center;
+  font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-xs); line-height: 20px; text-align: center;
   pointer-events: auto; cursor: pointer;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--space-bg) 70%, transparent);
 }
@@ -49,13 +50,13 @@
   position: absolute; left: 0; top: 0;
   height: 20px; padding: 0 5px; border-radius: var(--radius-xs);
   background: var(--cst-veil); color: var(--cst-ink);
-  font: 12px/20px var(--font-sans); white-space: nowrap;
+  font-family: var(--font-sans); font-size: var(--text-sm); line-height: 20px; white-space: nowrap;
 }
 .cst-title.is-via { color: var(--cst-ink-2); }
 .cst-name {
   position: absolute; left: 0; top: 0; height: 18px; padding: 0 6px;
   color: var(--cst-c, var(--cst-ink-2)); opacity: 0.85;
-  font: 11px/18px var(--font-mono); letter-spacing: 0.12em; white-space: nowrap;
+  font-family: var(--font-mono); font-size: var(--text-xs); line-height: 18px; letter-spacing: 0.12em; white-space: nowrap;
 }
 .cst-name.is-quiet { opacity: 0.4; }
 .cst-ring {
@@ -73,11 +74,11 @@
 }
 .cst-head > * { pointer-events: auto; }
 .cst-head p { margin: 0; }
-.cst-kicker { font: 11px/16px var(--font-mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--cst-ink-3); }
-.cst-headline { margin-top: var(--space-1); font-size: 15px; line-height: 22px; color: var(--cst-ink); font-weight: var(--weight-semibold); }
+.cst-kicker { font-family: var(--font-mono); font-size: var(--text-xs); line-height: 16px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cst-ink-3); }
+.cst-headline { margin-top: var(--space-1); font-size: var(--text-base); line-height: 22px; color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-hl-in { color: var(--cst-ink-3); font-weight: var(--weight-regular); }
 .cst-hl-dom { font-weight: var(--weight-regular); }
-.cst-tierline, .cst-arranging { margin-top: var(--space-1); display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--cst-ink-2); }
+.cst-tierline, .cst-arranging { margin-top: var(--space-1); display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--cst-ink-2); }
 .cst-tierline[hidden], .cst-arranging[hidden] { display: none; }
 .cst-tier-mk { display: inline-flex; color: var(--cst-ink-3); }
 .cst-tier-mk svg { width: 13px; height: 13px; }
@@ -88,7 +89,7 @@
   position: absolute; top: 104px; right: var(--space-4); z-index: 2; max-width: 340px;
   padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg);
   background: var(--surface-raised); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop);
-  font-size: 12.5px; line-height: 1.55; color: var(--text-2);
+  font-size: var(--text-sm); line-height: 1.55; color: var(--text-2);
 }
 .cst-pop[hidden] { display: none; }
 .cst-pop p { margin: 0 0 var(--space-2); }
@@ -101,11 +102,11 @@
   display: flex; flex-wrap: wrap; gap: 4px var(--space-4);
   padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
   background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 9%, transparent);
-  font-size: 12px; line-height: 18px; color: var(--cst-ink-2);
+  font-size: var(--text-sm); line-height: 18px; color: var(--cst-ink-2);
 }
 .cst-legend[hidden] { display: none; }
 .cst-lg-item { display: inline-flex; align-items: center; gap: 6px; }
-.cst-lg-badge { display: inline-block; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--cst-c); color: var(--ink-1000); font: var(--weight-bold) 10px/16px var(--font-sans); font-style: normal; text-align: center; }
+.cst-lg-badge { display: inline-block; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--cst-c); color: var(--ink-1000); font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-2xs); line-height: 16px; font-style: normal; text-align: center; }
 .cst-lg-read { display: inline-block; width: 5px; height: 5px; border-radius: var(--radius-full); background: var(--cst-c); opacity: 0.7; }
 .cst-lg-via { display: inline-block; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--cst-line); }
 .cst-lg-unlinked { display: inline-block; width: 14px; height: 14px; border-radius: var(--radius-full); border: 1.5px dashed var(--cst-ink-2); }
@@ -120,12 +121,12 @@
 .cst-inset-cloud { fill: var(--cst-c); fill-opacity: 0.22; }
 .cst-inset-cloud.is-here { fill-opacity: 0.45; }
 .cst-inset-frame { fill: none; stroke: var(--cst-ink); stroke-width: 1; }
-.cst-inset-label { display: block; padding: 4px var(--space-2) 6px; font-size: 11.5px; color: var(--cst-ink-2); }
+.cst-inset-label { display: block; padding: 4px var(--space-2) 6px; font-size: var(--text-xs); color: var(--cst-ink-2); }
 
 /* the still drawing (viz.js constellationFlat) */
-.cst-still .kit-viz { margin: 0; }
+.cst-still > figure { margin: 0; }
 .cst-flat .cst-flat-cloud { fill: var(--cst-c); fill-opacity: 0.16; stroke: var(--cst-c); stroke-opacity: 0.7; }
-.cst-flat .cst-flat-dom { fill: var(--cst-c); font: 12px var(--font-mono); letter-spacing: 0.12em; }
+.cst-flat .cst-flat-dom { fill: var(--cst-c); font-family: var(--font-mono); font-size: var(--text-sm); letter-spacing: 0.12em; }
 .cst-flat .cst-flat-dom.is-quiet { opacity: 0.4; }
 .cst-flat .cst-flat-line { stroke: var(--cst-line); stroke-opacity: 0.65; stroke-width: 1.4; }
 .cst-flat .cst-flat-line.is-via { stroke-opacity: 0.4; }
@@ -134,10 +135,10 @@
 .cst-flat .cst-flat-ring { fill: none; stroke: var(--cst-ink-3); stroke-opacity: 0.5; }
 .cst-flat .cst-flat-via { fill: var(--cst-c); fill-opacity: 0.8; }
 .cst-flat .cst-flat-badge { fill: var(--cst-c); }
-.cst-flat .cst-flat-num { fill: var(--ink-1000); font: var(--weight-bold) 11px var(--font-sans); }
+.cst-flat .cst-flat-num { fill: var(--ink-1000); font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-xs); }
 .cst-flat .cst-flat-unlinked { fill: none; stroke: var(--cst-c); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .cst-flat .cst-flat-tag { fill: var(--space-bg); fill-opacity: 0.7; }
-.cst-flat .cst-flat-title { fill: var(--cst-ink); font: 12px var(--font-sans); }
+.cst-flat .cst-flat-title { fill: var(--cst-ink); font-family: var(--font-sans); font-size: var(--text-sm); }
 .cst-flat .cst-flat-title.is-via { fill: var(--cst-ink-2); }
 
 @media (prefers-reduced-motion: reduce) {

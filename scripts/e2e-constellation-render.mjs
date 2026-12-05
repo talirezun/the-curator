@@ -92,6 +92,7 @@ ${['tokens/base.css', 'tokens/color.css', 'tokens/identity.css', 'tokens/space.c
 import { mountStage } from '/next/shared/constellation/stage.js';
 const q = new URLSearchParams(location.search);
 window.__events = [];
+if (q.get('burn')) { const ms = +q.get('burn'); const b = () => { if (window.__stage && window.__stage.tier === 'still') return; const t = performance.now(); while (performance.now() - t < ms) { /* a slow computer */ } requestAnimationFrame(b); }; requestAnimationFrame(b); }
 window.__t0 = performance.now();
 window.__stage = await mountStage(document.getElementById('host'), {
   mode: q.get('mode') || 'auto', rememberedTier: q.get('tier') || null,
@@ -106,7 +107,7 @@ window.__stage = await mountStage(document.getElementById('host'), {
 const RAF_COUNTER = `(() => { const r = window.requestAnimationFrame.bind(window); window.__raf = 0;
   window.requestAnimationFrame = (fn) => r((t) => { window.__raf++; fn(t); }); })();`;
 
-async function openStagePage(conn, { query = '', reduced = false, width = 1440, height = 900 } = {}) {
+async function openStagePage(conn, { query = '', reduced = false, width = 1440, height = 900, world = WORLD } = {}) {
   const page = await CdpPage.create(conn);
   await page.setViewport(width, height, 1);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
@@ -116,11 +117,11 @@ async function openStagePage(conn, { query = '', reduced = false, width = 1440, 
     const u = new URL(p.request.url);
     let body = null; let type = 'application/json'; let code = 200; let etag = null;
     if (u.pathname === '/__cst-harness') { body = HARNESS; type = 'text/html; charset=utf-8'; }
-    else if (u.pathname === '/api/constellation/landmarks') body = JSON.stringify(WORLD.landmarks);
-    else if (u.pathname === '/api/constellation/path') body = JSON.stringify(WORLD.path(u.searchParams.get('from'), u.searchParams.get('to')));
+    else if (u.pathname === '/api/constellation/landmarks') body = JSON.stringify(world.landmarks);
+    else if (u.pathname === '/api/constellation/path') body = JSON.stringify(world.path(u.searchParams.get('from'), u.searchParams.get('to')));
     else {
       const m = u.pathname.match(/^\/api\/constellation\/([^/]+)\/layout$/);
-      const L = m ? WORLD.layout(decodeURIComponent(m[1])) : null;
+      const L = m ? world.layout(decodeURIComponent(m[1])) : null;
       if (L) { etag = etagOf(L); const inm = p.request.headers && (p.request.headers['If-None-Match'] || p.request.headers['if-none-match']); if (inm === etag) { code = 304; body = ''; } else body = JSON.stringify(L); }
       else { code = 404; body = JSON.stringify({ code: 'unknown-domain' }); }
     }
@@ -143,7 +144,7 @@ function helpers(page) {
       await delay(60);
     }
   };
-  const asleep = () => until('the stage to sleep', () => { const s = window.__stage; if (!s) return false; const d = s.debug(); return !d.awake && !d.probing && !d.flight; }, undefined, 30000);
+  const asleep = () => until('the stage to sleep', () => { const s = window.__stage; if (!s) return false; const d = s.debug(); return !d.awake && !d.probing && !d.flight && d.probeState !== 'waiting' && d.probeState !== 'running'; }, undefined, 30000);
   const rafIn = async (ms) => { const a = await page.evaluate(() => window.__raf); await delay(ms); const b = await page.evaluate(() => window.__raf); return b - a; };
   const shot = async (name) => {
     if (!SHOTS) return;
@@ -355,12 +356,11 @@ try {
   step('T5: Light on SwiftShader draws no frames when idle', swIdleL === 0, swIdleL);
   await S.shot('cn-B-6a-light-swiftshader');
   await sp.close();
-  // 3b · a weaker computer: SwiftShader with the processor slowed 20× → the still drawing
-  const tp = await CdpPage.create(swConn);
-  await tp.send('Emulation.setCPUThrottlingRate', { rate: 20 });
-  await tp.close();
-  const tp2 = await openStagePage(swConn);
-  await tp2.send('Emulation.setCPUThrottlingRate', { rate: 20 });
+  // 3b · a computer whose frames take 50 ms. MEASURED: SwiftShader on this Mac draws
+  // Light at 60 fps (p90 16.7 ms, even at 40,000 pages on 2560 x 1440), so the
+  // slow computer is emulated by a busy page (?burn=50: 50 ms of work in every
+  // frame until the map draws still) and the REAL probe decides.
+  const tp2 = await openStagePage(swConn, { query: '?burn=50' });
   const T = helpers(tp2);
   let stillMs = null;
   try {
@@ -369,10 +369,9 @@ try {
   } catch { /* reported below */ }
   const tdbg = await tp2.evaluate(() => window.__stage.debug());
   measured.slowStillMs = stillMs; measured.slowProbe = tdbg.probe;
-  step('T6: on a slower computer the ladder reaches the still drawing in < 5 s after the map opens (' + stillMs + ' ms; probe p90 ' + (tdbg.probe && Math.round(tdbg.probe.p90)) + ' ms)', tdbg.tier === 'still' && stillMs !== null && stillMs < 5000, { tier: tdbg.tier, stillMs, probe: tdbg.probe });
+  step('T6: on a computer whose frames take 50 ms the ladder reaches the still drawing in < 5 s after the map opens (' + stillMs + ' ms; probe p90 ' + (tdbg.probe && Math.round(tdbg.probe.p90)) + ' ms)', tdbg.tier === 'still' && stillMs !== null && stillMs < 5000, { tier: tdbg.tier, stillMs, probe: tdbg.probe });
   const tierEv = await tp2.evaluate(() => window.__events.filter((e) => e[0] === 'tier'));
   step('onTierChange: Light then the still drawing, the measured step remembered', tierEv.length >= 2 && tierEv[0][1] === 'light' && tierEv.some((e) => e[1] === 'still' && typeof e[2] === 'string' && e[2].length > 5 && e[3].remember === true), tierEv);
-  await tp2.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await tp2.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); s.settle({ cited: A.cited }); }, ANSWER);
   await T.asleep();
   const sww = await T.screenWords();

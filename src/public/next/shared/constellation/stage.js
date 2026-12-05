@@ -340,6 +340,7 @@ export async function mountStage(el, o) {
     const prevTier = tier;
     tier = next.tier; tierKey = next.reason; tierReason = next.words || ''; lighter = !!next.lighter;
     root.setAttribute('data-tier', tier || 'off');
+    if (tier === 'still' || tier === null) { timing.flight = null; timing.fade = null; } // the still drawing never moves
     if (tier !== prevTier) {
       if (G) configureScene();
       // the host hears every tier, the first one too (Settings says what Auto draws here)
@@ -476,7 +477,7 @@ export async function mountStage(el, o) {
   }
   function flyTo(to, dur) {
     if (!G) return;
-    if (reducedNow() || !(dur > 0)) { G.camera.position.copy(to.pos); G.controls.target.copy(to.target); timing.flight = null; driver.wake(); return; }
+    if (reducedNow() || tier === 'still' || !(dur > 0)) { G.camera.position.copy(to.pos); G.controls.target.copy(to.target); timing.flight = null; driver.wake(); return; }
     const fromPos = G.camera.position.clone(); const fromT = G.controls.target.clone();
     const mid = fromPos.clone().lerp(to.pos, 0.5); const lift = fromPos.distanceTo(to.pos) * 0.25;
     mid.add(mid.clone().sub(to.target).normalize().multiplyScalar(lift));
@@ -485,7 +486,7 @@ export async function mountStage(el, o) {
   }
   function fadeTo(v, dur) {
     if (!G) return;
-    if (reducedNow()) { G.U.uFade.value = v; timing.fade = null; return; }
+    if (reducedNow() || tier === 'still') { G.U.uFade.value = v; timing.fade = null; return; }
     timing.fade = { t0: performance.now(), dur, from: G.U.uFade.value, to: v };
     driver.wake(dur);
   }
@@ -536,7 +537,7 @@ export async function mountStage(el, o) {
     if (traceFrom >= 0) { timing.traceUntil = Math.max(timing.traceUntil, performance.now() + (list.length * 0.18 + 1) * 1000); driver.wake(1000); }
   }
   function flareAt(gs) {
-    if (!G || reducedNow()) return;
+    if (!G || reducedNow() || tier === 'still') return;
     const t = G.U.uTime.value;
     for (const g of gs) G.flare[g] = t;
     G.flareAttr.needsUpdate = true;
@@ -578,7 +579,7 @@ export async function mountStage(el, o) {
     const p = timing.probe; if (!p) return false;
     const enough = p.deltas.filter((x) => x > 0).length >= PROBE_FRAMES;
     if (performance.now() - p.t0 < PROBE_MS && !enough) return true;
-    timing.probe = null;
+    timing.probe = null; probeState = 'done';
     const v = p90(p.deltas);
     if (v != null) settleTier(v, 'probe');
     return false;
@@ -590,8 +591,10 @@ export async function mountStage(el, o) {
     if (next.tier !== tier) applyTier(next, why + ' p90 ' + Math.round(v) + ' ms');
   }
   let lastProbe = null;
+  let probeState = 'waiting'; // waiting → running → done (or skipped): the e2e waits for it
   function startProbe() {
-    if (setting === 'full' || tier === 'still' || tier === null || !G) return;
+    if (setting === 'full' || tier === 'still' || tier === null || !G) { probeState = 'skipped'; return; }
+    probeState = 'running';
     timing.probe = { t0: performance.now(), deltas: [] };
     driver.wake(PROBE_MS);
   }
@@ -644,7 +647,7 @@ export async function mountStage(el, o) {
 
   let lastGeometry = null;
   function placeOverlay() {
-    if (tier === 'still' || !G || useStillView()) { lastGeometry = null; return; }
+    if (tier === 'still' || !G || useStillView()) return; // the still drawing keeps its own geometry (drawStill)
     const { w, h } = stageRect();
     const cam = G.camera;
     const items = []; const lines = [];
@@ -736,7 +739,12 @@ export async function mountStage(el, o) {
       for (const g of shape.via) nodes.push({ id: id(g), ...proj(g), kind: 'via', title: W.viaText(D.title[g]), colour: D.domains[D.dom[g]].hex });
       const rings = new Set(currentRings());
       const taken = new Set(nodes.map((x) => x.id));
-      for (const g of st.read) if (!taken.has(id(g))) nodes.push({ id: id(g), ...proj(g), kind: 'read', colour: D.domains[D.dom[g]].hex, ring: rings.has(g) });
+      // read pages only around the answer's own shape: a far one would squeeze the numbered pages together
+      const sh = nodes.filter((x) => isFinite(x.x));
+      const bx = sh.length ? [Math.min(...sh.map((x) => x.x)), Math.max(...sh.map((x) => x.x)), Math.min(...sh.map((x) => x.y)), Math.max(...sh.map((x) => x.y))] : null;
+      const pad = bx ? Math.max(20, (bx[1] - bx[0]) * 0.25, (bx[3] - bx[2]) * 0.25) : 0;
+      const near = (g) => { if (!bx) return true; const p = proj(g); return p.x >= bx[0] - pad && p.x <= bx[1] + pad && p.y >= bx[2] - pad && p.y <= bx[3] + pad; };
+      for (const g of st.read) if (!taken.has(id(g)) && near(g)) nodes.push({ id: id(g), ...proj(g), kind: 'read', colour: D.domains[D.dom[g]].hex, ring: rings.has(g) });
       for (const [a, b, wt] of shape.edges) edges.push([id(a), id(b), wt]);
     } else if (st.view === 'connect') {
       st.steps.forEach((s, k) => { const g = giOf(s); const d = domainOf(s.domain); nodes.push({ id: g != null ? id(g) : 's' + k, ...(g != null ? proj(g) : {}), kind: 'quoted', n: k + 1, title: g != null ? shownTitle(g) : s.title, colour: d ? d.hex : '#A8A8BC' }); });
@@ -946,7 +954,7 @@ export async function mountStage(el, o) {
     debug() {
       return {
         frames: driver.frames, awake: driver.isAwake, reduced: driver.reduced, tier, lighter, renderer: env.renderer,
-        probe: lastProbe, probing: !!timing.probe, flight: !!timing.flight, view: st.view, streaming: st.streaming,
+        probe: lastProbe, probing: !!timing.probe, probeState, flight: !!timing.flight, view: st.view, streaming: st.streaming,
         camera: G ? G.camera.position.toArray().map((v) => Math.round(v * 10) / 10) : null,
         geometry: lastGeometry,
       };

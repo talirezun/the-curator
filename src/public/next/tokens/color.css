@@ -316,6 +316,8 @@
 
 [data-theme="light"] {
   --canvas:          #FBFBFD;
+  /* the Map's space stays dark in the light theme too (bend B8): restated, not changed */
+  --space-bg:        #0B0E1C;
   --surface:         #FFFFFF;
   --surface-raised:  #FFFFFF;
   --surface-sunken:  #F3F3F7;

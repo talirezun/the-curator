@@ -120,7 +120,8 @@ console.log('§6 the vendored three.js, the import map, the space token');
   ok(html.indexOf('type="importmap"') < html.indexOf('src="/next/app.js"'), 'the import map comes before the first module script');
   ok(/<link rel="stylesheet" href="\/next\/shared\/constellation\/constellation\.css">/.test(html), 'constellation.css is linked (test-css-tokens finds stylesheets from index.html)');
   const color = readFileSync(path.join(ROOT, 'src/public/next/tokens/color.css'), 'utf8');
-  ok((color.match(/--space-bg:/g) || []).length === 1, 'one --space-bg, in tokens/color.css, the same in both themes');
+  const sb = [...color.matchAll(/--space-bg:\s*(#[0-9A-Fa-f]{6})/g)].map((m) => m[1]);
+  ok(sb.length === 2 && sb[0] === sb[1], '--space-bg in tokens/color.css: dark and restated under light with the SAME value (the space is dark in both themes)', sb);
 }
 
 console.log('\n' + '─'.repeat(60));
