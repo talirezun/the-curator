@@ -303,6 +303,8 @@ import { tickAges } from '../shared/age-ticker.js';
 // already the deliberate one (rotation dropped, a 2.6s breath substituted).
 // See renderInAppUpdate() for the full argument.
 import { progressRingHtml } from '../shared/progress-ring.js';
+// Constellation (CN-10): General's "Map beside Ask" section, this computer only.
+import { mapSettingBodyHtml, wireMapSetting, MAP_SETTING_TITLE, MAP_SETTING_LEDE } from './settings/map-setting.js';
 // The update's phase vocabulary, ring mapping and byte formatting. Shared with
 // `views/update-window.js` — the small window the menu-bar update path opens —
 // so the two surfaces cannot word one operation differently. See that module's
@@ -2605,8 +2607,18 @@ function renderGeneralTab(pro) {
     onDisk: state.version.onDiskVersion,
     updateStyle: installUpdateStyle(),
   })) : '';
+  // Constellation (CN-10): the "Map beside Ask" block, composed here and read
+  // by renderGeneral off `state` (renderGeneral is lifted by suites with an
+  // explicit collaborator list), drawn the same in both modes.
+  state.mapSettingHtml = '<div id="stg-map" class="stg-anchor" tabindex="-1">' +
+    settingsBlock(null, 'map', MAP_SETTING_TITLE, escapeHtml(MAP_SETTING_LEDE),
+      '<div id="stg-map-host">' + mapSettingBodyHtml(mapSettingCache.setting, { loaded: mapSettingCache.loaded }) + '</div>', null) +
+    '</div>';
   return renderGeneral() + renderQuietLine(quietLine('general'), pro);
 }
+
+// The map setting as last read on this computer (GET /api/config/constellation).
+const mapSettingCache = { setting: { mode: 'auto' }, loaded: false };
 
 // ── AI MODEL & KEYS ────────────────────────────────────────────────────────
 
@@ -3431,6 +3443,7 @@ function renderGeneral() {
       settingsBlock(null, 'updates', 'Software update', updateLede, updateBody, 'settings.update') +
     '</div>' +
     settingsBlock(null, 'appearance', 'Appearance', appearanceLede, appearanceBody, 'settings.appearance') +
+    ((typeof state !== 'undefined' && state && typeof state.mapSettingHtml === 'string') ? state.mapSettingHtml : '') +
     settingsBlock(null, 'system-check', 'System check', checkLede, checkBody, 'settings.system-check') +
     // Setup guide: NO ⓘ (v3.71.1, cut) — its lede already says what the one
     // button does; the rest ("dismissing is never permanent") is in the guide.
@@ -11363,6 +11376,8 @@ function wireGlobalListeners() {
 }
 
 function wireGeneralListeners() {
+  // Constellation: "Map beside Ask" reads its setting once and saves a press.
+  wireMapSetting(document.getElementById('view-root') || document, mapSettingCache);
   // Scoped by the presence of data-theme-choice rather than by class: the
   // text-size buttons reuse .theme-seg-btn for its look, and a bare
   // `.theme-seg-btn` selector would bind the theme handler to them too —

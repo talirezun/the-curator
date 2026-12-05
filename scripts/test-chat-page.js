@@ -461,7 +461,10 @@ section('§9 THE KIT GUARD — the page\'s own classes are layout only');
   ok(bad.length === 0, 'no chp- class names a row, chip, notice, table, fold, tab or status (' + own.size + ' checked)', bad.join(', '));
   const page = readFileSync(join(dir, 'page.js'), 'utf8');
   const literal = [...page.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split("'")[0].split(/\s+/)).filter((c) => /^[a-z][a-z0-9-]*$/.test(c));
-  const stray = [...new Set(literal.filter((c) => !/^chp-/.test(c) && !/^btn(-|$)/.test(c)))];
+  // `cur-sb-dot` (Constellation, the map's head line "· in ● Fermentation"):
+  // the ONE identity dot every view draws for a domain (continuity by
+  // identity), the same class objectPage writes — not a page-private part.
+  const stray = [...new Set(literal.filter((c) => !/^chp-/.test(c) && !/^btn(-|$)/.test(c) && c !== 'cur-sb-dot'))];
   ok(stray.length === 0, 'page.js writes no class outside its layout set and the buttons (kit parts come from the kit\'s calls)', stray.join(', '));
   const css = readFileSync(join(dir, 'chat-page.css'), 'utf8');
   ok(!/(^|[\s,}])\.(?:kit|cur|chat)-/m.test(css), 'chat-page.css restyles no kit-, cur- or chat- class');

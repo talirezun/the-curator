@@ -199,6 +199,11 @@ const STAYS = {
     'cosmetic, visible on the first frame, one click in the rail to restore. It is also the highest-FREQUENCY write in the shell, and the argument for keeping the credential file quiet applies to it more than to anything else.',
   'curator-next-pro':
     'NOT the Pro setting itself — a first-paint MIRROR of it (v4.2). The setting lives on the server, in .curator-config.json as the top-level `uiDetail` (GET/POST /api/config/ui-detail), so the Electron window and a browser tab on this computer agree. shared/pro.js reads this key only to paint <html data-pro> synchronously before the server answers, then overwrites it with the server\'s value. Its fail-safe is OFF: an absent, junk or throwing store paints the simple view, which hides no warning, and the server read corrects it a moment later.',
+  // Constellation (package C, CN-3 / CN-10): the Map beside Ask.
+  'curator-next-map-setting-v1':
+    'NOT the map setting itself — a first-paint MIRROR of GET /api/config/constellation (mode, mapOpen, tier live in .curator-config.json, this computer only), so Ask draws its Map button on the first frame. views/chat/map.js revalidates it on every mount and overwrites it with the server\'s value; an absent or junk value reads Off (no button), which hides nothing.',
+  'curator-next-map-seen-v1':
+    'when the Map button was first shown here and whether the map was ever opened — only to retire the neutral "new" word after the first open or 30 days (CN-3). Cosmetic, per-device by nature; losing it shows "new" again, nothing else.',
   'curator-next-view':
     'which screen was last open — positional, per-device, and arguably CORRECT as per-device: a desktop and a laptop have no business agreeing about it.',
   'curator-next-font-scale':

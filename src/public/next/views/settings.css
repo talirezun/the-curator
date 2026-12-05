@@ -2980,3 +2980,11 @@
    column's width (the 66ch prose cap broke it before "plans" and left the ⓘ
    alone); `pretty` keeps a short last line from being one word. */
 .stg-panel .settings-block-build .settings-job-lede { max-width: none; text-wrap: pretty; }
+
+/* ── "Map beside Ask" (Constellation, CN-10) — views/settings/map-setting.js.
+   LAYOUT ONLY: the control and its state line on one row, the choices'
+   table below. */
+.stg-map { display: flex; flex-direction: column; gap: var(--space-6); }
+.stg-map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); }
+.stg-map-state { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--text-2); font-size: var(--text-sm); }
+.stg-map-err { margin: 0; color: var(--text); font-size: var(--text-sm); }

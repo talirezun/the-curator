@@ -67,6 +67,8 @@ export const SECTION_ALIASES = Object.freeze(Object.assign(Object.create(null), 
   'github-token': Object.freeze({ tab: 'storage', anchor: 'stg-gh-token' }),
   mcp: Object.freeze({ tab: 'mcp', anchor: null }),
   agents: Object.freeze({ tab: 'mcp', anchor: null }),
+  // Constellation (CN-10): the map's ⓘ "Open Settings" lands on its section.
+  map: Object.freeze({ tab: 'general', anchor: 'stg-map' }),
   trash: Object.freeze({ tab: 'trash', anchor: null }),
 }));
 
