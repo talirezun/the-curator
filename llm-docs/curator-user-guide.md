@@ -548,6 +548,10 @@ Chat adapts its shape to your question: a decision question gets a direct recomm
 
 A shortcut: in **Domains**, the **Ask this domain** button drops you into Chat already scoped to that domain. If you have no domains yet, Chat offers a **Go to Domains** button.
 
+## What is the Map beside Ask?
+
+**Map** in Ask's header (or **Show on the map** under an answer's Sources) opens a 3D map of your notes beside the thread; the conversation list folds away until it closes. Pages the answer read glint; quoted pages carry the SAME numbers as Sources ("8 quoted · 50 pages read"), and the finished answer's Sources decide them. A dashed ring = "not linked to the other quoted pages", said in Sources too. Press a number to read the page. No extra AI call. **Full screen** stays inside the app; Esc leaves. Map on/off is remembered on this computer. **Settings › General › Map beside Ask**: Auto · Full · Light · Off; a slow computer steps down to Light (or a still drawing) and says "Running lighter on this computer". Off: no Map button.
+
 ## I picked a domain but the answer came from another one
 
 The **From** filter above the conversation list (Pro) **filters the list** — it never moves a conversation that is already open. What decides where a question goes is the composer's **Domain** picker, or **Ask this domain** on a domain's page. **New chat** starts in the domain the filter shows; with no conversation open, changing the filter moves the empty new chat too. Picking a domain in the composer moves a list set to a different domain along with it. Picking another domain in the composer while a conversation is open starts a fresh conversation there; a conversation lives in one domain's folder. The head always names the domain of the conversation on screen; check it before you send.

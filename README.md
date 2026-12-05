@@ -268,7 +268,8 @@ marker; **nothing** for MCP settings, skills and hooks, which are set up on each
    (one summary + entity pages + concept pages, with YAML frontmatter)
          ↓
 3. Chat with your knowledge — multi-turn, cited answers, streamed as they
-   are written, saved threads
+   are written, saved threads; the Map beside Ask lights the pages each
+   answer read and quoted, with the same numbers as its Sources
          ↓
 4. Open Obsidian → explore the auto-colored visual knowledge graph
          ↓

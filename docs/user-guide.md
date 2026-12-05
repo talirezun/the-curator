@@ -4359,6 +4359,82 @@ regenerates this image and its dark twin, `images/curator-chat-dark.png`. **This
 v4.5.0**: the answer's eyebrow, the facts line, the four pills and the cost note it shows are now
 the foot line, Pro's head sentence, Pro's pickers and the quiet line described above.*
 
+### The Map beside Ask *(Constellation)*
+
+**The Map** draws your notes as a 3D map beside the conversation, and lights the pages each answer
+read and quoted. It answers one question: *which of my pages is this answer built on, and how do
+they connect?* On every screen it is called **Map**; *Constellation* is only the project's working
+name.
+
+**Opening it.** Press **Map** in Ask's header (it carries a small `new` until you first open it, or
+for 30 days), or **Show on the map** in any answer's Sources. The thread narrows to one column on the
+left, the map fills the rest, and the conversation list folds away until you close the map (it comes
+back when you do). **Full screen** fills the window inside the app; **Leave full screen · Esc** (or
+Esc) returns. ✕ closes the map. Nothing about the answer changes either way.
+
+```
+ ┌ rail ┬──── thread (one column) ────┬─────────────────── the map ──────────────────────┐
+ │      │ Koji and miso          Map ▣│ MAP · THE ANSWER’S PAGES      Whole brain  Full ✕ │
+ │      │ …answer with ① ② ③…         │ 50 pages read, 8 quoted · in ● Fermentation      │
+ │      │ Sources · 8 quoted · 50     │        ③──④     ①                                 │
+ │      │   pages read for this answer│       ②  ╲     ⑤ (dashed ring: no link to the    │
+ │      │ ① Notes on Wild Miso        │   ⑥───⑦         others — said in Sources too)    │
+ │      │ ⑤ Haloth Field Notes        │                                                   │
+ │      │   not linked to the other   │ legend                       whole-brain inset   │
+ │      │   quoted pages              │                                                   │
+ └──────┴─────────────────────────────┴───────────────────────────────────────────────────┘
+```
+
+**One numbering.** A number on the map *is* the Sources number: badge ③ and Sources row 3 are the
+same page, with the same title. Pages the answer **read** but did not quote glint in their domain's
+colour with no number (Sources' head says how many: *"8 quoted · 50 pages read for this answer"*).
+While the answer is still being written, numbers appear as the answer quotes pages (*"4 quoted so
+far"*), and when it is finished the final Sources decide: a page the finished answer no longer
+cites loses its number. A quoted page that links to none of the other quoted pages wears a dashed
+ring on the map and says *"not linked to the other quoted pages"* under its title in Sources.
+
+**Pressing a number** on the map, or a Sources row, opens that page in the right-side reader; Esc
+closes it and puts you back on the number you pressed. The map never replaces the Sources: they
+stay as text under every answer, map open or closed, and in full screen the answer's pages float
+beside the map with the same numbers.
+
+**No extra cost.** The map uses the pages the answer already read and the citations it already
+wrote — no extra AI call. Map on or off is remembered **on this computer**: with it on, every new
+answer opens with the map.
+
+**Simple and Pro.** Pro adds data, never a warning: each source's type and file, *"linked from N
+pages"*, and an **Also read** line naming the pages read but not quoted (for answers asked in this
+session).
+
+#### How much the map draws on this computer
+
+The map draws only while something moves and stops when the window is hidden. On a computer that
+cannot keep up it steps down by itself — never silently: a grey line **○ Running lighter on this
+computer · ⓘ** says so, and its ⓘ explains why and opens Settings. The same pages and the same
+numbers are on every level.
+
+```
+   Full                         Light                        Light · still drawing
+   ┌────────────────────┐       ┌────────────────────┐       ┌────────────────────┐
+   │ moving 3D map,     │  ──►  │ moving 3D map,     │  ──►  │ a still drawing of │
+   │ glow, stars, the   │ slow  │ no glow, lit links │ still │ the answer's pages,│
+   │ whole web faintly  │  or   │ only               │ slow  │ same numbers and   │
+   │                    │battery│                    │       │ dashed rings       │
+   └────────────────────┘       └────────────────────┘       └────────────────────┘
+   uses the graphics card       uses little of the           no 3D at all
+   while it moves               computer
+   (Auto steps down by itself, never back up by itself; the grey line says when it has)
+```
+
+**The setting** is in **Settings › General › Map beside Ask**, this computer only:
+
+| Choice | What it looks like and what it costs the computer |
+|---|---|
+| **Auto** (default) | Full when this computer keeps up; steps down to Light by itself when it does not, or on battery. One line above the choices says what Auto is doing here. |
+| **Full** | Moving 3D map with glow · uses the graphics card while it moves, nothing when still. |
+| **Light** | A simpler map without glow, or a still drawing when even that is slow; same pages and numbers · uses little of the computer. |
+| **Off** | No map; Ask works as before — no Map button, and Sources read exactly as they did. |
+
 ### Starting a conversation
 
 1. Click **Chat** in the rail
