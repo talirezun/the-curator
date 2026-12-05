@@ -3332,3 +3332,41 @@ summaries travel as modifications.
 report rules read the last report built in the process); `/api/sync/overview`
 is the Backup page's one read; `/api/sync/originals` walks `raw/` with lstat
 only; `time-machine.js` reads `tmutil destinationinfo` / `isexcluded`.
+
+## v4.13.0 "who is working, handoffs" — backend (P1)
+
+**Open now (N-4).** A bridge records which app started it: `app` on its
+session line (`mcp-bridge-status.js detectOwnApp`, one read-only argv `ps` read
+at start, allow-listed to an adapter id or `other`). `openBridges()` lists this
+install's running bridges that wrote a session line (pid alive AND started ≤
+its line + 1 s), each with its harness (`in-use.js harnessOfClientApp`: client,
+then parent app). Home's presence and the setup payload count an open
+connection as in use; one display state (`presenceState`): in use now › open
+now › used › set up later. Another computer is never "open now": its file says
+what was open at its last backup.
+
+**The Claude app row (N-6).** The Claude app's Code tab is a harness row
+(`claude-desktop`, "Claude app", place "Code tab"); its chat stays a chat app
+(Your brain's "Connect a chat app"), shown on Home as a sub-line of that row.
+A Claude Code save (the Code tab and the CLI both write `claude-code`) is
+credited to ONE row by `rowOfSave` (§6-2). The adapter keeps `useCases:
+['knowledge']` and gains `agentSurface: 'code-tab'`.
+
+**The computer file, v1 kept.** Optional `seenAt`, `open`, `autoBackup` after
+`updatedAt`; the heartbeat (`seenAt`, `open`) is written by `push()` after the
+deletion guard and only when the push sends something else, and a
+heartbeat-only rewrite is left out of every user-facing count (both
+directions; `computerFactsEqual`).
+
+**Automatic backup (N-5).** `auto-backup.js`: opt-in, push only, every 15 min,
+the same gate and busy signals as Back up now, never answers a deletion
+question, pauses until a person presses Back up now. Its runs are never the
+job's `last`.
+
+**Snooze (N-8).** `shared/needs-snooze-rule.js` is the one rule (pure, server
+and views); `/api/needs/snooze` stores this computer's choices in the user-data
+folder, never synced.
+
+**Handoffs (N-10, N-11).** `working-state.js listProjectSaves` /
+`readHandoffAt` (read-only, `resolveInsideState`) serve the saves timeline and
+one save; full text only while kept.

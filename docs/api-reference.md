@@ -8423,3 +8423,72 @@ a small number of explicit routes in `src/server.js`.
 - `POST /api/query` (above) is a simple, single-shot Q&A endpoint — separate from the Chat view's `POST /api/chat/:domain` — and it still sends up to 90,000 characters of concatenated wiki content to the LLM in one call, in arbitrary file order (`src/brain/query.js`). On a wiki bigger than ~90 KB of raw page content, later pages are silently left out of that request. **The Curator's own web UI never calls this endpoint** — there is no reference to it anywhere in `src/public/`, so the only way to reach it is a direct HTTP call to the loopback server (curl, a script, another tool). The Chat view does **not** have this limitation: since v3.0.1-beta.11 it uses query-driven page selection (score pages by relevance to the question, load up to ~60 KB of full content plus a ~12 KB slug catalogue — see [docs/ingestion-pipeline.md §10b](ingestion-pipeline.md#10b-the-chat-read-side-v301-beta11-refined-in-v301-beta13)), so it scales to much larger wikis. If you're calling `/api/query` directly against a large wiki (150+ pages), prefer `/api/chat/:domain` instead, or expect its answers to reflect only whatever page content the alphabetical/readdir order happened to include.
 - **Known limitation — `POST /api/ingest-queue` and a filename containing a raw double-quote character.** The multipart parser (upstream of the batch-ingest queue's own code, in `busboy`) mis-parses a `Content-Disposition` header whose filename contains an unescaped `"`: the request still returns `200`/`ok: true`, but that one file is silently absent from `items` — no `rejected` entry, no warning of any kind. A NUL byte in a filename fails the parse outright instead, and is reported as a plain `400`. Neither is reachable from a browser — the WHATWG form-serialisation spec escapes `"` to `%22` before the request is ever built, and NUL is not a legal filename byte on any mainstream filesystem — but a hand-built multipart request from a script or another tool can trigger the quote case silently. If you are integrating against this endpoint programmatically, avoid unescaped `"` in filenames sent this way.
 - **A domain missing `wiki/log.md` or `wiki/index.md` ingests normally** (both `POST /api/ingest` and `POST /api/ingest-queue`): `appendLog` creates `log.md` with the new-domain heading, and `ensurePagesInIndex` creates `index.md`. What the ingest could NOT write is refused **before the first model call** by `assertIngestCanWrite` (`src/brain/ingest-preflight.js`): the error has `code: 'INGEST_CANNOT_WRITE'`, starts "Nothing was sent to the AI and nothing was charged", names each path (a page folder that is a file, `log.md` / `index.md` / the summary page as a folder or symbolic link, a read-only folder), and leaves no copy in `raw/`. After the calls, a page that cannot be saved becomes a warning and the rest are written; a failing `log.md` append or index update is a warning; only when not one page could be saved does the ingest fail, saying the calls were charged. (Until this release a missing `log.md` failed a completed, paid ingest at the very last step.)
+
+## v4.13.0 — who is working, handoffs, automatic backup, snooze (additive)
+
+### GET /api/presence (v4.13.0, additive)
+`here[i]` and `hereIdle[i]` gain `state` (`in-use-now` › `open-now` › `used` ›
+`set-up-later`), `openNow`, `openSince`, `place` (`"Code tab"` for the Claude
+app row, else null) and `chat: { lastUsedAt } | null` (the Claude app's chat, a
+sub-line of that row — the `kind: "chat-app"` row is gone; a chat alone lists
+the Claude app row in `hereIdle` carrying it). A harness whose bridge is open
+on this computer is in `here` (never `hereIdle`). `others[i]` gain `open:
+[{ harnessId, label }]` and `autoBackup` (boolean | null) from that computer's
+own file; `asOf` = the newer of its backup trailer and its file's `seenAt`,
+`asOfKind: "backup" | "saves"`. Never "live" for another computer.
+
+### GET /api/setup/projects/:domain/:project (v4.13.0, additive)
+`tools[i].use` gains `openNow`, `openSince`, `state`. A **Claude app** row
+(`id: "claude-desktop"`, `label: "Claude app"`, `place: "Code tab"`) when its
+own settings file names my-curator or it was used / is open here: Connected =
+its own file; skills `state: "cant-check"`, `info: "claude-app-skills"`;
+instruction block read from `CLAUDE.md` as for Claude Code; its saves are the
+Claude Code saves credited to it (a save under `claude-code` is its own name).
+The Claude Code row and the Claude app row carry `shownBecause` (`found` |
+`used` | `saved` | `added`); Claude Code is listed only when found, used here,
+holding credited saves or added. Every cell (`saved`, `bridge`, `skills`,
+`block`, `hooks`) carries `marker` and `info` (a key from `CELL_INFO_KEYS`, or
+null) instead of a prose `note`; a note that named a file moves to `file`. The
+sentences stay in `evidence`.
+
+### GET /api/memory/:domain/:project/saves?days=7|30|all&offset&limit
+Read-only. `{ ok, now, window: { days, from }, totals: { saves, kept, latest,
+older, replaced, computers, harnesses }, perDay: [{ date, count }], saves: [{
+at, stream, machine, computerKey, harnessId, rowId, label, headline, bytes,
+kept: "full" | "headline" }], offset, limit, total, streams: [{ stream,
+machine, computerKey, harnessId, latestAt, headline, saves, role: "latest" |
+"older" }], partial }`. `totals` count every save the journals hold; `saves`
+and `perDay` the window. `kept` = one per (stream, computer) pair; `latest` =
+the newest stream of each harness; `older = kept − latest`; `replaced = saves −
+kept`. `rowId` only for a save made on this computer. `limit` ≤ 500. 400
+`invalid_project` | `invalid_days`; 404 `project_not_found`.
+
+### GET /api/memory/:domain/:project/handoff?stream&computer&at
+Read-only. `{ ok, stream, machine, computerKey, harnessId, label, at,
+headline, bytes, kept, text?, replacedBy?: { at, headline } }`. `text` only
+while the save is kept: its pair's current save, or the `previous.md` copy
+whose stamp equals `at`. An older save has its headline and the save that
+replaced it, never another stream's text. 400 `invalid_stream` |
+`invalid_computer` | `invalid_at`; 404 `save_not_found` (also a pair whose
+folder leaves `state/` through a link).
+
+### GET /api/sync/auto · PUT /api/sync/auto
+`{ ok, enabled, intervalMin: 15, last: { at, outcome } | null, nextAt | null,
+paused }`. `outcome`: `sent` | `nothing` | `failed` | `skipped-busy` |
+`needs-you-deletions` | `waiting-for-back-up-now`; `paused` names the outcome
+that paused it (or null). PUT body `{ enabled: boolean }` only: 400
+`invalid-body`; 409 `sync-not-configured` (turning it on while not connected);
+409 `config_unreadable`. Off by default; this computer only.
+`GET /api/sync/status` gains `auto: { enabled, lastAt, lastOutcome, paused }`
+(additive, last key).
+
+### GET · PUT · DELETE /api/needs/snooze
+This computer only (`<user data>/needs-snooze.json`). GET `{ ok, now, items:
+[{ key, until, fingerprint, snoozedAt }] }` (expired entries pruned on read; a
+hand-edited `until` is held to 3 days). PUT `{ key, fingerprint }` → `{ ok,
+item }`; DELETE `{ key }` → `{ ok }`. Keys: `you:<domain>:health-choices`,
+`agents:<domain>/<project>:<harnessId>:<reasonId>` with `reasonId` one of
+`skills-old`, `instructions-old`, `set-up-later`, `no-save-yet`. 400
+`not-snoozable` (a Backup need, a Team's brain send, a failure, refusal or
+cost, "Saves under another name", "Not connected", any other key); 400
+`invalid-body`; 409 `too-many` (200 live entries).

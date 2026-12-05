@@ -123,3 +123,34 @@ The wiki write pipeline and Health, ingest, chat and compile, and sync / Shared 
   undo record as a rename entry). The manifest is APPENDED (`renamedFrom`;
   old lines stay — OQ-4); one summary line changes, every other byte proven
   identical. Undo is all-or-nothing and refuses if the renamed file changed.
+
+## v4.13.0 — automatic backup, the computer file's heartbeat, the snooze
+
+- **Automatic backup is opt-in and PUSH ONLY** (`src/brain/auto-backup.js`).
+  Off by default (only the literal `true` in `.curator-config.json
+  autoBackup`), this computer only, every 15 min while the app runs. It calls
+  `push()` and nothing else, through `runSyncJob('auto-push', …, {record:
+  false})`, so its runs never become the job's `last` (the C-10 rules and the
+  deletion question see only what a person ran). It skips a tick while a sync
+  job, a wiki write, an update, an ingest job or an AI comparison runs. It
+  never passes `confirmDeletions`; a deletion question, GitHub ahead or a
+  refused token PAUSES it until a person's finished push/pull/sync (or off and
+  on). Never started in a test world.
+- **The computer file keeps `"v": 1`** (v4.12.x readers refuse another `v` and
+  ignore extra keys). Optional keys after `updatedAt`: `seenAt`, `open`,
+  `autoBackup`, each validated alone — a bad one is dropped, never the file.
+- **The heartbeat (`seenAt`, `open`) never makes a push of its own.** push()
+  publishes the file's facts first (as v4.12), and writes the heartbeat only
+  AFTER the deletion guard let the push through (a refused push changes
+  nothing) and only when the push sends something else (uncommitted changes, or
+  commits GitHub lacks — Back up now's pull half auto-saves first). A
+  heartbeat-only rewrite is left out of "sent N", the commit message's count,
+  and — another computer's, by `computerFactsEqual` — `countIncoming` and
+  `/pending`'s down list (one total). Known: after a FAILED push its unpushed
+  heartbeat commit is counted in the up/pending count until the next push.
+- **Snooze is this computer's only** (`<userData>/needs-snooze.json`, never
+  under `domains/`, never synced). ONE rule module for server and views
+  (`shared/needs-snooze-rule.js`): Health choices, Skills old, Instructions old,
+  Set up later and No save yet only; never a Backup need, a Team's brain send, a
+  failure, refusal or cost, "Saves under another name" or "Not connected". A
+  changed need (its fingerprint) comes back at once.
