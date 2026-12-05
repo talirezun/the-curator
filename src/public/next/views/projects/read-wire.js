@@ -788,6 +788,21 @@ export function mountWhatTheyRead(el, ctx) {
 
   return {
     refresh: reread,
+    /**
+     * Open one of the tab's drawers from outside (the host's needs-you rows:
+     * "the always-read documents are over their budget" → 'documents';
+     * "the start does not fit" → 'budget'). kind ∈ brief · brief-edit ·
+     * documents · doc-add · brains · brain-add · budget.
+     */
+    open(kind) {
+      if (kind === 'brief') openBrief({});
+      else if (kind === 'brief-edit') openBrief({ edit: true });
+      else if (kind === 'documents') openDocuments();
+      else if (kind === 'doc-add') openAddDocument();
+      else if (kind === 'brains') openBrains();
+      else if (kind === 'brain-add') openAddBrain();
+      else if (kind === 'budget') openBudget();
+    },
     /** Test and host seam: the state a suite or the e2e reads. */
     state: () => ({ selected: S.selected, drawer: S.drawer ? S.drawer.kind : null, receivedAt: S.receivedAt, editing: !!editor }),
     destroy() {
