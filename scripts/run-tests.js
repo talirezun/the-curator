@@ -463,8 +463,15 @@ const OFFLINE = [
   // ── v4.12.0 package C (Projects + Home) — appended by builder C ──
   'test-in-use-count.js', // C-3: ONE count — needsItems / setUpLaterItems are exact complements over the 17 real payloads; used · saved · added · an `other` session named by its save all count; Home, the rail, the sidebar and the needs home agree; a not-in-use problem is still said; no verdict counts as before.
   'test-sessions-view.js', // C-5/C-6: Recent sessions uncapped (8 + 'N more this week'), buckets from the route or the index ('at least' when capped), the headline is the title (scope only in Pro / the drawer), Move to trash only in a session's own drawer, Past sessions grouped by age and searchable.
-  'test-presence-view.js', // C-4/C-13 over the CONTRACT's fixtures (scripts/fixtures/presence-v412): 'in use now' only from inUseNow (Home and the grid; the neutral mark), another computer only what its saves prove + the honesty line, the chat app on Home with its own word and never in the grid, used/saved never swapped, another computer's name escaped everywhere, friendly names from /api/computers.
+  'test-presence-view.js', // C-4/C-13 over the CONTRACT's fixtures (scripts/fixtures/presence-v412): 'in use now' onlyfrom inUseNow (Home and the grid; the neutral mark), another computer only what its saves prove + the honesty line, the chat app on Home with its own word and never in the grid, used/saved never swapped, another computer's name escaped everywhere, friendly names from /api/computers.
   // ── end package C ──
+  // ── Constellation (the Map beside Ask) package B — appended by builder B ──
+  'test-constellation-tiers.js',  // T6: the ladder (software → Light, p90 > 25 → Light, > 40 → the still drawing, battery, never up by itself) and the grey line exactly when lighter
+  'test-constellation-labels.js', // T7: 200 seeded answers + the still drawing, zero label–label/badge/line/landmark intersections, a brute-force cross-check, badges never moved by later quotes
+  'test-constellation-model.js',  // T6b, T8: every Map word (never Constellation, Flat, hub, dimmed), the head line, legend, badge names; quoted much-linked pages drawn as quoted, never framed
+  'test-constellation-flat.js',   // the still drawing (viz.js constellationFlat): facts as text, same numbers and rings, escape-first; the vendored three.js pinned by sha256, the import map, --space-bg
+  'test-viz-live.js',             // T5, T1: the one motion driver — render on demand, 0 frames idle, hidden, blurred; reduced motion from the computer; destroy
+  // ── end Constellation B ──
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is
@@ -584,6 +591,8 @@ const LIVE_LOCAL = [
   'e2e-shared-brain.mjs',
   // e2e-chat.mjs (phase 4, 2026-11-28, CONTRACT-chat-v4): Chat on the kit in a real browser against an isolated demo world with the model STUBBED (scripts/test-helpers/chat-model-stub.mjs: no provider call; the stub log is asserted clean): ask, stream, citations, a source opening in the reader, Save to wiki up to its confirm (Cancel), then a confirmed run against the stub (the button answers, a progress card with ring, phase and clock, the outcome replacing it in place with every message node kept: the owner's "blink", 2026-12-01), delete with its confirm, search; a forced cut-off and a fallback notice in Simple; Pro's per-answer details and "What was read"; focus never on body; 375 px both modes, both themes. --shots writes the acceptance screenshots.
   'e2e-chat.mjs',
+  // e2e-constellation-render.mjs (Constellation B): the Map's stage on a real server and browser over a fixed synthetic brain — 0 frames idle, hidden and blurred; badges still from mid-answer to settled; buttons "Source n: title"; a real press; reduced motion; the ladder on SwiftShader. Self-skips at exit 0 with no browser.
+  'e2e-constellation-render.mjs',
   // e2e-sync.mjs (phase 5, CONTRACT-sync-v480): the Sync page on the kit in a real browser, real pointer presses, against an isolated world (fake HOME, its own knowledge and user-data folders) whose GitHub is a LOCAL BARE repository and whose "other computer" is a second clone — no network, no token, model stubbed: not connected → connect through today's card; Simple's one sentence, Up / Down / Shared Brain rows, "···" › Replace token… and Disconnect… with focus; another computer's push counted Down; Pro's strip, tabs, By domain, Files with Up/Down and the filter, Connection's folder and token fact; Push only refused by GitHub in full, Pull only, Push only; the deletion question in both modes (Cancel changes nothing, Delete them runs); a forced token error opening Replace token; 375 px both modes; Disconnect back to the card with focus in its field. --shots writes the screenshots.
   'e2e-sync.mjs',
   // ── v4.12.0 package B (the Backup page) — append-only ──
