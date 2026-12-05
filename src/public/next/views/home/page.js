@@ -104,8 +104,11 @@ export function presenceHtml(m, o = {}) {
   // Screen note C6 (v4.12.0): "we only know what it saved" is the node's ⓘ
   // (home.other-computer), not a line of prose under it.
   const others = m.others.map((c, i) => '<article class="hm-pc-node" data-computer="' + esc(c.key || '') + '" aria-label="' + esc(c.name) + '">'
-    + '<header class="hm-pc-head">' + icon('computer', { size: 15 }) + '<strong class="hm-pc-title">' + esc(c.name) + '</strong><span class="hm-pc-asof">' + esc(c.asOf) + '</span>'
-    + infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer' }) + '</header>'
+    // v4.12.1 (owner F2): the ⓘ is held WITH its "as of" words (one group that
+    // does not break), so it never wraps onto a line of its own.
+    + '<header class="hm-pc-head">' + icon('computer', { size: 15 }) + '<strong class="hm-pc-title">' + esc(c.name) + '</strong>'
+    + '<span class="hm-pc-asof-wrap"><span class="hm-pc-asof">' + esc(c.asOf) + '</span>'
+    + infoTip({ id: 'hm-pc-info-' + i, key: 'home.other-computer' }) + '</span></header>'
     + (c.saves.length ? '<ul class="hm-pc-chips">' + c.saves.map((s) => '<li class="hm-pc-chip" data-saved="1"><span class="hm-pc-mono" aria-hidden="true">' + esc(s.mono || MONO(s.label)) + '</span>'
       + '<span class="hm-pc-text"><span class="hm-pc-name">' + esc(s.label) + '</span><span class="hm-pc-line">' + esc(s.line) + '</span></span></li>').join('') + '</ul>'
       : '<p class="hm-pc-empty">No save from there yet.</p>')

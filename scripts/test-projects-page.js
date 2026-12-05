@@ -670,8 +670,45 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
   // v4.12.0 fix round 2 (H5): a column is headed by the computer's friendly
   // name, never a raw host part — with no GET /api/computers answer (this
   // fixture) it is "Another computer". RETIRED BY NAME: '…studio-mac a column…'.
-  ok(/<th scope="col"[^>]*>Another computer<small>its last save there<\/small>/.test(st) && !/>studio-mac</.test(st) && (st.match(/<tr role="row" class="kit-st-row/g) || []).length === demo().tools.length,
-    'Pro: one row per agent harness, another computer a column by its friendly name or "Another computer" (H5; never this Mac\'s checks beside another computer\'s save)');
+  // v4.12.1 (N-7, owner 2026-12-05): RETIRED BY NAME 'Pro: one row per agent
+  // harness, another computer a column by its friendly name or "Another
+  // computer" (H5; never this Mac's checks beside another computer's save)' —
+  // Pro's steps table holds THIS computer's four checks only; the grid above
+  // says each computer (by name) and who resumes, once.
+  ok(!/its last save there/.test(st) && !/>studio-mac</.test(st) && (st.match(/<tr role="row" class="kit-st-row/g) || []).length === demo().tools.length,
+    'N-7: Pro — one row per agent harness, this computer’s four checks, no column per other computer');
+  {
+    // With the grid above it (the a1 page), the table has no "Next session" column either.
+    const m = agentsModel(true);
+    const withGrid = P.agentsPanel({ ...m, grid: M.harnessGrid(demo(), { machineWord: 'computer' }) });
+    const heads = (withGrid.match(/<th scope="col"[^>]*>[^<]*/g) || []).map((x) => x.replace(/<th[^>]*>/, ''));
+    ok(/data-part="steps-table"/.test(withGrid) && !heads.includes('Next session') && !/class="kit-st-end"/.test(withGrid), 'N-7: beside the grid, no "Next session" column (the grid says who resumes)', JSON.stringify(heads));
+    // A check that cannot be made here: a marker and an ⓘ that holds the why — no prose in the cell.
+    // A real recorded payload whose harness's skills cannot be read here.
+    const FXD = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'agents-setup');
+    let d = null; let c = null;
+    for (const f of readdirSync(FXD).filter((x) => x.endsWith('.json')).sort()) {
+      const dd = JSON.parse(readFileSync(join(FXD, f), 'utf8'));
+      for (const t of (dd.tools || [])) {
+        const cc = M.stepsRow(t, dd, { machineWord: 'computer', pro: true }).cells.curator;
+        if (cc && cc.text === 'can’t check here') { d = dd; c = cc; break; }
+      }
+      if (c) break;
+    }
+    if (c && c.text === 'can’t check here') {
+      ok(!c.line && c.tip && /^prj-st-why-/.test(c.tip.id) && /\.$/.test(c.tip.text) && c.tip.text.length > 10, 'N-7: "can’t check here" is a marker + ⓘ (the why in the ⓘ, never a prose line)', JSON.stringify(c));
+      const STEPS = await import('../src/public/next/shared/steps-table.js');
+      const escHtml = (x) => String(x).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      const cellHtml = STEPS.stepsCell(c, 'Knows The Curator');
+      ok(/data-tx-info="prj-st-why-/.test(cellHtml) && /class="tx-vh-panel"/.test(cellHtml) && !/kit-st-line/.test(cellHtml) && cellHtml.includes(escHtml(c.tip.text)), 'N-7: the cell draws the ⓘ and its sentence (reachable by keyboard and screen reader), no prose line', cellHtml.slice(0, 300));
+    } else ok(false, 'fixture: the first tool reads "can’t check here" for its skills', JSON.stringify(c));
+    // Never-hide: the sentence is reachable in BOTH modes (Simple draws the same table when there is no grid).
+    const simpleNoGrid = P.agentsPanel({ ...agentsModel(false), table: M.stepsTableModel(d, { machineWord: 'computer', pro: false }), grid: null });
+    const proNoGrid = P.agentsPanel({ ...agentsModel(true), table: M.stepsTableModel(d, { machineWord: 'computer', pro: true }), grid: null });
+    ok(/data-tx-info="prj-st-why-/.test(simpleNoGrid) && /data-tx-info="prj-st-why-/.test(proNoGrid), 'N-7 never-hide: the ⓘ is there in Simple and in Pro');
+    const faults = pageParityFaults({ simpleTabs: { agents: simpleNoGrid }, proTabs: { agents: proNoGrid }, proOnly: [] });
+    ok(faults.length === 0, 'N-7: pageParityFaults over the two modes is clean', JSON.stringify(faults).slice(0, 400));
+  }
   ok(M.computerRows(demo()).length === 2 && /this computer/.test(M.computerRows(demo())[0].name), 'Computers: one row per physical computer, this one marked');
   ok(/get_project_context/.test(M.continuePrompt('work', 'my-app')) && /"my-app"/.test(M.continuePrompt('work', 'my-app')), 'the "continue" prompt names the project and the tool to load it');
   ok(M.buttonSpecs('<button type="button" class="btn" data-setup-act="sync" data-x="a&amp;b">Back up now</button><a href="/z">no</a>')[0].attrs['data-x'] === 'a&b', 'button specs keep a fix\'s own data attributes, decoded once');
@@ -2390,6 +2427,31 @@ section('§G v4.11.1 (gate #11) — What they read: one count and one rounding p
   ok(M.readBarModel(g, { pro: false }).totalWords === '≈2,150 words', 'CONTROL: the figure is the rounded words of each part, summed (1500+100+230+90+170+60 = ≈2,150)', M.readBarModel(g, { pro: false }).totalWords);
   ok(M.briefMeta({ present: true, words: 104 }).endsWith('104 words'), 'with no bar measured yet, the row keeps the brief’s real word count (only one figure is on screen)');
   ok(/briefMeta\(\{ present: !!b, words: briefWords, figure: bar && bar\.briefFigure \}\)/.test(MV), 'memory.js hands the bar’s brief figure to the Brief row (the call site the pins above stand for)');
+}
+
+section('§Q3 (v4.12.1) — never a raw host part where a computer is named');
+{
+  // A v4.12 server names each computer group (setup-check groupComputers →
+  // machine-name.js computerNames). The rows' words, the reader's sentences
+  // and the grid all take THAT name — never the machine folder's host part
+  // (the owner's Pro row printed a raw host name before the save's age).
+  const FXD = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'agents-setup');
+  const d = JSON.parse(readFileSync(join(FXD, 'saved-both.json'), 'utf8'));
+  const other = d.physical.find((g) => !g.thisComputer);
+  other.name = 'Studio upstairs';
+  d.physical.find((g) => g.thisComputer).name = 'Mac mini';
+  const groups = S.physicalOf(d);
+  ok(groups.find((g) => !g.thisComputer).name === 'Studio upstairs', 'Q3: physicalOf takes the server’s friendly name', JSON.stringify(groups.map((g) => g.name)));
+  const rows = M.harnessListRows(d, { machineWord: 'computer' });
+  const meta = rows.map((r) => r.meta).join(' | ');
+  ok(/Studio upstairs · saved/.test(meta) && !/travel-air/.test(meta), 'Q3: the harness row’s meta names "Studio upstairs", never "travel-air"', meta);
+  const tbl = M.stepsTableModel(d, { machineWord: 'computer', pro: true });
+  ok(!/travel-air/.test(JSON.stringify(tbl.rows.map((r) => r.sub))), 'Q3: Pro’s row sub-lines carry no host part', JSON.stringify(tbl.rows.map((r) => r.sub)));
+  const html = P.agentsPanel({ ...agentsModel(true, undefined, d), table: tbl });
+  ok(!/travel-air/.test(html), 'Q3: the Agent harnesses panel (Pro) never prints the host part');
+  // Control: a pre-v4.12 payload (no server name) keeps its short machine name.
+  const old = JSON.parse(readFileSync(join(FXD, 'saved-both.json'), 'utf8'));
+  ok(S.physicalOf(old).find((g) => !g.thisComputer).name === 'travel-air', 'Q3 control: with no server name (an older server), the short machine name as before');
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-projects-page: ' + pass + ' passed, ' + fail + ' failed');

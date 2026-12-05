@@ -586,7 +586,9 @@ export function agentsPanel(m) {
     if (rows.length && (m.pro || !gridHtml)) {
       out.push(eyebrow('Agent harnesses × computers', { info: infoTip({ id: 'prj-steps-info2', key: 'context.setup' }), aside: tools.replace('id="prj-check-again"', 'id="prj-check-again-2"') }));
       out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ', and the four things it needs',
-        lead: { label: 'Agent harness' }, end: { label: 'Next session' }, columns: m.table.columns, rows }));
+        lead: { label: 'Agent harness' },
+        // v4.12.1 (N-7): beside the grid, no Next session column — the grid says who resumes, per computer.
+        end: gridHtml ? false : { label: 'Next session' }, columns: m.table.columns, rows }));
     }
   }
   // C-3: a harness not in use here reads "Set up later · ‹reason›" in its

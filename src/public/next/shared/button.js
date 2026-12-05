@@ -236,6 +236,15 @@ export function infoTip(o) {
   const more = opts.more && typeof opts.more === 'object'
     ? '<button type="button" class="kit-link kit-tip-more" data-kit-tip-more' + attrsHtml(opts.more.attrs) + '>' + escapeHtml(str(opts.more.label) || 'More') + '<span aria-hidden="true">›</span></button>'
     : '';
-  const mark = renderInfoMark(id, e.label, '<span class="kit-tip-lead" data-explainer="' + escapeHtml(opts.key) + '">' + body + '</span>' + more, { html: true });
+  // v4.12.1 (N-7): `detail` — ONE row's own fact said after the explainer's
+  // lead (a harness's reason, "held by your Claude account"): plain text,
+  // escaped, at most two sentences; the explainer still owns the ⓘ's words.
+  let detail = '';
+  if (opts.detail !== undefined) {
+    const d = str(opts.detail);
+    if (d && sentenceCount(d) > 2) throw new Error('infoTip: a detail is one or two sentences');
+    if (d) detail = '<span class="kit-tip-detail">' + escapeHtml(d) + '</span>';
+  }
+  const mark = renderInfoMark(id, e.label, '<span class="kit-tip-lead" data-explainer="' + escapeHtml(opts.key) + '">' + body + '</span>' + detail + more, { html: true });
   return '<span class="kit-tip">' + mark.btn + mark.panel + '</span>';
 }

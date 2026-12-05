@@ -101,6 +101,15 @@
 }
 .kit-ho-pick-open { cursor: pointer; }
 .kit-ho-pick-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* v4.12.1 (owner F6: "you have an arrow, but you cannot click"): the row that
+   opens is ONE press — the name's button covers the whole row, the › with
+   it; a quiet action sits above it. The ring is the row's, on keyboard focus. */
+.kit-ho-pick.is-open { position: relative; cursor: pointer; }
+.kit-ho-pick.is-open .kit-ho-pick-open::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.kit-ho-pick.is-open .kit-ho-pick-act { position: relative; z-index: 1; }
+.kit-ho-pick.is-open:hover { border-color: var(--border-strong); }
+.kit-ho-pick.is-open .kit-ho-pick-open:focus-visible { outline: none; }
+.kit-ho-pick.is-open:has(.kit-ho-pick-open:focus-visible) { box-shadow: inset 0 0 0 2px var(--border-focus); }
 .kit-ho-pick-sub { font: var(--weight-regular) var(--text-xs)/1.2 var(--font-sans); color: var(--text-3); white-space: nowrap; }
 
 .kit-ho-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); padding: var(--space-6) var(--space-10); border-top: 1px solid var(--border-subtle); }

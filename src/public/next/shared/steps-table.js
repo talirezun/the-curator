@@ -37,6 +37,7 @@
  */
 
 import { marker, markerShape, MARKER_WORDS, STATUS_KINDS, UNSEEN_WORD } from './status.js';
+import { infoTip } from './button.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -66,7 +67,21 @@ export function stepsCell(c, label) {
     + '<span class="kit-st-in"><span class="kit-st-mark">' + mark
     + (text ? '<span class="kit-st-word">' + escapeHtml(text) + '</span><span class="visually-hidden"> (' + escapeHtml(unseen ? UNSEEN_WORD : word) + ')</span>' : '<span class="visually-hidden">' + escapeHtml(unseen ? UNSEEN_WORD : word) + '</span>') + '</span>'
     + (str(cell.line) ? '<span class="kit-st-line">' + escapeHtml(cell.line) + '</span>' : '')
+    + tipHtml(cell.tip)
     + '</span></td>';
+}
+
+/**
+ * v4.12.1 (N-7, owner 2026-12-05): a cell's WHY is an ⓘ beside its marker,
+ * never prose in the cell. `tip` = { id, text } on a "can’t check here"
+ * cell — the kit's infoTip (shared/button.js): the explainer
+ * `projects.cant-check` owns the words, `text` is this row's own fact (its
+ * `detail`, escaped), so it stays reachable by pointer, keyboard and screen
+ * reader.
+ */
+function tipHtml(tip) {
+  if (!tip || typeof tip !== 'object' || !ID_RE.test(String(tip.id || ''))) return '';
+  return '<span class="kit-st-tip">' + infoTip({ id: tip.id, key: 'projects.cant-check', detail: str(tip.text) || undefined }) + '</span>';
 }
 
 export function stepsTable(o) {
@@ -78,10 +93,13 @@ export function stepsTable(o) {
   for (const c of cols) if (!c || !ID_RE.test(String(c.id || '')) || !str(c.label)) throw new Error('stepsTable: every column needs an id and a label');
   const rows = Array.isArray(opts.rows) ? opts.rows : [];
   const lead = (opts.lead && str(opts.lead.label)) || 'Agent harness';
+  // v4.12.1 (N-7): `end: false` drops the outcome column (Pro's Agent
+  // harnesses: the grid above already says, per computer, who resumes).
+  const noEnd = opts.end === false;
   const end = (opts.end && str(opts.end.label)) || 'Next session';
   const head = '<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="kit-st-h kit-st-lead">' + escapeHtml(lead) + '</th>'
     + cols.map((c) => '<th scope="col" role="columnheader" class="kit-st-h">' + escapeHtml(c.label) + (str(c.sub) ? '<small>' + escapeHtml(c.sub) + '</small>' : '') + '</th>').join('')
-    + '<th scope="col" role="columnheader" class="kit-st-h kit-st-end">' + escapeHtml(end) + '</th><th role="columnheader" class="kit-st-h kit-st-chev-h"><span class="visually-hidden">Open</span></th></tr></thead>';
+    + (noEnd ? '' : '<th scope="col" role="columnheader" class="kit-st-h kit-st-end">' + escapeHtml(end) + '</th>') + '<th role="columnheader" class="kit-st-h kit-st-chev-h"><span class="visually-hidden">Open</span></th></tr></thead>';
   const body = rows.map((r) => {
     if (!r || !str(r.name)) throw new Error('stepsTable: every row needs a name');
     if (!r.end || typeof r.end !== 'object') throw new Error('stepsTable: every row says its outcome');
@@ -95,7 +113,7 @@ export function stepsTable(o) {
     return '<tr role="row" class="kit-st-row' + (r.end.kind === 'needs-you' ? ' is-need' : '') + '"' + (str(r.id) ? ' data-kit-row="' + escapeHtml(r.id) + '"' : '') + '>'
       + '<th scope="row" role="rowheader" class="kit-st-lead">' + nameHtml + (str(r.sub) ? '<span class="kit-st-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</th>'
       + cols.map((c) => stepsCell(cells[c.id], c.label)).join('')
-      + '<td role="cell" class="kit-st-end" data-label="' + escapeHtml(end) + '">' + marker(r.end.kind, r.end.word !== undefined ? { word: r.end.word } : undefined) + '</td>'
+      + (noEnd ? '' : '<td role="cell" class="kit-st-end" data-label="' + escapeHtml(end) + '">' + marker(r.end.kind, r.end.word !== undefined ? { word: r.end.word } : undefined) + '</td>')
       + '<td role="cell" class="kit-st-chev-c">' + (oid ? CHEV : '') + '</td></tr>';
   }).join('');
   return '<div class="kit-st-wrap"><table role="table" class="kit-st" id="' + id + '" data-part="steps-table"' + (str(opts.caption) ? ' aria-label="' + escapeHtml(opts.caption) + '"' : '') + '>'

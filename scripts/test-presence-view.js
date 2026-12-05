@@ -179,10 +179,12 @@ console.log('\n§7 H1 a newer save waiting on GitHub · H5 friendly names only')
     ok(cell && cell.waiting === true && cell.quiet === '1 newer save waiting on GitHub · Back up now brings it in' && cell.kind === 'waiting', 'H1: the grid’s other-computer cell for that harness says the save waits on GitHub', cell);
     const gh = P.harnessGridHtml(g);
     ok(/data-waiting="1"/.test(gh) && /a newer save waits on GitHub/.test(gh), 'H1: the cell is drawn waiting, and the legend says what ● means');
+    // v4.12.1 (N-7): RETIRED BY NAME 'H5: Pro’s column for another computer is
+    // its friendly name' and 'H5: with no name known, "Another computer" —
+    // never the raw host name' — Pro's steps table has no per-computer column
+    // now; the grid's column heads keep H5 (friendlyGroupName, pinned above).
     const tbl = M.stepsTableModel(d2, { machineWord: 'computer', pro: true, now: NOW, names });
-    ok(tbl.columns.some((c) => /^c\d/.test(c.id) && !/sams-|-[0-9a-f]{6}$|^[A-Z-]+$/.test(c.label)), 'H5: Pro’s column for another computer is its friendly name', tbl.columns.map((c) => c.label));
-    const tbl0 = M.stepsTableModel(d2, { machineWord: 'computer', pro: true, now: NOW });
-    ok(tbl0.columns.filter((c) => /^c\d/.test(c.id)).every((c) => c.label === 'Another computer'), 'H5: with no name known, "Another computer" — never the raw host name', tbl0.columns.map((c) => c.label));
+    ok(!tbl.columns.some((c) => /^c\d/.test(c.id)), 'N-7: Pro’s steps table holds no column per other computer', tbl.columns.map((c) => c.label));
   } else ok(false, 'fixture saved-both.json has another computer and a harness');
   const relay = { saves: [{ machine: 'sams-mac-mini-f8d40a', at: PRES.now, tool: 'codex', label: 'Codex' }], since: new Date(NOW - 7 * 864e5).toISOString(), windowDays: 7 };
   const r = M.relayModel(relay, { machineName: (x) => x, isHere: () => true, hereName: 'Mac mini', now: NOW, waiting: [{ name: 'MacBook Pro', count: 1 }] });
@@ -213,12 +215,13 @@ console.log('\n§9 H10 Pro explains a check it cannot make');
       const c = r && r.cells && r.cells.curator;
       if (!c || c.text !== 'can’t check here') continue;
       cant++;
-      if (typeof c.line === 'string' && c.line.length > 10) why++;
-      if (M.harnessState(t, data, { machineWord: 'computer' }).kind === 'ready') { resumes++; if (/it still resumes: it saved from here/.test(c.line || '')) said++; }
+      // v4.12.1 (N-7): the why is the cell's ⓘ (`tip`), never a prose line.
+      if (c.tip && typeof c.tip.text === 'string' && c.tip.text.length > 10 && !c.line) why++;
+      if (M.harnessState(t, data, { machineWord: 'computer' }).kind === 'ready') { resumes++; if (/It still resumes: it saved from here\./.test((c.tip && c.tip.text) || '')) said++; }
     }
   }
-  ok(cant > 0 && why === cant, 'H10: every "can’t check here" skills cell in Pro says why (' + why + '/' + cant + ')');
-  ok(resumes > 0 && said === resumes, 'H10: where the harness Resumes anyway, the cell says "it still resumes: it saved from here" (' + said + '/' + resumes + ')');
+  ok(cant > 0 && why === cant, 'H10 → N-7: every "can’t check here" skills cell in Pro says why, in its ⓘ (' + why + '/' + cant + ')');
+  ok(resumes > 0 && said === resumes, 'H10 → N-7: where the harness Resumes anyway, the ⓘ says "It still resumes: it saved from here." (' + said + '/' + resumes + ')');
 }
 
 // ── §10 fix round 2 (H11): h2's bars say their unit; one window per card ──

@@ -107,7 +107,10 @@ export function handoff(o) {
         const a = p.action && typeof p.action === 'object' && str(p.action.label)
           ? button({ kind: 'quiet', size: 'sm', label: p.action.label, attrs: p.action.attrs }) : '';
         const oid = str(p.openId);
-        return '<li class="kit-ho-pick' + (p.kind === 'needs-you' ? ' is-need' : '') + '" data-state="' + p.kind + '">'
+        // v4.12.1 (owner F6): the whole row — its › included — is ONE press,
+        // the name's button stretched over the row (handoff.css); a quiet
+        // action ("Connect…") sits above it and stays its own press.
+        return '<li class="kit-ho-pick' + (p.kind === 'needs-you' ? ' is-need' : '') + (oid ? ' is-open' : '') + '" data-state="' + p.kind + '">'
           + monoTile(p.mono)
           + (oid ? '<button type="button" class="kit-ho-pick-open" data-kit-row-open="' + escapeHtml(oid) + '"' + (str(p.targetId) && ID_RE.test(p.targetId) ? ' id="' + p.targetId + '"' : '') + '>' + escapeHtml(p.name) + '</button>'
             : '<span class="kit-ho-pick-name">' + escapeHtml(p.name) + '</span>')

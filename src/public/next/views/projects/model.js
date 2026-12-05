@@ -42,6 +42,8 @@ import {
 export { effectiveFile };
 
 const isStr = (v) => typeof v === 'string' && v.length > 0;
+/** A why, as a sentence: capital first, a full stop last (an ⓘ reads as prose). */
+const sentenceCase = (w) => { const t = String(w || '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.') : ''; };
 const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : (many || one + 's'));
 
 // ── small text helpers ────────────────────────────────────────────────────
@@ -2173,8 +2175,11 @@ export function stepsRow(t, data, o = {}) {
     // resumes anyway, why that still holds (resuming needs its save from
     // here, its connection and current instructions, not a readable skills
     // folder), so Pro's table never reads as contradicting Simple's ✓ Resumes.
+    // v4.12.1 (N-7, owner 2026-12-05): the why is the cell's ⓘ, never prose
+    // in the cell — the marker says "can’t check here", the ⓘ the sentence.
     curator: by.skills && by.skills.state === 'cant'
-      ? cellOf(by.skills, itemOf('skills'), {}, { line: [by.skills.why || 'not readable from here', st.kind === 'ready' ? 'it still resumes: it saved from here' : ''].filter(Boolean).join(' · ') })
+      ? cellOf(by.skills, itemOf('skills'), {}, { tip: { id: 'prj-st-why-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'),
+        text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It still resumes: it saved from here.' : ''].filter(Boolean).join(' ') } })
       : cellOf(by.skills, itemOf('skills'), {}),
     project: by.block && by.block.state === 'fix' && rec
       ? { kind: 'needs-you', text: fw.kind === 'needs-you' ? fw.word : 'needs a fix', line: file }
@@ -2229,21 +2234,10 @@ export function stepsTableModel(data, o = {}) {
     r.others = otherComputersOf(t, data);
     return r;
   });
+  // v4.12.1 (N-7, owner 2026-12-05): Pro no longer adds a column per other
+  // computer — the grid above says each computer's state by name, once.
+  // RETIRED (named): "Pro: the other computer is a fifth column, named".
   const columns = STEP_COLUMNS.map((c) => ({ ...c }));
-  if (o.pro) {
-    groups.forEach((g, i) => {
-      const id = 'c' + i;
-      // H5: a column is headed by the computer's friendly name (C-1), never
-      // a raw host name; unknown, it is "Another computer".
-      columns.push({ id, label: friendlyGroupName(g, o.names), sub: 'its last save there' });
-      for (const r of rows) {
-        const c = r.others.find((x) => x.name === g.name);
-        r.cells[id] = c
-          ? (c.own ? { kind: 'ready', text: shortAge(c.at) } : { kind: 'off', text: shortAge(c.at), line: 'under “' + (c.scope || '') + '”' })
-          : { kind: 'off', text: 'never saved there' };
-      }
-    });
-  }
   const computers = groups.map((g) => {
     let best = null;
     for (const i of g.installs || []) for (const s of i.saves || []) if (s && isStr(s.at) && (!best || Date.parse(s.at) > Date.parse(best.at))) best = s;

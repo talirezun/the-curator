@@ -189,7 +189,14 @@ export function physicalOf(data) {
   if (Array.isArray(data.physical) && data.physical.length) {
     out = data.physical
       .filter((g) => g && Array.isArray(g.installs))
-      .map((g) => groupOf(g.installs.filter(Boolean).map(installOf), g.thisComputer === true))
+      .map((g) => {
+        const x = groupOf(g.installs.filter(Boolean).map(installOf), g.thisComputer === true);
+        // v4.12.1 (Q3): the server's friendly name for this computer (setup-check
+        // groupComputers → shared/machine-name.js computerNames: a computer
+        // file's name, a tidied model name, else "Another computer").
+        x.serverName = isStr(g.name) ? g.name : null;
+        return x;
+      })
       .sort((a, b) => (b.thisComputer - a.thisComputer) || ((Date.parse(b.at) || 0) - (Date.parse(a.at) || 0)));
   } else {
     const rows = (Array.isArray(data.computers) ? data.computers : []).filter(Boolean).map(installOf);
@@ -203,7 +210,11 @@ export function physicalOf(data) {
   const names = machineNamesOf(data);
   for (const g of out) {
     g.id = g.name;
-    g.name = names.get(g.name) || g.name;
+    // v4.12.1 (Q3): NEVER a raw host part ("…-mac-mini") where a computer's
+    // name belongs — the server's friendly name first; the short machine
+    // name only for a server older than v4.12 (which sends none).
+    g.name = g.serverName || names.get(g.name) || g.name;
+    delete g.serverName;
     for (const i of g.installs) i.display = names.get(i.primary) || i.primary;
   }
   return out;
@@ -234,6 +245,14 @@ export function machineNamesOf(data) {
 /** One machine's display name in this payload (raw id in, name out). Pure. */
 function machineName(id, data) {
   if (!isStr(id)) return id;
+  // v4.12.1 (Q3): the computer's friendly name from the server's group that
+  // holds this machine folder — never its raw host part.
+  for (const g of (data && Array.isArray(data.physical) ? data.physical : [])) {
+    if (!g || !isStr(g.name)) continue;
+    for (const i of (Array.isArray(g.installs) ? g.installs : [])) {
+      if (i && ((Array.isArray(i.names) && i.names.includes(id)) || i.primary === id || i.machine === id)) return g.name;
+    }
+  }
   return machineNamesOf(data).get(id) || id;
 }
 

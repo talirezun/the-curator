@@ -125,7 +125,9 @@ section('§3 P7-7 — the steps table: another computer is a row in Simple and a
   const simple = M.stepsTableModel(d, { ...MW, pro: false });
   const pro = M.stepsTableModel(d, { ...MW, pro: true });
   ok(simple.computers.length === 1 && simple.columns.length === 4, 'Simple: four check columns, the other computer as a row', simple.columns.length);
-  ok(pro.columns.length === 5 && pro.columns[4].label === simple.computers[0].name, 'Pro: the other computer is a fifth column, named', pro.columns.map((c) => c.label).join(' · '));
+  // v4.12.1 (N-7, owner 2026-12-05): RETIRED BY NAME 'Pro: the other computer
+  // is a fifth column, named' — the grid above says each computer, once.
+  ok(pro.columns.length === 4 && simple.computers.length === pro.computers.length, 'N-7: Pro has the same four check columns — no column per other computer', pro.columns.map((c) => c.label).join(' · '));
   const sHtml = P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: simple, files: [], notices: [] });
   const pHtml = P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: pro, files: [], notices: [] });
   // RETIRED BY NAME (v4.12.0, a1 — another computer is a COLUMN of the grid in
@@ -370,14 +372,16 @@ section('§9 P7-1 — the latest note as a compact card');
 // ═══════════════════════════════════════════════════════════════════════════
 section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, m10, m12');
 {
-  // A4: another computer's WRONG-name save is a neutral cell (never ✓) in Pro's column.
+  // A4, re-pointed (v4.12.1, N-7): RETIRED BY NAME 'A4: another computer’s
+  // save under another name is NEUTRAL in Pro’s column, with "under “…”"' and
+  // 'A4 control: its own-name save there is ✓' — Pro's steps table has no
+  // per-computer column now; the GRID's cell for that computer carries it.
   const d = JSON.parse(readFileSync(path.join(FX, 'saved-elsewhere-other-name.json'), 'utf8'));
-  const pro = M.stepsTableModel(d, { ...MW, pro: true });
-  const col = pro.columns[4];
-  const wrong = pro.rows.map((r) => r.cells[col.id]).find((c) => c && /under/.test(c.line || ''));
-  ok(col && wrong && wrong.kind === 'off', 'A4: another computer’s save under another name is NEUTRAL in Pro’s column, with "under “…”"', JSON.stringify(wrong));
-  const own = M.stepsTableModel(JSON.parse(readFileSync(path.join(FX, 'saved-both.json'), 'utf8')), { ...MW, pro: true });
-  ok(own.rows.some((r) => r.cells[own.columns[4].id] && r.cells[own.columns[4].id].kind === 'ready'), 'A4 control: its own-name save there is ✓');
+  const gp = M.harnessGrid(d, { ...MW, pro: true });
+  const wrong = gp.rows.map((r) => r.cells.c0).find((c) => c && /under the name “/.test(c.text || ''));
+  ok(wrong && wrong.kind === 'off', 'A4 (grid): another computer’s save under another name is NEUTRAL, with "under the name “…”" in Pro', JSON.stringify(gp.rows.map((r) => r.cells.c0)));
+  const gs = M.harnessGrid(JSON.parse(readFileSync(path.join(FX, 'saved-both.json'), 'utf8')), { ...MW, pro: true });
+  ok(gs.rows.some((r) => r.cells.c0 && r.cells.c0.kind === 'ready'), 'A4 control (grid): its own-name save there is ✓');
   // A8: a cell's second line is escaped.
   const h = stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: { project: { kind: 'needs-you', text: '<i>old</i>', line: '<img src=x onerror=alert(1)>' } }, end: { kind: 'needs-you', word: 'Instructions old' } }] });
   ok(!/<img|<i>old/.test(h) && /&lt;img/.test(h) && /&lt;i&gt;old/.test(h), 'A8: a cell’s word and its second line are escaped');

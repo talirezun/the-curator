@@ -1043,6 +1043,19 @@ const E = {
     ],
     guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
   },
+  // v4.12.1 (N-7, owner 2026-12-05): a check this computer cannot make —
+  // Pro's steps-table cell is the marker "can’t check here" and this ⓘ; the
+  // harness's own reason (where its skills live) is the tip's `detail`.
+  'projects.cant-check': {
+    label: 'Why it can’t be checked here',
+    title: 'Can’t check here',
+    lead: 'The Curator cannot read this on this computer, so the cell shows neither ✓ nor ◆.',
+    points: [
+      { icon: 'agent', text: 'The agent harness keeps it somewhere The Curator does not read.' },
+      { icon: 'computer', text: 'A save from here still proves the harness picks the project up.' },
+    ],
+    guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
+  },
   'projects.sessions': {
     label: 'About sessions',
     title: 'Sessions and saves',
