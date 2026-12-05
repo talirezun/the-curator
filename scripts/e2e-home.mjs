@@ -280,6 +280,7 @@ try {
       step('N-8: Not now (a real press) takes it out of the ◆ counts — band and rail both drop by one', after.band === before.band - 1 && after.rail === before.rail - 1, JSON.stringify({ before, after }));
       const line = await page.evaluate(() => { const p = document.querySelector('.hm-snoozed'); const r = p.getBoundingClientRect(); return { t: p.textContent.replace(/\s+/g, ' '), visible: r.width > 0 && r.height > 0 && getComputedStyle(p).visibility !== 'hidden' }; });
       step('never-hide: the snoozed need stays visible — "1 snoozed · back ‹day›" with what it is', line.visible && /1 snoozed · back (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ \w{3}/.test(line.t) && /Early Computing · 1 choice/.test(line.t), JSON.stringify(line));
+      step('the Your brain card says it in grey ("1 choice · snoozed"), no ◆', await page.evaluate(() => { const r = [...document.querySelectorAll('.hm-card[data-brain="you"] .hm-row')].find((x) => /Early Computing/.test(x.textContent)); const m = r && r.querySelector('.hm-mk'); return !!m && m.getAttribute('data-state') === 'off' && /1 choice · snoozed/.test(m.textContent); }));
       step('focus never lands on the page body after Not now', await page.evaluate(() => document.activeElement && document.activeElement !== document.body));
       await shot('h3-home-snoozed');
       // Show → the drawer, then Show again (real presses).

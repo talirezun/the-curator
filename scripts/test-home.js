@@ -452,6 +452,11 @@ for (const RULE of RULES) {
   const line = HM.snoozedLine(s1);
   ok(line && line.count === 2 && /^2 snoozed · back (Mon|Tue|Wed) \d+ Dec$/.test(line.words) && /Early Computing · 3 choices · OpenCode · Skills old/.test(line.what), 'the line: "2 snoozed · back ‹day›" and what they are', line);
   eq(HM.homeSentence({ ...base, needsCount: s1.active.length }).split(' · ')[0], fmtN(s1.active.length) + ' things need you', 'the header counts the counted rows only');
+  // The cards: a snoozed need leaves their ◆ too, said in grey.
+  const cs = HM.homeCards({ ...base, snoozed: s1.snoozed });
+  const ec = cs.you.rows.find((r) => r.key === 'early-computing');
+  const pc = cs.agents.rows.find((r) => r.key === 'projects/exhibit-site');
+  ok(ec.kind === 'off' && ec.word === '3 choices · snoozed' && pc.kind === 'needs-you' && pc.word === '1 needs a step', 'the cards: Early Computing "3 choices · snoozed" (grey), exhibit-site counts only its unsnoozed step', { ec, pc });
   // A change brings it back early (its fingerprint differs).
   const more = HM.homeNeeds({ ...base, domains: [{ ...DOMAINS[0], health: { ...DOMAINS[0].health, choices: 5 } }] });
   const s2 = HM.applySnooze(more, { rule: RULE, items, now: NOW });

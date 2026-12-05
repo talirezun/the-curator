@@ -350,8 +350,12 @@ export function homeCards(o = {}) {
   // "checking…" (GET /api/health/background `running`), never a spinner
   // without it; the kept result replaces it when the scan lands.
   const reading = o.background && str(o.background.running) ? o.background.running : null;
+  // v4.13.0 (N-8): a need snoozed on Home leaves the cards' ◆ too — said in
+  // grey ("snoozed"), never hidden. `o.snoozed` is applySnooze's `snoozed`.
+  const snz = new Set((Array.isArray(o.snoozed) ? o.snoozed : []).map((x) => x && x.key).filter(Boolean));
   const you = domains.map((d) => {
-    const h = domainHealth(d);
+    const h0 = domainHealth(d);
+    const h = h0.kind === 'needs-you' && snz.has('you:' + d.slug) ? { ...h0, kind: 'off', word: fmtCount(h0.count) + (h0.count === 1 ? ' choice' : ' choices') + ' · snoozed' } : h0;
     const pages = num(d.pageCount);
     if (reading === d.slug && h.kind !== 'needs-you' && h.kind !== 'ready') {
       return { key: d.slug, title: str(d.displayName) || d.slug,
@@ -387,7 +391,10 @@ export function homeCards(o = {}) {
     // Fix round 2 (re-audit R1): ONE count — the card counts the same list the
     // Needs you rows are made from (projectNeedRows: a kept "newer notes" item
     // a later backup already brought in is not a step).
-    const needs = Array.isArray(p.needs) || Array.isArray(p.needRows) ? projectNeedRows(p, o.sync).length : null;
+    const all = Array.isArray(p.needs) || Array.isArray(p.needRows) ? projectNeedRows(p, o.sync).length : null;
+    const pre = 'agents:' + p.domain + '/' + p.project + ':';
+    const snoozedHere = [...snz].filter((k) => k.startsWith(pre)).length;
+    const needs = all === null ? null : Math.max(0, all - snoozedHere);
     const r = projectReading(p, now);
     const saved = p.lastWriteAt ? withAge('saved', fmtAge(p.lastWriteAt, now) || '') : 'no save yet';
     // A kept reading says its age; past a day it is neutral "Open to check" —
@@ -396,8 +403,8 @@ export function homeCards(o = {}) {
     return {
       key: p.domain + '/' + p.project, title: str(p.project),
       sub: saved + (r.age ? ' · checked ' + r.age : ''),
-      kind: needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : p.resumes ? 'ready' : 'off',
-      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : p.resumes ? 'Resumes' : 'No harness resumes',
+      kind: needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : snoozedHere > 0 ? 'off' : p.resumes ? 'ready' : 'off',
+      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes ? 'Resumes' : 'No harness resumes',
       target: { domain: p.domain, project: p.project },
     };
   });
