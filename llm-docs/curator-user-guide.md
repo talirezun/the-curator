@@ -750,7 +750,7 @@ Common mistakes, and what the Agent harnesses tab shows:
 | Mistake | What happens | What the app shows |
 |---|---|---|
 | No Back up now after the last save | The other computer opens an older handoff | Nothing on the other computer, because the handoff never reached GitHub. On this one, the Agent harnesses tab says "N files are only on this computer" with Back up now |
-| No Back up now before starting | Same: an older note | "[computer] saved newer notes; they're waiting in your backup on GitHub", with a Back up now button (Home shows it on the Backup row, with Back up now) |
+| No Back up now before starting | Same: an older note | "[computer] saved newer notes; they're waiting in your backup on GitHub", with a Back up now button (on Home it is that project's own row, under Agents' brain, with Back up now; it joins the Backup row only when the backup itself needs you) |
 | Instructions pasted into `AGENTS.md` but not committed and pushed | The other computer's copy has none; its tool doesn't know the project and may save under another tool's scope | On the other computer: "AGENTS.md in [folder] has no Curator instructions". On this one, the file's reader says "Not committed to the project's git yet" |
 | `.curator-project` not committed, or not pushed | Agents and hooks on the other computer can't tell which project the folder is | Here: "isn't committed" or "is committed but not pushed". There: "[folder] has no .curator-project" |
 | No `git pull` on the second computer | It keeps the old files | The same lines, until you pull |

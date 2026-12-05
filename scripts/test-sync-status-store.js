@@ -185,6 +185,38 @@ section('§5 the subscribers and the re-read after a run (fix round 1, audit F3 
   ok(B.applied.join() === '44' && B.paints.length === 1, 'F4: the Backup page applies and paints a reading HOME asked for', JSON.stringify(B.applied));
   B.onBackupSyncStatus(3, { origin: 'backup', ok: true, data: { configured: true, changesCount: 5 } });
   ok(B.applied.length === 1, 'its own reading is applied by loadStatus, not twice');
+  // Re-audit R3: during the page's own refresh a reading is QUEUED (no paint
+  // mid-refresh, one checking mark) and applied when the refresh ends — the
+  // newest one, and only if it is newer than the page's own.
+  const Q = new Function(`
+    let state = { loading: false, revalidating: true }; const applied = []; const paints = []; let queuedStatus = null; let ownStatusSeq = 0;
+    const isCurrentMount = () => true; const applyStatusReading = (t, r) => { applied.push(r.data.changesCount); }; const paintIdle = () => { paints.push(1); };
+    ${extractFunction(syncJs, 'onBackupSyncStatus')}
+    ${extractFunction(syncJs, 'takeQueuedStatus')}
+    return { onBackupSyncStatus, takeQueuedStatus, applied, paints, setOwn: (n) => { ownStatusSeq = n; }, end: () => { state.revalidating = false; } };`)();
+  Q.onBackupSyncStatus(1, { origin: 'rail', ok: true, seq: 5, data: { configured: true, changesCount: 3 } });
+  Q.onBackupSyncStatus(1, { origin: 'rail', ok: true, seq: 7, data: { configured: true, changesCount: 4 } });
+  ok(Q.applied.length === 0 && Q.paints.length === 0, 'R3: while the page revalidates, a rail reading is not painted (one checking mark)', JSON.stringify(Q));
+  Q.setOwn(6); Q.end(); Q.takeQueuedStatus(1);
+  ok(Q.applied.join() === '4', 'R3: when the refresh ends the NEWEST queued reading (4) lands — rail and page agree', JSON.stringify(Q.applied));
+  Q.onBackupSyncStatus(1, { origin: 'home', ok: true, seq: 8, data: { configured: true, changesCount: 9 } });
+  ok(Q.applied.join() === '4,9' && Q.paints.length === 1, 'R3: after the refresh, a reading applies and paints at once', JSON.stringify(Q.applied));
+  const Q2 = new Function(`
+    let state = { loading: true, revalidating: false }; const applied = []; let queuedStatus = null; let ownStatusSeq = 0;
+    const isCurrentMount = () => true; const applyStatusReading = (t, r) => { applied.push(r.data.changesCount); }; const paintIdle = () => {};
+    ${extractFunction(syncJs, 'onBackupSyncStatus')}
+    ${extractFunction(syncJs, 'takeQueuedStatus')}
+    return { onBackupSyncStatus, takeQueuedStatus, applied, setOwn: (n) => { ownStatusSeq = n; } };`)();
+  Q2.onBackupSyncStatus(1, { origin: 'rail', ok: true, seq: 2, data: { configured: true, changesCount: 3 } });
+  Q2.setOwn(4); Q2.takeQueuedStatus(1);
+  ok(Q2.applied.length === 0, 'R3 control: a queued reading OLDER than the page’s own is dropped (newest wins)', JSON.stringify(Q2.applied));
+  // Re-audit R4: the wiring — Home's and the Backup page's subscribers are
+  // registered, and Home's refresh goes through withNewestSync (each line
+  // removed went green before).
+  ok(/\nonSyncStatus\(onHomeSyncStatus\);/.test(homeJs), 'R4: views/home.js registers onHomeSyncStatus with the store');
+  ok(/unsubscribeStatus = onSyncStatus\(\(r\) => onBackupSyncStatus\(mountToken, r\)\);/.test(extractFunction(syncJs.replace(/^[\s\S]*?registerView\('sync', \{/, 'function __view() {'), '__view')), 'R4: the Backup page registers onBackupSyncStatus on mount');
+  ok(/const data = withNewestSync\(data0\);/.test(extractFunction(homeJs, 'refresh')), 'R4: Home’s refresh takes the newest reading (withNewestSync) before it paints');
+  ok(/takeQueuedStatus\(token\);/.test(extractFunction(syncJs, 'loadAll')), 'R3: loadAll applies the queued reading when its reads have landed');
   // The shell re-reads the ONE status when a run settles, wherever the user is.
   const R = new Function(`
     let _syncRunActive = false; let run = null; const state = { view: 'home' }; let reads = 0;

@@ -27,6 +27,9 @@ const router = Router();
 
 let _presenceCache = { at: 0, value: null };
 export function invalidatePresence() { _presenceCache = { at: 0, value: null }; _machinesCache = { at: 0, value: null }; }
+/** TEST-ONLY: plant a cached presence answer / ask whether one is held. */
+export function __setPresenceCacheForTest(value) { _presenceCache = { at: Date.now(), value }; }
+export function __presenceCacheHeld() { return !!_presenceCache.value; }
 const PRESENCE_TTL_MS = 60 * 1000;
 
 async function syncFacts() {

@@ -810,6 +810,38 @@ export function restoreOpenInfoPanels(ids, doc) {
  * @returns {number} the px it was moved left (0 = it fitted)
  */
 export const KIT_TIP_MARGIN = 8;
+
+/**
+ * v4.12.1 fix round 2 (re-audit R7): a kit-tip inside a box that scrolls
+ * sideways (the steps table, `[data-tip-fixed]`) floats its panel in the
+ * WINDOW's layer — `position: fixed` under (or above) its ⓘ, clamped to the
+ * window — so the box keeps its own scroll and never clips the panel (audit
+ * F1 was 7 px of 124 visible). Pure over the elements it is given.
+ * @returns {{top:number,left:number}|null}
+ */
+export function pinTipFixed(btn, panel, vw, vh) {
+  if (!btn || !panel || !panel.style || typeof btn.getBoundingClientRect !== 'function' || !(vw > 0) || !(vh > 0)) return null;
+  const b = btn.getBoundingClientRect();
+  panel.style.position = 'fixed';
+  panel.style.maxWidth = Math.max(Math.min(300, vw - 2 * KIT_TIP_MARGIN), 120) + 'px';
+  const r = panel.getBoundingClientRect();
+  const w = r.width || 300;
+  const h = r.height || 0;
+  let left = Math.min(Math.max(KIT_TIP_MARGIN, b.left - 8), vw - w - KIT_TIP_MARGIN);
+  if (left < KIT_TIP_MARGIN) left = KIT_TIP_MARGIN;
+  let top = b.bottom + 6;
+  if (top + h > vh - KIT_TIP_MARGIN && b.top - 6 - h >= KIT_TIP_MARGIN) top = b.top - 6 - h;
+  panel.style.left = Math.round(left) + 'px';
+  panel.style.top = Math.round(top) + 'px';
+  panel.setAttribute('data-tip-pinned', '');
+  return { top: Math.round(top), left: Math.round(left) };
+}
+function unpinTip(panel) {
+  if (!panel || !panel.hasAttribute || !panel.hasAttribute('data-tip-pinned')) return;
+  panel.removeAttribute('data-tip-pinned');
+  panel.style.position = ''; panel.style.top = ''; panel.style.left = ''; panel.style.maxWidth = '';
+}
+
 export function placeKitTip(panel, vw) {
   const anchor = panel && panel.parentElement;
   if (!anchor || !anchor.classList || !anchor.classList.contains('kit-tip') || !(vw > 0)) return 0;
@@ -837,7 +869,7 @@ function wireInfoToggles() {
 
   const close = (btn) => {
     const panel = panelFor(btn);
-    if (panel) { panel.hidden = true; panel.removeAttribute('data-tx-entering'); }
+    if (panel) { panel.hidden = true; panel.removeAttribute('data-tx-entering'); unpinTip(panel); }
     btn.setAttribute('aria-expanded', 'false');
   };
 
@@ -863,6 +895,10 @@ function wireInfoToggles() {
       panel.hidden = !willOpen;
       btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
       if (willOpen) placeKitTip(panel, document.documentElement ? document.documentElement.clientWidth : 0);
+      // Re-audit R7: inside a sideways-scrolling box, the panel floats in the window's layer.
+      if (willOpen && btn.closest('[data-tip-fixed]')) {
+        pinTipFixed(btn, panel, document.documentElement ? document.documentElement.clientWidth : 0, typeof innerHeight === 'number' ? innerHeight : 0);
+      } else if (!willOpen) unpinTip(panel);
       return;
     }
     // Light dismiss: a click anywhere that is not inside an open panel closes
@@ -872,6 +908,12 @@ function wireInfoToggles() {
       if (!panel || !(e.target && panel.contains(e.target))) close(b);
     });
   });
+
+  // A panel pinned to the window would float away from its ⓘ on a scroll:
+  // a scroll anywhere closes it (focus stays where it was).
+  document.addEventListener('scroll', () => {
+    openPanels().forEach((b) => { const p = panelFor(b); if (p && p.hasAttribute('data-tip-pinned')) close(b); });
+  }, true);
 
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;

@@ -4362,6 +4362,10 @@ export async function pull(opts = {}) {
   // Back up now after a backup that had succeeded. "Nobody checked since"
   // is the honest state until the next remote check.
   try { (await import('./tray-summary.js')).noteRemoteStatus(null); } catch { /* nothing kept */ }
+  // Fix round 2 (re-audit R2): and Home's 60 s presence answer — it said
+  // "1 newer save waiting on GitHub · Back up now brings it in" right after
+  // the backup that brought it in. The next read recomputes from disk.
+  try { (await import('../routes/computers.js')).invalidatePresence(); } catch { /* not loaded */ }
   await recordSyncSuccess();
 
   const pulledResult = await finishWithBackup({

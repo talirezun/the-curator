@@ -80,7 +80,7 @@ export function stepsCell(c, label) {
  */
 function tipHtml(tip) {
   if (!tip || typeof tip !== 'object' || !ID_RE.test(String(tip.id || ''))) return '';
-  return '<span class="kit-st-tip">' + infoTip({ id: tip.id, key: 'projects.cant-check', detail: str(tip.text) || undefined }) + '</span>';
+  return '<span class="kit-st-tip" data-tip-fixed>' + infoTip({ id: tip.id, key: 'projects.cant-check', detail: str(tip.text) || undefined }) + '</span>';
 }
 
 export function stepsTable(o) {

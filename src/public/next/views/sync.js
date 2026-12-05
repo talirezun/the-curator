@@ -536,6 +536,11 @@ function rememberTab(id) { try { localStorage.setItem(TAB_KEY, id); } catch { /*
 
 let unsubscribePro = null;
 let unsubscribeStatus = null;
+// Fix round 2 (re-audit R3): a reading someone else asked for that lands
+// while this page's own reads are out is QUEUED (the newest only) and applied
+// when they end — never painted mid-refresh (one checking mark), never lost.
+let queuedStatus = null;
+let ownStatusSeq = 0;
 
 registerView('sync', {
   // Phase 5: one object page whose tabs are its navigation — the shell takes
@@ -545,6 +550,8 @@ registerView('sync', {
     state = freshState();
     state.tab = rememberedTab();
     myMountToken = mountToken;
+    queuedStatus = null;
+    ownStatusSeq = 0;
     // The last visit's readings, at once (see `lastRead`); the reads below
     // refresh them in place.
     seedFromLastRead(state, lastRead);
@@ -747,6 +754,8 @@ async function loadAll(token) {
   });
   await Promise.all([statusRead, loadDomains(token), loadSharedBrainSummary(token), loadJob(token), loadBackup(token)]);
   if (!isCurrentMount(token)) return;
+  // Re-audit R3: a newer reading that landed meanwhile is the page's now.
+  takeQueuedStatus(token);
   keepLastRead();
   // Phase 5: the Down count and the pending lists, read AFTER the page has
   // its status, never awaited here (the Down count may wait on GitHub).
@@ -783,19 +792,33 @@ async function loadStatus(token) {
   // v4.12.1 (owner F1): the ONE status reading (shared/sync-status.js) — the
   // rail and Home repaint from the same answer, so the three never disagree.
   const r = await readSyncStatus({ origin: 'backup' });
+  if (r && (r.seq || 0) > ownStatusSeq) ownStatusSeq = r.seq || 0;
   applyStatusReading(token, r);
 }
 
 /** v4.12.1 (owner F1): a status reading the rail's poll or Home asked for
  *  lands on this page too — the page's count is the rail's count. */
 function onBackupSyncStatus(mountToken, r) {
-  // Not while the page's own reads are out (loading, or revalidating a kept
-  // read): they land the same or a newer reading and paint once (the one
-  // checking mark of e2e-navigation SY).
-  if (!r || r.origin === 'backup' || !isCurrentMount(mountToken) || state.loading || state.revalidating) return;
+  if (!r || r.origin === 'backup' || !isCurrentMount(mountToken)) return;
   if (!(r.ok && r.data && typeof r.data.configured === 'boolean')) return;
+  // While the page's own reads are out (loading, or revalidating a kept read)
+  // the reading waits — the newest one — and lands when they end
+  // (takeQueuedStatus), so the page paints once (one checking mark,
+  // e2e-navigation SY) and still ends on the newest count (re-audit R3).
+  if (state.loading || state.revalidating) {
+    if (!queuedStatus || (r.seq || 0) > (queuedStatus.seq || 0)) queuedStatus = r;
+    return;
+  }
   applyStatusReading(mountToken, r);
   paintIdle(mountToken);
+}
+
+/** The queued reading, applied once the page's own reads have landed — only
+ *  when it is newer than the page's own (newest wins). */
+function takeQueuedStatus(token) {
+  const q = queuedStatus;
+  queuedStatus = null;
+  if (q && (q.seq || 0) > ownStatusSeq) applyStatusReading(token, q);
 }
 
 /** One status reading → this page's state (loadStatus's, and every reading

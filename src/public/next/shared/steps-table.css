@@ -4,10 +4,12 @@
    at phone width each row is a card. */
 
 .kit-st-wrap { border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); overflow-x: auto; }
-/* v4.12.1 fix round 1 (audit F1): `overflow-x: auto` makes overflow-y auto
+/* v4.12.1 (audit F1, re-audit R7): `overflow-x: auto` makes overflow-y auto
    too, so a cell's open ⓘ panel was clipped by the table box (7 px of 124
-   visible). While an ⓘ in the table is open, the box lets it out. */
-.kit-st-wrap:has([data-tx-info][aria-expanded="true"]) { overflow: visible; }
+   visible). The fix-round-1 rule (the box `overflow: visible` while a tip is
+   open) let the table spill out of its box where it scrolls sideways (~900
+   px); the panel now floats in the window's layer instead (text.js
+   pinTipFixed, `[data-tip-fixed]`) and the box keeps its scroll. */
 /* The ⓘ beside the cell's words, never under them. */
 .kit-st-tip { display: inline-flex; vertical-align: middle; margin-left: var(--space-2); }
 .kit-st { width: 100%; border-collapse: collapse; table-layout: auto; }

@@ -991,7 +991,7 @@ section('§9  The view and the runner');
   const realFetch = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: false, status: 502, json: async () => { throw new SyntaxError('Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON'); } });
   const ls = new Function('userMessageFrom', 'readSyncStatus', 'isCurrentMount',
-    'let state = {};\n' + extractFunction(viewSrc, 'loadStatus', 'views/sync.js') + '\n' + extractFunction(viewSrc, 'applyStatusReading', 'views/sync.js') + '\nreturn { loadStatus, get: () => state };')(
+    'let state = {}; let ownStatusSeq = 0;\n' + extractFunction(viewSrc, 'loadStatus', 'views/sync.js') + '\n' + extractFunction(viewSrc, 'applyStatusReading', 'views/sync.js') + '\nreturn { loadStatus, get: () => state };')(
     userMessageFrom, store.readSyncStatus, () => true);
   try { await ls.loadStatus(1); } finally { globalThis.fetch = realFetch; }
   const sst = ls.get();

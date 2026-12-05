@@ -344,6 +344,18 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
   ok(after.length === 0, 'F2: a backup later than the kept reading → no "saved newer notes" row (it would be false)', after);
   const before = HM.homeNeeds({ projects: [{ ...proj([incoming]), keptAt: ago(0.5) }], sync: { configured: true, lastSync: ago(2), changesCount: 0, needs: [], needsCount: 0 }, now: NOW });
   ok(before.length === 1, 'F2 control: a backup EARLIER than the reading keeps the row', before);
+  // Fix round 2 (re-audit R1): ONE count — after a later backup, the Agents'
+  // brain card counts the same list as Needs you (never "2 things need you"
+  // above "3 need a step").
+  {
+    const P = { ...proj([incoming, folder, { title: 'Codex: Instructions old', kind: 'block-old', use: '' }]), keptAt: ago(2) };
+    const S = { configured: true, lastSync: ago(0.5), changesCount: 0, needs: [], needsCount: 0 };
+    const rows = HM.homeNeeds({ projects: [P], sync: S, now: NOW });
+    const card = HM.homeCards({ projects: [P], sync: S, now: NOW }).agents.rows[0];
+    ok(rows.length === 2 && card && card.word === '2 need a step', 'R1: after a later backup, Needs you has 2 rows and the card says "2 need a step"', JSON.stringify({ rows: rows.length, card: card && card.word }));
+    const card0 = HM.homeCards({ projects: [{ ...P, keptAt: ago(0.1) }], sync: S, now: NOW }).agents.rows[0];
+    ok(card0 && card0.word === '3 need a step', 'R1 control: a backup EARLIER than the reading — the card counts all 3', card0 && card0.word);
+  }
   const tok = HM.homeNeeds({ sync: { configured: true, lastSync: ago(1), needs: [{ id: 'token-refused' }], needsCount: 1 }, now: NOW });
   ok(tok[0].fix.kind === 'backup' && tok[0].fix.label === 'Open Backup', 'a need Back up now cannot answer (a refused token) opens Backup');
   const html = homePageHtml({ pro: false, needs: n, cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });

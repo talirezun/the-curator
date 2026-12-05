@@ -2451,6 +2451,20 @@ section('§G v4.11.1 (gate #11) — What they read: one count and one rounding p
   ok(/briefMeta\(\{ present: !!b, words: briefWords, figure: bar && bar\.briefFigure \}\)/.test(MV), 'memory.js hands the bar’s brief figure to the Brief row (the call site the pins above stand for)');
 }
 
+section('§R7 (v4.12.1 fix round 2) — a steps-table ⓘ floats in the window, the box keeps its scroll');
+{
+  const TX = await import('../src/public/next/shared/text.js');
+  const mk = (rect) => ({ style: {}, attrs: {}, getBoundingClientRect: () => rect, setAttribute(k, v) { this.attrs[k] = v; }, hasAttribute(k) { return k in this.attrs; }, removeAttribute(k) { delete this.attrs[k]; } });
+  const btn = mk({ left: 700, right: 716, top: 500, bottom: 516 });
+  const panel = mk({ width: 300, height: 130 });
+  const at = TX.pinTipFixed(btn, panel, 900, 1000);
+  ok(panel.style.position === 'fixed' && at && at.top === 522 && at.left === 592 && 'data-tip-pinned' in panel.attrs, 'R7: the panel is fixed under its ⓘ and clamped inside the window (left 592 = 900 − 300 − 8)', JSON.stringify({ at, style: panel.style }));
+  const low = TX.pinTipFixed(mk({ left: 100, right: 116, top: 940, bottom: 956 }), mk({ width: 300, height: 130 }), 900, 1000);
+  ok(low && low.top === 940 - 6 - 130, 'R7: near the window’s foot it opens ABOVE its ⓘ', JSON.stringify(low));
+  const html = (await import('../src/public/next/shared/steps-table.js')).stepsCell({ kind: 'unknown', text: 'can’t check here', tip: { id: 'prj-st-why-x', text: 'Held by your Claude account.' } }, 'Knows The Curator');
+  ok(/class="kit-st-tip" data-tip-fixed/.test(html), 'R7: a steps-table ⓘ opts into the window layer ([data-tip-fixed])');
+}
+
 section('§Q3 (v4.12.1) — never a raw host part where a computer is named');
 {
   // A v4.12 server names each computer group (setup-check groupComputers →

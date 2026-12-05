@@ -333,6 +333,25 @@ try {
     await shot('tip-open', { keepScroll: true });
     await key('Escape', 'Escape', 27);
     await delay(200);
+    // Fix round 2 (re-audit R7): at ~900 px, where the table scrolls sideways,
+    // an open ⓘ is readable AND the table stays inside its box (it kept its scroll).
+    await page.setViewport(900, 1000, 1);
+    await delay(800);
+    await pressAt(pick);
+    await until('the tip open at 900', (s) => { const b = document.querySelector(s); return !!b && b.getAttribute('aria-expanded') === 'true'; }, pick, 5000).catch(() => null);
+    await delay(400);
+    const g9 = await page.evaluate((s) => {
+      const b = document.querySelector(s); const panel = document.getElementById(b.getAttribute('data-tx-info'));
+      const w = b.closest('.kit-st-wrap'); const r = panel.getBoundingClientRect();
+      const inside = (x, y) => { const h = document.elementFromPoint(x, y); return !!h && (h === panel || panel.contains(h)); };
+      const cs = getComputedStyle(w);
+      return { readable: inside(r.left + r.width / 2, r.top + r.height / 2) && inside(r.left + r.width / 2, r.bottom - 4) && r.right <= innerWidth && r.left >= 0,
+        boxScrolls: cs.overflowX === 'auto', tableInBox: w.querySelector('table').getBoundingClientRect().right <= w.getBoundingClientRect().right + 1 || w.scrollWidth > w.clientWidth };
+    }, pick);
+    step('a2 R7: at 900 px the open ⓘ is readable and the table keeps its box and its sideways scroll', g9.readable && g9.boxScrolls && g9.tableInBox, JSON.stringify(g9));
+    await key('Escape', 'Escape', 27);
+    await page.setViewport(1440, 1000, 1);
+    await delay(400);
   } else step('a2 F1: a skills ⓘ to press', false, 'no ⓘ in the Knows The Curator column');
   const a2meta = await page.evaluate(() => document.querySelector('[data-prj-panel="agents"]').textContent);
   step('a2 Q3: no raw host part where a computer is named (never "sams-mac-mini", "sams-macbook-pro")', !/sams-mac-mini|sams-macbook-pro|demo-mac\b/.test(a2meta), (a2meta.match(/.{30}(sams-mac|demo-mac).{20}/) || [''])[0]);
@@ -472,6 +491,19 @@ try {
   });
   const ar = await railBadge();
   step('F2: after Back up now brought MacBook Pro’s notes in, no "saved newer notes" row is left on Home', a.stale === 0, JSON.stringify(a));
+  // Fix round 2 (re-audit R1, R2): after Back up now, ONE count on Home and
+  // no stale "newer save waiting" on the other computer's node.
+  const after = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.hm-need')];
+    const card = [...document.querySelectorAll('.hm-card[data-brain="agents"] .hm-row')].find((r) => /exhibit-site/.test(r.textContent));
+    const m = card && card.textContent.match(/(\d+) needs? a step/);
+    return { rows: rows.length, agentsRows: rows.filter((r) => r.getAttribute('data-brain') === 'agents' && /exhibit-site/.test(r.textContent)).length,
+      header: ((document.querySelector('.hm-page .kit-op-status-text') || {}).textContent || '').trim(), card: m ? Number(m[1]) : 0,
+      waiting: /newer save waiting/.test(((document.querySelector('.hm-presence') || {}).textContent || '')) };
+  });
+  const hn = (after.header.match(/^(\d+) things? needs? you/) || [])[1];
+  step('R1: after Back up now the header, the Needs you rows and the exhibit-site card agree', Number(hn || 0) === after.rows && after.card === after.agentsRows, JSON.stringify(after));
+  step('R2: after Back up now no "newer save waiting on GitHub" is left on the other computer’s node', !after.waiting, JSON.stringify(after));
   step('Q0 (a): a fresh change, no need → Home’s chip is the GREY waiting chip, and no row tagged Backup in Needs you', a.state === 'waiting' && a.chip > 0 && a.needs === 0, JSON.stringify(a));
   step('Q0 (a): the rail draws a GREY count — the same number as the chip — never ◆, never amber', ar.state === 'waiting' && Number(ar.text) === a.chip && !/needs-you/.test(ar.state || ''), JSON.stringify({ ar, chip: a.chip }));
   step('Q0 (a): "Your backup" says the same number', new RegExp('\\b' + a.chip + ' changes? waiting').test(a.line), a.line);

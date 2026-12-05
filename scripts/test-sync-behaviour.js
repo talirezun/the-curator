@@ -132,6 +132,7 @@ function build(env) {
     // this stand-in is the store's own reading shape over this box's fetch.
     async function readSyncStatus() { try { const res = await fetch('/api/sync/status'); let data = null; let parseError = null; try { data = await res.json(); } catch (e) { parseError = e; } return { ok: !!res.ok, status: res.status || 0, data, parseError, networkError: null }; } catch (e) { return { ok: false, status: 0, data: null, parseError: null, networkError: e }; } }
     let unsubscribeStatus = null; function onSyncStatus() { return () => {}; }
+    let queuedStatus = null; let ownStatusSeq = 0;
     ${CONSTS.map(extractConst).join('\n')}
     ${LIFT.map(extract).join('\n')}
     state = freshState();

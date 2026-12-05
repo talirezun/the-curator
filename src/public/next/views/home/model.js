@@ -132,10 +132,8 @@ export function homeNeeds(o = {}) {
   // Backup need (C-10) — the row is tagged Agents' brain with the project's
   // name and keeps its Back up now press (H8's point was the press).
   const incomingRows = [];
-  const lastBackupAt = o.sync && o.sync.configured === true && typeof o.sync.lastSync === 'string' ? Date.parse(o.sync.lastSync) : NaN;
   for (const p of Array.isArray(o.projects) ? o.projects : []) {
-    const rows = Array.isArray(p && p.needRows) ? p.needRows.filter((r) => r && str(r.title))
-      : (Array.isArray(p && p.needs) ? p.needs.filter((x) => typeof x === 'string' && x).map((x) => ({ title: x, use: '' })) : []);
+    const rows = projectNeedRows(p, o.sync, { keepStale: true });
     if (!rows.length) continue;
     // A reading older than a day is not a need any more: the card says
     // "Open to check" (audit M6), never a ◆ from an old check.
@@ -145,8 +143,7 @@ export function homeNeeds(o = {}) {
       if (row.kind === 'sync-incoming') {
         // A backup that ran AFTER this reading brought in everything the
         // reading knew about: the row would be false (audit F2 b).
-        const kept = Date.parse(p.keptAt);
-        if (Number.isFinite(lastBackupAt) && Number.isFinite(kept) && lastBackupAt > kept) return;
+        if (row.stale) return;
         const who = str(row.computerName) ? row.computerName : 'Another computer';
         if (!incomingFrom.includes(who)) incomingFrom.push(who);
         incomingRows.push({ who, p, r, i });
@@ -197,6 +194,24 @@ export function homeNeeds(o = {}) {
   // E1: the first row's press is the view's one primary — a Backup row
   // that holds Back up now leads when it is the only kind of need.
   return out.map((it, i) => ({ ...it, primary: i === 0 }));
+}
+
+/**
+ * Fix round 2 (re-audit R1): a project's need rows from its kept reading, the
+ * ONE list Home's Needs you rows, the rail's Home count and the Agents' brain
+ * card all count. A "sync-incoming" item (another computer's newer notes) is
+ * STALE when this computer's last backup ran after the reading was kept: that
+ * backup brought in everything the reading knew about (audit F2 b). Stale
+ * items are dropped, or kept marked `stale` with { keepStale: true }. PURE.
+ */
+export function projectNeedRows(p, sync, o = {}) {
+  const rows = Array.isArray(p && p.needRows) ? p.needRows.filter((r) => r && str(r.title))
+    : (Array.isArray(p && p.needs) ? p.needs.filter((x) => typeof x === 'string' && x).map((x) => ({ title: x, use: '' })) : []);
+  const last = sync && sync.configured === true && typeof sync.lastSync === 'string' ? Date.parse(sync.lastSync) : NaN;
+  const kept = Date.parse(p && p.keptAt);
+  const later = Number.isFinite(last) && Number.isFinite(kept) && last > kept;
+  const marked = rows.map((r) => (r.kind === 'sync-incoming' && later ? { ...r, stale: true } : r));
+  return o.keepStale ? marked : marked.filter((r) => !r.stale);
 }
 
 /** The press that takes a project's need to its ONE fix (C-14, P7-3). */
@@ -275,7 +290,10 @@ export function homeCards(o = {}) {
     };
   });
   const agents = (Array.isArray(o.projects) ? o.projects : []).map((p) => {
-    const needs = Array.isArray(p.needs) ? p.needs.length : null;
+    // Fix round 2 (re-audit R1): ONE count — the card counts the same list the
+    // Needs you rows are made from (projectNeedRows: a kept "newer notes" item
+    // a later backup already brought in is not a step).
+    const needs = Array.isArray(p.needs) || Array.isArray(p.needRows) ? projectNeedRows(p, o.sync).length : null;
     const r = projectReading(p, now);
     const saved = p.lastWriteAt ? withAge('saved', fmtAge(p.lastWriteAt, now) || '') : 'no save yet';
     // A kept reading says its age; past a day it is neutral "Open to check" —
