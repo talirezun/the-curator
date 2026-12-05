@@ -29,6 +29,8 @@ import writeStatusRouter from './routes/write-status.js';
 import trashRouter from './routes/trash.js';
 import setupRouter from './routes/setup.js';
 import kitPageRouter from './routes/kit-page.js';
+import constellationRouter from './routes/constellation.js';
+import { startConstellationJobs } from './brain/constellation-jobs.js';
 import { getProviderInfo, migrateRetiredModelSelections } from './brain/llm.js';
 import { hasActiveWrites, conflictResponse } from './brain/write-registry.js';
 import { APP_ROOT, getCredentialFiles, getLogsDir } from './brain/paths.js';
@@ -232,6 +234,7 @@ app.use('/api/chat', chatRouter);
 app.use('/api/sync', syncRouter);
 app.use('/api/config',  configRouter);
 app.use('/api/health',  healthRouter);
+app.use('/api/constellation', constellationRouter);
 app.use('/api/raw-names', rawNamesRouter);
 app.use('/api/computers', computersRouter);
 app.use('/api/presence', presenceRouter);
@@ -495,6 +498,10 @@ function startListen(retriesLeft = MAX_BIND_RETRIES) {
     // checked" domains (idle-gated; never in tests unless CURATOR_BG_HEALTH=1,
     // never with CURATOR_NO_BG_HEALTH=1). Its timer is unref'd.
     try { startHealthBackground(); } catch { /* never surfaces */ }
+    // Constellation (2026-12-05): the map beside Ask's layout job — idle-gated,
+    // one domain at a time in a worker thread; never in tests unless
+    // CURATOR_BG_CONSTELLATION=1. Its timer is unref'd.
+    try { startConstellationJobs(); } catch { /* never surfaces */ }
     // Retired-model migration (2026-10-08): move a stored build pick that names
     // a model the catalogue retired FORWARD to its successor, once, and record
     // the one-time note — before the first provider resolution below logs it.

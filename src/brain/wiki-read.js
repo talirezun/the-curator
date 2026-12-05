@@ -574,6 +574,23 @@ export function __clearWikiReadCache(domain) {
 }
 
 /**
+ * The reader's own link index for `domain`, read-only — for the map beside Ask
+ * (src/brain/constellation-graph.js, 2026-12-05). The SAME cached object
+ * getBacklinks() and wikiPageStats() read (one domain-wide read, re-done only
+ * when the cheap signature moves), so a line on the map is exactly a backlink in
+ * the reader and a link Health does not call broken. No second regex.
+ *
+ * Returns `{ signature, entries }`; the identity of the returned object changes
+ * exactly when the index is rebuilt, so a caller may cache what it derives from
+ * it by identity. Callers must not mutate it. `isTarget(relPath)` is this
+ * module's link-target rule (a depth-1 file in a canonical folder).
+ */
+export async function readWikiLinkIndex(domain) {
+  return getOrBuildIndex(domain, wikiPath(domain));
+}
+export { isResolvableTargetPath as isWikiLinkTarget };
+
+/**
  * Per-page figures for the Domain page's Pro table (phase 3, 2026-11-28): size, the
  * file's clock, links out and links in — read from the SAME cached link
  * index the reader's backlinks use (one domain-wide read, re-done only when

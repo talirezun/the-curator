@@ -197,6 +197,10 @@ AuthKey_*.p8
 .duplicate-jobs/
 .recent-new-pages/
 
+# The map beside Ask's layout cache (src/brain/paths.js getConstellationDir()):
+# one file per domain naming the owner's pages, machine-local, never synced.
+.constellation/
+
 # Wiki health's undo copies (src/brain/paths.js getHealthUndoDir()):
 # copies of the owner's pages, machine-local, never synced or committed.
 .health-undo/

@@ -1566,7 +1566,7 @@ const WIKI_ONLY_CLAUSE =
   "If asked why a page was or wasn't created, say plainly that you can't tell from here — do not guess a cause — " +
   "and point to that ingest's warnings in the wiki's log.md and to the Wiki health panel on this domain's page.";
 
-function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balanced', projectBlock = null, readOut = null) {
+function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balanced', projectBlock = null, readOut = null, readPathsOut = null) {
   // Pull recent history into the query context so a multi-turn
   // conversation about "vector databases" still finds the right pages
   // when the user types just "tell me more about HNSW".
@@ -1577,6 +1577,11 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
 
   const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable, budgetNotableReason } =
     selectRelevantPages(pages, queryContext);
+
+  // The map beside Ask (Constellation, CN-7): the paths of THIS selection, in
+  // the order they enter the prompt — copied out, never a second retrieval, and
+  // nothing here changes the prompt.
+  if (Array.isArray(readPathsOut)) for (const s of selected) readPathsOut.push(s.page.path);
 
   const wikiContext = selected
     .map(({ page, priority }) =>
@@ -2525,7 +2530,17 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   }
 
   const read = {};
-  const prompt = buildPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, read);
+  const readPaths = [];
+  const prompt = buildPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, read, readPaths);
+  // ── THE `read` FRAME (Constellation, CN-7, 2026-12-05) ──────────────────
+  // The pages this answer reads, handed to the caller BEFORE the model call so
+  // the map beside Ask can light them during the wait. EXACTLY the selection
+  // buildPrompt just put in the prompt (no second selectRelevantPages, no extra
+  // model call). Only the SSE route passes onRead; with no callback this is the
+  // pre-Constellation path. A throwing callback never breaks the turn.
+  if (typeof opts.onRead === 'function') {
+    try { opts.onRead(readPaths.slice()); } catch { /* the map is a preview; the answer goes on */ }
+  }
   // v3.0.7: base cap 8192 (analytical questions need room; text-mode truncation
   // degrades to partial-with-note, never a hard error). Tier 2: the response
   // style sets the cap. The caps are RESPONSE_STYLES' own — read them there,

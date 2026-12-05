@@ -875,6 +875,23 @@ export function getDuplicateJobsDir() {
 }
 
 /**
+ * The map beside Ask (Constellation, 2026-12-05): one layout file per domain,
+ * `<this>/<domain>.json`, written by `src/brain/constellation-cache.js` from the
+ * background job (constellation-jobs.js). OUTSIDE `domains/` like the caches
+ * above: positions are a derived fact THIS computer worked out, and
+ * `getDomainsDir()` is Personal Sync's work-tree. Never synced; a fixed seed
+ * makes two computers draw the same picture from the same pages. Lost, the map
+ * says "Arranging your map…" until the job runs again. Dot-named and in the
+ * app's .gitignore like its siblings, because in REPO mode it lands beside
+ * tracked source and it names the owner's pages.
+ *
+ * Pure resolver — never creates the directory.
+ */
+export function getConstellationDir() {
+  return userDataPath('.constellation');
+}
+
+/**
  * The Curator's trash (v3.73.0) — where a deleted DOMAIN or a deleted PROJECT
  * goes instead of being `rm -rf`'d. Two subfolders, created on first use:
  *

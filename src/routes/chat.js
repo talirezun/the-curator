@@ -484,6 +484,12 @@ router.post('/:domain', async (req, res) => {
       // the two fields explicitly means a future field added to llm.js's
       // internal delta shape cannot leak onto the wire unreviewed.
       onDelta: wantsStream ? (d) => emit({ type: d.type, text: d.text }) : undefined,
+      // Constellation (CN-7, 2026-12-05): ONE additive `read` frame, before the
+      // model call, naming the pages already chosen for the prompt (domain-
+      // relative paths). SSE only: undefined on the JSON path, which therefore
+      // stays byte-identical. Constructed here, field by field, for onDelta's
+      // reason: the wire contract belongs to this file.
+      onRead: wantsStream ? (pages) => emit({ type: 'read', domain, pages: pages.filter((p) => typeof p === 'string') }) : undefined,
     });
     // The client hung up while we were working. The turn still ran to
     // completion and sendMessage has already persisted it — see the
