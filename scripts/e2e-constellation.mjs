@@ -1,31 +1,40 @@
 #!/usr/bin/env node
 /**
- * e2e-constellation.mjs — the Map beside Ask (Constellation, package C),
- * DRIVEN IN A REAL BROWSER (LIVE_LOCAL).
+ * e2e-constellation.mjs — the Map beside Ask (Constellation), DRIVEN IN A
+ * REAL BROWSER against the app's REAL routes (LIVE_LOCAL).
  *
- * The app on a free port against an ISOLATED world (scripts/demo-domain.mjs,
- * its own user-data and domains dirs, a FAKE HOME, CURATOR_NO_OPEN), the model
- * STUBBED (scripts/test-helpers/chat-model-stub.mjs: no provider call, no
- * spend). Every press that stands for a person's click is a REAL POINTER at
- * the control's coordinates, hit-tested with elementFromPoint first.
+ * The app on a free port against an ISOLATED, SCALED demo workspace:
+ * scripts/demo-domain.mjs's two domains plus the map's synthetic brain written
+ * as real wiki pages (scripts/fixtures/constellation/write-world.mjs, six
+ * domains, ≈1,500 pages at the default scale), its own user-data and domains
+ * dirs, a FAKE HOME, CURATOR_NO_OPEN. The layouts are arranged by package A's
+ * OWN background job (CURATOR_BG_CONSTELLATION=1 CURATOR_CONSTELLATION_FAST=1,
+ * honoured only with CURATOR_TEST_USER_DATA_DIR); the stage is package B's;
+ * Connect asks A's /path. The model is STUBBED
+ * (scripts/test-helpers/chat-model-stub.mjs + scripts/fixtures/constellation/
+ * answers.json: no provider call, no spend). No stand-in is served: every
+ * reading is the server's. Every press that stands for a person's click is a
+ * REAL POINTER at the control's coordinates, hit-tested with elementFromPoint.
  *
- * THE STAGE. When the server serves shared/constellation/stage.js (package
- * B) and the constellation routes (package A), they are used as they are.
- * Until then — and only inside this harness — the browser is answered by
- * stand-ins through CDP's Fetch domain: a stage with the contract's API
- * (CONTRACT §2) that draws its badges as DOM buttons ("Source n: title") and
- * records every call, and the config route with GET/POST (CONTRACT §1). The
- * shipped code holds no stand-in. The run says which it used.
+ *   T2  every badge n has Sources row n with the same title — split, full
+ *       screen, mid-answer, settled, at the still drawing, closed, Off
+ *   T4  settled to the FINAL Sources of each answer
+ *   T7b the badges do not move from mid-answer to settled (±2 px)
+ *   T14 a badge pressed at its coordinates opens the reader; Esc returns focus
+ *   CN-6 Connect: two pickers (the kit's listbox), A's path drawn with steps
+ *       numbered on the map AND in the list, "Free · worked out from your
+ *       links on this computer", one paid follow-up priced with the composer's
+ *       own estimate, sent as an ordinary Ask
+ *   CN-9 Pro: the chips, the hover card ("linked from N pages" = Sources'),
+ *       a non-default chip said in Simple's head line
+ *   CN-17 the still drawing's grey line and its ⓘ
+ *   the stale-layout refresh: a page written while the map is open is on the
+ *       map after it is re-asked
+ *   + one head band (the stage draws none in Ask), split view folds the list,
+ *     full screen and Esc, Map remembered, Settings › General, Off.
  *
- *   T2  every badge n has Sources row n with the same title; Sources there with
- *       the map open (split, full screen), closed, at every level and Off
- *   T4  the stage is settled to the FINAL Sources of each answer
- *   T14 a badge pressed at its screen coordinates opens the reader with that
- *       page; Esc returns focus to the badge
- *   + the split view folds the conversation list, full screen and Esc, Map
- *     remembered on this computer, Settings › General "Map beside Ask", Off.
- *
- *   node scripts/e2e-constellation.mjs [--shots <dir>] [--keep]
+ *   node scripts/e2e-constellation.mjs [--shots <dir>] [--keep] [--scale 0.3]
+ *   --shots writes c1…c7, the acceptance screens (1440×900, dark).
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
@@ -36,11 +45,14 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
+import { writeConstellationDomains } from './fixtures/constellation/write-world.mjs';
+import { decodePng } from './visual/png.js';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
 const KEEP = args.includes('--keep');
+const SCALE = args.includes('--scale') ? Number(args[args.indexOf('--scale') + 1]) : 0.3;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 let passed = 0;
@@ -55,47 +67,7 @@ if (!findBrowser()) {
   process.exit(0);
 }
 
-// ── the stand-ins (served ONLY when the server has no such file or route) ──
-const STAGE_STANDIN = `
-// A stand-in stage for e2e-constellation.mjs: CONTRACT §2's API, badges as DOM buttons.
-export async function mountStage(el, opts) {
-  const log = (window.__stageCalls = window.__stageCalls || []);
-  el.innerHTML = '<canvas aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div class="sa-badges" style="position:absolute;inset:0"></div>';
-  const layer = el.querySelector('.sa-badges');
-  const badges = new Map();
-  const draw = () => {
-    layer.innerHTML = '';
-    let i = 0;
-    for (const [n, b] of [...badges.entries()].sort((a, c) => a[0] - c[0])) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'sa-badge';
-      btn.setAttribute('data-badge-n', String(n));
-      btn.setAttribute('aria-label', 'Source ' + n + ': ' + (b.title || b.ref.path));
-      btn.textContent = String(n);
-      btn.style.cssText = 'position:absolute;left:' + (120 + (i % 4) * 140) + 'px;top:' + (160 + Math.floor(i / 4) * 90) + 'px;width:28px;height:28px;border-radius:50%;' +
-        (b.linked === false ? 'outline:1.5px dashed currentColor;' : '');
-      btn.addEventListener('click', () => opts.onPageOpen(b.ref));
-      layer.appendChild(btn);
-      i++;
-    }
-  };
-  const st = {
-    tier: opts.rememberedTier || 'full', tierReason: '',
-    showBrain() { log.push(['showBrain']); badges.clear(); draw(); },
-    beginAnswer(o) { log.push(['beginAnswer', o && o.question]); badges.clear(); draw(); },
-    read(p) { log.push(['read', p.length]); },
-    cite(n, ref) { log.push(['cite', n, ref.path]); badges.set(n, { ref, title: null, linked: true }); draw(); },
-    settle(o) { log.push(['settle', o.cited.map((c) => c.n + '=' + c.ref.path)]); badges.clear(); for (const c of o.cited) badges.set(c.n, { ref: c.ref, title: c.title, linked: c.linked }); draw(); },
-    connect() {}, setMode() {}, focusBadge() {}, resize() {}, destroy() { log.push(['destroy']); el.innerHTML = ''; },
-  };
-  window.__stageTier = (t) => { st.tier = t; opts.onTierChange(t, 'stand-in'); };
-  if (opts.onReady) opts.onReady();
-  return st;
-}
-`;
-
-// ── the isolated world ─────────────────────────────────────────────────────
+// ── the isolated, scaled world ─────────────────────────────────────────────
 const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-cst-'));
 const ws = { domains: path.join(base, 'domains'), userData: path.join(base, 'userdata'), home: path.join(base, 'home') };
 mkdirSync(ws.home, { recursive: true });
@@ -103,6 +75,7 @@ execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), w
   cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
   env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
 });
+const world = writeConstellationDomains(ws.domains, { scale: SCALE });
 writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
   geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
 const stubLog = path.join(base, 'stub.log');
@@ -113,7 +86,9 @@ const env = { ...process.env };
 for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
 Object.assign(env, { PORT: String(port), CURATOR_NO_OPEN: '1', HOME: ws.home, CURATOR_TEST_USER_DATA_DIR: ws.userData,
   CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_INSTALL_HOME: ws.home, CHAT_STUB_LOG: stubLog,
-  // Package A's layout worker, fast, on this isolated world (CONTRACT amendments).
+  CHAT_STUB_ANSWERS: path.join(REPO, 'scripts', 'fixtures', 'constellation', 'answers.json'),
+  CHAT_STUB_CHUNK_MS: '450', CHAT_STUB_LATENCY_MS: '1200',
+  // Package A's layout job, fast, on this isolated world (CONTRACT amendments).
   CURATOR_BG_CONSTELLATION: '1', CURATOR_CONSTELLATION_FAST: '1' });
 const child = spawn(process.execPath, ['--import', path.join(REPO, 'scripts/test-helpers/chat-model-stub.mjs'), path.join(REPO, 'src', 'server.js')],
   { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -122,12 +97,12 @@ child.stdout.on('data', (d) => { serverLog += d; });
 child.stderr.on('data', (d) => { serverLog += d; });
 const origin = `http://localhost:${port}`;
 for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
-
-// A real file, not the shell's HTML fallback (which answers 200 for any path).
-const served = async (u, type) => { const r = await fetch(origin + u); return r.status === 200 && type.test(String(r.headers.get('content-type') || '')); };
-const realStage = await served('/next/shared/constellation/stage.js', /javascript/);
-const realConfig = await served('/api/config/constellation', /json/);
-console.log('  · stage: ' + (realStage ? 'package B\'s (served)' : 'the harness stand-in') + ' · config route: ' + (realConfig ? 'package A\'s' : 'the harness stand-in'));
+const statusNow = async () => (await (await fetch(origin + '/api/constellation/status')).json()).domains || [];
+const t0 = Date.now();
+let st0 = [];
+for (let i = 0; i < 400; i++) { st0 = await statusNow(); if (st0.length && st0.every((d) => d.state === 'ready')) break; await delay(500); }
+step('A\'s own job arranged every domain of the scaled workspace (' + world.total + ' pages, ' + st0.length + ' domains)',
+  st0.length >= 6 && st0.every((d) => d.state === 'ready'), (Date.now() - t0) + ' ms · ' + st0.map((d) => d.domain + ':' + d.state).join(' '));
 
 let browser = null;
 let conn = null;
@@ -138,53 +113,28 @@ try {
   await page.setViewport(1440, 900, 1);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
 
-  // Fetch interception for what the server does not have yet.
-  let standinSetting = { mode: 'auto', mapOpen: false, tier: null };
-  const standinPosts = [];
-  const patterns = [];
-  if (!realStage) patterns.push({ urlPattern: '*/next/shared/constellation/stage.js', requestStage: 'Request' });
-  if (!realConfig) patterns.push({ urlPattern: '*/api/config/constellation', requestStage: 'Request' }, { urlPattern: '*/api/constellation/*', requestStage: 'Request' });
-  if (patterns.length) {
-    await page.send('Fetch.enable', { patterns });
-    conn.on(page.sessionId, 'Fetch.requestPaused', async (p) => {
-      const u = p.request.url;
-      const reply = (status, body, type) => page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: status,
-        responseHeaders: [{ name: 'Content-Type', value: type }], body: Buffer.from(body).toString('base64') }).catch(() => {});
-      if (/\/next\/shared\/constellation\/stage\.js$/.test(u)) return reply(200, STAGE_STANDIN, 'text/javascript');
-      if (/\/api\/config\/constellation$/.test(u)) {
-        if (p.request.method === 'POST') {
-          const body = JSON.parse(p.request.postData || '{}');
-          standinPosts.push(body);
-          standinSetting = Object.assign({}, standinSetting, body);
-        }
-        return reply(200, JSON.stringify(standinSetting), 'application/json');
-      }
-      if (/\/api\/constellation\//.test(u)) return reply(202, JSON.stringify({ ready: false, state: 'arranging', since: new Date().toISOString() }), 'application/json');
-      return page.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {});
-    });
-  }
-
+  const setDomain = (dom) => page.evaluate((d) => { localStorage.setItem('curator-next-chat-domain', d); }, dom);
   await page.navigate(origin + '/api/version');
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
     localStorage.setItem('curator-next-view', 'chat'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1');
-    localStorage.setItem('curator-next-chat-domain', 'early-computing');
     sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
+  await setDomain('fermentation');
   await page.navigate(origin);
 
   const until = async (label, fn, arg, ms = 20000) => {
-    const t0 = Date.now();
+    const t = Date.now();
     for (;;) {
       let v = null;
       try { v = await page.evaluate(fn, arg); } catch { v = null; }
       if (v) return v;
-      if (Date.now() - t0 > ms) throw new Error('timed out waiting for ' + label);
+      if (Date.now() - t > ms) throw new Error('timed out waiting for ' + label);
       await delay(120);
     }
   };
   const shot = async (name) => {
     if (!SHOTS) return;
-    await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast, [data-toast]').forEach((t) => { t.style.display = 'none'; }));
-    await delay(300);
+    await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast, [data-toast], .model-update-banner').forEach((t) => { t.style.display = 'none'; }));
+    await delay(350);
     const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
   };
@@ -192,11 +142,11 @@ try {
     await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: keyCode });
     await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: keyCode });
   };
-  const hitTest = (sel, which = 0) => page.evaluate((s, w) => {
+  const hitTest = (sel, which = 0, noScroll = false) => page.evaluate((s, w, ns) => {
     const all = [...document.querySelectorAll(s)];
     const el = w === 'last' ? all[all.length - 1] : all[w];
     if (!el) return { ok: false, why: 'missing' };
-    el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    if (!ns) el.scrollIntoView({ block: 'center', inline: 'nearest' });
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return { ok: false, why: 'no box' };
     const x = r.x + r.width / 2;
@@ -205,94 +155,148 @@ try {
     const hit = !!top && (top === el || el.contains(top));
     const d = (n) => (n ? (n.tagName + (n.id ? '#' + n.id : '') + (n.className && typeof n.className === 'string' ? '.' + n.className.trim().split(/\s+/).join('.') : '')).slice(0, 90) : 'null');
     return { ok: hit, x, y, why: hit ? '' : 'covered by ' + d(top), target: d(el) };
-  }, sel, which);
-  const press = async (sel, which = 0) => {
-    const h = await hitTest(sel, which);
+  }, sel, which, noScroll);
+  const press = async (sel, which = 0, noScroll = false) => {
+    const h = await hitTest(sel, which, noScroll);
     if (!h.ok) throw new Error('real-pointer press refused on ' + sel + ' [' + which + ']: ' + h.why);
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
     await page.click(h.x, h.y);
     return h;
   };
+  /** Pick an option of a kit listbox by its label, with real presses. */
+  const pickOption = async (triggerSel, label) => {
+    await press(triggerSel);
+    await until('the menu of ' + triggerSel, () => document.querySelectorAll('.lb-opt').length > 0, null, 5000);
+    const found = await page.evaluate((t) => {
+      const o = [...document.querySelectorAll('.lb-opt')].find((x) => (x.querySelector('.lb-opt-label') || x).textContent.trim() === t);
+      if (!o) return false;
+      o.setAttribute('data-e2e-pick', '1');
+      o.scrollIntoView({ block: 'center' });
+      return true;
+    }, label);
+    if (!found) throw new Error('no option "' + label + '" in ' + triggerSel);
+    await press('[data-e2e-pick="1"]', 0, true);
+  };
   const typeText = async (text) => { await page.send('Input.insertText', { text }); };
   const answers = () => page.evaluate(() => document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length);
-  const ask = async (text) => {
-    const before = await answers();
+  const sendAsk = async (text) => {
     await press('#chat-input');
     await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); });
     await typeText(text);
     await press('#chat-send-btn');
-    const t0 = Date.now();
+  };
+  const waitAnswer = async (before, label) => {
+    const t = Date.now();
     for (;;) {
       const sending = await page.evaluate(() => !!document.querySelector('.chat-send-btn-stop'));
       if (!sending && (await answers()) > before) break;
-      if (Date.now() - t0 > 30000) throw new Error('timed out waiting for the answer to "' + text + '"');
+      if (Date.now() - t > 40000) throw new Error('timed out waiting for the answer to "' + label + '"');
       await delay(60);
     }
-    await delay(500);
+    await delay(600);
   };
-  /** The last answer's Sources rows, and the stage's badges. */
-  const pairs = () => page.evaluate(() => {
-    const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop();
-    const rows = m ? [...m.querySelectorAll('[data-source-n]')].map((b) => ({ n: Number(b.getAttribute('data-source-n')), title: b.querySelector('.page-chip-label').textContent })) : [];
-    const badges = [...document.querySelectorAll('#chat-map .chp-map-stage button[aria-label^="Source "]')].map((b) => {
-      const mm = /^Source (\d+): (.*)$/.exec(b.getAttribute('aria-label'));
-      return { n: Number(mm[1]), title: mm[2] };
+  const ask = async (text) => { const before = await answers(); await sendAsk(text); await waitAnswer(before, text); };
+  const BADGE = '#chat-map .chp-map-stage button.cst-badge';
+  /** The last answer's Sources rows (or the live ones while streaming), and the stage's badges. */
+  const pairs = (live) => page.evaluate((B, lv) => {
+    const host = lv ? document.getElementById('chat-map-live-sources') : [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop();
+    const rows = host ? [...host.querySelectorAll('[data-source-n]')].map((b) => ({ n: Number(b.getAttribute('data-source-n')), title: b.querySelector('.page-chip-label').textContent })) : [];
+    const badges = [...document.querySelectorAll(B)].map((b) => {
+      const mm = /^(?:Source|Step) (\d+): (.*)$/.exec(b.getAttribute('aria-label') || '');
+      const r = b.getBoundingClientRect();
+      return { n: mm ? Number(mm[1]) : -1, title: mm ? mm[2] : '', hidden: b.hidden, x: Math.round(r.x), y: Math.round(r.y), unlinked: b.classList.contains('is-unlinked') };
     });
     return { rows, badges };
-  });
-  const badgesMatchRows = (p) => p.badges.length > 0 && p.badges.every((b) => p.rows.some((r) => r.n === b.n && r.title === b.title));
+  }, BADGE, !!live);
+  // a title shown on the map may carry its domain when two domains share it ("Acidity Index · Ocean Science")
+  const sameTitle = (badge, row) => badge === row || badge.startsWith(row + ' · ');
+  const badgesMatchRows = (p) => p.badges.length > 0 && p.badges.every((b) => p.rows.some((r) => r.n === b.n && sameTitle(b.title, r.title)));
+  const band = () => page.evaluate(() => { const h = document.querySelector('#chat-map .chp-map-head'); return h ? h.innerText.replace(/\s+/g, ' ') : ''; });
+  const KOJI = 'What do my notes say about wild koji and miso?';
 
   await until('the Ask page', () => !!document.getElementById('chat-input'), null, 40000);
-  await delay(600);
+  await delay(800);
 
-  // ── 1. Map closed: the button with its "new" word; ask ─────────────────
+  // ── 1. Map closed (c1): the button with its "new" word; an answer ──────
   step('Ask\'s header has a Map button with its neutral "new" word, not pressed', await page.evaluate(() => {
     const b = document.getElementById('chat-map-btn');
     return !!b && /new/i.test(b.textContent) && b.getAttribute('aria-pressed') === 'false';
   }));
   await press('#chat-new-btn');
   await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
-  await ask('How did the Analytical Engine read its program?');
-  const head1 = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText : ''; });
-  step('Sources say "N quoted" and offer Show on the map (map closed)', /Sources · 3 quoted/i.test(head1) && /Show on the map/i.test(head1), head1.slice(0, 160));
+  await ask(KOJI);
+  const head1 = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText.replace(/\s+/g, ' ') : ''; });
+  step('map closed: Sources say "8 quoted · N pages read" and offer Show on the map', /Sources · 8 quoted · \d+ pages read for this answer/i.test(head1) && /Show on the map/i.test(head1), head1.slice(0, 160));
   step('map closed: the conversation list is there', await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display !== 'none'));
   await shot('c1-ask-map-closed');
 
-  // ── 2. Open with a REAL press: split view, settled to the answer ───────
+  // ── 2. Open with a REAL press, a NEW question streams (c2), settles (c3) ─
+  await press('#chat-new-btn');
+  await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
   await press('#chat-map-btn');
-  await until('the map', () => document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.querySelector('#chat-map .chp-map-stage'), null, 15000);
-  await until('the badges', () => document.querySelectorAll('#chat-map .chp-map-stage button[aria-label^="Source "]').length > 0, null, 15000);
+  await until('the map', () => document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.querySelector('#chat-map .cst'), null, 15000);
+  await until('the map\'s pages', () => !document.querySelector('#chat-map .cst-canvas[hidden]') && !!document.querySelector('#chat-map .cst-names span'), null, 20000);
   step('the Map button is pressed and keeps its word', await page.evaluate(() => { const b = document.getElementById('chat-map-btn'); return b.getAttribute('aria-pressed') === 'true' && /^\s*Map\s*$/.test(b.querySelector('span').textContent); }));
   step('★ split view: the conversation list folds away while the map is open (B1)', await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display === 'none'));
+  step('★ ONE head band: Ask\'s band is drawn and the stage draws none of its own', await page.evaluate(() => {
+    const own = document.querySelector('#chat-map .cst-head');
+    return !!document.querySelector('#chat-map .chp-map-head') && (!own || getComputedStyle(own).display === 'none');
+  }));
+  step('the map\'s surface is the one space token (no second panel colour)', await page.evaluate(() => {
+    const a = getComputedStyle(document.getElementById('chat-map')).backgroundColor;
+    const b = getComputedStyle(document.querySelector('#chat-map .cst')).backgroundColor;
+    return a === b;
+  }));
+  const before2 = await answers();
+  await sendAsk(KOJI);
+  await until('a provisional badge', (B) => document.querySelectorAll(B).length >= 2, BADGE, 20000);
+  // mid-answer = once the camera has arrived (its flight spans the wait): two
+  // readings 400 ms apart that agree, while the answer still streams
+  let mid = await pairs(true);
+  for (let i = 0; i < 30; i++) {
+    await delay(400);
+    const next = await pairs(true);
+    const same = next.badges.length === mid.badges.length && next.badges.every((b) => { const m = mid.badges.find((x) => x.n === b.n); return m && Math.abs(m.x - b.x) <= 1 && Math.abs(m.y - b.y) <= 1; });
+    mid = next;
+    if (same && next.badges.length >= 2) break;
+  }
+  step('mid-answer reading taken while the answer still streams', await page.evaluate(() => !!document.querySelector('.chat-send-btn-stop')));
+  const midBand = await band();
+  step('mid-answer: the band says "writing the answer" and counts "so far"', /WRITING THE ANSWER/i.test(midBand) && /quoted so far/.test(midBand), midBand);
+  step('★ T2 mid-answer: every provisional badge has its live Sources row with the same title', badgesMatchRows(mid), JSON.stringify(mid).slice(0, 500));
+  await shot('c2-stage-mid-answer');
+  await waitAnswer(before2, KOJI);
+  await delay(1500);
   let p = await pairs();
-  step('★ T2 split: every badge n has Sources row n with the same title', badgesMatchRows(p), JSON.stringify(p));
+  step('★ T4 settled: the stage shows EXACTLY the final Sources, number for number', p.badges.length === p.rows.length && badgesMatchRows(p), JSON.stringify(p).slice(0, 500));
+  // by PAGE, not by number: the final numbering may renumber (T4), the page's place may not move
+  const moved = mid.badges.filter((m) => { const s = p.badges.find((b) => b.title === m.title); return !s || m.hidden || s.hidden ? false : Math.abs(s.x - m.x) > 2 || Math.abs(s.y - m.y) > 2; });
+  step('★ T7b the pages numbered mid-answer stay where they were when the answer settles (±2 px; the camera does not move)', moved.length === 0 && mid.badges.length >= 2, JSON.stringify(moved));
+  step('★ every quoted page keeps its number on the map (a far page sits on the edge, none hidden)', p.badges.length === 8 && p.badges.every((b) => !b.hidden), JSON.stringify(p.badges.map((b) => b.n + (b.hidden ? 'h' : ''))));
+  const b5 = p.badges.find((b) => b.n === 5);
+  const row5 = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const r = m.querySelector('[data-source-n="5"]'); return r ? r.innerText : ''; });
+  step('★ CN-18 the page with no link to the others: a dashed ring on the map AND the words in Sources', !!b5 && b5.unlinked && /not linked to the other quoted pages/.test(row5), row5);
+  const settledBand = await band();
+  step('the band: "Map · the answer\'s pages", "… read, 8 quoted · in Fermentation", Connect two notes · Whole brain · Full screen',
+    /MAP · THE ANSWER’S PAGES/i.test(settledBand) && /pages read, 8 quoted/.test(settledBand) && /Fermentation/.test(settledBand) && /Connect two notes/.test(settledBand) && /Whole brain/.test(settledBand) && /Full screen/.test(settledBand), settledBand);
   step('the stage\'s canvas is hidden from assistive technology', await page.evaluate(() => [...document.querySelectorAll('#chat-map canvas')].every((c) => c.getAttribute('aria-hidden') === 'true')));
   step('the map is a labelled region', await page.evaluate(() => { const r = document.getElementById('chat-map'); return r.getAttribute('role') === 'region' && /same pages are listed in Sources/.test(r.getAttribute('aria-label')); }));
-  const band = await page.evaluate(() => document.querySelector('#chat-map .chp-map-head').innerText.replace(/\s+/g, ' '));
-  step('the band: "Map · the answer\'s pages", "… quoted · in Early Computing", Whole brain · Full screen', /MAP · THE ANSWER’S PAGES/i.test(band) && /3 quoted/.test(band) && /Early Computing/.test(band) && /Whole brain/.test(band) && /Full screen/.test(band), band);
-  await shot('c3-map-settled');
-
-  // ── 3. Ask with the map open: T4 in the browser ─────────────────────────
-  await page.evaluate(() => { if (window.__stageCalls) window.__stageCalls.length = 0; });
-  await ask('And what did ENIAC do differently?');
-  const calls = realStage ? null : await page.evaluate(() => window.__stageCalls);
-  if (calls) {
-    const settles = calls.filter((c) => c[0] === 'settle');
-    p = await pairs();
-    const lastSettled = settles.length ? settles[settles.length - 1][1].map((x) => Number(x.split('=')[0])) : [];
-    step('★ T4: the stage was begun for the answer and settled to its FINAL Sources, number for number',
-      calls.some((c) => c[0] === 'beginAnswer') && lastSettled.join(',') === p.rows.map((r) => r.n).join(','), JSON.stringify(calls).slice(0, 400));
-    step('provisional badges were pinned while the answer streamed', calls.some((c) => c[0] === 'cite'), JSON.stringify(calls.filter((c) => c[0] === 'cite')));
-    step('the read frame lit the pages read' + (calls.some((c) => c[0] === 'read') ? '' : ' (server sends no `read` frame yet: package A not merged)'), true);
-  }
-  p = await pairs();
-  step('★ T2 after a streamed answer: every badge has its Sources row', badgesMatchRows(p), JSON.stringify(p));
-
-  // ── 4. T14: a REAL press on a badge opens the reader; Esc gives focus back ─
+  await shot('c3-stage-settled');
   {
-    const sel = '#chat-map .chp-map-stage button[aria-label^="Source "]';
-    const label = await page.evaluate((s) => document.querySelectorAll(s)[1].getAttribute('aria-label'), sel);
-    const h = await hitTest(sel, 1);
+    // the space stays the space token's dark (#0B0E1C), never a washed
+    // grey-blue: Full draws through the composer, whose colours were once
+    // encoded twice (#3A425E). The median of an empty strip, stars and all.
+    const tier = await page.evaluate(() => document.querySelector('#chat-map .cst').getAttribute('data-tier'));
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip: { x: 1060, y: 110, width: 320, height: 60, scale: 1 } });
+    const img = decodePng(Buffer.from(data, 'base64'));
+    const ch = [0, 1, 2].map((c) => { const v = []; for (let i = 0; i < img.width * img.height; i++) v.push(img.data[i * img.channels + c]); v.sort((a, b) => a - b); return v[v.length >> 1]; });
+    step('★ the ' + tier + ' map\'s space is dark like its token (median of an empty strip ' + ch.map((v) => v.toString(16).padStart(2, '0')).join('') + ', #0B0E1C; never #3A425E)', ch.every((v) => v <= 0x22), ch.join(','));
+  }
+
+  // ── 3. T14: a REAL press on a badge opens the reader; Esc gives focus back ─
+  {
+    const label = await page.evaluate((B) => document.querySelectorAll(B)[1].getAttribute('aria-label'), BADGE);
+    const h = await hitTest(BADGE, 1, true);
     step('★ T14: the pointer HITS badge 2 at its coordinates (elementFromPoint)', h.ok, h.why || h.target);
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
     await page.click(h.x, h.y);
@@ -300,15 +304,14 @@ try {
     let opened = false;
     try { await until('the reader', (t) => { const s = document.getElementById('reader-scrim'); return !!s && s.innerText.includes(t); }, title, 8000); opened = true; } catch { opened = false; }
     step('★ T14: the press opens the reader drawer on that page ("' + title + '")', opened);
-    await shot('c3b-badge-reader');
     await key('Escape', 'Escape', 27);
     await until('the reader closed', () => !document.getElementById('reader-scrim'), null, 8000).catch(() => {});
-    await delay(200);
+    await delay(250);
     const back = await page.evaluate(() => (document.activeElement ? document.activeElement.getAttribute('aria-label') : null));
     step('★ T14: Esc returns focus to the badge that was pressed', back === label, back);
   }
 
-  // ── 5. Full screen inside the app; Esc leaves it ───────────────────────
+  // ── 4. Full screen; Connect two notes (c4); the paid follow-up ─────────
   await press('#chat-map-full');
   await until('full screen', () => document.documentElement.getAttribute('data-chat-map') === 'full', null, 5000);
   step('full screen covers the window inside the app (rail and thread under it)', await page.evaluate(() => {
@@ -319,41 +322,141 @@ try {
   p = await pairs();
   step('★ T2 full screen: the answer\'s pages float on the stage with the same numbers and titles', panel.length === p.rows.length && p.rows.every((r) => panel.includes(r.n + ':' + r.title)), JSON.stringify(panel));
   step('focus moves to "Leave full screen · Esc"', await page.evaluate(() => document.activeElement && document.activeElement.id === 'chat-map-full' && /Leave full screen · Esc/.test(document.activeElement.textContent)));
-  await shot('c4-full-screen');
+  const fullBand = await band();
+  step('full screen\'s kicker: "Full screen · Opened from Ask · ‹the chat› · All 6 domains"', /FULL SCREEN · OPENED FROM ASK/i.test(fullBand) && /ALL 6 DOMAINS/i.test(fullBand), fullBand.slice(0, 160));
+
+  await press('#chat-map-connect');
+  await until('the Connect switch', () => !!document.querySelector('[data-kit-segmented="chat-map-view"]') && !!document.getElementById('chat-map-to'), null, 8000);
+  step('Connect: the switch "The answer\'s pages · Connect two notes" and two page pickers', await page.evaluate(() =>
+    /The answer’s pages/.test(document.querySelector('[data-kit-segmented="chat-map-view"]').innerText) && !!document.getElementById('chat-map-from') && !!document.getElementById('chat-map-to')));
+  step('the path starts at the answer\'s first page', await page.evaluate(() => /Notes on Wild Miso/.test(document.getElementById('chat-map-from').textContent)));
+  step('before the second note: the panel says to pick two notes', await page.evaluate(() => /Pick two notes/.test((document.querySelector('.chp-map-connect') || {}).innerText || '')));
+  await pickOption('#chat-map-to', 'Deep Plankton');
+  await until('the path', () => /steps ·/.test((document.querySelector('.chp-map-connect') || {}).innerText || ''), null, 15000);
+  await delay(1200);
+  const cpanel = await page.evaluate(() => {
+    const pn = document.querySelector('.chp-map-connect');
+    return { text: pn.innerText.replace(/\s+/g, ' '), steps: [...pn.querySelectorAll('[data-map-step]')].map((b) => b.getAttribute('aria-label')),
+      cost: (document.getElementById('chat-map-ask-link') || { getAttribute: () => '' }).getAttribute('data-kit-cost'),
+      quiet: (document.querySelector('.chat-composer-meta, .chp-quiet, [data-quiet-line]') || document.body).innerText };
+  });
+  const pathRes = await page.evaluate(async () => {
+    const from = 'fermentation:summaries/notes-on-wild-miso.md';
+    const to = 'ocean-science:concepts/deep-plankton.md';
+    return (await fetch('/api/constellation/path?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to))).json();
+  });
+  step('★ CN-6 the list is A\'s path, step for step (GET /api/constellation/path)', pathRes.found === true && cpanel.steps.length === pathRes.steps.length
+    && pathRes.steps.every((s, i) => cpanel.steps[i].startsWith('Step ' + (i + 1) + ': ' + s.title)), JSON.stringify({ steps: cpanel.steps, api: pathRes.steps && pathRes.steps.map((s) => s.title) }));
+  p = await pairs();
+  step('★ the map numbers the same steps (badges "Step n: title" = the list)', p.badges.length === cpanel.steps.length && p.badges.every((b) => cpanel.steps.some((s) => s.startsWith('Step ' + b.n + ': ') && s.includes(b.title.split(' · ')[0]))), JSON.stringify(p.badges.map((b) => b.n + ':' + b.title)));
+  step('the path crosses domains only where two have a page with the same name, and says so', !pathRes.bridgeAt.length || /same name in two domains/.test(cpanel.text), cpanel.text.slice(0, 300));
+  step('★ "Free · worked out from your links on this computer"', /Free · worked out from your links on this computer/.test(cpanel.text));
+  const quietLine = await page.evaluate(() => { const m = /about (\$[\d.]+)(?:–(\$[\d.]+))? an answer/.exec(document.body.innerText); return m ? [m[1], m[2] || m[1]] : null; });
+  step('★ ONE paid follow-up, its price ON the button, the composer\'s own estimate ("about $x–$y an answer")',
+    !!cpanel.cost && !!quietLine && cpanel.cost.includes(quietLine[0]) && cpanel.cost.includes(quietLine[1]) && /Ask about this link/.test(cpanel.text), JSON.stringify({ cost: cpanel.cost, quiet: quietLine }));
+  await shot('c4-connect-fullscreen');
+  {
+    const title = await page.evaluate(() => document.querySelectorAll('[data-map-step]')[1].querySelector('.chp-map-step-title').textContent);
+    await press('[data-map-step]', 1, true);
+    let opened = false;
+    try { await until('the reader on a step', (t) => { const s = document.getElementById('reader-scrim'); return !!s && s.innerText.includes(t); }, title, 8000); opened = true; } catch { opened = false; }
+    step('pressing a step opens that page in the reader', opened, title);
+    await key('Escape', 'Escape', 27);
+    await until('the reader closed', () => !document.getElementById('reader-scrim'), null, 8000).catch(() => {});
+  }
+  await press('[data-kit-segmented="chat-map-view"] [data-kit-seg="answer"]');
+  await until('the answer again', (B) => [...document.querySelectorAll(B)].some((b) => /^Source /.test(b.getAttribute('aria-label') || '')), BADGE, 8000);
+  p = await pairs();
+  step('"The answer\'s pages" brings the answer back: badges = Sources again', badgesMatchRows(p) && p.badges.length === p.rows.length, JSON.stringify(p.badges.map((b) => b.n)));
   await key('Escape', 'Escape', 27);
   await until('split again', () => document.documentElement.getAttribute('data-chat-map') === 'split', null, 5000);
   step('★ Esc leaves full screen; focus on Full screen', await page.evaluate(() => document.activeElement && document.activeElement.id === 'chat-map-full'));
-
-  // ── 6. A lighter level: the grey tier line, its ⓘ, Sources unchanged ────
-  if (!realStage) {
-    await page.evaluate(() => window.__stageTier('still'));
-    await until('the tier line', () => !!document.querySelector('.chp-map-tier'), null, 5000);
-    const tierText = await page.evaluate(() => document.querySelector('#chat-map .chp-map-head').innerText.replace(/\s+/g, ' '));
-    step('the band says "Light · still drawing" and the grey "Running lighter on this computer"', /LIGHT · STILL DRAWING/i.test(tierText) && /Running lighter on this computer/.test(tierText), tierText);
-    step('the line is the grey ○, never amber', await page.evaluate(() => !!document.querySelector('.chp-map-tier .kit-mk-off') && !document.querySelector('.chp-map-tier .kit-mk-needs-you')));
-    await press('#chat-map-tier-info');
-    step('its ⓘ opens why, with Open Settings', await page.evaluate(() => !document.getElementById('chat-map-tier-panel').hidden && !!document.getElementById('chat-map-open-settings')));
-    p = await pairs();
-    step('★ T2 at the still level: every badge has its Sources row', badgesMatchRows(p), JSON.stringify(p));
-    await shot('c5-light-tier-line');
-    await press('#chat-map-tier-info');
-    await page.evaluate(() => window.__stageTier('full'));
+  {
+    // "Ask about this link" is an ORDINARY Ask through the composer (no new money path)
+    await press('#chat-map-connect');
+    await until('the path again', () => !!document.getElementById('chat-map-ask-link'), null, 15000);
+    const calls = () => readFileSync(stubLog, 'utf8').split('\n').filter((l) => /"kind":"chat"/.test(l)).length;
+    const c0 = calls();
+    const n0 = await answers();
+    await press('#chat-map-ask-link');
+    await waitAnswer(n0, 'Ask about this link');
+    const q = await page.evaluate(() => { const u = [...document.querySelectorAll('.chat-msg-user')].pop(); return u ? u.innerText : ''; });
+    step('★ "Ask about this link" sends ONE ordinary Ask naming the two notes and the path', calls() === c0 + 1 && /Notes on Wild Miso/.test(q) && /Deep Plankton/.test(q), q.slice(0, 160));
+    step('a new answer takes the map back to the answer\'s pages', await page.evaluate(() => !document.querySelector('[data-kit-segmented="chat-map-view"]')));
   }
 
-  // ── 7. Pro: remembered open on this computer; the same page with data ───
-  await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });
-  await page.evaluate(() => location.reload());
-  await until('Ask in Pro', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.getElementById('chat-input'), null, 30000);
+  // ── 5. The still drawing (c5): the grey line and its ⓘ ─────────────────
+  await page.evaluate(async () => { await fetch('/api/config/constellation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: 'still' }) }); });
+  await page.evaluate(() => { location.reload(); });
+  await until('Ask', () => !!document.getElementById('chat-input'), null, 30000);
   await until('the map, remembered open', () => document.documentElement.getAttribute('data-chat-map') === 'split', null, 15000);
   step('★ Map on is remembered on this computer: the next visit opens it (CN-3)', true);
-  await press('.chat-conv-pane [data-conv-select]', 0).catch(() => {});
-  await until('an answer', () => document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > 0, null, 15000).catch(() => {});
+  // the first koji chat (one answer): the list is folded while the map is open, so close, pick, open
+  await press('#chat-map-close');
+  await until('closed', () => !document.getElementById('chat-map'), null, 5000);
+  const convs = await page.evaluate(() => { const all = [...document.querySelectorAll('[data-conv-select]')]; const b = all.filter((x) => /koji/i.test(x.textContent)).pop(); if (b) b.setAttribute('data-e2e-conv', '1'); return all.map((x) => x.textContent.trim().slice(0, 60)); });
+  if (!(await page.evaluate(() => !!document.querySelector('[data-e2e-conv="1"]')))) throw new Error('no koji chat in the list: ' + JSON.stringify(convs));
+  await press('[data-e2e-conv="1"]');
+  await until('the koji answer', () => /Haloth/.test(([...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop() || {}).innerText || ''), null, 15000);
+  await press('#chat-map-btn');
+  await until('the still drawing', () => document.querySelector('#chat-map .cst') && document.querySelector('#chat-map .cst').getAttribute('data-tier') === 'still' && !!document.querySelector('#chat-map .cst-still figure'), null, 15000);
   await delay(800);
+  const stillBand = await band();
+  step('★ the band says "Map · Light · still drawing" and the grey "Running lighter on this computer"', /LIGHT · STILL DRAWING/i.test(stillBand) && /Running lighter on this computer/.test(stillBand), stillBand);
+  step('the line is the grey ○, never amber (CN-17)', await page.evaluate(() => !!document.querySelector('.chp-map-tier .kit-mk-off') && !document.querySelector('.chp-map-tier .kit-mk-needs-you')));
+  await press('#chat-map-tier-info');
+  step('its ⓘ opens why, with Open Settings', await page.evaluate(() => !document.getElementById('chat-map-tier-panel').hidden && !!document.getElementById('chat-map-open-settings')));
   p = await pairs();
-  step('★ T2 Pro: every badge has its Sources row', badgesMatchRows(p), JSON.stringify(p));
-  await shot('c6-pro');
+  step('★ T2 at the still level: every badge has its Sources row', badgesMatchRows(p), JSON.stringify(p).slice(0, 400));
+  await shot('c5-light-tier-line');
+  await press('#chat-map-tier-info');
+  await page.evaluate(async () => { await fetch('/api/config/constellation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: null }) }); });
 
-  // ── 8. Close with ✕: the list returns, focus on Map ─────────────────────
+  // ── 6. Pro (c6): the chips, the hover card, "linked from N pages" ──────
+  await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });
+  await setDomain('ocean-science');
+  await page.evaluate(async () => { await fetch('/api/config/constellation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mapOpen: false }) }); location.reload(); });
+  await until('Ask in Pro', () => document.documentElement.getAttribute('data-pro') === 'on' && !!document.getElementById('chat-input'), null, 30000);
+  await delay(800);
+  await press('#chat-new-btn');
+  await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
+  await press('#chat-map-btn');
+  await until('the map', () => document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.querySelector('#chat-map .cst'), null, 15000);
+  await until('the full map', () => { const c = document.querySelector('#chat-map .cst'); return c && c.getAttribute('data-tier') !== 'still' && !!document.querySelector('#chat-map .cst-names span'); }, null, 20000);
+  await ask('What shapes the marine food web?');
+  await ask('How do climate signal and ocean circulation shape the marine food web?');
+  await delay(1500);
+  const chipsText = await page.evaluate(() => { const c = document.querySelector('.chp-map-toggles'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
+  step('★ Pro: the chips Read pages · Earlier in this chat (1) · All links, Read pages on by default',
+    /Read pages/.test(chipsText) && /Earlier in this chat \(1\)/.test(chipsText) && /All links/.test(chipsText) &&
+    await page.evaluate(() => document.querySelector('[data-map-chip="readPages"]').getAttribute('aria-pressed') === 'true' && document.querySelector('[data-map-chip="allLinks"]').getAttribute('aria-pressed') === 'false'), chipsText);
+  {
+    const h = await hitTest(BADGE, 0, true);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+    await until('the hover card', () => { const c = document.querySelector('#chat-map .cst-card'); return c && !c.hidden; }, null, 5000).catch(() => {});
+    const card = await page.evaluate(() => { const c = document.querySelector('#chat-map .cst-card'); return c && !c.hidden ? c.innerText.replace(/\s+/g, ' ') : ''; });
+    const row1 = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const r = m.querySelector('[data-source-n="1"]'); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
+    const nCard = (/linked from ([\d,]+) pages?/.exec(card) || [])[1];
+    const nRow = (/linked from ([\d,]+) pages?/.exec(row1) || [])[1];
+    step('★ Pro\'s hover card: type, "linked from N pages", file and Open', /concept|entity|summary/.test(card) && !!nCard && /\.md/.test(card) && /Open/.test(card), card);
+    step('★ the card and Sources say the SAME "linked from N pages"', !!nCard && nCard === nRow, JSON.stringify({ card: nCard, row: nRow }));
+    await shot('c6-pro');
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 700, y: 400 });
+  }
+  p = await pairs();
+  step('★ T2 Pro: every badge has its Sources row', badgesMatchRows(p), JSON.stringify(p).slice(0, 300));
+  await press('[data-map-chip="allLinks"]');
+  step('a chip turns on with a real press', await page.evaluate(() => document.querySelector('[data-map-chip="allLinks"]').getAttribute('aria-pressed') === 'true'));
+  await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); location.reload(); });
+  await until('Ask in Simple', () => document.documentElement.getAttribute('data-pro') !== 'on' && !!document.getElementById('chat-input'), null, 30000);
+  await until('the map', () => !!document.querySelector('#chat-map .chp-map-head'), null, 15000);
+  await delay(1200);
+  const simpleBand = await band();
+  step('★ CN-9 a chip not at its default is said in Simple\'s head line ("all links shown"); Simple draws no chips',
+    /all links shown/.test(simpleBand) && !(await page.evaluate(() => !!document.querySelector('.chp-map-toggles'))), simpleBand);
+  await page.evaluate(() => localStorage.removeItem('curator-next-map-display-v1'));
+
+  // ── 7. Close with ✕: the list returns, focus on Map ─────────────────────
   await press('#chat-map-close');
   await until('closed', () => !document.getElementById('chat-map'), null, 5000);
   step('closing brings the conversation list back', await page.evaluate(() => !document.documentElement.hasAttribute('data-chat-map') && getComputedStyle(document.getElementById('sidebar')).display !== 'none'));
@@ -361,19 +464,57 @@ try {
   p = await pairs();
   step('★ T2 map closed: Sources still list every page', p.rows.length > 0);
 
-  // ── 9. Settings › General: "Map beside Ask"; Off ────────────────────────
-  await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); });
+  // ── 8. The stale-layout refresh: a page written while the map is open ──
+  {
+    const NEW = 'Quorvel Probe Basin';
+    const file = path.join(ws.domains, 'ocean-science', 'wiki', 'entities', 'quorvel-probe-basin.md');
+    const key0 = (await statusNow()).find((d) => d.domain === 'ocean-science').key;
+    await press('#chat-map-btn');
+    await until('the map', () => !!document.querySelector('#chat-map .cst-names span'), null, 20000);
+    // record what the layout route answers from here on (the stage's own fetches)
+    await page.evaluate(() => {
+      window.__layoutStates = [];
+      const f0 = window.fetch;
+      window.fetch = async (u, i) => { const r = await f0(u, i); if (/\/api\/constellation\/ocean-science\/layout/.test(String(u))) { try { const b = await r.clone().json(); window.__layoutStates.push(r.status + ':' + (b && b.state)); } catch { window.__layoutStates.push(r.status + ':-'); } } return r; };
+    });
+    writeFileSync(file, '---\ntype: entity\ntags: [demo, type/entity]\ncreated: 2026-12-05\n---\n# ' + NEW + '\n\n## Key Facts\n- Written while the map is open.\n\n## Related\n- [[marine-food-web]]\n');
+    let key1 = key0;
+    for (let i = 0; i < 120 && key1 === key0; i++) { await delay(500); const s = (await statusNow()).find((d) => d.domain === 'ocean-science'); if (s.state === 'ready') key1 = s.key; }
+    step('the new page changed the layout\'s key and A\'s job re-arranged it', key1 !== key0, key0 + ' → ' + key1);
+    const onMap = async () => {
+      await press('#chat-map-connect');
+      await until('the pickers', () => !!document.getElementById('chat-map-to'), null, 8000);
+      await press('#chat-map-to');
+      await until('the menu', () => document.querySelectorAll('.lb-opt').length > 0, null, 5000);
+      const has = await page.evaluate((t) => [...document.querySelectorAll('.lb-opt')].some((o) => o.textContent.trim() === t), NEW);
+      await key('Escape', 'Escape', 27);
+      return has;
+    };
+    step('CONTROL: the map mounted before the write does not hold the new page', !(await onMap()));
+    // the next open asks again (ETag revalidation): the new layout, never the old copy
+    await press('#chat-map-close');
+    await until('closed', () => !document.getElementById('chat-map'), null, 5000);
+    await press('#chat-map-btn');
+    await until('the map again', () => !!document.querySelector('#chat-map .cst-names span'), null, 20000);
+    await delay(600);
+    step('★ the stale-layout refresh: re-asked on the next open, the new page is on the map', await onMap(), JSON.stringify(await page.evaluate(() => window.__layoutStates)));
+    await press('#chat-map-close');
+    await until('closed', () => !document.getElementById('chat-map'), null, 5000);
+  }
+
+  // ── 9. Settings › General (c7): "Map beside Ask"; Off ──────────────────
   await page.evaluate(() => { localStorage.setItem('curator-next-view', 'settings'); location.reload(); });
   await until('Settings › General', () => !!document.getElementById('stg-map-host') && !!document.querySelector('#stg-map-host [data-kit-seg="auto"]'), null, 30000);
   await delay(600);
   const sect = await page.evaluate(() => document.getElementById('stg-map').innerText.replace(/\s+/g, ' '));
   step('Settings › General has "Map beside Ask": Auto · Full · Light · Off with one line each', /Map beside Ask/i.test(sect) && /Auto/.test(sect) && /Full/.test(sect) && /Light/.test(sect) && /Off/.test(sect) && /No map; Ask works as before\./.test(sect), sect.slice(0, 300));
-  step('one line says what Auto does on this computer', /Auto is drawing it Full on this computer|Auto picks the level/.test(sect), sect.slice(0, 300));
+  step('one line says what Auto does on this computer', /Auto is drawing it .* on this computer|Auto picks the level/.test(sect), sect.slice(0, 300));
   await page.evaluate(() => document.getElementById('stg-map').scrollIntoView({ block: 'start' }));
   await shot('c7-setting');
   await press('#stg-map-host [data-kit-seg="off"]');
   await until('Off saved', () => /Off on this computer/.test(document.getElementById('stg-map-host').innerText), null, 8000);
-  step('★ pressing Off saves it on this computer', realConfig ? true : standinPosts.some((b) => b.mode === 'off'), JSON.stringify(standinPosts));
+  const saved = await page.evaluate(async () => (await (await fetch('/api/config/constellation')).json()).mode);
+  step('★ pressing Off saves it on this computer (the real route)', saved === 'off', saved);
   await page.evaluate(() => { localStorage.setItem('curator-next-view', 'chat'); location.reload(); });
   await until('Ask', () => !!document.getElementById('chat-input'), null, 30000);
   await delay(1200);

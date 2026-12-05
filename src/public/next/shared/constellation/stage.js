@@ -8,10 +8,18 @@
  *   const stage = await mountStage(el, { mode, rememberedTier, reducedMotion,
  *     onPageOpen(ref), onTierChange(tier, reason, info), onReady(),
  *     // optional head-band actions (drawn only when given):
- *     onConnect(), onFullScreen(on), onClose(), onOpenSettings() });
- *   stage.showBrain() · beginAnswer({domain, question}) · read(pages) ·
+ *     onConnect(), onFullScreen(on), onClose(), onOpenSettings(),
+ *     // integration (2026-12-05): a host that draws its OWN head band
+ *     head: false, obstacles() → [Element] (the host's panels labels avoid),
+ *     card() → bool (Pro's hover card on a numbered page) });
+ *   stage.showBrain() · beginAnswer({domain, question, readCount?}) · read(pages) ·
  *   cite(n, ref) · settle({cited}) → { unlinked } · connect(steps | {steps, bridgeAt}) ·
  *   setMode(mode) · setFullScreen(on, {title, domains}) · focusBadge(n) · resize() · destroy()
+ *   setDisplay({ readPages, earlier: [ref], allLinks }) — Pro's chips (CN-9):
+ *     read pages glint (default on), an earlier question's quoted pages lit
+ *     faintly (default none), the whole web of links (default off)
+ *   pageList() → [{ domain, label, path, title, kind }] — every page on the
+ *     map, for Connect's two pickers (no second fetch)
  *   stage.tier ('full'|'light'|'still'|null) · stage.tierReason (plain words)
  *
  * WHAT IT PROMISES (tests T1, T2, T5, T6, T7b, T8 and e2e-constellation-render.mjs):
@@ -34,7 +42,7 @@
 
 import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
 import { chooseTier, p90, PROBE_MS, PROBE_FRAMES, WATCH_FRAMES, REASONS, targetTier } from './tiers.js';
-import { placeLabels } from './labels.js';
+import { placeLabels, edgePlace } from './labels.js';
 import { answerShape, litLevels, cameraSet, frameOf } from './shape.js';
 import * as W from './model.js';
 import { constellationFlat, constellationFlatLayout } from '../viz.js';
@@ -49,6 +57,11 @@ const LABEL_FONT = '12px ui-sans-serif, -apple-system, system-ui, sans-serif';
 const LAYOUT_CACHE = new Map(); // domain → { etag, data } (ETag reuse across mounts)
 /** How often a stale or still-arranging map is asked for again, at the next quiet moment. */
 const REFRESH_MS = 30000;
+/** A read page gets the faint ring only when at least this many pages link TO
+ *  it (its `linksIn`), so the legend's "linked from many pages" is true. */
+const RING_MIN_LINKS_IN = 30;
+/** How bright an earlier question's quoted page is (Pro's chip): above a read page, under a via page. */
+const LIT_EARLIER = 0.3;
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const refKey = (domain, path) => String(domain) + ':' + String(path);
@@ -89,6 +102,7 @@ export async function mountStage(el, o) {
   const root = document.createElement('section');
   root.className = 'cst';
   root.setAttribute('aria-label', W.REGION_LABEL);
+  if (opts.head === false) root.setAttribute('data-no-head', '');
   root.innerHTML =
     '<div class="cst-space" tabindex="0" aria-label="' + esc(W.VIEW_LABEL) + '">' +
       '<canvas class="cst-canvas" aria-hidden="true"></canvas>' +
@@ -105,7 +119,8 @@ export async function mountStage(el, o) {
     '</header>' +
     '<div class="cst-pop" role="dialog" aria-label="' + esc(W.TIER_LINE) + '" hidden></div>' +
     '<div class="cst-legend" hidden></div>' +
-    '<div class="cst-inset" aria-hidden="true" hidden><svg class="cst-inset-svg"></svg><span class="cst-inset-label"></span></div>';
+    '<div class="cst-inset" aria-hidden="true" hidden><svg class="cst-inset-svg"></svg><span class="cst-inset-label"></span></div>' +
+    '<div class="cst-card" role="group" hidden></div>';
   el.appendChild(root);
   const $ = (s) => root.querySelector(s);
   const space = $('.cst-space'); const canvas = $('.cst-canvas'); const stillEl = $('.cst-still');
@@ -113,7 +128,7 @@ export async function mountStage(el, o) {
   const titlesEl = $('.cst-titles'); const badgesEl = $('.cst-badges');
   const kickerEl = $('.cst-kicker'); const headlineEl = $('.cst-headline'); const tierEl = $('.cst-tierline');
   const arrangingEl = $('.cst-arranging'); const actionsEl = $('.cst-actions'); const popEl = $('.cst-pop');
-  const legendEl = $('.cst-legend'); const insetEl = $('.cst-inset');
+  const legendEl = $('.cst-legend'); const insetEl = $('.cst-inset'); const cardEl = $('.cst-card');
   const measureCtx = document.createElement('canvas').getContext('2d');
   if (measureCtx) measureCtx.font = LABEL_FONT;
   const measure = (t) => (measureCtx ? measureCtx.measureText(String(t)).width : String(t).length * 6.6);
@@ -123,8 +138,10 @@ export async function mountStage(el, o) {
     view: 'brain', domain: null, question: '', streaming: false,
     read: [], readCount: 0, quoted: new Map(), // n → { ref, title, gi, linked }
     unlinked: new Set(), steps: [], bridgeAt: [], fullScreen: null,
+    // Pro's chips (setDisplay): the defaults are what Simple draws
+    display: { readPages: true, allLinks: false, earlier: [] },
   };
-  const D = { domains: [], N: 0, pos: null, colHex: [], dom: null, title: [], kind: [], hub: null, deg: null, path: [], refIndex: new Map(), adj: [], titleCount: new Map(), ready: false };
+  const D = { domains: [], N: 0, pos: null, colHex: [], dom: null, title: [], kind: [], hub: null, deg: null, linksIn: null, path: [], refIndex: new Map(), adj: [], titleCount: new Map(), ready: false };
   let tier = null; let tierReason = ''; let tierKey = null; let lighter = false;
   let destroyed = false; let readyCalled = false;
   let G = null; // three.js scene bundle
@@ -283,6 +300,7 @@ export async function mountStage(el, o) {
   function buildIndex(domains) {
     let N = 0; for (const d of domains) if (d.nodes) N += d.nodes.length;
     const pos = new Float32Array(N * 3); const dom = new Uint16Array(N); const hub = new Uint8Array(N); const deg = new Uint16Array(N);
+    const linksIn = new Int32Array(N).fill(-1); // -1: the layout did not say
     const title = new Array(N); const kind = new Array(N); const path = new Array(N);
     const adj = Array.from({ length: N }, () => []);
     const refIndex = new Map(); const titleCount = new Map();
@@ -300,6 +318,7 @@ export async function mountStage(el, o) {
         pos[g * 3 + 1] = (d.centre[1] + d.radius * (+nd.y || 0)) * S;
         pos[g * 3 + 2] = (d.centre[2] + d.radius * (+nd.z || 0)) * S;
         dom[g] = k; hub[g] = nd.hub ? 1 : 0; deg[g] = Math.min(65535, +nd.degree || 0);
+        if (Number.isInteger(nd.linksIn) && nd.linksIn >= 0) linksIn[g] = nd.linksIn;
         title[g] = String(nd.title || nd.path || ''); kind[g] = nd.kind || 'other'; path[g] = String(nd.path || '');
         refIndex.set(refKey(d.domain, nd.path), g);
         titleCount.set(title[g].toLowerCase(), (titleCount.get(title[g].toLowerCase()) || 0) + 1);
@@ -311,7 +330,8 @@ export async function mountStage(el, o) {
       }
       off += d.nodes.length;
     });
-    Object.assign(D, { domains, N, pos, dom, hub, deg, title, kind, path, adj, refIndex, titleCount, ready: true });
+    Object.assign(D, { domains, N, pos, dom, hub, deg, linksIn, title, kind, path, adj, refIndex, titleCount, ready: true });
+    st.display.earlierGis = (st.display.earlier || []).map(giOf).filter((g) => g != null);
   }
 
   const posOf = (g) => [D.pos[g * 3], D.pos[g * 3 + 1], D.pos[g * 3 + 2]];
@@ -370,7 +390,7 @@ export async function mountStage(el, o) {
     controls.enableDamping = true; controls.dampingFactor = 0.08; controls.enablePan = false;
     controls.addEventListener('start', () => { timing.flight = null; userMoved(); });
     const N = D.N;
-    const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 } };
+    const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 } };
     // pages: one Points draw
     const col = new Float32Array(N * 3); const size = new Float32Array(N);
     const lit = new Float32Array(N); const flare = new Float32Array(N).fill(-100);
@@ -418,7 +438,7 @@ export async function mountStage(el, o) {
     webGeo.setAttribute('position', new THREE.BufferAttribute(wp.subarray(0, e * 6), 3)); webGeo.setAttribute('color', new THREE.BufferAttribute(wc.subarray(0, e * 6), 3));
     const webMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: 'attribute vec3 color; varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform float uFade; varying vec3 vC; void main(){ float a = mix(0.07, 0.015, uFade); gl_FragColor = vec4(vC * a, a); }' });
+      fragmentShader: 'uniform float uFade; uniform float uAll; varying vec3 vC; void main(){ float a = uAll > 0.5 ? 0.09 : mix(0.07, 0.015, uFade); gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
     const M = 1800; const sp = new Float32Array(M * 3); let seed = 7;
@@ -455,7 +475,13 @@ export async function mountStage(el, o) {
   function configureScene() {
     if (!G) return;
     const full = tier === 'full';
-    G.stars.visible = full; G.web.visible = full;
+    // Full draws through the composer, whose last pass already writes the
+    // screen's colours: encoding them again on the way out washed the space
+    // to a grey-blue haze (#0B0E1C read as #3A425E). Light renders directly
+    // and keeps the renderer's sRGB output (integration, 2026-12-05).
+    G.renderer.outputColorSpace = full ? THREE.LinearSRGBColorSpace : THREE.SRGBColorSpace;
+    G.stars.visible = full; G.web.visible = full || !!st.display.allLinks;
+    G.U.uAll.value = st.display.allLinks ? 1 : 0;
     resize();
   }
 
@@ -494,9 +520,13 @@ export async function mountStage(el, o) {
 
   // ── what is lit ────────────────────────────────────────────────────────
   function quotedGis() { return [...st.quoted.keys()].sort((a, b) => a - b).map((n) => st.quoted.get(n).gi).filter((g) => g != null); }
+  const readShown = () => (st.display.readPages === false ? [] : st.read);
+  /** "faint ring = linked from many pages": a read, unquoted page linked FROM
+   *  at least RING_MIN_LINKS_IN pages (linksIn), never by neighbours alone. */
+  const manyIn = (g) => D.linksIn && D.linksIn[g] >= RING_MIN_LINKS_IN;
   function currentRings() {
     if (st.view !== 'answer' || !D.ready) return [];
-    return litLevels({ read: st.read, quoted: quotedGis(), via: shape.via, isHub }).rings;
+    return litLevels({ read: readShown(), quoted: quotedGis(), via: shape.via, isHub }).rings.filter(manyIn);
   }
   function recomputeShape() {
     const q = quotedGis();
@@ -513,8 +543,10 @@ export async function mountStage(el, o) {
     if (!G) return;
     G.lit.fill(0);
     if (st.view === 'answer') {
-      const lv = litLevels({ read: st.read, quoted: quotedGis(), via: shape.via, isHub });
+      const lv = litLevels({ read: readShown(), quoted: quotedGis(), via: shape.via, isHub });
       for (const [g, v] of lv.lit) G.lit[g] = v;
+      // Pro's "Earlier in this chat": an earlier question's quoted pages, faintly
+      for (const g of st.display.earlierGis || []) if (G.lit[g] < LIT_EARLIER) G.lit[g] = LIT_EARLIER;
     } else if (st.view === 'connect') {
       for (const s of st.steps) { const g = giOf(s); if (g != null) G.lit[g] = 1; }
     }
@@ -613,10 +645,12 @@ export async function mountStage(el, o) {
       if (!el2) {
         el2 = document.createElement('button'); el2.type = 'button'; el2.className = 'cst-badge';
         el2.addEventListener('click', () => { const v = el2._ref; if (v && typeof opts.onPageOpen === 'function') opts.onPageOpen({ domain: v.domain, path: v.path }); });
+        el2.addEventListener('mouseenter', () => showCard(el2));
+        el2.addEventListener('mouseleave', () => hideCardSoon());
         badgeEls.set(b.n, el2);
       }
       const d = domainOf(b.ref.domain);
-      el2._ref = b.ref; el2._gi = b.gi;
+      el2._ref = b.ref; el2._gi = b.gi; el2._title = b.title;
       el2.textContent = String(b.n);
       el2.setAttribute('aria-label', W.badgeName(b.n, b.gi != null ? shownTitle(b.gi) : b.title, { step: st.view === 'connect' }));
       el2.style.setProperty('--cst-c', d ? d.hex : '#A8A8BC');
@@ -629,10 +663,45 @@ export async function mountStage(el, o) {
     for (const n of order) badgesEl.appendChild(badgeEls.get(n));
   }
 
+  // ── Pro's hover card (CN-9): a numbered page's type, "linked from N pages",
+  // its file and Open. Data only — every fact on it is also in Sources (Pro).
+  let cardFor = null; let cardTimer = 0;
+  const cardOn = () => { try { return typeof opts.card === 'function' ? !!opts.card() : opts.card === true; } catch { return false; } };
+  function showCard(b) {
+    clearTimeout(cardTimer);
+    if (!cardOn() || !b || b.hidden || !b._ref) { cardEl.hidden = true; cardFor = null; return; }
+    const g = b._gi;
+    const title = g != null ? shownTitle(g) : String(b._title || b._ref.path);
+    const kind = g != null ? D.kind[g] : 'other';
+    const li = g != null && D.linksIn && D.linksIn[g] >= 0 ? D.linksIn[g] : null;
+    const d = domainOf(b._ref.domain);
+    cardEl.innerHTML = '<p class="cst-card-title"><i class="cst-lg-badge" style="--cst-c:' + (d ? d.hex : '#A8A8BC') + '">' + esc(b.dataset.n) + '</i>' + esc(title) + '</p>' +
+      '<p class="cst-card-meta">' + esc(W.cardMeta({ kind, linksIn: li })) + '</p>' +
+      '<p class="cst-card-path">' + esc(b._ref.path) + '</p>' +
+      button({ kind: 'secondary', size: 'sm', icon: 'page', label: W.BUTTONS.open, attrs: { 'data-cst-act': 'card-open' } });
+    cardEl.setAttribute('aria-label', title);
+    cardEl.hidden = false;
+    cardFor = b;
+    const s0 = stageRect(); const r = b.getBoundingClientRect(); const cw = cardEl.offsetWidth || 250; const ch = cardEl.offsetHeight || 110;
+    let x = r.left - s0.left + 28; let y = r.top - s0.top + 26;
+    if (x + cw > s0.w - 12) x = Math.max(12, r.left - s0.left - cw - 8);
+    if (y + ch > s0.h - 12) y = Math.max(12, r.top - s0.top - ch - 8);
+    cardEl.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+  }
+  function hideCardSoon() { clearTimeout(cardTimer); cardTimer = setTimeout(() => { if (!cardEl.matches(':hover')) { cardEl.hidden = true; cardFor = null; } }, 260); }
+  cardEl.addEventListener('mouseleave', () => hideCardSoon());
+  cardEl.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-cst-act="card-open"]') || !cardFor || !cardFor._ref) return;
+    const v = cardFor._ref; cardEl.hidden = true;
+    if (typeof opts.onPageOpen === 'function') opts.onPageOpen({ domain: v.domain, path: v.path });
+  });
+
   function stageRect() { const r = space.getBoundingClientRect(); return { w: Math.max(1, r.width), h: Math.max(1, r.height), left: r.left, top: r.top }; }
   function obstacles() {
     const s = space.getBoundingClientRect(); const out = [];
-    for (const e of [root.querySelector('.cst-head'), legendEl, insetEl, popEl]) {
+    let host = [];
+    if (typeof opts.obstacles === 'function') { try { host = (opts.obstacles() || []).filter(Boolean); } catch { host = []; } }
+    for (const e of [root.querySelector('.cst-head'), legendEl, insetEl, popEl, cardEl, ...host]) {
       if (!e || e.hidden) continue;
       const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
       out.push({ x0: r.left - s.left - 4, y0: r.top - s.top - 4, x1: r.right - s.left + 4, y1: r.bottom - s.top + 4 });
@@ -652,13 +721,20 @@ export async function mountStage(el, o) {
     const cam = G.camera;
     const items = []; const lines = [];
     const answerish = st.view === 'answer' || st.view === 'connect';
+    const edgeMarks = [];
     if (answerish) {
       const badges = [...badgeEls.entries()].sort((a, b) => a[0] - b[0]);
+      const obs = obstacles();
       for (const [n, b] of badges) {
         if (b._gi == null) continue;
-        const p = project(b._gi, cam, w, h); if (!p.vis) continue;
+        let p = project(b._gi, cam, w, h);
+        // A quoted page outside the view (a far page the camera did not frame)
+        // keeps its number on screen: at the edge, toward where it is, with a
+        // short leader pointing on (never hidden, never pushing the frame).
+        const edge = edgePlace(p, w, h, obs);
+        if (edge) { edgeMarks.push(edge.leader); p = { x: edge.x, y: edge.y, vis: true }; }
         const t = shownTitle(b._gi);
-        items.push({ id: 'q' + n, n, gi: b._gi, x: p.x, y: p.y, w: Math.ceil(measure(t)) + 10, h: 20, badge: true, text: t });
+        items.push({ id: 'q' + n, n, gi: b._gi, x: p.x, y: p.y, w: Math.ceil(measure(t)) + 10, h: 20, badge: true, text: t, edge: !!edge });
       }
       if (st.view === 'answer') for (const g of shape.via) {
         const p = project(g, cam, w, h); if (!p.vis) continue;
@@ -681,7 +757,7 @@ export async function mountStage(el, o) {
     }
     const res = placeLabels({ items, lines, obstacles: obstacles(), landmarks: lm, width: w, height: h, prev: prevPlace });
     prevPlace = res.prev;
-    lastGeometry = { items: res.items.map((it, k) => ({ ...it, n: items[k].n, text: items[k].text })), landmarks: res.landmarks, lines, width: w, height: h };
+    lastGeometry = { items: res.items.map((it, k) => ({ ...it, n: items[k].n, text: items[k].text, edge: items[k].edge || false })), landmarks: res.landmarks, lines, width: w, height: h };
     // badges
     const byId = new Map(res.items.map((it) => [it.id, it]));
     for (const [n, b] of badgeEls) {
@@ -699,6 +775,7 @@ export async function mountStage(el, o) {
     let ls = '';
     for (const it of res.items) for (const s of it.leaders) ls += '<line x1="' + s[0].toFixed(1) + '" y1="' + s[1].toFixed(1) + '" x2="' + s[2].toFixed(1) + '" y2="' + s[3].toFixed(1) + '"/>';
     for (const it of res.items) if (!it.badge) ls += '<circle class="cst-via-dot" cx="' + it.x.toFixed(1) + '" cy="' + it.y.toFixed(1) + '" r="2.5"/>';
+    for (const m of edgeMarks) ls += '<line class="cst-edge-leader" x1="' + m[0].toFixed(1) + '" y1="' + m[1].toFixed(1) + '" x2="' + m[2].toFixed(1) + '" y2="' + m[3].toFixed(1) + '"/>';
     leadersEl.setAttribute('viewBox', '0 0 ' + w + ' ' + h); leadersEl.innerHTML = ls;
     // domain names: dimmed while an answer is shown, hidden where they would sit on it
     let nh = '';
@@ -744,7 +821,7 @@ export async function mountStage(el, o) {
       const bx = sh.length ? [Math.min(...sh.map((x) => x.x)), Math.max(...sh.map((x) => x.x)), Math.min(...sh.map((x) => x.y)), Math.max(...sh.map((x) => x.y))] : null;
       const pad = bx ? Math.max(20, (bx[1] - bx[0]) * 0.25, (bx[3] - bx[2]) * 0.25) : 0;
       const near = (g) => { if (!bx) return true; const p = proj(g); return p.x >= bx[0] - pad && p.x <= bx[1] + pad && p.y >= bx[2] - pad && p.y <= bx[3] + pad; };
-      for (const g of st.read) if (!taken.has(id(g)) && near(g)) nodes.push({ id: id(g), ...proj(g), kind: 'read', colour: D.domains[D.dom[g]].hex, ring: rings.has(g) });
+      for (const g of readShown()) if (!taken.has(id(g)) && near(g)) nodes.push({ id: id(g), ...proj(g), kind: 'read', colour: D.domains[D.dom[g]].hex, ring: rings.has(g) });
       for (const [a, b, wt] of shape.edges) edges.push([id(a), id(b), wt]);
     } else if (st.view === 'connect') {
       st.steps.forEach((s, k) => { const g = giOf(s); const d = domainOf(s.domain); nodes.push({ id: g != null ? id(g) : 's' + k, ...(g != null ? proj(g) : {}), kind: 'quoted', n: k + 1, title: g != null ? shownTitle(g) : s.title, colour: d ? d.hex : '#A8A8BC' }); });
@@ -794,6 +871,8 @@ export async function mountStage(el, o) {
     const x = a || {};
     st.view = 'answer'; st.streaming = true; st.domain = x.domain ? String(x.domain) : null; st.question = String(x.question || '');
     resetAnswer(); timing.turnUntil = 0;
+    // an answer from the record: the server kept how many pages it read, not which
+    if (Number.isInteger(x.readCount) && x.readCount >= 0) st.readCount = x.readCount;
     if (G) {
       applyLit(-1);
       const far = G.camera.position.length() >= WORLD * 1.2;
@@ -871,6 +950,27 @@ export async function mountStage(el, o) {
     }
     paint();
   }
+  /** Pro's chips (CN-9). Only the keys given change; refs are {domain, path}. */
+  function setDisplay(d) {
+    const x = d && typeof d === 'object' ? d : {};
+    if (typeof x.readPages === 'boolean') st.display.readPages = x.readPages;
+    if (typeof x.allLinks === 'boolean') st.display.allLinks = x.allLinks;
+    if (Array.isArray(x.earlier)) {
+      st.display.earlier = x.earlier.filter((r) => r && r.path).map((r) => ({ domain: String(r.domain || st.domain || ''), path: String(r.path) }));
+      st.display.earlierGis = st.display.earlier.map(giOf).filter((g) => g != null);
+    }
+    if (G) { configureScene(); applyLit(-1); }
+    paint();
+  }
+  /** Every page on the map (Connect's pickers): domain order, then the layout's. */
+  function pageList() {
+    const out = [];
+    for (const d of D.domains) {
+      if (!d.nodes) continue;
+      for (const nd of d.nodes) out.push({ domain: d.domain, label: d.label, path: String(nd.path || ''), title: String(nd.title || nd.path || ''), kind: nd.kind || 'other' });
+    }
+    return out;
+  }
   function setMode(mode) {
     if (!['auto', 'full', 'light', 'off'].includes(mode)) return;
     setting = mode;
@@ -946,7 +1046,7 @@ export async function mountStage(el, o) {
   env.onBattery = await batteryState();
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
   const stage = {
-    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, destroy,
+    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, destroy, setDisplay, pageList,
     get tier() { return tier; },
     get tierReason() { return tierReason; },
     /** Measuring stick for tests and the e2e (no screen words): frames drawn,

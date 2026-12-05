@@ -41,7 +41,7 @@ import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js
 // stand-in, so the REAL answer renderer and the controller load in Node.
 const HOOK = `export async function resolve(s, c, n) {
   if (s === '../app.js' && c.parentURL && /\\/shared\\/[a-z-]+\\.js$/.test(c.parentURL)) {
-    return { url: 'data:text/javascript,' + encodeURIComponent('export const icon = () => "";'), shortCircuit: true };
+    return { url: 'data:text/javascript,' + encodeURIComponent('export const icon = () => ""; export const escapeHtml = (s) => String(s == null ? "" : s).split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split(String.fromCharCode(34)).join("&quot;");'), shortCircuit: true };
   }
   return n(s, c);
 }`;
@@ -81,9 +81,9 @@ const D = 'early-computing';
 const LAYOUT = {
   domain: D, ready: true, key: 'k1', version: 1, count: 5,
   nodes: [
-    { id: 0, path: 'entities/eniac.md', title: 'ENIAC', kind: 'entity', degree: 2, hub: false, x: 0, y: 0, z: 0 },
-    { id: 1, path: 'concepts/punched-card.md', title: 'Punched Card', kind: 'concept', degree: 135, hub: true, x: 0, y: 0, z: 0 },
-    { id: 2, path: 'entities/analytical-engine.md', title: 'Analytical Engine', kind: 'entity', degree: 7, hub: false, x: 0, y: 0, z: 0 },
+    { id: 0, path: 'entities/eniac.md', title: 'ENIAC', kind: 'entity', degree: 2, linksIn: 1, hub: false, x: 0, y: 0, z: 0 },
+    { id: 1, path: 'concepts/punched-card.md', title: 'Punched Card', kind: 'concept', degree: 140, linksIn: 135, hub: true, x: 0, y: 0, z: 0 },
+    { id: 2, path: 'entities/analytical-engine.md', title: 'Analytical Engine', kind: 'entity', degree: 7, linksIn: 5, hub: false, x: 0, y: 0, z: 0 },
     { id: 3, path: 'summaries/catalogue-echo.md', title: 'Catalogue Echo', kind: 'summary', degree: 1, hub: false, x: 0, y: 0, z: 0 },
     { id: 4, path: 'entities/ada-lovelace.md', title: 'Ada Lovelace', kind: 'entity', degree: 4, hub: false, x: 0, y: 0, z: 0 },
   ],
@@ -91,6 +91,16 @@ const LAYOUT = {
   bridges: [],
 };
 let serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+// Connect: A's /path (CONTRACT §1), answered per pair
+const PATHS = {
+  'early-computing:entities/eniac.md>night-sky:concepts/orbit.md': { found: true, hops: 3, bridgeAt: [2], steps: [
+    { domain: D, path: 'entities/eniac.md', title: 'ENIAC', kind: 'entity' },
+    { domain: D, path: 'entities/ada-lovelace.md', title: 'Ada Lovelace', kind: 'entity' },
+    { domain: 'night-sky', path: 'entities/ada-lovelace.md', title: 'Ada Lovelace', kind: 'entity' },
+    { domain: 'night-sky', path: 'concepts/orbit.md', title: 'Orbit', kind: 'concept' }] },
+  'early-computing:entities/eniac.md>early-computing:summaries/catalogue-echo.md': { found: false, reason: 'no-path' },
+};
+const pathAsks = [];
 const posts = [];
 let layoutAsks = 0;
 globalThis.fetch = async (u, init) => {
@@ -106,6 +116,12 @@ globalThis.fetch = async (u, init) => {
     return json(200, serverSetting);
   }
   if (u === '/api/constellation/' + D + '/layout') { layoutAsks++; return json(200, LAYOUT); }
+  if (u.startsWith('/api/constellation/path?')) {
+    const q = new URLSearchParams(u.split('?')[1]);
+    pathAsks.push(q.get('from') + '>' + q.get('to'));
+    const r = PATHS[q.get('from') + '>' + q.get('to')];
+    return r ? json(200, r) : json(400, { code: 'unknown-page' });
+  }
   return json(404, { code: 'not-here' });
 };
 
@@ -128,7 +144,10 @@ function makeStage() {
     read(pages) { calls.push(['read', pages.map((r) => r.path)]); },
     cite(n, ref) { calls.push(['cite', n, ref.path]); badges.set(n, { path: ref.path, title: null, linked: true }); },
     settle(o) { calls.push(['settle', o]); badges.clear(); for (const c of o.cited) badges.set(c.n, { path: c.ref.path, title: c.title, linked: c.linked }); },
-    connect() {}, setMode() {}, focusBadge() {}, resize() { calls.push(['resize']); }, destroy() { calls.push(['destroy']); },
+    connect(o) { calls.push(['connect', o]); badges.clear(); (o.steps || []).forEach((x, k) => badges.set(k + 1, { path: x.path, title: x.title, linked: true })); },
+    setDisplay(o) { calls.push(['setDisplay', o]); },
+    pageList() { return LAYOUT.nodes.map((nd) => ({ domain: D, label: 'Early Computing', path: nd.path, title: nd.title, kind: nd.kind })); },
+    setFullScreen() {}, setMode() {}, focusBadge() {}, resize() { calls.push(['resize']); }, destroy() { calls.push(['destroy']); },
   };
   return st;
 }
@@ -169,6 +188,8 @@ function makeAsk(o = {}) {
     openSettings: () => opened.push({ settings: true }),
     importStage: async () => ({ mountStage: async (host, opts) => { stage.opts = opts; stage.host = host; return stage; } }),
     isPro: () => proOn,
+    askText: (text) => opened.push({ asked: text }),
+    priceRange: () => ({ low: 0.0012, high: 0.009 }),
   });
   return { doc, state, stage, ctl, paint, opened, answerSources, setPro: (v) => { proOn = !!v; } };
 }
@@ -419,6 +440,7 @@ function paintMain(state, pro) {
   ok(/not linked to the other quoted pages/.test(sw), '★ Simple: the unlinked words (honest data, both modes)');
   const pw = words(pro.thread);
   ok(/linked from 135 pages/.test(pw) && !/linked from/.test(sw), '★ Pro adds "linked from N pages" per source (data only)');
+  ok(!/linked from 140 pages/.test(pw) && /linked from 5 pages/.test(pw), '★ "linked from N pages" is the pages linking TO it (linksIn 135), never its neighbours both ways (degree 140)');
   ok(/Also read · 2 pages/.test(pw) && /Ada Lovelace/.test(pw) && !/Also read/.test(sw), '★ Pro adds "Also read · 2 pages", the read-not-quoted pages by name');
   ok(/concepts\/punched-card\.md/.test(pw) && /page-chip-meta/.test(pro.thread), 'Pro shows each source\'s type and file');
   // CONTROL: the guard can fire on the map's band.
@@ -532,6 +554,108 @@ section('§7 SETTINGS › GENERAL — "Map beside Ask"');
   for (const c of SET.MAP_CHOICES) ok(words(auto).includes(c.line), 'the line for ' + c.label + ' is drawn');
   ok(/role="radiogroup"/.test(auto) && (auto.match(/role="radio"/g) || []).length === 4, 'the four choices are one kit segmented control');
   ok(/Off on this computer/.test(words(SET.mapSettingBodyHtml({ mode: 'off' }))), 'Off says so');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on its button');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  store.clear();
+  const w = makeAsk();
+  await w.ctl.load();
+  w.ctl.open();
+  await flush();
+  await askOnce(w);
+  const band0 = words(w.doc.querySelector('.chp-map-headhost').innerHTML);
+  ok(/Connect two notes/.test(band0) && !!w.doc.getElementById('chat-map-connect'), 'the band offers "Connect two notes" on an answer');
+  w.doc.getElementById('chat-map-connect').click();
+  await flush();
+  const band1 = w.doc.querySelector('.chp-map-headhost').innerHTML;
+  ok(w.ctl.view === 'connect' && /data-kit-segmented="chat-map-view"/.test(band1) && /The answer’s pages/.test(words(band1)), '★ Connect: the switch "The answer\'s pages · Connect two notes"');
+  ok(/id="chat-map-from"/.test(band1) && /id="chat-map-to"/.test(band1) && /role="combobox"/.test(band1), '★ two page pickers — the kit\'s listbox (combobox triggers)');
+  ok(/ENIAC/.test(words(band1)), 'the path starts at the answer\'s first page');
+  ok(/Pick two notes/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), 'before the second note the panel says to pick two');
+  w.ctl.connectPages('early-computing:entities/eniac.md', 'night-sky:concepts/orbit.md');
+  await flush();
+  const conn = w.stage.calls.filter((c) => c[0] === 'connect').pop();
+  ok(pathAsks.includes('early-computing:entities/eniac.md>night-sky:concepts/orbit.md'), 'it asks A\'s /path for the two notes');
+  ok(conn && conn[1].steps.length === 4 && JSON.stringify(conn[1].bridgeAt) === '[2]', '★ the stage draws the path (stage.connect with the steps and where it crosses)', JSON.stringify(conn));
+  const panel = w.doc.querySelector('.chp-map-panelhost');
+  const pw = words(panel.innerHTML);
+  ok(/How they link in your notes/.test(pw) && /3 steps · 4 pages · 2 domains/.test(pw), '★ the list\'s head: "How they link in your notes", "3 steps · 4 pages · 2 domains"', pw);
+  const labels = panel.querySelectorAll('[data-map-step]').map((b) => b.getAttribute('aria-label'));
+  ok(labels.length === 4 && labels[0] === 'Step 1: ENIAC, Early Computing · entity' && labels[3] === 'Step 4: Orbit, night-sky · concept', '★ every step numbered as on the map, with its domain and kind', JSON.stringify(labels));
+  ok((pw.match(/same name in two domains/g) || []).length === 1, 'the crossing is said once, where A says the path crossed (bridgeAt)');
+  ok(/Free · worked out from your links on this computer/.test(pw), '★ "Free · worked out from your links on this computer"');
+  const ask = panel.querySelector('#chat-map-ask-link');
+  ok(!!ask && /Ask about this link/.test(words(ask.outerHTML)) && /≈ \$0\.001–\$0\.009/.test(ask.getAttribute('data-kit-cost') || ''), '★ ONE paid follow-up, its price on the button (the composer\'s estimate)', ask && ask.outerHTML.slice(0, 300));
+  ask.click();
+  const asked = w.opened.filter((o) => o.asked).pop();
+  ok(asked && /“ENIAC” and “Orbit”/.test(asked.asked) && /ENIAC → Ada Lovelace → Ada Lovelace → Orbit/.test(asked.asked), '★ pressing it sends an ORDINARY Ask through the composer, naming the path', asked && asked.asked);
+  panel.querySelector('[data-map-step="1"]').click();
+  const op = w.opened.filter((o) => o.ref).pop();
+  ok(op && op.ref.path === 'entities/ada-lovelace.md' && op.title === 'Ada Lovelace', 'a step opens its page in the reader');
+  w.ctl.connectPages('early-computing:entities/eniac.md', 'early-computing:summaries/catalogue-echo.md');
+  await flush();
+  ok(/do not link these two/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)) && !w.doc.getElementById('chat-map-ask-link'), 'no path: said in words, and nothing to pay for');
+  w.ctl.connectPages('early-computing:entities/eniac.md', 'early-computing:entities/eniac.md');
+  await flush();
+  ok(/Pick two different notes/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), 'the same note twice: said, never asked');
+  // parity: Connect is never Pro-only
+  w.ctl.connectPages('early-computing:entities/eniac.md', 'night-sky:concepts/orbit.md');
+  await flush();
+  const simpleC = { band: w.doc.querySelector('.chp-map-headhost').innerHTML, panel: w.doc.querySelector('.chp-map-panelhost').innerHTML };
+  w.setPro(true);
+  w.ctl.connectPages('early-computing:entities/eniac.md', 'night-sky:concepts/orbit.md');
+  await flush();
+  const proC = { band: w.doc.querySelector('.chp-map-headhost').innerHTML, panel: w.doc.querySelector('.chp-map-panelhost').innerHTML };
+  const fC = pageParityFaults({ simpleTabs: simpleC, proTabs: proC });
+  ok(fC.length === 0 && /Ask about this link/.test(words(simpleC.panel)), '★ T12 Connect, its words and its price are the same in Simple and Pro', fC.join('\n') + ' || SIMPLE: ' + words(simpleC.panel));
+  w.setPro(false);
+  w.doc.querySelector('[data-kit-segmented="chat-map-view"] [data-kit-seg="answer"]').click();
+  await flush();
+  ok(w.ctl.view === 'answer' && lastSettle(w.stage) && w.doc.querySelector('.chp-map-panelhost').innerHTML === '', '"The answer\'s pages" brings the answer back (settled again, no Connect panel)');
+  w.ctl.destroy();
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§9 PRO\'S CHIPS (CN-9) — what the map draws; a non-default one said in Simple');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  store.clear();
+  const w = makeAsk();
+  await w.ctl.load();
+  w.ctl.open();
+  await flush();
+  await askOnce(w);
+  await askOnce(w);
+  const simpleBand = () => { w.setPro(false); w.paint(); w.stage.opts.onTierChange('full', '', {}); return w.doc.querySelector('.chp-map-headhost').innerHTML; };
+  ok(!/data-map-chip/.test(simpleBand()), 'Simple draws no chips');
+  w.setPro(true);
+  w.paint();
+  w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
+  const pb = w.doc.querySelector('.chp-map-headhost');
+  ok(/Read pages/.test(words(pb.innerHTML)) && /Earlier in this chat \(1\)/.test(words(pb.innerHTML)) && /All links/.test(words(pb.innerHTML)), '★ Pro: Read pages · Earlier in this chat (1) · All links', words(pb.innerHTML));
+  ok(pb.querySelector('[data-map-chip="readPages"]').getAttribute('aria-pressed') === 'true' && pb.querySelector('[data-map-chip="allLinks"]').getAttribute('aria-pressed') === 'false', 'Read pages on, the others off, by default');
+  ok(typeof w.stage.opts.card === 'function' && w.stage.opts.card() === true && w.stage.opts.head === false, 'the stage is told: Pro\'s hover card on, and no head of its own (Ask\'s band is the one head)');
+  pb.querySelector('[data-map-chip="allLinks"]').click();
+  const sd = w.stage.calls.filter((c) => c[0] === 'setDisplay').pop();
+  ok(sd && sd[1].allLinks === true && sd[1].readPages === true, '★ a chip goes to the stage (setDisplay)', JSON.stringify(sd));
+  w.doc.querySelector('[data-map-chip="earlier"]').click();
+  const sd2 = w.stage.calls.filter((c) => c[0] === 'setDisplay').pop();
+  ok(sd2 && Array.isArray(sd2[1].earlier) && sd2[1].earlier.length === 3 && sd2[1].earlier.every((r) => r.domain === D), '"Earlier in this chat" hands the stage the earlier answer\'s quoted pages', JSON.stringify(sd2 && sd2[1].earlier));
+  ok(JSON.parse(store.get('curator-next-map-display-v1')).allLinks === true, 'the chips are kept on this computer');
+  const sb = simpleBand();
+  ok(/all links shown/.test(words(sb)) && /earlier questions shown/.test(words(sb)) && /data-never-pro/.test(sb), '★ CN-9 Simple\'s head line says every chip not at its default', words(sb));
+  w.setPro(true);
+  w.paint();
+  w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
+  w.doc.querySelector('[data-map-chip="allLinks"]').click();
+  w.doc.querySelector('[data-map-chip="earlier"]').click();
+  ok(!/shown|hidden/.test(words(simpleBand())), 'back at the defaults, Simple says nothing more');
+  w.ctl.destroy();
 }
 
 console.log('\n' + '─'.repeat(60));

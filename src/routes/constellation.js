@@ -4,7 +4,7 @@
  *
  *   GET /api/constellation/:domain/layout   one domain's arranged map
  *       200 { domain, ready: true, key, version, count, state, nodes:[{id,path,title,kind,
- *             degree,hub,x,y,z}], edges:[[i,j]], bridges:[{title,a,b}] }  (ETag = key; 304)
+ *             degree,linksIn?,hub,x,y,z}], edges:[[i,j]], bridges:[{title,a,b}] }  (ETag = key; 304)
  *       202 { domain, ready: false, state: 'arranging'|'queued'|'off', since }
  *       404 { code: 'unknown-domain' }
  *   GET /api/constellation/landmarks        every domain (mirrors too) on one ring
@@ -183,7 +183,8 @@ router.get('/:domain/layout', async (req, res) => {
     res.json({
       domain, ready: true, key: c.key, version: c.version, count: c.nodes.length,
       state: s.state, updatedAt: c.updatedAt,
-      nodes: c.nodes.map((n, id) => ({ id, path: n.path, title: n.title, kind: n.kind, degree: n.degree, hub: n.hub, x: n.x, y: n.y, z: n.z })),
+      nodes: c.nodes.map((n, id) => ({ id, path: n.path, title: n.title, kind: n.kind, degree: n.degree,
+        ...(Number.isInteger(n.linksIn) ? { linksIn: n.linksIn } : {}), hub: n.hub, x: n.x, y: n.y, z: n.z })),
       edges: c.edges,
       bridges,
     });

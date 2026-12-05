@@ -22,33 +22,43 @@
 // is built from the final Sources and nothing else, so a provisional badge
 // whose citation the final answer dropped is gone after `done`.
 
-/** The words. */
+import * as W from '../../shared/constellation/model.js';
+
+/** The words — every one of them from shared/constellation/model.js, the ONE
+ *  words file the stage reads too (integration, 2026-12-05). */
+const EXPLAIN = W.tierExplain({ tier: 'light', reason: 'slow' });
 export const MAP_WORDS = Object.freeze({
-  button: 'Map',
-  newTag: 'new',
-  showOnMap: 'Show on the map',
-  kicker: 'Map',
+  button: W.MAP,
+  newTag: W.NEW_TAG,
+  showOnMap: W.SHOW_ON_MAP,
+  kicker: W.MAP,
   kickerAnswer: 'the answer’s pages',
   kickerWriting: 'writing the answer',
-  kickerStill: 'Light · still drawing',
+  kickerStill: W.STILL_KICKER,
   kickerBrain: 'your brain',
-  wholeBrain: 'Whole brain',
-  fullScreen: 'Full screen',
-  leaveFull: 'Leave full screen · Esc',
-  close: 'Close the map',
-  tierLine: 'Running lighter on this computer',
-  tierInfo: 'Why the map is lighter here',
-  tierLead: 'The moving map drew too slowly here, so the Map stepped down by itself: the same pages and the same numbers. Your answers are not affected.',
-  tierAuto: 'Auto checks each time the map opens; on battery it stays Light until you plug in.',
-  openSettings: 'Open Settings',
-  region: 'Map of the pages behind this answer — the same pages are listed in Sources',
-  unlinked: 'not linked to the other quoted pages',
-  moreSoon: 'more as the answer quotes them',
-  panelTitle: 'The answer’s pages',
-  brainHeadline: 'Ask a question to light the pages it reads',
-  loadFailed: 'The map could not load on this computer',
-  loadFailedLine: 'Your answers and their Sources are not affected.',
-  alsoRead: 'Also read',
+  wholeBrain: W.BUTTONS.wholeBrain,
+  fullScreen: W.BUTTONS.fullScreen,
+  leaveFull: W.BUTTONS.leaveFullScreen,
+  close: W.BUTTONS.close,
+  connect: W.BUTTONS.connect,
+  tierLine: W.TIER_LINE,
+  tierInfo: W.BUTTONS.tierInfo,
+  tierLead: EXPLAIN.body[0],
+  tierAuto: EXPLAIN.body[1],
+  openSettings: W.BUTTONS.openSettings,
+  region: W.REGION_LABEL,
+  unlinked: W.UNLINKED,
+  moreSoon: W.MORE_SOON,
+  panelTitle: W.PANEL_TITLE,
+  brainHeadline: W.BRAIN_PROMPT,
+  loadFailed: W.LOAD_FAILED,
+  loadFailedLine: W.LOAD_FAILED_LINE,
+  alsoRead: W.ALSO_READ,
+});
+
+/** The Map's words for shared/answer.js's Sources slot (`opts.map.words`). */
+export const SOURCES_WORDS = Object.freeze({
+  show: W.SHOW_ON_MAP, more: W.MORE_SOON, unlinked: W.UNLINKED, linkedFrom: W.linkedFrom,
 });
 
 /** The setting's modes (GET /api/config/constellation `mode`). */
@@ -85,10 +95,14 @@ export function tierLineShown(mode, tier) {
 }
 
 /** The kicker: "Map · the answer’s pages", "Map · writing the answer",
- *  "Map · Light · still drawing" (the still drawing names itself), "Map · your brain". */
+ *  "Map · Light · still drawing" (the still drawing names itself), "Map · your brain",
+ *  "Map · Connect two notes", and full screen's "Full screen · Opened from Ask · ‹title›
+ *  · All N domains" — the stage's own kicker words (shared/constellation/model.js). */
 export function mapKicker(o) {
   const x = o || {};
+  if (x.fullScreen) return W.kicker({ fullScreen: x.fullScreen });
   if (x.tier === 'still') return MAP_WORDS.kicker + ' · ' + MAP_WORDS.kickerStill;
+  if (x.view === 'connect') return W.kicker({ view: 'connect' });
   if (x.streaming) return MAP_WORDS.kicker + ' · ' + MAP_WORDS.kickerWriting;
   if (x.hasAnswer) return MAP_WORDS.kicker + ' · ' + MAP_WORDS.kickerAnswer;
   return MAP_WORDS.kicker + ' · ' + MAP_WORDS.kickerBrain;
@@ -184,12 +198,14 @@ export function unlinkedPaths(paths, layout) {
   return out;
 }
 
-/** How many pages link to a page, from the layout (Pro's "linked from N pages"), by path. */
+/** How many pages link TO a page, from the layout's `linksIn` (Pro's "linked
+ *  from N pages" — the reader's backlinks count, never `degree`, which counts
+ *  neighbours in both directions), by path. A layout without it says nothing. */
 export function linkCounts(layout) {
   const out = new Map();
   if (!layout || !Array.isArray(layout.nodes)) return out;
   for (const nd of layout.nodes) {
-    if (nd && typeof nd.path === 'string' && countOk(nd.degree)) out.set(nd.path, { degree: nd.degree, hub: nd.hub === true });
+    if (nd && typeof nd.path === 'string' && countOk(nd.linksIn)) out.set(nd.path, { linksIn: nd.linksIn, hub: nd.hub === true });
   }
   return out;
 }

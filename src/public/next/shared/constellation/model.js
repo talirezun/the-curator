@@ -9,6 +9,11 @@
  * still drawing is "Light · still drawing" ("Flat" is a code name only). A
  * much-linked page is "linked from many pages" — the words "hub" and
  * "dimmed" never appear (CN-16). `screenWordFaults` is the guard.
+ *
+ * ONE WORDS FILE (integration, 2026-12-05): the Ask view's band, button,
+ * Sources slot, Connect panel and Pro chips (views/chat/map-model.js
+ * MAP_WORDS, views/chat/page.js, shared/answer.js) read their words from
+ * here too, so the stage and the page around it cannot drift apart.
  */
 
 import { fmtCount } from '../format.js';
@@ -28,7 +33,87 @@ export const BUTTONS = Object.freeze({
   close: 'Close the map',
   tierInfo: 'Why the map is lighter here',
   openSettings: 'Open Settings',
+  open: 'Open',
 });
+
+/** The Ask page's words around the stage (views/chat/map-model.js MAP_WORDS). */
+export const NEW_TAG = 'new';
+export const SHOW_ON_MAP = 'Show on the map';
+export const MORE_SOON = 'more as the answer quotes them';
+export const PANEL_TITLE = 'The answer’s pages';
+export const BRAIN_PROMPT = 'Ask a question to light the pages it reads';
+export const LOAD_FAILED = 'The map could not load on this computer';
+export const LOAD_FAILED_LINE = 'Your answers and their Sources are not affected.';
+export const ALSO_READ = 'Also read';
+
+/** "linked from N pages": how many OTHER pages link TO this one (the layout's
+ *  `linksIn`, the reader's backlinks count — the Domain page says the same
+ *  number). Never a page's neighbours in both directions. */
+export function linkedFrom(count) {
+  return 'linked from ' + plural(count, 'page', 'pages');
+}
+
+/** Pro's hover card's second line: "concept · linked from 135 pages". */
+export function cardMeta(o) {
+  const x = o || {};
+  const kind = ['entity', 'concept', 'summary'].includes(x.kind) ? x.kind : 'page';
+  return kind + (Number.isInteger(x.linksIn) && x.linksIn >= 0 ? ' · ' + linkedFrom(x.linksIn) : '');
+}
+
+/** CONNECT (CN-5, CN-6): free, local, worked out from the links. */
+export const CONNECT = Object.freeze({
+  switchLabel: 'What the map shows',
+  answerPages: 'The answer’s pages',
+  connect: 'Connect two notes',
+  pick: 'Pick a note',
+  fromLabel: 'The note the path starts at',
+  toLabel: 'The note the path ends at',
+  panelKicker: 'How they link in your notes',
+  free: 'Free · worked out from your links on this computer',
+  freeInfo: 'Found on this computer from the links between your pages: no AI, no cost. The path steps into another domain only where both domains have a page with the same name.',
+  sameName: 'same name in two domains',
+  askLink: 'Ask about this link',
+  working: 'Working out the path…',
+  pickBoth: 'Pick two notes to see how your notes link them.',
+  same: 'Pick two different notes.',
+  noPath: 'Your notes do not link these two, not even through a page with the same name in two domains.',
+  notReady: 'The map is Off on this computer, so it cannot work out a path.',
+  failed: 'The path could not be worked out just now.',
+});
+
+/** One step's second line in the Connect list: "Fermentation · summary". */
+export function stepMeta(domainLabel, kind) {
+  const k = ['entity', 'concept', 'summary'].includes(kind) ? kind : 'page';
+  return String(domainLabel || '') + ' · ' + k;
+}
+
+/** The ordinary Ask that "Ask about this link" sends (no new money path). */
+export function connectQuestion(steps) {
+  const list = Array.isArray(steps) ? steps.filter((x) => x && x.title) : [];
+  if (list.length < 2) return '';
+  const a = list[0].title; const b = list[list.length - 1].title;
+  return 'How do “' + a + '” and “' + b + '” link in my notes? The links run: ' + list.map((x) => x.title).join(' → ') + '. What does each step add?';
+}
+
+/** PRO'S CHIPS (CN-9): what the map draws beyond the answer, and the defaults. */
+export const CHIPS = Object.freeze({
+  label: 'What the map draws',
+  readPages: 'Read pages',
+  earlier: 'Earlier in this chat',
+  allLinks: 'All links',
+  info: 'Read pages: the pages read for this answer glint (on unless you turn it off). Earlier in this chat: the pages earlier answers in this chat quoted, faintly. All links: every link between your pages, faintly. They change only what the map draws on this computer.',
+});
+export const CHIP_DEFAULTS = Object.freeze({ readPages: true, earlier: false, allLinks: false });
+
+/** A non-default chip, said in the head line in BOTH modes (CN-9): '' when all are default. */
+export function chipsSaid(display) {
+  const d = display || {};
+  const out = [];
+  if (d.readPages === false) out.push('read pages hidden');
+  if (d.earlier === true) out.push('earlier questions shown');
+  if (d.allLinks === true) out.push('all links shown');
+  return out.join(' · ');
+}
 
 /** Words that must never reach an app screen (T6b). Case-insensitive, whole words. */
 export const FORBIDDEN = Object.freeze(['Constellation', 'Flat', 'hub', 'hubs', 'dimmed']);
@@ -163,5 +248,9 @@ export function allScreenWords() {
     for (const tier of ['light', 'still']) { const e = tierExplain({ tier, reason }); out.push(e.title, ...e.body, e.action); }
   }
   out.push(badgeName(1, 'x'), badgeName(2, 'y', { step: true }), viaText('x', 'Ocean Science'));
+  out.push(NEW_TAG, SHOW_ON_MAP, MORE_SOON, PANEL_TITLE, BRAIN_PROMPT, LOAD_FAILED, LOAD_FAILED_LINE, ALSO_READ,
+    linkedFrom(135), linkedFrom(1), cardMeta({ kind: 'concept', linksIn: 135 }), cardMeta({ kind: 'other' }),
+    ...Object.values(CONNECT), stepMeta('Fermentation', 'summary'), connectQuestion([{ title: 'A' }, { title: 'B' }]),
+    ...Object.values(CHIPS), chipsSaid({ readPages: false, earlier: true, allLinks: true }));
   return out;
 }

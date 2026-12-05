@@ -25,6 +25,7 @@ import { readRows, readLimitedSentence, READ_LIMITED_TITLE, STYLE_ORDER, STYLE_W
 import { icon } from '../../shared/icons.js';
 import { markerShape } from '../../shared/status.js';
 import { MAP_WORDS, mapKicker, mapHeadline, tierLineShown } from './map-model.js';
+import * as W from '../../shared/constellation/model.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -214,34 +215,69 @@ export function mapButtonHtml(o) {
 }
 
 /**
- * The stage's head band: the kicker, the head line "50 pages read, 8 quoted ·
- * in ● Fermentation", the grey tier line when the map draws lighter than the
- * setting chose (CN-17: the off/unknown ○, never amber) with its ⓘ, and the
- * buttons — Whole brain, Full screen (or Leave full screen · Esc), Close.
- *   o = { streaming, hasAnswer, read, quoted, domainName, dotClass, tier, mode,
- *         full, tipOpen, pro }
- * The band is the same in both modes: the tier line is a state of THIS
- * computer, never Pro-only (CN-1, CN-9; data-never-pro).
+ * The stage's head band (the ONE head over the map: the stage draws none of
+ * its own in Ask, `head: false`): the kicker, the head line "50 pages read, 8
+ * quoted · in ● Fermentation" (plus, in both modes, any chip not at its
+ * default: "· all links shown", CN-9), the grey tier line when the map draws
+ * lighter than the setting chose (CN-17: the off/unknown ○, never amber) with
+ * its ⓘ, Pro's three chips with their ⓘ, and the buttons — Connect two notes,
+ * Whole brain, Full screen (or Leave full screen · Esc), Close. In Connect the
+ * switch "The answer's pages · Connect two notes" and the two page pickers
+ * (the kit's listbox, `pickersHtml`) take the head line's place (c4).
+ *   o = { view: 'answer'|'connect', streaming, hasAnswer, read, quoted,
+ *         domainName, dotClass, tier, tierReason, mode, full, fullScreen,
+ *         tipOpen, pro, chips: {readPages, earlier, allLinks}, earlierCount,
+ *         chipTipOpen, pickersHtml }
+ * Every word is shared/constellation/model.js's. The tier line, the chips'
+ * non-default words and Connect are in BOTH modes (data-never-pro); Pro adds
+ * only the chips themselves.
  */
 export function mapHeadHtml(o) {
   const x = o || {};
-  const kicker = mapKicker({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, tier: x.tier });
+  const connect = x.view === 'connect';
+  const kicker = mapKicker({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, tier: x.tier, view: x.view, fullScreen: x.full && x.fullScreen ? x.fullScreen : null });
   const line = mapHeadline({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, read: x.read, quoted: x.quoted });
   const where = (x.hasAnswer || x.streaming) && x.domainName
     ? '<span class="chp-map-in"><span aria-hidden="true">·</span> in ' +
       (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +
       '<span>' + escapeHtml(x.domainName) + '</span></span>'
     : '';
+  const said = W.chipsSaid(x.chips || W.CHIP_DEFAULTS);
+  const saidHtml = said ? '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(said) + '</span>' : '';
+  const ex = W.tierExplain({ tier: x.tier, reason: x.tierReason });
   const tier = tierLineShown(x.mode, x.tier)
     ? '<p class="chp-map-tier" data-never-pro>' + markerShape('off', 14) + '<span>' + escapeHtml(MAP_WORDS.tierLine) + '</span>' +
         '<button type="button" class="chp-map-info" id="chat-map-tier-info" aria-expanded="' + (x.tipOpen ? 'true' : 'false') + '"' +
         ' aria-controls="chat-map-tier-panel" aria-label="' + escapeHtml(MAP_WORDS.tierInfo) + '">' + icon('info', { size: 14 }) + '</button></p>' +
       '<div class="chp-map-tip" id="chat-map-tier-panel" role="note"' + (x.tipOpen ? '' : ' hidden') + '>' +
-        '<p class="chp-map-tip-title">' + escapeHtml(MAP_WORDS.tierLine) + '</p>' +
-        '<p>' + escapeHtml(MAP_WORDS.tierLead) + '</p>' +
-        '<p class="chp-map-tip-quiet">' + escapeHtml(MAP_WORDS.tierAuto) + '</p>' +
+        '<p class="chp-map-tip-title">' + escapeHtml(ex.title) + '</p>' +
+        '<p>' + escapeHtml(ex.body[0]) + '</p>' +
+        '<p class="chp-map-tip-quiet">' + escapeHtml(ex.body[1]) + '</p>' +
         '<button type="button" class="btn btn-secondary btn-xs" id="chat-map-open-settings">' + icon('gear', { size: 13 }) +
-          '<span>' + escapeHtml(MAP_WORDS.openSettings) + '</span></button>' +
+          '<span>' + escapeHtml(ex.action) + '</span></button>' +
+      '</div>'
+    : '';
+  const chips = x.chips || W.CHIP_DEFAULTS;
+  const chip = (key, label) => '<button type="button" class="chp-map-toggle" data-map-chip="' + key + '" aria-pressed="' + (chips[key] ? 'true' : 'false') + '">' +
+    escapeHtml(label) + '</button>';
+  const chipsRow = x.pro && !connect
+    ? '<div class="chp-map-toggles" role="group" aria-label="' + escapeHtml(W.CHIPS.label) + '">' +
+        chip('readPages', W.CHIPS.readPages) +
+        chip('earlier', W.CHIPS.earlier + (Number.isInteger(x.earlierCount) ? ' (' + x.earlierCount + ')' : '')) +
+        chip('allLinks', W.CHIPS.allLinks) +
+        '<button type="button" class="chp-map-info" id="chat-map-chips-info" aria-expanded="' + (x.chipTipOpen ? 'true' : 'false') + '"' +
+          ' aria-controls="chat-map-chips-panel" aria-label="' + escapeHtml(W.CHIPS.label) + '">' + icon('info', { size: 14 }) + '</button>' +
+      '</div>' +
+      '<div class="chp-map-tip chp-map-tip-left" id="chat-map-chips-panel" role="note"' + (x.chipTipOpen ? '' : ' hidden') + '>' +
+        '<p class="chp-map-tip-title">' + escapeHtml(W.CHIPS.label) + '</p><p>' + escapeHtml(W.CHIPS.info) + '</p>' +
+        (x.drawnAs ? '<p class="chp-map-tip-quiet">' + escapeHtml(x.drawnAs) + '</p>' : '') +
+      '</div>'
+    : '';
+  const sw = connect
+    ? '<div class="chp-map-connect-bar">' +
+        segmented({ id: 'chat-map-view', label: W.CONNECT.switchLabel, active: 'connect',
+          items: [{ id: 'answer', label: W.CONNECT.answerPages }, { id: 'connect', label: W.CONNECT.connect }] }) +
+        (x.pickersHtml || '') +
       '</div>'
     : '';
   const btn = (id, ic, label) => '<button type="button" class="btn btn-secondary btn-xs" id="' + id + '">' +
@@ -249,16 +285,64 @@ export function mapHeadHtml(o) {
   return '<header class="chp-map-head">' +
       '<div class="chp-map-titles">' +
         '<p class="chp-map-kicker">' + escapeHtml(kicker) + '</p>' +
-        '<p class="chp-map-line"><span>' + escapeHtml(line) + '</span>' + where + '</p>' +
-        tier +
+        (connect ? sw : '<p class="chp-map-line"><span>' + escapeHtml(line) + '</span>' + where + saidHtml + '</p>') +
+        tier + chipsRow +
       '</div>' +
       '<div class="chp-map-acts">' +
+        (connect ? '' : btn('chat-map-connect', 'link', MAP_WORDS.connect)) +
         btn('chat-map-whole', 'domain', MAP_WORDS.wholeBrain) +
         (x.full ? btn('chat-map-full', 'x', MAP_WORDS.leaveFull) : btn('chat-map-full', 'ext', MAP_WORDS.fullScreen)) +
         (x.full ? '' : '<button type="button" class="btn btn-ghost btn-xs chp-map-close" id="chat-map-close" aria-label="' +
           escapeHtml(MAP_WORDS.close) + '" title="' + escapeHtml(MAP_WORDS.close) + '">' + icon('x', { size: 14 }) + '</button>') +
       '</div>' +
     '</header>';
+}
+
+/**
+ * Connect's panel (c4; CN-6): "How they link in your notes", "7 steps · 8 pages
+ * · 2 domains", every step numbered in its domain's colour (a button that
+ * opens the page), "same name in two domains" where the path changes domain,
+ * "Free · worked out from your links on this computer" with its ⓘ, and the
+ * ONE paid follow-up "Ask about this link" with its price ON the button (an
+ * ordinary Ask; `askHtml` is the kit's paid button, built by the caller).
+ *   o = { state: 'pick'|'same'|'working'|'found'|'none'|'not-ready'|'failed',
+ *         steps: [{ title, domainLabel, kind, dotClass, bridge }], domains,
+ *         freeOpen, askHtml }
+ * Every state says something in words; nothing here is Pro-only.
+ */
+export function mapConnectPanelHtml(o) {
+  const x = o || {};
+  const C = W.CONNECT;
+  const head = '<p class="chp-map-kicker">' + escapeHtml(C.panelKicker) + '</p>';
+  const say = (t) => '<aside class="chp-map-panel chp-map-connect" aria-label="' + escapeHtml(C.panelKicker) + '">' + head +
+    '<p class="chp-map-connect-say" data-never-pro>' + escapeHtml(t) + '</p></aside>';
+  if (x.state === 'pick' || !x.state) return say(C.pickBoth);
+  if (x.state === 'same') return say(C.same);
+  if (x.state === 'working') return say(C.working);
+  if (x.state === 'none') return say(C.noPath);
+  if (x.state === 'not-ready') return say(C.notReady);
+  if (x.state === 'failed') return say(C.failed);
+  const steps = Array.isArray(x.steps) ? x.steps : [];
+  const hl = W.headline({ view: 'connect', pages: steps.length, domains: x.domains || 1 }).text;
+  let list = '';
+  steps.forEach((s, i) => {
+    if (s.bridge) list += '<li class="chp-map-step-bridge" data-never-pro>' + markerShape('off', 12) + '<span>' + escapeHtml(C.sameName) + '</span></li>';
+    // its accessible name is the map badge's own ("Step n: title") + where it is
+    list += '<li><button type="button" class="chp-map-step" data-map-step="' + i + '" aria-label="' +
+        escapeHtml(W.badgeName(i + 1, s.title, { step: true }) + ', ' + W.stepMeta(s.domainLabel, s.kind)) + '">' +
+      '<span class="chp-map-step-n ' + escapeHtml(s.dotClass || '') + '" aria-hidden="true">' + (i + 1) + '</span>' +
+      '<span class="chp-map-step-text"><span class="chp-map-step-title">' + escapeHtml(s.title) + '</span>' +
+      '<span class="chp-map-step-meta">' + escapeHtml(W.stepMeta(s.domainLabel, s.kind)) + '</span></span></button></li>';
+  });
+  return '<aside class="chp-map-panel chp-map-connect" aria-label="' + escapeHtml(C.panelKicker) + '">' + head +
+    '<p class="chp-map-connect-hl" data-never-pro>' + escapeHtml(hl) + '</p>' +
+    '<ol class="chp-map-steps">' + list + '</ol>' +
+    '<p class="chp-map-free" data-never-pro>' + escapeHtml(C.free) +
+      '<button type="button" class="chp-map-info" id="chat-map-free-info" aria-expanded="' + (x.freeOpen ? 'true' : 'false') + '"' +
+      ' aria-controls="chat-map-free-panel" aria-label="' + escapeHtml(C.free) + '">' + icon('info', { size: 14 }) + '</button></p>' +
+    '<p class="chp-map-free-more" id="chat-map-free-panel" role="note"' + (x.freeOpen ? '' : ' hidden') + '>' + escapeHtml(C.freeInfo) + '</p>' +
+    (x.askHtml || '') +
+  '</aside>';
 }
 
 /**

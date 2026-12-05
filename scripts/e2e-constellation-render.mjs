@@ -30,7 +30,15 @@
  *     "Light · still drawing" on screen.
  *   · T6b no screen word "Constellation", "Flat", "hub" or "dimmed".
  *
- *   node scripts/e2e-constellation-render.mjs [--shots <dir>] [--keep]
+ *   node scripts/e2e-constellation-render.mjs [--shots <dir>] [--keep] [--fixture] [--scale 0.3]
+ *
+ * REAL ROUTES BY DEFAULT (integration, 2026-12-05): the same brain is written
+ * to disk as wiki pages (scripts/fixtures/constellation/write-world.mjs) and
+ * the stage reads package A's OWN routes — layouts arranged by A's background
+ * job (CURATOR_BG_CONSTELLATION=1 CURATOR_CONSTELLATION_FAST=1, with
+ * CURATOR_TEST_USER_DATA_DIR), Connect from A's /path. `--fixture` serves the
+ * readings through CDP Fetch from world.mjs instead (the fixed picture of the
+ * package's first build), the only reason left to use it.
  */
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -43,6 +51,7 @@ import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
 import { writeDemoDomains } from './demo-domain.mjs';
 import { buildConstellationWorld, etagOf } from './fixtures/constellation/world.mjs';
+import { writeConstellationDomains } from './fixtures/constellation/write-world.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -69,19 +78,28 @@ const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-cst-'));
 const dirs = { home: path.join(base, 'home'), domains: path.join(base, 'domains'), userData: path.join(base, 'user-data') };
 mkdirSync(dirs.home, { recursive: true }); mkdirSync(dirs.userData, { recursive: true });
 writeDemoDomains(dirs.domains, { now: new Date('2026-12-01T09:00:00Z') });
-const WORLD = buildConstellationWorld({ scale: 1 });
+const FIXTURE = args.includes('--fixture');
+const SCALE = args.includes('--scale') ? Number(args[args.indexOf('--scale') + 1]) : (FIXTURE ? 1 : 0.3);
+// the brain on disk (real routes), or only in memory (--fixture)
+const WORLD = FIXTURE ? buildConstellationWorld({ scale: SCALE }) : writeConstellationDomains(dirs.domains, { scale: SCALE }).world;
 const ANSWER = WORLD.answer();
 
 const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const env = { ...process.env };
 for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
-Object.assign(env, { HOME: dirs.home, CURATOR_TEST_DOMAINS_DIR: dirs.domains, CURATOR_TEST_USER_DATA_DIR: dirs.userData, CURATOR_NO_OPEN: '1', CURATOR_NO_BG_HEALTH: '1', PORT: String(port) });
+Object.assign(env, { HOME: dirs.home, CURATOR_TEST_DOMAINS_DIR: dirs.domains, CURATOR_TEST_USER_DATA_DIR: dirs.userData, CURATOR_NO_OPEN: '1', CURATOR_NO_BG_HEALTH: '1', PORT: String(port),
+  ...(FIXTURE ? {} : { CURATOR_BG_CONSTELLATION: '1', CURATOR_CONSTELLATION_FAST: '1' }) });
 const child = spawn(process.execPath, [path.join(REPO, 'src', 'server.js')], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let serverLog = '';
 child.stdout.on('data', (d) => { serverLog += d; });
 child.stderr.on('data', (d) => { serverLog += d; });
 const origin = `http://localhost:${port}`;
 for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
+if (!FIXTURE) {
+  const t0 = Date.now(); let st = [];
+  for (let i = 0; i < 400; i++) { try { st = (await (await fetch(origin + '/api/constellation/status')).json()).domains || []; } catch { st = []; } if (st.length && st.every((d) => d.state === 'ready')) break; await delay(500); }
+  step('real routes: A\'s own job arranged every domain (' + st.length + ' domains, ' + WORLD.totalPages + ' pages)', st.length >= 6 && st.every((d) => d.state === 'ready'), (Date.now() - t0) + ' ms');
+} else console.log('  · fixture mode: the readings come from world.mjs through CDP Fetch');
 
 const HARNESS = `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Map stage</title>
 ${['tokens/base.css', 'tokens/color.css', 'tokens/identity.css', 'tokens/space.css', 'tokens/shape.css', 'tokens/motion.css', 'tokens/typography.css', 'tokens/fonts-local.css', 'shell.css', 'shared/marker.css', 'shared/button.css', 'shared/viz.css', 'shared/constellation/constellation.css'].map((f) => '<link rel="stylesheet" href="/next/' + f + '">').join('\n')}
@@ -112,7 +130,7 @@ async function openStagePage(conn, { query = '', reduced = false, width = 1440, 
   await page.setViewport(width, height, 1);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: RAF_COUNTER });
-  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/constellation/*' }, { urlPattern: '*/__cst-harness*' }] });
+  await page.send('Fetch.enable', { patterns: [...(FIXTURE ? [{ urlPattern: '*/api/constellation/*' }] : []), { urlPattern: '*/__cst-harness*' }] });
   page.conn.on(page.sessionId, 'Fetch.requestPaused', async (p) => {
     const u = new URL(p.request.url);
     let body = null; let type = 'application/json'; let code = 200; let etag = null;
@@ -285,7 +303,9 @@ try {
 
   // Connect, full screen
   const a = ANSWER.cited[0].ref; const b = WORLD.find('ocean-science', 'Deep Plankton');
-  const P = WORLD.path(a.domain + ':' + a.path, b.domain + ':' + b.path);
+  const P = FIXTURE ? WORLD.path(a.domain + ':' + a.path, b.domain + ':' + b.path)
+    : await (await fetch(origin + '/api/constellation/path?from=' + encodeURIComponent(a.domain + ':' + a.path) + '&to=' + encodeURIComponent(b.domain + ':' + b.path))).json();
+  step('Connect: A\'s /path found the path the stage draws', P && P.found === true && Array.isArray(P.steps), JSON.stringify(P).slice(0, 200));
   await page.evaluate(() => { document.body.classList.add('full'); });
   await page.evaluate((p) => { window.__stage.setFullScreen(true, { title: 'Koji and miso', domains: 6 }); window.__stage.connect(p); }, P);
   await H.until('the path flight to end', () => !window.__stage.debug().flight, undefined, 15000);

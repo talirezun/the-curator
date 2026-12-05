@@ -169,7 +169,8 @@ section('§3 the layout route');
   ok(b.nodes.every((n, i) => n.id === i && typeof n.path === 'string' && typeof n.title === 'string'
     && ['entity', 'concept', 'summary', 'other'].includes(n.kind) && Number.isInteger(n.degree) && typeof n.hub === 'boolean'
     && [n.x, n.y, n.z].every((v) => Math.abs(v) <= 1)), 'every node: id = index, path, title, kind, degree, hub, x/y/z in the unit cube');
-  ok(JSON.stringify(Object.keys(b.nodes[0]).sort()) === JSON.stringify(['degree', 'hub', 'id', 'kind', 'path', 'title', 'x', 'y', 'z']), 'a node carries exactly the contract\'s fields');
+  ok(JSON.stringify(Object.keys(b.nodes[0]).sort()) === JSON.stringify(['degree', 'hub', 'id', 'kind', 'linksIn', 'path', 'title', 'x', 'y', 'z']), 'a node carries exactly the contract\'s fields (+ linksIn, integration amendment)');
+  ok(b.nodes.every((n) => Number.isInteger(n.linksIn) && n.linksIn >= 0 && n.linksIn <= n.degree), 'linksIn: the pages linking TO it, never more than its neighbours');
   ok(b.edges.length === g.edges.length && b.edges.every(([i, j]) => i < j && j < b.count), 'edges [[i, j]] index the nodes');
   ok(b.nodes.some((n) => n.hub), 'hubs are marked');
   ok(b.bridges.length === 1 && b.bridges[0].a === 'ferment:concepts/tidal-salt.md' && b.bridges[0].b === 'ocean:concepts/tidal-salt.md' && b.bridges[0].title === 'tidal-salt',

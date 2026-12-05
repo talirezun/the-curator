@@ -879,6 +879,12 @@ const DOMAINS_GITIGNORE_RULES = [
   '.duplicate-checks/',
   '.duplicate-jobs/',
   '.recent-new-pages/',
+  // The Map beside Ask's layout cache (Constellation, paths.js
+  // getConstellationDir: <user data>/.constellation/<domain>.json). Same
+  // reasoning as the trash and the queue above: outside getDomainsDir() by
+  // construction, listed only for an install whose domainsPath IS the
+  // user-data dir — positions this computer worked out are never backed up.
+  '.constellation/',
   // v3.5.1: Obsidian's workspace state — rewritten on essentially every pane
   // move/resize/tab switch, so tracking it produces a pending change on
   // almost every Obsidian interaction (same class of noise as .DS_Store).

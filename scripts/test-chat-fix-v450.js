@@ -121,7 +121,7 @@ section('§M1 the quiet line\'s typical price is an honest RANGE');
     buildFellBackFrom: null, responseStyle: 'balanced', activeProject: null, activeConversationId: null,
     domains: [{ slug: 'articles', displayName: 'Articles' }], activeDomain: 'articles', offerable: OFFERABLE, availableProviders: ['gemini'], models: { gemini: 'tiered-x' } };
   const c = new Function('state', 'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel', 'modelDisplayLabel', 'providerDisplayLabel',
-    ['nextAnswerModel', 'composerQuietText'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn { composerQuietText };')(
+    ['nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn { composerQuietText };')(
     state, M.quietLineText, M.typicalAnswerRange, DEPS.simple.lifted.messageCostUsd, DEPS.simple.lifted.resolveChatModel, DEPS.simple.lifted.modelDisplayLabel, (p) => p);
   ok(c.composerQuietText() === 'Answers from your Articles pages · runs on Tiered X · about $0.002–$0.24 an answer',
     '★ the REAL quiet line prices the tiered model through messageCostUsd (its tier)', c.composerQuietText());
@@ -331,7 +331,7 @@ function paintThread(thread, pro, over = {}) {
     responseStyle: 'balanced', activeProject: null, domains: [{ slug: 'articles', displayName: 'Articles' }], activeDomain: 'articles',
     offerable: OFFERABLE, availableProviders: ['gemini'], models: { gemini: 'gemini-3.5-flash-lite' } };
   new Function('state', 'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel', 'modelDisplayLabel', 'providerDisplayLabel',
-    ['nextAnswerModel', 'composerQuietText'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn composerQuietText;')(
+    ['nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn composerQuietText;')(
     st, M.quietLineText, M.typicalAnswerRange, DEPS.simple.lifted.messageCostUsd, DEPS.simple.lifted.resolveChatModel, DEPS.simple.lifted.modelDisplayLabel, (p) => p)();
   ok(st.quietModelId === 'gemini-3.5-flash-lite', '★ the quiet line records the model it names, for the thread paint to compare');
 }
@@ -366,7 +366,7 @@ section('§M5 the audit\'s unpinned guards');
     responseStyle: 'balanced', domains: [{ slug: 'articles', displayName: 'Articles' }], offerable: OFFERABLE, availableProviders: ['gemini'], models: { gemini: 'gemini-3.5-flash-lite' } };
   const pick = new Function('document', 'state', 'writePinnedProject', 'patchProjectPicker', 'ensureProjectKnowledge', 'myMountToken',
     'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel', 'modelDisplayLabel', 'providerDisplayLabel',
-    ['nextAnswerModel', 'composerQuietText', 'patchQuietLine', 'selectChatProject'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn selectChatProject;')(
+    ['nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'patchQuietLine', 'selectChatProject'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn selectChatProject;')(
     { getElementById: (id) => (id === 'chat-quiet-line' ? quiet : null) }, st, () => {}, () => {}, async () => {}, 1,
     M.quietLineText, M.typicalAnswerRange, DEPS.simple.lifted.messageCostUsd, DEPS.simple.lifted.resolveChatModel, DEPS.simple.lifted.modelDisplayLabel, (p) => p);
   pick('my-app');

@@ -170,14 +170,21 @@ const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept
 //              accessible name, "not linked to the other quoted pages" — the
 //              words for the map's dashed ring, so the ring is never the only
 //              place that fact is said
-//   linkedFrom (Pro) a Map path → N: the chip's detail adds "linked from N pages"
+//   linkedFrom (Pro) a Map path → N, the layout's `linksIn` (pages linking TO
+//              it, the reader's backlinks count): "linked from N pages"
 //   more       true while the answer streams: a last quiet line "more as the
 //              answer quotes them"
 //   after      TRUSTED markup after the list (Pro's "Also read · N pages",
 //              views/chat/page.js alsoReadHtml)
+//   words      the Map's words for this slot — { show, more, unlinked,
+//              linkedFrom(n) } — from shared/constellation/model.js, the ONE
+//              words file (views/chat/map-model.js SOURCES_WORDS); this module
+//              keeps no copy of them (integration, 2026-12-05)
 export function sourcesHtml(sources, mentions, opts) {
   const detail = !!(opts && opts.detail);
   const map = opts && opts.map && typeof opts.map === 'object' ? opts.map : null;
+  const mw = map && map.words && typeof map.words === 'object' ? map.words : {};
+  const mwText = (k) => (typeof mw[k] === 'string' ? mw[k] : '');
   const list = Array.isArray(sources) ? sources : [];
   const loose = Array.isArray(mentions) ? mentions.filter((m) => typeof m === 'string' && m) : [];
   if (list.length === 0 && loose.length === 0) return '';
@@ -213,9 +220,9 @@ export function sourcesHtml(sources, mentions, opts) {
           ? '<span class="visually-hidden">, </span><span class="page-chip-meta">' + TYPE_WORD[type] +
             '<span aria-hidden="true"> · </span><span class="visually-hidden"> page, </span>' + escHtml(s.path) + '</span>'
           : '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page, ' + escHtml(s.path) + '</span>') +
-        (from !== null ? '<span class="page-chip-meta"><span aria-hidden="true"> · </span><span class="visually-hidden">, </span>linked from ' +
-          from + (from === 1 ? ' page' : ' pages') + '</span>' : '') +
-        (unl ? '<span class="page-chip-sub" data-never-pro><span class="visually-hidden">, </span>not linked to the other quoted pages</span>' : '') +
+        (from !== null ? '<span class="page-chip-meta"><span aria-hidden="true"> · </span><span class="visually-hidden">, </span>' +
+          escHtml(typeof mw.linkedFrom === 'function' ? mw.linkedFrom(from) : String(from)) + '</span>' : '') +
+        (unl ? '<span class="page-chip-sub" data-never-pro><span class="visually-hidden">, </span>' + escHtml(mwText('unlinked')) + '</span>' : '') +
       '</button>';
   }
   // The legend names only the types on screen, in the fixed order the rest
@@ -226,9 +233,9 @@ export function sourcesHtml(sources, mentions, opts) {
   }
   const headWords = map && typeof map.head === 'string' && map.head && list.length ? map.head : 'Sources · ' + count;
   const show = map && map.show === true && list.length
-    ? '<button type="button" class="kit-link answer-map-show" data-map-show>Show on the map<span aria-hidden="true">›</span></button>'
+    ? '<button type="button" class="kit-link answer-map-show" data-map-show>' + escHtml(mwText('show')) + '<span aria-hidden="true">›</span></button>'
     : '';
-  const more = map && map.more === true ? '<div class="answer-sources-more">more as the answer quotes them</div>' : '';
+  const more = map && map.more === true ? '<div class="answer-sources-more">' + escHtml(mwText('more')) + '</div>' : '';
   return (
     '<section class="answer-sources" aria-label="Sources">' +
       (show

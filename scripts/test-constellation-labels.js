@@ -18,7 +18,7 @@
  *   §5  stability: the same input with `prev` gives the same places; adding
  *       pages later does not move the earlier badges
  */
-import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX } from '../src/public/next/shared/constellation/labels.js';
+import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace } from '../src/public/next/shared/constellation/labels.js';
 import { constellationFlatLayout } from '../src/public/next/shared/viz.js';
 
 let passed = 0; let failed = 0;
@@ -153,6 +153,37 @@ console.log('§5 stability');
   const later = placeLabels({ items: sc.items, lines: [], width: W, height: H, prev: early.prev });
   const moved = first.filter((it, k) => early.items[k].bx !== later.items[k].bx || early.items[k].by !== later.items[k].by);
   ok(moved.length === 0, 'quoting more pages later never moves the earlier badges (T7b)', moved);
+}
+
+console.log('§ edgePlace — no quoted number is ever hidden or covered (integration)');
+{
+  const W0 = 900; const H0 = 900;
+  const band = { x0: -4, y0: -4, x1: 904, y1: 80 };    // the host's head band across the top
+  const legend = { x0: 4, y0: 840, x1: 572, y1: 898 }; // a wide legend along the bottom
+  const inset = { x0: 700, y0: 766, x1: 900, y1: 898 }; // the whole-brain inset
+  const obs = [band, legend, inset];
+  ok(edgePlace({ x: 450, y: 400, vis: true }, W0, H0, obs) === null, 'a dot in view and under no panel keeps its number on it (null)');
+  const far = edgePlace({ x: 1400, y: 400, vis: true }, W0, H0, obs);
+  ok(far && far.x <= W0 - 30 && far.x >= W0 - 31 && Math.abs(far.y - 400) < 60, '★ a page off the right edge: its number on the right edge, toward it', far);
+  ok(far && far.leader[2] > far.leader[0], 'its leader points on, outward', far && far.leader);
+  const up = edgePlace({ x: 450, y: -300, vis: true }, W0, H0, obs);
+  ok(up && up.y >= band.y1 + 14, '★ a page above the view: below the head band, never under it', up);
+  const behind = edgePlace({ x: 800, y: 450, vis: false }, W0, H0, obs);
+  ok(behind && behind.x < 450, 'behind the camera the direction is flipped', behind);
+  const under = edgePlace({ x: 790, y: 830, vis: true }, W0, H0, obs);
+  ok(under && under.y < inset.y0 && !rectsOverlap({ x0: under.x - 10, y0: under.y - 10, x1: under.x + 10, y1: under.y + 10 }, inset), '★ a dot under the inset: the number just above it, uncovered', under);
+  const low = edgePlace({ x: 790, y: 1600, vis: true }, W0, H0, obs);
+  ok(low && !rectsOverlap({ x0: low.x - 10, y0: low.y - 10, x1: low.x + 10, y1: low.y + 10 }, inset) && low.y < legend.y0, '★ a page below the view whose edge spot is under the inset: moved clear of it too', low);
+  // a property over many points: whatever the projection, the number lands in the stage and under no panel
+  let bad = 0;
+  for (let i = 0; i < 2000; i++) {
+    const pt = { x: -800 + ((i * 37) % 2600), y: -800 + ((i * 53) % 2600), vis: i % 7 !== 0 };
+    const r = edgePlace(pt, W0, H0, obs);
+    const at = r ? { x: r.x, y: r.y } : pt;
+    const box = { x0: at.x - 10, y0: at.y - 10, x1: at.x + 10, y1: at.y + 10 };
+    if (at.x < 0 || at.x > W0 || at.y < 0 || at.y > H0 || obs.some((o) => rectsOverlap(box, o))) bad++;
+  }
+  ok(bad === 0, '★ 2,000 projections: every number lands inside the stage and under no panel', bad);
 }
 
 console.log('\n' + '─'.repeat(60));

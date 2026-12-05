@@ -914,17 +914,52 @@ export function flowDiagram(o) {
  * The geometry it drew is constellationFlatLayout(o).
  */
 const CST_HEX = /^#[0-9a-fA-F]{6}$/;
+/** The pages far from the rest (integration, 2026-12-05): with at least four
+ *  pages, a page more than CST_FAR × the median distance from the median
+ *  centre. The drawing is fitted to the others, so one far page (an unlinked
+ *  quoted page) cannot squeeze the answer into a corner; it is drawn at the
+ *  box's edge, toward where it is, with a short dashed leader pointing on. */
+const CST_FAR = 3;
+function cstFarIds(points) {
+  if (points.length < 4) return new Set();
+  const med = (v) => { const a = v.slice().sort((p, q) => p - q); return a[a.length >> 1]; };
+  const cx = med(points.map((p) => p.x)); const cy = med(points.map((p) => p.y));
+  const d = points.map((p) => Math.hypot(p.x - cx, p.y - cy));
+  const md = med(d);
+  if (!(md > 0)) return new Set();
+  const far = new Set(points.filter((p, k) => d[k] > CST_FAR * md).map((p) => p.id));
+  return points.length - far.size >= 3 ? far : new Set();
+}
 function cstFit(points, box) {
   const out = new Map();
   if (!points.length) return out;
+  const far = cstFarIds(points);
+  const core = far.size ? points.filter((p) => !far.has(p.id)) : points;
   let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
-  for (const p of points) { mnx = Math.min(mnx, p.x); mxx = Math.max(mxx, p.x); mny = Math.min(mny, p.y); mxy = Math.max(mxy, p.y); }
+  for (const p of core) { mnx = Math.min(mnx, p.x); mxx = Math.max(mxx, p.x); mny = Math.min(mny, p.y); mxy = Math.max(mxy, p.y); }
   const bw = Math.max(1, box.x1 - box.x0); const bh = Math.max(1, box.y1 - box.y0);
   const sx = mxx > mnx ? bw / (mxx - mnx) : Infinity; const sy = mxy > mny ? bh / (mxy - mny) : Infinity;
   const k = Math.min(sx, sy);
   const kk = isFinite(k) && k > 0 ? k : 0;
   const ox = box.x0 + (bw - (mxx - mnx) * kk) / 2; const oy = box.y0 + (bh - (mxy - mny) * kk) / 2;
-  for (const p of points) out.set(p.id, [Math.round((ox + (p.x - mnx) * kk) * 10) / 10, Math.round((oy + (p.y - mny) * kk) * 10) / 10]);
+  for (const p of core) out.set(p.id, [Math.round((ox + (p.x - mnx) * kk) * 10) / 10, Math.round((oy + (p.y - mny) * kk) * 10) / 10]);
+  if (far.size) {
+    // toward the far page from the core's centre, stopped at the box's edge
+    const cx = (mnx + mxx) / 2; const cy = (mny + mxy) / 2;
+    const fx = ox + (cx - mnx) * kk; const fy = oy + (cy - mny) * kk;
+    const far2 = [];
+    for (const p of points) {
+      if (!far.has(p.id)) continue;
+      let dx = p.x - cx; let dy = p.y - cy; const len = Math.hypot(dx, dy) || 1; dx /= len; dy /= len;
+      const tx = dx > 0 ? (box.x1 - fx) / dx : dx < 0 ? (box.x0 - fx) / dx : Infinity;
+      const ty = dy > 0 ? (box.y1 - fy) / dy : dy < 0 ? (box.y0 - fy) / dy : Infinity;
+      const t = Math.max(0, Math.min(tx, ty));
+      const x = fx + dx * t; const y = fy + dy * t;
+      out.set(p.id, [Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
+      far2.push({ id: p.id, leader: [Math.round((x + dx * 14) * 10) / 10, Math.round((y + dy * 14) * 10) / 10, Math.round((x + dx * 30) * 10) / 10, Math.round((y + dy * 30) * 10) / 10] });
+    }
+    out.far = far2;
+  }
   return out;
 }
 export function constellationFlatLayout(o) {
@@ -955,7 +990,7 @@ export function constellationFlatLayout(o) {
   const marks = lms.map((l) => ({ id: l.id, x: lmXY.get(l.id)[0], y: lmXY.get(l.id)[1], w: Math.ceil(measure(str(l.label).toUpperCase()) * 1.1) + 8, h: 16 }));
   const placed = placeLabels({ items, lines, obstacles: x.obstacles || [], landmarks: view === 'brain' ? [] : marks, width: W, height: H, prev: x.prev });
   const markOut = view === 'brain' ? marks.map((m) => ({ ...m, hidden: false })) : marks.map((m, i) => ({ ...m, hidden: placed.landmarks[i].hidden }));
-  return { width: W, height: H, view, at, edges, lines, placed, marks: markOut };
+  return { width: W, height: H, view, at, edges, lines, placed, marks: markOut, far: xy.far || [] };
 }
 
 export function constellationFlat(o) {
@@ -976,6 +1011,8 @@ export function constellationFlat(o) {
     }
     if (!m.hidden) svg += '<text class="cst-flat-dom' + (view === 'brain' ? '' : ' is-quiet') + '" x="' + num(m.x) + '" y="' + num(m.y + 4) + '" text-anchor="middle" style="--cst-c:' + col(l.colour) + '">' + escapeHtml(str(l.label).toUpperCase()) + '</text>';
   }
+  // a far page sits on the edge: a short dashed leader points on toward it
+  for (const f of L.far) svg += '<line class="cst-flat-far" x1="' + num(f.leader[0]) + '" y1="' + num(f.leader[1]) + '" x2="' + num(f.leader[2]) + '" y2="' + num(f.leader[3]) + '"/>';
   for (const e of L.edges) {
     const [x1, y1] = L.at(e[0]); const [x2, y2] = L.at(e[1]);
     const w = typeof e[2] === 'number' ? e[2] : 1;

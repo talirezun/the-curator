@@ -842,6 +842,17 @@ registerView('chat', {
       openPage: (ref, title, back) => openWikiReader(ref.path, title, { domain: ref.domain, returnFocusTo: back }),
       repaintThread: () => renderThreadOnly(myMountToken),
       openSettings: () => { requestSettingsSection('map'); navigate('settings'); },
+      // Connect's one paid follow-up is an ORDINARY Ask (CN-6): the question
+      // goes through the composer and the same send, priced on its button
+      // with the composer's own typical-answer estimate.
+      askText: (text) => {
+        const ta = document.getElementById('chat-input');
+        if (!ta || state.sending || !text) return;
+        ta.value = text;
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        sendCurrentMessage();
+      },
+      priceRange: () => nextAnswerPriceRange(),
     }).load();
 
     bootGate = createLoadingGate({
@@ -7427,13 +7438,29 @@ function composerQuietText() {
     modelPicked: next.picked,
     // A RANGE (audit M1), priced by the app's own tier-aware formula for one
     // answer (messageCostUsd), never a flat rate read off the entry.
-    price: row && row.entry
-      ? typicalAnswerRange(row.entry, (usage) => messageCostUsd({ model: row.entry.id, usage },
-        { offerable: state.offerable, availableProviders: state.availableProviders }))
-      : null,
+    price: nextAnswerPriceRange(row),
     style: state.responseStyle,
     project: state.activeProject || null,
   });
+}
+
+/**
+ * What a typical answer costs on the model the next answer runs on — the
+ * quiet line's "about $x–$y an answer" and the Map's "Ask about this link"
+ * button read this ONE estimate: { low, high } | 'free' | null. A RANGE
+ * (audit M1), priced by the app's own tier-aware formula for one answer
+ * (messageCostUsd), never a flat rate read off the entry.
+ */
+function nextAnswerPriceRange(rowIn) {
+  let row = rowIn;
+  if (row === undefined) {
+    const next = nextAnswerModel();
+    row = next.id ? resolveChatModel(next.id, state.offerable, state.availableProviders, next.provider || undefined) : null;
+  }
+  return row && row.entry
+    ? typicalAnswerRange(row.entry, (usage) => messageCostUsd({ model: row.entry.id, usage },
+      { offerable: state.offerable, availableProviders: state.availableProviders }))
+    : null;
 }
 
 /**

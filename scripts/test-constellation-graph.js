@@ -80,6 +80,11 @@ for (const d of demoDomains) {
     if (!row || row.linksIn !== inDeg.get(n.path)) bad.push(`${n.path}: stats ${row && row.linksIn} vs map ${inDeg.get(n.path)}`);
   }
   ok(bad.length === 0, `${d}: every page's in-degree equals wikiPageStats().linksIn ("linked from N pages")`, bad.slice(0, 3).join('; '));
+  // The graph's OWN linksIn (what the layout route serves and the Map's Pro
+  // rows and hover card say as "linked from N pages") is that same number.
+  const badOwn = g.nodes.filter((n, i) => { const row = stats.get(n.path) || stats.get(n.path.split('/').join(path.sep)); return !row || g.linksIn[i] !== row.linksIn; });
+  ok(Array.isArray(g.linksIn) && badOwn.length === 0 && g.linksIn.some((v, i) => v !== g.degree[i]),
+    `${d}: the graph's linksIn equals wikiPageStats().linksIn for every page (and is not the undirected degree)`, badOwn.slice(0, 3).map((n) => n.path).join('; '));
   ok(g.nodes.length === stats.size, `${d}: one node per page the reader indexes`, `${g.nodes.length} vs ${stats.size}`);
 }
 

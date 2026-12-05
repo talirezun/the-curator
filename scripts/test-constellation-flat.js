@@ -124,6 +124,28 @@ console.log('§6 the vendored three.js, the import map, the space token');
   ok(sb.length === 2 && sb[0] === sb[1], '--space-bg in tokens/color.css: dark and restated under light with the SAME value (the space is dark in both themes)', sb);
 }
 
+console.log('§7 a far page never squeezes the answer into a corner (integration)');
+{
+  // seven quoted pages close together, one unlinked page far away (c5's 5)
+  const nodes = [];
+  for (let i = 0; i < 7; i++) nodes.push({ id: 'p' + i, x: 0.1 + (i % 3) * 0.02, y: 0.2 + Math.floor(i / 3) * 0.02, kind: 'quoted', n: i + 1, title: 'Page ' + (i + 1), colour: C });
+  nodes.push({ id: 'far', x: 4.0, y: 3.0, kind: 'quoted', n: 8, title: 'Far page', colour: C, unlinked: true });
+  const o = { width: 900, height: 800, view: 'answer', nodes, edges: [['p0', 'p1'], ['p1', 'p2']], box: { x0: 40, y0: 90, x1: 860, y1: 710 } };
+  const L = constellationFlatLayout(o);
+  const pts = nodes.filter((n) => n.id !== 'far').map((n) => L.at(n.id));
+  const span = Math.max(...pts.map((p) => p[0])) - Math.min(...pts.map((p) => p[0]));
+  ok(span > 0.5 * (860 - 40), '★ the seven close pages fill the drawing (span ' + Math.round(span) + ' px of 820), not a corner', span);
+  const f = L.at('far');
+  const onEdge = Math.min(Math.abs(f[0] - 40), Math.abs(f[0] - 860), Math.abs(f[1] - 90), Math.abs(f[1] - 710)) < 1;
+  ok(onEdge && f[0] > 450 && f[1] > 400, '★ the far page sits on the box\'s edge, toward where it is (down and right)', f);
+  ok(L.far.length === 1 && L.far[0].id === 'far', 'it is the one page marked far', L.far);
+  const h = constellationFlat(o);
+  ok((h.match(/class="cst-flat-far"/g) || []).length === 1, 'a short dashed leader points on from it');
+  ok(h.includes('Far page') && h.includes(UNLINKED), 'its number, title and "not linked" words are still said');
+  const near = constellationFlatLayout({ ...o, nodes: nodes.filter((n) => n.id !== 'far') });
+  ok(near.far.length === 0, 'CONTROL: with no far page nothing is marked far');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

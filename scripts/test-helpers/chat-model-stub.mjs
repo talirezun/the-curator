@@ -11,6 +11,10 @@
 //     found", so the fallback chain serves the turn on its next rung.
 //   · contains "FAIL" → every model answers 500, so the turn fails (a provider
 //     error the view must show in full).
+//   · a question matching an entry of the JSON file CHAT_STUB_ANSWERS names
+//     (`[{ "match": "<regex, case-insensitive>", "answer": "<text>" }]`) →
+//     that answer, streamed in ~90-character pieces (the Map's acceptance
+//     screens ask the scaled demo workspace their own question).
 //   · anything else → a short answer citing three demo pages.
 //   · a Save to wiki (compile) prompt → a canned two-page JSON reply, logged as
 //     kind "compile" (see the branch below).
@@ -18,7 +22,7 @@
 // INCLUDES cachedContentTokenCount 600, and 120 out. llm.js normalises that to
 // 1,400 in / 600 cached / 120 out, so every answer has a cost to show. (It is a
 // stub's canned figure, never a measurement of what an answer sends.)
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 
 const realFetch = globalThis.fetch;
 const LOG = process.env.CHAT_STUB_LOG;
@@ -87,15 +91,23 @@ globalThis.fetch = async (url, opts) => {
     return new Response(JSON.stringify({ error: { code: 404, message: 'models/' + model + ' is not found (synthetic).', status: 'NOT_FOUND' } }),
       { status: 404, headers: { 'content-type': 'application/json' } });
   }
+  let answer = ANSWER;
+  if (process.env.CHAT_STUB_ANSWERS) {
+    let table = [];
+    try { table = JSON.parse(readFileSync(process.env.CHAT_STUB_ANSWERS, 'utf8')); } catch { table = []; }
+    const hit = Array.isArray(table) ? table.find((e) => e && typeof e.match === 'string' && new RegExp(e.match, 'i').test(ask)) : null;
+    if (hit && typeof hit.answer === 'string') answer = hit.answer;
+  }
   const truncate = /TRUNCATE/.test(ask);
   const finish = truncate ? 'MAX_TOKENS' : 'STOP';
   if (!streaming) {
     return new Response(JSON.stringify({
-      candidates: [{ content: { role: 'model', parts: [{ text: ANSWER }] }, finishReason: finish, index: 0 }],
+      candidates: [{ content: { role: 'model', parts: [{ text: answer }] }, finishReason: finish, index: 0 }],
       usageMetadata: USAGE,
     }), { status: 200, headers: { 'content-type': 'application/json' } });
   }
-  const parts = [ANSWER.slice(0, 60), ANSWER.slice(60, 160), ANSWER.slice(160)];
+  const parts = answer === ANSWER ? [ANSWER.slice(0, 60), ANSWER.slice(60, 160), ANSWER.slice(160)]
+    : answer.match(/[\s\S]{1,90}/g);
   const enc = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {

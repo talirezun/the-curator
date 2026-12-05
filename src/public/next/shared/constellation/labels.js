@@ -209,3 +209,51 @@ export function placementFaults(res, lines, obstacles, maxLeader) {
   }
   return faults;
 }
+
+/**
+ * edgePlace(p, w, h, obstacles) — WHERE A QUOTED PAGE'S NUMBER GOES WHEN ITS
+ * DOT CANNOT CARRY IT (integration, 2026-12-05). PURE.
+ *   p = { x, y, vis } the page projected into the stage (vis false: behind
+ *   the camera). Returns null when the dot is in view and under no panel —
+ *   the number sits on its dot as ever — else { x, y, leader: [x1,y1,x2,y2] }:
+ *   · outside the view (a far page the camera did not frame): on the edge,
+ *     toward where the page is (flipped behind the camera), clear of a band
+ *     across the top or bottom (the host's head, a wide legend), with a short
+ *     leader pointing on;
+ *   · under a panel (the inset, the legend, a card): just outside the panel,
+ *     on the side facing the middle, a leader pointing in under it.
+ * So no quoted number is ever hidden or covered, and a far page never pulls
+ * the camera (the frame stays on the answer).
+ */
+export function edgePlace(p, w, h, obs) {
+  const M = 30;
+  let top = M; let bottom = h - M;
+  for (const o of obs || []) {
+    if (o.y0 <= 2 && o.x1 - o.x0 > w * 0.5) top = Math.max(top, o.y1 + 14); // a band across the top
+    if (o.y1 >= h - 2 && o.x1 - o.x0 > w * 0.5) bottom = Math.min(bottom, o.y0 - 14);
+  }
+  const inside = p.vis && p.x >= M && p.x <= w - M && p.y >= top && p.y <= bottom;
+  let x = p.x; let y = p.y; let leader = null;
+  if (!inside) {
+    const cx = w / 2; const cy = (top + bottom) / 2;
+    let dx = p.x - cx; let dy = p.y - cy;
+    if (!p.vis) { dx = -dx; dy = -dy; }
+    if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) dy = -1;
+    const hx = (w / 2 - M) / Math.max(1e-6, Math.abs(dx)); const hy = ((bottom - top) / 2) / Math.max(1e-6, Math.abs(dy));
+    const k = Math.min(hx, hy);
+    x = cx + dx * k; y = cy + dy * k;
+    const len = Math.hypot(dx, dy); const ux = dx / len; const uy = dy / len;
+    leader = [x + ux * 12, y + uy * 12, x + ux * 26, y + uy * 26];
+  }
+  // under a panel (the inset, the legend, a card): just outside it, on the
+  // side facing the middle, a leader pointing in under it
+  const o = (obs || []).find((r) => r.x1 - r.x0 <= w * 0.5 && x >= r.x0 - 12 && x <= r.x1 + 12 && y >= r.y0 - 12 && y <= r.y1 + 12);
+  if (o) {
+    const up = (o.y0 + o.y1) / 2 > h / 2;
+    y = up ? o.y0 - 18 : o.y1 + 18;
+    x = Math.min(Math.max(x, M), w - M);
+    const dir = up ? 1 : -1;
+    leader = [x, y + dir * 12, x, y + dir * 24];
+  }
+  return leader ? { x, y, leader } : null;
+}

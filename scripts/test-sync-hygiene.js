@@ -1319,6 +1319,27 @@ try {
     assertTrue(existsSync(path.join(domainsDir, 'articles', 'Untitled 1.md')), '"Untitled 1.md" still exists on disk after untrack');
   }
 
+  // ── 15e2. The Map's layout cache never enters the knowledge repo ───────────
+  console.log('\n15e2. an install whose knowledge folder IS the user-data folder: .constellation/ is never backed up\n');
+  {
+    const gitDir = await mktempTracked('sh-gitdir-15e2-');
+    const domainsDir = await mktempTracked('sh-domains-15e2-');
+    const remoteDir = await mktempTracked('sh-remote-15e2-');
+    await initRepo(gitDir, domainsDir, remoteDir);
+    await seedDomain(domainsDir, 'articles');
+    // what paths.js getConstellationDir() holds when the two folders are one
+    await mkdir(path.join(domainsDir, '.constellation'), { recursive: true });
+    await writeFile(path.join(domainsDir, '.constellation', 'articles.json'), '{"version":1,"domain":"articles","nodes":[]}');
+    __setSyncTestOverrides({ gitDir, configFile: path.join(domainsDir, '..', 'unused-config.json') });
+    __setDomainsDirOverride(domainsDir);
+    await ensureDomainsGitignore();
+    sh(gitDir, domainsDir, 'add -A');
+    const staged = execSync(`git -c core.quotePath=false --git-dir="${gitDir}" --work-tree="${domainsDir}" diff --cached --name-only`).toString('utf8').split('\n').filter(Boolean);
+    assertTrue(staged.includes('articles/CLAUDE.md'), 'control: the domain\'s own files are staged by `git add -A`');
+    assertTrue(!staged.some((f) => f.startsWith('.constellation/')), 'the Map\'s layout cache (.constellation/) is NOT staged: a backup never carries it');
+    assertTrue(DOMAINS_GITIGNORE_RULES.includes('.constellation/'), 'rule: .constellation/ is in the knowledge folder\'s ignore rules');
+  }
+
   // ── 15f. isHygieneJunkPath — precise recognition, no widened gate ─────────
   console.log('\n15f. isHygieneJunkPath() recognises exactly the new junk shapes, nothing more\n');
   {

@@ -1,0 +1,14 @@
+[
+  {
+    "match": "koji",
+    "answer": "Your notes treat wild koji as the slow, unpredictable road to miso. Notes on Wild Miso [source: summaries/notes-on-wild-miso.md] and the Zelemma field notes [source: summaries/zelemma-field-notes-on-miso-2024.md] both record wild-started batches taking 10–14 months, against 6–8 with a bought spore starter.\n\nWild Cider [source: entities/wild-cider.md] is quoted for the same cellar: the 2024 batches shared one room, and the notes suspect the two cultures crossed over. Notes on Cold Miso [source: summaries/notes-on-cold-miso.md] adds that below 12 °C the wild batches stalled for weeks.\n\nThe oldest source, the Haloth field notes from 2003 [source: summaries/haloth-field-notes-on-koji-2003.md], describes rice koji grown on straw with no starter at all.\n\nThree notes disagree on air: Notes on Anaerobic Koji [source: summaries/notes-on-anaerobic-koji.md] says wild koji grows sealed; the Lomesta notes [source: summaries/lomesta-field-notes-on-koji-2020.md] and Notes on Spontaneous Koji [source: summaries/notes-on-spontaneous-koji.md] say growth failed when the trays were covered."
+  },
+  {
+    "match": "food web",
+    "answer": "Marine Food Web [source: concepts/marine-food-web.md] ties reef changes to deep currents; Climate Signal [source: concepts/climate-signal.md] and Ocean Circulation [source: concepts/ocean-circulation.md] record weaker upwelling at Quinunda Basin [source: entities/quinunda-basin.md]; the surveys and station logs [source: concepts/coastal-coral-pattern.md][source: entities/breelle-survey.md][source: entities/eskova-station.md][source: entities/fenesta-station.md] give the measurements."
+  },
+  {
+    "match": "link in my notes",
+    "answer": "Your notes join the two through the cellar: Notes on Wild Miso [source: summaries/notes-on-wild-miso.md] names Galvik Brewery [source: entities/galvik-brewery.md], whose batches are measured against the Acidity Index [source: concepts/acidity-index.md]; the Ocean Science notes use an index of the same name for seawater, and that is where the path crosses."
+  }
+]

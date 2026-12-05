@@ -12,7 +12,9 @@
  *
  * File shape (version 1):
  *   { version, domain, key, basisKey, kind: 'full'|'placed', updatedAt, count,
- *     nodes: [{ path, title, kind, degree, hub, x, y, z }], edges: [[i, j]] }
+ *     nodes: [{ path, title, kind, degree, linksIn, hub, x, y, z }], edges: [[i, j]] }
+ * `linksIn` (integration, 2026-12-05) is optional on read: a file written
+ * before it read as usable, the Map then says no "linked from N pages".
  * `key` is the graph key (constellation-graph.js graphKey) the positions belong
  * to; `basisKey` the key of the last FULL layout they descend from.
  *
@@ -39,6 +41,7 @@ export function cacheFilePath(domain) {
 function validNode(n) {
   return n && typeof n.path === 'string' && typeof n.title === 'string' && typeof n.kind === 'string'
     && Number.isInteger(n.degree) && typeof n.hub === 'boolean'
+    && (n.linksIn === undefined || (Number.isInteger(n.linksIn) && n.linksIn >= 0))
     && [n.x, n.y, n.z].every((v) => Number.isFinite(v) && Math.abs(v) <= 1);
 }
 
@@ -63,7 +66,8 @@ export async function readLayoutCache(domain) {
  */
 export function layoutRecord(domain, graph, positions, { kind, basisKey, now = new Date() } = {}) {
   const nodes = graph.nodes.map((n, i) => ({
-    path: n.path, title: n.title, kind: n.kind, degree: graph.degree[i], hub: graph.hub[i],
+    path: n.path, title: n.title, kind: n.kind, degree: graph.degree[i],
+    ...(Array.isArray(graph.linksIn) ? { linksIn: graph.linksIn[i] } : {}), hub: graph.hub[i],
     x: positions[3 * i], y: positions[3 * i + 1], z: positions[3 * i + 2],
   }));
   return {

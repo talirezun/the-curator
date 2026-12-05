@@ -79,7 +79,10 @@ export function hubThreshold(degrees) {
  *   nodes   [{ path, title, kind, slug }] sorted by path (code units)
  *   links   directed [[source, target]] — the reader's backlinks, self excluded
  *   edges   undirected [[i, j]] with i < j, sorted, unique
- *   degree  distinct neighbours per node; hub per node
+ *   degree  distinct neighbours per node (either direction); hub per node
+ *   linksIn distinct OTHER pages whose link reaches this page — the reader's
+ *           backlinks count, = wikiPageStats().linksIn (the Domain page's and
+ *           the Map's "linked from N pages"; `degree` is NOT that number)
  */
 export function graphFromEntries(entries) {
   const byPath = new Map();
@@ -138,9 +141,11 @@ export function graphFromEntries(entries) {
   edges.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   const degree = new Array(nodes.length).fill(0);
   for (const [i, j] of edges) { degree[i]++; degree[j]++; }
+  const linksIn = new Array(nodes.length).fill(0);
+  for (const [, t] of links) linksIn[t]++;
   const threshold = hubThreshold(degree);
   const hub = degree.map((d) => d >= threshold);
-  return { nodes, links, edges, degree, hub, hubThreshold: threshold };
+  return { nodes, links, edges, degree, linksIn, hub, hubThreshold: threshold };
 }
 
 /**
