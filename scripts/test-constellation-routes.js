@@ -42,7 +42,7 @@ const cache = await import('../src/brain/constellation-cache.js');
 const cg = await import('../src/brain/constellation-graph.js');
 const wr = await import('../src/brain/wiki-read.js');
 const { computeLayout } = await import('../src/brain/constellation-layout.js');
-const { default: cstRouter } = await import('../src/routes/constellation.js');
+const { default: cstRouter, __clearGraphMemoForTest, GRAPH_MEMO_MS } = await import('../src/routes/constellation.js');
 const { default: configRouter } = await import('../src/routes/config.js');
 
 let pass = 0, fail = 0;
@@ -60,7 +60,8 @@ app.use('/api/config', configRouter);
 app.use('/api/constellation', cstRouter);
 const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
 const BASE = `http://127.0.0.1:${server.address().port}/api`;
-async function get(p, headers = {}) { const r = await fetch(BASE + p, { headers }); const t = await r.text(); return { status: r.status, body: safeJson(t), headers: r.headers, text: t }; }
+// this suite rewrites the disk between requests: each request reads it afresh (the memo is pinned in §memo)
+async function get(p, headers = {}) { if (!get.keepMemo) __clearGraphMemoForTest(); const r = await fetch(BASE + p, { headers }); const t = await r.text(); return { status: r.status, body: safeJson(t), headers: r.headers, text: t }; }
 async function post(p, body) {
   const r = await fetch(BASE + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) });
   return { status: r.status, body: safeJson(await r.text()) };
@@ -241,6 +242,29 @@ section('§5 status and Connect');
     && r.body.steps.map((s) => s.domain + ':' + s.path).join(' > ') === 'ocean:concepts/late-page.md > ocean:concepts/tidal-salt.md > ferment:concepts/tidal-salt.md',
     'a cross-domain path through the same-name page', r.text);
   ok(r.body.steps.every((s) => JSON.stringify(Object.keys(s).sort()) === '["domain","kind","path","title"]'), 'each step: domain, path, title, kind');
+}
+
+// ── the graph memo (fix round 1, audit F6): a burst shares one read; a write is seen after it ──
+{
+  get.keepMemo = true;
+  __clearGraphMemoForTest();
+  const t0 = Date.now();
+  await get('/constellation/landmarks');
+  const first = Date.now() - t0;
+  const t1 = Date.now();
+  for (const d of ['ocean', 'ferment', 'shared-team']) await get('/constellation/' + d + '/layout');
+  await get('/constellation/landmarks');
+  const burst = Date.now() - t1;
+  const lm0 = (await get('/constellation/landmarks')).body.domains.find((d) => d.domain === 'ferment').count;
+  writeFileSync(path.join(DOMAINS, 'ferment', 'wiki', 'concepts', 'memo-probe.md'), '# Memo probe\n\n[[tidal-salt]]\n');
+  const lm1 = (await get('/constellation/landmarks')).body.domains.find((d) => d.domain === 'ferment').count;
+  ok(lm1 === lm0, 'within the memo window a burst re-reads nothing (the new page is not counted yet)', lm0 + ' / ' + lm1);
+  await new Promise((r) => setTimeout(r, GRAPH_MEMO_MS + 100));
+  const lm2 = (await get('/constellation/landmarks')).body.domains.find((d) => d.domain === 'ferment').count;
+  ok(lm2 === lm0 + 1, '★ after the memo window the page written meanwhile is read (never kept longer)', lm0 + ' → ' + lm2);
+  ok(GRAPH_MEMO_MS <= 5000, 'the memo is seconds, not minutes', GRAPH_MEMO_MS);
+  console.log('    (first landmarks ' + first + ' ms; a burst of 3 layouts + landmarks after it ' + burst + ' ms)');
+  get.keepMemo = false;
 }
 
 await new Promise((r) => server.close(r));

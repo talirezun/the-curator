@@ -7,6 +7,8 @@ import { getTrashDir } from '../brain/paths.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import { identityMap, recordDomainIdentities } from '../brain/domain-identity.js';
 import { readHealthSummaries, forgetHealthSummary, renameHealthSummary } from '../brain/health-summary.js';
+// The Map's layout file names the domain's pages: it goes with the domain (audit F7).
+import { removeLayoutCache } from '../brain/constellation-cache.js';
 import { getDomainsDir } from '../brain/config.js';
 import { classifyFolderError } from '../brain/folder-access.js';
 
@@ -219,6 +221,7 @@ router.put('/:domain', async (req, res) => {
 
     await renameDomain(oldSlug, newSlug, displayName.trim());
     await renameHealthSummary(oldSlug, newSlug);
+    await removeLayoutCache(oldSlug);   // the new name is arranged afresh; never an old map under it
     res.json({ oldSlug, newSlug, displayName: displayName.trim(), syncWarning: isConfigured() });
   } catch (err) {
     const win = windowsFolderRefusal(err);
@@ -311,6 +314,7 @@ router.delete('/:domain', async (req, res) => {
   try {
     const { trashPath } = await deleteDomain(domain, { confirm });
     await forgetHealthSummary(domain);
+    await removeLayoutCache(domain);
     res.json({ deleted: true, trashPath, syncWarning: isConfigured() });
   } catch (err) {
     if (err.code === 'CONFIRM_REQUIRED') {

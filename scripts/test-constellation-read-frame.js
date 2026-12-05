@@ -36,7 +36,7 @@ const { __setAnthropicClientFactory } = await import('../src/brain/llm.js');
 const { __setDomainsDirOverride } = await import('../src/brain/config.js');
 __setDomainsDirOverride(DOM);
 const { default: chatRouter } = await import('../src/routes/chat.js');
-const { sendMessage } = await import('../src/brain/chat.js');
+const { sendMessage, __testing: chatTesting } = await import('../src/brain/chat.js');
 
 let pass = 0, fail = 0;
 function ok(c, name, detail) {
@@ -111,7 +111,9 @@ section('§1 the read frame on the SSE path');
 let streamedBody = null, doneKeys = null;
 {
   sdkCalls = [];
+  const retr0 = chatTesting.retrievals();
   const r = await post({ message: Q, stream: true });
+  const retrievals = chatTesting.retrievals() - retr0;
   const frames = parseFrames(r.text);
   const reads = frames.filter((f) => f.type === 'read');
   ok(r.status === 200 && r.ctype.includes('text/event-stream'), 'PRECONDITION: an SSE answer');
@@ -124,6 +126,7 @@ let streamedBody = null, doneKeys = null;
   ok(firstContent > -1 && frames.indexOf(rf) < firstContent, 'it arrives before the first content frame');
   ok(frames[frames.length - 1].type === 'done', 'the done frame still ends the stream');
   ok(sdkCalls.length === 1, 'one provider call', sdkCalls.length);
+  ok(retrievals === 1, '★ ONE retrieval for the answer and its read frame (no second selectRelevantPages)', retrievals);
   const inPrompt = promptPages(sdkCalls[0].body);
   ok(inPrompt.length > 0, 'CONTROL: the prompt carries FILE blocks', inPrompt.length);
   ok(JSON.stringify(rf.pages) === JSON.stringify(inPrompt), 'the read pages are EXACTLY the prompt\'s pages, in order (no second retrieval)', `${JSON.stringify(rf.pages)} vs ${JSON.stringify(inPrompt)}`);

@@ -157,5 +157,30 @@ section('§4 unusable files read as absent; file names');
   ok(threw, 'a record for another domain is refused');
 }
 
+section('§ the layout goes with its domain (fix round 1, audit F7): delete and rename over the real routes');
+{
+  const { default: express } = await import('express');
+  const { default: domainsRouter } = await import('../src/routes/domains.js');
+  const app = express(); app.use(express.json()); app.use('/api/domains', domainsRouter);
+  const server = await new Promise((r) => { const sv = app.listen(0, '127.0.0.1', () => r(sv)); });
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/domains/';
+  const arrange = async (d) => { wr.__clearWikiReadCache(d); const g = await cg.buildDomainGraph(d); await cache.writeLayoutCache(d, cache.layoutRecord(d, g, computeLayout(g, { ticks: 10 }), { kind: 'full' })); };
+  try {
+    writeSyntheticDomain(DOMAINS, 'gone-soon', 20, { seed: 21 });
+    writeFileSync(path.join(DOMAINS, 'gone-soon', 'CLAUDE.md'), '# Domain: Gone Soon\n');
+    await arrange('gone-soon');
+    ok(existsSync(cache.cacheFilePath('gone-soon')), 'CONTROL: the domain has a layout file');
+    const del = await fetch(base + 'gone-soon', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'gone-soon' }) });
+    ok(del.status === 200, 'the domain is deleted (moved to the trash)', del.status);
+    ok(!existsSync(cache.cacheFilePath('gone-soon')), '★ deleting a domain removes its layout file (its page titles)');
+    writeSyntheticDomain(DOMAINS, 'old-name', 20, { seed: 22 });
+    writeFileSync(path.join(DOMAINS, 'old-name', 'CLAUDE.md'), '# Domain: Old Name\n');
+    await arrange('old-name');
+    const ren = await fetch(base + 'old-name', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: 'New Name' }) });
+    ok(ren.status === 200, 'the domain is renamed', ren.status + ' ' + (await ren.text()).slice(0, 200));
+    ok(!existsSync(cache.cacheFilePath('old-name')), '★ renaming removes the old name\'s layout file (no old map under a name used again)');
+  } finally { await new Promise((r) => server.close(r)); }
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

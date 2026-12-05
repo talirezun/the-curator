@@ -23,12 +23,35 @@ import { createHash } from 'crypto';
 import { listDomains, assertKnownDomain, isDomainReadonly, domainPath, extractDomainDisplayName } from '../brain/files.js';
 import { identityMap } from '../brain/domain-identity.js';
 import { getConstellationSettings } from '../brain/config.js';
-import { buildDomainGraph, buildAllGraphs, bridgesFromGraphs, compareCodeUnits } from '../brain/constellation-graph.js';
+import { buildDomainGraph as buildDomainGraphNow, buildAllGraphs as buildAllGraphsNow, bridgesFromGraphs, compareCodeUnits } from '../brain/constellation-graph.js';
 import { readLayoutCache } from '../brain/constellation-cache.js';
 import { requestLayout, jobStateFor } from '../brain/constellation-jobs.js';
 import { combineGraphs, connect, parsePageRef } from '../brain/constellation-path.js';
 
 const router = Router();
+
+// ── A SHORT MEMO OF THE GRAPHS (fix round 1, audit F6) ───────────────────────
+// Every graph read stats every page of the domain (the reader's cheap change
+// signal); the map opens with one /landmarks and one /layout per domain, each
+// of which needed every domain's graph for the bridges — 6 domains meant 36
+// full reads in one burst. A graph is kept GRAPH_MEMO_MS: a burst shares one
+// read, and a page written meanwhile is on the map at the next ask (the map is
+// never a correctness path; the cache key is re-checked by the job itself).
+export const GRAPH_MEMO_MS = 3000;
+const graphMemo = new Map(); // domain | '*' → { at, p }
+function memo(key, make) {
+  const now = Date.now();
+  const hit = graphMemo.get(key);
+  if (hit && now - hit.at < GRAPH_MEMO_MS) return hit.p;
+  const p = make();
+  graphMemo.set(key, { at: now, p });
+  p.catch(() => graphMemo.delete(key));
+  return p;
+}
+const buildDomainGraph = (d) => memo(d, () => buildDomainGraphNow(d));
+const buildAllGraphs = () => memo('*', () => buildAllGraphsNow());
+/** TEST-ONLY: forget the memo. */
+export function __clearGraphMemoForTest() { graphMemo.clear(); }
 
 const since = new Map();   // domain → ISO time the map first asked for a layout it lacked
 

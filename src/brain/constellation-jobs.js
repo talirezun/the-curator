@@ -141,14 +141,27 @@ export async function busyReason(domain) {
 
 /**
  * Why a job may not start now (null when it may). Never throws.
+ * `urgent` (fix round 1, audit F2): a domain the map ASKED for that has no
+ * layout at all — the person is looking at an empty map. Only the hard busy
+ * signals hold it (a wiki write, a backup, an update, an ingest, an AI
+ * comparison, a Health scan, Off); the start-up grace, the quiet window after
+ * a request (every Ask is one) and Health's soft answers do not.
  * @returns {Promise<null|'off'|'running'|'starting'|'recent-activity'|'busy'>}
  */
-export async function jobGate(domain) {
+export async function jobGate(domain, { urgent = false } = {}) {
   try {
     const now = signals.now();
     const t = signals.timing();
     if (signals.mode() === 'off') return 'off';
     if (state.running) return 'running';
+    if (urgent) {
+      if (await busyReason(domain)) return 'busy';
+      if (signals.healthEnabled()) {
+        const g = await signals.healthGate(domain);
+        if (g === 'busy' || g === 'running') return 'busy';
+      }
+      return null;
+    }
     if (state.startedAt === null || now - state.startedAt < t.grace) return 'starting';
     if (state.lastEndMs && now - state.lastEndMs < t.after) return 'recent-activity';
     const l = signals.lull(now);
@@ -291,7 +304,7 @@ export async function tick() {
     const cands = await jobCandidates();
     if (!cands.length) return { domain: null, why: 'nothing' };
     const c = cands[0];
-    const gate = await jobGate(c.domain);
+    const gate = await jobGate(c.domain, { urgent: c.rank === 0 && !c.cache });
     if (gate) return { domain: null, why: gate };
     let r;
     if (c.graph.nodes.length === 0) {

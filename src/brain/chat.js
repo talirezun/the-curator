@@ -723,7 +723,11 @@ export function digestPage(content, queryText, cap = DIGEST_CAP_CHARS) {
  *
  * Exported for unit testing.
  */
+// How many retrievals ran (a counter only; tests read it to prove the Map's
+// `read` frame costs no second retrieval — fix round 1, audit F8a).
+let retrievalCount = 0;
 export function selectRelevantPages(pages, queryText, opts = {}) {
+  retrievalCount++;
   const {
     contentBudget = CONTENT_BUDGET_CHARS,
     maxPages = MAX_PAGES_LOADED,
@@ -2823,4 +2827,4 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
 }
 
 // Exported for tests (v3.0.1-beta.11+)
-export const __testing = { buildReadRecord, normalizeReadRecord, isNormalizedReadRecord, buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };
+export const __testing = { retrievals: () => retrievalCount, buildReadRecord, normalizeReadRecord, isNormalizedReadRecord, buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };

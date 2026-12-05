@@ -115,6 +115,17 @@ fresh({ lull: () => ({ inFlight: 0, sinceMs: 5_000 }) });
 ok(await jobs.jobGate('alpha') === 'recent-activity', 'one that ended < the quiet window ago closes it');
 fresh({ mode: () => 'off' });
 ok(await jobs.jobGate('alpha') === 'off', 'the setting Off closes it');
+// urgent (fix round 1, audit F2): a domain the map asked for with no layout yet
+fresh({ lull: () => ({ inFlight: 0, sinceMs: 5_000 }) });
+ok(await jobs.jobGate('alpha', { urgent: true }) === null, '★ urgent: the quiet window after a request (every Ask) does not hold a map the person is waiting for');
+jobs.__resetConstellationJobsForTest(); jobs.__setConstellationSignalsForTest(quiet); jobs.__markJobsStartedForTest(clock - 1000);
+ok(await jobs.jobGate('alpha', { urgent: true }) === null, '★ urgent: nor the start-up grace');
+fresh({ hasActiveWrites: () => true });
+ok(await jobs.jobGate('alpha', { urgent: true }) === 'busy', '★ urgent: a hard busy signal still holds it');
+fresh({ mode: () => 'off' });
+ok(await jobs.jobGate('alpha', { urgent: true }) === 'off', 'urgent: Off still holds it');
+fresh({ healthEnabled: () => true, healthGate: async () => 'busy' });
+ok(await jobs.jobGate('alpha', { urgent: true }) === 'busy', 'urgent: the Health scan\'s busy still holds it');
 jobs.__resetConstellationJobsForTest();
 jobs.__setConstellationSignalsForTest(quiet);
 jobs.__markJobsStartedForTest(clock - 1000);
@@ -220,6 +231,26 @@ for (const [label, over] of [['a wiki write', { hasActiveWrites: () => true }], 
   ok(jobs.jobsStatus().running === null, `${label}: nothing is left running`);
 }
 {
+  // Off while the worker ANSWERS (fix round 1, audit F8b): the answer arrives
+  // after the setting turned Off and before the 1 s watch notices — nothing is written.
+  const log = [];
+  let off = false;
+  fresh({ spawn: hangingSpawn(log), mode: () => (off ? 'off' : 'auto') });
+  const p = jobs.tick();
+  await sleep(100);
+  const running = jobs.jobsStatus().running;
+  ok(!!running && log.includes('spawn'), 'Off-at-answer: CONTROL — a job runs', running);
+  const cg = await import('../src/brain/constellation-graph.js');
+  wr.__clearWikiReadCache(running);
+  const g = await cg.buildDomainGraph(running);
+  const before = await cache.readLayoutCache(running);
+  off = true;
+  log.worker.emit('message', { ok: true, positions: new Array(3 * g.nodes.length).fill(0), ms: 1 });
+  const r = await p;
+  ok(r.outcome === 'stopped' && r.reason === 'off', '★ Off-at-answer: the job ends as stopped (off)', JSON.stringify(r));
+  ok(JSON.stringify(await cache.readLayoutCache(running)) === JSON.stringify(before), '★ Off-at-answer: nothing is written');
+}
+{
   // Off before a tick: no worker at all.
   const log = [];
   fresh({ mode: () => 'off', spawn: hangingSpawn(log) });
@@ -272,6 +303,24 @@ section('§6 started only when wanted');
   jobs.__resetConstellationJobsForTest();
   jobs.__setConstellationSignalsForTest(null);
   ok(jobs.startConstellationJobs() === false && jobs.jobsStatus().enabled === false, 'this test process (isolated) starts no scheduler');
+}
+
+// ── §7 ───────────────────────────────────────────────────────────────────
+section('§7 a domain the map asked for with no layout yet is arranged at once (real timing, not the fast mode)');
+{
+  writeSyntheticDomain(DOMAINS, 'waiting', 60, { seed: 13 });
+  // the person is chatting: a request ended 5 s ago, the app started 1 s ago
+  jobs.__resetConstellationJobsForTest();
+  jobs.__setConstellationSignalsForTest({ ...quiet, lull: () => ({ inFlight: 0, sinceMs: 5_000 }), spawn: realSpawn });
+  jobs.__markJobsStartedForTest(clock - 1000);
+  // every other domain is arranged, so the map's domain is the only candidate
+  for (const d of ['alpha', 'beta', 'gamma']) { const g2 = await (await import('../src/brain/constellation-graph.js')).buildDomainGraph(d); if (!(await cache.readLayoutCache(d)) || (await cache.readLayoutCache(d)).key !== g2.key) await cache.writeLayoutCache(d, cache.layoutRecord(d, g2, new Array(3 * g2.nodes.length).fill(0), { kind: 'full' })); }
+  const t0 = await jobs.tick();
+  ok(t0.domain === null && (t0.why === 'starting' || t0.why === 'recent-activity'), 'CONTROL: not asked for, it waits for a quiet moment', JSON.stringify(t0));
+  jobs.requestLayout('waiting');
+  const t1 = await jobs.tick();
+  ok(t1.domain === 'waiting' && t1.outcome === 'written', '★ asked for by the map, it is arranged now (only hard busy signals hold it)', JSON.stringify(t1));
+  ok(!!(await cache.readLayoutCache('waiting')), 'its layout exists');
 }
 
 jobs.__resetConstellationJobsForTest();
