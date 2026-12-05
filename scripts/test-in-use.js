@@ -129,6 +129,7 @@ server.close();
 const tools = Array.isArray(body.tools) ? body.tools : [];
 ok(body.ok === true && tools.length > 0, 'payload has tools', JSON.stringify(body).slice(0, 300));
 ok(tools.every((x) => x.use && typeof x.use.inUse === 'boolean' && 'why' in x.use && 'inUseNow' in x.use && 'lastUsedAt' in x.use && 'lastSavedAt' in x.use), 'every tool carries use');
+ok(tools.every((x) => typeof x.use.openNow === 'boolean' && 'openSince' in x.use && ['in-use-now', 'open-now', 'used', 'set-up-later'].includes(x.use.state)), '★ v4.13.0 (§1.5): every tool’s use carries openNow, openSince and its one state', JSON.stringify(tools.map((x) => x.use)).slice(0, 300));
 const codex = tools.find((x) => x.id === 'codex');
 ok(codex && codex.use.inUse === true && codex.use.why === 'added', 'an added tool reads in use (added)', JSON.stringify(codex && codex.use));
 ok((body.toFix || []).every((f) => typeof f.inUse === 'boolean'), 'every fix carries inUse');
