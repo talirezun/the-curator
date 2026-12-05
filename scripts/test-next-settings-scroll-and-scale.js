@@ -544,6 +544,9 @@ console.log('\n§3c  The wiring is driven, not grepped');
       setFontScale: (v) => scaled.push(v),
       wireProviderListeners: noop, wireMcpListeners: noop,
       wireHealthListeners: noop, wireStorageListeners: noop,
+      // Constellation (package C): General's "Map beside Ask" wiring and its
+      // kept reading — scripts/test-constellation-ask.js §7 owns them.
+      wireMapSetting: noop, mapSettingCache: { setting: { mode: 'auto' }, loaded: true },
     };
     const names = Object.keys(deps);
     const errs = [];

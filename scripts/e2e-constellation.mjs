@@ -123,8 +123,10 @@ child.stderr.on('data', (d) => { serverLog += d; });
 const origin = `http://localhost:${port}`;
 for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
 
-const realStage = (await fetch(origin + '/next/shared/constellation/stage.js')).status === 200;
-const realConfig = (await fetch(origin + '/api/config/constellation')).status === 200;
+// A real file, not the shell's HTML fallback (which answers 200 for any path).
+const served = async (u, type) => { const r = await fetch(origin + u); return r.status === 200 && type.test(String(r.headers.get('content-type') || '')); };
+const realStage = await served('/next/shared/constellation/stage.js', /javascript/);
+const realConfig = await served('/api/config/constellation', /json/);
 console.log('  · stage: ' + (realStage ? 'package B\'s (served)' : 'the harness stand-in') + ' · config route: ' + (realConfig ? 'package A\'s' : 'the harness stand-in'));
 
 let browser = null;
@@ -252,7 +254,7 @@ try {
   await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
   await ask('How did the Analytical Engine read its program?');
   const head1 = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText : ''; });
-  step('Sources say "N quoted" and offer Show on the map (map closed)', /Sources · 3 quoted/.test(head1) && /Show on the map/.test(head1), head1.slice(0, 160));
+  step('Sources say "N quoted" and offer Show on the map (map closed)', /Sources · 3 quoted/i.test(head1) && /Show on the map/i.test(head1), head1.slice(0, 160));
   step('map closed: the conversation list is there', await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display !== 'none'));
   await shot('c1-ask-map-closed');
 
@@ -271,7 +273,7 @@ try {
   await shot('c3-map-settled');
 
   // ── 3. Ask with the map open: T4 in the browser ─────────────────────────
-  await page.evaluate(() => { window.__stageCalls = []; });
+  await page.evaluate(() => { if (window.__stageCalls) window.__stageCalls.length = 0; });
   await ask('And what did ENIAC do differently?');
   const calls = realStage ? null : await page.evaluate(() => window.__stageCalls);
   if (calls) {
@@ -379,7 +381,7 @@ try {
   await press('.chat-conv-pane [data-conv-select]', 0).catch(() => {});
   await delay(800);
   const offHead = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText : ''; });
-  step('★ T2 Off: Sources are there, exactly as before ("Sources · N pages", no map words)', /Sources · \d+ pages?/.test(offHead) && !/Show on the map|quoted/.test(offHead), offHead.slice(0, 160));
+  step('★ T2 Off: Sources are there, exactly as before ("Sources · N pages", no map words)', /Sources · \d+ pages?/i.test(offHead) && !/Show on the map|quoted/i.test(offHead), offHead.slice(0, 160));
   await shot('c8-off');
 
   step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'));

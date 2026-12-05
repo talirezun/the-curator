@@ -87,7 +87,14 @@
    "full": the map covers the window inside the app, under the reader). The
    stage (shared/constellation/stage.js) fills `.chp-map-stage` and draws its
    own surface; the band and the panel here are the app's chrome on it. */
-:root[data-chat-map="split"] #view-root > .main-inner { max-width: 460px; margin: 0; }
+/* The thread column: 460 px against the left of the main column. The shell
+   centres its content in a 1200 px cap; the column's own left margin takes the
+   centring back (never a rule on the shell's column itself). */
+:root[data-chat-map="split"] .chp-view {
+  box-sizing: border-box;
+  width: 460px;
+  margin-left: calc(-28px - max(0px, (100vw - var(--app-rail-w) - 1200px) / 2));
+}
 .chp-map {
   position: fixed;
   top: 0;

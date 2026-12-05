@@ -894,6 +894,8 @@ section('§4 Chat: the first paint lands at the bottom; the open thread is kept'
     function stopSendClock() {} function consumeChatScopeRequest() { return { slug: null }; }
     function wireAiRunDoors() {} function loadCompileAvailability() { return Promise.resolve(); }
     function createLoadingGate() { return { begin() {}, cancel() {} }; }
+    // Constellation (package C): the Map beside Ask's controller, inert here.
+    function createMapController() { return { load() {} }; }
     function renderShell() { at.push(lastRenderedConvId); }
     function boot() { return Promise.resolve(); } function settleGate(g, f) { f(); }
     function reportAsyncMountFailure() {} function isCurrentMount() { return true; }
