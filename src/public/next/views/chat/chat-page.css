@@ -79,3 +79,133 @@
 @media (max-width: 600px) {
   .chp-head { padding-top: 16px; }
 }
+
+/* ── THE MAP BESIDE ASK (Constellation, package C; CN-2) ────────────────────
+   LAYOUT ONLY. views/chat/map.js sets `data-chat-map` on <html> while the map
+   is open ("split": the thread narrows to one 460 px column on the left, the
+   conversation list folds away through the shell's own `data-no-sidebar`;
+   "full": the map covers the window inside the app, under the reader). The
+   stage (shared/constellation/stage.js) fills `.chp-map-stage` and draws its
+   own surface; the band and the panel here are the app's chrome on it. */
+:root[data-chat-map="split"] #view-root > .main-inner { max-width: 460px; margin: 0; }
+.chp-map {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: calc(var(--app-rail-w) + 460px);
+  z-index: 20;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--surface-sunken);
+  border-left: 1px solid var(--border-subtle);
+}
+:root[data-chat-map="full"] .chp-map { left: 0; z-index: 30; border-left: 0; }
+.chp-map-headhost { position: relative; z-index: 2; }
+.chp-map-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-6) var(--space-8) var(--space-4);
+}
+.chp-map-titles { min-width: 0; }
+.chp-map-kicker {
+  margin: 0 0 var(--space-2);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--track-eyebrow);
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.chp-map-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  font: var(--weight-semibold) var(--text-md)/var(--leading-snug) var(--font-sans);
+  color: var(--text);
+}
+.chp-map-in { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-regular); color: var(--text-2); }
+.chp-map-tier {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  font: var(--weight-medium) var(--text-sm)/var(--leading-snug) var(--font-sans);
+  color: var(--text-2);
+}
+.chp-map-info {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.chp-map-info:hover { color: var(--text); }
+.chp-map-tip {
+  position: absolute;
+  right: var(--space-8);
+  top: calc(100% + var(--space-2));
+  width: min(340px, calc(100% - 2 * var(--space-8)));
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-pop);
+  font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans);
+  color: var(--text-2);
+}
+.chp-map-tip[hidden] { display: none; }
+.chp-map-tip p { margin: 0 0 var(--space-3); }
+.chp-map-tip-title { color: var(--text); font-weight: var(--weight-semibold); }
+.chp-map-tip-quiet { color: var(--text-3); }
+.chp-map-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); flex: none; }
+.chp-map-stage { position: relative; min-height: 0; overflow: hidden; }
+.chp-map-failed { padding: var(--space-8); max-width: 520px; }
+.chp-map-panel {
+  position: absolute;
+  z-index: 2;
+  left: var(--space-8);
+  top: 92px;
+  width: 320px;
+  max-height: calc(100% - 140px);
+  overflow: auto;
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-pop);
+}
+.chp-map-panel .answer-sources { margin-top: var(--space-3); }
+
+/* The header's Map button and its neutral "new" word (CN-3). */
+.chp-map-btn[aria-pressed="true"] { border-color: var(--accent-border); color: var(--text); }
+.chp-map-new {
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font: var(--weight-medium) var(--text-xs)/1.5 var(--font-mono);
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* Sources with the map (shared/answer.js's map slot): the head carries "Show
+   on the map"; a quoted page with no link to the others says so under its
+   title, and its number wears the map's dashed ring (CN-18). */
+.answer-sources-head-map { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); }
+.answer-map-show { flex: none; }
+.answer-sources-more { margin-top: var(--space-3); color: var(--text-3); font-size: var(--text-sm); }
+.page-chip-sub { display: block; flex-basis: 100%; color: var(--text-3); font-size: var(--text-xs); }
+.page-chip-unlinked { flex-wrap: wrap; }
+.page-chip-unlinked .page-chip-n { outline: 1.5px dashed currentColor; outline-offset: 1px; }
+:root[data-chat-map] .answer-sources-list { flex-direction: column; align-items: stretch; }
+
+/* Pro: "Also read · N pages" (CN-9). */
+.chp-also-read { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--text-2); overflow-wrap: anywhere; }
+.chp-also-read-head { color: var(--text-3); }
+.chp-also-read-page { padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.chp-also-read-page:hover { color: var(--text); }

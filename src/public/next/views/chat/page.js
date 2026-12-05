@@ -22,6 +22,9 @@ import { segmented } from '../../shared/tabs.js';
 import { fmtCount } from '../../shared/format.js';
 import { explainerMark } from '../../shared/explainer.js';
 import { readRows, readLimitedSentence, READ_LIMITED_TITLE, STYLE_ORDER, STYLE_WORDS } from './model.js';
+import { icon } from '../../shared/icons.js';
+import { markerShape } from '../../shared/status.js';
+import { MAP_WORDS, mapKicker, mapHeadline, tierLineShown } from './map-model.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -54,7 +57,9 @@ export function chatHeadHtml(o) {
       kicker: x.domainName || '',
       title: x.title || 'New chat',
       statusSentence: x.pro ? (x.sentence || '') : '',
-      primaryAction: x.actionHtml || '',
+      // The Map button (Constellation, CN-2) sits before Save to wiki; '' when
+      // the map is Off on this computer (views/chat/map.js).
+      primaryAction: (x.mapHtml || '') + (x.actionHtml || ''),
       moreMenu: info.btn,
     }) +
     info.panel +
@@ -185,4 +190,99 @@ export function emptyStateHtml(o) {
           escapeHtml('Try: ' + x.example) + '</button>'
       : '') +
   '</div>';
+}
+
+// ── THE MAP BESIDE ASK (Constellation, package C; CN-1 … CN-18) ─────────────
+// The markup around the stage: the header's Map button, the stage's head
+// band, the tier line and its ⓘ panel, and the full-screen panel of the
+// answer's pages. The stage itself (canvas, numbered badges, labels, legend,
+// the whole-brain inset) is shared/constellation/stage.js's. Every word comes
+// from views/chat/map-model.js.
+
+/**
+ * The header's Map button: a secondary button with its pressed state
+ * (`aria-pressed`, never "Map on") and, until first opened or 30 days, a
+ * neutral "new" word beside the label (CN-3).
+ *   o.open  the map is open   o.isNew  draw the "new" word
+ */
+export function mapButtonHtml(o) {
+  const x = o || {};
+  return '<button type="button" class="btn btn-secondary chp-map-btn" id="chat-map-btn" aria-pressed="' + (x.open ? 'true' : 'false') + '"' +
+    ' aria-controls="chat-map">' + icon('you', { size: 15 }) + '<span>' + escapeHtml(MAP_WORDS.button) + '</span>' +
+    (x.isNew ? '<span class="chp-map-new">' + escapeHtml(MAP_WORDS.newTag) + '</span>' : '') +
+  '</button>';
+}
+
+/**
+ * The stage's head band: the kicker, the head line "50 pages read, 8 quoted ·
+ * in ● Fermentation", the grey tier line when the map draws lighter than the
+ * setting chose (CN-17: the off/unknown ○, never amber) with its ⓘ, and the
+ * buttons — Whole brain, Full screen (or Leave full screen · Esc), Close.
+ *   o = { streaming, hasAnswer, read, quoted, domainName, dotClass, tier, mode,
+ *         full, tipOpen, pro }
+ * The band is the same in both modes: the tier line is a state of THIS
+ * computer, never Pro-only (CN-1, CN-9; data-never-pro).
+ */
+export function mapHeadHtml(o) {
+  const x = o || {};
+  const kicker = mapKicker({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, tier: x.tier });
+  const line = mapHeadline({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, read: x.read, quoted: x.quoted });
+  const where = (x.hasAnswer || x.streaming) && x.domainName
+    ? '<span class="chp-map-in"><span aria-hidden="true">·</span> in ' +
+      (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +
+      '<span>' + escapeHtml(x.domainName) + '</span></span>'
+    : '';
+  const tier = tierLineShown(x.mode, x.tier)
+    ? '<p class="chp-map-tier" data-never-pro>' + markerShape('off', 14) + '<span>' + escapeHtml(MAP_WORDS.tierLine) + '</span>' +
+        '<button type="button" class="chp-map-info" id="chat-map-tier-info" aria-expanded="' + (x.tipOpen ? 'true' : 'false') + '"' +
+        ' aria-controls="chat-map-tier-panel" aria-label="' + escapeHtml(MAP_WORDS.tierInfo) + '">' + icon('info', { size: 14 }) + '</button></p>' +
+      '<div class="chp-map-tip" id="chat-map-tier-panel" role="note"' + (x.tipOpen ? '' : ' hidden') + '>' +
+        '<p class="chp-map-tip-title">' + escapeHtml(MAP_WORDS.tierLine) + '</p>' +
+        '<p>' + escapeHtml(MAP_WORDS.tierLead) + '</p>' +
+        '<p class="chp-map-tip-quiet">' + escapeHtml(MAP_WORDS.tierAuto) + '</p>' +
+        '<button type="button" class="btn btn-secondary btn-xs" id="chat-map-open-settings">' + icon('gear', { size: 13 }) +
+          '<span>' + escapeHtml(MAP_WORDS.openSettings) + '</span></button>' +
+      '</div>'
+    : '';
+  const btn = (id, ic, label) => '<button type="button" class="btn btn-secondary btn-xs" id="' + id + '">' +
+    icon(ic, { size: 13 }) + '<span>' + escapeHtml(label) + '</span></button>';
+  return '<header class="chp-map-head">' +
+      '<div class="chp-map-titles">' +
+        '<p class="chp-map-kicker">' + escapeHtml(kicker) + '</p>' +
+        '<p class="chp-map-line"><span>' + escapeHtml(line) + '</span>' + where + '</p>' +
+        tier +
+      '</div>' +
+      '<div class="chp-map-acts">' +
+        btn('chat-map-whole', 'domain', MAP_WORDS.wholeBrain) +
+        (x.full ? btn('chat-map-full', 'x', MAP_WORDS.leaveFull) : btn('chat-map-full', 'ext', MAP_WORDS.fullScreen)) +
+        (x.full ? '' : '<button type="button" class="btn btn-ghost btn-xs chp-map-close" id="chat-map-close" aria-label="' +
+          escapeHtml(MAP_WORDS.close) + '" title="' + escapeHtml(MAP_WORDS.close) + '">' + icon('x', { size: 14 }) + '</button>') +
+      '</div>' +
+    '</header>';
+}
+
+/**
+ * Full screen covers the thread, so the answer's pages float on the stage
+ * (never visual-only): the SAME Sources block the thread draws under the
+ * answer (`sourcesBlockHtml`: shared/answer.js sourcesHtml, trusted markup).
+ */
+export function mapPanelHtml(sourcesBlockHtml) {
+  if (!sourcesBlockHtml) return '';
+  return '<aside class="chp-map-panel" aria-label="' + escapeHtml(MAP_WORDS.panelTitle) + '">' +
+    '<p class="chp-map-kicker">' + escapeHtml(MAP_WORDS.panelTitle) + '</p>' + sourcesBlockHtml + '</aside>';
+}
+
+/** The map could not load here: said in both modes; Ask is unaffected. */
+export function mapFailedHtml() {
+  return '<div class="chp-map-failed">' + notice({ tone: 'info', title: MAP_WORDS.loadFailed, line: MAP_WORDS.loadFailedLine }) + '</div>';
+}
+
+/** Pro (CN-9): "Also read · 42 pages" under the Sources, each name opens its page. */
+export function alsoReadHtml(pages) {
+  const list = Array.isArray(pages) ? pages.filter((p) => p && typeof p.path === 'string') : [];
+  if (!list.length) return '';
+  return '<div class="chp-also-read"><span class="chp-also-read-head">' + escapeHtml(MAP_WORDS.alsoRead + ' · ' + fmtCount(list.length) +
+    (list.length === 1 ? ' page' : ' pages')) + '</span> ' +
+    list.map((p, i) => '<button type="button" class="chp-also-read-page" data-also-read="' + i + '">' + escapeHtml(p.title || p.path) + '</button>')
+      .join('<span aria-hidden="true"> · </span>') + '</div>';
 }

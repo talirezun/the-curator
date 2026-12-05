@@ -160,8 +160,24 @@ const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept
 //
 // `opts.detail` (Pro, v4.5.0): each chip also SHOWS the page's type and path
 // (visibly, in the code face), which Simple keeps for screen readers only.
+//
+// `opts.map` (Constellation, CN-8 / CN-18; only while the Map is available —
+// with the map Off this block is byte-identical to before):
+//   head       the head's words ("Sources · 8 quoted · 50 pages read for this
+//              answer"), from views/chat/map-model.js sourcesHeadWords
+//   show       true: the head carries "Show on the map" (`data-map-show`)
+//   unlinked   a Set of paths: each such chip says, visibly and in its
+//              accessible name, "not linked to the other quoted pages" — the
+//              words for the map's dashed ring, so the ring is never the only
+//              place that fact is said
+//   linkedFrom (Pro) a Map path → N: the chip's detail adds "linked from N pages"
+//   more       true while the answer streams: a last quiet line "more as the
+//              answer quotes them"
+//   after      TRUSTED markup after the list (Pro's "Also read · N pages",
+//              views/chat/page.js alsoReadHtml)
 export function sourcesHtml(sources, mentions, opts) {
   const detail = !!(opts && opts.detail);
+  const map = opts && opts.map && typeof opts.map === 'object' ? opts.map : null;
   const list = Array.isArray(sources) ? sources : [];
   const loose = Array.isArray(mentions) ? mentions.filter((m) => typeof m === 'string' && m) : [];
   if (list.length === 0 && loose.length === 0) return '';
@@ -184,8 +200,11 @@ export function sourcesHtml(sources, mentions, opts) {
     const type = Object.hasOwn(TYPE_WORD, s && s.type) ? s.type : 'other';
     present.add(type);
     const n = String(Number.isInteger(s.n) ? s.n : 0);
+    const unl = !!(map && map.unlinked instanceof Set && map.unlinked.has(s.path));
+    const from = map && detail && map.linkedFrom instanceof Map && Number.isInteger(map.linkedFrom.get(s.path))
+      ? map.linkedFrom.get(s.path) : null;
     chips +=
-      '<button type="button" class="page-chip page-chip-' + type + '" data-source-n="' + n + '">' +
+      '<button type="button" class="page-chip page-chip-' + type + (unl ? ' page-chip-unlinked' : '') + '" data-source-n="' + n + '">' +
         '<span class="page-chip-n" aria-hidden="true">' + n + '</span>' +
         '<span class="page-chip-dot" aria-hidden="true"></span>' +
         '<span class="visually-hidden">Source ' + n + ': </span>' +
@@ -194,6 +213,9 @@ export function sourcesHtml(sources, mentions, opts) {
           ? '<span class="visually-hidden">, </span><span class="page-chip-meta">' + TYPE_WORD[type] +
             '<span aria-hidden="true"> · </span><span class="visually-hidden"> page, </span>' + escHtml(s.path) + '</span>'
           : '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page, ' + escHtml(s.path) + '</span>') +
+        (from !== null ? '<span class="page-chip-meta"><span aria-hidden="true"> · </span><span class="visually-hidden">, </span>linked from ' +
+          from + (from === 1 ? ' page' : ' pages') + '</span>' : '') +
+        (unl ? '<span class="page-chip-sub" data-never-pro><span class="visually-hidden">, </span>not linked to the other quoted pages</span>' : '') +
       '</button>';
   }
   // The legend names only the types on screen, in the fixed order the rest
@@ -202,10 +224,18 @@ export function sourcesHtml(sources, mentions, opts) {
   for (const t of ['entity', 'concept', 'summary']) {
     if (present.has(t)) legend += '<span class="answer-legend-item"><span class="page-chip-dot page-chip-dot-' + t + '"></span>' + t + '</span>';
   }
+  const headWords = map && typeof map.head === 'string' && map.head && list.length ? map.head : 'Sources · ' + count;
+  const show = map && map.show === true && list.length
+    ? '<button type="button" class="kit-link answer-map-show" data-map-show>Show on the map<span aria-hidden="true">›</span></button>'
+    : '';
+  const more = map && map.more === true ? '<div class="answer-sources-more">more as the answer quotes them</div>' : '';
   return (
     '<section class="answer-sources" aria-label="Sources">' +
-      '<div class="answer-sources-head">Sources · ' + count + '</div>' +
+      (show
+        ? '<div class="answer-sources-head answer-sources-head-map"><span>' + escHtml(headWords) + '</span>' + show + '</div>'
+        : '<div class="answer-sources-head">' + escHtml(headWords) + '</div>') +
       (chips ? '<div class="answer-sources-list">' + chips + '</div>' : '') +
+      more + (map && typeof map.after === 'string' ? map.after : '') +
       (legend ? '<div class="answer-legend" aria-hidden="true">' + legend + '</div>' : '') +
       mentionsHtml +
     '</section>'

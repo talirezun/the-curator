@@ -135,6 +135,10 @@ import { subscribeAgeTicker, tickAgesNow, ageWordsFor } from '../shared/age-tick
 // public address rather than from shared/monitor.js. See
 // `projectDocumentsReadout` for the one reading it draws.
 import { renderDepthCell } from '../shared/depth-bar.js';
+// Constellation (package C, CN-1 … CN-18): the Map beside Ask. The controller
+// owns the split view, full screen and the stage's wiring; this view meets it
+// only through the `state.map*` fields it sets (see its header).
+import { createMapController } from './chat/map.js';
 
 // ── Markdown rendering ──────────────────────────────────────────────────
 // The renderer now lives in next/shared/markdown.js so the wiki-browse
@@ -828,6 +832,18 @@ registerView('chat', {
     wireAiRunDoors(document.getElementById('view-root'), { requestSettingsSection, navigate });
     loadCompileAvailability(mountToken).catch(() => {});
 
+    // Constellation (CN-2, CN-3): the Map beside Ask. Its setting is read
+    // from this computer's config (kept value first, then revalidated); with
+    // the map remembered open, it opens again. A badge or a Sources press
+    // opens the SAME reader as a citation, with focus coming back on Esc.
+    if (typeof state.mapDestroy === 'function') state.mapDestroy();
+    createMapController({
+      state,
+      openPage: (ref, title, back) => openWikiReader(ref.path, title, { domain: ref.domain, returnFocusTo: back }),
+      repaintThread: () => renderThreadOnly(myMountToken),
+      openSettings: () => { requestSettingsSection('map'); navigate('settings'); },
+    }).load();
+
     bootGate = createLoadingGate({
       onChange: () => { if (isCurrentMount(mountToken)) renderShell(mountToken); },
     });
@@ -931,6 +947,10 @@ registerView('chat', {
       // pending confirmThen() on the CANCEL path, so a teardown can never
       // fire the delete.
       closeConfirmIfOpen();
+
+      // The map's stage (a canvas on document.body), its listeners and the
+      // split-view attributes on <html> go with the view.
+      if (typeof state.mapDestroy === 'function') state.mapDestroy();
     };
   },
 });
@@ -1766,7 +1786,12 @@ async function sendCurrentMessage() {
   // slot so this turn can only ever clear ITS OWN record (same discipline, and
   // the same reason, as `sendAbort` above), and so an abandoned turn keeps
   // writing into a detached object that nothing paints from.
-  const streamRec = { sse: false, seen: false, reasoning: '', content: '', reasoningView: 'tail' };
+  const streamRec = { sse: false, seen: false, reasoning: '', content: '', reasoningView: 'tail',
+    // Constellation (CN-7): the map's frame handler for THIS turn — the `read`
+    // frame, the streaming text and `done` — or null (the map is Off). It
+    // only ever draws; the answer, its Sources and its numbering are the
+    // thread's, exactly as without it.
+    onFrame: typeof state.mapBeginTurn === 'function' ? state.mapBeginTurn({ domain: domainAtSend, question: text }) : null };
   sendStream = streamRec;
 
   // The record carries `stream` and `startedAt` as well as the four identity
@@ -3238,8 +3263,13 @@ function autosize(ta) {
 // into `.reader-body` or any other shell-owned DOM itself. `onBacklinkClick`
 // is how a click on a rendered backlink row gets back to this view without
 // it having to attach its own listeners after the shell paints.
-async function openWikiReader(path, titleHint) {
+async function openWikiReader(path, titleHint, opts) {
   const token = ++state.readerToken;
+  // Constellation: a page pressed on the map may name its own domain, and
+  // the press (a badge) gets focus back when the reader is dismissed.
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const domain = typeof o.domain === 'string' && o.domain ? o.domain : state.activeDomain;
+  const back = typeof o.returnFocusTo === 'string' && o.returnFocusTo ? { returnFocusTo: o.returnFocusTo } : {};
   // `mount` is captured BY VALUE here, before any await — this was already
   // correct before the re-audit (the one call site the auditor confirmed as
   // the right pattern) and is now the template every other async entry
@@ -3255,27 +3285,28 @@ async function openWikiReader(path, titleHint) {
   // in-flight citation fetch re-opened the overlay on top of whatever the
   // user went back to look at — reproduced: open a page, press Esc, and
   // the fetch (still in flight) painted it right back a moment later.
-  const epoch = openReader({ slug: path, title: fallbackTitle, loading: true }, mount);
+  const epoch = openReader(Object.assign({ slug: path, title: fallbackTitle, loading: true }, back), mount);
 
   try {
     const res = await fetch(
-      '/api/wiki/' + encodeURIComponent(state.activeDomain) + '/page?path=' + encodeURIComponent(path)
+      '/api/wiki/' + encodeURIComponent(domain) + '/page?path=' + encodeURIComponent(path)
     );
     const page = await res.json();
     if (token !== state.readerToken) return; // superseded by a newer open/backlink click
     if (!isCurrentMount(mount)) return; // the VIEW moved on (navigate() already closed the reader)
     if (!isCurrentReader(epoch)) return; // the READER was explicitly closed (or reopened) since we started
     if (!res.ok) throw errorFromResponse(res, page, 'Could not load this page.');
-    paintReaderPage(path, page, mount);
+    paintReaderPage(path, page, mount, { domain, back });
   } catch (err) {
     if (token !== state.readerToken) return;
     if (!isCurrentMount(mount)) return;
     if (!isCurrentReader(epoch)) return;
-    openReader({ slug: path, title: fallbackTitle, error: plainError(err) }, mount);
+    openReader(Object.assign({ slug: path, title: fallbackTitle, error: plainError(err) }, back), mount);
   }
 }
 
-function paintReaderPage(path, page, mount) {
+function paintReaderPage(path, page, mount, where) {
+  const w = where && typeof where === 'object' ? where : {};
   const folder = page.folder || folderOfPath(page.path || path);
   const tags = Array.isArray(page.frontmatter && page.frontmatter.tags) ? page.frontmatter.tags : [];
   // L4 fix: some frontmatter comes back with tags still carrying their
@@ -3296,7 +3327,7 @@ function paintReaderPage(path, page, mount) {
     // Raw-source handoff: the shell reader's RAW bar needs the domain to call
     // GET /api/wiki/:domain/source. Without it a citation-opened reader shows no
     // bar and issues NO request — degraded, never a wrong-domain guess.
-    domain: state.activeDomain,
+    domain: typeof w.domain === 'string' && w.domain ? w.domain : state.activeDomain,
     slug: page.path || path,
     title: page.title,
     type: folder,
@@ -3306,6 +3337,7 @@ function paintReaderPage(path, page, mount) {
     bodyHtml: renderMarkdown(page.body || ''),
     backlinks,
     onBacklinkClick: (bp, bt) => openWikiReader(bp, bt),
+    ...(w.back && typeof w.back === 'object' ? w.back : {}),
   }, mount);
 }
 
@@ -4545,6 +4577,8 @@ function chatHeadModel() {
     domainName: d ? (d.displayName || d.slug) : '',
     sentence: chatHeadSentence(),
     actionHtml: action,
+    // Constellation: the Map button, composed by views/chat/map.js ('' Off).
+    mapHtml: typeof state.mapButtonHtml === 'string' ? state.mapButtonHtml : '',
     lineHtml: action ? (state.compileKeyLineHtml || '') : '',
   };
 }
@@ -5869,6 +5903,12 @@ async function consumeChatStream(body, rec, mountTokenNow) {
 
   for await (const ev of readSseFrames(body)) {
     if (!ev || typeof ev !== 'object') continue;
+    // Constellation (CN-7): every frame is offered to the map's handler first
+    // (the additive `read` frame is ONLY for it). A map that throws never
+    // breaks the turn.
+    if (typeof rec.onFrame === 'function') {
+      try { rec.onFrame(ev); } catch { /* the map draws; it never stops an answer */ }
+    }
     if (ev.type === 'reasoning') {
       if (typeof ev.text === 'string' && ev.text) {
         rec.reasoning += ev.text;
@@ -8286,6 +8326,8 @@ function renderThreadOnly(token, opts) {
         ta.focus();
       });
     });
+    answerSources.clear();
+    if (typeof state.mapAfterPaint === 'function') state.mapAfterPaint(token, answerSources);
     return;
   }
 
@@ -8405,7 +8447,12 @@ function renderThreadOnly(token, opts) {
       '<div class="chat-msg chat-msg-assistant" data-msg-index="' + i + '">' +
         '<div class="chat-answer">' + rendered.html + '</div>' +
         meta.notice +
-        sourcesHtml(rendered.sources, rendered.mentions, { detail: pro }) +
+        // Constellation (CN-8, CN-18): with the Map available the head says
+        // "N quoted · M pages read", offers "Show on the map", and — map open —
+        // says "not linked to the other quoted pages" where the map draws a
+        // dashed ring. With the map Off this is byte-identical to before.
+        sourcesHtml(rendered.sources, rendered.mentions, Object.assign({ detail: pro },
+          typeof state.mapSourcesFor === 'function' ? state.mapSourcesFor(i, m, rendered.sources) : null)) +
         readNoticeHtml(m.read) +
         meta.foot +
         readTableHtml(m.read, i, pro) +
@@ -8485,6 +8532,9 @@ function renderThreadOnly(token, opts) {
   // the content moved. It used to be unconditional, which was survivable at one
   // or two renders per turn and is not once text arrives continuously.
   if (stickAfter) stickThreadToBottom(scrollHost);
+  // Constellation: the map settles to the Sources this paint just drew (the
+  // final numbering governs, CN-7) — after the paint, from the same list.
+  if (typeof state.mapAfterPaint === 'function') state.mapAfterPaint(token, answerSources);
 }
 
 /**

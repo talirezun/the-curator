@@ -1,0 +1,269 @@
+// views/chat/map-model.js — what the Map beside Ask SAYS and DECIDES
+// (Constellation, package C; owner decisions CN-1 … CN-18, 2026-12-05).
+//
+// PURE: no DOM, no fetch, no state. views/chat/map.js (the controller) asks
+// this module what to draw and which page carries which number;
+// scripts/test-constellation-ask.js runs the same functions in plain Node.
+//
+// ── ONE NAME ON SCREEN (CN-15) ──────────────────────────────────────────────
+// Every word the Ask page shows about the map is in MAP_WORDS. The name on
+// screen is "Map"; the project's working name never appears on an app screen,
+// and the still drawing is "Light · still drawing" (the code name of that tier
+// is not a word a person reads). scripts/test-constellation-ask.js scans this
+// module's strings and the markup it feeds for both forbidden words.
+//
+// ── ONE NUMBERING (CN-8) ────────────────────────────────────────────────────
+// A badge's number IS the Sources number. Both come from ONE function, the
+// answer renderer (shared/answer.js renderAnswer): while the answer streams it
+// runs over the text written so far (cut before any `[source:` that has not
+// closed yet, so a half-written marker never names a page), and when the
+// answer is done the thread's own paint runs it over the final answer with
+// the server's `citedPages`. The final numbering governs (CN-7): `settleList`
+// is built from the final Sources and nothing else, so a provisional badge
+// whose citation the final answer dropped is gone after `done`.
+
+/** The words. */
+export const MAP_WORDS = Object.freeze({
+  button: 'Map',
+  newTag: 'new',
+  showOnMap: 'Show on the map',
+  kicker: 'Map',
+  kickerAnswer: 'the answer’s pages',
+  kickerWriting: 'writing the answer',
+  kickerStill: 'Light · still drawing',
+  kickerBrain: 'your brain',
+  wholeBrain: 'Whole brain',
+  fullScreen: 'Full screen',
+  leaveFull: 'Leave full screen · Esc',
+  close: 'Close the map',
+  tierLine: 'Running lighter on this computer',
+  tierInfo: 'Why the map is lighter here',
+  tierLead: 'The moving map drew too slowly here, so the Map stepped down by itself: the same pages and the same numbers. Your answers are not affected.',
+  tierAuto: 'Auto checks each time the map opens; on battery it stays Light until you plug in.',
+  openSettings: 'Open Settings',
+  region: 'Map of the pages behind this answer — the same pages are listed in Sources',
+  unlinked: 'not linked to the other quoted pages',
+  moreSoon: 'more as the answer quotes them',
+  panelTitle: 'The answer’s pages',
+  brainHeadline: 'Ask a question to light the pages it reads',
+  loadFailed: 'The map could not load on this computer',
+  loadFailedLine: 'Your answers and their Sources are not affected.',
+  alsoRead: 'Also read',
+});
+
+/** The setting's modes (GET /api/config/constellation `mode`). */
+export const MAP_MODES = Object.freeze(['auto', 'full', 'light', 'off']);
+/** The drawing levels the stage reports (`stage.tier`). */
+export const MAP_TIERS = Object.freeze(['full', 'light', 'still']);
+
+/** A setting as the client may trust it: never throws, defaults auto / closed / none. */
+export function normalizeMapSetting(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  return {
+    mode: MAP_MODES.indexOf(r.mode) === -1 ? 'auto' : r.mode,
+    mapOpen: r.mapOpen === true,
+    tier: MAP_TIERS.indexOf(r.tier) === -1 ? null : r.tier,
+  };
+}
+
+/** Off draws no Map button, no "Show on the map", and leaves Ask exactly as before. */
+export function mapAvailable(setting) {
+  return !!setting && setting.mode !== 'off' && MAP_MODES.indexOf(setting.mode) !== -1;
+}
+
+/**
+ * The grey "Running lighter on this computer" line (CN-1, CN-17): shown
+ * whenever the map draws at a level other than the one the setting chose —
+ * Auto chooses Full, so any lower level under Auto; under Light, the still
+ * drawing. Never on a level the person picked.
+ */
+export function tierLineShown(mode, tier) {
+  if (MAP_TIERS.indexOf(tier) === -1) return false;
+  if (mode === 'auto') return tier !== 'full';
+  if (mode === 'full' || mode === 'light') return tier !== mode;
+  return false;
+}
+
+/** The kicker: "Map · the answer’s pages", "Map · writing the answer",
+ *  "Map · Light · still drawing" (the still drawing names itself), "Map · your brain". */
+export function mapKicker(o) {
+  const x = o || {};
+  if (x.tier === 'still') return MAP_WORDS.kicker + ' · ' + MAP_WORDS.kickerStill;
+  if (x.streaming) return MAP_WORDS.kicker + ' · ' + MAP_WORDS.kickerWriting;
+  if (x.hasAnswer) return MAP_WORDS.kicker + ' · ' + MAP_WORDS.kickerAnswer;
+  return MAP_WORDS.kicker + ' · ' + MAP_WORDS.kickerBrain;
+}
+
+const countOk = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+
+/**
+ * The head line: "50 pages read, 8 quoted" (settled), "50 pages read, 4
+ * quoted so far" (streaming), "8 quoted" (an answer whose read count was not
+ * recorded), or the whole-brain line. "read" is said in words here and in
+ * Sources' head, where it first appears (CN-8).
+ */
+export function mapHeadline(o) {
+  const x = o || {};
+  if (!x.hasAnswer && !x.streaming) return MAP_WORDS.brainHeadline;
+  const quoted = countOk(x.quoted) ? x.quoted : 0;
+  const q = quoted + ' quoted' + (x.streaming ? ' so far' : '');
+  return countOk(x.read) ? plural(x.read, 'page', 'pages') + ' read, ' + q : q;
+}
+
+/** Sources' head when the map is available: "Sources · 8 quoted · 50 pages read for this answer". */
+export function sourcesHeadWords(o) {
+  const x = o || {};
+  const quoted = countOk(x.quoted) ? x.quoted : 0;
+  let s = 'Sources · ' + quoted + ' quoted' + (x.streaming ? ' so far' : '');
+  if (countOk(x.read)) s += ' · ' + plural(x.read, 'page', 'pages') + ' read for this answer';
+  return s;
+}
+
+/**
+ * The text an answer has written so far, cut before a `[source:` marker that
+ * has not closed yet. shared/markdown.js matches `[source:…]` up to the next
+ * `]`, so an open marker mid-stream would run on to a LATER bracket and name
+ * the wrong page; cutting it out means a provisional badge only ever comes
+ * from a marker the model finished writing.
+ */
+export function closedCitationText(text) {
+  const t = typeof text === 'string' ? text : '';
+  const open = t.lastIndexOf('[source:');
+  if (open === -1) return t;
+  const close = t.indexOf(']', open);
+  return close === -1 ? t.slice(0, open) : t;
+}
+
+/**
+ * The provisional Sources while an answer streams: the answer renderer run
+ * over the closed text. With the `read` frame's pages known, a citation is a
+ * page only when it is one of the pages read (strict); with no frame (an older
+ * server) the renderer's own path-shape rule decides. `render` is
+ * shared/answer.js renderAnswer, injected so this module stays pure.
+ *   → [{ n, path, title, type }]
+ */
+export function provisionalSources(text, readPages, render) {
+  if (typeof render !== 'function') return [];
+  const pages = Array.isArray(readPages) ? readPages.filter((p) => typeof p === 'string') : undefined;
+  let out = null;
+  try { out = render(closedCitationText(text), pages ? { pages } : {}); } catch { out = null; }
+  const list = out && Array.isArray(out.sources) ? out.sources : [];
+  return list.map((s) => ({ n: s.n, path: s.path, title: s.title, type: s.type }));
+}
+
+/**
+ * Which quoted pages link to none of the other quoted pages (CN-18's dashed
+ * ring and Sources' "not linked to the other quoted pages"). Read from the
+ * map's own layout (`nodes[].path`, `edges[[i, j]]`), the same graph the map
+ * draws. A page the layout does not hold, or no layout at all, is NOT claimed
+ * unlinked: nothing is said that the app cannot back. One quoted page has no
+ * "others" and is never unlinked.
+ *   → Set of paths that are unlinked
+ */
+export function unlinkedPaths(paths, layout) {
+  const out = new Set();
+  const list = Array.isArray(paths) ? paths.filter((p) => typeof p === 'string') : [];
+  if (list.length < 2 || !layout || !Array.isArray(layout.nodes) || !Array.isArray(layout.edges)) return out;
+  const id = new Map();
+  for (const nd of layout.nodes) {
+    if (nd && typeof nd.path === 'string' && Number.isInteger(nd.id)) id.set(nd.path, nd.id);
+  }
+  const ids = list.map((p) => (id.has(p) ? id.get(p) : null));
+  const want = new Set(ids.filter((v) => v !== null));
+  const linked = new Set();
+  for (const e of layout.edges) {
+    if (!Array.isArray(e) || e.length < 2) continue;
+    const a = e[0];
+    const b = e[1];
+    if (a === b || !want.has(a) || !want.has(b)) continue;
+    linked.add(a);
+    linked.add(b);
+  }
+  list.forEach((p, i) => { if (ids[i] !== null && !linked.has(ids[i])) out.add(p); });
+  return out;
+}
+
+/** How many pages link to a page, from the layout (Pro's "linked from N pages"), by path. */
+export function linkCounts(layout) {
+  const out = new Map();
+  if (!layout || !Array.isArray(layout.nodes)) return out;
+  for (const nd of layout.nodes) {
+    if (nd && typeof nd.path === 'string' && countOk(nd.degree)) out.set(nd.path, { degree: nd.degree, hub: nd.hub === true });
+  }
+  return out;
+}
+
+/**
+ * What `stage.settle` receives: the FINAL Sources, number for number — the
+ * final numbering governs (CN-7). `sources` is the list the thread's paint
+ * drew under the answer (shared/answer.js renderAnswer over the final answer
+ * and `citedPages`), so every badge n has Sources row n with the same title.
+ *   → [{ n, ref: { domain, path }, title, linked }]
+ */
+export function settleList(sources, domain, unlinked) {
+  const list = Array.isArray(sources) ? sources : [];
+  const loose = unlinked instanceof Set ? unlinked : new Set();
+  return list
+    .filter((s) => s && Number.isInteger(s.n) && s.n >= 1 && typeof s.path === 'string' && s.path)
+    .map((s) => ({ n: s.n, ref: { domain: String(domain || ''), path: s.path }, title: String(s.title || s.path), linked: !loose.has(s.path) }));
+}
+
+/**
+ * The calls that bring the stage from what it shows to `next` provisional
+ * Sources while streaming: a `cite` for every number that is new or now names
+ * another page. Numbers only grow while the text grows, but a cut marker can
+ * re-number, so a changed path is cited again.
+ *   → [{ n, ref }]
+ */
+export function citeDiff(shown, next, domain) {
+  const had = new Map();
+  for (const s of Array.isArray(shown) ? shown : []) if (s && Number.isInteger(s.n)) had.set(s.n, s.path);
+  const out = [];
+  for (const s of Array.isArray(next) ? next : []) {
+    if (!s || !Number.isInteger(s.n)) continue;
+    if (had.get(s.n) !== s.path) out.push({ n: s.n, ref: { domain: String(domain || ''), path: s.path }, title: String(s.title || s.path) });
+  }
+  return out;
+}
+
+/** The `new` tag on the Map button (CN-3): until the map is first opened, or 30 days. */
+export const NEW_TAG_DAYS = 30;
+export function showNewTag(seen, now) {
+  const s = seen && typeof seen === 'object' ? seen : {};
+  if (s.opened === true) return false;
+  const first = typeof s.firstSeenAt === 'number' && Number.isFinite(s.firstSeenAt) ? s.firstSeenAt : null;
+  if (first === null) return true;
+  return (now - first) < NEW_TAG_DAYS * 24 * 3600 * 1000;
+}
+
+/** The split needs room: below this window width the map opens full screen inside the app. */
+export const SPLIT_MIN_WIDTH = 1000;
+export function layoutFor(width, wantFull) {
+  if (wantFull) return 'full';
+  return typeof width === 'number' && width < SPLIT_MIN_WIDTH ? 'full' : 'split';
+}
+
+/** The answer the map shows: the one "Show on the map" picked, else the newest answer. */
+export function answerIndexFor(thread, picked) {
+  const t = Array.isArray(thread) ? thread : [];
+  const ok = (i) => Number.isInteger(i) && i >= 0 && i < t.length && t[i] && t[i].role === 'assistant' && !t[i].error;
+  if (ok(picked)) return picked;
+  for (let i = t.length - 1; i >= 0; i--) if (ok(i)) return i;
+  return null;
+}
+
+/** The question an answer at `index` answered (the user message before it), or ''. */
+export function questionFor(thread, index) {
+  const t = Array.isArray(thread) ? thread : [];
+  for (let i = Math.min(index, t.length) - 1; i >= 0; i--) {
+    if (t[i] && t[i].role === 'user' && typeof t[i].content === 'string') return t[i].content;
+  }
+  return '';
+}
+
+/** Read pages from the answer's own record: the count the server persisted (`read.pages`), or null. */
+export function readCountOf(m) {
+  const r = m && m.read && typeof m.read === 'object' ? m.read : null;
+  return r && countOk(r.pages) ? r.pages : null;
+}

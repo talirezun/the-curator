@@ -1,0 +1,530 @@
+#!/usr/bin/env node
+/**
+ * test-constellation-ask.js — the Map beside Ask (Constellation, package C;
+ * owner decisions CN-1 … CN-18, 2026-12-05). OFFLINE.
+ *
+ * Drives the REAL controller (views/chat/map.js) in plain Node — a small
+ * document (test-helpers/map-dom.js), a recording stage in place of
+ * shared/constellation/stage.js (the contract's API, CONTRACT §2), and a
+ * stubbed fetch for GET/POST /api/config/constellation and the layout route
+ * (CONTRACT §1) — plus the REAL answer renderer and the REAL Ask head
+ * (views/chat.js renderMain, lifted).
+ *
+ *   §1  T6b one name — no app string says "Constellation", "Flat", "hub" or
+ *       "dimmed"; the setting reads Auto · Full · Light · Off; the still
+ *       drawing's kicker reads "Light · still drawing"
+ *   §2  T4  citation reconciliation — provisional badges come from CLOSED
+ *       markers in the streaming text, numbered by the answer renderer; at
+ *       `done` the FINAL Sources govern: a citation the final answer dropped
+ *       loses its badge and a re-numbered page moves
+ *   §3  T2  never visual-only — every badge n has Sources row n with the same
+ *       title; Sources exist with the map open (split, full screen), closed,
+ *       at every drawing level and Off; full screen floats the same rows
+ *   §4  T12 parity both modes over the REAL renderMain head, the thread's
+ *       Sources and the map's band (pageParityFaults); Pro adds only data
+ *   §5  the setting: Map on/off remembered on this computer, the tier written
+ *       back, Off removes the Map button and leaves Sources byte-identical
+ *   §6  keyboard: Esc leaves full screen, but never while the reader is up;
+ *       a badge press opens the reader with focus to return to it
+ *   §7  Settings › General "Map beside Ask"
+ *
+ *   node scripts/test-constellation-ask.js
+ */
+import { register } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { makeDocument } from './test-helpers/map-dom.js';
+import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
+
+// shared/markdown.js imports `icon` from ../app.js (the browser shell): a
+// stand-in, so the REAL answer renderer and the controller load in Node.
+const HOOK = `export async function resolve(s, c, n) {
+  if (s === '../app.js' && c.parentURL && /\\/shared\\/[a-z-]+\\.js$/.test(c.parentURL)) {
+    return { url: 'data:text/javascript,' + encodeURIComponent('export const icon = () => "";'), shortCircuit: true };
+  }
+  return n(s, c);
+}`;
+register('data:text/javascript,' + encodeURIComponent(HOOK));
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const url = (p) => pathToFileURL(join(ROOT, p)).href;
+
+let pass = 0;
+let fail = 0;
+function ok(cond, name, detail) {
+  if (cond) { pass++; console.log('  ✓ ' + name); } else { fail++; console.log('  ✗ ' + name + (detail !== undefined ? '\n      ' + String(detail).slice(0, 900) : '')); }
+}
+const section = (t) => console.log('\n' + t);
+const words = (h) => textOf(parseHtml(String(h))).replace(/\s+/g, ' ').trim();
+const flush = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
+
+// ── the world ───────────────────────────────────────────────────────────────
+const store = new Map();
+globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+let rafQueue = [];
+globalThis.requestAnimationFrame = (fn) => { rafQueue.push(fn); return rafQueue.length; };
+globalThis.cancelAnimationFrame = () => {};
+const runRaf = () => { const q = rafQueue; rafQueue = []; q.forEach((f) => f()); };
+const winListeners = {};
+globalThis.window = {
+  innerWidth: 1440,
+  addEventListener: (t, fn) => { (winListeners[t] = winListeners[t] || []).push(fn); },
+  removeEventListener: (t, fn) => { winListeners[t] = (winListeners[t] || []).filter((f) => f !== fn); },
+  matchMedia: () => ({ matches: false }),
+};
+globalThis.queueMicrotask = globalThis.queueMicrotask || ((f) => Promise.resolve().then(f));
+
+const D = 'early-computing';
+// A layout of the domain (CONTRACT §1): ENIAC links to nothing quoted, the
+// Analytical Engine and the punched card link to each other.
+const LAYOUT = {
+  domain: D, ready: true, key: 'k1', version: 1, count: 5,
+  nodes: [
+    { id: 0, path: 'entities/eniac.md', title: 'ENIAC', kind: 'entity', degree: 2, hub: false, x: 0, y: 0, z: 0 },
+    { id: 1, path: 'concepts/punched-card.md', title: 'Punched Card', kind: 'concept', degree: 135, hub: true, x: 0, y: 0, z: 0 },
+    { id: 2, path: 'entities/analytical-engine.md', title: 'Analytical Engine', kind: 'entity', degree: 7, hub: false, x: 0, y: 0, z: 0 },
+    { id: 3, path: 'summaries/catalogue-echo.md', title: 'Catalogue Echo', kind: 'summary', degree: 1, hub: false, x: 0, y: 0, z: 0 },
+    { id: 4, path: 'entities/ada-lovelace.md', title: 'Ada Lovelace', kind: 'entity', degree: 4, hub: false, x: 0, y: 0, z: 0 },
+  ],
+  edges: [[1, 2], [2, 4], [0, 4]],
+  bridges: [],
+};
+let serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+const posts = [];
+let layoutAsks = 0;
+globalThis.fetch = async (u, init) => {
+  const method = (init && init.method) || 'GET';
+  const json = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+  if (u === '/api/config/constellation') {
+    if (method === 'POST') {
+      const body = JSON.parse(init.body);
+      posts.push(body);
+      serverSetting = Object.assign({}, serverSetting, body);
+      return json(200, serverSetting);
+    }
+    return json(200, serverSetting);
+  }
+  if (u === '/api/constellation/' + D + '/layout') { layoutAsks++; return json(200, LAYOUT); }
+  return json(404, { code: 'not-here' });
+};
+
+const A = await import(url('src/public/next/shared/answer.js'));
+const MM = await import(url('src/public/next/views/chat/map-model.js'));
+const P = await import(url('src/public/next/views/chat/page.js'));
+const SET = await import(url('src/public/next/views/settings/map-setting.js'));
+const { createMapController } = await import(url('src/public/next/views/chat/map.js'));
+
+/** A recording stage with the contract's API (CONTRACT §2). Its badges are the
+ *  numbers it currently shows: `cite` pins one, `settle` replaces them all,
+ *  `beginAnswer`/`showBrain` clear them. */
+function makeStage() {
+  const calls = [];
+  const badges = new Map();
+  const st = {
+    calls, badges, opts: null, tier: 'full', tierReason: '',
+    showBrain() { calls.push(['showBrain']); badges.clear(); },
+    beginAnswer(o) { calls.push(['beginAnswer', o]); badges.clear(); },
+    read(pages) { calls.push(['read', pages.map((r) => r.path)]); },
+    cite(n, ref) { calls.push(['cite', n, ref.path]); badges.set(n, { path: ref.path, title: null, linked: true }); },
+    settle(o) { calls.push(['settle', o]); badges.clear(); for (const c of o.cited) badges.set(c.n, { path: c.ref.path, title: c.title, linked: c.linked }); },
+    connect() {}, setMode() {}, focusBadge() {}, resize() { calls.push(['resize']); }, destroy() { calls.push(['destroy']); },
+  };
+  return st;
+}
+
+/** One Ask page: a document, chat's state, the REAL controller, a thread paint
+ *  that does what views/chat.js renderThreadOnly does for Sources. */
+function makeAsk(o = {}) {
+  const doc = makeDocument('<div id="view-root"><div class="main-inner"><div id="chat-head"><div class="kit-op-acts"></div></div>' +
+    '<div id="chat-thread"></div></div></div><div class="reader-scrim"></div>');
+  globalThis.document = doc;
+  const state = {
+    activeDomain: D, activeConversationId: 'conv-1', sending: false, thread: [],
+    domains: [{ slug: D, displayName: 'Early Computing', identitySlot: 2 }],
+  };
+  const stage = makeStage();
+  let proOn = !!o.pro;
+  const opened = [];
+  const answerSources = new Map();
+  const paint = () => {
+    answerSources.clear();
+    let html = '';
+    state.thread.forEach((m, i) => {
+      if (m.role !== 'assistant') return;
+      const r = A.renderAnswer(m.content || '', { titles: m.citationTitles || null, citations: m.citations || [], pages: m.citedPages });
+      answerSources.set(i, r.sources);
+      html += '<div class="chat-msg chat-msg-assistant" data-msg-index="' + i + '">' +
+        A.sourcesHtml(r.sources, r.mentions, Object.assign({ detail: proOn },
+          typeof state.mapSourcesFor === 'function' ? state.mapSourcesFor(i, m, r.sources) : null)) + '</div>';
+    });
+    if (state.sending) html += '<div class="chat-msg chat-msg-assistant chat-msg-thinking"><div id="chat-stream-slot"></div></div>';
+    doc.getElementById('chat-thread').innerHTML = html;
+    if (typeof state.mapAfterPaint === 'function') state.mapAfterPaint(1, answerSources);
+  };
+  const ctl = createMapController({
+    state,
+    openPage: (ref, title, back) => opened.push({ ref, title, back }),
+    repaintThread: paint,
+    openSettings: () => opened.push({ settings: true }),
+    importStage: async () => ({ mountStage: async (host, opts) => { stage.opts = opts; stage.host = host; return stage; } }),
+    isPro: () => proOn,
+  });
+  return { doc, state, stage, ctl, paint, opened, answerSources, setPro: (v) => { proOn = !!v; } };
+}
+
+// The turn the suite streams. The model cites ENIAC, the punched card and a
+// catalogue line; the server's final answer drops the catalogue citation (as
+// stripCatalogueEcho does) and cites the Analytical Engine instead, so the
+// FINAL number 3 names another page than the provisional 3.
+const READ = ['entities/eniac.md', 'concepts/punched-card.md', 'entities/analytical-engine.md', 'summaries/catalogue-echo.md', 'entities/ada-lovelace.md'];
+const CHUNKS = [
+  'ENIAC computed fast [source: entities/eniac.md]. Cards [source: concepts/punch',
+  'ed-card.md] fed the engine. A catalogue line [source: summaries/catalogue-echo.md].',
+];
+const FINAL = 'ENIAC computed fast [source: entities/eniac.md]. Cards [source: concepts/punched-card.md] fed the engine ' +
+  '[source: entities/analytical-engine.md].';
+const DONE = {
+  type: 'done', answer: FINAL,
+  citations: ['entities/eniac.md', 'concepts/punched-card.md', 'entities/analytical-engine.md'],
+  citedPages: ['entities/eniac.md', 'concepts/punched-card.md', 'entities/analytical-engine.md'],
+  citationTitles: { 'entities/eniac.md': 'ENIAC', 'concepts/punched-card.md': 'Punched Card', 'entities/analytical-engine.md': 'Analytical Engine' },
+};
+const QUESTION = 'How did early machines compute?';
+
+/** Ask one question with the map open; returns the cite calls seen mid-stream. */
+async function askOnce(w) {
+  w.state.sending = true;
+  w.state.thread.push({ role: 'user', content: QUESTION });
+  const onFrame = w.state.mapBeginTurn({ domain: D, question: QUESTION });
+  w.paint();
+  onFrame({ type: 'read', domain: D, pages: READ });
+  runRaf();
+  const afterFirst = [];
+  onFrame({ type: 'content', text: CHUNKS[0] });
+  runRaf();
+  afterFirst.push(...w.stage.calls.filter((c) => c[0] === 'cite').map((c) => c[1] + '=' + c[2]));
+  const liveAfterFirst = w.doc.getElementById('chat-map-live-sources');
+  const liveHtml1 = liveAfterFirst ? liveAfterFirst.innerHTML : '';
+  onFrame({ type: 'content', text: CHUNKS[1] });
+  runRaf();
+  const cites = w.stage.calls.filter((c) => c[0] === 'cite').map((c) => c[1] + '=' + c[2]);
+  onFrame(DONE);
+  w.state.sending = false;
+  w.state.thread.push({ role: 'assistant', content: DONE.answer, citations: DONE.citations, citedPages: DONE.citedPages, citationTitles: DONE.citationTitles,
+    read: { intent: 'explanation', pages: READ.length, pageChars: 1000, pageBudget: 60000, cataloguePages: 23, catalogueChars: 900, catalogueBudget: 12000 } });
+  w.paint();
+  await flush();
+  return { afterFirst, cites, liveHtml1 };
+}
+const lastSettle = (st) => { const s = st.calls.filter((c) => c[0] === 'settle'); return s.length ? s[s.length - 1][1].cited : null; };
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§1 T6b ONE NAME — "Map" on every screen, the approved words only');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const FORBIDDEN = /constellation|\bflat\b|\bhubs?\b|dimmed/i;
+  const strings = [
+    ...Object.values(MM.MAP_WORDS),
+    SET.MAP_SETTING_TITLE, SET.MAP_SETTING_LEDE, ...SET.MAP_CHOICES.flatMap((c) => [c.label, c.line]),
+  ];
+  const bad = strings.filter((s) => FORBIDDEN.test(s));
+  ok(bad.length === 0, '★ no word the map shows says Constellation, Flat, hub or dimmed', bad.join(' | '));
+  const rendered = [
+    P.mapButtonHtml({ open: true, isNew: true }),
+    ...['full', 'light', 'still'].flatMap((t) => [true, false].map((s) => P.mapHeadHtml({ streaming: s, hasAnswer: !s, read: 50, quoted: 8, domainName: 'Early Computing', tier: t, mode: 'auto', full: s, tipOpen: true }))),
+    SET.mapSettingBodyHtml({ mode: 'auto', tier: 'still' }), P.mapFailedHtml(),
+  ].map(words).join(' ');
+  ok(!FORBIDDEN.test(rendered), '★ and no rendered band, button, setting or failure says them either', (rendered.match(FORBIDDEN) || [''])[0]);
+  ok(SET.MAP_CHOICES.map((c) => c.label).join(' · ') === 'Auto · Full · Light · Off', '★ the setting reads Auto · Full · Light · Off');
+  ok(MM.mapKicker({ tier: 'still', hasAnswer: true }) === 'Map · Light · still drawing', '★ the still drawing\'s kicker reads "Map · Light · still drawing"');
+  ok(SET.MAP_SETTING_TITLE === 'Map beside Ask' && MM.MAP_WORDS.button === 'Map' && MM.MAP_WORDS.showOnMap === 'Show on the map', 'one name: Map, Show on the map, Map beside Ask');
+  ok(/aria-pressed="true"/.test(P.mapButtonHtml({ open: true })) && !/Map on/.test(words(P.mapButtonHtml({ open: true }))), 'the button keeps the word Map and shows its pressed state (never "Map on")');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§2 T4 CITATION RECONCILIATION — provisional while streaming, the final Sources govern');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  ok(MM.closedCitationText('a [source: x.md] b [source: y') === 'a [source: x.md] b ', 'a half-written [source: is cut before the renderer sees it');
+  ok(MM.closedCitationText('a [source: x.md]') === 'a [source: x.md]', 'a closed marker is kept');
+
+  const w = makeAsk();
+  await w.ctl.load();
+  w.doc.getElementById('chat-map-btn').click();
+  await flush();
+  ok(w.ctl.isOpen && !!w.stage.opts, 'pressing Map opens the map and mounts the stage');
+  const r = await askOnce(w);
+  ok(r.afterFirst.join(',') === '1=entities/eniac.md', '★ mid-stream: only the CLOSED marker is pinned (badge 1); the half-written punched-card marker is not', r.afterFirst.join(','));
+  ok(r.cites.join(',') === '1=entities/eniac.md,2=concepts/punched-card.md,3=summaries/catalogue-echo.md',
+    'provisional badges follow the renderer\'s numbering as markers close', r.cites.join(','));
+  ok(w.stage.calls.some((c) => c[0] === 'read' && c[1].length === READ.length), 'the `read` frame lights the pages read (no numbers)');
+  ok(/Sources · 1 quoted so far · 5 pages read for this answer/.test(words(r.liveHtml1)) && /more as the answer quotes them/.test(words(r.liveHtml1)),
+    'while streaming the thread shows the provisional Sources with the same numbers ("so far", "more as the answer quotes them")', words(r.liveHtml1));
+  const final = w.answerSources.get(1);
+  const settled = lastSettle(w.stage);
+  ok(!!settled && settled.map((c) => c.n + '=' + c.ref.path).join(',') === final.map((s) => s.n + '=' + s.path).join(','),
+    '★ at done the stage is settled to EXACTLY the final Sources, number for number', JSON.stringify(settled));
+  ok(![...w.stage.badges.values()].some((b) => b.path === 'summaries/catalogue-echo.md'), '★ a citation the final answer dropped loses its badge');
+  ok(w.stage.badges.get(3) && w.stage.badges.get(3).path === 'entities/analytical-engine.md', '★ the re-numbered 3 now names the final page 3 (the final numbering governs)');
+  const settleIdx = w.stage.calls.findIndex((c) => c[0] === 'settle');
+  const beginAfter = w.stage.calls.slice(settleIdx - 1).filter((c) => c[0] === 'beginAnswer').length;
+  ok(beginAfter === 0, 'the live answer settles in place: no second beginAnswer between the stream and the settle (the layout stays where it was, CN-18)');
+  ok(!w.doc.getElementById('chat-map-live-sources'), 'the provisional Sources go when the final Sources are painted');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§3 T2 NEVER VISUAL-ONLY — every badge has its Sources row, in every state');
+// ═════════════════════════════════════════════════════════════════════════
+const rowsOf = (root) => root.querySelectorAll('[data-source-n]').map((b) => ({
+  n: Number(b.getAttribute('data-source-n')),
+  title: (b.querySelector('.page-chip-label') || { textContent: '' }).textContent,
+  sub: (b.querySelector('.page-chip-sub') || { textContent: '' }).textContent,
+}));
+function badgesMatch(w, root) {
+  const rows = rowsOf(root);
+  const miss = [];
+  for (const [n, b] of w.stage.badges) {
+    const row = rows.find((x) => x.n === n);
+    if (!row || row.title !== b.title) miss.push(n + ':' + b.title + ' vs ' + (row ? row.title : 'none'));
+  }
+  return { ok: w.stage.badges.size > 0 && miss.length === 0, miss, rows };
+}
+{
+  const w = makeAsk();
+  await w.ctl.load();
+  w.ctl.open();
+  await flush();
+  await askOnce(w);
+  const thread = w.doc.getElementById('chat-thread');
+  let m = badgesMatch(w, thread);
+  ok(m.ok, '★ split view: every badge n has Sources row n with the same title', m.miss.join(', '));
+  const eniac = m.rows.find((x) => x.n === 1);
+  ok(/not linked to the other quoted pages/.test(eniac.sub) && w.stage.badges.get(1).linked === false,
+    '★ the page the map rings (linked: false) says "not linked to the other quoted pages" in Sources, and only it', JSON.stringify(m.rows));
+  ok(m.rows.filter((x) => x.sub).length === 1, 'the linked pages carry no such line');
+  // Nothing is claimed that the map cannot back: a page the layout does not
+  // hold, no layout at all, or a single quoted page is never "not linked".
+  const un = MM.unlinkedPaths(['entities/eniac.md', 'concepts/not-in-layout.md', 'entities/ada-lovelace.md'], LAYOUT);
+  ok(un.has('entities/eniac.md') === false && un.has('entities/ada-lovelace.md') === false && un.has('concepts/not-in-layout.md') === false,
+    '★ a page missing from the layout is never claimed unlinked (and ENIAC–Ada are linked)', [...un].join(','));
+  ok(MM.unlinkedPaths(['entities/eniac.md', 'concepts/punched-card.md'], null).size === 0 && MM.unlinkedPaths(['entities/eniac.md'], LAYOUT).size === 0,
+    'no layout, or one quoted page: nothing is claimed');
+  ok(/Sources · 3 quoted · 5 pages read for this answer/.test(words(thread.innerHTML)) && !!thread.querySelector('[data-map-show]'),
+    'Sources\' head says "3 quoted · 5 pages read" and offers Show on the map');
+
+  for (const t of ['light', 'still', 'full']) {
+    w.stage.opts.onTierChange(t, 'test');
+    w.paint();
+    m = badgesMatch(w, w.doc.getElementById('chat-thread'));
+    ok(m.ok, '★ drawing level "' + t + '": Sources still list every badge', m.miss.join(', '));
+  }
+  ok(posts.some((p) => p.tier === 'still'), 'a level the stage steps to is remembered on this computer (POST {tier})');
+
+  w.doc.getElementById('chat-map-full').click();
+  ok(w.doc.documentElement.getAttribute('data-chat-map') === 'full', 'Full screen covers the window inside the app');
+  const panel = w.doc.querySelector('.chp-map-panel');
+  m = panel ? badgesMatch(w, panel) : { ok: false, miss: ['no panel'] };
+  ok(m.ok, '★ full screen covers the thread, so the answer\'s pages float on the stage with the same numbers and titles', m.miss.join(', '));
+  w.doc.getElementById('chat-map-full').click();
+
+  w.doc.getElementById('chat-map-close').click();
+  ok(!w.ctl.isOpen && !w.doc.getElementById('chat-map'), 'Close takes the map away');
+  const closed = rowsOf(w.doc.getElementById('chat-thread'));
+  ok(closed.length === 3 && closed.every((x) => !x.sub), '★ map closed: Sources are all there (no ring, so no ring words)');
+  ok(w.doc.activeElement === w.doc.getElementById('chat-map-btn'), 'focus returns to the Map button on close');
+
+  // Off: no button, Sources byte-identical to a page with no map at all.
+  serverSetting = { mode: 'off', mapOpen: false, tier: null };
+  await w.ctl.load();
+  w.paint();
+  const offHtml = w.doc.getElementById('chat-thread').innerHTML;
+  const m1 = w.state.thread[1];
+  const r = A.renderAnswer(m1.content, { titles: m1.citationTitles, citations: m1.citations, pages: m1.citedPages });
+  ok(!w.doc.getElementById('chat-map-btn') && w.state.mapButtonHtml === '', '★ Off: no Map button');
+  ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Sources · 3 pages/.test(words(offHtml)) && !/Show on the map|quoted/.test(words(offHtml)),
+    '★ Off: Sources are there, exactly as Ask said them before ("Sources · 3 pages")');
+  ok(A.sourcesHtml(r.sources, r.mentions, Object.assign({ detail: false }, w.state.mapSourcesFor(1, m1, r.sources))) === A.sourcesHtml(r.sources, r.mentions, { detail: false }),
+    '★ Off: the Sources markup is byte-identical to the renderer with no map slot');
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  w.ctl.destroy();
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§4 T12 PARITY — both modes over the REAL head, the thread\'s Sources and the map\'s band');
+// ═════════════════════════════════════════════════════════════════════════
+const CHAT = readFileSync(join(ROOT, 'src/public/next/views/chat.js'), 'utf8');
+function extract(source, name) {
+  const marker = new RegExp(`(?:^|\\n)(?:async\\s+)?function ${name}\\s*\\(`);
+  const m = marker.exec(source);
+  if (!m) throw new Error(`extract: "${name}" not found`);
+  const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
+  let p = source.indexOf('(', start); let pd = 0;
+  for (; p < source.length; p++) { if (source[p] === '(') pd++; else if (source[p] === ')') { pd--; if (pd === 0) { p++; break; } } }
+  let i = source.indexOf('{', p); let d = 0;
+  for (; i < source.length; i++) { if (source[i] === '{') d++; else if (source[i] === '}') { d--; if (d === 0) { i++; break; } } }
+  return source.slice(start, i);
+}
+const extractConst = (source, name) => new RegExp(`(?:^|\\n)const ${name} = [^\\n]*;`).exec(source)[0].trim();
+const CM = await import(url('src/public/next/views/chat/model.js'));
+const { identitySlotClass } = await import(url('src/public/next/shared/sidebar.js'));
+const { ageWordsFor } = await import(url('src/public/next/shared/age-ticker.js'));
+const { fmtTokens } = await import(url('src/public/next/shared/format.js'));
+const { explainerHtml } = await import(url('src/public/next/shared/explainer.js'));
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** views/chat.js renderMain, lifted and run (the head, both modes). */
+function paintMain(state, pro) {
+  let html = '';
+  const src = 'let myMountToken = 1;\n' +
+    ['COMPILE_MIN_USER_MESSAGES', 'CHAT_INFO', 'PROMPT_HISTORY_MESSAGES'].map((n) => extractConst(CHAT, n)).join('\n') + '\n' +
+    ['renderCompileButtonHtml', 'compileTurnCounts', 'compileCaptionText', 'compileControlHtml', 'activeConversationRow',
+      'chatHeadTitle', 'lastAnswerProject', 'chatHeadSentence', 'chatHeadModel', 'renderMain'].map((n) => extract(CHAT, n)).join('\n') +
+    '\nreturn renderMain;';
+  new Function('document', 'state', 'isCurrentMount', 'setMain', 'escapeHtml', 'icon', 'renderViewHeader', 'gatedLoader', 'bootGate',
+    'emptyCard', 'navigate', 'renderComposerHtml', 'wireComposer', 'renderThreadOnly', 'tickAgesNow', 'startCompile',
+    'reportAsyncActionFailure', 'onThreadCitationClick', 'identitySlotClass', 'ageWordsFor', 'explainerHtml',
+    'isPro', 'chatHeadHtml', 'proHeadSentence', 'fmtTokens', src)(
+    { getElementById: () => null }, Object.assign({ booted: true, loadError: null, compileBusy: false, compilePct: 0, compileKeyAttrs: '', compileKeyLineHtml: '',
+      conversations: [{ id: 'conv-1', domain: D, title: 'Early machines', createdAt: '2026-12-01T10:00:00.000Z' }] }, state),
+    () => true, (h) => { html = h; }, esc, () => '<svg></svg>', () => '', () => '', null,
+    () => '', () => {}, () => '<div class="composer-stub"></div>', () => {}, () => {}, () => 0, () => {}, () => {}, () => {},
+    identitySlotClass, ageWordsFor, explainerHtml, () => pro, P.chatHeadHtml, CM.proHeadSentence, fmtTokens)(1);
+  return html;
+}
+{
+  const w = makeAsk();
+  await w.ctl.load();
+  w.ctl.open();
+  await flush();
+  await askOnce(w);
+  w.stage.opts.onTierChange('still', 'software');
+  const capture = (pro) => {
+    w.setPro(pro);
+    w.paint();
+    return {
+      head: paintMain(w.state, pro),
+      thread: w.doc.getElementById('chat-thread').innerHTML,
+      map: w.doc.querySelector('.chp-map-headhost').innerHTML,
+    };
+  };
+  const simple = capture(false);
+  const pro = capture(true);
+  const faults = pageParityFaults({ simpleTabs: simple, proTabs: pro });
+  ok(faults.length === 0, '★ every warning, state and outcome Pro shows is in Simple (pageParityFaults)', faults.join('\n'));
+  ok(/id="chat-map-btn"/.test(simple.head) && /id="chat-map-btn"/.test(pro.head), '★ the REAL head draws the Map button in both modes, before Save to wiki');
+  ok(simple.head.indexOf('chat-map-btn') < simple.head.indexOf('Save to wiki'), 'the Map button sits before Save to wiki');
+  const sw = words(simple.map + simple.thread);
+  ok(/Running lighter on this computer/.test(sw), '★ Simple: the grey tier line (a state of this computer, CN-1)');
+  ok(/markerShape|kit-mk-off/.test(simple.map) && !/kit-mk-needs-you|attention/.test(simple.map), 'the tier line is the off/unknown ○, never amber (CN-17)');
+  ok(/not linked to the other quoted pages/.test(sw), '★ Simple: the unlinked words (honest data, both modes)');
+  const pw = words(pro.thread);
+  ok(/linked from 135 pages/.test(pw) && !/linked from/.test(sw), '★ Pro adds "linked from N pages" per source (data only)');
+  ok(/Also read · 2 pages/.test(pw) && /Ada Lovelace/.test(pw) && !/Also read/.test(sw), '★ Pro adds "Also read · 2 pages", the read-not-quoted pages by name');
+  ok(/concepts\/punched-card\.md/.test(pw) && /page-chip-meta/.test(pro.thread), 'Pro shows each source\'s type and file');
+  // CONTROL: the guard can fire on the map's band.
+  const planted = pro.map.replace('</header>', '<p class="chp-map-warn">Planted only in Pro</p></header>');
+  ok(pageParityFaults({ simpleTabs: simple, proTabs: Object.assign({}, pro, { map: planted }) }).some((f) => /Planted only in Pro/.test(f)),
+    'CONTROL: a warning only Pro draws on the map IS reported');
+  w.ctl.destroy();
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§5 THE SETTING — remembered on this computer; the new tag; Off');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  store.clear();
+  posts.length = 0;
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  const w = makeAsk();
+  ok(w.state.mapButtonHtml === '', 'before the setting is read the first time, no button is guessed (the kept value starts Off)');
+  await w.ctl.load();
+  const b = w.doc.getElementById('chat-map-btn');
+  ok(!!b && /new/.test(b.textContent) && b.getAttribute('aria-pressed') === 'false', 'Auto, never opened: the Map button with its neutral "new" word, not pressed');
+  b.click();
+  await flush();
+  ok(posts.some((p) => p.mapOpen === true), '★ opening remembers Map on for this computer (POST {mapOpen: true})');
+  ok(!/new/.test(w.doc.getElementById('chat-map-btn').textContent) && w.doc.getElementById('chat-map-btn').getAttribute('aria-pressed') === 'true',
+    'the first open retires "new"; the button is pressed');
+  ok(w.doc.documentElement.hasAttribute('data-no-sidebar') && w.doc.documentElement.getAttribute('data-chat-map') === 'split',
+    'split view: the conversation list folds away while the map is open (B1)');
+  w.ctl.destroy();
+  ok(!w.doc.documentElement.hasAttribute('data-chat-map') && !w.doc.documentElement.hasAttribute('data-no-sidebar'), 'leaving Ask puts the layout back');
+  // A fresh mount on this computer: the map opens again by itself.
+  const w2 = makeAsk();
+  await w2.ctl.load();
+  await flush();
+  ok(w2.ctl.isOpen, '★ with Map on remembered, the next visit opens the map (CN-3)');
+  ok(w2.doc.getElementById('chat-map-btn') && !/new/.test(w2.doc.getElementById('chat-map-btn').textContent), 'and the "new" word stays gone');
+  w2.doc.getElementById('chat-map-close').click();
+  ok(posts.some((p) => p.mapOpen === false), 'closing remembers Map off');
+  const seen = JSON.parse(store.get('curator-next-map-seen-v1'));
+  ok(MM.showNewTag({ firstSeenAt: Date.now() - 31 * 864e5 }, Date.now()) === false && MM.showNewTag({ firstSeenAt: Date.now() - 29 * 864e5 }, Date.now()) === true && seen.opened === true,
+    'the "new" word lasts 30 days at most');
+  ok(MM.layoutFor(900, false) === 'full' && MM.layoutFor(1440, false) === 'split', 'a narrow window opens the map full screen (no room for the split)');
+  ok(MM.tierLineShown('auto', 'light') && MM.tierLineShown('auto', 'still') && !MM.tierLineShown('auto', 'full')
+    && MM.tierLineShown('light', 'still') && !MM.tierLineShown('light', 'light') && !MM.tierLineShown('full', 'full'),
+    '★ the tier line shows exactly when the drawing level differs from the one the setting chose');
+  w2.ctl.destroy();
+}
+{
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  const doc = makeDocument('<div id="view-root"><div id="chat-head"><div class="kit-op-acts"></div></div><div id="chat-thread"></div></div>');
+  globalThis.document = doc;
+  const state = { activeDomain: D, sending: false, thread: [], domains: [] };
+  const ctl = createMapController({ state, repaintThread: () => {}, importStage: async () => { throw new Error('no WebGL here'); } });
+  await ctl.load();
+  ctl.open();
+  await flush();
+  const host = doc.querySelector('.chp-map-stage');
+  ok(ctl.failed && /The map could not load on this computer/.test(words(host.innerHTML)) && /Your answers and their Sources are not affected/.test(words(host.innerHTML)),
+    'a stage that cannot load says so in the map, and Ask is unaffected');
+  ctl.destroy();
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§6 KEYBOARD — Esc leaves full screen (never under the reader); a badge press returns focus');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  const w = makeAsk();
+  await w.ctl.load();
+  w.ctl.open();
+  await flush();
+  await askOnce(w);
+  w.ctl.setFull(true);
+  ok(w.doc.activeElement === w.doc.getElementById('chat-map-full') && /Leave full screen · Esc/.test(w.doc.getElementById('chat-map-full').textContent),
+    'Full screen moves focus to "Leave full screen · Esc"');
+  w.doc.querySelector('.reader-scrim').setAttribute('class', 'reader-scrim open');
+  w.doc.keydown('Escape');
+  ok(w.ctl.isFull, '★ Esc with the reader open closes the reader only (the map stays full screen)');
+  w.doc.querySelector('.reader-scrim').setAttribute('class', 'reader-scrim');
+  w.doc.keydown('Escape');
+  ok(!w.ctl.isFull && w.ctl.isOpen && w.doc.activeElement === w.doc.getElementById('chat-map-full'), '★ Esc leaves full screen; focus lands on Full screen');
+  // A badge the stage draws (a DOM button inside the stage) is pressed.
+  w.stage.host.innerHTML = '<button type="button" class="cst-badge" aria-label="Source 3: Analytical Engine">3</button>';
+  const badge = w.stage.host.querySelector('button');
+  badge.focus();
+  w.stage.opts.onPageOpen({ domain: D, path: 'entities/analytical-engine.md' });
+  const o = w.opened[w.opened.length - 1];
+  ok(o && o.ref.path === 'entities/analytical-engine.md' && o.title === 'Analytical Engine', '★ a badge press opens that page in the reader, titled as in Sources');
+  ok(o && o.back && o.back === badge.id && w.doc.getElementById(o.back) === badge, '★ the reader is told to give focus back to the badge on Esc');
+  w.ctl.destroy();
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§7 SETTINGS › GENERAL — "Map beside Ask"');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const auto = SET.mapSettingBodyHtml({ mode: 'auto', tier: 'full' });
+  ok(/Auto is drawing it Full on this computer/.test(words(auto)) && /kit-mk-ready/.test(auto), '★ one ✓ line says what Auto is doing here');
+  ok(/Auto is drawing it Light · still drawing on this computer/.test(words(SET.mapSettingBodyHtml({ mode: 'auto', tier: 'still' }))), 'and when it drew the still drawing');
+  ok(/Auto picks the level the first time the map opens/.test(words(SET.mapSettingBodyHtml({ mode: 'auto', tier: null }))), 'before the first open it says so, without a ✓');
+  for (const c of SET.MAP_CHOICES) ok(words(auto).includes(c.line), 'the line for ' + c.label + ' is drawn');
+  ok(/role="radiogroup"/.test(auto) && (auto.match(/role="radio"/g) || []).length === 4, 'the four choices are one kit segmented control');
+  ok(/Off on this computer/.test(words(SET.mapSettingBodyHtml({ mode: 'off' }))), 'Off says so');
+}
+
+console.log('\n' + '─'.repeat(60));
+console.log(`Passed: ${pass}   Failed: ${fail}`);
+if (fail) { console.log('❌ test-constellation-ask: ' + fail + ' failed'); process.exit(1); }
+console.log('✅ test-constellation-ask: all green');
