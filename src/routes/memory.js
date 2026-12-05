@@ -4217,6 +4217,170 @@ router.get('/:domain/:project/sessions', async (req, res) => {
   }
 });
 
+// ═════════════════════════════════════════════════════════════════════════
+// v4.13.0 (CONTRACT §1.9, §1.10): the Handoffs tab's two reads.
+//
+//   GET /:domain/:project/saves?days=7|30|all&offset&limit(≤500)
+//   GET /:domain/:project/handoff?stream&computer&at
+//
+// READ-ONLY. The store's read helpers (listProjectSaves, readHandoffAt) put
+// every path through resolveInsideState; a save's FULL text is served only
+// while it is kept (its pair's current save, or the one previous.md copy whose
+// stamp matches) — never another stream's text for an older save. `rowId` is
+// set only for a save made on THIS computer (§1.3, §6-2). Registered before
+// /:domain/:project.
+// ═════════════════════════════════════════════════════════════════════════
+const SAVES_DAYS = new Set(['7', '30', 'all']);
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+async function savesContext() {
+  const { installIdOf } = await import('../brain/tray-summary.js');
+  const { normaliseHarness, harnessRowLabel } = await import('../brain/harness-names.js');
+  const iu = await import('../brain/in-use.js');
+  let here = new Set();
+  try {
+    const { localInstallsHere } = await import('../brain/installs.js');
+    const store = ws();
+    const ids = [store.machineId(), ...(await localInstallsHere()).map((x) => x.machineId)].filter(Boolean);
+    here = new Set(ids);
+  } catch { here = new Set(); }
+  let sessions = [];
+  try {
+    const { readUsageLinesUnion } = await import('../brain/mcp-usage.js');
+    sessions = iu.sessionsFromUsage(await readUsageLinesUnion());
+  } catch { sessions = []; }
+  let connected = [];
+  try {
+    const os = (await import('node:os')).default;
+    const { collectMachineSetup } = await import('../brain/setup-check.js');
+    const home = process.env.CURATOR_TEST_SETUP_HOME || os.homedir();
+    connected = collectMachineSetup({ home, repo: '', skillsDir: null, domainsDir: (await import('../brain/config.js')).getDomainsDir(), repoSkills: null })
+      .filter((r) => (r.id === iu.CLAUDE_APP_ROW || r.id === iu.CLAUDE_CODE_ROW) && r.configured).map((r) => r.id);
+  } catch { connected = []; }
+  const keyOf = (m) => { const id = installIdOf(m); return id ? `install:${id}` : `host:${m}`; };
+  const hid = (raw) => { try { const n = raw ? normaliseHarness(raw) : null; return n && n.id ? n.id : null; } catch { return null; } };
+  const rowOf = (save, harnessId) => {
+    if (!harnessId || !here.has(save.machine)) return null;
+    return iu.rowOfSave({ at: save.at, harnessId }, { sessions, connected });
+  };
+  const labelOf = (id, raw) => { try { return id ? harnessRowLabel(id) : (raw || 'An agent harness'); } catch { return raw || id || ''; } };
+  return { keyOf, hid, rowOf, labelOf };
+}
+
+router.get('/:domain/:project/saves', async (req, res) => {
+  try {
+    const gate = await sessionStartGate(req, res);
+    if (!gate) return;
+    const { domain, project } = gate;
+    const days = String(req.query.days ?? '7');
+    if (!SAVES_DAYS.has(days)) return res.status(400).json({ ok: false, reason: 'invalid_days', error: 'days is 7, 30 or all.' });
+    const toInt = (v, d) => { const n = Number.parseInt(String(v ?? ''), 10); return Number.isFinite(n) && n >= 0 ? n : d; };
+    const offset = toInt(req.query.offset, 0);
+    const limit = Math.max(1, Math.min(500, toInt(req.query.limit, 500)));
+    const store = ws();
+    const r = await store.listProjectSaves(domain, { project });
+    if (!r || !r.ok) return res.status(400).json({ ok: false, reason: 'invalid_project', error: (r && r.message) || 'Could not read the saves.' });
+    const c = await savesContext();
+    const now = Date.now();
+    const from = days === 'all' ? null : now - Number(days) * DAY_MS;
+    const pairKey = (s, m) => `${s}\u0000${m}`;
+    const pairOf = new Map(r.pairs.map((p) => [pairKey(p.scope, p.machine), p]));
+    // Streams: one per (scope, machine) pair; ROLE `latest` = the newest stream
+    // of each harness, every other stream `older`.
+    const streams = r.pairs.map((p) => {
+      const harnessId = c.hid(p.currentHarness) || c.hid((r.saves.find((s) => s.scope === p.scope && s.machine === p.machine) || {}).harness);
+      const latestAt = Number.isFinite(p.currentAt) ? p.currentAt : null;
+      return {
+        stream: p.scope, machine: p.machine, computerKey: c.keyOf(p.machine), harnessId,
+        latestAt: latestAt === null ? null : new Date(latestAt).toISOString(),
+        headline: p.currentHeadline,
+        saves: r.saves.filter((s) => s.scope === p.scope && s.machine === p.machine).length,
+        role: 'older',
+      };
+    });
+    const newestPerHarness = new Map();
+    for (const s of streams) {
+      const k = s.harnessId || `raw:${s.stream}`;
+      const cur = newestPerHarness.get(k);
+      if (!cur || Date.parse(s.latestAt || 0) > Date.parse(cur.latestAt || 0)) newestPerHarness.set(k, s);
+    }
+    for (const s of newestPerHarness.values()) s.role = 'latest';
+    streams.sort((a, b) => (Date.parse(b.latestAt || 0) || 0) - (Date.parse(a.latestAt || 0) || 0));
+    const inWindow = r.saves.filter((s) => from === null || s.at >= from);
+    const perDayMap = new Map();
+    for (const s of inWindow) { const d = new Date(s.at).toISOString().slice(0, 10); perDayMap.set(d, (perDayMap.get(d) || 0) + 1); }
+    const perDay = [...perDayMap].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([date, count]) => ({ date, count }));
+    const page = inWindow.slice(offset, offset + limit).map((s) => {
+      const p = pairOf.get(pairKey(s.scope, s.machine));
+      const harnessId = c.hid(s.harness);
+      const rowId = c.rowOf(s, harnessId);
+      const full = !!p && ((Number.isFinite(p.currentAt) && p.currentAt === s.at) || (Number.isFinite(p.previousAt) && p.previousAt === s.at));
+      return {
+        at: new Date(s.at).toISOString(), stream: s.scope, machine: s.machine, computerKey: c.keyOf(s.machine),
+        harnessId, rowId, label: c.labelOf(rowId || harnessId, s.harness),
+        headline: s.headline, bytes: s.bytes, kept: full ? 'full' : 'headline',
+      };
+    });
+    const kept = r.pairs.length;
+    const latest = newestPerHarness.size;
+    res.json({
+      ok: true,
+      now: new Date(now).toISOString(),
+      window: { days: days === 'all' ? 'all' : Number(days), from: from === null ? null : new Date(from).toISOString() },
+      totals: {
+        saves: r.saves.length, kept, latest, older: Math.max(0, kept - latest), replaced: Math.max(0, r.saves.length - kept),
+        computers: new Set(r.pairs.map((p) => c.keyOf(p.machine))).size,
+        harnesses: new Set(streams.map((s) => s.harnessId).filter(Boolean)).size,
+      },
+      perDay,
+      saves: page,
+      offset, limit, total: inWindow.length,
+      streams,
+      partial: r.partial === true,
+    });
+  } catch (err) {
+    console.error('[memory saves]', err && err.message);
+    res.status(500).json({ ok: false, error: 'Could not read the saves.' });
+  }
+});
+
+router.get('/:domain/:project/handoff', async (req, res) => {
+  try {
+    const gate = await sessionStartGate(req, res);
+    if (!gate) return;
+    const { domain, project } = gate;
+    const store = ws();
+    const stream = req.query.stream;
+    const computer = req.query.computer;
+    const at = req.query.at;
+    if (typeof stream !== 'string' || !store.isSafeSegment(stream)) return res.status(400).json({ ok: false, reason: 'invalid_stream', error: 'That stream name is not usable.' });
+    if (typeof computer !== 'string' || !store.isSafeSegment(computer)) return res.status(400).json({ ok: false, reason: 'invalid_computer', error: 'That computer name is not usable.' });
+    if (typeof at !== 'string' || !Number.isFinite(Date.parse(at)) || at.length > 40) return res.status(400).json({ ok: false, reason: 'invalid_at', error: 'at is the time of a save.' });
+    const r = await store.readHandoffAt(domain, { project, scope: stream, machine: computer, at });
+    if (!r || !r.ok) {
+      const reason = r && r.reason;
+      if (reason === 'invalid-stream') return res.status(400).json({ ok: false, reason: 'invalid_stream', error: 'That stream name is not usable.' });
+      if (reason === 'invalid-computer') return res.status(400).json({ ok: false, reason: 'invalid_computer', error: 'That computer name is not usable.' });
+      if (reason === 'invalid-at') return res.status(400).json({ ok: false, reason: 'invalid_at', error: 'at is the time of a save.' });
+      return res.status(404).json({ ok: false, reason: 'save_not_found', error: 'No such save.' });
+    }
+    const c = await savesContext();
+    const harnessId = c.hid(r.harness);
+    const out = {
+      ok: true, stream: r.scope, machine: r.machine, computerKey: c.keyOf(r.machine),
+      harnessId, label: c.labelOf(c.rowOf({ at: Date.parse(r.at), machine: r.machine }, harnessId) || harnessId, r.harness),
+      at: r.at, headline: r.headline, bytes: r.bytes, kept: r.kept,
+    };
+    if (r.kept === 'full') { out.text = r.text; if (r.truncated) out.truncated = true; }
+    if (r.replacedBy) out.replacedBy = r.replacedBy;
+    res.json(out);
+  } catch (err) {
+    console.error('[memory handoff]', err && err.message);
+    res.status(500).json({ ok: false, error: 'Could not read the save.' });
+  }
+});
+
+
 router.get('/:domain/:project', async (req, res) => {
   await handleDetail(req, res, req.params.domain, req.params.project, false);
 });
