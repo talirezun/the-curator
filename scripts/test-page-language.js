@@ -1225,6 +1225,29 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
   ok(/height="60"/.test(short) && (short.match(/kit-viz-t-cap/g) || []).length === 1, 'control: a short line stays one line in a 60 px box');
 }
 
+
+section('§12 v4.13.0 WORDS — shared/words.js says the contract’s §2 words, verbatim');
+{
+  const W = await import('../src/public/next/shared/words.js');
+  const want = {
+    HANDOFF: 'handoff', LATEST_HANDOFF: 'Latest handoff', HANDOFFS_TAB: 'Handoffs', HANDOFFS_WEEK: 'Handoffs · last 7 days',
+    OLDER_HANDOFFS: 'Older handoffs', EVERY_SAVE: 'Every save', SAVE: 'save', OPEN_NOW: 'open now', IN_USE_NOW: 'in use now',
+    USED: 'used', SET_UP_LATER: 'Set up later', NOT_NOW: 'Not now · back in 3 days',
+    AUTO_BACKUP: 'Back up automatically while The Curator is open · every 15 min · sends only',
+    WHO_CAN_CONTINUE: 'Who can continue on this computer', ASK_AGENT_DRAFT: 'Ask your agent to draft them',
+    FIT_TO_BUDGET: 'Fit them to the budget', ADD_A_DOCUMENT: 'Add a document…', ADD_A_BRAIN: 'Add a brain…',
+    BRAINS_ROW: 'Your brain and Team’s brain', FOUNDATIONAL: 'Foundational documents',
+  };
+  for (const [k, v] of Object.entries(want)) ok(W[k] === v, `words.js ${k} = "${v}"`, W[k]);
+  ok(W.SNOOZED(2, 'Tue 8 Dec') === '2 snoozed · back Tue 8 Dec', 'SNOOZED(n, day)', W.SNOOZED(2, 'Tue 8 Dec'));
+  ok(W.AS_OF_BACKUP('12 min ago') === 'as of its backup 12 min ago', 'AS_OF_BACKUP(age)', W.AS_OF_BACKUP('12 min ago'));
+  ok(Array.isArray(W.RETIRED_AGENTS_WORDS) && ['note', 'session', 'Next session', 'Recent sessions', 'Past sessions', 'stream', 'run', 'Knowledge',
+    'Copy the drafting request', 'Suggest a reading plan'].every((w) => W.RETIRED_AGENTS_WORDS.includes(w)), 'the retired words are listed for the stale-word scans');
+  // The words themselves are page words: no retired word inside any of them.
+  const all = Object.values(want).join(' | ');
+  ok(!/\bnote\b|\bsession\b|\bstream\b/i.test(all), 'no retired word hides inside the new words', all);
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);
