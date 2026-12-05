@@ -277,11 +277,11 @@ section('§6  explainerMark IS renderInfoMark, WITH THE ENTRY\'S LABEL');
 
 {
   const m = explainerMark('mem-step-memory', 'context.memory');
-  const ref = renderInfoMark('mem-step-memory', 'About the latest note', explainerHtml('context.memory'), { html: true });
+  const ref = renderInfoMark('mem-step-memory', 'About the latest handoff', explainerHtml('context.memory'), { html: true });
   ok(m.btn === ref.btn && m.panel === ref.panel, 'byte-identical to renderInfoMark(id, label, explainerHtml(key), {html:true})');
-  ok(/data-tx-info="mem-step-memory"/.test(m.btn) && /aria-label="About the latest note"/.test(m.btn) && /id="mem-step-memory-btn"/.test(m.btn),
+  ok(/data-tx-info="mem-step-memory"/.test(m.btn) && /aria-label="About the latest handoff"/.test(m.btn) && /id="mem-step-memory-btn"/.test(m.btn),
     '…so the ⓘ keeps its id, its data-tx-info and its accessible name — the listener needs nothing new');
-  ok(/^<div class="tx-vh-panel" id="mem-step-memory" role="group" aria-label="About the latest note" hidden><div class="xp"/.test(m.panel),
+  ok(/^<div class="tx-vh-panel" id="mem-step-memory" role="group" aria-label="About the latest handoff" hidden><div class="xp"/.test(m.panel),
     '…and the panel is the same hidden, in-flow group, now holding the explainer');
   ok(explainerLabel('context.session-start') === 'About what they read', 'explainerLabel gives the ⓘ its name');
   const here = explainerMark('x', 'domains.page', { here: 'shared-brain' });

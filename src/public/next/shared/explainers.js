@@ -45,9 +45,9 @@ const E = {
     lead: 'A notebook your agent harnesses share: they read it when they start, and write in it when they stop.',
     visual: { type: 'frame', here: 'agent-memory' },
     points: [
-      { icon: 'layers', text: '**Next session**, **Agent harnesses** and **What they read** each answer one question.' },
+      { icon: 'layers', text: '**Handoffs**, **Agent harnesses** and **What they read** each answer one question.' },
       { icon: 'pencil', text: 'You write **the brief** and choose the **Documents**.' },
-      { icon: 'agent', text: 'Agent harnesses save **Notes** as they work, as plain markdown.' },
+      { icon: 'agent', text: 'Agent harnesses save **handoffs** as they work, as plain markdown.' },
     ],
     try: 'Press **Connect an agent harness**, then ask it to save where you are.',
     guide: { key: 'context.page', heading: 'Project context — what the screen shows' },
@@ -116,9 +116,9 @@ const E = {
   },
 
   'context.overview': {
-    label: 'About the relay',
-    title: 'The relay',
-    lead: 'Every save of the last days, one line per computer. The next session opens the newest note.',
+    label: 'About the saves timeline',
+    title: 'The saves timeline',
+    lead: 'Every save of the last days, one line per computer. The next agent continues from the newest handoff.',
     points: [
       { icon: 'agent', text: 'A circle is one save; its letters name the agent harness.' },
       { icon: 'clock', text: 'A save under another name sits off the line, in amber.' },
@@ -150,23 +150,23 @@ const E = {
   },
 
   'context.memory': {
-    label: 'About the latest note',
-    title: 'The latest note',
-    lead: 'The note the last agent harness left: where the work stands and what comes next.',
+    label: 'About the latest handoff',
+    title: 'The latest handoff',
+    lead: 'The handoff the last agent harness left: where the work stands and what comes next.',
     visual: {
       type: 'table',
       caption: 'Who writes what',
       head: ['', 'Who writes it', 'What it holds'],
       rows: [
         ['The brief', { icon: 'pencil', text: 'you' }, 'your goal and firm decisions'],
-        ['Notes', { icon: 'agent', text: 'agents' }, 'where each piece of work stopped'],
+        ['Handoffs', { icon: 'agent', text: 'agents' }, 'where each piece of work stopped'],
         ['Journal', { icon: 'agent', text: 'agents' }, 'one line per save; only grows'],
         ['Agent connections', { icon: 'search', text: 'a reading' }, 'did agents read first, and save?'],
       ],
     },
     points: [
-      { icon: 'computer', text: 'Each computer keeps its own notes, so syncing never overwrites them.' },
-      { icon: 'agent', text: 'Each save replaces that note; the Journal keeps one line per save.' },
+      { icon: 'computer', text: 'Each computer keeps its own handoffs, so syncing never overwrites them.' },
+      { icon: 'agent', text: 'Each save replaces that handoff; the Journal keeps one line per save.' },
     ],
     try: 'Copy the “continue” prompt and paste it into your agent.',
     guide: { key: 'context.memory', heading: 'Memory — the brief, Handoffs and the Journal' },
@@ -1073,7 +1073,7 @@ const E = {
     lead: 'Agent harnesses you have not used here lately. Their setup can wait.',
     points: [
       { icon: 'harness', text: 'Not used for two weeks, not saved here for a month.' },
-      { icon: 'check', text: 'Press **I use it** to bring one back to Next session.' },
+      { icon: 'check', text: 'Press **I use it** to bring one back to Handoffs.' },
     ],
     guide: { key: 'projects.set-up-later', heading: 'Working with several agent tools and several computers — the setup checklist' },
   },

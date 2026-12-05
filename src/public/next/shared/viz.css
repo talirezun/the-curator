@@ -100,6 +100,19 @@
 .kit-relay-save { fill: var(--surface-raised); stroke: var(--border-strong); }
 .kit-relay-save.is-latest { stroke: var(--brain, var(--accent)); }
 .kit-relay-save.kit-viz-need { stroke: var(--st-need); }
+/* v4.13.0 (F6): the relay's press targets — a real button over each node
+   (the SVG is aria-hidden), placed in the SVG's own pixels. */
+.kit-relay-box { position: relative; }
+.kit-relay-box > .kit-viz-svg { position: relative; }
+.kit-relay-hits { position: absolute; inset: 0; pointer-events: none; }
+.kit-relay-hit {
+  position: absolute; pointer-events: auto; padding: 0; margin: 0;
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+}
+.kit-relay-hit:hover { box-shadow: 0 0 0 2px var(--brain-line, var(--accent-border)); }
+.kit-relay-hit:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--brain, var(--accent)); }
+.kit-relay-hit[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--brain, var(--accent)); }
+.kit-relay-now { stroke: var(--brain, var(--accent)); opacity: 0.7; }
 
 /* 5 · steps rail — ONE part (v4.11.1, V-1 a). It draws its OWN box, so a
    caller never wraps it in a card. The step now is a ring in the brain's
