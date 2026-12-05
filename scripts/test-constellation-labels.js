@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+/**
+ * test-constellation-labels.js — OFFLINE (PLAN T7, CN-18). Where the Map's
+ * words go: shared/constellation/labels.js, proven ON GEOMETRY.
+ *
+ *   §1  the primitives against hand-checked answers (rect overlap, a segment
+ *       through a rect — and one that only grazes an edge — distances)
+ *   §2  200 seeded answers of four kinds (q1-like tight clusters, q2-like
+ *       answers around much-linked pages with lines through the middle,
+ *       q3-like paths, and the still drawing through viz.js) — ZERO
+ *       label–label, label–badge, label–line and label–landmark
+ *       intersections, every title within its leader distance; and the
+ *       answer is not "hide everything": most titles are shown
+ *   §3  a DUMB CROSS-CHECK: an independent brute-force sampler (points along
+ *       every line, every rect's corners) finds no title it should not
+ *   §4  badges: on their dot, moved to a ring spot only by another badge;
+ *       domain names hidden wherever they would sit on the answer
+ *   §5  stability: the same input with `prev` gives the same places; adding
+ *       pages later does not move the earlier badges
+ */
+import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX } from '../src/public/next/shared/constellation/labels.js';
+import { constellationFlatLayout } from '../src/public/next/shared/viz.js';
+
+let passed = 0; let failed = 0;
+function ok(cond, name, detail) {
+  if (cond) { passed++; console.log('  ✓ ' + name); }
+  else { failed++; console.log('  ✗ ' + name + (detail !== undefined ? ' — ' + JSON.stringify(detail).slice(0, 500) : '')); }
+}
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const W = 904; const H = 900;
+const PANELS = [{ x0: 0, y0: 0, x1: W, y1: 64 }, { x0: 16, y0: H - 72, x1: 560, y1: H - 14 }, { x0: W - 212, y0: H - 150, x1: W - 16, y1: H - 14 }];
+
+console.log('§1 the primitives');
+{
+  const r = { x0: 10, y0: 10, x1: 20, y1: 20 };
+  ok(rectsOverlap(r, { x0: 15, y0: 15, x1: 30, y1: 30 }) && !rectsOverlap(r, { x0: 20, y0: 10, x1: 30, y1: 20 }), 'rectsOverlap: overlap yes, touching edges no');
+  ok(segmentHitsRect(0, 15, 30, 15, r), 'a line straight through the rect hits it');
+  ok(!segmentHitsRect(0, 10, 30, 10, r), 'a line along the top edge only grazes it');
+  ok(!segmentHitsRect(0, 0, 9, 30, r), 'a line passing beside it misses');
+  ok(segmentHitsRect(12, 12, 14, 14, r), 'a segment wholly inside hits');
+  ok(segmentHitsRect(0, 0, 30, 30, r), 'a diagonal through hits');
+  ok(!segmentHitsRect(0, 30, 9, 21, r), 'a diagonal near a corner misses');
+  ok(pointRectDistance(5, 15, r) === 5 && pointRectDistance(15, 15, r) === 0, 'pointRectDistance');
+}
+
+function scenario(kind, seed) {
+  const R = rng(seed);
+  const items = []; const lines = [];
+  const word = () => { const n = 6 + Math.floor(R() * 26); return n * 6.8 + 10; };
+  if (kind === 'q1') {
+    const cx = 250 + R() * 400; const cy = 250 + R() * 350;
+    const k = 5 + Math.floor(R() * 5);
+    for (let i = 0; i < k; i++) items.push({ id: 'q' + i, x: cx + (R() - 0.5) * 260, y: cy + (R() - 0.5) * 200, w: word(), h: 20, badge: true });
+    for (let i = 0; i < 4; i++) items.push({ id: 'v' + i, x: cx + (R() - 0.5) * 300, y: cy + (R() - 0.5) * 240, w: word() + 20, h: 20, badge: false });
+    for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) if (R() < 0.3) lines.push([items[i].x, items[i].y, items[j].x, items[j].y]);
+  } else if (kind === 'q2') {
+    const hub = { x: 380 + R() * 140, y: 380 + R() * 140 };
+    items.push({ id: 'q0', ...hub, w: word(), h: 20, badge: true });
+    for (let i = 1; i < 8; i++) { const a = R() * Math.PI * 2; const d = 90 + R() * 280; items.push({ id: 'q' + i, x: hub.x + Math.cos(a) * d, y: hub.y + Math.sin(a) * d, w: word(), h: 20, badge: true }); lines.push([hub.x, hub.y, items[i].x, items[i].y]); }
+    for (let i = 0; i < 6; i++) { const a = R() * Math.PI * 2; const d = 60 + R() * 300; items.push({ id: 'v' + i, x: hub.x + Math.cos(a) * d, y: hub.y + Math.sin(a) * d, w: word() + 20, h: 20, badge: false }); lines.push([hub.x, hub.y, items[items.length - 1].x, items[items.length - 1].y]); }
+  } else {
+    let x = 140 + R() * 120; let y = 160 + R() * 500;
+    const k = 5 + Math.floor(R() * 5);
+    for (let i = 0; i < k; i++) { items.push({ id: 'q' + i, x, y, w: word(), h: 20, badge: true }); const nx = x + 60 + R() * 70; const ny = Math.max(120, Math.min(780, y + (R() - 0.5) * 220)); if (i + 1 < k) lines.push([x, y, nx, ny]); x = nx; y = ny; }
+  }
+  for (const it of items) { it.x = Math.max(30, Math.min(W - 30, it.x)); it.y = Math.max(90, Math.min(H - 160, it.y)); }
+  const landmarks = [];
+  for (let i = 0; i < 4; i++) landmarks.push({ id: 'd' + i, x: 80 + R() * (W - 160), y: 100 + R() * (H - 260), w: 90 + R() * 60, h: 18 });
+  return { items, lines, landmarks };
+}
+
+// lines must follow clamped positions: rebuild from item pairs where needed
+function fixLines(sc) {
+  // the generator's lines use pre-clamp coordinates; clamp endpoints the same way (still valid lines on screen)
+  sc.lines = sc.lines.map((l) => [Math.max(30, Math.min(W - 30, l[0])), Math.max(90, Math.min(H - 160, l[1])), Math.max(30, Math.min(W - 30, l[2])), Math.max(90, Math.min(H - 160, l[3]))]);
+  return sc;
+}
+
+/** The independent sampler: points along each line, inside each shown title. */
+function bruteFaults(res, lines) {
+  const out = [];
+  const shown = res.items.filter((i) => !i.hidden).map((i) => ({ id: i.id, x0: i.tx + 0.6, y0: i.ty + 0.6, x1: i.tx + i.w - 0.6, y1: i.ty + i.h - 0.6 }));
+  const inside = (r, x, y) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1;
+  for (const r of shown) {
+    for (const l of lines) for (let t = 0; t <= 1.0001; t += 1 / 400) if (inside(r, l[0] + (l[2] - l[0]) * t, l[1] + (l[3] - l[1]) * t)) { out.push(['line', r.id]); break; }
+    for (const s of shown) if (s !== r) for (const [x, y] of [[s.x0, s.y0], [s.x1, s.y0], [s.x0, s.y1], [s.x1, s.y1], [(s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2]]) if (inside(r, x, y)) { out.push(['label', r.id, s.id]); break; }
+    for (const b of res.items) if (b.badge) for (const [x, y] of [[b.bx, b.by], [b.bx - 9, b.by - 9], [b.bx + 9, b.by + 9], [b.bx - 9, b.by + 9], [b.bx + 9, b.by - 9]]) if (inside(r, x, y)) { out.push(['badge', r.id, b.id]); break; }
+    for (const m of res.landmarks) if (!m.hidden) for (const [x, y] of [[m.x0, m.y0], [m.x1, m.y1], [(m.x0 + m.x1) / 2, (m.y0 + m.y1) / 2], [m.x0, m.y1], [m.x1, m.y0]]) if (inside(r, x, y)) { out.push(['landmark', r.id, m.id]); break; }
+  }
+  return out;
+}
+
+console.log('§2 200 seeded answers, zero forbidden intersections');
+{
+  const kinds = ['q1', 'q2', 'q3'];
+  let faults = []; let brute = []; let titles = 0; let shown = 0; let far = 0;
+  for (let s = 0; s < 150; s++) {
+    const kind = kinds[s % 3];
+    const sc = fixLines(scenario(kind, 1000 + s));
+    const res = placeLabels({ items: sc.items, lines: sc.lines, obstacles: PANELS, landmarks: sc.landmarks, width: W, height: H });
+    const f = placementFaults(res, sc.lines, PANELS);
+    if (f.length) faults.push({ s, kind, f: f.slice(0, 3) });
+    const b = bruteFaults(res, sc.lines);
+    if (b.length) brute.push({ s, kind, b: b.slice(0, 3) });
+    for (const it of res.items) { titles++; if (!it.hidden) { shown++; if (pointRectDistance(it.bx, it.by, { x0: it.tx, y0: it.ty, x1: it.tx + it.w, y1: it.ty + it.h }) > MAX_LEADER_PX) far++; } }
+  }
+  // the still drawing: 50 answers through viz.js's own layout
+  for (let s = 0; s < 50; s++) {
+    const R = rng(5000 + s);
+    const nodes = []; const edges = [];
+    const k = 4 + Math.floor(R() * 6);
+    for (let i = 0; i < k; i++) nodes.push({ id: 'n' + i, x: R(), y: R(), kind: 'quoted', n: i + 1, title: 'Notes on page ' + 'x'.repeat(Math.floor(R() * 20)) + i, colour: '#B6D431', unlinked: R() < 0.2 });
+    for (let i = 0; i < 3; i++) nodes.push({ id: 'v' + i, x: R(), y: R(), kind: 'via', title: 'via Brewery ' + i, colour: '#B6D431' });
+    for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) if (R() < 0.3) edges.push(['n' + i, 'n' + j, 1]);
+    for (let i = 0; i < 3; i++) edges.push(['n0', 'v' + i, 0.6]);
+    const L = constellationFlatLayout({ width: W, height: H, view: 'answer', nodes, edges, box: { x0: 40, y0: 90, x1: W - 40, y1: H - 90 }, obstacles: PANELS, landmarks: [{ id: 'f', label: 'Fermentation', x: W / 2, y: H / 2, colour: '#B6D431' }] });
+    const res = { items: L.placed.items, landmarks: L.marks.map((m) => ({ id: m.id, x0: m.x - m.w / 2, y0: m.y - m.h / 2, x1: m.x + m.w / 2, y1: m.y + m.h / 2, hidden: m.hidden })) };
+    const f = placementFaults(res, L.lines, PANELS);
+    if (f.length) faults.push({ s, kind: 'still', f: f.slice(0, 3) });
+    const b = bruteFaults(res, L.lines);
+    if (b.length) brute.push({ s, kind: 'still', b: b.slice(0, 3) });
+    for (const it of res.items) { titles++; if (!it.hidden) shown++; }
+  }
+  ok(faults.length === 0, '200 answers (q1 clusters, q2 much-linked middles, q3 paths, the still drawing): no label–label, label–badge, label–line or label–landmark intersection', faults.slice(0, 3));
+  ok(far === 0, 'every shown title within ' + MAX_LEADER_PX + ' px of its badge', far);
+  ok(shown / titles >= 0.8, 'not "hide everything": ' + shown + ' of ' + titles + ' titles shown (' + Math.round(100 * shown / titles) + '%)', { shown, titles });
+  ok(brute.length === 0, '§3 the independent brute-force sampler agrees: nothing over a line, a title, a badge or a shown domain name', brute.slice(0, 3));
+}
+
+console.log('§4 badges and domain names');
+{
+  const res = placeLabels({ items: [{ id: 'a', x: 300, y: 300, w: 80, h: 20, badge: true }, { id: 'b', x: 304, y: 302, w: 80, h: 20, badge: true }], width: W, height: H });
+  const a = res.items[0]; const b = res.items[1];
+  ok(a.bx === 300 && a.by === 300, 'the first badge sits on its dot');
+  ok(Math.hypot(b.bx - 304, b.by - 302) > 0 && !rectsOverlap({ x0: a.bx - 10, y0: a.by - 10, x1: a.bx + 10, y1: a.by + 10 }, { x0: b.bx - 10, y0: b.by - 10, x1: b.bx + 10, y1: b.by + 10 }), 'a badge whose dot is taken moves to a ring spot, never on the other badge');
+  ok(b.leaders.length >= 1 && b.leaders[0][0] === 304 && b.leaders[0][1] === 302, 'and is joined to its own dot by a leader line', b.leaders);
+  const lm = placeLabels({ items: [{ id: 'a', x: 300, y: 300, w: 80, h: 20, badge: true }], landmarks: [{ id: 'over', x: 300, y: 300, w: 120, h: 18 }, { id: 'clear', x: 700, y: 700, w: 120, h: 18 }], width: W, height: H });
+  ok(lm.landmarks.find((l) => l.id === 'over').hidden === true, 'a domain name over a quoted page is hidden (CN-18)');
+  ok(lm.landmarks.find((l) => l.id === 'clear').hidden === false, 'a domain name clear of the answer stays');
+  const crowd = placeLabels({ items: [{ id: 'a', x: 300, y: 300, w: 2000, h: 20, badge: true }], width: W, height: H });
+  ok(crowd.items[0].hidden === true, 'a title with no free place is hidden — never drawn over something; the badge stays', crowd.items[0]);
+  ok(BADGE_PX === 20, 'badge size 20 px');
+}
+
+console.log('§5 stability');
+{
+  const sc = fixLines(scenario('q1', 77));
+  const r1 = placeLabels({ items: sc.items, lines: sc.lines, obstacles: PANELS, landmarks: sc.landmarks, width: W, height: H });
+  const r2 = placeLabels({ items: sc.items, lines: sc.lines, obstacles: PANELS, landmarks: sc.landmarks, width: W, height: H, prev: r1.prev });
+  ok(JSON.stringify(r1.items) === JSON.stringify(r2.items), 'the same input with its prev gives the same places');
+  const first = sc.items.slice(0, 4);
+  const early = placeLabels({ items: first, lines: [], width: W, height: H });
+  const later = placeLabels({ items: sc.items, lines: [], width: W, height: H, prev: early.prev });
+  const moved = first.filter((it, k) => early.items[k].bx !== later.items[k].bx || early.items[k].by !== later.items[k].by);
+  ok(moved.length === 0, 'quoting more pages later never moves the earlier badges (T7b)', moved);
+}
+
+console.log('\n' + '─'.repeat(60));
+console.log('Passed: ' + passed + '   Failed: ' + failed);
+process.exit(failed ? 1 : 0);

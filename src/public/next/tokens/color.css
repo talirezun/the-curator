@@ -85,7 +85,7 @@
   /* The Map's "space" (Constellation, bend B8): the one dark navy behind the
      stage, in BOTH themes (it is not redefined under light) — the 3D picture
      needs depth; the chrome around it stays kit. Not a status, not a brain. */
-  --space-bg:        #10142A;
+  --space-bg:        #0B0E1C;
 
   /* Borders */
   --border:        #22222F;

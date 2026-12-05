@@ -40,6 +40,8 @@ import { markerShape, marker } from './status.js';
 import { iconBody, icon } from './icons.js';
 import { fmtCount, fmtTokens, fmtSize, fmtAge } from './format.js';
 import { brainOf } from './brains.js';
+import { placeLabels } from './constellation/labels.js';
+import { UNLINKED as CST_UNLINKED, stillLabel as cstStillLabel } from './constellation/model.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -883,4 +885,128 @@ export function flowDiagram(o) {
     nodeFacts.push(n.title + (b ? ' (' + b.name + ')' : '') + (str(n.sub) ? ': ' + n.sub : '') + '.');
   }
   return figure('flow', str(opts.label) || 'How the brains connect', svgOpen(w, h, 'kit-flow') + paths + boxes + pills + '</svg>', nodeFacts.concat(facts), opts);
+}
+
+// ═══ 8 · THE MAP'S STILL DRAWING (constellationFlat) ═══════════════════════
+/**
+ * constellationFlat(o) — the Map beside Ask drawn STILL (Constellation; bend
+ * B2: an eighth part beside the seven, so it is NOT in VIZ_KINDS). The
+ * reduced-power and no-WebGL baseline, and Light's "still drawing" (CN-15):
+ * the same pages, the same numbers, the same dashed rings as the moving map.
+ * Pure: plain data in, accessible markup out (the picture aria-hidden, the
+ * facts as text). Words from shared/constellation/model.js; label places
+ * from shared/constellation/labels.js (no title over a line, a badge,
+ * another title or a domain name — T7).
+ *
+ *   width, height   the drawing's size in px (drawn 1:1)
+ *   view            'answer' | 'connect' | 'brain'
+ *   nodes           [{ id, x, y, kind: 'quoted'|'via'|'read', n?, title,
+ *                     colour: '#hex', unlinked?, ring? }] — x/y in any units
+ *                     (fitted into the box, y down); a node with no x/y is
+ *                     placed on a circle (a domain still being arranged)
+ *   edges           [[idA, idB, weight?]]
+ *   landmarks       [{ id, label, x, y, colour, count? }] — domain names
+ *   box             { x0, y0, x1, y1 } where the pages go (default 40 px in)
+ *   obstacles       panels no title may cover ({x0,y0,x1,y1})
+ *   drawBadges      false when the host lays real buttons over the numbers
+ *   measure(text)   px width of a 12 px title (default ≈ 6.6 px a character)
+ *   prev            the last placement's `prev` (stability)
+ * The geometry it drew is constellationFlatLayout(o).
+ */
+const CST_HEX = /^#[0-9a-fA-F]{6}$/;
+function cstFit(points, box) {
+  const out = new Map();
+  if (!points.length) return out;
+  let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
+  for (const p of points) { mnx = Math.min(mnx, p.x); mxx = Math.max(mxx, p.x); mny = Math.min(mny, p.y); mxy = Math.max(mxy, p.y); }
+  const bw = Math.max(1, box.x1 - box.x0); const bh = Math.max(1, box.y1 - box.y0);
+  const sx = mxx > mnx ? bw / (mxx - mnx) : Infinity; const sy = mxy > mny ? bh / (mxy - mny) : Infinity;
+  const k = Math.min(sx, sy);
+  const kk = isFinite(k) && k > 0 ? k : 0;
+  const ox = box.x0 + (bw - (mxx - mnx) * kk) / 2; const oy = box.y0 + (bh - (mxy - mny) * kk) / 2;
+  for (const p of points) out.set(p.id, [Math.round((ox + (p.x - mnx) * kk) * 10) / 10, Math.round((oy + (p.y - mny) * kk) * 10) / 10]);
+  return out;
+}
+export function constellationFlatLayout(o) {
+  const x = o || {};
+  const view = x.view === 'connect' || x.view === 'brain' ? x.view : 'answer';
+  const W = Math.max(40, +x.width || 0); const H = Math.max(40, +x.height || 0);
+  const box = x.box || { x0: 40, y0: 40, x1: W - 40, y1: H - 40 };
+  const nodes = (Array.isArray(x.nodes) ? x.nodes : []).filter((nd) => nd && nd.id != null);
+  const measure = typeof x.measure === 'function' ? x.measure : (t) => String(t).length * 6.6;
+  const known = nodes.filter((nd) => isFinite(nd.x) && isFinite(nd.y));
+  const unknown = nodes.filter((nd) => !(isFinite(nd.x) && isFinite(nd.y)));
+  const xy = cstFit(known, box);
+  if (unknown.length) {
+    const cx = (box.x0 + box.x1) / 2; const cy = (box.y0 + box.y1) / 2;
+    const R = Math.max(20, Math.min(box.x1 - box.x0, box.y1 - box.y0) / 2 - 20);
+    unknown.forEach((nd, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / unknown.length; xy.set(nd.id, [Math.round((cx + Math.cos(a) * R) * 10) / 10, Math.round((cy + Math.sin(a) * R) * 10) / 10]); });
+  }
+  const at = (id) => xy.get(id);
+  const edges = (Array.isArray(x.edges) ? x.edges : []).filter((e) => Array.isArray(e) && at(e[0]) && at(e[1]));
+  const lines = edges.map((e) => [...at(e[0]), ...at(e[1])]);
+  const items = [];
+  const quoted = nodes.filter((nd) => nd.kind === 'quoted').sort((a, b) => (a.n || 0) - (b.n || 0));
+  for (const nd of quoted) { const [px, py] = at(nd.id); const t = str(nd.title); items.push({ id: nd.id, x: px, y: py, w: t ? Math.ceil(measure(t)) + 8 : 0, h: 18, badge: true }); }
+  for (const nd of nodes.filter((v) => v.kind === 'via')) { const [px, py] = at(nd.id); const t = str(nd.title); items.push({ id: nd.id, x: px, y: py, w: t ? Math.ceil(measure(t)) + 8 : 0, h: 18, badge: false }); }
+  const lms = (Array.isArray(x.landmarks) ? x.landmarks : []).filter((l) => l && isFinite(l.x) && isFinite(l.y));
+  const lmBox = view === 'brain' ? { x0: box.x0 + 60, y0: box.y0 + 40, x1: box.x1 - 60, y1: box.y1 - 40 } : box;
+  const lmXY = view === 'brain' ? cstFit(lms, lmBox) : new Map(lms.map((l) => [l.id, [l.x, l.y]]));
+  const marks = lms.map((l) => ({ id: l.id, x: lmXY.get(l.id)[0], y: lmXY.get(l.id)[1], w: Math.ceil(measure(str(l.label).toUpperCase()) * 1.1) + 8, h: 16 }));
+  const placed = placeLabels({ items, lines, obstacles: x.obstacles || [], landmarks: view === 'brain' ? [] : marks, width: W, height: H, prev: x.prev });
+  const markOut = view === 'brain' ? marks.map((m) => ({ ...m, hidden: false })) : marks.map((m, i) => ({ ...m, hidden: placed.landmarks[i].hidden }));
+  return { width: W, height: H, view, at, edges, lines, placed, marks: markOut };
+}
+
+export function constellationFlat(o) {
+  const x = o || {};
+  const L = constellationFlatLayout(x);
+  const view = L.view;
+  const nodes = (Array.isArray(x.nodes) ? x.nodes : []).filter((nd) => nd && nd.id != null);
+  const byId = new Map(nodes.map((nd) => [nd.id, nd]));
+  const lmById = new Map((Array.isArray(x.landmarks) ? x.landmarks : []).filter(Boolean).map((l) => [l.id, l]));
+  const col = (c) => (typeof c === 'string' && CST_HEX.test(c) ? c : '#A8A8BC');
+  const drawBadges = x.drawBadges !== false;
+  let svg = '';
+  for (const m of L.marks) {
+    const l = lmById.get(m.id) || {};
+    if (view === 'brain') {
+      const r = Math.min(90, 18 + Math.sqrt(Math.max(0, +l.count || 0)) * 0.6);
+      svg += '<circle class="cst-flat-cloud" cx="' + num(m.x) + '" cy="' + num(m.y) + '" r="' + num(r) + '" style="--cst-c:' + col(l.colour) + '"/>';
+    }
+    if (!m.hidden) svg += '<text class="cst-flat-dom' + (view === 'brain' ? '' : ' is-quiet') + '" x="' + num(m.x) + '" y="' + num(m.y + 4) + '" text-anchor="middle" style="--cst-c:' + col(l.colour) + '">' + escapeHtml(str(l.label).toUpperCase()) + '</text>';
+  }
+  for (const e of L.edges) {
+    const [x1, y1] = L.at(e[0]); const [x2, y2] = L.at(e[1]);
+    const w = typeof e[2] === 'number' ? e[2] : 1;
+    svg += '<line class="cst-flat-line' + (w < 1 ? ' is-via' : '') + '" x1="' + num(x1) + '" y1="' + num(y1) + '" x2="' + num(x2) + '" y2="' + num(y2) + '"/>';
+  }
+  for (const nd of nodes) {
+    if (nd.kind !== 'read') continue;
+    const [px, py] = L.at(nd.id);
+    svg += '<circle class="cst-flat-read" cx="' + num(px) + '" cy="' + num(py) + '" r="2.5" style="--cst-c:' + col(nd.colour) + '"/>';
+    if (nd.ring) svg += '<circle class="cst-flat-ring" cx="' + num(px) + '" cy="' + num(py) + '" r="7"/>';
+  }
+  for (const it of L.placed.items) {
+    const nd = byId.get(it.id);
+    for (const s of it.leaders) svg += '<line class="cst-flat-leader" x1="' + num(s[0]) + '" y1="' + num(s[1]) + '" x2="' + num(s[2]) + '" y2="' + num(s[3]) + '"/>';
+    if (!it.badge) svg += '<circle class="cst-flat-via" cx="' + num(it.x) + '" cy="' + num(it.y) + '" r="3.5" style="--cst-c:' + col(nd.colour) + '"/>';
+    else {
+      // the dashed ring: here, or on the host's own button (drawBadges false)
+      if (nd.unlinked && drawBadges) svg += '<circle class="cst-flat-unlinked" cx="' + num(it.bx) + '" cy="' + num(it.by) + '" r="15" style="--cst-c:' + col(nd.colour) + '"/>';
+      if (drawBadges) svg += '<circle class="cst-flat-badge" cx="' + num(it.bx) + '" cy="' + num(it.by) + '" r="10" style="--cst-c:' + col(nd.colour) + '"/><text class="cst-flat-num" x="' + num(it.bx) + '" y="' + num(it.by + 4) + '" text-anchor="middle">' + escapeHtml(String(nd.n)) + '</text>';
+    }
+    if (!it.hidden) {
+      svg += '<rect class="cst-flat-tag" x="' + num(it.tx) + '" y="' + num(it.ty) + '" width="' + num(it.w) + '" height="' + num(it.h) + '" rx="4"/>' +
+        '<text class="cst-flat-title' + (it.badge ? '' : ' is-via') + '" x="' + num(it.tx + 4) + '" y="' + num(it.ty + 13) + '">' + escapeHtml(str(nd.title)) + '</text>';
+    }
+  }
+  const facts = [];
+  if (view === 'brain') for (const l of x.landmarks || []) facts.push(str(l.label) + (isWhole(l.count) ? ' · ' + plural(l.count, 'page', 'pages') : ''));
+  else {
+    for (const nd of nodes.filter((v) => v.kind === 'quoted').sort((a, b) => (a.n || 0) - (b.n || 0))) facts.push(nd.n + ' ' + str(nd.title) + (nd.unlinked ? ' — ' + CST_UNLINKED : ''));
+    for (const nd of nodes.filter((v) => v.kind === 'via')) facts.push(str(nd.title));
+  }
+  if (!facts.length) facts.push(cstStillLabel({ view }));
+  return figure('constellation', str(x.label) || cstStillLabel({ view }), svgOpen(L.width, L.height, 'cst-flat') + svg + '</svg>', facts, x);
 }

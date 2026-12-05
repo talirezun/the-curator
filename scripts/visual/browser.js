@@ -99,7 +99,7 @@ export function findBrowser() {
  *
  * @returns {Promise<{binary, wsUrl, close}|null>} null when no browser exists.
  */
-export async function launchBrowser({ headless = true } = {}) {
+export async function launchBrowser({ headless = true, extraArgs = [] } = {}) {
   const binary = findBrowser();
   if (!binary) return null;
 
@@ -124,6 +124,9 @@ export async function launchBrowser({ headless = true } = {}) {
     // is a thing this app has actually shipped a bug about (v3.19.0), so
     // hiding it would blind the harness to the very class of defect it exists
     // to catch.
+    // `extraArgs` (additive, default none): e.g. the Map's SwiftShader run
+    // (e2e-constellation-render.mjs) asks for a software WebGL renderer.
+    ...(Array.isArray(extraArgs) ? extraArgs.filter((a) => typeof a === 'string' && a.startsWith('--')) : []),
     'about:blank',
   ];
   if (headless) args.unshift('--headless=new');
