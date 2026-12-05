@@ -17,6 +17,7 @@ import healthRouter from './routes/health.js';
 import { startHealthBackground, noteMutatingRequestStart, noteMutatingRequestEnd } from './brain/health-background.js';
 import rawNamesRouter from './routes/raw-names.js';
 import computersRouter, { presenceRouter } from './routes/computers.js';
+import needsRouter from './routes/needs.js';
 import mcpRouter    from './routes/mcp.js';
 import mcpInstallRouter from './routes/mcp-install.js';
 import compileRouter from './routes/compile.js';
@@ -235,6 +236,7 @@ app.use('/api/health',  healthRouter);
 app.use('/api/raw-names', rawNamesRouter);
 app.use('/api/computers', computersRouter);
 app.use('/api/presence', presenceRouter);
+app.use('/api/needs', needsRouter);
 // v3.85.0 — "My Curator in your tools": writes OTHER tools' MCP configs, so its
 // POSTs carry their own stricter gate (Origin REQUIRED) — see the router.
 app.use('/api/mcp/install', mcpInstallRouter);
@@ -495,6 +497,9 @@ function startListen(retriesLeft = MAX_BIND_RETRIES) {
     // checked" domains (idle-gated; never in tests unless CURATOR_BG_HEALTH=1,
     // never with CURATOR_NO_BG_HEALTH=1). Its timer is unref'd.
     try { startHealthBackground(); } catch { /* never surfaces */ }
+    // v4.13.0 (N-5): the opt-in automatic backup's 15-minute timer (each tick
+    // checks the setting; off by default; push only; never in a test world).
+    import('./brain/auto-backup.js').then((m) => m.startAutoBackup()).catch(() => {});
     // Retired-model migration (2026-10-08): move a stored build pick that names
     // a model the catalogue retired FORWARD to its successor, once, and record
     // the one-time note — before the first provider resolution below logs it.

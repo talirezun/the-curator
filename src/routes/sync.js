@@ -14,6 +14,8 @@ import { recordDomainIdentities } from '../brain/domain-identity.js';
 import { runSyncJob, getSyncJob, SyncBusyError } from '../brain/sync-job.js';
 // v4.2.1: the deletion guard's refusals and the confirmations that answer them.
 import { isDeletionCode, confirmedTokens } from '../brain/sync-deletions.js';
+// v4.13.0: the opt-in automatic backup (push only, off by default).
+import { autoBackupStatus, autoBackupSummary, noteAutoBackupChanged } from '../brain/auto-backup.js';
 
 const router = Router();
 
@@ -82,10 +84,45 @@ router.get('/job', (req, res) => {
 
 router.get('/status', async (req, res) => {
   try {
-    res.json(await getStatus());
+    // v4.13.0 (CONTRACT §1.7): the automatic backup's state rides the ONE
+    // status reading the shell already polls (no second fetch).
+    let auto = null;
+    try { auto = await autoBackupSummary(); } catch { auto = null; }
+    res.json({ ...(await getStatus()), auto });
   } catch (err) {
     res.status(500).json(describeSyncError(err));
   }
+});
+
+// ── v4.13.0 (N-5, CONTRACT §1.7): the opt-in automatic backup ───────────────
+// GET → { ok, enabled, intervalMin, last:{at,outcome}|null, nextAt|null, paused }
+// PUT { enabled: boolean } → the same. This computer only; off by default.
+router.get('/auto', async (req, res) => {
+  try {
+    res.json({ ok: true, ...(await autoBackupStatus()) });
+  } catch {
+    res.status(500).json({ ok: false, code: 'auto-backup-failed', error: 'The automatic backup setting could not be read.' });
+  }
+});
+
+router.put('/auto', async (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1 || typeof body.enabled !== 'boolean') {
+    return res.status(400).json({ ok: false, code: 'invalid-body', error: 'Send { "enabled": true } or { "enabled": false }.' });
+  }
+  if (body.enabled && !isConfigured()) {
+    return res.status(409).json({ ok: false, code: 'sync-not-configured', error: 'Connect your backup on GitHub first — then it can back up automatically.' });
+  }
+  try {
+    const { setAutoBackup } = await import('../brain/config.js');
+    setAutoBackup(body.enabled);
+  } catch (err) {
+    if (err && err.code === 'config_unreadable') return res.status(409).json({ ok: false, code: 'config_unreadable', error: err.message });
+    if (err && err.code === 'invalid-body') return res.status(400).json({ ok: false, code: 'invalid-body', error: err.message });
+    return res.status(500).json({ ok: false, code: 'auto-backup-failed', error: 'The setting could not be saved.' });
+  }
+  noteAutoBackupChanged(body.enabled);
+  res.json({ ok: true, ...(await autoBackupStatus()) });
 });
 
 // ── v4.12.0 (C-9 · C-10 · C-11): the Backup page ─────────────────────────────

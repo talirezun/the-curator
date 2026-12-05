@@ -190,6 +190,11 @@ AuthKey_*.p8
 # same change that creates the file.
 .health-summary.json
 
+# The needs this computer said "Not now" to (v4.13.0, src/brain/paths.js
+# getNeedsSnoozePath()). One person's choice on one computer, never synced; in
+# REPO mode it lands beside tracked source — added in the change that creates it.
+needs-snooze.json
+
 # What "Find duplicate pages" remembers, per domain (src/brain/paths.js
 # getDuplicateChecksDir()). Machine-local cache; in REPO mode it lands beside
 # tracked source, and it names the owner's pages.
