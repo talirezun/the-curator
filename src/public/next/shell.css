@@ -800,6 +800,15 @@ textarea {
   display: inline-flex; align-items: center; gap: 3px;
 }
 .rail-need-mark { width: 6px; height: 6px; background: currentColor; transform: rotate(45deg); border-radius: 1px; }
+/* v4.12.1 (owner F1): Backup's GREY "● N" while changes wait and nothing is
+   wrong — the kit's V-1 waiting mark, never amber (amber is a need only). */
+.rail-badge.rail-wait {
+  background: var(--surface-sunken);
+  color: var(--text-2);
+  box-shadow: 0 0 0 2px var(--mat-sidebar), inset 0 0 0 1px var(--border);
+  display: inline-flex; align-items: center; gap: 3px;
+}
+.rail-wait-mark { width: 5px; height: 5px; background: var(--st-wait); border-radius: var(--radius-full); }
 
 .rail-spacer { flex: 1; }
 

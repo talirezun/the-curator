@@ -335,13 +335,22 @@ eq(syncPendingFromStatus({ configured: true, changesCount: 3.7 }), 3, 'fractiona
 section('§3  Rail sync badge — markup and title, executed');
 // ════════════════════════════════════════════════════════════════════════
 
-// v4.12.0 (OQ-3, C-11): the badge is ◆ N NEEDS ONLY. RETIRED PIN (named):
-// "four renders the badge span" (`<span class="rail-badge">4</span>` from
-// the PENDING count) — the pending count moved to the tooltip.
-eq(syncBadgeMarkup(0), '', 'zero needs renders NO badge element at all');
-eq(syncBadgeMarkup(1), '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>1</span>',
-  'one need renders the ◆ badge (the same markup as Home’s needs count)');
-eq(syncBadgeMarkup('3'), '', 'a non-integer needs value renders nothing (fail quiet)');
+// v4.12.1 (owner F1, approved 2026-12-05) SUPERSEDES v4.12.0's OQ-3 ("◆ N
+// needs only; nothing at 0, whatever is pending"). RETIRED PINS (named):
+// "zero needs renders NO badge element at all" (it ignored the pending
+// count) and "renderRail() renders the badge from the live cached NEEDS
+// count, never the pending count (v4.12.0)" (§4). Now: ◆ N AMBER for a need,
+// a GREY N (the kit's waiting mark) while changes wait, NOTHING at 0.
+const WAIT = (k) => '<span class="rail-badge rail-wait" data-state="waiting"><span class="rail-wait-mark" aria-hidden="true"></span>' + k + '</span>';
+const NEED = (k) => '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>' + k + '</span>';
+eq(syncBadgeMarkup(0, 0), '', 'F1: nothing waiting and no need → NO badge element at all');
+eq(syncBadgeMarkup(0), '', 'F1: no pending count given → nothing (fail quiet)');
+eq(syncBadgeMarkup(0, 20), WAIT(20), 'F1: 20 pending and no need → a GREY "20" (the waiting mark, never amber)');
+ok(!/rail-need|needs-you/.test(syncBadgeMarkup(0, 20)), 'F1: the waiting count is never the amber need markup');
+eq(syncBadgeMarkup(1, 20), NEED(1), 'F1: a need → ◆ N amber (the same markup as Home’s needs count), whatever is pending');
+eq(syncBadgeMarkup(2, 0), NEED(2), 'F1: a need with nothing pending → ◆ 2');
+eq(syncBadgeMarkup(0, 1234), WAIT('999+'), 'a four-digit count is capped "999+" (the pill stays on the icon)');
+eq(syncBadgeMarkup('3', '4'), '', 'non-integer counts render nothing (fail quiet)');
 ok(!/["'<>]/.test(String(syncBadgeMarkup(9)).replace(/<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"><\/span>|<\/span>/g, '')),
   'the interpolated value carries no quote or angle bracket into the rail HTML');
 // The needs count from a status read.
@@ -378,8 +387,8 @@ ok(!/const pendingCount\s*=\s*\d/.test(appCode),
   'renderRail() no longer assigns pendingCount a hardcoded numeric literal');
 ok(!/\bpendingCount\b/.test(appCode),
   'the pendingCount identifier is gone from app.js code entirely');
-ok(appCode.includes('syncBadgeMarkup(_syncNeedsCount)') && !appCode.includes('syncBadgeMarkup(_syncPendingCount)'),
-  'renderRail() renders the badge from the live cached NEEDS count, never the pending count (v4.12.0)');
+ok(appCode.includes('syncBadgeMarkup(_syncNeedsCount, _syncPendingCount)'),
+  'F1 (v4.12.1): renderRail() renders the badge from the live cached needs AND pending counts');
 
 // Refresh triggers — one per moment, no chatty poll.
 // v3.57.0: navigate() gained an exit phase and hands the mount to
@@ -405,8 +414,14 @@ ok(/decision === 'exit'[\s\S]*?refreshSyncBadge\(\)/.test(jobFn),
 
 // No second polling path: refreshSyncBadge is the ONLY thing that fetches
 // sync status in the shell, and it does so once per call.
+// v4.12.1 (F1): RETIRED PIN (named) "exactly ONE /api/sync/status fetch
+// site in the shell" — the one fetch site moved to shared/sync-status.js
+// (the store the rail, Home and Backup all read); the shell has NONE
+// (test-sync-status-store.js pins the whole client).
 const shellSyncFetches = (appCode.match(/fetch\('\/api\/sync\/status'\)/g) || []).length;
-eq(shellSyncFetches, 1, 'exactly ONE /api/sync/status fetch site in the shell');
+eq(shellSyncFetches, 0, 'F1: NO /api/sync/status fetch in the shell — it reads through the one store');
+ok(/readSyncStatus\(\{ origin: 'rail' \}\)/.test(extractFunction(appCode, 'refreshSyncBadge', 'next/app.js')),
+  'F1: refreshSyncBadge() reads through shared/sync-status.js');
 const refreshFn = extractFunction(appCode, 'refreshSyncBadge', 'next/app.js');
 ok(/try \{[\s\S]*?\} catch/.test(refreshFn),
   'refreshSyncBadge() wraps its fetch in try/catch (it runs inside boot(); a throw would trip the recovery panel)');

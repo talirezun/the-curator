@@ -2319,8 +2319,11 @@ try {
     // The local status endpoint keeps exactly one fetch site in the shell —
     // the remote check is a DIFFERENT endpoint on a different cadence, not a
     // second poll of the same one.
-    assertEq((appSrc.match(/fetch\('\/api\/sync\/status'\)/g) || []).length, 1,
-      'still exactly ONE /api/sync/status fetch site in the shell');
+    // v4.12.1 (owner F1): RETIRED PIN (named) "still exactly ONE
+    // /api/sync/status fetch site in the shell" — the one site is now the
+    // store every place reads (shared/sync-status.js); the shell has none.
+    assertEq((appSrc.match(/fetch\('\/api\/sync\/status'\)/g) || []).length, 0,
+      'F1: NO /api/sync/status fetch in the shell — it reads through the one store');
     assertEq((appSrc.match(/fetch\('\/api\/sync\/remote-status'\)/g) || []).length, 1,
       'exactly ONE /api/sync/remote-status fetch site in the shell');
 

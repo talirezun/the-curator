@@ -137,6 +137,7 @@ import {
   onSyncRunChange, configureSyncRun, startSyncRun, adoptServerSyncJob,
   dismissDeletionQuestion,
 } from '../shared/sync-run.js';
+import { readSyncStatus, onSyncStatus } from '../shared/sync-status.js';
 // v4.2.1: the deletion guard's question, as a card on this page.
 import { deletionCardHtml, deletionListHtml } from '../shared/sync-deletion-card.js';
 // The monitor (v3.65.0, M11) that drew the connection strip is gone with the
@@ -534,6 +535,7 @@ function rememberedTab() {
 function rememberTab(id) { try { localStorage.setItem(TAB_KEY, id); } catch { /* not kept */ } }
 
 let unsubscribePro = null;
+let unsubscribeStatus = null;
 
 registerView('sync', {
   // Phase 5: one object page whose tabs are its navigation — the shell takes
@@ -574,9 +576,18 @@ registerView('sync', {
     unsubscribeWriteGate = onWriteGateChange(() => onGateChange(mountToken));
     // The Pro switch is a press: its paint is never deferred.
     unsubscribePro = onProChange(() => { if (isCurrentMount(mountToken)) render(mountToken); });
+    // v4.12.1 (owner F1): a status reading the rail's poll or Home asked for
+    // lands here too — the page's count is the rail's count, never a second.
+    unsubscribeStatus = onSyncStatus((r) => {
+      if (!r || r.origin === 'backup' || !isCurrentMount(mountToken) || state.loading) return;
+      if (!(r.ok && r.data && typeof r.data.configured === 'boolean')) return;
+      applyStatusReading(mountToken, r);
+      paintIdle(mountToken);
+    });
 
     return () => {
       if (unsubscribePro) { unsubscribePro(); unsubscribePro = null; }
+      if (unsubscribeStatus) { unsubscribeStatus(); unsubscribeStatus = null; }
       if (idleRetry !== null) { clearTimeout(idleRetry); idleRetry = null; }
       // L2 fix (re-audit finding): don't let a typed-but-unsubmitted (or
       // in-flight, later-abandoned) GitHub token sit in memory after the
@@ -774,11 +785,20 @@ async function loadAll(token) {
 // work to do after this doesn't render twice for no reason. Do not add a
 // render() call here without checking every call site.
 async function loadStatus(token) {
+  // v4.12.1 (owner F1): the ONE status reading (shared/sync-status.js) — the
+  // rail and Home repaint from the same answer, so the three never disagree.
+  const r = await readSyncStatus({ origin: 'backup' });
+  applyStatusReading(token, r);
+}
+
+/** One status reading → this page's state (loadStatus's, and every reading
+ *  the shell's poll or Home asked for while this page is open). */
+function applyStatusReading(token, r) {
   try {
-    const res = await fetch('/api/sync/status');
-    let data = null;
-    let parseErr = null;
-    try { data = await res.json(); } catch (e) { data = null; parseErr = e; }
+    if (r && r.networkError) throw r.networkError;
+    const res = { ok: !!(r && r.ok), status: r ? r.status : 0 };
+    const data = r ? r.data : null;
+    const parseErr = r ? r.parseError : null;
     if (!isCurrentMount(token)) return;
     // An unreadable body (an HTML page) goes to net.js as it came, so its
     // sentence and catalogue code (server-outdated) are net.js's, never the parser's.

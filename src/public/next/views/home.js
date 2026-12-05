@@ -9,7 +9,10 @@
 //   GET /api/memory             (Agents' brain: the projects)
 //   GET /api/setup/projects/:d/:p/last  (each project's KEPT reading on this
 //                                computer — never the check itself)
-//   GET /api/sync/status        (the backup's last run; local git only)
+//   GET /api/sync/status        (the backup's last run; local git only) —
+//                               v4.12.1: through the ONE store
+//                               (shared/sync-status.js), never its own fetch,
+//                               so Home, the rail and Backup say one number
 //   GET /api/config             (the knowledge folder, for the quiet line)
 // They run in parallel. A revisit draws the last reading at once (cache
 // first) and revalidates; every repaint after the first is a morph
@@ -28,6 +31,7 @@ import * as HM from './home/model.js';
 import { homePageHtml } from './home/page.js';
 import { goToTeamBrain } from './shared.js';
 import { startSyncRun, currentSyncRun } from '../shared/sync-run.js';
+import { readSyncStatus, onSyncStatus } from '../shared/sync-status.js';
 import { requestProject, loadComputers, thisComputerLineHtml, wireThisComputerLineIn } from './memory.js';
 import { fmtAgeSkew as fmtAge } from '../shared/format.js';
 import { keptReadingNeeds, whoResumes } from './projects/model.js';
@@ -60,7 +64,8 @@ export async function readHome() {
     getJson('/api/sharedbrain/list').then((d) => ({ enabled: true, connections: Array.isArray(d.connections) ? d.connections : [] }))
       .catch((e) => (e && e.status === 404 ? { enabled: false, connections: [] } : (missing.push('team'), null))),
     getJson('/api/memory').catch(() => { missing.push('agents'); return null; }),
-    getJson('/api/sync/status').catch(() => null),
+    // v4.12.1 (F1): the ONE status reading (it repaints the rail too).
+    readSyncStatus({ origin: 'home' }).then((r) => (r && r.ok && r.data ? r.data : null)).catch(() => null),
     getJson('/api/config').catch(() => null),
     getJson('/api/presence').catch(() => null),
     getJson('/api/health/background').catch(() => null),
@@ -112,6 +117,7 @@ function modelOf(data) {
     // G2: one source with the header and the Backup page (never "backed up" above a change waiting).
     backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
+    chip: HM.backupChip(s),
     cards: HM.homeCards(data), sentence: HM.homeSentence({ ...data, needsCount: needs.length }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
@@ -193,6 +199,17 @@ registerView('home', {
     refresh(token).catch((err) => reportAsyncMountFailure(token, err));
     return () => { painted = false; if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; } };
   },
+});
+
+// v4.12.1 (F1): a status reading someone else asked for (the rail's poll, a
+// write settling, Back up now, the Backup page) repaints Home's chip and its
+// "Your backup" line from the SAME reading the rail just drew.
+onSyncStatus((r) => {
+  if (!r || r.origin === 'home' || !homeCache || !painted || !isCurrentMount(myToken)) return;
+  if (!(r.ok && r.data)) return;
+  homeCache = { ...homeCache, sync: r.data };
+  setHomeNeedsCount(HM.homeNeeds(homeCache).length);
+  paint(myToken);
 });
 
 if (typeof onProChange === 'function') {

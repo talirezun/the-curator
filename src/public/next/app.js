@@ -287,6 +287,7 @@ import { checkSettingsFiles, armSettingsFileRecheck } from './shared/settings-fi
 // running and then its outcome wherever the user has gone. Neither module
 // imports app.js, so this creates no cycle.
 import { currentSyncRun, lastSyncOutcome, onSyncRunChange } from './shared/sync-run.js';
+import { readSyncStatus, onSyncStatus } from './shared/sync-status.js';
 import { showToast } from './shared/toast.js';
 import { confirmThen } from './shared/confirm.js';
 // navigate()'s question over a Shared Brain wizard that holds typing (v4.5.1
@@ -2345,7 +2346,7 @@ function renderRail() {
     '<button class="rail-btn rail-btn-sm" data-view="sync" title="' + syncBadgeTitle(_syncPendingCount, undefined, undefined, _syncNeedsCount, _syncNeedsUnknown) + '" aria-label="' + syncMeta.title + '">' +
       icon(syncMeta.icon, 18) +
       '<span class="rail-cap" aria-hidden="true">' + escapeHtml(syncMeta.caption) + '</span>' +
-      syncBadgeMarkup(_syncNeedsCount) +
+      syncBadgeMarkup(_syncNeedsCount, _syncPendingCount) +
     '</button>' +
     // v4.2 — THE PRO SWITCH, directly above Settings (owner, 2026-11-26), so
     // it is on every screen. The item is the switch plus a caption, laid out
@@ -2646,10 +2647,20 @@ function syncPendingFromStatus(status) {
 // only variable part is a number that has already been through
 // syncPendingFromStatus (finite, > 0, floored), and every other character
 // is a literal in this file.
-function syncBadgeMarkup(needs) {
-  // The same ◆ count Home's rail item draws (homeNeedsMarkup): needs only.
-  return Number.isInteger(needs) && needs > 0
-    ? '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>' + needs + '</span>' : '';
+function syncBadgeMarkup(needs, pending) {
+  // v4.12.1 (owner F1, 2026-12-05; supersedes OQ-3's "nothing at 0, whatever
+  // is pending"): ◆ N AMBER for a real Backup need (C-10, the server's
+  // needsCount) — the same markup as Home's needs count; else a GREY N while
+  // changes wait and nothing is wrong (the kit's V-1 waiting mark ●, never
+  // amber); else NOTHING. Both numbers have been through syncNeedsFromStatus /
+  // syncPendingFromStatus (whole, ≥ 0), so no quote or bracket can reach the HTML.
+  if (Number.isInteger(needs) && needs > 0) {
+    return '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>' + needs + '</span>';
+  }
+  if (Number.isInteger(pending) && pending > 0) {
+    return '<span class="rail-badge rail-wait" data-state="waiting"><span class="rail-wait-mark" aria-hidden="true"></span>' + (pending > 999 ? '999+' : pending) + '</span>';
+  }
+  return '';
 }
 // `behind` is TRI-STATE and every caller must respect all three, because
 // collapsing them is the exact defect this feature exists not to have:
@@ -2750,28 +2761,31 @@ function applySyncBadge() {
   // never show at once.
   if (!run && (_syncNeedsCount > 0 || _syncPendingCount > 0 || _syncNeedsUnknown)) { btn.setAttribute('data-tip', btn.title); btn.removeAttribute('title'); }
   else btn.removeAttribute('data-tip');
-  // v4.12.0 (OQ-3): ◆ N needs only; nothing at 0, whatever is pending.
+  // v4.12.1 (F1): ◆ N amber for a need, a grey N while changes wait, nothing
+  // at 0 — syncBadgeMarkup's decision, painted in place (no innerHTML).
   const needs = _syncNeedsCount;
-  if (needs > 0) {
-    if (existing) {
-      const num = existing.lastChild;
-      if (num && num.nodeType === 3) num.textContent = String(needs);
-      else existing.appendChild(document.createTextNode(String(needs)));
-      existing.classList.toggle('is-checking', _syncBadgeChecking);
-    } else {
-      const span = document.createElement('span');
-      span.className = 'rail-badge rail-need' + (_syncBadgeChecking ? ' is-checking' : '');
-      span.setAttribute('data-state', 'needs-you');
-      const mark = document.createElement('span');
-      mark.className = 'rail-need-mark';
-      mark.setAttribute('aria-hidden', 'true');
-      span.appendChild(mark);
-      span.appendChild(document.createTextNode(String(needs)));
-      btn.appendChild(span);
-    }
-  } else if (existing) {
-    existing.remove();
+  const pending = _syncPendingCount;
+  const kind = needs > 0 ? 'need' : pending > 0 ? 'wait' : '';
+  const num = needs > 0 ? String(needs) : pending > 999 ? '999+' : String(pending);
+  if (existing && (!kind || !existing.classList.contains('rail-' + kind))) existing.remove();
+  if (!kind) return;
+  const cur = btn.querySelector('.rail-badge');
+  if (cur) {
+    const t = cur.lastChild;
+    if (t && t.nodeType === 3) t.textContent = num;
+    else cur.appendChild(document.createTextNode(num));
+    cur.classList.toggle('is-checking', _syncBadgeChecking);
+    return;
   }
+  const span = document.createElement('span');
+  span.className = 'rail-badge rail-' + kind + (_syncBadgeChecking ? ' is-checking' : '');
+  span.setAttribute('data-state', kind === 'need' ? 'needs-you' : 'waiting');
+  const mark = document.createElement('span');
+  mark.className = 'rail-' + kind + '-mark';
+  mark.setAttribute('aria-hidden', 'true');
+  span.appendChild(mark);
+  span.appendChild(document.createTextNode(num));
+  btn.appendChild(span);
 }
 
 // ── The rail while a sync runs (v3.89.2) ────────────────────────────────
@@ -2820,6 +2834,9 @@ function onShellSyncRunChange() {
       } catch { /* no toast region — the Sync page still shows it */ }
     }
   }
+  // v4.12.1 (F1): a run that just settled changed the count — re-read the
+  // ONE status, wherever the user is (the rail, Home and Backup repaint).
+  if (_syncRunActive && !run) { try { refreshSyncBadge(); } catch { /* never throws */ } }
   _syncRunActive = !!run;
 }
 onSyncRunChange(onShellSyncRunChange);
@@ -2834,30 +2851,33 @@ export async function refreshSyncBadge() {
   // `is-checking` (dimmed, "— checking…" in its title) until the read lands,
   // so the rail never shows a stale count as current. Only the newest read
   // clears it.
+  // v4.12.1 (F1): the read goes through the ONE store (shared/sync-status.js);
+  // the rail paints from its subscriber (applySyncStatusReading), so a
+  // reading Home or Backup asked for repaints the rail too — one number.
   const mine = ++_syncBadgeReads;
   const hold = setTimeout(() => { if (mine === _syncBadgeReads) setSyncBadgeChecking(true); }, SYNC_BADGE_CHECKING_HOLD_MS);
-  let next = 0;
-  let needs = 0;
-  let unknown = false;
   try {
-    const res = await fetch('/api/sync/status');
-    if (res.ok) {
-      const st = await res.json();
-      next = syncPendingFromStatus(st);
-      needs = syncNeedsFromStatus(st);
-      unknown = !!st && st.configured === true && st.needsUnknown === true;
-    }
+    await readSyncStatus({ origin: 'rail' });
   } catch {
-    next = 0; // rule 3: fail quiet, never a stale or guessed number
-    needs = 0;
+    // The store never rejects; rule 3 all the same: fail quiet.
   }
   clearTimeout(hold);
   if (mine === _syncBadgeReads) _syncBadgeChecking = false;
-  _syncPendingCount = next;
-  _syncNeedsCount = needs;
-  _syncNeedsUnknown = unknown;
   try { applySyncBadge(); } catch { /* rail missing/detached — nothing to show */ }
 }
+
+// v4.12.1 (F1): EVERY reading of GET /api/sync/status — the rail's poll,
+// Home's open, the Backup page's reads — lands in shared/sync-status.js and
+// is painted here, so the rail, Home and Backup never show two numbers.
+// Fail quiet: a reading that did not usably complete is 0 (rule 3).
+function applySyncStatusReading(r) {
+  const st = r && r.ok && r.data ? r.data : null;
+  _syncPendingCount = syncPendingFromStatus(st);
+  _syncNeedsCount = syncNeedsFromStatus(st);
+  _syncNeedsUnknown = !!st && st.configured === true && st.needsUnknown === true;
+  try { applySyncBadge(); } catch { /* rail missing/detached — nothing to show */ }
+}
+onSyncStatus(applySyncStatusReading);
 
 const SYNC_BADGE_CHECKING_HOLD_MS = 150;
 let _syncBadgeReads = 0;

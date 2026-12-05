@@ -120,3 +120,17 @@
 /* H1 (v4.12.0 fix round 2): another computer's newer save waiting on GitHub — the neutral dot beside its words. */
 .hm-pc-waiting { display: flex; align-items: center; gap: var(--space-3); }
 .hm-pc-waiting > svg { flex: none; color: var(--text-2); }
+
+/* v4.12.1 (owner F1): the backup chip beside the header line — a grey ● while
+   changes wait (the kit's waiting mark), ◆ amber only for a real need. */
+.hm-backup-chip {
+  display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4);
+  margin-left: var(--space-5); padding: 2px 2px 2px var(--space-4);
+  border: 1px solid var(--border-subtle); border-radius: var(--radius-full);
+  background: var(--surface-sunken); vertical-align: middle;
+  font-size: var(--text-sm); color: var(--text-2);
+}
+.hm-backup-chip-word { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.hm-backup-chip-word > svg { flex: none; color: var(--st-wait); }
+.hm-backup-chip[data-state="needs-you"] { border-color: var(--status-attn-border); }
+.hm-backup-chip[data-state="needs-you"] .hm-backup-chip-word > svg { color: var(--st-need); }

@@ -194,7 +194,21 @@ section('§5b G2 — the backup state in the header, one source with Backup');
   eq(HM.backupWords({ ...base }, NOW), 'last backup 3 hr ago', 'changes not counted: "last backup", never a claim');
   eq(HM.backupNeedTitle({ id: 'stale-changes', count: 15, days: 6 }), '15 changes not backed up · the oldest is 6 days old', 'D5: Home’s need says it counts the OLDEST change, the same words as Backup');
   const sent = HM.homeSentence({ sync: { ...base, changesCount: 15, needsCount: 1 }, needsCount: 1, now: NOW });
-  ok(!/backed up 3 hr ago/.test(sent) && /last backup 3 hr ago · 15 changes waiting/.test(sent), 'the header never says "backed up" above a need', sent);
+  // v4.12.1 (F1): RETIRED PIN (named) the header's "· 15 changes waiting" — the
+  // count is the backup chip's beside the line now (said once).
+  ok(!/backed up 3 hr ago/.test(sent) && /last backup 3 hr ago/.test(sent) && !/15 changes/.test(sent), 'the header never says "backed up" above a need; the count is the chip’s', sent);
+  const chip = HM.backupChip({ ...base, changesCount: 15, needsCount: 1 });
+  ok(chip && chip.count === 15 && chip.kind === 'needs-you' && chip.words === '15 changes not backed up', 'F1: with a need, the chip is ◆ "15 changes not backed up"', JSON.stringify(chip));
+  const grey = HM.backupChip({ ...base, changesCount: 20, needsCount: 0, needs: [] });
+  ok(grey && grey.kind === 'waiting' && grey.count === 20, 'F1: 20 pending and no need → the grey waiting chip', JSON.stringify(grey));
+  eq(HM.backupChip({ ...base, changesCount: 0, needsCount: 0 }), null, 'F1: nothing waiting → no chip');
+  eq(HM.backupChip({ configured: false, changesCount: 9 }), null, 'F1: not connected → no chip');
+  const pg = (pro) => homePageHtml({ pro, needs: [], cards: HM.homeCards(DATA), sentence: HM.homeSentence({ sync: { ...base, changesCount: 20, needsCount: 0 }, now: NOW }), chip: grey, flow: null, folder: '~/Curator' });
+  for (const pro of [false, true]) {
+    const h = pg(pro);
+    ok(/data-hm-backup-count="20"/.test(h) && /data-state="waiting"/.test(h) && /20 changes not backed up/.test(words(h)) && /data-hm-act="back-up-now"/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip "● 20 changes not backed up · Back up now" beside the header', words(h).slice(0, 300));
+    ok(!/kit-btn-primary[^>]*hm-back-up-now|id="hm-back-up-now"[^>]*kit-btn-primary/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip’s Back up now is secondary');
+  }
 }
 
 // ═════════════════════════════════════════════════════════════════════════

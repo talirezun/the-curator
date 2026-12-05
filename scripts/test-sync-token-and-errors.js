@@ -984,10 +984,16 @@ section('§9  The view and the runner');
   // item 7: loadStatus's catch reads the error through net.js, so a JSON
   // parse failure on an HTML page is never the sentence.
   const { userMessageFrom } = await import('../src/public/next/shared/net.js');
-  const ls = new Function('userMessageFrom', 'fetch', 'isCurrentMount',
-    'let state = {};\n' + extractFunction(viewSrc, 'loadStatus', 'views/sync.js') + '\nreturn { loadStatus, get: () => state };')(
-    userMessageFrom, async () => ({ ok: false, status: 502, json: async () => { throw new SyntaxError('Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON'); } }), () => true);
-  await ls.loadStatus(1);
+  // v4.12.1 (F1): loadStatus reads through the ONE store (shared/sync-status.js)
+  // and hands the reading to applyStatusReading — both REAL, the store over
+  // a stubbed global fetch.
+  const store = await import('../src/public/next/shared/sync-status.js');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 502, json: async () => { throw new SyntaxError('Unexpected token \'<\', "<!DOCTYPE "... is not valid JSON'); } });
+  const ls = new Function('userMessageFrom', 'readSyncStatus', 'isCurrentMount',
+    'let state = {};\n' + extractFunction(viewSrc, 'loadStatus', 'views/sync.js') + '\n' + extractFunction(viewSrc, 'applyStatusReading', 'views/sync.js') + '\nreturn { loadStatus, get: () => state };')(
+    userMessageFrom, store.readSyncStatus, () => true);
+  try { await ls.loadStatus(1); } finally { globalThis.fetch = realFetch; }
   const sst = ls.get();
   // Sync fix round (audit M1): a failed read is its OWN state, statusReadFailed —
   // never `status: {configured: false}` (that drew the connect form on a

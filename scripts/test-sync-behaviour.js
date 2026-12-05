@@ -85,7 +85,7 @@ const LIFT = ['freshState', 'renderConfigured', 'renderTokenPanel', 'renderDisco
   'holdsInput', 'focusKeyOf', 'readingsKey', 'extrasKey', 'paintIdle', 'refreshExtras', 'loadPending', 'loadRemote', 'keepLastRead',
   // Sync fix round: the figure marks, the failed status read, the kept
   // set-aside outcome, the two foreign-card presses and focus.
-  'checkingFigureHtml', 'statusReadFailedHtml', 'loadStatus', 'forgetAsideIfConnected', 'keptAsideOutcome', 'keepAsideOutcome',
+  'checkingFigureHtml', 'statusReadFailedHtml', 'loadStatus', 'applyStatusReading', 'forgetAsideIfConnected', 'keptAsideOutcome', 'keepAsideOutcome',
   'onForeignUse', 'onForeignAsideGo', 'focusFirst', 'safeActive', 'foreignDecision', 'todayStamp'];
 const CONSTS = ['SPLIT_TITLE', 'SM_BACK_UP_NOW', 'MODE_HINTS', 'CHECKING_HOLD_MS', 'IDLE_RETRY_MS'];
 
@@ -128,6 +128,10 @@ function build(env) {
     let fetchImpl = null;
     const fetch = (u, init) => fetchImpl(u, init);
     const userMessageFrom = (e) => ({ error: String(e && e.message || e) });
+    // v4.12.1 (F1): loadStatus reads through the ONE store (shared/sync-status.js);
+    // this stand-in is the store's own reading shape over this box's fetch.
+    async function readSyncStatus() { try { const res = await fetch('/api/sync/status'); let data = null; let parseError = null; try { data = await res.json(); } catch (e) { parseError = e; } return { ok: !!res.ok, status: res.status || 0, data, parseError, networkError: null }; } catch (e) { return { ok: false, status: 0, data: null, parseError: null, networkError: e }; } }
+    let unsubscribeStatus = null; function onSyncStatus() { return () => {}; }
     ${CONSTS.map(extractConst).join('\n')}
     ${LIFT.map(extract).join('\n')}
     state = freshState();

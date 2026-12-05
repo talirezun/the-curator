@@ -18,7 +18,7 @@ import { primaryCount, quietLine } from '../../shared/bands.js';
 import { count } from '../../shared/labels.js';
 import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
-import { CHECK_AGAIN } from '../../shared/verbs.js';
+import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
 import { BRAIN_NAMES, HOME_BRAINS, homeClearLine, PRESENCE_WORDS } from './model.js';
 
 function esc(s) {
@@ -163,7 +163,15 @@ export function homePageHtml(m) {
   // The count is said ONCE on the page — the band head — and once on the
   // rail; never a third time in the sentence (gate #9).
   const sentence = (m.sentence || 'Plain markdown, yours') + '.';
-  const statusMark = '';
+  // v4.12.1 (owner F1): the backup chip beside the header line — "● N changes
+  // not backed up · Back up now" (secondary; ◆ only for a real need, whose
+  // row is in Needs you). In both modes: a state is never Pro-only.
+  const chip = m.chip && Number.isInteger(m.chip.count) && m.chip.count > 0
+    ? '<span class="hm-backup-chip" data-hm-backup-count="' + m.chip.count + '" data-state="' + (m.chip.kind === 'needs-you' ? 'needs-you' : 'waiting') + '" data-never-pro>'
+      + '<span class="hm-backup-chip-word">' + markerShape(m.chip.kind === 'needs-you' ? 'needs-you' : 'waiting', 12) + esc(m.chip.words) + '</span>'
+      + button({ kind: 'secondary', size: 'sm', label: BACK_UP_NOW, id: 'hm-back-up-now', attrs: { 'data-hm-act': 'back-up-now' } }) + '</span>'
+    : '';
+  const statusMark = chip;
   const loadingNeeds = m.loading
     ? '<section class="hm-needs" aria-busy="true"><h2 class="hm-sec-head">Needs you</h2><div class="hm-sk">' + skeletonRows(1) + '<span class="visually-hidden">Reading what needs you…</span></div></section>'
     : (needs.length ? needsList(needs) : (() => {

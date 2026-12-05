@@ -626,7 +626,7 @@ const SYNC_DROP = dropperOf(SYNC, 'sync.js') + '\nonKeptDataDrop(__drop);';
 function syncBox(opts = {}) {
   const src = [fn(SYNC, 'freshState'), fn(SYNC, 'seedFromSyncRun'), fn(SYNC, 'snapshotSyncReadings'), fn(SYNC, 'seedFromLastRead'),
     fn(SYNC, 'readingsKey'), fn(SYNC, 'keepLastRead'), fn(SYNC, 'beginRevalidation'), fn(SYNC, 'endRevalidation'),
-    fn(SYNC, 'checkingNoteHtml'), fn(SYNC, 'clearCheckingTimer'), fn(SYNC, 'armCheckingMark'), fn(SYNC, 'loadAll'), fn(SYNC, 'loadStatus'), fn(SYNC, 'onSyncRunChanged'),
+    fn(SYNC, 'checkingNoteHtml'), fn(SYNC, 'clearCheckingTimer'), fn(SYNC, 'armCheckingMark'), fn(SYNC, 'loadAll'), fn(SYNC, 'loadStatus'), fn(SYNC, 'applyStatusReading'), fn(SYNC, 'onSyncRunChanged'),
     // Phase 5: a changed revalidation is a background paint (the REAL paintIdle and holdsInput).
     fn(SYNC, 'paintIdle'), fn(SYNC, 'holdsInput'),
     // Sync fix round: the kept set-aside outcome and the cold-load focus.
@@ -661,6 +661,10 @@ function syncBox(opts = {}) {
     const document = { querySelectorAll: (sel) => (sel === '.sync-checking' ? marks.slice() : []), activeElement: null };
     function preserveMainScroll(f) { f(); }
     function later() { return new Promise((r) => pending.push(r)); }
+    // v4.12.1 (F1): loadStatus reads through the ONE store (shared/sync-status.js);
+    // this stand-in is the store's own reading shape over this box's fetch.
+    async function readSyncStatus() { try { const res = await fetch('/api/sync/status'); let data = null; let parseError = null; try { data = await res.json(); } catch (e) { parseError = e; } return { ok: !!res.ok, status: res.status || 0, data, parseError, networkError: null }; } catch (e) { return { ok: false, status: 0, data: null, parseError: null, networkError: e }; } }
+    let unsubscribeStatus = null; function onSyncStatus() { return () => {}; }
     async function fetch(url) { await later(); if (reply.fail) return { ok: false, json: async () => ({ error: 'The sync status could not be read.' }) }; return { ok: true, json: async () => reply.status }; }
     async function loadDomains() { if (domainsLater) await domainsLater; state.domains = reply.domains; }
     async function loadSharedBrainSummary() { state.sb = { enabled: false, connections: [] }; }

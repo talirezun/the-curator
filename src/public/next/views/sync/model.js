@@ -318,7 +318,10 @@ export function backupFacts(r) {
   const comp = x.computers && x.computers.ok !== false ? x.computers : null;
   const og = x.originals && x.originals.ok !== false ? x.originals : null;
   const rem = (ov && ov.remote) || null;
-  const pending = ov ? n(tc.pending) : upCount(st);
+  // v4.12.1 (owner F1): the count is the STATUS reading's — the one the rail
+  // and Home draw (shared/sync-status.js) — whenever it has one; the
+  // overview's own copy only before it lands. One fact, one number.
+  const pending = st.configured === true && upCount(st) !== null ? upCount(st) : ov ? n(tc.pending) : upCount(st);
   const incoming = rem ? n(rem.incoming) : downCount(x.remote);
   const needs = Array.isArray(ov && ov.needs) ? ov.needs : Array.isArray(st.needs) ? st.needs : [];
   let originals = null;

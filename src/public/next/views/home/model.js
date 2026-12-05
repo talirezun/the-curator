@@ -325,6 +325,23 @@ export function backupWords(s, now = Date.now()) {
   return withAge('backed up', age);
 }
 
+/**
+ * v4.12.1 (owner F1, approved 2026-12-05) — HOME'S BACKUP CHIP, at the top
+ * beside the header line: "● N changes not backed up · Back up now". The
+ * count is the SAME reading the rail and the Backup page draw (one store,
+ * shared/sync-status.js). Grey ● (the kit's waiting mark) while changes wait
+ * and nothing is wrong; ◆ only when the backup has a real need (C-10) — and
+ * then the need itself is a row in Needs you (OQ-6 unchanged). null at 0,
+ * when Sync is not connected, or when the count is not known. PURE.
+ */
+export function backupChip(s) {
+  if (!s || s.configured !== true) return null;
+  const pending = num(s.changesCount);
+  if (pending === null || pending <= 0) return null;
+  const needs = num(s.needsCount) !== null ? s.needsCount : (Array.isArray(s.needs) ? s.needs.length : 0);
+  return { count: pending, kind: needs > 0 ? 'needs-you' : 'waiting', words: fmtCount(pending) + (pending === 1 ? ' change not backed up' : ' changes not backed up') };
+}
+
 /** The header's one sentence: the knowledge is yours, and the backup. The
  *  folder's path is NOT here (gate #9): the quiet line at the foot carries
  *  it, once. The count is NOT here either: the band head and the rail say it. */
@@ -336,7 +353,9 @@ export function homeSentence(o = {}) {
   const n = num(o.needsCount);
   bits.push(n !== null && n > 0 ? fmtCount(n) + (n === 1 ? ' thing needs you' : ' things need you') : 'Plain markdown, yours');
   const s = o.sync;
-  if (s && s.configured === true && s.lastSync) bits.push(backupWords(s, now));
+  // v4.12.1 (F1): the pending count is the backup chip's beside this line
+  // (backupChip) — said once, so the sentence keeps only the last backup.
+  if (s && s.configured === true && s.lastSync) bits.push(backupChip(s) ? withAge('last backup', fmtAge(s.lastSync, now) || 'earlier') : backupWords(s, now));
   else if (s && s.configured === true) bits.push('backup set up, not run yet');
   else if (s && s.configured === false) bits.push('no backup set up');
   return bits.join(' · ');

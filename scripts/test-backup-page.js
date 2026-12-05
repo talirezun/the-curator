@@ -137,6 +137,8 @@ section('§3 needs only from `needs`; NOT_NEEDS states draw no ◆ (C-10)');
   calm.overview.remote.incoming = 3; calm.overview.remote.incomingFrom = ['install:a1b2c3'];
   calm.overview.others[0].lastBackupAt = '2026-11-18T09:00:00.000Z';
   calm.overview.thisComputer.pending = 2; calm.overview.thisComputer.oldestPendingAt = '2026-11-20T09:00:00.000Z';
+  // v4.12.1 (F1): the count is the STATUS reading's (one source with the rail and Home).
+  calm.status = { ...calm.status, changesCount: 2 };
   calm.overview.primary = 'back-up-now';
   const c = render(calm);
   ok(c.needsHtml === '' && !/kit-band-needs/.test(c.html), 'no `needs` → no needs band, however old the pending change looks here (never a guessed need)');
