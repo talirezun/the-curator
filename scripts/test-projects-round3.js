@@ -198,10 +198,10 @@ section('§4 P7-5 / P7-3 / P7-10 — the tabbed page, the needs home, one primar
   const faults = pageParityFaults({ simpleTabs: tabsOf(false), proTabs: tabsOf(true) });
   ok(faults.length === 0, 'Simple and Pro: two layouts, one data model (pageParityFaults over the real render)', faults.join(' | '));
   // The tab names follow the questions; the ids are unchanged.
-  ok(JSON.stringify(P.TAB_ITEMS.map((t) => t.id)) === '["now","agents","kit"]' && P.TAB_ITEMS.map((t) => t.label).join(' · ') === 'Next session · Agent harnesses · What they read', 'tabs: Next session · Agent harnesses · What they read (ids now · agents · kit)');
+  ok(JSON.stringify(P.TAB_ITEMS.map((t) => t.id)) === '["now","agents","kit"]' && P.TAB_ITEMS.map((t) => t.label).join(' · ') === 'Handoffs · Agent harnesses · What they read', 'tabs: Handoffs · Agent harnesses · What they read (ids now · agents · kit; v4.13.0 N-9, was Next session)');
   // Before a first save: the rail, the pending step's button is the primary.
   const first = P.nowPanel({ hasSave: false, rail: { steps: [{ label: 'Connect an agent harness', state: 'done' }, { label: 'Give it this project’s instructions', state: 'now' }, { label: 'Let it save once', state: 'todo' }], actions: [{ label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }, { label: 'Show the file', attrs: {} }] } });
-  ok(primaryCount(first) === 1 && /data-viz="steps"/.test(first) && /No note yet/.test(text(first)), 'before a first save: the steps rail, ONE primary (the pending step), the note’s slot');
+  ok(primaryCount(first) === 1 && /data-viz="steps"/.test(first) && /No handoff yet/.test(text(first)), 'before a first save: the steps rail, ONE primary (the pending step), the handoff’s slot');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

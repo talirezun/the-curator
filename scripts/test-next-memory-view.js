@@ -7454,8 +7454,8 @@ try { blockStart();
     /<li class="xp-node is-here" aria-current="true">[^]*?Agent memory[^]*?you are here/.test(about));
   ok('the sidebar\'s lock CARD is gone and its sentence is behind the rail\'s own mark',
     !/mem-sidebar-foot/.test(src)
-    // Release 6.1 (P6-D0): reworded — "Agent harnesses save **Notes**".
-    && /Agent harnesses save \*\*Notes\*\*/.test(EXPLAINERS['context.page'].points.map((p) => p.text).join(' ')));
+    // Release 6.1 (P6-D0): reworded — "Agent harnesses save **Notes**"; v4.13.0 (N-9): "**handoffs**".
+    && /Agent harnesses save \*\*handoffs\*\*/.test(EXPLAINERS['context.page'].points.map((p) => p.text).join(' ')));
   ok('"Copy agent instructions" is in the header\'s action slot, not floating in the breadcrumb',
     /actionsHtml:[\s\S]{0,240}id="mem-copy-agent"/.test(src)
     && callSiteCount(src, 'renderViewHeader', { within: 'renderMain' }) > 0);
@@ -13771,7 +13771,7 @@ ok('PHASE 2: every name retired as gone is really gone from memory.js', GONE_WIT
 // the DOM, and are driven in a real browser by scripts/e2e-projects.mjs.
 const PROJECTS_GLUE = 'phase 2 glue: gathers state into views/projects/model.js / page.js (EXECUTED in test-projects-page.js) or wires the DOM; driven in a real browser by e2e-projects.mjs';
 for (const n of ['readRememberedTab', 'rememberTab', 'currentTab', 'prjSeconds', 'prjMachineName', 'prjHarnessRows', 'prjNewestDetail',
-  'prjSentence', 'prjMoreCfg', 'prjNowModel', 'prjAgentsModel', 'prjKitModel', 'prjHistoryModel', 'prjHistoryHarnessCfg',
+  'prjSentence', 'prjMoreCfg', 'prjNowModel', 'prjAgentsModel', 'prjKitModel',
   'prjBudgetNotices', 'prjBudgetModel', 'prjPanelHtml', 'renderProjectsPage', 'prjFocus', 'openBriefReader',
   'startBriefEdit', 'copyContinuePrompt', 'prjPairOf', 'wireProjects', 'maybeLoadNewest', 'prjNewestReadSinceWrite', 'seedKeptReadings']) NOT_EXECUTED[n] = PROJECTS_GLUE;
 // RELEASE 6.1 (kit v2): prjTiles and prjComputersModel are GONE (the tile
@@ -13786,7 +13786,7 @@ const PROJECTS_61_GLUE = 'release 6.1 glue: gathers state into views/projects/mo
 for (const n of ['prjCapture', 'prjIsHere', 'prjNeeds', 'prjKitFigure',
   'budgetDrawer', 'showPrjDrawer', 'refreshPrjDrawer', 'prjDrawerBack', 'prjPanelHtmlOf']) NOT_EXECUTED[n] = PROJECTS_61_GLUE;
 const PROJECTS_R3 = 'round 3 (P7): gathers state into views/projects/model.js / page.js (harnessPicks, stepsTableModel, readBarModel, harnessDrawerModel, noteCardModel — EXECUTED in test-projects-round3.js and test-projects-page.js), opens a drawer through the shell\'s reader, or is the press/loading contract (prjCopy, prjFlash*, the ledger: test-projects-round3.js §7); driven in a real browser by e2e-projects.mjs';
-for (const n of ['prjSidebarMark', 'prjNowSplit', 'prjFirstRail', 'firstTaskPromptOf', 'prjSavesPerDay', 'prjHistoryDrawerModel', 'prjReadBar',
+for (const n of ['prjSidebarMark', 'prjNowSplit', 'prjFirstRail', 'firstTaskPromptOf', 'prjReadBar',
   'noteDrawer', 'historyDrawer', 'prjDrawerContent', 'prjDomainNeeded', 'prjFlashOn', 'prjFlashApply', 'prjCopy']) NOT_EXECUTED[n] = PROJECTS_R3;
 // Fix round p7: the one monogram (m8) and the quiet re-check (G4 / m6) are
 // EXECUTED, lifted from this file with the real glue, in test-projects-glue.js §4 and §6.
@@ -13807,7 +13807,15 @@ NOT_EXECUTED.openGithubTokenSettings = 'v4.6.0 door: EXECUTED in test-settings-d
 // real browser by e2e-projects.mjs (the grid, Past sessions, Fix it in Next
 // session ›) and e2e-home.mjs (the this-computer line).
 for (const n of ['prjComputerNames', 'prjComputersRaw', 'loadComputers', 'maybeLoadComputers', 'thisComputerLineHtml',
-  'wireThisComputerLineIn', 'prjHereName', 'maybeLoadSessions', 'prjSessions', 'prjSessionOpts', 'pastDrawer', 'useSetupTool', 'prjSavesWaiting']) NOT_EXECUTED[n] = 'v4.12.0 package C glue: models EXECUTED in test-presence-view / test-sessions-view / test-in-use-count; driven by e2e-projects.mjs and e2e-home.mjs';
+  'wireThisComputerLineIn', 'prjHereName', 'useSetupTool', 'prjSavesWaiting']) NOT_EXECUTED[n] = 'v4.12.0 package C glue: models EXECUTED in test-presence-view / test-sessions-view / test-in-use-count; driven by e2e-projects.mjs and e2e-home.mjs';
+// v4.13.0 (P3): the Handoffs tab's glue — the saves window (CONTRACT §1.9),
+// one save (§1.10), the save / Older handoffs drawers and the pressed dot.
+// Its models (handoffsTimeline, saveDrawerModel, olderHandoffsModel,
+// savesFromCapture) are EXECUTED in test-projects-page.js §P3 and
+// test-sessions-view.js; the glue is driven with real pointer presses by
+// e2e-world-v412.mjs (k1–k4).
+for (const n of ['prjDays', 'prjSavesKey', 'savesRouteAnswered', 'maybeLoadSaves', 'prjSavesResp', 'prjSavesError', 'prjTimelineOpts', 'computerOfMachineFor',
+  'prjSavesOfKey', 'prjIndexSaves', 'maybeLoadOneSave', 'oneSaveOf', 'saveDrawer', 'olderDrawer', 'prjMarkPressedDot']) NOT_EXECUTED[n] = 'v4.13.0 P3 glue: models EXECUTED in test-projects-page.js §P3 / test-sessions-view.js; driven by e2e-world-v412.mjs k1–k4';
 for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
 
 ok('the census enumerated this view\'s top-level functions FROM DISK',

@@ -214,7 +214,7 @@ for (const k of keys) {
   const html = explainerHtml('context.memory');
   // Release 6.1 (P6-D0): the entry's words were reworded for "agent harness";
   // the same pin, on the new lead.
-  ok(visibleText(html).includes('The note the last agent harness left: where the work stands and what comes next.'),
+  ok(visibleText(html).includes('The handoff the last agent harness left: where the work stands and what comes next.'), // v4.13.0 (N-9)
     'the lead\'s words reach the rendered text');
 }
 

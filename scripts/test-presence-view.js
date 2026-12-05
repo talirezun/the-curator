@@ -126,9 +126,18 @@ console.log('\n§5 another computer\'s name is escaped everywhere');
   const g = M.harnessGrid(data, { machineWord: 'computer', now: NOW, names });
   const gh = P.harnessGridHtml(g);
   ok(!/<img/.test(gh), 'the grid escapes a computer name');
-  const r = M.sessionRow({ scope: 's', machine: 'sams-macbook-pro-a1b2c3', headline: evil, savedAt: PRES.now }, { now: NOW, names });
-  const sh = P.sessionsHtml({ recent: [r], total: 1, pro: false }) + P.sessionsHtml({ recent: [r], total: 1, pro: true });
-  ok(!/<img/.test(sh), 'session rows escape a headline and a computer name (Simple and Pro)');
+  // v4.13.0 (P3): the sessions rows are retired (N-10); the timeline and its drawers draw the same untrusted text.
+  const resp = { ok: true, now: PRES.now, window: { days: 7, from: new Date(NOW - 7 * 86400e3).toISOString() }, totals: { saves: 1 }, partial: false,
+    saves: [{ at: new Date(NOW - 3600e3).toISOString(), stream: evil, machine: 'sams-macbook-pro-a1b2c3', harnessId: 'x', label: evil, headline: evil, bytes: 1, kept: 'headline' }],
+    streams: [{ stream: evil, machine: 'sams-macbook-pro-a1b2c3', harnessId: 'x', label: evil, latestAt: new Date(NOW - 40 * 86400e3).toISOString(), headline: evil, saves: 1, role: 'older' }] };
+  const mn = (x) => (M.computerOfMachine(x, names) || { name: x }).name;
+  let sh = '';
+  for (const pro of [false, true]) {
+    const t = M.handoffsTimeline(resp, { pro, now: NOW, machineName: mn, isHere: () => false });
+    sh += P.relayFigure(t, 820) + P.olderDrawerBody(M.olderHandoffsModel(resp, { pro, machineName: mn }))
+      + P.saveDrawerBody(M.saveDrawerModel(resp.saves[0], resp.saves, null, { machineName: mn }));
+  }
+  ok(!/<img/.test(sh) && sh.includes('&lt;img src=x onerror=alert(1)&gt;'), 'the timeline, Older handoffs and a save\'s drawer escape a headline, a harness and a computer name (Simple and Pro)');
 }
 
 // ── §5b G13: Pro never shows a harness id under a session's title ──────────
@@ -136,15 +145,20 @@ console.log('\n§5b G13 — no harness id under a title');
 {
   const rows = [{ id: 'a', title: 'Gallery map', scope: 'claude-code', harnessId: 'claude-code', harness: 'Claude Code', computer: 'Mac mini', savedAt: new Date().toISOString(), saves: 3 },
     { id: 'b', title: 'Labels', scope: 'main', harnessId: 'antigravity', harness: 'Antigravity', computer: 'Mac mini', savedAt: new Date().toISOString(), saves: 1 }];
-  const pro = P.sessionsHtml({ recent: rows, total: 2, pro: true });
-  const sc = [...pro.matchAll(/class="prj-sess-scope">([^<]*)</g)].map((m) => m[1]);
-  ok(!/claude-code|antigravity/.test(pro.replace(/data-[a-z-]+="[^"]*"/g, '').replace(/id="[^"]*"/g, '')) && sc.length === 1 && /saved under the name “main”/.test(sc[0].replace(/&ldquo;|&#8220;/g, '“').replace(/&rdquo;|&#8221;/g, '”')),
-    'a session named for its harness shows no id; another name is glossed', JSON.stringify(sc));
-  // Gate: one visible definition of session / save / latest note, under the head, both modes.
-  for (const pr of [false, true]) {
-    const h = P.sessionsHtml({ recent: rows, total: 2, pro: pr });
-    ok(/class="prj-sub prj-sess-def">A session is one agent harness’s work on this project\. Each save updates its note; the newest note is the latest note above\.</.test(h), 'the definition line is visible under Recent sessions (' + (pr ? 'Pro' : 'Simple') + ')');
-  }
+  // RETIRED BY NAME (v4.13.0, N-9/N-10): 'a session named for its harness
+  // shows no id; another name is glossed' (sessionsHtml) and 'the definition
+  // line is visible under Recent sessions' — the sessions table and its
+  // definition are gone; the timeline's legend defines a save and a handoff.
+  // Re-pinned on Older handoffs (Pro), the one list that names streams:
+  void rows;
+  const resp = { ok: true, now: new Date().toISOString(), window: { days: 7, from: new Date(Date.now() - 7 * 86400e3).toISOString() }, saves: [], partial: false,
+    streams: [{ stream: 'claude-code', machine: 'm', harnessId: 'claude-code', label: 'Claude Code', latestAt: new Date(Date.now() - 9 * 86400e3).toISOString(), headline: 'Gallery map', saves: 3, role: 'older' },
+      { stream: 'main', machine: 'm', harnessId: 'antigravity', label: 'Antigravity', latestAt: new Date(Date.now() - 9 * 86400e3).toISOString(), headline: 'Labels', saves: 1, role: 'older' }] };
+  const pro = textOf(parseHtml(P.olderDrawerBody(M.olderHandoffsModel(resp, { pro: true }))));
+  ok(!/claude-code|antigravity/.test(pro) && /saved under the name “main”/.test(pro) && (pro.match(/saved under the name/g) || []).length === 1,
+    'a handoff saved under its harness\'s own name shows no id; another name is glossed (Pro, Older handoffs)', pro);
+  const leg = textOf(parseHtml(P.relayFigure(M.handoffsTimeline({ ...resp, saves: [{ at: new Date(Date.now() - 3600e3).toISOString(), stream: 'main', machine: 'm', harnessId: 'antigravity', label: 'Antigravity', headline: 'L', kept: 'full' }] }, {}), 820)));
+  ok(/a save — it writes the latest handoff of that agent harness on that computer/.test(leg), 'the timeline\'s legend defines a save and a handoff (both modes draw it)');
 }
 
 // ── §6 names (C-1): the contract's /api/computers ─────────────────────────
@@ -195,9 +209,13 @@ console.log('\n§7 H1 a newer save waiting on GitHub · H5 friendly names only')
 // ── §8 fix round 2 (H7): "How notes work" is two short sentences ─────────
 console.log('\n§8 H7 How notes work');
 {
-  const line = P.SAVE_PICTURE_LINES[1];
-  const sentences = line.split(/(?<=[.!?])\s+/).filter(Boolean);
-  ok(sentences.length === 2 && line.length <= 130 && !/handoff/i.test(line), 'H7: "How notes work" says it in two short sentences (≤ 130 characters), the word "note", never "handoff"', line);
+  // RETIRED BY NAME (v4.13.0, N-9 reverses H7/E4's "note"): 'H7: "How notes
+  // work" says it in two short sentences, the word "note", never "handoff"'
+  // — the Past sessions drawer is gone; its words now live in the save
+  // drawer's "what is kept" line. Re-pinned: short, and the word "handoff".
+  const M2 = M.saveDrawerModel({ at: new Date(NOW - 3600e3).toISOString(), stream: 's', machine: 'm', kept: 'headline' }, null, null, {});
+  const line = M2.keptNote;
+  ok(/handoff/.test(line) && !/\bnotes?\b/i.test(line) && line.length <= 200, 'v4.13.0: what is kept is said with "handoff", never "note" (≤ 200 characters)', line);
 }
 
 // ── §9 fix round 2 (H10): "can't check here" says why, and why it still resumes ──
