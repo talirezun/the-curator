@@ -228,6 +228,7 @@ try {
   const head1 = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText.replace(/\s+/g, ' ') : ''; });
   step('map closed: Sources say "8 quoted · N pages read" and offer Show on the map', /Sources · 8 quoted · \d+ pages read for this answer/i.test(head1) && /Show on the map/i.test(head1), head1.slice(0, 160));
   step('map closed: the conversation list is there', await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display !== 'none'));
+  await page.evaluate(() => { const h = document.getElementById('chat-head'); if (h) h.scrollIntoView({ block: 'start' }); });
   await shot('c1-ask-map-closed');
 
   // ── 2. Open with a REAL press, a NEW question streams (c2), settles (c3) ─

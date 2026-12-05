@@ -204,6 +204,8 @@ const STAYS = {
     'NOT the map setting itself — a first-paint MIRROR of GET /api/config/constellation (mode, mapOpen, tier live in .curator-config.json, this computer only), so Ask draws its Map button on the first frame. views/chat/map.js revalidates it on every mount and overwrites it with the server\'s value; an absent or junk value reads Off (no button), which hides nothing.',
   'curator-next-map-seen-v1':
     'when the Map button was first shown here and whether the map was ever opened — only to retire the neutral "new" word after the first open or 30 days (CN-3). Cosmetic, per-device by nature; losing it shows "new" again, nothing else.',
+  'curator-next-map-display-v1':
+    'Pro\'s three map chips (Read pages · Earlier in this chat · All links; integration, CN-9) — what the map DRAWS on this computer, never what it says: any chip off its default is said in the head line in both modes. Per-device by nature (the map itself is a this-computer setting); losing it returns the defaults (read pages on, the rest off), nothing else.',
   'curator-next-view':
     'which screen was last open — positional, per-device, and arguably CORRECT as per-device: a desktop and a laptop have no business agreeing about it.',
   'curator-next-font-scale':
