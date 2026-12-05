@@ -274,3 +274,18 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 .chp-also-read-head { color: var(--text-3); }
 .chp-also-read-page { padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .chp-also-read-page:hover { color: var(--text); }
+
+/* Constellation fix round 1 ------------------------------------------------ */
+/* Off: one quiet line where the Map button was (cold gate 4) */
+.chp-map-offline { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-3); font-size: var(--text-sm); white-space: nowrap; }
+/* beside the map: Sources' numbers in the domain's colour, as on the map, and
+   no second colour code (the type tint and its legend) while it is open (gate 7) */
+:root[data-chat-map] .answer-sources-list button.page-chip { background: var(--surface-raised); }
+:root[data-chat-map] .answer-sources .page-chip-dot,
+:root[data-chat-map] .answer-sources .answer-legend { display: none; }
+:root[data-chat-map] .answer-sources .page-chip-n[class*="cur-sb-dot-"] {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: var(--radius-full); color: var(--ink-1000); font-weight: var(--weight-bold);
+}
+/* the Sources head never leaves one word alone on a line (gate 8) */
+.answer-sources-head-map > span { text-wrap: balance; }

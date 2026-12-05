@@ -501,6 +501,20 @@ section('§2  THE BUBBLE IS TRANSIENT DOM, NEVER A THREAD ENTRY');
     'POSITIVE CONTROL: both payloads really did reach the markup, escaped');
 }
 
+{
+  // Constellation fix round 1 (cold gate 3): the streaming draft shows no raw
+  // citation marker — closed or still being written — and nothing else changes.
+  const s = makeSandbox();
+  s.doc._ensure('chat-thread'); s.doc._ensure('main');
+  const draftOf = (content) => { s.api.setStream(streamRec({ content })); const m = /id="chat-stream-answer">([\s\S]*?)<\/div>/.exec(s.api.streamSlotHtml(1000)); return m ? m[1] : null; };
+  ok(draftOf('Notes on Wild Miso [source: summaries/notes-on-wild-miso.md] and the Zelemma notes') === 'Notes on Wild Miso and the Zelemma notes',
+    '★ a closed [source: …] marker is not shown while the answer streams', draftOf('Notes on Wild Miso [source: summaries/notes-on-wild-miso.md] and the Zelemma notes'));
+  ok(draftOf('and the Zelemma notes [source: summaries/zel') === 'and the Zelemma notes', '★ nor one still being written');
+  ok(draftOf('the notes [sou') === 'the notes', '… nor its first letters');
+  ok(draftOf('A [link](x) and [note] stay, as does a list:\n- one') === 'A [link](x) and [note] stay, as does a list:\n- one', 'CONTROL: other brackets and text stream exactly as before');
+  ok(draftOf('<b>[source: x.md]</b>') === '&lt;b&gt;&lt;/b&gt;', 'still escaped after the markers go');
+}
+
 // ═════════════════════════════════════════════════════════════════════════
 section('§3  THE FAST PATH  ★ never renderThreadOnly per token');
 // ═════════════════════════════════════════════════════════════════════════
@@ -537,6 +551,11 @@ section('§3  THE FAST PATH  ★ never renderThreadOnly per token');
   ok(slot._writes === slotWrites + 1, 'the slot itself was re-rendered exactly once');
   ok(s.doc.getElementById('chat-stream-answer').textContent === 'the answer begins',
     'and the draft answer node appeared with the text in it');
+  // Constellation fix round 1 (gate 3): the FAST path's text update hides markers too
+  s.api.getStream().content = 'the answer begins [source: entities/x.md] here [source: con';
+  s.api.paintStream(1);
+  ok(s.doc.getElementById('chat-stream-answer').textContent === 'the answer begins here',
+    '★ the fast path\'s text update shows no raw [source: …] marker either', s.doc.getElementById('chat-stream-answer').textContent);
 }
 {
   // The gate applies to the FAST path too, not only to the full render —

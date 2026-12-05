@@ -18,7 +18,7 @@
  *   §5  stability: the same input with `prev` gives the same places; adding
  *       pages later does not move the earlier badges
  */
-import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace } from '../src/public/next/shared/constellation/labels.js';
+import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace, boxClearOf } from '../src/public/next/shared/constellation/labels.js';
 import { constellationFlatLayout } from '../src/public/next/shared/viz.js';
 
 let passed = 0; let failed = 0;
@@ -184,6 +184,16 @@ console.log('§ edgePlace — no quoted number is ever hidden or covered (integr
     if (at.x < 0 || at.x > W0 || at.y < 0 || at.y > H0 || obs.some((o) => rectsOverlap(box, o))) bad++;
   }
   ok(bad === 0, '★ 2,000 projections: every number lands inside the stage and under no panel', bad);
+}
+
+console.log('§ boxClearOf — the still drawing keeps clear of an open popover (fix round 1, gate 5)');
+{
+  const box = { x0: 40, y0: 90, x1: 860, y1: 810 };
+  const tip = { x0: 520, y0: 80, x1: 880, y1: 300 };   // the tier line's ⓘ, top right
+  const b = boxClearOf(box, [tip]);
+  ok(!rectsOverlap(b, tip), '★ the box no longer reaches under the open ⓘ', b);
+  ok((b.x1 - b.x0) * (b.y1 - b.y0) >= 0.6 * (box.x1 - box.x0) * (box.y1 - box.y0), 'it gives up the cheaper side (most of the drawing stays)', b);
+  ok(JSON.stringify(boxClearOf(box, [{ x0: 0, y0: 820, x1: 900, y1: 900 }])) === JSON.stringify(box), 'CONTROL: a panel outside the box changes nothing');
 }
 
 console.log('\n' + '─'.repeat(60));

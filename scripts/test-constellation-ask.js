@@ -340,7 +340,12 @@ function badgesMatch(w, root) {
     m = badgesMatch(w, w.doc.getElementById('chat-thread'));
     ok(m.ok, '★ drawing level "' + t + '": Sources still list every badge', m.miss.join(', '));
   }
-  ok(posts.some((p) => p.tier === 'still'), 'a level the stage steps to is remembered on this computer (POST {tier})');
+  ok(!posts.some((p) => 'tier' in p), '★ F1: a level the stage did NOT ask to remember (battery, software) is never saved for this computer', JSON.stringify(posts));
+  w.stage.opts.onTierChange('light', 'slow', { reasonKey: 'slow', remember: false });
+  ok(!posts.some((p) => 'tier' in p), '★ F1: remember:false — nothing posted');
+  w.stage.opts.onTierChange('still', 'probe', { reasonKey: 'very-slow', remember: true });
+  ok(posts.some((p) => p.tier === 'still'), '★ F1: a MEASURED step down (remember:true) is remembered on this computer (POST {tier})', JSON.stringify(posts));
+  w.stage.opts.onTierChange('full', 'setting', {});
 
   w.doc.getElementById('chat-map-full').click();
   ok(w.doc.documentElement.getAttribute('data-chat-map') === 'full', 'Full screen covers the window inside the app');
@@ -355,18 +360,24 @@ function badgesMatch(w, root) {
   ok(closed.length === 3 && closed.every((x) => !x.sub), '★ map closed: Sources are all there (no ring, so no ring words)');
   ok(w.doc.activeElement === w.doc.getElementById('chat-map-btn'), 'focus returns to the Map button on close');
 
-  // Off: no button, Sources byte-identical to a page with no map at all.
+  // Off: one quiet line where the button was; Sources say the same head as with the map.
   serverSetting = { mode: 'off', mapOpen: false, tier: null };
   await w.ctl.load();
   w.paint();
   const offHtml = w.doc.getElementById('chat-thread').innerHTML;
   const m1 = w.state.thread[1];
   const r = A.renderAnswer(m1.content, { titles: m1.citationTitles, citations: m1.citations, pages: m1.citedPages });
-  ok(!w.doc.getElementById('chat-map-btn') && w.state.mapButtonHtml === '', '★ Off: no Map button');
-  ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Sources · 3 pages/.test(words(offHtml)) && !/Show on the map|quoted/.test(words(offHtml)),
-    '★ Off: Sources are there, exactly as Ask said them before ("Sources · 3 pages")');
-  ok(A.sourcesHtml(r.sources, r.mentions, Object.assign({ detail: false }, w.state.mapSourcesFor(1, m1, r.sources))) === A.sourcesHtml(r.sources, r.mentions, { detail: false }),
-    '★ Off: the Sources markup is byte-identical to the renderer with no map slot');
+  ok(!w.doc.getElementById('chat-map-btn'), '★ Off: no Map button');
+  const offLine = w.doc.getElementById('chat-map-off');
+  ok(!!offLine && /Map is off · Turn on in Settings/.test(words(offLine.outerHTML)) && offLine.hasAttribute('data-never-pro'),
+    '★ gate 4: Off says "Map is off · Turn on in Settings" where the button was (both modes)', offLine && offLine.outerHTML);
+  offLine.querySelector('[data-map-turn-on]').click();
+  ok(w.opened.some((o) => o.settings), 'its link opens Settings');
+  ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Sources · 3 quoted · 5 pages read for this answer/.test(words(offHtml)) && !/Show on the map|not linked/.test(words(offHtml)),
+    '★ gate 1: Off, Sources say the SAME head as with the map ("3 quoted · 5 pages read"), and nothing about the map', words(offHtml).slice(0, 200));
+  const offMarkup = A.sourcesHtml(r.sources, r.mentions, Object.assign({ detail: false }, w.state.mapSourcesFor(1, m1, r.sources)));
+  ok(offMarkup.replace(/Sources · 3 quoted · 5 pages read for this answer/, 'Sources · 3 pages') === A.sourcesHtml(r.sources, r.mentions, { detail: false }),
+    'Off: apart from that head the Sources markup is the renderer\'s own (no map slot)');
   serverSetting = { mode: 'auto', mapOpen: false, tier: null };
   w.ctl.destroy();
 }
@@ -586,7 +597,7 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   ok(/How they link in your notes/.test(pw) && /3 steps · 4 pages · 2 domains/.test(pw), '★ the list\'s head: "How they link in your notes", "3 steps · 4 pages · 2 domains"', pw);
   const labels = panel.querySelectorAll('[data-map-step]').map((b) => b.getAttribute('aria-label'));
   ok(labels.length === 4 && labels[0] === 'Step 1: ENIAC, Early Computing · entity' && labels[3] === 'Step 4: Orbit, night-sky · concept', '★ every step numbered as on the map, with its domain and kind', JSON.stringify(labels));
-  ok((pw.match(/same name in two domains/g) || []).length === 1, 'the crossing is said once, where A says the path crossed (bridgeAt)');
+  ok((pw.match(/two pages with the same name, one in each domain/g) || []).length === 1, 'the crossing is said once, where A says the path crossed (bridgeAt), as two pages with the same name (never a link)');
   ok(/Free · worked out from your links on this computer/.test(pw), '★ "Free · worked out from your links on this computer"');
   const ask = panel.querySelector('#chat-map-ask-link');
   ok(!!ask && /Ask about this link/.test(words(ask.outerHTML)) && /≈ \$0\.001–\$0\.009/.test(ask.getAttribute('data-kit-cost') || ''), '★ ONE paid follow-up, its price on the button (the composer\'s estimate)', ask && ask.outerHTML.slice(0, 300));
@@ -655,6 +666,56 @@ section('§9 PRO\'S CHIPS (CN-9) — what the map draws; a non-default one said 
   w.doc.querySelector('[data-map-chip="allLinks"]').click();
   w.doc.querySelector('[data-map-chip="earlier"]').click();
   ok(!/shown|hidden/.test(words(simpleBand())), 'back at the defaults, Simple says nothing more');
+  w.ctl.destroy();
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, one colour code, the ⓘ\'s truth');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const W2 = await import(url('src/public/next/shared/constellation/model.js'));
+  ok(MM.sourcesHeadWords({ quoted: 8, read: 6 }) === 'Sources · 8 quoted · 8 pages read for this answer' && MM.mapHeadline({ hasAnswer: true, quoted: 8, read: 6 }) === '8 pages read, 8 quoted',
+    '★ gate 1: "pages read" is never fewer than the pages quoted', MM.sourcesHeadWords({ quoted: 8, read: 6 }));
+  ok(MM.sourcesHeadWords({ quoted: 3, read: 50 }) === 'Sources · 3 quoted · 50 pages read for this answer', 'CONTROL: more read than quoted is said as it is');
+  // F4: the ⓘ says what happens next, true for each reason
+  ok(/Plugged in/.test(W2.tierExplain({ tier: 'light', reason: 'battery' }).body[1]) && !/each time the map opens/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1])
+    && /keeps the lighter level it measured/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1]), '★ F4: a remembered level is never "checked each time"; battery says plugging in brings it back');
+  // F2: no layout yet → the band says it and asks again; when it comes the stage reads it again
+  store.clear();
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  let ready = false;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, init) => (u === '/api/constellation/' + D + '/layout' && !ready
+    ? { ok: true, status: 202, json: async () => ({ domain: D, ready: false, state: 'queued' }) } : realFetch(u, init));
+  const doc0 = makeDocument('<div id="view-root"><div id="chat-head"><div class="kit-op-acts"></div></div><div id="chat-thread"></div></div>');
+  globalThis.document = doc0;
+  const st0 = makeStage(); st0.refresh = () => st0.calls.push(['refresh']);
+  const state0 = { activeDomain: D, sending: false, thread: [], domains: [{ slug: D, displayName: 'Early Computing', identitySlot: 2 }] };
+  const ctl0 = createMapController({ state: state0, repaintThread: () => {}, layoutRetryMs: 20,
+    importStage: async () => ({ mountStage: async (host, opts) => { st0.opts = opts; return st0; } }) });
+  await ctl0.load();
+  ctl0.open();
+  await flush(); await flush();
+  const bandA = words(doc0.querySelector('.chp-map-headhost').innerHTML);
+  ok(/Arranging your map of this domain/.test(bandA), '★ F2: no layout yet — Ask\'s band says "Arranging your map…" (CN-11)', bandA);
+  ready = true;
+  await new Promise((r) => setTimeout(r, 60)); await flush(); await flush();
+  const bandB = words(doc0.querySelector('.chp-map-headhost').innerHTML);
+  ok(!/Arranging/.test(bandB) && st0.calls.some((c) => c[0] === 'refresh'), '★ F2: asked again while arranging; once ready the words go and the stage reads the map again', bandB + ' ' + JSON.stringify(st0.calls.map((c) => c[0])));
+  ctl0.destroy();
+  globalThis.fetch = realFetch;
+  // F5 + gate 7: a quoted page the layout does not hold is said; numbers wear the domain colour
+  const w = makeAsk();
+  await w.ctl.load();
+  w.ctl.open();
+  await flush();
+  LAYOUT.nodes.push({ id: 5, path: 'entities/x.md', title: 'X', kind: 'entity', degree: 0, linksIn: 0, hub: false, x: 0, y: 0, z: 0 });
+  const gone = LAYOUT.nodes.splice(2, 1)[0];   // the Analytical Engine: written after the map was arranged
+  await askOnce(w);
+  const band = words(w.doc.querySelector('.chp-map-headhost').innerHTML);
+  ok(/1 quoted page is not on the map yet/.test(band), '★ F5: a quoted page newer than the map is said, not silently left out', band);
+  ok(/class="page-chip-n cur-sb-dot-2"/.test(w.doc.getElementById('chat-thread').innerHTML), '★ gate 7: beside the map each Sources number wears the domain\'s colour (the map\'s)');
+  LAYOUT.nodes.splice(2, 0, gone); LAYOUT.nodes.pop();
   w.ctl.destroy();
 }
 

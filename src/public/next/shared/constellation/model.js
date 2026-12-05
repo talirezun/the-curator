@@ -45,6 +45,23 @@ export const BRAIN_PROMPT = 'Ask a question to light the pages it reads';
 export const LOAD_FAILED = 'The map could not load on this computer';
 export const LOAD_FAILED_LINE = 'Your answers and their Sources are not affected.';
 export const ALSO_READ = 'Also read';
+/** Ask's band while the asked domain has no map yet (audit F2; CN-11). */
+export const ARRANGING_LINE = 'Arranging your map of this domain… the answer and its Sources are not affected.';
+/** Quoted pages written after the map was arranged (audit F5). */
+export function notOnMapYet(count) {
+  const n2 = Math.max(0, Math.round(+count || 0));
+  return n2 === 1 ? '1 quoted page is not on the map yet' : n2 + ' quoted pages are not on the map yet';
+}
+/** Where the Map button was, with the map Off (cold gate 4; never-hide). */
+export const OFF_LINE = 'Map is off';
+export const OFF_ACTION = 'Turn on in Settings';
+/** "N pages read": never fewer than the pages quoted (cold gate 1) — a
+ *  quoted page was at least seen in the catalogue; the read list and the
+ *  quoted list together are the pages the answer drew on. */
+export function readAtLeastQuoted(read, quoted) {
+  if (!Number.isInteger(read)) return read;
+  return Math.max(read, Number.isInteger(quoted) ? quoted : 0);
+}
 
 /** "linked from N pages": how many OTHER pages link TO this one (the layout's
  *  `linksIn`, the reader's backlinks count — the Domain page says the same
@@ -71,7 +88,7 @@ export const CONNECT = Object.freeze({
   panelKicker: 'How they link in your notes',
   free: 'Free · worked out from your links on this computer',
   freeInfo: 'Found on this computer from the links between your pages: no AI, no cost. The path steps into another domain only where both domains have a page with the same name.',
-  sameName: 'same name in two domains',
+  sameName: 'two pages with the same name, one in each domain',
   askLink: 'Ask about this link',
   working: 'Working out the path…',
   pickBoth: 'Pick two notes to see how your notes link them.',
@@ -167,6 +184,16 @@ export function tierLine(o) {
   return x.lighter ? { text: TIER_LINE, mark: 'off' } : null;
 }
 
+/** What happens next, per reason (fix round 1, audit F4) — true for each:
+ *  only a MEASURED step down is remembered on this computer (battery and a
+ *  software renderer are read again each time the map opens). */
+export function tierAfter(reason) {
+  if (reason === 'battery') return 'Plugged in, Auto draws the moving map again the next time the map opens.';
+  if (reason === 'software') return 'Auto reads this each time the map opens. Choose Full in Settings to draw the moving map anyway.';
+  if (reason === 'no-webgl') return 'This browser has no 3D drawing, so every setting shows this drawing.';
+  return 'Auto keeps the lighter level it measured on this computer. Choose Full in Settings to try the moving map again.';
+}
+
 /** What the tier line's ⓘ opens (c5). tier: 'light' | 'still'; reason: tiers.js REASONS key. */
 export function tierExplain(o) {
   const x = o || {};
@@ -178,7 +205,7 @@ export function tierExplain(o) {
     : 'The moving map drew too slowly here, so the Map stepped down by itself to ' + what;
   return {
     title: TIER_LINE,
-    body: [lead + ' Your answers are not affected.', 'Auto checks each time the map opens; on battery it stays Light until you plug in.'],
+    body: [lead + ' Your answers are not affected.', tierAfter(x.reason)],
     action: BUTTONS.openSettings,
   };
 }
@@ -249,7 +276,8 @@ export function allScreenWords() {
   }
   out.push(badgeName(1, 'x'), badgeName(2, 'y', { step: true }), viaText('x', 'Ocean Science'));
   out.push(NEW_TAG, SHOW_ON_MAP, MORE_SOON, PANEL_TITLE, BRAIN_PROMPT, LOAD_FAILED, LOAD_FAILED_LINE, ALSO_READ,
-    linkedFrom(135), linkedFrom(1), cardMeta({ kind: 'concept', linksIn: 135 }), cardMeta({ kind: 'other' }),
+    linkedFrom(135), linkedFrom(1), ARRANGING_LINE, notOnMapYet(1), notOnMapYet(3), OFF_LINE, OFF_ACTION,
+    ...['battery', 'software', 'no-webgl', 'slow', 'remembered'].map(tierAfter), cardMeta({ kind: 'concept', linksIn: 135 }), cardMeta({ kind: 'other' }),
     ...Object.values(CONNECT), stepMeta('Fermentation', 'summary'), connectQuestion([{ title: 'A' }, { title: 'B' }]),
     ...Object.values(CHIPS), chipsSaid({ readPages: false, earlier: true, allLinks: true }));
   return out;

@@ -5553,8 +5553,13 @@ function streamSlotHtml(elapsedMs) {
       '</div>'
     : '';
 
+  // The draft never shows a raw citation marker (Constellation fix round 1,
+  // cold gate 3): a closed `[source: …]` is the finished answer's numbered
+  // citation, and a marker still being written (a trailing `[source:` or any
+  // start of it) would be one a moment later. Everything else streams as before.
   const draft = started
-    ? '<div class="chat-stream-draft" id="chat-stream-answer">' + escapeHtml(s.content) + '</div>'
+    ? '<div class="chat-stream-draft" id="chat-stream-answer">' +
+      escapeHtml(s.content.replace(/ ?\[source:[^\]]*\]/g, '').replace(/ ?\[(?:s(?:o(?:u(?:r(?:c(?:e(?::[^\]]*)?)?)?)?)?)?)?$/, '')) + '</div>'
     : '';
 
   return (
@@ -5785,7 +5790,8 @@ function paintStream(token) {
     const r = document.getElementById('chat-stream-reasoning');
     if (r) r.textContent = s.reasoningView === 'full' ? s.reasoning : reasoningTailText(s.reasoning);
     const a = document.getElementById('chat-stream-answer');
-    if (a) a.textContent = s.content;
+    // the same marker rule as streamSlotHtml's draft (no raw `[source: …]`)
+    if (a) a.textContent = s.content.replace(/ ?\[source:[^\]]*\]/g, '').replace(/ ?\[(?:s(?:o(?:u(?:r(?:c(?:e(?::[^\]]*)?)?)?)?)?)?)?$/, '');
   }
 
   if (following) stickThreadToBottom(host);

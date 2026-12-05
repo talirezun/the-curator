@@ -1,6 +1,6 @@
 /**
  * shared/constellation/stage.js — THE MAP BESIDE ASK (Constellation, CN-1 …
- * CN-18; CONTRACT §2). The one WebGL stage: every domain as a cloud in its
+ * CN-18). The one WebGL stage: every domain as a cloud in its
  * identity colour, the pages an answer read glinting, the quoted pages
  * numbered with the SAME numbers as Sources, the links between them, the
  * "via" pages, the dashed ring on a quoted page linked to none of the others.
@@ -42,7 +42,7 @@
 
 import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
 import { chooseTier, p90, PROBE_MS, PROBE_FRAMES, WATCH_FRAMES, REASONS, targetTier } from './tiers.js';
-import { placeLabels, edgePlace } from './labels.js';
+import { placeLabels, edgePlace, boxClearOf } from './labels.js';
 import { answerShape, litLevels, cameraSet, frameOf } from './shape.js';
 import * as W from './model.js';
 import { constellationFlat, constellationFlatLayout } from '../viz.js';
@@ -101,10 +101,10 @@ export async function mountStage(el, o) {
   // ── DOM ────────────────────────────────────────────────────────────────
   const root = document.createElement('section');
   root.className = 'cst';
-  root.setAttribute('aria-label', W.REGION_LABEL);
-  if (opts.head === false) root.setAttribute('data-no-head', '');
+  // a host that draws its own head is also the labelled region (one region, F9)
+  if (opts.head === false) root.setAttribute('data-no-head', ''); else root.setAttribute('aria-label', W.REGION_LABEL);
   root.innerHTML =
-    '<div class="cst-space" tabindex="0" aria-label="' + esc(W.VIEW_LABEL) + '">' +
+    '<div class="cst-space" tabindex="0" role="group" aria-roledescription="map" aria-label="' + esc(W.VIEW_LABEL) + '">' +
       '<canvas class="cst-canvas" aria-hidden="true"></canvas>' +
       '<div class="cst-still" aria-hidden="true"></div>' +
       '<svg class="cst-leaders" aria-hidden="true"></svg>' +
@@ -136,7 +136,7 @@ export async function mountStage(el, o) {
   // ── state ──────────────────────────────────────────────────────────────
   const st = {
     view: 'brain', domain: null, question: '', streaming: false,
-    read: [], readCount: 0, quoted: new Map(), // n → { ref, title, gi, linked }
+    read: [], readRefs: [], readCount: 0, quoted: new Map(), // n → { ref, title, gi, linked }
     unlinked: new Set(), steps: [], bridgeAt: [], fullScreen: null,
     // Pro's chips (setDisplay): the defaults are what Simple draws
     display: { readPages: true, allLinks: false, earlier: [] },
@@ -251,6 +251,16 @@ export async function mountStage(el, o) {
   // showBrain() or the start of an answer, before anything is lit — so a
   // refreshed map never jumps under a lit answer (CONTRACT amendments).
   let lastLoad = 0; let needsRefresh = false; let refreshing = false;
+  /** The map's data arrived or changed: find every page of what is shown on
+   *  it again (an answer drawn before its domain's layout existed — or before
+   *  the stage had loaded — was drawn with no positions; fix round 1, F2 and
+   *  gate 6: the still drawing then had no lines). */
+  function reresolve() {
+    for (const v of st.quoted.values()) v.gi = giOf(v.ref);
+    st.read = (st.readRefs || []).map(giOf).filter((g) => g != null);
+    st.display.earlierGis = (st.display.earlier || []).map(giOf).filter((g) => g != null);
+    recomputeShape();
+  }
   async function refreshIfStale() {
     if (!needsRefresh || refreshing || destroyed || Date.now() - lastLoad < REFRESH_MS) return;
     refreshing = true;
@@ -261,14 +271,22 @@ export async function mountStage(el, o) {
     const after = domains.map((d) => d.domain + '=' + (LAYOUT_CACHE.get(d.domain) || {}).etag).join();
     needsRefresh = domains.some((d) => !d.ready || d.stale);
     if (before === after) return;
-    // an answer lit meanwhile: keep the picture it is drawn on; next quiet moment
-    if (st.view !== 'brain' && (st.read.length || st.quoted.size || st.steps.length)) { lastLoad = 0; return; }
+    // an answer lit meanwhile: keep the picture it is drawn on; next quiet
+    // moment — unless it was drawn with no map at all (its domain had none)
+    const wasMissing = st.view !== 'brain' && ((st.domain && !domainReady(st.domain)) || st.steps.some((x) => !domainReady(x.domain)));
+    if (!wasMissing && st.view !== 'brain' && (st.read.length || st.quoted.size || st.steps.length)) { lastLoad = 0; return; }
     buildIndex(domains);
+    reresolve();
     if (G) disposeScene();
     await ensureScene();
-    if (G) { recomputeShape(); applyLit(-1); }
+    if (G) {
+      applyLit(-1);
+      if (wasMissing) { timing.framed = false; const q = st.view === 'connect' ? st.steps.map(giOf).filter((g) => g != null) : quotedGis(); frameAnswer(q.length ? q : st.read, st.view === 'connect'); }
+    }
     paint();
   }
+  /** Ask again now (the host learnt a layout is ready). */
+  function refresh() { needsRefresh = true; lastLoad = 0; return refreshIfStale(); }
   async function loadData() {
     const domains = await fetchDomains();
     if (destroyed || !domains) return;
@@ -644,6 +662,9 @@ export async function mountStage(el, o) {
       let el2 = badgeEls.get(b.n);
       if (!el2) {
         el2 = document.createElement('button'); el2.type = 'button'; el2.className = 'cst-badge';
+        // hidden until a placement puts it on its page (audit F3): no frame
+        // runs while the window is unfocused, and an unplaced badge sat at 0,0
+        el2.hidden = true;
         el2.addEventListener('click', () => { const v = el2._ref; if (v && typeof opts.onPageOpen === 'function') opts.onPageOpen({ domain: v.domain, path: v.path }); });
         el2.addEventListener('mouseenter', () => showCard(el2));
         el2.addEventListener('mouseleave', () => hideCardSoon());
@@ -683,9 +704,15 @@ export async function mountStage(el, o) {
     cardEl.hidden = false;
     cardFor = b;
     const s0 = stageRect(); const r = b.getBoundingClientRect(); const cw = cardEl.offsetWidth || 250; const ch = cardEl.offsetHeight || 110;
-    let x = r.left - s0.left + 28; let y = r.top - s0.top + 26;
-    if (x + cw > s0.w - 12) x = Math.max(12, r.left - s0.left - cw - 8);
-    if (y + ch > s0.h - 12) y = Math.max(12, r.top - s0.top - ch - 8);
+    // the card goes where it covers no other number (gate 5), inside the stage
+    const bx = r.left - s0.left; const by = r.top - s0.top;
+    const others = [...badgeEls.values()].filter((o) => o !== b && !o.hidden).map((o) => { const q = o.getBoundingClientRect(); return { x0: q.left - s0.left - 4, y0: q.top - s0.top - 4, x1: q.right - s0.left + 4, y1: q.bottom - s0.top + 4 }; });
+    const spots = [[bx + 28, by + 26], [bx + 28, by - ch - 8], [bx - cw - 8, by + 26], [bx - cw - 8, by - ch - 8], [bx - cw / 2, by + 30], [bx - cw / 2, by - ch - 10]]
+      .map(([x0, y0]) => [Math.min(Math.max(12, x0), s0.w - cw - 12), Math.min(Math.max(12, y0), s0.h - ch - 12)]);
+    const covers = ([x0, y0]) => others.filter((o) => o.x0 < x0 + cw && o.x1 > x0 && o.y0 < y0 + ch && o.y1 > y0).length;
+    let best = spots[0]; let bestN = Infinity;
+    for (const sp of spots) { const n = covers(sp); if (n < bestN) { best = sp; bestN = n; } if (n === 0) break; }
+    const [x, y] = best;
     cardEl.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
   }
   function hideCardSoon() { clearTimeout(cardTimer); cardTimer = setTimeout(() => { if (!cardEl.matches(':hover')) { cardEl.hidden = true; cardFor = null; } }, 260); }
@@ -828,7 +855,7 @@ export async function mountStage(el, o) {
       for (let k = 0; k + 1 < nodes.length; k++) edges.push([nodes[k].id, nodes[k + 1].id, 1]);
     }
     const landmarks = st.view === 'brain' ? D.domains.map((d) => ({ id: d.domain, label: d.label, x: d.cw[0], y: d.cw[2], colour: d.hex, count: d.count })) : [];
-    const box = { x0: 40, y0: 90, x1: w - 40, y1: h - 90 };
+    const box = boxClearOf({ x0: 40, y0: 90, x1: w - 40, y1: h - 90 }, obs);
     const o2 = { width: w, height: h, view: st.view, nodes, edges, landmarks, box, obstacles: obs, drawBadges: false, measure, prev: stillPrev, label: W.stillLabel({ view: st.view }) };
     const L = constellationFlatLayout(o2);
     stillPrev = L.placed.prev;
@@ -856,7 +883,7 @@ export async function mountStage(el, o) {
 
   // ── the public API ─────────────────────────────────────────────────────
   function resetAnswer() {
-    st.read = []; st.readCount = 0; st.quoted = new Map(); st.unlinked = new Set(); st.steps = []; st.bridgeAt = []; shape = { edges: [], via: [], unlinked: [] };
+    st.read = []; st.readRefs = []; st.readCount = 0; st.quoted = new Map(); st.unlinked = new Set(); st.steps = []; st.bridgeAt = []; shape = { edges: [], via: [], unlinked: [] };
     prevPlace = {}; stillPrev = {};
     if (G) { G.flare.fill(-100); G.flareAttr.needsUpdate = true; }
     timing.framed = false;
@@ -894,7 +921,8 @@ export async function mountStage(el, o) {
     if (st.view !== 'answer') return;
     const list = Array.isArray(pages) ? pages : [];
     st.readCount = list.length;
-    st.read = list.map((p) => giOf({ domain: st.domain, path: p })).filter((g) => g != null);
+    st.readRefs = list.map((p) => ({ domain: st.domain, path: String(p) }));
+    st.read = st.readRefs.map(giOf).filter((g) => g != null);
     recomputeShape();
     if (G) { applyLit(traceStart()); flareAt(st.read.filter((g) => !isHub(g)).slice(0, 60)); frameAnswer(st.read); }
     paint();
@@ -1046,7 +1074,7 @@ export async function mountStage(el, o) {
   env.onBattery = await batteryState();
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
   const stage = {
-    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, destroy, setDisplay, pageList,
+    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, destroy, setDisplay, pageList, refresh,
     get tier() { return tier; },
     get tierReason() { return tierReason; },
     /** Measuring stick for tests and the e2e (no screen words): frames drawn,
@@ -1065,7 +1093,8 @@ export async function mountStage(el, o) {
     if (destroyed) return;
     await ensureScene();
     if (destroyed) return;
-    if (G) { recomputeShape(); applyLit(-1); if (!reducedNow() && st.view === 'brain') timing.turnUntil = performance.now() + 8000; }
+    reresolve();
+    if (G) { applyLit(-1); if (!reducedNow() && st.view === 'brain') timing.turnUntil = performance.now() + 8000; if (st.view !== 'brain') { timing.framed = false; const q = st.view === 'connect' ? st.steps.map(giOf).filter((g) => g != null) : quotedGis(); frameAnswer(q.length ? q : st.read, st.view === 'connect'); } }
     paint();
     if (!readyCalled) { readyCalled = true; if (typeof opts.onReady === 'function') try { opts.onReady(); } catch { /* host */ } }
     // the probe after the first settled view (the wide view has no flight)

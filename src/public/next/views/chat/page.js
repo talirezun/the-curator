@@ -23,6 +23,7 @@ import { fmtCount } from '../../shared/format.js';
 import { explainerMark } from '../../shared/explainer.js';
 import { readRows, readLimitedSentence, READ_LIMITED_TITLE, STYLE_ORDER, STYLE_WORDS } from './model.js';
 import { icon } from '../../shared/icons.js';
+import { linkButton } from '../../shared/button.js';
 import { markerShape } from '../../shared/status.js';
 import { MAP_WORDS, mapKicker, mapHeadline, tierLineShown } from './map-model.js';
 import * as W from '../../shared/constellation/model.js';
@@ -208,6 +209,12 @@ export function emptyStateHtml(o) {
  */
 export function mapButtonHtml(o) {
   const x = o || {};
+  // Off (cold gate 4, never-hide): one quiet line where the button was — the
+  // map is still a feature of this app, and Settings is where it comes back.
+  if (x.off) {
+    return '<span class="chp-map-offline" id="chat-map-off" data-never-pro>' + escapeHtml(W.OFF_LINE) +
+      '<span aria-hidden="true"> · </span>' + linkButton({ label: W.OFF_ACTION, attrs: { 'data-map-turn-on': '' } }) + '</span>';
+  }
   return '<button type="button" class="btn btn-secondary chp-map-btn" id="chat-map-btn" aria-pressed="' + (x.open ? 'true' : 'false') + '"' +
     ' aria-controls="chat-map">' + icon('you', { size: 15 }) + '<span>' + escapeHtml(MAP_WORDS.button) + '</span>' +
     (x.isNew ? '<span class="chp-map-new">' + escapeHtml(MAP_WORDS.newTag) + '</span>' : '') +
@@ -243,7 +250,9 @@ export function mapHeadHtml(o) {
       '<span>' + escapeHtml(x.domainName) + '</span></span>'
     : '';
   const said = W.chipsSaid(x.chips || W.CHIP_DEFAULTS);
-  const saidHtml = said ? '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(said) + '</span>' : '';
+  const saidHtml = (said ? '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(said) + '</span>' : '') +
+    (Number.isInteger(x.notOnMap) && x.notOnMap > 0 ? '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(W.notOnMapYet(x.notOnMap)) + '</span>' : '');
+  const arranging = x.arranging ? '<p class="chp-map-tier" data-never-pro>' + markerShape('unknown', 14) + '<span>' + escapeHtml(W.ARRANGING_LINE) + '</span></p>' : '';
   const ex = W.tierExplain({ tier: x.tier, reason: x.tierReason });
   const tier = tierLineShown(x.mode, x.tier)
     ? '<p class="chp-map-tier" data-never-pro>' + markerShape('off', 14) + '<span>' + escapeHtml(MAP_WORDS.tierLine) + '</span>' +
@@ -286,7 +295,7 @@ export function mapHeadHtml(o) {
       '<div class="chp-map-titles">' +
         '<p class="chp-map-kicker">' + escapeHtml(kicker) + '</p>' +
         (connect ? sw : '<p class="chp-map-line"><span>' + escapeHtml(line) + '</span>' + where + saidHtml + '</p>') +
-        tier + chipsRow +
+        arranging + tier + chipsRow +
       '</div>' +
       '<div class="chp-map-acts">' +
         (connect ? '' : btn('chat-map-connect', 'link', MAP_WORDS.connect)) +

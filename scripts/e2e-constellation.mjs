@@ -265,6 +265,8 @@ try {
   const midBand = await band();
   step('mid-answer: the band says "writing the answer" and counts "so far"', /WRITING THE ANSWER/i.test(midBand) && /quoted so far/.test(midBand), midBand);
   step('★ T2 mid-answer: every provisional badge has its live Sources row with the same title', badgesMatchRows(mid), JSON.stringify(mid).slice(0, 500));
+  const draftMid = await page.evaluate(() => { const d = document.getElementById('chat-stream-answer'); return d ? d.textContent : ''; });
+  step('★ gate 3: the streaming answer shows no raw "[source: …]" marker', draftMid.length > 0 && !/\[source:|\[sou/.test(draftMid), draftMid.slice(0, 160));
   await shot('c2-stage-mid-answer');
   await waitAnswer(before2, KOJI);
   await delay(1500);
@@ -294,6 +296,22 @@ try {
     step('★ the ' + tier + ' map\'s space is dark like its token (median of an empty strip ' + ch.map((v) => v.toString(16).padStart(2, '0')).join('') + ', #0B0E1C; never #3A425E)', ch.every((v) => v <= 0x22), ch.join(','));
   }
 
+  {
+    // F3: the window loses focus (another app beside it) and an answer streams
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    const nB = await answers();
+    await sendAsk(KOJI);
+    await until('provisional badges while blurred', (B) => document.querySelectorAll(B).length >= 2, BADGE, 20000);
+    await delay(400);
+    const corner = await page.evaluate((B) => {
+      const sp = document.querySelector('#chat-map .cst-space').getBoundingClientRect();
+      return [...document.querySelectorAll(B)].filter((b) => !b.hidden).filter((b) => { const r = b.getBoundingClientRect(); return Math.abs(r.left - sp.left) < 2 && Math.abs(r.top - sp.top) < 2; }).length;
+    }, BADGE);
+    step('★ F3: with the window unfocused no number piles up at the corner (unplaced = hidden)', corner === 0, corner);
+    await waitAnswer(nB, KOJI);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await delay(1200);
+  }
   // ── 3. T14: a REAL press on a badge opens the reader; Esc gives focus back ─
   {
     const label = await page.evaluate((B) => document.querySelectorAll(B)[1].getAttribute('aria-label'), BADGE);
@@ -350,7 +368,7 @@ try {
     && pathRes.steps.every((s, i) => cpanel.steps[i].startsWith('Step ' + (i + 1) + ': ' + s.title)), JSON.stringify({ steps: cpanel.steps, api: pathRes.steps && pathRes.steps.map((s) => s.title) }));
   p = await pairs();
   step('★ the map numbers the same steps (badges "Step n: title" = the list)', p.badges.length === cpanel.steps.length && p.badges.every((b) => cpanel.steps.some((s) => s.startsWith('Step ' + b.n + ': ') && s.includes(b.title.split(' · ')[0]))), JSON.stringify(p.badges.map((b) => b.n + ':' + b.title)));
-  step('the path crosses domains only where two have a page with the same name, and says so', !pathRes.bridgeAt.length || /same name in two domains/.test(cpanel.text), cpanel.text.slice(0, 300));
+  step('the path crosses domains only where two have a page with the same name, and says so', !pathRes.bridgeAt.length || /two pages with the same name/.test(cpanel.text), cpanel.text.slice(0, 300));
   step('★ "Free · worked out from your links on this computer"', /Free · worked out from your links on this computer/.test(cpanel.text));
   const quietLine = await page.evaluate(() => { const m = /about (\$[\d.]+)(?:–(\$[\d.]+))? an answer/.exec(document.body.innerText); return m ? [m[1], m[2] || m[1]] : null; });
   step('★ ONE paid follow-up, its price ON the button, the composer\'s own estimate ("about $x–$y an answer")',
@@ -409,6 +427,16 @@ try {
   step('its ⓘ opens why, with Open Settings', await page.evaluate(() => !document.getElementById('chat-map-tier-panel').hidden && !!document.getElementById('chat-map-open-settings')));
   p = await pairs();
   step('★ T2 at the still level: every badge has its Sources row', badgesMatchRows(p), JSON.stringify(p).slice(0, 400));
+  {
+    const g = await page.evaluate(() => {
+      const tip = document.getElementById('chat-map-tier-panel').getBoundingClientRect();
+      const badges = [...document.querySelectorAll('#chat-map .cst-badge')].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect());
+      const over = badges.filter((r) => r.left < tip.right && r.right > tip.left && r.top < tip.bottom && r.bottom > tip.top).length;
+      return { over, lines: document.querySelectorAll('#chat-map .cst-still .cst-flat-line').length, badges: badges.length };
+    });
+    step('★ gate 5: the open ⓘ covers no number of the still drawing', g.badges > 0 && g.over === 0, JSON.stringify(g));
+    step('★ gate 6: the still drawing keeps the answer\'s shape (the links between quoted pages and via pages)', g.lines > 0, JSON.stringify(g));
+  }
   await shot('c5-light-tier-line');
   await press('#chat-map-tier-info');
   await page.evaluate(async () => { await fetch('/api/config/constellation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tier: null }) }); });
@@ -441,6 +469,16 @@ try {
     const nRow = (/linked from ([\d,]+) pages?/.exec(row1) || [])[1];
     step('★ Pro\'s hover card: type, "linked from N pages", file and Open', /concept|entity|summary/.test(card) && !!nCard && /\.md/.test(card) && /Open/.test(card), card);
     step('★ the card and Sources say the SAME "linked from N pages"', !!nCard && nCard === nRow, JSON.stringify({ card: nCard, row: nRow }));
+    const cardOver = await page.evaluate(() => {
+      const c = document.querySelector('#chat-map .cst-card'); if (!c || c.hidden) return -1;
+      const k = c.getBoundingClientRect();
+      return [...document.querySelectorAll('#chat-map .cst-badge')].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect())
+        .filter((r) => r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top).length;
+    });
+    step('★ gate 5: the hover card covers no other number', cardOver === 0, cardOver);
+    const proHead = await band();
+    const rq = /(\d+) pages? read, (\d+) quoted/.exec(proHead);
+    step('★ gate 1: never fewer pages read than quoted', !!rq && Number(rq[1]) >= Number(rq[2]), proHead.slice(0, 120));
     await shot('c6-pro');
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 700, y: 400 });
   }
@@ -520,10 +558,11 @@ try {
   await until('Ask', () => !!document.getElementById('chat-input'), null, 30000);
   await delay(1200);
   step('★ Off: Ask has no Map button', await page.evaluate(() => !document.getElementById('chat-map-btn')));
+  step('★ gate 4: Off says "Map is off · Turn on in Settings" where the button was', await page.evaluate(() => { const o = document.getElementById('chat-map-off'); return !!o && /Map is off/.test(o.innerText) && /Turn on in Settings/.test(o.innerText); }));
   await press('.chat-conv-pane [data-conv-select]', 0).catch(() => {});
   await delay(800);
   const offHead = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText : ''; });
-  step('★ T2 Off: Sources are there, exactly as before ("Sources · N pages", no map words)', /Sources · \d+ pages?/i.test(offHead) && !/Show on the map|quoted/i.test(offHead), offHead.slice(0, 160));
+  step('★ T2 + gate 1 Off: Sources are there with the SAME head as with the map, and no map words', /Sources · \d+ quoted · \d+ pages? read for this answer/i.test(offHead) && !/Show on the map/i.test(offHead), offHead.slice(0, 160));
   await shot('c8-off');
 
   step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'));

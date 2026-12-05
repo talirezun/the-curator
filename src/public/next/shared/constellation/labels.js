@@ -211,6 +211,30 @@ export function placementFaults(res, lines, obstacles, maxLeader) {
 }
 
 /**
+ * boxClearOf(box, obstacles) — THE STILL DRAWING'S BOX, CLEAR OF OPEN PANELS
+ * (fix round 1, cold gate 5). PURE. For each panel that reaches into the box
+ * (the tier line's ⓘ, a card, the inset), the box gives up the side that
+ * costs it the least area: cut above, below, left or right of the panel.
+ * A panel across the whole width or height is left to the box's own margins.
+ */
+export function boxClearOf(box, obs) {
+  let b = { ...box };
+  for (const o of obs || []) {
+    if (!rectsOverlap(b, o)) continue;
+    const cands = [
+      { ...b, y0: Math.max(b.y0, o.y1 + 8) },
+      { ...b, y1: Math.min(b.y1, o.y0 - 8) },
+      { ...b, x0: Math.max(b.x0, o.x1 + 8) },
+      { ...b, x1: Math.min(b.x1, o.x0 - 8) },
+    ].filter((c) => c.x1 - c.x0 >= (box.x1 - box.x0) * 0.4 && c.y1 - c.y0 >= (box.y1 - box.y0) * 0.4);
+    if (!cands.length) continue;
+    cands.sort((p, q) => (q.x1 - q.x0) * (q.y1 - q.y0) - (p.x1 - p.x0) * (p.y1 - p.y0));
+    b = cands[0];
+  }
+  return b;
+}
+
+/**
  * edgePlace(p, w, h, obstacles) — WHERE A QUOTED PAGE'S NUMBER GOES WHEN ITS
  * DOT CANNOT CARRY IT (integration, 2026-12-05). PURE.
  *   p = { x, y, vis } the page projected into the stage (vis false: behind

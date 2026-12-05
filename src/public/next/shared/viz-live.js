@@ -1,6 +1,6 @@
 /**
  * shared/viz-live.js — THE ONE MOTION DRIVER (O8 L-1; built first by the Map
- * beside Ask, CONTRACT §3; O8 extends this file, never replaces it).
+ * beside Ask; O8 extends this file, never replaces it).
  *
  * Pictures stay pure functions. Anything that moves asks THIS driver for
  * frames, and the driver only runs `requestAnimationFrame` while something is

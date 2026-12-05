@@ -136,13 +136,22 @@ export function createMapController(deps) {
     if (typeof s.firstSeenAt !== 'number') { s.firstSeenAt = Date.now(); lsSet(SEEN_KEY, s); }
     return s;
   }
+  let settingRead = false;
   function buttonHtml() {
-    return available() ? mapButtonHtml({ open, isNew: showNewTag(seen(), Date.now()) }) : '';
+    if (available()) return mapButtonHtml({ open, isNew: showNewTag(seen(), Date.now()) });
+    // Off, once this computer's setting has been read: one quiet line instead
+    return settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true }) : '';
   }
   function refreshButton() {
     state.mapButtonHtml = buttonHtml();
     const b = document.getElementById('chat-map-btn');
-    if (!available()) { if (b) b.remove(); return; }
+    const offLine = document.getElementById('chat-map-off');
+    if (!available()) {
+      if (b) b.remove();
+      if (!offLine && state.mapButtonHtml) { const acts = document.querySelector('#chat-head .kit-op-acts'); if (acts) acts.insertAdjacentHTML('afterbegin', state.mapButtonHtml); }
+      return;
+    }
+    if (offLine) offLine.remove();
     if (!b) {
       const acts = document.querySelector('#chat-head .kit-op-acts');
       if (acts) acts.insertAdjacentHTML('afterbegin', state.mapButtonHtml);
@@ -163,6 +172,7 @@ export function createMapController(deps) {
     } catch { next = null; }
     if (destroyed || !next) return;
     const was = available();
+    settingRead = true;
     setting = next;
     lsSet(SETTING_KEY, setting);
     if (tier === null) tier = setting.tier;
@@ -226,6 +236,7 @@ export function createMapController(deps) {
     // A layout may be served `stale` and re-arranged later (CONTRACT
     // amendments): the next open asks again.
     layoutAsked.clear();
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
     if (unwireSeg) { unwireSeg(); unwireSeg = null; }
     if (el) { el.removeEventListener('click', onMapClick); el.remove(); }
     el = null;
@@ -269,9 +280,14 @@ export function createMapController(deps) {
           tierReason = info && typeof info.reasonKey === 'string' ? info.reasonKey : tierReason;
           if (t === tier) { paintHead(); return; }
           tier = t;
-          setting.tier = t;
-          lsSet(SETTING_KEY, setting);
-          postSetting({ tier: t });
+          // Only a MEASURED step down is this computer's to remember (audit
+          // F1): battery and a software renderer are read again on the next
+          // open, so they live in memory only — the band and Settings say them.
+          if (info && info.remember === true) {
+            setting.tier = t;
+            lsSet(SETTING_KEY, setting);
+            postSetting({ tier: t });
+          }
           paintHead();
         },
         // the pickers list every page the stage holds: drawn once it has them
@@ -304,17 +320,30 @@ export function createMapController(deps) {
   }
 
   // ── the layout: "not linked to the others" and Pro's link counts ─────────
-  function askLayout(domain) {
-    if (!domain || layoutAsked.has(domain)) return;
+  // A domain with no layout yet (202) is ARRANGING: the band says so (audit
+  // F2) and the layout is asked for again every LAYOUT_RETRY_MS while the map
+  // is open; the moment it is there the stage reads it again (stage.refresh)
+  // and the band's words go. Asking is also what puts the domain first in the
+  // server's queue, arranged at once (constellation-jobs.js `urgent`).
+  const retryMs = Number.isFinite(d.layoutRetryMs) ? d.layoutRetryMs : 30000;
+  let retryTimer = 0;
+  function askLayout(domain, force) {
+    if (!domain || (layoutAsked.has(domain) && !force)) return;
     layoutAsked.add(domain);
     fetch('/api/constellation/' + encodeURIComponent(domain) + '/layout')
       .then((r) => (r.status === 200 ? r.json() : null))
       .then((lay) => {
         if (destroyed) return;
+        const was = layouts.has(domain) ? layouts.get(domain) : undefined;
         layouts.set(domain, lay && Array.isArray(lay.nodes) ? lay : null);
-        // Not ready yet (202): asked again the next time the map opens.
-        if (!lay) layoutAsked.delete(domain);
-        else if (open && d.repaintThread) d.repaintThread();
+        if (!lay) {
+          if (open && !retryTimer) retryTimer = setTimeout(() => { retryTimer = 0; if (open && !destroyed) askLayout(domain, true); }, retryMs);
+          lastHeadHtml = ''; paintHead();
+          return;
+        }
+        if (was === null) call('refresh');
+        lastHeadHtml = ''; paintHead();
+        if (open && d.repaintThread) d.repaintThread();
       })
       .catch(() => { layoutAsked.delete(domain); });
   }
@@ -357,7 +386,10 @@ export function createMapController(deps) {
   }
   function tick() {
     if (!feed || !feed.streaming || destroyed) return;
-    const prov = provisionalSources(feed.text, feed.readPages, renderAnswer);
+    // Numbered in the order the finished answer numbers them (cold gate 2):
+    // every closed marker, by the renderer's own path rule — never filtered by
+    // the read list, which the final Sources are not.
+    const prov = provisionalSources(feed.text, undefined, renderAnswer);
     // the map's own title for a page (the renderer guesses one from the path
     // until the server's titles arrive with `done`): one title on both sides
     const lay = layouts.get(feed.domain);
@@ -396,11 +428,14 @@ export function createMapController(deps) {
 
   // ── the thread was painted: settle the map to the FINAL Sources ──────────
   function sourcesFor(i, m, sources) {
-    if (!available()) return null;
     const list = Array.isArray(sources) ? sources : [];
     const live = m && readOf.get(m);
-    const read = readCountOf(m) !== null ? readCountOf(m) : (live ? live.length : null);
+    const read = readUnion(m, live, list);
+    // ONE Sources head, map on or off (cold gate 1): "8 quoted · 50 pages read"
+    if (!available()) return list.length ? { map: { head: sourcesHeadWords({ quoted: list.length, read }) } } : null;
     const map = { head: sourcesHeadWords({ quoted: list.length, read }), show: true, words: SOURCES_WORDS };
+    // beside the map a number wears its domain's colour, as on the map (gate 7)
+    if (open) { const row = domainRow(domainNow()); const c = row ? identitySlotClass(row.identitySlot) : ''; if (c) map.numClass = c; }
     if (open && list.length) {
       const lay = layouts.get(domainNow()) || null;
       map.unlinked = unlinkedPaths(list.map((s) => s.path), lay);
@@ -471,6 +506,12 @@ export function createMapController(deps) {
   }
 
   // ── painting the band and the full-screen panel ──────────────────────────
+  /** Pages read for an answer: the read list and the quoted pages together
+   *  when the list is known, else the server's count — never fewer than quoted. */
+  function readUnion(m, live, quotedList) {
+    if (Array.isArray(live)) return new Set([...live, ...(quotedList || []).map((s) => s.path)]).size;
+    return readCountOf(m);
+  }
   function headModel() {
     const dom = domainRow(domainNow());
     const streaming = !!(feed && feed.streaming && state.sending);
@@ -481,7 +522,9 @@ export function createMapController(deps) {
     return {
       streaming,
       hasAnswer: idx !== null,
-      read: streaming ? (feed.readPages ? feed.readPages.length : null) : (m ? (readCountOf(m) !== null ? readCountOf(m) : (live ? live.length : null)) : null),
+      read: streaming ? (feed.readPages ? new Set([...feed.readPages, ...feed.shown.map((s) => s.path)]).size : null) : (m ? readUnion(m, live, sources) : null),
+      arranging: layouts.has(domainNow()) && layouts.get(domainNow()) === null,
+      notOnMap: notOnMapCount(streaming ? feed.shown : sources),
       quoted: streaming ? feed.shown.length : sources.length,
       domainName: dom ? (dom.displayName || dom.slug) : domainNow(),
       dotClass: dom ? identitySlotClass(dom.identitySlot) : '',
@@ -492,6 +535,13 @@ export function createMapController(deps) {
       drawnAs: tier ? 'This computer draws the map ' + (tier === 'still' ? W.STILL_KICKER : tier === 'full' ? 'Full' : 'Light') + '.' : '',
       pickersHtml: view === 'connect' ? pickersHtml() : '',
     };
+  }
+  /** Quoted pages the map's layout does not hold yet (written after it was arranged; audit F5). */
+  function notOnMapCount(list) {
+    const lay = layouts.get(domainNow());
+    if (!lay || !Array.isArray(lay.nodes) || !Array.isArray(list) || !list.length) return 0;
+    const have = new Set(lay.nodes.map((n) => n.path));
+    return list.filter((s) => s && typeof s.path === 'string' && !have.has(s.path)).length;
   }
   function conversationTitle() {
     const c = (state.conversations || []).find((x) => x && x.id === state.activeConversationId);
@@ -597,7 +647,7 @@ export function createMapController(deps) {
       const paid = range === 'free' ? { usd: 0 } : range && typeof range === 'object' ? { low: range.low, high: range.high } : null;
       try {
         askHtml = paid
-          ? button({ kind: 'secondary', size: 'sm', label: W.CONNECT.askLink, paid, id: 'chat-map-ask-link', attrs: { 'data-never-pro': '' } })
+          ? button({ kind: 'secondary', size: 'sm', label: W.CONNECT.askLink, paid, id: 'chat-map-ask-link', disabled: !!state.sending, attrs: { 'data-never-pro': '' } })
           : '';
       } catch { askHtml = ''; }
     }
@@ -678,7 +728,7 @@ export function createMapController(deps) {
       if (Object.hasOwn(W.CHIP_DEFAULTS, k)) { chips[k] = !chips[k]; lsSet(DISPLAY_KEY, chips); applyDisplay(); paintHead(); }
       return;
     }
-    if (t.closest('#chat-map-chips-info')) { chipTipOpen = !chipTipOpen; paintHead(); return; }
+    if (t.closest('#chat-map-chips-info')) { chipTipOpen = !chipTipOpen; paintHead(); call('resize'); return; }
     if (t.closest('#chat-map-free-info')) { cx.freeOpen = !cx.freeOpen; paintPanel(); return; }
     const stepBtn = t.closest('[data-map-step]');
     if (stepBtn && cx.result && Array.isArray(cx.result.steps)) {
@@ -691,7 +741,7 @@ export function createMapController(deps) {
       if (q && typeof d.askText === 'function') { if (full) setFull(false); d.askText(q); }
       return;
     }
-    if (t.closest('#chat-map-tier-info')) { tipOpen = !tipOpen; paintHead(); return; }
+    if (t.closest('#chat-map-tier-info')) { tipOpen = !tipOpen; paintHead(); call('resize'); return; }
     if (t.closest('#chat-map-open-settings')) { tipOpen = false; if (full) setFull(false); if (d.openSettings) d.openSettings(); return; }
     const chip = t.closest('.chp-map-panel [data-source-n]');
     if (chip) {
@@ -704,6 +754,7 @@ export function createMapController(deps) {
     const t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
     if (t.closest('#chat-map-btn')) { if (open) close({ focus: true }); else openMap(); return; }
+    if (t.closest('[data-map-turn-on]')) { if (d.openSettings) d.openSettings(); return; }
     const show = t.closest('[data-map-show]');
     if (show) {
       const msg = show.closest('[data-msg-index]');
@@ -756,6 +807,7 @@ export function createMapController(deps) {
   function destroy() {
     destroyed = true;
     if (raf) { try { cancelAnimationFrame(raf); } catch { clearTimeout(raf); } raf = 0; }
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
     if (root) root.removeEventListener('click', onViewClick);
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('resize', onResize);

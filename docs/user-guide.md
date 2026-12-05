@@ -4407,7 +4407,7 @@ map to *The answer's pages · Connect two notes* with two page pickers (the path
 answer's first page; pick the second). The map then numbers each step of the path and a list beside
 it says *"5 steps · 6 pages · 2 domains"*, one row per page with its domain and type. The path may
 step into another domain only where both domains have a page with the same name, and the list says
-*"same name in two domains"* where it does. Finding the path is **free** — *"Free · worked out from
+*"two pages with the same name, one in each domain"* where it does. Finding the path is **free** — *"Free · worked out from
 your links on this computer"*: no AI, nothing sent. Press a step to read it. One button costs
 something, and says how much on its face: **Ask about this link · ≈ $x–$y** sends an ordinary
 question about the path to Ask (the same estimate as the line under the composer); nothing is spent

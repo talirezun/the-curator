@@ -176,6 +176,7 @@ const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept
 //              answer quotes them"
 //   after      TRUSTED markup after the list (Pro's "Also read · N pages",
 //              views/chat/page.js alsoReadHtml)
+//   numClass   the domain's identity class for each number (beside the map)
 //   words      the Map's words for this slot — { show, more, unlinked,
 //              linkedFrom(n) } — from shared/constellation/model.js, the ONE
 //              words file (views/chat/map-model.js SOURCES_WORDS); this module
@@ -185,6 +186,8 @@ export function sourcesHtml(sources, mentions, opts) {
   const map = opts && opts.map && typeof opts.map === 'object' ? opts.map : null;
   const mw = map && map.words && typeof map.words === 'object' ? map.words : {};
   const mwText = (k) => (typeof mw[k] === 'string' ? mw[k] : '');
+  // beside the map a number wears its domain's identity colour (the map's)
+  const numClass = map && typeof map.numClass === 'string' && /^[a-z0-9-]+$/.test(map.numClass) ? ' ' + map.numClass : '';
   const list = Array.isArray(sources) ? sources : [];
   const loose = Array.isArray(mentions) ? mentions.filter((m) => typeof m === 'string' && m) : [];
   if (list.length === 0 && loose.length === 0) return '';
@@ -212,7 +215,7 @@ export function sourcesHtml(sources, mentions, opts) {
       ? map.linkedFrom.get(s.path) : null;
     chips +=
       '<button type="button" class="page-chip page-chip-' + type + (unl ? ' page-chip-unlinked' : '') + '" data-source-n="' + n + '">' +
-        '<span class="page-chip-n" aria-hidden="true">' + n + '</span>' +
+        '<span class="page-chip-n' + numClass + '" aria-hidden="true">' + n + '</span>' +
         '<span class="page-chip-dot" aria-hidden="true"></span>' +
         '<span class="visually-hidden">Source ' + n + ': </span>' +
         '<span class="page-chip-label">' + escHtml(s.title) + '</span>' +
