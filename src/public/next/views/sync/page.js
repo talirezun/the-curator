@@ -421,7 +421,7 @@ export function autoBackupGroupHtml(m, busy) {
     + (busy ? ' aria-disabled="true"' : '') + '><span class="cur-switch-knob"></span></button>';
   return '<section class="kit-drawer-grp syn-auto" aria-label="Automatic backup" data-never-pro>'
     + '<h3 class="kit-drawer-grp-h">Automatic backup<span class="kit-drawer-grp-route"> · this computer only</span></h3>'
-    + '<div class="kit-drawer-row syn-auto-row" data-state="' + (m.paused ? 'off' : m.enabled ? 'ready' : 'off') + '" data-auto-enabled="' + (m.enabled ? '1' : '0') + '">'
+    + '<div class="kit-drawer-row is-' + (!m.paused && m.enabled ? 'ready' : 'off') + ' syn-auto-row" data-state="' + (!m.paused && m.enabled ? 'ready' : 'off') + '" data-auto-enabled="' + (m.enabled ? '1' : '0') + '">' + markerShape(!m.paused && m.enabled ? 'ready' : 'off', 16)
     + '<span class="kit-drawer-row-text"><label class="kit-drawer-row-title" for="syn-auto-switch">' + esc(m.title) + '</label>'
     + '<span class="kit-drawer-row-sub" id="syn-auto-sub" aria-live="polite">' + esc(m.sub) + '</span></span>'
     + '<span class="kit-drawer-row-act">' + sw + '</span></div></section>';
