@@ -162,7 +162,7 @@ const ENTRIES = [
   { path: 'concepts/algorithm.md', slug: 'algorithm', folder: 'concepts', title: 'Algorithm', linksIn: 3, linksOut: 2, sourcesIn: 0, bytes: 400, changedAt: iso(9) },
   { path: 'summaries/notes.md', slug: 'notes', folder: 'summaries', title: 'Notes on the Engine', linksIn: 0, linksOut: 9, sourcesIn: 0, source: 'notes.pdf', bytes: 2000, changedAt: iso(2) },
 ];
-function day(d) { const t = new Date(NOW - d * 86400e3); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
+function day(d) { const n = new Date(NOW); const t = new Date(n.getFullYear(), n.getMonth(), n.getDate() - d, 12); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
 function world(over) {
   const o = over || {};
   const slug = o.slug || 'early-computing';
