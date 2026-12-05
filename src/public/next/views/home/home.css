@@ -166,6 +166,8 @@
 .hm-snoozed-count { color: var(--text-2); }
 .hm-snoozed-what { min-width: 0; overflow-wrap: anywhere; }
 .hm-snoozed-show { margin-left: auto; }
-.hm-snoozed-list .hm-need { padding-left: 0; padding-right: 0; }
+/* The snoozed drawer's list is a STATE (grey), never the amber needs band. */
+.hm-needs-list.hm-snoozed-list { border-color: var(--border); background: transparent; box-shadow: none; }
+.hm-snoozed-list .hm-need { padding-left: var(--space-5); padding-right: var(--space-5); }
 /* The automatic-backup words in the chip: a link to the ONE switch (Backup › Connection). */
 .hm-backup-auto { font-size: var(--text-sm); color: var(--text-3); white-space: nowrap; }

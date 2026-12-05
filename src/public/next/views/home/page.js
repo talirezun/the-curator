@@ -61,8 +61,8 @@ export function snoozedLineHtml(line) {
     + '<button type="button" class="kit-link hm-snoozed-show" id="hm-snoozed-show" data-hm-act="snoozed-show">Show</button></p>';
 }
 
-function needRowHtml(it, fixHtml, detailHtml) {
-  return '<li class="hm-need" data-state="needs-you" data-brain="' + esc(it.brain) + '" data-need="' + esc(it.key) + '"' + (it.snoozable ? ' data-snoozable="1"' : '') + '>' +
+function needRowHtml(it, fixHtml, detailHtml, state = 'needs-you') {
+  return '<li class="hm-need' + (state === 'needs-you' ? '' : ' hm-need-snoozed') + '" data-state="' + state + '" data-brain="' + esc(it.brain) + '" data-need="' + esc(it.key) + '"' + (it.snoozable ? ' data-snoozable="1"' : '') + '>' +
     (it.brain === 'backup' ? '<span class="kit-brain-tile hm-backup-tile" aria-hidden="true">' + icon('sync', { size: 15 }) + '</span>' : brainTile(it.brain)) +
     '<span class="hm-need-text"><span class="hm-need-title">' + esc(it.title) + '</span>' +
       '<span class="hm-need-detail"><span class="hm-need-brain">' + esc(BRAIN_NAMES[it.brain]) + '</span>' + detailHtml + '</span></span>' +
@@ -82,7 +82,7 @@ export function snoozedDrawerBody(list, fmtDay) {
   const rows = (Array.isArray(list) ? list : []).map((it) => needRowHtml({ ...it, snoozable: false },
     button({ kind: 'secondary', size: 'sm', label: 'Show again', id: 'hm-unsnooze-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'),
       attrs: { 'data-hm-unsnooze': it.snoozeKey } }),
-    ' · back ' + esc(fmtDay(it.until) || 'later'))).join('');
+    ' · back ' + esc(fmtDay(it.until) || 'later'), 'off')).join('');
   return '<p class="kit-drawer-lede">Out of the ◆ count on this computer until the day shown — sooner if they change.</p>'
     + '<ul class="hm-needs-list hm-snoozed-list">' + rows + '</ul>';
 }
