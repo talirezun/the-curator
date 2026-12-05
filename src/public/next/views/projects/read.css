@@ -1,0 +1,54 @@
+/* views/projects/read.css — What they read (v4.13.0, P4). Layout only; kit tokens. */
+
+.rd { display: grid; gap: var(--space-6); min-width: 0; }
+.rd-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-4); margin: var(--space-4) 0 calc(-1 * var(--space-3)); min-width: 0; }
+.rd-eyebrow { display: inline-flex; align-items: center; margin: 0; font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.rd-aside { margin-left: auto; display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); color: var(--text-3); font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); }
+.rd-measured::after { content: " ·"; }
+
+.rd-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-raised); min-width: 0; overflow: hidden; }
+.rd-picture { padding: var(--space-8) var(--space-10); display: grid; gap: var(--space-4); }
+.rd-top { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4) var(--space-8); }
+.rd-big { margin: 0; min-width: 0; }
+.rd-big-n { font: var(--weight-semibold) var(--text-xl)/1.2 var(--font-sans); color: var(--text); }
+.rd-sub { font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
+.rd-chips { display: inline-flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.rd-chips-label { font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
+.rd-scale { display: grid; gap: var(--space-2); }
+.rd-scale-cap { display: flex; justify-content: space-between; margin: 0; font: var(--weight-regular) var(--text-2xs)/1.2 var(--font-mono); color: var(--text-3); }
+.rd-cap { margin: var(--space-4) 0 0; font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.rd-wait { margin: 0; color: var(--text-3); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
+.rd-skel { height: 10px; border-radius: 5px; background: var(--border-subtle); }
+.rd-skel-2 { height: 14px; width: 70%; }
+
+/* The three rows; the pressed one stays selected while its drawer is open (N-14). */
+.rd-rows .rd-row + .rd-row { border-top: 1px solid var(--border-subtle); }
+.rd-row { position: relative; }
+.rd-row.is-selected { background: var(--surface-hover); box-shadow: inset 3px 0 0 var(--brain-agents); }
+
+.rd-quiet { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
+
+/* Drawer bodies. */
+.rd-line { margin: 0; font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
+.rd-acts { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-4); }
+.rd-doc { color: var(--text-2); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); overflow-wrap: anywhere; }
+.rd-doc h1, .rd-doc h2, .rd-doc h3 { color: var(--text); }
+.rd-pre { margin: 0; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; font: var(--weight-regular) var(--text-sm)/1.5 var(--font-mono); color: var(--text-2); max-height: 40vh; overflow: auto; }
+.rd-doors, .rd-brains { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.rd-doors .kit-row + .kit-row, .rd-brains .kit-row + .kit-row { border-top: 1px solid var(--border-subtle); }
+.rd-field { display: grid; gap: var(--space-2); }
+.rd-label { font: var(--weight-medium) var(--text-sm)/1.3 var(--font-sans); color: var(--text-2); }
+.rd-input { height: 32px; padding: 0 var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: var(--weight-regular) var(--text-md)/1 var(--font-sans); }
+.rd-err { margin: 0; color: var(--danger-text); font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); }
+.rd-keys { margin: 0; font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
+.rd-pick { display: grid; gap: var(--space-2); }
+.rd-pick-sub { font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
+.rd-opt { display: grid; gap: 2px; }
+.rd-opt-name { color: var(--text); }
+.rd-opt-hint { font-size: var(--text-sm); color: var(--text-3); }
+
+/* The always-read foundational documents in the picture (m6): violet, not a
+   page-type colour (B-20 keeps type colours out of pictures). The part is
+   drawn with the kit's `concept` tone; this picture alone repaints it. */
+.rd-picture .kit-stack-concept { fill: var(--brain-you); }
+.rd-picture .kit-stack-sw.kit-stack-concept { background: var(--brain-you); }
