@@ -456,6 +456,10 @@ for (const RULE of RULES) {
   const more = HM.homeNeeds({ ...base, domains: [{ ...DOMAINS[0], health: { ...DOMAINS[0].health, choices: 5 } }] });
   const s2 = HM.applySnooze(more, { rule: RULE, items, now: NOW });
   ok(s2.active.some((x) => /5 choices wait/.test(x.title)) && s2.snoozed.length === 1, 'the Health choices changed (3 → 5): it comes back early, the other stays snoozed');
+  // A re-read hours later (its "checked ‹age›" detail moved on) is the SAME need: still snoozed.
+  const later = HM.homeNeeds({ ...base, now: NOW + 5 * 3600 * 1000 });
+  ok(later.find((x) => /choices wait/.test(x.title)).detail !== it1.detail
+    && HM.applySnooze(later, { rule: RULE, items, now: NOW + 5 * 3600 * 1000 }).snoozed.length === 2, 'an age that moved on does not bring it back (the fingerprint is over key and title only)');
   // Expiry.
   const s3 = HM.applySnooze(all, { rule: RULE, items, now: Date.parse(until) + 1 });
   eq(s3.snoozed.length, 0, 'past its day, a snoozed need is back in the count');

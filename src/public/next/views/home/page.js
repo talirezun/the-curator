@@ -183,14 +183,14 @@ export function presenceHtml(m, o = {}) {
     // H11: one time window per card — the presence card keeps its own words
     // in both modes; "last 24 hours" is the Activity card's alone.
     + '<span class="hm-sec-aside">' + esc(PRESENCE_WORDS.aside) + '</span></div>'
-    + '<div class="hm-pc-map' + (m.others.length ? '' : ' is-alone') + '">' + here + link + others + '</div>' + legendHtml() + '</section>';
+    + '<div class="hm-pc-map' + (m.others.length ? '' : ' is-alone') + '">' + here + link + others + legendHtml() + '</div></section>';
 }
 
 /** The presence picture's place while Home reads (no layout shift on arrival). */
 function presenceWait() {
   return '<section class="hm-presence" aria-busy="true"><div class="hm-sec-bar"><h2 class="hm-sec-head">' + esc(PRESENCE_WORDS.head) + '</h2>' + tipOr('hm-presence-info')
     + '<span class="hm-sec-aside">' + esc(PRESENCE_WORDS.aside) + '</span></div>'
-    + '<div class="hm-pc-map hm-pc-wait">' + skeletonRows(3) + '<span class="visually-hidden">Reading who is working where…</span></div></section>';
+    + '<div class="hm-pc-map hm-pc-wait">' + skeletonRows(3) + '<span class="visually-hidden">Reading who is working where…</span>' + legendHtml() + '</div></section>';
 }
 
 /** h2 (Pro) — the 24-hour strip: this computer's calls per hour per harness

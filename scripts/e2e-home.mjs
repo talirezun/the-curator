@@ -23,7 +23,7 @@
  *   node scripts/e2e-home.mjs [--shots <dir>] [--keep]
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,6 +55,14 @@ if (!findBrowser()) {
 // ── the isolated world (the one consistent world, fix round 1) ─────────────
 const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-home-'));
 const W = buildWorld(base);
+// v4.13.0 (P2, N-8): ONE optional need in the same world, so "Not now" has a
+// row to press — a page named the same in two folders is a Health CHOICE
+// (crossFolderDupes). Written here, in this suite only; the world is unchanged.
+{
+  const ent = path.join(W.ws.domains, DOMAIN, 'wiki', 'entities');
+  const first = readdirSync(ent).filter((f) => f.endsWith('.md')).sort()[0];
+  copyFileSync(path.join(ent, first), path.join(W.ws.domains, DOMAIN, 'wiki', 'concepts', first));
+}
 
 const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const env = { ...process.env };
@@ -69,6 +77,8 @@ for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version'))
 
 await fetch(origin + '/api/sync/remote-status').catch(() => null);
 for (const p of ['exhibit-site', 'lecture-series']) await fetch(origin + '/api/setup/projects/' + DOMAIN + '/' + p).catch(() => null);
+// v4.13.0: the free local Health scan records the choice Home counts.
+await fetch(origin + '/api/health/' + DOMAIN).catch(() => null);
 // What the REAL route says is in use now — the page must say exactly that.
 const PRES = await (await fetch(origin + '/api/presence')).json();
 const LIVE_IDS = PRES.here.filter((x) => x.inUseNow === true).map((x) => x.id).sort().join();
@@ -80,6 +90,54 @@ try {
   conn = await CdpConnection.connect(browser.wsUrl);
   const page = await CdpPage.create(conn);
   await page.setViewport(1440, 1000, 1);
+  // ── v4.13.0 P1 STAND-IN (CONTRACT §1.8), ONLY while this branch lacks P1 ──
+  // When the server answers 404 for the snooze route or the rule module (P1
+  // not merged yet), the browser's requests for exactly those two are
+  // answered here, faithful to the contract: GET/PUT/DELETE /api/needs/snooze
+  // over an in-memory list (3 days, expired pruned, backup:/team: refused) and
+  // the pure rule. With P1 merged both answer 200 and this installs nothing.
+  const P1_STUB = { route: (await fetch(origin + '/api/needs/snooze').catch(() => ({ status: 0 }))).status === 404,
+    rule: await fetch(origin + '/next/shared/needs-snooze-rule.js').then((r) => !(r.ok && /javascript/.test(r.headers.get('content-type') || ''))).catch(() => true) };
+  if (P1_STUB.route || P1_STUB.rule) {
+    const RULE_SRC = [
+      'export const SNOOZE_MS = 3 * 24 * 3600 * 1000;',
+      "const REASONS = new Set(['skills-old', 'instructions-old', 'no-save-yet', 'set-up-later']);",
+      'export const SNOOZABLE_REASONS = Object.freeze([...REASONS]);',
+      'export function isSnoozable(key) { const k = String(key || "");',
+      '  if (/^you:[a-z0-9][a-z0-9-]*:health-choices$/.test(k)) return true;',
+      '  const m = /^agents:[a-z0-9][a-z0-9-]*\\/[a-z0-9][a-z0-9._-]*:[a-z0-9-]+:([a-z0-9-]+)$/.exec(k); return !!(m && REASONS.has(m[1])); }',
+      'export function fingerprintOf(item) { return "fp:" + JSON.stringify([item && item.key, item && item.title]); }',
+      'export function isSnoozed(item, entry, now) { return !!entry && Date.parse(entry.until) > now && entry.fingerprint === fingerprintOf(item); }',
+    ].join('\n');
+    const snoozes = [];
+    const isSnoozableKey = (k) => /^you:[a-z0-9][a-z0-9-]*:health-choices$/.test(k) || /^agents:.+:(skills-old|instructions-old|no-save-yet|set-up-later)$/.test(k);
+    const patterns = [];
+    if (P1_STUB.route) patterns.push({ urlPattern: '*/api/needs/snooze*' });
+    if (P1_STUB.rule) patterns.push({ urlPattern: '*/next/shared/needs-snooze-rule.js*' });
+    await page.send('Fetch.enable', { patterns });
+    conn.on(page.sessionId, 'Fetch.requestPaused', (ev) => {
+      const { requestId, request } = ev;
+      const reply = (code, body, type = 'application/json') => page.send('Fetch.fulfillRequest', { requestId, responseCode: code,
+        responseHeaders: [{ name: 'Content-Type', value: type }], body: Buffer.from(body).toString('base64') }).catch(() => {});
+      if (/needs-snooze-rule\.js/.test(request.url)) return reply(200, RULE_SRC, 'text/javascript');
+      const now = Date.now();
+      for (let i = snoozes.length - 1; i >= 0; i--) if (Date.parse(snoozes[i].until) <= now) snoozes.splice(i, 1);
+      let body = {};
+      try { body = request.postData ? JSON.parse(request.postData) : {}; } catch { body = null; }
+      if (request.method === 'GET') return reply(200, JSON.stringify({ ok: true, now: new Date(now).toISOString(), items: snoozes }));
+      if (!body || typeof body.key !== 'string') return reply(400, JSON.stringify({ ok: false, code: 'invalid-body', error: 'invalid body' }));
+      if (request.method === 'PUT') {
+        if (!isSnoozableKey(body.key)) return reply(400, JSON.stringify({ ok: false, code: 'not-snoozable', error: 'This need cannot be snoozed.' }));
+        const item = { key: body.key, until: new Date(now + 3 * 24 * 3600 * 1000).toISOString(), fingerprint: String(body.fingerprint || ''), snoozedAt: new Date(now).toISOString() };
+        const at = snoozes.findIndex((x) => x.key === body.key);
+        if (at >= 0) snoozes[at] = item; else snoozes.push(item);
+        return reply(200, JSON.stringify({ ok: true, item }));
+      }
+      if (request.method === 'DELETE') { const at = snoozes.findIndex((x) => x.key === body.key); if (at >= 0) snoozes.splice(at, 1); return reply(200, JSON.stringify({ ok: true })); }
+      return reply(405, JSON.stringify({ ok: false, error: 'method' }));
+    });
+    console.log('  (P1 not merged: the snooze route and rule are answered by this suite’s contract stand-in)');
+  }
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await page.navigate(origin + '/api/version');
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'dark');
@@ -149,10 +207,12 @@ try {
   });
   step('h1: "Who is working where" is drawn first, above Needs you', h1.first, JSON.stringify(h1));
   step('h1: "in use now" only where the real /api/presence says inUseNow', h1.live.slice().sort().join() === LIVE_IDS && LIVE_IDS.includes('codex'), JSON.stringify({ page: h1.live, route: LIVE_IDS }));
-  step('h1: the chat app says "asked your notes … · a chat app", never "in use now"', /Claude app\s*asked your notes .* · a chat app/.test(h1.here), h1.here);
-  step('h1: an agent harness that saved here just now is never "not used lately" (Antigravity, C-3)', !/not used lately[^]*Antigravity/.test(h1.here) && /Antigravity/.test(h1.here), h1.here);
-  step('h1: the other computer is "as of its last backup", shows only its save and the honesty ⓘ',
-    /MacBook Pro/.test(h1.other) && /as of its last backup, 20 min ago/.test(h1.other) && /saved exhibit-site 6 days ago/.test(h1.other) && /we only know what they saved — not their setup/.test(h1.other)
+  // v4.13.0 (m1, N-6): RETIRED BY NAME "asked your notes … · a chat app" — the chat is the Claude app row's quiet sub-line.
+  step('m1: the Claude app’s chat says "its chat: last searched your brain …", never "in use now"', /Claude app\s*its chat: last searched your brain /.test(h1.here) && !/Claude app\s*its chat[^·]*in use now/.test(h1.here), h1.here);
+  step('h1: an agent harness that saved here just now is never "Set up later" (Antigravity, C-3)', !/Set up later here:[^]*Antigravity/.test(h1.here) && /Antigravity/.test(h1.here), h1.here);
+  // v4.13.0 (N-5, words.js AS_OF_BACKUP): RETIRED BY NAME "as of its last backup, ‹age›" and "saved ‹project› ‹age›".
+  step('m1: the other computer is "as of its backup ‹age›", shows only its save and the honesty ⓘ',
+    /MacBook Pro/.test(h1.other) && /as of its backup 20 min ago/.test(h1.other) && /last save exhibit-site 6 days ago/.test(h1.other) && /we only know what they saved — not their setup/.test(h1.other)
     && !/\b(used|in use|Resumes|connected)\b/.test(h1.other), h1.other);
   step('C-1: the header says "This computer: Mac mini"', /This computer: Mac mini/.test(h1.subline), h1.subline);
   // C-7: checking… while the background scan reads a domain.
@@ -187,10 +247,57 @@ try {
     await pressAt('#' + fix);
     await until('Projects', () => !!document.querySelector('[data-prj-panel="now"]'), null, 20000);
     const f = await until('focus in the needs home', () => { const h = document.querySelector('.prj-page .kit-home-needs'); const a = document.activeElement; return h && a && h.contains(a) ? 'yes' : null; }, null, 15000).catch(() => null);
-    step('C-14: Home\'s "Fix it in Next session ›" lands on Next session with focus in its needs home', f === 'yes');
+    step('C-14: Home\'s "Fix it in Handoffs ›" lands on the project with focus in its needs home', f === 'yes');
     await home();
   } else {
     step('Needs you: no project need in this world (nothing to press) — the list says so', await page.evaluate(() => !document.querySelector('.hm-need[data-brain="agents"]')));
+  }
+
+  // ── v4.13.0 P2 (m1; N-4, N-8) — real pointer presses ────────────────────
+  {
+    const legend = await page.evaluate(() => ((document.querySelector('.hm-pc-legend') || {}).textContent || '').replace(/\s+/g, ' '));
+    step('m1: the legend under the picture says in use now · open now · used ‹age›', /in use now asked The Curator in the last 10 min/.test(legend) && /open now connected, not asking yet/.test(legend) && /used ‹age› last asked/.test(legend), legend);
+    // What the REAL route says is open now — the page says exactly that (none in a world without P1's open bridge).
+    const OPEN_IDS = (PRES.here || []).filter((x) => x.openNow === true && x.inUseNow !== true).map((x) => x.id).sort().join();
+    const pageOpen = await page.evaluate(() => [...document.querySelectorAll('.hm-pc-chip[data-pc-state="open-now"]')].map((x) => x.getAttribute('data-presence')).sort().join());
+    step('N-4: "open now" only where the real /api/presence says openNow (route: [' + OPEN_IDS + '])', pageOpen === OPEN_IDS, JSON.stringify({ page: pageOpen, route: OPEN_IDS }));
+    step('N-4: open now is never under "Set up later"', await page.evaluate(() => { const idle = (document.querySelector('.hm-pc-idle') || {}).textContent || ''; return ![...document.querySelectorAll('.hm-pc-chip[data-pc-state="open-now"] .hm-pc-name')].some((n) => idle.includes(n.textContent)); }));
+    step('N-6: the Claude app is ONE row on this computer', await page.evaluate(() => document.querySelectorAll('.hm-pc-node.is-here [data-presence="claude-desktop"]').length === 1));
+    const railCount = () => page.evaluate(() => { const b = document.querySelector('#rail .rail-btn[data-view="home"] .rail-need'); return b ? Number(b.textContent.replace(/\D/g, '')) : 0; });
+    const bandCount = () => page.evaluate(() => document.querySelectorAll('.hm-needs-list:not(.hm-snoozed-list) > .hm-need').length);
+    const rowSel = '.hm-need[data-need="you:' + DOMAIN + '"]';
+    const hasRow = await page.evaluate((s) => !!document.querySelector(s), rowSel);
+    step('N-8: the Health choice is a Needs you row with "Not now · back in 3 days"', hasRow && await page.evaluate((s) => /Not now · back in 3 days/.test(document.querySelector(s).textContent), rowSel),
+      await page.evaluate(() => (document.querySelector('.hm-needs') || {}).textContent));
+    step('N-8: a Backup need never offers Not now', await page.evaluate(() => [...document.querySelectorAll('.hm-need[data-brain="backup"]')].every((r) => !r.querySelector('[data-hm-act="snooze"]'))
+      && document.querySelectorAll('.hm-need[data-brain="backup"]').length > 0));
+    const before = { rail: await railCount(), band: await bandCount() };
+    await shot('h1-v4130-needs-before-snooze');
+    if (hasRow) {
+      await pressAt(rowSel + ' [data-hm-act="snooze"]');
+      await until('the row left the count', (s) => !document.querySelector(s) && !!document.querySelector('.hm-snoozed'), rowSel, 15000);
+      const after = { rail: await railCount(), band: await bandCount() };
+      step('N-8: Not now (a real press) takes it out of the ◆ counts — band and rail both drop by one', after.band === before.band - 1 && after.rail === before.rail - 1, JSON.stringify({ before, after }));
+      const line = await page.evaluate(() => { const p = document.querySelector('.hm-snoozed'); const r = p.getBoundingClientRect(); return { t: p.textContent.replace(/\s+/g, ' '), visible: r.width > 0 && r.height > 0 && getComputedStyle(p).visibility !== 'hidden' }; });
+      step('never-hide: the snoozed need stays visible — "1 snoozed · back ‹day›" with what it is', line.visible && /1 snoozed · back (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ \w{3}/.test(line.t) && /Early Computing · 1 choice/.test(line.t), JSON.stringify(line));
+      step('focus never lands on the page body after Not now', await page.evaluate(() => document.activeElement && document.activeElement !== document.body));
+      await shot('h3-home-snoozed');
+      // Show → the drawer, then Show again (real presses).
+      await pressAt('#hm-snoozed-show');
+      await until('the snoozed drawer', () => { const r = document.getElementById('reader-root'); return r && /Show again/.test(r.textContent) ? 1 : null; }, null, 10000);
+      await shot('h4-home-snoozed-drawer');
+      step('Show opens the right-side drawer listing the snoozed need with its day', await page.evaluate(() => /Early Computing/.test(document.getElementById('reader-root').textContent) && /back (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+/.test(document.getElementById('reader-root').textContent)));
+      await pressAt('#reader-root [data-hm-unsnooze]');
+      await until('the row is back', (s) => !!document.querySelector(s), rowSel, 15000);
+      const back = { rail: await railCount(), band: await bandCount() };
+      step('Show again (a real press) brings it back into the counts', back.band === before.band && back.rail === before.rail && await page.evaluate(() => !document.querySelector('.hm-snoozed')), JSON.stringify({ before, back }));
+      await page.evaluate(() => { const c = document.querySelector('#reader-root [data-drawer-close]'); if (c) c.click(); });
+    }
+    // The chip from v4.12.1 is kept; this computer's automatic backup is said only when the server says it.
+    const st = await page.evaluate(async () => (await fetch('/api/sync/status')).json());
+    const chip = await page.evaluate(() => ((document.querySelector('.hm-backup-chip') || {}).textContent || '').replace(/\s+/g, ' '));
+    step('the v4.12.1 chip is kept ("N changes not backed up · Back up now")', /\d+ changes? not backed up/.test(chip) && /Back up now/.test(chip), chip);
+    step('automatic backup is said in the chip only when the status reading carries `auto`', st && st.auto ? /automatic|automatically/.test(chip) : !/automatic/.test(chip), JSON.stringify({ auto: st && st.auto, chip }));
   }
   // h2 — Pro: the 24-hour strip.
   await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });

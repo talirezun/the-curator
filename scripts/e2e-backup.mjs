@@ -96,6 +96,9 @@ try {
   await page.setViewport(1440, 900, 1);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
 
+  // v4.13.0: is P1's automatic-backup route on this branch? (404 → the stand-in below)
+  const AUTO_STUB = (await fetch(origin + '/api/sync/auto').catch(() => ({ status: 0 }))).status === 404;
+  const autoState = { enabled: false, intervalMin: 15, last: null, nextAt: null };
   // ── the contract readings, answered from the fixtures ─────────────────────
   let mode = 'needs';
   const calls = [];
@@ -119,12 +122,25 @@ try {
       if (at === '/api/raw-names/preview') { calls.push({ at }); return fulfil(p, 200, clone(FX.rawNamesPreview)); }
       if (at === '/api/raw-names/fix') { calls.push({ at, body: p.request.postData }); return fulfil(p, 200, clone(FX.rawNamesFixed)); }
       if (at === '/api/sync/originals/reveal') { calls.push({ at, body: p.request.postData }); return fulfil(p, 200, { ok: true }); }
+      // v4.13.0 (CONTRACT §1.7) — P1's route answered here ONLY while it is
+      // not on this branch (AUTO_STUB), faithful to the contract's shape.
+      if (at === '/api/sync/auto' && AUTO_STUB) {
+        calls.push({ at, method: p.request.method, body: p.request.postData || '' });
+        if (p.request.method === 'PUT') {
+          let b = null;
+          try { b = JSON.parse(p.request.postData || ''); } catch { b = null; }
+          if (!b || Object.keys(b).length !== 1 || typeof b.enabled !== 'boolean') return fulfil(p, 400, { ok: false, code: 'invalid-body', error: 'invalid body' });
+          autoState.enabled = b.enabled;
+          autoState.nextAt = b.enabled ? new Date(Date.now() + 15 * 60000).toISOString() : null;
+        }
+        return fulfil(p, 200, { ok: true, ...autoState });
+      }
     } catch { /* fall through */ }
     page.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {});
   });
   await page.send('Fetch.enable', { patterns: [
     { urlPattern: '*/api/sync/status', requestStage: 'Response' },
-    ...['*/api/sync/overview', '*/api/sync/originals', '*/api/sync/originals/reveal', '*/api/computers', '*/api/computers/this', '*/api/raw-names/*']
+    ...['*/api/sync/overview', '*/api/sync/originals', '*/api/sync/originals/reveal', '*/api/computers', '*/api/computers/this', '*/api/raw-names/*', ...(AUTO_STUB ? ['*/api/sync/auto'] : [])]
       .map((urlPattern) => ({ urlPattern, requestStage: 'Request' })),
   ] });
 
@@ -253,6 +269,21 @@ try {
   step('D: Token works · Replace token… · the no-undo note · Disconnect… bottom left',
     /Token works/.test(cd) && /Replace token…/.test(cd) && /can’t undo a backup/.test(cd) && await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer-foot-start [data-syn-dr="disconnect"]')), cd.slice(0, 300));
   await shot('b5-connection-drawer');
+  // v4.13.0 (N-5, §6-4): the ONE automatic-backup switch — off by default, a real press turns it on.
+  await until('the automatic-backup switch', () => !!document.getElementById('syn-auto-switch'), null, 10000);
+  const sw0 = await page.evaluate(() => { const s = document.getElementById('syn-auto-switch'); return { checked: s.getAttribute('aria-checked'), row: (s.closest('.kit-drawer-row') || {}).textContent.replace(/\s+/g, ' ') }; });
+  step('D v4.13.0: the switch reads "Back up automatically while The Curator is open · every 15 min · sends only", OFF by default',
+    sw0.checked === 'false' && /Back up automatically while The Curator is open · every 15 min · sends only/.test(sw0.row) && /every backup is a press/.test(sw0.row), JSON.stringify(sw0));
+  await press('#syn-auto-switch');
+  await until('the switch is on', () => { const s = document.getElementById('syn-auto-switch'); return s && s.getAttribute('aria-checked') === 'true'; }, null, 10000);
+  const sw1 = await page.evaluate(() => ({ row: (document.getElementById('syn-auto-switch').closest('.kit-drawer-row') || {}).textContent.replace(/\s+/g, ' '), focus: document.activeElement && document.activeElement.id }));
+  step('D v4.13.0: a real press turns it on (PUT {enabled:true} only), the line says when it runs, focus stays on the switch',
+    /the first automatic backup is within 15 min/.test(sw1.row) && sw1.focus === 'syn-auto-switch' && calls.some((c) => c.at === '/api/sync/auto' && c.method === 'PUT' && c.body === '{"enabled":true}') === AUTO_STUB,
+    JSON.stringify({ sw1, calls: calls.filter((c) => c.at === '/api/sync/auto') }));
+  await shot('b5b-connection-auto-on');
+  await press('#syn-auto-switch');
+  await until('the switch is off again', () => { const s = document.getElementById('syn-auto-switch'); return s && s.getAttribute('aria-checked') === 'false'; }, null, 10000);
+  step('D v4.13.0: pressed again, it is off again', true);
   await key('Escape', 'Escape', 27);
   await delay(400);
 
