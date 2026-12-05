@@ -235,6 +235,7 @@ export function mountWhatTheyRead(el, ctx) {
     wireDrawer();
   }
   function onDrawerGone() {
+    S.outcome = null;
     if (editor) { editor.destroy(); editor = null; }
     S.drawer = null;
     S.selected = null;
@@ -243,8 +244,12 @@ export function mountWhatTheyRead(el, ctx) {
   /** A drawer for the row `row`, kept selected while it is open. */
   function drawer(rowId, o) {
     if (rowId !== S.selected) select(rowId);
-    return drawerContent({ brain: 'agents', returnFocusTo: rowId ? 'rd-row-' + rowId : undefined, ...o });
+    // An OUTCOME is said in the drawer's own state line (never a toast that
+    // would sit over its footer), until the next press in the drawer.
+    const out = S.outcome ? { marker: { kind: S.outcome.kind }, line: S.outcome.line } : {};
+    return drawerContent({ brain: 'agents', returnFocusTo: rowId ? 'rd-row-' + rowId : undefined, ...o, ...out });
   }
+  function said(kind, line) { S.outcome = { kind, line }; }
   function repaintDrawer() {
     const d = S.drawer;
     if (!d || !scrim()) return;
@@ -304,11 +309,11 @@ export function mountWhatTheyRead(el, ctx) {
     if (saveBtn && saveBtn.isConnected) { saveBtn.disabled = false; const s = saveBtn.querySelector('span'); if (s) s.textContent = kind === 'doc-edit' ? 'Save document' : 'Save brief'; }
     if (out && out.ok) {
       if (kind === 'brief') {
-        toast({ key: 'rd-brief-saved', tone: 'success', title: 'Brief saved', lines: ['Every agent harness reads it the next time it starts work here.'] });
+        said('ready', 'Brief saved. Every agent harness reads it the next time it starts work here.');
         openBrief({});
       } else if (kind === 'doc-edit') {
         const slug = S.drawer.slug;
-        toast({ key: 'rd-doc-saved', tone: 'success', title: 'Document saved', lines: [] });
+        said('ready', 'Document saved.');
         openDocument(slug);
       }
     } else if (out && out.error) {
@@ -342,7 +347,7 @@ export function mountWhatTheyRead(el, ctx) {
   }
   async function setStart(slug, atStart) {
     const r = await write('PATCH', base + '/foundations/' + enc(slug), { atStart });
-    if (!r.ok) toast({ key: 'rd-start', tone: 'error', title: 'Not changed', lines: [r.error] });
+    if (!r.ok) { said('error', 'Not changed: ' + r.error); openDocuments(true); }
   }
   async function fitPropose() {
     const st = docState();
@@ -379,8 +384,9 @@ export function mountWhatTheyRead(el, ctx) {
     const cur = docState();
     cur.fit = null;
     cur.applyError = errs.length ? errs.join(' · ') : null;
-    if (n > 0) toast({ key: 'rd-fit', tone: 'success', title: n + (n === 1 ? ' document changed' : ' documents changed'), lines: ['The picture above is measured again.'] });
+    if (n > 0) said('ready', n + (n === 1 ? ' document changed' : ' documents changed') + '. The picture is measured again.');
     await afterWrite();
+    if (S.drawer && S.drawer.kind === 'documents') openDocuments(true);
   }
   function openDocument(slug) {
     const d = docsOf(S.read).find((x) => x.slug === slug);
@@ -580,7 +586,7 @@ export function mountWhatTheyRead(el, ctx) {
     if (!out.ok) rec.error = out.error;
     if (out.added.length || out.refreshed.length) {
       const t = outcomeToast(rec, out);
-      toast({ key: 'rd-add-done', tone: 'success', title: t.title, lines: t.lines });
+      said('ready', [t.title].concat(t.lines || []).join('. ') + '.');
       if (!out.refused.length && out.ok) { S.addRec = null; return openDocuments(); }
       rec.candidates = null; rec.picks = {};
     }
@@ -600,10 +606,11 @@ export function mountWhatTheyRead(el, ctx) {
     if (!t) return;
     try {
       await win.navigator.clipboard.writeText(t);
-      toast({ key: 'rd-draft', tone: 'success', title: 'Request copied', lines: ['Paste it into your agent harness. The Curator sent nothing.'] });
+      said('ready', 'Copied. Paste it into your agent harness; The Curator sent nothing.');
     } catch {
-      toast({ key: 'rd-draft', tone: 'error', title: 'Could not copy', lines: ['Select the request above and copy it yourself.'] });
+      said('error', 'Could not copy. Select the request and copy it yourself.');
     }
+    openDraft();
   }
 
   // Your brain and Team’s brain ────────────────────────────────────────────
@@ -631,7 +638,7 @@ export function mountWhatTheyRead(el, ctx) {
   async function setBrains(list, kind, slug) {
     const r = await write('PATCH', base + '/knowledge/domains', { knowledgeDomains: list });
     if (!r.ok) return kind === 'add' ? openAddBrain({ error: r.error }) : openBrains({ error: r.error });
-    toast({ key: 'rd-brains', tone: 'success', title: kind === 'add' ? 'Brain added' : 'Brain removed', lines: [] });
+    said('ready', kind === 'add' ? 'Added. An agent harness may now search it when a task needs it.' : 'Removed.');
     if (slug && kind === 'add') openBrains();
   }
 
@@ -693,6 +700,7 @@ export function mountWhatTheyRead(el, ctx) {
     const sc = scrim();
     const t = e.target && e.target.closest ? e.target : null;
     if (!sc || !t || !sc.contains(t) || !S.drawer) return;
+    if (t.closest('button, a, [role="option"]')) S.outcome = null;
     const dr = t.closest('[data-rd-dr]');
     if (dr) {
       const a = dr.getAttribute('data-rd-dr');
@@ -755,8 +763,19 @@ export function mountWhatTheyRead(el, ctx) {
       else if (k === 'doc-edit') (S.drawer.isNew ? openAddDocument() : openDocument(S.drawer.slug));
     }
   };
+  /** Esc pressed OUTSIDE the editor's own box (on the footer's Save, the ✕)
+   *  while it holds changes asks too — the box's own Esc never sees it. */
+  const onKeyCapture = (e) => {
+    if (!editor || e.key !== 'Escape' || e.defaultPrevented) return;
+    const box = doc.getElementById('rd-ed');
+    if (box && box.contains(e.target)) return;          // the editor answers it itself
+    if (!editor.dirty()) return;
+    e.preventDefault(); e.stopPropagation();
+    editor.askDiscard();
+  };
   doc.addEventListener('click', onDrawerClick);
   doc.addEventListener('click', onCapture, true);
+  doc.addEventListener('keydown', onKeyCapture, true);
 
   // ── LIVE: focus re-read, the measured age ───────────────────────────────
   const onFocus = () => {
@@ -812,6 +831,7 @@ export function mountWhatTheyRead(el, ctx) {
       el.removeEventListener('click', onPageClick);
       doc.removeEventListener('click', onDrawerClick);
       doc.removeEventListener('click', onCapture, true);
+      doc.removeEventListener('keydown', onKeyCapture, true);
       win.removeEventListener('focus', onFocus);
       doc.removeEventListener('visibilitychange', onFocus);
       win.clearInterval(tick);

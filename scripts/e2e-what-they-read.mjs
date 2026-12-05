@@ -262,6 +262,15 @@ try {
   step('Esc with changes ASKS (the drawer stays open)', (await page.evaluate(() => !!document.getElementById('rd-ed-ask'))) && (await drawerTitle()) === 'Edit the brief');
   await pressAt('#rd-ed-keep');
   step('Keep editing returns to the text, the change kept', await page.evaluate(() => !document.getElementById('rd-ed-ask') && document.getElementById('rd-ed-text').value.includes('24-hour clock')));
+  await page.evaluate(() => document.querySelector('#reader-root [data-rd-dr="save"]').focus());
+  await esc();
+  await delay(250);
+  step('Esc on the footer (outside the text) with changes asks too', (await page.evaluate(() => !!document.getElementById('rd-ed-ask'))) && (await drawerTitle()) === 'Edit the brief');
+  await pressAt('#rd-ed-keep');
+  await pressAt('#reader-root #reader-close-btn');
+  await delay(250);
+  step('the ✕ with changes asks (the drawer stays open)', (await page.evaluate(() => !!document.getElementById('rd-ed-ask'))) && (await drawerTitle()) === 'Edit the brief');
+  await pressAt('#rd-ed-keep');
   await page.evaluate(() => document.getElementById('rd-ed-text').focus());
   await cmdS();
   await until('the brief saved', () => !!document.querySelector('#reader-root [data-rd-dr="brief-edit"]'), null, 10000);
