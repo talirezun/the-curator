@@ -16,6 +16,10 @@
 //   · MacBook Pro: Claude Code saved 25 min ago and backed up 20 min ago —
 //     on GitHub, not here yet (it arrives with Back up now)
 //   · 97 original files; two domains hold a garbled file name
+//   · v4.12.1 (N-2 / F2): the knowledge folder sits INSIDE a source checkout
+//     (`base/` is a Curator checkout: package.json + bin/curator.js) carrying
+//     a SECOND install id, 7c6b5a (machine sams-mac-mini-7c6b5a), which saved
+//     a project 3 months ago — the same Mac, never "Mac mini · 2"
 //
 // buildWorld(base, { now }) → { ws: {domains, userData, home, remote, gitDir}, env, T }.
 // The server's env must also preload server-stub.mjs (Time Machine and the
@@ -29,6 +33,9 @@ const DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(DIR, '..', '..', '..');
 const MIN = 60_000, HR = 60 * MIN, DAY = 24 * HR;
 export const THIS_ID = '4d3e2f';
+/** v4.12.1: the source checkout the knowledge folder sits in — the same Mac. */
+export const CHECKOUT_ID = '7c6b5a';
+export const CHECKOUT_MACHINE = 'sams-mac-mini-' + CHECKOUT_ID;
 export const OTHER_ID = 'a1b2c3';
 export const OTHER_MACHINE = 'sams-macbook-pro-' + OTHER_ID;
 export const PROJECT = 'exhibit-site';
@@ -73,6 +80,18 @@ export function buildWorld(base, { now = Date.now() } = {}) {
   const here = (args, env) => git(['--git-dir', ws.gitDir, '--work-tree', ws.domains, ...args], { env });
   writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
     geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential', computerName: 'Mac mini' }, null, 2), { mode: 0o600 });
+
+  // 1b. v4.12.1 (N-2): `base/` is a Curator source checkout (the knowledge
+  //     folder is its domains/), with its own install id, which saved this
+  //     project 3 months ago — before this computer's first backup, so the
+  //     save travels in it and changes no pending count below.
+  writeFileSync(path.join(base, 'package.json'), JSON.stringify({ name: 'the-curator', version: '0.0.0-world', private: true }, null, 2) + '\n');
+  mkdirSync(path.join(base, 'bin'), { recursive: true });
+  writeFileSync(path.join(base, 'bin', 'curator.js'), '// the world\'s stand-in checkout (scripts/fixtures/world-v412)\n');
+  writeFileSync(path.join(base, '.curator-install-id'), CHECKOUT_ID + '\n', { mode: 0o600 });
+  writeFileSync(path.join(base, '.curator-machine-id'), CHECKOUT_MACHINE + '\n', { mode: 0o600 });
+  saveAs({ at: iso(T - 90 * DAY), domain: DOMAIN, project: PROJECT, scope: 'claude-code', harness: 'Claude Code', model: 'claude-opus-5-5',
+    headline: 'Exhibit outline drafted from the checkout', nowState: 'The outline is in the wiki.', nextSteps: [] }, { domains: ws.domains, userData: base, home: ws.home });
 
   // 2. The 97 original files (raw/, never sent), two garbled names.
   const raw = (d, names) => { mkdirSync(path.join(ws.domains, d, 'raw'), { recursive: true }); for (const [n, c] of names) writeFileSync(path.join(ws.domains, d, 'raw', n), c); };

@@ -747,21 +747,25 @@ try {
     !!document.querySelector('[data-prj-panel="now"] [data-viz="relay"]') && /Each dot is one save/.test(document.querySelector('[data-prj-panel="now"]').textContent)));
   await shot('r3-next-session-pro-1440');
   await tab('agents');
-  // Fix round 2 (H5): the column is headed by the computer's friendly name
-  // (GET /api/computers), never the raw host part "studio-mini".
-  step('Pro: the other computer is a COLUMN of the steps table, by its friendly name (H5), and every column fits 1440', await page.evaluate(() => {
+  // v4.12.1 (N-7, owner 2026-12-05): RETIRED BY NAME 'Pro: the other computer
+  // is a COLUMN of the steps table, by its friendly name (H5), and every
+  // column fits 1440' and 'Pro: in the other computer’s column, Antigravity’s
+  // save under "main" there is a NEUTRAL cell … (R-a, live)' — Pro's steps
+  // table holds this computer's four checks; the GRID above says each
+  // computer by name (H5) and its saves (R-a), once.
+  step('N-7: Pro’s steps table has no column per other computer and no "Next session" column, and fits 1440', await page.evaluate(() => {
     const t = document.querySelector('table[data-part="steps-table"]'); const w = t.closest('.kit-st-wrap');
-    const th = [...t.querySelectorAll('thead th')].find((x) => /its last save there/.test(x.textContent));
-    return !!th && !/studio-mini|-[0-9a-f]{6}/i.test(th.textContent) && w.scrollWidth <= w.clientWidth + 1; }), await page.evaluate(() => document.querySelector('table[data-part="steps-table"] thead').textContent.replace(/\s+/g, ' ')));
-  step('Pro: in the other computer’s column, Antigravity’s save under "main" there is a NEUTRAL cell (never ✓, never amber) and Claude Code’s own-name save there is ✓ (R-a, live)', await page.evaluate(() => {
-    const t = document.querySelector('table[data-part="steps-table"]');
-    const col = [...t.querySelectorAll('thead th')].findIndex((th) => /its last save there/.test(th.textContent));
-    const row = (re) => [...t.querySelectorAll('tbody tr')].find((tr) => re.test((tr.children[0] || {}).textContent || ''));
-    const ag = row(/Antigravity/); const cc = row(/Claude Code/);
-    const agCell = ag && ag.children[col]; const ccCell = cc && cc.children[col];
-    return col > 0 && !!agCell && agCell.getAttribute('data-state') === 'off' && /under “main”/.test(agCell.textContent)
-      && !!ccCell && ccCell.getAttribute('data-state') === 'ready'; }), await page.evaluate(() =>
-    JSON.stringify([...document.querySelectorAll('table[data-part="steps-table"] tbody tr')].map((tr) => [...tr.children].map((c) => (c.getAttribute('data-state') || '') + ':' + c.textContent.replace(/\s+/g, ' ').trim().slice(0, 40))))));
+    const heads = [...t.querySelectorAll('thead th')].map((x) => x.textContent.trim());
+    return !heads.some((x) => /its last save there|^Next session$/.test(x)) && w.scrollWidth <= w.clientWidth + 1; }), await page.evaluate(() => document.querySelector('table[data-part="steps-table"] thead').textContent.replace(/\s+/g, ' ')));
+  step('R-a (grid, live): in the other computer’s column, Antigravity’s save under "main" is NEUTRAL and Claude Code’s own-name save is ✓; the column is a friendly name (H5)', await page.evaluate(() => {
+    const names = [...document.querySelectorAll('.prj-grid-col-name')].map((x) => x.textContent.trim());
+    const row = (re) => [...document.querySelectorAll('.prj-grid-tr')].find((tr) => re.test(tr.textContent));
+    const cell = (tr) => tr && tr.querySelector('[data-col="c0"], .prj-grid-td:nth-of-type(3)');
+    const ag = cell(row(/Antigravity/)); const cc = cell(row(/Claude Code/));
+    return names.length >= 2 && !names.some((n) => /studio-mini|-[0-9a-f]{6}/i.test(n))
+      && !!ag && ag.getAttribute('data-state') === 'off' && /under the name “main”|under another name/.test(ag.textContent)
+      && !!cc && cc.getAttribute('data-state') === 'ready'; }), await page.evaluate(() =>
+    JSON.stringify([...document.querySelectorAll('.prj-grid-tr')].map((tr) => tr.textContent.replace(/\s+/g, ' ').trim().slice(0, 160)))));
   await shot('r3-agent-harnesses-pro-1440');
   await tab('kit');
   step('Pro: What they read adds the bar against a window, with chips to compare', await page.evaluate(() =>

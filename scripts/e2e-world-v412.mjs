@@ -22,10 +22,19 @@
  *     (D2/V-4); a garbled name is fixed from Health (H9: never from Backup).
  *
  *   node scripts/e2e-world-v412.mjs [--shots <dir>] [--keep]
- *   --shots writes the 16 pictures: h1 h2 p1 a1 a2 n1 n2 n3 p2 b1 b2 b3 b4 b5 e1 p3.
+ *   --shots writes the 16 pictures: h1 h2 p1 a1 a2 n1 n2 n3 p2 b1 b2 b3 b4 b5 e1 p3,
+ *   and v4.12.1's: h3-home-pending, rail-a-pending, rail-b-need, rail-c-zero.
+ *
+ * v4.12.1 (quick truths): the knowledge folder sits inside a source checkout
+ * with a second install id (world.mjs 1b) — Home shows ONE "Mac mini"; the
+ * rail, Home's backup chip, its "Your backup" line and Backup say ONE count
+ * (grey while waiting, ◆ for a need, nothing at 0); the "Picks it up" row is
+ * a real press; Home's ⓘ never stands alone and gives focus back on Escape;
+ * Pro's steps table has no per-computer or Next session column and its
+ * "can't check here" says why in an ⓘ.
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -106,6 +115,22 @@ try {
     const { data } = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
     writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
   };
+  const shotRail = async (name) => {
+    if (!SHOTS) return;
+    const r = await page.evaluate(() => { const b = document.querySelector('#rail').getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: Math.min(b.height, innerHeight) }; });
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, clip: { x: r.x, y: r.y, width: r.w, height: r.h, scale: 1 } });
+    writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
+  };
+  const railBadge = () => page.evaluate(() => {
+    const b = document.querySelector('#rail .rail-btn[data-view="sync"]');
+    const g = b && b.querySelector('.rail-badge');
+    return { state: g ? g.getAttribute('data-state') : null, text: g ? g.textContent.trim() : '', tip: b ? (b.getAttribute('data-tip') || b.getAttribute('title') || '') : '',
+      color: g ? getComputedStyle(g).color : '' };
+  });
+  const pressPoint = async (x, y) => {
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+    await page.click(x, y);
+  };
   const pressAt = async (sel) => {
     const h = await page.evaluate((x) => {
       const el = document.querySelector(x); if (!el) return null;
@@ -147,7 +172,11 @@ try {
     here: ((document.querySelector('.hm-presence .hm-pc-node.is-here') || {}).textContent || '').replace(/\s+/g, ' '),
     body: document.querySelector('.hm-page').textContent.replace(/\s+/g, ' '),
   }));
-  step('h1 G2: the header tells the backup state — "last backup 4 days ago · 15 changes waiting", never "backed up"', /last backup 4 days ago · 15 changes waiting/.test(h.status) && !/\bbacked up\b/.test(h.status), h.status);
+  // v4.12.1 (F1): RETIRED BY NAME 'h1 G2: the header tells the backup state —
+  // "last backup 4 days ago · 15 changes waiting", never "backed up"' — the
+  // count is the backup chip's beside the sentence (said once).
+  const sentenceOnly = await words('.hm-page .kit-op-status-text');
+  step('h1 G2: the header says "last backup 4 days ago" (never "backed up"), the chip beside it the 15', /last backup 4 days ago/.test(sentenceOnly) && !/\bbacked up\b/.test(sentenceOnly) && /15 changes not backed up/.test(h.status), JSON.stringify({ sentenceOnly, status: h.status }));
   step('h1 D5: the Backup need says what it counts — "15 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /15 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
   step('h1 G6: MacBook Pro "as of its last backup, 20 min ago"', /MacBook Pro/.test(h.other) && /as of its last backup, 20 min ago/.test(h.other), h.other);
   step('h1 H1: MacBook Pro’s node says "1 newer save waiting on GitHub · Back up now brings it in"', /1 newer save waiting on GitHub · Back up now brings it in/.test(h.other), h.other);
@@ -156,7 +185,38 @@ try {
   step('h1 E2: no "log covers less than 14 days" footnote', !/covers less than 14 days/.test(h.body));
   step('h1: Codex is in use now on the Mac mini', /Mac mini/.test(h.here) && /Codex[^·]*·?[^]*in use now/.test(h.here), h.here);
   step('h1 G1/G4/G5: no "dated ahead", no git words, no slug on Home (Simple)', !NOT_SIMPLE.test(h.body), (h.body.match(NOT_SIMPLE) || [])[0]);
+  // v4.12.1 Q1 (N-2 / F2): the checkout the knowledge folder sits in is THIS Mac.
+  const titles = await page.evaluate(() => [...document.querySelectorAll('.hm-presence .hm-pc-title')].map((t) => t.textContent.trim()));
+  step('h1 Q1: ONE "Mac mini" on Home — the source checkout is never "Mac mini · 2"', titles.filter((t) => /^Mac mini/.test(t)).length === 1 && !titles.some((t) => / · \d$/.test(t)) && titles.includes('MacBook Pro'), JSON.stringify(titles));
+  // v4.12.1 Q0 (F1): ONE count — the rail, Home's chip, its "Your backup" line.
+  const one = await page.evaluate(() => {
+    const chip = document.querySelector('.hm-page [data-hm-backup-count]');
+    const btn = chip && chip.querySelector('[data-hm-act="back-up-now"]');
+    return { chip: chip ? Number(chip.getAttribute('data-hm-backup-count')) : null, chipState: chip ? chip.getAttribute('data-state') : null,
+      chipWords: chip ? chip.textContent.replace(/\s+/g, ' ').trim() : '', secondary: !!btn && !/primary/.test(btn.className),
+      line: ((document.querySelector('.hm-pc-link') || {}).textContent || '').replace(/\s+/g, ' ') };
+  });
+  const rb = await railBadge();
+  step('h1 Q0: Home’s chip says "◆ 15 changes not backed up · Back up now" (a need: stale changes), Back up now secondary', one.chip === 15 && one.chipState === 'needs-you' && /15 changes not backed up\s*Back up now/.test(one.chipWords) && one.secondary, JSON.stringify(one));
+  step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 15', rb.state === 'needs-you' && /15 files not backed up yet/.test(rb.tip), JSON.stringify(rb));
+  step('h1 Q0: "Your backup" says the same 15', /15 changes waiting/.test(one.line), one.line);
+  // Q4: the ⓘ of the other computer travels with its "as of" words.
+  const tipGeo = await page.evaluate(() => {
+    const w = document.querySelector('.hm-presence .hm-pc-node:not(.is-here) .hm-pc-asof-wrap');
+    if (!w) return null;
+    const a = w.querySelector('.hm-pc-asof').getBoundingClientRect(); const i = w.querySelector('[data-tx-info]').getBoundingClientRect();
+    return { dy: Math.abs((a.top + a.bottom) / 2 - (i.top + i.bottom) / 2), left: i.left >= a.right - 1 };
+  });
+  step('h1 Q4: the other computer’s ⓘ sits on its "as of" line, never alone', !!tipGeo && tipGeo.dy < 12 && tipGeo.left, JSON.stringify(tipGeo));
   await shot('h1-home-simple');
+  await shotRail('rail-b-need');
+  await pressAt('.hm-presence .hm-pc-node:not(.is-here) [data-tx-info]');
+  await until('the ⓘ open', () => !!document.querySelector('.hm-presence .hm-pc-node:not(.is-here) [data-tx-info][aria-expanded="true"]'), null, 5000);
+  await key('Escape', 'Escape', 27);
+  await delay(200);
+  const back = await page.evaluate(() => { const a = document.activeElement; return { onTip: !!a && a.matches('.hm-presence .hm-pc-node:not(.is-here) [data-tx-info]'), open: !!document.querySelector('.hm-presence [data-tx-info][aria-expanded="true"]') }; });
+  step('h1 Q4: Escape closes the ⓘ and gives focus back to it (never body)', back.onTip && !back.open, JSON.stringify(back));
+  await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
   await setPro(true);
   await go('home', homeReady);
   step('h2 G11: Pro\'s strip says its time (24 h ago · 12 h ago · now)', /24 h ago\s*12 h ago\s*now/.test(await words('.hm-activity')), await words('.hm-activity'));
@@ -202,6 +262,22 @@ try {
   step('n1: one visible definition under Recent sessions', /A session is one agent harness’s work on this project/.test(n1.def), n1.def);
   step('n1: no git words or slugs in Simple', !NOT_SIMPLE.test(n1.body), (n1.body.match(NOT_SIMPLE) || [])[0]);
   await shot('n1-next-simple');
+  // v4.12.1 Q4 (owner F6): the "Picks it up" row's › is a real press.
+  const pick = await page.evaluate(() => {
+    const li = document.querySelector('.kit-ho-pick.is-open'); if (!li) return null;
+    li.scrollIntoView({ block: 'center' });
+    const c = li.querySelector(':scope > .kit-ho-chev').getBoundingClientRect();
+    const x = c.left + c.width / 2; const y = c.top + c.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    return { x, y, hitsButton: !!hit && !!hit.closest('.kit-ho-pick-open') && li.contains(hit), name: li.querySelector('.kit-ho-pick-open').textContent.trim() };
+  });
+  step('n1 Q4: the › of "' + (pick && pick.name) + '" is covered by the row’s button (one press)', !!pick && pick.hitsButton, JSON.stringify(pick));
+  if (pick) {
+    await pressPoint(pick.x, pick.y);
+    const opened = await until('the harness drawer', () => !!document.querySelector('#reader-root .reader-panel'), null, 8000).then(() => true).catch(() => false);
+    step('n1 Q4: pressing the › opens that harness’s drawer', opened && new RegExp(pick.name).test(await words('#reader-root')), (await words('#reader-root')).slice(0, 200));
+    await esc();
+  }
   step('n3: a session older than 7 days is under Past sessions', n1.past);
   if (n1.past) {
     await pressAt('[data-kit-row-open="past"]');
@@ -218,9 +294,19 @@ try {
   const a2cols = await page.evaluate(() => [...document.querySelectorAll('.prj-grid-col-name')].map((x) => x.textContent.trim()));
   step('a2 G3: Pro\'s column heads are friendly names too', a2cols.includes('MacBook Pro') && !a2cols.some((c) => /^demo|-[a-f0-9]{6}$/i.test(c)), JSON.stringify(a2cols));
   const a2heads = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] [data-part="steps-table"] th')].map((x) => x.textContent.trim()));
-  step('a2 H5: the steps table never heads a column with a raw host name', !a2heads.some((x) => /sams-|macbook-pro|-[a-f0-9]{6}/i.test(x)) && a2heads.some((x) => /^MacBook Pro/.test(x)), JSON.stringify(a2heads));
-  const a2cc = await page.evaluate(() => { const r = [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-row')].find((x) => /Claude Code/.test(x.textContent)); return r ? r.textContent.replace(/\s+/g, ' ') : ''; });
-  step('a2 H10: Claude Code’s "can’t check here" says why it still resumes', !/can’t check here/.test(a2cc) || /it still resumes: it saved from here/.test(a2cc), a2cc.slice(0, 300));
+  // v4.12.1 (N-7): RETIRED BY NAME 'a2 H5: the steps table never heads a column
+  // with a raw host name' in its "a MacBook Pro column exists" form — the
+  // table has no per-computer column now; the grid's heads (a2 G3) are named.
+  step('a2 H5: the steps table never heads a column with a raw host name', !a2heads.some((x) => /sams-|macbook-pro|-[a-f0-9]{6}/i.test(x)), JSON.stringify(a2heads));
+  // v4.12.1 Q5 (N-7, owner 2026-12-05): RETIRED BY NAME 'a2 H10: Claude Code’s
+  // "can’t check here" says why it still resumes' (the why was prose in the
+  // cell) — the cell is now a marker + ⓘ, the sentence inside the ⓘ.
+  step('a2 Q5: no "its last save there" column and no "Next session" column (the grid above says both)', !a2heads.some((x) => /its last save there|^Next session$/.test(x)), JSON.stringify(a2heads));
+  const a2cant = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="agents"] .kit-st-cell[data-label="Knows The Curator"]')].filter((c) => /can’t check here/.test(c.textContent))
+    .map((c) => ({ tip: !!c.querySelector('[data-tx-info]'), prose: !!c.querySelector('.kit-st-line'), why: ((c.querySelector('.tx-vh-panel') || {}).textContent || '').trim() })));
+  step('a2 Q5: every "can’t check here" skills cell is a marker + ⓘ (no prose line), the ⓘ holds the sentence', a2cant.length > 0 && a2cant.every((c) => c.tip && !c.prose && c.why.length > 10), JSON.stringify(a2cant));
+  const a2meta = await page.evaluate(() => document.querySelector('[data-prj-panel="agents"]').textContent);
+  step('a2 Q3: no raw host part where a computer is named (never "sams-mac-mini", "sams-macbook-pro")', !/sams-mac-mini|sams-macbook-pro|demo-mac\b/.test(a2meta), (a2meta.match(/.{30}(sams-mac|demo-mac).{20}/) || [''])[0]);
   await shot('a2-harnesses-pro');
   await tab('now');
   await until('the sessions table', () => !!document.querySelector('[data-kit-table="prj-sessions"]'), null, 20000);
@@ -320,6 +406,8 @@ try {
   step('b1 H4: no raw path in Simple', !/\/var\/folders|\/Users\//.test(b1.body), (b1.body.match(/\/var\/folders\S*/) || [''])[0]);
   step('b1: "Your wiki is backed up. 97 original files (… KB) are only on this computer."; the rail ◆ is gone', /^Your wiki is backed up\. 97 original files \([^)]+\) are only on this computer\./.test(b1.status) && !b1.rail, b1.status);
   await shot('b1-backup-safe');
+  await shotRail('rail-c-zero');
+  const zeroRail = await railBadge();
   // H9 (fix round 2): the garbled names are fixed from Health (the domain's
   // quiet row, OQ-5), never from the backup drawer — real route, F1/F5.
   await go('domains', () => !!document.querySelector('#dmt-tab-health'));
@@ -339,6 +427,27 @@ try {
     step('F1/F5 (real route, from Health): Fix renames that domain’s garbled name', /Fixed 1 file name\./.test(fixed) && (raws[0].includes('Block Labs’ notes.md') || raws[1].includes('Star’s chart.md')), fixed.slice(0, 300));
     await esc();
   }
+  // v4.12.1 Q0 (F1): ONE fresh change, nothing wrong → a GREY count on the
+  // rail, Home's grey chip and its "Your backup" line — the same number.
+  appendFileSync(path.join(W.ws.domains, DOMAIN, 'wiki', 'concepts', readdirSync(path.join(W.ws.domains, DOMAIN, 'wiki', 'concepts')).filter((f) => f.endsWith('.md')).sort()[0]), '\nA fresh line, just now.\n');
+  await go('home', homeReady);
+  await until('the grey chip', () => !!document.querySelector('.hm-page [data-hm-backup-count][data-state="waiting"]'), null, 20000).catch(() => null);
+  await delay(800);
+  const a = await page.evaluate(() => {
+    const chip = document.querySelector('.hm-page [data-hm-backup-count]');
+    return { chip: chip ? Number(chip.getAttribute('data-hm-backup-count')) : null, state: chip ? chip.getAttribute('data-state') : null,
+      needs: [...document.querySelectorAll('.hm-need[data-brain="backup"]')].map((n) => n.getAttribute('data-need')).filter((k) => k !== 'backup:incoming').length, line: ((document.querySelector('.hm-pc-link') || {}).textContent || '').replace(/\s+/g, ' ') };
+  });
+  const ar = await railBadge();
+  step('Q0 (a): a fresh change, no need → Home’s chip is the GREY waiting chip, and no Backup need row in Needs you', a.state === 'waiting' && a.chip > 0 && a.needs === 0, JSON.stringify(a));
+  step('Q0 (a): the rail draws a GREY count — the same number as the chip — never ◆, never amber', ar.state === 'waiting' && Number(ar.text) === a.chip && !/needs-you/.test(ar.state || ''), JSON.stringify({ ar, chip: a.chip }));
+  step('Q0 (a): "Your backup" says the same number', new RegExp('\\b' + a.chip + ' changes? waiting').test(a.line), a.line);
+  await shot('h3-home-pending');
+  await shotRail('rail-a-pending');
+  await go('sync', backupReady);
+  const bA = await page.evaluate(() => document.querySelector('.syn-v412 .kit-op-status').textContent.replace(/\s+/g, ' ').trim());
+  step('Q0 (a): the Backup page’s headline says the same number', new RegExp('^' + a.chip + ' changes? on this computer (is|are) not backed up').test(bA), bA);
+  step('Q0 (c): after Back up now (0 waiting, no need) the rail drew NOTHING', zeroRail.state === null && zeroRail.text === '', JSON.stringify(zeroRail));
   await page.setViewport(375, 812, 2);
   await go('sync', backupReady);
   step('p3: 375 px — no sideways scroll', await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth + 1));
