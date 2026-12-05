@@ -1,0 +1,413 @@
+#!/usr/bin/env node
+/**
+ * e2e-constellation-render.mjs — THE MAP'S STAGE IN A REAL BROWSER
+ * (LIVE_LOCAL; Constellation package B; PLAN T1, T2, T5, T6, T7b, T8).
+ *
+ * Starts the app on a free port against an ISOLATED world (the demo
+ * workspace in its own domains dir, its own user-data dir, a FAKE HOME,
+ * CURATOR_NO_OPEN) and mounts the stage (shared/constellation/stage.js) on a
+ * bare host page. The Map's readings (CONTRACT §1) are the fixed synthetic
+ * brain of scripts/fixtures/constellation/world.mjs (≈ 5,000 pages, six
+ * domains), served through CDP Fetch so the picture is the same on every
+ * computer. Frames are counted by a requestAnimationFrame wrapper installed
+ * before the page runs (not by the stage's own counter).
+ *
+ *   · T5 render on demand: 0 frames in 5 s idle (brain view, then settled);
+ *     0 while the page is hidden; 0 while the window has lost focus; frames
+ *     resume on input.
+ *   · T7b the camera does not move from mid-answer to settled: badges 1–4
+ *     within ±2 px; no domain name over a badge, a title or a dot of the
+ *     answer; the placement has no forbidden intersection (labels.js).
+ *   · T2 never visual-only: the canvas is aria-hidden; each number is a
+ *     <button> named "Source n: title"; a real pointer press on a badge opens
+ *     that page (onPageOpen).
+ *   · T8 the quoted page linked from very many pages is numbered and drawn
+ *     like any quoted page.
+ *   · T1 reduced motion (emulated media): one frame per step, the camera
+ *     jumps (no flight frames), 0 frames after settle.
+ *   · T6 the ladder on SwiftShader: software renderer → Light at once, the
+ *     probe after settle → the still drawing in < 5 s, the grey line and
+ *     "Light · still drawing" on screen.
+ *   · T6b no screen word "Constellation", "Flat", "hub" or "dimmed".
+ *
+ *   node scripts/e2e-constellation-render.mjs [--shots <dir>] [--keep]
+ */
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
+import { launchBrowser, findBrowser } from './visual/browser.js';
+import { CdpConnection, CdpPage } from './visual/cdp.js';
+import { writeDemoDomains } from './demo-domain.mjs';
+import { buildConstellationWorld, etagOf } from './fixtures/constellation/world.mjs';
+
+const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const args = process.argv.slice(2);
+const SHOTS = args.includes('--shots') ? path.resolve(args[args.indexOf('--shots') + 1]) : null;
+const KEEP = args.includes('--keep');
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+let passed = 0;
+let failed = 0;
+function step(name, ok, detail) {
+  if (ok) { passed++; console.log('  \x1b[32m✓\x1b[0m ' + name); }
+  else { failed++; console.log('  \x1b[31m✗\x1b[0m ' + name + (detail !== undefined ? ' — ' + String(typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 700) : '')); }
+  return !!ok;
+}
+const measured = {};
+
+if (!findBrowser()) {
+  console.log('⊘ e2e-constellation-render: no Chrome / Chromium / Edge found — skipped (it needs a real browser).');
+  process.exit(0);
+}
+
+// ── the isolated world ─────────────────────────────────────────────────
+const base = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-cst-'));
+const dirs = { home: path.join(base, 'home'), domains: path.join(base, 'domains'), userData: path.join(base, 'user-data') };
+mkdirSync(dirs.home, { recursive: true }); mkdirSync(dirs.userData, { recursive: true });
+writeDemoDomains(dirs.domains, { now: new Date('2026-12-01T09:00:00Z') });
+const WORLD = buildConstellationWorld({ scale: 1 });
+const ANSWER = WORLD.answer();
+
+const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+const env = { ...process.env };
+for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
+Object.assign(env, { HOME: dirs.home, CURATOR_TEST_DOMAINS_DIR: dirs.domains, CURATOR_TEST_USER_DATA_DIR: dirs.userData, CURATOR_NO_OPEN: '1', CURATOR_NO_BG_HEALTH: '1', PORT: String(port) });
+const child = spawn(process.execPath, [path.join(REPO, 'src', 'server.js')], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
+let serverLog = '';
+child.stdout.on('data', (d) => { serverLog += d; });
+child.stderr.on('data', (d) => { serverLog += d; });
+const origin = `http://localhost:${port}`;
+for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
+
+const HARNESS = `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Map stage</title>
+${['tokens/base.css', 'tokens/color.css', 'tokens/identity.css', 'tokens/space.css', 'tokens/shape.css', 'tokens/motion.css', 'tokens/typography.css', 'tokens/fonts-local.css', 'shell.css', 'shared/marker.css', 'shared/button.css', 'shared/viz.css', 'shared/constellation/constellation.css'].map((f) => '<link rel="stylesheet" href="/next/' + f + '">').join('\n')}
+<script type="importmap">{ "imports": { "three": "/next/vendor/three/three.module.js", "three/addons/": "/next/vendor/three/addons/" } }</script>
+<style>html,body{margin:0;height:100%;background:var(--canvas);overflow:hidden} #host{position:absolute;top:0;right:0;width:904px;height:900px} body.full #host{width:100%}</style>
+</head><body><div id="host"></div>
+<script type="module">
+import { mountStage } from '/next/shared/constellation/stage.js';
+const q = new URLSearchParams(location.search);
+window.__events = [];
+if (q.get('burn')) { const ms = +q.get('burn'); const b = () => { if (window.__stage && window.__stage.tier === 'still') return; const t = performance.now(); while (performance.now() - t < ms) { /* a slow computer */ } requestAnimationFrame(b); }; requestAnimationFrame(b); }
+window.__t0 = performance.now();
+window.__stage = await mountStage(document.getElementById('host'), {
+  mode: q.get('mode') || 'auto', rememberedTier: q.get('tier') || null,
+  onPageOpen: (r) => window.__events.push(['open', r]),
+  onTierChange: (t, why, info) => window.__events.push(['tier', t, why, info, Math.round(performance.now() - window.__t0)]),
+  onReady: () => { window.__ready = true; },
+  onConnect() { window.__events.push(['connect']); }, onFullScreen(on) { window.__events.push(['full', on]); },
+  onClose() { window.__events.push(['close']); }, onOpenSettings() { window.__events.push(['settings']); },
+});
+</script></body></html>`;
+
+const RAF_COUNTER = `(() => { const r = window.requestAnimationFrame.bind(window); window.__raf = 0;
+  window.requestAnimationFrame = (fn) => r((t) => { window.__raf++; fn(t); }); })();`;
+
+async function openStagePage(conn, { query = '', reduced = false, width = 1440, height = 900, world = WORLD } = {}) {
+  const page = await CdpPage.create(conn);
+  await page.setViewport(width, height, 1);
+  await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: RAF_COUNTER });
+  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/constellation/*' }, { urlPattern: '*/__cst-harness*' }] });
+  page.conn.on(page.sessionId, 'Fetch.requestPaused', async (p) => {
+    const u = new URL(p.request.url);
+    let body = null; let type = 'application/json'; let code = 200; let etag = null;
+    if (u.pathname === '/__cst-harness') { body = HARNESS; type = 'text/html; charset=utf-8'; }
+    else if (u.pathname === '/api/constellation/landmarks') body = JSON.stringify(world.landmarks);
+    else if (u.pathname === '/api/constellation/path') body = JSON.stringify(world.path(u.searchParams.get('from'), u.searchParams.get('to')));
+    else {
+      const m = u.pathname.match(/^\/api\/constellation\/([^/]+)\/layout$/);
+      const L = m ? world.layout(decodeURIComponent(m[1])) : null;
+      if (L) { etag = etagOf(L); const inm = p.request.headers && (p.request.headers['If-None-Match'] || p.request.headers['if-none-match']); if (inm === etag) { code = 304; body = ''; } else body = JSON.stringify(L); }
+      else { code = 404; body = JSON.stringify({ code: 'unknown-domain' }); }
+    }
+    try {
+      await page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: type }, ...(etag ? [{ name: 'ETag', value: etag }] : [])], body: Buffer.from(body).toString('base64') });
+    } catch { /* page gone */ }
+  });
+  await page.navigate(origin + '/__cst-harness' + query);
+  return page;
+}
+
+function helpers(page) {
+  const until = async (label, fn, arg, ms = 20000) => {
+    const t0 = Date.now();
+    for (;;) {
+      let v = null;
+      try { v = await page.evaluate(fn, arg); } catch { v = null; }
+      if (v) return v;
+      if (Date.now() - t0 > ms) throw new Error('timed out waiting for ' + label);
+      await delay(60);
+    }
+  };
+  const asleep = () => until('the stage to sleep', () => { const s = window.__stage; if (!s) return false; const d = s.debug(); return !d.awake && !d.probing && !d.flight && d.probeState !== 'waiting' && d.probeState !== 'running'; }, undefined, 30000);
+  const rafIn = async (ms) => { const a = await page.evaluate(() => window.__raf); await delay(ms); const b = await page.evaluate(() => window.__raf); return b - a; };
+  const shot = async (name) => {
+    if (!SHOTS) return;
+    await delay(120);
+    const { data } = await page.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+    writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
+  };
+  const pressAt = async (sel) => {
+    const h = await page.evaluate((x) => {
+      const el = document.querySelector(x); if (!el) return null;
+      const r = el.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+      const hit = document.elementFromPoint(cx, cy);
+      return { x: cx, y: cy, ok: !!hit && (hit === el || el.contains(hit)) };
+    }, sel);
+    if (!h || !h.ok) throw new Error('press refused (covered or missing): ' + sel);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+    await page.click(h.x, h.y);
+  };
+  const screenWords = () => page.evaluate(() => {
+    const s = document.querySelector('.cst'); if (!s) return '';
+    const al = [...s.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join(' | ');
+    return s.innerText + ' | ' + al + ' | ' + (s.getAttribute('aria-label') || '');
+  });
+  return { until, asleep, rafIn, shot, pressAt, screenWords };
+}
+
+const FORBIDDEN = /(^|[^A-Za-z])(constellation|flat|hubs?|dimmed)($|[^A-Za-z])/i;
+const badgeRects = (page) => page.evaluate(() => [...document.querySelectorAll('.cst-badge')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { n: +b.dataset.n, x: Math.round(r.left * 10) / 10, y: Math.round(r.top * 10) / 10, name: b.getAttribute('aria-label'), tag: b.tagName, unlinked: b.classList.contains('is-unlinked') }; }));
+
+let browser = null; let conn = null; let swBrowser = null;
+try {
+  // ═══ 1 · the GPU browser: render on demand, the answer, presses ═══════
+  console.log('\n1 · render on demand and the answer (this computer\'s GPU)');
+  browser = await launchBrowser();
+  conn = await CdpConnection.connect(browser.wsUrl);
+  const page = await openStagePage(conn);
+  const H = helpers(page);
+  await H.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+  const info = await page.evaluate(() => window.__stage.debug());
+  measured.renderer = info.renderer; measured.startTier = info.tier;
+  step('the stage mounts and draws (' + info.tier + ' on "' + info.renderer + '")', ['full', 'light', 'still'].includes(info.tier));
+  const hiddenCanvas = await page.evaluate(() => { const c = document.querySelector('.cst-canvas'); return c && c.getAttribute('aria-hidden') === 'true'; });
+  step('T2: the canvas is aria-hidden', hiddenCanvas);
+  await H.shot('cn-B-0-brain');
+  await H.asleep();
+  const idle1 = await H.rafIn(5000);
+  measured.idleBrain = idle1;
+  step('T5: 0 frames in 5 s idle on the whole-brain view', idle1 === 0, idle1);
+
+  // the answer, as the stream would drive it (C wires the real stream)
+  await page.evaluate((A) => { window.__stage.beginAnswer({ domain: A.domain, question: A.question }); }, ANSWER);
+  await delay(250);
+  await page.evaluate((A) => { window.__stage.read(A.read); }, ANSWER);
+  await delay(400);
+  for (let n = 1; n <= 4; n++) { await page.evaluate((c) => window.__stage.cite(c.n, c.ref), ANSWER.cited[n - 1]); await delay(150); }
+  await H.until('the flight to end', () => !window.__stage.debug().flight, undefined, 15000);
+  await delay(300);
+  const mid = await badgeRects(page);
+  const midCam = (await page.evaluate(() => window.__stage.debug())).camera;
+  const midStreaming = await page.evaluate(() => window.__stage.debug().streaming);
+  step('mid-answer: 4 badges, still streaming', mid.length === 4 && midStreaming, mid);
+  await H.shot('cn-B-2-mid-answer');
+  for (let n = 5; n <= 8; n++) { await page.evaluate((c) => window.__stage.cite(c.n, c.ref), ANSWER.cited[n - 1]); await delay(120); }
+  const settled = await page.evaluate((A) => window.__stage.settle({ cited: A.cited }), ANSWER);
+  await delay(400);
+  const fin = await badgeRects(page);
+  const finCam = (await page.evaluate(() => window.__stage.debug())).camera;
+  const drift = mid.map((b) => { const f = fin.find((x) => x.n === b.n); return f ? Math.max(Math.abs(f.x - b.x), Math.abs(f.y - b.y)) : 999; });
+  measured.badgeDrift = Math.max(...drift);
+  step('T7b: badges 1–4 stay put from mid-answer to settled (±2 px)', drift.every((d) => d <= 2), { drift, mid, fin });
+  step('T7b: the camera did not move from mid-answer to settled', JSON.stringify(midCam) === JSON.stringify(finCam), { midCam, finCam });
+  step('T2: 8 numbers, each a <button> named "Source n: title" in Sources order',
+    fin.length === 8 && fin.every((b, k) => b.tag === 'BUTTON' && b.n === k + 1 && b.name === 'Source ' + (k + 1) + ': ' + ANSWER.cited[k].title), fin.map((b) => b.name));
+  const tabOrder = await page.evaluate(() => [...document.querySelectorAll('.cst-badges > button')].map((b) => +b.dataset.n));
+  step('T2: the buttons sit in Sources order (Tab order)', JSON.stringify(tabOrder) === JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]), tabOrder);
+  step('the page linked to none of the others carries the dashed ring (and settle reports it)', fin.find((b) => b.n === 5).unlinked === true && settled.unlinked.some((u) => u.n === 5), { fin5: fin.find((b) => b.n === 5), settled });
+  step('T8: the quoted page linked from very many pages is numbered like any quoted page (badge 6)', fin.some((b) => b.n === 6 && !b.unlinked), fin);
+  // geometry: no title over a line, badge, title or domain name; names hidden over the answer
+  const faults = await page.evaluate(async () => {
+    const L = await import('/next/shared/constellation/labels.js');
+    const g = window.__stage.debug().geometry; if (!g) return ['no geometry'];
+    return L.placementFaults({ items: g.items, landmarks: g.landmarks }, g.lines, []);
+  });
+  step('T7: no forbidden intersection in the settled placement', Array.isArray(faults) && faults.length === 0, faults);
+  const domOverlap = await page.evaluate(() => {
+    const names = [...document.querySelectorAll('.cst-name')].map((e) => e.getBoundingClientRect());
+    const things = [...document.querySelectorAll('.cst-badge:not([hidden]), .cst-title')].map((e) => e.getBoundingClientRect());
+    const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    return names.reduce((s, a) => s + things.filter((b) => hit(a, b)).length, 0);
+  });
+  step('T7b: no domain name sits on a badge or a title (measured on screen)', domOverlap === 0, domOverlap);
+  const words = await H.screenWords();
+  step('T6b: no "Constellation", "Flat", "hub" or "dimmed" on the stage (settled answer)', !FORBIDDEN.test(words), words.match(FORBIDDEN));
+  step('the head says the answer in one line: "50 pages read, 8 quoted"', /50 pages read, 8 quoted/.test(words), words.slice(0, 200));
+  await H.shot('cn-B-3-settled');
+  await H.asleep();
+  const idle2 = await H.rafIn(5000);
+  measured.idleSettled = idle2;
+  step('T5: 0 frames in 5 s idle after the answer settled', idle2 === 0, idle2);
+
+  // a real pointer press on badge 3 opens that page
+  await H.pressAt('.cst-badge[data-n="3"]');
+  const ev = await page.evaluate(() => window.__events.filter((e) => e[0] === 'open'));
+  step('a real press on badge 3 opens that page (onPageOpen)', ev.length === 1 && ev[0][1].path === ANSWER.cited[2].ref.path, ev);
+
+  // hidden and blurred: frames stop while something would move
+  await page.evaluate(() => window.__stage.showBrain());
+  await delay(300);
+  const moving = await H.rafIn(600);
+  step('Whole brain moves (frames while it turns)', moving > 5, moving);
+  // try a real hide: another tab in front
+  const other = await CdpPage.create(conn);
+  await other.send('Page.bringToFront');
+  await delay(300);
+  let vis = await page.evaluate(() => document.visibilityState);
+  let simulated = false;
+  if (vis !== 'hidden') {
+    simulated = true;
+    await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+    vis = 'hidden';
+  }
+  const hiddenFrames = await H.rafIn(2000);
+  measured.hidden = hiddenFrames; measured.hiddenSimulated = simulated;
+  step('T5: 0 frames while the page is hidden' + (simulated ? ' (hidden simulated: this browser keeps covered pages visible)' : ' (a real background tab)'), hiddenFrames === 0, hiddenFrames);
+  if (simulated) await page.evaluate(() => { delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); });
+  await page.send('Page.bringToFront');
+  await other.close();
+  await delay(200);
+  const back = await H.rafIn(500);
+  step('frames resume when the page is shown again', back > 0, back);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const blurFrames = await H.rafIn(1500);
+  measured.blurred = blurFrames;
+  step('T5: 0 frames while the window has lost focus (blur / minimise)', blurFrames === 0, blurFrames);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  const afterFocus = await H.rafIn(500);
+  step('frames resume on focus', afterFocus > 0, afterFocus);
+
+  // Connect, full screen
+  const a = ANSWER.cited[0].ref; const b = WORLD.find('ocean-science', 'Deep Plankton');
+  const P = WORLD.path(a.domain + ':' + a.path, b.domain + ':' + b.path);
+  await page.evaluate(() => { document.body.classList.add('full'); });
+  await page.evaluate((p) => { window.__stage.setFullScreen(true, { title: 'Koji and miso', domains: 6 }); window.__stage.connect(p); }, P);
+  await H.until('the path flight to end', () => !window.__stage.debug().flight, undefined, 15000);
+  await delay(300);
+  const steps = await badgeRects(page);
+  step('Connect: every step on screen, a numbered button "Step n: title" (the path framed whole)', steps.length === P.steps.length && steps.every((s, k) => s.n === k + 1 && s.name.startsWith('Step ' + (k + 1) + ': ' + P.steps[k].title)), steps.map((s) => s.name));
+  const cw = await H.screenWords();
+  step('Connect: the head says "N steps · M pages · K domains"', new RegExp(P.hops + ' steps · ' + P.steps.length + ' pages · 2 domains').test(cw), cw.slice(0, 240));
+  step('T6b: no forbidden word on the Connect stage', !FORBIDDEN.test(cw), cw.match(FORBIDDEN));
+  await H.shot('cn-B-4-connect-fullscreen');
+  await page.evaluate(() => { document.body.classList.remove('full'); window.__stage.setFullScreen(false); window.__stage.resize(); });
+  await page.close();
+
+  // ═══ 2 · reduced motion (T1) ══════════════════════════════════════════
+  console.log('\n2 · reduced motion (the computer\'s setting, emulated)');
+  const rp = await openStagePage(conn, { reduced: true });
+  const R = helpers(rp);
+  await R.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+  step('the driver reads reduced motion from the computer', await rp.evaluate(() => window.__stage.debug().reduced === true));
+  await R.asleep();
+  const f0 = await rp.evaluate(() => window.__raf);
+  await rp.evaluate((A) => { window.__stage.beginAnswer({ domain: A.domain, question: A.question }); }, ANSWER);
+  await delay(120);
+  const c0 = (await rp.evaluate(() => window.__stage.debug())).camera;
+  await rp.evaluate((A) => window.__stage.read(A.read), ANSWER);
+  await delay(120);
+  const c1 = (await rp.evaluate(() => window.__stage.debug())).camera;
+  for (const c of ANSWER.cited) { await rp.evaluate((x) => window.__stage.cite(x.n, x.ref), c); await delay(60); }
+  await rp.evaluate((A) => window.__stage.settle({ cited: A.cited }), ANSWER);
+  await delay(200);
+  const f1 = await rp.evaluate(() => window.__raf);
+  const c2 = (await rp.evaluate(() => window.__stage.debug())).camera;
+  const calls = 2 + ANSWER.cited.length + 1;
+  measured.reducedFrames = f1 - f0;
+  step('T1: no flight, flare or trace — at most one frame per step (' + (f1 - f0) + ' frames for ' + calls + ' steps)', f1 - f0 <= calls + 2, f1 - f0);
+  step('T1: the camera jumped to the answer at once and stayed', JSON.stringify(c0) !== JSON.stringify(c1) && JSON.stringify(c1) === JSON.stringify(c2), { c0, c1, c2 });
+  const rb = await badgeRects(rp);
+  step('T1: the settled view is there at once with its 8 numbers', rb.length === 8, rb.length);
+  await R.asleep();
+  const rIdle = await R.rafIn(3000);
+  step('T1: 0 frames after the settled view', rIdle === 0, rIdle);
+  await R.shot('cn-B-5-reduced-settled');
+  await rp.close();
+
+  // ═══ 3 · the ladder on SwiftShader (T6) ═══════════════════════════════
+  console.log('\n3 · the ladder on a software renderer (SwiftShader)');
+  swBrowser = await launchBrowser({ extraArgs: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const swConn = await CdpConnection.connect(swBrowser.wsUrl);
+  // 3a · SwiftShader as it is on this computer: the renderer string alone → Light
+  const sp = await openStagePage(swConn);
+  const S = helpers(sp);
+  await S.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+  const first = await sp.evaluate(() => window.__events.find((e) => e[0] === 'tier'));
+  const sw = await sp.evaluate(() => window.__stage.debug());
+  measured.swRenderer = sw.renderer; measured.swFirstTier = first && first[1]; measured.swFirstTierMs = first && first[4];
+  step('the software renderer is reported (' + sw.renderer + ')', /swiftshader/i.test(sw.renderer), sw.renderer);
+  step('T6: a software renderer → Light at once (' + (first && first[4]) + ' ms after mount), said to the host in plain words', first && first[1] === 'light' && first[4] < 5000 && /software/.test(first[2]) && first[3].remember === false, first);
+  await S.asleep();
+  measured.swProbe = (await sp.evaluate(() => window.__stage.debug())).probe;
+  measured.swTierAfterProbe = await sp.evaluate(() => window.__stage.tier);
+  step('the probe after the settled view keeps Light when SwiftShader keeps up here (p90 ' + (measured.swProbe && Math.round(measured.swProbe.p90)) + ' ms), never up to Full', measured.swTierAfterProbe === (measured.swProbe && measured.swProbe.p90 > 40 ? 'still' : 'light'), measured);
+  await sp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); s.settle({ cited: A.cited }); }, ANSWER);
+  await S.asleep();
+  const swl = await S.screenWords();
+  step('T6: the grey line "Running lighter on this computer" is on screen in Light', /Running lighter on this computer/.test(swl), swl.slice(0, 300));
+  const swIdleL = await S.rafIn(3000);
+  measured.swIdleLight = swIdleL;
+  step('T5: Light on SwiftShader draws no frames when idle', swIdleL === 0, swIdleL);
+  await S.shot('cn-B-6a-light-swiftshader');
+  await sp.close();
+  // 3b · a computer whose frames take 50 ms. MEASURED: SwiftShader on this Mac draws
+  // Light at 60 fps (p90 16.7 ms, even at 40,000 pages on 2560 x 1440), so the
+  // slow computer is emulated by a busy page (?burn=50: 50 ms of work in every
+  // frame until the map draws still) and the REAL probe decides.
+  const tp2 = await openStagePage(swConn, { query: '?burn=50' });
+  const T = helpers(tp2);
+  let stillMs = null;
+  try {
+    await T.until('the still drawing', () => window.__stage && window.__stage.tier === 'still', undefined, 40000);
+    stillMs = await tp2.evaluate(() => { const e = window.__events.find((x) => x[0] === 'tier' && x[1] === 'still'); return e ? e[4] : null; });
+  } catch { /* reported below */ }
+  const tdbg = await tp2.evaluate(() => window.__stage.debug());
+  measured.slowStillMs = stillMs; measured.slowProbe = tdbg.probe;
+  step('T6: on a computer whose frames take 50 ms the ladder reaches the still drawing in < 5 s after the map opens (' + stillMs + ' ms; probe p90 ' + (tdbg.probe && Math.round(tdbg.probe.p90)) + ' ms)', tdbg.tier === 'still' && stillMs !== null && stillMs < 5000, { tier: tdbg.tier, stillMs, probe: tdbg.probe });
+  const tierEv = await tp2.evaluate(() => window.__events.filter((e) => e[0] === 'tier'));
+  step('onTierChange: Light then the still drawing, the measured step remembered', tierEv.length >= 2 && tierEv[0][1] === 'light' && tierEv.some((e) => e[1] === 'still' && typeof e[2] === 'string' && e[2].length > 5 && e[3].remember === true), tierEv);
+  await tp2.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); s.settle({ cited: A.cited }); }, ANSWER);
+  await T.asleep();
+  const sww = await T.screenWords();
+  step('T6: the grey line is on screen in the still drawing', /Running lighter on this computer/.test(sww), sww.slice(0, 300));
+  step('T6b: the kicker says "Light · still drawing"', /Light · still drawing/i.test(await tp2.evaluate(() => document.querySelector('.cst-kicker').textContent)));
+  step('T6b: no forbidden word in the still drawing', !FORBIDDEN.test(sww), sww.match(FORBIDDEN));
+  const sb = await badgeRects(tp2);
+  step('the still drawing keeps the 8 numbers as buttons and the dashed ring on 5', sb.length === 8 && sb.find((b) => b.n === 5).unlinked, sb);
+  const stillFaults = await tp2.evaluate(async () => {
+    const L = await import('/next/shared/constellation/labels.js');
+    const g = window.__stage.debug().geometry; if (!g) return ['no geometry'];
+    return L.placementFaults({ items: g.items, landmarks: g.landmarks }, g.lines, []);
+  });
+  step('T7: no title over a line, a badge or another title in the still drawing', stillFaults.length === 0, stillFaults);
+  const swIdle = await T.rafIn(3000);
+  measured.stillIdle = swIdle;
+  step('T5: the still drawing draws no frames when idle', swIdle === 0, swIdle);
+  const T2 = helpers(tp2);
+  await T2.pressAt('[data-cst-act="tierinfo"]');
+  const pop = await tp2.evaluate(() => { const p = document.querySelector('.cst-pop'); return p && !p.hidden ? p.innerText : null; });
+  step('the ⓘ opens the explanation with Open Settings (c5)', !!pop && /Open Settings/.test(pop) && /not affected/.test(pop), pop);
+  await T.shot('cn-B-6-light-still-tier-line');
+  await T2.pressAt('[data-cst-act="settings"]');
+  step('Open Settings goes to the host (onOpenSettings)', await tp2.evaluate(() => window.__events.some((e) => e[0] === 'settings')));
+  await tp2.close();
+} catch (e) {
+  step('the run finished without an exception', false, e && e.stack ? e.stack : String(e));
+} finally {
+  try { if (browser) await browser.close(); } catch { /* gone */ }
+  try { if (swBrowser) await swBrowser.close(); } catch { /* gone */ }
+  child.kill('SIGTERM');
+  if (!KEEP) rmSync(base, { recursive: true, force: true });
+}
+
+console.log('\nmeasured: ' + JSON.stringify(measured));
+console.log('\n' + '─'.repeat(60));
+console.log('Passed: ' + passed + '   Failed: ' + failed);
+if (failed && serverLog) console.log(serverLog.slice(-1500));
+process.exit(failed ? 1 : 0);

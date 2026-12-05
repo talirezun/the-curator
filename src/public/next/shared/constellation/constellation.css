@@ -1,0 +1,146 @@
+/* shared/constellation/constellation.css — THE MAP BESIDE ASK (Constellation).
+   Layout only, `cst-` classes only, kit tokens. The stage sits on the one
+   "space" surface (--space-bg, tokens/color.css; bend B8) in BOTH themes, so
+   the words ON the space use the theme-free ink ramp (--ink-*), never the
+   themed --text (dark in the light theme). The chrome buttons are the kit's. */
+
+.cst {
+  --cst-ink: var(--ink-50);
+  --cst-ink-2: var(--ink-200);
+  --cst-ink-3: var(--ink-300);
+  --cst-veil: color-mix(in srgb, var(--space-bg) 82%, transparent);
+  --cst-line: var(--ink-100);
+  --cst-c: var(--ink-200);   /* a page's domain colour, set per element from the identity palette */
+  position: relative;
+  height: 100%;
+  min-height: 320px;
+  overflow: hidden;
+  background: var(--space-bg);
+  color: var(--cst-ink);
+  font-family: var(--font-sans);
+  isolation: isolate;
+}
+.cst[hidden] { display: none; }
+
+.cst-space { position: absolute; inset: 0; }
+.cst-space:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+.cst-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cst-canvas[hidden] { display: none; }
+.cst-still, .cst-leaders, .cst-names, .cst-rings, .cst-titles, .cst-badges {
+  position: absolute; inset: 0; pointer-events: none;
+}
+.cst-leaders { width: 100%; height: 100%; overflow: visible; }
+.cst-leaders line { stroke: var(--cst-line); stroke-opacity: 0.55; stroke-width: 1; }
+.cst-leaders .cst-via-dot { fill: var(--cst-line); fill-opacity: 0.8; }
+
+/* the numbers: real buttons in Sources order (never canvas text) */
+.cst-badge {
+  position: absolute; left: 0; top: 0;
+  width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-full);
+  background: var(--cst-c, var(--ink-200)); color: var(--ink-1000);
+  font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-xs); line-height: 20px; text-align: center;
+  pointer-events: auto; cursor: pointer;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--space-bg) 70%, transparent);
+}
+.cst-badge[hidden] { display: none; }
+.cst-badge:hover { filter: brightness(1.12); }
+.cst-badge.is-unlinked { outline: 1.5px dashed var(--cst-c, var(--ink-200)); outline-offset: 4px; }
+
+.cst-title {
+  position: absolute; left: 0; top: 0;
+  height: 20px; padding: 0 5px; border-radius: var(--radius-xs);
+  background: var(--cst-veil); color: var(--cst-ink);
+  font-family: var(--font-sans); font-size: var(--text-sm); line-height: 20px; white-space: nowrap;
+}
+.cst-title.is-via { color: var(--cst-ink-2); }
+.cst-name {
+  position: absolute; left: 0; top: 0; height: 18px; padding: 0 6px;
+  color: var(--cst-c, var(--cst-ink-2)); opacity: 0.85;
+  font-family: var(--font-mono); font-size: var(--text-xs); line-height: 18px; letter-spacing: 0.12em; white-space: nowrap;
+}
+.cst-name.is-quiet { opacity: 0.4; }
+.cst-ring {
+  position: absolute; left: 0; top: 0; width: 14px; height: 14px;
+  border-radius: var(--radius-full); border: 1px solid var(--cst-ink-3); opacity: 0.45;
+}
+
+/* the head band */
+.cst-head {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-6);
+  background: linear-gradient(to bottom, var(--cst-veil), transparent);
+  pointer-events: none;
+}
+.cst-head > * { pointer-events: auto; }
+.cst-head p { margin: 0; }
+.cst-kicker { font-family: var(--font-mono); font-size: var(--text-xs); line-height: 16px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cst-ink-3); }
+.cst-headline { margin-top: var(--space-1); font-size: var(--text-base); line-height: 22px; color: var(--cst-ink); font-weight: var(--weight-semibold); }
+.cst-hl-in { color: var(--cst-ink-3); font-weight: var(--weight-regular); }
+.cst-hl-dom { font-weight: var(--weight-regular); }
+.cst-tierline, .cst-arranging { margin-top: var(--space-1); display: flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--cst-ink-2); }
+.cst-tierline[hidden], .cst-arranging[hidden] { display: none; }
+.cst-tier-mk { display: inline-flex; color: var(--cst-ink-3); }
+.cst-tier-mk svg { width: 13px; height: 13px; }
+.cst-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.cst-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: var(--radius-full); background: var(--cst-c, var(--cst-ink-2)); vertical-align: 0; }
+
+.cst-pop {
+  position: absolute; top: 104px; right: var(--space-4); z-index: 2; max-width: 340px;
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg);
+  background: var(--surface-raised); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop);
+  font-size: var(--text-sm); line-height: 1.55; color: var(--text-2);
+}
+.cst-pop[hidden] { display: none; }
+.cst-pop p { margin: 0 0 var(--space-2); }
+.cst-pop .cst-pop-title { color: var(--text); font-weight: var(--weight-semibold); }
+.cst-pop .cst-pop-quiet { color: var(--text-3); }
+
+/* the legend and the whole-brain inset */
+.cst-legend {
+  position: absolute; left: var(--space-4); bottom: var(--space-3); max-width: min(560px, calc(100% - 260px));
+  display: flex; flex-wrap: wrap; gap: 4px var(--space-4);
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+  background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 9%, transparent);
+  font-size: var(--text-sm); line-height: 18px; color: var(--cst-ink-2);
+}
+.cst-legend[hidden] { display: none; }
+.cst-lg-item { display: inline-flex; align-items: center; gap: 6px; }
+.cst-lg-badge { display: inline-block; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--cst-c); color: var(--ink-1000); font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-2xs); line-height: 16px; font-style: normal; text-align: center; }
+.cst-lg-read { display: inline-block; width: 5px; height: 5px; border-radius: var(--radius-full); background: var(--cst-c); opacity: 0.7; }
+.cst-lg-via { display: inline-block; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--cst-line); }
+.cst-lg-unlinked { display: inline-block; width: 14px; height: 14px; border-radius: var(--radius-full); border: 1.5px dashed var(--cst-ink-2); }
+.cst-lg-ring { display: inline-block; width: 12px; height: 12px; border-radius: var(--radius-full); border: 1px solid var(--cst-ink-3); opacity: 0.6; }
+.cst-inset {
+  position: absolute; right: var(--space-4); bottom: var(--space-3); width: 196px;
+  border-radius: var(--radius-md); overflow: hidden;
+  background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 12%, transparent);
+}
+.cst-inset[hidden] { display: none; }
+.cst-inset-svg { display: block; }
+.cst-inset-cloud { fill: var(--cst-c); fill-opacity: 0.22; }
+.cst-inset-cloud.is-here { fill-opacity: 0.45; }
+.cst-inset-frame { fill: none; stroke: var(--cst-ink); stroke-width: 1; }
+.cst-inset-label { display: block; padding: 4px var(--space-2) 6px; font-size: var(--text-xs); color: var(--cst-ink-2); }
+
+/* the still drawing (viz.js constellationFlat) */
+.cst-still > figure { margin: 0; }
+.cst-flat .cst-flat-cloud { fill: var(--cst-c); fill-opacity: 0.16; stroke: var(--cst-c); stroke-opacity: 0.7; }
+.cst-flat .cst-flat-dom { fill: var(--cst-c); font-family: var(--font-mono); font-size: var(--text-sm); letter-spacing: 0.12em; }
+.cst-flat .cst-flat-dom.is-quiet { opacity: 0.4; }
+.cst-flat .cst-flat-line { stroke: var(--cst-line); stroke-opacity: 0.65; stroke-width: 1.4; }
+.cst-flat .cst-flat-line.is-via { stroke-opacity: 0.4; }
+.cst-flat .cst-flat-leader { stroke: var(--cst-line); stroke-opacity: 0.5; stroke-width: 1; }
+.cst-flat .cst-flat-read { fill: var(--cst-c); fill-opacity: 0.55; }
+.cst-flat .cst-flat-ring { fill: none; stroke: var(--cst-ink-3); stroke-opacity: 0.5; }
+.cst-flat .cst-flat-via { fill: var(--cst-c); fill-opacity: 0.8; }
+.cst-flat .cst-flat-badge { fill: var(--cst-c); }
+.cst-flat .cst-flat-num { fill: var(--ink-1000); font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-xs); }
+.cst-flat .cst-flat-unlinked { fill: none; stroke: var(--cst-c); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.cst-flat .cst-flat-tag { fill: var(--space-bg); fill-opacity: 0.7; }
+.cst-flat .cst-flat-title { fill: var(--cst-ink); font-family: var(--font-sans); font-size: var(--text-sm); }
+.cst-flat .cst-flat-title.is-via { fill: var(--cst-ink-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .cst-badge { transition: none; }
+}

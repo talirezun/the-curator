@@ -1,0 +1,13 @@
+three.js 0.187.0 (npm package "three", MIT, see LICENSE). Vendored for the Map beside Ask; no build step.
+Only these files are vendored; sha256 of each:
+e7fca2fe9e7670a828af9b28084669a5909445b7f36f1f26cee9bf8f2961c32c  ./addons/controls/OrbitControls.js
+4e079a5886152d7e529a59aef644e968ab4d32c6a33ce016b36bf29b2eac26f7  ./addons/postprocessing/EffectComposer.js
+7cd08eee9d5d6f5578beaddbdcbe9c384f6873810af27f22ab7db3ceeb127aa3  ./addons/postprocessing/MaskPass.js
+444b409c235ead986893c472e720da1b779a56985c7d10b279c7944b52bd61c5  ./addons/postprocessing/Pass.js
+817f6c3cdcd0fd41515d112359ea0532568eefb5aabd3b33903957ebca1b8a6a  ./addons/postprocessing/RenderPass.js
+e2500a5913b26bbf5148ceaae644c6edcff06a18b01494ee37bf856353d2ab9d  ./addons/postprocessing/ShaderPass.js
+ba8f2fcadfa6588384c9473498f974d81d120f02f0e63a0e59c265202a006b5a  ./addons/postprocessing/UnrealBloomPass.js
+a33057d5ac91c43304c186ac0e8816e62bb2ed471d3a00ff3018dfd5c0389718  ./addons/shaders/CopyShader.js
+5044f780b6e6cf863947f64c36fe1587132f7fbe395ada863cd1e5f0388dcf1e  ./addons/shaders/LuminosityHighPassShader.js
+613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578  ./three.core.js
+104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341  ./three.module.js

@@ -1,0 +1,211 @@
+/**
+ * shared/constellation/labels.js — WHERE THE MAP'S WORDS GO (T7, CN-18).
+ * PURE: plain numbers in, geometry out; no DOM, no import.
+ *
+ * The rules, proven on geometry by scripts/test-constellation-labels.js:
+ *   · a badge sits on its page's dot; only when another badge is already
+ *     there does it move to a ring spot, joined to its dot by a leader line;
+ *   · every title is pinned to its own badge (or via dot): next to it when it
+ *     fits, further out on a leader line when it does not, never further than
+ *     `maxLeader` px from its badge;
+ *   · a title never overlaps another title, a badge, a dot of the answer, a
+ *     panel (obstacle), the window's edge, a link LINE between pages or
+ *     another title's leader line (round 2's known failure was the lines);
+ *   · when no place is free the title is HIDDEN (the badge and its number
+ *     stay; Sources says the title) — never drawn over something;
+ *   · domain names (landmarks) are placed LAST and hidden wherever they would
+ *     sit on a quoted page, a badge, a title or a leader (CN-18);
+ *   · stable: a title keeps the place it had (`prev`) while that place is
+ *     still free, so the picture does not shuffle as more pages are quoted.
+ */
+
+export const BADGE_PX = 20;
+export const DOT_PX = 8;
+export const GAP_PX = 4;
+export const MAX_LEADER_PX = 120;
+
+/** Two rects {x0,y0,x1,y1} overlap (touching edges do not count). */
+export function rectsOverlap(a, b) {
+  return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+}
+
+/** Does the segment (x1,y1)–(x2,y2) pass through the inside of rect r?
+ *  Liang–Barsky clipping; a segment that only touches an edge does not count. */
+export function segmentHitsRect(x1, y1, x2, y2, r) {
+  const e = 0.5; // shrink a hair: a line grazing an edge is not "through" it
+  const x0 = r.x0 + e; const xm = r.x1 - e; const y0 = r.y0 + e; const ym = r.y1 - e;
+  if (xm <= x0 || ym <= y0) return false;
+  const dx = x2 - x1; const dy = y2 - y1;
+  let t0 = 0; let t1 = 1;
+  const p = [-dx, dx, -dy, dy];
+  const q = [x1 - x0, xm - x1, y1 - y0, ym - y1];
+  for (let i = 0; i < 4; i++) {
+    if (p[i] === 0) { if (q[i] < 0) return false; continue; }
+    const t = q[i] / p[i];
+    if (p[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+    else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return t0 < t1;
+}
+
+/** Distance from a point to the nearest point of a rect (0 inside). */
+export function pointRectDistance(x, y, r) {
+  const dx = Math.max(r.x0 - x, 0, x - r.x1);
+  const dy = Math.max(r.y0 - y, 0, y - r.y1);
+  return Math.hypot(dx, dy);
+}
+
+/** The point of rect r nearest to (x, y). */
+function nearestOnRect(x, y, r) {
+  return [Math.min(Math.max(x, r.x0), r.x1), Math.min(Math.max(y, r.y0), r.y1)];
+}
+
+const sq = (x, y, s) => ({ x0: x - s / 2, y0: y - s / 2, x1: x + s / 2, y1: y + s / 2 });
+
+/** The candidate offsets (from the badge centre to the label's top-left) for a label w × h. */
+export function labelCandidates(w, h, bs, maxLeader) {
+  const g = bs / 2 + GAP_PX;
+  const c = [[g, -h / 2], [-g - w, -h / 2]];
+  for (let st = 1; st <= 3; st++) {
+    c.push([g, -h / 2 - st * (h + 2)], [g, -h / 2 + st * (h + 2)], [-g - w, -h / 2 - st * (h + 2)], [-g - w, -h / 2 + st * (h + 2)]);
+  }
+  c.push([-w / 2, -g - h], [-w / 2, g]); // straight above / below
+  // Further out, on a leader line: eight directions at growing distances.
+  const L = Math.max(24, maxLeader);
+  for (const d of [28, 44, 64, 88, L]) {
+    if (d > L) continue;
+    for (let a = 0; a < 8; a++) {
+      const ang = (a * Math.PI) / 4;
+      const cx = Math.cos(ang) * d; const cy = Math.sin(ang) * d;
+      // anchor the label so its nearest edge faces the badge
+      const ox = cx >= 0.5 ? cx : cx <= -0.5 ? cx - w : cx - w / 2;
+      const oy = cy >= 0.5 ? cy : cy <= -0.5 ? cy - h : cy - h / 2;
+      c.push([ox, oy]);
+    }
+  }
+  return c;
+}
+
+/**
+ * placeLabels({ items, lines, obstacles, landmarks, width, height, prev, maxLeader, margin })
+ *   items      [{ id, x, y, w, h, badge: bool, hide?: bool }] in PRIORITY order
+ *              (quoted pages in Sources order, then via pages). (x, y) is the
+ *              page's dot on screen; w × h the title's box (w 0 = no title).
+ *   lines      [[x1, y1, x2, y2], …] the link lines on screen
+ *   obstacles  [{x0,y0,x1,y1}] panels a title must not cover (head band, legend…)
+ *   landmarks  [{ id, x, y, w, h }] domain names, centred on (x, y)
+ *   prev       { [id]: candidateIndex } from the last placement (stability)
+ * → { items: [{ id, x, y, bx, by, bs, tx, ty, w, h, hidden, cand, leaders: [[x1,y1,x2,y2]] }],
+ *     landmarks: [{ id, x0, y0, x1, y1, hidden }], prev }
+ */
+export function placeLabels(o) {
+  const opt = o || {};
+  const W = +opt.width || 0; const H = +opt.height || 0; const m = opt.margin == null ? 4 : +opt.margin;
+  const maxLeader = opt.maxLeader == null ? MAX_LEADER_PX : +opt.maxLeader;
+  const items = (opt.items || []).filter((it) => it && isFinite(it.x) && isFinite(it.y));
+  const lines = (opt.lines || []).filter((l) => Array.isArray(l) && l.length === 4 && l.every(isFinite));
+  const obstacles = (opt.obstacles || []).slice();
+  const prevIn = opt.prev || {};
+  const outside = (r) => r.x0 < m || r.y0 < m || r.x1 > W - m || r.y1 > H - m;
+
+  // 1 · badges (and via dots) on their dots; a clash moves a badge to a ring spot.
+  const badges = []; // rects
+  const dots = [];   // rects of every item's dot
+  const leaders = []; // segments drawn
+  const out = items.map((it) => ({ id: it.id, x: it.x, y: it.y, w: Math.max(0, +it.w || 0), h: Math.max(0, +it.h || 0), badge: !!it.badge, bs: it.badge ? BADGE_PX : DOT_PX, bx: it.x, by: it.y, hidden: false, cand: -1, leaders: [], tx: 0, ty: 0, wantHide: it.hide === true }));
+  const ring = [[0, 0]];
+  for (const R of [24, 40, 56]) for (let a = 0; a < 8; a++) ring.push([Math.round(Math.cos(a * Math.PI / 4 - Math.PI / 2) * R), Math.round(Math.sin(a * Math.PI / 4 - Math.PI / 2) * R)]);
+  for (const it of out) {
+    dots.push(sq(it.x, it.y, DOT_PX));
+    if (!it.badge) continue;
+    let chosen = null;
+    for (const [dx, dy] of ring) {
+      const r = sq(it.x + dx, it.y + dy, it.bs + 2);
+      if (outside(r) && !(dx === 0 && dy === 0)) continue;
+      if (badges.some((b) => rectsOverlap(r, b))) continue;
+      chosen = [dx, dy, r]; break;
+    }
+    if (!chosen) { const r = sq(it.x, it.y, it.bs + 2); chosen = [0, 0, r]; }
+    it.bx = it.x + chosen[0]; it.by = it.y + chosen[1];
+    badges.push(chosen[2]);
+    if (chosen[0] || chosen[1]) { const seg = [it.x, it.y, it.bx, it.by]; it.leaders.push(seg); leaders.push(seg); }
+  }
+
+  // 2 · titles, in priority order.
+  const titles = [];
+  const prev = {};
+  for (let k = 0; k < out.length; k++) {
+    const it = out[k];
+    if (!it.w || !it.h || it.wantHide) { it.hidden = true; continue; }
+    const cands = labelCandidates(it.w, it.h, it.bs, maxLeader);
+    const order = cands.map((_, i) => i);
+    const p = prevIn[it.id];
+    if (Number.isInteger(p) && p >= 0 && p < cands.length) { order.splice(order.indexOf(p), 1); order.unshift(p); }
+    const ownBadge = it.badge ? sq(it.bx, it.by, it.bs + 2) : sq(it.x, it.y, DOT_PX);
+    let placed = null;
+    for (const ci of order) {
+      const [dx, dy] = cands[ci];
+      const r = { x0: it.bx + dx, y0: it.by + dy, x1: it.bx + dx + it.w, y1: it.by + dy + it.h };
+      if (outside(r)) continue;
+      if (pointRectDistance(it.bx, it.by, r) > maxLeader) continue;
+      if (obstacles.some((b) => rectsOverlap(r, b))) continue;
+      if (titles.some((b) => rectsOverlap(r, b))) continue;
+      if (badges.some((b) => rectsOverlap(r, b))) continue;
+      if (dots.some((b) => rectsOverlap(r, b))) continue;
+      if (lines.some((l) => segmentHitsRect(l[0], l[1], l[2], l[3], r))) continue;
+      if (leaders.some((l) => segmentHitsRect(l[0], l[1], l[2], l[3], r))) continue;
+      // A label away from its badge gets a leader; the leader must not run
+      // through another title, badge or dot.
+      const near = pointRectDistance(it.bx, it.by, r) > it.bs / 2 + GAP_PX + 2;
+      let seg = null;
+      if (near) {
+        const [ex, ey] = nearestOnRect(it.bx, it.by, r);
+        seg = [it.bx, it.by, ex, ey];
+        const hitsOther = (b) => b !== ownBadge && segmentHitsRect(seg[0], seg[1], seg[2], seg[3], b);
+        if (titles.some(hitsOther) || badges.some((b) => !rectsOverlap(b, ownBadge) && hitsOther(b))) continue;
+      }
+      placed = { r, ci, seg };
+      break;
+    }
+    if (!placed) { it.hidden = true; continue; }
+    it.cand = placed.ci; it.tx = placed.r.x0; it.ty = placed.r.y0;
+    prev[it.id] = placed.ci;
+    titles.push(placed.r);
+    if (placed.seg) { it.leaders.push(placed.seg); leaders.push(placed.seg); }
+  }
+
+  // 3 · domain names, last: hidden wherever they would sit on the answer.
+  const marks = (opt.landmarks || []).filter((l) => l && isFinite(l.x) && isFinite(l.y)).map((l) => {
+    const w = Math.max(0, +l.w || 0); const h = Math.max(0, +l.h || 0);
+    const r = { id: l.id, x0: l.x - w / 2, y0: l.y - h / 2, x1: l.x + w / 2, y1: l.y + h / 2, hidden: false };
+    const blocked = titles.some((b) => rectsOverlap(r, b)) || badges.some((b) => rectsOverlap(r, b)) ||
+      dots.some((b) => rectsOverlap(r, b)) || obstacles.some((b) => rectsOverlap(r, b)) ||
+      leaders.some((s) => segmentHitsRect(s[0], s[1], s[2], s[3], r)) || outside(r);
+    r.hidden = blocked;
+    return r;
+  });
+  return { items: out.map(({ wantHide, ...rest }) => rest), landmarks: marks, prev, titles, badges, dots, leaders };
+}
+
+/** Every intersection the rules forbid, for tests and for a self-check:
+ *  [{ kind, a, b }] — empty when the placement is clean. */
+export function placementFaults(res, lines, obstacles, maxLeader) {
+  const faults = [];
+  const L = maxLeader == null ? MAX_LEADER_PX : maxLeader;
+  const shown = res.items.filter((it) => !it.hidden).map((it) => ({ it, r: { x0: it.tx, y0: it.ty, x1: it.tx + it.w, y1: it.ty + it.h } }));
+  for (let i = 0; i < shown.length; i++) {
+    for (let j = i + 1; j < shown.length; j++) if (rectsOverlap(shown[i].r, shown[j].r)) faults.push({ kind: 'label-label', a: shown[i].it.id, b: shown[j].it.id });
+    for (const it of res.items) {
+      if (it.badge && rectsOverlap(shown[i].r, sq(it.bx, it.by, it.bs))) faults.push({ kind: 'label-badge', a: shown[i].it.id, b: it.id });
+    }
+    for (const l of lines || []) if (segmentHitsRect(l[0], l[1], l[2], l[3], shown[i].r)) faults.push({ kind: 'label-line', a: shown[i].it.id, b: l.join(',') });
+    for (const lm of res.landmarks) if (!lm.hidden && rectsOverlap(shown[i].r, lm)) faults.push({ kind: 'label-landmark', a: shown[i].it.id, b: lm.id });
+    for (const ob of obstacles || []) if (rectsOverlap(shown[i].r, ob)) faults.push({ kind: 'label-panel', a: shown[i].it.id });
+    if (pointRectDistance(shown[i].it.bx, shown[i].it.by, shown[i].r) > L) faults.push({ kind: 'label-too-far', a: shown[i].it.id });
+  }
+  for (const lm of res.landmarks) {
+    if (lm.hidden) continue;
+    for (const it of res.items) if ((it.badge && rectsOverlap(lm, sq(it.bx, it.by, it.bs))) || rectsOverlap(lm, sq(it.x, it.y, DOT_PX))) faults.push({ kind: 'landmark-answer', a: lm.id, b: it.id });
+  }
+  return faults;
+}

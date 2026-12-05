@@ -1,0 +1,167 @@
+/**
+ * shared/constellation/model.js — EVERY WORD THE MAP SAYS (CN-8, CN-9, CN-15,
+ * CN-16, CN-17, CN-18). PURE: plain data in, plain strings out. The stage
+ * (stage.js), the still drawing (viz.js constellationFlat), the Ask view and
+ * the tests all read their words from HERE, so one wording holds everywhere.
+ *
+ * ONE NAME ON SCREEN: "Map". "Constellation" is the project's working name in
+ * docs and code, never on an app screen. The lighter drawing is "Light"; the
+ * still drawing is "Light · still drawing" ("Flat" is a code name only). A
+ * much-linked page is "linked from many pages" — the words "hub" and
+ * "dimmed" never appear (CN-16). `screenWordFaults` is the guard.
+ */
+
+import { fmtCount } from '../format.js';
+
+export const MAP = 'Map';
+export const STILL_KICKER = 'Light · still drawing';
+export const TIER_LINE = 'Running lighter on this computer';
+export const ARRANGING = 'Arranging your map…';
+export const UNLINKED = 'not linked to the other quoted pages';
+export const REGION_LABEL = 'Map of the pages behind this answer — the same pages are listed in Sources';
+export const VIEW_LABEL = 'The map: arrow keys turn it, plus and minus zoom, 0 shows the whole brain';
+export const BUTTONS = Object.freeze({
+  connect: 'Connect two notes',
+  wholeBrain: 'Whole brain',
+  fullScreen: 'Full screen',
+  leaveFullScreen: 'Leave full screen · Esc',
+  close: 'Close the map',
+  tierInfo: 'Why the map is lighter here',
+  openSettings: 'Open Settings',
+});
+
+/** Words that must never reach an app screen (T6b). Case-insensitive, whole words. */
+export const FORBIDDEN = Object.freeze(['Constellation', 'Flat', 'hub', 'hubs', 'dimmed']);
+export function screenWordFaults(text) {
+  const t = String(text == null ? '' : text);
+  return FORBIDDEN.filter((w) => new RegExp('(^|[^A-Za-z])' + w + '($|[^A-Za-z])', 'i').test(t));
+}
+
+const n = (x) => fmtCount(Math.max(0, Math.round(+x || 0)));
+const plural = (x, one, many) => n(x) + ' ' + (Math.round(+x || 0) === 1 ? one : many);
+
+/** The kicker over the head line (CSS sets it in capitals).
+ *  view: 'brain' | 'answer' | 'connect'; streaming; tier; fullScreen { title, domains } */
+export function kicker(o) {
+  const x = o || {};
+  if (x.fullScreen) {
+    const parts = ['Full screen', 'Opened from Ask'];
+    if (x.fullScreen.title) parts.push(String(x.fullScreen.title));
+    if (x.fullScreen.domains) parts.push(x.fullScreen.domains === 1 ? 'Your one domain' : 'All ' + n(x.fullScreen.domains) + ' domains');
+    return parts.join(' · ');
+  }
+  if (x.tier === 'still') return MAP + ' · ' + STILL_KICKER;
+  if (x.view === 'connect') return MAP + ' · ' + BUTTONS.connect;
+  if (x.view === 'answer') return MAP + ' · ' + (x.streaming ? 'Writing the answer' : 'The answer’s pages');
+  return MAP + ' · Your brain';
+}
+
+/** The head line. Returns { text, where: { prep, domain, slot } | null }.
+ *  brain: { pages, domains }; answer: { read, quoted, streaming, domain, slot };
+ *  connect: { pages, domains }. */
+export function headline(o) {
+  const x = o || {};
+  if (x.view === 'connect') {
+    const pages = Math.max(0, Math.round(+x.pages || 0));
+    return { text: plural(Math.max(0, pages - 1), 'step', 'steps') + ' · ' + plural(pages, 'page', 'pages') + ' · ' + plural(x.domains || 1, 'domain', 'domains'), where: null };
+  }
+  if (x.view === 'answer') {
+    const quoted = Math.round(+x.quoted || 0);
+    const read = Math.round(+x.read || 0);
+    let text;
+    if (read > 0) text = plural(read, 'page', 'pages') + ' read, ' + (quoted ? n(quoted) + ' quoted' : 'none quoted yet') + (x.streaming && quoted ? ' so far' : '');
+    else text = quoted ? n(quoted) + ' quoted' + (x.streaming ? ' so far' : '') : 'Reading your notes…';
+    return { text, where: x.domain ? { prep: 'in', domain: String(x.domain), slot: x.slot == null ? null : x.slot } : null };
+  }
+  return { text: plural(x.pages, 'page', 'pages') + ' in ' + plural(x.domains, 'domain', 'domains'), where: null };
+}
+
+/** The grey tier line, or null when the map draws what the setting asks for. */
+export function tierLine(o) {
+  const x = o || {};
+  return x.lighter ? { text: TIER_LINE, mark: 'off' } : null;
+}
+
+/** What the tier line's ⓘ opens (c5). tier: 'light' | 'still'; reason: tiers.js REASONS key. */
+export function tierExplain(o) {
+  const x = o || {};
+  const still = x.tier === 'still';
+  const what = still ? 'Light: a still drawing with the same pages and the same numbers.' : 'Light: a simpler map without glow, with the same pages and the same numbers.';
+  const lead = x.reason === 'software' ? 'This computer draws 3D in software, so the Map stepped down by itself to ' + what
+    : x.reason === 'battery' ? 'This computer is on battery, so the Map draws ' + what
+    : x.reason === 'no-webgl' ? 'This browser cannot draw the moving map, so the Map shows ' + what
+    : 'The moving map drew too slowly here, so the Map stepped down by itself to ' + what;
+  return {
+    title: TIER_LINE,
+    body: [lead + ' Your answers are not affected.', 'Auto checks each time the map opens; on battery it stays Light until you plug in.'],
+    action: BUTTONS.openSettings,
+  };
+}
+
+/** The legend: only the entries present (one line or two). */
+export function legend(o) {
+  const x = o || {};
+  if (x.view === 'connect') {
+    const out = [{ key: 'step', text: 'a step on the path, in order, in its domain’s colour' }];
+    if (x.bridge) out.push({ key: 'bridge', text: 'the path may jump where two domains have a page with the same name' });
+    return out;
+  }
+  if (x.view !== 'answer') return [];
+  const out = [];
+  if (x.quoted) out.push({ key: 'quoted', text: 'quoted in the answer — same numbers as Sources' });
+  if (x.read) out.push({ key: 'read', text: 'read for this answer, not quoted' });
+  if (x.via) out.push({ key: 'via', text: '“via …” = a page that links two quoted pages · not quoted' });
+  if (x.unlinked) out.push({ key: 'unlinked', text: 'quoted, no link to the others' });
+  if (x.faintRing) out.push({ key: 'ring', text: 'faint ring = linked from many pages' });
+  return out;
+}
+
+/** A badge's accessible name. One numbering: the Sources number (CN-8). */
+export function badgeName(num, title, o) {
+  const step = o && o.step;
+  return (step ? 'Step ' : 'Source ') + num + ': ' + String(title || '');
+}
+
+/** "Acidity Index · Ocean Science" when two domains have a page of that name. */
+export function displayTitle(title, domainLabel, sameNameElsewhere) {
+  return String(title || '') + (sameNameElsewhere && domainLabel ? ' · ' + domainLabel : '');
+}
+
+/** "via Torelle Brewery" (+ " · ‹domain›" when it sits in another domain). */
+export function viaText(title, otherDomainLabel) {
+  return 'via ' + String(title || '') + (otherDomainLabel ? ' · ' + otherDomainLabel : '');
+}
+
+/** The whole-brain inset's caption. */
+export function insetLabel(o) {
+  const x = o || {};
+  if (x.view === 'connect') return 'Both ends of the path';
+  if (x.domain) return 'You are here · ' + x.domain;
+  return 'Your whole brain';
+}
+
+/** The still drawing's figure label (its text alternative's title). */
+export function stillLabel(o) {
+  const x = o || {};
+  if (x.view === 'connect') return 'How the two notes link, step by step';
+  if (x.view === 'answer') return 'The pages behind this answer';
+  return 'Your brain, domain by domain';
+}
+
+/** Every string this module can say, for the word guard (T6b). */
+export function allScreenWords() {
+  const out = [MAP, STILL_KICKER, TIER_LINE, ARRANGING, UNLINKED, REGION_LABEL, VIEW_LABEL, ...Object.values(BUTTONS)];
+  for (const view of ['brain', 'answer', 'connect']) {
+    for (const tier of ['full', 'light', 'still']) for (const streaming of [true, false]) out.push(kicker({ view, tier, streaming }));
+    out.push(headline({ view, pages: 8, domains: 2, read: 50, quoted: 4, streaming: true, domain: 'Fermentation' }).text);
+    out.push(headline({ view, pages: 1, domains: 1, read: 0, quoted: 0 }).text);
+    out.push(...legend({ view, quoted: 1, read: 1, via: 1, unlinked: 1, faintRing: 1, bridge: 1 }).map((e) => e.text));
+    out.push(insetLabel({ view, domain: 'Fermentation' }), stillLabel({ view }));
+  }
+  out.push(kicker({ fullScreen: { title: 'Koji and miso', domains: 6 } }));
+  for (const reason of ['software', 'slow', 'very-slow', 'battery', 'remembered', 'no-webgl']) {
+    for (const tier of ['light', 'still']) { const e = tierExplain({ tier, reason }); out.push(e.title, ...e.body, e.action); }
+  }
+  out.push(badgeName(1, 'x'), badgeName(2, 'y', { step: true }), viaText('x', 'Ocean Science'));
+  return out;
+}

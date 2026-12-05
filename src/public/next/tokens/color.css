@@ -82,6 +82,10 @@
   --surface-hover:   var(--ink-800);
   --surface-active:  var(--ink-750);
   --surface-inset:   #0A0A11;
+  /* The Map's "space" (Constellation, bend B8): the one dark navy behind the
+     stage, in BOTH themes (it is not redefined under light) — the 3D picture
+     needs depth; the chrome around it stays kit. Not a status, not a brain. */
+  --space-bg:        #0B0E1C;
 
   /* Borders */
   --border:        #22222F;
@@ -312,6 +316,8 @@
 
 [data-theme="light"] {
   --canvas:          #FBFBFD;
+  /* the Map's space stays dark in the light theme too (bend B8): restated, not changed */
+  --space-bg:        #0B0E1C;
   --surface:         #FFFFFF;
   --surface-raised:  #FFFFFF;
   --surface-sunken:  #F3F3F7;

@@ -423,7 +423,8 @@ function walkJs(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     const st = statSync(p);
-    if (st.isDirectory()) walkJs(p, out);
+    // vendor/ is third-party code (three.js, the Map), never the app's own UI
+    if (st.isDirectory()) { if (name !== 'vendor') walkJs(p, out); }
     else if (name.endsWith('.js')) out.push(p);
   }
   return out;
