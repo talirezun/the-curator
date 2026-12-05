@@ -181,6 +181,9 @@ export function createMapController(deps) {
     stagePromise = null;
     failed = false;
     settledKey = null;
+    // A layout may be served `stale` and re-arranged later (CONTRACT
+    // amendments): the next open asks again.
+    layoutAsked.clear();
     if (el) { el.removeEventListener('click', onMapClick); el.remove(); }
     el = null;
     setRootAttrs();
@@ -274,6 +277,9 @@ export function createMapController(deps) {
     if (open) { call('beginAnswer', { domain: mine.domain, question: mine.question }); paintHead(); }
     return (ev) => {
       if (mine !== feed || !ev || typeof ev !== 'object') return;
+      // The server sends `read` on EVERY answer (it cannot know whether the
+      // map is open): it is kept as this answer's read list and drawn only
+      // while the map is open — never a sign that the map is on.
       if (ev.type === 'read') {
         if (Array.isArray(ev.pages)) {
           mine.readPages = ev.pages.filter((p) => typeof p === 'string');

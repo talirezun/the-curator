@@ -460,6 +460,16 @@ section('§5 THE SETTING — remembered on this computer; the new tag; Off');
   const seen = JSON.parse(store.get('curator-next-map-seen-v1'));
   ok(MM.showNewTag({ firstSeenAt: Date.now() - 31 * 864e5 }, Date.now()) === false && MM.showNewTag({ firstSeenAt: Date.now() - 29 * 864e5 }, Date.now()) === true && seen.opened === true,
     'the "new" word lasts 30 days at most');
+  {
+    // The `read` frame comes on EVERY answer (CONTRACT amendments): with the
+    // map closed it never opens the map, never reaches a stage, never POSTs.
+    const before = posts.length;
+    const onFrame = w2.state.mapBeginTurn({ domain: D, question: 'q' });
+    onFrame({ type: 'read', domain: D, pages: READ });
+    onFrame({ type: 'content', text: 'x [source: entities/eniac.md]' });
+    runRaf();
+    ok(!w2.ctl.isOpen && !w2.doc.getElementById('chat-map') && posts.length === before, '★ a `read` frame with the map closed is not a sign the map is on');
+  }
   ok(MM.layoutFor(900, false) === 'full' && MM.layoutFor(1440, false) === 'split', 'a narrow window opens the map full screen (no room for the split)');
   ok(MM.tierLineShown('auto', 'light') && MM.tierLineShown('auto', 'still') && !MM.tierLineShown('auto', 'full')
     && MM.tierLineShown('light', 'still') && !MM.tierLineShown('light', 'light') && !MM.tierLineShown('full', 'full'),
