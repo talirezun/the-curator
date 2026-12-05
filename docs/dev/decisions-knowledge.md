@@ -123,3 +123,46 @@ The wiki write pipeline and Health, ingest, chat and compile, and sync / Shared 
   undo record as a rename entry). The manifest is APPENDED (`renamedFrom`;
   old lines stay — OQ-4); one summary line changes, every other byte proven
   identical. Undo is all-or-nothing and refuses if the renamed file changed.
+
+## Constellation (the map beside Ask) — server invariants (2026-12-05)
+
+- **One link rule.** The map's graph (`constellation-graph.js`) is read from the
+  reader's own cached link index (`wiki-read.js readWikiLinkIndex`): the same
+  `[[link]]` regex and the same "does this link reach that page" rule as the
+  reader's backlinks, `wikiPageStats().linksIn` and Health's broken-link scan.
+  A bare `[[x]]` reaches `entities/x.md` AND `concepts/x.md`, never a summary;
+  `[[folder/x…]]` reaches `folder/x.md` exactly; a target is a depth-1 file in
+  a canonical folder; an anchor link `[[x#h]]` is not a link under this rule.
+  `mcp/graph.js` (looser, hyphen/article variants) was deliberately NOT used:
+  the map opens the reader, and a line on the map must be a backlink there.
+  `test-constellation-graph.js` proves the directed link set byte-identical to
+  `getBacklinks()` over every page of the demo workspace.
+- **Where it lives.** `paths.js getConstellationDir()` = `<user data>/.constellation/<domain>.json`,
+  never under `domains/`, never synced, in the app `.gitignore`. NOT in
+  `sync.js DOMAINS_GITIGNORE_RULES` (sync.js was owned by another package when
+  this landed): an install whose knowledge folder IS the user-data folder would
+  sync it — add `'.constellation/'` beside `.duplicate-checks/` there.
+- **Who writes.** Only the background job (`constellation-jobs.js`) writes the
+  cache; every `/api/constellation` route is read-only and answers from the
+  cache at once (202 while none exists, the last map marked `stale` while the
+  key differs). A route never awaits a layout.
+- **When.** One domain at a time, in a `worker_threads` worker, only when idle:
+  the job's own gate (start-up grace, the mutating-request lull, wiki writes,
+  app update, backup, ingest-queue, AI comparison, a Health scan) composed from
+  the SAME imported signals as `health-background.js`, plus that module's
+  `idleGate` whenever the background Health scan runs in this process. While a
+  worker runs it re-checks every second and is TERMINATED by any hard busy
+  signal or by Settings Off (the POST stops it at once). Off: no worker, no
+  cache write.
+- **What.** No cache or > 20% of pages changed → a full seeded layout; else
+  `placeNew` (every page already on the map keeps its exact coordinates). The
+  key is sha256(layout version + sorted paths + edges): text and title edits do
+  not move the map.
+- **Connect** (`constellation-path.js`): binary-heap Dijkstra (10k pages well
+  under 50 ms), +8 for entering a hub (not at the end), +3 for a same-name
+  bridge; bridges are the only cross-domain step (`bridgesFromGraphs`).
+- **The `read` frame (CN-7).** `sendMessage(…, { onRead })` hands the caller the
+  paths `buildPrompt` just selected, before `generateText`; only the SSE route
+  passes it and emits `{type:'read', domain, pages}` once. No second retrieval,
+  no extra model call, the JSON path unchanged
+  (`test-constellation-read-frame.js`).

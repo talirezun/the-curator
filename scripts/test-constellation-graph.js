@@ -97,6 +97,7 @@ section('§2 the rule, edge by edge');
   page('summaries/src-one.md', '# Source one\n\n- [[alpha]]\n- [[Upper]]\n');
   page('entities/Upper.MD', '# Upper\n');
   page('entities/nested/deep.md', '# Deep\n\n- [[alpha]]\n');
+  page('entities/solo.md', '# Solo\n\n- [[src-one]]\n');
   page('stray.md', '# Stray\n\n- [[gamma]]\n');
   page('index.md', '# Index\n\n- [[alpha]]\n');
   page('log.md', '# Log\n\n- [[alpha]]\n');
@@ -108,6 +109,7 @@ section('§2 the rule, edge by edge');
   // nor on the map (one rule; the byte-identity check below covers it).
   ok(!L.has('entities/alpha.md>concepts/gamma.md'), 'an anchor link [[gamma#Section]] is not a link under the reader\'s rule, so not on the map');
   ok(L.has('entities/alpha.md>summaries/src-one.md'), '[[summaries/src-one]] reaches the summary');
+  ok(![...L].some((x) => x.startsWith('entities/solo.md>')), 'a bare [[src-one]] never reaches a summary (summaries need the folder)');
   ok([...L].filter((x) => x === 'entities/alpha.md>summaries/src-one.md').length === 1, 'one directed link per pair, however many times it is written');
   ok(!L.has('entities/alpha.md>entities/alpha.md'), 'a self-link is no edge');
   ok(![...L].some((x) => x.endsWith('>entities/nested/deep.md')), 'a nested page is never a link target');

@@ -239,7 +239,7 @@ section('§5 the UI path never awaits a layout');
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}/api/constellation`;
   const t0 = Date.now();
-  const res = await fetch(`${base}/gamma/layout`);
+  const res = await fetch(`${base}/gamma/layout`, { signal: AbortSignal.timeout(5000) }).catch(() => ({ status: 0, json: async () => ({}) }));
   const ms = Date.now() - t0;
   const body = await res.json();
   ok(res.status === 202 && body.ready === false && body.state === 'queued', 'no layout yet: 202 queued', JSON.stringify(body));
@@ -251,13 +251,14 @@ section('§5 the UI path never awaits a layout');
   await sleep(50);
   ok(jobs.jobsStatus().running === 'gamma', 'the requested domain is arranged first');
   const t1b = Date.now();
-  const res2 = await fetch(`${base}/gamma/layout`);
+  const res2 = await fetch(`${base}/gamma/layout`, { signal: AbortSignal.timeout(5000) }).catch(() => ({ status: 0, json: async () => ({}) }));
   const b2 = await res2.json();
   ok(res2.status === 202 && b2.state === 'arranging' && Date.now() - t1b < 1500, 'while it arranges, the route answers 202 arranging at once', JSON.stringify(b2));
-  const st = await (await fetch(`${base}/status`)).json();
-  ok(st.domains.find((d) => d.domain === 'gamma').state === 'arranging', 'status says arranging');
+  const st = await (await fetch(`${base}/status`, { signal: AbortSignal.timeout(5000) }).catch(() => ({ json: async () => ({ domains: [] }) }))).json();
+  ok((st.domains.find((d) => d.domain === 'gamma') || {}).state === 'arranging', 'status says arranging');
   jobs.stopRunningJob('test');
   await job;
+  server.closeAllConnections();
   await new Promise((r) => server.close(r));
 }
 

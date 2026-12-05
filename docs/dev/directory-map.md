@@ -500,4 +500,12 @@ src/routes/computers.js        — /api/computers, PUT /this, /api/presence
 src/routes/raw-names.js        — /api/raw-names/preview, /fix
 scripts/fixtures/contract-v412/ — one example per new response (for the views)
 scripts/measure-health-background.mjs — the C-7 load measurement (not a suite)
+src/brain/constellation-graph.js  — the map beside Ask: graph from the reader's link index, hubs, same-name bridges
+src/brain/constellation-layout.js — PURE seeded 3D force layout + placeNew
+src/brain/constellation-cache.js  — one layout file per domain under <user data>/.constellation
+src/brain/constellation-jobs.js   — the idle-only background job (one domain at a time)
+src/brain/constellation-worker.js — the worker_threads entry (pure CPU)
+src/brain/constellation-path.js   — Connect: binary-heap Dijkstra, hub penalty, bridges
+src/routes/constellation.js       — /api/constellation/{:domain/layout,landmarks,path,status} (read-only)
+scripts/fixtures/constellation/   — synthetic brains for the Constellation suites
 ```

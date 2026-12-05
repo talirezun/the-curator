@@ -550,6 +550,24 @@ the-curator/
 
 ---
 
+## The map beside Ask — server half (Constellation, `src/brain/constellation-*.js`)
+
+The map (working name Constellation; "Map" on every screen) draws every domain's pages as points and its links as lines beside Ask, and lights the pages an answer read and quoted. The server half computes nothing on a request: it serves what a background job already worked out.
+
+**The graph** (`constellation-graph.js`) is built from the reader's cached link index (`wiki-read.js readWikiLinkIndex`) — one link rule with the reader's backlinks, the Domain page's "linked from N pages" and Health's broken-link scan, proven byte-identical by `test-constellation-graph.js`. Nodes are sorted by path; edges are undirected unique pairs; a hub is a page whose degree reaches `max(30, 1.4 × p99)`. Same-name bridges join an entity or concept page in one domain to the page with the same name in another — the only cross-domain lines.
+
+**The layout** (`constellation-layout.js`, pure) is a seeded 3D force layout (link springs, Barnes–Hut repulsion over an octree, a weak pull to the centre), normalised to a unit cube. Each page starts at a point hashed from its own path, so two computers with the same pages draw the same picture. After a write, `placeNew` keeps every page already on the map exactly where it was and places new pages near their links; more than 20% changed pages means a full layout.
+
+**The cache** (`constellation-cache.js`) is one file per domain at `paths.js getConstellationDir()` = `<user data>/.constellation/<domain>.json`, written atomically, never under `domains/` and never synced. It is keyed by sha256 of the layout version, the sorted page list and the edge list, so text edits never invalidate it.
+
+**The job** (`constellation-jobs.js`, `constellation-worker.js`) runs one domain at a time in a `worker_threads` worker, only when the app is idle — the background Health scan's signals, imported (wiki writes, ingest, backup, app update, AI comparisons, a Health scan, recent mutating requests), plus Health's own `idleGate` when that scan runs. A busy signal or the setting Off terminates a running worker at once. Started from `server.js` after `listen()`; never in tests unless `CURATOR_BG_CONSTELLATION=1`.
+
+**The routes** (`src/routes/constellation.js`, read-only): `GET /api/constellation/:domain/layout` (200 with positions, ETag = the key plus a digest of the bridges; 202 `queued`/`arranging`/`off` while no layout exists; a stale layout is served at once and a new one requested), `/landmarks` (every domain incl. Shared Brain mirrors on one ring), `/path?from=&to=` (Connect: binary-heap Dijkstra with a hub penalty, free and local), `/status`. The setting is `GET/POST /api/config/constellation` (`{mode: auto|full|light|off, mapOpen, tier}`, this computer only, the `ui-detail` pattern).
+
+**The `read` frame.** On chat's SSE path only, one `{type: 'read', domain, pages}` frame is sent before the model call, naming exactly the pages `selectRelevantPages` already chose for the prompt — no second retrieval, no extra model call, the JSON path unchanged. Rules in full: [decisions-knowledge.md § Constellation](dev/decisions-knowledge.md#constellation-the-map-beside-ask--server-invariants-2026-12-05).
+
+---
+
 ## Errors in plain words (v3.99.2)
 
 **The incident.** A user's Sync page showed, as the whole message, `Command failed: git --git-dir="<home folder>/…/.knowledge-git" … fatal: could not read Password for 'https://***@github.com': Device not configured`. GitHub had refused his expired token; nothing told him that, or what to do. The same class of text (an fs errno with a full home path, a provider's JSON, a V8 `Cannot read properties of undefined`) reached people from ingest, chat, Health, Settings and the Context page.
