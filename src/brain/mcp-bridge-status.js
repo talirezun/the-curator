@@ -672,3 +672,96 @@ export async function detectOwnApp(deps = {}) {
     return undefined;
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// v4.13.0 (CONTRACT §1.2) — which agent harnesses are OPEN on this computer
+// ─────────────────────────────────────────────────────────────────────────
+
+/** An open-bridges reading is reused for this long (presence polls, pushes). */
+export const OPEN_BRIDGES_TTL_MS = 15 * 1000;
+
+let _openCache = { at: 0, value: null };
+/** TEST-ONLY: forget the cached reading. */
+export function __clearOpenBridgesCache() { _openCache = { at: 0, value: null }; }
+
+/**
+ * The bridges of THIS install that are running now and have written a session
+ * line, each with the harness it belongs to:
+ *
+ *   { checked, reason, bridges: [{ pid, startedAt, app, client, harnessId }] }
+ *
+ *   app        an adapter id (the session line's `app`, else the parent app
+ *              this reading found), or null
+ *   client     the canonical client id, or null (`other`/unknown)
+ *   harnessId  the row it belongs to (in-use.js harnessOfClientApp), or null
+ *              (a chat bridge, an unknown app)
+ *
+ * A pid counts only if it is alive (in the listing, launching this install's
+ * mcp/server.js) AND it started no later than one of ITS session lines + 1 s
+ * (lstart has one-second resolution) — a recycled pid never inherits a dead
+ * bridge's line, and a bridge that never wrote one (a short-lived probe) is
+ * not "open". The app's own self-test is never counted.
+ *
+ * Read-only and argv-only: `detectBridgeProcesses` (fixed `ps` arguments, no
+ * shell). Never throws: `checked: false` with the reason, never "none open".
+ * Under a test world (`CURATOR_TEST_USER_DATA_DIR`) the real process list is
+ * never read; `CURATOR_TEST_BRIDGE_PS` names a stub listing (the fixtures).
+ * `deps` is the suite's seam (execFile, sessions, serverPath, platform, now).
+ */
+export async function openBridges(deps = {}) {
+  const now = Number.isFinite(deps.now) ? deps.now : Date.now();
+  const seamed = !!(deps.execFile || deps.sessions || deps.serverPath || deps.platform);
+  if (!seamed && !deps.noCache && _openCache.value && now - _openCache.at < OPEN_BRIDGES_TTL_MS) return _openCache.value;
+  let value;
+  try {
+    const env = deps.env || process.env;
+    let exec = deps.execFile || null;
+    if (!exec && env.CURATOR_TEST_USER_DATA_DIR) {
+      const stub = env[TEST_BRIDGE_PS_ENV];
+      if (!stub) {
+        value = { checked: false, reason: 'the process list is not read in a test world.', bridges: [] };
+      } else {
+        exec = (file, args, opts, cb) => { try { cb(null, readFileSync(stub, 'utf8')); } catch (err) { cb(err, ''); } };
+      }
+    }
+    if (!value) {
+      const sessions = Array.isArray(deps.sessions) ? deps.sessions : await readSessions({});
+      const d = await detectBridgeProcesses({
+        ...deps,
+        ...(exec ? { execFile: exec } : {}),
+        sessions,
+        // Not needed here, and it keeps the MCP tool graph out of this read.
+        current: deps.current || { version: null, toolsHash: null, toolCount: null },
+      });
+      if (!d.checked) {
+        value = { checked: false, reason: d.reason, bridges: [] };
+      } else {
+        const { harnessOfClientApp } = await import('./in-use.js');
+        const bridges = [];
+        for (const b of d.bridges) {
+          if (!b || (b.app && (b.app.selfTest || b.app.via === 'self-test'))) continue;
+          const started = Date.parse(b.startedAt);
+          if (!Number.isFinite(started)) continue;
+          const lines = sessions.filter((s) => s && s.pid === b.pid && Number.isFinite(s.at)
+            && s.at >= started - 1000 && s.via !== VIA_SELF_TEST)
+            .sort((x, y) => x.at - y.at);
+          if (!lines.length) continue;
+          let app = null;
+          let client = null;
+          for (const s of lines) {
+            const a = normaliseBridgeApp(s.app);
+            if (a) app = a;
+            if (typeof s.client === 'string' && s.client && s.client !== 'other') client = s.client;
+          }
+          if (!app && b.app && b.app.checked) app = normaliseBridgeApp(b.app.id) || (b.app.id === null ? BRIDGE_APP_OTHER : null);
+          bridges.push({ pid: b.pid, startedAt: b.startedAt, app, client, harnessId: harnessOfClientApp(client, app) });
+        }
+        value = { checked: true, reason: null, bridges };
+      }
+    }
+  } catch (err) {
+    value = { checked: false, reason: `the process listing could not be read (${(err && err.message) || 'error'}).`, bridges: [] };
+  }
+  if (!seamed) _openCache = { at: now, value };
+  return value;
+}
