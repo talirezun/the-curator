@@ -1051,6 +1051,13 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
   ta.value = 'Summarise this part';
   w.doc.getElementById('view-root').dispatch('input', { target: ta });
   await settle(); await releasePlans();
+  // integration (s3): a selection answer's head opens with "N selected" — the band never says it twice
+  {
+    const h = words(P.mapHeadHtml({ hasAnswer: true, read: 18, quoted: 8, domainName: 'Fermentation', tier: 'full', mode: 'auto', selHeadline: '18 selected · all 18 read · 8 quoted', selectedSaid: '18 selected', viewSaid: 'Everything view' }));
+    ok((h.match(/18 selected/g) || []).length === 1 && /Everything view/.test(h), '★ the band says "18 selected" ONCE under a selection answer\'s head (the view still said)', h);
+    const h2 = words(P.mapHeadHtml({ hasAnswer: true, read: 50, quoted: 8, domainName: 'Fermentation', tier: 'full', mode: 'auto', selectedSaid: '18 selected' }));
+    ok(/18 selected/.test(h2), 'CONTROL: under an ordinary answer the selection is still said in the band', h2);
+  }
   // Ask in another domain
   chip().querySelector('[data-sel-ask-in="night-sky"]').click();
   ok(w.opened.some((x) => x.askIn === 'night-sky'), '"Ask in Night Sky ›" opens Ask there (the selection stays)');

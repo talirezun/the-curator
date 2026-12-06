@@ -2142,10 +2142,13 @@ export async function mountStage(el, o) {
     if (st.view !== 'answer') return;
     const list = Array.isArray(pages) ? pages : [];
     st.readCount = list.length;
-    st.readRefs = list.map((p) => ({ domain: st.domain, path: String(p) }));
+    // a page is a path in the answer's domain, or a {domain, path} ref (Ask
+    // hands refs: integration CN-24..26 — a ref read as String(ref) lit nothing)
+    const refOf = (p) => (p && typeof p === 'object' ? { domain: String(p.domain || st.domain), path: String(p.path || '') } : { domain: st.domain, path: String(p) });
+    st.readRefs = list.map(refOf);
     st.read = st.readRefs.map(giOf).filter((g) => g != null);
     const to = o && Array.isArray(o.titleOnly) ? o.titleOnly : [];
-    marks.titleOnlyRefs = to.map((p) => ({ domain: st.domain, path: String(p) }));
+    marks.titleOnlyRefs = to.map(refOf);
     marks.titleOnly = marks.titleOnlyRefs.map(giOf).filter((g) => g != null);
     recomputeShape();
     if (G) { applyLit(traceStart()); flareAt(st.read.filter((g) => !isHub(g)).slice(0, 60)); frameAnswer(st.read); }

@@ -255,7 +255,10 @@ export function mapHeadHtml(o) {
   // CN-24/CN-25: the selection's size and a non-default Layers view are said
   // in the head line in BOTH modes (Pro's chips moved into Layers, drawn by
   // the stage, shown in both modes)
-  const saidWords = [x.selectedSaid, x.viewSaid].filter((t) => typeof t === 'string' && t);
+  // a selection answer's own head already opens with "N selected" (selHeadline):
+  // the same words are not said twice on one band (integration, s3)
+  const saidSel = typeof x.selectedSaid === 'string' && x.selectedSaid && !(line === x.selHeadline && x.selHeadline.indexOf(x.selectedSaid) === 0) ? x.selectedSaid : '';
+  const saidWords = [saidSel, x.viewSaid].filter((t) => typeof t === 'string' && t);
   const saidHtml = saidWords.map((t) => '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(t) + '</span>').join('') +
     (Number.isInteger(x.notOnMap) && x.notOnMap > 0 ? '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(W.notOnMapYet(x.notOnMap)) + '</span>' : '');
   const arranging = x.arranging ? '<p class="chp-map-tier" data-never-pro>' + markerShape('unknown', 14) + '<span>' + escapeHtml(W.ARRANGING_LINE) + '</span></p>' : '';

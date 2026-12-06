@@ -1303,8 +1303,13 @@ export function createMapController(deps) {
     const act = document.activeElement;
     const focusId = act && host.contains(act) ? act.id : null;
     const focusSel = act && host.contains(act) && !act.id && act.getAttribute ? (act.getAttribute('data-map-chip') ? '[data-map-chip="' + act.getAttribute('data-map-chip') + '"]' : act.getAttribute('data-kit-seg') ? '[data-kit-seg="' + act.getAttribute('data-kit-seg') + '"]' : null) : null;
+    const hBefore = host.offsetHeight;
     host.innerHTML = html;
     mountPickers();
+    // integration (CN-24): the band grows a line ("· 23 selected", the
+    // answers picker); the stage's tool bar sits under it, so it is placed
+    // again — else the band covers Move · Select (s3)
+    if (host.offsetHeight !== hBefore) call('resize');
     if (focusId) { const f = document.getElementById(focusId); if (f) f.focus({ preventScroll: true }); }
     else if (focusSel) { const f = host.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
   }

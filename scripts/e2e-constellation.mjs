@@ -84,7 +84,8 @@ execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), w
   cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
   env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
 });
-const world = writeConstellationDomains(ws.domains, { scale: SCALE });
+// THE ONE WORLD of CN-24..26 (amendment 5 §5), WITH its read-only Shared Brain mirror
+const world = writeConstellationDomains(ws.domains, { scale: SCALE, mirror: true });
 writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
   geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
 // the stub's answers: the fixed ones, plus one that quotes 46 pages of the world (CN-20)
@@ -413,7 +414,7 @@ try {
   step('★ T2 full screen: the answer\'s pages float on the stage with the same numbers and titles', panel.length === p.rows.length && p.rows.every((r) => panel.includes(r.n + ':' + r.title)), JSON.stringify(panel));
   step('focus moves to "Leave full screen · Esc"', await page.evaluate(() => document.activeElement && document.activeElement.id === 'chat-map-full' && /Leave full screen · Esc/.test(document.activeElement.textContent)));
   const fullBand = await band();
-  step('full screen\'s kicker: "Full screen · Opened from Ask · ‹the chat› · All 6 domains"', /FULL SCREEN · OPENED FROM ASK/i.test(fullBand) && /ALL 6 DOMAINS/i.test(fullBand), fullBand.slice(0, 160));
+  step('full screen\'s kicker: "Full screen · Opened from Ask · ‹the chat› · All ' + st0.length + ' domains" (the ONE world: six and the mirror)', /FULL SCREEN · OPENED FROM ASK/i.test(fullBand) && new RegExp('ALL ' + st0.length + ' DOMAINS', 'i').test(fullBand), fullBand.slice(0, 160));
 
   await press('#chat-map-connect');
   await until('the Connect switch', () => !!document.querySelector('[data-kit-segmented="chat-map-view"]') && !!document.getElementById('chat-map-to'), null, 8000);
@@ -768,6 +769,10 @@ try {
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pts[0][0], y: pts[0][1] });
     await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pts[0][0], y: pts[0][1], button: 'left', buttons: 1, clickCount: 1 });
     for (const [x, y] of pts.slice(1)) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1 }); await delay(12); }
+    // s1 (in the app, integration): the lasso held mid-drag, its live line beside it
+    const liveLasso = await page.evaluate(() => ((document.querySelector('#chat-map .cst-lasso-label') || {}).innerText || '').replace(/\s+/g, ' '));
+    step('s1 (in Ask): the live line while the lasso is held ("' + liveLasso + '")', /\d+ pages? · all in Fermentation/.test(liveLasso) && /let go to select/.test(liveLasso), liveLasso);
+    await shot('s1-select-lasso');
     await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pts[0][0], y: pts[0][1], button: 'left', buttons: 0, clickCount: 1 });
     await until('the chip', () => !!document.getElementById('chat-sel'), null, 8000).catch(() => {});
     let ct = await chipText();
@@ -807,6 +812,9 @@ try {
     step('CN-24.9: the chip stays for a follow-up', /pages from the map/.test(await chipText()));
     p = await pairs();
     step('★ T2 every badge of the selection answer has its Sources row', badgesMatchRows(p), JSON.stringify(p).slice(0, 300));
+    await delay(300);
+    const overlap = await page.evaluate(() => { const h = document.querySelector('#chat-map .chp-map-head'); const n = document.querySelector('#chat-map .cst-nav'); if (!h || !n) return null; const a = h.getBoundingClientRect(); const b = n.getBoundingClientRect(); return { headBottom: Math.round(a.bottom), navTop: Math.round(b.top) }; });
+    step('★ E × F: the tool bar sits under Ask\'s band after the band grew a line (Move · Select never covered)', !!overlap && overlap.navTop >= overlap.headBottom, JSON.stringify(overlap));
     await shot('s3-answer-from-selection');
     // Esc on the map clears the selection (after the focus), ⌘Z brings it back
     await page.evaluate(() => document.querySelector('#chat-map .cst-space').focus());
@@ -922,6 +930,49 @@ try {
     if (await page.evaluate(() => !!document.getElementById('chat-sel'))) await press('#chat-sel [data-sel-clear]');
     await delay(300);
     step('★ the chip\'s ✕ clears the selection and the chip', !(await chipText()) && !/^\d+ selected/.test(await selCount()), await selCount());
+
+    // ── integration: l1 · l2 · l3 IN Ask (the stage mounted with head:false
+    // under Ask's ONE band), and the ONE world's mirror ──────────────────────
+    const lyOpen = () => page.evaluate(() => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !p.hidden; });
+    const badgesNow = () => page.evaluate(() => [...document.querySelectorAll('#chat-map .cst-badge')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.n, Math.round(r.left), Math.round(r.top)].join(':'); }).join('|'));
+    const nBadges = await badgesNow();
+    await press('#chat-map .cst-tools [data-cst-act="layers"]');
+    await until('the Layers panel', () => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !p.hidden; }, null, 5000).catch(() => {});
+    const lyText = await page.evaluate(() => ((document.querySelector('#chat-map .cst-layers') || {}).innerText || '').replace(/\s+/g, ' '));
+    step('l1 (in Ask): the Layers panel opens from the tool bar with both views, the locked "Always shown" and every layer', (await lyOpen()) && /Research view/.test(lyText) && /Everything view/.test(lyText) && /Always shown/.test(lyText) && /Nothing links here/.test(lyText) && /Added recently/.test(lyText), lyText.slice(0, 240));
+    step('l1: the locked "Always shown" switch is the kit\'s disabled switch (not-allowed, never the arrow)', await page.evaluate(() => { const b = document.querySelector('#chat-map [data-cst-row="always"] .cur-switch'); return !!b && b.disabled && getComputedStyle(b).cursor === 'not-allowed'; }));
+    const readN = await page.evaluate(() => { const r = document.querySelector('#chat-map [data-cst-row="read"] .cst-ly-count'); return r ? Number((r.innerText.match(/\d+/) || [])[0]) : NaN; });
+    step('★ E × F: the answer\'s read pages reach the stage — "Read for this answer" counts them (Ask hands {domain, path} refs to stage.read)', readN > 0, String(readN));
+    await shot('l1-layers-panel');
+    await shot('l2-research');
+    await press('#chat-map .cst-layers [data-kit-seg="everything"]');
+    await until('the facts read', () => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && /this week/.test(p.innerText) && !/Checking/.test(p.innerText); }, null, 15000).catch(() => {});
+    await delay(900);
+    await shot('l2-everything');
+    const evText = await page.evaluate(() => ((document.querySelector('#chat-map .cst-layers') || {}).innerText || '').replace(/\s+/g, ' '));
+    await press('#chat-map .cst-tools [data-cst-act="layers"]');
+    await delay(700);
+    step('★ l2 (in Ask): Everything keeps every number in the same place (Research → Everything, panel closed)', nBadges.length > 0 && (await badgesNow()) === nBadges, nBadges.slice(0, 120) + ' → ' + (await badgesNow()).slice(0, 120));
+    step('★ D × E: the Everything view\'s counts come from the real facts route', /\d+ this week/.test(evText) && !/Checking/.test(evText), evText.slice(0, 300));
+    // l3: the whole brain with Added recently on (Everything carries it): a count under each domain's name
+    // (as the mockup: the answer leaves the map with "Clear the map", the camera at the whole brain)
+    await press('#chat-map-clear');
+    await delay(2600);
+    const names = await page.evaluate(() => [...document.querySelectorAll('#chat-map .cst-name')].map((e) => e.innerText.replace(/\s+/g, ' ')));
+    step('★ l3 (in Ask): every domain\'s name at the whole brain says "✓ N added this week" or "none added this week" (the mirror included)', names.length >= 7 && names.every((t) => /added this week/.test(t)), JSON.stringify(names));
+    await shot('l3-added-recently-whole-brain');
+    // the mirror of the ONE world: on the map, its facts all undated (never a file time), and no write lands in it
+    const mir = world.mirror && world.mirror.slug;
+    const mf = mir ? await (await fetch(origin + '/api/constellation/' + mir + '/facts')).json() : null;
+    step('★ ONE world: the read-only mirror is a domain of the map; its facts have no created date (none in its pages, never a file time)', !!mir && names.some((t) => /Cellar Circle/i.test(t)) && !!mf && Object.keys(mf.created || {}).length === 0 && (Array.isArray(mf.undated) ? mf.undated.length : mf.undated || 0) > 0, JSON.stringify(mf && { created: Object.keys(mf.created || {}).length, undated: mf.undated && (mf.undated.length ?? mf.undated) }));
+    const mirConv = mir ? await fetch(origin + '/api/chat/' + mir + '/00000000-0000-4000-8000-000000000000/views', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ views: [] }) }) : null;
+    step('★ ONE world: Save this view never writes into the mirror (409 read-only, or 404 for no such chat)', !!mirConv && (mirConv.status === 409 || mirConv.status === 404), mirConv && mirConv.status);
+    // back to Research (this computer's layers) for the sections that follow
+    await press('#chat-map .cst-tools [data-cst-act="layers"]');
+    await until('the panel', () => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !p.hidden; }, null, 5000).catch(() => {});
+    await press('#chat-map .cst-layers [data-kit-seg="research"]');
+    await press('#chat-map .cst-tools [data-cst-act="layers"]');
+    await delay(400);
   }
 
   // ── 9. Settings › General (c7): "Map beside Ask"; Off ──────────────────
