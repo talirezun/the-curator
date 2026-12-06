@@ -7366,8 +7366,8 @@ try { blockStart();
     /<li class="xp-node is-here" aria-current="true">[^]*?Agent memory[^]*?you are here/.test(about));
   ok('the sidebar\'s lock CARD is gone and its sentence is behind the rail\'s own mark',
     !/mem-sidebar-foot/.test(src)
-    // Release 6.1 (P6-D0): reworded — "Agent harnesses save **Notes**"; v4.13.0 (N-9): "**handoffs**".
-    && /Agent harnesses save \*\*handoffs\*\*/.test(EXPLAINERS['context.page'].points.map((p) => p.text).join(' ')));
+    // Release 6.1 (P6-D0): "Notes"; v4.13.0 (N-9): handoffs, saved "on **Handoffs**" (the tab, a screen word).
+    && /Agent harnesses save handoffs[^.]*\*\*Handoffs\*\*/.test(EXPLAINERS['context.page'].points.map((p) => p.text).join(' ')));
   ok('"Copy agent instructions" is in the header\'s action slot, not floating in the breadcrumb',
     /actionsHtml:[\s\S]{0,240}id="mem-copy-agent"/.test(src)
     && callSiteCount(src, 'renderViewHeader', { within: 'renderMain' }) > 0);

@@ -537,7 +537,7 @@ try {
     && /Latest handoff/.test(k1.text) && /Who can continue on this computer/.test(k1.text) && /Handoffs · last 7 days/.test(k1.text) && /Every save/.test(k1.text), k1.text.slice(0, 300));
   step('k1: the card, then the timeline, then the rows (the timeline is the picture in Simple too)', k1.order.every((y) => y >= 0) && k1.order[0] < k1.order[1] && k1.order[1] < k1.order[2], JSON.stringify(k1.order));
   step('k1: one press target per dot — a real, focusable <button> with a name', k1.hits > 0 && k1.hits === k1.nodes && k1.buttons, JSON.stringify({ hits: k1.hits, nodes: k1.nodes, buttons: k1.buttons }));
-  step('k1: no retired word (note · session · Recent/Past sessions · work-stream) on the Handoffs tab', !/\b(notes?|sessions?|work-streams?)\b/i.test(k1.text.replace(/“[^”]*”/g, '').replace(/saved newer notes; they’re waiting in your backup on GitHub\./g, '')), (k1.text.replace(/saved newer notes; they’re waiting in your backup on GitHub\./g, '').match(/.{40}\b(notes?|sessions?|work-streams?)\b.{20}/i) || [''])[0]);
+  step('k1: no retired word (note · session · Recent/Past sessions · work-stream) on the Handoffs tab', !/\b(notes?|sessions?|work-streams?)\b/i.test(k1.text.replace(/“[^”]*”/g, '')), (k1.text.match(/.{40}\b(notes?|sessions?|work-streams?)\b.{20}/i) || [''])[0]);
   step('k1: no git words or slugs in Simple', !NOT_SIMPLE.test(k1.text), (k1.text.match(NOT_SIMPLE) || [])[0]);
   await shot('k1-handoffs-simple');
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
@@ -577,7 +577,7 @@ try {
   await until('Older handoffs', () => /Older handoffs/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
   await delay(500);
   const k4 = await words('#reader-root');
-  step('k4: Older handoffs groups by agent harness and lists the earlier work ("Sources for the Colossus page gathered"; setup-check’s “saved newer notes” is P1’s word, excluded)', /Claude Code · \d+/.test(k4) && /Sources for the Colossus page gathered/.test(k4) && !/saved under the name/.test(k4), k4.slice(0, 400));
+  step('k4: Older handoffs groups by agent harness and lists the earlier work ("Sources for the Colossus page gathered")', /Claude Code · \d+/.test(k4) && /Sources for the Colossus page gathered/.test(k4) && !/saved under the name/.test(k4), k4.slice(0, 400));
   await shot('k4-older-handoffs', { keepScroll: true });
   await esc();
   // k2: Pro — lanes per agent harness × computer, 7 days · 30 days · All, saves per day.
@@ -601,6 +601,93 @@ try {
   const k4p = await words('#reader-root');
   step('k4 (Pro): a handoff saved under another name says that name; never a bare harness id', !/\b(antigravity|claude-code|codex)\b/.test(k4p.replace(/“[^”]*”/g, '')), k4p.slice(0, 300));
   await esc();
+
+  // ═══ v4.13.0 integration — m1, m2, m6, m7 and s1 on the ONE world, and ONE stale-word scan ═══
+  // The acceptance pictures m1–m7 (k1/k2/k3 above are m3/m4/m5). Every screen
+  // is the real app on this world: Cursor's bridge open on the Mac mini (the
+  // stub process list), Codex in use now, Night Sky's Health choices snoozed
+  // here, MacBook Pro's file saying it backs up automatically.
+  const SCREEN_TEXT = {};
+  await setPro(false);
+  await go('home', homeReady);
+  const m1 = await page.evaluate(() => ({
+    presence: ((document.querySelector('.hm-presence') || {}).textContent || '').replace(/\s+/g, ' '),
+    snoozed: ((document.querySelector('.hm-snoozed') || {}).textContent || '').replace(/\s+/g, ' '),
+    backupRowsWithNotNow: [...document.querySelectorAll('.hm-need[data-brain="backup"]')].filter((r) => r.querySelector('[data-hm-act="snooze"]')).length,
+    notNow: document.querySelectorAll('.hm-need [data-hm-act="snooze"]').length,
+    body: document.querySelector('.hm-page').textContent.replace(/\s+/g, ' '),
+  }));
+  SCREEN_TEXT.home = m1.body;
+  step('m1 N-4: Cursor is "open now" on the Mac mini (its bridge runs) and Codex "in use now"', /Cursor[^]*open now/.test(m1.presence) && /in use now/.test(m1.presence), m1.presence.slice(0, 400));
+  step('m1 N-5: MacBook Pro says "as of its backup" and that it backs up automatically', /as of its backup/.test(m1.presence) && /automatic/i.test(m1.presence), m1.presence.slice(0, 500));
+  step('m1 N-8: Night Sky’s snoozed choices leave the count but are said: "1 snoozed · back ‹day›"', /1 snoozed · back (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ [A-Z][a-z]{2}/.test(m1.snoozed) && !/Night Sky · \d+ choices?\s*Review/.test(m1.body.replace(m1.snoozed, '')), m1.snoozed);
+  step('m1 N-8: no Backup row offers "Not now"', m1.backupRowsWithNotNow === 0);
+  await shot('m1-home-presence-snooze');
+  // The domain page says the same snooze in grey (domains.js → healthMark).
+  await page.evaluate(async () => { const app = await import('/next/app.js'); app.requestDomain('night-sky'); app.navigate('domains'); });
+  await until('Night Sky’s page', () => !!document.querySelector('#dmt-tab-health') && /Night Sky/.test((document.querySelector('#view-root h1, #view-root .kit-op-title') || {}).textContent || ''), null, 30000).catch(() => null);
+  await delay(1500);
+  const dmLine = await page.evaluate(() => (document.querySelector('#view-root') || {}).textContent.replace(/\s+/g, ' '));
+  step('m1 N-8: the snoozed domain’s header says "· snoozed until ‹day›" (Your brain › Night Sky, grey)', /Night Sky/.test(dmLine) && /snoozed until (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ [A-Z][a-z]{2}/.test(dmLine), (dmLine.match(/.{60}snoozed.{30}/) || [dmLine.slice(0, 300)])[0]);
+  // m2: the harness grid, Pro — the Claude app row, no prose in a cell.
+  await setPro(true);
+  await go('memory', prjReady);
+  await tab('agents');
+  await delay(1200);
+  SCREEN_TEXT.agentsPro = await words('[data-prj-panel="agents"]');
+  await shot('m2-harnesses-pro');
+  // m6: What they read through the REAL tab (the seam), Simple; m7: the brief editor.
+  await setPro(false);
+  await go('memory', prjReady);
+  SCREEN_TEXT.handoffsSimple = await words('[data-prj-panel="now"]');
+  await tab('agents');
+  SCREEN_TEXT.agentsSimple = await words('[data-prj-panel="agents"]');
+  await tab('kit');
+  await until('What they read, mounted', () => !!document.querySelector('[data-prj-panel="kit"] #rd-slot > #rd-host .rd-row'), null, 25000);
+  await until('the picture', () => !!document.querySelector('#rd-host [data-rd-total]'), null, 25000);
+  await delay(600);
+  const m6 = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#rd-host .rd-row .kit-row-title')].map((t) => t.textContent.trim()), text: document.getElementById('rd-host').textContent.replace(/\s+/g, ' ') }));
+  SCREEN_TEXT.whatTheyRead = m6.text;
+  step('m6: What they read is the mounted tab — three rows: Brief · Foundational documents · Your brain and Team’s brain', JSON.stringify(m6.rows) === JSON.stringify(['Brief', 'Foundational documents', 'Your brain and Team’s brain']), JSON.stringify(m6.rows));
+  await shot('m6-what-they-read');
+  await pressAt('#rd-row-brief');
+  await until('the brief reader', () => !!document.querySelector('#reader-root [data-rd-dr="brief-edit"]'), null, 10000);
+  SCREEN_TEXT.briefDrawer = await words('#reader-root');
+  await pressAt('#reader-root [data-rd-dr="brief-edit"]');
+  await until('the editor', () => !!document.querySelector('#reader-root textarea'), null, 10000);
+  await delay(500);
+  step('m7: Edit turns the drawer into the Markdown editor (Write · Preview · Side by side, the size meter)', /Write/.test(await words('#reader-root')) && /Preview/.test(await words('#reader-root')) && /Side by side/.test(await words('#reader-root')), (await words('#reader-root')).slice(0, 300));
+  await shot('m7-brief-editor', { keepScroll: true });
+  await esc();
+  await esc();
+  // s1: the automatic-backup switch, the REAL route on a connected computer.
+  await go('sync', backupReady);
+  await pressAt('#syn-open-connection');
+  await until('the automatic-backup switch', () => !!document.getElementById('syn-auto-switch'), null, 10000);
+  const autoBefore = await page.evaluate(async () => (await fetch('/api/sync/auto')).json());
+  await pressAt('#syn-auto-switch');
+  await until('the switch is on', () => { const s = document.getElementById('syn-auto-switch'); return s && s.getAttribute('aria-checked') === 'true'; }, null, 10000).catch(() => null);
+  const autoAfter = await page.evaluate(async () => (await fetch('/api/sync/auto')).json());
+  const s1row = await page.evaluate(() => ((document.getElementById('syn-auto-switch') || {}).closest?.('.kit-drawer-row') || {}).textContent?.replace(/\s+/g, ' ') || '');
+  step('s1: the switch turns automatic backup on through the REAL PUT /api/sync/auto (off by default)', autoBefore.enabled === false && autoAfter.enabled === true && /within 15 min/.test(s1row), JSON.stringify({ autoBefore: autoBefore.enabled, autoAfter: autoAfter.enabled, s1row }));
+  await shot('s1-auto-backup-on', { keepScroll: true });
+  await pressAt('#syn-auto-switch');
+  await until('the switch is off', () => { const s = document.getElementById('syn-auto-switch'); return s && s.getAttribute('aria-checked') === 'false'; }, null, 10000).catch(() => null);
+  step('s1: …and off again (this computer only; nothing left running)', (await page.evaluate(async () => (await fetch('/api/sync/auto')).json())).enabled === false);
+  await esc();
+  // THE ONE STALE-WORD SCAN (N-9, CONTRACT §2): Home and every Agents' brain
+  // screen above, Simple and Pro. A person's own words (a headline in “…”) are
+  // data, not the app's. Agents' brain also never says the other retired words.
+  const strip = (t) => String(t || '').replace(/“[^”]*”/g, '“…”');
+  const NOTE_SESSION = /\b(notes?|sessions?|work-streams?)\b|Next session|Recent sessions|Past sessions/i;
+  const OTHER = /\bKnowledge\b|Copy the drafting request|Suggest a reading plan|\bstreams?\b/;
+  const staleHits = [];
+  for (const [k, t] of Object.entries({ ...SCREEN_TEXT, k1: k1.text, k2: k2.text })) {
+    const s = strip(t);
+    const m = s.match(NOTE_SESSION) || (k === 'home' ? null : s.match(OTHER));
+    if (m) staleHits.push(k + ': …' + s.slice(Math.max(0, m.index - 40), m.index + 30) + '…');
+  }
+  step('the ONE stale-word scan: no note/session/Next session (Home and Agents’ brain), no Knowledge/stream/old door names (Agents’ brain)', staleHits.length === 0, staleHits.join(' | '));
   await setPro(false);
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
