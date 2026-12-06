@@ -350,6 +350,12 @@ section('§10c conflict markers a merge done by hand left are a question for a p
   try { g('merge side'); } catch { /* the conflict, expected */ }
   ok(sync.mergeInProgress() && /<<<<<<< /.test(readFileSync(page, 'utf8')), 'setup: a hand merge stopped on a conflict');
   await refusedEverywhere('a hand merge stopped on a conflict', 'd/wiki/l3.md');
+  {
+    let err = null;
+    try { await sync.push(); } catch (e) { err = e; }
+    ok(err && /a merge that stopped part-way leaves/.test(err.message) && !/by hand/.test(err.message),
+      '★ with a merge stopped part-way, the sentence names that merge, never "by hand" (C-10 order: refused before anything finishes it)', err && err.message);
+  }
   g('merge --abort'); g('branch -q -D side');
 
   // (3) markers already committed by hand, not yet sent.
@@ -364,6 +370,37 @@ section('§10c conflict markers a merge done by hand left are a question for a p
   ok(o && o.outcome === 'sent', '★ a setext heading underline and a lone opener never pause the tick', JSON.stringify(o));
   ok(remoteFiles().includes('d/wiki/setext.md') && sh(`git --git-dir="${remote}" show main:d/wiki/l3.md`).includes('resolved'),
     '…and the resolved page and the setext page are sent');
+  // Review (L3 false positive): a page that DOCUMENTS a conflict inside a fenced code block is sent.
+  const DOC = '# Resolving a git conflict\n\n```text\n<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n```\n';
+  const doc = path.join(A.domains, 'd', 'wiki', 'git-conflicts.md');
+  // Tracked first (the scan reads tracked files changed since the last backup), then changed to the fenced text.
+  writeFileSync(doc, '# Resolving a git conflict\n\nfirst draft\n');
+  await sync.push();
+  writeFileSync(doc, DOC);
+  {
+    let err = null;
+    try { await sync.push(); } catch (e) { err = e; }
+    ok(!err && sh(`git --git-dir="${remote}" show main:d/wiki/git-conflicts.md`) === DOC, '★ a changed .md page with a marker block inside a ``` fence is sent normally', err && err.message);
+  }
+  // The same block OUTSIDE a fence refuses (control).
+  writeFileSync(doc, DOC.replace(/```text\n|```\n$/g, ''));
+  {
+    const rb = remoteHead();
+    let err = null;
+    try { await sync.push(); } catch (e) { err = e; }
+    ok(err && err.curatorSyncCode === 'git-state-needs-person' && /git-conflicts\.md/.test(err.message) && /a merge done by hand/.test(err.message) && remoteHead() === rb,
+      '★ CONTROL: the same block outside a fence refuses (and says "by hand": no merge is in progress)', err ? err.message : 'no refusal');
+  }
+  writeFileSync(doc, DOC);
+  const blk = '<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n';
+  const md = { markdown: true };
+  ok(sync.hasConflictMarkerBlock('~~~\n' + blk + '~~~\n', md) === false, '★ a ~~~ fence hides the block in Markdown');
+  ok(sync.hasConflictMarkerBlock('```\n' + blk, md) === false, '★ an unclosed fence runs to the end of the file');
+  ok(sync.hasConflictMarkerBlock('````\n```\n' + blk + '````\n', md) === false, '★ a fence closes only with the same char, at least as long (``` inside ```` stays inside)');
+  ok(sync.hasConflictMarkerBlock('```\nx\n```\n' + blk, md) === true, '★ CONTROL: after the fence closes, a block counts again');
+  ok(sync.hasConflictMarkerBlock('~~~\n' + blk + '```\n' + 'x\n', md) === false && sync.hasConflictMarkerBlock('```\n' + blk + '~~~\n', md) === false, '★ a fence of the other char never closes it');
+  ok(sync.hasConflictMarkerBlock('```\n' + blk + '```\n') === true, '★ CONTROL: a non-Markdown text file keeps the strict rule (fences mean nothing there)');
+  ok(sync.isMarkdownPath('d/wiki/a.md') && sync.isMarkdownPath('x/B.MARKDOWN') && !sync.isMarkdownPath('x/notes.txt'), 'the Markdown test is by extension');
   ok(sync.hasConflictMarkerBlock('a\n<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> b\n') === true &&
      sync.hasConflictMarkerBlock('Title\n=======\n') === false &&
      sync.hasConflictMarkerBlock('=======\n>>>>>>> b\n') === false &&

@@ -125,16 +125,17 @@
 /* Fix round 2 (re-audit N1): a row that carries an ACTION ("Connect…") puts
    its state words on a second line under the name, so the name, the action
    and the › always fit (Codex: "Connect…" + "Not connected here" + "in use
-   now" did not). Rows without an action keep their one line. Above the phone
+   now" did not). v4.13.0 review: a row with a state ⓘ ("Connected · entry
+   not found") too — handoff.js sets `is-two`. Other rows keep their one line. Above the phone
    width only — the phone layout below places every child itself. */
 @media (min-width: 481px) {
-  .kit-ho-pick:has(.kit-ho-pick-act > *) { grid-template-columns: 26px auto minmax(0, 1fr) auto 14px; row-gap: var(--space-2); }
-  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(1) { grid-column: 1; grid-row: 1; }
-  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(2) { grid-column: 2; grid-row: 1; }
-  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(3) { grid-column: 3; grid-row: 1; }
-  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(4) { grid-column: 4; grid-row: 1; }
-  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(5) { grid-column: 2 / span 3; grid-row: 2; justify-self: start; }
-  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(6) { grid-column: 5; grid-row: 1; }
+  .kit-ho-pick.is-two { grid-template-columns: 26px auto minmax(0, 1fr) auto 14px; row-gap: var(--space-2); }
+  .kit-ho-pick.is-two > :nth-child(1) { grid-column: 1; grid-row: 1; }
+  .kit-ho-pick.is-two > :nth-child(2) { grid-column: 2; grid-row: 1; }
+  .kit-ho-pick.is-two > :nth-child(3) { grid-column: 3; grid-row: 1; }
+  .kit-ho-pick.is-two > :nth-child(4) { grid-column: 4; grid-row: 1; }
+  .kit-ho-pick.is-two > :nth-child(5) { grid-column: 2 / span 3; grid-row: 2; justify-self: start; min-width: 0; max-width: 100%; }
+  .kit-ho-pick.is-two > :nth-child(6) { grid-column: 5; grid-row: 1; }
 }
 
 /* The skeleton (shared/skeleton.js): the same shape, still. */
@@ -164,4 +165,4 @@
 }
 
 /* v4.12.0: a pick's state, then "in use now" beside it when it is. */
-.kit-ho-pick-state { display: inline-flex; align-items: center; gap: var(--space-4); justify-self: end; }
+.kit-ho-pick-state { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); justify-self: end; min-width: 0; }

@@ -5355,9 +5355,26 @@ function assertNoHandStartedGitOperation() {
  */
 const CONFLICT_SCAN_MAX_FILES = 2000;
 const CONFLICT_SCAN_MAX_BYTES = 4 * 1024 * 1024;
-export function hasConflictMarkerBlock(text) {
+// Orchestrator review (L3 false positive): in a Markdown file, marker lines
+// inside a fenced code block are the page's own text (an article about git,
+// a code example) and never count. CommonMark fences: 0-3 spaces, then 3 or
+// more of ` or ~; closed by a fence of the SAME char at least as long with
+// nothing after it; an unclosed fence runs to the end of the file. Any other
+// text file keeps the strict rule (`markdown` false).
+export function isMarkdownPath(p) { return /\.(md|markdown)$/i.test(String(p || '')); }
+export function hasConflictMarkerBlock(text, { markdown = false } = {}) {
   let stage = 0; // 0 outside, 1 after <<<<<<<, 2 after =======
+  let fence = null; // { ch, len } while inside a fenced code block
   for (const line of String(text).split(/\r?\n/)) {
+    if (markdown) {
+      if (fence) {
+        const c = /^ {0,3}(`+|~+)[ \t]*$/.exec(line);
+        if (c && c[1][0] === fence.ch && c[1].length >= fence.len) fence = null;
+        continue;
+      }
+      const o = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+      if (o && !(o[1][0] === '`' && o[2].includes('`'))) { fence = { ch: o[1][0], len: o[1].length }; continue; }
+    }
     if (stage === 2 && /^>{7} /.test(line)) return true;
     if (/^<{7} /.test(line)) { stage = 1; continue; }
     if (stage === 1 && /^={7}[ \t]*$/.test(line)) stage = 2;
@@ -5388,7 +5405,7 @@ export async function conflictMarkerFiles() {
       if (!st.isFile() || st.size > CONFLICT_SCAN_MAX_BYTES) continue;
       const buf = readFileSync(abs);
       if (buf.subarray(0, 8000).includes(0)) continue;
-      if (hasConflictMarkerBlock(buf.toString('utf8'))) found.push(rel);
+      if (hasConflictMarkerBlock(buf.toString('utf8'), { markdown: isMarkdownPath(rel) })) found.push(rel);
     } catch { /* gone or unreadable: nothing to send from it */ }
   }
   return found;
@@ -5398,9 +5415,15 @@ async function assertNoConflictMarkers() {
   const files = await conflictMarkerFiles();
   if (!files || files.length === 0) return;
   const named = files.slice(0, 3).join(', ') + (files.length > 3 ? ' and ' + (files.length - 3) + ' more' : '');
+  // Review: with a merge stopped part-way (MERGE_HEAD) the marks are that
+  // merge's — whoever started it — so the sentence never says "by hand".
+  // Order: this check runs before anything finishes the merge, so a stopped
+  // merge WITH marks is never committed; one without marks is still C-10's,
+  // finished by this same Back up now.
+  const who = mergeInProgress() ? 'a merge that stopped part-way leaves' : 'a merge done by hand leaves';
   throw refusal('git-state-needs-person',
     'Nothing was backed up: ' + (files.length === 1 ? '1 file still holds' : files.length + ' files still hold') +
-    ' the clash marks a merge done by hand leaves (lines starting <<<<<<<, ======= and >>>>>>>): ' + named +
+    ' the clash marks ' + who + ' (lines starting <<<<<<<, ======= and >>>>>>>): ' + named +
     '. Open ' + (files.length === 1 ? 'it' : 'them') + ', keep the right text, remove those marker lines, then press Back up now.',
     { state: 'conflict-markers', files: files.slice(0, 20), count: files.length });
 }

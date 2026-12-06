@@ -570,6 +570,38 @@ try {
       proven.length >= 2 && proven.every((r) => !/Not connected here/.test(r.state) && (/Connected · entry not found/.test(r.state) ? r.tip && !r.need : true))
         && proven.some((r) => /Connected · entry not found/.test(r.state)), JSON.stringify(t1)); }
   await shot('k1-handoffs-simple');
+  // Review (T1 layout): EVERY "Who can continue" row stays inside its card,
+  // nothing in it leaves the row, and its › is visible — at seven widths, in
+  // Simple and Pro (r3 k1: the T1 rows ran past the card and lost their ›).
+  { const geo = [];
+    for (const pro of [false, true]) {
+      await setPro(pro);
+      await go('memory', prjReady);
+      await tab('now');
+      await until('the picks', () => document.querySelectorAll('[data-prj-panel="now"] .kit-ho-pick').length >= 2, null, 20000).catch(() => null);
+      for (const w of [1440, 1280, 1024, 768, 481, 480, 375]) {
+        await page.setViewport(w, 1000, 1);
+        await delay(600);
+        geo.push(...await page.evaluate((w, pro) => [...document.querySelectorAll('[data-prj-panel="now"] .kit-ho-pick')].map((r) => {
+          const rb = r.getBoundingClientRect(); const card = (r.closest('.kit-ho') || r).getBoundingClientRect();
+          const seen = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.closest('[hidden]'); };
+          const out = [...r.querySelectorAll('*')].filter(seen).filter((el) => { const b = el.getBoundingClientRect(); return b.right > rb.right + 1 || b.left < rb.left - 1 || b.bottom > rb.bottom + 1 || b.top < rb.top - 1; })
+            .map((el) => (el.getAttribute('class') || el.tagName).toString().slice(0, 40));
+          const ch = r.querySelector(':scope > .kit-ho-chev'); const cb = ch ? ch.getBoundingClientRect() : null;
+          return { w, pro, name: ((r.querySelector('.kit-ho-pick-open, .kit-ho-pick-name') || {}).textContent || '').trim(), out,
+            inCard: rb.right <= card.right + 1 && rb.left >= card.left - 1,
+            chev: !ch || (cb.width > 0 && cb.left >= rb.left && cb.right <= rb.right + 1 && getComputedStyle(ch).display !== 'none'), hasChev: !!ch };
+        }), w, pro));
+      }
+    }
+    await page.setViewport(1440, 1000, 1);
+    await setPro(false);
+    await go('memory', prjReady);
+    await tab('now');
+    await until('the timeline', () => document.querySelectorAll('[data-prj-panel="now"] [data-save-key]').length >= 3, null, 25000).catch(() => null);
+    const bad = geo.filter((g) => g.out.length || !g.inCard || !g.chev || !g.hasChev);
+    step('k1 T1 layout: every “Who can continue” row (Connected · entry not found and ⓘ included) stays in its card with its › visible and nothing outside it — 1440/1280/1024/768/481/480/375, Simple and Pro',
+      geo.length >= 4 * 14 && !bad.length, JSON.stringify(bad.slice(0, 6))); }
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
   const dot = await page.evaluate(() => {
     const hits = [...document.querySelectorAll('[data-prj-panel="now"] .kit-relay-hit')];

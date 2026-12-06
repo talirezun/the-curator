@@ -110,7 +110,11 @@ export function handoff(o) {
         // v4.12.1 (owner F6): the whole row — its › included — is ONE press,
         // the name's button stretched over the row (handoff.css); a quiet
         // action ("Connect…") sits above it and stays its own press.
-        return '<li class="kit-ho-pick' + (p.kind === 'needs-you' ? ' is-need' : '') + (oid ? ' is-open' : '') + '" data-state="' + p.kind + '">'
+        // Review (T1 layout): a row with an action OR a state ⓘ puts its state
+        // words on their own line under the name, so the row, its › included,
+        // always fits its card (one rule, set here, never a :has guess).
+        const tipped = p.tip === 'projects.entry-not-found' && str(p.targetId) && ID_RE.test(p.targetId);
+        return '<li class="kit-ho-pick' + (p.kind === 'needs-you' ? ' is-need' : '') + (oid ? ' is-open' : '') + (a || tipped ? ' is-two' : '') + '" data-state="' + p.kind + '">'
           + monoTile(p.mono)
           + (oid ? '<button type="button" class="kit-ho-pick-open" data-kit-row-open="' + escapeHtml(oid) + '"' + (str(p.targetId) && ID_RE.test(p.targetId) ? ' id="' + p.targetId + '"' : '') + '>' + escapeHtml(p.name) + '</button>'
             : '<span class="kit-ho-pick-name">' + escapeHtml(p.name) + '</span>')
@@ -118,7 +122,7 @@ export function handoff(o) {
           + '<span class="kit-ho-pick-act">' + a + '</span>'
           + '<span class="kit-ho-pick-state">' + marker(p.kind, p.word !== undefined ? { word: p.word } : undefined)
           // v4.13.0 (owner T1): a state with its own explainer ("Connected · entry not found") carries its ⓘ.
-          + (p.tip === 'projects.entry-not-found' && str(p.targetId) && ID_RE.test(p.targetId) ? '<span class="kit-ho-pick-tip" data-tip-fixed>' + infoTip({ id: p.targetId + '-tip', key: 'projects.entry-not-found' }) + '</span>' : '')
+          + (tipped ? '<span class="kit-ho-pick-tip" data-tip-fixed>' + infoTip({ id: p.targetId + '-tip', key: 'projects.entry-not-found' }) + '</span>' : '')
           + (p.live === true ? inUseNowMark() : '') + '</span>'
           + (oid ? CHEV : '<span></span>')
           + '</li>';
