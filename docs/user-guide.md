@@ -1738,6 +1738,7 @@ The reason words are a **closed list**. They say the effect; the cause is the de
 | **No save yet** | Everything is set up and only its first save is left |
 | **Folder not set** | This project's folder is not set on this computer and a harness is waiting on it |
 | **Not connected here** | Not installed or not set up on this computer; a quiet **Connect…** is offered, never amber |
+| **Connected · entry not found** | Not a need (grey, with an ⓘ): the harness reaches The Curator from this computer — it was used here lately or its connection is open now — but not through a config file The Curator checks, so its other steps can't be checked here. It still counts as in use |
 
 On **Home** (not here), a project's optional need — *Skills old*, *Instructions old*, a set-up
 prompt — can be put aside with **Not now · back in 3 days** ([§7d](#home--what-needs-me-anywhere)).
@@ -2141,7 +2142,7 @@ when a save under a new name, another computer's save after a backup, or a secon
 first save becomes the newest, the card reads it and shows it by itself; a handoff open in the
 reader is never swapped under you. Lines from the card flow into **Who can continue on this
 computer** — one pick per agent harness, each with a state word (**✓ Resumes**, **◆** a reason
-word, **○ Not connected here** with a quiet **Connect…**). **Needs you**, above the card, is where
+word, **○ Not connected here** with a quiet **Connect…**, or **Connected · entry not found** when its calls from this computer prove it is connected). **Needs you**, above the card, is where
 everything that needs you is listed ([above](#the-needs-you-band)).
 
 **Copy "continue" prompt** puts one short instruction on your clipboard, filled in for this

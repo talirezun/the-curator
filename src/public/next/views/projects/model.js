@@ -27,6 +27,7 @@ import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
 import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP } from '../../shared/words.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
+import { ENTRY_NOT_FOUND_WORD } from '../../shared/status.js';
 // v4.11 (harness setup, D1/D10): the plain "Runs in …" line.
 import { runsInWords } from '../../shared/harness-pick.js';
 import { fixKey } from './page.js';
@@ -1999,6 +2000,9 @@ const STEP_REASON = Object.freeze({ mcp: 'Not connected', skills: 'No skills', b
  *   needs-you → a reason word (the to-fix item of the step it is on, else the
  *               step's own word; the folder not set → Folder not set)
  *   off       → Not connected here / Not set up
+ *   unknown   → Connected · entry not found (v4.13.0, owner T1): no settings
+ *               entry found, but the connection is PROVEN here
+ *               (connectionProvenHere) — never "Not connected here", never ◆
  */
 export function harnessState(t, data, o = {}) {
   const h = harnessRow(t, data, o);
@@ -2007,6 +2011,7 @@ export function harnessState(t, data, o = {}) {
     // v4.11.1 (owner bug, 2026-12-03): named only in the Claude app's file —
     // the Claude app's connection, never this harness's (setup-check appOnly).
     if (!h.connected && isAppOnly(t)) return { kind: 'off', word: 'Connected in the Claude app only' };
+    if (!h.connected && connectionProvenHere(t)) return { kind: 'unknown', word: ENTRY_NOT_FOUND_WORD, tip: 'projects.entry-not-found' };
     return { kind: 'off', word: h.connected ? 'Not set up' : 'Not connected here' };
   }
   if (h.kind !== 'needs-you') return { kind: h.kind, word: undefined };
@@ -2018,6 +2023,20 @@ export function harnessState(t, data, o = {}) {
   if (w) return { kind: 'needs-you', word: w };
   if (nx && nx.key === 'block' && (nx.state === 'wait' || nx.why === 'no-folder')) return { kind: 'needs-you', word: 'Folder not set' };
   return { kind: 'needs-you', word: (nx && STEP_REASON[nx.key]) || 'Needs you' };
+}
+
+/**
+ * v4.13.0 (owner T1): is this harness's connection to The Curator PROVEN on
+ * this computer? Only by the server's C-3 reading (src/brain/in-use.js
+ * inUseOf): a call from this computer within the in-use window (`inUseNow`,
+ * or `why` 'used' — this computer's usage log), or its connection open now
+ * (`openNow`, `why` 'open'). A save from here or "added here" proves no
+ * connection by itself and never counts.
+ */
+export function connectionProvenHere(t) {
+  const u = t && t.use;
+  if (!u || typeof u !== 'object') return false;
+  return u.inUseNow === true || u.openNow === true || u.why === 'open' || u.why === 'used';
 }
 
 /** Is this harness connected only through the Claude app's file (setup-check `appOnly`)? */
@@ -2054,6 +2073,7 @@ export function harnessPicks(data, o = {}) {
       sub: (use && use.inUseNow === true) ? '' : presenceWord(use, Date.now()),
       kind: st.kind,
       word: st.word,
+      tip: st.tip || null,
       // ONE live word (one meaning per word): "in use now" only from the
       // server's inUseNow — a tool call within 10 minutes on this computer.
       live: !!(use && use.inUseNow === true),
@@ -2134,6 +2154,11 @@ export function stepsRow(t, data, o = {}) {
       : by.save && by.save.state === 'done' && hereAt ? { kind: 'ready', text: shortAge(hereAt) }
         : cellOf(by.save, sf, {}, {}, 'saved'),
   };
+  // T1: a connection proven here with no entry found — the Connected cell
+  // says so with its ⓘ, never "not yet" (its marker the same grey unknown).
+  if (st.tip === 'projects.entry-not-found' && cells.connected.kind !== 'ready' && cells.connected.kind !== 'needs-you') {
+    cells.connected = { kind: 'unknown', text: 'entry not found', tip: { id: 'prj-st-enf-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.entry-not-found' } };
+  }
   // The step it is on carries the amber (as hereCell did for the grid): a
   // harness that needs you never shows its outcome amber over grey cells.
   if (st.kind === 'needs-you' && !Object.values(cells).some((c) => c.kind === 'needs-you')) {
@@ -2308,7 +2333,10 @@ export function harnessDrawerModel(t, data, o = {}) {
     id: t.id, label: card.label, file, pro,
     kind: st.kind, word: st.word,
     // The drawer's ONE line beside its marker: where, and why (the card's reason).
-    line: 'this ' + word + (st.kind === 'ready' ? '' : ' · ' + (card.reason || '')),
+    line: 'this ' + word + (st.kind === 'ready' ? ''
+      : st.tip === 'projects.entry-not-found' ? ' · it reaches The Curator from here, but not through a config file The Curator checks, so the other steps can’t be checked here'
+        : ' · ' + (card.reason || '')),
+    tip: st.tip || null,
     reason: card.reason,
     // Resumes → STATUS (no line), even with a line that can't be checked
     // (the folder): a to-do rail only when a step is left (P7-15).
@@ -2586,7 +2614,7 @@ export function harnessGrid(data, o = {}) {
     } else if (st.kind === 'needs-you') {
       here = { kind: 'needs-you', text: st.word || 'Needs you', fix: true, quiet, live };
     } else {
-      here = { kind: st.kind, text: st.word || kindWord(st.kind, true), quiet, live };
+      here = { kind: st.kind, text: st.word || kindWord(st.kind, true), quiet, live, tip: st.tip || null };
     }
     const cells = { here };
     const oc = otherComputersOf(t, data);

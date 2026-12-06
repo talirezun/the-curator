@@ -34,7 +34,7 @@
  */
 
 import { marker, inUseNowMark, STATUS_KINDS } from './status.js';
-import { button } from './button.js';
+import { button, infoTip } from './button.js';
 import { tag } from './labels.js';
 
 function escapeHtml(s) {
@@ -117,6 +117,8 @@ export function handoff(o) {
           + (str(p.sub) ? '<span class="kit-ho-pick-sub">' + escapeHtml(p.sub) + '</span>' : '<span></span>')
           + '<span class="kit-ho-pick-act">' + a + '</span>'
           + '<span class="kit-ho-pick-state">' + marker(p.kind, p.word !== undefined ? { word: p.word } : undefined)
+          // v4.13.0 (owner T1): a state with its own explainer ("Connected · entry not found") carries its ⓘ.
+          + (p.tip === 'projects.entry-not-found' && str(p.targetId) && ID_RE.test(p.targetId) ? '<span class="kit-ho-pick-tip" data-tip-fixed>' + infoTip({ id: p.targetId + '-tip', key: 'projects.entry-not-found' }) + '</span>' : '')
           + (p.live === true ? inUseNowMark() : '') + '</span>'
           + (oid ? CHEV : '<span></span>')
           + '</li>';

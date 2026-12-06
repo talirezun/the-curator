@@ -657,6 +657,68 @@ section('§M minors on synthetic data: two stale skills, the Then marks, Set it 
   ok(/>Connected<small>its settings file<\/small>/.test(st) && !/Connected · its settings file<\/th>/.test(st), 'M6: where a check lives sits under its column name');
 }
 
+section('§T1 a connection PROVEN here never reads "Not connected here" (owner T1, v4.13.0)');
+{
+  const H = await import('../src/public/next/shared/handoff.js');
+  const ST = await import('../src/public/next/shared/status.js');
+  const WORD = 'Connected · entry not found';
+  const now = Date.now();
+  const iso = (ms) => new Date(ms).toISOString();
+  // No settings entry found (the "skills missing" world with no mcp entry), and ONE proof each.
+  const world = (use) => {
+    const d = build('skills missing');
+    d.toFix = [];
+    d.tools[0].parts.skills = { state: 'none', word: 'missing' };
+    d.tools[0].saved = { state: 'none', at: null };
+    d.tools[0].parts.mcp = { state: 'none', word: 'not found' };
+    if (use) d.tools[0].use = use;
+    return d;
+  };
+  const PROVEN = {
+    'in use now (a call within 10 min)': { inUse: true, why: 'used', inUseNow: true, openNow: false, lastUsedAt: iso(now - 60e3), lastSavedAt: null },
+    'used 3 days ago (this computer\'s usage log)': { inUse: true, why: 'used', inUseNow: false, openNow: false, lastUsedAt: iso(now - 3 * 864e5), lastSavedAt: null },
+    'open now (N-4)': { inUse: true, why: 'open', inUseNow: false, openNow: true, openSince: iso(now - 600e3), lastUsedAt: null, lastSavedAt: null },
+  };
+  ok(ST.MARKER_WORDS.unknown.includes(WORD) && !ST.MARKER_WORDS['needs-you'].includes(WORD) && !ST.MARKER_WORDS.ready.includes(WORD), 'the word is in the closed vocabulary, grey (unknown), never ◆ and never ✓');
+  for (const [name, use] of Object.entries(PROVEN)) {
+    const d = world(use);
+    const t = d.tools[0];
+    const st = M.harnessState(t, d, { machineWord: 'Mac' });
+    ok(st.kind === 'unknown' && st.word === WORD && st.tip === 'projects.entry-not-found', '★ ' + name + ': "' + WORD + '", never "Not connected here"', JSON.stringify(st));
+    const pk = M.harnessPicks(d, { machineWord: 'Mac' })[0];
+    ok(pk && pk.word === WORD && pk.kind === 'unknown' && !pk.action, '★ ' + name + ': Who can continue says the same word, with no Connect… (it is connected)', JSON.stringify(pk));
+    const html = H.handoff({ note: { title: 'n' }, picks: [pk] });
+    ok(html.includes(WORD) && /data-explainer="projects\.entry-not-found"/.test(html) && !/Not connected here/.test(html), '★ ' + name + ': the pick carries its ⓘ (the explainer), in markup', html.slice(0, 200));
+    for (const pro of [false, true]) {
+      const g = M.harnessGrid(d, { machineWord: 'Mac', pro });
+      const cell = g && g.rows[0] && g.rows[0].cells.here;
+      ok(cell && cell.text === WORD && cell.kind === 'unknown' && !cell.later && !cell.fix, '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': the grid cell says the same word, no ◆, not Set up later', JSON.stringify(cell));
+      const gh = P.harnessGridHtml(g);
+      ok(/data-explainer="projects\.entry-not-found"/.test(gh) && !/Not connected here/.test(gh), '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': the grid draws its ⓘ, never the old words');
+    }
+    const sr = M.stepsRow(t, d, { machineWord: 'Mac' });
+    ok(sr.end.word === WORD && sr.cells.connected.kind === 'unknown' && sr.cells.connected.text === 'entry not found' && sr.cells.connected.tip && sr.cells.connected.tip.key === 'projects.entry-not-found',
+      '★ ' + name + ': the steps table\'s Connected cell says "entry not found" with its ⓘ', JSON.stringify(sr.cells.connected));
+    const dm = M.harnessDrawerModel(t, d, { machineWord: 'Mac' });
+    ok(dm.kind === 'unknown' && dm.word === WORD && /not through a config file The Curator checks/.test(dm.line), '★ ' + name + ': the drawer says the word and why', dm.line);
+    // C-3: it IS in use (its call or open connection proves it), and the missing entry is NO ◆.
+    ok(M.toolInUse(t) === true && !M.setUpLaterItems(d, { machineWord: 'Mac' }).some((it) => (it.tools || []).includes(t.id)), '★ ' + name + ': counted in use (C-3), never Set up later');
+    const needs = M.needsItems(d, { machineWord: 'Mac' }).filter((it) => (it.tools || []).includes(t.id) && /Not connected|connect/i.test(String(it.reason)));
+    ok(needs.length === 0, '★ ' + name + ': the missing entry raises no ◆ need', JSON.stringify(needs));
+  }
+  // CONTROLS: no proof → still "Not connected here" (a save or "added here" proves no connection).
+  for (const [name, use] of Object.entries({
+    'no use reading': null,
+    'saved from here only': { inUse: true, why: 'saved', inUseNow: false, openNow: false, lastUsedAt: null, lastSavedAt: iso(now - 864e5) },
+    'added here only': { inUse: true, why: 'added', inUseNow: false, openNow: false, lastUsedAt: null, lastSavedAt: null },
+    'used a month ago (outside the window)': { inUse: false, why: null, inUseNow: false, openNow: false, lastUsedAt: iso(now - 30 * 864e5), lastSavedAt: null },
+  })) {
+    const d = world(use);
+    const st = M.harnessState(d.tools[0], d, { machineWord: 'Mac' });
+    ok(st.kind === 'off' && st.word === 'Not connected here' && !st.tip, 'CONTROL ' + name + ': still "Not connected here"', JSON.stringify(st));
+  }
+}
+
 section('§W findOtherCopies: a linked worktree is the same repository; the cap counts after the exclusions');
 {
   const { execFileSync } = await import('node:child_process');

@@ -80,7 +80,11 @@ export function stepsCell(c, label) {
  */
 function tipHtml(tip) {
   if (!tip || typeof tip !== 'object' || !ID_RE.test(String(tip.id || ''))) return '';
-  return '<span class="kit-st-tip" data-tip-fixed>' + infoTip({ id: tip.id, key: 'projects.cant-check', detail: str(tip.text) || undefined }) + '</span>';
+  // v4.13.0 (owner T1): a tip may name its own explainer (`key`), e.g. "entry not found".
+  const detail = str(tip.text) || undefined;
+  return '<span class="kit-st-tip" data-tip-fixed>' + (tip.key === 'projects.entry-not-found'
+    ? infoTip({ id: tip.id, key: 'projects.entry-not-found', detail })
+    : infoTip({ id: tip.id, key: 'projects.cant-check', detail })) + '</span>';
 }
 
 export function stepsTable(o) {
@@ -112,7 +116,8 @@ export function stepsTable(o) {
     return '<tr role="row" class="kit-st-row' + (r.end.kind === 'needs-you' ? ' is-need' : '') + '"' + (str(r.id) ? ' data-kit-row="' + escapeHtml(r.id) + '"' : '') + '>'
       + '<th scope="row" role="rowheader" class="kit-st-lead">' + nameHtml + (str(r.sub) ? '<span class="kit-st-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</th>'
       + cols.map((c) => stepsCell(cells[c.id], c.label)).join('')
-      + (noEnd ? '' : '<td role="cell" class="kit-st-end" data-label="' + escapeHtml(end) + '">' + marker(r.end.kind, r.end.word !== undefined ? { word: r.end.word } : undefined) + '</td>')
+      + (noEnd ? '' : '<td role="cell" class="kit-st-end" data-label="' + escapeHtml(end) + '">' + marker(r.end.kind, r.end.word !== undefined ? { word: r.end.word } : undefined)
+        + (str(r.end.tip) && str(r.targetId) && ID_RE.test(r.targetId) ? tipHtml({ id: r.targetId + '-end-tip', key: r.end.tip }) : '') + '</td>')
       + '<td role="cell" class="kit-st-chev-c">' + (oid ? CHEV : '') + '</td></tr>';
   }).join('');
   return '<div class="kit-st-wrap"><table role="table" class="kit-st" id="' + id + '" data-part="steps-table"' + (str(opts.caption) ? ' aria-label="' + escapeHtml(opts.caption) + '"' : '') + '>'

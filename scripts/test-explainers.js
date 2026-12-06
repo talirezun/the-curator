@@ -235,6 +235,8 @@ const REQUIRED = [
   // v4.12.0 integration (screen note C6): another computer's ⓘ on Home.
   'home.other-computer',
   'projects.cant-check',
+  // v4.13.0 (owner T1): "Connected · entry not found".
+  'projects.entry-not-found',
   // v4.13.0 fix round 1 (cold gate 3): the automatic-backup switch's ⓘ ("sends only").
   'backup.auto',
 ];

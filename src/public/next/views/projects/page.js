@@ -506,6 +506,8 @@ function gridCell(c, rowId, colId) {
   return '<div class="prj-grid-slot" role="cell" data-state="' + k + '" data-col="' + esc(colId) + '"' + (c.later ? ' data-later="1"' : '') + (c.live ? ' data-live="1"' : '') + (c.waiting ? ' data-waiting="1"' : '') + '>'
     + '<span class="prj-grid-main">' + markerShape(k, 14) + '<span class="prj-grid-word">' + esc(c.text) + '</span>'
     + (c.later ? infoTip({ id: 'prj-later-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.set-up-later' }) : '')
+    // v4.13.0 (owner T1): "Connected · entry not found" carries its ⓘ.
+    + (!c.later && c.tip === 'projects.entry-not-found' ? infoTip({ id: 'prj-grid-tip-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-') + '-' + String(colId).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.entry-not-found' }) : '')
     + (c.fix ? linkButton({ label: CW.fixInNext.replace(/\s*›$/, ''), attrs: { 'data-prj-act': 'needs-home', 'data-tool': rowId } }) : '')
     + '</span>'
     + '<span class="prj-grid-quiet">' + (c.live ? inUseNowMark() : esc(c.quiet || '')) + '</span></div>';
@@ -533,6 +535,7 @@ export function harnessGridHtml(g) {
     + (kinds.has('ready') ? '<span class="prj-grid-key" data-state="ready">' + markerShape('ready', 12) + 'ready</span>' : '')
     + (kinds.has('needs-you') ? '<span class="prj-grid-key" data-state="needs-you">' + markerShape('needs-you', 12) + 'needs you — only for a harness in use</span>' : '')
     + (kinds.has('waiting') ? '<span class="prj-grid-key" data-state="waiting">' + markerShape('waiting', 12) + 'a newer handoff waits on GitHub</span>' : '')
+    + (kinds.has('unknown') ? '<span class="prj-grid-key" data-state="unknown">' + markerShape('unknown', 12) + 'connected, its setup can’t be checked here</span>' : '')
     + '<span class="prj-grid-key" data-state="off">' + markerShape('off', 12) + 'not in use, or no save</span>'
     + (cols.length > 1 ? '<span class="prj-grid-honesty">' + esc(g.honesty || CW.othersHonesty) + '</span>' : '')
     + '</div>';

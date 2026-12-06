@@ -1067,6 +1067,19 @@ const E = {
     ],
     guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
   },
+  // v4.13.0 (owner T1): "Connected · entry not found" — a harness that
+  // reached The Curator from this computer (a call within the in-use window,
+  // or its connection open now) with no settings entry The Curator checks.
+  'projects.entry-not-found': {
+    label: 'Why the entry was not found',
+    title: 'Connected · entry not found',
+    lead: 'This harness reaches The Curator from here, not through a config file The Curator checks.',
+    points: [
+      { icon: 'agent', text: 'So its other setup steps can’t be checked here.' },
+      { icon: 'computer', text: 'Its calls from here prove the connection; nothing needs you.' },
+    ],
+    guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
+  },
   'projects.set-up-later': {
     label: 'About Set up later',
     title: 'Set up later',

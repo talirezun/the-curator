@@ -560,6 +560,15 @@ try {
     return rows;
   })());
     step('k1 N1: every “Who can continue” name is one line at 1440 (never a letter per line) and its action is whole', picks.length >= 2 && picks.every((r) => r.lines <= 1 && r.actWhole), JSON.stringify(picks)); }
+  { const t1 = await page.evaluate(() => [...document.querySelectorAll('[data-prj-panel="now"] .kit-ho-pick')].map((r) => ({
+      name: (r.querySelector('.kit-ho-pick-open, .kit-ho-pick-name') || {}).textContent || '', state: (r.querySelector('.kit-ho-pick-state') || {}).textContent || '',
+      live: !!r.querySelector('[data-live="1"]'), open: /open now/.test((r.querySelector('.kit-ho-pick-sub') || {}).textContent || ''),
+      tip: !!r.querySelector('.kit-ho-pick-tip [data-explainer="projects.entry-not-found"]'), need: r.getAttribute('data-state') === 'needs-you' })));
+    // Owner T1: a harness PROVEN connected here ("in use now" or "open now") never reads "Not connected here".
+    const proven = t1.filter((r) => r.live || r.open);
+    step('k1 T1: a harness in use now or open now says “Connected · entry not found” with its ⓘ, never “Not connected here”, never ◆ for it',
+      proven.length >= 2 && proven.every((r) => !/Not connected here/.test(r.state) && (/Connected · entry not found/.test(r.state) ? r.tip && !r.need : true))
+        && proven.some((r) => /Connected · entry not found/.test(r.state)), JSON.stringify(t1)); }
   await shot('k1-handoffs-simple');
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
   const dot = await page.evaluate(() => {
