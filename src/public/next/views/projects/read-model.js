@@ -322,6 +322,20 @@ export function addBrainModel(o) {
   };
 }
 
+/**
+ * The share picker's options. A share saved before v4.13.0 through the old
+ * "Exact" field is no preset: it stays an option of its own ("Your own · …"),
+ * kept and shown, never dropped or re-labelled as a preset.
+ */
+export function shareOptions(share, pro) {
+  const opts = [{ value: 'none', label: 'Not set' }]
+    .concat(SHARE_PRESETS.map((h) => ({ value: String(h.tokens), label: h.label + ' · ' + sayTokens(h.tokens, pro) })));
+  if (Number.isInteger(share) && share >= 0 && !SHARE_PRESETS.some((h) => h.tokens === share)) {
+    opts.push({ value: String(share), label: 'Your own · ' + sayTokens(share, pro) });
+  }
+  return opts;
+}
+
 /** The reading budget picker's options from the measurement's presets. */
 export function budgetOptions(ss, ownerBytes, pro) {
   const presets = ss && Array.isArray(ss.presets) ? ss.presets.filter((p) => p && isStr(p.id) && Number.isInteger(p.bytes)) : [];
@@ -331,6 +345,10 @@ export function budgetOptions(ss, ownerBytes, pro) {
     bytes: p.bytes,
   }));
   const match = presets.find((p) => p.bytes === ownerBytes);
-  return { options: opts, value: ownerBytes === null || ownerBytes === undefined ? null : (match ? match.id : null),
+  // A budget saved before v4.13.0 that is no preset stays an option of its
+  // own — kept and shown, never silently swapped for a preset.
+  const custom = Number.isInteger(ownerBytes) && !match;
+  if (custom) opts.push({ value: 'custom', label: 'Custom · ' + sayTokens(ownerBytes / 4, pro), bytes: ownerBytes });
+  return { options: opts, value: ownerBytes === null || ownerBytes === undefined ? null : (match ? match.id : 'custom'),
     trigger: ownerBytes === null || ownerBytes === undefined ? 'Default' : match ? (BUDGET_WORDS[match.id] || match.id) : 'Custom · ' + sayTokens(ownerBytes / 4, pro) };
 }

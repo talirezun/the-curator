@@ -217,5 +217,25 @@ console.log('§7 words');
   ok('Ask your agent to draft them says nothing is sent', /sends nothing/.test(visible(P.draftBody({ text: 'x' }))));
 }
 
+// ═══ §8 (integration) a setting saved before v4.13.0 is kept and shown ═══
+// The old drawer had a Custom window, an Exact share and any byte budget; the
+// new pickers are presets. A value the user already saved must stay an
+// option of its own (selected, named), never be dropped or shown as a preset.
+{
+  console.log('\n§8 a saved setting that is no preset is kept and shown');
+  const SS = { presets: [{ id: 'lean', bytes: 8192, tokens: 2048 }, { id: 'standard', bytes: 24576, tokens: 6144 }] };
+  const preset = M.budgetOptions(SS, 24576, true);
+  ok('a preset budget is that preset (no extra option)', preset.value === 'standard' && preset.options.length === 2, JSON.stringify(preset));
+  const custom = M.budgetOptions(SS, 40000, true);
+  const co = custom.options.find((o) => o.value === custom.value);
+  ok('a custom budget is its own selected option with its bytes', custom.value === 'custom' && !!co && co.bytes === 40000 && /^Custom · /.test(co.label) && /^Custom · /.test(custom.trigger),
+    JSON.stringify(custom));
+  ok('no budget set is Default, with no custom option', M.budgetOptions(SS, null, true).value === null && M.budgetOptions(SS, null, true).options.length === 2);
+  const so = M.shareOptions(35000, true);
+  ok('a custom share is its own option, selectable by its value', so.some((o) => o.value === '35000' && /^Your own · /.test(o.label)), JSON.stringify(so));
+  ok('a preset share adds nothing; not set adds nothing', M.shareOptions(50000, true).length === 1 + M.SHARE_PRESETS.length
+    && M.shareOptions(null, false).length === 1 + M.SHARE_PRESETS.length);
+}
+
 console.log('\n' + (failed ? '✗' : '✓') + ' test-what-they-read: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

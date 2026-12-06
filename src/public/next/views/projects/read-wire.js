@@ -46,7 +46,7 @@ import { plainError } from '../../shared/net.js';
 import { notice } from '../../shared/notice.js';
 import {
   pictureModel, rowsModel, docRowsModel, fitModel, fitFigure, addBrainModel, brainsOf, budgetOptions, docsOf,
-  windowWord, sayTokens, measuredWords, BRIEF_LIMIT_BYTES, SHARE_PRESETS, SHARE_LABEL, WINDOW_CHOICES,
+  windowWord, sayTokens, measuredWords, BRIEF_LIMIT_BYTES, SHARE_LABEL, WINDOW_CHOICES, shareOptions,
   FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, ASK_AGENT_DRAFT,
 } from './read-model.js';
 import {
@@ -659,7 +659,7 @@ export function mountWhatTheyRead(el, ctx) {
       options: bo.options.map((x) => ({ value: x.value, label: x.label })), onChange: (v) => { const p = bo.options.find((x) => x.value === v); if (p) setBudget(p.bytes); } };
     const shareCfg = { id: 'rd-share-lb', value: share === null ? 'none' : String(share), triggerText: share === null ? 'Not set' : sayTokens(share, pro()) + ' · your estimate',
       ariaLabel: SHARE_LABEL + ': ' + (share === null ? 'not set' : sayTokens(share, pro())), minWidth: 260,
-      options: [{ value: 'none', label: 'Not set' }].concat(SHARE_PRESETS.map((h) => ({ value: String(h.tokens), label: h.label + ' · ' + sayTokens(h.tokens, pro()) }))),
+      options: shareOptions(share, pro()),
       onChange: (v) => putSetting({ harnessEstimateTokens: v === 'none' ? null : Number(v) }) };
     show(drawerContent({ brain: 'agents', kicker: 'reading', title: 'Change window or budget',
       line: 'They change the picture; only the reading budget changes what an agent harness reads.',
