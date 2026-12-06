@@ -562,6 +562,9 @@ section('§3  THE FAST PATH  ★ never renderThreadOnly per token');
   s.api.paintStream(1);
   ok(s.doc.getElementById('chat-stream-answer').textContent === 'the answer begins here',
     '★ the fast path\'s text update shows no raw [source: …] marker either', s.doc.getElementById('chat-stream-answer').textContent);
+  s.api.getStream().content = 'begins [source: x\nthe rest] stays';
+  s.api.paintStream(1);
+  ok(s.doc.getElementById('chat-stream-answer').textContent === 'begins [source: x\nthe rest] stays', '★ R5: on the fast path too an unclosed marker hides nothing past its line', s.doc.getElementById('chat-stream-answer').textContent);
 }
 {
   // The gate applies to the FAST path too, not only to the full render —
