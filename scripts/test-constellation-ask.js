@@ -1002,7 +1002,8 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
     '★ the plan is the send: the send\'s own fields (message, conversation, style, provider)');
   await releasePlans();
   const plan3 = planFor(planAsks[0]);
-  const price = SMOD.priceFromPlan(plan3, { id: 'm' }, (u) => u.inputTokens * 1e-6 + u.outputTokens * 4e-6);
+  // a dumb cross-check (not the module under test): the plan's tokens at $1/M in, the typical output 300–800 at $4/M
+  const price = { low: plan3.inputTokens * 1e-6 + 300 * 4e-6, high: plan3.inputTokens * 1e-6 + 800 * 4e-6 };
   ok(/All 3 read in full/.test(words(chip().innerHTML)) && words(w.doc.getElementById('chat-sel-fits-text').outerHTML) === SMOD.truthLine(plan3),
     '★ T2: the chip\'s line IS truthLine(plan) — "All 3 read in full"', words(chip().innerHTML));
   ok(!sendBtn().hasAttribute('disabled') && /Ask about 3 pages/.test(words(sendBtn().outerHTML)) && sendBtn().getAttribute('data-kit-cost') === costTextOf(price),
@@ -1189,7 +1190,7 @@ section('§13 KEEP (CN-26) — the menu priced per shape; Save through the exist
   const put = viewPuts.pop();
   ok(put && put.url === '/api/chat/' + D + '/conv-1/views' && put.body.views.length === 2 && put.body.views[0].id === 'old', '★ CN-26.2: Save this view PUTs the WHOLE list (the old view kept)', JSON.stringify(put && put.body));
   const nv = put.body.views[1];
-  ok(JSON.stringify(nv.selection) === JSON.stringify([D + ':entities/eniac.md', D + ':concepts/punched-card.md']) && nv.layers.on.links === 'all' && Number.isInteger(nv.answerIndex) && nv.camera.key === 'k1' && /^[0-9a-f-]{36}$/.test(nv.id),
+  ok(JSON.stringify(nv.selection) === JSON.stringify([D + ':entities/eniac.md', D + ':concepts/punched-card.md']) && !!(nv.layers && nv.layers.on) && nv.layers.on.links === 'all' && Number.isInteger(nv.answerIndex) && nv.camera.key === 'k1' && /^[0-9a-f-]{36}$/.test(nv.id),
     '★ T17: the view keeps the selection, the layers, the answer and the camera with its layout key', JSON.stringify(nv));
   ok(/View saved with this chat/.test(words(menu().outerHTML)), 'the outcome is said');
   // restore: the selection, the layers, the camera (exact on the same layout)
@@ -1199,7 +1200,7 @@ section('§13 KEEP (CN-26) — the menu priced per shape; Save through the exist
   const rs = w.stage.calls.filter((c) => c[0] === 'setSelection').pop();
   const rl = w.stage.calls.filter((c) => c[0] === 'setLayers').pop();
   const rc = w.stage.calls.filter((c) => c[0] === 'setCamera').pop();
-  ok(rs && rs[1].join() === nv.selection.join() && rl && rl[1].on.links === 'all' && rc && rc[1].key === 'k1', '★ T17: a saved view restores the selection, the layers and the camera', JSON.stringify([rs, rl, rc]));
+  ok(rs && rs[1].join() === nv.selection.join() && rl && rl[1] && rl[1].on && rl[1].on.links === 'all' && rc && rc[1].key === 'k1', '★ T17: a saved view restores the selection, the layers and the camera', JSON.stringify([rs, rl, rc]));
   ok(/2 pages from the map/.test(words(w.doc.getElementById('chat-sel').innerHTML)), 'and the chip says the restored selection');
   // a different layout: the camera is not exact → the host fits
   w.stage.cam = { key: 'k2', pos: [0, 0, 1], target: [0, 0, 0] };
