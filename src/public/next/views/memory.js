@@ -534,7 +534,7 @@ const START_STATES = [
   // Phase 2: the on-screen words are Always read / When needed / Hidden
   // (D4 vocabulary); the stored values are unchanged.
   { value: 'read-first', label: 'Always read',
-    hint: 'Handed to the agent at the start of every session.' },
+    hint: 'Handed to the agent harness every time it starts.' },
   { value: 'on-request', label: 'When needed',
     hint: 'Listed; the agent opens it by name when the task needs it.' },
   { value: 'not-at-start', label: 'Hidden',
@@ -3355,7 +3355,7 @@ export function projectMetaLine(p) {
     const scopes = p.scopeCount + ' scope' + (p.scopeCount === 1 ? '' : 's');
     return age ? scopes + ' · ' + age : scopes;
   }
-  return p.hasBrief ? 'brief only — no note saved yet' : 'no state saved yet';
+  return p.hasBrief ? 'brief only — no handoff saved yet' : 'no state saved yet';
 }
 
 /**
@@ -3793,7 +3793,7 @@ export function renderProjectGroups(projects, activeDomain, activeProject, ident
         // H11 (fix round 2): Pro's count says "sessions" (C-5's word), and
         // nothing at 0 — never "0 work-streams" beside "no save yet".
         pro && Number.isInteger(p.distinctScopeCount ?? p.scopeCount) && (p.distinctScopeCount ?? p.scopeCount) > 0
-          ? fmtCount(p.distinctScopeCount ?? p.scopeCount) + ' session' + ((p.distinctScopeCount ?? p.scopeCount) === 1 ? '' : 's') : null]
+          ? fmtCount(p.distinctScopeCount ?? p.scopeCount) + ' handoff' + ((p.distinctScopeCount ?? p.scopeCount) === 1 ? '' : 's') : null]
         .filter(Boolean).join(' · ');
       return renderSidebarRow({
         alias: 'mem',
@@ -4057,7 +4057,7 @@ function maybeLoadNewest(token) {
     if (state.nowFetching === id) state.nowFetching = null;
     if (!isCurrentMount(token) || activeKey() !== w.key) return;
     if (read && read.data) { state.nowDetail = { key: w.key, d: read.data, sig: w.sig, at: startedAt }; state.nowFailed = null; }
-    else state.nowFailed = { id, key: w.key, error: (read && read.error) || 'The newest note could not be read.' };
+    else state.nowFailed = { id, key: w.key, error: (read && read.error) || 'The newest handoff could not be read.' };
     render(token, 'idle');
   }).catch((err) => reportAsyncMountFailure(token, err));
 }
@@ -5203,12 +5203,12 @@ function renderNoProjects() {
   // before it is used and rendered as a count rather than interpolated raw.
   const body = noDomains
     ? 'A project lives inside a domain. Create a domain first, then a project in it — '
-      + 'its notes appear here the moment an agent saves one.'
+      + 'its handoffs appear here the moment an agent saves one.'
     : (Number.isInteger(n) && n > 0
         ? 'Nothing has been saved in ' + (n === 1 ? 'your domain' : 'any of your ' + n + ' domains') + ' yet. '
         : 'Nothing has been saved yet. ') +
-      'A project appears here the moment an agent saves a note, or you write it a brief in Domains → Projects.';
-  const audience = 'A project is for work that outlives one session: a book, a research programme, a codebase.';
+      'A project appears here the moment an agent saves a handoff, or you write it a brief in Your brain › a domain’s Projects.';
+  const audience = 'A project is for work that outlives one conversation: a book, a research programme, a codebase.';
   // ── §8(e): THE POINTER LIVES WHERE THE MISSING THING IS A PROJECT ──────
   // Moved here from `renderFoundations`'s no-manifest arm (v3.62.0): that
   // state is reached INSIDE a project that has already been selected — the
@@ -6137,7 +6137,7 @@ function handoffReaderContent() {
   const bodyHtml = present
     ? meta + noteHtml + prevHtml + '<div class="mem-reader-doc">' + renderMarkdown(split.body) + '</div>'
     : meta + noteHtml + renderDescription(d.message
-      || 'Nothing has been saved under this note on this computer yet.');
+      || 'Nothing has been saved under this name on this computer yet.');
 
   return {
     // re-audit 2 item 8: the file's path is Pro's (the reader's path chip);
@@ -6691,7 +6691,7 @@ function foundationsBudgetWarning(facts) {
       + fndSize(facts.readFirstBytes) + ', over the ' + fndSize(facts.readFirstBudgetBytes)
       + ' reading budget. Agents are handed them in reading order up to '
       + fndSize(facts.readFirstBudgetBytes)
-      + ' at session start; the rest stay listed and are fetched by name when needed.';
+      + ' when an agent harness starts; the rest stay listed and are fetched by name when needed.';
   }
   // v3.70.0: NOTHING TO SAY when nothing is flagged. The stored total over
   // the 200 KB project figure was a warning about a number nothing acts on;
@@ -6705,7 +6705,7 @@ function foundationsBudgetWarning(facts) {
   // with no change here — a hard-coded "120 KB" would be false that day.
   return 'Over the ' + fndSize(facts.budgetBytes) + ' project budget. Agents are handed up to '
     + fndSize(facts.readFirstBudgetBytes)
-    + ' of document text at session start, in reading order; every other document stays listed'
+    + ' of document text when an agent harness starts, in reading order; every other document stays listed'
     + ' and is fetched by name when needed.';
 }
 
@@ -8514,7 +8514,7 @@ function sessionReceivesMonitor(data, facts, compact = false) {
   const mcpTokens = data.tokens && Number.isInteger(data.tokens.mcp) ? data.tokens.mcp : Math.round(mcp / 4);
   const replies = data.delivery && Number.isInteger(data.delivery.replies) ? data.delivery.replies : 1;
   lines.push({
-    key: 'session start',
+    key: 'at the start',
     value: tok(mcpTokens) + ' · ' + ssPct(mcpTokens, winTokens),
     sub: ssSize(mcp) + ' · measured · ' + repliesWord(replies),
     depth: { amount: mcpTokens, max: winTokens,
@@ -8592,7 +8592,7 @@ function sessionReceivesMonitor(data, facts, compact = false) {
     const by = (k) => lines.find((l) => l.key === k) || null;
     const lean = (sub) => String(sub || '').replace(/^\s*[\d.,]+\s*(?:bytes?|KB|MB|GB)\s*·\s*/, '')
       .replace(/\s*·\s*[\d.,]+\s*(?:bytes?|KB|MB|GB)(?=\s*·|\s*$)/g, '');
-    const start = by('session start');
+    const start = by('at the start');
     const free = by('free at start');
     const ifa = by('if applied');
     const shown = [by('standing brief'), by('latest handoff'), by('read first')].filter(Boolean)
@@ -8654,7 +8654,7 @@ function sessionReachMonitor(data) {
         sub: repliesWord(replies)
           + (pageTokens !== null ? ' of at most ' + tok(pageTokens) + ' tokens' : '')
           + ' · the owner’s budget' },
-      { key: 'session-start hook', value: tok(hookTokens),
+      { key: 'start hook', value: tok(hookTokens),
         sub: 'Markdown, one piece · the owner’s budget' },
       // …and Chat's figure is the store's min(this budget, Chat's
       // ceiling), so Lean reads 32,768 and Index only reads none.
@@ -9503,7 +9503,7 @@ async function loadSessionStart(domain, project, sig, token) {
     const data = await res.json();
     next = res.ok && data && data.ok
       ? { data, error: null }
-      : { data: null, error: failText(data, res.status, 'The session-start reading could not be loaded.') };
+      : { data: null, error: failText(data, res.status, 'What an agent harness reads at the start could not be measured.') };
   } catch (err) {
     next = { data: null, error: plainError(err) };
   }
@@ -9677,7 +9677,7 @@ function sessionFullReaderContent() {
   return {
     slug: 'Session start › in full',
     title: 'What an agent receives',
-    typeLabel: 'session start',
+    typeLabel: 'at the start',
     bodyHtml: '<div class="mem-setup-reader">'
       + sessionReceivesMonitor(data, foundationsFacts(read))
       + '<section class="mem-setup-ev"><h3 class="mem-setup-ev-h">How an agent reaches this</h3>'

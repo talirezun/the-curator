@@ -1706,7 +1706,7 @@ eq('meta: no state and no brief',
 // session since v3.70.0, and a project whose agents READ but never saved has
 // sessions — the AGENT SESSIONS tile counts them. What is absent is a HANDOFF.
 eq('meta: a brief but no handoff is its OWN state, not "nothing" — and says NOTE (H7, fix round 2: never "handoff" on screen), not "sessions"',
-  projectMetaLine({ scopeCount: 0, hasBrief: true, ageSeconds: null }), 'brief only — no note saved yet');
+  projectMetaLine({ scopeCount: 0, hasBrief: true, ageSeconds: null }), 'brief only — no handoff saved yet');
 eq('meta: one scope singularises',
   projectMetaLine({ scopeCount: 1, hasBrief: true, ageSeconds: 60 }), '1 scope · 1 min ago');
 eq('meta: several scopes pluralise',
@@ -8747,8 +8747,8 @@ try { blockStart();
     // to be looking at.
     for (const [arm, html] of [['no domains', noDomains], ['nothing saved', noneSaved]]) {
       ok('the ' + arm + ' arm says who project context is for — "work that '
-        + 'outlives one session: a book, a research programme, a codebase"',
-      /work that outlives one session/.test(html)
+        + 'outlives one conversation: a book, a research programme, a codebase"',
+      /work that outlives one conversation/.test(html)
         && /a book, a research programme, a codebase/.test(html), html.slice(0, 500));
     }
 
@@ -10912,7 +10912,7 @@ try { blockStart();
   /flagged “read first”/.test(sessionWarn) && /120 KB reading budget/.test(sessionWarn), sessionWarn);
   ok('...naming how many documents are in that set', /^The 2 documents/.test(sessionWarn), sessionWarn);
   ok('...and the true consequence: handed over in reading order up to the budget, the rest listed and fetched by name',
-    /Agents are handed them in reading order up to 120 KB at session start; the rest stay listed and are fetched by name when needed\.$/
+    /Agents are handed them in reading order up to 120 KB when an agent harness starts; the rest stay listed and are fetched by name when needed\.$/
       .test(sessionWarn) && !/dropped/i.test(sessionWarn), sessionWarn);
   eq('a read-first set INSIDE its budget warns about nothing, even when the '
     + 'project total is over',
@@ -13294,7 +13294,7 @@ try { blockStart();
   /of 64 KB per session/.test(read4) && !/120 KB/.test(m4), m4);
   eq('P1: ...and the bar is drawn against it (48 of 64 = 75%)', widthOf(read4), 75);
   ok('P1: ...and so is the FLAGGED budget sentence\'s "up to" figure (the unflagged one is withdrawn, v3.70.0)',
-    /in reading order up to 64 KB at session start/.test(F.foundationsBudgetWarning(F.foundationsFacts(fndRead(
+    /in reading order up to 64 KB when an agent harness starts/.test(F.foundationsBudgetWarning(F.foundationsFacts(fndRead(
       fndPayload([fndDoc({ bytes: 250 * KB, readFirst: true })], { budgetBytes: 200 * KB, readFirstBudgetBytes: 64 * KB,
         readFirstCount: 1, readFirstBytes: 250 * KB, readFirstBudgetExceeded: true }))))),
     F.foundationsBudgetWarning(F.foundationsFacts(fndRead(

@@ -1260,6 +1260,35 @@ section('§12 v4.13.0 WORDS — shared/words.js says the contract’s §2 words,
   ok(!/\bnote\b|\bsession\b|\bstream\b/i.test(all), 'no retired word hides inside the new words', all);
 }
 
+// ═══ §13 (v4.13.0 fix round, audit F6) — the retired words in the SOURCE of every
+// Agents' brain and Home screen ════════════════════════════════════════════════
+// The world e2e scans what it draws; empty states, errors and refusals are not
+// in that world, so this scans every sentence literal (a quoted string with a
+// space in it) of the screens' files for note / session / Next session /
+// Recent or Past sessions / "Domains → Projects". Markup literals (class and
+// role attributes, selectors) are not words on screen and are skipped.
+{
+  console.log('\n§13 retired words in the sentences of the Agents’ brain and Home source');
+  const FILES = ['views/memory.js', 'views/projects/model.js', 'views/projects/page.js', 'views/projects/read-model.js', 'views/projects/read-page.js',
+    'views/projects/read-wire.js', 'views/home/model.js', 'views/home/page.js', 'views/home.js', 'views/setup-step.js', 'views/ws-delete.js'];
+  const RETIRED = /\b(notes?|sessions?)\b|Next session|Recent sessions|Past sessions|Domains → Projects/;
+  // An old component default that page.js rewrites on its way out (not shown).
+  const REWRITTEN = new Set(['Open the latest note: ']);
+  const hits = [];
+  for (const f of FILES) {
+    const src = readFileSync(path.join(NEXT, f), 'utf8');
+    const lines = src.split('\n');
+    for (const m of src.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)) {
+      const t = m[1];
+      if (!/\s/.test(t) || !/[A-Za-z]{3}/.test(t) || /[<\[]|class=|role=|^\s*[.#]/.test(t) || REWRITTEN.has(t)) continue;
+      const line = src.slice(0, m.index).split('\n').length;
+      if (/^\s*(\/\/|\*)/.test(lines[line - 1])) continue;
+      if (RETIRED.test(t)) hits.push(f + ':' + line + ' “' + t.slice(0, 80) + '”');
+    }
+  }
+  ok(hits.length === 0, 'no sentence in the Agents’ brain or Home source says note, session, Next session or Domains → Projects (' + FILES.length + ' files)', hits.join(' | '));
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);

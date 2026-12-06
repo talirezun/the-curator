@@ -737,7 +737,7 @@ export function routeNoteNotices(notes) {
   // ONE notice, the notes verbatim and in order — the same words the Pro
   // reader's monitor says (it joins them the same way), so nothing is
   // re-worded on the way.
-  return [{ tone: 'attention', title: list.length === 1 ? 'A note on this measurement.' : 'Notes on this measurement.', line: list.join(' ') }];
+  return [{ tone: 'attention', title: list.length === 1 ? 'About this measurement.' : 'About this measurement (' + list.length + ' points).', line: list.join(' ') }];
 }
 
 // ── the History tab (Pro) ─────────────────────────────────────────────────
@@ -1295,7 +1295,7 @@ export function instructionsCard(data, o = {}) {
 export const NOT_TRAVEL_NOTICE = Object.freeze({
   tone: 'info',
   title: 'What does not travel between your computers.',
-  line: 'The connection, the skills, the hooks, where the project’s folder is, your keys and app settings. Set them up once on each computer — the instructions and your notes follow by themselves (git pull, Back up now).',
+  line: 'The connection, the skills, the hooks, where the project’s folder is, your keys and app settings. Set them up once on each computer — the instructions and your handoffs follow by themselves (git pull, Back up now).',
 });
 
 /**

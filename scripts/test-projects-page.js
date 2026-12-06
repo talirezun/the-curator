@@ -2520,7 +2520,7 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
         const text = words(String(h).replace(/studio-mac saved a newer note; it’s waiting in your backup on GitHub\./g, '').replace(/then start a new Antigravity session\./g, '')
           // setup-step.js (not P3's file, reported to the integrator): "start a new ‹harness› session" and "the note: Back up now".
           .replace(/then start a new [A-Za-z ]+ session\./g, '').replace(/the note: Back up now/g, ''))
-          .replace(/Notes on this measurement|A note on this measurement/g, '')
+          .replace(/About this measurement[^.]*\./g, '')
           // A name in quotes is DATA (what a harness saved under), not the page's word.
           .replace(/“[^”]*”/g, '“…”');
         const m = STALE.exec(text);
