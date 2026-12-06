@@ -361,7 +361,7 @@ section('§10 gate final #4 — the footer says what the folder is; Simple never
   const gs = glue(d, READ); gs.api.renderProjectsPage();
   const gp = glue(d, READ, { pro: true }); gp.api.renderProjectsPage();
   const sq = String(gs.calls.page.quietPath || ''); const pq = String(gp.calls.page.quietPath || '');
-  ok(!/state\//.test(sq) && /This project’s notes · kept with the early-computing domain/.test(sq), 'Simple: "This project’s notes · kept with the ‹domain› domain", no state/ path', sq);
+  ok(!/state\//.test(sq) && /This project’s handoffs · kept with the early-computing domain/.test(sq), 'Simple: "This project’s handoffs · kept with the ‹domain› domain", no state/ path', sq);
   ok(/^early-computing\/state\/exhibit-site\/ · this project’s handoffs/.test(pq), 'Pro: the path, said for what it is', pq);
   // v4.11.2 (gate F5): Simple names the domain by its display name when the read carries it for THIS domain.
   const gn = glue(d, { ...READ, domain: 'early-computing', domainName: 'Early Computing' }); gn.api.renderProjectsPage();

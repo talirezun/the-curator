@@ -656,20 +656,20 @@ try {
   await go('memory', prjReady);
   await tab('agents');
   await delay(1200);
-  SCREEN_TEXT.agentsPro = await words('[data-prj-panel="agents"]');
+  SCREEN_TEXT.agentsPro = await words('.prj-page');
   await shot('m2-harnesses-pro');
   // m6: What they read through the REAL tab (the seam), Simple; m7: the brief editor.
   await setPro(false);
   await go('memory', prjReady);
-  SCREEN_TEXT.handoffsSimple = await words('[data-prj-panel="now"]');
+  SCREEN_TEXT.handoffsSimple = await words('.prj-page');
   await tab('agents');
-  SCREEN_TEXT.agentsSimple = await words('[data-prj-panel="agents"]');
+  SCREEN_TEXT.agentsSimple = await words('.prj-page');
   await tab('kit');
   await until('What they read, mounted', () => !!document.querySelector('[data-prj-panel="kit"] #rd-slot > #rd-host .rd-row'), null, 25000);
   await until('the picture', () => !!document.querySelector('#rd-host [data-rd-total]'), null, 25000);
   await delay(600);
   const m6 = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#rd-host .rd-row .kit-row-title')].map((t) => t.textContent.trim()), text: document.getElementById('rd-host').textContent.replace(/\s+/g, ' ') }));
-  SCREEN_TEXT.whatTheyRead = m6.text;
+  SCREEN_TEXT.whatTheyRead = await words('.prj-page'); // the whole column: header, tab and the quiet line under it
   step('m6: What they read is the mounted tab — three rows: Brief · Foundational documents · Your brain and Team’s brain', JSON.stringify(m6.rows) === JSON.stringify(['Brief', 'Foundational documents', 'Your brain and Team’s brain']), JSON.stringify(m6.rows));
   await shot('m6-what-they-read');
   await pressAt('#rd-row-brief');
