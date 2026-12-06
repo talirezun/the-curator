@@ -97,10 +97,12 @@
   color: var(--text);
   font: var(--weight-semibold) var(--text-base)/1.25 var(--font-sans);
   text-align: left;
-  /* Fix round 2 (re-audit N1): break-word, never anywhere — with "anywhere"
-     the auto name column shrank to one letter per line ("C/o/d/e/x") when a
-     row carried an action and two states; the sub line gives way instead. */
+  /* Fix round 2 (re-audit N1): break-word, never anywhere, and never narrower
+     than its longest word — with "anywhere" and min-width 0 the auto name
+     column shrank to one letter per line ("C/o/d/e/x") when a row carried an
+     action and two states; the sub line gives way instead (ellipsis). */
   overflow-wrap: break-word;
+  min-width: min-content;
 }
 .kit-ho-pick-open { cursor: pointer; }
 .kit-ho-pick-open:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -116,6 +118,21 @@
 .kit-ho-pick-sub { font: var(--weight-regular) var(--text-xs)/1.2 var(--font-sans); color: var(--text-3); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .kit-ho-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); padding: var(--space-6) var(--space-10); border-top: 1px solid var(--border-subtle); }
+
+/* Fix round 2 (re-audit N1): a row that carries an ACTION ("Connect…") puts
+   its state words on a second line under the name, so the name, the action
+   and the › always fit (Codex: "Connect…" + "Not connected here" + "in use
+   now" did not). Rows without an action keep their one line. Above the phone
+   width only — the phone layout below places every child itself. */
+@media (min-width: 481px) {
+  .kit-ho-pick:has(.kit-ho-pick-act > *) { grid-template-columns: 26px auto minmax(0, 1fr) auto 14px; row-gap: var(--space-2); }
+  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(1) { grid-column: 1; grid-row: 1; }
+  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(2) { grid-column: 2; grid-row: 1; }
+  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(3) { grid-column: 3; grid-row: 1; }
+  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(4) { grid-column: 4; grid-row: 1; }
+  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(5) { grid-column: 2 / span 3; grid-row: 2; justify-self: start; }
+  .kit-ho-pick:has(.kit-ho-pick-act > *) > :nth-child(6) { grid-column: 5; grid-row: 1; }
+}
 
 /* The skeleton (shared/skeleton.js): the same shape, still. */
 .kit-ho-note.is-sk { gap: var(--space-5); }
