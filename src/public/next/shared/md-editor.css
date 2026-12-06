@@ -1,0 +1,95 @@
+/* shared/md-editor.css — the Markdown editor (v4.13.0, N-15). Kit tokens only. */
+
+/* The drawer that holds an editor is the wide one (≈760 px, N-15). */
+.reader-panel:has(.md-ed) { width: min(780px, 94%); }
+
+.md-ed {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  min-width: 0;
+  position: relative;
+}
+.md-ed-bar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: var(--space-4); padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.md-ed-tools { display: inline-flex; align-items: center; gap: var(--space-1); }
+.md-ed-tool {
+  appearance: none; border: 0; background: none; cursor: pointer;
+  min-width: 28px; height: 28px; padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font: var(--weight-semibold) var(--text-sm)/1 var(--font-mono);
+  color: var(--text-2);
+}
+.md-ed-tool:hover { background: var(--surface-hover); color: var(--text); }
+.md-ed-tool[data-md-tool="italic"] span { font-style: italic; }
+
+.md-ed-main { display: grid; grid-template-columns: 168px minmax(0, 1fr); min-height: 0; height: min(56vh, 520px); }
+.md-ed-outline { border-right: 1px solid var(--border-subtle); padding: var(--space-6) var(--space-4); overflow: auto; min-width: 0; }
+.md-ed-outline-h { margin: 0 0 var(--space-4); padding: 0 var(--space-3); font: var(--weight-medium) var(--text-2xs)/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-3); }
+.md-ed-outline ul { list-style: none; margin: 0; padding: 0; }
+.md-ed-outline-empty { margin: 0; padding: 0 var(--space-3); font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
+.md-ed-ol {
+  appearance: none; border: 0; background: none; cursor: pointer; text-align: left; width: 100%;
+  padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm);
+  font: var(--weight-regular) var(--text-sm)/1.35 var(--font-sans); color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.md-ed-ol:hover { background: var(--surface-hover); color: var(--text); }
+.md-ed-ol.is-here { color: var(--text); font-weight: var(--weight-semibold); }
+.md-ed-ol-l3 .md-ed-ol { padding-left: var(--space-6); }
+.md-ed-ol-l4 .md-ed-ol { padding-left: var(--space-8); }
+
+.md-ed-panes { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; min-height: 0; }
+.md-ed.is-split .md-ed-panes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.md-ed-write { display: grid; grid-template-columns: auto minmax(0, 1fr); min-width: 0; min-height: 0; }
+.md-ed-write[hidden], .md-ed-preview[hidden] { display: none; }
+.md-ed-gutter {
+  overflow: hidden; min-width: 40px; padding: 0 var(--space-3) 0 var(--space-4);
+  text-align: right; user-select: none;
+  font: var(--weight-regular) var(--text-sm)/1.6 var(--font-mono); color: var(--text-3);
+  border-right: 1px solid var(--border-subtle);
+}
+.md-ed-text {
+  display: block; width: 100%; height: 100%; min-height: 0; resize: none; border: 0; outline: none;
+  padding: var(--space-4) var(--space-6);
+  background: transparent; color: var(--text);
+  font: var(--weight-regular) var(--text-sm)/1.6 var(--font-mono);
+  white-space: pre-wrap; overflow-wrap: break-word; overflow: auto;
+}
+.md-ed-text:focus-visible { box-shadow: inset 0 0 0 2px var(--border-focus); }
+.md-ed-preview { overflow: auto; padding: var(--space-4) var(--space-8); min-width: 0; color: var(--text-2); font: var(--weight-regular) var(--text-md)/var(--leading-normal) var(--font-sans); }
+.md-ed.is-split .md-ed-preview { border-left: 1px solid var(--border-subtle); }
+.md-ed-preview h1, .md-ed-preview h2, .md-ed-preview h3 { color: var(--text); margin: var(--space-6) 0 var(--space-3); }
+
+.md-ed-meter {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3) var(--space-6);
+  padding: var(--space-4) var(--space-6); border-top: 1px solid var(--border-subtle);
+  font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3);
+}
+.md-ed-gauge { position: relative; width: 72px; height: 6px; border-radius: 3px; background: var(--border-subtle); overflow: hidden; }
+.md-ed-gauge > span { position: absolute; inset: 0 auto 0 0; background: var(--brain-agents); border-radius: 3px; }
+.md-ed-gauge.is-over > span { background: var(--danger); }
+.md-ed-dirty { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-2); }
+.md-ed-dirty[hidden] { display: none; }
+.md-ed-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-2); }
+.md-ed-over, .md-ed-error {
+  margin: 0; padding: var(--space-4) var(--space-6); border-top: 1px solid var(--border-subtle);
+}
+.md-ed-over[hidden] { display: none; }
+.md-ed-ask {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4);
+  padding: var(--space-4) var(--space-6); border-top: 1px solid var(--border);
+  font: var(--weight-medium) var(--text-sm)/1.3 var(--font-sans); color: var(--text);
+}
+.md-ed-ask > span { margin-right: auto; }
+
+@media (max-width: 720px) {
+  .md-ed-main { grid-template-columns: minmax(0, 1fr); }
+  .md-ed-outline { display: none; }
+  .md-ed.is-split .md-ed-panes { grid-template-columns: minmax(0, 1fr); }
+}
