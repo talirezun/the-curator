@@ -241,7 +241,7 @@ try {
   await pressAt('#reader-root [data-rd-dr="brief-edit"]');
   await until('the editor', () => !!document.getElementById('rd-ed-text'));
   step('Edit turns the drawer into the editor (toolbar, line numbers, outline, size meter)', await page.evaluate(() => !!document.querySelector('.md-ed-tools [data-md-tool="bold"]')
-    && document.querySelectorAll('#rd-ed-gutter .md-ed-gnums > div').length > 100 && document.querySelectorAll('#rd-ed-outline .md-ed-ol').length >= 6 && /of 32,700 characters/.test(document.getElementById('rd-ed-size').textContent)));
+    && document.querySelectorAll('#rd-ed-gutter .md-ed-gnums > div').length > 100 && document.querySelectorAll('#rd-ed-outline .md-ed-ol').length >= 6 && /of 32,400 characters/.test(document.getElementById('rd-ed-size').textContent)));
   step('the Brief row stays selected while the editor is open', JSON.stringify(await selected()) === '["brief"]');
   // Jump to "Firm decisions" in the outline, then type at the end of decision 5.
   await pressAt('#rd-ed-outline [data-md-line]:nth-child(1)');
@@ -282,7 +282,8 @@ try {
   await pressAt('#reader-root [data-rd-dr="save"]');
   await delay(400);
   const over = await page.evaluate(() => (document.getElementById('rd-ed-over') || {}).textContent || '');
-  step('an over-size brief is refused, saying both numbers (bytes and the 32,768 limit)', /is [\d,]+ bytes and the limit is 32,768/.test(over), over);
+  // Fix round 1 (audit F2): the limit is the store's MAX_BRIEF_BODY_BYTES — the largest brief kept whole.
+  step('an over-size brief is refused, saying both numbers (bytes and the 32,479 limit)', /is [\d,]+ bytes and the limit is 32,479/.test(over), over);
   const still = await api(MEM);
   step('…and nothing was written', !/x{1000}/.test(still.brief.text));
   await esc();
@@ -342,7 +343,7 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await until('a re-read on focus', (t) => document.getElementById('rd-host').__whatTheyRead.state().receivedAt > t, t0, 8000).catch(() => null);
   const meta = await page.evaluate(() => (document.querySelector('#rd-host [data-rd-row="brief"] .kit-row-meta') || {}).textContent || '');
-  step('when the window regains focus the picture and rows are measured again (a brief written elsewhere shows)', (await st()).receivedAt > t0 && /≈\d+ words/.test(meta), meta);
+  step('when the window regains focus the picture and rows are measured again (a brief written elsewhere shows)', (await st()).receivedAt > t0 && /about \d+ words/.test(meta), meta); // gate 7: the editor's own word count
 } catch (err) {
   step('the suite ran to the end', false, (err && err.stack) || String(err));
 } finally {
