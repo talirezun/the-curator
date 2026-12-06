@@ -23,7 +23,10 @@
  */
 
 import { fmtCount, fmtTokens, fmtAgeSkew as fmtAge } from '../../shared/format.js';
-import { overWindowSentence } from '../../shared/bucket.js';
+import { formatTokens } from '../../shared/bucket.js';
+// v4.13.0 (N-9): What they read's own over-the-window sentence — "session" leaves
+// Agents' brain; shared/bucket.js's meter keeps its pinned v3.70.0 words.
+const overWindowSentence = (over) => 'Over the window by ≈' + formatTokens(over) + ' tokens when an agent harness starts.';
 import { wordsOfTokens } from './model.js';
 import { FOUNDATIONAL, BRAINS_ROW, ADD_A_DOCUMENT, ADD_A_BRAIN, FIT_TO_BUDGET, ASK_AGENT_DRAFT } from '../../shared/words.js';
 

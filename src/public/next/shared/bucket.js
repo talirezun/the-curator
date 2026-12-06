@@ -360,7 +360,7 @@ function axis(windowTokens) {
 /** The over-the-window sentence, ONE copy: the meter's note and the Projects
  *  page's Starting kit (both modes, audit M1) say these exact words. */
 export function overWindowSentence(overTokens) {
-  return 'Over the window by ≈' + formatTokens(overTokens) + ' tokens when an agent harness starts.';
+  return 'Over the window by ≈' + formatTokens(overTokens) + ' tokens at the start of a session.';
 }
 
 // What the "not set" note says to do about it. `o.unsetHint` (v4.2.0 fix,
