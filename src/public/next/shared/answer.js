@@ -160,35 +160,39 @@ const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept
 // dot are aria-hidden (the number is spoken in words, the dot's meaning is
 // the type word), and the path is visually hidden, never a `title=` tooltip.
 //
-// `opts.detail` (Pro, v4.5.0): each chip also SHOWS the page's type and path
-// (visibly, in the code face), which Simple keeps for screen readers only.
+// ── sourcesHtml(sources, mentions, opts) — Ask answer redesign (CONTRACT
+// Amendment 6 §2.2, package H; PROPOSAL ASK-4, ASK-8, mockups m1 m2 m5) ─────
+// ONE bordered block: the head "Sources · N quoted ⓘ", then ONE-LINE rows on
+// the kit table (shared/table.js `table` + `drawnColumns`): the number (in the
+// domain's colour when `map.numClass` is given) and the title. No raw path on
+// the face in either mode (the reader and the drawer show it). A row press
+// opens the page (views/chat/answer-actions.js wireAnswerBody, `data-src-row`).
 //
-// `opts.map` (Constellation, CN-8 / CN-18; only while the Map is available —
-// with the map Off this block is byte-identical to before):
-//   head       the head's words ("Sources · 8 quoted · 50 pages read for this
-//              answer"), from views/chat/map-model.js sourcesHeadWords
-//   show       true: the head carries "Show on the map" (`data-map-show`)
-//   unlinked   a Set of paths: each such chip says, visibly and in its
-//              accessible name, "not linked to the other quoted pages" — the
-//              words for the map's dashed ring, so the ring is never the only
-//              place that fact is said
-//   linkedFrom (Pro) a Map path → N, the layout's `linksIn` (pages linking TO
-//              it, the reader's backlinks count): "linked from N pages"
-//   more       true while the answer streams: a last quiet line "more as the
-//              answer quotes them"
-//   after      TRUSTED markup after the list (Pro's "Also read · N pages",
-//              views/chat/page.js alsoReadHtml)
-//   numClass   the domain's identity class for each number (beside the map)
-//   keyHtml    TRUSTED markup: that colour's one key line (views/chat/map.js)
-//   outside    (CN-24.11) a Map path → words: a quoted page of an answer
-//              asked about a selection that is NOT in that selection says so
-//              on its row — "from the earlier answer, not in your selection"
-//              or "not in your selection" — visibly and in its accessible
-//              name, in BOTH modes (views/chat/selection-model.js outsideNotes)
-//   words      the Map's words for this slot — { show, more, unlinked,
-//              linkedFrom(n) } — from shared/constellation/model.js, the ONE
-//              words file (views/chat/map-model.js SOURCES_WORDS); this module
-//              keeps no copy of them (integration, 2026-12-05)
+//   opts.detail   Pro: the labelled columns "kind" (plain text) and "pages
+//                 linking here" (only with `map.linksIn`, i.e. a layout).
+//   opts.map      (any answer the thread draws; '' fields mean "not known"):
+//     head       the head's words (default "Sources · N quoted")
+//     words      the Map's words ({ unlinked, andMore, more }) — the ONE words
+//                file (shared/constellation/model.js via SOURCES_WORDS)
+//     unlinked   a Set of paths: "◌ stands alone", BOTH modes (a layout only;
+//                with the map Off there is none and nothing is claimed)
+//     linksIn    a Map path → N pages linking here (Pro column; a layout only)
+//     outside    a Map path → words (CN-24.11), BOTH modes, on the row
+//     numClass   the domain's identity class for each number
+//     foldAfter  CN-20: rows after this many go in ONE "and N more" fold
+//     fold       the caller's kit fold renderer (keeps its open state)
+//     current    true: this answer is the one on the map
+//     more       true while the answer streams ("more as the answer quotes them")
+//     readRow    TRUSTED: views/chat/answer-parts.js readRowHtml — the last row
+//     info       TRUSTED: the head's ⓘ (shared/button.js infoTip, key
+//                'ask.sources'; with the map Off its `detail` says there is no
+//                stands-alone / links column)
+//     panel      true: the full-screen panel (320 px): no columns at all
+//     headEnd    TRUSTED: a control at the head's end (the panel's "Hide list")
+//     foot       TRUSTED: a foot line inside the block (the panel's cost,
+//                drawn `data-never-pro` here)
+//   Retired: `show`, `keyHtml`, `after`, `linkedFrom` (now `linksIn`), the type
+//   legend and the colour-key line (into the ⓘ).
 /** The "and N more" fold: the caller's kit fold (`map.fold`), else the same
  *  cur-fold markup drawn here (closed). `parts.metaHtml` / `bodyHtml` TRUSTED. */
 function foldHtml(parts, map) {
