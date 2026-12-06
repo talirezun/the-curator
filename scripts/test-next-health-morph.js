@@ -531,5 +531,43 @@ section('§10 The patch refuses or falls back; it never leaves a broken section'
   ok(!nowOnScreen.outerHTML.includes('data-half') && nowOnScreen.outerHTML.includes('new'), 'and the section on screen is the complete new one');
 }
 
+// ── §owned (v4.13.0) ───────────────────────────────────────────────────────
+// What they read is a widget that keeps its own nodes; views/memory.js puts it
+// in a slot marked data-morph-owned. A paint of the page around it must leave
+// its children alone and still report a clean patch, and nothing changes for
+// a tree with no owned slot.
+section('§owned An owned subtree is left to its widget');
+{
+  class OEl extends El {
+    get localName() { return this.nodeName.toLowerCase(); }
+    get prefix() { return null; }
+    getAttributeNS(_ns, n) { return this.getAttribute(n); }
+    get attributes() { return [...this._attrs].map(([name, value]) => ({ name, value, localName: name, namespaceURI: null })); }
+    querySelector(sel) {
+      const m = /^\[([a-z-]+)\]$/.exec(sel);
+      const walk = (n) => { for (const k of n.childNodes) { if (k.nodeType === 1) { if (m && k.hasAttribute(m[1])) return k; const r = walk(k); if (r) return r; } } return null; };
+      return walk(this);
+    }
+    cloneNode(deep) { return new OEl(this.nodeName, Object.fromEntries(this._attrs), deep ? this.childNodes.map((k) => k.cloneNode(true)) : []); }
+  }
+  const o = (tag, attrs, ...kids) => new OEl(tag, attrs || {}, kids);
+  const page = (title, slotAttrs, ...slotKids) => o('div', { class: 'prj-page' }, o('h1', {}, title), o('div', { class: 'prj-panel' }, o('div', { id: 'rd-slot', 'data-morph-owned': '', ...slotAttrs }, ...slotKids)));
+  const widget = o('div', { id: 'rd-host' }, o('button', { id: 'rd-row-brief' }, 'Brief'));
+  const live = connect(page('Old', {}, widget));
+  const r = patchInPlace(live, page('New', { 'data-x': '1' }));
+  ok(r === true, 'a paint around an owned slot is a clean patch (no whole-column replacement)');
+  ok(live.childNodes[0].childNodes[0].nodeValue === 'New', 'the page around the slot follows the composed markup');
+  const slot = live.childNodes[1].childNodes[0];
+  ok(slot.childNodes[0] === widget && widget.childNodes.length === 1, 'the widget’s own nodes stay in the slot, the same nodes');
+  ok(slot.getAttribute('data-x') === '1', 'the slot’s own attributes still follow the markup');
+  const r2 = patchInPlace(live, page('New', { 'data-x': '1' }, o('p', {}, 'other')));
+  ok(r2 === true && slot.childNodes[0] === widget, 'even composed children in the slot never replace the widget’s');
+  // A dumb cross-check: without the mark on BOTH sides the children are patched as before.
+  const live2 = connect(o('div', {}, o('div', { id: 's' }, o('span', {}, 'w'))));
+  ok(patchInPlace(live2, o('div', {}, o('div', { id: 's' }))) === true && live2.childNodes[0].childNodes.length === 0, 'an unmarked element’s children are patched exactly as before');
+  const live3 = connect(o('div', {}, o('div', { id: 's', 'data-morph-owned': '' }, o('span', {}, 'w'))));
+  ok(patchInPlace(live3, o('div', {}, o('div', { id: 's' }))) === true && live3.childNodes[0].childNodes.length === 0, 'the mark on one side only is not owned: patched as before');
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed > 0) process.exit(1);

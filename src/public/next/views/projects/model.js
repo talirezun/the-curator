@@ -726,71 +726,6 @@ export const START_WORDS = Object.freeze({
   'not-at-start': 'Hidden',
 });
 
-/** "9 · 2 always read, 7 when needed" — the Documents row's meta. */
-export function documentsMeta(facts) {
-  const f = facts || {};
-  // A manifest that cannot be read is NOT "no documents" (the files are on
-  // disk; nothing is read from them): said in the words the old tile used.
-  if (f.manifestError && f.manifestNewer) return 'Written by a newer version of The Curator — update The Curator to read them.';
-  if (f.manifestError) return 'The documents manifest could not be read — What they read says why.';
-  const n = Number.isInteger(f.count) ? f.count : 0;
-  if (!n) return 'No documents yet — add the ones every agent harness should know.';
-  const rf = Number.isInteger(f.readFirstCount) ? f.readFirstCount : 0;
-  const hidden = Number.isInteger(f.hiddenCount) ? f.hiddenCount : 0;
-  const onReq = Math.max(0, n - rf - hidden);
-  return [plural(n, 'document'), [rf ? fmtCount(rf) + ' always read' : null,
-    onReq ? fmtCount(onReq) + ' when needed' : null, hidden ? fmtCount(hidden) + ' hidden' : null]
-    .filter(Boolean).join(', ')].filter(Boolean).join(' · ');
-}
-
-/** The Brief row's meta: "3,038 words" or "Not written yet". */
-export function briefMeta(o) {
-  const x = o || {};
-  if (!x.present) return 'Not written yet — your standing instructions for every agent harness.';
-  // v4.11.1 (gate #11): when the bar is drawn, the row says the bar's own
-  // figure for the brief (one count, one rounding on the tab).
-  if (isStr(x.figure)) return 'Your standing instructions for every agent harness · ' + x.figure;
-  const words = Number.isInteger(x.words) ? x.words : 0;
-  return 'Your standing instructions for every agent harness · ' + plural(words, 'word');
-}
-
-/**
- * THE ONE BAR (Simple): "The starting kit uses N% of the agent harness's window" and
- * a plain qualifier. `tokens` is what an agent receives at start, `window`
- * the context window it is drawn against. Null until measured.
- *
- * audit M1 (never-hide): the SAME arithmetic as the meter (shared/bucket.js
- * bucketModel) — `o.harness` is the agent app's own share when the owner set
- * an estimate. With it the qualifier is about what is IN USE, and a start that
- * does not fit says the meter's own sentence (`overWindowSentence`) in both
- * modes; before, Simple said "most of the room" while Pro said "Over the
- * window by ≈7.4k tokens".
- */
-export function kitBudgetFigure(tokens, windowTokens, o = {}) {
-  if (!Number.isFinite(tokens) || tokens < 0 || !Number.isFinite(windowTokens) || windowTokens <= 0) return null;
-  const harness = Number.isFinite(o.harness) && o.harness > 0 ? o.harness : 0;
-  const used = tokens + harness;
-  const over = Math.max(0, used - windowTokens);
-  const pct = (tokens / windowTokens) * 100;
-  const usedPct = (used / windowTokens) * 100;
-  const pctWord = (p) => (p > 0 && p < 1 ? 'less than 1%' : Math.round(p) + '%');
-  const roomWord = (p) => (p < 10 ? 'plenty of room left' : p < 30 ? 'room left' : p < 60 ? 'a large share' : 'most of the room');
-  const qualifier = over > 0
-    ? 'It does not fit: choose a smaller reading budget, or fewer documents to always read.'
-    : harness
-      ? 'With your agent app’s own share (' + fmtTokens(harness) + ', your estimate) ' + pctWord(usedPct) + ' is in use — ' + roomWord(usedPct) + '.'
-      : roomWord(pct);
-  return {
-    pct: Math.min(100, Math.max(0, pct)),
-    words: 'The starting kit uses ' + pctWord(pct) + ' of the agent harness’s window',
-    qualifier,
-    over,
-    overLine: over > 0 ? overWindowSentence(over) : '',
-    tokens: fmtTokens(tokens),
-    window: fmtTokens(windowTokens),
-  };
-}
-
 /**
  * THE MEASUREMENT'S OWN NOTES (the session-start route's `notes`: later
  * replies that could not be read, an unreadable reading budget, a manifest
@@ -2383,68 +2318,8 @@ export function harnessDrawerModel(t, data, o = {}) {
   };
 }
 
-/** The read bar's parts, in user words (gate #10): each part its sub-label. */
-export const READ_PARTS = Object.freeze({
-  framing: Object.freeze({ label: 'The Curator’s guide', sub: 'how to use The Curator', tone: 'neutral' }),
-  brief: Object.freeze({ label: 'Brief', sub: 'your standing instructions', tone: 'brain' }),
-  handoff: Object.freeze({ label: 'Latest handoff', sub: 'where the last agent stopped', tone: 'brain-soft' }),
-  journal: Object.freeze({ label: 'Recent saves', sub: 'one line per save', tone: 'brain-dim' }),
-  // v4.11.1 (gate #11): "Document list" read too close to "Documents".
-  index: Object.freeze({ label: 'Names of your documents', sub: 'listed, so an agent can ask for one', tone: 'off' }),
-  read: Object.freeze({ label: 'Documents', sub: 'read first, within the reading budget', tone: 'off' }),
-});
 /** ≈ words from ≈ tokens (Simple says words: no token arithmetic, P7). */
 export const wordsOfTokens = (tokens) => Math.round((tokens * 0.75) / 10) * 10;
-
-/**
- * WHAT THEY READ — THE BAR'S MODEL (P7-9). CHECKED AGAINST THE STORE: the
- * reading budget caps ONLY the documents' text (src/brain/working-state.js
- * `readingBudgetBytes` — "how much document TEXT an agent is handed at
- * session start"; shared/bucket.js `budgetTokens` — "the reading-budget
- * ceiling (read-first)"). The guide, the brief, the latest note and the
- * recent saves are read whatever it is. So the bar is drawn on the START'S
- * OWN scale and only the documents are said against the budget — never "17%
- * of the reading budget" for a total the budget does not limit.
- *   g = shared/bucket.js bucketModel(meter): { layers: [{key, label, tokens}], budget }
- *   o = { pro, budgetTokens? }
- */
-export function readBarModel(g, o = {}) {
-  if (!g || !Array.isArray(g.layers)) return null;
-  const layers = g.layers.filter((l) => l && Number.isFinite(l.tokens) && l.tokens > 0);
-  if (!layers.length) return null;
-  const pro = !!o.pro;
-  const total = layers.reduce((a, l) => a + l.tokens, 0);
-  const readT = layers.filter((l) => l.key === 'read').reduce((a, l) => a + l.tokens, 0);
-  const budget = Number.isFinite(o.budgetTokens) && o.budgetTokens > 0 ? o.budgetTokens : (Number.isFinite(g.budget) && g.budget > 0 ? g.budget : 0);
-  const pct = budget > 0 ? Math.round((readT / budget) * 100) : null;
-  // v4.11.1 (gate #11): ONE count and ONE rounding per thing on the tab. Each
-  // part's figure is said by ONE function (the legend's own words), and the
-  // headline is the SUM of those figures, so the brief's row, the legend and
-  // the headline can never disagree (≈110 here, 104 there was the bug).
-  const fig = (l) => (pro ? l.tokens : wordsOfTokens(l.tokens));
-  const say = (v) => (pro ? fmtTokens(v) + ' tokens' : '≈' + fmtCount(v) + ' words');
-  const totalFig = layers.reduce((a, l) => a + fig(l), 0);
-  const totalWords = say(totalFig);
-  const briefL = layers.find((l) => l.key === 'brief');
-  return {
-    unit: pro ? 'tokens' : 'words',
-    total,
-    readTokens: readT,
-    budgetTokens: budget,
-    parts: layers.map((l) => {
-      const p = READ_PARTS[l.key] || { label: l.label || 'Other', sub: '', tone: 'neutral' };
-      return { label: p.label, sub: p.sub, value: fig(l), tone: p.tone };
-    }),
-    // Audit m9: the headline is the SUM of the parts as drawn, so it equals the
-    // bar's own "In all" (each part is rounded on its own).
-    totalWords,
-    // The bar is a picture of the START, not of the budget: it says so.
-    caption: 'What makes up the ' + totalWords,
-    // The Brief row's figure: the SAME number the legend draws (null: no brief layer).
-    briefFigure: briefL ? say(fig(briefL)) : null,
-    subWords: readT > 0 && pct !== null ? 'documents use ' + (pct === 0 ? '<1' : pct) + '% of their reading budget' : 'no document read first',
-  };
-}
 
 /** The first sentence every Curator instruction block has carried (setup-check.js BLOCK_LEAD's start). */
 export const BLOCK_LEAD_WORDS = 'This repository\'s working state lives in The Curator';
